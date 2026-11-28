@@ -35,7 +35,7 @@ import { optionRowsForNewSites } from './msmGroupEdit.js';
 import { isOptionOnlyItem } from '../menuRules.js';
 import { SHOWN_ON_KEYS, SHOWN_ON_WORDS, notShownOn, withNotShownOn, toggleShownOn } from '../soldAs.js';
 import {
-  MAIN_MENU, MAIN_MENU_WORDS, MAX_EXTRA_MENUS, allExtraMenus, extraMenus, extraMenusValue, extraMenuNameProblem, newExtraMenu, matchSiteMenus, menuKeysOf, menuKeysValue,
+  MAIN_MENU, MAIN_MENU_WORDS, MAX_EXTRA_MENUS, mainMenuWords, allExtraMenus, extraMenus, extraMenusValue, extraMenuNameProblem, newExtraMenu, matchSiteMenus, menuKeysOf, menuKeysValue,
   toggleMenuKey, menuKeysWords, rootCategory, extraMenuAt,
 } from '../../../supabase/functions/_shared/msmMenus.js';
 // 5.12.124: a Combo's steps in the group menu (the same rules as a site's: src/lib/combo.js).
@@ -618,7 +618,7 @@ export function foundSiteMenus(ctx, venueMenus) {
   const taken = new Set([...sites.map((x) => x.venue_menu_id), ...allExtraMenus(menu).flatMap((m) => Object.values(m.sites).filter((v) => typeof v === 'string'))].filter(Boolean));
   for (const m of extraMenus(menu)) for (const x of sites) { const at = extraMenuAt(m, x.location_id, byId); if (at.id) taken.add(at.id); }
   const key = normName;                                                // the test matchSiteMenus makes
-  const names = new Set([key(MAIN_MENU_WORDS), ...extraMenus(menu).map((m) => key(m.name))]);
+  const names = new Set([key(MAIN_MENU_WORDS), key(mainMenuWords(menu)), ...extraMenus(menu).map((m) => key(m.name))]);
   const full = extraMenus(menu).length >= MAX_EXTRA_MENUS;
   const out = new Map();
   for (const m of all.sort((a, b) => ((Number(a.sort_order) || 0) - (Number(b.sort_order) || 0)) || String(a.id).localeCompare(String(b.id)))) {

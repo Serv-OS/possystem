@@ -418,6 +418,21 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
     extraVenue.set(m.id, id);
     return id;
   }
+  // 5.12.130: the menus publish made here for an other menu that is now removed, and that hold
+  // nothing after this plan (no category has one as its home, no link points at one).
+  const spareMenuIds = () => {
+    const out = [];
+    for (const m of extrasAll) {
+      if (!m.archived) continue;
+      for (const id of [extraVenueMenuId(m.id, loc), longExtraVenueMenuId(m.id, loc)]) {
+        if (!menuById.has(id) || id === venueMenuId) continue;
+        if (applied.categories.some((c) => c && c.menu_id === id)) continue;
+        if (applied.links.some((l) => l && l.menu_id === id)) continue;
+        out.push(id);
+      }
+    }
+    return out;
+  };
   // Every menu at this site the group menu manages: the main one and the other menus that are here.
   const managedMenuIds = () => {
     const out = new Set([venueMenuId]);
@@ -1540,6 +1555,11 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
       insertedItemIds: [...insertedItems], writtenItemIds: [...writtenItems], writtenGroupIds: [...writtenGroups], venueMenuId, empty,
       // 5.12.116: every menu at this site the group menu manages (its main one, its other menus here).
       menuIds: noSite || !venueMenuId || !menusRead ? [] : [...managedMenuIds()],
+      // 5.12.130: the copies publish made for an other menu that has since been REMOVED, with
+      // nothing left on them once this plan is applied. The publish function deletes them after
+      // the site's rows are written (Peter, 28 Nov 2026: a second "POS" menu sat at four sites).
+      // Only a menu publish itself made (its id says so): never a menu the site made.
+      spareMenus: noSite || !venueMenuId || !menusRead ? [] : spareMenuIds(),
       managedItemIds: [...psBy.values()].map((x) => x.venue_item_id).filter(Boolean),
     };
   }

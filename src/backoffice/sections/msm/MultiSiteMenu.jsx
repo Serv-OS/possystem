@@ -59,6 +59,7 @@ import MsmChangesPanel from './MsmChangesPanel';
 import MsmCsv from './MsmCsv';
 import { useSiteCosts } from './useSiteCosts';
 import { useSiteMenus, readSeenMenus, saveSeenMenus } from './useSiteMenus';
+import { withMainMenuName } from '../../../../supabase/functions/_shared/msmMenus.js';
 import { EXTRA_TABS } from './msmTabs';
 import { recipeGapWords } from '../../../lib/stock/phase0Rules';
 import { fetchMsmRecipeGaps } from '../../../lib/stock/data';
@@ -95,7 +96,7 @@ export default function MultiSiteMenu({ access, orgCtx, onAccessLost }) {
   const [phase, setPhase] = useState('loading');      // loading | missing | empty | ready | error
   const [error, setError] = useState('');
   const [menu, setMenu] = useState(null);
-  const [live, setLive] = useState(null);             // central state as published
+  const [liveRaw, setLive] = useState(null);          // central state as published (as read)
   const [sites, setSites] = useState([]);             // [{ id, name, timezone }] in column order
   const [sets, setSets] = useState([]);
   const [workingId, setWorkingId] = useState(null);
@@ -220,12 +221,15 @@ export default function MultiSiteMenu({ access, orgCtx, onAccessLost }) {
 
   const working = sets.find((s) => s.id === workingId) || null;
   const editable = canEdit && (!working || working.status === 'draft');
+  // 5.12.130: every menu at every site, read again after a publish and on opening Menu details.
+  const venueMenus = useSiteMenus(phase === 'ready' ? client : null, liveRaw, `${reload}|${menu?.last_version_no || 0}|${tab === 'details' ? 'd' : ''}`);
+  // The main menu goes by the name the sites give it ("POS"), never a made up "Main" (msmMenus.js
+  // withMainMenuName): carried on the menu held here, never saved.
+  const live = useMemo(() => withMainMenuName(liveRaw, venueMenus), [liveRaw, venueMenus]);
   const eff = useMemo(() => (live ? applyChanges(live, rows).central : null), [live, rows]);
   const ix = useMemo(() => (eff ? indexCentral(eff) : null), [eff]);
   const staged = useMemo(() => stagedIndex(rows), [rows]);
   const ctx = useMemo(() => ({ live, eff }), [live, eff]);
-  // 5.12.118: every menu at every site, read again after a publish and on opening Menu details.
-  const venueMenus = useSiteMenus(phase === 'ready' ? client : null, live, `${reload}|${menu?.last_version_no || 0}|${tab === 'details' ? 'd' : ''}`);
   const foundMenus = useMemo(() => (venueMenus && menusReady(live) ? foundSiteMenus(ctx, venueMenus) : []), [ctx, live, venueMenus]);
   const [seenMenus, setSeenMenus] = useState(null);                       // null = read from this browser
   const costs = useSiteCosts({ demo, sites });

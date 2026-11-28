@@ -115,7 +115,7 @@ test('names and shapes: what the screens refuse is what the database refuses (20
   const menu = { extra_menus: [{ id: CATER, name: 'Catering' }] };
   assert.equal(extraMenuNameProblem(menu, 'Online'), '');
   assert.match(extraMenuNameProblem(menu, ' catering'), /already has a menu with that name/);
-  assert.match(extraMenuNameProblem(menu, 'Main'), /already has its Main menu/);
+  assert.match(extraMenuNameProblem(menu, 'Main'), /already a main menu/);   // 5.12.130: the main menu goes by its real name, the words say "main menu"
   assert.match(extraMenuNameProblem(menu, ''), /Give the menu a name/);
   assert.equal(extraMenusShapeOk([{ id: CATER, name: 'Catering', sites: { [A]: 'menu-x', [B]: false } }]), true);
   for (const bad of [{}, [{ id: CATER }], [{ id: 'main', name: 'X' }], [{ id: CATER, name: 'C', priority: 1 }], [{ id: CATER, name: 'C', sites: { [A]: true } }],

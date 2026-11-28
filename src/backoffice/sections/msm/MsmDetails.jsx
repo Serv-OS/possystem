@@ -21,7 +21,7 @@ import { shownPriceTypes } from '../../../lib/msm/msmOrderTypes';
 import { PRICE_TYPE_WORDS, PRICE_TYPE_HELP } from '../../../lib/msm/msmWords';
 import { ui } from './msmStyle';
 import { useConfirm } from './useConfirm';
-import { extraMenus, extraMenuAt, MAIN_MENU_WORDS, menuKeysOf } from '../../../../supabase/functions/_shared/msmMenus.js';
+import { extraMenus, extraMenuAt, mainMenuWords, isSpareOfMain, menuKeysOf } from '../../../../supabase/functions/_shared/msmMenus.js';
 import { menusReady, addMenuChanges, renameMenuChange, removeMenuChange, menuSiteChange, menuAtSiteWords, foundSiteMenus, foundMenuWords, siteMainMenu } from '../../../lib/msm/msmEdit';
 // 5.12.57 (US basics, batch 6): the words name the venue's own tax (VAT at a UK venue, unchanged).
 import { activeTaxText as tt } from '../../../lib/taxWords';
@@ -238,7 +238,7 @@ function Menus({ client, live, eff, sites, venueMenus, stage, editable, setNote 
     if (r.words) { say(r); return; }
     const yes = await confirm({
       title: `Remove the ${m.name} menu from the group menu?`,
-      words: `When you publish, the group menu's categories come off the ${m.name} menu at every site. Each site's own ${m.name} menu stays there, as the site's own. No product is deleted.`,
+      words: `When you publish, the categories come off the ${m.name} menu at every site, and a ${m.name} menu that publish made at a site is deleted there. A ${m.name} menu a site had before stays, as the site's own. No product or category is deleted.`,
       yes: 'Remove it', no: 'Keep it',
     });
     if (!yes) return;
@@ -259,10 +259,11 @@ function Menus({ client, live, eff, sites, venueMenus, stage, editable, setNote 
       {!ready && <Notice tone="warn">More than one menu needs one database update that has not been run yet (SQL 20261214a). Ask ServOS to run it.</Notice>}
       <div style={{ padding: '8px 0', borderTop: '1px solid var(--bdr)' }}>
         <div style={{ ...ui.row }}>
-          <div style={{ flex: 1, fontSize: 13.5, fontWeight: 700 }}>{MAIN_MENU_WORDS}</div>
+          <div style={{ flex: 1, fontSize: 13.5, fontWeight: 700 }} data-testid="msm-menu-main-name">{mainMenuWords(eff?.menu)}</div>
+          <Pill tone="blue">Main menu</Pill>
           <Pill>{countOn('main')} categor{countOn('main') === 1 ? 'y' : 'ies'}</Pill>
         </div>
-        <div style={{ fontSize: 12.5, color: 'var(--t2)' }}>The menu every site already has (named under Sites, below).</div>
+        <div style={{ fontSize: 12.5, color: 'var(--t2)' }}>The menu every site already has. Each site's own Back Office cannot delete it.</div>
       </div>
       {list.map((m) => (
         <div key={m.id} style={{ padding: '10px 0', borderTop: '1px solid var(--bdr)' }} data-testid="msm-menu-row">
@@ -277,12 +278,22 @@ function Menus({ client, live, eff, sites, venueMenus, stage, editable, setNote 
             ) : (
               <>
                 <div style={{ flex: 1, fontSize: 13.5, fontWeight: 700 }}>{m.name}</div>
+                {isSpareOfMain(eff?.menu, m) && <Pill tone="warn">Spare copy</Pill>}
                 <Pill>{countOn(m.id)} categor{countOn(m.id) === 1 ? 'y' : 'ies'}</Pill>
                 {editable && <Btn small kind="link" onClick={() => setRenaming({ id: m.id, value: m.name })}>Rename</Btn>}
                 {editable && <Btn small kind="link" data-testid="msm-menu-remove" onClick={() => remove(m)}>Remove</Btn>}
               </>
             )}
           </div>
+          {/* 5.12.130: an other menu with the main menu's own name is a spare copy of it (Mozz, 27
+              Nov 2026: Sandy's replacement menu was added as an other menu and copied to four sites). */}
+          {isSpareOfMain(eff?.menu, m) && (
+            <div style={{ marginTop: 6 }} data-testid="msm-menu-spare">
+              <Notice tone="warn" actions={editable ? [{ label: 'Remove the spare', kind: 'primary', onClick: () => remove(m) }] : null}>
+                <strong>This is a spare copy of your main menu, {mainMenuWords(eff?.menu)}.</strong> Every site already has {mainMenuWords(eff?.menu)} as its main menu, so this second one only adds a menu with the same name. Remove it, publish, and the copies made at the sites are deleted.
+              </Notice>
+            </div>
+          )}
           {sites.map((s) => {
             const at = extraMenuAt(m, s.id, venueMenus || new Map());
             const mainId = (eff?.sites || []).find((x) => x.location_id === s.id)?.venue_menu_id;
