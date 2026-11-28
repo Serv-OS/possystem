@@ -1,0 +1,191 @@
+// supabase/functions/qbo-config/index.ts
+//
+// QuickBooks Online, slice 1 (5.12.131): a site's Setup.
+//   POST { action, locationId }:
+//     options        -> the company's accounts and Locations, its settings (Track locations, sales
+//                       tax on), the payment methods this site takes, the site's choices and what
+//                       is still missing
+//     save           { mapping, qboLocationId } -> checked against QuickBooks, then saved (ids only)
+//     make_accounts  -> finds or makes the ServOS accounts and fills only the EMPTY rows
+//     make_location  -> finds or makes a Location with the site's name and chooses it
+// Nothing here posts a sale: that is slice 2 (qbo-sales).
+//
+// Deploy with --no-verify-jwt (the function checks the caller itself).
+
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { secondStepRefusal } from '../_shared/second-step.ts';
+import { checkTenders, MONEY_KINDS } from '../_shared/accountingDay.js';
+import {
+  ACCOUNT_ROLES, TENDER_ALLOW, slimAccount, slimDepartment, cleanMapping, fillFromMade, accountsToMake, setupGaps,
+  suggestLocation, locationNameFor, validAccountName, publicConnection,
+} from '../_shared/qboPlan.js';
+import { accessFor, qboApi, qboQueryAll, companyFacts, QboError } from '../_shared/qbo.ts';
+
+const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
+const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
+
+const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
+const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+const sb = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { autoRefreshToken: false, persistSession: false } });
+
+async function requireAccess(req: Request, locationId: string): Promise<{ ok: true; userId: string | null } | { ok: false; res: Response }> {
+  const token = (req.headers.get('Authorization') || '').replace('Bearer ', '').trim();
+  if (!token) return { ok: false, res: json({ error: 'Unauthorized' }, 401) };
+  if (token === SERVICE_ROLE) return { ok: true, userId: null };
+  const { data: { user } } = await sb.auth.getUser(token);
+  if (!user) return { ok: false, res: json({ error: 'Invalid token' }, 401) };
+  const [{ data: ul }, { data: prof }] = await Promise.all([
+    sb.from('user_locations').select('location_id').eq('user_id', user.id).eq('location_id', locationId).maybeSingle(),
+    sb.from('user_profiles').select('role').eq('id', user.id).maybeSingle(),
+  ]);
+  if (!ul && prof?.role !== 'super_admin') return { ok: false, res: json({ error: 'No access to this site' }, 403) };
+  return { ok: true, userId: user.id };
+}
+
+// The payment methods this site has taken, read through the same tender rules as Xero
+// (loyalty and promo credit are never money). Newest 2,000 checks.
+async function paymentMethods(locationId: string): Promise<Record<string, string>> {
+  const q = (cols: string) => sb.from('closed_checks').select(cols).eq('location_id', locationId).order('closed_at', { ascending: false }).limit(2000);
+  let { data, error } = await q('payment_method,method,total,tip,gift_card,payment_intents,source,loyalty,tenders');
+  if (error) ({ data } = await q('payment_method,method,total,tip,gift_card,payment_intents,source,loyalty'));
+  const kinds: Record<string, string> = {};
+  for (const r of (data || [])) {
+    for (const t of checkTenders(r).tenders) {
+      if (!MONEY_KINDS.has(t.kind) || kinds[t.method]) continue;
+      kinds[t.method] = t.kind;
+    }
+  }
+  // A site with no sales yet still sets up card and cash.
+  if (!Object.keys(kinds).length) { kinds.card = 'card'; kinds.cash = 'cash'; }
+  return Object.fromEntries(Object.entries(kinds).slice(0, 30));
+}
+
+async function siteLink(locationId: string) {
+  const { data: link, error } = await sb.from('qbo_site_links').select('*').eq('location_id', locationId).maybeSingle();
+  if (error) throw new Error(`Could not read this site's QuickBooks setup: ${error.message}`);
+  if (!link?.connection_id) throw new QboError('This site is not connected to QuickBooks.', { status: 400 });
+  return link;
+}
+
+async function logEvent(locationId: string, realmId: string | null, kind: string, detail: Record<string, unknown>, tid: string | null = null) {
+  const at = new Date().toISOString();
+  await sb.from('qbo_sync_log').insert({ location_id: locationId, realm_id: realmId, kind, ref_id: `${at}-${crypto.randomUUID().slice(0, 8)}`, status: 'ok', intuit_tid: tid, detail: { ...detail, at }, updated_at: at });
+}
+
+const q = (s: string) => s.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  const block = await secondStepRefusal(req); if (block) return block;
+  if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
+  let body: any = {};
+  try { body = await req.json(); } catch { return json({ error: 'Bad request' }, 400); }
+  const locationId = String(body.locationId || '');
+  if (!locationId) return json({ error: 'locationId required' }, 400);
+  const acc = await requireAccess(req, locationId);
+  if (!acc.ok) return acc.res;
+
+  try {
+    const link = await siteLink(locationId);
+    const { token, conn } = await accessFor(sb, link.connection_id);
+    const { data: site } = await sb.from('locations').select('id,name').eq('id', locationId).maybeSingle();
+
+    const loadAccounts = async () => (await qboQueryAll(conn, token, 'Account', 'Active = true')).map(slimAccount);
+
+    if (body.action === 'options') {
+      const [accounts, departments, facts, methods] = await Promise.all([
+        loadAccounts(),
+        qboQueryAll(conn, token, 'Department').then((r) => r.map(slimDepartment)).catch(() => []),
+        companyFacts(conn, token),
+        paymentMethods(locationId),
+      ]);
+      return json({
+        connection: publicConnection(conn),
+        site: { id: site?.id, name: site?.name },
+        prefs: facts.prefs,
+        accounts,
+        roles: ACCOUNT_ROLES.map((r) => ({ key: r.key, label: r.label, name: r.name, allow: r.allow, why: r.why })),
+        tenderAllow: TENDER_ALLOW,
+        methods,
+        departments: departments.filter((d: any) => d.active),
+        suggestedLocation: suggestLocation(site?.name, departments),
+        locationName: locationNameFor(site?.name),
+        link: { qboLocationId: link.qbo_location_id, qboLocationName: link.qbo_location_name, mapping: link.mapping || {} },
+        gaps: setupGaps(link, Object.keys(methods), facts.prefs),
+      });
+    }
+
+    if (body.action === 'save') {
+      const [accounts, departments, facts, methods] = await Promise.all([
+        loadAccounts(),
+        qboQueryAll(conn, token, 'Department').then((r) => r.map(slimDepartment)).catch(() => []),
+        companyFacts(conn, token),
+        paymentMethods(locationId),
+      ]);
+      const { mapping, errors } = cleanMapping(body.mapping || {}, accounts, methods);
+      let qboLocationId: string | null = null, qboLocationName: string | null = null;
+      if (body.qboLocationId) {
+        const d = departments.find((x: any) => x.id === String(body.qboLocationId) && x.active);
+        if (!d) errors.push('That Location is not in QuickBooks any more (or is inactive).');
+        else { qboLocationId = d.id; qboLocationName = d.fullName; }
+      }
+      if (errors.length) return json({ error: errors.join(' '), errors }, 400);
+      const next = { ...link, mapping, qbo_location_id: qboLocationId, qbo_location_name: qboLocationName };
+      const { error } = await sb.from('qbo_site_links').update({ mapping, qbo_location_id: qboLocationId, qbo_location_name: qboLocationName, updated_at: new Date().toISOString() }).eq('location_id', locationId);
+      if (error) throw new Error(error.message);
+      await logEvent(locationId, conn.realm_id, 'setup_saved', { by: acc.userId, mapping, qbo_location_id: qboLocationId });
+      return json({ ok: true, mapping, gaps: setupGaps(next, Object.keys(methods), facts.prefs) });
+    }
+
+    if (body.action === 'make_accounts') {
+      const methods = await paymentMethods(locationId);
+      const all = await qboQueryAll(conn, token, 'Account', 'Active IN (true, false)');
+      const made: Record<string, string> = {};
+      const created: string[] = [], found: string[] = [], problems: string[] = [];
+      let tid: string | null = null;
+      for (const want of accountsToMake(methods)) {
+        if (!validAccountName(want.name)) { problems.push(`${want.name}: not a name QuickBooks takes.`); continue; }
+        const same = all.find((a: any) => String(a.Name).toLowerCase() === want.name.toLowerCase() && !a.ParentRef);
+        if (same && same.Active !== false) {
+          if (same.AccountType !== want.type) { problems.push(`${want.name} is in QuickBooks as a ${same.AccountType} account; ServOS needs ${want.type}. Rename it in QuickBooks, or choose an account below.`); continue; }
+          made[want.key] = String(same.Id); found.push(want.name); continue;
+        }
+        if (same) { problems.push(`${want.name} is inactive in QuickBooks. Make it active there, then press again.`); continue; }
+        try {
+          const r = await qboApi(conn, token, '/account', { method: 'POST', body: { Name: want.name, AccountType: want.type, AccountSubType: want.sub }, requestId: `acc-${conn.realm_id}-${want.key}`.slice(0, 50) });
+          tid = r._tid || tid;
+          if (r?.Account?.Id) { made[want.key] = String(r.Account.Id); created.push(want.name); }
+        } catch (e) { problems.push(`${want.name}: ${(e as Error).message}`); }
+      }
+      const mapping = fillFromMade(link.mapping || {}, made, methods);
+      const { error } = await sb.from('qbo_site_links').update({ mapping, updated_at: new Date().toISOString() }).eq('location_id', locationId);
+      if (error) throw new Error(error.message);
+      await logEvent(locationId, conn.realm_id, 'accounts_made', { by: acc.userId, created, found, problems }, tid);
+      return json({ ok: true, created, found, problems, mapping });
+    }
+
+    if (body.action === 'make_location') {
+      const name = locationNameFor(site?.name);
+      const facts = await companyFacts(conn, token);
+      if (!facts.prefs.trackLocations) return json({ error: `Track locations is off in this QuickBooks company. Turn it on in QuickBooks settings first (it needs QuickBooks Plus or Advanced).` }, 400);
+      const hit = await qboQueryAll(conn, token, 'Department', `Name = '${q(name)}'`);
+      let dep = hit[0] || null, createdLoc = false;
+      if (dep && dep.Active === false) return json({ error: `${name} is inactive in QuickBooks. Make it active there, then press again.` }, 400);
+      if (!dep) {
+        const r = await qboApi(conn, token, '/department', { method: 'POST', body: { Name: name }, requestId: `dep-${conn.realm_id}-${locationId}`.slice(0, 50) });
+        dep = r?.Department; createdLoc = true;
+      }
+      if (!dep?.Id) throw new Error('QuickBooks did not return the Location.');
+      const d = slimDepartment(dep);
+      const { error } = await sb.from('qbo_site_links').update({ qbo_location_id: d.id, qbo_location_name: d.fullName, updated_at: new Date().toISOString() }).eq('location_id', locationId);
+      if (error) throw new Error(error.message);
+      await logEvent(locationId, conn.realm_id, 'location_made', { by: acc.userId, id: d.id, name: d.fullName, created: createdLoc });
+      return json({ ok: true, location: d, created: createdLoc });
+    }
+
+    return json({ error: 'Unknown action' }, 400);
+  } catch (e) {
+    const qe = e instanceof QboError ? e : null;
+    return json({ error: (e as Error).message || 'QuickBooks request failed', reconnect: qe?.reconnect || false, tid: qe?.tid || null }, qe?.status && qe.status < 500 ? qe.status : 500);
+  }
+});

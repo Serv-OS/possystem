@@ -1,5 +1,17 @@
 export const CHANGELOG = [
   {
+    v: '5.12.131',
+    date: '28 Nov 2026',
+    items: [
+      'QuickBooks, first part: Connect and Setup (Peter, 28 Nov 2026: "start slice 1 connect and setup screen"). Back Office, Settings, QuickBooks (accounting), marked BETA. Nothing is sent to QuickBooks yet: daily sales are the next part.',
+      'Connect to QuickBooks: you sign in at Intuit and pick the company. One sign in per QuickBooks company, shared by every site on it, kept locked (encrypted). A second site of the same business uses the company with one press, no sign in. A QuickBooks company is never shared by two ServOS customers.',
+      'The Connection tab checks the company is really working each time it opens, says how long the sign in lasts, and offers Connect again when QuickBooks has stopped it. Disconnect: the last site on a company also gives the sign in back to Intuit. The site\'s setup is kept for when the same company is connected again; connecting a different company clears it first (a copy is kept).',
+      'Setup: the site\'s QuickBooks Location (matched by name, or made with one press), and where the money goes: takings clearing, tips payable, gift cards, customer deposits, card fees, discounts given, and each way this site is paid. Make the ServOS accounts finds or makes them in QuickBooks and only fills empty rows. Still to do lists what is missing.',
+      'ServOS staff can connect a QuickBooks test company (sandbox).',
+      'Needs SQL 20261219a, the Intuit app keys and the token key as secrets, and the functions qbo-connect and qbo-config deployed.',
+    ],
+  },
+  {
     v: '5.12.130',
     date: '28 Nov 2026',
     items: [

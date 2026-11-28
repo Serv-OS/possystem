@@ -115,6 +115,7 @@ import DeliveriesBoard from './sections/DeliveriesBoard';
 import Compliance from './sections/marketing/Compliance';
 import SendingDomain from './sections/marketing/SendingDomain';
 import XeroIntegration from './sections/XeroIntegration';
+import QuickBooksIntegration from './sections/QuickBooksIntegration';
 import MenuBoards from './sections/MenuBoards';
 import OrderScreens from './sections/OrderScreens';
 import PrintMenu from './sections/PrintMenu';
@@ -221,6 +222,7 @@ const NAV = [
   { id:'ai',         label:'AI Assistant',      icon:'ai',   group:'Analytics' },
   { id:'network',    label:'Network & Sync',     icon:'radio',  group:'Analytics' },
   { id:'location',   label:'Location settings', icon:'settings',  group:'Analytics' },
+  { id:'quickbooks', label:'QuickBooks',        icon:'settings',  group:'Analytics' },   // 5.12.131
   { id: 'discounts', label: 'Discounts',     icon: 'tag', group: 'Configuration' },
   { id: 'receipt', label: 'Receipt', icon: 'receipt', group: 'Configuration' },
   { id: 'challenge21', label: 'Challenge ID', icon: 'idCard', group: 'Configuration' },
@@ -1247,6 +1249,7 @@ export default function BackOfficeApp() {
           {section === 'compliance' && <Compliance />}
           {section === 'sending-domain' && <SendingDomain />}
           {section === 'xero' && <XeroIntegration />}
+          {section === 'quickbooks' && <QuickBooksIntegration />}
           {section?.startsWith('wf-') && <Workforce section={section} orgCtx={orgCtx} />}
           {section?.startsWith('hq-') && <HeadOffice section={section} orgCtx={orgCtx} setSection={setSection} />}
           {section === 'menu'       && <MenuManager setSection={setSection} canOpen={canOpen} />}
