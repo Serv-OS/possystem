@@ -64,10 +64,41 @@ export const extraMenus = (menu) => allExtraMenus(menu).filter((m) => !m.archive
 /** Does this group menu have more than its one menu? */
 export const hasExtraMenus = (menu) => extraMenus(menu).length > 0;
 
+/**
+ * 5.12.130: WHAT THE MAIN MENU IS CALLED. Peter, 28 Nov 2026 (every Mozz site's main menu is named
+ * "POS", and the screen called it "Main" beside a spare menu called "POS"): "I want that POS menu
+ * at all sites and main gone so its easier to identify". So the main menu goes by the name the
+ * SITES give it, when they all give it the same one. The screen works that out from the sites'
+ * own menus and carries it on the menu it holds in memory (menu.main_menu_name: never saved,
+ * never staged). "Main" is only the word for when the sites call it different things.
+ */
+export const mainMenuWords = (menu) => String((menu && menu.main_menu_name) || '').trim() || MAIN_MENU_WORDS;
+
+/** The one name every site gives its main menu, or '' when they differ or one cannot be read. */
+export function sitesMainMenuName(sites, venueMenus) {
+  const byId = venueMenus && typeof venueMenus.get === 'function' ? venueMenus : new Map(listOf(venueMenus).filter((m) => m && m.id).map((m) => [m.id, m]));
+  const names = listOf(sites).filter((s) => s && s.venue_menu_id).map((s) => String(byId.get(s.venue_menu_id)?.name ?? '').trim());
+  if (!names.length || names.some((n) => !n)) return '';
+  return names.every((n) => normName(n) === normName(names[0])) ? names[0] : '';
+}
+
+/** The group menu as read, with its main menu's real name on it (the same object when nothing changes). */
+export function withMainMenuName(central, venueMenus) {
+  if (!central || !central.menu || !venueMenus) return central;
+  const name = sitesMainMenuName(central.sites, venueMenus);
+  if ((central.menu.main_menu_name || '') === name) return central;
+  const menu = { ...central.menu };
+  if (name) menu.main_menu_name = name; else delete menu.main_menu_name;
+  return { ...central, menu };
+}
+
 /** Every menu of the group menu, the main one first: [{ key, name, main }]. */
 export function groupMenus(menu) {
-  return [{ key: MAIN_MENU, name: MAIN_MENU_WORDS, main: true }, ...extraMenus(menu).map((m) => ({ key: m.id, name: m.name, main: false }))];
+  return [{ key: MAIN_MENU, name: mainMenuWords(menu), main: true }, ...extraMenus(menu).map((m) => ({ key: m.id, name: m.name, main: false }))];
 }
+
+/** An other menu with the main menu's own name: a spare copy of it (Mozz, 27 Nov 2026). */
+export const isSpareOfMain = (menu, extra) => !!extra && !!(menu && menu.main_menu_name) && normName(extra.name) === normName(menu.main_menu_name);
 
 /** The top category of a category (a sub category is on the menus its top category is on). */
 export function rootCategory(category, catById) {
@@ -119,7 +150,7 @@ export function toggleMenuKey(category, catById, menu, key, on) {
 /** "Main and Catering", for a line about a category. */
 export function menuKeysWords(keys, menu) {
   const names = groupMenus(menu).filter((m) => listOf(keys).includes(m.key)).map((m) => m.name);
-  if (!names.length) return MAIN_MENU_WORDS;
+  if (!names.length) return mainMenuWords(menu);
   if (names.length === 1) return names[0];
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
@@ -190,7 +221,8 @@ export function extraMenuNameProblem(menu, name, exceptId = null) {
   if (!n) return 'Give the menu a name.';
   if (n.length > EXTRA_MENU_NAME_MAX) return `A menu name can be ${EXTRA_MENU_NAME_MAX} letters at most.`;
   const want = normName(n);
-  if (want === normName(MAIN_MENU_WORDS)) return 'The group menu already has its Main menu. Pick another name.';
+  if (want === normName(MAIN_MENU_WORDS)) return 'There is already a main menu. Pick another name.';
+  if (!exceptId && menu && menu.main_menu_name && want === normName(menu.main_menu_name)) return `${mainMenuWords(menu)} is already the main menu here, at every site. Pick another name.`;
   if (extraMenus(menu).some((m) => m.id !== exceptId && normName(m.name) === want)) return 'The group menu already has a menu with that name.';
   if (!exceptId && extraMenus(menu).length >= MAX_EXTRA_MENUS) return `A group menu can have ${MAX_EXTRA_MENUS} menus beside its main one.`;
   return '';
@@ -252,7 +284,8 @@ export function extraMenusChangeWords(before, after) {
 
 /** "Main and Catering" from saved keys and a Map (or object) of key to name; unknown keys are left out. */
 export function menuKeyNames(keys, names) {
-  const get = (k) => (k === MAIN_MENU ? MAIN_MENU_WORDS : (names && typeof names.get === 'function' ? names.get(k) : names && names[k]) || null);
+  const of = (k) => (names && typeof names.get === 'function' ? names.get(k) : names && names[k]) || null;
+  const get = (k) => (k === MAIN_MENU ? (of(MAIN_MENU) || MAIN_MENU_WORDS) : of(k));
   const list = (Array.isArray(keys) && keys.length ? keys : [MAIN_MENU]).map(get).filter(Boolean);
   if (!list.length) return 'other menus';
   return list.length === 1 ? list[0] : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;

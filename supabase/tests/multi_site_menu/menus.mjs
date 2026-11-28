@@ -31,7 +31,7 @@ const MIGS = path.resolve(HERE, '..', '..', 'migrations');
 const file = (n) => path.join(MIGS, n);
 
 export async function run(h) {
-  const { q, one, json, lit, psql, expect, central, readRaw, mkSet, stage, runSite, LA1, LA2, U, as, SERVICE, sfx, DB } = h;
+  const { q, one, json, lit, psql, expect, central, readRaw, mkSet, stage, runSite, LA1, LA2, U, as, ANON, SERVICE, sfx, DB } = h;
   let r;
   const publish = (set) => {
     const V = json(`select msm_publish_now('${set}', true)`, as(U.E)).version_id;
@@ -170,6 +170,67 @@ export async function run(h) {
   expect('several menus: apply refuses a link to another company\'s menu', r.code !== 0 && /outside this site/.test(r.err), r.err);
   expect('several menus: the refused applies wrote nothing', one(`select is_default from menus where id = '${MAIN1}'`) === 't' && one(`select is_default from menus where id = 'menu-a1-bar'`) === 'f');
   runSite(V3, LA1); runSite(V3, LA2);
+
+  // ── 5.12.130: THE MAIN MENU IS SET ON PURPOSE AND CANNOT BE DELETED AT A SITE (20261218a) ──
+  // Peter, 28 Nov 2026: "we need a way to set this group menu to avoid things like what happened
+  // yesterday when I deleted the main menu". A1 has its main menu (menu-a1), its own Catering the
+  // group menu uses (menu-a1-cater) and its own Bar menu nobody manages; A2's Catering was made by publish.
+  const LOCK = file('20261218a_OPS_multi_site_menu_main_menu_lock.sql');
+  r = psql(['-d', DB, '-1', '-At', '-f', LOCK]);
+  expect('main menu lock: 20261218a applies as one transaction', r.code === 0, r.err);
+  expect('main menu lock: the check row reads 4 functions, 1 trigger, 0 sites with the main menu missing', r.out.split('\n').pop() === '4|1|0', r.out);
+  r = psql(['-d', DB, '-1', '-At', '-f', LOCK]);
+  expect('main menu lock: it applies a second time and reads the same', r.code === 0 && r.out.split('\n').pop() === '4|1|0', r.err || r.out);
+  const places = (loc, who) => json(`select msm_managed_places('${loc}')`, who).menus.map((m) => `${m.role}:${m.id}`).join(',');
+  expect('main menu lock: a site reads its main menu and the other menu the group menu uses, never its own Bar menu', places(LA1, as(U.O)) === `main:${MAIN1},other:menu-a1-cater`, places(LA1, as(U.O)));
+  expect('main menu lock: at A2 the Catering menu publish made is one of them', places(LA2, as(U.O)) === `main:${MAIN2},other:${cater2}`, places(LA2, as(U.O)));
+  expect('main menu lock: a head office editor with no place at the site reads nothing either (the list is for the site\'s own Back Office)', places(LA1, as(U.E)) === '', places(LA1, as(U.E)));
+  expect('main menu lock: a person of another company reads nothing', places(LA1, as(U.EB)) === '', places(LA1, as(U.EB)));
+  r = q(`select msm_managed_places('${LA1}')`, ANON);
+  expect('main menu lock: nobody signed out can ask', r.code !== 0, r.out);
+  // The delete a person at the site tries.
+  r = q(`delete from menus where id = '${MAIN1}'`, as(U.E));
+  expect('main menu lock: a signed in person cannot delete the main menu, and the words say where to change it', r.code !== 0 && /writes into at this site/.test(r.err) && /Menu details, Sites/.test(r.err), r.err);
+  r = q(`delete from menus where id = 'menu-a1-cater'`, as(U.E));
+  expect('main menu lock: nor a menu the group menu uses as one of its other menus', r.code !== 0 && /uses this menu at this site/.test(r.err), r.err);
+  r = q(`delete from menus where id = '${cater2}'`, as(U.E));
+  expect('main menu lock: nor the one publish made', r.code !== 0 && /uses this menu at this site/.test(r.err), r.err);
+  expect('main menu lock: all three are still there', one(`select count(*) from menus where id in ('${MAIN1}', 'menu-a1-cater', '${cater2}')`) === '3');
+  one(`insert into menus (id, location_id, name, is_default, sort_order) values ('menu-a1-own', '${LA1}', 'Own', false, 8), ('menu-a1-next', '${LA1}', 'Next', false, 9), ('menu-a1-off', '${LA1}', 'Off', false, 10)`);
+  one(`update menus set is_active = false where id = 'menu-a1-off'`);
+  r = q(`delete from menus where id = 'menu-a1-own'`, as(U.E));
+  expect('main menu lock: a site\'s own menu the group menu does not use is deleted as before', r.code === 0 && one(`select count(*) from menus where id = 'menu-a1-own'`) === '0', r.err);
+  // Setting the main menu, on purpose.
+  const setMain = (vid, who = as(U.E), loc = LA1) => q(`select msm_set_site_menu('${menuId}', '${loc}', '${vid}')`, who);
+  r = setMain('menu-a1-next', as(U.V));
+  expect('main menu lock: a viewer cannot set a site\'s main menu', r.code !== 0, r.out);
+  r = setMain('menu-a1-next', as(U.EB));
+  expect('main menu lock: nor a person of another company', r.code !== 0, r.out);
+  r = setMain('menu-b1');
+  expect('main menu lock: a menu of another site is refused', r.code !== 0 && /not at that site/.test(r.err), r.err);
+  r = setMain('menu-a1-off');
+  expect('main menu lock: a menu that is switched off is refused', r.code !== 0 && /switched off/.test(r.err), r.err);
+  r = setMain('menu-a1-cater');
+  expect('main menu lock: a menu that is already one of the other menus is refused', r.code !== 0 && /already one of/.test(r.err), r.err);
+  expect('main menu lock: nothing refused changed the main menu', one(`select venue_menu_id from msm_menu_sites where menu_id = '${menuId}' and location_id = '${LA1}'`) === MAIN1);
+  let set1 = json(`select msm_set_site_menu('${menuId}', '${LA1}', 'menu-a1-next')`, as(U.E));
+  expect('main menu lock: an editor sets the main menu, and is told what it was', set1.ok === true && set1.changed === true && set1.was === MAIN1 && set1.name === 'Next', JSON.stringify(set1));
+  expect('main menu lock: the new one is now the protected one, and the old one is the site\'s own again', places(LA1, as(U.O)) === 'main:menu-a1-next,other:menu-a1-cater', places(LA1, as(U.O)));
+  r = q(`delete from menus where id = 'menu-a1-next'`, as(U.E));
+  expect('main menu lock: the newly set main menu cannot be deleted either', r.code !== 0 && /writes into at this site/.test(r.err), r.err);
+  // The server (publish, a job) and ServOS support are not stopped: a person at the site is.
+  r = q(`delete from menus where id = 'menu-a1-next'`, SERVICE);
+  expect('main menu lock: the server is not stopped by it', r.code === 0 && one(`select count(*) from menus where id = 'menu-a1-next'`) === '0', r.err);
+  expect('main menu lock: the file\'s own count now sees one site with its main menu missing', one(`select count(*) from msm_menu_sites ms join msm_menus m on m.id = ms.menu_id and m.status = 'live' where ms.venue_menu_id is not null and not exists (select 1 from menus x where x.id = ms.venue_menu_id and x.location_id = ms.location_id)`) === '1');
+  set1 = json(`select msm_set_site_menu('${menuId}', '${LA1}', '${MAIN1}')`, as(U.E));
+  expect('main menu lock: and the way out of that is the same setting: pick the site\'s menu again', set1.ok === true && set1.changed === true && places(LA1, as(U.O)) === `main:${MAIN1},other:menu-a1-cater`, JSON.stringify(set1));
+  set1 = json(`select msm_set_site_menu('${menuId}', '${LA1}', '${MAIN1}')`, as(U.E));
+  expect('main menu lock: setting the same menu again changes nothing', set1.ok === true && set1.changed === false, JSON.stringify(set1));
+  one(`delete from menus where id = 'menu-a1-off'`);
+  r = psql(['-d', DB, '-1', '-At', '-f', file('20261218a_OPS_multi_site_menu_main_menu_lock_ROLLBACK.sql')]);
+  expect('main menu lock: the roll back runs and reads 0|0', r.code === 0 && r.out.split('\n').pop() === '0|0', r.err || r.out);
+  r = psql(['-d', DB, '-1', '-At', '-f', file('20261218a_OPS_multi_site_menu_main_menu_lock_ROLLBACK.sql')]);
+  expect('main menu lock: the roll back runs twice', r.code === 0 && r.out.split('\n').pop() === '0|0', r.err || r.out);
 
   // ── roll back ─────────────────────────────────────────────────────────────
   r = psql(['-d', DB, '-1', '-At', '-f', file('20261214a_OPS_multi_site_menu_several_menus_ROLLBACK.sql')]);

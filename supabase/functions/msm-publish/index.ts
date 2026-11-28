@@ -202,6 +202,29 @@ async function planFor(v: Row, loc: string, { precheck = false } = {}) {
   return { plan, health, raw, fingerprint };
 }
 
+// 5.12.130: the copies publish made for an other menu that was later removed are deleted once
+// they are empty (Peter, 28 Nov 2026: a second "POS" menu was left at four sites). Only ids the
+// plan named (menus publish itself made, with no category and no link left on them), and never
+// one a POS profile or the online page is pinned to. A failure here never fails the site: the
+// next publish tries again.
+async function removeSpareMenus(loc: string, ids: string[] | undefined) {
+  try {
+    const list = (ids || []).filter((id) => typeof id === 'string' && id.startsWith('menu-msm-'));
+    if (!list.length) return;
+    const [{ data: pins }, { data: site }, { data: homed }, { data: linked }] = await Promise.all([
+      db.from('device_profiles').select('menu_id').eq('location_id', loc).in('menu_id', list),
+      db.from('locations').select('online_menu_id').eq('id', loc).maybeSingle(),
+      db.from('menu_categories').select('menu_id').eq('location_id', loc).in('menu_id', list),
+      db.from('menu_category_links').select('menu_id').in('menu_id', list),
+    ]);
+    const keep = new Set<string>([...(pins || []).map((r: Row) => r.menu_id), site?.online_menu_id, ...(homed || []).map((r: Row) => r.menu_id), ...(linked || []).map((r: Row) => r.menu_id)].filter(Boolean));
+    const gone = list.filter((id) => !keep.has(id));
+    if (gone.length) await db.from('menus').delete().eq('location_id', loc).in('id', gone);
+  } catch (e) {
+    console.warn('[msm-publish] spare menus were not removed', words(e));
+  }
+}
+
 async function runSite(versionId: string, loc: string): Promise<SiteResult> {
   const v = await version(versionId);
   const site = await siteRow(loc);
@@ -238,6 +261,7 @@ async function runSite(versionId: string, loc: string): Promise<SiteResult> {
       // queue; it runs when the company is switched on again (design 3.4).
       if (res.data?.ok === false && res.data?.reason === 'paused') return { location_id: loc, status: 'scheduled', words: res.data.words || 'Paused' };
       if (res.data?.ok === false && res.data?.reason === 'changed') continue;     // read again once
+      await removeSpareMenus(loc, plan.spareMenus);
       return { location_id: loc, status: res.data?.push_id ? 'done' : 'nothing', words: countsWords(plan.counts) || 'Nothing to change', push_id: res.data?.push_id || null };
     }
     return await fail(`Someone was saving the menu at ${site.name}; it will try again in a minute.`, 1);

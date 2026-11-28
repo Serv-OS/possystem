@@ -23,7 +23,7 @@
 import { useState, useMemo, useCallback, useEffect, useRef, createContext, useContext } from 'react';
 import { attachCatOptions, splitLockedTargets, lockedResultLine } from '../../lib/menu/modifierAttach';
 import { useStore, findDuplicateProductName, bulkUpdateMenuItems, bulkSummaryWords, runInMenuWriteQueue, MENU_WAIT_MS, loadVenueMenu, tabVenue } from '../../store';
-import { msmManagedState, subscribeMsmManaged, isMsmManaged } from '../../lib/msm/msmManaged.js';
+import { msmManagedState, subscribeMsmManaged, isMsmManaged, msmManagedMenuRole, msmMenuDeleteWords } from '../../lib/msm/msmManaged.js';
 import { itemLock, groupLock, OWNED_TAX_KEYS } from '../../lib/msm/msmLock.js';
 import { ONCE_EACH, isOnceEach, isSeveral } from '../../lib/choiceKinds.js';
 import { SOLD_AS_TYPES, SOLD_AS_WORDS, notSoldAs, toggleSoldAs, withNotSoldAs, soldAsSummary, sameSoldAs } from '../../lib/soldAs.js';
@@ -571,6 +571,10 @@ function MenuTab() {
   const { menuCategories, menuItems, menus, addMenu, updateMenu, removeMenu, addCategory, updateCategory, removeCategory,
           addMenuItem, updateMenuItem, archiveMenuItem, eightySixIds, toggle86,
           markBOChange, showToast, modifierGroupDefs } = useStore();
+  // 5.12.130: the menus the Multi site menu uses here arrive after this screen opens; draw again
+  // when they do, so the lock on a managed menu shows at once.
+  const [, setMsmMenusTick] = useState(0);
+  useEffect(() => subscribeMsmManaged(() => setMsmMenusTick((n) => n + 1)), []);
 
   const [selMenuId, setSelMenuId] = useState(menus?.[0]?.id||'menu-1');
   // v5.5.955 — THE PHANTOM 'menu-1'. If Menu manager mounts before menus finish
@@ -919,7 +923,15 @@ function MenuTab() {
                     <button onClick={()=>{ setEditingMenuId(isEditing ? null : m.id); }}
                       title="Edit menu settings"
                       style={{ width:20,height:20,borderRadius:5,border:'1px solid var(--bdr)',background:isEditing?'var(--acc-d)':'var(--bg1)',color:isEditing?'var(--acc)':'var(--t3)',cursor:'pointer',fontSize:11,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>✎</button>
-                    {!(m.isDefault ?? m.is_default) && (
+                    {/* 5.12.130: a menu the Multi site menu uses here cannot be deleted at the site
+                        (it says so, and where to change it). */}
+                    {msmManagedMenuRole(m.id) && (
+                      <span data-testid="menu-managed-lock" title={msmMenuDeleteWords(m.id)}
+                        style={{ height:20,padding:'0 6px',borderRadius:5,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',fontSize:10,fontWeight:700,display:'flex',alignItems:'center',flexShrink:0,cursor:'help' }}>
+                        {msmManagedMenuRole(m.id) === 'main' ? 'Main, managed' : 'Managed'}
+                      </span>
+                    )}
+                    {!(m.isDefault ?? m.is_default) && !msmManagedMenuRole(m.id) && (
                       <button className="mm-del" onClick={()=>{
                           if (!confirm(`Delete "${m.name}"? This won't delete its categories or items.`)) return;
                           if (selMenuId===m.id && menus.length>1) setSelMenuId(menus.find(x=>x.id!==m.id).id);
