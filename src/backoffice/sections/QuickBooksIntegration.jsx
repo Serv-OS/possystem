@@ -245,7 +245,7 @@ export default function QuickBooksIntegration() {
                     </div>
                     <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                       {setup.production && <button style={S.btn} disabled={!!busy} onClick={() => connect('production')}>{busy === 'connect' ? 'Opening QuickBooks...' : 'Connect to QuickBooks'}</button>}
-                      {setup.sandbox && <button style={S.ghost} disabled={!!busy} onClick={() => connect('sandbox')}>Connect a test company (sandbox)</button>}
+                      {setup.sandbox && <button style={setup.production ? S.ghost : S.btn} disabled={!!busy} onClick={() => connect('sandbox')}>{busy === 'connect' && !setup.production ? 'Opening QuickBooks...' : 'Connect a test company (sandbox)'}</button>}
                     </div>
                     {status?.isSuper && setup.missing?.length > 0 && <div style={{ ...S.note, marginTop: 10 }}>Not set yet: {setup.missing.join(', ')}.</div>}
                   </>

@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    v: '5.12.133',
+    date: '28 Nov 2026',
+    items: [
+      'QuickBooks: any account that can open the site can now connect a QuickBooks test company (sandbox), not only ServOS staff (Peter, 28 Nov 2026: "I need to be able to connect any account I wish so I want my dev to be able to be connecting"). While live QuickBooks keys are not set, Connect a test company is the main button.',
+      'A test company can be tried on any ServOS customer: connecting it moves it to that customer, and the other customer\'s sites let go of it (their setup is kept and the move is logged). A live QuickBooks company is still never shared by two ServOS customers.',
+    ],
+  },
+  {
     v: '5.12.131',
     date: '28 Nov 2026',
     items: [
