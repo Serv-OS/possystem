@@ -48,6 +48,7 @@ import { runBulkEdits, bulkSummaryWords } from '../lib/menuBulk';
 import { scheduleMenuTranslate } from '../lib/menuTranslateTrigger';
 import { createScopedPropagator, savedForPropagation } from '../lib/scopedPropagation';
 import { isMsmManaged, isMsmManagedGroup, msmManagedState, msmMenuDeleteWords } from '../lib/msm/msmManaged.js';
+import { siteCategoryDeleteWords } from '../lib/categoryDelete.js';
 import { lockedItemPatch, lockedGroupPatch, lockedOptionPatch, droppedWords } from '../lib/msm/msmLock.js';
 import { withTimeout } from '../lib/withTimeout';
 import { buildLegacyProfiles } from '../lib/taxAdapter';
@@ -1827,6 +1828,10 @@ export const useStore = create((set, get) => ({
     return menuWriters.categories.edit(id, patch, prev, updated, { liveRow: updated, opened: opts.opened || null });
   },
   removeCategory: id => {
+    // 5.12.132 (Peter, 28 Nov 2026): never a category the Multi site menu manages, one that still
+    // has products, or one with sub categories (they would go with it). lib/categoryDelete.js.
+    const why = siteCategoryDeleteWords(id, useStore.getState().menuCategories, useStore.getState().menuItems);
+    if (why) { useStore.getState().showToast?.(why, 'error'); return Promise.resolve({ ok: false, words: why }); }
     const removed = useStore.getState().menuCategories.find(c => c.id===id);
     set(s => ({ menuCategories: s.menuCategories.filter(c => c.id!==id) }));
     menuWriters.categories.forgetCreate(id);   // 27 Sep 2026: never offered back by Push to POS

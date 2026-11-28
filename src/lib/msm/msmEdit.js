@@ -497,6 +497,10 @@ export function newCategoryChange(ctx, { id, label, parent_id = null, route_like
   if (parent_id && !findCategory(ctx.eff, parent_id)) return { words: 'Pick a category to put it under.' };
   if (!parent_id && !route_like_id) return { words: 'Pick which category it prints like, so the kitchen gets its tickets.' };
   if (route_like_id && !findCategory(ctx.eff, route_like_id)) return { words: 'Pick which category it prints like.' };
+  // 5.12.132 (Peter, 28 Nov 2026: "lets you create a duplicate named category, shouldnt"): never a
+  // second category of the same name in the same place.
+  const twin = categoryTwin(ctx.eff, name, parent_id || null);
+  if (twin) return { words: `There is already a category called ${twin.label}${twin.archived ? ' (removed: bring it back on the Categories tab)' : ''}. Use that one, or pick another name.` };
   const siblings = listOf(ctx.eff?.categories).filter((c) => (c.parent_id || null) === (parent_id || null));
   const sort = siblings.reduce((m, c) => Math.max(m, Number(c.sort_order) || 0), 0) + 1;
   return {
@@ -506,6 +510,133 @@ export function newCategoryChange(ctx, { id, label, parent_id = null, route_like
       before: {},
     },
   };
+}
+
+// ── CATEGORIES TAB (5.12.132) ───────────────────────────────────────────────
+// Peter, 28 Nov 2026: "its almost like we need a way to remove and manage categories better".
+// His three answers: removing a category that still has products says "You still have products
+// in this category. Move them before deleting."; the same name on sync combines without asking;
+// a site's own Back Office cannot delete a category the Multi site menu manages.
+
+const nameKey = (s) => String(s ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+
+/** A category of this name in this place (same parent), live or removed, other than exceptId. */
+export function categoryTwin(central, label, parentId = null, exceptId = null) {
+  const want = nameKey(label);
+  if (!want) return null;
+  const same = listOf(central?.categories).filter((c) => c && c.id !== exceptId && (c.parent_id || null) === (parentId || null) && nameKey(c.label) === want);
+  return same.find((c) => !c.archived) || same[0] || null;
+}
+
+/** The products in a category: its own, and the ones that are also in it (Also in). Never a removed one. */
+export function productsInCategory(central, categoryId) {
+  return listOf(central?.products).filter((p) => p && !p.archived && !p.parent_product_id
+    && (p.category_id === categoryId || listOf(p.extra_category_ids).includes(categoryId)));
+}
+
+/** Its sub categories that are not removed. */
+const liveKids = (central, categoryId) => listOf(central?.categories).filter((c) => c && !c.archived && c.parent_id === categoryId);
+
+/**
+ * One row per category for the Categories tab: [{ category, depth, products, kids, sites, archived }].
+ *   sites   how many of the Multi site menu's sites have it
+ */
+export function categoryRows(central) {
+  const all = listOf(central?.categories).filter(Boolean);
+  const byParent = new Map();
+  for (const c of all) { const k = c.parent_id || null; if (!byParent.has(k)) byParent.set(k, []); byParent.get(k).push(c); }
+  for (const list of byParent.values()) list.sort((a, b) => ((Number(a.sort_order) || 0) - (Number(b.sort_order) || 0)) || String(a.label).localeCompare(String(b.label)));
+  const siteCount = new Map();
+  for (const cs of listOf(central?.catSites)) siteCount.set(cs.category_id, (siteCount.get(cs.category_id) || 0) + 1);
+  const out = [];
+  const seen = new Set();
+  const walk = (parent, depth) => {
+    for (const c of byParent.get(parent) || []) {
+      if (seen.has(c.id) || depth > 12) continue;
+      seen.add(c.id);
+      out.push({ category: c, depth, products: productsInCategory(central, c.id).length, kids: liveKids(central, c.id).length, sites: siteCount.get(c.id) || 0, archived: !!c.archived });
+      walk(c.id, depth + 1);
+    }
+  };
+  walk(null, 0);
+  return out;
+}
+
+/**
+ * Remove a category from the Multi site menu. Refused while it still has products or sub
+ * categories (Peter's words). On publish it comes off every site's menus, and a site's copy with
+ * nothing left in it is deleted there, so it is gone from every list (msmPlan spareCategories).
+ * Returns { change } or { words }.
+ */
+export function categoryRemoveChange(ctx, categoryId) {
+  const c = findCategory(ctx.eff, categoryId);
+  if (!c) return { words: 'That category is not in the Multi site menu.' };
+  if (c.archived) return { change: null };
+  const n = productsInCategory(ctx.eff, categoryId).length;
+  if (n) return { words: `You still have products in this category. Move them before deleting. (${c.label} has ${n} product${n === 1 ? '' : 's'}.)` };
+  const kids = liveKids(ctx.eff, categoryId);
+  if (kids.length) return { words: `${c.label} still has sub categories: ${kids.slice(0, 4).map((k) => k.label).join(', ')}${kids.length > 4 ? ' and more' : ''}. Remove or move them first.` };
+  if (listOf(ctx.eff?.categories).some((x) => x && !x.archived && x.route_like_id === categoryId)) {
+    return { words: `Another category prints like ${c.label}. Pick a different category for it to print like first.` };
+  }
+  const liveC = findCategory(ctx.live, categoryId);
+  return { change: { target: 'category', entity_id: categoryId, location_id: null, op: 'update', after: { archived: true }, before: { archived: liveC ? !!liveC.archived : false } } };
+}
+
+/** Bring a removed category back (refused when a live one already has its name in that place). */
+export function categoryBringBackChange(ctx, categoryId) {
+  const c = findCategory(ctx.eff, categoryId);
+  if (!c) return { words: 'That category is not in the Multi site menu.' };
+  if (!c.archived) return { change: null };
+  if (c.parent_id && findCategory(ctx.eff, c.parent_id)?.archived) return { words: 'The category it sits under is removed. Bring that one back first.' };
+  const twin = listOf(ctx.eff?.categories).find((x) => x && x.id !== categoryId && !x.archived && (x.parent_id || null) === (c.parent_id || null) && nameKey(x.label) === nameKey(c.label));
+  if (twin) return { words: `There is already a category called ${twin.label}. Rename one of them first.` };
+  const liveC = findCategory(ctx.live, categoryId);
+  return { change: { target: 'category', entity_id: categoryId, location_id: null, op: 'update', after: { archived: false }, before: { archived: liveC ? !!liveC.archived : true } } };
+}
+
+/**
+ * Merge one category into another: every product in it moves across (its variants follow), an
+ * "Also in" pointing at it points at the other instead, and the emptied category is removed.
+ * Returns { changes, moved, words } (words is a refusal when changes is empty).
+ */
+export function categoryMergeChanges(ctx, fromId, intoId) {
+  const from = findCategory(ctx.eff, fromId);
+  const into = findCategory(ctx.eff, intoId);
+  if (!from || !into || from.archived) return { changes: [], moved: 0, words: 'Pick two categories that are in the Multi site menu.' };
+  if (fromId === intoId) return { changes: [], moved: 0, words: 'Pick a different category to merge into.' };
+  if (into.archived) return { changes: [], moved: 0, words: `${into.label} is removed. Bring it back first, or pick another.` };
+  const kids = liveKids(ctx.eff, fromId);
+  if (kids.length) return { changes: [], moved: 0, words: `${from.label} has sub categories: ${kids.slice(0, 4).map((k) => k.label).join(', ')}. Merge or move them first.` };
+  if (listOf(ctx.eff?.categories).some((x) => x && x.id === intoId && x.parent_id === fromId)) return { changes: [], moved: 0, words: 'A category cannot be merged into one under it.' };
+  const changes = [];
+  const words = [];
+  let moved = 0;
+  // Its own products (and their variants) move across.
+  const own = listOf(ctx.eff?.products).filter((p) => p && !p.archived && !p.parent_product_id && p.category_id === fromId).map((p) => p.id);
+  if (own.length) {
+    const m = moveMany(ctx, own, intoId);
+    changes.push(...m.changes); words.push(...listOf(m.words)); moved += own.length;
+  }
+  // "Also in": the other category in its place, never twice, never its own category again.
+  for (const p of listOf(ctx.eff?.products)) {
+    if (!p || p.archived) continue;
+    const moving = own.includes(p.id);
+    if (!listOf(p.extra_category_ids).includes(fromId) && !(moving && listOf(p.extra_category_ids).includes(intoId))) continue;
+    const home = moving ? intoId : p.category_id;
+    const next = [...new Set(listOf(p.extra_category_ids).map((x) => (x === fromId ? intoId : x)))].filter((x) => x !== home);
+    const r = productUpdate(ctx, p.id, { extra_category_ids: next });
+    if (r.words) words.push(r.words); else if (r.change) { changes.push(r.change); if (!own.includes(p.id)) moved++; }
+  }
+  if (words.length) return { changes: [], moved: 0, words: words.join(' ') };
+  // Another category that prints like it prints like the other one instead.
+  for (const x of listOf(ctx.eff?.categories)) {
+    if (!x || x.archived || x.route_like_id !== fromId) continue;
+    changes.push({ target: 'category', entity_id: x.id, location_id: null, op: 'update', after: { route_like_id: intoId }, before: { route_like_id: fromId } });
+  }
+  const liveC = findCategory(ctx.live, fromId);
+  changes.push({ target: 'category', entity_id: fromId, location_id: null, op: 'update', after: { archived: true }, before: { archived: liveC ? !!liveC.archived : false } });
+  return { changes, moved, words: '' };
 }
 
 /**

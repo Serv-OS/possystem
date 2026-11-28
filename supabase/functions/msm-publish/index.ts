@@ -225,6 +225,27 @@ async function removeSpareMenus(loc: string, ids: string[] | undefined) {
   }
 }
 
+// 5.12.132: a category removed from the Multi site menu is deleted at the site once nothing is
+// in it, so it is gone from every list there. Checked again against the database first: no
+// product (of any kind, removed ones too) and no category under it. A failure never fails the site.
+async function removeSpareCategories(loc: string, ids: string[] | undefined) {
+  try {
+    const list = (ids || []).filter((id) => typeof id === 'string' && id);
+    if (!list.length) return;
+    const [{ data: inCat }, { data: kids }, { data: items }] = await Promise.all([
+      db.from('menu_items').select('cat').eq('location_id', loc).in('cat', list),
+      db.from('menu_categories').select('parent_id').eq('location_id', loc).in('parent_id', list),
+      db.from('menu_items').select('cats').eq('location_id', loc).not('cats', 'is', null),
+    ]);
+    const keep = new Set<string>([...(inCat || []).map((r: Row) => r.cat), ...(kids || []).map((r: Row) => r.parent_id)].filter(Boolean));
+    for (const r of items || []) for (const c of Array.isArray(r.cats) ? r.cats : []) keep.add(c);
+    const gone = list.filter((id) => !keep.has(id));
+    if (gone.length) await db.from('menu_categories').delete().eq('location_id', loc).in('id', gone);
+  } catch (e) {
+    console.warn('[msm-publish] removed categories were not deleted', words(e));
+  }
+}
+
 async function runSite(versionId: string, loc: string): Promise<SiteResult> {
   const v = await version(versionId);
   const site = await siteRow(loc);
@@ -262,6 +283,7 @@ async function runSite(versionId: string, loc: string): Promise<SiteResult> {
       if (res.data?.ok === false && res.data?.reason === 'paused') return { location_id: loc, status: 'scheduled', words: res.data.words || 'Paused' };
       if (res.data?.ok === false && res.data?.reason === 'changed') continue;     // read again once
       await removeSpareMenus(loc, plan.spareMenus);
+      await removeSpareCategories(loc, plan.spareCategories);
       return { location_id: loc, status: res.data?.push_id ? 'done' : 'nothing', words: countsWords(plan.counts) || 'Nothing to change', push_id: res.data?.push_id || null };
     }
     return await fail(`Someone was saving the menu at ${site.name}; it will try again in a minute.`, 1);

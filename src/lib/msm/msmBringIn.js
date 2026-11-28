@@ -441,6 +441,14 @@ function bringMachinery(ctx) {
     const like = listOf(C.categories).find((c) => c && !c.archived && !here.has(c.id)
       && (c.parent_id || null) === (parentId || null) && normName(c.label) === normName(label));
     if (like) return like.id;
+    // 5.12.132 (Peter, 28 Nov 2026: the same name "needs to combine them"): a category of this
+    // name that this site already has in the Multi site menu takes the product. Never a twin.
+    const sameHere = listOf(C.categories).find((c) => c && !c.archived && here.has(c.id)
+      && (c.parent_id || null) === (parentId || null) && normName(c.label) === normName(label));
+    if (sameHere) {
+      words.push(`${siteName} has two categories called "${label}". The product goes into the one the Multi site menu already has, so they are combined.`);
+      return sameHere.id;
+    }
     const id = idGen();
     const after = {
       label, parent_id: parentId, route_like_id: null, icon: v.icon ?? null, color: v.color ?? null,

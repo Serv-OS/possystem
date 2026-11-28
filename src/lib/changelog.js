@@ -1,5 +1,17 @@
 export const CHANGELOG = [
   {
+    v: '5.12.132',
+    date: '28 Nov 2026',
+    items: [
+      'Multi site menu: a new Categories tab (Peter, 28 Nov 2026: "we need a way to remove and manage categories better"). Every category, with how many products it has and at how many sites. Rename, Merge into another, Remove, and a Removed list with Bring back.',
+      'Remove is refused while a category still has products: "You still have products in this category. Move them before deleting." Merge into moves them all across for you, then removes it.',
+      'A removed category comes off every site when you publish, and each site\'s copy is deleted there once it is empty, so it is gone from every list (it used to stay in the drop downs).',
+      'No more duplicate names: a new category, a rename or a bring back with a name already in use is refused, in the Multi site menu and in a site\'s own Back Office. Bringing in a site product whose category has the same name as one in the Multi site menu, and a menu import, now combine into the one category.',
+      'A site\'s own Back Office can no longer delete a category the Multi site menu manages: it shows Managed in place of the cross. Deleting any category that still has products or sub categories is refused there too, with the reason.',
+      'Needs SQL 20261219a for the database lock. Until it is run, the screen lock and every rule above still work.',
+    ],
+  },
+  {
     v: '5.12.131',
     date: '28 Nov 2026',
     items: [

@@ -23,7 +23,8 @@
 import { useState, useMemo, useCallback, useEffect, useRef, createContext, useContext } from 'react';
 import { attachCatOptions, splitLockedTargets, lockedResultLine } from '../../lib/menu/modifierAttach';
 import { useStore, findDuplicateProductName, bulkUpdateMenuItems, bulkSummaryWords, runInMenuWriteQueue, MENU_WAIT_MS, loadVenueMenu, tabVenue } from '../../store';
-import { msmManagedState, subscribeMsmManaged, isMsmManaged, msmManagedMenuRole, msmMenuDeleteWords } from '../../lib/msm/msmManaged.js';
+import { msmManagedState, subscribeMsmManaged, isMsmManaged, msmManagedMenuRole, msmMenuDeleteWords, msmCategoryDeleteWords } from '../../lib/msm/msmManaged.js';
+import { siteCategoryAddWords, siteCategoryDeleteWords } from '../../lib/categoryDelete.js';
 import { itemLock, groupLock, OWNED_TAX_KEYS } from '../../lib/msm/msmLock.js';
 import { ONCE_EACH, isOnceEach, isSeveral } from '../../lib/choiceKinds.js';
 import { SOLD_AS_TYPES, SOLD_AS_WORDS, notSoldAs, toggleSoldAs, withNotSoldAs, soldAsSummary, sameSoldAs } from '../../lib/soldAs.js';
@@ -839,6 +840,9 @@ function MenuTab() {
       _menuId = created?.id || null;
       if (_menuId) { setSelMenuId(_menuId); showToast('This venue had no menu — created "Main menu" for you', 'success'); }
     }
+    // 5.12.132: never a second category of the same name in the same place.
+    const _twin = siteCategoryAddWords(menuCategories, catForm.label, catForm.parentId || null);
+    if (_twin) { showToast(_twin, 'error'); return; }
     addCategory({ menuId:_menuId, ...catForm, parentId:catForm.parentId||null, sortOrder: _sibs.length ? Math.max(..._sibs.map(c=>c.sortOrder||0)) + 1 : 0 });
     markBOChange(); showToast(`"${catForm.label}" added`,'success');
     setCatForm({label:'',icon:'🍽',color:'#3b82f6',parentId:''}); setAddingCat(false);
@@ -1185,7 +1189,7 @@ function MenuTab() {
                     <span className="mm-acts" style={{ position:'absolute', right:0, top:'50%', transform:'translateY(-50%)', display:'flex', gap:4 }}>
                       <button onClick={e=>{e.stopPropagation();setEditingCat(cat);}} title={CATEGORY_PHOTO_COPY.editCategory} aria-label={CATEGORY_PHOTO_COPY.editCategory} style={{ width:20,height:20,borderRadius:5,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',cursor:'pointer',fontSize:11,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>✎</button>
                       <button onClick={e=>{e.stopPropagation();setMovingCatId(cat.id);}} title="Move / nest this category" style={{ width:20,height:20,borderRadius:5,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',cursor:'pointer',fontSize:11,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>↕</button>
-                      <button className="mm-del" onClick={e=>{e.stopPropagation();if(confirm(`Delete "${cat.label}"? Items in this category will become uncategorised.`)){removeCategory(cat.id);if(selCatId===cat.id)setSelCatId(null);markBOChange();}}} title="Delete category" style={{ width:20,height:20,borderRadius:5,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',cursor:'pointer',fontSize:12,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>×</button>
+                      {msmCategoryDeleteWords(cat.id) ? <span data-testid="category-managed-lock" title={msmCategoryDeleteWords(cat.id)} style={{ height:20,padding:'0 5px',borderRadius:5,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',fontSize:9.5,fontWeight:700,display:'flex',alignItems:'center',cursor:'help' }}>Managed</span> : <button className="mm-del" onClick={e=>{e.stopPropagation();const why=siteCategoryDeleteWords(cat.id,menuCategories,menuItems);if(why){showToast(why,'error');return;}if(confirm(`Delete "${cat.label}"? It is empty, so nothing else changes.`)){removeCategory(cat.id);if(selCatId===cat.id)setSelCatId(null);markBOChange();}}} title="Delete category" style={{ width:20,height:20,borderRadius:5,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',cursor:'pointer',fontSize:12,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>×</button>}
                     </span>
                   </span>
                 </div>
@@ -1212,7 +1216,7 @@ function MenuTab() {
                           <span className="mm-acts" style={{ position:'absolute', right:0, top:'50%', transform:'translateY(-50%)', display:'flex', gap:4 }}>
                             <button onClick={e=>{e.stopPropagation();setEditingCat(sub);}} title={CATEGORY_PHOTO_COPY.editCategory} aria-label={CATEGORY_PHOTO_COPY.editCategory} style={{ width:18,height:18,borderRadius:4,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',cursor:'pointer',fontSize:10,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>✎</button>
                             <button onClick={e=>{e.stopPropagation();setMovingCatId(sub.id);}} title="Move / un-nest" style={{ width:18,height:18,borderRadius:4,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',cursor:'pointer',fontSize:10,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>↕</button>
-                            <button className="mm-del" onClick={e=>{e.stopPropagation();if(confirm(`Delete "${sub.label}"?`)){removeCategory(sub.id);if(selCatId===sub.id)setSelCatId(null);markBOChange();}}} title="Delete" style={{ width:18,height:18,borderRadius:4,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',cursor:'pointer',fontSize:11,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>×</button>
+                            {msmCategoryDeleteWords(sub.id) ? <span data-testid="category-managed-lock" title={msmCategoryDeleteWords(sub.id)} style={{ height:18,padding:'0 4px',borderRadius:4,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',fontSize:9,fontWeight:700,display:'flex',alignItems:'center',cursor:'help' }}>Managed</span> : <button className="mm-del" onClick={e=>{e.stopPropagation();const why=siteCategoryDeleteWords(sub.id,menuCategories,menuItems);if(why){showToast(why,'error');return;}if(confirm(`Delete "${sub.label}"?`)){removeCategory(sub.id);if(selCatId===sub.id)setSelCatId(null);markBOChange();}}} title="Delete" style={{ width:18,height:18,borderRadius:4,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',cursor:'pointer',fontSize:11,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>×</button>}
                           </span>
                         </span>
                       </div> ); })()}
@@ -1560,7 +1564,7 @@ function MenuTab() {
             markBOChange();
             Promise.resolve(updateCategory(opened.id, p, { opened })).then(r => { if (r?.ok) showToast('Updated','success'); });
           }}
-          onDelete={()=>{removeCategory(editingCat.id);setSelCatId(null);setEditingCat(null);markBOChange();}}
+          onDelete={()=>{const why=siteCategoryDeleteWords(editingCat.id,menuCategories,menuItems);if(why){showToast(why,'error');return;}removeCategory(editingCat.id);setSelCatId(null);setEditingCat(null);markBOChange();}}
           onClose={()=>setEditingCat(null)}/>
       )}
     </div>
