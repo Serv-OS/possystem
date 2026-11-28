@@ -1,0 +1,162 @@
+// QuickBooks slice 1 (5.12.131): the pure rules of Connect and Setup, and the token seal.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  authorizeUrl, keysFor, mayConnect, safeReturnUrl, tokenTimes, accessFresh, faultWords, cleanMapping, fillFromMade,
+  accountsToMake, setupGaps, suggestLocation, locationNameFor, validAccountName, publicConnection, sameCompany, apiBase,
+  ACCOUNT_ROLES, makeableAccounts,
+} from '../../../supabase/functions/_shared/qboPlan.js';
+import { tokenKey, sealToken, openToken } from '../../../supabase/functions/_shared/qboCrypto.js';
+
+const acct = (id, name, type, active = true) => ({ id, name, fullName: name, type, sub: null, number: null, active });
+const ACCOUNTS = [
+  acct('1', 'ServOS Takings Clearing', 'Other Current Asset'),
+  acct('2', 'ServOS Tips Payable', 'Other Current Liability'),
+  acct('3', 'Checking', 'Bank'),
+  acct('4', 'Sales', 'Income'),
+  acct('5', 'Old clearing', 'Other Current Asset', false),
+  acct('6', 'Card Fees', 'Expense'),
+];
+
+test('authorize URL: Intuit\'s parameters, spaces as %20, exact redirect', () => {
+  const u = authorizeUrl('CID', 'https://x.supabase.co/functions/v1/qbo-connect', 's.t', 'com.intuit.quickbooks.accounting openid');
+  assert.ok(u.startsWith('https://appcenter.intuit.com/connect/oauth2?'));
+  assert.match(u, /client_id=CID/);
+  assert.match(u, /response_type=code/);
+  assert.match(u, /scope=com\.intuit\.quickbooks\.accounting%20openid/);
+  assert.match(u, /redirect_uri=https%3A%2F%2Fx\.supabase\.co%2Ffunctions%2Fv1%2Fqbo-connect/);
+  assert.ok(!u.includes('+'));
+});
+
+test('keys and who may connect: sandbox is super admin only, nothing without the token key', () => {
+  const env = (m) => (n) => m[n] || '';
+  const both = keysFor(env({ QBO_CLIENT_ID: 'a', QBO_CLIENT_SECRET: 'b', QBO_SANDBOX_CLIENT_ID: 'c', QBO_SANDBOX_CLIENT_SECRET: 'd' }));
+  assert.ok(both.production && both.sandbox);
+  const half = keysFor(env({ QBO_CLIENT_ID: 'a' }));
+  assert.equal(half.production, null, 'an id without its secret is not a key');
+  assert.equal(mayConnect('sandbox', both, false, true).ok, false);
+  assert.equal(mayConnect('sandbox', both, true, true).ok, true);
+  assert.equal(mayConnect('production', both, false, true).ok, true);
+  assert.equal(mayConnect('production', both, true, false).ok, false, 'no QBO_TOKEN_KEY: refused');
+  assert.equal(mayConnect('production', half, true, true).ok, false);
+  assert.equal(mayConnect('staging', both, true, true).ok, false);
+});
+
+test('return address: ServOS pages only', () => {
+  const fb = 'https://app.serv-os.app/?mode=office';
+  assert.equal(safeReturnUrl('https://dev.serv-os.app/?mode=office&s=quickbooks', fb), 'https://dev.serv-os.app/?mode=office&s=quickbooks');
+  assert.equal(safeReturnUrl('https://evil.example/?x', fb), fb);
+  assert.equal(safeReturnUrl('https://serv-os.app.evil.example/', fb), fb);
+  assert.equal(safeReturnUrl('javascript:alert(1)', fb), fb);
+  assert.equal(safeReturnUrl('http://localhost:5173/?mode=office', fb), 'http://localhost:5173/?mode=office');
+  assert.equal(safeReturnUrl('', fb), fb);
+});
+
+test('token times from Intuit\'s reply; fresh means more than 5 minutes left', () => {
+  const now = Date.parse('2026-11-28T12:00:00Z');
+  const t = tokenTimes({ expires_in: 3600, x_refresh_token_expires_in: 8640000, x_refresh_token_hard_expires_in: 157680000 }, now);
+  assert.equal(t.access_expires_at, '2026-11-28T13:00:00.000Z');
+  assert.equal(t.refresh_expires_at, new Date(now + 8640000e3).toISOString());
+  assert.ok(t.refresh_hard_expires_at);
+  assert.equal(tokenTimes({}, now).refresh_expires_at, null);
+  assert.equal(accessFresh('2026-11-28T12:06:00Z', now), true);
+  assert.equal(accessFresh('2026-11-28T12:04:00Z', now), false);
+  assert.equal(accessFresh(null, now), false);
+});
+
+test('Fault in plain words, even inside a 200', () => {
+  assert.equal(faultWords({ Account: {} }), null);
+  const dup = faultWords({ Fault: { type: 'ValidationFault', Error: [{ code: '6240', Message: 'Duplicate Name Exists Error', Detail: 'The name supplied already exists.' }] } });
+  assert.equal(dup.code, '6240');
+  assert.match(dup.message, /already has something with that name/);
+  const other = faultWords({ Fault: { Error: [{ code: '999', Message: 'Odd', Detail: 'Thing' }] } });
+  assert.equal(other.message, 'Odd: Thing');
+  assert.ok(faultWords({ QueryResponse: { Fault: { Error: [{ code: '100', Message: 'x' }] } } }));
+});
+
+test('cleanMapping: ids only, active, the right account type', () => {
+  const { mapping, errors } = cleanMapping({
+    accounts: { takingsClearing: '1', tipsPayable: '4', cardFees: '6', discounts: '99' },
+    tenders: { card: '3', cash: '5', gift_card: '2' },
+  }, ACCOUNTS);
+  assert.deepEqual(mapping.accounts, { takingsClearing: '1', cardFees: '6' });
+  assert.deepEqual(mapping.tenders, { card: '3', gift_card: '2' });
+  assert.equal(errors.length, 3);
+  assert.ok(errors.some((e) => /Tips payable: Sales is an Income account/.test(e)));
+  assert.ok(errors.some((e) => /Discounts given: that account is not in QuickBooks/.test(e)));
+  assert.ok(errors.some((e) => /Cash: Old clearing is inactive/.test(e)));
+});
+
+test('fillFromMade never changes a chosen row; payments land on their kind\'s account', () => {
+  const made = { takingsClearing: '10', tipsPayable: '11', giftCards: '12', deposits: '13', cardFees: '14', discounts: '15', cardClearing: '16', cashClearing: '17' };
+  const out = fillFromMade({ accounts: { takingsClearing: '1' }, tenders: { card: '3' } }, made, { card: 'card', cash: 'cash', gift_card: 'gift_card', deposit: 'deposit', amex: 'other' });
+  assert.equal(out.accounts.takingsClearing, '1', 'kept');
+  assert.equal(out.accounts.tipsPayable, '11');
+  assert.equal(out.tenders.card, '3', 'kept');
+  assert.equal(out.tenders.cash, '17');
+  assert.equal(out.tenders.gift_card, '12', 'a gift card used is paid from the gift card liability');
+  assert.equal(out.tenders.deposit, '13');
+  assert.equal(out.tenders.amex, '16');
+});
+
+test('accounts ServOS makes: Intuit\'s type strings, safe names, card and cash clearing always', () => {
+  const list = accountsToMake({ card: 'card' });
+  const keys = list.map((a) => a.key);
+  for (const r of ACCOUNT_ROLES) assert.ok(keys.includes(r.key));
+  assert.ok(keys.includes('cardClearing') && keys.includes('cashClearing'));
+  for (const a of makeableAccounts()) {
+    assert.ok(validAccountName(a.name), a.name);
+    assert.ok(['Other Current Asset', 'Other Current Liability', 'Expense', 'Income'].includes(a.type), a.type);
+  }
+  assert.equal(validAccountName('A: B'), false);
+  assert.equal(validAccountName('x'.repeat(101)), false);
+  assert.equal(validAccountName('Say "hi"'), false);
+});
+
+test('setupGaps: connect first, the Location only when Track locations is on, every payment method', () => {
+  assert.deepEqual(setupGaps(null, []), ['Connect this site to a QuickBooks company.']);
+  const full = { accounts: Object.fromEntries(ACCOUNT_ROLES.map((r) => [r.key, '1'])), tenders: { card: '3', cash: '3' } };
+  assert.deepEqual(setupGaps({ connection_id: 'c', mapping: full }, ['card', 'cash'], { trackLocations: false }), []);
+  const g = setupGaps({ connection_id: 'c', mapping: full }, ['card', 'cash', 'gift_card'], { trackLocations: true });
+  assert.deepEqual(g, ['Choose this site\'s QuickBooks Location.', 'Choose where gift card payments go.']);
+});
+
+test('Location: matched by name, else the site\'s name made safe', () => {
+  const deps = [{ id: '1', name: 'Sandy', fullName: 'Sandy', active: true }, { id: '2', name: 'Provo', fullName: 'Utah:Provo', active: true }, { id: '3', name: 'SLC', fullName: 'SLC', active: false }];
+  assert.equal(suggestLocation('sandy', deps).id, '1');
+  assert.equal(suggestLocation('Provo', deps).id, '2');
+  assert.equal(suggestLocation('SLC', deps), null, 'inactive never suggested');
+  assert.equal(locationNameFor('Mozz: Daybreak "UT"'), 'Mozz Daybreak UT');
+  assert.equal(locationNameFor(''), 'ServOS site');
+});
+
+test('publicConnection never carries a token; one QuickBooks company per ServOS customer', () => {
+  const row = { id: 'c1', realm_id: '9341', environment: 'sandbox', company_name: 'Mozz test', access_token_enc: 'v1.x.y', refresh_token_enc: 'v1.x.z', created_at: '2026-11-28T00:00:00Z', refresh_expires_at: '2027-03-08T00:00:00Z' };
+  const p = publicConnection(row, Date.parse('2026-11-28T00:00:00Z'));
+  assert.equal(JSON.stringify(p).includes('v1.'), false);
+  assert.equal(p.sandbox, true);
+  assert.equal(p.signInDaysLeft, 100);
+  assert.equal(p.openUrl, null);
+  assert.equal(sameCompany('a', 'a'), true);
+  assert.equal(sameCompany('a', 'b'), false);
+  assert.equal(sameCompany(null, 'b'), true);
+  assert.equal(apiBase('sandbox'), 'https://sandbox-quickbooks.api.intuit.com');
+  assert.equal(apiBase('production'), 'https://quickbooks.api.intuit.com');
+});
+
+test('token seal: AES-GCM round trip, a new IV each time, the wrong key refused', async () => {
+  const b64 = (u8) => btoa(String.fromCharCode(...u8));
+  const raw = b64(new Uint8Array(32).map((_, i) => i));
+  const key = await tokenKey(raw);
+  assert.ok(key);
+  const a = await sealToken(key, 'refresh-123');
+  const b = await sealToken(key, 'refresh-123');
+  assert.notEqual(a, b);
+  assert.ok(!a.includes('refresh-123'));
+  assert.equal(await openToken(key, a), 'refresh-123');
+  const other = await tokenKey(b64(new Uint8Array(32).fill(7)));
+  await assert.rejects(() => openToken(other, a), /could not be opened/);
+  assert.equal(await tokenKey('short'), null);
+  assert.equal(await tokenKey(''), null);
+  await assert.rejects(() => sealToken(null, 'x'), /QBO_TOKEN_KEY/);
+});

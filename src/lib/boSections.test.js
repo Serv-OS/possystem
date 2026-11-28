@@ -74,7 +74,7 @@ test('15 sections, the decided keys, in sidebar order', () => {
 });
 
 test('the route map is built from the sidebar: every route in exactly one section', () => {
-  assert.equal(allRoutes.length, 103 + 7);   // 16 Nov 2026: the 7 hq- routes under Head office (no key, so they are in NO section); 5.12.67: website-report (Website report) under Customers; 5.12.40: marketing-forms (Forms) under Customers; 5.11.102: wf-chat (Team chat) under Workforce; 16 Oct 2026: stock-areas and stock-transfers under Inventory; 17 Oct: multi-site-menu under Menu; v5.11.96: the 6 Drop 3 stock routes; v5.11.92 (Drop 4a): stock-gp under Reports
+  assert.equal(allRoutes.length, 103 + 7 + 1);   // 5.12.131: quickbooks (QuickBooks (accounting)) under Settings; 16 Nov 2026: the 7 hq- routes under Head office (no key, so they are in NO section); 5.12.67: website-report (Website report) under Customers; 5.12.40: marketing-forms (Forms) under Customers; 5.11.102: wf-chat (Team chat) under Workforce; 16 Oct 2026: stock-areas and stock-transfers under Inventory; 17 Oct: multi-site-menu under Menu; v5.11.96: the 6 Drop 3 stock routes; v5.11.92 (Drop 4a): stock-gp under Reports
   assert.equal(new Set(allRoutes).size, allRoutes.length, 'no route listed twice');
   const map = buildRouteSections(NAV_IA);
   assert.equal(map.size, allRoutes.length - 7, 'the 7 Head office routes are in no section');
@@ -173,7 +173,7 @@ test('Mo: exactly Team, Workforce, Customers and Reports, every screen in them, 
   // By name, the things Peter said he must not touch, and the ones nobody mentioned.
   for (const id of ['overview', 'menu', 'discounts', 'tax', 'floorplan', 'stock-items', 'inventory', 'stock-reports', 'recipes', 'batches',
     'order-pad', 'suppliers', 'ops-overview', 'online', 'kiosks', 'devices', 'profiles', 'printers', 'card-payments',
-    'location', 'security', 'xero', 'ai']) assert.equal(canOpenRoute(id, MO), false, id);
+    'location', 'security', 'xero', 'quickbooks', 'ai']) assert.equal(canOpenRoute(id, MO), false, id);
   for (const id of ['staff', 'wf-rota', 'wf-payroll', 'customers', 'loyalty', 'giftcards', 'marketing-reports', 'reports', 'shift', 'eod'])
     assert.equal(canOpenRoute(id, MO), true, id);
   assert.equal(firstAllowedRoute(MO), 'staff', 'he lands on Team, the first of his four in the sidebar');
