@@ -283,7 +283,7 @@ test('wording: Change prices starts with no site ticked; the timeline and screen
   assert.match(tl, /`Version \$\{v\.version_no\}`/);
   assert.match(tl, /What changed at \{siteNames/);
   assert.match(read('MsmAddToProducts.jsx'), /`Which products ask "\$\{groupName\}"\?`/);
-  assert.match(read('MsmDetails.jsx'), /Goes into the <strong>/);
+  assert.match(read('MsmDetails.jsx'), /Main menu: <strong>/);   // 5.12.130: was "Goes into the" (the main menu is named, and can be set)
   assert.doesNotMatch(readSrc('./msmPublishHelp.js'), /looks quiet/);
   assert.match(read('MsmPublish.jsx'), /if \(p\.code !== 'changed_at_venue'\) warn\.push/);
 });

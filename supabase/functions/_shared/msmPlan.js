@@ -360,8 +360,8 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
   if (!venueMenuId || !menuById.has(venueMenuId)) {
     if (!T.sitesCreated.has(loc)) {
       problem('no_venue_menu', 'block', venueMenuId
-        // Menu details cannot re pick a site's menu yet (UI issue 12b): say what really helps.
-        ? 'The site\'s own menu that the group menu writes into was deleted at the site, so nothing is written here. Ask ServOS support to point the group menu at that site\'s menu. The other sites still publish.'
+        // 5.12.130: Menu details, Sites can now set a site's main menu (msm_set_site_menu).
+        ? 'This site\'s main menu, the one the Multi site menu writes into, was deleted at the site, so nothing is written here. Pick its main menu in Menu details, Sites, then publish again. The other sites still publish.'
         // A site added whose first publish did not finish (Sites refuses to add it again).
         : 'This site was added to the group menu, but the publish that adds it did not finish. Fix what that publish said, then press Retry on it in Publish history. The other sites still publish.');
       return finish(false);
@@ -1235,6 +1235,31 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
       if (newCategories.some((n) => n.categoryId === cid)) continue;      // made by this plan, already placed
       placeCategory(cid);
       placed.add(cid);
+    }
+  }
+
+  // ── 4a2. A CATEGORY LEFT ON NO MENU AT ALL GOES BACK ON THE MAIN MENU (5.12.130) ──
+  // Peter, 28 Nov 2026: "to avoid things like what happened yesterday when I deleted the main
+  // menu". When a site's menu is deleted the database empties every category's home and drops its
+  // links, so the categories are on NO menu: no POS, kiosk or online page shows them. A new main
+  // menu was then set for Sandy, and nothing put the categories on it, because a category was
+  // only ever placed when its own menus changed. So: on every publish to a site, a group category
+  // that belongs on the main menu and is on no menu the site has (no home that still exists, no
+  // link) gets the main menu as its home. A category that is still on another of the site's menus
+  // is left alone (the site arranged that; the health check says so), and so is one this set
+  // itself changes (section 4 does those). Checked on Ops, 28 Nov 2026: no site has one today.
+  {
+    const mainName = menuById.get(venueMenuId)?.name || MAIN_MENU_WORDS;
+    for (const c of listOf(C.categories)) {
+      if (!c || c.archived || c.parent_id || placed.has(c.id) || T.categories.has(c.id)) continue;
+      if (adoptedCategories.some((x) => x.categoryId === c.id) || newCategories.some((x) => x.categoryId === c.id)) continue;
+      const vid = venueCatOf(c.id);
+      const vrow = vid ? vCatById.get(vid) : null;
+      if (!vrow) continue;
+      if (!menuKeysOf(c, catById, C.menu).includes(MAIN_MENU)) continue;
+      if (vrow.menu_id && menuById.has(vrow.menu_id)) continue;                          // it has a home
+      if (applied.links.some((l) => l.category_id === vid && menuById.has(l.menu_id))) continue;   // or a link
+      setCol('categories', vrow, 'menu_id', venueMenuId, { categoryId: c.id, menuName: mainName, several: true });
     }
   }
 

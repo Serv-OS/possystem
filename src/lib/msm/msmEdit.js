@@ -609,6 +609,12 @@ export function foundSiteMenus(ctx, venueMenus) {
   const order = new Map(sites.map((x, i) => [x.location_id, i]));
   const all = (venueMenus && typeof venueMenus.values === 'function' ? [...venueMenus.values()] : listOf(venueMenus)).filter((m) => m && m.id && order.has(m.location_id) && m.is_active !== false);
   const byId = new Map(all.map((m) => [m.id, m]));
+  // 5.12.130: a site whose MAIN menu is missing offers nothing. On 27 Nov 2026 Sandy's main menu
+  // was deleted at the site; its replacement was then listed here, added as an "other" menu, and a
+  // second "POS" menu was made at four more sites. Its main menu is set first (siteMainMenu).
+  const everyId = new Set((venueMenus && typeof venueMenus.values === 'function' ? [...venueMenus.values()] : listOf(venueMenus)).filter((m) => m && m.id).map((m) => m.id));
+  const lost = new Set(sites.filter((x) => x.venue_menu_id && !everyId.has(x.venue_menu_id)).map((x) => x.location_id));
+  for (const m of [...all]) if (lost.has(m.location_id)) all.splice(all.indexOf(m), 1);
   const taken = new Set([...sites.map((x) => x.venue_menu_id), ...allExtraMenus(menu).flatMap((m) => Object.values(m.sites).filter((v) => typeof v === 'string'))].filter(Boolean));
   for (const m of extraMenus(menu)) for (const x of sites) { const at = extraMenuAt(m, x.location_id, byId); if (at.id) taken.add(at.id); }
   const key = normName;                                                // the test matchSiteMenus makes
@@ -634,6 +640,33 @@ export function foundSiteMenus(ctx, venueMenus) {
     r.name = String(byId.get(r.ids[0])?.name ?? r.name).trim();
   }
   return rows.sort((a, b) => (b.sites.length - a.sites.length) || a.name.localeCompare(b.name));
+}
+
+/**
+ * 5.12.130: A SITE'S MAIN MENU, SET ON PURPOSE. Peter, 28 Nov 2026: "we need a way to set this
+ * group menu to avoid things like what happened yesterday when I deleted the main menu".
+ * The main menu is the site's own menu this Multi site menu writes into (msm_menu_sites
+ * .venue_menu_id). Menu details, Sites shows it and lets an editor pick another
+ * (public.msm_set_site_menu, 20261218a); the site's Back Office cannot delete it.
+ *   venueMenus  every menu at every site (a Map by id, or a list)
+ * Returns { id, menu, missing, notMadeYet, choices }:
+ *   missing     it is set, but the menu is no longer at the site (deleted there): nothing
+ *               publishes to that site until one is picked
+ *   notMadeYet  never set (a site whose first publish has not run)
+ *   choices     the site's menus that can be picked: switched on, and not one of this Multi site
+ *               menu's other menus there
+ */
+export function siteMainMenu(central, locationId, venueMenus) {
+  const site = listOf(central?.sites).find((x) => x.location_id === locationId) || null;
+  const all = (venueMenus && typeof venueMenus.values === 'function' ? [...venueMenus.values()] : listOf(venueMenus)).filter((m) => m && m.id && m.location_id === locationId);
+  const byId = new Map(all.map((m) => [m.id, m]));
+  const id = site?.venue_menu_id || null;
+  const menu = id ? byId.get(id) || null : null;
+  const used = new Set(extraMenus(central?.menu).map((m) => extraMenuAt(m, locationId, byId).id).filter(Boolean));
+  // The one it uses now is always in the list (also where it doubles as one of the other menus).
+  const choices = all.filter((m) => m.is_active !== false && (m.id === id || !used.has(m.id)))
+    .sort((a, b) => ((Number(a.sort_order) || 0) - (Number(b.sort_order) || 0)) || String(a.id).localeCompare(String(b.id)));
+  return { id, menu, missing: !!id && !menu, notMadeYet: !id, choices };
 }
 
 /** "Only at Mozz - Sandy", "At 2 of 5 sites: A, B", "At every site". */

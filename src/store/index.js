@@ -47,7 +47,7 @@ import { saveModifierGroupChecked, createLatestQueue, insertModifierGroupOnce } 
 import { runBulkEdits, bulkSummaryWords } from '../lib/menuBulk';
 import { scheduleMenuTranslate } from '../lib/menuTranslateTrigger';
 import { createScopedPropagator, savedForPropagation } from '../lib/scopedPropagation';
-import { isMsmManaged, isMsmManagedGroup, msmManagedState } from '../lib/msm/msmManaged.js';
+import { isMsmManaged, isMsmManagedGroup, msmManagedState, msmMenuDeleteWords } from '../lib/msm/msmManaged.js';
 import { lockedItemPatch, lockedGroupPatch, lockedOptionPatch, droppedWords } from '../lib/msm/msmLock.js';
 import { withTimeout } from '../lib/withTimeout';
 import { buildLegacyProfiles } from '../lib/taxAdapter';
@@ -1768,6 +1768,11 @@ export const useStore = create((set, get) => ({
     return menuWriters.menus.edit(id, patch, prev, updated);
   },
   removeMenu: id => {
+    // 5.12.130 (Peter, 28 Nov 2026: he deleted the menu the Multi site menu writes into at Mozz
+    // Sandy and nothing stopped it). A menu the Multi site menu uses at this site is not deleted
+    // here; the words say where to change it. The database refuses it too (20261218a).
+    const locked = msmMenuDeleteWords(id);
+    if (locked) { useStore.getState().showToast?.(locked, 'error'); return Promise.resolve({ ok: false, locked: true, words: locked }); }
     const removed = useStore.getState().menus.find(m => m.id===id);
     set(s => ({ menus: s.menus.filter(m => m.id!==id) }));
     menuWriters.menus.forgetCreate(id);   // 27 Sep 2026: never offered back by Push to POS

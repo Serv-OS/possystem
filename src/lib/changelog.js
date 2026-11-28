@@ -1,5 +1,16 @@
 export const CHANGELOG = [
   {
+    v: '5.12.130',
+    date: '28 Nov 2026',
+    items: [
+      'A site can no longer delete its main menu, the one the Multi site menu writes into (Peter, 28 Nov 2026: "we need a way to set this group menu to avoid things like what happened yesterday when I deleted the main menu"). In the site\'s own Back Office that menu, and any other menu the Multi site menu uses there such as Catering, shows "Managed" in place of the delete cross, and says where to change it. The database refuses the delete as well.',
+      'Multi site menu, Menu details, Sites: each site now names its Main menu and shows it as Protected. If a main menu is ever missing, the site says so in red with "Pick its main menu", and you choose which of that site\'s menus to use. Publish no longer tells you to ask ServOS support.',
+      'After a main menu is picked, the next publish puts the categories back on it. Before, they were left on no menu at all, so no POS showed them.',
+      '"Found at your sites" no longer offers the menus of a site whose main menu is missing. That is how a second "POS" menu was made at four Mozz sites on 27 Nov.',
+      'Needs SQL 20261218a. Until it is run nothing changes: no lock, and Pick its main menu says so.',
+    ],
+  },
+  {
     v: '5.12.129',
     date: '27 Nov 2026',
     items: [

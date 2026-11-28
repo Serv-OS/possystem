@@ -349,6 +349,20 @@ export function demoMsm() {
         if (v) refreshVersion(db, v);
         return { data: { ok: true, status: 'scheduled' }, error: null };
       },
+      // 5.12.130 (20261218a): a site's main menu, set on purpose; and what a site may not delete.
+      msm_set_site_menu: ({ p_menu, p_location, p_venue_menu }, db) => {
+        const ms = (db.msm_menu_sites || []).find((x) => x.menu_id === p_menu && x.location_id === p_location);
+        if (!ms) return err('That site is not in this Multi site menu.');
+        const vm = (db.menus || []).find((x) => x.id === p_venue_menu && x.location_id === p_location && x.is_active !== false);
+        if (!vm) return err('That menu is not at that site, or it is switched off there. Nothing was changed.');
+        const was = ms.venue_menu_id || null;
+        ms.venue_menu_id = p_venue_menu;
+        return { data: { ok: true, venue_menu_id: p_venue_menu, was, name: vm.name, changed: was !== p_venue_menu }, error: null };
+      },
+      msm_managed_places: ({ p_location }, db) => ({
+        data: { menus: (db.msm_menu_sites || []).filter((x) => x.location_id === p_location && x.venue_menu_id).map((x) => ({ id: x.venue_menu_id, role: 'main', name: (db.msm_menus || []).find((m) => m.id === x.menu_id)?.name || '' })) },
+        error: null,
+      }),
     },
   });
   client.functions = { invoke: async (_name, { body } = {}) => (body?.action === 'run_version' ? runVersion(client, body.version_id) : { data: null, error: { message: 'Unknown action' } }) };
