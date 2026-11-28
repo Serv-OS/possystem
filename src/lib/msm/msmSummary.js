@@ -12,7 +12,7 @@ import { money2, toPence, has, PUBLISHED_CHANNELS, pctText, newItemId, channelFa
 import { isOptionOnlyItem } from '../menuRules.js';
 import { fieldWord, colWord, PRICE_TYPE_WORDS, CHOICE_WORDS } from './msmWords.js';
 import { sameSoldAs, soldAsSummary, sameShownOn, shownOnSummary } from '../soldAs.js';
-import { extraMenusChangeWords, menuKeyNames, allExtraMenus } from '../../../supabase/functions/_shared/msmMenus.js';
+import { extraMenusChangeWords, menuKeyNames, allExtraMenus, mainMenuWords } from '../../../supabase/functions/_shared/msmMenus.js';
 // 5.12.57 (US basics, batch 6): the words name the venue's own tax (VAT at a UK venue, as before).
 import { activeTaxWords } from '../taxWords.js';
 // 5.12.124: a Combo's steps in words (lib/combo.js).
@@ -274,7 +274,7 @@ export function summarise(changes, central, opts = {}) {
       else if (a.archived === false) out.push(`${label} comes back on the menu.`);
       else if ('label' in a) out.push(`Category ${ch.before?.label && ch.before.label !== a.label ? `${ch.before.label} is` : 'is'} renamed to ${a.label} at every site.`);
       // 5.12.116: which menus it is on. The names come from the group menu with the draft applied.
-      else if ('menu_keys' in a) out.push(`${label} is now on ${menuKeyNames(a.menu_keys, new Map(allExtraMenus(C.menu).map((m) => [m.id, m.name])))}. Its products follow it.`);
+      else if ('menu_keys' in a) out.push(`${label} is now on ${menuKeyNames(a.menu_keys, new Map([['main', mainMenuWords(C.menu)], ...allExtraMenus(C.menu).map((m) => [m.id, m.name])]))}. Its products follow it.`);
       else { const words = [...new Set(Object.keys(a).map(fieldWord))]; out.push(`Category ${label}: ${andList(words)} change${words.length === 1 && !/s$/.test(words[0]) ? 's' : ''} at every site.`); }
     }
     if (ch.target === 'menu') {

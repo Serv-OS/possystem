@@ -21,8 +21,8 @@ import { shownPriceTypes } from '../../../lib/msm/msmOrderTypes';
 import { PRICE_TYPE_WORDS, PRICE_TYPE_HELP } from '../../../lib/msm/msmWords';
 import { ui } from './msmStyle';
 import { useConfirm } from './useConfirm';
-import { extraMenus, extraMenuAt, MAIN_MENU_WORDS, menuKeysOf } from '../../../../supabase/functions/_shared/msmMenus.js';
-import { menusReady, addMenuChanges, renameMenuChange, removeMenuChange, menuSiteChange, menuAtSiteWords, foundSiteMenus, foundMenuWords } from '../../../lib/msm/msmEdit';
+import { extraMenus, extraMenuAt, mainMenuWords, isSpareOfMain, menuKeysOf } from '../../../../supabase/functions/_shared/msmMenus.js';
+import { menusReady, addMenuChanges, renameMenuChange, removeMenuChange, menuSiteChange, menuAtSiteWords, foundSiteMenus, foundMenuWords, siteMainMenu } from '../../../lib/msm/msmEdit';
 // 5.12.57 (US basics, batch 6): the words name the venue's own tax (VAT at a UK venue, unchanged).
 import { activeTaxText as tt } from '../../../lib/taxWords';
 
@@ -44,6 +44,20 @@ export default function MsmDetails({ api, client, menu, live, eff, sites, stage,
   const setEverywhere = (v) => setTyped((t) => ({ name: t?.name ?? name, description: t?.description ?? description, everywhere: v }));
   const dirty = !!typed && (name.trim() !== (effMenu?.name || '') || description !== (effMenu?.description || '') || everywhere !== !!effMenu?.use_name_everywhere);
   const [saving, setSaving] = useState(false);
+  // 5.12.130: picking a site's main menu ({ loc, value } while its picker is open).
+  const [pick, setPick] = useState(null);
+  const [savingMain, setSavingMain] = useState(false);
+  const saveMain = async (s, main) => {
+    if (!pick?.value || !api?.setSiteMenu) return;
+    const chosen = main.choices.find((m) => m.id === pick.value);
+    setSavingMain(true);
+    const r = await api.setSiteMenu(menu.id, s.id, pick.value);
+    setSavingMain(false);
+    if (!r.ok) { setNote?.({ tone: 'bad', text: r.notInstalled ? 'Setting a main menu needs one database update that has not been run yet (SQL 20261218a). Nothing was changed. Ask ServOS to run it.' : (r.words || 'It did not save. Nothing was changed. Try again.') }); return; }
+    setPick(null);
+    setNote?.({ tone: 'good', text: `${s.name}'s main menu is now ${chosen?.name || 'the one you picked'}. Nothing changed at the site yet: publish any change and its categories go back on that menu.` });
+    reload?.();
+  };
   // venueMenus: every menu at every site of the group menu (the one it writes into, and the site's
   // others), read by the screen (useSiteMenus). undefined while reading, null when the read failed.
 
@@ -112,18 +126,45 @@ export default function MsmDetails({ api, client, menu, live, eff, sites, stage,
           const vm = venueMenus?.get(ms?.venue_menu_id);
           // Its menus the group menu does not manage (one of the group's other menus is under Menus).
           const others = venueMenus ? [...venueMenus.values()].filter((m) => m.location_id === s.id && m.id !== ms?.venue_menu_id && m.is_active !== false && !managedIds.has(m.id)) : [];
+          // 5.12.130: the site's MAIN menu, shown and set on purpose (siteMainMenu).
+          const main = venueMenus ? siteMainMenu(live, s.id, venueMenus) : null;
+          const picking = pick?.loc === s.id;
           return (
-            <div key={s.id} style={{ padding: '10px 0', borderTop: '1px solid var(--bdr)' }}>
+            <div key={s.id} style={{ padding: '10px 0', borderTop: '1px solid var(--bdr)' }} data-testid="msm-site-row">
               <div style={{ ...ui.row }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 13.5, fontWeight: 700 }}>{s.name}</div>
-                  <div style={{ fontSize: 12.5, color: 'var(--t2)' }}>
-                    {vm ? <>Goes into the <strong>{vm.name || 'its'}</strong> menu · {menuTimesWords(vm)}{vm.is_default ? ' · the default' : ''}</> : ms?.venue_menu_id ? 'Goes into its menu' : 'A menu is made on first publish'}
+                  <div style={{ fontSize: 12.5, color: 'var(--t2)' }} data-testid="msm-site-main-menu">
+                    {vm ? <>Main menu: <strong>{vm.name || 'its menu'}</strong> · {menuTimesWords(vm)}{vm.is_default ? ' · the default' : ''}</> : main?.missing ? <span style={{ color: 'var(--red)', fontWeight: 700 }}>Main menu: missing</span> : ms?.venue_menu_id ? 'Main menu: its menu' : 'A menu is made on first publish'}
                   </div>
                 </div>
                 <Pill>{counts.get(s.id) || 0} on sale</Pill>
                 {ms?.last_error && <Pill tone="bad" title={ms.last_error}>Last publish failed</Pill>}
+                {/* The picker is for a site whose main menu is MISSING. Moving a healthy site to another
+                    menu is not offered: its categories would stay on the old one. */}
+                {canEdit && main?.missing && !picking && api?.setSiteMenu && (
+                  <Btn small kind="primary" data-testid="msm-site-main-change" onClick={() => setPick({ loc: s.id, value: main.choices[0]?.id || '' })}>Pick its main menu</Btn>
+                )}
+                {vm && <Pill title={`${s.name} cannot delete this menu in its own Back Office. It is set here.`}>Protected</Pill>}
               </div>
+              {main?.missing && !picking && (
+                <div style={{ marginTop: 6 }}><Notice tone="bad">The menu this Multi site menu writes into was deleted at {s.name}. Nothing publishes there until you pick its main menu. The other sites still publish.</Notice></div>
+              )}
+              {picking && (
+                <div style={{ marginTop: 8, padding: 10, border: '1px solid var(--bdr2)', borderRadius: 10 }} data-testid="msm-site-main-pick">
+                  <div style={{ fontSize: 12.5, fontWeight: 650, marginBottom: 6 }}>Which of {s.name}'s menus is its main menu?</div>
+                  {main.choices.length ? (
+                    <select aria-label={`Main menu at ${s.name}`} style={{ ...ui.input, marginBottom: 8 }} value={pick.value} onChange={(e) => setPick({ loc: s.id, value: e.target.value })}>
+                      {main.choices.map((m) => <option key={m.id} value={m.id}>{m.name || 'Menu'}{m.id === main.id ? ' (now)' : ''}{m.is_default ? ' · the default' : ''}</option>)}
+                    </select>
+                  ) : <div style={{ ...ui.sub, marginBottom: 8 }}>{s.name} has no menu to pick. Make one in its Back Office (Menu, Items &amp; modifiers), then come back.</div>}
+                  <div style={{ ...ui.sub, fontSize: 11.5, marginBottom: 8 }}>This is saved at once and changes nothing at the site. The next publish puts this Multi site menu's categories back on the menu you pick. After that, {s.name} cannot delete it in its own Back Office.</div>
+                  <div style={{ ...ui.row }}>
+                    <Btn small kind="primary" data-testid="msm-site-main-save" disabled={savingMain || !pick.value || pick.value === main.id} onClick={() => saveMain(s, main)}>{savingMain ? 'Saving…' : 'Set as main menu'}</Btn>
+                    <Btn small kind="link" disabled={savingMain} onClick={() => setPick(null)}>Cancel</Btn>
+                  </div>
+                </div>
+              )}
               {others.length > 0 && (
                 <div style={{ ...ui.sub, fontSize: 12, marginTop: 4, paddingLeft: 10, borderLeft: '2px solid var(--bdr2)' }}>
                   Its other menus (not changed here): {others.map((m) => `${m.name || 'Menu'} (${menuTimesWords(m)}${m.is_default ? ', the default' : ''})`).join('; ')}{others.some((m) => foundIds.has(m.id)) ? '. To manage one here, add it under Menus.' : ''}
@@ -197,7 +238,7 @@ function Menus({ client, live, eff, sites, venueMenus, stage, editable, setNote 
     if (r.words) { say(r); return; }
     const yes = await confirm({
       title: `Remove the ${m.name} menu from the group menu?`,
-      words: `When you publish, the group menu's categories come off the ${m.name} menu at every site. Each site's own ${m.name} menu stays there, as the site's own. No product is deleted.`,
+      words: `When you publish, the categories come off the ${m.name} menu at every site, and a ${m.name} menu that publish made at a site is deleted there. A ${m.name} menu a site had before stays, as the site's own. No product or category is deleted.`,
       yes: 'Remove it', no: 'Keep it',
     });
     if (!yes) return;
@@ -218,10 +259,11 @@ function Menus({ client, live, eff, sites, venueMenus, stage, editable, setNote 
       {!ready && <Notice tone="warn">More than one menu needs one database update that has not been run yet (SQL 20261214a). Ask ServOS to run it.</Notice>}
       <div style={{ padding: '8px 0', borderTop: '1px solid var(--bdr)' }}>
         <div style={{ ...ui.row }}>
-          <div style={{ flex: 1, fontSize: 13.5, fontWeight: 700 }}>{MAIN_MENU_WORDS}</div>
+          <div style={{ flex: 1, fontSize: 13.5, fontWeight: 700 }} data-testid="msm-menu-main-name">{mainMenuWords(eff?.menu)}</div>
+          <Pill tone="blue">Main menu</Pill>
           <Pill>{countOn('main')} categor{countOn('main') === 1 ? 'y' : 'ies'}</Pill>
         </div>
-        <div style={{ fontSize: 12.5, color: 'var(--t2)' }}>The menu every site already has (named under Sites, below).</div>
+        <div style={{ fontSize: 12.5, color: 'var(--t2)' }}>The menu every site already has. Each site's own Back Office cannot delete it.</div>
       </div>
       {list.map((m) => (
         <div key={m.id} style={{ padding: '10px 0', borderTop: '1px solid var(--bdr)' }} data-testid="msm-menu-row">
@@ -236,12 +278,22 @@ function Menus({ client, live, eff, sites, venueMenus, stage, editable, setNote 
             ) : (
               <>
                 <div style={{ flex: 1, fontSize: 13.5, fontWeight: 700 }}>{m.name}</div>
+                {isSpareOfMain(eff?.menu, m) && <Pill tone="warn">Spare copy</Pill>}
                 <Pill>{countOn(m.id)} categor{countOn(m.id) === 1 ? 'y' : 'ies'}</Pill>
                 {editable && <Btn small kind="link" onClick={() => setRenaming({ id: m.id, value: m.name })}>Rename</Btn>}
                 {editable && <Btn small kind="link" data-testid="msm-menu-remove" onClick={() => remove(m)}>Remove</Btn>}
               </>
             )}
           </div>
+          {/* 5.12.130: an other menu with the main menu's own name is a spare copy of it (Mozz, 27
+              Nov 2026: Sandy's replacement menu was added as an other menu and copied to four sites). */}
+          {isSpareOfMain(eff?.menu, m) && (
+            <div style={{ marginTop: 6 }} data-testid="msm-menu-spare">
+              <Notice tone="warn" actions={editable ? [{ label: 'Remove the spare', kind: 'primary', onClick: () => remove(m) }] : null}>
+                <strong>This is a spare copy of your main menu, {mainMenuWords(eff?.menu)}.</strong> Every site already has {mainMenuWords(eff?.menu)} as its main menu, so this second one only adds a menu with the same name. Remove it, publish, and the copies made at the sites are deleted.
+              </Notice>
+            </div>
+          )}
           {sites.map((s) => {
             const at = extraMenuAt(m, s.id, venueMenus || new Map());
             const mainId = (eff?.sites || []).find((x) => x.location_id === s.id)?.venue_menu_id;

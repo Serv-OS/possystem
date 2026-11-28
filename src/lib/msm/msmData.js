@@ -137,6 +137,19 @@ export function createMsmData({ client, report = () => {}, invokeTimeoutMs = 600
         return new Map(r.rows.map((x) => [x.venue_group_id, { groupId: x.group_id, kept: x.kept || [], optionIds: x.option_ids || [] }]));
       } catch { return null; }
     },
+    /**
+     * 5.12.130: the site menus the Multi site menu uses at a venue (public.msm_managed_places,
+     * 20261218a): its main one and its other ones. Returns Map(venueMenuId -> { role: 'main' |
+     * 'other', name }), an empty Map before the database file has run, or null when it cannot
+     * be read.
+     */
+    async managedPlaces(locationId) {
+      if (!client || !locationId) return null;
+      const r = await rpc('msm_managed_places', { p_location: locationId });
+      if (!r.ok) return r.notInstalled ? new Map() : null;
+      const rows = Array.isArray(r.data?.menus) ? r.data.menus : [];
+      return new Map(rows.filter((x) => x && x.id).map((x) => [x.id, { role: x.role === 'main' ? 'main' : 'other', name: x.name || '' }]));
+    },
     /** Round 2: { ok, on, groups, items } at several venues at once (public.msm_managed_at). */
     async managedAt(locationIds) {
       const r = await rpc('msm_managed_at', { p_locations: [...new Set(locationIds || [])] });
@@ -165,6 +178,8 @@ export function createMsmData({ client, report = () => {}, invokeTimeoutMs = 600
     },
     /** Round 2: which order types the screens show (a setting: no draft, no publish, editors only). */
     setOrderTypes: (menuId, types) => rpc('msm_set_order_types', { p_menu: menuId, p_types: types == null ? null : [...new Set(types)] }, 'multi site menu order types'),
+    /** 5.12.130: which of a site's own menus is its MAIN one (a setting: saved at once, editors only; 20261218a). */
+    setSiteMenu: (menuId, locationId, venueMenuId) => rpc('msm_set_site_menu', { p_menu: menuId, p_location: locationId, p_venue_menu: venueMenuId }, 'multi site menu main menu'),
     /** Round 2: 2 once 20261017c has run, 1 before (the function is missing), null on a failure. */
     async sqlContract() {
       const r = await rpc('msm_sql_contract', {});

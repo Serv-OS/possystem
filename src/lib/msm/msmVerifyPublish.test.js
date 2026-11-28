@@ -304,15 +304,25 @@ test('health: an own product of the same name; a category off the site\'s menu; 
   const r = siteActiveChange({ live: central, eff: central }, pie.id, A, true);
   const h = checkSite(planAt(central, [r.change, ...(r.extra || [])], A, v[A]), { siteName: 'Site A' });
   assert.ok(h.warnings.some((w) => w.code === 'own_same_name' && /already sells its own "Pie"/.test(w.words)), JSON.stringify(h.warnings));
-  // Category off the menu at the site (taken off by hand): the product written there would not show.
+  // A category the site moved to ANOTHER of its own menus (off the one the group menu writes into):
+  // the product written there would not show, and the site arranged that, so it is said, not undone.
   const v2 = venues();
   const c2 = build(v2, importSites(v2));
   const cola = c2.products.find((p) => p.name === 'Cola');
+  v2[B].menus.push({ id: 'menu-b-own', location_id: B, name: 'Own', is_default: false, is_active: true, sort_order: 9 });
   v2[B].links = v2[B].links.filter((l) => l.category_id !== S('cat-cold', B));
-  v2[B].categories.find((cc) => cc.id === S('cat-cold', B)).menu_id = null;
+  v2[B].categories.find((cc) => cc.id === S('cat-cold', B)).menu_id = 'menu-b-own';
   const ch = { target: 'product_site', entity_id: cola.id, location_id: B, op: 'update', after: { price: 2.6 }, before: { price: null } };
-  const h2 = checkSite(planAt(c2, [ch], B, v2[B]), { siteName: 'Site B' });
+  const p2 = planAt(c2, [ch], B, v2[B]);
+  const h2 = checkSite(p2, { siteName: 'Site B' });
   assert.ok(h2.warnings.some((w) => w.code === 'category_off_menu'), JSON.stringify(h2.warnings));
+  assert.ok(!p2.lines.some((l) => l.table === 'categories' || l.table === 'links'), 'a category the site put on another menu is left where it is');
+  // 5.12.130: a category on NO menu at all (what the database leaves when a site's menu is deleted:
+  // no home, no link) goes back on the main menu in that publish, so there is nothing to warn about.
+  v2[B].categories.find((cc) => cc.id === S('cat-cold', B)).menu_id = null;
+  const p3 = planAt(c2, [ch], B, v2[B]);
+  assert.deepEqual(p3.lines.filter((l) => l.table === 'categories').map((l) => [l.id, l.column, l.after]), [[S('cat-cold', B), 'menu_id', c2.sites.find((x) => x.location_id === B).venue_menu_id]]);
+  assert.ok(!checkSite(p3, { siteName: 'Site B' }).warnings.some((w) => w.code === 'category_off_menu'));
   // Brought back into a category that was taken off the group menu.
   const gone = c2.categories.find((cc) => cc.label === 'Cold drinks');
   gone.archived = true;

@@ -24,7 +24,7 @@
 
 import { isNotInstalled } from '../../../supabase/functions/_shared/msmAccess.js';
 
-let state = { locationId: null, ids: new Set(), kept: new Map(), groups: new Set(), groupKept: new Map(), groupOptions: new Map() };
+let state = { locationId: null, ids: new Set(), kept: new Map(), groups: new Set(), groupKept: new Map(), groupOptions: new Map(), menus: new Map() };
 // What the last successful read said about the company being switched on: true, false, or null
 // (not known yet). A failed gate read only lets the sharing engine through when it is false.
 let knownOn = null;
@@ -35,7 +35,7 @@ const listeners = new Set();
  * groups: msmData.managedGroups(...) (Map venueGroupId -> { groupId, kept, optionIds }) or null
  * on:     true / false when known (msm_managed_at), else leave out
  */
-export function setMsmManaged(locationId, items, groups = null, on = undefined) {
+export function setMsmManaged(locationId, items, groups = null, on = undefined, menus = null) {
   state = {
     locationId: locationId || null,
     ids: new Set(items instanceof Map ? items.keys() : []),
@@ -43,6 +43,8 @@ export function setMsmManaged(locationId, items, groups = null, on = undefined) 
     groups: new Set(groups instanceof Map ? groups.keys() : []),
     groupKept: new Map(groups instanceof Map ? [...groups.entries()].map(([k, v]) => [k, v?.kept || []]) : []),
     groupOptions: new Map(groups instanceof Map ? [...groups.entries()].map(([k, v]) => [k, new Set(v?.optionIds || [])]) : []),
+    // 5.12.130: the site menus the Multi site menu uses here (venue menu id -> { role, name }).
+    menus: new Map(menus instanceof Map ? menus : []),
   };
   if (on === true || on === false) knownOn = on;
   for (const fn of listeners) { try { fn(state); } catch { /* a listener that throws changes nothing */ } }
@@ -52,6 +54,21 @@ export function isMsmManaged(id) {
 }
 export function isMsmManagedGroup(id) {
   return !!id && state.groups.has(id);
+}
+/**
+ * 5.12.130 (Peter, 28 Nov 2026: "to avoid things like what happened yesterday when I deleted the
+ * main menu"). Is this one of the site's menus the Multi site menu uses? Returns 'main' (the menu
+ * it writes into), 'other' (one of its other menus, like Catering), or null.
+ */
+export function msmManagedMenuRole(id) {
+  return (id && state.menus.get(id)?.role) || null;
+}
+/** Why a managed menu cannot be deleted at the site, in words ('' when it can). */
+export function msmMenuDeleteWords(id) {
+  const role = msmManagedMenuRole(id);
+  if (role === 'main') return 'This is the menu the Multi site menu writes into at this site, so it cannot be deleted here. To use another menu, set it first in the Multi site menu (Menu details, Sites).';
+  if (role === 'other') return 'The Multi site menu uses this menu at this site, so it cannot be deleted here. Take it off there first (Menu details, Menus).';
+  return '';
 }
 export function msmManagedState() {
   return state;
@@ -67,13 +84,14 @@ export function subscribeMsmManaged(fn) {
  */
 export async function loadMsmManaged(api, locationId, isLive = () => true) {
   if (!api || !locationId) return;
-  const [items, groups, at] = await Promise.all([
+  const [items, groups, at, menus] = await Promise.all([
     api.managedItems(locationId),
     api.managedGroups ? api.managedGroups(locationId) : Promise.resolve(null),
     api.managedAt ? api.managedAt([locationId]) : Promise.resolve(null),
+    api.managedPlaces ? api.managedPlaces(locationId) : Promise.resolve(null),
   ]);
   if (!isLive()) return;
-  setMsmManaged(locationId, items, groups, at && at.ok ? at.on : undefined);
+  setMsmManaged(locationId, items, groups, at && at.ok ? at.on : undefined, menus);
 }
 
 // ── The target side gate ────────────────────────────────────────────────────
