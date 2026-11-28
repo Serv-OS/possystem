@@ -54,12 +54,11 @@ export function keysFor(env) {
   };
 }
 
-/** May this person start a connect in this environment? Sandbox (test companies) is super admin only. */
-export function mayConnect(environment, keys, isSuper, tokenKeySet) {
+/** May this person start a connect in this environment? 5.12.133: any account with the site may connect a test company (sandbox), Peter 28 Nov. */
+export function mayConnect(environment, keys, _isSuper, tokenKeySet) {
   if (!tokenKeySet) return { ok: false, why: 'ServOS cannot store QuickBooks sign ins yet (QBO_TOKEN_KEY is not set).' };
   if (!ENVIRONMENTS.includes(environment)) return { ok: false, why: 'Unknown QuickBooks environment.' };
   if (!keys[environment]) return { ok: false, why: environment === 'sandbox' ? 'No QuickBooks test keys are set up yet.' : 'QuickBooks is not switched on for live companies yet.' };
-  if (environment === 'sandbox' && !isSuper) return { ok: false, why: 'Only ServOS staff can connect a QuickBooks test company.' };
   return { ok: true };
 }
 
@@ -289,4 +288,15 @@ export function publicConnection(c, now = Date.now()) {
  */
 export function sameCompany(connOrgId, siteOrgId) {
   return !connOrgId || !siteOrgId || String(connOrgId) === String(siteOrgId);
+}
+
+/**
+ * 5.12.133: a QuickBooks company already connected to ANOTHER ServOS customer.
+ * A live company is refused (never shared). A test company (sandbox) moves to the customer
+ * connecting it now, so one Intuit test company can be tried on any account (Peter 28 Nov).
+ * @returns {'same' | 'move' | 'refuse'}
+ */
+export function companyClaim(environment, connOrgId, siteOrgId) {
+  if (sameCompany(connOrgId, siteOrgId)) return 'same';
+  return environment === 'sandbox' ? 'move' : 'refuse';
 }

@@ -19,7 +19,7 @@
 // A QuickBooks company is never shared by two ServOS customers (sameCompany).
 //
 // Secrets: QBO_CLIENT_ID + QBO_CLIENT_SECRET (production keys), QBO_SANDBOX_CLIENT_ID +
-// QBO_SANDBOX_CLIENT_SECRET (development keys, test companies, super admin only), QBO_TOKEN_KEY
+// QBO_SANDBOX_CLIENT_SECRET (development keys, test companies, any account with the site since 5.12.133), QBO_TOKEN_KEY
 // (base64 of 32 random bytes; tokens are sealed with it), optional QBO_APP_BASE.
 // Redirect URI to register at Intuit (both Development and Production):
 //   https://tbetcegmszzotrwdtqhi.supabase.co/functions/v1/qbo-connect
@@ -28,7 +28,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { signState, verifyState } from '../_shared/xero.ts';
 import { secondStepRefusal } from '../_shared/second-step.ts';
-import { QBO_SCOPES, authorizeUrl, mayConnect, safeReturnUrl, withParam, publicConnection, sameCompany } from '../_shared/qboPlan.js';
+import { QBO_SCOPES, authorizeUrl, mayConnect, safeReturnUrl, withParam, publicConnection, sameCompany, companyClaim } from '../_shared/qboPlan.js';
 import { qboKeys, qboTokenKey, exchangeCode, sealedTokenFields, accessFor, companyFacts, revokeToken, QboError } from '../_shared/qbo.ts';
 import { openToken } from '../_shared/qboCrypto.js';
 
@@ -133,14 +133,21 @@ Deno.serve(async (req) => {
       // The code is exchanged exactly once (Intuit: more than one exchange may invalidate tokens).
       const t = await exchangeCode(environment, code, REDIRECT_URI);
       const { data: existing } = await sb.from('qbo_connections').select('id,org_id').eq('realm_id', realmId).eq('environment', environment).maybeSingle();
-      if (existing && !sameCompany(existing.org_id, site.org_id)) {
-        // Never shared across ServOS customers. Give back the tokens we just got.
+      const claim = existing ? companyClaim(environment, existing.org_id, site.org_id) : 'same';
+      if (claim === 'refuse') {
+        // A live company is never shared across ServOS customers. Give back the tokens we just got.
         await revokeToken(environment, t.refresh_token);
         return redirect(withParam(ret, 'qbo', 'other_company'));
       }
+      if (claim === 'move') {
+        // A test company moves: the other customer's sites let go of it (their setup stays, logged).
+        const { data: gone } = await sb.from('qbo_site_links').select('location_id').eq('connection_id', existing.id);
+        await sb.from('qbo_site_links').update({ connection_id: null, updated_at: new Date().toISOString() }).eq('connection_id', existing.id);
+        for (const g of gone || []) await logEvent(g.location_id, realmId, 'test_company_moved', { to_org: site.org_id, from_org: existing.org_id });
+      }
       const fields = await sealedTokenFields(t, QBO_SCOPES);
       const now = new Date().toISOString();
-      const base = { realm_id: realmId, environment, org_id: existing?.org_id || site.org_id || null, connected_by: payload.uid || null, ...fields, updated_at: now };
+      const base = { realm_id: realmId, environment, org_id: claim === 'move' ? site.org_id : (existing?.org_id || site.org_id || null), connected_by: payload.uid || null, ...fields, updated_at: now };
       const { data: conn, error } = await sb.from('qbo_connections').upsert(base, { onConflict: 'realm_id,environment' }).select('*').single();
       if (error) throw new Error(error.message);
       // Name, country and currency: best effort, the connection stands without them.
@@ -202,7 +209,7 @@ Deno.serve(async (req) => {
         companies: companies.filter((c: any) => !conn || c.id !== conn.id),
         keptSetup: !conn && link && Object.keys(link.mapping || {}).length ? { realmId: link.realm_id, environment: link.environment } : null,
         setup: {
-          production: !!keys.production, sandbox: !!keys.sandbox && acc.isSuper, tokenKey: tokenKeySet,
+          production: !!keys.production, sandbox: !!keys.sandbox, tokenKey: tokenKeySet,
           missing: acc.isSuper ? [
             ...(!keys.production ? ['QBO_CLIENT_ID', 'QBO_CLIENT_SECRET'] : []),
             ...(!keys.sandbox ? ['QBO_SANDBOX_CLIENT_ID', 'QBO_SANDBOX_CLIENT_SECRET'] : []),
@@ -225,7 +232,6 @@ Deno.serve(async (req) => {
     if (body.action === 'link_company') {
       const { data: conn } = await sb.from('qbo_connections').select('*').eq('id', String(body.connectionId || '')).maybeSingle();
       if (!conn || !conn.org_id || !site.org_id || String(conn.org_id) !== String(site.org_id)) return json({ error: 'That QuickBooks company is not one of this company\'s.' }, 403);
-      if (conn.environment === 'sandbox' && !acc.isSuper) return json({ error: 'Only ServOS staff can use a QuickBooks test company.' }, 403);
       // Prove the sign in still works before linking.
       await accessFor(sb, conn.id);
       const r = await linkSite(locationId, conn, acc.userId, 'link_company');

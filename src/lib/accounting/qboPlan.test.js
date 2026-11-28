@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   authorizeUrl, keysFor, mayConnect, safeReturnUrl, tokenTimes, accessFresh, faultWords, cleanMapping, fillFromMade,
-  accountsToMake, setupGaps, suggestLocation, locationNameFor, validAccountName, publicConnection, sameCompany, apiBase,
+  accountsToMake, setupGaps, suggestLocation, locationNameFor, validAccountName, publicConnection, sameCompany, companyClaim, apiBase,
   ACCOUNT_ROLES, makeableAccounts,
 } from '../../../supabase/functions/_shared/qboPlan.js';
 import { tokenKey, sealToken, openToken } from '../../../supabase/functions/_shared/qboCrypto.js';
@@ -28,13 +28,13 @@ test('authorize URL: Intuit\'s parameters, spaces as %20, exact redirect', () =>
   assert.ok(!u.includes('+'));
 });
 
-test('keys and who may connect: sandbox is super admin only, nothing without the token key', () => {
+test('keys and who may connect: any account may connect a test company (5.12.133), nothing without the token key', () => {
   const env = (m) => (n) => m[n] || '';
   const both = keysFor(env({ QBO_CLIENT_ID: 'a', QBO_CLIENT_SECRET: 'b', QBO_SANDBOX_CLIENT_ID: 'c', QBO_SANDBOX_CLIENT_SECRET: 'd' }));
   assert.ok(both.production && both.sandbox);
   const half = keysFor(env({ QBO_CLIENT_ID: 'a' }));
   assert.equal(half.production, null, 'an id without its secret is not a key');
-  assert.equal(mayConnect('sandbox', both, false, true).ok, false);
+  assert.equal(mayConnect('sandbox', both, false, true).ok, true, 'an owner may connect a test company');
   assert.equal(mayConnect('sandbox', both, true, true).ok, true);
   assert.equal(mayConnect('production', both, false, true).ok, true);
   assert.equal(mayConnect('production', both, true, false).ok, false, 'no QBO_TOKEN_KEY: refused');
@@ -140,6 +140,10 @@ test('publicConnection never carries a token; one QuickBooks company per ServOS 
   assert.equal(sameCompany('a', 'a'), true);
   assert.equal(sameCompany('a', 'b'), false);
   assert.equal(sameCompany(null, 'b'), true);
+  assert.equal(companyClaim('sandbox', 'orgA', 'orgB'), 'move', 'a test company moves to the customer connecting it');
+  assert.equal(companyClaim('production', 'orgA', 'orgB'), 'refuse', 'a live company is never shared');
+  assert.equal(companyClaim('production', 'orgA', 'orgA'), 'same');
+  assert.equal(companyClaim('sandbox', null, 'orgB'), 'same');
   assert.equal(apiBase('sandbox'), 'https://sandbox-quickbooks.api.intuit.com');
   assert.equal(apiBase('production'), 'https://quickbooks.api.intuit.com');
 });
