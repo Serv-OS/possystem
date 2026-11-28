@@ -1,0 +1,34 @@
+// src/lib/qbo.js
+//
+// QuickBooks Online, slice 1 (5.12.131): thin wrappers around qbo-connect and qbo-config.
+// supabase.functions.invoke attaches the signed in Back Office user's token; the functions
+// check site access and hold the QuickBooks tokens (sealed) server side.
+
+import { supabase } from './supabase';
+
+async function call(fn, body) {
+  const { data, error } = await supabase.functions.invoke(fn, { body });
+  if (error) {
+    let msg = error.message, extra = {};
+    try {
+      const ctx = await error.context?.json?.();
+      if (ctx?.error) msg = ctx.error;
+      extra = { reconnect: !!ctx?.reconnect, tid: ctx?.tid || null, errors: ctx?.errors || null };
+    } catch { /* ignore */ }
+    throw Object.assign(new Error(msg || 'QuickBooks request failed'), extra);
+  }
+  if (data?.error) throw Object.assign(new Error(data.error), { reconnect: !!data.reconnect, tid: data.tid || null });
+  return data;
+}
+
+export const qboStatus = (locationId) => call('qbo-connect', { action: 'status', locationId });
+export const qboOAuthStart = (locationId, returnUrl, environment = 'production') => call('qbo-connect', { action: 'oauth_start', locationId, returnUrl, environment });
+export const qboLinkCompany = (locationId, connectionId) => call('qbo-connect', { action: 'link_company', locationId, connectionId });
+export const qboDisconnect = (locationId) => call('qbo-connect', { action: 'disconnect', locationId });
+
+export const qboOptions = (locationId) => call('qbo-config', { action: 'options', locationId });
+export const qboSaveSetup = (locationId, mapping, qboLocationId) => call('qbo-config', { action: 'save', locationId, mapping, qboLocationId });
+export const qboMakeAccounts = (locationId) => call('qbo-config', { action: 'make_accounts', locationId });
+export const qboMakeLocation = (locationId) => call('qbo-config', { action: 'make_location', locationId });
+
+export { methodLabel, accountsForRole } from '../../supabase/functions/_shared/qboPlan.js';
