@@ -1569,3 +1569,81 @@ export async function managerClockOut(locationId, timesheetId) {
   if (data?.error) throw new Error(data.error);
   return data;
 }
+
+// ============================================================================
+// 5.12.148: PAYROLL EMPLOYERS (wf_employers, wf_venue_settings.employer_id, wf_payroll_ids;
+// SQL 20261224a). The legal company that pays a site's staff. Rules in
+// supabase/functions/_shared/payrollEmployers.js.
+// ============================================================================
+const mapEmployer = (r) => ({
+  id: r.id, orgId: r.org_id, legalName: r.legal_name, country: r.country, taxRef: r.tax_ref || null,
+  accountsOfficeRef: r.accounts_office_ref || null, payrollProvider: r.payroll_provider || 'none',
+  providerName: r.provider_name || null, archived: !!r.archived,
+});
+/** True when the error says the employer tables are not there yet (SQL 20261224a not run). */
+export function employersMissing(error) {
+  const m = `${error?.code || ''} ${error?.message || ''}`;
+  return /wf_employers|wf_payroll_ids|employer_id/.test(m) && /42P01|42703|PGRST20[0-9]|does not exist|schema cache|Could not find/i.test(m);
+}
+/** The organisation's employers, or null when SQL 20261224a is not run yet. */
+export async function loadEmployers(orgId) {
+  if (isMock || !supabase || !orgId) return [];
+  const { data, error } = await supabase.from('wf_employers').select('*').eq('org_id', orgId).eq('archived', false).order('legal_name');
+  if (error) { if (employersMissing(error)) return null; throw new Error(error.message); }
+  return (data || []).map(mapEmployer);
+}
+/** Add or change an employer (already cleaned by cleanEmployer). */
+export async function saveEmployer(emp, orgId) {
+  const row = {
+    org_id: orgId, legal_name: emp.legalName, country: emp.country, tax_ref: emp.taxRef ?? null,
+    accounts_office_ref: emp.accountsOfficeRef ?? null, payroll_provider: emp.payrollProvider || 'none',
+    provider_name: emp.providerName ?? null, updated_at: new Date().toISOString(),
+  };
+  const q = emp.id
+    ? supabase.from('wf_employers').update(row).eq('id', emp.id).eq('org_id', orgId)
+    : supabase.from('wf_employers').insert(row);
+  const { data, error } = await q.select().single();
+  if (error) throw new Error(error.message);
+  return mapEmployer(data);
+}
+/** Every site of the organisation with its employer and pay period (for the checks). */
+export async function loadOrgPayrollSites(orgId) {
+  if (isMock || !supabase || !orgId) return [];
+  const [{ data: locs, error: lErr }, { data: vs, error: vErr }] = await Promise.all([
+    supabase.from('locations').select('id, name, currency').eq('org_id', orgId).order('name'),
+    supabase.from('wf_venue_settings').select('location_id, employer_id, pay_period_type, pay_period_start_day, pay_period_anchor, pay_day').eq('org_id', orgId),
+  ]);
+  if (lErr) throw new Error(lErr.message);
+  if (vErr) { if (employersMissing(vErr)) return null; throw new Error(vErr.message); }
+  const by = new Map((vs || []).map((r) => [r.location_id, r]));
+  return (locs || []).map((l) => {
+    const v = by.get(l.id) || {};
+    return { id: l.id, name: l.name, currency: l.currency || null, employerId: v.employer_id || null,
+      payPeriodType: v.pay_period_type || null, payPeriodStartDay: v.pay_period_start_day ?? null,
+      payPeriodAnchor: v.pay_period_anchor || null, payDay: v.pay_day ?? null };
+  });
+}
+/** Set (or clear) the employer of one site. Its own writer: the settings save never touches it. */
+export async function setSiteEmployer(locationId, orgId, employerId) {
+  const org = await resolveOrgForLocation(locationId, orgId);
+  const { error } = await supabase.from('wf_venue_settings')
+    .upsert({ location_id: locationId, org_id: org, employer_id: employerId || null, updated_at: new Date().toISOString() }, { onConflict: 'location_id' });
+  if (error) throw new Error(error.message);
+}
+/** Payroll IDs at one employer: Map person_key -> { payrollNumber, xeroEmployeeId, qboEmployeeId }. */
+export async function loadPayrollIds(employerId) {
+  if (isMock || !supabase || !employerId) return new Map();
+  const { data, error } = await supabase.from('wf_payroll_ids').select('person_key, payroll_number, xero_employee_id, qbo_employee_id').eq('employer_id', employerId);
+  if (error) { if (employersMissing(error)) return new Map(); throw new Error(error.message); }
+  return new Map((data || []).map((r) => [r.person_key, { payrollNumber: r.payroll_number || '', xeroEmployeeId: r.xero_employee_id || null, qboEmployeeId: r.qbo_employee_id || null }]));
+}
+/** Save payroll numbers at one employer: rows [{ personKey, payrollNumber }]. A blank number is kept blank. */
+export async function savePayrollNumbers(employerId, orgId, rows) {
+  const clean = rows.filter((r) => r.personKey).map((r) => ({
+    org_id: orgId, employer_id: employerId, person_key: r.personKey,
+    payroll_number: String(r.payrollNumber ?? '').trim().slice(0, 40) || null, updated_at: new Date().toISOString(),
+  }));
+  if (!clean.length) return;
+  const { error } = await supabase.from('wf_payroll_ids').upsert(clean, { onConflict: 'employer_id,person_key' });
+  if (error) throw new Error(error.message);
+}
