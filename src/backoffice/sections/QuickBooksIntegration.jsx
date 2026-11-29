@@ -4,14 +4,17 @@
 //   Connection  connect this site to a QuickBooks company (or use one this company already
 //               connected), see it is working, disconnect (the last site revokes at Intuit)
 //   Setup       the site's QuickBooks Location and the accounts its money goes to; one press
-//               makes the ServOS accounts; what is still missing
+//               makes the ServOS accounts; what is still missing. D1 (5.12.137): the US daily
+//               sales accounts (sales tax, tips, comps, over and short, the bank Adyen pays
+//               into), an Income account per menu category, and the site is Not ready while its
+//               currency is not the company's or any line has no account
 //   Tests       5.12.134, TEST companies only: posts the US model's test records (daily journal,
 //               payout deposit, fees, bills, stock count...) and shows what passed
 // Nothing posts to a live company yet: sales are slice 2. Tokens never reach the browser.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { tabVenue } from '../../store';
-import { qboStatus, qboOAuthStart, qboLinkCompany, qboDisconnect, qboOptions, qboSaveSetup, qboMakeAccounts, qboMakeLocation, qboRunTests, qboLastTests, methodLabel, accountsForRole } from '../../lib/qbo';
+import { qboStatus, qboOAuthStart, qboLinkCompany, qboDisconnect, qboOptions, qboSaveSetup, qboMakeAccounts, qboMakeLocation, qboRunTests, qboLastTests, methodLabel, accountsForRole, TRACK_LOCATIONS_STEPS } from '../../lib/qbo';
 
 const S = {
   h1: { fontSize: 22, fontWeight: 800, color: 'var(--t1)', margin: 0, letterSpacing: '-.01em' },
@@ -41,13 +44,64 @@ const FLASH = {
 
 const fmtDate = (s) => { try { return new Date(s).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return s; } };
 
-function AccountSelect({ value, onChange, accounts, allow, suggestName }) {
+function AccountSelect({ value, onChange, accounts, allow, suggestName, emptyText }) {
   const list = accountsForRole(accounts, allow);
   return (
     <select value={value || ''} onChange={(e) => onChange(e.target.value)} style={S.sel}>
-      <option value="">{suggestName ? `Not chosen (press Make the ServOS accounts for "${suggestName}")` : 'Not chosen'}</option>
+      <option value="">{emptyText || (suggestName ? `Not chosen (press Make the ServOS accounts for "${suggestName}")` : 'Not chosen')}</option>
       {list.map((a) => <option key={a.id} value={a.id}>{a.number ? `${a.number} ` : ''}{a.fullName} ({a.type})</option>)}
     </select>
+  );
+}
+
+// D1: an Income account per menu category. A sub category follows its parent's account unless
+// it has its own; a category with neither posts to Sales (everything else). Last 14 days of
+// sales beside each, so the busy ones are done first.
+function SalesCategories({ opts, mapping, setCat, allCats, setAllCats }) {
+  const cats = opts.categories?.list || [];
+  const byId = new Map(cats.map((c) => [c.id, c]));
+  const accName = (id) => { const a = (opts.accounts || []).find((x) => x.id === id); return a ? a.fullName : null; };
+  const inherited = (c) => {
+    const seen = new Set();
+    for (let p = byId.get(c.parentId); p && !seen.has(p.id); p = byId.get(p.parentId)) {
+      seen.add(p.id);
+      if (mapping.categories?.[p.id]) return { from: p.label, name: accName(mapping.categories[p.id]) };
+    }
+    return null;
+  };
+  const otherName = accName(mapping.accounts?.otherSales) || 'Sales (everything else)';
+  const money = (n) => { try { return new Intl.NumberFormat(undefined, { style: 'currency', currency: opts.siteCurrency || 'USD' }).format(n); } catch { return n.toFixed(2); } };
+  const sold = cats.filter((c) => c.sales > 0);
+  const shown = allCats ? cats : sold;
+  return (
+    <>
+      <div style={{ ...S.h2, fontSize: 13.5, margin: '22px 0 4px' }}>Sales categories</div>
+      <div style={{ ...S.note, marginBottom: 10 }}>
+        Choose an Income account for each menu category, for example Food Sales or Beer Sales. A category you leave posts to
+        <b> {otherName}</b>. A sub category follows its parent. Sales are the last 14 days, before discounts.
+      </div>
+      {opts.categories?.error && <div style={{ ...S.banner(false), marginBottom: 10 }}>Could not read this site's sales: {opts.categories.error}</div>}
+      {!cats.length && !opts.categories?.error && <div style={S.note}>This site has no menu categories yet.</div>}
+      {cats.length > 0 && !sold.length && !allCats && <div style={{ ...S.note, marginBottom: 8 }}>No sales in the last 14 days.</div>}
+      {shown.map((c) => {
+        const inh = inherited(c);
+        return (
+          <div key={c.id} style={S.row}>
+            <div>
+              <div style={S.label}>{c.label}</div>
+              <div style={{ fontSize: 11.5, color: 'var(--t3)' }}>{c.sales > 0 ? money(c.sales) : 'No sales in 14 days'}</div>
+            </div>
+            <AccountSelect value={mapping.categories?.[c.id]} onChange={(id) => setCat(c.id, id)} accounts={opts.accounts} allow={opts.categoryAllow || ['Income']}
+              emptyText={inh ? `Same as ${inh.from} (${inh.name || 'its account'})` : `${otherName}`} />
+          </div>
+        );
+      })}
+      {cats.length > sold.length && (
+        <button style={{ ...S.ghost, marginTop: 4 }} onClick={() => setAllCats(!allCats)}>
+          {allCats ? 'Show only categories with sales' : `Show all ${cats.length} categories`}
+        </button>
+      )}
+    </>
   );
 }
 
@@ -63,7 +117,8 @@ export default function QuickBooksIntegration() {
   // Setup
   const [opts, setOpts] = useState(null);
   const [optsErr, setOptsErr] = useState('');
-  const [mapping, setMapping] = useState({ accounts: {}, tenders: {} });
+  const [mapping, setMapping] = useState({ accounts: {}, tenders: {}, categories: {} });
+  const [allCats, setAllCats] = useState(false);
   const [qboLoc, setQboLoc] = useState('');
   const [dirty, setDirty] = useState(false);
   const [msg, setMsg] = useState(null);
@@ -97,7 +152,7 @@ export default function QuickBooksIntegration() {
     try {
       const o = await qboOptions(locId);
       setOpts(o);
-      setMapping({ accounts: { ...(o.link?.mapping?.accounts || {}) }, tenders: { ...(o.link?.mapping?.tenders || {}) } });
+      setMapping({ accounts: { ...(o.link?.mapping?.accounts || {}) }, tenders: { ...(o.link?.mapping?.tenders || {}) }, categories: { ...(o.link?.mapping?.categories || {}) } });
       setQboLoc(o.link?.qboLocationId || '');
       setDirty(false);
     } catch (e) { setOptsErr(e.message || 'Could not read the QuickBooks company.'); }
@@ -148,6 +203,7 @@ export default function QuickBooksIntegration() {
 
   const setAcc = (key, id) => { setMapping((m) => ({ ...m, accounts: { ...m.accounts, [key]: id } })); setDirty(true); setMsg(null); };
   const setTen = (method, id) => { setMapping((m) => ({ ...m, tenders: { ...m.tenders, [method]: id } })); setDirty(true); setMsg(null); };
+  const setCat = (catId, id) => { setMapping((m) => ({ ...m, categories: { ...m.categories, [catId]: id } })); setDirty(true); setMsg(null); };
   const save = async () => {
     setBusy('save'); setMsg(null);
     try { const r = await qboSaveSetup(locId, mapping, qboLoc || null); setDirty(false); setOpts((o) => ({ ...o, gaps: r.gaps })); setMsg([true, 'Saved.']); }
@@ -314,8 +370,15 @@ export default function QuickBooksIntegration() {
                   </>
                 ) : (
                   <div style={S.note}>
-                    Track locations is off in this QuickBooks company. With one site that is fine. With more than one site on this company,
-                    turn it on in QuickBooks settings so each site's sales show apart (it needs QuickBooks Plus or Advanced), then come back here.
+                    Track locations is off in this QuickBooks company. {opts.sharedSites > 0
+                      ? <b>Another site posts to this company too, so each site needs its own Location.</b>
+                      : 'With one site on this company that is fine.'}{' '}
+                    To switch it on (it needs QuickBooks Plus or Advanced): {TRACK_LOCATIONS_STEPS} Then come back here.
+                  </div>
+                )}
+                {opts.closeDate && (
+                  <div style={{ ...S.note, marginTop: 10 }}>
+                    QuickBooks books are closed up to <b>{fmtDate(opts.closeDate)}</b>. ServOS will not post any day on or before it.
                   </div>
                 )}
               </div>
@@ -332,16 +395,18 @@ export default function QuickBooksIntegration() {
                       <div style={S.label}>{r.label}</div>
                       <div style={{ fontSize: 11.5, color: 'var(--t3)', lineHeight: 1.35 }}>{r.why}</div>
                     </div>
-                    <AccountSelect value={mapping.accounts[r.key]} onChange={(id) => setAcc(r.key, id)} accounts={opts.accounts} allow={r.allow} suggestName={r.name} />
+                    <AccountSelect value={mapping.accounts[r.key]} onChange={(id) => setAcc(r.key, id)} accounts={opts.accounts} allow={r.allow}
+                      suggestName={r.make === false ? null : r.name} emptyText={r.make === false ? 'Not chosen (choose your bank account)' : null} />
                   </div>
                 ))}
                 <div style={{ ...S.h2, fontSize: 13.5, margin: '18px 0 8px' }}>Payments taken at this site</div>
                 {Object.keys(opts.methods || {}).map((m) => (
                   <div key={m} style={S.row}>
                     <div style={S.label}>{methodLabel(m)}</div>
-                    <AccountSelect value={mapping.tenders[m]} onChange={(id) => setTen(m, id)} accounts={opts.accounts} allow={opts.tenderAllow} />
+                    <AccountSelect value={mapping.tenders[m]} onChange={(id) => setTen(m, id)} accounts={opts.accounts} allow={opts.tenderAllow} suggestName={opts.tenderNames?.[m] || null} />
                   </div>
                 ))}
+                <SalesCategories opts={opts} mapping={mapping} setCat={setCat} allCats={allCats} setAllCats={setAllCats} />
                 <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 16 }}>
                   <button style={S.acc} disabled={!!busy || !dirty} onClick={save}>{busy === 'save' ? 'Saving...' : 'Save'}</button>
                   {dirty && <span style={S.note}>Not saved yet.</span>}

@@ -5,6 +5,7 @@ import {
   authorizeUrl, keysFor, mayConnect, safeReturnUrl, tokenTimes, accessFresh, faultWords, cleanMapping, fillFromMade,
   accountsToMake, setupGaps, suggestLocation, locationNameFor, validAccountName, publicConnection, sameCompany, companyClaim, apiBase,
   ACCOUNT_ROLES, makeableAccounts, dailyLines, jeLine, bankCsv,
+  tenderDefault, resolverMapping, salesAccountFor, closeDateOf, mayPostDate, currencyGap, methodLabel,
 } from '../../../supabase/functions/_shared/qboPlan.js';
 import { tokenKey, sealToken, openToken } from '../../../supabase/functions/_shared/qboCrypto.js';
 
@@ -74,40 +75,54 @@ test('Fault in plain words, even inside a 200', () => {
   assert.ok(faultWords({ QueryResponse: { Fault: { Error: [{ code: '100', Message: 'x' }] } } }));
 });
 
-test('cleanMapping: ids only, active, the right account type', () => {
+test('cleanMapping: ids only, active, the right account type; categories need Income', () => {
   const { mapping, errors } = cleanMapping({
-    accounts: { takingsClearing: '1', tipsPayable: '4', cardFees: '6', discounts: '99' },
+    accounts: { takingsClearing: '1', tipsPayable: '4', cardFees: '6', discounts: '99', payoutBank: '3', otherSales: '4' },
     tenders: { card: '3', cash: '5', gift_card: '2' },
-  }, ACCOUNTS);
-  assert.deepEqual(mapping.accounts, { takingsClearing: '1', cardFees: '6' });
+    categories: { cat_food: '4', cat_beer: '6', 'bad id!': '4' },
+  }, ACCOUNTS, { cat_beer: 'Beer' });
+  assert.deepEqual(mapping.accounts, { cardFees: '6', payoutBank: '3', otherSales: '4' }, 'an old role key (takings clearing) is dropped');
   assert.deepEqual(mapping.tenders, { card: '3', gift_card: '2' });
-  assert.equal(errors.length, 3);
-  assert.ok(errors.some((e) => /Tips payable: Sales is an Income account/.test(e)));
-  assert.ok(errors.some((e) => /Discounts given: that account is not in QuickBooks/.test(e)));
+  assert.deepEqual(mapping.categories, { cat_food: '4' });
+  assert.equal(errors.length, 5);
+  assert.ok(errors.some((e) => /Tips owed to staff: Sales is an Income account/.test(e)));
+  assert.ok(errors.some((e) => /Discounts: that account is not in QuickBooks/.test(e)));
   assert.ok(errors.some((e) => /Cash: Old clearing is inactive/.test(e)));
+  assert.ok(errors.some((e) => /Beer: Card Fees is an Expense account; sales need an Income account/.test(e)));
+  assert.ok(errors.some((e) => /sales category is not valid/.test(e)));
 });
 
 test('fillFromMade never changes a chosen row; payments land on their kind\'s account', () => {
-  const made = { takingsClearing: '10', tipsPayable: '11', giftCards: '12', deposits: '13', cardFees: '14', discounts: '15', cardClearing: '16', cashClearing: '17' };
-  const out = fillFromMade({ accounts: { takingsClearing: '1' }, tenders: { card: '3' } }, made, { card: 'card', cash: 'cash', gift_card: 'gift_card', deposit: 'deposit', amex: 'other' });
-  assert.equal(out.accounts.takingsClearing, '1', 'kept');
-  assert.equal(out.accounts.tipsPayable, '11');
+  const made = { tipsPayable: '11', giftCards: '12', deposits: '13', cardFees: '14', discounts: '15', cardClearing: '16', cashClearing: '17', 'clear:doordash': '18' };
+  const out = fillFromMade({ accounts: { tipsPayable: '1' }, tenders: { card: '3' }, categories: { c1: '9' } }, made,
+    { card: 'card', cash: 'cash', gift_card: 'gift_card', deposit: 'deposit', unallocated: 'unallocated', doordash: 'other' });
+  assert.equal(out.accounts.tipsPayable, '1', 'kept');
+  assert.equal(out.accounts.giftCards, '12');
+  assert.equal(out.accounts.payoutBank, undefined, 'the bank is chosen, never made');
   assert.equal(out.tenders.card, '3', 'kept');
   assert.equal(out.tenders.cash, '17');
   assert.equal(out.tenders.gift_card, '12', 'a gift card used is paid from the gift card liability');
   assert.equal(out.tenders.deposit, '13');
-  assert.equal(out.tenders.amex, '16');
+  assert.equal(out.tenders.unallocated, '16', 'older split bills: card clearing');
+  assert.equal(out.tenders.doordash, '18', 'a delivery partner has its own clearing');
+  assert.deepEqual(out.categories, { c1: '9' });
 });
 
-test('accounts ServOS makes: Intuit\'s type strings, safe names, card and cash clearing always', () => {
-  const list = accountsToMake({ card: 'card' });
+test('accounts ServOS makes: Intuit\'s type strings, safe names, card and cash clearing always, a clearing per partner', () => {
+  const list = accountsToMake({ card: 'card', uber_eats: 'other', 'A: "odd"': 'other' });
   const keys = list.map((a) => a.key);
-  for (const r of ACCOUNT_ROLES) assert.ok(keys.includes(r.key));
+  for (const r of ACCOUNT_ROLES) assert.equal(keys.includes(r.key), r.make !== false, r.key);
   assert.ok(keys.includes('cardClearing') && keys.includes('cashClearing'));
-  for (const a of makeableAccounts()) {
+  assert.equal(list.find((a) => a.key === 'clear:uber_eats').name, 'ServOS Uber Eats Clearing');
+  assert.equal(tenderDefault('doordash', 'other').name, 'ServOS DoorDash Clearing');
+  assert.equal(tenderDefault('visa', 'card').key, 'cardClearing');
+  assert.equal(methodLabel('uber_eats'), 'Uber Eats');
+  for (const a of list) {
     assert.ok(validAccountName(a.name), a.name);
     assert.ok(['Other Current Asset', 'Other Current Liability', 'Expense', 'Income'].includes(a.type), a.type);
+    assert.ok(a.sub, `${a.key} has a sub type`);
   }
+  assert.equal(makeableAccounts().length, ACCOUNT_ROLES.filter((r) => r.make !== false).length + 2);
   assert.equal(validAccountName('A: B'), false);
   assert.equal(validAccountName('x'.repeat(101)), false);
   assert.equal(validAccountName('Say "hi"'), false);
@@ -119,6 +134,44 @@ test('setupGaps: connect first, the Location only when Track locations is on, ev
   assert.deepEqual(setupGaps({ connection_id: 'c', mapping: full }, ['card', 'cash'], { trackLocations: false }), []);
   const g = setupGaps({ connection_id: 'c', mapping: full }, ['card', 'cash', 'gift_card'], { trackLocations: true });
   assert.deepEqual(g, ['Choose this site\'s QuickBooks Location.', 'Choose where gift card payments go.']);
+  const noBank = { ...full, accounts: { ...full.accounts, payoutBank: '' } };
+  assert.deepEqual(setupGaps({ connection_id: 'c', mapping: noBank }, ['card'], {}), ['Choose the bank account Adyen pays into.']);
+});
+
+test('D1: a GBP site never posts to a USD company (Provo on the test company, 29 Nov)', () => {
+  const full = { accounts: Object.fromEntries(ACCOUNT_ROLES.map((r) => [r.key, '1'])), tenders: { card: '3' } };
+  const g = setupGaps({ connection_id: 'c', mapping: full }, ['card'], {}, { siteCurrency: 'GBP', homeCurrency: 'USD' });
+  assert.equal(g.length, 1);
+  assert.match(g[0], /This site takes GBP, but this QuickBooks company keeps its books in USD/);
+  assert.equal(currencyGap('usd', 'USD'), null);
+  assert.equal(currencyGap(null, 'USD'), null, 'unknown currency is not a refusal on its own');
+});
+
+test('D1: a second site on the company needs Track locations (QuickBooks will not let ServOS switch it on)', () => {
+  const full = { accounts: Object.fromEntries(ACCOUNT_ROLES.map((r) => [r.key, '1'])), tenders: {} };
+  assert.deepEqual(setupGaps({ connection_id: 'c', mapping: full }, [], { trackLocations: false }, { sharedSites: 0 }), []);
+  const g = setupGaps({ connection_id: 'c', mapping: full }, [], { trackLocations: false }, { sharedSites: 1 });
+  assert.equal(g.length, 1);
+  assert.match(g[0], /gear icon, Account and settings, Advanced, Categories, switch on Track locations/);
+});
+
+test('D1: closed books are refused by ServOS (test 11: QuickBooks lets them through)', () => {
+  assert.equal(closeDateOf({ bookCloseDate: '1900-01-01' }), null, 'Intuit\'s "no close date"');
+  assert.equal(closeDateOf({}), null);
+  assert.equal(closeDateOf({ bookCloseDate: '2026-11-22' }), '2026-11-22');
+  assert.equal(mayPostDate('2026-11-22', { bookCloseDate: '2026-11-22' }).ok, false, 'the close date itself is closed');
+  assert.match(mayPostDate('2026-10-30', { bookCloseDate: '2026-11-22' }).why, /closed up to 2026-11-22/);
+  assert.equal(mayPostDate('2026-11-23', { bookCloseDate: '2026-11-22' }).ok, true);
+  assert.equal(mayPostDate('2026-01-01', {}).ok, true);
+});
+
+test('D1: sales by category: a category\'s account becomes its group; anything else posts to Sales (everything else)', () => {
+  const m = { accounts: { otherSales: '50' }, categories: { food: '41', beer: '42', bad: 'x1' } };
+  assert.deepEqual(resolverMapping(m), { categoryGroups: { food: 'a41', beer: 'a42' } });
+  assert.equal(salesAccountFor('a41', m), '41');
+  assert.equal(salesAccountFor('other', m), '50');
+  assert.equal(salesAccountFor('hot-drinks', m), '50', 'Menu Manager accounting group text with no account');
+  assert.equal(salesAccountFor('a', m), '50');
 });
 
 test('Location: matched by name, else the site\'s name made safe', () => {

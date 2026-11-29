@@ -33,4 +33,4 @@ export const qboMakeLocation = (locationId) => call('qbo-config', { action: 'mak
 export const qboRunTests = (locationId) => call('qbo-config', { action: 'run_tests', locationId });
 export const qboLastTests = (locationId) => call('qbo-config', { action: 'last_tests', locationId });
 
-export { methodLabel, accountsForRole } from '../../supabase/functions/_shared/qboPlan.js';
+export { methodLabel, accountsForRole, TRACK_LOCATIONS_STEPS } from '../../supabase/functions/_shared/qboPlan.js';

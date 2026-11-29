@@ -1,10 +1,12 @@
 // supabase/functions/qbo-config/index.ts
 //
-// QuickBooks Online, slice 1 (5.12.131): a site's Setup.
+// QuickBooks Online, slice 1 (5.12.131) and D1 (5.12.137): a site's Setup.
 //   POST { action, locationId }:
 //     options        -> the company's accounts and Locations, its settings (Track locations, sales
-//                       tax on), the payment methods this site takes, the site's choices and what
-//                       is still missing
+//                       tax on, close date), the payment methods this site takes, its menu
+//                       categories with 14 days of sales, the site's choices and what is still
+//                       missing (D1: the site's currency must be the company's; a second site on
+//                       the company needs Track locations; every line needs an account)
 //     save           { mapping, qboLocationId } -> checked against QuickBooks, then saved (ids only)
 //     make_accounts  -> finds or makes the ServOS accounts and fills only the EMPTY rows
 //     make_location  -> finds or makes a Location with the site's name and chooses it
@@ -17,9 +19,11 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { secondStepRefusal } from '../_shared/second-step.ts';
 import { checkTenders, MONEY_KINDS } from '../_shared/accountingDay.js';
+import { buildGroupedDay, makeGroupResolver } from '../_shared/accountingGroups.js';
+import { venueClock, venueTaxRates, venueCategories, salesRows } from '../_shared/accountingData.ts';
 import {
-  ACCOUNT_ROLES, TENDER_ALLOW, slimAccount, slimDepartment, cleanMapping, fillFromMade, accountsToMake, setupGaps,
-  suggestLocation, locationNameFor, validAccountName, publicConnection,
+  ACCOUNT_ROLES, TENDER_ALLOW, CATEGORY_ALLOW, slimAccount, slimDepartment, cleanMapping, fillFromMade, accountsToMake, setupGaps,
+  suggestLocation, locationNameFor, validAccountName, publicConnection, resolverMapping, closeDateOf, tenderDefault,
 } from '../_shared/qboPlan.js';
 import { accessFor, qboApi, qboQueryAll, companyFacts, QboError } from '../_shared/qbo.ts';
 import { runSandboxTests } from '../_shared/qboSandboxTests.ts';
@@ -30,6 +34,8 @@ const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 const sb = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { autoRefreshToken: false, persistSession: false } });
+// The platform database holds each site's currency and time zone (venueClock), as for Xero.
+const platform = createClient(Deno.env.get('PLATFORM_SUPABASE_URL') ?? '', Deno.env.get('PLATFORM_SUPABASE_SERVICE_ROLE_KEY') ?? '', { auth: { autoRefreshToken: false, persistSession: false } });
 
 async function requireAccess(req: Request, locationId: string): Promise<{ ok: true; userId: string | null } | { ok: false; res: Response }> {
   const token = (req.headers.get('Authorization') || '').replace('Bearer ', '').trim();
@@ -61,6 +67,33 @@ async function paymentMethods(locationId: string): Promise<Record<string, string
   // A site with no sales yet still sets up card and cash.
   if (!Object.keys(kinds).length) { kinds.card = 'card'; kinds.cash = 'cash'; }
   return Object.fromEntries(Object.entries(kinds).slice(0, 30));
+}
+
+// D1: the site's menu categories with the last 14 days of sales (before discounts), the way the
+// daily entry will split them. A category with no account of its own posts to Sales (everything else).
+async function salesCategories(locationId: string, mapping: any, venue: any) {
+  const toMs = Date.now();
+  const fromMs = toMs - 14 * 86400000;
+  const day = { ymd: 'last-14-days', fromMs, toMs, fromIso: new Date(fromMs).toISOString(), toIso: new Date(toMs).toISOString() };
+  const [rows, taxRates] = await Promise.all([salesRows(sb, locationId, day.fromIso, day.toIso, true), venueTaxRates(sb, locationId)]);
+  const categories = await venueCategories(sb, locationId, rows);
+  const resolver = makeGroupResolver(resolverMapping(mapping), categories);
+  const grouped = buildGroupedDay({ day, saleRows: rows, refundRows: [], venue, taxRates, resolver });
+  const sold = grouped.groups.categories || {};
+  const list = categories.filter((c: any) => c.local !== false).map((c: any) => ({
+    id: String(c.id), label: c.label || 'Category', parentId: c.parent_id ? String(c.parent_id) : null, sales: (sold[c.id]?.goods || 0) / 100,
+  })).sort((a: any, b: any) => b.sales - a.sales || String(a.label).localeCompare(String(b.label)));
+  return { list: list.slice(0, 1500), noCategory: (sold['(none)']?.goods || 0) / 100, total: grouped.groups.goodsTotal / 100 };
+}
+
+// D1: the facts the readiness rules need beside the link: the site's currency and how many other
+// sites post to this company.
+async function readinessCtx(locationId: string, link: any, conn: any) {
+  const [venue, { count }] = await Promise.all([
+    venueClock(platform, locationId).catch(() => ({ timezone: 'UTC', dayStart: '00:00', currency: '', found: false })),
+    sb.from('qbo_site_links').select('location_id', { count: 'exact', head: true }).eq('connection_id', link.connection_id).neq('location_id', locationId),
+  ]);
+  return { venue, ctx: { siteCurrency: venue.found ? venue.currency : null, homeCurrency: conn.home_currency || null, sharedSites: count || 0 } };
 }
 
 async function siteLink(locationId: string) {
@@ -96,36 +129,50 @@ Deno.serve(async (req) => {
     const loadAccounts = async () => (await qboQueryAll(conn, token, 'Account', 'Active = true')).map(slimAccount);
 
     if (body.action === 'options') {
-      const [accounts, departments, facts, methods] = await Promise.all([
+      const [accounts, departments, facts, methods, rc] = await Promise.all([
         loadAccounts(),
         qboQueryAll(conn, token, 'Department').then((r) => r.map(slimDepartment)).catch(() => []),
         companyFacts(conn, token),
         paymentMethods(locationId),
+        readinessCtx(locationId, link, conn),
       ]);
+      const cats = await salesCategories(locationId, link.mapping || {}, rc.venue).catch((e) => ({ list: [], noCategory: 0, total: 0, error: (e as Error).message }));
       return json({
         connection: publicConnection(conn),
         site: { id: site?.id, name: site?.name },
         prefs: facts.prefs,
         accounts,
-        roles: ACCOUNT_ROLES.map((r) => ({ key: r.key, label: r.label, name: r.name, allow: r.allow, why: r.why })),
+        roles: ACCOUNT_ROLES.map((r) => ({ key: r.key, label: r.label, name: r.name, allow: r.allow, why: r.why, make: r.make !== false })),
         tenderAllow: TENDER_ALLOW,
+        categoryAllow: CATEGORY_ALLOW,
         methods,
+        tenderNames: Object.fromEntries(Object.entries(methods).map(([m, k]) => { const d = tenderDefault(m, k); return [m, d.name || null]; })),
+        categories: cats,
+        siteCurrency: rc.ctx.siteCurrency,
+        sharedSites: rc.ctx.sharedSites,
+        closeDate: closeDateOf(facts.prefs),
         departments: departments.filter((d: any) => d.active),
         suggestedLocation: suggestLocation(site?.name, departments),
         locationName: locationNameFor(site?.name),
         link: { qboLocationId: link.qbo_location_id, qboLocationName: link.qbo_location_name, mapping: link.mapping || {} },
-        gaps: setupGaps(link, Object.keys(methods), facts.prefs),
+        gaps: setupGaps(link, Object.keys(methods), facts.prefs, rc.ctx),
       });
     }
 
     if (body.action === 'save') {
-      const [accounts, departments, facts, methods] = await Promise.all([
+      const [accounts, departments, facts, methods, rc, catRows] = await Promise.all([
         loadAccounts(),
         qboQueryAll(conn, token, 'Department').then((r) => r.map(slimDepartment)).catch(() => []),
         companyFacts(conn, token),
         paymentMethods(locationId),
+        readinessCtx(locationId, link, conn),
+        sb.from('menu_categories').select('id,label').eq('location_id', locationId).limit(5000),
       ]);
-      const { mapping, errors } = cleanMapping(body.mapping || {}, accounts, methods);
+      const catNames: Record<string, string> = Object.fromEntries((catRows.data || []).map((c: any) => [String(c.id), c.label || 'Category']));
+      // Only this site's own categories may be given an account.
+      const sent = body.mapping || {};
+      const catsIn = Object.fromEntries(Object.entries(sent.categories || {}).filter(([id]) => catNames[id]));
+      const { mapping, errors } = cleanMapping({ ...sent, categories: catsIn }, accounts, catNames);
       let qboLocationId: string | null = null, qboLocationName: string | null = null;
       if (body.qboLocationId) {
         const d = departments.find((x: any) => x.id === String(body.qboLocationId) && x.active);
@@ -137,7 +184,7 @@ Deno.serve(async (req) => {
       const { error } = await sb.from('qbo_site_links').update({ mapping, qbo_location_id: qboLocationId, qbo_location_name: qboLocationName, updated_at: new Date().toISOString() }).eq('location_id', locationId);
       if (error) throw new Error(error.message);
       await logEvent(locationId, conn.realm_id, 'setup_saved', { by: acc.userId, mapping, qbo_location_id: qboLocationId });
-      return json({ ok: true, mapping, gaps: setupGaps(next, Object.keys(methods), facts.prefs) });
+      return json({ ok: true, mapping, gaps: setupGaps(next, Object.keys(methods), facts.prefs, rc.ctx) });
     }
 
     if (body.action === 'make_accounts') {
