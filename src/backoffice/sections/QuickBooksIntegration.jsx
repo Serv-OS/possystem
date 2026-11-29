@@ -8,13 +8,15 @@
 //               sales accounts (sales tax, tips, comps, over and short, the bank Adyen pays
 //               into), an Income account per menu category, and the site is Not ready while its
 //               currency is not the company's or any line has no account
+//   Daily sales 5.12.138 (D2): each business day as one journal entry, the Xero way: Check figures,
+//               Send to QuickBooks / Send again, the days sent, and the morning post switch
 //   Tests       5.12.134, TEST companies only: posts the US model's test records (daily journal,
 //               payout deposit, fees, bills, stock count...) and shows what passed
 // Nothing posts to a live company yet: sales are slice 2. Tokens never reach the browser.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { tabVenue } from '../../store';
-import { qboStatus, qboOAuthStart, qboLinkCompany, qboDisconnect, qboOptions, qboSaveSetup, qboMakeAccounts, qboMakeLocation, qboRunTests, qboLastTests, methodLabel, accountsForRole, TRACK_LOCATIONS_STEPS } from '../../lib/qbo';
+import { qboStatus, qboOAuthStart, qboLinkCompany, qboDisconnect, qboOptions, qboSaveSetup, qboMakeAccounts, qboMakeLocation, qboRunTests, qboLastTests, qboDayPreview, qboDayPost, qboDayHistory, qboDaySettings, methodLabel, accountsForRole, TRACK_LOCATIONS_STEPS } from '../../lib/qbo';
 
 const S = {
   h1: { fontSize: 22, fontWeight: 800, color: 'var(--t1)', margin: 0, letterSpacing: '-.01em' },
@@ -101,6 +103,141 @@ function SalesCategories({ opts, mapping, setCat, allCats, setAllCats }) {
           {allCats ? 'Show only categories with sales' : `Show all ${cats.length} categories`}
         </button>
       )}
+    </>
+  );
+}
+
+// D2: one business day as a journal entry. Check figures reads the day and shows every line;
+// Send puts it in QuickBooks (or changes the one sent before). The bookkeeper records each
+// Adyen bank payout as a Transfer from card clearing, as in Xero.
+const yesterday = () => { const d = new Date(Date.now() - 86400000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const STATUS = {
+  ok: ['In QuickBooks', 'rgba(46,143,78,.14)', '#2f8f4e'], error: ['Failed', 'rgba(200,60,60,.14)', '#c33'], sending: ['Sending', 'rgba(90,120,220,.14)', '#4a63c9'],
+  waiting: ['Waiting for card fees', 'rgba(240,160,40,.16)', '#c27a12'], not_ready: ['Not sent', 'rgba(200,60,60,.14)', '#c33'], empty: ['No sales', 'rgba(120,120,120,.14)', 'var(--t2)'],
+};
+function DailySales({ locId, company }) {
+  const [date, setDate] = useState(yesterday());
+  const [entry, setEntry] = useState(null);
+  const [busy, setBusy] = useState('');
+  const [msg, setMsg] = useState(null);
+  const [hist, setHist] = useState(null);
+  const [startDate, setStartDate] = useState('');
+  const loadHist = useCallback(async () => {
+    try { const h = await qboDayHistory(locId); setHist(h); setStartDate(h.startDate || yesterday()); } catch (e) { setMsg([false, e.message || 'Could not read the days sent.']); }
+  }, [locId]);
+  useEffect(() => { loadHist(); }, [loadHist]);
+  const check = async (d = date) => {
+    setBusy('check'); setMsg(null); setEntry(null);
+    try { setEntry(await qboDayPreview(locId, d)); } catch (e) { setMsg([false, e.message || 'Could not read the day.']); } finally { setBusy(''); }
+  };
+  const send = async () => {
+    const again = entry?.sent?.qboId;
+    if (!window.confirm(again ? `Change the ${date} entry already in ${company || 'QuickBooks'} to these figures?` : `Send ${date} to ${company || 'QuickBooks'} as one journal entry?`)) return;
+    setBusy('send'); setMsg(null);
+    try {
+      const r = await qboDayPost(locId, date);
+      if (r.already) setMsg([true, r.message || 'Already in QuickBooks with these figures.']);
+      else if (r.ok) setMsg([true, `${r.changed ? 'Changed' : 'Sent'}: journal entry ${r.number} is in ${company || 'QuickBooks'}.`]);
+      else setMsg([false, r.error || 'Not sent.']);
+      await Promise.all([loadHist(), check(date)]);
+    } catch (e) { setMsg([false, `${e.message || 'Not sent.'}${e.tid ? ` (Intuit reference ${e.tid})` : ''}`]); } finally { setBusy(''); }
+  };
+  const saveAuto = async (on) => {
+    setBusy('auto'); setMsg(null);
+    try { await qboDaySettings(locId, on, startDate || null); await loadHist(); setMsg([true, on ? `Each morning, ServOS sends the day before (from ${startDate}).` : 'The morning post is off.']); }
+    catch (e) { setMsg([false, e.message || 'Could not save.']); } finally { setBusy(''); }
+  };
+  const e = entry?.entry;
+  const fmt = (n) => (n ? Number(n).toFixed(2) : '');
+  return (
+    <>
+      {msg && <div style={S.banner(msg[0])}>{msg[1]}</div>}
+      <div style={{ ...S.card, maxWidth: 820 }}>
+        <div style={S.h2}>Send a day</div>
+        <div style={{ ...S.note, marginBottom: 12 }}>
+          One journal entry per business day: sales by category, discounts, sales tax, tips, gift cards and each kind of payment into its
+          clearing account, card fees taken off card clearing. When Adyen pays the bank, record that bank line in QuickBooks as a
+          <b> Transfer</b> from card clearing, as in Xero.
+        </div>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          <input type="date" value={date} max={yesterday()} onChange={(ev) => { setDate(ev.target.value); setEntry(null); }} style={{ ...S.sel, width: 170 }} />
+          <button style={S.acc} disabled={!!busy || !date} onClick={() => check()}>{busy === 'check' ? 'Reading the day...' : 'Check figures'}</button>
+          {e && !e.stop && (
+            <button style={S.btn} disabled={!!busy} onClick={send}>{busy === 'send' ? 'Sending...' : entry.sent?.qboId ? 'Send again' : 'Send to QuickBooks'}</button>
+          )}
+        </div>
+        {e && (
+          <div style={{ marginTop: 16 }}>
+            {entry.sent?.qboId && (
+              <div style={{ ...S.note, marginBottom: 8 }}>
+                Sent {fmtDate(entry.sent.at)} as {entry.sent.number}. {entry.changed ? <b style={{ color: '#c27a12' }}>The day has changed since: press Send again to update it.</b> : 'The figures have not changed since.'}
+              </div>
+            )}
+            {e.stop && <div style={S.banner(false)}>{e.stop}</div>}
+            {e.wait && <div style={{ ...S.note, marginBottom: 8, color: '#c27a12' }}>{e.wait.message}</div>}
+            {e.warnings?.length > 0 && (
+              <ul style={{ margin: '0 0 10px', paddingLeft: 18, color: 'var(--t2)', fontSize: 12.5, lineHeight: 1.6 }}>{e.warnings.map((w, i) => <li key={i}>{w.message}</li>)}</ul>
+            )}
+            {e.lines.length > 0 && (
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                <thead><tr style={{ textAlign: 'left', color: 'var(--t3)', fontSize: 12 }}>
+                  <th style={{ padding: '6px 4px' }}>Line</th><th style={{ padding: '6px 4px' }}>Account</th><th style={{ padding: '6px 4px', textAlign: 'right' }}>Debit</th><th style={{ padding: '6px 4px', textAlign: 'right' }}>Credit</th>
+                </tr></thead>
+                <tbody>
+                  {e.lines.map((l, i) => (
+                    <tr key={i} style={{ borderTop: '1px solid var(--bdr)' }}>
+                      <td style={{ padding: '6px 4px', color: 'var(--t1)' }}>{l.description}</td>
+                      <td style={{ padding: '6px 4px', color: l.accountName ? 'var(--t2)' : '#c33' }}>{l.accountName || 'No account'}</td>
+                      <td style={{ padding: '6px 4px', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{fmt(l.debit)}</td>
+                      <td style={{ padding: '6px 4px', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{fmt(l.credit)}</td>
+                    </tr>
+                  ))}
+                  <tr style={{ borderTop: '2px solid var(--bdr2)', fontWeight: 800 }}>
+                    <td style={{ padding: '6px 4px' }} colSpan={2}>Total {e.totals.debit === e.totals.credit ? '(balances)' : '(does NOT balance)'}</td>
+                    <td style={{ padding: '6px 4px', textAlign: 'right' }}>{Number(e.totals.debit).toFixed(2)}</td>
+                    <td style={{ padding: '6px 4px', textAlign: 'right' }}>{Number(e.totals.credit).toFixed(2)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div style={{ ...S.card, maxWidth: 820 }}>
+        <div style={S.h2}>Each morning</div>
+        <div style={{ ...S.note, marginBottom: 10 }}>
+          ServOS sends the day before about 4 hours after it ends, from the first day you choose. A day waits (up to 16 hours) for card fees still on their way.
+          A day that is not ready is not sent and shows here.
+        </div>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          <span style={S.label}>First day</span>
+          <input type="date" value={startDate} onChange={(ev) => setStartDate(ev.target.value)} style={{ ...S.sel, width: 170 }} disabled={!!hist?.autoDaily} />
+          {hist?.autoDaily
+            ? <button style={S.ghost} disabled={!!busy} onClick={() => saveAuto(false)}>{busy === 'auto' ? 'Saving...' : 'Switch the morning post off'}</button>
+            : <button style={S.acc} disabled={!!busy || !startDate} onClick={() => saveAuto(true)}>{busy === 'auto' ? 'Saving...' : 'Switch the morning post on'}</button>}
+          {hist?.autoDaily && <span style={S.pill('rgba(46,143,78,.14)', '#2f8f4e')}>On from {hist.startDate}</span>}
+        </div>
+      </div>
+
+      <div style={{ ...S.card, maxWidth: 820 }}>
+        <div style={S.h2}>Days sent</div>
+        {!hist && <div style={S.note}>Reading...</div>}
+        {hist && !hist.days.length && <div style={S.note}>No day has been sent yet.</div>}
+        {hist?.days?.map((d) => {
+          const st = STATUS[d.status] || [d.status, 'rgba(120,120,120,.14)', 'var(--t2)'];
+          return (
+            <div key={d.date} style={{ display: 'grid', gridTemplateColumns: '110px 160px 1fr auto', gap: 10, alignItems: 'center', padding: '8px 0', borderTop: '1px solid var(--bdr)' }}>
+              <div style={{ fontWeight: 800, color: 'var(--t1)' }}>{d.date}</div>
+              <div><span style={S.pill(st[1], st[2])}>{st[0]}</span></div>
+              <div style={S.note}>
+                {d.status === 'ok' ? `${d.number}${d.totals ? `, sales ${Number(d.totals.sales || 0).toFixed(2)}` : ''}${d.auto ? ', sent by the morning post' : ''}` : (d.message || '')}
+              </div>
+              <button style={S.ghost} onClick={() => { setDate(d.date); check(d.date); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Check</button>
+            </div>
+          );
+        })}
+      </div>
     </>
   );
 }
@@ -245,7 +382,7 @@ export default function QuickBooksIntegration() {
       <h1 style={S.h1}>QuickBooks <span style={S.pill('rgba(240,160,40,.16)', '#c27a12')}>BETA</span></h1>
       <div style={S.sub}>
         Connect {status?.site?.name || 'this site'} to its QuickBooks Online company, then choose where its money goes.
-        Nothing is sent to QuickBooks yet: daily sales come in the next update.
+        Each business day goes to QuickBooks as one Daily Sales journal entry.
       </div>
       {f && <div style={S.banner(f[0])}>{f[1]}</div>}
       {err && <div style={S.banner(false)}>{err}</div>}
@@ -254,6 +391,7 @@ export default function QuickBooksIntegration() {
         <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
           <button style={S.tab(tab === 'connection')} onClick={() => setTab('connection')}>Connection</button>
           <button style={S.tab(tab === 'setup')} onClick={() => setTab('setup')}>Setup</button>
+          <button style={S.tab(tab === 'daily')} onClick={() => setTab('daily')}>Daily sales</button>
           {c.sandbox && <button style={S.tab(tab === 'tests')} onClick={() => setTab('tests')}>Tests</button>}
         </div>
       )}
@@ -347,7 +485,7 @@ export default function QuickBooksIntegration() {
                 <div style={S.h2}>Still to do</div>
                 {opts.gaps?.length ? (
                   <ul style={{ margin: 0, paddingLeft: 18, color: 'var(--t2)', fontSize: 13, lineHeight: 1.7 }}>{opts.gaps.map((g) => <li key={g}>{g}</li>)}</ul>
-                ) : <div style={{ ...S.note, color: '#2f8f4e', fontWeight: 700 }}>Nothing. This site is set up. Daily sales come in the next update.</div>}
+                ) : <div style={{ ...S.note, color: '#2f8f4e', fontWeight: 700 }}>Nothing. This site is set up: see Daily sales.</div>}
               </div>
 
               <div style={S.card}>
@@ -416,6 +554,7 @@ export default function QuickBooksIntegration() {
           )}
         </>
       )}
+      {c && tab === 'daily' && <DailySales locId={locId} company={c.companyName} />}
       {c && c.sandbox && tab === 'tests' && (
         <div style={{ ...S.card, maxWidth: 820 }}>
           <div style={S.h2}>Prove the US model on this test company</div>

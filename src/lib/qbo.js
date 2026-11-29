@@ -33,4 +33,10 @@ export const qboMakeLocation = (locationId) => call('qbo-config', { action: 'mak
 export const qboRunTests = (locationId) => call('qbo-config', { action: 'run_tests', locationId });
 export const qboLastTests = (locationId) => call('qbo-config', { action: 'last_tests', locationId });
 
+// D2 (5.12.138): the daily sales journal entry.
+export const qboDayPreview = (locationId, date) => call('qbo-sales', { action: 'preview', locationId, date });
+export const qboDayPost = (locationId, date) => call('qbo-sales', { action: 'post', locationId, date });
+export const qboDayHistory = (locationId) => call('qbo-sales', { action: 'history', locationId });
+export const qboDaySettings = (locationId, autoDaily, startDate) => call('qbo-sales', { action: 'settings', locationId, autoDaily, startDate });
+
 export { methodLabel, accountsForRole, TRACK_LOCATIONS_STEPS } from '../../supabase/functions/_shared/qboPlan.js';
