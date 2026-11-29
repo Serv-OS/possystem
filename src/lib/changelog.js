@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.144',
+    date: '29 Nov 2026',
+    items: [
+      'QuickBooks, Sales tax tab (QuickBooks plan step D4): the sales tax report for filing, for a month, a quarter or any days up to 92. Each tax the POS charged at the site, by its name, place and rate: taxable sales, tax charged, refunds (taxable and tax given back), net, and the sales that tax did not cover (exempt or non taxable on a return). Also the sales after discounts and before tax, the sales with no tax, and the tax owed, which is the same figure as the sales tax lines of the daily entries sent to QuickBooks. Each day is shown beside its entry in QuickBooks (same, different, or not sent). Sales with no tax recorded are named in red. Download for the accountant gives a CSV. Built from the records the tax engine saves; no site has taken a US tax sale yet.',
+    ],
+  },
+  {
     v: '5.12.143',
     date: '29 Nov 2026',
     items: [
