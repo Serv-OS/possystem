@@ -8,6 +8,8 @@
 //   batch_name : partial match on batch name
 //   search     : search code_last4, recipient_name, or recipient_email
 //   action     : 'purchases' gives the Back Office "Online purchases" list instead (contract P3)
+//                'balances' { from, to } 5.12.143 (QuickBooks D6): the gift card balances report for the
+//                accountant, from the ledger (_shared/giftLedger.js). Money totals only, never a code.
 //
 // STAFF ONLY, every action (database fence stage 1, 19 Sep 2026, enforced always). This returns
 // code_plain and the recipient's name, email and phone for every card of the company, and it used
@@ -25,6 +27,7 @@ import { PURCHASE_LIST_COLUMNS } from '../_shared/companyStaffAccess.js';
 import { callerIsStaffFor, recordAuthority } from '../_shared/loyalty-utils.ts';
 import { decideGiftListAuthority } from '../_shared/gift-authority.ts';
 import { authorityLogRow } from '../_shared/loyalty-authority.ts';
+import { summariseGiftLedger } from '../_shared/giftLedger.js';
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -69,6 +72,34 @@ Deno.serve(async (req) => {
     if (pErr) return json({ error: pErr.message }, 500);
     const purchases = ((rows as any[]) ?? []).map((r) => ({ ...r, status: r.status === 'fulfilling' ? 'paid' : r.status }));
     return json({ purchases });
+  }
+
+  // ── balances: the gift card balances report for the accountant (5.12.143) ─────
+  if (body.action === 'balances') {
+    const from = String(body.from || ''), to = String(body.to || '');
+    const page = async (table: string, cols: string) => {
+      const out: any[] = [];
+      for (let i = 0; i < 100; i++) {
+        const { data, error } = await platformAdmin.from(table).select(cols).eq('company_id', companyId).order('created_at').order('id').range(i * 1000, i * 1000 + 999);
+        if (error) throw new Error(error.message);
+        out.push(...(data || []));
+        if (!data || data.length < 1000) break;
+      }
+      return out;
+    };
+    try {
+      const [tx, cards] = await Promise.all([
+        page('gift_card_transactions', 'id, card_id, type, amount_minor, location_id, created_at'),
+        page('gift_cards', 'id, status, balance_minor, expires_at, issued_at, created_at'),
+      ]);
+      const summary = summariseGiftLedger({ tx, cards, from, to });
+      const ids = summary.sites.map((x: any) => x.locationId).filter(Boolean);
+      const { data: locs } = ids.length ? await platformAdmin.from('locations').select('id, name, currency').in('id', ids) : { data: [] as any[] };
+      const names = Object.fromEntries((locs || []).map((l: any) => [l.id, l.name]));
+      return json({ ok: true, summary, siteNames: names, currency: (locs || [])[0]?.currency || null });
+    } catch (e) {
+      return json({ error: (e as Error).message || 'Could not read the gift cards.' }, 400);
+    }
   }
 
   const limit = Math.min(Number(body.limit) || 500, 1000);
