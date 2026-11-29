@@ -1,5 +1,15 @@
 export const CHANGELOG = [
   {
+    v: '5.12.138',
+    date: '29 Nov 2026',
+    items: [
+      'QuickBooks Daily sales, step D2 of the US plan (Peter, 29 Nov: "yes build D2 the xero way"): each business day of a site goes to QuickBooks as ONE Daily Sales journal entry. Sales by category, discounts and comps, sales tax, tips owed, gift cards and service charges on one side; each kind of payment into its clearing account on the other; refunds made that day the other way round; the Adyen card fees taken off card clearing. The same day, categories and card fees as the Xero daily invoice, so the two read alike.',
+      'A Daily sales tab: Check figures shows every line of a day with its QuickBooks account and the totals; Send to QuickBooks puts it in; Send again changes the entry already there (never a second one). Days sent are listed with their status.',
+      'Each morning (switch on, with a first day): ServOS sends the day before about 4 hours after it ends, waiting up to 16 hours for card fees still on their way, as Xero does. Needs SQL 20261220a.',
+      'Nothing is sent for a day that has not ended, a site that is Not ready, a day on or before the QuickBooks close date, a day with a sale with no tax recorded, or a payment with no account. When Adyen pays the bank, record that line in QuickBooks as a Transfer from card clearing (as in Xero) until the Adyen payout feed lets ServOS post it.',
+    ],
+  },
+  {
     v: '5.12.137',
     date: '29 Nov 2026',
     items: [
