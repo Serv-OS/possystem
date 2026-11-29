@@ -1,0 +1,295 @@
+// supabase/functions/qbo-bills/index.ts
+//
+// QuickBooks Online, D5 part 1 (5.12.141): supplier bills and supplier credits, the same records
+// xero-bills sends to Xero (rules in _shared/qboBillPlan.js).
+//   POST { action, locationId }
+//     list           the site's posted supplier invoices and credit notes of the last 120 days, each
+//                    with its QuickBooks state (qbo_sync_log kinds 'bill' / 'vendor_credit'), and
+//                    the automatic sending switch
+//     send_bill      { invoiceId } -> one Bill; the supplier is found or made as a Vendor; the scan is
+//                    attached (best effort); the invoice is then locked, as after Xero
+//     send_credit    { noteId } -> one Vendor Credit
+//     settings       { autoBills } a person switches automatic sending on (from now) or off
+//     auto           the 15 minute job (SQL 20261221a): sends what is not in QuickBooks yet, posted
+//                    since the switch went on, 10 of each a run; a refused one is tried again after 2
+//                    hours, 6 times at most
+// Never twice: one log row per document (claimed while sending); before making a bill, QuickBooks is
+// searched for the same number from the same supplier (QuickBooks itself takes a duplicate, test 13):
+// ours is adopted, one keyed in by hand is refused with plain words.
+// Deploy with --no-verify-jwt (the function checks the caller itself).
+
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { secondStepRefusal } from '../_shared/second-step.ts';
+import { officeReachesVenue, stockOfficeReachesVenue, readOfficeReachFacts } from '../_shared/stockOfficeReach.js';
+import { planBill, planVendorCredit, billGaps, vendorName, sameNumberVerdict, docNumberFor, billMemo, creditMemo } from '../_shared/qboBillPlan.js';
+import { apiBase, QBO_MINOR_VERSION } from '../_shared/qboPlan.js';
+import { accessFor, qboApi, qboQueryAll, QboError } from '../_shared/qbo.ts';
+
+const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
+const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
+
+const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
+const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+const sb = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { autoRefreshToken: false, persistSession: false } });
+const LOCK_MS = 5 * 60 * 1000;
+const q = (s: string) => String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+// Who may send: the stock reach of xero-bills (a supplier bill is stock work), or the nightly key.
+async function requireAccess(req: Request, locationId: string): Promise<{ ok: true; userId: string | null; service: boolean } | { ok: false; res: Response }> {
+  const token = (req.headers.get('Authorization') || '').replace('Bearer ', '').trim();
+  if (!token) return { ok: false, res: json({ error: 'Unauthorized' }, 401) };
+  if (token === SERVICE_ROLE) return { ok: true, userId: null, service: true };
+  const { data: { user } } = await sb.auth.getUser(token);
+  if (!user) return { ok: false, res: json({ error: 'Invalid token' }, 401) };
+  const facts = await readOfficeReachFacts(sb, user, locationId);
+  const office = officeReachesVenue(facts);
+  const reach = office.ok ? office : stockOfficeReachesVenue(facts);
+  if (!reach.ok) return { ok: false, res: json({ error: 'No access to this site' }, 403) };
+  return { ok: true, userId: user.id, service: false };
+}
+
+async function siteLink(locationId: string) {
+  const { data: link, error } = await sb.from('qbo_site_links').select('*').eq('location_id', locationId).maybeSingle();
+  if (error) throw new Error(`Could not read this site's QuickBooks setup: ${error.message}`);
+  if (!link?.connection_id) throw new QboError('This site is not connected to QuickBooks.', { status: 400 });
+  return link;
+}
+
+// item id -> company stock category id; category id -> name (the org's categories).
+async function categoriesOf(itemIds: string[]) {
+  const ids = [...new Set(itemIds.filter(Boolean))].slice(0, 1000);
+  const catOfItem: Record<string, string> = {};
+  const catNames: Record<string, string> = {};
+  if (!ids.length) return { catOfItem, catNames };
+  const { data: items } = await sb.from('inventory_items').select('id, company_ref').in('id', ids);
+  const refs = [...new Set((items || []).map((i: any) => i.company_ref).filter(Boolean))];
+  if (!refs.length) return { catOfItem, catNames };
+  const { data: cos } = await sb.from('stock_co_items').select('id, category_id').in('id', refs);
+  const catOfCo: Record<string, string> = {};
+  for (const c of cos || []) if (c.category_id) catOfCo[c.id] = c.category_id;
+  const catIds = [...new Set(Object.values(catOfCo))];
+  if (catIds.length) {
+    const { data: cats } = await sb.from('stock_co_categories').select('id, name').in('id', catIds);
+    for (const c of cats || []) catNames[c.id] = c.name;
+  }
+  for (const i of items || []) if (catOfCo[i.company_ref]) catOfItem[i.id] = catOfCo[i.company_ref];
+  return { catOfItem, catNames };
+}
+
+// The supplier as a QuickBooks Vendor: found by name, else made. A name another kind of record holds
+// (a customer of the same name) is made as "<name> (supplier)".
+async function vendorFor(conn: any, token: string, name: string): Promise<string> {
+  const want = vendorName(name);
+  for (const n of [want, `${want.slice(0, 89)} (supplier)`]) {
+    const hit = await qboQueryAll(conn, token, 'Vendor', `DisplayName = '${q(n)}'`);
+    if (hit[0]?.Id) return String(hit[0].Id);
+    try {
+      const r = await qboApi(conn, token, '/vendor', { method: 'POST', body: { DisplayName: n } });
+      if (r?.Vendor?.Id) return String(r.Vendor.Id);
+    } catch (e) { if (!(e instanceof QboError) || e.code !== '6240') throw e; }
+  }
+  throw new Error(`QuickBooks would not take the supplier ${want}. Add it in QuickBooks as a Vendor, then send again.`);
+}
+
+async function logRow(locationId: string, kind: string, refId: string) {
+  const { data } = await sb.from('qbo_sync_log').select('*').eq('location_id', locationId).eq('kind', kind).eq('ref_id', refId).maybeSingle();
+  return data || null;
+}
+async function claim(locationId: string, realmId: string, kind: string, refId: string, prior: any) {
+  const at = new Date().toISOString();
+  if (!prior) {
+    const { data, error } = await sb.from('qbo_sync_log').insert({ location_id: locationId, realm_id: realmId, kind, ref_id: refId, status: 'sending', detail: { startedAt: at, tries: 0 }, updated_at: at }).select('*').maybeSingle();
+    return error ? null : data;
+  }
+  if (prior.status === 'ok') return null;
+  if (prior.status === 'sending' && Date.now() - Date.parse(prior.updated_at) < LOCK_MS) return null;
+  const { data } = await sb.from('qbo_sync_log').update({ status: 'sending', realm_id: realmId, updated_at: at }).eq('id', prior.id).eq('updated_at', prior.updated_at).select('*');
+  return data?.[0] || null;
+}
+async function finish(row: any, status: string, patch: Record<string, unknown>, qboId: string | null = null, tid: string | null = null) {
+  const at = new Date().toISOString();
+  const tries = Number(row.detail?.tries || 0) + 1;
+  await sb.from('qbo_sync_log').update({ status, ...(qboId ? { qbo_id: qboId } : {}), ...(tid ? { intuit_tid: tid } : {}), detail: { ...(row.detail || {}), ...patch, tries, at }, updated_at: at }).eq('id', row.id);
+}
+
+// The scan of the invoice on the bill (QuickBooks upload, multipart). Best effort: the bill stands either way.
+async function attachScan(conn: any, token: string, entity: string, id: string, path: string | null, name: string) {
+  if (!path) return false;
+  try {
+    const dl = await sb.storage.from('invoice-scans').download(path);
+    if (!dl.data) return false;
+    const ext = (path.split('.').pop() || 'jpg').toLowerCase();
+    const type = ({ jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', pdf: 'application/pdf', webp: 'image/webp', heic: 'image/heic' } as Record<string, string>)[ext] || 'application/octet-stream';
+    const fileName = `${name.replace(/[^\w.-]+/g, '_')}.${ext}`;
+    const form = new FormData();
+    form.append('file_metadata_01', new Blob([JSON.stringify({ AttachableRef: [{ EntityRef: { type: entity, value: id } }], FileName: fileName, ContentType: type })], { type: 'application/json' }), 'attachment.json');
+    form.append('file_content_01', new Blob([await dl.data.arrayBuffer()], { type }), fileName);
+    const res = await fetch(`${apiBase(conn.environment)}/v3/company/${encodeURIComponent(conn.realm_id)}/upload?minorversion=${QBO_MINOR_VERSION}`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }, body: form });
+    return res.ok;
+  } catch (e) { console.warn('[qbo-bills] attach failed:', (e as Error)?.message); return false; }
+}
+
+async function sendBill(locationId: string, invoiceId: string, link: any, by: string | null, auto: boolean) {
+  const { token, conn } = await accessFor(sb, link.connection_id);
+  const prior = await logRow(locationId, 'bill', invoiceId);
+  if (prior?.status === 'ok' && prior.realm_id === conn.realm_id) return { ok: true, already: true, qboId: prior.qbo_id };
+  const { data: inv } = await sb.from('supplier_invoices').select('*').eq('id', invoiceId).eq('location_id', locationId).maybeSingle();
+  if (!inv) throw new QboError('Invoice not found.', { status: 404 });
+  const [{ data: lines }, { data: supplier }] = await Promise.all([
+    sb.from('supplier_invoice_lines').select('*').eq('invoice_id', invoiceId).order('sort_order'),
+    inv.supplier_id ? sb.from('suppliers').select('name,payment_terms_days').eq('id', inv.supplier_id).maybeSingle() : Promise.resolve({ data: null }),
+  ]);
+  const { catOfItem, catNames } = await categoriesOf((lines || []).map((l: any) => l.matched_item_id));
+  const plan = planBill({ inv, lines: lines || [], catOfItem, catNames, mapping: link.mapping || {}, qboLocationId: link.qbo_location_id || null, dueDays: supplier?.payment_terms_days || 30 });
+  if (plan.blocked.length) throw new QboError(plan.blocked.join(' '), { status: 400 });
+  const row = await claim(locationId, conn.realm_id, 'bill', invoiceId, prior?.realm_id === conn.realm_id ? prior : (prior ? { ...prior, status: 'error' } : null));
+  if (!row) return { ok: false, busy: true, error: 'This bill is being sent right now. Look again in a minute.' };
+  try {
+    const vendorId = await vendorFor(conn, token, supplier?.name || 'Unknown supplier');
+    let bill: any = null;
+    const doc = docNumberFor(inv.invoice_number);
+    if (doc) {
+      const found = await qboQueryAll(conn, token, 'Bill', `DocNumber = '${q(doc)}'`);
+      const same = found.find((b: any) => String(b.VendorRef?.value) === vendorId) || null;
+      const verdict = sameNumberVerdict(same, billMemo(inv.id, null));
+      if (verdict === 'theirs') throw new QboError(`QuickBooks already has bill ${doc} from ${supplier?.name || 'this supplier'}, not sent by ServOS (keyed in by hand?). It was not sent a second time.`, { status: 409 });
+      if (verdict === 'ours') bill = same;
+    }
+    let tid: string | null = null;
+    if (!bill) {
+      const r = await qboApi(conn, token, '/bill', { method: 'POST', body: { ...plan.payload, VendorRef: { value: vendorId } }, requestId: `bill-${invoiceId}` });
+      bill = r?.Bill; tid = r?._tid || null;
+    }
+    if (!bill?.Id) throw new Error('QuickBooks did not return the bill.');
+    const attached = await attachScan(conn, token, 'Bill', String(bill.Id), inv.image_path || null, `invoice-${inv.invoice_number || String(invoiceId).slice(0, 8)}`);
+    if (!inv.locked_at) await sb.from('supplier_invoices').update({ locked_at: new Date().toISOString() }).eq('id', invoiceId).eq('location_id', locationId);
+    await finish(row, 'ok', { by, auto, supplier: supplier?.name || null, number: inv.invoice_number || null, total: plan.total, attached, error: null, byAccount: plan.byAccount }, String(bill.Id), tid);
+    return { ok: true, qboId: String(bill.Id), total: plan.total, attached };
+  } catch (e) {
+    await finish(row, 'error', { by, auto, error: (e as Error).message, code: (e as any)?.code || null }, null, (e as any)?.tid || null);
+    throw e;
+  }
+}
+
+async function sendCredit(locationId: string, noteId: string, link: any, by: string | null, auto: boolean) {
+  const { token, conn } = await accessFor(sb, link.connection_id);
+  const prior = await logRow(locationId, 'vendor_credit', noteId);
+  if (prior?.status === 'ok' && prior.realm_id === conn.realm_id) return { ok: true, already: true, qboId: prior.qbo_id };
+  const { data: note } = await sb.from('stock_credit_notes').select('*').eq('id', noteId).eq('location_id', locationId).maybeSingle();
+  if (!note) throw new QboError('Credit note not found.', { status: 404 });
+  const [{ data: request }, { data: supplier }] = await Promise.all([
+    note.request_id ? sb.from('stock_credit_requests').select('reason,invoice_id').eq('id', note.request_id).maybeSingle() : Promise.resolve({ data: null }),
+    note.supplier_id ? sb.from('suppliers').select('name').eq('id', note.supplier_id).maybeSingle() : Promise.resolve({ data: null }),
+  ]);
+  const inv = request?.invoice_id ? (await sb.from('supplier_invoices').select('invoice_number').eq('id', request.invoice_id).maybeSingle()).data : null;
+  const REASON: Record<string, string> = { overcharge: 'overcharge', short: 'short delivery', not_coming: 'not coming', damaged: 'damaged', other: 'other' };
+  const plan = planVendorCredit({ note, mapping: link.mapping || {}, qboLocationId: link.qbo_location_id || null, reason: REASON[request?.reason] || null, invoiceNumber: inv?.invoice_number || null });
+  if (plan.blocked.length) throw new QboError(plan.blocked.join(' '), { status: 400 });
+  const row = await claim(locationId, conn.realm_id, 'vendor_credit', noteId, prior?.realm_id === conn.realm_id ? prior : (prior ? { ...prior, status: 'error' } : null));
+  if (!row) return { ok: false, busy: true, error: 'This credit is being sent right now. Look again in a minute.' };
+  try {
+    const vendorId = await vendorFor(conn, token, supplier?.name || 'Unknown supplier');
+    let vc: any = null;
+    const doc = docNumberFor(note.number);
+    if (doc) {
+      const found = await qboQueryAll(conn, token, 'VendorCredit', `DocNumber = '${q(doc)}'`);
+      const same = found.find((b: any) => String(b.VendorRef?.value) === vendorId) || null;
+      const verdict = sameNumberVerdict(same, creditMemo(note.id, null));
+      if (verdict === 'theirs') throw new QboError(`QuickBooks already has supplier credit ${doc} from ${supplier?.name || 'this supplier'}, not sent by ServOS. It was not sent a second time.`, { status: 409 });
+      if (verdict === 'ours') vc = same;
+    }
+    let tid: string | null = null;
+    if (!vc) {
+      const r = await qboApi(conn, token, '/vendorcredit', { method: 'POST', body: { ...plan.payload, VendorRef: { value: vendorId } }, requestId: `vcr-${noteId}` });
+      vc = r?.VendorCredit; tid = r?._tid || null;
+    }
+    if (!vc?.Id) throw new Error('QuickBooks did not return the supplier credit.');
+    const attached = await attachScan(conn, token, 'VendorCredit', String(vc.Id), note.image_path || null, `credit-note-${note.number || String(noteId).slice(0, 8)}`);
+    await finish(row, 'ok', { by, auto, supplier: supplier?.name || null, number: note.number || null, total: plan.total, attached, error: null }, String(vc.Id), tid);
+    return { ok: true, qboId: String(vc.Id), total: plan.total, attached };
+  } catch (e) {
+    await finish(row, 'error', { by, auto, error: (e as Error).message, code: (e as any)?.code || null }, null, (e as any)?.tid || null);
+    throw e;
+  }
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  const block = await secondStepRefusal(req); if (block) return block;
+  if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
+  let body: any = {};
+  try { body = await req.json(); } catch { return json({ error: 'Bad request' }, 400); }
+  const locationId = String(body.locationId || '');
+  if (!locationId) return json({ error: 'locationId required' }, 400);
+  const acc = await requireAccess(req, locationId);
+  if (!acc.ok) return acc.res;
+  const action = String(body.action || '');
+
+  try {
+    const link = await siteLink(locationId);
+
+    if (action === 'list') {
+      const since = new Date(Date.now() - 120 * 86400000).toISOString().slice(0, 10);
+      const [{ data: invs }, { data: notes }, { data: logs }] = await Promise.all([
+        sb.from('supplier_invoices').select('id, supplier_id, invoice_number, invoice_date, total, status').eq('location_id', locationId).gte('invoice_date', since).order('invoice_date', { ascending: false }).limit(200),
+        sb.from('stock_credit_notes').select('id, supplier_id, number, note_date, amount').eq('location_id', locationId).gte('note_date', since).order('note_date', { ascending: false }).limit(200),
+        sb.from('qbo_sync_log').select('kind, ref_id, status, qbo_id, detail, updated_at, realm_id').eq('location_id', locationId).in('kind', ['bill', 'vendor_credit']).limit(1000),
+      ]);
+      const supIds = [...new Set([...(invs || []), ...(notes || [])].map((r: any) => r.supplier_id).filter(Boolean))];
+      const { data: sups } = supIds.length ? await sb.from('suppliers').select('id, name').in('id', supIds) : { data: [] as any[] };
+      const supName: Record<string, string> = Object.fromEntries((sups || []).map((s: any) => [s.id, s.name]));
+      const state = (kind: string, id: string) => {
+        const r = (logs || []).find((l: any) => l.kind === kind && l.ref_id === id && l.realm_id === link.realm_id);
+        return r ? { status: r.status, qboId: r.qbo_id, at: r.updated_at, error: r.detail?.error || null, attached: !!r.detail?.attached, auto: !!r.detail?.auto } : null;
+      };
+      const docs = [
+        ...(invs || []).map((i: any) => ({ kind: 'bill', id: i.id, date: i.invoice_date, number: i.invoice_number, supplier: supName[i.supplier_id] || 'Unknown supplier', total: Number(i.total) || 0, posted: String(i.status || '').toUpperCase() === 'POSTED', qbo: state('bill', i.id) })),
+        ...(notes || []).map((n: any) => ({ kind: 'vendor_credit', id: n.id, date: n.note_date, number: n.number, supplier: supName[n.supplier_id] || 'Unknown supplier', total: Number(n.amount) || 0, posted: true, qbo: state('vendor_credit', n.id) })),
+      ].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+      return json({ ok: true, docs, gaps: billGaps(link.mapping || {}), autoBills: !!link.detail?.autoBills, autoBillsSince: link.detail?.autoBillsSince || null });
+    }
+
+    if (action === 'settings') {
+      if (acc.service) return json({ error: 'Only a person can change this.' }, 403);
+      const on = !!body.autoBills;
+      const at = new Date().toISOString();
+      const detail = { ...(link.detail || {}), autoBills: on, autoBillsSince: on ? (link.detail?.autoBills ? link.detail.autoBillsSince : at) : null };
+      const { error } = await sb.from('qbo_site_links').update({ detail, updated_at: at }).eq('location_id', locationId);
+      if (error) throw new Error(error.message);
+      return json({ ok: true, autoBills: on, autoBillsSince: detail.autoBillsSince });
+    }
+
+    if (action === 'send_bill') return json(await sendBill(locationId, String(body.invoiceId || ''), link, acc.userId, false));
+    if (action === 'send_credit') return json(await sendCredit(locationId, String(body.noteId || ''), link, acc.userId, false));
+
+    if (action === 'auto') {
+      if (!acc.service) return json({ error: 'Only the 15 minute job sends by itself.' }, 403);
+      if (!link.detail?.autoBills || !link.detail?.autoBillsSince || billGaps(link.mapping || {}).length) return json({ ok: true, skipped: true });
+      const since = link.detail.autoBillsSince;
+      const [{ data: invs }, { data: notes }, { data: logs }] = await Promise.all([
+        sb.from('supplier_invoices').select('id, posted_at, status').eq('location_id', locationId).gte('posted_at', since).limit(200),
+        sb.from('stock_credit_notes').select('id, created_at').eq('location_id', locationId).gte('created_at', since).limit(200),
+        sb.from('qbo_sync_log').select('kind, ref_id, status, updated_at, detail, realm_id').eq('location_id', locationId).in('kind', ['bill', 'vendor_credit']).limit(1000),
+      ]);
+      const due = (kind: string, id: string) => {
+        const r = (logs || []).find((l: any) => l.kind === kind && l.ref_id === id && l.realm_id === link.realm_id);
+        if (!r) return true;
+        if (r.status === 'ok' || r.status === 'sending') return false;
+        return Number(r.detail?.tries || 0) < 6 && Date.now() - Date.parse(r.updated_at) > 2 * 3600 * 1000;
+      };
+      const results: any[] = [];
+      for (const i of (invs || []).filter((x: any) => String(x.status || '').toUpperCase() === 'POSTED' && due('bill', x.id)).slice(0, 10)) {
+        try { results.push({ id: i.id, ...(await sendBill(locationId, i.id, link, null, true)) }); } catch (e) { results.push({ id: i.id, error: (e as Error).message }); }
+      }
+      for (const n of (notes || []).filter((x: any) => due('vendor_credit', x.id)).slice(0, 10)) {
+        try { results.push({ id: n.id, ...(await sendCredit(locationId, n.id, link, null, true)) }); } catch (e) { results.push({ id: n.id, error: (e as Error).message }); }
+      }
+      return json({ ok: true, results });
+    }
+
+    return json({ error: 'Unknown action' }, 400);
+  } catch (e) {
+    const qe = e instanceof QboError ? e : null;
+    return json({ error: (e as Error).message || 'QuickBooks request failed', reconnect: qe?.reconnect || false, tid: qe?.tid || null }, qe?.status && qe.status < 500 ? qe.status : 500);
+  }
+});

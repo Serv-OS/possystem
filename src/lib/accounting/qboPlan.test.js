@@ -119,10 +119,10 @@ test('accounts ServOS makes: Intuit\'s type strings, safe names, card and cash c
   assert.equal(methodLabel('uber_eats'), 'Uber Eats');
   for (const a of list) {
     assert.ok(validAccountName(a.name), a.name);
-    assert.ok(['Other Current Asset', 'Other Current Liability', 'Expense', 'Income'].includes(a.type), a.type);
+    assert.ok(['Other Current Asset', 'Other Current Liability', 'Expense', 'Income', 'Cost of Goods Sold'].includes(a.type), a.type);
     assert.ok(a.sub, `${a.key} has a sub type`);
   }
-  assert.equal(makeableAccounts().length, ACCOUNT_ROLES.filter((r) => r.make !== false).length + 2);
+  assert.equal(makeableAccounts().length, ACCOUNT_ROLES.filter((r) => r.make !== false).length + 4, 'the roles, Purchases, Stock on hand, card and cash clearing');
   assert.equal(validAccountName('A: B'), false);
   assert.equal(validAccountName('x'.repeat(101)), false);
   assert.equal(validAccountName('Say "hi"'), false);
@@ -232,4 +232,15 @@ test('US model test day (5.12.134): balances to the cent, card clearing is the b
   assert.equal(l.JournalEntryLineDetail.DepartmentRef.value, '3');
   assert.equal(jeLine(1, 'Credit', '7', 'x', null).JournalEntryLineDetail.DepartmentRef, undefined);
   assert.equal(bankCsv([{ date: '2026-11-28', desc: 'ADYEN, PAYOUT', amount: 2994.55 }]), 'Date,Description,Amount\n11/28/2026,ADYEN  PAYOUT,2994.55\n');
+});
+
+test('D5: Supplier bills choices survive Save and Make the ServOS accounts', () => {
+  const accts = [acct('90', 'ServOS Purchases', 'Cost of Goods Sold'), acct('91', 'Food Cost', 'Cost of Goods Sold'), acct('92', 'Stock', 'Other Current Asset'), acct('4', 'Sales', 'Income')];
+  const { mapping, errors } = cleanMapping({ bills: { purchases: '90', inventory: '92', categories: { 'c-food': '91', 'c-bad': '4' } } }, accts, { 'stock:c-bad': 'Beer' });
+  assert.deepEqual(mapping.bills, { purchases: '90', inventory: '92', categories: { 'c-food': '91' } });
+  assert.ok(errors.some((e) => /Beer: Sales is an Income account; costs need a Cost of Goods Sold or Expense account/.test(e)));
+  const filled = fillFromMade({ bills: { categories: { 'c-food': '91' } } }, { purchases: '95', inventory: '96' }, {});
+  assert.deepEqual(filled.bills, { categories: { 'c-food': '91' }, purchases: '95', inventory: '96' });
+  const kept = fillFromMade({ bills: { purchases: '90', categories: {} } }, { purchases: '95' }, {});
+  assert.equal(kept.bills.purchases, '90', 'a chosen Purchases account is never changed');
 });
