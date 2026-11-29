@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    v: '5.12.134',
+    date: '28 Nov 2026',
+    items: [
+      'QuickBooks: a Tests tab, shown only when the site is connected to a QuickBooks TEST company (Peter, 28 Nov 2026: "yes build A1 and run the tests"). Run tests posts a made up day the way the US model will post real ones (one daily journal entry with every kind of line, the site as a Location, the Adyen payout deposit, the fees, a supplier bill and credit, a stock count) and reads it all back, then shows what passed. A live company is refused.',
+      'It also tries the open questions from the research: the fee as a minus line on a deposit, a negative payout, changing a day already sent, the same request twice, an inactive account and closed books (the close date is put back after). Download the bank line gives a one line file to upload in QuickBooks to try the Match by hand.',
+    ],
+  },
+  {
     v: '5.12.133',
     date: '28 Nov 2026',
     items: [
