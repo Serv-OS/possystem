@@ -227,6 +227,34 @@ export async function run(h) {
   set1 = json(`select msm_set_site_menu('${menuId}', '${LA1}', '${MAIN1}')`, as(U.E));
   expect('main menu lock: setting the same menu again changes nothing', set1.ok === true && set1.changed === false, JSON.stringify(set1));
   one(`delete from menus where id = 'menu-a1-off'`);
+
+  // ── 5.12.132: A SITE CANNOT DELETE A CATEGORY THE MULTI SITE MENU MANAGES (20261219a) ──
+  // Peter, 28 Nov 2026: a category deleted with the cross at a site came back on the next publish
+  // and stayed in the lists. His answer: "lock it".
+  const CLOCK = file('20261219a_OPS_multi_site_menu_category_lock.sql');
+  r = psql(['-d', DB, '-1', '-At', '-f', CLOCK]);
+  expect('category lock: 20261219a applies as one transaction', r.code === 0, r.err);
+  expect('category lock: the check row reads 3 functions, 1 trigger', r.out.split('\n').pop() === '3|1', r.out);
+  r = psql(['-d', DB, '-1', '-At', '-f', CLOCK]);
+  expect('category lock: it applies a second time and reads the same', r.code === 0 && r.out.split('\n').pop() === '3|1', r.err || r.out);
+  const placesC = json(`select msm_managed_places('${LA1}')`, as(U.O));
+  expect('category lock: a site still reads its menus, and now its managed categories too', placesC.menus.length === 2 && placesC.categories.some((x) => x.id === hot1) && placesC.categories.every((x) => typeof x.label === 'string'), JSON.stringify(placesC));
+  expect('category lock: a person of another company reads no categories', json(`select msm_managed_places('${LA1}')`, as(U.EB)).categories.length === 0);
+  r = q(`delete from menu_categories where id = '${hot1}'`, as(U.E));
+  expect('category lock: a signed in person cannot delete a category the Multi site menu manages, and the words say where to remove it', r.code !== 0 && /manages this category/.test(r.err) && /Categories tab/.test(r.err), r.err);
+  expect('category lock: it is still there', one(`select count(*) from menu_categories where id = '${hot1}'`) === '1');
+  one(`insert into menu_categories (id, location_id, menu_id, label, sort_order) values ('cat-a1-own', '${LA1}', '${MAIN1}', 'Own', 50)`);
+  r = q(`delete from menu_categories where id = 'cat-a1-own'`, as(U.E));
+  expect('category lock: a site\'s own category the Multi site menu does not manage is deleted as before', r.code === 0 && one(`select count(*) from menu_categories where id = 'cat-a1-own'`) === '0', r.err);
+  one(`insert into menu_categories (id, location_id, menu_id, label, sort_order) values ('cat-a1-own2', '${LA1}', '${MAIN1}', 'Own two', 51)`);
+  r = q(`delete from menu_categories where id = 'cat-a1-own2'`, SERVICE);
+  expect('category lock: the server (publish deleting an empty removed category) is not stopped', r.code === 0, r.err);
+  r = psql(['-d', DB, '-1', '-At', '-f', file('20261219a_OPS_multi_site_menu_category_lock_ROLLBACK.sql')]);
+  expect('category lock: the roll back runs and reads 0|0', r.code === 0 && r.out.split('\n').pop() === '0|0', r.err || r.out);
+  expect('category lock: after the roll back the site reads its menus as 20261218a made it', places(LA1, as(U.O)) === `main:${MAIN1},other:menu-a1-cater` && json(`select msm_managed_places('${LA1}')`, as(U.O)).categories === undefined);
+  r = psql(['-d', DB, '-1', '-At', '-f', file('20261219a_OPS_multi_site_menu_category_lock_ROLLBACK.sql')]);
+  expect('category lock: the roll back runs twice', r.code === 0 && r.out.split('\n').pop() === '0|0', r.err || r.out);
+
   r = psql(['-d', DB, '-1', '-At', '-f', file('20261218a_OPS_multi_site_menu_main_menu_lock_ROLLBACK.sql')]);
   expect('main menu lock: the roll back runs and reads 0|0', r.code === 0 && r.out.split('\n').pop() === '0|0', r.err || r.out);
   r = psql(['-d', DB, '-1', '-At', '-f', file('20261218a_OPS_multi_site_menu_main_menu_lock_ROLLBACK.sql')]);
