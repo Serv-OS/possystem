@@ -39,4 +39,10 @@ export const qboDayPost = (locationId, date) => call('qbo-sales', { action: 'pos
 export const qboDayHistory = (locationId) => call('qbo-sales', { action: 'history', locationId });
 export const qboDaySettings = (locationId, autoDaily, startDate) => call('qbo-sales', { action: 'settings', locationId, autoDaily, startDate });
 
+// D5 (5.12.141): supplier bills and credits.
+export const qboBillsList = (locationId) => call('qbo-bills', { action: 'list', locationId });
+export const qboSendBill = (locationId, invoiceId) => call('qbo-bills', { action: 'send_bill', locationId, invoiceId });
+export const qboSendCredit = (locationId, noteId) => call('qbo-bills', { action: 'send_credit', locationId, noteId });
+export const qboBillsSettings = (locationId, autoBills) => call('qbo-bills', { action: 'settings', locationId, autoBills });
+
 export { methodLabel, accountsForRole, TRACK_LOCATIONS_STEPS } from '../../supabase/functions/_shared/qboPlan.js';

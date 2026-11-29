@@ -205,6 +205,8 @@ export const CATEGORY_ALLOW = ['Income'];
 export function makeableAccounts(methodKinds = {}) {
   const out = new Map();
   for (const r of ACCOUNT_ROLES) if (r.make !== false) out.set(r.key, { key: r.key, name: r.name, type: r.type, sub: r.sub });
+  out.set('purchases', { key: 'purchases', name: 'ServOS Purchases', type: 'Cost of Goods Sold', sub: 'SuppliesMaterialsCogs' });
+  out.set('inventory', { key: 'inventory', name: 'ServOS Stock on Hand', type: 'Other Current Asset', sub: 'Inventory' });
   out.set(CARD_CLEARING.key, { ...CARD_CLEARING });
   out.set(CASH_CLEARING.key, { ...CASH_CLEARING });
   for (const [method, kind] of Object.entries(methodKinds || {})) {
@@ -280,6 +282,18 @@ export function cleanMapping(mapping, accounts, categoryNames = {}) {
     const ok = check(methodLabel(m), id, TENDER_ALLOW, 'payments need a Bank, Other Current Asset or Other Current Liability account');
     if (ok) out.tenders[m] = ok;
   }
+  // D5 (5.12.141): Supplier bills: the Purchases account, a cost account per company stock category,
+  // and (for the month end count) the Stock on hand account.
+  const COST = ['Cost of Goods Sold', 'Expense', 'Other Expense'];
+  const bills = mapping?.bills || {};
+  out.bills = { categories: {} };
+  if (bills.purchases) { const ok = check('Purchases', bills.purchases, COST, 'this needs a Cost of Goods Sold or Expense account'); if (ok) out.bills.purchases = ok; }
+  if (bills.inventory) { const ok = check('Stock on hand', bills.inventory, ['Other Current Asset'], 'this needs an Other Current Asset account'); if (ok) out.bills.inventory = ok; }
+  for (const [catId, id] of Object.entries(bills.categories || {}).filter(([, v]) => v).slice(0, 500)) {
+    if (!CAT_ID_RE.test(String(catId))) { errors.push('A stock category is not valid.'); continue; }
+    const ok = check(categoryNames[`stock:${catId}`] || 'A stock category', id, COST, 'costs need a Cost of Goods Sold or Expense account');
+    if (ok) out.bills.categories[String(catId)] = ok;
+  }
   const cats = Object.entries(mapping?.categories || {}).filter(([, id]) => id);
   if (cats.length > 2000) errors.push('There are too many category choices.');
   else for (const [catId, id] of cats) {
@@ -306,7 +320,10 @@ export function methodLabel(m) {
  * their own they post to Sales (everything else).
  */
 export function fillFromMade(mapping, made, methodKinds = {}) {
-  const out = { accounts: { ...(mapping?.accounts || {}) }, tenders: { ...(mapping?.tenders || {}) }, categories: { ...(mapping?.categories || {}) } };
+  const bills = { categories: {}, ...(mapping?.bills || {}) };
+  if (!bills.purchases && made.purchases) bills.purchases = made.purchases;
+  if (!bills.inventory && made.inventory) bills.inventory = made.inventory;
+  const out = { accounts: { ...(mapping?.accounts || {}) }, tenders: { ...(mapping?.tenders || {}) }, categories: { ...(mapping?.categories || {}) }, bills };
   for (const r of ACCOUNT_ROLES) if (!out.accounts[r.key] && made[r.key]) out.accounts[r.key] = made[r.key];
   for (const [method, kind] of Object.entries(methodKinds)) {
     if (out.tenders[method]) continue;

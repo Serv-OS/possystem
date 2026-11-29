@@ -10,13 +10,15 @@
 //               currency is not the company's or any line has no account
 //   Daily sales 5.12.138 (D2): each business day as one journal entry, the Xero way: Check figures,
 //               Send to QuickBooks / Send again, the days sent, and the morning post switch
+//   Bills       5.12.141 (D5): posted supplier invoices as Bills, credit notes as Vendor Credits;
+//               Setup has a Purchases account and a cost account per company stock category
 //   Tests       5.12.134, TEST companies only: posts the US model's test records (daily journal,
 //               payout deposit, fees, bills, stock count...) and shows what passed
 // Nothing posts to a live company yet: sales are slice 2. Tokens never reach the browser.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { tabVenue } from '../../store';
-import { qboStatus, qboOAuthStart, qboLinkCompany, qboDisconnect, qboOptions, qboSaveSetup, qboMakeAccounts, qboMakeLocation, qboRunTests, qboLastTests, qboDayPreview, qboDayPost, qboDayHistory, qboDaySettings, methodLabel, accountsForRole, TRACK_LOCATIONS_STEPS } from '../../lib/qbo';
+import { qboStatus, qboOAuthStart, qboLinkCompany, qboDisconnect, qboOptions, qboSaveSetup, qboMakeAccounts, qboMakeLocation, qboRunTests, qboLastTests, qboDayPreview, qboDayPost, qboDayHistory, qboDaySettings, qboBillsList, qboSendBill, qboSendCredit, qboBillsSettings, methodLabel, accountsForRole, TRACK_LOCATIONS_STEPS } from '../../lib/qbo';
 
 const S = {
   h1: { fontSize: 22, fontWeight: 800, color: 'var(--t1)', margin: 0, letterSpacing: '-.01em' },
@@ -242,6 +244,103 @@ function DailySales({ locId, company }) {
   );
 }
 
+// D5: Setup, Supplier bills: where a posted supplier invoice's lines go in QuickBooks.
+function SupplierBillsSetup({ opts, mapping, setBill, setStockCat }) {
+  const cost = opts.costAllow || ['Cost of Goods Sold', 'Expense', 'Other Expense'];
+  const accName = (id) => (opts.accounts || []).find((x) => x.id === id)?.fullName || null;
+  const purchasesName = accName(mapping.bills?.purchases) || 'Purchases';
+  return (
+    <>
+      <div style={{ ...S.h2, fontSize: 13.5, margin: '22px 0 4px' }}>Supplier bills</div>
+      <div style={{ ...S.note, marginBottom: 10 }}>
+        Each posted supplier invoice goes to QuickBooks as a Bill, each supplier credit note as a Supplier credit. A line goes to the
+        cost account of its stock category, else to Purchases. Tax on an invoice goes to Purchases.
+      </div>
+      <div style={S.row}>
+        <div><div style={S.label}>Purchases</div><div style={{ fontSize: 11.5, color: 'var(--t3)' }}>Lines with no stock category, and tax.</div></div>
+        <AccountSelect value={mapping.bills?.purchases} onChange={(id) => setBill('purchases', id)} accounts={opts.accounts} allow={cost} suggestName="ServOS Purchases" />
+      </div>
+      <div style={S.row}>
+        <div><div style={S.label}>Stock on hand</div><div style={{ fontSize: 11.5, color: 'var(--t3)' }}>For the month end stock count (next update).</div></div>
+        <AccountSelect value={mapping.bills?.inventory} onChange={(id) => setBill('inventory', id)} accounts={opts.accounts} allow={['Other Current Asset']} suggestName="ServOS Stock on Hand" />
+      </div>
+      {(opts.stockCategories || []).map((c) => (
+        <div key={c.id} style={S.row}>
+          <div style={S.label}>{c.name}</div>
+          <AccountSelect value={mapping.bills?.categories?.[c.id]} onChange={(id) => setStockCat(c.id, id)} accounts={opts.accounts} allow={cost} emptyText={purchasesName} />
+        </div>
+      ))}
+      {!(opts.stockCategories || []).length && <div style={S.note}>This company has no stock categories yet (Purchasing), so every line goes to Purchases.</div>}
+    </>
+  );
+}
+
+// D5: the Bills tab: posted supplier invoices and credit notes of the last 120 days, and their state in QuickBooks.
+const BILL_STATE = { ok: ['In QuickBooks', 'rgba(46,143,78,.14)', '#2f8f4e'], error: ['Failed', 'rgba(200,60,60,.14)', '#c33'], sending: ['Sending', 'rgba(90,120,220,.14)', '#4a63c9'] };
+function SupplierBills({ locId, company, onSetup }) {
+  const [data, setData] = useState(null);
+  const [busy, setBusy] = useState('');
+  const [msg, setMsg] = useState(null);
+  const load = useCallback(async () => {
+    try { setData(await qboBillsList(locId)); } catch (e) { setMsg([false, e.message || 'Could not read the bills.']); }
+  }, [locId]);
+  useEffect(() => { load(); }, [load]);
+  const send = async (d) => {
+    setBusy(d.id); setMsg(null);
+    try {
+      const r = d.kind === 'bill' ? await qboSendBill(locId, d.id) : await qboSendCredit(locId, d.id);
+      if (r.busy) setMsg([false, r.error]);
+      else setMsg([true, r.already ? `${d.number || 'It'} is already in ${company || 'QuickBooks'}.` : `${d.kind === 'bill' ? 'Bill' : 'Supplier credit'} ${d.number || ''} is in ${company || 'QuickBooks'} (${Number(r.total || 0).toFixed(2)})${r.attached ? ', with its scan' : ''}.`]);
+      await load();
+    } catch (e) { setMsg([false, `${e.message || 'Not sent.'}${e.tid ? ` (Intuit reference ${e.tid})` : ''}`]); await load(); } finally { setBusy(''); }
+  };
+  const auto = async (on) => {
+    setBusy('auto'); setMsg(null);
+    try { await qboBillsSettings(locId, on); await load(); setMsg([true, on ? 'From now on, each invoice and credit note posted in Purchasing goes to QuickBooks by itself within 15 minutes.' : 'Automatic sending is off.']); }
+    catch (e) { setMsg([false, e.message || 'Could not save.']); } finally { setBusy(''); }
+  };
+  return (
+    <>
+      {msg && <div style={S.banner(msg[0])}>{msg[1]}</div>}
+      {data?.gaps?.length > 0 && (
+        <div style={S.banner(false)}>{data.gaps.join(' ')} <button style={{ ...S.ghost, marginLeft: 8 }} onClick={onSetup}>Open Setup</button></div>
+      )}
+      <div style={{ ...S.card, maxWidth: 820 }}>
+        <div style={S.h2}>Send by themselves</div>
+        <div style={{ ...S.note, marginBottom: 10 }}>
+          Each supplier invoice posted in Purchasing goes to QuickBooks as a Bill within 15 minutes, and each credit note as a Supplier credit.
+          Only those posted after you switch this on. A refused one is tried again after 2 hours.
+        </div>
+        {data?.autoBills
+          ? <><span style={S.pill('rgba(46,143,78,.14)', '#2f8f4e')}>On since {fmtDate(data.autoBillsSince)}</span> <button style={{ ...S.ghost, marginLeft: 8 }} disabled={!!busy} onClick={() => auto(false)}>Switch off</button></>
+          : <button style={S.acc} disabled={!!busy || !!data?.gaps?.length} onClick={() => auto(true)}>{busy === 'auto' ? 'Saving...' : 'Switch on'}</button>}
+      </div>
+      <div style={{ ...S.card, maxWidth: 820 }}>
+        <div style={S.h2}>Supplier invoices and credit notes (last 120 days)</div>
+        {!data && <div style={S.note}>Reading...</div>}
+        {data && !data.docs.length && <div style={S.note}>No supplier invoices or credit notes at this site in the last 120 days.</div>}
+        {data?.docs?.map((d) => {
+          const st = d.qbo ? (BILL_STATE[d.qbo.status] || [d.qbo.status, 'rgba(120,120,120,.14)', 'var(--t2)']) : null;
+          return (
+            <div key={`${d.kind}-${d.id}`} style={{ display: 'grid', gridTemplateColumns: '92px 1fr 90px 140px auto', gap: 10, alignItems: 'center', padding: '8px 0', borderTop: '1px solid var(--bdr)' }}>
+              <div style={{ fontWeight: 800, color: 'var(--t1)' }}>{d.date}</div>
+              <div>
+                <div style={{ color: 'var(--t1)', fontWeight: 700 }}>{d.supplier} {d.kind === 'vendor_credit' && <span style={S.pill('rgba(90,120,220,.14)', '#4a63c9')}>Credit</span>}</div>
+                <div style={S.note}>{d.number || 'No number'}{d.qbo?.error && d.qbo.status === 'error' ? `: ${d.qbo.error}` : ''}</div>
+              </div>
+              <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{Number(d.total).toFixed(2)}</div>
+              <div>{st ? <span style={S.pill(st[1], st[2])}>{st[0]}</span> : d.posted ? <span style={S.note}>Not sent</span> : <span style={S.note}>Not posted yet</span>}</div>
+              <div>{d.posted && d.qbo?.status !== 'ok' && (
+                <button style={S.acc} disabled={!!busy || !!data.gaps?.length} onClick={() => send(d)}>{busy === d.id ? 'Sending...' : d.qbo?.status === 'error' ? 'Send again' : 'Send'}</button>
+              )}</div>
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
 export default function QuickBooksIntegration() {
   const venueRef = useRef(null);
   const [locId, setLocId] = useState(null);
@@ -254,7 +353,7 @@ export default function QuickBooksIntegration() {
   // Setup
   const [opts, setOpts] = useState(null);
   const [optsErr, setOptsErr] = useState('');
-  const [mapping, setMapping] = useState({ accounts: {}, tenders: {}, categories: {} });
+  const [mapping, setMapping] = useState({ accounts: {}, tenders: {}, categories: {}, bills: { categories: {} } });
   const [allCats, setAllCats] = useState(false);
   const [qboLoc, setQboLoc] = useState('');
   const [dirty, setDirty] = useState(false);
@@ -289,7 +388,8 @@ export default function QuickBooksIntegration() {
     try {
       const o = await qboOptions(locId);
       setOpts(o);
-      setMapping({ accounts: { ...(o.link?.mapping?.accounts || {}) }, tenders: { ...(o.link?.mapping?.tenders || {}) }, categories: { ...(o.link?.mapping?.categories || {}) } });
+      const b = o.link?.mapping?.bills || {};
+      setMapping({ accounts: { ...(o.link?.mapping?.accounts || {}) }, tenders: { ...(o.link?.mapping?.tenders || {}) }, categories: { ...(o.link?.mapping?.categories || {}) }, bills: { ...b, categories: { ...(b.categories || {}) } } });
       setQboLoc(o.link?.qboLocationId || '');
       setDirty(false);
     } catch (e) { setOptsErr(e.message || 'Could not read the QuickBooks company.'); }
@@ -341,6 +441,8 @@ export default function QuickBooksIntegration() {
   const setAcc = (key, id) => { setMapping((m) => ({ ...m, accounts: { ...m.accounts, [key]: id } })); setDirty(true); setMsg(null); };
   const setTen = (method, id) => { setMapping((m) => ({ ...m, tenders: { ...m.tenders, [method]: id } })); setDirty(true); setMsg(null); };
   const setCat = (catId, id) => { setMapping((m) => ({ ...m, categories: { ...m.categories, [catId]: id } })); setDirty(true); setMsg(null); };
+  const setBill = (key, id) => { setMapping((m) => ({ ...m, bills: { ...(m.bills || {}), [key]: id } })); setDirty(true); setMsg(null); };
+  const setStockCat = (catId, id) => { setMapping((m) => ({ ...m, bills: { ...(m.bills || {}), categories: { ...(m.bills?.categories || {}), [catId]: id } } })); setDirty(true); setMsg(null); };
   const save = async () => {
     setBusy('save'); setMsg(null);
     try { const r = await qboSaveSetup(locId, mapping, qboLoc || null); setDirty(false); setOpts((o) => ({ ...o, gaps: r.gaps })); setMsg([true, 'Saved.']); }
@@ -392,6 +494,7 @@ export default function QuickBooksIntegration() {
           <button style={S.tab(tab === 'connection')} onClick={() => setTab('connection')}>Connection</button>
           <button style={S.tab(tab === 'setup')} onClick={() => setTab('setup')}>Setup</button>
           <button style={S.tab(tab === 'daily')} onClick={() => setTab('daily')}>Daily sales</button>
+          <button style={S.tab(tab === 'bills')} onClick={() => setTab('bills')}>Bills</button>
           {c.sandbox && <button style={S.tab(tab === 'tests')} onClick={() => setTab('tests')}>Tests</button>}
         </div>
       )}
@@ -546,6 +649,7 @@ export default function QuickBooksIntegration() {
                   </div>
                 ))}
                 <SalesCategories opts={opts} mapping={mapping} setCat={setCat} allCats={allCats} setAllCats={setAllCats} />
+                <SupplierBillsSetup opts={opts} mapping={mapping} setBill={setBill} setStockCat={setStockCat} />
                 <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 16 }}>
                   <button style={S.acc} disabled={!!busy || !dirty} onClick={save}>{busy === 'save' ? 'Saving...' : 'Save'}</button>
                   {dirty && <span style={S.note}>Not saved yet.</span>}
@@ -556,6 +660,7 @@ export default function QuickBooksIntegration() {
         </>
       )}
       {c && tab === 'daily' && <DailySales locId={locId} company={c.companyName} />}
+      {c && tab === 'bills' && <SupplierBills locId={locId} company={c.companyName} onSetup={() => setTab('setup')} />}
       {c && c.sandbox && tab === 'tests' && (
         <div style={{ ...S.card, maxWidth: 820 }}>
           <div style={S.h2}>Prove the US model on this test company</div>

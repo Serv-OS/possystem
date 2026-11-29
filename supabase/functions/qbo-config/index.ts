@@ -125,7 +125,13 @@ Deno.serve(async (req) => {
   try {
     const link = await siteLink(locationId);
     const { token, conn } = await accessFor(sb, link.connection_id);
-    const { data: site } = await sb.from('locations').select('id,name').eq('id', locationId).maybeSingle();
+    const { data: site } = await sb.from('locations').select('id,name,org_id').eq('id', locationId).maybeSingle();
+    // D5: the company's stock categories (Purchasing), for a cost account each on Supplier bills.
+    const stockCategories = async () => {
+      if (!site?.org_id) return [];
+      const { data } = await sb.from('stock_co_categories').select('id,name,archived_at,sort_order').eq('org_id', site.org_id).is('archived_at', null).order('sort_order').limit(500);
+      return (data || []).map((c: any) => ({ id: String(c.id), name: c.name || 'Category' }));
+    };
 
     const loadAccounts = async () => (await qboQueryAll(conn, token, 'Account', 'Active = true')).map(slimAccount);
 
@@ -137,7 +143,10 @@ Deno.serve(async (req) => {
         paymentMethods(locationId),
         readinessCtx(locationId, link, conn),
       ]);
-      const cats = await salesCategories(locationId, link.mapping || {}, rc.venue).catch((e) => ({ list: [], noCategory: 0, total: 0, error: (e as Error).message }));
+      const [cats, stockCats] = await Promise.all([
+        salesCategories(locationId, link.mapping || {}, rc.venue).catch((e) => ({ list: [], noCategory: 0, total: 0, error: (e as Error).message })),
+        stockCategories().catch(() => []),
+      ]);
       return json({
         connection: publicConnection(conn),
         site: { id: site?.id, name: site?.name },
@@ -149,6 +158,8 @@ Deno.serve(async (req) => {
         methods,
         tenderNames: Object.fromEntries(Object.entries(methods).map(([m, k]) => { const d = tenderDefault(m, k); return [m, d.name || null]; })),
         categories: cats,
+        stockCategories: stockCats,
+        costAllow: ['Cost of Goods Sold', 'Expense', 'Other Expense'],
         siteCurrency: rc.ctx.siteCurrency,
         sharedSites: rc.ctx.sharedSites,
         closeDate: closeDateOf(facts.prefs),
@@ -171,10 +182,13 @@ Deno.serve(async (req) => {
         sb.from('menu_categories').select('id,label').eq('location_id', locationId).limit(5000),
       ]);
       const catNames: Record<string, string> = Object.fromEntries((catRows.data || []).map((c: any) => [String(c.id), c.label || 'Category']));
-      // Only this site's own categories may be given an account.
+      const stockCats = await stockCategories();
+      for (const c of stockCats) catNames[`stock:${c.id}`] = c.name;
+      // Only this site's own menu categories, and its company's stock categories, may be given an account.
       const sent = body.mapping || {};
       const catsIn = Object.fromEntries(Object.entries(sent.categories || {}).filter(([id]) => catNames[id]));
-      const { mapping, errors } = cleanMapping({ ...sent, categories: catsIn }, accounts, catNames);
+      const stockIn = Object.fromEntries(Object.entries(sent.bills?.categories || {}).filter(([id]) => catNames[`stock:${id}`]));
+      const { mapping, errors } = cleanMapping({ ...sent, categories: catsIn, bills: { ...(sent.bills || {}), categories: stockIn } }, accounts, catNames);
       let qboLocationId: string | null = null, qboLocationName: string | null = null;
       if (body.qboLocationId) {
         const d = departments.find((x: any) => x.id === String(body.qboLocationId) && x.active);
