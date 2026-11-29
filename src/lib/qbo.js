@@ -30,5 +30,7 @@ export const qboOptions = (locationId) => call('qbo-config', { action: 'options'
 export const qboSaveSetup = (locationId, mapping, qboLocationId) => call('qbo-config', { action: 'save', locationId, mapping, qboLocationId });
 export const qboMakeAccounts = (locationId) => call('qbo-config', { action: 'make_accounts', locationId });
 export const qboMakeLocation = (locationId) => call('qbo-config', { action: 'make_location', locationId });
+export const qboRunTests = (locationId) => call('qbo-config', { action: 'run_tests', locationId });
+export const qboLastTests = (locationId) => call('qbo-config', { action: 'last_tests', locationId });
 
 export { methodLabel, accountsForRole } from '../../supabase/functions/_shared/qboPlan.js';

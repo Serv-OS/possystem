@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   authorizeUrl, keysFor, mayConnect, safeReturnUrl, tokenTimes, accessFresh, faultWords, cleanMapping, fillFromMade,
   accountsToMake, setupGaps, suggestLocation, locationNameFor, validAccountName, publicConnection, sameCompany, companyClaim, apiBase,
-  ACCOUNT_ROLES, makeableAccounts,
+  ACCOUNT_ROLES, makeableAccounts, dailyLines, jeLine, bankCsv,
 } from '../../../supabase/functions/_shared/qboPlan.js';
 import { tokenKey, sealToken, openToken } from '../../../supabase/functions/_shared/qboCrypto.js';
 
@@ -163,4 +163,17 @@ test('token seal: AES-GCM round trip, a new IV each time, the wrong key refused'
   assert.equal(await tokenKey('short'), null);
   assert.equal(await tokenKey(''), null);
   await assert.rejects(() => sealToken(null, 'x'), /QBO_TOKEN_KEY/);
+});
+
+test('US model test day (5.12.134): balances to the cent, card clearing is the balancing debit; bank line file', () => {
+  const d = dailyLines();
+  const cr = d.credits.reduce((s, c) => s + c[1], 0);
+  const dr = d.debits.reduce((s, c) => s + c[1], 0);
+  assert.equal(Math.round((cr - dr) * 100), 0);
+  assert.equal(d.card, 3040.15);
+  assert.ok(d.debits.some((x) => x[0] === 'card' && x[1] === d.card));
+  const l = jeLine(10.005, 'Debit', '7', 'x', '3');
+  assert.equal(l.JournalEntryLineDetail.DepartmentRef.value, '3');
+  assert.equal(jeLine(1, 'Credit', '7', 'x', null).JournalEntryLineDetail.DepartmentRef, undefined);
+  assert.equal(bankCsv([{ date: '2026-11-28', desc: 'ADYEN, PAYOUT', amount: 2994.55 }]), 'Date,Description,Amount\n11/28/2026,ADYEN  PAYOUT,2994.55\n');
 });

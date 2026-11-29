@@ -5,11 +5,13 @@
 //               connected), see it is working, disconnect (the last site revokes at Intuit)
 //   Setup       the site's QuickBooks Location and the accounts its money goes to; one press
 //               makes the ServOS accounts; what is still missing
-// Nothing posts to QuickBooks yet: sales are slice 2. Tokens never reach the browser.
+//   Tests       5.12.134, TEST companies only: posts the US model's test records (daily journal,
+//               payout deposit, fees, bills, stock count...) and shows what passed
+// Nothing posts to a live company yet: sales are slice 2. Tokens never reach the browser.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { tabVenue } from '../../store';
-import { qboStatus, qboOAuthStart, qboLinkCompany, qboDisconnect, qboOptions, qboSaveSetup, qboMakeAccounts, qboMakeLocation, methodLabel, accountsForRole } from '../../lib/qbo';
+import { qboStatus, qboOAuthStart, qboLinkCompany, qboDisconnect, qboOptions, qboSaveSetup, qboMakeAccounts, qboMakeLocation, qboRunTests, qboLastTests, methodLabel, accountsForRole } from '../../lib/qbo';
 
 const S = {
   h1: { fontSize: 22, fontWeight: 800, color: 'var(--t1)', margin: 0, letterSpacing: '-.01em' },
@@ -65,6 +67,9 @@ export default function QuickBooksIntegration() {
   const [qboLoc, setQboLoc] = useState('');
   const [dirty, setDirty] = useState(false);
   const [msg, setMsg] = useState(null);
+  // Tests (test companies only)
+  const [tests, setTests] = useState(null);
+  const [testsErr, setTestsErr] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true); setErr('');
@@ -98,6 +103,24 @@ export default function QuickBooksIntegration() {
     } catch (e) { setOptsErr(e.message || 'Could not read the QuickBooks company.'); }
   }, [locId]);
   useEffect(() => { if (tab === 'setup' && status?.connected) loadOptions(); }, [tab, status?.connected, loadOptions]);
+
+  useEffect(() => {
+    if (tab !== 'tests' || !locId || !status?.connection?.sandbox) return;
+    qboLastTests(locId).then((r) => setTests(r.last || null)).catch(() => {});
+  }, [tab, locId, status?.connection?.sandbox]);
+  const runTests = async () => {
+    if (!window.confirm('Post the test records into this QuickBooks TEST company? About 20 records (journal entries, deposits, a bill), named ServOS Test.')) return;
+    setBusy('tests'); setTestsErr('');
+    try { const r = await qboRunTests(locId); setTests({ run: r.run, at: r.at, results: r.results, csv: r.csv }); }
+    catch (e) { setTestsErr(e.message || 'The tests could not run.'); } finally { setBusy(''); }
+  };
+  const downloadCsv = () => {
+    if (!tests?.csv) return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([tests.csv], { type: 'text/csv' }));
+    a.download = `servos-test-bank-line-${tests.run}.csv`;
+    a.click();
+  };
 
   const connect = async (environment) => {
     setBusy('connect'); setErr('');
@@ -175,6 +198,7 @@ export default function QuickBooksIntegration() {
         <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
           <button style={S.tab(tab === 'connection')} onClick={() => setTab('connection')}>Connection</button>
           <button style={S.tab(tab === 'setup')} onClick={() => setTab('setup')}>Setup</button>
+          {c.sandbox && <button style={S.tab(tab === 'tests')} onClick={() => setTab('tests')}>Tests</button>}
         </div>
       )}
 
@@ -326,6 +350,38 @@ export default function QuickBooksIntegration() {
             </>
           )}
         </>
+      )}
+      {c && c.sandbox && tab === 'tests' && (
+        <div style={{ ...S.card, maxWidth: 820 }}>
+          <div style={S.h2}>Prove the US model on this test company</div>
+          <div style={{ ...S.note, marginBottom: 12 }}>
+            Posts a made up day the way ServOS will post real ones: one daily journal entry, the Adyen payout deposit,
+            the fees, a supplier bill, a stock count and more, then reads them back. Test companies only: a live company is refused.
+            Every record is named ServOS Test.
+          </div>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
+            <button style={S.btn} disabled={!!busy} onClick={runTests}>{busy === 'tests' ? 'Running the tests (about a minute)...' : 'Run tests'}</button>
+            {tests?.csv && <button style={S.ghost} onClick={downloadCsv}>Download the bank line (test 5)</button>}
+          </div>
+          {testsErr && <div style={S.banner(false)}>{testsErr}</div>}
+          {tests?.results && (
+            <>
+              <div style={{ ...S.note, marginBottom: 8 }}>Run {tests.run}, {fmtDate(tests.at)}: <b>{tests.results.filter((r) => r.pass === true).length} passed</b>, {tests.results.filter((r) => r.pass === false).length} failed, {tests.results.filter((r) => r.pass === null).length} for a person or not run.</div>
+              <div style={{ display: 'grid', gap: 6 }}>
+                {tests.results.map((r) => (
+                  <div key={r.n} style={{ display: 'grid', gridTemplateColumns: '34px 92px 1fr', gap: 10, alignItems: 'start', padding: '8px 10px', borderRadius: 9, background: 'var(--bg2)' }}>
+                    <div style={{ fontWeight: 800, color: 'var(--t2)' }}>{r.n}</div>
+                    <div>{r.pass === true ? <span style={S.pill('rgba(46,143,78,.14)', '#2f8f4e')}>Passed</span> : r.pass === false ? <span style={S.pill('rgba(200,60,60,.14)', '#c33')}>Failed</span> : <span style={S.pill('rgba(120,120,120,.14)', 'var(--t2)')}>To do</span>}</div>
+                    <div>
+                      <div style={{ fontWeight: 800, color: 'var(--t1)', fontSize: 13 }}>{r.title}</div>
+                      <div style={{ ...S.note, marginTop: 2 }}>{r.say}{r.tid ? ` (Intuit ref ${r.tid})` : ''}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
       )}
     </div>
   );
