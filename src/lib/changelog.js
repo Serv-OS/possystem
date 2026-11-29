@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    v: '5.12.141',
+    date: '29 Nov 2026',
+    items: [
+      'QuickBooks supplier bills, step D5 part 1 (Peter, 29 Nov: "go ahead build D5"): a Bills tab lists the site\'s supplier invoices and credit notes of the last 120 days with their state in QuickBooks. Send puts a posted invoice in as a Bill (the supplier found or made as a Vendor, the scan attached, the invoice then locked as after Xero) and a credit note as a Supplier credit. "Send by themselves" sends each one posted in Purchasing within 15 minutes (needs SQL 20261221a).',
+      'Setup, Supplier bills: a Purchases account (lines with no stock category, and tax), a cost account for each company stock category (Food Cost, Beer Cost...), and Stock on hand for the month end count coming next. Make the ServOS accounts makes Purchases and Stock on hand too.',
+      'Never twice: QuickBooks itself takes the same bill number twice, so ServOS looks the number up first; a bill keyed in by hand with that number is never sent again. A bill whose lines and tax do not make the supplier\'s total is not sent.',
+    ],
+  },
+  {
     v: '5.12.140',
     date: '29 Nov 2026',
     items: [
