@@ -334,6 +334,13 @@ export function currencyGap(siteCurrency, homeCurrency) {
   return `This site takes ${a}, but this QuickBooks company keeps its books in ${b}. ServOS will not post here. Connect a QuickBooks company in ${a}.`;
 }
 
+/** The words a TEST company shows when the site's currency is not the company's (posting is allowed there). */
+export function sandboxCurrencyNote(ctx = {}) {
+  const a = String(ctx.siteCurrency || '').toUpperCase(), b = String(ctx.homeCurrency || '').toUpperCase();
+  if (!ctx.sandbox || !a || !b || a === b) return null;
+  return `Test company only: this site takes ${a} and the company is in ${b}. The figures go in as they are, as if they were ${b}, so you can try real days. A live company in ${b} would refuse this site.`;
+}
+
 export const TRACK_LOCATIONS_STEPS = 'In QuickBooks: gear icon, Account and settings, Advanced, Categories, switch on Track locations, Save, Done.';
 
 /**
@@ -345,8 +352,11 @@ export const TRACK_LOCATIONS_STEPS = 'In QuickBooks: gear icon, Account and sett
 export function setupGaps(link, methods, prefs = {}, ctx = {}) {
   const gaps = [];
   if (!link?.connection_id) return ['Connect this site to a QuickBooks company.'];
+  // 5.12.139 (Peter, 29 Nov: "I only want to run tests on my dev account"): a TEST company takes a
+  // site in another currency, figures as they are, so the dev site (Provo, GBP) can try real days.
+  // A live company always refuses it.
   const cur = currencyGap(ctx.siteCurrency, ctx.homeCurrency);
-  if (cur) gaps.push(cur);
+  if (cur && !ctx.sandbox) gaps.push(cur);
   if (prefs.trackLocations && !link.qbo_location_id) gaps.push('Choose this site\'s QuickBooks Location.');
   if (!prefs.trackLocations && Number(ctx.sharedSites) > 0) gaps.push(`Another site posts to this QuickBooks company too, so each needs its own Location. ${TRACK_LOCATIONS_STEPS}`);
   const acc = link.mapping?.accounts || {};

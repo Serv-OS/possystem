@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.139',
+    date: '29 Nov 2026',
+    items: [
+      'QuickBooks: a TEST company now takes a site in another currency, so a dev site (Provo, GBP) can send real days to the US test company (Peter, 29 Nov: "I only want to run tests on my dev account"). Setup and Daily sales say so plainly. A live company still refuses a site whose currency is not its own.',
+    ],
+  },
+  {
     v: '5.12.138',
     date: '29 Nov 2026',
     items: [
