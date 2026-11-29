@@ -45,7 +45,7 @@ export function setMsmManaged(locationId, items, groups = null, on = undefined, 
     groupOptions: new Map(groups instanceof Map ? [...groups.entries()].map(([k, v]) => [k, new Set(v?.optionIds || [])]) : []),
     // 5.12.130: the site menus the Multi site menu uses here (venue menu id -> { role, name }).
     menus: new Map(menus instanceof Map ? menus : []),
-    // 5.12.132: the site's categories the Multi site menu manages here (venue category ids).
+    // 5.12.145: the site's categories the Multi site menu manages here (venue category ids).
     categories: new Set(categories instanceof Set ? categories : []),
   };
   if (on === true || on === false) knownOn = on;
@@ -65,7 +65,7 @@ export function isMsmManagedGroup(id) {
 export function msmManagedMenuRole(id) {
   return (id && state.menus.get(id)?.role) || null;
 }
-/** 5.12.132: why a category the Multi site menu manages cannot be deleted at the site ('' when it can). */
+/** 5.12.145: why a category the Multi site menu manages cannot be deleted at the site ('' when it can). */
 export function msmCategoryDeleteWords(id) {
   return id && state.categories.has(id) ? 'The Multi site menu manages this category, so it cannot be deleted here. Remove it in the Multi site menu (Categories tab).' : '';
 }

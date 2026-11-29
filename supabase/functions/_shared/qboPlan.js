@@ -1,6 +1,6 @@
 // supabase/functions/_shared/qboPlan.js
 //
-// QuickBooks Online, slice 1 (5.12.131): the pure rules behind Connect and Setup. No network,
+// QuickBooks Online, slice 1 (5.12.131) and D1 (5.12.137): the pure rules behind Connect and Setup. No network,
 // no database: qbo-connect, qbo-config and the Back Office screen all use these, and
 // src/lib/accounting/qboPlan.test.js drives them under node --test.
 //
@@ -54,12 +54,11 @@ export function keysFor(env) {
   };
 }
 
-/** May this person start a connect in this environment? Sandbox (test companies) is super admin only. */
-export function mayConnect(environment, keys, isSuper, tokenKeySet) {
+/** May this person start a connect in this environment? 5.12.133: any account with the site may connect a test company (sandbox), Peter 28 Nov. */
+export function mayConnect(environment, keys, _isSuper, tokenKeySet) {
   if (!tokenKeySet) return { ok: false, why: 'ServOS cannot store QuickBooks sign ins yet (QBO_TOKEN_KEY is not set).' };
   if (!ENVIRONMENTS.includes(environment)) return { ok: false, why: 'Unknown QuickBooks environment.' };
   if (!keys[environment]) return { ok: false, why: environment === 'sandbox' ? 'No QuickBooks test keys are set up yet.' : 'QuickBooks is not switched on for live companies yet.' };
-  if (environment === 'sandbox' && !isSuper) return { ok: false, why: 'Only ServOS staff can connect a QuickBooks test company.' };
   return { ok: true };
 }
 
@@ -116,39 +115,104 @@ export function faultWords(body) {
   return { code, type: f.type || null, message: plain || [msg, detail].filter(Boolean).join(': ') || 'QuickBooks refused the request.', raw: [msg, detail].filter(Boolean).join(': ') };
 }
 
-// ── The money accounts a site needs (slice 1 sets them up; slice 2 posts to them) ─────────
-// type: AccountType strings; sub: AccountSubType. allow: account types the role may use.
+// ── The money accounts a site needs (D1, 5.12.137: the US daily sales model) ───────────────
+// One balanced Daily Sales journal entry per site per day (report "US QuickBooks daily sales
+// model", proven on a test company 29 Nov 2026): sales by category, service charges, discounts
+// and comps as minus sales, sales tax / tips / gift cards / deposits owed, every kind of payment
+// to its own clearing account, cash over and short. Then each Adyen payout is a deposit from
+// card clearing into the bank, with its fees.
+// type: AccountType strings; sub: AccountSubType (Intuit's enum). allow: account types the row
+// may use. make: false = ServOS never makes it (a real bank account is chosen, not made).
 export const ACCOUNT_ROLES = [
-  { key: 'takingsClearing', label: 'Takings clearing', name: 'ServOS Takings Clearing', type: 'Other Current Asset', sub: 'OtherCurrentAssets',
-    allow: ['Other Current Asset', 'Bank'], why: 'Each day\'s sales go in and the money out; it ends every day at 0.00.' },
-  { key: 'tipsPayable', label: 'Tips payable', name: 'ServOS Tips Payable', type: 'Other Current Liability', sub: 'OtherCurrentLiabilities',
-    allow: ['Other Current Liability'], why: 'Card tips owed to staff, never sales.' },
+  { key: 'otherSales', label: 'Sales (everything else)', name: 'ServOS Sales', type: 'Income', sub: 'SalesOfProductIncome',
+    allow: ['Income'], why: 'Sales in a category with no account of its own (see Sales categories).' },
+  { key: 'serviceCharge', label: 'Service charges', name: 'ServOS Service Charges', type: 'Income', sub: 'ServiceFeeIncome',
+    allow: ['Income', 'Other Income'], why: 'Service charges added to checks. Not tips.' },
+  { key: 'discounts', label: 'Discounts', name: 'ServOS Discounts Given', type: 'Income', sub: 'DiscountsRefundsGiven',
+    allow: ['Income', 'Other Income'], why: 'Customer, staff, loyalty and promo discounts, as a minus against sales.' },
+  { key: 'comps', label: 'Comps', name: 'ServOS Comps', type: 'Income', sub: 'DiscountsRefundsGiven',
+    allow: ['Income', 'Other Income', 'Expense', 'Cost of Goods Sold'], why: 'Food and drink given away (comp and waste discounts).' },
+  { key: 'salesTax', label: 'Sales tax owed', name: 'ServOS Sales Tax Payable', type: 'Other Current Liability', sub: 'OtherCurrentLiabilities',
+    allow: ['Other Current Liability'], why: 'The sales tax the POS charged, owed to the state. Filed from the ServOS tax report.' },
+  { key: 'tipsPayable', label: 'Tips owed to staff', name: 'ServOS Tips Payable', type: 'Other Current Liability', sub: 'OtherCurrentLiabilities',
+    allow: ['Other Current Liability'], why: 'Card tips owed to staff, never sales. Payroll pays them out.' },
   { key: 'giftCards', label: 'Gift cards', name: 'ServOS Gift Cards', type: 'Other Current Liability', sub: 'OtherCurrentLiabilities',
     allow: ['Other Current Liability'], why: 'Gift cards sold (owed to the holder) and used.' },
   { key: 'deposits', label: 'Customer deposits', name: 'ServOS Customer Deposits', type: 'Other Current Liability', sub: 'OtherCurrentLiabilities',
-    allow: ['Other Current Liability'], why: 'Booking deposits taken before the meal.' },
+    allow: ['Other Current Liability'], why: 'Booking and catering deposits taken before the meal.' },
+  { key: 'overShort', label: 'Cash over and short', name: 'ServOS Cash Over and Short', type: 'Expense', sub: 'OtherMiscellaneousServiceCost',
+    allow: ['Expense', 'Other Expense', 'Income', 'Other Income'], why: 'The difference between the cash counted and the cash the POS expected.' },
   { key: 'cardFees', label: 'Card fees', name: 'ServOS Card Fees', type: 'Expense', sub: 'BankCharges',
-    allow: ['Expense', 'Other Expense', 'Cost of Goods Sold'], why: 'The card processor\'s fees, taken from each payout.' },
-  { key: 'discounts', label: 'Discounts given', name: 'ServOS Discounts Given', type: 'Income', sub: 'DiscountsRefundsGiven',
-    allow: ['Income', 'Other Income'], why: 'Shows each discount and comp on the profit and loss.' },
+    allow: ['Expense', 'Other Expense', 'Cost of Goods Sold'], why: 'Adyen\'s fees, taken from each payout. Sales stay at the full amount.' },
+  { key: 'payoutBank', label: 'Bank Adyen pays into', name: null, make: false, gap: 'Choose the bank account Adyen pays into.',
+    allow: ['Bank'], why: 'Your real bank account. Each Adyen payout lands here, equal to the bank line.' },
 ];
 
-// The clearing account each kind of payment lands in, before anyone chooses.
-export const TENDER_DEFAULTS = {
-  card: { key: 'cardClearing', name: 'ServOS Card Clearing', type: 'Other Current Asset', sub: 'OtherCurrentAssets' },
-  other: { key: 'cardClearing', name: 'ServOS Card Clearing', type: 'Other Current Asset', sub: 'OtherCurrentAssets' },
-  cash: { key: 'cashClearing', name: 'ServOS Cash Clearing', type: 'Other Current Asset', sub: 'OtherCurrentAssets' },
-  unallocated: { key: 'cardClearing', name: 'ServOS Card Clearing', type: 'Other Current Asset', sub: 'OtherCurrentAssets' },
-  gift_card: { role: 'giftCards' },
-  deposit: { role: 'deposits' },
-};
+import { MONEY_KINDS } from './accountingDay.js';
+
+const CLEARING = { type: 'Other Current Asset', sub: 'OtherCurrentAssets' };
+export const CARD_CLEARING = { key: 'cardClearing', name: 'ServOS Card Clearing', ...CLEARING };
+export const CASH_CLEARING = { key: 'cashClearing', name: 'ServOS Cash Clearing', ...CLEARING };
+
+/**
+ * The account a kind of payment lands in before anyone chooses. Cards (and older split bills)
+ * share card clearing, which each Adyen payout empties; cash has its own; a gift card used is
+ * paid from the gift card liability, a deposit used from customer deposits. Any OTHER method
+ * (DoorDash, Uber Eats, a house account) gets a clearing account of its own, so each partner's
+ * payout can be matched apart.
+ */
+export function tenderDefault(method, kind) {
+  if (kind === 'gift_card') return { role: 'giftCards' };
+  if (kind === 'deposit') return { role: 'deposits' };
+  if (kind === 'cash') return CASH_CLEARING;
+  if (kind === 'card' || kind === 'unallocated') return CARD_CLEARING;
+  const label = methodLabel(method).replace(/[:"]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Other';
+  return { key: `clear:${String(method).slice(0, 60)}`, name: `ServOS ${label} Clearing`, ...CLEARING };
+}
 export const TENDER_ALLOW = ['Bank', 'Other Current Asset', 'Other Current Liability'];
 
-/** Every account ServOS may make, by key, once each. */
-export function makeableAccounts() {
+/**
+ * 5.12.140 (Peter, 29 Nov: "there will be more than this for example door dash"): the payment
+ * methods that took money on this day and have no account yet. The day is never stopped for
+ * them: ServOS finds or makes each one's clearing account when it sends (tenderDefault), and
+ * Check figures shows the account it will make.
+ */
+export function newMethods(summary, mapping) {
+  const ten = mapping?.tenders || {};
   const out = new Map();
-  for (const r of ACCOUNT_ROLES) out.set(r.key, { key: r.key, name: r.name, type: r.type, sub: r.sub });
-  for (const d of Object.values(TENDER_DEFAULTS)) if (d.key) out.set(d.key, { key: d.key, name: d.name, type: d.type, sub: d.sub });
+  for (const side of [summary?.sales, summary?.refunds]) {
+    for (const r of side?.byMethod || []) if (MONEY_KINDS.has(r.kind) && r.gross && !ten[r.method] && !out.has(r.method)) out.set(r.method, r.kind);
+  }
+  return [...out].map(([method, kind]) => ({ method, kind }));
+}
+
+/** Check figures: the new methods on stand in accounts ("new:<key>"), named "... (made when sent)". */
+export function previewTenders(mapping, missing) {
+  const tenders = { ...(mapping?.tenders || {}) };
+  const names = {};
+  for (const { method, kind } of missing || []) {
+    const d = tenderDefault(method, kind);
+    if (d.role) { if (mapping?.accounts?.[d.role]) tenders[method] = mapping.accounts[d.role]; continue; }   // no role account: the day says so
+    const id = `new:${d.key}`;
+    names[id] = `${d.name} (made when sent)`;
+    tenders[method] = id;
+  }
+  return { mapping: { ...(mapping || {}), tenders }, names };
+}
+export const CATEGORY_ALLOW = ['Income'];
+
+/** Every account ServOS may make for these payment kinds, by key, once each. */
+export function makeableAccounts(methodKinds = {}) {
+  const out = new Map();
+  for (const r of ACCOUNT_ROLES) if (r.make !== false) out.set(r.key, { key: r.key, name: r.name, type: r.type, sub: r.sub });
+  out.set('purchases', { key: 'purchases', name: 'ServOS Purchases', type: 'Cost of Goods Sold', sub: 'SuppliesMaterialsCogs' });
+  out.set('inventory', { key: 'inventory', name: 'ServOS Stock on Hand', type: 'Other Current Asset', sub: 'Inventory' });
+  out.set(CARD_CLEARING.key, { ...CARD_CLEARING });
+  out.set(CASH_CLEARING.key, { ...CASH_CLEARING });
+  for (const [method, kind] of Object.entries(methodKinds || {})) {
+    const d = tenderDefault(method, kind);
+    if (d.key && !out.has(d.key)) out.set(d.key, { key: d.key, name: d.name, type: d.type, sub: d.sub });
+  }
   return [...out.values()];
 }
 
@@ -187,82 +251,164 @@ export function locationNameFor(siteName) {
   return String(siteName || 'ServOS site').replace(/[:"]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100) || 'ServOS site';
 }
 
+const CAT_ID_RE = /^[A-Za-z0-9_.:-]{1,120}$/;
+
 /**
  * Clean a mapping sent by the screen against what QuickBooks holds.
- * mapping: { accounts: { [roleKey]: id }, tenders: { [method]: id } }.
+ * mapping: { accounts: { [roleKey]: id }, tenders: { [method]: id }, categories: { [menuCategoryId]: id } }.
  * Unknown ids, inactive accounts and the wrong account type are refused with a reason.
+ * categoryNames: { [id]: label } for the words only.
  */
-export function cleanMapping(mapping, accounts, methodKinds = {}) {
+export function cleanMapping(mapping, accounts, categoryNames = {}) {
   const byId = new Map((accounts || []).map((a) => [a.id, a]));
   const errors = [];
-  const out = { accounts: {}, tenders: {} };
+  const out = { accounts: {}, tenders: {}, categories: {} };
+  const check = (label, id, allow, words) => {
+    const a = byId.get(String(id));
+    if (!a) { errors.push(`${label}: that account is not in QuickBooks any more.`); return null; }
+    if (!a.active) { errors.push(`${label}: ${a.name} is inactive in QuickBooks.`); return null; }
+    if (!allow.includes(a.type)) { errors.push(`${label}: ${a.name} is ${an(a.type)} ${a.type} account; ${words}.`); return null; }
+    return a.id;
+  };
   for (const r of ACCOUNT_ROLES) {
     const id = mapping?.accounts?.[r.key];
     if (!id) continue;
-    const a = byId.get(String(id));
-    if (!a) { errors.push(`${r.label}: that account is not in QuickBooks any more.`); continue; }
-    if (!a.active) { errors.push(`${r.label}: ${a.name} is inactive in QuickBooks.`); continue; }
-    if (!r.allow.includes(a.type)) { errors.push(`${r.label}: ${a.name} is ${an(a.type)} ${a.type} account; this needs ${r.allow.join(' or ')}.`); continue; }
-    out.accounts[r.key] = a.id;
+    const ok = check(r.label, id, r.allow, `this needs ${r.allow.join(' or ')}`);
+    if (ok) out.accounts[r.key] = ok;
   }
   for (const [method, id] of Object.entries(mapping?.tenders || {})) {
     if (!id) continue;
     const m = String(method).slice(0, 60);
-    const a = byId.get(String(id));
-    if (!a) { errors.push(`${methodLabel(m)}: that account is not in QuickBooks any more.`); continue; }
-    if (!a.active) { errors.push(`${methodLabel(m)}: ${a.name} is inactive in QuickBooks.`); continue; }
-    if (!TENDER_ALLOW.includes(a.type)) { errors.push(`${methodLabel(m)}: ${a.name} is ${an(a.type)} ${a.type} account; payments need a Bank, Other Current Asset or Other Current Liability account.`); continue; }
-    out.tenders[m] = a.id;
+    const ok = check(methodLabel(m), id, TENDER_ALLOW, 'payments need a Bank, Other Current Asset or Other Current Liability account');
+    if (ok) out.tenders[m] = ok;
   }
-  void methodKinds;
+  // D5 (5.12.141): Supplier bills: the Purchases account, a cost account per company stock category,
+  // and (for the month end count) the Stock on hand account.
+  const COST = ['Cost of Goods Sold', 'Expense', 'Other Expense'];
+  const bills = mapping?.bills || {};
+  out.bills = { categories: {} };
+  if (bills.purchases) { const ok = check('Purchases', bills.purchases, COST, 'this needs a Cost of Goods Sold or Expense account'); if (ok) out.bills.purchases = ok; }
+  if (bills.inventory) { const ok = check('Stock on hand', bills.inventory, ['Other Current Asset'], 'this needs an Other Current Asset account'); if (ok) out.bills.inventory = ok; }
+  for (const [catId, id] of Object.entries(bills.categories || {}).filter(([, v]) => v).slice(0, 500)) {
+    if (!CAT_ID_RE.test(String(catId))) { errors.push('A stock category is not valid.'); continue; }
+    const ok = check(categoryNames[`stock:${catId}`] || 'A stock category', id, COST, 'costs need a Cost of Goods Sold or Expense account');
+    if (ok) out.bills.categories[String(catId)] = ok;
+  }
+  const cats = Object.entries(mapping?.categories || {}).filter(([, id]) => id);
+  if (cats.length > 2000) errors.push('There are too many category choices.');
+  else for (const [catId, id] of cats) {
+    if (!CAT_ID_RE.test(String(catId))) { errors.push('A sales category is not valid.'); continue; }
+    const ok = check(categoryNames[catId] || 'A sales category', id, CATEGORY_ALLOW, 'sales need an Income account');
+    if (ok) out.categories[String(catId)] = ok;
+  }
   return { mapping: out, errors };
 }
 
 const an = (t) => (/^[AEIOU]/i.test(String(t)) ? 'an' : 'a');
 
+const METHOD_NAMES = { doordash: 'DoorDash', door_dash: 'DoorDash', uber_eats: 'Uber Eats', ubereats: 'Uber Eats', grubhub: 'Grubhub', ezcater: 'ezCater', postmates: 'Postmates', just_eat: 'Just Eat', deliveroo: 'Deliveroo' };
 export function methodLabel(m) {
   if (m === 'unallocated') return 'Unallocated (older split bills)';
+  if (METHOD_NAMES[m]) return METHOD_NAMES[m];
   const t = String(m || '').replace(/_/g, ' ');
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
 /**
  * Fill the empty rows of a mapping from the accounts ServOS made or found (made: { key: id }).
- * A row someone already chose is never changed.
+ * A row someone already chose is never changed. Categories are left alone: with no account of
+ * their own they post to Sales (everything else).
  */
 export function fillFromMade(mapping, made, methodKinds = {}) {
-  const out = { accounts: { ...(mapping?.accounts || {}) }, tenders: { ...(mapping?.tenders || {}) } };
+  const bills = { categories: {}, ...(mapping?.bills || {}) };
+  if (!bills.purchases && made.purchases) bills.purchases = made.purchases;
+  if (!bills.inventory && made.inventory) bills.inventory = made.inventory;
+  const out = { accounts: { ...(mapping?.accounts || {}) }, tenders: { ...(mapping?.tenders || {}) }, categories: { ...(mapping?.categories || {}) }, bills };
   for (const r of ACCOUNT_ROLES) if (!out.accounts[r.key] && made[r.key]) out.accounts[r.key] = made[r.key];
   for (const [method, kind] of Object.entries(methodKinds)) {
     if (out.tenders[method]) continue;
-    const d = TENDER_DEFAULTS[kind] || TENDER_DEFAULTS.other;
+    const d = tenderDefault(method, kind);
     const id = d.role ? (out.accounts[d.role] || made[d.role]) : made[d.key];
     if (id) out.tenders[method] = id;
   }
   return out;
 }
 
-/** Which makeable accounts are needed for these payment kinds (always the roles, plus their clearing accounts). */
+/** Which accounts ServOS makes for these payment kinds (the roles it may make, card and cash clearing, each other method's clearing). */
 export function accountsToMake(methodKinds = {}) {
-  const keys = new Set(ACCOUNT_ROLES.map((r) => r.key));
-  for (const kind of Object.values(methodKinds)) {
-    const d = TENDER_DEFAULTS[kind] || TENDER_DEFAULTS.other;
-    if (d.key) keys.add(d.key);
-  }
-  keys.add('cardClearing'); keys.add('cashClearing');
-  return makeableAccounts().filter((a) => keys.has(a.key));
+  return makeableAccounts(methodKinds);
+}
+
+// ── Sales by category (D1) ─────────────────────────────────────────────────────────────────
+// The day is summed by the Xero code's sales groups (_shared/accountingGroups.js
+// makeGroupResolver): a menu category's group comes from mapping.categoryGroups, walking up to
+// its parents. QuickBooks keeps { categories: { [menuCategoryId]: accountId } }, turned here
+// into groups named after the account ("a123"), so a sub category follows its parent's account
+// unless it has its own. Every other group (Menu Manager's accounting group text, Other sales)
+// posts to Sales (everything else): no sale is ever left without an account.
+const ACCOUNT_GROUP_RE = /^a([0-9]{1,30})$/;
+export function resolverMapping(mapping) {
+  const categoryGroups = {};
+  for (const [cat, id] of Object.entries(mapping?.categories || {})) if (/^[0-9]{1,30}$/.test(String(id))) categoryGroups[cat] = `a${id}`;
+  return { categoryGroups };
+}
+/** The QuickBooks account a sales group posts to. */
+export function salesAccountFor(groupKey, mapping) {
+  const m = ACCOUNT_GROUP_RE.exec(String(groupKey || ''));
+  return m ? m[1] : (mapping?.accounts?.otherSales || null);
+}
+
+// ── Can this site post? (D1) ───────────────────────────────────────────────────────────────
+/** QuickBooks' close date, or null. Intuit's "no close date" can come back as 1900-01-01. */
+export function closeDateOf(prefs) {
+  const d = String(prefs?.bookCloseDate || '').slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(d) && d > '1900-12-31' ? d : null;
 }
 
 /**
- * Is the site set up? Returns a list of what is missing, in plain words (empty = ready for
- * sales posting, slice 2). link: the site's row; prefs: { trackLocations }.
+ * May ServOS post a record dated ymd? Test 11 (29 Nov 2026): QuickBooks ACCEPTS a post dated on
+ * or before its close date through the API, so ServOS refuses it itself.
  */
-export function setupGaps(link, methods, prefs = {}) {
+export function mayPostDate(ymd, prefs) {
+  const close = closeDateOf(prefs);
+  if (close && String(ymd) <= close) return { ok: false, why: `QuickBooks books are closed up to ${close}. ServOS does not post ${ymd}. Ask the bookkeeper to reopen that period, or post it by hand.` };
+  return { ok: true };
+}
+
+/** The site takes money in one currency; the QuickBooks company keeps its books in another. */
+export function currencyGap(siteCurrency, homeCurrency) {
+  const a = String(siteCurrency || '').toUpperCase(), b = String(homeCurrency || '').toUpperCase();
+  if (!a || !b || a === b) return null;
+  return `This site takes ${a}, but this QuickBooks company keeps its books in ${b}. ServOS will not post here. Connect a QuickBooks company in ${a}.`;
+}
+
+/** The words a TEST company shows when the site's currency is not the company's (posting is allowed there). */
+export function sandboxCurrencyNote(ctx = {}) {
+  const a = String(ctx.siteCurrency || '').toUpperCase(), b = String(ctx.homeCurrency || '').toUpperCase();
+  if (!ctx.sandbox || !a || !b || a === b) return null;
+  return `Test company only: this site takes ${a} and the company is in ${b}. The figures go in as they are, as if they were ${b}, so you can try real days. A live company in ${b} would refuse this site.`;
+}
+
+export const TRACK_LOCATIONS_STEPS = 'In QuickBooks: gear icon, Account and settings, Advanced, Categories, switch on Track locations, Save, Done.';
+
+/**
+ * Is the site ready to post? Returns what is missing, in plain words (empty = ready).
+ * link: the site's row; methods: payment methods seen; prefs: companyFacts().prefs;
+ * ctx: { siteCurrency, homeCurrency, sharedSites } (sharedSites: other sites on this company).
+ * Nothing posts while anything is listed: no line is ever sent without an account.
+ */
+export function setupGaps(link, methods, prefs = {}, ctx = {}) {
   const gaps = [];
   if (!link?.connection_id) return ['Connect this site to a QuickBooks company.'];
+  // 5.12.139 (Peter, 29 Nov: "I only want to run tests on my dev account"): a TEST company takes a
+  // site in another currency, figures as they are, so the dev site (Provo, GBP) can try real days.
+  // A live company always refuses it.
+  const cur = currencyGap(ctx.siteCurrency, ctx.homeCurrency);
+  if (cur && !ctx.sandbox) gaps.push(cur);
   if (prefs.trackLocations && !link.qbo_location_id) gaps.push('Choose this site\'s QuickBooks Location.');
+  if (!prefs.trackLocations && Number(ctx.sharedSites) > 0) gaps.push(`Another site posts to this QuickBooks company too, so each needs its own Location. ${TRACK_LOCATIONS_STEPS}`);
   const acc = link.mapping?.accounts || {};
-  for (const r of ACCOUNT_ROLES) if (!acc[r.key]) gaps.push(`Choose the ${r.label.toLowerCase()} account.`);
+  for (const r of ACCOUNT_ROLES) if (!acc[r.key]) gaps.push(r.gap || `Choose the ${r.label.toLowerCase()} account.`);
   const ten = link.mapping?.tenders || {};
   for (const m of methods || []) if (!ten[m]) gaps.push(`Choose where ${methodLabel(m).toLowerCase()} payments go.`);
   return gaps;
@@ -289,4 +435,46 @@ export function publicConnection(c, now = Date.now()) {
  */
 export function sameCompany(connOrgId, siteOrgId) {
   return !connOrgId || !siteOrgId || String(connOrgId) === String(siteOrgId);
+}
+
+/**
+ * 5.12.133: a QuickBooks company already connected to ANOTHER ServOS customer.
+ * A live company is refused (never shared). A test company (sandbox) moves to the customer
+ * connecting it now, so one Intuit test company can be tried on any account (Peter 28 Nov).
+ * @returns {'same' | 'move' | 'refuse'}
+ */
+export function companyClaim(environment, connOrgId, siteOrgId) {
+  if (sameCompany(connOrgId, siteOrgId)) return 'same';
+  return environment === 'sandbox' ? 'move' : 'refuse';
+}
+
+// ── 5.12.134: the US model's test day (used by qboSandboxTests.ts) ──────────────────────────────
+const round2 = (n) => Math.round(n * 100) / 100;
+
+/** The worked day from the report, as journal lines (sign: + debit, - credit). Balances to 0.00. */
+export function dailyLines() {
+  const credits = [
+    ['food', 3000, 'Food sales'], ['svc', 50, 'Service charge'], ['tax', 245.88, 'Sales tax the POS charged'],
+    ['tips', 400, 'Card tips (owed to staff)'], ['gift', 100, 'Gift cards sold'], ['deposits', 200, 'Catering deposit taken'],
+  ];
+  const debits = [
+    ['discounts', 100, 'Discounts'], ['comps', 50, 'Comps'], ['gift', 60, 'Gift cards redeemed'],
+    ['dd', 300, 'DoorDash orders'], ['cash', 443.73, 'Cash counted'], ['overshort', 2, 'Cash short'],
+  ];
+  const card = round2(credits.reduce((s, c) => s + c[1], 0) - debits.reduce((s, d) => s + d[1], 0));
+  debits.push(['card', card, 'Card payments (gross, tips included)']);
+  return { credits, debits, card };
+}
+
+export function jeLine(amount, posting, accountId, description, depId) {
+  return {
+    Amount: round2(amount), DetailType: 'JournalEntryLineDetail', Description: description,
+    JournalEntryLineDetail: { PostingType: posting, AccountRef: { value: accountId }, ...(depId ? { DepartmentRef: { value: depId } } : {}) },
+  };
+}
+
+/** A bank line file (CSV) a person uploads in QuickBooks Banking to try the Match (test 5). */
+export function bankCsv(rows) {
+  const us = (d) => `${d.slice(5, 7)}/${d.slice(8, 10)}/${d.slice(0, 4)}`;
+  return 'Date,Description,Amount\n' + rows.map((r) => `${us(r.date)},${r.desc.replace(/,/g, ' ')},${r.amount.toFixed(2)}`).join('\n') + '\n';
 }

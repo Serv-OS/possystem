@@ -22,7 +22,7 @@ export const EXTRA_TABS = [
   // The badge is the button's count (the one counting rule, msmStatus.publishBadge), never the rows held.
   { id: 'publish', label: 'Review and publish', badge: publishBadge, render: (s) => h(MsmPublish, s) },
   { id: 'timeline', label: 'Scheduled and history', badge: (s) => s.sets.filter((x) => x.status === 'scheduled' || x.status === 'running').length, badgeTone: 'blue', render: (s) => h(MsmTimeline, s) },
-  // 5.12.132: rename, merge, remove and bring back categories, for every site.
+  // 5.12.145: rename, merge, remove and bring back categories, for every site.
   { id: 'categories', label: 'Categories', render: (s) => h(MsmCategories, s) },
   { id: 'sites', label: 'Sites', render: (s) => h(MsmSites, s) },
   { id: 'spread', label: 'Price check', render: (s) => h(MsmSpread, s) },

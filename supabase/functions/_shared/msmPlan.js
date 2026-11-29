@@ -418,7 +418,7 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
     extraVenue.set(m.id, id);
     return id;
   }
-  // 5.12.132: the site's copies of removed categories that hold nothing after this plan.
+  // 5.12.145: the site's copies of removed categories that hold nothing after this plan.
   const spareCategoryIds = () => {
     const out = [];
     for (const c of listOf(C.categories)) {
@@ -1574,7 +1574,7 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
       // the site's rows are written (Peter, 28 Nov 2026: a second "POS" menu sat at four sites).
       // Only a menu publish itself made (its id says so): never a menu the site made.
       spareMenus: noSite || !venueMenuId || !menusRead ? [] : spareMenuIds(),
-      // 5.12.132: the site's copies of categories REMOVED from the Multi site menu that are empty
+      // 5.12.145: the site's copies of categories REMOVED from the Multi site menu that are empty
       // once this plan is applied (no product of any kind in them, no category under them). The
       // publish function deletes them, so a removed category is gone from every list at the site
       // (Peter, 28 Nov 2026: "it removes it but doesnt delete it from drop downs").

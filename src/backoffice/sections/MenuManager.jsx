@@ -840,7 +840,7 @@ function MenuTab() {
       _menuId = created?.id || null;
       if (_menuId) { setSelMenuId(_menuId); showToast('This venue had no menu — created "Main menu" for you', 'success'); }
     }
-    // 5.12.132: never a second category of the same name in the same place.
+    // 5.12.145: never a second category of the same name in the same place.
     const _twin = siteCategoryAddWords(menuCategories, catForm.label, catForm.parentId || null);
     if (_twin) { showToast(_twin, 'error'); return; }
     addCategory({ menuId:_menuId, ...catForm, parentId:catForm.parentId||null, sortOrder: _sibs.length ? Math.max(..._sibs.map(c=>c.sortOrder||0)) + 1 : 0 });

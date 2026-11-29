@@ -1,4 +1,4 @@
-// Multi site menu, 5.12.132: THE CATEGORIES TAB, AND CATEGORIES AT A SITE.
+// Multi site menu, 5.12.145: THE CATEGORIES TAB, AND CATEGORIES AT A SITE.
 //
 // Peter, 28 Nov 2026:
 //   1. "lets you create a duplicate named category, shouldnt, and then if you sync two menus from

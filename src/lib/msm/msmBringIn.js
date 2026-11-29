@@ -441,7 +441,7 @@ function bringMachinery(ctx) {
     const like = listOf(C.categories).find((c) => c && !c.archived && !here.has(c.id)
       && (c.parent_id || null) === (parentId || null) && normName(c.label) === normName(label));
     if (like) return like.id;
-    // 5.12.132 (Peter, 28 Nov 2026: the same name "needs to combine them"): a category of this
+    // 5.12.145 (Peter, 28 Nov 2026: the same name "needs to combine them"): a category of this
     // name that this site already has in the Multi site menu takes the product. Never a twin.
     const sameHere = listOf(C.categories).find((c) => c && !c.archived && here.has(c.id)
       && (c.parent_id || null) === (parentId || null) && normName(c.label) === normName(label));

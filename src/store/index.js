@@ -1828,7 +1828,7 @@ export const useStore = create((set, get) => ({
     return menuWriters.categories.edit(id, patch, prev, updated, { liveRow: updated, opened: opts.opened || null });
   },
   removeCategory: id => {
-    // 5.12.132 (Peter, 28 Nov 2026): never a category the Multi site menu manages, one that still
+    // 5.12.145 (Peter, 28 Nov 2026): never a category the Multi site menu manages, one that still
     // has products, or one with sub categories (they would go with it). lib/categoryDelete.js.
     const why = siteCategoryDeleteWords(id, useStore.getState().menuCategories, useStore.getState().menuItems);
     if (why) { useStore.getState().showToast?.(why, 'error'); return Promise.resolve({ ok: false, words: why }); }

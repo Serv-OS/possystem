@@ -1,6 +1,6 @@
 // src/lib/categoryDelete.js
 //
-// 5.12.132: ADDING AND DELETING A CATEGORY AT A SITE (its own Back Office: Menu Manager and the
+// 5.12.145: ADDING AND DELETING A CATEGORY AT A SITE (its own Back Office: Menu Manager and the
 // menu builder). Peter, 28 Nov 2026:
 //   * "lets you create a duplicate named category, shouldnt";
 //   * "when you click the cross from the menu builder it removes it but doesnt delete it from drop

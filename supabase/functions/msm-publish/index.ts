@@ -225,7 +225,7 @@ async function removeSpareMenus(loc: string, ids: string[] | undefined) {
   }
 }
 
-// 5.12.132: a category removed from the Multi site menu is deleted at the site once nothing is
+// 5.12.145: a category removed from the Multi site menu is deleted at the site once nothing is
 // in it, so it is gone from every list there. Checked again against the database first: no
 // product (of any kind, removed ones too) and no category under it. A failure never fails the site.
 async function removeSpareCategories(loc: string, ids: string[] | undefined) {

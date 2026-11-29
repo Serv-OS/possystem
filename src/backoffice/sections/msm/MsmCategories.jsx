@@ -1,6 +1,6 @@
 // src/backoffice/sections/msm/MsmCategories.jsx
 //
-// MULTI SITE MENU, 5.12.132: THE CATEGORIES TAB. Peter, 28 Nov 2026: "its almost like we need a
+// MULTI SITE MENU, 5.12.145: THE CATEGORIES TAB. Peter, 28 Nov 2026: "its almost like we need a
 // way to remove and manage categories better". One place for every category of the Multi site
 // menu, at every site: rename, merge into another, remove, and bring a removed one back.
 //
@@ -34,7 +34,7 @@ export default function MsmCategories({ ctx, eff, live, sites, stage, editable, 
   const [confirm, confirmDialog] = useConfirm();
   const say = (words, tone = 'warn') => setNote?.({ tone, text: words });
 
-  // Two live categories with one name in one place (made before 5.12.132, or by two sites).
+  // Two live categories with one name in one place (made before 5.12.145, or by two sites).
   const twins = useMemo(() => {
     const seen = new Map();
     const out = [];

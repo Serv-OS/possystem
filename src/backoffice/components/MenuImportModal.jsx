@@ -170,7 +170,7 @@ export default function MenuImportModal({ menuId, onClose }) {
           catIdMap[c.id] = c.existingId;
           continue;
         }
-        // 5.12.132 (Peter, 28 Nov 2026: the same name "needs to combine them"): a category of this
+        // 5.12.145 (Peter, 28 Nov 2026: the same name "needs to combine them"): a category of this
         // name already on this menu takes the imported products. Never a twin.
         const sameName = (useStore.getState().menuCategories || []).find(x => x && !x.parentId && !x.parent_id
           && (x.menuId ?? x.menu_id) === targetMenuId && String(x.label || '').trim().toLowerCase() === String(c.label || '').trim().toLowerCase());

@@ -1,7 +1,7 @@
 export const CHANGELOG = [
   {
-    v: '5.12.132',
-    date: '28 Nov 2026',
+    v: '5.12.145',
+    date: '29 Nov 2026',
     items: [
       'Multi site menu: a new Categories tab (Peter, 28 Nov 2026: "we need a way to remove and manage categories better"). Every category, with how many products it has and at how many sites. Rename, Merge into another, Remove, and a Removed list with Bring back.',
       'Remove is refused while a category still has products: "You still have products in this category. Move them before deleting." Merge into moves them all across for you, then removes it.',
@@ -9,6 +9,102 @@ export const CHANGELOG = [
       'No more duplicate names: a new category, a rename or a bring back with a name already in use is refused, in the Multi site menu and in a site\'s own Back Office. Bringing in a site product whose category has the same name as one in the Multi site menu, and a menu import, now combine into the one category.',
       'A site\'s own Back Office can no longer delete a category the Multi site menu manages: it shows Managed in place of the cross. Deleting any category that still has products or sub categories is refused there too, with the reason.',
       'Needs SQL 20261219a for the database lock. Until it is run, the screen lock and every rule above still work.',
+    ],
+  },
+  {
+    v: '5.12.144',
+    date: '29 Nov 2026',
+    items: [
+      'QuickBooks, Sales tax tab (QuickBooks plan step D4): the sales tax report for filing, for a month, a quarter or any days up to 92. Each tax the POS charged at the site, by its name, place and rate: taxable sales, tax charged, refunds (taxable and tax given back), net, and the sales that tax did not cover (exempt or non taxable on a return). Also the sales after discounts and before tax, the sales with no tax, and the tax owed, which is the same figure as the sales tax lines of the daily entries sent to QuickBooks. Each day is shown beside its entry in QuickBooks (same, different, or not sent). Sales with no tax recorded are named in red. Download for the accountant gives a CSV. Built from the records the tax engine saves; no site has taken a US tax sale yet.',
+    ],
+  },
+  {
+    v: '5.12.143',
+    date: '29 Nov 2026',
+    items: [
+      'Gift cards, Balances for your accountant (QuickBooks plan step D6): for any period, what the business owed on gift cards at the start and the end, and what was sold, loaded, redeemed and voided, by site (a card sold at one site can be spent at another). Cards expired with money left and cards not used for 12 months are counted for the accountant to decide on. A period ending today checks the card history against the cards\' balances. Download for the accountant gives a CSV. Works the same for Xero and QuickBooks sites.',
+    ],
+  },
+  {
+    v: '5.12.142',
+    date: '29 Nov 2026',
+    items: [
+      'QuickBooks month end stock, step D5 part 2: on the Bills tab, Month end stock reads a month LOCKED in Inventory, Counts and posts its stock movement (closing stock less opening stock) between Stock on hand and Purchases, one journal entry per site per month, the same figures as the Xero closing stock journal. A rise in stock lowers food cost; a fall raises it. QuickBooks has no draft journals, so it is posted when you press Send; Send again changes it in place. A month that is not locked is not sent.',
+    ],
+  },
+  {
+    v: '5.12.141',
+    date: '29 Nov 2026',
+    items: [
+      'QuickBooks supplier bills, step D5 part 1 (Peter, 29 Nov: "go ahead build D5"): a Bills tab lists the site\'s supplier invoices and credit notes of the last 120 days with their state in QuickBooks. Send puts a posted invoice in as a Bill (the supplier found or made as a Vendor, the scan attached, the invoice then locked as after Xero) and a credit note as a Supplier credit. "Send by themselves" sends each one posted in Purchasing within 15 minutes (needs SQL 20261221a).',
+      'Setup, Supplier bills: a Purchases account (lines with no stock category, and tax), a cost account for each company stock category (Food Cost, Beer Cost...), and Stock on hand for the month end count coming next. Make the ServOS accounts makes Purchases and Stock on hand too.',
+      'Never twice: QuickBooks itself takes the same bill number twice, so ServOS looks the number up first; a bill keyed in by hand with that number is never sent again. A bill whose lines and tax do not make the supplier\'s total is not sent.',
+    ],
+  },
+  {
+    v: '5.12.140',
+    date: '29 Nov 2026',
+    items: [
+      'QuickBooks Daily sales: a payment method new on a day (DoorDash, Uber Eats, a house account) no longer stops the day (Peter, 29 Nov: "there will be more than this for example door dash"). Check figures shows the account ServOS will make ("ServOS DoorDash Clearing (made when sent)"); Send finds or makes it in QuickBooks and adds it to Setup. A gift card or deposit with no account chosen still stops the day.',
+      'Setup no longer lists a payment method that never took money (Provo\'s Void checks, all 0.00).',
+      'Daily sales notes say QuickBooks, not Xero, and the "no VAT recorded" note is shown once, in the red box.',
+    ],
+  },
+  {
+    v: '5.12.139',
+    date: '29 Nov 2026',
+    items: [
+      'QuickBooks: a TEST company now takes a site in another currency, so a dev site (Provo, GBP) can send real days to the US test company (Peter, 29 Nov: "I only want to run tests on my dev account"). Setup and Daily sales say so plainly. A live company still refuses a site whose currency is not its own.',
+    ],
+  },
+  {
+    v: '5.12.138',
+    date: '29 Nov 2026',
+    items: [
+      'QuickBooks Daily sales, step D2 of the US plan (Peter, 29 Nov: "yes build D2 the xero way"): each business day of a site goes to QuickBooks as ONE Daily Sales journal entry. Sales by category, discounts and comps, sales tax, tips owed, gift cards and service charges on one side; each kind of payment into its clearing account on the other; refunds made that day the other way round; the Adyen card fees taken off card clearing. The same day, categories and card fees as the Xero daily invoice, so the two read alike.',
+      'A Daily sales tab: Check figures shows every line of a day with its QuickBooks account and the totals; Send to QuickBooks puts it in; Send again changes the entry already there (never a second one). Days sent are listed with their status.',
+      'Each morning (switch on, with a first day): ServOS sends the day before about 4 hours after it ends, waiting up to 16 hours for card fees still on their way, as Xero does. Needs SQL 20261220a.',
+      'Nothing is sent for a day that has not ended, a site that is Not ready, a day on or before the QuickBooks close date, a day with a sale with no tax recorded, or a payment with no account. When Adyen pays the bank, record that line in QuickBooks as a Transfer from card clearing (as in Xero) until the Adyen payout feed lets ServOS post it.',
+    ],
+  },
+  {
+    v: '5.12.137',
+    date: '29 Nov 2026',
+    items: [
+      'QuickBooks Setup, step D1 of the US plan (Peter, 29 Nov: "go ahead build D1"): the accounts are now the US daily sales list: Sales (everything else), Service charges, Discounts, Comps, Sales tax owed, Tips owed to staff, Gift cards, Customer deposits, Cash over and short, Card fees, and the bank Adyen pays into (chosen, never made). Make the ServOS accounts makes all but the bank in one press.',
+      'Sales categories: choose an Income account for each menu category (Food Sales, Beer Sales...), with the last 14 days of sales beside each. A sub category follows its parent; anything left posts to Sales (everything else), so no sale is ever without an account.',
+      'Every payment that is not card, cash, gift card or deposit (DoorDash, Uber Eats, a house account) gets a clearing account of its own, so each partner\'s payout can be matched apart.',
+      'The site shows Not ready (nothing will post) while: its currency is not the QuickBooks company\'s (a GBP site on a USD company), another site shares the company and Track locations is off (QuickBooks will not let ServOS switch it on, so the steps are shown), or any line has no account. The QuickBooks close date is shown: ServOS will not post a day on or before it (the tests showed QuickBooks itself lets it through).',
+    ],
+  },
+  {
+    v: '5.12.136',
+    date: '29 Nov 2026',
+    items: [
+      'QuickBooks Tests: a second way to switch on Track locations and set a close date in the test company (the whole settings block was refused on the second run, 29 Nov). If QuickBooks still refuses, the test says so and you switch it on in QuickBooks yourself.',
+    ],
+  },
+  {
+    v: '5.12.135',
+    date: '29 Nov 2026',
+    items: [
+      'QuickBooks Tests: switching on Track locations and setting a close date in the test company now works. QuickBooks reads a change to one setting as a change to all of them, so ServOS now sends every setting back unchanged with the one change (first run, 29 Nov: QuickBooks refused because it read it as switching inventory tracking off). The bank line note names the bank account.',
+    ],
+  },
+  {
+    v: '5.12.134',
+    date: '28 Nov 2026',
+    items: [
+      'QuickBooks: a Tests tab, shown only when the site is connected to a QuickBooks TEST company (Peter, 28 Nov 2026: "yes build A1 and run the tests"). Run tests posts a made up day the way the US model will post real ones (one daily journal entry with every kind of line, the site as a Location, the Adyen payout deposit, the fees, a supplier bill and credit, a stock count) and reads it all back, then shows what passed. A live company is refused.',
+      'It also tries the open questions from the research: the fee as a minus line on a deposit, a negative payout, changing a day already sent, the same request twice, an inactive account and closed books (the close date is put back after). Download the bank line gives a one line file to upload in QuickBooks to try the Match by hand.',
+    ],
+  },
+  {
+    v: '5.12.133',
+    date: '28 Nov 2026',
+    items: [
+      'QuickBooks: any account that can open the site can now connect a QuickBooks test company (sandbox), not only ServOS staff (Peter, 28 Nov 2026: "I need to be able to connect any account I wish so I want my dev to be able to be connecting"). While live QuickBooks keys are not set, Connect a test company is the main button.',
+      'A test company can be tried on any ServOS customer: connecting it moves it to that customer, and the other customer\'s sites let go of it (their setup is kept and the move is logged). A live QuickBooks company is still never shared by two ServOS customers.',
     ],
   },
   {

@@ -149,7 +149,7 @@ export function createMsmData({ client, report = () => {}, invokeTimeoutMs = 600
       if (!r.ok) return r.notInstalled ? new Map() : null;
       const rows = Array.isArray(r.data?.menus) ? r.data.menus : [];
       const out = new Map(rows.filter((x) => x && x.id).map((x) => [x.id, { role: x.role === 'main' ? 'main' : 'other', name: x.name || '' }]));
-      // 5.12.132 (20261219a): the categories it manages there ride on the same answer.
+      // 5.12.145 (20261219a): the categories it manages there ride on the same answer.
       out.categories = new Set((Array.isArray(r.data?.categories) ? r.data.categories : []).map((x) => x && x.id).filter(Boolean));
       return out;
     },

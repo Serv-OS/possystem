@@ -497,7 +497,7 @@ export function newCategoryChange(ctx, { id, label, parent_id = null, route_like
   if (parent_id && !findCategory(ctx.eff, parent_id)) return { words: 'Pick a category to put it under.' };
   if (!parent_id && !route_like_id) return { words: 'Pick which category it prints like, so the kitchen gets its tickets.' };
   if (route_like_id && !findCategory(ctx.eff, route_like_id)) return { words: 'Pick which category it prints like.' };
-  // 5.12.132 (Peter, 28 Nov 2026: "lets you create a duplicate named category, shouldnt"): never a
+  // 5.12.145 (Peter, 28 Nov 2026: "lets you create a duplicate named category, shouldnt"): never a
   // second category of the same name in the same place.
   const twin = categoryTwin(ctx.eff, name, parent_id || null);
   if (twin) return { words: `There is already a category called ${twin.label}${twin.archived ? ' (removed: bring it back on the Categories tab)' : ''}. Use that one, or pick another name.` };
@@ -512,7 +512,7 @@ export function newCategoryChange(ctx, { id, label, parent_id = null, route_like
   };
 }
 
-// ── CATEGORIES TAB (5.12.132) ───────────────────────────────────────────────
+// ── CATEGORIES TAB (5.12.145) ───────────────────────────────────────────────
 // Peter, 28 Nov 2026: "its almost like we need a way to remove and manage categories better".
 // His three answers: removing a category that still has products says "You still have products
 // in this category. Move them before deleting."; the same name on sync combines without asking;

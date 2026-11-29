@@ -132,7 +132,7 @@ export default function MenuVisualizer() {
 
   const addCat = () => {
     if (!addingCatName.trim()) return;
-    // 5.12.132: never a second category of the same name.
+    // 5.12.145: never a second category of the same name.
     const twin = siteCategoryAddWords(useStore.getState().menuCategories, addingCatName, null);
     if (twin) { useStore.getState().showToast?.(twin, 'error'); return; }
     addCategory({ menuId:selMenuId, label:addingCatName.trim(), icon:'🍽', color:'#3b82f6', parentId:null, sortOrder:cats.length });
