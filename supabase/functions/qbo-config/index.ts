@@ -60,7 +60,8 @@ async function paymentMethods(locationId: string): Promise<Record<string, string
   const kinds: Record<string, string> = {};
   for (const r of (data || [])) {
     for (const t of checkTenders(r).tenders) {
-      if (!MONEY_KINDS.has(t.kind) || kinds[t.method]) continue;
+      // 5.12.140: a method that never took money (Void, 0.00) is not a payment to set up.
+      if (!MONEY_KINDS.has(t.kind) || kinds[t.method] || !(t.amount || t.tip) || t.method === 'void') continue;
       kinds[t.method] = t.kind;
     }
   }

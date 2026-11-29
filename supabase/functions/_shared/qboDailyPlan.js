@@ -200,7 +200,13 @@ export function planJournalDay(grouped, { mapping = {}, date, siteName = '', loc
 
   // Holds the accounting day names (a sale with no tax recorded) stop the day, as in Xero.
   for (const h of Array.isArray(summary.holds) ? summary.holds : []) block(h.code, h.message, { checkIds: h.checkIds || [] });
-  for (const w of Array.isArray(summary.warnings) ? summary.warnings : []) if (w?.message) warnings.push({ code: w.code, message: w.message, count: w.count || 0 });
+  // The accounting day's own notes, in QuickBooks words (5.12.140: they named Xero), and never one
+  // that only repeats a hold above (no VAT recorded) or a Xero only setting (tax_no_rates).
+  const held = new Set((summary.holds || []).map((h) => h.code));
+  for (const w of Array.isArray(summary.warnings) ? summary.warnings : []) {
+    if (!w?.message || w.code === 'tax_no_rates' || (w.code === 'tax_not_recorded' && held.has('vat_not_recorded'))) continue;
+    warnings.push({ code: w.code, message: String(w.message).replace(/\bXero\b/g, 'QuickBooks'), count: w.count || 0 });
+  }
   if (groups.unresolved?.goods > 0 && groups.goodsTotal > 0 && groups.unresolved.goods / groups.goodsTotal > 0.02) {
     warnings.push({ code: 'other_sales', message: `${Math.round((groups.unresolved.goods / groups.goodsTotal) * 100)}% of the day's sales are in categories with no account, so they post to Sales (everything else).` });
   }

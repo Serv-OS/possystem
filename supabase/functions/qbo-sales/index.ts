@@ -29,7 +29,7 @@ import { buildGroupedDay, makeGroupResolver } from '../_shared/accountingGroups.
 import { venueClock, venueCategories, venueSite, loadAccountingDay } from '../_shared/accountingData.ts';
 import { currentBusinessDay, businessDayWindow, addDays, isYmd } from '../_shared/businessDay.js';
 import { loadCardFees, cardFeesWait } from '../_shared/xeroCardFees.ts';
-import { setupGaps, resolverMapping, mayPostDate, closeDateOf, sandboxCurrencyNote } from '../_shared/qboPlan.js';
+import { setupGaps, resolverMapping, mayPostDate, closeDateOf, sandboxCurrencyNote, newMethods, previewTenders, tenderDefault, validAccountName } from '../_shared/qboPlan.js';
 import { planJournalDay, autoDay, shortHash, dayWords } from '../_shared/qboDailyPlan.js';
 import { accessFor, qboApi, qboQueryAll, companyFacts, QboError } from '../_shared/qbo.ts';
 
@@ -70,7 +70,31 @@ async function logRow(locationId: string, date: string) {
 }
 
 // Everything one day needs, read once: the site, the company, the day, its card fees and the plan.
-async function planDay(locationId: string, date: string, link: any, opts: { nowMs: number }) {
+// 5.12.140: find or make the clearing account of each payment method new on this day (DoorDash...),
+// and keep it in the site's Setup, so the day is never stopped for it.
+async function ensureTenders(locationId: string, conn: any, token: string, link: any, missing: { method: string; kind: string }[], userId: string | null) {
+  const mapping = { ...(link.mapping || {}), tenders: { ...(link.mapping?.tenders || {}) } };
+  const all = await qboQueryAll(conn, token, 'Account', 'Active IN (true, false)');
+  const created: string[] = [], found: string[] = [];
+  for (const { method, kind } of missing) {
+    const d: any = tenderDefault(method, kind);
+    if (d.role) { if (mapping.accounts?.[d.role]) mapping.tenders[method] = mapping.accounts[d.role]; continue; }
+    if (!validAccountName(d.name)) continue;
+    const same = all.find((a: any) => String(a.Name).toLowerCase() === d.name.toLowerCase() && !a.ParentRef);
+    if (same && same.Active !== false && same.AccountType === d.type) { mapping.tenders[method] = String(same.Id); found.push(d.name); continue; }
+    if (same) continue;   // inactive or another type: left for a person, the day says so
+    const r = await qboApi(conn, token, '/account', { method: 'POST', body: { Name: d.name, AccountType: d.type, AccountSubType: d.sub }, requestId: `acc-${conn.realm_id}-${d.key}`.slice(0, 50) });
+    if (r?.Account?.Id) { mapping.tenders[method] = String(r.Account.Id); all.push(r.Account); created.push(d.name); }
+  }
+  if (created.length || found.length) {
+    const at = new Date().toISOString();
+    await sb.from('qbo_site_links').update({ mapping, updated_at: at }).eq('location_id', locationId);
+    await sb.from('qbo_sync_log').insert({ location_id: locationId, realm_id: conn.realm_id, kind: 'accounts_made', ref_id: `${at}-${crypto.randomUUID().slice(0, 8)}`, status: 'ok', detail: { by: userId, created, found, why: 'new payment methods on a day sent', at }, updated_at: at });
+  }
+  return mapping;
+}
+
+async function planDay(locationId: string, date: string, link: any, opts: { nowMs: number; makeTenders?: boolean; userId?: string | null }) {
   const { token, conn } = await accessFor(sb, link.connection_id);
   const [venue, facts, site, { count: shared }] = await Promise.all([
     venueClock(platform, locationId),
@@ -83,8 +107,14 @@ async function planDay(locationId: string, date: string, link: any, opts: { nowM
   const closed = mayPostDate(date, facts.prefs);
   const today = currentBusinessDay(opts.nowMs, venue.timezone, venue.dayStart);
   const ended = date < today;
-  const mapping = link.mapping || {};
+  let mapping = link.mapping || {};
   const loaded: any = await loadAccountingDay(sb, platform, locationId, date, venue, { withItems: true, keepRows: true });
+  const missing = newMethods(loaded.summary, mapping);
+  let madeNames: Record<string, string> = {};
+  if (missing.length) {
+    if (opts.makeTenders && ended && !gaps.length && closed.ok) mapping = await ensureTenders(locationId, conn, token, link, missing, opts.userId ?? null);
+    else { const v = previewTenders(mapping, missing); mapping = v.mapping; madeNames = v.names; }
+  }
   const rows = loaded.rows || { sale: [], refund: [] };
   const categories = await venueCategories(sb, locationId, [...rows.sale, ...rows.refund]);
   const grouped = buildGroupedDay({ day: loaded.day, saleRows: rows.sale, refundRows: rows.refund, venue, taxRates: loaded.taxRates, resolver: makeGroupResolver(resolverMapping(mapping), categories) });
@@ -98,7 +128,8 @@ async function planDay(locationId: string, date: string, link: any, opts: { nowM
   const plan = planJournalDay(grouped, { mapping, date, siteName: site.name || '', locationId, qboLocationId: link.qbo_location_id || null, cardFees });
   const note = sandboxCurrencyNote(ctx);
   if (note) plan.warnings.unshift({ code: 'sandbox_currency', message: note });
-  return { conn, token, venue, facts, gaps, closed, ended, plan, wait, closeDate: closeDateOf(facts.prefs), today };
+  if (Object.keys(madeNames).length) plan.warnings.push({ code: 'new_methods', message: `New payment methods on this day: ${missing.map((m) => m.method.replace(/_/g, ' ')).join(', ')}. ServOS makes their clearing accounts in QuickBooks when the day is sent, and adds them to Setup.` });
+  return { conn, token, venue, facts, gaps, closed, ended, plan, wait, closeDate: closeDateOf(facts.prefs), today, madeNames };
 }
 
 // Why a day cannot be sent, in order, or null.
@@ -228,11 +259,12 @@ Deno.serve(async (req) => {
       const prior = await logRow(locationId, date);
       if (body.auto && prior?.qbo_id && prior.status === 'ok') return json({ ok: true, already: true, date });
 
-      const d = await planDay(locationId, date, link, { nowMs });
+      const d = await planDay(locationId, date, link, { nowMs, makeTenders: action === 'post', userId: acc.userId });
 
       if (action === 'preview') {
         const accounts = await qboQueryAll(d.conn, d.token, 'Account', 'Active IN (true, false)').catch(() => []);
         const names = new Map(accounts.map((a: any) => [String(a.Id), `${a.AcctNum ? `${a.AcctNum} ` : ''}${a.FullyQualifiedName || a.Name}`]));
+        for (const [id, n] of Object.entries(d.madeNames || {})) names.set(id, n as string);
         const v = view(d, names);
         const sent = rowView(prior);
         return json({ ok: true, date, entry: v, sent, changed: !!(sent?.qboId && sent.hash && sent.hash !== v.hash) });

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { planJournalDay, journalNumber, autoDay, shortHash } from '../../../supabase/functions/_shared/qboDailyPlan.js';
 import { buildGroupedDay, makeGroupResolver } from '../../../supabase/functions/_shared/accountingGroups.js';
 import { businessDayWindow, addDays } from '../../../supabase/functions/_shared/businessDay.js';
-import { resolverMapping } from '../../../supabase/functions/_shared/qboPlan.js';
+import { resolverMapping, newMethods, previewTenders } from '../../../supabase/functions/_shared/qboPlan.js';
 import { UK, UK_TAX, DATE, DAY, CATEGORIES, saleRows, refundRows, rng, generatedCheck } from './xeroInvoiceFixtures.js';
 
 const QBO_MAP = {
@@ -111,4 +111,30 @@ test('journal number, the nightly day, the hash', () => {
   assert.equal(autoDay(start + 2 * 3600000, '2026-11-29', start, addDays), '2026-11-27', '2 hours in: the day before, so late tills catch up');
   assert.equal(shortHash('a'), shortHash('a'));
   assert.notEqual(shortHash('a'), shortHash('b'));
+});
+
+test('5.12.140: a new payment method (DoorDash) never stops the day; Check figures names the account ServOS makes', () => {
+  const rows = saleRows();
+  rows.push({ ...rows[4], id: 'F', tenders: [{ method: 'DoorDash', amount: 8.0, tip: 0 }] });
+  rows.push({ ...rows[4], id: 'V', total: 0, tax_amount: 0, items: [], tenders: [{ method: 'void', amount: 0, tip: 0 }] });
+  const g = grouped(rows);
+  const missing = newMethods(g.summary, QBO_MAP);
+  assert.deepEqual(missing, [{ method: 'doordash', kind: 'other' }], 'a 0.00 Void is not a payment');
+  const v = previewTenders(QBO_MAP, missing);
+  assert.equal(v.mapping.tenders.doordash, 'new:clear:doordash');
+  assert.equal(v.names['new:clear:doordash'], 'ServOS DoorDash Clearing (made when sent)');
+  const p = planJournalDay(g, { mapping: v.mapping, date: DATE, locationId: LOC });
+  assert.deepEqual(p.blocked, []);
+  assert.equal(sum(p.lines), 0);
+  const noGift = previewTenders({ ...QBO_MAP, accounts: { ...QBO_MAP.accounts, giftCards: '' }, tenders: {} }, [{ method: 'gift_card', kind: 'gift_card' }]);
+  assert.equal(noGift.mapping.tenders.gift_card, undefined, 'a gift card with no gift card account is still stopped');
+});
+
+test('5.12.140: the day\'s notes say QuickBooks, never Xero, and never repeat the no VAT hold', () => {
+  const rows = saleRows();
+  rows.push({ id: 'H', closed_at: rows[0].closed_at, total: 5, tip: 0, service: 0, tax_amount: null, items: [{ uid: 'h', cat: 'cat-hot_1e945c26', itemId: 'x', qty: 1, price: 5, taxRateId: 'r20' }], tenders: [{ method: 'card', amount: 5, tip: 0, processor: 'adyen' }] });
+  const p = planJournalDay(grouped(rows), { mapping: QBO_MAP, date: DATE, locationId: LOC });
+  assert.ok(p.blocked.some((b) => b.code === 'vat_not_recorded'));
+  assert.ok(!p.warnings.some((w) => w.code === 'tax_not_recorded'));
+  assert.ok(!p.warnings.some((w) => /Xero/.test(w.message)));
 });
