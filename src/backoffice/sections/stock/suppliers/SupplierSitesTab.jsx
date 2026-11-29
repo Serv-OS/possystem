@@ -27,7 +27,7 @@ import {
 import { ui, TableWrap, Th, Td, CellInput, ErrorLine, EmptyLine, useConfirm } from '../stockUi';
 
 const COLS = [
-  { key: 'account_number', label: 'Account number', kind: 'text', width: 120 },
+  { key: 'account_number', label: 'Account number/name', kind: 'text', width: 140 },
   { key: 'email', label: 'Order email', kind: 'text', width: 190 },
   { key: 'cc_emails', label: 'CC emails', kind: 'text', width: 210 },
   { key: 'min_order_value', label: 'Min order', kind: 'number', width: 84 },

@@ -14,7 +14,9 @@ import { isHourly, avgHoursPerDay, FIXED_HOLIDAY_DAYS } from '../../../staff/lab
 import { proposeLeaveDays } from '../../../staff/leaveDays';
 // 5.12.51: US venues call it PTO (Workforce settings, Paid time off).
 import { activeRegionPack } from '../../../lib/regionPack';
-import { localeDateString, venueToday, dayText } from '../../../lib/venueDates';
+import { localeDateString, venueToday, dayText, workweekStartDow } from '../../../lib/venueDates';
+// 5.12.146 (customer feedback): pick a week or a month and see everyone's availability in it.
+import { PERIOD_MODES, periodDays, shiftPeriod, availabilityOn, availableCount } from '../../../staff/availabilityPeriod';
 // 5.12.61: blocked periods (no holiday or PTO requests in a period) and versioned availability (a
 // staff app change applies from the next rota period). Same rules as the staff portal.
 import { leaveBlocks, blockFor, blockWords } from '../../../../supabase/functions/_shared/leaveBlocks.js';
@@ -235,7 +237,7 @@ export default function WfLeave({ ctx, staff = [], roles, sections, settings, sh
         <BalancesSection pack={pack} settings={settings} staff={staff} roles={roles} balances={balances} accrual={accrual} leave={leave} timesheets={timesheets} running={running} onRun={runAccrual} onAdjust={setAdjusting} />
       )}
       {tab === 'avail' && (
-        <AvailSection staff={staff} roles={roles} avail={avail} todayIso={todayIso} onSave={saveAvailRow} options={partDayOptions(settings?.settings)} onSaveOptions={saveAvailOptions} />
+        <AvailSection staff={staff} roles={roles} avail={avail} leave={leave} startDow={workweekStartDow(settings?.settings)} todayIso={todayIso} onSave={saveAvailRow} options={partDayOptions(settings?.settings)} onSaveOptions={saveAvailOptions} />
       )}
       {adjusting && (
         <AdjustBalanceModal person={adjusting} ctx={ctx} pack={pack} onClose={() => setAdjusting(null)}
@@ -631,7 +633,10 @@ function AdjustBalanceModal({ person, ctx, pack, onClose, onDone }) {
 }
 
 // ── Section: Availability ────────────────────────────────────────────────────
-function AvailSection({ staff, roles, avail, todayIso, onSave, options = [], onSaveOptions }) {
+function AvailSection({ staff, roles, avail, leave = [], startDow = 1, todayIso, onSave, options = [], onSaveOptions }) {
+  // 5.12.146: Now = the weekly pattern editor below; Week or Month = everyone by date (AvailPeriod).
+  const [mode, setMode] = useState('now');
+  const [anchor, setAnchor] = useState(todayIso);
   // 5.12.61: the pattern in effect today per person; a change they filed for the next rota period
   // is shown under their name ("From Mon, 23 Nov 2026: Tue off").
   const byStaff = useMemo(() => Object.fromEntries(staff.map(s => [s.id, availabilityInEffect(avail.filter(a => a.staffId === s.id), todayIso)])), [avail, staff, todayIso]);
@@ -644,6 +649,17 @@ function AvailSection({ staff, roles, avail, todayIso, onSave, options = [], onS
   };
   if (!staff.length) {
     return <EmptyState icon="status" title="No staff to set availability for" body="Add team members in Workforce › Staff, then mark which days each person can work. The rota uses this to flag clashes." />;
+  }
+  const picker = (
+    <div style={{ display: 'flex', gap: 6 }} role="group" aria-label="Show availability for">
+      {PERIOD_MODES.map(m => (
+        <button key={m.key} className={'btn btn-sm ' + (mode === m.key ? 'btn-acc' : 'btn-ghost')} aria-pressed={mode === m.key}
+          onClick={() => { setMode(m.key); setAnchor(todayIso); }}>{m.lbl}</button>
+      ))}
+    </div>
+  );
+  if (mode !== 'now') {
+    return <AvailPeriod mode={mode} anchor={anchor} setAnchor={setAnchor} startDow={startDow} todayIso={todayIso} staff={staff} roles={roles} avail={avail} leave={leave} picker={picker} />;
   }
   function cycle(staffId, dayIdx) {
     const row = byStaff[staffId];
@@ -667,7 +683,7 @@ function AvailSection({ staff, roles, avail, todayIso, onSave, options = [], onS
   }
   return (
     <Card>
-      <Toolbar title="Weekly availability" sub="Click a day to cycle Available, Off, Prefers, Part day. This is the pattern in effect now." />
+      <Toolbar title="Weekly availability" sub="Click a day to cycle Available, Off, Prefers, Part day. This is the pattern in effect now. Pick Week or Month to see everyone by date." action={picker} />
       <div style={{ overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead><tr>
@@ -713,6 +729,94 @@ function AvailSection({ staff, roles, avail, todayIso, onSave, options = [], onS
         </table>
       </div>
       {onSaveOptions && <PartDayOptions options={options} onSave={onSaveOptions} />}
+    </Card>
+  );
+}
+
+// ── Availability by week or month (5.12.146) ─────────────────────────────────
+// Every team member against each date of the picked week or month, on one screen: the pattern in
+// effect that week (a pattern filed for a later week shows from that week on) and their leave.
+// Read only: the pattern is changed under Now.
+const PERIOD_STATES = {
+  available: { tone: 'green', lbl: 'Available', short: 'A' },
+  unavailable: { tone: 'red', lbl: 'Off', short: 'Off' },
+  preferred: { tone: 'blue', lbl: 'Prefers', short: 'P' },
+  partial: { tone: 'amber', lbl: 'Part day', short: 'Part' },
+};
+function AvailPeriod({ mode, anchor, setAnchor, startDow, todayIso, staff, roles, avail, leave, picker }) {
+  const days = useMemo(() => periodDays(mode, anchor, startDow), [mode, anchor, startDow]);
+  const month = mode === 'month';
+  const first = days[0];
+  const last = days[days.length - 1];
+  const label = !first ? '' : month
+    ? localeDateString(new Date(first + 'T12:00:00'), { month: 'long', year: 'numeric' })
+    : `${dayText(first, { year: false })} to ${dayText(last)}`;
+  const thisPeriod = first && todayIso >= first && todayIso <= last;
+  const cell = (s, ymd) => {
+    const a = availabilityOn({ avail, leave, staffId: s.id, ymd });
+    if (a.leave === 'approved') return { tone: 'grey', lbl: 'On leave', short: 'Leave' };
+    const st = PERIOD_STATES[a.state] || PERIOD_STATES.available;
+    const lbl = a.state === 'partial' && a.note ? a.note : st.lbl;
+    return { tone: st.tone, lbl, short: st.short, asked: a.leave === 'pending' };
+  };
+  const dayHead = (ymd) => {
+    const d = new Date(ymd + 'T12:00:00');
+    return month
+      ? <><div>{localeDateString(d, { weekday: 'narrow' })}</div><div>{Number(ymd.slice(8))}</div></>
+      : <><div>{localeDateString(d, { weekday: 'short' })}</div><div style={{ fontWeight: 500, color: 'var(--t3)' }}>{localeDateString(d, { day: 'numeric', month: 'short' })}</div></>;
+  };
+  const cellPad = month ? { padding: '6px 2px', minWidth: 34 } : {};
+  return (
+    <Card>
+      <Toolbar title={month ? 'Availability by month' : 'Availability by week'}
+        sub="Everyone on each day. A pattern someone filed for a later week shows from that week. Change patterns under Now." action={picker} />
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+        <button className="btn btn-ghost btn-sm" aria-label={month ? 'Month before' : 'Week before'} onClick={() => setAnchor(shiftPeriod(mode, anchor, -1, startDow))}><Icon name="chevron" size={14} style={{ transform: 'rotate(180deg)' }} /></button>
+        <div style={{ minWidth: 170, textAlign: 'center', fontSize: 15, fontWeight: 700 }}>{label}</div>
+        <button className="btn btn-ghost btn-sm" aria-label={month ? 'Next month' : 'Next week'} onClick={() => setAnchor(shiftPeriod(mode, anchor, 1, startDow))}><Icon name="chevron" size={14} /></button>
+        {!thisPeriod && <button className="btn btn-ghost btn-sm" onClick={() => setAnchor(todayIso)}>{month ? 'This month' : 'This week'}</button>}
+      </div>
+      <div style={{ overflowX: 'auto' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <thead><tr>
+            <th style={{ ...th, position: 'sticky', left: 0, background: 'var(--bg2)', zIndex: 1 }}>Staff</th>
+            {days.map(ymd => (
+              <th key={ymd} style={{ ...th, textAlign: 'center', ...cellPad, fontSize: month ? 10.5 : undefined, background: ymd === todayIso ? 'var(--inset)' : undefined }}>{dayHead(ymd)}</th>
+            ))}
+          </tr></thead>
+          <tbody>
+            {staff.map(s => (
+              <tr key={s.id}>
+                <td style={{ ...td, position: 'sticky', left: 0, background: 'var(--bg2)', zIndex: 1 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap' }}>
+                    <Avatar name={s.name} role={s.role} roles={roles} />
+                    <span style={{ fontWeight: 600 }}>{s.name}</span>
+                  </div>
+                </td>
+                {days.map(ymd => {
+                  const c = cell(s, ymd);
+                  return (
+                    <td key={ymd} title={`${s.name}, ${dayText(ymd, { weekday: true })}: ${c.lbl}${c.asked ? ', asked off' : ''}`} style={{ ...td, textAlign: 'center', ...cellPad, background: ymd === todayIso ? 'var(--inset)' : undefined }}>
+                      <Badge tone={c.tone}>{month ? c.short : c.lbl}</Badge>
+                      {c.asked && <div style={{ fontSize: 10, color: 'var(--amber)', marginTop: 2 }}>{month ? 'Asked' : 'Asked off'}</div>}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+          <tfoot><tr>
+            <td style={{ ...td, position: 'sticky', left: 0, background: 'var(--bg2)', zIndex: 1, fontSize: 12, color: 'var(--t3)' }}>Can work</td>
+            {days.map(ymd => <td key={ymd} style={{ ...td, textAlign: 'center', ...cellPad, fontSize: 12, fontWeight: 700 }}>{availableCount({ avail, leave, staff, ymd })}</td>)}
+          </tr></tfoot>
+        </table>
+      </div>
+      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 12, fontSize: 11.5, color: 'var(--t3)' }}>
+        {[...Object.values(PERIOD_STATES), { tone: 'grey', lbl: 'On leave', short: 'Leave' }].map(x => (
+          <span key={x.lbl} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Badge tone={x.tone}>{month ? x.short : x.lbl}</Badge>{month ? x.lbl : null}</span>
+        ))}
+        <span><span style={{ color: 'var(--amber)' }}>Asked off</span> = a leave request not decided yet</span>
+      </div>
     </Card>
   );
 }

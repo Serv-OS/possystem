@@ -248,7 +248,7 @@ test('Someone saved first: the table is each field they changed that this screen
 
 test('Changes: plain field words, the site named, old and new values as words', () => {
   assert.equal(SUPPLIER_FIELD_WORDS.approval_limit, 'Approval over');
-  assert.equal(changeWhat({ field: 'account_number', location_id: 'b' }, siteName), 'Account number at Harbour Road');
+  assert.equal(changeWhat({ field: 'account_number', location_id: 'b' }, siteName), 'Account number/name at Harbour Road');
   assert.equal(changeWhat({ field: 'name' }, siteName), 'Name');
   assert.equal(changeWhat({ field: 'some_new_field' }, siteName), 'Some new field');
   assert.equal(changeWhat({}, siteName), 'A change');
