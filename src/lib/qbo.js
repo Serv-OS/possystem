@@ -48,5 +48,7 @@ export const qboBillsSettings = (locationId, autoBills) => call('qbo-bills', { a
 // D5 part 2 (5.12.142): the month end stock journal.
 export const qboStockPreview = (locationId, month) => call('qbo-bills', { action: 'stock_preview', locationId, month });
 export const qboStockSend = (locationId, month) => call('qbo-bills', { action: 'stock_send', locationId, month });
+// D4 (5.12.144): the sales tax report for filing (reads only).
+export const qboTaxReport = (locationId, from, to) => call('qbo-sales', { action: 'tax_report', locationId, from, to });
 
 export { methodLabel, accountsForRole, TRACK_LOCATIONS_STEPS } from '../../supabase/functions/_shared/qboPlan.js';

@@ -15,6 +15,8 @@
 //               journal number, Intuit's request id and the log row each guard it.
 //     history   the days sent (qbo_sync_log kind daily_je), and the site's auto settings
 //     settings  { autoDaily, startDate } a person switches the morning post on or off
+//     tax_report { from, to } D4 (5.12.144): the sales tax report for filing (_shared/salesTaxReport.js),
+//               each tax line by name, place and rate, and each day beside the entry sent. Reads only.
 //
 // Never posts: a day not ended; a site Not ready (setupGaps: currency, Location, any account);
 // a day on or before QuickBooks' close date (QuickBooks itself lets it through, test 11); a day
@@ -26,7 +28,9 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { secondStepRefusal } from '../_shared/second-step.ts';
 import { buildGroupedDay, makeGroupResolver } from '../_shared/accountingGroups.js';
-import { venueClock, venueCategories, venueSite, loadAccountingDay } from '../_shared/accountingData.ts';
+import { venueClock, venueCategories, venueSite, loadAccountingDay, salesRows, refundRows, venueTaxRates } from '../_shared/accountingData.ts';
+import { leaveOutDemo } from '../_shared/demoHistory.js';
+import { salesTaxReport, daysAgainstSent } from '../_shared/salesTaxReport.js';
 import { currentBusinessDay, businessDayWindow, addDays, isYmd } from '../_shared/businessDay.js';
 import { loadCardFees, cardFeesWait } from '../_shared/xeroCardFees.ts';
 import { setupGaps, resolverMapping, mayPostDate, closeDateOf, sandboxCurrencyNote, newMethods, previewTenders, tenderDefault, validAccountName } from '../_shared/qboPlan.js';
@@ -42,6 +46,7 @@ const sb = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { autoRefreshToken: 
 const platform = createClient(Deno.env.get('PLATFORM_SUPABASE_URL') ?? '', Deno.env.get('PLATFORM_SUPABASE_SERVICE_ROLE_KEY') ?? '', { auth: { autoRefreshToken: false, persistSession: false } });
 const KIND = 'daily_je';
 const LOCK_MS = 3 * 60 * 1000;
+const TAX_REPORT_MAX_DAYS = 92;
 
 async function requireAccess(req: Request, locationId: string): Promise<{ ok: true; userId: string | null; service: boolean } | { ok: false; res: Response }> {
   const token = (req.headers.get('Authorization') || '').replace('Bearer ', '').trim();
@@ -229,6 +234,28 @@ Deno.serve(async (req) => {
     if (action === 'history') {
       const { data } = await sb.from('qbo_sync_log').select('*').eq('location_id', locationId).eq('kind', KIND).order('ref_date', { ascending: false }).limit(60);
       return json({ ok: true, days: (data || []).map(rowView), autoDaily: !!link.auto_daily, startDate: link.start_date || null });
+    }
+
+    if (action === 'tax_report') {
+      const from = String(body.from || ''), to = String(body.to || '');
+      if (!isYmd(from) || !isYmd(to) || to < from) return json({ error: 'Choose the first and last day of the period.' }, 400);
+      const ymds: string[] = [];
+      for (let d = from; d <= to && ymds.length <= TAX_REPORT_MAX_DAYS; d = addDays(d, 1)) ymds.push(d);
+      if (ymds.length > TAX_REPORT_MAX_DAYS) return json({ error: `Choose ${TAX_REPORT_MAX_DAYS} days or fewer (a quarter). For a year, run each quarter.` }, 400);
+      const [venue, site] = await Promise.all([venueClock(platform, locationId), venueSite(platform, locationId).catch(() => ({ name: '' } as any))]);
+      const days = ymds.map((ymd) => ({ ymd, ...businessDayWindow(ymd, venue.timezone, venue.dayStart) }));
+      const window = { fromMs: days[0].fromMs, toMs: days[days.length - 1].toMs };
+      const fromIso = new Date(window.fromMs).toISOString(), toIso = new Date(window.toMs).toISOString();
+      const [sale, refund, taxRates, sent] = await Promise.all([
+        salesRows(sb, locationId, fromIso, toIso),
+        refundRows(sb, locationId, fromIso, toIso),
+        venueTaxRates(sb, locationId),
+        sb.from('qbo_sync_log').select('ref_date,status,qbo_id,detail').eq('location_id', locationId).eq('kind', KIND).gte('ref_date', from).lte('ref_date', to),
+      ]);
+      if (sent.error) throw new Error(`Could not read the days sent: ${sent.error.message}`);
+      const rep: any = salesTaxReport({ saleRows: leaveOutDemo(sale).rows, refundRows: leaveOutDemo(refund).rows, window, days, taxRates });
+      rep.daysSent = daysAgainstSent(rep.days, sent.data || []);
+      return json({ ok: true, from, to, siteName: site.name || '', currency: venue.currency, timezone: venue.timezone, report: rep });
     }
 
     if (action === 'settings') {
