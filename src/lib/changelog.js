@@ -1,5 +1,15 @@
 export const CHANGELOG = [
   {
+    v: '5.12.137',
+    date: '29 Nov 2026',
+    items: [
+      'QuickBooks Setup, step D1 of the US plan (Peter, 29 Nov: "go ahead build D1"): the accounts are now the US daily sales list: Sales (everything else), Service charges, Discounts, Comps, Sales tax owed, Tips owed to staff, Gift cards, Customer deposits, Cash over and short, Card fees, and the bank Adyen pays into (chosen, never made). Make the ServOS accounts makes all but the bank in one press.',
+      'Sales categories: choose an Income account for each menu category (Food Sales, Beer Sales...), with the last 14 days of sales beside each. A sub category follows its parent; anything left posts to Sales (everything else), so no sale is ever without an account.',
+      'Every payment that is not card, cash, gift card or deposit (DoorDash, Uber Eats, a house account) gets a clearing account of its own, so each partner\'s payout can be matched apart.',
+      'The site shows Not ready (nothing will post) while: its currency is not the QuickBooks company\'s (a GBP site on a USD company), another site shares the company and Track locations is off (QuickBooks will not let ServOS switch it on, so the steps are shown), or any line has no account. The QuickBooks close date is shown: ServOS will not post a day on or before it (the tests showed QuickBooks itself lets it through).',
+    ],
+  },
+  {
     v: '5.12.136',
     date: '29 Nov 2026',
     items: [
