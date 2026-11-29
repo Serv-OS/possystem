@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    v: '5.12.140',
+    date: '29 Nov 2026',
+    items: [
+      'QuickBooks Daily sales: a payment method new on a day (DoorDash, Uber Eats, a house account) no longer stops the day (Peter, 29 Nov: "there will be more than this for example door dash"). Check figures shows the account ServOS will make ("ServOS DoorDash Clearing (made when sent)"); Send finds or makes it in QuickBooks and adds it to Setup. A gift card or deposit with no account chosen still stops the day.',
+      'Setup no longer lists a payment method that never took money (Provo\'s Void checks, all 0.00).',
+      'Daily sales notes say QuickBooks, not Xero, and the "no VAT recorded" note is shown once, in the red box.',
+    ],
+  },
+  {
     v: '5.12.139',
     date: '29 Nov 2026',
     items: [

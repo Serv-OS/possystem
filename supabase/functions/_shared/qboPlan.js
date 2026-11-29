@@ -148,6 +148,8 @@ export const ACCOUNT_ROLES = [
     allow: ['Bank'], why: 'Your real bank account. Each Adyen payout lands here, equal to the bank line.' },
 ];
 
+import { MONEY_KINDS } from './accountingDay.js';
+
 const CLEARING = { type: 'Other Current Asset', sub: 'OtherCurrentAssets' };
 export const CARD_CLEARING = { key: 'cardClearing', name: 'ServOS Card Clearing', ...CLEARING };
 export const CASH_CLEARING = { key: 'cashClearing', name: 'ServOS Cash Clearing', ...CLEARING };
@@ -168,6 +170,35 @@ export function tenderDefault(method, kind) {
   return { key: `clear:${String(method).slice(0, 60)}`, name: `ServOS ${label} Clearing`, ...CLEARING };
 }
 export const TENDER_ALLOW = ['Bank', 'Other Current Asset', 'Other Current Liability'];
+
+/**
+ * 5.12.140 (Peter, 29 Nov: "there will be more than this for example door dash"): the payment
+ * methods that took money on this day and have no account yet. The day is never stopped for
+ * them: ServOS finds or makes each one's clearing account when it sends (tenderDefault), and
+ * Check figures shows the account it will make.
+ */
+export function newMethods(summary, mapping) {
+  const ten = mapping?.tenders || {};
+  const out = new Map();
+  for (const side of [summary?.sales, summary?.refunds]) {
+    for (const r of side?.byMethod || []) if (MONEY_KINDS.has(r.kind) && r.gross && !ten[r.method] && !out.has(r.method)) out.set(r.method, r.kind);
+  }
+  return [...out].map(([method, kind]) => ({ method, kind }));
+}
+
+/** Check figures: the new methods on stand in accounts ("new:<key>"), named "... (made when sent)". */
+export function previewTenders(mapping, missing) {
+  const tenders = { ...(mapping?.tenders || {}) };
+  const names = {};
+  for (const { method, kind } of missing || []) {
+    const d = tenderDefault(method, kind);
+    if (d.role) { if (mapping?.accounts?.[d.role]) tenders[method] = mapping.accounts[d.role]; continue; }   // no role account: the day says so
+    const id = `new:${d.key}`;
+    names[id] = `${d.name} (made when sent)`;
+    tenders[method] = id;
+  }
+  return { mapping: { ...(mapping || {}), tenders }, names };
+}
 export const CATEGORY_ALLOW = ['Income'];
 
 /** Every account ServOS may make for these payment kinds, by key, once each. */
