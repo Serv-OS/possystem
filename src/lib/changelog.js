@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    v: '5.12.146',
+    date: '29 Nov 2026',
+    items: [
+      'Stock, Suppliers (customer feedback): a new supplier saves again. It failed with "null value in column fee_waived_over_min". The fix is a database file Peter runs (20261222a); it also lets the "No delivery fee over the minimum" tick save.',
+      'Suppliers: "Account number" is now "Account number/name" on the Sites tab, the one site Suppliers screen, the Changes tab and the import. Some suppliers use a name (WINGFESTSELF). An import column called Account number/name or Account name is read too.',
+      'Workforce, Time off and availability, Availability: a Now, Week and Month picker. Week or Month shows every team member on each day of it on one screen, with the pattern in effect that week (a pattern filed for a later week shows from that week), approved leave as On leave, a request not decided yet as Asked off, and how many can work each day. Now is the weekly pattern editor, as before.',
+    ],
+  },
+  {
     v: '5.12.145',
     date: '29 Nov 2026',
     items: [

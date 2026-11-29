@@ -103,7 +103,7 @@ export default function SuppliersSplit({ siteId = null } = {}) {
             <div style={{ marginBottom: 14 }}><label style={lbl}>Name</label><input value={draft.name} onChange={e => upd('name', e.target.value)} style={field} /></div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
               <div><label style={lbl}>Contact name</label><input value={draft.contactName || ''} onChange={e => upd('contactName', e.target.value)} style={field} /></div>
-              <div><label style={lbl}>Account number</label><input value={draft.accountNumber || ''} onChange={e => upd('accountNumber', e.target.value)} style={field} /></div>
+              <div><label style={lbl}>Account number/name</label><input value={draft.accountNumber || ''} onChange={e => upd('accountNumber', e.target.value)} style={field} /></div>
               <div><label style={lbl}>Email</label><input value={draft.email || ''} onChange={e => upd('email', e.target.value)} style={field} placeholder={ph.supplierEmail} /></div>
               <div><label style={lbl}>Phone</label><input value={draft.phone || ''} onChange={e => upd('phone', e.target.value)} style={field} /></div>
               <div><label style={lbl}>Payment terms (days)</label><input type="number" min="0" value={draft.paymentTermsDays ?? ''} onChange={e => upd('paymentTermsDays', e.target.value)} style={field} /></div>
