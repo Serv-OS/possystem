@@ -307,6 +307,7 @@ export default function GiftCards() {
           { id: 'lookup', label: 'Look up' },
           { id: 'history', label: 'All cards' },
           { id: 'purchases', label: 'Online purchases' },
+          { id: 'balances', label: 'Balances for your accountant' },
           { id: 'branding', label: 'Branding' },
           { id: 'settings', label: 'Settings' },
         ].map(t => (
@@ -333,6 +334,7 @@ export default function GiftCards() {
       {tab === 'import' && <ImportPanel />}
       {tab === 'lookup' && <LookupPanel />}
       {tab === 'history' && <RecentCardsPanel businessName={locationRow?.company_name || locationRow?.name} brandConfig={brandConfig} />}
+      {tab === 'balances' && <BalancesPanel />}
       {tab === 'purchases' && <PurchasesPanel companyId={locationRow?.company_id} businessName={locationRow?.company_name || locationRow?.name} brandConfig={brandConfig} />}
       {tab === 'branding' && <BrandingPanel locationRow={locationRow} opsLocId={opsLocId} brandConfig={brandConfig} onConfigUpdate={setBrandConfig} />}
       {tab === 'settings' && <SettingsPanel brandConfig={brandConfig} companyId={locationRow?.company_id} onConfigUpdate={setBrandConfig} />}
@@ -1277,6 +1279,84 @@ function CodeCell({ code }) {
 }
 
 // ─── Online Purchases Panel ─────────────────────────────────────────────
+// 5.12.143 (QuickBooks D6): the gift card balances report for the accountant, from the gift card
+// ledger. Gift cards belong to the company: a card sold at one site can be spent at another, so it
+// shows the company's money owed and each site's sales and redemptions. Money totals only.
+const monthStart = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
+function BalancesPanel() {
+  const today = new Date();
+  const last = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+  const [from, setFrom] = useState(monthStart(last));
+  const [to, setTo] = useState(monthStart(today));
+  const [r, setR] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const run = async () => {
+    setBusy(true); setError(null); setR(null);
+    try { setR(await callGift('gift-list', { action: 'balances', from: new Date(`${from}T00:00:00`).toISOString(), to: new Date(`${to}T00:00:00`).toISOString() })); }
+    catch (e) { setError(e.message || 'Could not read the gift cards.'); } finally { setBusy(false); }
+  };
+  const s = r?.summary;
+  const money = (v) => fmtMoney(v, r?.currency);
+  const name = (id) => (id ? r?.siteNames?.[id] || 'Another site' : 'Back office / online');
+  const csv = async () => {
+    const { giftLedgerCsv } = await import('../../../supabase/functions/_shared/giftLedger.js');
+    const blob = new Blob([giftLedgerCsv(s, { siteName: name, currency: r?.currency || '' })], { type: 'text/csv' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `gift-card-balances-${from}-to-${to}.csv`; a.click();
+  };
+  const row = (label, v, strong) => (
+    <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderTop: '1px solid var(--bdr)', fontWeight: strong ? 800 : 500, color: 'var(--t1)', fontSize: 13.5 }}>
+      <span>{label}</span><span style={{ fontVariantNumeric: 'tabular-nums' }}>{money(v)}</span>
+    </div>
+  );
+  return (
+    <div style={S.card}>
+      <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--t1)', marginBottom: 4 }}>Gift card balances</div>
+      <div style={{ fontSize: 12.5, color: 'var(--t3)', marginBottom: 14, lineHeight: 1.5, maxWidth: 680 }}>
+        For your accountant: what the business owed on gift cards at the start and end of a period, and what was sold, loaded,
+        redeemed and voided, by site. Gift cards belong to the business, so a card sold at one site can be spent at another.
+      </div>
+      <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap', marginBottom: 14 }}>
+        <div><span style={S.label}>From</span><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} style={{ ...S.input, width: 160 }} /></div>
+        <div><span style={S.label}>Up to (not including)</span><input type="date" value={to} onChange={(e) => setTo(e.target.value)} style={{ ...S.input, width: 160 }} /></div>
+        <button style={{ ...S.btn, ...S.btnPrim }} disabled={busy || !from || !to} onClick={run}>{busy ? 'Reading...' : 'Show'}</button>
+        {s && <button style={{ ...S.btn, ...S.btnGhost }} onClick={csv}>Download for the accountant (CSV)</button>}
+      </div>
+      {error && <div style={S.errorBox}>{error}</div>}
+      {s && (
+        <>
+          <div style={{ maxWidth: 520 }}>
+            {row('Owed at the start', s.opening, true)}
+            {row('Sold', s.sold)}
+            {s.loaded ? row('Loaded onto cards', s.loaded) : null}
+            {row('Redeemed', -s.redeemed)}
+            {s.voided ? row('Voided', -s.voided) : null}
+            {s.other ? row('Other', s.other) : null}
+            {row('Owed at the end', s.closing, true)}
+          </div>
+          {s.sites.length > 0 && (
+            <table style={{ width: '100%', maxWidth: 680, borderCollapse: 'collapse', fontSize: 13, marginTop: 16 }}>
+              <thead><tr style={{ textAlign: 'left', color: 'var(--t3)', fontSize: 12 }}><th style={{ padding: 6 }}>Site</th><th style={{ padding: 6, textAlign: 'right' }}>Sold</th><th style={{ padding: 6, textAlign: 'right' }}>Loaded</th><th style={{ padding: 6, textAlign: 'right' }}>Redeemed</th><th style={{ padding: 6, textAlign: 'right' }}>Voided</th></tr></thead>
+              <tbody>{s.sites.map((x) => (
+                <tr key={x.locationId || 'none'} style={{ borderTop: '1px solid var(--bdr)' }}>
+                  <td style={{ padding: 6, color: 'var(--t1)' }}>{name(x.locationId)}</td>
+                  {[x.sold, x.loaded, x.redeemed, x.voided].map((v, i) => <td key={i} style={{ padding: 6, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{money(v)}</td>)}
+                </tr>
+              ))}</tbody>
+            </table>
+          )}
+          <div style={{ fontSize: 12.5, color: 'var(--t2)', marginTop: 14, lineHeight: 1.7 }}>
+            <div>Expired with money left: <b>{s.expired.count}</b> card{s.expired.count === 1 ? '' : 's'}, {money(s.expired.amount)}.</div>
+            <div>Not used for 12 months: <b>{s.dormant.count}</b> card{s.dormant.count === 1 ? '' : 's'}, {money(s.dormant.amount)}.</div>
+            <div style={{ color: 'var(--t3)' }}>Your accountant decides what happens to money left on old cards (each US state has its own rule). ServOS keeps it owed.</div>
+            {s.check && <div style={{ color: s.check.ok ? 'var(--grn)' : 'var(--red)', fontWeight: 700 }}>{s.check.ok ? 'Checked: the history of every card adds up to the cards\' balances today.' : `The card history (${money(s.check.ledger)}) does not match the cards' balances (${money(s.check.cards)}). Tell ServOS.`}</div>}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 function PurchasesPanel({ companyId, businessName, brandConfig }) {
   const [purchases, setPurchases] = useState([]);
   const [loading, setLoading] = useState(true);

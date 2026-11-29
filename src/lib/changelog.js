@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.143',
+    date: '29 Nov 2026',
+    items: [
+      'Gift cards, Balances for your accountant (QuickBooks plan step D6): for any period, what the business owed on gift cards at the start and the end, and what was sold, loaded, redeemed and voided, by site (a card sold at one site can be spent at another). Cards expired with money left and cards not used for 12 months are counted for the accountant to decide on. A period ending today checks the card history against the cards\' balances. Download for the accountant gives a CSV. Works the same for Xero and QuickBooks sites.',
+    ],
+  },
+  {
     v: '5.12.142',
     date: '29 Nov 2026',
     items: [
