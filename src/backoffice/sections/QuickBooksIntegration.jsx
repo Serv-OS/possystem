@@ -483,6 +483,7 @@ export default function QuickBooksIntegration() {
               {msg && <div style={S.banner(msg[0])}>{msg[1]}</div>}
               <div style={S.card}>
                 <div style={S.h2}>Still to do</div>
+                {opts.currencyNote && <div style={{ ...S.note, color: '#c27a12', marginBottom: 8 }}>{opts.currencyNote}</div>}
                 {opts.gaps?.length ? (
                   <ul style={{ margin: 0, paddingLeft: 18, color: 'var(--t2)', fontSize: 13, lineHeight: 1.7 }}>{opts.gaps.map((g) => <li key={g}>{g}</li>)}</ul>
                 ) : <div style={{ ...S.note, color: '#2f8f4e', fontWeight: 700 }}>Nothing. This site is set up: see Daily sales.</div>}

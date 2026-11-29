@@ -29,7 +29,7 @@ import { buildGroupedDay, makeGroupResolver } from '../_shared/accountingGroups.
 import { venueClock, venueCategories, venueSite, loadAccountingDay } from '../_shared/accountingData.ts';
 import { currentBusinessDay, businessDayWindow, addDays, isYmd } from '../_shared/businessDay.js';
 import { loadCardFees, cardFeesWait } from '../_shared/xeroCardFees.ts';
-import { setupGaps, resolverMapping, mayPostDate, closeDateOf } from '../_shared/qboPlan.js';
+import { setupGaps, resolverMapping, mayPostDate, closeDateOf, sandboxCurrencyNote } from '../_shared/qboPlan.js';
 import { planJournalDay, autoDay, shortHash, dayWords } from '../_shared/qboDailyPlan.js';
 import { accessFor, qboApi, qboQueryAll, companyFacts, QboError } from '../_shared/qbo.ts';
 
@@ -78,7 +78,7 @@ async function planDay(locationId: string, date: string, link: any, opts: { nowM
     venueSite(platform, locationId).catch(() => ({ name: '', platformId: null } as any)),
     sb.from('qbo_site_links').select('location_id', { count: 'exact', head: true }).eq('connection_id', link.connection_id).neq('location_id', locationId),
   ]);
-  const ctx = { siteCurrency: venue.found ? venue.currency : null, homeCurrency: conn.home_currency || facts.home_currency || null, sharedSites: shared || 0 };
+  const ctx = { siteCurrency: venue.found ? venue.currency : null, homeCurrency: conn.home_currency || facts.home_currency || null, sharedSites: shared || 0, sandbox: conn.environment === 'sandbox' };
   const gaps = setupGaps(link, [], facts.prefs, ctx);
   const closed = mayPostDate(date, facts.prefs);
   const today = currentBusinessDay(opts.nowMs, venue.timezone, venue.dayStart);
@@ -96,6 +96,8 @@ async function planDay(locationId: string, date: string, link: any, opts: { nowM
     wait = cardFeesWait(cardFees, { dayEndMs: loaded.day.toMs, nowMs: opts.nowMs, timezone: venue.timezone });
   }
   const plan = planJournalDay(grouped, { mapping, date, siteName: site.name || '', locationId, qboLocationId: link.qbo_location_id || null, cardFees });
+  const note = sandboxCurrencyNote(ctx);
+  if (note) plan.warnings.unshift({ code: 'sandbox_currency', message: note });
   return { conn, token, venue, facts, gaps, closed, ended, plan, wait, closeDate: closeDateOf(facts.prefs), today };
 }
 
