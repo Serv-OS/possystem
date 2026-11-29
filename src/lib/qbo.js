@@ -45,4 +45,8 @@ export const qboSendBill = (locationId, invoiceId) => call('qbo-bills', { action
 export const qboSendCredit = (locationId, noteId) => call('qbo-bills', { action: 'send_credit', locationId, noteId });
 export const qboBillsSettings = (locationId, autoBills) => call('qbo-bills', { action: 'settings', locationId, autoBills });
 
+// D5 part 2 (5.12.142): the month end stock journal.
+export const qboStockPreview = (locationId, month) => call('qbo-bills', { action: 'stock_preview', locationId, month });
+export const qboStockSend = (locationId, month) => call('qbo-bills', { action: 'stock_send', locationId, month });
+
 export { methodLabel, accountsForRole, TRACK_LOCATIONS_STEPS } from '../../supabase/functions/_shared/qboPlan.js';
