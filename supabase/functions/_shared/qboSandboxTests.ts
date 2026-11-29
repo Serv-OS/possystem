@@ -45,12 +45,20 @@ export async function runSandboxTests(conn: any, token: string, runId: string) {
   const rid = (s: string) => `t-${runId}-${s}`;
   const api = (path: string, init: any = {}) => qboApi(conn, token, path, init);
   const add = (r: Result) => { results.push(r); return r; };
-  // QuickBooks treats a "sparse" Preferences update as a full one (it tried to switch inventory
-  // tracking off, run 325779), so read the whole object, change one field, send it all back.
+  // Changing one company setting. A sparse update with only AccountingInfoPrefs was read as switching
+  // inventory tracking off (run 325779); the whole object back was refused as having unsupported
+  // properties (run 514256). So: sparse, with the accounting block and the products block as read,
+  // then, if refused, the whole object without its read only top level fields.
   const setAccountingPref = async (field: string, value: unknown) => {
     const p = (await api('/preferences'))?.Preferences;
-    const body = { ...p, AccountingInfoPrefs: { ...(p?.AccountingInfoPrefs || {}), [field]: value } };
-    return api('/preferences', { method: 'POST', body });
+    const acct = { ...(p?.AccountingInfoPrefs || {}), [field]: value };
+    try {
+      return await api('/preferences', { method: 'POST', body: { Id: p.Id, SyncToken: p.SyncToken, sparse: true, AccountingInfoPrefs: acct, ...(p?.ProductAndServicesPrefs ? { ProductAndServicesPrefs: p.ProductAndServicesPrefs } : {}) } });
+    } catch (first) {
+      const { domain: _d, sparse: _s, MetaData: _m, ...rest } = p || {};
+      try { return await api('/preferences', { method: 'POST', body: { ...rest, AccountingInfoPrefs: acct } }); }
+      catch (second) { throw new Error(`${(first as Error).message} / then: ${(second as Error).message}`); }
+    }
   };
   const fail = (n: string, title: string, e: unknown, extra = '') => add({
     n, title, pass: false, say: `${extra}${(e as Error)?.message || String(e)}`,
