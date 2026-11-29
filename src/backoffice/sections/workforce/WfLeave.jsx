@@ -15,7 +15,7 @@ import { proposeLeaveDays } from '../../../staff/leaveDays';
 // 5.12.51: US venues call it PTO (Workforce settings, Paid time off).
 import { activeRegionPack } from '../../../lib/regionPack';
 import { localeDateString, venueToday, dayText, workweekStartDow } from '../../../lib/venueDates';
-// 5.12.145 (customer feedback): pick a week or a month and see everyone's availability in it.
+// 5.12.146 (customer feedback): pick a week or a month and see everyone's availability in it.
 import { PERIOD_MODES, periodDays, shiftPeriod, availabilityOn, availableCount } from '../../../staff/availabilityPeriod';
 // 5.12.61: blocked periods (no holiday or PTO requests in a period) and versioned availability (a
 // staff app change applies from the next rota period). Same rules as the staff portal.
@@ -634,7 +634,7 @@ function AdjustBalanceModal({ person, ctx, pack, onClose, onDone }) {
 
 // ── Section: Availability ────────────────────────────────────────────────────
 function AvailSection({ staff, roles, avail, leave = [], startDow = 1, todayIso, onSave, options = [], onSaveOptions }) {
-  // 5.12.145: Now = the weekly pattern editor below; Week or Month = everyone by date (AvailPeriod).
+  // 5.12.146: Now = the weekly pattern editor below; Week or Month = everyone by date (AvailPeriod).
   const [mode, setMode] = useState('now');
   const [anchor, setAnchor] = useState(todayIso);
   // 5.12.61: the pattern in effect today per person; a change they filed for the next rota period
@@ -733,7 +733,7 @@ function AvailSection({ staff, roles, avail, leave = [], startDow = 1, todayIso,
   );
 }
 
-// ── Availability by week or month (5.12.145) ─────────────────────────────────
+// ── Availability by week or month (5.12.146) ─────────────────────────────────
 // Every team member against each date of the picked week or month, on one screen: the pattern in
 // effect that week (a pattern filed for a later week shows from that week on) and their leave.
 // Read only: the pattern is changed under Now.

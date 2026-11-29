@@ -33,7 +33,7 @@ const EDITS = [
   { moved: "from '../../reports/reportKit'", was: "from './reports/reportKit'", times: 1 },
   { moved: 'export default function SuppliersSplit({ siteId = null } = {}) {', was: 'export default function Suppliers() {', times: 1 },
   { moved: 'useState(siteId || getActiveLocationSync())', was: 'useState(getActiveLocationSync())', times: 1 },
-  // 5.12.145 (customer feedback): some suppliers give an account name, not a number (WINGFESTSELF)
+  // 5.12.146 (customer feedback): some suppliers give an account name, not a number (WINGFESTSELF)
   { moved: '>Account number/name</label>', was: '>Account number</label>', times: 1 },
 ];
 

@@ -24,7 +24,7 @@
 
 import { isNotInstalled } from '../../../supabase/functions/_shared/msmAccess.js';
 
-let state = { locationId: null, ids: new Set(), kept: new Map(), groups: new Set(), groupKept: new Map(), groupOptions: new Map(), menus: new Map() };
+let state = { locationId: null, ids: new Set(), kept: new Map(), groups: new Set(), groupKept: new Map(), groupOptions: new Map(), menus: new Map(), categories: new Set() };
 // What the last successful read said about the company being switched on: true, false, or null
 // (not known yet). A failed gate read only lets the sharing engine through when it is false.
 let knownOn = null;
@@ -35,7 +35,7 @@ const listeners = new Set();
  * groups: msmData.managedGroups(...) (Map venueGroupId -> { groupId, kept, optionIds }) or null
  * on:     true / false when known (msm_managed_at), else leave out
  */
-export function setMsmManaged(locationId, items, groups = null, on = undefined, menus = null) {
+export function setMsmManaged(locationId, items, groups = null, on = undefined, menus = null, categories = null) {
   state = {
     locationId: locationId || null,
     ids: new Set(items instanceof Map ? items.keys() : []),
@@ -45,6 +45,8 @@ export function setMsmManaged(locationId, items, groups = null, on = undefined, 
     groupOptions: new Map(groups instanceof Map ? [...groups.entries()].map(([k, v]) => [k, new Set(v?.optionIds || [])]) : []),
     // 5.12.130: the site menus the Multi site menu uses here (venue menu id -> { role, name }).
     menus: new Map(menus instanceof Map ? menus : []),
+    // 5.12.145: the site's categories the Multi site menu manages here (venue category ids).
+    categories: new Set(categories instanceof Set ? categories : []),
   };
   if (on === true || on === false) knownOn = on;
   for (const fn of listeners) { try { fn(state); } catch { /* a listener that throws changes nothing */ } }
@@ -62,6 +64,10 @@ export function isMsmManagedGroup(id) {
  */
 export function msmManagedMenuRole(id) {
   return (id && state.menus.get(id)?.role) || null;
+}
+/** 5.12.145: why a category the Multi site menu manages cannot be deleted at the site ('' when it can). */
+export function msmCategoryDeleteWords(id) {
+  return id && state.categories.has(id) ? 'The Multi site menu manages this category, so it cannot be deleted here. Remove it in the Multi site menu (Categories tab).' : '';
 }
 /** Why a managed menu cannot be deleted at the site, in words ('' when it can). */
 export function msmMenuDeleteWords(id) {
@@ -91,7 +97,7 @@ export async function loadMsmManaged(api, locationId, isLive = () => true) {
     api.managedPlaces ? api.managedPlaces(locationId) : Promise.resolve(null),
   ]);
   if (!isLive()) return;
-  setMsmManaged(locationId, items, groups, at && at.ok ? at.on : undefined, menus);
+  setMsmManaged(locationId, items, groups, at && at.ok ? at.on : undefined, menus instanceof Map ? menus : null, menus && menus.categories instanceof Set ? menus.categories : null);
 }
 
 // ── The target side gate ────────────────────────────────────────────────────

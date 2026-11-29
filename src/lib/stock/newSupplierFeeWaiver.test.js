@@ -1,6 +1,6 @@
 // src/lib/stock/newSupplierFeeWaiver.test.js
 //
-// 5.12.145 (customer feedback): saving a new supplier failed with "null value in column
+// 5.12.146 (customer feedback): saving a new supplier failed with "null value in column
 // fee_waived_over_min ... violates not-null constraint". stock_save_supplier makes a new supplier
 // from a blank row, and 20261027a added a not null column it never named. The app cannot send it:
 // stock_co__allowed('supplier') refused the field. 20261222a patches both functions on Ops from

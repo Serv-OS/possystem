@@ -1,6 +1,6 @@
 // src/staff/availabilityPeriod.js
 //
-// 5.12.145 (customer feedback, 29 Nov 2026): "pick a week or a month and see availability for all
+// 5.12.146 (customer feedback, 29 Nov 2026): "pick a week or a month and see availability for all
 // team members in it, on one screen". Workforce › Time off & availability › Availability has a
 // period picker: Now (the weekly pattern editor, as before), Week or Month. A week or month shows
 // every team member against each date of it:
