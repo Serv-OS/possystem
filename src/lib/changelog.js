@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.136',
+    date: '29 Nov 2026',
+    items: [
+      'QuickBooks Tests: a second way to switch on Track locations and set a close date in the test company (the whole settings block was refused on the second run, 29 Nov). If QuickBooks still refuses, the test says so and you switch it on in QuickBooks yourself.',
+    ],
+  },
+  {
     v: '5.12.135',
     date: '29 Nov 2026',
     items: [
