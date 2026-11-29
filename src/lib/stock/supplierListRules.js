@@ -409,7 +409,7 @@ export function onTopPlan(loaded, mine, theirs, currency = null) {
 export const SUPPLIER_FIELD_WORDS = Object.freeze({
   name: 'Name', contact_name: 'Contact', phone: 'Phone', email: 'Order email', payment_terms_days: 'Payment terms (days)',
   notes: 'Comments', accepts_price_changes: 'Accept price changes', min_order_value: 'Minimum order', max_order_value: 'Maximum order',
-  delivery_fee: 'Delivery fee', order_method: 'How orders reach them', account_number: 'Account number', cc_emails: 'CC emails',
+  delivery_fee: 'Delivery fee', order_method: 'How orders reach them', account_number: 'Account number/name', cc_emails: 'CC emails',
   approval_limit: 'Approval over', can_order: 'Can order', order_rules: 'Order rules', delivery_days: 'Delivery days',
   cutoff_time: 'Cut off', archived_at: 'Archived', local_location_id: 'Local site', pack_price: 'Company price',
   price_here: 'Price here', off_here: 'On', paused: 'Paused', agreed_until: 'Agreed until', allowed_diff_pct: 'Allowed difference %',
@@ -423,7 +423,7 @@ const humanField = (field) => {
   return words ? words.charAt(0).toUpperCase() + words.slice(1) : 'A change';
 };
 
-/** The What cell: 'Account number at Leeds', 'Name'. */
+/** The What cell: 'Account number/name at Leeds', 'Name'. */
 export function changeWhat(row, siteName = (id) => id) {
   const what = humanField(row?.field);
   return row?.location_id ? `${what} at ${siteName(row.location_id)}` : what;

@@ -33,6 +33,8 @@ const EDITS = [
   { moved: "from '../../reports/reportKit'", was: "from './reports/reportKit'", times: 1 },
   { moved: 'export default function SuppliersSplit({ siteId = null } = {}) {', was: 'export default function Suppliers() {', times: 1 },
   { moved: 'useState(siteId || getActiveLocationSync())', was: 'useState(getActiveLocationSync())', times: 1 },
+  // 5.12.145 (customer feedback): some suppliers give an account name, not a number (WINGFESTSELF)
+  { moved: '>Account number/name</label>', was: '>Account number</label>', times: 1 },
 ];
 
 test('SuppliersSplit is main\'s Suppliers.jsx byte for byte, apart from the allowed edits', () => {
@@ -49,7 +51,7 @@ test('SuppliersSplit keeps every one site field, word and save of today', () => 
   const s = read(SPLIT);
   // the form fields and the words a one site owner sees today
   for (const words of ['title="Suppliers"', 'Search suppliers…', 'No suppliers yet. Press + to add one.', 'Select a supplier, or press + to add one.',
-    'Contact name', 'Account number', 'Payment terms (days)', 'Min order value', 'Cut-off time', 'Delivery days', 'Notes',
+    'Contact name', 'Account number/name', 'Payment terms (days)', 'Min order value', 'Cut-off time', 'Delivery days', 'Notes',
     "'Save changes' : 'Create supplier'", 'Archive']) {
     assert.ok(s.includes(words), words);
   }
