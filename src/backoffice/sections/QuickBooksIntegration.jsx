@@ -18,7 +18,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { tabVenue } from '../../store';
-import { qboStatus, qboOAuthStart, qboLinkCompany, qboDisconnect, qboOptions, qboSaveSetup, qboMakeAccounts, qboMakeLocation, qboRunTests, qboLastTests, qboDayPreview, qboDayPost, qboDayHistory, qboDaySettings, qboBillsList, qboSendBill, qboSendCredit, qboBillsSettings, methodLabel, accountsForRole, TRACK_LOCATIONS_STEPS } from '../../lib/qbo';
+import { qboStatus, qboOAuthStart, qboLinkCompany, qboDisconnect, qboOptions, qboSaveSetup, qboMakeAccounts, qboMakeLocation, qboRunTests, qboLastTests, qboDayPreview, qboDayPost, qboDayHistory, qboDaySettings, qboBillsList, qboSendBill, qboSendCredit, qboBillsSettings, qboStockPreview, qboStockSend, methodLabel, accountsForRole, TRACK_LOCATIONS_STEPS } from '../../lib/qbo';
 
 const S = {
   h1: { fontSize: 22, fontWeight: 800, color: 'var(--t1)', margin: 0, letterSpacing: '-.01em' },
@@ -261,7 +261,7 @@ function SupplierBillsSetup({ opts, mapping, setBill, setStockCat }) {
         <AccountSelect value={mapping.bills?.purchases} onChange={(id) => setBill('purchases', id)} accounts={opts.accounts} allow={cost} suggestName="ServOS Purchases" />
       </div>
       <div style={S.row}>
-        <div><div style={S.label}>Stock on hand</div><div style={{ fontSize: 11.5, color: 'var(--t3)' }}>For the month end stock count (next update).</div></div>
+        <div><div style={S.label}>Stock on hand</div><div style={{ fontSize: 11.5, color: 'var(--t3)' }}>For the month end stock journal (Bills tab).</div></div>
         <AccountSelect value={mapping.bills?.inventory} onChange={(id) => setBill('inventory', id)} accounts={opts.accounts} allow={['Other Current Asset']} suggestName="ServOS Stock on Hand" />
       </div>
       {(opts.stockCategories || []).map((c) => (
@@ -272,6 +272,52 @@ function SupplierBillsSetup({ opts, mapping, setBill, setStockCat }) {
       ))}
       {!(opts.stockCategories || []).length && <div style={S.note}>This company has no stock categories yet (Purchasing), so every line goes to Purchases.</div>}
     </>
+  );
+}
+
+// D5 part 2: the month end stock journal, the Xero way: a LOCKED month's stock movement between
+// Stock on hand and Purchases, one entry per site per month.
+const lastMonth = () => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+function MonthEndStock({ locId, company }) {
+  const [month, setMonth] = useState(lastMonth());
+  const [v, setV] = useState(null);
+  const [busy, setBusy] = useState('');
+  const [msg, setMsg] = useState(null);
+  const check = async () => {
+    setBusy('check'); setMsg(null); setV(null);
+    try { setV(await qboStockPreview(locId, month)); } catch (e) { setMsg([false, e.message || 'Could not read the month.']); } finally { setBusy(''); }
+  };
+  const send = async () => {
+    if (!window.confirm(`Post the ${v.words} stock journal to ${company || 'QuickBooks'}? QuickBooks has no draft journals, so it is posted straight away.`)) return;
+    setBusy('send'); setMsg(null);
+    try {
+      const r = await qboStockSend(locId, month);
+      setMsg([true, r.already ? `${v.words} is already in QuickBooks with this movement.` : `${r.changed ? 'Changed' : 'Posted'}: the ${v.words} stock journal is in ${company || 'QuickBooks'}.`]);
+      setV(await qboStockPreview(locId, month));
+    } catch (e) { setMsg([false, `${e.message || 'Not sent.'}${e.tid ? ` (Intuit reference ${e.tid})` : ''}`]); } finally { setBusy(''); }
+  };
+  const m2 = (n) => Number(n || 0).toFixed(2);
+  return (
+    <div style={{ ...S.card, maxWidth: 820 }}>
+      <div style={S.h2}>Month end stock</div>
+      <div style={{ ...S.note, marginBottom: 10 }}>
+        From a month locked in Inventory, Counts: the change in stock value goes between Stock on hand and Purchases, as the Xero closing stock journal.
+        A rise in stock lowers food cost; a fall raises it.
+      </div>
+      {msg && <div style={S.banner(msg[0])}>{msg[1]}</div>}
+      <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+        <input type="month" value={month} onChange={(e) => { setMonth(e.target.value); setV(null); }} style={{ ...S.sel, width: 170 }} />
+        <button style={S.acc} disabled={!!busy || !month} onClick={check}>{busy === 'check' ? 'Reading the month...' : 'Check figures'}</button>
+        {v && !v.blocked?.length && <button style={S.btn} disabled={!!busy} onClick={send}>{busy === 'send' ? 'Sending...' : v.sent ? 'Send again' : 'Send to QuickBooks'}</button>}
+      </div>
+      {v && (
+        <div style={{ marginTop: 12, fontSize: 13, color: 'var(--t2)', lineHeight: 1.7 }}>
+          <div><b>{v.words}</b>: {v.locked ? 'locked' : 'not locked'}. Opening stock {m2(v.opening)}, closing stock {m2(v.closing)}, movement <b>{m2(v.movement)}</b>.</div>
+          {v.sent && <div>In QuickBooks since {fmtDate(v.sent.at)} (movement {m2(v.sent.movement)}).</div>}
+          {v.blocked?.length > 0 && <div style={{ color: '#c33', fontWeight: 700 }}>{v.blocked.join(' ')}</div>}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -315,6 +361,7 @@ function SupplierBills({ locId, company, onSetup }) {
           ? <><span style={S.pill('rgba(46,143,78,.14)', '#2f8f4e')}>On since {fmtDate(data.autoBillsSince)}</span> <button style={{ ...S.ghost, marginLeft: 8 }} disabled={!!busy} onClick={() => auto(false)}>Switch off</button></>
           : <button style={S.acc} disabled={!!busy || !!data?.gaps?.length} onClick={() => auto(true)}>{busy === 'auto' ? 'Saving...' : 'Switch on'}</button>}
       </div>
+      <MonthEndStock locId={locId} company={company} />
       <div style={{ ...S.card, maxWidth: 820 }}>
         <div style={S.h2}>Supplier invoices and credit notes (last 120 days)</div>
         {!data && <div style={S.note}>Reading...</div>}

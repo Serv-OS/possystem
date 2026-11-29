@@ -135,3 +135,49 @@ export function sameNumberVerdict(found, memoStart) {
   if (!found) return 'none';
   return String(found.PrivateNote || '').startsWith(memoStart) ? 'ours' : 'theirs';
 }
+
+// ── D5 part 2 (5.12.142): the month end stock journal, the Xero way ───────────────────────────
+// One journal entry per site per LOCKED month (Inventory, Counts: the month's snapshot), as the
+// Xero closing stock journal: the stock movement (closing stock less opening stock) between Stock
+// on hand and Purchases. A rise in stock is a debit on Stock on hand and a credit on Purchases (less
+// food cost); a fall the other way. QuickBooks has no draft journal, so it is posted when a person
+// presses Send; Send again changes it in place.
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export function monthWindow(ym) {
+  const m = /^(\d{4})-(\d{2})$/.exec(String(ym || ''));
+  if (!m) return null;
+  const y = Number(m[1]), mo = Number(m[2]);
+  if (mo < 1 || mo > 12) return null;
+  const from = `${m[1]}-${m[2]}-01`;
+  const to = new Date(Date.UTC(y, mo, 0)).toISOString().slice(0, 10);
+  return { from, to, words: `${MONTHS[mo - 1]} ${y}` };
+}
+export const stockNumber = (ym, locationHash) => `SOS-S-${String(ym).replace('-', '')}-${String(locationHash).slice(0, 6).toUpperCase()}`;
+
+export function planStockJournal({ site = null, ym, mapping = {}, qboLocationId = null, siteName = '', locationHash = '' }) {
+  const blocked = [];
+  const w = monthWindow(ym);
+  if (!w) return { blocked: ['Choose a month.'], payload: null };
+  const stock = mapping?.bills?.inventory || null, cost = mapping?.bills?.purchases || null;
+  if (!stock) blocked.push('Choose the Stock on hand account in Setup, Supplier bills.');
+  if (!cost) blocked.push('Choose the Purchases account in Setup, Supplier bills.');
+  if (stock && cost && String(stock) === String(cost)) blocked.push('Stock on hand and Purchases must be different accounts.');
+  if (!site) blocked.push(`No stock figures for ${w.words} at this site.`);
+  else if (site.locked !== true) blocked.push(`${w.words} is not locked at this site. Lock it in Inventory, Counts first, so the figures cannot change after they are sent.`);
+  const opening = cents(site?.opening_value), closing = cents(site?.closing_value);
+  const movement = Number.isFinite(Number(site?.movement)) && site?.movement != null ? cents(site.movement) : closing - opening;
+  if (site?.locked === true && movement === 0) blocked.push('No change in stock this month: nothing to send.');
+  const memo = `ServOS closing stock, ${String(siteName || 'site').slice(0, 80)}, ${w.words}`;
+  const desc = `Stock movement ${w.words}: closing ${money(closing / 100).toFixed(2)}, opening ${money(opening / 100).toFixed(2)}`;
+  const dep = qboLocationId ? { DepartmentRef: { value: String(qboLocationId) } } : {};
+  const amt = money(Math.abs(movement) / 100);
+  const up = movement > 0;
+  const payload = movement === 0 ? null : {
+    TxnDate: w.to, DocNumber: stockNumber(ym, locationHash), PrivateNote: memo,
+    Line: [
+      { Amount: amt, DetailType: 'JournalEntryLineDetail', Description: desc, JournalEntryLineDetail: { PostingType: up ? 'Debit' : 'Credit', AccountRef: { value: String(stock || '') }, ...dep } },
+      { Amount: amt, DetailType: 'JournalEntryLineDetail', Description: desc, JournalEntryLineDetail: { PostingType: up ? 'Credit' : 'Debit', AccountRef: { value: String(cost || '') }, ...dep } },
+    ],
+  };
+  return { blocked, payload, window: w, opening: opening / 100, closing: closing / 100, movement: movement / 100, memo };
+}

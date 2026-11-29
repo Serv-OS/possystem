@@ -1,7 +1,7 @@
 // D5 (5.12.141): supplier bills and credits to QuickBooks.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { planBill, planVendorCredit, billGaps, docNumberFor, billMemo, vendorName, sameNumberVerdict } from '../../../supabase/functions/_shared/qboBillPlan.js';
+import { planBill, planVendorCredit, billGaps, docNumberFor, billMemo, vendorName, sameNumberVerdict, planStockJournal, monthWindow } from '../../../supabase/functions/_shared/qboBillPlan.js';
 
 const MAP = { bills: { purchases: '90', categories: { catFood: '91', catBeer: '92' } } };
 const INV = { id: 'aaaaaaaa-1111-2222-3333-444444444444', status: 'POSTED', invoice_number: 'INV-1001', invoice_date: '2026-10-01', subtotal: 100, tax: 8.25, total: 108.25 };
@@ -62,4 +62,20 @@ test('a supplier credit: net and tax on Purchases, total = the note', () => {
   assert.deepEqual(p.payload.Line.map((l) => l.Amount), [20, 1.65]);
   assert.match(p.payload.Line[0].Description, /Credit note CN-9, short delivery, against invoice INV-1001/);
   assert.ok(planVendorCredit({ note: { amount: 5, tax: 6 }, mapping: MAP }).blocked.some((b) => /tax is more/.test(b)));
+});
+
+test('month end stock (the Xero way): the movement between Stock on hand and Purchases, a locked month only', () => {
+  const M = { bills: { purchases: '90', inventory: '95' } };
+  assert.deepEqual(monthWindow('2026-02'), { from: '2026-02-01', to: '2026-02-28', words: 'Feb 2026' });
+  const up = planStockJournal({ site: { locked: true, opening_value: 1000, closing_value: 1250.5, movement: 250.5 }, ym: '2026-10', mapping: M, qboLocationId: '7', siteName: 'Provo', locationHash: 'abcdef12' });
+  assert.deepEqual(up.blocked, []);
+  assert.equal(up.payload.TxnDate, '2026-10-31');
+  assert.equal(up.payload.DocNumber, 'SOS-S-202610-ABCDEF');
+  assert.deepEqual(up.payload.Line.map((l) => [l.JournalEntryLineDetail.PostingType, l.JournalEntryLineDetail.AccountRef.value, l.Amount]), [['Debit', '95', 250.5], ['Credit', '90', 250.5]]);
+  const down = planStockJournal({ site: { locked: true, opening_value: 900, closing_value: 800 }, ym: '2026-11', mapping: M });
+  assert.deepEqual(down.payload.Line.map((l) => l.JournalEntryLineDetail.PostingType), ['Credit', 'Debit'], 'stock fell: credit Stock on hand');
+  assert.equal(down.movement, -100);
+  assert.ok(planStockJournal({ site: { locked: false, opening_value: 1, closing_value: 2 }, ym: '2026-10', mapping: M }).blocked.some((b) => /not locked/.test(b)));
+  assert.ok(planStockJournal({ site: { locked: true, opening_value: 5, closing_value: 5 }, ym: '2026-10', mapping: M }).blocked.some((b) => /No change in stock/.test(b)));
+  assert.ok(planStockJournal({ site: { locked: true, opening_value: 1, closing_value: 2 }, ym: '2026-10', mapping: { bills: { purchases: '90' } } }).blocked.some((b) => /Stock on hand account/.test(b)));
 });
