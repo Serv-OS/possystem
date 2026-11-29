@@ -12,13 +12,17 @@
 //               Send to QuickBooks / Send again, the days sent, and the morning post switch
 //   Bills       5.12.141 (D5): posted supplier invoices as Bills, credit notes as Vendor Credits;
 //               Setup has a Purchases account and a cost account per company stock category
+//   Sales tax   5.12.144 (D4): the sales tax report for filing: each tax line by name, place and
+//               rate (taxable sales, tax, refunds, what it did not cover), each day beside the
+//               journal entry sent, and a CSV for the accountant. Reads only.
 //   Tests       5.12.134, TEST companies only: posts the US model's test records (daily journal,
 //               payout deposit, fees, bills, stock count...) and shows what passed
 // Nothing posts to a live company yet: sales are slice 2. Tokens never reach the browser.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { tabVenue } from '../../store';
-import { qboStatus, qboOAuthStart, qboLinkCompany, qboDisconnect, qboOptions, qboSaveSetup, qboMakeAccounts, qboMakeLocation, qboRunTests, qboLastTests, qboDayPreview, qboDayPost, qboDayHistory, qboDaySettings, qboBillsList, qboSendBill, qboSendCredit, qboBillsSettings, qboStockPreview, qboStockSend, methodLabel, accountsForRole, TRACK_LOCATIONS_STEPS } from '../../lib/qbo';
+import { salesTaxCsv } from '../../../supabase/functions/_shared/salesTaxReport.js';
+import { qboStatus, qboOAuthStart, qboLinkCompany, qboDisconnect, qboOptions, qboSaveSetup, qboMakeAccounts, qboMakeLocation, qboRunTests, qboLastTests, qboDayPreview, qboDayPost, qboDayHistory, qboDaySettings, qboBillsList, qboSendBill, qboSendCredit, qboBillsSettings, qboStockPreview, qboStockSend, qboTaxReport, methodLabel, accountsForRole, TRACK_LOCATIONS_STEPS } from '../../lib/qbo';
 
 const S = {
   h1: { fontSize: 22, fontWeight: 800, color: 'var(--t1)', margin: 0, letterSpacing: '-.01em' },
@@ -321,6 +325,122 @@ function MonthEndStock({ locId, company }) {
   );
 }
 
+// D4 (5.12.144): the sales tax report for filing, for a month or a quarter.
+const ymdOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function lastPeriod(kind) {
+  const now = new Date();
+  if (kind === 'quarter') {
+    const q = Math.floor(now.getMonth() / 3);
+    const start = new Date(now.getFullYear(), q * 3 - 3, 1);
+    return [ymdOf(start), ymdOf(new Date(start.getFullYear(), start.getMonth() + 3, 0))];
+  }
+  const start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  return [ymdOf(start), ymdOf(new Date(start.getFullYear(), start.getMonth() + 1, 0))];
+}
+const DAY_STATE = { same: ['Same', '#2f8f4e'], different: ['Different: press Send again on Daily sales', '#c33'], not_sent: ['Not sent', 'var(--amber)'], nothing: ['No sales', 'var(--t4)'] };
+function SalesTax({ locId }) {
+  const [[from, to], setRange] = useState(lastPeriod('month'));
+  const [v, setV] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const run = async () => {
+    setBusy(true); setErr(''); setV(null);
+    try { setV(await qboTaxReport(locId, from, to)); } catch (e) { setErr(e.message || 'Could not read the period.'); } finally { setBusy(false); }
+  };
+  const pick = (r) => { setRange(r); setV(null); };
+  const m2 = (n) => (Number(n || 0) / 100).toFixed(2);
+  const rate = (l) => (l.rate == null ? 'per unit' : `${l.rate}%`);
+  const rep = v?.report;
+  const csv = () => {
+    const blob = new Blob([salesTaxCsv(rep, { siteName: v.siteName, from: v.from, to: v.to, currency: v.currency })], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `sales-tax-${(v.siteName || 'site').replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-${v.from}-to-${v.to}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
+  const th = { textAlign: 'right', padding: '6px 8px', fontSize: 12, color: 'var(--t3)', fontWeight: 800, borderBottom: '1px solid var(--bdr)' };
+  const td = { textAlign: 'right', padding: '6px 8px', fontSize: 13, color: 'var(--t1)', borderBottom: '1px solid var(--bdr)' };
+  const daysOff = rep ? rep.daysSent.filter((d) => d.state === 'different' || d.state === 'not_sent') : [];
+  return (
+    <div style={{ ...S.card, maxWidth: 980 }}>
+      <div style={S.h2}>Sales tax for filing</div>
+      <div style={{ ...S.note, marginBottom: 10 }}>
+        Each tax the POS charged at this site, by its name, place and rate: the taxable sales, the tax, and the refunds, for the period you file.
+        The tax owed is the same figure as the sales tax lines of the daily entries sent to QuickBooks.
+      </div>
+      <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+        <button style={S.ghost} disabled={busy} onClick={() => pick(lastPeriod('month'))}>Last month</button>
+        <button style={S.ghost} disabled={busy} onClick={() => pick(lastPeriod('quarter'))}>Last quarter</button>
+        <input type="date" value={from} onChange={(e) => pick([e.target.value, to])} style={{ ...S.sel, width: 160 }} />
+        <span style={S.note}>to</span>
+        <input type="date" value={to} onChange={(e) => pick([from, e.target.value])} style={{ ...S.sel, width: 160 }} />
+        <button style={S.acc} disabled={busy || !from || !to} onClick={run}>{busy ? 'Reading the period...' : 'Show'}</button>
+        {rep && <button style={S.ghost} onClick={csv}>Download for the accountant (CSV)</button>}
+      </div>
+      {err && <div style={{ ...S.banner(false), marginTop: 12 }}>{err}</div>}
+      {rep && (
+        <div style={{ marginTop: 14 }}>
+          {rep.notRecorded.length > 0 && <div style={{ color: '#c33', fontWeight: 700, fontSize: 13, marginBottom: 6 }}>{rep.notRecorded.length === 1 ? '1 sale has' : `${rep.notRecorded.length} sales have`} no tax recorded: {rep.notRecorded.slice(0, 12).join(', ')}{rep.notRecorded.length > 12 ? ' and more' : ''}. Their tax is read from the check total; fix them before you file.</div>}
+          {rep.unsavedCount > 0 && <div style={{ color: 'var(--amber)', fontSize: 13, marginBottom: 6 }}>{rep.unsavedCount === 1 ? '1 sale' : `${rep.unsavedCount} sales`} charged tax but saved no tax lines (an older POS). Their tax is shown on its own line.</div>}
+          {!rep.check.ok && <div style={{ color: '#c33', fontWeight: 700, fontSize: 13, marginBottom: 6 }}>The tax lines ({m2(rep.check.lines)}) do not add up to the tax booked ({m2(rep.check.booked)}). Tell ServOS support before you file.</div>}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10, margin: '6px 0 14px' }}>
+            {[['Sales after discounts, before tax', rep.totals.sales], ['Sales with no tax', rep.totals.noTax], ['Tax charged', rep.sales.tax], ['Tax refunded', rep.refunds.tax], ['Tax owed', rep.totals.tax]].map(([k, n]) => (
+              <div key={k} style={{ border: '1px solid var(--bdr)', borderRadius: 10, padding: '10px 12px' }}>
+                <div style={{ fontSize: 12, color: 'var(--t3)', fontWeight: 700 }}>{k}</div>
+                <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--t1)' }}>{m2(n)}</div>
+              </div>
+            ))}
+          </div>
+          {rep.lines.length === 0
+            ? <div style={S.note}>No tax was charged in this period.</div>
+            : (
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ borderCollapse: 'collapse', width: '100%' }}>
+                  <thead><tr>
+                    <th style={{ ...th, textAlign: 'left' }}>Tax</th><th style={{ ...th, textAlign: 'left' }}>Place</th><th style={th}>Rate</th>
+                    <th style={th}>Taxable sales</th><th style={th}>Tax charged</th><th style={th}>Refunds taxable</th><th style={th}>Tax refunded</th>
+                    <th style={th}>Net taxable</th><th style={th}>Net tax</th><th style={th}>Sales it did not cover</th>
+                  </tr></thead>
+                  <tbody>
+                    {rep.lines.map((l) => (
+                      <tr key={l.key}>
+                        <td style={{ ...td, textAlign: 'left', fontWeight: 700 }}>{l.name}</td><td style={{ ...td, textAlign: 'left' }}>{l.place || ''}</td><td style={td}>{rate(l)}</td>
+                        <td style={td}>{m2(l.taxable)}</td><td style={td}>{m2(l.tax)}</td><td style={td}>{m2(l.refundTaxable)}</td><td style={td}>{m2(l.refundTax)}</td>
+                        <td style={{ ...td, fontWeight: 800 }}>{m2(l.netTaxable)}</td><td style={{ ...td, fontWeight: 800 }}>{m2(l.netTax)}</td><td style={td}>{m2(l.notTaxed)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          <div style={{ ...S.note, marginTop: 8 }}>
+            Sales it did not cover = the period's sales less that tax's net taxable sales (what a return calls exempt or non taxable for that tax). Refunds come off on the day they were made.
+          </div>
+          <div style={{ ...S.h2, marginTop: 18 }}>Each day beside QuickBooks</div>
+          <div style={{ ...S.note, marginBottom: 6 }}>
+            {daysOff.length ? `${daysOff.length === 1 ? '1 day is' : `${daysOff.length} days are`} not in QuickBooks with these figures. Send them from the Daily sales tab before you file, so QuickBooks' Sales Tax Payable matches this report.` : 'Every day with sales is in QuickBooks with the same tax.'}
+          </div>
+          <div style={{ maxHeight: 320, overflowY: 'auto', border: '1px solid var(--bdr)', borderRadius: 10 }}>
+            <table style={{ borderCollapse: 'collapse', width: '100%' }}>
+              <thead><tr><th style={{ ...th, textAlign: 'left' }}>Day</th><th style={th}>Sales</th><th style={th}>Tax</th><th style={th}>In QuickBooks</th><th style={{ ...th, textAlign: 'left' }}>State</th></tr></thead>
+              <tbody>
+                {rep.daysSent.map((d) => (
+                  <tr key={d.ymd}>
+                    <td style={{ ...td, textAlign: 'left' }}>{fmtDate(`${d.ymd}T12:00:00`)}</td><td style={td}>{m2(d.sales)}</td><td style={td}>{m2(d.tax)}</td>
+                    <td style={td}>{d.sent == null ? '' : m2(d.sent)}</td>
+                    <td style={{ ...td, textAlign: 'left', color: DAY_STATE[d.state][1], fontWeight: 700 }}>{DAY_STATE[d.state][0]}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // D5: the Bills tab: posted supplier invoices and credit notes of the last 120 days, and their state in QuickBooks.
 const BILL_STATE = { ok: ['In QuickBooks', 'rgba(46,143,78,.14)', '#2f8f4e'], error: ['Failed', 'rgba(200,60,60,.14)', '#c33'], sending: ['Sending', 'rgba(90,120,220,.14)', '#4a63c9'] };
 function SupplierBills({ locId, company, onSetup }) {
@@ -542,6 +662,7 @@ export default function QuickBooksIntegration() {
           <button style={S.tab(tab === 'setup')} onClick={() => setTab('setup')}>Setup</button>
           <button style={S.tab(tab === 'daily')} onClick={() => setTab('daily')}>Daily sales</button>
           <button style={S.tab(tab === 'bills')} onClick={() => setTab('bills')}>Bills</button>
+          <button style={S.tab(tab === 'tax')} onClick={() => setTab('tax')}>Sales tax</button>
           {c.sandbox && <button style={S.tab(tab === 'tests')} onClick={() => setTab('tests')}>Tests</button>}
         </div>
       )}
@@ -708,6 +829,7 @@ export default function QuickBooksIntegration() {
       )}
       {c && tab === 'daily' && <DailySales locId={locId} company={c.companyName} />}
       {c && tab === 'bills' && <SupplierBills locId={locId} company={c.companyName} onSetup={() => setTab('setup')} />}
+      {c && tab === 'tax' && <SalesTax locId={locId} />}
       {c && c.sandbox && tab === 'tests' && (
         <div style={{ ...S.card, maxWidth: 820 }}>
           <div style={S.h2}>Prove the US model on this test company</div>
