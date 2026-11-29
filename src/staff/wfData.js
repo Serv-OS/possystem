@@ -14,6 +14,7 @@
 // Mock/local-dev (isMock, no Supabase) falls back to localStorage per table so
 // every flow is testable without a backend. Production always hits Supabase.
 
+import { cleanReason, missingReasonColumn } from './timesheetHistory.js';
 import { supabase, isMock } from '../lib/supabase';
 import { aiRequestInit } from '../lib/aiRequest';
 import { toE164 as regionToE164, venueMoney, activeCountry, docFilePrefix } from '../lib/regionPack';
@@ -786,12 +787,37 @@ export async function saveTimesheet(ts, locationId, orgId) {
   };
   // 5.12.49: written only when a US editor set it (cashTipsSet), so no other save ever names the column.
   if (ts.cashTipsSet === true) row.declared_cash_tips = ts.declaredCashTips ?? null;
+  // 5.12.147: the reason for a change goes into the timesheet history (SQL 20261223a).
+  const reason = cleanReason(ts.editReason);
+  if (reason) row.edit_reason = reason;
   const real = ts.id && !String(ts.id).startsWith('tmp-') && !String(ts.id).startsWith('wf-');
   if (real) row.id = ts.id;
-  const q = real ? supabase.from('wf_timesheets').upsert(row, { onConflict: 'id' }) : supabase.from('wf_timesheets').insert(row);
-  const { data, error } = await q.select().single();
+  const run = (r) => {
+    const q = real ? supabase.from('wf_timesheets').upsert(r, { onConflict: 'id' }) : supabase.from('wf_timesheets').insert(r);
+    return q.select().single();
+  };
+  let { data, error } = await run(row);
+  // Before SQL 20261223a is run the column is not there yet: save without the reason.
+  if (error && reason && missingReasonColumn(error)) {
+    const { edit_reason: _drop, ...rest } = row;
+    ({ data, error } = await run(rest));
+  }
   if (error) throw new Error(error.message);
   return mapTs(data);
+}
+
+
+/** 5.12.147: every change to one timesheet, oldest first (wf_timesheet_history, SQL 20261223a). */
+export async function loadTimesheetHistory(timesheetId) {
+  if (isMock || !supabase || !timesheetId) return [];
+  const { data, error } = await supabase.from('wf_timesheet_history')
+    .select('id, action, changed, before, after, reason, by_user, by_role, at')
+    .eq('timesheet_id', timesheetId).order('at', { ascending: true }).limit(200);
+  if (error) {
+    if (/wf_timesheet_history/.test(error.message || '')) return null;   // SQL 20261223a not run yet
+    throw new Error(error.message);
+  }
+  return data || [];
 }
 /** Approve a timesheet. `heal` may carry clockIn/clockOut — older generated
  *  rows had no clock times, which made them invisible to every per-day wage
@@ -805,8 +831,14 @@ export async function approveTimesheet(id, approvedBy, heal = {}) {
   if (error) throw new Error(error.message);
 }
 
-export async function deleteTimesheet(id) {
+export async function deleteTimesheet(id, reasonText = '') {
   if (isMock || !supabase) return lsDelete('timesheets', id);
+  // 5.12.147: the reason is stamped first, so the history keeps it with the deleted row.
+  const reason = cleanReason(reasonText);
+  if (reason) {
+    const { error: rErr } = await supabase.from('wf_timesheets').update({ edit_reason: reason }).eq('id', id);
+    if (rErr && !missingReasonColumn(rErr)) throw new Error(rErr.message);
+  }
   const { error } = await supabase.from('wf_timesheets').delete().eq('id', id);
   if (error) throw new Error(error.message);
 }

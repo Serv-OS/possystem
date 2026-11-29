@@ -25,6 +25,8 @@ import { getLocationConfig } from '../../../lib/locationTime';
 // v5.11.101: the one timesheet pay rule (base, plus the venue's pay premiums when it sets any), the
 // same as the clock, the Manager app and payroll, so reports (which read pay_amount) agree.
 import { sheetPay, anyPremium } from '../../../../supabase/functions/_shared/payPremiums.js';
+// 5.12.147: every change to a timesheet is kept (SQL 20261223a); History shows it in words.
+import { describeChange } from '../../../staff/timesheetHistory.js';
 
 const VAR_TOL = 0.17; // ≈ ±10 min — beyond this we flag the variance.
 const round2 = n => Math.round((Number(n) || 0) * 100) / 100;
@@ -69,7 +71,8 @@ export default function WfTimesheets({ ctx, staff, roles, sections, settings, we
   const [loading, setLoading] = useState(true);
   const [adding, setAdding] = useState(false);
   const [editId, setEditId] = useState(null);          // timesheet id open in the inline editor
-  const [eform, setEform] = useState({ start: '', end: '', breakMins: '0', paid: false, date: null });
+  const [eform, setEform] = useState({ start: '', end: '', breakMins: '0', paid: false, date: null, reason: '' });
+  const [historyOf, setHistoryOf] = useState(null);     // the row whose History is open
   // Venue timezone — clock punches are stored UTC, so display/edit must convert to venue-local.
   const [tz, setTz] = useState(() => zoneOr(null));   // 5.12.57: the active venue's zone until this site's loads
   useEffect(() => { let alive = true; getLocationConfig(ctx?.locationId).then(c => { if (alive && c?.timezone) setTz(c.timezone); }).catch(() => {}); return () => { alive = false; }; }, [ctx?.locationId]);
@@ -273,6 +276,7 @@ export default function WfTimesheets({ ctx, staff, roles, sections, settings, we
       breakMins: String(r.breakMins || 0),
       paid: !!r.paidBreak,
       date,
+      reason: '',
     });
   }
   // Derive worked hours + pay from the current edit form (mirrors the server: gross − break;
@@ -303,6 +307,7 @@ export default function WfTimesheets({ ctx, staff, roles, sections, settings, we
       actualHours: c.actual, variance: sched != null ? round2(c.actual - sched) : null,
       payAmount: c.pay, effectiveRate: r.rate, rateSource: r.rateSource,
       ...(isUS ? { declaredCashTips: cashTips, cashTipsSet: true } : {}),
+      editReason: eform.reason,
     };
     setSheets(prev => prev.map(t => t.id === r.ts.id ? { ...t, ...patch } : t));
     setEditId(null);
@@ -341,9 +346,11 @@ export default function WfTimesheets({ ctx, staff, roles, sections, settings, we
     if (!r.ts) return;
     if (r.ts.status === 'paid') { showToast?.('This timesheet was paid in a closed payroll run — it is part of the payroll record and cannot be deleted.', 'error'); return; }
     const who = staffMap[r.staffId]?.name || 'this person';
-    if (!window.confirm(`Delete this timesheet for ${who}?${r.ts.status === 'approved' ? ' It is APPROVED — deleting removes it from pay.' : ''}`)) return;
+    // 5.12.147: the reason is kept in the timesheet history with the deleted row.
+    const reason = window.prompt(`Delete this timesheet for ${who}?${r.ts.status === 'approved' ? ' It is APPROVED: deleting removes it from pay.' : ''}\n\nWhy? (kept in the history)`, '');
+    if (reason === null) return;
     setSheets(prev => prev.filter(t => t.id !== r.ts.id));
-    try { await wf.deleteTimesheet(r.ts.id); showToast?.('Timesheet deleted', 'success'); }
+    try { await wf.deleteTimesheet(r.ts.id, reason); showToast?.('Timesheet deleted', 'success'); }
     catch (e) { showToast?.('Delete failed: ' + e.message, 'error'); reload(); }
   }
 
@@ -547,7 +554,8 @@ export default function WfTimesheets({ ctx, staff, roles, sections, settings, we
                           </span>
                         )}
                       </td>
-                      <td style={{ ...td, textAlign: 'right' }}>
+                      <td style={{ ...td, textAlign: 'right', whiteSpace: 'nowrap' }}>
+                        {r.ts && <button className="btn btn-ghost btn-xs" style={{ color: 'var(--t3)' }} title="Every change to this timesheet: who, when and why" onClick={() => setHistoryOf(r)}>History</button>}
                         {r.ts && r.ts.status !== 'paid' && <button className="btn btn-ghost btn-xs" style={{ color: 'var(--t4)' }} title="Delete timesheet" onClick={() => remove(r)}><Icon name="close" size={12} /></button>}
                       </td>
                     </tr>
@@ -562,6 +570,7 @@ export default function WfTimesheets({ ctx, staff, roles, sections, settings, we
                             <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--t2)', cursor: 'pointer', marginBottom: 9 }} title="Paid break: these minutes are paid on top of worked hours (venue policy)">
                               <input type="checkbox" checked={eform.paid} onChange={e => setEform(f => ({ ...f, paid: e.target.checked }))} /> break paid
                             </label>
+                            <div><label style={labelStyle}>Reason for the change</label><input style={{ ...inputStyle, width: 220 }} placeholder="for example forgot to clock out" maxLength={500} value={eform.reason ?? ''} onChange={e => setEform(f => ({ ...f, reason: e.target.value }))} /></div>
                             {isUS && <div><label style={labelStyle}>Cash tips ($)</label><input inputMode="decimal" placeholder="not declared" style={{ ...inputStyle, width: 120 }} value={eform.cashTips ?? ''} onChange={e => setEform(f => ({ ...f, cashTips: e.target.value.replace(/[^\d.]/g, '') }))} /></div>}
                             <div style={{ marginBottom: 9, fontSize: 12.5, color: 'var(--t3)' }} className="mono">
                               {pv ? <>worked <b style={{ color: 'var(--t1)' }}>{hm(pv.actual)}</b> · pay <b style={{ color: 'var(--t1)' }}>{money(pv.pay, 2)}</b></> : 'enter start & end'}
@@ -590,6 +599,8 @@ export default function WfTimesheets({ ctx, staff, roles, sections, settings, we
           </table>
         </div>
       )}
+
+      {historyOf && <TimesheetHistoryModal row={historyOf} name={staffMap[historyOf.staffId]?.name} tz={tz} onClose={() => setHistoryOf(null)} />}
 
       {adding && (
         <AddTimesheetModal
@@ -691,6 +702,46 @@ function BreakCell({ r, staffMap, tz, policy }) {
           <Badge tone="amber">{sf.shortExpected}m short of {sf.expected}m {sf.expectedFrom === 'shift' ? 'rostered' : 'expected'}</Badge>
         </div>
       )}
+    </div>
+  );
+}
+
+// 5.12.147: every change to one timesheet, oldest first (wf_timesheet_history, SQL 20261223a).
+function TimesheetHistoryModal({ row, name, tz, onClose }) {
+  const [rows, setRows] = useState(undefined);   // undefined loading, null not set up yet, [] none
+  const [err, setErr] = useState(null);
+  useEffect(() => {
+    let live = true;
+    wf.loadTimesheetHistory(row.ts.id).then(r => { if (live) setRows(r); }).catch(e => { if (live) setErr(e.message); });
+    return () => { live = false; };
+  }, [row.ts.id]);
+  const when = (iso) => { try { return new Date(iso).toLocaleString(undefined, { timeZone: tz, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch { return iso; } };
+  return (
+    <div className="modal-back" onClick={e => e.target === e.currentTarget && onClose()}>
+      <div className="modal-box" style={{ maxWidth: 560 }}>
+        <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 4 }}>History{name ? `: ${name}` : ''}</div>
+        <div style={{ fontSize: 12.5, color: 'var(--t3)', marginBottom: 14 }}>Every change to this timesheet, who made it and why. Kept for the payroll record and never deleted.</div>
+        {err && <div style={{ color: 'var(--red, #c0392b)', fontSize: 13 }}>Could not load the history: {err}</div>}
+        {!err && rows === undefined && <div style={{ fontSize: 13, color: 'var(--t3)' }}>Loading…</div>}
+        {!err && rows === null && <div style={{ fontSize: 13, color: 'var(--t3)' }}>The history starts once the database update for this version is run.</div>}
+        {!err && Array.isArray(rows) && rows.length === 0 && <div style={{ fontSize: 13, color: 'var(--t3)' }}>No changes kept yet. Changes are kept from this version on.</div>}
+        {!err && Array.isArray(rows) && rows.length > 0 && (
+          <div style={{ maxHeight: 420, overflowY: 'auto', display: 'grid', gap: 10 }}>
+            {rows.map(h => { const d = describeChange(h, { tz }); return (
+              <div key={h.id} style={{ border: '1px solid var(--line, #e3e3e3)', borderRadius: 8, padding: '9px 11px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 12.5 }}>
+                  <b>{d.action}</b><span style={{ color: 'var(--t3)' }}>{when(d.at)} · {d.who}</span>
+                </div>
+                {d.lines.map((l, i) => <div key={i} style={{ fontSize: 12.5, color: 'var(--t2)', marginTop: 3 }}>{l}</div>)}
+                {d.reason && <div style={{ fontSize: 12.5, marginTop: 4 }}>Reason: {d.reason}</div>}
+              </div>
+            ); })}
+          </div>
+        )}
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
+          <button className="btn btn-ghost" onClick={onClose}>Close</button>
+        </div>
+      </div>
     </div>
   );
 }

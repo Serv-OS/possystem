@@ -1,5 +1,17 @@
 export const CHANGELOG = [
   {
+    v: '5.12.147',
+    date: '29 Nov 2026',
+    items: [
+      'Payroll shared core, part 1 (for payroll to Xero and to QuickBooks): a paid timesheet (in a closed pay run) is now locked in the database. It cannot be edited, approved again or deleted from anywhere; only the screen stopped it before. Put any correction in the next pay period.',
+      'Every change to a timesheet is now kept: what changed, before and after, who and when. Workforce, Timesheets, History on any row shows it in words.',
+      'Edit has a "Reason for the change" box, and Delete asks why. The reason is kept in the history with the change.',
+      'Each new timesheet keeps the job it was worked in, so payroll and tips can use the job at the time, not the person\'s job today.',
+      'Manager app: approving a timesheet that is already paid is refused (it used to flip it back to approved).',
+      'Needs SQL 20261223a. Until it is run everything works as before, and History says it starts once the update is run.',
+    ],
+  },
+  {
     v: '5.12.146',
     date: '29 Nov 2026',
     items: [

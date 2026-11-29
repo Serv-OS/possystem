@@ -280,6 +280,9 @@ Deno.serve(async (req) => {
         .select('id, location_id, org_id, staff_id, status, clock_in, clock_out, break_taken, scheduled_hours, effective_rate, rate_source')
         .eq('id', target_id).maybeSingle();
       if (!ts || ts.location_id !== loc) return json({ error: 'timesheet not found for this location' }, 404);
+      // 5.12.147: a paid timesheet (in a closed pay run) is never approved again or edited: it used to
+      // flip back to approved here. The database refuses it too (SQL 20261223a).
+      if (ts.status === 'paid') return json({ error: 'This timesheet is in a closed pay run, so it cannot be changed. Put any correction in the next pay period.' }, 409);
       const round2 = (n: number) => Math.round(n * 100) / 100;
       const patch: any = { status: 'approved', approved_by: op.id, approved_at: nowIso(), updated_at: nowIso() };
       const before = { status: ts.status, clock_in: ts.clock_in, clock_out: ts.clock_out, break_taken: ts.break_taken };
