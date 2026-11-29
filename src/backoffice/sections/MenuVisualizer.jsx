@@ -1,6 +1,7 @@
 import { useState, useMemo, useRef, useCallback } from 'react';
 import { notShownOn } from '../../lib/soldAs.js';
 import { useStore } from '../../store';
+import { siteCategoryAddWords, siteCategoryDeleteWords } from '../../lib/categoryDelete.js';
 // 5.12.57: price boxes show the venue's own symbol, never a typed pound.
 import { money, currencySymbol } from '../../lib/currency';
 import { compareMenuItems } from '../../lib/menuItemOrder.js';
@@ -131,6 +132,9 @@ export default function MenuVisualizer() {
 
   const addCat = () => {
     if (!addingCatName.trim()) return;
+    // 5.12.145: never a second category of the same name.
+    const twin = siteCategoryAddWords(useStore.getState().menuCategories, addingCatName, null);
+    if (twin) { useStore.getState().showToast?.(twin, 'error'); return; }
     addCategory({ menuId:selMenuId, label:addingCatName.trim(), icon:'🍽', color:'#3b82f6', parentId:null, sortOrder:cats.length });
     markBOChange(); setAddingCatName(''); setAddingCat(false);
   };
@@ -233,7 +237,7 @@ export default function MenuVisualizer() {
                     <span style={{ flexShrink:0, display:'inline-flex' }}><EmojiIcon value={cat.icon} fallback="utensils" size={17} /></span>
                     <span style={{ fontSize:13, fontWeight:800, color:color, flex:1, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{cat.label}</span>
                     <span style={{ fontSize:9, color:color, fontWeight:700, flexShrink:0 }}>{items.length}</span>
-                    <button onClick={()=>{ if(confirm(`Delete "${cat.label}"?`)){removeCategory(cat.id);markBOChange();}}} style={{ width:18,height:18,borderRadius:5,border:'none',background:'transparent',color:'var(--t4)',cursor:'pointer',fontSize:12,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>×</button>
+                    <button onClick={()=>{ const s=useStore.getState(); const why=siteCategoryDeleteWords(cat.id,s.menuCategories,s.menuItems); if(why){s.showToast?.(why,'error');return;} if(confirm(`Delete "${cat.label}"?`)){removeCategory(cat.id);markBOChange();}}} style={{ width:18,height:18,borderRadius:5,border:'none',background:'transparent',color:'var(--t4)',cursor:'pointer',fontSize:12,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>×</button>
                   </div>
                 </div>
 

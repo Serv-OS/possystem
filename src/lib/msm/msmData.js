@@ -148,7 +148,10 @@ export function createMsmData({ client, report = () => {}, invokeTimeoutMs = 600
       const r = await rpc('msm_managed_places', { p_location: locationId });
       if (!r.ok) return r.notInstalled ? new Map() : null;
       const rows = Array.isArray(r.data?.menus) ? r.data.menus : [];
-      return new Map(rows.filter((x) => x && x.id).map((x) => [x.id, { role: x.role === 'main' ? 'main' : 'other', name: x.name || '' }]));
+      const out = new Map(rows.filter((x) => x && x.id).map((x) => [x.id, { role: x.role === 'main' ? 'main' : 'other', name: x.name || '' }]));
+      // 5.12.145 (20261219a): the categories it manages there ride on the same answer.
+      out.categories = new Set((Array.isArray(r.data?.categories) ? r.data.categories : []).map((x) => x && x.id).filter(Boolean));
+      return out;
     },
     /** Round 2: { ok, on, groups, items } at several venues at once (public.msm_managed_at). */
     async managedAt(locationIds) {
