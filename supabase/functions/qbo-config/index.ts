@@ -8,6 +8,8 @@
 //     save           { mapping, qboLocationId } -> checked against QuickBooks, then saved (ids only)
 //     make_accounts  -> finds or makes the ServOS accounts and fills only the EMPTY rows
 //     make_location  -> finds or makes a Location with the site's name and chooses it
+//     run_tests      -> 5.12.134: posts the US model's test records into a TEST company only
+//                       (refused on a live company) and returns what passed; last_tests reads the last run
 // Nothing here posts a sale: that is slice 2 (qbo-sales).
 //
 // Deploy with --no-verify-jwt (the function checks the caller itself).
@@ -20,6 +22,7 @@ import {
   suggestLocation, locationNameFor, validAccountName, publicConnection,
 } from '../_shared/qboPlan.js';
 import { accessFor, qboApi, qboQueryAll, companyFacts, QboError } from '../_shared/qbo.ts';
+import { runSandboxTests } from '../_shared/qboSandboxTests.ts';
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
@@ -181,6 +184,20 @@ Deno.serve(async (req) => {
       if (error) throw new Error(error.message);
       await logEvent(locationId, conn.realm_id, 'location_made', { by: acc.userId, id: d.id, name: d.fullName, created: createdLoc });
       return json({ ok: true, location: d, created: createdLoc });
+    }
+
+    if (body.action === 'run_tests') {
+      if (conn.environment !== 'sandbox') return json({ error: 'Tests only run on a QuickBooks test company (sandbox), never on a live company.' }, 400);
+      const runId = String(Date.now()).slice(-6);
+      const out = await runSandboxTests(conn, token, runId);
+      const at = new Date().toISOString();
+      await sb.from('qbo_sync_log').insert({ location_id: locationId, realm_id: conn.realm_id, kind: 'sandbox_tests', ref_id: `${at}-${runId}`, status: out.results.some((r: any) => r.pass === false) ? 'error' : 'ok', detail: { by: acc.userId, run: runId, results: out.results, csv: out.csv, company: conn.company_name, at }, updated_at: at });
+      return json({ ok: true, run: runId, at, results: out.results, csv: out.csv });
+    }
+
+    if (body.action === 'last_tests') {
+      const { data } = await sb.from('qbo_sync_log').select('detail,created_at').eq('location_id', locationId).eq('kind', 'sandbox_tests').order('created_at', { ascending: false }).limit(1).maybeSingle();
+      return json({ ok: true, last: data?.detail || null });
     }
 
     return json({ error: 'Unknown action' }, 400);

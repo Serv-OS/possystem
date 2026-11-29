@@ -300,3 +300,34 @@ export function companyClaim(environment, connOrgId, siteOrgId) {
   if (sameCompany(connOrgId, siteOrgId)) return 'same';
   return environment === 'sandbox' ? 'move' : 'refuse';
 }
+
+// ── 5.12.134: the US model's test day (used by qboSandboxTests.ts) ──────────────────────────────
+const round2 = (n) => Math.round(n * 100) / 100;
+
+/** The worked day from the report, as journal lines (sign: + debit, - credit). Balances to 0.00. */
+export function dailyLines() {
+  const credits = [
+    ['food', 3000, 'Food sales'], ['svc', 50, 'Service charge'], ['tax', 245.88, 'Sales tax the POS charged'],
+    ['tips', 400, 'Card tips (owed to staff)'], ['gift', 100, 'Gift cards sold'], ['deposits', 200, 'Catering deposit taken'],
+  ];
+  const debits = [
+    ['discounts', 100, 'Discounts'], ['comps', 50, 'Comps'], ['gift', 60, 'Gift cards redeemed'],
+    ['dd', 300, 'DoorDash orders'], ['cash', 443.73, 'Cash counted'], ['overshort', 2, 'Cash short'],
+  ];
+  const card = round2(credits.reduce((s, c) => s + c[1], 0) - debits.reduce((s, d) => s + d[1], 0));
+  debits.push(['card', card, 'Card payments (gross, tips included)']);
+  return { credits, debits, card };
+}
+
+export function jeLine(amount, posting, accountId, description, depId) {
+  return {
+    Amount: round2(amount), DetailType: 'JournalEntryLineDetail', Description: description,
+    JournalEntryLineDetail: { PostingType: posting, AccountRef: { value: accountId }, ...(depId ? { DepartmentRef: { value: depId } } : {}) },
+  };
+}
+
+/** A bank line file (CSV) a person uploads in QuickBooks Banking to try the Match (test 5). */
+export function bankCsv(rows) {
+  const us = (d) => `${d.slice(5, 7)}/${d.slice(8, 10)}/${d.slice(0, 4)}`;
+  return 'Date,Description,Amount\n' + rows.map((r) => `${us(r.date)},${r.desc.replace(/,/g, ' ')},${r.amount.toFixed(2)}`).join('\n') + '\n';
+}
