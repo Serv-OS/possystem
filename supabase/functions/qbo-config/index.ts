@@ -23,7 +23,7 @@ import { buildGroupedDay, makeGroupResolver } from '../_shared/accountingGroups.
 import { venueClock, venueTaxRates, venueCategories, salesRows } from '../_shared/accountingData.ts';
 import {
   ACCOUNT_ROLES, TENDER_ALLOW, CATEGORY_ALLOW, slimAccount, slimDepartment, cleanMapping, fillFromMade, accountsToMake, setupGaps,
-  suggestLocation, locationNameFor, validAccountName, publicConnection, resolverMapping, closeDateOf, tenderDefault,
+  suggestLocation, locationNameFor, validAccountName, publicConnection, resolverMapping, closeDateOf, tenderDefault, sandboxCurrencyNote,
 } from '../_shared/qboPlan.js';
 import { accessFor, qboApi, qboQueryAll, companyFacts, QboError } from '../_shared/qbo.ts';
 import { runSandboxTests } from '../_shared/qboSandboxTests.ts';
@@ -93,7 +93,7 @@ async function readinessCtx(locationId: string, link: any, conn: any) {
     venueClock(platform, locationId).catch(() => ({ timezone: 'UTC', dayStart: '00:00', currency: '', found: false })),
     sb.from('qbo_site_links').select('location_id', { count: 'exact', head: true }).eq('connection_id', link.connection_id).neq('location_id', locationId),
   ]);
-  return { venue, ctx: { siteCurrency: venue.found ? venue.currency : null, homeCurrency: conn.home_currency || null, sharedSites: count || 0 } };
+  return { venue, ctx: { siteCurrency: venue.found ? venue.currency : null, homeCurrency: conn.home_currency || null, sharedSites: count || 0, sandbox: conn.environment === 'sandbox' } };
 }
 
 async function siteLink(locationId: string) {
@@ -151,6 +151,7 @@ Deno.serve(async (req) => {
         siteCurrency: rc.ctx.siteCurrency,
         sharedSites: rc.ctx.sharedSites,
         closeDate: closeDateOf(facts.prefs),
+        currencyNote: sandboxCurrencyNote(rc.ctx),
         departments: departments.filter((d: any) => d.active),
         suggestedLocation: suggestLocation(site?.name, departments),
         locationName: locationNameFor(site?.name),

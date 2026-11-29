@@ -5,7 +5,7 @@ import {
   authorizeUrl, keysFor, mayConnect, safeReturnUrl, tokenTimes, accessFresh, faultWords, cleanMapping, fillFromMade,
   accountsToMake, setupGaps, suggestLocation, locationNameFor, validAccountName, publicConnection, sameCompany, companyClaim, apiBase,
   ACCOUNT_ROLES, makeableAccounts, dailyLines, jeLine, bankCsv,
-  tenderDefault, resolverMapping, salesAccountFor, closeDateOf, mayPostDate, currencyGap, methodLabel,
+  tenderDefault, resolverMapping, salesAccountFor, closeDateOf, mayPostDate, currencyGap, methodLabel, sandboxCurrencyNote,
 } from '../../../supabase/functions/_shared/qboPlan.js';
 import { tokenKey, sealToken, openToken } from '../../../supabase/functions/_shared/qboCrypto.js';
 
@@ -143,6 +143,9 @@ test('D1: a GBP site never posts to a USD company (Provo on the test company, 29
   const g = setupGaps({ connection_id: 'c', mapping: full }, ['card'], {}, { siteCurrency: 'GBP', homeCurrency: 'USD' });
   assert.equal(g.length, 1);
   assert.match(g[0], /This site takes GBP, but this QuickBooks company keeps its books in USD/);
+  assert.deepEqual(setupGaps({ connection_id: 'c', mapping: full }, ['card'], {}, { siteCurrency: 'GBP', homeCurrency: 'USD', sandbox: true }), [], 'a TEST company takes it (Peter, 29 Nov)');
+  assert.match(sandboxCurrencyNote({ siteCurrency: 'GBP', homeCurrency: 'USD', sandbox: true }), /Test company only: this site takes GBP/);
+  assert.equal(sandboxCurrencyNote({ siteCurrency: 'GBP', homeCurrency: 'USD', sandbox: false }), null);
   assert.equal(currencyGap('usd', 'USD'), null);
   assert.equal(currencyGap(null, 'USD'), null, 'unknown currency is not a refusal on its own');
 });
