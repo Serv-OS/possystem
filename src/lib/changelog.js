@@ -1,5 +1,16 @@
 export const CHANGELOG = [
   {
+    v: '5.12.148',
+    date: '29 Nov 2026',
+    items: [
+      'Payroll shared core, part 2: Workforce, Settings has a new card, Employer for payroll. It names the company that pays this site\'s staff: legal name, EIN (US) or employer PAYE reference and Accounts Office reference (UK), and who runs the payroll (Xero, QuickBooks, Gusto, ADP, Paychex, Toast or another provider).',
+      'Sites run by the same company pick the same employer from the list with one tap. Payroll to Xero and QuickBooks will be sent once per employer, never per site.',
+      'The card warns when an employer\'s sites have different pay periods (one employer runs one payroll), when a site is in another country, when the tax reference or the provider is missing, and lists the sites with no employer yet.',
+      'Payroll numbers are now kept per person per employer, so someone who works for two companies has the right number at each.',
+      'Needs SQL 20261224a. Until it is run the card says so and nothing else changes.',
+    ],
+  },
+  {
     v: '5.12.147',
     date: '29 Nov 2026',
     items: [
