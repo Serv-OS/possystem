@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.135',
+    date: '29 Nov 2026',
+    items: [
+      'QuickBooks Tests: switching on Track locations and setting a close date in the test company now works. QuickBooks reads a change to one setting as a change to all of them, so ServOS now sends every setting back unchanged with the one change (first run, 29 Nov: QuickBooks refused because it read it as switching inventory tracking off). The bank line note names the bank account.',
+    ],
+  },
+  {
     v: '5.12.134',
     date: '28 Nov 2026',
     items: [

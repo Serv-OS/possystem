@@ -45,6 +45,13 @@ export async function runSandboxTests(conn: any, token: string, runId: string) {
   const rid = (s: string) => `t-${runId}-${s}`;
   const api = (path: string, init: any = {}) => qboApi(conn, token, path, init);
   const add = (r: Result) => { results.push(r); return r; };
+  // QuickBooks treats a "sparse" Preferences update as a full one (it tried to switch inventory
+  // tracking off, run 325779), so read the whole object, change one field, send it all back.
+  const setAccountingPref = async (field: string, value: unknown) => {
+    const p = (await api('/preferences'))?.Preferences;
+    const body = { ...p, AccountingInfoPrefs: { ...(p?.AccountingInfoPrefs || {}), [field]: value } };
+    return api('/preferences', { method: 'POST', body });
+  };
   const fail = (n: string, title: string, e: unknown, extra = '') => add({
     n, title, pass: false, say: `${extra}${(e as Error)?.message || String(e)}`,
     code: e instanceof QboError ? e.code : null, tid: e instanceof QboError ? e.tid : null,
@@ -52,14 +59,13 @@ export async function runSandboxTests(conn: any, token: string, runId: string) {
 
   // ── Setup: Track locations on, the test accounts, a Location, a supplier ──────────────────────
   const acct: Record<string, string> = {};
-  let depId: string | null = null, bankId: string | null = null, vendorId: string | null = null;
+  let depId: string | null = null, bankId: string | null = null, vendorId: string | null = null, bankName = 'the bank account';
   const setupNotes: string[] = [];
   try {
     let facts = await companyFacts(conn, token);
     if (!facts.prefs.trackLocations) {
       try {
-        const p = (await api('/preferences'))?.Preferences;
-        await api('/preferences', { method: 'POST', body: { SyncToken: p.SyncToken, sparse: true, AccountingInfoPrefs: { TrackDepartments: true } } });
+        await setAccountingPref('TrackDepartments', true);
         facts = await companyFacts(conn, token);
         setupNotes.push(facts.prefs.trackLocations ? 'Track locations switched on in the test company.' : 'Asked QuickBooks to switch on Track locations; it is still off.');
       } catch (e) { setupNotes.push(`Could not switch on Track locations: ${(e as Error).message}`); }
@@ -83,7 +89,7 @@ export async function runSandboxTests(conn: any, token: string, runId: string) {
     }
     const bank = all.find((a: any) => a.AccountType === 'Bank' && a.Active !== false);
     if (!bank) throw new Error('The test company has no bank account.');
-    bankId = String(bank.Id);
+    bankId = String(bank.Id); bankName = String(bank.Name || bankName);
     if (facts.prefs.trackLocations) {
       const hit = await qboQueryAll(conn, token, 'Department', `Name = 'ServOS Test Site'`);
       const dep = hit[0] || (await api('/department', { method: 'POST', body: { Name: 'ServOS Test Site' }, requestId: rid('dep') }))?.Department;
@@ -159,7 +165,7 @@ export async function runSandboxTests(conn: any, token: string, runId: string) {
   } catch (e) { fail('6', 'Fees entry, and card clearing back to where it started', e); }
 
   const csv = dep4?.Id ? bankCsv([{ date: today(), desc: `ADYEN PAYOUT ${tag}`, amount: net }]) : null;
-  add({ n: '5', title: 'The bank line matches the deposit (needs a person)', pass: null, say: dep4?.Id ? `Download the bank line file (one line, ${net.toFixed(2)}, today) and upload it in QuickBooks: Transactions, Bank transactions, Upload transactions, to "${'the bank account'}". QuickBooks should offer Match to the deposit.` : 'Not ready: test 4 failed.' });
+  add({ n: '5', title: 'The bank line matches the deposit (needs a person)', pass: null, say: dep4?.Id ? `Download the bank line file (one line, ${net.toFixed(2)}, today) and upload it in QuickBooks: Transactions, Bank transactions, Upload transactions, to "${bankName}". QuickBooks should offer Match to the deposit.` : 'Not ready: test 4 failed.' });
 
   // ── Test 7: the fee as a minus line on the deposit (one record instead of two) ────────────────
   try {
@@ -266,7 +272,7 @@ export async function runSandboxTests(conn: any, token: string, runId: string) {
     const was = p?.AccountingInfoPrefs?.BookCloseDate || null;
     const closeTo = daysAgo(7);
     let set = false;
-    try { await api('/preferences', { method: 'POST', body: { SyncToken: p.SyncToken, sparse: true, AccountingInfoPrefs: { BookCloseDate: closeTo } } }); set = true; } catch (e) {
+    try { await setAccountingPref('BookCloseDate', closeTo); set = true; } catch (e) {
       add({ n: '11', title: 'Posting into closed books', pass: null, say: `QuickBooks would not let ServOS set a close date (${(e as Error).message}), so this needs a person to close the books in the test company and press Run tests again.` });
     }
     if (set) {
@@ -280,8 +286,7 @@ export async function runSandboxTests(conn: any, token: string, runId: string) {
       // Put the close date back.
       let restored = false;
       try {
-        const p2 = (await api('/preferences'))?.Preferences;
-        await api('/preferences', { method: 'POST', body: { SyncToken: p2.SyncToken, sparse: true, AccountingInfoPrefs: { BookCloseDate: was || '1900-01-01' } } });
+        await setAccountingPref('BookCloseDate', was || '1900-01-01');
         restored = true;
       } catch { /* reported below */ }
       add({ n: '11', title: 'Posting into closed books', pass: took, say: `${took ? '' : 'The close date did not take. '}${says} Close date put back: ${restored ? (was || 'none (set to 1900-01-01)') : 'FAILED, check the test company'}.` });
