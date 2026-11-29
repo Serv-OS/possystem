@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.142',
+    date: '29 Nov 2026',
+    items: [
+      'QuickBooks month end stock, step D5 part 2: on the Bills tab, Month end stock reads a month LOCKED in Inventory, Counts and posts its stock movement (closing stock less opening stock) between Stock on hand and Purchases, one journal entry per site per month, the same figures as the Xero closing stock journal. A rise in stock lowers food cost; a fall raises it. QuickBooks has no draft journals, so it is posted when you press Send; Send again changes it in place. A month that is not locked is not sent.',
+    ],
+  },
+  {
     v: '5.12.141',
     date: '29 Nov 2026',
     items: [

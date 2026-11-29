@@ -10,6 +10,9 @@
 //                    attached (best effort); the invoice is then locked, as after Xero
 //     send_credit    { noteId } -> one Vendor Credit
 //     settings       { autoBills } a person switches automatic sending on (from now) or off
+//     stock_preview  { month: 'YYYY-MM' } D5 part 2 (5.12.142): the month end stock journal of a LOCKED month
+//                    (stock_report_month_end read AS THE LOGIN, its rules apply), as it would be sent
+//     stock_send     { month } posts it (QuickBooks has no draft journal); Send again changes it in place
 //     auto           the 15 minute job (SQL 20261221a): sends what is not in QuickBooks yet, posted
 //                    since the switch went on, 10 of each a run; a refused one is tried again after 2
 //                    hours, 6 times at most
@@ -21,7 +24,8 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { secondStepRefusal } from '../_shared/second-step.ts';
 import { officeReachesVenue, stockOfficeReachesVenue, readOfficeReachFacts } from '../_shared/stockOfficeReach.js';
-import { planBill, planVendorCredit, billGaps, vendorName, sameNumberVerdict, docNumberFor, billMemo, creditMemo } from '../_shared/qboBillPlan.js';
+import { planBill, planVendorCredit, billGaps, vendorName, sameNumberVerdict, docNumberFor, billMemo, creditMemo, planStockJournal, monthWindow } from '../_shared/qboBillPlan.js';
+import { shortHash } from '../_shared/qboDailyPlan.js';
 import { apiBase, QBO_MINOR_VERSION } from '../_shared/qboPlan.js';
 import { accessFor, qboApi, qboQueryAll, QboError } from '../_shared/qbo.ts';
 
@@ -31,6 +35,7 @@ const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 const sb = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { autoRefreshToken: false, persistSession: false } });
+const ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
 const LOCK_MS = 5 * 60 * 1000;
 const q = (s: string) => String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 
@@ -102,6 +107,17 @@ async function claim(locationId: string, realmId: string, kind: string, refId: s
     return error ? null : data;
   }
   if (prior.status === 'ok') return null;
+  if (prior.status === 'sending' && Date.now() - Date.parse(prior.updated_at) < LOCK_MS) return null;
+  const { data } = await sb.from('qbo_sync_log').update({ status: 'sending', realm_id: realmId, updated_at: at }).eq('id', prior.id).eq('updated_at', prior.updated_at).select('*');
+  return data?.[0] || null;
+}
+// The month's row, held while it is sent (one row per site per month, by its last day).
+async function claimDate(locationId: string, realmId: string, kind: string, date: string, prior: any) {
+  const at = new Date().toISOString();
+  if (!prior) {
+    const { data, error } = await sb.from('qbo_sync_log').insert({ location_id: locationId, realm_id: realmId, kind, ref_date: date, status: 'sending', detail: { startedAt: at, tries: 0 }, updated_at: at }).select('*').maybeSingle();
+    return error ? null : data;
+  }
   if (prior.status === 'sending' && Date.now() - Date.parse(prior.updated_at) < LOCK_MS) return null;
   const { data } = await sb.from('qbo_sync_log').update({ status: 'sending', realm_id: realmId, updated_at: at }).eq('id', prior.id).eq('updated_at', prior.updated_at).select('*');
   return data?.[0] || null;
@@ -257,6 +273,48 @@ Deno.serve(async (req) => {
       const { error } = await sb.from('qbo_site_links').update({ detail, updated_at: at }).eq('location_id', locationId);
       if (error) throw new Error(error.message);
       return json({ ok: true, autoBills: on, autoBillsSince: detail.autoBillsSince });
+    }
+
+    if (action === 'stock_preview' || action === 'stock_send') {
+      if (acc.service) return json({ error: 'A person sends the month end stock journal.' }, 403);
+      const ym = String(body.month || '');
+      const w = monthWindow(ym);
+      if (!w) return json({ error: 'Choose a month.' }, 400);
+      const userToken = (req.headers.get('Authorization') || '').replace('Bearer ', '').trim();
+      const asUser = createClient(SUPABASE_URL, ANON_KEY, { global: { headers: { Authorization: `Bearer ${userToken}` } }, auth: { persistSession: false } });
+      const { data: loc } = await sb.from('locations').select('id,name,org_id').eq('id', locationId).maybeSingle();
+      const { data: rep, error: repErr } = await asUser.rpc('stock_report_month_end', { p_org: loc?.org_id, p_sites: [locationId], p_from: w.from, p_to: w.to });
+      if (repErr) return json({ error: repErr.message || 'Could not read the month.' }, repErr.code === '42501' ? 403 : 400);
+      const site = (Array.isArray(rep?.totals) ? rep.totals : []).find((t: any) => String(t?.location_id) === locationId) || null;
+      const plan = planStockJournal({ site, ym, mapping: link.mapping || {}, qboLocationId: link.qbo_location_id || null, siteName: loc?.name || '', locationHash: shortHash(locationId) });
+      const prior = (await sb.from('qbo_sync_log').select('*').eq('location_id', locationId).eq('kind', 'stock_journal').eq('ref_date', w.to).maybeSingle()).data;
+      const sent = prior?.status === 'ok' && prior.realm_id === link.realm_id ? { qboId: prior.qbo_id, at: prior.updated_at, movement: prior.detail?.movement ?? null } : null;
+      const view = { month: ym, words: w.words, locked: site?.locked === true, opening: plan.opening, closing: plan.closing, movement: plan.movement, blocked: plan.blocked, sent };
+      if (action === 'stock_preview') return json({ ok: true, ...view });
+      if (plan.blocked.length || !plan.payload) return json({ ok: false, error: plan.blocked.join(' ') || 'Nothing to send.', ...view }, 400);
+      if (sent && Number(sent.movement) === plan.movement) return json({ ok: true, already: true, ...view });
+      const { token, conn } = await accessFor(sb, link.connection_id);
+      const row = await claimDate(locationId, conn.realm_id, 'stock_journal', w.to, prior);
+      if (!row) return json({ error: 'This journal is being sent right now. Look again in a minute.' }, 409);
+      try {
+        let current: any = null;
+        if (row.qbo_id && row.realm_id === conn.realm_id) {
+          try { current = (await qboApi(conn, token, `/journalentry/${encodeURIComponent(row.qbo_id)}`))?.JournalEntry || null; }
+          catch (e) { if (!(e instanceof QboError) || (e.code !== '610' && e.code !== '2500' && e.status !== 404)) throw e; }
+        }
+        if (!current) current = (await qboQueryAll(conn, token, 'JournalEntry', `DocNumber = '${q(plan.payload.DocNumber)}'`)).find((j: any) => String(j.PrivateNote || '').startsWith('ServOS closing stock')) || null;
+        const version = Number(row.detail?.version || 0) + 1;
+        const r = current
+          ? await qboApi(conn, token, '/journalentry', { method: 'POST', body: { ...plan.payload, Id: current.Id, SyncToken: current.SyncToken, sparse: false }, requestId: `stu-${w.to}-${shortHash(locationId)}-${version}` })
+          : await qboApi(conn, token, '/journalentry', { method: 'POST', body: plan.payload, requestId: `stc-${w.to}-${shortHash(locationId)}-${version}` });
+        const je = r?.JournalEntry;
+        if (!je?.Id) throw new Error('QuickBooks did not return the journal entry.');
+        await finish(row, 'ok', { by: acc.userId, version, movement: plan.movement, opening: plan.opening, closing: plan.closing, number: plan.payload.DocNumber, error: null }, String(je.Id), r?._tid || null);
+        return json({ ok: true, qboId: String(je.Id), changed: !!current, ...view });
+      } catch (e) {
+        await finish(row, 'error', { by: acc.userId, error: (e as Error).message }, null, (e as any)?.tid || null);
+        throw e;
+      }
     }
 
     if (action === 'send_bill') return json(await sendBill(locationId, String(body.invoiceId || ''), link, acc.userId, false));
