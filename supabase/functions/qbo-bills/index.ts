@@ -26,8 +26,9 @@ import { secondStepRefusal } from '../_shared/second-step.ts';
 import { officeReachesVenue, stockOfficeReachesVenue, readOfficeReachFacts } from '../_shared/stockOfficeReach.js';
 import { planBill, planVendorCredit, billGaps, vendorName, sameNumberVerdict, docNumberFor, billMemo, creditMemo, planStockJournal, monthWindow } from '../_shared/qboBillPlan.js';
 import { shortHash } from '../_shared/qboDailyPlan.js';
-import { apiBase, QBO_MINOR_VERSION } from '../_shared/qboPlan.js';
-import { accessFor, qboApi, qboQueryAll, QboError } from '../_shared/qbo.ts';
+import { apiBase, QBO_MINOR_VERSION, mayPostDate, currencyGap } from '../_shared/qboPlan.js';
+import { accessFor, qboApi, qboQueryAll, companyFacts, QboError } from '../_shared/qbo.ts';
+import { venueClock } from '../_shared/accountingData.ts';
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
@@ -36,6 +37,7 @@ const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 const sb = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { autoRefreshToken: false, persistSession: false } });
 const ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
+const platform = createClient(Deno.env.get('PLATFORM_SUPABASE_URL') ?? '', Deno.env.get('PLATFORM_SUPABASE_SERVICE_ROLE_KEY') ?? '', { auth: { autoRefreshToken: false, persistSession: false } });
 const LOCK_MS = 5 * 60 * 1000;
 const q = (s: string) => String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 
@@ -145,6 +147,31 @@ async function attachScan(conn: any, token: string, entity: string, id: string, 
   } catch (e) { console.warn('[qbo-bills] attach failed:', (e as Error)?.message); return false; }
 }
 
+// 5.12.152 review: bills, supplier credits and the stock journal obey the same two rules as the
+// daily entry. QuickBooks ACCEPTS a post dated on or before its close date (sandbox test 11), so
+// ServOS refuses it itself; and a live company in another currency never takes a site's money.
+async function postRefusal(conn: any, token: string, locationId: string, txnDate: string): Promise<string | null> {
+  const [facts, venue] = await Promise.all([companyFacts(conn, token), venueClock(platform, locationId)]);
+  const closed = mayPostDate(txnDate, facts.prefs);
+  if (!closed.ok) return closed.why;
+  if (conn.environment !== 'sandbox') {
+    const gap = currencyGap(venue.found ? venue.currency : null, conn.home_currency || facts.home_currency || null);
+    if (gap) return gap;
+  }
+  return null;
+}
+
+// A document that cannot be sent (blocked by its plan or by the rules above) gets a row with a try
+// count, so the 15 minute job backs off it (it used to retry it every run and use up the slots).
+async function noteBlocked(locationId: string, realmId: string, kind: string, refId: string, prior: any, message: string) {
+  const at = new Date().toISOString();
+  if (prior && (prior.status === 'ok' && prior.realm_id === realmId)) return;
+  if (prior && prior.status === 'sending' && Date.now() - Date.parse(prior.updated_at) < LOCK_MS) return;
+  const tries = Number(prior?.detail?.tries || 0) + 1;
+  if (!prior) await sb.from('qbo_sync_log').insert({ location_id: locationId, realm_id: realmId, kind, ref_id: refId, status: 'error', detail: { error: message, blocked: true, tries, at }, updated_at: at });
+  else await sb.from('qbo_sync_log').update({ status: 'error', realm_id: realmId, detail: { ...(prior.detail || {}), error: message, blocked: true, tries, at }, updated_at: at }).eq('id', prior.id);
+}
+
 async function sendBill(locationId: string, invoiceId: string, link: any, by: string | null, auto: boolean) {
   const { token, conn } = await accessFor(sb, link.connection_id);
   const prior = await logRow(locationId, 'bill', invoiceId);
@@ -157,7 +184,8 @@ async function sendBill(locationId: string, invoiceId: string, link: any, by: st
   ]);
   const { catOfItem, catNames } = await categoriesOf((lines || []).map((l: any) => l.matched_item_id));
   const plan = planBill({ inv, lines: lines || [], catOfItem, catNames, mapping: link.mapping || {}, qboLocationId: link.qbo_location_id || null, dueDays: supplier?.payment_terms_days || 30 });
-  if (plan.blocked.length) throw new QboError(plan.blocked.join(' '), { status: 400 });
+  const refusedB = plan.blocked.length ? plan.blocked.join(' ') : await postRefusal(conn, token, locationId, String(plan.payload?.TxnDate || inv.invoice_date || ''));
+  if (refusedB) { await noteBlocked(locationId, conn.realm_id, 'bill', invoiceId, prior, refusedB); throw new QboError(refusedB, { status: 400 }); }
   const row = await claim(locationId, conn.realm_id, 'bill', invoiceId, prior?.realm_id === conn.realm_id ? prior : (prior ? { ...prior, status: 'error' } : null));
   if (!row) return { ok: false, busy: true, error: 'This bill is being sent right now. Look again in a minute.' };
   try {
@@ -200,7 +228,8 @@ async function sendCredit(locationId: string, noteId: string, link: any, by: str
   const inv = request?.invoice_id ? (await sb.from('supplier_invoices').select('invoice_number').eq('id', request.invoice_id).maybeSingle()).data : null;
   const REASON: Record<string, string> = { overcharge: 'overcharge', short: 'short delivery', not_coming: 'not coming', damaged: 'damaged', other: 'other' };
   const plan = planVendorCredit({ note, mapping: link.mapping || {}, qboLocationId: link.qbo_location_id || null, reason: REASON[request?.reason] || null, invoiceNumber: inv?.invoice_number || null });
-  if (plan.blocked.length) throw new QboError(plan.blocked.join(' '), { status: 400 });
+  const refusedC = plan.blocked.length ? plan.blocked.join(' ') : await postRefusal(conn, token, locationId, String(plan.payload?.TxnDate || note.note_date || ''));
+  if (refusedC) { await noteBlocked(locationId, conn.realm_id, 'vendor_credit', noteId, prior, refusedC); throw new QboError(refusedC, { status: 400 }); }
   const row = await claim(locationId, conn.realm_id, 'vendor_credit', noteId, prior?.realm_id === conn.realm_id ? prior : (prior ? { ...prior, status: 'error' } : null));
   if (!row) return { ok: false, busy: true, error: 'This credit is being sent right now. Look again in a minute.' };
   try {
@@ -246,11 +275,18 @@ Deno.serve(async (req) => {
 
     if (action === 'list') {
       const since = new Date(Date.now() - 120 * 86400000).toISOString().slice(0, 10);
-      const [{ data: invs }, { data: notes }, { data: logs }] = await Promise.all([
+      const [{ data: invs }, { data: notes }] = await Promise.all([
         sb.from('supplier_invoices').select('id, supplier_id, invoice_number, invoice_date, total, status').eq('location_id', locationId).gte('invoice_date', since).order('invoice_date', { ascending: false }).limit(200),
         sb.from('stock_credit_notes').select('id, supplier_id, number, note_date, amount').eq('location_id', locationId).gte('note_date', since).order('note_date', { ascending: false }).limit(200),
-        sb.from('qbo_sync_log').select('kind, ref_id, status, qbo_id, detail, updated_at, realm_id').eq('location_id', locationId).in('kind', ['bill', 'vendor_credit']).limit(1000),
       ]);
+      // 5.12.153: the log rows of the documents shown (a read of the first 1000 rows lost newer ones).
+      const docIds = [...(invs || []).map((i: any) => i.id), ...(notes || []).map((n: any) => n.id)];
+      const logs: any[] = [];
+      for (let i = 0; i < docIds.length; i += 200) {
+        const { data, error } = await sb.from('qbo_sync_log').select('kind, ref_id, status, qbo_id, detail, updated_at, realm_id').eq('location_id', locationId).in('kind', ['bill', 'vendor_credit']).in('ref_id', docIds.slice(i, i + 200));
+        if (error) throw new Error(`Could not read the send log: ${error.message}`);
+        logs.push(...(data || []));
+      }
       const supIds = [...new Set([...(invs || []), ...(notes || [])].map((r: any) => r.supplier_id).filter(Boolean))];
       const { data: sups } = supIds.length ? await sb.from('suppliers').select('id, name').in('id', supIds) : { data: [] as any[] };
       const supName: Record<string, string> = Object.fromEntries((sups || []).map((s: any) => [s.id, s.name]));
@@ -294,6 +330,8 @@ Deno.serve(async (req) => {
       if (plan.blocked.length || !plan.payload) return json({ ok: false, error: plan.blocked.join(' ') || 'Nothing to send.', ...view }, 400);
       if (sent && Number(sent.movement) === plan.movement) return json({ ok: true, already: true, ...view });
       const { token, conn } = await accessFor(sb, link.connection_id);
+      const refusedS = await postRefusal(conn, token, locationId, String(plan.payload.TxnDate || w.to));
+      if (refusedS) return json({ ok: false, error: refusedS, ...view }, 400);
       const row = await claimDate(locationId, conn.realm_id, 'stock_journal', w.to, prior);
       if (!row) return json({ error: 'This journal is being sent right now. Look again in a minute.' }, 409);
       try {
@@ -305,8 +343,10 @@ Deno.serve(async (req) => {
         if (!current) current = (await qboQueryAll(conn, token, 'JournalEntry', `DocNumber = '${q(plan.payload.DocNumber)}'`)).find((j: any) => String(j.PrivateNote || '').startsWith('ServOS closing stock')) || null;
         const version = Number(row.detail?.version || 0) + 1;
         const r = current
-          ? await qboApi(conn, token, '/journalentry', { method: 'POST', body: { ...plan.payload, Id: current.Id, SyncToken: current.SyncToken, sparse: false }, requestId: `stu-${w.to}-${shortHash(locationId)}-${version}` })
-          : await qboApi(conn, token, '/journalentry', { method: 'POST', body: plan.payload, requestId: `stc-${w.to}-${shortHash(locationId)}-${version}` });
+          // 5.12.153: the request id follows the CONTENT (QuickBooks replays the first answer for an id
+          // it has seen, so a reused id could record new figures that QuickBooks never took).
+          ? await qboApi(conn, token, '/journalentry', { method: 'POST', body: { ...plan.payload, Id: current.Id, SyncToken: current.SyncToken, sparse: false }, requestId: `stu-${w.to}-${shortHash(locationId)}-${current.SyncToken}-${shortHash(JSON.stringify(plan.payload))}` })
+          : await qboApi(conn, token, '/journalentry', { method: 'POST', body: plan.payload, requestId: `stc-${w.to}-${shortHash(locationId)}-${shortHash(JSON.stringify(plan.payload))}-${shortHash(row.updated_at)}` });
         const je = r?.JournalEntry;
         if (!je?.Id) throw new Error('QuickBooks did not return the journal entry.');
         await finish(row, 'ok', { by: acc.userId, version, movement: plan.movement, opening: plan.opening, closing: plan.closing, number: plan.payload.DocNumber, error: null }, String(je.Id), r?._tid || null);
@@ -324,23 +364,41 @@ Deno.serve(async (req) => {
       if (!acc.service) return json({ error: 'Only the 15 minute job sends by itself.' }, 403);
       if (!link.detail?.autoBills || !link.detail?.autoBillsSince || billGaps(link.mapping || {}).length) return json({ ok: true, skipped: true });
       const since = link.detail.autoBillsSince;
-      const [{ data: invs }, { data: notes }, { data: logs }] = await Promise.all([
-        sb.from('supplier_invoices').select('id, posted_at, status').eq('location_id', locationId).gte('posted_at', since).limit(200),
-        sb.from('stock_credit_notes').select('id, created_at').eq('location_id', locationId).gte('created_at', since).limit(200),
-        sb.from('qbo_sync_log').select('kind, ref_id, status, updated_at, detail, realm_id').eq('location_id', locationId).in('kind', ['bill', 'vendor_credit']).limit(1000),
-      ]);
-      const due = (kind: string, id: string) => {
-        const r = (logs || []).find((l: any) => l.kind === kind && l.ref_id === id && l.realm_id === link.realm_id);
-        if (!r) return true;
-        if (r.status === 'ok' || r.status === 'sending') return false;
+      // 5.12.153: oldest first, paged, and each page checked against ITS OWN log rows (the old read
+      // took 200 unordered rows and 1000 log rows, so a busy site stopped sending without a word).
+      const due = (r: any) => {
+        if (!r || r.realm_id !== link.realm_id) return true;
+        if (r.status === 'ok') return false;
+        if (r.status === 'sending') return Date.now() - Date.parse(r.updated_at) > LOCK_MS;   // a send cut off mid way
         return Number(r.detail?.tries || 0) < 6 && Date.now() - Date.parse(r.updated_at) > 2 * 3600 * 1000;
       };
+      const dueIds = async (table: string, dateCol: string, kind: string, filter: (row: any) => boolean) => {
+        const out: string[] = [];
+        for (let off = 0; off < 20000 && out.length < 10; off += 500) {
+          const { data, error } = await sb.from(table).select(`id, ${dateCol}${table === 'supplier_invoices' ? ', status' : ''}`).eq('location_id', locationId).gte(dateCol, since)
+            .order(dateCol, { ascending: true }).order('id', { ascending: true }).range(off, off + 499);
+          if (error) throw new Error(`Could not read ${table}: ${error.message}`);
+          const rows = (data || []).filter(filter);
+          if (rows.length) {
+            const { data: logs, error: lErr } = await sb.from('qbo_sync_log').select('ref_id, status, updated_at, detail, realm_id').eq('location_id', locationId).eq('kind', kind).in('ref_id', rows.map((r: any) => r.id));
+            if (lErr) throw new Error(`Could not read the send log: ${lErr.message}`);
+            const byId = new Map((logs || []).map((l: any) => [l.ref_id, l]));
+            for (const r of rows) if (out.length < 10 && due(byId.get(r.id))) out.push(r.id);
+          }
+          if (!data || data.length < 500) break;
+        }
+        return out;
+      };
+      const [billIds, creditIds] = await Promise.all([
+        dueIds('supplier_invoices', 'posted_at', 'bill', (x: any) => String(x.status || '').toUpperCase() === 'POSTED'),
+        dueIds('stock_credit_notes', 'created_at', 'vendor_credit', () => true),
+      ]);
       const results: any[] = [];
-      for (const i of (invs || []).filter((x: any) => String(x.status || '').toUpperCase() === 'POSTED' && due('bill', x.id)).slice(0, 10)) {
-        try { results.push({ id: i.id, ...(await sendBill(locationId, i.id, link, null, true)) }); } catch (e) { results.push({ id: i.id, error: (e as Error).message }); }
+      for (const id of billIds) {
+        try { results.push({ id, ...(await sendBill(locationId, id, link, null, true)) }); } catch (e) { results.push({ id, error: (e as Error).message }); }
       }
-      for (const n of (notes || []).filter((x: any) => due('vendor_credit', x.id)).slice(0, 10)) {
-        try { results.push({ id: n.id, ...(await sendCredit(locationId, n.id, link, null, true)) }); } catch (e) { results.push({ id: n.id, error: (e as Error).message }); }
+      for (const id of creditIds) {
+        try { results.push({ id, ...(await sendCredit(locationId, id, link, null, true)) }); } catch (e) { results.push({ id, error: (e as Error).message }); }
       }
       return json({ ok: true, results });
     }

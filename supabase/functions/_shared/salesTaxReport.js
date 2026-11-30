@@ -70,9 +70,14 @@ export function checkTaxLines(row) {
 
 // A sale's money as the daily entry splits it, in minor units: tax booked, service, and the sales
 // after discounts and before tax (what the customer paid with money for goods, less the tax).
+// 5.12.153 (review): the tax BOOKED, as the daily entry books it. Where tax is included in prices
+// (a VAT site) the entry posts only the tax on the money taken, never the tax inside loyalty or
+// promo credit; where tax is added on (US) it posts both. The report used both everywhere.
+const bookedTax = (parts, taxCtx) => sum(parts.filter((p) => taxCtx?.addedOn || MONEY_KINDS.has(p.kind)), (p) => p.tax);
+
 function saleFigures(row, taxCtx) {
   const { parts } = checkTenderParts(row, taxCtx);
-  const tax = sum(parts, (p) => p.tax);
+  const tax = bookedTax(parts, taxCtx);
   const service = sum(parts, (p) => p.service);
   const money = parts.filter((p) => MONEY_KINDS.has(p.kind));
   const goods = Math.max(0, sum(money, (p) => p.sales) - tax);
@@ -144,7 +149,7 @@ export function salesTaxReport({ saleRows = [], refundRows = [], window, days = 
       const r = refundParts(entry, row, taxCtx);
       const at = r.atMs ?? Date.parse(row.closed_at);
       if (!(at >= window.fromMs && at < window.toMs) || r.skipped) return;
-      const tax = sum(r.parts, (p) => p.tax);
+      const tax = bookedTax(r.parts, taxCtx);
       const service = sum(r.parts, (p) => p.service);
       const goods = Math.max(0, sum(r.parts.filter((p) => MONEY_KINDS.has(p.kind)), (p) => p.sales) - tax);
       if (!tax && !goods && !service) return;

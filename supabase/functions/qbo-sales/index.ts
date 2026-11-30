@@ -208,10 +208,14 @@ async function send(d: any, locationId: string, row: any) {
     current = found.find((j: any) => String(j.PrivateNote || '').startsWith('ServOS daily sales')) || null;
   }
   if (current) {
-    const r = await qboApi(conn, token, '/journalentry', { method: 'POST', body: { ...plan.payload, Id: current.Id, SyncToken: current.SyncToken, sparse: false }, requestId: `jeu-${plan.payload.TxnDate}-${h}-${version}` });
+    // 5.12.153: request ids follow the CONTENT and the record's SyncToken. QuickBooks answers a
+    // request id it has seen with its FIRST answer (sandbox test 10), so the old id (the version,
+    // raised only on success) could record new figures QuickBooks never took after a lost reply.
+    const r = await qboApi(conn, token, '/journalentry', { method: 'POST', body: { ...plan.payload, Id: current.Id, SyncToken: current.SyncToken, sparse: false }, requestId: `jeu-${plan.payload.TxnDate}-${h}-${current.SyncToken}-${plan.hash}` });
     return { je: r?.JournalEntry, tid: r?._tid || null, version, changed: true };
   }
-  const r = await qboApi(conn, token, '/journalentry', { method: 'POST', body: plan.payload, requestId: `jec-${plan.payload.TxnDate}-${h}-${version}` });
+  // A new entry: content plus this claim (a lost reply is found by its number above, never made twice).
+  const r = await qboApi(conn, token, '/journalentry', { method: 'POST', body: plan.payload, requestId: `jec-${plan.payload.TxnDate}-${h}-${plan.hash}-${shortHash(row.updated_at)}` });
   return { je: r?.JournalEntry, tid: r?._tid || null, version, changed: false };
 }
 
@@ -228,8 +232,11 @@ Deno.serve(async (req) => {
   const action = String(body.action || (body.auto ? 'post' : ''));
   const nowMs = Date.now();
 
+  // 5.12.153: what the morning post was doing when it failed, so the failure is on the day's row.
+  let autoDate: string | null = null; let autoPrior: any = null; let claimed = false; let realmRef: string | null = null;
   try {
     const link = await siteLink(locationId);
+    realmRef = link.realm_id || null;
 
     if (action === 'history') {
       const { data } = await sb.from('qbo_sync_log').select('*').eq('location_id', locationId).eq('kind', KIND).order('ref_date', { ascending: false }).limit(60);
@@ -279,11 +286,29 @@ Deno.serve(async (req) => {
         if (!link.auto_daily) return json({ ok: true, skipped: 'auto_off' });
         const venue = await venueClock(platform, locationId);
         const cur = currentBusinessDay(nowMs, venue.timezone, venue.dayStart);
-        date = autoDay(nowMs, cur, businessDayWindow(cur, venue.timezone, venue.dayStart).fromMs, addDays);
-        if (link.start_date && date < link.start_date) return json({ ok: true, skipped: 'before_start', date });
+        const newest = autoDay(nowMs, cur, businessDayWindow(cur, venue.timezone, venue.dayStart).fromMs, addDays);
+        if (link.start_date && newest < link.start_date) return json({ ok: true, skipped: 'before_start', date: newest });
+        // 5.12.153: catch up. The oldest of the last 7 days (never before the start day) that is not
+        // in QuickBooks and was not looked at in the last 50 minutes, so days missed while the
+        // connection was down go in by themselves, and a day that is not ready never holds up the rest.
+        let first = addDays(newest, -6);
+        if (link.start_date && link.start_date > first) first = link.start_date;
+        const { data: seenRows, error: seenErr } = await sb.from('qbo_sync_log').select('ref_date, status, qbo_id, updated_at').eq('location_id', locationId).eq('kind', KIND).gte('ref_date', first).lte('ref_date', newest);
+        if (seenErr) throw new Error(`Could not read the days sent: ${seenErr.message}`);
+        const seen = new Map((seenRows || []).map((r: any) => [r.ref_date, r]));
+        date = '';
+        for (let d = first; d <= newest; d = addDays(d, 1)) {
+          const r: any = seen.get(d);
+          if (r && ((r.status === 'ok' && r.qbo_id) || r.status === 'empty')) continue;
+          if (r && nowMs - Date.parse(r.updated_at) < 50 * 60000) continue;
+          date = d; break;
+        }
+        if (!date) return json({ ok: true, already: true, date: newest });
+        autoDate = date;
       }
       if (!isYmd(date)) return json({ error: 'Choose a day.' }, 400);
       const prior = await logRow(locationId, date);
+      autoPrior = prior;
       if (body.auto && prior?.qbo_id && prior.status === 'ok') return json({ ok: true, already: true, date });
 
       const d = await planDay(locationId, date, link, { nowMs, makeTenders: action === 'post', userId: acc.userId });
@@ -312,6 +337,7 @@ Deno.serve(async (req) => {
       }
       const held = await claim(locationId, d.conn.realm_id, date, prior);
       if (!held.ok) return json({ error: 'This day is being sent right now. Wait a minute, then look again.' }, 409);
+      claimed = true;
       const row = held.row;
       try {
         const r = await send(d, locationId, row);
@@ -333,6 +359,9 @@ Deno.serve(async (req) => {
     return json({ error: 'Unknown action' }, 400);
   } catch (e) {
     const qe = e instanceof QboError ? e : null;
+    if (body.auto && autoDate && !claimed && realmRef) {
+      try { await noteDay(locationId, realmRef, autoDate, autoPrior, 'error', (e as Error).message || 'QuickBooks request failed'); } catch { /* the reply below still says it */ }
+    }
     return json({ error: (e as Error).message || 'QuickBooks request failed', reconnect: qe?.reconnect || false, tid: qe?.tid || null }, qe?.status && qe.status < 500 ? qe.status : 500);
   }
 });

@@ -1,5 +1,18 @@
 export const CHANGELOG = [
   {
+    v: '5.12.153',
+    date: '29 Nov 2026',
+    items: [
+      'QuickBooks fixes from a full review of 5.12.131 to 5.12.144. The daily entry figures were checked on 300 made up US days and balanced every time; these fixes are around it.',
+      'Supplier bills: Send by themselves now sends the oldest bills first and checks every one (it read 200 at random, so a busy site could stop sending without a word). A bill or credit that cannot be sent is noted with its reason and tried less often, so it no longer holds up the rest. A send cut off half way is tried again.',
+      'Supplier bills, supplier credits and month end stock now follow the QuickBooks close date (QuickBooks itself lets an app post into closed books) and refuse a live company in another currency, like the daily entry.',
+      'Daily sales: the morning post now catches up. Any of the last 7 days not in QuickBooks yet (never before the start day) goes in by itself, for example after the QuickBooks connection was down for a few days. A day that fails now shows the reason in History.',
+      'Daily sales: each send to QuickBooks has a request id made from its figures, so a send again after a lost reply can never be recorded as sent while QuickBooks kept the earlier figures.',
+      'Daily sales: a day paid with a booking deposit or a gift card now warns that deposits taken and gift cards sold online are not sent yet, so they are recorded by hand.',
+      'Sales tax report: at a site with tax included in prices, the tax on loyalty and promo credit is left out, as in the daily entry, so the report and the entries agree.',
+    ],
+  },
+  {
     v: '5.12.152',
     date: '29 Nov 2026',
     items: [
