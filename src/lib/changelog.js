@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    v: '5.12.166',
+    date: '30 Nov 2026',
+    items: [
+      'Menu: at a site in a Multi site menu, a category the site made itself (not run by the Multi site menu) now says "This site only" in the list, so two categories with one name are never mixed up.',
+      'Multi site menu: on each publish a site\'s copy of a category takes the Multi site menu\'s name. Sandy\'s copy of "Salads - À La Carte" was still called "Salads - Catering".',
+    ],
+  },
+  {
     v: '5.12.165',
     date: '30 Nov 2026',
     items: [

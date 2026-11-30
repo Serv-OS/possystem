@@ -23,7 +23,7 @@
 import { useState, useMemo, useCallback, useEffect, useRef, createContext, useContext } from 'react';
 import { attachCatOptions, splitLockedTargets, lockedResultLine } from '../../lib/menu/modifierAttach';
 import { useStore, findDuplicateProductName, bulkUpdateMenuItems, bulkSummaryWords, runInMenuWriteQueue, MENU_WAIT_MS, loadVenueMenu, tabVenue } from '../../store';
-import { msmManagedState, subscribeMsmManaged, isMsmManaged, msmManagedMenuRole, msmMenuDeleteWords, msmCategoryDeleteWords } from '../../lib/msm/msmManaged.js';
+import { msmManagedState, subscribeMsmManaged, isMsmManaged, msmManagedMenuRole, msmMenuDeleteWords, msmCategoryDeleteWords, msmSiteOnlyCategory } from '../../lib/msm/msmManaged.js';
 import { siteCategoryAddWords, siteCategoryDeleteWords } from '../../lib/categoryDelete.js';
 import { itemLock, groupLock, OWNED_TAX_KEYS } from '../../lib/msm/msmLock.js';
 import { ONCE_EACH, isOnceEach, isSeveral } from '../../lib/choiceKinds.js';
@@ -1224,6 +1224,7 @@ function MenuTab() {
                   <div style={{ width:8, height:8, borderRadius:3, background:color, flexShrink:0, boxShadow:'inset 0 0 0 1px rgba(0,0,0,.1)' }}/>
                   <CatGlyph cat={cat} size={20}/>
                   <span title={cat.label} style={{ fontSize:13.5, fontWeight:active?700:600, color:active?color:(count===0?'var(--t3)':'var(--t1)'), flex:1, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', minWidth:0 }}>{cat.label}</span>
+                  {msmSiteOnlyCategory(cat.id) && <span data-testid="category-site-only" title="Made at this site. The Multi site menu does not run it, so its changes never reach the other sites." style={{ fontSize:9.5, fontWeight:700, color:'var(--amb, #b45309)', border:'1px solid currentColor', borderRadius:5, padding:'1px 5px', flexShrink:0, whiteSpace:'nowrap' }}>This site only</span>}
                   {/* Fixed-width zone: count cross-fades out as actions fade in */}
                   <span style={{ position:'relative', width:118, height:20, flexShrink:0 }}>
                     <span className="mm-count" style={{ position:'absolute', right:2, top:'50%', transform:'translateY(-50%)', fontSize:11.5, fontVariantNumeric:'tabular-nums', color:count===0?'var(--t4)':'var(--t3)' }}>{count}</span>
@@ -1254,6 +1255,7 @@ function MenuTab() {
                           background:!sr&&so?'var(--acc-d)':sa?sc+'18':'transparent' }}>
                         <CatGlyph cat={sub} size={17}/>
                         <span title={sub.label} style={{ fontSize:13, fontWeight:sa?700:500, color:sa?sc:(subCount===0?'var(--t3)':'var(--t2)'), flex:1, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', minWidth:0 }}>{sub.label}</span>
+                        {msmSiteOnlyCategory(sub.id) && <span data-testid="category-site-only" title="Made at this site. The Multi site menu does not run it, so its changes never reach the other sites." style={{ fontSize:9.5, fontWeight:700, color:'var(--amb, #b45309)', border:'1px solid currentColor', borderRadius:5, padding:'1px 5px', flexShrink:0, whiteSpace:'nowrap' }}>This site only</span>}
                         <span style={{ position:'relative', width:64, height:18, flexShrink:0 }}>
                           <span className="mm-count" style={{ position:'absolute', right:2, top:'50%', transform:'translateY(-50%)', fontSize:11, fontVariantNumeric:'tabular-nums', color:subCount===0?'var(--t4)':'var(--t3)' }}>{subCount}</span>
                           <span className="mm-acts" style={{ position:'absolute', right:0, top:'50%', transform:'translateY(-50%)', display:'flex', gap:4 }}>

@@ -69,6 +69,14 @@ export function msmManagedMenuRole(id) {
 export function msmCategoryDeleteWords(id) {
   return id && state.categories.has(id) ? 'The Multi site menu manages this category, so it cannot be deleted here. Remove it in the Multi site menu (Categories tab).' : '';
 }
+/**
+ * 5.12.166 (Peter, 30 Nov 2026: "thats so confusing that this can happen"): a category at a site that
+ * IS in a Multi site menu, but that the Multi site menu does not run (the site made or imported it).
+ * The list marks it, so two categories of one name are never mistaken for each other.
+ */
+export function msmSiteOnlyCategory(id) {
+  return !!id && state.menus.size > 0 && !state.categories.has(id);
+}
 /** Why a managed menu cannot be deleted at the site, in words ('' when it can). */
 export function msmMenuDeleteWords(id) {
   const role = msmManagedMenuRole(id);
