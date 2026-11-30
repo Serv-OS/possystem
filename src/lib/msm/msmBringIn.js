@@ -656,7 +656,7 @@ function bringMachinery(ctx) {
       C.optionSites.push({ option_id: o.id, location_id: loc, venue_option_id: null, active: false, price: null, kept: {} });
     }
   }
-  return { productFields, addProductSite, mapGroup, bringSubItem };
+  return { productFields, addProductSite, mapGroup, bringSubItem, catOf };
 }
 
 // THE SETTLE, then the proof: every value the site has that differs from what the create changes
@@ -1048,6 +1048,83 @@ export function subItemCountWords(list, siteName) {
  * own (a step that cannot is left out and said). Then the whole set is planned once more and must
  * write nothing. Returns { ok, changes, words, problems, counts: { groups, products, subItems } }.
  */
+// ── CATEGORIES WITH NOTHING IN THEM (5.12.159) ───────────────────────────────────────────────
+// Peter, 30 Nov 2026: "catagories with nothing in them dont come in and they need to". A category
+// only came into the Multi site menu with a product, so one a site made first (to build its menu
+// categories first, then products) never did. Now a site's own category on a menu the Multi site
+// menu manages is listed and brought in like a product: by the same rule (catOf), so a category of
+// the same name is used, never a twin, and nothing is written at the site.
+
+/** The site's categories (on a menu the Multi site menu manages) that the Multi site menu does not have. */
+export function ownCategories(central, locationId, raw) {
+  const loc = locationId;
+  const site = listOf(central?.sites).find((s) => s.location_id === loc);
+  if (!site) return [];
+  const { inMenu } = categoriesInMenu(raw, site.venue_menu_id || null, extraMenusHere(central, loc, raw).map((x) => x.venueMenuId));
+  const mapped = new Set(listOf(central?.catSites).filter((cs) => cs.location_id === loc).map((cs) => cs.venue_category_id));
+  const here = new Set(listOf(central?.catSites).filter((cs) => cs.location_id === loc).map((cs) => cs.category_id));
+  const vCats = listOf(raw?.categories).filter(Boolean);
+  const byId = new Map(vCats.map((c) => [c.id, c]));
+  const labelOf = (c) => String(c?.label ?? '').trim();
+  const anySite = new Set(listOf(central?.catSites).map((cs) => cs.category_id));
+  const out = [];
+  for (const v of vCats) {
+    if (!inMenu.has(v.id) || mapped.has(v.id) || v.is_special || v.archived === true || !labelOf(v)) continue;
+    // A category of the same name the Multi site menu already has HERE is the same one (5.12.145): not listed.
+    const parentCentral = v.parent_id ? listOf(central?.catSites).find((cs) => cs.location_id === loc && cs.venue_category_id === v.parent_id)?.category_id || null : null;
+    // So is one at no site yet (brought in or made in the draft): publish takes the site's own for it.
+    if (listOf(central?.categories).some((c) => c && !c.archived && (here.has(c.id) || !anySite.has(c.id)) && (c.parent_id || null) === parentCentral && normName(c.label) === normName(labelOf(v)))) continue;
+    out.push({ id: v.id, name: labelOf(v), parent: v.parent_id ? labelOf(byId.get(v.parent_id)) || null : null });
+  }
+  return out.sort((a, b) => (a.parent || a.name).localeCompare(b.parent || b.name) || a.name.localeCompare(b.name));
+}
+
+/** "Leeds has 2 categories of its own, not in the Multi site menu." */
+export function ownCategoryCountWords(n, siteName) {
+  return `${siteName} has ${n} categor${n === 1 ? 'y' : 'ies'} of its own, not in the Multi site menu.`;
+}
+
+/**
+ * The draft changes that bring the site's own categories in (all of them, or venueCatIds only).
+ * Returns { ok, changes, words, problems, count }.
+ */
+export function bringInCategoriesChanges(central, locationId, raw, opts = {}) {
+  const loc = locationId;
+  const siteName = opts.siteName || 'this site';
+  const idGen = opts.idGen || defaultUuid;
+  const fail = (w) => ({ ok: false, changes: [], words: [], problems: [w], count: 0 });
+  if (!raw) return fail('Read the sites first.');
+  if (!listOf(central?.sites).some((s) => s.location_id === loc)) return fail('That site is not in the Multi site menu yet. Add the site first.');
+  const C = applyChanges(central, []).central;
+  const changes = [];
+  const words = [];
+  const items = listOf(raw?.items).filter(Boolean);
+  const productOfItem = new Map(listOf(C.productSites).filter((ps) => ps.location_id === loc).map((ps) => [ps.venue_item_id, ps.product_id]));
+  const groupsHere = new Map(listOf(raw?.groups).filter(Boolean).map((g) => [g.id, g]));
+  const { catOf } = bringMachinery({ C, changes, loc, raw, items, idGen, siteName, words, productOfItem,
+    siteRows: { ps: new Map(), gs: new Map(), os: new Map() }, affected: { products: new Set(), groups: new Set() }, groupsHere });
+  const want = opts.venueCatIds ? new Set(opts.venueCatIds) : null;
+  const list = ownCategories(C, loc, raw).filter((x) => !want || want.has(x.id));
+  if (!list.length) return fail(`Every category ${siteName} has is in the Multi site menu.`);
+  let count = 0;
+  for (const x of list) {
+    const before = changes.length;
+    const id = catOf(x.id);
+    if (!id) { words.push(`"${x.name}" was left out: its parent category is not at ${siteName}.`); continue; }
+    if (changes.length === before) {
+      // A Multi site menu category of the same name that is not at this site yet: it is touched, so
+      // publish takes the site's own category for it (nothing is written at the site).
+      const c = listOf(C.categories).find((k) => k.id === id);
+      changes.push({ target: 'category', entity_id: id, location_id: null, op: 'update', after: { label: c?.label ?? x.name }, before: { label: c?.label ?? x.name } });
+      words.push(`"${x.name}" at ${siteName} becomes ${siteName}'s copy of the Multi site menu's "${c?.label ?? x.name}".`);
+    }
+    count++;
+  }
+  if (!changes.length) return { ...fail(words.join(' ') || `Nothing to bring in from ${siteName}.`) };
+  words.push(`Nothing changes at ${siteName} when you publish. The other sites get ${count === 1 ? 'this category' : 'these categories'} when you publish, empty until products go in.`);
+  return { ok: true, changes, words, problems: [], count };
+}
+
 export function bringInAllChanges(central, locationId, raw, opts = {}) {
   const loc = locationId;
   const siteName = opts.siteName || 'this site';
@@ -1059,7 +1136,7 @@ export function bringInAllChanges(central, locationId, raw, opts = {}) {
   let changes = [];
   const words = [];
   const problems = [];
-  const counts = { groups: 0, products: 0, subItems: 0 };
+  const counts = { groups: 0, products: 0, subItems: 0, categories: 0 };
   const take = (r, kind) => {
     if (!r.ok) { problems.push(...r.problems); return false; }
     changes = [...changes, ...r.changes];
@@ -1082,6 +1159,11 @@ export function bringInAllChanges(central, locationId, raw, opts = {}) {
     const r = repairSubItemsChanges(C, loc, raw, { idGen, siteName });
     if (r.ok) { changes = [...changes, ...r.changes]; C = applyChanges(C, r.changes).central; counts.subItems = r.count; words.push(r.words[0]); }
     problems.push(...r.problems);
+  }
+  // 5.12.159: the site's categories still not in (empty ones: the rest came in with their products).
+  if (ownCategories(C, loc, raw).length) {
+    const r = bringInCategoriesChanges(C, loc, raw, { idGen, siteName });
+    if (r.ok) { changes = [...changes, ...r.changes]; C = applyChanges(C, r.changes).central; counts.categories = r.count; words.push(`${r.count} categor${r.count === 1 ? 'y' : 'ies'} with nothing in ${r.count === 1 ? 'it' : 'them'} yet come${r.count === 1 ? 's' : ''} in too.`); }
   }
   // 5.12.123: what was left out (a Combo with steps stays at its site for now) is not "in the group
   // menu": then it is everything ELSE, and the reason follows.

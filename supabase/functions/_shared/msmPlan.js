@@ -1293,11 +1293,31 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
   }
 
   // ── 4. Categories the set touched ─────────────────────────────────────────
+  // A category that holds a product (not removed), itself or in a category under it (5.12.159).
+  const holdsProducts = (cid) => {
+    const under = new Set([cid]);
+    for (let grew = true, n = 0; grew && n < 10; n++) {
+      grew = false;
+      for (const k of listOf(C.categories)) if (k && k.parent_id && under.has(k.parent_id) && !under.has(k.id)) { under.add(k.id); grew = true; }
+    }
+    return listOf(C.products).some((p) => p && !p.archived && (under.has(p.category_id) || listOf(p.extra_category_ids).some((x) => under.has(x))));
+  };
   for (const [cid, t] of T.categories) {
     const c = catById.get(cid);
     if (!c) continue;
     const vid = venueCatOf(cid);
-    if (!vid) continue;                         // created lazily when a product needs it
+    if (!vid) {
+      // 5.12.159 (Peter, 30 Nov 2026: "catagories with nothing in them dont come in and they need
+      // to"). A category made or changed in the Multi site menu reaches every site when it is
+      // published, even with no products in it yet, so a menu can be built categories first.
+      // Before, a category was only made at a site when a product there needed it. One the site
+      // already has by the same name is taken (nothing is written there); a removed one never is.
+      // Only a category with no products in it or under it: one that holds products still comes to
+      // a site when a product there needs it, so a product on at one site only never leaves an
+      // empty category at the others.
+      if (t.op !== 'remove' && !c.archived && !holdsProducts(cid)) ensureCategory(cid, c.label);
+      continue;
+    }
     const vrow = vCatById.get(vid);
     const meta = { categoryId: cid };
     // 5.12.102: a category this plan just mapped to the site's own keeps the site's name, place and
