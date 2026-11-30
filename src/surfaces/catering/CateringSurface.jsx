@@ -564,7 +564,7 @@ export default function CateringSurface({ location }) {
       )}
 
       {openItem && combosReady && comboHasSteps(openItem) && (
-        <OnlineComboSheet key={comboEdit || openItem.id} item={openItem} theme={theme} rows={items} priceFor={priceFor}
+        <OnlineComboSheet key={comboEdit || openItem.id} item={openItem} theme={theme} rows={items} priceFor={priceFor} screen="catering"
           orderType={fulfilment || 'collection'} fulfilment={fulfilment}
           eightySixIds={[...eightySix, ...Object.keys(cfg?.item_limits || {}).filter((id) => limitFor(id).max === 0)]}
           stockLevels={stockLevels} basket={comboEdit ? cart.filter((l) => l.comboId !== comboEdit) : cart}

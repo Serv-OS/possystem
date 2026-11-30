@@ -58,7 +58,7 @@ export default function OnlineComboSheet({
     if (!groupIds.length) { setGroupDefs([]); return undefined; }
     if (!supabase) return undefined;
     supabase.from('modifier_groups').select('id, name, min, max, selection_type, options, sort_order').in('id', groupIds)
-      .then(({ data, error }) => { if (alive && !error && Array.isArray(data)) setGroupDefs(groupsShownOn(data, rows, 'online', fulfilment)); })
+      .then(({ data, error }) => { if (alive && !error && Array.isArray(data)) setGroupDefs(groupsShownOn(data, rows, screen, fulfilment)); })
       .catch(() => {});
     return () => { alive = false; };
   }, [groupIds.join(','), fulfilment]);   // eslint-disable-line react-hooks/exhaustive-deps
