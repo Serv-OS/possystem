@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    v: '5.12.170',
+    date: '30 Nov 2026',
+    items: [
+      'Catering page: a product card shows the first two lines of its description, then "...", like online ordering. The whole description was shown on the card, so long ones (the packages) made the cards uneven.',
+      'Product details on the catering page, online ordering and the kiosk keep the description\'s own line breaks (a package list reads one item per line). They ran together into one block.',
+    ],
+  },
+  {
     v: '5.12.169',
     date: '30 Nov 2026',
     items: [

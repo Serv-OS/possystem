@@ -190,7 +190,7 @@ export default function OnlineComboSheet({
 
         <div style={{ padding: '14px 22px 8px' }}>
           <div style={{ fontSize: 22, fontWeight: 800, lineHeight: 1.2, paddingRight: 36 }}>{display}</div>
-          {desc && <div style={{ fontSize: 14, color: muted, marginTop: 6, lineHeight: 1.5 }}>{desc}</div>}
+          {desc && <div style={{ fontSize: 14, color: muted, marginTop: 6, lineHeight: 1.5, whiteSpace: 'pre-line' }}>{desc}</div>}
           <div style={{ fontSize: 14, fontWeight: 700, marginTop: 8 }}>{money(totals.setPrice)}</div>
           <AllergenChips ids={item.allergens} size="card" palette={palette} style={{ marginTop: 6 }}/>
           {say && (
