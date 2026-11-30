@@ -383,8 +383,10 @@ export default function WfPayroll({ ctx, staff = [], privateHidden = false, role
               </table>
             </div>
             {(run.tipFlags || []).map((f) => (
-              <div key={f.staffId} style={{ fontSize: 12.5, color: 'var(--amber)', marginTop: 10 }}>
-                {nameOf(f.staffId)} was given {money(f.amount)} more in cash tips than their tips for this period. Check the tips paid in cash.
+              <div key={`${f.code}:${f.staffId}`} style={{ fontSize: 12.5, color: 'var(--amber)', marginTop: 10 }}>
+                {f.code === 'refund_over_tips'
+                  ? `${nameOf(f.staffId)} had ${money(f.amount)} more tips refunded this period (from sales in an earlier period) than tips earned in it. Their tips are 0 here, never taken off their wages: settle the rest by hand if needed.`
+                  : `${nameOf(f.staffId)} was given ${money(f.amount)} more in cash tips than their tips for this period. Check the tips paid in cash.`}
               </div>
             ))}
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
