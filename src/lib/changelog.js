@@ -1,5 +1,18 @@
 export const CHANGELOG = [
   {
+    v: '5.12.149',
+    date: '29 Nov 2026',
+    items: [
+      'Payroll shared core, part 3, the tip ledger. Workforce, Payroll: refunded tips now come off the server\'s direct tips (they never did before).',
+      'Tips paid in cash: a new button on Payroll records tips handed to someone in cash from the drawer (who, day, amount, note). Payroll still reports them as tips but takes them off what it pays, so nobody is paid twice. The table shows Paid in cash and Tips to pay, and both export files carry them.',
+      'A warning when someone was handed more tips in cash than they earned in the period.',
+      'A tip paid in cash inside a closed pay run cannot be added, changed or deleted.',
+      'US: each person\'s tips are now kept by the job the check was sold in (for the new tipped job codes on the W-2).',
+      'The tip read is now paged, so a busy period with more than 1000 tipped checks is counted in full.',
+      'Every payroll with no cash payouts and no refunded tips is exactly as before (the UK payroll file is checked character for character). Needs SQL 20261225a for Tips paid in cash.',
+    ],
+  },
+  {
     v: '5.12.148',
     date: '29 Nov 2026',
     items: [

@@ -1647,3 +1647,29 @@ export async function savePayrollNumbers(employerId, orgId, rows) {
   const { error } = await supabase.from('wf_payroll_ids').upsert(clean, { onConflict: 'employer_id,person_key' });
   if (error) throw new Error(error.message);
 }
+
+// ============================================================================
+// 5.12.149: TIPS PAID IN CASH (wf_tip_payouts, SQL 20261225a). Payroll's tip ledger
+// (_shared/tipLedger.js) reports them as tips and takes them off what payroll pays.
+// ============================================================================
+/** Payouts in a pay period, newest first; null when SQL 20261225a is not run yet. */
+export async function loadTipPayouts(locationId, fromIso, toIso) {
+  if (isMock || !supabase || !locationId) return [];
+  const { data, error } = await supabase.from('wf_tip_payouts').select('id, staff_id, amount, paid_on, note, created_at')
+    .eq('location_id', locationId).gte('paid_on', fromIso).lte('paid_on', toIso).order('paid_on', { ascending: false }).limit(1000);
+  if (error) {
+    if (/wf_tip_payouts/.test(error.message || '') && /does not exist|schema cache|Could not find|42P01/i.test(`${error.code || ''} ${error.message || ''}`)) return null;
+    throw new Error(error.message);
+  }
+  return (data || []).map((r) => ({ id: r.id, staffId: r.staff_id, amount: Number(r.amount), paidOn: r.paid_on, note: r.note || null }));
+}
+/** Record one payout (already checked by cleanTipPayout). */
+export async function addTipPayout(p, locationId, orgId, userId) {
+  const org = await resolveOrgForLocation(locationId, orgId);
+  const { error } = await supabase.from('wf_tip_payouts').insert({ location_id: locationId, org_id: org, staff_id: p.staffId, amount: p.amount, paid_on: p.date, note: p.note || null, recorded_by: userId || null });
+  if (error) throw new Error(error.message);
+}
+export async function deleteTipPayout(id) {
+  const { error } = await supabase.from('wf_tip_payouts').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+}
