@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.172',
+    date: '30 Nov 2026',
+    items: [
+      'A page left open across an update no longer stops on "App Error: Failed to fetch dynamically imported module". It reloads itself once and opens the screen.',
+    ],
+  },
+  {
     v: '5.12.171',
     date: '30 Nov 2026',
     items: [
