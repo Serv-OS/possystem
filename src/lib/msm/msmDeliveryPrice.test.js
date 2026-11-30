@@ -2,10 +2,10 @@
 //
 // Peter, 27 Nov 2026 (Mozz): "then also I cant set a delivery price in the multi site menu manager".
 // On 17 Oct 2026 Delivery had been left out on purpose ("a platform price, set by the menu chosen for
-// that platform at each site"), so the group menu stored delivery prices and no screen showed them
+// that platform at each site"), so the Multi site menu stored delivery prices and no screen showed them
 // and publish never wrote them.
 //
-// THE GUARD these tests pin: a delivery price a SITE set for itself, that the group menu never held,
+// THE GUARD these tests pin: a delivery price a SITE set for itself, that the Multi site menu never held,
 // is never touched by a publish. An edit to Takeaway must not clear it.
 //
 // Run: npm test
@@ -38,9 +38,9 @@ function setup(prep = () => {}) {
   return { v, central, product, rowAt, plan, pricingWrites };
 }
 
-test('Delivery is an order type price the group menu sets and publish writes', () => {
+test('Delivery is an order type price the Multi site menu sets and publish writes', () => {
   assert.deepEqual([...PUBLISHED_CHANNELS], ['dineIn', 'takeaway', 'collection', 'delivery', 'driveThru']);
-  assert.deepEqual([...PUBLISHED_CHANNELS], [...CHANNELS], 'every price a venue row carries is one the group menu can set');
+  assert.deepEqual([...PUBLISHED_CHANNELS], [...CHANNELS], 'every price a venue row carries is one the Multi site menu can set');
   assert.deepEqual(shownPriceTypes({ menu: { order_types: ['dineIn', 'delivery'] }, products: [] }).types, ['dineIn', 'delivery']);
   assert.equal(examplePrice('delivery', { default_price: 10, default_channels: { delivery: 12 } }, {}), 12, 'the tax example uses the delivery price');
   assert.equal(examplePrice('delivery', { default_price: 10, default_channels: {} }, {}), 10, 'blank uses the Standard price');
@@ -62,9 +62,9 @@ test('a group delivery price goes to every site; one site can have its own', () 
 });
 
 test('THE GUARD: a delivery price a site set for itself is never cleared by another price edit', () => {
-  // Site A set its own delivery price in its Back Office after the group menu was made.
+  // Site A set its own delivery price in its Back Office after the Multi site menu was made.
   const { v, central, product, rowAt, plan, pricingWrites } = setup();
-  assert.equal(product.default_channels?.delivery ?? null, null, 'the group menu holds no delivery price for it');
+  assert.equal(product.default_channels?.delivery ?? null, null, 'the Multi site menu holds no delivery price for it');
   rowAt(A).pricing = { ...(rowAt(A).pricing || {}), delivery: 9.75 };
   const ctx = { live: central, eff: central };
   const takeaway = defaultPriceChange(ctx, product.id, 3.15, 'takeaway');
@@ -80,7 +80,7 @@ test('THE GUARD: a delivery price a site set for itself is never cleared by anot
 
 test('taking the group\'s delivery price away does take it away at the sites', () => {
   const { v, central, product, rowAt, plan, pricingWrites } = setup();
-  // Published state: the group menu holds 12.50 for delivery and both sites have it.
+  // Published state: the Multi site menu holds 12.50 for delivery and both sites have it.
   const live = applyChanges(central, [defaultPriceChange({ live: central, eff: central }, product.id, 12.5, 'delivery').change]).central;
   for (const loc of [A, B]) rowAt(loc).pricing = { ...(rowAt(loc).pricing || {}), delivery: 12.5 };
   const clear = defaultPriceChange({ live, eff: live }, product.id, null, 'delivery');
@@ -88,7 +88,7 @@ test('taking the group\'s delivery price away does take it away at the sites', (
   assert.equal(clear.change.before.default_channels.delivery, 12.5, 'the change says what was there');
   for (const loc of [A, B]) assert.deepEqual(pricingWrites(plan(live, [clear.change], loc, v[loc])), [['pricing.delivery', null]]);
   // A change with no "before" (an older draft): not known what moved, so a delivery price is only
-  // ever written where the group menu holds one. Nothing is cleared by guesswork.
+  // ever written where the Multi site menu holds one. Nothing is cleared by guesswork.
   const blind = { ...clear.change, before: {} };
   assert.deepEqual(pricingWrites(plan(live, [blind], A, v[A])), []);
 });
@@ -105,7 +105,7 @@ test('a site that joins or a product turned on at a site: a delivery price goes 
   assert.equal(withPrice?.pricing?.delivery, 12.5);
   const without = plan(central, [on], B, vB).writes.items.insert.find((r) => r.id === ps.venue_item_id);
   assert.ok(without, 'the row is made');
-  assert.ok(!('delivery' in without.pricing), 'no delivery key when the group menu has no delivery price');
+  assert.ok(!('delivery' in without.pricing), 'no delivery key when the Multi site menu has no delivery price');
 });
 
 // 5.12.120, the word. Peter, 27 Nov 2026: "its not a size though, variants are not just sizes".

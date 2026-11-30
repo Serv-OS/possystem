@@ -19,7 +19,7 @@ import { groupSites } from './msmGroupFixture.js';
 function ctx() {
   const sites = groupSites();
   const { central } = buildCentral(proposeImport(sites, { idGen: idGen() }), sites, {}, { idGen: idGen('g') });
-  central.menu = { id: 'm1', name: 'Group menu', refreshed_at: 'x' };
+  central.menu = { id: 'm1', name: 'Multi site menu', refreshed_at: 'x' };
   const G = (n) => central.groups.find((g) => g.name === n);
   const O = (n, g = 'Milk') => central.options.find((o) => o.name === n && o.group_id === G(g).id);
   const P = (n) => central.products.find((p) => p.name === n);

@@ -8,7 +8,7 @@
 // lib/categoryPhoto.js checkPhotoFile (jpg, png or webp, 5 MB at most). Each upload is its own file
 // (<site>/msm-<id>-<time>.<ext>), never the live one replaced in place. The file goes under the
 // site this Back Office tab is on (the person's own site, which the storage rules let them write);
-// the link is the group menu's photo and publish writes that same link to every site's product, so
+// the link is the Multi site menu's photo and publish writes that same link to every site's product, so
 // the till, kiosk, online, QR and boards show it. Choose or drop a photo, see it, replace it,
 // remove it; "or paste a link" stays as a small option. Nothing is saved to any site here: the link
 // goes into the draft with the rest of the sheet.

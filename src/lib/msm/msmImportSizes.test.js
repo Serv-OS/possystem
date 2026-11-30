@@ -150,8 +150,8 @@ test('7. switched off rows are in no list, never clash, have no row, and are cou
   for (const n of ['White', 'New variant', 'Old special']) assert.ok(!listed.includes(n), `${n} is in no list`);
   for (const c of r.clashes) for (const x of c.copies) assert.ok(!off.includes(x.id), `${x.id} is in no clash`);
   assert.deepEqual(r.switchedOff, { count: 6, sizeCopies: 1, bySite: { [A]: 1, [B]: 4, [C]: 1 } });
-  assert.equal(R.switchedOffWords(r), '6 deleted or switched off products at your sites stay as they are, not in the group menu.');
-  assert.equal(R.switchedOffWords({ switchedOff: { count: 1 } }), '1 deleted or switched off product at your sites stays as it is, not in the group menu.');
+  assert.equal(R.switchedOffWords(r), '6 deleted or switched off products at your sites stay as they are, not in the Multi site menu.');
+  assert.equal(R.switchedOffWords({ switchedOff: { count: 1 } }), '1 deleted or switched off product at your sites stays as it is, not in the Multi site menu.');
   assert.equal(R.switchedOffWords({ switchedOff: { count: 0 } }), '');
 });
 
@@ -181,14 +181,14 @@ test('8. clashes are only rows on sale: a second Mocha copy and Site C\'s own Co
   assert.deepEqual(R.clashLine(mocha, o), {
     title: 'Mocha',
     situation: 'Site C sells 2 copies of the shared Mocha:',
-    copies: ['Copy 1: £3.20 · Specials · on the menu · goes in the group menu', 'Copy 2: £3.20 · no category · not on this menu'],
-    words: 'The one marked "goes in the group menu" comes in and the other stays Site C\'s own, as it is today; if Site C no longer sells it, switch it off in Site C\'s Menu Manager.',
+    copies: ['Copy 1: £3.20 · Specials · on the menu · goes in the Multi site menu', 'Copy 2: £3.20 · no category · not on this menu'],
+    words: 'The one marked "goes in the Multi site menu" comes in and the other stays Site C\'s own, as it is today; if Site C no longer sells it, switch it off in Site C\'s Menu Manager.',
   });
   assert.deepEqual(R.clashLine(r.clashes[1], o), {
     title: 'Coca Cola',
     situation: 'Site C sells the shared Coca Cola and also its own separate one:',
-    copies: ['The shared one: £2.40 · Cold drinks · on the menu · goes in the group menu', 'Site C\'s own one: £2.00 · Specials · on the menu'],
-    words: 'The shared one goes in the group menu and Site C\'s own one stays as it is; if it is an old copy, switch it off in Site C\'s Menu Manager.',
+    copies: ['The shared one: £2.40 · Cold drinks · on the menu · goes in the Multi site menu', 'Site C\'s own one: £2.00 · Specials · on the menu'],
+    words: 'The shared one goes in the Multi site menu and Site C\'s own one stays as it is; if it is an old copy, switch it off in Site C\'s Menu Manager.',
   });
 });
 
@@ -282,11 +282,11 @@ test('12. the words: headline, lines, mixed forms, own variant prices, and never
   assert.deepEqual(R.sizePriceNotes(R.productFacts(view, latte.id), siteName), ['Site B charges its own price for Large latte.'], 'names the site whose variant has its own price');
   assert.equal(R.sharedLine(view, top(p.products, 'Oat milk').id, o).sub, 'Milks · option only · on sale at Site A and Site B · group price £0.40');
   assert.ok(R.sharedLine(view, top(p.products, 'Oat milk').id, o).optionsOnly);
-  assert.deepEqual(R.sharedLine(view, latte.id, { ...o, leftOut: true }).notes.at(-1), 'Left out with its variants: each site keeps its own as it is today, outside the group menu.');
+  assert.deepEqual(R.sharedLine(view, latte.id, { ...o, leftOut: true }).notes.at(-1), 'Left out with its variants: each site keeps its own as it is today, outside the Multi site menu.');
   const cookie = R.nameLine(p, nameEntry(p, 'Cookie'), o);
   assert.equal(cookie.lead, 'Cookie was set up separately at 2 sites, not shared.');
-  assert.equal(cookie.choices.apart, 'Keep separate: Cookie comes into the group menu as 2 separate products, one for each site, each with its own price and variants.');
-  assert.equal(cookie.choices.leave, 'Leave out: Cookie stays out of the group menu. Each site keeps its own Cookie, exactly as today.');
+  assert.equal(cookie.choices.apart, 'Keep separate: Cookie comes into the Multi site menu as 2 separate products, one for each site, each with its own price and variants.');
+  assert.equal(cookie.choices.leave, 'Leave out: Cookie stays out of the Multi site menu. Each site keeps its own Cookie, exactly as today.');
   assert.deepEqual(cookie.rows, ['Site A: Cold drinks · variants Small £1.20, Large £1.80', 'Site B: Cold drinks · variants Small £1.30']);
   assert.equal(cookie.footer, 'Nothing changes at any site whatever you pick.');
   const oat = R.nameLine(p, nameEntry(p, 'Oat milk'), o);
@@ -406,19 +406,19 @@ test('16. the price reach words are true', () => {
   const { p } = setup();
   const e = nameEntry(p, 'Cookie');
   const same = R.nameLine(p, e, o).choices.same;
-  assert.equal(same, 'Same product: one Cookie in the group menu. A group price change reaches Site A. Site B charges its own variant prices and keeps them until you change them there.');
+  assert.equal(same, 'Same product: one Cookie in the Multi site menu. A group price change reaches Site A. Site B charges its own variant prices and keeps them until you change them there.');
   crossCheck(p, e.productId, same);
   const v = venuesForReview();
   v[B].items.find((i) => i.id === 'l-cookie-b-s').pricing = { base: 1.2 };
   const t = setup(v);
   const s2 = R.nameLine(t.p, nameEntry(t.p, 'Cookie'), o).choices.same;
-  assert.equal(s2, 'Same product: one Cookie in the group menu. A group price change reaches both sites.');
+  assert.equal(s2, 'Same product: one Cookie in the Multi site menu. A group price change reaches both sites.');
   crossCheck(t.p, nameEntry(t.p, 'Cookie').productId, s2);
   const v3 = venues();
   v3[B].items.find((i) => i.id === 'l-cookie-b').pricing = { base: 1.7 };
   const t3 = setup(v3);
   const s3 = R.nameLine(t3.p, nameEntry(t3.p, 'Cookie'), o).choices.same;
-  assert.equal(s3, 'Same product: one Cookie in the group menu. A group price change reaches Site A. Site B charges its own £1.70 and keeps it until you change it there.');
+  assert.equal(s3, 'Same product: one Cookie in the Multi site menu. A group price change reaches Site A. Site B charges its own £1.70 and keeps it until you change it there.');
   crossCheck(t3.p, nameEntry(t3.p, 'Cookie').productId, s3);
   const tea = nameEntry(p, 'Tea');
   const ts = R.nameLine(p, tea, o).choices.same;
@@ -479,17 +479,17 @@ test('18. clash sentences never advise switching off a copy an option uses, nor 
   const size = r.clashes.find((c) => c.level === 'size');
   const sl = R.clashLine(size, o);
   assert.equal(sl.title, 'Small (a variant of Pie)');
-  assert.equal(sl.words, 'Neither goes in the group menu, so both stay as they are at Site C. If one is an old copy that no option uses, switch it off in Site C\'s Menu Manager, then start this set up again: the other one then comes in with Pie.');
+  assert.equal(sl.words, 'Neither goes in the Multi site menu, so both stay as they are at Site C. If one is an old copy that no option uses, switch it off in Site C\'s Menu Manager, then start this set up again: the other one then comes in with Pie.');
   assert.ok(!sl.words.includes('Sites tab'));
   const syrup = R.clashLine(r.clashes.find((c) => c.name === 'Syrup'), o);
   assert.ok(syrup.words.includes('start this set up again'), syrup.words);
   assert.ok(!syrup.words.includes('Sites tab'));
   const cola = R.clashLine(r.clashes.find((c) => c.kind === 'shared'), o);
-  assert.equal(cola.words, 'The shared one goes in the group menu and Site C\'s own one stays as it is; if it is an old copy, switch it off in Site C\'s Menu Manager.', 'a copy no option uses keeps its sentence');
+  assert.equal(cola.words, 'The shared one goes in the Multi site menu and Site C\'s own one stays as it is; if it is an old copy, switch it off in Site C\'s Menu Manager.', 'a copy no option uses keeps its sentence');
   const plain = { kind: 'name', level: 'product', location_id: C, name: 'Scone', parentName: null, copies: [{ id: 'x1', price: 2, category: 'Cakes', optionOnly: false, onMenu: true, comesIn: false, usedBy: [] }, { id: 'x2', price: 2, category: 'Cakes', optionOnly: false, onMenu: true, comesIn: false, usedBy: [] }] };
-  assert.ok(R.clashLine(plain, o).words.endsWith('then bring the other in from the Sites tab once the group menu is made.'));
+  assert.ok(R.clashLine(plain, o).words.endsWith('then bring the other in from the Sites tab once the Multi site menu is made.'));
   const bothUsed = { ...plain, copies: plain.copies.map((x) => ({ ...x, usedBy: ['Extras'] })) };
-  assert.equal(R.clashLine(bothUsed, o).words, 'Neither goes in the group menu, so both stay as they are at Site C. Both are used in options there, so keep them on.');
+  assert.equal(R.clashLine(bothUsed, o).words, 'Neither goes in the Multi site menu, so both stay as they are at Site C. Both are used in options there, so keep them on.');
   invariants(buildCentral(p, sites, R.toDecisions(p, R.initialChoices(p))), sites, 'clash cases');
 });
 
@@ -599,7 +599,7 @@ test('22. channel prices: a joined, put back or auto joined variant row with no 
   }
 });
 
-test('23. clash words follow the choices: a copy left out never says it goes in the group menu', () => {
+test('23. clash words follow the choices: a copy left out never says it goes in the Multi site menu', () => {
   const { p, sites, r } = setup();
   const cola = r.clashes.find((c) => c.kind === 'shared');
   const mocha = r.clashes.find((c) => c.kind === 'copies');
@@ -608,7 +608,7 @@ test('23. clash words follow the choices: a copy left out never says it goes in 
   const def = R.rowsComingIn(p, R.initialChoices(p));
   assert.equal(R.clashLeftOut(cola, def), false);
   assert.equal(R.clashLeftOut(mocha, def), false);
-  assert.ok(R.clashLine(cola, { ...o, leftOut: R.clashLeftOut(cola, def) }).words.startsWith('The shared one goes in the group menu'));
+  assert.ok(R.clashLine(cola, { ...o, leftOut: R.clashLeftOut(cola, def) }).words.startsWith('The shared one goes in the Multi site menu'));
   const ch = R.setLeaveOut(R.setLeaveOut(R.initialChoices(p), colaP.id, true), mochaP.id, true);
   const gone = R.rowsComingIn(p, ch);
   assert.equal(R.clashLeftOut(cola, gone), true);
@@ -616,15 +616,15 @@ test('23. clash words follow the choices: a copy left out never says it goes in 
   assert.deepEqual(R.clashLine(cola, { ...o, leftOut: true }), {
     title: 'Coca Cola',
     situation: 'Site C sells the shared Coca Cola and also its own separate one:',
-    copies: ['The shared one: £2.40 · Cold drinks · on the menu · left out of the group menu', 'Site C\'s own one: £2.00 · Specials · on the menu'],
-    words: 'You left the shared Coca Cola out, so neither goes in the group menu: both stay as they are at Site C.',
+    copies: ['The shared one: £2.40 · Cold drinks · on the menu · left out of the Multi site menu', 'Site C\'s own one: £2.00 · Specials · on the menu'],
+    words: 'You left the shared Coca Cola out, so neither goes in the Multi site menu: both stay as they are at Site C.',
   });
   const ml = R.clashLine(mocha, { ...o, leftOut: true });
-  assert.equal(ml.words, 'You left Mocha out, so neither copy goes in the group menu: both stay as they are at Site C.');
-  assert.ok(!ml.copies.some((x) => x.includes('goes in the group menu')), ml.copies.join(' | '));
+  assert.equal(ml.words, 'You left Mocha out, so neither copy goes in the Multi site menu: both stay as they are at Site C.');
+  assert.ok(!ml.copies.some((x) => x.includes('goes in the Multi site menu')), ml.copies.join(' | '));
   // A size copy left out with its product names the product.
   const sizeClash = { kind: 'copies', level: 'size', location_id: C, name: 'Large', parentName: 'Latte', copies: [{ id: 'z1', price: 3.5, category: null, optionOnly: false, onMenu: true, comesIn: true, usedBy: [] }, { id: 'z2', price: 3.5, category: null, optionOnly: false, onMenu: true, comesIn: false, usedBy: [] }] };
-  assert.equal(R.clashLine(sizeClash, { ...o, leftOut: true }).words, 'You left Latte out, so neither copy goes in the group menu: both stay as they are at Site C.');
+  assert.equal(R.clashLine(sizeClash, { ...o, leftOut: true }).words, 'You left Latte out, so neither copy goes in the Multi site menu: both stay as they are at Site C.');
   // leftOut on a clash with no copy coming in changes nothing.
   const plain = { kind: 'name', level: 'product', location_id: C, name: 'Scone', parentName: null, copies: [{ id: 'x1', price: 2, category: 'Cakes', optionOnly: false, onMenu: true, comesIn: false, usedBy: [] }, { id: 'x2', price: 2, category: 'Cakes', optionOnly: false, onMenu: true, comesIn: false, usedBy: [] }] };
   assert.deepEqual(R.clashLine(plain, { ...o, leftOut: true }), R.clashLine(plain, o));
@@ -668,7 +668,7 @@ test('25. with every product left out there is nothing to make', () => {
   const b = buildCentral(p, sites, decide(p, ch));
   assert.equal(b.check.ok, true);
   assert.equal(R.nothingToMake(b.central), true);
-  assert.equal(R.canMakeGroupMenu(b.central, b.check), false, 'Make the group menu cannot be pressed');
+  assert.equal(R.canMakeGroupMenu(b.central, b.check), false, 'Make the Multi site menu cannot be pressed');
   assert.equal(R.importSummaryWords(b.central, b.check), 'Every product is left out, so there is nothing to make. Go back to the matches and bring in at least one product.');
   const d = buildCentral(p, sites, decide(p, R.initialChoices(p)));
   assert.equal(R.nothingToMake(d.central), false);

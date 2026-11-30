@@ -52,7 +52,7 @@ test('a value a site keeps is said in words, never a rate id, true or false, a k
   assert.equal(driftWords({ productId: 'p', column: 'tax_overrides.takeaway', kept: true, venue: 'rate-b', group: 'rate-a' }, 'Station', { p: 'Latte' }),
     'Latte: Takeaway VAT was changed again at Station; Station was keeping its own');
   assert.equal(driftWords({ productId: 'p', column: 'name', venue: 'Chocolate brownie', group: 'Brownie' }, 'Riverside', { p: 'Brownie' }),
-    'Brownie: name is "Chocolate brownie" at Riverside (group menu: "Brownie")');
+    'Brownie: name is "Chocolate brownie" at Riverside (Multi site menu: "Brownie")');
 });
 
 test('what a publish wrote: never a raw value; a size in Price check is never alone', () => {
@@ -102,10 +102,10 @@ test('the bulk note counts site rows (House Red and 3 sizes: 4), and a product w
     ...['red', 's175', 's250', 'btl'].map((id) => ({ target: 'product', entity_id: id, location_id: null, op: 'update', after: { site_only_location_id: null } })),
   ];
   assert.equal(bulkActiveWords({ changes, words: [] }, true), '4 products turned on (in the draft).');
-  // Builder B recheck: one counting rule; with the group menu a size counts with its product.
+  // Builder B recheck: one counting rule; with the Multi site menu a size counts with its product.
   const central = { products: [{ id: 'red' }, ...['s175', 's250', 'btl'].map((id) => ({ id, parent_product_id: 'red' }))] };
   assert.equal(bulkActiveWords({ changes, words: [] }, true, central), '1 product turned on (in the draft).');
-  assert.equal(bulkActiveWords({ changes: [], words: ['That site is not in the group menu yet.'] }, true), 'That site is not in the group menu yet.');
+  assert.equal(bulkActiveWords({ changes: [], words: ['That site is not in the Multi site menu yet.'] }, true), 'That site is not in the Multi site menu yet.');
   assert.match(noCategoryHint({ id: 'h', name: 'hawaiian', category_id: null, type: 'simple' }), /no category yet: open the product/);
   assert.equal(noCategoryHint({ id: 'o', type: 'subitem', sold_alone: false }), '', 'an option only sub item needs none');
   assert.match(read('MsmGrid.jsx'), /bulkActiveWords\(r, true, eff\)/);

@@ -1066,7 +1066,7 @@ const _scopedPropagator = createScopedPropagator({
 function scheduleScopedPropagation(getRow, id, patchKeys, savedRow = null) {
   const row = getRow(id);
   if (!row) return;
-  // 17 Oct 2026 (Multi site menu, design 1.8): a product the group menu manages at this venue is
+  // 17 Oct 2026 (Multi site menu, design 1.8): a product the Multi site menu manages at this venue is
   // never fanned out by the sharing engine; head office publishes it to every site. Empty for every
   // company that is not switched on (lib/msm/msmManaged.js), so nothing changes for them.
   if (isMsmManaged(id)) return;
@@ -1082,7 +1082,7 @@ function scheduleScopedPropagation(getRow, id, patchKeys, savedRow = null) {
 }
 // 17 Oct 2026 (Multi site menu round 2, design 3.2): the Menu Manager lock lives in the store, so
 // every screen respects it (Menu Manager, the menu visualiser, the canvas menu, the AI tools, bulk
-// VAT). A field head office owns on a product or option group the group menu manages at this venue
+// VAT). A field head office owns on a product or option group the Multi site menu manages at this venue
 // is not saved here (the next publish would replace it), and the person is told why, once. Empty
 // lists (every company not switched on, or a failed read) lock nothing, so nothing changes for them.
 let _msmLockToastAt = 0;
@@ -1111,7 +1111,7 @@ const _groupTimers = new Map();
 const _groupBusy = new Map();    // groupId → { dirty, latest }
 function scheduleGroupPropagation(group) {
   if (!group?.id) return;
-  // 17 Oct 2026 (Multi site menu round 2, design 1.10): an option group the group menu manages at
+  // 17 Oct 2026 (Multi site menu round 2, design 1.10): an option group the Multi site menu manages at
   // this venue is never fanned out by the sharing engine; head office publishes it. The engine also
   // skips managed groups at the OTHER venues itself (db.js, the target side gate). Empty for every
   // company that is not switched on, so nothing changes for them.
@@ -1336,7 +1336,7 @@ export const useStore = create((set, get) => ({
       },
     });
     // 17 Oct 2026 (Multi site menu round 2, design 3.2): a product head office manages keeps the
-    // VAT the group menu gives it (unless this site keeps its own), and is counted as not saved.
+    // VAT the Multi site menu gives it (unless this site keeps its own), and is counted as not saved.
     const save = (a) => ((isMsmManaged(a.id) && !(msmManagedState().kept.get(a.id) || []).includes('tax_rate_id'))
       ? Promise.resolve({ error: new Error('its VAT is set by head office in the Multi site menu') })
       : saveOne(a));

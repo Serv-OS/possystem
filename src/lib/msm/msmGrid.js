@@ -134,7 +134,7 @@ export function defaultFor(product, channel = null) {
  * One cell: the product at one site.
  *   ix        indexCentral(central)
  * Returns { exists, active, price, own, follows, defaultPrice, keptCols, siteOnlyElsewhere }.
- *   exists    the product is in the group menu at that site at all
+ *   exists    the product is in the Multi site menu at that site at all
  *   own       the site's own price (null when it follows)
  */
 export function cellFor(ix, product, locationId, channel = null) {

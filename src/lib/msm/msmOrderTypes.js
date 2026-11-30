@@ -6,7 +6,7 @@
 //
 // WHAT THIS FILE ANSWERS
 //   * Which order type prices show (design 5.1): the menu's own list (msm_menus.order_types) when it
-//     has one, else every order type that has a price set anywhere in the group menu. Hidden ones
+//     has one, else every order type that has a price set anywhere in the Multi site menu. Hidden ones
 //     keep their prices; "Show every order type" opens the rest. 5.12.120: Delivery is one of them
 //     (it was left out on 17 Oct as "a platform price"; Peter, 27 Nov 2026, asked for it).
 //   * What a blank order type price falls back to, from the till's own chain
@@ -17,7 +17,7 @@
 //     one to that site's rate; msmTax.mapRateDescriptor), with how many sites have each.
 //   * The live example under the VAT block: worked out with the real engine (lib/tax.js
 //     resolveLineTaxRate), with the site's real overrides as publish would leave them (the four
-//     order type keys from the group menu or kept by the site, every other key the site holds).
+//     order type keys from the Multi site menu or kept by the site, every other key the site holds).
 
 import { PUBLISHED_CHANNELS as CHANNELS, ORDER_TYPE_TAX_KEYS, channelFallback, has, money2, pctText, rateFraction } from '../../../supabase/functions/_shared/msmModel.js';
 import { mapRateDescriptor, cleanTaxByType } from '../../../supabase/functions/_shared/msmTax.js';
@@ -138,7 +138,7 @@ export function sitesMissingRate(rate, ratesByLoc, siteIds) {
 
 /**
  * A site's tax_overrides as publish would leave them for a product: the four order type keys from
- * the group menu (mapped to the site's own rates) unless the site keeps its own, and every other
+ * the Multi site menu (mapped to the site's own rates) unless the site keeps its own, and every other
  * key the site holds (counter, drive-thru, collection), as it is.
  *   taxByType   the group's VAT by order type ({ takeaway: { name, percent } })
  *   kept        the site's kept tax_overrides (msm_product_sites.kept.tax_overrides): a key's value

@@ -1,9 +1,9 @@
 // src/backoffice/sections/msm/useMsmHistory.js
 //
-// MULTI SITE MENU (v5.11.75): the publishes of the group menu (versions with their sites), read
+// MULTI SITE MENU (v5.11.75): the publishes of the Multi site menu (versions with their sites), read
 // for the Publish, Timeline and Sites tabs. While anything is scheduled or running it reads again
 // every `every` ms, so a set that starts at 05:55 shows Running and then Done without a refresh.
-// When a run finishes, onSettled() is called once (the screen then reads the group menu again,
+// When a run finishes, onSettled() is called once (the screen then reads the Multi site menu again,
 // since a publish changes it).
 
 import { useCallback, useEffect, useRef, useState } from 'react';

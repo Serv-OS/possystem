@@ -26,7 +26,7 @@ import { menusReady, addMenuChanges, renameMenuChange, removeMenuChange, menuSit
 // 5.12.57 (US basics, batch 6): the words name the venue's own tax (VAT at a UK venue, unchanged).
 import { activeTaxText as tt } from '../../../lib/taxWords';
 
-// The order types a group menu can show. 5.12.120 (Peter, 27 Nov 2026: "I cant set a delivery price
+// The order types a Multi site menu can show. 5.12.120 (Peter, 27 Nov 2026: "I cant set a delivery price
 // in the multi site menu manager"): Delivery is one of them. It was left out on 17 Oct as "a
 // platform price"; its VAT row always showed.
 const TYPE_CHOICES = ['dineIn', 'takeaway', 'collection', 'delivery', 'driveThru', 'bar'];
@@ -58,7 +58,7 @@ export default function MsmDetails({ api, client, menu, live, eff, sites, stage,
     setNote?.({ tone: 'good', text: `${s.name}'s main menu is now ${chosen?.name || 'the one you picked'}. Nothing changed at the site yet: publish any change and its categories go back on that menu.` });
     reload?.();
   };
-  // venueMenus: every menu at every site of the group menu (the one it writes into, and the site's
+  // venueMenus: every menu at every site of the Multi site menu (the one it writes into, and the site's
   // others), read by the screen (useSiteMenus). undefined while reading, null when the read failed.
 
   const products = (eff?.products || []).filter((p) => !p.archived);
@@ -124,7 +124,7 @@ export default function MsmDetails({ api, client, menu, live, eff, sites, stage,
         {sites.map((s) => {
           const ms = (live?.sites || []).find((x) => x.location_id === s.id);
           const vm = venueMenus?.get(ms?.venue_menu_id);
-          // Its menus the group menu does not manage (one of the group's other menus is under Menus).
+          // Its menus the Multi site menu does not manage (one of the group's other menus is under Menus).
           const others = venueMenus ? [...venueMenus.values()].filter((m) => m.location_id === s.id && m.id !== ms?.venue_menu_id && m.is_active !== false && !managedIds.has(m.id)) : [];
           // 5.12.130: the site's MAIN menu, shown and set on purpose (siteMainMenu).
           const main = venueMenus ? siteMainMenu(live, s.id, venueMenus) : null;
@@ -178,7 +178,7 @@ export default function MsmDetails({ api, client, menu, live, eff, sites, stage,
   );
 }
 
-// 5.12.116: SEVERAL MENUS in one group menu (_shared/msmMenus.js). Peter, 26 Nov 2026: "I like the
+// 5.12.116: SEVERAL MENUS in one Multi site menu (_shared/msmMenus.js). Peter, 26 Nov 2026: "I like the
 // different menus but need to be able to manage centrally in multi site", and "the less menus the
 // better ... literal differences like menus with different products can have different menus like
 // catering". The Main menu is the one every site already has. Another menu (Catering) is added
@@ -222,7 +222,7 @@ function Menus({ client, live, eff, sites, venueMenus, stage, editable, setNote 
     const nm = want.trim();
     const matched = r.matched.map((loc) => sites.find((x) => x.id === loc)?.name).filter(Boolean);
     const others = sites.filter((x) => !r.matched.includes(x.id)).length;
-    const res = await stage(r.changes, { done: `${nm} is in the draft as a new menu.${matched.length ? ` It uses the ${nm} menu ${matched.join(', ')} already ${matched.length === 1 ? 'has' : 'have'}.${others ? ` Publishing makes one at the other ${others === 1 ? 'site' : `${others} sites`}.` : ''}` : ''}${r.ticked.length ? ` Already on it there, so ticked in: ${r.ticked.join(', ')}.` : ''}${r.notInGroup ? ` ${r.notInGroup === 1 ? '1 category on it is' : `${r.notInGroup} categories on it are`} the site's own and not in the group menu yet: bring ${r.notInGroup === 1 ? 'its' : 'their'} products in on the Sites tab.` : ''} Tick more categories into it on the Products tab.` });
+    const res = await stage(r.changes, { done: `${nm} is in the draft as a new menu.${matched.length ? ` It uses the ${nm} menu ${matched.join(', ')} already ${matched.length === 1 ? 'has' : 'have'}.${others ? ` Publishing makes one at the other ${others === 1 ? 'site' : `${others} sites`}.` : ''}` : ''}${r.ticked.length ? ` Already on it there, so ticked in: ${r.ticked.join(', ')}.` : ''}${r.notInGroup ? ` ${r.notInGroup === 1 ? '1 category on it is' : `${r.notInGroup} categories on it are`} the site's own and not in the Multi site menu yet: bring ${r.notInGroup === 1 ? 'its' : 'their'} products in on the Sites tab.` : ''} Tick more categories into it on the Products tab.` });
     setBusy(false);
     if (res?.ok && foundName == null) setName('');
   };
@@ -237,7 +237,7 @@ function Menus({ client, live, eff, sites, venueMenus, stage, editable, setNote 
     const r = removeMenuChange(ctx, m.id);
     if (r.words) { say(r); return; }
     const yes = await confirm({
-      title: `Remove the ${m.name} menu from the group menu?`,
+      title: `Remove the ${m.name} menu from the Multi site menu?`,
       words: `When you publish, the categories come off the ${m.name} menu at every site, and a ${m.name} menu that publish made at a site is deleted there. A ${m.name} menu a site had before stays, as the site's own. No product or category is deleted.`,
       yes: 'Remove it', no: 'Keep it',
     });
@@ -326,7 +326,7 @@ function Menus({ client, live, eff, sites, venueMenus, stage, editable, setNote 
                 <div style={{ fontSize: 13.5, fontWeight: 700 }}>{f.name}</div>
                 <div style={{ fontSize: 12.5, color: 'var(--t2)' }}>{foundMenuWords(f, siteNames, sites.length)}</div>
               </div>
-              {editable && <Btn small kind="primary" data-testid="msm-menu-found-add" disabled={busy || f.full} title={f.full ? 'The group menu has as many menus as it can hold' : `Manage ${f.name} here and publish it to every site`} onClick={() => add(f.name)}>{busy ? 'Adding…' : 'Add to the group menu'}</Btn>}
+              {editable && <Btn small kind="primary" data-testid="msm-menu-found-add" disabled={busy || f.full} title={f.full ? 'The Multi site menu has as many menus as it can hold' : `Manage ${f.name} here and publish it to every site`} onClick={() => add(f.name)}>{busy ? 'Adding…' : 'Add to the Multi site menu'}</Btn>}
             </div>
           ))}
         </div>
@@ -380,7 +380,7 @@ function OrderTypes({ api, menu, live, canEdit, setNote, reload }) {
   );
 }
 
-// The one time option group refresh (design 1.9): a group menu imported before round 2 holds its
+// The one time option group refresh (design 1.9): a Multi site menu imported before round 2 holds its
 // option groups as one list; this brings each option in with each site's own price. Nothing changes
 // at any site, or nothing is saved.
 function RefreshGroups({ api, menu, canEdit, rows, setNote, reload }) {

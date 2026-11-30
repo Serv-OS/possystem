@@ -97,7 +97,7 @@ export function setGroupName(choices, productId, name) {
   return { ...choices, names: { ...choices.names, [productId]: String(name ?? '') } };
 }
 
-/** Leave a matched product out of the group menu altogether (each site keeps its own). */
+/** Leave a matched product out of the Multi site menu altogether (each site keeps its own). */
 export function setLeaveOut(choices, productId, out) {
   const s = new Set(choices.leaveOut);
   if (out) s.add(productId); else s.delete(productId);
@@ -115,7 +115,7 @@ export function toDecisions(proposal, choices, { menuName = '', menuDescription 
     leaveName: [...listOf(choices.leaveName)],
     names,
     onlyOne: { ...choices.onlyOne },
-    menuName: String(menuName || '').trim() || 'Group menu',
+    menuName: String(menuName || '').trim() || 'Multi site menu',
     menuDescription: String(menuDescription || ''),
   };
 }
@@ -167,17 +167,17 @@ export function footerWords(counts, choices) {
   return `${x} one site product${x === 1 ? '' : 's'} brought in, ${left} left out.`;
 }
 
-/** Every product is left out: there is no group menu to make. */
+/** Every product is left out: there is no Multi site menu to make. */
 export function nothingToMake(central) {
   return !listOf(central?.products).some((p) => !p.parent_product_id);
 }
 
-/** Whether step 3 may make the group menu: the check passed AND at least one product comes in. */
+/** Whether step 3 may make the Multi site menu: the check passed AND at least one product comes in. */
 export function canMakeGroupMenu(central, check) {
   return !!check?.ok && !nothingToMake(central);
 }
 
-/** The headline after the self check: what the group menu will hold. */
+/** The headline after the self check: what the Multi site menu will hold. */
 export function importSummaryWords(central, check) {
   const ps = listOf(central?.products);
   const tops = ps.filter((p) => !p.parent_product_id);
@@ -191,7 +191,7 @@ export function importSummaryWords(central, check) {
     ? `${plural(tops.length, 'product')} with ${plural(sizes, 'variant')}, at ${plural(sites, 'site')}.`
     : `${plural(tops.length, 'product')} at ${plural(sites, 'site')}.`;
   const kept = keeps.size ? ` ${keeps.size} of them keep${keeps.size === 1 ? 's' : ''} some details of ${keeps.size === 1 ? 'its' : 'their'} own at one or more sites.` : '';
-  const proof = check?.ok ? 'Publishing now would change 0 things at 0 sites.' : `The check found ${check?.writes || 0} differences to settle before the group menu can be made.`;
+  const proof = check?.ok ? 'Publishing now would change 0 things at 0 sites.' : `The check found ${check?.writes || 0} differences to settle before the Multi site menu can be made.`;
   return `${head}${kept} ${proof}`;
 }
 
@@ -230,7 +230,7 @@ export const REVIEW_WORDS = {
   worthALook: ' · Worth a look',
   family: {
     tab: 'Already shared',
-    header: 'Products already shared between your sites. They are linked for you, with their variants. Leave one out only if you do not want it in the group menu: each site then keeps its own as it is today, outside the group menu.',
+    header: 'Products already shared between your sites. They are linked for you, with their variants. Leave one out only if you do not want it in the Multi site menu: each site then keeps its own as it is today, outside the Multi site menu.',
     optionsHeading: 'Used only inside other products (options)',
     empty: 'No products are shared between your sites yet.',
     leaveOut: 'Leave out',
@@ -248,13 +248,13 @@ export const REVIEW_WORDS = {
   },
   names: {
     tab: 'Different names',
-    header: 'These products have a different name at some sites. Pick the name the group menu uses. Every site keeps the name on its own menu today, so nothing changes at any site. A site\'s own menu only changes if you later publish a new name to it.',
-    label: 'Group menu name:',
+    header: 'These products have a different name at some sites. Pick the name the Multi site menu uses. Every site keeps the name on its own menu today, so nothing changes at any site. A site\'s own menu only changes if you later publish a new name to it.',
+    label: 'Multi site menu name:',
     empty: 'Every product has one name at all its sites.',
   },
   onlyOne: {
     tab: 'One site only',
-    header: 'Products on sale at one site only. Bring in: it joins the group menu, switched on at that site only. Leave out: it stays that site\'s own product, exactly as today. Its variants always go with it.',
+    header: 'Products on sale at one site only. Bring in: it joins the Multi site menu, switched on at that site only. Leave out: it stays that site\'s own product, exactly as today. Its variants always go with it.',
     bringIn: 'Bring in',
     leaveOut: 'Leave out',
     empty: 'Nothing here.',
@@ -271,14 +271,14 @@ export function switchedOffWords(review) {
   const n = review?.switchedOff?.count || 0;
   if (!n) return '';
   return n === 1
-    ? '1 deleted or switched off product at your sites stays as it is, not in the group menu.'
-    : `${n} deleted or switched off products at your sites stay as they are, not in the group menu.`;
+    ? '1 deleted or switched off product at your sites stays as it is, not in the Multi site menu.'
+    : `${n} deleted or switched off products at your sites stay as they are, not in the Multi site menu.`;
 }
 
 /**
- * 5.12.123: "1 Combo with steps stays at its site for now, not in the group menu (Build Your Own
+ * 5.12.123: "1 Combo with steps stays at its site for now, not in the Multi site menu (Build Your Own
  * Package)." The first import leaves a Combo built from steps where it is (msmImport.js
- * comboWithSteps): its steps name the site's own items, which only become the group menu's products
+ * comboWithSteps): its steps name the site's own items, which only become the Multi site menu's products
  * through this import. Bring in brings it, steps and all, afterwards (5.12.124). '' when there are none.
  */
 export function combosKeptWords(review) {
@@ -287,7 +287,7 @@ export function combosKeptWords(review) {
   const names = [...new Set(list.map((c) => c?.name).filter(Boolean))];
   const like = names.length ? ` (${names.slice(0, 3).join(', ')}${names.length > 3 ? ' and more' : ''})` : '';
   // 5.12.124: Bring in (Sites) now brings a Combo WITH its steps, once the products its steps name
-  // are in the group menu. The first import builds those products, so a Combo waits for it.
+  // are in the Multi site menu. The first import builds those products, so a Combo waits for it.
   return list.length === 1
     ? `1 Combo with steps stays at its site for now${like}. Once this import is published, bring it in from Sites: its steps come with it.`
     : `${list.length} Combos with steps stay at their sites for now${like}. Once this import is published, bring them in from Sites: their steps come with them.`;
@@ -328,11 +328,11 @@ export function reviewView(proposal, choices) {
 }
 
 /**
- * Every venue row that comes into the group menu with these choices, as 'loc|venue_item_id' (on
+ * Every venue row that comes into the Multi site menu with these choices, as 'loc|venue_item_id' (on
  * sale or riding along switched off). The same rules as buildCentral, without its check: Leave
  * out takes the sizes, One site only Leave out, and each name match as Same product, Keep
  * separate (its sites' own products come in apart) or Leave out. The Clashes words read it, so
- * a copy that is left out never says it goes in the group menu.
+ * a copy that is left out never says it goes in the Multi site menu.
  */
 export function rowsComingIn(proposal, choices) {
   const products = listOf(proposal?.products);
@@ -508,8 +508,8 @@ export function sharedLine(view, productId, { siteName, money, siteIds = [], lef
   notes.push(...sizePriceNotes(f, siteName));
   if (leftOut) {
     notes.push(f.sizes.length
-      ? 'Left out with its variants: each site keeps its own as it is today, outside the group menu.'
-      : 'Left out: each site keeps its own as it is today, outside the group menu.');
+      ? 'Left out with its variants: each site keeps its own as it is today, outside the Multi site menu.'
+      : 'Left out: each site keeps its own as it is today, outside the Multi site menu.');
     const apart = listOf(joinApart);
     if (apart.length === 1) notes.push(`${possessive(apart[0])} own ${f.name} is under Set up separately: it still comes in as its own product unless you leave it out there too.`);
     else if (apart.length > 1) notes.push(`${andList(apart)} each have their own ${f.name} under Set up separately: each still comes in as its own product unless you leave it out there too.`);
@@ -593,15 +593,15 @@ export function nameLine(proposal, entry, { siteName, money, siteIds = [], share
     lead = `${name} is shared at ${andList(shared.map(siteName))}. ${andList(joinNames)} set up ${one ? 'its' : 'their'} own ${name} separately.`;
     same = `Same product: ${theirs} joins the shared one.${reach ? ` ${reach}` : ''}`;
     apart = one
-      ? `Keep separate: ${theirs} comes into the group menu as its own product, apart from the shared one.`
+      ? `Keep separate: ${theirs} comes into the Multi site menu as its own product, apart from the shared one.`
       : `Keep separate: ${theirs} each come in as their own product, apart from the shared one.`;
-    leave = `Leave out: ${theirs} stays out of the group menu, exactly as today. The shared ${name} still comes in.`;
+    leave = `Leave out: ${theirs} stays out of the Multi site menu, exactly as today. The shared ${name} still comes in.`;
   } else {
     const n = f.sites.length;
     lead = `${name} was set up separately at ${n} sites, not shared.`;
-    same = `Same product: one ${name} in the group menu.${reach ? ` ${reach}` : ''}`;
-    apart = `Keep separate: ${name} comes into the group menu as ${n} separate products, one for each site, each with its own price${f.sizes.length ? ' and variants' : ''}.`;
-    leave = `Leave out: ${name} stays out of the group menu. Each site keeps its own ${name}, exactly as today.`;
+    same = `Same product: one ${name} in the Multi site menu.${reach ? ` ${reach}` : ''}`;
+    apart = `Keep separate: ${name} comes into the Multi site menu as ${n} separate products, one for each site, each with its own price${f.sizes.length ? ' and variants' : ''}.`;
+    leave = `Leave out: ${name} stays out of the Multi site menu. Each site keeps its own ${name}, exactly as today.`;
   }
   // Each site's own product as it is today (the apart form: its own category, price and sizes).
   const av = apartView(proposal, entry);
@@ -630,7 +630,7 @@ export function nameLine(proposal, entry, { siteName, money, siteIds = [], share
   return { title: name, lead, choices: { same, apart, leave }, rows, notes, footer: 'Nothing changes at any site whatever you pick.' };
 }
 
-/** Different names: the name the group menu uses, and every site's own name today. */
+/** Different names: the name the Multi site menu uses, and every site's own name today. */
 export function namesLine(proposal, entry, chosen, { siteName }) {
   const byName = new Map();
   for (const x of listOf(entry.names)) { if (!byName.has(x.name)) byName.set(x.name, []); byName.get(x.name).push(x.location_id); }
@@ -663,7 +663,7 @@ export function onlyOneLine(view, entry, { siteName, money, choice }) {
 /**
  * Clashes: two products ON SALE with one name at one site. What happens, and what can be done.
  *   leftOut   the copy marked to come in is left out with the person's choices (clashLeftOut):
- *             then no copy goes in the group menu and the words say so.
+ *             then no copy goes in the Multi site menu and the words say so.
  */
 export function clashLine(c, { siteName, money, leftOut = false }) {
   const site = siteName(c.location_id);
@@ -672,7 +672,7 @@ export function clashLine(c, { siteName, money, leftOut = false }) {
   const copies = listOf(c.copies);
   const out = !!leftOut && copies.some((x) => x.comesIn);
   const label = (x, i) => (c.kind === 'shared' ? (x.comesIn ? 'The shared one' : `${whose} own one`) : c.kind === 'copies' ? `Copy ${i + 1}` : `${i + 1}.`);
-  const lines = copies.map((x, i) => `${label(x, i)}: ${money(x.price) || 'no price'} · ${x.category || 'no category'}${x.optionOnly ? ' · option only' : ''} · ${x.onMenu ? 'on the menu' : 'not on this menu'}${listOf(x.usedBy).length ? ` · used in ${quoted(x.usedBy)}` : ''}${x.comesIn ? (out ? ' · left out of the group menu' : ' · goes in the group menu') : ''}`);
+  const lines = copies.map((x, i) => `${label(x, i)}: ${money(x.price) || 'no price'} · ${x.category || 'no category'}${x.optionOnly ? ' · option only' : ''} · ${x.onMenu ? 'on the menu' : 'not on this menu'}${listOf(x.usedBy).length ? ` · used in ${quoted(x.usedBy)}` : ''}${x.comesIn ? (out ? ' · left out of the Multi site menu' : ' · goes in the Multi site menu') : ''}`);
   const thing = c.level === 'size' ? 'variants' : 'products';
   const situation = c.kind === 'copies' ? `${site} sells ${copies.length} copies of the shared ${what}:`
     : c.kind === 'shared' ? `${site} sells the shared ${what} and also its own separate one:`
@@ -685,23 +685,23 @@ export function clashLine(c, { siteName, money, leftOut = false }) {
     const two = copies.length === 2;
     const gone = c.level === 'size' && c.parentName ? c.parentName : c.kind === 'shared' ? `the shared ${c.name}` : c.name;
     words = c.kind === 'shared'
-      ? `You left ${gone} out, so neither goes in the group menu: both stay as they are at ${site}.`
-      : `You left ${gone} out, so ${two ? 'neither copy goes' : 'none of the copies goes'} in the group menu: ${two ? 'both stay' : 'all of them stay'} as they are at ${site}.`;
+      ? `You left ${gone} out, so neither goes in the Multi site menu: both stay as they are at ${site}.`
+      : `You left ${gone} out, so ${two ? 'neither copy goes' : 'none of the copies goes'} in the Multi site menu: ${two ? 'both stay' : 'all of them stay'} as they are at ${site}.`;
   } else if (c.kind === 'copies') {
     const many = stays.length > 1;
     words = usedNames.length
-      ? `The one marked "goes in the group menu" comes in. ${many ? 'The others stay' : 'The other stays'} ${whose} own, as ${many ? 'they are' : 'it is'} today: ${many ? 'they are' : 'it is'} used in ${quoted(usedNames)}, so keep ${many ? 'them' : 'it'} on.`
-      : `The one marked "goes in the group menu" comes in and ${many ? 'the others stay' : 'the other stays'} ${whose} own, as ${many ? 'they are' : 'it is'} today; if ${site} no longer sells ${many ? 'them' : 'it'}, switch ${many ? 'them' : 'it'} off in ${whose} Menu Manager.`;
+      ? `The one marked "goes in the Multi site menu" comes in. ${many ? 'The others stay' : 'The other stays'} ${whose} own, as ${many ? 'they are' : 'it is'} today: ${many ? 'they are' : 'it is'} used in ${quoted(usedNames)}, so keep ${many ? 'them' : 'it'} on.`
+      : `The one marked "goes in the Multi site menu" comes in and ${many ? 'the others stay' : 'the other stays'} ${whose} own, as ${many ? 'they are' : 'it is'} today; if ${site} no longer sells ${many ? 'them' : 'it'}, switch ${many ? 'them' : 'it'} off in ${whose} Menu Manager.`;
   } else if (c.kind === 'shared') {
     words = usedNames.length
-      ? `The shared one goes in the group menu. ${whose} own one stays as it is: it is used in ${quoted(usedNames)}, so keep it on.`
-      : `The shared one goes in the group menu and ${whose} own one stays as it is; if it is an old copy, switch it off in ${whose} Menu Manager.`;
+      ? `The shared one goes in the Multi site menu. ${whose} own one stays as it is: it is used in ${quoted(usedNames)}, so keep it on.`
+      : `The shared one goes in the Multi site menu and ${whose} own one stays as it is; if it is an old copy, switch it off in ${whose} Menu Manager.`;
   } else {
     const two = copies.length === 2;
-    const head = `${two ? 'Neither goes' : 'None of them goes'} in the group menu, so ${two ? 'both' : 'all of them'} stay as they are at ${site}.`;
+    const head = `${two ? 'Neither goes' : 'None of them goes'} in the Multi site menu, so ${two ? 'both' : 'all of them'} stay as they are at ${site}.`;
     if (copies.length && copies.every((x) => listOf(x.usedBy).length)) words = `${head} ${two ? 'Both are' : 'All of them are'} used in options there, so keep them on.`;
     else if (c.level === 'size' || copies.some((x) => x.optionOnly)) words = `${head} If one is an old copy that no option uses, switch it off in ${whose} Menu Manager, then start this set up again: the other one then comes in${c.level === 'size' && c.parentName ? ` with ${c.parentName}` : ''}.`;
-    else words = `${head} If one is an old copy that no option uses, switch it off in ${whose} Menu Manager, then bring the other in from the Sites tab once the group menu is made.`;
+    else words = `${head} If one is an old copy that no option uses, switch it off in ${whose} Menu Manager, then bring the other in from the Sites tab once the Multi site menu is made.`;
   }
   return { title: what, situation, copies: lines, words };
 }

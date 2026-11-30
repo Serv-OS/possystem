@@ -13,7 +13,7 @@ function setup() {
   const v = venues();
   const sites = importSites(v);
   const { central } = buildCentral(proposeImport(sites, { idGen: idGen() }), sites, {}, { idGen: idGen('g') });
-  central.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Group menu', description: '', use_name_everywhere: false };
+  central.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Multi site menu', description: '', use_name_everywhere: false };
   const P = (name) => central.products.find((p) => p.name === name);
   const K = (label) => central.categories.find((c) => c.label === label);
   return { v, central, P, K };
@@ -316,7 +316,7 @@ test('a sub item brought in with its group: the planner writes nothing at the si
   const v = groupVenues();
   const sites = groupSites(v);
   const { central } = buildCentral(proposeImport(sites, { idGen: idGen() }), sites, {}, { idGen: idGen('g') });
-  central.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Group menu', description: '', use_name_everywhere: false, refreshed_at: '2026-10-17' };
+  central.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Multi site menu', description: '', use_name_everywhere: false, refreshed_at: '2026-10-17' };
   const raw = v[B];
   raw.items.push({ ...raw.items.find((i) => i.id === `m-oat_${sfx(B)}`), id: 'own-haz-sub', name: 'Hazelnut shot', menu_name: 'Hazelnut shot', master_id: null, pricing: { base: 0.3 } });
   raw.groups.push({ id: 'mgd-syrup-b', location_id: B, name: 'Which syrup', min: 1, max: 1, selection_type: 'single', sort_order: 3, options: [{ id: 'opt-b-haz', name: 'Hazelnut', price: 0.3, itemId: 'own-haz-sub' }] });
@@ -341,7 +341,7 @@ test('a sub item brought in with its group: the planner writes nothing at the si
   assert.deepEqual(atA.lines.map((l) => l.column), ['(new)', '(option added)']);
   assert.deepEqual(atA.problems.filter((p) => p.level === 'block'), []);
   // The repair finds nothing to do once the sub item is managed.
-  assert.match(repairSubItemsChanges(after, B, raw, { siteName: 'Site B' }).problems[0], /Every sub item Site B's options use is in the group menu/);
+  assert.match(repairSubItemsChanges(after, B, raw, { siteName: 'Site B' }).problems[0], /Every sub item Site B's options use is in the Multi site menu/);
 });
 
 // ── 5.12.102: a group category takes the site's own category of the same name ──
@@ -433,7 +433,7 @@ test('a category already mapped at the site is never looked for again', () => {
 });
 
 // ── 5.12.104: a product's tax by NAME is each site's own tax profile ──────────
-// Peter, Mozz, 25 Nov 2026: the group menu knew only old style rates, while every site charged
+// Peter, Mozz, 25 Nov 2026: the Multi site menu knew only old style rates, while every site charged
 // through its "Prepared food" profile (8.45% at three sites, 9.45% at two).
 function withProfiles(v, loc, names = ['Prepared food', 'Retail', 'Tax exempt']) {
   const raw = v[loc];
@@ -539,7 +539,7 @@ test('a site whose linked menu was deleted at the site: one blocking line in wor
   assert.deepEqual(p.menuIds, [], 'no menu of this site is managed while its link is broken');
   assert.equal(p.empty, true, 'nothing is written at that site');
   assert.equal(checkSite(p).ok, false, 'the site is held back, in words, and the other sites still publish');
-  // The same early stop with other menus in the group menu (5.12.116), the case that threw.
+  // The same early stop with other menus in the Multi site menu (5.12.116), the case that threw.
   const withExtras = { ...central, menu: { ...central.menu, extra_menus: [{ id: 'x-cat', name: 'Catering', sites: {} }] } };
   assert.doesNotThrow(() => plan(withExtras, [], A, venue));
   // A site that still has its menu is untouched by any of this.

@@ -36,7 +36,7 @@ import { Switch } from '../stock/stockUi';
 const UNIT_OPTS = Object.entries(UNITS).map(([code, u]) => ({ code, ...u }));
 const DIM_ORDER = [DIMENSIONS.COUNT, DIMENSIONS.WEIGHT, DIMENSIONS.VOLUME];
 const off = (locked) => (locked ? { opacity: 0.55, cursor: 'not-allowed' } : null);
-const MENU_PRODUCT_NOTE = 'Links the recipe to the group menu, so adding the product to a site in the Multi site menu ticks this recipe there.';
+const MENU_PRODUCT_NOTE = 'Links the recipe to the Multi site menu, so adding the product to a site in the Multi site menu ticks this recipe there.';
 
 /** The yield unit box: every unit ServOS knows, by dimension. */
 function UnitSelect({ value, onChange, disabled = false, style }) {
@@ -120,7 +120,7 @@ export function RecipeDetailsFields({ draft, onChange, locked = false, orgId = n
           <input type="number" min="0" max="100" step="any" value={d.gp_target_pct} disabled={locked} onChange={(e) => upd('gp_target_pct', e.target.value)} style={field} aria-label="Target GP (%)" />
         </Field>
         <Field label="Menu product" hint={MENU_PRODUCT_NOTE}>
-          <SearchPick label={menuName} placeholder="Search the group menu" search={searchMenuProducts} disabled={locked} allowClear clearWords="No menu product"
+          <SearchPick label={menuName} placeholder="Search the Multi site menu" search={searchMenuProducts} disabled={locked} allowClear clearWords="No menu product"
             onPick={(r) => { setMenuName(r ? `${r.name}${r.row?.menu_name ? ` (${r.row.menu_name})` : ''}` : ''); upd('msm_product_id', r?.id || null); }} />
         </Field>
         <Field label="Photo link" hint="A web link to the photo on the recipe card.">

@@ -14,7 +14,7 @@ function setup() {
   const v = groupVenues();
   const sites = groupSites(v);
   const central = buildCentral(proposeImport(sites, { idGen: idGen() }), sites, {}, { idGen: idGen('g') }).central;
-  central.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Group menu', description: '', use_name_everywhere: false, refreshed_at: '2026-10-17' };
+  central.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Multi site menu', description: '', use_name_everywhere: false, refreshed_at: '2026-10-17' };
   const names = Object.fromEntries([...central.products.map((p) => [p.id, p.name]), ...central.groups.map((g) => [g.id, g.name])]);
   return { v, central, names, P: (n) => central.products.find((p) => p.name === n), G: (n) => central.groups.find((g) => g.name === n) };
 }
@@ -24,7 +24,7 @@ test('a price changed by hand at a site is said in words, with the site\'s name 
   const { v, central, names, P } = setup();
   v[B].items.find((i) => i.id === S('m-cola', B)).pricing.base = 2.5;
   const d = siteDrift(central, B, v[B], names).find((x) => x.productId === P('Cola').id);
-  assert.equal(driftWords(d, 'Leeds', names), 'Cola price 2.50 at Leeds (group menu says 2.20)');
+  assert.equal(driftWords(d, 'Leeds', names), 'Cola price 2.50 at Leeds (Multi site menu says 2.20)');
   assert.doesNotMatch(driftWords(d, 'Leeds', names), /pricing|_|venue/);
 });
 
@@ -56,7 +56,7 @@ test('a name and a kept value changed by hand: Put back uses the group\'s value 
   v[B].items.find((i) => i.id === S('m-cola', B)).menu_name = 'Cola can';
   const d = siteDrift(central, B, v[B], names).find((x) => x.productId === P('Cola').id && x.column === 'menu_name');
   assert.ok(d);
-  assert.equal(driftWords(d, 'Leeds', names), 'Cola: menu name is "Cola can" at Leeds (group menu: "Cola")', '17 Oct: both names, so the person sees what the site calls it');
+  assert.equal(driftWords(d, 'Leeds', names), 'Cola: menu name is "Cola can" at Leeds (Multi site menu: "Cola")', '17 Oct: both names, so the person sees what the site calls it');
   const pb = plan(central, putBackChanges(central, B, d), B, v[B]);
   assert.deepEqual(pb.lines.map((l) => [l.column, l.after]), [['menu_name', 'Cola']]);
 });
@@ -67,7 +67,7 @@ test('option groups: an option price, an option turned off, and a rule changed a
   milkB.options.find((o) => o.id === 'opt-oat').price = 0.6;
   const lines = siteDrift(central, B, v[B], names);
   const oat = lines.find((x) => x.kind === 'group' && x.column === 'option');
-  assert.equal(driftWords(oat, 'Leeds', names), 'Milk: Oat milk 0.60 at Leeds (group menu says 0.40)');
+  assert.equal(driftWords(oat, 'Leeds', names), 'Milk: Oat milk 0.60 at Leeds (Multi site menu says 0.40)');
   const ch = putBackChanges(central, B, oat);
   assert.ok(checkChange(ch[0]).ok);
   const pb = plan(central, ch, B, v[B]);
@@ -77,7 +77,7 @@ test('option groups: an option price, an option turned off, and a rule changed a
   v[C].groups.find((g) => g.id === S('mgd-tea', C)).max = 3;
   const rule = siteDrift(central, C, v[C], names).find((x) => x.kind === 'group' && x.column === 'max');
   assert.ok(rule);
-  assert.match(driftWords(rule, 'Site C', names), /^Tea choice: choose up to 3 at Site C \(group menu says 1\)$/);
+  assert.match(driftWords(rule, 'Site C', names), /^Tea choice: choose up to 3 at Site C \(Multi site menu says 1\)$/);
   const pr = plan(central, putBackChanges(central, C, rule), C, v[C]);
   assert.deepEqual(pr.lines.map((l) => [l.column, l.after]), [['max', 1]]);
   void G;

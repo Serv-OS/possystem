@@ -27,12 +27,12 @@
 //     product with the same name (in any category); a product written into a category that is not
 //     on the site's menu (no till would show it).
 //   17 OCT VERIFICATION, BLOCKING (central): a product brought back into a category that was taken
-//     off the group menu.
+//     off the Multi site menu.
 //   COMBOS (5.12.124), BLOCKING at a site: a Combo step that MUST be answered with too few of its
 //     products on sale there (nobody could finish it): that site is held back, the others publish.
 //     BLOCKING (central): a must choose step with no product at all; a step listing the Combo
 //     itself, another Combo or a sub item that is only an option.
-//     WARNINGS: a step product that is turned off at a site; one removed from the group menu.
+//     WARNINGS: a step product that is turned off at a site; one removed from the Multi site menu.
 
 import { CATEGORY_IMAGE_RE, normName, toPence, money2 } from './msmModel.js';
 // 5.12.124: a Combo's steps, read with the same rules the POS uses (_shared/combo.js is src/lib/combo.js).
@@ -162,7 +162,7 @@ export function checkSite(plan, opts = {}) {
   }
 
   // 17 Oct verification. A product this publish ADDS where the site already sells its own product
-  // (not in the group menu) with the same name, in any category: two buttons for one thing.
+  // (not in the Multi site menu) with the same name, in any category: two buttons for one thing.
   // 17 Oct recheck: products are compared by their FULL name, a size with its product's name in
   // front ("House Red, Large"), so a new "Large" never matches a site's own "Coke, Large".
   const managed = new Set(listOf(plan.managedItemIds));
@@ -176,12 +176,12 @@ export function checkSite(plan, opts = {}) {
     const n = normName(fullName(i));
     const own = items.find((o) => o !== i && active(o) && !optionOnly(o) && !managed.has(o.id) && o.id !== i.parent_id && o.parent_id !== i.id
       && normName(fullName(o)) === n && !(o.cat && o.cat === i.cat));
-    if (own) push(warnings, { code: 'own_same_name', words: `${siteName} already sells its own "${fullName(own)}" (not in the group menu), so it would have two. To use that one instead, take this out of the draft and bring it in on the Sites tab.`, productId: productOf.get(id) });
+    if (own) push(warnings, { code: 'own_same_name', words: `${siteName} already sells its own "${fullName(own)}" (not in the Multi site menu), so it would have two. To use that one instead, take this out of the draft and bring it in on the Sites tab.`, productId: productOf.get(id) });
   }
   // A product written on sale into a category that is not on the site's menu: no till shows it.
   if (plan.venueMenuId && Array.isArray(A.links)) {
     const cats = new Map(listOf(A.categories).map((c) => [c.id, c]));
-    // 5.12.116: on ANY menu the group menu manages at this site (its main one, and its other menus).
+    // 5.12.116: on ANY menu the Multi site menu manages at this site (its main one, and its other menus).
     const mine = new Set(listOf(plan.menuIds).length ? plan.menuIds : [plan.venueMenuId]);
     const linked = new Set(listOf(A.links).filter((l) => mine.has(l.menu_id)).map((l) => l.category_id));
     const onMenu = (cid, n = 0) => { const c = cats.get(cid); if (!c || n > 20) return false; return mine.has(c.menu_id) || linked.has(cid) || (c.parent_id ? onMenu(c.parent_id, n + 1) : false); };
@@ -251,11 +251,11 @@ export function checkCentral(central, touched) {
     const p = listOf(central?.products).find((x) => x.id === pid);
     if (!p || p.archived || t.op === 'remove') continue;
     if (!ps.some((r) => r.product_id === pid && r.active !== false)) warnings.push({ code: 'active_nowhere', words: `"${p.name}" is not on sale at any site.`, productId: pid });
-    // Brought back (or moved) into a category that was taken off the group menu: it would go on
+    // Brought back (or moved) into a category that was taken off the Multi site menu: it would go on
     // sale where no till shows it (17 Oct verification).
     const gone = [p.category_id, ...listOf(p.extra_category_ids)].map((cid) => catOf.get(cid)).filter((c) => c && c.archived);
     if (gone.length && !(t.op === 'update' && !t.fields.has('archived') && !t.fields.has('category_id') && !t.fields.has('extra_category_ids'))) {
-      blocking.push({ code: 'category_removed', words: `"${p.name}" is in "${gone[0].label}", which was taken off the group menu. Move it to another category first.`, productId: pid });
+      blocking.push({ code: 'category_removed', words: `"${p.name}" is in "${gone[0].label}", which was taken off the Multi site menu. Move it to another category first.`, productId: pid });
     }
   }
   // 5.12.124 Combos: a step must be able to be answered somewhere, and may only list real products
@@ -286,8 +286,8 @@ export function checkCentral(central, touched) {
       blocking.push({
         code: 'combo_step_empty', productId: p.id,
         words: u.need > 1
-          ? `"${u.step.name}" in "${p.name}" needs ${u.need} different products and has ${u.have} in the group menu. Add products to the step, or let customers skip it.`
-          : `"${u.step.name}" in "${p.name}" has no product in the group menu, and customers must choose. Add a product to the step, or let customers skip it.`,
+          ? `"${u.step.name}" in "${p.name}" needs ${u.need} different products and has ${u.have} in the Multi site menu. Add products to the step, or let customers skip it.`
+          : `"${u.step.name}" in "${p.name}" has no product in the Multi site menu, and customers must choose. Add a product to the step, or let customers skip it.`,
       });
     }
   }
@@ -316,7 +316,7 @@ export function checkCentral(central, touched) {
     if (walk(gid, 0)) blocking.push({ code: 'then_ask_loop', words: `"${g.name}" comes back to itself through "Then ask", so customers could never finish. Change one of the "Then ask" groups.`, groupId: gid });
     for (const o of opts.filter((x) => x.group_id === gid && x.sub_group_id)) {
       const sg = groups.find((x) => x.id === o.sub_group_id);
-      if (!sg || sg.archived) blocking.push({ code: 'then_ask_missing', words: `The option "${o.name}" in "${g.name}" asks a group that is not in the group menu any more. Pick another "Then ask".`, groupId: gid });
+      if (!sg || sg.archived) blocking.push({ code: 'then_ask_missing', words: `The option "${o.name}" in "${g.name}" asks a group that is not in the Multi site menu any more. Pick another "Then ask".`, groupId: gid });
     }
   }
   for (const [cid, t] of touched?.categories || new Map()) {

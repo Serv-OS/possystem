@@ -98,7 +98,7 @@ export function countWords(c) {
   return head && tail ? `${head}, ${tail}` : head || tail;
 }
 
-// Look ups shared by both counts: products and options of the group menu plus any this list
+// Look ups shared by both counts: products and options of the Multi site menu plus any this list
 // creates; a size's product; an option only sub item's option group; a product's option groups
 // (with the "Then ask" groups they lead to).
 function countIndex(central, rows = []) {
@@ -141,7 +141,7 @@ function tally(P, G, K, S, menu, menus = false) {
 /**
  * What a draft (or a list of changes about to go into it) changes, counted the one way.
  *   rows      msm_changes rows (or changes not staged yet)
- *   central   the group menu (the draft applied is best: names a product made in the draft)
+ *   central   the Multi site menu (the draft applied is best: names a product made in the draft)
  * Returns { products, groups, categories, sites, menu, total, words }.
  */
 export function draftCount(rows, central = null) {
@@ -243,7 +243,7 @@ export function siteCount(lines, central = null, locationId = null) {
 
 /** Why a greyed button is grey (design 2, item 16). null when it is not. */
 export function whyReadOnly({ canEdit, working }) {
-  if (!canEdit) return 'You can look but not change the group menu. Ask ServOS to make you an editor.';
+  if (!canEdit) return 'You can look but not change the Multi site menu. Ask ServOS to make you an editor.';
   if (working && working.status !== 'draft') return 'Read only while viewing a scheduled push. Go back to the live menu to make changes.';
   return null;
 }
@@ -283,7 +283,7 @@ export function cellNoteWords({ product, site, active, price, money = (v) => Str
  * The note after the bulk bar's Turn on at or Turn off at (17 Oct verification: it counted the hidden
  * "one site mark" clears, so House Red and 3 sizes read "8 turned on"). Counts products the one way.
  *   result   activeMany(...)'s { changes, words }
- *   central  the group menu (the draft applied), to count a size with its product
+ *   central  the Multi site menu (the draft applied), to count a size with its product
  */
 export function bulkActiveWords(result, on = true, central = null) {
   // The one counting rule (draftCount, Builder B recheck): a size counts with its product, so House

@@ -26,7 +26,7 @@ function build(v, sites) {
   const built = buildCentral(proposeImport(sites, { idGen: idGen() }), sites, {}, { idGen: idGen('g') });
   assert.ok(built.check.ok, JSON.stringify(built.check.problems));
   const central = built.central;
-  central.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Group menu', description: '', use_name_everywhere: false, refreshed_at: '2026-10-17' };
+  central.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Multi site menu', description: '', use_name_everywhere: false, refreshed_at: '2026-10-17' };
   return { central, built };
 }
 const planAt = (central, changes, loc, venue) => planSite({ central: applyChanges(central, changes).central, touched: touchedFromChanges(changes), locationId: loc, orgId: ORG, venue });
@@ -105,7 +105,7 @@ test('drift: a price the venue set on a row with no price is shown in words; Kee
   const d = siteDrift(central, B, v2).filter((x) => x.productId === cola.id);
   assert.equal(d.length, 1);
   assert.equal(d[0].column, 'pricing.base');
-  assert.match(d[0].words, /has a price of 2\.75 at the venue now, the group menu has no price for it there/);
+  assert.match(d[0].words, /has a price of 2\.75 at the venue now, the Multi site menu has no price for it there/);
   const keep = keepVenueChanges(central, B, d);
   assert.deepEqual(keep[0].after, { price: 2.75, kept: {} }, 'its own price now, and "no price" goes');
   assert.equal(planAt(central, keep, B, v2).lines.length, 0, 'keeping it writes nothing');
@@ -261,7 +261,7 @@ test('turn on over the site\'s own copy in THIS menu: blocked in words, nothing 
   const sites = groupSites(v);
   const { central } = build(v, sites);
   const cola = central.products.find((p) => p.name === 'Cola');
-  // Site B has its own Cola at 2.90 (the family id), in its main menu, with no group menu row.
+  // Site B has its own Cola at 2.90 (the family id), in its main menu, with no Multi site menu row.
   central.productSites = central.productSites.filter((r) => !(r.product_id === cola.id && r.location_id === B));
   const own = v[B].items.find((i) => i.id === S('m-cola', B));
   own.pricing = { base: 2.9 };
@@ -286,7 +286,7 @@ test('own_same_name: a new size called Large never matches the site\'s own size 
   const sites = groupSites(v);
   const { central } = build(v, sites);
   const latte = central.products.find((p) => p.name === 'Latte');
-  // C has its own Pie with a size called Large (not in the group menu).
+  // C has its own Pie with a size called Large (not in the Multi site menu).
   v[C].items.push({ ...v[C].items.find((i) => i.id === 'l-pie-c'), id: 'l-pie-c-l', name: 'Large', menu_name: 'Large', parent_id: 'l-pie-c' });
   // The group's Latte gets a new size called Large at C.
   const NEWS = 'f1000000-0000-4000-8000-00000000abcd';

@@ -53,7 +53,7 @@ test('name matches: unticked ones are rejected (each site keeps its own), ticked
   assert.deepEqual(setNameTick(ticked, p.review.name[0].productId, false).tickName, []);
 });
 
-test('decisions build a group menu that passes the zero writes check, whatever is chosen', () => {
+test('decisions build a Multi site menu that passes the zero writes check, whatever is chosen', () => {
   const p = propose();
   let ch = initialChoices(p);
   ch = setNameTick(ch, p.review.name[0].productId, true);
@@ -69,7 +69,7 @@ test('decisions build a group menu that passes the zero writes check, whatever i
   assert.equal(built.central.products.some((x) => x.name === 'Mocha'), false, 'left out: each site keeps its own');
   assert.equal(built.central.menu.name, 'Coffee menu');
   assert.match(importSummaryWords(built.central, built.check), /Publishing now would change 0 things at 0 sites\.$/);
-  assert.equal(toDecisions(p, ch).menuName, 'Group menu', 'a blank name gets one');
+  assert.equal(toDecisions(p, ch).menuName, 'Multi site menu', 'a blank name gets one');
   // A product left out takes its sizes with it (20 Oct review fix).
   const latte = p.products.find((x) => x.name === 'Latte');
   const large = p.products.find((x) => x.name === 'Large latte');

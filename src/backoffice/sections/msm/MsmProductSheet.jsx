@@ -300,7 +300,7 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
     return { changes: merged, words: '', fields };
   })();
 
-  // The summary and the ticks read names and last week's sales from the group menu as the grid shows
+  // The summary and the ticks read names and last week's sales from the Multi site menu as the grid shows
   // it (new products and groups are named from their own change rows).
   const lines = summarise(plan.changes, eff, { siteNames: siteName });
   const risks = riskChecks(plan.changes, eff, sales ?? null, null, { siteNames: siteName, ratesByLoc });
@@ -361,7 +361,7 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
       { done: `${siteName.get(loc)} will use the group's ${colWord(col)} once published.`, undo: true });
   };
 
-  if (!create && !p) return <Sheet title="Product" onClose={onClose}><Notice>That product is no longer in the group menu.</Notice></Sheet>;
+  if (!create && !p) return <Sheet title="Product" onClose={onClose}><Notice>That product is no longer in the Multi site menu.</Notice></Sheet>;
   const problems = create ? productProblems({ ...fieldsOut(), category_id: newCat ? 'new' : form.category_id }, ctx) : [];
   const title = create ? 'New product' : (p.menu_name || p.name);
   const sizesOf = [...ix.products.values()].filter((x) => !x.archived && !x.parent_product_id && x.id !== p?.id && x.type !== 'subitem').sort((a, b) => String(a.name).localeCompare(String(b.name)));
@@ -385,7 +385,7 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
   // Priced by its sizes: typed so, or with live sizes under it (17 Oct recheck: as Menu Manager shows
   // it and publish writes it, its own Standard price is never charged or written).
   const isVariants = form.type === 'variants' || sizesOfThis.length > 0;
-  // Add a variant: on a product already in the group menu that is not itself a variant or a sub item.
+  // Add a variant: on a product already in the Multi site menu that is not itself a variant or a sub item.
   const addVariantBtn = (p && editable && onAddVariant && !isSizeForm && form.type !== 'subitem')
     ? <Btn small kind="soft" data-testid="msm-add-variant" style={{ marginTop: 8 }} disabled={dirty} title={dirty ? 'Add your changes to the draft, or cancel them, first' : `A new product that is a variant of ${p.menu_name || p.name}`} onClick={() => onAddVariant(p.id)}>Add a variant</Btn>
     : null;
@@ -436,21 +436,21 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
           <div style={{ flex: 1 }} />
           {!create && <Btn kind="danger" disabled={saving} onClick={remove}>{p.archived ? 'Bring back' : 'Remove from every site'}</Btn>}
         </>
-      ) : <span style={ui.sub}>You can look but not change the group menu.</span>}>
+      ) : <span style={ui.sub}>You can look but not change the Multi site menu.</span>}>
       {confirmDialog}
       {words && <div style={{ marginBottom: 12 }}><Notice tone="bad">{words}</Notice></div>}
       {/* min-width 0: a fieldset is as wide as its widest child by default, which pushed fields
           past the sheet's right edge (Peter, UI issue 5). */}
       <fieldset disabled={!editable} style={{ border: 'none', padding: 0, margin: 0, minWidth: 0 }}>
         <Field label="What is this?" hint={isSub ? HELP.subItem : isCombo ? COMBO_HINT : 'A product customers buy, like a Latte.'}>
-          {/* 5.12.124: a Combo (one product at a set price, built from the group menu's products in
+          {/* 5.12.124: a Combo (one product at a set price, built from the Multi site menu's products in
               steps). A variant is never a Combo, so it is not offered there. */}
           <Segmented value={form.type === 'subitem' ? 'subitem' : isCombo ? 'combo' : 'product'}
             onChange={(v) => setForm((f) => withSoldVisibility({ ...f, type: v === 'subitem' ? 'subitem' : v === 'combo' ? COMBO_TYPE : ((f.type === 'subitem' || f.type === COMBO_TYPE) ? 'simple' : f.type), sold_alone: v !== 'subitem' }))}
             options={[{ value: 'product', label: 'A product' }, ...(isSizeForm ? [] : [{ value: 'combo', label: 'A Combo (built in steps)' }]), { value: 'subitem', label: 'A sub item (used inside option groups)' }]} />
         </Field>
         {isCombo && !isSizeForm && (
-          <Field label="Steps" hint="What customers pick, step by step. Each step lists products of this group menu; each site gets its own copy of them.">
+          <Field label="Steps" hint="What customers pick, step by step. Each step lists products of this Multi site menu; each site gets its own copy of them.">
             <MsmComboSteps id={p?.id || ids.product} form={form} price={groupPrice} products={eff?.products} categories={eff?.categories}
               onChange={(combo) => setForm((f) => ({ ...f, combo }))} columnReady={comboColumnReady(eff?.products)} readOnly={!editable} />
           </Field>

@@ -30,7 +30,7 @@ function setup() {
   const v = groupVenues();
   const sites = groupSites(v);
   const { central } = buildCentral(proposeImport(sites, { idGen: idGen() }), sites, {}, { idGen: idGen('g') });
-  central.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Group menu', description: '', use_name_everywhere: false, refreshed_at: '2026-10-17' };
+  central.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Multi site menu', description: '', use_name_everywhere: false, refreshed_at: '2026-10-17' };
   const p = central.products.find((x) => x.type !== 'subitem' && !x.archived && !x.parent_product_id
     && [A, B].every((loc) => central.productSites.some((s) => s.product_id === x.id && s.location_id === loc && s.active !== false && v[loc].items.some((i) => i.id === s.venue_item_id))));
   assert.ok(p, 'a product sold at both sites');
@@ -79,7 +79,7 @@ test('sold on everything again takes the list off the site, switches untouched',
 
 test('where a product shows is still the site\'s own: a publish never writes those switches', () => {
   const { v, central, p, vRow } = setup();
-  // The group menu and the site disagree about the switches, and agree about the order types.
+  // The Multi site menu and the site disagree about the switches, and agree about the order types.
   p.visibility = { pos: true, kiosk: true, online: true, onlineDelivery: true };
   vRow(A).visibility = { pos: true, kiosk: false, online: false, onlineDelivery: false };
   const plan = planSite({ central, touched: touchedFromChanges(touchEverything(central)), locationId: A, orgId: ORG, venue: v[A] });
@@ -94,7 +94,7 @@ test('a site that changed the order types itself is reported, so head office can
   assert.equal(siteDrift(central, A, v[A]).filter((d) => d.venueItemId === vRow(A).id && d.column === 'visibility').length, 1);
 });
 
-// ── Menu Manager at a site in a group menu: the list is head office's ───────
+// ── Menu Manager at a site in a Multi site menu: the list is head office's ───────
 
 test('the lock: a site may flip its own switches, never the order types', () => {
   const cur = { id: 'wine', visibility: { pos: true, kiosk: true, online: true, notSoldAs: DINE_IN_ONLY } };

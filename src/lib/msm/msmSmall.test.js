@@ -77,7 +77,7 @@ test('add a site: every product on sale, one site products too (the old mark cle
   const sells = { ...central, productSites: [...central.productSites, { product_id: 'p2', location_id: 's1', price: 4.5, active: true }] };
   const copyPie = planAddSite(sells, { locationId: 'new-site-0000abcd', prices: 'copy', copyFrom: 's1' });
   assert.equal(copyPie.changes.find((c) => c.target === 'product_site' && c.entity_id === 'p2').after.price, 4.5, 'copy from a site copies a one site product it sells');
-  assert.match(planAddSite(central, { locationId: 's1' }).words, /already in the group menu/);
+  assert.match(planAddSite(central, { locationId: 's1' }).words, /already in the Multi site menu/);
 });
 
 test('site group hints: sites that share many prices', () => {

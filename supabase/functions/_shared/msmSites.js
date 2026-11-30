@@ -4,7 +4,7 @@
 // groups (design review: "Site B and Site C share 190 prices: make a group?"). Pure, tested
 // (src/lib/msm/msmSites.test.js).
 //
-// ADD A SITE stages ONE change set: the site row, every product of the group menu on sale at that
+// ADD A SITE stages ONE change set: the site row, every product of the Multi site menu on sale at that
 // site, with the default prices or a copy of another site's (each copied price becomes an override
 // only where it differs from the default). Publish then creates, in foreign key order, the venue
 // menu, its categories (parents first), modifier group copies (options remapped to the new site's
@@ -33,7 +33,7 @@ const listOf = (v) => (Array.isArray(v) ? v : []);
 export function planAddSite(central, opts = {}) {
   const loc = opts.locationId;
   if (!loc) return { changes: [], count: 0, leftOut: [], words: 'Pick a site.' };
-  if (listOf(central?.sites).some((s) => s.location_id === loc)) return { changes: [], count: 0, leftOut: [], words: 'That site is already in the group menu.' };
+  if (listOf(central?.sites).some((s) => s.location_id === loc)) return { changes: [], count: 0, leftOut: [], words: 'That site is already in the Multi site menu.' };
   const only = opts.productIds ? new Set(opts.productIds) : null;
   const copy = opts.prices === 'copy' && opts.copyFrom ? opts.copyFrom : null;
   const psFrom = new Map(listOf(central?.productSites).filter((r) => r.location_id === copy).map((r) => [r.product_id, r]));

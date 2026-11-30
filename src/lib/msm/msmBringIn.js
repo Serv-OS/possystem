@@ -1,28 +1,28 @@
 // src/lib/msm/msmBringIn.js
 //
 // MULTI SITE MENU, ROUND 2 (17 Oct 2026, v5.11.75, design 3.1): BRING A SITE'S OWN PRODUCTS INTO THE
-// GROUP MENU. Pure, tested (msmBringIn.test.js).
+// MULTI SITE MENU. Pure, tested (msmBringIn.test.js).
 //
-// A site sells products the group menu does not manage (made there by hand, or left out at the
+// A site sells products the Multi site menu does not manage (made there by hand, or left out at the
 // first import). For each one the person picks:
-//   * "Link to Latte": it becomes this site's copy of Latte in the group menu, or
-//   * "Bring in as a new product": a new group menu product, on at this site only.
+//   * "Link to Latte": it becomes this site's copy of Latte in the Multi site menu, or
+//   * "Bring in as a new product": a new Multi site menu product, on at this site only.
 // It goes into the draft as product (and size) creates and product_site creates carrying the
-// EXISTING venue item id. The option groups it uses come in with it: a group the group menu
+// EXISTING venue item id. The option groups it uses come in with it: a group the Multi site menu
 // already manages here is used as it is; a group with the same family or name that is not here yet
 // is linked (its options matched by sub item and name, a site option the group does not have comes
 // in as a new option on at this site only); otherwise it comes in as a new group. "Then ask" groups
 // first.
 //
 // THE RULE: BRINGING IN WRITES NOTHING AT THE SITE. Every value the site has that differs from the
-// group menu's becomes this site's own (kept, its own price, an option off or its own name), worked
+// Multi site menu's becomes this site's own (kept, its own price, an option off or its own name), worked
 // out with the real planner (msmPlan.planSite) with every field of everything brought in touched,
 // until it plans zero writes. If it cannot get there, nothing is staged and the reason is said in
 // words. The guard in the database refuses a venue item that is already managed.
 //
 // BRING IN THIS GROUP (2 Nov 2026, v5.12.29): the same for one of a site's own option groups (a
-// modifier group at the venue the group menu does not manage). A site built its groups by hand and
-// had no way to get them into the group menu: Bring in only carried a group riding on a product, and
+// modifier group at the venue the Multi site menu does not manage). A site built its groups by hand and
+// had no way to get them into the Multi site menu: Bring in only carried a group riding on a product, and
 // a site's own group is not drift, so the Sites screen said "in sync". Now the Sites screen lists
 // them (ownGroups) with "Link to Which syrup" or "Bring in as a new group" (bringInGroupChanges):
 // the same rules, the same machinery, the same proof. Head office then puts the group on products
@@ -52,11 +52,11 @@ const defaultUuid = () => {
   return 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
 };
 
-// The venue categories in the venue menu the group menu writes into (by menu_id or a link), with
+// The venue categories in the venue menu the Multi site menu writes into (by menu_id or a link), with
 // their parents: a product of a site's second menu (catering, say) is never offered.
-// 5.12.116: with several menus in the group menu, every menu it manages at the site counts (its
+// 5.12.116: with several menus in the Multi site menu, every menu it manages at the site counts (its
 // main one and its other menus there), so a product of the site's Catering menu IS offered once
-// the group menu has a Catering menu matched to it.
+// the Multi site menu has a Catering menu matched to it.
 function categoriesInMenu(raw, venueMenuId, alsoMenuIds = []) {
   const cats = listOf(raw?.categories);
   const mine = new Set([venueMenuId, ...listOf(alsoMenuIds)].filter(Boolean));
@@ -68,8 +68,8 @@ function categoriesInMenu(raw, venueMenuId, alsoMenuIds = []) {
 }
 
 /**
- * The site's own products (not managed by the group menu), each with what it looks like.
- *   central   the group menu (the draft applied)
+ * The site's own products (not managed by the Multi site menu), each with what it looks like.
+ *   central   the Multi site menu (the draft applied)
  *   raw       readVenueRaw(...) of that site
  * Returns [{ id, name, row, sizes, archived, match: { productId, name, how } | null, groups: [names] }],
  * products on sale first, then by name. Sizes come with their product; option only sub items come
@@ -96,9 +96,9 @@ export function ownProducts(central, locationId, raw) {
   return out.sort((a, b) => (Number(a.archived) - Number(b.archived)) || a.name.localeCompare(b.name));
 }
 
-// "Looks like Latte in the group menu": the same shared family, else the same normalised name and
+// "Looks like Latte in the Multi site menu": the same shared family, else the same normalised name and
 // type, among products not at this site yet (a product has one row per site).
-/** The group menu's other menus that are at this site: [{ id, venueMenuId }] (5.12.116). */
+/** The Multi site menu's other menus that are at this site: [{ id, venueMenuId }] (5.12.116). */
 function extraMenusHere(central, loc, raw) {
   const menus = new Map(listOf(raw?.menus).filter(Boolean).map((m) => [m.id, m]));
   return extraMenus(central?.menu).map((m) => ({ id: m.id, venueMenuId: extraMenuAt(m, loc, menus).id })).filter((x) => x.venueMenuId);
@@ -120,7 +120,7 @@ function matchFor(central, loc, row) {
 /**
  * The draft changes that bring one of a site's own products in, settled so publishing them writes
  * nothing at the site.
- *   central      the group menu with the draft applied (eff)
+ *   central      the Multi site menu with the draft applied (eff)
  *   locationId   the site
  *   raw          readVenueRaw(...) of that site
  *   venueItemId  the site's product
@@ -135,10 +135,10 @@ export function bringInChanges(central, locationId, raw, venueItemId, opts = {})
   const row = items.find((i) => i.id === venueItemId);
   const fail = (w) => ({ ok: false, changes: [], words: [], problems: [w] });
   if (!row) return fail('That product is no longer at the site. Check the sites again.');
-  if (listOf(central?.productSites).some((ps) => ps.location_id === loc && ps.venue_item_id === row.id)) return fail(`${nameOf(row)} is already in the group menu.`);
-  if (!listOf(central?.sites).some((s) => s.location_id === loc)) return fail('That site is not in the group menu yet. Add the site first.');
+  if (listOf(central?.productSites).some((ps) => ps.location_id === loc && ps.venue_item_id === row.id)) return fail(`${nameOf(row)} is already in the Multi site menu.`);
+  if (!listOf(central?.sites).some((s) => s.location_id === loc)) return fail('That site is not in the Multi site menu yet. Add the site first.');
   const link = opts.linkTo ? listOf(central?.products).find((p) => p.id === opts.linkTo && !p.archived) : null;
-  if (opts.linkTo && !link) return fail('The product to link to is not in the group menu any more.');
+  if (opts.linkTo && !link) return fail('The product to link to is not in the Multi site menu any more.');
   if (link && listOf(central?.productSites).some((ps) => ps.product_id === link.id && ps.location_id === loc)) return fail(`${link.name} is already at ${siteName}. Bring this one in as a new product instead.`);
 
   const changes = [];
@@ -151,12 +151,12 @@ export function bringInChanges(central, locationId, raw, venueItemId, opts = {})
   const { productFields, addProductSite, mapGroup } = bringMachinery({ C, changes, loc, raw, items, idGen, siteName, words, productOfItem, siteRows, affected, groupsHere });
 
   // ── Products (the product and its sizes) ──────────────────────────────────
-  // One top level row of the site, with its sizes, as a product of the group menu: linked to `lk`
-  // (a group menu product) or new. The product pressed comes first; a Combo's step products come
+  // One top level row of the site, with its sizes, as a product of the Multi site menu: linked to `lk`
+  // (a Multi site menu product) or new. The product pressed comes first; a Combo's step products come
   // after it (5.12.124), each exactly as if it had been brought in by itself.
   const brought = [];                    // [{ row, sizes, link }]
   let comboNotHere = [];                 // a Combo's step products that are switched off or gone here
-  // One of the site's variants as a variant of group menu product `lk`: the group's variant of that
+  // One of the site's variants as a variant of Multi site menu product `lk`: the group's variant of that
   // name that is not at this site yet, else a new one on at this site only. (siteRows.ps holds every
   // product this call has put at the site, so nothing is ever taken twice.)
   const bringSize = (lk, s2) => {
@@ -193,7 +193,7 @@ export function bringInChanges(central, locationId, raw, venueItemId, opts = {})
         C.products.push({ id: sid, ...sf });
         addProductSite(sid, s2, sf);
       }
-      say(`${nameOf(r)} comes into the group menu as a product on at ${siteName} only${sz.length ? `, with its ${sz.length} variant${sz.length === 1 ? '' : 's'}` : ''}.`);
+      say(`${nameOf(r)} comes into the Multi site menu as a product on at ${siteName} only${sz.length ? `, with its ${sz.length} variant${sz.length === 1 ? '' : 's'}` : ''}.`);
     }
     brought.push({ row: r, sizes: sz, link: lk });
     return id;
@@ -202,22 +202,22 @@ export function bringInChanges(central, locationId, raw, venueItemId, opts = {})
 
   // ── A Combo's steps come with it (5.12.124, stage 2 of Combo products) ─────
   // Peter, 27 Nov 2026: "make sure its also in the multi site menu manager properly". The site's
-  // steps list the site's own items. In the group menu each becomes a product of the group menu:
-  // the one that item already is at this site, or, for a product the group menu does not manage
+  // steps list the site's own items. In the Multi site menu each becomes a product of the Multi site menu:
+  // the one that item already is at this site, or, for a product the Multi site menu does not manage
   // yet, that product brought in with the Combo (linked to the group product that looks like it,
   // else new, exactly as Bring in all does). A step product that cannot come in stops the Combo,
   // in words, and nothing is added to the draft. A product that is no longer at the site is left
   // out of the step (the settle below then keeps the site's own list, so nothing changes there).
   if (comboWithSteps(row)) {
-    // The group menu can hold steps once SQL 20261216a has run (its products then carry the column).
+    // The Multi site menu can hold steps once SQL 20261216a has run (its products then carry the column).
     // Before that the database would refuse the draft with a code: it is said here, in words. (A
-    // group menu with no products yet cannot tell either way, and is let through.)
-    if (listOf(C.products).length && !comboColumnReady(C.products)) return fail(`${nameOf(row)} is a Combo with steps. The group menu can hold its steps once one database update has run (SQL 20261216a). Ask ServOS to run it. Nothing was added to the draft.`);
+    // Multi site menu with no products yet cannot tell either way, and is let through.)
+    if (listOf(C.products).length && !comboColumnReady(C.products)) return fail(`${nameOf(row)} is a Combo with steps. The Multi site menu can hold its steps once one database update has run (SQL 20261216a). Ask ServOS to run it. Nothing was added to the draft.`);
     const steps0 = comboStepsOf(row.combo);
     const stepNameOf = new Map();
     for (const st of steps0) for (const x of st.products) if (!stepNameOf.has(x.itemId)) stepNameOf.set(x.itemId, st.name);
     const notHere = [];                    // step products that cannot be picked at the site today
-    // Only products on the menus the group menu writes into at this site come in (review of 27 Nov
+    // Only products on the menus the Multi site menu writes into at this site come in (review of 27 Nov
     // 2026: a step product from the site's Catering menu came in and then blocked the publish).
     const siteHere = listOf(C.sites).find((x) => x.location_id === loc);
     const { inMenu, known } = categoriesInMenu(raw, siteHere?.venue_menu_id || null, extraMenusHere(C, loc, raw).map((x) => x.venueMenuId));
@@ -227,13 +227,13 @@ export function bringInChanges(central, locationId, raw, venueItemId, opts = {})
       if (!it) { notHere.push(null); continue; }               // gone from the site: the POS never offers it
       const stop = (why) => fail(`${nameOf(row)} cannot come in yet. Its step "${stepNameOf.get(iid)}" lists ${nameOf(it)}: ${why} Nothing was added to the draft.`);
       // What no step may hold (another Combo, an option only sub item, a pizza builder product): the
-      // POS never offers it and the group menu would refuse the step, so it is said here, in words.
+      // POS never offers it and the Multi site menu would refuse the step, so it is said here, in words.
       const bad = stepProductBlock(it, { comboId: row.id });
       if (bad) return stop(`${bad} Take it out of the step at ${siteName} first.`);
       if (it.archived === true) notHere.push(nameOf(it));      // switched off here: listed, never offered
-      if (productOfItem.has(iid)) continue;                    // the group menu has it here already
+      if (productOfItem.has(iid)) continue;                    // the Multi site menu has it here already
       if (it.archived === true) continue;                      // switched off and the site's own: it stays out
-      // A linked Combo keeps the group menu's steps (the site keeps its own, below): nothing more
+      // A linked Combo keeps the Multi site menu's steps (the site keeps its own, below): nothing more
       // needs to come in for it (review: products were brought in that nothing would use).
       if (link) continue;
       const top = it.parent_id ? items.find((i) => i.id === it.parent_id) : it;
@@ -241,12 +241,12 @@ export function bringInChanges(central, locationId, raw, venueItemId, opts = {})
       if (String(top.id).startsWith('demo-')) return stop('it is a demo product.');
       const why = top === it ? null : stepProductBlock(top, { comboId: row.id });
       if (why) return stop(`${why} Take it out of the step at ${siteName} first.`);
-      if (!onThisMenu(top)) return stop(`it is on another of ${siteName}'s menus, not the one the group menu manages there. Take it out of the step, or move it onto that menu at ${siteName}, first.`);
-      // A variant the site added to a product the group menu already has here: it comes in as a
+      if (!onThisMenu(top)) return stop(`it is on another of ${siteName}'s menus, not the one the Multi site menu manages there. Take it out of the step, or move it onto that menu at ${siteName}, first.`);
+      // A variant the site added to a product the Multi site menu already has here: it comes in as a
       // variant of that product (the step lists the variant, so the product alone is not enough).
       if (productOfItem.has(top.id)) {
         const parent = listOf(C.products).find((p) => p.id === productOfItem.get(top.id) && !p.archived);
-        if (!parent) return stop(`its product is no longer in the group menu. Take it out of the step at ${siteName} first.`);
+        if (!parent) return stop(`its product is no longer in the Multi site menu. Take it out of the step at ${siteName} first.`);
         bringSize(parent, it);
         brought.push({ row: it, sizes: [], link: parent });
         continue;
@@ -254,20 +254,20 @@ export function bringInChanges(central, locationId, raw, venueItemId, opts = {})
       const m = matchFor(C, loc, top);
       const lk = m && !siteRows.ps.has(m.productId) ? (listOf(C.products).find((p) => p.id === m.productId && !p.archived) || null) : null;
       // The group product it looks like must be one a step may hold (review: a family match can be a
-      // sub item that is only an option in the group menu).
-      if (lk && stepProductBlock(lk, {})) return stop(`it is the group menu's ${lk.menu_name || lk.name}, which no step may hold there (${stepProductBlock(lk, {})}) Change that in the group menu first.`);
+      // sub item that is only an option in the Multi site menu).
+      if (lk && stepProductBlock(lk, {})) return stop(`it is the Multi site menu's ${lk.menu_name || lk.name}, which no step may hold there (${stepProductBlock(lk, {})}) Change that in the Multi site menu first.`);
       bringOne(top, lk, false);
     }
-    // A NEW Combo takes the site's steps, with every product swapped for the group menu's. A linked
-    // one keeps the group menu's steps (the site's own are kept by the settle below when they differ).
+    // A NEW Combo takes the site's steps, with every product swapped for the Multi site menu's. A linked
+    // one keeps the Multi site menu's steps (the site's own are kept by the settle below when they differ).
     if (!link) {
       const mapped = mapStepProducts(steps0, (iid) => productOfItem.get(iid) || null).steps;
-      // A step customers must answer that would have too few products in the group menu (its
+      // A step customers must answer that would have too few products in the Multi site menu (its
       // products are switched off at the site, or gone) would block every publish of the draft: it
       // stops here, in words (review of 27 Nov 2026).
       for (const u of unmetSteps(mapped)) {
         const off = [...new Set(notHere.filter(Boolean))];
-        return fail(`${nameOf(row)} cannot come in yet. Its step "${u.step.name}" must be answered, ${u.need > 1 ? `needs ${u.need} different products` : 'needs a product'}, and ${u.have ? `only ${u.have} can` : 'none can'} come into the group menu${off.length ? ` (${off.slice(0, 3).join(', ')} ${off.length === 1 ? 'is' : 'are'} switched off at ${siteName})` : ''}. Turn ${u.need > 1 ? 'them' : 'one'} on at ${siteName}, or let customers skip that step, first. Nothing was added to the draft.`);
+        return fail(`${nameOf(row)} cannot come in yet. Its step "${u.step.name}" must be answered, ${u.need > 1 ? `needs ${u.need} different products` : 'needs a product'}, and ${u.have ? `only ${u.have} can` : 'none can'} come into the Multi site menu${off.length ? ` (${off.slice(0, 3).join(', ')} ${off.length === 1 ? 'is' : 'are'} switched off at ${siteName})` : ''}. Turn ${u.need > 1 ? 'them' : 'one'} on at ${siteName}, or let customers skip that step, first. Nothing was added to the draft.`);
       }
       const pc = changes.find((c) => c.target === 'product' && c.entity_id === mainId);
       const steps = comboColumnValue(mapped);
@@ -288,7 +288,7 @@ export function bringInChanges(central, locationId, raw, venueItemId, opts = {})
   for (const bt of brought) for (const r of [bt.row, ...bt.sizes]) for (const a of listOf(r.assigned_modifier_groups)) { const g = gidOf(a); if (g) usedGroups.add(g); }
   const mapped = new Map();
   for (const vgid of usedGroups) { const g = mapGroup(vgid); if (g) mapped.set(vgid, g); }
-  // A NEW product takes the site's groups, mapped (a linked product keeps the group menu's; the
+  // A NEW product takes the site's groups, mapped (a linked product keeps the Multi site menu's; the
   // site's own list is kept by the settle below).
   for (const bt of brought) {
     if (bt.link) continue;
@@ -324,29 +324,29 @@ export function bringInChanges(central, locationId, raw, venueItemId, opts = {})
     for (const k of Object.keys(c.after.kept || {})) { if (k === 'no_price') noPrice = true; else keptCols.add(k); }
     if (c.after.price != null) keptCols.add('price');
   }
-  if (noPrice) words.push(`"${nameOf(row)}" has no price at ${siteName}, and keeps none there until someone sets one in the group menu.`);
+  if (noPrice) words.push(`"${nameOf(row)}" has no price at ${siteName}, and keeps none there until someone sets one in the Multi site menu.`);
   // 5.12.124: a new Combo whose steps the site keeps. The usual reason is a step that lists a
-  // product switched off (or gone) there: the group menu leaves it out there, the site's own list
+  // product switched off (or gone) there: the Multi site menu leaves it out there, the site's own list
   // still names it, and bringing in never writes at the site. Said, so nobody wonders why later.
   if (!link && has(siteRows.ps.get(mainId)?.after?.kept, 'combo')) {
     const named = [...new Set(comboNotHere.filter(Boolean))];
     const why = named.length ? ` (${named.slice(0, 3).join(', ')}${named.length > 3 ? ' and more' : ''} ${named.length === 1 ? 'is' : 'are'} switched off there)`
       : comboNotHere.length ? ' (a step lists a product that is no longer there)' : '';
-    words.push(`${siteName} keeps its own steps for ${nameOf(row)}${why}. Changes to the steps in the group menu reach ${siteName} once you tell it to use the group's.`);
+    words.push(`${siteName} keeps its own steps for ${nameOf(row)}${why}. Changes to the steps in the Multi site menu reach ${siteName} once you tell it to use the group's.`);
   }
   if (keptCols.size && link) {
     const w = { price: 'its own price', cat: 'its own category', name: 'its own name', menu_name: 'its own name', image: 'its own photo', tax_rate_id: 'its own VAT', tax_overrides: 'its own VAT by order type', assigned_modifier_groups: 'its own option groups', combo: 'its own steps', description: 'its own description', allergens: 'its own allergens' };
     const list = [...new Set([...keptCols].map((k) => w[k] || 'some settings of its own'))];
     const said = list.length === 1 ? list[0] : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
-    words.push(`${siteName} keeps ${said}, so nothing changes there until someone changes it in the group menu.`);
+    words.push(`${siteName} keeps ${said}, so nothing changes there until someone changes it in the Multi site menu.`);
   } else {
     words.push(`Nothing changes at ${siteName}: the tills keep selling it exactly as they do now.`);
   }
   return { ok: true, changes: orderForGuard(changes), words, problems: [], productId: mainId };
 }
 
-// ── A Combo the group menu already has here offers what was brought in (review of 27 Nov 2026) ──
-// Bringing a product in can make a Combo of the group menu, already at this site, offer it in its
+// ── A Combo the Multi site menu already has here offers what was brought in (review of 27 Nov 2026) ──
+// Bringing a product in can make a Combo of the Multi site menu, already at this site, offer it in its
 // steps: the group's own rule, published as any change is (the preview names it). Those lines are
 // not "something at the site would change behind your back", so they never stop Bring in; they are
 // said in words instead. Every other line still does.
@@ -357,7 +357,7 @@ function stepFollowUps(lines, broughtIds) {
   }
   return { follow, rest };
 }
-// The group menu products a set of Bring in changes puts at this site.
+// The Multi site menu products a set of Bring in changes puts at this site.
 function broughtIn(changes, loc) {
   return new Set(listOf(changes).filter((c) => c && c.target === 'product_site' && c.op === 'create' && c.location_id === loc).map((c) => c.entity_id));
 }
@@ -381,12 +381,12 @@ function blockingFor(problems, broughtIds) {
 function orderForGuard(changes) {
   const RANK = { category: -1, modifier_group: 0, product: 1, product_site: 2, modifier_group_site: 3, modifier_option: 4, modifier_option_site: 5 };
   // 5.12.124: a Combo with steps goes after the other products, so the products its steps name are
-  // in the draft before it (the guard checks each one is in the group menu or new in this draft).
+  // in the draft before it (the guard checks each one is in the Multi site menu or new in this draft).
   const rank = (c) => RANK[c.target] + (c.target === 'product' && c.after && c.after.combo ? 0.5 : 0);
   return changes.map((c, i) => ({ c, i })).sort((a, b) => (rank(a.c) - rank(b.c)) || (a.i - b.i)).map((x) => x.c);
 }
 
-// "Looks like Which syrup in the group menu": the same shared family, else the same normalised
+// "Looks like Which syrup in the Multi site menu": the same shared family, else the same normalised
 // name, among groups not at this site yet. The one rule for a product's groups, a Then ask group
 // and Bring in this group.
 function groupLike(C, loc, vg) {
@@ -416,7 +416,7 @@ function bringMachinery(ctx) {
   // In 2 and 3 publish maps it to the site's own category (msmPlan ensureCategory takes it, it does
   // not make a second one), so nothing is written at the site.
   const vCats = new Map(listOf(raw?.categories).filter(Boolean).map((c) => [c.id, c]));
-  // The group menu's menus a site's category is on (null = the main menu only, or no other menus).
+  // The Multi site menu's menus a site's category is on (null = the main menu only, or no other menus).
   const menuKeysAtSite = (v) => {
     const extras = extraMenusHere(C, loc, raw);
     if (!extras.length) return null;
@@ -463,7 +463,7 @@ function bringMachinery(ctx) {
     }
     changes.push({ target: 'category', entity_id: id, location_id: null, op: 'create', after, before: {} });
     C.categories = [...listOf(C.categories), { id, ...after }];
-    words.push(`The category "${label}" comes into the group menu with it. ${siteName} keeps its own "${label}": nothing changes there.`);
+    words.push(`The category "${label}" comes into the Multi site menu with it. ${siteName} keeps its own "${label}": nothing changes there.`);
     return id;
   };
   const rateOf = (id) => listOf(raw?.taxRates).find((r) => r.id === id) || null;
@@ -515,13 +515,13 @@ function bringMachinery(ctx) {
 
   // AN OPTION'S SUB ITEM (2 Nov 2026, 5.12.31). A site option points at a sub item of the site's
   // own (Gouda, say). It used to stay the site's own link (kept item_link, product_id null), so head
-  // office could not pick Gouda for another group or send it to another site, and the group menu did
-  // not manage it. Now it comes in as a product: linked to the group menu product that looks like it
+  // office could not pick Gouda for another group or send it to another site, and the Multi site menu did
+  // not manage it. Now it comes in as a product: linked to the Multi site menu product that looks like it
   // (same family, or same name and kind) or new (type and sold on its own as the row is, hidden on the
   // menus when the row says nothing), with a product site carrying the EXISTING venue item id, so the
   // option's product_id points at it and publishing writes nothing. A sub item already managed here
   // is used, never doubled. A size, a product with sizes or a demo row stays the site's own link.
-  // Returns the group menu product id, or null.
+  // Returns the Multi site menu product id, or null.
   function bringSubItem(itemId) {
     if (!itemId) return null;
     if (productOfItem.has(itemId)) return productOfItem.get(itemId);
@@ -531,7 +531,7 @@ function bringMachinery(ctx) {
     const existing = m ? listOf(C.products).find((p) => p.id === m.productId) : null;
     if (existing) {
       addProductSite(existing.id, r, existing);
-      words.push(`Sub item ${nameOf(r)} at ${siteName} becomes ${siteName}'s copy of the group menu's ${existing.menu_name || existing.name}.`);
+      words.push(`Sub item ${nameOf(r)} at ${siteName} becomes ${siteName}'s copy of the Multi site menu's ${existing.menu_name || existing.name}.`);
       return existing.id;
     }
     const pid = idGen();
@@ -540,13 +540,13 @@ function bringMachinery(ctx) {
     changes.push({ target: 'product', entity_id: pid, location_id: null, op: 'create', after: f });
     C.products.push({ id: pid, ...f });
     addProductSite(pid, r, f);
-    words.push(`Sub item ${nameOf(r)} comes into the group menu too, on at ${siteName} only.`);
+    words.push(`Sub item ${nameOf(r)} comes into the Multi site menu too, on at ${siteName} only.`);
     return pid;
   }
   const centralOfVenueGroup = new Map(listOf(C.groupSites).filter((gs) => gs.location_id === loc).map((gs) => [gs.venue_group_id, gs.group_id]));
   const visiting = new Set();
-  // link: undefined = the group menu group that looks like it, if any (a product's groups, a Then
-  // ask group); null = a new group whatever is there; a group menu group = that one (Bring in this
+  // link: undefined = the Multi site menu group that looks like it, if any (a product's groups, a Then
+  // ask group); null = a new group whatever is there; a Multi site menu group = that one (Bring in this
   // group's choice). top = the group the person pressed (its own sentence).
   function mapGroup(vgid, link, top = false) {
     if (centralOfVenueGroup.has(vgid)) return centralOfVenueGroup.get(vgid);
@@ -564,7 +564,7 @@ function bringMachinery(ctx) {
       C.groupSites.push({ group_id: gid, location_id: loc, venue_group_id: vg.id, kept: {} });
       centralOfVenueGroup.set(vg.id, gid);
       linkOptions(existing, vg);
-      words.push(`${vg.name || 'An option group'} at ${siteName} becomes ${siteName}'s copy of the group menu's ${existing.name}.`);
+      words.push(`${vg.name || 'An option group'} at ${siteName} becomes ${siteName}'s copy of the Multi site menu's ${existing.name}.`);
     } else {
       gid = idGen();
       const g = { name: vg.name || 'Options', min: Number(vg.min ?? 0), max: Number(vg.max ?? 1), selection_type: vg.selection_type || 'single', sort_order: Number(vg.sort_order ?? 0), family_base: familyOf(vg) };
@@ -581,14 +581,14 @@ function bringMachinery(ctx) {
         newOption(gid, e, i++, true);
       }
       words.push(top
-        ? `Option group ${vg.name || 'Options'} comes into the group menu, on at ${siteName} only, with its ${i} option${i === 1 ? '' : 's'}.`
-        : `Option group ${vg.name || 'Options'} comes in too (new in the group menu, at ${siteName} only).`);
+        ? `Option group ${vg.name || 'Options'} comes into the Multi site menu, on at ${siteName} only, with its ${i} option${i === 1 ? '' : 's'}.`
+        : `Option group ${vg.name || 'Options'} comes in too (new in the Multi site menu, at ${siteName} only).`);
     }
     affected.groups.add(gid);
     visiting.delete(vgid);
     return gid;
   }
-  // A site option the group menu does not have: a new option, on here (same venue id), off elsewhere.
+  // A site option the Multi site menu does not have: a new option, on here (same venue id), off elsewhere.
   function newOption(gid, e, sortOrder, onlyHere) {
     const oid = idGen();
     const pid = bringSubItem(e.itemId);
@@ -625,7 +625,7 @@ function bringMachinery(ctx) {
     if (!pid) return null;
     return siteRows.ps.get(pid)?.after?.venue_item_id || null;
   }
-  // An existing group menu group linked to this site's group: options matched by sub item and name.
+  // An existing Multi site menu group linked to this site's group: options matched by sub item and name.
   function linkOptions(g, vg) {
     const { rows } = groupOptionRows(g, C.options);
     const taken = new Set();
@@ -748,14 +748,14 @@ function settleAtSite({ central, changes, loc, raw, affected, siteRows, groupsHe
 /**
  * JOIN A SITE THAT ALREADY SELLS THE GROUP'S PRODUCTS (Builder B recheck, item 6). Add a site is for
  * a site that sells none of them (it writes every product there); Bring in only worked for a site
- * already in the group menu. A site of the company that sells the group's products as its own
+ * already in the Multi site menu. A site of the company that sells the group's products as its own
  * (the same shared products, made by the sharing engine) had no way in. Now it joins in ONE draft:
  * the site row, writing into the site's own menu, and each of its products that IS one of the group
  * menu's (the same family) linked to it with Bring in, so everything it does differently stays its
  * own. The whole set is planned once more and must write NOTHING at the site, or nothing is staged.
  * Products it sells that are not the group's stay its own (Bring them in from the Sites tab later);
  * the group's products it does not sell stay off there (turn them on from Products when wanted).
- *   live         the group menu as published
+ *   live         the Multi site menu as published
  *   opts         { locationId, venueMenuId (one of the site's menus), raw (readVenueRaw), idGen, siteName, orgId }
  * Returns { ok, changes, linked: [names], own: [names], notSold, words: [sentences], problems: [words] }.
  */
@@ -794,7 +794,7 @@ function* joinSteps(live, opts) {
   const siteName = opts.siteName || 'This site';
   const fail = (w) => ({ ok: false, changes: [], linked: [], own: [], notSold: 0, words: [], problems: [w] });
   if (!loc || !raw) return fail('Pick a site.');
-  if (listOf(live?.sites).some((s) => s.location_id === loc)) return fail(`${siteName} is already in the group menu.`);
+  if (listOf(live?.sites).some((s) => s.location_id === loc)) return fail(`${siteName} is already in the Multi site menu.`);
   const menus = listOf(raw.menus).filter((m) => m && m.is_active !== false);
   if (!opts.venueMenuId || !menus.some((m) => m.id === opts.venueMenuId)) return fail(`Pick the menu ${siteName}'s products are in.`);
   let changes = [{ target: 'menu_site', entity_id: live?.menu?.id || null, location_id: loc, op: 'create', after: { venue_menu_id: opts.venueMenuId } }];
@@ -815,7 +815,7 @@ function* joinSteps(live, opts) {
     }
     yield { done, total: list.length };
   }
-  if (!linked.length) return { ...fail(`${siteName} sells none of the group menu's products as its own copy. Use Add a site with a new menu instead.`), own };
+  if (!linked.length) return { ...fail(`${siteName} sells none of the Multi site menu's products as its own copy. Use Add a site with a new menu instead.`), own };
   // The whole set, planned as the server will: it must write nothing at the site.
   const plan = planSite({ central: C, touched: touchedFromChanges(changes), locationId: loc, orgId: opts.orgId || null, venue: raw });
   const joinRest = stepFollowUps(plan.lines, broughtIn(changes, loc)).rest;
@@ -823,25 +823,25 @@ function* joinSteps(live, opts) {
   const here = new Set(listOf(C.productSites).filter((ps) => ps.location_id === loc).map((ps) => ps.product_id));
   const notSold = listOf(C.products).filter((p) => !p.archived && !p.parent_product_id && !optionOnly(p) && !here.has(p.id)).length;
   const words = [
-    `${siteName} joins the group menu with the ${linked.length} product${linked.length === 1 ? '' : 's'} of the group's it already sells, writing into its menu as it is. Nothing changes at ${siteName} when you publish: what it does differently stays its own.`,
+    `${siteName} joins the Multi site menu with the ${linked.length} product${linked.length === 1 ? '' : 's'} of the group's it already sells, writing into its menu as it is. Nothing changes at ${siteName} when you publish: what it does differently stays its own.`,
   ];
   if (own.length) words.push(`${own.length} product${own.length === 1 ? '' : 's'} it sells ${own.length === 1 ? 'is' : 'are'} not the group's (like ${own.slice(0, 2).join(' and ')}). ${own.length === 1 ? 'It stays' : 'They stay'} its own: bring ${own.length === 1 ? 'it' : 'them'} in from the Sites tab after publishing, if you want.`);
   if (notSold) words.push(`${notSold} of the group's products ${notSold === 1 ? 'is' : 'are'} not sold there and stay off. Turn them on there from Products when you want.`);
   return { ok: true, changes, linked, own, notSold, words, problems };
 }
 
-/** "Leeds has 17 products of its own, not in the group menu." */
+/** "Leeds has 17 products of its own, not in the Multi site menu." */
 export function ownCountWords(n, siteName) {
-  if (!n) return `Every product ${siteName} sells is in the group menu.`;
-  return `${siteName} has ${n} product${n === 1 ? '' : 's'} of its own, not in the group menu.`;
+  if (!n) return `Every product ${siteName} sells is in the Multi site menu.`;
+  return `${siteName} has ${n} product${n === 1 ? '' : 's'} of its own, not in the Multi site menu.`;
 }
 
 /**
- * The site's own option groups (not managed by the group menu), each with what it looks like.
- *   central   the group menu (the draft applied)
+ * The site's own option groups (not managed by the Multi site menu), each with what it looks like.
+ *   central   the Multi site menu (the draft applied)
  *   raw       readVenueRaw(...) of that site
  * Returns [{ id, name, row, options, usedBy: [product names], thenAskOf: [group names],
- *            match: { groupId, name, how } | null }], by name. A group already in the group menu
+ *            match: { groupId, name, how } | null }], by name. A group already in the Multi site menu
  * here (a modifier_group_site row) is never listed; a Then ask group of another own group is (it
  * comes in with its parent, and drops out of the list once it is in the draft).
  */
@@ -868,12 +868,12 @@ export function ownGroups(central, locationId, raw) {
 /**
  * The draft changes that bring one of a site's own option groups in, settled so publishing them
  * writes nothing at the site.
- *   central        the group menu with the draft applied (eff)
+ *   central        the Multi site menu with the draft applied (eff)
  *   locationId     the site
  *   raw            readVenueRaw(...) of that site
  *   venueGroupId   the site's group
  *   opts           { linkTo: central group id | null, idGen, siteName }
- * Linked: the site's group becomes this site's copy of that group menu group; its options are
+ * Linked: the site's group becomes this site's copy of that Multi site menu group; its options are
  * matched by sub item and name (the site's own price kept), a site option the group does not have
  * comes in as a new option on here and off at the other sites, the group's options the site does not
  * offer stay off here, and a rule the site has of its own (name, Choose up to) is kept. New: a new
@@ -890,10 +890,10 @@ export function bringInGroupChanges(central, locationId, raw, venueGroupId, opts
   const fail = (w) => ({ ok: false, changes: [], words: [], problems: [w] });
   if (!vg) return fail('That option group is no longer at the site. Check the sites again.');
   const gname = vg.name || 'That option group';
-  if (listOf(central?.groupSites).some((gs) => gs.location_id === loc && gs.venue_group_id === vg.id)) return fail(`${gname} is already in the group menu.`);
-  if (!listOf(central?.sites).some((s) => s.location_id === loc)) return fail('That site is not in the group menu yet. Add the site first.');
+  if (listOf(central?.groupSites).some((gs) => gs.location_id === loc && gs.venue_group_id === vg.id)) return fail(`${gname} is already in the Multi site menu.`);
+  if (!listOf(central?.sites).some((s) => s.location_id === loc)) return fail('That site is not in the Multi site menu yet. Add the site first.');
   const link = opts.linkTo ? listOf(central?.groups).find((g) => g.id === opts.linkTo && !g.archived) : null;
-  if (opts.linkTo && !link) return fail('The option group to link to is not in the group menu any more.');
+  if (opts.linkTo && !link) return fail('The option group to link to is not in the Multi site menu any more.');
   if (link && listOf(central?.groupSites).some((gs) => gs.group_id === link.id && gs.location_id === loc)) return fail(`${link.name} is already at ${siteName}. Bring this one in as a new group instead.`);
 
   const changes = [];
@@ -929,8 +929,8 @@ export function bringInGroupChanges(central, locationId, raw, venueGroupId, opts
     if (keptRule.some((k) => k !== 'name')) kept.push('its own rule (how many to choose)');
     if (ownPrices) kept.push(`its own price on ${ownPrices} option${ownPrices === 1 ? '' : 's'}`);
     if (ownNames) kept.push(`its own name on ${ownNames} option${ownNames === 1 ? '' : 's'}`);
-    if (kept.length) words.push(`${siteName} keeps ${kept.length === 1 ? kept[0] : `${kept.slice(0, -1).join(', ')} and ${kept[kept.length - 1]}`}, so nothing changes there until someone changes it in the group menu.`);
-    if (newOpts.length) words.push(`${newOpts.join(', ')} ${newOpts.length === 1 ? 'is' : 'are'} new in the group menu: on at ${siteName}, off at the other sites.`);
+    if (kept.length) words.push(`${siteName} keeps ${kept.length === 1 ? kept[0] : `${kept.slice(0, -1).join(', ')} and ${kept[kept.length - 1]}`}, so nothing changes there until someone changes it in the Multi site menu.`);
+    if (newOpts.length) words.push(`${newOpts.join(', ')} ${newOpts.length === 1 ? 'is' : 'are'} new in the Multi site menu: on at ${siteName}, off at the other sites.`);
     if (offHere) words.push(`${offHere} of ${link.name}'s options ${offHere === 1 ? 'is' : 'are'} not offered at ${siteName} and ${offHere === 1 ? 'stays' : 'stay'} off there.`);
   }
   words.push(`Nothing changes at ${siteName}: the tills keep asking it exactly as they do now.`);
@@ -939,7 +939,7 @@ export function bringInGroupChanges(central, locationId, raw, venueGroupId, opts
 }
 
 /**
- * OPTIONS THAT POINT AT SUB ITEMS THE GROUP MENU DOES NOT MANAGE (2 Nov 2026, 5.12.31): the groups
+ * OPTIONS THAT POINT AT SUB ITEMS THE MULTI SITE MENU DOES NOT MANAGE (2 Nov 2026, 5.12.31): the groups
  * brought in before the sub items came with them (and an option brought in from Find changes made
  * at sites). The option is managed here (a site row with the venue option id), the venue entry has a
  * sub item, that sub item is not a managed product here, and the option has no sub item of its own.
@@ -983,10 +983,10 @@ export function repairSubItemsChanges(central, locationId, raw, opts = {}) {
   const siteName = opts.siteName || 'this site';
   const items = listOf(raw?.items).filter(Boolean);
   const fail = (w) => ({ ok: false, changes: [], words: [], problems: [w], count: 0 });
-  if (!listOf(central?.sites).some((s) => s.location_id === loc)) return fail('That site is not in the group menu yet. Add the site first.');
+  if (!listOf(central?.sites).some((s) => s.location_id === loc)) return fail('That site is not in the Multi site menu yet. Add the site first.');
   let list = unmanagedSubItems(central, loc, raw);
   if (opts.only) list = list.filter((u) => opts.only.includes(u.optionId));
-  if (!list.length) return fail(`Every sub item ${siteName}'s options use is in the group menu.`);
+  if (!list.length) return fail(`Every sub item ${siteName}'s options use is in the Multi site menu.`);
 
   const changes = [];
   const words = [];
@@ -1025,22 +1025,22 @@ export function repairSubItemsChanges(central, locationId, raw, opts = {}) {
     return { ok: false, changes: [], words: [], problems, count: 0 };
   }
   const groups = new Set(list.filter((u) => changes.some((c) => c.target === 'modifier_option' && c.entity_id === u.optionId)).map((u) => u.groupId));
-  words.unshift(`${count} option${count === 1 ? '' : 's'} in ${groups.size} group${groups.size === 1 ? '' : 's'} at ${siteName} now ${count === 1 ? 'points' : 'point'} at ${count === 1 ? 'a sub item' : 'sub items'} the group menu manages.`);
+  words.unshift(`${count} option${count === 1 ? '' : 's'} in ${groups.size} group${groups.size === 1 ? '' : 's'} at ${siteName} now ${count === 1 ? 'points' : 'point'} at ${count === 1 ? 'a sub item' : 'sub items'} the Multi site menu manages.`);
   words.push(`Nothing changes at ${siteName}: the tills keep selling them exactly as they do now.`);
   if (elsewhere.size) words.push(`${elsewhere.size} other site${elsewhere.size === 1 ? ' has' : 's have'} ${count === 1 ? 'this option' : 'these options'} on without the sub item${count === 1 ? '' : 's'}: the next publish puts ${count === 1 ? 'it' : 'them'} there, hidden from the menus.`);
   return { ok: true, changes: orderForGuard(changes), words, problems, count };
 }
 
-/** "Provo: 23 options in 3 groups point at sub items the group menu does not manage." */
+/** "Provo: 23 options in 3 groups point at sub items the Multi site menu does not manage." */
 export function subItemCountWords(list, siteName) {
   const n = listOf(list).length;
-  if (!n) return `Every sub item ${siteName}'s options use is in the group menu.`;
+  if (!n) return `Every sub item ${siteName}'s options use is in the Multi site menu.`;
   const g = new Set(list.map((u) => u.groupId)).size;
-  return `${siteName}: ${n} option${n === 1 ? '' : 's'} in ${g} group${g === 1 ? '' : 's'} point${n === 1 ? 's' : ''} at sub items the group menu does not manage.`;
+  return `${siteName}: ${n} option${n === 1 ? '' : 's'} in ${g} group${g === 1 ? '' : 's'} point${n === 1 ? 's' : ''} at sub items the Multi site menu does not manage.`;
 }
 
 /**
- * BRING IN ALL (Sync from sites, 5.12.31): everything a site has that the group menu does not, in
+ * BRING IN ALL (Sync from sites, 5.12.31): everything a site has that the Multi site menu does not, in
  * one set of changes: its own option groups first (linked to the group that looks like them, else
  * new), then its own products (linked to the product that looks like them, by family or name, else
  * new, with their sizes), then the sub items its managed options still point at. Each step is worked
@@ -1054,7 +1054,7 @@ export function bringInAllChanges(central, locationId, raw, opts = {}) {
   const idGen = opts.idGen || defaultUuid;
   const fail = (w) => ({ ok: false, changes: [], words: [], problems: [w], counts: { groups: 0, products: 0, subItems: 0 } });
   if (!raw) return fail('Read the sites first.');
-  if (!listOf(central?.sites).some((s) => s.location_id === loc)) return fail('That site is not in the group menu yet. Add the site first.');
+  if (!listOf(central?.sites).some((s) => s.location_id === loc)) return fail('That site is not in the Multi site menu yet. Add the site first.');
   let C = applyChanges(central, []).central;
   let changes = [];
   const words = [];
@@ -1086,7 +1086,7 @@ export function bringInAllChanges(central, locationId, raw, opts = {}) {
   // 5.12.123: what was left out (a Combo with steps stays at its site for now) is not "in the group
   // menu": then it is everything ELSE, and the reason follows.
   if (!changes.length) {
-    const all = `Everything ${problems.length ? 'else ' : ''}${siteName} sells is in the group menu.`;
+    const all = `Everything ${problems.length ? 'else ' : ''}${siteName} sells is in the Multi site menu.`;
     return { ...fail(all), problems: [all, ...problems] };
   }
   // The whole set, planned as the server will: it must write nothing at the site.
@@ -1098,10 +1098,10 @@ export function bringInAllChanges(central, locationId, raw, opts = {}) {
   return { ok: true, changes, words, problems, counts };
 }
 
-/** "Leeds has 3 option groups of its own, not in the group menu." */
+/** "Leeds has 3 option groups of its own, not in the Multi site menu." */
 export function ownGroupCountWords(n, siteName) {
-  if (!n) return `Every option group ${siteName} asks is in the group menu.`;
-  return `${siteName} has ${n} option group${n === 1 ? '' : 's'} of its own, not in the group menu.`;
+  if (!n) return `Every option group ${siteName} asks is in the Multi site menu.`;
+  return `${siteName} has ${n} option group${n === 1 ? '' : 's'} of its own, not in the Multi site menu.`;
 }
 
 // ── A draft made before 5.12.102: products brought in with NO category ─────────────────────────
@@ -1117,7 +1117,7 @@ export function productsWithNoCategory(central) {
 
 /**
  * The draft changes that put every product with no category into the category its site has it in.
- *   central     the group menu with the draft applied (eff)
+ *   central     the Multi site menu with the draft applied (eff)
  *   rawBySite   { locationId: readVenueRaw(...) } for the sites those products are at
  *   opts        { idGen, siteNames: { locationId: name } }
  * Returns { changes, words, fixed: [names], left: [names] }.

@@ -452,7 +452,7 @@ export default function MsmGrid({ ix, live, eff, sites, staged, ctx, stage, edit
       )}
 
       {/* The grid */}
-      <div ref={scroller} tabIndex={0} role="grid" aria-label="Group menu prices" aria-rowcount={rows.length}
+      <div ref={scroller} tabIndex={0} role="grid" aria-label="Multi site menu prices" aria-rowcount={rows.length}
         onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)} onKeyDown={onKeyDown} onPaste={onPaste}
         style={{ position: 'relative', overflow: 'auto', flex: 1, minHeight: 320, border: '1px solid var(--bdr)', borderRadius: 14, background: 'var(--bg1)', outline: 'none' }}>
         <div style={{ width: totalW, minWidth: '100%', position: 'relative' }}>
@@ -780,9 +780,9 @@ function Key({ mode, onProfiles = false }) {
   // (no "VAT 20%" and "Zero 0%" at a US group), and no sample figures that look like data.
   const profileItems = [
     [<span key="g" style={{ color: 'var(--t3)', fontWeight: 500 }}>Grey</span>, 'the site\'s own tax profile decides (the product\'s category, then the site default).'],
-    [<span key="o" style={{ color: 'var(--t1)', fontWeight: 750 }}>Bold</span>, 'the tax profile the group menu names for the product, with that site\'s own rates.'],
+    [<span key="o" style={{ color: 'var(--t1)', fontWeight: 750 }}>Bold</span>, 'the tax profile the Multi site menu names for the product, with that site\'s own rates.'],
     [<span key="m" style={{ color: 'var(--red)', fontWeight: 750 }}>Red</span>, 'that site has no profile of that name: add it there before publishing.'],
-    [<span key="c" style={{ color: 'var(--t1)', fontWeight: 750 }}>{tt('Group VAT')}</span>, 'the first column: what the group menu says for the product.']];
+    [<span key="c" style={{ color: 'var(--t1)', fontWeight: 750 }}>{tt('Group VAT')}</span>, 'the first column: what the Multi site menu says for the product.']];
   const items = mode === 'vat' && onProfiles ? profileItems : mode === 'vat'
     ? [[<span key="g" style={{ color: 'var(--t3)', fontWeight: 500 }}>{tt('VAT 20%')}</span>, tt('Grey: follows the group\'s VAT for this order type.')],
       [<span key="o" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>{dot('var(--blu)')}<span style={{ color: 'var(--t1)', fontWeight: 750 }}>Zero 0%</span></span>, tt('Bold with a blue dot: this site keeps its own VAT for it.')],
@@ -861,7 +861,7 @@ function VatCellView({ width, cell, group = false, off = false, onOpen }) {
     const strong = cell.named;
     return (
       <div role="gridcell" onClick={onOpen}
-        title={cell.missing ? 'This site has no tax profile of that name: publishing would stop here. Add it in that site\'s Tax settings.' : group ? 'Open the product to change its tax' : strong ? 'The tax profile the group menu names, with this site\'s own rates' : 'This site\'s own tax profile decides (its category, then the site default)'}
+        title={cell.missing ? 'This site has no tax profile of that name: publishing would stop here. Add it in that site\'s Tax settings.' : group ? 'Open the product to change its tax' : strong ? 'The tax profile the Multi site menu names, with this site\'s own rates' : 'This site\'s own tax profile decides (its category, then the site default)'}
         style={{ ...cellBase, width, justifyContent: 'center', cursor: 'pointer', opacity: off ? 0.5 : 1, background: group ? 'color-mix(in srgb, var(--bg2) 55%, transparent)' : undefined }}>
         <span style={{ fontSize: 11.5, lineHeight: 1.2, textAlign: 'center', fontWeight: strong ? 750 : 500, color: cell.missing ? 'var(--red)' : strong ? 'var(--t1)' : 'var(--t3)', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{cell.words}</span>
       </div>

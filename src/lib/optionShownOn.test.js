@@ -96,7 +96,7 @@ test('the delivery platforms: a hidden option never goes into the catalogue, and
   assert.equal(before.options.length, 3);
 });
 
-test('a publish from the group menu writes ONLY the list on a sub item that is only an option', () => {
+test('a publish from the Multi site menu writes ONLY the list on a sub item that is only an option', () => {
   assert.deepEqual(applyNotShownOn({ ...OFF }, ['online'], { listOnly: true }), { ...OFF, notShownOn: ['online'] });
   // Taking it off the list never turns a switch ON (it is still never a product on a screen).
   assert.deepEqual(applyNotShownOn({ ...OFF, notShownOn: ['online'] }, [], { listOnly: true }), { ...OFF });
@@ -106,7 +106,7 @@ test('a publish from the group menu writes ONLY the list on a sub item that is o
   assert.deepEqual(applyNotShownOn({ pos: true, kiosk: true, online: true, onlineDelivery: true }, ['online']), { pos: true, kiosk: true, online: false, onlineDelivery: true, notShownOn: ['online'] });
   assert.deepEqual(applyNotShownOn({ pos: true, kiosk: true, online: false, onlineDelivery: true, notShownOn: ['online'] }, []), { pos: true, kiosk: true, online: true, onlineDelivery: true });
 
-  // End to end on the fixture group menu: Oat milk is a sub item that is only an option.
+  // End to end on the fixture Multi site menu: Oat milk is a sub item that is only an option.
   const v = groupVenues();
   const sites = groupSites(v);
   const { central } = buildCentral(proposeImport(sites, { idGen: idGen() }), sites, {}, { idGen: idGen('g') });

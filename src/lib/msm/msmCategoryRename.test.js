@@ -3,7 +3,7 @@
 // multiple categories".
 //
 // Two things the Multi site menu could not do, both locked in Menu Manager for a group product:
-//   1. RENAME A CATEGORY. The rule refused any name on a category the group menu already has
+//   1. RENAME A CATEGORY. The rule refused any name on a category the Multi site menu already has
 //      (20261018). The name is allowed now (20261211a); its place and colour still are not.
 //   2. "ALSO IN": put a product in extra categories. The model, the import and the publish plan
 //      all carried extra_category_ids, but the product sheet had no boxes for it.
@@ -27,7 +27,7 @@ function setup() {
   const v = venues();
   const sites = importSites(v);
   const { central } = buildCentral(proposeImport(sites, { idGen: idGen() }), sites, {}, { idGen: idGen('g') });
-  central.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Group menu', description: '', use_name_everywhere: false };
+  central.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Multi site menu', description: '', use_name_everywhere: false };
   return { v, central, ctx: { live: central, eff: applyChanges(central, []).central } };
 }
 const topCats = (central) => central.categories.filter((c) => !c.archived && !c.parent_id);
@@ -52,7 +52,7 @@ test('the same name stages nothing; a blank, a long or a taken name is refused i
   assert.match(categoryRenameChange(ctx, one.id, '   ').words, /Give the category a name/);
   assert.match(categoryRenameChange(ctx, one.id, 'x'.repeat(81)).words, /too long/);
   assert.match(categoryRenameChange(ctx, one.id, two.label.toUpperCase()).words, /already a category called/);
-  assert.match(categoryRenameChange(ctx, 'no-such-id', 'Soups').words, /not in the group menu/);
+  assert.match(categoryRenameChange(ctx, 'no-such-id', 'Soups').words, /not in the Multi site menu/);
 });
 
 test('the rule: the name is allowed, the place and the colour still are not', () => {

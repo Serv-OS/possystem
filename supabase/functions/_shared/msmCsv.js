@@ -132,7 +132,7 @@ export function readCsvChanges(text, central, sites) {
       p = byNameCat.get(k) || null;
       if (byNameCat.get(k) === null) { ignored.push({ line, words: `"${r[iName]}" matches more than one product; keep the ServOS ID column in the file.` }); continue; }
     }
-    if (!p) { ignored.push({ line, words: `"${(iName >= 0 ? r[iName] : r[iId]) || 'This row'}" is not in the group menu (the file never adds products).` }); continue; }
+    if (!p) { ignored.push({ line, words: `"${(iName >= 0 ? r[iName] : r[iId]) || 'This row'}" is not in the Multi site menu (the file never adds products).` }); continue; }
     if (seen.has(p.id)) { ignored.push({ line, words: `"${p.name}" is in the file twice; only the first row counts.` }); continue; }
     seen.add(p.id);
     matched++;

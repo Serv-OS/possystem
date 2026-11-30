@@ -2,9 +2,9 @@
 //
 // MULTI SITE MENU (v5.11.75): the first import. Reads the menus the sites have today, matches the
 // products up, lets the person settle what the matching could not decide, proves that publishing
-// straight after would change nothing at any site, and only then makes the group menu.
+// straight after would change nothing at any site, and only then makes the Multi site menu.
 //
-// WRITES NOTHING AT ANY SITE. msm_import_commit writes the group menu's own tables, in one
+// WRITES NOTHING AT ANY SITE. msm_import_commit writes the Multi site menu's own tables, in one
 // transaction. Matching, choices and the zero writes check are pure and tested:
 // supabase/functions/_shared/msmImport.js and src/lib/msm/msmImportReview.js.
 //
@@ -24,7 +24,7 @@
 // under it; a size is never a line of its own. Switched off (deleted) rows are never listed: they
 // only ride along, off, inside a shared product, and one line counts the rest. Clashes are only
 // rows on sale, each copy named with its price and category, and one sentence says what happens
-// (and follows the choices: a copy that is left out never says it goes in the group menu).
+// (and follows the choices: a copy that is left out never says it goes in the Multi site menu).
 // Name matches are Same product, Keep separate or Leave out, each in words, with each site's own
 // price and sizes. All words come from msmImportReview.js (pure, tested).
 
@@ -43,7 +43,7 @@ export default function MsmImport({ api, client, orgId, orgName, readSites, onCa
   const [step, setStep] = useState('sites');      // sites | review | check
   const [company, setCompany] = useState(null);   // [{ id, name }]
   const [ticked, setTicked] = useState([]);
-  const [name, setName] = useState(orgName ? `${orgName} menu` : 'Group menu');
+  const [name, setName] = useState(orgName ? `${orgName} menu` : 'Multi site menu');
   const [description, setDescription] = useState('');
   const [raws, setRaws] = useState({});           // loc -> raw venue
   const [failed, setFailed] = useState([]);
@@ -125,7 +125,7 @@ export default function MsmImport({ api, client, orgId, orgName, readSites, onCa
 
   const create = async () => {
     if (!built || !canMakeGroupMenu(built.central, built.check)) return;
-    setWorking('Making the group menu…'); setWords('');
+    setWorking('Making the Multi site menu…'); setWords('');
     const r = await api.importCommit(importPayload(built.central, { orgId, name, description }));
     setWorking('');
     if (!r.ok) { setWords(r.words); return; }
@@ -137,8 +137,8 @@ export default function MsmImport({ api, client, orgId, orgName, readSites, onCa
       <div style={{ ...ui.row, marginBottom: 14 }}>
         <div style={{ flex: 1 }}>
           <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '1.2px', color: 'var(--t4)', textTransform: 'uppercase' }}>Set up the multi site menu</div>
-          <h1 style={{ fontSize: 24, fontWeight: 700, letterSpacing: '-.5px', margin: '4px 0 2px' }}>{step === 'sites' ? '1. Your sites' : step === 'review' ? '2. Check the matches' : '3. Make the group menu'}</h1>
-          <div style={ui.sub}>Nothing changes at any site while you do this, or when the group menu is made.</div>
+          <h1 style={{ fontSize: 24, fontWeight: 700, letterSpacing: '-.5px', margin: '4px 0 2px' }}>{step === 'sites' ? '1. Your sites' : step === 'review' ? '2. Check the matches' : '3. Make the Multi site menu'}</h1>
+          <div style={ui.sub}>Nothing changes at any site while you do this, or when the Multi site menu is made.</div>
         </div>
         <Btn onClick={onCancel}>Cancel</Btn>
       </div>
@@ -148,7 +148,7 @@ export default function MsmImport({ api, client, orgId, orgName, readSites, onCa
       {step === 'sites' && (
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(260px, 1fr) minmax(360px, 1.6fr)', gap: 16, alignItems: 'start' }}>
           <div style={ui.card}>
-            <Field label="Name of the group menu"><input style={ui.input} value={name} maxLength={80} onChange={(e) => setName(e.target.value)} /></Field>
+            <Field label="Name of the Multi site menu"><input style={ui.input} value={name} maxLength={80} onChange={(e) => setName(e.target.value)} /></Field>
             <Field label="Description (optional)"><textarea style={{ ...ui.input, minHeight: 60 }} value={description} maxLength={600} onChange={(e) => setDescription(e.target.value)} /></Field>
           </div>
           <div style={ui.card}>
@@ -204,7 +204,7 @@ export default function MsmImport({ api, client, orgId, orgName, readSites, onCa
               </div>
               <div style={{ ...ui.row }}>
                 <Btn onClick={() => setStep('review')}>Back to the matches</Btn>
-                <Btn kind="primary" disabled={!!working || !canMakeGroupMenu(built.central, built.check)} onClick={create}>Make the group menu</Btn>
+                <Btn kind="primary" disabled={!!working || !canMakeGroupMenu(built.central, built.check)} onClick={create}>Make the Multi site menu</Btn>
               </div>
             </>
           ) : (
@@ -333,7 +333,7 @@ function Review({ proposal, choices, setChoices, bucket, setBucket, siteName, si
                   <Line key={d.productId} title={(
                     <label style={{ ...ui.row, flexWrap: 'wrap' }}>
                       <span>{l.label}</span>
-                      <select aria-label="Group menu name" style={{ ...ui.input, width: 240 }} value={l.value} onChange={(e) => setChoices(setGroupName(choices, d.productId, e.target.value))}>
+                      <select aria-label="Multi site menu name" style={{ ...ui.input, width: 240 }} value={l.value} onChange={(e) => setChoices(setGroupName(choices, d.productId, e.target.value))}>
                         {l.options.map((x) => <option key={x} value={x}>{x}</option>)}
                         {!l.options.includes(l.value) && <option value={l.value}>{l.value}</option>}
                       </select>
