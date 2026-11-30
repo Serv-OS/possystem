@@ -1153,10 +1153,15 @@ function MenuTab() {
             used to hit an element with no drop handler — the browser cancelled the
             drag and the row "snapped back" (Liqueurs-to-bottom). Anywhere that isn't
             a category row now means "send to the END of its own level". Row drops
-            stopPropagation, so this never double-fires. */}
+            stopPropagation, so this never double-fires.
+            5.12.165 (Peter, 30 Nov 2026: "you can drag one position up and then that's it"): Safari
+            hands the drop to this list, not the row under the pointer, once the drag has crossed
+            other rows, so every longer drag went to the end. The row the pointer was last over
+            (overCatId, kept by every row's dragover) is the drop target; only a drag over no row
+            at all still means the end. */}
         <div style={{ flex:1, overflowY:'auto', padding:'4px 6px' }}
           onDragOver={e=>{ if (dragCatId) e.preventDefault(); }}
-          onDrop={e=>{ if (dragCatId) onCatDrop(e,'end'); }}>
+          onDrop={e=>{ if (dragCatId) onCatDrop(e, overCatId && overCatId!==dragCatId ? overCatId : 'end'); }}>
           {/* v5.5.813 (handoff markers 1 + 2): row actions are hidden at rest and
               fade in on hover. They stay in the DOM and in tab order — revealed on
               :focus-within for keyboard users, and always shown on touch devices
