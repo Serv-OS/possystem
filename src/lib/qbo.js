@@ -23,6 +23,7 @@ async function call(fn, body) {
 
 export const qboStatus = (locationId) => call('qbo-connect', { action: 'status', locationId });
 export const qboOAuthStart = (locationId, returnUrl, environment = 'production') => call('qbo-connect', { action: 'oauth_start', locationId, returnUrl, environment });
+export const qboOAuthFinish = (code, realmId, state) => call('qbo-connect', { action: 'oauth_finish', code, realmId, state });
 export const qboLinkCompany = (locationId, connectionId) => call('qbo-connect', { action: 'link_company', locationId, connectionId });
 export const qboDisconnect = (locationId) => call('qbo-connect', { action: 'disconnect', locationId });
 

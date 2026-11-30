@@ -10,8 +10,10 @@
 //                                                              ServOS company already connected (no sign in)
 //     disconnect    { locationId }                           -> unlink the site; the last site of a company
 //                                                              also revokes at Intuit and removes the tokens
-//   GET ?code&state&realmId -> Intuit's redirect: exchange the code once, read the company, store the
-//                              sealed tokens, link the site, back to Back Office (?qbo=connected).
+//   GET ?code&state&realmId -> Intuit's redirect: back to the Back Office page that started it
+//                              (?qbo=finish&qbo_code&qbo_realm&qbo_state). Nothing stored here.
+//     oauth_finish  { code, realmId, state }                 -> 5.12.154: the SAME signed in user exchanges
+//                                                              the code once, the site is linked
 //
 // One token set per QuickBooks company (qbo_connections), shared by its sites (qbo_site_links).
 // A site that moves to ANOTHER company has its setup cleared first, with a copy in qbo_sync_log
@@ -113,12 +115,77 @@ async function companyConnections(orgId: string | null) {
   }));
 }
 
+/**
+ * 5.12.154: finish a sign in. Only the ServOS user who started it (the state names them), signed in
+ * now, with access to the site, within 10 minutes. Then the code is exchanged once and the site linked.
+ */
+async function oauthFinish(req: Request, body: any): Promise<Response> {
+  const payload = await verifyState(STATE_SECRET, String(body.state || ''));
+  const code = String(body.code || '');
+  const realmId = String(body.realmId || '');
+  if (!payload || !payload.loc || !code || !realmId) return json({ ok: false, result: 'invalid' });
+  if (!payload.ts || Date.now() - Number(payload.ts) > 10 * 60 * 1000) return json({ ok: false, result: 'expired' });
+  const acc = await requireAccess(req, String(payload.loc));
+  if (!acc.ok) return acc.res;
+  if (!payload.uid || !acc.userId || String(payload.uid) !== String(acc.userId)) {
+    await logEvent(String(payload.loc), realmId, 'connect_refused', { why: 'other_user', started_by: payload.uid || null, finished_by: acc.userId }, 'error');
+    return json({ ok: false, result: 'other_user' });
+  }
+  const environment = payload.env === 'sandbox' ? 'sandbox' : 'production';
+  try {
+    const site = await siteOf(String(payload.loc));
+    // The code is exchanged exactly once (Intuit: more than one exchange may invalidate tokens).
+    const t = await exchangeCode(environment, code, REDIRECT_URI);
+    // The company id came back in the address bar, so prove these tokens are for it before anything
+    // is written (a code for one company with another company's id must never overwrite that one).
+    let facts: any;
+    try { facts = await companyFacts({ realm_id: realmId, environment }, t.access_token); }
+    catch (e) {
+      console.warn('[qbo-connect] finish: tokens do not open company', realmId, (e as Error).message);
+      await revokeToken(environment, t.refresh_token).catch(() => {});
+      return json({ ok: false, result: 'invalid' });
+    }
+    const { data: existing } = await sb.from('qbo_connections').select('id,org_id').eq('realm_id', realmId).eq('environment', environment).maybeSingle();
+    const claim = existing ? companyClaim(environment, existing.org_id, site.org_id) : 'same';
+    if (claim === 'refuse') {
+      // A live company is never shared across ServOS customers. Give back the tokens we just got.
+      await revokeToken(environment, t.refresh_token);
+      return json({ ok: false, result: 'other_company', locationId: site.id });
+    }
+    if (claim === 'move') {
+      // A test company moves: the other customer's sites let go of it (their setup stays, logged).
+      const { data: gone } = await sb.from('qbo_site_links').select('location_id').eq('connection_id', existing.id);
+      await sb.from('qbo_site_links').update({ connection_id: null, updated_at: new Date().toISOString() }).eq('connection_id', existing.id);
+      for (const g of gone || []) await logEvent(g.location_id, realmId, 'test_company_moved', { to_org: site.org_id, from_org: existing.org_id });
+    }
+    const fields = await sealedTokenFields(t, QBO_SCOPES);
+    const now = new Date().toISOString();
+    const base = { realm_id: realmId, environment, org_id: claim === 'move' ? site.org_id : (existing?.org_id || site.org_id || null), connected_by: acc.userId, ...fields, updated_at: now };
+    const { data: conn, error } = await sb.from('qbo_connections').upsert(base, { onConflict: 'realm_id,environment' }).select('*').single();
+    if (error) throw new Error(error.message);
+    // Name, country and currency (read above).
+    {
+      const { error: fErr } = await sb.from('qbo_connections').update({ company_name: facts.company_name, legal_name: facts.legal_name, country: facts.country, home_currency: facts.home_currency }).eq('id', conn.id);
+      if (fErr) console.warn('[qbo-connect] company facts', fErr.message); else conn.company_name = facts.company_name;
+    }
+    await linkSite(site.id, conn, acc.userId, 'sign_in');
+    return json({ ok: true, result: 'connected', locationId: site.id });
+  } catch (e) {
+    console.error('[qbo-connect] finish', (e as Error)?.message || e);
+    return json({ ok: false, result: 'error' });
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   const block = await secondStepRefusal(req); if (block) return block;
   const url = new URL(req.url);
 
   // ── GET: Intuit's redirect back ──────────────────────────────────────────────
+  // 5.12.154: nothing is exchanged or linked here. The code goes back to the Back Office page that
+  // started the sign in, and that page finishes it (POST oauth_finish) as the signed in ServOS user.
+  // The state names that user, so a sign in link sent to someone else can never connect THEIR
+  // QuickBooks company to the sender's site: their Back Office is a different user and is refused.
   if (req.method === 'GET') {
     const payload = await verifyState(STATE_SECRET, url.searchParams.get('state') || '');
     const ret = safeReturnUrl(payload?.ret, APP_BASE);
@@ -127,47 +194,14 @@ Deno.serve(async (req) => {
     const realmId = url.searchParams.get('realmId');
     if (!payload || !payload.loc || !code || !realmId) return redirect(withParam(ret, 'qbo', 'invalid'));
     if (!payload.ts || Date.now() - Number(payload.ts) > 10 * 60 * 1000) return redirect(withParam(ret, 'qbo', 'expired'));
-    const environment = payload.env === 'sandbox' ? 'sandbox' : 'production';
-    try {
-      const site = await siteOf(String(payload.loc));
-      // The code is exchanged exactly once (Intuit: more than one exchange may invalidate tokens).
-      const t = await exchangeCode(environment, code, REDIRECT_URI);
-      const { data: existing } = await sb.from('qbo_connections').select('id,org_id').eq('realm_id', realmId).eq('environment', environment).maybeSingle();
-      const claim = existing ? companyClaim(environment, existing.org_id, site.org_id) : 'same';
-      if (claim === 'refuse') {
-        // A live company is never shared across ServOS customers. Give back the tokens we just got.
-        await revokeToken(environment, t.refresh_token);
-        return redirect(withParam(ret, 'qbo', 'other_company'));
-      }
-      if (claim === 'move') {
-        // A test company moves: the other customer's sites let go of it (their setup stays, logged).
-        const { data: gone } = await sb.from('qbo_site_links').select('location_id').eq('connection_id', existing.id);
-        await sb.from('qbo_site_links').update({ connection_id: null, updated_at: new Date().toISOString() }).eq('connection_id', existing.id);
-        for (const g of gone || []) await logEvent(g.location_id, realmId, 'test_company_moved', { to_org: site.org_id, from_org: existing.org_id });
-      }
-      const fields = await sealedTokenFields(t, QBO_SCOPES);
-      const now = new Date().toISOString();
-      const base = { realm_id: realmId, environment, org_id: claim === 'move' ? site.org_id : (existing?.org_id || site.org_id || null), connected_by: payload.uid || null, ...fields, updated_at: now };
-      const { data: conn, error } = await sb.from('qbo_connections').upsert(base, { onConflict: 'realm_id,environment' }).select('*').single();
-      if (error) throw new Error(error.message);
-      // Name, country and currency: best effort, the connection stands without them.
-      try {
-        const facts = await companyFacts(conn, t.access_token);
-        await sb.from('qbo_connections').update({ company_name: facts.company_name, legal_name: facts.legal_name, country: facts.country, home_currency: facts.home_currency }).eq('id', conn.id);
-        conn.company_name = facts.company_name;
-      } catch (e) { console.warn('[qbo-connect] company facts', (e as Error).message); }
-      await linkSite(site.id, conn, payload.uid || null, 'sign_in');
-      return redirect(withParam(ret, 'qbo', 'connected'));
-    } catch (e) {
-      console.error('[qbo-connect] callback', (e as Error)?.message || e);
-      return redirect(withParam(ret, 'qbo', 'error'));
-    }
+    return redirect(withParam(withParam(withParam(withParam(ret, 'qbo', 'finish'), 'qbo_code', code), 'qbo_realm', realmId), 'qbo_state', url.searchParams.get('state') || ''));
   }
 
   // ── POST actions ────────────────────────────────────────────────────────────
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   let body: any = {};
   try { body = await req.json(); } catch { return json({ error: 'Bad request' }, 400); }
+  if (body.action === 'oauth_finish') return await oauthFinish(req, body);
   const locationId = String(body.locationId || '');
   if (!locationId) return json({ error: 'locationId required' }, 400);
   const acc = await requireAccess(req, locationId);

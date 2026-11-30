@@ -67,7 +67,9 @@ export function safeReturnUrl(raw, fallback) {
   try {
     const u = new URL(String(raw || ''));
     const host = u.hostname.toLowerCase();
-    const ok = (u.protocol === 'https:' && (host === 'serv-os.app' || host.endsWith('.serv-os.app') || host.endsWith('.vercel.app')))
+    // 5.12.154: our own app only. Any *.vercel.app was allowed, and since the sign in code now comes back
+    // to the page, a page someone else hosts there could have finished a sign in as its own user.
+    const ok = (u.protocol === 'https:' && (host === 'serv-os.app' || host.endsWith('.serv-os.app')))
       || ((u.protocol === 'http:' || u.protocol === 'https:') && (host === 'localhost' || host === '127.0.0.1'));
     return ok ? u.toString() : fallback;
   } catch { return fallback; }
