@@ -348,7 +348,13 @@ function TaxSection({ item, onUpdate, markBOChange, lockRate = false, lockOverri
     markBOChange();
   };
 
-  if (!taxRates?.length) return (
+  // 5.12.160 (Peter, 30 Nov 2026, a Mozz site with tax profiles and no old style rates): the tab
+  // said "This venue has no tax rates yet" and showed nothing, though the venue charges through its
+  // profiles. Only a venue with NEITHER rates nor profiles gets that note; one with profiles only
+  // shows what the product charges and its profile picker, without the old style rate boxes.
+  const ratesOnly = (taxProfiles || []).filter(p => p.active !== false).length === 0;
+  const hasRates = !!taxRates?.length;
+  if (!hasRates && ratesOnly) return (
     <div style={{ padding:'20px 0', color:'var(--t4)', fontSize:12, textAlign:'center' }}>
       {NO_VENUE_RATES}.<br/>
       Go to <strong style={{ color:'var(--t2)' }}>{taxMenu}</strong> to set up this venue's rates first.
@@ -414,6 +420,12 @@ function TaxSection({ item, onUpdate, markBOChange, lockRate = false, lockOverri
         </div>
       )}
 
+      {!hasRates && (
+        <div style={{ fontSize:11, color:'var(--t4)', lineHeight:1.6 }}>
+          This venue charges through tax profiles only, so there are no old style rates to pick here.
+        </div>
+      )}
+      {hasRates && (
       <div style={{ marginBottom:16 }}>
         <span style={{ fontSize:10, fontWeight:700, color:'var(--t3)', textTransform:'uppercase', letterSpacing:'.07em', display:'block', marginBottom:5 }}>{onProfiles ? 'Old style rate' : 'Default tax rate'}</span>
         <select value={item.taxRateId || ''} onChange={e => setTaxRate(e.target.value)}
@@ -428,10 +440,12 @@ function TaxSection({ item, onUpdate, markBOChange, lockRate = false, lockOverri
               : 'This venue charges through tax profiles. A rate picked here comes BEFORE the category and venue profiles, so leave it on None unless this product must not follow them.'}
         </div>
       </div>
+      )}
       </MsmLocked>
 
       {/* Multi site menu (17 Oct 2026 verification): only the four keys publish writes are head
           office's (eat in, takeaway, delivery, bar tab); counter and drive thru stay the site's. */}
+      {hasRates && (
       <div style={{ marginBottom:8 }}>
         <span style={{ fontSize:10, fontWeight:700, color:'var(--t3)', textTransform:'uppercase', letterSpacing:'.07em', display:'block', marginBottom:8 }}>
           Per-order-type overrides
@@ -463,6 +477,7 @@ function TaxSection({ item, onUpdate, markBOChange, lockRate = false, lockOverri
           </MsmLocked>
         ))}
       </div>
+      )}
     </div>
   );
 }

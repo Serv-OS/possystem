@@ -649,9 +649,10 @@ function TaxProfilesSection() {
 
   return (
     <div>
-      {/* The quiet banner: profiles are setup-only until the calculation cutover */}
+      {/* 5.12.160: profiles have charged on the POS, kiosk and online since the cutover (v5.7.34);
+          the old banner still said they were for setup only. */}
       <div style={{ padding:'10px 14px', borderRadius:10, background:'var(--bg1)', border:'1px solid var(--bdr)', color:'var(--t3)', fontSize:12, lineHeight:1.7, marginBottom:18 }}>
-        Profiles are live for setup. Tills switch to profile-based calculation in an upcoming update; until then legacy rates keep charging exactly as today.
+        These profiles are what the POS, kiosk and online ordering charge. A product uses its own profile or rate first, then its category's profile, then the venue default below.
       </div>
 
       {msg   && <div style={{ padding:'10px 14px', borderRadius:8, background:'var(--grn-d)', border:'1px solid var(--grn-b)', color:'var(--grn)', fontSize:13, marginBottom:12 }}>{msg}</div>}

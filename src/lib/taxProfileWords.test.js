@@ -186,3 +186,15 @@ test('the engine agrees: a new size with no stamp charges the venue profile, 8.4
   const stamped = computeOrderTaxUnified([{ ...size, itemId: 'half', price: 10, qty: 1, taxRateId: 'r-sales' }], ctx, 'dine-in');
   assert.equal(stamped.exclusiveTax.toFixed(2), '0.75', 'what the four sizes charged: the restaurant tax missing');
 });
+
+test('5.12.160: a venue with tax profiles and no old style rates still shows the product Tax tab', () => {
+  const mm = readFileSync(new URL('../backoffice/sections/MenuManager.jsx', import.meta.url), 'utf8');
+  assert.match(mm, /if \(!hasRates && ratesOnly\) return \(/, 'the "no tax rates yet" note only when there are no profiles either');
+  assert.match(mm, /This venue charges through tax profiles only/);
+  const tm = readFileSync(new URL('../backoffice/sections/TaxManager.jsx', import.meta.url), 'utf8');
+  assert.ok(!tm.includes('Profiles are live for setup'), 'the banner no longer says profiles are for setup only');
+  // the words for a product at such a venue come from its profiles, with no rates at all
+  const p = { id: 'p1', name: 'Prepared food', active: true, lines: [{ name: 'Sales tax', rate: 0.0745, mode: 'exclusive' }] };
+  const rule = taxRuleFor({ item: { id: 'i1' }, category: null, taxRates: [], taxProfiles: [p], venueDefaultProfileId: 'p1' });
+  assert.equal(rule.kind, 'profile');
+});
