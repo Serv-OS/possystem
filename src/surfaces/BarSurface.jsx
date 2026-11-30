@@ -15,6 +15,7 @@ import CheckoutModal from './CheckoutModal';
 import TabPreAuthTerminal from '../components/TabPreAuthTerminal';
 import { getNextOrderRefLocal, fetchMenuCategoryLinks } from '../lib/db';
 import { linkedCategoryIdSet, categoryVisibleInMenu, allowedCategoryIds, itemInAllowedCats } from '../lib/menuMembership';
+import { sortCategoriesForMenu, menuById } from '../lib/menuCategoryOrder';
 import { getActiveLocationSync, ensureAuthToken, isMock } from '../lib/supabase';
 import { confirmLinkBeforeCard } from '../lib/deviceLink';
 import { holdPaymentBusy } from '../lib/paymentBusy';
@@ -949,7 +950,7 @@ export default function BarSurface() {
             {!activeTab&&<button onClick={()=>setShowOpenModal(true)} className="btn btn-acc btn-sm">+ New tab</button>}
           </div>
           <div style={{ display:'flex',gap:4,overflowX:'auto',paddingBottom:2 }}>
-            {[{id:'all',label:'All',icon:'🍽',color:'var(--acc)'},...(menuCategories||[]).filter(c=>!c.parentId&&!c.parent_id&&!c.isSpecial&&!optionOnlyCats.has(c.id)&&categoryVisibleInMenu(c,deviceMenuId,linkedCatIds)).sort((a,b)=>(a.sortOrder||0)-(b.sortOrder||0))].map(c=>{
+            {[{id:'all',label:'All',icon:'🍽',color:'var(--acc)'},...sortCategoriesForMenu((menuCategories||[]).filter(c=>!c.parentId&&!c.parent_id&&!c.isSpecial&&!optionOnlyCats.has(c.id)&&categoryVisibleInMenu(c,deviceMenuId,linkedCatIds)), menuById(menus, deviceMenuId))].map(c=>{
               const color = c.color||'var(--acc)';
               const isActive=cat===c.id&&!search;
               return(

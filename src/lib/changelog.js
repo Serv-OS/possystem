@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.167',
+    date: '30 Nov 2026',
+    items: [
+      'Menu: each menu now keeps its own order of categories. Moving a category on the Catering menu no longer moves it on the POS menu. Back Office (drag, or the arrows) changes only the menu you are looking at; the POS, bar, kiosk, online and QR ordering, the catering page and the website show each menu in its own order. A menu nobody has reordered yet keeps the order it has today. Needs database update 20261226a.',
+    ],
+  },
+  {
     v: '5.12.166',
     date: '30 Nov 2026',
     items: [
