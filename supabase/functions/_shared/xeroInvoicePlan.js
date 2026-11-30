@@ -725,7 +725,7 @@ export function planXeroInvoiceDay(grouped, { mapping = {}, detail = {}, site = 
   salesLines.push(...extras(st, false));
   const rt = summary.refunds?.totals || { gross: 0, tip: 0, service: 0 };
   const refundLines = [...sideLines(groups.refunds, rt, summary.refunds?.credits, false, refundTie, refundVatLarge)];
-  const giftBack = Object.values(groups.refunds || {}).reduce((s, b) => s + (b.gift || 0), 0);
+  const giftBack = Object.values(groups.refunds || {}).reduce((s, b) => s + (b.gift || 0), 0) + (groups.giftRefunded || 0);
   if (giftBack) refundLines.push(giftLine(giftBack, 'Gift cards refunded'));
   refundLines.push(...extras(rt, true));
   const hasSales = salesLines.some((l) => l.amount);
@@ -951,7 +951,7 @@ export function seenFromGrouped(grouped) {
   const summary = grouped?.summary || {};
   const groups = grouped?.groups || {};
   const g = new Set(), d = new Set();
-  let gift = !!groups.giftSold, deposits = false;
+  let gift = !!groups.giftSold || !!groups.giftRefunded, deposits = false;
   for (const side of [groups.sales, groups.refunds]) {
     for (const b of Object.values(side || {})) {
       for (const [k, v] of Object.entries(b.goods || {})) if (v) g.add(k);

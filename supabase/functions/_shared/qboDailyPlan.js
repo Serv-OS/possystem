@@ -145,7 +145,7 @@ export function planJournalDay(grouped, { mapping = {}, date, siteName = '', loc
   if (st.service > 0) push('service', 'Service charges', need('serviceCharge', 'service charges'), st.service);
 
   side(groups.refunds, rt, summary.refunds?.credits, false, -1, 'Refund: ');
-  const giftBack = Object.values(groups.refunds || {}).reduce((s, b) => s + (b.gift || 0), 0);
+  const giftBack = Object.values(groups.refunds || {}).reduce((s, b) => s + (b.gift || 0), 0) + (groups.giftRefunded || 0);
   if (giftBack) push('refund_gift', 'Refund: Gift cards', need('giftCards', 'gift cards'), -giftBack);
   if (rt.tip > 0) push('refund_tip', 'Refund: Tips', need('tipsPayable', 'tips owed to staff'), -rt.tip);
   if (rt.service > 0) push('refund_service', 'Refund: Service charges', need('serviceCharge', 'service charges'), -rt.service);
