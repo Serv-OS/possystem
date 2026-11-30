@@ -1,5 +1,19 @@
 export const CHANGELOG = [
   {
+    v: '5.12.162',
+    date: '30 Nov 2026',
+    items: [
+      'Menu: at a site in the Multi site menu, "+ Add items" on a category said a product was added when it was not: the categories of a product the Multi site menu runs are set by head office. The list now shows "Set by head office" for those products, and says to add it to the category in the Multi site menu, then publish.',
+    ],
+  },
+  {
+    v: '5.12.161',
+    date: '30 Nov 2026',
+    items: [
+      'Multi site menu: a category unticked from a menu now comes off that menu at every site on the next publish. A category taken over from a site\'s own one (Other Eats at Sandy) kept the menus it was on at the site, so it stayed on Catering. Each publish now puts every category on exactly the menus it is ticked into. Menus a site has on its own (Online, Delivery Apps) are never touched.',
+    ],
+  },
+  {
     v: '5.12.160',
     date: '30 Nov 2026',
     items: [

@@ -1297,12 +1297,22 @@ function MenuTab() {
               i.cat !== selCat.id && !(i.cats||[]).includes(selCat.id) &&
               (q==='' || (i.menuName||i.name||'').toLowerCase().includes(q) || (i.description||'').toLowerCase().includes(q))
             ).sort((a,b)=>(a.menuName||a.name||'').localeCompare(b.menuName||b.name||''));
+            // 5.12.162 (Peter, 30 Nov 2026: "I add a product it says its added but then its not
+            // there"): a product the Multi site menu runs has its categories set by head office, so
+            // the save here was refused and the screen still said "added". Now it says where to do it.
+            const headOffice = (item) => {
+              if (!isMsmManaged(item.id)) return false;
+              showToast(`${item.menuName||item.name} is run by the Multi site menu, so its categories are set there. Open the Multi site menu, add ${selCat.label} there if it is not, put the product in it, then publish.`, 'warning');
+              return true;
+            };
             const addToCat = (item) => {
+              if (headOffice(item)) return;
               if (!item.cat) { updateMenuItem(item.id,{cat:selCat.id}); }
               else { updateMenuItem(item.id,{cats:[...(item.cats||[]).filter(c=>c!==selCat.id),selCat.id]}); }
               markBOChange(); showToast(`${item.menuName||item.name} added to ${selCat.label}`,'success');
             };
             const removeFromCat = (item) => {
+              if (headOffice(item)) return;
               if (item.cat===selCat.id) { updateMenuItem(item.id,{cat:item.cats?.[0]||'',cats:(item.cats||[]).slice(1)}); }
               else { updateMenuItem(item.id,{cats:(item.cats||[]).filter(c=>c!==selCat.id)}); }
               markBOChange(); showToast(`Removed from ${selCat.label}`,'info');
@@ -1350,7 +1360,9 @@ function MenuTab() {
                           {itemCat&&<span style={{ fontSize:9,color:'var(--t4)',marginLeft:7,display:'inline-flex',alignItems:'center',gap:3 }}>{itemCat.icon && <EmojiIcon value={itemCat.icon} fallback="utensils" size={10} />}{itemCat.label}</span>}
                           <span style={{ fontSize:10,color:'var(--t4)',marginLeft:8 }}>{money((item.pricing?.base??item.price??0))}</span>
                         </div>
-                        <button onClick={()=>addToCat(item)} style={{ padding:'4px 10px',borderRadius:7,cursor:'pointer',fontFamily:'inherit',background:'var(--acc)',border:'none',color:'#0b0c10',fontSize:11,fontWeight:700,flexShrink:0 }}>+ Add</button>
+                        {isMsmManaged(item.id)
+                          ? <span title="Run by the Multi site menu: its categories are set there" style={{ fontSize:10,fontWeight:700,color:'var(--t3)',flexShrink:0 }}>Set by head office</span>
+                          : <button onClick={()=>addToCat(item)} style={{ padding:'4px 10px',borderRadius:7,cursor:'pointer',fontFamily:'inherit',background:'var(--acc)',border:'none',color:'#0b0c10',fontSize:11,fontWeight:700,flexShrink:0 }}>+ Add</button>}
                       </div>
                     );
                   })}

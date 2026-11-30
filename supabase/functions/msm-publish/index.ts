@@ -198,7 +198,7 @@ async function planFor(v: Row, loc: string, { precheck = false } = {}) {
   const fingerprint = precheck ? null : (await db.rpc('msm_venue_fingerprint', { p_location: loc })).data;
   const raw = await readVenueRaw(db, loc);
   if (!raw.ok) throw new Error(`Could not read this site's menu (${raw.failed.join(', ')})`);
-  const plan = planSite({ central, touched: touchedFromChanges(changes), locationId: loc, orgId: v.org_id, venue: raw });
+  const plan = planSite({ central, touched: touchedFromChanges(changes), locationId: loc, orgId: v.org_id, venue: raw, healMenus: true });
   const health = checkSite(plan, { siteName: (await siteRow(loc)).name });
   return { plan, health, raw, fingerprint };
 }
