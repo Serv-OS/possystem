@@ -217,7 +217,18 @@ export function checkSite(plan, opts = {}) {
   }
 
   // Categories taken off the menu while they still hold products on sale.
+  // 5.12.163 (Peter, 30 Nov 2026, Sandy: "A category taken off the menu still holds 2 products on
+  // sale (Cheese Bread, Garlic Bread)"): with several menus, a category coming off ONE of them
+  // (Other Eats off Catering) while it stays on another (POS) takes nothing off sale. Only a
+  // category left on no menu the site has is a block.
+  const siteMenus = new Set(listOf(A.menus).map((m) => m.id));
+  const stillOnAMenu = (vid) => {
+    const c = listOf(A.categories).find((x) => x.id === vid);
+    if (c && c.menu_id && siteMenus.has(c.menu_id)) return true;
+    return listOf(A.links).some((k) => k.category_id === vid && siteMenus.has(k.menu_id));
+  };
   for (const l of listOf(plan.lines).filter((x) => x.table === 'links' && x.column === '(off menu)')) {
+    if (siteMenus.size && stillOnAMenu(l.id)) continue;
     const held = items.filter((i) => active(i) && (i.cat === l.id || listOf(i.cats).includes(l.id)));
     if (held.length) push(blocking, { code: 'category_removed_with_products', words: `A category taken off the menu still holds ${held.length} product${held.length === 1 ? '' : 's'} on sale (${held.slice(0, 3).map(nameOf).join(', ')}). Move them first.`, categoryId: l.categoryId });
   }
