@@ -228,8 +228,8 @@ export default function WfPayroll({ ctx, staff = [], privateHidden = false, role
             {closedRecord ? (
               <Badge tone="blue"><Icon name="check" size={11} /> Closed {localeDateString(new Date(closedRecord.createdAt))}</Badge>
             ) : run && run.staff.length > 0 ? (
-              <button className="btn btn-acc btn-sm" onClick={closePayroll} disabled={closing || computing || run.pendingTimesheets > 0}
-                title={run.pendingTimesheets > 0 ? `Blocked: ${run.pendingTimesheets} pending timesheet(s) — approve them first` : 'Record this run permanently and mark the period’s timesheets as paid'}>
+              <button className="btn btn-acc btn-sm" onClick={closePayroll} disabled={closing || computing || run.pendingTimesheets > 0 || run.lateTimesheets?.pending > 0}
+                title={run.pendingTimesheets > 0 ? `Blocked: ${run.pendingTimesheets} pending timesheet(s) — approve them first` : run.lateTimesheets?.pending > 0 ? `Blocked: ${run.lateTimesheets.pending} late pending timesheet(s) from a closed period — approve or delete them first` : 'Record this run permanently and mark the period’s timesheets as paid'}>
                 <Icon name="check" size={14} /> {closing ? 'Closing…' : 'Close payroll'}
               </button>
             ) : null}
@@ -245,6 +245,23 @@ export default function WfPayroll({ ctx, staff = [], privateHidden = false, role
           </div>
         )}
 
+        {/* 5.12.154: timesheets added to an earlier pay period after it was closed. */}
+        {run && !closedRecord && run.lateTimesheets?.pending > 0 && (
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '10px 12px', borderRadius: 10, background: 'var(--red-d)', border: '1px solid var(--red-b)', marginBottom: 14 }}>
+            <span style={{ color: 'var(--red)', marginTop: 1 }}><Icon name="warn" size={15} /></span>
+            <div style={{ fontSize: 12.5, color: 'var(--t2)', lineHeight: 1.55 }}>
+              <b>{run.lateTimesheets.pending} late timesheet{run.lateTimesheets.pending === 1 ? ' is' : 's are'} still pending.</b> {run.lateTimesheets.pending === 1 ? 'It was' : 'They were'} added to an earlier pay period after it was closed. Approve them under Timesheets to pay them in this run, or delete them. Closing is blocked until then.
+            </div>
+          </div>
+        )}
+        {run && !closedRecord && run.lateTimesheets?.count > 0 && (
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '10px 12px', borderRadius: 10, background: 'rgba(245,166,35,.10)', border: '1px solid var(--amber)', marginBottom: 14 }}>
+            <span style={{ color: 'var(--amber)', marginTop: 1 }}><Icon name="warn" size={15} /></span>
+            <div style={{ fontSize: 12.5, color: 'var(--t2)', lineHeight: 1.55 }}>
+              <b>{run.lateTimesheets.count} late timesheet{run.lateTimesheets.count === 1 ? '' : 's'} ({run.lateTimesheets.hours} hours, {run.lateTimesheets.people} {run.lateTimesheets.people === 1 ? 'person' : 'people'}) are paid in this run.</b> They were added to an earlier pay period after it was closed (the first is on {run.lateTimesheets.oldest}). They are paid at their own rate as regular hours. Overtime, daily overtime, meal break premiums and the tip credit top up are not worked out again for those past days: check them and add anything owed by hand.
+            </div>
+          </div>
+        )}
         {run && missing.length > 0 && (
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '10px 12px', borderRadius: 10, background: 'rgba(245,166,35,.10)', border: '1px solid var(--amber)', marginBottom: 14 }}>
             <span style={{ color: 'var(--amber)', marginTop: 1 }}><Icon name="warn" size={15} /></span>

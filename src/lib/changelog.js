@@ -1,5 +1,17 @@
 export const CHANGELOG = [
   {
+    v: '5.12.154',
+    date: '30 Nov 2026',
+    items: [
+      'Payroll: hours added to a pay period after it was closed are no longer lost. Payroll picks them up and pays them in the next pay run, with a warning that names how many, the hours and the first day. A late timesheet still pending stops the next close until it is approved or deleted. Only days inside a closed pay run count, so a period never closed in ServOS is never paid twice.',
+      'Payroll: those late hours are paid at their own rate as regular hours, in the payroll file too. Overtime, meal break premiums and the tip credit top up for those past days are not worked out again: the screen says to check them by hand.',
+      'Payroll: building a closed period\'s payroll file again now shows exactly what that run paid, never late hours a later run paid.',
+      'Timesheets: adding or approving a timesheet in a closed pay period now says it will be paid in the next pay run.',
+      'QuickBooks: the sign in now finishes in the Back Office of the person who pressed Connect. Before, a Connect link sent to someone else could have connected their QuickBooks company to the sender\'s site. Now it is refused, and nothing is stored until the right person finishes it.',
+      'QuickBooks: Intuit now only sends people back to the ServOS app itself (any vercel.app page was allowed).',
+    ],
+  },
+  {
     v: '5.12.153',
     date: '29 Nov 2026',
     items: [
