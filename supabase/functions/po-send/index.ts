@@ -152,7 +152,7 @@ async function sendCreditRequest(cr: any): Promise<Response> {
   <div style="font-family:Arial,sans-serif;max-width:640px">
     <h2 style="margin:0 0 4px">Credit request from ${esc(venue)}</h2>
     <p style="margin:0 0 8px;color:#555">${invoiceNo ? `Invoice ${esc(invoiceNo)}${invoiceDay ? ` of ${esc(invoiceDay)}` : ''}. ` : ''}${esc(reasonWords[cr.reason] || reasonWords.other)}</p>
-    ${supplier.account_number ? `<p style="margin:0 0 4px;font-size:14px"><b>Account no:</b> ${esc(supplier.account_number)}</p>` : ''}
+    ${supplier.account_number ? `<p style="margin:0 0 4px;font-size:14px"><b>Account number/name:</b> ${esc(supplier.account_number)}</p>` : ''}
     <table style="border-collapse:collapse;width:100%;font-size:14px">
       <thead><tr style="text-align:left;color:#555">
         <th style="padding:6px 10px;border-bottom:2px solid #333">Item</th>
