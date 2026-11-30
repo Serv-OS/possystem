@@ -68,7 +68,7 @@ import * as stockPhone from '../_shared/stockPhone.js';
 // v5.11.96: the one purchase order email (po-send, po-cutoff-run and here).
 import { sendPurchaseOrder } from '../_shared/poSend.ts';
 // v5.11.101: open shifts and swaps. The rules' words and texts, and the one way staff are told.
-import { problemText, textYours, textTaken, textDeclined, textStillUp } from '../_shared/openShiftRules.js';
+import { problemText, textYours, textTaken, textDeclined, textStillUp, textShiftRemoved } from '../_shared/openShiftRules.js';
 import { regionPack } from '../_shared/regionPack.js';
 import { sheetPay, anyPremium } from '../_shared/payPremiums.js';
 import { notifyStaff } from '../_shared/staffNotify.ts';
@@ -391,6 +391,45 @@ Deno.serve(async (req) => {
       }
       if (auditErr) return auditFailed(d === 'approved' ? 'The swap' : 'The decline');
       return json({ ok: true, outcome: r.outcome });
+    }
+
+    // ── 5.12.168 shift.removed: a manager took a shift off the rota (or one was taken off before this
+    //    existed). Every live request on it (a claim, a drop or an offer) is closed, and the people on
+    //    it are told by text and push. target_id is the shift id, or 'orphans' for requests whose shift
+    //    is already gone (shift_id emptied by the foreign key when the shift was deleted). ──
+    if (action === 'shift.removed') {
+      const orphans = String(target_id) === 'orphans';
+      if (!orphans && !UUID.test(String(target_id))) return json({ error: 'shift not found' }, 404);
+      let q = sb.from('wf_swap_requests').select('id, shift_id, kind, status, to_staff_id, from_staff_id, shift_snapshot')
+        .eq('location_id', loc).in('status', ['open', 'pending']);
+      q = orphans ? q.is('shift_id', null) : q.eq('shift_id', String(target_id));
+      const { data: reqs, error: rErr } = await q.limit(200);
+      if (rErr) return json({ error: rErr.message }, 500);
+      if (!reqs?.length) return json({ ok: true, closed: 0, told: 0 });
+      const ids = reqs.map((r: any) => r.id);
+      const { error: uErr } = await sb.from('wf_swap_requests')
+        .update({ status: 'cancelled', decided_at: new Date().toISOString(), decided_how: 'shift_removed', decided_by_id: String(op.id), decided_by_name: op.name || null })
+        .in('id', ids).in('status', ['open', 'pending']);
+      if (uErr) return json({ error: uErr.message }, 500);
+      const { data: venue } = await sb.from('locations').select('id, name, currency, org_id').eq('id', loc).maybeSingle();
+      const country = regionPack({ currency: venue?.currency }).country;
+      const given = body?.shift && typeof body.shift === 'object' ? body.shift : null;
+      const peopleIds = [...new Set(reqs.flatMap((r: any) => [r.to_staff_id, r.from_staff_id]).filter(Boolean))];
+      const { data: people } = peopleIds.length ? await sb.from('wf_staff').select('id, name, mobile, status').in('id', peopleIds) : { data: [] };
+      let told = 0;
+      for (const r of reqs as any[]) {
+        const snap = r.shift_snapshot || {};
+        const sh = {
+          date: given?.date || snap.date || snap.shift_date || null,
+          start: String(given?.start || snap.start || snap.start_time || '').slice(0, 5),
+          finish: String(given?.finish || snap.finish || snap.finish_time || '').slice(0, 5),
+        };
+        const who = (people || []).filter((p: any) => (p.id === r.to_staff_id || p.id === r.from_staff_id) && p.status !== 'leaver');
+        if (venue && sh.date && who.length) { await notifyStaff(venue, who, textShiftRemoved(venue.name, sh, country), { ref: String(r.id) }); told += who.length; }
+      }
+      const auditErr = await audit(loc, venue?.org_id ?? null, op, 'swap.cancelled', 'wf_swap_requests', ids.join(','), { status: reqs.map((r: any) => r.status) }, { status: 'cancelled', why: 'shift_removed', shift_id: orphans ? null : String(target_id), ids });
+      if (auditErr) return auditFailed('Closing the requests');
+      return json({ ok: true, closed: ids.length, told });
     }
 
     // ── po.raise: a purchase order for one supplier from the Manager Kitchen tab. Writes the SAME

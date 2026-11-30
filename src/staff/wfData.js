@@ -756,6 +756,30 @@ export async function decideSwap(locationId, requestId, decision) {
   return invokeFn('manager-approve', { action: 'swap.decide', ops_location_id: locationId, target_id: requestId, decision });
 }
 
+/** 5.12.168: a shift taken off the rota closes every live request on it and tells those people
+ *  (manager-approve shift.removed). target = the shift id, or 'orphans' for requests whose shift is
+ *  already gone. Call BEFORE the delete: the delete empties shift_id on the requests. */
+export async function shiftRemoved(locationId, target, shift = null) {
+  if (isMock || !supabase || !locationId || !target) return { ok: true, mock: true };
+  return invokeFn('manager-approve', { action: 'shift.removed', ops_location_id: locationId, target_id: target, shift });
+}
+
+/** 5.12.168: changes to the published rota of one week (wf_audit 'rota.change') not yet sent to the
+ *  people on them. Everything before the last 'rota.changes_sent' of the week has been sent. */
+export async function loadRotaChanges(locationId, weekStartIso) {
+  if (isMock || !supabase || !locationId || !weekStartIso) return [];
+  const { data, error } = await supabase.from('wf_audit').select('id, action, after, created_at')
+    .eq('location_id', locationId).eq('entity_id', weekStartIso).in('action', ['rota.change', 'rota.changes_sent'])
+    .order('created_at', { ascending: true }).limit(500);
+  if (error) { console.warn('[wf] loadRotaChanges:', error.message); return []; }
+  let out = [];
+  for (const r of data || []) {
+    if (r.action === 'rota.changes_sent') out = [];
+    else if (r.after && typeof r.after === 'object') out.push({ id: r.id, ...r.after });
+  }
+  return out;
+}
+
 // ============================================================================
 // TIMESHEETS (wf_timesheets)
 // ============================================================================
@@ -1224,7 +1248,8 @@ export async function saveAnnouncement(ann, locationId, orgId, authorName) {
  *  against the location's staff. `{}` / `{kind:'all'}` means everyone. Pure, so
  *  the composer can show the recipient count BEFORE the operator hits Send. */
 export function announcementRecipients(audience, staff) {
-  const list = (staff || []).filter(s => s && s.status !== 'leaver');
+  // 5.12.168: a person on hold is not texted either (only leavers were left out).
+  const list = (staff || []).filter(s => s && s.status !== 'leaver' && s.status !== 'onHold');
   const a = audience || {};
   if (!a.kind || a.kind === 'all') return list;
   if (a.kind === 'section') return list.filter(s => (s.sectionIds || []).includes(a.value));

@@ -335,6 +335,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
   const startDow = workweekStartDow(settings?.settings);
   useEffect(() => { setWk(w => alignWeek(w, startDow)); }, [startDow]);
   const [shifts, setShifts] = useState([]);
+  const [rotaChanges, setRotaChanges] = useState([]);   // 5.12.168: published rota changes not yet sent
   const [forecast, setForecast] = useState({});   // { iso: amount }
   const [forecastReasons, setForecastReasons] = useState({}); // v5.11.96 (Drop 3): { iso: { reason, editedByName } } from the Forecast screen
   const [actual, setActual] = useState({});        // { iso: amount }
@@ -401,6 +402,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
         wf.loadSwapRequests(ctx.locationId),
         wf.loadLinkedShifts(ctx.locationId, ctx.orgId, staff, w.startIso, w.endIso).catch(() => null),
       ]);
+      wf.loadRotaChanges(ctx.locationId, w.startIso).then(setRotaChanges).catch(() => setRotaChanges([]));
       setShifts(sh || []);
       setOtherShifts(ls ? mapLinkedShifts({ ...ls, hereStaff: staff }) : []);
       setForecast(fc || {});
@@ -411,7 +413,11 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
       setTimeOff(lv || []);
       setAvail(av || []);
       setRateChanges(rc || []);
-      setSwaps(sw || []);
+      // 5.12.168: a request whose shift was deleted before this existed (its shift_id emptied) is
+      // closed and its people told, once, then it leaves the list.
+      const orphans = (sw || []).filter(r => !r.shiftId);
+      setSwaps((sw || []).filter(r => r.shiftId));
+      if (orphans.length) wf.shiftRemoved(ctx.locationId, 'orphans').catch(e => console.warn('[rota] orphan requests:', e?.message));
       // Heal legacy label-keyed steps from meta evidence FIRST — the Onboarding
       // screen does this on load, and the gate must agree with what that screen
       // shows or a person displayed as "Completed" gets blocked here.
@@ -673,7 +679,14 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
       const saved = await wf.saveShift(next, ctx.locationId, ctx.orgId);
       setShifts(prev => prev.map(x => x.id === next.id ? saved : x));
       setEditing(null);
-      showToast('Shift saved', 'success');
+      // 5.12.168: a change to a PUBLISHED shift is kept until the next publish, which tells the
+      // people on it (Mozz feedback: a shift changed after the rota went out told nobody).
+      const live = shift && shift.status === 'published' && !String(shift.id).startsWith('tmp-');
+      const moved = live && ['staffId', 'date', 'start', 'finish', 'breakMins', 'section'].some(k => (shift[k] ?? null) !== (next[k] ?? null));
+      if (moved) await noteRotaChange({ kind: 'edited', shiftId: shift.id, staffId: next.staffId || null, prevStaffId: shift.staffId || null,
+        before: { date: shift.date, start: shift.start, finish: shift.finish, section: shift.section || null },
+        now: { date: next.date, start: next.start, finish: next.finish, section: next.section || null } });
+      showToast(moved ? 'Shift saved. Press Publish to tell the team about the change.' : 'Shift saved', 'success');
     } catch (e) {
       showToast('Save failed: ' + e.message, 'error');
       reload(wk);
@@ -691,11 +704,29 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
     } catch (e) { showToast(e.message || 'Could not update the shift', 'error'); }
   }
 
+  // 5.12.168: one change to the published rota, kept (wf_audit) until the next publish sends it.
+  async function noteRotaChange(change) {
+    await wf.logAudit({ action: 'rota.change', entity: 'wf_shifts', entityId: wk.startIso, reason: `Rota changed after publishing (${change.kind})`, after: change }, ctx.locationId, ctx.orgId);
+    setRotaChanges(prev => [...prev, change]);
+  }
+
   async function removeShift(shift) {
     setShifts(prev => prev.filter(x => x.id !== shift.id));
     setEditing(null);
     try {
+      // 5.12.168 (Mozz feedback): someone who asked for this shift is told it is gone and their
+      // request is closed, BEFORE the delete (the delete empties the request's link to the shift).
+      if ((swaps || []).some(r => r.shiftId === shift.id)) {
+        try { await wf.shiftRemoved(ctx.locationId, shift.id, { date: shift.date, start: shift.start, finish: shift.finish }); }
+        catch (e) { console.warn('[rota] shift.removed:', e?.message); }
+      }
       await wf.deleteShift(shift.id);
+      if (shift.status === 'published' && shift.staffId) {
+        await noteRotaChange({ kind: 'removed', shiftId: shift.id, staffId: shift.staffId, prevStaffId: shift.staffId,
+          before: { date: shift.date, start: shift.start, finish: shift.finish, section: shift.section || null }, now: null });
+        showToast('Shift removed. Press Publish to tell them.', 'info');
+        return;
+      }
       showToast('Shift removed', 'info');
     } catch (e) {
       showToast('Delete failed: ' + e.message, 'error');
@@ -833,8 +864,9 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
   }
 
   async function publish() {
-    if (!draftIds.length) { showToast('No draft shifts to publish', 'info'); return; }
+    if (!draftIds.length && !rotaChanges.length) { showToast('No draft shifts or changes to publish', 'info'); return; }
     setPublishing(true);
+    if (draftIds.length) {
     // PHASE 1 — the server-side publish, on its own, and it THROWS now.
     // Everything below it (audit row, local "published" flags, staff SMS AND
     // email) is downstream of the write actually landing: publishShifts used to
@@ -848,15 +880,20 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
       setPublishing(false);
       return;
     }
+    }
     // PHASE 2 — the rota IS live from here on.
+    const changes = rotaChanges;
     try {
       setShifts(prev => prev.map(s => draftIds.includes(s.id) ? { ...s, status: 'published' } : s));
-      await wf.logAudit({ action: 'rota.publish', entity: 'wf_shifts', entityId: wk.startIso, reason: `Published ${draftIds.length} shift(s) for ${weekRangeLabel(wk)}`, after: { ids: draftIds, week: wk.startIso } }, ctx.locationId, ctx.orgId);
+      if (draftIds.length) await wf.logAudit({ action: 'rota.publish', entity: 'wf_shifts', entityId: wk.startIso, reason: `Published ${draftIds.length} shift(s) for ${weekRangeLabel(wk)}`, after: { ids: draftIds, week: wk.startIso } }, ctx.locationId, ctx.orgId);
 
       // Notify each affected staff member of their week's shifts — by SMS AND
       // email (whichever contact details are on file), so no-one is missed.
       // Open shifts (nobody on them) are texted to who could take them, below.
       const affected = new Set(shifts.filter(s => draftIds.includes(s.id) && s.staffId).map(s => s.staffId));
+      // 5.12.168: and everyone a change since the last publish touched (a moved, changed or removed shift).
+      const changedFor = new Set();
+      for (const c of changes) for (const id of [c.staffId, c.prevStaffId]) if (id) { affected.add(id); changedFor.add(id); }
       const published = shifts.map(s => draftIds.includes(s.id) ? { ...s, status: 'published' } : s).filter(s => s.status === 'published');
       const dayLabel = iso => new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }); // batch 8 ok: the UK words; a US venue reads shiftWords(x, 'US') below
       // 5.12.57: a US venue's rota reads its own way: "Tue Nov 3, 5:00pm to 11:00pm" and "the week of Nov 3 to 9"
@@ -869,12 +906,20 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
       let notified = 0, noContact = 0, failed = 0;
       await Promise.all([...affected].map(async (sid) => {
         const member = nameOf(sid);
+        // 5.12.168: never a person on hold (only leavers were left out before).
+        if (member.status === 'onHold') return;
         const mine = published.filter(x => x.staffId === sid).sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
-        if (!mine.length) return;
+        const lineOf = x => `${us ? shiftWords(x, country) : `${dayLabel(x.date)} ${span(x.start, x.finish)}`}${x.section ? ` (${x.section})` : ''}`;
+        // Shifts taken off this person since the last publish (removed, or given to someone else).
+        const gone = changes.filter(c => c.before && ((c.kind === 'removed' && c.staffId === sid) || (c.kind === 'edited' && c.prevStaffId === sid && c.staffId !== sid))).map(c => lineOf(c.before));
+        if (!mine.length && !gone.length) return;
         const first = (member.name || 'there').split(' ')[0];
-        const lines = mine.map(x => `${us ? shiftWords(x, country) : `${dayLabel(x.date)} ${span(x.start, x.finish)}`}${x.section ? ` (${x.section})` : ''}`);
-        const smsMsg = `Hi ${first}, your rota for ${weekWords}:\n${lines.join('\n')}`;
-        const emailHtml = `<div style="font-family:system-ui,sans-serif;max-width:560px"><p>Hi ${first},</p><p>Your shifts for the ${us ? 'week of' : 'week commencing'} <strong>${weekRangeLabel(wk, country)}</strong>${ctx.locName ? ` at ${ctx.locName}` : ''}:</p><ul>${lines.map(l => `<li>${l}</li>`).join('')}</ul><p>See you then!</p></div>`;
+        const lines = mine.map(lineOf);
+        const changed = changedFor.has(sid);
+        const head = changed ? `Hi ${first}, your rota for ${weekWords} has changed:` : `Hi ${first}, your rota for ${weekWords}:`;
+        const body = lines.length ? lines.join('\n') : 'You have no shifts this week.';
+        const smsMsg = `${head}\n${body}${gone.length ? `\nNo longer working:\n${gone.join('\n')}` : ''}`;
+        const emailHtml = `<div style="font-family:system-ui,sans-serif;max-width:560px"><p>Hi ${first},</p><p>${changed ? 'Your rota has changed. Your' : 'Your'} shifts for the ${us ? 'week of' : 'week commencing'} <strong>${weekRangeLabel(wk, country)}</strong>${ctx.locName ? ` at ${ctx.locName}` : ''}:</p>${lines.length ? `<ul>${lines.map(l => `<li>${l}</li>`).join('')}</ul>` : '<p>You have no shifts this week.</p>'}${gone.length ? `<p>No longer working:</p><ul>${gone.map(l => `<li>${l}</li>`).join('')}</ul>` : ''}<p>See you then!</p></div>`;
         const [smsRes, emailRes] = await Promise.allSettled([
           member.mobile ? wf.sendStaffSms(member.mobile, smsMsg, ctx.locationId, 'rota_notification', wk.startIso) : Promise.resolve(null),
           member.email ? wf.sendEmail(member.email, us ? `Your rota for ${weekWords}` : `Your rota — w/c ${weekRangeLabel(wk)}`, emailHtml, ctx.locationId) : Promise.resolve(null),
@@ -887,13 +932,19 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
       // v5.11.101: newly published open shifts go to everyone who could take them.
       let openTexts = 0;
       try { openTexts = await textOpenShifts(draftIds); } catch (e) { console.warn('[rota] open shift texts:', e?.message); }
+      // 5.12.168: the changes are sent: start the next list.
+      if (changes.length) {
+        await wf.logAudit({ action: 'rota.changes_sent', entity: 'wf_shifts', entityId: wk.startIso, reason: `Sent ${changes.length} rota change(s) for ${weekRangeLabel(wk)}`, after: { count: changes.length } }, ctx.locationId, ctx.orgId);
+        setRotaChanges([]);
+      }
       const bits = [];
       if (notified) bits.push(`notified ${notified}`);
       if (openTexts) bits.push(`open shifts texted to ${openTexts}`);
       if (failed) bits.push(`${failed} failed`);
       if (noContact) bits.push(`${noContact} no contact details`);
       const tail = bits.length ? ` · ${bits.join(', ')}` : '';
-      showToast(`Published ${draftIds.length} shift${draftIds.length === 1 ? '' : 's'}${tail}`, 'success');
+      const what = [draftIds.length ? `${draftIds.length} shift${draftIds.length === 1 ? '' : 's'}` : '', changes.length ? `${changes.length} change${changes.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and ');
+      showToast(`Published ${what}${tail}`, 'success');
     } catch (e) {
       // The shifts ARE published (phase 1 succeeded) — only the notifications
       // fell over, so don't tell the operator the publish failed.
@@ -1098,9 +1149,9 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
         <button className="btn btn-ghost btn-sm" disabled={aiBusy || publishing} onClick={buildWithAI} title="Builds a draft rota inside your opening hours, from your standard shifts, respecting availability, approved leave, rest and days in a row, to your labour target">
           <Icon name="sparkle" size={14} /> {aiBusy ? 'Building…' : 'Build with AI'}
         </button>
-        <button className="btn btn-acc btn-sm" disabled={publishing || !draftIds.length} onClick={publish}>
+        <button className="btn btn-acc btn-sm" disabled={publishing || (!draftIds.length && !rotaChanges.length)} onClick={publish} title={rotaChanges.length ? `${rotaChanges.length} change${rotaChanges.length === 1 ? '' : 's'} to the published rota not sent yet` : undefined}>
           {publishing ? 'Publishing…' : <>Publish rota <Icon name="arrow" size={13} /></>}
-          {!!draftIds.length && <Badge tone="amber">{draftIds.length}</Badge>}
+          {!!(draftIds.length + rotaChanges.length) && <Badge tone="amber">{draftIds.length + rotaChanges.length}</Badge>}
         </button>
       </div>
     </div>
