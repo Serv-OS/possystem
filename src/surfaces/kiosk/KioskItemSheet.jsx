@@ -120,7 +120,7 @@ export default function KioskItemSheet(props) {
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 42, fontWeight: 800, color: 'var(--k2Ink)', lineHeight: 1.1, overflowWrap: 'anywhere' }}>{itemName(item)}</div>
             {itemDescription(item) ? (
-              <div style={{ fontSize: 21, color: 'var(--k2InkSubtle)', marginTop: 6, lineHeight: 1.35 }}>{itemDescription(item)}</div>
+              <div style={{ fontSize: 21, color: 'var(--k2InkSubtle)', marginTop: 6, lineHeight: 1.35, whiteSpace: 'pre-line' }}>{itemDescription(item)}</div>
             ) : null}
             <div style={{ fontSize: 26, fontWeight: 800, color: 'var(--k2AccentInk, var(--k2PrimaryInk))', marginTop: 10, fontVariantNumeric: 'tabular-nums' }}>{priceLine}</div>
             {showCalories === true && item?.kcal != null ? (

@@ -599,7 +599,7 @@ export default function OnlineItemSheet({ item, theme, allItems, instGroupDefs =
             </div>
           )}
           {tItemDescription(item) && (
-            <div style={{ fontSize: 14, color: muted, lineHeight: 1.55, marginBottom: 18 }}>
+            <div style={{ fontSize: 14, color: muted, lineHeight: 1.55, marginBottom: 18, whiteSpace: 'pre-line' }}>
               {tItemDescription(item)}
             </div>
           )}

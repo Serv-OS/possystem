@@ -537,7 +537,7 @@ export default function CateringSurface({ location }) {
                       {item.image && <div style={{ width: '100%', height: 150, backgroundImage: `url(${item.image})`, backgroundSize: 'cover', backgroundPosition: 'center', filter: sold ? 'grayscale(1)' : 'none' }} />}
                       <div style={{ padding: 14 }}>
                         <div style={{ fontWeight: 700 }}>{tItemName(item) || item.name}</div>
-                        {tItemDescription(item) && <div style={{ fontSize: 12.5, color: '#64748b', marginTop: 3 }}>{tItemDescription(item)}</div>}
+                        {tItemDescription(item) && <div style={{ fontSize: 12.5, color: '#64748b', marginTop: 3, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{tItemDescription(item)}</div>}
                         {/* v5.11.108: the shared allergen chip row; the ones the guest asked to avoid stand out. */}
                         <AllergenChips ids={[...itemAllergenIds(item), ...unsafe]} size="card" active={unsafe} palette={allergenPaletteFromTheme(theme)} style={{ marginTop: 6 }} />
                         <div style={{ marginTop: 8, fontWeight: 800, color: theme.brand }}>{sold ? 'Sold out' : money(cardPrice(item), cur)}{!sold && limText && <span style={{ fontSize: 11.5, fontWeight: 600, color: '#94a3b8', marginLeft: 8 }}>{limText}</span>}{!sold && showKcal && item.kcal != null && <span style={{ fontSize: 11.5, fontWeight: 600, color: '#94a3b8', marginLeft: 8 }}>{kcalWords(item.kcal, null, cur)}</span>}</div>
