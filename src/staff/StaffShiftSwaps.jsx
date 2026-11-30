@@ -88,7 +88,10 @@ export function SwapsSection({ swaps, locale, call, onChanged }) {
     catch (e) { setErr(e.message); }
     finally { setBusy(null); }
   };
-  const claimWords = (r) => (r.outcome === 'assigned' ? 'It is yours. It is on your shifts now.' : 'Asked. A manager decides, and we will text you.');
+  // 5.12.174 (Mozz feedback, 30 Nov 2026): where a manager approves, several people can ask for one open
+  // shift and the manager picks who gets it. Asking puts you on its list; you can withdraw.
+  const claimWords = (r) => (r.outcome === 'assigned' ? 'It is yours. It is on your shifts now.'
+    : r.place ? 'Asked. You are on the list. A manager picks who gets it, and we will text you.' : 'Asked. A manager decides, and we will text you.');
   const when = (x) => `${dayText(x.date, locale)} · ${timeText(x.start, locale)} to ${timeText(x.finish, locale)}`;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 6 }}>
@@ -113,7 +116,7 @@ export function SwapsSection({ swaps, locale, call, onChanged }) {
       <div className="sv-glass" style={glass}>
         <div style={{ fontSize: 13.5, fontWeight: 800, marginBottom: 4 }}>Open shifts</div>
         <div style={{ fontSize: 11.5, color: 'var(--t4)', marginBottom: swaps.open.length ? 8 : 0 }}>
-          {swaps.open.length ? (instant ? 'Claim one and it is yours straight away. The first claim wins.' : 'Claim one and a manager approves it. The first claim wins.') : openShiftsEmptyWords(swaps.hidden)}
+          {swaps.open.length ? (instant ? 'Claim one and it is yours straight away. The first claim wins.' : 'Ask for one and a manager picks who gets it. Everyone who asks is on the list.') : openShiftsEmptyWords(swaps.hidden)}
         </div>
         {swaps.open.map(o => (
           <div key={o.shiftId} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 0', borderTop: '1px solid var(--bdr)' }}>
@@ -121,10 +124,17 @@ export function SwapsSection({ swaps, locale, call, onChanged }) {
               <div style={{ fontSize: 13.5, fontWeight: 700 }}>{when(o)}</div>
               <div style={{ fontSize: 11.5, color: 'var(--t3)' }}>{[o.role, o.section, o.kind === 'drop' ? `${o.fromName} cannot do it` : null, o.note].filter(Boolean).join(' · ')}</div>
               {o.why && <div style={{ fontSize: 11.5, color: 'var(--amber)', marginTop: 2 }}>{o.why}</div>}
+              {o.asked && <div style={{ fontSize: 11.5, color: 'var(--amber)', fontWeight: 700, marginTop: 2 }}>You asked. Waiting for the manager.</div>}
             </div>
-            <button disabled={!!busy || !!o.why} onClick={() => act(`c-${o.shiftId}`, { action: 'shift_claim', shift_id: o.shiftId }, claimWords)} style={{ ...solid, opacity: busy || o.why ? 0.5 : 1 }}>
-              {busy === `c-${o.shiftId}` ? '…' : 'Claim'}
-            </button>
+            {o.asked ? (
+              <button disabled={!!busy} onClick={() => act(`x-${o.requestId}`, { action: 'swap_cancel', request_id: o.requestId }, () => 'Withdrawn. You are off the list for that shift.')} style={{ ...small, color: 'var(--t2)' }}>
+                {busy === `x-${o.requestId}` ? '…' : 'Withdraw'}
+              </button>
+            ) : (
+              <button disabled={!!busy || !!o.why} onClick={() => act(`c-${o.shiftId}`, { action: 'shift_claim', shift_id: o.shiftId }, claimWords)} style={{ ...solid, opacity: busy || o.why ? 0.5 : 1 }}>
+                {busy === `c-${o.shiftId}` ? '…' : instant || o.kind !== 'open' ? 'Claim' : 'Ask for this shift'}
+              </button>
+            )}
           </div>
         ))}
       </div>
@@ -140,7 +150,7 @@ export function SwapsSection({ swaps, locale, call, onChanged }) {
                   <div style={{ fontWeight: 700 }}>{when(m)}</div>
                   <div style={{ color: 'var(--t3)' }}>
                     {m.side === 'giving' ? (m.kind === 'offer' ? `Offered to ${m.otherName || 'a colleague'}` : m.otherName ? `${m.otherName} is taking it` : 'Up for grabs') : (m.kind === 'claim' ? 'You claimed it' : `From ${m.otherName || 'a colleague'}`)}
-                    {' · '}<b style={{ color: STATUS_TONE[m.status] || 'var(--t3)' }}>{STATUS_WORDS[m.status] || m.status}</b>
+                    {' · '}<b style={{ color: STATUS_TONE[m.status] || 'var(--t3)' }}>{m.decidedHow === 'picked_other' ? 'Someone else got it' : (STATUS_WORDS[m.status] || m.status)}</b>
                   </div>
                 </div>
                 {canCancel && (

@@ -12,6 +12,8 @@ import { localeString, hhmmText } from '../../../supabase/functions/_shared/venu
 import { Header, Stat, SectionTitle, mono } from './ui';
 import { Icon } from '../../components/ServOSIcons';
 import { useLayout } from './useLayout';
+// 5.12.174 (Mozz feedback, 30 Nov 2026): several people can ask for one open shift; pick one.
+import { placeWords, cheapestApplicant } from '../../../supabase/functions/_shared/openShiftApplicants.js';
 import { cols } from './layout';
 
 const hm = (mins) => `${Math.floor(mins / 60)}h${String(mins % 60).padStart(2, '0')}m`;
@@ -86,6 +88,15 @@ export default function ManagerTeam({ ctx }) {
   const pendingTo = (team?.pendingTimeOff || []).filter((l) => !done[l.id]);
   // v5.11.101: shift claims and swaps waiting for a manager (venue setting: need manager approval).
   const pendingSw = (team?.pendingSwaps || []).filter((w) => !done[w.id]);
+  // 5.12.174: asks on an open shift (the server sends their place) are grouped by shift, in the order
+  // asked, with each one's pay rate and the shift's cost. The rest stay one card each, as before.
+  const askGroups = [];
+  { const at = {}; for (const w of pendingSw) {
+    if (w.kind !== 'claim' || !w.place || !w.shiftId) continue;
+    if (!at[w.shiftId]) { at[w.shiftId] = { shiftId: w.shiftId, date: w.date, start: w.start, finish: w.finish, role: w.role, list: [] }; askGroups.push(at[w.shiftId]); }
+    at[w.shiftId].list.push(w);
+  } for (const g of askGroups) g.list.sort((a, b) => a.place - b.place); }
+  const singleSw = pendingSw.filter((w) => !(w.kind === 'claim' && w.place && w.shiftId));
   const pendingCount = pendingTs.length + pendingTo.length + pendingSw.length;
 
   // A rejected PIN re-locks the section (the cached PIN was wrong / the person isn't allowed).
@@ -128,6 +139,13 @@ export default function ManagerTeam({ ctx }) {
     const r = await managerApprove(loc, pin, 'swap.decide', id, { decision });
     setActing(null);
     if (onResult(r)) { setDone((d) => ({ ...d, [id]: true })); refreshSnap?.(); }
+  };
+  // 5.12.174: picking one person for an open shift declines the others on the server; they leave the list.
+  const pickSw = async (group, id) => {
+    setActing(`sw-${id}-approved`); setActErr('');
+    const r = await managerApprove(loc, pin, 'swap.decide', id, { decision: 'approved' });
+    setActing(null);
+    if (onResult(r)) { setDone((d) => ({ ...d, ...Object.fromEntries(group.list.map((w) => [w.id, true])) })); refreshSnap?.(); }
   };
   const decideTo = async (id, decision) => {
     setActing(`to-${id}-${decision}`); setActErr('');
@@ -274,7 +292,47 @@ export default function ManagerTeam({ ctx }) {
                     );
                   })}
 
-              {pendingSw.map((w) => {
+              {askGroups.map((g) => {
+                const cheapest = cheapestApplicant(g.list);
+                const anyBusy = g.list.some((w) => acting === `sw-${w.id}-approved` || acting === `sw-${w.id}-declined`);
+                return (
+                  <div key={g.shiftId} className="sv-glass" style={{ padding: '12px 14px', borderRadius: 14, marginBottom: 8 }}>
+                    <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+                      <Icon name="team" size={15} style={{ color: 'var(--uv, var(--acc))' }} />
+                      <span style={{ fontSize: 14, fontWeight: 700 }}>Open shift</span>
+                      <span style={{ fontSize: 11, color: 'var(--t3)' }}>{g.list.length} {g.list.length === 1 ? 'person has' : 'people have'} asked</span>
+                    </div>
+                    <div style={{ fontSize: 11, color: 'var(--t3)', marginTop: 2, ...mono }}>
+                      {dayLbl(g.date, tz, cur)} · {hhmmText(g.start, cur)} to {hhmmText(g.finish, cur)}{g.role ? ` · ${g.role}` : ''}
+                    </div>
+                    {g.list.map((w) => (
+                      <div key={w.id} style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--bdr)' }}>
+                        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
+                          <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--t3)', ...mono }}>{placeWords(w.place)}</span>
+                          <span style={{ fontSize: 14, fontWeight: 700 }}>{w.toName}</span>
+                          {w.id === cheapest && <span style={{ fontSize: 10.5, fontWeight: 800, color: 'var(--grn)' }}>Lowest cost</span>}
+                        </div>
+                        <div style={{ fontSize: 11.5, color: 'var(--t3)', marginTop: 2, ...mono }}>
+                          Asked {w.claimedAt ? `${dateLbl(Date.parse(w.claimedAt), tz, cur)} ${timeLbl(Date.parse(w.claimedAt), tz, cur)}` : ''}
+                          {' · '}{w.rate != null ? `${money(w.rate, snap.money?.currency)}/h` : 'Rate not set'}
+                          {w.cost != null ? <> · shift <b style={{ color: 'var(--t1)' }}>{money(w.cost, snap.money?.currency)}</b></> : null}
+                        </div>
+                        <div style={{ display: 'flex', gap: 8, marginTop: 8, ...L.s.decideRow }}>
+                          <button onClick={() => decideSw(w.id, 'declined')} disabled={anyBusy} className="sv-glass"
+                            style={{ flex: 1, padding: '9px', borderRadius: 12, border: '1px solid var(--bdr)', cursor: 'pointer', color: 'var(--t2)', fontWeight: 700, fontSize: 12.5, fontFamily: 'inherit', ...L.s.decideBtn }}>
+                            {acting === `sw-${w.id}-declined` ? '…' : 'Decline'}
+                          </button>
+                          <button onClick={() => pickSw(g, w.id)} disabled={anyBusy} className="sv-glass"
+                            style={{ flex: 1, padding: '9px', borderRadius: 12, border: '1px solid var(--grn-b)', cursor: 'pointer', color: 'var(--grn)', fontWeight: 800, fontSize: 12.5, fontFamily: 'inherit', ...L.s.decideBtn }}>
+                            {acting === `sw-${w.id}-approved` ? '…' : 'Pick'}
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })}
+              {singleSw.map((w) => {
                 const busyOk = acting === `sw-${w.id}-approved`, busyNo = acting === `sw-${w.id}-declined`;
                 return (
                   <div key={w.id} className="sv-glass" style={{ padding: '12px 14px', borderRadius: 14, marginBottom: 8 }}>

@@ -597,11 +597,26 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
     } finally { setSaving(false); }
   }
 
+  // 5.12.174 (Mozz feedback, 30 Nov 2026): what each person who asked for an open shift would cost on
+  // it, by the rota's own rule (their rate on the shift's date, the shift's position, pay premiums).
+  const priceOf = (staffId, sh) => {
+    const s = staffById[staffId];
+    if (!s || !sh) return null;
+    const role = roles.map[sh.roleKey || s.role];
+    const { rate, source } = resolveRateOn(s, role, sh.date, rateChanges);
+    const hours = Math.max(0, hoursOf(sh.start, sh.finish) - (Number(sh.breakMins) || 0) / 60);
+    const shiftLike = { date: sh.date, start: sh.start, finish: sh.finish, breakMins: sh.breakMins };
+    return { rate: Number(rate) || 0, cost: Math.round((hours * (Number(rate) || 0) + premiumOn(shiftLike, rate, source, role)) * 100) / 100 };
+  };
+
   async function decide(req, decision) {
     setDeciding(req.id);
     try {
-      await wf.decideSwap(ctx.locationId, req.id, decision);
-      showToast(decision === 'approved' ? 'Approved. The rota is updated and both people are texted' : 'Declined. Nothing changed on the rota', 'success');
+      const res = await wf.decideSwap(ctx.locationId, req.id, decision);
+      const others = Number(res?.notPicked) || 0;
+      showToast(decision !== 'approved' ? 'Declined. Nothing changed on the rota'
+        : others ? `Picked. ${staffById[req.toStaffId]?.name || 'Your pick'} is on the shift. ${others === 1 ? 'The other person was' : `The other ${others} people were`} told they did not get it`
+        : 'Approved. The rota is updated and both people are texted', 'success');
     } catch (e) {
       showToast(e.message || 'Could not save that decision', 'error');
     } finally {
@@ -1206,7 +1221,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
         <OpenShiftsCard openShifts={openShifts} requests={swaps} shiftsById={shiftsById} staffById={staffById} roles={roles}
           mode={swapMode(settings?.settings)} deciding={deciding}
           onAdd={() => setOpenEditing({ day: wk.days.find(d => d.isToday) || wk.days[0], shift: null })}
-          onEdit={(sh) => setOpenEditing({ shift: sh, day: null })} onDecide={decide} />
+          onEdit={(sh) => setOpenEditing({ shift: sh, day: null })} onDecide={decide} priceOf={priceOf} venueTz={venueTz} />
         {AiReport}
         {secs.length === 0 && !unassignedCount
           ? <EmptyState icon="floor" title="No sections yet" body="Create sections (Bar, Floor, Kitchen…) in Settings to track coverage per area. Then assign each shift to a section and we'll flag any day that's understaffed." />
@@ -1310,7 +1325,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
         <OpenShiftsCard openShifts={openShifts} requests={swaps} shiftsById={shiftsById} staffById={staffById} roles={roles}
           mode={swapMode(settings?.settings)} deciding={deciding}
           onAdd={() => setOpenEditing({ day: wk.days.find(d => d.isToday) || wk.days[0], shift: null })}
-          onEdit={(sh) => setOpenEditing({ shift: sh, day: null })} onDecide={decide} />
+          onEdit={(sh) => setOpenEditing({ shift: sh, day: null })} onDecide={decide} priceOf={priceOf} venueTz={venueTz} />
         {AiReport}
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 760 }}>

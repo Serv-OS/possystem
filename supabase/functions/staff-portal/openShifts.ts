@@ -21,6 +21,8 @@ import { availabilityChangesFrom, changesFromWords, availabilityInEffect, pendin
 // 5.12.91 (HR feedback batch 2): Part of the day with the site's own options, and patterns for future weeks.
 import { partDayOptions, cleanPerDay, weekChoices, weekProblem, upcomingPatterns } from '../_shared/availabilityChoices.js';
 import { workweekStartDow } from '../_shared/venueDates.js';
+// 5.12.174 (Mozz feedback, 30 Nov 2026): several people can ask for one open shift; a manager picks.
+import { placeWords } from '../_shared/openShiftApplicants.js';
 
 type Admin = any;
 type Venue = { id: string; name: string; currency: string; timezone: string; country: string; todayIso: string; nowMin: number };
@@ -55,7 +57,8 @@ const mapShift = (s: any) => s && ({
   start: hm(s.start_time), finish: hm(s.finish_time), breakMins: s.break_mins || 0, status: s.status,
   section: s.section || null, computedHours: s.computed_hours != null ? Number(s.computed_hours) : null,
 });
-const mapReq = (r: any) => r && ({ id: r.id, shiftId: r.shift_id, kind: r.kind, status: r.status, fromStaffId: r.from_staff_id, toStaffId: r.to_staff_id, note: r.note || null });
+const mapReq = (r: any) => r && ({ id: r.id, shiftId: r.shift_id, kind: r.kind, status: r.status, fromStaffId: r.from_staff_id, toStaffId: r.to_staff_id, note: r.note || null,
+  claimedAt: r.claimed_at || null, createdAt: r.created_at || null });
 const mapStaff = (s: any) => ({ id: s.id, name: s.name, roleKey: s.role_key, status: s.status, locationId: s.location_id, mobile: s.mobile || null,
   bank_account_masked: s.bank_account_masked || null, pos_user_id: s.pos_user_id || null });
 const SHIFT_COLS = 'id, location_id, staff_id, role_key, shift_date, start_time, finish_time, break_mins, status, section, computed_hours';
@@ -68,7 +71,7 @@ export async function swapsSnapshot(admin: Admin, staff: any, v: Venue) {
   const horizon = addDays(v.todayIso, 21);
   const since = new Date(Date.now() - 14 * 86400000).toISOString();
   const [{ data: live }, { data: mineRows }, { data: openRows }, { data: myShifts }, { data: team }, { data: roles }, { data: vs }, { data: av }, { data: leave }, { data: onb }] = await Promise.all([
-    admin.from('wf_swap_requests').select('id, shift_id, kind, status, from_staff_id, to_staff_id, note, created_at').eq('location_id', loc).in('status', ['open', 'pending']).limit(500),
+    admin.from('wf_swap_requests').select('id, shift_id, kind, status, from_staff_id, to_staff_id, note, claimed_at, created_at').eq('location_id', loc).in('status', ['open', 'pending']).limit(500),
     admin.from('wf_swap_requests').select('id, shift_id, kind, status, from_staff_id, to_staff_id, note, decided_how, decided_at, created_at, updated_at, shift_snapshot')
       .eq('location_id', loc).or(`from_staff_id.eq.${staff.id},to_staff_id.eq.${staff.id}`).gte('updated_at', since).order('updated_at', { ascending: false }).limit(40),
     admin.from('wf_shifts').select(SHIFT_COLS).eq('location_id', loc).is('staff_id', null).eq('status', 'published')
@@ -85,8 +88,23 @@ export async function swapsSnapshot(admin: Admin, staff: any, v: Venue) {
   // Onboarding not finished: the rota will not schedule them, so nothing is claimable (the same rule).
   const onboardingOpen = openOnboardingSteps(onb?.[0] ?? null, staff, regionPack({ currency: v.currency }).bankDetails);
   const liveReqs = (live ?? []).map(mapReq);
+  const settings = vs?.settings ?? {};
+  const mode = swapMode(settings);
+  // 5.12.174 (20261227a): where a manager approves, an open shift keeps a list of everyone who asked,
+  // so another person's ask never blocks mine (the judge is given no request for an open shift). My
+  // own waiting ask shows on the shift as "Waiting for the manager", with Withdraw. With the venue
+  // setting 'instant' a waiting ask still means "taken" (first come, first served, as before).
+  const myAsk: Record<string, any> = {};
   const reqByShift: Record<string, any> = {};
-  for (const r of liveReqs) if (r.shiftId) reqByShift[r.shiftId] = r;
+  for (const r of liveReqs) {
+    if (!r.shiftId) continue;
+    if (r.kind === 'claim') {
+      if (r.status === 'pending' && r.toStaffId === staff.id) myAsk[r.shiftId] = r;
+      if (mode === 'manager') continue;
+      if (reqByShift[r.shiftId]) continue;
+    }
+    reqByShift[r.shiftId] = r;
+  }
   // Shifts someone has put up (dropped or offered), at this venue.
   const upIds = liveReqs.filter((r: any) => r.shiftId && (r.kind === 'drop' || r.kind === 'offer')).map((r: any) => r.shiftId);
   const mineShiftIds = (mineRows ?? []).map((r: any) => r.shift_id).filter(Boolean);
@@ -100,7 +118,6 @@ export async function swapsSnapshot(admin: Admin, staff: any, v: Venue) {
   for (const t of team ?? []) nameOf[t.id] = t.name;
   const roleLabel: Record<string, string> = {};
   for (const r of roles ?? []) roleLabel[r.key] = r.label || r.key;
-  const settings = vs?.settings ?? {};
   const me = { id: staff.id, locationId: loc, status: staff.status, roleKey: staff.role_key };
   // 5.12.38: their shifts at every site they work at, so the list says what the claim will say
   // (_wf_claim_problem counts every linked site since 20261112a).
@@ -118,6 +135,8 @@ export async function swapsSnapshot(admin: Admin, staff: any, v: Venue) {
     date: sh.date, start: sh.start, finish: sh.finish, breakMins: sh.breakMins, section: sh.section,
     role: roleLabel[sh.roleKey] || sh.roleKey || null, fromName: rq?.fromStaffId ? (nameOf[rq.fromStaffId] || 'A colleague') : null,
     note: rq?.note || null, why: why ? why.text : null, whyCode: why ? why.code : null,
+    // 5.12.174: I asked for this open shift and wait for the manager to pick (Withdraw closes my ask).
+    asked: false,
   });
 
   const open: any[] = [], offers: any[] = [];
@@ -131,6 +150,8 @@ export async function swapsSnapshot(admin: Admin, staff: any, v: Venue) {
     if (sh.date < v.todayIso || sh.date > horizon) continue;
     const rq = reqByShift[sh.id] || null;
     if (sh.staffId && !(rq && (rq.kind === 'drop' || rq.kind === 'offer'))) continue;
+    const myOwn = !sh.staffId ? myAsk[sh.id] : null;
+    if (myOwn) { open.push({ ...card(sh, null, null), requestId: myOwn.id, asked: true }); continue; }
     const why = judge(sh, rq);
     if (why && HIDDEN.has(why.code)) {
       if (!sh.staffId && !rq) hiddenOpen.push({ code: why.code, role: roleLabel[sh.roleKey] || sh.roleKey || '' });
@@ -141,7 +162,8 @@ export async function swapsSnapshot(admin: Admin, staff: any, v: Venue) {
   const byWhen = (a: any, b: any) => (a.date + a.start).localeCompare(b.date + b.start);
   open.sort(byWhen); offers.sort(byWhen);
 
-  const mine = (mineRows ?? []).filter((r: any) => !(r.kind === 'offer' && r.status === 'open' && r.to_staff_id === staff.id)).map((r: any) => {
+  const askedIds = new Set(open.filter((o: any) => o.asked).map((o: any) => o.requestId));
+  const mine = (mineRows ?? []).filter((r: any) => !(r.kind === 'offer' && r.status === 'open' && r.to_staff_id === staff.id) && !askedIds.has(r.id)).map((r: any) => {
     const sh = shiftById[r.shift_id];
     const snap = r.shift_snapshot || {};
     const giving = r.from_staff_id === staff.id;
@@ -155,7 +177,7 @@ export async function swapsSnapshot(admin: Admin, staff: any, v: Venue) {
 
   return {
     swaps: {
-      mode: swapMode(settings),
+      mode,
       open, offers, mine,
       hidden: countHidden(hiddenOpen),
       colleagues: (team ?? []).filter((t: any) => t.id !== staff.id).map((t: any) => ({ id: t.id, name: t.name, roleKey: t.role_key })),
@@ -325,17 +347,19 @@ export async function handleSwapAction(admin: Admin, staff: any, action: string,
       if (owner) await notifyStaff(v, [owner], textTaken(v.name, staff.name, sh, v.country), { ref: r.request_id });
     }
     if (sh && r.outcome === 'pending') {
+      // 5.12.174: on an open shift the answer says where they are on its list (1st, 2nd ...).
+      const place = Number(r.place) || 0;
       try {
         await admin.from('activity_events').insert({
           location_id: staff.location_id, kind: 'staff', severity: 'info',
-          title: `${staff.name} asked for the shift ${shiftWords(sh, v.country)}`,
-          body: 'Approve or decline it in Back Office (Workforce, Rota) or the Manager app (Team).',
+          title: `${staff.name} asked for the shift ${shiftWords(sh, v.country)}${place > 1 ? ` (${placeWords(place)} to ask)` : ''}`,
+          body: place ? 'Pick who gets it in Back Office (Workforce, Rota) or the Manager app (Team).' : 'Approve or decline it in Back Office (Workforce, Rota) or the Manager app (Team).',
           ref_type: 'wf_swap_requests', ref_id: String(r.request_id), actor_name: `${staff.name} (staff app)`,
         });
       } catch { /* best effort */ }
       await notifyStaff(v, [staff], textAsked(v.name, sh, v.country), { ref: r.request_id });
     }
-    return { status: 200, body: { ok: true, outcome: r.outcome } };
+    return { status: 200, body: { ok: true, outcome: r.outcome, ...(r.place ? { place: Number(r.place) } : {}) } };
   }
 
   if (action === 'shift_drop') {
