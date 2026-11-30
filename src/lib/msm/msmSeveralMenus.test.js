@@ -481,3 +481,18 @@ test('5.12.161: a publish puts a category the group took over from a site on exa
   const again = planSite({ ...args, healMenus: true, venue: { ...v[A], links: v[A].links.filter((l) => !(l.menu_id === made && l.category_id === vCat(A))) } });
   assert.ok(!again.lines.some((l) => l.table === 'links' && l.id === vCat(A)));
 });
+
+test('5.12.163: a category coming off Catering while it stays on Main does not block the publish', () => {
+  // Sandy, 30 Nov 2026: Other Eats came off Catering (5.12.161 heal) and the publish was refused:
+  // "A category taken off the menu still holds 2 products on sale". It stays on Main, so nothing
+  // is taken off sale. A category left on no menu at all still blocks.
+  const { v, central, cat, vCat } = setup();
+  const made = extraVenueMenuId(CATER, A);
+  v[A].menus.push({ id: made, location_id: A, name: 'Catering', is_default: false, is_active: true, sort_order: 5 });
+  v[A].links.push({ menu_id: made, category_id: vCat(A), sort_order: 1 });
+  central.menu.extra_menus = [{ id: CATER, name: 'Catering' }];
+  const off = [{ ...keysChange(cat, null), before: { menu_keys: ['main', CATER] } }];
+  const p = planSite({ central: applyChanges(central, off).central, touched: touchedFromChanges(off), locationId: A, orgId: ORG, venue: v[A] });
+  assert.ok(p.lines.some((l) => l.table === 'links' && l.column === '(off menu)' && l.id === vCat(A)), 'it does come off Catering');
+  assert.ok(!checkSite(p).blocking.some((b) => b.code === 'category_removed_with_products'), JSON.stringify(checkSite(p).blocking));
+});
