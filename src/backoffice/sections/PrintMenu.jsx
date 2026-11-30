@@ -12,11 +12,11 @@ import { supabase, isMock, platformSupabase, getActiveLocationSync } from '../..
 import { reportSave } from '../../lib/saveHealth';
 import { fetchMenuCategories, fetchMenuItems } from '../../lib/db';
 import { DEFAULT_PRINT_CONFIG, PRINT_FONTS, PAPER } from '../../lib/printMenu';
-import { buildMenuPdf } from '../../lib/printMenuPdf';
+import { buildMenuPdf, expandSubCategories } from '../../lib/printMenuPdf';
+import { boardItemsByCategory } from '../../lib/menuBoardSections';
 // v5.11.93 (multi site stock Drop 2): the stock facts laid over the products (allergens the recipe at
 // this site adds, kcal); the Calories toggle starts from the venue's Show calories setting.
 import { withFacts, showCalories as venueShowsCalories } from '../../lib/menuStockFacts';
-import { compareMenuItems } from '../../lib/menuItemOrder';
 import { Icon } from '../../components/ServOSIcons';
 
 const CUR = { gbp: '£', usd: '$', eur: '€', aud: '$', cad: '$', nzd: '$' };
@@ -102,8 +102,10 @@ export default function PrintMenu() {
       ]);
       // menu_categories stores the display name in `label` (not `name`); normalise so
       // the checklist AND the printed headers both read `name`.
+      // 5.12.156: sub categories are kept too. The picker lists the top ones; each prints with
+      // its sub categories under it (lib/printMenuPdf expandSubCategories).
       setCats((c?.data || [])
-        .filter(x => !x.parent_id && !x.is_special)
+        .filter(x => !x.is_special)
         .map(x => ({ ...x, name: x.label ?? x.name ?? 'Category' }))
         .sort((a, z) => (a.sort_order || 0) - (z.sort_order || 0)));
       // v5.11.93: the stock facts ride the products (never fewer allergens than typed).
@@ -179,38 +181,30 @@ export default function PrintMenu() {
   const set = (patch) => setCfg(c => ({ ...c, ...patch }));
   const setNote = (key, patch) => setCfg(c => ({ ...c, [key]: { ...c[key], ...patch } }));
 
-  const itemsByCat = useMemo(() => {
-    const vis = items.filter(it => !it.archived && !(it.visibility && it.visibility.kiosk === false));
-    const byId = Object.fromEntries(vis.map(i => [i.id, i]));
-    const kids = {};
-    for (const it of vis) if (it.parent_id && byId[it.parent_id]) (kids[it.parent_id] ||= []).push(it);
-    for (const k in kids) kids[k].sort(compareMenuItems);   // v5.11.111: position, then creation order
-    const m = {};
-    for (const it of vis) {
-      if (it.parent_id && byId[it.parent_id]) continue;
-      for (const cid of [it.cat, ...(Array.isArray(it.cats) ? it.cats : [])].filter(Boolean)) (m[cid] ||= []).push({ ...it, _variants: kids[it.id] || [] });
-    }
-    for (const k in m) m[k].sort(compareMenuItems);
-    return m;
-  }, [items]);
+  // 5.12.156: the menu boards' rule (one rule with the POS, kiosk and online): an option only sub
+  // item (a dip choice, No ice) is never a product line, sizes nest under their item.
+  const itemsByCat = useMemo(() => boardItemsByCategory(items), [items]);
 
+  // The picker chooses and orders TOP categories; their sub categories print under them.
+  const tops = useMemo(() => cats.filter(k => !k.parent_id || !cats.some(p => p.id === k.parent_id)), [cats]);
   // Ordered category list for the picker: chosen (in order) first, then the rest.
-  const chosenIds = (cfg.categoryIds && cfg.categoryIds.length) ? cfg.categoryIds.filter(id => cats.some(k => k.id === id)) : [];
+  const chosenIds = (cfg.categoryIds && cfg.categoryIds.length) ? cfg.categoryIds.filter(id => tops.some(k => k.id === id)) : [];
   const orderedCats = [
-    ...chosenIds.map(id => cats.find(k => k.id === id)).filter(Boolean),
-    ...cats.filter(k => !chosenIds.includes(k.id)),
+    ...chosenIds.map(id => tops.find(k => k.id === id)).filter(Boolean),
+    ...tops.filter(k => !chosenIds.includes(k.id)),
   ];
   const isChosen = (id) => chosenIds.length === 0 ? true : chosenIds.includes(id);  // empty selection = all
-  const nItems = (id) => (itemsByCat[id] || []).length;
+  const nItems = (id) => expandSubCategories([cats.find(k => k.id === id)].filter(Boolean), cats)
+    .reduce((n, k) => n + (itemsByCat[k.id] || []).length, 0);
 
   const toggleCat = (id) => {
     // Start from the effective list (all when empty), then add/remove this id.
-    const base = chosenIds.length ? chosenIds : cats.map(k => k.id);
+    const base = chosenIds.length ? chosenIds : tops.map(k => k.id);
     const next = base.includes(id) ? base.filter(x => x !== id) : [...base, id];
     set({ categoryIds: next });
   };
   const moveCat = (id, dir) => {
-    const base = chosenIds.length ? [...chosenIds] : cats.map(k => k.id);
+    const base = chosenIds.length ? [...chosenIds] : tops.map(k => k.id);
     const i = base.indexOf(id); if (i < 0) return;
     const j = i + dir; if (j < 0 || j >= base.length) return;
     [base[i], base[j]] = [base[j], base[i]];

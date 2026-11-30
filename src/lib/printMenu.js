@@ -15,7 +15,7 @@
 
 // Dietary badge resolution (GF/V/VG/DF from item tags) — shared with the
 // menu board + online storefront via src/lib/dietary.js (pure, no DOM).
-import { dietaryBadges } from './dietary';
+import { dietaryBadges } from './dietary.js';
 // v5.11.93 (multi site stock Drop 2): '<n> kcal' per item and the 2,000 kcal line, where the venue
 // shows calories (the figures come from the stock recipe linked at this site).
 // 5.12.57: the browser wrapper, so a US venue prints 'Cal' and the FDA calorie line.
