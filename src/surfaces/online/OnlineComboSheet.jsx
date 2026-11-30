@@ -23,7 +23,7 @@ import AllergenChips, { allergenPaletteFromTheme, allergenChipLabels } from '../
 import {
   comboSteps, stepEntries, stepStatus, stepNeedWords, stepCountWords, stepRule, ruleWords,
   tapEntry, untapEntry, canPick, startingPicks, fixedAnswer, pickPrice, comboTotal,
-  comboMissing, pickLineName, picksOfStep, PRICING_OWN, stepPickNeeds, stepOpensOptions, stepAsIs,
+  comboMissing, pickLineName, picksOfStep, PRICING_OWN, stepPickNeeds, stepOpensOptions, stepAsIs, stepIncluded,
 } from '../../lib/combo';
 import { pickFlowSetup } from '../../lib/comboLines';
 import { customerComboContext, stepGroupIds, comboOwnStock, guestWords } from '../../lib/online/comboCart';
@@ -210,6 +210,41 @@ export default function OnlineComboSheet({
             // changed on its own), or any that still needs an answer.
             // 5.12.127: only the picks that open again (options in a step customers can change, or a size).
             const listed = mine.filter((p) => { const er = ctx.rowsById.get(p.entryId); return stepPickNeeds(step, p, ctx) || (er && (stepOpensOptions(step, er, ctx) || ctx.sizesOf(er.id).length > 0)); });
+            // 5.12.176: an included step is the package as it is: a read only list. A product whose add
+            // ons are allowed shows ">" and opens its own options; nothing can be taken off or swapped.
+            if (stepIncluded(step)) return (
+              <div key={step.id} ref={(el) => { stepRefs.current[i] = el; }} data-testid="online-combo-included" style={{ paddingTop: 18 }}>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
+                  <div style={{ fontSize: 16, fontWeight: 800, flex: 1, minWidth: 0 }}>{step.name}</div>
+                  <div style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 99, textTransform: 'uppercase', letterSpacing: '0.04em', background: `${theme.fg}10`, color: muted }}>Included</div>
+                </div>
+                <div style={{ fontSize: 13, color: muted, margin: '2px 0 10px' }}>Always in this package</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {mine.map((p) => {
+                    const row = rowOfPick(p);
+                    const er = ctx.rowsById.get(p.entryId);
+                    const needs = stepPickNeeds(step, p, ctx);
+                    const opens = !!er && (!!needs || stepOpensOptions(step, er, ctx));
+                    const price = row ? pickPrice({ step, entryId: p.entryId, mods: p.mods, ownPrice: priceFor(row) }) : { total: 0 };
+                    return (
+                      <div key={p.key} data-testid="online-combo-included-item" onClick={opens ? () => setConfiguring({ key: p.key, fresh: false }) : undefined}
+                        style={{ cursor: opens ? 'pointer' : 'default', display: 'flex', alignItems: 'flex-start', gap: 10, padding: '10px 12px', borderRadius: 10, border: `1.5px solid ${needs ? '#ef4444' : cardBdr}`, background: needs ? 'rgba(239,68,68,0.08)' : inputBg }}>
+                        <span aria-hidden="true" style={{ color: '#16a34a', fontWeight: 900, fontSize: 14, paddingTop: 1 }}>✓</span>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ fontSize: 14, fontWeight: 700 }}>{row ? (tItemName(row) || pickLineName(row, ctx.rowsById)) : ''}</div>
+                          {(p.mods || []).map((m, k) => <div key={k} style={{ fontSize: 12, color: muted }}>{m.label || m.name}{Number(m.price) > 0 ? ` +${money(m.price)}` : ''}</div>)}
+                          {p.notes && <div style={{ fontSize: 12, color: muted, fontStyle: 'italic' }}>{p.notes}</div>}
+                          {needs && <div style={{ fontSize: 12, fontWeight: 700, color: '#dc2626' }}>{needs === 'size' ? 'Choose a size' : 'Choose its options'}</div>}
+                          {opens && !needs && !(p.mods || []).length && <div style={{ fontSize: 12, color: muted }}>Tap to add extras</div>}
+                        </div>
+                        <span style={{ fontSize: 13, fontWeight: 700, color: muted, paddingTop: 1 }}>{price.total > 0 ? `+${money(price.total)}` : 'Included'}</span>
+                        {opens && <span aria-hidden="true" style={{ fontSize: 18, fontWeight: 800, color: needs ? '#dc2626' : muted, lineHeight: 1.1 }}>›</span>}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
             return (
               <div key={step.id} ref={(el) => { stepRefs.current[i] = el; }} data-testid="online-combo-step" style={{ paddingTop: 18 }}>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>

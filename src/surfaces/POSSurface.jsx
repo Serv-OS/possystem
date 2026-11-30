@@ -34,7 +34,7 @@ import InlineItemFlow from '../components/InlineItemFlow';
 // block in the order panel and moves as one.
 import ComboFlow from '../components/ComboFlow';
 import ComboOrderBlock from '../components/ComboOrderBlock';
-import { comboHasSteps, comboSteps, comboUnsellable, comboIsFixed, comboMissing, startingPicks, orderBlocks, comboLinesOf, comboLinesTotal, isComboLine, isComboPick, unitsUsed, selfPickAllergens, stepAsIs } from '../lib/combo';
+import { comboHasSteps, comboSteps, comboUnsellable, comboIsFixed, comboMissing, startingPicks, orderBlocks, comboLinesOf, comboLinesTotal, isComboLine, isComboPick, unitsUsed, selfPickAllergens, entryAsIs } from '../lib/combo';
 import { pickFlowSetup, stepForLine, comboPosContext } from '../lib/comboLines';
 import { answersWithNote } from '../lib/optionAnswers';
 import { isOptionOnlyItem, optionOnlyCategoryIds } from '../lib/menuRules';
@@ -970,7 +970,8 @@ export default function POSSurface() {
     // allow modification of a product so like the pizzas").
     const entry = line.comboEntryId ?? line.itemId;
     const comboRow = rawItems.find(r => comboHasSteps(r) && comboSteps(r).some(s => s.id === line.comboStepId && s.products.some(p => p.itemId === entry)));
-    if (comboRow && stepAsIs(comboSteps(comboRow).find(s => s.id === line.comboStepId))) return false;
+    // 5.12.176: an included item opens only when its add ons are allowed.
+    if (comboRow && entryAsIs(comboSteps(comboRow).find(s => s.id === line.comboStepId), entry)) return false;
     return !!row && !!comboOptionCtx && comboOptionCtx.hasOptions(row);
   };
   const openPickOptions = (line) => {
