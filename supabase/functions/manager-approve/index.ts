@@ -68,7 +68,7 @@ import * as stockPhone from '../_shared/stockPhone.js';
 // v5.11.96: the one purchase order email (po-send, po-cutoff-run and here).
 import { sendPurchaseOrder } from '../_shared/poSend.ts';
 // v5.11.101: open shifts and swaps. The rules' words and texts, and the one way staff are told.
-import { problemText, textYours, textTaken, textDeclined, textStillUp, textShiftRemoved } from '../_shared/openShiftRules.js';
+import { problemText, textYours, textTaken, textDeclined, textStillUp, textShiftRemoved, textNotPicked } from '../_shared/openShiftRules.js';
 import { regionPack } from '../_shared/regionPack.js';
 import { sheetPay, anyPremium } from '../_shared/payPremiums.js';
 import { notifyStaff } from '../_shared/staffNotify.ts';
@@ -368,12 +368,15 @@ Deno.serve(async (req) => {
         sb.from('locations').select('id, name, currency, org_id').eq('id', loc).maybeSingle(),
         r.shift_id ? sb.from('wf_shifts').select('shift_date, start_time, finish_time').eq('id', r.shift_id).maybeSingle() : Promise.resolve({ data: null }),
       ]);
-      const ids = [r.to_staff_id, r.from_staff_id].filter(Boolean);
-      const { data: people } = ids.length ? await sb.from('wf_staff').select('id, name, mobile').in('id', ids) : { data: [] };
+      // 5.12.177 (20261227a): picking one person for an open shift declines everyone else who asked
+      // for it in the same locked step; the database names them (r.others) and each one is told here.
+      const others: any[] = Array.isArray(r.others) ? r.others.filter((o: any) => o?.to_staff_id) : [];
+      const ids = [...new Set([r.to_staff_id, r.from_staff_id, ...others.map((o: any) => o.to_staff_id)].filter(Boolean))];
+      const { data: people } = ids.length ? await sb.from('wf_staff').select('id, name, mobile, status').in('id', ids) : { data: [] };
       const who = (id: string) => (people || []).find((p: any) => p.id === id) || null;
       // The decline is recorded here even when the request goes back up (a claim on a dropped shift:
       // outcome 'reopened', the request open again with nobody on it).
-      const auditErr = await audit(loc, venue?.org_id ?? null, op, `swap.${d}`, 'wf_swap_requests', String(target_id), { status: 'pending', to_staff_id: r.to_staff_id }, { status: r.outcome === 'assigned' ? 'approved' : r.outcome === 'reopened' ? 'open' : 'declined', outcome: r.outcome, shift_id: r.shift_id, to_staff_id: r.to_staff_id, from_staff_id: r.from_staff_id, by: op.name ?? op.id });
+      const auditErr = await audit(loc, venue?.org_id ?? null, op, `swap.${d}`, 'wf_swap_requests', String(target_id), { status: 'pending', to_staff_id: r.to_staff_id }, { status: r.outcome === 'assigned' ? 'approved' : r.outcome === 'reopened' ? 'open' : 'declined', outcome: r.outcome, shift_id: r.shift_id, to_staff_id: r.to_staff_id, from_staff_id: r.from_staff_id, by: op.name ?? op.id, ...(others.length ? { not_picked: others } : {}) });
       if (venue && shRow) {
         const country = regionPack({ currency: venue.currency }).country;
         const sh = { date: shRow.shift_date, start: String(shRow.start_time).slice(0, 5), finish: String(shRow.finish_time).slice(0, 5) };
@@ -382,6 +385,8 @@ Deno.serve(async (req) => {
         if (d === 'approved') {
           if (taker) await notifyStaff(venue, [taker], textYours(venue.name, sh, country), { ref: String(target_id) });
           if (giver) await notifyStaff(venue, [giver], textTaken(venue.name, taker?.name, sh, country), { ref: String(target_id) });
+          const notPicked = others.map((o: any) => who(o.to_staff_id)).filter((p: any) => p && p.status !== 'leaver');
+          if (notPicked.length) await notifyStaff(venue, notPicked, textNotPicked(venue.name, sh, country), { ref: String(target_id) });
         } else if (r.outcome === 'reopened') {
           if (taker) await notifyStaff(venue, [taker], textDeclined(venue.name, sh, country), { ref: String(target_id) });
           if (giver) await notifyStaff(venue, [giver], textStillUp(venue.name, taker?.name, sh, country), { ref: String(target_id) });
@@ -390,7 +395,7 @@ Deno.serve(async (req) => {
         }
       }
       if (auditErr) return auditFailed(d === 'approved' ? 'The swap' : 'The decline');
-      return json({ ok: true, outcome: r.outcome });
+      return json({ ok: true, outcome: r.outcome, notPicked: others.length });
     }
 
     // ── 5.12.168 shift.removed: a manager took a shift off the rota (or one was taken off before this

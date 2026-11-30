@@ -1,5 +1,16 @@
 export const CHANGELOG = [
   {
+    v: '5.12.177',
+    date: '30 Nov 2026',
+    items: [
+      'Open shifts: where a manager approves claims, several people can now ask for the same open shift. Before, the first person to ask locked it and everyone else saw "Someone has already asked".',
+      'The staff app button says "Ask for this shift". After asking it says "You asked. Waiting for the manager", with Withdraw.',
+      'Back Office (Rota) and the Manager app (Team) list everyone who asked, in order (1st, 2nd, 3rd), with the time they asked, their pay rate and what the shift costs with them on it. The lowest cost is marked.',
+      'Pick puts that person on the shift. Everyone else who asked is told by text and app message that it went to someone else.',
+      'Venues set to "straight away" are unchanged: the first claim still gets the shift.',
+    ],
+  },
+  {
     v: '5.12.176',
     date: '30 Nov 2026',
     items: [
