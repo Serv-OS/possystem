@@ -812,6 +812,27 @@ function MenuTab() {
     setDragCatId(null); setOverCatId(null);
   },[dragCatId, menuCategories, updateCategory, markBOChange, showToast]);
 
+  // 5.12.164 (Peter, 30 Nov 2026, Sandy's Catering menu: "I am trying to drag catering packages
+  // above sourdough pizza and it just wont go"): a drag dropped in Safari can land on the list
+  // itself (end of the level) instead of the row. Up and down arrows move a category one place
+  // among the categories SHOWN on this menu, whatever the browser does with a drag.
+  const moveCatStep = useCallback((catId, dir, shown) => {
+    const cat = menuCategories.find(c=>c.id===catId);
+    if (!cat) return;
+    const at = shown.findIndex(c=>c.id===catId);
+    const next = shown[at + dir];
+    if (at < 0 || !next) return;
+    const level = cat.parentId ?? null;
+    const siblings = menuCategories.filter(c=>(c.parentId??null)===level)
+      .sort((a,b)=>((a.sortOrder||0)-(b.sortOrder||0)) || String(a.label||'').localeCompare(String(b.label||'')));
+    const without = siblings.filter(c=>c.id!==catId);
+    let ti = without.findIndex(c=>c.id===next.id);
+    if (dir > 0) ti += 1;
+    const reordered = [...without.slice(0,ti), cat, ...without.slice(ti)];
+    reordered.forEach((c,i)=>{ if((c.sortOrder??-1)!==i) updateCategory(c.id,{sortOrder:i}); });
+    markBOChange();
+  },[menuCategories, updateCategory, markBOChange]);
+
   // ── Item drag: reorder in grid ────────────────────────────────────────────
   const onItemDrop = useCallback((e, targetId)=>{
     e.preventDefault();
@@ -1199,9 +1220,11 @@ function MenuTab() {
                   <CatGlyph cat={cat} size={20}/>
                   <span title={cat.label} style={{ fontSize:13.5, fontWeight:active?700:600, color:active?color:(count===0?'var(--t3)':'var(--t1)'), flex:1, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', minWidth:0 }}>{cat.label}</span>
                   {/* Fixed-width zone: count cross-fades out as actions fade in */}
-                  <span style={{ position:'relative', width:70, height:20, flexShrink:0 }}>
+                  <span style={{ position:'relative', width:118, height:20, flexShrink:0 }}>
                     <span className="mm-count" style={{ position:'absolute', right:2, top:'50%', transform:'translateY(-50%)', fontSize:11.5, fontVariantNumeric:'tabular-nums', color:count===0?'var(--t4)':'var(--t3)' }}>{count}</span>
                     <span className="mm-acts" style={{ position:'absolute', right:0, top:'50%', transform:'translateY(-50%)', display:'flex', gap:4 }}>
+                      <button data-testid="category-up" onClick={e=>{e.stopPropagation();moveCatStep(cat.id,-1,visibleRoots);}} title="Move up" aria-label={`Move ${cat.label} up`} style={{ width:20,height:20,borderRadius:5,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',cursor:'pointer',fontSize:10,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>▲</button>
+                      <button data-testid="category-down" onClick={e=>{e.stopPropagation();moveCatStep(cat.id,1,visibleRoots);}} title="Move down" aria-label={`Move ${cat.label} down`} style={{ width:20,height:20,borderRadius:5,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',cursor:'pointer',fontSize:10,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>▼</button>
                       <button onClick={e=>{e.stopPropagation();setEditingCat(cat);}} title={CATEGORY_PHOTO_COPY.editCategory} aria-label={CATEGORY_PHOTO_COPY.editCategory} style={{ width:20,height:20,borderRadius:5,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',cursor:'pointer',fontSize:11,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>✎</button>
                       <button onClick={e=>{e.stopPropagation();setMovingCatId(cat.id);}} title="Move / nest this category" style={{ width:20,height:20,borderRadius:5,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',cursor:'pointer',fontSize:11,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>↕</button>
                       {msmCategoryDeleteWords(cat.id) ? <span data-testid="category-managed-lock" title={msmCategoryDeleteWords(cat.id)} style={{ height:20,padding:'0 5px',borderRadius:5,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',fontSize:9.5,fontWeight:700,display:'flex',alignItems:'center',cursor:'help' }}>Managed</span> : <button className="mm-del" onClick={e=>{e.stopPropagation();const why=siteCategoryDeleteWords(cat.id,menuCategories,menuItems);if(why){showToast(why,'error');return;}if(confirm(`Delete "${cat.label}"? It is empty, so nothing else changes.`)){removeCategory(cat.id);if(selCatId===cat.id)setSelCatId(null);markBOChange();}}} title="Delete category" style={{ width:20,height:20,borderRadius:5,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',cursor:'pointer',fontSize:12,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>×</button>}
