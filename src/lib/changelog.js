@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    v: '5.12.156',
+    date: '30 Nov 2026',
+    items: [
+      'Print menu: products in sub categories now print. Before, only products placed straight in a top category printed, so a menu built with sub categories came out almost empty. Each top category prints with its sub categories under it, under smaller headings, and the count beside each category includes them.',
+      'Print menu: an option that is not sold on its own (a dip choice, No ice) is no longer printed as a product, the same rule as the POS, kiosk and menu boards.',
+      'Print menu: emoji in a product name (a chilli) are left off the printed menu, where they printed as junk letters.',
+    ],
+  },
+  {
     v: '5.12.155',
     date: '30 Nov 2026',
     items: [
