@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    v: '5.12.160',
+    date: '30 Nov 2026',
+    items: [
+      'Menu: a product\'s Tax tab at a site that charges through tax profiles only (no old style rates, like every Mozz site) said "This venue has no tax rates yet" and showed nothing. It now shows what the product charges and its tax profile.',
+      'Tax: the note on Tax profiles no longer says profiles are for setup only. They are what the POS, kiosk and online ordering charge.',
+    ],
+  },
+  {
     v: '5.12.159',
     date: '30 Nov 2026',
     items: [
