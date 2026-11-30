@@ -1,5 +1,18 @@
 export const CHANGELOG = [
   {
+    v: '5.12.150',
+    date: '29 Nov 2026',
+    items: [
+      'Payroll to Xero (UK), first version. Workforce, Payroll has a new card under the payroll table: Send hours to Xero Payroll.',
+      'Connect Xero Payroll asks Xero for payroll permission on its own, so the ordinary Xero connection for sales and bills is never affected. Xero must first give ServOS partner permission for UK payroll (Xero\'s rule); until then Xero refuses and the card says so.',
+      'Choose the Xero payroll calendar and the earnings rate the hours are paid on, then This period or Last period, then Show people and hours.',
+      'Each ServOS person is matched to their Xero employee: by National Insurance number, else by name and date of birth, one tap to accept the suggestions, or pick from the list. Matches are kept per employer.',
+      'Send to Xero Payroll sends each person\'s APPROVED hours for the period, one line per day, from every site of their employer, as an approved Xero timesheet. Pending timesheets are never sent and the card counts them. A timesheet already in Xero for the period is replaced, unless it is in a posted pay run.',
+      'You then check and post the pay run in Xero: Xero lets no app create or post a UK pay run. Tips are not sent (Xero timesheets carry hours only): they stay on the CSV for the bureau.',
+      'Not yet: making new employees in Xero from ServOS (add them in Xero first, then match).',
+    ],
+  },
+  {
     v: '5.12.149',
     date: '29 Nov 2026',
     items: [

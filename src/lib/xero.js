@@ -95,3 +95,11 @@ export const xeroReplaceDay = (locationId, date) => call('xero-sales', { action:
 // 13 Oct 2026: at a site with card fees switched on (mapping.cardFees) the answer's invoice also
 // carries `cardFees` and the Card fees line, and `notReady` names a day still waiting for a fee.
 export const xeroCheckFigures = (locationId, date) => call('xero-sales', { locationId, date, dryRun: true, model: 'sales_invoice' });
+
+// 5.12.150: Xero Payroll UK, the payroll sender (xero-payroll; rules _shared/xeroPayrollPlan.js).
+export const xeroPayrollConnect = (locationId, returnUrl) => call('xero-connect', { action: 'oauth_start', locationId, returnUrl, payroll: true });
+export const xeroPayrollStatus = (locationId) => call('xero-payroll', { action: 'status', locationId });
+export const xeroPayrollSaveSettings = (locationId, calendarId, earningsRateId) => call('xero-payroll', { action: 'save_settings', locationId, calendarId, earningsRateId });
+export const xeroPayrollPeople = (locationId, start, end) => call('xero-payroll', { action: 'people', locationId, start, end });
+export const xeroPayrollLink = (locationId, personKey, employeeId) => call('xero-payroll', { action: 'link', locationId, personKey, employeeId });
+export const xeroPayrollSend = (locationId, start, end, personKeys = null) => call('xero-payroll', { action: 'send', locationId, start, end, personKeys });

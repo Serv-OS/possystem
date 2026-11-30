@@ -30,6 +30,9 @@ import WfDashboard from './workforce/WfDashboard';
 import { PickTemplateModal, freshSteps, genToken, toHtml, signEmailHtml, normalizeCase } from './workforce/WfOnboarding';
 import WfTimesheets from './workforce/WfTimesheets';
 import WfPayroll from './workforce/WfPayroll';
+// 5.12.150: Send hours to Xero Payroll (UK), beside payroll, not inside it (its UK screen is pinned).
+import WfXeroPayrollCard from './workforce/WfXeroPayrollCard';
+import { activeCountry as wfActiveCountry } from '../../lib/regionPack';
 import WfTronc from './workforce/WfTronc';
 import WfPay from './workforce/WfPay';
 import WfLeave from './workforce/WfLeave';
@@ -357,7 +360,12 @@ export default function Workforce({ section, orgCtx }) {
           ? <WfLeavers leavers={leavers} roles={rolesMap} busyId={reinstating} onView={setViewing} onReinstate={reinstate} />
           : <WfStaff staff={staffView} roles={rolesMap} holidayHours={holidayHours} headOffice={headOfficeSwitchOn(settings)} onAdd={() => setAddOpen(true)} onView={setViewing} onEdit={setEditing} onSetPos={setPosFor} onRemove={removeStaff} />)}
       {key === 'timesheets' && <WfTimesheets {...sectionProps} />}
-      {key === 'payroll' && <WfPayroll {...sectionProps} />}
+      {key === 'payroll' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+          <WfPayroll {...sectionProps} />
+          {wfActiveCountry() === 'UK' && <WfXeroPayrollCard ctx={ctx} showToast={showToast} />}
+        </div>
+      )}
       {key === 'pay' && <WfPay {...sectionProps} />}
       {key === 'tronc' && <WfTronc {...sectionProps} />}
       {key === 'compliance' && <WfCompliance {...sectionProps} />}

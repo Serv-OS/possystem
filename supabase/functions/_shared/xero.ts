@@ -24,7 +24,13 @@ export const XERO_API = 'https://api.xero.com/api.xro/2.0';
 
 const basic = (id: string, secret: string) => 'Basic ' + btoa(`${id}:${secret}`);
 
-export function authorizeUrl(clientId: string, redirectUri: string, state: string): string {
+// 5.12.150: Xero Payroll UK (the payroll sender). Asked for ONLY by "Connect Xero Payroll", never by the
+// ordinary connect: a UK payroll scope needs partner permission from Xero, and an app without it
+// must still connect for sales and bills.
+export const XERO_PAYROLL_SCOPES = ['payroll.employees', 'payroll.timesheets', 'payroll.settings.read'];
+export const XERO_PAYROLL_API = 'https://api.xero.com/payroll.xro/2.0';
+
+export function authorizeUrl(clientId: string, redirectUri: string, state: string, scopes: string = XERO_SCOPES): string {
   // Build the query manually: URLSearchParams encodes spaces as '+', but Xero's authorize
   // endpoint does NOT treat '+' as a space in the scope param and rejects it with
   // "invalid_scope". encodeURIComponent uses %20, which Xero accepts.
@@ -32,7 +38,7 @@ export function authorizeUrl(clientId: string, redirectUri: string, state: strin
     ['response_type', 'code'],
     ['client_id', clientId],
     ['redirect_uri', redirectUri],
-    ['scope', XERO_SCOPES],
+    ['scope', scopes],
     ['state', state],
   ];
   return `${AUTHORIZE}?${params.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}`;
@@ -146,13 +152,18 @@ export async function getValidAccessToken(sb: any, locationId: string, clientId:
  * `idempotencyKey` sets Xero's Idempotency-Key header (PUT and POST): a repeat with the same
  * key returns the first answer instead of creating a second record.
  */
-export async function xeroApi(accessToken: string, tenantId: string, path: string, init: RequestInit & { idempotencyKey?: string } = {}): Promise<any> {
-  const { idempotencyKey, ...rest } = init;
+/** 5.12.150: the same call against the Xero Payroll UK API. */
+export function xeroPayrollApi(accessToken: string, tenantId: string, path: string, init: RequestInit & { idempotencyKey?: string } = {}): Promise<any> {
+  return xeroApi(accessToken, tenantId, path, { ...init, base: XERO_PAYROLL_API } as any);
+}
+
+export async function xeroApi(accessToken: string, tenantId: string, path: string, init: RequestInit & { idempotencyKey?: string; base?: string } = {}): Promise<any> {
+  const { idempotencyKey, base, ...rest } = init;
   // 30 Sep 2026: Xero allows 60 calls a minute and 5 at once per organisation, and several
   // sites can share one. A 429 waits for Xero's Retry-After (up to 30 seconds, twice), then
   // stops with a plain message. The Idempotency-Key makes the repeat of a PUT safe.
   for (let attempt = 0; ; attempt++) {
-    const res = await fetch(`${XERO_API}${path}`, {
+    const res = await fetch(`${base || XERO_API}${path}`, {
       ...rest,
       headers: {
         Authorization: `Bearer ${accessToken}`,
