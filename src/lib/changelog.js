@@ -9,6 +9,13 @@ export const CHANGELOG = [
     ],
   },
   {
+    v: '5.12.173',
+    date: '30 Nov 2026',
+    items: [
+      'Workforce: Staff, Rota, Time off and Availability have an A to Z button beside the title. Press it to list people A to Z (on the rota, A to Z within each team); press again for the order they joined. The choice is remembered on that computer.',
+    ],
+  },
+  {
     v: '5.12.172',
     date: '30 Nov 2026',
     items: [
