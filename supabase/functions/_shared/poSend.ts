@@ -148,7 +148,7 @@ export function poEmailHtml({ venue, ref, po, supplier, locRow, lines, skuBySp, 
   <div style="font-family:Arial,sans-serif;max-width:640px">
     <h2 style="margin:0 0 4px">Purchase order ${EM} ${esc(venue)}</h2>
     <p style="margin:0 0 8px;color:#555">Ref ${esc(ref)}${po.expected_date ? ` · requested delivery ${esc(w.day(po.expected_date))}` : ''}</p>
-    ${supplier.account_number ? `<p style="margin:0 0 4px;font-size:14px"><b>Account no:</b> ${esc(supplier.account_number)}</p>` : ''}
+    ${supplier.account_number ? `<p style="margin:0 0 4px;font-size:14px"><b>Account number/name:</b> ${esc(supplier.account_number)}</p>` : ''}
     <p style="margin:0 0 14px;font-size:14px"><b>Deliver to:</b> ${esc(venue)}${locRow?.address ? `, ${esc(locRow.address)}` : ''}</p>
     <table style="border-collapse:collapse;width:100%;font-size:14px">
       <thead><tr style="text-align:left;color:#555">

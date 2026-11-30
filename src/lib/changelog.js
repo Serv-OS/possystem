@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.158',
+    date: '30 Nov 2026',
+    items: [
+      'Purchase orders: the order email to a supplier now says "Account number/name", the same words as the supplier screen (some suppliers give a name, not a number).',
+    ],
+  },
+  {
     v: '5.12.157',
     date: '30 Nov 2026',
     items: [
