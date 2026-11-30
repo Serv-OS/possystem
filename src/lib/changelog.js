@@ -1,5 +1,17 @@
 export const CHANGELOG = [
   {
+    v: '5.12.151',
+    date: '29 Nov 2026',
+    items: [
+      'Payroll to QuickBooks (US), first version. Workforce, Payroll has a new card: QuickBooks payroll file.',
+      'Choose the pay period and press Build the file. ServOS works out payroll for every site of this site\'s employer and makes one line per person, hours added up across the sites: Regular Pay hours, Overtime Pay hours (Double Overtime Pay in California), Paycheck Tips and Cash Tips.',
+      'Paycheck Tips are the tips QuickBooks pays on the paycheck (card tips and the tip pool, less any handed over in cash at close). Cash Tips are taxed but not paid again: tips handed over at close plus cash tips declared at clock out.',
+      'Download the QuickBooks file and upload it in QuickBooks: Payroll, Run payroll, Add from file (QuickBooks Payroll Premium or Elite). It holds only those pay columns, named as QuickBooks names its pay types.',
+      'Download the check sheet to compare before pressing Submit: each person\'s sites, blended rate, ServOS\'s own overtime premium (federal half time on the blended rate), tip credit make up (add it in QuickBooks as an extra pay line), straight time pay and tips by job.',
+      'The file is refused while any site of the employer has pending timesheets. Untried in a real QuickBooks company: QuickBooks matches the columns itself, so check the first upload line by line.',
+    ],
+  },
+  {
     v: '5.12.150',
     date: '29 Nov 2026',
     items: [

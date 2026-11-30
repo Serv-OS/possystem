@@ -32,6 +32,8 @@ import WfTimesheets from './workforce/WfTimesheets';
 import WfPayroll from './workforce/WfPayroll';
 // 5.12.150: Send hours to Xero Payroll (UK), beside payroll, not inside it (its UK screen is pinned).
 import WfXeroPayrollCard from './workforce/WfXeroPayrollCard';
+// 5.12.151: the QuickBooks payroll file (US), one per employer.
+import WfQboPayrollFileCard from './workforce/WfQboPayrollFileCard';
 import { activeCountry as wfActiveCountry } from '../../lib/regionPack';
 import WfTronc from './workforce/WfTronc';
 import WfPay from './workforce/WfPay';
@@ -364,6 +366,7 @@ export default function Workforce({ section, orgCtx }) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
           <WfPayroll {...sectionProps} />
           {wfActiveCountry() === 'UK' && <WfXeroPayrollCard ctx={ctx} showToast={showToast} />}
+          {wfActiveCountry() === 'US' && <WfQboPayrollFileCard ctx={ctx} settings={settings} showToast={showToast} />}
         </div>
       )}
       {key === 'pay' && <WfPay {...sectionProps} />}
