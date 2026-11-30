@@ -177,8 +177,24 @@ export function switchBlockedWords(lines, orderType) {
 //   * taking a name off the list turns that switch back on at every site.
 
 /** The switches, in the app's own names (lib/channelMenu.js), and plain words for each. */
-export const SHOWN_ON_KEYS = Object.freeze(['pos', 'kiosk', 'online', 'onlineDelivery']);
-export const SHOWN_ON_WORDS = Object.freeze({ pos: 'POS', kiosk: 'Kiosk', online: 'Online', onlineDelivery: 'Delivery' });
+// 5.12.169 (Peter, 30 Nov 2026: "because we dont have a tag for catering I have to have these set to
+// online but we only want certain things to show on the catering side"): Catering is its own place.
+export const SHOWN_ON_KEYS = Object.freeze(['pos', 'kiosk', 'online', 'onlineDelivery', 'catering']);
+export const SHOWN_ON_WORDS = Object.freeze({ pos: 'POS', kiosk: 'Kiosk', online: 'Online', onlineDelivery: 'Delivery', catering: 'Catering' });
+
+/**
+ * 5.12.169: is this row shown on the catering page? Its own switch when set (visibility.catering).
+ * A row head office lists places for (visibility.notShownOn) follows that list: Catering shows
+ * unless the list names it, whatever Online says. Any other row follows Online, as before.
+ */
+export function cateringShown(item) {
+  const v = visOf(item);
+  if (!v) return true;
+  if (v.catering === false) return false;
+  if (v.catering === true) return true;
+  if (Array.isArray(v.notShownOn)) return !v.notShownOn.includes('catering');
+  return v.online !== false;
+}
 
 /** Where head office hides this row: known switches only, each once, in the app's order. */
 export function notShownOn(item) {
@@ -263,7 +279,7 @@ export function withGroupRules(visibility, from) {
 const OPTION_SCREEN = {
   pos: 'pos', till: 'pos', bar: 'pos', 'bar-tab': 'pos', mpos: 'pos', handheld: 'pos',
   kiosk: 'kiosk',
-  online: 'online', qr: 'online', catering: 'online', hubrise: 'online', delivery: 'online',
+  online: 'online', qr: 'online', catering: 'catering', hubrise: 'online', delivery: 'online',
 };
 
 /**
