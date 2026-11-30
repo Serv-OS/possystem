@@ -25,10 +25,31 @@ import { createRoot } from 'react-dom/client'
 import App from './App.jsx'
 import UpdateGuard from './components/UpdateGuard.jsx'
 
+// 5.12.172 (Peter, 30 Nov 2026: "Failed to fetch dynamically imported module .../MultiSiteMenu-...js"):
+// a page left open across a release asks for a screen file the new release replaced. The fix is a
+// fresh load, so the app does it once by itself (never twice in a minute, so a real outage still
+// shows its error instead of reloading forever).
+const STALE_CHUNK = /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i;
+function reloadOnceForNewRelease() {
+  try {
+    const last = Number(sessionStorage.getItem('servos-stale-reload') || 0);
+    if (Date.now() - last < 60_000) return false;
+    sessionStorage.setItem('servos-stale-reload', String(Date.now()));
+  } catch { /* no storage: reload anyway, once per page load */ }
+  window.location.reload();
+  return true;
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('vite:preloadError', (e) => { if (reloadOnceForNewRelease()) e.preventDefault(); });
+}
+
 class ErrorBoundary extends Component {
   constructor(props) { super(props); this.state = { error: null }; }
   static getDerivedStateFromError(error) { return { error }; }
-  componentDidCatch(error, info) { console.error('App crashed:', error, info); }
+  componentDidCatch(error, info) {
+    if (STALE_CHUNK.test(String(error?.message || error)) && reloadOnceForNewRelease()) return;
+    console.error('App crashed:', error, info);
+  }
   render() {
     if (this.state.error) {
       return (
