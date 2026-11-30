@@ -297,6 +297,8 @@ export const DETAILS_FIELDS = Object.freeze([
   Object.freeze({ key: 'min_order_value', label: 'Minimum order', kind: 'money' }),
   Object.freeze({ key: 'max_order_value', label: 'Maximum order', kind: 'money' }),
   Object.freeze({ key: 'delivery_fee', label: 'Delivery fee', kind: 'money' }),
+  // 5.12.174 (Mozz feedback): when on the day it arrives, in words ("7:00 to 10:00"), 40 letters at most
+  Object.freeze({ key: 'delivery_time', label: 'Delivery time', kind: 'text' }),
   Object.freeze({ key: 'order_method', label: 'How orders reach them', kind: 'method' }),
   Object.freeze({ key: 'accepts_price_changes', label: 'Accept price changes', kind: 'bool' }),
 ]);
@@ -310,6 +312,7 @@ export function detailsDraft(s) {
     name: str(r.name), email: str(r.email), phone: str(r.phone), contact_name: str(r.contact_name),
     payment_terms_days: str(r.payment_terms_days), notes: str(r.notes),
     min_order_value: str(r.min_order_value), max_order_value: str(r.max_order_value), delivery_fee: str(r.delivery_fee),
+    delivery_time: str(r.delivery_time),
     order_method: r.order_method === 'held' ? 'held' : 'email',
     accepts_price_changes: r.accepts_price_changes !== false,
   };
@@ -340,12 +343,15 @@ export function detailsPayload(draft) {
   if (moneyOf.min_order_value !== null && moneyOf.max_order_value !== null && moneyOf.max_order_value < moneyOf.min_order_value) {
     return { ok: false, error: 'The maximum order must be more than the minimum order.' };
   }
+  const deliveryTime = str(d.delivery_time).trim().replace(/\s+/g, ' ');
+  if (deliveryTime.length > 40) return { ok: false, error: 'Keep the delivery time short, 40 letters at most (for example 7:00 to 10:00).' };
   return {
     ok: true,
     supplier: {
       name, email: email || null, phone: str(d.phone).trim() || null, contact_name: str(d.contact_name).trim() || null,
       payment_terms_days: terms, notes: str(d.notes).trim() || null,
       min_order_value: moneyOf.min_order_value, max_order_value: moneyOf.max_order_value, delivery_fee: moneyOf.delivery_fee,
+      delivery_time: deliveryTime || null,
       order_method: d.order_method === 'held' ? 'held' : 'email',
       accepts_price_changes: d.accepts_price_changes !== false,
     },
@@ -360,6 +366,7 @@ export function companyValues(s) {
     name: str(r.name).trim(), email: text(r.email), phone: text(r.phone), contact_name: text(r.contact_name),
     payment_terms_days: num(r.payment_terms_days), notes: text(r.notes),
     min_order_value: num(r.min_order_value), max_order_value: num(r.max_order_value), delivery_fee: num(r.delivery_fee),
+    delivery_time: text(r.delivery_time),
     order_method: r.order_method === 'held' ? 'held' : 'email',
     accepts_price_changes: r.accepts_price_changes !== false,
   };
@@ -409,7 +416,7 @@ export function onTopPlan(loaded, mine, theirs, currency = null) {
 export const SUPPLIER_FIELD_WORDS = Object.freeze({
   name: 'Name', contact_name: 'Contact', phone: 'Phone', email: 'Order email', payment_terms_days: 'Payment terms (days)',
   notes: 'Comments', accepts_price_changes: 'Accept price changes', min_order_value: 'Minimum order', max_order_value: 'Maximum order',
-  delivery_fee: 'Delivery fee', order_method: 'How orders reach them', account_number: 'Account number/name', cc_emails: 'CC emails',
+  delivery_fee: 'Delivery fee', delivery_time: 'Delivery time', order_method: 'How orders reach them', account_number: 'Account number/name', cc_emails: 'CC emails',
   approval_limit: 'Approval over', can_order: 'Can order', order_rules: 'Order rules', delivery_days: 'Delivery days',
   cutoff_time: 'Cut off', archived_at: 'Archived', local_location_id: 'Local site', pack_price: 'Company price',
   price_here: 'Price here', off_here: 'On', paused: 'Paused', agreed_until: 'Agreed until', allowed_diff_pct: 'Allowed difference %',

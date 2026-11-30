@@ -163,6 +163,7 @@ function OrderPadScreen({ siteId = null } = {}) {
   const [fScale, setFScale] = useState(1); // d3 multi: forecast over the usual days
   const [recent, setRecent] = useState([]); // d3 multi: this site's recent orders, for Repeat
   const [listName, setListName] = useState(null); // d3 multi: the Save as a list box
+  const [arrives, setArrives] = useState({}); // 5.12.174: company supplier id -> its Delivery time words // d3 multi
   const [nowMs, setNowMs] = useState(() => Date.now()); // d3 multi
   useEffect(() => { if (!multi) return undefined; const t = setInterval(() => setNowMs(Date.now()), 30000); return () => clearInterval(t); }, [multi]); // d3 multi
 
@@ -192,6 +193,8 @@ function OrderPadScreen({ siteId = null } = {}) {
       setFScale(cx.error ? 1 : await padScale(loc, cx.data, cfg?.timezone)); // d3 multi
       setRecent(pos || []); // d3 multi
     }
+    // 5.12.174: each supplier's Delivery time is on its company row; a failed read shows no time // d3 multi
+    { const refs = [...new Set((sup || []).map((x) => x.companyRef).filter(Boolean))]; if (refs.length) supabase.from('stock_co_suppliers').select('id, delivery_time').in('id', refs).then(({ data, error }) => { if (!error) setArrives(Object.fromEntries((data || []).filter((r) => r.delivery_time).map((r) => [r.id, r.delivery_time]))); }).catch(() => {}); } // d3 multi
     setItems(its || []); setSuppliers(sup || []); setPars(par || {}); setUsage(rate || {}); setWeekday(wk); setOnOrder(oo); setStaleOrders(stale); setLoading(false);
   }, [locId, showToast, multi]);
   useEffect(() => { reload(); /* eslint-disable-next-line */ }, []);
@@ -282,7 +285,10 @@ function OrderPadScreen({ siteId = null } = {}) {
   const basketCount = Object.values(basket).flat().length;
   const supplierCount = Object.keys(basket).length;
   const HEADERS = multi ? HEADERS_MULTI_OF(supplierFilter !== 'all' ? nextOf(supplierFilter)?.deliveryDow ?? null : null, symbol, tw.exTax) : headersOne(symbol, tw.exTax); // d3 multi
-  const headNext = useMemo(() => { if (!multi) return null; const ids = supplierFilter !== 'all' ? [supplierFilter] : (ctx?.suppliers || []).map((x) => x.supplier_id); const all = ids.map((sid) => ({ sid, nx: nextOf(sid) })); const withNext = all.filter((x) => x.nx).sort((a, b) => String(a.nx.orderByAt).localeCompare(String(b.nx.orderByAt))); if (withNext.length) return { ...withNext[0].nx, supplierName: supName(withNext[0].sid) }; return supplierFilter !== 'all' ? { noRules: true, supplierName: supName(supplierFilter) } : null; }, [multi, supplierFilter, ctx, nextOf, supName]); // d3 multi
+  // The line under the title: next delivery, order by, and (5.12.174) the Delivery time; on a single site pad too // d3 multi
+  const arrivesOf = useCallback((sid) => arrives[supById[sid]?.companyRef] || null, [arrives, supById]); // d3 multi
+  const nextFor = useCallback((sid) => (multi ? nextOf(sid) : nextDelivery({ rules: rulesFromDeliveryDays(supById[sid]?.deliveryDays, supById[sid]?.cutoffTime), nowVenue: buildScheduleCtx(venueTz) })), [multi, nextOf, supById, venueTz]); // d3 multi
+  const headNext = useMemo(() => { const ids = supplierFilter !== 'all' ? [supplierFilter] : multi ? (ctx?.suppliers || []).map((x) => x.supplier_id) : suppliers.filter((x) => !x.archivedAt).map((x) => x.id); const withNext = ids.map((sid) => ({ sid, nx: nextFor(sid) })).filter((x) => x.nx && x.nx.deliveryYmd).sort((a, b) => String(a.nx.orderByAt).localeCompare(String(b.nx.orderByAt))); if (withNext.length) return { ...withNext[0].nx, supplierName: supName(withNext[0].sid), arrives: arrivesOf(withNext[0].sid) }; return supplierFilter !== 'all' ? { noRules: true, supplierName: supName(supplierFilter), arrives: arrivesOf(supplierFilter) } : null; }, [multi, supplierFilter, ctx, nextFor, supName, suppliers, arrivesOf]); // d3 multi
   const hasLimit = (ctx?.suppliers || []).some((x) => x && x.approval_limit != null); // d3 multi
   const parOf = (r) => { const x = ctxItems.get(r.it.id); const nx = r.sp ? nextOf(r.sp.supplierId) : null; const dp = parForDay(x?.par_by_weekday, nx?.deliveryDow); if (dp != null) return dp; if (Number(x?.cover_days) > 0 && r.avgDaily > 0) return r.avgDaily * fScale * Number(x.cover_days); return r.par; }; // d3 multi
   const itemName = (id) => (items.find((i) => i.id === id)?.name || 'item'); // d3 multi
@@ -402,7 +408,7 @@ function OrderPadScreen({ siteId = null } = {}) {
           <PrimaryBtn onClick={fillSuggested}>Fill from forecast</PrimaryBtn>
           <button onClick={clearAll} style={ghostBtn}>Clear</button>
         </PageHeader>
-        {multi && <OrderPadHeaderLine next={headNext} nowMs={nowMs} />}{/* // d3 multi */}
+        <OrderPadHeaderLine next={headNext} nowMs={multi ? nowMs : null} />{/* // d3 multi, single site too since 5.12.174 */}
 
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
           <SearchField value={search} onChange={setSearch} placeholder="Search items…" width={220} />

@@ -1,5 +1,21 @@
 export const CHANGELOG = [
   {
+    v: '5.12.174',
+    date: '30 Nov 2026',
+    items: [
+      'Suppliers: a new Delivery time box on the Details tab (for example 7:00 to 10:00).',
+      'Order pad: the line under the title shows the next delivery, the time it arrives and the order by time, on a single site pad too.',
+      'Suppliers: the "No delivery fee over the minimum" tick now saves on an existing supplier.',
+    ],
+  },
+  {
+    v: '5.12.173',
+    date: '30 Nov 2026',
+    items: [
+      'Workforce: Staff, Rota, Time off and Availability have an A to Z button beside the title. Press it to list people A to Z (on the rota, A to Z within each team); press again for the order they joined. The choice is remembered on that computer.',
+    ],
+  },
+  {
     v: '5.12.172',
     date: '30 Nov 2026',
     items: [
