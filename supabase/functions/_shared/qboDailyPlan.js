@@ -207,6 +207,15 @@ export function planJournalDay(grouped, { mapping = {}, date, siteName = '', loc
     if (!w?.message || w.code === 'tax_no_rates' || (w.code === 'tax_not_recorded' && held.has('vat_not_recorded'))) continue;
     warnings.push({ code: w.code, message: String(w.message).replace(/\bXero\b/g, 'QuickBooks'), count: w.count || 0 });
   }
+  // 5.12.153 (review): money taken BEFORE the day is not in any daily entry yet. A deposit or a gift
+  // card used today is paid from its liability account, so the money taken earlier must be put in
+  // by hand, or that account goes below zero and card clearing is short when the payout arrives.
+  if ((summary.sales?.byMethod || []).some((r) => r.kind === 'deposit' && r.gross)) {
+    warnings.push({ code: 'deposits_seen', message: 'Booking or catering deposits were used as payment today. They come off Customer deposits, but ServOS does not send deposits when they are TAKEN yet: record those in QuickBooks by hand (a deposit into card clearing from Customer deposits), or Customer deposits goes below zero.' });
+  }
+  if ((summary.sales?.byMethod || []).some((r) => r.kind === 'gift_card' && r.gross)) {
+    warnings.push({ code: 'online_gift_not_posted', message: 'Gift cards were used as payment today. Gift cards sold on the POS are in the daily entry, but gift cards sold ONLINE are not sent yet: record those in QuickBooks by hand, or the gift cards account goes below zero.' });
+  }
   if (groups.unresolved?.goods > 0 && groups.goodsTotal > 0 && groups.unresolved.goods / groups.goodsTotal > 0.02) {
     warnings.push({ code: 'other_sales', message: `${Math.round((groups.unresolved.goods / groups.goodsTotal) * 100)}% of the day's sales are in categories with no account, so they post to Sales (everything else).` });
   }
