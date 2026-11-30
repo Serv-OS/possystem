@@ -381,7 +381,7 @@ const PIN_NEVER = new Set(['owner.open_dm', 'export_person', 'settings.save', 'w
   'push.register', 'push.unregister', 'admin.groups', 'admin.members', 'people', 'me.quiet', 'notify.status']);
 const PIN_MANAGER_ONLY = new Set(['reports.list', 'report.context']);
 const OWNER_PIN_OK = new Set(['bootstrap', 'privacy.ok', 'inbox', 'thread', 'members.list', 'photo.urls', 'photo.upload_url',
-  'send', 'edit', 'delete', 'react', 'read', 'report', 'dm.open', 'mute', 'leave']);
+  'send', 'edit', 'delete', 'react', 'read', 'seen.list', 'report', 'dm.open', 'mute', 'leave']);
 const SECOND_STEP_ACTIONS = new Set(['report.context', 'reports.list', 'log.list', 'dm.list', 'owner.open_dm', 'settings.save', 'words.get', 'words.save', 'export_person',
   'mod.hide', 'mod.keep', 'mod.mute_person', 'mod.unmute_person', 'mod.remove', 'mod.chat_off', 'mod.chat_on']);
 
@@ -438,6 +438,19 @@ Deno.serve(async (req) => {
         const conv = uuidOrNull(body.conversation_id);
         if (!conv) return refuse('bad_request');
         return answer(await rpc2('chat_members_list', { p_member: me, p_conversation: conv }));
+      }
+      // 5.12.173: when each person first read an announcement (20261227c). The sender, a chat admin
+      // or the owner. Before that SQL runs the database has no such function: answer not_ready, and
+      // the screen shows names without times.
+      case 'seen.list': {
+        const conv = uuidOrNull(body.conversation_id); const id = idOrNull(body.message_id);
+        if (!conv || !id) return refuse('bad_request');
+        try {
+          return answer(await rpc2('chat_seen_times', { p_member: me, p_conversation: conv, p_message: id }));
+        } catch (e) {
+          console.error('[team-chat] seen.list', (e as Error)?.message ?? e);
+          return refuse('not_ready');
+        }
       }
       // ── Reads for running chat (Back Office, the Manager app) ──
       case 'admin.groups':

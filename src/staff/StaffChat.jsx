@@ -34,7 +34,7 @@ import { Icon, EmojiIcon } from '../components/ServOSIcons';
 import { registerPush, pushStatus, webSubscribed, quietIosRefresh, setOpenChat } from '../lib/pushRegister';
 import {
   conversationTitle, kindLabel, messageText, previewText, mergeMessages, canEdit, canDelete, canReport, isMutedNow,
-  seenBy, mentionAt, insertMention, mentionIds, groupReactions, sortConversations, timeLabel, newClientId, PAGE_SIZE, REACTIONS,
+  seenBy, seenDetails, mentionAt, insertMention, mentionIds, groupReactions, sortConversations, timeLabel, newClientId, PAGE_SIZE, REACTIONS,
   forYouLabel, mentionParts,
 } from './chatModel';
 
@@ -367,6 +367,18 @@ function Conversation({ chat, conv, title, locale, catchUp = 0, onBack, embed = 
     return list;
   }, [conv.id, source]);
 
+  // 5.12.173: an announcement's read list. Fresh members, and when each person read it from the
+  // server (20261227c); without that SQL, or offline, the names show without times.
+  const openSeen = useCallback(async (m) => {
+    setSeenFor({ msg: m, ...seenDetails(m, members, profiles), loading: true });
+    const [fresh, r] = await Promise.all([
+      fetchMembers().catch(() => members),
+      Promise.resolve(call ? call({ action: 'seen.list', conversation_id: conv.id, message_id: m.id }) : null).catch(() => null),
+    ]);
+    const reads = r && r.ok && Array.isArray(r.reads) ? r.reads : [];
+    setSeenFor((cur) => (cur && cur.msg.id === m.id ? { msg: m, ...seenDetails(m, fresh, profiles, reads) } : cur));
+  }, [members, profiles, fetchMembers, call, conv.id]);
+
   // Anything newer than what is on screen: merged in and marked read.
   const newest = msgs.length ? msgs[msgs.length - 1].id : null;
   const fetchNewer = useCallback(async () => {
@@ -579,7 +591,7 @@ function Conversation({ chat, conv, title, locale, catchUp = 0, onBack, embed = 
                   ))}
                 </div>
               )}
-              {seen && <button onClick={async () => { const fresh = await fetchMembers(); setSeenFor({ msg: m, names: seenBy(m, fresh, profiles) }); }} style={{ background: 'none', border: 'none', color: 'var(--t3)', fontSize: 11, margin: '2px 6px', cursor: 'pointer', fontFamily: 'inherit' }}>Seen by {seen.length}</button>}
+              {seen && <button onClick={() => openSeen(m)} style={{ background: 'none', border: 'none', color: 'var(--t3)', fontSize: 11, margin: '2px 6px', cursor: 'pointer', fontFamily: 'inherit' }}>Seen by {seen.length}</button>}
             </div>
           );
         })}
@@ -659,8 +671,19 @@ function Conversation({ chat, conv, title, locale, catchUp = 0, onBack, embed = 
         </Sheet>
       )}
       {seenFor && (
-        <Sheet title={`Seen by ${seenFor.names.length}`} onClose={() => setSeenFor(null)}>
-          {seenFor.names.length ? seenFor.names.map((n, i) => <div key={i} style={{ padding: '6px 2px', fontSize: 14 }}>{n}</div>) : <div style={{ color: 'var(--t3)', fontSize: 13 }}>Nobody yet.</div>}
+        <Sheet title={`Seen by ${seenFor.seen.length}`} onClose={() => setSeenFor(null)}>
+          {seenFor.seen.length ? seenFor.seen.map((p) => (
+            <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '6px 2px', fontSize: 14 }}>
+              <span>{p.name}</span>
+              {p.at && <span style={{ color: 'var(--t3)', fontSize: 12.5, whiteSpace: 'nowrap' }}>{timeLabel(p.at, locale)}</span>}
+            </div>
+          )) : <div style={{ color: 'var(--t3)', fontSize: 13 }}>{seenFor.loading ? 'Loading…' : 'Nobody yet.'}</div>}
+          {seenFor.notSeen.length > 0 && (
+            <>
+              <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.06em', color: 'var(--t3)', margin: '14px 2px 4px' }}>NOT SEEN YET ({seenFor.notSeen.length})</div>
+              {seenFor.notSeen.map((p) => <div key={p.id} style={{ padding: '6px 2px', fontSize: 14, color: 'var(--t2)' }}>{p.name}</div>)}
+            </>
+          )}
         </Sheet>
       )}
     </div>

@@ -97,6 +97,37 @@ export function seenBy(msg, members, profilesById = {}) {
     .map((m) => profilesById[m.member_id]?.display_name || 'Someone');
 }
 
+/**
+ * 5.12.173: the read list on an announcement. Who has seen it, with when (the first time their read
+ * marker reached it), and who has not yet. members: the chat's current members ({ member_id,
+ * last_read_message_id, left_at }); reads: [{ member_id, read_at }] from the server (20261227c), or
+ * empty before that SQL runs (names without times). The sender is in neither list.
+ * Returns { seen: [{ id, name, at }], notSeen: [{ id, name }] }: seen earliest first (no time last),
+ * not seen by name.
+ */
+export function seenDetails(msg, members, profilesById = {}, reads = []) {
+  if (!msg) return { seen: [], notSeen: [] };
+  const at = new Map();
+  for (const r of reads || []) if (r && r.member_id) at.set(r.member_id, r.read_at || null);
+  const name = (id) => profilesById[id]?.display_name || 'Someone';
+  const seen = [];
+  const notSeen = [];
+  const done = new Set();
+  for (const m of members || []) {
+    if (!m || m.left_at || m.member_id === msg.sender_member_id || done.has(m.member_id)) continue;
+    done.add(m.member_id);
+    if (Number(m.last_read_message_id || 0) >= Number(msg.id) || at.has(m.member_id)) {
+      seen.push({ id: m.member_id, name: name(m.member_id), at: at.get(m.member_id) || null });
+    } else {
+      notSeen.push({ id: m.member_id, name: name(m.member_id) });
+    }
+  }
+  const t = (x) => (x.at ? Date.parse(x.at) : Infinity);
+  seen.sort((a, b) => t(a) - t(b) || a.name.localeCompare(b.name));
+  notSeen.sort((a, b) => a.name.localeCompare(b.name));
+  return { seen, notSeen };
+}
+
 /** The @word being typed at the caret, or null. { start, query } */
 export function mentionAt(text, caret) {
   const s = String(text || '').slice(0, caret ?? String(text || '').length);
