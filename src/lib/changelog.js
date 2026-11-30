@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.164',
+    date: '30 Nov 2026',
+    items: [
+      'Menu: each category in the list now has up and down arrows (point at the row to see them). They move it one place among the categories on the menu you are looking at. Dragging a category in Safari could drop it at the end of the list instead of where you let go.',
+    ],
+  },
+  {
     v: '5.12.163',
     date: '30 Nov 2026',
     items: [
