@@ -23,7 +23,7 @@ import AllergenChips, { allergenPaletteFromTheme, allergenChipLabels } from '../
 import {
   comboSteps, stepEntries, stepStatus, stepNeedWords, stepCountWords, stepRule, ruleWords,
   tapEntry, untapEntry, canPick, startingPicks, fixedAnswer, pickPrice, comboTotal,
-  comboMissing, pickLineName, picksOfStep, PRICING_OWN, stepPickNeeds, stepOpensOptions, stepAsIs, stepIncluded,
+  comboMissing, pickLineName, picksOfStep, PRICING_OWN, stepPickNeeds, stepOpensOptions, stepAsIs, stepIncluded, includedRows,
 } from '../../lib/combo';
 import { pickFlowSetup } from '../../lib/comboLines';
 import { customerComboContext, stepGroupIds, comboOwnStock, guestWords } from '../../lib/online/comboCart';
@@ -220,7 +220,7 @@ export default function OnlineComboSheet({
                 </div>
                 <div style={{ fontSize: 13, color: muted, margin: '2px 0 10px' }}>Always in this package</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  {mine.map((p) => {
+                  {includedRows(mine).map(({ pick: p, qty }) => {
                     const row = rowOfPick(p);
                     const er = ctx.rowsById.get(p.entryId);
                     const needs = stepPickNeeds(step, p, ctx);
@@ -231,7 +231,7 @@ export default function OnlineComboSheet({
                         style={{ cursor: opens ? 'pointer' : 'default', display: 'flex', alignItems: 'flex-start', gap: 10, padding: '10px 12px', borderRadius: 10, border: `1.5px solid ${needs ? '#ef4444' : cardBdr}`, background: needs ? 'rgba(239,68,68,0.08)' : inputBg }}>
                         <span aria-hidden="true" style={{ color: '#16a34a', fontWeight: 900, fontSize: 14, paddingTop: 1 }}>✓</span>
                         <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: 14, fontWeight: 700 }}>{row ? (tItemName(row) || pickLineName(row, ctx.rowsById)) : ''}</div>
+                          <div style={{ fontSize: 14, fontWeight: 700 }}><span data-testid="online-combo-included-qty" style={{ marginRight: 6 }}>{qty} x</span>{row ? (tItemName(row) || pickLineName(row, ctx.rowsById)) : ''}</div>
                           {(p.mods || []).map((m, k) => <div key={k} style={{ fontSize: 12, color: muted }}>{m.label || m.name}{Number(m.price) > 0 ? ` +${money(m.price)}` : ''}</div>)}
                           {p.notes && <div style={{ fontSize: 12, color: muted, fontStyle: 'italic' }}>{p.notes}</div>}
                           {needs && <div style={{ fontSize: 12, fontWeight: 700, color: '#dc2626' }}>{needs === 'size' ? 'Choose a size' : 'Choose its options'}</div>}

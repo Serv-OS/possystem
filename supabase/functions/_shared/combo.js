@@ -81,6 +81,25 @@ export const INCLUDED_WORDS = 'Included items';
 /** True for a step whose products are always in the Combo, nobody chooses. */
 export const stepIncluded = (step) => !!step && step.included === true;
 
+/**
+ * 5.12.178 (Peter, 30 Nov 2026: "it needs to say quantity included, like 1 x"): the rows an included
+ * step shows. Plain units of one product (no add ons, no note) are one row with their count
+ * ("2 x Leek"); a unit that has its own add ons or note is a row of its own ("1 x"). Order kept.
+ * Returns [{ pick, qty }]: pick is the first unit of the row (tapping it opens that unit).
+ */
+export function includedRows(picks) {
+  const rows = [];
+  const plainAt = new Map();
+  for (const p of Array.isArray(picks) ? picks : []) {
+    if (!p) continue;
+    const plain = !(Array.isArray(p.mods) && p.mods.length) && !p.notes;
+    if (plain && plainAt.has(p.entryId)) { rows[plainAt.get(p.entryId)].qty += 1; continue; }
+    if (plain) plainAt.set(p.entryId, rows.length);
+    rows.push({ pick: p, qty: 1 });
+  }
+  return rows;
+}
+
 function normaliseIncluded(r, index) {
   const products = [];
   let total = 0;

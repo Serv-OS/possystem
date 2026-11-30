@@ -8,7 +8,7 @@ import { AllergenModal } from './ProductModal';
 import {
   comboSteps, stepEntries, stepStatus, stepNeedWords, stepCountWords, stepRule, ruleWords,
   tapEntry, untapEntry, canPick, startingPicks, fixedAnswer, pickPrice, comboTotal,
-  comboMissing, pickLineName, picksOfStep, PRICING_OWN, stepPickNeeds, stepOpensOptions, stepAsIs, stepIncluded,
+  comboMissing, pickLineName, picksOfStep, PRICING_OWN, stepPickNeeds, stepOpensOptions, stepAsIs, stepIncluded, includedRows,
 } from '../lib/combo';
 import { comboPosContext, pickFlowSetup } from '../lib/comboLines';
 
@@ -209,7 +209,7 @@ export default function ComboFlow({ item, menuItems, activeAllergens = [], initi
   // One pick as a row: its name, what it adds, its own options. 5.12.127: tapping it opens its options
   // again (a step customers can change, a product with options, or a size still to pick), marked ">";
   // there is no Change or Note button any more. The cross takes it off.
-  const pickRow = (p, { number = null, fixed = false } = {}) => {
+  const pickRow = (p, { number = null, fixed = false, qty = null } = {}) => {
     const row = rowOfPick(p);
     const price = priceOfPick(p);
     const step = stepById(p.stepId);
@@ -222,7 +222,7 @@ export default function ComboFlow({ item, menuItems, activeAllergens = [], initi
         style={{ display:'flex', alignItems:'flex-start', gap:10, padding:'9px 12px', borderRadius:10, cursor: opens ? 'pointer' : 'default', border:`1.5px solid ${needs ? 'var(--red-b)' : 'var(--bdr)'}`, background: needs ? 'var(--red-d)' : 'var(--bg2)' }}>
         {number != null && <span style={{ fontSize:11, fontWeight:800, color:'var(--t4)', fontFamily:'var(--font-mono)', minWidth:16, paddingTop:2 }}>{number}</span>}
         <div style={{ flex:1, minWidth:0 }}>
-          <div style={{ fontSize:13, fontWeight:700, color:'var(--t1)', lineHeight:1.3 }}>{row ? pickLineName(row, ctx.rowsById) : 'Gone from the menu'}</div>
+          <div style={{ fontSize:13, fontWeight:700, color:'var(--t1)', lineHeight:1.3 }}>{qty != null && <span data-testid="combo-included-qty" style={{ fontFamily:'var(--font-mono)', marginRight:6 }}>{qty} x</span>}{row ? pickLineName(row, ctx.rowsById) : 'Gone from the menu'}</div>
           {(p.mods || []).map((m, i) => (
             <div key={i} style={{ fontSize:11, color:'var(--t3)', marginTop:1, display:'flex', justifyContent:'space-between', gap:8, fontStyle: m._instruction ? 'italic' : 'normal' }}>
               <span>{m.label}</span>
@@ -292,7 +292,7 @@ export default function ComboFlow({ item, menuItems, activeAllergens = [], initi
               </div>
               <div style={{ fontSize:12, fontWeight:600, color:'var(--t3)', marginBottom:12 }}>Always in this package. They cannot be removed or swapped.</div>
               <div style={{ display:'flex', flexDirection:'column', gap:6 }}>
-                {mine.map((p, i) => pickRow(p, { number: i + 1, fixed: true }))}
+                {includedRows(mine).map((r) => pickRow(r.pick, { fixed: true, qty: r.qty }))}
               </div>
             </div>
           );
