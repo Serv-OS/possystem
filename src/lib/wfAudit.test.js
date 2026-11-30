@@ -125,9 +125,9 @@ test('every wf_audit write in the edge functions goes through the chain writer',
   // v5.11.96 (multi site stock Drop 3): the phone's transfer, kitchen, shop buy, close down and
   // forecast steps share one audit call, so there is one more.
   // v5.11.101: swap.decide (a manager approves or declines a shift claim or swap) audits too.
-  assert.equal(calls.length, 10, 'timesheet.clock_out, timesheet.approve, timeoff.decide, swap.decide, po.raise, po.reject_delivery, po.receive, stock.count_approve, stock.waste, the Drop 3 steps');
+  assert.equal(calls.length, 11, 'timesheet.clock_out, timesheet.approve, timeoff.decide, swap.decide, shift.removed (5.12.168), po.raise, po.reject_delivery, po.receive, stock.count_approve, stock.waste, the Drop 3 steps');
   assert.equal(checked.length, calls.length, 'an audit result is ignored');
-  assert.equal((ma.match(/if \(auditErr\)/g) || []).length, 10);
+  assert.equal((ma.match(/if \(auditErr\)/g) || []).length, 11);
   assert.match(ma, /const auditErr = await audit\(loc, orgId, op, auditWhat, /, 'the Drop 3 steps audit');
   for (const action of ['stock.count_approve', 'stock.waste']) assert.match(ma, new RegExp(`const auditErr = await audit\\(loc, orgId, op, '${action.replace('.', '\\.')}'`), action);
 });
@@ -136,7 +136,7 @@ test("manager-approve's audit failure words do not send the Manager app back to 
   // ManagerTeam onResult and ManagerKitchen submitPO clear the PIN on /pin|not allowed|approve/i.
   const ma = read('manager-approve');
   const whats = [...ma.matchAll(/auditFailed\('([^']+)'/g)].map((m) => m[1]);
-  assert.deepEqual(whats, ['The clock out', 'The timesheet sign off', 'The time off decision', 'The rejection', 'The receive', 'The count approval', 'The waste']);
+  assert.deepEqual(whats, ['The clock out', 'The timesheet sign off', 'The time off decision', 'Closing the requests', 'The rejection', 'The receive', 'The count approval', 'The waste']);
   const template = ma.match(/error: `\$\{what\} ([^`]+)`/)[1];
   for (const w of whats) assert.doesNotMatch(`${w} ${template}`, /pin|not allowed|approve/i);
   for (const m of ma.matchAll(/error: [`'](Order \$\{reference\}[^`']*|could not raise the order: its audit record did not save)[`']/g)) {
