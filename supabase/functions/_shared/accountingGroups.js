@@ -339,7 +339,7 @@ export function buildGroupedDay({ day, saleRows = [], refundRows = [], venue = {
   };
   const categories = {};
   const discountLabels = {};
-  let unresolvedGoods = 0, unresolvedCount = 0, goodsTotal = 0, giftSold = 0;
+  let unresolvedGoods = 0, unresolvedCount = 0, goodsTotal = 0, giftSold = 0, giftRefunded = 0;
   const groups = { sales: {}, refunds: {} };
   let trackCategories = true;
   const ctxFor = (withDiscounts) => ({
@@ -515,6 +515,8 @@ export function buildGroupedDay({ day, saleRows = [], refundRows = [], venue = {
           }
         }
       }
+      // 5.12.157: gift cards sold and now refunded: money back, on the "Gift cards refunded" line.
+      for (const p of r.parts) giftRefunded += p.gift || 0;
       let keys = Object.keys(goods).filter((k) => goods[k]);
       if (!keys.length) return;
       // The refunded goods follow the refund's OWN items' rates when every item names one: the
@@ -578,6 +580,7 @@ export function buildGroupedDay({ day, saleRows = [], refundRows = [], venue = {
       unresolved: { goods: unresolvedGoods, count: unresolvedCount },
       goodsTotal,
       giftSold,
+      giftRefunded,
       flags: [...flags.values()],
     },
   };

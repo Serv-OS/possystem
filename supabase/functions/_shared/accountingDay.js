@@ -622,6 +622,22 @@ export function refundParts(entry, row, taxCtx) {
     if (tip || service) flags.push('refund_split_estimated');
   }
   if (tip + service > amount) { const s = allocate(amount, [tip, service]); tip = s[0]; service = s[1]; }
+  // 30 Nov 2026 (5.12.157): gift cards SOLD on the check and refunded are money back, not goods,
+  // exactly as the sale carved them out (checkTenderParts). Before, the refund's goods had no rate
+  // to sit at (the check sold no goods), so its line was dropped while its money stayed in the
+  // day's refund total and payments, and the Xero day was blocked (Coffee Boy Huddersfield,
+  // 14 Nov 2026: 4 gift cards of 5.00 refunded). The refund's own gift lines say how much; a full
+  // refund with no item list gives back all of them; an amount only refund takes its share.
+  const soldGift = giftSoldMinor(row);
+  let giftBack = 0;
+  if (soldGift > 0) {
+    const own = Array.isArray(entry?.items) ? entry.items.filter((i) => i && typeof i === 'object') : [];
+    const qtyBack = (i) => { const q = Number(i.refundQty ?? i.qty); return Number.isFinite(q) && q > 0 ? q : 1; };
+    if (own.length) giftBack = own.filter(isGiftSaleLine).reduce((g, i) => g + Math.max(0, toMinor((Number(i.price) || 0) * qtyBack(i))), 0);
+    else if (entry?.isFullRefund) giftBack = soldGift;
+    else giftBack = Math.round((soldGift * amount) / total);
+    giftBack = Math.min(giftBack, soldGift, Math.max(0, amount - tip - service));
+  }
   // 8 Oct 2026 (review): a refund entry with no VAT figure takes its share of the sale's VAT on
   // the SAME basis every report uses (saleVat.refundTaxBasis: the bill, or what the tenders
   // settled less tip when that is more). A reader close part paid by gift card or loyalty stores
@@ -632,8 +648,8 @@ export function refundParts(entry, row, taxCtx) {
   const goodsBasis = Math.max(1, taxBasis - Math.min(giftSoldMinor(row), taxBasis));
   let tax = entry?.taxAmount != null && entry.taxAmount !== ''
     ? Math.max(0, toMinor(entry.taxAmount))
-    : Math.min(checkTaxMinor(row), Math.round((checkTaxMinor(row) * amount) / goodsBasis));
-  tax = Math.min(tax, amount - tip - service);
+    : Math.min(checkTaxMinor(row), Math.round((checkTaxMinor(row) * (amount - giftBack)) / goodsBasis));
+  tax = Math.min(tax, amount - tip - service - giftBack);
 
   // Where the money went back.
   const { tenders } = checkTenders(row);
@@ -689,7 +705,9 @@ export function refundParts(entry, row, taxCtx) {
   const w = slices.map((s) => s.gross);
   const tipW = slices.map((s) => (s.kind === 'gift_card' || s.kind === 'discount' ? 0 : s.gross));
   const tips = allocate(tip, tipW.some((x) => x > 0) ? tipW : w), svcs = allocate(service, w), taxes = allocate(tax, w);
-  const parts = slices.map((s, i) => ({ ...s, tip: tips[i], service: svcs[i], tax: taxes[i], sales: s.gross - tips[i] - svcs[i] }));
+  // Gift money goes back where money was taken (never to credit or a gift card), as on the sale.
+  const gifts = allocate(giftBack, tipW.some((x) => x > 0) ? tipW : w);
+  const parts = slices.map((s, i) => ({ ...s, tip: tips[i], service: svcs[i], gift: gifts[i], tax: taxes[i], sales: s.gross - tips[i] - svcs[i] - gifts[i] }));
   // Credit put back beyond the refund amount: goods, with the check's own tax share.
   if (extra.length) {
     const paidAll = Math.max(1, tenders.reduce((s0, x) => s0 + x.amount, 0));
