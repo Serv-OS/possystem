@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    v: '5.12.168',
+    date: '30 Nov 2026',
+    items: [
+      'Rota: deleting a shift someone asked for (an open shift, a drop or an offer) now closes their request and tells them by text and in the staff app. Requests left by shifts deleted earlier are closed the next time the rota is opened. Before, their app kept saying "Waiting for approval".',
+      'Rota: a change to a published rota (a shift moved, changed, given to someone else or deleted) is now kept, and the Publish button counts it. Publishing texts and emails each person affected their new week, and lists any shift they are no longer working. Before, nobody was told.',
+      'Rota and announcements: staff on hold are no longer texted (only leavers were left out).',
+    ],
+  },
+  {
     v: '5.12.167',
     date: '30 Nov 2026',
     items: [
