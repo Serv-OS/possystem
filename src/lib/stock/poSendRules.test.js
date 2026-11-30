@@ -77,7 +77,7 @@ function todayHtml({ venue, ref, po, supplier, locRow, lines, skuBySp, anyCode, 
   <div style="font-family:Arial,sans-serif;max-width:640px">
     <h2 style="margin:0 0 4px">Purchase order ${EM} ${escT(venue)}</h2>
     <p style="margin:0 0 8px;color:#555">Ref ${escT(ref)}${po.expected_date ? ` · requested delivery ${escT(dayText)}` : ''}</p>
-    ${supplier.account_number ? `<p style="margin:0 0 4px;font-size:14px"><b>Account no:</b> ${escT(supplier.account_number)}</p>` : ''}
+    ${supplier.account_number ? `<p style="margin:0 0 4px;font-size:14px"><b>Account number/name:</b> ${escT(supplier.account_number)}</p>` : ''}
     <p style="margin:0 0 14px;font-size:14px"><b>Deliver to:</b> ${escT(venue)}${locRow?.address ? `, ${escT(locRow.address)}` : ''}</p>
     <table style="border-collapse:collapse;width:100%;font-size:14px">
       <thead><tr style="text-align:left;color:#555">
