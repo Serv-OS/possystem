@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    v: '5.12.174',
+    date: '30 Nov 2026',
+    items: [
+      'Suppliers: a new Delivery time box on the Details tab (for example 7:00 to 10:00).',
+      'Order pad: the line under the title shows the next delivery, the time it arrives and the order by time, on a single site pad too.',
+      'Suppliers: the "No delivery fee over the minimum" tick now saves on an existing supplier.',
+    ],
+  },
+  {
     v: '5.12.173',
     date: '30 Nov 2026',
     items: [
