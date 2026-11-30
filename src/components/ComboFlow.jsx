@@ -8,7 +8,7 @@ import { AllergenModal } from './ProductModal';
 import {
   comboSteps, stepEntries, stepStatus, stepNeedWords, stepCountWords, stepRule, ruleWords,
   tapEntry, untapEntry, canPick, startingPicks, fixedAnswer, pickPrice, comboTotal,
-  comboMissing, pickLineName, picksOfStep, PRICING_OWN, stepPickNeeds, stepOpensOptions, stepAsIs,
+  comboMissing, pickLineName, picksOfStep, PRICING_OWN, stepPickNeeds, stepOpensOptions, stepAsIs, stepIncluded,
 } from '../lib/combo';
 import { comboPosContext, pickFlowSetup } from '../lib/comboLines';
 
@@ -262,7 +262,7 @@ export default function ComboFlow({ item, menuItems, activeAllergens = [], initi
             const st = stepStatus(s, picks);
             const needsAnswer = picksOfStep(picks, s.id).some(p => stepPickNeeds(s, p, ctx));
             const done = st.done && !needsAnswer && st.count > 0;
-            return chip(`${i + 1}. ${s.name}`, needsAnswer ? 'Choose options' : stepCountWords(s, picks), view === i ? 'on' : done ? 'done' : 'idle', () => goTo(i), i);
+            return chip(`${i + 1}. ${s.name}`, needsAnswer ? 'Choose options' : stepIncluded(s) ? `Included · ${st.count}` : stepCountWords(s, picks), view === i ? 'on' : done ? 'done' : 'idle', () => goTo(i), i);
           })}
           {chip('Summary', missing ? 'Not ready' : 'Ready', view === 'summary' ? 'on' : 'idle', () => goTo('summary'), 'summary')}
         </div>
@@ -281,6 +281,21 @@ export default function ComboFlow({ item, menuItems, activeAllergens = [], initi
           const mine = picksOfStep(picks, step.id);
           const shown = stepEntries(step, ctx, picks);
           const fixed = !!fixedAnswer(step, ctx);
+          // 5.12.176: an included step is the package as it is: a read only list, nothing to tap.
+          // A product whose add ons are allowed shows ">" and opens its own options.
+          if (stepIncluded(step)) return (
+            <div data-testid="combo-included">
+              <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:4, flexWrap:'wrap' }}>
+                <span style={{ fontSize:13, fontWeight:800, color:'var(--t1)', textTransform:'uppercase', letterSpacing:'.06em' }}>{step.name}</span>
+                <span style={{ fontSize:10, fontWeight:700, padding:'2px 7px', borderRadius:6, background:'var(--bg3)', color:'var(--t3)', border:'1px solid var(--bdr)' }}>Included</span>
+                <span data-testid="combo-step-count" style={{ fontSize:12, fontWeight:800, marginLeft:'auto', color:'var(--grn)', fontFamily:'var(--font-mono)' }}>{mine.length} item{mine.length === 1 ? '' : 's'}</span>
+              </div>
+              <div style={{ fontSize:12, fontWeight:600, color:'var(--t3)', marginBottom:12 }}>Always in this package. They cannot be removed or swapped.</div>
+              <div style={{ display:'flex', flexDirection:'column', gap:6 }}>
+                {mine.map((p, i) => pickRow(p, { number: i + 1, fixed: true }))}
+              </div>
+            </div>
+          );
           return (
             <div>
               <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:4, flexWrap:'wrap' }}>
@@ -353,7 +368,7 @@ export default function ComboFlow({ item, menuItems, activeAllergens = [], initi
                 <div key={s.id} style={{ marginBottom:14 }}>
                   <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:6 }}>
                     <span style={{ fontSize:12, fontWeight:800, color:'var(--t1)', textTransform:'uppercase', letterSpacing:'.06em' }}>{s.name}</span>
-                    <span style={{ fontSize:11, fontWeight:700, color: st.need > 0 ? 'var(--red)' : 'var(--t3)' }}>{st.need > 0 ? stepNeedWords(s, picks) : stepCountWords(s, picks)}</span>
+                    <span style={{ fontSize:11, fontWeight:700, color: st.need > 0 ? 'var(--red)' : 'var(--t3)' }}>{stepIncluded(s) ? 'Included' : st.need > 0 ? stepNeedWords(s, picks) : stepCountWords(s, picks)}</span>
                     {!fixedAnswer(s, ctx) && <button onClick={() => goTo(i)} style={{ marginLeft:'auto', fontSize:12, fontWeight:700, color:'var(--acc)', background:'none', border:'none', cursor:'pointer', fontFamily:'inherit', padding:'6px 0', minHeight:32 }}>Edit picks</button>}
                   </div>
                   {mine.length === 0 && <div style={{ fontSize:12, color:'var(--t4)', padding:'2px 0 0' }}>{st.min > 0 ? 'Nothing picked yet' : 'None'}</div>}

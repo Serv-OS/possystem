@@ -74,7 +74,7 @@ test('the flow on every screen: a tap opens the options, Continue returns, the p
   assert.match(read('../surfaces/online/OnlineItemSheet.jsx'), /\{contextTitle && <span data-testid="sheet-context-title"/);
   assert.match(read('../surfaces/online/OnlineCart.jsx'), />Edit<\/button>/);
   // A pick already on the order is never changed in a step whose products go as they are.
-  assert.match(read('../surfaces/POSSurface.jsx'), /if \(comboRow && stepAsIs\(comboSteps\(comboRow\)\.find\(s => s\.id === line\.comboStepId\)\)\) return false;/);
+  assert.match(read('../surfaces/POSSurface.jsx'), /if \(comboRow && entryAsIs\(comboSteps\(comboRow\)\.find\(s => s\.id === line\.comboStepId\), entry\)\) return false;/);
   // The Steps tab (site Menu Manager, and the Multi site menu product sheet through the same editor).
   const tab = read('../backoffice/sections/ComboStepsTab.jsx');
   assert.match(tab, /Can customers change these products\?/);
