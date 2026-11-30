@@ -36,6 +36,7 @@ import { venueTaxRates } from '../../lib/rowMapping';
 import { Icon, EmojiIcon, hasIcon } from '../../components/ServOSIcons';
 import { categoryFormOf, categoryFormPatch } from '../../lib/categoryForm';
 import { beginDrag, dragOver } from '../../lib/dragReorder';
+import { sortCategoriesForMenu, menuById } from '../../lib/menuCategoryOrder';
 import { matchGroups, matchItems, attachableItems, itemsCarrying, attachPatches, detachPatches,
          attachButtonLabel, attachResultLine, displayNameOf, expandPicks, sizesOf } from '../../lib/menu/modifierAttach';
 // PIZZA_* are used by PizzaBuilder below in unconditional JSX — without them the
@@ -692,7 +693,15 @@ function MenuTab() {
   // listed under EVERY menu here (Coffee Boy Barnsley: a shared Coffee category showed on a new
   // test menu too), while tills with a menu picked never showed it. Those are listed separately
   // (categoriesOnNoMenu) so they are never lost. With no menu picked, everything shows as before.
-  const roots     = useMemo(()=>menuCategories.filter(c=>!c.parentId&&!c.isSpecial&&categoryVisibleInMenu(c, selMenuId, linkedCatIdsForMenu)).sort((a,b)=>((a.sortOrder||0)-(b.sortOrder||0)) || String(a.label||'').localeCompare(String(b.label||''))),[menuCategories,selMenuId,linkedCatIdsForMenu]);
+  // 5.12.167: each menu keeps its own order of its top categories (lib/menuCategoryOrder.js).
+  const roots     = useMemo(()=>sortCategoriesForMenu(menuCategories.filter(c=>!c.parentId&&!c.isSpecial&&categoryVisibleInMenu(c, selMenuId, linkedCatIdsForMenu)), menuById(menus, selMenuId)),[menuCategories,selMenuId,linkedCatIdsForMenu,menus]);
+  // Put the top categories of the menu picked in this order: that menu only, never the others.
+  const setMenuOrder = useCallback((ids) => {
+    if (!menuById(menus, selMenuId)) return false;
+    updateMenu(selMenuId, { categoryOrder: ids });
+    markBOChange();
+    return true;
+  },[menus, selMenuId, updateMenu, markBOChange]);
   const selCat    = menuCategories.find(c=>c.id===selCatId);
   const selItem   = menuItems.find(i=>i.id===selItemId);
 
@@ -787,6 +796,19 @@ function MenuTab() {
     // v5.5.956: 'end' = the container catch-all — send to the END of the dragged
     // item's OWN level (dropping below the list / in a gap used to just snap back).
     const isEnd = targetId==='end';
+    // 5.12.167: a top category moves on the menu picked only (its own order, menus.category_order).
+    if (!dragged.parentId && (isEnd || !target?.parentId) && menuById(menus, selMenuId)) {
+      const list = roots.filter(c=>c.id!==dragCatId);
+      const fromIdx = roots.findIndex(c=>c.id===dragCatId);
+      const toIdx   = roots.findIndex(c=>c.id===targetId);
+      let ti = isEnd ? list.length : list.findIndex(c=>c.id===targetId);
+      if (ti < 0) ti = list.length;
+      if (!isEnd && fromIdx < toIdx) ti += 1;
+      setMenuOrder([...list.slice(0,ti), dragged, ...list.slice(ti)].map(c=>c.id));
+      showToast(isEnd ? `${dragged.label} → end of this menu` : 'Reordered on this menu','success');
+      setDragCatId(null); setOverCatId(null);
+      return;
+    }
     if (isEnd || dragged.parentId===target?.parentId) {
       const level = dragged.parentId ?? null;
       const siblings = menuCategories.filter(c=>(c.parentId??null)===level)
@@ -810,7 +832,7 @@ function MenuTab() {
       showToast('Drag reorders within the same level — use the ↕ Move button to change parent', 'info');
     }
     setDragCatId(null); setOverCatId(null);
-  },[dragCatId, menuCategories, updateCategory, markBOChange, showToast]);
+  },[dragCatId, menuCategories, updateCategory, markBOChange, showToast, menus, selMenuId, roots, setMenuOrder]);
 
   // 5.12.164 (Peter, 30 Nov 2026, Sandy's Catering menu: "I am trying to drag catering packages
   // above sourdough pizza and it just wont go"): a drag dropped in Safari can land on the list
@@ -823,15 +845,18 @@ function MenuTab() {
     const next = shown[at + dir];
     if (at < 0 || !next) return;
     const level = cat.parentId ?? null;
-    const siblings = menuCategories.filter(c=>(c.parentId??null)===level)
+    // 5.12.167: a top category moves on the menu picked only.
+    const perMenu = !level && menuById(menus, selMenuId);
+    const siblings = perMenu ? roots : menuCategories.filter(c=>(c.parentId??null)===level)
       .sort((a,b)=>((a.sortOrder||0)-(b.sortOrder||0)) || String(a.label||'').localeCompare(String(b.label||'')));
     const without = siblings.filter(c=>c.id!==catId);
     let ti = without.findIndex(c=>c.id===next.id);
     if (dir > 0) ti += 1;
     const reordered = [...without.slice(0,ti), cat, ...without.slice(ti)];
+    if (perMenu) { setMenuOrder(reordered.map(c=>c.id)); return; }
     reordered.forEach((c,i)=>{ if((c.sortOrder??-1)!==i) updateCategory(c.id,{sortOrder:i}); });
     markBOChange();
-  },[menuCategories, updateCategory, markBOChange]);
+  },[menuCategories, updateCategory, markBOChange, menus, selMenuId, roots, setMenuOrder]);
 
   // ── Item drag: reorder in grid ────────────────────────────────────────────
   const onItemDrop = useCallback((e, targetId)=>{

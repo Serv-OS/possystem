@@ -19,6 +19,7 @@ import { resolveItemPrice, variantFromPrice, variantChildren } from '../../../li
 import { dietaryBadges } from '../../../lib/dietary.js';
 import { resolveActiveMenu } from '../../../lib/menus/resolveActiveMenu.js';
 import { allowedCategoryIds } from '../../../lib/menuMembership.js';
+import { sortCategoriesForMenu, menuById, menuCategoryOrderOf } from '../../../lib/menuCategoryOrder.js';
 
 export const PAGE = 1000;           // the Data API's row cap per request
 export const MENU_TIMEOUT_MS = 8000; // a slow database never holds the page hostage
@@ -131,7 +132,7 @@ export function shapeItem(row, { channel, menuId, currency, kids = [], soldOutId
  * Group rows into [{id, label, items}] in Back Office order. Top level categories only; items in a
  * sub category are listed under its parent. `allowed` (a Set) restricts to the resolved menu.
  */
-export function groupMenu(items, categories, { allowed, onlyCategoryIds, hideSoldOut, maxItems } = {}) {
+export function groupMenu(items, categories, { allowed, onlyCategoryIds, hideSoldOut, maxItems, menu = null } = {}) {
   const cats = (categories || []).filter((c) => c && c.archived !== true && !c.is_special);
   const parentOf = new Map(cats.map((c) => [c.id, c.parent_id || null]));
   const topOf = (id) => {
@@ -139,7 +140,9 @@ export function groupMenu(items, categories, { allowed, onlyCategoryIds, hideSol
     while (cur && parentOf.get(cur) && hops < 6) { cur = parentOf.get(cur); hops++; }
     return cur;
   };
-  const top = cats.filter((c) => !c.parent_id && (!allowed || allowed.has(c.id)));
+  // 5.12.167: in the menu's own order when it has one (lib/menuCategoryOrder.js), else as read.
+  const topRead = cats.filter((c) => !c.parent_id && (!allowed || allowed.has(c.id)));
+  const top = menuCategoryOrderOf(menu) ? sortCategoriesForMenu(topRead, menu) : topRead;
   // 5.12.20: a pick matches a venue's copy of the category too (sameCategory), never raw ids only.
   const byId = new Map(cats.map((c) => [c.id, c]));
   const onlyList = onlyCategoryIds && onlyCategoryIds.length ? onlyCategoryIds : null;
@@ -227,7 +230,7 @@ export async function loadMenu(client, opsLocationId, options = {}) {
     const specials = onSale.filter((it) => specialCatIds.has(it.category_id) || it.tags.some((t) => /^special/i.test(t)));
 
     const grouped = groupMenu(onSale, categories, {
-      allowed, onlyCategoryIds: Array.isArray(options.categories) ? options.categories : null,
+      allowed, onlyCategoryIds: Array.isArray(options.categories) ? options.categories : null, menu: menuById(menus, menuId),
       hideSoldOut: true, maxItems: Number(options.maxItems) || 0,
     });
     // 5.12.9: the active menus by name, so the page editor's Menu picker lists them.

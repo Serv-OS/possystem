@@ -13,6 +13,7 @@ import { variantFromPrice } from '../lib/menuPricing';
 import { missingInstructionGroups } from '../lib/bookings/preorderChoices';
 import { bookingCreditFor } from '../lib/bookings/bookingCredit';
 import { linkedCategoryIdSet, categoryVisibleInMenu, allowedCategoryIds, itemInAllowedCats } from '../lib/menuMembership';
+import { sortCategoriesForMenu, menuById } from '../lib/menuCategoryOrder';
 import { supabase } from '../lib/supabase';
 import { publishDisplay, getCustomerDisplayMode, displayUsesScreen, cacheCustomerDisplayMode, onCustomerPhone, publishLoyalty, onRedeemReward, isLoyaltyEnabled } from '../lib/customerDisplay';
 import { displayLinesFor } from '../lib/displayLines';
@@ -2072,7 +2073,7 @@ export default function POSSurface() {
           {/* Quick screen always first */}
           {[{ id:'quick', label:'Quick', icon:'bolt', color:'var(--acc)' }].concat(
             // v4.7.6: cat is in this menu if its primary menu_id matches OR it's joined via menu_category_links
-          menuCategories.filter(c => !c.parentId && !c.isSpecial && !optionOnlyCats.has(c.id) && categoryVisibleInMenu(c, deviceMenuId, _linkedCatIdsForDeviceMenu)).sort((a,b) => (a.sortOrder||0)-(b.sortOrder||0))
+          sortCategoriesForMenu(menuCategories.filter(c => !c.parentId && !c.isSpecial && !optionOnlyCats.has(c.id) && categoryVisibleInMenu(c, deviceMenuId, _linkedCatIdsForDeviceMenu)), menuById(menus, deviceMenuId))
           ).map(c => {
             const isActive = cat === c.id && !search;
             const color = c.color || 'var(--acc)';
