@@ -1,5 +1,31 @@
 export const CHANGELOG = [
   {
+    v: '5.12.177',
+    date: '30 Nov 2026',
+    items: [
+      'Open shifts: where a manager approves claims, several people can now ask for the same open shift. Before, the first person to ask locked it and everyone else saw "Someone has already asked".',
+      'The staff app button says "Ask for this shift". After asking it says "You asked. Waiting for the manager", with Withdraw.',
+      'Back Office (Rota) and the Manager app (Team) list everyone who asked, in order (1st, 2nd, 3rd), with the time they asked, their pay rate and what the shift costs with them on it. The lowest cost is marked.',
+      'Pick puts that person on the shift. Everyone else who asked is told by text and app message that it went to someone else.',
+      'Venues set to "straight away" are unchanged: the first claim still gets the shift.',
+    ],
+  },
+  {
+    v: '5.12.176',
+    date: '30 Nov 2026',
+    items: [
+      'Combos (packages) have a new kind of step: Included items. List the products the package always holds, with how many of each. Nobody chooses, adds or removes them on the POS, phone POS, bar, kiosk, online, QR or the catering page: they show as an "Included" list. Each one goes to the kitchen screen and printer as its own item, at no extra price.',
+      'Each included product has an Add ons tick. Ticked, staff and customers can open it and add its own options (paid options charge on top). Not ticked, it goes exactly as it is.',
+    ],
+  },
+  {
+    v: '5.12.175',
+    date: '30 Nov 2026',
+    items: [
+      'Team Chat announcements: tap "Seen by" under an announcement to see who has seen it and when, and a "Not seen yet" list of who has not. The sender, the chat\'s admins and the owner see it, in the staff app, the Manager app and Back Office. Times start from the database update (20261229a); reads from before it show the name without a time.',
+    ],
+  },
+  {
     v: '5.12.174',
     date: '30 Nov 2026',
     items: [

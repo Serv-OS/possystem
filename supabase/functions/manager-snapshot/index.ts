@@ -41,6 +41,10 @@ import { businessDayOf, businessDayWindow } from '../_shared/businessDay.js';
 import { venueClock } from '../_shared/accountingData.ts';
 import { timesheetDayMs, timesheetCost } from '../_shared/tradingSales.js';
 import { leaveOutDemo } from '../_shared/demoHistory.js';
+// 5.12.177 (Mozz feedback, 30 Nov 2026): several people can ask for one open shift; the manager sees
+// each one's order, pay rate and the shift's cost with them on it (the Back Office rule).
+import { applicantsByShift, applicantRate, applicantCost } from '../_shared/openShiftApplicants.js';
+import { regionPack } from '../_shared/regionPack.js';
 
 // A refund counts on the day it was MADE, so older checks that carry one are read too: the same
 // reach as Daily trading (trading-report REFUND_LOOKBACK_DAYS) and the Owner app (8 Oct 2026).
@@ -288,20 +292,58 @@ Deno.serve(async (req) => {
     // the approvals still load.
     if (full) try {
       const { data: sw, error: swErr } = await sb.from('wf_swap_requests')
-        .select('id, shift_id, kind, from_staff_id, to_staff_id, note, claimed_at, shift_snapshot')
+        .select('id, shift_id, kind, status, from_staff_id, to_staff_id, note, claimed_at, created_at, shift_snapshot')
         .eq('location_id', loc).eq('status', 'pending').not('shift_id', 'is', null).order('claimed_at', { ascending: true }).limit(100);
       if (swErr) throw swErr;
       const shiftIds = (sw ?? []).map((r: any) => r.shift_id);
       const { data: swShifts } = shiftIds.length
-        ? await sb.from('wf_shifts').select('id, shift_date, start_time, finish_time, role_key').in('id', shiftIds).eq('location_id', loc)
+        ? await sb.from('wf_shifts').select('id, staff_id, shift_date, start_time, finish_time, break_mins, role_key').in('id', shiftIds).eq('location_id', loc)
         : { data: [] };
       const shOf: Record<string, any> = {}; for (const x of swShifts ?? []) shOf[x.id] = x;
+      // 5.12.177: asks on an OPEN shift (nobody on it): their order, pay rate and cost. A manager reads
+      // their own site's rates (20261121a); only the people who asked are priced, nobody else.
+      const openAsks = (sw ?? []).filter((r: any) => r.kind === 'claim' && shOf[r.shift_id] && !shOf[r.shift_id].staff_id);
+      const priced: Record<string, { place: number; askers: number; rate: number | null; cost: number | null }> = {};
+      if (openAsks.length) {
+        try {
+          const askIds = [...new Set(openAsks.map((r: any) => r.to_staff_id).filter(Boolean))];
+          const [{ data: who }, { data: roleRows }, { data: rc }, { data: prem }] = await Promise.all([
+            sb.from('wf_staff').select('id, role_key, rate_override, contracted_week').in('id', askIds).eq('location_id', loc),
+            sb.from('wf_roles').select('key, base_rate, salary_annual, contracted_week, premium_eligible').eq('location_id', loc),
+            sb.from('wf_rate_changes').select('target_kind, role_key, staff_id, new_rate, new_salary_annual, effective_from, status').eq('location_id', loc).eq('status', 'scheduled'),
+            sb.from('wf_venue_settings').select('premiums').eq('location_id', loc).maybeSingle(),
+          ]);
+          const staffOf: Record<string, any> = {}; for (const w of who ?? []) staffOf[w.id] = w;
+          const roleOf: Record<string, any> = {}; for (const r of roleRows ?? []) roleOf[r.key] = r;
+          const changes = (rc ?? []).map((c: any) => ({ targetKind: c.target_kind, roleKey: c.role_key, staffId: c.staff_id, status: c.status, effectiveFrom: c.effective_from,
+            newRate: c.new_rate != null ? Number(c.new_rate) : null, newSalaryAnnual: c.new_salary_annual != null ? Number(c.new_salary_annual) : null }));
+          const country = regionPack({ currency }).country;
+          const grouped = applicantsByShift(openAsks.map((r: any) => ({ id: r.id, shiftId: r.shift_id, kind: r.kind, status: 'pending', toStaffId: r.to_staff_id, claimedAt: r.claimed_at, createdAt: r.created_at })));
+          for (const [shiftId, list] of Object.entries(grouped)) {
+            const x = shOf[shiftId];
+            const sh = { date: x.shift_date, start: String(x.start_time || '').slice(0, 5), finish: String(x.finish_time || '').slice(0, 5), breakMins: Number(x.break_mins) || 0 };
+            for (const a of list as any[]) {
+              const st = staffOf[a.toStaffId];
+              const rr = roleOf[x.role_key || st?.role_key];
+              const role = rr ? { key: rr.key, rate: rr.base_rate != null ? Number(rr.base_rate) : null, salary: rr.salary_annual != null ? Number(rr.salary_annual) : null,
+                contractedWeek: rr.contracted_week != null ? Number(rr.contracted_week) : 40 } : null;
+              const person = st ? { id: st.id, rateOverride: st.rate_override != null ? Number(st.rate_override) : null, contractedWeek: st.contracted_week != null ? Number(st.contracted_week) : null } : null;
+              const { rate, source } = person || role ? applicantRate(person, role, sh.date, changes) : { rate: 0, source: 'none' };
+              priced[a.id] = { place: a.place, askers: (list as any[]).length, rate: rate > 0 ? Math.round(rate * 100) / 100 : null,
+                cost: rate > 0 ? applicantCost(sh, rate, { premiums: (prem as any)?.premiums ?? null, country, eligible: rr ? rr.premium_eligible !== false : true, source }) : null };
+            }
+          }
+        } catch (e) { console.error('[manager-snapshot] applicant rates:', (e as Error).message); }
+      }
       pendingSwaps = (sw ?? []).filter((r: any) => shOf[r.shift_id]).map((r: any) => ({
         id: r.id, kind: r.kind, note: r.note || null,
         toName: nameOf[r.to_staff_id] || 'Staff', fromName: r.from_staff_id ? (nameOf[r.from_staff_id] || 'Staff') : null,
         date: shOf[r.shift_id].shift_date, start: String(shOf[r.shift_id].start_time || '').slice(0, 5),
         finish: String(shOf[r.shift_id].finish_time || '').slice(0, 5), role: shOf[r.shift_id].role_key || null,
         claimedAt: r.claimed_at,
+        // 5.12.177: an ask on an open shift: which shift (the app groups them), the order, rate and cost.
+        shiftId: r.shift_id, toStaffId: r.to_staff_id,
+        ...(priced[r.id] ? priced[r.id] : {}),
       }));
     } catch { pendingSwaps = []; }
     if (full) try {

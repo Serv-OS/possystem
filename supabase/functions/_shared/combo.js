@@ -66,6 +66,41 @@ function normaliseEntry(raw, keepsPrice) {
   return { itemId, bump };
 }
 
+// 5.12.176: INCLUDED ITEMS (Peter, 30 Nov 2026: "the packages include certain products from the menu.
+// When people order it needs to include them always, but the staff will need to know what's going
+// into those packages. Build a stage that just says included items. They cannot be removed, but then
+// you can choose if they can be added to from their modifiers ... customers can't add or remove, it
+// just is the package, and the items go to the KDS, printer etc.").
+// An included step is a step with included: true. Its products are fixed: { itemId, bump: 0, qty,
+// addOns? }. It is stored as a 'quantity' step of exactly the sum of its quantities, part of the set
+// price, so every reader that knows steps (the order lines, the server's price check, the Multi site
+// menu) reads it right as it is: each included unit is one real pick line at 0.00, plus any add on.
+/** The most units one included product can have (a step holds at most 98, as every step). */
+export const INCLUDED_MAX = UNLIMITED - 1;
+export const INCLUDED_WORDS = 'Included items';
+/** True for a step whose products are always in the Combo, nobody chooses. */
+export const stepIncluded = (step) => !!step && step.included === true;
+
+function normaliseIncluded(r, index) {
+  const products = [];
+  let total = 0;
+  for (const raw of listOf(r.products)) {
+    const e = normaliseEntry(raw, false);
+    if (!e) continue;
+    const want = clamp(whole(isObj(raw) && raw.qty != null ? raw.qty : 1) || 1, 1, INCLUDED_MAX);
+    const addOns = isObj(raw) && raw.addOns === true;
+    const had = products.find((p) => p.itemId === e.itemId);
+    const room = INCLUDED_MAX - total;
+    if (room <= 0) break;
+    const qty = Math.min(want, room);
+    total += qty;
+    if (had) { had.qty += qty; if (addOns) had.addOns = true; continue; }
+    products.push({ itemId: e.itemId, bump: 0, qty, ...(addOns ? { addOns: true } : {}) });
+  }
+  const n = Math.max(1, total);
+  return { id: text(r.id) || `step-${index + 1}`, name: text(r.name) || INCLUDED_WORDS, selectionType: 'quantity', min: n, max: n, pricing: PRICING_SET, products, included: true };
+}
+
 /**
  * One step, always in a shape every screen can trust.
  *   single     up to 1 (exactly 1 when it must be chosen)
@@ -75,6 +110,7 @@ function normaliseEntry(raw, keepsPrice) {
  */
 export function normaliseStep(raw, index = 0) {
   const r = isObj(raw) ? raw : {};
+  if (r.included === true) return normaliseIncluded(r, index);
   const kind = KINDS.includes(r.selectionType ?? r.selection_type) ? (r.selectionType ?? r.selection_type) : 'single';
   let min = Math.max(0, whole(r.min));
   let max = Math.max(0, whole(r.max));
@@ -148,6 +184,7 @@ export function ruleWords(min, max) {
 /** The sentence under a step in the Back Office: the rule, whether it can be skipped, and repeats. */
 export function stepSentence(step) {
   const s = normaliseStep(step);
+  if (stepIncluded(s)) return 'Always in the package. Nobody chooses, adds or removes them.';
   const r = stepRule(s);
   const skip = r.min > 0 ? 'Customers must choose.' : 'Customers can skip it.';
   const again = s.selectionType === 'single' ? '' : r.repeat ? ' The same product can be picked again.' : ' Each product only once.';
@@ -157,13 +194,19 @@ export function stepSentence(step) {
 /** The form the Steps tab edits (the same form the Multi site menu uses for an option group). */
 export function stepForm(step) {
   const s = normaliseStep(step);
-  const choice = s.selectionType === ONCE_EACH ? 'multiple' : s.selectionType;
+  const choice = stepIncluded(s) ? 'included' : s.selectionType === ONCE_EACH ? 'multiple' : s.selectionType;
   return { choice, mustChoose: s.min > 0, onceEach: s.selectionType === ONCE_EACH, min: s.min, max: s.max };
 }
 
 /** A step with the form's rule on it (always a valid rule, whatever was typed). */
 export function stepWithForm(step, form) {
   const f = isObj(form) ? form : {};
+  if (f.choice === 'included') return normaliseStep({ ...(isObj(step) ? step : {}), included: true, products: listOf(step?.products).map((p) => ({ ...p, bump: 0 })) });
+  if (isObj(step) && step.included === true) {
+    // Out of Included: the products stay, their quantities and add on switches go.
+    const { included, ...rest } = step;   // eslint-disable-line no-unused-vars
+    step = { ...rest, products: listOf(step.products).map((p) => ({ itemId: p.itemId, bump: 0 })) };
+  }
   const choice = ['single', 'multiple', 'quantity'].includes(f.choice) ? f.choice : 'single';
   let rule;
   if (choice === 'single') rule = { selectionType: 'single', min: f.mustChoose ? 1 : 0, max: 1 };
@@ -241,18 +284,25 @@ export function comboWarnings(item, ctx = {}) {
       continue;
     }
     let usable = 0;
+    // An included product is always in the Combo: one that cannot be made stops the whole Combo.
+    const lvl = stepIncluded(step) ? 'stop' : 'note';
     for (const e of step.products) {
       const row = rows.get(e.itemId);
-      if (!row) { out.push({ stepId: step.id, level: 'note', words: `A product in "${step.name}" is not on the menu any more. Take it out of the step.` }); continue; }
+      if (stepIncluded(step) && row && typeof ctx.sizesOf === 'function' && listOf(ctx.sizesOf(row.id)).some((k) => k && !k.archived)) {
+        out.push({ stepId: step.id, level: 'stop', words: `${nameOf(row)} has variants. An included item cannot ask one: add the variant itself instead.` });
+        continue;
+      }
+      if (!row) { out.push({ stepId: step.id, level: lvl, words: `A product in "${step.name}" is not on the menu any more. Take it out of the step.` }); continue; }
       const block = stepProductBlock(row, { comboId: item.id });
-      if (block) { out.push({ stepId: step.id, level: 'note', words: `${nameOf(row)}: ${block}` }); continue; }
-      if (row.archived) { out.push({ stepId: step.id, level: 'note', words: `${nameOf(row)} is archived, so it is not offered.` }); continue; }
-      if (typeof ctx.hiddenHere === 'function' && ctx.hiddenHere(row)) { out.push({ stepId: step.id, level: 'note', words: `Head office hides ${nameOf(row)} on the POS, so it is not offered.` }); continue; }
+      if (block) { out.push({ stepId: step.id, level: lvl, words: `${nameOf(row)}: ${block}` }); continue; }
+      if (row.archived) { out.push({ stepId: step.id, level: lvl, words: `${nameOf(row)} is archived, so it is not offered.` }); continue; }
+      if (typeof ctx.hiddenHere === 'function' && ctx.hiddenHere(row)) { out.push({ stepId: step.id, level: lvl, words: `Head office hides ${nameOf(row)} on the POS, so it is not offered.` }); continue; }
       // A step that keeps prices sells the product at its own price: one with no price cannot be picked.
       if (step.pricing === PRICING_OWN && typeof ctx.noPriceRow === 'function' && ctx.noPriceRow(row)) { out.push({ stepId: step.id, level: 'note', words: `${nameOf(row)} has no price set, so it cannot be picked in a step that keeps prices. Set its price first.` }); continue; }
       usable += 1;
       if (off.has(row.id)) out.push({ stepId: step.id, level: 'note', words: `${nameOf(row)} is 86'd right now.` });
     }
+    if (stepIncluded(step)) continue;
     if (rule.min > 0 && usable === 0) out.push({ stepId: step.id, level: 'stop', words: `"${step.name}" must be chosen, but none of its products can be picked.` });
     else if (!rule.repeat && rule.min > usable) out.push({ stepId: step.id, level: 'stop', words: `"${step.name}" asks for ${rule.min}, but only ${usable} product${usable === 1 ? '' : 's'} can be picked, each once.` });
   }
@@ -386,6 +436,7 @@ export function stepStatus(step, picks) {
 
 /** What a step still needs, in words: "Pick 2 more", "Pick 1", "Optional", "Done". */
 export function stepNeedWords(step, picks) {
+  if (stepIncluded(step)) return 'Included';
   const s = stepStatus(step, picks);
   if (s.need > 0) {
     if (s.count > 0) return `Pick ${s.need} more`;
@@ -408,6 +459,7 @@ export function canPick(step, picks, entryId) {
   const s = normaliseStep(step);
   const st = stepStatus(s, picks);
   const r = stepRule(s);
+  if (stepIncluded(s)) return false;                                   // fixed: nothing to pick
   if (s.selectionType === 'single') return true;                       // a tap swaps the choice
   if (st.room < 1) return false;
   if (!r.repeat && picksOfStep(picks, s.id).some((p) => p.entryId === entryId)) return false;
@@ -424,6 +476,7 @@ export function canPick(step, picks, entryId) {
 export function tapEntry(step, picks, entryId, newPick) {
   const s = normaliseStep(step);
   const list = listOf(picks);
+  if (stepIncluded(s)) return list;                                     // never added or taken off
   const mine = picksOfStep(list, s.id);
   const has = mine.filter((p) => p.entryId === entryId);
   const r = stepRule(s);
@@ -440,6 +493,7 @@ export function tapEntry(step, picks, entryId, newPick) {
 export function untapEntry(step, picks, entryId) {
   const s = normaliseStep(step);
   const list = listOf(picks);
+  if (stepIncluded(s)) return list;
   const has = picksOfStep(list, s.id).filter((p) => p.entryId === entryId);
   if (!has.length) return list;
   const last = has[has.length - 1];
@@ -458,6 +512,9 @@ export function untapEntry(step, picks, entryId) {
 export function fixedAnswer(step, ctx = {}) {
   const s = normaliseStep(step);
   const r = stepRule(s);
+  // An included step is fixed by what it lists, each product its quantity (comboUnsellable and
+  // comboMissing say when one of them cannot be made).
+  if (stepIncluded(s)) return s.products.flatMap((p) => Array.from({ length: p.qty }, () => p.itemId));
   if (r.min !== r.max || r.max >= UNLIMITED || r.max < 1) return null;
   const shown = stepEntries(s, ctx, []);
   if (shown.length === 1 && (r.repeat || r.max === 1)) return Array.from({ length: r.max }, () => shown[0].entry.itemId);
@@ -468,6 +525,8 @@ export function fixedAnswer(step, ctx = {}) {
 /** True when every step fills itself: nothing to choose, so the Combo adds in one tap. */
 export function comboIsFixed(steps, ctx = {}) {
   const list = comboStepsOf(listOf(steps));
+  // 5.12.176: an included item that can take add ons opens the Combo, so they can be added before it goes on.
+  if (list.some((s) => stepIncluded(s) && s.products.some((p) => p.addOns === true))) return false;
   return list.length > 0 && list.every((s) => fixedAnswer(s, ctx) !== null);
 }
 
@@ -507,15 +566,28 @@ export function pickNeeds(pick, ctx = {}) {
 /** True for a step whose products go exactly as they are. */
 export const stepAsIs = (step) => !!step && step.asIs === true;
 
+/**
+ * True when this product of this step goes exactly as it is. In an included step that is each
+ * product's own switch: addOns true = its own options can be added to it (5.12.176).
+ */
+export function entryAsIs(step, entryId) {
+  if (!stepIncluded(step)) return stepAsIs(step);
+  const e = listOf(step.products).find((p) => p && p.itemId === entryId);
+  return !(e && e.addOns === true);
+}
+
 /** What a pick still needs in ITS step: in a step whose products go as they are, only a size. */
 export function stepPickNeeds(step, pick, ctx = {}) {
   const needs = pickNeeds(pick, ctx);
-  return stepAsIs(step) && needs === 'options' ? null : needs;
+  return entryAsIs(step, pick?.entryId) && needs === 'options' ? null : needs;
 }
 
-/** Does tapping this product in this step open its own options (a ">" on it)? ctx.hasOptions(row). */
-export function stepOpensOptions(step, row, ctx = {}) {
-  if (!row || stepAsIs(step)) return false;
+/**
+ * Does tapping this product in this step open its own options (a ">" on it)? ctx.hasOptions(row).
+ * entryId: the product the step lists (the row itself when not given).
+ */
+export function stepOpensOptions(step, row, ctx = {}, entryId = row?.id) {
+  if (!row || entryAsIs(step, entryId)) return false;
   return typeof ctx.hasOptions === 'function' ? !!ctx.hasOptions(row) : false;
 }
 
@@ -628,6 +700,22 @@ export function comboMissing(steps, picks, ctx = {}) {
  */
 export function comboUnsellable(item, ctx = {}) {
   for (const s of comboSteps(item)) {
+    if (stepIncluded(s)) {
+      // Every included product, each in its quantity (all of them together on the daily counts).
+      const all = fixedAnswer(s).map((id) => ({ stepId: s.id, entryId: id, itemId: id }));
+      for (const e of s.products) {
+        const st = entryState(e, { ...ctx, comboId: item.id }, []);
+        const what = nameOf(st.row || ctx.rowsById?.get?.(e.itemId));
+        if (st.state !== 'ok') return `${nameOf(item)} cannot be made right now: ${what} (${s.name}) ${st.state === 'type' ? 'is not sold for this order type' : st.state === 'out' ? 'is sold out' : 'is not on the menu here'}.`;
+        if (st.sizes.length) return `${nameOf(item)} cannot be made right now: ${what} (${s.name}) has variants.`;
+      }
+      const off = setOf(ctx.eightySix);
+      for (const [id, units] of unitsUsed(all, ctx)) {
+        const r = remaining(ctx, id);
+        if (off.has(id) || (r != null && units > r)) return `${nameOf(item)} cannot be made right now: not enough ${nameOf(rowsOf(ctx).get(id))} left.`;
+      }
+      continue;
+    }
     const r = stepRule(s);
     if (r.min < 1) continue;
     const open = stepEntries(s, { ...ctx, comboId: item.id }, []).filter((e) => e.state === 'ok');
@@ -968,6 +1056,7 @@ export function comboProductIds(value) {
 /** How many different products a step needs before anybody could answer it. 0 = it can be skipped. */
 export function stepNeeds(step) {
   const s = normaliseStep(step);
+  if (stepIncluded(s)) return s.products.length;          // every included product must be there
   if (s.min <= 0) return 0;
   return s.selectionType === ONCE_EACH ? s.min : 1;      // only "each product once" needs more than one
 }
@@ -990,7 +1079,7 @@ export function mapStepProducts(steps, idOf) {
     for (const p of s.products) {
       const id = text(idOf(p.itemId));
       if (!id) { left.push({ stepId: s.id, stepName: s.name, itemId: p.itemId }); continue; }
-      if (!products.some((x) => x.itemId === id)) products.push({ itemId: id, bump: p.bump });
+      if (!products.some((x) => x.itemId === id)) products.push({ ...p, itemId: id });   // 5.12.176: qty and addOns ride along
     }
     if (!products.length && stepNeeds(s) === 0) { dropped.push({ stepId: s.id, stepName: s.name }); continue; }
     out.push({ ...s, products });
@@ -1017,5 +1106,5 @@ export function unmetSteps(steps, has = () => true) {
 export function stepsSummary(value) {
   const steps = comboStepsOf(value);
   if (!steps.length) return 'no steps';
-  return steps.map((s) => `${s.name} (${s.products.length} product${s.products.length === 1 ? '' : 's'})`).join(', ');
+  return steps.map((s) => `${s.name} (${stepIncluded(s) ? 'included, ' : ''}${s.products.length} product${s.products.length === 1 ? '' : 's'})`).join(', ');
 }
