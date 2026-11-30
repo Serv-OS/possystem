@@ -42,13 +42,15 @@ test('the rule: only head office\'s list hides an option, never the plain switch
   // That must NOT hide it as an option.
   for (const screen of ['pos', 'bar', 'mpos', 'kiosk', 'online', 'qr', 'catering', 'hubrise']) assert.equal(optionHiddenOn(water, screen), false, screen);
   assert.equal(optionHiddenOn(null, 'online'), false, 'a plain option with no product behind it is never hidden');
-  // Dine in soda: off Online (and QR and catering, which read Online) and Delivery, on the POS and kiosk.
+  // Dine in soda: off Online (and QR, which reads Online) and Delivery, on the POS and kiosk.
+  // 5.12.169: Catering has its own place on the list, so Online being off no longer hides it there.
   assert.equal(optionHiddenOn(soda, 'pos'), false);
   assert.equal(optionHiddenOn(soda, 'mpos'), false);
   assert.equal(optionHiddenOn(soda, 'kiosk'), false);
   assert.equal(optionHiddenOn(soda, 'online'), true);
   assert.equal(optionHiddenOn(soda, 'qr'), true);
-  assert.equal(optionHiddenOn(soda, 'catering'), true);
+  assert.equal(optionHiddenOn(soda, 'catering'), false);
+  assert.equal(optionHiddenOn({ ...soda, visibility: { ...soda.visibility, notShownOn: [...soda.visibility.notShownOn, 'catering'] } }, 'catering'), true);
   assert.equal(optionHiddenOn(soda, 'hubrise'), true);
   // Delivery alone: shown for collection online, left out for a delivery order and on the platforms.
   const del = { id: 'x', visibility: { ...OFF, notShownOn: ['onlineDelivery'] } };
@@ -234,7 +236,7 @@ test('every screen that offers options asks the one rule', () => {
   const uses = {
     '../components/InlineItemFlow.jsx': /groupsShownOn\(allGroupDefs, optionRows, 'pos'\)/,                // POS and bar
     '../surfaces/mpos/MItemDetail.jsx': /groupsShownOn\(allGroupDefs, menuItems, 'pos'\)/,                  // phone POS
-    '../surfaces/online/OnlineItemSheet.jsx': /groupsShownOn\(\[\.\.\.fetched\.values\(\)\], shownOnRef\.current\.allItems, 'online', shownOnRef\.current\.fulfilment\)/,   // online, QR, catering
+    '../surfaces/online/OnlineItemSheet.jsx': /groupsShownOn\(\[\.\.\.fetched\.values\(\)\], shownOnRef\.current\.allItems, screen, shownOnRef\.current\.fulfilment\)/,   // online, QR, catering (5.12.169: screen="catering")
   };
   for (const [file, re] of Object.entries(uses)) assert.match(read(file), re, file);
   // Seen on the screen, 27 Nov 2026: the POS hands its picker a product list WITHOUT the sub items

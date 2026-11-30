@@ -327,14 +327,17 @@ test('the grid lists one menu\'s products; Bring in offers what is on the group\
 // ── SHOWS ON ────────────────────────────────────────────────────────────────
 
 test('Shows on: head office\'s list sits beside the site\'s switches and turns the named ones off', () => {
-  assert.deepEqual([...SHOWN_ON_KEYS], ['pos', 'kiosk', 'online', 'onlineDelivery']);
+  assert.deepEqual([...SHOWN_ON_KEYS], ['pos', 'kiosk', 'online', 'onlineDelivery', 'catering']);
   const site = { pos: true, kiosk: false, online: true, onlineDelivery: true, notSoldAs: ['delivery'] };
   const hidden = applyNotShownOn(site, ['online']);
   assert.deepEqual(hidden, { pos: true, kiosk: false, online: false, onlineDelivery: true, notSoldAs: ['delivery'], notShownOn: ['online'] });
   assert.equal(holdsNotShownOn({ visibility: hidden }, ['online']), true);
   assert.equal(holdsNotShownOn({ visibility: { ...hidden, online: true } }, ['online']), false, 'the switch was turned back on: publish writes it off again');
   // Every screen hides it with the rule it already has.
-  for (const ch of ['online', 'qr', 'catering', 'hubrise']) assert.equal(channelVisible({ visibility: hidden }, ch), false, ch);
+  for (const ch of ['online', 'qr', 'hubrise']) assert.equal(channelVisible({ visibility: hidden }, ch), false, ch);
+  // 5.12.169: Catering is its own place: off Online, still on the catering page until Catering is named too.
+  assert.equal(channelVisible({ visibility: hidden }, 'catering'), true);
+  assert.equal(channelVisible({ visibility: applyNotShownOn(site, ['online', 'catering']) }, 'catering'), false);
   assert.equal(channelVisible({ visibility: hidden }, 'pos'), true);
   assert.equal(channelVisible({ visibility: hidden }, 'kiosk'), false, 'the site\'s own kiosk switch is still the site\'s');
   // Given back: only the switch head office had hidden comes back on.
