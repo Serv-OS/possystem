@@ -9,7 +9,7 @@ import { applyChanges } from '../../../supabase/functions/_shared/msmDiff.js';
 import { checkChange } from '../../../supabase/functions/_shared/msmModel.js';
 import { A, B, ORG, idGen } from './msmFixture.js';
 import { groupVenues, groupSites, S, VAT } from './msmGroupFixture.js';
-import { ownProducts, bringInChanges, ownCountWords, ownGroups, bringInGroupChanges, ownGroupCountWords, unmanagedSubItems, repairSubItemsChanges, subItemCountWords, bringInAllChanges } from './msmBringIn.js';
+import { ownProducts, bringInChanges, ownCountWords, ownGroups, bringInGroupChanges, ownGroupCountWords, unmanagedSubItems, repairSubItemsChanges, subItemCountWords, bringInAllChanges, ownCategories, bringInCategoriesChanges } from './msmBringIn.js';
 
 function setup() {
   const v = groupVenues();
@@ -351,7 +351,7 @@ test('bring in all: own groups, own products and unmanaged sub items in one set,
   assert.equal(unmanagedSubItems(live, B, raw).length, 1);
   const r = bringInAllChanges(live, B, raw, { idGen: idGen('a'), siteName: 'Site B', orgId: ORG });
   assert.ok(r.ok, r.problems.join(' | '));
-  assert.deepEqual(r.counts, { groups: 1, products: 1, subItems: 1 });
+  assert.deepEqual(r.counts, { groups: 1, products: 1, subItems: 1, categories: 0 });
   for (const c of r.changes) assert.ok(checkChange(c).ok, `${c.target}: ${checkChange(c).words}`);
   const after = applyChanges(live, r.changes).central;
   assert.deepEqual(ownGroups(after, B, raw), []);
@@ -535,4 +535,44 @@ test('a tax rate a site still has is kept; a product whose site cannot be read i
   const none = repairNoCategoryChanges(eff, {}, { idGen: idGen('r') });
   assert.deepEqual(none.changes, []);
   assert.deepEqual(none.left.sort(), ['Caesar Salad', 'Garden Salad', 'Garlic Bread', 'Half']);
+});
+
+// 5.12.159 (Peter, 30 Nov 2026: "catagories with nothing in them dont come in and they need to").
+test('a site category with nothing in it is listed, comes in writing nothing at its site, and reaches the other site on publish', () => {
+  const { v, central, raw } = sandyStyle();
+  const mB = raw.menus[0].id;
+  raw.categories.push({ id: 'cat-b-desserts', location_id: B, menu_id: mB, parent_id: null, label: 'Desserts', icon: '🍰', color: '#a855f7', accounting_group: 'Food', sort_order: 9, default_course: 1, image: null });
+  assert.ok(ownCategories(central, B, raw).some((c) => c.id === 'cat-b-desserts' && c.name === 'Desserts'), 'listed as the site\'s own');
+  const r = bringInCategoriesChanges(central, B, raw, { venueCatIds: ['cat-b-desserts'], idGen: idGen('d'), siteName: 'Sandy' });
+  assert.ok(r.ok, r.problems.join(' | '));
+  for (const c of r.changes) assert.ok(checkChange(c).ok, `${c.target}: ${checkChange(c).words}`);
+  assert.deepEqual(r.changes.map((c) => [c.target, c.op, c.after.label]), [['category', 'create', 'Desserts']]);
+  const after = applyChanges(central, r.changes).central;
+  const touched = touchedFromChanges(r.changes);
+  const atB = planSite({ central: after, touched, locationId: B, orgId: ORG, venue: raw });
+  assert.deepEqual(atB.lines, [], 'nothing written at Sandy');
+  assert.deepEqual(atB.writes.categories.insert, []);
+  assert.deepEqual(atB.writes.maps.categories, [{ category_id: r.changes[0].entity_id, venue_category_id: 'cat-b-desserts' }]);
+  const atA = planSite({ central: after, touched, locationId: A, orgId: ORG, venue: v[A] });
+  assert.deepEqual(atA.writes.categories.insert.map((c) => c.label), ['Desserts'], 'the other site gets it, empty');
+  // As for any new category at a site: Review and publish asks which category it prints like.
+  assert.deepEqual(atA.problems.filter((p) => p.level === 'block').map((p) => p.code), ['new_category_unrouted']);
+  assert.ok(!ownCategories(after, B, raw).some((c) => c.id === 'cat-b-desserts'), 'gone from the list once in the draft');
+});
+
+test('publish: a new empty category goes to every site; one holding a product on at one site only does not', () => {
+  const { v, central } = setup();
+  const empty = { target: 'category', entity_id: 'e0000000-0000-4000-8000-000000000001', location_id: null, op: 'create', before: {},
+    after: { label: 'Specials', parent_id: null, route_like_id: null, icon: null, color: null, accounting_group: '', default_course: 1, sort_order: 50, image: null, archived: false } };
+  assert.ok(checkChange(empty).ok, checkChange(empty).words);
+  const after = applyChanges(central, [empty]).central;
+  for (const loc of [A, B]) {
+    const plan = planSite({ central: after, touched: touchedFromChanges([empty]), locationId: loc, orgId: ORG, venue: v[loc] });
+    assert.deepEqual(plan.writes.categories.insert.map((c) => c.label), ['Specials'], `made at ${loc}`);
+  }
+  // The same category with a product in it, on at B only: A is left alone (made when a product there needs it).
+  const { raw } = sandyStyle();
+  const r = bringInChanges(central, B, raw, 'own-caesar', { idGen: idGen('s'), siteName: 'Sandy' });
+  assert.ok(r.ok, r.problems.join(' | '));
+  assert.deepEqual(writesAt(central, r.changes, A, v[A], false), []);
 });
