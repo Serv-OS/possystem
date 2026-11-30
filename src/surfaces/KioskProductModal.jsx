@@ -769,6 +769,7 @@ export default function KioskProductModal({ item, allItems = [], brandColor, bra
             color: 'var(--kFgMuted)',
             lineHeight: 1.5,
             marginBottom: 'clamp(16px, 2.2vw, 24px)',
+            whiteSpace: 'pre-line',
           }}>{tItemDescription(item)}</div>
         )}
 
