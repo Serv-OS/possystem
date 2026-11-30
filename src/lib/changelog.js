@@ -11,6 +11,21 @@ export const CHANGELOG = [
     ],
   },
   {
+    v: '5.12.176',
+    date: '30 Nov 2026',
+    items: [
+      'Combos (packages) have a new kind of step: Included items. List the products the package always holds, with how many of each. Nobody chooses, adds or removes them on the POS, phone POS, bar, kiosk, online, QR or the catering page: they show as an "Included" list. Each one goes to the kitchen screen and printer as its own item, at no extra price.',
+      'Each included product has an Add ons tick. Ticked, staff and customers can open it and add its own options (paid options charge on top). Not ticked, it goes exactly as it is.',
+    ],
+  },
+  {
+    v: '5.12.175',
+    date: '30 Nov 2026',
+    items: [
+      'Team Chat announcements: tap "Seen by" under an announcement to see who has seen it and when, and a "Not seen yet" list of who has not. The sender, the chat\'s admins and the owner see it, in the staff app, the Manager app and Back Office. Times start from the database update (20261229a); reads from before it show the name without a time.',
+    ],
+  },
+  {
     v: '5.12.174',
     date: '30 Nov 2026',
     items: [

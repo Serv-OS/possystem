@@ -33,7 +33,7 @@ import { applyChanges } from '../../../supabase/functions/_shared/msmDiff.js';
 import { MAIN_MENU, extraMenus, extraMenuAt, menuKeysValue } from '../../../supabase/functions/_shared/msmMenus.js';
 import { touchEverything, comboWithSteps } from '../../../supabase/functions/_shared/msmImport.js';
 // 5.12.124: a site's Combo comes in WITH its steps (the same rules as everywhere: src/lib/combo.js).
-import { comboStepsOf, comboColumnValue, comboProductIds, mapStepProducts, stepProductBlock, stepsSummary, unmetSteps } from '../combo.js';
+import { comboStepsOf, comboColumnValue, comboProductIds, mapStepProducts, stepProductBlock, stepsSummary, unmetSteps, stepIncluded } from '../combo.js';
 import { comboColumnReady } from './msmComboRows.js';
 import { importTaxByType, sizeKeptTax, mapRateDescriptor } from '../../../supabase/functions/_shared/msmTax.js';
 import {
@@ -261,7 +261,13 @@ export function bringInChanges(central, locationId, raw, venueItemId, opts = {})
     // A NEW Combo takes the site's steps, with every product swapped for the Multi site menu's. A linked
     // one keeps the Multi site menu's steps (the site's own are kept by the settle below when they differ).
     if (!link) {
-      const mapped = mapStepProducts(steps0, (iid) => productOfItem.get(iid) || null).steps;
+      const { steps: mapped, left: leftOut } = mapStepProducts(steps0, (iid) => productOfItem.get(iid) || null);
+      // 5.12.176: an included item is always in the Combo. One that cannot come in stops it, in words.
+      const lostIncluded = leftOut.find((l) => steps0.some((s) => s.id === l.stepId && stepIncluded(s)));
+      if (lostIncluded) {
+        const off = [...new Set(notHere.filter(Boolean))];
+        return fail(`${nameOf(row)} cannot come in yet. An included item of "${lostIncluded.stepName}" cannot come into the Multi site menu${off.length ? ` (${off.slice(0, 3).join(', ')} ${off.length === 1 ? 'is' : 'are'} switched off at ${siteName})` : ''}. Turn it on at ${siteName}, or take it out of the step, first. Nothing was added to the draft.`);
+      }
       // A step customers must answer that would have too few products in the Multi site menu (its
       // products are switched off at the site, or gone) would block every publish of the draft: it
       // stops here, in words (review of 27 Nov 2026).
