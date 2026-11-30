@@ -1,5 +1,20 @@
 export const CHANGELOG = [
   {
+    v: '5.12.152',
+    date: '29 Nov 2026',
+    items: [
+      'Payroll fixes from a full review of 5.12.147 to 5.12.151.',
+      'Tips: a refund made on the POS now takes its tip off the server\'s tips. The POS writes the refund time as a number, which the tip ledger skipped, so refunded tips were still paid.',
+      'Tips: a refund of a tip from an earlier pay period can no longer make tips negative or come off wages. Tips stop at 0 and Payroll warns with the amount left over.',
+      'Tips: a tip pool share handed over in cash is no longer wrongly flagged as paid out more than owed.',
+      'Xero Payroll (UK): every timesheet is read, however many (one read stopped at 1000 rows, so hours could be sent short). A failed read stops the send.',
+      'Xero Payroll (UK): one Xero employee can be matched to only one ServOS person at an employer (two would each replace the other\'s timesheet). A person sent before who now has no approved hours has their timesheet taken out of Xero, unless it is in a posted pay run.',
+      'QuickBooks payroll file (US): regular hours now include paid breaks and hours in overtime exempt jobs. Paid time off hours go in a Vacation Pay column. Pay premiums, the California meal premium and salary are on the check sheet with a warning to add them in QuickBooks. People with only paid time off or salary are no longer left out.',
+      'QuickBooks payroll file (US): every staff record is read (paged), and the file stops if a payroll line has no staff record, instead of going in as Unknown.',
+      'Timesheets: deleting a timesheet with no reason no longer shows an earlier edit\'s reason as the reason for the delete.',
+    ],
+  },
+  {
     v: '5.12.151',
     date: '29 Nov 2026',
     items: [

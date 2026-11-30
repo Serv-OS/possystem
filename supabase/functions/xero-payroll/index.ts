@@ -172,6 +172,14 @@ Deno.serve(async (req) => {
       if (!ctx.employer) return json({ error: gaps[0] }, 400);
       const personKey = String(body.personKey || '');
       if (!personKey) return json({ error: 'personKey required' }, 400);
+      // 5.12.152: one Xero employee belongs to ONE ServOS person per employer. Two people on one
+      // Xero employee would each replace the other's timesheet and lose hours.
+      if (body.employeeId) {
+        const { data: clash, error: cErr } = await sb.from('wf_payroll_ids').select('person_key')
+          .eq('employer_id', ctx.employer.id).eq('xero_employee_id', String(body.employeeId)).neq('person_key', personKey).limit(1);
+        if (cErr) return json({ error: cErr.message }, 400);
+        if (clash?.length) return json({ error: 'That Xero employee is already matched to someone else here. If it is the same person working at two sites, link them as one person in Team first; otherwise choose another Xero employee.' }, 400);
+      }
       const { error } = await sb.from('wf_payroll_ids').upsert({
         org_id: ctx.employer.orgId, employer_id: ctx.employer.id, person_key: personKey,
         xero_employee_id: body.employeeId ? String(body.employeeId) : null, updated_at: new Date().toISOString(),
@@ -198,10 +206,17 @@ Deno.serve(async (req) => {
       const fromIso = new Date(Date.parse(`${start}T00:00:00Z`) - 86400000).toISOString();
       const toIso = new Date(Date.parse(`${end}T00:00:00Z`) + 2 * 86400000).toISOString();
       const sheets: any[] = [];
+      // 5.12.152: paged by id (one read answers at most 1000 rows) and a failed read stops the send,
+      // so hours are never sent short.
       for (let i = 0; i < recordIds.length; i += 200) {
-        const { data } = await sb.from('wf_timesheets').select('staff_id, clock_in, actual_hours, paid_break_mins, status')
-          .in('staff_id', recordIds.slice(i, i + 200)).gte('clock_in', fromIso).lt('clock_in', toIso).limit(20000);
-        (data || []).forEach((t: any) => sheets.push({ ...t, tz: tz[staffLoc[t.staff_id]] }));
+        for (let off = 0; off < 100000; off += 1000) {
+          const { data, error } = await sb.from('wf_timesheets').select('id, staff_id, clock_in, actual_hours, paid_break_mins, status')
+            .in('staff_id', recordIds.slice(i, i + 200)).gte('clock_in', fromIso).lt('clock_in', toIso)
+            .order('id', { ascending: true }).range(off, off + 999);
+          if (error) throw new Error(`Could not read the timesheets: ${error.message}`);
+          (data || []).forEach((t: any) => sheets.push({ ...t, tz: tz[staffLoc[t.staff_id]] }));
+          if (!data || data.length < 1000) break;
+        }
       }
       const [{ data: idRows }, employees, { data: logRows }] = await Promise.all([
         sb.from('wf_payroll_ids').select('person_key, xero_employee_id').eq('employer_id', ctx.employer.id),
@@ -234,16 +249,30 @@ Deno.serve(async (req) => {
       // send
       const only = Array.isArray(body.personKeys) && body.personKeys.length ? new Set(body.personKeys.map(String)) : null;
       const results: any[] = [];
+      // 5.12.152: an employee matched to two ServOS people (matched before the link check) is
+      // never sent: each send would replace the other's timesheet and lose hours.
+      const perEmployee: Record<string, number> = {};
+      rows.forEach((r: any) => { if (r.employeeId) perEmployee[r.employeeId] = (perEmployee[r.employeeId] || 0) + 1; });
       for (const r of rows) {
         if (only && !only.has(r.key)) continue;
         if (!r.employeeId) { results.push({ key: r.key, name: r.name, result: 'not_linked' }); continue; }
-        if (!r.lines.length) { results.push({ key: r.key, name: r.name, result: 'no_hours' }); continue; }
+        if (perEmployee[r.employeeId] > 1) { results.push({ key: r.key, name: r.name, result: 'shared_employee' }); continue; }
         const refId = `${ctx.employer.id}:${start}:${r.key}`;
+        // No approved hours now: a timesheet sent before must not stay in Xero and be paid.
+        if (!r.lines.length && !(r.sent && r.sent.status === 'ok')) { results.push({ key: r.key, name: r.name, result: 'no_hours' }); continue; }
         try {
           const found = await xeroPayrollApi(accessToken, tenantId, `/timesheets?filter=${encodeURIComponent(`employeeId==${r.employeeId}`)}`);
           const existing = (found?.timesheets || []).find((t: any) => String(t.startDate || '').slice(0, 10) === start && String(t.endDate || '').slice(0, 10) === end);
           const what = existingAction(existing?.status);
           if (what === 'leave') { results.push({ key: r.key, name: r.name, result: 'already_paid' }); continue; }
+          if (!r.lines.length) {
+            if (what === 'create') { results.push({ key: r.key, name: r.name, result: 'no_hours' }); continue; }
+            if (what === 'revert_and_replace') await xeroPayrollApi(accessToken, tenantId, `/timesheets/${existing.timesheetID}/RevertToDraft`, { method: 'POST' });
+            await xeroPayrollApi(accessToken, tenantId, `/timesheets/${existing.timesheetID}`, { method: 'DELETE' });
+            await writeLog(locationId, refId, { xero_id: null, status: 'removed', detail: { hours: 0, removed: existing.timesheetID, by: acc.userId } });
+            results.push({ key: r.key, name: r.name, result: 'removed', hours: 0 });
+            continue;
+          }
           if (what === 'revert_and_replace') await xeroPayrollApi(accessToken, tenantId, `/timesheets/${existing.timesheetID}/RevertToDraft`, { method: 'POST' });
           if (what !== 'create') await xeroPayrollApi(accessToken, tenantId, `/timesheets/${existing.timesheetID}`, { method: 'DELETE' });
           const made = await xeroPayrollApi(accessToken, tenantId, '/timesheets', {
