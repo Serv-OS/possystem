@@ -18,7 +18,6 @@ const RB = read('supabase/migrations/20261227a_OPS_wf_open_shift_applicants_ROLL
 // lifted from its text, unchanged, and run here.
 const LABOUR = read('src/staff/labour.js');
 const lift = (name) => { const a = LABOUR.indexOf(`export function ${name}(`); const b = LABOUR.indexOf('\n}\n', a) + 3; return LABOUR.slice(a, b).replace('export ', ''); };
-// eslint-disable-next-line no-new-func
 const resolveRateOn = new Function(`const CONTRACTED_WEEK = 40;\n${lift('resolveRate')}\n${lift('resolveRateOn')}\nreturn resolveRateOn;`)();
 
 // ── the rules ───────────────────────────────────────────────────────────────
