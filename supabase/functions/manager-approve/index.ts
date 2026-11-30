@@ -368,7 +368,7 @@ Deno.serve(async (req) => {
         sb.from('locations').select('id, name, currency, org_id').eq('id', loc).maybeSingle(),
         r.shift_id ? sb.from('wf_shifts').select('shift_date, start_time, finish_time').eq('id', r.shift_id).maybeSingle() : Promise.resolve({ data: null }),
       ]);
-      // 5.12.174 (20261227a): picking one person for an open shift declines everyone else who asked
+      // 5.12.177 (20261227a): picking one person for an open shift declines everyone else who asked
       // for it in the same locked step; the database names them (r.others) and each one is told here.
       const others: any[] = Array.isArray(r.others) ? r.others.filter((o: any) => o?.to_staff_id) : [];
       const ids = [...new Set([r.to_staff_id, r.from_staff_id, ...others.map((o: any) => o.to_staff_id)].filter(Boolean))];

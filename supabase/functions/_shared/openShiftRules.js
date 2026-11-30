@@ -94,7 +94,7 @@ export const PROBLEM_WORDS = {
   not_pending: 'That request has already been decided.',
   shift_gone: 'The shift was deleted, so the request is closed.',
   self: 'You cannot decide a swap you are part of. Ask another manager.',
-  // 5.12.174 (20261227a): several people can ask for one open shift; nobody twice.
+  // 5.12.177 (20261227a): several people can ask for one open shift; nobody twice.
   already_asked: 'You have already asked for this shift. A manager is deciding.',
 };
 
@@ -209,7 +209,7 @@ export const textAsked = (venue, sh, country) => `${venueOf(venue)}: your reques
 // 5.12.168 (Mozz feedback, 30 Nov 2026): a shift someone asked for was deleted and their app still said
 // "Waiting for approval". When a shift is taken off the rota, everyone with a live request on it is told.
 export const textShiftRemoved = (venue, sh, country) => `${venueOf(venue)}: the shift ${shiftWords(sh, country)} has been taken off the rota, so your request for it is closed.`;
-// 5.12.174 (Mozz feedback, 30 Nov 2026): several people asked for one open shift and a manager picked
+// 5.12.177 (Mozz feedback, 30 Nov 2026): several people asked for one open shift and a manager picked
 // someone else. Everyone who was not picked is told, by text and app message.
 export const textNotPicked = (venue, sh, country) => `${venueOf(venue)}: the shift ${shiftWords(sh, country)} has gone to someone else this time. Thank you for asking. Nothing has changed on your rota.`;
 export const textDeclined = (venue, sh, country) => `${venueOf(venue)}: a manager declined the change to the shift ${shiftWords(sh, country)}. Nothing has changed on the rota.`;

@@ -1,6 +1,6 @@
 export const CHANGELOG = [
   {
-    v: '5.12.174',
+    v: '5.12.177',
     date: '30 Nov 2026',
     items: [
       'Open shifts: where a manager approves claims, several people can now ask for the same open shift. Before, the first person to ask locked it and everyone else saw "Someone has already asked".',
@@ -8,6 +8,15 @@ export const CHANGELOG = [
       'Back Office (Rota) and the Manager app (Team) list everyone who asked, in order (1st, 2nd, 3rd), with the time they asked, their pay rate and what the shift costs with them on it. The lowest cost is marked.',
       'Pick puts that person on the shift. Everyone else who asked is told by text and app message that it went to someone else.',
       'Venues set to "straight away" are unchanged: the first claim still gets the shift.',
+    ],
+  },
+  {
+    v: '5.12.174',
+    date: '30 Nov 2026',
+    items: [
+      'Suppliers: a new Delivery time box on the Details tab (for example 7:00 to 10:00).',
+      'Order pad: the line under the title shows the next delivery, the time it arrives and the order by time, on a single site pad too.',
+      'Suppliers: the "No delivery fee over the minimum" tick now saves on an existing supplier.',
     ],
   },
   {

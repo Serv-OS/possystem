@@ -41,7 +41,7 @@ import { businessDayOf, businessDayWindow } from '../_shared/businessDay.js';
 import { venueClock } from '../_shared/accountingData.ts';
 import { timesheetDayMs, timesheetCost } from '../_shared/tradingSales.js';
 import { leaveOutDemo } from '../_shared/demoHistory.js';
-// 5.12.174 (Mozz feedback, 30 Nov 2026): several people can ask for one open shift; the manager sees
+// 5.12.177 (Mozz feedback, 30 Nov 2026): several people can ask for one open shift; the manager sees
 // each one's order, pay rate and the shift's cost with them on it (the Back Office rule).
 import { applicantsByShift, applicantRate, applicantCost } from '../_shared/openShiftApplicants.js';
 import { regionPack } from '../_shared/regionPack.js';
@@ -300,7 +300,7 @@ Deno.serve(async (req) => {
         ? await sb.from('wf_shifts').select('id, staff_id, shift_date, start_time, finish_time, break_mins, role_key').in('id', shiftIds).eq('location_id', loc)
         : { data: [] };
       const shOf: Record<string, any> = {}; for (const x of swShifts ?? []) shOf[x.id] = x;
-      // 5.12.174: asks on an OPEN shift (nobody on it): their order, pay rate and cost. A manager reads
+      // 5.12.177: asks on an OPEN shift (nobody on it): their order, pay rate and cost. A manager reads
       // their own site's rates (20261121a); only the people who asked are priced, nobody else.
       const openAsks = (sw ?? []).filter((r: any) => r.kind === 'claim' && shOf[r.shift_id] && !shOf[r.shift_id].staff_id);
       const priced: Record<string, { place: number; askers: number; rate: number | null; cost: number | null }> = {};
@@ -341,7 +341,7 @@ Deno.serve(async (req) => {
         date: shOf[r.shift_id].shift_date, start: String(shOf[r.shift_id].start_time || '').slice(0, 5),
         finish: String(shOf[r.shift_id].finish_time || '').slice(0, 5), role: shOf[r.shift_id].role_key || null,
         claimedAt: r.claimed_at,
-        // 5.12.174: an ask on an open shift: which shift (the app groups them), the order, rate and cost.
+        // 5.12.177: an ask on an open shift: which shift (the app groups them), the order, rate and cost.
         shiftId: r.shift_id, toStaffId: r.to_staff_id,
         ...(priced[r.id] ? priced[r.id] : {}),
       }));

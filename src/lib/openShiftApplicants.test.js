@@ -1,6 +1,6 @@
 // src/lib/openShiftApplicants.test.js
 //
-// 5.12.174 (Mozz feedback, 30 Nov 2026): several people ask for one open shift, a manager picks.
+// 5.12.177 (Mozz feedback, 30 Nov 2026): several people ask for one open shift, a manager picks.
 // The rules (supabase/functions/_shared/openShiftApplicants.js), the SQL text of 20261227a and its
 // ROLLBACK (the local Postgres proof is supabase/tests/wf_open_shift_applicants/run.mjs), and the
 // wiring in the staff app, Back Office, the Manager app and the two edge functions.
@@ -101,9 +101,9 @@ test('the words: a not picked text, and asking twice', () => {
 });
 
 // ── the SQL ─────────────────────────────────────────────────────────────────
-test('20261227a is the newest migration number', () => {
-  const nums = readdirSync(new URL('../../supabase/migrations/', import.meta.url)).filter((f) => /^\d{8}[a-z]_/.test(f)).map((f) => f.slice(0, 9)).sort();
-  assert.equal(nums[nums.length - 1], '20261227a');
+test('20261227a is used by this change alone (its file and its ROLLBACK)', () => {
+  const files = readdirSync(new URL('../../supabase/migrations/', import.meta.url)).filter((f) => f.startsWith('20261227a_'));
+  assert.deepEqual(files.sort(), ['20261227a_OPS_wf_open_shift_applicants.sql', '20261227a_OPS_wf_open_shift_applicants_ROLLBACK.sql']);
 });
 
 test('both files: ASCII, no exclamation mark, Ops only, one transaction, a 3 s lock wait, a check row', () => {

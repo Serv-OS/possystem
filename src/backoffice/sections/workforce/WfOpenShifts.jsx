@@ -19,7 +19,7 @@ import { activeCountry } from '../../../lib/regionPack';
 // at a UK venue, byte for byte as before, "5:00 PM to 11:00 PM" at a US one. The <input type="time">
 // boxes keep their own 'HH:MM' values; the request words come through shiftWords with the country.
 import { venueSpan } from '../../../lib/venueDates';
-// 5.12.174 (Mozz feedback, 30 Nov 2026): several people can ask for one open shift. The manager sees
+// 5.12.177 (Mozz feedback, 30 Nov 2026): several people can ask for one open shift. The manager sees
 // them in the order they asked, with each one's pay rate and the shift's cost with them on it, and
 // picks one. Picking declines the rest and texts everyone (manager-approve swap.decide, 20261227a).
 import { applicantsByShift, placeWords, cheapestApplicant, askedWords } from '../../../../supabase/functions/_shared/openShiftApplicants.js';
@@ -107,7 +107,7 @@ export function OpenShiftsCard({ openShifts, requests, shiftsById, staffById, ro
   const country = activeCountry();
   const roleLbl = (k) => roles?.map?.[k]?.lbl || k || 'Any position';
   const nameOf = (id) => staffById[id]?.name || 'Someone';
-  // 5.12.174: asks on an OPEN shift (nobody on it) are grouped by shift, in the order they were asked.
+  // 5.12.177: asks on an OPEN shift (nobody on it) are grouped by shift, in the order they were asked.
   // Everything else waiting (someone taking a colleague's dropped or offered shift) is one row, as before.
   const isOpenAsk = (r) => r.kind === 'claim' && r.status === 'pending' && shiftsById[r.shiftId] && !shiftsById[r.shiftId].staffId;
   const asks = applicantsByShift((requests || []).filter(isOpenAsk));

@@ -12,7 +12,7 @@ import { localeString, hhmmText } from '../../../supabase/functions/_shared/venu
 import { Header, Stat, SectionTitle, mono } from './ui';
 import { Icon } from '../../components/ServOSIcons';
 import { useLayout } from './useLayout';
-// 5.12.174 (Mozz feedback, 30 Nov 2026): several people can ask for one open shift; pick one.
+// 5.12.177 (Mozz feedback, 30 Nov 2026): several people can ask for one open shift; pick one.
 import { placeWords, cheapestApplicant } from '../../../supabase/functions/_shared/openShiftApplicants.js';
 import { cols } from './layout';
 
@@ -88,7 +88,7 @@ export default function ManagerTeam({ ctx }) {
   const pendingTo = (team?.pendingTimeOff || []).filter((l) => !done[l.id]);
   // v5.11.101: shift claims and swaps waiting for a manager (venue setting: need manager approval).
   const pendingSw = (team?.pendingSwaps || []).filter((w) => !done[w.id]);
-  // 5.12.174: asks on an open shift (the server sends their place) are grouped by shift, in the order
+  // 5.12.177: asks on an open shift (the server sends their place) are grouped by shift, in the order
   // asked, with each one's pay rate and the shift's cost. The rest stay one card each, as before.
   const askGroups = [];
   { const at = {}; for (const w of pendingSw) {
@@ -140,7 +140,7 @@ export default function ManagerTeam({ ctx }) {
     setActing(null);
     if (onResult(r)) { setDone((d) => ({ ...d, [id]: true })); refreshSnap?.(); }
   };
-  // 5.12.174: picking one person for an open shift declines the others on the server; they leave the list.
+  // 5.12.177: picking one person for an open shift declines the others on the server; they leave the list.
   const pickSw = async (group, id) => {
     setActing(`sw-${id}-approved`); setActErr('');
     const r = await managerApprove(loc, pin, 'swap.decide', id, { decision: 'approved' });

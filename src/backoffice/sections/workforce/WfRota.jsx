@@ -597,7 +597,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
     } finally { setSaving(false); }
   }
 
-  // 5.12.174 (Mozz feedback, 30 Nov 2026): what each person who asked for an open shift would cost on
+  // 5.12.177 (Mozz feedback, 30 Nov 2026): what each person who asked for an open shift would cost on
   // it, by the rota's own rule (their rate on the shift's date, the shift's position, pay premiums).
   const priceOf = (staffId, sh) => {
     const s = staffById[staffId];

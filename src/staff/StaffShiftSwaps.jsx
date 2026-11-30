@@ -88,7 +88,7 @@ export function SwapsSection({ swaps, locale, call, onChanged }) {
     catch (e) { setErr(e.message); }
     finally { setBusy(null); }
   };
-  // 5.12.174 (Mozz feedback, 30 Nov 2026): where a manager approves, several people can ask for one open
+  // 5.12.177 (Mozz feedback, 30 Nov 2026): where a manager approves, several people can ask for one open
   // shift and the manager picks who gets it. Asking puts you on its list; you can withdraw.
   const claimWords = (r) => (r.outcome === 'assigned' ? 'It is yours. It is on your shifts now.'
     : r.place ? 'Asked. You are on the list. A manager picks who gets it, and we will text you.' : 'Asked. A manager decides, and we will text you.');

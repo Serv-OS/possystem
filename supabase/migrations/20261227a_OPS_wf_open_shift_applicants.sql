@@ -1,12 +1,12 @@
 -- 20261227a_OPS_wf_open_shift_applicants.sql
--- Release 5.12.174, Workforce: several people can ask for one open shift, and a manager picks.
+-- Release 5.12.177, Workforce: several people can ask for one open shift, and a manager picks.
 --
 -- ############################################################################
 -- #  OPS DB ONLY   project ref  tbetcegmszzotrwdtqhi                          #
 -- #  Peter runs this by hand (Claude cannot run DDL on production).           #
 -- #  One transaction: any error and nothing changes. It refuses a second run. #
 -- #  Lock wait 3 s (it gives up, nothing changes).                            #
--- #  Run it BEFORE the 5.12.174 staff-portal and manager-approve are deployed.#
+-- #  Run it BEFORE the 5.12.177 staff-portal and manager-approve are deployed.#
 -- ############################################################################
 --
 -- WHY (Mozz feedback, 30 Nov 2026)

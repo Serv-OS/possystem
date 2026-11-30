@@ -21,7 +21,7 @@ import { availabilityChangesFrom, changesFromWords, availabilityInEffect, pendin
 // 5.12.91 (HR feedback batch 2): Part of the day with the site's own options, and patterns for future weeks.
 import { partDayOptions, cleanPerDay, weekChoices, weekProblem, upcomingPatterns } from '../_shared/availabilityChoices.js';
 import { workweekStartDow } from '../_shared/venueDates.js';
-// 5.12.174 (Mozz feedback, 30 Nov 2026): several people can ask for one open shift; a manager picks.
+// 5.12.177 (Mozz feedback, 30 Nov 2026): several people can ask for one open shift; a manager picks.
 import { placeWords } from '../_shared/openShiftApplicants.js';
 
 type Admin = any;
@@ -90,7 +90,7 @@ export async function swapsSnapshot(admin: Admin, staff: any, v: Venue) {
   const liveReqs = (live ?? []).map(mapReq);
   const settings = vs?.settings ?? {};
   const mode = swapMode(settings);
-  // 5.12.174 (20261227a): where a manager approves, an open shift keeps a list of everyone who asked,
+  // 5.12.177 (20261227a): where a manager approves, an open shift keeps a list of everyone who asked,
   // so another person's ask never blocks mine (the judge is given no request for an open shift). My
   // own waiting ask shows on the shift as "Waiting for the manager", with Withdraw. With the venue
   // setting 'instant' a waiting ask still means "taken" (first come, first served, as before).
@@ -135,7 +135,7 @@ export async function swapsSnapshot(admin: Admin, staff: any, v: Venue) {
     date: sh.date, start: sh.start, finish: sh.finish, breakMins: sh.breakMins, section: sh.section,
     role: roleLabel[sh.roleKey] || sh.roleKey || null, fromName: rq?.fromStaffId ? (nameOf[rq.fromStaffId] || 'A colleague') : null,
     note: rq?.note || null, why: why ? why.text : null, whyCode: why ? why.code : null,
-    // 5.12.174: I asked for this open shift and wait for the manager to pick (Withdraw closes my ask).
+    // 5.12.177: I asked for this open shift and wait for the manager to pick (Withdraw closes my ask).
     asked: false,
   });
 
@@ -347,7 +347,7 @@ export async function handleSwapAction(admin: Admin, staff: any, action: string,
       if (owner) await notifyStaff(v, [owner], textTaken(v.name, staff.name, sh, v.country), { ref: r.request_id });
     }
     if (sh && r.outcome === 'pending') {
-      // 5.12.174: on an open shift the answer says where they are on its list (1st, 2nd ...).
+      // 5.12.177: on an open shift the answer says where they are on its list (1st, 2nd ...).
       const place = Number(r.place) || 0;
       try {
         await admin.from('activity_events').insert({

@@ -1,6 +1,6 @@
 // supabase/functions/_shared/openShiftApplicants.js
 //
-// 5.12.174 (Mozz feedback, 30 Nov 2026): OPEN SHIFT APPLICANTS. At a venue where a manager approves
+// 5.12.177 (Mozz feedback, 30 Nov 2026): OPEN SHIFT APPLICANTS. At a venue where a manager approves
 // claims, several people can ask for one open shift (20261227a). A manager sees them in the order
 // they asked, with each one's pay rate and what the shift would cost with them on it, and picks one.
 // Picking declines the rest (wf_swap_decide) and every one of them is told.

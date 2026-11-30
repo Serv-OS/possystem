@@ -191,7 +191,7 @@ test('siteCommitValue: an emptied order email, minimum or fee goes back to the c
 
 test('Details: the words in order, the draft and the company keys it saves', () => {
   assert.deepEqual(DETAILS_FIELDS.map((f) => f.label), ['Name', 'Order email', 'Phone', 'Contact', 'Payment terms (days)', 'Comments',
-    'Minimum order', 'Maximum order', 'Delivery fee', 'How orders reach them', 'Accept price changes']);
+    'Minimum order', 'Maximum order', 'Delivery fee', 'Delivery time', 'How orders reach them', 'Accept price changes']);
   const row = { name: 'Dairy Co', email: 'orders@example.com', phone: '0100 000000', contact_name: 'Order desk', payment_terms_days: 30, notes: null,
     min_order_value: 100, max_order_value: null, delivery_fee: '5.00', order_method: 'held', accepts_price_changes: false };
   const draft = detailsDraft(row);
@@ -203,7 +203,7 @@ test('Details: the words in order, the draft and the company keys it saves', () 
   const p = detailsPayload({ ...draft, name: '  Dairy Co  ', notes: ' Back door ' });
   assert.deepEqual(p, { ok: true, supplier: {
     name: 'Dairy Co', email: 'orders@example.com', phone: '0100 000000', contact_name: 'Order desk', payment_terms_days: 30, notes: 'Back door',
-    min_order_value: 100, max_order_value: null, delivery_fee: 5, order_method: 'held', accepts_price_changes: false,
+    min_order_value: 100, max_order_value: null, delivery_fee: 5, delivery_time: null, order_method: 'held', accepts_price_changes: false,
   } });
   for (const key of ['delivery_days', 'cutoff_time', 'account_number', 'site', 'location_id']) assert.ok(!(key in p.supplier), `never ${key}`);
   assert.equal(detailsPayload({ ...draft, name: ' ' }).error, 'Give the supplier a name.');
