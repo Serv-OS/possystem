@@ -1,4 +1,4 @@
-// Multi site menu, 5.12.116: SEVERAL MENUS in one group menu, and "Shows on".
+// Multi site menu, 5.12.116: SEVERAL MENUS in one Multi site menu, and "Shows on".
 //
 // Peter, 26 Nov 2026 (Mozz): "each site has multiple menus, they have online, instore ... catering
 // menus all with different products ... we cant manage this in multi site menus", then: "the menu
@@ -6,7 +6,7 @@
 // all. The less menus the better. Then literal differences like menus with different products can
 // have different menus like catering."
 //
-// So two things, both head office's, both in the one group menu:
+// So two things, both head office's, both in the one Multi site menu:
 //   1. ANOTHER MENU (Catering) for different products: a category is ticked into menus, publish
 //      uses the site's own menu of that name or makes one (_shared/msmMenus.js, msmPlan 2b, 4a, 8).
 //   2. SHOWS ON for the same menu on different screens: a product, or a whole category of them, is
@@ -49,7 +49,7 @@ function setup() {
   const v = groupVenues();
   const sites = groupSites(v);
   const { central } = buildCentral(proposeImport(sites, { idGen: idGen() }), sites, {}, { idGen: idGen('g') });
-  central.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Group menu', description: '', use_name_everywhere: false, refreshed_at: '2026-10-17', extra_menus: [] };
+  central.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Multi site menu', description: '', use_name_everywhere: false, refreshed_at: '2026-10-17', extra_menus: [] };
   const cat = central.categories.find((c) => !c.archived && !c.parent_id && [A, B].every((loc) => central.catSites.some((s) => s.category_id === c.id && s.location_id === loc)));
   const vCat = (loc, id = cat.id) => central.catSites.find((s) => s.category_id === id && s.location_id === loc)?.venue_category_id;
   const mainOf = (loc) => central.sites.find((s) => s.location_id === loc).venue_menu_id;
@@ -63,7 +63,7 @@ const linksOf = (rows, vid) => rows.filter((l) => l.category_id === vid).map((l)
 
 // ── the model ───────────────────────────────────────────────────────────────
 
-test('nothing set: every category is on the main menu only, and a group menu has one menu', () => {
+test('nothing set: every category is on the main menu only, and a Multi site menu has one menu', () => {
   const menu = { extra_menus: [] };
   assert.deepEqual(groupMenus(menu), [{ key: 'main', name: 'Main', main: true }]);
   assert.deepEqual(menuKeysOf({ id: 'c', menu_keys: null }, new Map(), menu), [MAIN_MENU]);
@@ -160,7 +160,7 @@ test('20261214a: the live guard, the publish and the site write take exactly the
 
 // ── the publish planner ─────────────────────────────────────────────────────
 
-test('a group menu with no other menu: the plan is exactly what it was (nothing new is written, nothing reads as changed)', () => {
+test('a Multi site menu with no other menu: the plan is exactly what it was (nothing new is written, nothing reads as changed)', () => {
   const { v, central } = setup();
   for (const loc of [A, B]) {
     const plan = planSite({ central, touched: touchedFromChanges(touchEverything(central)), locationId: loc, orgId: ORG, venue: v[loc] });
@@ -222,7 +222,7 @@ test('a Catering only category: made on the Catering menu, never on Main; an exi
   assert.ok(moved.lines.some((l) => l.table === 'categories' && l.column === 'menu_id' && l.several));
 });
 
-test('unticked again, a site left out, a menu removed: only the menus the group menu manages are touched', () => {
+test('unticked again, a site left out, a menu removed: only the menus the Multi site menu manages are touched', () => {
   const { v, central, cat, vCat, mainOf, plan } = setup();
   const made = extraVenueMenuId(CATER, A);
   // As it is after a publish: Catering made at A, the category linked to it, and to the site's OWN Bar menu.
@@ -418,7 +418,7 @@ test('the sites\' own menus are FOUND, never typed: one row per name, and one ta
   assert.deepEqual(found.map((f) => [f.name, f.sites, f.ids]), [
     ['Catering', [A, B], ['menu-a-cater', 'menu-b-cater']],
     ['Brunch', [A], ['menu-a-brunch']],
-  ], 'never the menu the group menu writes into, a switched off one, a second Main, nor another group\'s site');
+  ], 'never the menu the Multi site menu writes into, a switched off one, a second Main, nor another group\'s site');
   assert.ok(!found.some((f) => f.ids.includes(mainOf(A)) || f.ids.includes(mainOf(B))));
   const names = new Map([[A, 'Sandy'], [B, 'Provo']]);
   assert.equal(foundMenuWords(found[0], names, 2), 'At every site');
@@ -430,8 +430,8 @@ test('the sites\' own menus are FOUND, never typed: one row per name, and one ta
   const r = addMenuChanges(ctx(), found[1].name, { idGen: () => CATER, venueMenus: [...venueMenus.values()], onVenueMenus: [{ menu_id: 'menu-a-brunch', category_id: vCat(A) }, { menu_id: 'menu-a-brunch', category_id: 'cat-only-at-a' }] });
   assert.deepEqual(r.matched, found[1].sites);
   assert.deepEqual(r.ticked, [cat.label]);
-  assert.equal(r.notInGroup, 1, 'a category on it that the group menu does not have is counted, to bring in');
-  // Once it is in the group menu it is no longer "found", and the other one still is.
+  assert.equal(r.notInGroup, 1, 'a category on it that the Multi site menu does not have is counted, to bring in');
+  // Once it is in the Multi site menu it is no longer "found", and the other one still is.
   assert.deepEqual(foundSiteMenus(ctx(r.changes), venueMenus).map((f) => f.name), ['Catering']);
   // It then goes to the site that has none: publish makes one there, with the ticked category on it.
   const planB = planSite({ central: applyChanges(central, r.changes).central, touched: touchedFromChanges(r.changes), locationId: B, orgId: ORG, venue: v[B] });

@@ -32,7 +32,7 @@ function build(v, sites) {
   const built = buildCentral(proposeImport(sites, { idGen: idGen() }), sites, {}, { idGen: idGen('g') });
   assert.ok(built.check.ok, JSON.stringify(built.check.problems));
   const central = built.central;
-  central.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Group menu', description: '', use_name_everywhere: false, refreshed_at: '2026-10-17' };
+  central.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Multi site menu', description: '', use_name_everywhere: false, refreshed_at: '2026-10-17' };
   return central;
 }
 
@@ -165,7 +165,7 @@ test('turn on at a site whose own copy (same id) sits in another of its menus: b
   const v = venues();
   const central = build(v, importSites(v));
   const cola = central.products.find((p) => p.name === 'Cola');
-  // Site B drops Cola from the group menu, and keeps its own copy in a second Delivery menu.
+  // Site B drops Cola from the Multi site menu, and keeps its own copy in a second Delivery menu.
   const ps = central.productSites.find((r) => r.product_id === cola.id && r.location_id === B);
   central.productSites = central.productSites.filter((r) => r !== ps);
   const b = v[B];
@@ -299,12 +299,12 @@ test('health: an own product of the same name; a category off the site\'s menu; 
   const v = venues();
   const central = build(v, importSites(v));
   const pie = central.products.find((p) => p.name === 'Pie');
-  // A has its own Pie (not in the group menu) in another category.
+  // A has its own Pie (not in the Multi site menu) in another category.
   v[A].items.push({ ...v[A].items.find((i) => i.id === 'm-cola'), id: 'own-pie-a', name: 'Pie', menu_name: 'Pie', receipt_name: 'Pie', kitchen_name: 'Pie', cat: 'cat-hot', master_id: null });
   const r = siteActiveChange({ live: central, eff: central }, pie.id, A, true);
   const h = checkSite(planAt(central, [r.change, ...(r.extra || [])], A, v[A]), { siteName: 'Site A' });
   assert.ok(h.warnings.some((w) => w.code === 'own_same_name' && /already sells its own "Pie"/.test(w.words)), JSON.stringify(h.warnings));
-  // A category the site moved to ANOTHER of its own menus (off the one the group menu writes into):
+  // A category the site moved to ANOTHER of its own menus (off the one the Multi site menu writes into):
   // the product written there would not show, and the site arranged that, so it is said, not undone.
   const v2 = venues();
   const c2 = build(v2, importSites(v2));
@@ -323,7 +323,7 @@ test('health: an own product of the same name; a category off the site\'s menu; 
   const p3 = planAt(c2, [ch], B, v2[B]);
   assert.deepEqual(p3.lines.filter((l) => l.table === 'categories').map((l) => [l.id, l.column, l.after]), [[S('cat-cold', B), 'menu_id', c2.sites.find((x) => x.location_id === B).venue_menu_id]]);
   assert.ok(!checkSite(p3, { siteName: 'Site B' }).warnings.some((w) => w.code === 'category_off_menu'));
-  // Brought back into a category that was taken off the group menu.
+  // Brought back into a category that was taken off the Multi site menu.
   const gone = c2.categories.find((cc) => cc.label === 'Cold drinks');
   gone.archived = true;
   cola.archived = true;

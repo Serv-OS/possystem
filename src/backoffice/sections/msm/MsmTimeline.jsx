@@ -219,7 +219,7 @@ function VersionRow({ v, first, api, names, siteNames, tzOf, now, live, canEdit,
     const r = await api.retrySite(v.id, loc);
     setBusy('');
     if (!r.ok) setNote({ tone: 'bad', text: r.words });
-    else setNote({ tone: 'good', text: `${siteNames[loc] || 'The site'} is being tried again, with the group menu as it is now.` });
+    else setNote({ tone: 'good', text: `${siteNames[loc] || 'The site'} is being tried again, with the Multi site menu as it is now.` });
     await onRefresh();
   };
   // Venue ids to the group's names, for the audit lines.
@@ -279,7 +279,7 @@ function VersionRow({ v, first, api, names, siteNames, tzOf, now, live, canEdit,
           )}
           {central.length > 0 && (
             <div>
-              <span style={ui.label}>In the group menu</span>
+              <span style={ui.label}>In the Multi site menu</span>
               <WindowedList items={central} rowHeight={28} height={200} renderRow={(w) => (
                 <div style={{ fontSize: 12.5, borderBottom: '1px solid var(--bdr)', height: '100%', display: 'flex', alignItems: 'center', gap: 6, overflow: 'hidden', whiteSpace: 'nowrap' }}><strong>{w.subject}</strong><span style={{ color: 'var(--t3)', overflow: 'hidden', textOverflow: 'ellipsis' }}>{w.words}</span></div>
               )} />

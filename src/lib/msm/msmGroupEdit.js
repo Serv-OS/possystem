@@ -10,7 +10,7 @@
 //     site where its group is (on by default, or as the person picked).
 //   * An option's price at a site equal to the option's default is "follows the default" (null).
 //   * "Same choice more than once" (quantity) sets must choose = up to, as Menu Manager does.
-//   * A group removed from the group menu is taken off every product's option groups in the same
+//   * A group removed from the Multi site menu is taken off every product's option groups in the same
 //     draft, and is never deleted at a venue.
 //   * Putting a group on products follows the size rule: ticking a product with sizes means all of
 //     its sizes (options belong on sizes; lib/menu/modifierAttach.js expandPicks).
@@ -81,7 +81,7 @@ export function groupSiteKeep(ctx, groupId, locationId, column, value) {
   return [{ target: 'modifier_group_site', entity_id: groupId, location_id: locationId, op: 'update', after: { kept }, before: { kept: gs.kept || {} } }];
 }
 
-/** Remove a group from the group menu: off every product's option groups too. Never a delete. */
+/** Remove a group from the Multi site menu: off every product's option groups too. Never a delete. */
 export function removeGroupChanges(ctx, groupId) {
   const g = groupOf(ctx, groupId);
   if (!g) return [];

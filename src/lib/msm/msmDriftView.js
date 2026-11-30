@@ -8,8 +8,8 @@
 //   * "Keep Leeds's"           the site's value goes into the draft as that site's own (msmDiff
 //                              keepVenueChanges), so publishing never overwrites it;
 //   * "Put the group's back"   the draft touches that field at that site only, so the next publish
-//                              writes the group menu's value there (and nowhere else);
-//   * an option the group menu does not know: "Bring it into the group" (msmDiff.bringOptionIn) or
+//                              writes the Multi site menu's value there (and nowhere else);
+//   * an option the Multi site menu does not know: "Bring it into the group" (msmDiff.bringOptionIn) or
 //     "Leave it as Leeds's own" (nothing to stage: the option is never touched by publish).
 // Unsettled lines never block; the publish needs one tick per site whose changes it overwrites
 // (msmRisk 'overwrites').
@@ -40,25 +40,25 @@ const show = (v, col = null) => {
 const NAME_COLS = new Set(['name', 'menu_name', 'receipt_name', 'kitchen_name']);
 const quote = (v) => (v == null || String(v).trim() === '' ? 'blank' : `"${String(v).trim().slice(0, 40)}"`);
 
-/** One drift line in words, with the site's name: "Latte price 3.10 at Leeds (group menu says 3.00)". */
+/** One drift line in words, with the site's name: "Latte price 3.10 at Leeds (Multi site menu says 3.00)". */
 export function driftWords(d, siteName, names = {}) {
   const site = siteName || 'the site';
   const who = names[d.productId] || names[d.groupId] || 'A product';
   if (d.kind === 'unknown_option') {
-    return `${names[d.groupId] || 'An option group'} at ${site} has an option the group menu does not know: ${d.entry?.name || 'an option'} ${money2(d.entry?.price ?? 0)}`;
+    return `${names[d.groupId] || 'An option group'} at ${site} has an option the Multi site menu does not know: ${d.entry?.name || 'an option'} ${money2(d.entry?.price ?? 0)}`;
   }
   if (d.kind === 'group') {
     const g = names[d.groupId] || 'An option group';
     if (d.column === 'option') {
       const b = d.venue || {}, a = d.group || {};
-      if (money2(b.price) !== money2(a.price)) return `${g}: ${b.name || a.name || 'an option'} ${money2(b.price)} at ${site} (group menu says ${money2(a.price)})`;
-      return `${g}: an option is called ${b.name || 'something else'} at ${site} (group menu says ${a.name || 'another name'})`;
+      if (money2(b.price) !== money2(a.price)) return `${g}: ${b.name || a.name || 'an option'} ${money2(b.price)} at ${site} (Multi site menu says ${money2(a.price)})`;
+      return `${g}: an option is called ${b.name || 'something else'} at ${site} (Multi site menu says ${a.name || 'another name'})`;
     }
-    if (d.column === '(option added)') return `${g}: ${d.group?.name || 'an option'} is not on at ${site} (group menu has it on)`;
-    if (d.column === '(option off)') return `${g}: ${d.venue?.name || 'an option'} is on at ${site} (group menu has it off)`;
-    if (d.column === 'selection_type') return `${g}: ${CHOICE_WORDS[d.venue] || 'another kind of choice'} at ${site} (group menu says ${CHOICE_WORDS[d.group] || 'another'})`;
-    if (d.column === 'min' || d.column === 'max') return `${g}: ${colWord(d.column)} ${Number(d.venue ?? 0)} at ${site} (group menu says ${Number(d.group ?? 0)})`;
-    return `${g}: ${colWord(d.column)} ${show(d.venue)} at ${site} (group menu says ${show(d.group)})`;
+    if (d.column === '(option added)') return `${g}: ${d.group?.name || 'an option'} is not on at ${site} (Multi site menu has it on)`;
+    if (d.column === '(option off)') return `${g}: ${d.venue?.name || 'an option'} is on at ${site} (Multi site menu has it off)`;
+    if (d.column === 'selection_type') return `${g}: ${CHOICE_WORDS[d.venue] || 'another kind of choice'} at ${site} (Multi site menu says ${CHOICE_WORDS[d.group] || 'another'})`;
+    if (d.column === 'min' || d.column === 'max') return `${g}: ${colWord(d.column)} ${Number(d.venue ?? 0)} at ${site} (Multi site menu says ${Number(d.group ?? 0)})`;
+    return `${g}: ${colWord(d.column)} ${show(d.venue)} at ${site} (Multi site menu says ${show(d.group)})`;
   }
   if (d.kept && String(d.column).startsWith('tax_overrides.')) {
     const k = d.column.slice(14);
@@ -66,12 +66,12 @@ export function driftWords(d, siteName, names = {}) {
   }
   if (d.kept) return `${who}: ${colWord(d.column)} was changed again at ${site}; ${site} was keeping ${show(d.group, d.column)}, now ${show(d.venue, d.column)}`;
   // A name: say both, so the person sees what the site calls it (17 Oct verification).
-  if (NAME_COLS.has(d.column)) return `${who}: ${colWord(d.column)} is ${quote(d.venue)} at ${site} (group menu: ${quote(d.group)})`;
-  if (d.column === 'archived') return d.venue === true ? `${who} is turned off at ${site} (group menu has it on)` : `${who} is turned on at ${site} (group menu has it off)`;
+  if (NAME_COLS.has(d.column)) return `${who}: ${colWord(d.column)} is ${quote(d.venue)} at ${site} (Multi site menu: ${quote(d.group)})`;
+  if (d.column === 'archived') return d.venue === true ? `${who} is turned off at ${site} (Multi site menu has it on)` : `${who} is turned on at ${site} (Multi site menu has it off)`;
   if (String(d.column).startsWith('pricing.')) {
     const k = d.column.slice(8);
     const label = k === 'base' ? 'price' : `${(PRICE_TYPE_WORDS[k] || 'order type').toLowerCase()} price`;
-    return `${who} ${label} ${show(d.venue)} at ${site} (group menu says ${show(d.group)})`;
+    return `${who} ${label} ${show(d.venue)} at ${site} (Multi site menu says ${show(d.group)})`;
   }
   if (String(d.column).startsWith('tax_overrides.')) {
     const k = d.column.slice(14);
@@ -81,7 +81,7 @@ export function driftWords(d, siteName, names = {}) {
 }
 
 /**
- * A site's drift that the draft has not already settled: against the published group menu (the
+ * A site's drift that the draft has not already settled: against the published Multi site menu (the
  * draft's own changes are never drift), less anything the draft already keeps as the site's own.
  */
 export function openDrift(live, after, loc, raw, names = {}) {
@@ -91,9 +91,9 @@ export function openDrift(live, after, loc, raw, names = {}) {
 
 /**
  * Drift for every site a publish reaches, and which lines it would overwrite.
- *   live      the group menu as published (drift is the site against THIS: the draft's own changes
+ *   live      the Multi site menu as published (drift is the site against THIS: the draft's own changes
  *             are what the publish does, never drift)
- *   after     the group menu with the draft applied (a line the draft already keeps as the site's
+ *   after     the Multi site menu with the draft applied (a line the draft already keeps as the site's
  *             own is gone from it, so it is settled and not shown)
  *   preview   msmDiff.previewSet(...) (its plan per site says what this publish writes)
  *   venues    { loc: raw }
@@ -137,7 +137,7 @@ export function keepChanges(central, loc, d) {
 }
 
 /**
- * "Put the group's back": the draft change that makes the next publish write the group menu's value
+ * "Put the group's back": the draft change that makes the next publish write the Multi site menu's value
  * at this site only. The staged `before` holds the site's value (so the draft says "3.10 to the
  * group price"); the database logs the real before when it publishes.
  * Returns [change] or [] when there is nothing to touch.

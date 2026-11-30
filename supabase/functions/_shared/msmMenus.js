@@ -1,6 +1,6 @@
 // supabase/functions/_shared/msmMenus.js
 //
-// MULTI SITE MENU: SEVERAL MENUS IN ONE GROUP MENU (5.12.116).
+// MULTI SITE MENU: SEVERAL MENUS IN ONE MULTI SITE MENU (5.12.116).
 //
 // Peter, 26 Nov 2026 (Mozz): "each site has multiple menus, they have online, instore, items
 // that are not available for take away only dine in, catering menus all with different products
@@ -12,7 +12,7 @@
 //   row in menu_category_links), and a product is on a menu because one of its categories is
 //   (lib/menuMembership.js). A POS, a kiosk, the online page and catering are each pointed at one
 //   menu in that site's Back Office. Nothing about that changes.
-//   The group menu gets the same shape:
+//   The Multi site menu gets the same shape:
 //     * msm_menus.extra_menus     the group's OTHER menus, beside its first one ("Main"):
 //                                 [{ id, name, archived?, sites?: { locationId: venueMenuId | false } }]
 //     * msm_categories.menu_keys  which of the group's menus a category is on: 'main' and, or, an
@@ -36,14 +36,14 @@ import { hex12, suffixOf, normName } from './msmModel.js';
 const listOf = (v) => (Array.isArray(v) ? v : []);
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
-/** The key of the group menu's first menu (the one msm_menu_sites.venue_menu_id points at). */
+/** The key of the Multi site menu's first menu (the one msm_menu_sites.venue_menu_id points at). */
 export const MAIN_MENU = 'main';
 export const MAIN_MENU_WORDS = 'Main';
-/** How many extra menus a group menu can hold (the database refuses more). */
+/** How many extra menus a Multi site menu can hold (the database refuses more). */
 export const MAX_EXTRA_MENUS = 8;
 export const EXTRA_MENU_NAME_MAX = 60;
 
-/** Every extra menu of a group menu, removed ones too, as clean rows. */
+/** Every extra menu of a Multi site menu, removed ones too, as clean rows. */
 export function allExtraMenus(menu) {
   const seen = new Set();
   const out = [];
@@ -61,7 +61,7 @@ export function allExtraMenus(menu) {
 /** The extra menus in use (not removed). */
 export const extraMenus = (menu) => allExtraMenus(menu).filter((m) => !m.archived);
 
-/** Does this group menu have more than its one menu? */
+/** Does this Multi site menu have more than its one menu? */
 export const hasExtraMenus = (menu) => extraMenus(menu).length > 0;
 
 /**
@@ -82,7 +82,7 @@ export function sitesMainMenuName(sites, venueMenus) {
   return names.every((n) => normName(n) === normName(names[0])) ? names[0] : '';
 }
 
-/** The group menu as read, with its main menu's real name on it (the same object when nothing changes). */
+/** The Multi site menu as read, with its main menu's real name on it (the same object when nothing changes). */
 export function withMainMenuName(central, venueMenus) {
   if (!central || !central.menu || !venueMenus) return central;
   const name = sitesMainMenuName(central.sites, venueMenus);
@@ -92,7 +92,7 @@ export function withMainMenuName(central, venueMenus) {
   return { ...central, menu };
 }
 
-/** Every menu of the group menu, the main one first: [{ key, name, main }]. */
+/** Every menu of the Multi site menu, the main one first: [{ key, name, main }]. */
 export function groupMenus(menu) {
   return [{ key: MAIN_MENU, name: mainMenuWords(menu), main: true }, ...extraMenus(menu).map((m) => ({ key: m.id, name: m.name, main: false }))];
 }
@@ -115,7 +115,7 @@ export function rootCategory(category, catById) {
 
 /**
  * The menus a category is on: its top category's menu_keys, known menus only, main first.
- * Nothing saved (null), or a list with nothing the group menu still has: the main menu only.
+ * Nothing saved (null), or a list with nothing the Multi site menu still has: the main menu only.
  */
 export function menuKeysOf(category, catById, menu) {
   const root = rootCategory(category, catById);
@@ -192,11 +192,11 @@ export function extraMenuAt(extra, locationId, venueMenus) {
 }
 
 /**
- * A site's own menu with the same name as a new group menu (so "Catering" takes the Catering menu
- * Sandy already has, and never makes a second one beside it). Never the menu the group menu
+ * A site's own menu with the same name as a new Multi site menu (so "Catering" takes the Catering menu
+ * Sandy already has, and never makes a second one beside it). Never the menu the Multi site menu
  * already writes into, nor one another extra menu took.
  *   venueMenus  [{ id, location_id, name, is_active }] for every site
- *   taken       venue menu ids already in use by the group menu
+ *   taken       venue menu ids already in use by the Multi site menu
  * Returns { locationId: venueMenuId } for the sites that have one.
  */
 export function matchSiteMenus(name, venueMenus, taken = []) {
@@ -223,8 +223,8 @@ export function extraMenuNameProblem(menu, name, exceptId = null) {
   const want = normName(n);
   if (want === normName(MAIN_MENU_WORDS)) return 'There is already a main menu. Pick another name.';
   if (!exceptId && menu && menu.main_menu_name && want === normName(menu.main_menu_name)) return `${mainMenuWords(menu)} is already the main menu here, at every site. Pick another name.`;
-  if (extraMenus(menu).some((m) => m.id !== exceptId && normName(m.name) === want)) return 'The group menu already has a menu with that name.';
-  if (!exceptId && extraMenus(menu).length >= MAX_EXTRA_MENUS) return `A group menu can have ${MAX_EXTRA_MENUS} menus beside its main one.`;
+  if (extraMenus(menu).some((m) => m.id !== exceptId && normName(m.name) === want)) return 'The Multi site menu already has a menu with that name.';
+  if (!exceptId && extraMenus(menu).length >= MAX_EXTRA_MENUS) return `A Multi site menu can have ${MAX_EXTRA_MENUS} menus beside its main one.`;
   return '';
 }
 

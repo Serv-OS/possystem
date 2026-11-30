@@ -2,7 +2,7 @@
 //
 // MULTI SITE MENU (v5.11.75): a staged change in plain words, for the Changes panel. Pure, tested
 // (msmWords.test.js). The publish preview has its own per site words (msmPlan.lineWords); these
-// describe the draft itself: what the person changed in the group menu.
+// describe the draft itself: what the person changed in the Multi site menu.
 //
 // ROUND 2 (17 Oct 2026, the clarity pass, design section 2): this file is also THE word list. Every
 // screen takes its words for codes from here (column names, order types, VAT keys, the names of
@@ -34,7 +34,7 @@ const ORDER_TYPE_BLANK = { driveThru: 'the Takeaway price' };
 // One word for each thing, everywhere. Never: central, head office, venue, set, staged, change set,
 // site only extra, In store.
 export const WORDS = Object.freeze({
-  groupMenu: 'Group menu',
+  groupMenu: 'Multi site menu',
   productsTab: 'Products',
   site: 'Site',
   draft: 'Draft',
@@ -276,7 +276,7 @@ export function changeWords(row, names = {}) {
     if ('extra_menus' in a) parts.push(...(extraMenusChangeWords(b.extra_menus, a.extra_menus).length ? extraMenusChangeWords(b.extra_menus, a.extra_menus) : ['menus changed']));
     return { subject: 'extra_menus' in a && Object.keys(a).length === 1 ? 'Menus' : 'Menu details', words: parts.join(', ') };
   }
-  if (row.target === 'menu_site') return { subject: sn(row.location_id), words: 'Joins the group menu' };
+  if (row.target === 'menu_site') return { subject: sn(row.location_id), words: 'Joins the Multi site menu' };
   // Round 2: option groups and options.
   if (row.target === 'modifier_group') {
     const subject = a.name || gn(row.entity_id);

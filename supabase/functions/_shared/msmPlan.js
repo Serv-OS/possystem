@@ -32,7 +32,7 @@
 //     a change touched them (and the site does not keep its own). Its options ONE BY ONE, matched
 //     by the venue option id (msm_modifier_option_sites.venue_option_id): a patch of only the keys a
 //     change touched (a price change writes only the price), an add with the place it goes, or a
-//     leave out when the option is off at that site. Options the group menu does not know (added at
+//     leave out when the option is off at that site. Options the Multi site menu does not know (added at
 //     the venue) stay exactly where they are. Turning an option back on puts back the SAME id.
 //   * A new option id is `opt-msm-<12 hex>`, recorded centrally in the same transaction
 //     (writes.maps.options); an entry that already carries that id is adopted, never doubled.
@@ -42,7 +42,7 @@
 //     recorded centrally (writes.maps.items). Never a missing or foreign item id.
 //   * "Then ask" (subGroupId) is mapped to that site's own group, created first when it lacks it;
 //     a loop is blocking.
-//   * A group removed from the group menu is NEVER deleted at a venue: it is taken off the group
+//   * A group removed from the Multi site menu is NEVER deleted at a venue: it is taken off the group
 //     menu's products there. A site's own products that use it keep it (and are listed).
 //   * The round 1 rule "an option's price follows its sub item" is GONE (it would have rewritten 357
 //     live option prices). Option prices are set on the option.
@@ -149,7 +149,7 @@ export function touchedFromChanges(changes) {
   };
   // The kept keys a change PUT (back): only no_price matters to the planner (Undo of a price set on
   // a site that had none writes "no price" again). A create adds nothing: the row is new to the
-  // group menu, so what the site keeps is already what the venue holds.
+  // Multi site menu, so what the site keeps is already what the venue holds.
   const addedOf = (c, after) => {
     if (c.op === 'create' || !has(after, 'kept')) return [];
     const was = (c.before && c.before.kept) || {};
@@ -310,7 +310,7 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
   const setCol = (table, row, column, value, meta = {}) => {
     if (sameValue(row[column], value)) return false;
     // A name that differs only by spaces at either end is the same name (the import's database
-    // function trims names as it saves them, so the saved group menu and the venue would otherwise
+    // function trims names as it saves them, so the saved Multi site menu and the venue would otherwise
     // differ by a space and every publish touching a name would rewrite it: 17 Oct rehearsal).
     if (TRIMMED_TEXT.has(column) && sameText(row[column], value)) return false;
     const map = upd[table];
@@ -363,7 +363,7 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
         // 5.12.130: Menu details, Sites can now set a site's main menu (msm_set_site_menu).
         ? 'This site\'s main menu, the one the Multi site menu writes into, was deleted at the site, so nothing is written here. Pick its main menu in Menu details, Sites, then publish again. The other sites still publish.'
         // A site added whose first publish did not finish (Sites refuses to add it again).
-        : 'This site was added to the group menu, but the publish that adds it did not finish. Fix what that publish said, then press Retry on it in Publish history. The other sites still publish.');
+        : 'This site was added to the Multi site menu, but the publish that adds it did not finish. Fix what that publish said, then press Retry on it in Publish history. The other sites still publish.');
       return finish(false);
     }
     // A new site (Add a site): its venue menu is created first, in the same transaction.
@@ -391,10 +391,10 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
     }
   }
 
-  // ── 2b. The group menu's OTHER menus at this site (5.12.116, _shared/msmMenus.js) ──
+  // ── 2b. The Multi site menu's OTHER menus at this site (5.12.116, _shared/msmMenus.js) ──
   // Peter, 26 Nov 2026: "each site has multiple menus, they have online, instore ... catering
   // menus ... I like the different menus but need to be able to manage centrally in multi site".
-  // A group menu with no other menu (every one before this) has an empty list here, and every
+  // A Multi site menu with no other menu (every one before this) has an empty list here, and every
   // line below that reads it does exactly what it did before.
   const extrasAll = allExtraMenus(C.menu);
   const extraVenue = new Map();             // extra menu id -> this site's menu id (null = not here)
@@ -447,7 +447,7 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
     }
     return out;
   };
-  // Every menu at this site the group menu manages: the main one and the other menus that are here.
+  // Every menu at this site the Multi site menu manages: the main one and the other menus that are here.
   const managedMenuIds = () => {
     const out = new Set([venueMenuId]);
     for (const m of extrasAll) { const id = extraVenueId(m, false); if (id) out.add(id); }
@@ -472,7 +472,7 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
   // ── Category helpers ──────────────────────────────────────────────────────
   const parentOf = () => new Map(applied.categories.map((c) => [c.id, c.parent_id || null]));
   // The site's own category a group category can take as its own here: the same name (as
-  // normName reads it), the same parent, on the venue menu this group menu writes into, and not
+  // normName reads it), the same parent, on the venue menu this Multi site menu writes into, and not
   // already mapped to a group category. Two that fit: the first by sort order, then id.
   function adoptableCategory(c, parentVid) {
     const want = normName(c.label);
@@ -491,11 +491,11 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
   function ensureCategory(cid, why) {
     if (!cid) return null;
     const c = catById.get(cid);
-    if (!c) { problem('category_missing', 'block', 'A category this product needs is not in the group menu.', { categoryId: cid }); return null; }
+    if (!c) { problem('category_missing', 'block', 'A category this product needs is not in the Multi site menu.', { categoryId: cid }); return null; }
     const cs = catSite.get(cid);
     const existing = cs?.venue_category_id && vCatById.has(cs.venue_category_id) ? cs.venue_category_id : null;
     if (existing) return existing;
-    if (c.archived) { problem('category_removed', 'block', `"${c.label}" has been taken off the group menu, so nothing can go into it.`, { categoryId: cid }); return null; }
+    if (c.archived) { problem('category_removed', 'block', `"${c.label}" has been taken off the Multi site menu, so nothing can go into it.`, { categoryId: cid }); return null; }
     if (ensuring.has(cid)) return null;           // a parent loop: never recurse forever
     ensuring.add(cid);
     const parentVid = c.parent_id ? ensureCategory(c.parent_id, why) : null;
@@ -503,7 +503,7 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
     // categories but it hasnt pulled the category in"). A group category with no category at this
     // site yet TAKES the site's own category of the same name (same parent, on this menu, not
     // another group category's) instead of making a second one beside it. Nothing is written at
-    // the site: only the map is saved, so the group menu knows which category is its own here.
+    // the site: only the map is saved, so the Multi site menu knows which category is its own here.
     if (!cs) {
       const own = adoptableCategory(c, parentVid);
       if (own) {
@@ -546,7 +546,7 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
     const cs = catSite.get(cid);
     return cs?.venue_category_id && vCatById.has(cs.venue_category_id) ? cs.venue_category_id : null;
   };
-  // Is a venue item on the venue menu this group menu writes into? (its category, or an extra one,
+  // Is a venue item on the venue menu this Multi site menu writes into? (its category, or an extra one,
   // is on that menu by menu_id or a link; a child category follows its parent). No category at all
   // counts as on the menu, as Bring it in allows.
   const rowOnMenu = (row) => {
@@ -569,7 +569,7 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
   const optionOnlyP = (p) => !!p && p.type === 'subitem' && p.sold_alone !== true;
   const HIDDEN = { pos: false, kiosk: false, online: false, onlineDelivery: false };
   const SHOWN = { pos: true, kiosk: true, online: true, onlineDelivery: true };
-  // Where a product SOLD at a site shows when publish makes or promotes its row: the group menu's
+  // Where a product SOLD at a site shows when publish makes or promotes its row: the Multi site menu's
   // value, unless it shows nowhere (a sub item made sold on its own keeps the hidden value it was
   // made with), then everywhere, as the normal menu builder does for a new product.
   // 5.12.115: the order types it is not sold on (visibility.notSoldAs, src/lib/soldAs.js) always go
@@ -587,14 +587,14 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
     return def == null ? null : Number(def);
   };
   // 5.12.120 THE DELIVERY GUARD (msmModel PUBLISHED_CHANNELS). Delivery is written at a site only
-  // where the group menu holds a delivery price for this product there, or where this very change
+  // where the Multi site menu holds a delivery price for this product there, or where this very change
   // moved the group's or the site's delivery price (so taking one away does take it away). A
-  // delivery price the site set for itself, that the group menu never held, is left alone: an
+  // delivery price the site set for itself, that the Multi site menu never held, is left alone: an
   // edit to Takeaway must never clear it. Every other order type is written as before.
   const writesChannel = (p, ps, k, w) => k !== 'delivery' || channelPrice(p, ps, k) != null
     || (w && w.defaultChannelKeys instanceof Set && w.defaultChannelKeys.has('delivery'))
     || (w && w.channelKeys instanceof Set && w.channelKeys.has('delivery'));
-  // 5.12.104 TAX PROFILES BY NAME (Peter, Mozz, 25 Nov 2026: the group menu's Tax view read "No
+  // 5.12.104 TAX PROFILES BY NAME (Peter, Mozz, 25 Nov 2026: the Multi site menu's Tax view read "No
   // tax rate" in every box, and the product sheet offered only old style rates, while every site
   // charged through its "Prepared food" profile, 8.45% at three sites and 9.45% at two).
   // A product's tax given as a NAME with no percent is a tax PROFILE at a site that has ONE real
@@ -633,8 +633,8 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
     // On sale here and about to be inserted by this same plan (step 3 below): items are written
     // before groups, so the option can point at it.
     if (p && ps && willInsert(p, ps)) return ps.venue_item_id;
-    if (!p) { problem('sub_item_missing', 'block', `The option "${why}" uses a sub item that is not in the group menu.`); return null; }
-    if (p.archived) { problem('sub_item_removed', 'block', `The option "${why}" uses "${p.name}", which was removed from the group menu. Turn the option off or pick another sub item.`, { productId: pid }); return null; }
+    if (!p) { problem('sub_item_missing', 'block', `The option "${why}" uses a sub item that is not in the Multi site menu.`); return null; }
+    if (p.archived) { problem('sub_item_removed', 'block', `The option "${why}" uses "${p.name}", which was removed from the Multi site menu. Turn the option off or pick another sub item.`, { productId: pid }); return null; }
     const id = ps?.venue_item_id || newItemId(p, loc);
     if (vItemById.has(id)) { problem('id_taken', 'block', `The id for sub item "${p.name}" is already taken at this site.`, { productId: pid }); return null; }
     const tax = mapTax(p, { quiet: true });
@@ -699,9 +699,9 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
     const gs = groupSite.get(gid);
     if (gs?.venue_group_id && vGroupById.has(gs.venue_group_id)) return gs.venue_group_id;
     const g = groupById.get(gid);
-    if (!g) { problem(why ? 'then_ask_missing' : 'group_missing', why ? 'block' : 'warn', why ? `The option "${why}" asks a group that is not in the group menu.` : 'A modifier group on this product is not in the group menu, so it was left off.', { groupId: gid }); return null; }
+    if (!g) { problem(why ? 'then_ask_missing' : 'group_missing', why ? 'block' : 'warn', why ? `The option "${why}" asks a group that is not in the Multi site menu.` : 'A modifier group on this product is not in the Multi site menu, so it was left off.', { groupId: gid }); return null; }
     if (g.archived) {
-      if (why) problem('then_ask_removed', 'block', `The option "${why}" asks "${g.name}", which was removed from the group menu.`, { groupId: gid });
+      if (why) problem('then_ask_removed', 'block', `The option "${why}" asks "${g.name}", which was removed from the Multi site menu.`, { groupId: gid });
       return null;                            // removed: never put on a product again
     }
     if (ensuringGroups.has(gid)) { problem('then_ask_loop', 'block', `"${g.name}" asks itself again through "Then ask", so customers could never finish. Change one of the "Then ask" groups.`, { groupId: gid }); return null; }
@@ -752,7 +752,7 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
     return vid ? { ...rest, groupId: vid } : null;
   }).filter(Boolean);
   // ── Combos (5.12.124, stage 2 of Combo products) ──────────────────────────
-  // The steps of a Combo AT THIS SITE. A step lists products of the group menu; here each becomes
+  // The steps of a Combo AT THIS SITE. A step lists products of the Multi site menu; here each becomes
   // this site's own item of that product (its row is here already, or this same plan inserts it).
   //   * A product not sold here is LEFT OUT of the step here (said once, when the steps are written).
   //   * A step nobody has to answer that ends up with no product is left out here too.
@@ -789,9 +789,9 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
     const combo = p.menu_name || p.name;
     for (const l of comboLeft.get(p.id) || []) {
       problem('combo_pick_left_out', 'warn', !l.name
-        ? `"${l.stepName}" in "${combo}" lists a product that is no longer in the group menu. It is left out.`
+        ? `"${l.stepName}" in "${combo}" lists a product that is no longer in the Multi site menu. It is left out.`
         : l.removed
-          ? `"${l.name}" was removed from the group menu, so it is left out of "${l.stepName}" in "${combo}".`
+          ? `"${l.name}" was removed from the Multi site menu, so it is left out of "${l.stepName}" in "${combo}".`
           : `"${l.name}" is not sold at this site, so it is left out of "${l.stepName}" in "${combo}" here.`, meta);
     }
   };
@@ -1001,7 +1001,7 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
       }
       const tax = mapTax(p);
       const pricing = { base: basePrice(p, ps) };
-      // 5.12.120: a delivery price goes on a new row only when the group menu holds one.
+      // 5.12.120: a delivery price goes on a new row only when the Multi site menu holds one.
       for (const k of PUBLISHED_CHANNELS) { if (k === 'delivery' && channelPrice(p, ps, k) == null) continue; pricing[k] = channelPrice(p, ps, k); }
       // 5.12.124: a new Combo is born with its steps. The key is only there for a Combo that has
       // steps here, so a publish that adds any other product sends exactly what it always did.
@@ -1036,7 +1036,7 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
 
     // A CREATE that meets a venue row already there (17 Oct verification). The ids publish makes
     // are the sharing engine's, so a site's OWN copy of a product can already hold the id: the
-    // group menu must never take it over by writing only prices and on or off into it.
+    // Multi site menu must never take it over by writing only prices and on or off into it.
     //   * Add a site: a product the new site already sells (its own copy, on or off). A site that
     //     JOINS with what it sells (Builder B recheck: Add a site's "Join with what it sells now",
     //     msmBringIn.planJoinSite) links each of those with Bring in, whose create always carries
@@ -1060,7 +1060,7 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
       // own product over (its price rewritten), and Undo would then turn it off.
       if (creating && !w.siteFields.has('kept')) {
         const own = vrow.menu_name || vrow.name || p.name;
-        problem('own_copy_takeover', 'block', `This site already sells its own "${own}" (not in the group menu). Turning the group's "${p.name}" on here would take that one over. To use it, bring it in from the Sites tab and link it to "${p.name}", then publish again. Nothing was changed.`, meta);
+        problem('own_copy_takeover', 'block', `This site already sells its own "${own}" (not in the Multi site menu). Turning the group's "${p.name}" on here would take that one over. To use it, bring it in from the Sites tab and link it to "${p.name}", then publish again. Nothing was changed.`, meta);
         continue;
       }
     }
@@ -1146,8 +1146,8 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
       }
       // 5.12.114 (Peter, 26 Nov 2026, Mozz: "36 changes were made at" each of four sites nobody had
       // touched). A sub item that is only an option is on no menu, so WHERE it sits at a site is
-      // never the group menu's to write or to compare. ensureSubItem (above) makes it at a site
-      // with no category at all, while this loop wanted the group menu's category on it: the two
+      // never the Multi site menu's to write or to compare. ensureSubItem (above) makes it at a site
+      // with no category at all, while this loop wanted the Multi site menu's category on it: the two
       // disagreed the moment a publish finished, and every such sub item read as "category was
       // changed at the site". It keeps whatever the site has (its section at the site it came
       // from, none elsewhere). Made into a product sold on its own, it is written whole (promoting).
@@ -1208,9 +1208,9 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
     if (taxKeys.size) planTypeVat(p, ps, vrow, [...taxKeys].filter((k) => ORDER_TYPE_TAX_KEYS.includes(k)), meta, w);
   }
 
-  // ── 4a. Which menus a category is on, when the group menu has more than one (5.12.116) ──
+  // ── 4a. Which menus a category is on, when the Multi site menu has more than one (5.12.116) ──
   // A group category is on a site's menu by its home menu (menu_id) or a link row, exactly as the
-  // POS reads it (lib/menuMembership.js). Among the menus the group menu manages here (its main
+  // POS reads it (lib/menuMembership.js). Among the menus the Multi site menu manages here (its main
   // one and its other menus), the category goes on the ones the group says and comes off the rest.
   // A menu the site has on its own is never touched, nor is a link to it.
   function placeCategory(cid) {
@@ -1366,7 +1366,7 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
     const kept = gs.kept && typeof gs.kept === 'object' ? gs.kept : {};
     const keptBlocks = (k) => has(kept, k) && !tgs.keptCleared.has(k);
 
-    // Removed from the group menu: never deleted here. Taken off the group menu's products at this
+    // Removed from the Multi site menu: never deleted here. Taken off the Multi site menu's products at this
     // site; a site's own products that use it keep it (they get the group as it stands).
     if (g.archived && (tg.op === 'remove' || tg.fields.has('archived'))) {
       const own = [];
@@ -1378,7 +1378,7 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
         if (has(mk, 'assigned_modifier_groups')) continue;
         setCol('items', i, 'assigned_modifier_groups', listOf(i.assigned_modifier_groups).filter((a) => gidOf(a) !== vg.id), { productId: managedPs.product_id, groupId: gid });
       }
-      if (own.length) problem('group_used_by_own', 'warn', `"${g.name}" stays on ${own.length} of this site's own product${own.length === 1 ? '' : 's'} (not in the group menu): ${own.slice(0, 3).join(', ')}${own.length > 3 ? ' and more' : ''}.`, meta);
+      if (own.length) problem('group_used_by_own', 'warn', `"${g.name}" stays on ${own.length} of this site's own product${own.length === 1 ? '' : 's'} (not in the Multi site menu): ${own.slice(0, 3).join(', ')}${own.length > 3 ? ' and more' : ''}.`, meta);
       lines.push({ table: 'groups', id: vg.id, column: '(off products)', before: null, after: g.name, groupId: gid });
       return;
     }
@@ -1465,7 +1465,7 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
         if (!id) { problem('id_taken', 'block', `The id for option "${o.name}" in "${g.name}" is already taken at this site.`, meta); continue; }
         const e = buildEntry(o, os, id, false);
         if (!e) continue;
-        // Its place: right after the option before it in the group menu's order that is here,
+        // Its place: right after the option before it in the Multi site menu's order that is here,
         // else right before the next one that is here, else at the end.
         const idx = rows.indexOf(o);
         const here = (x) => { const xv = osBy.get(x.id)?.venue_option_id || null; return xv && entries.some((en) => en && en.id === xv) ? xv : null; };
@@ -1484,8 +1484,8 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
         lines.push({ table: 'groups', id: vg.id, column: '(option off)', optionId: o.id, before: { name: entry.name, price: entry.price }, after: null, groupId: gid });
       }
     }
-    // Order: only when an order change is staged. The group menu's options take the places its
-    // options already hold, in its order; options the group menu does not know keep their places.
+    // Order: only when an order change is staged. The Multi site menu's options take the places its
+    // options already hold, in its order; options the Multi site menu does not know keep their places.
     if (orderTouched) {
       const want = [];
       for (const o of rows) {
@@ -1529,7 +1529,7 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
     }
   }
 
-  // ── 7. A group on the group menu's products here that a site's own products use too ──
+  // ── 7. A group on the Multi site menu's products here that a site's own products use too ──
   for (const vgid of writtenGroups) {
     if (W.groups.insert.some((r) => r.id === vgid)) continue;
     const gid = [...groupSite.values()].find((x) => x.venue_group_id === vgid)?.group_id;
@@ -1537,14 +1537,14 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
       && ![...psBy.values()].some((x) => x.venue_item_id === i.id));
     if (own.length) {
       const g = groupById.get(gid);
-      problem('group_shared_with_own', 'warn', `"${g?.name || 'This option group'}" is also used by ${own.length} of this site's own product${own.length === 1 ? '' : 's'} (not in the group menu). ${own.length === 1 ? 'It gets' : 'They get'} this change too.`, { groupId: gid });
+      problem('group_shared_with_own', 'warn', `"${g?.name || 'This option group'}" is also used by ${own.length} of this site's own product${own.length === 1 ? '' : 's'} (not in the Multi site menu). ${own.length === 1 ? 'It gets' : 'They get'} this change too.`, { groupId: gid });
     }
   }
 
   // ── 8. A site with no default menu, once one of the other menus has a category (5.12.116) ──
   // A POS, kiosk or online page with no menu picked shows the default menu, else whichever of the
   // site's always on menus comes first (lib/menus/resolveActiveMenu.js). So the first time this
-  // group menu puts a category on one of its other menus at a site that has NO default menu, its
+  // Multi site menu puts a category on one of its other menus at a site that has NO default menu, its
   // main menu becomes the default there: nothing a guest or a server sees may switch to Catering.
   // A site that has a default menu (its own choice) is never touched.
   if (putOnExtra && !applied.menus.some((m) => m && m.is_active !== false && m.is_default === true)) {
@@ -1567,7 +1567,7 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
     return {
       locationId: loc, notAtSite: noSite, writes: W, applied, lines, problems, counts, newCategories, adoptedCategories,
       insertedItemIds: [...insertedItems], writtenItemIds: [...writtenItems], writtenGroupIds: [...writtenGroups], venueMenuId, empty,
-      // 5.12.116: every menu at this site the group menu manages (its main one, its other menus here).
+      // 5.12.116: every menu at this site the Multi site menu manages (its main one, its other menus here).
       menuIds: noSite || !venueMenuId || !menusRead ? [] : [...managedMenuIds()],
       // 5.12.130: the copies publish made for an other menu that has since been REMOVED, with
       // nothing left on them once this plan is applied. The publish function deletes them after
@@ -1711,7 +1711,7 @@ export function lineWords(line, names = {}) {
     if (line.column === '(option added)') return `${g}: ${line.after?.name || 'an option'} added (${money2(line.after?.price)})`;
     if (line.column === '(option off)') return `${g}: ${line.before?.name || 'an option'} turned off here`;
     if (line.column === '(option order)') return `${g}: options in a new order`;
-    if (line.column === '(off products)') return `${g}: taken off the group menu's products here`;
+    if (line.column === '(off products)') return `${g}: taken off the Multi site menu's products here`;
     if (line.column === 'min' || line.column === 'max') return `${g}: customers now choose ${line.column === 'min' ? 'at least' : 'up to'} ${line.after}`;
     if (line.column === 'selection_type') return `${g}: ${{ single: 'one choice', multiple: 'several choices', multiple_once: 'several choices, each option only once', quantity: 'the same choice more than once' }[line.after] || 'choices changed'}`;
     if (line.column === 'name') return `${g}: renamed to ${line.after}`;

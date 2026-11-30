@@ -56,7 +56,7 @@ export const TARGET_OPS = Object.freeze({
   modifier_option_site: ['create', 'update'],
 });
 
-// A category the group menu already has (18 Oct follow up): "send like", removed or back, and
+// A category the Multi site menu already has (18 Oct follow up): "send like", removed or back, and
 // (5.12.110) its NAME. Peter, 26 Nov 2026: the names could not be changed in the Multi site menu,
 // "also in categories". A rename is made on purpose at head office, so publish writes the new
 // name to that category at every site (msmPlan section 4 writes only the fields a change set
@@ -68,7 +68,7 @@ export const TARGET_OPS = Object.freeze({
 // 5.12.116: and which of the group's menus it is on (menu_keys, _shared/msmMenus.js). The database
 // takes it since 20261214a.
 export const CATEGORY_UPDATE_FIELDS = Object.freeze(['archived', 'route_like_id', 'label', 'menu_keys']);
-/** Words when a change to a category the group menu already has carries any other field ('' when fine). */
+/** Words when a change to a category the Multi site menu already has carries any other field ('' when fine). */
 export function categoryUpdateWords(change, op = change?.op) {
   if (!change || change.target !== 'category' || op === 'create') return '';
   const bad = Object.keys(change.after && typeof change.after === 'object' ? change.after : {}).filter((k) => !CATEGORY_UPDATE_FIELDS.includes(k));
@@ -90,7 +90,7 @@ export const STAGE_FIELDS = Object.freeze({
     'allergens', 'tags', 'image', 'modifier_groups', 'visibility', 'sold_alone', 'item_code',
     'site_only_location_id', 'archived', 'sort_order', 'family_base', 'tax_by_type',
     // 5.12.124 (SQL 20261216a): a Combo's steps (_shared/combo.js). The same shape a site's
-    // menu_items.combo has, with each step product being one of THIS GROUP MENU's products.
+    // menu_items.combo has, with each step product being one of THIS MULTI SITE MENU's products.
     'combo',
   ],
   product_site: ['venue_item_id', 'active', 'price', 'channel_prices', 'kept'],
@@ -103,14 +103,14 @@ export const STAGE_FIELDS = Object.freeze({
 // The channel price keys a venue's pricing jsonb carries (lib/menuPricing.js reads the same).
 export const CHANNELS = Object.freeze(['dineIn', 'takeaway', 'collection', 'delivery', 'driveThru']);
 
-// The order type prices the group menu sets and publish writes.
+// The order type prices the Multi site menu sets and publish writes.
 // 17 Oct 2026 (UI issue 2) left Delivery out: it was "a platform price, set by the menu chosen for
 // that platform at each site". 5.12.120 (Peter, 27 Nov 2026, Mozz: "I cant set a delivery price in
 // the multi site menu manager") puts it in: one delivery price for the group, or one per site, as
 // for every other order type. THE GUARD (msmPlan.js writesChannel): pricing.delivery is written
-// only where the group menu holds a delivery price for that product at that site, or where the
+// only where the Multi site menu holds a delivery price for that product at that site, or where the
 // very change being published took one away. A delivery price a site set for itself, that the
-// group menu never held, is never touched. A menu's own delivery tier (pricing.menus) stays the
+// Multi site menu never held, is never touched. A menu's own delivery tier (pricing.menus) stays the
 // site's, as before.
 export const PUBLISHED_CHANNELS = Object.freeze(['dineIn', 'takeaway', 'collection', 'delivery', 'driveThru']);
 
@@ -121,7 +121,7 @@ export const PUBLISHED_CHANNELS = Object.freeze(['dineIn', 'takeaway', 'collecti
 // is copied as it is, always.
 export const ORDER_TYPE_TAX_KEYS = Object.freeze(['dine-in', 'takeaway', 'delivery', 'bar']);
 
-// The order types a group menu can show (msm_menus.order_types, public.msm_set_order_types): the
+// The order types a Multi site menu can show (msm_menus.order_types, public.msm_set_order_types): the
 // price keys the tills read, plus the bar tab (a VAT row only).
 export const ORDER_TYPES = Object.freeze([...CHANNELS, 'bar']);
 
@@ -193,7 +193,7 @@ export const KEPT_COLUMNS = Object.freeze([
   'allergens', 'tags', 'visibility', 'sold_alone', 'item_code', 'assigned_modifier_groups', 'type', 'parent_id',
   'tax_overrides', 'no_price',
   // 5.12.124: a site may keep its own steps on a Combo (Bring in keeps them when they are not
-  // what the group menu would write). Publish then never writes the steps there.
+  // what the Multi site menu would write). Publish then never writes the steps there.
   'combo',
 ]);
 /** Does this site keep "no price" for the product? (msm_product_sites.kept.no_price) */
@@ -206,7 +206,7 @@ export const keptWithoutNoPrice = (kept) => {
 };
 /**
  * A product priced by its sizes: typed 'variants', or any product with live sizes under it in the
- * group menu. Its own Standard price is never charged, never written by publish, and never moved by
+ * Multi site menu. Its own Standard price is never charged, never written by publish, and never moved by
  * Change prices (Menu Manager shows no Standard price box for it either).
  */
 export const pricedBySizes = (product, products) => !!product && (product.type === 'variants'
@@ -227,7 +227,7 @@ export const VENUE_INSERT = Object.freeze({
   groups: ['id', 'name', 'min', 'max', 'min_select', 'max_select', 'selection_type', 'options', 'sort_order'],
 });
 export const VENUE_UPDATE = Object.freeze({
-  // 5.12.116: is_default, only ever set to true, and only on the group menu's main menu at a site
+  // 5.12.116: is_default, only ever set to true, and only on the Multi site menu's main menu at a site
   // that has NO default menu, in the publish that first puts a category on one of the group's
   // other menus there (msmPlan section 4b: a POS with no menu picked must stay on the main menu).
   menus: ['name', 'description', 'is_default'],

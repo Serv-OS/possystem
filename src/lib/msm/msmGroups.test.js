@@ -18,7 +18,7 @@ function setup() {
   const sites = groupSites(v);
   const built = buildCentral(proposeImport(sites, { idGen: idGen() }), sites, {}, { idGen: idGen('g') });
   const central = built.central;
-  central.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Group menu', description: '', use_name_everywhere: false, refreshed_at: '2026-10-17' };
+  central.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Multi site menu', description: '', use_name_everywhere: false, refreshed_at: '2026-10-17' };
   const P = (name) => central.products.find((p) => p.name === name);
   const G = (name) => central.groups.find((g) => g.name === name);
   const O = (name, group = 'Milk') => central.options.find((o) => o.name === name && o.group_id === G(group).id);
@@ -80,7 +80,7 @@ test('import: an option a site names differently or links differently is kept, s
 
 // ── Options one by one ──────────────────────────────────────────────────────
 
-test('an option price change at one site writes ONLY that option, by its venue id; options the group menu does not know stay put', () => {
+test('an option price change at one site writes ONLY that option, by its venue id; options the Multi site menu does not know stay put', () => {
   const { v, central, O } = setup();
   v[A].groups[0].options.splice(1, 0, { id: 'opt-hemp', name: 'Hemp milk', price: 0.6 });      // added at the venue later
   const p = plan(central, [{ target: 'modifier_option_site', entity_id: O('Oat milk').id, location_id: A, op: 'update', after: { price: 0.55 }, before: { price: null } }], A, v[A]);
@@ -108,7 +108,7 @@ test('off then back on keeps the SAME venue id, in its place', () => {
   const add = on.writes.groups.update[0].options[0];
   assert.equal(add.op, 'add');
   assert.equal(add.entry.id, 'opt-coco', 'the same id comes back');
-  assert.equal(add.after, 'opt-oat', 'right after the option before it in the group menu\'s order');
+  assert.equal(add.after, 'opt-oat', 'right after the option before it in the Multi site menu\'s order');
   assert.deepEqual(group(on, 'mgd-milk').options.map((o) => o.id), ['opt-oat', 'opt-coco', 'opt-syrup']);
   assert.deepEqual(on.writes.maps.options, [], 'its id was already recorded');
 });
@@ -198,7 +198,7 @@ test('a group rule: written as the till reads it (min_select mirrors min), never
   assert.deepEqual(b.writes.groups.update, [{ id: S('mgd-tea', B), set: { min: 1, min_select: 1 }, options: [] }], 'B keeps its own "up to 2", the minimum is the group\'s');
 });
 
-test('a group removed: never deleted; taken off the group menu\'s products; a site\'s own product keeps it (named)', () => {
+test('a group removed: never deleted; taken off the Multi site menu\'s products; a site\'s own product keeps it (named)', () => {
   const { v, central, G } = setup();
   v[A].items.push({ ...v[A].items.find((i) => i.id === 'm-mocha'), id: 'l-own-a', name: 'House special', menu_name: 'House special', scope: 'local', assigned_modifier_groups: [{ groupId: 'mgd-tea' }] });
   const p = plan(central, [{ target: 'modifier_group', entity_id: G('Tea choice').id, op: 'remove', after: { archived: true } }], A, v[A]);
@@ -336,7 +336,7 @@ test('17 Oct recheck: the import and drift treat a variant whose keys equal its 
   assert.equal(built.check.writes, 0);
   const size = built.central.products.find((p) => p.name === 'Large latte');
   assert.equal(built.central.productSites.find((r) => r.product_id === size.id && r.location_id === A).kept.tax_overrides, undefined, 'following its product: nothing kept');
-  built.central.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Group menu', refreshed_at: '2026-10-17' };
+  built.central.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Multi site menu', refreshed_at: '2026-10-17' };
   assert.deepEqual(siteDrift(built.central, A, v[A]).filter((d) => d.venueItemId === 'm-latte-l'), [], 'no drift');
   // A size whose takeaway differs from its product's keeps its own.
   const v2 = groupVenues();
@@ -422,7 +422,7 @@ test('Change prices on option groups: Only some sites gives them their own price
   assert.ok(!all.rows.some((r) => r.productId === P('Oat milk').id), 'Oat milk is only ever an option');
 });
 
-test('the one time refresh is needed only for a group menu whose groups are still a jsonb list', () => {
+test('the one time refresh is needed only for a Multi site menu whose groups are still a jsonb list', () => {
   const { central } = setup();
   assert.equal(groupsNeedRefresh(central), false);
   const old = { ...central, menu: { ...central.menu, refreshed_at: null }, options: [], groups: central.groups.map((g) => ({ ...g, options: [{ id: 'o', name: 'x', price: 0 }] })) };

@@ -19,8 +19,8 @@ function setup() {
   const v = groupVenues();
   const sites = groupSites(v);
   const { central } = buildCentral(proposeImport(sites, { idGen: idGen() }), sites, {}, { idGen: idGen('g') });
-  central.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Group menu', description: '', use_name_everywhere: false, refreshed_at: '2026-10-17' };
-  // An option only sub item both sites have, and a category of the group menu to file it under.
+  central.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Multi site menu', description: '', use_name_everywhere: false, refreshed_at: '2026-10-17' };
+  // An option only sub item both sites have, and a category of the Multi site menu to file it under.
   const sub = central.products.find((p) => p.type === 'subitem' && p.sold_alone !== true && !p.archived
     && [A, B].every((loc) => central.productSites.some((s) => s.product_id === p.id && s.location_id === loc && v[loc].items.some((i) => i.id === s.venue_item_id))));
   const cat = central.categories.find((c) => !c.archived && [A, B].every((loc) => central.catSites.some((s) => s.category_id === c.id && s.location_id === loc)));
@@ -31,19 +31,19 @@ function setup() {
 }
 const catLines = (central, loc, venue) => siteDrift(central, loc, venue).filter((d) => d.column === 'cat' || d.column === 'cats');
 
-test('the Mozz fault: filed under a section in the group menu, no category at the site: no change is reported', () => {
+test('the Mozz fault: filed under a section in the Multi site menu, no category at the site: no change is reported', () => {
   const { v, central, sub, cat, vRow } = setup();
-  sub.category_id = cat.id;            // the group menu files it under a section (as Sandy had it)
+  sub.category_id = cat.id;            // the Multi site menu files it under a section (as Sandy had it)
   vRow(A).cat = null; vRow(A).cats = [];   // made at this site by a publish, with no category
   assert.deepEqual(catLines(central, A, v[A]), [], 'nobody changed anything at the site');
 });
 
 test('and the site it came from keeps its section: nothing is reported or written there either', () => {
   const { v, central, sub, cat, vRow, vCat } = setup();
-  sub.category_id = null;              // the group menu has it under nothing
+  sub.category_id = null;              // the Multi site menu has it under nothing
   vRow(B).cat = vCat(B);               // the site still files it under its own section
   assert.deepEqual(catLines(central, B, v[B]), []);
-  // A publish that moves it to another section in the group menu writes no category at a site.
+  // A publish that moves it to another section in the Multi site menu writes no category at a site.
   const change = { target: 'product', entity_id: sub.id, location_id: null, op: 'update', after: { category_id: cat.id } };
   for (const loc of [A, B]) {
     const plan = planSite({ central: applyChanges(central, [change]).central, touched: touchedFromChanges([change]), locationId: loc, orgId: ORG, venue: v[loc] });

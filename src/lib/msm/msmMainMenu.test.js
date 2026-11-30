@@ -1,6 +1,6 @@
 // Multi site menu, 5.12.130: A SITE'S MAIN MENU IS SET ON PURPOSE AND CANNOT BE DELETED AT THE SITE.
 //
-// Peter, 28 Nov 2026: "we need a way to set this group menu to avoid things like what happened
+// Peter, 28 Nov 2026: "we need a way to set this Multi site menu to avoid things like what happened
 // yesterday when I deleted the main menu". On 27 Nov the menu the Multi site menu writes into at
 // Mozz Sandy was deleted in Sandy's own Back Office. Nothing stopped it. Its replacement was then
 // listed under "Found at your sites", added as an "other" menu, and a second "POS" menu was made at
@@ -25,7 +25,7 @@ function setup() {
   const v = groupVenues();
   const sites = groupSites(v);
   const { central } = buildCentral(proposeImport(sites, { idGen: idGen() }), sites, {}, { idGen: idGen('g') });
-  central.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Group menu', description: '', use_name_everywhere: false, refreshed_at: '2026-10-17', extra_menus: [] };
+  central.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Multi site menu', description: '', use_name_everywhere: false, refreshed_at: '2026-10-17', extra_menus: [] };
   const mainOf = (loc) => central.sites.find((s) => s.location_id === loc).venue_menu_id;
   const all = () => [...v[A].menus, ...v[B].menus];
   const planAll = (loc) => planSite({ central, touched: touchedFromChanges(touchEverything(central)), locationId: loc, orgId: ORG, venue: v[loc] });
@@ -145,7 +145,7 @@ test('the main menu goes by the name the sites give it, never "Main"; a spare co
   const { applyChanges } = await import('../../../supabase/functions/_shared/msmDiff.js');
   const { removeMenuChange } = await import('./msmEdit.js');
   const { v, central, mainOf } = setup();
-  // Every site in the fixture (the group menu may hold more than A and B).
+  // Every site in the fixture (the Multi site menu may hold more than A and B).
   const all = () => Object.values(v).flatMap((x) => x.menus);
   for (const s of central.sites) v[s.location_id].menus.find((m) => m.id === s.venue_menu_id).name = s.location_id === B ? ' pos ' : 'POS';
   // The name: every site calls its main menu POS.

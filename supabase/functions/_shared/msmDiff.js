@@ -131,7 +131,7 @@ export function mergeStaged(existing, change) {
     return { action: 'insert', row: { ...change, after: clone(change.after || {}), before: clone(change.before || {}) } };
   }
   const op = existing.op === 'create' ? 'create' : change.op === 'remove' ? 'remove' : existing.op;
-  // A category the group menu already has: only "send like" and removed or back (18 Oct follow up).
+  // A category the Multi site menu already has: only "send like" and removed or back (18 Oct follow up).
   const catWords = categoryUpdateWords(change, op);
   if (catWords) return { action: 'none', row: null, words: catWords };
   const after = { ...clone(existing.after || {}), ...clone(change.after || {}) };
@@ -269,7 +269,7 @@ export function siteDrift(central, locationId, raw, names = {}) {
     else words = `${g}: ${l.column.replace(/_/g, ' ')} is ${fmt(l.before)} at the venue, the group says ${fmt(l.after)}`;
     out.push({ kind: 'group', groupId: l.groupId, optionId: l.optionId || null, venueGroupId: l.id, column: l.column, venue: l.before, group: l.after, words });
   }
-  // Options the group menu does not know, inside its own groups at this site.
+  // Options the Multi site menu does not know, inside its own groups at this site.
   const groupsHere = new Map(listOf(raw?.groups).map((g) => [g.id, g]));
   for (const gs of listOf(central?.groupSites).filter((r) => r.location_id === locationId)) {
     const vg = groupsHere.get(gs.venue_group_id);
@@ -283,7 +283,7 @@ export function siteDrift(central, locationId, raw, names = {}) {
       if (!e || knownIds.has(e.id)) continue;
       out.push({
         kind: 'unknown_option', groupId: g.id, venueGroupId: vg.id, entry: e, column: '(unknown option)', venue: e, group: null,
-        words: `${g.name} at this site has an option the group menu does not know: ${e.name || 'an option'} ${money2(e.price ?? 0)}`,
+        words: `${g.name} at this site has an option the Multi site menu does not know: ${e.name || 'an option'} ${money2(e.price ?? 0)}`,
       });
     }
   }
@@ -299,7 +299,7 @@ export function siteDrift(central, locationId, raw, names = {}) {
         if (base == null || ps.price != null) continue;
         out.push({
           productId: ps.product_id, venueItemId: ps.venue_item_id, column: 'pricing.base', venue: base, group: null, kept: true,
-          words: `${n[ps.product_id] || ps.venue_item_id}: has a price of ${fmt(base)} at the venue now, the group menu has no price for it there`,
+          words: `${n[ps.product_id] || ps.venue_item_id}: has a price of ${fmt(base)} at the venue now, the Multi site menu has no price for it there`,
         });
         continue;
       }
@@ -414,7 +414,7 @@ export function keepVenueChanges(central, locationId, driftLines) {
 const samePriceNum = (a, b) => Math.round(Number(a ?? 0) * 100) === Math.round(Number(b ?? 0) * 100);
 
 /**
- * "Bring it into the group" for an option a site added to a group the group menu manages: a new
+ * "Bring it into the group" for an option a site added to a group the Multi site menu manages: a new
  * option (the site's name and price as the default), on at that site with the SAME venue id (so
  * nothing changes there), off at every other site where the group is (an explicit row each).
  *   central   central state (live or the draft applied)

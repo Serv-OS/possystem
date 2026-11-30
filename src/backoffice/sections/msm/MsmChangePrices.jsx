@@ -234,7 +234,7 @@ export default function MsmChangePrices({ api, menu, live, eff, ix, sites, stage
               <div style={{ ...ui.sub, fontSize: 11.5, marginTop: 4 }}>A category includes the categories under it.</div>
             </div>
           )}
-          {scopeMode === 'all' && <div style={ui.sub}>Every product in the group menu. Sub items only used as options are left out: their own price is never charged.</div>}
+          {scopeMode === 'all' && <div style={ui.sub}>Every product in the Multi site menu. Sub items only used as options are left out: their own price is never charged.</div>}
           {scopeMode === 'groups' && (
             <div style={{ maxHeight: 180, overflowY: 'auto' }}>
               {liveGroups.map((g) => (

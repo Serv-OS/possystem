@@ -43,7 +43,7 @@ function pieAtC() {
   const built = buildCentral(proposeImport(sites, { idGen: idGen() }), sites, {}, { idGen: idGen('g') });
   assert.ok(built.check.ok, JSON.stringify(built.check.problems));
   const central = built.central;
-  central.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Group menu', description: '', use_name_everywhere: false, refreshed_at: '2026-10-17' };
+  central.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Multi site menu', description: '', use_name_everywhere: false, refreshed_at: '2026-10-17' };
   const pie = central.products.find((p) => p.name === 'Pie');
   central.products.push({ ...pie, id: 'eeeeeeee-0000-4000-8000-0000000000e1', name: 'Pasty', menu_name: 'Pasty', family_base: null, sort_order: 99 });
   central.productSites.push({ product_id: 'eeeeeeee-0000-4000-8000-0000000000e1', location_id: C, venue_item_id: 'l-pasty-c', active: true, price: null, channel_prices: null, kept: {} });
@@ -307,7 +307,7 @@ test('recheck 6: a site that already sells the group\'s products joins with them
   const v = venues();
   const sites = importSites(v).filter((s) => s.location_id !== C);
   const live = buildCentral(proposeImport(sites, { idGen: idGen() }), sites, {}, { idGen: idGen('g') }).central;
-  live.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Group menu', refreshed_at: '2026-10-17' };
+  live.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Multi site menu', refreshed_at: '2026-10-17' };
   const menuC = importSites(v).find((s) => s.location_id === C).venue_menu_id;
   // Add a site as before: Site C already sells the group's Latte, Mocha and Cola, so it is refused.
   const add = planAddSite(live, { locationId: C, venueMenuId: menuC, prices: 'default' });
@@ -323,7 +323,7 @@ test('recheck 6: a site that already sells the group\'s products joins with them
   const pv = previewSet(live, j.changes, v, { orgId: 'org' });
   assert.ok(pv.ok, JSON.stringify(pv.sites.map((s) => s.health?.blocking)));
   assert.equal(pv.sites.find((s) => s.location_id === C).plan.lines.length, 0, 'publishing it writes nothing at Site C');
-  assert.match(j.words[0], /^Site C joins the group menu with the 3 products of the group's it already sells/);
+  assert.match(j.words[0], /^Site C joins the Multi site menu with the 3 products of the group's it already sells/);
   // The words a manager reads: the new site counted the one way.
   assert.equal(draftCount(j.changes, applyChanges(live, j.changes).central).words, '1 site added, 3 products changed');
   // No menu of its own picked: said, nothing staged.
@@ -340,7 +340,7 @@ test('recheck 6: the join is worked out a product at a time (progress, and it st
   const v = venues();
   const sites = importSites(v).filter((s) => s.location_id !== C);
   const live = buildCentral(proposeImport(sites, { idGen: idGen() }), sites, {}, { idGen: idGen('g') }).central;
-  live.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Group menu', refreshed_at: '2026-10-17' };
+  live.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Multi site menu', refreshed_at: '2026-10-17' };
   const menuC = importSites(v).find((s) => s.location_id === C).venue_menu_id;
   assert.deepEqual(joinableProducts(live, C, v[C], menuC).map((o) => o.name), ['Cola', 'Latte', 'Mocha'], 'what Add a site says it joins with');
   const seen = [];

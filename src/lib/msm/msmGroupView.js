@@ -244,7 +244,7 @@ export function newGroupForm(id) {
   return { id, isNew: true, name: '', form: { mustChoose: false, choice: 'single', onceEach: false, min: 0, max: 1 }, options: [], removed: [] };
 }
 
-/** A new option line for the form: on at every site of the group menu, following the default price. */
+/** A new option line for the form: on at every site of the Multi site menu, following the default price. */
 export function newOptionForm(central, { id, name = '', price = '0.00', product_id = null, newSub = null }) {
   return { id, isNew: true, name, price, product_id, sub_group_id: null, newSub, sites: Object.fromEntries(listSites(central).map((loc) => [loc, { active: true, own: '' }])) };
 }

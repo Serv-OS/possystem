@@ -1565,7 +1565,7 @@ const shareModifierGroupsToLocation = async (groupIds, sourceLocId, peerLocId, o
   // 17 Oct 2026 (Multi site menu, round 2, design review blocker 1): the TARGET side gate. Before
   // anything is written at the peer, the database says (afresh) which option groups and sub items
   // head office manages THERE; every one is skipped, so a share, a re-send or an edit at the owning
-  // venue never overwrites the group menu's values (or the prices the tills charge). A failed read
+  // venue never overwrites the Multi site menu's values (or the prices the tills charge). A failed read
   // while that company is, or may be, switched on copies nothing (fail closed). Companies that are
   // not switched on: an empty list, exactly as before.
   const gate = gateFor(gateRead || await readManagedAt(supabase, [peerLocId]), peerLocId);
@@ -2349,7 +2349,7 @@ export const propagateModifierGroupEdit = async (group) => {
     if (idMap.blocked) { blockedAt.push(copy.location_id); continue; }
     if (idMap.has(group.id) && !idMap.skippedManaged.has(group.id)) propagated++;
   }
-  if (blockedAt.length) return { ok: false, propagated, error: new Error(`The change was not copied to ${blockedAt.length} other site${blockedAt.length === 1 ? '' : 's'}: could not check which option groups the group menu manages there. Save it again in a minute.`) };
+  if (blockedAt.length) return { ok: false, propagated, error: new Error(`The change was not copied to ${blockedAt.length} other site${blockedAt.length === 1 ? '' : 's'}: could not check which option groups the Multi site menu manages there. Save it again in a minute.`) };
   return { ok: true, propagated };
 };
 

@@ -1,6 +1,6 @@
 // src/backoffice/sections/msm/MsmCsv.jsx
 //
-// MULTI SITE MENU (v5.11.75): the group menu as a spreadsheet, both ways (design 4g).
+// MULTI SITE MENU (v5.11.75): the Multi site menu as a spreadsheet, both ways (design 4g).
 //   Export: central id, product, category, size of, group price, then "<Site> price" and
 //   "<Site> active" per site. Excel safe (UTF-8 with a byte order mark, prices as plain numbers, a
 //   cell that would run as a formula is quoted). It shows the menu with the draft's changes in.

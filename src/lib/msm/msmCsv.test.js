@@ -57,7 +57,7 @@ test('import: matched by name and category when there is no id; never creates or
   const text = 'Product,Category,Site One active\nlatte,HOT DRINKS,no\nBrand new,Hot drinks,Yes\nLarge latte,Hot drinks,maybe\n';
   const r = readCsvChanges(text, central, sites);
   assert.deepEqual(r.changes, [{ target: 'product_site', entity_id: 'p1', location_id: 's1', op: 'update', after: { active: false }, before: { active: true } }]);
-  assert.match(r.ignored[0].words, /not in the group menu \(the file never adds products\)/);
+  assert.match(r.ignored[0].words, /not in the Multi site menu \(the file never adds products\)/);
   assert.match(r.errors[0].words, /must be Yes or No/);
   assert.match(r.summary, /1 change from 2 matched rows, 1 ignored, 1 with errors/);
 });

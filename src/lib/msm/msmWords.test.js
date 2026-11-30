@@ -35,7 +35,7 @@ test('categories, menu details and a new site', () => {
   assert.equal(w({ target: 'category', entity_id: 'c', op: 'create', after: { label: 'Seasonal', parent_id: 'hot' } }), 'New category under Hot drinks');
   assert.equal(w({ target: 'category', entity_id: 'c', op: 'create', after: { label: 'Christmas', route_like_id: 'hot' } }), 'New category, prints like Hot drinks');
   assert.equal(w({ target: 'menu', entity_id: 'm', op: 'update', after: { name: 'X', use_name_everywhere: true } }), 'name changed, name at every site changed');
-  assert.deepEqual(changeWords({ target: 'menu_site', entity_id: 'm', location_id: 'l2', op: 'create', after: {} }, names), { subject: 'Riverside', words: 'Joins the group menu' });
+  assert.deepEqual(changeWords({ target: 'menu_site', entity_id: 'm', location_id: 'l2', op: 'create', after: {} }, names), { subject: 'Riverside', words: 'Joins the Multi site menu' });
 });
 
 test('grouped by product: the product\'s own change and its sites together', () => {

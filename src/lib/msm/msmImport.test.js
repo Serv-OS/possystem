@@ -111,7 +111,7 @@ test('options point at central products; sizes at their central parent', () => {
 
 test('the payload carries every site row for msm_import_commit, and nothing for a left out product', () => {
   const built = buildCentral(proposeImport(importSites(), { idGen: idGen() }), importSites(), {}, { idGen: idGen('g') });
-  const pl = importPayload(built.central, { orgId: ORG, name: 'Group menu', description: '' });
+  const pl = importPayload(built.central, { orgId: ORG, name: 'Multi site menu', description: '' });
   assert.equal(pl.org_id, ORG);
   assert.equal(pl.sites.length, 3);
   const latte = pl.products.find((p) => p.name === 'Latte');
@@ -174,7 +174,7 @@ test('17 Oct recheck: a row with no Standard price is KEPT as "no price": nothin
   assert.equal(siteOf(built.central, 'Tea', A).kept.no_price, true);
   assert.equal(siteOf(built.central, 'Cola', A).kept.no_price, undefined, 'a site with a price keeps none of it');
   // The payload the database takes carries it.
-  const pay = importPayload(built.central, { orgId: ORG, name: 'Group menu' });
+  const pay = importPayload(built.central, { orgId: ORG, name: 'Multi site menu' });
   assert.equal(pay.products.find((x) => x.name === 'Cola').sites.find((x) => x.location_id === B).kept.no_price, true);
 });
 

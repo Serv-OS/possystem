@@ -7,7 +7,7 @@
 //   4. a kiosk re read that lands mid order is not shown; the next idle moment reads again;
 //   5. a size with no VAT rate of its own never gets its product's order type keys (its eat in VAT
 //      would move to the site's standard rate): blocked in words;
-//   6. a category the group menu already has takes only "send like" and removed or back (the
+//   6. a category the Multi site menu already has takes only "send like" and removed or back (the
 //      database guard and the screens), and bringing one back adds no second menu record;
 //   7. Add a site copying from a site where a product has no price leaves it out, in words.
 import { test } from 'node:test';
@@ -31,7 +31,7 @@ function build(v, sites) {
   const built = buildCentral(proposeImport(sites, { idGen: idGen() }), sites, {}, { idGen: idGen('g') });
   assert.ok(built.check.ok, JSON.stringify(built.check.problems));
   const central = built.central;
-  central.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Group menu', description: '', use_name_everywhere: false, refreshed_at: '2026-10-17' };
+  central.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Multi site menu', description: '', use_name_everywhere: false, refreshed_at: '2026-10-17' };
   return central;
 }
 const planAt = (central, changes, loc, venue) => planSite({ central: applyChanges(central, changes).central, touched: touchedFromChanges(changes), locationId: loc, orgId: ORG, venue });
@@ -252,8 +252,8 @@ test('follow up 5: a variant with no VAT rate turned on where its product has or
   assert.deepEqual(ins.tax_overrides, {});
 });
 
-// ── 6. A category the group menu already has ────────────────────────────────
-test('follow up 6: a category the group menu already has takes only "send like", removed or back and (5.12.110) its name; a new one takes everything', () => {
+// ── 6. A category the Multi site menu already has ────────────────────────────────
+test('follow up 6: a category the Multi site menu already has takes only "send like", removed or back and (5.12.110) its name; a new one takes everything', () => {
   assert.deepEqual([...(model.CATEGORY_UPDATE_FIELDS || [])], ['archived', 'route_like_id', 'label', 'menu_keys']);   // 5.12.116: its menus
   const k = 'aaaaaaaa-0000-4000-8000-00000000c001';
   const refused = mergeStaged(null, { target: 'category', entity_id: k, location_id: null, op: 'update', after: { label: 'Hot', color: '#000000' } });

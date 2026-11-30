@@ -3,7 +3,7 @@
 //   1  a step product turned on at a site joins the step there even when the Combo is in the same
 //      publish for another reason (its price), and nothing shows as drift afterwards
 //   2  a step product made into something no step may hold (an option only sub item, another
-//      Combo) is stopped in the group menu, in words, and on the product sheet before it is staged
+//      Combo) is stopped in the Multi site menu, in words, and on the product sheet before it is staged
 //   3  a Combo whose steps can all be skipped, at a site that sells none of their products, keeps its
 //      steps there (it never sells as a plain product at the set price) and holds that site back
 //   4  linking a site's own copy of a step product is said in words, never "would change"
@@ -29,7 +29,7 @@ import { comboHasSteps, comboSteps, comboStepsOf, comboUnsellable } from '../com
 
 const COMBO = '77777777-0000-4000-8000-00000000c0b0';
 const SITES = { [A]: 'Site A', [B]: 'Site B', [C]: 'Site C' };
-const MENU = { id: '99999999-0000-4000-8000-000000000001', name: 'Group menu', description: '', use_name_everywhere: false, refreshed_at: '2026-10-17' };
+const MENU = { id: '99999999-0000-4000-8000-000000000001', name: 'Multi site menu', description: '', use_name_everywhere: false, refreshed_at: '2026-10-17' };
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
 // The fixture's own three sites: C sells no Cookie, has Tea turned off and is the only one with Pie.
@@ -97,7 +97,7 @@ test('1. a step product joins at a site even when the Combo is in the same publi
   assert.deepEqual(atC.lines.map((l) => l.column), ['description']);
 });
 
-test('2. a step product made into something no step may hold is stopped in the group menu and on the sheet', () => {
+test('2. a step product made into something no step may hold is stopped in the Multi site menu and on the sheet', () => {
   const { v, central, P } = setup();
   const steps = { v: 1, steps: [step('st-bite', 'Pick a bite', 'single', 1, 1, 'set', [P('Donut').id])] };
   const first = publish(central, v, newCombo(central, P, { steps }));
@@ -112,7 +112,7 @@ test('2. a step product made into something no step may hold is stopped in the g
     const c = checkCentral(applyChanges(first.central, [ch]).central, touchedFromChanges([ch]));
     assert.deepEqual(c.blocking.filter((b) => b.productId === COMBO).map((b) => [b.code, b.words]), [
       ['combo_product_refused', `"Pick a bite" in "Breakfast Deal" lists Donut: ${why}`],
-      ['combo_step_empty', '"Pick a bite" in "Breakfast Deal" has no product in the group menu, and customers must choose. Add a product to the step, or let customers skip it.'],
+      ['combo_step_empty', '"Pick a bite" in "Breakfast Deal" has no product in the Multi site menu, and customers must choose. Add a product to the step, or let customers skip it.'],
     ]);
     // The product sheet never stages it.
     const r = productUpdate(ctx, donut.id, fields);
@@ -122,7 +122,7 @@ test('2. a step product made into something no step may hold is stopped in the g
   // A product no step names is free to change, and so is a step product into anything a step may hold.
   assert.deepEqual(stepUseProblems({ ...P('Cola'), type: 'subitem', sold_alone: false }, ctx), []);
   assert.deepEqual(stepUseProblems({ ...donut, type: 'subitem', sold_alone: true }, ctx), []);
-  // A Combo that was removed from the group menu holds nothing back.
+  // A Combo that was removed from the Multi site menu holds nothing back.
   const gone = { ...first.central, products: first.central.products.map((p) => (p.id === COMBO ? { ...p, archived: true } : p)) };
   assert.deepEqual(stepUseProblems({ ...donut, type: 'combo' }, { live: gone, eff: gone }), []);
 });
@@ -211,14 +211,14 @@ test('5. the first import never keeps a site\'s steps, and a former Combo\'s par
 
 test('6. Bring in stops, in words: a step product on another menu, a must step left with nothing, a lookalike no step may hold', () => {
   const { v, central } = setup({ sqlRun: true });
-  // (a) Site B's own Combo lists a tray from its Catering menu, which the group menu does not manage.
+  // (a) Site B's own Combo lists a tray from its Catering menu, which the Multi site menu does not manage.
   const ra = clone(v[B]);
   ra.menus.push({ ...ra.menus[0], id: 'menu-catering-b', name: 'Catering', is_default: false, sort_order: 9 });
   ra.categories.push({ ...ra.categories[0], id: 'cat-trays-b', label: 'Trays', menu_id: 'menu-catering-b', parent_id: null });
   ra.items.push(ownRow(ra, 'own-tray', 'Cookie tray', { type: 'simple', pricing: { base: 20 }, cat: 'cat-trays-b', cats: [] }));
   ra.items.push(ownRow(ra, 'own-office', 'Office deal', { type: 'combo', pricing: { base: 30 }, combo: { v: 1, steps: [step('st', 'Pick a tray', 'single', 1, 1, 'set', ['own-tray'])] } }));
   assert.deepEqual(bringInChanges(central, B, ra, 'own-office', { siteName: 'Site B' }), { ok: false, changes: [], words: [], problems: [
-    'Office deal cannot come in yet. Its step "Pick a tray" lists Cookie tray: it is on another of Site B\'s menus, not the one the group menu manages there. Take it out of the step, or move it onto that menu at Site B, first. Nothing was added to the draft.',
+    'Office deal cannot come in yet. Its step "Pick a tray" lists Cookie tray: it is on another of Site B\'s menus, not the one the Multi site menu manages there. Take it out of the step, or move it onto that menu at Site B, first. Nothing was added to the draft.',
   ] });
   // (b) A must choose step whose only product is the site's own and switched off there.
   const rb = clone(v[B]);
@@ -228,7 +228,7 @@ test('6. Bring in stops, in words: a step product on another menu, a must step l
     step('st-bread', 'Pick a bread', 'single', 1, 1, 'set', ['own-bread']),
   ] } }));
   assert.deepEqual(bringInChanges(central, B, rb, 'own-pasta', { siteName: 'Site B' }).problems, [
-    'Pasta deal cannot come in yet. Its step "Pick a bread" must be answered, needs a product, and none can come into the group menu (Garlic bread is switched off at Site B). Turn one on at Site B, or let customers skip that step, first. Nothing was added to the draft.',
+    'Pasta deal cannot come in yet. Its step "Pick a bread" must be answered, needs a product, and none can come into the Multi site menu (Garlic bread is switched off at Site B). Turn one on at Site B, or let customers skip that step, first. Nothing was added to the draft.',
   ]);
   // Bring in all leaves that Combo out, says why, and brings the rest.
   const all = bringInAllChanges(central, B, rb, { idGen: idGen('k'), siteName: 'Site B', orgId: ORG });
@@ -239,7 +239,7 @@ test('6. Bring in stops, in words: a step product on another menu, a must step l
   rc.items.push(ownRow(rc, S('m-van', B), 'Vanilla', { type: 'subitem', sold_alone: true, pricing: { base: 1 } }));
   rc.items.push(ownRow(rc, 'own-vdeal', 'Vanilla deal', { type: 'combo', pricing: { base: 5 }, combo: { v: 1, steps: [step('st', 'Pick a flavour', 'single', 1, 1, 'set', [S('m-van', B)])] } }));
   assert.deepEqual(bringInChanges(central, B, rc, 'own-vdeal', { siteName: 'Site B' }).problems, [
-    'Vanilla deal cannot come in yet. Its step "Pick a flavour" lists Vanilla: it is the group menu\'s Vanilla, which no step may hold there (That is an option only, not a product. Turn on Sold alone to use it in a Combo.) Change that in the group menu first. Nothing was added to the draft.',
+    'Vanilla deal cannot come in yet. Its step "Pick a flavour" lists Vanilla: it is the Multi site menu\'s Vanilla, which no step may hold there (That is an option only, not a product. Turn on Sold alone to use it in a Combo.) Change that in the Multi site menu first. Nothing was added to the draft.',
   ]);
 });
 
@@ -266,7 +266,7 @@ test('8. a removed Combo, or its row deleted at a site, is never written when a 
   const { v, central, P } = setup();
   const first = publish(central, v, newCombo(central, P));
   const teaOn = on(P, 'Tea', C, true);
-  // Removed from the group menu, then Tea goes on sale at Site C: only Tea is written there.
+  // Removed from the Multi site menu, then Tea goes on sale at Site C: only Tea is written there.
   const removed = publish(first.central, first.v, [{ target: 'product', entity_id: COMBO, location_id: null, op: 'remove', after: { archived: true }, before: { archived: false } }]);
   assert.deepEqual(publish(removed.central, removed.v, [teaOn]).plans[C].lines.map((l) => l.column), ['archived']);
   // The Combo's row deleted by hand at Site C: the same, with no problem and nothing made again.

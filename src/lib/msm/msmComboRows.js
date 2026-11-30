@@ -1,22 +1,22 @@
 // src/lib/msm/msmComboRows.js
 //
-// THE GROUP MENU'S PRODUCTS AS THE STEPS EDITOR READS A MENU (5.12.124, Combo products stage 2).
+// THE MULTI SITE MENU'S PRODUCTS AS THE STEPS EDITOR READS A MENU (5.12.124, Combo products stage 2).
 // Pure, tested (msmComboRows.test.js).
 //
 // The parent session's brief, 27 Nov 2026: "the Steps editor component and the pure rules must work
 // with central product ids as well as a site's item ids (a small adapter, not two editors)". The
 // Steps tab (backoffice/sections/ComboStepsTab.jsx) reads the store's menu rows (camel case, a size
-// under its product by parentId, its price in pricing.base). A group menu product is a row of
+// under its product by parentId, its price in pricing.base). A Multi site menu product is a row of
 // msm_products (snake case, parent_product_id, default_price). These shape one into the other, so
-// the group menu's product sheet opens the very same editor, with the very same words and rules,
-// and every step lists products of the group menu by their own ids.
+// the Multi site menu's product sheet opens the very same editor, with the very same words and rules,
+// and every step lists products of the Multi site menu by their own ids.
 
 import { COMBO_TYPE } from '../combo.js';
 
 const listOf = (v) => (Array.isArray(v) ? v : []);
 const has = (o, k) => !!o && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k);
 
-/** One group menu product as a menu row of the Steps editor. */
+/** One Multi site menu product as a menu row of the Steps editor. */
 export function comboStepRow(p) {
   if (!p || typeof p !== 'object') return null;
   const price = p.default_price == null || p.default_price === '' ? null : Number(p.default_price);
@@ -43,7 +43,7 @@ export function comboStepRow(p) {
   };
 }
 
-/** Every product of the group menu (the draft applied) as the editor's menu rows. */
+/** Every product of the Multi site menu (the draft applied) as the editor's menu rows. */
 export function comboStepRows(products) {
   return listOf(products).map(comboStepRow).filter(Boolean);
 }
@@ -67,7 +67,7 @@ export function comboStepItem({ id, form = {}, price = null } = {}) {
 }
 
 /**
- * True once the group menu can hold a Combo's steps (SQL 20261216a): the products it read carry the
+ * True once the Multi site menu can hold a Combo's steps (SQL 20261216a): the products it read carry the
  * combo column (msmRead selects every column). Before that the sheet says the update is needed and
  * offers no editor, as the site's Steps tab does before SQL 20261215a.
  */

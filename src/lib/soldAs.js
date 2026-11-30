@@ -169,7 +169,7 @@ export function switchBlockedWords(lines, orderType) {
 //
 // HOW: the "Visible on" switches every screen already reads (visibility.pos, kiosk, online,
 // onlineDelivery) stay the one thing that decides where a product shows. Head office's choice is a
-// second list beside them, visibility.notShownOn = ['online', ...]. A publish from the group menu
+// second list beside them, visibility.notShownOn = ['online', ...]. A publish from the Multi site menu
 // turns each named switch OFF at every site and keeps the list on the row, so:
 //   * every screen hides it with the rule it already has (nothing new to enforce);
 //   * the site cannot turn a switch head office hid back on (lib/msm/msmLock.js), and its other

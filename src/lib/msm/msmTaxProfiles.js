@@ -1,6 +1,6 @@
 // src/lib/msm/msmTaxProfiles.js
 //
-// MULTI SITE MENU, TAX PROFILES (5.12.104). Peter, Mozz, 25 Nov 2026: the group menu's Tax view
+// MULTI SITE MENU, TAX PROFILES (5.12.104). Peter, Mozz, 25 Nov 2026: the Multi site menu's Tax view
 // read "No tax rate" in every box, and the product sheet offered only old style rates, while every
 // site charged through its "Prepared food" tax profile (8.45% at three sites, 9.45% at two).
 // "this is confusing to customers. this needs fixing".
@@ -102,7 +102,7 @@ export function sitesMissingProfile(name, profilesByLoc, siteIds) {
  * What the Tax view shows for a product at one site, when tax profiles decide it. null when they do
  * not (the product has a rate, or the site has no real default profile): the old cell stands.
  *   { words, named, missing }
- *   named     the group menu names the profile (bold); false = the site's own default (grey)
+ *   named     the Multi site menu names the profile (bold); false = the site's own default (grey)
  */
 export function siteTaxCell(product, loc, profilesByLoc) {
   const site = profilesByLoc?.[loc];

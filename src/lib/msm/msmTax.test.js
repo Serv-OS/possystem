@@ -60,7 +60,7 @@ test('profiles that cannot be read: "cannot tell" (null), so publish blocks inst
 
 // ── The one time refresh ────────────────────────────────────────────────────
 
-// A group menu as round 1 imported it: groups as a jsonb list (options with central productId),
+// A Multi site menu as round 1 imported it: groups as a jsonb list (options with central productId),
 // no nested groups, no option rows, no VAT by order type, no kept group rules.
 function roundOneCentral(sites) {
   const { central } = buildCentral(proposeImport(sites, { idGen: idGen() }), sites, {}, { idGen: idGen('g') });
@@ -71,7 +71,7 @@ function roundOneCentral(sites) {
   }));
   return {
     ...central,
-    menu: { id: '99999999-0000-4000-8000-000000000002', name: 'Group menu', refreshed_at: null },
+    menu: { id: '99999999-0000-4000-8000-000000000002', name: 'Multi site menu', refreshed_at: null },
     groups,
     groupSites: central.groupSites.filter((r) => !nested.has(r.group_id)).map((r) => ({ ...r, kept: {} })),
     options: [], optionSites: [],
@@ -88,7 +88,7 @@ test('the refresh brings the groups in as rows (and the groups they ask next), k
   assert.equal(r.check.writes, 0);
   const names = r.payload.groups.map((g) => g.name).sort();
   assert.deepEqual(names, ['Milk', 'Tea choice', 'Which syrup'], 'the Then ask group comes in');
-  for (const g of old.groups) assert.ok(r.payload.groups.some((x) => x.id === g.id), 'groups already in the group menu keep their ids');
+  for (const g of old.groups) assert.ok(r.payload.groups.some((x) => x.id === g.id), 'groups already in the Multi site menu keep their ids');
   const tea = r.payload.groups.find((g) => g.name === 'Tea choice');
   assert.deepEqual(tea.sites.find((s) => s.location_id === groupSites()[1].location_id).kept, { max: 2 });
   assert.ok(r.payload.options.length >= 6);

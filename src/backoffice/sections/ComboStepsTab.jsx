@@ -55,13 +55,13 @@ function NumBox({ value, min = 1, max = 98, onCommit, label, width = 58 }) {
 }
 
 // 5.12.124 (stage 2, the Multi site menu):
-//   readOnly    the steps are head office's here (a product the group menu manages, and the site
+//   readOnly    the steps are head office's here (a product the Multi site menu manages, and the site
 //               does not keep its own steps): everything shows, nothing can be changed or dragged.
 //               MenuManager wraps the tab in the usual lock (MsmLocked) that says why.
 //   keptSteps   the site keeps its own steps (msm_product_sites.kept.combo): editable, and said.
-//   posOnlyNote false hides the "POS only" note (the group menu says where a Combo sells itself).
-//   needsUpdateWords, priceWhere   the group menu's own words for the SQL it needs and its price.
-// The group menu uses this same tab through a small adapter (msm/MsmComboSteps.jsx): its products
+//   posOnlyNote false hides the "POS only" note (the Multi site menu says where a Combo sells itself).
+//   needsUpdateWords, priceWhere   the Multi site menu's own words for the SQL it needs and its price.
+// The Multi site menu uses this same tab through a small adapter (msm/MsmComboSteps.jsx): its products
 // are shaped like the store's menu rows, so the rules and the words are the same in both places.
 // 5.12.125 (stage 3): where a Combo with steps is sold. Online ordering and the catering link offer it
 // once their one database update has run (SQL 20261217a: until then they still leave it off).
@@ -187,7 +187,7 @@ export default function ComboStepsTab({ item, menuItems = [], categories = [], o
       {!columnReady && note('stop', needsUpdateWords, 'col')}
       {block && note('info', block, 'block')}
       {readOnly && columnReady && note('info', 'Head office sets these steps in the Multi site menu. Each product in them is this site\'s own item of that product, and each pick still goes to its own station here.', 'ro')}
-      {keptSteps && !readOnly && columnReady && note('info', 'This site keeps its own steps: they stay editable here, and the group menu leaves them as they are.', 'kept')}
+      {keptSteps && !readOnly && columnReady && note('info', 'This site keeps its own steps: they stay editable here, and the Multi site menu leaves them as they are.', 'kept')}
       {block && !readOnly && columnReady && comboHasSteps(item) && (
         <div data-testid="combo-steps-still-live">
           {note('stop', `This product still has ${steps.length === 1 ? '1 step' : `${steps.length} steps`}, and the POS still asks ${steps.length === 1 ? 'it' : 'them'}. Undo what is said above to edit ${steps.length === 1 ? 'it' : 'them'}, or take ${steps.length === 1 ? 'it' : 'them'} off.`, 'live')}

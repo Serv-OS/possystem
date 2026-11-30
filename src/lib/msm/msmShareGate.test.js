@@ -1,8 +1,8 @@
 // Multi site menu ROUND 2, design review blocker 1: the sharing engine (src/lib/db.js) never writes
-// into an option group or sub item the group menu manages at ANOTHER venue. Driven end to end
+// into an option group or sub item the Multi site menu manages at ANOTHER venue. Driven end to end
 // through the REAL db.js with lib/supabase.js replaced by a small stub (Vite's import.meta.env),
 // as src/sync/queueDeleteFence.test.js does; the database is fakeClient.js.
-//   1. an owner venue not in the group menu edits a group whose copy at another site is managed:
+//   1. an owner venue not in the Multi site menu edits a group whose copy at another site is managed:
 //      that site's row stays byte for byte;
 //   2. a group copy that is not managed still follows, but a managed sub item it offers there is
 //      left as head office published it;
@@ -16,7 +16,7 @@ import { fakeClient } from './fakeClient.js';
 globalThis.window = globalThis.window || new EventTarget();
 globalThis.localStorage = globalThis.localStorage || { getItem: () => null, setItem: () => {}, removeItem: () => {} };
 
-const L1 = '11111111-0000-4000-8000-0000000a0001';   // the owner, not in any group menu
+const L1 = '11111111-0000-4000-8000-0000000a0001';   // the owner, not in any Multi site menu
 const L2 = '22222222-0000-4000-8000-0000000b0002';   // head office manages Milk and Oat milk here
 const L3 = '33333333-0000-4000-8000-0000000c0003';   // nothing managed here
 const ORG = '00000000-0000-4000-8000-0000000000a1';
@@ -129,7 +129,7 @@ test('a failed check while the company may be on copies nothing, and says so', a
   const before = row(c, 'modifier_groups', `mgd-milk_${sfx(L3)}`);
   const r = await db.propagateModifierGroupEdit(c.db.modifier_groups.find((g) => g.id === 'mgd-milk'));
   assert.equal(r.ok, false);
-  assert.match(r.error.message, /could not check which option groups the group menu manages there/);
+  assert.match(r.error.message, /could not check which option groups the Multi site menu manages there/);
   assert.equal(row(c, 'modifier_groups', `mgd-milk_${sfx(L3)}`), before);
 });
 
@@ -140,5 +140,5 @@ test('before 20261017c has run (no such function): the engine works exactly as b
   globalThis.__share.client = c;
   const r = await db.propagateModifierGroupEdit(c.db.modifier_groups.find((g) => g.id === 'mgd-milk'));
   assert.equal(r.ok, true);
-  assert.equal(c.db.modifier_groups.find((g) => g.id === `mgd-milk_${sfx(L2)}`).options[0].price, 0.7, 'no group menu: every copy follows, as today');
+  assert.equal(c.db.modifier_groups.find((g) => g.id === `mgd-milk_${sfx(L2)}`).options[0].price, 0.7, 'no Multi site menu: every copy follows, as today');
 });

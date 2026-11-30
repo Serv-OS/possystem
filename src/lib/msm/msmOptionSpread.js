@@ -2,7 +2,7 @@
 //
 // MULTI SITE MENU, ROUND 2 (17 Oct 2026, v5.11.75, design 4): the Price check for OPTIONS. The same
 // rows the product spread gives (lib/msm/msmPublishView.js spreadRows), one per option of a group
-// in the group menu: its price at every site where it is on (the site's own price, else the
+// in the Multi site menu: its price at every site where it is on (the site's own price, else the
 // option's default), the lowest, the highest, the spread and the sites more than 15% off the usual
 // (middle) price. Pure, tested (msmOptionSpread.test.js).
 
@@ -11,7 +11,7 @@ import { toPence } from '../../../supabase/functions/_shared/msmModel.js';
 const listOf = (v) => (Array.isArray(v) ? v : []);
 
 /**
- *   central   the group menu (the draft applied)
+ *   central   the Multi site menu (the draft applied)
  *   siteIds   the sites to compare
  * Returns [{ product: { id, name, groupId }, prices: [{ loc, price, pence }], min, max, spread, pct,
  * median, outliers: Set(loc) }], widest first.

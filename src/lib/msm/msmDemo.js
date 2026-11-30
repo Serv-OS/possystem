@@ -135,7 +135,7 @@ function venueTables() {
 
 // The demo's msm_import_commit: the central tables from the payload, in memory.
 function importCommit({ p_payload: p }, db) {
-  if ((db.msm_menus || []).some((m) => m.org_id === p.org_id && m.status === 'live')) return { data: null, error: { message: 'This company already has a group menu.' } };
+  if ((db.msm_menus || []).some((m) => m.org_id === p.org_id && m.status === 'live')) return { data: null, error: { message: 'This company already has a Multi site menu.' } };
   const menuId = 'dddddddd-1111-4000-8000-000000000001';
   const now = new Date().toISOString();
   const noSites = (x) => { const c = { ...x }; delete c.sites; return c; };

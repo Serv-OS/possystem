@@ -196,7 +196,7 @@ export default function RecipeOptionsEditor({ detail, editable = false, reload }
               <input value={f.option_name} onChange={(e) => upd({ option_name: e.target.value })} style={ui.input} aria-label="Option name" />
             </Field>
             <Field label="Menu product (optional)" hint="The option product in the Multi site menu, so every site's own option is found at once.">
-              <SearchPick label={f.msm_name} placeholder="Search the group menu" search={searchMenuProducts} allowClear clearWords="No menu product"
+              <SearchPick label={f.msm_name} placeholder="Search the Multi site menu" search={searchMenuProducts} allowClear clearWords="No menu product"
                 onPick={(r) => upd({ option_msm_product_id: r?.id || null, msm_name: r?.name || '', option_name: f.option_name || r?.name || '' })} />
             </Field>
           </div>

@@ -242,7 +242,7 @@ test('the sharing engine and the store skip what head office manages (design rev
   assert.match(store, /if \(isMsmManagedGroup\(g\.id\)\) return g;/, 'the sub item rename cascade never renames options in a managed group');
 });
 
-test('the managed lists leave out groups and options removed from the group menu (design review, the Menu Manager lock)', () => {
+test('the managed lists leave out groups and options removed from the Multi site menu (design review, the Menu Manager lock)', () => {
   const groups = newest('msm_managed_groups');
   assert.match(groups, /join public\.msm_modifier_groups g on g\.id = gs\.group_id and not g\.archived/);
   assert.match(groups, /join public\.msm_modifier_options o on o\.id = os\.option_id and not o\.archived/);

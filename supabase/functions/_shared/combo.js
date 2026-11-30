@@ -204,7 +204,7 @@ export function stepProductBlock(row, { comboId = null } = {}) {
  * the words instead of the editor).
  *   sizes     how many live sizes the product has
  * 5.12.124: a product the Multi site menu manages is no longer refused here. Its steps are head
- * office's (set in the group menu, the same editor): the site's Menu Manager shows them read only
+ * office's (set in the Multi site menu, the same editor): the site's Menu Manager shows them read only
  * with the usual lock, or editable when the site keeps its own steps (lib/msm/msmLock.js, 'combo').
  */
 export function stepsEditBlock(item, { sizes = 0 } = {}) {
@@ -231,7 +231,7 @@ export function comboWarnings(item, ctx = {}) {
   const rows = ctx.rowsById instanceof Map ? ctx.rowsById : new Map();
   const out = [];
   const off = setOf(ctx.eightySix);
-  // ctx.priceWhere: where its price is set on this screen (the group menu's sheet has no Details tab).
+  // ctx.priceWhere: where its price is set on this screen (the Multi site menu's sheet has no Details tab).
   if (ctx.noPrice) out.push({ stepId: null, level: 'stop', words: `This Combo has no price. Set its price ${ctx.priceWhere || 'on Details'}: that is the set price.` });
   if (!steps.some((s) => stepRule(s).min > 0)) out.push({ stepId: null, level: 'note', words: 'Every step can be skipped. On the POS at least one thing must be picked before the Combo can be added.' });
   for (const step of steps) {
@@ -952,13 +952,13 @@ export function comboPosOnly(item) {
 
 // ── 12. ONE COMBO, MANY SITES (the Multi site menu, 5.12.124, stage 2) ────────
 //
-// Peter, 27 Nov 2026: "make sure its also in the multi site menu manager properly". The group menu
+// Peter, 27 Nov 2026: "make sure its also in the multi site menu manager properly". The Multi site menu
 // holds a Combo's steps in the SAME shape (msm_products.combo), with one difference: each itemId is
-// a product of the GROUP MENU. A publish swaps every one for that site's own item of the product,
-// and Bring in swaps a site's item ids for the group menu's products. These are the rules both
+// a product of the MULTI SITE MENU. A publish swaps every one for that site's own item of the product,
+// and Bring in swaps a site's item ids for the Multi site menu's products. These are the rules both
 // directions share, so a step means the same thing wherever it is read.
 
-/** Every product id a Combo's steps name, once each (the group menu's ids, or a site's item ids). */
+/** Every product id a Combo's steps name, once each (the Multi site menu's ids, or a site's item ids). */
 export function comboProductIds(value) {
   const out = [];
   for (const s of comboStepsOf(value)) for (const p of s.products) if (!out.includes(p.itemId)) out.push(p.itemId);
@@ -974,7 +974,7 @@ export function stepNeeds(step) {
 
 /**
  * The steps with every product id swapped through idOf(itemId): the id on the other side, or null
- * when there is none (the product is not sold at that site, or is not in the group menu).
+ * when there is none (the product is not sold at that site, or is not in the Multi site menu).
  *   A product with no id on the other side is LEFT OUT of its step there.
  *   A step nobody has to answer that ends with no product is left out too (an empty screen).
  *   A step that MUST be answered is always kept, even with too few products, so whoever reads the

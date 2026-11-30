@@ -130,12 +130,12 @@ export default function MultiSiteMenu({ access, orgCtx, onAccessLost }) {
       if (!live_()) return;
       if (lm.error) {
         if (isNotInstalled(lm.error)) { setPhase('missing'); return; }
-        setPhase('error'); setError(String(lm.error.message || 'Could not read the group menu.')); return;
+        setPhase('error'); setError(String(lm.error.message || 'Could not read the Multi site menu.')); return;
       }
       if (!lm.menu) { setMenu(null); setLive(null); setPhase('empty'); return; }
       const [c, s] = await Promise.all([api.central(lm.menu.id), api.sets(lm.menu.id)]);
       if (!live_()) return;
-      if (!c.ok) { setPhase('error'); setError(`Could not read the group menu (${c.failed.join(', ')}). Nothing was changed.`); return; }
+      if (!c.ok) { setPhase('error'); setError(`Could not read the Multi site menu (${c.failed.join(', ')}). Nothing was changed.`); return; }
       const ids = (c.sites || []).map((x) => x.location_id);
       const names = await readSites(client, { ids });
       if (!live_()) return;
@@ -258,7 +258,7 @@ export default function MultiSiteMenu({ access, orgCtx, onAccessLost }) {
     // Worked out before the write, from what the screen showed: what Undo puts back (undoRef is
     // set below, after unstage, so an Undo pressed later uses the latest rows).
     const back = undo ? undoFor(effRef.current, list, rowsRef.current) : null;
-    if (!canEdit) { setNote({ tone: 'bad', text: 'You can look but not change the group menu. Ask ServOS to make you an editor.' }); return { ok: false }; }
+    if (!canEdit) { setNote({ tone: 'bad', text: 'You can look but not change the Multi site menu. Ask ServOS to make you an editor.' }); return { ok: false }; }
     if (working && working.status !== 'draft') { setNote({ tone: 'warn', text: `"${working.title}" is ${working.status}. Unschedule it to change it, or pick a draft to work on.` }); return { ok: false }; }
     setBusy((n) => n + 1);
     try {
@@ -281,7 +281,7 @@ export default function MultiSiteMenu({ access, orgCtx, onAccessLost }) {
       await readRows(setId);
       if (r.conflicts) setNote({ tone: 'warn', text: `${r.conflicts} of these were changed by someone else at the same moment. The grid shows their change now.` });
       else if (r.failed?.length) {
-        if ((r.failed[0].words || '').includes('cannot change the group menu')) onAccessLost?.();
+        if ((r.failed[0].words || '').includes('cannot change the Multi site menu')) onAccessLost?.();
         setNote({ tone: 'bad', text: `${r.failed.length} change${r.failed.length === 1 ? '' : 's'} did not save: ${menusGuardWords(categoryGuardWords(r.failed[0].words))}` });
       } else if (done && !quiet) {
         // The status bar already offers Review and publish: the note keeps only Undo, tied to the
@@ -326,7 +326,7 @@ export default function MultiSiteMenu({ access, orgCtx, onAccessLost }) {
   const closeGuide = () => { setGuide(false); if (menu?.id) setGuideClosed(menu.id, true); };
 
   // 5.12.103 (Peter, 25 Nov 2026: "What about the catagories that still is not fixed"): products in
-  // the group menu with no category (brought in before 5.12.102) are named, with one button that
+  // the Multi site menu with no category (brought in before 5.12.102) are named, with one button that
   // puts each in the category its own site has it in (lib/msm/msmBringIn.js repairNoCategoryChanges).
   const noCategory = useMemo(() => (eff ? productsWithNoCategory(eff) : []), [eff]);
   const [fixingCats, setFixingCats] = useState(false);
@@ -351,7 +351,7 @@ export default function MultiSiteMenu({ access, orgCtx, onAccessLost }) {
   };
 
   // ── Screens ────────────────────────────────────────────────────────────
-  if (phase === 'loading') return <div style={ui.page}><Header /><div style={ui.sub}>Loading the group menu…</div></div>;
+  if (phase === 'loading') return <div style={ui.page}><Header /><div style={ui.sub}>Loading the Multi site menu…</div></div>;
   if (phase === 'missing') return <div style={ui.page}><Header /><Notice>Not installed yet. The Multi site menu appears once ServOS has run its database update.</Notice></div>;
   if (phase === 'error') return (
     <div style={ui.page}><Header />
@@ -379,7 +379,7 @@ export default function MultiSiteMenu({ access, orgCtx, onAccessLost }) {
           </div>
           {canEdit
             ? <Btn kind="primary" onClick={() => setImporting(true)}>Start: read my sites' menus</Btn>
-            : <Notice>Nobody has set up the group menu yet. An editor can do it from here.</Notice>}
+            : <Notice>Nobody has set up the Multi site menu yet. An editor can do it from here.</Notice>}
         </div>
       </div>
     );
@@ -392,7 +392,7 @@ export default function MultiSiteMenu({ access, orgCtx, onAccessLost }) {
   const status = statusBar({ working, rows, when: runWords(working?.run_local), draft: waitingDraft, central: eff });
   // The one counting rule (msmStatus.draftCount), the same number and words on every screen.
   const counted = draftCount(rows, eff);
-  // 5.12.118: the sites' own menus not in the group menu yet, less the ones waved away here.
+  // 5.12.118: the sites' own menus not in the Multi site menu yet, less the ones waved away here.
   const seen = seenMenus || readSeenMenus(menu?.id);
   const newFound = foundMenus.filter((f) => f.ids.some((id) => !seen.includes(id)));
   const shared = {
@@ -445,7 +445,7 @@ export default function MultiSiteMenu({ access, orgCtx, onAccessLost }) {
         <div style={{ marginBottom: 12, flexShrink: 0 }} data-testid="msm-found-menus">
           <Notice tone="info" actions={[{ label: 'Show me', kind: 'primary', onClick: () => { setNote(null); setTab('details'); } }]}
             onClose={() => { const next = [...seen, ...foundMenus.flatMap((f) => f.ids)]; saveSeenMenus(menu?.id, next); setSeenMenus(next); }}>
-            <strong>{newFound.length === 1 ? `${newFound[0].sites.length === 1 ? `${sites.find((x) => x.id === newFound[0].sites[0])?.name || 'A site'} has` : `${newFound[0].sites.length} sites have`} a ${newFound[0].name} menu` : `Your sites have ${newFound.length} menus`}</strong> that {newFound.length === 1 ? 'is' : 'are'} not in the group menu yet{newFound.length > 1 ? `: ${newFound.slice(0, 4).map((f) => f.name).join(', ')}${newFound.length > 4 ? ' and more' : ''}` : ''}. Add {newFound.length === 1 ? 'it' : 'them'} in Menu details to manage {newFound.length === 1 ? 'it' : 'them'} here and publish {newFound.length === 1 ? 'it' : 'them'} to every site.
+            <strong>{newFound.length === 1 ? `${newFound[0].sites.length === 1 ? `${sites.find((x) => x.id === newFound[0].sites[0])?.name || 'A site'} has` : `${newFound[0].sites.length} sites have`} a ${newFound[0].name} menu` : `Your sites have ${newFound.length} menus`}</strong> that {newFound.length === 1 ? 'is' : 'are'} not in the Multi site menu yet{newFound.length > 1 ? `: ${newFound.slice(0, 4).map((f) => f.name).join(', ')}${newFound.length > 4 ? ' and more' : ''}` : ''}. Add {newFound.length === 1 ? 'it' : 'them'} in Menu details to manage {newFound.length === 1 ? 'it' : 'them'} here and publish {newFound.length === 1 ? 'it' : 'them'} to every site.
           </Notice>
         </div>
       )}
@@ -519,7 +519,7 @@ function Guide({ onClose }) {
   return (
     <div data-testid="msm-guide" style={{ ...ui.card, padding: '14px 16px', marginBottom: 12, flexShrink: 0, background: 'linear-gradient(135deg, var(--acc-d), var(--bg1) 70%)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-        <div style={{ fontSize: 15, fontWeight: 800, flex: 1 }}>How the group menu works</div>
+        <div style={{ fontSize: 15, fontWeight: 800, flex: 1 }}>How the Multi site menu works</div>
         <Btn small kind="primary" onClick={onClose}>Got it</Btn>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
@@ -542,7 +542,7 @@ function Header({ menu, sites, children, onGuide = null }) {
     <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14, flexWrap: 'wrap', marginBottom: 14 }}>
       <div style={{ flex: 1, minWidth: 260 }}>
         <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '1.2px', color: 'var(--t4)', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: 8 }}>Multi site menu<BetaTag /></div>
-        <h1 style={{ fontSize: 26, fontWeight: 700, letterSpacing: '-.6px', margin: '4px 0 2px', color: 'var(--t1)' }}>{menu?.name || 'Group menu'}</h1>
+        <h1 style={{ fontSize: 26, fontWeight: 700, letterSpacing: '-.6px', margin: '4px 0 2px', color: 'var(--t1)' }}>{menu?.name || 'Multi site menu'}</h1>
         {menu && (
           <div style={ui.sub}>
             {sites?.length || 0} site{sites?.length === 1 ? '' : 's'}

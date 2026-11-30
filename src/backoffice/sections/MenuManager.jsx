@@ -528,7 +528,7 @@ export default function MenuManager({ setSection = null, canOpen = null } = {}) 
     <div className="bo-workspace" style={{ display:'flex', flexDirection:'column', height:'100%', overflow:'hidden' }}>
       {msmManaged > 0 && (
         <div role="status" style={{ padding:'8px 16px', background:'var(--blu-d, var(--bg2))', borderBottom:'1px solid var(--bdr)', fontSize:12.5, color:'var(--t2)', flexShrink:0 }}>
-          <Icon name="lock" size={13} style={{ display:'inline-block', verticalAlign:'-2px', marginRight:4 }} />{msmManaged} product{msmManaged === 1 ? ' here is' : 's here are'} managed by your group menu (Multi site menu). Their names, prices, categories, {activeTaxWords().tax}, photos and option groups are set there and show read only here. Button colour, order, print centre, timed menu prices, 86, cooking preferences and recipes stay yours.
+          <Icon name="lock" size={13} style={{ display:'inline-block', verticalAlign:'-2px', marginRight:4 }} />{msmManaged} product{msmManaged === 1 ? ' here is' : 's here are'} managed by your Multi site menu (Multi site menu). Their names, prices, categories, {activeTaxWords().tax}, photos and option groups are set there and show read only here. Button colour, order, print centre, timed menu prices, 86, cooking preferences and recipes stay yours.
           {openMsm && <> <button type="button" onClick={openMsm} style={{ background:'none', border:'none', padding:0, color:'var(--acc)', cursor:'pointer', fontFamily:'inherit', fontSize:12.5, fontWeight:700, textDecoration:'underline' }}>Open the Multi site menu</button></>}
         </div>
       )}
@@ -3171,7 +3171,7 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
             {/* 5.12.115 "Sold as" (lib/soldAs.js; Peter, 26 Nov 2026: "we also need to be able to say if a
                 product can be sold as that order type", wine is dine in only). Ticked = sold on that
                 order type. A variant follows its product, so a variant has no boxes of its own. Head office
-                sets it for a product the group menu manages. */}
+                sets it for a product the Multi site menu manages. */}
             {!item.parentId && !isOptionOnlyItem(item) && (() => {
               const no = notSoldAs(item);
               const mates = (menuItems || []).filter(i => i && i.id !== item.id && !i.archived && !i.parentId && item.cat && i.cat === item.cat && !isOptionOnlyItem(i));
@@ -3342,7 +3342,7 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
 
         {/* ════ STEPS — a Combo's steps (5.12.123, its own file: ComboStepsTab.jsx) ════ */}
         {sec==='steps' && isCombo && (
-          // 5.12.124: a Combo the group menu manages: its steps are head office's (read only here,
+          // 5.12.124: a Combo the Multi site menu manages: its steps are head office's (read only here,
           // with the usual lock) unless this site keeps its own steps (msmLock.js, 'combo').
           <MsmLocked on={lockOn('combo')} label="Steps">
             <ComboStepsTab

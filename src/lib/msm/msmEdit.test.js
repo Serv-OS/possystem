@@ -94,7 +94,7 @@ test('on and off at a site; on where it is not sold adds it with a venue id in t
   assert.equal(pie.change.op, 'create');
   assert.deepEqual(pie.extra.map((c) => [c.target, c.after]), [['product', { site_only_location_id: null }]], 'it becomes a normal product on at both');
   assert.equal(siteActiveChange(ctx, 'cola', L1, true).already, true, 'already on: said, never silent');
-  assert.match(siteActiveChange(ctx, 'latte', 'elsewhere', true).words, /not in the group menu/);
+  assert.match(siteActiveChange(ctx, 'latte', 'elsewhere', true).words, /not in the Multi site menu/);
 });
 
 test('the group price: In store cannot be blank; a channel can be cleared', () => {

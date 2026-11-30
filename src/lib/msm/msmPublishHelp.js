@@ -41,8 +41,8 @@ export function tradingWords(rows, siteNames = {}, reach = []) {
 /**
  * "Turn the option off there too" for an option whose sub item is turned off at a site (health
  * warning option_inactive, which names the venue group and venue option ids).
- *   central   the group menu with the draft applied
- * Returns [changes] (an option site turned off), [] when none of them is the group menu's.
+ *   central   the Multi site menu with the draft applied
+ * Returns [changes] (an option site turned off), [] when none of them is the Multi site menu's.
  */
 export function optionOffFix(central, locationId, venueGroupId, venueOptionIds) {
   const gs = listOf(central?.groupSites).find((r) => r.location_id === locationId && r.venue_group_id === venueGroupId);
@@ -54,7 +54,7 @@ export function optionOffFix(central, locationId, venueGroupId, venueOptionIds) 
     .map((os) => ({ target: 'modifier_option_site', entity_id: os.option_id, location_id: locationId, op: 'update', after: { active: false }, before: { active: true } }));
 }
 
-/** The group menu product a health line is about (null when it names none or it is not there). */
+/** The Multi site menu product a health line is about (null when it names none or it is not there). */
 export function healthProduct(central, problem) {
   const id = problem && problem.productId;
   if (!id) return null;
