@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    v: '5.12.157',
+    date: '30 Nov 2026',
+    items: [
+      'Xero and QuickBooks daily sales: a refund of gift cards sold on the POS no longer blocks the day. It goes on a Refund: Gift cards line, the same account the sale used. Before, it was left off the refund lines while its money stayed in the refunds and the card payment, so the day stopped with "The refund lines come to ... but the day\'s refunds are ..." (Coffee Boy Huddersfield, 14 Nov).',
+      'Reports: a gift card refund is no longer counted as a refund of food and drink sales, matching how the gift card sale is counted.',
+    ],
+  },
+  {
     v: '5.12.156',
     date: '30 Nov 2026',
     items: [
