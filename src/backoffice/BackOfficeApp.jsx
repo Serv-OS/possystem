@@ -554,13 +554,17 @@ export default function BackOfficeApp() {
   const [stockReportLink, setStockReportLink] = useState(null);
   const openStockReport = (link) => { setStockReportLink(link); setSection('stock-gp'); };
   // The address bar is read ONCE, after the stock scope is in (the gate needs it), and only for a
-  // Stock and GP share link (readShareLink answers null for anything else). Nothing else is read.
+  // Stock and GP share link (readShareLink answers null for anything else), or ?qbo= after a QuickBooks sign in.
   const shareLinkRead = useRef(false);
   useEffect(() => {
     if (!stockAccess.ready || shareLinkRead.current) return;
     shareLinkRead.current = true;
-    const link = readShareLink(window.location.search);
+    const qs = window.location.search;
+    const link = readShareLink(qs);
     if (link) openStockReport(link);
+    // 5.12.154: back from the QuickBooks sign in. The QuickBooks screen finishes it, so open it
+    // (through the guarded setSection, like the share link).
+    else if (new URLSearchParams(qs).get('qbo')) setSection('quickbooks');
     // openStockReport is a plain closure over this render's setSection; it runs once, so it is not a dep.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stockAccess.ready]);

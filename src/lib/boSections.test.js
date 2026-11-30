@@ -635,7 +635,9 @@ test('BackOfficeApp: one list, and every way in goes through the guard', () => {
   // and its route reaches the screen only through the guarded setSection.
   assert.doesNotMatch(boCode, /localStorage\.(get|set)Item\('rpos-bo-section/);
   assert.doesNotMatch(boCode, /searchParams\.get\('section'\)|location\.hash/);
-  assert.match(boCode, /const link = readShareLink\(window\.location\.search\);\s+if \(link\) openStockReport\(link\);/);
+  // 5.12.154: and ?qbo= after a QuickBooks sign in, which opens QuickBooks through the same guard.
+  assert.match(boCode, /const qs = window\.location\.search;\s+const link = readShareLink\(qs\);\s+if \(link\) openStockReport\(link\);/);
+  assert.match(boCode, /else if \(new URLSearchParams\(qs\)\.get\('qbo'\)\) setSection\('quickbooks'\);/);
   assert.equal((boCode.match(/window\.location\.search|location\.search/g) || []).length, 1, 'the address bar is read in one place');
   assert.match(boCode, /const openStockReport = \(link\) => \{ setStockReportLink\(link\); setSection\('stock-gp'\); \};/);
   assert.match(boCode, /\}, \[stockAccess\.ready\]\);/, 'read once the stock scope is ready');

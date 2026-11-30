@@ -22,7 +22,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { tabVenue } from '../../store';
 import { salesTaxCsv } from '../../../supabase/functions/_shared/salesTaxReport.js';
-import { qboStatus, qboOAuthStart, qboLinkCompany, qboDisconnect, qboOptions, qboSaveSetup, qboMakeAccounts, qboMakeLocation, qboRunTests, qboLastTests, qboDayPreview, qboDayPost, qboDayHistory, qboDaySettings, qboBillsList, qboSendBill, qboSendCredit, qboBillsSettings, qboStockPreview, qboStockSend, qboTaxReport, methodLabel, accountsForRole, TRACK_LOCATIONS_STEPS } from '../../lib/qbo';
+import { qboStatus, qboOAuthStart, qboOAuthFinish, qboLinkCompany, qboDisconnect, qboOptions, qboSaveSetup, qboMakeAccounts, qboMakeLocation, qboRunTests, qboLastTests, qboDayPreview, qboDayPost, qboDayHistory, qboDaySettings, qboBillsList, qboSendBill, qboSendCredit, qboBillsSettings, qboStockPreview, qboStockSend, qboTaxReport, methodLabel, accountsForRole, TRACK_LOCATIONS_STEPS } from '../../lib/qbo';
 
 const S = {
   h1: { fontSize: 22, fontWeight: 800, color: 'var(--t1)', margin: 0, letterSpacing: '-.01em' },
@@ -47,8 +47,12 @@ const FLASH = {
   expired: [false, 'That took too long. Press Connect again.'],
   invalid: [false, 'QuickBooks did not send back what ServOS needs. Press Connect again.'],
   other_company: [false, 'That QuickBooks company is already used by another ServOS customer, so it cannot be connected here.'],
+  finishing: [true, 'Connecting to QuickBooks...'],
+  other_user: [false, 'This QuickBooks sign in was started by someone else, so it was not connected. Press Connect yourself.'],
   error: [false, 'QuickBooks could not be connected. Press Connect again, and tell ServOS if it keeps failing.'],
 };
+
+const finishedCodes = new Set();
 
 const fmtDate = (s) => { try { return new Date(s).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return s; } };
 
@@ -538,16 +542,25 @@ export default function QuickBooksIntegration() {
   }, []);
   useEffect(() => { load(); }, [load]);
 
-  // Back from Intuit (?qbo=connected|denied|expired|invalid|other_company|error).
+  // Back from Intuit (?qbo=finish|denied|expired|invalid|error). 5.12.154: 'finish' carries the sign in
+  // code; this page finishes it as the signed in user (the server checks it is the one who started it).
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
     const x = p.get('qbo');
     if (!x) return;
-    setFlash(x);
-    p.delete('qbo');
+    const code = p.get('qbo_code'), realmId = p.get('qbo_realm'), state = p.get('qbo_state');
+    ['qbo', 'qbo_code', 'qbo_realm', 'qbo_state'].forEach((k) => p.delete(k));
     const qs = p.toString();
     window.history.replaceState({}, '', window.location.pathname + (qs ? '?' + qs : '') + window.location.hash);
-  }, []);
+    if (x !== 'finish') { setFlash(x); return; }
+    if (!code || !realmId || !state) { setFlash('invalid'); return; }
+    if (finishedCodes.has(code)) return;   // a code is exchanged once, even when React runs this twice
+    finishedCodes.add(code);
+    setFlash('finishing');
+    qboOAuthFinish(code, realmId, state)
+      .then((r) => { setFlash(r?.result && FLASH[r.result] ? r.result : 'error'); if (r?.locationId) venueRef.current = r.locationId; return load(); })
+      .catch(() => setFlash('error'));
+  }, [load]);
 
   const loadOptions = useCallback(async () => {
     if (!locId) return;

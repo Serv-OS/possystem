@@ -76,6 +76,14 @@ export default function WfTimesheets({ ctx, staff, roles, sections, settings, we
   // Venue timezone — clock punches are stored UTC, so display/edit must convert to venue-local.
   const [tz, setTz] = useState(() => zoneOr(null));   // 5.12.57: the active venue's zone until this site's loads
   useEffect(() => { let alive = true; getLocationConfig(ctx?.locationId).then(c => { if (alive && c?.timezone) setTz(c.timezone); }).catch(() => {}); return () => { alive = false; }; }, [ctx?.locationId]);
+  // 5.12.154: closed pay periods. Hours added into one are paid in the next pay run (payroll picks them up).
+  const [closedRuns, setClosedRuns] = useState([]);
+  useEffect(() => { let alive = true; wf.loadPayrollRuns(ctx?.locationId).then(r => { if (alive) setClosedRuns(r || []); }).catch(() => {}); return () => { alive = false; }; }, [ctx?.locationId]);
+  const lateNote = (dateIso) => {
+    const d = String(dateIso || '').slice(0, 10);
+    const run = d && closedRuns.find(r => r.periodStart <= d && d <= r.periodEnd);
+    return run ? ` The pay period ${run.periodStart} to ${run.periodEnd} is already closed, so once approved these hours are paid in the next pay run.` : '';
+  };
 
   // ── range filter: by week or by pay period ────────────────────────────────
   // No-show attendance — the last 90 days regardless of the week selector,
@@ -255,7 +263,7 @@ export default function WfTimesheets({ ctx, staff, roles, sections, settings, we
         status: 'pending',
       }, ctx.locationId, ctx.orgId);
       setSheets(prev => [ts, ...prev]);
-      showToast?.('Timesheet added from the shift — Edit to adjust, then approve', 'success');
+      showToast?.('Timesheet added from the shift — Edit to adjust, then approve.' + lateNote(r.shift.date), 'success');
     } catch (e) { showToast?.('Could not add: ' + e.message, 'error'); }
   }
 
@@ -325,7 +333,7 @@ export default function WfTimesheets({ ctx, staff, roles, sections, settings, we
     setSheets(prev => prev.map(t => t.id === r.ts.id ? { ...t, ...heal, status: 'approved' } : t));
     try {
       await wf.approveTimesheet(r.ts.id, ctx.actor?.id, heal);
-      showToast?.('Timesheet approved', 'success');
+      showToast?.('Timesheet approved.' + lateNote(r.date || localParts(r.ts.clockIn, tz).date), 'success');
       reload();
     } catch (e) { showToast?.('Approve failed: ' + e.message, 'error'); reload(); }
   }
@@ -625,7 +633,7 @@ export default function WfTimesheets({ ctx, staff, roles, sections, settings, we
               }, ctx.locationId, ctx.orgId);
               setSheets(prev => [ts, ...prev]);
               setAdding(false);
-              showToast?.(`Timesheet added — ${hm(hrs)}`, 'success');
+              showToast?.(`Timesheet added — ${hm(hrs)}.${lateNote(form.date)}`, 'success');
             } catch (e) { showToast?.('Could not add: ' + e.message, 'error'); }
           }}
         />

@@ -628,12 +628,68 @@ Deno.serve(async (req) => {
         admin.from('wf_venue_settings').select('settings, premiums, pay_period_type').eq('location_id', location_id).maybeSingle(),
         // Base pay from APPROVED + already-PAID timesheets (paid rows keep the
         // preview of a closed period faithful to what was actually paid).
-        admin.from('wf_timesheets').select(`id, staff_id, actual_hours, effective_rate, rate_source, paid_break_mins, pay_amount, clock_in, clock_out, status${pack.country === 'US' ? ', declared_cash_tips, role_key' : ''}`)
+        admin.from('wf_timesheets').select(`id, staff_id, actual_hours, effective_rate, rate_source, paid_break_mins, pay_amount, clock_in, clock_out, status, payroll_run_id${pack.country === 'US' ? ', declared_cash_tips, role_key' : ''}`)
           .eq('location_id', location_id).in('status', ['approved', 'paid'])
           .gte('clock_in', fromTs).lte('clock_in', toTs),
         admin.from('wf_tronc_runs').select('id, week_start, status, pool, total_paid')
           .eq('location_id', location_id).gte('week_start', from).lte('week_start', to).neq('status', 'draft'),
       ]);
+
+      // 5.12.154: a closed period reads exactly what its run paid (a late sheet in its days is paid by a
+      // later run, and must not be paid again when this period's file is built again). An open period
+      // never counts a sheet another run already paid.
+      if (tss) {
+        const keep = (tss as any[]).filter((t: any) => existingRun
+          ? t.status === 'paid' && (!t.payroll_run_id || t.payroll_run_id === existingRun.id)
+          : !(t.status === 'paid' && t.payroll_run_id));
+        (tss as any[]).splice(0, (tss as any[]).length, ...keep);
+      }
+      // 5.12.154: LATE HOURS. A timesheet added (or approved) after its pay period was closed was never
+      // paid: every later period reads only its own days. Now the next open period picks it up: an
+      // approved one is paid in this run (base pay, marked paid with it on close), a pending one stops
+      // the close like any pending timesheet. Only days inside a CLOSED run count, so a period a site
+      // never closed in ServOS (paid some other way) is never paid twice. Overtime for those past weeks
+      // is not worked out again: the screen says so, the hours count as regular.
+      let lateSheets: any[] = [];
+      let latePending = 0;
+      let latePendingDay: string | null = null;
+      if (!existingRun) {
+        const { data: pastRuns, error: prErr } = await admin.from('wf_payroll_runs').select('period_start, period_end')
+          .eq('location_id', location_id).lt('period_start', from).order('period_start', { ascending: true }).limit(1000);
+        if (prErr) return json({ error: `Could not read the closed pay periods: ${prErr.message}` }, 500);
+        const winOf = (r: any) => ({
+          a: localWindow ? Date.parse(venueMidnightIso(r.period_start, venue.timezone)) : Date.parse(`${r.period_start}T00:00:00Z`),
+          b: localWindow ? Date.parse(venueMidnightIso(nextDay(r.period_end), venue.timezone)) : Date.parse(`${nextDay(r.period_end)}T00:00:00Z`),
+        });
+        const wins = (pastRuns ?? []).map(winOf);
+        if (wins.length) {
+          const earliest = new Date(Math.min(...wins.map((w) => w.a))).toISOString();
+          const lateCols = `id, staff_id, actual_hours, effective_rate, rate_source, paid_break_mins, pay_amount, clock_in, clock_out, status${pack.country === 'US' ? ', declared_cash_tips, role_key' : ''}`;
+          for (let off = 0; off < 20000; off += 1000) {
+            const { data: page, error: lErr } = await admin.from('wf_timesheets').select(lateCols)
+              .eq('location_id', location_id).in('status', ['approved', 'pending']).is('payroll_run_id', null)
+              .gte('clock_in', earliest).lt('clock_in', fromTs)
+              .order('clock_in', { ascending: true }).order('id', { ascending: true }).range(off, off + 999);
+            if (lErr) return json({ error: `Could not read late timesheets: ${lErr.message}` }, 500);
+            for (const t of page ?? []) {
+              const ms = Date.parse((t as any).clock_in);
+              if (!wins.some((w) => ms >= w.a && ms < w.b)) continue;
+              if ((t as any).status === 'pending') { latePending += 1; latePendingDay ??= String((t as any).clock_in).slice(0, 10); } else lateSheets.push({ ...(t as any), late: true });
+            }
+            if ((page ?? []).length < 1000) break;
+          }
+        }
+      }
+      if (lateSheets.length && tss) (tss as any[]).push(...lateSheets);
+      const lateHoursOf: Record<string, number> = {};
+      for (const t of lateSheets) lateHoursOf[t.staff_id] = (lateHoursOf[t.staff_id] || 0) + Number(t.actual_hours || 0) + Number(t.paid_break_mins || 0) / 60;
+      const lateTimesheets = lateSheets.length || latePending ? {
+        count: lateSheets.length,
+        pending: latePending,
+        hours: round2(lateSheets.reduce((a, t) => a + Number(t.actual_hours || 0) + Number(t.paid_break_mins || 0) / 60, 0)),
+        people: new Set(lateSheets.map((t) => t.staff_id)).size,
+        oldest: lateSheets.length ? String(lateSheets[0].clock_in).slice(0, 10) : null,
+      } : null;
 
       // A period closes exactly once — the run is the immutable record.
       if (closing && existingRun) return json({ ok: false, error: 'This pay period has already been closed — see Payroll history.' });
@@ -643,6 +699,9 @@ Deno.serve(async (req) => {
       const pendingCount = (pendingRows ?? []).length;
       if (closing && pendingCount > 0) {
         return json({ ok: false, error: `Finish approving timesheets first — ${pendingCount} timesheet${pendingCount === 1 ? ' is' : 's are'} still pending in this period (approve or delete them under Timesheets).` });
+      }
+      if (closing && latePending > 0) {
+        return json({ ok: false, error: `Finish approving timesheets first: ${latePending} timesheet${latePending === 1 ? ' was' : 's were'} added to an earlier pay period after it was closed and ${latePending === 1 ? 'is' : 'are'} still pending (the first is on ${latePendingDay}). Approve ${latePending === 1 ? 'it' : 'them'} to pay ${latePending === 1 ? 'it' : 'them'} in this run, or delete ${latePending === 1 ? 'it' : 'them'}.` });
       }
 
       const policy = (vs?.settings ?? {}) as Record<string, any>;
@@ -984,7 +1043,8 @@ Deno.serve(async (req) => {
         if (withPremiums) { line.premium_hours = round2(prem.hours); line.premium_pay = round2(prem.pay); }
         if (overtime) {
           const o = overtime[id];
-          line.regular_hours = o?.regular ?? 0; line.overtime_hours = o?.overtime ?? 0;
+          // 5.12.154: late hours from closed periods are paid as regular hours (their weeks are not in this span).
+          line.regular_hours = round2((o?.regular ?? 0) + (lateHoursOf[id] || 0)); line.overtime_hours = o?.overtime ?? 0;
           // 5.12.36: hours at the person's other sites, the half time owed and the blended rate.
           line.other_site_hours = o?.otherSiteHours ?? 0;
           line.overtime_premium = o?.overtimePremium ?? 0;
@@ -1045,6 +1105,8 @@ Deno.serve(async (req) => {
         // 5.12.149: tips handed over in cash beyond what the person was owed (the ledger's flags).
         ...(ledger?.flags?.length ? { tipFlags: ledger.flags } : {}),
         pendingTimesheets: pendingCount,
+        // 5.12.154: timesheets from closed periods paid in this run (see LATE HOURS above).
+        ...(lateTimesheets ? { lateTimesheets } : {}),
         closedRun: existingRun ? { id: existingRun.id, created_at: existingRun.created_at } : null,
         region: { country: pack.country, currency: cur, overtimeWeeklyHours: pack.overtimeWeeklyHours, payrollExport: pack.payrollExport },
         tronc: { runs: (runs ?? []).map((r: any) => ({ week_start: r.week_start, status: r.status, total_paid: r.total_paid })), missingWeeks },
