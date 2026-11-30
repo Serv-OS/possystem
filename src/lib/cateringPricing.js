@@ -19,6 +19,7 @@
 // none it floors each line at the lowest price above zero, never above what this page charged.
 // PURE: only lib/combo.js (itself import free), so node --test can load it.
 import { comboPosOnly } from './combo.js';
+import { cateringShown } from './soldAs.js';
 
 /** The menu an item is priced on, or null. */
 export function cateringMenuIdFor(item, { menuIds = [], items = [], categories = [] } = {}) {
@@ -55,7 +56,8 @@ export function cateringVisible(item, fulfilment = null, { comboSteps = false } 
   if (!comboSteps && comboPosOnly(item)) return false;
   const v = item && typeof item.visibility === 'object' && item.visibility ? item.visibility : null;
   if (!v) return true;
-  if (v.online === false) return false;
+  // 5.12.169: Catering has its own switch (lib/soldAs.js cateringShown), no longer Online's.
+  if (!cateringShown(item)) return false;
   if (fulfilment === 'delivery' && v.onlineDelivery === false) return false;
   return true;
 }

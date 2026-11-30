@@ -31,6 +31,7 @@
 
 import { resolveActiveMenu } from './menus/resolveActiveMenu.js';
 import { comboPosOnly } from './combo.js';
+import { cateringShown } from './soldAs.js';
 
 // 5.12.123 (Combos, stage 1): the screens that can ring up a Combo with steps. Only the POS walks
 // the steps so far, so every other channel leaves such a Combo out, whatever its "Visible on"
@@ -67,6 +68,11 @@ export function channelVisible(item, channel, fulfilment = null, { comboSteps = 
   if (!SELLS_COMBO_STEPS.has(channel) && !(comboSteps && CUSTOMER_COMBO_STEPS.has(channel)) && comboPosOnly(item)) return false;
   const v = vis(item);
   if (!v) return true;
+  // 5.12.169: the catering page has its own switch (lib/soldAs.js cateringShown).
+  if (channel === 'catering') {
+    if (!cateringShown({ visibility: v })) return false;
+    return !(fulfilment === 'delivery' && v.onlineDelivery === false);
+  }
   const key = CHANNEL_SWITCH[channel];
   if (!key) return true;
   if (v[key] === false) return false;

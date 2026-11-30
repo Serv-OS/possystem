@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.169',
+    date: '30 Nov 2026',
+    items: [
+      'Multi site menu: Shows on has a Catering button of its own. A product (or a whole category) can be on the catering page and off online ordering, or the other way round. Before, the catering page followed Online. A product nobody has set a Catering choice on still follows Online, so nothing changes until you use it.',
+    ],
+  },
+  {
     v: '5.12.168',
     date: '30 Nov 2026',
     items: [

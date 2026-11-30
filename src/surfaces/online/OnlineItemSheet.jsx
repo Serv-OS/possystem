@@ -52,7 +52,7 @@ const extraLabel = (n, prefix = '+') => {
 //                   sizes, options and the button read "+£x" or "Included"
 // All of these default to the storefront's behaviour.
 // 5.12.127: contextTitle (a line above the product's name: the Combo it is picked in). Absent: as before.
-export default function OnlineItemSheet({ item, theme, allItems, instGroupDefs = [], eightySixIds = [], stockLevels = {}, cart = [], priceFor = basePriceOf, onClose, onAdd, lockQty = false, addLabel = null, notesMax = 200, strictRequired = false, extraPrices = false, defaultImage = null, avoidAllergens = [], showCalories = false, fulfilment = null, contextTitle = null }) {
+export default function OnlineItemSheet({ item, theme, allItems, instGroupDefs = [], eightySixIds = [], stockLevels = {}, cart = [], priceFor = basePriceOf, onClose, onAdd, lockQty = false, addLabel = null, notesMax = 200, strictRequired = false, extraPrices = false, defaultImage = null, avoidAllergens = [], showCalories = false, fulfilment = null, contextTitle = null, screen = 'online' }) {
   useMenuText();
   const facts = item?.stockFacts || null;   // v5.11.93: the stock recipe's facts at this site, when any
   const [qty, setQty]               = useState(1);
@@ -214,7 +214,7 @@ export default function OnlineItemSheet({ item, theme, allItems, instGroupDefs =
         if (!alive) return;
         // 5.12.119: an option whose product head office hides on Online (or on Delivery, for a
         // delivery order) is left out; a group with no option left is not asked (lib/soldAs.js).
-        const all = groupsShownOn([...fetched.values()], shownOnRef.current.allItems, 'online', shownOnRef.current.fulfilment).sort(compareMenuItems);
+        const all = groupsShownOn([...fetched.values()], shownOnRef.current.allItems, screen, shownOnRef.current.fulfilment).sort(compareMenuItems);
         const subGroupIds = new Set();
         all.forEach(g => (g.options || []).forEach(o => o?.subGroupId && subGroupIds.add(o.subGroupId)));
         // Top-level groups are the ones in modGroupIds that aren't sub-groups
