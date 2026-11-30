@@ -270,6 +270,9 @@ export function menuRow(menu) {
     priority:    m.priority ?? 0,
     scope:       m.scope || 'local',
     org_id:      m.orgId ?? m.org_id ?? null,
+    // 5.12.167: only when the menu has its own category order, so a database without the column
+    // (before 20261226a) still saves every other menu change.
+    ...(Array.isArray(m.categoryOrder) ? { category_order: m.categoryOrder } : {}),
   };
 }
 
@@ -283,6 +286,7 @@ export const MENU_COLUMNS = {
   priority:    { keys: ['priority'] },
   scope:       { keys: ['scope'] },
   org_id:      { keys: ['orgId', 'org_id'] },
+  category_order: { keys: ['categoryOrder', 'category_order'] },
 };
 
 /** The menus columns an edit writes. */

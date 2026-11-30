@@ -23,6 +23,7 @@ import { comboPosOnly, comboHasSteps } from '../../lib/combo.js';
 import { comboCartLines, newComboId, comboPicksInBasket, replaceComboLines, removeBasketLine, basketCount } from '../../lib/online/comboCart';
 import { combosReadyOn, menuHasStepCombos } from '../../lib/online/comboReady';
 import { cateringMenuIdFor, cateringOrderMenuId } from '../../lib/cateringPricing';
+import { sortCategoriesForMenu, menuById } from '../../lib/menuCategoryOrder';
 // v5.11.81 (channel parity round 2): the kiosk's allergen rule (marked, never hidden), the venue's
 // menu translations (shown only, the order keeps the English) and a paged menu read.
 import { itemAllergenIds, unsafeAllergenIds } from '../../lib/kioskAllergens';
@@ -75,6 +76,7 @@ export default function CateringSurface({ location }) {
   const [cfg, setCfg] = useState(null);
   const [items, setItems] = useState([]);
   const [cats, setCats] = useState([]);
+  const [catMenus, setCatMenus] = useState([]);   // 5.12.167: the chosen menus' rows (their category order)
   const [taxRates, setTaxRates] = useState([]);
   // v5.11.81 (channel parity, confirmed minor): the rates gate online and QR have (8 Oct 2026). The
   // rates are loaded on their own (lib/customerRates.js: the session first, an error or an empty
@@ -174,6 +176,12 @@ export default function CateringSurface({ location }) {
         // Match the POS rule (v4.7.6): a category is in a chosen menu if that menu is its
         // PRIMARY home (menu_id) OR it's joined via menu_category_links. Links-only checking
         // dropped home-menu categories with no link row (same bug OnlineSurface had, v5.5.786).
+        // 5.12.167: the catering menu's own order of its top categories (lib/menuCategoryOrder.js).
+        // A read that fails keeps the old order.
+        if (menuIds.length) {
+          supabase.from('menus').select('*').in('id', menuIds)
+            .then(({ data }) => setCatMenus(Array.isArray(data) ? data : []), () => {});
+        }
         setCats((catRows || []).filter((c) =>
           !menuIds.length || menuIds.includes(c.menu_id) || allow.has(c.id) || (c.parent_id && allow.has(c.parent_id))));
         // v5.11.93 (multi site stock Drop 2): the stock facts laid over the products (the allergens
@@ -282,8 +290,8 @@ export default function CateringSurface({ location }) {
   // category (incl. sub-categories like "Steaks") in raw DB order, so a sub surfaced first. Both
   // surfaces now list the same top categories in the same order.
   const topCats = useMemo(
-    () => (cats || []).filter((c) => !c.parent_id).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)),
-    [cats]
+    () => sortCategoriesForMenu((cats || []).filter((c) => !c.parent_id), menuById(catMenus, cateringOrderMenuId(cfg?.menu_ids || []) || (cfg?.menu_ids || [])[0])),
+    [cats, catMenus, cfg]
   );
   const limitFor = (id) => (cfg?.item_limits || {})[id] || {};
   const is86 = (id) => eightySix.includes(id) || limitFor(id).max === 0;   // max 0 = operator-hidden (86)

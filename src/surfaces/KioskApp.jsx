@@ -30,6 +30,7 @@ import { computeOrderTaxUnified, buildLocalTaxCtx, taxCtxHasConfig } from '../li
 import { creditDiscounts } from '../lib/taxBasis';
 import { assembleTaxProfiles } from '../lib/rowMapping';
 import { buildScheduleCtx } from '../lib/locationTime';
+import { sortCategoriesForMenu, menuById } from '../lib/menuCategoryOrder';
 import { resolveActiveMenu } from '../lib/menus/resolveActiveMenu';
 import { resolveItemPrice, variantFromPrice, refusesNoPriceLine } from '../lib/menuPricing';
 import { depleteForSaleServer } from '../lib/stock/deplete';
@@ -799,6 +800,8 @@ export default function KioskApp({ kioskId, onUnpair }) {
       byParent.get(key).push(c);
     }
     byParent.forEach(arr => arr.sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)));
+    // 5.12.167: the top categories in this menu's own order (lib/menuCategoryOrder.js).
+    if (byParent.has('__root__')) byParent.set('__root__', sortCategoriesForMenu(byParent.get('__root__'), menuById(menus, activeMenuId)));
     const out = [];
     const seen = new Set();
     const walk = (key) => {
@@ -811,7 +814,7 @@ export default function KioskApp({ kioskId, onUnpair }) {
     };
     walk('__root__');
     return out;
-  }, [categories, links, activeMenuId]);
+  }, [categories, links, activeMenuId, menus]);
 
   const visibleItems = useMemo(() => {
     if (!selectedCategoryId) return [];

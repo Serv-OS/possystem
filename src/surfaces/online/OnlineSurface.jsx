@@ -35,6 +35,7 @@ import { readAllRows } from '../../lib/venueMenuRead';
 // v5.11.93 (multi site stock Drop 2): the stock facts laid over the products; kcal where the venue shows calories.
 import { withFacts, showCalories as venueShowsCalories, kcalNote } from '../../lib/menuStockFacts';
 import { onlineSectionTrees, itemInSection } from '../../lib/onlineMenuTree';
+import { sortCategoriesForMenu, menuById } from '../../lib/menuCategoryOrder';
 import { kitchenOverride, receiptOverride } from '../../lib/itemDisplay';
 import { lineTaxRefsFor } from '../../lib/taxRefs';
 import { lineCategories } from '../../lib/lineCategories';   // round 1 fix: one category rule on every channel
@@ -740,9 +741,10 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
     </div>
   ) : null;
 
+  // 5.12.167: the top categories in the live menu's own order (lib/menuCategoryOrder.js).
   const topCategories = useMemo(
-    () => (categories || []).filter(c => !c.parent_id).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)),
-    [categories]
+    () => sortCategoriesForMenu((categories || []).filter(c => !c.parent_id), menuById(menusRows, resolvedMenuId)),
+    [categories, menusRows, resolvedMenuId]
   );
 
   // Children index — used to detect variant parents and show "from £X"

@@ -27,6 +27,8 @@ export const normaliseMenuRow = (row) => {
     isDefault: row.isDefault ?? row.is_default ?? false,
     isActive: row.isActive ?? row.is_active ?? true,
     sortOrder: row.sortOrder ?? row.sort_order ?? 0,
+    // 5.12.167: the menu's own order of its top categories (lib/menuCategoryOrder.js).
+    categoryOrder: row.categoryOrder ?? row.category_order ?? null,
   };
 };
 
