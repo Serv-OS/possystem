@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.178',
+    date: '30 Nov 2026',
+    items: [
+      'Packages: an Included items step says how many of each, for example "2 x Leek", on the POS, kiosk, online, QR and catering. An item with its own add ons shows on its own line as "1 x".',
+    ],
+  },
+  {
     v: '5.12.177',
     date: '30 Nov 2026',
     items: [
