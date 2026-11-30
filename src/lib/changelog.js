@@ -8,6 +8,13 @@ export const CHANGELOG = [
     ],
   },
   {
+    v: '5.12.175',
+    date: '30 Nov 2026',
+    items: [
+      'Team Chat announcements: tap "Seen by" under an announcement to see who has seen it and when, and a "Not seen yet" list of who has not. The sender, the chat\'s admins and the owner see it, in the staff app, the Manager app and Back Office. Times start from the database update (20261229a); reads from before it show the name without a time.',
+    ],
+  },
+  {
     v: '5.12.174',
     date: '30 Nov 2026',
     items: [
