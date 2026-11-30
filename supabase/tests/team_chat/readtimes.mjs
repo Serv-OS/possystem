@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// readtimes.mjs: proves 20261227c (announcement read times, app 5.12.173) on a local, throwaway
+// readtimes.mjs: proves 20261229a (announcement read times, app 5.12.175) on a local, throwaway
 // PostgreSQL, on top of 20261103a and 20261105a (20261110a touches no chat function), before Peter runs it on the Ops
 // database. Never connects to Supabase.
 //
@@ -17,8 +17,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, '..', '..', '..');
 const CHAT = join(repo, 'supabase/migrations/20261103a_OPS_team_chat.sql');
 const NOTIFY = join(repo, 'supabase/migrations/20261105a_OPS_chat_notifications.sql');
-const MIGRATION = join(repo, 'supabase/migrations/20261227c_OPS_chat_read_times.sql');
-const ROLLBACK = join(repo, 'supabase/migrations/20261227c_OPS_chat_read_times_ROLLBACK.sql');
+const MIGRATION = join(repo, 'supabase/migrations/20261229a_OPS_chat_read_times.sql');
+const ROLLBACK = join(repo, 'supabase/migrations/20261229a_OPS_chat_read_times_ROLLBACK.sql');
 const POSUP_TEST = 'a59a6d97-ffaa-470e-8bb7-04cba789f335';
 
 const bin = (name) => (existsSync(`/opt/homebrew/bin/${name}`) ? `/opt/homebrew/bin/${name}` : name);
@@ -64,7 +64,7 @@ const S = { s1: id('c0000000', 1), s2: id('c0000000', 2), s3: id('c0000000', 3),
 
 
 try {
-  console.log('1. the chat as live (20261103a, 20261105a), then 20261227c');
+  console.log('1. the chat as live (20261103a, 20261105a), then 20261229a');
   psql({ args: ['-1', '-f', join(here, 'schema.sql')] });
   sql(`insert into public.organisations values (${lit(ORG_A)}, 'POSUP Test'), (${lit(ORG_B)}, 'Other Co');
        insert into public.locations (id, org_id, name, timezone) values (${lit(LA)}, ${lit(ORG_A)}, 'Leeds', 'Europe/London'), (${lit(LB)}, ${lit(ORG_B)}, 'Provo', 'America/Denver');
@@ -146,7 +146,7 @@ try {
   const m3 = send(MO.mA, A, 'after rollback').message.id;
   ok(readTo(MA.s2, A, m3).ok, 'reading still works after the rollback');
   const re = psql({ args: ['-1', '-f', MIGRATION] });
-  ok(/^t\|t\|t\|\d+$/.test(re.stdout.trim().split('\n').pop()), 'and 20261227c applies again after it');
+  ok(/^t\|t\|t\|\d+$/.test(re.stdout.trim().split('\n').pop()), 'and 20261229a applies again after it');
 } finally {
   stop();
 }

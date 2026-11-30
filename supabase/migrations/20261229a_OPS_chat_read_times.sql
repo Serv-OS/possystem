@@ -1,4 +1,4 @@
--- 20261227c_OPS_chat_read_times.sql
+-- 20261229a_OPS_chat_read_times.sql
 --
 -- ############################################################################
 -- #  OPS DB ONLY   project ref  tbetcegmszzotrwdtqhi                          #
@@ -18,12 +18,12 @@
 --      older announcement shows the name without a wrong time.
 --   4. chat_seen_times(member, chat, message): for the sender of that message, a chat admin or the
 --      owner, the time each person first read up to it. The team-chat function calls it
---      (action seen.list, app 5.12.173). Before this file runs, the screens show names only.
+--      (action seen.list, app 5.12.175). Before this file runs, the screens show names only.
 --
 -- READS: members of the chat may read the rows (same rule as chat_members). Nobody but the
 -- database writes them.
 --
--- UNDO: 20261227c_OPS_chat_read_times_ROLLBACK.sql
+-- UNDO: 20261229a_OPS_chat_read_times_ROLLBACK.sql
 
 do $guard$
 begin
@@ -49,7 +49,7 @@ create table if not exists public.chat_read_times (
 );
 create index if not exists chat_read_times_conv_msg on public.chat_read_times (conversation_id, message_id);
 comment on table public.chat_read_times is
-  'Announcements read times: a row each time a person''s read marker moves forward (who, up to which message, when). read_at null = read before times were kept. Filled by a trigger on chat_members (20261227c, app 5.12.173).';
+  'Announcements read times: a row each time a person''s read marker moves forward (who, up to which message, when). read_at null = read before times were kept. Filled by a trigger on chat_members (20261229a, app 5.12.175).';
 
 alter table public.chat_read_times enable row level security;
 alter table public.chat_read_times force row level security;

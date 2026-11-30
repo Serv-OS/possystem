@@ -439,7 +439,7 @@ Deno.serve(async (req) => {
         if (!conv) return refuse('bad_request');
         return answer(await rpc2('chat_members_list', { p_member: me, p_conversation: conv }));
       }
-      // 5.12.173: when each person first read an announcement (20261227c). The sender, a chat admin
+      // 5.12.175: when each person first read an announcement (20261229a). The sender, a chat admin
       // or the owner. Before that SQL runs the database has no such function: answer not_ready, and
       // the screen shows names without times.
       case 'seen.list': {

@@ -1,7 +1,7 @@
 // src/staff/chatReadTimes.test.js
 //
-// 5.12.173 announcement read times (Mozz feedback): who has seen an announcement and when, and who
-// has not yet. The pure rule (seenDetails in chatModel.js), the migration text (20261227c and its
+// 5.12.175 announcement read times (Mozz feedback): who has seen an announcement and when, and who
+// has not yet. The pure rule (seenDetails in chatModel.js), the migration text (20261229a and its
 // ROLLBACK), the team-chat action and the screen wiring.
 // Run: node --test src/staff/chatReadTimes.test.js
 
@@ -11,8 +11,8 @@ import { readFileSync } from 'node:fs';
 import { seenDetails, seenBy } from './chatModel.js';
 
 const read = (p) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
-const MIG = read('supabase/migrations/20261227c_OPS_chat_read_times.sql');
-const RB = read('supabase/migrations/20261227c_OPS_chat_read_times_ROLLBACK.sql');
+const MIG = read('supabase/migrations/20261229a_OPS_chat_read_times.sql');
+const RB = read('supabase/migrations/20261229a_OPS_chat_read_times_ROLLBACK.sql');
 const FN = read('supabase/functions/team-chat/index.ts');
 const UI = read('src/staff/StaffChat.jsx');
 

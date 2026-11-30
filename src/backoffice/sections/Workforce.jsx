@@ -161,7 +161,13 @@ export default function Workforce({ section, orgCtx }) {
     return () => { alive = false; };
   }, [staffIdsKey, privTick]);
   const privateOk = priv.loaded && !priv.hidden;
-  const staffView = useMemo(() => staff.map(s => (priv.byId[s.id] ? { ...s, ...priv.byId[s.id] } : s)), [staff, priv]);
+  // 5.12.173 (Mozz feedback, 30 Nov 2026: "view team members in alphabetical order rather than only in
+  // the order they were onboarded"): one A to Z switch for Staff, Rota, Time off and Availability,
+  // remembered on this computer.
+  const [aToZ, setAToZ] = useState(() => { try { return localStorage.getItem('servos-wf-staff-az') === '1'; } catch { return false; } });
+  const flipAToZ = () => setAToZ(v => { const n = !v; try { localStorage.setItem('servos-wf-staff-az', n ? '1' : '0'); } catch { /* per computer only */ } return n; });
+  const ordered = useMemo(() => (aToZ ? [...staff].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' })) : staff), [staff, aToZ]);
+  const staffView = useMemo(() => ordered.map(s => (priv.byId[s.id] ? { ...s, ...priv.byId[s.id] } : s)), [ordered, priv]);
 
   const week = useMemo(() => buildWeek(), []);
   const ctx = useMemo(() => ({ locationId, orgId: orgCtx?.orgId || null, locName: orgCtx?.locationName || 'our team', actor: { id: orgCtx?.userId || null, name: orgCtx?.userName || null } }), [locationId, orgCtx]);
@@ -340,6 +346,11 @@ export default function Workforce({ section, orgCtx }) {
           <div style={{ fontSize: 13, color: 'var(--t3)', marginTop: 2 }}>{sub}</div>
         </div>
         <div style={{ flex: 1 }} />
+        {['staff', 'rota', 'timeoff', 'availability'].includes(key) && (
+          <button className="btn btn-ghost btn-sm" data-testid="wf-staff-a-to-z" onClick={flipAToZ} title={aToZ ? 'Showing A to Z. Press for the order people joined' : 'Showing the order people joined. Press for A to Z'}>
+            {aToZ ? 'A to Z' : 'Order joined'}
+          </button>
+        )}
         {key === 'staff' && <button className="btn btn-acc" onClick={() => setAddOpen(true)}><Icon name="plus" size={15} /> Add staff member</button>}
       </div>
 
@@ -347,7 +358,7 @@ export default function Workforce({ section, orgCtx }) {
       {(!locationId || regionFor === locationId) && <>
       {key === 'dashboard' && <WfDashboard {...sectionProps} />}
       {/* 5.12.56: head office staff are salaried and never clock in, so they never go on the rota (no rota cost at the site). */}
-      {key === 'rota' && <WfRota {...sectionProps} staff={rotaStaffOf(staff, settings)} />}
+      {key === 'rota' && <WfRota {...sectionProps} staff={rotaStaffOf(ordered, settings)} />}
       {/* 5.12.89 (HR feedback, 23 Nov 2026: "no way to view archived staff"): the team, or the people who have left. */}
       {key === 'staff' && !loading && (
         <div style={{ display: 'flex', gap: 6, marginBottom: 14 }}>

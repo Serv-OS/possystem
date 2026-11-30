@@ -98,9 +98,9 @@ export function seenBy(msg, members, profilesById = {}) {
 }
 
 /**
- * 5.12.173: the read list on an announcement. Who has seen it, with when (the first time their read
+ * 5.12.175: the read list on an announcement. Who has seen it, with when (the first time their read
  * marker reached it), and who has not yet. members: the chat's current members ({ member_id,
- * last_read_message_id, left_at }); reads: [{ member_id, read_at }] from the server (20261227c), or
+ * last_read_message_id, left_at }); reads: [{ member_id, read_at }] from the server (20261229a), or
  * empty before that SQL runs (names without times). The sender is in neither list.
  * Returns { seen: [{ id, name, at }], notSeen: [{ id, name }] }: seen earliest first (no time last),
  * not seen by name.

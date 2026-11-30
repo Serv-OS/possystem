@@ -59,8 +59,8 @@ test('every rpc the edge function calls is a function of the migration', () => {
   assert.ok(called.length >= 20, `calls ${called.length}`);
   // 5.11.109: chat_me_quiet and chat_notify_status come with 20261105a.
   const MIG2 = read('supabase/migrations/20261105a_OPS_chat_notifications.sql');
-  // 5.12.173: chat_seen_times comes with 20261227c (announcement read times).
-  const MIG3 = read('supabase/migrations/20261227c_OPS_chat_read_times.sql');
+  // 5.12.175: chat_seen_times comes with 20261229a (announcement read times).
+  const MIG3 = read('supabase/migrations/20261229a_OPS_chat_read_times.sql');
   for (const c of called) {
     assert.ok(MIG.includes(`create function public.${c}(`) || MIG2.includes(`create function public.${c}(`)
       || MIG3.includes(`create or replace function public.${c}(`), `${c} exists`);

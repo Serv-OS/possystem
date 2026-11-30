@@ -98,7 +98,7 @@ test('wiring: settings for UK and US, the form writes only while on, the rota, p
   assert.match(settingsJsx, /headOffice: headOffice === true,/, 'saved for every venue, not inside a US only spread');
   assert.doesNotMatch(settingsJsx, /pack\.country === 'US' \? \{ headOffice/);
   const wf = read('src/backoffice/sections/Workforce.jsx');
-  assert.match(wf, /<WfRota \{\.\.\.sectionProps\} staff=\{rotaStaffOf\(staff, settings\)\} \/>/);
+  assert.match(wf, /<WfRota \{\.\.\.sectionProps\} staff=\{rotaStaffOf\(ordered, settings\)\} \/>/);
   assert.match(wf, /if \(headOffice\) \{ payload\.headOffice = ho\.on; payload\.salaryAnnual =/);
   assert.match(wf, /headOffice=\{headOfficeSwitchOn\(settings\)\}/);
   const data = read('src/staff/wfData.js');

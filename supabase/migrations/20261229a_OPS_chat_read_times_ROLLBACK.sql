@@ -1,6 +1,6 @@
--- 20261227c_OPS_chat_read_times_ROLLBACK.sql
+-- 20261229a_OPS_chat_read_times_ROLLBACK.sql
 --
--- OPS DB ONLY (tbetcegmszzotrwdtqhi). Undoes 20261227c. Deletes the announcement read times kept
+-- OPS DB ONLY (tbetcegmszzotrwdtqhi). Undoes 20261229a. Deletes the announcement read times kept
 -- since; "Seen by" goes back to names only (the app keeps working without them).
 
 drop trigger if exists chat_members_read_time on public.chat_members;

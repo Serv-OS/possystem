@@ -367,8 +367,8 @@ function Conversation({ chat, conv, title, locale, catchUp = 0, onBack, embed = 
     return list;
   }, [conv.id, source]);
 
-  // 5.12.173: an announcement's read list. Fresh members, and when each person read it from the
-  // server (20261227c); without that SQL, or offline, the names show without times.
+  // 5.12.175: an announcement's read list. Fresh members, and when each person read it from the
+  // server (20261229a); without that SQL, or offline, the names show without times.
   const openSeen = useCallback(async (m) => {
     setSeenFor({ msg: m, ...seenDetails(m, members, profiles), loading: true });
     const [fresh, r] = await Promise.all([
