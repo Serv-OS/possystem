@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.163',
+    date: '30 Nov 2026',
+    items: [
+      'Multi site menu: publish no longer refuses a site when a category comes off one menu but stays on another ("A category taken off the menu still holds 2 products on sale" at Sandy, when Other Eats came off Catering and stayed on POS). Only a category left on no menu at all still stops the publish.',
+    ],
+  },
+  {
     v: '5.12.162',
     date: '30 Nov 2026',
     items: [
