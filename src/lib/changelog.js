@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    v: '5.12.159',
+    date: '30 Nov 2026',
+    items: [
+      'Multi site menu: a category with nothing in it now reaches every site when you publish, so a menu can be built categories first, then products. Before, a category only reached a site once a product there needed it. A site that already has a category of that name keeps its own (nothing is written there).',
+      'Multi site menu: Find changes made at sites and Sync from sites now list a site\'s own categories that are not in the Multi site menu, empty ones included, each with Bring in. Bring in all for a site brings them in too. Bringing one in changes nothing at that site.',
+      'As for any new category at a site, Review and publish asks which category it prints like before it is made there.',
+    ],
+  },
+  {
     v: '5.12.158',
     date: '30 Nov 2026',
     items: [

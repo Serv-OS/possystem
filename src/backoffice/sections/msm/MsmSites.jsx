@@ -31,7 +31,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { sitesReached, siteDrift } from '../../../../supabase/functions/_shared/msmDiff.js';
 import { openDrift, driftWords, keepChanges, putBackChanges, bringInOption } from '../../../lib/msm/msmDriftView';
-import { ownProducts, bringInChanges, ownCountWords, ownGroups, bringInGroupChanges, ownGroupCountWords, unmanagedSubItems, repairSubItemsChanges, subItemCountWords, bringInAllChanges, planJoinSiteAsync, joinableProducts } from '../../../lib/msm/msmBringIn';
+import { ownProducts, bringInChanges, ownCountWords, ownGroups, bringInGroupChanges, ownGroupCountWords, unmanagedSubItems, repairSubItemsChanges, subItemCountWords, bringInAllChanges, planJoinSiteAsync, joinableProducts, ownCategories, ownCategoryCountWords, bringInCategoriesChanges } from '../../../lib/msm/msmBringIn';
 import { planAddSite } from '../../../../supabase/functions/_shared/msmSites.js';
 import { whenText } from '../../../../supabase/functions/_shared/msmSchedule.js';
 import { readAllRows } from '../../../../supabase/functions/_shared/venueMenuCore.js';
@@ -74,7 +74,7 @@ export default function MsmSites({ api, client, menu, live, eff, sites, rows, ca
   // Worked out from the rows read and the Multi site menu as it is now (with the draft), so a line the
   // draft already keeps, or a product already brought in, drops out at once.
   const derived = useMemo(() => {
-    const drift = {}, own = {}, groups = {}, subs = {};
+    const drift = {}, own = {}, groups = {}, subs = {}, cats = {};
     for (const s of sites) {
       const raw = check?.raw?.[s.id];
       if (!raw) continue;
@@ -82,8 +82,9 @@ export default function MsmSites({ api, client, menu, live, eff, sites, rows, ca
       try { own[s.id] = ownProducts(eff || live, s.id, raw).filter((o) => !o.archived); } catch { own[s.id] = []; }
       try { groups[s.id] = ownGroups(eff || live, s.id, raw); } catch { groups[s.id] = []; }
       try { subs[s.id] = unmanagedSubItems(eff || live, s.id, raw); } catch { subs[s.id] = []; }
+      try { cats[s.id] = ownCategories(eff || live, s.id, raw); } catch { cats[s.id] = []; }
     }
-    return { drift, own, groups, subs };
+    return { drift, own, groups, subs, cats };
   }, [check, sites, live, eff, names]);
   const driftCount = useMemo(() => Object.fromEntries(Object.entries(derived.drift).map(([k, v]) => [k, v.length])), [derived]);
   // Never "In sync" for a site nobody has looked at yet (17 Oct verification).
@@ -138,6 +139,7 @@ export default function MsmSites({ api, client, menu, live, eff, sites, rows, ca
               {c.drift > 0 && <div>{c.drift} change{c.drift === 1 ? ' was' : 's were'} made at {c.name} since the last publish</div>}
               {check?.raw?.[c.id] && <div>{ownCountWords((derived.own[c.id] || []).length, c.name)}</div>}
               {(derived.groups[c.id] || []).length > 0 && <div>{ownGroupCountWords(derived.groups[c.id].length, c.name)}</div>}
+              {(derived.cats[c.id] || []).length > 0 && <div>{ownCategoryCountWords(derived.cats[c.id].length, c.name)}</div>}
               {(derived.subs[c.id] || []).length > 0 && <div style={{ color: 'var(--red)' }}>{subItemCountWords(derived.subs[c.id], c.name)}</div>}
             </div>
             <div style={{ ...ui.row, marginTop: 12, flexWrap: 'wrap' }}>
@@ -145,6 +147,7 @@ export default function MsmSites({ api, client, menu, live, eff, sites, rows, ca
               {c.drift > 0 && <Btn small kind="soft" onClick={() => setReview(c.id)}>Look at the changes</Btn>}
               {(derived.own[c.id] || []).length > 0 && <Btn small kind="soft" onClick={() => setBringing(c.id)}>Look at them</Btn>}
               {(derived.groups[c.id] || []).length > 0 && <Btn small kind="soft" onClick={() => setBringingGroups(c.id)}>Look at the option groups</Btn>}
+              {(derived.cats[c.id] || []).length > 0 && <Btn small kind="soft" onClick={() => setSyncing(true)}>Look at the categories</Btn>}
               {editable && (derived.subs[c.id] || []).length > 0 && <Btn small kind="primary" onClick={() => setRepairing(c.id)}>Bring the sub items in</Btn>}
               {waiting.has(c.id) && <Btn small kind="link" onClick={() => setTab('publish')}>See what changes</Btn>}
             </div>
@@ -461,17 +464,17 @@ function SyncSheet({ sites, check, checking, derived, central, editable, stage, 
   };
   const box = (key) => (pick?.key === key ? <Proposal result={pick.result} busy={busy} onAdd={add} onCancel={() => setPick(null)} /> : null);
   const read = sites.filter((s) => check?.raw?.[s.id]);
-  const total = read.reduce((n, s) => n + (derived.own[s.id] || []).length + (derived.groups[s.id] || []).length + ((derived.subs[s.id] || []).length ? 1 : 0), 0);
+  const total = read.reduce((n, s) => n + (derived.own[s.id] || []).length + (derived.groups[s.id] || []).length + (derived.cats[s.id] || []).length + ((derived.subs[s.id] || []).length ? 1 : 0), 0);
   return (
     <Sheet title="Sync from sites" width={760} onClose={onClose}
-      sub="Everything the sites sell that the Multi site menu does not, read just now: products and option groups a site built itself, and sub items its options use. Bringing anything in changes nothing at the site; after that, one change in the Multi site menu reaches it."
+      sub="Everything the sites sell that the Multi site menu does not, read just now: categories, products and option groups a site built itself, and sub items its options use. Bringing anything in changes nothing at the site; after that, one change in the Multi site menu reaches it."
       footer={<><div style={{ flex: 1, ...ui.sub }}>{checking ? 'Reading every site…' : total ? `${total} thing${total === 1 ? '' : 's'} to bring in.` : read.length ? 'Everything the sites sell is in the Multi site menu.' : ''}</div><Btn onClick={onClose}>Done</Btn></>}>
       {check?.failed?.length > 0 && <Notice tone="bad">Could not read {check.failed.map((l) => sites.find((s) => s.id === l)?.name || 'one site').join(', ')}.</Notice>}
       {checking && <div style={ui.sub}>Reading every site…</div>}
       {read.map((s) => {
         const raw = check.raw[s.id];
-        const own = derived.own[s.id] || [], groups = derived.groups[s.id] || [], subs = derived.subs[s.id] || [];
-        const nothing = !own.length && !groups.length && !subs.length;
+        const own = derived.own[s.id] || [], groups = derived.groups[s.id] || [], subs = derived.subs[s.id] || [], cats = derived.cats[s.id] || [];
+        const nothing = !own.length && !groups.length && !subs.length && !cats.length;
         return (
           <div key={s.id} style={{ padding: '10px 0', borderBottom: '1px solid var(--bdr)' }} data-testid="msm-sync-site">
             <div style={{ ...ui.row, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -512,6 +515,18 @@ function SyncSheet({ sites, check, checking, derived, central, editable, stage, 
                   )}
                 </div>
                 {box(`g|${g.id}`)}
+              </div>
+            ))}
+            {cats.map((k) => (
+              <div key={`c|${k.id}`} style={{ marginTop: 8 }} data-testid="msm-sync-category">
+                <div style={{ ...ui.row, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+                    <div style={{ fontSize: 13.5, fontWeight: 700 }}>{k.parent ? `${k.parent} › ` : ''}{k.name}<span style={{ ...ui.sub, fontWeight: 500 }}> · category</span></div>
+                    <div style={ui.sub}>Not in the Multi site menu</div>
+                  </div>
+                  {editable && <Btn small kind="primary" onClick={() => propose(`c|${k.id}`, bringInCategoriesChanges(central, s.id, raw, { venueCatIds: [k.id], siteName: s.name }))}>Bring in</Btn>}
+                </div>
+                {box(`c|${k.id}`)}
               </div>
             ))}
             {subs.length > 0 && (
