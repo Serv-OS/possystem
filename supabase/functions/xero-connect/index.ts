@@ -39,7 +39,7 @@
 // older xero-sales, that sentence is false: the hourly job does not read the note, and posts.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { authorizeUrl, exchangeCode, getConnections, getValidAccessToken, signState, verifyState, XERO_SCOPES } from '../_shared/xero.ts';
+import { authorizeUrl, exchangeCode, getConnections, getValidAccessToken, signState, verifyState, XERO_SCOPES, XERO_PAYROLL_SCOPES } from '../_shared/xero.ts';
 import { organisationForSignIn, signInGrantFresh, shouldAskWhichOrganisation, autoPostHeld, signInHolds, organisationChoices, mappingForNewOrganisation, autoDailyAfterOrganisationChange, allowedOrganisations, previousOrganisation } from '../_shared/xeroOrg.js';
 import { secondStepRefusal } from '../_shared/second-step.ts';
 import { xeroUserIdFromToken, xeroAuthEventIdFromToken } from '../_shared/xeroTokens.js';
@@ -190,7 +190,8 @@ Deno.serve(async (req) => {
     const state = url.searchParams.get('state') || '';
     const payload = await verifyState(STATE_SECRET, state);
     const ret = (payload?.ret && typeof payload.ret === 'string') ? payload.ret : APP_BASE;
-    if (err) return redirect(withParam(ret, 'xero', 'error'));
+    // 5.12.150: a payroll connect Xero refused (no partner permission yet) says so on return.
+    if (err) return redirect(withParam(ret, 'xero', payload?.pr ? 'payroll_refused' : 'error'));
     if (!code || !payload || !payload.loc) return redirect(withParam(ret, 'xero', 'invalid'));
     // Freshness: state must be < 10 minutes old.
     if (!payload.ts || (Date.now() - Number(payload.ts)) > 10 * 60 * 1000) return redirect(withParam(ret, 'xero', 'expired'));
@@ -315,8 +316,10 @@ Deno.serve(async (req) => {
   if (action === 'oauth_start') {
     if (!CLIENT_ID || !CLIENT_SECRET) return json({ error: 'Xero is not configured yet (missing XERO_CLIENT_ID / XERO_CLIENT_SECRET).' }, 400);
     const returnUrl = (typeof body.returnUrl === 'string' && body.returnUrl.startsWith('http')) ? body.returnUrl : APP_BASE;
-    const state = await signState(STATE_SECRET, { loc: locationId, ret: returnUrl, uid: acc.userId, ts: Date.now(), n: crypto.randomUUID() });
-    return json({ url: authorizeUrl(CLIENT_ID, REDIRECT_URI, state) });
+    // 5.12.150: "Connect Xero Payroll" asks for the payroll scopes as well (the same organisation).
+    const payroll = body.payroll === true;
+    const state = await signState(STATE_SECRET, { loc: locationId, ret: returnUrl, uid: acc.userId, ts: Date.now(), n: crypto.randomUUID(), ...(payroll ? { pr: 1 } : {}) });
+    return json({ url: authorizeUrl(CLIENT_ID, REDIRECT_URI, state, payroll ? `${XERO_SCOPES} ${XERO_PAYROLL_SCOPES.join(' ')}` : XERO_SCOPES) });
   }
 
   if (action === 'status') {
