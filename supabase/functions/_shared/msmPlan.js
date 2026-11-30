@@ -1274,6 +1274,23 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
     }
   }
 
+  // ── 4a1. ONE NAME EVERYWHERE (5.12.166) ──
+  // Peter, 30 Nov 2026: Sandy's copy of "Salads - À La Carte" was still called "Salads - Catering"
+  // ("thats so confusing that this can happen"). A category the Multi site menu runs takes its name
+  // at every site on each publish (healMenus: the real publish and its preview). A category the site
+  // runs on its own is never touched.
+  if (healMenus) {
+    for (const c of listOf(C.categories)) {
+      if (!c || c.archived) continue;
+      const label = String(c.label ?? '').trim();
+      if (!label) continue;
+      const vid = venueCatOf(c.id);
+      const vrow = vid ? vCatById.get(vid) : null;
+      if (!vrow || String(vrow.label ?? '').trim() === label) continue;
+      setCol('categories', vrow, 'label', label, { categoryId: c.id });
+    }
+  }
+
   // ── 4a2. A CATEGORY LEFT ON NO MENU AT ALL GOES BACK ON THE MAIN MENU (5.12.130) ──
   // Peter, 28 Nov 2026: "to avoid things like what happened yesterday when I deleted the main
   // menu". When a site's menu is deleted the database empties every category's home and drops its

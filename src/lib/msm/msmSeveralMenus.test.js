@@ -496,3 +496,17 @@ test('5.12.163: a category coming off Catering while it stays on Main does not b
   assert.ok(p.lines.some((l) => l.table === 'links' && l.column === '(off menu)' && l.id === vCat(A)), 'it does come off Catering');
   assert.ok(!checkSite(p).blocking.some((b) => b.code === 'category_removed_with_products'), JSON.stringify(checkSite(p).blocking));
 });
+
+test('5.12.166: on publish a site\'s copy of a category takes the Multi site menu\'s name; never without healMenus', () => {
+  const { v, central, cat, vCat } = setup();
+  const row = v[A].categories.find((c) => c.id === vCat(A));
+  row.label = 'Salads - Catering';
+  const none = [];
+  const args = { central, touched: touchedFromChanges(none), locationId: A, orgId: ORG, venue: v[A] };
+  assert.ok(!planSite(args).lines.some((l) => l.table === 'categories' && l.column === 'label'), 'bring in and drift keep the old rule');
+  const healed = planSite({ ...args, healMenus: true });
+  const line = healed.lines.find((l) => l.table === 'categories' && l.column === 'label' && l.id === vCat(A));
+  assert.ok(line, 'the site\'s copy is renamed');
+  assert.equal(line.after, cat.label);
+  assert.equal(healed.applied.categories.find((c) => c.id === vCat(A)).label, cat.label);
+});
