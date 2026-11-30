@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.162',
+    date: '30 Nov 2026',
+    items: [
+      'Menu: at a site in the Multi site menu, "+ Add items" on a category said a product was added when it was not: the categories of a product the Multi site menu runs are set by head office. The list now shows "Set by head office" for those products, and says to add it to the category in the Multi site menu, then publish.',
+    ],
+  },
+  {
     v: '5.12.160',
     date: '30 Nov 2026',
     items: [
