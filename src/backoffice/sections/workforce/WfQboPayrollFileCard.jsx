@@ -43,7 +43,7 @@ export default function WfQboPayrollFileCard({ ctx, settings, showToast }) {
         Promise.all(mine.map((s) => wf.invokeCompute('payroll.period', { location_id: s.id, from: period.startIso, to: period.endIso })
           .then((run) => ({ locationId: s.id, name: s.name, run }))
           .catch((e) => ({ locationId: s.id, name: s.name, run: { ok: false, error: e.message } })))),
-        wf.loadCompanyStaffRecords(ctx.orgId),
+        wf.loadCompanyStaffRecords(ctx.orgId, { strict: true }),
         wf.loadPayrollIds(emp.id),
       ]);
       setRep(employerPayroll({ sites: runs, records, ids }));

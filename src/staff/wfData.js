@@ -422,15 +422,29 @@ export async function loadCompanySites(orgId) {
   if (error) { console.warn('[wf] loadCompanySites:', error.message); return []; }
   return data || [];
 }
-export async function loadCompanyStaffRecords(orgId) {
+export async function loadCompanyStaffRecords(orgId, { strict = false } = {}) {
   if (isMock || !supabase || !orgId) return [];
-  const read = (cols) => supabase.from('wf_staff').select(cols).eq('org_id', orgId).limit(2000);
+  // 5.12.152: paged by id (one read answers at most 1000 rows). strict: a failed read throws,
+  // so a payroll file is never built with people missing.
+  const readAll = async (cols) => {
+    const out = [];
+    for (let off = 0; off < 50000; off += 1000) {
+      const { data, error } = await supabase.from('wf_staff').select(cols).eq('org_id', orgId).order('id', { ascending: true }).range(off, off + 999);
+      if (error) return { data: null, error };
+      out.push(...(data || []));
+      if (!data || data.length < 1000) break;
+    }
+    return { data: out, error: null };
+  };
   // 5.12.59: no rate_override here; the Sites panel asks the door for each site (loadSiteRates).
   // 5.12.89: leaver_date too, so "already on the system" can say when they left.
-  let { data, error } = await read('id, name, email, mobile, location_id, person_id, role_key, status, leaver_date');
+  let { data, error } = await readAll('id, name, email, mobile, location_id, person_id, role_key, status, leaver_date');
   // Before 20261111a there is no person_id: nobody is linked yet, the suggestions still show.
-  if (error && /person_id|42703|PGRST204/i.test(`${error.code || ''} ${error.message || ''}`)) ({ data, error } = await read('id, name, email, mobile, location_id, role_key, status, leaver_date'));
-  if (error) { console.warn('[wf] loadCompanyStaffRecords:', error.message); return []; }
+  if (error && /person_id|42703|PGRST204/i.test(`${error.code || ''} ${error.message || ''}`)) ({ data, error } = await readAll('id, name, email, mobile, location_id, role_key, status, leaver_date'));
+  if (error) {
+    if (strict) throw new Error(`Could not read the staff records: ${error.message}`);
+    console.warn('[wf] loadCompanyStaffRecords:', error.message); return [];
+  }
   return data || [];
 }
 /** A site's own positions, read only (never seeds defaults at another site). */
@@ -834,9 +848,11 @@ export async function approveTimesheet(id, approvedBy, heal = {}) {
 export async function deleteTimesheet(id, reasonText = '') {
   if (isMock || !supabase) return lsDelete('timesheets', id);
   // 5.12.147: the reason is stamped first, so the history keeps it with the deleted row.
+  // 5.12.152: always stamped (a blank reason clears it), so an earlier edit's reason is never
+  // shown as the reason for the delete. An unchanged value writes no history row.
   const reason = cleanReason(reasonText);
-  if (reason) {
-    const { error: rErr } = await supabase.from('wf_timesheets').update({ edit_reason: reason }).eq('id', id);
+  {
+    const { error: rErr } = await supabase.from('wf_timesheets').update({ edit_reason: reason || null }).eq('id', id);
     if (rErr && !missingReasonColumn(rErr)) throw new Error(rErr.message);
   }
   const { error } = await supabase.from('wf_timesheets').delete().eq('id', id);

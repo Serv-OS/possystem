@@ -15,6 +15,8 @@ import {
 const RESULT = {
   sent: 'Sent', replaced: 'Sent again (replaced)', not_linked: 'Not matched to a Xero employee',
   no_hours: 'No approved hours', already_paid: 'Already in a posted pay run in Xero: left as it is', error: 'Failed',
+  removed: 'No approved hours now: the timesheet sent before was taken out of Xero',
+  shared_employee: 'Not sent: matched to the same Xero employee as someone else. Link them as one person, or change the match',
 };
 
 export default function WfXeroPayrollCard({ ctx, showToast }) {
@@ -75,7 +77,8 @@ export default function WfXeroPayrollCard({ ctx, showToast }) {
     for (const p of people || []) if (!p.employeeId && p.suggested) await link(p.key, p.suggested.employeeID);   // eslint-disable-line no-await-in-loop
   }
   async function send() {
-    const ready = (people || []).filter((p) => p.employeeId && p.hours > 0);
+    // A person sent before who has no approved hours now is sent too: their old Xero timesheet is taken out.
+    const ready = (people || []).filter((p) => p.employeeId && (p.hours > 0 || p.sent?.status === 'ok'));
     if (!ready.length) { showToast?.('Nobody is ready to send: match people to their Xero employee first.', 'error'); return; }
     const pending = (people || []).reduce((s, p) => s + (p.pending || 0), 0);
     if (!window.confirm(`Send ${ready.length} timesheet${ready.length === 1 ? '' : 's'} to Xero Payroll for ${period.start} to ${period.end}?${pending ? `\n\n${pending} timesheet${pending === 1 ? ' is' : 's are'} still pending in ServOS and will NOT be sent. Approve them first if they should be paid.` : ''}\n\nA timesheet already in Xero for this period is replaced, unless it is in a posted pay run.`)) return;
@@ -168,7 +171,7 @@ function Row({ p, employees, empName, onLink }) {
         </select>
       </div>
       <div className="mono" style={{ textAlign: 'right' }}>{Number(p.hours || 0).toFixed(2)}</div>
-      <div style={{ color: p.sent?.status === 'error' ? 'var(--red)' : 'var(--t3)' }}>{p.sent ? (p.sent.status === 'ok' ? `Sent ${String(p.sent.at || '').slice(0, 10)}` : 'Failed') : 'Not yet'}</div>
+      <div style={{ color: p.sent?.status === 'error' ? 'var(--red)' : 'var(--t3)' }}>{p.sent ? (p.sent.status === 'ok' ? `Sent ${String(p.sent.at || '').slice(0, 10)}` : p.sent.status === 'removed' ? 'Taken out of Xero' : 'Failed') : 'Not yet'}</div>
     </>
   );
 }

@@ -22,7 +22,7 @@
 //
 // PURE: imports only accountingDay.js; runs under node --test and in Deno.
 
-import { checkTenders, refundParts, isVoidedCheck } from './accountingDay.js';
+import { checkTenders, refundParts, isVoidedCheck, refundAtMs } from './accountingDay.js';
 
 const toMinor = (v) => Math.round((Number(v) || 0) * 100);
 const toMajor = (m) => Math.round(m) / 100;
@@ -85,9 +85,14 @@ export function refundTipMinor(entry, row) {
   }
 }
 
+// 5.12.152: the POS writes refunds with a NUMBER timestamp (Date.now()); Date.parse of a number is
+// NaN, so every POS refund was skipped. The accounting layer's reader takes numbers, digit
+// strings, ISO text and the card legs' times.
 const refundAt = (e) => {
-  const ms = Date.parse(e?.timestamp || e?.at || e?.createdAt || '');
-  return Number.isFinite(ms) ? ms : null;
+  const ms = refundAtMs(e);
+  if (ms != null) return ms;
+  const iso = Date.parse(e?.createdAt || '');
+  return Number.isFinite(iso) ? iso : null;
 };
 
 /**
@@ -145,13 +150,16 @@ export function tipLedger({ saleRows = [], refundRows = [], window, sellerOf = (
   const out = {};
   for (const [id, l] of Object.entries(lines)) {
     l.net = l.recorded - l.refunded;
-    l.direct = Math.round(l.net * directShare);
+    // 5.12.152: a refund of a tip from an EARLIER period can be bigger than this period's tips.
+    // Tips never go below nothing (a negative tip would come out of wages): the rest is flagged.
+    if (l.net < 0) flags.push({ staffId: id, code: 'refund_over_tips', amount: toMajor(-l.net) });
+    l.direct = Math.round(Math.max(0, l.net) * directShare);
     const owed = l.direct + l.tronc;
     l.onPayroll = Math.max(0, owed - l.paidCash);
     l.overPaid = Math.max(0, l.paidCash - owed);
     if (l.overPaid) flags.push({ staffId: id, code: 'paid_out_more_than_owed', amount: toMajor(l.overPaid) });
     for (const [role, m] of Object.entries(roleNet[id] || {})) {
-      const share = Math.round(m * directShare);
+      const share = Math.round(Math.max(0, m) * directShare);
       if (share) l.byRole[role] = toMajor(share);
     }
     for (const k of Object.keys(totals)) totals[k] += l[k];
@@ -162,7 +170,7 @@ export function tipLedger({ saleRows = [], refundRows = [], window, sellerOf = (
     };
   }
   for (const k of Object.keys(totals)) totals[k] = toMajor(totals[k]);
-  const unNet = unRecorded - unRefunded;
+  const unNet = Math.max(0, unRecorded - unRefunded);
   return { lines: out, unattributed: toMajor(Math.round(unNet * directShare)), totals, flags };
 }
 

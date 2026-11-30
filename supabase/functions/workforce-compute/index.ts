@@ -654,13 +654,13 @@ Deno.serve(async (req) => {
       // paid break minutes) — never the client-writable pay_amount field, which
       // a back-office account could otherwise inflate before closing. For a
       // legitimate timesheet this equals the stored pay_amount exactly.
-      const base: Record<string, { hours: number; pay: number }> = {};
+      const base: Record<string, { hours: number; pay: number; paidHours?: number }> = {};
       (tss ?? []).forEach((t: any) => {
         const hrs = Number(t.actual_hours || 0);
         const paidBreakHrs = Number(t.paid_break_mins || 0) / 60;
         const pay = round2((hrs + paidBreakHrs) * Number(t.effective_rate || 0));
-        const b = base[t.staff_id] ?? (base[t.staff_id] = { hours: 0, pay: 0 });
-        b.hours += hrs; b.pay += pay;
+        const b = base[t.staff_id] ?? (base[t.staff_id] = { hours: 0, pay: 0, paidHours: 0 });
+        b.hours += hrs; b.pay += pay; b.paidHours = (b.paidHours || 0) + hrs + paidBreakHrs;
       });
       // v5.11.101: PAY PREMIUMS (Workforce settings), saved since the Workforce build and never applied
       // until now. Weekend, public holiday and night premiums on hourly pay for positions marked premium
@@ -813,7 +813,7 @@ Deno.serve(async (req) => {
       const pagedChecks = async (build: (q: any) => any) => {
         const out: any[] = [];
         for (let off = 0; off < 50000; off += 1000) {
-          const { data, error } = await build(admin.from('closed_checks').select('id, tip, total, staff_id, server, status, closed_at, tenders, refunds')).order('closed_at').range(off, off + 999);
+          const { data, error } = await build(admin.from('closed_checks').select('id, tip, total, staff_id, server, status, closed_at, tenders, refunds')).order('closed_at').order('id').range(off, off + 999);
           if (error) throw new Error(`Could not read the checks: ${error.message}`);
           out.push(...(data ?? []));
           if (!data || data.length < 1000) break;
@@ -842,7 +842,8 @@ Deno.serve(async (req) => {
           return (sh as any)?.role_key ?? roleNow[sid] ?? null;
         };
         const windowMs = { fromMs: Date.parse(fromTs), toMs: Date.parse(toTs) + 1 };
-        ledger = tipLedger({ saleRows: saleChecks, refundRows: refundChecks, window: windowMs, sellerOf: sellerIndex(wfRows ?? []), directShare, roleAt, payouts });
+        // 5.12.152: the tip pool share counts as owed, so a pooled share handed over in cash is not flagged.
+        ledger = tipLedger({ saleRows: saleChecks, refundRows: refundChecks, window: windowMs, sellerOf: sellerIndex(wfRows ?? []), directShare, roleAt, payouts, tronc: troncTips });
         for (const [sid, l] of Object.entries(ledger.lines) as [string, any][]) if (l.direct) directTips[sid] = l.direct;
         unattributedTips = ledger.unattributed;
       }
@@ -976,6 +977,9 @@ Deno.serve(async (req) => {
           tips_tronc: tronc, tips_direct: direct, tips: round2(tronc + direct),
           total: round2(b.pay + round2(prem.pay) + hol.pay + tronc + direct),
         };
+        // 5.12.152: US lines carry the PAID hours (worked plus paid breaks, overtime exempt sheets too),
+        // so a payroll file pays every hour the pay figure pays. UK lines are exactly as before.
+        if (pack.country === 'US') line.paid_hours = round2(b.paidHours || 0);
         // Only a venue that pays premiums or overtime carries these keys: every other line is as before.
         if (withPremiums) { line.premium_hours = round2(prem.hours); line.premium_pay = round2(prem.pay); }
         if (overtime) {
