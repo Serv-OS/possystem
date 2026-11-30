@@ -48,7 +48,11 @@ export default function SupplierDetailsTab({ detail, editable, reload, onArchive
 
   const send = async (supplier, v) => {
     setBusy(true); setError(null);
-    const r = await stockApi.saveSupplier({ supplier: { id: s.id, ...where, ...supplier }, sites: null, version: v, section: 'purchasing' });
+    const body = { id: s.id, ...where, ...supplier };
+    // 5.12.174: before 20261228a is run the row has no delivery_time and the save would refuse the
+    // field, so it is only sent once the database has it.
+    if (!('delivery_time' in s)) delete body.delivery_time;
+    const r = await stockApi.saveSupplier({ supplier: body, sites: null, version: v, section: 'purchasing' });
     setBusy(false);
     return r;
   };
@@ -148,6 +152,7 @@ export default function SupplierDetailsTab({ detail, editable, reload, onArchive
           {text('min_order_value', { inputMode: 'decimal' })}
           {text('max_order_value', { inputMode: 'decimal' })}
           {text('delivery_fee', { inputMode: 'decimal' })}
+          {'delivery_time' in s && text('delivery_time', { placeholder: 'e.g. 7:00 to 10:00', maxLength: 40 })}
         </div>
         <label style={{ ...ui.row, fontSize: 13, marginBottom: 12, cursor: locked ? 'default' : 'pointer', opacity: locked ? 0.55 : 1 }}>
           <input type="checkbox" checked={s.fee_waived_over_min === true} disabled={locked || busy} onChange={(e) => saveWaiver(e.target.checked)} />

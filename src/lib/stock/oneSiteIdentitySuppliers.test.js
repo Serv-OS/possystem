@@ -130,7 +130,9 @@ test('each save names Purchasing and carries the version the screen read', () =>
   assert.match(add, /stockApi\.saveSupplier\(\{ supplier, sites, version: null, section: 'purchasing' \}\)/, 'one call with the ticked sites');
   assert.match(add, /if \(!local && !ticked\.length\)/, 'a company supplier needs a site ticked (none would make it local to one site)');
   const details = read(DIR + 'SupplierDetailsTab.jsx');
-  assert.match(details, /stockApi\.saveSupplier\(\{ supplier: \{ id: s\.id, \.\.\.where, \.\.\.supplier \}, sites: null, version: v, section: 'purchasing' \}\)/);
+  // 5.12.174: the body is built first so Delivery time is only sent once the database has it
+  assert.match(details, /const body = \{ id: s\.id, \.\.\.where, \.\.\.supplier \};/);
+  assert.match(details, /stockApi\.saveSupplier\(\{ supplier: body, sites: null, version: v, section: 'purchasing' \}\)/);
   assert.match(details, /const placeOf = s\.local_location_id \|\| \(detail\?\.sites \|\| \[\]\)\.find\(\(d\) => d && d\.site_supplier_id\)\?\.location_id \|\| null;/,
     'named at its own site, or a site that has its row (never a site with no row: "This supplier is not set up at that site.")');
   assert.match(details, /if \(r\.error\) \{ setError\(r\.error\); return \{ error: r\.error \}; \}/, 'Save mine on top answers the refusal, so the modal says no "Saved" toast');
