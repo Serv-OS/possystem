@@ -41,6 +41,37 @@ const fmtMoney = (n, sym) => `${sym}${(Number(n) || 0).toFixed(2)}`;
  *                         categories:[{id,name,description}], itemsByCat:{catId:[item...]} }
  * @returns {jsPDF} the generated document
  */
+/**
+ * Each top category followed by its sub categories in tree order (sort_order, then name), with
+ * `_depth` (0 for the top). A cycle in parent_id never loops.
+ */
+export function expandSubCategories(tops, allCats) {
+  const list = Array.isArray(allCats) ? allCats : [];
+  const kidsOf = {};
+  for (const k of list) if (k && k.parent_id) (kidsOf[k.parent_id] ||= []).push(k);
+  const order = (a, b) => ((a.sort_order || 0) - (b.sort_order || 0)) || String(a.name || '').localeCompare(String(b.name || ''));
+  for (const id in kidsOf) kidsOf[id].sort(order);
+  const out = [];
+  const seen = new Set();
+  const walk = (k, depth) => {
+    if (!k || seen.has(k.id) || depth > 6) return;
+    seen.add(k.id);
+    out.push({ ...k, _depth: depth });
+    for (const kid of kidsOf[k.id] || []) walk(kid, depth + 1);
+  };
+  for (const t of Array.isArray(tops) ? tops : []) walk(t, 0);
+  return out;
+}
+
+const EMOJI_ONE = '(?:[\\u{1F000}-\\u{1FAFF}\\u{2600}-\\u{27BF}\\u{2B00}-\\u{2BFF}]|\\u{FE0E}|\\u{FE0F}|\\u{200D}|\\u{20E3})';
+const EMOJI = new RegExp(EMOJI_ONE, 'u');
+const EMOJI_RUN = new RegExp(`[ ]?${EMOJI_ONE}+`, 'gu');
+/** Text the PDF's built in fonts can draw: emoji and their joiners out (with the space before each), other text untouched. */
+export function printable(t) {
+  if (typeof t !== 'string' || !EMOJI.test(t)) return t;
+  return t.replace(EMOJI_RUN, '').trimEnd();
+}
+
 export function buildMenuPdf(cfg, data) {
   const c = { ...DEFAULT_PRINT_CONFIG, ...(cfg || {}),
     allergenNote: { ...DEFAULT_PRINT_CONFIG.allergenNote, ...((cfg && cfg.allergenNote) || {}) },
@@ -49,14 +80,36 @@ export function buildMenuPdf(cfg, data) {
   const allCats = Array.isArray(data?.categories) ? data.categories : [];
   const itemsByCat = data?.itemsByCat || {};
 
-  const chosen = (c.categoryIds && c.categoryIds.length)
-    ? c.categoryIds.map(id => allCats.find(k => k.id === id)).filter(Boolean)
-    : allCats;
-  const cats = chosen.filter(k => (itemsByCat[k.id] || []).length > 0);
+  // 5.12.156 (Next Flavour Kitchens, 30 Nov 2026: "the menu wont build"): most products sit in
+  // SUB categories, and only items placed straight in a top category were printed. Now the picker
+  // chooses and orders top categories as before; each one prints its own items, then each of its
+  // sub categories (tree order, any depth) as a section of its own under a smaller heading.
+  const tops = allCats.filter(k => !k.parent_id || !allCats.some(p => p.id === k.parent_id));
+  const chosenTops = (c.categoryIds && c.categoryIds.length)
+    ? c.categoryIds.map(id => tops.find(k => k.id === id)).filter(Boolean)
+    : tops;
+  const chosen = expandSubCategories(chosenTops, allCats);
+  const has = (k) => (itemsByCat[k.id] || []).length > 0;
+  // A category prints when it has products, or when one of its sub categories does (then only its
+  // heading, kept with the first sub category below it).
+  const cats = chosen.filter((k, i) => {
+    if (has(k)) return true;
+    for (let j = i + 1; j < chosen.length && chosen[j]._depth > k._depth; j++) if (has(chosen[j])) return true;
+    return false;
+  });
+  const headOnly = (k) => !has(k);
 
   const paperKey = c.paper === 'letter' ? 'letter' : 'a4';
   const land = c.orientation === 'landscape';
   const doc = new jsPDF({ unit: 'mm', format: paperKey, orientation: land ? 'landscape' : 'portrait' });
+  // 5.12.156: the PDF's built in fonts have no emoji, so a chilli in a name printed as junk
+  // ("Ø<ßÆ") and stretched the line. Emoji are left out of the printed text.
+  const rawText = doc.text.bind(doc);
+  const rawSplit = doc.splitTextToSize.bind(doc);
+  doc.text = (t, ...rest) => rawText(Array.isArray(t) ? t.map(printable) : printable(t), ...rest);
+  doc.splitTextToSize = (t, ...rest) => rawSplit(printable(t), ...rest);
+  const rawWidth = doc.getTextWidth.bind(doc);
+  doc.getTextWidth = (t) => rawWidth(printable(t));
 
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
@@ -75,7 +128,7 @@ export function buildMenuPdf(cfg, data) {
   const pageBottom = pageH - MARGIN;
 
   // Font sizes (pt) — jsPDF font sizes are always in points regardless of doc unit.
-  const SZ = { title: 22 * fs, sub: 10.5 * fs, catH: 12 * fs, name: 10.5 * fs, price: 10.5 * fs, desc: 9 * fs, variant: 9 * fs, alg: 7.5 * fs, note: 8, footer: 8.5 };
+  const SZ = { title: 22 * fs, sub: 10.5 * fs, catH: 12 * fs, subH: 10.5 * fs, name: 10.5 * fs, price: 10.5 * fs, desc: 9 * fs, variant: 9 * fs, alg: 7.5 * fs, note: 8, footer: 8.5 };
   const lh = (pt) => pt * 1.18 * PT2MM;   // line height in mm for a given pt size
 
   const setFont = (style, pt, rgb) => { doc.setFont(font, style); doc.setFontSize(pt); if (rgb) doc.setTextColor(rgb[0], rgb[1], rgb[2]); };
@@ -92,13 +145,15 @@ export function buildMenuPdf(cfg, data) {
     if (c.showCalories && it.kcal != null && kcalWords(it.kcal)) h += lh(SZ.alg);
     return h + itemGap;
   }
+  const headSize = (k) => (k && k._depth ? SZ.subH : SZ.catH);
   function catHeaderHeight(k) {
-    let h = lh(SZ.catH) + 1.6;   // title + rule + gap
+    let h = lh(headSize(k)) + 1.6;   // title + rule + gap
     if (k.description) h += wrap(k.description, colW, 'italic', SZ.desc).length * lh(SZ.desc);
     return h + 1.2;
   }
   function catHeight(k) {
     let h = catHeaderHeight(k);
+    if (headOnly(k)) return h;
     for (const it of (itemsByCat[k.id] || [])) h += itemHeight(it);
     return h + sectionGap;
   }
@@ -136,12 +191,14 @@ export function buildMenuPdf(cfg, data) {
 
   // ── draw one category at (x, y); returns new y ──────────────────────────────
   function drawCategory(k, x, y) {
-    setFont('bold', SZ.catH, accent);
-    doc.text(String(k.name || '').toUpperCase(), x, y + lh(SZ.catH) * 0.75);
-    let yy = y + lh(SZ.catH);
+    const hs = headSize(k);
+    setFont('bold', hs, accent);
+    doc.text(String(k.name || '').toUpperCase(), x, y + lh(hs) * 0.75);
+    let yy = y + lh(hs);
     doc.setDrawColor(210, 210, 210); doc.setLineWidth(0.2); doc.line(x, yy, x + colW, yy); yy += 1.6;
     if (k.description) { const dl = wrap(k.description, colW, 'italic', SZ.desc); setFont('italic', SZ.desc, [120, 120, 120]); doc.text(dl, x, yy + lh(SZ.desc) * 0.7); yy += dl.length * lh(SZ.desc); }
     yy += 1.2;
+    if (headOnly(k)) return yy;
     for (const it of (itemsByCat[k.id] || [])) yy = drawItem(it, x, yy);
     return yy + sectionGap;
   }
@@ -206,11 +263,15 @@ export function buildMenuPdf(cfg, data) {
     y = colTop();
   }
   for (let i = 0; i < cats.length; i++) {
-    const h = heights[i];
+    // A heading with no products of its own moves with the section under it, never left alone
+    // at the foot of a column.
+    let h = heights[i];
+    for (let j = i; j < cats.length - 1 && headOnly(cats[j]); j++) h += heights[j + 1];
     const usedInCol = y - colTop();
     // Move on if this category won't fit in the remaining column space, OR the column
     // has already met its balance target (and this isn't the very first thing in it).
-    if (usedInCol > 0 && (y + h > pageBottom || usedInCol >= target)) nextColumn();
+    const afterHeading = i > 0 && headOnly(cats[i - 1]);
+    if (usedInCol > 0 && !afterHeading && (y + h > pageBottom || usedInCol >= target)) nextColumn();
     if (h > cap() && y === colTop()) {
       // Taller than a whole column: draw it here and let following content continue after.
       y = drawCategory(cats[i], colX(colIdx), y);

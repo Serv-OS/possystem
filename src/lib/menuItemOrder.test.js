@@ -41,7 +41,6 @@ const SURFACES = {
   'bar grid': ['../surfaces/BarSurface.jsx', /\.sort\(compareMenuItems\)/],
   'menu builder': ['../backoffice/sections/MenuManager.jsx', /\.sort\(compareMenuItems\)/],
   'menu visualiser': ['../backoffice/sections/MenuVisualizer.jsx', /\.sort\(compareMenuItems\)/],
-  'print menu': ['../backoffice/sections/PrintMenu.jsx', /\.sort\(compareMenuItems\)/],
   'menu boards': ['./menuBoardSections.js', /const bySort = compareMenuItems;/],
 };
 
@@ -52,6 +51,13 @@ test('every screen that lists products imports and uses the one rule, and no pro
     assert.match(src, use, `${name} uses the rule`);
     assert.doesNotMatch(src, /sortOrder\s*\?\?\s*999\)\s*-\s*\(b\.sortOrder\s*\?\?\s*999\)/, `${name}: no product sort by position alone`);
   }
+});
+
+test('5.12.156: the print menu groups its products with the menu boards\' rule, which sorts by the one rule', () => {
+  const src = read('../backoffice/sections/PrintMenu.jsx');
+  assert.match(src, /import \{ boardItemsByCategory \} from '\.\.\/\.\.\/lib\/menuBoardSections';/);
+  assert.match(src, /useMemo\(\(\) => boardItemsByCategory\(items\), \[items\]\)/);
+  assert.doesNotMatch(src, /sortOrder\s*\?\?\s*999\)\s*-\s*\(b\.sortOrder\s*\?\?\s*999\)/);
 });
 
 test('the till and kiosk reads break a tie by id, as the online read always did', () => {
