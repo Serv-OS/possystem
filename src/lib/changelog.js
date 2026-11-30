@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.165',
+    date: '30 Nov 2026',
+    items: [
+      'Menu: dragging a category more than one place now works in Safari. It only moved one place, and a longer drag sent it to the end of the list.',
+    ],
+  },
+  {
     v: '5.12.164',
     date: '30 Nov 2026',
     items: [

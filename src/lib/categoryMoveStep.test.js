@@ -39,3 +39,7 @@ test('Catering Packages goes above Sourdough Pizza on the Catering menu in a few
   for (let i = 0; i < 2; i++) all = step(all, 'pkg', -1, onCatering(all));
   assert.deepEqual(onCatering(all).map((c) => c.id), ['pkgTop', 'pkg', 'pizza', 'saladsCat']);
 });
+
+test('5.12.165: a drop Safari hands to the list lands on the row the pointer was last over', () => {
+  assert.match(mm, /onDrop=\{e=>\{ if \(dragCatId\) onCatDrop\(e, overCatId && overCatId!==dragCatId \? overCatId : 'end'\); \}\}>/);
+});
