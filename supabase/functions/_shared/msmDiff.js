@@ -163,7 +163,7 @@ export function previewSet(central, changes, venues, opts = {}) {
   for (const loc of reach) {
     const raw = get(loc);
     if (!raw) { out.push({ location_id: loc, name: opts.siteNames?.[loc] || loc, missing: true, words: 'Could not read this site' }); continue; }
-    const plan = planSite({ central: after, touched, locationId: loc, orgId: opts.orgId || null, venue: raw });
+    const plan = planSite({ central: after, touched, locationId: loc, orgId: opts.orgId || null, venue: raw, healMenus: true });
     // This site's own names too (its categories, VAT rates, products and groups by their venue
     // ids), so a line never shows an id: "Latte: moves to Cold drinks" (17 Oct verification).
     const here = { ...venueNamesOf(raw), ...names };

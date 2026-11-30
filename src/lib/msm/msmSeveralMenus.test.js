@@ -457,3 +457,27 @@ test('the screens find the menus: the Menus card lists them and the Products tab
   // The hook is called before the first early return (rules of hooks: 5.12.91 crashed on this kind of slip).
   assert.ok(page.indexOf('useSiteMenus(phase') < page.indexOf("if (phase === 'loading') return"));
 });
+
+test('5.12.161: a publish puts a category the group took over from a site on exactly its ticked menus', () => {
+  // Sandy, 30 Nov 2026: its own Other Eats was taken over by the Multi site menu while it sat on
+  // Sandy's Catering menu. Other Eats is ticked for Main only, but stayed on Catering, because only
+  // a change to its ticks moved it. A publish now heals it; a menu the site has on its own is left.
+  const { v, central, cat, vCat, mainOf } = setup();
+  const made = extraVenueMenuId(CATER, A);
+  v[A].menus.push({ id: made, location_id: A, name: 'Catering', is_default: false, is_active: true, sort_order: 5 }, { id: 'menu-a-online', location_id: A, name: 'Online', is_default: false, is_active: true, sort_order: 6 });
+  v[A].links.push({ menu_id: made, category_id: vCat(A), sort_order: 1 }, { menu_id: 'menu-a-online', category_id: vCat(A), sort_order: 1 });
+  central.menu.extra_menus = [{ id: CATER, name: 'Catering' }];
+  central.categories.find((c) => c.id === cat.id).menu_keys = null;     // Main only
+  const other = central.products.find((p) => p && !p.archived && !p.parent_product_id);
+  const priceOnly = [{ target: 'product', entity_id: other.id, location_id: null, op: 'update', after: { description: 'x' }, before: { description: other.description ?? null } }];
+  const args = { central: applyChanges(central, priceOnly).central, touched: touchedFromChanges(priceOnly), locationId: A, orgId: ORG, venue: v[A] };
+  const without = planSite(args);
+  assert.ok(!without.writes.links.delete.some((l) => l.category_id === vCat(A)), 'the old rule: an unrelated change leaves it where it is');
+  const healed = planSite({ ...args, healMenus: true });
+  assert.deepEqual(healed.writes.links.delete.filter((l) => l.category_id === vCat(A)), [{ menu_id: made, category_id: vCat(A) }], 'off Catering');
+  assert.ok(healed.applied.links.some((l) => l.menu_id === 'menu-a-online' && l.category_id === vCat(A)), 'the site\'s own Online menu is never touched');
+  assert.equal(healed.applied.categories.find((c) => c.id === vCat(A)).menu_id, mainOf(A));
+  // In the right place already: a publish writes nothing more.
+  const again = planSite({ ...args, healMenus: true, venue: { ...v[A], links: v[A].links.filter((l) => !(l.menu_id === made && l.category_id === vCat(A))) } });
+  assert.ok(!again.lines.some((l) => l.table === 'links' && l.id === vCat(A)));
+});
