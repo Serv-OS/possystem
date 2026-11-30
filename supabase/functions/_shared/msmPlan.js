@@ -257,7 +257,7 @@ export function groupsNeedRefresh(central) {
  *   lines     one per written value: { table, id, column, before, after, productId?, categoryId?, groupId? }
  *   problems  raw facts for msmHealth.js: { code, level, words, productId?, categoryId?, groupId? }
  */
-export function planSite({ central, touched, locationId: loc, orgId = null, venue }) {
+export function planSite({ central, touched, locationId: loc, orgId = null, venue, healMenus = false }) {
   const T0 = touched instanceof Map || (touched && touched.products instanceof Map) ? touched : touchedFromChanges(touched);
   const T = { groups: new Map(), groupSites: new Map(), options: new Map(), optionSites: new Map(), ...T0 };
   const C = central || {};
@@ -1259,6 +1259,13 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
     // every category is looked at. Else the ones whose menus, or on and off, the set touched.
     if (T.menu.has('extra_menus')) for (const c of listOf(C.categories)) toPlace.add(c.id);
     for (const [cid, t] of T.categories) if (t.op === 'remove' || t.fields.has('menu_keys') || t.fields.has('archived') || t.fields.has('parent_id')) withKids(cid);
+    // 5.12.161 (Peter, 30 Nov 2026: "other eats is not sold in catering its unticked in multi site
+    // but its still there in catering"). A category the Multi site menu took over from a site (Sandy's
+    // own Other Eats) kept the menus the site had it on, and only a change to its own ticks ever moved
+    // it. A publish (healMenus: the real publish and its preview) now puts every category of the
+    // Multi site menu on exactly the menus it is ticked into, among the ones it manages at the site.
+    // A menu the site has on its own (Sandy's Online, Delivery Apps) is still never touched.
+    if (healMenus) for (const c of listOf(C.categories)) if (c && !c.archived) toPlace.add(c.id);
     for (const cid of toPlace) {
       if (adoptedCategories.some((a) => a.categoryId === cid)) continue;
       if (newCategories.some((n) => n.categoryId === cid)) continue;      // made by this plan, already placed

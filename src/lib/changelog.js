@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.161',
+    date: '30 Nov 2026',
+    items: [
+      'Multi site menu: a category unticked from a menu now comes off that menu at every site on the next publish. A category taken over from a site\'s own one (Other Eats at Sandy) kept the menus it was on at the site, so it stayed on Catering. Each publish now puts every category on exactly the menus it is ticked into. Menus a site has on its own (Online, Delivery Apps) are never touched.',
+    ],
+  },
+  {
     v: '5.12.160',
     date: '30 Nov 2026',
     items: [
