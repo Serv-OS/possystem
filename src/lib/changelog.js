@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.171',
+    date: '30 Nov 2026',
+    items: [
+      'Catering page: a package\'s steps (Add Beverages on the MOZZ Favorites Package) now offer products that are on Catering and off Online. The step asked Online, so it said "Nothing here can be picked right now".',
+    ],
+  },
+  {
     v: '5.12.170',
     date: '30 Nov 2026',
     items: [
