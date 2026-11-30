@@ -60,7 +60,8 @@ test('UK venues never see it: settings, payroll and timesheets are US only', () 
   assert.match(settings, /\{pack\.country === 'US' \? \(\s+<label[^>]*>\s+<input type="checkbox" checked=\{askCashTips\}/);
   assert.match(settings, /\.\.\.\(pack\.country === 'US' \? \{ askCashTips \} : \{\}\),/, 'a UK save never writes the setting');
   const compute = read('supabase/functions/workforce-compute/index.ts');
-  assert.match(compute, /\$\{pack\.country === 'US' \? ', declared_cash_tips' : ''\}/, 'a UK payroll never reads the column');
+  // 5.12.149: the US read also takes the job the timesheet was worked in (role_key, the tip ledger).
+  assert.match(compute, /\$\{pack\.country === 'US' \? ', declared_cash_tips(, role_key)?' : ''\}/, 'a UK payroll never reads the column');
   assert.match(compute, /if \(pack\.country === 'US'\) \(tss \?\? \[\]\)\.forEach/);
   const payroll = read('src/backoffice/sections/workforce/WfPayroll.jsx');
   assert.match(payroll, /const withCashTips = usExport && run\?\.totals\?\.tips_cash_declared != null;/);

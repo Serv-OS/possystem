@@ -133,6 +133,8 @@ class Q {
   }
   order(c, o) { this.ord.push([c, o?.ascending !== false]); return this; }
   limit(n) { this.lim = n; return this; }
+  // 5.12.149: the paged check reads (payroll's tip ledger) use range, as supabase-js does.
+  range(a, b) { this.off = a; this.lim = b - a + 1; return this; }
   maybeSingle() { this.one = 'maybe'; return this; }
   single() { this.one = 'one'; return this; }
   insert(rows) { this.op = 'insert'; this.payload = rows; return this; }
@@ -150,7 +152,7 @@ class Q {
     if (this.op === 'update') { hit.forEach((r) => Object.assign(r, this.payload)); return { data: hit, error: null }; }
     if (this.op === 'delete') { this.db[this.t] = rows.filter((r) => !hit.includes(r)); return { data: hit, error: null }; }
     for (const [c, asc] of [...this.ord].reverse()) hit = [...hit].sort((a, b) => (asc ? 1 : -1) * cmp(a[c], b[c]));
-    if (this.lim != null) hit = hit.slice(0, this.lim);
+    if (this.lim != null) hit = hit.slice(this.off || 0, (this.off || 0) + this.lim);
     hit = hit.map((r) => ({ ...r }));
     if (this.one) return { data: hit[0] ?? null, error: this.one === 'one' && !hit.length ? { message: 'no rows' } : null };
     return { data: hit, error: null };

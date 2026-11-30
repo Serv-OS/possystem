@@ -37,6 +37,8 @@ import { overtimeAcrossSites, overtimeRules } from '../_shared/multiSiteOvertime
 import { headOfficeOn, isHeadOffice, headOfficePay } from '../_shared/headOffice.js';
 // 5.12.57: a US tip pool leaves managers and exempt positions out (FLSA).
 import { tipPoolExclusion } from '../_shared/usTipPool.js';
+// 5.12.149: payroll shared core part 3, the tip ledger (refunds off, cash paid out, by job).
+import { tipLedger, sellerIndex } from '../_shared/tipLedger.js';
 // 5.12.89 (HR feedback, 23 Nov 2026): a holiday balance changed by hand or brought over from another site.
 import { adjustProblem, transferProblem, samePersonRecords, transferNotes, ledgerBalance } from '../_shared/holidayAdjust.js';
 
@@ -626,7 +628,7 @@ Deno.serve(async (req) => {
         admin.from('wf_venue_settings').select('settings, premiums, pay_period_type').eq('location_id', location_id).maybeSingle(),
         // Base pay from APPROVED + already-PAID timesheets (paid rows keep the
         // preview of a closed period faithful to what was actually paid).
-        admin.from('wf_timesheets').select(`id, staff_id, actual_hours, effective_rate, rate_source, paid_break_mins, pay_amount, clock_in, clock_out, status${pack.country === 'US' ? ', declared_cash_tips' : ''}`)
+        admin.from('wf_timesheets').select(`id, staff_id, actual_hours, effective_rate, rate_source, paid_break_mins, pay_amount, clock_in, clock_out, status${pack.country === 'US' ? ', declared_cash_tips, role_key' : ''}`)
           .eq('location_id', location_id).in('status', ['approved', 'paid'])
           .gte('clock_in', fromTs).lte('clock_in', toTs),
         admin.from('wf_tronc_runs').select('id, week_start, status, pool, total_paid')
@@ -801,40 +803,48 @@ Deno.serve(async (req) => {
       }
 
       // Direct tips from closed checks (seller attribution).
+      // 5.12.149: the tip ledger (_shared/tipLedger.js). The tip part of refunds made in the period
+      // comes off the seller's tips (it never did), tips handed over in cash from the drawer
+      // (wf_tip_payouts, SQL 20261225a) come off what payroll still pays, and a US line keeps its
+      // tips by the job the check was sold in. Every read is paged (one read stopped at 1000 rows).
       const directTips: Record<string, number> = {};
       let unattributedTips = 0;
-      if (directShare > 0) {
-        const [{ data: checks }, { data: wfRows }] = await Promise.all([
-          admin.from('closed_checks').select('tip, staff_id, server, status')
-            .eq('location_id', String(location_id))
-            .gte('closed_at', fromTs).lte('closed_at', toTs)
-            .neq('status', 'voided').gt('tip', 0),
-          admin.from('wf_staff').select('id, name, pos_user_id').eq('location_id', location_id),
+      let ledger: any = null;
+      const pagedChecks = async (build: (q: any) => any) => {
+        const out: any[] = [];
+        for (let off = 0; off < 50000; off += 1000) {
+          const { data, error } = await build(admin.from('closed_checks').select('id, tip, total, staff_id, server, status, closed_at, tenders, refunds')).order('closed_at').range(off, off + 999);
+          if (error) throw new Error(`Could not read the checks: ${error.message}`);
+          out.push(...(data ?? []));
+          if (!data || data.length < 1000) break;
+        }
+        return out;
+      };
+      let payouts: any[] = [];
+      try {
+        const { data: pr, error: pErr } = await admin.from('wf_tip_payouts').select('staff_id, amount, paid_on').eq('location_id', location_id).gte('paid_on', from).lte('paid_on', to);
+        if (!pErr) payouts = pr ?? [];
+      } catch { payouts = []; }
+      if (directShare > 0 || payouts.length) {
+        const lookback = new Date(Date.parse(fromTs) - 120 * 86400000).toISOString();
+        const [saleChecks, refundChecks, { data: wfRows }] = await Promise.all([
+          directShare > 0 ? pagedChecks((q) => q.eq('location_id', String(location_id)).gte('closed_at', fromTs).lte('closed_at', toTs).neq('status', 'voided').gt('tip', 0)) : Promise.resolve([]),
+          directShare > 0 ? pagedChecks((q) => q.eq('location_id', String(location_id)).gte('closed_at', lookback).lte('closed_at', toTs).neq('status', 'voided').gt('tip', 0).neq('refunds', '[]')) : Promise.resolve([]),
+          admin.from('wf_staff').select(`id, name, pos_user_id${pack.country === 'US' ? ', role_key' : ''}`).eq('location_id', location_id),
         ]);
-        // O(1) lookups per check: pos-user id, exact full name, and UNIQUE
-        // first name (the till often stores just "Peter"). The old fallback
-        // scanned every staff name per check — O(checks × staff).
-        const byPos: Record<string, string> = {}; const byName: Record<string, string> = {};
-        const byFirst: Record<string, string | false> = {}; // false = ambiguous
-        (wfRows ?? []).forEach((w: any) => {
-          if (w.pos_user_id) byPos[w.pos_user_id] = w.id;
-          const full = String(w.name || '').trim().toLowerCase();
-          if (!full) return;
-          byName[full] = w.id;
-          const first = full.split(/\s+/)[0];
-          byFirst[first] = byFirst[first] === undefined ? w.id : false;
-        });
-        (checks ?? []).forEach((c: any) => {
-          const tip = Number(c.tip) || 0;
-          if (!tip) return;
-          const server = String(c.server || '').trim().toLowerCase();
-          const sid = (c.staff_id && byPos[c.staff_id])
-            || (server && byName[server])
-            || (server && byFirst[server] ? byFirst[server] : null)
-            || null;
-          if (sid) directTips[sid] = (directTips[sid] ?? 0) + tip * directShare;
-          else unattributedTips += tip * directShare;
-        });
+        // The job a check was sold in: the seller's timesheet that covers it, else their job today.
+        const roleNow: Record<string, string | null> = {};
+        (wfRows ?? []).forEach((w: any) => { roleNow[w.id] = w.role_key ?? null; });
+        const roleAt = (sid: string, ms: number) => {
+          if (pack.country !== 'US') return null;
+          const sh = (tss ?? []).find((t: any) => t.staff_id === sid && t.clock_in && Date.parse(t.clock_in) <= ms
+            && ms <= (t.clock_out ? Date.parse(t.clock_out) + 2 * 3600000 : Date.parse(t.clock_in) + 16 * 3600000));
+          return (sh as any)?.role_key ?? roleNow[sid] ?? null;
+        };
+        const windowMs = { fromMs: Date.parse(fromTs), toMs: Date.parse(toTs) + 1 };
+        ledger = tipLedger({ saleRows: saleChecks, refundRows: refundChecks, window: windowMs, sellerOf: sellerIndex(wfRows ?? []), directShare, roleAt, payouts });
+        for (const [sid, l] of Object.entries(ledger.lines) as [string, any][]) if (l.direct) directTips[sid] = l.direct;
+        unattributedTips = ledger.unattributed;
       }
 
       // 5.12.47: US TIP CREDIT TOP UP (federal FLSA, _shared/tipCredit.js). A server paid below the
@@ -953,7 +963,7 @@ Deno.serve(async (req) => {
         });
       }
 
-      const ids = new Set([...Object.keys(base), ...Object.keys(troncTips), ...Object.keys(directTips), ...Object.keys(holiday), ...Object.keys(topUps), ...Object.keys(hoPay)]);
+      const ids = new Set([...Object.keys(base), ...Object.keys(troncTips), ...Object.keys(directTips), ...(ledger ? Object.keys(ledger.lines).filter((k) => ledger.lines[k].paidCash) : []), ...Object.keys(holiday), ...Object.keys(topUps), ...Object.keys(hoPay)]);
       const staff = [...ids].map((id) => {
         const b = base[id] ?? { hours: 0, pay: 0 };
         const tronc = round2(troncTips[id] ?? 0);
@@ -988,6 +998,15 @@ Deno.serve(async (req) => {
         if (topUps[id]) { line.tip_credit_topup = topUps[id].topUp; line.tip_credit_weeks = topUps[id].weeks; line.total = round2(line.total + line.tip_credit_topup); }
         // 5.12.49: declared cash tips are reported with the wages, never added to what the venue pays.
         if (anyCashDeclared) line.tips_cash_declared = cashDeclared[id] ?? 0;
+        // 5.12.149: the tip ledger. Only a line with a refunded tip or a cash payout carries these keys,
+        // and only a US line its tips by job, so every other payroll is exactly as before.
+        const tl = ledger?.lines?.[id];
+        if (tl && (tl.refunded || tl.paidCash || ledger.totals.paidCash || ledger.totals.refunded)) {
+          line.tips_refunded = tl.refunded; line.tips_paid_cash = tl.paidCash;
+          line.tips_on_payroll = round2(Math.max(0, round2(tronc + direct) - tl.paidCash));
+          if (tl.overPaid) line.tips_paid_over = tl.overPaid;
+        }
+        if (tl && pack.country === 'US' && Object.keys(tl.byRole || {}).length) line.tips_by_role = tl.byRole;
         // 5.12.56: a head office person's salary for the period (only lines that have one carry the keys).
         if (hoPay[id]) {
           line.head_office = true; line.salary = hoPay[id].pay; line.salary_basis = hoPay[id].basis;
@@ -1008,12 +1027,19 @@ Deno.serve(async (req) => {
       if (caVenue) totals.meal_premium = round2(staff.reduce((a, s: any) => a + (s.meal_premium || 0), 0));
       if (Object.keys(topUps).length) totals.tip_credit_topup = round2(staff.reduce((a, s: any) => a + (s.tip_credit_topup || 0), 0));
       if (anyCashDeclared) totals.tips_cash_declared = round2(staff.reduce((a, s: any) => a + (s.tips_cash_declared || 0), 0));
+      if (ledger && (ledger.totals.paidCash || ledger.totals.refunded)) {
+        totals.tips_refunded = round2(staff.reduce((a, s: any) => a + (s.tips_refunded || 0), 0));
+        totals.tips_paid_cash = round2(staff.reduce((a, s: any) => a + (s.tips_paid_cash || 0), 0));
+        totals.tips_on_payroll = round2(staff.reduce((a, s: any) => a + (s.tips_on_payroll ?? s.tips ?? 0), 0));
+      }
       // 5.12.56: head office salaries, its own total (in total, which is what the site pays out; never labour).
       if (Object.keys(hoPay).length) totals.head_office_salary = round2(staff.reduce((a, s: any) => a + (s.salary || 0), 0));
       const payload = {
         ok: true, from, to, staff, totals,
         policy: { tipMode, directPct: Math.round(directShare * 100), allocator, troncmasterName: policy.troncmasterName ?? null },
         unattributedTips: round2(unattributedTips),
+        // 5.12.149: tips handed over in cash beyond what the person was owed (the ledger's flags).
+        ...(ledger?.flags?.length ? { tipFlags: ledger.flags } : {}),
         pendingTimesheets: pendingCount,
         closedRun: existingRun ? { id: existingRun.id, created_at: existingRun.created_at } : null,
         region: { country: pack.country, currency: cur, overtimeWeeklyHours: pack.overtimeWeeklyHours, payrollExport: pack.payrollExport },
