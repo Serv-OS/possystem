@@ -1,16 +1,16 @@
 // src/lib/msm/msmManaged.js
 //
-// MULTI SITE MENU (17 Oct 2026, v5.11.75): which venue products AND option groups the group menu
+// MULTI SITE MENU (17 Oct 2026, v5.11.75): which venue products AND option groups the Multi site menu
 // manages at the venue this Back Office tab is on (public.msm_managed_items and, from round 2,
 // public.msm_managed_groups; design 1.8 and 1.10). Empty until it is read, and empty for every
 // company that is not switched on, so nothing changes for them.
 //
 // Readers:
 //   * the sharing engine (store scheduleScopedPropagation and scheduleGroupPropagation) never fans
-//     a venue's edit of a managed product or group out to the other sites: the group menu owns
+//     a venue's edit of a managed product or group out to the other sites: the Multi site menu owns
 //     those values there;
 //   * the store's sub item rename cascade never renames options inside a managed group;
-//   * Menu Manager says how many of this venue's products the group menu manages (and, builder 3,
+//   * Menu Manager says how many of this venue's products the Multi site menu manages (and, builder 3,
 //     locks the fields head office owns).
 //
 // THE TARGET SIDE GATE (round 2, design review blocker 1)
@@ -108,7 +108,7 @@ export function setManagedRetryMsForTest(ms) { managedRetryMs = Number(ms) || 0;
 
 
 /**
- * Which groups and products the group menu manages at these venues, read afresh.
+ * Which groups and products the Multi site menu manages at these venues, read afresh.
  *   client       the Ops Supabase client
  *   locationIds  the venues the sharing engine is about to write at
  * Returns { ok, notInstalled, on, groups: Map(loc -> Set(venue group ids)), items: Map(loc -> Set),
@@ -148,7 +148,7 @@ export function gateFor(read, locationId) {
   if (!read) return none;
   if (!read.ok) {
     if (read.notInstalled || knownOn === false) return none;      // before 20261017c, or a company that is off
-    return { ...none, blocked: true, words: 'could not check which products the group menu manages there, so nothing was copied. Try again in a minute.' };
+    return { ...none, blocked: true, words: 'could not check which products the Multi site menu manages there, so nothing was copied. Try again in a minute.' };
   }
   return { blocked: false, words: '', groups: read.groups.get(String(locationId)) || new Set(), items: read.items.get(String(locationId)) || new Set() };
 }

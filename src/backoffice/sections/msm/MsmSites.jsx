@@ -7,19 +7,19 @@
 //     last publish (msmDiff.siteDrift, kept values respected), with "Keep the venue's" (stages the
 //     venue's values into the draft as that site's own) for the ones ticked. Products a site has
 //     of its own are counted, never touched.
-//   * Add a site (design 4e): a venue of the company not in the group menu yet, every product at the
+//   * Add a site (design 4e): a venue of the company not in the Multi site menu yet, every product at the
 //     group price or copied from a chosen site, in a new draft that opens in Publish for the preview.
 //
 // ROUND 2, builder 3 (design 3.1, 3.3 and 2 items 20 and 22):
 //   * "Find changes made at sites": each line in words with the site's name, and per line
 //     [Keep Leeds's] or [Put the group's back on next publish] (lib/msm/msmDriftView.js).
-//   * A site's own products (not in the group menu): "Leeds has 17 products of its own [Look at
-//     them]". Each says what it looks like in the group menu; [Link to Latte] or [Bring in as a new
+//   * A site's own products (not in the Multi site menu): "Leeds has 17 products of its own [Look at
+//     them]". Each says what it looks like in the Multi site menu; [Link to Latte] or [Bring in as a new
 //     product] goes into the draft, worked out so that publishing writes NOTHING at the site
 //     (lib/msm/msmBringIn.js). Its option groups come in with it.
 //   * A site's own option groups (2 Nov 2026, v5.12.29): "Provo has 2 option groups of its own
 //     [Look at the option groups]". A group a site built by hand only came in riding on a product;
-//     now each says what it looks like in the group menu; [Link to Which syrup] or [Bring in as a
+//     now each says what it looks like in the Multi site menu; [Link to Which syrup] or [Bring in as a
 //     new group] goes into the draft by the same rules, writing NOTHING at the site. Head office then
 //     puts it on products with Add to products on the group, and publishes.
 //   * Sub items (2 Nov 2026, v5.12.31): "Provo: 23 options in 3 groups point at sub items the group
@@ -71,7 +71,7 @@ export default function MsmSites({ api, client, menu, live, eff, sites, rows, ca
     setCheck({ at: Date.now(), raw, failed: r.failed });
     setChecking(false);
   };
-  // Worked out from the rows read and the group menu as it is now (with the draft), so a line the
+  // Worked out from the rows read and the Multi site menu as it is now (with the draft), so a line the
   // draft already keeps, or a product already brought in, drops out at once.
   const derived = useMemo(() => {
     const drift = {}, own = {}, groups = {}, subs = {};
@@ -94,7 +94,7 @@ export default function MsmSites({ api, client, menu, live, eff, sites, rows, ca
     const r = await api.retrySite(card.failed.versionId, card.id);
     setBusy('');
     if (!r.ok) { setNote({ tone: 'bad', text: r.words }); return; }
-    setNote({ tone: 'good', text: `${card.name} is being tried again, with the group menu as it is now.` });
+    setNote({ tone: 'good', text: `${card.name} is being tried again, with the Multi site menu as it is now.` });
     await history.refresh();
   };
 
@@ -182,7 +182,7 @@ export default function MsmSites({ api, client, menu, live, eff, sites, rows, ca
 }
 
 // What a site changed by hand since the last publish: per line, keep the site's value or put the
-// group menu's back on the next publish (design 3.3, item 20).
+// Multi site menu's back on the next publish (design 3.3, item 20).
 function DriftReview({ site, lines, central, names, editable, stage, onClose }) {
   const [busy, setBusy] = useState('');
   const [done, setDone] = useState(() => new Set());
@@ -203,7 +203,7 @@ function DriftReview({ site, lines, central, names, editable, stage, onClose }) 
   const newId = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : null);
   return (
     <Sheet title={`Changes made at ${name}`} width={640} onClose={onClose}
-      sub={`Changed by hand at ${name} since the last publish. Keep ${name}'s value, or put the group menu's back on the next publish. A line you leave is overwritten only when a later publish changes that same thing.`}
+      sub={`Changed by hand at ${name} since the last publish. Keep ${name}'s value, or put the Multi site menu's back on the next publish. A line you leave is overwritten only when a later publish changes that same thing.`}
       footer={(
         <>
           <div style={{ flex: 1 }} />
@@ -221,13 +221,13 @@ function DriftReview({ site, lines, central, names, editable, stage, onClose }) 
             {editable && !settled && (l.kind === 'unknown_option'
               ? (
                 <>
-                  <Btn small kind="soft" disabled={!!busy || !newId()} onClick={() => act(key, bringInOption(central, site.id, l, newId()), `${l.entry?.name || 'The option'} is in the group menu now, on at ${name} with its own id, off at the other sites.`)}>Bring it into the group</Btn>
+                  <Btn small kind="soft" disabled={!!busy || !newId()} onClick={() => act(key, bringInOption(central, site.id, l, newId()), `${l.entry?.name || 'The option'} is in the Multi site menu now, on at ${name} with its own id, off at the other sites.`)}>Bring it into the group</Btn>
                   <Btn small kind="link" onClick={() => setDone((d) => new Set([...d, key]))}>Leave it as {name}'s own</Btn>
                 </>
               ) : (
                 <>
                   <Btn small kind="soft" disabled={!!busy} onClick={() => act(key, keepChanges(central, site.id, l), `${name} keeps its own value. It is in the draft.`)}>Keep {name}'s</Btn>
-                  <Btn small kind="link" disabled={!!busy} onClick={() => act(key, putBackChanges(central, site.id, l), `The group menu's value goes back at ${name} on the next publish.`)}>Put the group's back</Btn>
+                  <Btn small kind="link" disabled={!!busy} onClick={() => act(key, putBackChanges(central, site.id, l), `The Multi site menu's value goes back at ${name} on the next publish.`)}>Put the group's back</Btn>
                 </>
               ))}
           </div>
@@ -237,7 +237,7 @@ function DriftReview({ site, lines, central, names, editable, stage, onClose }) 
   );
 }
 
-// A site's own products (design 3.1): what each looks like in the group menu, and the two ways in.
+// A site's own products (design 3.1): what each looks like in the Multi site menu, and the two ways in.
 function BringIn({ site, own, raw, central, editable, stage, onClose }) {
   const [pick, setPick] = useState(null);         // { id, linkTo, result }
   const [busy, setBusy] = useState(false);
@@ -263,7 +263,7 @@ function BringIn({ site, own, raw, central, editable, stage, onClose }) {
       sub={`${ownCountWords(own.length, name)} Bring them in so one price change reaches every site. Bringing a product in changes nothing at ${name}: anything ${name} does differently stays ${name}'s own.`}
       footer={<><div style={{ flex: 1 }} /><Btn onClick={onClose}>Done</Btn></>}>
       {own.length > 8 && <input aria-label="Find a product" style={{ ...ui.input, marginBottom: 10 }} placeholder="Find a product" value={filter} onChange={(e) => setFilter(e.target.value)} />}
-      {!own.length && <Notice tone="good">Every product {name} sells is in the group menu.</Notice>}
+      {!own.length && <Notice tone="good">Every product {name} sells is in the Multi site menu.</Notice>}
       {list.map((o) => {
         const open = pick?.id === o.id;
         return (
@@ -272,7 +272,7 @@ function BringIn({ site, own, raw, central, editable, stage, onClose }) {
               <div style={{ flex: '1 1 220px', minWidth: 0 }}>
                 <div style={{ fontSize: 13.5, fontWeight: 700 }}>{o.name}{o.sizes.length ? <span style={{ ...ui.sub, fontWeight: 500 }}> · {o.sizes.length} variant{o.sizes.length === 1 ? '' : 's'}</span> : null}</div>
                 <div style={ui.sub}>
-                  {o.match ? `Looks like ${o.match.name} in the group menu${o.match.how === 'family' ? ' (already shared between sites)' : ' (same name)'}` : 'Not in the group menu'}
+                  {o.match ? `Looks like ${o.match.name} in the Multi site menu${o.match.how === 'family' ? ' (already shared between sites)' : ' (same name)'}` : 'Not in the Multi site menu'}
                   {o.groups.length ? ` · option groups: ${o.groups.join(', ')}` : ''}
                 </div>
               </div>
@@ -310,7 +310,7 @@ function BringIn({ site, own, raw, central, editable, stage, onClose }) {
   );
 }
 
-// A site's own option groups (2 Nov 2026): what each looks like in the group menu, and the two ways
+// A site's own option groups (2 Nov 2026): what each looks like in the Multi site menu, and the two ways
 // in. Pressing one works the changes out at once (proved to write nothing at the site) and shows them
 // in words before Add to draft.
 function BringInGroups({ site, own, raw, central, editable, stage, onClose }) {
@@ -335,7 +335,7 @@ function BringInGroups({ site, own, raw, central, editable, stage, onClose }) {
     <Sheet title={`${name}'s own option groups`} width={680} onClose={onClose}
       sub={`${ownGroupCountWords(own.length, name)} Bring a group in so head office can put it on products at every site. Bringing it in changes nothing at ${name}: anything ${name} does differently stays ${name}'s own.`}
       footer={<><div style={{ flex: 1 }} /><Btn onClick={onClose}>Done</Btn></>}>
-      {!own.length && <Notice tone="good">Every option group {name} asks is in the group menu.</Notice>}
+      {!own.length && <Notice tone="good">Every option group {name} asks is in the Multi site menu.</Notice>}
       {own.map((o) => {
         const open = pick?.id === o.id;
         return (
@@ -344,7 +344,7 @@ function BringInGroups({ site, own, raw, central, editable, stage, onClose }) {
               <div style={{ flex: '1 1 220px', minWidth: 0 }}>
                 <div style={{ fontSize: 13.5, fontWeight: 700 }}>{o.name}<span style={{ ...ui.sub, fontWeight: 500 }}> · {o.options} option{o.options === 1 ? '' : 's'}</span></div>
                 <div style={ui.sub}>
-                  {o.match ? `Looks like ${o.match.name} in the group menu${o.match.how === 'family' ? ' (already shared between sites)' : ' (same name)'}` : 'Not in the group menu'}
+                  {o.match ? `Looks like ${o.match.name} in the Multi site menu${o.match.how === 'family' ? ' (already shared between sites)' : ' (same name)'}` : 'Not in the Multi site menu'}
                   {o.usedBy.length ? ` · asked by ${o.usedBy.slice(0, 3).join(', ')}${o.usedBy.length > 3 ? ` and ${o.usedBy.length - 3} more` : ''}` : ''}
                   {o.thenAskOf.length ? ` · asked next by ${o.thenAskOf.join(', ')}` : ''}
                 </div>
@@ -401,7 +401,7 @@ function Proposal({ result, busy, onAdd, onCancel }) {
   );
 }
 
-// Bring the sub items in (5.12.31): the options at a site that point at sub items the group menu
+// Bring the sub items in (5.12.31): the options at a site that point at sub items the Multi site menu
 // does not manage, and the repair in words before Add to draft.
 function RepairSubItems({ site, list, raw, central, editable, stage, onClose }) {
   const [busy, setBusy] = useState(false);
@@ -420,8 +420,8 @@ function RepairSubItems({ site, list, raw, central, editable, stage, onClose }) 
     if (r?.ok) onClose();
   };
   return (
-    <Sheet title={`Sub items at ${name} the group menu does not manage`} width={680} onClose={onClose}
-      sub={`${subItemCountWords(list, name)} Each becomes a group menu product with the id it has at ${name}, and the option points at it, so head office can use it in other groups and send it to other sites. Nothing changes at ${name}.`}
+    <Sheet title={`Sub items at ${name} the Multi site menu does not manage`} width={680} onClose={onClose}
+      sub={`${subItemCountWords(list, name)} Each becomes a Multi site menu product with the id it has at ${name}, and the option points at it, so head office can use it in other groups and send it to other sites. Nothing changes at ${name}.`}
       footer={(
         <>
           <div style={{ flex: 1 }} />
@@ -429,7 +429,7 @@ function RepairSubItems({ site, list, raw, central, editable, stage, onClose }) 
           {editable && <Btn kind="primary" disabled={busy || !result?.ok} onClick={add} data-testid="msm-repair-sub-items">{busy ? 'Adding…' : 'Add to draft'}</Btn>}
         </>
       )}>
-      {!list.length && <Notice tone="good">Every sub item {name}'s options use is in the group menu.</Notice>}
+      {!list.length && <Notice tone="good">Every sub item {name}'s options use is in the Multi site menu.</Notice>}
       {byGroup.map((g) => (
         <div key={g.name} style={{ padding: '8px 0', borderBottom: '1px solid var(--bdr)' }}>
           <div style={{ fontSize: 13.5, fontWeight: 700 }}>{g.name}</div>
@@ -445,7 +445,7 @@ function RepairSubItems({ site, list, raw, central, editable, stage, onClose }) 
   );
 }
 
-// Sync from sites (5.12.31): one list across every site of what it sells that the group menu does
+// Sync from sites (5.12.31): one list across every site of what it sells that the Multi site menu does
 // not, read just now. Each line has its Bring in; each site has Bring in all. The same pure functions
 // as the cards, so a line drops out as soon as it is in the draft.
 function SyncSheet({ sites, check, checking, derived, central, editable, stage, orgId, onClose }) {
@@ -464,8 +464,8 @@ function SyncSheet({ sites, check, checking, derived, central, editable, stage, 
   const total = read.reduce((n, s) => n + (derived.own[s.id] || []).length + (derived.groups[s.id] || []).length + ((derived.subs[s.id] || []).length ? 1 : 0), 0);
   return (
     <Sheet title="Sync from sites" width={760} onClose={onClose}
-      sub="Everything the sites sell that the group menu does not, read just now: products and option groups a site built itself, and sub items its options use. Bringing anything in changes nothing at the site; after that, one change in the group menu reaches it."
-      footer={<><div style={{ flex: 1, ...ui.sub }}>{checking ? 'Reading every site…' : total ? `${total} thing${total === 1 ? '' : 's'} to bring in.` : read.length ? 'Everything the sites sell is in the group menu.' : ''}</div><Btn onClick={onClose}>Done</Btn></>}>
+      sub="Everything the sites sell that the Multi site menu does not, read just now: products and option groups a site built itself, and sub items its options use. Bringing anything in changes nothing at the site; after that, one change in the Multi site menu reaches it."
+      footer={<><div style={{ flex: 1, ...ui.sub }}>{checking ? 'Reading every site…' : total ? `${total} thing${total === 1 ? '' : 's'} to bring in.` : read.length ? 'Everything the sites sell is in the Multi site menu.' : ''}</div><Btn onClick={onClose}>Done</Btn></>}>
       {check?.failed?.length > 0 && <Notice tone="bad">Could not read {check.failed.map((l) => sites.find((s) => s.id === l)?.name || 'one site').join(', ')}.</Notice>}
       {checking && <div style={ui.sub}>Reading every site…</div>}
       {read.map((s) => {
@@ -479,13 +479,13 @@ function SyncSheet({ sites, check, checking, derived, central, editable, stage, 
               {editable && !nothing && <Btn small kind="primary" onClick={() => propose(`all|${s.id}`, bringInAllChanges(central, s.id, raw, { siteName: s.name, orgId }))}>Bring in all for {s.name}</Btn>}
             </div>
             {box(`all|${s.id}`)}
-            {nothing && <div style={{ ...ui.sub, marginTop: 4 }}>Everything {s.name} sells is in the group menu.</div>}
+            {nothing && <div style={{ ...ui.sub, marginTop: 4 }}>Everything {s.name} sells is in the Multi site menu.</div>}
             {own.map((o) => (
               <div key={`p|${o.id}`} style={{ marginTop: 8 }}>
                 <div style={{ ...ui.row, flexWrap: 'wrap', alignItems: 'center' }}>
                   <div style={{ flex: '1 1 220px', minWidth: 0 }}>
                     <div style={{ fontSize: 13.5, fontWeight: 700 }}>{o.name}<span style={{ ...ui.sub, fontWeight: 500 }}> · product{o.sizes.length ? `, ${o.sizes.length} variant${o.sizes.length === 1 ? '' : 's'}` : ''}</span></div>
-                    <div style={ui.sub}>{o.match ? `Looks like ${o.match.name} in the group menu${o.match.how === 'family' ? ' (already shared between sites)' : ' (same name)'}` : 'Not in the group menu'}{o.groups.length ? ` · option groups: ${o.groups.join(', ')}` : ''}</div>
+                    <div style={ui.sub}>{o.match ? `Looks like ${o.match.name} in the Multi site menu${o.match.how === 'family' ? ' (already shared between sites)' : ' (same name)'}` : 'Not in the Multi site menu'}{o.groups.length ? ` · option groups: ${o.groups.join(', ')}` : ''}</div>
                   </div>
                   {editable && (
                     <>
@@ -502,7 +502,7 @@ function SyncSheet({ sites, check, checking, derived, central, editable, stage, 
                 <div style={{ ...ui.row, flexWrap: 'wrap', alignItems: 'center' }}>
                   <div style={{ flex: '1 1 220px', minWidth: 0 }}>
                     <div style={{ fontSize: 13.5, fontWeight: 700 }}>{g.name}<span style={{ ...ui.sub, fontWeight: 500 }}> · option group, {g.options} option{g.options === 1 ? '' : 's'}</span></div>
-                    <div style={ui.sub}>{g.match ? `Looks like ${g.match.name} in the group menu${g.match.how === 'family' ? ' (already shared between sites)' : ' (same name)'}` : 'Not in the group menu'}{g.usedBy.length ? ` · asked by ${g.usedBy.slice(0, 3).join(', ')}${g.usedBy.length > 3 ? ` and ${g.usedBy.length - 3} more` : ''}` : ''}</div>
+                    <div style={ui.sub}>{g.match ? `Looks like ${g.match.name} in the Multi site menu${g.match.how === 'family' ? ' (already shared between sites)' : ' (same name)'}` : 'Not in the Multi site menu'}{g.usedBy.length ? ` · asked by ${g.usedBy.slice(0, 3).join(', ')}${g.usedBy.length > 3 ? ` and ${g.usedBy.length - 3} more` : ''}` : ''}</div>
                   </div>
                   {editable && (
                     <>
@@ -533,7 +533,7 @@ function SyncSheet({ sites, check, checking, derived, central, editable, stage, 
   );
 }
 
-// A new id for a group menu row (Bring in makes groups and options it needs).
+// A new id for a Multi site menu row (Bring in makes groups and options it needs).
 const newUuid = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID()
   : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16)));
 
@@ -635,7 +635,7 @@ function AddSite({ api, client, menu, live, sites, setNote, onClose, onStaged })
   };
 
   return (
-    <Modal title="Add a site" sub="A new site gets the whole group menu in minutes. Nothing reaches it until you publish." width={640} onClose={onClose}
+    <Modal title="Add a site" sub="A new site gets the whole Multi site menu in minutes. Nothing reaches it until you publish." width={640} onClose={onClose}
       footer={(
         <>
           <div style={{ flex: 1, ...ui.sub }}>{joining ? (join?.ok ? `${join.linked.length} product${join.linked.length === 1 ? '' : 's'} join as they are.` : working ? `Checking ${joinRun.done} of ${joinRun.total || '…'} products…` : '') : plan?.count ? `${plan.words}.` : ''}</div>
@@ -650,14 +650,14 @@ function AddSite({ api, client, menu, live, sites, setNote, onClose, onStaged })
       {words && <Notice tone="bad">{words}</Notice>}
       {joining && (
         <div style={{ marginBottom: 12, display: 'grid', gap: 8 }}>
-          <Notice tone="info">{site?.name || 'This site'} already sells {Math.max(owned.length, joinable.length)} of the group menu's products as its own copies (like {(joinable.length ? joinable.map((o) => o.name) : owned.map((i) => i.menu_name || i.name)).slice(0, 2).join(' and ')}). It joins with them as they are, so nothing it sells today changes. Check what joining changes first: it takes a few seconds.</Notice>
+          <Notice tone="info">{site?.name || 'This site'} already sells {Math.max(owned.length, joinable.length)} of the Multi site menu's products as its own copies (like {(joinable.length ? joinable.map((o) => o.name) : owned.map((i) => i.menu_name || i.name)).slice(0, 2).join(' and ')}). It joins with them as they are, so nothing it sells today changes. Check what joining changes first: it takes a few seconds.</Notice>
           {join && (join.ok
             ? <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, lineHeight: 1.5 }}>{join.words.map((w) => <li key={w}>{w}</li>)}</ul>
             : <Notice tone="bad">{join.problems[0]}</Notice>)}
         </div>
       )}
       {company === null && <div style={ui.sub}>Reading the company's sites…</div>}
-      {company && !company.length && <Notice>Every site of the company is already in the group menu.</Notice>}
+      {company && !company.length && <Notice>Every site of the company is already in the Multi site menu.</Notice>}
       {company && company.length > 0 && (
         <>
           <Field label="Site">

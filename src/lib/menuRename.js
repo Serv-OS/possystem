@@ -12,11 +12,11 @@
 //     its ID (menu_id, online_menu_id, menu_ids, pricing.menus[menuId]). None looks it up by name.
 //   * The Multi site menu links a site's menu by ID too (msm_menu_sites.venue_menu_id, the extra
 //     menus' sites map, or the fixed id publish made: _shared/msmMenus.js extraMenuAt). The NAME is
-//     only read when head office ADDS a menu to the group menu (matchSiteMenus, foundSiteMenus),
+//     only read when head office ADDS a menu to the Multi site menu (matchSiteMenus, foundSiteMenus),
 //     and a menu already linked is skipped there by its id. So a rename never unlinks a menu and
 //     publish never makes a second one because of it (menuRename.test.js pins both).
 //   * One thing head office can still do: with "use this name at every site" on, a publish that
-//     changes the group menu's name writes that name on the site's main menu (msmPlan step 2).
+//     changes the Multi site menu's name writes that name on the site's main menu (msmPlan step 2).
 //   * Sharing a product with a timed menu price to another site finds that site's menu by NAME
 //     (db.js _peerIdMaps menuIdFor). A menu with no same named menu there is reported, never guessed.
 //

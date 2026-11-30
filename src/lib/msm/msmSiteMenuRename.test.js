@@ -1,7 +1,7 @@
 // src/lib/msm/msmSiteMenuRename.test.js
 //
 // 5.12.121. A site can now rename its own menu in Menu manager (lib/menuRename.js). The Multi site
-// menu reads a site's menu NAME in one place only: when head office adds a menu to the group menu
+// menu reads a site's menu NAME in one place only: when head office adds a menu to the Multi site menu
 // (matchSiteMenus, foundSiteMenus). After that the link is the menu's ID (msm_menu_sites
 // .venue_menu_id for the main menu, the extra menu's sites map, or the fixed id publish made).
 // These pin what that means for a rename at the site:
@@ -26,7 +26,7 @@ function setup() {
   const v = groupVenues();
   const sites = groupSites(v);
   const { central } = buildCentral(proposeImport(sites, { idGen: idGen() }), sites, {}, { idGen: idGen('g') });
-  central.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Group menu', description: '', use_name_everywhere: false, refreshed_at: '2026-10-17', extra_menus: [] };
+  central.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Multi site menu', description: '', use_name_everywhere: false, refreshed_at: '2026-10-17', extra_menus: [] };
   const cat = central.categories.find((c) => !c.archived && !c.parent_id && [A, B].every((loc) => central.catSites.some((s) => s.category_id === c.id && s.location_id === loc)));
   const vCat = (loc) => central.catSites.find((s) => s.category_id === cat.id && s.location_id === loc)?.venue_category_id;
   const mainOf = (loc) => central.sites.find((s) => s.location_id === loc).venue_menu_id;
@@ -38,7 +38,7 @@ const menuChange = (central, list) => ({ target: 'menu', entity_id: central.menu
 const keysChange = (cat, keys) => ({ target: 'category', entity_id: cat.id, location_id: null, op: 'update', after: { menu_keys: keys }, before: { menu_keys: null } });
 const menuWrites = (p) => p.lines.filter((l) => l.table === 'menus' && l.column !== 'is_default');
 
-test('a site renames the menu a group menu was matched to: still linked, no second menu, the new name stays', () => {
+test('a site renames the menu a Multi site menu was matched to: still linked, no second menu, the new name stays', () => {
   const { v, central, cat, vCat, plan } = setup();
   // Head office added "Catering" while A's own menu was called Catering. Since then A renamed it.
   v[A].menus.push({ id: 'menu-a-cater', location_id: A, name: 'Events and parties', is_default: false, is_active: true, sort_order: 4 });
@@ -66,14 +66,14 @@ test('a site renames the menu publish MADE for the group, or its main menu: both
   assert.equal(checkSite(b).ok, true, JSON.stringify(checkSite(b)));
 });
 
-test('"use this name at every site": only a publish that changes the group menu\'s name writes it on the main menu', () => {
+test('"use this name at every site": only a publish that changes the Multi site menu\'s name writes it on the main menu', () => {
   const { v, central, cat, mainOf, plan } = setup();
   central.menu.use_name_everywhere = true;
   v[A].menus.find((m) => m.id === mainOf(A)).name = 'Sandy in store';
   // A publish of something else leaves the site's own name.
   assert.deepEqual(menuWrites(plan([keysChange(cat, ['main'])], A)), []);
-  // Head office renames the group menu: that publish does write its name at the site.
-  const rename = { target: 'menu', entity_id: central.menu.id, location_id: null, op: 'update', after: { name: 'Mozz menu' }, before: { name: 'Group menu' } };
+  // Head office renames the Multi site menu: that publish does write its name at the site.
+  const rename = { target: 'menu', entity_id: central.menu.id, location_id: null, op: 'update', after: { name: 'Mozz menu' }, before: { name: 'Multi site menu' } };
   assert.deepEqual(menuWrites(plan([rename], A)).map((l) => [l.id, l.column, l.before, l.after]), [[mainOf(A), 'name', 'Sandy in store', 'Mozz menu']]);
 });
 

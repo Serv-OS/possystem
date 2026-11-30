@@ -1,4 +1,4 @@
-// Multi site menu round 2, design 3.1: bring a site's own products into the group menu
+// Multi site menu round 2, design 3.1: bring a site's own products into the Multi site menu
 // (src/lib/msm/msmBringIn.js). The rule: bringing in writes NOTHING at the site, proved with the
 // real planner with everything brought in touched, and with the draft's own changes.
 import { test } from 'node:test';
@@ -16,7 +16,7 @@ function setup() {
   const sites = groupSites(v);
   const built = buildCentral(proposeImport(sites, { idGen: idGen() }), sites, {}, { idGen: idGen('g') });
   const central = built.central;
-  central.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Group menu', description: '', use_name_everywhere: false, refreshed_at: '2026-10-17' };
+  central.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Multi site menu', description: '', use_name_everywhere: false, refreshed_at: '2026-10-17' };
   return { v, central, P: (n) => central.products.find((p) => p.name === n), G: (n) => central.groups.find((g) => g.name === n) };
 }
 const writesAt = (central, changes, loc, venue, everything = true) => {
@@ -32,7 +32,7 @@ test('the site\'s own products are listed with what they look like; managed ones
   assert.ok(!ids.includes(S('m-latte', B)), 'managed');
   assert.ok(!ids.includes(S('m-latte-l', B)), 'a size comes with its product');
   assert.ok(!ids.includes(S('m-oat', B)), 'an option only sub item is never listed alone');
-  assert.match(ownCountWords(2, 'Leeds'), /^Leeds has 2 products of its own, not in the group menu\.$/);
+  assert.match(ownCountWords(2, 'Leeds'), /^Leeds has 2 products of its own, not in the Multi site menu\.$/);
 });
 
 test('bring in as a new product: a product on at that site only, and publishing writes NOTHING there', () => {
@@ -44,7 +44,7 @@ test('bring in as a new product: a product on at that site only, and publishing 
   raw.items.push({ ...raw.items.find((i) => i.id === S('m-mocha', B)), id: 'own-special', name: 'Spiced latte', menu_name: 'Spiced latte', receipt_name: 'Spiced latte', kitchen_name: 'SPICED', pricing: { base: 3.65, takeaway: 3.5 }, master_id: null, assigned_modifier_groups: [{ groupId: S('mgd-milk', B) }, { groupId: 'mgd-syrup-b' }], allergens: ['milk'] });
   const own = ownProducts(central, B, raw).find((o) => o.id === 'own-special');
   assert.ok(own, 'listed');
-  assert.equal(own.match, null, 'nothing like it in the group menu');
+  assert.equal(own.match, null, 'nothing like it in the Multi site menu');
   assert.deepEqual(own.groups.sort(), ['Milk', 'Which syrup']);
 
   const r = bringInChanges(central, B, raw, 'own-special', { idGen: idGen('b'), siteName: 'Site B' });
@@ -58,7 +58,7 @@ test('bring in as a new product: a product on at that site only, and publishing 
   const ps = r.changes.filter((c) => c.target === 'product_site');
   assert.deepEqual(ps.map((c) => c.location_id), [B], 'on at site B only: no rows elsewhere, nothing written elsewhere');
   assert.equal(ps[0].after.venue_item_id, 'own-special', 'the EXISTING venue item id');
-  // Milk is managed at B already: used as it is. Which syrup is linked to the group menu's.
+  // Milk is managed at B already: used as it is. Which syrup is linked to the Multi site menu's.
   assert.ok(prod.after.modifier_groups.some((g) => g.groupId === G('Milk').id));
   assert.ok(prod.after.modifier_groups.some((g) => g.groupId === G('Which syrup').id));
   const gs = r.changes.find((c) => c.target === 'modifier_group_site');
@@ -106,14 +106,14 @@ test('link to an existing product: it becomes that site\'s copy, its own values 
 
 test('refused in words: a product already managed, a product to link that is already at the site, a missing row', () => {
   const { v, central, P } = setup();
-  assert.match(bringInChanges(central, B, v[B], S('m-latte', B)).problems[0], /already in the group menu/);
+  assert.match(bringInChanges(central, B, v[B], S('m-latte', B)).problems[0], /already in the Multi site menu/);
   assert.match(bringInChanges(central, B, v[B], 'l-old-b', { linkTo: P('Latte').id }).problems[0], /already at Site B|already at this site/);
   assert.match(bringInChanges(central, B, v[B], 'nope').problems[0], /no longer at the site/);
 });
 
 // ── Bring in this group (2 Nov 2026): one of a site's own option groups, by the same rules ──────
 
-// Site B builds a "Which syrup" group of its own (the group menu has one at A only), asked by a
+// Site B builds a "Which syrup" group of its own (the Multi site menu has one at A only), asked by a
 // product of its own, with its own "up to" and its own prices; Hazelnut is a sub item of B's own.
 function ownSyrupAtB(v, central) {
   const raw = v[B];
@@ -134,11 +134,11 @@ test('a site\'s own option groups are listed with what they look like; managed g
   assert.deepEqual(own[0].usedBy, ['Spiced latte']);
   assert.deepEqual(own[0].thenAskOf, []);
   assert.deepEqual(own[0].match, { groupId: syrup.id, name: 'Which syrup', how: 'name' });
-  assert.equal(ownGroupCountWords(1, 'Leeds'), 'Leeds has 1 option group of its own, not in the group menu.');
-  assert.equal(ownGroupCountWords(0, 'Leeds'), 'Every option group Leeds asks is in the group menu.');
+  assert.equal(ownGroupCountWords(1, 'Leeds'), 'Leeds has 1 option group of its own, not in the Multi site menu.');
+  assert.equal(ownGroupCountWords(0, 'Leeds'), 'Every option group Leeds asks is in the Multi site menu.');
 });
 
-test('link a site\'s own group to the group menu\'s: options matched by name, its own prices, rule and sub item kept, NOTHING written at the site', () => {
+test('link a site\'s own group to the Multi site menu\'s: options matched by name, its own prices, rule and sub item kept, NOTHING written at the site', () => {
   const { v, central } = setup();
   const { raw, syrup } = ownSyrupAtB(v, central);
   const r = bringInGroupChanges(central, B, raw, 'mgd-syrup-b', { linkTo: syrup.id, idGen: idGen('g'), siteName: 'Site B' });
@@ -158,25 +158,25 @@ test('link a site\'s own group to the group menu\'s: options matched by name, it
   const car = central.options.find((o) => o.name === 'Caramel');
   assert.equal(os.find((c) => c.entity_id === car.id).after.active, false, 'Caramel is not offered at B: off there');
   const haz = r.changes.find((c) => c.target === 'modifier_option' && c.after.name === 'Hazelnut');
-  assert.ok(haz, 'Hazelnut is new in the group menu');
+  assert.ok(haz, 'Hazelnut is new in the Multi site menu');
   // 5.12.31: its sub item comes in too, as a managed product with B's EXISTING venue item id.
   const hazSub = r.changes.find((c) => c.target === 'product' && c.after.name === 'Hazelnut shot');
-  assert.ok(hazSub, 'the sub item is a group menu product now');
+  assert.ok(hazSub, 'the sub item is a Multi site menu product now');
   assert.deepEqual([hazSub.after.type, hazSub.after.sold_alone, hazSub.after.default_price, hazSub.after.parent_product_id], ['subitem', false, 0.3, null]);
   const hazPs = r.changes.find((c) => c.target === 'product_site' && c.entity_id === hazSub.entity_id);
   assert.deepEqual([hazPs.location_id, hazPs.after.venue_item_id, hazPs.after.active], [B, 'own-haz-sub', true]);
   assert.equal(haz.after.product_id, hazSub.entity_id, 'the option points at it');
-  assert.equal(os.find((c) => c.entity_id === haz.entity_id).after.kept.item_link, undefined, 'no own link kept: the group menu manages the sub item');
+  assert.equal(os.find((c) => c.entity_id === haz.entity_id).after.kept.item_link, undefined, 'no own link kept: the Multi site menu manages the sub item');
   assert.ok(r.changes.indexOf(hazSub) < r.changes.indexOf(haz), 'the product before the option that offers it');
   assert.equal(r.changes.find((c) => c.target === 'modifier_option_site' && c.entity_id === haz.entity_id && c.location_id === A).after.active, false, 'off at A');
   // The proof, both ways, and nothing at A either.
   assert.deepEqual(writesAt(central, r.changes, B, raw).filter((l) => l.groupId === syrup.id), []);
   assert.deepEqual(writesAt(central, r.changes, B, raw, false), []);
   assert.deepEqual(writesAt(central, r.changes, A, v[A], false), []);
-  assert.equal(r.words[0], 'Which syrup at Site B becomes Site B\'s copy of the group menu\'s Which syrup.');
+  assert.equal(r.words[0], 'Which syrup at Site B becomes Site B\'s copy of the Multi site menu\'s Which syrup.');
   assert.match(r.words.join(' '), /Site B keeps its own rule \(how many to choose\) and its own price on 1 option/);
-  assert.match(r.words.join(' '), /Hazelnut is new in the group menu: on at Site B, off at the other sites/);
-  assert.match(r.words.join(' '), /Sub item Hazelnut shot comes into the group menu too, on at Site B only/);
+  assert.match(r.words.join(' '), /Hazelnut is new in the Multi site menu: on at Site B, off at the other sites/);
+  assert.match(r.words.join(' '), /Sub item Hazelnut shot comes into the Multi site menu too, on at Site B only/);
   assert.deepEqual(ownProducts(applyChanges(central, r.changes).central, B, raw).map((o) => o.id).sort(), ['l-old-b', 'own-special'], 'the sub item is managed now; the products of B\'s own stay its own');
   assert.match(r.words.join(' '), /1 of Which syrup's options is not offered at Site B and stays off there/);
   assert.match(r.words.join(' '), /Nothing changes at Site B/);
@@ -204,7 +204,7 @@ test('bring in as a new group: a group on at that site only with every option, N
   assert.deepEqual(writesAt(central, r.changes, B, raw).filter((l) => l.groupId === g.entity_id), []);
   assert.deepEqual(writesAt(central, r.changes, B, raw, false), []);
   assert.deepEqual(writesAt(central, r.changes, A, v[A], false), []);
-  assert.equal(r.words[0], 'Option group Which syrup comes into the group menu, on at Site B only, with its 2 options.');
+  assert.equal(r.words[0], 'Option group Which syrup comes into the Multi site menu, on at Site B only, with its 2 options.');
   assert.match(r.words.join(' '), /Nothing changes at Site B.*Add to products/);
   assert.deepEqual(ownGroups(applyChanges(central, r.changes).central, B, raw), []);
 });
@@ -226,19 +226,19 @@ test('a Then ask group comes in first with the group that asks it, and the optio
   assert.equal(sauceOpt.after.sub_group_id, groups[0].entity_id);
   assert.deepEqual(writesAt(central, r.changes, B, raw, false), []);
   assert.deepEqual(writesAt(central, r.changes, B, raw).filter((l) => groups.some((g) => g.entity_id === l.groupId)), []);
-  assert.equal(r.words[0], 'Option group Sauce comes into the group menu, on at Site B only, with its 1 option.');
+  assert.equal(r.words[0], 'Option group Sauce comes into the Multi site menu, on at Site B only, with its 1 option.');
   assert.match(r.words[1], /Option group Which sauce comes in too/);
   assert.deepEqual(ownGroups(applyChanges(central, r.changes).central, B, raw), [], 'both are in the draft now');
 });
 
-test('refused in words: a group already managed, a group to link that is already at the site, a missing group, a site not in the group menu', () => {
+test('refused in words: a group already managed, a group to link that is already at the site, a missing group, a site not in the Multi site menu', () => {
   const { v, central, G } = setup();
   const { raw, syrup } = ownSyrupAtB(v, central);
-  assert.match(bringInGroupChanges(central, B, raw, S('mgd-milk', B)).problems[0], /Milk is already in the group menu/);
+  assert.match(bringInGroupChanges(central, B, raw, S('mgd-milk', B)).problems[0], /Milk is already in the Multi site menu/);
   assert.match(bringInGroupChanges(central, B, raw, 'mgd-syrup-b', { linkTo: G('Milk').id, siteName: 'Site B' }).problems[0], /Milk is already at Site B\. Bring this one in as a new group instead/);
   assert.match(bringInGroupChanges(central, B, raw, 'nope').problems[0], /no longer at the site/);
-  assert.match(bringInGroupChanges(central, B, raw, 'mgd-syrup-b', { linkTo: 'gone' }).problems[0], /not in the group menu any more/);
-  assert.match(bringInGroupChanges(central, 'loc-elsewhere', { ...raw, groups: raw.groups }, 'mgd-syrup-b').problems[0], /not in the group menu yet/);
+  assert.match(bringInGroupChanges(central, B, raw, 'mgd-syrup-b', { linkTo: 'gone' }).problems[0], /not in the Multi site menu any more/);
+  assert.match(bringInGroupChanges(central, 'loc-elsewhere', { ...raw, groups: raw.groups }, 'mgd-syrup-b').problems[0], /not in the Multi site menu yet/);
   assert.ok(syrup);
 });
 
@@ -254,11 +254,11 @@ test('bring in for products is unchanged: a product\'s own group still rides in 
 
 // ── Sub items (2 Nov 2026, 5.12.31) ─────────────────────────────────────────────────────────────
 
-test('a sub item that looks like a group menu product is linked, never doubled; one sold on its own stays so; a product with sizes stays the site\'s own link', () => {
+test('a sub item that looks like a Multi site menu product is linked, never doubled; one sold on its own stays so; a product with sizes stays the site\'s own link', () => {
   const { v, central, P } = setup();
   const raw = v[B];
   const base = raw.items.find((i) => i.id === S('m-oat', B));
-  // Caramel: the group menu has a Caramel sub item (from A), not at B. Shot: sold on its own too.
+  // Caramel: the Multi site menu has a Caramel sub item (from A), not at B. Shot: sold on its own too.
   raw.items.push(
     { ...base, id: 'own-car-b', name: 'Caramel', menu_name: 'Caramel', master_id: null, pricing: { base: 0.4 } },
     { ...base, id: 'own-shot-b', name: 'Espresso shot', menu_name: 'Espresso shot', master_id: null, sold_alone: true, type: 'simple', pricing: { base: 1 } },
@@ -278,7 +278,7 @@ test('a sub item that looks like a group menu product is linked, never doubled; 
   assert.equal(products[0].after.sold_alone, true, 'sold on its own stays so');
   assert.equal(products[0].after.type, 'simple');
   const carPs = r.changes.find((c) => c.target === 'product_site' && c.entity_id === P('Caramel').id);
-  assert.deepEqual([carPs.location_id, carPs.after.venue_item_id, carPs.after.price], [B, 'own-car-b', 0.4], 'B\'s copy of the group menu\'s Caramel, at B\'s price');
+  assert.deepEqual([carPs.location_id, carPs.after.venue_item_id, carPs.after.price], [B, 'own-car-b', 0.4], 'B\'s copy of the Multi site menu\'s Caramel, at B\'s price');
   const opts = r.changes.filter((c) => c.target === 'modifier_option');
   assert.equal(opts.find((c) => c.after.name === 'Caramel').after.product_id, P('Caramel').id);
   assert.equal(opts.find((c) => c.after.name === 'Extra shot').after.product_id, products[0].entity_id);
@@ -288,7 +288,7 @@ test('a sub item that looks like a group menu product is linked, never doubled; 
   assert.deepEqual(writesAt(central, r.changes, B, raw, false), []);
   assert.deepEqual(writesAt(central, r.changes, B, raw).filter((l) => l.groupId === r.groupId || l.productId === P('Caramel').id || l.productId === products[0].entity_id), []);
   assert.deepEqual(writesAt(central, r.changes, A, v[A], false), []);
-  assert.match(r.words.join(' '), /Sub item Caramel at Site B becomes Site B's copy of the group menu's Caramel/);
+  assert.match(r.words.join(' '), /Sub item Caramel at Site B becomes Site B's copy of the Multi site menu's Caramel/);
 });
 
 // The shape 5.12.29 left live: the option has no sub item, the site keeps its own link.
@@ -306,13 +306,13 @@ function brokenSyrupAtB(v, central) {
   return { raw, live, syrup, hazId: haz.entity_id };
 }
 
-test('options pointing at sub items the group menu does not manage are listed, and Bring the sub items in repairs them writing NOTHING at the site', () => {
+test('options pointing at sub items the Multi site menu does not manage are listed, and Bring the sub items in repairs them writing NOTHING at the site', () => {
   const { v, central } = setup();
   const { raw, live, syrup, hazId } = brokenSyrupAtB(v, central);
   const list = unmanagedSubItems(live, B, raw);
   assert.deepEqual(list, [{ optionId: hazId, optionName: 'Hazelnut', groupId: syrup.id, groupName: 'Which syrup', itemId: 'own-haz-sub', itemName: 'Hazelnut shot' }]);
-  assert.equal(subItemCountWords(list, 'Site B'), 'Site B: 1 option in 1 group points at sub items the group menu does not manage.');
-  assert.equal(subItemCountWords([], 'Site B'), 'Every sub item Site B\'s options use is in the group menu.');
+  assert.equal(subItemCountWords(list, 'Site B'), 'Site B: 1 option in 1 group points at sub items the Multi site menu does not manage.');
+  assert.equal(subItemCountWords([], 'Site B'), 'Every sub item Site B\'s options use is in the Multi site menu.');
   assert.deepEqual(unmanagedSubItems(live, A, v[A]), [], 'A\'s options all have their sub items');
 
   const r = repairSubItemsChanges(live, B, raw, { idGen: idGen('r'), siteName: 'Site B' });
@@ -326,17 +326,17 @@ test('options pointing at sub items the group menu does not manage are listed, a
   const upd = r.changes.find((c) => c.target === 'modifier_option');
   assert.deepEqual([upd.op, upd.entity_id, upd.after, upd.before], ['update', hazId, { product_id: prod.entity_id }, { product_id: null }]);
   const osU = r.changes.find((c) => c.target === 'modifier_option_site');
-  assert.deepEqual([osU.op, osU.location_id, osU.after.kept, osU.before.kept], ['update', B, {}, { item_link: 'own-haz-sub' }], 'the own link goes: the group menu manages the sub item now');
+  assert.deepEqual([osU.op, osU.location_id, osU.after.kept, osU.before.kept], ['update', B, {}, { item_link: 'own-haz-sub' }], 'the own link goes: the Multi site menu manages the sub item now');
   assert.ok(r.changes.indexOf(prod) < r.changes.indexOf(upd), 'the product before the option that points at it');
   // The proof: the draft's own changes, and the products with everything touched.
   assert.deepEqual(writesAt(live, r.changes, B, raw, false), []);
   assert.deepEqual(writesAt(live, r.changes, B, raw).filter((l) => l.productId === prod.entity_id || l.groupId === syrup.id), []);
   assert.deepEqual(writesAt(live, r.changes, A, v[A], false), [], 'Hazelnut is off at A: nothing there');
-  assert.match(r.words[0], /^1 option in 1 group at Site B now points at a sub item the group menu manages\.$/);
+  assert.match(r.words[0], /^1 option in 1 group at Site B now points at a sub item the Multi site menu manages\.$/);
   assert.match(r.words.join(' '), /Nothing changes at Site B/);
   assert.doesNotMatch(r.words.join(' '), /other site/, 'off everywhere else: no sub item goes anywhere');
   assert.deepEqual(unmanagedSubItems(applyChanges(live, r.changes).central, B, raw), [], 'repaired');
-  assert.match(repairSubItemsChanges(applyChanges(live, r.changes).central, B, raw, { siteName: 'Site B' }).problems[0], /Every sub item Site B's options use is in the group menu/);
+  assert.match(repairSubItemsChanges(applyChanges(live, r.changes).central, B, raw, { siteName: 'Site B' }).problems[0], /Every sub item Site B's options use is in the Multi site menu/);
 });
 
 test('bring in all: own groups, own products and unmanaged sub items in one set, nothing written at the site', () => {
@@ -360,17 +360,17 @@ test('bring in all: own groups, own products and unmanaged sub items in one set,
   assert.deepEqual(writesAt(live, r.changes, B, raw, false), []);
   assert.deepEqual(writesAt(live, r.changes, A, v[A], false), []);
   assert.deepEqual(r.problems, []);
-  assert.match(r.words[0], /Option group Extras comes into the group menu, on at Site B only, with its 1 option/);
-  assert.ok(r.words.some((w) => /Spiced latte comes into the group menu as a product on at Site B only/.test(w)), r.words.join(' | '));
-  assert.ok(r.words.some((w) => /1 option in 1 group at Site B now points at a sub item the group menu manages/.test(w)), r.words.join(' | '));
+  assert.match(r.words[0], /Option group Extras comes into the Multi site menu, on at Site B only, with its 1 option/);
+  assert.ok(r.words.some((w) => /Spiced latte comes into the Multi site menu as a product on at Site B only/.test(w)), r.words.join(' | '));
+  assert.ok(r.words.some((w) => /1 option in 1 group at Site B now points at a sub item the Multi site menu manages/.test(w)), r.words.join(' | '));
   assert.match(r.words[r.words.length - 1], /Nothing changes at Site B when you publish/);
-  assert.match(bringInAllChanges(after, B, raw, { siteName: 'Site B' }).problems[0], /Everything Site B sells is in the group menu/);
+  assert.match(bringInAllChanges(after, B, raw, { siteName: 'Site B' }).problems[0], /Everything Site B sells is in the Multi site menu/);
 });
 
 // ── 5.12.102: the category comes in with the product ─────────────────────────
 // Peter, Mozz, 25 Nov 2026: "I just brought in some items from sandy that have categories but it
-// hasnt pulled the category in". Sandy's group menu knew one category (Sourdough Pizza); the salads
-// and breads were made at Sandy afterwards, in categories the group menu had never read.
+// hasnt pulled the category in". Sandy's Multi site menu knew one category (Sourdough Pizza); the salads
+// and breads were made at Sandy afterwards, in categories the Multi site menu had never read.
 function sandyStyle() {
   const { v, central } = setup();
   const raw = v[B];
@@ -388,9 +388,9 @@ function sandyStyle() {
   return { v, central, raw };
 }
 
-test('bring in: a product in a category the group menu never read brings the category in with it', () => {
+test('bring in: a product in a category the Multi site menu never read brings the category in with it', () => {
   const { v, central, raw } = sandyStyle();
-  assert.ok(!central.categories.some((c) => c.label === 'Salads'), 'the group menu has no Salads');
+  assert.ok(!central.categories.some((c) => c.label === 'Salads'), 'the Multi site menu has no Salads');
   const r = bringInChanges(central, B, raw, 'own-caesar', { idGen: idGen('s'), siteName: 'Sandy' });
   assert.ok(r.ok, r.problems.join(' | '));
   for (const c of r.changes) assert.ok(checkChange(c).ok, `${c.target}: ${checkChange(c).words}`);
@@ -401,7 +401,7 @@ test('bring in: a product in a category the group menu never read brings the cat
   const prods = r.changes.filter((c) => c.target === 'product' && c.op === 'create');
   assert.deepEqual(prods.map((c) => c.after.name).sort(), ['Caesar Salad', 'Half']);
   for (const p of prods) assert.equal(p.after.category_id, cat[0].entity_id, `${p.after.name} is IN the category, not left blank`);
-  assert.match(r.words.join(' '), /The category "Salads" comes into the group menu with it\. Sandy keeps its own "Salads": nothing changes there\./);
+  assert.match(r.words.join(' '), /The category "Salads" comes into the Multi site menu with it\. Sandy keeps its own "Salads": nothing changes there\./);
   // Nothing is written at the site, and it keeps no category "of its own": publish maps the
   // group category to the site's own one.
   assert.deepEqual(writesAt(central, r.changes, B, raw, false), []);
@@ -424,7 +424,7 @@ test('bring in: a second product from the same category uses the category alread
   const eff = applyChanges(central, first.changes).central;
   const second = bringInChanges(eff, B, raw, 'own-garden', { idGen: idGen('t'), siteName: 'Sandy' });
   assert.ok(second.ok, second.problems.join(' | '));
-  assert.equal(second.changes.filter((c) => c.target === 'category').length, 0, 'no second Salads in the group menu');
+  assert.equal(second.changes.filter((c) => c.target === 'category').length, 0, 'no second Salads in the Multi site menu');
   const catId = first.changes.find((c) => c.target === 'category').entity_id;
   assert.equal(second.changes.find((c) => c.target === 'product').after.category_id, catId);
   const both = [...first.changes, ...second.changes];
@@ -455,7 +455,7 @@ test('bring in: a group category of the same name with no category at the site i
   assert.deepEqual(writesAt(central, r.changes, B, raw, false), []);
 });
 
-test('bring in: a product in a category the group menu already has is unchanged (no category staged)', () => {
+test('bring in: a product in a category the Multi site menu already has is unchanged (no category staged)', () => {
   const { central, raw } = sandyStyle();
   const like = raw.items.find((i) => i.id === S('m-mocha', B));
   raw.items.push({ ...like, id: 'own-hot', name: 'Chai', menu_name: 'Chai', receipt_name: 'Chai', kitchen_name: 'CHAI', master_id: null, assigned_modifier_groups: [] });
@@ -492,7 +492,7 @@ test('products with no category are found; an option only sub item is not one of
   const { central, old } = oldDraft();
   const eff = applyChanges(central, old).central;
   assert.deepEqual(productsWithNoCategory(eff).map((p) => p.name).sort(), ['Caesar Salad', 'Garden Salad', 'Garlic Bread', 'Half']);
-  assert.deepEqual(productsWithNoCategory(central), [], 'the live group menu has none');
+  assert.deepEqual(productsWithNoCategory(central), [], 'the live Multi site menu has none');
   assert.deepEqual(productsWithNoCategory({ products: [{ id: 'x', name: 'Oat', type: 'subitem', sold_alone: false, category_id: null }] }), []);
 });
 

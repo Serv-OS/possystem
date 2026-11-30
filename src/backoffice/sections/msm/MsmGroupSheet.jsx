@@ -59,7 +59,7 @@ export default function MsmGroupSheet({ ctx, eff, ix, sites, stage, editable, ca
   const draft = built.draft;
   const startJson = useMemo(() => JSON.stringify(initDraft(built.eff, groupId, isNew)), [built.eff, groupId, isNew]);
   const dirty = !!draft && JSON.stringify(draft) !== startJson;
-  // After a save (or while nothing is typed), follow the group menu as the draft now holds it.
+  // After a save (or while nothing is typed), follow the Multi site menu as the draft now holds it.
   if (built.eff !== eff && (built.sync || !dirty)) setBuilt({ eff, draft: initDraft(eff, groupId, isNew), sync: false });
   const setDraft = (fn) => setBuilt((b) => ({ ...b, draft: typeof fn === 'function' ? fn(b.draft) : fn }));
 
@@ -101,7 +101,7 @@ export default function MsmGroupSheet({ ctx, eff, ix, sites, stage, editable, ca
   const pendingSites = sites.filter((s) => pending.has(s.id)).map((s) => s.name);
   const ready = allTicked(risks, ticked);
 
-  if (!draft || (!isNew && !group)) return <div style={ui.card}><Notice>That option group is no longer in the group menu.</Notice></div>;
+  if (!draft || (!isNew && !group)) return <div style={ui.card}><Notice>That option group is no longer in the Multi site menu.</Notice></div>;
 
   // ── Form helpers ─────────────────────────────────────────────────────────
   const setForm = (patch) => setDraft((d) => ({ ...d, form: { ...d.form, ...patch } }));
@@ -338,7 +338,7 @@ export default function MsmGroupSheet({ ctx, eff, ix, sites, stage, editable, ca
                             <Pill tone="blue" title={HELP.subItem}>Sub item</Pill>
                             <span style={{ ...ui.sub, fontSize: 11 }}>
                               {o.newSub ? (o.newSub.soldAlone ? 'new, also sold on its own' : 'new, only an option')
-                                : prod ? (isOptionOnlyItem(prod) ? 'only an option' : `also sold on its own at ${money(prod.default_price)}`) : 'a product not in the group menu'}
+                                : prod ? (isOptionOnlyItem(prod) ? 'only an option' : `also sold on its own at ${money(prod.default_price)}`) : 'a product not in the Multi site menu'}
                             </span>
                             {prod && !o.newSub && <Btn small kind="link" style={{ padding: 0 }} onClick={() => openProduct(prod.id)}>Open</Btn>}
                           </div>

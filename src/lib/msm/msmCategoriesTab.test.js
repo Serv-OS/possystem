@@ -33,7 +33,7 @@ function setup() {
   const v = groupVenues();
   const sites = groupSites(v);
   const { central } = buildCentral(proposeImport(sites, { idGen: idGen() }), sites, {}, { idGen: idGen('g') });
-  central.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Group menu', description: '', use_name_everywhere: false, refreshed_at: '2026-10-17', extra_menus: [] };
+  central.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Multi site menu', description: '', use_name_everywhere: false, refreshed_at: '2026-10-17', extra_menus: [] };
   const ctx = (changes = []) => { const eff = applyChanges(central, changes).central; return { live: central, eff }; };
   const top = central.categories.filter((c) => !c.archived && !c.parent_id);
   return { v, central, ctx, top };

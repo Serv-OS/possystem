@@ -123,7 +123,7 @@ export default function AdminMultiSiteMenu({ org, allUsers = [] }) {
             </button>
             <span style={{ fontSize: 13, color: 'var(--t1)', fontWeight: 650 }}>
               {status.enabled ? `On${status.enabled_at ? ` since ${new Date(status.enabled_at).toLocaleDateString('en-GB')}` : ''}: the people below can open it` : 'Off: nobody sees it, and scheduled pushes wait until it is on again.'}
-              {status.has_menu ? <span style={{ color: 'var(--t3)', fontWeight: 500 }}> · group menu set up</span> : ''}
+              {status.has_menu ? <span style={{ color: 'var(--t3)', fontWeight: 500 }}> · Multi site menu set up</span> : ''}
             </span>
           </div>
           {asking && (

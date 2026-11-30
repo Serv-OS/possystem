@@ -17,7 +17,7 @@ test('trading words name each site with its own clock', () => {
   assert.equal(tradingWords([], {}).words, '');
 });
 
-test('Turn the option off there too: the group menu\'s option at that site only', () => {
+test('Turn the option off there too: the Multi site menu\'s option at that site only', () => {
   const central = {
     groupSites: [{ group_id: 'g1', location_id: 'l1', venue_group_id: 'mgd-milk' }, { group_id: 'g1', location_id: 'l2', venue_group_id: 'mgd-milk_2' }],
     options: [{ id: 'o1', group_id: 'g1' }, { id: 'o2', group_id: 'g1' }],

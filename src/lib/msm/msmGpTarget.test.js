@@ -76,7 +76,7 @@ test('site margins and the Change prices rows take the targets; with none given,
   assert.deepEqual([rows[0].gpBefore.under, rows[0].gpAfter.under], [true, false]);
 });
 
-test('no fixed GP threshold and no sample figures are left in the group menu', () => {
+test('no fixed GP threshold and no sample figures are left in the Multi site menu', () => {
   const grid = readFileSync(new URL('../../backoffice/sections/msm/MsmGrid.jsx', import.meta.url), 'utf8');
   assert.ok(!/GP_LOW\s*=\s*\d/.test(grid), 'no hard coded GP threshold');
   for (const sample of ['>3.40<', '>3.60<', '>65% GP<', '>48% GP<']) assert.ok(!grid.includes(sample), `${sample} is gone from the key`);

@@ -113,7 +113,7 @@ test('site cards: the most urgent state wins, the newest finished run decides fa
   assert.equal(siteCards([{ id: 'z', name: 'Z' }], [], { now: T })[0].label, 'In sync');
 });
 
-test('add a site offers only venues not in the group menu', () => {
+test('add a site offers only venues not in the Multi site menu', () => {
   const left = sitesToAdd([{ id: 'b', name: 'B' }, { id: 'a', name: 'A' }, { id: 'x', name: 'New' }], { sites: [{ location_id: 'a' }, { location_id: 'b' }] });
   assert.deepEqual(left.map((s) => s.id), ['x']);
 });

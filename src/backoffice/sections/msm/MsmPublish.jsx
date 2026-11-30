@@ -27,7 +27,7 @@
 //   * CHANGES MADE AT THE SITES since the last publish, per site, each in words with what to do:
 //     [Keep Leeds's] (the site's value goes into the draft as its own) or [Put the group's back]
 //     (the draft touches it at that site only); a line this publish overwrites can also be ticked
-//     off as [Overwrite it]; an option the group menu does not know: [Bring it into the group] or
+//     off as [Overwrite it]; an option the Multi site menu does not know: [Bring it into the group] or
 //     [Leave it as Leeds's own] (lib/msm/msmDriftView.js). The publish needs one tick per site
 //     whose changes it overwrites; unsettled lines never block.
 //   * Which sites are trading now, on their own clocks; "Or schedule it for <the next 06:00>" beside
@@ -346,13 +346,13 @@ export default function MsmPublish({ api, menu, live, eff, sites, sets, working,
         <DriftPanel drift={drift} canEdit={canEdit && isDraft}
           onKeep={(loc, d, key) => stage?.(keepChanges(after, loc, d), { done: `${siteNames[loc] || 'The site'} keeps its own value. It is in the draft, so publishing leaves it as it is.` }).then((r) => { if (r?.ok) settle(key); })}
           onPutBack={(loc, d, key) => stage?.(putBackChanges(after, loc, d), { done: `The group's value goes back at ${siteNames[loc] || 'that site'} when you publish.` }).then((r) => { if (r?.ok) settle(key); })}
-          onBringIn={(loc, d, key) => stage?.(bringInOption(after, loc, d, newUuid()), { done: `${d.entry?.name || 'The option'} is in the group menu now, on at ${siteNames[loc] || 'that site'} with its own id, off at the other sites. Nothing changes at any site.` }).then((r) => { if (r?.ok) settle(key); })}
+          onBringIn={(loc, d, key) => stage?.(bringInOption(after, loc, d, newUuid()), { done: `${d.entry?.name || 'The option'} is in the Multi site menu now, on at ${siteNames[loc] || 'that site'} with its own id, off at the other sites. Nothing changes at any site.` }).then((r) => { if (r?.ok) settle(key); })}
           onSettle={settle} />
         <HealthPanel preview={preview} siteNames={siteNames} categories={(eff || after)?.categories || []} canEdit={canEdit && isDraft}
           central={after} onOpenProduct={openProduct || null}
           onOptionOff={(loc, p) => {
             const ch = optionOffFix(after, loc, p.venueGroupId, p.venueOptionIds);
-            if (!ch.length) { setNote({ tone: 'warn', text: 'That option is the site\'s own, not the group menu\'s. Turn it off in that site\'s Menu Manager.' }); return; }
+            if (!ch.length) { setNote({ tone: 'warn', text: 'That option is the site\'s own, not the Multi site menu\'s. Turn it off in that site\'s Menu Manager.' }); return; }
             stage?.(ch, { done: `Turned off at ${siteNames[loc] || 'that site'} in the draft. It comes off when you publish.` });
           }}
           onPrintLike={(categoryId, likeId) => {
@@ -399,7 +399,7 @@ export default function MsmPublish({ api, menu, live, eff, sites, sets, working,
               </div>
             </div>
           )}
-          {summaryLines.length > 0 && <div style={{ marginTop: 14 }}><SummaryBox title="What this publish does" lines={preview && preview.ok && !preview.total ? ['Nothing changes at any site: this publish only updates the group menu (for example a site\'s own product brought in).', ...summaryLines] : summaryLines} /></div>}
+          {summaryLines.length > 0 && <div style={{ marginTop: 14 }}><SummaryBox title="What this publish does" lines={preview && preview.ok && !preview.total ? ['Nothing changes at any site: this publish only updates the Multi site menu (for example a site\'s own product brought in).', ...summaryLines] : summaryLines} /></div>}
           {preview?.total > 0 && hubriseReminder(rows) && <div style={{ ...ui.sub, marginTop: 8 }}>{hubriseReminder(rows)}</div>}
           {risks.length > 0 && (
             <div style={{ marginTop: 10 }}>
@@ -490,7 +490,7 @@ function DriftPanel({ drift, canEdit, onKeep, onPutBack, onBringIn, onSettle }) 
         <div style={{ ...ui.h2, flex: 1, margin: 0 }}>Changed at the sites</div>
         {total > 0 && <Pill tone="warn">{total} to look at</Pill>}
       </div>
-      <div style={{ ...ui.sub, marginBottom: 8 }}>Changed by hand at a site since the last publish. Keep the site's value, or put the group menu's back. Nothing here stops the publish.</div>
+      <div style={{ ...ui.sub, marginBottom: 8 }}>Changed by hand at a site since the last publish. Keep the site's value, or put the Multi site menu's back. Nothing here stops the publish.</div>
       {drift.map((s) => {
         const shown = open === s.location_id ? s.lines : s.lines.slice(0, 4);
         const left = s.lines.filter((l) => !l.settled).length;

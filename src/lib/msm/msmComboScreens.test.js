@@ -1,7 +1,7 @@
-// msmComboScreens.test.js: a Combo's steps on the group menu's screens and in their words
+// msmComboScreens.test.js: a Combo's steps on the Multi site menu's screens and in their words
 // (5.12.124, Combo products stage 2).
 //
-// The parent session's brief, 27 Nov 2026: "Group menu product sheet: a product can be a Combo
+// The parent session's brief, 27 Nov 2026: "Multi site menu product sheet: a product can be a Combo
 // with steps, using the same Steps editor and the same words as the site editor", "shown in the
 // changes list and the publish preview in plain words", and "at a managed site the steps of a group
 // managed Combo are locked in the site's Menu Manager, with the usual chip".
@@ -16,7 +16,7 @@ import { summarise } from './msmSummary.js';
 
 const read = (rel) => fs.readFileSync(new URL(rel, import.meta.url), 'utf8');
 
-// A few group menu products (msm_products rows, as msmRead gives them once SQL 20261216a has run).
+// A few Multi site menu products (msm_products rows, as msmRead gives them once SQL 20261216a has run).
 const P = {
   latte: { id: 'g-latte', name: 'Latte', menu_name: 'Latte', type: 'simple', category_id: 'g-hot', default_price: 3.2, archived: false, sold_alone: true, allergens: ['milk'], combo: null },
   large: { id: 'g-latte-l', name: 'Large', menu_name: 'Large', type: 'simple', parent_product_id: 'g-latte', category_id: 'g-hot', default_price: 3.8, combo: null },
@@ -26,7 +26,7 @@ const P = {
     combo: { v: 1, steps: [{ id: 's1', name: 'Pick a coffee', selectionType: 'single', min: 1, max: 1, pricing: 'set', products: [{ itemId: 'g-latte', bump: 0 }, { itemId: 'g-oat', bump: 0 }] }] } },
 };
 
-test('the group menu\'s products are shaped as the Steps editor reads a menu (one editor, two places)', () => {
+test('the Multi site menu\'s products are shaped as the Steps editor reads a menu (one editor, two places)', () => {
   const row = comboStepRow(P.latte);
   assert.deepEqual(row, {
     id: 'g-latte', name: 'Latte', menuName: 'Latte', receiptName: null, kitchenName: null, parentId: null, type: 'simple', cat: 'g-hot', cats: [],
@@ -50,7 +50,7 @@ test('the group menu\'s products are shaped as the Steps editor reads a menu (on
   assert.deepEqual(warn.map((w) => w.words), ['Oat milk: That is an option only, not a product. Turn on Sold alone to use it in a Combo.']);
   assert.equal(comboSteps(comboStepItem({ id: 'g-deal', form: P.deal })).length, 1);
   assert.equal(stepsEditBlock(comboStepItem({ id: 'g-deal', form: P.deal })), null);
-  // The editor is offered once the group menu can hold steps (SQL 20261216a): the rows carry the column.
+  // The editor is offered once the Multi site menu can hold steps (SQL 20261216a): the rows carry the column.
   assert.equal(comboColumnReady([P.latte]), true);
   assert.equal(comboColumnReady([{ id: 'x', name: 'Before the SQL' }]), false);
   assert.equal(comboColumnReady([]), false);

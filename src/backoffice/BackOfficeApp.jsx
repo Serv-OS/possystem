@@ -475,7 +475,7 @@ export default function BackOfficeApp() {
       .catch((e) => { console.warn('[BackOfficeApp] Multi site menu access not read:', e?.message); });
     return () => { live = false; };
   }, [msmOrgId, msmUserId, msmAccessTry]);
-  // Which of this venue's products and option groups the group menu manages (design 1.8, round 2
+  // Which of this venue's products and option groups the Multi site menu manages (design 1.8, round 2
   // 1.10): the sharing engine skips them and Menu Manager says so. Read for everyone who uses the venue (not only the people added),
   // only once the feature is installed; empty for a company that is not switched on.
   const msmLocationId = orgCtx && !orgCtx.loadFailed ? orgCtx.locationId || null : null;

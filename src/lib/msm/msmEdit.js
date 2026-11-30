@@ -13,7 +13,7 @@
 // THE RULES
 //   * A site price equal to the price that site would follow is stored as "follows" (null), so a
 //     site never holds an override that says nothing.
-//   * Turning a product on at a site where it is not in the group menu yet adds it there, with a
+//   * Turning a product on at a site where it is not in the Multi site menu yet adds it there, with a
 //     new venue id in the sharing engine's scheme (msmModel.newItemId). Round 2 (Peter, UI issues 6
 //     and 8): there is no "site only extra" any more. A product imported at one site (the old
 //     site_only_location_id) turned on at a second site becomes a normal product on at both: the
@@ -38,7 +38,7 @@ import {
   MAIN_MENU, MAIN_MENU_WORDS, MAX_EXTRA_MENUS, mainMenuWords, allExtraMenus, extraMenus, extraMenusValue, extraMenuNameProblem, newExtraMenu, matchSiteMenus, menuKeysOf, menuKeysValue,
   toggleMenuKey, menuKeysWords, rootCategory, extraMenuAt,
 } from '../../../supabase/functions/_shared/msmMenus.js';
-// 5.12.124: a Combo's steps in the group menu (the same rules as a site's: src/lib/combo.js).
+// 5.12.124: a Combo's steps in the Multi site menu (the same rules as a site's: src/lib/combo.js).
 import { COMBO_TYPE, comboStepsOf, comboColumnValue, comboProductIds, unmetSteps, stepProductBlock } from '../combo.js';
 
 const listOf = (v) => (Array.isArray(v) ? v : []);
@@ -109,7 +109,7 @@ export function sitePriceChange(ctx, productId, locationId, value, channel = nul
 }
 
 /**
- * Turn a product on or off at a site. On where it is not in the group menu yet adds it there.
+ * Turn a product on or off at a site. On where it is not in the Multi site menu yet adds it there.
  * Returns { change } or { words }.
  */
 export function siteActiveChange(ctx, productId, locationId, active) {
@@ -146,11 +146,11 @@ export function siteActiveChange(ctx, productId, locationId, active) {
 
 function siteActiveOne(ctx, productId, locationId, active) {
   const p = findProduct(ctx.eff, productId);
-  if (!p) return { words: 'That product is not in the group menu.' };
+  if (!p) return { words: 'That product is not in the Multi site menu.' };
   const s = findSite(ctx.eff, productId, locationId);
   if (!s) {
     if (!active) return { change: null };
-    if (!listOf(ctx.eff?.sites).some((x) => x.location_id === locationId)) return { words: 'That site is not in the group menu yet. Add it on the Sites tab first.' };
+    if (!listOf(ctx.eff?.sites).some((x) => x.location_id === locationId)) return { words: 'That site is not in the Multi site menu yet. Add it on the Sites tab first.' };
     const change = { target: 'product_site', entity_id: productId, location_id: locationId, op: 'create', after: { venue_item_id: newItemId(p, locationId), active: true, price: null, channel_prices: null }, before: {} };
     return { change, extra: [...clearSiteOnly(ctx, p, locationId), ...groupRowsFor(ctx, p, locationId)] };
   }
@@ -246,7 +246,7 @@ function clearSiteOnly(ctx, p, locationId) {
 export function defaultPriceChange(ctx, productId, value, channel = null) {
   const ch = okChannel(channel);
   const p = findProduct(ctx.eff, productId);
-  if (!p) return { words: 'That product is not in the group menu.' };
+  if (!p) return { words: 'That product is not in the Multi site menu.' };
   if (hasSizes(ctx.eff, p)) return { words: VARIANTS_WORDS };
   if (value != null && (!Number.isFinite(Number(value)) || Number(value) < 0)) return { words: 'A price cannot be below zero.' };
   const liveP = findProduct(ctx.live, productId);
@@ -314,7 +314,7 @@ export function stepUseProblems(fields, ctx = {}) {
 }
 
 /**
- * 5.12.124: plain words for what is wrong with a Combo's steps in the group menu ([] when nothing,
+ * 5.12.124: plain words for what is wrong with a Combo's steps in the Multi site menu ([] when nothing,
  * and for any product that is not a Combo with steps). The same rules the health check applies at
  * publish (msmHealth checkCentral), said here so the sheet can say them before anything is staged.
  */
@@ -350,7 +350,7 @@ export function comboProblems(fields, ctx = {}) {
  */
 export function productUpdate(ctx, productId, fields) {
   const p = findProduct(ctx.eff, productId);
-  if (!p) return { words: 'That product is not in the group menu.' };
+  if (!p) return { words: 'That product is not in the Multi site menu.' };
   const liveP = findProduct(ctx.live, productId);
   const after = {}, before = {};
   // A size uses its product's VAT by order type (msmTax.effectiveTaxByType): its own value would
@@ -455,10 +455,10 @@ export function renameFields(form, name) {
   return out;
 }
 
-/** Take a product off the group menu everywhere (archived, never deleted). */
+/** Take a product off the Multi site menu everywhere (archived, never deleted). */
 export function removeProductChange(ctx, productId) {
   const p = findProduct(ctx.eff, productId);
-  if (!p) return { words: 'That product is not in the group menu.' };
+  if (!p) return { words: 'That product is not in the Multi site menu.' };
   if (p.archived) return { change: null };
   const liveP = findProduct(ctx.live, productId);
   return { change: { target: 'product', entity_id: productId, location_id: null, op: 'update', after: { archived: true }, before: { archived: liveP ? !!liveP.archived : false } } };
@@ -640,15 +640,15 @@ export function categoryMergeChanges(ctx, fromId, intoId) {
 }
 
 /**
- * Rename a category the group menu has (5.12.110). Peter, 26 Nov 2026: the names could not be
+ * Rename a category the Multi site menu has (5.12.110). Peter, 26 Nov 2026: the names could not be
  * changed in the Multi site menu, "also in categories". The new name goes to that category at
  * every site when the draft is published. Its place and colour stay as each site has them.
  * Returns { change } (null when the name is the same), or { words }.
  */
 export function categoryRenameChange(ctx, categoryId, label) {
   const c = findCategory(ctx.eff, categoryId);
-  if (!c) return { words: 'That category is not in the group menu.' };
-  if (c.archived) return { words: 'That category has been taken off the group menu. Bring it back first.' };
+  if (!c) return { words: 'That category is not in the Multi site menu.' };
+  if (c.archived) return { words: 'That category has been taken off the Multi site menu. Bring it back first.' };
   const name = String(label ?? '').trim();
   if (!name) return { words: 'Give the category a name.' };
   if (name.length > 80) return { words: 'The name is too long (80 letters at most).' };
@@ -661,9 +661,9 @@ export function categoryRenameChange(ctx, categoryId, label) {
   return { change: { target: 'category', entity_id: categoryId, location_id: null, op: 'update', after: { label: name }, before: { label: liveC ? liveC.label ?? null : null } } };
 }
 
-// ── SEVERAL MENUS in one group menu (5.12.116, _shared/msmMenus.js) ─────────
+// ── SEVERAL MENUS in one Multi site menu (5.12.116, _shared/msmMenus.js) ─────────
 // Peter, 26 Nov 2026: "I like the different menus but need to be able to manage centrally in multi
-// site". The group menu's other menus are one list on the menu itself, so every edit of it is ONE
+// site". The Multi site menu's other menus are one list on the menu itself, so every edit of it is ONE
 // staged change (target menu, field extra_menus) with the whole list.
 
 const menusChange = (ctx, rows) => ({
@@ -672,11 +672,11 @@ const menusChange = (ctx, rows) => ({
 });
 const catMap = (central) => new Map(listOf(central?.categories).map((c) => [c.id, c]));
 
-/** Has this database had 20261214a? (the group menu row carries the new list) */
+/** Has this database had 20261214a? (the Multi site menu row carries the new list) */
 export const menusReady = (central) => !!central?.menu && Array.isArray(central.menu.extra_menus);
 
 /**
- * Add a menu to the group menu.
+ * Add a menu to the Multi site menu.
  *   name        "Catering"
  *   opts        { idGen, venueMenus: every site's own menus rows, onVenueMenus: [{ menu_id, category_id }]
  *                 for the matched menus: the site categories on them (home or link) }
@@ -686,7 +686,7 @@ export const menusReady = (central) => !!central?.menu && Array.isArray(central.
  */
 export function addMenuChanges(ctx, name, opts = {}) {
   const menu = ctx.eff?.menu;
-  if (!menu) return { words: 'The group menu is not loaded yet. Try again.' };
+  if (!menu) return { words: 'The Multi site menu is not loaded yet. Try again.' };
   const bad = extraMenuNameProblem(menu, name);
   if (bad) return { words: bad };
   const id = (opts.idGen || (() => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : null)))();
@@ -717,20 +717,20 @@ export function addMenuChanges(ctx, name, opts = {}) {
     changes.push({ target: 'category', entity_id: cid, location_id: null, op: 'update', after: { menu_keys: menuKeysValue(keys, menuAfter) }, before: { menu_keys: liveC ? liveC.menu_keys ?? null : null } });
     ticked.push(c.label);
   }
-  // The site's own categories on a matched menu that the group menu does not have yet.
+  // The site's own categories on a matched menu that the Multi site menu does not have yet.
   const notInGroup = new Set(listOf(opts.onVenueMenus).filter((l) => l && matchedLoc.has(l.menu_id) && !venueToGroup.has(`${matchedLoc.get(l.menu_id)}|${l.category_id}`)).map((l) => `${l.menu_id}|${l.category_id}`)).size;
   return { changes, id, matched: Object.keys(matched), ticked, notInGroup };
 }
 
 /**
- * 5.12.118: the menus the SITES already have that the group menu does not manage yet, one row per
+ * 5.12.118: the menus the SITES already have that the Multi site menu does not manage yet, one row per
  * name. Peter, 27 Nov 2026 (Sandy has its own Catering menu): "it needs to find the menus and be
  * able to publish them to multiple sites". So nobody types a name: the Menus card lists what it
  * found, and one button adds it (addMenuChanges with that name, which takes the sites' own menus
  * of the name and makes one at the others on publish).
  *   venueMenus  every menu at every site (a Map by id, or a list)
- * Never the menu the group menu writes into, one another menu of the group took, one publish made,
- * a switched off menu, or a name the group menu already has. Most sites first, then by name.
+ * Never the menu the Multi site menu writes into, one another menu of the group took, one publish made,
+ * a switched off menu, or a name the Multi site menu already has. Most sites first, then by name.
  * Returns [{ name, sites: [locationId], ids: [venueMenuId], full }] (full = no room for another).
  */
 export function foundSiteMenus(ctx, venueMenus) {
@@ -764,7 +764,7 @@ export function foundSiteMenus(ctx, venueMenus) {
     row.sites.push(m.location_id); row.ids.push(m.id);
   }
   const rows = [...out.values()];
-  // Sites in the group menu's order; the name is the first site's spelling of it.
+  // Sites in the Multi site menu's order; the name is the first site's spelling of it.
   for (const r of rows) {
     const pairs = r.sites.map((loc, i) => [loc, r.ids[i]]).sort((a, b) => order.get(a[0]) - order.get(b[0]));
     r.sites = pairs.map((x) => x[0]); r.ids = pairs.map((x) => x[1]);
@@ -775,7 +775,7 @@ export function foundSiteMenus(ctx, venueMenus) {
 
 /**
  * 5.12.130: A SITE'S MAIN MENU, SET ON PURPOSE. Peter, 28 Nov 2026: "we need a way to set this
- * group menu to avoid things like what happened yesterday when I deleted the main menu".
+ * Multi site menu to avoid things like what happened yesterday when I deleted the main menu".
  * The main menu is the site's own menu this Multi site menu writes into (msm_menu_sites
  * .venue_menu_id). Menu details, Sites shows it and lets an editor pick another
  * (public.msm_set_site_menu, 20261218a); the site's Back Office cannot delete it.
@@ -808,12 +808,12 @@ export function foundMenuWords(found, siteNames, total) {
   return `At ${names.length} of ${total} sites: ${names.join(', ')}`;
 }
 
-/** Rename one of the group's other menus (the group menu's own name for it; a site's menu keeps its name). */
+/** Rename one of the group's other menus (the Multi site menu's own name for it; a site's menu keeps its name). */
 export function renameMenuChange(ctx, id, name) {
   const menu = ctx.eff?.menu;
   const rows = allExtraMenus(menu);
   const row = rows.find((m) => m.id === id && !m.archived);
-  if (!row) return { words: 'That menu is not in the group menu.' };
+  if (!row) return { words: 'That menu is not in the Multi site menu.' };
   const bad = extraMenuNameProblem(menu, name, id);
   if (bad) return { words: bad };
   const n = String(name).trim();
@@ -830,14 +830,14 @@ export function removeMenuChange(ctx, id) {
   const menu = ctx.eff?.menu;
   const rows = allExtraMenus(menu);
   const row = rows.find((m) => m.id === id && !m.archived);
-  if (!row) return { words: 'That menu is not in the group menu.' };
+  if (!row) return { words: 'That menu is not in the Multi site menu.' };
   const cats = catMap(ctx.eff);
   const only = listOf(ctx.eff?.categories).filter((c) => c && !c.archived && !c.parent_id && menuKeysOf(c, cats, menu).join('|') === id);
   if (only.length) {
     const names = only.slice(0, 4).map((c) => c.label).join(', ');
     return { words: `${only.length === 1 ? 'A category is' : `${only.length} categories are`} only on ${row.name}: ${names}${only.length > 4 ? ' and more' : ''}. Tick ${only.length === 1 ? 'it' : 'them'} into another menu, or remove ${only.length === 1 ? 'it' : 'them'}, first.` };
   }
-  // A menu never published (not in the live group menu) just leaves the list; one that was
+  // A menu never published (not in the live Multi site menu) just leaves the list; one that was
   // published stays in it as removed, so publish knows which site menus to take the categories off.
   const wasLive = allExtraMenus(ctx.live?.menu).some((m) => m.id === id);
   const next = wasLive ? rows.map((m) => (m.id === id ? { ...m, archived: true } : m)) : rows.filter((m) => m.id !== id);
@@ -859,10 +859,10 @@ export function removeMenuChange(ctx, id) {
 export function menuSiteChange(ctx, id, locationId, value) {
   const rows = allExtraMenus(ctx.eff?.menu);
   const row = rows.find((m) => m.id === id && !m.archived);
-  if (!row) return { words: 'That menu is not in the group menu.' };
-  if (!listOf(ctx.eff?.sites).some((x) => x.location_id === locationId)) return { words: 'That site is not in the group menu.' };
+  if (!row) return { words: 'That menu is not in the Multi site menu.' };
+  if (!listOf(ctx.eff?.sites).some((x) => x.location_id === locationId)) return { words: 'That site is not in the Multi site menu.' };
   if (typeof value === 'string') {
-    if (listOf(ctx.eff?.sites).some((x) => x.venue_menu_id === value)) return { words: 'That is the menu the group menu already writes its main menu into. Pick another.' };
+    if (listOf(ctx.eff?.sites).some((x) => x.venue_menu_id === value)) return { words: 'That is the menu the Multi site menu already writes its main menu into. Pick another.' };
     if (rows.some((m) => m.id !== id && !m.archived && m.sites[locationId] === value)) return { words: 'Another of the group\'s menus already uses that menu at this site.' };
   }
   const sites = { ...row.sites };
@@ -878,10 +878,10 @@ export function menuSiteChange(ctx, id, locationId, value) {
 export function categoryMenuChange(ctx, categoryId, key, on) {
   const cats = catMap(ctx.eff);
   const c = rootCategory(cats.get(categoryId), cats);
-  if (!c) return { words: 'That category is not in the group menu.' };
-  if (c.archived) return { words: 'That category has been taken off the group menu. Bring it back first.' };
+  if (!c) return { words: 'That category is not in the Multi site menu.' };
+  if (c.archived) return { words: 'That category has been taken off the Multi site menu. Bring it back first.' };
   const menu = ctx.eff?.menu;
-  if (key !== MAIN_MENU && !extraMenus(menu).some((m) => m.id === key)) return { words: 'That menu is not in the group menu.' };
+  if (key !== MAIN_MENU && !extraMenus(menu).some((m) => m.id === key)) return { words: 'That menu is not in the Multi site menu.' };
   const r = toggleMenuKey(c, cats, menu, key, on);
   if (!r.ok) return { words: r.words };
   const liveC = findCategory(ctx.live, c.id);
@@ -919,7 +919,7 @@ export function categoryShownOn(central, categoryId) {
 export function categoryShownOnChanges(ctx, categoryId, key, shown) {
   if (!SHOWN_ON_KEYS.includes(key)) return { words: 'That is not somewhere a product shows.' };
   const c = findCategory(ctx.eff, categoryId);
-  if (!c) return { words: 'That category is not in the group menu.' };
+  if (!c) return { words: 'That category is not in the Multi site menu.' };
   const list = categoryProducts(ctx.eff, categoryId);
   if (!list.length) return { words: `${c.label} has no products yet.` };
   const changes = [];
@@ -1046,7 +1046,7 @@ export function pasteColumn(ctx, cells, locationId, channel = null) {
 
 // ── Tax choices ─────────────────────────────────────────────────────────────
 
-/** The VAT rates the group menu uses, by name and rate: [{ name, percent, label }]. */
+/** The VAT rates the Multi site menu uses, by name and rate: [{ name, percent, label }]. */
 export function taxChoices(central) {
   const seen = new Map();
   for (const p of listOf(central?.products)) {

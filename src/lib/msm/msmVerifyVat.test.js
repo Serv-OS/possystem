@@ -1,5 +1,5 @@
 // Multi site menu, 17 Oct 2026 verification fixes: VAT rates as live data holds them.
-// Live tax_rates.rate is a FRACTION (0.2 is 20%), and the import copies it into the group menu as it
+// Live tax_rates.rate is a FRACTION (0.2 is 20%), and the import copies it into the Multi site menu as it
 // is. GP took 0.2 as 0.2% and the pickers read "Standard Rate (0.2%)". These run on live shaped rows.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

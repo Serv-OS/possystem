@@ -37,10 +37,13 @@ const race = (p, ms, label) => {
 export const refusalWords = (error) => {
   const m = String(error?.message || error || '');
   if (!m) return 'It did not save. Try again.';
-  if (/row-level security|42501/i.test(m)) return 'You cannot change the group menu (only people ServOS added as an editor can).';
+  if (/row-level security|42501/i.test(m)) return 'You cannot change the Multi site menu (only people ServOS added as an editor can).';
   if (/jwt|expired|401/i.test(m)) return 'Your sign in has expired. Sign in again; nothing was saved.';
-  return m.replace(/^ERROR:\s*/, '').slice(0, 300);
+  return msmName(m.replace(/^ERROR:\s*/, '')).slice(0, 300);
 };
+// 5.12.155: the database's own messages still say "group menu" (they live in SQL already run). The
+// screen always says Multi site menu.
+export const msmName = (text) => String(text || '').replace(/\bgroup menu/gi, 'Multi site menu');
 
 /**
  * The sales read as the screen and riskChecks hold it: Map('location|venueItemId' -> sold in the
@@ -102,14 +105,14 @@ export function createMsmData({ client, report = () => {}, invokeTimeoutMs = 600
       return { venues: out, failed };
     },
     /**
-     * The venue products the group menu manages at a venue, for the Menu Manager lock. null when
+     * The venue products the Multi site menu manages at a venue, for the Menu Manager lock. null when
      * it cannot be read (not installed, switched off or a failure): Menu Manager then behaves as
      * today (the lock is a convenience, the database is the guard).
      * Returns Map(venueItemId -> { productId, kept: [columns] }) or null.
      *
      * 18 Oct 2026: read PAGED, in a fixed order, like soldRecently. The function returns a table,
      * so the Data API's max rows (1,000) cut it with no error: a site selling more than 1,000 of
-     * the group menu's products would have shown every product past the first 1,000 unlocked in
+     * the Multi site menu's products would have shown every product past the first 1,000 unlocked in
      * Menu Manager, and the store's isMsmManaged() would have let the site edit head office fields
      * there. The venue id is unique at a site, so the pages are exact. A failed page is null (as
      * today), never a shorter list. 100 pages is 100,000 products at one site.
@@ -124,9 +127,9 @@ export function createMsmData({ client, report = () => {}, invokeTimeoutMs = 600
     },
 
     /**
-     * Round 2: the option groups the group menu manages at a venue (Menu Manager lock, the sharing
+     * Round 2: the option groups the Multi site menu manages at a venue (Menu Manager lock, the sharing
      * engine's own gate). null when it cannot be read. Returns Map(venueGroupId -> { groupId,
-     * kept: [columns], optionIds: [venue option ids the group menu owns there] }).
+     * kept: [columns], optionIds: [venue option ids the Multi site menu owns there] }).
      * 18 Oct 2026: paged past the 1,000 row cap in a fixed order, as managedItems is.
      */
     async managedGroups(locationId) {

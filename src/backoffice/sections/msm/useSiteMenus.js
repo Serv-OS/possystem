@@ -1,7 +1,7 @@
 // src/backoffice/sections/msm/useSiteMenus.js
 //
-// MULTI SITE MENU (5.12.118): every menu at every site of the group menu, read once for the whole
-// screen. Menu details shows them, and the Products tab says when a site has a menu the group menu
+// MULTI SITE MENU (5.12.118): every menu at every site of the Multi site menu, read once for the whole
+// screen. Menu details shows them, and the Products tab says when a site has a menu the Multi site menu
 // does not manage yet (Peter, 27 Nov 2026: "it needs to find the menus").
 //
 // Returns a Map by menu id; undefined while reading; null when the read failed.

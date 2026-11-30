@@ -1,6 +1,6 @@
 // supabase/functions/msm-publish/index.ts
 //
-// MULTI SITE MENU (17 Oct 2026, v5.11.75): THE PUBLISH RUNNER. Writes the group menu into each
+// MULTI SITE MENU (17 Oct 2026, v5.11.75): THE PUBLISH RUNNER. Writes the Multi site menu into each
 // venue's own rows and sends that venue's tills the same refresh as Push to POS, one venue at a
 // time, one transaction per venue. Deployed with --no-verify-jwt: it checks the caller itself.
 //
@@ -31,7 +31,7 @@
 //     public.msm_apply_site do the work). Before planning, the database must answer
 //     public.msm_sql_contract() >= SQL_CONTRACT: against an older database a site is put back in
 //     the queue with the words "Run 20261017c first", never half applied.
-//   * { action: 'refresh_groups', menu_id }: the one time option group refresh for a group menu
+//   * { action: 'refresh_groups', menu_id }: the one time option group refresh for a Multi site menu
 //     imported before round 2 (a person's call; editor, second step). Every site is read (its
 //     fingerprint first), the pure refresher (msmImport.refreshGroupsPayload) proves zero writes,
 //     and public.msm_import_groups saves it AS THE PERSON, refusing if any site saved meanwhile.
@@ -86,7 +86,8 @@ const json = (body: unknown, status = 200) =>
 type Row = Record<string, any>;
 
 // Plain words for a database error (never a stack, never a key).
-const words = (e: any) => String(e?.message || e || 'Something went wrong').replace(/\s+/g, ' ').slice(0, 300);
+// 5.12.155: the database's own messages still say "group menu"; the screen says Multi site menu.
+const words = (e: any) => String(e?.message || e || 'Something went wrong').replace(/\s+/g, ' ').replace(/\bgroup menu/gi, 'Multi site menu').slice(0, 300);
 
 async function sendEmail(to: string, subject: string, html: string) {
   try {
@@ -141,7 +142,7 @@ async function version(id: string): Promise<Row> {
 async function centralOf(menuId: string, fresh = false) {
   if (!fresh && cache.central.has(menuId)) return cache.central.get(menuId);
   const c = await readCentral(db, menuId);
-  if (!c.ok) throw new Error(`Could not read the group menu (${c.failed.join(', ')})`);
+  if (!c.ok) throw new Error(`Could not read the Multi site menu (${c.failed.join(', ')})`);
   cache.central.set(menuId, c);
   return c;
 }
@@ -425,7 +426,7 @@ Deno.serve(async (req) => {
       if (refusal) return refusal;
       const menuId = String(body.menu_id || '');
       const { data: m } = await db.from('msm_menus').select('id, org_id, status, refreshed_at').eq('id', menuId).maybeSingle();
-      if (!m || m.status !== 'live') return json({ ok: false, error: 'No such group menu.' }, 404);
+      if (!m || m.status !== 'live') return json({ ok: false, error: 'No such Multi site menu.' }, 404);
       const asUser = createClient(SUPABASE_URL, ANON_KEY, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } });
       const { data: can, error: canErr } = await asUser.rpc('msm_can_edit', { p_org: m.org_id });
       if (canErr || can !== true) return json({ ok: false, error: 'Only people ServOS added as an editor can do this.' }, 403);

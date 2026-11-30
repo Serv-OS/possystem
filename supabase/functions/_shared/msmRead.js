@@ -18,11 +18,11 @@ const strip = (rows, key) => rows.map((r) => { const { [key]: _drop, ...rest } =
  * The whole central menu: { ok, failed, error, menu, sites, categories, catSites, groups,
  * groupSites, options, optionSites, products, productSites, siteGroups, round2 }.
  * Round 2's option rows (20261017c) are read too; before that file has run they come back empty
- * with round2 false (the group menu still works as round 1), never as a failed read.
+ * with round2 false (the Multi site menu still works as round 1), never as a failed read.
  */
 export async function readCentral(client, menuId) {
   const out = { ok: false, failed: [], error: null };
-  if (!client || !menuId) { out.failed.push('menu'); out.error = new Error('No group menu'); return out; }
+  if (!client || !menuId) { out.failed.push('menu'); out.error = new Error('No Multi site menu'); return out; }
   const from = (t) => client.from(t);
   const [menu, sites, cats, catSites, groups, groupSites, products, productSites, siteGroups, options, optionSites] = await Promise.all([
     readAllRows(() => from('msm_menus').select('*').eq('id', menuId).order('id')),
@@ -43,7 +43,7 @@ export async function readCentral(client, menuId) {
   if (!round2) { options.rows = []; optionSites.rows = []; }
   const legs = { menu, sites, categories: cats, 'category sites': catSites, 'modifier groups': groups, 'modifier group sites': groupSites, products, 'product sites': productSites, 'site groups': siteGroups, options, 'option sites': optionSites };
   for (const [name, r] of Object.entries(legs)) if (!r.rows) { out.failed.push(name); out.error = out.error || r.error; }
-  if (menu.rows && !menu.rows.length) { out.failed.push('menu'); out.error = out.error || new Error('No such group menu'); }
+  if (menu.rows && !menu.rows.length) { out.failed.push('menu'); out.error = out.error || new Error('No such Multi site menu'); }
   out.menu = menu.rows ? menu.rows[0] || null : null;
   out.sites = sites.rows;
   out.categories = cats.rows;
@@ -64,7 +64,7 @@ export function readChanges(client, changeSetId) {
   return readAllRows(() => client.from('msm_changes').select('*').eq('change_set_id', changeSetId).order('created_at').order('id'));
 }
 
-/** The company's live group menu row (or null), and whether the tables exist. */
+/** The company's live Multi site menu row (or null), and whether the tables exist. */
 export async function readLiveMenu(client, orgId) {
   try {
     const res = await client.from('msm_menus').select('*').eq('org_id', orgId).eq('status', 'live').limit(1).maybeSingle();

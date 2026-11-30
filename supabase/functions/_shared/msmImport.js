@@ -72,7 +72,7 @@ function categoriesInMenu(raw, venueMenuId) {
 }
 
 // The venue products the chosen venue menu sells (17 Oct review: a venue's second menu, such as
-// catering, must never be pulled into the group menu). A product is in when one of its categories
+// catering, must never be pulled into the Multi site menu). A product is in when one of its categories
 // is in the menu, or when it has no category the venue still holds (a product taken out of its
 // category by hand stays the site's to manage, as before). Then the sizes of those products, and
 // the sub items their modifier groups offer (a sub item used only as an option still matches).
@@ -100,7 +100,7 @@ const rateOf = (raw, id) => listOf(raw.taxRates).find((r) => r.id === id) || nul
 // 5.12.123 Combos: a product of type 'combo' whose `combo` column holds at least one step (the
 // object { v, steps: [...] }, or a bare list of steps). The same reading as src/lib/combo.js
 // comboHasSteps (comboSurfaces.test.js keeps the two in step); this file is bundled into an Edge
-// Function, which cannot import from src. The group menu cannot hold a Combo's steps yet, so such a
+// Function, which cannot import from src. The Multi site menu cannot hold a Combo's steps yet, so such a
 // Combo is never brought in: it stays its site's own product, exactly as it is.
 export function comboWithSteps(row) {
   if (!row || row.type !== 'combo') return false;
@@ -128,7 +128,7 @@ function mostCommon(vals, keyOf2 = (v) => JSON.stringify(v ?? null), prefer = un
  *   keepBySite       Map(loc -> Set(venue item ids in the menu))
  *   itemKeyToCentral Map(`loc|venueItemId` -> central product id)
  *   existing         { groupKey: Map(`loc|venueGroupId` -> central group id), groups: [central
- *                    groups] }   for the one time refresh: groups already in the group menu keep
+ *                    groups] }   for the one time refresh: groups already in the Multi site menu keep
  *                    their ids and their rules
  * Returns { groups, groupSites, groupKeyToCentral, options, entries } where entries are the
  * per site facts finalizeOptionSites turns into option site rows once the products are settled.
@@ -186,7 +186,7 @@ export function importGroups({ sites, siteOrder, keepBySite, itemKeyToCentral, i
       members.get(gid).push({ loc: st.location_id, row: gr });
     }
   }
-  // Group rules: the most common at the sites (a group already in the group menu keeps its own);
+  // Group rules: the most common at the sites (a group already in the Multi site menu keeps its own);
   // a site that differs keeps its own value.
   for (const g of groups) {
     const ms = members.get(g.id) || [];
@@ -770,7 +770,7 @@ export function buildCentral(proposal, sites, decisions = {}) {
     const p = products.find((x) => x.id === pid);
     if (p && name && String(name).trim()) { p.name = String(name).trim(); p.menu_name = String(name).trim(); }
   }
-  // Never expected (sizes follow their product): a size whose product is not in the group menu.
+  // Never expected (sizes follow their product): a size whose product is not in the Multi site menu.
   const ids = new Set(products.map((p) => p.id));
   for (const p of products) if (p.parent_product_id && !ids.has(p.parent_product_id)) p.parent_product_id = null;
   // Options pointing at a product that was left out keep their item at the venue only (the site
@@ -779,7 +779,7 @@ export function buildCentral(proposal, sites, decisions = {}) {
   const options = listOf(proposal.options).map((o) => ({ ...o }));
 
   const central = {
-    menu: { id: 'import', name: decisions.menuName || 'Group menu', description: decisions.menuDescription || '', use_name_everywhere: false, refreshed_at: 'import' },
+    menu: { id: 'import', name: decisions.menuName || 'Multi site menu', description: decisions.menuDescription || '', use_name_everywhere: false, refreshed_at: 'import' },
     sites: proposal.sites, categories: proposal.categories, catSites: proposal.catSites,
     groups, groupSites: proposal.groupSites.map((gs) => ({ ...gs, kept: { ...(gs.kept || {}) } })), options, optionSites: [],
     products, productSites,
@@ -881,7 +881,7 @@ export function importPayload(central, { orgId, name, description }) {
   const sitesOf = (rows, key, id) => rows.filter((r) => r[key] === id);
   return {
     org_id: orgId,
-    menu: { name: name || central.menu?.name || 'Group menu', description: description ?? central.menu?.description ?? '' },
+    menu: { name: name || central.menu?.name || 'Multi site menu', description: description ?? central.menu?.description ?? '' },
     sites: central.sites.map((s) => ({ location_id: s.location_id, venue_menu_id: s.venue_menu_id })),
     categories: central.categories.map((c) => ({ ...c, sites: sitesOf(central.catSites, 'category_id', c.id).map((r) => ({ location_id: r.location_id, venue_category_id: r.venue_category_id })) })),
     groups: central.groups.map((g) => ({ ...g, options: [], sites: sitesOf(central.groupSites, 'group_id', g.id).map((r) => ({ location_id: r.location_id, venue_group_id: r.venue_group_id, kept: r.kept || {} })) })),
@@ -891,12 +891,12 @@ export function importPayload(central, { orgId, name, description }) {
 }
 
 /**
- * THE ONE TIME REFRESH (design 1.9): a group menu imported before round 2 holds its option groups
+ * THE ONE TIME REFRESH (design 1.9): a Multi site menu imported before round 2 holds its option groups
  * as a jsonb list. This brings them in as rows (union across sites, default prices, each site's
  * own prices, names, links and "Then ask", the groups those ask next), the group rules each site
  * keeps, and VAT by order type for every product, WITHOUT changing anything at any site: the same
  * self check proves zero writes, or nothing is saved.
- *   central  readCentral(...) (the live group menu)
+ *   central  readCentral(...) (the live Multi site menu)
  *   sites    [{ location_id, name, raw }]  readVenueRaw for every site of the menu
  * Returns { ok, payload, check, counts, words }. payload is what public.msm_import_groups takes.
  */
@@ -911,7 +911,7 @@ export function refreshGroupsPayload(central, sites, opts = {}) {
   const masterSite = (() => { const counts = new Map(); for (const g of listOf(central.groups)) if (g.source_location_id) counts.set(g.source_location_id, (counts.get(g.source_location_id) || 0) + 1); return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || S[0]?.location_id || null; })();
   const siteOrder = [...S].sort((a, b) => (a.location_id === masterSite ? -1 : b.location_id === masterSite ? 1 : 0));
   const ig = importGroups({ sites: S, siteOrder, keepBySite, itemKeyToCentral, idGen, masterSite, existing: { groupKey, groups: listOf(central.groups) } });
-  // Groups already in the group menu that no site uses now stay as they are (no sites, no options).
+  // Groups already in the Multi site menu that no site uses now stay as they are (no sites, no options).
   const groups = [...ig.groups];
   for (const g of listOf(central.groups)) if (!groups.some((x) => x.id === g.id)) groups.push({ ...g, options: [] });
   // VAT by order type for every product.
@@ -946,7 +946,7 @@ export function refreshGroupsPayload(central, sites, opts = {}) {
   next.optionSites = finalizeOptionSites(next, ig.entries);
   // The proof: zero writes at every site with everything THE REFRESH brings in touched (every
   // group rule, option and option site, and every product's VAT by order type). Anything else the
-  // group menu and a site already disagree on (an old failed publish, a product removed by hand)
+  // Multi site menu and a site already disagree on (an old failed publish, a product removed by hand)
   // is not the refresh's to judge and never blocks it.
   const touched = touchedFromChanges(touchRefresh(next));
   const problems = [];

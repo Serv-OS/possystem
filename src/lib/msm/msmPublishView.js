@@ -225,7 +225,7 @@ export function siteCards(sites, history, opts = {}) {
   });
 }
 
-/** Venues of the company not yet in the group menu (for Add a site). */
+/** Venues of the company not yet in the Multi site menu (for Add a site). */
 export function sitesToAdd(companySites, central) {
   const inMenu = new Set(listOf(central?.sites).map((s) => s.location_id));
   return listOf(companySites).filter((s) => !inMenu.has(s.id)).sort((a, b) => String(a.name).localeCompare(String(b.name)));

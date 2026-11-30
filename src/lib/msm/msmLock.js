@@ -3,7 +3,7 @@
 // MULTI SITE MENU, ROUND 2 (17 Oct 2026, v5.11.75, design 3.2 and the design review): the Menu
 // Manager lock. Pure, tested (msmLock.test.js).
 //
-// A product or an option group that the group menu manages at a site has fields head office owns:
+// A product or an option group that the Multi site menu manages at a site has fields head office owns:
 // a change made to them at the site is replaced by the next publish, so the site's screens show
 // them read only and the store refuses to save them (every screen goes through the store: Menu
 // Manager, the menu visualiser, the canvas menu, the AI tools and the bulk VAT tool). A field the
@@ -21,7 +21,7 @@ import { activeTaxText as tt } from '../taxWords.js';
 const has = (o, k) => !!o && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k);
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
-// Store patch keys (camel and snake spellings) -> the venue column the group menu owns.
+// Store patch keys (camel and snake spellings) -> the venue column the Multi site menu owns.
 export const OWNED_ITEM_KEYS = Object.freeze({
   name: 'name', menuName: 'menu_name', menu_name: 'menu_name',
   receiptName: 'receipt_name', receipt_name: 'receipt_name',
@@ -37,13 +37,13 @@ export const OWNED_ITEM_KEYS = Object.freeze({
   soldAlone: 'sold_alone', sold_alone: 'sold_alone', type: 'type',
   itemCode: 'item_code', item_code: 'item_code', parentId: 'parent_id', parent_id: 'parent_id',
   price: 'pricing',
-  // 5.12.124: a Combo's steps (menu_items.combo). Head office sets them in the group menu; a site
+  // 5.12.124: a Combo's steps (menu_items.combo). Head office sets them in the Multi site menu; a site
   // that keeps its own steps (kept 'combo') edits them here.
   combo: 'combo',
 });
 
 // The prices head office owns inside pricing (the Standard price and the order type prices publish
-// writes). Delivery stays editable at the site (5.12.120): the group menu writes a delivery price
+// writes). Delivery stays editable at the site (5.12.120): the Multi site menu writes a delivery price
 // only where it holds one (msmPlan writesChannel), and a site that has its own keeps it. A site
 // that changes one the group set shows as drift, as any edit made around the lock does.
 // pricing.menus (timed menu prices) and anything else stay the site's (17 Oct verification).
@@ -76,7 +76,7 @@ export const lockWord = (col) => tt(WORDS[col] || 'this setting', { mid: true })
 
 /** The words every lock note uses. */
 export const LOCK_WORDS = Object.freeze({
-  product: 'Head office sets this in the Multi site menu. Ask the people who run your group menu to change it there.',
+  product: 'Head office sets this in the Multi site menu. Ask the people who run your Multi site menu to change it there.',
   group: 'This option group is managed by head office in the Multi site menu. Its name, rules, options and prices are set there.',
   stillYours: 'Still yours here: button colour, order, print centre, timed menu prices, 86, cooking preferences and recipes.',
 });
@@ -86,7 +86,7 @@ export const LOCK_WORDS = Object.freeze({
 const keptSet = (kept) => new Set((Array.isArray(kept) ? kept : kept instanceof Set ? [...kept] : []).filter((k) => k !== 'no_price'));
 
 /**
- * The part of a store patch a site may save on a product the group menu manages.
+ * The part of a store patch a site may save on a product the Multi site menu manages.
  *   patch   the store patch (camel or snake keys)
  *   cur     the product as the store holds it now (for the prices)
  *   kept    the columns this site keeps as its own (msm_managed_items kept)
@@ -152,11 +152,11 @@ export function lockedItemPatch(patch, cur, kept = []) {
 }
 
 /**
- * The part of a store patch a site may save on an option group the group menu manages.
+ * The part of a store patch a site may save on an option group the Multi site menu manages.
  *   patch      { name, min, max, selectionType, options, ... }
  *   cur        the group as the store holds it now
  *   kept       the group columns this site keeps (msm_managed_groups kept)
- *   ownedIds   the venue option ids the group menu owns in this group (Set or array)
+ *   ownedIds   the venue option ids the Multi site menu owns in this group (Set or array)
  * Options: head office's options keep their name, price, sub item and Then ask, and are never taken
  * out; options the site added itself, and any other key, stay the site's.
  * Returns { patch, dropped: [columns] }.

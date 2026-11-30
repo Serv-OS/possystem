@@ -273,7 +273,7 @@ export function summarise(changes, central, opts = {}) {
       else if (a.archived === true) out.push(`${label} comes off the menu at every site (nothing is deleted).`);
       else if (a.archived === false) out.push(`${label} comes back on the menu.`);
       else if ('label' in a) out.push(`Category ${ch.before?.label && ch.before.label !== a.label ? `${ch.before.label} is` : 'is'} renamed to ${a.label} at every site.`);
-      // 5.12.116: which menus it is on. The names come from the group menu with the draft applied.
+      // 5.12.116: which menus it is on. The names come from the Multi site menu with the draft applied.
       else if ('menu_keys' in a) out.push(`${label} is now on ${menuKeyNames(a.menu_keys, new Map([['main', mainMenuWords(C.menu)], ...allExtraMenus(C.menu).map((m) => [m.id, m.name])]))}. Its products follow it.`);
       else { const words = [...new Set(Object.keys(a).map(fieldWord))]; out.push(`Category ${label}: ${andList(words)} change${words.length === 1 && !/s$/.test(words[0]) ? 's' : ''} at every site.`); }
     }
@@ -283,7 +283,7 @@ export function summarise(changes, central, opts = {}) {
       // 5.12.116: the group's other menus.
       if ('extra_menus' in a) for (const w of extraMenusChangeWords(ch.before?.extra_menus, a.extra_menus)) out.push(`${w.charAt(0).toUpperCase()}${w.slice(1)}.`);
     }
-    if (ch.target === 'menu_site' && ch.op === 'create') out.push(`${siteName(ch.location_id)} is added to the group menu.`);
+    if (ch.target === 'menu_site' && ch.op === 'create') out.push(`${siteName(ch.location_id)} is added to the Multi site menu.`);
   }
   const where = (k) => (k === '*' ? (allSites > 1 ? 'every site' : 'the site') : siteName(k));
   const priceLine = (m, word) => {
@@ -306,7 +306,7 @@ export function summarise(changes, central, opts = {}) {
   if (newSubs.length) out.push(`${newSubs.length} new sub item${newSubs.length === 1 ? '' : 's'} (only used as options): ${nameList(newSubs)}.`);
   for (const [loc, names] of offAt) out.push(names.length === 1 ? `${names[0]} is turned off at ${siteName(loc)}.` : `${names.length} products are turned off at ${siteName(loc)}: ${nameList(names)}.`);
   for (const [loc, names] of onAt) out.push(names.length === 1 ? `${names[0]} is turned on at ${siteName(loc)}.` : `${names.length} products are turned on at ${siteName(loc)}: ${nameList(names)}.`);
-  for (const [loc, names] of joined) out.push(`${nameList(names)} at ${siteName(loc)} ${names.length === 1 ? 'joins' : 'join'} the group menu (nothing changes there).`);
+  for (const [loc, names] of joined) out.push(`${nameList(names)} at ${siteName(loc)} ${names.length === 1 ? 'joins' : 'join'} the Multi site menu (nothing changes there).`);
   // On sale at a site for the first time, with the price it goes on at and its sizes under it:
   // "House Red and 3 sizes go on sale at Location 2 (175 ml glass 5.50, 250 ml glass 8.25, Bottle 22.00)."
   for (const [loc, rows] of newAt) {

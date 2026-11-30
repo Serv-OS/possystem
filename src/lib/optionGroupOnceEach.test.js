@@ -11,7 +11,7 @@
 //     choices (Menu Manager's Pick many, and the Multi site menu);
 //   * plain "multiple" is unchanged on the POS and kiosk, and online ordering now lets the same
 //     option be added again too, so every way of ordering follows one rule;
-//   * the two group menu database lists take the new kind (20261213a).
+//   * the two Multi site menu database lists take the new kind (20261213a).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -75,9 +75,9 @@ test('the tick sits under Several choices: it is never a fourth button, and it r
   assert.equal(CHOICE_WORDS.multiple_once, 'Several choices, each option only once');
 });
 
-// ── The group menu: the model, a staged change, a publish ───────────────────
+// ── The Multi site menu: the model, a staged change, a publish ───────────────────
 
-test('the group menu takes the new kind and still refuses a made up one', () => {
+test('the Multi site menu takes the new kind and still refuses a made up one', () => {
   assert.deepEqual([...SELECTION_TYPES], ['single', 'multiple', 'quantity', 'multiple_once']);
   const ch = (t) => ({ target: 'modifier_group', entity_id: 'aaaaaaaa-0000-4000-8000-000000000001', location_id: null, op: 'update', after: { selection_type: t } });
   assert.equal(checkChange(ch('multiple_once')).ok, true);
@@ -89,9 +89,9 @@ test('publishing the tick writes the kind to the site group, and nothing else', 
   const v = groupVenues();
   const sites = groupSites(v);
   const { central } = buildCentral(proposeImport(sites, { idGen: idGen() }), sites, {}, { idGen: idGen('g') });
-  central.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Group menu', description: '', use_name_everywhere: false, refreshed_at: '2026-10-17' };
+  central.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Multi site menu', description: '', use_name_everywhere: false, refreshed_at: '2026-10-17' };
   const gs = central.groupSites.find((r) => r.location_id === A && r.venue_group_id && !(r.kept && 'selection_type' in r.kept));
-  assert.ok(gs, 'a group at site A that follows the group menu');
+  assert.ok(gs, 'a group at site A that follows the Multi site menu');
   const g = central.groups.find((x) => x.id === gs.group_id);
   const change = { target: 'modifier_group', entity_id: g.id, location_id: null, op: 'update', after: { selection_type: 'multiple_once' }, before: { selection_type: g.selection_type } };
   const plan = planSite({ central: applyChanges(central, [change]).central, touched: touchedFromChanges([change]), locationId: A, orgId: ORG, venue: v[A] });
@@ -106,7 +106,7 @@ test('publishing the tick writes the kind to the site group, and nothing else', 
 
 // ── The database file ───────────────────────────────────────────────────────
 
-test('20261213a swaps the one list in the two group menu functions, as they are on the database', () => {
+test('20261213a swaps the one list in the two Multi site menu functions, as they are on the database', () => {
   const sql = read('../../supabase/migrations/20261213a_OPS_option_group_once_each.sql');
   const rb = read('../../supabase/migrations/20261213a_OPS_option_group_once_each_ROLLBACK.sql');
   const list = (kinds) => `array[${kinds.map((k) => `''${k}''`).join(', ')}]`;

@@ -2,7 +2,7 @@
 //
 // msm_managed_items and msm_managed_groups return a table, so PostgREST's max rows (1,000 on both
 // projects) cut them with no error (reference_postgrest_max_rows_cap), the same fault class as
-// msm_sold_recently (msmSoldCap.test.js). A site selling more than 1,000 of the group menu's
+// msm_sold_recently (msmSoldCap.test.js). A site selling more than 1,000 of the Multi site menu's
 // products showed every product past the first 1,000 UNLOCKED in Menu Manager, the lock count read
 // 1,000, and the store's isMsmManaged() let the site edit head office fields there. Both reads now
 // page in a fixed order (the venue id is unique at a site, so the pages are exact); a failed page is
@@ -113,7 +113,7 @@ test('the store gate sees every one of 2,000 managed products and 1,200 groups (
   assert.equal(isMsmManagedGroup('vg-01199'), true);
   assert.deepEqual(s.kept.get('vi-00999'), ['price']);
   assert.deepEqual([...s.groupOptions.get('vg-01199')], ['vo-01199-a', 'vo-01199-b']);
-  assert.equal(isMsmManaged('vi-02000'), false, 'a product the group menu does not manage stays the site\'s own');
+  assert.equal(isMsmManaged('vi-02000'), false, 'a product the Multi site menu does not manage stays the site\'s own');
   setMsmManaged(null, null, null);
 });
 

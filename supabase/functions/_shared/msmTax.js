@@ -7,7 +7,7 @@
 // Peter, 17 Oct 2026: price per order type and VAT per order type, "a bit more idiot proof".
 //
 // THE RULES (design 5.3 and the design review)
-//   * The group menu holds msm_products.tax_by_type: { "takeaway": { name, percent }, ... }, only
+//   * The Multi site menu holds msm_products.tax_by_type: { "takeaway": { name, percent }, ... }, only
 //     the four ORDER_TYPE_TAX_KEYS. A missing key means "same as the product's VAT".
 //   * Publish writes menu_items.tax_overrides as { key: <that site's own tax_rates.id> }, mapped by
 //     name and percent, then the only rate at that percent, then (for 0%) the zero, exempt or

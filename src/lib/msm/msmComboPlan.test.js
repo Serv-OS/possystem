@@ -1,8 +1,8 @@
-// msmComboPlan.test.js: a Combo with steps in the GROUP menu, published to each site (5.12.124).
+// msmComboPlan.test.js: a Combo with steps in the MULTI SITE menu, published to each site (5.12.124).
 //
 // Peter, 27 Nov 2026: "make sure its also in the multi site menu manager properly".
-// The group menu holds a Combo's steps in the same shape a site does (msm_products.combo), with
-// each step product being one of the group menu's own products. Publish writes each site's Combo
+// The Multi site menu holds a Combo's steps in the same shape a site does (msm_products.combo), with
+// each step product being one of the Multi site menu's own products. Publish writes each site's Combo
 // with those swapped for THAT site's own items (supabase/functions/_shared/msmPlan.js mapCombo):
 //   * a step product not sold at a site is left out there, and said;
 //   * a step nobody has to answer that ends up empty is left out there;
@@ -34,7 +34,7 @@ function setup() {
   const v = groupVenues();
   const sites = groupSites(v);
   const central = buildCentral(proposeImport(sites, { idGen: idGen() }), sites, {}, { idGen: idGen('g') }).central;
-  central.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Group menu', description: '', use_name_everywhere: false, refreshed_at: '2026-10-17' };
+  central.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Multi site menu', description: '', use_name_everywhere: false, refreshed_at: '2026-10-17' };
   const P = (n) => central.products.find((p) => p.name === n);
   return { v, central, P };
 }
@@ -60,7 +60,7 @@ const plan = (central, changes, loc, venue) => {
   const after = applyChanges(central, changes).central;
   return { after, plan: planSite({ central: after, touched: touchedFromChanges(changes), locationId: loc, orgId: ORG, venue }) };
 };
-// Publish a set everywhere: the group menu and each site as they are afterwards.
+// Publish a set everywhere: the Multi site menu and each site as they are afterwards.
 function publish(central, v, changes) {
   const after = applyChanges(central, changes).central;
   const next = {};
@@ -218,7 +218,7 @@ test('a product turned on or off at a site joins or leaves the step there, with 
   // Tea goes on sale at Site C. Only that is staged.
   const teaOn = [{ target: 'product_site', entity_id: P('Tea').id, location_id: C, op: 'update', after: { active: true }, before: { active: false } }];
   const second = publish(first.central, first.v, teaOn);
-  assert.deepEqual(stepIds(comboAt(second, C), 'st-drink'), [S('m-latte', C), S('m-tea', C), S('m-mocha', C)], 'Tea joins the step at C, in the group menu\'s order');
+  assert.deepEqual(stepIds(comboAt(second, C), 'st-drink'), [S('m-latte', C), S('m-tea', C), S('m-mocha', C)], 'Tea joins the step at C, in the Multi site menu\'s order');
   assert.deepEqual(second.plans[A].lines, [], 'nothing changes at A');
   assert.deepEqual(second.plans[B].lines, [], 'nothing changes at B');
   // Cookie comes off sale at Site A: it leaves the step there. The step can still be answered.
@@ -243,10 +243,10 @@ test('removing the last product of a must choose step is stopped, in words, befo
   const pv1 = previewSet(first.central, one, first.v, { orgId: ORG, siteNames: SITES });
   assert.equal(pv1.ok, true, JSON.stringify(pv1.sites.map((s) => s.health.blocking)));
   const planA = pv1.sites.find((s) => s.location_id === A).plan;
-  assert.ok(planA.problems.some((p) => p.code === 'combo_pick_left_out' && p.words === '"Cookie" was removed from the group menu, so it is left out of "Pick 2 bites" in "Breakfast Deal".'));
+  assert.ok(planA.problems.some((p) => p.code === 'combo_pick_left_out' && p.words === '"Cookie" was removed from the Multi site menu, so it is left out of "Pick 2 bites" in "Breakfast Deal".'));
 });
 
-test('the group menu itself refuses steps that could never work', () => {
+test('the Multi site menu itself refuses steps that could never work', () => {
   const { central, P } = setup();
   const ctx = { live: central, eff: central };
   const base = { id: COMBO, name: 'Deal', type: 'combo', category_id: P('Latte').category_id, default_price: 6, ...tax(P) };
@@ -270,7 +270,7 @@ test('the group menu itself refuses steps that could never work', () => {
   delete staged.id;                                            // a change's `after` never carries the id
   const after = applyChanges(central, [{ target: 'product', entity_id: COMBO, location_id: null, op: 'create', after: staged, before: {} }]).central;
   const c = checkCentral(after, touchedFromChanges([{ target: 'product', entity_id: COMBO, op: 'create', after: { combo: {} } }]));
-  assert.ok(c.blocking.some((b) => b.code === 'combo_step_empty' && b.words === '"Pick one" in "Deal" has no product in the group menu, and customers must choose. Add a product to the step, or let customers skip it.'), JSON.stringify(c.blocking));
+  assert.ok(c.blocking.some((b) => b.code === 'combo_step_empty' && b.words === '"Pick one" in "Deal" has no product in the Multi site menu, and customers must choose. Add a product to the step, or let customers skip it.'), JSON.stringify(c.blocking));
 });
 
 test('a site that keeps its own steps is never written; "Use the group\'s" writes them', () => {
@@ -303,21 +303,21 @@ test('odd states never crash the planner', () => {
   const changes = newCombo(central, P);
   const after = applyChanges(central, changes).central;
   const T = () => touchedFromChanges(changes);
-  // 1. The site's own menu the group menu writes into was deleted at the site (the 5.12.122 crash).
+  // 1. The site's own menu the Multi site menu writes into was deleted at the site (the 5.12.122 crash).
   const noMenu = { ...v[A], menus: [] };
   const p1 = planSite({ central: after, touched: T(), locationId: A, orgId: ORG, venue: noMenu });
   assert.ok(p1.problems.some((p) => p.code === 'no_venue_menu'));
   assert.deepEqual(p1.writes.items.insert, []);
-  // 2. A site that is not in the group menu at all.
+  // 2. A site that is not in the Multi site menu at all.
   const p2 = planSite({ central: after, touched: T(), locationId: 'dddddddd-0000-4000-8000-0000000d0004', orgId: ORG, venue: v[A] });
   assert.equal(p2.notAtSite, true);
-  // 3. A step names a product that is not in the group menu (deleted by hand, an old draft).
+  // 3. A step names a product that is not in the Multi site menu (deleted by hand, an old draft).
   const ghost = dealSteps(P);
   ghost.steps[0].products.push({ itemId: '00000000-0000-4000-8000-00000000dead', bump: 0 });
   const c3 = newCombo(central, P, { steps: ghost });
   const p3 = plan(central, c3, A, v[A]).plan;
   assert.deepEqual(stepIds(p3.writes.items.insert.find((i) => i.name === 'Breakfast Deal'), 'st-drink'), ['m-latte', 'm-tea', 'm-mocha']);
-  assert.ok(p3.problems.some((p) => p.code === 'combo_pick_left_out' && p.words === '"Pick a drink" in "Breakfast Deal" lists a product that is no longer in the group menu. It is left out.'));
+  assert.ok(p3.problems.some((p) => p.code === 'combo_pick_left_out' && p.words === '"Pick a drink" in "Breakfast Deal" lists a product that is no longer in the Multi site menu. It is left out.'));
   // 4. Rubbish in the field: nothing is written for it and nothing throws.
   for (const junk of ['x', 7, [], { steps: 'x' }, { v: 1, steps: [null, 3] }]) {
     const cj = newCombo(central, P, { steps: dealSteps(P) });

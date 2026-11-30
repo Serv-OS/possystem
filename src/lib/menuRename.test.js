@@ -99,7 +99,7 @@ test('a name is 60 letters at most, the Multi site menu\'s own limit, and is sav
   assert.equal(menuNameProblem(MENUS, 'menu-cater', 'x'.repeat(60)), '');
   assert.match(menuNameProblem(MENUS, 'menu-cater', 'x'.repeat(61)), /60 letters at most\. This one is 61\./);
   assert.equal(cleanMenuName('  Mozz   Catering '), 'Mozz Catering');
-  // The same limit the group menu keeps for its menus, so a site's menu can always be found and added.
+  // The same limit the Multi site menu keeps for its menus, so a site's menu can always be found and added.
   assert.match(read('../../supabase/functions/_shared/msmMenus.js'), /export const EXTRA_MENU_NAME_MAX = 60;/);
 });
 

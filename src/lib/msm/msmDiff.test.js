@@ -9,7 +9,7 @@ function setup() {
   const v = venues();
   const sites = importSites(v);
   const { central } = buildCentral(proposeImport(sites, { idGen: idGen() }), sites, {}, { idGen: idGen('g') });
-  central.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Group menu', description: '', use_name_everywhere: false };
+  central.menu = { id: '99999999-0000-4000-8000-000000000001', name: 'Multi site menu', description: '', use_name_everywhere: false };
   return { v, central, P: (n) => central.products.find((p) => p.name === n) };
 }
 

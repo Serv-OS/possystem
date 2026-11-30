@@ -45,13 +45,13 @@ test('20261216a adds `combo` (and only that) to each list the database checks, a
   }
   // The new products' list (live holds tax_profile_id there since 20261209a; the model sends it only with a profile).
   assert.ok(P.includes("'tax_overrides', 'tax_profile_id'];") && P.includes("'tax_overrides', 'tax_profile_id', 'combo'];"));
-  // The group menu saves the steps (insert and update) and the site's row gets them (insert and update).
+  // The Multi site menu saves the steps (insert and update) and the site's row gets them (insert and update).
   for (const s of [
     'family_base, tax_by_type, combo)', 'r.family_base, r.tax_by_type, r.combo\n', 'family_base, tax_by_type, combo, updated_at) =', 'r.family_base, r.tax_by_type, r.combo, now()',
     'tags, item_code, tax_overrides, tax_profile_id, combo, created_at, updated_at)', 'r.tax_profile_id, r.combo, v_now, v_now',
     'item_code, tax_profile_id, combo, tax_overrides, pricing, updated_at) =', 'r.item_code, r.tax_profile_id, r.combo,\n',
   ]) assert.ok(P.includes(s), s);
-  // The checks: every product a step names is the group menu's own (or new in the draft), never the
+  // The checks: every product a step names is the Multi site menu's own (or new in the draft), never the
   // Combo itself; publish refuses a step outside the menu, and a site item that is not that site's.
   assert.match(P, /raise exception 'A step of this Combo names a product that is not in this group menu\.' using errcode = '42501';/);
 
