@@ -1109,6 +1109,7 @@ function VenuePlanPanel({ location, onError }) {
   return (
     <div style={BOX}>
       <div style={TITLE}>Plan</div>
+      <div style={{ ...QUIET, marginBottom: 6 }}>Set automatically from the venue's monthly invoice in the CRM, matched by its ServOS ID. A change made here is replaced at the next daily sync if the CRM bills something else.</div>
       {data == null && <div style={QUIET}>Loading the plan.</div>}
       {data?.error && <ErrorNote text="The plan could not be read. Try again in a moment." detail={data.error} />}
       {data && !data.error && data.typed === false && (

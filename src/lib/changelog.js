@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    v: '5.12.181',
+    date: '1 Dec 2026',
+    items: [
+      'Admin, Processing, Plan: each venue\'s plan, extra devices and HubRise now come from its monthly invoice in the ServOS CRM, matched by its ServOS ID, every day and whenever that invoice is saved.',
+      'Back Office, Settings, Billing: invoice and card links on the new billing.serv-os.app address work.',
+    ],
+  },
+  {
     v: '5.12.180',
     date: '1 Dec 2026',
     items: [
