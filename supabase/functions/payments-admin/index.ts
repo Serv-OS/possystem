@@ -41,6 +41,7 @@ import {
 import { secondStepRefusal } from '../_shared/second-step.ts';
 import { decideCrmPlan, sameSecret, MAX_VENUES } from '../_shared/crmPlanSyncRules.js';
 import { normalizeVenueCode } from '../_shared/boBillingRules.js';
+import { cardFigures, monthRange } from '../_shared/crmCardFiguresRules.js';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -180,6 +181,7 @@ async function crmPlanSync(req: Request, secret: string): Promise<Response> {
   const expected = Deno.env.get('CRM_BILLING_SECRET') || '';
   if (!sameSecret(secret, expected)) return json({ error: 'Unauthorized' }, 401);
   const body = await req.json().catch(() => ({}));
+  if (body?.action === 'crm_card_figures') return await crmCardFigures(body);
   if (body?.action !== 'crm_plan_sync' || !Array.isArray(body?.venues)) return json({ error: 'action crm_plan_sync with venues[] required' }, 400);
   const entries = body.venues.slice(0, MAX_VENUES)
     .map((v: any) => ({ ...v, code: normalizeVenueCode(v?.venue_code) }))
@@ -221,6 +223,29 @@ async function crmPlanSync(req: Request, secret: string): Promise<Response> {
   }
   console.log(`crm_plan_sync: ${results.filter((r) => r.status === 'set').length} set, ${results.filter((r) => r.status === 'unchanged').length} unchanged, ${results.filter((r) => r.status === 'skip').length} skipped, ${results.filter((r) => r.status === 'error').length} errors`);
   return json({ ok: true, results });
+}
+
+// One month of every venue's card money for the CRM (_shared/crmCardFiguresRules.js).
+// Reads EVERY live payment of the month, a page at a time, in a fixed order
+// (created_at, then psp_reference) so no row is skipped or read twice.
+async function crmCardFigures(body: any): Promise<Response> {
+  const range = monthRange(body?.month);
+  if (!range) return json({ error: 'month must look like 2026-11' }, 400);
+  const rows: any[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await platformAdmin.from('adyen_payments')
+      .select('store, currency, success, amount_minor, amount_refunded_minor, commission_minor, fee_minor')
+      .eq('live', true).gte('created_at', range[0]).lt('created_at', range[1])
+      .order('created_at', { ascending: true }).order('psp_reference', { ascending: true })
+      .range(from, from + 999);
+    if (error) return json({ error: `payments read failed: ${error.message}` }, 500);
+    rows.push(...(data ?? []));
+    if (!data || data.length < 1000) break;
+    if (from > 400000) return json({ error: 'too many payments in one month to read' }, 500);
+  }
+  const { data: st } = await platformAdmin.from('platform_settings').select('adyen_reseller_buy_percent, adyen_reseller_buy_fixed_minor').limit(1).maybeSingle();
+  const buy = { percent: (st as any)?.adyen_reseller_buy_percent ?? 0.10, fixedMinor: (st as any)?.adyen_reseller_buy_fixed_minor ?? 5 };
+  return json({ ok: true, month: body.month, buy, read: rows.length, venues: cardFigures(rows, buy) });
 }
 
 Deno.serve(async (req) => {

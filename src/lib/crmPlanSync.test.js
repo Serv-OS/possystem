@@ -51,3 +51,20 @@ test('payments-admin takes the secret path only for crm_plan_sync, before the lo
   assert.ok(secretAt > 0 && secretAt < authAt);
   assert.match(fn, /body\?\.action !== 'crm_plan_sync'/);
 });
+
+import { cardFigures, monthRange } from '../../supabase/functions/_shared/crmCardFiguresRules.js';
+test('card figures per venue and currency, Adyen cost estimated where not yet reported', () => {
+  const rows = [
+    { store: 'SV-1013', currency: 'GBP', amount_minor: 1000, commission_minor: 9, fee_minor: 4 },
+    { store: 'SV-1013', currency: 'GBP', amount_minor: 1000, commission_minor: 9, fee_minor: null },
+    { store: 'SV-1013', currency: 'GBP', amount_minor: 500, commission_minor: 5, fee_minor: null, success: false },
+    { store: 'SV-1018', currency: 'USD', amount_minor: 3000, commission_minor: 80, fee_minor: 50 },
+  ];
+  const [uk, us] = [...cardFigures(rows, { percent: 0.10, fixedMinor: 2 })].sort((a, b) => a.currency.localeCompare(b.currency));
+  assert.equal(uk.payments, 2); assert.equal(uk.volume, 2000); assert.equal(uk.venue_fees, 18);
+  assert.equal(uk.adyen_cost_known, 4); assert.equal(uk.adyen_cost, 8); assert.equal(uk.adyen_cost_estimated, true);
+  assert.equal(uk.franpos, 2 + 4); assert.equal(uk.servos_keeps, 18 - 8 - 6);
+  assert.equal(us.currency, 'USD'); assert.equal(us.adyen_cost_estimated, false);
+  assert.deepEqual(monthRange('2026-11'), ['2026-11-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z']);
+  assert.equal(monthRange('Nov'), null);
+});

@@ -1,0 +1,58 @@
+// _shared/crmCardFiguresRules.js: each venue's card money for one month, for the
+// ServOS CRM (v5.12.181, 1 Dec 2026).
+//
+// Peter: "the card rates we charge each customer and our costs ... it needs to
+// pull from Adyen so we can get accurate figures at any time." Every Adyen
+// payment is already stored in platform adyen_payments by the Adyen webhooks
+// and settlement reports: amount, the venue's fee from its rate card
+// (commission_minor) and Adyen's own cost (fee_minor: interchange, scheme fees
+// and Adyen's markup, from the settlement report). FranPOS's buy margin is not
+// in Adyen's report, so it comes from the buy rate on file
+// (platform_settings.adyen_reseller_buy_percent / _fixed_minor).
+//
+// Per venue code and currency, all in minor units, never added across currencies:
+//   payments, volume, refunded, venue_fees, adyen_cost_known (payments the
+//   settlement report has covered), costed (how many), adyen_cost (known plus an
+//   estimate for the rest at the same cost per pound), franpos, servos_keeps.
+//
+// PURE: node tests load it and the edge function imports it under Deno.
+
+const r = (n) => Math.round(Number(n) || 0);
+
+/** Sum one month of payment rows. buy = { percent, fixedMinor } (0.10 means 0.10%). */
+export function cardFigures(rows, buy = {}) {
+  const pct = Number(buy.percent ?? 0.10) / 100;
+  const fixed = Number(buy.fixedMinor ?? 0);
+  const by = new Map();
+  for (const p of rows || []) {
+    if (!p || p.success === false) continue;
+    const code = String(p.store || '').trim().toUpperCase() || 'NO VENUE';
+    const cur = String(p.currency || 'GBP').toUpperCase();
+    const k = `${code}|${cur}`;
+    const v = by.get(k) || { venue_code: code, currency: cur, payments: 0, volume: 0, refunded: 0, venue_fees: 0, adyen_cost_known: 0, costed: 0, costed_volume: 0 };
+    v.payments += 1;
+    v.volume += r(p.amount_minor);
+    v.refunded += r(p.amount_refunded_minor);
+    v.venue_fees += r(p.commission_minor);
+    if (p.fee_minor != null) { v.adyen_cost_known += r(p.fee_minor); v.costed += 1; v.costed_volume += r(p.amount_minor); }
+    by.set(k, v);
+  }
+  return [...by.values()].map((v) => {
+    const uncosted = v.volume - v.costed_volume;
+    const est = v.costed_volume > 0 ? Math.round((v.adyen_cost_known / v.costed_volume) * uncosted) : 0;
+    const adyen_cost = v.adyen_cost_known + est;
+    const franpos = Math.round(v.volume * pct + v.payments * fixed);
+    const { costed_volume, ...out } = v;
+    return { ...out, adyen_cost, adyen_cost_estimated: v.costed < v.payments, franpos, servos_keeps: v.venue_fees - adyen_cost - franpos };
+  }).sort((a, b) => b.volume - a.volume);
+}
+
+/** "2026-11" -> [start, end) ISO strings in UTC. null when not a month. */
+export function monthRange(month) {
+  const m = /^(\d{4})-(\d{2})$/.exec(String(month || ''));
+  if (!m) return null;
+  const y = Number(m[1]), mo = Number(m[2]);
+  if (mo < 1 || mo > 12) return null;
+  const start = new Date(Date.UTC(y, mo - 1, 1)), end = new Date(Date.UTC(y, mo, 1));
+  return [start.toISOString(), end.toISOString()];
+}
