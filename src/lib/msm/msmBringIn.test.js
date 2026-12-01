@@ -576,3 +576,13 @@ test('publish: a new empty category goes to every site; one holding a product on
   assert.ok(r.ok, r.problems.join(' | '));
   assert.deepEqual(writesAt(central, r.changes, A, v[A], false), []);
 });
+
+test('5.12.187: a variant follows its parent\'s category, so it is never listed as having none', () => {
+  const central = { products: [
+    { id: 'tea', name: 'Green Tea', type: 'simple', category_id: 'cat-tea' },
+    { id: 'tea-s', name: 'Small Boy', type: 'simple', sold_alone: true, parent_product_id: 'tea', category_id: null },
+    { id: 'odd', name: 'Lost', type: 'simple', category_id: null },
+    { id: 'odd-s', name: 'Big Boy', type: 'simple', sold_alone: true, parent_product_id: 'odd', category_id: null },
+  ] };
+  assert.deepEqual(productsWithNoCategory(central).map((p) => p.name), ['Lost', 'Big Boy'], 'only a variant whose parent has no category either');
+});
