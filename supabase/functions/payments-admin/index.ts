@@ -194,7 +194,7 @@ async function crmPlanSync(req: Request, secret: string): Promise<Response> {
   for (const l of locs ?? []) { const c = normalizeVenueCode(l.venue_code); if (c) byCode.set(c, l); }
   const ids = entries.map((e: any) => byCode.get(e.code)?.id).filter(Boolean);
   const { data: subs, error: subErr } = ids.length
-    ? await opsAdmin.from('subscriptions').select('location_id, plan, extra_devices, hubrise').in('location_id', ids)
+    ? await opsAdmin.from('subscriptions').select('location_id, plan, extra_devices, hubrise, monthly_fee').in('location_id', ids)
     : { data: [], error: null };
   if (subErr) return json({ error: `subscriptions read failed: ${subErr.message}` }, 500);
   const subBy = new Map((subs ?? []).map((r: any) => [r.location_id, r]));
@@ -206,7 +206,8 @@ async function crmPlanSync(req: Request, secret: string): Promise<Response> {
     const cur = saasCurrency(loc.currency);
     const d = decideCrmPlan(e, cur, SAAS_CATALOGS[cur], subBy.get(loc.id) ?? null);
     if (d.action !== 'set') { results.push({ venue_code: e.code, status: d.action, reason: (d as any).reason }); continue; }
-    const monthly_fee = saasMonthlyFee(d.plan, d.extra_devices, d.hubrise, cur).toFixed(2);
+    // The CRM's real monthly price when it sent one; else the catalog sum.
+    const monthly_fee = ((d as any).monthly_fee ?? saasMonthlyFee(d.plan, d.extra_devices, d.hubrise, cur)).toFixed(2);
     const patch = { plan: d.plan, extra_devices: d.extra_devices, hubrise: d.hubrise, monthly_fee, updated_at: new Date().toISOString() };
     let err: string | null = null;
     if (subBy.has(loc.id)) {
@@ -220,6 +221,21 @@ async function crmPlanSync(req: Request, secret: string): Promise<Response> {
       } else if (error) err = error.message;
     }
     results.push(err ? { venue_code: e.code, status: 'error', reason: err } : { venue_code: e.code, status: 'set', plan: d.plan, extra_devices: d.extra_devices, hubrise: d.hubrise, monthly_fee: Number(monthly_fee), currency: cur });
+  }
+  // complete: true means the CRM sent EVERY venue it bills. Peter, 1 Dec 2026:
+  // "if there is nothing in the CRM there shouldn't be anything". Any other
+  // venue with a fee on file is not billed, so its fee goes to 0 (its plan,
+  // devices and HubRise are kept, so they come back the day it is billed).
+  if (body.complete === true) {
+    const billed = new Set(entries.map((e: any) => byCode.get(e.code)?.id).filter(Boolean));
+    const { data: paying, error: payErr } = await opsAdmin.from('subscriptions').select('location_id, monthly_fee').gt('monthly_fee', 0);
+    if (payErr) return json({ error: `subscriptions read failed: ${payErr.message}`, results }, 500);
+    const codeOf = new Map((locs ?? []).map((l: any) => [l.id, normalizeVenueCode(l.venue_code)]));
+    for (const r of paying ?? []) {
+      if (billed.has(r.location_id)) continue;
+      const { error } = await opsAdmin.from('subscriptions').update({ monthly_fee: '0.00', updated_at: new Date().toISOString() }).eq('location_id', r.location_id);
+      results.push({ venue_code: codeOf.get(r.location_id) || null, location_id: r.location_id, status: error ? 'error' : 'not_billed', was: Number(r.monthly_fee), reason: error?.message });
+    }
   }
   console.log(`crm_plan_sync: ${results.filter((r) => r.status === 'set').length} set, ${results.filter((r) => r.status === 'unchanged').length} unchanged, ${results.filter((r) => r.status === 'skip').length} skipped, ${results.filter((r) => r.status === 'error').length} errors`);
   return json({ ok: true, results });

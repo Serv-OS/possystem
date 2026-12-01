@@ -35,15 +35,27 @@ export function decideCrmPlan(entry, venueCur, catalog, current) {
   if (!entry || typeof entry !== 'object') return { action: 'skip', reason: 'bad_entry' };
   const sent = String(entry.currency ?? '').trim().toUpperCase();
   if (sent && sent !== venueCur) return { action: 'skip', reason: 'currency' };
-  const plan = String(entry.plan ?? '');
+  // What the CRM really bills a month (v5.12.183, Peter 1 Dec 2026: Mozz is
+  // billed $349, which is no list price). When sent, it IS the monthly fee.
+  const f = Number(entry.monthly_fee);
+  const monthly_fee = Number.isFinite(f) && f > 0 ? Math.round(f * 100) / 100 : null;
+  let plan = String(entry.plan ?? '');
   const def = catalog?.plans?.[plan];
-  if (!def || def.legacy) return { action: 'skip', reason: 'plan' };
+  if (!def || def.legacy) {
+    if (monthly_fee == null) return { action: 'skip', reason: 'plan' };
+    // No plan named: the list plan nearest the real price (the lower on a tie),
+    // so devices and bands still read sensibly; the fee stays the real one.
+    plan = Object.entries(catalog?.plans ?? {}).filter(([, p]) => !p.legacy)
+      .sort((a, b) => Math.abs(a[1].monthly - monthly_fee) - Math.abs(b[1].monthly - monthly_fee) || a[1].monthly - b[1].monthly)[0]?.[0] || '';
+    if (!plan) return { action: 'skip', reason: 'plan' };
+  }
   const n = Number(entry.extra_devices);
   const extra_devices = Number.isInteger(n) && n >= 0 && n <= 500 ? n : 0;
   // HubRise is UK only: a catalog with no HubRise price never gets it switched on.
   const hubrise = entry.hubrise === true && catalog.hubrise_monthly != null;
-  if (current && current.plan === plan && Number(current.extra_devices ?? 0) === extra_devices && !!current.hubrise === hubrise) {
+  const sameFee = monthly_fee == null || Number(current?.monthly_fee) === monthly_fee;
+  if (current && current.plan === plan && Number(current.extra_devices ?? 0) === extra_devices && !!current.hubrise === hubrise && sameFee) {
     return { action: 'unchanged' };
   }
-  return { action: 'set', plan, extra_devices, hubrise };
+  return { action: 'set', plan, extra_devices, hubrise, monthly_fee };
 }

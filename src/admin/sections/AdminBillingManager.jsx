@@ -649,7 +649,15 @@ function SaasVenueRow({ venue, catalog, deviceNote, onSaved, onError }) {
         )}
         <div style={{ minWidth: 110 }}>
           <label style={S.label}>Monthly total</label>
-          <div style={{ fontSize: 17, fontWeight: 800, color: 'var(--acc)', padding: '6px 0' }}>{fmt(planSelectable ? total : (venue.monthly_fee ?? 0), cur)}</div>
+          {/* Unchanged: the fee on file, which the CRM sync sets to what the venue is really billed (v5.12.183).
+              While editing: the catalog preview of what Save would write. */}
+          <div style={{ fontSize: 17, fontWeight: 800, color: 'var(--acc)', padding: '6px 0' }}>{fmt(dirty && planSelectable ? total : (venue.monthly_fee ?? total ?? 0), cur)}</div>
+          {!dirty && venue.monthly_fee != null && Number(venue.monthly_fee) === 0 && (
+            <div style={{ fontSize: 10.5, color: 'var(--orn, #e8a020)' }}>Not billed in the CRM yet</div>
+          )}
+          {!dirty && Number(venue.monthly_fee) > 0 && planSelectable && Math.abs(Number(venue.monthly_fee) - total) > 0.005 && (
+            <div style={{ fontSize: 10.5, color: 'var(--t4)' }}>Billed in the CRM (list price {fmt(total, cur)})</div>
+          )}
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', paddingBottom: 4 }}>
           <button onClick={save} disabled={state === 'saving' || !dirty || !planSelectable} style={{ ...S.btn, ...(dirty && planSelectable ? S.btnPrim : S.btnGhost) }}>
@@ -1109,7 +1117,7 @@ function VenuePlanPanel({ location, onError }) {
   return (
     <div style={BOX}>
       <div style={TITLE}>Plan</div>
-      <div style={{ ...QUIET, marginBottom: 6 }}>Set automatically from the venue's monthly invoice in the CRM, matched by its ServOS ID. A change made here is replaced at the next daily sync if the CRM bills something else.</div>
+      <div style={{ ...QUIET, marginBottom: 6 }}>Set automatically from the CRM, matched by its ServOS ID: the venue's monthly invoice, or its signed quote before the first invoice. A venue the CRM does not bill shows 0. A change made here is replaced at the next daily sync.</div>
       {data == null && <div style={QUIET}>Loading the plan.</div>}
       {data?.error && <ErrorNote text="The plan could not be read. Try again in a moment." detail={data.error} />}
       {data && !data.error && data.typed === false && (

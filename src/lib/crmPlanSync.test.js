@@ -10,7 +10,7 @@ const USD = { plans: { starter: { monthly: 149 }, growth: { monthly: 299 }, scal
 
 test('a new plan from the CRM is set', () => {
   assert.deepEqual(decideCrmPlan({ plan: 'scale', extra_devices: 2, hubrise: true, currency: 'GBP' }, 'GBP', GBP, { plan: 'starter', extra_devices: 0, hubrise: false }),
-    { action: 'set', plan: 'scale', extra_devices: 2, hubrise: true });
+    { action: 'set', plan: 'scale', extra_devices: 2, hubrise: true, monthly_fee: null });
   assert.equal(decideCrmPlan({ plan: 'growth', currency: 'GBP' }, 'GBP', GBP, null).action, 'set');
 });
 
@@ -27,7 +27,7 @@ test('wrong currency, unknown or old plans are skipped, never written', () => {
 
 test('HubRise is never switched on for a US venue; bad device counts become 0', () => {
   assert.deepEqual(decideCrmPlan({ plan: 'starter', extra_devices: -3, hubrise: true, currency: 'USD' }, 'USD', USD, null),
-    { action: 'set', plan: 'starter', extra_devices: 0, hubrise: false });
+    { action: 'set', plan: 'starter', extra_devices: 0, hubrise: false, monthly_fee: null });
 });
 
 test('the secret compare needs an exact, non empty match', () => {
@@ -80,4 +80,19 @@ test('FranPOS fixed fee is per currency, from the rate that governed the month',
   const [us] = cardFigures([{ store: 'SV-2', currency: 'USD', amount_minor: 1000, commission_minor: 9, fee_minor: 1 }], buy);
   assert.equal(us.franpos, 1 + 5);
   assert.equal(buyRateFor('2026-07', st).fixedMinor, 5);
+});
+
+test('the CRM real monthly price is kept, and picks the nearest plan when none is named', () => {
+  assert.deepEqual(decideCrmPlan({ plan: null, monthly_fee: 349, currency: 'USD' }, 'USD', USD, { plan: 'starter', extra_devices: 0, hubrise: false, monthly_fee: '149.00' }),
+    { action: 'set', plan: 'growth', extra_devices: 0, hubrise: false, monthly_fee: 349 });
+  assert.deepEqual(decideCrmPlan({ plan: 'scale', monthly_fee: 399, currency: 'USD' }, 'USD', USD, null),
+    { action: 'set', plan: 'scale', extra_devices: 0, hubrise: false, monthly_fee: 399 });
+  assert.equal(decideCrmPlan({ plan: 'growth', monthly_fee: 149 }, 'GBP', GBP, { plan: 'growth', extra_devices: 0, hubrise: false, monthly_fee: '149.00' }).action, 'unchanged');
+  assert.equal(decideCrmPlan({ plan: 'growth', monthly_fee: 120 }, 'GBP', GBP, { plan: 'growth', extra_devices: 0, hubrise: false, monthly_fee: '149.00' }).action, 'set');
+});
+
+test('a complete CRM send sets the fee of every venue it does not bill to 0', () => {
+  const fn = readFileSync(new URL('../../supabase/functions/payments-admin/index.ts', import.meta.url), 'utf8');
+  assert.match(fn, /if \(body\.complete === true\)/);
+  assert.match(fn, /monthly_fee: '0\.00'/);
 });
