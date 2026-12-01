@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.183',
+    date: '1 Dec 2026',
+    items: [
+      'Admin, Plan: the monthly fee is what the CRM really bills (its monthly invoice, or its signed quote before the first invoice), not only the list price.',
+    ],
+  },
+  {
     v: '5.12.182',
     date: '1 Dec 2026',
     items: [
