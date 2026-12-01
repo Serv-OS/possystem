@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.187',
+    date: '2 Dec 2026',
+    items: [
+      'Multi site menu: a size (like Small Boy) follows its parent product\'s category. It is no longer listed as "has no category", and publishing puts it in its parent\'s category at the site.',
+    ],
+  },
+  {
     v: '5.12.186',
     date: '1 Dec 2026',
     items: [

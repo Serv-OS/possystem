@@ -269,6 +269,7 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
   // Central indexes for this site.
   const site = listOf(C.sites).find((s) => s.location_id === loc) || null;
   const catById = new Map(listOf(C.categories).map((c) => [c.id, c]));
+  const parentCategoryOf = (p) => (p?.parent_product_id ? productById.get(p.parent_product_id)?.category_id || null : null);
   const catSite = new Map(listOf(C.catSites).filter((r) => r.location_id === loc).map((r) => [r.category_id, r]));
   const groupById = new Map(listOf(C.groups).map((g) => [g.id, g]));
   const groupSite = new Map(listOf(C.groupSites).filter((r) => r.location_id === loc).map((r) => [r.group_id, r]));
@@ -814,7 +815,9 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
       case 'kitchen_name': return p.kitchen_name ?? p.name;
       case 'description': return p.description ?? '';
       case 'type': return venueType(p);
-      case 'cat': return p.category_id ? (venueCatOf(p.category_id) || ensureCategory(p.category_id, p.name)) : null;
+      // 5.12.187: a variant with no category of its own follows its parent's (Peter, Coffee Boy, 1 Dec
+      // 2026: "it should be following the parent").
+      case 'cat': { const cid = p.category_id || parentCategoryOf(p); return cid ? (venueCatOf(cid) || ensureCategory(cid, p.name)) : null; }
       case 'cats': return mapCats(p);
       case 'parent_id': return mapParent(p);
       case 'allergens': return listOf(p.allergens);
