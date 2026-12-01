@@ -52,7 +52,7 @@ test('payments-admin takes the secret path only for crm_plan_sync, before the lo
   assert.match(fn, /body\?\.action !== 'crm_plan_sync'/);
 });
 
-import { cardFigures, monthRange } from '../../supabase/functions/_shared/crmCardFiguresRules.js';
+import { cardFigures, monthRange, buyRateFor } from '../../supabase/functions/_shared/crmCardFiguresRules.js';
 test('card figures per venue and currency, Adyen cost estimated where not yet reported', () => {
   const rows = [
     { store: 'SV-1013', currency: 'GBP', amount_minor: 1000, commission_minor: 9, fee_minor: 4, rate_category: 'card_present_debit', channel: 'pos' },
@@ -68,4 +68,16 @@ test('card figures per venue and currency, Adyen cost estimated where not yet re
   assert.equal(us.currency, 'USD'); assert.equal(us.adyen_cost_estimated, false);
   assert.deepEqual(monthRange('2026-11'), ['2026-11-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z']);
   assert.equal(monthRange('Nov'), null);
+});
+
+test('FranPOS fixed fee is per currency, from the rate that governed the month', () => {
+  const st = { adyen_reseller_buy_percent: 0.10, adyen_reseller_buy_fixed_minor: 5,
+    adyen_reseller_rate_history: [{ from_month: '2026-08', percent: 0.1, fixed_minor: 5, fixed_minor_by_currency: { GBP: 2, USD: 5, EUR: 5 } }] };
+  const buy = buyRateFor('2026-11', st);
+  assert.equal(buy.fixedByCurrency.GBP, 2);
+  const [uk] = cardFigures([{ store: 'SV-1', currency: 'GBP', amount_minor: 1000, commission_minor: 9, fee_minor: 1 }], buy);
+  assert.equal(uk.franpos, 1 + 2);
+  const [us] = cardFigures([{ store: 'SV-2', currency: 'USD', amount_minor: 1000, commission_minor: 9, fee_minor: 1 }], buy);
+  assert.equal(us.franpos, 1 + 5);
+  assert.equal(buyRateFor('2026-07', st).fixedMinor, 5);
 });

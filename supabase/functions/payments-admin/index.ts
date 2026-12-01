@@ -41,7 +41,7 @@ import {
 import { secondStepRefusal } from '../_shared/second-step.ts';
 import { decideCrmPlan, sameSecret, MAX_VENUES } from '../_shared/crmPlanSyncRules.js';
 import { normalizeVenueCode } from '../_shared/boBillingRules.js';
-import { cardFigures, monthRange } from '../_shared/crmCardFiguresRules.js';
+import { cardFigures, monthRange, buyRateFor } from '../_shared/crmCardFiguresRules.js';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -243,8 +243,9 @@ async function crmCardFigures(body: any): Promise<Response> {
     if (!data || data.length < 1000) break;
     if (from > 400000) return json({ error: 'too many payments in one month to read' }, 500);
   }
-  const { data: st } = await platformAdmin.from('platform_settings').select('adyen_reseller_buy_percent, adyen_reseller_buy_fixed_minor').limit(1).maybeSingle();
-  const buy = { percent: (st as any)?.adyen_reseller_buy_percent ?? 0.10, fixedMinor: (st as any)?.adyen_reseller_buy_fixed_minor ?? 5 };
+  // The rate that governed THAT month, with the fixed fee per currency (GBP 2p, USD 5c).
+  const { data: st } = await platformAdmin.from('platform_settings').select('*').limit(1).maybeSingle();
+  const buy = buyRateFor(String(body.month), st || {});
   return json({ ok: true, month: body.month, buy, read: rows.length, venues: cardFigures(rows, buy) });
 }
 
