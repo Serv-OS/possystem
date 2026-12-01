@@ -29,7 +29,11 @@ export function cardFigures(rows, buy = {}) {
     const code = String(p.store || '').trim().toUpperCase() || 'NO VENUE';
     const cur = String(p.currency || 'GBP').toUpperCase();
     const k = `${code}|${cur}`;
-    const v = by.get(k) || { venue_code: code, currency: cur, payments: 0, volume: 0, refunded: 0, venue_fees: 0, adyen_cost_known: 0, costed: 0, costed_volume: 0 };
+    const v = by.get(k) || { venue_code: code, currency: cur, payments: 0, volume: 0, refunded: 0, venue_fees: 0, adyen_cost_known: 0, costed: 0, costed_volume: 0, by_type: {} };
+    // Per card type and channel, so the CRM can price the month at its own rates.
+    const tk = `${p.rate_category || 'unknown'}|${p.channel || 'unknown'}`;
+    const bt = v.by_type[tk] || (v.by_type[tk] = { payments: 0, volume: 0, venue_fees: 0 });
+    bt.payments += 1; bt.volume += r(p.amount_minor); bt.venue_fees += r(p.commission_minor);
     v.payments += 1;
     v.volume += r(p.amount_minor);
     v.refunded += r(p.amount_refunded_minor);

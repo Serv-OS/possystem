@@ -234,7 +234,7 @@ async function crmCardFigures(body: any): Promise<Response> {
   const rows: any[] = [];
   for (let from = 0; ; from += 1000) {
     const { data, error } = await platformAdmin.from('adyen_payments')
-      .select('store, currency, success, amount_minor, amount_refunded_minor, commission_minor, fee_minor')
+      .select('store, currency, success, amount_minor, amount_refunded_minor, commission_minor, fee_minor, rate_category, channel')
       .eq('live', true).gte('created_at', range[0]).lt('created_at', range[1])
       .order('created_at', { ascending: true }).order('psp_reference', { ascending: true })
       .range(from, from + 999);
