@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.186',
+    date: '1 Dec 2026',
+    items: [
+      'Admin, Revenue and the CRM card figures: customers paying ServOS CRM invoices by card are kept out of venue card figures and shown on their own line.',
+    ],
+  },
+  {
     v: '5.12.185',
     date: '1 Dec 2026',
     items: [

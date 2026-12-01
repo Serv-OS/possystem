@@ -245,6 +245,12 @@ export default function AdminRevenue() {
             );
           })}
 
+          {Object.entries(data.servos_billing_card || {}).map(([c, b]) => (
+            <div key={`bill-${c}`} style={S.note}>
+              Not counted above: {b.payments} customer payment{b.payments === 1 ? '' : 's'} of ServOS CRM invoices by card ({money(b.volume, c)}), with {money(b.adyen_cost, c)} of Adyen fees. That is money paid to ServOS, not a venue's sales; its card fee is a ServOS cost.
+            </div>
+          ))}
+
           {planCurs.length > 0 && (
             <div style={{ fontSize: 12.5, color: 'var(--t3)', marginBottom: 14, display: 'grid', gap: 4 }}>
               {planCurs.map((c) => {

@@ -29,13 +29,34 @@ export function buyRateFor(month, settings = {}) {
   return { percent, fixedMinor, fixedByCurrency: entry?.fixed_minor_by_currency || null, from_month: entry?.from_month || null };
 }
 
+/** A payment of a ServOS CRM invoice or card set up (merchant reference inv-,
+ *  card- or quote-), taken on the same Adyen account: money paid TO ServOS by a
+ *  customer, never a venue's sale, so it is kept out of venue card figures
+ *  (v5.12.186: two November invoice payments, £6,115, showed as a venue with
+ *  £265.75 of Adyen cost and no fees). */
+export function isServosBillingPayment(p) {
+  return /^(inv|card|quote)-/i.test(String(p?.merchant_reference || ''));
+}
+
+/** Those payments per currency: { GBP: { payments, volume, adyen_cost } } (minor units). */
+export function servosBillingSummary(rows) {
+  const out = {};
+  for (const p of rows || []) {
+    if (!isServosBillingPayment(p) || p.success === false) continue;
+    const c = String(p.currency || 'GBP').toUpperCase();
+    const t = out[c] || (out[c] = { payments: 0, volume: 0, adyen_cost: 0 });
+    t.payments += 1; t.volume += r(p.amount_minor); t.adyen_cost += r(p.fee_minor);
+  }
+  return out;
+}
+
 /** Sum one month of payment rows. buy = { percent, fixedMinor, fixedByCurrency? } (0.10 means 0.10%). */
 export function cardFigures(rows, buy = {}) {
   const pct = Number(buy.percent ?? 0.10) / 100;
   const fixedFor = (cur) => Number(buy.fixedByCurrency?.[cur] ?? buy.fixedMinor ?? 0);
   const by = new Map();
   for (const p of rows || []) {
-    if (!p || p.success === false) continue;
+    if (!p || p.success === false || isServosBillingPayment(p)) continue;
     const code = String(p.store || '').trim().toUpperCase() || 'NO VENUE';
     const cur = String(p.currency || 'GBP').toUpperCase();
     const k = `${code}|${cur}`;

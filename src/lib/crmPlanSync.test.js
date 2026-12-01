@@ -52,7 +52,7 @@ test('payments-admin takes the secret path only for crm_plan_sync, before the lo
   assert.match(fn, /body\?\.action !== 'crm_plan_sync'/);
 });
 
-import { cardFigures, monthRange, buyRateFor } from '../../supabase/functions/_shared/crmCardFiguresRules.js';
+import { cardFigures, monthRange, buyRateFor, servosBillingSummary } from '../../supabase/functions/_shared/crmCardFiguresRules.js';
 test('card figures per venue and currency, Adyen cost estimated where not yet reported', () => {
   const rows = [
     { store: 'SV-1013', currency: 'GBP', amount_minor: 1000, commission_minor: 9, fee_minor: 4, rate_category: 'card_present_debit', channel: 'pos' },
@@ -95,4 +95,14 @@ test('a complete CRM send sets the fee of every venue it does not bill to 0', ()
   const fn = readFileSync(new URL('../../supabase/functions/payments-admin/index.ts', import.meta.url), 'utf8');
   assert.match(fn, /if \(body\.complete === true\)/);
   assert.match(fn, /monthly_fee: '0\.00'/);
+});
+
+test('CRM invoice payments are kept out of venue card figures and reported apart', () => {
+  const rows = [
+    { store: 'SV-1013', currency: 'GBP', amount_minor: 1000, commission_minor: 9, fee_minor: 4 },
+    { store: null, merchant_reference: 'inv-7315f047-8c77-4392-9d0b-a9866265071d', currency: 'GBP', amount_minor: 342348, fee_minor: 14878 },
+  ];
+  const v = cardFigures(rows, { percent: 0.1, fixedMinor: 2 });
+  assert.equal(v.length, 1); assert.equal(v[0].venue_code, 'SV-1013');
+  assert.deepEqual(servosBillingSummary(rows), { GBP: { payments: 1, volume: 342348, adyen_cost: 14878 } });
 });
