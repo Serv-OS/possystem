@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.179',
+    date: '1 Dec 2026',
+    items: [
+      'Admin, Processing: the Plan box no longer fails with "The plan could not be read" (statement timeout). It now reads card volume one venue at a time, which is quick, and it no longer stops counting at 20,000 payments.',
+    ],
+  },
+  {
     v: '5.12.178',
     date: '30 Nov 2026',
     items: [

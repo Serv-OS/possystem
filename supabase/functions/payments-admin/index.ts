@@ -646,22 +646,36 @@ Deno.serve(async (req) => {
     for (const l of pLocs ?? []) if (l.ops_location_id) opsIdByPlatform.set(l.id, l.ops_location_id);
     const volByOps = new Map<string, number>();       // current month to date
     const prevVolByOps = new Map<string, number>();   // previous complete month
-    let volumeCapped = true; // stays true only if the loop never sees a short page
-    const VCAP = 20000, VPAGE = 1000;
-    for (let idx = 0; idx < VCAP; idx += VPAGE) {
-      const res = await platformAdmin.from('adyen_payments')
-        .select('location_id, amount_minor, success, last_event_code, created_at')
-        .gte('created_at', mFrom.toISOString()).lt('created_at', mTo.toISOString())
-        .order('created_at', { ascending: true }).range(idx, idx + VPAGE - 1);
-      if (res.error) return json({ error: `payments read failed: ${res.error.message}` }, 500);
-      for (const r of (res.data ?? []) as any[]) {
-        if (r.success !== true || r.last_event_code === 'CANCELLATION') continue;
-        const opsId = r.location_id ? opsIdByPlatform.get(r.location_id) : null;
-        if (!opsId) continue;
-        const bucket = String(r.created_at) < curStart ? prevVolByOps : volByOps;
-        bucket.set(opsId, (bucket.get(opsId) ?? 0) + (Number(r.amount_minor) || 0));
+    // Read ONE venue at a time, on the (location_id, created_at) index. One
+    // scan of the whole table for two months timed out on 1 Dec 2026 (30,914
+    // payments since 1 Nov, and no index on created_at alone), and its 20,000
+    // row cap undercounted anyway. A venue's own range is an index scan, so
+    // this stays quick however many venues there are.
+    let volumeCapped = false;
+    const VCAP = 100000, VPAGE = 1000;
+    const readVenue = async (platformId: string): Promise<string | null> => {
+      for (let idx = 0; ; idx += VPAGE) {
+        if (idx >= VCAP) { volumeCapped = true; return null; }
+        const res = await platformAdmin.from('adyen_payments')
+          .select('amount_minor, success, last_event_code, created_at')
+          .eq('location_id', platformId)
+          .gte('created_at', mFrom.toISOString()).lt('created_at', mTo.toISOString())
+          .order('created_at', { ascending: true }).order('psp_reference', { ascending: true })
+          .range(idx, idx + VPAGE - 1);
+        if (res.error) return res.error.message;
+        const opsId = opsIdByPlatform.get(platformId)!;
+        for (const r of (res.data ?? []) as any[]) {
+          if (r.success !== true || r.last_event_code === 'CANCELLATION') continue;
+          const bucket = String(r.created_at) < curStart ? prevVolByOps : volByOps;
+          bucket.set(opsId, (bucket.get(opsId) ?? 0) + (Number(r.amount_minor) || 0));
+        }
+        if ((res.data ?? []).length < VPAGE) return null;
       }
-      if ((res.data ?? []).length < VPAGE) { volumeCapped = false; break; }
+    };
+    const platformIds = [...opsIdByPlatform.keys()];
+    for (let i = 0; i < platformIds.length; i += 5) {
+      const errs = (await Promise.all(platformIds.slice(i, i + 5).map(readVenue))).filter(Boolean);
+      if (errs.length) return json({ error: `payments read failed: ${errs[0]}` }, 500);
     }
 
     const venues = (opsLocs ?? []).map((l: any) => {
