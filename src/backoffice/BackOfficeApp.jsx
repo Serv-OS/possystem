@@ -122,6 +122,7 @@ import PrintMenu from './sections/PrintMenu';
 import PackageBuilder from './sections/PackageBuilder';
 import TableBookings from './sections/TableBookings';
 import ServosMessages from './sections/ServosMessages';
+import BoBilling from './sections/BoBilling';
 import VenueMessagePopup from '../components/VenueMessagePopup';
 import { money, currencySymbol } from '../lib/currency';
 import { dayText, venueToday, zoneOr } from '../lib/venueDates';
@@ -242,6 +243,7 @@ const NAV = [
   { id: 'compliance', label: 'Marketing compliance', icon: 'shield', group: 'Analytics' },
   { id: 'security', label: 'Sign in security', icon: 'lock', group: 'Settings' },
   { id: 'servos-messages', label: 'Messages from ServOS', icon: 'bell', group: 'Settings' },
+  { id: 'billing', label: 'Billing', icon: 'receipt', group: 'Settings' },   // 5.12.180
 ];
 
 // 8 Oct 2026: the sidebar list (NAV_IA) moved to src/lib/boSections.js, unchanged, so the
@@ -1240,6 +1242,7 @@ export default function BackOfficeApp() {
           {section === 'overview'   && <BOOverview setSection={setSection} canOpen={canOpen} orgCtx={orgCtx} />}
           {section === 'security'   && <SignInSecurity orgCtx={orgCtx} />}
           {section === 'servos-messages' && <ServosMessages locationId={orgCtx?.locationId || null} />}
+          {section === 'billing' && <BoBilling locationId={orgCtx?.locationId || null} />}
           {section === 'reviews'    && <ReviewManager />}
           {section === 'wifi'       && <WifiManager />}
           {section === 'promotions' && <Promotions />}

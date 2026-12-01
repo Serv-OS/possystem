@@ -69,7 +69,7 @@ export const NAV_IA = [
   { label:'Hardware',   icon:'hardware',  children:[['devices','Terminals'],['profiles','Device profiles'],['printers','Printers'],['printing','Production printing'],['cardreaders','Card readers'],['cashdrawers','Cash drawers'],['network','Network & sync']] },
   { label:'Reports',    icon:'reports',   children:[['reports','All reports'],['stock-gp','Stock and GP'],['shift','Shifts'],['eod','Close day'],['pettycash','Petty cash'],['waitlist-insights','Tables Ready']] },
   { label:'Card payments', icon:'card',   single:'card-payments' },
-  { label:'Settings',   icon:'settings',  children:[['location','Location settings'],['security','Sign in security'],['servos-messages','Messages from ServOS'],['receipt','Receipt'],['sending-domain','Email domain'],['xero','Xero (accounting)'],['quickbooks','QuickBooks (accounting)'],['ai','AI assistant']] },
+  { label:'Settings',   icon:'settings',  children:[['location','Location settings'],['security','Sign in security'],['servos-messages','Messages from ServOS'],['billing','Billing'],['receipt','Receipt'],['sending-domain','Email domain'],['xero','Xero (accounting)'],['quickbooks','QuickBooks (accounting)'],['ai','AI assistant']] },
 ];
 
 // ── Section keys ────────────────────────────────────────────────────────────
@@ -160,7 +160,13 @@ const stockReady = (p) => stockMulti(p) && p.stock?.ready === true;
 const stockReadyMulti = stockReady;
 const sectionsAllowStock = (p) => { const a = allowedKeys(p); return a === null || ['inventory', 'produce', 'purchasing'].some((k) => a.includes(k)); };
 
+// v5.12.180 (1 Dec 2026): Settings > Billing shows the venue's ServOS invoices and card. Owners and
+// managers only (and ServOS staff); the bo-billing function checks the same on the server.
+export const BILLING_ROUTE = 'billing';
+const billingRole = (p) => !!p && typeof p === 'object' && ['owner', 'manager', 'super_admin'].includes(String(p.role || '').toLowerCase());
+
 const ROUTE_GATES = Object.freeze({
+  [BILLING_ROUTE]: billingRole,
   [MSM_ROUTE]: (profile) => !!profile && typeof profile === 'object' && profile.multiSiteMenu?.canOpen === true,
   [STOCK_GP_ROUTE]: (p) => stockReadyMulti(p) && sectionsAllowStock(p),
   [STOCK_REPORTS_ROUTE]: (p) => !stockReadyMulti(p),
