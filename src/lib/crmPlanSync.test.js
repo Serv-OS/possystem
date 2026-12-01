@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { decideCrmPlan, sameSecret } from '../../supabase/functions/_shared/crmPlanSyncRules.js';
 import { crmLink } from '../../supabase/functions/_shared/boBillingRules.js';
 
-const GBP = { plans: { starter: { monthly: 99 }, growth: { monthly: 149 }, scale: { monthly: 299 }, free: { monthly: 0, legacy: true } }, hubrise_monthly: 45 };
+const GBP = { plans: { starter: { monthly: 99 }, growth: { monthly: 199 }, scale: { monthly: 299 }, free: { monthly: 0, legacy: true } }, hubrise_monthly: 45 };
 const USD = { plans: { starter: { monthly: 149 }, growth: { monthly: 299 }, scale: { monthly: 399 }, free: { monthly: 0, legacy: true } }, hubrise_monthly: null };
 
 test('a new plan from the CRM is set', () => {

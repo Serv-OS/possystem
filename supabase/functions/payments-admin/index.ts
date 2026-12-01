@@ -101,7 +101,7 @@ const SAAS_CATALOGS: Record<SaasCurrency, SaasCatalog> = {
     currency: 'GBP',
     plans: {
       starter: { label: 'Starter',         monthly: 99,  devices: 2,  volume_min: 0,       volume_max: 800000 },
-      growth:  { label: 'Growth',          monthly: 149, devices: 5,  volume_min: 800001,  volume_max: 1500000 },
+      growth:  { label: 'Growth',          monthly: 199, devices: 5,  volume_min: 800001,  volume_max: 1500000 }, // £199 from 1 Dec 2026 (Peter: prices final)
       scale:   { label: 'Scale',           monthly: 299, devices: 10, volume_min: 1500001, volume_max: null },
       free:    { label: 'Free (old plan)', monthly: 0,   devices: 2,  volume_min: 0,       volume_max: 800000, legacy: true },
     },
@@ -846,17 +846,19 @@ Deno.serve(async (req) => {
     ];
     let ladderIdx = 0;
     const rows: any[] = [];
-    const CAP = 20000;
+    // Every payment of the month (v5.12.185): the old 20,000 cap cut Oct and
+    // Nov short (Nov read stopped at 20 Nov). 400,000 is a safety stop only.
+    const CAP = 400000;
     const PAGE = 1000;
     for (let fromIdx = 0; fromIdx < CAP; fromIdx += PAGE) {
       let res = await platformAdmin.from('adyen_payments').select(LADDER[ladderIdx])
         .gte('created_at', from.toISOString()).lt('created_at', to.toISOString())
-        .order('created_at', { ascending: true }).range(fromIdx, fromIdx + PAGE - 1);
+        .order('created_at', { ascending: true }).order('psp_reference', { ascending: true }).range(fromIdx, fromIdx + PAGE - 1);
       while (res.error && isMissingColumn(res.error.message) && ladderIdx < LADDER.length - 1) {
         ladderIdx++;
         res = await platformAdmin.from('adyen_payments').select(LADDER[ladderIdx])
           .gte('created_at', from.toISOString()).lt('created_at', to.toISOString())
-          .order('created_at', { ascending: true }).range(fromIdx, fromIdx + PAGE - 1);
+          .order('created_at', { ascending: true }).order('psp_reference', { ascending: true }).range(fromIdx, fromIdx + PAGE - 1);
       }
       if (res.error) return json({ error: `payments read failed: ${res.error.message}` }, 500);
       const batch = (res.data ?? []) as any[];
@@ -886,7 +888,7 @@ Deno.serve(async (req) => {
     // saas_typed:false until the migration is applied.
     let saasTyped = true;
     let { data: subs, error: subErr } = await opsAdmin.from('subscriptions')
-      .select('location_id, org_id, plan, monthly_fee, extra_devices, hubrise');
+      .select('location_id, org_id, plan, monthly_fee, extra_devices, hubrise, billing_period_start');
     if (subErr && isMissingColumn(subErr.message)) {
       saasTyped = false;
       ({ data: subs, error: subErr } = await opsAdmin.from('subscriptions')
@@ -922,11 +924,11 @@ Deno.serve(async (req) => {
       for (const tier of [...RATE_TIERS, 'unclassified']) t[tier] = { count: 0, volume_minor: 0, commission_minor: 0, commission_known: 0 };
       return t;
     };
-    const byLoc = new Map<string, { tiers: Record<string, TierAgg>; refunds_minor: number; fees_minor: number; fee_known: number; currency: string | null }>();
+    const byLoc = new Map<string, { tiers: Record<string, TierAgg>; refunds_minor: number; fees_minor: number; fee_known: number; fee_volume: number; currency: string | null }>();
     let currency: string | null = null;
     for (const r of rows) {
       const key = r.location_id ?? 'unmatched';
-      if (!byLoc.has(key)) byLoc.set(key, { tiers: blankTiers(), refunds_minor: 0, fees_minor: 0, fee_known: 0, currency: null });
+      if (!byLoc.has(key)) byLoc.set(key, { tiers: blankTiers(), refunds_minor: 0, fees_minor: 0, fee_known: 0, fee_volume: 0, currency: null });
       const agg = byLoc.get(key)!;
       if (r.currency) { agg.currency = agg.currency ?? r.currency; currency = currency ?? r.currency; }
       agg.refunds_minor += Number(r.amount_refunded_minor) || 0;
@@ -936,7 +938,7 @@ Deno.serve(async (req) => {
       t.count++;
       t.volume_minor += Number(r.amount_minor) || 0;
       if (classified && r.commission_minor != null) { t.commission_minor += Number(r.commission_minor) || 0; t.commission_known++; }
-      if (feesLive && r.fee_minor != null) { agg.fees_minor += Number(r.fee_minor) || 0; agg.fee_known++; }
+      if (feesLive && r.fee_minor != null) { agg.fees_minor += Number(r.fee_minor) || 0; agg.fee_known++; agg.fee_volume += Number(r.amount_minor) || 0; }
     }
 
     // SaaS per ops location → merged onto the platform row where the mapping
@@ -979,7 +981,12 @@ Deno.serve(async (req) => {
     // Venues by plan PER CURRENCY ({ GBP: { starter: 9 }, USD: { free: 1 } }):
     // a $149 Starter and a £99 Starter are not the same plan line.
     const planCountsByCur: Record<string, Record<string, number>> = {};
-    for (const sub of subs ?? []) {
+    // SaaS counts from the month a venue started (billing_period_start), never
+    // before (v5.12.185: picking September used to count Mozz, who started in
+    // November). A whole month's fee, as the CRM invoices it.
+    const monthEnd = new Date(to.getTime() - 1).toISOString().slice(0, 10);
+    const startedBy = (sub: any) => !sub.billing_period_start || String(sub.billing_period_start).slice(0, 10) <= monthEnd;
+    for (const sub of (subs ?? []).filter(startedBy)) {
       const item = itemizeSaas(sub);
       planCounts[item.plan] = (planCounts[item.plan] ?? 0) + 1;
       const pc = (planCountsByCur[item.currency] ??= {});
@@ -990,6 +997,13 @@ Deno.serve(async (req) => {
     }
 
     const toPence = (major: number) => Math.round(major * 100); // major units → minor units of the same currency
+    // What ServOS really keeps on cards (v5.12.185): the venue's card fees, less
+    // Adyen's cost (known from its reports, the rest estimated at the same cost
+    // per pound), less FranPOS's share at the buy rate that governed the month,
+    // fixed fee per currency. Same rules as the CRM's Card processing report.
+    const { data: stRow } = await platformAdmin.from('platform_settings').select('*').maybeSingle();
+    const buy = buyRateFor(month, stRow || {});
+    const buyFixed = (cur: string | null) => Number(buy.fixedByCurrency?.[String(cur || 'GBP').toUpperCase()] ?? buy.fixedMinor ?? 0);
     const out: any[] = [];
     const allLocIds = new Set<string>([...byLoc.keys(), ...saasByPlatformLoc.keys()]);
     for (const locId of allLocIds) {
@@ -1040,6 +1054,12 @@ Deno.serve(async (req) => {
         fees_minor: fee_known > 0 ? agg!.fees_minor : null,
         fee_known,
         margin_minor: fee_known > 0 ? commission_total - agg!.fees_minor : null,
+        ...(() => {
+          const known = agg?.fees_minor ?? 0, kv = agg?.fee_volume ?? 0;
+          const adyen_cost_minor = known + (kv > 0 ? Math.round((known / kv) * (volume_total - kv)) : 0);
+          const franpos_minor = Math.round(volume_total * Number(buy.percent) / 100 + count_total * buyFixed(agg?.currency ?? null));
+          return { adyen_cost_minor, adyen_cost_estimated: count_total > fee_known, franpos_minor, servos_keeps_minor: commission_total - adyen_cost_minor - franpos_minor };
+        })(),
         saas_plan: saasDetail?.plan ?? null,
         saas_fee_minor,
         saas_currency: saas?.item.currency ?? null,
@@ -1047,6 +1067,9 @@ Deno.serve(async (req) => {
         revenue_minor: commission_total + (saasCurMismatch ? 0 : (saas_fee_minor ?? 0)),
       });
     }
+    // A venue's revenue is what ServOS really keeps on its cards plus its plan fee
+    // (v5.12.185), not the venue's whole card fee.
+    for (const r of out) r.revenue_minor = r.revenue_minor - r.commission_minor + (r.servos_keeps_minor ?? 0);
     out.sort((a, b) => b.revenue_minor - a.revenue_minor || String(a.name).localeCompare(String(b.name)));
 
     // SaaS sums are kept PER CURRENCY (27 Oct 2026): never add dollars to
@@ -1068,10 +1091,26 @@ Deno.serve(async (req) => {
       unclassified_count: out.reduce((s, r) => s + (r.by_category.unclassified?.count ?? 0), 0),
     };
 
+    // Every total per currency, never added across currencies (v5.12.185).
+    const byCur: Record<string, any> = {};
+    const tc = (c: string) => (byCur[c] ??= { payments_count: 0, volume_minor: 0, venue_fees_minor: 0, adyen_cost_minor: 0, adyen_cost_estimated: false, franpos_minor: 0, servos_keeps_minor: 0, saas_minor: 0 });
+    for (const r of out) {
+      if (r.payments_count > 0) {
+        const t = tc(String(r.currency || 'GBP').toUpperCase());
+        t.payments_count += r.payments_count; t.volume_minor += r.volume_minor; t.venue_fees_minor += r.commission_minor;
+        t.adyen_cost_minor += r.adyen_cost_minor; t.franpos_minor += r.franpos_minor; t.servos_keeps_minor += r.servos_keeps_minor;
+        t.adyen_cost_estimated = t.adyen_cost_estimated || r.adyen_cost_estimated;
+      }
+    }
+    for (const [c, v] of Object.entries(saasByCur)) tc(c).saas_minor += v;
+    for (const t of Object.values(byCur)) t.servos_income_minor = t.servos_keeps_minor + t.saas_minor;
+
     return json({
       ok: true,
       month,
       currency: reportCurrency,
+      totals_by_currency: byCur,
+      buy_rate: buy,
       rows: out,
       totals: { ...totals, revenue_minor: totals.commission_minor + totals.saas_fee_minor },
       saas: { plans: planCounts, plans_by_currency: planCountsByCur, catalogs: SAAS_CATALOGS, typed: saasTyped, unmapped: saasUnmapped },

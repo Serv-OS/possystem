@@ -33,7 +33,7 @@ const C = loadCatalog();
 
 test('the catalog: Starter 99, Growth 149, Scale 299, and Free kept as an old plan at 0', () => {
   assert.match(fn, /starter:\s*\{ label: 'Starter',\s*monthly: 99,\s*devices: 2,\s*volume_min: 0,\s*volume_max: 800000 \}/);
-  assert.match(fn, /growth:\s*\{ label: 'Growth',\s*monthly: 149,/);
+  assert.match(fn, /growth:\s*\{ label: 'Growth',\s*monthly: 199,/);
   assert.match(fn, /scale:\s*\{ label: 'Scale',\s*monthly: 299,/);
   assert.match(fn, /free:\s*\{ label: 'Free \(old plan\)', monthly: 0,\s*devices: 2,\s*volume_min: 0,\s*volume_max: 800000, legacy: true \}/);
 });
@@ -74,7 +74,7 @@ test('Revenue names every plan, the old one included, per currency', () => {
 });
 
 test('the pure ladder mirror agrees: up to 8,000 GBP is Starter at 99', () => {
-  assert.deepEqual(PLANS.map((p) => [p.code, p.priceMinor]), [['starter', 9900], ['growth', 14900], ['scale', 29900]]);
+  assert.deepEqual(PLANS.map((p) => [p.code, p.priceMinor]), [['starter', 9900], ['growth', 19900], ['scale', 29900]]);
   assert.equal(planForGtv(0).code, 'starter');
   assert.equal(planForGtv(800000).code, 'starter');
   assert.equal(planForGtv(800001).code, 'growth');
@@ -106,7 +106,7 @@ test('the USD catalog: Starter $149, Growth $299, Full $399, Free kept as an old
 
 test('the UK catalog is unchanged: Starter £99, Growth £149, Scale £299, Free £0', () => {
   assert.deepEqual(Object.entries(C.SAAS_CATALOGS.GBP.plans).map(([k, p]) => [k, p.label, p.monthly]),
-    [['starter', 'Starter', 99], ['growth', 'Growth', 149], ['scale', 'Scale', 299], ['free', 'Free (old plan)', 0]]);
+    [['starter', 'Starter', 99], ['growth', 'Growth', 199], ['scale', 'Scale', 299], ['free', 'Free (old plan)', 0]]);
 });
 
 test('each venue is priced from its own currency: fees, bands and the currency rule', () => {
@@ -325,10 +325,15 @@ test('revenue: commission is unchanged, and a venue whose card money is in anoth
   const r = await call({ action: 'revenue', month: '2026-09' });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.totals.commission_minor, 230);
+  // v5.12.185: a venue's revenue is what ServOS keeps on cards (fees, less Adyen's
+  // cost, none reported here, less FranPOS 0.10% + 5) plus its plan fee.
   const uk = r.body.rows.find((x) => x.location_id === 'p-uk');
-  assert.equal(uk.revenue_minor, 150 + 9900);
-  // The US venue's card money says GBP while its plan is USD: its revenue is commission only.
+  assert.equal(uk.servos_keeps_minor, 150 - (10 + 5));
+  assert.equal(uk.revenue_minor, 135 + 9900);
+  // The US venue's card money says GBP while its plan is USD: its revenue is card money only.
   const us = r.body.rows.find((x) => x.location_id === 'p-us');
-  assert.equal(us.revenue_minor, 80);
+  assert.equal(us.revenue_minor, 80 - (5 + 5));
+  assert.equal(r.body.totals_by_currency.GBP.venue_fees_minor, 230);
+  assert.equal(r.body.totals_by_currency.GBP.servos_keeps_minor, 135 + 70);
   assert.equal(r.body.totals.revenue_minor, 230 + 9900);
 });

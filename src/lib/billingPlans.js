@@ -4,7 +4,7 @@
  * Per LOCATION. GTV = gross takings INCLUDING VAT, ALL tenders and channels.
  *
  *   Starter £99     GTV £0        – £8,000     2 devices   (replaced Free £0, 27 Oct 2026)
- *   Growth  £149    GTV £8,000.01 – £15,000    5 devices
+ *   Growth  £199    GTV £8,000.01 – £15,000    5 devices
  *   Scale   £299    GTV £15,000.01+           10 devices
  *
  * WHY PURE FUNCTIONS IN THEIR OWN FILE: this is the maths that decides what a customer is
@@ -17,7 +17,7 @@
 // Pence, to avoid float money entirely.
 export const PLANS = [
   { code: 'starter', name: 'Starter', fromMinor: 0,       toMinor: 800000,  priceMinor: 9900,  devices: 2 },
-  { code: 'growth', name: 'Growth', fromMinor: 800001,   toMinor: 1500000, priceMinor: 14900, devices: 5 },
+  { code: 'growth', name: 'Growth', fromMinor: 800001,   toMinor: 1500000, priceMinor: 19900, devices: 5 },
   { code: 'scale',  name: 'Scale',  fromMinor: 1500001,  toMinor: null,    priceMinor: 29900, devices: 10 },
 ];
 
