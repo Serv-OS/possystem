@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.180',
+    date: '1 Dec 2026',
+    items: [
+      'Settings, Billing: your ServOS ID (for example SV-1012) shown clearly, the card that pays your monthly bill with Change card, and your ServOS invoices with Pay and View. Owners and managers only.',
+    ],
+  },
+  {
     v: '5.12.179',
     date: '1 Dec 2026',
     items: [
