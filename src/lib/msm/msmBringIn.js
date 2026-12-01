@@ -1199,8 +1199,11 @@ export function ownGroupCountWords(n, siteName) {
 // the category its own site has it in, by the same rule as Bring in (catOf), and adds to the draft.
 
 /** The products (draft applied) that have no category and need one (an option only sub item needs none). */
+// 5.12.187: a variant whose parent has a category follows it, so it never needs one of its own.
 export function productsWithNoCategory(central) {
-  return listOf(central?.products).filter((p) => p && !p.archived && !p.category_id && !(p.type === 'subitem' && p.sold_alone !== true));
+  const byId = new Map(listOf(central?.products).filter(Boolean).map((p) => [p.id, p]));
+  const followsParent = (p) => !!(p.parent_product_id && byId.get(p.parent_product_id)?.category_id);
+  return listOf(central?.products).filter((p) => p && !p.archived && !p.category_id && !(p.type === 'subitem' && p.sold_alone !== true) && !followsParent(p));
 }
 
 /**
