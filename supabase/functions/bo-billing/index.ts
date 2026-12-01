@@ -17,7 +17,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { secondStepRefusal } from '../_shared/second-step.ts';
-import { decideBillingAccess, normalizeVenueCode, shapeVenueBilling, crmLink, CRM_SITE } from '../_shared/boBillingRules.js';
+import { decideBillingAccess, normalizeVenueCode, shapeVenueBilling, crmLink, CRM_SITES } from '../_shared/boBillingRules.js';
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
@@ -88,7 +88,7 @@ Deno.serve(async (req) => {
     if (action === 'change_card') {
       const by = String(user.email || user.user_metadata?.full_name || '').slice(0, 200);
       const r = await askCrm({ action: 'change_card', code, by });
-      const url = crmLink(r.data?.url, CRM_SITE);
+      const url = crmLink(r.data?.url, CRM_SITES);
       if (r.status !== 200 || !url) return json({ error: r.data?.error || 'We could not open the card page. Please try again.' }, r.status === 200 ? 502 : r.status);
       return json({ ok: true, url });
     }
@@ -96,7 +96,7 @@ Deno.serve(async (req) => {
     const r = await askCrm({ action: 'load', codes: [code] });
     if (r.status !== 200) return json({ error: r.data?.error || 'We could not load your billing. Please try again.' }, r.status);
     const found = (Array.isArray(r.data?.venues) ? r.data.venues : []).find((v: any) => normalizeVenueCode(v?.venue_code) === code) || null;
-    return json({ ok: true, venue_code: code, billing: shapeVenueBilling(found, CRM_SITE) });
+    return json({ ok: true, venue_code: code, billing: shapeVenueBilling(found, CRM_SITES) });
   } catch (e) {
     console.error(`bo-billing: ${(e as Error).message}`);
     return json({ error: 'Something went wrong. Please try again.' }, 500);
