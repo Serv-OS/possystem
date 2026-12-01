@@ -41,7 +41,7 @@ import {
 import { secondStepRefusal } from '../_shared/second-step.ts';
 import { decideCrmPlan, sameSecret, MAX_VENUES } from '../_shared/crmPlanSyncRules.js';
 import { normalizeVenueCode } from '../_shared/boBillingRules.js';
-import { cardFigures, monthRange, buyRateFor } from '../_shared/crmCardFiguresRules.js';
+import { cardFigures, monthRange, buyRateFor, isServosBillingPayment, servosBillingSummary } from '../_shared/crmCardFiguresRules.js';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -250,7 +250,7 @@ async function crmCardFigures(body: any): Promise<Response> {
   const rows: any[] = [];
   for (let from = 0; ; from += 1000) {
     const { data, error } = await platformAdmin.from('adyen_payments')
-      .select('store, currency, success, amount_minor, amount_refunded_minor, commission_minor, fee_minor, rate_category, channel')
+      .select('store, merchant_reference, currency, success, amount_minor, amount_refunded_minor, commission_minor, fee_minor, rate_category, channel')
       .eq('live', true).gte('created_at', range[0]).lt('created_at', range[1])
       .order('created_at', { ascending: true }).order('psp_reference', { ascending: true })
       .range(from, from + 999);
@@ -262,7 +262,7 @@ async function crmCardFigures(body: any): Promise<Response> {
   // The rate that governed THAT month, with the fixed fee per currency (GBP 2p, USD 5c).
   const { data: st } = await platformAdmin.from('platform_settings').select('*').limit(1).maybeSingle();
   const buy = buyRateFor(String(body.month), st || {});
-  return json({ ok: true, month: body.month, buy, read: rows.length, venues: cardFigures(rows, buy) });
+  return json({ ok: true, month: body.month, buy, read: rows.length, venues: cardFigures(rows, buy), servos_billing: servosBillingSummary(rows) });
 }
 
 Deno.serve(async (req) => {
@@ -838,7 +838,7 @@ Deno.serve(async (req) => {
 
     // Payments for the month, paged. Retry ladder drops the columns whose
     // migrations have not been hand-applied yet (20260821b, then 20260820).
-    const BASE_COLS = 'location_id, live, amount_minor, amount_refunded_minor, success, last_event_code, currency, applied_mods:raw->applied_modifications';
+    const BASE_COLS = 'location_id, merchant_reference, live, amount_minor, amount_refunded_minor, success, last_event_code, currency, applied_mods:raw->applied_modifications';
     const LADDER = [
       `${BASE_COLS}, rate_category, commission_minor, fee_minor`,
       `${BASE_COLS}, fee_minor`,
@@ -873,6 +873,10 @@ Deno.serve(async (req) => {
     const rowsRead = rows.length;
     const notLiveRows = rows.filter((r) => r.live !== true).length;
     rows.splice(0, rows.length, ...rows.filter((r) => r.live === true));
+    // CRM invoice payments (inv-/card-/quote- references) are customers paying
+    // ServOS, not venue sales: kept out of the venue figures, reported apart.
+    const servosBilling = servosBillingSummary(rows);
+    rows.splice(0, rows.length, ...rows.filter((r) => !isServosBillingPayment(r)));
 
     // Location names (platform) + the ops mapping for the SaaS join.
     const { data: locs, error: locErr } = await platformAdmin.from('locations')
@@ -1110,6 +1114,7 @@ Deno.serve(async (req) => {
       month,
       currency: reportCurrency,
       totals_by_currency: byCur,
+      servos_billing_card: servosBilling,
       buy_rate: buy,
       rows: out,
       totals: { ...totals, revenue_minor: totals.commission_minor + totals.saas_fee_minor },
