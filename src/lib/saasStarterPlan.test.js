@@ -325,10 +325,15 @@ test('revenue: commission is unchanged, and a venue whose card money is in anoth
   const r = await call({ action: 'revenue', month: '2026-09' });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.totals.commission_minor, 230);
+  // v5.12.185: a venue's revenue is what ServOS keeps on cards (fees, less Adyen's
+  // cost, none reported here, less FranPOS 0.10% + 5) plus its plan fee.
   const uk = r.body.rows.find((x) => x.location_id === 'p-uk');
-  assert.equal(uk.revenue_minor, 150 + 9900);
-  // The US venue's card money says GBP while its plan is USD: its revenue is commission only.
+  assert.equal(uk.servos_keeps_minor, 150 - (10 + 5));
+  assert.equal(uk.revenue_minor, 135 + 9900);
+  // The US venue's card money says GBP while its plan is USD: its revenue is card money only.
   const us = r.body.rows.find((x) => x.location_id === 'p-us');
-  assert.equal(us.revenue_minor, 80);
+  assert.equal(us.revenue_minor, 80 - (5 + 5));
+  assert.equal(r.body.totals_by_currency.GBP.venue_fees_minor, 230);
+  assert.equal(r.body.totals_by_currency.GBP.servos_keeps_minor, 135 + 70);
   assert.equal(r.body.totals.revenue_minor, 230 + 9900);
 });
