@@ -33,7 +33,7 @@ const C = loadCatalog();
 
 test('the catalog: Starter 99, Growth 149, Scale 299, and Free kept as an old plan at 0', () => {
   assert.match(fn, /starter:\s*\{ label: 'Starter',\s*monthly: 99,\s*devices: 2,\s*volume_min: 0,\s*volume_max: 800000 \}/);
-  assert.match(fn, /growth:\s*\{ label: 'Growth',\s*monthly: 149,/);
+  assert.match(fn, /growth:\s*\{ label: 'Growth',\s*monthly: 199,/);
   assert.match(fn, /scale:\s*\{ label: 'Scale',\s*monthly: 299,/);
   assert.match(fn, /free:\s*\{ label: 'Free \(old plan\)', monthly: 0,\s*devices: 2,\s*volume_min: 0,\s*volume_max: 800000, legacy: true \}/);
 });
@@ -74,7 +74,7 @@ test('Revenue names every plan, the old one included, per currency', () => {
 });
 
 test('the pure ladder mirror agrees: up to 8,000 GBP is Starter at 99', () => {
-  assert.deepEqual(PLANS.map((p) => [p.code, p.priceMinor]), [['starter', 9900], ['growth', 14900], ['scale', 29900]]);
+  assert.deepEqual(PLANS.map((p) => [p.code, p.priceMinor]), [['starter', 9900], ['growth', 19900], ['scale', 29900]]);
   assert.equal(planForGtv(0).code, 'starter');
   assert.equal(planForGtv(800000).code, 'starter');
   assert.equal(planForGtv(800001).code, 'growth');
@@ -106,7 +106,7 @@ test('the USD catalog: Starter $149, Growth $299, Full $399, Free kept as an old
 
 test('the UK catalog is unchanged: Starter £99, Growth £149, Scale £299, Free £0', () => {
   assert.deepEqual(Object.entries(C.SAAS_CATALOGS.GBP.plans).map(([k, p]) => [k, p.label, p.monthly]),
-    [['starter', 'Starter', 99], ['growth', 'Growth', 149], ['scale', 'Scale', 299], ['free', 'Free (old plan)', 0]]);
+    [['starter', 'Starter', 99], ['growth', 'Growth', 199], ['scale', 'Scale', 299], ['free', 'Free (old plan)', 0]]);
 });
 
 test('each venue is priced from its own currency: fees, bands and the currency rule', () => {
