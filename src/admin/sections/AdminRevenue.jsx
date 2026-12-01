@@ -210,7 +210,7 @@ export default function AdminRevenue() {
     <div style={S.page}>
       <h1 style={S.h1}>Revenue: what the platform makes</h1>
       <div style={S.sub}>
-        Card payments and SaaS fees for each venue, month by month. It shows the venue fees ServOS earns, and what is left after Adyen fees where Adyen has sent them.
+        What ServOS really makes each month, per currency (never added together): card fees the venues paid, less Adyen's cost and FranPOS's share, plus software plans. Every card payment of the month is read. Plans count from the month each venue started.
       </div>
 
       <PaymentCheck />
@@ -226,24 +226,24 @@ export default function AdminRevenue() {
 
       {data && !data.error && (
         <>
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
-            <Tile label="Processed volume" value={money(totals.volume_minor, cur)} hint={`${totals.payments_count ?? 0} successful payments`} />
-            <Tile label="Commission earned" value={money(totals.commission_minor, cur)} accent />
-            <Tile label="SaaS fees"
-              value={saasCurs.length === 0 ? money(0, cur) : saasCurs.map((c) => money(saasByCur[c], c)).join(' + ')}
-              hint="Sum of each venue's stored monthly fee, the number actually invoiced, kept apart per currency. The breakdown shows current plan pricing." />
-            <Tile label="Platform revenue"
-              value={[money(totals.revenue_minor, cur), ...otherSaasCurs.map((c) => money(saasByCur[c], c))].join(' + ')}
-              accent
-              hint={otherSaasCurs.length > 0
-                ? `Commission + SaaS in ${cur}, plus SaaS in ${otherSaasCurs.join(', ')} kept apart (never added together)`
-                : 'Commission + SaaS (where amounts exist)'} />
-            <Tile
-              label={totals.fees_minor != null ? 'Processor fees (known)' : 'Processor fees'}
-              value={totals.fees_minor != null ? money(totals.fees_minor, cur) : '—'}
-              hint="What Adyen charges us, from settlement reports — known only for payments a report has touched."
-            />
-          </div>
+          {/* v5.12.185: one row of figures per currency, never added together. */}
+          {sortCurrencies(Object.keys(data.totals_by_currency || {})).map((c) => {
+            const t = data.totals_by_currency[c] || {};
+            return (
+              <div key={c} style={{ marginBottom: 14 }}>
+                <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.08em', color: 'var(--t3)', marginBottom: 6 }}>{c === 'USD' ? 'US DOLLARS' : c === 'GBP' ? 'UK POUNDS' : c}</div>
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                  <Tile label="Card takings" value={money(t.volume_minor, c)} hint={`${t.payments_count ?? 0} card payments at our venues (their money, not ours)`} />
+                  <Tile label="Card fees venues paid" value={money(t.venue_fees_minor, c)} hint="What the venues paid in card fees, at their card rates" />
+                  <Tile label="Adyen cost" value={money(t.adyen_cost_minor, c)} hint={t.adyen_cost_estimated ? 'Interchange, scheme and Adyen fees. Part estimated until Adyen reports every payment' : "Interchange, scheme and Adyen fees, from Adyen's reports"} />
+                  <Tile label="FranPOS share" value={money(t.franpos_minor, c)} hint={`${data.buy_rate?.percent ?? 0.1}% + ${data.buy_rate?.fixedByCurrency?.[c] ?? data.buy_rate?.fixedMinor ?? ''} a payment`} />
+                  <Tile label="ServOS keeps on cards" value={money(t.servos_keeps_minor, c)} accent hint="Card fees, less Adyen cost, less FranPOS share" />
+                  <Tile label="Software plans" value={money(t.saas_minor, c)} hint="Each venue's monthly plan fee, from the CRM, counted from the month it started" />
+                  <Tile label="Total ServOS income" value={money(t.servos_income_minor, c)} accent hint="ServOS keeps on cards + software plans" />
+                </div>
+              </div>
+            );
+          })}
 
           {planCurs.length > 0 && (
             <div style={{ fontSize: 12.5, color: 'var(--t3)', marginBottom: 14, display: 'grid', gap: 4 }}>
@@ -287,7 +287,7 @@ export default function AdminRevenue() {
             </div>
           )}
           {data.capped && (
-            <div style={S.note}>This month hit the 20,000-payment read cap — totals cover the first 20,000 payments of the month.</div>
+            <div style={S.note}>This month has more than 400,000 card payments, so the totals stop there.</div>
           )}
 
           <div style={{ ...S.card, padding: 0, overflowX: 'auto' }}>
@@ -298,15 +298,16 @@ export default function AdminRevenue() {
                   <th style={S.th}>Payments</th>
                   <th style={S.th}>Volume</th>
                   {TIERS.map(t => <th key={t.id} style={S.th}>{t.label}</th>)}
-                  <th style={S.th}>Commission</th>
-                  <th style={S.th}>Margin</th>
-                  <th style={S.th}>SaaS</th>
-                  <th style={S.th}>Revenue</th>
+                  <th style={S.th}>Card fees paid</th>
+                  <th style={S.th}>Adyen + FranPOS</th>
+                  <th style={S.th}>ServOS keeps</th>
+                  <th style={S.th}>Software plan</th>
+                  <th style={S.th}>ServOS income</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.length === 0 && (
-                  <tr><td colSpan={8 + TIERS.length} style={{ ...S.td, textAlign: 'center', color: 'var(--t3)', padding: 28 }}>No payments or SaaS fees recorded for {month}.</td></tr>
+                  <tr><td colSpan={9 + TIERS.length} style={{ ...S.td, textAlign: 'center', color: 'var(--t3)', padding: 28 }}>No payments or SaaS fees recorded for {month}.</td></tr>
                 )}
                 {rows.map((r) => {
                   const bc = foldDebitCategories(r.by_category);
@@ -343,10 +344,12 @@ export default function AdminRevenue() {
                           </td>
                         );
                       })}
-                      <td style={{ ...S.td, fontWeight: 700, color: 'var(--acc)' }}>{money(r.commission_minor, rcur)}</td>
-                      <td style={{ ...S.td, color: r.margin_minor == null ? 'var(--t4)' : (r.margin_minor < 0 ? 'var(--red)' : 'var(--grn)') }}
-                        title={r.margin_minor == null ? 'No settlement fee data for this venue this month.' : `Commission ${money(r.commission_minor, rcur)} minus processor fees ${money(r.fees_minor, rcur)} (known for ${r.fee_known} payments)`}>
-                        {r.margin_minor == null ? '—' : money(r.margin_minor, rcur)}
+                      <td style={S.td}>{r.payments_count ? money(r.commission_minor, rcur) : '—'}</td>
+                      <td style={{ ...S.td, color: 'var(--t3)' }} title={r.payments_count ? `Adyen ${money(r.adyen_cost_minor, rcur)}${r.adyen_cost_estimated ? ' (part estimated)' : ''} + FranPOS ${money(r.franpos_minor, rcur)}` : ''}>
+                        {r.payments_count ? money((r.adyen_cost_minor || 0) + (r.franpos_minor || 0), rcur) : '—'}
+                      </td>
+                      <td style={{ ...S.td, fontWeight: 700, color: !r.payments_count ? 'var(--t4)' : (r.servos_keeps_minor < 0 ? 'var(--red)' : 'var(--grn)') }}>
+                        {r.payments_count ? money(r.servos_keeps_minor, rcur) : '—'}
                       </td>
                       <td style={{ ...S.td, color: r.saas_fee_minor ? 'var(--t2)' : 'var(--t4)' }}
                         title={r.saas ? saasBreakdown(r.saas, planLabel) : (r.saas_plan ? `Plan: ${r.saas_plan}` : 'No subscription mapped to this venue')}>
@@ -367,6 +370,7 @@ export default function AdminRevenue() {
                     {TIERS.map(t => <td key={t.id} style={{ ...S.td, color: 'var(--t4)' }}>—</td>)}
                     <td style={S.td}>—</td>
                     <td style={S.td}>—</td>
+                    <td style={S.td}>—</td>
                     <td style={{ ...S.td, color: 'var(--t2)' }}>{money(Math.round((Number(u.monthly_fee) || 0) * 100), u.currency || cur)}</td>
                     <td style={{ ...S.td, fontWeight: 700 }}>{money(Math.round((Number(u.monthly_fee) || 0) * 100), u.currency || cur)}</td>
                   </tr>
@@ -376,8 +380,8 @@ export default function AdminRevenue() {
           </div>
 
           <div style={{ fontSize: 11, color: 'var(--t4)', lineHeight: 1.6 }}>
-            Commission is stamped per payment at its rate-card tier when the payment is taken; refund unwinds are not netted off yet.
-            Processor costs are per-payment only once settlement reports are ingested (fee_minor) — until then margin stays an honest dash.
+            Card fees are stamped on each payment at the venue's card rate when it is taken; refunds are not taken off yet.
+            Adyen's cost comes from its settlement reports; payments not reported yet are estimated at the same cost per pound. FranPOS's share uses the buy rate on file for the month.
           </div>
         </>
       )}

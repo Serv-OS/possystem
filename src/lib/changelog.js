@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.185',
+    date: '1 Dec 2026',
+    items: [
+      'Admin, Revenue: reads every card payment of the month (it stopped at 20,000), shows card fees, Adyen cost, FranPOS share and what ServOS keeps, per currency, and counts plans only from the month a venue started.',
+    ],
+  },
+  {
     v: '5.12.183',
     date: '1 Dec 2026',
     items: [
