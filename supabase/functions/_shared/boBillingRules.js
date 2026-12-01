@@ -18,6 +18,9 @@ export const BILLING_ROLES = Object.freeze(['owner', 'manager', 'super_admin']);
 
 /** The CRM's own site: the only place an invoice or card link may point. */
 export const CRM_SITE = 'https://posupject.vercel.app';
+/** 1 Dec 2026: the CRM moved to billing.serv-os.app (customers) and crm.serv-os.app (staff).
+ *  The old address still serves the same app, so links on either are trusted. */
+export const CRM_SITES = Object.freeze([CRM_SITE, 'https://billing.serv-os.app', 'https://crm.serv-os.app']);
 
 /** "sv-1012 " -> "SV-1012". "" when it is not a venue code at all. */
 export function normalizeVenueCode(raw) {
@@ -46,10 +49,10 @@ export function decideBillingAccess(facts = {}) {
 }
 
 /** A link from the CRM, kept only when it points at the CRM's own site over https. */
-export function crmLink(url, site = CRM_SITE) {
+export function crmLink(url, site = CRM_SITES) {
   const u = typeof url === 'string' ? url.trim() : '';
-  const base = String(site || '').replace(/\/+$/, '');
-  return base && u.startsWith(`${base}/`) ? u : null;
+  const bases = (Array.isArray(site) ? site : [site]).map((x) => String(x || '').replace(/\/+$/, '')).filter(Boolean);
+  return bases.some((base) => u.startsWith(`${base}/`)) ? u : null;
 }
 
 const num = (v) => (Number.isFinite(Number(v)) ? Math.round(Number(v) * 100) / 100 : 0);
@@ -60,7 +63,7 @@ const STATUSES = ['open', 'overdue', 'paid'];
  * The CRM's answer for one venue, cut down to exactly what the page shows. Anything else the
  * CRM sends is dropped; links that do not point at the CRM are dropped.
  */
-export function shapeVenueBilling(venue, site = CRM_SITE) {
+export function shapeVenueBilling(venue, site = CRM_SITES) {
   if (!venue || typeof venue !== 'object') return null;
   const card = venue.card && typeof venue.card === 'object' ? {
     brand: str(venue.card.brand, 30),

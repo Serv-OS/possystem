@@ -39,6 +39,8 @@ import {
   type ResellerRate, type ResellerSettings,
 } from '../_shared/resellerRate.ts';
 import { secondStepRefusal } from '../_shared/second-step.ts';
+import { decideCrmPlan, sameSecret, MAX_VENUES } from '../_shared/crmPlanSyncRules.js';
+import { normalizeVenueCode } from '../_shared/boBillingRules.js';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -172,10 +174,66 @@ async function resolveLocation(location_id: string) {
   return data;
 }
 
+// The CRM sends what it bills each venue; write each plan exactly as the admin
+// Plan box's Save would (same catalog, same fee sum, same insert on first save).
+async function crmPlanSync(req: Request, secret: string): Promise<Response> {
+  const expected = Deno.env.get('CRM_BILLING_SECRET') || '';
+  if (!sameSecret(secret, expected)) return json({ error: 'Unauthorized' }, 401);
+  const body = await req.json().catch(() => ({}));
+  if (body?.action !== 'crm_plan_sync' || !Array.isArray(body?.venues)) return json({ error: 'action crm_plan_sync with venues[] required' }, 400);
+  const entries = body.venues.slice(0, MAX_VENUES)
+    .map((v: any) => ({ ...v, code: normalizeVenueCode(v?.venue_code) }))
+    .filter((v: any) => v.code);
+  if (!entries.length) return json({ ok: true, results: [] });
+
+  const { data: locs, error: locErr } = await opsAdmin.from('locations').select('id, org_id, currency, venue_code').not('venue_code', 'is', null);
+  if (locErr) return json({ error: `location read failed: ${locErr.message}` }, 500);
+  const byCode = new Map<string, any>();
+  for (const l of locs ?? []) { const c = normalizeVenueCode(l.venue_code); if (c) byCode.set(c, l); }
+  const ids = entries.map((e: any) => byCode.get(e.code)?.id).filter(Boolean);
+  const { data: subs, error: subErr } = ids.length
+    ? await opsAdmin.from('subscriptions').select('location_id, plan, extra_devices, hubrise').in('location_id', ids)
+    : { data: [], error: null };
+  if (subErr) return json({ error: `subscriptions read failed: ${subErr.message}` }, 500);
+  const subBy = new Map((subs ?? []).map((r: any) => [r.location_id, r]));
+
+  const results: any[] = [];
+  for (const e of entries) {
+    const loc = byCode.get(e.code);
+    if (!loc) { results.push({ venue_code: e.code, status: 'skip', reason: 'no_venue' }); continue; }
+    const cur = saasCurrency(loc.currency);
+    const d = decideCrmPlan(e, cur, SAAS_CATALOGS[cur], subBy.get(loc.id) ?? null);
+    if (d.action !== 'set') { results.push({ venue_code: e.code, status: d.action, reason: (d as any).reason }); continue; }
+    const monthly_fee = saasMonthlyFee(d.plan, d.extra_devices, d.hubrise, cur).toFixed(2);
+    const patch = { plan: d.plan, extra_devices: d.extra_devices, hubrise: d.hubrise, monthly_fee, updated_at: new Date().toISOString() };
+    let err: string | null = null;
+    if (subBy.has(loc.id)) {
+      const { error } = await opsAdmin.from('subscriptions').update(patch).eq('location_id', loc.id);
+      if (error) err = error.message;
+    } else {
+      const { error } = await opsAdmin.from('subscriptions').insert({ org_id: loc.org_id, location_id: loc.id, billing_period_start: new Date().toISOString().slice(0, 10), ...patch });
+      if (error && (String((error as any).code ?? '') === '23505' || /duplicate key/i.test(error.message))) {
+        const { error: re } = await opsAdmin.from('subscriptions').update(patch).eq('location_id', loc.id);
+        if (re) err = re.message;
+      } else if (error) err = error.message;
+    }
+    results.push(err ? { venue_code: e.code, status: 'error', reason: err } : { venue_code: e.code, status: 'set', plan: d.plan, extra_devices: d.extra_devices, hubrise: d.hubrise, monthly_fee: Number(monthly_fee), currency: cur });
+  }
+  console.log(`crm_plan_sync: ${results.filter((r) => r.status === 'set').length} set, ${results.filter((r) => r.status === 'unchanged').length} unchanged, ${results.filter((r) => r.status === 'skip').length} skipped, ${results.filter((r) => r.status === 'error').length} errors`);
+  return json({ ok: true, results });
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   const secondStepBlock = await secondStepRefusal(req); if (secondStepBlock) return secondStepBlock; // docs/SECOND_STEP.md
   if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
+
+  // ── crm_plan_sync (v5.12.181): server to server from the ServOS CRM ──────
+  //    Only a call carrying x-servos-billing-secret takes this path, and it can
+  //    do exactly one thing: set venues' SaaS plans (_shared/crmPlanSyncRules.js).
+  //    Every other action still needs a super_admin login below.
+  const crmSecret = req.headers.get('x-servos-billing-secret');
+  if (crmSecret !== null) return await crmPlanSync(req, crmSecret);
 
   // ── Auth: super_admin (Ops DB) ──────────────────────────────────────────
   const authHeader = req.headers.get('Authorization');
