@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.182',
+    date: '1 Dec 2026',
+    items: [
+      'CRM card figures use the FranPOS fixed fee for each currency (GBP 2p, USD 5c) from the rate that governed the month.',
+    ],
+  },
+  {
     v: '5.12.181',
     date: '1 Dec 2026',
     items: [

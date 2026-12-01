@@ -19,10 +19,20 @@
 
 const r = (n) => Math.round(Number(n) || 0);
 
-/** Sum one month of payment rows. buy = { percent, fixedMinor } (0.10 means 0.10%). */
+/** The FranPOS buy rate that governed a month: the latest rate history entry
+ *  starting on or before it, else the flat columns. Fixed fee per currency. */
+export function buyRateFor(month, settings = {}) {
+  const hist = Array.isArray(settings?.adyen_reseller_rate_history) ? settings.adyen_reseller_rate_history : [];
+  const entry = hist.filter((h) => typeof h?.from_month === 'string' && h.from_month <= month).sort((a, b) => (a.from_month < b.from_month ? 1 : -1))[0];
+  const percent = Number(entry?.percent ?? settings?.adyen_reseller_buy_percent ?? 0.10);
+  const fixedMinor = Number(entry?.fixed_minor ?? settings?.adyen_reseller_buy_fixed_minor ?? 5);
+  return { percent, fixedMinor, fixedByCurrency: entry?.fixed_minor_by_currency || null, from_month: entry?.from_month || null };
+}
+
+/** Sum one month of payment rows. buy = { percent, fixedMinor, fixedByCurrency? } (0.10 means 0.10%). */
 export function cardFigures(rows, buy = {}) {
   const pct = Number(buy.percent ?? 0.10) / 100;
-  const fixed = Number(buy.fixedMinor ?? 0);
+  const fixedFor = (cur) => Number(buy.fixedByCurrency?.[cur] ?? buy.fixedMinor ?? 0);
   const by = new Map();
   for (const p of rows || []) {
     if (!p || p.success === false) continue;
@@ -45,7 +55,7 @@ export function cardFigures(rows, buy = {}) {
     const uncosted = v.volume - v.costed_volume;
     const est = v.costed_volume > 0 ? Math.round((v.adyen_cost_known / v.costed_volume) * uncosted) : 0;
     const adyen_cost = v.adyen_cost_known + est;
-    const franpos = Math.round(v.volume * pct + v.payments * fixed);
+    const franpos = Math.round(v.volume * pct + v.payments * fixedFor(v.currency));
     const { costed_volume, ...out } = v;
     return { ...out, adyen_cost, adyen_cost_estimated: v.costed < v.payments, franpos, servos_keeps: v.venue_fees - adyen_cost - franpos };
   }).sort((a, b) => b.volume - a.volume);
