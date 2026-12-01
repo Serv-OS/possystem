@@ -101,7 +101,7 @@ const SAAS_CATALOGS: Record<SaasCurrency, SaasCatalog> = {
     currency: 'GBP',
     plans: {
       starter: { label: 'Starter',         monthly: 99,  devices: 2,  volume_min: 0,       volume_max: 800000 },
-      growth:  { label: 'Growth',          monthly: 149, devices: 5,  volume_min: 800001,  volume_max: 1500000 },
+      growth:  { label: 'Growth',          monthly: 199, devices: 5,  volume_min: 800001,  volume_max: 1500000 }, // £199 from 1 Dec 2026 (Peter: prices final)
       scale:   { label: 'Scale',           monthly: 299, devices: 10, volume_min: 1500001, volume_max: null },
       free:    { label: 'Free (old plan)', monthly: 0,   devices: 2,  volume_min: 0,       volume_max: 800000, legacy: true },
     },

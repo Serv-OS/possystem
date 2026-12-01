@@ -7,6 +7,13 @@ export const CHANGELOG = [
     ],
   },
   {
+    v: '5.12.184',
+    date: '1 Dec 2026',
+    items: [
+      'Plans: UK Growth is now £199 a month (Starter £99, Scale £299; US $149, $299, $399). Venues keep the price the CRM bills them.',
+    ],
+  },
+  {
     v: '5.12.183',
     date: '1 Dec 2026',
     items: [
