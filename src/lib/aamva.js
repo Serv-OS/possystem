@@ -96,7 +96,7 @@ export function idVerdict(card, today, legalAge) {
   const age = ageOn(card?.dob, today);
   if (age === null) return { pass: false, result: 'unreadable', age: null, words: 'The date of birth could not be read.' };
   if (age < legalAge) return { pass: false, result: 'under_age', age, words: `Under ${legalAge}: ${age} years old. Do not serve alcohol.` };
-  if (card.expiry && card.expiry < today) return { pass: false, result: 'expired', age, words: `This ID expired on ${card.expiry}. Ask for a valid ID.` };
+  if (card.expiry && card.expiry < today) return { pass: false, result: 'expired', age, words: 'This ID has expired. Ask for a valid ID.' };
   return { pass: true, result: 'passed', age, words: `${age} years old. OK to serve.` };
 }
 
@@ -107,4 +107,11 @@ export function partsToYmd(y, m, d) {
   const dt = new Date(Date.UTC(Y, M - 1, D));
   if (dt.getUTCMonth() !== M - 1) return null;
   return `${Y}-${String(M).padStart(2, '0')}-${String(D).padStart(2, '0')}`;
+}
+
+/** 5.12.201: a 'YYYY-MM-DD' date the venue's way: 06/30/1990 (US) or 30/06/1990 (UK). '' for none. */
+export function ymdText(ymd, us) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(ymd || ''));
+  if (!m) return '';
+  return us ? `${m[2]}/${m[3]}/${m[1]}` : `${m[3]}/${m[2]}/${m[1]}`;
 }
