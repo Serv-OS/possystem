@@ -1202,7 +1202,11 @@ export function ownGroupCountWords(n, siteName) {
 // 5.12.187: a variant whose parent has a category follows it, so it never needs one of its own.
 export function productsWithNoCategory(central) {
   const byId = new Map(listOf(central?.products).filter(Boolean).map((p) => [p.id, p]));
-  const followsParent = (p) => !!(p.parent_product_id && byId.get(p.parent_product_id)?.category_id);
+  // 5.12.188: a variant of an option only sub item (a tea picked inside a drink) needs none either.
+  const followsParent = (p) => {
+    const par = p.parent_product_id ? byId.get(p.parent_product_id) : null;
+    return !!(par && (par.category_id || (par.type === 'subitem' && par.sold_alone !== true)));
+  };
   return listOf(central?.products).filter((p) => p && !p.archived && !p.category_id && !(p.type === 'subitem' && p.sold_alone !== true) && !followsParent(p));
 }
 

@@ -586,3 +586,11 @@ test('5.12.187: a variant follows its parent\'s category, so it is never listed 
   ] };
   assert.deepEqual(productsWithNoCategory(central).map((p) => p.name), ['Lost', 'Big Boy'], 'only a variant whose parent has no category either');
 });
+
+test('5.12.188: a variant of an option only sub item needs no category', () => {
+  const central = { products: [
+    { id: 'gt', name: 'Green Tea', type: 'subitem', sold_alone: false, category_id: null },
+    { id: 'gt-s', name: 'Small Boy', type: 'simple', sold_alone: true, parent_product_id: 'gt', category_id: null },
+  ] };
+  assert.deepEqual(productsWithNoCategory(central), []);
+});
