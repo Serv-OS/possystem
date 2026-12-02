@@ -1,5 +1,16 @@
 export const CHANGELOG = [
   {
+    v: '5.12.200',
+    date: '2 Dec 2026',
+    items: [
+      'Stock items, Import: a recipe file can now link each recipe to its POS product (Mozz, 2 Dec 2026). Add a "POS item" column with the product\'s name. On Import the recipe is linked to that product at each site of the row that has it, so stock comes off from the first sale.',
+      'Why: until now an imported recipe was never linked, and Recipe missing only lists products that sold in the last 7 days. A site that has not opened yet had nothing to offer, so every recipe had to be linked by hand on its Sites tab.',
+      'The check screen says so when the POS item is not a product at any site. If a site has no product of that name, or two products share the name, the recipe is still switched on there with no link and the import says which one, so it can be picked on the recipe\'s Sites tab.',
+      'A product that already had a recipe takes the one in the file. A recipe row with no POS item is imported exactly as before.',
+      'Needs the database update 20261230a (Peter runs it). Until it is run the POS item column is read and ignored, as before.',
+    ],
+  },
+  {
     v: '5.12.199',
     date: '2 Dec 2026',
     items: [
