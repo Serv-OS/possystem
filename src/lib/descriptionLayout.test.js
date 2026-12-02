@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
 test('the catering card shows two lines of the description, like the online card', () => {
-  assert.match(read('../surfaces/catering/CateringSurface.jsx'), /tItemDescription\(item\) && <div style=\{\{ fontSize: 12\.5, color: '#64748b', marginTop: 3, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' \}\}>/);
+  assert.match(read('../surfaces/catering/CateringSurface.jsx'), /tItemDescription\(item\) && <div style=\{\{ fontSize: 15, lineHeight: 1\.45, color: '#64748b', marginTop: 4, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' \}\}>/);
 });
 
 test('the full description keeps its line breaks on every product sheet', () => {

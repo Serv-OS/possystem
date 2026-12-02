@@ -11,6 +11,14 @@ export const CHANGELOG = [
     ],
   },
   {
+    v: '5.12.201',
+    date: '2 Dec 2026',
+    items: [
+      'ID check: dates show the venue\'s way, 06/30/1990 at a US venue (30/06/1990 in the UK), on the POS and in the Challenge ID report.',
+      'Ordering pages (catering, online, QR and the website menu): bigger product names, descriptions and prices on the menu cards. On catering the names had been smaller than the descriptions.',
+    ],
+  },
+  {
     v: '5.12.200',
     date: '2 Dec 2026',
     items: [
