@@ -536,7 +536,7 @@ export default function CateringSurface({ location }) {
                     <button key={item.id} disabled={sold} onClick={() => setOpenItem(item)} style={{ textAlign: 'left', background: '#fff', border: '1px solid #e2e8f0', borderRadius: 12, padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', fontFamily: 'inherit', color: 'var(--ink)', fontSize: 15, cursor: sold ? 'default' : 'pointer', opacity: sold ? 0.55 : (unsafe.length ? 0.7 : 1) }}>
                       {item.image && <div style={{ width: '100%', height: 150, backgroundImage: `url(${item.image})`, backgroundSize: 'cover', backgroundPosition: 'center', filter: sold ? 'grayscale(1)' : 'none' }} />}
                       <div style={{ padding: 14 }}>
-                        {/* 5.12.200 (Peter): a button sets its own small text, so every size here is set. */}
+                        {/* 5.12.201 (Peter): a button sets its own small text, so every size here is set. */}
                         <div style={{ fontWeight: 700, fontSize: 18, lineHeight: 1.3 }}>{tItemName(item) || item.name}</div>
                         {tItemDescription(item) && <div style={{ fontSize: 15, lineHeight: 1.45, color: '#64748b', marginTop: 4, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{tItemDescription(item)}</div>}
                         {/* v5.11.108: the shared allergen chip row; the ones the guest asked to avoid stand out. */}

@@ -2218,7 +2218,7 @@ function ItemCard({ item, theme, cardBg, cardBdr, muted, onPick, variantInfo, is
           style={{ width: '100%', height: 160, flexShrink: 0, objectFit: 'cover', display: 'block' }} />
       )}
       <div style={{ flex: 1, minWidth: 0, padding: 16, display: 'flex', flexDirection: 'column', gap: 4 }}>
-        {/* 5.12.200 (Peter): bigger, easier to read card text on every ordering page. */}
+        {/* 5.12.201 (Peter): bigger, easier to read card text on every ordering page. */}
         <div style={{ fontSize: 18, fontWeight: 700, lineHeight: 1.3, textDecoration: is86 ? 'line-through' : undefined }}>
           {tItemName(item) || item.name}
         </div>

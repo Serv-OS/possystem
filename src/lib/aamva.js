@@ -109,7 +109,7 @@ export function partsToYmd(y, m, d) {
   return `${Y}-${String(M).padStart(2, '0')}-${String(D).padStart(2, '0')}`;
 }
 
-/** 5.12.200: a 'YYYY-MM-DD' date the venue's way: 06/30/1990 (US) or 30/06/1990 (UK). '' for none. */
+/** 5.12.201: a 'YYYY-MM-DD' date the venue's way: 06/30/1990 (US) or 30/06/1990 (UK). '' for none. */
 export function ymdText(ymd, us) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(ymd || ''));
   if (!m) return '';

@@ -45,7 +45,7 @@ test('5.12.199: a typed date of birth', () => {
   assert.equal(partsToYmd('', '', ''), null);
 });
 
-test('5.12.200: dates shown the venue way', () => {
+test('5.12.201: dates shown the venue way', () => {
   assert.equal(ymdText('1990-06-30', true), '06/30/1990');
   assert.equal(ymdText('1990-06-30', false), '30/06/1990');
   assert.equal(ymdText(null, true), '');
