@@ -39,6 +39,19 @@ export function netOf(price, vatPct) {
  * Returns { noRecipe: true, words: 'No recipe' } or { net, cost, gp, gpPct, words }.
  */
 export function marginFor({ price, vatPct = 0, cost = null, target = null }) {
+  // 5.12.207: a package (a combo of other products) has no recipe of its own. Its cost is what is in it
+  // (comboCost): { low, high, pack: true }. A choice in the package makes it a range, judged on its lowest GP.
+  if (cost && typeof cost === 'object') {
+    const lo = Number(cost.low), hi = Number(cost.high);
+    if (!Number.isFinite(lo) || !Number.isFinite(hi)) return { noRecipe: true, words: 'No recipe' };
+    const worst = marginFor({ price, vatPct, cost: Math.max(lo, hi), target });
+    const best = marginFor({ price, vatPct, cost: Math.min(lo, hi), target });
+    const range = worst.gpPct != null && best.gpPct != null && Math.round(worst.gpPct) !== Math.round(best.gpPct);
+    return {
+      ...worst, pack: true, range, costLow: round2(Math.min(lo, hi)), costHigh: round2(Math.max(lo, hi)), gpPctHigh: best.gpPct,
+      words: range ? `${Math.round(worst.gpPct)} to ${Math.round(best.gpPct)}% GP` : worst.words,
+    };
+  }
   if (cost == null || !Number.isFinite(Number(cost))) return { noRecipe: true, words: 'No recipe' };
   const net = netOf(price, vatPct);
   // 5.12.203: a target is the recipe's own number, or { pct, from: 'company' } when the recipe has
@@ -85,6 +98,51 @@ export function withCompanyTarget(recipeTargets, companyPct) {
   };
 }
 
+/**
+ * The cost of a package at one site (5.12.207; Peter, 2 Dec 2026: "the packages that are made up of
+ * other products havent got GPs, its a combo with products included so it should have a GP").
+ *   combo    the site menu item's combo: { steps: [{ included, min, max, pricing, selectionType, products: [{ itemId, qty }] }] }
+ *   costOf   (venue item id) => that product's plate cost at the site, or null when it has no recipe
+ * What counts: the steps whose products are in the package price (pricing 'set').
+ *   an included step: every product in it, times its qty. One with no recipe: the package cannot be costed.
+ *   a step the customer must choose from (min above 0): min picks. The cheapest picks make the low
+ *     cost and the dearest the high one. Choices with no recipe are left out of the range.
+ *   an optional step (min 0), or one whose products carry their own price ('own'): not counted.
+ * Returns { low, high, pack: true } (low = high when nothing is chosen), or null when it cannot be costed.
+ */
+export function comboCost(combo, costOf) {
+  const steps = Array.isArray(combo?.steps) ? combo.steps : [];
+  const cost = (id) => { const c = typeof costOf === 'function' ? costOf(id) : null; return c != null && typeof c !== 'object' && Number.isFinite(Number(c)) ? Number(c) : null; };
+  let low = 0, high = 0, counted = 0;
+  for (const st of steps) {
+    if (!st || st.pricing === 'own') continue;
+    const products = Array.isArray(st.products) ? st.products.filter((p) => p && p.itemId != null) : [];
+    if (st.included === true) {
+      for (const p of products) {
+        const c = cost(p.itemId);
+        if (c == null) return null;
+        const qty = Number(p.qty) > 0 ? Number(p.qty) : 1;
+        low += c * qty; high += c * qty; counted += 1;
+      }
+      continue;
+    }
+    const picks = Math.trunc(Number(st.min) || 0);
+    if (picks <= 0) continue;
+    const costs = products.map((p) => cost(p.itemId)).filter((c) => c != null).sort((a, b) => a - b);
+    if (!costs.length) return null;
+    if (st.selectionType === 'multiple') {
+      // each product once: the cheapest picks, and the dearest picks
+      const n = Math.min(picks, costs.length);
+      for (let i = 0; i < n; i++) { low += costs[i]; high += costs[costs.length - 1 - i]; }
+    } else {
+      low += costs[0] * picks; high += costs[costs.length - 1] * picks;
+    }
+    counted += 1;
+  }
+  if (!counted) return null;
+  return { low, high, pack: true };
+}
+
 /** A recipe's Target GP as a number from 0 to 100, or null (none set, or not a number). */
 export function targetOf(v) {
   if (v == null || v === '') return null;
@@ -117,11 +175,22 @@ export function gpCellWords(margin) {
 /** The hover words for a GP box: the cost, and the verdict against the recipe's target. */
 export function gpHoverWords(margin, money = (n) => String(n)) {
   if (!margin || margin.noRecipe) return '';
-  const cost = `Cost ${money(margin.cost)}.`;
-  if (margin.target == null) return `${cost} This product's recipe has no Target GP, so the figure is not judged. Set one on the recipe (Produce, Recipes, Details).`;
+  const cost = margin.pack
+    ? (margin.range ? `A package: the products in it cost ${money(margin.costLow)} to ${money(margin.costHigh)}, by what is chosen. Judged on its lowest GP.`
+      : `A package: the products in it cost ${money(margin.cost)}.`)
+    : `Cost ${money(margin.cost)}.`;
+  if (margin.target == null) {
+    return margin.pack ? `${cost} No target could be read, so the figure is not judged.`
+      : `${cost} This product's recipe has no Target GP, so the figure is not judged. Set one on the recipe (Produce, Recipes, Details).`;
+  }
   const t = Math.round(margin.target * 10) / 10;
-  if (margin.targetFrom === 'company') return `${cost} ${margin.under ? 'Under' : 'At or above'} the Head office target of ${t}% GP (Head office, Targets: COGS up to ${Math.round((100 - t) * 10) / 10}%). To give this product its own target, set Target GP on its recipe (Produce, Recipes, Details).`;
-  return `${cost} ${margin.under ? 'Under' : 'At or above'} its recipe's Target GP of ${t}%.`;
+  const verdict = margin.under ? 'Under' : 'At or above';
+  if (margin.targetFrom === 'company') {
+    const ho = `${cost} ${verdict} the Head office target of ${t}% GP (Head office, Targets: COGS up to ${Math.round((100 - t) * 10) / 10}%).`;
+    // a package has no recipe to carry a target of its own
+    return margin.pack ? ho : `${ho} To give this product its own target, set Target GP on its recipe (Produce, Recipes, Details).`;
+  }
+  return margin.pack ? `${cost} ${verdict} its target of ${t}%.` : `${cost} ${verdict} its recipe's Target GP of ${t}%.`;
 }
 
 /** "62% GP · cost 1.20 · target 70%" or "... · no target set". */
@@ -129,7 +198,8 @@ export function gpWordsWithTarget(margin, money = (n) => String(n)) {
   if (!margin) return '';
   if (margin.noRecipe) return margin.words || 'No recipe';
   const target = margin.target == null ? 'no target set' : `target ${Math.round(margin.target * 10) / 10}%${margin.targetFrom === 'company' ? ' (Head office)' : ''}`;
-  return `${margin.words} · cost ${money(margin.cost)} · ${target}`;
+  const cost = margin.pack && margin.range ? `${money(margin.costLow)} to ${money(margin.costHigh)}` : money(margin.cost);
+  return `${margin.words} · cost ${cost} · ${target}`;
 }
 
 /**

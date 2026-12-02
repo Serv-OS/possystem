@@ -425,5 +425,7 @@ const gpWords = (r) => {
   // 5.12.105: against the recipe's own Target GP when it has one.
   // 5.12.203: or against the Head office target when the recipe has none (b.targetFrom === 'company').
   const verdict = b.target == null ? '' : b.under ? ` (under ${b.targetFrom === 'company' ? 'the Head office' : 'its'} ${b.target}% target)` : ` (target ${b.target}%)`;
-  return `${a.gpPct}% → ${b.gpPct}%${verdict}`;
+  // 5.12.207: a package with a choice in it is a range (lowest to highest GP)
+  const pct = (m) => (m.range ? `${m.gpPct} to ${m.gpPctHigh}%` : `${m.gpPct}%`);
+  return `${pct(a)} → ${pct(b)}${verdict}`;
 };
