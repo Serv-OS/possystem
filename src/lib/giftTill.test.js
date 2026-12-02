@@ -198,9 +198,9 @@ test('gift-issue: channel pos goes through callerStaffOrDevice, marks the card p
   assert.ok(src.includes("import { requireStaff, callerStaffOrDevice, recordAuthority, deviceHintOf } from '../_shared/loyalty-utils.ts';"));
   assert.ok(src.includes("import { decideGiftTillAuthority } from '../_shared/gift-authority.ts';"));
   assert.ok(src.includes("const isTill = channel === 'pos';"));
-  assert.ok(src.includes("if (isTill && !location_id) return json({ error: 'location_id required for a till issue' }, 400);"));
+  assert.ok(src.includes("if (isTill && !location_id) return json({ error: 'location_id required for a POS issue' }, 400);"));
   assert.ok(src.includes("const who = await callerStaffOrDevice(caller, (location_id as string) || null, String(companyId));"));
-  assert.ok(src.includes("decideGiftTillAuthority({ user: caller, staff: who.staff, device: who.device, deviceReason: who.deviceReason }, 'issue gift cards at the till')"));
+  assert.ok(src.includes("decideGiftTillAuthority({ user: caller, staff: who.staff, device: who.device, deviceReason: who.deviceReason }, 'issue gift cards at the POS')"));
   assert.ok(src.includes("const refused = isTill ? await tillRefusal() : await requireStaff({\n    fn: 'gift-issue'"), 'Back Office stays staff only');
   assert.ok(src.includes('if (refused) return refused;'));
   assert.ok(src.indexOf('const refused = isTill') < src.indexOf("from('gift_brand_config')"), 'gate before any read');

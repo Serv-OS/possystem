@@ -64,7 +64,7 @@ export default function TillSitesPanel({ member, orgCtx, showToast }) {
     <div style={box}>
       <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--t1)', marginBottom: 2 }}>Sites</div>
       <div style={{ fontSize: 10, color: 'var(--t3)', marginBottom: 10 }}>
-        Where they work. At every site they have the same PIN and card. Their till role and permissions are set at each site.
+        Where they work. At every site they have the same PIN and card. Their POS role and permissions are set at each site.
       </div>
       {state.loading ? <div style={{ fontSize: 11.5, color: 'var(--t3)' }}>Loading…</div>
         : state.sites.length < 2 ? <div style={{ fontSize: 11.5, color: 'var(--t3)' }}>This company has one site.</div> : (

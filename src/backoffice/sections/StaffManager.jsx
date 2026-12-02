@@ -464,7 +464,7 @@ export default function StaffManager({ orgCtx = null } = {}) {
         : null);
       reportSave('staff member remove', failure);
       if (failure) {
-        showToast('Remove failed — this person can still sign in on the till', 'error');
+        showToast('Remove failed: this person can still sign in on the POS', 'error');
         return;
       }
     }
@@ -933,7 +933,7 @@ export default function StaffManager({ orgCtx = null } = {}) {
                 reader: tap a card and its ID fills the box, then Save. Card works on any till. */}
             <div style={{ marginBottom:20, padding:'12px 14px', background:'var(--bg2)', borderRadius:12, border:'1px solid var(--bdr)' }}>
               <div style={{ fontSize:12, fontWeight:700, color:'var(--t1)', marginBottom:2 }}>Sign-in method</div>
-              <div style={{ fontSize:10, color:'var(--t3)', marginBottom:10 }}>How this person signs in at the till. Card = more secure (a shared PIN won’t sign them in).</div>
+              <div style={{ fontSize:10, color:'var(--t3)', marginBottom:10 }}>How this person signs in at the POS. Card = more secure (a shared PIN won’t sign them in).</div>
               <div style={{ display:'flex', gap:8, marginBottom: (sel.authMethod==='card') ? 12 : 0 }}>
                 {['pin','card'].map(m => (
                   <button key={m} onClick={()=>save(sel.id,{auth_method:m})} style={{

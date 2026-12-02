@@ -136,7 +136,7 @@ export function refundCheck({ parent, rows = [], amountMinor, partialAllowed = t
   if (parent.kind === 'hold') return { ok: false, error: 'A saved card took no money, so there is nothing to refund.' };
   if (parent.kind === 'refund') return { ok: false, error: 'This row is a refund already.' };
   if (parent.kind === 'no_show_charge') {
-    return { ok: false, error: 'A no show charge is on its own check. Refund that check in History on the till, or Transactions in Back Office, so the sale comes off the reports too.' };
+    return { ok: false, error: 'A no show charge is on its own check. Refund that check in History on the POS, or Transactions in Back Office, so the sale comes off the reports too.' };
   }
   if (!isRefundableRow(parent)) {
     if (parent.status === 'refunded') return { ok: false, error: 'This payment has been refunded in full already.' };
@@ -265,7 +265,7 @@ export function floorDrop({ booking, table, others = [], nowMin = null, mode = '
   const turn = Math.max(15, Math.round(num(booking.turnMinutes)) || 90);
   let from = start, to = start + turn;
   if (mode === 'seat' && Number.isFinite(nowMin)) {
-    if (table.session) return { ok: false, reason: `${label} has an open tab on the till.` };
+    if (table.session) return { ok: false, reason: `${label} has an open tab on the POS.` };
     from = Math.min(start, nowMin);
     to = Math.max(start, nowMin) + turn;
   }

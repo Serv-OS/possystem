@@ -29,7 +29,7 @@ export default function ServosMessages({ locationId }) {
     <div data-testid="servos-messages" style={{ maxWidth: 820 }}>
       <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--t1)', marginBottom: 4 }}>Messages from ServOS</div>
       <div style={{ fontSize: 13.5, color: 'var(--t2)', lineHeight: 1.55, marginBottom: 18 }}>
-        Messages ServOS sent to this venue in the last 30 days. A new one pops up on the tills and here in Back Office
+        Messages ServOS sent to this venue in the last 30 days. A new one pops up on the POS and here in Back Office
         until someone taps Got it. One tap confirms it for the whole venue.
       </div>
 
@@ -46,7 +46,7 @@ export default function ServosMessages({ locationId }) {
         const status = venueStatus(m);
         const sent = formatVenueTime(m.sent_at, timezone);
         const confirmedAt = m.confirmed_at ? formatVenueTime(m.confirmed_at, timezone) : '';
-        const where = m.confirmed_via === 'till' ? (m.confirmed_device_name ? ` on ${m.confirmed_device_name}` : ' on a till')
+        const where = m.confirmed_via === 'till' ? (m.confirmed_device_name ? ` on ${m.confirmed_device_name}` : ' on a POS')
           : m.confirmed_via === 'backoffice' ? ' in Back Office' : '';
         return (
           <div key={m.id} style={card}>

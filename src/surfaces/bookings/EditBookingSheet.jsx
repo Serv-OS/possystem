@@ -357,7 +357,7 @@ function PaymentLine({ payment, pkg, covers }) {
   let line, col = 'var(--t2)';
   if (payment.state === 'unknown') line = `${unit}. ${moneyMinor(payment.dueMinor)} due for ${covers} covers. Could not read what was paid. Check the booking's payment before taking money.`;
   else if (payment.state === 'settled') { line = `${unit}. ${moneyMinor(payment.dueMinor)} due for ${covers} covers, ${moneyMinor(payment.capturedMinor)} paid. Settled.`; col = 'var(--grn)'; }
-  else if (payment.state === 'owed') { line = `${unit}. ${moneyMinor(payment.dueMinor)} due for ${covers} covers, ${moneyMinor(payment.capturedMinor)} paid. ${moneyMinor(payment.diffMinor)} still to take on the till.`; col = 'var(--orn)'; }
+  else if (payment.state === 'owed') { line = `${unit}. ${moneyMinor(payment.dueMinor)} due for ${covers} covers, ${moneyMinor(payment.capturedMinor)} paid. ${moneyMinor(payment.diffMinor)} still to take on the POS.`; col = 'var(--orn)'; }
   else { line = `${unit}. ${moneyMinor(payment.dueMinor)} due for ${covers} covers, ${moneyMinor(payment.capturedMinor)} paid. ${moneyMinor(payment.diffMinor)} over paid. Give it back with Refund on the booking's Payment card.`; col = 'var(--orn)'; }
   return <div style={{ marginTop: 6, fontSize: 12.5, lineHeight: 1.45, color: col, fontWeight: col === 'var(--t2)' ? 500 : 700 }}>{line}</div>;
 }

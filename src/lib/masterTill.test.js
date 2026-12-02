@@ -224,28 +224,28 @@ test('masterSetupReport, counting: only a live till (type pos, active or online)
   // Provo: two live tills on master profiles. Named, and said to be safe.
   const provo = masterSetupReport({ devices: [dev('a', 'Apple Test POS'), dev('b', 'Sunmi', 'online'), dev('c', 'TEst 1', 'unpaired')], profiles: PROFS });
   assert.deepEqual(provo.masters, [{ id: 'a', name: 'Apple Test POS' }, { id: 'b', name: 'Sunmi' }]);
-  assert.deepEqual(provo.lines, [{ level: 'warn', text: 'More than one master till: Apple Test POS, Sunmi. This is safe, each order is sent once. One is enough.' }]);
+  assert.deepEqual(provo.lines, [{ level: 'warn', text: 'More than one master POS: Apple Test POS, Sunmi. This is safe, each order is sent once. One is enough.' }]);
   // A till with no name.
   assert.deepEqual(masterSetupReport({ devices: [dev('a', ''), dev('b', null)], profiles: PROFS }).lines[0].text,
-    'More than one master till: A till, A till. This is safe, each order is sent once. One is enough.');
+    'More than one master POS: A POS, A POS. This is safe, each order is sent once. One is enough.');
 });
 
 test('masterSetupReport, live facts: one line per master from its own heartbeat row', () => {
   const one = [dev('a', 'POS')];
   const line = (heartbeats) => masterSetupReport({ devices: one, profiles: PROFS, heartbeats, now: NOW }).lines;
-  assert.deepEqual(line([seen('a', 'master', 30_000)]), [{ level: 'ok', text: 'Master till POS is on.' }]);
-  assert.deepEqual(line([seen('a', 'child', 30_000)]), [{ level: 'error', text: 'POS is set as master but is running as a normal till. Restart it.' }]);
-  assert.deepEqual(line([seen('a', 'master', 14 * 3600_000)]), [{ level: 'warn', text: 'Master till POS was last seen 14 hours ago. While it is off, QR, online and kiosk orders wait.' }]);
-  assert.deepEqual(line([]), [{ level: 'warn', text: 'Master till POS has not been seen yet. Open it to start sending orders to the kitchen.' }]);
+  assert.deepEqual(line([seen('a', 'master', 30_000)]), [{ level: 'ok', text: 'Master POS POS is on.' }]);
+  assert.deepEqual(line([seen('a', 'child', 30_000)]), [{ level: 'error', text: 'POS is set as master but is running as a normal POS. Restart it.' }]);
+  assert.deepEqual(line([seen('a', 'master', 14 * 3600_000)]), [{ level: 'warn', text: 'Master POS POS was last seen 14 hours ago. While it is off, QR, online and kiosk orders wait.' }]);
+  assert.deepEqual(line([]), [{ level: 'warn', text: 'Master POS POS has not been seen yet. Open it to start sending orders to the kitchen.' }]);
   // Preston: the heartbeat row of the deleted "Test" till still says master. It is not this till's row.
-  assert.deepEqual(line([seen('ghost', 'master', 5 * 86_400_000)]), [{ level: 'warn', text: 'Master till POS has not been seen yet. Open it to start sending orders to the kitchen.' }]);
-  assert.deepEqual(line([seen('ghost', 'master', 5 * 86_400_000), seen('a', 'master', 10_000)]), [{ level: 'ok', text: 'Master till POS is on.' }]);
+  assert.deepEqual(line([seen('ghost', 'master', 5 * 86_400_000)]), [{ level: 'warn', text: 'Master POS POS has not been seen yet. Open it to start sending orders to the kitchen.' }]);
+  assert.deepEqual(line([seen('ghost', 'master', 5 * 86_400_000), seen('a', 'master', 10_000)]), [{ level: 'ok', text: 'Master POS POS is on.' }]);
   // The seen window is two minutes, edge included.
   assert.equal(MASTER_SEEN_MS, 120_000);
   assert.equal(line([seen('a', 'master', MASTER_SEEN_MS)])[0].level, 'ok');
   assert.equal(line([seen('a', 'master', MASTER_SEEN_MS + 1)])[0].level, 'warn');
   // An old child row is "last seen", not "running as a normal till".
-  assert.equal(line([seen('a', 'child', 3 * 3600_000)])[0].text, 'Master till POS was last seen 3 hours ago. While it is off, QR, online and kiosk orders wait.');
+  assert.equal(line([seen('a', 'child', 3 * 3600_000)])[0].text, 'Master POS POS was last seen 3 hours ago. While it is off, QR, online and kiosk orders wait.');
   // A junk time reads as never seen.
   assert.equal(line([{ device_id: 'a', role: 'master', last_seen: 'junk' }])[0].level, 'warn');
   // Heartbeats not read: the set up lines only.
@@ -253,8 +253,8 @@ test('masterSetupReport, live facts: one line per master from its own heartbeat 
   // Two masters: the "more than one" line, then one line each.
   const two = masterSetupReport({ devices: [dev('a', 'Apple Test POS'), dev('b', 'Sunmi')], profiles: PROFS, heartbeats: [seen('a', 'master', 30_000), seen('b', 'child', 30_000)], now: NOW }).lines;
   assert.deepEqual(two.map((l) => l.level), ['warn', 'ok', 'error']);
-  assert.equal(two[1].text, 'Master till Apple Test POS is on.');
-  assert.equal(two[2].text, 'Sunmi is set as master but is running as a normal till. Restart it.');
+  assert.equal(two[1].text, 'Master POS Apple Test POS is on.');
+  assert.equal(two[2].text, 'Sunmi is set as master but is running as a normal POS. Restart it.');
 });
 
 test('masterSetupReport: a row of another type counts ONLY when its own heartbeat says it runs as master (review, 12 Oct 2026)', () => {
@@ -263,16 +263,16 @@ test('masterSetupReport: a row of another type counts ONLY when its own heartbea
   const kiosk = dev('k', 'Kiosk 1', 'online', 'pm', 'kiosk');
   const report = (devices, heartbeats) => masterSetupReport({ devices, profiles: PROFS, heartbeats, now: NOW });
   // It is the venue's only master and it is running: no false "No master till".
-  assert.deepEqual(report([kiosk], [seen('k', 'master', 20_000)]), { masters: [{ id: 'k', name: 'Kiosk 1' }], lines: [{ level: 'ok', text: 'Master till Kiosk 1 is on.' }] });
+  assert.deepEqual(report([kiosk], [seen('k', 'master', 20_000)]), { masters: [{ id: 'k', name: 'Kiosk 1' }], lines: [{ level: 'ok', text: 'Master POS Kiosk 1 is on.' }] });
   // Switched off overnight: it is still the master, said as "last seen", never "No master till".
-  assert.deepEqual(report([kiosk], [seen('k', 'master', 9 * 3600_000)]).lines, [{ level: 'warn', text: 'Master till Kiosk 1 was last seen 9 hours ago. While it is off, QR, online and kiosk orders wait.' }]);
+  assert.deepEqual(report([kiosk], [seen('k', 'master', 9 * 3600_000)]).lines, [{ level: 'warn', text: 'Master POS Kiosk 1 was last seen 9 hours ago. While it is off, QR, online and kiosk orders wait.' }]);
   // Beside a pos master: both are named.
   const both = report([dev('a', 'POS 1'), kiosk], [seen('a', 'master', 10_000), seen('k', 'master', 10_000)]);
   assert.deepEqual(both.masters, [{ id: 'a', name: 'POS 1' }, { id: 'k', name: 'Kiosk 1' }]);
-  assert.equal(both.lines[0].text, 'More than one master till: POS 1, Kiosk 1. This is safe, each order is sent once. One is enough.');
+  assert.equal(both.lines[0].text, 'More than one master POS: POS 1, Kiosk 1. This is safe, each order is sent once. One is enough.');
   // Coffee Boy Barnsley as it is today: Kiosk 1 on the master profile with NO heartbeat (the
   // stand alone kiosk). Not a master, no "more than one" line.
-  assert.deepEqual(report([dev('a', 'POS 1'), kiosk], [seen('a', 'master', 10_000)]), { masters: [{ id: 'a', name: 'POS 1' }], lines: [{ level: 'ok', text: 'Master till POS 1 is on.' }] });
+  assert.deepEqual(report([dev('a', 'POS 1'), kiosk], [seen('a', 'master', 10_000)]), { masters: [{ id: 'a', name: 'POS 1' }], lines: [{ level: 'ok', text: 'Master POS POS 1 is on.' }] });
   // Provo "Kiosk": a kiosk type row that ran the till path as a CHILD. Not a master.
   assert.deepEqual(report([kiosk], [seen('k', 'child', 5 * 86_400_000)]).lines, [{ level: 'error', text: NO_MASTER_TEXT }]);
   // Its newest row decides: a master beat long ago and a child beat since is not a master.
@@ -365,17 +365,17 @@ test('agoWords: just now, minutes, hours, days', () => {
 });
 
 test('words: short, plain, no long dashes, never the text N/A', () => {
-  assert.equal(MASTER_REFUSED_TOAST, 'This till is set as master but is not sending QR, online and kiosk orders to the kitchen. Restart it.');
-  assert.equal(MASTER_CHANGED_TOAST, 'Master till setting changed. Restart this till.');
-  assert.equal(NO_MASTER_TEXT, 'No master till. QR, online and kiosk orders will not reach the kitchen. Turn on Master POS for one till in Device profiles.');
+  assert.equal(MASTER_REFUSED_TOAST, 'This POS is set as master but is not sending QR, online and kiosk orders to the kitchen. Restart it.');
+  assert.equal(MASTER_CHANGED_TOAST, 'Master POS setting changed. Restart this POS.');
+  assert.equal(NO_MASTER_TEXT, 'No master POS. QR, online and kiosk orders will not reach the kitchen. Turn on Master POS for one POS in Device profiles.');
   const ev = masterRefusedEvent({ deviceId: 'dev-1', deviceName: 'POS' });
   assert.deepEqual(ev, {
     kind: 'ops', severity: 'urgent',
-    title: 'Master till is not sending orders',
+    title: 'Master POS is not sending orders',
     body: 'POS is set as master but is not sending QR, online and kiosk orders to the kitchen. Restart it.',
     refType: 'master_till', refId: 'dev-1',
   });
-  assert.equal(masterRefusedEvent().body, 'This till is set as master but is not sending QR, online and kiosk orders to the kitchen. Restart it.');
+  assert.equal(masterRefusedEvent().body, 'This POS is set as master but is not sending QR, online and kiosk orders to the kitchen. Restart it.');
   assert.equal(masterRefusedEvent().refId, null);
   const reportLines = [
     ...masterSetupReport({ devices: [dev('a', 'POS', 'active', 'pn')], profiles: PROFS }).lines,

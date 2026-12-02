@@ -20,7 +20,7 @@ import BatchLabels from './BatchLabels';
 import { foodLawWords } from '../../../lib/foodLaw';
 
 // 5.12.57: 'food labels' at a US venue (PPDS is the UK term).
-const note = () => `Rolled up per site from the supplier items each site actually buys. Ingredient declaration in weight order with allergens in bold, ${foodLawWords().recipeAllergenNote} Every channel reads it: till, kiosk, online, QR, printed menus, HubRise.`;
+const note = () => `Rolled up per site from the supplier items each site actually buys. Ingredient declaration in weight order with allergens in bold, ${foodLawWords().recipeAllergenNote} Every channel reads it: POS, kiosk, online, QR, printed menus, HubRise.`;
 const grey = { color: 'var(--t4)' };
 
 /** The declaration with every *word* in bold (the label renderer's marks). */
@@ -115,7 +115,7 @@ export default function RecipeAllergensTab({ detail, editable = false }) {
                   <tr>
                     <Td strong>
                       <div>{siteName}</div>
-                      <div style={{ fontSize: 11.5, color: 'var(--t4)', marginTop: 2 }}>{row.menu_item_name || 'Not linked to a till product here'}</div>
+                      <div style={{ fontSize: 11.5, color: 'var(--t4)', marginTop: 2 }}>{row.menu_item_name || 'Not linked to a POS product here'}</div>
                     </Td>
                     <Td strong>{allergenWords(row.allergens) || <span style={{ ...grey, fontWeight: 400 }}>None from the ingredients yet</span>}</Td>
                     <Td>{allergenWords(row.may_contain) || <span style={grey}>None</span>}</Td>

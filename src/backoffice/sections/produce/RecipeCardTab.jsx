@@ -12,7 +12,7 @@ import { stockApi } from '../../../lib/stock/stockApi';
 import { allergenWords, cardSteps, costSiteOf } from '../../../lib/stock/recipeRules';
 import { Pill, ErrorLine, EmptyLine, ui } from '../stock/stockUi';
 
-const NOTE = 'Shown from the item on the till, on the KDS (tap the item) and on the phone.';
+const NOTE = 'Shown from the item on the POS, on the KDS (tap the item) and on the phone.';
 const selectStyle = { ...ui.input, width: 'auto', minWidth: 160, padding: '6px 10px' };
 
 export default function RecipeCardTab({ detail, focusSiteId = null }) {

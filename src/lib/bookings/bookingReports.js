@@ -39,7 +39,7 @@ const holdFigureMinor = (p) => (num(p?.hold_minor) > 0 ? Math.round(num(p.hold_m
 
 export const SOURCE_NAMES = {
   host: 'Host stand', phone: 'Phone', widget: 'Online', online: 'Online', walk_in: 'Walk in',
-  events: 'Events', pos: 'Till', email: 'Email', social: 'Social', other: 'Other',
+  events: 'Events', pos: 'POS', email: 'Email', social: 'Social', other: 'Other',
 };
 export const sourceName = (s) => SOURCE_NAMES[s || 'host'] || String(s || 'host').replace(/_/g, ' ');
 

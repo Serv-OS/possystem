@@ -181,7 +181,7 @@ export default function ImportModal({ orgId, sites, kind = null, source = null, 
             : 'The export file from Nory or MarketMan, saved as CSV.'}>
             <input type="file" accept=".csv,text/csv" onChange={(e) => { setFile(e.target.files?.[0] || null); setError(null); }} aria-label="File" />
           </Field>
-          <div style={ui.sub}>Nothing changes until you press Import on the next screen. Imported recipes are not linked to a till product: Recipe missing offers that.</div>
+          <div style={ui.sub}>Nothing changes until you press Import on the next screen. Imported recipes are not linked to a POS product: Recipe missing offers that.</div>
         </>
       )}
 
@@ -191,7 +191,7 @@ export default function ImportModal({ orgId, sites, kind = null, source = null, 
         <>
           <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 6 }}>{importCountWords(counts)}</div>
           {found && <div style={{ ...ui.sub, marginBottom: 4 }}>This file has: {found}.</div>}
-          {recipesInFile > 0 && <div style={{ ...ui.sub, marginBottom: 4 }}>{recipesInFile === 1 ? '1 recipe' : `${recipesInFile} recipes`} in the file. Each recipe's lines are checked against your stock items by name or SKU. No till product is linked on import.</div>}
+          {recipesInFile > 0 && <div style={{ ...ui.sub, marginBottom: 4 }}>{recipesInFile === 1 ? '1 recipe' : `${recipesInFile} recipes`} in the file. Each recipe's lines are checked against your stock items by name or SKU. No POS product is linked on import.</div>}
           {unknown.length > 0 && <div style={{ ...ui.sub, marginBottom: 4 }}>{unusedWords(unknown)}</div>}
           {readProblems.length > 0 && (
             <div style={{ ...ui.sub, marginBottom: 4 }}>

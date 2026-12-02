@@ -191,7 +191,7 @@ test('the store applies the Sold alone type change rule, and Back Office shows t
   assert.ok(mm.includes("if (item?.type !== 'subitem' || isOptionOnlyItem(item)) return null;"), 'the note only shows on a sub item that is sold alone');
   const note = mm.match(/const SOLD_ALONE_NOTE = '([^']+)';/);
   assert.ok(note);
-  assert.match(note[1], /its own product on the till, kiosk and online/);
+  assert.match(note[1], /its own product on the POS, kiosk and online/);
   assert.doesNotMatch(note[1], /[\u2013\u2014]/);   // no dashes in copy
 });
 

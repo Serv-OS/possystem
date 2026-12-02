@@ -2154,7 +2154,7 @@ export const useStore = create((set, get) => ({
       hasTaxConfig: taxCtxHasConfig(s.getTaxContext()),
     });
     if (!next.retry) { set({ _taxRatesRetry: null }); return; }
-    if (attempt === 0) get().showToast?.('VAT rates have not loaded on this till. Loading them again. Payments wait until they load.', 'error', 9000);
+    if (attempt === 0) get().showToast?.('VAT rates have not loaded on this POS. Loading them again. Payments wait until they load.', 'error', 9000);
     const timer = setTimeout(() => { get().refreshTaxRates({ attempt: attempt + 1 }).catch(() => {}); }, taxRatesRetryMs(attempt));
     set({ _taxRatesRetry: { attempt, timer } });
     if (next.alert) {
@@ -3009,7 +3009,7 @@ export const useStore = create((set, get) => ({
             // closed by the reconciler WITH that gift leg recorded on it — never
             // reverse on a refusal, or the card is credited for a check that kept it.
             if (!r?.ok) { console.warn('[clearTable] terminal job not cancellable:', r?.reason || r?.status); return undefined; }
-            return get()._reverseTerminalJobGift(_jobId, _claimedKeys, 'Card machine payment cancelled at the till');
+            return get()._reverseTerminalJobGift(_jobId, _claimedKeys, 'Card machine payment cancelled at the POS');
           })
           .catch(() => {});
         forgetJob(_key);
@@ -6272,7 +6272,7 @@ export const useStore = create((set, get) => ({
       const refused = err?.code === '42501' || /row-level security/i.test(msg);
       get().showToast?.(
         refused
-          ? 'Shift did not open. This device is not registered as a till for this venue, so cash takings will not be attributed to a shift. Re-pair it, or open the shift from Back Office.'
+          ? 'Shift did not open. This device is not registered as a POS for this venue, so cash takings will not be attributed to a shift. Re-pair it, or open the shift from Back Office.'
           : `Shift did not open: ${msg || 'unknown error'}. Cash takings will not be attributed to a shift.`,
         'error');
       return null;
@@ -7354,7 +7354,7 @@ export const useStore = create((set, get) => ({
         logActivity(record.locationId || d.locationId || null, {
           kind: 'system', severity: 'action',
           title: 'Card taken — sale not yet recorded',
-          body: `${d.tableLabel || tableId || 'Counter'}: £${((job.charge_minor ?? 0) / 100).toFixed(2)} captured on the terminal but the sale record has not saved yet. Retrying automatically — if this persists, check the till's connection.`,
+          body: `${d.tableLabel || tableId || 'Counter'}: £${((job.charge_minor ?? 0) / 100).toFixed(2)} captured on the terminal but the sale record has not saved yet. Retrying automatically. If this persists, check the POS's connection.`,
           refType: 'terminal_job', refId: job.id,
         }).catch(() => {});
       }
@@ -8138,7 +8138,7 @@ export const useStore = create((set, get) => ({
     });
     if (legLookup.lookupFailed) {
       console.warn('[refundCheck] card leg lookup failed:', legLookup.error);
-      const message = 'Could not find the card payment for this sale. Nothing has been refunded. Check the till is online and linked (no red banner), then try again.';
+      const message = 'Could not find the card payment for this sale. Nothing has been refunded. Check the POS is online and linked (no red banner), then try again.';
       get().showToast(message, 'error');
       return { ok: false, amount: 0, cardStatus: 'none', legs: [], message };
     }
@@ -8148,7 +8148,7 @@ export const useStore = create((set, get) => ({
     // meanwhile (the history cap, a venue switch): stop here, nothing recorded, nothing sent.
     const chkBefore = get().closedChecks.find(c => c.id === checkId);
     if (!chkBefore) {
-      const message = 'This sale is no longer on this till. Open it again from History and retry. Nothing has been refunded.';
+      const message = 'This sale is no longer on this POS. Open it again from History and retry. Nothing has been refunded.';
       get().showToast(message, 'error');
       return { ok: false, amount: 0, cardStatus: 'none', legs: [], message };
     }
@@ -9828,7 +9828,7 @@ export const useStore = create((set, get) => ({
       });
       if (r.outcome === 'error') throw r.error;
       if (r.outcome === 'gone') throw new Error('that print job is no longer there');
-      get().showToast((r.outcome === 'parked' || r.outcome === 'queued') ? 'Reprint kept on this till, sent once it is linked again' : 'Job requeued for printing', 'info');
+      get().showToast((r.outcome === 'parked' || r.outcome === 'queued') ? 'Reprint kept on this POS, sent once it is linked again' : 'Job requeued for printing', 'info');
       return { ok: true };
     } catch (err) {
       get().showToast(`Reprint failed: ${err.message}`, 'error');

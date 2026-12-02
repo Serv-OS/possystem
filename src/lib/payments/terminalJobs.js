@@ -233,8 +233,8 @@ export async function findPaxTerminal({ posDeviceId, locationId: explicitLocatio
     if (!unassigned.length) {
       return {
         terminal: null,
-        reason: 'Every card reader at this venue is set to another till. '
-              + 'In Back Office, Card readers, choose which till each reader takes payments from.',
+        reason: 'Every card reader at this venue is set to another POS. '
+              + 'In Back Office, Card readers, choose which POS each reader takes payments from.',
       };
     }
 
@@ -244,8 +244,8 @@ export async function findPaxTerminal({ posDeviceId, locationId: explicitLocatio
     if (online.length > 1) {
       return {
         terminal: null,
-        reason: `${online.length} card readers at this venue and none is set to this till. `
-              + 'In Back Office, Card readers, choose which till each reader takes payments from.',
+        reason: `${online.length} card readers at this venue and none is set to this POS. `
+              + 'In Back Office, Card readers, choose which POS each reader takes payments from.',
       };
     }
 
@@ -253,8 +253,8 @@ export async function findPaxTerminal({ posDeviceId, locationId: explicitLocatio
     if (unassigned.length === 1) return { terminal: unassigned[0], reason: null };
     return {
       terminal: null,
-      reason: `${unassigned.length} card readers at this venue, none online and none set to this till. `
-            + 'In Back Office, Card readers, choose which till each reader takes payments from.',
+      reason: `${unassigned.length} card readers at this venue, none online and none set to this POS. `
+            + 'In Back Office, Card readers, choose which POS each reader takes payments from.',
     };
   } catch {
     return { terminal: null, reason: null };

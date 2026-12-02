@@ -669,7 +669,7 @@ test('11. no fee comes back without a payment to take it from, and the day says 
   }
   const split = dayOf([E2], refundOf(E2, loose()), { payments: withPay(PAYMENTS, paymentRow(40, 500, 9), paymentRow(41, 300, 8)) });
   assert.equal(warned(plan(split.g, split.fees), 'card_fees_missing')[0].message,
-    'No card fee was found for 1 card refund (2.00). It has no card processor reference on the till record. The Card fees line leaves it out, so the card clearing account will be out by its fee. Check it under Card payments and put the difference right in Xero.');
+    'No card fee was found for 1 card refund (2.00). It has no card processor reference on the POS record. The Card fees line leaves it out, so the card clearing account will be out by its fee. Check it under Card payments and put the difference right in Xero.');
   // A check paid part by card and part in cash, refunded with no reversal: the card share is on the one card payment.
   assert.deepEqual(dayOf([C], refundOf(C, loose({ amount: 1.0, taxAmount: 0.17, items: undefined }))).items.refunds.map((x) => [x.psp, x.unreversed, x.need === x.minor]), [[psp(2), true, true]]);
   // (b) A reversal that failed moved no money: only the one that went through counts, and gives back.
@@ -1119,14 +1119,14 @@ test('22. after the wait the day posts with the fees that are known, and one war
   assert.deepEqual([p.cardFees.line, p.cardFees.net, p.invoice.lines.at(-1).amount, p.blocked], [true, 26, -26, []]);
   assert.equal(p.invoice.lines.at(-1).amount, -(FEE.A + FEE.E));
   assert.deepEqual(warned(p, 'card_fees_missing'), [{ code: 'card_fees_missing', checkIds: ['C', 'D', 'K'],
-    message: 'No card fee was found for 3 card payments (13.30). 1 of them has no card processor reference on the till record. The Card fees line leaves them out, so the card clearing account will be out by their fees. Check them under Card payments and put the difference right in Xero.' }]);
+    message: 'No card fee was found for 3 card payments (13.30). 1 of them has no card processor reference on the POS record. The Card fees line leaves them out, so the card clearing account will be out by their fees. Check them under Card payments and put the difference right in Xero.' }]);
   assert.equal(sumBy(p.payments, (x) => x.amount), p.invoice.total);
   // A replace day whose old entries are being removed never waits, even inside the time.
   assert.equal((await ask(DAY.toMs + 5 * H, { noWait: true })).wait, null);
   // Only payments that can never have a fee: no wait at any time, the warning at once.
   const only = dayOf([E, kiosk]);
   assert.equal((await cardFeesFor(fakePlatform(), { detailRow: null, mapping: only.m, locationId: 'leeds', loaded: only.loaded, venue: UK, nowMs: DAY.toMs + H })).wait, null);
-  assert.match(warned(plan(only.g, only.fees), 'card_fees_missing')[0].message, /^No card fee was found for 1 card payment \(6\.50\)\. It has no card processor reference on the till record\. The Card fees line leaves it out, /);
+  assert.match(warned(plan(only.g, only.fees), 'card_fees_missing')[0].message, /^No card fee was found for 1 card payment \(6\.50\)\. It has no card processor reference on the POS record\. The Card fees line leaves it out, /);
 });
 
 test('23. a waiting day is recorded, sends nothing, and posts by itself once the fee arrives or the time is up', async () => {
@@ -1845,7 +1845,7 @@ test('36. the Card fees account: created through the same loop as the clearing a
   const both = await createRecommendedAccounts(api, ['cardClearing', 'cashInTill', 'cardFees'], who);
   assert.deepEqual(both.created.map((c) => [c.key, c.existed]), [['cardClearing', true], ['cashInTill', false], ['cardFees', false]]);
   assert.deepEqual(both.patch, { clearing: { card: 'CCLEEDS', cash: 'CTLEEDS' }, cardFees: { account: 'SOSFEES' } });
-  assert.deepEqual(api.made.map((d) => d.Name), ['Cash in till Coffee Boy Leeds', 'Card fees']);
+  assert.deepEqual(api.made.map((d) => d.Name), ['Cash in POS Coffee Boy Leeds', 'Card fees']);
   // A key ServOS does not know is ignored (and never reaches the loop).
   assert.deepEqual(recommendedKeys(['cardFees', 'constructor', 'toString', '__proto__', 'nope', 7, null]), ['cardFees']);
   assert.deepEqual(recommendedKeys('cardFees'), []);
@@ -1897,12 +1897,12 @@ test('37. the words: plain, right for one and for many, and not a dash among the
   // Missing fees.
   const END = 'so the card clearing account will be out by their fees. Check them under Card payments and put the difference right in Xero.';
   assert.equal(cardFeesMissingWords([u('sale', 'no_payment', 3, 1250), u('refund', 'no_fee', 2, 760)]), `No card fee was found for 3 card payments (12.50) and 2 card refunds (7.60). The Card fees line leaves them out, ${END}`);
-  assert.equal(cardFeesMissingWords([u('sale', 'no_payment', 3, 1250), u('sale', 'no_reference', 38, 20000), u('refund', 'no_reference', 1, 100)]), `No card fee was found for 41 card payments (212.50) and 1 card refund (1.00). 39 of them have no card processor reference on the till record. The Card fees line leaves them out, ${END}`);
-  assert.equal(cardFeesMissingWords([u('sale', 'no_payment', 1, 400), u('sale', 'no_reference', 1, 650)]), `No card fee was found for 2 card payments (10.50). 1 of them has no card processor reference on the till record. The Card fees line leaves them out, ${END}`);
+  assert.equal(cardFeesMissingWords([u('sale', 'no_payment', 3, 1250), u('sale', 'no_reference', 38, 20000), u('refund', 'no_reference', 1, 100)]), `No card fee was found for 41 card payments (212.50) and 1 card refund (1.00). 39 of them have no card processor reference on the POS record. The Card fees line leaves them out, ${END}`);
+  assert.equal(cardFeesMissingWords([u('sale', 'no_payment', 1, 400), u('sale', 'no_reference', 1, 650)]), `No card fee was found for 2 card payments (10.50). 1 of them has no card processor reference on the POS record. The Card fees line leaves them out, ${END}`);
   assert.equal(cardFeesMissingWords([u('sale', 'no_payment', 1, 400)]), 'No card fee was found for 1 card payment (4.00). The Card fees line leaves it out, so the card clearing account will be out by its fee. Check it under Card payments and put the difference right in Xero.');
   assert.equal(cardFeesMissingWords([u('sale', 'other_processor', 1, 800)]), 'No card fee was found for 1 card payment (8.00). It was taken by another card processor, so ServOS holds no fee for it. The Card fees line leaves it out, so the card clearing account will be out by its fee. Check it under Card payments and put the difference right in Xero.');
   assert.equal(cardFeesMissingWords([u('sale', 'other_processor', 2, 800), u('sale', 'not_taken', 1, 100)]), `No card fee was found for 3 card payments (9.00). 2 of them were taken by another card processor, so ServOS holds no fee for them. The Card fees line leaves them out, ${END}`);
-  assert.equal(cardFeesMissingWords([u('sale', 'other_processor', 1, 800), u('sale', 'no_reference', 1, 100)]), `No card fee was found for 2 card payments (9.00). 1 of them has no card processor reference on the till record. 1 of them was taken by another card processor, so ServOS holds no fee for it. The Card fees line leaves them out, ${END}`);
+  assert.equal(cardFeesMissingWords([u('sale', 'other_processor', 1, 800), u('sale', 'no_reference', 1, 100)]), `No card fee was found for 2 card payments (9.00). 1 of them has no card processor reference on the POS record. 1 of them was taken by another card processor, so ServOS holds no fee for it. The Card fees line leaves them out, ${END}`);
   assert.equal(cardFeesMissingWords([u('refund', 'no_payment', 2, 300)]), `No card fee was found for 2 card refunds (3.00). The Card fees line leaves them out, ${END}`);
   for (const list of [[u('sale', 'no_payment', 3, 1250), u('refund', 'no_fee', 2, 760)], [u('sale', 'no_reference', 1, 5)], [u('refund', 'other_processor', 4, 5)], [], null]) said.push(cardFeesMissingWords(list));
   // Not posted.
@@ -1956,7 +1956,7 @@ test('37. the words: plain, right for one and for many, and not a dash among the
       "['Off:', 'the invoice shows card takings in full, so the card clearing account keeps the fees as a balance.'],",
       "['On:', 'each day’s invoice gets one minus line, Card fees, and the card payment is less by the fees, so the clearing account no longer keeps them.'],",
       "['The fee', 'is the one on each card payment under Card payments. It is never worked out from a percentage.'],",
-      "['No fee found:', 'a card payment whose till record has no card processor reference is left out of the line. The day’s warning says how many and how much.'],",
+      "['No fee found:', 'a card payment whose POS record has no card processor reference is left out of the line. The day’s warning says how many and how much.'],",
       'Put card fees on the daily invoice', '<span style={flabel}>Card fees account</span>', "'Create a Card fees account in Xero'",
       'Posts with No {tw}. After you save, check a day’s figures again: the preview then shows the Card fees line and the card payment.',
       "' (already there)' : ' (created)'}`).join(', ')}. It is chosen in the list above. Press Save.` });",
@@ -2159,7 +2159,7 @@ test('40. a day still waiting for a card fee, on Check figures and on the Postin
   // that can never have a fee. The two still awaited are the wait's to say, not "put it right in Xero".
   assert.match(warned(a.plan, 'card_fees_missing')[0].message, /^No card fee was found for 3 card payments \(13\.30\)\. /);
   assert.deepEqual(a.warnings.filter((x) => x.code === 'card_fees_missing'), [{ code: 'card_fees_missing', checkIds: ['K'],
-    message: 'No card fee was found for 1 card payment (6.50). It has no card processor reference on the till record. The Card fees line leaves it out, so the card clearing account will be out by its fee. Check it under Card payments and put the difference right in Xero.' }]);
+    message: 'No card fee was found for 1 card payment (6.50). It has no card processor reference on the POS record. The Card fees line leaves it out, so the card clearing account will be out by its fee. Check it under Card payments and put the difference right in Xero.' }]);
   assert.deepEqual(a.warnings.filter((x) => x.code !== 'card_fees_missing'), a.plan.warnings.filter((x) => x.code !== 'card_fees_missing'), 'every other warning as it was');
   // Only fees that can still arrive are missing: no "missing" warning at all while it waits.
   const awaited = plainDay({ payments: new Map([...PAYMENTS].filter(([k]) => k !== psp(2))) });

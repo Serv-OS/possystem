@@ -242,7 +242,7 @@ export function apartToast(reason) {
     case 'join_unfinished': return `${SAVED_WITHOUT}: joining the two profiles did not finish. Nothing is lost.`;
     case 'changed': return `${SAVED_WITHOUT}: that customer was changed a moment ago.`;
     case 'phone_taken': return `${SAVED_WITHOUT}: this phone was just saved on another customer.`;
-    case 'timeout': return `${SAVED_WITHOUT}: the till did not hear back in time.`;
+    case 'timeout': return `${SAVED_WITHOUT}: the POS did not hear back in time.`;
     default: return `${SAVED_WITHOUT}: it could not be linked just now.`;
   }
 }

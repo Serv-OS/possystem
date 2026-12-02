@@ -53,7 +53,7 @@ test('the strongest match wins when two leavers share a name', () => {
 });
 
 test('the toast says what came back and what did not', () => {
-  assert.match(reinstatedWords('Sam', { till: 'restored' }), /Sam is back on the team\. Their till PIN works again\./);
+  assert.match(reinstatedWords('Sam', { till: 'restored' }), /Sam is back on the team\. Their POS PIN works again\./);
   assert.match(reinstatedWords('Sam', { till: 'pin_taken' }), /new one on the Team page/);
   assert.match(reinstatedWords('Sam', {}), /Back Office access is not given back/);
 });

@@ -188,7 +188,7 @@ export default function OpsDocuments() {
             <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12, fontSize: 13, color: 'var(--t1)', cursor: 'pointer' }}>
               <input type="checkbox" checked={isSop} onChange={(e) => setIsSop(e.target.checked)} /> {SOP_WORDS.box}
             </label>
-            {isSop && <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 4, marginLeft: 24 }}>A PDF, a photo (under 6 MB) or a text file. Staff can then ask the assistant on the till "what is our SOP for..." and it answers in the SOP's own words.</div>}
+            {isSop && <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 4, marginLeft: 24 }}>A PDF, a photo (under 6 MB) or a text file. Staff can then ask the assistant on the POS "what is our SOP for..." and it answers in the SOP's own words.</div>}
             {formErr && <div style={{ color: 'var(--red)', fontSize: 12.5, marginTop: 10 }}>{formErr}</div>}
             <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 14 }}>
               <button onClick={upload} disabled={busy} className="btn btn-acc" style={{ padding: '10px 22px', borderRadius: 8, background: 'var(--acc)', color: '#fff', border: 0, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', opacity: busy ? 0.6 : 1 }}>

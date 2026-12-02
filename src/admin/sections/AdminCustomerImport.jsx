@@ -507,7 +507,7 @@ export default function AdminCustomerImport({ orgs, sbFetch }) {
         <div style={S.step}>2. Get the file ready</div>
         <div style={S.body}>
           Download the template, or use the export, and correct it in a spreadsheet. One person a row.
-          <br />Phone is the important one. It is how they sign in and how the till finds them.
+          <br />Phone is the important one. It is how they sign in and how the POS finds them.
           <br /><strong>stamps</strong> is how far along their card is. <strong>rewards_unused</strong> is free items they have earned and not had yet.
           <br />Save it as CSV. If the spreadsheet asks, pick CSV UTF-8.
         </div>
@@ -553,7 +553,7 @@ export default function AdminCustomerImport({ orgs, sbFetch }) {
                 ? <div>Points in this file: {count(summary.pointsTotal, 'point')} across {count(summary.withPoints, 'person', 'people')}.</div>
                 : null}
               {summary.withGiftCards > 0
-                ? <div style={{ fontWeight: 700 }}>Gift cards in this file: {count(summary.withGiftCards, 'card')} carrying {moneyLine(summary.giftMinorTotal, ctx?.currency)}. That money can be spent at the till as soon as this import finishes. A code we already have is never topped up.</div>
+                ? <div style={{ fontWeight: 700 }}>Gift cards in this file: {count(summary.withGiftCards, 'card')} carrying {moneyLine(summary.giftMinorTotal, ctx?.currency)}. That money can be spent at the POS as soon as this import finishes. A code we already have is never topped up.</div>
                 : null}
               {summary.notSaid > 0 ? <div>Marketing not answered for {count(summary.notSaid, 'person', 'people')}. They go in, and we never email them.</div> : null}
               {summary.optedOut > 0 ? <div>Said no in the old system: {count(summary.optedOut, 'person', 'people')}. They still go in. A no in the file changes nothing here: anybody who already said yes here stays yes.</div> : null}
@@ -732,7 +732,7 @@ export default function AdminCustomerImport({ orgs, sbFetch }) {
             </div>
             {result.cardsMade > 0 ? (
               <div style={{ ...S.body, marginTop: 10, fontWeight: 700 }}>
-                {moneyLine(result.cardsMinor, ctx?.currency)} is now on gift cards and can be spent at the till.
+                {moneyLine(result.cardsMinor, ctx?.currency)} is now on gift cards and can be spent at the POS.
               </div>
             ) : null}
             {/* Lines about the whole run. Never counted as rows, always shown. */}

@@ -22,8 +22,8 @@
 // The six payment types, in the order every screen lists them. Plain words,
 // no dashes. `base` names the credit row a blank debit row takes its rate from.
 export const RATE_CARD_TIERS = Object.freeze([
-  Object.freeze({ id: 'card_present', label: 'In person credit', note: 'credit cards at the till', base: null }),
-  Object.freeze({ id: 'card_present_debit', label: 'In person debit', note: 'debit cards at the till', base: 'card_present' }),
+  Object.freeze({ id: 'card_present', label: 'In person credit', note: 'credit cards at the POS', base: null }),
+  Object.freeze({ id: 'card_present_debit', label: 'In person debit', note: 'debit cards at the POS', base: 'card_present' }),
   Object.freeze({ id: 'card_not_present', label: 'Online credit', note: 'credit cards, online orders', base: null }),
   Object.freeze({ id: 'card_not_present_debit', label: 'Online debit', note: 'debit cards, online orders', base: 'card_not_present' }),
   // 15 Oct 2026: the note names what the Adyen rules put on this price.

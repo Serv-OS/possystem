@@ -231,7 +231,7 @@ function apply(stateKey, kind, r, markDropped, publishRows, latchRows, wasOrphan
   latchRows(r.next);
   if (r.changed) useStore.setState({ [stateKey]: r.next });
   if (newlyOrphaned.length) {
-    try { useStore.getState().showToast?.(`${newlyOrphaned.length} bar tab(s) closed on another till still have unsent changes here. Check before charging.`, 'warning'); } catch {}
+    try { useStore.getState().showToast?.(`${newlyOrphaned.length} bar tab(s) closed on another POS still have unsent changes here. Check before charging.`, 'warning'); } catch {}
   }
   if (r.publish.length) _pendingChecks.push(publishAfterCheck(stateKey, kind, r.publish, publishRows, markDropped));
 }

@@ -373,9 +373,9 @@ export function tabCloseRefusalMessage(settled, { tabRef = '' } = {}) {
     return (settled && settled.message) || 'Your card paid part of this tab. A member of staff will settle the rest with you.';
   }
   if (r === 'not_yours') {
-    return `We charged your card. Only the phone that opened this tab, or one that joined it with the table code, can close it here, so the venue will close it on the till. Please show this screen to staff${ref}.`;
+    return `We charged your card. Only the phone that opened this tab, or one that joined it with the table code, can close it here, so the venue will close it on the POS. Please show this screen to staff${ref}.`;
   }
-  return `We charged your card. The venue will close your tab on the till. Please show this screen to staff${ref}.`;
+  return `We charged your card. The venue will close your tab on the POS. Please show this screen to staff${ref}.`;
 }
 
 /**

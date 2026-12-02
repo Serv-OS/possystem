@@ -1590,7 +1590,7 @@ function MenuTab() {
           <div style={{ padding:'5px 12px', borderTop:'1px solid var(--bdr)', fontSize:9.5, color:'var(--t4)', background:'var(--bg1)', display:'flex', alignItems:'center', gap:8, flexWrap:'wrap' }}>
             <span style={{ display:'inline-flex', alignItems:'center', gap:5, fontWeight:700, color:'var(--t3)' }}>
               <span style={{ width:5, height:5, borderRadius:'50%', background:'var(--acc)' }}/>
-              This is the POS layout — 6 columns, same as the till
+              This is the POS layout: 6 columns, the same as on the POS screen
             </span>
             <span>Drag cards to reorder · use + Spacer to leave a gap · reflects on POS instantly</span>
           </div>
@@ -2130,7 +2130,7 @@ function ItemsLibrary() {
           if (noRate.all.length === 0 && noRate.foreignOverride.length === 0 && !bulkTaxResult) return null;
           const overrideNote = noRate.foreignOverride.length > 0 && (
             <span style={{ fontSize:11, color:'var(--amber, #F5A623)', flexBasis:'100%' }}>
-              {noRate.foreignOverride.length} product{noRate.foreignOverride.length === 1 ? ' has' : 's have'} an order type tax rate that is not one of this venue's live rates ({noRate.foreignOverride.slice(0, 5).map(i => i.menuName || i.name || 'Item').join(', ')}{noRate.foreignOverride.length > 5 ? '…' : ''}). The tills ignore it and use the product's own rate: open {noRate.foreignOverride.length === 1 ? 'it' : 'them'} and pick this venue's rate.
+              {noRate.foreignOverride.length} product{noRate.foreignOverride.length === 1 ? ' has' : 's have'} an order type tax rate that is not one of this venue's live rates ({noRate.foreignOverride.slice(0, 5).map(i => i.menuName || i.name || 'Item').join(', ')}{noRate.foreignOverride.length > 5 ? '…' : ''}). The POS ignores it and use the product's own rate: open {noRate.foreignOverride.length === 1 ? 'it' : 'them'} and pick this venue's rate.
             </span>
           );
           const foreignIds = new Set(noRate.foreign.map(i => i.id));
@@ -2757,7 +2757,7 @@ function ItemImageUpload({ item, onUpdate, markBOChange, showToast }) {
       reportSave('item image', err);
       if (err) {
         onUpdate({ image: prevImage });
-        showToast('Image was NOT saved — the tills still show the old one. Check you\'re signed in, then try again', 'error');
+        showToast('Image was NOT saved: the POS still shows the old one. Check you\'re signed in, then try again', 'error');
         return;
       }
     }
@@ -2852,7 +2852,7 @@ function ItemImageUpload({ item, onUpdate, markBOChange, showToast }) {
 // A sub item with Sold alone ON is a product in its own right. One plain line under the switch
 // says so, so a wrong one is easy to spot (Sold alone used to switch itself on for new sub
 // items, lib/menuRules.js rule 6). Saved data is never changed for the person.
-const SOLD_ALONE_NOTE = 'This shows as its own product on the till, kiosk and online. Only an option? Turn it off.';
+const SOLD_ALONE_NOTE = 'This shows as its own product on the POS, kiosk and online. Only an option? Turn it off.';
 function SoldAloneNote({ item, style }) {
   if (item?.type !== 'subitem' || isOptionOnlyItem(item)) return null;
   return (
@@ -3407,7 +3407,7 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
                   </button>
                   <SoldAloneNote item={item} style={{ marginTop:6 }} />
                   {!item.soldAlone && (
-                    <div style={{ fontSize:10, color:'var(--t4)', marginTop:4 }}>Only an option. It is not a product on the till, kiosk or online.</div>
+                    <div style={{ fontSize:10, color:'var(--t4)', marginTop:4 }}>Only an option. It is not a product on the POS, kiosk or online.</div>
                   )}
                 </div>
                 </MsmLocked>
@@ -3488,7 +3488,7 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
               <div style={{ padding:'12px 14px', marginBottom:14, background:'var(--acc-d)', border:'1.5px solid var(--acc-b)', borderRadius:10 }}>
                 <div style={{ fontSize:12, fontWeight:700, color:'var(--acc)', marginBottom:4 }}>These options are saved on the main product</div>
                 <div style={{ fontSize:11, color:'var(--t2)', lineHeight:1.5, marginBottom:8 }}>
-                  An item with variants keeps its options on each variant. Move them so every variant without its own gets a copy. What the till, kiosk and online show stays the same.
+                  An item with variants keeps its options on each variant. Move them so every variant without its own gets a copy. What the POS, kiosk and online show stays the same.
                 </div>
                 <button onClick={()=>{
                   const move = moveMainProductOptions(item, variants);
@@ -3628,7 +3628,7 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
                   it is not saved as it is typed: the tills get it with the next push. */}
               {!isMock && (item.variantLabel || 'Size') !== 'Size' && (
                 <div style={{ fontSize:10.5, color:'var(--t4)', marginTop:5, lineHeight:1.5 }}>
-                  The tills get this label with the next Push to POS.
+                  The POS gets this label with the next Push to POS.
                 </div>
               )}
             </div>
@@ -4576,7 +4576,7 @@ function ModifiersTab() {
                   </button>
                   <div style={{ fontSize:10, color:'var(--t4)', marginTop:6, lineHeight:1.5 }}>
                     Each product keeps its own settings for this group, and anything that already has it is left alone.
-                    A product with variants goes on <strong style={{ color:'var(--t3)' }}>every variant</strong>, because that is where the till reads options from. Tick a single variant to do just one.
+                    A product with variants goes on <strong style={{ color:'var(--t3)' }}>every variant</strong>, because that is where the POS reads options from. Tick a single variant to do just one.
                   </div>
                 </>
               )}

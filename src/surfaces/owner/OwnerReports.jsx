@@ -124,7 +124,7 @@ function SalesMixCard({ mix, period, m }) {
     return <ReportCard title="Sales mix"><Empty>No sales groups set yet. Set them in Back Office, Reports, Sales mix. Until then every item is in Other sales.</Empty></ReportCard>;
   }
   return (
-    <ReportCard title="Sales mix" note={`${noteFor(period, mix.cmp_total != null)} Till prices: the Net / Gross switch does not change these.`}>
+    <ReportCard title="Sales mix" note={`${noteFor(period, mix.cmp_total != null)} POS prices: the Net / Gross switch does not change these.`}>
       {v.rows.map((r) => (
         <div key={r.key}>
           <BarLine label={r.name} value={m(r.money)} sub={`${r.share}%`} w={r.w} color={r.color} />
@@ -237,7 +237,7 @@ function ExceptionLists({ label, e, m }) {
   // The function sends no void reasons (the till keeps them in its own log): it says so
   // with `reasons: null`, and so does this card. Never a made up reason.
   if (e.reasons == null) {
-    return <div style={{ fontSize: 12, color: 'var(--t4)', marginTop: 12 }}>{label}: the reason and the manager are kept on the till, not here yet.</div>;
+    return <div style={{ fontSize: 12, color: 'var(--t4)', marginTop: 12 }}>{label}: the reason and the manager are kept on the POS, not here yet.</div>;
   }
   return (
     <div style={{ marginTop: 12 }}>
@@ -264,7 +264,7 @@ function ItemsCard({ items, m }) {
   const shown = all ? list : list.slice(0, SHORT_LIST);
   const any = (items?.by_qty?.length || 0) > 0;
   return (
-    <ReportCard title="Top items" note="Till prices with paid extras, before check discounts. The Net / Gross switch does not change these.">
+    <ReportCard title="Top items" note="POS prices with paid extras, before check discounts. The Net / Gross switch does not change these.">
       {!any ? <Empty>No items sold in this period.</Empty> : (
         <>
           <Tabs options={ITEM_TABS} value={by} onChange={(id) => { setBy(id); setAll(false); }} label="Sort items" />

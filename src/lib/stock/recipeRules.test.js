@@ -113,8 +113,8 @@ test('sentences: swap, option rules, ticks, archive, days held, not yet, missing
   assert.deepEqual(optionSiteWords(null, 'Site A'), { found: false, words: 'Not found at Site A: link it' });
   assert.equal(tickWords('Latte', 'Site B', 4), 'Latte is on at Site B. 4 ingredients were ticked there.');
   assert.equal(tickWords('Latte', 'Site B', 1), 'Latte is on at Site B. 1 ingredient was ticked there.');
-  assert.equal(untickWords('Latte', 'Site B'), 'Take Latte off Site B? Its till product is unlinked and its sales there show under Recipe missing.');
-  assert.equal(archiveWords('Latte'), 'Archive Latte? Its till products are unlinked at every site. Archived recipes keep their history.');
+  assert.equal(untickWords('Latte', 'Site B'), 'Take Latte off Site B? Its POS product is unlinked and its sales there show under Recipe missing.');
+  assert.equal(archiveWords('Latte'), 'Archive Latte? Its POS products are unlinked at every site. Archived recipes keep their history.');
   assert.equal(daysHeldWords(7), 'Sales totals cover the last 7 days.');
   assert.equal(daysHeldWords(1), 'Sales totals cover the last 1 day.');
   const ny = notYetWords({ code: '55000', message: 'Site A still holds 4 L of Burger sauce. Use it up or count it to zero first, then switch to Made to order.' });

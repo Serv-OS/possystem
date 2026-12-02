@@ -13,7 +13,7 @@
 
 export const SAFE_KINDS = Object.freeze({
   drawer_in: { label: 'Drawer cash up', dir: 1 },
-  drop_in: { label: 'Drop from till', dir: 1 },
+  drop_in: { label: 'Drop from POS', dir: 1 },
   other_in: { label: 'Other cash in', dir: 1 },
   float_out: { label: 'Float to drawer', dir: -1 },
   petty_out: { label: 'Petty cash', dir: -1 },
@@ -89,7 +89,7 @@ export function waitingItems({ sessions = [], tillDrops = [], movements = [] } =
     const amt = Math.abs(num(d.amount) || 0);
     if (amt <= 0 || posted.has(refKey('cash_movement', d.id))) continue;
     out.push({ kind: 'drop_in', amount: round2(amt), ref_kind: 'cash_movement', ref_id: String(d.id), drawer_id: d.drawer_id || null,
-      at: d.timestamp || d.created_at, label: 'Drop from till', detail: d.staff_name ? `By ${d.staff_name}` : (d.reason || 'Cash drop') });
+      at: d.timestamp || d.created_at, label: 'Drop from POS', detail: d.staff_name ? `By ${d.staff_name}` : (d.reason || 'Cash drop') });
   }
   return out.sort((a, b) => String(a.at || '').localeCompare(String(b.at || '')));
 }

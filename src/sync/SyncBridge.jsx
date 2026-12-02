@@ -129,7 +129,7 @@ function persistShared(patch) {
     console.error('[SyncBridge] shared-state write FAILED' + (quota ? ' — localStorage is full, nothing is being saved to this device' : ''), e?.message || e);
     if (quota && !_quotaReported) {
       _quotaReported = true;
-      try { useStore.getState().showToast?.('This till has run out of storage. Open orders may not survive a refresh. Please restart the till.', 'warn'); } catch {}
+      try { useStore.getState().showToast?.('This POS has run out of storage. Open orders may not survive a refresh. Please restart the POS.', 'warn'); } catch {}
     }
   }
 }
@@ -164,8 +164,8 @@ export default function SyncBridge({ onSyncPulse }) {
           if (!open?.length) return;
           useStore.getState().showToast?.(
             open.length === 1
-              ? 'A card payment was still running when this till last closed. Check the card machine before taking it again.'
-              : `${open.length} card payments were still running when this till last closed. Check the card machine before taking them again.`,
+              ? 'A card payment was still running when this POS last closed. Check the card machine before taking it again.'
+              : `${open.length} card payments were still running when this POS last closed. Check the card machine before taking them again.`,
             'warn');
         })
         .catch(() => { /* boot must never fail on this */ });

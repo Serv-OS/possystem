@@ -246,19 +246,19 @@ test('fallbackNotice: the three notices, word for word', () => {
   assert.deepEqual(fallbackNotice({ ref: 'QR-QRJZK', names: ['Latte Big Boy'], centreName: 'Food', menuHeld: true }), {
     toast: 'QR-QRJZK: Latte Big Boy went to Food. No kitchen screen is set for it.',
     title: 'No kitchen screen for an item',
-    body: 'QR-QRJZK: Latte Big Boy went to Food. Set a kitchen screen for it in Back Office, Production printing. If this till shows Sync now, tap it.',
+    body: 'QR-QRJZK: Latte Big Boy went to Food. Set a kitchen screen for it in Back Office, Production printing. If this POS shows Sync now, tap it.',
   });
   // 2. The till had no menu yet and lines fell back.
   assert.deepEqual(fallbackNotice({ ref: 'QR-QRJZK', names: ['Latte Big Boy', 'Tea XL Boy'], centreName: 'Food', menuHeld: false }), {
-    toast: 'QR-QRJZK: Latte Big Boy, Tea XL Boy went to Food. This till had no menu yet. Check the kitchen screens.',
+    toast: 'QR-QRJZK: Latte Big Boy, Tea XL Boy went to Food. This POS had no menu yet. Check the kitchen screens.',
     title: 'Order sent without the menu',
-    body: 'QR-QRJZK: this till had no menu yet. Latte Big Boy, Tea XL Boy went to Food.',
+    body: 'QR-QRJZK: this POS had no menu yet. Latte Big Boy, Tea XL Boy went to Food.',
   });
   // 3. The till had no menu yet, every line still found a screen.
   assert.deepEqual(fallbackNotice({ ref: 'QR-QRJZK', names: [], menuHeld: false }), {
-    toast: 'QR-QRJZK went to the kitchen before this till had its menu. Check the kitchen screens.',
+    toast: 'QR-QRJZK went to the kitchen before this POS had its menu. Check the kitchen screens.',
     title: 'Order sent without the menu',
-    body: 'QR-QRJZK: this till had no menu yet. Check it reached the right screen.',
+    body: 'QR-QRJZK: this POS had no menu yet. Check it reached the right screen.',
   });
 });
 
@@ -313,9 +313,9 @@ test('tidyName: the long dash becomes a space, runs of spaces become one, the en
 test('fallbackNotice with the live names: no long dash and no double space in any word staff read', () => {
   const one = fallbackNotice({ ref: 'QR-QRJZK', names: [LATTE], centreName: 'Food', menuHeld: true });
   assert.equal(one.toast, 'QR-QRJZK: Latte Big Boy went to Food. No kitchen screen is set for it.');
-  assert.equal(one.body, 'QR-QRJZK: Latte Big Boy went to Food. Set a kitchen screen for it in Back Office, Production printing. If this till shows Sync now, tap it.');
+  assert.equal(one.body, 'QR-QRJZK: Latte Big Boy went to Food. Set a kitchen screen for it in Back Office, Production printing. If this POS shows Sync now, tap it.');
   const blind = fallbackNotice({ ref: 'QR-UNGQA', names: [LATTE, TEA, CHOC], centreName: 'Food', menuHeld: false });
-  assert.equal(blind.toast, 'QR-UNGQA: Latte Big Boy, Tea XL Boy, Choc Boy XL Boy went to Food. This till had no menu yet. Check the kitchen screens.');
+  assert.equal(blind.toast, 'QR-UNGQA: Latte Big Boy, Tea XL Boy, Choc Boy XL Boy went to Food. This POS had no menu yet. Check the kitchen screens.');
   for (const n of [one, blind]) for (const w of [n.toast, n.title, n.body]) {
     assert.ok(noLongDash(w), w);
     assert.ok(!/ {2}/.test(w), 'double space: ' + w);

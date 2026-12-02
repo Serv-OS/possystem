@@ -199,7 +199,7 @@ export default function BOLogin({ onLogin, recovery = false, onResetDone, area =
             <LinkButton tone={tone} onClick={() => { setMode('forgot'); setError(''); setInfo(''); }}>Forgot password?</LinkButton>
           </div>
           <div style={{ marginTop: 10, padding: 14, borderRadius: 12, background: t.panel, border: `1px solid ${t.line}`, fontSize: 14, color: t.sub, lineHeight: 1.55 }}>
-            <strong style={{ color: t.text }}>Staff?</strong> Staff sign in on the till with their 4 digit PIN, not on this screen.
+            <strong style={{ color: t.text }}>Staff?</strong> Staff sign in on the POS with their 4 digit PIN, not on this screen.
           </div>
         </Stack>
       </form>

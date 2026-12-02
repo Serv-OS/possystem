@@ -111,7 +111,7 @@ export function decideLoyaltyAuthority(i: RedeemAuthorityInput): LoyaltyAuthorit
   const error = 'Not allowed to act for this loyalty member.';
   if (i.deviceReason === 'other_venue') return { ok: false, status: 403, error, reason: 'device_other_venue', callerKind: 'device_other' };
   if (i.deviceReason === 'not_bound' || i.deviceReason === 'not_live') {
-    return { ok: false, status: 403, error: 'This till is not linked to its venue. Pair it again.', reason: 'device_not_bound', callerKind: 'device_other' };
+    return { ok: false, status: 403, error: 'This POS is not linked to its venue. Pair it again.', reason: 'device_not_bound', callerKind: 'device_other' };
   }
   if (!i.user.is_anonymous) return { ok: false, status: 403, error, reason: 'no_location_access', callerKind: 'user_no_access' };
   return { ok: false, status: 403, error, reason: 'anonymous_no_device', callerKind: 'anonymous' };

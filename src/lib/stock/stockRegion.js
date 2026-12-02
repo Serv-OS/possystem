@@ -121,6 +121,6 @@ export function stockPlaceholders(currency) {
     glass: us ? '6 fl oz glass' : '175ml glass',
     bigEvent: us ? 'Big game on TV' : 'Football on the big screen',
     dryStore: us ? 'Dry storage' : 'Dry store',
-    tillProduct: us ? 'POS item' : 'Till product',
+    tillProduct: us ? 'POS item' : 'POS product',
   });
 }

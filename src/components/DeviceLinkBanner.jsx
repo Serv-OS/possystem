@@ -29,7 +29,7 @@ export default function DeviceLinkBanner() {
         <PairingScreen onPaired={() => window.location.reload()} />
         <button onClick={() => setPairing(false)}
           style={{ position: 'fixed', top: 16, right: 16, padding: '10px 16px', borderRadius: 10, border: '1px solid var(--bdr, #334155)', background: 'var(--bg1, #1e293b)', color: 'var(--t1, #fff)', fontWeight: 700, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>
-          Back to the till
+          Back to the POS
         </button>
       </div>
     );

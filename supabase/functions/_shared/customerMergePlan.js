@@ -875,7 +875,7 @@ export function decideMergeCaller(f) {
     if (f.sourceBlank) return { ok: true, as: 'device', via: 'device' };
     return {
       ok: false, status: 403, code: 'device_needs_blank_source',
-      error: 'A till can only fold in an empty profile (no name, email, points, stamps or orders). Ask a manager to merge these two in Back Office.',
+      error: 'A POS can only fold in an empty profile (no name, email, points, stamps or orders). Ask a manager to merge these two in Back Office.',
     };
   }
   return { ok: false, status: 403, code: 'not_allowed', error: 'Only an owner or a manager can merge customers.' };

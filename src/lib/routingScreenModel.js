@@ -387,7 +387,7 @@ export function nowhereNotice(screen, nameOfCentre) {
   const names = listOf(screen.nowhereNames).slice(0, 5);
   const more = n - names.length;
   const list = names.length ? `: ${joinList([...names, ...(more > 0 ? [`${more} more`] : [])])}` : '';
-  const lead = `${countOf(n, 'item does', 'items do')} not print or show at any center when rung up on a till${list}.`;
+  const lead = `${countOf(n, 'item does', 'items do')} not print or show at any center when rung up on a POS${list}.`;
   const fb = screen.fallbackCentre;
   if (!fb) return lead;
   return `${lead} Kiosk, online, QR, HubRise and catering orders send ${n === 1 ? 'it' : 'them'} to ${nameOfCentre(fb.id) || fb.name || 'the first center'}.`;

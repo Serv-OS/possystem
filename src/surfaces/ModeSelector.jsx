@@ -46,7 +46,7 @@ export default function ModeSelector({ onSelectPOS, onSelectBackOffice, onSelect
         <Card
           icon="monitor"
           title="POS Terminal"
-          desc="A till, counter screen, or handheld used by staff to take orders and process payments."
+          desc="A POS, counter screen, or handheld used by staff to take orders and process payments."
           note="Requires a pairing code from Back Office"
           accent="#E8743C"
           onClick={onSelectPOS}

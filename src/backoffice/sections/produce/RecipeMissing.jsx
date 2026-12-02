@@ -137,20 +137,20 @@ export default function RecipeMissing({ onOpen = null } = {}) {
     <div>
       <div style={{ marginBottom: 12 }}>
         <Notice tone="info">
-          <b>Till products that sold with no recipe.</b> They never link by themselves (that would suddenly start taking stock off). Tick and <b>Link matched</b>.
+          <b>POS products that sold with no recipe.</b> They never link by themselves (that would suddenly start taking stock off). Tick and <b>Link matched</b>.
         </Notice>
       </div>
       {!loading && page.daysHeld != null && <div style={{ ...ui.sub, marginBottom: 8 }}>{daysHeldWords(page.daysHeld)}</div>}
       {page.error && !loading && <div style={{ marginBottom: 12 }}><ErrorLine error={page.error} /></div>}
 
-      {loading ? <div style={card}><EmptyLine>Loading…</EmptyLine></div> : !rows.length ? <div style={card}><EmptyLine>Every till product that sold here has a recipe. Nothing waits.</EmptyLine></div> : (
+      {loading ? <div style={card}><EmptyLine>Loading…</EmptyLine></div> : !rows.length ? <div style={card}><EmptyLine>Every POS product that sold here has a recipe. Nothing waits.</EmptyLine></div> : (
         <>
           <TableWrap minWidth={900}>
             <thead>
               <tr>
                 <Th><span aria-hidden="true" /></Th>
                 <Th>Site</Th>
-                <Th>Till product</Th>
+                <Th>POS product</Th>
                 <Th right>Sold, 7 days</Th>
                 <Th right>Sales value</Th>
                 <Th>Suggested recipe</Th>

@@ -148,8 +148,8 @@ function CardTerminal({ items, grand, onComplete, onBack }) {
       {state==='waiting' && !allowSimulated && lookupDone && (
         <CardUnavailable
           detail={processorKnown === false
-            ? 'Could not reach the payment service — check this till’s internet connection and try again.'
-            : 'No card reader is available on this till — check the reader assignment in Back Office → Card readers, or take another payment method.'}
+            ? 'Could not reach the payment service. Check this POS’s internet connection and try again.'
+            : 'No card reader is available on this POS. Check the reader assignment in Back Office → Card readers, or take another payment method.'}
           onBack={onBack}
         />
       )}
@@ -1918,7 +1918,7 @@ export default function CheckoutModal({ items, subtotal, service, deliveryFee = 
       // retrying. A refusal the fn ANSWERED (not configured, not paired) is the
       // plain message: the server's kick hits the same wall.
       if (kickError) setPaxError(serverKick
-        ? `This till could not reach the card machine (${kickError}). The server is sending the payment to it instead, give it a moment.`
+        ? `This POS could not reach the card machine (${kickError}). The server is sending the payment to it instead, give it a moment.`
         : `Could not reach the card machine: ${kickError}`);
       setScreen('pax_terminal');
     } catch (e) {

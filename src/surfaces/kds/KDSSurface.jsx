@@ -695,7 +695,7 @@ export function KDSSurface() {
       if (!warnedNoRef.current && bumpedWithoutRef(t.meta)) {
         warnedNoRef.current = true;
         console.warn('[KDS] auto ready skipped: ticket has no meta.ref (till on an older build)', { id: t.id, channel: t.meta?.channel, orderNo: t.meta?.orderNo });
-        useStore.getState().showToast?.('This order came from a till on an older version, so it will not mark ready by itself. Restart the tills to update them.', 'warning');
+        useStore.getState().showToast?.('This order came from a POS on an older version, so it will not mark ready by itself. Restart each POS to update it.', 'warning');
       }
       return;
     }

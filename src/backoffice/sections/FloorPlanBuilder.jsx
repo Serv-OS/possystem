@@ -25,7 +25,7 @@ const CONFLICT_TEXT = {
   changed: 'was changed on another screen, so your change was NOT saved. Reload Back Office to see the latest floor plan',
   deleted: 'was deleted on another screen, so your change was NOT saved. Reload Back Office to see the latest floor plan',
   exists: 'already exists in the database, so it was NOT added again. Reload Back Office to see the latest floor plan',
-  removed: 'is not on the floor plan any more (it still has an open order on a till), so it cannot be edited',
+  removed: 'is not on the floor plan any more (it still has an open order on a POS), so it cannot be edited',
   'no-base': 'has no saved copy in this tab, so your change was NOT saved. Reload Back Office first',
   child: 'is a split check, not a table on the plan',
   missing: 'is not in this tab any more',
@@ -665,7 +665,7 @@ export default function FloorPlanBuilder() {
             {saveStatus === 'pushed' && (
               <span style={{ display:'flex', alignItems:'center', gap:5, color:'var(--acc)', fontWeight:700 }}>
                 <div style={{ width:6, height:6, borderRadius:'50%', background:'var(--acc)' }}/>
-                ✓ Saved. Tills update on Push to POS or their next plan read
+                ✓ Saved. Every POS updates on Push to POS or its next plan read
               </span>
             )}
             {saveStatus === 'failed' && (
@@ -675,7 +675,7 @@ export default function FloorPlanBuilder() {
               </span>
             )}
             {saveStatus === 'saved' && (
-              <span style={{ color:'var(--t4)' }}>Changes save straight away. Push to POS updates tills now</span>
+              <span style={{ color:'var(--t4)' }}>Changes save straight away. Push to POS updates every POS now</span>
             )}
             <span style={{ color:'var(--bdr2)' }}>·</span>
             <span>{displayTables.length} table{displayTables.length !== 1 ? 's' : ''}</span>
@@ -688,7 +688,7 @@ export default function FloorPlanBuilder() {
           <div style={{ margin:'12px 20px 0', padding:'8px 12px', borderRadius:10, border:'1px solid var(--bdr)', background:'var(--bg2)', fontSize:12, color:'var(--t2)' }}>
             <div style={{ fontWeight:700, marginBottom:4 }}>Deleted, still has an open order</div>
             <div style={{ color:'var(--t3)' }}>
-              {retiredTables.map(t => t.label || t.id).join(', ')}. Close or move the order on the till and the table goes by itself.
+              {retiredTables.map(t => t.label || t.id).join(', ')}. Close or move the order on the POS and the table goes by itself.
             </div>
           </div>
         )}

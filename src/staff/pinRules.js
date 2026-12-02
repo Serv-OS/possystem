@@ -47,7 +47,7 @@ export function pinMessage({ name, pin, venueName } = {}) {
   const first = String(name || '').trim().split(/\s+/)[0];
   const hi = first ? `Hi ${first}, your` : 'Your';
   const at = venueName ? ` at ${venueName}` : '';
-  return `${hi} till PIN${at} is ${pin}. Use it to sign in at the till and to clock in. Keep it to yourself.`;
+  return `${hi} POS PIN${at} is ${pin}. Use it to sign in at the POS and to clock in. Keep it to yourself.`;
 }
 
 /** What the Back Office says after trying to text a PIN. answer: { ok, skipped } or an Error. */

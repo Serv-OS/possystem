@@ -365,7 +365,7 @@ async function updateJobRow(jobId, patch, { keep = false } = {}) {
     if (r.outcome === 'error') return { error: r.error || new Error('print_jobs update failed') };
     if (r.outcome === 'parked' || r.outcome === 'queued') return { error: null, row: null, kept: true };
     if (r.outcome !== 'applied' || !Array.isArray(r.data) || r.data.length === 0) {
-      return { error: new Error(`matched 0 rows for job ${jobId}: ${r.outcome === 'unlinked' ? 'this till is not linked' : 'RLS blocked it or the row is gone'}`) };
+      return { error: new Error(`matched 0 rows for job ${jobId}: ${r.outcome === 'unlinked' ? 'this POS is not linked' : 'RLS blocked it or the row is gone'}`) };
     }
     return { error: null, row: r.data[0] };
   } catch (e) {

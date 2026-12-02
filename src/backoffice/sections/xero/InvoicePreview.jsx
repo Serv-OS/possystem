@@ -101,7 +101,7 @@ export default function InvoicePreview({ result, accounts = [], currency }) {
     <>
       <div style={S.h3}>{title}</div>
       <table style={S.table}>
-        <thead><tr><th style={S.th}>ServOS rate</th><th style={S.th}>Xero rate</th><th style={{ ...S.th, textAlign: 'right' }}>Till {tw === 'Tax' ? 'tax' : 'VAT'}</th><th style={{ ...S.th, textAlign: 'right' }}>Invoice {tw === 'Tax' ? 'tax' : 'VAT'}</th><th style={S.th} /></tr></thead>
+        <thead><tr><th style={S.th}>ServOS rate</th><th style={S.th}>Xero rate</th><th style={{ ...S.th, textAlign: 'right' }}>POS {tw === 'Tax' ? 'tax' : 'VAT'}</th><th style={{ ...S.th, textAlign: 'right' }}>Invoice {tw === 'Tax' ? 'tax' : 'VAT'}</th><th style={S.th} /></tr></thead>
         <tbody>
           {rows.map((t) => (
             <tr key={`${t.side}${t.key}`}>
@@ -136,7 +136,7 @@ export default function InvoicePreview({ result, accounts = [], currency }) {
       {words.feeNote && <div style={{ ...S.note, marginTop: 8 }}>{words.feeNote}</div>}
       <Doc doc={words.creditNote} title="Credit note for refunds" date={date} view={view} accounts={accounts} cur={cur} tw={tw} tagFor={words.tagFor} />
       <Payments list={words.refundPayments} accounts={accounts} cur={cur} title="Refund payments" />
-      {tie(sales, `${tw} per rate: the till against the invoice`)}
+      {tie(sales, `${tw} per rate: the POS against the invoice`)}
       {tie(refunds, words.refundTieTitle)}
       {!view.invoice && !view.creditNote && <div style={S.note}>Nothing to send for this day.</div>}
       {(result.warnings || []).length > 0 && (

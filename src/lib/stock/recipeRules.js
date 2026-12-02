@@ -183,12 +183,12 @@ export function tickWords(recipeName, siteName, itemsAdded) {
 
 /** The untick question. */
 export function untickWords(recipeName, siteName) {
-  return `Take ${recipeName} off ${siteName}? Its till product is unlinked and its sales there show under Recipe missing.`;
+  return `Take ${recipeName} off ${siteName}? Its POS product is unlinked and its sales there show under Recipe missing.`;
 }
 
 /** The archive question. */
 export function archiveWords(recipeName) {
-  return `Archive ${recipeName}? Its till products are unlinked at every site. Archived recipes keep their history.`;
+  return `Archive ${recipeName}? Its POS products are unlinked at every site. Archived recipes keep their history.`;
 }
 
 /** 'Sales totals cover the last 7 days.' */
@@ -456,8 +456,8 @@ export const FIELD_WORDS = Object.freeze({
   local_location_id: 'Local to',
   archived_at: 'Archived',
   on_here: 'On at site',
-  menu_item_id: 'Till product',
-  site_menu_item_id: 'Till product',
+  menu_item_id: 'POS product',
+  site_menu_item_id: 'POS product',
   portion: 'Portion',
   how: 'How the site gets it',
   supply_mode: 'How the site gets it',

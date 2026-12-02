@@ -282,8 +282,8 @@ export default function WfPayroll({ ctx, staff = [], privateHidden = false, role
             <div style={{ fontSize: 12.5, color: 'var(--t2)', lineHeight: 1.55 }}>
               {/* 5.12.57: the Tipping Act is UK law; a US venue reads the FLSA rule. */}
               {pack.country === 'US'
-                ? <><b>{money(run.unattributedTips)} of direct tips couldn't be matched to a staff member</b>: checks with no or unknown server. Tips belong to the staff who earned them (FLSA): link till users to staff records (Staff, Set as POS user), or add this amount to the tip pool.</>
-                : <><b>{money(run.unattributedTips)} of direct tips couldn't be matched to a staff member</b> — checks with no or unknown server. The Tipping Act requires 100% of tips to reach staff: link till users to staff records (Staff → Set as POS user), or add this amount to the tronc pool.</>}
+                ? <><b>{money(run.unattributedTips)} of direct tips couldn't be matched to a staff member</b>: checks with no or unknown server. Tips belong to the staff who earned them (FLSA): link POS users to staff records (Staff, Set as POS user), or add this amount to the tip pool.</>
+                : <><b>{money(run.unattributedTips)} of direct tips couldn't be matched to a staff member</b>: checks with no or unknown server. The Tipping Act requires 100% of tips to reach staff: link POS users to staff records (Staff → Set as POS user), or add this amount to the tronc pool.</>}
             </div>
           </div>
         )}

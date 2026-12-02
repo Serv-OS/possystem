@@ -144,7 +144,7 @@ export const FIELD_WORDS = Object.freeze({
   price_with_vat: 'Price with VAT', currency: 'Currency', includes_vat: 'Price includes VAT', par_level: 'Par',
   reorder_point: 'Reorder at', min_level: 'Min',
   kind: 'Kind', ingredient: 'Ingredient', qty: 'Amount', unit: 'Unit', usable_pct: 'Usable %', order_types: 'Order types',
-  yield_qty: 'Yield', yield_unit: 'Yield unit', made_item: 'Made item', till_product: 'Till product',
+  yield_qty: 'Yield', yield_unit: 'Yield unit', made_item: 'Made item', till_product: 'POS product',
   from_qty: 'This much', from_unit: 'Unit', to_qty: 'Equals', to_unit: 'Equal unit',
 });
 
@@ -245,7 +245,7 @@ const CSV_ALIASES = {
     yield_unit: ['yield unit', 'portion unit', 'batch unit'],
     made_item: ['made item', 'output item', 'makes item', 'produces'],
     sites: ['sites', 'at sites', 'locations'],
-    till_product: ['till product', 'menu item', 'pos item', 'sold as', 'product'],
+    till_product: ['pos product', 'till product', 'menu item', 'pos item', 'sold as', 'product'],
   },
   // 5.12.100: 'Item, This much, Unit, Equals, Equal unit' (30, oz, 40, fl oz): the two units of one line
   bridges: {

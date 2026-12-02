@@ -483,7 +483,7 @@ test('C23: closing a tab from the phone: short and not yours in plain words, the
   assert.equal(tabCloseRefusalMessage(short), 'Your card paid part of this tab. A member of staff will settle the rest with you.');
   assert.match(tabCloseRefusalMessage({ reason: 'not_yours' }, { tabRef: 'QR-1' }), /Only the phone that opened this tab, or one that joined it with the table code, can close it here/);
   assert.match(tabCloseRefusalMessage({ reason: 'not_yours' }, { tabRef: 'QR-1' }), /\(QR-1\)\.$/);
-  assert.match(tabCloseRefusalMessage({ reason: 'error' }, { tabRef: 'QR-1' }), /^We charged your card\. The venue will close your tab on the till/);
+  assert.match(tabCloseRefusalMessage({ reason: 'error' }, { tabRef: 'QR-1' }), /^We charged your card\. The venue will close your tab on the POS/);
   for (const r of ['short', 'not_yours', 'error', 'not_captured']) assert.doesNotMatch(tabCloseRefusalMessage({ reason: r }), /pay again|try again to pay/i);
   const tr = read('../surfaces/qr/TabResumeScreen.jsx');
   assert.ok(tr.includes("setError(tabCloseRefusalMessage(settled, { tabRef: tab.tab_ref || '' }));"));

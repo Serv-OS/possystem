@@ -281,9 +281,9 @@ test('the stamp block, run as written: the Preston ticket (no tree, a Latte with
   assert.equal(out.routeStamp.trigger, 'unknown', 'a caller that names no trigger');
   assert.deepEqual(out.routeStamp.fallback, ['Latte Big Boy']);
   assert.deepEqual(out.routeWords, {
-    toast: 'QR-QRJZK: Latte Big Boy went to Food. This till had no menu yet. Check the kitchen screens.',
+    toast: 'QR-QRJZK: Latte Big Boy went to Food. This POS had no menu yet. Check the kitchen screens.',
     title: 'Order sent without the menu',
-    body: 'QR-QRJZK: this till had no menu yet. Latte Big Boy went to Food.',
+    body: 'QR-QRJZK: this POS had no menu yet. Latte Big Boy went to Food.',
   });
   // The menu held, the line still had no screen (a category no centre takes): the other notice.
   const held = runStampBlock({ unrouted: [latte] });
@@ -639,7 +639,7 @@ test('Back Office screens: Devices says when the master set up is wrong, and Dev
   assert.ok(reg.includes("supabase.from('device_heartbeats').select('device_id, role, last_seen').eq('location_id', locId),"));
   for (const level of ['error', 'warn', 'ok']) assert.match(reg, new RegExp(`\\n  ${level}:\\s+\\{ background:`), level);
   const prof = read('backoffice/sections/DeviceProfiles.jsx');
-  assert.equal(count(prof, 'The master till sends QR, online and kiosk orders to the kitchen. Set it on one till per venue. A handheld or kiosk cannot be the master.'), 1);
+  assert.equal(count(prof, 'The master POS sends QR, online and kiosk orders to the kitchen. Set it on one POS per venue. A handheld or kiosk cannot be the master.'), 1);
   assert.ok(!prof.includes('Designate this terminal as the network master'));
 });
 

@@ -10,12 +10,12 @@ export const KDS_SETTINGS_VERSION = 1;
 /** Switches under ON THE TICKET, in the order the settings sheet lists them. */
 export const KDS_TOGGLES = [
   ['name',      'Name / table',          'Customer name or table number, own line, never truncated'],
-  ['source',    'POS name',              'Where it came from — Till 1, Kiosk, Deliveroo'],
-  ['staff',     'Staff name',            'Who sent the order from the till'],
+  ['source',    'POS name',              'Where it came from: POS 1, Kiosk, Deliveroo'],
+  ['staff',     'Staff name',            'Who sent the order from the POS'],
   ['covers',    'Covers',                'Number of guests, for example 4 cv'],
   ['timer',     'Elapsed timer',         'Time since the order fired, with status colour'],
   ['course',    'Course / firing tag',   'Course 1, hold, immediate'],
-  ['notes',     'Kitchen notes',         'Order notes from the till or the customer'],
+  ['notes',     'Kitchen notes',         'Order notes from the POS or the customer'],
   ['counts',    'Type counts in header', 'Tap a count to filter the board'],
   ['rail',      'To-make rail',          'Aggregated item quantities down the right'],
   ['heldToEnd', 'Held tickets to the end', 'Held tickets move after every live ticket'],

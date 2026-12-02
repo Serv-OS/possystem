@@ -619,7 +619,7 @@ export function mismatchAlert({ kind, reason, ref, reportedMinor, chargeMinor, t
     const tipStep = tipped ? ` and add the ${money(tipMinor, currency)} tip to the sale` : '';
     return {
       title: `Card payment confirmed later: ${ref || 'card sale'}`,
-      body: `The till could not confirm this card payment, and Adyen has since confirmed it took ${took}.${detail} `
+      body: `The POS could not confirm this card payment, and Adyen has since confirmed it took ${took}.${detail} `
         + 'It was not recorded automatically in case the customer paid another way. '
         + `If they did not, choose Customer was charged${tipStep}; if they did, refund one of the two payments. ${where}`,
       severity: 'action',
@@ -632,7 +632,7 @@ export function mismatchAlert({ kind, reason, ref, reportedMinor, chargeMinor, t
     const sale = ref ? `sale ${ref}` : 'the sale';
     const tip = tipMinor != null ? `a ${money(tipMinor, currency)} tip` : 'the tip';
     const body = kind === 'sale_never_recorded'
-      ? `The customer added ${tip} on the card machine and it was added to the card payment, but the sale was never recorded on a till. Record the sale by hand.`
+      ? `The customer added ${tip} on the card machine and it was added to the card payment, but the sale was never recorded on a POS. Record the sale by hand.`
       : `The customer added ${tip} on the card machine and it was added to the card payment, but ${sale} could not be corrected because ${reasonText(reason || 'unknown')}. Correct the sale by hand.`;
     return { title: `Tip not on the sale: ${ref || 'card sale'}`, body, severity: 'action' };
   }

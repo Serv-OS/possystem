@@ -1122,7 +1122,7 @@ function HeroStampCard({ t, card, compact = false }) {
           background: t.accentText, color: t.accent, fontSize: 15, fontWeight: 800,
           display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
         }}>
-          <Icon name="gift" size={16} /><span>{card.readyText}. Ask at the till to use it.</span>
+          <Icon name="gift" size={16} /><span>{card.readyText}. Ask at the POS to use it.</span>
         </div>
       ) : (
         <div style={{ marginTop: 10, fontSize: 13, fontWeight: 700, opacity: 0.85 }}>
@@ -1247,7 +1247,7 @@ function HomeTab({ t, view, loyalty, giftCards, setTab, walletAvail, walletLoadi
               <Icon name="ticket" size={22} />
               <div style={{ flex: 1 }}>
                 <div style={{ fontSize: 14, fontWeight: 700 }}>{sr.name}{sr.available > 1 ? ` ×${sr.available}` : ''}</div>
-                <div style={{ fontSize: 12, color: t.textMuted }}>From a finished stamp card. Ask at the till to use it.</div>
+                <div style={{ fontSize: 12, color: t.textMuted }}>From a finished stamp card. Ask at the POS to use it.</div>
               </div>
             </div>
           ))}
@@ -1343,7 +1343,7 @@ function RewardsTab({ t, loyalty, pointsEnabled = true, stampRewards: stampRewar
                     {sr.name}{sr.available > 1 ? ` ×${sr.available}` : ''}
                   </div>
                   <div style={{ fontSize: 12, color: t.textMuted, marginTop: 2 }}>
-                    From a finished stamp card. Ask at the till to use it.
+                    From a finished stamp card. Ask at the POS to use it.
                   </div>
                 </div>
               </div>

@@ -475,7 +475,7 @@ test('a failed or slow check is a plain refusal; a slow merge may still land, so
   const timeout = (p, ms, label) => { calls += 1; return label === 'Linking the profiles' ? Promise.reject(new TimeoutError(label, ms)) : p; };
   const c = await linkOrderCustomer({ customer: orderCustomer(), member: { id: SIMON }, phoneN: PHONE, db: fdb, orgId: ORG, locId: LEEDS, postMerge: m.post, sendNotice: n.send, timeout, now: NOW });
   assert.equal(c.code, 'timeout');
-  assert.equal(c.message, 'The till did not hear back in time. Tap the member again to finish.');
+  assert.equal(c.message, 'The POS did not hear back in time. Tap the member again to finish.');
   assert.deepEqual(n.sent, [{ customer_id: SIMON, source_id: SHELL }]);
   assert.ok(calls >= 2);
 });

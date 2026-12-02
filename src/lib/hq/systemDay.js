@@ -27,7 +27,7 @@ const r2 = (v) => (v === null ? null : Math.round(v * 100) / 100);
 const r1 = (v) => (v === null ? null : Math.round(v * 10) / 10);
 
 export const SOURCE_WORDS = Object.freeze({
-  till: 'Till', workforce: 'Workforce', stock: 'Stock', estimate: 'Estimate', forecast: 'Forecast', reviews: 'Reviews', typed: 'Typed', csv: 'CSV', system: 'System',
+  till: 'POS', workforce: 'Workforce', stock: 'Stock', estimate: 'Estimate', forecast: 'Forecast', reviews: 'Reviews', typed: 'Typed', csv: 'CSV', system: 'System',
 });
 export const sourceWord = (s) => SOURCE_WORDS[s] || (s ? String(s) : null);
 
@@ -225,13 +225,13 @@ export function systemFields({ trading = null, settings = null, forecastHours = 
 
   // Till, labour and COGS from the Daily trading rule.
   if (!trading) {
-    const why = future ? 'The day has not happened yet.' : 'The till figures could not be read.';
+    const why = future ? 'The day has not happened yet.' : 'The POS figures could not be read.';
     out.net_sales = fig(null, null, why);
     out.labour = fig(null, null, why);
     out.cogs = fig(null, null, why);
   } else {
     const net = num(trading.actual_sales);
-    out.net_sales = fig(net, 'till', net === null ? 'The till figures could not be read.' : net === 0 && !live ? 'No sales on the till that day.' : live ? `${moneyWords(net, money)} so far today, net of VAT and refunds.` : `${moneyWords(net, money)} net of VAT and refunds, the Daily trading figure.`);
+    out.net_sales = fig(net, 'till', net === null ? 'The POS figures could not be read.' : net === 0 && !live ? 'No sales on the POS that day.' : live ? `${moneyWords(net, money)} so far today, net of VAT and refunds.` : `${moneyWords(net, money)} net of VAT and refunds, the Daily trading figure.`);
 
     const la = num(trading.labour_actual) ?? 0; const lt = num(trading.labour_theo) ?? 0;
     if (la > 0) out.labour = fig(la, 'workforce', `${moneyWords(la, money)} from approved and paid timesheets.`, lt > 0 ? { hint: `Rota planned ${moneyWords(lt, money)}.` } : null);

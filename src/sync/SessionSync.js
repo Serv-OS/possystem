@@ -272,7 +272,7 @@ export async function flushSessions() {
       mustChangeRows({
         table: 'active_sessions', type: 'delete', match: { location_id: _locationId },
         inColumn: 'table_id', keys: toDelete, identityFor: (tid) => occupationMatch(seatedOf[tid]),
-        kind: 'session_delete', label: 'Table closed on this till',
+        kind: 'session_delete', label: 'Table closed on this POS',
       }).then(r => {
         if (r?.outcome === 'error') { reportWriteRefused(r.error); console.warn('[SessionSync] batch delete error, queueing for replay:', r.error?.message || r.error); _queueDeletes(); }
         else if (r?.parked?.length) console.warn('[SessionSync] table(s) kept on this till until it is linked again:', r.parked.join(', '));
@@ -424,7 +424,7 @@ export async function persistTransfer(fromId, toId) {
   if (isOnline()) {
     // Fix round 2 (the zero row blocker): a delete that removes nothing while this device is not
     // linked is kept (mustChangeRow), never counted as done.
-    const r = await mustChangeRow({ table: 'active_sessions', type: 'delete', match, replayMatch, kind: 'session_delete', label: 'Table moved on this till' });
+    const r = await mustChangeRow({ table: 'active_sessions', type: 'delete', match, replayMatch, kind: 'session_delete', label: 'Table moved on this POS' });
     if (r.outcome === 'error') { reportWriteRefused(r.error); console.warn('[SessionSync] persistTransfer delete error, queueing:', r.error?.message || r.error); queueWrite({ type: 'delete', table: 'active_sessions', match: replayMatch }); }
     else if (r.outcome === 'parked' || r.outcome === 'queued') console.warn('[SessionSync] transfer kept on this till until it is linked again:', fromId, '→', toId);
     else console.log('[SessionSync] ✓ transfer persisted:', fromId, '→', toId);

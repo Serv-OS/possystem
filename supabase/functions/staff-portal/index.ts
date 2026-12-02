@@ -906,7 +906,7 @@ Deno.serve(async (req) => {
           { key: 'idDetails', ...idDetailsStep(staff, pack), action: idDetailsStep(staff, pack).done ? null : 'details' },
           // A US venue pays through its payroll provider, which holds bank details: no bank step.
           ...(pack.bankDetails ? [{ key: 'bank', label: 'Add your bank details', done: !!meta.bankMasked || !!staff.bank_account_masked, action: (!meta.bankMasked && !staff.bank_account_masked) ? 'bank' : null }] : []),
-          { key: 'posUser', label: 'Till access', done: !!staff.pos_user_id, waiting: !staff.pos_user_id ? 'Your manager sets this up' : null },
+          { key: 'posUser', label: 'POS access', done: !!staff.pos_user_id, waiting: !staff.pos_user_id ? 'Your manager sets this up' : null },
         ];
         onboarding = { open: steps.some(s => !s.done), steps };
       }

@@ -252,7 +252,7 @@ export default function DeviceRegistry() {
     rpc: (name, args) => supabase.rpc(name, args),
     deviceId,
     force,
-    confirmPaired: async () => window.confirm('This till is in use. A new code disconnects it until it is paired again. Issue a new code?'),
+    confirmPaired: async () => window.confirm('This POS is in use. A new code disconnects it until it is paired again. Issue a new code?'),
     // FENCE STAGE 1 FALLBACK: today's browser made code, written directly.
     legacyIssue: async () => {
       const code = genCode();
@@ -396,7 +396,7 @@ export default function DeviceRegistry() {
                   <div style={{ fontSize:11, color: newDevice.receiptPrinterId ? 'var(--t3)' : 'var(--red)', marginTop:5, lineHeight:1.5 }}>
                     {newDevice.receiptPrinterId
                       ? 'Customer receipts taken on this terminal print here.'
-                      : 'Without a printer this terminal cannot print customer receipts — it will show "No printer set" instead of printing to another till.'}
+                      : 'Without a printer this terminal cannot print customer receipts. It will show "No printer set" instead of printing to another POS.'}
                   </div>
                 </div>
               )}

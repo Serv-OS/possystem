@@ -320,12 +320,12 @@ export function flaggedLines(ledger, venue = null) {
 }
 
 /** 8 Oct 2026 (D1): the plain line under the Back Office Tax summary until the owner decides with his accountant. 5.12.57: in the venue's tax word. */
-export const loyaltyVatLine = (venue = null) => `Includes ${taxWords(venue).tax} on loyalty rewards (the till's rule).`;
+export const loyaltyVatLine = (venue = null) => `Includes ${taxWords(venue).tax} on loyalty rewards (the POS's rule).`;
 /** The UK line, as it always read. */
 export const LOYALTY_VAT_LINE = loyaltyVatLine('GBP');
 /** The same question, as the Xero preview says it: the invoice takes that VAT off on the Loyalty rewards line. */
 // 5.12.57: in the venue's tax word too; the constant is the UK line the Xero plan reads today.
-export const loyaltyVatXeroLine = (venue = null) => `${taxWords(venue).Tax} on loyalty rewards: the Back Office Tax summary includes it (the till's rule); this invoice takes it off on the Loyalty rewards line. One rule follows once the accountant decides.`;
+export const loyaltyVatXeroLine = (venue = null) => `${taxWords(venue).Tax} on loyalty rewards: the Back Office Tax summary includes it (the POS's rule); this invoice takes it off on the Loyalty rewards line. One rule follows once the accountant decides.`;
 export const LOYALTY_VAT_XERO_LINE = loyaltyVatXeroLine('GBP');
 
 /**

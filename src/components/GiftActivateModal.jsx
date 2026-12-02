@@ -111,7 +111,7 @@ export default function GiftActivateModal({ closedCheckId, checkRef = null, item
         if (hit) {
           setBusy(null);
           finishStep({ ...hit, type: hit.type || 'issue' });
-          setError(`The reply was lost: a card ending ${hit.code_last4 || '????'} was issued for this line but its code did not reach this till, so no slip printed. Void that card in Back Office and issue again if the customer has nothing in hand.`);
+          setError(`The reply was lost: a card ending ${hit.code_last4 || '????'} was issued for this line but its code did not reach this POS, so no slip printed. Void that card in Back Office and issue again if the customer has nothing in hand.`);
           return;
         }
       }

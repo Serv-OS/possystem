@@ -495,7 +495,7 @@ Deno.serve(async (req) => {
   }
   if (training) {
     return json({
-      error: 'training mode — this till cannot dispatch a payment to a card terminal',
+      error: 'Training mode: this POS cannot dispatch a payment to a card terminal',
       training: true,
     }, 409);
   }
@@ -509,8 +509,8 @@ Deno.serve(async (req) => {
   const boundTill = (term as any).bound_pos_device_id as string | null;
   if (!isServiceRole && boundTill && boundTill !== pos_device_id) {
     return json({
-      error: `${term.label || 'This card terminal'} is assigned to a different till. `
-           + 'Use that till, or reassign the terminal in Back Office → Card readers.',
+      error: `${term.label || 'This card terminal'} is assigned to a different POS. `
+           + 'Use that POS, or reassign the terminal in Back Office → Card readers.',
       code: 'TERMINAL_ASSIGNED_ELSEWHERE',
     }, 409);
   }

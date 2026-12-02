@@ -785,7 +785,7 @@ export const fetchClosedCheckCardRow = async (checkId) => {
       .maybeSingle(),
     5000, 'Card payment lookup');
   if (error) throw new Error(error.message || String(error));
-  if (!data) throw new Error('the sale is not visible in the database from this till');
+  if (!data) throw new Error('the sale is not visible in the database from this POS');
   return data;
 };
 

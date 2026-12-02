@@ -162,7 +162,7 @@ test('POSSurface picks types, sends and shows the Add customer button through th
 
 test('Back Office names the setting for every order type', () => {
   const src = read('../backoffice/sections/LocationSettings.jsx');
-  has(src, 'Customer details on the till', 'LocationSettings');
+  has(src, 'Customer details on the POS', 'LocationSettings');
   has(src, 'dine in, takeaway, collection and drive thru', 'LocationSettings');
   lacks(src, 'Takeaway customer details</div>', 'LocationSettings');
   has(src, 'takeaway_customer_details: takeawayDetails', 'LocationSettings');   // the key stays

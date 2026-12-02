@@ -159,7 +159,7 @@ export default function DrawerCashModal({
             <div style={{ marginTop:14 }}>
               <label style={{ fontSize:11, color:'var(--t4)', fontWeight:700, textTransform:'uppercase', letterSpacing:'.08em', display:'block', marginBottom:6 }}>Notes (optional)</label>
               <input type="text" value={notes} onChange={e => setNotes(e.target.value)}
-                placeholder="e.g. till tape broken, recount needed, etc."
+                placeholder="e.g. receipt roll broken, recount needed, etc."
                 style={{ width:'100%', padding:'9px 12px', borderRadius:8, border:'1px solid var(--bdr)', background:'var(--bg2)', color:'var(--t1)', fontFamily:'inherit', fontSize:13 }}/>
             </div>
           )}

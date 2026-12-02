@@ -223,12 +223,12 @@ export default function WfGeofenceCard({ ctx, geofence, showToast, onSaved }) {
                         borderTop: '1px solid var(--bdr)', paddingTop: 14 }}>
           <input type="checkbox" checked={posLogin} onChange={e => setPosLogin(e.target.checked)} style={{ marginTop: 3 }} />
           <span>
-            <span style={{ fontWeight: 600, color: 'var(--t1)' }}>Offer to start a shift when staff sign in to a till</span>
+            <span style={{ fontWeight: 600, color: 'var(--t1)' }}>Offer to start a shift when staff sign in to a POS</span>
             <span style={{ display: 'block', fontSize: 12, color: 'var(--t3)', marginTop: 2 }}>
               The first time someone signs in to the POS each day, it asks &ldquo;Start your shift?&rdquo;.
-              It asks rather than clocking silently, so a manager stepping on the till for a minute
-              does not open a shift they never meant to start. No location check is needed: the till
-              is already in the venue. Kitchen staff who never touch a till still use the app or the
+              It asks rather than clocking silently, so a manager stepping on the POS for a minute
+              does not open a shift they never meant to start. No location check is needed: the POS
+              is already in the venue. Kitchen staff who never touch a POS still use the app or the
               clock screen.
             </span>
           </span>

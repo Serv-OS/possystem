@@ -663,7 +663,7 @@ test('delete guard: split child open on a till while the parent is closed', asyn
   const closed = (id, s) => id === 't1' && s === parent;
   const g = await openOrdersFor(db.client, LOC, 't1');
   assert.deepEqual(g.failed, []);
-  assert.match(deleteRefusalReason({ id: 't1', label: 'T1' }, { ...g, isClosed: closed }), /open split check on a till/);
+  assert.match(deleteRefusalReason({ id: 't1', label: 'T1' }, { ...g, isClosed: closed }), /open split check on a POS/);
   db.sessions.delete('t1-2');
   const g2 = await openOrdersFor(db.client, LOC, 't1');
   assert.equal(deleteRefusalReason({ id: 't1', label: 'T1' }, { ...g2, isClosed: closed }), null, 'a closed leftover never blocks');

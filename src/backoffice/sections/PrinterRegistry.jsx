@@ -468,7 +468,7 @@ export default function PrinterRegistry() {
                     <div style={{ fontSize:11, marginTop:5, fontWeight:600,
                       color: result === 'online' ? 'var(--grn)' : result === 'queued' ? 'var(--acc)' : result === 'timeout' ? 'var(--acc)' : 'var(--red)' }}>
                       {result === 'online'       && '✓ Test page sent. Check it came out of the printer.'}
-                      {result === 'queued'       && <><Icon name="clock" size={12} style={IC_INLINE} />Job queued, waiting for a till to print it…</>}
+                      {result === 'queued'       && <><Icon name="clock" size={12} style={IC_INLINE} />Job queued, waiting for a POS to print it…</>}
                       {result === 'timeout'      && <><Icon name="warn" size={12} style={IC_INLINE} />{printFailureWords(printEnvironment())}</>}
                     </div>
                   )}
@@ -479,7 +479,7 @@ export default function PrinterRegistry() {
                     </div>
                   )}
                   {testing[printer.id] && result === 'queued' && (
-                    <div style={{ fontSize:10, color:'var(--t4)', marginTop:3 }}>Waiting for a till on the venue Wi-Fi to print it…</div>
+                    <div style={{ fontSize:10, color:'var(--t4)', marginTop:3 }}>Waiting for a POS on the venue Wi-Fi to print it…</div>
                   )}
                 </div>
               </div>

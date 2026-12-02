@@ -441,10 +441,10 @@ Deno.serve(async (req) => {
             const t = Number(sess0?.total_minor);
             // 16 Oct 2026: a bill the booking money covers is closed on the till.
             await say(Number.isFinite(t) && t > 0 && creditFor(table.id) >= t
-              ? `${table.label} was paid in advance on the booking. Close it on the till.`
+              ? `${table.label} was paid in advance on the booking. Close it on the POS.`
               : Number.isFinite(t) && t > 0
-                ? `${table.label} is fully paid — settle any difference on the till.`
-                : `${table.label} has no bill yet — send the order from the till first.`);
+                ? `${table.label} is fully paid. Settle any difference on the POS.`
+                : `${table.label} has no bill yet. Send the order from the POS first.`);
             return;
           }
           let amountMinor: number | null = null;               // null = charge everything owed
