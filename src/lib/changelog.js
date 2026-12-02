@@ -3,6 +3,14 @@ export const CHANGELOG = [
     v: '5.12.200',
     date: '2 Dec 2026',
     items: [
+      'ID check: dates show the venue\'s way, 06/30/1990 at a US venue (30/06/1990 in the UK), on the POS and in the Challenge ID report.',
+      'Ordering pages (catering, online, QR and the website menu): bigger product names, descriptions and prices on the menu cards. On catering the names had been smaller than the descriptions.',
+    ],
+  },
+  {
+    v: '5.12.200',
+    date: '2 Dec 2026',
+    items: [
       'Stock items, Import: a recipe file can now link each recipe to its POS product (Mozz, 2 Dec 2026). Add a "POS item" column with the product\'s name. On Import the recipe is linked to that product at each site of the row that has it, so stock comes off from the first sale.',
       'Why: until now an imported recipe was never linked, and Recipe missing only lists products that sold in the last 7 days. A site that has not opened yet had nothing to offer, so every recipe had to be linked by hand on its Sites tab.',
       'The check screen says so when the POS item is not a product at any site. If a site has no product of that name, or two products share the name, the recipe is still switched on there with no link and the import says which one, so it can be picked on the recipe\'s Sites tab.',

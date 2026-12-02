@@ -2218,11 +2218,12 @@ function ItemCard({ item, theme, cardBg, cardBdr, muted, onPick, variantInfo, is
           style={{ width: '100%', height: 160, flexShrink: 0, objectFit: 'cover', display: 'block' }} />
       )}
       <div style={{ flex: 1, minWidth: 0, padding: 16, display: 'flex', flexDirection: 'column', gap: 4 }}>
-        <div style={{ fontSize: 15, fontWeight: 700, lineHeight: 1.3, textDecoration: is86 ? 'line-through' : undefined }}>
+        {/* 5.12.200 (Peter): bigger, easier to read card text on every ordering page. */}
+        <div style={{ fontSize: 18, fontWeight: 700, lineHeight: 1.3, textDecoration: is86 ? 'line-through' : undefined }}>
           {tItemName(item) || item.name}
         </div>
         {tItemDescription(item) && (
-          <div style={{ fontSize: 12, color: muted, lineHeight: 1.5,
+          <div style={{ fontSize: 15, color: muted, lineHeight: 1.45,
             display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',
           }}>
             {tItemDescription(item)}
@@ -2234,11 +2235,11 @@ function ItemCard({ item, theme, cardBg, cardBdr, muted, onPick, variantInfo, is
           palette={allergenPaletteFromTheme(theme)} style={{ marginTop: 4 }}/>
         <div style={{ flex: 1 }}/>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
-          <div style={{ fontSize: 14, fontWeight: 800 }}>
+          <div style={{ fontSize: 17, fontWeight: 800 }}>
             {isVariantParent && displayPrice > 0
-              ? <><span style={{ fontSize: 11, opacity: 0.7, marginRight: 4 }}>from</span>{money(displayPrice)}</>
+              ? <><span style={{ fontSize: 13, opacity: 0.7, marginRight: 4 }}>from</span>{money(displayPrice)}</>
               : isVariantParent
-                ? <span style={{ fontSize: 12, opacity: 0.7 }}>Various sizes</span>
+                ? <span style={{ fontSize: 14, opacity: 0.7 }}>Various sizes</span>
                 : <>{money(displayPrice)}</>}
           </div>
           {isVariantParent && (

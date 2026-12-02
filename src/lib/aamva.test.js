@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseAamva, ageOn, idVerdict, looksLikeAamva, partsToYmd } from './aamva.js';
+import { parseAamva, ageOn, idVerdict, looksLikeAamva, partsToYmd, ymdText } from './aamva.js';
 
 // A made up card in the AAMVA layout (no real person).
 const CARD = '@\n\x1e\rANSI 636045090002DL00410278ZW03190008DLDAQSAMPLE123456\nDCSDOE\nDDEN\nDACJANE\nDDFN\nDADMARIE\nDDGN\nDCAC\nDCBNONE\nDCDNONE\nDBD01152024\nDBB06301990\nDBA06302029\nDBC2\nDAU066 in\nDAYBRO\nDAG123 MAIN ST\nDAIPROVO\nDAJUT\nDAK846040000\nDCF0000000\nDCGUSA\r';
@@ -43,4 +43,10 @@ test('5.12.199: a typed date of birth', () => {
   assert.equal(partsToYmd('1990', '02', '30'), null);
   assert.equal(partsToYmd('90', '06', '30'), null);
   assert.equal(partsToYmd('', '', ''), null);
+});
+
+test('5.12.200: dates shown the venue way', () => {
+  assert.equal(ymdText('1990-06-30', true), '06/30/1990');
+  assert.equal(ymdText('1990-06-30', false), '30/06/1990');
+  assert.equal(ymdText(null, true), '');
 });
