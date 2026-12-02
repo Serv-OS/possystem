@@ -29,7 +29,7 @@ import { stockApi } from '../../../../lib/stock/stockApi';
 import { pollJobs } from '../../../../lib/stock/companyData';
 import { parseCsv, detectSource, mapFile, stageFile, chunk, missingWords, unusedWords, fileRowOf } from '../../../../lib/stock/importMappers';
 import {
-  importCountWords, importKey, importKindsWords, importProblems, importProgressWords, stageWithSupplier,
+  importCountWords, importKey, importKindsWords, importProblems, importProgressWords, stageWithSupplier, IMPORT_WAITING,
 } from '../../../../lib/stock/itemListRules';
 import { useStockScope } from '../../../StockScope';
 import { useUnitPicks } from '../useSiteRegion';
@@ -42,7 +42,7 @@ const ACTION = {
 const SOURCES = [{ value: 'csv', label: 'Import CSV' }, { value: 'nory_marketman', label: 'Import from Nory or MarketMan' }];
 const rowName = (d) => d?.name || d?.item || d?.supplier_product_name || d?.supplier || '';
 
-export default function ImportModal({ orgId, sites, kind = null, source = null, supplier = null, onClose }) {
+export default function ImportModal({ orgId, sites, kind = null, source = null, supplier = null, onClose, onStarted = null }) {
   const sc = useStockScope();
   // 5.12.57: the company's own venue decides how units and tax read (a US venue: US gallons, 'tax')
   const unitPicks = useUnitPicks(sc.homeSite || null);
@@ -151,6 +151,8 @@ export default function ImportModal({ orgId, sites, kind = null, source = null, 
     if (r.error) { setError(r.error); return; }
     committed.current = true;
     setQueueId(r.data?.queue_id ?? null);
+    // 5.12.203: the page behind keeps showing this import after the pop up is closed
+    try { if (r.data?.queue_id != null) onStarted?.({ queueId: r.data.queue_id, fileName: file?.name || '' }); } catch { /* the page's own problem */ }
     setStep('running');
     try { showToast?.('Import started. It runs in the background.', 'info'); } catch { /* no toast, no harm */ }
   };
@@ -226,9 +228,9 @@ export default function ImportModal({ orgId, sites, kind = null, source = null, 
           {step === 'running' && (
             failed
               ? <Notice tone="bad">The import did not finish: {String(job.last_error || 'it stopped').replace(/\.\s*$/, '')}.</Notice>
-              : <Notice tone={done ? 'good' : 'info'}>{done ? 'Done.' : (importProgressWords(job) || 'Waiting to start')}</Notice>
+              : <Notice tone={done ? 'good' : 'info'}>{done ? 'Done. Every row is imported.' : (importProgressWords(job) || IMPORT_WAITING)}</Notice>
           )}
-          {step === 'running' && !done && !failed && <div style={{ ...ui.sub, marginTop: 6 }}>You can close this. The import keeps going.</div>}
+          {step === 'running' && !done && !failed && <div style={{ ...ui.sub, marginTop: 6 }}>Not finished yet. You can close this: the import keeps going, and the page says when it has finished.</div>}
         </>
       )}
     </Modal>

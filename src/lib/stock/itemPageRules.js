@@ -780,6 +780,24 @@ export function lastPaidWords(lastPaid, currency, tz) {
   return day ? `${moneyText(lastPaid.amount, currency)}, ${day}` : moneyText(lastPaid.amount, currency);
 }
 
+/**
+ * The supplier words in the item page's heading (5.12.203). 'main supplier US Foods' when the company
+ * has a main one. With none picked the heading used to say 'no main supplier yet' even when a site was
+ * buying the item from a supplier (an import sets the supplier at the site, not the company's main one):
+ * now 'supplier US Foods' for one supplier, '3 suppliers' for more, 'no supplier yet' for none.
+ */
+export function supplierHeadWords(mainSi, supplierItems = []) {
+  if (mainSi && mainSi.supplier_name) return `main supplier ${mainSi.supplier_name}`;
+  const names = [];
+  for (const si of supplierItems || []) {
+    if (!si || si.archived_at || !si.supplier_name) continue;
+    if (!names.includes(si.supplier_name)) names.push(si.supplier_name);
+  }
+  if (names.length === 1) return `supplier ${names[0]}`;
+  if (names.length > 1) return `${names.length} suppliers`;
+  return 'no supplier yet';
+}
+
 /** The next company price of a supplier item: '£8.61 from 1 Nov'; 'None'. */
 export function nextPriceWords(next, currency, countPack = null, factorToPack = null) {
   if (!next || num(next.price) == null) return 'None';

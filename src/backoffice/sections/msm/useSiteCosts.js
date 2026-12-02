@@ -14,7 +14,7 @@
 
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { fetchRecipes, buildCostingCtx } from '../../../lib/stock/recipes';
-import { plateCosts } from '../../../lib/msm/msmMargin';
+import { plateCosts, companyGpTarget, withCompanyTarget } from '../../../lib/msm/msmMargin';
 import { stockApi } from '../../../lib/stock/stockApi';
 import { readPlateCosts, plateCostMap, plateTargetMap, costOrFallback } from '../../../lib/stock/plateCostsRead';
 import { readAllRows } from '../../../../supabase/functions/_shared/venueMenuCore.js';
@@ -49,12 +49,31 @@ async function databaseCosts(loc) {
   return { data: { costs: plateCostMap(r.data), targets: plateTargetMap(r.data, recipeRows) }, error: null, needsUpdate: false };
 }
 
-export function useSiteCosts({ demo = null } = {}) {
+/**
+ * 5.12.203: the company's Head office targets for COGS % (the company band and any site overrides),
+ * read once a company. null when the read failed: then a recipe with no Target GP stays "no target",
+ * never a made up one. No rows is an answer too: the built in default stands (companyGpTarget).
+ */
+async function companyTargetRows(orgId) {
+  if (!supabase || !orgId) return null;
+  try {
+    // paged, never capped: a company with many sites can hold many site overrides
+    const r = await readAllRows(() => supabase.from('hq_targets').select('id, location_id, metric, green_to, amber_to').eq('org_id', orgId).eq('metric', 'cogs_pct').order('id'));
+    if (!r.rows) { console.warn('[MultiSiteMenu] Head office target not read', r.error?.message); return null; }
+    return r.rows;
+  } catch (e) {
+    console.warn('[MultiSiteMenu] Head office target not read', e?.message);
+    return null;
+  }
+}
+
+export function useSiteCosts({ demo = null, orgId = null } = {}) {
   const [byLoc, setByLoc] = useState({});      // loc -> Map(venueItemId -> cost)
   const [targetsByLoc, setTargetsByLoc] = useState({});   // loc -> Map(venueItemId -> the recipe's Target GP %)
   const [ratesByLoc, setRatesByLoc] = useState({});   // loc -> [tax_rates rows] (the site's own VAT for GP)
   const [status, setStatus] = useState({});    // loc -> 'loading' | 'ready' | 'failed'
   const asked = useRef(new Set());
+  const companyRows = useRef(new Map());   // orgId -> Promise(rows | null), one read a company
 
   const loadOne = useCallback(async (loc) => {
     if (asked.current.has(loc)) return;
@@ -75,6 +94,12 @@ export function useSiteCosts({ demo = null } = {}) {
         rates = Array.isArray(tr?.data) && !tr.error ? tr.data : null;
         costs = read.data?.costs || new Map();
         targets = read.data?.targets || new Map();
+        // 5.12.203: a recipe with no Target GP is judged against the Head office target for this site
+        if (orgId) {
+          if (!companyRows.current.has(orgId)) companyRows.current.set(orgId, companyTargetRows(orgId));
+          const rows = await companyRows.current.get(orgId);
+          if (rows) targets = withCompanyTarget(targets, companyGpTarget(rows, loc));
+        }
       }
       setByLoc((m) => ({ ...m, [loc]: costs }));
       setTargetsByLoc((m) => ({ ...m, [loc]: targets }));
@@ -84,7 +109,7 @@ export function useSiteCosts({ demo = null } = {}) {
       console.warn('[MultiSiteMenu] costs not read for', loc, e?.message);
       setStatus((s) => ({ ...s, [loc]: 'failed' }));   // no automatic retry: retry() asks again
     }
-  }, [demo]);
+  }, [demo, orgId]);
 
   const load = useCallback((locs) => { for (const l of locs || []) loadOne(l); }, [loadOne]);
   const retry = useCallback((locs) => { for (const l of locs || []) { asked.current.delete(l); loadOne(l); } }, [loadOne]);

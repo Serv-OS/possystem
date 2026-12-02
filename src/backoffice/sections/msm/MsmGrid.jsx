@@ -798,9 +798,9 @@ function Key({ mode, onProfiles = false }) {
       [<span key="c" style={{ color: 'var(--t1)', fontWeight: 750 }}>{tt('Group VAT')}</span>, 'The first column: what every site follows unless it keeps its own.']]
     : mode === 'gp'
       ? [...priceItems.slice(0, 4),
-        [<span key="gg" style={{ color: GP_COLOUR.good, fontWeight: 650 }}>Green GP</span>, 'at or above the Target GP set on its recipe.'],
-        [<span key="gl" style={{ color: GP_COLOUR.low, fontWeight: 650 }}>Coral GP</span>, 'under the Target GP set on its recipe.'],
-        [<span key="gp" style={{ color: GP_COLOUR.plain, fontWeight: 650 }}>Plain GP</span>, 'its recipe has no Target GP, so it is not judged. Set one in Produce, Recipes.'],
+        [<span key="gg" style={{ color: GP_COLOUR.good, fontWeight: 650 }}>Green GP</span>, 'at or above its target. The target comes from Head office, Targets (COGS %). A Target GP set on its recipe wins.'],
+        [<span key="gl" style={{ color: GP_COLOUR.low, fontWeight: 650 }}>Coral GP</span>, 'under its target.'],
+        [<span key="gp" style={{ color: GP_COLOUR.plain, fontWeight: 650 }}>Plain GP</span>, 'no target could be read for it, so it is not judged.'],
         [<span key="gn" style={{ color: 'var(--t4)' }}>No recipe</span>, 'no recipe or no cost at that site.']]
       : priceItems;
   if (!open) {

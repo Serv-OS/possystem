@@ -16,6 +16,7 @@ import { effectiveTaxByType } from '../../../supabase/functions/_shared/msmTax.j
 import { siteOverridesAfter } from './msmOrderTypes.js';
 import { resolveLineTaxRate } from '../tax.js';
 import { rateFraction } from '../../../supabase/functions/_shared/msmModel.js';
+import { resolveTargets } from '../hq/targets.js';
 
 // The VAT key and the order type the till uses for an order type PRICE (round 2 review: a takeaway
 // price's GP takes off the takeaway VAT, not the product's own).
@@ -40,16 +41,49 @@ export function netOf(price, vatPct) {
 export function marginFor({ price, vatPct = 0, cost = null, target = null }) {
   if (cost == null || !Number.isFinite(Number(cost))) return { noRecipe: true, words: 'No recipe' };
   const net = netOf(price, vatPct);
-  const t = targetOf(target);
-  if (net == null) return { noRecipe: false, net: null, cost: Number(cost), gp: null, gpPct: null, target: t, under: null, words: 'No price' };
+  // 5.12.203: a target is the recipe's own number, or { pct, from: 'company' } when the recipe has
+  // none and the Head office target stands in (withCompanyTarget).
+  const fromCompany = !!target && typeof target === 'object';
+  const t = targetOf(fromCompany ? target.pct : target);
+  const from = t != null && fromCompany ? { targetFrom: 'company' } : null;   // only said when it is not the recipe's own
+  if (net == null) return { noRecipe: false, net: null, cost: Number(cost), gp: null, gpPct: null, target: t, ...from, under: null, words: 'No price' };
   const pct = gpPct(net, cost);
   const shown = pct == null ? null : Math.round(pct * 10) / 10;
   return {
     noRecipe: false, net: round2(net), cost: round2(Number(cost)), gp: round2(gpAmount(net, cost)),
     gpPct: shown,
-    // 5.12.105: against the RECIPE's own Target GP, and nothing else. No target, no verdict.
-    target: t, under: t == null || shown == null ? null : shown < t,
+    // 5.12.105: against the RECIPE's own Target GP. 5.12.203: a recipe with none is judged against the
+    // Head office target (Head office, Targets: COGS %, so GP is 100 less it). No target at all, no verdict.
+    target: t, ...from, under: t == null || shown == null ? null : shown < t,
     words: pct == null ? 'No price' : `${Math.round(pct)}% GP`,
+  };
+}
+
+/**
+ * The Head office target for one site, as a GP percent (5.12.203; Peter, 2 Dec 2026: "says no target
+ * but there is a target ... that target should come from here [Head office, Targets] and should default
+ * to standard if not set and then can be overridden"). Head office holds it as COGS %: green up to 30
+ * means a product should keep 70% GP. The site's override wins, else the company band, else the built
+ * in default (hq/targets.js resolveTargets). rows = the company's hq_targets rows.
+ */
+export function companyGpTarget(rows, locationId) {
+  const band = resolveTargets(rows || [], locationId || null).cogs_pct;
+  const cogs = band ? targetOf(band.green_to) : null;
+  return cogs == null ? null : Math.round((100 - cogs) * 10) / 10;
+}
+
+/**
+ * A site's targets with the Head office target behind them: .get(venueItemId) answers the recipe's
+ * own Target GP when it has one, else { pct, from: 'company' }, else undefined (no company target
+ * known). The grid, the product sheet and Change prices read it exactly as they read the Map.
+ */
+export function withCompanyTarget(recipeTargets, companyPct) {
+  const own = recipeTargets && typeof recipeTargets.get === 'function' ? recipeTargets : new Map();
+  const pct = targetOf(companyPct);
+  return {
+    get: (id) => (own.has(id) ? own.get(id) : pct == null ? undefined : { pct, from: 'company' }),
+    has: (id) => own.has(id) || pct != null,
+    companyPct: pct,
   };
 }
 
@@ -87,14 +121,16 @@ export function gpHoverWords(margin, money = (n) => String(n)) {
   if (!margin || margin.noRecipe) return '';
   const cost = `Cost ${money(margin.cost)}.`;
   if (margin.target == null) return `${cost} This product's recipe has no Target GP, so the figure is not judged. Set one on the recipe (Produce, Recipes, Details).`;
-  return `${cost} ${margin.under ? 'Under' : 'At or above'} its recipe's Target GP of ${Math.round(margin.target * 10) / 10}%.`;
+  const t = Math.round(margin.target * 10) / 10;
+  if (margin.targetFrom === 'company') return `${cost} ${margin.under ? 'Under' : 'At or above'} the Head office target of ${t}% GP (Head office, Targets: COGS up to ${Math.round((100 - t) * 10) / 10}%). To give this product its own target, set Target GP on its recipe (Produce, Recipes, Details).`;
+  return `${cost} ${margin.under ? 'Under' : 'At or above'} its recipe's Target GP of ${t}%.`;
 }
 
 /** "62% GP · cost 1.20 · target 70%" or "... · no target set". */
 export function gpWordsWithTarget(margin, money = (n) => String(n)) {
   if (!margin) return '';
   if (margin.noRecipe) return margin.words || 'No recipe';
-  const target = margin.target == null ? 'no target set' : `target ${Math.round(margin.target * 10) / 10}%`;
+  const target = margin.target == null ? 'no target set' : `target ${Math.round(margin.target * 10) / 10}%${margin.targetFrom === 'company' ? ' (Head office)' : ''}`;
   return `${margin.words} · cost ${money(margin.cost)} · ${target}`;
 }
 
