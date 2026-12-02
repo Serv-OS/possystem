@@ -248,10 +248,10 @@ test('the preview never shows a raw id, web address or true/false', () => {
   const atB = pv.sites.find((s) => s.location_id === B);
   const wordsB = atB.lines.map((l) => l.words);
   assert.ok(wordsB.includes('Latte: moves to Cold drinks'), wordsB.join(' | '));
-  assert.ok(wordsB.some((w) => /^Mocha: VAT rate becomes Zero Rate \(0%\)$/.test(w)), wordsB.join(' | '));
+  assert.ok(wordsB.some((w) => /^Latte \(Mocha\): VAT rate becomes Zero Rate \(0%\)$/.test(w)), wordsB.join(' | '));
   assert.ok(wordsB.includes('Category Hot drinks: renamed to "Hot"'), wordsB.join(' | '));
   assert.ok(wordsB.includes('Category Hot: colour changes'), wordsB.join(' | '));
-  assert.ok(wordsB.includes('Mocha: now a variant of Latte'), wordsB.join(' | '));
+  assert.ok(wordsB.includes('Latte (Mocha): now a variant of Latte'), wordsB.join(' | '));
   assert.notEqual(atB.words, 'Nothing changes here');
   assert.match(atB.words, /category change/);
   assert.match(atB.words, /VAT change/);

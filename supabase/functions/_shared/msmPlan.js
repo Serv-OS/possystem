@@ -70,6 +70,7 @@ import {
   PUBLISHED_CHANNELS, ORDER_TYPE_TAX_KEYS, PRODUCT_COLUMN, has, sameValue, samePrice,
   newCategoryId, newMenuId, newGroupId, longCategoryId, longMenuId, longGroupId, newOptionId, longOptionId,
   newItemId, freeId, money2, toPence, KEPT_COLUMNS, pctText, NO_PRICE, keepsNoPrice, pricedBySizes, normName,
+  fullProductName, realName,
 } from './msmModel.js';
 import { MAIN_MENU, MAIN_MENU_WORDS, allExtraMenus, menuKeysOf, extraMenuAt, extraVenueMenuId, longExtraVenueMenuId } from './msmMenus.js';
 import { mapRateDescriptor, effectiveTaxByType, venueProfileIsMirror, TAX_KEY_LABEL } from './msmTax.js';
@@ -276,6 +277,8 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
   const optionById = new Map(listOf(C.options).map((o) => [o.id, o]));
   const osBy = new Map(listOf(C.optionSites).filter((r) => r.location_id === loc).map((r) => [r.option_id, r]));
   const productById = new Map(listOf(C.products).map((p) => [p.id, p]));
+  // 5.12.189: a variant is named with its product in every message: "Cinnamon Roll Latte (XL Boy)", never "XL Boy".
+  const pname = (x) => fullProductName(x, productById);
   const psBy = new Map(listOf(C.productSites).filter((r) => r.location_id === loc).map((r) => [r.product_id, r]));
   const optionRowsCache = new Map();
   const optionsOf = (g) => { if (!optionRowsCache.has(g.id)) optionRowsCache.set(g.id, groupOptionRows(g, C.options)); return optionRowsCache.get(g.id); };
@@ -618,8 +621,8 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
       const pct = p.tax_rate_percent == null ? '' : `${pctText(p.tax_rate_percent)} `;
       const byName = (p.tax_rate_percent == null || p.tax_rate_percent === '') && p.tax_rate_name;
       problem('no_tax_rate', 'block', byName
-        ? `This site has no tax profile or rate called "${p.tax_rate_name}" for "${p.name}". Add it in that site's Settings, Tax.`
-        : `This site has no ${pct}VAT rate${p.tax_rate_name ? ` called "${p.tax_rate_name}"` : ''} for "${p.name}". Add it in Settings, Tax.`, { productId: p.id });
+        ? `This site has no tax profile or rate called "${p.tax_rate_name}" for "${pname(p)}". Add it in that site's Settings, Tax.`
+        : `This site has no ${pct}VAT rate${p.tax_rate_name ? ` called "${p.tax_rate_name}"` : ''} for "${pname(p)}". Add it in Settings, Tax.`, { productId: p.id });
     }
     return r;
   };
@@ -635,9 +638,9 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
     // before groups, so the option can point at it.
     if (p && ps && willInsert(p, ps)) return ps.venue_item_id;
     if (!p) { problem('sub_item_missing', 'block', `The option "${why}" uses a sub item that is not in the Multi site menu.`); return null; }
-    if (p.archived) { problem('sub_item_removed', 'block', `The option "${why}" uses "${p.name}", which was removed from the Multi site menu. Turn the option off or pick another sub item.`, { productId: pid }); return null; }
+    if (p.archived) { problem('sub_item_removed', 'block', `The option "${why}" uses "${pname(p)}", which was removed from the Multi site menu. Turn the option off or pick another sub item.`, { productId: pid }); return null; }
     const id = ps?.venue_item_id || newItemId(p, loc);
-    if (vItemById.has(id)) { problem('id_taken', 'block', `The id for sub item "${p.name}" is already taken at this site.`, { productId: pid }); return null; }
+    if (vItemById.has(id)) { problem('id_taken', 'block', `The id for sub item "${pname(p)}" is already taken at this site.`, { productId: pid }); return null; }
     const tax = mapTax(p, { quiet: true });
     const pricing = { base: p.default_price == null ? 0 : Number(p.default_price) };
     const row = {
@@ -743,7 +746,7 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
   const mapParent = (p) => {
     if (!p.parent_product_id) return null;
     const pps = psBy.get(p.parent_product_id);
-    if (!pps) { problem('size_parent_missing', 'block', `"${p.name}" is a variant of a product that is not at this site.`, { productId: p.id }); return null; }
+    if (!pps) { problem('size_parent_missing', 'block', `"${pname(p)}" is a variant of a product that is not at this site.`, { productId: p.id }); return null; }
     return pps.venue_item_id;
   };
   const mapGroups = (p) => listOf(p.modifier_groups).map((g) => {
@@ -811,8 +814,10 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
     switch (column) {
       case 'name': return p.name;
       case 'menu_name': return p.menu_name ?? p.name;
-      case 'receipt_name': return p.receipt_name ?? p.name;
-      case 'kitchen_name': return p.kitchen_name ?? p.name;
+      // 5.12.189: a "New item" left over from when the product was made never reaches a receipt or
+      // kitchen ticket once the product has its real name (Coffee Boy, 45 products, 2 Dec 2026).
+      case 'receipt_name': return realName(p.receipt_name, p);
+      case 'kitchen_name': return realName(p.kitchen_name, p);
       case 'description': return p.description ?? '';
       case 'type': return venueType(p);
       // 5.12.187: a variant with no category of its own follows its parent's (Peter, Coffee Boy, 1 Dec
@@ -852,7 +857,7 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
   // and the kiosk only while it has no VAT keys of its own (store addItem, kioskLineTaxRefs). Giving
   // it its product's order type keys would move its eat in VAT to the site's standard rate, so it is
   // blocked in words instead (no live size has no rate today; the product sheet refuses a new one).
-  const sizeNoRate = (p, meta) => problem('size_no_rate', 'block', `The variant "${p.name}" has no VAT rate of its own at this site, so giving it its product's VAT by order type would charge its eat in VAT at the site's standard rate. Give the variant its VAT in the multi site menu, then publish again. Nothing was changed.`, meta);
+  const sizeNoRate = (p, meta) => problem('size_no_rate', 'block', `The variant "${pname(p)}" has no VAT rate of its own at this site, so giving it its product's VAT by order type would charge its eat in VAT at the site's standard rate. Give the variant its VAT in the multi site menu, then publish again. Nothing was changed.`, meta);
   const parentRowOf = (p) => { const pps = psBy.get(p.parent_product_id); return pps ? vItemById.get(pps.venue_item_id) || null : null; };
 
   // VAT by order type for a NEW venue row: the four keys mapped; a new size takes its product's
@@ -868,7 +873,7 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
     for (const k of ORDER_TYPE_TAX_KEYS) {
       if (!eff[k]) continue;
       const m = mapRateDescriptor(eff[k], applied.taxRates);
-      if (!m.ok) { problem('no_tax_rate_type', 'block', `This site has no ${pctText(eff[k].percent)} VAT rate called "${eff[k].name}" for "${p.name}" (${TAX_KEY_LABEL[k]}). Add it in that site's Settings, Tax, or set ${TAX_KEY_LABEL[k]} back to the product's VAT.`, { productId: p.id }); continue; }
+      if (!m.ok) { problem('no_tax_rate_type', 'block', `This site has no ${pctText(eff[k].percent)} VAT rate called "${eff[k].name}" for "${pname(p)}" (${TAX_KEY_LABEL[k]}). Add it in that site's Settings, Tax, or set ${TAX_KEY_LABEL[k]} back to the product's VAT.`, { productId: p.id }); continue; }
       out[k] = m.id;
     }
     return out;
@@ -903,13 +908,13 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
         if (keptKey(k)) continue;
         if (!eff[k]) { wrote = setTaxKey(vrow, k, undefined, meta) || wrote; continue; }
         const m = mapRateDescriptor(eff[k], applied.taxRates);
-        if (!m.ok) { problem('no_tax_rate_type', 'block', `This site has no ${pctText(eff[k].percent)} VAT rate called "${eff[k].name}" for "${p.name}" (${TAX_KEY_LABEL[k]}). Add it in that site's Settings, Tax, or set ${TAX_KEY_LABEL[k]} back to the product's VAT.`, meta); continue; }
+        if (!m.ok) { problem('no_tax_rate_type', 'block', `This site has no ${pctText(eff[k].percent)} VAT rate called "${eff[k].name}" for "${pname(p)}" (${TAX_KEY_LABEL[k]}). Add it in that site's Settings, Tax, or set ${TAX_KEY_LABEL[k]} back to the product's VAT.`, meta); continue; }
         wrote = setTaxKey(vrow, k, m.id, meta) || wrote;
       }
       // Drive thru and collection read takeaway only when the site has no key of their own.
       if (eff.takeaway && keys.includes('takeaway')) {
         const own = ['drive-thru', 'collection'].filter((k) => has(vrow.tax_overrides || {}, k));
-        if (own.length) problem('own_alias_vat', 'warn', `This site has its own ${own.map((k) => (k === 'drive-thru' ? 'Drive thru' : 'Collection')).join(' and ')} VAT on "${p.name}", so the group Takeaway VAT will not reach ${own.length === 1 ? 'it' : 'them'} there.`, meta);
+        if (own.length) problem('own_alias_vat', 'warn', `This site has its own ${own.map((k) => (k === 'drive-thru' ? 'Drive thru' : 'Collection')).join(' and ')} VAT on "${pname(p)}", so the group Takeaway VAT will not reach ${own.length === 1 ? 'it' : 'them'} there.`, meta);
       }
     }
     if (!wrote) return;
@@ -919,11 +924,11 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
     if (vrow.tax_profile_id) {
       if (!anyType) return;
       const mirror = venueProfileIsMirror(V, vrow.tax_profile_id, rateAfter);
-      if (mirror === null) { problem('tax_profiles_unread', 'block', `Could not read this site's tax profiles, so VAT by order type for "${p.name}" was not checked. Try again.`, meta); return; }
+      if (mirror === null) { problem('tax_profiles_unread', 'block', `Could not read this site's tax profiles, so VAT by order type for "${pname(p)}" was not checked. Try again.`, meta); return; }
       if (!mirror) {
         problem('real_tax_profile', 'block', isSize
-          ? `This site uses a tax profile on the variant "${p.name}", so its VAT by order type would not change. Set its tax in Settings, Tax.`
-          : `This site uses a tax profile on "${p.name}". Set its tax in Settings, Tax.`, meta);
+          ? `This site uses a tax profile on the variant "${pname(p)}", so its VAT by order type would not change. Set its tax in Settings, Tax.`
+          : `This site uses a tax profile on "${pname(p)}". Set its tax in Settings, Tax.`, meta);
         return;
       }
       setCol('items', vrow, 'tax_profile_id', null, { ...meta, profileCleared: true });
@@ -999,7 +1004,7 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
       if (!siteActive(p, ps)) continue;
       const creating = w.prodOp === 'create' || w.siteOp === 'create' || T.sitesCreated.has(loc);
       if (!creating && !(w.siteFields.has('active') || w.prodFields.has('archived'))) {
-        problem('venue_product_missing', 'warn', `"${p.name}" is no longer at the venue (removed by hand). Turn it on at this site again to put it back.`, meta);
+        problem('venue_product_missing', 'warn', `"${pname(p)}" is no longer at the venue (removed by hand). Turn it on at this site again to put it back.`, meta);
         continue;
       }
       const tax = mapTax(p);
@@ -1049,12 +1054,12 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
     //     price would change. (Bring it in, from the Sites tab, links a copy in THIS menu.)
     if (!insertedItems.has(vrow.id)) {
       if (T.sitesCreated.has(loc) && !w.siteFields.has('kept')) {
-        problem('site_has_product', 'block', `"${p.name}" is already at this site as its own product. Throw this draft away and add the site again: Add a site then offers "Join with what it sells now", which keeps everything it sells as it is. Nothing was changed.`, meta);
+        problem('site_has_product', 'block', `"${pname(p)}" is already at this site as its own product. Throw this draft away and add the site again: Add a site then offers "Join with what it sells now", which keeps everything it sells as it is. Nothing was changed.`, meta);
         continue;
       }
       const creating = w.siteOp === 'create' || w.prodOp === 'create';
       if (creating && !rowOnMenu(vrow)) {
-        problem('own_copy_other_menu', 'block', `This site already has its own "${p.name}" in another of its menus (or in a category that is off this menu). Move it into this menu at the site, or bring it in from the Sites tab, then publish again. Nothing was changed.`, meta);
+        problem('own_copy_other_menu', 'block', `This site already has its own "${pname(p)}" in another of its menus (or in a category that is off this menu). Move it into this menu at the site, or bring it in from the Sites tab, then publish again. Nothing was changed.`, meta);
         continue;
       }
       // 17 Oct recheck: a turn on (or a new product) over the site's own row in THIS menu. Bring it
@@ -1063,7 +1068,7 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
       // own product over (its price rewritten), and Undo would then turn it off.
       if (creating && !w.siteFields.has('kept')) {
         const own = vrow.menu_name || vrow.name || p.name;
-        problem('own_copy_takeover', 'block', `This site already sells its own "${own}" (not in the Multi site menu). Turning the group's "${p.name}" on here would take that one over. To use it, bring it in from the Sites tab and link it to "${p.name}", then publish again. Nothing was changed.`, meta);
+        problem('own_copy_takeover', 'block', `This site already sells its own "${own}" (not in the Multi site menu). Turning the group's "${pname(p)}" on here would take that one over. To use it, bring it in from the Sites tab and link it to "${pname(p)}", then publish again. Nothing was changed.`, meta);
         continue;
       }
     }
@@ -1180,8 +1185,8 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
       // the same write; a real profile blocks, in words.
       if (col === 'tax_rate_id' && vrow.tax_profile_id && !sameValue(vrow.tax_rate_id ?? null, v ?? null)) {
         const mirror = venueProfileIsMirror(V, vrow.tax_profile_id, vrow.tax_rate_id ?? null);
-        if (mirror === null) { problem('tax_profiles_unread', 'block', `Could not read this site's tax profiles, so the new VAT rate for "${p.name}" was not checked. Try again.`, meta); continue; }
-        if (!mirror) { problem('real_tax_profile', 'block', `This site uses a tax profile on "${p.name}", so its VAT would not change. Set its tax in that site's Settings, Tax.`, meta); continue; }
+        if (mirror === null) { problem('tax_profiles_unread', 'block', `Could not read this site's tax profiles, so the new VAT rate for "${pname(p)}" was not checked. Try again.`, meta); continue; }
+        if (!mirror) { problem('real_tax_profile', 'block', `This site uses a tax profile on "${pname(p)}", so its VAT would not change. Set its tax in that site's Settings, Tax.`, meta); continue; }
         setCol('items', vrow, col, v, meta);
         setCol('items', vrow, 'tax_profile_id', null, { ...meta, profileCleared: true });
         continue;
@@ -1200,12 +1205,12 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
         // Said (once) for a product on sale here; an option only sub item's own price is never charged
         // (the row as it ends this write: a site may keep its own kind of product).
         if (siteActive(p, ps) && !(vrow.type === 'subitem' && vrow.sold_alone !== true)) {
-          problem('no_price_kept', 'warn', `"${p.name}" has no price at this site, so the group price is not written here. To sell it at a price there, set its price for this site in the multi site menu.`, meta);
+          problem('no_price_kept', 'warn', `"${pname(p)}" has no price at this site, so the group price is not written here. To sell it at a price there, set its price for this site in the multi site menu.`, meta);
         }
         continue;
       }
       const v = k === 'base' ? basePrice(p, ps) : channelPrice(p, ps, k);
-      if (k === 'base' && v == null) { problem('no_price', 'block', `"${p.name}" has no price at this site.`, meta); continue; }
+      if (k === 'base' && v == null) { problem('no_price', 'block', `"${pname(p)}" has no price at this site.`, meta); continue; }
       setPrice(vrow, k, v, meta);
     }
     if (taxKeys.size) planTypeVat(p, ps, vrow, [...taxKeys].filter((k) => ORDER_TYPE_TAX_KEYS.includes(k)), meta, w);

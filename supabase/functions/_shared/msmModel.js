@@ -463,3 +463,26 @@ export const rateFraction = (r) => {
   const p = ratePercent(r);
   return p === null ? 0 : p / 100;
 };
+
+/**
+ * 5.12.189: a product's name for a person, a variant with its product: "Cinnamon Roll Latte (XL Boy)".
+ *   p      the product row
+ *   byId   Map(product id -> product row)
+ */
+export function fullProductName(p, byId) {
+  const n = p?.menu_name || p?.name || 'A product';
+  const par = p?.parent_product_id && byId ? byId.get(p.parent_product_id) : null;
+  return par ? `${par.menu_name || par.name || 'A product'} (${n})` : n;
+}
+
+/**
+ * 5.12.189: a receipt or kitchen name, where a "New item" placeholder (left from when the product
+ * was made) counts as no name once the product has its real name, so the product's name is used.
+ */
+export const PLACEHOLDER_NAME_RE = /^New item( \d+)?$/;
+export function realName(value, p) {
+  const name = p?.name ?? null;
+  if (value == null) return name;
+  if (PLACEHOLDER_NAME_RE.test(String(value).trim()) && name && !PLACEHOLDER_NAME_RE.test(String(name).trim())) return name;
+  return value;
+}

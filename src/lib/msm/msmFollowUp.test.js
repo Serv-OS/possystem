@@ -221,7 +221,7 @@ test('follow up 5: a variant with no VAT rate of its own never gets its product\
     const sizeRow = s.location_id === A ? 'm-latte-l' : S('m-latte-l', B);
     const block = h.blocking.find((x) => x.code === 'size_no_rate');
     assert.ok(block, `${s.name}: ${JSON.stringify(p.problems)}`);
-    assert.match(block.words, /The variant "Large latte" has no VAT rate of its own at this site/);
+    assert.match(block.words, /The variant "Latte \(Large latte\)" has no VAT rate of its own at this site/);
     assert.match(block.words, /Nothing was changed\.$/);
     assert.ok(!p.lines.some((l) => l.id === sizeRow && /^tax_overrides\./.test(l.column)), 'no key written on the variant');
   }
