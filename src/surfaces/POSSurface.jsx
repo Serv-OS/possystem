@@ -59,6 +59,8 @@ import OrderTypeModal from '../components/OrderTypeModal';
 import AllergenCheckoutModal from '../components/AllergenCheckoutModal';
 import TableActionsModal from '../components/TableActionsModal';
 import Challenge21Modal from '../components/Challenge21Modal';
+import AgeIdScanModal from '../components/AgeIdScanModal';
+import { scanEverySale, isAlcoholItem } from '../lib/ageIdGate';
 import OrderDetailsModal from '../components/OrderDetailsModal';   // 5 Nov 2026: one pop up (flag number, guests, order type, new customer)
 import { needsOrderDetails, orderFlag, orderCovers, flagTableLabel, defaultOrderTypeFor } from '../lib/tillOrderType';
 import { newCheckTarget } from '../lib/tableChecks';   // 24 Nov 2026: New check from the floor plan
@@ -168,6 +170,12 @@ export default function POSSurface() {
   };
   const [expectedForCashOut, setExpectedForCashOut] = useState(0);
   const [cashAction, setCashAction] = useState(null);
+  // 5.12.197: the ID scan on every alcohol sale. One check per order: the order it passed for is
+  // remembered here (a ref, so the tap that follows a pass sees it), and forgotten when the order
+  // empties or another table opens.
+  const [idGate, setIdGate] = useState(null);          // { item } waiting on the ID check
+  const idOkFor = useRef(null);
+  const idPrevLen = useRef(0);
   const [cashActionAmount, setCashActionAmount] = useState('');
   const [cashActionReason, setCashActionReason] = useState('');
   useEffect(() => {
@@ -516,6 +524,11 @@ export default function POSSurface() {
   useEffect(() => {
     setTillUiState({ paymentInProgress: showCheckout, modalOpen: _tillModalOpen, orderLines: items.length });
   }, [showCheckout, _tillModalOpen, items.length]);
+  useEffect(() => {
+    if (idPrevLen.current > 0 && items.length === 0) idOkFor.current = null;
+    idPrevLen.current = items.length;
+  }, [items.length]);
+  useEffect(() => { idOkFor.current = null; }, [activeTableId]);
   useEffect(() => () => resetTillUiState(), []);
   // v5.5.890: footer tax breakdown was an un-memoized IIFE in the totals JSX — recomputed the
   // whole tax engine on every render (every keystroke / store write). Same memo pattern as
@@ -857,6 +870,11 @@ export default function POSSurface() {
     }
     // 5.12.123: a Combo is warned on for its own allergens AND those of every product its steps
     // pick by themselves (nobody taps those, so nothing else would warn). lib/combo.js selfPickAllergens.
+    // 5.12.197: an alcohol product at a venue that checks ID on every sale: scan the ID first.
+    const _c21 = useStore.getState().challenge21Config;
+    if (!isTrainingMode() && scanEverySale(_c21) && idOkFor.current !== (activeTableId || 'walk-in') && isAlcoholItem(item, _c21, MENU_ITEMS)) {
+      setIdGate({ item }); return;
+    }
     if (allergens.some(a=>allergensOnAdd(item).includes(a))) { setPendingItem(item); return; }
     openFlow(item);
   };
@@ -2513,6 +2531,12 @@ export default function POSSurface() {
       </div>
 
       {/* Modals */}
+      {idGate && (
+        <AgeIdScanModal open itemName={idGate.item?.menuName || idGate.item?.name}
+          opsLocationId={useStore.getState().challenge21Config?.opsLocationId || null}
+          onPass={() => { const it = idGate.item; idOkFor.current = activeTableId || 'walk-in'; setIdGate(null); handleItemTap(it); }}
+          onRefuse={() => { setIdGate(null); showToast('Not added: no valid ID', 'warning'); }} />
+      )}
       {pendingItem&&<AllergenModal item={comboHasSteps(pendingItem) ? { ...pendingItem, allergens: allergensOnAdd(pendingItem) } : pendingItem} activeAllergens={allergens} onConfirm={()=>{const i=pendingItem;clearPendingItem();openFlow(i);}} onCancel={clearPendingItem}/>}
       {modalItem&&modalItem.type==='pizza'&&<ProductModal key={modalItem.id} item={modalItem} activeAllergens={allergens} onConfirm={(item,mods,cfg,opts)=>{const line=addItem(item,mods,cfg,opts);setModalItem(null);if(line)showToast(`${opts.displayName||item.name} added`,'success');}} onCancel={()=>setModalItem(null)}/>}
       {showCheckout&&<CheckoutModal items={items} subtotal={subtotal} tipBasis={discountedSub} service={service} deliveryFee={deliveryFee} total={total} taxFor={(credits) => getPOSTotals({ creditDiscounts: credits })} orderType={orderType} covers={covers} tableId={activeTableId} seatList={seatList} customer={customer} onClose={()=>setShowCheckout(false)} onComplete={handlePayComplete}/>}

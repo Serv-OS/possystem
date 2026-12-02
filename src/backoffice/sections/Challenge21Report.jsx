@@ -77,7 +77,7 @@ export default function Challenge21Report({ locationId }) {
   }, [rows]);
 
   const exportCsv = () => {
-    const headers = ['triggered_at', 'staff_name', 'first_name', 'last_initial', 'id_type', 'id_number', 'status', 'trigger_count'];
+    const headers = ['triggered_at', 'staff_name', 'first_name', 'last_initial', 'id_type', 'id_number', 'status', 'trigger_count', 'how', 'age', 'id_expiry', 'id_state', 'result'];
     const lines = [headers.join(',')];
     rows.forEach(r => {
       lines.push([
@@ -90,6 +90,11 @@ export default function Challenge21Report({ locationId }) {
         csv(maskIdNumber(r.id_document_number)),
         r.cancelled ? 'cancelled' : 'completed',
         r.trigger_count ?? '',
+        csv(r.method || ''),
+        r.age_years ?? '',
+        r.id_expiry || '',
+        csv(r.id_state || ''),
+        csv(r.result || ''),
       ].join(','));
     });
     const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
@@ -150,7 +155,7 @@ export default function Challenge21Report({ locationId }) {
         overflow: 'hidden',
       }}>
         <div style={{
-          display: 'grid', gridTemplateColumns: '160px 1fr 1fr 1fr 1fr 100px',
+          display: 'grid', gridTemplateColumns: '150px 1fr 1fr 110px 1fr 1fr 110px',
           padding: '12px 16px', fontSize: 11, fontWeight: 800,
           textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--t4)',
           background: 'var(--bg2)', borderBottom: '1px solid var(--bdr)',
@@ -158,7 +163,8 @@ export default function Challenge21Report({ locationId }) {
           <span>When</span>
           <span>Staff</span>
           <span>Customer</span>
-          <span>ID type</span>
+          <span>Age</span>
+          <span>ID</span>
           <span>ID number</span>
           <span style={{ textAlign:'right' }}>Status</span>
         </div>
@@ -169,7 +175,7 @@ export default function Challenge21Report({ locationId }) {
         )}
         {rows.map(r => (
           <div key={r.id} style={{
-            display: 'grid', gridTemplateColumns: '160px 1fr 1fr 1fr 1fr 100px',
+            display: 'grid', gridTemplateColumns: '150px 1fr 1fr 110px 1fr 1fr 110px',
             padding: '12px 16px', fontSize: 13, color:'var(--t1)',
             borderBottom: '1px solid var(--bdr)', alignItems:'center',
           }}>
@@ -179,12 +185,17 @@ export default function Challenge21Report({ locationId }) {
             </span>
             <span>{r.staff_name || '—'}</span>
             <span style={{ fontWeight: 600 }}>{r.customer_first_name || '—'} {r.customer_last_name_initial || ''}{r.customer_last_name_initial ? '.' : ''}</span>
-            <span style={{ fontSize: 12, color:'var(--t2)' }}>{r.id_type || '—'}</span>
+            {/* 5.12.197: a scanned check carries the age, expiry and state read from the card. */}
+            <span style={{ fontSize: 12, color:'var(--t2)' }}>{r.age_years != null ? `${r.age_years}` : '—'}</span>
+            <span style={{ fontSize: 12, color:'var(--t2)' }}>{idWords(r)}</span>
             <span style={{ fontFamily:'var(--font-mono)', fontSize: 12, color:'var(--t2)' }}>{maskIdNumber(r.id_document_number) || '—'}</span>
             <span style={{ textAlign:'right' }}>
-              {r.cancelled ? (
+              {(r.cancelled || (r.result && r.result !== 'passed')) ? (
                 <span style={{ fontSize: 10, fontWeight: 800, padding:'3px 8px', borderRadius: 6,
-                  background:'#fee2e2', color:'#991b1b' }}>CANCELLED</span>
+                  background:'#fee2e2', color:'#991b1b' }}>{RESULT_WORDS[r.result] || 'REFUSED'}</span>
+              ) : r.result === 'passed' ? (
+                <span style={{ fontSize: 10, fontWeight: 800, padding:'3px 8px', borderRadius: 6,
+                  background:'#dcfce7', color:'#14532d' }}>PASSED</span>
               ) : (
                 <span style={{ fontSize: 10, fontWeight: 800, padding:'3px 8px', borderRadius: 6,
                   background:'#dcfce7', color:'#14532d' }}>✓ LOGGED</span>
@@ -195,6 +206,14 @@ export default function Challenge21Report({ locationId }) {
       </div>
     </div>
   );
+}
+
+// 5.12.197: what a scanned or typed check says about the ID itself.
+const RESULT_WORDS = { under_age: 'UNDER AGE', expired: 'EXPIRED', unreadable: 'UNREADABLE' };
+function idWords(r) {
+  const how = r.method === 'scanned' ? 'Scanned' : r.method === 'typed' ? 'Typed' : (r.id_type || '');
+  const bits = [how, r.id_state, r.id_expiry ? `exp ${r.id_expiry}` : null].filter(Boolean);
+  return bits.join(' · ') || '—';
 }
 
 function csv(s) {

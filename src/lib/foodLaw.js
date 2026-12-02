@@ -112,6 +112,10 @@ export function allergenOptionsFor(country) {
 }
 
 // ── ID check (Challenge 21 / Challenge ID) ──────────────────────────────────
+/** 5.12.197: the legal age to buy alcohol at the venue: 21 in the US, 18 elsewhere. */
+export function legalDrinkingAge(country) {
+  return isUsVenue(country) ? 21 : 18;
+}
 const UK_ID_TYPES = [
   { id: 'passport',         label: 'Passport' },
   { id: 'driving_license',  label: 'Driving License' },

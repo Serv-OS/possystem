@@ -6799,6 +6799,9 @@ export const useStore = create((set, get) => ({
       if (!cfg) { await get().loadChallenge21Config(); cfg = get().challenge21Config; }
       if (!cfg?.enabled) return;
       if (!cfg.alcoholCategoryIds?.length) return;
+      // 5.12.197: every alcohol sale is checked by scanning the ID when it is added (AgeIdScanModal),
+      // so there is no counter to move and no prompt after the sale.
+      if (Number(cfg.triggerEvery) === 1) return;
       const items = record?.items || [];
       if (!items.length) return;
 
