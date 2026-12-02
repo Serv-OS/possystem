@@ -7,7 +7,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase, isMock, getLocationId } from '../../lib/supabase';
 import { readAllPagesResult } from '../../lib/pagedRead';
-import { maskIdNumber } from '../../lib/foodLaw';
+import { maskIdNumber, isUsVenue } from '../../lib/foodLaw';
+import { ymdText } from '../../lib/aamva';
 import { localeString, zoneOr } from '../../lib/venueDates';
 
 function isoDateInput(d) {
@@ -212,7 +213,7 @@ export default function Challenge21Report({ locationId }) {
 const RESULT_WORDS = { under_age: 'UNDER AGE', expired: 'EXPIRED', unreadable: 'UNREADABLE' };
 function idWords(r) {
   const how = r.method === 'scanned' ? 'Scanned' : r.method === 'typed' ? 'Typed' : (r.id_type || '');
-  const bits = [how, r.id_state, r.id_expiry ? `exp ${r.id_expiry}` : null].filter(Boolean);
+  const bits = [how, r.id_state, r.id_expiry ? `exp ${ymdText(r.id_expiry, isUsVenue())}` : null].filter(Boolean);
   return bits.join(' · ') || '—';
 }
 

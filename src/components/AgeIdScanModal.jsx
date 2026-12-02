@@ -15,7 +15,7 @@ import { Icon } from './ServOSIcons';
 import { parseAamva, looksLikeAamva, idVerdict } from '../lib/aamva';
 import { checkRow, withoutNewColumns } from '../lib/ageIdGate';
 import { legalDrinkingAge, isUsVenue } from '../lib/foodLaw';
-import { partsToYmd } from '../lib/aamva';
+import { partsToYmd, ymdText } from '../lib/aamva';
 import { venueToday } from '../lib/venueDates';
 
 async function saveCheck(row) {
@@ -142,7 +142,7 @@ export default function AgeIdScanModal({ open, itemName, opsLocationId, onPass, 
             <>
               <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--t1)' }}>{card?.firstName} {card?.lastName}</div>
               <div style={{ fontSize: 15, color: pass ? 'var(--green, #16a34a)' : 'var(--red)', fontWeight: 700 }} data-testid="age-id-verdict">{verdict?.words}</div>
-              <div style={{ fontSize: 13, color: 'var(--t3)' }}>Born {card?.dob}{card?.expiry ? ` · Expires ${card.expiry}` : ''}{card?.state ? ` · ${card.state}` : ''}</div>
+              <div style={{ fontSize: 13, color: 'var(--t3)' }}>Born {ymdText(card?.dob, isUsVenue())}{card?.expiry ? ` · Expires ${ymdText(card.expiry, isUsVenue())}` : ''}{card?.state ? ` · ${card.state}` : ''}</div>
               {saving && <div style={{ fontSize: 12, color: 'var(--t3)' }}>Saving to the report…</div>}
               {error && <div style={{ color: 'var(--red)', fontSize: 13, fontWeight: 600 }}>{error}</div>}
               <div style={{ display: 'flex', gap: 10 }}>
