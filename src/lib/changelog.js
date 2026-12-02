@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.190',
+    date: '2 Dec 2026',
+    items: [
+      'Multi site menu, Changed at the sites: a size is named with its product ("Mont Blanc (Big Boy)"), and a size taken off its product at a site says so in words.',
+    ],
+  },
+  {
     v: '5.12.189',
     date: '2 Dec 2026',
     items: [

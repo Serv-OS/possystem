@@ -630,3 +630,11 @@ test('5.12.189: a "New item" receipt or kitchen name gives way to the real name'
   assert.equal(realName(null, { name: 'Vanilla Syrup' }), 'Vanilla Syrup');
   assert.equal(realName('New item', { name: 'New item' }), 'New item');
 });
+
+import { driftNamesOf, driftWords } from './msmDriftView.js';
+test('5.12.190: changed at the site lines name a size with its product, and say what a removed size link means', () => {
+  const names = driftNamesOf({ products: [{ id: 'm', name: 'Mont Blanc' }, { id: 'b', name: 'Big Boy', parent_product_id: 'm' }], groups: [] });
+  assert.equal(driftWords({ productId: 'b', column: 'parent_id', venue: null, group: 'm-1' }, 'Coffee Boy Leeds', names),
+    'Mont Blanc (Big Boy): no longer a size of its product at Coffee Boy Leeds (Multi site menu still has it as one)');
+  assert.equal(driftWords({ productId: 'b', column: 'archived', venue: true, group: false }, 'Leeds', names), 'Mont Blanc (Big Boy) is turned off at Leeds (Multi site menu has it on)');
+});

@@ -34,7 +34,7 @@
 //     Publish now; when to start and the counter tills under "More options".
 //   * Health lines say the fix and carry it: [Open product], [Turn the option off there too].
 
-import { publishDrift, overwriteCounts, putBackChanges, keepChanges, bringInOption } from '../../../lib/msm/msmDriftView';
+import { publishDrift, overwriteCounts, putBackChanges, keepChanges, bringInOption, driftNamesOf } from '../../../lib/msm/msmDriftView';
 import { tradingWords, optionOffFix, healthProduct, hubriseReminder } from '../../../lib/msm/msmPublishHelp';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -129,12 +129,7 @@ export default function MsmPublish({ api, menu, live, eff, sites, sets, working,
     if (wid) saveSettled(wid, n);
     setSettledState({ id: wid, set: n });
   }, [settled, wid]);
-  const driftNames = useMemo(() => {
-    const n = {};
-    for (const p of [...(live?.products || []), ...(after?.products || [])]) n[p.id] = p.menu_name || p.name;
-    for (const g of [...(live?.groups || []), ...(after?.groups || [])]) n[g.id] = g.name;
-    return n;
-  }, [live, after]);
+  const driftNames = useMemo(() => driftNamesOf(live, after), [live, after]);
   const drift = useMemo(() => {
     if (!preview || !live || !after || !venues.map) return [];
     try { return publishDrift(live, after, preview, venues.map, { siteNames, names: driftNames, settled }); } catch { return []; }
