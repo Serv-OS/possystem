@@ -517,7 +517,7 @@ test('review: takeaway VAT reaches a variant that carries its own generated tax 
   va.taxProfileLines.push({ id: 'pl-2', profile_id: 'pf-real', location_id: A, name: 'Hot', line_type: 'rate', rate: 20, mode: 'exclusive', compound: false, taxable: false, tax_basis: 'post_discount', order_types: ['dine-in'], active: true });
   va.items.find((i) => i.id === 'm-latte-l').tax_profile_id = 'pf-real';
   const p2 = plan(central, ch, A, va);
-  assert.ok(p2.problems.some((x) => x.code === 'real_tax_profile' && /variant "Large latte"/.test(x.words)), JSON.stringify(p2.problems));
+  assert.ok(p2.problems.some((x) => x.code === 'real_tax_profile' && /variant "Latte \(Large latte\)"/.test(x.words)), JSON.stringify(p2.problems));
 });
 
 test('review: Keep or Put back on one order type price writes only that key, never a separate drift on another', () => {

@@ -16,7 +16,7 @@
 //                                     (a create is undone by turning the product off, never a
 //                                     delete), with "changed since" warnings
 
-import { STAGE_FIELDS, SITE_TARGETS, has, sameValue, checkChange, money2, newOptionId, channelFallback, pctText, NO_PRICE, keptWithoutNoPrice, categoryUpdateWords } from './msmModel.js';
+import { STAGE_FIELDS, SITE_TARGETS, has, sameValue, checkChange, money2, newOptionId, channelFallback, pctText, NO_PRICE, keptWithoutNoPrice, categoryUpdateWords, fullProductName } from './msmModel.js';
 import { planSite, touchedFromChanges, countsWords, lineWords, groupOptionRows } from './msmPlan.js';
 import { checkSite, checkCentral } from './msmHealth.js';
 import { touchEverything } from './msmImport.js';
@@ -205,7 +205,8 @@ export function venueNamesOf(raw) {
 
 function namesOf(central) {
   const n = {};
-  for (const p of listOf(central?.products)) n[p.id] = p.menu_name || p.name;
+  const byId = new Map(listOf(central?.products).filter(Boolean).map((p) => [p.id, p]));
+  for (const p of listOf(central?.products)) n[p.id] = fullProductName(p, byId);   // 5.12.189
   for (const c of listOf(central?.categories)) n[c.id] = c.label;
   for (const ps of listOf(central?.productSites)) n[ps.venue_item_id] = n[ps.product_id];
   for (const g of listOf(central?.groups)) n[g.id] = g.name;

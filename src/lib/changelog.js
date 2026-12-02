@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    v: '5.12.189',
+    date: '2 Dec 2026',
+    items: [
+      'Multi site menu: every check and preview line names a size with its product, like "Cinnamon Roll Latte (XL Boy)", never just "XL Boy".',
+      'Multi site menu: a new product priced by its sizes, or a spare size switched off at every site, is no longer flagged as "would be free (0.00)".',
+    ],
+  },
+  {
     v: '5.12.188',
     date: '2 Dec 2026',
     items: [

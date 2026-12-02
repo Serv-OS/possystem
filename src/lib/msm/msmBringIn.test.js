@@ -594,3 +594,30 @@ test('5.12.188: a variant of an option only sub item needs no category', () => {
   ] };
   assert.deepEqual(productsWithNoCategory(central), []);
 });
+
+import { fullProductName } from '../../../supabase/functions/_shared/msmModel.js';
+import { checkCentral } from '../../../supabase/functions/_shared/msmHealth.js';
+test('5.12.189: a variant is named with its product in the checks', () => {
+  const products = [{ id: 'l', name: 'Cinnamon Roll Latte', category_id: 'c' }, { id: 'x', name: 'XL Boy', parent_product_id: 'l', category_id: null }];
+  const byId = new Map(products.map((p) => [p.id, p]));
+  assert.equal(fullProductName(products[1], byId), 'Cinnamon Roll Latte (XL Boy)');
+  assert.equal(fullProductName(products[0], byId), 'Cinnamon Roll Latte');
+  const r = checkCentral({ products, productSites: [], categories: [] }, { products: new Map([['x', { op: 'create', fields: new Set() }]]) });
+  assert.equal(r.warnings[0].words, '"Cinnamon Roll Latte (XL Boy)" is not on sale at any site.');
+});
+
+import { riskChecks } from './msmRisk.js';
+test('5.12.189: a new product priced by its variants, or a spare variant off everywhere, is not "free"', () => {
+  const changes = [
+    { target: 'product', op: 'create', entity_id: 'l', location_id: null, after: { name: 'Cinnamon Roll Latte', default_price: 0, type: 'simple' } },
+    { target: 'product', op: 'create', entity_id: 'b', location_id: null, after: { name: 'Big Boy', default_price: 4.2, parent_product_id: 'l', type: 'simple', sold_alone: true } },
+    { target: 'product', op: 'create', entity_id: 'x', location_id: null, after: { name: 'XL Boy', default_price: 0, parent_product_id: 'l', type: 'simple', sold_alone: true } },
+    { target: 'product_site', op: 'create', entity_id: 'l', location_id: 'A', after: { active: true } },
+    { target: 'product_site', op: 'create', entity_id: 'b', location_id: 'A', after: { active: true } },
+    { target: 'product_site', op: 'create', entity_id: 'x', location_id: 'A', after: { active: false } },
+    { target: 'product', op: 'create', entity_id: 'w', location_id: null, after: { name: 'Water', default_price: 0, type: 'simple' } },
+    { target: 'product_site', op: 'create', entity_id: 'w', location_id: 'A', after: { active: true } },
+  ];
+  const r = riskChecks(changes, { products: [], productSites: [] }).filter((x) => x.code === 'zero_price');
+  assert.deepEqual(r.map((x) => x.words), ['Water would be free (0.00).']);
+});
