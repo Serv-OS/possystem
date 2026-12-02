@@ -26,6 +26,8 @@ import { fetchSiteStockContext } from '../../../lib/stock/siteContext';
 import { queuedNote } from '../../../lib/stock/itemPageRules';
 import { siteRowModel, pctWords, tickWords, untickWords, notYetWords, HOW_CHOICES, HOW_WORDS, costWords } from '../../../lib/stock/recipeRules';
 import { sellableMenuItems, suggestTillProduct } from '../../../lib/stock/recipeMatch';
+import { headOfficeGpTarget } from '../../../lib/hq/targets';
+import { useHeadOfficeTargets } from './useHeadOfficeTargets';
 import { Btn, Pill, Modal, Notice, TableWrap, Th, SavedTick, useConfirm, ui } from '../stock/stockUi';
 
 const tdStyle = { padding: '9px 10px', borderBottom: '1px solid var(--bdr)', fontSize: 13, verticalAlign: 'top' };
@@ -33,6 +35,7 @@ const num = { fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', textAlig
 const grey = { color: 'var(--t4)' };
 const selectStyle = { ...ui.input, width: 'auto', maxWidth: 240, padding: '5px 8px', fontSize: 12.5 };
 const STRIP = 'How a recipe reaches a site: tick it here, or add the product to that site in the Multi site menu and its recipe ticks there by itself. Ticking a site also ticks every ingredient it needs there.';
+const HO_HINT = 'From Head office, Targets (COGS %). Set Target GP on the Details tab to give this recipe its own.';
 const NOTE = 'Sale price here comes from the menu (read only). Where GP is under target, Price for target GP shows what the price would need to be.';
 
 export default function RecipeSitesTab({ detail, editable = false, reload, focusSiteId = null }) {
@@ -41,6 +44,7 @@ export default function RecipeSitesTab({ detail, editable = false, reload, focus
   const recipe = useMemo(() => detail?.recipe || {}, [detail]);
   const madeRecipe = (recipe.kind || 'dish') !== 'dish';
   const sites = useMemo(() => [...(sc.sites || []), ...(sc.showClosed ? (sc.closedSites || []) : [])], [sc.sites, sc.closedSites, sc.showClosed]);
+  const hoRows = useHeadOfficeTargets(sc.orgId);
   const [costs, setCosts] = useState({ key: null, map: null, error: null });
   const [menus, setMenus] = useState({});   // siteId -> 'loading' | [{ id, name, price }]
   const [busy, setBusy] = useState(null);
@@ -82,8 +86,9 @@ export default function RecipeSitesTab({ detail, editable = false, reload, focus
   const costMap = costs.key === costKey ? costs.map : null;
   const models = useMemo(() => {
     const map = costs.key === costKey ? costs.map : null;
-    return sites.map((s) => siteRowModel(s, detail, map));
-  }, [sites, detail, costs, costKey]);
+    // 5.12.204: a recipe with no Target GP of its own is judged against the Head office target at each site
+    return sites.map((s) => siteRowModel(s, detail, map, hoRows ? headOfficeGpTarget(hoRows, s.id) : null));
+  }, [sites, detail, costs, costKey, hoRows]);
 
   const loadMenu = useCallback(async (siteId) => {
     if (!siteId || menus[siteId]) return;
@@ -223,7 +228,10 @@ export default function RecipeSitesTab({ detail, editable = false, reload, focus
                     {m.under && <Pill tone="warn" style={{ marginLeft: 6 }}>Under</Pill>}
                     {m.under && m.priceForTarget != null && <div style={{ fontSize: 11, color: 'var(--t3)', whiteSpace: 'normal' }}>Price for target GP: {money(m.priceForTarget, m.currency)}</div>}
                   </td>
-                  <td style={{ ...tdStyle, ...num }}>{m.target != null ? pctWords(m.target) : <span style={grey}>None</span>}</td>
+                  <td style={{ ...tdStyle, ...num }}>
+                    {m.target != null ? pctWords(m.target) : <span style={grey}>None</span>}
+                    {m.targetFromHeadOffice && <div style={{ fontSize: 11, ...grey }} title={HO_HINT}>Head office</div>}
+                  </td>
                   <td style={{ ...tdStyle, ...num }}>{m.sold7d != null ? Number(m.sold7d).toLocaleString('en-GB') : <span style={grey}>0</span>}</td>
                   {madeRecipe && (
                     <td style={tdStyle}>

@@ -388,3 +388,41 @@ test('sizesPlan, sizesMadeWords, swapSpec, lineWords', () => {
   assert.equal(lineWords({ qty: 0.3333333, unit: 'l', name: 'Oat milk' }), '0.333 l Oat milk');
   assert.equal(lineWords(null), '');
 });
+
+// 5.12.204 (Peter, 2 Dec 2026: "in the multi site its there but in recipes still says no target"): a
+// recipe with no Target GP of its own shows, and is judged by, the Head office target.
+test('the Head office target stands in on the Recipes screens when a recipe has no Target GP', async () => {
+  const { targetOfRow, belowTargetWith } = await import('./recipeRules.js');
+  const { headOfficeGpTarget } = await import('../hq/targets.js');
+  const fsm = await import('node:fs');
+  assert.equal(headOfficeGpTarget([], null), 70, 'nothing set: COGS 30% is 70% GP');
+  assert.equal(headOfficeGpTarget([{ metric: 'cogs_pct', location_id: null, green_to: 28, amber_to: 32 }], SITE_A), 72, 'the company band');
+  assert.equal(headOfficeGpTarget([{ metric: 'cogs_pct', location_id: null, green_to: 28, amber_to: 32 }, { metric: 'cogs_pct', location_id: SITE_A, green_to: 35, amber_to: 38 }], SITE_A), 65, 'the site override');
+
+  assert.deepEqual(targetOfRow({ gp_target_pct: 80 }, 70), { pct: 80, fromHeadOffice: false }, 'its own target wins');
+  assert.deepEqual(targetOfRow({ gp_target_pct: null }, 70), { pct: 70, fromHeadOffice: true });
+  assert.deepEqual(targetOfRow({ gp_target_pct: null }, null), { pct: null, fromHeadOffice: false }, 'no Head office target read: still none');
+  assert.equal(belowTargetWith({ gp_target_pct: null, below_target: false }, 65, 70), true, 'under the Head office target');
+  assert.equal(belowTargetWith({ gp_target_pct: null }, 84.8, 70), false);
+  assert.equal(belowTargetWith({ gp_target_pct: 80, below_target: true }, 90, 70), true, 'its own target: the row\'s own rule, as before');
+  assert.equal(belowTargetWith({ gp_target_pct: null }, 65, null), false);
+
+  // the Sites tab row: no own target, so the Head office one, and the price for target has the site's VAT on
+  const d = detail();
+  d.recipe.gp_target_pct = null;
+  const costs = new Map([[SITE_A, { total: 1.2, per_yield: 1.2, missing: [] }]]);
+  const m = siteRowModel(SITES[0], d, costs, 70);
+  assert.equal(m.target, 70);
+  assert.equal(m.targetFromHeadOffice, true);
+  assert.equal(m.under, true);
+  assert.equal(m.priceForTarget, 4.8, '1.20 / 0.30 = 4.00 net, with the 3.20 over 2.6667 VAT on');
+  assert.equal(siteRowModel(SITES[0], d, costs).target, null, 'none given: None, as before');
+  assert.equal(siteRowModel(SITES[0], detail(), costs, 70).targetFromHeadOffice, false, 'a recipe with its own target keeps it');
+
+  const read = (f) => fsm.readFileSync(new URL(`../../backoffice/sections/produce/${f}`, import.meta.url), 'utf8');
+  assert.match(read('RecipeList.jsx'), /const hoTarget = hoRows \? headOfficeGpTarget\(hoRows, oneId\) : null;/);
+  assert.match(read('RecipeList.jsx'), /<Td right num>\{targetCell\(row\)\}<\/Td>/);
+  assert.match(read('RecipeSitesTab.jsx'), /siteRowModel\(s, detail, map, hoRows \? headOfficeGpTarget\(hoRows, s\.id\) : null\)/);
+  assert.match(read('RecipeDetailsTab.jsx'), /Leave empty to use the Head office target/);
+  assert.match(read('useHeadOfficeTargets.js'), /fetchTargets\(orgId\)/);
+});
