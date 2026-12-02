@@ -61,6 +61,9 @@ node --test src/lib/stock/stockImportPosItemLinkMigration.test.js    # the CI te
 # The Multi site menu recipe scan on an empty minute (20261231a, 20261231b optional, release 5.12.202), same database
 zsh supabase/tests/stock_native/msm_recipe_scan_proof.sh <dir> <port>  # 37 checks: the fault, paste, an empty minute, a publish, an old failed row, 20261231b, rollback
 node --test src/lib/stock/msmRecipeScanEmptyMigration.test.js        # the CI text test of 20261231a, its rollback and 20261231b
+# Stock import: a recipe's How, its Menu product, a price of 0, and the made item's name (20270101a, release 5.12.206), same database
+zsh supabase/tests/stock_native/recipe_how_proof.sh <dir> <port>      # 41 checks: a free item before, paste, check screen, Made here, Made to order, no How, costs, Menu product, again, a refusal, rollback
+node --test src/lib/stock/stockImportRecipeHowMigration.test.js      # the CI text test of 20270101a and its rollback
 ```
 
 Exit code 0 only when every check holds. Needs `/opt/homebrew/bin` (initdb, pg_ctl, postgres, psql,
