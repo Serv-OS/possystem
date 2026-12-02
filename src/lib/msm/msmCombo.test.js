@@ -117,7 +117,7 @@ test('Bring in brings a Combo WITH its steps, and the product its steps need tha
   assert.equal(r.words[0], 'Coffee and a treat comes into the Multi site menu as a product on at Site B only.');
   assert.ok(r.words.includes('Brownie comes into the Multi site menu as a product on at Site B only.'), r.words.join(' | '));
   assert.ok(r.words.includes('Its steps come with it: Pick a coffee (2 products), Add a treat? (2 products).'), r.words.join(' | '));
-  assert.ok(r.words.includes('Nothing changes at Site B: the tills keep selling it exactly as they do now.'));
+  assert.ok(r.words.includes('Nothing changes at Site B: the POS keeps selling it exactly as it does now.'));
 });
 
 test('a step that lists a product switched off at the site: the Multi site menu leaves it out, the site keeps its own steps', () => {

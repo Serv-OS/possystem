@@ -123,7 +123,7 @@ export function versionSummary(version, siteNames = {}, nowMs = Date.now()) {
     detail = firstDue != null ? `Starts ${whenText(firstDue, 'Europe/London')} at ${plural(total, 'site')}` : `At ${plural(total, 'site')}`;
     if (willFail.length) detail += `. ${willFail[0].name} will fail unless it is fixed: ${willFail[0].words.replace(/\.$/, '')}.`;
   } else if (st === 'running') { tone = 'blue'; head = 'Running'; detail = `Done at ${done} of ${plural(total, 'site')} so far`; }
-  else if (st === 'done') { tone = 'good'; head = 'Done'; detail = total ? `On the tills at ${total === 1 ? name(sites[0].location_id) : `all ${total} sites`}` : 'Done'; }
+  else if (st === 'done') { tone = 'good'; head = 'Done'; detail = total ? `On the POS at ${total === 1 ? name(sites[0].location_id) : `all ${total} sites`}` : 'Done'; }
   else if (st === 'partly_done') { tone = 'warn'; head = `Done at ${done} of ${total}`; detail = failed.map((f) => `${f.name} failed: ${f.error.replace(/\.$/, '')}.`).join(' '); }
   else if (st === 'failed') { tone = 'bad'; head = 'Failed'; detail = failed.map((f) => `${f.name}: ${f.error.replace(/\.$/, '')}.`).join(' ') || 'Nothing changed.'; }
   else { head = st ? String(st) : ''; }

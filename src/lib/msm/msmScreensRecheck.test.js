@@ -232,7 +232,7 @@ test('recheck 5: one counting rule: products, option groups, categories and site
   assert.equal(rows.length, 5);
   assert.equal(draftCount(rows, eff).words, '1 product changed');
   const bar = statusBar({ working: { status: 'draft', title: 'x' }, rows, central: eff });
-  assert.equal(bar.words, '1 product changed, not on the tills yet.');
+  assert.equal(bar.words, '1 product changed, not on the POS yet.');
   assert.equal(bar.count, 1);
   // The publish tab: the same words, with the sites it reaches; the site tab counts the same way
   // (the groups Pie brings to A are part of Pie).

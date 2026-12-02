@@ -400,7 +400,7 @@ export function applyPriceChange(central, opts = {}) {
   const touchedSites = new Set([...runs.flatMap((r) => [...r.touchedSites]), ...opt.touchedSites]);
   const offSites = new Set(runs.flatMap((r) => [...r.offSites]));
   const sum = (k) => runs.reduce((n, r) => n + r[k], 0);
-  // The headline counts what reaches the tills: site prices on sale, never the group price row.
+  // The headline counts what reaches the POS: site prices on sale, never the group price row.
   const prices = rows.filter((r) => r.locationId && r.changed && !r.off).length;
   return {
     rows, changes: [...merged.values()],

@@ -187,7 +187,7 @@ export function setEveryPrice(ctx, groupId, price) {
 
 /**
  * "Add option > New sub item": the sub item product and its option in one step.
- *   soldAlone  also a normal product on the till (then it goes on sale at every site, at its own
+ *   soldAlone  also a normal product on the POS (then it goes on sale at every site, at its own
  *              price, in `categoryId`); otherwise only ever an option (publish adds it where needed)
  */
 export function newSubItemOption(ctx, { productId, optionId, groupId, name, price = 0, productPrice = null, soldAlone = false, categoryId = null, tax = null }) {

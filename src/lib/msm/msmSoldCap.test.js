@@ -2,7 +2,7 @@
 //
 // msm_sold_recently returns a table, so PostgREST's max rows (1,000 on both projects) cuts it with
 // no error (reference_postgrest_max_rows_cap). a seven site company had 1,259 sold site and product pairs in
-// 7 days, so 259 pairs read as "not sold" and their "sold N times and will come off the till" tick
+// 7 days, so 259 pairs read as "not sold" and their "sold N times and will come off the POS" tick
 // vanished. soldRecently now pages the function in a fixed order; a failed page is "could not check
 // sales", never an empty list. Ids here are made up; only the counts match the live sizes.
 import { test } from 'node:test';
@@ -65,7 +65,7 @@ function centralFor(rows) {
   return { products, productSites, sites, groups: [], options: [] };
 }
 
-test('turning off every product that sold keeps every "will come off the till" tick (1,259, not 1,000)', async () => {
+test('turning off every product that sold keeps every "will come off the POS" tick (1,259, not 1,000)', async () => {
   const rows = soldRows();
   const central = centralFor(rows);
   const changes = central.productSites.map((ps) => ({ target: 'product_site', entity_id: ps.product_id, location_id: ps.location_id, op: 'update', after: { active: false }, before: { active: true } }));
@@ -73,7 +73,7 @@ test('turning off every product that sold keeps every "will come off the till" t
   const sold = salesMap(await api.soldRecently('m', 7));
   const risks = riskChecks(changes, central, sold, null, {}).filter((x) => x.code === 'removes_seller');
   assert.equal(risks.length, 1259, `${risks.length} warnings`);
-  assert.ok(risks.every((x) => /sold \d+ times? at .* in the last 7 days and will come off the till/.test(x.words)));
+  assert.ok(risks.every((x) => /sold \d+ times? at .* in the last 7 days and will come off the POS/.test(x.words)));
   // The pair that sorts last is past row 1,000 of any order the database picks.
   const last = [...rows].sort((a, b) => (keyOf(a) < keyOf(b) ? -1 : 1)).at(-1);
   const pid = central.productSites.find((ps) => ps.venue_item_id === last.venue_item_id).product_id;

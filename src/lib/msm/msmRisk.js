@@ -212,8 +212,8 @@ export function riskChecks(changes, central, sold = null, trading = null, opts =
     if (ch.target === 'product' && (ch.op === 'remove' || a.archived === true)) for (const s of listOf(C.sites)) offAt.push(s.location_id);
     for (const loc of offAt) {
       const n = soldAt(loc, ch.entity_id);
-      if (n === null && sold === null) add('removes_seller', `${ch.entity_id}|${loc}`, `${pName(ch.entity_id)} comes off the till at ${siteName(loc)}. We could not check sales, so please check.`);
-      else if (n > 0) add('removes_seller', `${ch.entity_id}|${loc}`, `${pName(ch.entity_id)} sold ${n} time${n === 1 ? '' : 's'} at ${siteName(loc)} in the last 7 days and will come off the till.`);
+      if (n === null && sold === null) add('removes_seller', `${ch.entity_id}|${loc}`, `${pName(ch.entity_id)} comes off the POS at ${siteName(loc)}. We could not check sales, so please check.`);
+      else if (n > 0) add('removes_seller', `${ch.entity_id}|${loc}`, `${pName(ch.entity_id)} sold ${n} time${n === 1 ? '' : 's'} at ${siteName(loc)} in the last 7 days and will come off the POS.`);
     }
     // An option group made required.
     if (ch.target === 'modifier_group' && 'min' in a && Number(a.min) > 0 && !(Number(b.min ?? group.get(ch.entity_id)?.min ?? 0) > 0)) {
@@ -225,10 +225,10 @@ export function riskChecks(changes, central, sold = null, trading = null, opts =
   // Publish now while sites are trading.
   if (opts.publishNow) {
     const reach = new Set(listOf(opts.sitesReached));
-    if (trading === null) add('trading', 'unknown', 'We could not check which sites are trading. Tills change between sales. Schedule it for tonight instead if any site is busy.', { action: 'schedule_tonight' });
+    if (trading === null) add('trading', 'unknown', 'We could not check which sites are trading. The POS changes between sales. Schedule it for tonight instead if any site is busy.', { action: 'schedule_tonight' });
     else {
       const busy = listOf(trading).filter((t) => t.trading && (!reach.size || reach.has(t.location_id))).map((t) => siteName(t.location_id));
-      if (busy.length) add('trading', 'now', `${busy.length > 2 ? `${busy.slice(0, 2).join(', ')} and ${busy.length - 2} more` : busy.join(' and ')} ${busy.length === 1 ? 'is' : 'are'} trading now. Tills change between sales.`, { action: 'schedule_tonight' });
+      if (busy.length) add('trading', 'now', `${busy.length > 2 ? `${busy.slice(0, 2).join(', ')} and ${busy.length - 2} more` : busy.join(' and ')} ${busy.length === 1 ? 'is' : 'are'} trading now. The POS changes between sales.`, { action: 'schedule_tonight' });
     }
   }
   // Changes made at a site that this publish overwrites.
