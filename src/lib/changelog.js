@@ -7,6 +7,13 @@ export const CHANGELOG = [
     ],
   },
   {
+    v: '5.12.194',
+    date: '2 Dec 2026',
+    items: [
+      'Multi site menu: every screen, check and message says POS, never till (for example "On the POS by").',
+    ],
+  },
+  {
     v: '5.12.193',
     date: '2 Dec 2026',
     items: [

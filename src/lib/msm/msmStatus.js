@@ -3,7 +3,7 @@
 // MULTI SITE MENU, ROUND 2 (17 Oct 2026, v5.11.75): the status bar under the tabs, the first run
 // guide and the draft names. Pure, tested (msmStatus.test.js). Peter, after round 1: "it is rather
 // confusing in places". The first thing a manager needs to know is whether what they see is LIVE
-// on the tills, a DRAFT that is not, or a scheduled push they are only looking at (design 2, item 1).
+// on the POS, a DRAFT that is not, or a scheduled push they are only looking at (design 2, item 1).
 
 import { isOptionOnlyItem } from '../menuRules.js';
 
@@ -56,14 +56,14 @@ export function statusBar({ working = null, rows = [], when = null, draft = null
     // A draft waiting while the live menu shows: say so, and offer the way back to it (one draft at
     // a time, design 2 item 3; round 2 review).
     if (draft) return { state: 'live', tone: 'good', title: 'Live menu', words: `This is your live menu. Your draft "${draft.title}" is waiting; your next change goes into it.`, draftId: draft.id };
-    return { state: 'live', tone: 'good', title: 'Live menu', words: 'This is your live menu. Changes go into a draft first; nothing reaches the tills until you publish.' };
+    return { state: 'live', tone: 'good', title: 'Live menu', words: 'This is your live menu. Changes go into a draft first; nothing reaches the POS until you publish.' };
   }
   if (working.status === 'draft') {
     // The one counting rule (draftCount): "3 products changed", never the rows the database holds.
     const c = draftCount(rows, central);
     return {
       state: 'draft', tone: 'warn', title: `Draft "${working.title}"`,
-      words: c.total ? `${c.words}, not on the tills yet.` : 'Empty so far. Your changes collect here until you publish.',
+      words: c.total ? `${c.words}, not on the POS yet.` : 'Empty so far. Your changes collect here until you publish.',
       count: c.total,
     };
   }
@@ -251,9 +251,9 @@ export function whyReadOnly({ canEdit, working }) {
 /** The first run guide, four steps (design 6.7). */
 export const GUIDE_STEPS = Object.freeze([
   { n: 1, title: 'Change things here', words: 'Prices, products and option groups, for every site at once or one site at a time.' },
-  { n: 2, title: 'They collect in a draft', words: 'The tills do not change. You can take any change back.' },
+  { n: 2, title: 'They collect in a draft', words: 'The POS does not change. You can take any change back.' },
   { n: 3, title: 'Review and publish', words: 'Shows exactly what changes at each site, and checks for problems first.' },
-  { n: 4, title: 'Publish now, or schedule it', words: 'Pick a date and time. The tills update by themselves; nobody needs to be there.' },
+  { n: 4, title: 'Publish now, or schedule it', words: 'Pick a date and time. The POS updates by itself; nobody needs to be there.' },
 ]);
 
 const GUIDE_KEY = (menuId) => `msm-guide-closed:${menuId || 'any'}`;

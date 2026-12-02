@@ -16,7 +16,7 @@
 //     drive-thru, collection) and every explicit null stays exactly as it is (review blocker 2).
 //   * A size inherits its product's overrides. A size that already has overrides of its own gets
 //     the full set, never a part (sizes do not merge with their product on any engine).
-//   * The tax profile trap: an item's tax_profile_id wins over its order type VAT on the till,
+//   * The tax profile trap: an item's tax_profile_id wins over its order type VAT on the POS,
 //     kiosk, online and QR. Publish clears it ONLY when it is still a generated copy of the item's
 //     own rate (isMirrorProfile, the same conditions as src/lib/taxCompute.js isLegacyMirror and
 //     public.msm__is_legacy_mirror; the three are pinned to one fixture list), and can put that same

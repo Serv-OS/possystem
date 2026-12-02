@@ -346,7 +346,7 @@ export function bringInChanges(central, locationId, raw, venueItemId, opts = {})
     const said = list.length === 1 ? list[0] : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
     words.push(`${siteName} keeps ${said}, so nothing changes there until someone changes it in the Multi site menu.`);
   } else {
-    words.push(`Nothing changes at ${siteName}: the tills keep selling it exactly as they do now.`);
+    words.push(`Nothing changes at ${siteName}: the POS keeps selling it exactly as it does now.`);
   }
   return { ok: true, changes: orderForGuard(changes), words, problems: [], productId: mainId };
 }
@@ -939,7 +939,7 @@ export function bringInGroupChanges(central, locationId, raw, venueGroupId, opts
     if (newOpts.length) words.push(`${newOpts.join(', ')} ${newOpts.length === 1 ? 'is' : 'are'} new in the Multi site menu: on at ${siteName}, off at the other sites.`);
     if (offHere) words.push(`${offHere} of ${link.name}'s options ${offHere === 1 ? 'is' : 'are'} not offered at ${siteName} and ${offHere === 1 ? 'stays' : 'stay'} off there.`);
   }
-  words.push(`Nothing changes at ${siteName}: the tills keep asking it exactly as they do now.`);
+  words.push(`Nothing changes at ${siteName}: the POS keeps asking it exactly as it does now.`);
   if (!link) words.push('Put it on products from Option groups (Add to products), then publish.');
   return { ok: true, changes: orderForGuard(changes), words, problems: [], groupId: gid };
 }
@@ -1032,7 +1032,7 @@ export function repairSubItemsChanges(central, locationId, raw, opts = {}) {
   }
   const groups = new Set(list.filter((u) => changes.some((c) => c.target === 'modifier_option' && c.entity_id === u.optionId)).map((u) => u.groupId));
   words.unshift(`${count} option${count === 1 ? '' : 's'} in ${groups.size} group${groups.size === 1 ? '' : 's'} at ${siteName} now ${count === 1 ? 'points' : 'point'} at ${count === 1 ? 'a sub item' : 'sub items'} the Multi site menu manages.`);
-  words.push(`Nothing changes at ${siteName}: the tills keep selling them exactly as they do now.`);
+  words.push(`Nothing changes at ${siteName}: the POS keeps selling them exactly as it does now.`);
   if (elsewhere.size) words.push(`${elsewhere.size} other site${elsewhere.size === 1 ? ' has' : 's have'} ${count === 1 ? 'this option' : 'these options'} on without the sub item${count === 1 ? '' : 's'}: the next publish puts ${count === 1 ? 'it' : 'them'} there, hidden from the menus.`);
   return { ok: true, changes: orderForGuard(changes), words, problems, count };
 }

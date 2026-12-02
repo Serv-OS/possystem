@@ -127,7 +127,7 @@ export default function MsmChangePrices({ api, menu, live, eff, ix, sites, stage
   }, [rows, showUnchanged]);
 
   const changes = useMemo(() => (result ? withoutUnticked(result.changes, offProducts, offSites) : []), [result, offProducts, offSites]);
-  // What reaches the tills: site prices on sale (never the group price row, never a site where it is off).
+  // What reaches the POS: site prices on sale (never the group price row, never a site where it is off).
   const keyOf = (r) => r.productId || r.optionId;
   const kept = rows.filter((r) => !offProducts.has(keyOf(r)) && !(r.locationId && offSites.has(`${keyOf(r)}|${r.locationId}`)));
   const counted = kept.filter((r) => r.changed && r.locationId && !r.off);
@@ -172,7 +172,7 @@ export default function MsmChangePrices({ api, menu, live, eff, ix, sites, stage
   const apply = async () => {
     if (!changes.length || !ready) return;
     setSaving(true);
-    const r = await stage(staging, { done: `Change prices: ${priceChangeWords(summary)}. They are in the draft; publish to send them to the tills.` });
+    const r = await stage(staging, { done: `Change prices: ${priceChangeWords(summary)}. They are in the draft; publish to send them to the POS.` });
     setSaving(false);
     if (r?.ok) onClose();
   };
@@ -193,7 +193,7 @@ export default function MsmChangePrices({ api, menu, live, eff, ix, sites, stage
 
   return (
     <Modal title="Change prices" width={980} onClose={onClose} dirty={value !== ""} dirtyWords="The change you typed is not in the draft yet."
-      sub="Pick what, by how much and where. You see every price before and after. Nothing reaches a till until you publish."
+      sub="Pick what, by how much and where. You see every price before and after. Nothing reaches the POS until you publish."
       footer={(
         <>
           <div style={{ flex: 1, fontSize: 13.5, fontWeight: 700 }} data-testid="msm-price-summary">
@@ -399,7 +399,7 @@ export default function MsmChangePrices({ api, menu, live, eff, ix, sites, stage
                   {r.noPrice && r.skipped && <Pill tone="warn" title="Set a price for it at this site first, or use Set to">No price at this site: skipped</Pill>}
                   {r.noPrice && !r.skipped && <Pill tone="blue">had no price here: gets this price</Pill>}
                   {r.clamped && <Pill tone="bad">stopped at 0.00</Pill>}
-                  {!channel && r.locationId && r.pinned?.length > 0 && <Pill tone="warn" title="The till charges this order type price first; it stays as it is">{r.pinned.map((c) => CHANNEL_LABELS[c] || 'Order type').join(', ')} has its own price: stays</Pill>}
+                  {!channel && r.locationId && r.pinned?.length > 0 && <Pill tone="warn" title="The POS charges this order type price first; it stays as it is">{r.pinned.map((c) => CHANNEL_LABELS[c] || 'Order type').join(', ')} has its own price: stays</Pill>}
                 </label>
                 <div style={{ ...cellR, color: 'var(--t3)' }}>{r.noPrice ? 'No price' : money(r.before)}</div>
                 <div style={{ ...cellR, fontWeight: 750 }}>{r.noPrice && r.skipped ? 'No price' : money(r.after)}</div>

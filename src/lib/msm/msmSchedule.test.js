@@ -30,7 +30,7 @@ test('a time in the gap or twice over is read as Postgres reads it', () => {
 test('on the POS by X: the run starts the lead before it', () => {
   assert.equal(iso(dueAt('2026-10-20T06:00', 'Europe/London', 5)), '2026-10-20T04:55');
   assert.equal(iso(dueAt('2026-10-20T06:00', 'Europe/London', 0)), '2026-10-20T05:00');
-  assert.equal(startsWords('2026-10-20T06:00', 'Europe/London', 5), 'Starts 05:55 so it is on every till by 06:00');
+  assert.equal(startsWords('2026-10-20T06:00', 'Europe/London', 5), 'Starts 05:55 so it is on every POS by 06:00');
   assert.equal(startsWords('2026-10-20T06:00', 'Europe/London', 0), 'Starts at 06:00');
   assert.equal(scheduleButtonWords('2026-10-20T06:00', 'Europe/London', 5), 'Schedule for Tue 20 Oct 06:00 (starts 05:55)');
   assert.equal(clockText(Date.UTC(2026, 9, 20, 4, 55), 'Europe/London'), '05:55');
@@ -66,6 +66,6 @@ test('the words under the time box: empty, past, lead already past, normal', () 
   assert.equal(scheduleNote('2026-10-20T11:00', tz, 5, at + 1).past, true);
   const close = scheduleNote('2026-10-20T11:00', tz, 5, at - 2 * 60000);
   assert.equal(close.ok, true);
-  assert.equal(close.words, 'Starts straight away so it is on every till by 11:00', 'never a start time already gone');
-  assert.equal(scheduleNote('2026-10-20T11:00', tz, 5, at - 3600000).words, 'Starts 10:55 so it is on every till by 11:00');
+  assert.equal(close.words, 'Starts straight away so it is on every POS by 11:00', 'never a start time already gone');
+  assert.equal(scheduleNote('2026-10-20T11:00', tz, 5, at - 3600000).words, 'Starts 10:55 so it is on every POS by 11:00');
 });

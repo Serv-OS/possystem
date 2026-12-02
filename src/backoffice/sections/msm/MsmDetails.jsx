@@ -117,7 +117,7 @@ export default function MsmDetails({ api, client, menu, live, eff, sites, stage,
       {groupsNeedRefresh(live) && <RefreshGroups api={api} menu={menu} canEdit={canEdit} rows={rows} setNote={setNote} reload={reload} />}
       <div style={ui.card}>
         <div style={{ ...ui.h2, marginBottom: 4 }}>Sites</div>
-        <div style={{ fontSize: 13, fontWeight: 650, marginBottom: 4 }}>Changes here go into each site's own menu named below. Times, menu prices and which menu a till or platform uses stay set at each site.</div>
+        <div style={{ fontSize: 13, fontWeight: 650, marginBottom: 4 }}>Changes here go into each site's own menu named below. Times, menu prices and which menu a POS or platform uses stay set at each site.</div>
         <div style={{ ...ui.sub, marginBottom: 12 }}>Times and which menu is the default are set at each site and never changed by publishing. A delivery price is set here like any other order type (tick Delivery under Order types). To price one delivery platform differently from another, use that platform's own menu at each site, as you do today.</div>
         {venueMenus === null && <Notice tone="bad">Could not read the sites' own menus.</Notice>}
         {venueMenus === undefined && <div style={{ ...ui.sub, marginBottom: 8 }}>Reading the sites' own menus…</div>}

@@ -7,7 +7,7 @@
 //
 // Left: every option group, with search, "used by N products", how many sites, and a filter for
 // the groups that differ between sites. Right: the group (MsmGroupSheet.jsx). Edits go into the
-// draft like every other change: nothing reaches a till until the draft is published.
+// draft like every other change: nothing reaches the POS until the draft is published.
 //
 // A group brought in before round 2 holds its options as one list. Those need a one time refresh
 // from the sites before their options can be edited here (design 1.9): the msm-publish function
@@ -151,7 +151,7 @@ export default function MsmGroups(props) {
             <div style={{ ...ui.card, padding: 26 }}>
               <div style={{ fontSize: 17, fontWeight: 800, marginBottom: 6 }}>Pick an option group</div>
               <div style={{ ...ui.sub, fontSize: 13, maxWidth: 560 }}>
-                An option group is a question the till asks, like Milk, Syrups or Choose 3 donuts. Build it once here and it goes to every site that sells a product with it, with each site's own prices where they differ.
+                An option group is a question the POS asks, like Milk, Syrups or Choose 3 donuts. Build it once here and it goes to every site that sells a product with it, with each site's own prices where they differ.
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10, marginTop: 14 }}>
                 <Tip title="Options and prices" words="Each option has a group price, and a site can have its own." />
