@@ -421,5 +421,10 @@ export function shortSiteNames(sites) {
     const first = words[0] || [];
     while (k < first.length && words.every((w) => w.length > k && w[k].toLowerCase() === first[k].toLowerCase())) k++;
   }
-  return new Map(list.map((s, i) => [s.id, k && words[i].length > k ? words[i].slice(k).join(' ') : String(s.name || '').trim()]));
+  // 5.12.193: a separator left at the front goes too ("Mozz - Sandy" beside "Mozz Pizza - Provo" -> "Sandy").
+  const tidy = (x) => x.replace(/^[\s\-–—:|,·/]+/, '').trim();
+  return new Map(list.map((s, i) => {
+    const cut = k && words[i].length > k ? tidy(words[i].slice(k).join(' ')) : '';
+    return [s.id, cut || String(s.name || '').trim()];
+  }));
 }

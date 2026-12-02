@@ -37,3 +37,10 @@ test('site column names drop the words every site starts with', () => {
   assert.equal(shortSiteNames([{ id: 'a', name: 'Mozz - Sandy' }]).get('a'), 'Mozz - Sandy');
   assert.equal(shortSiteNames([{ id: 'a', name: 'Coffee Boy   Headingley' }, { id: 'b', name: 'Coffee Boy  Preston' }]).get('a'), 'Headingley');
 });
+
+test('5.12.193: works for any company, and a separator left at the front goes too', () => {
+  const m = shortSiteNames([{ id: 'p', name: 'Mozz Pizza - Provo' }, { id: 's', name: 'Mozz - Sandy' }, { id: 'w', name: 'Mozz Pizza - Woodbine' }]);
+  assert.deepEqual([...m.values()], ['Pizza - Provo', 'Sandy', 'Pizza - Woodbine']);
+  const n = shortSiteNames([{ id: 'a', name: 'The Crown' }, { id: 'b', name: 'Red Lion' }]);
+  assert.deepEqual([...n.values()], ['The Crown', 'Red Lion'], 'nothing shared: full names');
+});
