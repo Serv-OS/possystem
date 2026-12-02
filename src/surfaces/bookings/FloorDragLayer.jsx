@@ -69,7 +69,7 @@ export default function FloorDragLayer() {
         // Never a raw code on screen.
         const tl = landing.table.label || 'That table';
         const words = {
-          table_open: `${tl} still has an open tab on the till.`,
+          table_open: `${tl} still has an open tab on the POS.`,
           table_seated_empty: `${tl} is seated with no order yet. Cash it off on the POS, or move this booking.`,
         };
         setErr(res.text || words[res.error] || 'Moved, but the tab did not open. Use Seat now on the booking.');
@@ -110,7 +110,7 @@ export default function FloorDragLayer() {
               : `${bookingName(live)} cannot go there.`}
           </div>
           {!landing.ok && <div role="alert" style={{ marginTop: 6, fontSize: 12.5, color: 'var(--red)', fontWeight: 700, lineHeight: 1.4 }}>{landing.reason}</div>}
-          {landing.ok && <div style={{ marginTop: 4, fontSize: 12, color: 'var(--t3)' }}>{live.covers} covers · {String(live.startTime || '').slice(0, 5)}{landing.seatMode ? ' · the tab opens on the till' : ', same time'}</div>}
+          {landing.ok && <div style={{ marginTop: 4, fontSize: 12, color: 'var(--t3)' }}>{live.covers} covers · {String(live.startTime || '').slice(0, 5)}{landing.seatMode ? ' · the tab opens on the POS' : ', same time'}</div>}
           {err && <div role="alert" style={{ marginTop: 6, fontSize: 12.5, color: 'var(--red)', fontWeight: 700, lineHeight: 1.4 }}>{err}</div>}
           <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
             {landing.ok ? (

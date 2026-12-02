@@ -39,14 +39,14 @@ test('the real row: the alert the till shows', () => {
   assert.deepEqual(v.lines, [
     'No card reader set up for this kiosk. Set one up in Back Office, Card readers.',
     // A setup refusal from the payment server, made before any reader was asked: certain.
-    'The card was not charged and the order was not placed. Put it through on a till.',
+    'The card was not charged and the order was not placed. Put it through on a POS.',
   ]);
   assert.equal(v.amountText, '£16.00');
   assert.equal(v.reference, 'KTLDV48');
   assert.equal(v.deviceName, '', 'the default name Kiosk is not repeated under the headline');
   assert.equal(v.detail, 'No network reader is assigned to this POS terminal. Ask an admin to assign one in Back office, Card readers.');
   assert.equal(v.age, '2 min ago');
-  assert.equal(v.summary, "Kiosk can't take cards. No card reader set up for this kiosk. Set one up in Back Office, Card readers. The card was not charged and the order was not placed. Put it through on a till. Order £16.00, ref KTLDV48.");
+  assert.equal(v.summary, "Kiosk can't take cards. No card reader set up for this kiosk. Set one up in Back Office, Card readers. The card was not charged and the order was not placed. Put it through on a POS. Order £16.00, ref KTLDV48.");
 });
 
 test('the real row also reads from the lib/activity.js event shape', () => {
@@ -169,8 +169,8 @@ test('notSaved: card paid, order not saved, do not charge again (agrees with k2.
   const body = kioskStaffAlert({ deviceName: 'Front kiosk', amountText: '£22.40', reference: 'KA1B2C3', cause: 'notSaved', raw: 'Order submission failed. Please ask staff for help.' }).body;
   const v = kioskStaffAlertView(row({ body, ref_id: 'KA1B2C3' }));
   assert.equal(v.headline, 'Kiosk order not saved');
-  assert.deepEqual(v.lines, ['The card was paid but the order did not save.', 'Put the order through on a till. Do not charge the card again.']);
-  assert.equal(v.summary, 'Kiosk order not saved. The card was paid but the order did not save. Put the order through on a till. Do not charge the card again. Order £22.40, ref KA1B2C3.');
+  assert.deepEqual(v.lines, ['The card was paid but the order did not save.', 'Put the order through on a POS. Do not charge the card again.']);
+  assert.equal(v.summary, 'Kiosk order not saved. The card was paid but the order did not save. Put the order through on a POS. Do not charge the card again. Order £22.40, ref KA1B2C3.');
 });
 
 test('known technical messages in plain words', () => {
@@ -308,7 +308,7 @@ test('queue: a row with no id still gets a stable key', () => {
 
 test('unreachable says "not charged" ONLY for a setup refusal made before any reader was asked', () => {
   const CHECK = 'The order was not placed. Check the card reader or the payments list before you take payment again.';
-  const SAFE = 'The card was not charged and the order was not placed. Put it through on a till.';
+  const SAFE = 'The card was not charged and the order was not placed. Put it through on a POS.';
   const action = (raw) => kioskStaffAlertView(row({ body: `Kiosk · £5.00 · Ref K1 · unreachable: ${raw}` })).lines[1];
   // Setup refusals the payment server returns before it asks any processor or reader for money.
   for (const raw of [
@@ -335,7 +335,7 @@ test('unreachable says "not charged" ONLY for a setup refusal made before any re
 
 test('notSaved with nothing charged on a card (codes covered it) never mentions a card payment', () => {
   const v = kioskStaffAlertView(row({ body: 'Kiosk · £0.00 · Ref K1 · notSaved: Order submission failed.' }));
-  assert.deepEqual(v.lines, ['The order did not save. Nothing was charged on a card.', 'Put the order through on a till.']);
+  assert.deepEqual(v.lines, ['The order did not save. Nothing was charged on a card.', 'Put the order through on a POS.']);
   for (const amount of ['$0.00', '€0,00', '0.00']) {
     assert.equal(kioskStaffAlertView(row({ body: `Kiosk · ${amount} · Ref K1 · notSaved: x` })).lines[0], 'The order did not save. Nothing was charged on a card.', amount);
   }

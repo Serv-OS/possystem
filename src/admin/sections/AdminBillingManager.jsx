@@ -1183,7 +1183,7 @@ function AdvancedPanel({ location, adyenRow, st, callTerminalAdmin, onEnvChanged
                   </span>
                 </div>
                 <AdyenRow ok={st.online}>{st.online ? 'Online shop payments go through Adyen.' : 'Online shop payments are not set up yet.'}</AdyenRow>
-                <AdyenRow ok={st.inPerson}>{st.inPerson ? 'A card reader is paired for the tills.' : 'No card reader is paired for the tills yet.'}</AdyenRow>
+                <AdyenRow ok={st.inPerson}>{st.inPerson ? 'A card reader is paired for the POS.' : 'No card reader is paired for the POS yet.'}</AdyenRow>
                 <IdRow label="Adyen account" value={st.merchantAccount} />
               </div>
             )}

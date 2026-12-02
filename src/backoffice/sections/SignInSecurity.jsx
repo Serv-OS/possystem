@@ -173,7 +173,7 @@ export default function SignInSecurity({ orgCtx }) {
 
       <div style={{ ...card, marginTop: 16 }}>
         <div style={h2}>Your second steps</div>
-        <div style={sub}>Keep at least one authenticator app: it works everywhere, including our apps and the tills.</div>
+        <div style={sub}>Keep at least one authenticator app: it works everywhere, including our apps and the POS.</div>
         {verified.length === 0 && <div style={{ fontSize: 14, color: 'var(--t3)' }}>None yet. Sign out and back in to set one up.</div>}
         {verified.map((f) => {
           const check = removalCheck({ factors, factorId: f.id, aal });

@@ -159,23 +159,23 @@ export function fallbackNotice({ ref, names, centreName, menuHeld } = {}) {
   if (!list.length && menuHeld !== false) return null;
   if (!list.length) {
     return {
-      toast: `${order} went to the kitchen before this till had its menu. Check the kitchen screens.`,
+      toast: `${order} went to the kitchen before this POS had its menu. Check the kitchen screens.`,
       title: 'Order sent without the menu',
-      body: `${order}: this till had no menu yet. Check it reached the right screen.`,
+      body: `${order}: this POS had no menu yet. Check it reached the right screen.`,
     };
   }
   const what = listWords(list);
   const it = list.length === 1 ? 'it' : 'them';
   if (menuHeld === false) {
     return {
-      toast: `${order}: ${what} went to ${screen}. This till had no menu yet. Check the kitchen screens.`,
+      toast: `${order}: ${what} went to ${screen}. This POS had no menu yet. Check the kitchen screens.`,
       title: 'Order sent without the menu',
-      body: `${order}: this till had no menu yet. ${what} went to ${screen}.`,
+      body: `${order}: this POS had no menu yet. ${what} went to ${screen}.`,
     };
   }
   return {
     toast: `${order}: ${what} went to ${screen}. No kitchen screen is set for ${it}.`,
     title: 'No kitchen screen for an item',
-    body: `${order}: ${what} went to ${screen}. Set a kitchen screen for ${it} in Back Office, Production printing. If this till shows Sync now, tap it.`,
+    body: `${order}: ${what} went to ${screen}. Set a kitchen screen for ${it} in Back Office, Production printing. If this POS shows Sync now, tap it.`,
   };
 }

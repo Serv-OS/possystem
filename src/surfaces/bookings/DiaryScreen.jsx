@@ -520,7 +520,7 @@ export default function DiaryScreen({ sel, onSelect, onBook }) {
                       onPointerCancel={draggable ? onBlockPointerCancel : undefined}
                       onLostPointerCapture={draggable ? onBlockPointerCancel : undefined}
                       onContextMenu={draggable ? (e) => e.preventDefault() : undefined}
-                      title={isOff ? 'This table is not on the floor plan. Tap to move it to a table.' : draggable ? 'Press and hold, then drag to another table or time' : b.status === 'dining' ? 'Seated. Change the table on the till.' : undefined}
+                      title={isOff ? 'This table is not on the floor plan. Tap to move it to a table.' : draggable ? 'Press and hold, then drag to another table or time' : b.status === 'dining' ? 'Seated. Change the table on the POS.' : undefined}
                       style={{
                         position: 'absolute', left: Math.max(0, left), width: Math.min(width, gridW - Math.max(0, left)),
                         top: first * ROW_H + 3, height: (last - first + 1) * ROW_H - 6,
@@ -763,7 +763,7 @@ function PaymentState({ b, prepaid, rows, tz = null }) {
     else if (captured) {
       const kind = captured.kind === 'prepay' ? 'prepaid' : captured.kind === 'deposit' ? 'deposit paid' : 'paid';
       const applied = captured.applied_to_check
-        ? ' · applied to the check' : ' · shows as paid on the till';
+        ? ' · applied to the check' : ' · shows as paid on the POS';
       // 2dp: money() defaults to whole pounds, which would print a real £48.50
       // capture as £49. Never round a figure that was actually charged.
       line = { txt: `✓ ${money(captured.amount, 2)} ${kind} by card${card(captured)}${applied}`, col: 'var(--grn)' };
@@ -1000,8 +1000,8 @@ export function Inspector({ b, nowMin, packages, tables, onClose, startMoving = 
     { t: 'Booked', d: `${sourceLabel} · ${b.covers} covers · table held ${b.turnMinutes || 90} min${b.pacingOverrideBy ? ` · pacing override by ${b.pacingOverrideBy}` : ''}` },
     ...(prepaid || onFile ? [{
       t: 'Payment',
-      d: prepaid ? `${pkg?.name || 'Package'} prepaid at booking, shows on the till as paid from seating`
-        : capturedRow ? `${money(capturedRow.amount, 2)} already paid, shows on the till as paid from seating`
+      d: prepaid ? `${pkg?.name || 'Package'} prepaid at booking, shows on the POS as paid from seating`
+        : capturedRow ? `${money(capturedRow.amount, 2)} already paid, shows on the POS as paid from seating`
         : 'Card saved at booking. Nothing was taken.',
     }] : []),
     ...(pkg ? [{ t: 'Package', d: `${pkg.name}, lines queue to the POS carrying their courses` }] : []),
@@ -1144,7 +1144,7 @@ export function Inspector({ b, nowMin, packages, tables, onClose, startMoving = 
                 (the party is here), but the host must know the money is not in. */}
             {unpaid && (
               <div role="status" style={{ padding: '9px 11px', borderRadius: 9, background: tintBg('var(--orn)', 10), border: `1px solid ${tintBd('var(--orn)')}`, color: 'var(--orn)', fontSize: 15, fontWeight: 700, lineHeight: 1.4 }}>
-                Not paid online, take payment on the till
+                Not paid online, take payment on the POS
               </div>
             )}
             {offPlanHere && (
@@ -1188,7 +1188,7 @@ export function Inspector({ b, nowMin, packages, tables, onClose, startMoving = 
                 if (b.status === 'no_show' && feeTaken) {
                   const amt = feeRow ? moneyText(Math.round(Number(feeRow.amount) * 100), String(feeRow.currency || 'GBP').toUpperCase())
                     : moneyText(feeNow?.amountMinor, feeNow?.currency);
-                  setUndoErr(`A ${amt} no show charge was taken on this booking. Refund its check (History on the till, or Transactions in Back Office) before undoing the no show.`);
+                  setUndoErr(`A ${amt} no show charge was taken on this booking. Refund its check (History on the POS, or Transactions in Back Office) before undoing the no show.`);
                   return;
                 }
                 if (b.seatedAt) { updateBooking?.(b.id, { status: 'dining', departedAt: null }); return; }

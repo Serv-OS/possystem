@@ -473,7 +473,7 @@ test('gift-reverse-redeem (puts money back on a card): staff or a bound till of 
   }
   const d = decideGiftReverseAuthority({ user: who.unbound, staff: false, device: false, deviceReason: 'not_bound' });
   assert.equal(d.reason, 'device_not_bound');
-  assert.match(d.error, /Pair this till again/);
+  assert.match(d.error, /Pair this POS again/);
 });
 
 test('card refunds (decideCardRefundAuthority, the shared rule): the service role, staff, or a bound till of the venue', async () => {

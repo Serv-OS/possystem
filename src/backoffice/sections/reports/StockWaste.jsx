@@ -55,7 +55,7 @@ export default function StockWaste({ orgId, sites, siteById, range, compare, lay
     // The day level names each row by its business day ('YYYY-MM-DD' in day and in name).
     _day: dayWords(r.day || (level === 'day' ? r.name : null)),
     _day_key: r.day || (level === 'day' ? r.name : null),
-    name: level === 'person' ? (r.name || 'Till') : r.name,
+    name: level === 'person' ? (r.name || 'POS') : r.name,
   }));
   const nowCompany = shownTotals.filter((t) => t.location_id == null);
   const notes = notesOf(meta);
@@ -86,7 +86,7 @@ export default function StockWaste({ orgId, sites, siteById, range, compare, lay
               <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', margin: '12px 0 10px' }}>
                 <b style={{ fontSize: 14 }}>{TABS.find((x) => x.id === tab)?.label}{site ? ` at ${nameOf(site)}` : ''}</b>
                 {site && <Btn kind="link" small onClick={() => { setSite(null); setSort(null); }}>Every site</Btn>}
-                {tab === 'person' && <span style={{ fontSize: 12, color: 'var(--t4)' }}>Entries with no login are the till's.</span>}
+                {tab === 'person' && <span style={{ fontSize: 12, color: 'var(--t4)' }}>Entries with no login are the POS's.</span>}
               </div>
               <DrillTable columns={LEVEL_COLS[tab]} rows={sortLoaded(shownRows, sort, SORT_KEYS)} next={next} onMore={more} busy={moreBusy} capped={capped} sort={sort} onSort={(k) => setSort((s) => toggleSort(s, k))} />
             </>

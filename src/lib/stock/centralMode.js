@@ -89,7 +89,7 @@ export function heldReason(row) {
   if (flags.includes('unproven')) return 'Written by a session that cannot open this venue and no payment proof was found. Release it if the sale is genuine.';
   if (flags.includes('proof_used')) return 'Another check already used the payment proof for this order reference. Likely a duplicate: check the two sales before releasing.';
   if (flags.includes('too_old')) return 'Closed more than 31 days ago (an old offline replay). Release it only if its stock was never counted since.';
-  if (flags.includes('before_switch')) return 'Closed before this venue switched to central depletion. The till will have taken its stock off already.';
+  if (flags.includes('before_switch')) return 'Closed before this venue switched to central depletion. The POS will have taken its stock off already.';
   if (flags.includes('items_changed')) return 'The items were changed after the sale closed. Adjust the stock by hand; this cannot be released.';
   if (flags.includes('moved')) return 'The check was moved to another venue after the sale. Adjust the stock by hand; this cannot be released.';
   if (flags.includes('swept')) return 'Found by the hourly sweep with no record of who wrote it. Release it if the sale is genuine.';

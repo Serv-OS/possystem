@@ -156,7 +156,7 @@ export default function PosWasteModal({ open, onClose, locationId, showToast }) 
         // v5.5.928: never surface a raw RLS string to staff — it reads as gibberish and the
         // open modal gives no clue whether anything saved. (It has not: one call, all or nothing.)
         const msg = /row-level security|42501/i.test(`${error.code || ''} ${error.message || ''}`)
-          ? 'This till is not allowed to record waste — re-pair the device or record it in Back Office → Wastage'
+          ? 'This POS is not allowed to record waste. Re-pair the device or record it in Back Office → Wastage'
           : (error.message || 'Could not log waste');
         showToast?.(msg, 'error');
         return;

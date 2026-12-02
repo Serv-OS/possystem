@@ -140,8 +140,8 @@ export default function UpdateGuard() {
       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
         <Icon name="refresh" size={16} />
         {waiting
-          ? `New version ${pending} is ready. This till updates once the payment is finished.`
-          : `New version ${pending} is ready. This till updates in ${count}s.`}
+          ? `New version ${pending} is ready. This POS updates once the payment is finished.`
+          : `New version ${pending} is ready. This POS updates in ${count}s.`}
       </span>
       <button
         onClick={updateNow}

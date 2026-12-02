@@ -379,7 +379,7 @@ export default function SecondStepGate({
           title={phase === 'setup' ? 'Protect your account' : 'Add your backup'}
           sub={phase === 'setup'
             ? 'This device cannot make a passkey, so use an authenticator app instead. On your phone or laptop you will be offered a passkey, which is quicker and safer.'
-            : 'Add an authenticator app as your backup. It works everywhere, including our apps and the tills, and gets you in if your passkey is not available.'}
+            : 'Add an authenticator app as your backup. It works everywhere, including our apps and the POS, and gets you in if your passkey is not available.'}
         />
         <AuthenticatorSetup client={client} tone={tone} onDone={() => evaluate({ justSetUp: true })} />
         {signOutButton}

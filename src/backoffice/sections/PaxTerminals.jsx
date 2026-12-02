@@ -282,7 +282,7 @@ export default function PaxTerminals() {
       <div style={S.desc}>
         Card terminals that run our own app on their own screen. The terminal shows a pairing code,
         type it in below. Once paired it can pull up an open table, take the whole bill and close it,
-        and a till can send a payment straight to it.
+        and a POS can send a payment straight to it.
         <br />
         Readers that run their own payment software, such as the AMS1, have no code to
         type. Add those by serial number under Card terminals above.
@@ -310,7 +310,7 @@ export default function PaxTerminals() {
                     <div style={{ fontSize:11, color:'var(--t4)' }}>
                       {t.app_version ? `App ${t.app_version}` : 'Version unknown'}
                       {' · '}
-                      {till ? `Till: ${till.name}` : 'Not assigned to a till'}
+                      {till ? `POS: ${till.name}` : 'Not assigned to a POS'}
                     </div>
                     <div style={{ fontSize:11, color:'var(--t4)' }}>
                       {modeSummary.length ? modeSummary.join(' · ') : 'No payment modes enabled'}
@@ -615,7 +615,7 @@ function TerminalSettings({ terminal, posDevices, locationId, platformLocId, ven
 
       {/* ── Assign to a POS till or kiosk ─────────────────────────────── */}
       <div style={S.fieldset}>
-        <div style={S.legend}>Assign to a POS till or kiosk</div>
+        <div style={S.legend}>Assign to a POS or kiosk</div>
         <div style={{ ...S.sub, marginBottom:10 }}>
           When that device sends a payment from its checkout screen, it goes to this terminal.
         </div>
@@ -626,12 +626,12 @@ function TerminalSettings({ terminal, posDevices, locationId, platformLocId, ven
           ))}
         </select>
         {posDevices.length === 0 && (
-          <div style={S.sub}>No POS tills or kiosks are registered at this venue yet — add one in Devices first.</div>
+          <div style={S.sub}>No POS or kiosks are registered at this venue yet. Add one in Devices first.</div>
         )}
         {!boundTill && posDevices.length > 1 && (
           <div style={S.sub}>
             Leave this unassigned only if there is one card terminal here. With more than one and none
-            assigned, a till cannot tell which machine to send to and will say so instead of guessing.
+            assigned, a POS cannot tell which machine to send to and will say so instead of guessing.
           </div>
         )}
       </div>
@@ -646,7 +646,7 @@ function TerminalSettings({ terminal, posDevices, locationId, platformLocId, ven
         {[
           ['table_pay',    'Table Pay',      'Staff pick an open table on the terminal and take the whole bill.'],
           ['manual',       'Manual payment', 'Staff type an amount on the terminal.'],
-          ['pos_dispatch', 'Send from POS',  'A till pushes a payment to this terminal from its checkout screen.'],
+          ['pos_dispatch', 'Send from POS',  'A POS pushes a payment to this terminal from its checkout screen.'],
         ].map(([key, title, help]) => (
           <div key={key} style={S.box}>
             <label style={{ display:'flex', alignItems:'center', gap:10, cursor:'pointer' }}>
@@ -734,7 +734,7 @@ function TerminalSettings({ terminal, posDevices, locationId, platformLocId, ven
           {saving ? 'Saving…' : 'Save settings'}
         </button>
         <span style={{ fontSize:11, color:'var(--t4)' }}>
-          Saves go through a server-side check that the till belongs to this venue.
+          Saves go through a server-side check that the POS belongs to this venue.
         </span>
       </div>
 

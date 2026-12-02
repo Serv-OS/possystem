@@ -19,7 +19,7 @@ import { taxCtxHasConfig } from './taxCompute.js';
 
 /** Plain words for staff. Short, no dashes. */
 export const TILL_VAT_WORDS = Object.freeze({
-  missing: 'VAT rates have not loaded on this till, so it cannot take payment yet. Nothing has been charged. Press Try again. If it keeps happening, restart the till, or open Back Office, Tax and VAT, and Push to POS.',
+  missing: 'VAT rates have not loaded on this POS, so it cannot take payment yet. Nothing has been charged. Press Try again. If it keeps happening, restart the POS, or open Back Office, Tax and VAT, and Push to POS.',
   retrying: 'Loading VAT rates. One moment.',
 });
 

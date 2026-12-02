@@ -14,7 +14,7 @@ import { checklistGroups } from '../../../lib/stock/itemListRules';
 import { cloneFields, editorLinesOf, toCompanyLines, sitesArg } from '../../../lib/stock/recipeRules';
 import { Btn, Modal, Field, SiteChecklist, Notice, ui } from '../stock/stockUi';
 
-const NOTE = 'A copy of this recipe with every line. Tick the sites it starts at. Link its till product on the Sites tab.';
+const NOTE = 'A copy of this recipe with every line. Tick the sites it starts at. Link its POS product on the Sites tab.';
 
 export default function CloneRecipeModal({ detail, sites, onDone, onClose }) {
   const sc = useStockScope();

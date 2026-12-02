@@ -384,7 +384,7 @@ export default function AdyenTerminals() {
       where: 'add',
       text: r.adopted
         ? `${r.label || label} is added and linked to the terminal running the ServOS app.`
-        : `${r.label || label} is added. It takes payments from the till now.`,
+        : `${r.label || label} is added. It takes payments from the POS now.`,
       lines: r.settings?.applied || [],
     });
     const problem = settingsProblem(r.settings);
@@ -445,7 +445,7 @@ export default function AdyenTerminals() {
   const setTill = async (r, deviceId) => {
     setBusy(`till-${r.id}`); clearMessages();
     try { await writeSettings(r, { bound: deviceId || null }); await loadList(status); }
-    catch (e) { fail(`The till choice for ${r.label} could not be saved.`, e, 'readers'); }
+    catch (e) { fail(`The POS choice for ${r.label} could not be saved.`, e, 'readers'); }
     setBusy('');
   };
   const setPosDispatch = async (r, on) => {
@@ -464,7 +464,7 @@ export default function AdyenTerminals() {
     // v5.9.70: the reader's OWN screen too (Peter, 26 Sep: "pay at table still showing
     // despite me turning it off"). The till side is the row above; the button on the reader
     // is an Adyen terminal setting, sent by adyen-terminal-admin terminal_table_pay_set.
-    const headline = `Pay at table is ${on ? 'on' : 'off'} for ${r.label} on the till, but the reader's own screen could not be updated.`;
+    const headline = `Pay at table is ${on ? 'on' : 'off'} for ${r.label} on the POS, but the reader's own screen could not be updated.`;
     try {
       const a = await callAdmin('terminal_table_pay_set', { terminal_device_id: r.id, enabled: on });
       if (a.ok === false) {
@@ -522,7 +522,7 @@ export default function AdyenTerminals() {
       setNotice({
         where: 'tips',
         text: said ? `Tip choices saved. ${said}` : 'Tip choices saved. Every reader here picks them up within a minute.',
-        lines: [tipEnabled ? 'The readers ask for a tip on till payments.' : 'The readers do not ask for a tip on till payments.'],
+        lines: [tipEnabled ? 'The readers ask for a tip on POS payments.' : 'The readers do not ask for a tip on POS payments.'],
       });
       if (g.warning) setErr({ where: 'tips', text: 'The tip choices are saved, but the readers could not be told whether to ask for a tip.', detail: g.warning });
       await loadList(status);
@@ -617,7 +617,7 @@ export default function AdyenTerminals() {
       if (writeErr) throw new Error(writeErr.message);
       setTorHours(hours);
       setTorMsg(torEnabled
-        ? `Saved. Tills pick it up next boot or Push to POS. Cards nobody adjusts capture at the original amount after ${hours} hour${hours === 1 ? '' : 's'}.`
+        ? `Saved. Each POS picks it up on its next boot or Push to POS. Cards nobody adjusts capture at the original amount after ${hours} hour${hours === 1 ? '' : 's'}.`
         : 'Saved. Tip on printed receipt is off. Cards capture at payment time as normal.');
     } catch (e) { fail('Tip on receipt could not be saved.', e, 'advanced'); }
     setBusy('');
@@ -694,21 +694,21 @@ export default function AdyenTerminals() {
                 <span>Sends payments from:</span>
                 <select style={{ ...S.select, minWidth: 200 }} value={r.boundPosDeviceId || ''} disabled={!!busy}
                   onChange={(e) => setTill(r, e.target.value)}>
-                  <option value="">Any till</option>
+                  <option value="">Any POS</option>
                   {/* A till that was deleted is still the setting: the select says so,
                       and picking Any till clears it. */}
-                  {tillGone && <option value={r.boundPosDeviceId}>A till that is no longer here</option>}
-                  {posDevices.map((d) => <option key={d.id} value={d.id}>{d.name || 'A till with no name'}</option>)}
+                  {tillGone && <option value={r.boundPosDeviceId}>A POS that is no longer here</option>}
+                  {posDevices.map((d) => <option key={d.id} value={d.id}>{d.name || 'A POS with no name'}</option>)}
                 </select>
               </div>
               <div style={{ display: 'flex', gap: 24, alignItems: 'center', flexWrap: 'wrap' }}>
-                <Switch label="Take payments from the till" checked={r.modes?.pos_dispatch !== false} disabled={!!busy}
+                <Switch label="Take payments from the POS" checked={r.modes?.pos_dispatch !== false} disabled={!!busy}
                   onChange={(on) => setPosDispatch(r, on)} />
                 <Switch label="Pay at table on this reader" checked={r.modes?.table_pay !== false} disabled={!!busy}
                   title="Also hides or shows the Pay at table button on the reader's own screen. The reader applies it on its next sync or a restart."
                   onChange={(on) => setTablePay(r, on)} />
                 <Switch label="Staff can type an amount on the reader" checked={sa === true} disabled={!!busy || sa == null}
-                  title="Payments typed on the reader book against the venue and show in payment reports. They do not attach to a till check."
+                  title="Payments typed on the reader book against the venue and show in payment reports. They do not attach to a POS check."
                   onChange={(on) => setStandaloneFor(r, on)} />
               </div>
             </div>
@@ -759,7 +759,7 @@ export default function AdyenTerminals() {
         {tipsSource === 'default' && <p style={{ ...S.grey, marginTop: 6 }}>Nothing is saved here yet. These are the usual choices.</p>}
         {(tipsSource === 'readers' || tipsSource === 'adyen') && <p style={{ ...S.grey, marginTop: 6 }}>These are the choices the readers already use.</p>}
         <div style={{ marginTop: 12 }}>
-          <Switch label="Ask for a tip on till payments" checked={tipEnabled} onChange={setTipEnabled} />
+          <Switch label="Ask for a tip on POS payments" checked={tipEnabled} onChange={setTipEnabled} />
         </div>
         <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap', marginTop: 12 }}>
           <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -867,8 +867,8 @@ export default function AdyenTerminals() {
               <div>
                 <div style={{ fontWeight: 800 }}>Tip on printed receipt (United States)</div>
                 <p style={S.p}>
-                  The reader approves the card and holds the charge. The till prints a slip with a tip line, the guest writes a tip
-                  and signs, and staff type the tip in from History. While this is on, the reader does not ask for a tip on till payments.
+                  The reader approves the card and holds the charge. The POS prints a slip with a tip line, the guest writes a tip
+                  and signs, and staff type the tip in from History. While this is on, the reader does not ask for a tip on POS payments.
                 </p>
                 <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap', marginTop: 10 }}>
                   <Switch label="Print a tip line on the merchant copy" checked={torEnabled} onChange={setTorEnabled} />
@@ -884,7 +884,7 @@ export default function AdyenTerminals() {
                   <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
                     <label style={S.switchRow}>
                       <input type="radio" name="tor-scope" checked={torScope === 'all_pos'} onChange={() => setTorScope('all_pos')} />
-                      All card payments at the till
+                      All card payments at the POS
                     </label>
                     <label style={S.switchRow}>
                       <input type="radio" name="tor-scope" checked={torScope === 'table_checks'} onChange={() => setTorScope('table_checks')} />

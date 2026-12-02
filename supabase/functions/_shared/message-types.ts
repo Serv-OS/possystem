@@ -327,7 +327,7 @@ Earn points on every order · Redeem rewards · Birthday treats · Gift card bal
   {
     type: 'booking_confirmation',
     label: 'Booking Confirmation',
-    description: 'Sent by SMS and email when a table booking is made: on the booking page, at the host stand, on the till or in Back Office',
+    description: 'Sent by SMS and email when a table booking is made: on the booking page, at the host stand, on the POS or in Back Office',
     category: 'Bookings',
     channels: ['email', 'sms'],
     mergeTags: [TAG_CUSTOMER_NAME, TAG_VENUE_NAME, TAG_DATE, TAG_TIME, TAG_PARTY_SIZE, TAG_PACKAGE_NAME, TAG_PACKAGE_LINE, TAG_PREORDER_LINK, TAG_PREORDER_LINK_LINE, ...GUEST_TAGS],

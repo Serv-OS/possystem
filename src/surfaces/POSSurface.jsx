@@ -1433,7 +1433,7 @@ export default function POSSurface() {
           <div className="modal-back" style={{ zIndex: 99998 }} onClick={e => e.target === e.currentTarget && setShowDrawerMenu(false)}>
             <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr2)', borderRadius:20, width:'100%', maxWidth:420, padding:'18px 20px', boxShadow:'var(--sh3)' }}>
               <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:12 }}>
-                <div style={{ fontSize:16, fontWeight:800, color:'var(--t1)' }}>Till functions</div>
+                <div style={{ fontSize:16, fontWeight:800, color:'var(--t1)' }}>POS functions</div>
                 <button onClick={() => setShowDrawerMenu(false)} style={{ background:'transparent', border:'none', fontSize:24, color:'var(--t4)', cursor:'pointer', padding:4 }}>×</button>
               </div>
               <button onClick={() => { setShowDrawerMenu(false); setShowWaste(true); }}

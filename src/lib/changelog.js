@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.195',
+    date: '2 Dec 2026',
+    items: [
+      'Every screen, message and email now says POS, never till: Back Office (Workforce, card readers, devices, order screens, reports, recipes, Xero), the POS itself, kiosks, kitchen screens, bookings, printing messages and the customer pages.',
+    ],
+  },
+  {
     v: '5.12.194',
     date: '2 Dec 2026',
     items: [

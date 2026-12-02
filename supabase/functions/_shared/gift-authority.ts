@@ -156,7 +156,7 @@ export function decideGiftTillAuthority(i: GiftCallerFacts & {
   if (i.device) return { ok: true, via: 'device' };
   return {
     ok: false, status: 403,
-    error: `Only a till of this venue or a manager can ${what}. Pair this till again if it should be allowed.`,
+    error: `Only a POS of this venue or a manager can ${what}. Pair this POS again if it should be allowed.`,
     reason: i.deviceReason === 'other_venue' ? 'device_other_venue'
       : (i.deviceReason === 'not_bound' ? 'device_not_bound' : (i.user.is_anonymous ? 'anonymous_no_device' : 'no_location_access')),
   };
@@ -202,7 +202,7 @@ export function decideGiftReverseAuthority(i: GiftCallerFacts & {
   if (i.device) return { ok: true, via: 'device' };
   return {
     ok: false, status: 403,
-    error: 'Only a till of this venue or a manager can put a gift card spend back. Pair this till again if it should be allowed.',
+    error: 'Only a POS of this venue or a manager can put a gift card spend back. Pair this POS again if it should be allowed.',
     reason: i.deviceReason === 'other_venue' ? 'device_other_venue'
       : (i.deviceReason === 'not_bound' ? 'device_not_bound' : (i.user.is_anonymous ? 'anonymous_no_device' : 'no_location_access')),
   };
@@ -240,7 +240,7 @@ export function decideCardRefundAuthority(i: { serviceRole: boolean; device: boo
   if (i.device) return { ok: true, via: 'device' };
   return {
     ok: false, status: 403,
-    error: 'Only a till of this venue or a manager can refund a card payment. Pair this till again, or refund it from Back Office.',
+    error: 'Only a POS of this venue or a manager can refund a card payment. Pair this POS again, or refund it from Back Office.',
     reason: i.deviceReason === 'other_venue' ? 'device_other_venue'
       : (i.deviceReason === 'not_bound' ? 'device_not_bound' : (i.user.is_anonymous ? 'anonymous_no_device' : 'no_location_access')),
   };

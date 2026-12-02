@@ -189,9 +189,9 @@ test('a card never changes height on a tap: the line under the figure is one len
   assert.ok(gross.line.length <= 30);
   // Top items on a card are till prices: VAT in at a pound venue, so a screenshot under
   // 'Excluding VAT' never reads as ex VAT item money.
-  assert.equal(topItemsNote('GBP'), ' · till prices, including VAT');
-  assert.equal(topItemsNote('EUR'), ' · till prices, including VAT');
-  assert.equal(topItemsNote('USD'), ' · till prices');
+  assert.equal(topItemsNote('GBP'), ' · POS prices, including VAT');
+  assert.equal(topItemsNote('EUR'), ' · POS prices, including VAT');
+  assert.equal(topItemsNote('USD'), ' · POS prices');
 });
 
 test('the report notes: which cards follow the switch, and the ones that do not say so', () => {
@@ -208,7 +208,7 @@ test('the report notes: which cards follow the switch, and the ones that do not 
     assert.equal(reportNotes(b, 'GBP').exceptions, 'Including VAT. The Net / Gross switch does not change these.');
   }
   assert.equal(us.payments, 'What each kind took for goods, including tax, tips out. The Net / Gross switch does not change these.');
-  assert.equal(us.exceptions, 'As rung up on the till. The Net / Gross switch does not change these.');
+  assert.equal(us.exceptions, 'As rung up on the POS. The Net / Gross switch does not change these.');
   for (const v of [...Object.values(g), ...Object.values(us)]) assert.doesNotMatch(v, /[\u2013\u2014]/);
 });
 

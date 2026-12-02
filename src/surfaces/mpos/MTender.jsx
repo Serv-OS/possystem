@@ -194,7 +194,7 @@ export default function MTender({ onBack, onConfirm }) {
       <div style={Sx.bottom}>
         {paidInAdvance ? (
           <div style={{ padding:'14px 16px', borderRadius:12, background:'var(--bg2)', border:'1px solid var(--bdr)', fontSize:14, fontWeight:700, color:'var(--t2)', textAlign:'center' }}>
-            Paid in advance by the booking. Close this table on the till.
+            Paid in advance by the booking. Close this table on the POS.
           </div>
         ) : (
           <button onClick={() => onConfirm?.({ method:'card', tip: tipAmount, grand, subtotal: Number(bill?.subtotal) || 0, tax, service, chargedTaxBreakdown: bill?.tax || null, ...(bookingPayment ? { bookingPayment, bookingAppliedMajor: bookingApplied } : {}) })} style={{ ...Sx.btnPrim, fontSize:17, padding:'18px 16px', minHeight:60 }}>

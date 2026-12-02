@@ -1000,10 +1000,10 @@ test('buildGoliveSteps: live with unregistered web origins is attention, not don
 test('buildGoliveSteps: readers count what is bound to a till', () => {
   const half = buildGoliveSteps({ ...READY, readers: [{ poiid: 'A', bound: true }, { poiid: 'B', bound: false }] });
   assert.equal(byId(half, 'readers').state, 'attention');
-  assert.equal(byId(half, 'readers').detail, '1 of 2 readers are on a till.');
+  assert.equal(byId(half, 'readers').detail, '1 of 2 readers are on a POS.');
   const none = buildGoliveSteps({ ...READY, readers: [{ poiid: 'A', bound: false }, { poiid: 'B', bound: false }] });
   assert.equal(byId(none, 'readers').state, 'attention');
-  assert.match(byId(none, 'readers').detail, /2 readers boarded, none on a till/);
+  assert.match(byId(none, 'readers').detail, /2 readers boarded, none on a POS/);
   assert.equal(byId(none, 'readers').action, 'bind_reader');
 });
 

@@ -735,7 +735,7 @@ const WARN_TEXT = {
   tenders_short_of_total: 'Checks whose recorded tenders come to less than the check total (for example a gift card that no longer had enough balance). The tenders are posted as taken.',
   legacy_mixed_unallocated: 'Older checks paid partly by loyalty or promo credit, recorded before tender recording started. Their money is posted to Unallocated; move it to the right accounts in your books.',
   refund_failed: 'Refunds that failed at the card processor. They are not posted.',
-  refund_pending: 'Refunds whose card result was never saved (the till stopped part way through). They are not posted: check them against your card processor.',
+  refund_pending: 'Refunds whose card result was never saved (the POS stopped part way through). They are not posted: check them against your card processor.',
   refund_partly_failed: 'Refunds where some card reversals failed. Only the money that went back is posted.',
   refund_split_estimated: 'Refunds with no tip or service breakdown (for example made in the processor dashboard). Their tip and service share is estimated from the check.',
   refund_unallocated: 'Refunds we could not place on a tender. They are posted to Unallocated.',

@@ -26,7 +26,7 @@ test('editRefusal: live bookings edit, seated and finished ones say why not', ()
   assert.equal(editRefusal(bk()), null);
   assert.equal(editRefusal(bk({ status: 'prepaid' })), null);
   assert.equal(editRefusal(bk({ status: 'pending_payment' })), null);
-  assert.match(editRefusal(bk({ status: 'dining' })), /on the till/);
+  assert.match(editRefusal(bk({ status: 'dining' })), /on the POS/);
   assert.match(editRefusal(bk({ status: 'departed' })), /left/);
   assert.match(editRefusal(bk({ status: 'cancelled' })), /cancelled/);
   assert.match(editRefusal(bk({ status: 'no_show' })), /no show/);

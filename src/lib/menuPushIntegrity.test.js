@@ -150,7 +150,7 @@ test('the button is always given back, and the send has a time limit that says t
   assert.match(send, /res = await withTimeout\(insertConfigPush\(/);
   assert.doesNotMatch(send, /\w+\.withTimeout\(/, 'never a method pulled off an object');
   assert.match(send, /catch \(e\) \{[\s\S]*showToast\?\.\(PUSH_MAY_LAND, 'warning', 12000\);\s*return;/);
-  assert.match(BO, /const PUSH_MAY_LAND = 'The push may still land: the database did not answer in time\. Check the tills before pushing again\.';/);
+  assert.match(BO, /const PUSH_MAY_LAND = 'The push may still land: the database did not answer in time\. Check the POS before pushing again\.';/);
   // Out of time: nothing more happens here (no broadcast, no "Pushed").
   assert.ok(HANDLE.indexOf('PUSH_MAY_LAND') < HANDLE.indexOf('broadcastConfigPush(snapshot)'));
 });

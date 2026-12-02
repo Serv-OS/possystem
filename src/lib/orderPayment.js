@@ -55,7 +55,7 @@ export function orderPaymentState(o) {
 // part the online payment really took, so the two checks never count the same money twice).
 
 export const PAYMENT_SHORT_LABEL = 'Payment short';
-export const PAYMENT_SHORT_HELP = 'The customer paid less than the menu price for this order. Do not charge the full amount again: take only the difference on the till if you want it, then a manager confirms.';
+export const PAYMENT_SHORT_HELP = 'The customer paid less than the menu price for this order. Do not charge the full amount again: take only the difference on the POS if you want it, then a manager confirms.';
 
 const minorOf = (v) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n > 0 ? n : 0; };
 
@@ -164,7 +164,7 @@ export function shortTabClosedCheck(tab, short, { nowIso = new Date().toISOStrin
     id: `chk-qrshort-${holdRef}`.slice(0, 120),
     ref: baseCustomer.tab_ref || first.ref || holdRef,
     location_id: first.location_id || null,
-    server: 'QR (closed short on the till)',
+    server: 'QR (closed short on the POS)',
     covers: 1,
     order_type: 'dine-in',
     customer: {
@@ -232,10 +232,10 @@ export function readPaymentAnswer({ data, error } = {}, { isMissingRpc } = {}) {
     // Fix round 2 (S5): money proven but less than the server's price, or an item not on the menu.
     let message = 'The card processor has not shown this payment yet. Try again in a minute, or a manager can confirm it after checking the processor.';
     if (unknownLines > 0) message = d.message || 'Something on this order is not on the menu. A manager must check it and confirm the payment.';
-    else if (provenMinor > 0 && dueMinor > provenMinor) message = 'The payment is short of the menu price. Take only the difference on the till if you want it, then a manager confirms. Never charge the full amount again.';
+    else if (provenMinor > 0 && dueMinor > provenMinor) message = 'The payment is short of the menu price. Take only the difference on the POS if you want it, then a manager confirms. Never charge the full amount again.';
     return { status: 'unproven', dueMinor, provenMinor, unknownLines, message };
   }
-  if (d.reason === 'no_check') return { status: 'no_check', message: 'This order has no payment to check. Take payment on the till.' };
+  if (d.reason === 'no_check') return { status: 'no_check', message: 'This order has no payment to check. Take payment on the POS.' };
   if (d.reason === 'not_found') return { status: 'not_found', message: 'Order not found.' };
   return { status: 'error', message: d.message || 'Could not check the payment.' };
 }

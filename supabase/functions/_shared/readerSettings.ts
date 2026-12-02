@@ -443,7 +443,7 @@ export function readerRows({ terminals, links, now = Date.now() }: { terminals?:
 }
 
 export function tillSentence(boundPosDeviceId: unknown, devices: unknown): string {
-  if (!boundPosDeviceId) return 'Any till';
+  if (!boundPosDeviceId) return 'Any POS';
   const d = (Array.isArray(devices) ? devices : []).find((x) => isObj(x) && str(x.id) === str(boundPosDeviceId)) as Dict | undefined;
-  return d ? (str(d.name) || 'a till') : 'a till that is no longer here';
+  return d ? (str(d.name) || 'a POS') : 'a POS that is no longer here';
 }

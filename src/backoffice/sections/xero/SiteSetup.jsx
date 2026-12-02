@@ -44,7 +44,7 @@ const stable = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' &&
 
 const RECOMMEND = [
   ['cardClearing', 'Card clearing for this site (payments enabled)'],
-  ['cashInTill', 'Cash in till for this site (a bank account)'],
+  ['cashInTill', 'Cash in POS for this site (a bank account)'],
   ['giftLiability', 'Gift card liability (payments enabled)'],
   ['tipsPayable', 'ServOS Tips Payable'],
   ['servicePayable', 'ServOS Service Charge Payable'],
@@ -279,7 +279,7 @@ export default function SiteSetup({ locId, venue, siblings = [], postMode, onMod
           ['Discounts', 'post as minus lines. Tips, service charge and gift cards go to their own accounts.'],
           ['Paid:', 'it is paid into this site’s clearing accounts, so it shows as Paid.'],
           ['Refunds', 'are minus lines on the invoice of the day the refund was made, each starting “Refund:”. A day whose refunds cannot go on its invoice sends them as a credit note.'],
-          [`${addedOn ? 'Tax' : 'VAT'} ties:`, `each line carries the till’s own ${tw}, to the penny.`],
+          [`${addedOn ? 'Tax' : 'VAT'} ties:`, `each line carries the POS’s own ${tw}, to the penny.`],
         ]} />
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
           <button style={S.ghost} onClick={() => setShowLs(true)}>Copy my Lightspeed setup</button>
@@ -434,7 +434,7 @@ export default function SiteSetup({ locId, venue, siblings = [], postMode, onMod
       <div style={S.wide}>
         <div style={S.h2}>5. Discounts, tips, service charge and gift cards</div>
         <Bullets items={[
-          ['Discounts', addedOn ? 'post as minus lines before tax (the till takes tax off what is left).' : 'post as minus lines at the same VAT rate as the goods.'],
+          ['Discounts', addedOn ? 'post as minus lines before tax (the POS takes tax off what is left).' : 'post as minus lines at the same VAT rate as the goods.'],
           ['Tips and gift cards', `post with No ${tw}.`],
         ]} />
         {DISCOUNT_GROUPS.map((d) => (
@@ -445,7 +445,7 @@ export default function SiteSetup({ locId, venue, siblings = [], postMode, onMod
         ))}
         {labels.length > 0 && (
           <>
-            <div style={S.h3}>Discounts used at the till in the last 14 days</div>
+            <div style={S.h3}>Discounts used at the POS in the last 14 days</div>
             <table style={S.table}>
               <tbody>
                 {labels.map(([label, v]) => (
@@ -492,7 +492,7 @@ export default function SiteSetup({ locId, venue, siblings = [], postMode, onMod
               ['Off:', 'the invoice shows card takings in full, so the card clearing account keeps the fees as a balance.'],
               ['On:', 'each day’s invoice gets one minus line, Card fees, and the card payment is less by the fees, so the clearing account no longer keeps them.'],
               ['The fee', 'is the one on each card payment under Card payments. It is never worked out from a percentage.'],
-              ['No fee found:', 'a card payment whose till record has no card processor reference is left out of the line. The day’s warning says how many and how much.'],
+              ['No fee found:', 'a card payment whose POS record has no card processor reference is left out of the line. The day’s warning says how many and how much.'],
             ]} />
             <label style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '10px 0', fontSize: 13, color: 'var(--t1)' }}>
               <input type="checkbox" checked={map.cardFees?.enabled === true} onChange={(e) => setMap((m) => setCardFeesOn(m, e.target.checked))} />

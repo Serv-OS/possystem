@@ -58,7 +58,7 @@ export default function MQueueDetail({ order, onBack }) {
     const next = nextStatus(status);
     if (!next) return;
     if (next === 'collected' && checking) {
-      showToast?.(`${checkingLabel}: check it in the Orders Hub on a till before handing it over. Do not charge it again.`, 'error');
+      showToast?.(`${checkingLabel}: check it in the Orders Hub on a POS before handing it over. Do not charge it again.`, 'error');
       return;
     }
     if (next === 'collected' && !paid) {

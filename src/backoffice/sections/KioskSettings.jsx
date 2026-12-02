@@ -929,7 +929,7 @@ function KioskCardTerminalSection({ kioskId, locationId }) {
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 13, fontWeight: 600 }}>{t.label || 'Card terminal'}</div>
                   <div style={{ fontSize: 11, color: 'var(--t3)' }}>
-                    {mine ? 'Assigned to this kiosk' : other ? 'Assigned to another till' : 'Unassigned'}
+                    {mine ? 'Assigned to this kiosk' : other ? 'Assigned to another POS' : 'Unassigned'}
                     {!linked && <>{' · '}<Icon name="warn" size={12} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: 4 }} />not connected to the card processor (cannot take card yet)</>}
                   </div>
                 </div>
@@ -939,7 +939,7 @@ function KioskCardTerminalSection({ kioskId, locationId }) {
                   </button>
                 ) : (
                   <button onClick={() => bind(t.id, true)} disabled={busy === t.id || !!other}
-                    title={other ? 'Unassign it from the other till first' : ''}
+                    title={other ? 'Unassign it from the other POS first' : ''}
                     style={Object.assign({}, btnPrimary(busy === t.id), { opacity: (busy === t.id || other) ? 0.5 : 1 })}>
                     {busy === t.id ? '…' : 'Assign to this kiosk'}
                   </button>

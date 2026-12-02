@@ -138,7 +138,7 @@ test('12 Oct, 14:47: the drinks screen is silent (2 minutes behind the newest he
   assert.equal(p.oldestWaitMs, now - T('14:30:58'));
   assert.deepEqual(alertWords(nextAlerts({}, problems, { now }).alerts.d1), {
     title: 'drinks kds is not showing orders',
-    body: 'This till has not heard from it for 3 min. 2 orders waiting, the oldest 16 min. Check that screen and its WiFi. Tell the kitchen the orders by hand.',
+    body: 'This POS has not heard from it for 3 min. 2 orders waiting, the oldest 16 min. Check that screen and its WiFi. Tell the kitchen the orders by hand.',
   });
   // One second short of two minutes behind: not silent yet.
   const nearly = devices().map((d) => (d.id === 'd1' ? { ...d, last_seen: iso('14:44:51') } : d));
@@ -165,8 +165,8 @@ test('a screen not heard from since yesterday is silent; one never heard from, o
   // The tablet worked yesterday evening and did not start this morning: that IS an alarm.
   const p = judge(new Date(T('14:46:45') - 20 * 60 * MIN).toISOString())[0];
   assert.equal(p.reason, 'silent');
-  assert.match(alertWords(p).body, /^This till has not heard from it for 20 h\. 2 orders waiting, the oldest 16 min\. Check that screen and its WiFi\. Tell the kitchen the orders by hand\.$/);
-  assert.match(alertWords(judge(new Date(T('14:46:45') - 3 * 24 * 60 * MIN).toISOString())[0]).body, /^This till has not heard from it today\. /, 'days: "today" reads better than a count of hours');
+  assert.match(alertWords(p).body, /^This POS has not heard from it for 20 h\. 2 orders waiting, the oldest 16 min\. Check that screen and its WiFi\. Tell the kitchen the orders by hand\.$/);
+  assert.match(alertWords(judge(new Date(T('14:46:45') - 3 * 24 * 60 * MIN).toISOString())[0]).body, /^This POS has not heard from it today\. /, 'days: "today" reads better than a count of hours');
   // Review 12 Oct 2026: 3 of the 16 live kitchen screen rows were leftovers (a replaced tablet, a
   // test screen), silent for over a week. Each would have chimed whenever an order waited 2 minutes.
   assert.deepEqual(judge(new Date(T('14:46:45') - STALE_SCREEN_MS).toISOString()), [], 'a week: a leftover, not a screen staff rely on');
@@ -459,7 +459,7 @@ test('12 Oct at the till: nothing read while nothing waits, the bar at 14:46, a 
   assert.equal(up.sound, true);
   assert.deepEqual(alertWords(t.alerts.d1), {
     title: 'drinks kds is not showing orders',
-    body: 'This till has not heard from it for 2 min. 2 orders waiting, the oldest 15 min. Check that screen and its WiFi. Tell the kitchen the orders by hand.',
+    body: 'This POS has not heard from it for 2 min. 2 orders waiting, the oldest 15 min. Check that screen and its WiFi. Tell the kitchen the orders by hand.',
   });
   // The next four looks: one small read each, no chime.
   t.reads = [];
@@ -471,7 +471,7 @@ test('12 Oct at the till: nothing read while nothing waits, the bar at 14:46, a 
   await t.look('14:51:00');
   assert.deepEqual(t.reads, ['devices', 'tickets:2']);
   assert.deepEqual(t.chimes, [T('14:46:00'), T('14:51:00')]);
-  assert.match(alertWords(t.alerts.d1).body, /^This till has not heard from it for 7 min\. 2 orders waiting, the oldest 20 min\. /);
+  assert.match(alertWords(t.alerts.d1).body, /^This POS has not heard from it for 7 min\. 2 orders waiting, the oldest 20 min\. /);
   // Staff tap OK: quiet from here on, and no more checks against the database either.
   t.alerts = hideAlert(t.alerts, 'd1');
   t.reads = [];
@@ -740,12 +740,12 @@ test('the words on the till bar, singular and plural, minutes and hours', () => 
   const silent = { name: 'drinks kds', reason: 'silent', count: 1, oldestWaitMs: 3 * MIN, silentMs: 2 * MIN };
   assert.deepEqual(alertWords(silent), {
     title: 'drinks kds is not showing orders',
-    body: 'This till has not heard from it for 2 min. 1 order waiting, the oldest 3 min. Check that screen and its WiFi. Tell the kitchen the orders by hand.',
+    body: 'This POS has not heard from it for 2 min. 1 order waiting, the oldest 3 min. Check that screen and its WiFi. Tell the kitchen the orders by hand.',
   });
-  assert.match(alertWords({ ...silent, count: 12, oldestWaitMs: 96 * MIN, silentMs: 125 * MIN }).body, /^This till has not heard from it for 2 h 5 min\. 12 orders waiting, the oldest 1 h 36 min\. /);
-  assert.match(alertWords({ ...silent, silentMs: 120 * MIN }).body, /^This till has not heard from it for 2 h\. /);
-  assert.match(alertWords({ ...silent, silentMs: 26 * 60 * MIN }).body, /^This till has not heard from it today\. /, 'a day or more reads "today"');
-  assert.match(alertWords({ ...silent, silentMs: Infinity }).body, /^This till has not heard from it today\. /);
+  assert.match(alertWords({ ...silent, count: 12, oldestWaitMs: 96 * MIN, silentMs: 125 * MIN }).body, /^This POS has not heard from it for 2 h 5 min\. 12 orders waiting, the oldest 1 h 36 min\. /);
+  assert.match(alertWords({ ...silent, silentMs: 120 * MIN }).body, /^This POS has not heard from it for 2 h\. /);
+  assert.match(alertWords({ ...silent, silentMs: 26 * 60 * MIN }).body, /^This POS has not heard from it today\. /, 'a day or more reads "today"');
+  assert.match(alertWords({ ...silent, silentMs: Infinity }).body, /^This POS has not heard from it today\. /);
   const stuck = { name: 'food KDS', reason: 'stuck', count: 3, oldestWaitMs: 31 * MIN, noBumpMs: 22 * MIN };
   assert.deepEqual(alertWords(stuck), { title: 'food KDS has not bumped anything for 22 min', body: '3 orders waiting, the oldest 31 min. Check that screen is showing them.' });
   assert.equal(alertWords({ ...stuck, noBumpMs: undefined }).title, 'food KDS has not bumped anything for 31 min');
@@ -785,7 +785,7 @@ test('status drawer: heard from, orders waiting on it, and the test ticket said 
   const name = 'drinks kds';
   assert.equal(testTicketWords({ state: 'sent', name }), 'Test ticket sent. Bump it on drinks kds to prove the screen is working.');
   assert.equal(testTicketWords({ name }), 'Test ticket sent. Bump it on drinks kds to prove the screen is working.');
-  assert.equal(testTicketWords({ state: 'silent', name, silentMs: 4 * MIN }), 'Sent, but this till has not heard from drinks kds for 4 min. It may not show.');
+  assert.equal(testTicketWords({ state: 'silent', name, silentMs: 4 * MIN }), 'Sent, but this POS has not heard from drinks kds for 4 min. It may not show.');
   assert.equal(testTicketWords({ state: 'bumped', name }), 'drinks kds bumped the test ticket. It is working.');
   assert.equal(testTicketWords({ state: 'waiting', name }), 'Not bumped yet. If the test ticket is not on drinks kds, that screen is not getting orders: check its WiFi and restart it.');
 });

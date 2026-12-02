@@ -205,7 +205,7 @@ Deno.serve(async (req) => {
       const who = await callerStaffOrDevice(caller, reqd.locationId, String(companyResult));
       const authority = decideGiftReverseAuthority({ user: caller, staff: who.staff, device: who.device, deviceReason: who.deviceReason });
       if (!authority.ok) {
-        return json({ error: 'Only a till of this venue or a manager can give a promo code back.', code: 'promo_release_not_allowed', reason: authority.reason }, authority.status);
+        return json({ error: 'Only a POS of this venue or a manager can give a promo code back.', code: 'promo_release_not_allowed', reason: authority.reason }, authority.status);
       }
     }
     const { data: res, error: rpcErr } = await opsAdmin.rpc('promo_release_atomic', {

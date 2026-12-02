@@ -391,7 +391,7 @@ export function lateMoneyAlert({ amountMinor, currency, card, paidAt, tz, ref } 
   return {
     title: `Card payment taken after it was cancelled: ${amt}`,
     body: `Adyen shows the card machine took ${amt}${cardText ? ` (${cardText})` : ''} ${ref ? `for order ${ref}` : 'for an order'}${when ? ` at ${when}` : ''}. `
-      + 'The till had already cancelled that payment as not charged, so no sale was recorded. '
+      + 'The POS had already cancelled that payment as not charged, so no sale was recorded. '
       + 'If the customer also paid another way, refund this card payment in Adyen. If they did not, record the sale by hand.',
     severity: 'urgent',
   };

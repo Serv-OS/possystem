@@ -396,13 +396,13 @@ test('sameMessage: one broadcast id is one text (a retry must carry the same wor
 });
 
 test('sendResultLine: says what was really written, never a send that wrote nothing', () => {
-  assert.equal(sendResultLine({ sent: 6, written: 6 }), 'Sent to 6 venues. It is on their tills and Back Office now.');
-  assert.equal(sendResultLine({ sent: 1, written: 1 }), 'Sent to 1 venue. It is on their tills and Back Office now.');
-  assert.equal(sendResultLine({ sent: 8, written: 2 }), 'Sent to 2 venues. The other 6 already had it. It is on their tills and Back Office now.');
+  assert.equal(sendResultLine({ sent: 6, written: 6 }), 'Sent to 6 venues. It is on their POS and Back Office now.');
+  assert.equal(sendResultLine({ sent: 1, written: 1 }), 'Sent to 1 venue. It is on their POS and Back Office now.');
+  assert.equal(sendResultLine({ sent: 8, written: 2 }), 'Sent to 2 venues. The other 6 already had it. It is on their POS and Back Office now.');
   assert.equal(sendResultLine({ sent: 6, written: 0 }), 'Already sent: all 6 venues have this message. Nothing was sent twice.');
   assert.equal(sendResultLine({ sent: 1, written: 0 }), 'Already sent: that venue has this message. Nothing was sent twice.');
   // An older server that does not say: believe the count asked for.
-  assert.equal(sendResultLine({ sent: 3 }), 'Sent to 3 venues. It is on their tills and Back Office now.');
+  assert.equal(sendResultLine({ sent: 3 }), 'Sent to 3 venues. It is on their POS and Back Office now.');
   for (const line of [sendResultLine({ sent: 8, written: 2 }), sendResultLine({ sent: 6, written: 0 })]) assert.ok(!/[\u2013\u2014]/.test(line));
 });
 

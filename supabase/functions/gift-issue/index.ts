@@ -60,9 +60,9 @@ Deno.serve(async (req) => {
     closed_check_id,
   } = body as any;
   const isTill = channel === 'pos';
-  if (isTill && !location_id) return json({ error: 'location_id required for a till issue' }, 400);
+  if (isTill && !location_id) return json({ error: 'location_id required for a POS issue' }, 400);
   if (isTill && (closed_check_id == null || String(closed_check_id).trim() === '')) {
-    return json({ error: 'closed_check_id required for a till issue' }, 400);
+    return json({ error: 'closed_check_id required for a POS issue' }, 400);
   }
 
   // v5.5.207: resolve company via location_id (reliable) with user fallback.
@@ -93,7 +93,7 @@ Deno.serve(async (req) => {
   // the venue (the device arm of pos_can_access). Never an unbound session.
   const tillRefusal = async (): Promise<Response | null> => {
     const who = await callerStaffOrDevice(caller, (location_id as string) || null, String(companyId));
-    const authority = decideGiftTillAuthority({ user: caller, staff: who.staff, device: who.device, deviceReason: who.deviceReason }, 'issue gift cards at the till');
+    const authority = decideGiftTillAuthority({ user: caller, staff: who.staff, device: who.device, deviceReason: who.deviceReason }, 'issue gift cards at the POS');
     if (authority.ok) return null;
     recordAuthority(authorityLogRow({
       fn: 'gift-issue', mode: 'enforce', outcome: 'refused',

@@ -827,7 +827,7 @@ export default function Transactions({ checks: parentChecks = [], fmt: parentFmt
                   return (
                     <div key={l.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '5px 0' }}>
                       <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: 13, fontWeight: 600 }}>{l.brand || 'Card'}{l.last4 ? ` ····${l.last4}` : ''}{i === 0 ? ' · till' : ''}</div>
+                        <div style={{ fontSize: 13, fontWeight: 600 }}>{l.brand || 'Card'}{l.last4 ? ` ····${l.last4}` : ''}{i === 0 ? ' · POS' : ''}</div>
                         <div style={{ fontSize: 11, color: 'var(--t4)' }}>
                           {l.amountMinor != null ? `paid ${fmt(l.amountMinor / 100)}` : 'amount unknown'} · {l.processor}
                         </div>

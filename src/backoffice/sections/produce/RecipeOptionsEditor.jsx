@@ -192,7 +192,7 @@ export default function RecipeOptionsEditor({ detail, editable = false, reload }
                 </select>
               </Field>
             )}
-            <Field label="Option name" hint="As the customer sees it on the till ('Oat milk', 'No cheese'). Each site's own option is found by this name when nothing else matches.">
+            <Field label="Option name" hint="As the customer sees it on the POS ('Oat milk', 'No cheese'). Each site's own option is found by this name when nothing else matches.">
               <input value={f.option_name} onChange={(e) => upd({ option_name: e.target.value })} style={ui.input} aria-label="Option name" />
             </Field>
             <Field label="Menu product (optional)" hint="The option product in the Multi site menu, so every site's own option is found at once.">

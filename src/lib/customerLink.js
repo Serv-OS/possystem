@@ -176,17 +176,17 @@ export function linkMessage(code) {
     case 'phone_taken': return 'This number was just saved on another customer. Search again.';
     case 'read_failed':
     case 'no_answer': return 'Could not reach the customer records just now. Nothing was changed. Try again.';
-    case 'timeout': return 'The till did not hear back in time. Tap the member again to finish.';
+    case 'timeout': return 'The POS did not hear back in time. Tap the member again to finish.';
     case 'join_unfinished':
     case 'step_failed': return 'Linking did not finish. Nothing is lost: tap the member again to finish.';
     case 'not_allowed':
-    case 'sign_in': return `This till could not link them just now. ${MANAGER}`;
+    case 'sign_in': return `This POS could not link them just now. ${MANAGER}`;
     case 'training': return 'Linking is off in training mode.';
     case 'not_new_customer': return 'Only a new customer with just a phone number can be linked.';
     case 'no_phone': return "This order's customer has no phone number to link.";
     case 'offline':
     case 'no_venue':
-    case 'failed': return 'This till could not link them just now. Try again.';
+    case 'failed': return 'This POS could not link them just now. Try again.';
     default: return `These two could not be linked here. ${MANAGER}`;
   }
 }

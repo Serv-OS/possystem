@@ -407,7 +407,7 @@ export async function fetchDrawerSessions(locationIds, sinceIso) {
       .in('location_id', ids).gte('cash_in_at', sinceIso).order('cash_in_at', { ascending: false }).limit(2000),
     supabase.from('cash_drawers').select('id, name, location_id').in('location_id', ids).limit(500),
   ]);
-  if (s.error) return { data: null, error: s.error, absent: false, message: 'Could not read the till drawers.' };
+  if (s.error) return { data: null, error: s.error, absent: false, message: 'Could not read the POS drawers.' };
   const names = new Map((d.data || []).map((r) => [r.id, r.name]));
   return ok((s.data || []).map((r) => ({ ...r, drawer_name: names.get(r.drawer_id) || null })));
 }
@@ -418,7 +418,7 @@ export async function fetchTillDrops(locationIds, sinceIso) {
   if (!ids.length) return ok([]);
   const { data, error } = await supabase.from('cash_movements').select('id, location_id, timestamp, type, amount, drawer_id, session_id, staff_name, reason, note')
     .in('location_id', ids).in('type', ['cash_drop', 'drop']).gte('timestamp', sinceIso).order('timestamp', { ascending: false }).limit(2000);
-  return error ? { data: null, error, absent: false, message: 'Could not read the till drops.' } : ok(data || []);
+  return error ? { data: null, error, absent: false, message: 'Could not read the POS drops.' } : ok(data || []);
 }
 
 // ----------------------------------------------------------------------------
@@ -570,15 +570,15 @@ export async function fetchTradingDay(locationId, ymd) {
       let body = null; try { body = await error.context?.json?.(); } catch { /* no body */ }
       const status = error.context?.status;
       const words = status === 403 || /forbidden|not allowed/i.test(String(body?.error || ''))
-        ? 'Your login is not attached to this site, so the till figures cannot be read here. Type them, or ask ServOS to attach the site.'
-        : 'Could not reach the till figures for this day. You can still type them.';
+        ? 'Your login is not attached to this site, so the POS figures cannot be read here. Type them, or ask ServOS to attach the site.'
+        : 'Could not reach the POS figures for this day. You can still type them.';
       return { data: null, error, absent: false, message: words };
     }
-    if (data?.error) return { data: null, error: new Error(data.error), absent: false, message: 'Could not reach the till figures for this day. You can still type them.' };
+    if (data?.error) return { data: null, error: new Error(data.error), absent: false, message: 'Could not reach the POS figures for this day. You can still type them.' };
     const row = (data?.rows || []).find((r) => r.date === ymd) || data?.rows?.[0] || null;
     return ok({ row, settings: data?.settings || null, tz: data?.tz || null, dayStart: data?.day_start || null, demoLeftOut: !!data?.demo_left_out });
   } catch (e) {
-    return { data: null, error: e, absent: false, message: 'The till figures took too long. You can still type them.' };
+    return { data: null, error: e, absent: false, message: 'The POS figures took too long. You can still type them.' };
   }
 }
 
@@ -644,7 +644,7 @@ async function readSystemDay(locationId, ymd) {
     if (r?.error) { patternFailed = true; continue; }
     for (const c of r?.data || []) patternChecks.push({ minutes: minutesInTz(c.closed_at, tz), total: c.total, voided: c.voided, status: c.status });
   }
-  if (patternFailed && !patternChecks.length) problems.push('The till history for the daypart split could not be read.');
+  if (patternFailed && !patternChecks.length) problems.push('The POS history for the daypart split could not be read.');
 
   let reviews = []; let cardCount = 0;
   if (reviewsRes?.error) problems.push('Reviews could not be read.');

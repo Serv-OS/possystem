@@ -143,9 +143,9 @@ test('the banner shows only when the server said the link is lost', () => {
   assert.equal(shouldShowLinkBanner({ lost: false, suspect: true }), false, 'a refused write alone is not proof');
   assert.equal(shouldShowLinkBanner(null), false);
   const t = linkBannerText({ kind: 'till', venueName: 'Provo' });
-  assert.equal(t.title, 'This till is not linked to Provo.');
-  assert.match(t.body, /Your open orders are safe on this till/);
-  assert.match(t.body, /Bar tabs hidden on this till come back/);
+  assert.equal(t.title, 'This POS is not linked to Provo.');
+  assert.match(t.body, /Your open orders are safe on this POS/);
+  assert.match(t.body, /Bar tabs hidden on this POS come back/);
   assert.equal(linkBannerText({ kind: 'kiosk' }).title, 'This kiosk is not linked to its venue.');
 });
 
@@ -526,8 +526,8 @@ test('fix round 2 (HIGH): no card payment on a device that is not linked', () =>
   assert.deepEqual(cardLinkDecision({ linkState: 'unknown', boundAgoMs: null, hasSecret: true }), { ok: false, reason: 'unknown' });
   assert.deepEqual(cardLinkDecision({ linkState: 'unknown', supported: false }), { ok: true, reason: 'unsupported' });
   assert.match(cardLinkRefusalMessage({ kind: 'kiosk' }), /ask a member of staff\. Nothing has been charged\./);
-  assert.match(cardLinkRefusalMessage({ kind: 'till', venueName: 'Beta', reason: 'not_linked' }), /^This till is not linked to Beta, so it cannot take card payments\. Nothing has been charged\./);
-  assert.match(cardLinkRefusalMessage({ kind: 'till', reason: 'unknown' }), /Could not check that this till is linked/);
+  assert.match(cardLinkRefusalMessage({ kind: 'till', venueName: 'Beta', reason: 'not_linked' }), /^This POS is not linked to Beta, so it cannot take card payments\. Nothing has been charged\./);
+  assert.match(cardLinkRefusalMessage({ kind: 'till', reason: 'unknown' }), /Could not check that this POS is linked/);
   // Before file A no round trip is added: only while a check said "unsupported" in the last 90 s.
   assert.equal(cardLinkCheckNeeded({ supported: false, unsupportedAgoMs: 1000 }), false);
   assert.equal(cardLinkCheckNeeded({ supported: false, unsupportedAgoMs: CARD_UNSUPPORTED_TRUST_MS + 1 }), true);

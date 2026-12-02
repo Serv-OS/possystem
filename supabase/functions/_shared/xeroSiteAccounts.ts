@@ -23,11 +23,11 @@ type Site = { name: string; code: string };
 
 export const RECOMMENDED: Record<string, (site: Site) => any> = {
   cardClearing: (x) => ({ Name: `Card clearing ${x.name}`.slice(0, 150), Code: `CC${x.code}`.slice(0, 10), Type: 'CURRENT', EnablePaymentsToAccount: true, Description: 'Card takings waiting for the processor payout (ServOS).' }),
-  cashInTill: (x) => ({ Name: `Cash in till ${x.name}`.slice(0, 150), Code: `CT${x.code}`.slice(0, 10), Type: 'BANK', BankAccountNumber: `SOS-CASH-${x.code}`.slice(0, 30) }),
+  cashInTill: (x) => ({ Name: `Cash in POS ${x.name}`.slice(0, 150), Code: `CT${x.code}`.slice(0, 10), Type: 'BANK', BankAccountNumber: `SOS-CASH-${x.code}`.slice(0, 30) }),
   giftLiability: () => ({ Name: 'Gift card liability', Code: 'SOSGIFT', Type: 'CURRLIAB', EnablePaymentsToAccount: true, Description: 'Gift cards sold and not yet spent (ServOS).' }),
   tipsPayable: () => ({ Name: 'ServOS Tips Payable', Code: 'SOSTIPS', Type: 'CURRLIAB', Description: 'Tips owed to staff (ServOS).' }),
   servicePayable: () => ({ Name: 'ServOS Service Charge Payable', Code: 'SOSSVCCHG', Type: 'CURRLIAB', Description: 'Service charge owed to staff (ServOS).' }),
-  discounts: () => ({ Name: 'Sales discounts', Code: 'SOSDISC', Type: 'REVENUE', Description: 'Discounts, rewards and comps given at the till (ServOS).' }),
+  discounts: () => ({ Name: 'Sales discounts', Code: 'SOSDISC', Type: 'REVENUE', Description: 'Discounts, rewards and comps given at the POS (ServOS).' }),
   // 13 Oct 2026: where the "Card fees" line of the daily sales invoice posts. One per organisation.
   cardFees: () => ({ Name: 'Card fees', Code: 'SOSFEES', Type: 'EXPENSE', Description: 'Card processing fees taken by the card processor before each payout (ServOS).' }),
 };

@@ -139,7 +139,7 @@ test('plain words for kinds, types and channels, and a kind nobody listed still 
   assert.equal(orderTypeLabel('dine-in'), 'Eat in');
   assert.equal(orderTypeLabel('drive-thru'), 'Drive thru');
   assert.equal(orderTypeLabel('click-and-collect'), 'Click and collect');
-  assert.equal(channelLabel('pos'), 'Till');
+  assert.equal(channelLabel('pos'), 'POS');
   assert.equal(channelLabel('qr'), 'QR');
   assert.equal(channelLabel(null), 'Other');
 });

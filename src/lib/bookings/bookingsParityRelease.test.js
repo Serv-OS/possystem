@@ -184,7 +184,7 @@ test('refunds: a no show charge is refunded from its own check, never from the R
   assert.deepEqual(REFUNDABLE_KINDS, ['prepay', 'deposit']);
   const r = refundCheck({ parent: { id: PAY, kind: 'no_show_charge', status: 'captured', amount: 40 }, rows: [], amountMinor: 4000 });
   assert.equal(r.ok, false);
-  assert.match(r.error, /own check.*History on the till/);
+  assert.match(r.error, /own check.*History on the POS/);
 });
 
 test('reports: a refund is counted once, on the payment it gives back, and a hold reads hold_minor', () => {

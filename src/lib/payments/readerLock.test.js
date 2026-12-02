@@ -458,7 +458,7 @@ test('lateMoneyAlert: urgent, names the amount, card and time, and tells the man
   assert.equal(a.title, 'Card payment taken after it was cancelled: £6.00');
   assert.equal(a.body,
     'Adyen shows the card machine took £6.00 (Visa ••1234) for order R14202 at 07:44. '
-    + 'The till had already cancelled that payment as not charged, so no sale was recorded. '
+    + 'The POS had already cancelled that payment as not charged, so no sale was recorded. '
     + 'If the customer also paid another way, refund this card payment in Adyen. If they did not, record the sale by hand.');
   const bare = lateMoneyAlert({ amountMinor: 1250, currency: 'USD' });
   assert.equal(bare.title, 'Card payment taken after it was cancelled: $12.50');

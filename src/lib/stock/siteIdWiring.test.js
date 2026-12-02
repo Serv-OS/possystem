@@ -479,7 +479,7 @@ const MAIN_SHA = {
   'backoffice/sections/produce/RecipesSite.jsx': '390e3c9bbbf43791a46773a79cb0bfeea3ca9c33907b72030e6e42f62e2f1374',   // from the first import line (the moved file's comment is new)
   // v5.11.92: the drainer release changed this modal for every company (dish waste always goes
   // through stock_record_waste, no browser fallback), so the pin is that text, not 5.11.84's.
-  'components/PosWasteModal.jsx': 'e5969f614a54d87dcd77498bdb126a5f718f8404b4504f5b74c55697a6f2d128',
+  'components/PosWasteModal.jsx': '9dce8fbd16849820f2a03de9bae24da511a87d64dda589a195952c9e62b53a11',   // 5.12.195: the waste refusal says POS, not till; was e5969f61
 };
 
 test('one site companies: every edited screen is main\'s text once its inert Drop 1 edits are undone (sha256)', () => {

@@ -428,7 +428,7 @@ export function alertWords(a) {
   if (a.reason === 'silent') {
     // Silent for a whole day (or never heard from): "today" is true and reads better than a count of hours.
     const quiet = Number.isFinite(a.silentMs) && a.silentMs < DAY_MS ? `for ${span(a.silentMs)}` : 'today';
-    return { title: `${a.name} is not showing orders`, body: `This till has not heard from it ${quiet}. ${waiting} Check that screen and its WiFi. Tell the kitchen the orders by hand.` };
+    return { title: `${a.name} is not showing orders`, body: `This POS has not heard from it ${quiet}. ${waiting} Check that screen and its WiFi. Tell the kitchen the orders by hand.` };
   }
   const noBump = Number.isFinite(a.noBumpMs) ? a.noBumpMs : a.oldestWaitMs;
   return { title: `${a.name} has not bumped anything for ${span(noBump)}`, body: `${waiting} Check that screen is showing them.` };
@@ -464,7 +464,7 @@ export function heardWords({ state, silentMs } = {}) {
 /** Status drawer: the test ticket, said honestly. state: 'sent' | 'silent' | 'bumped' | 'waiting'. */
 export function testTicketWords({ state, name, silentMs = 0 } = {}) {
   if (state === 'bumped') return `${name} bumped the test ticket. It is working.`;
-  if (state === 'silent') return `Sent, but this till has not heard from ${name} for ${span(silentMs)}. It may not show.`;
+  if (state === 'silent') return `Sent, but this POS has not heard from ${name} for ${span(silentMs)}. It may not show.`;
   if (state === 'waiting') return `Not bumped yet. If the test ticket is not on ${name}, that screen is not getting orders: check its WiFi and restart it.`;
   return `Test ticket sent. Bump it on ${name} to prove the screen is working.`;
 }

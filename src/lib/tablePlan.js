@@ -582,7 +582,7 @@ export function deleteRefusalReason(table, { tables = [], dbRows = [], qrRows = 
   for (const r of dbRows || []) {
     if (!r || !isMine(r.table_id) || !r.session) continue;
     if (isClosed(r.table_id, r.session)) continue;
-    return r.table_id === table.id ? `${shown} has an open order on a till, close or move it first` : `${shown} has an open split check on a till, close or move it first`;
+    return r.table_id === table.id ? `${shown} has an open order on a POS, close or move it first` : `${shown} has an open split check on a POS, close or move it first`;
   }
   const label = String(table?.label || '').trim().toLowerCase();
   for (const o of qrRows || []) {

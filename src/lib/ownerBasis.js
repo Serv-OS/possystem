@@ -124,7 +124,7 @@ export function cardLines(basis, currency = 'GBP') {
  * a dollar venue's till prices are before tax, so only 'till prices'.
  */
 export function topItemsNote(currency = 'GBP') {
-  return taxWord(currency) === 'VAT' ? ' · till prices, including VAT' : ' · till prices';
+  return taxWord(currency) === 'VAT' ? ' · POS prices, including VAT' : ' · POS prices';
 }
 
 /** 'Net sales' or 'Gross sales'. */
@@ -148,7 +148,7 @@ export function reportNotes(basis, currency = 'GBP') {
     sales: salesLabel(basis, currency),
     types: `${salesWord(basis)}, ${label[0].toLowerCase()}${label.slice(1)}, before refunds.`,
     payments: `What each kind took for goods, including ${tax}, tips out. ${SWITCH_LEAVES}`,
-    exceptions: `${tax === 'VAT' ? 'Including VAT' : 'As rung up on the till'}. ${SWITCH_LEAVES}`,
+    exceptions: `${tax === 'VAT' ? 'Including VAT' : 'As rung up on the POS'}. ${SWITCH_LEAVES}`,
   };
 }
 

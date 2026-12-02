@@ -571,7 +571,7 @@ export default function OrdersHub() {
     if (!confirm(
       `Table ${tab.tableLabel}: the guest closed this tab on their phone and their card paid ${money(short.paidMinor / 100)} of ${money(short.dueMinor / 100)}.\n\n`
       + `The card is NOT charged again. Close the tab now, booking ${money(short.paidMinor / 100)}?`
-      + (short.restMinor > 0 ? `\n\nTake the remaining ${money(short.restMinor / 100)} on the till as its own sale.` : '')
+      + (short.restMinor > 0 ? `\n\nTake the remaining ${money(short.restMinor / 100)} on the POS as its own sale.` : '')
     )) return;
     setClosingTabRef(tab.payment_intent_id || tab.key);
     try {
@@ -595,7 +595,7 @@ export default function OrdersHub() {
       } else {
         if (!ccErr) earnQrSale(check);   // v5.11.81: the tab earns (never twice: a duplicate close books nothing)
         showToast(`Table ${tab.tableLabel}: closed, ${money(short.paidMinor / 100)} booked from the guest's card`
-          + (short.restMinor > 0 ? `. Take ${money(short.restMinor / 100)} on the till.` : ''), 'success', 9000);
+          + (short.restMinor > 0 ? `. Take ${money(short.restMinor / 100)} on the POS.` : ''), 'success', 9000);
       }
       (tab.rows || []).forEach(r => setTimeout(() => removeFromQueue(r.ref), 8000));
       if (tab.tableId && tab.firstRow?.location_id) {
@@ -623,7 +623,7 @@ export default function OrdersHub() {
     const linkGate = await confirmLinkBeforeCard();
     if (!linkGate.ok) {
       showToast(shortTab
-        ? 'This till is not linked to its venue, so it cannot close this tab. Use another till, or ask a manager to pair it again.'
+        ? 'This POS is not linked to its venue, so it cannot close this tab. Use another POS, or ask a manager to pair it again.'
         : linkGate.message, 'error');
       return;
     }
@@ -1461,7 +1461,7 @@ function QrTabCard({ tab, onForceClose, onRelease, onAdvance, closingTab, paymen
           </div>
         </div>
         {tab.isOpenTab && shortLine ? (
-          <span title={`The guest's card was charged on their phone. ${shortLine}. Do not charge it again: take the rest on the till as its own sale.`} style={{ fontSize:10, fontWeight:800, padding:'3px 8px', borderRadius:12,
+          <span title={`The guest's card was charged on their phone. ${shortLine}. Do not charge it again: take the rest on the POS as its own sale.`} style={{ fontSize:10, fontWeight:800, padding:'3px 8px', borderRadius:12,
             background:'#fde68a', color:'#78350f', border:'1px solid #f59e0b', whiteSpace:'nowrap',
           }}>PAYMENT SHORT · {shortLine.toUpperCase()}</span>
         ) : tab.isOpenTab ? (

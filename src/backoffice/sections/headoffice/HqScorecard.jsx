@@ -189,7 +189,7 @@ export default function HqScorecard({ hq, go }) {
   if (state.absent) {
     return (
       <div style={page}>
-        <PageHead title="Where the sites stand" sub="Ranked by prime cost, food and labour together. Sales from the tills, the rest from Daily numbers." />
+        <PageHead title="Where the sites stand" sub="Ranked by prime cost, food and labour together. Sales from the POS, the rest from Daily numbers." />
         <AbsentCard message={state.error || 'Ask ServOS to run migration 20261130a.'} />
       </div>
     );
@@ -197,7 +197,7 @@ export default function HqScorecard({ hq, go }) {
 
   return (
     <div style={page}>
-      <PageHead title="Where the sites stand" sub="Ranked by prime cost, food and labour together. Sales from the tills, the rest from Daily numbers." right={right} />
+      <PageHead title="Where the sites stand" sub="Ranked by prime cost, food and labour together. Sales from the POS, the rest from Daily numbers." right={right} />
       {loading && <LoadingLine>Loading</LoadingLine>}
       <AmberLine>{state.error}</AmberLine>
       <AmberLine>{state.snapMessage}</AmberLine>
@@ -220,7 +220,7 @@ export default function HqScorecard({ hq, go }) {
           note={more.hasOps ? `${num(more.critical)} critical` : 'No temperature readings found'} icon="warn" />
       </div>
 
-      <SectionHead title="Prime cost ladder" sub={`Lowest prime cost first. ${periodWord} on the tills.`} />
+      <SectionHead title="Prime cost ladder" sub={`Lowest prime cost first. ${periodWord} on the POS.`} />
       <div style={{ ...card, padding: 0, overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 900 }}>
           <thead>

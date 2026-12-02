@@ -338,7 +338,7 @@ export default function AdyenEnvironmentControls({ opsLocationId, platformLocati
 
         <div style={{ ...S.desc, marginTop: 6 }}>
           {isLive
-            ? `Every card taken at ${name} is charged for real on the ${region} account: tills, online, table pay and bookings. Refunds and disputes are real too.`
+            ? `Every card taken at ${name} is charged for real on the ${region} account: POS, online, table pay and bookings. Refunds and disputes are real too.`
             : `Card payments at ${name} go to the Adyen test system. Only test cards work. Nobody is charged.`}
           {liveRegions && <> Live keys are set on the server for: <span style={S.mono}>{liveRegions.length ? liveRegions.join(', ') : 'none'}</span>.</>}
         </div>

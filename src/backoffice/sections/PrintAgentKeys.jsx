@@ -59,7 +59,7 @@ export default function PrintAgentKeys({ S = {} }) {
       <div style={S.h2}>Print agent key</div>
       <div style={{ padding:'0 14px 14px' }}>
         <div style={{ fontSize:12, color:'var(--t3)', lineHeight:1.5, marginBottom:8 }}>
-          Only for a computer running the print agent. Tills need nothing here.
+          Only for a computer running the print agent. The POS needs nothing here.
         </div>
         <input style={S.input} value={label} placeholder="Name, e.g. Kitchen PC" onChange={(e) => setLabel(e.target.value)} />
         <button onClick={issue} disabled={!loc || busy}

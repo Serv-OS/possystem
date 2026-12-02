@@ -108,9 +108,9 @@ export default function PairingScreen({ onPaired }) {
     const prevLoc = getActiveLocationSync();
     if (prevLoc && data.location_id && prevLoc !== data.location_id) {
       const left = await unsentWork();
-      if (left > 0 && !window.confirm(`This till still holds ${left} unsent item(s) for its old venue. Pairing it to ${claim.location?.name || 'another venue'} removes them from this till. Pair anyway?`)) {
+      if (left > 0 && !window.confirm(`This POS still holds ${left} unsent item(s) for its old venue. Pairing it to ${claim.location?.name || 'another venue'} removes them from this POS. Pair anyway?`)) {
         setLoading(false);
-        return setError('Pairing cancelled. The unsent work is still on this till.');
+        return setError('Pairing cancelled. The unsent work is still on this POS.');
       }
     }
 

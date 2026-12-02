@@ -60,7 +60,7 @@ test('the 8 second bridge timeout: timeout, known to be an iPad', () => {
 test('Android EHOSTUNREACH is unreachable, NOT timeout, even though the text says "after 5000ms"', () => {
   const g = printerErrorGuidance(AND_UNREACH, at);
   assert.equal(g.kind, 'unreachable');
-  assert.ok(g.steps.includes('Check the till is on the same network as the printer.'));
+  assert.ok(g.steps.includes('Check the POS is on the same network as the printer.'));
   assert.ok(!g.steps.some(s => /Local Network/.test(s)), 'no iPad step on an Android till');
 });
 
@@ -82,10 +82,10 @@ test('connect timed out, in both Android shapes and the iOS code, is timeout', (
   assert.equal(printerErrorKind(IOS_60), 'timeout');
   // With no device in the text, the words cover both.
   const g = printerErrorGuidance(AND_TIMEOUT_SHORT, at);
-  assert.ok(g.steps.includes('Check the till or iPad is on the same network as the printer.'));
+  assert.ok(g.steps.includes('Check the POS or iPad is on the same network as the printer.'));
   // The viewing device fills the gap when the text does not say.
   const onTill = printerErrorGuidance(AND_TIMEOUT_SHORT, { ...at, device: 'android' });
-  assert.ok(onTill.steps.includes('Check the till is on the same network as the printer.'));
+  assert.ok(onTill.steps.includes('Check the POS is on the same network as the printer.'));
 });
 
 test('Unable to resolve host: address, names the bad address', () => {
@@ -114,14 +114,14 @@ test('policy denied: permission, points at Local Network on an iPad', () => {
 test('Android EPERM: permission, points at a VPN or firewall, never at iPad Settings', () => {
   const g = printerErrorGuidance(AND_EPERM, at);
   assert.equal(g.kind, 'permission');
-  assert.deepEqual(g.steps, ['On an Android till, turn off any VPN or firewall app.', 'Then try again.']);
+  assert.deepEqual(g.steps, ['On an Android POS, turn off any VPN or firewall app.', 'Then try again.']);
 });
 
 test('network is down or unreachable: the device has no network', () => {
   assert.equal(printerErrorGuidance(IOS_50, at).kind, 'nonetwork');
   assert.equal(printerErrorGuidance(IOS_50, at).title, 'The iPad has no network connection.');
   assert.equal(printerErrorGuidance(AND_NETUNREACH, at).kind, 'nonetwork');
-  assert.equal(printerErrorGuidance(AND_NETUNREACH, at).title, 'The till has no network connection.');
+  assert.equal(printerErrorGuidance(AND_NETUNREACH, at).title, 'The POS has no network connection.');
 });
 
 test('a reset or broken pipe: the printer was found but dropped the print', () => {
@@ -164,7 +164,7 @@ test('app written texts stay as they are: unknown, shown as the main line, no se
 
 test('no text at all: falls back to the words for this device', () => {
   assert.equal(printerErrorGuidance('', { env: 'native' }).title, 'Printer did not answer. Check it is on and on the same Wi-Fi as this device.');
-  assert.equal(printerErrorGuidance(null, { env: 'browser' }).title, 'No printer connection from a browser. Print from the till app on this device.');
+  assert.equal(printerErrorGuidance(null, { env: 'browser' }).title, 'No printer connection from a browser. Print from the POS app on this device.');
   assert.equal(printerErrorGuidance(undefined, { env: 'ios-old' }).kind, 'unknown');
   assert.equal(printerErrorGuidance(undefined).kind, 'unknown');
 });

@@ -30,7 +30,7 @@ export const DEFAULT_SECTIONS = [
 export const defaultSections = () => DEFAULT_SECTIONS.map(s => ({ ...s }));
 
 export const MIGRATION_TEXT = 'Run the sections database update first (20260918c): the section change was NOT saved';
-export const TILLS_TEXT = 'Tills pick section changes up on Push to POS or their next floor plan read (within a few minutes)';
+export const TILLS_TEXT = 'Every POS picks section changes up on Push to POS or its next floor plan read (within a few minutes)';
 
 const CACHE_KEY = 'rpos-saved-sections';
 // A table filed under a section id that is not in the list (or no section at all) is shown under

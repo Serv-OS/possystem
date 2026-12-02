@@ -142,7 +142,7 @@ export default function PaymentCheckModal({ order, onClose, onSettled }) {
           <div>
             {short && (
               <div style={{ fontSize: 12, color: 'var(--t2)', marginBottom: 6, lineHeight: 1.5 }}>
-                Confirming books only the {money(short.provenMinor / 100)} the online payment took. If you took the rest on the till, that is its own sale.
+                Confirming books only the {money(short.provenMinor / 100)} the online payment took. If you took the rest on the POS, that is its own sale.
               </div>
             )}
             <div style={{ fontSize: 12, color: 'var(--t3)', marginBottom: 6 }}>What did you check? For example "seen in Adyen, 12.50".</div>
