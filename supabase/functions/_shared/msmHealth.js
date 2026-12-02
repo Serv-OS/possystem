@@ -70,7 +70,12 @@ export function checkSite(plan, opts = {}) {
   // a site that had none: the line says noPrice) is not a missing price.
   const priceWritten = new Set(listOf(plan.lines).filter((l) => l.table === 'items' && ((l.column === 'pricing.base' && !l.noPrice) || l.column === '(new)')).map((l) => l.id));
   const productOf = new Map(listOf(plan.lines).filter((l) => l.productId).map((l) => [l.id, l.productId]));
-  const nameOf = (i) => i?.menu_name || i?.name || i?.id;
+  // 5.12.191: a size is named with its product, "Green Tea (Small Boy)" (Coffee Boy, 2 Dec 2026).
+  const nameOf = (i) => {
+    const n = i?.menu_name || i?.name || i?.id;
+    const par = i?.parent_id ? byId.get(i.parent_id) : null;
+    return par ? `${par.menu_name || par.name || 'A product'} (${n})` : n;
+  };
   const active = (i) => i && i.archived === false;
   const optionOnly = (i) => !!i && i.type === 'subitem' && i.sold_alone !== true;
   const siteName = opts.siteName || 'this site';
@@ -88,7 +93,8 @@ export function checkSite(plan, opts = {}) {
     if (!i) continue;
     const productId = productOf.get(id);
     const label = `"${nameOf(i)}"`;
-    if (active(i) && !i.cat && !optionOnly(i)) {
+    // 5.12.191: a size sits under its product on the till, so it never needs a category of its own.
+    if (active(i) && !i.cat && !optionOnly(i) && !i.parent_id) {
       if (catWritten.has(id)) push(blocking, { code: 'no_category', words: `${label} has no category at this site.`, productId });
       else push(warnings, { code: 'no_category_kept', words: `${label} has no category at this site (kept from the venue).`, productId });
     }
@@ -168,7 +174,8 @@ export function checkSite(plan, opts = {}) {
   const managed = new Set(listOf(plan.managedItemIds));
   const fullName = (i) => {
     const parent = i?.parent_id ? byId.get(i.parent_id) : null;
-    return parent ? `${nameOf(parent)}, ${nameOf(i)}` : nameOf(i);
+    const plain = (x) => x?.menu_name || x?.name || x?.id;
+    return parent ? `${plain(parent)}, ${plain(i)}` : plain(i);
   };
   for (const id of listOf(plan.insertedItemIds)) {
     const i = byId.get(id);
