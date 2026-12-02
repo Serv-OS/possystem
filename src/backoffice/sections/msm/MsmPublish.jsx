@@ -11,7 +11,7 @@
 //      out by the same planner the server runs (msmDiff.previewSet over each site's rows, read
 //      fresh).
 //   3. When: now, or a date and time read on each site's own clock, starting a few minutes early so
-//      it is on every till by then. Overlaps with other scheduled sets are spelled out.
+//      it is on every POS by then. Overlaps with other scheduled sets are spelled out.
 //   4. The button says what it does: "Publish to 6 sites now" or "Schedule for Mon 1 Dec 06:00
 //      (starts 05:55)". After Publish now, each site's progress shows here until it is done.
 // Nothing here writes a venue row: msm_publish_now / msm_schedule_set freeze the draft and the
@@ -31,7 +31,7 @@
 //     [Leave it as Leeds's own] (lib/msm/msmDriftView.js). The publish needs one tick per site
 //     whose changes it overwrites; unsettled lines never block.
 //   * Which sites are trading now, on their own clocks; "Or schedule it for <the next 06:00>" beside
-//     Publish now; when to start and the counter tills under "More options".
+//     Publish now; when to start and the counter POS under "More options".
 //   * Health lines say the fix and carry it: [Open product], [Turn the option off there too].
 
 import { publishDrift, overwriteCounts, putBackChanges, keepChanges, bringInOption, driftNamesOf } from '../../../lib/msm/msmDriftView';
@@ -198,7 +198,7 @@ export default function MsmPublish({ api, menu, live, eff, sites, sets, working,
   const checking = sales === undefined || (mode === 'now' && trading === undefined);
 
   const publishNow = async () => {
-    const tills = idle ? 'counter tills between sales (never mid sale)' : 'counter tills when staff tap Sync POS';
+    const tills = idle ? 'counter POS between sales (never mid sale)' : 'counter POS when staff tap Sync POS';
     const yes = await confirm({
       title: `${publishNowWords(reachSites)}?`,
       words: `${headline?.words ? `${headline.words}.\n\n` : ''}${quietSites > 0 ? `Nothing changes at the other ${quietSites} site${quietSites === 1 ? '' : 's'}.\n\n` : ''}Kiosks, kitchen screens and handhelds update straight away, ${tills}.`,
@@ -223,7 +223,7 @@ export default function MsmPublish({ api, menu, live, eff, sites, sets, working,
     const r = await api.schedule(working.id, runLocal, lead, idle);
     setBusy(false);
     if (!r.ok) { setNote({ tone: 'bad', text: r.words }); return; }
-    setNote({ tone: 'good', text: `"${working.title}" is scheduled for ${scheduleButtonWords(runLocal, tz, lead).replace(/^Schedule for /, '')}. Nobody needs to be there: ${idle ? 'counter tills take it between sales, the rest straight away' : 'kiosks, kitchen screens and handhelds take it straight away; counter tills show Sync POS'}.` });
+    setNote({ tone: 'good', text: `"${working.title}" is scheduled for ${scheduleButtonWords(runLocal, tz, lead).replace(/^Schedule for /, '')}. Nobody needs to be there: ${idle ? 'counter POS take it between sales, the rest straight away' : 'kiosks, kitchen screens and handhelds take it straight away; counter POS show Sync POS'}.` });
     setWorkingId(null);
     await refreshSets();
     await history.refresh();
@@ -258,7 +258,7 @@ export default function MsmPublish({ api, menu, live, eff, sites, sets, working,
           <div style={ui.h2}>Review and publish</div>
           <div style={{ ...ui.sub, marginBottom: drafts.length ? 12 : 0 }}>
             {drafts.length
-              ? 'Changes collect in a draft. Pick one to see exactly what it changes at each site, then publish it now or schedule it, for example new products on the tills by 1 Dec 06:00.'
+              ? 'Changes collect in a draft. Pick one to see exactly what it changes at each site, then publish it now or schedule it, for example new products on the POS by 1 Dec 06:00.'
               : 'No draft to publish. Make a change on the Products tab first.'}
           </div>
           {drafts.map((d) => (
@@ -286,11 +286,11 @@ export default function MsmPublish({ api, menu, live, eff, sites, sets, working,
             <div style={{ ...ui.h2, flex: 1, margin: 0 }}>{working.title}</div>
             {sum && <Pill tone={sum.tone}>{sum.head}</Pill>}
           </div>
-          {working.run_local && <div style={{ fontSize: 14, fontWeight: 700, margin: '6px 0' }}>{scheduleButtonWords(String(working.run_local).replace(' ', 'T'), tz, working.lead_minutes).replace(/^Schedule for /, 'On the tills by ')}</div>}
+          {working.run_local && <div style={{ fontSize: 14, fontWeight: 700, margin: '6px 0' }}>{scheduleButtonWords(String(working.run_local).replace(' ', 'T'), tz, working.lead_minutes).replace(/^Schedule for /, 'On the POS by ')}</div>}
           {sum && <div style={ui.sub}>{sum.detail}</div>}
           <div style={{ ...ui.sub, marginTop: 8 }}>{working.apply_when_idle === false
-            ? 'At that time kiosks, kitchen screens and handhelds update by themselves; counter tills show Sync POS.'
-            : 'At that time the tills update by themselves: counter tills between sales, never mid sale.'} To change it, unschedule it: it becomes a draft again with every change kept.</div>
+            ? 'At that time kiosks, kitchen screens and handhelds update by themselves; counter POS show Sync POS.'
+            : 'At that time the POS updates by itself: counter POS between sales, never mid sale.'} To change it, unschedule it: it becomes a draft again with every change kept.</div>
           {canEdit && working.status === 'scheduled' && !startedAlready && (
             <div style={{ ...ui.row, marginTop: 14 }}>
               <Btn kind="primary" disabled={busy} onClick={() => stopScheduled('unschedule')}>Unschedule to change it</Btn>
@@ -363,8 +363,8 @@ export default function MsmPublish({ api, menu, live, eff, sites, sets, working,
           {tradingNow?.words && <div data-testid="msm-trading" style={{ ...ui.sub, marginTop: 8, color: tradingNow.busy.length ? 'var(--t1)' : 'var(--t3)' }}>{tradingNow.words}</div>}
           {mode === 'schedule' && (
             <div style={{ marginTop: 14 }}>
-              <Field label="On the tills by" hint={mixedClocks ? 'Read on each site\'s own clock: 06:00 means 06:00 where each site is.' : 'On the site\'s own clock.'}>
-                <input type="datetime-local" aria-label="On the tills by" style={ui.input} value={runLocal} min={minRunLocal(now, tz)} onChange={(e) => setRunLocal(e.target.value)} />
+              <Field label="On the POS by" hint={mixedClocks ? 'Read on each site\'s own clock: 06:00 means 06:00 where each site is.' : 'On the site\'s own clock.'}>
+                <input type="datetime-local" aria-label="On the POS by" style={ui.input} value={runLocal} min={minRunLocal(now, tz)} onChange={(e) => setRunLocal(e.target.value)} />
               </Field>
               {past ? <Notice tone="bad">That time has already passed{mixedClocks ? ' at one of the sites' : ''}. Pick a later one.</Notice>
                 : !note.ok ? <Notice tone="bad">{note.words}</Notice>
@@ -372,12 +372,12 @@ export default function MsmPublish({ api, menu, live, eff, sites, sets, working,
               {overlapWords.map((w) => <div key={w} style={{ marginTop: 8 }}><Notice>{w}</Notice></div>)}
             </div>
           )}
-          <div style={{ ...ui.sub, marginTop: 12 }}>Tills, kiosks, kitchen screens and online update by themselves. Nobody needs to be there.</div>
+          <div style={{ ...ui.sub, marginTop: 12 }}>POS, kiosks, kitchen screens and online update by themselves. Nobody needs to be there.</div>
           <Btn small kind="link" style={{ padding: '6px 0 0' }} onClick={() => setMoreOpen((x) => !x)} aria-expanded={moreOpen}>{moreOpen ? 'Fewer options' : 'More options'}</Btn>
           {moreOpen && (
             <div style={{ marginTop: 8, padding: '10px 12px', borderRadius: 10, background: 'var(--bg2)' }}>
               {mode === 'schedule' && (
-                <Field label="Start" hint="Starting a few minutes early means every till has it by the time you picked.">
+                <Field label="Start" hint="Starting a few minutes early means every POS has it by the time you picked.">
                   <select aria-label="Start" style={ui.input} value={lead} onChange={(e) => setLead(Number(e.target.value))}>
                     {LEADS.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
                   </select>
@@ -385,12 +385,12 @@ export default function MsmPublish({ api, menu, live, eff, sites, sets, working,
               )}
               <label style={{ ...ui.row, alignItems: 'flex-start', fontSize: 13, cursor: 'pointer' }}>
                 <input type="checkbox" checked={idle} onChange={(e) => setIdle(e.target.checked)} style={{ marginTop: 2 }} />
-                <span>Counter tills update by themselves between sales<span style={{ ...ui.sub, display: 'block' }}>Never in the middle of a sale: a till with an order open takes it as soon as that sale ends. Off: staff see the usual Sync POS banner and tap it.</span></span>
+                <span>Counter POS update by themselves between sales<span style={{ ...ui.sub, display: 'block' }}>Never in the middle of a sale: a POS with an order open takes it as soon as that sale ends. Off: staff see the usual Sync POS banner and tap it.</span></span>
               </label>
               <div style={{ ...ui.sub, marginTop: 10 }}>
                 {mode === 'schedule'
-                  ? `The server publishes at that time. Kiosks, kitchen screens and handhelds take it straight away, ${idle ? 'counter tills between sales' : 'counter tills when staff tap Sync POS'}, online and QR on their next page load, menu boards within two minutes. A till that was off catches up when it is back on. You are emailed if a site fails.`
-                  : `Kiosks, kitchen screens and handhelds take it in the next few seconds, ${idle ? 'counter tills between sales' : 'counter tills when staff tap Sync POS'}, online and QR on their next page load, menu boards within two minutes.`}
+                  ? `The server publishes at that time. Kiosks, kitchen screens and handhelds take it straight away, ${idle ? 'counter POS between sales' : 'counter POS when staff tap Sync POS'}, online and QR on their next page load, menu boards within two minutes. A POS that was off catches up when it is back on. You are emailed if a site fails.`
+                  : `Kiosks, kitchen screens and handhelds take it in the next few seconds, ${idle ? 'counter POS between sales' : 'counter POS when staff tap Sync POS'}, online and QR on their next page load, menu boards within two minutes.`}
               </div>
             </div>
           )}

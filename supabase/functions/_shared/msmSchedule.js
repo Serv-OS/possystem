@@ -9,8 +9,8 @@
 // THE RULES
 //   * The time a person picks is read on EACH SITE'S OWN CLOCK (locations.timezone; the venue
 //     clock invariant). A UK chain is all Europe/London; a mixed company gets one due time per site.
-//   * "On the POS by X": a set starts lead_minutes (default 5) BEFORE X, so it is on every till by
-//     X. The screen says "Starts 05:55 so it is on every till by 06:00". Lead 0 is allowed.
+//   * "On the POS by X": a set starts lead_minutes (default 5) BEFORE X, so it is on every POS by
+//     X. The screen says "Starts 05:55 so it is on every POS by 06:00". Lead 0 is allowed.
 //   * The database works out the same due time (public.msm_schedule_set, `at time zone`); this
 //     copy is for the screen's words and is pinned to the same answers by test.
 //   * A time that does not exist on that clock (the hour the clocks go forward) is read with the
@@ -78,20 +78,20 @@ export function whenText(utcMs, tz) {
   return f.format(new Date(utcMs)).replace(',', '');
 }
 
-/** "Starts 05:55 so it is on every till by 06:00" (or "Starts at 06:00" with lead 0). */
+/** "Starts 05:55 so it is on every POS by 06:00" (or "Starts at 06:00" with lead 0). */
 export function startsWords(local, tz, leadMinutes = DEFAULT_LEAD_MINUTES) {
   const at = localToUtc(local, tz);
   if (at == null) return '';
   const due = dueAt(local, tz, leadMinutes);
   if (due === at) return `Starts at ${clockText(at, tz)}`;
-  return `Starts ${clockText(due, tz)} so it is on every till by ${clockText(at, tz)}`;
+  return `Starts ${clockText(due, tz)} so it is on every POS by ${clockText(at, tz)}`;
 }
 
 /**
  * The words under the time box, and whether the time can be scheduled.
  *   { ok: false, words: 'Pick a date and time.' }                 the box is empty (Safari's Clear)
  *   { ok: false, past: true, words: 'That time has already passed' }
- *   { ok: true, words: 'Starts straight away so it is on every till by 11:00' }   the lead is already past
+ *   { ok: true, words: 'Starts straight away so it is on every POS by 11:00' }   the lead is already past
  *   { ok: true, words: startsWords(...) }
  */
 export function scheduleNote(local, tz, leadMinutes = DEFAULT_LEAD_MINUTES, now = Date.now()) {
@@ -100,7 +100,7 @@ export function scheduleNote(local, tz, leadMinutes = DEFAULT_LEAD_MINUTES, now 
   if (at == null) return { ok: false, past: false, words: 'Pick a date and time.' };
   if (at <= now) return { ok: false, past: true, words: 'That time has already passed' };
   const due = dueAt(local, tz, leadMinutes);
-  if (due <= now) return { ok: true, past: false, words: `Starts straight away so it is on every till by ${clockText(at, tz)}` };
+  if (due <= now) return { ok: true, past: false, words: `Starts straight away so it is on every POS by ${clockText(at, tz)}` };
   return { ok: true, past: false, words: startsWords(local, tz, leadMinutes) };
 }
 

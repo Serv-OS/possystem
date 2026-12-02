@@ -63,7 +63,7 @@ export default function MsmCsv({ initial = 'export', menu, live, eff, sites, row
   };
 
   return (
-    <Modal title="Prices in Excel" sub="1 Download, 2 change prices in Excel or Google Sheets, 3 bring it back. Nothing reaches the tills until you publish." width={760} onClose={onClose}
+    <Modal title="Prices in Excel" sub="1 Download, 2 change prices in Excel or Google Sheets, 3 bring it back. Nothing reaches the POS until you publish." width={760} onClose={onClose}
       dirty={mode === 'import' && !!file && !staged && !saving} dirtyWords="The file you picked is not in the draft yet."
       footer={mode === 'export' ? (
         <>
@@ -124,7 +124,7 @@ export default function MsmCsv({ initial = 'export', menu, live, eff, sites, row
                     </div>
                   )} />
               </div>
-              {staged && <Notice tone="good">In the draft. Publish shows exactly what changes at each site before anything reaches a till.</Notice>}
+              {staged && <Notice tone="good">In the draft. Publish shows exactly what changes at each site before anything reaches the POS.</Notice>}
             </div>
           )}
         </div>

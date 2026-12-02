@@ -68,7 +68,7 @@ test('THE REPRO: House Red and its variants turned on at site B, a variant price
   const eff1 = applyChanges(live, on.changes).central;
   assert.equal(stagedIndex(on.changes).sites.size, 4);
   // Builder B recheck: one counting rule. House Red and its 3 sizes are one product to a manager.
-  assert.match(statusBar({ working: { status: 'draft', title: 'Changes 17 Oct 18:00' }, rows: on.changes, central: eff1 }).words, /^1 product changed, not on the tills yet\.$/);
+  assert.match(statusBar({ working: { status: 'draft', title: 'Changes 17 Oct 18:00' }, rows: on.changes, central: eff1 }).words, /^1 product changed, not on the POS yet\.$/);
 
   // 2. Change the 250 ml glass at site B.
   const glass = sizes.find((s) => s.name === '250 ml glass');

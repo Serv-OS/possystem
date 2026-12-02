@@ -1,7 +1,7 @@
 // src/backoffice/sections/msm/MsmTimeline.jsx
 //
 // MULTI SITE MENU (v5.11.75): the Timeline tab. Coming up: every scheduled set in the order it
-// runs, with when it is on the tills, a countdown, each site's start time, the pre check an hour
+// runs, with when it is on the POS, a countdown, each site's start time, the pre check an hour
 // before ("Will fail") and the overlaps between sets; View, Unschedule (back to a draft with every
 // change kept) and Cancel until it starts. Below: every publish as a version, newest first, with
 // each site's result, what it wrote there in words, Retry for a site that failed, and Undo.
@@ -99,10 +99,10 @@ export default function MsmTimeline({ api, menu, live, sites, sets, canEdit, set
       {history.error && <Notice tone="bad">{history.error}</Notice>}
 
       <div>
-        <SectionHead title="Coming up" sub="Scheduled pushes run by themselves at their time, in this order. Each starts a few minutes early: kiosks, kitchen screens and handhelds take it at once, counter tills between sales (never mid sale)." />
+        <SectionHead title="Coming up" sub="Scheduled pushes run by themselves at their time, in this order. Each starts a few minutes early: kiosks, kitchen screens and handhelds take it at once, counter POS between sales (never mid sale)." />
         {!entries.length && (
           <div style={{ ...ui.card, ...ui.sub }}>
-            Nothing is scheduled. In Review and publish, pick "At a date and time" to put changes on the tills later, for example new products on the tills by Monday 06:00.
+            Nothing is scheduled. In Review and publish, pick "At a date and time" to put changes on the POS later, for example new products on the POS by Monday 06:00.
           </div>
         )}
         <div style={{ display: 'grid', gap: 12 }}>
@@ -115,7 +115,7 @@ export default function MsmTimeline({ api, menu, live, sites, sets, canEdit, set
             return (
               <div key={e.set.id} style={{ ...ui.card, display: 'grid', gridTemplateColumns: '150px minmax(0, 1fr)', gap: 16 }}>
                 <div style={{ borderRight: '1px solid var(--bdr)', paddingRight: 14 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--t4)', textTransform: 'uppercase', letterSpacing: '.06em' }}>On the tills by</div>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--t4)', textTransform: 'uppercase', letterSpacing: '.06em' }}>On the POS by</div>
                   <div style={{ fontSize: 20, fontWeight: 800, letterSpacing: '-.02em', marginTop: 4 }}>{at != null ? clockText(at, tz) : '…'}</div>
                   <div style={{ fontSize: 13, fontWeight: 650 }}>{at != null ? whenText(at, tz).replace(/ \d\d:\d\d$/, '') : local}</div>
                   <div style={{ ...ui.sub, marginTop: 6 }}>{e.set.status === 'running' ? 'Running now' : (countdownWords(e.firstDue, now) === 'due now' ? 'Starting now' : `Starts ${countdownWords(e.firstDue, now)}`)}</div>
@@ -129,7 +129,7 @@ export default function MsmTimeline({ api, menu, live, sites, sets, canEdit, set
                     {changesOf[e.set.id] ? `${draftCount(changesOf[e.set.id], applyChanges(live, changesOf[e.set.id]).central).words || 'Nothing'} · ` : ''}
                     {e.sites.length} site{e.sites.length === 1 ? '' : 's'}
                     {e.set.lead_minutes ? ` · starts ${e.firstDue != null ? clockText(e.firstDue, tz) : ''}` : ''}
-                    {e.set.apply_when_idle === false ? ' · counter tills show Sync POS' : ' · counter tills update between sales'}
+                    {e.set.apply_when_idle === false ? ' · counter POS show Sync POS' : ' · counter POS update between sales'}
                   </div>
                   {sum?.willFail?.length > 0 && <div style={{ marginTop: 8 }}><Notice tone="bad">{sum.willFail.map((w) => `${w.name} will fail: ${w.words}`).join(' ')} Fix it before then, or unschedule and take that site out.</Notice></div>}
                   {sum?.late?.length > 0 && <div style={{ marginTop: 8 }}><Notice tone="bad">{sum.detail}</Notice></div>}
@@ -169,7 +169,7 @@ export default function MsmTimeline({ api, menu, live, sites, sets, canEdit, set
         <Modal title={`Put back how it was before version ${undo.version.version_no}`} sub={undo.version.title || ''} width={620} onClose={() => setUndo(null)}
           footer={(
             <>
-              <div style={{ flex: 1, ...ui.sub }}>{undo.plan.changes.length ? `A new draft puts it back (${draftCount(undo.plan.changes, live).words}).` : 'Nothing to put back.'} Nothing reaches the tills until you publish it.</div>
+              <div style={{ flex: 1, ...ui.sub }}>{undo.plan.changes.length ? `A new draft puts it back (${draftCount(undo.plan.changes, live).words}).` : 'Nothing to put back.'} Nothing reaches the POS until you publish it.</div>
               <Btn onClick={() => setUndo(null)}>Keep it as it is</Btn>
               <Btn kind="primary" disabled={!undo.plan.changes.length || busy === `undo:${undo.version.id}`} onClick={confirmUndo}>Make a draft that undoes it</Btn>
             </>

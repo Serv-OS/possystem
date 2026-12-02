@@ -1,7 +1,7 @@
 // src/backoffice/sections/msm/MsmGroupSheet.jsx
 //
 // MULTI SITE MENU, ROUND 2 (v5.11.75): one option group, everything about it (design 1.12):
-//   * its name ("What the till shows as the question")
+//   * its name ("What the POS shows as the question")
 //   * the rule: Customers must choose, the kind of choice as three big buttons, the numbers, and the
 //     sentence it makes ("Choose exactly 1. Customers must choose before the till moves on.")
 //   * each site that keeps its own rule, with [Use the group's]
@@ -443,7 +443,7 @@ export default function MsmGroupSheet({ ctx, eff, ix, sites, stage, editable, ca
               {saving ? 'Adding…' : result.changes.length ? `Add to draft: ${draftCount(result.changes, eff).words}` : 'Add to draft'}
             </Btn>
             <Btn onClick={() => { setBuilt({ eff, draft: initDraft(eff, groupId, isNew), sync: false }); setTicked(new Set()); if (isNew) onCancel?.(); }}>{isNew ? 'Cancel' : 'Undo my edits'}</Btn>
-            <span style={ui.sub}>{sales === undefined ? "Checking last week's sales, a few seconds." : !ready && risks.length ? 'Tick each warning to go on.' : 'Nothing reaches the tills until you publish.'}</span>
+            <span style={ui.sub}>{sales === undefined ? "Checking last week's sales, a few seconds." : !ready && risks.length ? 'Tick each warning to go on.' : 'Nothing reaches the POS until you publish.'}</span>
           </div>
         </div>
       )}
@@ -540,7 +540,7 @@ function NewSubItem({ ix, taxOptions, onAdd, onClose }) {
           <Btn kind="primary" disabled={!!problem} onClick={() => onAdd(newOptionForm({ sites: [] }, { id: newId(), name: name.trim(), price: p.value.toFixed(2), newSub: { productId: newId(), soldAlone, productPrice: soldAlone ? op.value : p.value, categoryId: soldAlone ? cat : null, tax: choiceToRate(tax) } }))}>Add it to the group</Btn>
         </>
       )}>
-      <Field label="Name" hint="Its name on the till and in the kitchen.">
+      <Field label="Name" hint="Its name on the POS and in the kitchen.">
         <input autoFocus style={ui.input} value={name} maxLength={120} placeholder="Like Galaxy donut" onChange={(e) => setName(e.target.value)} />
       </Field>
       <Field label="Price when picked as an option" hint="What it adds to the product, for example 0.00 in a box of 3.">
@@ -552,10 +552,10 @@ function NewSubItem({ ix, taxOptions, onAdd, onClose }) {
       </Field>
       {soldAlone && (
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-          <Field label="Price on its own" hint="Its price on the till as a product.">
+          <Field label="Price on its own" hint="Its price on the POS as a product.">
             <input inputMode="decimal" style={ui.input} value={own} placeholder="2.50" onChange={(e) => setOwn(e.target.value)} />
           </Field>
-          <Field label="Category" hint="Where it sits on the till.">
+          <Field label="Category" hint="Where it sits on the POS.">
             <select style={ui.input} value={cat} onChange={(e) => setCat(e.target.value)}>
               <option value="">Pick a category</option>
               {tree.map((t) => <option key={t.id} value={t.id}>{'  '.repeat(t.depth)}{t.label}</option>)}

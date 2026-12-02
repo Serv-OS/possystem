@@ -167,7 +167,7 @@ export function createMsmData({ client, report = () => {}, invokeTimeoutMs = 600
      *
      * 18 Oct 2026: read PAGED, in a fixed order. The function returns a table, so the Data API's
      * max rows (1,000) cut it with no error: a seven site company had 1,259 sold site and product pairs in a
-     * week, so 259 read as "not sold" and their "will come off the till" tick vanished. Each pair is
+     * week, so 259 read as "not sold" and their "will come off the POS" tick vanished. Each pair is
      * one row (a group by), so ordering by site then product makes the pages exact. A failed or
      * too long read is ok: false (the screen says "we could not check sales"), never an empty list.
      * 100 pages is 100,000 pairs; past that it fails safe the same way.

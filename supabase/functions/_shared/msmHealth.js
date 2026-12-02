@@ -93,7 +93,7 @@ export function checkSite(plan, opts = {}) {
     if (!i) continue;
     const productId = productOf.get(id);
     const label = `"${nameOf(i)}"`;
-    // 5.12.191: a size sits under its product on the till, so it never needs a category of its own.
+    // 5.12.191: a size sits under its product on the POS, so it never needs a category of its own.
     if (active(i) && !i.cat && !optionOnly(i) && !i.parent_id) {
       if (catWritten.has(id)) push(blocking, { code: 'no_category', words: `${label} has no category at this site.`, productId });
       else push(warnings, { code: 'no_category_kept', words: `${label} has no category at this site (kept from the venue).`, productId });
@@ -185,7 +185,7 @@ export function checkSite(plan, opts = {}) {
       && normName(fullName(o)) === n && !(o.cat && o.cat === i.cat));
     if (own) push(warnings, { code: 'own_same_name', words: `${siteName} already sells its own "${fullName(own)}" (not in the Multi site menu), so it would have two. To use that one instead, take this out of the draft and bring it in on the Sites tab.`, productId: productOf.get(id) });
   }
-  // A product written on sale into a category that is not on the site's menu: no till shows it.
+  // A product written on sale into a category that is not on the site's menu: no POS shows it.
   if (plan.venueMenuId && Array.isArray(A.links)) {
     const cats = new Map(listOf(A.categories).map((c) => [c.id, c]));
     // 5.12.116: on ANY menu the Multi site menu manages at this site (its main one, and its other menus).
@@ -198,7 +198,7 @@ export function checkSite(plan, opts = {}) {
       const mine = [i.cat, ...listOf(i.cats)].filter(Boolean);
       if (!mine.length || mine.some((c) => onMenu(c))) continue;
       const c = cats.get(i.cat);
-      push(warnings, { code: 'category_off_menu', words: `"${nameOf(i)}" is in ${c ? `"${c.label}"` : 'a category'}, which is not on ${siteName}'s menu, so no till shows it there. Put that category back on the menu in ${siteName}'s Menu Manager.`, productId: productOf.get(id) });
+      push(warnings, { code: 'category_off_menu', words: `"${nameOf(i)}" is in ${c ? `"${c.label}"` : 'a category'}, which is not on ${siteName}'s menu, so no POS shows it there. Put that category back on the menu in ${siteName}'s Menu Manager.`, productId: productOf.get(id) });
     }
   }
 
@@ -214,7 +214,7 @@ export function checkSite(plan, opts = {}) {
     if (min > 0 && !listOf(def.options).length && users.length) {
       push(blocking, { code: 'required_group_empty', words: `${siteName} customers could never finish ordering ${nameOf(users[0])}${users.length > 1 ? ` (and ${users.length - 1} more)` : ''}: "${def.name}" must be chosen but has no options on at ${siteName}. Turn an option on there, or make it optional.`, venueGroupId: gid });
     } else if (!listOf(def.options).length && users.length) {
-      // An optional group with nothing to pick shows as an empty heading on the till, kiosk and
+      // An optional group with nothing to pick shows as an empty heading on the POS, kiosk and
       // HubRise (round 2 review backstop).
       push(warnings, { code: 'group_empty', words: `"${def.name}" has no options on at ${siteName}, so ${nameOf(users[0])}${users.length > 1 ? ` (and ${users.length - 1} more)` : ''} would show an empty question there. Turn its options on at ${siteName} on the Option groups tab.`, venueGroupId: gid });
     }
@@ -272,7 +272,7 @@ export function checkCentral(central, touched) {
     if (!p || p.archived || t.op === 'remove') continue;
     if (!ps.some((r) => r.product_id === pid && r.active !== false)) warnings.push({ code: 'active_nowhere', words: `"${pname(p)}" is not on sale at any site.`, productId: pid });
     // Brought back (or moved) into a category that was taken off the Multi site menu: it would go on
-    // sale where no till shows it (17 Oct verification).
+    // sale where no POS shows it (17 Oct verification).
     const gone = [p.category_id, ...listOf(p.extra_category_ids)].map((cid) => catOf.get(cid)).filter((c) => c && c.archived);
     if (gone.length && !(t.op === 'update' && !t.fields.has('archived') && !t.fields.has('category_id') && !t.fields.has('extra_category_ids'))) {
       blocking.push({ code: 'category_removed', words: `"${pname(p)}" is in "${gone[0].label}", which was taken off the Multi site menu. Move it to another category first.`, productId: pid });
