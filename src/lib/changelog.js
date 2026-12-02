@@ -1,5 +1,17 @@
 export const CHANGELOG = [
   {
+    v: '5.12.202',
+    date: '2 Dec 2026',
+    items: [
+      'Stock items, Import: the page now shows an import that is running in the background (Peter, 2 Dec 2026: "I did step 1 said it was done but there not there" and "just need an indicator if its doing it in the background"). An import is handed to a background job that starts within a minute. Until now nothing on the page said so once the pop up was closed, so the new items looked missing.',
+      'From the moment you press Import a strip sits above the list: "not started yet", then "running in the background" with the rows so far, then "finished" with the number of rows imported. The list reads itself again the moment the import finishes, and a message says so. Press OK to clear the strip.',
+      'If the import finished with notes (for example a recipe whose POS product a site does not have), the strip says how many and shows the first one. If it did not finish, it says why.',
+      'The pop up no longer reads "0 rows done" while the import waits to start. That read as done. It now says "Waiting to start. It starts within a minute.", then "Working: 4 of 10 rows so far", then "Done. Every row is imported." Copy a site reads the same way.',
+      'The strip is kept while the page stays open. If you reload the page the strip goes, and the import still finishes.',
+      'No database update is needed.',
+    ],
+  },
+  {
     v: '5.12.200',
     date: '2 Dec 2026',
     items: [

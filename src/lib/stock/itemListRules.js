@@ -694,7 +694,39 @@ export function stageWithSupplier(rows, supplier) {
 export function importProgressWords(job) {
   if (!job) return '';
   if (job.status === 'done') return 'Done.';
+  // 5.12.202: a job that has not started must never read as done ("0 rows done" did, Peter, 2 Dec 2026)
+  if (job.status === 'waiting') return IMPORT_WAITING;
   const p = job.progress || {};
   const done = isNum(p.done) ? Number(p.done) : 0;
-  return isNum(p.total) ? `${done} of ${Number(p.total)} rows done` : `${done} rows done`;
+  return isNum(p.total) ? `Working: ${done} of ${Number(p.total)} rows so far` : `Working: ${done} ${done === 1 ? 'row' : 'rows'} so far`;
+}
+
+/** What an import says before the save queue picks it up (it starts within a minute). */
+export const IMPORT_WAITING = 'Waiting to start. It starts within a minute.';
+
+/**
+ * 5.12.202: the strip Stock items shows while an import runs in the background, from one queue row
+ * (null = not read yet): { tone, head, words, finished }. A finished job says how many rows went in
+ * and, when the import could not write some, how many and the first reason.
+ */
+export function importStripWords(job, fileName = '') {
+  const file = String(fileName || '').trim();
+  const of = file ? ` of ${file}` : '';
+  if (!job || job.status === 'waiting') return { tone: 'info', head: `Import${of}: not started yet.`, words: IMPORT_WAITING, finished: false };
+  const p = job.progress || {};
+  const done = isNum(p.done) ? Number(p.done) : null;
+  const refused = Array.isArray(p.refused) ? p.refused : [];
+  if (job.status === 'failed') {
+    return { tone: 'bad', head: `Import${of}: it did not finish.`, words: `${String(job.last_error || 'It stopped').replace(/\.\s*$/, '')}. Nothing more will be imported from this file: check the file and import it again.`, finished: true };
+  }
+  if (job.status === 'done') {
+    const rows = done != null ? `${done.toLocaleString('en-GB')} ${done === 1 ? 'row' : 'rows'} imported.` : 'Every row is imported.';
+    if (refused.length) {
+      const first = String(refused[0]?.error || '').replace(/\.\s*$/, '');
+      return { tone: 'warn', head: `Import${of}: finished, with ${refused.length === 1 ? '1 note' : `${refused.length} notes`}.`,
+        words: `${rows} ${first ? `First note: ${first}.` : ''}`.trim(), finished: true };
+    }
+    return { tone: 'good', head: `Import${of}: finished.`, words: `${rows} The list below is up to date.`, finished: true };
+  }
+  return { tone: 'info', head: `Import${of}: running in the background.`, words: `${importProgressWords(job)}. You can carry on working.`, finished: false };
 }
