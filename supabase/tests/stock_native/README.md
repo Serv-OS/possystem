@@ -58,6 +58,9 @@ node --test src/lib/stock/stockImportUnitBridgesMigration.test.js    # the CI te
 # Stock import: a recipe's POS item is linked (20261230a, release 5.12.200), same database
 zsh supabase/tests/stock_native/pos_item_link_proof.sh <dir> <port>   # 30 checks: paste, check screen, by name, by id, two of a name, a site without it, again, rollback
 node --test src/lib/stock/stockImportPosItemLinkMigration.test.js    # the CI text test of 20261230a and its rollback
+# The Multi site menu recipe scan on an empty minute (20261231a, 20261231b optional, release 5.12.202), same database
+zsh supabase/tests/stock_native/msm_recipe_scan_proof.sh <dir> <port>  # 37 checks: the fault, paste, an empty minute, a publish, an old failed row, 20261231b, rollback
+node --test src/lib/stock/msmRecipeScanEmptyMigration.test.js        # the CI text test of 20261231a, its rollback and 20261231b
 ```
 
 Exit code 0 only when every check holds. Needs `/opt/homebrew/bin` (initdb, pg_ctl, postgres, psql,
