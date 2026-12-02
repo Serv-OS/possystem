@@ -7,7 +7,7 @@ import {
   untickState, untickWords, recipesWords, holdsText, siteRowModel, priceFactor, priceHereFor,
   toPackQty, toBaseQty, parPatchFor, homeSiteOf, canEditItem, detailsDraft, detailsPatch,
   changeWords, whenWords, lastPaidWords, nextPriceWords, onTopRows, cloneSiteKinds, KIND_CHOICES,
-  factsLine, FACTS_LINE_LINK, factsChangeWords, nutritionWords,
+  factsLine, FACTS_LINE_LINK, factsChangeWords, nutritionWords, supplierHeadWords,
 } from './itemPageRules.js';
 import { savedFirstWords } from './siteScope.js';
 
@@ -381,6 +381,12 @@ test('the Sites tab says what the mockup says', () => {
   for (const col of ['On', 'Site', 'Supplier here', 'Price here', 'Cost here', 'Last paid', 'Par', 'Reorder at', 'Min', 'On hand', 'Area', 'Counted here', 'Paused']) {
     assert.ok(src.includes(`>${col}<`) || src.includes(`'${col}'`), `Sites tab column ${col}`);
   }
+  // 5.12.203: one block a site, as wide as the page. No table 1,600 px wide to scroll left and right,
+  // and the help is the hover words of a label, never a sentence under a column title.
+  assert.doesNotMatch(src, /TableWrap|minWidth=\{1600\}|<Th\b/, 'the Sites tab is not a wide table any more');
+  assert.match(src, /gridTemplateColumns: 'repeat\(auto-fill, minmax\(max\(140px, calc\(\(100% - 80px\) \/ 6\)\), 1fr\)\)'/, 'the facts wrap inside the page');
+  assert.match(src, /<span title=\{hint\}/, 'the help is the hover words of the label');
+  assert.match(src, /<Fact label=\{LABELS\.price\} hint=\{HINTS\.price\}>/);
   assert.match(src, /stockApi\.setItemSites\(/);
   assert.match(src, /stockApi\.saveItemSite\(/);
   assert.match(src, /<LockLine[^>]*kind=/);
@@ -463,4 +469,15 @@ test('Purchased or made: the Sites tab reads it per site, and Clone keeps it per
   d.sites[0].supply_mode = 'to_order';
   assert.equal(cloneSiteKinds(d, [LEEDS])[0].kind, 'MADE', 'made at every site: a new site makes it too');
   assert.deepEqual(cloneSiteKinds(null, []), []);
+});
+
+test('supplierHeadWords: the heading names the supplier a site buys from when the company has no main one (5.12.203)', () => {
+  assert.equal(supplierHeadWords({ supplier_name: 'Northern Dairies' }, []), 'main supplier Northern Dairies');
+  assert.equal(supplierHeadWords(null, [{ supplier_name: 'Northern Dairies' }]), 'supplier Northern Dairies');
+  assert.equal(supplierHeadWords(null, [{ supplier_name: 'Northern Dairies' }, { supplier_name: 'Northern Dairies' }]), 'supplier Northern Dairies');
+  assert.equal(supplierHeadWords(null, [{ supplier_name: 'Northern Dairies' }, { supplier_name: 'Vale Foods' }]), '2 suppliers');
+  assert.equal(supplierHeadWords(null, [{ supplier_name: 'Old Co', archived_at: '2026-01-01' }]), 'no supplier yet');
+  assert.equal(supplierHeadWords(null, null), 'no supplier yet');
+  const page = fs.readFileSync(new URL('../../backoffice/sections/stock/items/ItemPage.jsx', import.meta.url), 'utf8');
+  assert.match(page, /supplierHeadWords\(mainSi, detail\.supplier_items\)/);
 });

@@ -441,11 +441,34 @@ test('importKindsWords: what the file holds, in words', () => {
   assert.equal(R.importKindsWords([]), '');
 });
 
-test('importProgressWords: "<done> of <total> rows done", then "Done."', () => {
-  assert.equal(R.importProgressWords({ status: 'running', progress: { done: 300, total: 2000 } }), '300 of 2000 rows done');
-  assert.equal(R.importProgressWords({ status: 'waiting', progress: {} }), '0 rows done');
+test('importProgressWords: waiting never reads as done, then "Working: <done> of <total> rows so far", then "Done." (5.12.203)', () => {
+  assert.equal(R.importProgressWords({ status: 'running', progress: { done: 300, total: 2000 } }), 'Working: 300 of 2000 rows so far');
+  assert.equal(R.importProgressWords({ status: 'running', progress: { done: 1 } }), 'Working: 1 row so far');
+  assert.equal(R.importProgressWords({ status: 'waiting', progress: {} }), 'Waiting to start. It starts within a minute.');
+  assert.equal(/done/i.test(R.importProgressWords({ status: 'waiting', progress: {} })), false, 'a job that has not started must not say "done" ("0 rows done" was read as done)');
+  assert.equal(/done/i.test(R.importProgressWords({ status: 'running', progress: { done: 3, total: 10 } })), false, 'nor one that is half way');
   assert.equal(R.importProgressWords({ status: 'done', progress: { done: 2000, total: 2000 } }), 'Done.');
   assert.equal(R.importProgressWords(null), '');
+});
+
+test('importStripWords: the strip on Stock items while an import runs in the background (5.12.203)', () => {
+  assert.deepEqual(R.importStripWords(null, '1_items.csv'), { tone: 'info', head: 'Import of 1_items.csv: not started yet.', words: 'Waiting to start. It starts within a minute.', finished: false });
+  assert.deepEqual(R.importStripWords({ status: 'waiting', progress: {} }), { tone: 'info', head: 'Import: not started yet.', words: 'Waiting to start. It starts within a minute.', finished: false });
+  assert.deepEqual(R.importStripWords({ status: 'running', progress: { done: 300, total: 2000 } }, 'items.csv'),
+    { tone: 'info', head: 'Import of items.csv: running in the background.', words: 'Working: 300 of 2000 rows so far. You can carry on working.', finished: false });
+  assert.deepEqual(R.importStripWords({ status: 'done', progress: { done: 10, total: 10 } }, 'items.csv'),
+    { tone: 'good', head: 'Import of items.csv: finished.', words: '10 rows imported. The list below is up to date.', finished: true });
+  assert.deepEqual(R.importStripWords({ status: 'done', progress: { done: 1 } }), { tone: 'good', head: 'Import: finished.', words: '1 row imported. The list below is up to date.', finished: true });
+  const noted = R.importStripWords({ status: 'done', progress: { done: 91, total: 91, refused: [{ row_no: 5000007, error: 'No POS product called Side Honey at this site. The recipe is on there with no link.' }] } }, 'recipes.csv');
+  assert.equal(noted.tone, 'warn');
+  assert.equal(noted.head, 'Import of recipes.csv: finished, with 1 note.');
+  assert.equal(noted.words, '91 rows imported. First note: No POS product called Side Honey at this site. The recipe is on there with no link.');
+  const failed = R.importStripWords({ status: 'failed', last_error: 'canceling statement due to statement timeout.' }, 'x.csv');
+  assert.equal(failed.tone, 'bad');
+  assert.equal(failed.finished, true);
+  assert.equal(failed.head, 'Import of x.csv: it did not finish.');
+  assert.match(failed.words, /^canceling statement due to statement timeout\. Nothing more will be imported from this file/);
+  for (const j of [null, { status: 'waiting' }, { status: 'running', progress: { done: 2, total: 9 } }]) assert.equal(/\bdone\b/i.test(R.importStripWords(j).head + R.importStripWords(j).words), false, 'unfinished never says done');
 });
 
 test('stageWithSupplier: a price list row with no supplier is that supplier\'s', () => {
@@ -553,6 +576,12 @@ test('the modals: the contract words and the calls', () => {
   const imp = has('ImportModal.jsx', ["label: 'Import CSV'", "label: 'Import from Nory or MarketMan'", 'pars, recipes (one ingredient a line), or unit bridges (Item, This much, Unit, Equals, Equal unit)', 'A recipe with a POS item is linked to that product at each site that has it.', '{unusedWords(unknown)}', "'Import'", 'stockApi.importCommit(jobId, chosen)', 'stockApi.importCancel(', 'stageFile(mapped, { siteIdByName: sc.sites, currency: unitPicks.code })']);
   assert.doesNotMatch(imp, /Recipes come in with the recipe update|importRecipeRows|skipped/, 'Drop 2: recipes import for real');
   assert.match(imp, /const STAGE_ROWS = 2000;/);
+  // 5.12.203: the pop up tells the page the import started, and the page shows it until it has finished
+  assert.match(imp, /onStarted\?\.\(\{ queueId: r\.data\.queue_id, fileName: file\?\.name \|\| '' \}\)/, 'the pop up hands the queue job to the page');
+  assert.match(imp, /importProgressWords\(job\) \|\| IMPORT_WAITING/, 'waiting is said in the waiting words');
+  const list = has('CompanyItemList.jsx', ['<ImportRunningStrip key={bgImport.queueId} queueId={bgImport.queueId} fileName={bgImport.fileName}', 'onStarted={startBgImport}']);
+  assert.match(list, /onFinished=\{\(job\) => \{ refresh\(\);/, 'the list is read again the moment the import finishes');
+  has('ImportRunningStrip.jsx', ['pollJobs(stockApi, [queueId]', 'importStripWords(job, fileName)', "label: 'OK'"]);
   assert.ok(imp.indexOf('stockApi.importStage(') < imp.indexOf('stockApi.importCheck(') || imp.indexOf('readCheck(id)') > imp.indexOf('stockApi.importStage('), 'stage, then the check screen');
   assert.ok(imp.indexOf('const commit = async') > imp.indexOf('const start = async'), 'Import only from the check screen');
   assert.match(imp, /for \(const part of chunk\(rows, STAGE_ROWS\)\)/, 'staged in chunks of 2,000');

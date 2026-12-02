@@ -24,7 +24,7 @@ import { getLocationConfig } from '../../../../lib/locationTime';
 import { ymdInZone } from '../../../../lib/venueDate';
 import { sitesText } from '../../../../lib/stock/siteScope';
 import { pauseWords } from '../../../../lib/stock/pauseRules';
-import { itemTabs, startTabOf, canEditItem, homeSiteOf } from '../../../../lib/stock/itemPageRules';
+import { itemTabs, startTabOf, canEditItem, homeSiteOf, supplierHeadWords } from '../../../../lib/stock/itemPageRules';
 import { Btn, Pill, PageHead, TabBar, CatchingUp, ErrorLine, useConfirm, ui } from '../stockUi';
 import LockLine from '../LockLine';
 import ItemDetailsTab from './ItemDetailsTab';
@@ -99,7 +99,7 @@ export default function ItemPage({ itemId, startTab = 'sites', focusSiteId = nul
   const sub = [
     item.category_name || item.category || 'No category',
     TYPE_WORDS[item.type] || null,
-    mainSi ? `main supplier ${mainSi.supplier_name}` : 'no main supplier yet',
+    supplierHeadWords(mainSi, detail.supplier_items),
     where || null,
   ].filter(Boolean).join(' · ');
   const today = ymdInZone(new Date(), tz);

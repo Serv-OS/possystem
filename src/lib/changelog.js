@@ -1,5 +1,25 @@
 export const CHANGELOG = [
   {
+    v: '5.12.203',
+    date: '2 Dec 2026',
+    items: [
+      'Stock items, Import: the page now shows an import that is running in the background (Peter, 2 Dec 2026: "I did step 1 said it was done but there not there" and "just need an indicator if its doing it in the background"). An import is handed to a background job that starts within a minute. Until now nothing on the page said so once the pop up was closed, so the new items looked missing.',
+      'From the moment you press Import a strip sits above the list: "not started yet", then "running in the background" with the rows so far, then "finished" with the number of rows imported. The list reads itself again the moment the import finishes, and a message says so. Press OK to clear the strip.',
+      'If the import finished with notes (for example a recipe whose POS product a site does not have), the strip says how many and shows the first one. If it did not finish, it says why.',
+      'The pop up no longer reads "0 rows done" while the import waits to start. That read as done. It now says "Waiting to start. It starts within a minute.", then "Working: 4 of 10 rows so far", then "Done. Every row is imported." Copy a site reads the same way.',
+      'The strip is kept while the page stays open. If you reload the page the strip goes, and the import still finishes.',
+      'Stock item page, Sites tab: it now fits the page (Peter, 2 Dec 2026: "it needs to fill the space so you are not having to scroll left and right and then the massive text under the various title is just such bad ui"). It was a table of 14 columns, 1,600 wide, with a sentence of help under five of the column titles.',
+      'Each site is now one block as wide as the page: the site name on top, then its facts in two rows (supplier, price, cost, last paid, on hand, paused; then par, reorder at, min, area, counted here, purchased or made). On a narrow screen the facts wrap onto more rows. Nothing scrolls sideways.',
+      'The help sentences are gone from the page. Hover a title with a dotted line under it (Price here, Cost here, Last paid, Par, Purchased or made) to read them. Every box, tick and button does what it did before.',
+      'Stock item page, heading: an item that a site buys from a supplier no longer says "no main supplier yet". With no main supplier picked for the company it now names the supplier ("supplier US Foods"), or says how many there are.',
+      'Multi site menu, GP view: a product no longer says "no target" when its recipe has no Target GP (Peter, 2 Dec 2026: "says no target but there is a target ... that target should come from here and should default to standard if not set and then can be overridden"). The target now comes from Head office, Targets.',
+      'Head office holds it as COGS %. Green up to 30% COGS means a product should keep 70% GP, so the grid reads "85% GP \u00b7 target 70%". Nothing set there: the standard 30% is used. Change the company band and every site follows. Set a site override and that site uses its own.',
+      'One product can still have its own target: set Target GP on its recipe (Produce, Recipes, Details) and that wins for that product. The product sheet says "(Head office)" after a target that came from Head office, and the hover words on the grid say where the target is from.',
+      'This changes the rule of 5.12.105, where a recipe with no Target GP was not judged at all.',
+      'No database update is needed.',
+    ],
+  },
+  {
     v: '5.12.202',
     date: '2 Dec 2026',
     items: [

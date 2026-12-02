@@ -243,7 +243,9 @@ test('the grid key: the VAT sample has its dot, GP colours are explained (low GP
   assert.match(grid, /'Grey: follows the group\\'s VAT for this order type\.'/);
   // 5.12.105: the colours are judged against the recipe's own Target GP (msmMargin gpTone), never a
   // fixed percent, and low GP is still coral, never the amber of a change waiting.
-  assert.match(grid, /'under the Target GP set on its recipe\.'/);
+  // 5.12.203: a recipe with no Target GP is judged against the Head office target (Targets, COGS %).
+  assert.match(grid, /'under its target\.'/);
+  assert.match(grid, /The target comes from Head office, Targets \(COGS %\)\. A Target GP set on its recipe wins\./);
   assert.match(grid, /color: GP_COLOUR\[gpTone\(gp\)\]/);
   assert.match(grid, /low: GP_LOW_COLOUR/);
   assert.doesNotMatch(grid, /GP_LOW\s*=\s*\d/);

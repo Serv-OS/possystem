@@ -44,6 +44,7 @@ import ChangePricesModal from './ChangePricesModal';
 import CategoriesModal from './CategoriesModal';
 import AddItemModal from './AddItemModal';
 import ImportModal from './ImportModal';
+import ImportRunningStrip from './ImportRunningStrip';
 import CopySiteModal from './CopySiteModal';
 
 const PAGE = 100;
@@ -322,6 +323,10 @@ export default function CompanyItemList({ orgCtx, onOpen }) {
   const setF = (k, v) => { setFilt((f) => ({ ...f, [k]: v })); setTicked(new Set()); };
 
   const closeModal = () => setModal(null);
+  // 5.12.203: the import running in the background (kept by the page while it is open: these screens
+  // use no browser storage, so a reload forgets the strip; the import itself still finishes)
+  const [bgImport, setBgImport] = useState(null);
+  const startBgImport = useCallback((v) => setBgImport(v && v.queueId != null ? { queueId: v.queueId, fileName: v.fileName || '' } : null), []);
   const sub = oneId
     ? `What ${oneName} stocks, at its own price, cost and par.`
     : 'One company list. The Sites column shows where each item is stocked. Click it to change.';
@@ -436,6 +441,12 @@ export default function CompanyItemList({ orgCtx, onOpen }) {
         {!loading && page.total != null && <span style={{ ...ui.sub, marginLeft: 'auto' }}>{page.total.toLocaleString('en-GB')} {page.total === 1 ? 'item' : 'items'}</span>}
       </div>
 
+      {bgImport && (
+        <ImportRunningStrip key={bgImport.queueId} queueId={bgImport.queueId} fileName={bgImport.fileName}
+          onFinished={(job) => { refresh(); if (job?.status === 'done') toast('Import finished. The list is up to date.'); }}
+          onDismiss={() => setBgImport(null)} />
+      )}
+
       {editor && (ticked.size > 0 || jobs.length > 0) && (
         <div style={{ marginBottom: 12 }}>
           <BulkBar count={ticked.size} multi onAction={onAction}
@@ -489,7 +500,7 @@ export default function CompanyItemList({ orgCtx, onOpen }) {
       {modal?.kind === 'prices' && <ChangePricesModal target={{ itemIds: tickedRows.map((r) => r.id) }} sites={sites} orgId={orgId} onDone={bulkDone} onClose={closeModal} />}
       {modal?.kind === 'categories' && <CategoriesModal orgId={orgId} onClose={() => { closeModal(); setCatsTick((t) => t + 1); refresh(); }} />}
       {modal?.kind === 'add_item' && <AddItemModal orgCtx={orgCtx} local={!!modal.local} presetSites={modal.presetSites} onSaved={() => { closeModal(); refresh(); }} onClose={closeModal} />}
-      {modal?.kind === 'import' && <ImportModal orgId={orgId} sites={sites} source={modal.source} onClose={() => { closeModal(); refresh(); }} />}
+      {modal?.kind === 'import' && <ImportModal orgId={orgId} sites={sites} source={modal.source} onStarted={startBgImport} onClose={() => { closeModal(); refresh(); }} />}
       {modal?.kind === 'copy_site' && <CopySiteModal sites={allSites} onClose={() => { closeModal(); refresh(); }} />}
     </div>
   );

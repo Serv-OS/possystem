@@ -423,6 +423,7 @@ const gpWords = (r) => {
   if (a.noRecipe) return 'No recipe';
   if (a.gpPct == null || b.gpPct == null) return 'No price';
   // 5.12.105: against the recipe's own Target GP when it has one.
-  const verdict = b.target == null ? '' : b.under ? ` (under its ${b.target}% target)` : ` (target ${b.target}%)`;
+  // 5.12.203: or against the Head office target when the recipe has none (b.targetFrom === 'company').
+  const verdict = b.target == null ? '' : b.under ? ` (under ${b.targetFrom === 'company' ? 'the Head office' : 'its'} ${b.target}% target)` : ` (target ${b.target}%)`;
   return `${a.gpPct}% → ${b.gpPct}%${verdict}`;
 };

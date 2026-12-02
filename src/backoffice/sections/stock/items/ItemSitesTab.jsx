@@ -21,7 +21,7 @@
 // refuse (stock_co__guard decides). A cell refused or saved first by someone else says the server's
 // words under the row, and the row is read again.
 
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../../../../store';
 import { useStockScope } from '../../../StockScope';
 import { stockApi } from '../../../../lib/stock/stockApi';
@@ -32,7 +32,7 @@ import {
   siteRowModel, parPatchFor, pricePatchFor, packPriceWords, untickState, queuedNote,
   lastPaidWords, siteDraftOf, toPackQty, KIND_CHOICES,
 } from '../../../../lib/stock/itemPageRules';
-import { Btn, Pill, Modal, Sheet, Popover, SiteChecklist, Field, Notice, TableWrap, Th, CellInput, SavedTick, ui } from '../stockUi';
+import { Btn, Pill, Modal, Sheet, Popover, SiteChecklist, Field, Notice, CellInput, SavedTick, ui } from '../stockUi';
 import LockLine from '../LockLine';
 import UntickChoiceModal from './UntickChoiceModal';
 import StockTab from './StockTab';
@@ -44,13 +44,44 @@ const HINTS = Object.freeze({
   last: 'The price on the last invoice posted here.',
   par: 'What the site wants on the shelf after a delivery.',
 });
-const COLS = 14;
+// 5.12.203: the labels of a site's block. The Sites tab was a 14 column table 1,600 px wide that had to
+// be scrolled left and right, with a sentence of help under five of its column titles (Peter, 2 Dec
+// 2026: "it needs to fill the space ... the massive text under the various title is just such bad ui").
+// Now each site is one block as wide as the page: its facts sit in a grid that wraps, never wider than
+// the page, and the help is the hover words of a label.
+const LABELS = Object.freeze({
+  on: 'On', site: 'Site', supplier: 'Supplier here', price: 'Price here', cost: 'Cost here', last: 'Last paid',
+  onHand: 'On hand', paused: 'Paused', par: 'Par', reorder: 'Reorder at', min: 'Min', area: 'Area',
+  counted: 'Counted here', kind: 'Purchased or made',
+});
+const KIND_HINT = 'Purchased from a supplier, or made here from other items. Sold directly: also sold as it is.';
 
-const tdStyle = { padding: '9px 10px', borderBottom: '1px solid var(--bdr)', fontSize: 13, verticalAlign: 'top' };
 const grey = { color: 'var(--t4)' };
-const small = { fontSize: 11.5, color: 'var(--t4)', marginTop: 3, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' };
-const selectStyle = { ...ui.input, width: 'auto', padding: '5px 8px', fontSize: 12.5 };
-const unitWord = { fontSize: 11.5, color: 'var(--t4)', marginLeft: 4 };
+const small = { fontSize: 11.5, color: 'var(--t4)', marginTop: 3, fontVariantNumeric: 'tabular-nums' };
+const selectStyle = { ...ui.input, width: '100%', maxWidth: 220, minWidth: 0, padding: '5px 8px', fontSize: 12.5 };
+const unitWord = { fontSize: 11.5, color: 'var(--t4)' };
+const listBox = { border: '1px solid var(--bdr)', borderRadius: 12, background: 'var(--bg1)', overflow: 'hidden' };
+const blockStyle = { padding: '12px 14px', borderBottom: '1px solid var(--bdr)', minWidth: 0 };
+// six facts a row on a desk screen (two rows a site), fewer on a narrow one, never wider than the page
+const factGrid = {
+  display: 'grid', gap: '12px 16px', marginTop: 10,
+  gridTemplateColumns: 'repeat(auto-fill, minmax(max(140px, calc((100% - 80px) / 6)), 1fr))',
+};
+const factLabel = { fontSize: 10.5, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 5 };
+const factBody = { fontSize: 13, color: 'var(--t1)', minWidth: 0, fontVariantNumeric: 'tabular-nums' };
+const line = { ...ui.row, gap: 6, flexWrap: 'wrap', minWidth: 0 };
+
+/** One labelled fact of a site. The help is the hover words of the label, marked by a dotted line. */
+function Fact({ label, hint = '', children }) {
+  return (
+    <div style={{ minWidth: 0 }}>
+      <div style={factLabel}>
+        {hint ? <span title={hint} style={{ borderBottom: '1px dotted var(--t4)', cursor: 'help' }}>{label}</span> : label}
+      </div>
+      <div style={factBody}>{children}</div>
+    </div>
+  );
+}
 
 /** At most four calls at a time (bulk par and copy from a site), every answer kept in order. */
 async function runFour(tasks) {
@@ -264,67 +295,44 @@ export default function ItemSitesTab({ detail, reload, focusSiteId = null, orgCt
         <LockLine kind={lockKind} entity="item" id={item.id} recordName={item.name} />
       )}
 
-      <TableWrap minWidth={1600}>
-        <thead>
-          <tr>
-            <Th>On</Th>
-            <Th>Site</Th>
-            <Th>Supplier here</Th>
-            <Th hint={HINTS.price}>Price here</Th>
-            <Th hint={HINTS.cost}>Cost here</Th>
-            <Th hint={HINTS.last}>Last paid</Th>
-            <Th hint={HINTS.par}>Par</Th>
-            <Th>Reorder at</Th>
-            <Th>Min</Th>
-            <Th right>On hand</Th>
-            <Th>Area</Th>
-            <Th>Counted here</Th>
-            <Th hint="Purchased from a supplier, or made here from other items. Sold directly: also sold as it is.">Purchased or made</Th>
-            <Th>Paused</Th>
-          </tr>
-        </thead>
-        <tbody>
-          {models.map((m) => {
-            const focus = focusSiteId && focusSiteId === m.siteId;
-            const rowStyle = focus ? { background: 'var(--bg2)', boxShadow: 'inset 3px 0 0 var(--acc)' } : undefined;
-            const canTick = m.canPrice && !item.archived_at;
-            const err = errors[m.siteId];
-            const tick = (
-              <input type="checkbox" checked={m.on} disabled={!canTick || busy === `${m.siteId}|on`}
-                aria-label={m.on ? `Stocked at ${m.name}` : `Stock at ${m.name}`}
-                onChange={(e) => { if (e.target.checked) tickOn(m); else askUntick(m); }} />
-            );
-            if (!m.on) {
-              return (
-                <Fragment key={m.siteId}>
-                <tr ref={(el) => { rowRefs.current[m.siteId] = el; }} style={rowStyle}>
-                  <td style={tdStyle}>{tick}</td>
-                  <td style={{ ...tdStyle, ...grey }}>{m.name}</td>
-                  <td style={{ ...tdStyle, ...grey }} colSpan={COLS - 2}>
-                    {busy === `${m.siteId}|on` ? 'Adding…' : "Not stocked here. Tick to add it: the site's row is made at once with on hand 0."}
-                  </td>
-                </tr>
-                {err && <tr><td colSpan={COLS} style={{ ...tdStyle, ...ui.err, paddingTop: 0 }}>{err}</td></tr>}
-                </Fragment>
-              );
-            }
-            const priceKey = `${m.siteId}|price`;
+      <div style={listBox}>
+        {models.map((m, i) => {
+          const focus = focusSiteId && focusSiteId === m.siteId;
+          const rowStyle = { ...blockStyle, ...(i === models.length - 1 ? { borderBottom: 'none' } : {}), ...(focus ? { background: 'var(--bg2)', boxShadow: 'inset 3px 0 0 var(--acc)' } : {}) };
+          const canTick = m.canPrice && !item.archived_at;
+          const err = errors[m.siteId];
+          const tick = (
+            <input type="checkbox" checked={m.on} disabled={!canTick || busy === `${m.siteId}|on`} title={m.on ? LABELS.on : undefined}
+              aria-label={m.on ? `Stocked at ${m.name}` : `Stock at ${m.name}`}
+              onChange={(e) => { if (e.target.checked) tickOn(m); else askUntick(m); }} />
+          );
+          if (!m.on) {
             return (
-              <Fragment key={m.siteId}>
-              <tr ref={(el) => { rowRefs.current[m.siteId] = el; }} style={rowStyle}>
-                <td style={tdStyle}>{tick}</td>
-                <td style={{ ...tdStyle, minWidth: 150 }}>
-                  <div style={{ fontWeight: 700, color: 'var(--t1)' }}>{m.name}</div>
-                  {m.why && <div style={{ fontSize: 11.5, color: 'var(--blu, var(--t3))', marginTop: 2 }}>{m.why}</div>}
-                  {(m.runningOut || m.paused) && (
-                    <div style={{ ...ui.row, gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
-                      {m.runningOut && <Pill tone="neutral">Running out</Pill>}
-                      {m.runningOut && canTick && <Btn small kind="link" disabled={!!busy} onClick={() => tickOn(m)}>Order it again</Btn>}
-                      {m.paused && <Pill tone="warn" title={pauseWords({ siteName: m.name, until: m.pausedUntil })}>Paused</Pill>}
-                    </div>
-                  )}
-                </td>
-                <td style={tdStyle}>
+              <div key={m.siteId} ref={(el) => { rowRefs.current[m.siteId] = el; }} style={rowStyle}>
+                <div style={{ ...line, gap: 10 }}>
+                  {tick}
+                  <span style={{ fontWeight: 700, ...grey }}>{m.name}</span>
+                  <span style={{ fontSize: 12.5, ...grey }}>
+                    {busy === `${m.siteId}|on` ? 'Adding…' : "Not stocked here. Tick to add it: the site's row is made at once with on hand 0."}
+                  </span>
+                </div>
+                {err && <div style={{ ...ui.err, marginTop: 6 }}>{err}</div>}
+              </div>
+            );
+          }
+          const priceKey = `${m.siteId}|price`;
+          return (
+            <div key={m.siteId} ref={(el) => { rowRefs.current[m.siteId] = el; }} style={rowStyle}>
+              <div style={{ ...line, gap: 10 }}>
+                {tick}
+                <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--t1)' }}>{m.name}</span>
+                {m.why && <span style={{ fontSize: 11.5, color: 'var(--blu, var(--t3))' }}>{m.why}</span>}
+                {m.runningOut && <Pill tone="neutral">Running out</Pill>}
+                {m.runningOut && canTick && <Btn small kind="link" disabled={!!busy} onClick={() => tickOn(m)}>Order it again</Btn>}
+                {m.paused && <Pill tone="warn" title={pauseWords({ siteName: m.name, until: m.pausedUntil })}>Paused</Pill>}
+              </div>
+              <div style={factGrid}>
+                <Fact label={LABELS.supplier}>
                   {m.supplierChoices.length ? (
                     <select aria-label={`Supplier here at ${m.name}`} value={m.supplierUsedId || ''} disabled={!m.canPrice || !!busy}
                       onChange={(e) => commitSupplier(m, e.target.value)} style={{ ...selectStyle, opacity: m.canPrice ? 1 : 0.55 }}>
@@ -335,11 +343,11 @@ export default function ItemSitesTab({ detail, reload, focusSiteId = null, orgCt
                     </select>
                   ) : <span style={grey}>No supplier yet</span>}
                   {savedKey === `${m.siteId}|supplier` && <SavedTick />}
-                </td>
-                <td style={tdStyle}>
+                </Fact>
+                <Fact label={LABELS.price} hint={HINTS.price}>
                   {m.hasSupplier ? (
                     <>
-                      <div style={{ ...ui.row, gap: 6 }}>
+                      <div style={line}>
                         <CellInput value={m.packNow} follow={m.follows} width={84} places={2} ariaLabel={`Price here at ${m.name}`}
                           disabled={!m.canPrice || busy === priceKey} onCommit={(v) => commitPrice(m, v)} />
                         {!m.follows && m.canPrice && <Btn small kind="ghost" disabled={busy === priceKey} onClick={() => resetPrice(m)}>Reset</Btn>}
@@ -347,41 +355,53 @@ export default function ItemSitesTab({ detail, reload, focusSiteId = null, orgCt
                       <div style={small}>{busy === priceKey ? 'Saving…' : (packPrice(m.unitPrice, m.countPack, m.currency) || (m.packDescription ? `for ${m.packDescription}` : ''))}</div>
                     </>
                   ) : <span style={grey}>No price</span>}
-                </td>
-                <td style={{ ...tdStyle, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+                </Fact>
+                <Fact label={LABELS.cost} hint={HINTS.cost}>
                   {m.costUnit != null ? packPrice(m.costUnit, m.countPack, m.currency) : <span style={grey}>None</span>}
-                </td>
-                <td style={{ ...tdStyle, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+                </Fact>
+                <Fact label={LABELS.last} hint={HINTS.last}>
                   {m.lastPaid ? lastPaidWords(m.lastPaid, m.currency, tz) : <span style={grey}>None</span>}
-                </td>
-                {['par', 'reorder', 'min'].map((k) => (
-                  <td key={k} style={{ ...tdStyle, whiteSpace: 'nowrap' }}>
-                    <CellInput value={m[k]} width={60} ariaLabel={`${k === 'par' ? 'Par' : k === 'reorder' ? 'Reorder at' : 'Min'} at ${m.name}`}
-                      disabled={!m.canFacts || busy === `${m.siteId}|${k}`} onCommit={(v) => commitPar(m, k, v)} />
-                    <span style={unitWord}>{packWordFor(m[k] ?? 2, m.countPack, item.base_unit)}</span>
-                    {k === 'par' && m.canFacts && <Btn small kind="link" onClick={() => setByDay(m)} title={`Par by day of the week, or days of cover, at ${m.name}`}>By day</Btn>}
-                    {k === 'par' && byDay?.siteId === m.siteId && (() => { const row = (detail?.sites || []).find((x) => x.location_id === m.siteId) || {}; return <ParByWeekdayPopover item={item} site={{ siteId: m.siteId, name: m.name, parByWeekday: row.par_by_weekday || null, coverDays: row.cover_days ?? null, unit: item.base_unit }} onSave={(patch) => saveSite(m, patch, `Par by day saved for ${m.name}.`, `${m.siteId}|par`)} onClose={() => setByDay(null)} />; })()}
-                  </td>
-                ))}
-                <td style={{ ...tdStyle, textAlign: 'right', whiteSpace: 'nowrap' }}>
+                </Fact>
+                <Fact label={LABELS.onHand}>
                   <Btn small kind="link" onClick={() => setStockFor(m)} title={`Open the stock of ${item.name} at ${m.name}`}>{onHandWords(m, item.base_unit)}</Btn>
-                </td>
-                <td style={tdStyle}>
+                </Fact>
+                <Fact label={LABELS.paused}>
+                  <div style={line}>
+                    <input type="checkbox" checked={m.paused} disabled={!m.canPrice || !!busy} aria-label={`Paused at ${m.name}`}
+                      onChange={(e) => commitPause(m, { paused: e.target.checked })} />
+                    <Popover label={m.paused && m.pausedUntil ? pauseWords({ until: m.pausedUntil }).replace(/^Paused /, '') : 'Dates'} disabled={!m.canPrice || !!busy} width={260} ariaLabel={`Pause dates at ${m.name}`}>
+                      {(close) => <PauseDates model={m} onSave={async (v) => { const r = await commitPause(m, v); if (r === true) close(); }} />}
+                    </Popover>
+                    {savedKey === `${m.siteId}|paused` && <SavedTick />}
+                  </div>
+                </Fact>
+                {['par', 'reorder', 'min'].map((k) => (
+                  <Fact key={k} label={LABELS[k]} hint={k === 'par' ? HINTS.par : ''}>
+                    <div style={line}>
+                      <CellInput value={m[k]} width={60} ariaLabel={`${LABELS[k]} at ${m.name}`}
+                        disabled={!m.canFacts || busy === `${m.siteId}|${k}`} onCommit={(v) => commitPar(m, k, v)} />
+                      <span style={unitWord}>{packWordFor(m[k] ?? 2, m.countPack, item.base_unit)}</span>
+                      {k === 'par' && m.canFacts && <Btn small kind="link" onClick={() => setByDay(m)} title={`Par by day of the week, or days of cover, at ${m.name}`}>By day</Btn>}
+                    </div>
+                    {k === 'par' && byDay?.siteId === m.siteId && (() => { const row = (detail?.sites || []).find((x) => x.location_id === m.siteId) || {}; return <ParByWeekdayPopover item={item} site={{ siteId: m.siteId, name: m.name, parByWeekday: row.par_by_weekday || null, coverDays: row.cover_days ?? null, unit: item.base_unit }} onSave={(patch) => saveSite(m, patch, `Par by day saved for ${m.name}.`, `${m.siteId}|par`)} onClose={() => setByDay(null)} />; })()}
+                  </Fact>
+                ))}
+                <Fact label={LABELS.area}>
                   <select aria-label={`Area at ${m.name}`} value={m.areaId || ''} disabled={!m.canFacts || !!busy}
                     onFocus={() => loadAreas(m.siteId)} onMouseDown={() => loadAreas(m.siteId)}
-                    onChange={(e) => commitArea(m, e.target.value)} style={{ ...selectStyle, maxWidth: 150, opacity: m.canFacts ? 1 : 0.55 }}>
+                    onChange={(e) => commitArea(m, e.target.value)} style={{ ...selectStyle, opacity: m.canFacts ? 1 : 0.55 }}>
                     <option value="">No area</option>
                     {areaOptions(m).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
                     {areasBySite[m.siteId] === 'loading' && <option value="" disabled>Loading…</option>}
                   </select>
                   {savedKey === `${m.siteId}|area` && <SavedTick />}
-                </td>
-                <td style={tdStyle}>
+                </Fact>
+                <Fact label={LABELS.counted}>
                   <input type="checkbox" checked={m.countedHere} disabled={!m.canFacts || !!busy} aria-label={`Counted here at ${m.name}`}
                     onChange={(e) => commitCounted(m, e.target.checked)} />
                   {savedKey === `${m.siteId}|counted` && <SavedTick />}
-                </td>
-                <td style={{ ...tdStyle, whiteSpace: 'nowrap' }}>
+                </Fact>
+                <Fact label={LABELS.kind} hint={KIND_HINT}>
                   <select aria-label={`Purchased or made at ${m.name}`} value={m.made ? 'MADE' : 'PURCHASED'} disabled={!companyEditor || !!item.archived_at || !!busy}
                     onChange={(e) => commitKind(m, e.target.value)} style={{ ...selectStyle, opacity: companyEditor ? 1 : 0.55 }}>
                     {KIND_CHOICES.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
@@ -393,24 +413,13 @@ export default function ItemSitesTab({ detail, reload, focusSiteId = null, orgCt
                     Sold directly
                     {savedKey === `${m.siteId}|sellable` && <SavedTick />}
                   </label>
-                </td>
-                <td style={{ ...tdStyle, whiteSpace: 'nowrap' }}>
-                  <div style={{ ...ui.row, gap: 6 }}>
-                    <input type="checkbox" checked={m.paused} disabled={!m.canPrice || !!busy} aria-label={`Paused at ${m.name}`}
-                      onChange={(e) => commitPause(m, { paused: e.target.checked })} />
-                    <Popover label={m.paused && m.pausedUntil ? pauseWords({ until: m.pausedUntil }).replace(/^Paused /, '') : 'Dates'} disabled={!m.canPrice || !!busy} width={260} ariaLabel={`Pause dates at ${m.name}`}>
-                      {(close) => <PauseDates model={m} onSave={async (v) => { const r = await commitPause(m, v); if (r === true) close(); }} />}
-                    </Popover>
-                    {savedKey === `${m.siteId}|paused` && <SavedTick />}
-                  </div>
-                </td>
-              </tr>
-              {err && <tr><td colSpan={COLS} style={{ ...tdStyle, ...ui.err, paddingTop: 0 }}>{err}</td></tr>}
-              </Fragment>
-            );
-          })}
-        </tbody>
-      </TableWrap>
+                </Fact>
+              </div>
+              {err && <div style={{ ...ui.err, marginTop: 8 }}>{err}</div>}
+            </div>
+          );
+        })}
+      </div>
 
       {companyEditor && <div style={ui.sub}>Untick a site to see the two choices. Set a price at one site and only that site's cost moves.</div>}
 
