@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    v: '5.12.197',
+    date: '2 Dec 2026',
+    items: [
+      'Challenge ID: a new choice, "Every alcohol sale: scan the ID". The POS asks for the ID the first time an alcohol product goes on an order. Staff scan the barcode on the back of the driver\'s licence or state ID with the 2D scanner (no camera): the name, age and expiry are read, under age or expired IDs are refused, and every check is saved to the report.',
+      'Challenge ID report: shows how each ID was checked (scanned or typed), the age, the ID expiry and state, and the result (passed, under age, expired, refused). The download has them too.',
+    ],
+  },
+  {
     v: '5.12.196',
     date: '2 Dec 2026',
     items: [
