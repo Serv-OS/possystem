@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.188',
+    date: '2 Dec 2026',
+    items: [
+      'Multi site menu: a size of a product that is only picked as an option (like Green Tea inside a tea) is no longer listed as "has no category".',
+    ],
+  },
+  {
     v: '5.12.187',
     date: '2 Dec 2026',
     items: [
