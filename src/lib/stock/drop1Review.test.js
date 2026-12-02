@@ -65,8 +65,9 @@ test('Item Details: someone saved first lists only their changes, and Save mine 
 });
 
 test('Purchased or made: the Sites tab, Add item and Clone', () => {
-  assert.match(SITES, /const COLS = 14;/);
-  assert.match(SITES, /<Th hint="[^"]*">Purchased or made<\/Th>/);
+  // 5.12.203: the Sites tab is one block a site, so the column count went and the title is a label
+  assert.match(SITES, /kind: 'Purchased or made'/);
+  assert.match(SITES, /<Fact label=\{LABELS\.kind\} hint=\{KIND_HINT\}>/);
   assert.match(SITES, /KIND_CHOICES\.map\(\(k\) => <option key=\{k\.value\} value=\{k\.value\}>\{k\.label\}<\/option>\)/);
   assert.match(fnText(SITES, 'saveHow'), /stockApi\.saveItem\(\{ item: \{ id: item\.id, location_id: m\.siteId, site \}, version: detail\?\.row_version \?\? item\.row_version \?\? null \}\)/,
     'stock_save_item at that site, with the item version (company)');

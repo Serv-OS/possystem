@@ -323,7 +323,7 @@ export default function CompanyItemList({ orgCtx, onOpen }) {
   const setF = (k, v) => { setFilt((f) => ({ ...f, [k]: v })); setTicked(new Set()); };
 
   const closeModal = () => setModal(null);
-  // 5.12.202: the import running in the background (kept by the page while it is open: these screens
+  // 5.12.203: the import running in the background (kept by the page while it is open: these screens
   // use no browser storage, so a reload forgets the strip; the import itself still finishes)
   const [bgImport, setBgImport] = useState(null);
   const startBgImport = useCallback((v) => setBgImport(v && v.queueId != null ? { queueId: v.queueId, fileName: v.fileName || '' } : null), []);

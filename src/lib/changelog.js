@@ -1,6 +1,6 @@
 export const CHANGELOG = [
   {
-    v: '5.12.202',
+    v: '5.12.203',
     date: '2 Dec 2026',
     items: [
       'Stock items, Import: the page now shows an import that is running in the background (Peter, 2 Dec 2026: "I did step 1 said it was done but there not there" and "just need an indicator if its doing it in the background"). An import is handed to a background job that starts within a minute. Until now nothing on the page said so once the pop up was closed, so the new items looked missing.',
@@ -8,7 +8,22 @@ export const CHANGELOG = [
       'If the import finished with notes (for example a recipe whose POS product a site does not have), the strip says how many and shows the first one. If it did not finish, it says why.',
       'The pop up no longer reads "0 rows done" while the import waits to start. That read as done. It now says "Waiting to start. It starts within a minute.", then "Working: 4 of 10 rows so far", then "Done. Every row is imported." Copy a site reads the same way.',
       'The strip is kept while the page stays open. If you reload the page the strip goes, and the import still finishes.',
+      'Stock item page, Sites tab: it now fits the page (Peter, 2 Dec 2026: "it needs to fill the space so you are not having to scroll left and right and then the massive text under the various title is just such bad ui"). It was a table of 14 columns, 1,600 wide, with a sentence of help under five of the column titles.',
+      'Each site is now one block as wide as the page: the site name on top, then its facts in two rows (supplier, price, cost, last paid, on hand, paused; then par, reorder at, min, area, counted here, purchased or made). On a narrow screen the facts wrap onto more rows. Nothing scrolls sideways.',
+      'The help sentences are gone from the page. Hover a title with a dotted line under it (Price here, Cost here, Last paid, Par, Purchased or made) to read them. Every box, tick and button does what it did before.',
+      'Stock item page, heading: an item that a site buys from a supplier no longer says "no main supplier yet". With no main supplier picked for the company it now names the supplier ("supplier US Foods"), or says how many there are.',
       'No database update is needed.',
+    ],
+  },
+  {
+    v: '5.12.202',
+    date: '2 Dec 2026',
+    items: [
+      'Stock, behind the scenes: the every minute check that links a recipe when a Multi site menu publish adds a product no longer fails on a minute with nothing new to read (found 2 Dec 2026 while importing Mozz stock).',
+      'What was wrong: the check kept the last publish it read in a variable. On a minute with no new publish (nearly every minute) that variable was never set, and reading it was an error. The queue kept one failed "msm_recipe" row an hour: 986 of them since 22 Oct 2026.',
+      'Nothing was lost. A minute that had a new publish always read it. Only the empty minutes failed, and they had nothing to do. No screen showed the failed rows.',
+      'Needs the database update 20261231a (Peter runs it): one line of one function. 20261231b is optional and removes the 986 old rows, which are notes of the failure and not jobs to run again.',
+      'No change to any screen.',
     ],
   },
   {

@@ -151,7 +151,7 @@ export default function ImportModal({ orgId, sites, kind = null, source = null, 
     if (r.error) { setError(r.error); return; }
     committed.current = true;
     setQueueId(r.data?.queue_id ?? null);
-    // 5.12.202: the page behind keeps showing this import after the pop up is closed
+    // 5.12.203: the page behind keeps showing this import after the pop up is closed
     try { if (r.data?.queue_id != null) onStarted?.({ queueId: r.data.queue_id, fileName: file?.name || '' }); } catch { /* the page's own problem */ }
     setStep('running');
     try { showToast?.('Import started. It runs in the background.', 'info'); } catch { /* no toast, no harm */ }

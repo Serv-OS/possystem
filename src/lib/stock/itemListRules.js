@@ -694,7 +694,7 @@ export function stageWithSupplier(rows, supplier) {
 export function importProgressWords(job) {
   if (!job) return '';
   if (job.status === 'done') return 'Done.';
-  // 5.12.202: a job that has not started must never read as done ("0 rows done" did, Peter, 2 Dec 2026)
+  // 5.12.203: a job that has not started must never read as done ("0 rows done" did, Peter, 2 Dec 2026)
   if (job.status === 'waiting') return IMPORT_WAITING;
   const p = job.progress || {};
   const done = isNum(p.done) ? Number(p.done) : 0;
@@ -705,7 +705,7 @@ export function importProgressWords(job) {
 export const IMPORT_WAITING = 'Waiting to start. It starts within a minute.';
 
 /**
- * 5.12.202: the strip Stock items shows while an import runs in the background, from one queue row
+ * 5.12.203: the strip Stock items shows while an import runs in the background, from one queue row
  * (null = not read yet): { tone, head, words, finished }. A finished job says how many rows went in
  * and, when the import could not write some, how many and the first reason.
  */
