@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.193',
+    date: '2 Dec 2026',
+    items: [
+      'Multi site menu: the page fills the whole screen, the site columns grow to use it, and each site shows its full name (on two lines when long, the whole name on hover).',
+    ],
+  },
+  {
     v: '5.12.192',
     date: '2 Dec 2026',
     items: [
