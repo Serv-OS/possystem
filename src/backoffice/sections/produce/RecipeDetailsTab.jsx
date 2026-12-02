@@ -20,6 +20,8 @@
 import { useMemo, useState } from 'react';
 import { useStore } from '../../../store';
 import { useStockScope } from '../../StockScope';
+import { headOfficeGpTarget } from '../../../lib/hq/targets';
+import { useHeadOfficeTargets } from './useHeadOfficeTargets';
 import { stockApi } from '../../../lib/stock/stockApi';
 import { UNITS, DIMENSIONS } from '../../../lib/stock/units';
 import { queuedNote } from '../../../lib/stock/itemPageRules';
@@ -63,6 +65,9 @@ export function RecipeDetailsFields({ draft, onChange, locked = false, orgId = n
   const upd = (k, v) => onChange?.({ ...d, [k]: v });
   const field = { ...ui.input, ...off(locked) };
   const made = d.kind !== 'dish';
+  // 5.12.204: an empty Target GP means the Head office target (the company band) is used
+  const hoRows = useHeadOfficeTargets(orgId);
+  const hoTarget = hoRows ? headOfficeGpTarget(hoRows, null) : null;
   const searchMenuProducts = useMemo(() => async (text) => {
     if (typeof stockApi.menuProducts !== 'function') return [];
     const r = await stockApi.menuProducts(orgId, text || null, null);
@@ -116,8 +121,9 @@ export function RecipeDetailsFields({ draft, onChange, locked = false, orgId = n
         <Field label="Shelf life (days)" hint="Sets the use by on labels.">
           <input type="number" min="0" step="1" value={d.shelf_life_days} disabled={locked} onChange={(e) => upd('shelf_life_days', e.target.value)} style={field} aria-label="Shelf life (days)" />
         </Field>
-        <Field label="Target GP (%)">
-          <input type="number" min="0" max="100" step="any" value={d.gp_target_pct} disabled={locked} onChange={(e) => upd('gp_target_pct', e.target.value)} style={field} aria-label="Target GP (%)" />
+        <Field label="Target GP (%)" hint={hoTarget != null ? `Leave empty to use the Head office target (${hoTarget}%).` : undefined}>
+          <input type="number" min="0" max="100" step="any" value={d.gp_target_pct} disabled={locked} onChange={(e) => upd('gp_target_pct', e.target.value)} style={field} aria-label="Target GP (%)"
+            placeholder={hoTarget != null ? `${hoTarget} (Head office)` : undefined} />
         </Field>
         <Field label="Menu product" hint={MENU_PRODUCT_NOTE}>
           <SearchPick label={menuName} placeholder="Search the Multi site menu" search={searchMenuProducts} disabled={locked} allowClear clearWords="No menu product"

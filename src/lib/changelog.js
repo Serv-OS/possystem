@@ -1,5 +1,16 @@
 export const CHANGELOG = [
   {
+    v: '5.12.204',
+    date: '2 Dec 2026',
+    items: [
+      'Recipes: a recipe with no Target GP no longer says "None" for its target (Peter, 2 Dec 2026: "in the multi site its there but in recipes still says no target"). It now shows the Head office target, the same one the Multi site menu took in 5.12.203.',
+      'Recipes list: the Target column shows the Head office target in grey (70% when nothing is set in Head office, Targets). Pick one site and it uses that site\'s override if it has one. "Below target" is judged against it too.',
+      'Open a recipe, Sites tab: the Target column shows it for each site with "Head office" under it, with "Under" and the price for target worked out from it.',
+      'Open a recipe, Details: the Target GP box shows the Head office figure in grey while it is empty. Type a number there and that recipe uses its own target everywhere.',
+      'No database update is needed.',
+    ],
+  },
+  {
     v: '5.12.203',
     date: '2 Dec 2026',
     items: [

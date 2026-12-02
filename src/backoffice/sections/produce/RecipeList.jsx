@@ -17,11 +17,13 @@ import { stockApi } from '../../../lib/stock/stockApi';
 import { siteList, sortSites, pageSites, MAX_ROWS } from '../../../lib/stock/itemListRules';
 import {
   BLANK_FILTERS, FILTER_CHIPS, KIND_CHOICES, FOOD_KIND_CHOICES, listColumns, filtersActive, filtersToServer, sitesCell,
-  costAvgWords, priceWords, gpWords, pctWords, belowTarget, allergenWords, typeCell, soldAsWords, siteFiguresOf,
+  costAvgWords, priceWords, gpWords, pctWords, belowTargetWith, targetOfRow, allergenWords, typeCell, soldAsWords, siteFiguresOf,
   exportRows, exportFileName,
 } from '../../../lib/stock/recipeRules';
 import { toCsv, downloadCsv } from '../reports/_csv';
 import { useStockScope } from '../../StockScope';
+import { headOfficeGpTarget } from '../../../lib/hq/targets';
+import { useHeadOfficeTargets } from './useHeadOfficeTargets';
 import { Btn, Pill, PageHead, TabBar, TableWrap, Th, Td, ShowMore, ErrorLine, EmptyLine, ui } from '../stock/stockUi';
 import RecipeMissing from './RecipeMissing';
 import SwapIngredientModal from './SwapIngredientModal';
@@ -30,6 +32,7 @@ const PAGE = 100;
 const linkBtn = { background: 'none', border: 'none', padding: 0, color: 'var(--t1)', fontWeight: 700, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', fontSize: 13 };
 const pickStyle = { ...ui.input, width: 'auto', minWidth: 132, padding: '7px 10px' };
 const grey = { color: 'var(--t4)' };
+const HO_HINT = 'From Head office, Targets (COGS %). Open the recipe and set Target GP on Details to give it its own.';
 const card = { ...ui.card, padding: '4px 16px' };
 
 export default function RecipeList({ orgCtx, onOpen }) {
@@ -40,6 +43,10 @@ export default function RecipeList({ orgCtx, onOpen }) {
   const orgId = sc.orgId;
   const oneId = sc.oneSite?.id || null;
   const oneName = oneId ? sc.siteName(oneId) : '';
+  // 5.12.204: a recipe with no Target GP of its own shows, and is judged by, the Head office target
+  // (this site's override when one site is picked, else the company band).
+  const hoRows = useHeadOfficeTargets(orgId);
+  const hoTarget = hoRows ? headOfficeGpTarget(hoRows, oneId) : null;
   const editor = !!sc.canEditCompany('produce');
   const sites = useMemo(() => sortSites(siteList(sc.scopeSites, sc.siteName)), [sc.scopeSites, sc.siteName]);
   const siteIds = useMemo(() => sites.map((s) => s.id), [sites]);
@@ -151,9 +158,14 @@ export default function RecipeList({ orgCtx, onOpen }) {
   const gpCell = (low, high, row) => (
     <Td right num>
       {gpWords(low, high)}
-      {belowTarget(row) && <Pill tone="warn" style={{ marginLeft: 6 }}>Below target</Pill>}
+      {belowTargetWith(row, low, hoTarget) && <Pill tone="warn" style={{ marginLeft: 6 }}>Below target</Pill>}
     </Td>
   );
+  const targetCell = (row) => {
+    const t = targetOfRow(row, hoTarget);
+    if (t.pct == null) return <span style={grey}>None</span>;
+    return t.fromHeadOffice ? <span style={grey} title={HO_HINT}>{pctWords(t.pct)}</span> : pctWords(t.pct);
+  };
   const companyCells = (row) => {
     const onIds = (row.sites || []).filter((s) => s.on).map((s) => s.location_id);
     return (
@@ -164,7 +176,7 @@ export default function RecipeList({ orgCtx, onOpen }) {
         <Td right num>{costAvgWords(row.cost_avg, cur)}</Td>
         <Td right num>{priceWords(row.price_low, row.price_high, cur)}</Td>
         {gpCell(row.gp_low, row.gp_high, row)}
-        <Td right num>{pctWords(row.gp_target_pct) || <span style={grey}>None</span>}</Td>
+        <Td right num>{targetCell(row)}</Td>
         <Td>{allergenWords(row.allergens) || <span style={grey}>None</span>}</Td>
       </>
     );
@@ -177,8 +189,8 @@ export default function RecipeList({ orgCtx, onOpen }) {
         <Td>{f?.menu_item_name || soldAsWords(row) || <span style={grey}>Not linked yet</span>}</Td>
         <Td right num>{costAvgWords(f?.cost ?? row.cost_avg, cur, { oneSite: true })}</Td>
         <Td right num>{f?.sale_price != null ? money(f.sale_price, cur) : ''}</Td>
-        {gpCell(f?.gp_pct, f?.gp_pct, { below_target: f?.gp_pct != null && row.gp_target_pct != null && Number(f.gp_pct) < Number(row.gp_target_pct) })}
-        <Td right num>{pctWords(row.gp_target_pct) || <span style={grey}>None</span>}</Td>
+        {gpCell(f?.gp_pct, f?.gp_pct, { gp_target_pct: row.gp_target_pct, gp_pct: f?.gp_pct })}
+        <Td right num>{targetCell(row)}</Td>
         <Td>{allergenWords(f?.allergens?.length ? f.allergens : row.allergens) || <span style={grey}>None</span>}</Td>
       </>
     );

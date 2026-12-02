@@ -135,6 +135,12 @@ export function priceForTargetGp(cost, targetPct) {
   return round(c / (1 - t / 100), 4);
 }
 
+/** A net price with the site's VAT back on, from what the menu charges there (gross over net); the net price when that is not known. */
+function priceWithVat(netPrice, gross, net) {
+  if (netPrice == null) return null;
+  return gross != null && net != null && net > 0 ? round(netPrice * (gross / net), 2) : netPrice;
+}
+
 /** Below target: the lowest GP in scope sits under the recipe's target (the server's flag wins when it is there). */
 export function belowTarget(row) {
   if (!row) return false;
@@ -142,6 +148,24 @@ export function belowTarget(row) {
   const gp = num(row.gp_low ?? row.gp_pct);
   const target = num(row.gp_target_pct);
   return gp != null && target != null && gp < target;
+}
+
+/**
+ * The target a recipe row is judged by (5.12.204): its own Target GP, else the Head office target.
+ * { pct, fromHeadOffice } with pct null when there is neither.
+ */
+export function targetOfRow(row, headOfficeTarget = null) {
+  const own = num(row?.gp_target_pct);
+  const pct = own ?? num(headOfficeTarget);
+  return { pct, fromHeadOffice: own == null && pct != null };
+}
+
+/** Below target with the Head office target standing in: the row's own rule first, else GP under it. */
+export function belowTargetWith(row, gpPct, headOfficeTarget = null) {
+  const t = targetOfRow(row, headOfficeTarget);
+  if (!t.fromHeadOffice) return belowTarget(row);
+  const g = num(gpPct);
+  return g != null && g < t.pct;
 }
 
 /** Under: one site's GP sits under the target. */
@@ -515,7 +539,7 @@ function siteNameOf(siteById, id) {
  * One row of the Sites tab from one site of the login's list, the detail read, and (when given) the
  * live costs of stock_recipe_cost keyed by location_id ({ total, per_yield, missing }).
  */
-export function siteRowModel(site, detail, costs = null) {
+export function siteRowModel(site, detail, costs = null, headOfficeTarget = null) {
   const recipe = detail?.recipe || {};
   const id = site?.id ?? site?.location_id ?? null;
   const row = (detail?.sites || []).find((s) => s && s.location_id === id) || null;
@@ -523,10 +547,13 @@ export function siteRowModel(site, detail, costs = null) {
   const cost = live && live.total != null ? num(live.total) : num(row?.cost);
   const net = num(row?.sale_price_net);
   const gp = cost != null && net != null && net > 0 ? ((net - cost) / net) * 100 : num(row?.gp_pct);
-  const target = num(recipe.gp_target_pct);
+  // 5.12.204: a recipe with no Target GP of its own is judged against the Head office target for this site
+  const own = num(recipe.gp_target_pct);
+  const target = own ?? num(headOfficeTarget);
   const under = underTarget(gp, target);
   return {
     siteId: id,
+    targetFromHeadOffice: own == null && target != null,
     name: site?.name || row?.name || '',
     currency: site?.currency || null,
     on: !!row?.on,
@@ -541,7 +568,11 @@ export function siteRowModel(site, detail, costs = null) {
     gpPct: gp,
     target,
     under,
-    priceForTarget: under ? (num(row?.price_for_target) ?? priceForTargetGp(cost, target)) : null,
+    // the recipe's own target: the database's figure (the site's VAT on), as before. A Head office target is
+    // not in the database's figure, so it is worked out here the same way (net price, then gross over net).
+    priceForTarget: !under ? null
+      : own != null ? (num(row?.price_for_target) ?? priceForTargetGp(cost, target))
+        : priceWithVat(priceForTargetGp(cost, target), num(row?.sale_price), net),
     sold7d: num(row?.sold_7d),
     sales7dNet: num(row?.sales_7d_net),
     how: row?.how || null,

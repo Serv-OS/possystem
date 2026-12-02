@@ -105,3 +105,17 @@ export function bandWords(metricKey, band, fmt = (n) => String(n)) {
 
 /** The metrics that belong to one department's tiles. */
 export const metricsForDepartment = (department) => HQ_METRICS.filter((m) => m.department === department);
+
+/**
+ * The Head office target for one site, as a GP percent (5.12.203 Multi site menu, 5.12.204 Recipes;
+ * Peter, 2 Dec 2026: "that target should come from here and should default to standard if not set and
+ * then can be overridden"). Head office holds it as COGS %: green up to 30 means 70% GP. The site's
+ * override wins, else the company band, else the built in default. rows = the company's hq_targets
+ * rows; locationId null = the company band. null only when there is no band at all.
+ */
+export function headOfficeGpTarget(rows, locationId = null) {
+  const band = resolveTargets(rows || [], locationId || null).cogs_pct;
+  const cogs = band ? num(band.green_to) : null;
+  if (cogs === null || cogs < 0 || cogs > 100) return null;
+  return Math.round((100 - cogs) * 10) / 10;
+}

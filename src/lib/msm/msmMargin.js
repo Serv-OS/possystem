@@ -16,7 +16,7 @@ import { effectiveTaxByType } from '../../../supabase/functions/_shared/msmTax.j
 import { siteOverridesAfter } from './msmOrderTypes.js';
 import { resolveLineTaxRate } from '../tax.js';
 import { rateFraction } from '../../../supabase/functions/_shared/msmModel.js';
-import { resolveTargets } from '../hq/targets.js';
+import { headOfficeGpTarget } from '../hq/targets.js';
 
 // The VAT key and the order type the till uses for an order type PRICE (round 2 review: a takeaway
 // price's GP takes off the takeaway VAT, not the product's own).
@@ -67,9 +67,7 @@ export function marginFor({ price, vatPct = 0, cost = null, target = null }) {
  * in default (hq/targets.js resolveTargets). rows = the company's hq_targets rows.
  */
 export function companyGpTarget(rows, locationId) {
-  const band = resolveTargets(rows || [], locationId || null).cogs_pct;
-  const cogs = band ? targetOf(band.green_to) : null;
-  return cogs == null ? null : Math.round((100 - cogs) * 10) / 10;
+  return headOfficeGpTarget(rows, locationId);   // one rule, shared with the Recipes screens (hq/targets.js)
 }
 
 /**
