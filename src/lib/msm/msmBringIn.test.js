@@ -621,3 +621,12 @@ test('5.12.189: a new product priced by its variants, or a spare variant off eve
   const r = riskChecks(changes, { products: [], productSites: [] }).filter((x) => x.code === 'zero_price');
   assert.deepEqual(r.map((x) => x.words), ['Water would be free (0.00).']);
 });
+
+import { realName } from '../../../supabase/functions/_shared/msmModel.js';
+test('5.12.189: a "New item" receipt or kitchen name gives way to the real name', () => {
+  assert.equal(realName('New item', { name: 'Vanilla Syrup' }), 'Vanilla Syrup');
+  assert.equal(realName('New item 3', { name: 'Vanilla Syrup' }), 'Vanilla Syrup');
+  assert.equal(realName('VAN SYR', { name: 'Vanilla Syrup' }), 'VAN SYR');
+  assert.equal(realName(null, { name: 'Vanilla Syrup' }), 'Vanilla Syrup');
+  assert.equal(realName('New item', { name: 'New item' }), 'New item');
+});

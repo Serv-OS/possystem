@@ -70,7 +70,7 @@ import {
   PUBLISHED_CHANNELS, ORDER_TYPE_TAX_KEYS, PRODUCT_COLUMN, has, sameValue, samePrice,
   newCategoryId, newMenuId, newGroupId, longCategoryId, longMenuId, longGroupId, newOptionId, longOptionId,
   newItemId, freeId, money2, toPence, KEPT_COLUMNS, pctText, NO_PRICE, keepsNoPrice, pricedBySizes, normName,
-  fullProductName,
+  fullProductName, realName,
 } from './msmModel.js';
 import { MAIN_MENU, MAIN_MENU_WORDS, allExtraMenus, menuKeysOf, extraMenuAt, extraVenueMenuId, longExtraVenueMenuId } from './msmMenus.js';
 import { mapRateDescriptor, effectiveTaxByType, venueProfileIsMirror, TAX_KEY_LABEL } from './msmTax.js';
@@ -814,8 +814,10 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
     switch (column) {
       case 'name': return p.name;
       case 'menu_name': return p.menu_name ?? p.name;
-      case 'receipt_name': return p.receipt_name ?? p.name;
-      case 'kitchen_name': return p.kitchen_name ?? p.name;
+      // 5.12.189: a "New item" left over from when the product was made never reaches a receipt or
+      // kitchen ticket once the product has its real name (Coffee Boy, 45 products, 2 Dec 2026).
+      case 'receipt_name': return realName(p.receipt_name, p);
+      case 'kitchen_name': return realName(p.kitchen_name, p);
       case 'description': return p.description ?? '';
       case 'type': return venueType(p);
       // 5.12.187: a variant with no category of its own follows its parent's (Peter, Coffee Boy, 1 Dec

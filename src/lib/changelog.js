@@ -5,6 +5,7 @@ export const CHANGELOG = [
     items: [
       'Multi site menu: every check and preview line names a size with its product, like "Cinnamon Roll Latte (XL Boy)", never just "XL Boy".',
       'Multi site menu: a new product priced by its sizes, or a spare size switched off at every site, is no longer flagged as "would be free (0.00)".',
+      'Multi site menu: a receipt or kitchen name still saying "New item" uses the product\'s real name, so it never reaches a receipt or kitchen ticket.',
     ],
   },
   {
