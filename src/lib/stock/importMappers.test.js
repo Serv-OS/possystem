@@ -24,7 +24,7 @@ const SHAPES = {
   supplier_item: ['supplier', 'item', 'item_sku', 'supplier_sku', 'supplier_product_name', 'pack_description', 'pack_qty', 'inner_qty', 'inner_unit',
     'pack_price', 'currency', 'purchase_vat_rate', 'price_includes_tax', 'site'],
   par: ['item', 'item_sku', 'site', 'par_level', 'reorder_point', 'min_level'],
-  recipe: ['name', 'kind', 'food_kind', 'yield_qty', 'yield_unit', 'output_item', 'lines', 'sites', 'till_product'],
+  recipe: ['name', 'kind', 'food_kind', 'yield_qty', 'yield_unit', 'output_item', 'lines', 'sites', 'till_product', 'how'],
 };
 const LINE_KEYS = ['item', 'item_sku', 'qty', 'unit', 'usable_pct', 'order_types'];
 const sameKeys = (row) => assert.deepEqual(Object.keys(row.data).sort(), [...SHAPES[row.kind]].sort(), `${row.kind} row ${row.row_no}`);
@@ -134,7 +134,7 @@ test('the kinds and their fields: items, suppliers, supplier items, pars and (Dr
   assert.deepEqual({ ...STAGE_KIND }, { items: 'item', suppliers: 'supplier', supplier_items: 'supplier_item', pars: 'par', recipes: 'recipe', bridges: 'bridge' });
   assert.equal(CSV_COLUMNS.recipes.skip, undefined, 'recipes are no longer skipped');
   assert.deepEqual([...CSV_COLUMNS.recipes.required], ['name', 'ingredient', 'qty', 'unit']);
-  assert.deepEqual([...CSV_COLUMNS.recipes.fields], ['name', 'kind', 'type', 'ingredient', 'item_sku', 'qty', 'unit', 'usable_pct', 'order_types', 'yield_qty', 'yield_unit', 'made_item', 'sites', 'till_product']);
+  assert.deepEqual([...CSV_COLUMNS.recipes.fields], ['name', 'kind', 'type', 'ingredient', 'item_sku', 'qty', 'unit', 'usable_pct', 'order_types', 'yield_qty', 'yield_unit', 'made_item', 'sites', 'till_product', 'how']);
   for (const src of ['csv', 'nory', 'marketman']) for (const f of ['name', 'ingredient', 'qty', 'unit', 'yield_qty']) assert.ok(ALIASES[src].recipes[f]?.length, `${src} recipes ${f}`);
   assert.ok(ALIASES.nory.recipes.qty.includes('quantity') && ALIASES.nory.recipes.unit.includes('uom') && ALIASES.nory.recipes.yield_qty.includes('portions'));
   assert.ok(ALIASES.marketman.recipes.name.includes('recipe name') && ALIASES.marketman.recipes.ingredient.includes('ingredient'));
@@ -347,7 +347,7 @@ test('a ServOS recipe file: one ingredient a line, the name filled down, ONE sta
   assert.equal(fw.row_no, 2, 'the recipe\'s first line in the file');
   assert.equal(fw.kind, 'recipe');
   assert.deepEqual(fw.data, {
-    name: 'Flat white', kind: 'dish', food_kind: 'drink', yield_qty: 1, yield_unit: 'each', output_item: null, till_product: 'Flat White',
+    name: 'Flat white', kind: 'dish', food_kind: 'drink', yield_qty: 1, yield_unit: 'each', output_item: null, till_product: 'Flat White', how: null,
     lines: [
       { item: 'Whole milk 2L', item_sku: null, qty: 180, unit: 'ml', usable_pct: null, order_types: [] },
       { item: 'Coffee beans 1kg', item_sku: null, qty: 18, unit: 'g', usable_pct: null, order_types: ['takeaway', 'dine-in'] },
@@ -357,7 +357,7 @@ test('a ServOS recipe file: one ingredient a line, the name filled down, ONE sta
   assert.deepEqual(fw.sites, [N1, N2], 'the sites it names, as ids');
   assert.equal(ts.row_no, 4);
   assert.deepEqual(ts.data, {
-    name: 'Tomato sauce', kind: 'batch', food_kind: 'food', yield_qty: 2, yield_unit: 'l', output_item: 'Tomato sauce', till_product: null,
+    name: 'Tomato sauce', kind: 'batch', food_kind: 'food', yield_qty: 2, yield_unit: 'l', output_item: 'Tomato sauce', till_product: null, how: null,
     lines: [
       { item: 'Plum tomatoes', item_sku: null, qty: 2.5, unit: 'kg', usable_pct: 92, order_types: [] },
       { item: 'Olive oil', item_sku: null, qty: 100, unit: 'ml', usable_pct: null, order_types: [] },
@@ -637,4 +637,40 @@ test('the module is plain words, no long dashes, no payment provider names (hous
   assert.doesNotMatch(src, new RegExp(['s', 'tripe'].join(''), 'i'), 'no payment provider name (never written out in new code)');
   assert.doesNotMatch(src, /from '\.\.\/supabase|from '\.\/data|fetch\(/, 'pure: no database, no network');
   assert.equal(rowsFor('csv', 'items', parseCsv(SERVOS_ITEMS)).rows.length, csvRowsFor('items', parseCsv(SERVOS_ITEMS)).rows.length);
+});
+
+// 5.12.206 (Mozz, 2 Dec 2026): a Prep or Batch recipe row can say How the site gets the made item, so
+// 81 made items do not have to be switched to Made here one at a time after an import.
+test('a recipe file\'s How column: Made here, Made to order, Bought in; never on a dish (5.12.206)', async () => {
+  const { howOf } = await import('./importMappers.js');
+  assert.equal(howOf('Made here'), 'batches');
+  assert.equal(howOf(' made  HERE '), 'batches');
+  assert.equal(howOf('Made to order'), 'to_order');
+  assert.equal(howOf('to_order'), 'to_order');
+  assert.equal(howOf('Bought in'), 'bought');
+  assert.equal(howOf(''), null);
+  assert.equal(howOf('sometimes'), undefined);
+  assert.ok(CSV_COLUMNS.recipes.fields.includes('how'));
+  for (const src of ['csv', 'nory', 'marketman']) assert.ok(ALIASES[src].recipes.how.includes('how'), `${src} reads a How column`);
+
+  const file = [
+    'Recipe name,Kind,Type,Ingredient,Qty,Unit,Yield,Yield unit,Made item,Sites,POS item,How',
+    'Prep dough,Prep,Food,Flour,22500,g,144,each,Prep dough,North Site,,Made here',
+    'Prep dough,,,Salt,800,g,,,,,,',
+    'Yield cheese,Prep,Food,Cheese,1,kg,1,kg,Yield cheese,North Site,,made to order',
+    'Cheese pizza,Dish,Food,Prep dough,1,each,1,each,,North Site,Cheese Pizza,Made here',
+    'Odd one,Prep,Food,Flour,1,g,1,g,Odd one,North Site,,now and then',
+  ].join('\n');
+  const r = csvRowsFor('recipes', parseCsv(file));
+  const problems = [];
+  const staged = toStageRows('recipes', r.rows, { siteIdByName: SITES, problems });
+  const by = Object.fromEntries(staged.map((x) => [x.data.name, x.data]));
+  assert.equal(by['Prep dough'].how, 'batches');
+  assert.equal(by['Yield cheese'].how, 'to_order');
+  assert.equal(by['Cheese pizza'].how, null, 'a dish never carries a How');
+  assert.equal(by['Odd one'].how, null);
+  const words = problems.map((x) => x.words).join(' | ');
+  assert.match(words, /only a Prep or Batch recipe has a How/);
+  assert.match(words, /how "now and then" is not Made here, Made to order or Bought in/);
+  for (const row of staged) sameKeys(row);
 });

@@ -122,7 +122,7 @@ export const CSV_COLUMNS = Object.freeze({
   suppliers: Object.freeze({ required: ['name'], fields: ['name', 'email', 'phone', 'contact_name', 'payment_terms_days', 'account_number', 'min_order_value', 'delivery_days', 'cutoff_time', 'sites', 'site'] }),
   supplier_items: Object.freeze({ required: ['supplier', 'item'], oneOf: ['pack_price', 'price_with_vat'], fields: ['supplier', 'item', 'item_sku', 'supplier_sku', 'supplier_product_name', 'pack_description', 'pack_size', 'pack_qty', 'inner_qty', 'inner_unit', 'base_unit', 'pack_price', 'price_with_vat', 'currency', 'purchase_vat', 'includes_vat', 'site', 'sites'] }),
   pars: Object.freeze({ required: ['item', 'site'], oneOf: ['par_level', 'reorder_point', 'min_level'], fields: ['item', 'item_sku', 'site', 'par_level', 'reorder_point', 'min_level'] }),
-  recipes: Object.freeze({ required: ['name', 'ingredient', 'qty', 'unit'], fields: ['name', 'kind', 'type', 'ingredient', 'item_sku', 'qty', 'unit', 'usable_pct', 'order_types', 'yield_qty', 'yield_unit', 'made_item', 'sites', 'till_product'] }),
+  recipes: Object.freeze({ required: ['name', 'ingredient', 'qty', 'unit'], fields: ['name', 'kind', 'type', 'ingredient', 'item_sku', 'qty', 'unit', 'usable_pct', 'order_types', 'yield_qty', 'yield_unit', 'made_item', 'sites', 'till_product', 'how'] }),
   // 5.12.100: a unit bridge of an item: this much of one unit = that much of another (weight, volume or count)
   bridges: Object.freeze({ required: ['from_qty', 'from_unit', 'to_qty', 'to_unit'], oneOf: ['item', 'item_sku'], fields: ['item', 'item_sku', 'from_qty', 'from_unit', 'to_qty', 'to_unit'] }),
 });
@@ -147,6 +147,7 @@ export const FIELD_WORDS = Object.freeze({
   reorder_point: 'Reorder at', min_level: 'Min',
   kind: 'Kind', ingredient: 'Ingredient', qty: 'Amount', unit: 'Unit', usable_pct: 'Usable %', order_types: 'Order types',
   yield_qty: 'Yield', yield_unit: 'Yield unit', made_item: 'Made item', till_product: 'POS product',
+  how: 'How',
   from_qty: 'This much', from_unit: 'Unit', to_qty: 'Equals', to_unit: 'Equal unit',
 });
 
@@ -248,6 +249,7 @@ const CSV_ALIASES = {
     made_item: ['made item', 'output item', 'makes item', 'produces'],
     sites: ['sites', 'at sites', 'locations'],
     till_product: ['pos product', 'till product', 'menu item', 'pos item', 'sold as', 'product'],
+    how: ['how', 'how made', 'how it is made', 'made how', 'supply mode'],
   },
   // 5.12.100: 'Item, This much, Unit, Equals, Equal unit' (30, oz, 40, fl oz): the two units of one line
   bridges: {
@@ -325,6 +327,7 @@ const NORY_ALIASES = {
     made_item: ['output item', 'produces', 'made item'],
     sites: ['locations', 'sites'],
     till_product: ['menu item', 'pos item', 'sold as'],
+    how: ['how', 'how made', 'how it is made', 'made how', 'supply mode'],
   },
 };
 
@@ -396,6 +399,7 @@ const MARKETMAN_ALIASES = {
     made_item: ['prep item', 'output item', 'made item'],
     sites: ['buyers', 'locations', 'sites'],
     till_product: ['pos item', 'menu item name', 'sold as'],
+    how: ['how', 'how made', 'how it is made', 'made how', 'supply mode'],
   },
 };
 
@@ -816,6 +820,21 @@ const FOOD_KINDS = {
 };
 const FOOD_KIND_BY_WORD = new Map(Object.entries(FOOD_KINDS).flatMap(([k, words]) => words.map((w) => [w, k])));
 
+// 5.12.206: how a site gets a made item (the How column of a Prep or Batch recipe)
+const HOWS = {
+  batches: ['made here', 'made in batches', 'batches', 'batch', 'made', 'make here'],
+  to_order: ['made to order', 'to order', 'to_order', 'make to order'],
+  bought: ['bought in', 'bought', 'buy in', 'purchased'],
+};
+const HOW_BY_WORD = new Map(Object.entries(HOWS).flatMap(([k, words]) => words.map((w) => [w, k])));
+
+/** A How as typed ('Made here', 'Made to order', 'Bought in') to 'batches', 'to_order' or 'bought'; null for empty; undefined when not one. */
+export function howOf(text) {
+  const t = String(text ?? '').trim().toLowerCase().replace(/[\s_-]+/g, ' ');
+  if (!t) return null;
+  return HOW_BY_WORD.get(t) || HOW_BY_WORD.get(t.replace(/ /g, '_')) || undefined;
+}
+
 /** A recipe type as typed ('Food', 'Beverage', 'Meal deal') to 'food', 'drink' or 'meal_deal'; null for empty; undefined when not one. */
 export function foodKindOf(text) {
   const t = String(text ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -1041,6 +1060,10 @@ function recipeHead(rows, problems, cur = null) {
   const y = numberOf(first('yield_qty'));
   if (Number.isNaN(y) || (y != null && y <= 0)) say(problems, firstRow('yield_qty'), 'recipe', `"${first('yield_qty')}" is not a yield. Left empty.`);
   const yu = unitOf(first('yield_unit'), cur);
+  // 5.12.206: How (Made here, Made to order, Bought in) of a Prep or Batch recipe at the row's sites
+  let how = howOf(first('how'));
+  if (how === undefined) { say(problems, firstRow('how'), 'recipe', `how "${first('how')}" is not Made here, Made to order or Bought in. Left empty.`); how = null; }
+  if (how && (kind || 'dish') === 'dish') { say(problems, firstRow('how'), 'recipe', 'only a Prep or Batch recipe has a How. Left empty for this dish.'); how = null; }
   return {
     name: str(first('name')),
     kind: kind || 'dish',
@@ -1049,6 +1072,7 @@ function recipeHead(rows, problems, cur = null) {
     yield_unit: yu || str(first('yield_unit')),
     output_item: str(first('made_item')),
     till_product: str(first('till_product')),
+    how: how || null,
   };
 }
 
