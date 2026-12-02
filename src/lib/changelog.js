@@ -1,5 +1,26 @@
 export const CHANGELOG = [
   {
+    v: '5.12.206',
+    date: '2 Dec 2026',
+    items: [
+      'Recipe import: a made item now costs through to the dish that uses it (Peter, 2 Dec 2026, on the Mozz Margherita: "the price for recipes not filtering through"). The Dough Balls recipe costed correctly on its own page (23.28 a batch, 0.16 a ball), but the pizza said "No price yet" for the ball.',
+      'Why: a made item sits at a site as Purchased until its recipe says how the site gets it. That is the How on the recipe\'s Sites tab: Made here, Made to order or Bought in. The import could not set it, so every made item needed a click.',
+      'Now a recipe file can carry a "How" column for a Prep or Batch recipe. The import sets it at each of the recipe\'s sites, exactly as the Sites tab does. A How on a dish, or a word that is not one of the three, is a problem on the check screen. A file with no How column imports exactly as before.',
+      'A price of 0 is now a price. An item with a supplier price of 0 (tap water) costs 0, so a recipe that uses it can be costed. Before, a price of 0 left the item with no cost at all and every recipe above it could not be worked out.',
+      'A recipe the import links to a POS item also gets its Menu product (the Multi site menu link on Details) filled in, when it has none and that POS item is a Multi site menu product. Adding that product at another site in the Multi site menu then switches the recipe on there.',
+      'Recipe, Details: the Made item box now shows the item a Prep or Batch recipe makes. It was empty on every saved recipe, although the item was set.',
+      'Needs the database update 20270101a (Peter runs it): four functions, no table. It also gives a cost of 0 to the one item that already has a price of 0 (Tap Water at Mozz Sandy). Until it is run everything works as before.',
+    ],
+  },
+  {
+    v: '5.12.205',
+    date: '2 Dec 2026',
+    items: [
+      'Recipes: clicking a recipe in the list now opens it on Details (Peter, 2 Dec 2026: "when you click on a recipe it opens to sites, need to open to details"). It opened on the Sites tab.',
+      '"Open recipe" from Recipe missing still opens on Sites, because that is where the POS product is linked.',
+    ],
+  },
+  {
     v: '5.12.204',
     date: '2 Dec 2026',
     items: [
