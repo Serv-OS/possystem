@@ -55,6 +55,9 @@ node --test src/lib/stock/storagePolicyGuard.test.js         # no table rule may
 STOCKN_KEEP=1 STOCKN_STOP_AT=40 node supabase/tests/stock_native/run.mjs --drop3 --quick   # prints: kept: psql -h <dir> -p <port> ...
 zsh supabase/tests/stock_native/unit_bridges_proof.sh <dir> <port>    # 36 checks: paste, check screen, commit, again, change, rollback
 node --test src/lib/stock/stockImportUnitBridgesMigration.test.js    # the CI text test of 20261208a and its rollback
+# Stock import: a recipe's POS item is linked (20261230a, release 5.12.198), same database
+zsh supabase/tests/stock_native/pos_item_link_proof.sh <dir> <port>   # 30 checks: paste, check screen, by name, by id, two of a name, a site without it, again, rollback
+node --test src/lib/stock/stockImportPosItemLinkMigration.test.js    # the CI text test of 20261230a and its rollback
 ```
 
 Exit code 0 only when every check holds. Needs `/opt/homebrew/bin` (initdb, pg_ctl, postgres, psql,
