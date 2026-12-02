@@ -24,7 +24,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ROW_H, NO_CATEGORY, SHOW_FILTERS, CHANNEL_LABELS, priceLabel, buildGridRows, cellFor, cellStaged, categoryTree,
-  visibleRange, priceInput, parsePastedColumn, price2, moveFocus, defaultFor, priceEditable, showLabel, noPriceWords, shortSiteNames,
+  visibleRange, priceInput, parsePastedColumn, price2, moveFocus, defaultFor, priceEditable, showLabel, noPriceWords,
 } from '../../../lib/msm/msmGrid';
 import { sitePriceChange, siteActiveChange, defaultPriceChange, activeMany, copyPricesMany, moveMany, pasteColumn, hasSizes, categoryRenameChange, categoryMenuChange, categoryShownOn, categoryShownOnChanges } from '../../../lib/msm/msmEdit';
 import { SHOWN_ON_KEYS, SHOWN_ON_WORDS } from '../../../lib/soldAs';
@@ -343,7 +343,6 @@ export default function MsmGrid({ ix, live, eff, sites, staged, ctx, stage, edit
   // 5.12.192 (Peter, 2 Dec 2026: "fill the page so you can see the site names across the top"): the
   // site columns share the width there is, between SITE_MIN and SITE_W.
   const siteW = cols.length ? Math.max(SITE_MIN, Math.min(SITE_W, Math.floor((viewW - nameW - DEF_W - 2) / cols.length))) : SITE_W;
-  const short = useMemo(() => shortSiteNames(cols), [cols]);
   const [hoverSite, setHoverSite] = useState(null);   // 5.12.192: the full site name on hover, straight away
   const totalW = nameW + DEF_W + cols.length * siteW;
   const vat = useMemo(() => vatMaps(live, costs.ratesByLoc || {}), [live, costs.ratesByLoc]);
@@ -478,7 +477,7 @@ export default function MsmGrid({ ix, live, eff, sites, staged, ctx, stage, edit
                 {hoverSite === s.id && (
                   <span role="tooltip" style={{ position: 'absolute', top: 'calc(100% + 4px)', left: '50%', transform: 'translateX(-50%)', zIndex: 30, background: 'var(--t1)', color: 'var(--bg, #fff)', padding: '5px 9px', borderRadius: 6, fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap', pointerEvents: 'none', boxShadow: '0 4px 14px rgba(0,0,0,.18)' }}>{s.name}</span>
                 )}
-                <span style={{ overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', maxWidth: siteW - 12, wordBreak: 'break-word' }}>{short.get(s.id) || s.name}</span>
+                <span style={{ overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', maxWidth: siteW - 12, wordBreak: 'break-word' }}>{s.name}</span>
                 {gpOn && costs.status[s.id] === 'loading' && <span style={{ fontWeight: 500, color: 'var(--t4)' }}>costing…</span>}
                 {gpOn && costs.status[s.id] === 'failed' && <Btn small kind="link" style={{ color: 'var(--red)', fontWeight: 600, padding: 0 }} onClick={() => costs.retry([s.id])}>costs not read: retry</Btn>}
               </div>
