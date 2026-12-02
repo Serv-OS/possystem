@@ -1,5 +1,16 @@
 export const CHANGELOG = [
   {
+    v: '5.12.202',
+    date: '2 Dec 2026',
+    items: [
+      'Stock, behind the scenes: the every minute check that links a recipe when a Multi site menu publish adds a product no longer fails on a minute with nothing new to read (found 2 Dec 2026 while importing Mozz stock).',
+      'What was wrong: the check kept the last publish it read in a variable. On a minute with no new publish (nearly every minute) that variable was never set, and reading it was an error. The queue kept one failed "msm_recipe" row an hour: 986 of them since 22 Oct 2026.',
+      'Nothing was lost. A minute that had a new publish always read it. Only the empty minutes failed, and they had nothing to do. No screen showed the failed rows.',
+      'Needs the database update 20261231a (Peter runs it): one line of one function. 20261231b is optional and removes the 986 old rows, which are notes of the failure and not jobs to run again.',
+      'No change to any screen.',
+    ],
+  },
+  {
     v: '5.12.200',
     date: '2 Dec 2026',
     items: [
