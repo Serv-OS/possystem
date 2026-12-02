@@ -206,9 +206,9 @@ html.${C.sheetOpen},html.${C.sheetOpen} body{overflow:hidden !important}
 .${C.menuBoard} .${C.menuGrid}{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
 .${C.menuBoard} .${C.menuItem}{background:transparent;border:0;border-bottom:1px solid var(--w-line);border-radius:0;padding:10px 0;grid-template-columns:1fr auto}
 .${C.menuPhoto}{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px;background:var(--w-line)}
-.${C.menuName}{font-weight:600;font-size:1.05rem;margin:0}
-.${C.menuDesc}{margin:0;color:var(--w-muted);font-size:.95rem}
-.${C.menuPrice}{font-weight:700;white-space:nowrap}
+.${C.menuName}{font-weight:600;font-size:1.2rem;margin:0}
+.${C.menuDesc}{margin:0;color:var(--w-muted);font-size:1rem}
+.${C.menuPrice}{font-weight:700;font-size:1.1rem;white-space:nowrap}
 .${C.menuBadges}{display:flex;gap:6px;flex-wrap:wrap}
 .${C.badge}{font-size:.72rem;font-weight:700;padding:2px 7px;border-radius:999px;border:1px solid var(--w-line);color:var(--w-muted)}
 .${C.menuAllergens}{font-size:.82rem;color:var(--w-muted);margin:0}
