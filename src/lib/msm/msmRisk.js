@@ -87,6 +87,19 @@ export function riskChecks(changes, central, sold = null, trading = null, opts =
     const r = listOf(opts.ratesByLoc?.[loc]).find((x) => x && String(x.id) === String(id));
     return r ? `${r.name}${r.rate != null ? ` (${pctText(r.rate)})` : ''}` : null;
   };
+  // New products in this list: which have variants, which are on sale somewhere, and their names
+  // with their product ("Cinnamon Roll Latte (XL Boy)").
+  const newHasVariants = new Set(), newOnSale = new Set(), newRows = new Map();
+  for (const ch of listOf(changes)) {
+    if (ch.target === 'product' && ch.op === 'create') { newRows.set(ch.entity_id, ch.after || {}); if (ch.after?.parent_product_id) newHasVariants.add(ch.after.parent_product_id); }
+    if (ch.target === 'product_site' && ch.op === 'create' && ch.after?.active !== false) newOnSale.add(ch.entity_id);
+  }
+  const newName = (id, a) => {
+    const parId = a?.parent_product_id;
+    const par = parId ? (newRows.get(parId) || product.get(parId)) : null;
+    const n = a?.menu_name || a?.name || 'A new product';
+    return par ? `${par.menu_name || par.name || 'A product'} (${n})` : n;
+  };
   for (const ch of listOf(changes)) {
     const a = ch.after || {}, b = ch.before || {};
     // Prices. The key holds the new price: a new price needs a new tick.
@@ -100,7 +113,12 @@ export function riskChecks(changes, central, sold = null, trading = null, opts =
       }
     };
     if (ch.target === 'product' && 'default_price' in a && ch.op !== 'create') priceRisk(pName(ch.entity_id), 'at every site that follows the group price', dB(ch.entity_id), a.default_price);
-    if (ch.target === 'product' && ch.op === 'create' && Number(a.default_price) === 0 && !isOptionOnlyItem(a)) add('zero_price', `${a.name}|new`, `${a.name || 'A new product'} would be free (0.00).`);
+    // 5.12.189: a new product priced by its variants (a 0.00 parent), or one on sale nowhere (a spare
+    // variant switched off at every site), is never "free" (Coffee Boy, 2 Dec 2026).
+    if (ch.target === 'product' && ch.op === 'create' && Number(a.default_price) === 0 && !isOptionOnlyItem(a)
+      && !newHasVariants.has(ch.entity_id) && a.type !== 'variants' && newOnSale.has(ch.entity_id)) {
+      add('zero_price', `${a.name}|new`, `${newName(ch.entity_id, a)} would be free (0.00).`);
+    }
     if (ch.target === 'product_site' && 'price' in a) {
       // A site that had no price (17 Oct recheck) has nothing to go up or down from; only a free
       // price needs a tick.

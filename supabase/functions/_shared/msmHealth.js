@@ -34,7 +34,7 @@
 //     itself, another Combo or a sub item that is only an option.
 //     WARNINGS: a step product that is turned off at a site; one removed from the Multi site menu.
 
-import { CATEGORY_IMAGE_RE, normName, toPence, money2 } from './msmModel.js';
+import { CATEGORY_IMAGE_RE, normName, toPence, money2, fullProductName } from './msmModel.js';
 // 5.12.124: a Combo's steps, read with the same rules the POS uses (_shared/combo.js is src/lib/combo.js).
 import { COMBO_TYPE, comboStepsOf, comboProductIds, unmetSteps, stepProductBlock } from './combo.js';
 import { notShownOn } from './soldAs.js';
@@ -257,16 +257,18 @@ export function checkCentral(central, touched) {
   const blocking = [];
   const warnings = [];
   const ps = listOf(central?.productSites);
+  const productsById = new Map(listOf(central?.products).filter(Boolean).map((x) => [x.id, x]));
+  const pname = (x) => fullProductName(x, productsById);
   const catOf = new Map(listOf(central?.categories).map((c) => [c.id, c]));
   for (const [pid, t] of touched?.products || new Map()) {
     const p = listOf(central?.products).find((x) => x.id === pid);
     if (!p || p.archived || t.op === 'remove') continue;
-    if (!ps.some((r) => r.product_id === pid && r.active !== false)) warnings.push({ code: 'active_nowhere', words: `"${p.name}" is not on sale at any site.`, productId: pid });
+    if (!ps.some((r) => r.product_id === pid && r.active !== false)) warnings.push({ code: 'active_nowhere', words: `"${pname(p)}" is not on sale at any site.`, productId: pid });
     // Brought back (or moved) into a category that was taken off the Multi site menu: it would go on
     // sale where no till shows it (17 Oct verification).
     const gone = [p.category_id, ...listOf(p.extra_category_ids)].map((cid) => catOf.get(cid)).filter((c) => c && c.archived);
     if (gone.length && !(t.op === 'update' && !t.fields.has('archived') && !t.fields.has('category_id') && !t.fields.has('extra_category_ids'))) {
-      blocking.push({ code: 'category_removed', words: `"${p.name}" is in "${gone[0].label}", which was taken off the Multi site menu. Move it to another category first.`, productId: pid });
+      blocking.push({ code: 'category_removed', words: `"${pname(p)}" is in "${gone[0].label}", which was taken off the Multi site menu. Move it to another category first.`, productId: pid });
     }
   }
   // 5.12.124 Combos: a step must be able to be answered somewhere, and may only list real products
@@ -288,7 +290,7 @@ export function checkCentral(central, touched) {
         const row = byId.get(x.itemId);
         if (!row || row.archived) continue;                     // left out everywhere, said at each site
         const why = stepProductBlock(row, { comboId: p.id });
-        if (why) blocking.push({ code: 'combo_product_refused', words: `"${st.name}" in "${p.name}" lists ${row.menu_name || row.name}: ${why}`, productId: p.id });
+        if (why) blocking.push({ code: 'combo_product_refused', words: `"${st.name}" in "${pname(p)}" lists ${row.menu_name || row.name}: ${why}`, productId: p.id });
       }
     }
     // A product no step may hold counts as not there.
@@ -297,8 +299,8 @@ export function checkCentral(central, touched) {
       blocking.push({
         code: 'combo_step_empty', productId: p.id,
         words: u.need > 1
-          ? `"${u.step.name}" in "${p.name}" needs ${u.need} different products and has ${u.have} in the Multi site menu. Add products to the step, or let customers skip it.`
-          : `"${u.step.name}" in "${p.name}" has no product in the Multi site menu, and customers must choose. Add a product to the step, or let customers skip it.`,
+          ? `"${u.step.name}" in "${pname(p)}" needs ${u.need} different products and has ${u.have} in the Multi site menu. Add products to the step, or let customers skip it.`
+          : `"${u.step.name}" in "${pname(p)}" has no product in the Multi site menu, and customers must choose. Add a product to the step, or let customers skip it.`,
       });
     }
   }
