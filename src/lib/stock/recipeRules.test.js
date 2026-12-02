@@ -426,3 +426,10 @@ test('the Head office target stands in on the Recipes screens when a recipe has 
   assert.match(read('RecipeDetailsTab.jsx'), /Leave empty to use the Head office target/);
   assert.match(read('useHeadOfficeTargets.js'), /fetchTargets\(orgId\)/);
 });
+
+test('the Recipes list opens a recipe on Details, and Recipe missing opens it on Sites (5.12.205)', async () => {
+  const fsm = await import('node:fs');
+  const read = (f) => fsm.readFileSync(new URL(`../../backoffice/sections/produce/${f}`, import.meta.url), 'utf8');
+  assert.match(read('RecipeList.jsx'), /onOpen\?\.\(row\.id, \{ tab: 'details', siteId: oneId \}\)/);
+  assert.match(read('RecipeMissing.jsx'), /onOpen\(rec, \{ tab: 'sites', siteId: row\.location_id \|\| null \}\)/);
+});

@@ -151,7 +151,7 @@ export default function RecipeList({ orgCtx, onOpen }) {
   );
   const nameCell = (row) => (
     <Td strong>
-      <button type="button" style={linkBtn} onClick={() => onOpen?.(row.id, { tab: 'sites', siteId: oneId })}>{row.name}</button>
+      <button type="button" style={linkBtn} onClick={() => onOpen?.(row.id, { tab: 'details', siteId: oneId })}>{row.name}</button>
       {pills(row)}
     </Td>
   );
