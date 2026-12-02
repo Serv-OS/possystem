@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    v: '5.12.205',
+    date: '2 Dec 2026',
+    items: [
+      'Recipes: clicking a recipe in the list now opens it on Details (Peter, 2 Dec 2026: "when you click on a recipe it opens to sites, need to open to details"). It opened on the Sites tab.',
+      '"Open recipe" from Recipe missing still opens on Sites, because that is where the POS product is linked.',
+    ],
+  },
+  {
     v: '5.12.204',
     date: '2 Dec 2026',
     items: [
