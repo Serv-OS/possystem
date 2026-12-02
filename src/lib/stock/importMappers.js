@@ -9,7 +9,7 @@
 //   staged row per recipe with its lines, kind, yield, made item, sites and till product.
 //   5.12.100 (migration 20261208a): a sixth kind, unit bridges: "this much of one unit of an item equals
 //   that much of another" (30 oz = 40 fl oz), one bridge a line: Item, This much, Unit, Equals, Equal unit.
-//   5.12.198 (migration 20261230a): a recipe's POS item (till_product: the product's name, or its id at
+//   5.12.200 (migration 20261230a): a recipe's POS item (till_product: the product's name, or its id at
 //   a site) is now linked by the database on import, at each site of the row that has that product.
 //   Nothing here writes or decides: the database checks every staged row (new, change, same, skip
 //   or problem) and the check screen shows its answer. These rules only read the file, match its

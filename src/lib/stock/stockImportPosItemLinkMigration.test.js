@@ -1,4 +1,4 @@
-// node --test: the text of 20261230a_OPS_stock_import_pos_item_link.sql and its rollback (5.12.198).
+// node --test: the text of 20261230a_OPS_stock_import_pos_item_link.sql and its rollback (5.12.200).
 // The behaviour is proved on a local PostgreSQL by supabase/tests/stock_native/pos_item_link_proof.sh
 // (30 checks); this pins what CI can see without a database: both files exist, are plain ASCII, guard
 // themselves, swap the same pieces both ways, and the mapper still carries the POS item to the database.

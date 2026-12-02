@@ -8,7 +8,7 @@
  *  2. The rows go up in chunks of 2,000 (stock_import_stage) and the database checks each one.
  *  3. The check screen: '<n> new items, <n> price changes, <n> problems' (plus '<n> new recipes,
  *     <n> changed recipes' when the file has recipes), the columns that were not used, every row
- *     with what will happen to it, and the sites new items start at. 5.12.198 (20261230a): a recipe
+ *     with what will happen to it, and the sites new items start at. 5.12.200 (20261230a): a recipe
  *     row that names its POS product (the POS item column: the product's name, or its id at a site) is
  *     linked to it at each of its sites, so a site that has not opened yet needs no linking by hand.
  *     A row with no POS item is not linked: Recipe missing offers that with one click.
