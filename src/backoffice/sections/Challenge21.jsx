@@ -270,11 +270,23 @@ export default function Challenge21() {
 
             {/* Trigger frequency */}
             <Card disabled={!enabled}>
-              <div style={{ fontSize: 15, fontWeight: 700, color:'var(--t1)' }}>Trigger frequency</div>
-              <div style={{ fontSize: 12, color:'var(--t3)', marginTop: 3, marginBottom: 14 }}>
-                Prompt fires after every <strong>N</strong> alcohol-containing sales. Lower = more frequent checks.{foodLawWords().idCheckFrequencyHint}
+              <div style={{ fontSize: 15, fontWeight: 700, color:'var(--t1)' }}>How often</div>
+              {/* 5.12.197: every alcohol sale, scanning the ID (stored as every 1 sale). */}
+              <div style={{ display:'grid', gap: 8, marginTop: 10, marginBottom: 14 }}>
+                {[
+                  { id: 'scan', title: 'Every alcohol sale: scan the ID', words: 'The POS asks for the ID the first time an alcohol product goes on an order. Scan the barcode on the back of the driver\'s licence or ID with the 2D scanner: the name, age and expiry are read and saved to the report. No camera needed.' },
+                  { id: 'every', title: 'Every few alcohol sales', words: `The POS asks after a number of alcohol sales.${foodLawWords().idCheckFrequencyHint}` },
+                ].map((o) => {
+                  const on = (o.id === 'scan') === (Number(triggerEvery) === 1);
+                  return (
+                    <label key={o.id} style={{ display:'flex', gap: 10, alignItems:'flex-start', padding: '10px 12px', borderRadius: 8, border: `1px solid ${on ? 'var(--acc, #16a34a)' : 'var(--bdr2)'}`, cursor:'pointer' }}>
+                      <input type="radio" name="c21-how-often" checked={on} onChange={() => setTriggerEvery(o.id === 'scan' ? 1 : (Number(triggerEvery) > 1 ? triggerEvery : 10))} style={{ marginTop: 3 }} />
+                      <span><span style={{ fontSize: 13, fontWeight: 700, color:'var(--t1)' }}>{o.title}</span><span style={{ display:'block', fontSize: 12, color:'var(--t3)', marginTop: 2 }}>{o.words}</span></span>
+                    </label>
+                  );
+                })}
               </div>
-              <div style={{ display:'flex', alignItems:'center', gap: 12 }}>
+              {Number(triggerEvery) !== 1 && <div style={{ display:'flex', alignItems:'center', gap: 12 }}>
                 <span style={{ fontSize: 13, color:'var(--t2)' }}>Every</span>
                 <input type="number" min={1} max={1000}
                   value={triggerEvery}
@@ -285,9 +297,9 @@ export default function Challenge21() {
                     color: 'var(--t1)', fontSize: 16, fontWeight: 700, fontFamily:'inherit',
                     textAlign: 'center',
                   }}/>
-                <span style={{ fontSize: 13, color:'var(--t2)' }}>alcohol-containing sales</span>
-              </div>
-              <div style={{ marginTop: 14, padding: '10px 12px', background:'var(--bg2)', borderRadius: 8,
+                <span style={{ fontSize: 13, color:'var(--t2)' }}>alcohol sales</span>
+              </div>}
+              {Number(triggerEvery) !== 1 && <div style={{ marginTop: 14, padding: '10px 12px', background:'var(--bg2)', borderRadius: 8,
                 fontSize: 12, color:'var(--t3)', display:'flex', alignItems:'center', gap: 10,
               }}>
                 <span>Current counter: <strong style={{ color:'var(--t1)' }}>{counter}</strong> / {triggerEvery}</span>
@@ -296,7 +308,7 @@ export default function Challenge21() {
                   background:'transparent', border:'1px solid var(--bdr2)',
                   color:'var(--t2)', fontSize: 11, fontWeight: 600, cursor:'pointer', fontFamily:'inherit',
                 }}>Reset</button>
-              </div>
+              </div>}
             </Card>
 
             {/* Save */}
