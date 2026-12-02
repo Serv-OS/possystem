@@ -638,3 +638,20 @@ test('5.12.190: changed at the site lines name a size with its product, and say 
     'Mont Blanc (Big Boy): no longer a size of its product at Coffee Boy Leeds (Multi site menu still has it as one)');
   assert.equal(driftWords({ productId: 'b', column: 'archived', venue: true, group: false }, 'Leeds', names), 'Mont Blanc (Big Boy) is turned off at Leeds (Multi site menu has it on)');
 });
+
+import { checkSite } from '../../../supabase/functions/_shared/msmHealth.js';
+test('5.12.191: a size at a site needs no category of its own, and is named with its product', () => {
+  const plan = {
+    locationId: 'K', applied: { items: [
+      { id: 'gt', name: 'Green Tea', type: 'subitem', sold_alone: false, archived: false, cat: null, pricing: { base: 0 } },
+      { id: 'gt-s', name: 'Small Boy', type: 'simple', sold_alone: true, parent_id: 'gt', archived: false, cat: null, pricing: { base: 2.5 } },
+      { id: 'lat', name: 'Latte', type: 'simple', archived: false, cat: null, pricing: { base: 3 } },
+    ] },
+    insertedItemIds: ['gt', 'gt-s', 'lat'], writtenItemIds: [],
+    lines: [{ table: 'items', id: 'gt-s', column: '(new)' }, { table: 'items', id: 'lat', column: '(new)' }, { table: 'items', id: 'gt', column: '(new)' }],
+    problems: [],
+  };
+  const h = checkSite(plan, {});
+  const noCat = h.blocking.filter((b) => b.code === 'no_category').map((b) => b.words);
+  assert.deepEqual(noCat, ['"Latte" has no category at this site.']);
+});

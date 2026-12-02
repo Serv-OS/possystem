@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.191',
+    date: '2 Dec 2026',
+    items: [
+      'Multi site menu, Health check: a size at a site never needs a category of its own (it sits under its product), and is named with its product, like "Green Tea (Small Boy)".',
+    ],
+  },
+  {
     v: '5.12.190',
     date: '2 Dec 2026',
     items: [
