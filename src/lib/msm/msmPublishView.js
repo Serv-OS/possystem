@@ -226,9 +226,39 @@ export function siteCards(sites, history, opts = {}) {
 }
 
 /** Venues of the company not yet in the Multi site menu (for Add a site). */
-export function sitesToAdd(companySites, central) {
+//   opts   { inMenuNow: [locationId] read fresh from the database, pending: Map(locationId -> draft title)
+//            sites already waiting in an "Add a site" draft } (5.12.192: never the same site twice).
+export function sitesToAdd(companySites, central, opts = {}) {
+  const inMenu = new Set([...listOf(central?.sites).map((s) => s.location_id), ...listOf(opts.inMenuNow)]);
+  const pending = opts.pending instanceof Map ? opts.pending : new Map();
+  return listOf(companySites).filter((s) => !inMenu.has(s.id) && !pending.has(s.id)).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+}
+
+/** 5.12.192: the sites an "Add a site" draft adds (its menu_site creates). */
+export function addedSitesOf(changes) {
+  return [...new Set(listOf(changes).filter((c) => c && c.target === 'menu_site' && c.op === 'create' && c.location_id).map((c) => c.location_id))];
+}
+
+/**
+ * 5.12.192 (Coffee Boy, 2 Dec 2026: 514 red lines for one mistake): a draft that adds a site the
+ * Multi site menu already has says so in ONE line for that site, instead of a line per product.
+ *   preview   previewSet(...) result
+ *   central   the Multi site menu as published
+ *   changes   the draft's changes
+ *   names     { locationId: site name }
+ * Returns the preview with those sites' health replaced (the same object when nothing applies).
+ */
+export function collapseAlreadyAdded(preview, central, changes, names = {}) {
+  if (!preview) return preview;
   const inMenu = new Set(listOf(central?.sites).map((s) => s.location_id));
-  return listOf(companySites).filter((s) => !inMenu.has(s.id)).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  const again = new Set(addedSitesOf(changes).filter((l) => inMenu.has(l)));
+  if (!again.size) return preview;
+  const sites = listOf(preview.sites).map((s) => {
+    if (!again.has(s.location_id)) return s;
+    const name = s.name || names[s.location_id] || 'This site';
+    return { ...s, health: { ok: false, warnings: [], blocking: [{ code: 'site_already_added', words: `${name} is already in the Multi site menu, so this draft would add it a second time. Throw this draft away: nothing was changed.` }] } };
+  });
+  return { ...preview, sites, ok: false };
 }
 
 // ── What a publish wrote at a site (msm_version_sites.writes) ───────────────

@@ -35,7 +35,7 @@ import { ownProducts, bringInChanges, ownCountWords, ownGroups, bringInGroupChan
 import { planAddSite } from '../../../../supabase/functions/_shared/msmSites.js';
 import { whenText } from '../../../../supabase/functions/_shared/msmSchedule.js';
 import { readAllRows } from '../../../../supabase/functions/_shared/venueMenuCore.js';
-import { siteCards, sitesToAdd } from '../../../lib/msm/msmPublishView';
+import { siteCards, sitesToAdd, addedSitesOf } from '../../../lib/msm/msmPublishView';
 import { venueMenuChoices } from '../../../lib/msm/msmImportReview';
 import { Btn, Pill, Notice, Modal, Sheet, Segmented, Field } from './msmUi';
 import { ui } from './msmStyle';
@@ -43,7 +43,7 @@ import { useMsmHistory } from './useMsmHistory';
 // 5.12.57 (US basics, batch 6): the words name the venue's own tax (VAT at a UK venue, unchanged).
 import { activeTaxText as tt } from '../../../lib/taxWords';
 
-export default function MsmSites({ api, client, menu, live, eff, sites, rows, canEdit, editable, stage, setWorkingId, setNote, setTab, refreshSets, reload }) {
+export default function MsmSites({ api, client, menu, live, eff, sites, sets = [], rows, canEdit, editable, stage, setWorkingId, setNote, setTab, refreshSets, reload }) {
   const history = useMsmHistory(api, menu?.id, { every: 20000, onSettled: () => { reload(); refreshSets(); } });
   const [check, setCheck] = useState(null);         // { at, drift: { loc: [lines] }, own: { loc: n }, raw: { loc: raw }, failed: [] }
   const [bringing, setBringing] = useState(null);   // locationId
@@ -176,7 +176,7 @@ export default function MsmSites({ api, client, menu, live, eff, sites, rows, ca
           onClose={() => setSyncing(false)} />
       )}
       {adding && (
-        <AddSite api={api} client={client} menu={menu} live={live} sites={sites} setNote={setNote}
+        <AddSite api={api} client={client} menu={menu} live={live} sites={sites} sets={sets} setNote={setNote}
           onClose={() => setAdding(false)}
           onStaged={async (setId) => { setAdding(false); await refreshSets(); setWorkingId(setId); setTab('publish'); }} />
       )}
@@ -554,7 +554,7 @@ const newUuid = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? cryp
 
 // Add a site: pick the venue, which of its menus to write into (or a new one), and the prices. A
 // site that already sells the group's products joins with them as they are (planJoinSite).
-function AddSite({ api, client, menu, live, sites, setNote, onClose, onStaged }) {
+function AddSite({ api, client, menu, live, sites, sets = [], setNote, onClose, onStaged }) {
   const [company, setCompany] = useState(null);
   const [loc, setLoc] = useState('');
   const [rawBy, setRawBy] = useState({});             // loc -> raw venue | 'error'
@@ -564,17 +564,31 @@ function AddSite({ api, client, menu, live, sites, setNote, onClose, onStaged })
   const [busy, setBusy] = useState(false);
   const [words, setWords] = useState('');
 
+  // 5.12.192: never the same site twice (Coffee Boy, 2 Dec 2026: the Kiosk was added in two drafts,
+  // and again after it was published). The sites are read fresh, with the sites the Multi site menu
+  // has now and the sites already waiting in an "Add a site" draft.
+  const [waiting, setWaiting] = useState([]);           // [{ name, title }]
   useEffect(() => {
     let on = true;
-    readAllRows(() => client.from('locations').select('id,name,timezone,org_id').eq('org_id', menu.org_id).order('name').order('id')).then((r) => {
+    (async () => {
+      const [r, now] = await Promise.all([
+        readAllRows(() => client.from('locations').select('id,name,timezone,org_id').eq('org_id', menu.org_id).order('name').order('id')),
+        readAllRows(() => client.from('msm_menu_sites').select('location_id').eq('menu_id', menu.id).order('location_id')),
+      ]);
+      const pending = new Map();
+      for (const d of (sets || []).filter((x) => x.kind === 'add_site' && x.status !== 'done' && x.status !== 'cancelled')) {
+        const c = await api.changes(d.id);
+        for (const loc of addedSitesOf(c.rows || [])) pending.set(loc, d.title);
+      }
       if (!on) return;
       if (!r.rows) { setWords('Could not read the company\'s sites.'); setCompany([]); return; }
-      const free = sitesToAdd(r.rows, live);
+      const free = sitesToAdd(r.rows, live, { inMenuNow: (now.rows || []).map((x) => x.location_id), pending });
+      setWaiting(r.rows.filter((x) => pending.has(x.id)).map((x) => ({ name: x.name, title: pending.get(x.id) })));
       setCompany(free);
       if (free.length) setLoc(free[0].id);
-    });
+    })();
     return () => { on = false; };
-  }, [client, menu, live]);
+  }, [api, client, menu, live, sets]);
 
   useEffect(() => {
     let on = true;
@@ -672,7 +686,8 @@ function AddSite({ api, client, menu, live, sites, setNote, onClose, onStaged })
         </div>
       )}
       {company === null && <div style={ui.sub}>Reading the company's sites…</div>}
-      {company && !company.length && <Notice>Every site of the company is already in the Multi site menu.</Notice>}
+      {waiting.length > 0 && <Notice tone="info">{waiting.map((w) => `${w.name} is already waiting in the draft "${w.title}": publish that draft, or throw it away to add it again.`).join(' ')}</Notice>}
+      {company && !company.length && <Notice>{waiting.length ? 'Every other site of the company is already in the Multi site menu.' : 'Every site of the company is already in the Multi site menu.'}</Notice>}
       {company && company.length > 0 && (
         <>
           <Field label="Site">

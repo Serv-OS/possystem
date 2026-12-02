@@ -405,3 +405,21 @@ export function moveFocus(rows, cols, at, key) {
   else if (key === 'ArrowLeft' || key === 'ShiftTab') col = Math.max(0, col - 1);
   return { row, col };
 }
+
+/**
+ * 5.12.192: the site names for the column heads, without the words every site starts with ("Coffee
+ * Boy Leeds" -> "Leeds"), so they fit. The full name stays on hover. Never empty: a site whose name
+ * is only the shared words keeps its full name.
+ *   sites   [{ id, name }]
+ * Returns Map(id -> short name).
+ */
+export function shortSiteNames(sites) {
+  const list = (Array.isArray(sites) ? sites : []).filter(Boolean);
+  const words = list.map((s) => String(s.name || '').trim().split(/\s+/).filter(Boolean));
+  let k = 0;
+  if (list.length > 1) {
+    const first = words[0] || [];
+    while (k < first.length && words.every((w) => w.length > k && w[k].toLowerCase() === first[k].toLowerCase())) k++;
+  }
+  return new Map(list.map((s, i) => [s.id, k && words[i].length > k ? words[i].slice(k).join(' ') : String(s.name || '').trim()]));
+}

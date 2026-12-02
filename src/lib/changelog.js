@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    v: '5.12.192',
+    date: '2 Dec 2026',
+    items: [
+      'Multi site menu, Add a site: a site already in the Multi site menu, or already waiting in an "Add a site" draft, is not offered again.',
+      'Multi site menu, Health check: a draft that adds a site the Multi site menu already has says so in one line, not one line per product.',
+      'Multi site menu, Products: the site columns share the page width so every site fits, the names drop the words every site starts with ("Leeds", not "Coffee Boy Leeds"), and hovering a site shows its full name.',
+    ],
+  },
+  {
     v: '5.12.191',
     date: '2 Dec 2026',
     items: [
