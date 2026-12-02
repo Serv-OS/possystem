@@ -801,6 +801,7 @@ function Key({ mode, onProfiles = false }) {
         [<span key="gg" style={{ color: GP_COLOUR.good, fontWeight: 650 }}>Green GP</span>, 'at or above its target. The target comes from Head office, Targets (COGS %). A Target GP set on its recipe wins.'],
         [<span key="gl" style={{ color: GP_COLOUR.low, fontWeight: 650 }}>Coral GP</span>, 'under its target.'],
         [<span key="gp" style={{ color: GP_COLOUR.plain, fontWeight: 650 }}>Plain GP</span>, 'no target could be read for it, so it is not judged.'],
+        [<span key="gk" style={{ color: 'var(--t2)', fontWeight: 650 }}>A package</span>, 'has no recipe of its own. Its GP comes from the products in it. With a choice in it, it shows a range and is judged on the lowest.'],
         [<span key="gn" style={{ color: 'var(--t4)' }}>No recipe</span>, 'no recipe or no cost at that site.']]
       : priceItems;
   if (!open) {

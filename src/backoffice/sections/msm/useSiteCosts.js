@@ -14,7 +14,7 @@
 
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { fetchRecipes, buildCostingCtx } from '../../../lib/stock/recipes';
-import { plateCosts, companyGpTarget, withCompanyTarget } from '../../../lib/msm/msmMargin';
+import { plateCosts, companyGpTarget, withCompanyTarget, comboCost } from '../../../lib/msm/msmMargin';
 import { stockApi } from '../../../lib/stock/stockApi';
 import { readPlateCosts, plateCostMap, plateTargetMap, costOrFallback } from '../../../lib/stock/plateCostsRead';
 import { readAllRows } from '../../../../supabase/functions/_shared/venueMenuCore.js';
@@ -67,6 +67,23 @@ async function companyTargetRows(orgId) {
   }
 }
 
+/**
+ * 5.12.207: the site's packages (menu items of type combo), each costed from the products in it
+ * (comboCost) and added to the same Map the grid reads. A package that already has a cost (its own
+ * recipe) keeps it. If the read fails the packages simply stay "No recipe", as before.
+ */
+async function addPackageCosts(loc, costs) {
+  if (!supabase || !(costs instanceof Map)) return;
+  const r = await readAllRows(() => supabase.from('menu_items').select('id, combo').eq('location_id', loc).eq('type', 'combo').order('id'));
+  if (!r.rows) { console.warn('[MultiSiteMenu] packages not read for', loc, r.error?.message); return; }
+  const plain = new Map(costs);   // a package is costed from products with a recipe, never from another package
+  for (const row of r.rows) {
+    if (!row || costs.has(row.id)) continue;
+    const c = comboCost(row.combo, (id) => plain.get(id) ?? null);
+    if (c) costs.set(row.id, c);
+  }
+}
+
 export function useSiteCosts({ demo = null, orgId = null } = {}) {
   const [byLoc, setByLoc] = useState({});      // loc -> Map(venueItemId -> cost)
   const [targetsByLoc, setTargetsByLoc] = useState({});   // loc -> Map(venueItemId -> the recipe's Target GP %)
@@ -94,6 +111,8 @@ export function useSiteCosts({ demo = null, orgId = null } = {}) {
         rates = Array.isArray(tr?.data) && !tr.error ? tr.data : null;
         costs = read.data?.costs || new Map();
         targets = read.data?.targets || new Map();
+        // 5.12.207: a package has no recipe of its own: its cost is the cost of the products in it at this site
+        await addPackageCosts(loc, costs);
         // 5.12.203: a recipe with no Target GP is judged against the Head office target for this site
         if (orgId) {
           if (!companyRows.current.has(orgId)) companyRows.current.set(orgId, companyTargetRows(orgId));
