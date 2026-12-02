@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.199',
+    date: '2 Dec 2026',
+    items: [
+      'ID check, Type it in: the date of birth and expiry are typed in three boxes (month, day, year in the US; day, month, year in the UK) instead of a calendar that went back one month a tap.',
+    ],
+  },
+  {
     v: '5.12.197',
     date: '2 Dec 2026',
     items: [

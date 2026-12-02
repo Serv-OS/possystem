@@ -99,3 +99,12 @@ export function idVerdict(card, today, legalAge) {
   if (card.expiry && card.expiry < today) return { pass: false, result: 'expired', age, words: `This ID expired on ${card.expiry}. Ask for a valid ID.` };
   return { pass: true, result: 'passed', age, words: `${age} years old. OK to serve.` };
 }
+
+/** 5.12.199: a typed day, month and year as 'YYYY-MM-DD', or null when it is not a real date. */
+export function partsToYmd(y, m, d) {
+  const Y = Number(y), M = Number(m), D = Number(d);
+  if (String(y).length !== 4 || !(Y > 1900 && Y < 2200 && M >= 1 && M <= 12 && D >= 1 && D <= 31)) return null;
+  const dt = new Date(Date.UTC(Y, M - 1, D));
+  if (dt.getUTCMonth() !== M - 1) return null;
+  return `${Y}-${String(M).padStart(2, '0')}-${String(D).padStart(2, '0')}`;
+}

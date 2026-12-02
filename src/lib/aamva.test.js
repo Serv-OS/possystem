@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseAamva, ageOn, idVerdict, looksLikeAamva } from './aamva.js';
+import { parseAamva, ageOn, idVerdict, looksLikeAamva, partsToYmd } from './aamva.js';
 
 // A made up card in the AAMVA layout (no real person).
 const CARD = '@\n\x1e\rANSI 636045090002DL00410278ZW03190008DLDAQSAMPLE123456\nDCSDOE\nDDEN\nDACJANE\nDDFN\nDADMARIE\nDDGN\nDCAC\nDCBNONE\nDCDNONE\nDBD01152024\nDBB06301990\nDBA06302029\nDBC2\nDAU066 in\nDAYBRO\nDAG123 MAIN ST\nDAIPROVO\nDAJUT\nDAK846040000\nDCF0000000\nDCGUSA\r';
@@ -36,4 +36,11 @@ test('age and verdict: under 21, 21 today, expired', () => {
   assert.equal(idVerdict({ dob: '2005-12-02', expiry: '2030-01-01' }, '2026-12-02', 21).result, 'passed');
   assert.equal(idVerdict({ dob: '1990-01-01', expiry: '2026-12-01' }, '2026-12-02', 21).result, 'expired');
   assert.equal(idVerdict({ dob: '2008-01-01', expiry: null }, '2026-12-02', 18).result, 'passed');
+});
+
+test('5.12.199: a typed date of birth', () => {
+  assert.equal(partsToYmd('1990', '6', '30'), '1990-06-30');
+  assert.equal(partsToYmd('1990', '02', '30'), null);
+  assert.equal(partsToYmd('90', '06', '30'), null);
+  assert.equal(partsToYmd('', '', ''), null);
 });
