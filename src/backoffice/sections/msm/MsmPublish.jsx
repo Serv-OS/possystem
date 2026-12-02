@@ -40,7 +40,7 @@ import { tradingWords, optionOffFix, healthProduct, hubriseReminder } from '../.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { applyChanges, previewSet, sitesReached } from '../../../../supabase/functions/_shared/msmDiff.js';
 import { scheduleNote, scheduleButtonWords, isPast, dueAt, overlaps, DEFAULT_LEAD_MINUTES, localToUtc, whenText } from '../../../../supabase/functions/_shared/msmSchedule.js';
-import { defaultRunLocal, minRunLocal, publishNowWords, previewHeadline, versionSummary, siteRowWords, publishBlocked, scheduleBlocked, changingSites, nextMorningWords } from '../../../lib/msm/msmPublishView';
+import { defaultRunLocal, minRunLocal, publishNowWords, previewHeadline, versionSummary, siteRowWords, publishBlocked, scheduleBlocked, changingSites, nextMorningWords, collapseAlreadyAdded } from '../../../lib/msm/msmPublishView';
 import { Btn, Pill, Segmented, Notice, WindowedList, Field, SummaryBox, ConfirmTicks } from './msmUi';
 import { summarise } from '../../../lib/msm/msmSummary';
 import { riskChecks, allTicked } from '../../../lib/msm/msmRisk';
@@ -109,7 +109,7 @@ export default function MsmPublish({ api, menu, live, eff, sites, sets, working,
   const { preview, previewError } = useMemo(() => {
     if (!isDraft || !live || !rows.length || !venues.map || venues.key !== reachKey) return { preview: null, previewError: '' };
     try {
-      return { preview: previewSet(live, rows, venues.map, { orgId: menu?.org_id || null, siteNames }), previewError: '' };
+      return { preview: collapseAlreadyAdded(previewSet(live, rows, venues.map, { orgId: menu?.org_id || null, siteNames }), live, rows, siteNames), previewError: '' };
     } catch (e) {
       return { preview: null, previewError: `The preview could not be worked out: ${e.message}. Nothing was changed.` };
     }
