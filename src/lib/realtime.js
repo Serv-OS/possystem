@@ -22,6 +22,7 @@ import { closedCheckRefundFields, closedCheckTaxFields, serverTipFields } from '
 import { resolvePushSnapshot, isNewerPush } from './configPushReceive';
 import { createMsmTillWatch, startMsmCatchUp, isUnattendedDevice, markSeen } from './msm/msmTillWatch.js';
 import { fetchMenuStockFacts, mergeStockFacts } from './menuStockFacts.js';
+import { merge86, stockRowNeeds86Refresh } from './eightySixSync.js';
 // v5.6.83: the same prepend-only ceiling the store applies. Cross-device inserts and
 // refund echoes land here, so capping only the local sale paths would still let a busy
 // venue grow this array without limit.
@@ -88,6 +89,17 @@ async function withPushFacts(store, snapshot, locationId) {
   } catch {
     return snapshot;
   }
+}
+
+// 5.12.196: read this site's 86 list again (a delete that did not name its product, or a new count
+// on an item still greyed out here). Never throws; a failed read changes nothing.
+async function refresh86(store, locationId) {
+  try {
+    const { data, error } = await supabase.from('eighty_six').select('item_id').eq('location_id', locationId);
+    if (error || !Array.isArray(data)) return;
+    const listed = data.map((r) => r.item_id).filter(Boolean);
+    store.setState((s) => ({ eightySixIds: merge86(s.eightySixIds, s.dailyCounts, listed) }));
+  } catch { /* the next event or a reload catches up */ }
 }
 
 export function startRealtime(store, locationId = LOCATION_ID) {
@@ -168,6 +180,9 @@ export function startRealtime(store, locationId = LOCATION_ID) {
       // v5.5.279: location guard — Supabase Realtime doesn't support
       // row-level filters on DELETE, so we must check client-side.
       if (row?.location_id && row.location_id !== locationId) return;
+      // 5.12.196: the table sends only the row id on a delete, so the product is not named: read
+      // the list again instead of keeping the item greyed out until a restart.
+      if (!row?.item_id) { refresh86(store, locationId); return; }
       store.setState(s => ({
         eightySixIds: s.eightySixIds.filter(id => id !== row.item_id),
       }));
@@ -184,7 +199,9 @@ export function startRealtime(store, locationId = LOCATION_ID) {
       filter: `location_id=eq.${locationId}`,
     }, ({ new: row }) => {
       if (!row?.item_id) return;
+      const again = stockRowNeeds86Refresh(store.getState().eightySixIds, row);   // 5.12.196: a new count
       store.setState(s => applyStockRow(s, row));
+      if (again) refresh86(store, locationId);
     })
     .on('postgres_changes', {
       event: 'UPDATE',
@@ -193,7 +210,9 @@ export function startRealtime(store, locationId = LOCATION_ID) {
       filter: `location_id=eq.${locationId}`,
     }, ({ new: row }) => {
       if (!row?.item_id) return;
+      const again = stockRowNeeds86Refresh(store.getState().eightySixIds, row);   // 5.12.196: a new count
       store.setState(s => applyStockRow(s, row));
+      if (again) refresh86(store, locationId);
     })
     .on('postgres_changes', {
       event: 'DELETE',

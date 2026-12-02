@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.196',
+    date: '2 Dec 2026',
+    items: [
+      'POS: setting a product count, or taking a product off the 86 list, now shows on every other POS straight away. Before, the other POS kept the product greyed out until the app was closed and opened again.',
+    ],
+  },
+  {
     v: '5.12.195',
     date: '2 Dec 2026',
     items: [
