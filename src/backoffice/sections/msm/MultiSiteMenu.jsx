@@ -232,7 +232,7 @@ export default function MultiSiteMenu({ access, orgCtx, onAccessLost }) {
   const ctx = useMemo(() => ({ live, eff }), [live, eff]);
   const foundMenus = useMemo(() => (venueMenus && menusReady(live) ? foundSiteMenus(ctx, venueMenus) : []), [ctx, live, venueMenus]);
   const [seenMenus, setSeenMenus] = useState(null);                       // null = read from this browser
-  const costs = useSiteCosts({ demo, sites });
+  const costs = useSiteCosts({ demo, sites, orgId });
   // The latest draft rows and central state, for an Undo pressed after later edits.
   const rowsRef = useRef(rows);
   rowsRef.current = rows;
