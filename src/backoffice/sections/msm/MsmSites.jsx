@@ -30,7 +30,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { sitesReached, siteDrift } from '../../../../supabase/functions/_shared/msmDiff.js';
-import { openDrift, driftWords, keepChanges, putBackChanges, bringInOption } from '../../../lib/msm/msmDriftView';
+import { openDrift, driftWords, keepChanges, putBackChanges, bringInOption, driftNamesOf } from '../../../lib/msm/msmDriftView';
 import { ownProducts, bringInChanges, ownCountWords, ownGroups, bringInGroupChanges, ownGroupCountWords, unmanagedSubItems, repairSubItemsChanges, subItemCountWords, bringInAllChanges, planJoinSiteAsync, joinableProducts, ownCategories, ownCategoryCountWords, bringInCategoriesChanges } from '../../../lib/msm/msmBringIn';
 import { planAddSite } from '../../../../supabase/functions/_shared/msmSites.js';
 import { whenText } from '../../../../supabase/functions/_shared/msmSchedule.js';
@@ -55,7 +55,7 @@ export default function MsmSites({ api, client, menu, live, eff, sites, rows, ca
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState('');
 
-  const names = useMemo(() => Object.fromEntries([...(live?.products || []), ...(eff?.products || [])].map((p) => [p.id, p.menu_name || p.name]).concat([...(live?.groups || []), ...(eff?.groups || [])].map((g) => [g.id, g.name]))), [live, eff]);
+  const names = useMemo(() => driftNamesOf(live, eff), [live, eff]);
   const waiting = useMemo(() => new Set(eff && rows.length ? sitesReached(eff, rows) : []), [eff, rows]);
   const onSale = useMemo(() => {
     const m = new Map();
