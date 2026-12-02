@@ -15,7 +15,7 @@
 // (msmRisk 'overwrites').
 
 import { siteDrift, keepVenueChanges, bringOptionIn } from '../../../supabase/functions/_shared/msmDiff.js';
-import { money2 } from '../../../supabase/functions/_shared/msmModel.js';
+import { money2, fullProductName } from '../../../supabase/functions/_shared/msmModel.js';
 import { colWord, PRICE_TYPE_WORDS, TAX_TYPE_WORDS, CHOICE_WORDS, keptValueWords } from './msmWords.js';
 // 5.12.57 (US basics, batch 6): the words name the venue's own tax (VAT at a UK venue, as before).
 import { activeTaxWords } from '../taxWords.js';
@@ -39,6 +39,19 @@ const show = (v, col = null) => {
 };
 const NAME_COLS = new Set(['name', 'menu_name', 'receipt_name', 'kitchen_name']);
 const quote = (v) => (v == null || String(v).trim() === '' ? 'blank' : `"${String(v).trim().slice(0, 40)}"`);
+
+/**
+ * 5.12.190: the names the drift lines use, from one or more central menus: a variant with its
+ * product ("Mont Blanc (Big Boy)"), never "Big Boy" alone; option groups by name.
+ */
+export function driftNamesOf(...centrals) {
+  const all = centrals.flatMap((c) => listOf(c?.products)).filter(Boolean);
+  const byId = new Map(all.map((p) => [p.id, p]));
+  const n = {};
+  for (const p of all) n[p.id] = fullProductName(p, byId);
+  for (const g of centrals.flatMap((c) => listOf(c?.groups)).filter(Boolean)) n[g.id] = g.name;
+  return n;
+}
 
 /** One drift line in words, with the site's name: "Latte price 3.10 at Leeds (Multi site menu says 3.00)". */
 export function driftWords(d, siteName, names = {}) {
@@ -67,6 +80,10 @@ export function driftWords(d, siteName, names = {}) {
   if (d.kept) return `${who}: ${colWord(d.column)} was changed again at ${site}; ${site} was keeping ${show(d.group, d.column)}, now ${show(d.venue, d.column)}`;
   // A name: say both, so the person sees what the site calls it (17 Oct verification).
   if (NAME_COLS.has(d.column)) return `${who}: ${colWord(d.column)} is ${quote(d.venue)} at ${site} (Multi site menu: ${quote(d.group)})`;
+  // 5.12.190: a size whose link to its product was removed at the site (Coffee Boy, 2 Dec 2026).
+  if (d.column === 'parent_id') return d.venue == null
+    ? `${who}: no longer a size of its product at ${site} (Multi site menu still has it as one)`
+    : `${who}: is a size of another product at ${site}`;
   if (d.column === 'archived') return d.venue === true ? `${who} is turned off at ${site} (Multi site menu has it on)` : `${who} is turned on at ${site} (Multi site menu has it off)`;
   if (String(d.column).startsWith('pricing.')) {
     const k = d.column.slice(8);
