@@ -56,7 +56,7 @@ export default function HqNumbers({ hq }) {
   if (recent.absent) {
     return (
       <div style={page}>
-        <PageHead title="Feed the scorecard" sub="Every reading the tills cannot know comes from here: one short entry per site per day, or a pasted export." />
+        <PageHead title="Feed the scorecard" sub="Every reading the POS cannot know comes from here: one short entry per site per day, or a pasted export." />
         <AbsentCard message="Ask ServOS to run migration 20261130a." />
       </div>
     );
@@ -66,12 +66,12 @@ export default function HqNumbers({ hq }) {
 
   return (
     <div style={page}>
-      <PageHead title="Feed the scorecard" sub="Every reading the tills cannot know comes from here: one short entry per site per day, or a pasted export."
+      <PageHead title="Feed the scorecard" sub="Every reading the POS cannot know comes from here: one short entry per site per day, or a pasted export."
         right={<TabRow tabs={[['log', 'Log a day'], ['import', 'Import a CSV']]} value={tab} onChange={setTab} />} />
       {tab === 'log' && <LogDay hq={hq} recent={recent.rows} onSaved={reload} />}
       {tab === 'import' && <ImportCsv hq={hq} onSaved={reload} />}
 
-      <SectionHead title="Last 14 days" sub="Each saved day as it was kept: system figures, overrides or a pasted CSV. The scorecard still lets the live till win for today, this week and this month." />
+      <SectionHead title="Last 14 days" sub="Each saved day as it was kept: system figures, overrides or a pasted CSV. The scorecard still lets the live POS win for today, this week and this month." />
       {recent.loading && <LoadingLine>Loading</LoadingLine>}
       <AmberLine>{recent.error}</AmberLine>
       <div style={{ ...card, padding: 0, overflowX: 'auto' }}>
@@ -222,7 +222,7 @@ function LogDay({ hq, recent, onSaved }) {
         <Field label="Business date"><input type="date" style={field} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
       </div>
       {loadingRow && <LoadingLine>Loading that day</LoadingLine>}
-      {!sysReady && <LoadingLine>Reading the till, Workforce, stock, the forecast and reviews for this day</LoadingLine>}
+      {!sysReady && <LoadingLine>Reading the POS, Workforce, stock, the forecast and reviews for this day</LoadingLine>}
       {sysReady && sys.problems.map((p, i) => <AmberLine key={i}>{p}</AmberLine>)}
       <div style={{ fontSize: 12.5, color: 'var(--t3)', lineHeight: 1.5 }}>
         Each box shows what ServOS already knows for this site and day, and where it came from. Leave a box blank to keep that figure. Type in a box only to override it; the scorecard tags an override.

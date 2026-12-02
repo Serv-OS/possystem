@@ -152,16 +152,16 @@ export function hydratableConfig({ mode, device, config, venueTag } = {}) {
 
 // ── Words (short and plain) ──────────────────────────────────────────────────
 
-export const MASTER_REFUSED_TOAST = 'This till is set as master but is not sending QR, online and kiosk orders to the kitchen. Restart it.';
-export const MASTER_CHANGED_TOAST = 'Master till setting changed. Restart this till.';
-export const NO_MASTER_TEXT = 'No master till. QR, online and kiosk orders will not reach the kitchen. Turn on Master POS for one till in Device profiles.';
+export const MASTER_REFUSED_TOAST = 'This POS is set as master but is not sending QR, online and kiosk orders to the kitchen. Restart it.';
+export const MASTER_CHANGED_TOAST = 'Master POS setting changed. Restart this POS.';
+export const NO_MASTER_TEXT = 'No master POS. QR, online and kiosk orders will not reach the kitchen. Turn on Master POS for one POS in Device profiles.';
 
 /** The urgent activity event for a till that storage calls master while the rule says no. */
 export function masterRefusedEvent({ deviceId, deviceName } = {}) {
-  const name = deviceName || 'This till';
+  const name = deviceName || 'This POS';
   return {
     kind: 'ops', severity: 'urgent',
-    title: 'Master till is not sending orders',
+    title: 'Master POS is not sending orders',
     body: `${name} is set as master but is not sending QR, online and kiosk orders to the kitchen. Restart it.`,
     refType: 'master_till', refId: deviceId || null,
   };
@@ -202,19 +202,19 @@ export function masterSetupReport({ devices, profiles, heartbeats, now = Date.no
     .sort((a, b) => (Date.parse(b.last_seen) || 0) - (Date.parse(a.last_seen) || 0))[0];
   const rows = devices.filter((d) => d && LIVE_STATUSES.has(d.status) && d.profile_id && masterProfiles.has(d.profile_id)
     && (d.type === 'pos' || beatOf(d)?.role === 'master'));
-  const nameOf = (d) => d.name || 'A till';
+  const nameOf = (d) => d.name || 'A POS';
   const masters = rows.map((d) => ({ id: d.id, name: nameOf(d) }));
   const lines = [];
   if (!rows.length) return { masters, lines: [{ level: 'error', text: NO_MASTER_TEXT }] };
-  if (rows.length > 1) lines.push({ level: 'warn', text: `More than one master till: ${rows.map(nameOf).join(', ')}. This is safe, each order is sent once. One is enough.` });
+  if (rows.length > 1) lines.push({ level: 'warn', text: `More than one master POS: ${rows.map(nameOf).join(', ')}. This is safe, each order is sent once. One is enough.` });
   if (Array.isArray(heartbeats)) {
     for (const d of rows) {
       const hb = beatOf(d);
       const age = hb ? now - Date.parse(hb.last_seen) : NaN;
-      if (!hb || !Number.isFinite(age)) lines.push({ level: 'warn', text: `Master till ${nameOf(d)} has not been seen yet. Open it to start sending orders to the kitchen.` });
-      else if (age <= MASTER_SEEN_MS && hb.role !== 'master') lines.push({ level: 'error', text: `${nameOf(d)} is set as master but is running as a normal till. Restart it.` });
-      else if (age <= MASTER_SEEN_MS) lines.push({ level: 'ok', text: `Master till ${nameOf(d)} is on.` });
-      else lines.push({ level: 'warn', text: `Master till ${nameOf(d)} was last seen ${agoWords(age)}. While it is off, QR, online and kiosk orders wait.` });
+      if (!hb || !Number.isFinite(age)) lines.push({ level: 'warn', text: `Master POS ${nameOf(d)} has not been seen yet. Open it to start sending orders to the kitchen.` });
+      else if (age <= MASTER_SEEN_MS && hb.role !== 'master') lines.push({ level: 'error', text: `${nameOf(d)} is set as master but is running as a normal POS. Restart it.` });
+      else if (age <= MASTER_SEEN_MS) lines.push({ level: 'ok', text: `Master POS ${nameOf(d)} is on.` });
+      else lines.push({ level: 'warn', text: `Master POS ${nameOf(d)} was last seen ${agoWords(age)}. While it is off, QR, online and kiosk orders wait.` });
     }
   }
   return { masters, lines };

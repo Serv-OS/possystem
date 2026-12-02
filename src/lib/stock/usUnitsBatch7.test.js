@@ -136,7 +136,7 @@ test('a whole file: the same rows stage US units at a US site and UK units at a 
   assert.deepEqual(none, uk, 'no currency is the UK reading, exactly as before');
   assert.match(us.problems[0].words, /is not a tax rate/);
   assert.match(uk.problems[0].words, /is not a VAT rate/);
-  assert.equal(missingWords(['purchase_vat', 'till_product']), 'These columns are missing: Purchase VAT, Till product.');
+  assert.equal(missingWords(['purchase_vat', 'till_product']), 'These columns are missing: Purchase VAT, POS product.');
   assert.equal(missingWords(['purchase_vat', 'till_product'], 'USD'), 'These columns are missing: Purchase tax, POS item.');
   assert.equal(fieldWordsFor('GBP'), FIELD_WORDS);
 });
@@ -221,11 +221,11 @@ test('the site tax words: UK words as before, US words at a US site', () => {
   assert.equal(exportPriceRows([], { taxLabel: 'Tax' }).headers.find((h) => h.key === 'vat').label, 'Tax');
   assert.equal(exportPriceRows([]).headers.find((h) => h.key === 'vat').label, 'VAT');
   assert.equal(recipeFieldWords('USD').menu_item_id, 'POS item');
-  assert.equal(recipeFieldWords('GBP').menu_item_id, 'Till product');
+  assert.equal(recipeFieldWords('GBP').menu_item_id, 'POS product');
 });
 
 test('the US placeholders and starter areas; a UK site as before', () => {
-  assert.deepEqual(stockPlaceholders('GBP'), { supplierEmail: 'orders@supplier.co.uk', glass: '175ml glass', bigEvent: 'Football on the big screen', dryStore: 'Dry store', tillProduct: 'Till product' });
+  assert.deepEqual(stockPlaceholders('GBP'), { supplierEmail: 'orders@supplier.co.uk', glass: '175ml glass', bigEvent: 'Football on the big screen', dryStore: 'Dry store', tillProduct: 'POS product' });
   assert.deepEqual(stockPlaceholders('USD'), { supplierEmail: 'orders@supplier.com', glass: '6 fl oz glass', bigEvent: 'Big game on TV', dryStore: 'Dry storage', tillProduct: 'POS item' });
   assert.equal(usualSixFor('GBP'), USUAL_SIX);
   assert.deepEqual(usualSixFor('USD').map((a) => a.name), ['Beer cooler', 'Walk-in', 'Freezer', 'Dry storage', 'Bar', 'Kitchen']);

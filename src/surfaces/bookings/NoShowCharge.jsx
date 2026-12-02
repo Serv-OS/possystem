@@ -106,7 +106,7 @@ export default function NoShowCharge({ b, hasSavedCard = false, hasCharge = fals
         <div style={{ fontSize: 14, fontWeight: 700, lineHeight: 1.4 }}>{text}</div>
         {ref && (
           <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 4, lineHeight: 1.45 }}>
-            To give it back, refund check {ref} in History on the till, or in Transactions in Back Office.
+            To give it back, refund check {ref} in History on the POS, or in Transactions in Back Office.
           </div>
         )}
       </Box>

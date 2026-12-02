@@ -124,13 +124,13 @@ export default function WfTronc({ ctx, staff = [], roles, sections, settings, we
             </div>
             <div style={{ fontSize: 12.5, color: 'var(--t3)', marginTop: 6, lineHeight: 1.6, maxWidth: 520 }}>
               {us
-                ? 'How it works: card tips taken on the till during the selected week make the pool, pulled in automatically below. The pool is split by published shift hours × each position’s tip pool weight, to the cent, and the payouts feed Payroll for that period. Managers, supervisors and positions with no overtime (exempt) are left out: under federal law (FLSA) they cannot share pooled tips. A service charge is not a tip at a US venue: it is the venue’s money and is paid as wages, so it is not added here. You’d normally run a week once it’s finished.'
-                : "How it works: tips taken on the till (card tips + service charge) during the selected week make the pool — pulled in automatically below. The pool is split by published-shift hours × role tronc weights, penny-exact, and the payouts feed Payroll for that period. You'd normally run a week once it's finished."}
+                ? 'How it works: card tips taken on the POS during the selected week make the pool, pulled in automatically below. The pool is split by published shift hours × each position’s tip pool weight, to the cent, and the payouts feed Payroll for that period. Managers, supervisors and positions with no overtime (exempt) are left out: under federal law (FLSA) they cannot share pooled tips. A service charge is not a tip at a US venue: it is the venue’s money and is paid as wages, so it is not added here. You’d normally run a week once it’s finished.'
+                : "How it works: tips taken on the POS (card tips + service charge) during the selected week make the pool, pulled in automatically below. The pool is split by published-shift hours × role tronc weights, penny-exact, and the payouts feed Payroll for that period. You'd normally run a week once it's finished."}
             </div>
             {/* Real tip pool pulled from the POS for the selected week */}
             <div style={{ marginTop: 12, display: 'inline-flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '9px 13px', borderRadius: 11, background: 'var(--inset)', border: '1px solid var(--inset-border)', fontSize: 12 }}>
               {!tipInfo ? (
-                <span style={{ color: 'var(--t3)' }}>Reading tips from the till…</span>
+                <span style={{ color: 'var(--t3)' }}>Reading tips from the POS…</span>
               ) : tipInfo.suggestedPool > 0 ? (<>
                 <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--acc)' }}>{money(tipInfo.suggestedPool, 2)}</span>
                 <span style={{ color: 'var(--t3)' }}>to pool this week</span>
@@ -148,7 +148,7 @@ export default function WfTronc({ ctx, staff = [], roles, sections, settings, we
               </>) : tipInfo.cardTips > 0 && tipMode === 'direct' ? (
                 <span style={{ color: 'var(--t3)' }}>Card tips ({money(tipInfo.cardTips, 2)}) go direct to sellers under your tipping policy — they appear in Payroll's direct-tips column. Nothing to pool this week.</span>
               ) : (
-                <span style={{ color: 'var(--t3)' }}>{us ? `No card tips on the till for this week${tipInfo.serviceCharge > 0 ? ` (service charge ${money(tipInfo.serviceCharge, 2)} is wages, not pooled)` : ''}. Use ‹ to pick the week you want to distribute.` : 'No card tips or service charge on the till for this week — use ‹ to pick the week you want to distribute.'}</span>
+                <span style={{ color: 'var(--t3)' }}>{us ? `No card tips on the POS for this week${tipInfo.serviceCharge > 0 ? ` (service charge ${money(tipInfo.serviceCharge, 2)} is wages, not pooled)` : ''}. Use ‹ to pick the week you want to distribute.` : 'No card tips or service charge on the POS for this week. Use ‹ to pick the week you want to distribute.'}</span>
               )}
             </div>
             {existingRun && (
@@ -161,7 +161,7 @@ export default function WfTronc({ ctx, staff = [], roles, sections, settings, we
             {!existingRun && tipInfo && Number(pool) > tipInfo.suggestedPool + 0.01 && (
               <div style={{ marginTop: 10, fontSize: 12, color: 'var(--amber)', display: 'flex', alignItems: 'flex-start', gap: 6, maxWidth: 520, lineHeight: 1.5 }}>
                 <Icon name="warn" size={13} style={{ marginTop: 2, flexShrink: 0 }} />
-                <span>{money(Number(pool) - tipInfo.suggestedPool, 2)} more than the till's poolable amount for this week. Only add extra if it's genuinely pooled cash tips — card tips your policy sends direct to sellers would be <b>paid twice</b> if pooled here too.</span>
+                <span>{money(Number(pool) - tipInfo.suggestedPool, 2)} more than the POS's poolable amount for this week. Only add extra if it's genuinely pooled cash tips: card tips your policy sends direct to sellers would be <b>paid twice</b> if pooled here too.</span>
               </div>
             )}
           </div>

@@ -57,15 +57,15 @@ export const WORDS = Object.freeze({
 
 // One line helpers for the option group words (design 1.1).
 export const HELP = Object.freeze({
-  optionGroup: 'A question the till asks, for example Milk or Choose 3 donuts.',
+  optionGroup: 'A question the POS asks, for example Milk or Choose 3 donuts.',
   option: 'One answer, with its own price.',
   subItem: 'A product that is picked as an option, for example a donut in a box of 3. It has its own kitchen name and stock.',
-  soldAlone: 'On: it is also a normal product on the till. Off: only ever an option.',
-  mustChoose: 'On: the till will not move on until they pick.',
+  soldAlone: 'On: it is also a normal product on the POS. Off: only ever an option.',
+  mustChoose: 'On: the POS will not move on until they pick.',
   quantity: 'Same choice more than once: for boxes, for example 3 donuts of any flavour.',
   thenAsk: 'After this option, ask another group, for example Syrup then Which syrup.',
   optionVat: "An option is taxed at its product's VAT, because it is part of the same sale.",   // taxText: the screens read it through tt()
-  groupName: 'What the till shows as the question.',
+  groupName: 'What the POS shows as the question.',
 });
 
 // The price keys a site's pricing holds, in words (design 5.2). null = the Standard price.
@@ -79,9 +79,9 @@ export const priceTypeWord = (ch) => (ch ? PRICE_TYPE_WORDS[ch] || 'Another orde
 // lib/menuPricing.js resolveItemPrice and msmModel.channelFallback; design 5.2).
 export const PRICE_TYPE_HELP = Object.freeze({
   base: 'Used when nothing else is set.',
-  dineIn: 'Till eat in, QR and kiosk eat in. Blank uses the Standard price.',
-  takeaway: 'Till and kiosk takeaway. Blank uses the Standard price.',
-  collection: 'Till Collect, online collection and ezCater takeout. Blank uses the Standard price, not Takeaway. Its VAT follows Takeaway.',   // taxText: the screens read it through tt()
+  dineIn: 'POS eat in, QR and kiosk eat in. Blank uses the Standard price.',
+  takeaway: 'POS and kiosk takeaway. Blank uses the Standard price.',
+  collection: 'POS Collect, online collection and ezCater takeout. Blank uses the Standard price, not Takeaway. Its VAT follows Takeaway.',   // taxText: the screens read it through tt()
   delivery: 'Online delivery and the delivery platforms. Blank: a site keeps the delivery price it has, else it uses the Standard price.',
   driveThru: 'Drive thru. Blank uses the Takeaway price.',
 });
@@ -89,7 +89,7 @@ export const PRICE_TYPE_HELP = Object.freeze({
 // VAT by order type keys (menu_items.tax_overrides) in words.
 export const TAX_TYPE_WORDS = Object.freeze({ 'dine-in': 'Eat in', takeaway: 'Takeaway', delivery: 'Delivery', bar: 'Bar tab' });
 export const TAX_TYPE_HELP = Object.freeze({
-  'dine-in': 'Till eat in, QR, kiosk eat in.',
+  'dine-in': 'POS eat in, QR, kiosk eat in.',
   takeaway: 'Also used for Collection and Drive thru.',
   delivery: 'Online delivery and delivery partners.',
   bar: 'Bar tabs.',

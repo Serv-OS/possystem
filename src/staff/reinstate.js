@@ -59,8 +59,8 @@ export function hasMatch(found) {
 /** The toast after a reinstatement, from the server's answer ({ till }). */
 export function reinstatedWords(name, answer = {}) {
   const who = name || 'They';
-  const till = answer.till === 'restored' ? ' Their till PIN works again.'
-    : answer.till === 'pin_taken' ? ' Their old till PIN now belongs to someone else: give them a new one on the Team page.'
-    : answer.till === 'none' ? ' They have no till access yet.' : '';
+  const till = answer.till === 'restored' ? ' Their POS PIN works again.'
+    : answer.till === 'pin_taken' ? ' Their old POS PIN now belongs to someone else: give them a new one on the Team page.'
+    : answer.till === 'none' ? ' They have no POS access yet.' : '';
   return `${who} is back on the team.${till} Back Office access is not given back: add it on the Team page if they need it.`;
 }

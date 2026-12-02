@@ -123,7 +123,7 @@ body { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; background
     ${recipientLine}
     ${noteLine}
     <div class="expiry">${expiryLine}</div>
-    <div class="footer">Present this code at the till or enter it online to redeem. This card cannot be exchanged for cash.</div>
+    <div class="footer">Present this code at the POS or enter it online to redeem. This card cannot be exchanged for cash.</div>
   </div>
 </div>
 <script>window.onafterprint=()=>window.close();setTimeout(()=>window.print(),400);</script>

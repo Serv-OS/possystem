@@ -137,7 +137,7 @@ export default function Promotions() {
   return (
     <div>
       <h1 style={S.h1}>Promotions</h1>
-      <div style={S.sub}>Create offers and issue promo codes. Codes are redeemed at the till and fully attributed back to the campaign and customer.</div>
+      <div style={S.sub}>Create offers and issue promo codes. Codes are redeemed at the POS and fully attributed back to the campaign and customer.</div>
       <MarketingSitesBar scope={scope} what="offers" />
 
       {/* Offers */}

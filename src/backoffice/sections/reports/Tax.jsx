@@ -246,7 +246,7 @@ function TaxOne({ checks, fmt, sites, rangeFrom, rangeTo, locationId = null }) {
       </div>
 
       <div style={{ marginTop:14, padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:11, color:'var(--t4)', lineHeight:1.7 }}>
-        {`ⓘ ${tw.Tax} on sales is what each sale booked when it was saved (the Back Office item rules, per order type). Refunds come off on the day the refund was made, the same as Daily trading, the Owner app and Xero. The split by rate is the record each sale stored; an older sale with no record is worked out again through the till's engine. Variance is the ${tw.tax} booked against the item rules as they are today, and names the sales behind it. A sale with no ${tw.tax} recorded is shown in red and counted as 0, never hidden.`}
+        {`ⓘ ${tw.Tax} on sales is what each sale booked when it was saved (the Back Office item rules, per order type). Refunds come off on the day the refund was made, the same as Daily trading, the Owner app and Xero. The split by rate is the record each sale stored; an older sale with no record is worked out again through the POS's engine. Variance is the ${tw.tax} booked against the item rules as they are today, and names the sales behind it. A sale with no ${tw.tax} recorded is shown in red and counted as 0, never hidden.`}
       </div>
     </div>
   );
@@ -360,7 +360,7 @@ function TaxSites(props) {
         );
       }}</Blocks>
       <div style={{ padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:11, color:'var(--t4)', lineHeight:1.7 }}>
-        {`ⓘ Each site's checks are read on their own record or their own site's rates, through the same tax engine the till used; the signed in site's rates are never applied to another site. A rate with the same name, percentage and kind at two sites is one line. ${twAll.Tax} on sales is what each sale booked; refunds come off on the day they were made; a sale with no ${twAll.tax} recorded is named in red. Variance is ${twAll.tax} booked against the item rules, per site.`}
+        {`ⓘ Each site's checks are read on their own record or their own site's rates, through the same tax engine the POS used; the signed in site's rates are never applied to another site. A rate with the same name, percentage and kind at two sites is one line. ${twAll.Tax} on sales is what each sale booked; refunds come off on the day they were made; a sale with no ${twAll.tax} recorded is named in red. Variance is ${twAll.tax} booked against the item rules, per site.`}
       </div>
     </div>
   );

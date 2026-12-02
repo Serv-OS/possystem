@@ -231,7 +231,7 @@ test('a minus sign in a percent never flips the direction', () => {
 
 // ── Round 2 review (17 Oct 2026) ────────────────────────────────────────────
 
-test('review: "also order type prices" never clears a site\'s own Takeaway to follow a value the till will not charge (every site)', () => {
+test('review: "also order type prices" never clears a site\'s own Takeaway to follow a value the POS will not charge (every site)', () => {
   const c = centralP();
   c.products[0].default_channels = null;
   c.productSites[1] = { product_id: 'latte', location_id: L2, price: 3.5, channel_prices: { takeaway: 2.8 }, active: true };

@@ -156,7 +156,7 @@ test('one site: Location settings is main\'s file plus one import and one card l
   once(now, CAL_CARD);
   once(now, KIND_IMPORT);
   once(now, KIND_CARD);
-  assert.equal(sha(now.replace(IMPORT, '').replace(CARD, '').replace(CAL_IMPORT, '').replace(CAL_CARD, '').replace(KIND_IMPORT, '').replace(KIND_CARD, '')), 'ab62b14f2dc816da75f9ccc8052d5a74f29cdf6aa849d16c5f56572fb3322cc1');   // 4 Nov 2026 (US basics batch 9): the currency box starts blank, a row with no currency stays blank and its save is refused (Pick the currency for this site.); was a813dd6c3bf5. 29 Oct 2026 (Drop D): main's file now says Adyen, not Stripe, in one comment and one label. 3 Nov 2026 (5.12.43): heading emoji are line icons. 5.12.57: the venue address example follows the venue's currency (a US venue: a US address, not PR1 2AB). 4 Nov 2026 (5.12.57, US basics batch 8): the venue clock preview and the kitchen start example read the venue's clock words (2:05 PM at a US venue; a UK venue reads as before); was 6defb5cee9a8
+  assert.equal(sha(now.replace(IMPORT, '').replace(CARD, '').replace(CAL_IMPORT, '').replace(CAL_CARD, '').replace(KIND_IMPORT, '').replace(KIND_CARD, '')), 'f8cebdb2bfea534334c41ecd98d02258619a61e129774994d85d1c31ecbe8fb1');   // 5.12.195: POS, never till, in the customer details card; was ab62b14f.  4 Nov 2026 (US basics batch 9): the currency box starts blank, a row with no currency stays blank and its save is refused (Pick the currency for this site.); was a813dd6c3bf5. 29 Oct 2026 (Drop D): main's file now says Adyen, not Stripe, in one comment and one label. 3 Nov 2026 (5.12.43): heading emoji are line icons. 5.12.57: the venue address example follows the venue's currency (a US venue: a US address, not PR1 2AB). 4 Nov 2026 (5.12.57, US basics batch 8): the venue clock preview and the kitchen start example read the venue's clock words (2:05 PM at a US venue; a UK venue reads as before); was 6defb5cee9a8
   const card = readSrc('backoffice/sections/stock/SiteGroupsCard.jsx');
   assert.ok(card.includes('export default function SiteGroupsCard() {\n  const sc = useStockScope();\n  if (!groupsCardShows(sc)) return null;\n'), 'nothing at all before the scope says multi and All sites');
 });
@@ -192,7 +192,7 @@ test('one site: the Team screen is main\'s file once the Stock control line is t
     '    payrollDetails: payroll ? (payroll[p.id] ?? false) : undefined,\n',
     '                    {payrollDetailsAccess(sel.id, link)}\n',
   ]) { once(t, line); t = t.replace(line, ''); }
-  assert.equal(sha(t), 'f89463eaaddca11b4266654f407db7855fa3d7a067e3a8ab9afb461f52190df3', 'everything else is main\'s text byte for byte');   // 5.12.96: a just added person takes their real id (lib/staffLocalId.js); was 36a21a2d at 5.12.91, a48dc427 at 5.12.43
+  assert.equal(sha(t), '5b43913a3371b44e05b44c558dcf51f9e293372120a535899415f8e0bdd664f6', 'everything else is main\'s text byte for byte');   // 5.12.195: POS, never till; was f89463ea.  5.12.96: a just added person takes their real id (lib/staffLocalId.js); was 36a21a2d at 5.12.91, a48dc427 at 5.12.43
   // the one thing drawn is behind multi; the save is the database function and believes its answer
   assert.match(now, /const stockMulti = !isMock && stockScope\.ready && stockScope\.multi;/);
   assert.equal(now.split('const stockControlAccess = (staffId, link) => {').length - 1, 1, 'defined once');

@@ -22,7 +22,7 @@ export function printFailureWords(env = printEnvironment()) {
   switch (env) {
     case 'native': return 'Printer did not answer. Check it is on and on the same Wi-Fi as this device.';
     case 'ios-old': return 'This app build cannot print. Update ServOS POS in TestFlight (build 5 or later) and reopen it.';
-    default: return 'No printer connection from a browser. Print from the till app on this device.';
+    default: return 'No printer connection from a browser. Print from the POS app on this device.';
   }
 }
 
@@ -36,7 +36,7 @@ export function printPathIndicator(env = printEnvironment()) {
 
 /** Where a test page was sent from, for the page itself. */
 export function printSentFromWords(env = printEnvironment(), w = (typeof window !== 'undefined' ? window : null)) {
-  if (env === 'native') return w?.RposIOS ? 'iPad app (direct)' : 'Android till (direct)';
+  if (env === 'native') return w?.RposIOS ? 'iPad app (direct)' : 'Android POS (direct)';
   if (env === 'ios-old') return 'iPad app, old build (queued)';
   return 'browser (queued)';
 }

@@ -17,7 +17,7 @@
 //     and goes the same way.
 //   * An ordinary Push to POS is never touched: it keeps today's banner exactly
 //     (msmTill.isMsmAutoApply and shouldCatchUp are true only for pushSource.kind 'msm').
-//   * The "Apply on counter tills automatically when idle" switch on the Publish tab sends
+//   * The "Apply on counter POS automatically when idle" switch on the Publish tab sends
 //     applyWhenIdle false: then a counter till shows the banner only, as today.
 
 import { tillIsIdle, isMsmAutoApply, shouldCatchUp, APPLIED_WORDS } from './msmTill.js';

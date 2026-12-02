@@ -58,7 +58,7 @@ function PayPeriodPreview({ payType, payStartDay, payAnchor, payDayDom, payDayOf
 }
 
 const SALES_SOURCES = [
-  { v: 'pos', lbl: 'POS — live till takings' },
+  { v: 'pos', lbl: 'POS: live takings' },
   { v: 'manual', lbl: 'Manual — entered by managers' },
 ];
 const SECTION_COLOURS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#64748b'];

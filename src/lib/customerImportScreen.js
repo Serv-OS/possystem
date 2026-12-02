@@ -175,7 +175,7 @@ export function countrySourceWords(source) {
     case 'platform_country': return 'the company\'s country';
     case 'platform_currency': return 'the company\'s currency';
     case 'currency': return 'the venue\'s currency';
-    case 'ops_currency': return 'the till\'s currency, which may only be the default. Check it';
+    case 'ops_currency': return 'the POS\'s currency, which may only be the default. Check it';
     default: return '';
   }
 }
@@ -216,7 +216,7 @@ export function confirmLines(summary) {
   // pressed. Nobody should press it without having read the figure.
   const cards = Number(s.withGiftCards) || 0;
   if (cards > 0) {
-    lines.push('Gift cards: ' + count(cards, 'card') + ' carrying ' + moneyLine(Number(s.giftMinorTotal) || 0, s.currency) + ' in total, spendable at the till straight away.');
+    lines.push('Gift cards: ' + count(cards, 'card') + ' carrying ' + moneyLine(Number(s.giftMinorTotal) || 0, s.currency) + ' in total, spendable at the POS straight away.');
   }
   lines.push('It cannot be undone from this screen.');
   return lines;

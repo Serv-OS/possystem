@@ -156,10 +156,10 @@ test('the report lines: UK words exactly as before, tax at a US venue', () => {
   assert.equal(noVatLine(ledger, 'USD'), '2 sales have no tax recorded: QR-4OGI7, R12');
   assert.deepEqual(flaggedLines(ledger), ['R4: VAT filled in when the sale was saved']);
   assert.deepEqual(flaggedLines(ledger, 'USD'), ['R4: Tax filled in when the sale was saved']);
-  assert.equal(LOYALTY_VAT_LINE, "Includes VAT on loyalty rewards (the till's rule).");
+  assert.equal(LOYALTY_VAT_LINE, "Includes VAT on loyalty rewards (the POS's rule).");
   assert.equal(loyaltyVatLine('GBP'), LOYALTY_VAT_LINE);
-  assert.equal(loyaltyVatLine('USD'), "Includes tax on loyalty rewards (the till's rule).");
-  assert.equal(LOYALTY_VAT_XERO_LINE, "VAT on loyalty rewards: the Back Office Tax summary includes it (the till's rule); this invoice takes it off on the Loyalty rewards line. One rule follows once the accountant decides.");
+  assert.equal(loyaltyVatLine('USD'), "Includes tax on loyalty rewards (the POS's rule).");
+  assert.equal(LOYALTY_VAT_XERO_LINE, "VAT on loyalty rewards: the Back Office Tax summary includes it (the POS's rule); this invoice takes it off on the Loyalty rewards line. One rule follows once the accountant decides.");
   assert.ok(!/VAT/.test(loyaltyVatXeroLine('USD')));
   const stats = { vatMissing: [{ ref: 'QR-4OGI7' }] };
   assert.equal(vatMissingLine(stats), '1 sale has no VAT recorded: QR-4OGI7');

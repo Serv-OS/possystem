@@ -446,8 +446,8 @@ test('review: a bump that gave up is counted in the spell and said in the trace'
 });
 
 test('review words: ServOS itself answers with an error: the red banner does not blame the WiFi', () => {
-  assert.deepEqual(bannerWords({ level: 'offline', serverFault: true }), { tone: 'offline', text: 'ServOS is not answering this screen. New orders are NOT showing. Tell the till.' });
-  assert.equal(bannerWords({ level: 'offline', serverFault: true, unsavedBumps: 2 }).text, 'ServOS is not answering this screen. New orders are NOT showing. Tell the till. 2 bumps not saved yet.');
+  assert.deepEqual(bannerWords({ level: 'offline', serverFault: true }), { tone: 'offline', text: 'ServOS is not answering this screen. New orders are NOT showing. Tell the staff at the POS.' });
+  assert.equal(bannerWords({ level: 'offline', serverFault: true, unsavedBumps: 2 }).text, 'ServOS is not answering this screen. New orders are NOT showing. Tell the staff at the POS. 2 bumps not saved yet.');
   assert.equal(bannerWords({ level: 'slow', serverFault: true }).text, 'This screen is slow to reach ServOS. New orders may be late.', 'only the red banner changes');
   assert.equal(bannerWords({ level: 'ok', serverFault: true }), null);
   assert.doesNotMatch(bannerWords({ level: 'offline', serverFault: true, unsavedBumps: 1 }).text, /[\u2013\u2014]|N\/A|WiFi/);

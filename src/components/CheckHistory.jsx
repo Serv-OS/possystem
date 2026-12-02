@@ -491,7 +491,7 @@ function RefundModal({check, onConfirm, onCancel}){
                     <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:6}}>
                       <div>
                         <div style={{fontSize:13,fontWeight:700,color:'var(--t1)'}}>
-                          {l.brand||'Card'}{l.last4?` ····${l.last4}`:''}{i===0?' · till':''}
+                          {l.brand||'Card'}{l.last4?` ····${l.last4}`:''}{i===0?' · POS':''}
                         </div>
                         <div style={{fontSize:10,color:'var(--t4)',marginTop:1}}>
                           {l.amountMinor!=null?`paid ${money(l.amountMinor/100)}`:'amount unknown'}
@@ -561,7 +561,7 @@ function RefundModal({check, onConfirm, onCancel}){
                 )}
                 {!legsChecking&&legsFailed&&(
                   <div style={{padding:'10px 12px',borderRadius:10,background:'var(--red-d)',border:'1px solid var(--red-b)',color:'var(--red)',fontSize:12,textAlign:'left',marginBottom:16,lineHeight:1.5}}>
-                    Could not reach this sale's record to find its card. Check the till is online and linked, then try again. Nothing is recorded until the card is found.
+                    Could not reach this sale's record to find its card. Check the POS is online and linked, then try again. Nothing is recorded until the card is found.
                     <div style={{marginTop:8}}><button className="btn btn-ghost" style={{height:32,fontSize:12}} onClick={retryLegs}>Try again</button></div>
                   </div>
                 )}

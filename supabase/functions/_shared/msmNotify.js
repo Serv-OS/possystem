@@ -37,7 +37,7 @@ export function messageFor(kind, ctx = {}) {
     body = `${title} was due at ${site} ${ctx.when || 'earlier'} and has not run. The usual cause is the msm-publish function not being deployed, or its scheduled job not running. Open the Multi site menu to see where it is.`;
   } else if (kind === 'done_with_failures') {
     subject = `${title} done at ${ctx.doneCount ?? 0} of ${ctx.siteCount ?? 0} sites`;
-    body = `${title} is on the tills at ${ctx.doneCount ?? 0} of ${ctx.siteCount ?? 0} sites. Not at: ${(ctx.failedSites || []).join(', ') || 'one site'}. Open the Multi site menu to see why and press Retry.`;
+    body = `${title} is on the POS at ${ctx.doneCount ?? 0} of ${ctx.siteCount ?? 0} sites. Not at: ${(ctx.failedSites || []).join(', ') || 'one site'}. Open the Multi site menu to see why and press Retry.`;
   } else {
     subject = `Multi site menu: ${title}`;
     body = ctx.words || '';

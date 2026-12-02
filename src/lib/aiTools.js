@@ -186,7 +186,7 @@ export async function executeTool(toolName, toolInput, storeState = {}) {
           what: `${n} ticket${n === 1 ? '' : 's'} waiting over 10 minutes to print`,
           detail: stuck.slice(0, 5).map(j => `${j.job_type || 'ticket'} sent ${ago(j.created_at)}${j.printer_ip ? ` to ${j.printer_ip}` : ''}`).join('; '),
           since: `oldest sent ${ago(stuck[0].created_at)}`,
-          suggested_fix: 'The till that sends the tickets is off, asleep or not on the same Wi-Fi as the printer. Open the till app on that device, then check the printer is on. The tickets print as soon as the till reaches it.',
+          suggested_fix: 'The POS that sends the tickets is off, asleep or not on the same Wi-Fi as the printer. Open the POS app on that device, then check the printer is on. The tickets print as soon as the POS reaches it.',
         });
       }
       // Only a venue that runs a LAN print agent has a row here. No row is normal, not a fault.
@@ -249,7 +249,7 @@ export async function executeTool(toolName, toolInput, storeState = {}) {
       const agent = agents?.[0];
       const agentStatus = agent
         ? { hostname: agent.hostname, last_seen: `${Math.round((now - new Date(agent.last_seen)) / 1000)}s ago`, status: agent.status }
-        : { status: 'none', note: 'Tills print straight to the printers. No print agent is needed.' };
+        : { status: 'none', note: 'The POS prints straight to the printers. No print agent is needed.' };
       return { result: { printers, agent: agentStatus } };
     }
 

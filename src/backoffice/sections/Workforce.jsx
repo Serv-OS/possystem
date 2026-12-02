@@ -198,7 +198,7 @@ export default function Workforce({ section, orgCtx }) {
   // with its documents, timesheets and holiday ledger. The server does it (the mirror of offboard).
   const reinstate = async (person) => {
     if (!person?.id) return;
-    if (!confirm(`Bring ${person.name || 'this person'} back onto the team?\n\nThe same record comes back, with their documents, timesheets and holiday balance. Their till PIN is switched back on if nobody else uses it now. Back Office access is not given back.`)) return;
+    if (!confirm(`Bring ${person.name || 'this person'} back onto the team?\n\nThe same record comes back, with their documents, timesheets and holiday balance. Their POS PIN is switched back on if nobody else uses it now. Back Office access is not given back.`)) return;
     setReinstating(person.id);
     try {
       const r = await reinstateStaff(person.id);
@@ -262,7 +262,7 @@ export default function Workforce({ section, orgCtx }) {
       // access revocation is part of the same server action as the archive:
       // before this, a leaver's till PIN and Back Office login kept working
       // until someone remembered two separate manual toggles.
-      const accessNote = '\n\nArchiving also signs them out for good: their till PIN stops working, their Back Office access to this venue is removed, and their staff app locks.';
+      const accessNote = '\n\nArchiving also signs them out for good: their POS PIN stops working, their Back Office access to this venue is removed, and their staff app locks.';
       if (Math.abs(bal) >= 0.05) {
         // 5.12.57: at a US venue the balance is PTO, and taking an overdrawn balance back from final pay
         // is unlawful in several states: say the balance and check with the payroll provider. UK as before.
@@ -278,7 +278,7 @@ export default function Workforce({ section, orgCtx }) {
     try {
       const r = await offboardStaff(id);
       const bits = [];
-      if (r?.posDeactivated) bits.push('till PIN deactivated');
+      if (r?.posDeactivated) bits.push('POS PIN deactivated');
       if (r?.boVenueRevoked) bits.push(r?.boLoginDisabled ? 'Back Office login disabled' : 'Back Office access to this venue removed');
       showToast?.(`Archived as a leaver${bits.length ? ` · ${bits.join(' · ')}` : ''}`, 'success');
       loadLeavers(locationId).then(rows => setLeavers(rows || [])).catch(() => {});   // 5.12.89: they show under Leavers at once
@@ -431,7 +431,7 @@ function EmptyState({ icon = 'sparkle', title, body, cta, onCta }) {
 function WfStaff({ staff, roles = {}, holidayHours = {}, headOffice = false, onAdd, onView, onEdit, onSetPos, onRemove }) {
   // 5.12.57: a US venue's column is PTO, and a salaried person has no statutory 28 days there.
   const pack = activeRegionPack();
-  if (staff.length === 0) return <EmptyState icon="team" title="No staff yet" body="Add your team here. Each person is an HR record — you can then set them as a POS user to give them till access on the Team page." cta="Add staff member" onCta={onAdd} />;
+  if (staff.length === 0) return <EmptyState icon="team" title="No staff yet" body="Add your team here. Each person is an HR record. You can then set them as a POS user to give them POS access on the Team page." cta="Add staff member" onCta={onAdd} />;
   return (
     <Card style={{ padding: 0, overflow: 'hidden' }}>
       <table style={{ width: '100%', borderCollapse: 'collapse' }}>
@@ -604,7 +604,7 @@ function AddStaffModal({ locName, staff: staffProp, draft = null, privateOk = tr
     <div className="modal-back" onClick={e => e.target === e.currentTarget && onClose()}>
       <div className="modal-box" style={{ maxWidth: 480 }}>
         <div style={{ fontSize: 17, fontWeight: 700, marginBottom: 4 }}>{isEdit ? 'Edit staff member' : 'Add staff member'}</div>
-        <div style={{ fontSize: 13, color: 'var(--t3)', marginBottom: 16 }}>{isEdit ? `Editing ${staff.name}'s HR record at ${locName}.` : `HR record for ${locName}. Set them as a POS user afterwards to grant till access.`}</div>
+        <div style={{ fontSize: 13, color: 'var(--t3)', marginBottom: 16 }}>{isEdit ? `Editing ${staff.name}'s HR record at ${locName}.` : `HR record for ${locName}. Set them as a POS user afterwards to grant POS access.`}</div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
           <div style={{ gridColumn: '1 / -1' }}><label style={labelStyle}>Full name</label><input style={inputStyle} value={f.name} onChange={e => set('name', e.target.value)} placeholder="e.g. Jordan Lee" autoFocus /></div>
           <div><label style={labelStyle}>Position</label>
@@ -1030,7 +1030,7 @@ function SitesPanel({ s, ctx, roles = {}, showToast, onChanged }) {
           {confirmLink !== c.staffId
             ? <button className="btn btn-ghost btn-xs" disabled={!!busy} onClick={() => setConfirmLink(c.staffId)}>Link</button>
             : <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center', fontSize: 12 }}>
-                <span style={{ color: 'var(--t3)' }}>Their details and till PIN at {c.site} become this record's.</span>
+                <span style={{ color: 'var(--t3)' }}>Their details and POS PIN at {c.site} become this record's.</span>
                 <button className="btn btn-ghost btn-xs" onClick={() => setConfirmLink(null)}>Cancel</button>
                 <button className="btn btn-acc btn-xs" disabled={!!busy} onClick={() => run('link', () => linkStaffRecords(s.id, c.staffId), `${s.name} linked with ${c.site}`)}>{busy === 'link' ? 'Linking…' : 'Link them'}</button>
               </span>}
@@ -1245,7 +1245,7 @@ function PosUserModal({ staff, roles = {}, taken = [], onClose, onSave }) {
     <div className="modal-back" onClick={e => e.target === e.currentTarget && onClose()}>
       <div className="modal-box" style={{ maxWidth: 400 }}>
         <div style={{ fontSize: 17, fontWeight: 700, marginBottom: 4 }}>Set {staff.name} as a POS user</div>
-        <div style={{ fontSize: 13, color: 'var(--t3)', marginBottom: 16 }}>Creates a till login on the Team page. They'll use this 4-digit PIN to clock in and operate the POS.</div>
+        <div style={{ fontSize: 13, color: 'var(--t3)', marginBottom: 16 }}>Creates a POS login on the Team page. They'll use this 4-digit PIN to clock in and operate the POS.</div>
         <div style={{ marginBottom: 12 }}><label style={labelStyle}>POS role</label><select style={inputStyle} value={role} onChange={e => setRole(e.target.value)}>{POS_ROLES.map(r => <option key={r} value={r}>{r}</option>)}</select></div>
         <div style={{ marginBottom: 12 }}>
           <label style={labelStyle}>4-digit PIN</label>

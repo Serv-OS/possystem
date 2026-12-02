@@ -223,7 +223,7 @@ export const BUMP_NOT_SAVED = 'Bump not saved. Tap to try again.';
 export function bannerWords({ level, unsavedBumps = 0, serverFault = false } = {}) {
   if (level !== 'slow' && level !== 'offline') return null;
   const tail = unsavedBumps > 0 ? ` ${plural(unsavedBumps, 'bump', 'bumps')} not saved yet.` : '';
-  if (level === 'offline' && serverFault) return { tone: 'offline', text: `ServOS is not answering this screen. New orders are NOT showing. Tell the till.${tail}` };
+  if (level === 'offline' && serverFault) return { tone: 'offline', text: `ServOS is not answering this screen. New orders are NOT showing. Tell the staff at the POS.${tail}` };
   if (level === 'offline') return { tone: 'offline', text: `This screen is offline. New orders are NOT showing. Check the tablet's WiFi.${tail}` };
   return { tone: 'slow', text: `This screen is slow to reach ServOS. New orders may be late.${tail}` };
 }

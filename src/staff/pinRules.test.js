@@ -38,9 +38,9 @@ test('PINs in use: active till users only, leaving the person being edited out',
 
 test('the text carries the PIN, the venue and a warning, in one message', () => {
   const m = pinMessage({ name: 'Sam Jones', pin: '4827', venueName: 'H Mall' });
-  assert.equal(m, 'Hi Sam, your till PIN at H Mall is 4827. Use it to sign in at the till and to clock in. Keep it to yourself.');
+  assert.equal(m, 'Hi Sam, your POS PIN at H Mall is 4827. Use it to sign in at the POS and to clock in. Keep it to yourself.');
   assert.ok(m.length <= 160);
-  assert.match(pinMessage({ pin: '0042' }), /^Your till PIN is 0042\./);
+  assert.match(pinMessage({ pin: '0042' }), /^Your POS PIN is 0042\./);
 });
 
 test('the Back Office says what happened to the text', () => {

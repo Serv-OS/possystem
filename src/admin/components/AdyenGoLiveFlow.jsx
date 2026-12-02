@@ -1978,14 +1978,14 @@ export default function AdyenGoLiveFlow({ location, venueCode, callAdmin, callPa
                   {step.id === 'readers' && (
                     <>
                       <p style={S.quiet}>
-                        A {term('reader', { lower: true })} is added and put on a till in the venue&rsquo;s own Back Office, under Hardware, Card readers.
+                        A {term('reader', { lower: true })} is added and put on a POS in the venue&rsquo;s own Back Office, under Hardware, Card readers.
                       </p>
                       {readers.length > 0 && (
                         <div style={{ margin: '0 0 16px' }}>
                           {readers.map((r) => (
                             <div key={r.poiid} style={{ fontSize: 15, lineHeight: 1.6, color: 'var(--t1)' }}>
                               {str(r.label) || str(r.serial) || str(r.poiid)}
-                              <span style={S.aside}> {r.bound ? 'on a till' : 'not on a till yet'}</span>
+                              <span style={S.aside}> {r.bound ? 'on a POS' : 'not on a POS yet'}</span>
                             </div>
                           ))}
                         </div>

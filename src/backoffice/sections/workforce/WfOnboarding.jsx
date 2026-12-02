@@ -219,7 +219,7 @@ export default function WfOnboarding({ ctx, staff = [], leavers = [], roles, sec
         <div>
           <div style={{ fontSize: 17, fontWeight: 700 }}>New starters</div>
           {/* 5.12.57: the work document and the bank step follow the venue (a UK venue reads as before). */}
-          <div style={{ fontSize: 12.5, color: 'var(--t3)', marginTop: 2 }}>{activeRegionPack().country === 'US' ? `Take each new hire from offer to first shift: offer letter, ${activeRegionPack().workDocLabel}, signed contract and till access.` : 'Take each new hire from offer to first shift — offer letter, Right to Work, signed contract, bank details and till access.'}</div>
+          <div style={{ fontSize: 12.5, color: 'var(--t3)', marginTop: 2 }}>{activeRegionPack().country === 'US' ? `Take each new hire from offer to first shift: offer letter, ${activeRegionPack().workDocLabel}, signed contract and POS access.` : 'Take each new hire from offer to first shift: offer letter, Right to Work, signed contract, bank details and POS access.'}</div>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           <button className="btn btn-ghost btn-sm" onClick={reload} title="Refresh (e.g. after a candidate signs)"><Icon name="status" size={14} /> Refresh</button>
@@ -239,7 +239,7 @@ export default function WfOnboarding({ ctx, staff = [], leavers = [], roles, sec
           : <ArchivedCases cases={archivedCases} leaverById={leaverById} rolesMap={rolesMap} />
       ) : shown.length === 0 ? (
         tab === 'done'
-          ? <EmptyState icon="team" title="No completed onboardings yet" body="Once every step on a starter is ticked (including till access), they move here automatically." />
+          ? <EmptyState icon="team" title="No completed onboardings yet" body="Once every step on a starter is ticked (including POS access), they move here automatically." />
           : <EmptyState icon="team" title="No one onboarding" body={candidates.length ? (activeRegionPack().country === 'US' ? `Start onboarding a new hire to email their offer, collect their ${activeRegionPack().workDocLabel} and get the contract signed.` : 'Start onboarding a new hire to email their offer, collect Right to Work, get the contract signed and capture bank details.') : 'Add a staff member first, then onboard them here.'} cta={candidates.length ? 'Start onboarding' : undefined} onCta={candidates.length ? () => setPicking(true) : undefined} />
       ) : (
         <div style={{ display: 'grid', gap: 14 }}>
@@ -338,9 +338,9 @@ function OnboardingCard({ c, member, rolesMap, ctx, showToast, markStep, patchCa
         {/* 5.12.91 (HR feedback batch 2, 24 Nov 2026): till access is given here. It used to say "In Staff"
             and send the manager to another page. The same box as Staff, Set as POS user: role, a PIN
             (Generate picks a free one) and a tick to text it to them. */}
-        <StepRow done={posDone} label="POS access" hint={posDone ? 'Till user created' : 'Give them a till login and PIN. Generate picks a PIN for you and can text it to them.'}>
+        <StepRow done={posDone} label="POS access" hint={posDone ? 'POS user created' : 'Give them a POS login and PIN. Generate picks a PIN for you and can text it to them.'}>
           {posDone ? <Badge tone="green">Done</Badge>
-            : onSetPos && member?.id ? <button className="btn btn-acc btn-sm" onClick={() => onSetPos(member)}><Icon name="plus" size={13} /> Set up till access</button>
+            : onSetPos && member?.id ? <button className="btn btn-acc btn-sm" onClick={() => onSetPos(member)}><Icon name="plus" size={13} /> Set up POS access</button>
             : <span style={{ fontSize: 12, color: 'var(--t4)' }}>In Staff</span>}
         </StepRow>
       </div>

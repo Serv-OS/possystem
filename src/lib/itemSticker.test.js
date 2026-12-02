@@ -21,7 +21,7 @@ test('stickerRuns: the total is the whole order, offsets follow the centres in o
 
 test('stickerHeader: channel and order type words', () => {
   assert.equal(stickerHeader({ channel: 'online', orderType: 'takeaway' }), 'Online ordering · Take away');
-  assert.equal(stickerHeader({ channel: 'till', orderType: 'dine-in' }), 'Till · Eat in');
+  assert.equal(stickerHeader({ channel: 'till', orderType: 'dine-in' }), 'POS · Eat in');
   assert.equal(stickerHeader({ channel: 'hubrise', orderType: 'delivery' }, { channel: 'Deliveroo' }), 'Deliveroo · Delivery');
   assert.equal(stickerHeader({ channel: 'hubrise', orderType: 'delivery' }), 'Delivery app · Delivery');
   assert.equal(stickerHeader({ channel: 'kiosk' }), 'Kiosk');

@@ -221,7 +221,7 @@ function Drop3Settings({ orgId, editable }) {
       </div>
       <div>
         <div style={label}>Waste reasons</div>
-        <div style={{ fontSize: 11.5, color: 'var(--t3)', margin: '2px 0 6px' }}>{reasons.length ? 'Every site, the till and the phone offer these.' : 'Using the standard list. Add a reason to make your own.'}</div>
+        <div style={{ fontSize: 11.5, color: 'var(--t3)', margin: '2px 0 6px' }}>{reasons.length ? 'Every site, the POS and the phone offer these.' : 'Using the standard list. Add a reason to make your own.'}</div>
         <div style={{ display: 'grid', gap: 4 }}>
           {shownReasons.map((r, i) => (
             <div key={r} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>

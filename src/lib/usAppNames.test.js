@@ -71,8 +71,8 @@ test('WfOpenShifts: the preset chip reads through venueSpan with " to " and no r
 
 // ── 3. the reports catalog ──────────────────────────────────────────────────────
 
-const UK_CATALOG_DESC = "desc:'Sales by till/surface and each delivery platform (Deliveroo, Uber Eats…)'";
-const US_CATALOG_DESC = "descUs:'Sales by till/surface and each of your delivery apps'";
+const UK_CATALOG_DESC = "desc:'Sales by POS/surface and each delivery platform (Deliveroo, Uber Eats…)'";
+const US_CATALOG_DESC = "descUs:'Sales by POS/surface and each of your delivery apps'";
 
 test('Catalog: the Order sources tile keeps its UK words and carries the US words', () => {
   const s = src.Catalog;
@@ -119,7 +119,7 @@ test('OrderSources names no delivery app in its words; the code comment stays', 
 test('KDS toggle help is a constant read at module load and stands unchanged', () => {
   const s = src.kdsSettings;
   // The help line holds its own old dash; this file pins the words either side of it.
-  assert.match(s, /\['source', +'POS name', +'Where it came from . Till 1, Kiosk, Deliveroo'\],/);
+  assert.match(s, /\['source', +'POS name', +'Where it came from: POS 1, Kiosk, Deliveroo'\],/);
   assert.ok(s.includes('export const KDS_TOGGLES = ['));
 });
 

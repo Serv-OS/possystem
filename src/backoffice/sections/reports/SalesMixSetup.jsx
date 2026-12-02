@@ -220,7 +220,7 @@ function SetupDialog({ onClose, siteName = '', categories = [], setup, fmt, auto
 
             <div style={{ display:'flex', alignItems:'center', gap:12, marginTop:14, flexWrap:'wrap' }}>
               <div style={{ flex:1, minWidth:220, fontSize:11.5, color:'var(--t4)', lineHeight:1.5 }}>
-                Writes the Accounting group of each category, the same field as Menu Manager, Edit category. Tills get it with the next Push to POS; reports and the owner app use it at once.
+                Writes the Accounting group of each category, the same field as Menu Manager, Edit category. The POS gets it with the next Push to POS; reports and the owner app use it at once.
               </div>
               <button onClick={close} style={secondaryBtn} disabled={saving}>Cancel</button>
               <PrimaryBtn onClick={save} disabled={changes.length === 0 || saving}>{saveLabel(changes.length, saving)}</PrimaryBtn>

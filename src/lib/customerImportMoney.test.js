@@ -149,7 +149,7 @@ test('the confirm says the money out loud, in the venue currency', () => {
   const lines = confirmLines({ newCustomers: 2, withPoints: 2, pointsTotal: 400, withGiftCards: 2, giftMinorTotal: 1975, currency: 'GBP' });
   const joined = lines.join(' ');
   assert.match(joined, /£19\.75/);
-  assert.match(joined, /spendable at the till/);
+  assert.match(joined, /spendable at the POS/);
   assert.match(joined, /400 points/);
   assert.equal(moneyLine(1975, 'USD'), '$19.75');
   assert.equal(moneyLine(0, 'GBP'), '£0.00');

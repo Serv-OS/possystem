@@ -512,7 +512,7 @@ export default function XeroIntegration() {
                 }}
                 style={{ width: 17, height: 17 }} />
               <span style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--t1)' }}>Auto-post each night</span>
-              <span style={{ fontSize: 12, color: 'var(--t4)' }}>Each business day posts automatically about four hours after it ends, so a till that was offline has time to catch up. Days with no sales are skipped.</span>
+              <span style={{ fontSize: 12, color: 'var(--t4)' }}>Each business day posts automatically about four hours after it ends, so a POS that was offline has time to catch up. Days with no sales are skipped.</span>
             </label>
             <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', marginTop: 12 }}>
               <input type="checkbox" checked={autoBills} disabled={billsBusy} aria-label="Send bills and credit notes automatically"

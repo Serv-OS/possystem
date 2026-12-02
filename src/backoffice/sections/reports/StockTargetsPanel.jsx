@@ -451,7 +451,7 @@ function KeyItemEditor({ draft, orgId, sites, siteName, api, busy, live, onChang
         )}
         {choice === 'items' && canPickProducts && (
           <div style={{ marginTop: 8 }}>
-            <input value={productSearch} placeholder="Search the till products" onChange={(e) => setProductSearch(e.target.value)} style={ui.input} aria-label="Search products" />
+            <input value={productSearch} placeholder="Search the POS products" onChange={(e) => setProductSearch(e.target.value)} style={ui.input} aria-label="Search products" />
             <div style={{ ...ui.sub, marginTop: 6 }}>{chosen.length ? `${chosen.length} chosen` : 'None chosen yet'}</div>
             {products && (
               <div style={{ marginTop: 6, border: '1px solid var(--bdr)', borderRadius: 9, maxHeight: 180, overflowY: 'auto', background: 'var(--bg1)' }}>

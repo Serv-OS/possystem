@@ -22,7 +22,7 @@
 //
 // ROUND 2 (17 Oct 2026, the clarity pass; Peter after round 1: "rather confusing in places"):
 //   * A STATUS BAR under the tabs says, always, whether what you see is the live menu, a draft that
-//     is not on the tills yet, or a scheduled push you are only looking at (lib/msm/msmStatus.js).
+//     is not on the POS yet, or a scheduled push you are only looking at (lib/msm/msmStatus.js).
 //   * One draft at a time: the "Your changes go into" picker shows only when there are two drafts
 //     or a scheduled push. Draft names carry the time.
 //   * Every note after an edit carries its way on: [Undo] for a single action, [Review and publish].
@@ -375,7 +375,7 @@ export default function MultiSiteMenu({ access, orgCtx, onAccessLost }) {
           <div style={{ fontSize: 20, fontWeight: 800, letterSpacing: '-.01em', marginBottom: 6 }}>Set up your multi site menu</div>
           <div style={{ ...ui.sub, fontSize: 13.5, marginBottom: 16 }}>
             One menu for every site: the products, their categories, which sites sell each one and the price at each site.
-            We read the menus your sites have today and match them up. Setting up changes nothing at any site: the tills keep selling exactly as they do now until somebody publishes.
+            We read the menus your sites have today and match them up. Setting up changes nothing at any site: the POS keeps selling exactly as it does now until somebody publishes.
           </div>
           {canEdit
             ? <Btn kind="primary" onClick={() => setImporting(true)}>Start: read my sites' menus</Btn>

@@ -482,7 +482,7 @@ export default function OnlineOrdering({ setSection, canOpen = () => true }) {
         <div style={{ ...S.h2, display:'flex', alignItems:'center', gap:6 }}><Icon name="utensils" size={15} />Which menu shows online?</div>
         <div style={S.desc}>
           Choose which of your menus to expose on the customer-facing surfaces. If unset, the active menu (the one running in your POS / kiosk right now) is used as a fallback.
-          A chosen menu follows its own times, as on a till: outside them, your default menu shows.
+          A chosen menu follows its own times, as on a POS: outside them, your default menu shows.
         </div>
         {menus.length === 0 ? (
           <div style={{ fontSize:12, color:'var(--t4)', fontStyle:'italic' }}>

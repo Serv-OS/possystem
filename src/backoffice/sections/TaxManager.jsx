@@ -261,7 +261,7 @@ function ProfilePreview({ draft }) {
     <div style={{ border:'1px solid var(--bdr)', borderRadius:12, padding:16, background:'var(--bg)', position:'sticky', top:0 }}>
       <div style={{ fontSize:12, fontWeight:800, color:'var(--t1)', marginBottom:2 }}>Live preview</div>
       <div style={{ fontSize:11, color:'var(--t4)', marginBottom:12, lineHeight:1.6 }}>
-        A sample 10.00 item ({tw.uk ? '£10.00 / $10.00' : money(10)}), computed with the real tax engine. Preview only, no till uses this yet.
+        A sample 10.00 item ({tw.uk ? '£10.00 / $10.00' : money(10)}), computed with the real tax engine. Preview only, no POS uses this yet.
       </div>
 
       <label style={S.label}>Preview order type</label>
@@ -657,7 +657,7 @@ function TaxProfilesSection() {
 
       {msg   && <div style={{ padding:'10px 14px', borderRadius:8, background:'var(--grn-d)', border:'1px solid var(--grn-b)', color:'var(--grn)', fontSize:13, marginBottom:12 }}>{msg}</div>}
       {error && <div style={{ padding:'10px 14px', borderRadius:8, background:'var(--red-d)', border:'1px solid var(--red-b)', color:'var(--red)', fontSize:13, marginBottom:12 }}>{error}</div>}
-      {needsBasisMigration && <div style={{ padding:'10px 14px', borderRadius:8, background:'var(--bg3)', border:'1px solid var(--bdr)', color:'var(--t2)', fontSize:13, marginBottom:12 }}>Saved, but the service charge and delivery fee switches need database update 20260919t before they are stored. Until then tills use the defaults: service charge taxed, delivery fee not.</div>}
+      {needsBasisMigration && <div style={{ padding:'10px 14px', borderRadius:8, background:'var(--bg3)', border:'1px solid var(--bdr)', color:'var(--t2)', fontSize:13, marginBottom:12 }}>Saved, but the service charge and delivery fee switches need database update 20260919t before they are stored. Until then the POS uses the defaults: service charge taxed, delivery fee not.</div>}
 
       {loading ? (
         <div style={{ color:'var(--t4)', fontSize:13, padding:'20px 0' }}>Loading…</div>
@@ -887,7 +887,7 @@ function LegacyRatesSection() {
     if (err) {
       console.error('[TaxManager] load failed:', err.message);
       setLoadFailed(true);
-      setError(`Tax rates could NOT be loaded — ${err.message}. The till is still using the rates it already has; do not re-seed.`);
+      setError(`Tax rates could NOT be loaded (${err.message}). The POS is still using the rates it already has; do not re-seed.`);
       setLoading(false);
       return;
     }
@@ -901,7 +901,7 @@ function LegacyRatesSection() {
     // (lib/venueTaxRates.js holdsOwnRates).
     if (!fetched.length && !expectEmpty && holdsOwnRates(useStore.getState().taxRates, locId)) {
       setLoadFailed(true);
-      setError('Tax rates came back EMPTY while the till still has rates loaded — not applying them. Check your sign-in/access before seeding anything.');
+      setError('Tax rates came back EMPTY while the POS still has rates loaded, so they are not applied. Check your sign-in/access before seeding anything.');
       setLoading(false);
       return;
     }
@@ -1040,7 +1040,7 @@ function LegacyRatesSection() {
       {/* v5.7.33: profiles are the new way; these rates still do the charging */}
       <div style={{ padding:'10px 14px', borderRadius:10, background:'var(--bg1)', border:'1px solid var(--bdr)', color:'var(--t3)', fontSize:12, lineHeight:1.7, marginBottom:18 }}>
         Tax profiles (the tab above) are the new way to set up tax and will take over calculation in an upcoming update.
-        These legacy rates still work and are what every till and customer page charges with today, so keep them correct.
+        These legacy rates still work and are what every POS and customer page charges with today, so keep them correct.
       </div>
 
       {/* Info panels. 5.12.57: only the venue's own country's panel and seed (a US venue is never

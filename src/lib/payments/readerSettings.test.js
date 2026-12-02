@@ -373,10 +373,10 @@ test('readerRows tolerates garbage', () => {
 
 test('tillSentence names the till or says Any till', () => {
   const devices = [{ id: 'pos-1', name: 'Bar till' }, { id: 'pos-2', name: '' }];
-  assert.equal(tillSentence(null, devices), 'Any till');
+  assert.equal(tillSentence(null, devices), 'Any POS');
   assert.equal(tillSentence('pos-1', devices), 'Bar till');
-  assert.equal(tillSentence('pos-2', devices), 'a till');
-  assert.equal(tillSentence('pos-9', devices), 'a till that is no longer here');
+  assert.equal(tillSentence('pos-2', devices), 'a POS');
+  assert.equal(tillSentence('pos-9', devices), 'a POS that is no longer here');
 });
 
 // ── TS mirror ────────────────────────────────────────────────────────────────

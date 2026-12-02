@@ -79,9 +79,9 @@ export default function StatusDrawerCardReaders() {
               {paxOnline ? 'online' : 'offline'}
             </span>
             {paxBoundToThisTill
-              ? <span style={{ ...Sx.pill, background:'var(--acc)', color:'#0b0c10', borderColor:'var(--acc)' }}>This till</span>
+              ? <span style={{ ...Sx.pill, background:'var(--acc)', color:'#0b0c10', borderColor:'var(--acc)' }}>This POS</span>
               : paxTerminal.bound_pos_device_id
-                ? <span style={{ ...Sx.pill }}>assigned to another till</span>
+                ? <span style={{ ...Sx.pill }}>assigned to another POS</span>
                 : <span style={{ ...Sx.pill }}>unassigned — only terminal here</span>}
           </div>
           <div style={{ fontSize:11, color:'var(--t3)', display:'flex', flexWrap:'wrap', gap:'2px 12px' }}>

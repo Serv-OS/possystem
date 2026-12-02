@@ -51,7 +51,7 @@ export default function MsmChangesPanel({ api, eff, sites, working, rows, unstag
 
   const discard = async () => {
     if (!working || working.status !== 'draft') return;
-    const yes = await confirm({ title: `Throw away "${working.title}"?`, words: `${counted.total ? `Everything in it goes (${counted.words}).` : 'It is empty.'} The tills are not affected.`, yes: 'Throw it away', no: 'Keep it', danger: true });
+    const yes = await confirm({ title: `Throw away "${working.title}"?`, words: `${counted.total ? `Everything in it goes (${counted.words}).` : 'It is empty.'} The POS is not affected.`, yes: 'Throw it away', no: 'Keep it', danger: true });
     if (!yes) return;
     setBusy(true);
     const r = await api.discardDraft(working.id);
@@ -65,7 +65,7 @@ export default function MsmChangesPanel({ api, eff, sites, working, rows, unstag
 
   return (
     <Sheet title={working ? working.title : 'Changes'} width={560} onClose={onClose}
-      sub={working ? (counted.total ? `Draft: ${counted.words}, not on the tills yet.` : 'Draft: empty so far.') : 'No draft yet: your first change starts one.'}
+      sub={working ? (counted.total ? `Draft: ${counted.words}, not on the POS yet.` : 'Draft: empty so far.') : 'No draft yet: your first change starts one.'}
       footer={(
         <>
           {tabIds.includes('publish') && working?.status === 'draft' && rows.length > 0 && (

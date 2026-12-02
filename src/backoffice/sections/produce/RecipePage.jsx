@@ -103,7 +103,7 @@ export default function RecipePage({ recipeId, startTab = 'sites', focusSiteId =
   const archive = async () => {
     const toArchive = !recipe.archived_at;
     if (toArchive) {
-      const ok = await confirm({ title: archiveWords(recipe.name), words: 'Nothing is deleted. Sales of its till products then show under Recipe missing.', yes: 'Archive', no: 'Go back', danger: true });
+      const ok = await confirm({ title: archiveWords(recipe.name), words: 'Nothing is deleted. Sales of its POS products then show under Recipe missing.', yes: 'Archive', no: 'Go back', danger: true });
       if (!ok) return;
     }
     setBusy(true);
@@ -245,7 +245,7 @@ function NewRecipe({ orgCtx, focusSiteId, onBack, onOpenRecipe }) {
           {editor && (
             <div style={{ ...ui.row, marginTop: 10 }}>
               <Btn kind="primary" onClick={save} disabled={busy}>{busy ? 'Saving…' : 'Save'}</Btn>
-              <span style={ui.sub}>Link each site's till product on the Sites tab after this.</span>
+              <span style={ui.sub}>Link each site's POS product on the Sites tab after this.</span>
             </div>
           )}
         </div>

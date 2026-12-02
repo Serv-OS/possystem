@@ -509,7 +509,7 @@ export function readerRows({ terminals, links, now = Date.now() } = {}) {
 
 // The page's "Sends payments from" words for a reader.
 export function tillSentence(boundPosDeviceId, devices) {
-  if (!boundPosDeviceId) return 'Any till';
+  if (!boundPosDeviceId) return 'Any POS';
   const d = (Array.isArray(devices) ? devices : []).find((x) => isObj(x) && str(x.id) === str(boundPosDeviceId));
-  return d ? (str(d.name) || 'a till') : 'a till that is no longer here';
+  return d ? (str(d.name) || 'a POS') : 'a POS that is no longer here';
 }

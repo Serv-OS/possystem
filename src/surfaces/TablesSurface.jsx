@@ -1034,7 +1034,7 @@ export default function TablesSurface() {
                         {selectedBk.status === 'pending_payment' && (
                           <div style={{ marginBottom:8, padding:'8px 10px', borderRadius:8, background:'rgba(249,115,22,.1)', border:'1px solid rgba(249,115,22,.35)', color:'var(--orn)', fontSize:15, fontWeight:700, lineHeight:1.35 }}>
                             Awaiting payment
-                            <div style={{ fontSize:15, fontWeight:500, marginTop:2 }}>Not paid online, take payment on the till.</div>
+                            <div style={{ fontSize:15, fontWeight:500, marginTop:2 }}>Not paid online, take payment on the POS.</div>
                           </div>
                         )}
                         <div style={{ display:'flex', justifyContent:'space-between', fontSize:12, marginBottom:3 }}>
@@ -1304,7 +1304,7 @@ export default function TablesSurface() {
                   // 16 Oct 2026 review: the stamp the sheet opened with, so a change made on another
                   // device meanwhile (an allergen, an email) is refused, never written back over.
                   { editedBy: useStore.getState().staff?.name || null, expectedEditedAt: editBooking.customer?.edited_at || null })
-              : { ok: false, error: 'Bookings are not loaded on this till.' };
+              : { ok: false, error: 'Bookings are not loaded on this POS.' };
             if (!out?.ok) {
               showToast(`Booking NOT changed: ${out?.error || 'the change was refused'}`, 'error');
               return;

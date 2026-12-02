@@ -11,7 +11,7 @@ import { stockApi } from '../../../lib/stock/stockApi';
 import { sizesPlan, scaleLines } from '../../../lib/stock/recipeRules';
 import { Btn, Modal, Notice, ui } from '../stock/stockUi';
 
-const NOTE = 'Each size becomes its own recipe with every amount scaled by its factor, on the same sites. Link each to its till product on the Sites tab.';
+const NOTE = 'Each size becomes its own recipe with every amount scaled by its factor, on the same sites. Link each to its POS product on the Sites tab.';
 
 export default function MakeSizesModal({ detail, onDone, onClose }) {
   const recipe = detail?.recipe || {};

@@ -477,7 +477,7 @@ export default function ReaderDemoSurface() {
         .maybeSingle();
       if (error || !data) return;
       if (data.status === 'cancelled' || data.status === 'expired') {
-        setResult({ kind: 'cancelled', amountMinor: null, currency: job.currency, reason: 'Cancelled from the till' });
+        setResult({ kind: 'cancelled', amountMinor: null, currency: job.currency, reason: 'Cancelled from the POS' });
         setJob(null);
         setPhase('result');
       }
@@ -567,7 +567,7 @@ export default function ReaderDemoSurface() {
       if (kind === 'approved' && dr?.source === 'adyen_pay_at_table') {
         note = (dr.partial && Number.isFinite(dr.remainingAfterMinor) && dr.remainingAfterMinor > 0)
           ? `${fmtMinor(dr.remainingAfterMinor, j.currency)} left on ${dr.tableLabel || 'the table'} — table stays open`
-          : `${dr.tableLabel || 'Table'} paid in full — the till books the sale and clears the table`;
+          : `${dr.tableLabel || 'Table'} paid in full: the POS books the sale and clears the table`;
       }
       setResult({ kind, amountMinor: j.chargeMinor, currency: j.currency, reason: null, note });
       setJob(null);
@@ -830,7 +830,7 @@ export default function ReaderDemoSurface() {
           <div style={sx.claimCode}>{pairing?.claimCode || '·····'}</div>
           <div style={{ ...sx.sub, maxWidth: 260 }}>
             In Back Office go to <b>Card readers → Terminals running the ServOS app</b>,
-            enter this code and name it <b>Demo reader</b>. Then bind it to a till.
+            enter this code and name it <b>Demo reader</b>. Then bind it to a POS.
           </div>
           <div style={sx.pulseDotRow}><span className="rdemo-dot" /> Waiting to be claimed…</div>
         </div>
@@ -1140,8 +1140,8 @@ export default function ReaderDemoSurface() {
         <span className="rdemo-dot" style={{ background: online ? SIGNAL : DECLINE_RED }} />
         {isPaired
           ? <>Paired{ownRow?.label ? <> as <b>{ownRow.label}</b></> : null} · {bound
-              ? 'assigned to a till'
-              : 'not assigned. Bind me to a till in Back Office → Card readers'}</>
+              ? 'assigned to a POS'
+              : 'not assigned. Bind me to a POS in Back Office → Card readers'}</>
           : 'Not paired yet'}
         <span style={{ opacity: 0.55 }}> · {serialRef.current} · v{VERSION}</span>
       </div>

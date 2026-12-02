@@ -628,7 +628,7 @@ function DisplayBrandEditor({ ready, brand, kiosk, onChange, onReplace, onUpload
       : 'This accent colour is too close to the dark background to read. A display in the dark look shows the standard green instead.';
 
   let note;
-  if (ownSet) note = 'The customer display uses this branding, and the kiosk keeps its own. Empty fields use the standard look, and an empty background follows the till.';
+  if (ownSet) note = 'The customer display uses this branding, and the kiosk keeps its own. Empty fields use the standard look, and an empty background follows the POS.';
   else if (kioskHas) note = 'Using the kiosk branding until you set this. Once you set anything here, the display stops following the kiosk.';
   else note = 'This profile has no kiosk branding, so the display shows the venue name and the standard look until you set this.';
 
@@ -679,7 +679,7 @@ function DisplayBrandEditor({ ready, brand, kiosk, onChange, onReplace, onUpload
         value={b.bgColor}
         pickerValue={normaliseHex(b.bgColor) || DISPLAY_DARK_BG}
         onChange={v => onChange('bgColor', v)}
-        emptyHint="Follows the till's light or dark look until you set this."
+        emptyHint="Follows the POS's light or dark look until you set this."
       />
 
       <div>
@@ -760,7 +760,7 @@ function TillOrderTypeSettings({ form, upd }) {
         <label style={TILL_LABEL}>Starts on and Order details pop up</label>
         <div style={{ fontSize:12, color:'var(--t3)', lineHeight:1.45 }}>
           {ready === false
-            ? 'Choosing the order type a till starts on, and the Order details pop up (flag number, guests, order type, new customer), need a database update first. Until then a till starts on its only enabled order type, or dine in, and nothing pops up.'
+            ? 'Choosing the order type a POS starts on, and the Order details pop up (flag number, guests, order type, new customer), need a database update first. Until then a POS starts on its only enabled order type, or dine in, and nothing pops up.'
             : 'These settings are still loading. If they do not appear, refresh Back Office.'}
         </div>
       </div>
@@ -774,12 +774,12 @@ function TillOrderTypeSettings({ form, upd }) {
   return (
     <div style={{ marginBottom:18 }}>
       <label style={TILL_LABEL}>Starts on</label>
-      <select aria-label="Order type the till starts on" value={current} onChange={e => upd('defaultOrderType', e.target.value || null)}
+      <select aria-label="Order type the POS starts on" value={current} onChange={e => upd('defaultOrderType', e.target.value || null)}
         style={{ width:'100%', background:'var(--bg3)', border:'1.5px solid var(--bdr2)', borderRadius:10, padding:'9px 12px', color:'var(--t1)', fontSize:13, fontFamily:'inherit', outline:'none' }}>
         <option value="">Automatic ({orderTypeLabel(auto)})</option>
         {ORDER_TYPES.filter(t => enabled.includes(t.id)).map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
       </select>
-      <div style={TILL_HINT}>The order type a till on this profile opens on, and goes back to after each order. Automatic means the only enabled type, or dine in. Floor tables are always dine in.</div>
+      <div style={TILL_HINT}>The order type a POS on this profile opens on, and goes back to after each order. Automatic means the only enabled type, or dine in. Floor tables are always dine in.</div>
 
       <label style={{ ...TILL_LABEL, marginTop:14 }}>Order details pop up</label>
       <div style={{ ...TILL_HINT, marginTop:0, marginBottom:8 }}>
@@ -1256,7 +1256,7 @@ function ProfileEditor({ profile, brandReady, onSave, onDelete, onClose }) {
           <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center' }}>
             <div>
               <div style={{ fontSize:13, fontWeight:700, color: form.isMaster ? '#ca8a04' : 'var(--t1)', display:'flex', alignItems:'center', gap:6 }}><Icon name="crown" size={15} />Master POS</div>
-              <div style={{ fontSize:11, color:'var(--t4)', marginTop:2 }}>The master till sends QR, online and kiosk orders to the kitchen. Set it on one till per venue. A handheld or kiosk cannot be the master.</div>
+              <div style={{ fontSize:11, color:'var(--t4)', marginTop:2 }}>The master POS sends QR, online and kiosk orders to the kitchen. Set it on one POS per venue. A handheld or kiosk cannot be the master.</div>
             </div>
             <div style={{ width:36, height:20, borderRadius:10, background: form.isMaster ? '#ca8a04' : 'var(--bdr2)', position:'relative', flexShrink:0, transition:'background .2s' }}>
               <div style={{ position:'absolute', top:2, left: form.isMaster ? 18 : 2, width:16, height:16, borderRadius:'50%', background:'#fff', transition:'left .2s' }}/>

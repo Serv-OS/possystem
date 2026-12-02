@@ -321,7 +321,7 @@ export function ConfirmTicks({ risks, ticked, onChange, onAction = null, actionL
   return (
     <div data-testid="msm-risks" style={{ border: '1px solid color-mix(in srgb, var(--amber, #F5A623) 50%, transparent)', background: 'color-mix(in srgb, var(--amber, #F5A623) 8%, transparent)', borderRadius: 12, padding: '10px 14px' }}>
       <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 2 }}>Please check {list.length === 1 ? 'this' : `these ${list.length}`} before you go on</div>
-      <div style={{ ...ui.sub, marginBottom: 8 }}>Tick each one to say you meant it. Nothing reaches the tills until you publish.</div>
+      <div style={{ ...ui.sub, marginBottom: 8 }}>Tick each one to say you meant it. Nothing reaches the POS until you publish.</div>
       {list.map((r) => (
         // The words wrap and a button drops onto its own line under them in a narrow column, never
         // one word per line beside it (17 Oct verification, at 1280 px).

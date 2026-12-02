@@ -753,7 +753,7 @@ export function applyTabRealtimeEvent(payload) {
     // merged over an unsent round: the tab is kept and flagged for staff to settle.
     if (incoming.status === 'closed' && tabs[idx].status !== 'closed' && !tabs[idx]._orphan) {
       tabs[idx] = { ...tabs[idx], _orphan: true };
-      try { useStore.getState().showToast?.('A bar tab closed on another till still has unsent changes here. Check before charging.', 'warning'); } catch {}
+      try { useStore.getState().showToast?.('A bar tab closed on another POS still has unsent changes here. Check before charging.', 'warning'); } catch {}
     } else return;
   }
   else { tabs[idx] = { ...tabs[idx], ...incoming }; _lastSentTab[row.id] = ourPayload; }

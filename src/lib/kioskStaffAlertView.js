@@ -197,14 +197,14 @@ const COPY = {
   // Customer saw: "We couldn't confirm your payment. Please don't pay again until a member of staff has checked."
   unconfirmed: { headline: 'Kiosk payment not confirmed', reason: 'The card may or may not have been charged.', action: CHECK_FIRST },
   // Customer saw: "Your payment went through but we couldn't save your order."
-  notSaved: { headline: 'Kiosk order not saved', reason: 'The card was paid but the order did not save.', action: 'Put the order through on a till. Do not charge the card again.' },
+  notSaved: { headline: 'Kiosk order not saved', reason: 'The card was paid but the order did not save.', action: 'Put the order through on a POS. Do not charge the card again.' },
   // A cause this version does not know: the safe rule, check before any second charge.
   unknown: { headline: 'Kiosk payment needs staff', reason: 'A customer at the kiosk needs help to pay.', action: CHECK_FIRST },
 };
 // unreachable with a setup refusal: the payment server refused before asking for any money.
-const NOT_CHARGED_ACTION = 'The card was not charged and the order was not placed. Put it through on a till.';
+const NOT_CHARGED_ACTION = 'The card was not charged and the order was not placed. Put it through on a POS.';
 // notSaved with nothing to pay by card (codes covered it): no card payment exists.
-const NOT_SAVED_NOTHING_CHARGED = { reason: 'The order did not save. Nothing was charged on a card.', action: 'Put the order through on a till.' };
+const NOT_SAVED_NOTHING_CHARGED = { reason: 'The order did not save. Nothing was charged on a card.', action: 'Put the order through on a POS.' };
 
 /** How long ago, in plain words: 'just now', '4 min ago', '2 hr ago'. '' when unknown. */
 export function kioskAlertAge(createdAt, now = Date.now()) {

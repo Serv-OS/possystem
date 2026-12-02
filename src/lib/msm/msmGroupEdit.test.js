@@ -128,8 +128,8 @@ test('risks: 20% exactly needs no tick, 20.01% does; zero; VAT; a seller removed
   const codes = r.map((x) => x.code);
   for (const k of ['big_price', 'zero_price', 'vat', 'removes_seller', 'trading', 'overwrites', 'made_required']) assert.ok(codes.includes(k), `${k}: ${codes.join(',')}`);
   assert.ok(r.some((x) => x.words === 'Latte goes from 3.00 to 3.80 at Leeds (up 27%). I meant this.'));
-  assert.ok(r.some((x) => /Latte sold 214 times at Leeds in the last 7 days and will come off the till\./.test(x.words)));
-  assert.ok(r.some((x) => x.words === 'Leeds is trading now. Tills change between sales.' && x.action === 'schedule_tonight'));
+  assert.ok(r.some((x) => /Latte sold 214 times at Leeds in the last 7 days and will come off the POS\./.test(x.words)));
+  assert.ok(r.some((x) => x.words === 'Leeds is trading now. The POS changes between sales.' && x.action === 'schedule_tonight'));
   assert.ok(r.some((x) => x.words === 'This publish overwrites 3 changes made at Leeds.'));
   assert.equal(allTicked(r, new Set(r.map((x) => x.key))), true);
   assert.equal(allTicked(r, new Set()), false);

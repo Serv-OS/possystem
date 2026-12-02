@@ -293,23 +293,23 @@ test('nowhereNotice: once, only when something goes to no center, naming the cha
   assert.equal(s.fallbackCentre.id, 'kfood');
   const text = nowhereNotice(s, nameOfCentre);
   // Review 30 Sep 2026: says what happens (nothing prints or shows) and names them
-  assert.equal(text, '2 items do not print or show at any center when rung up on a till: Chai Latte and Gift Card. Kiosk, online, QR, HubRise and catering orders send them to kds food.');
+  assert.equal(text, '2 items do not print or show at any center when rung up on a POS: Chai Latte and Gift Card. Kiosk, online, QR, HubRise and catering orders send them to kds food.');
   assert.ok(!/[—–]/.test(text));
   const all = { ...ROUTING, drinks: { ...ROUTING.drinks, assignedCategories: ['hic', 'matcha', 'specialty'] } };
   const noLoose = ITEMS.filter(i => i.id !== 'loose');
   assert.equal(nowhereNotice(screenFor('drinks', all, noLoose), nameOfCentre), null);
   const one = screenFor('drinks', all);
-  assert.equal(nowhereNotice(one, nameOfCentre), '1 item does not print or show at any center when rung up on a till: Gift Card. Kiosk, online, QR, HubRise and catering orders send it to kds food.');
+  assert.equal(nowhereNotice(one, nameOfCentre), '1 item does not print or show at any center when rung up on a POS: Gift Card. Kiosk, online, QR, HubRise and catering orders send it to kds food.');
   // an item unticked at every center is named too, though no "No center" row holds it
   const offEverywhere = { ...all, drinks: { ...all.drinks, excludedItems: ['latte-b'] } };
   assert.ok(nowhereNotice(screenFor('drinks', offEverywhere, noLoose), nameOfCentre).includes(': Latte, Big Boy.'));
   // more than five: the first five and a count
   const many = [...ITEMS, ...Array.from({ length: 7 }, (_, i) => ({ id: `gc${i}`, name: `Card ${i}`, cat: '', cats: [] }))];
   const big = nowhereNotice(screenFor('drinks', ROUTING, many), nameOfCentre);
-  assert.ok(big.startsWith('9 items do not print or show at any center when rung up on a till: Chai Latte, Gift Card, Card 0, Card 1, Card 2 and 4 more.'), big);
+  assert.ok(big.startsWith('9 items do not print or show at any center when rung up on a POS: Chai Latte, Gift Card, Card 0, Card 1, Card 2 and 4 more.'), big);
   // no centres at all: the lead alone
   const none = screenFor('drinks', {}, [ITEMS.find(i => i.id === 'loose')], CATS, []);
-  assert.equal(nowhereNotice(none, nameOfCentre), '1 item does not print or show at any center when rung up on a till: Gift Card.');
+  assert.equal(nowhereNotice(none, nameOfCentre), '1 item does not print or show at any center when rung up on a POS: Gift Card.');
 });
 
 // Review 30 Sep 2026: after a failed save the old routing comes back, and the sentence from

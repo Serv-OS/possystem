@@ -1365,7 +1365,7 @@ export default function BackOfficeApp() {
 // 27 Sep 2026 (review round 3): the send (insertConfigPush) has a time limit too. A big menu is
 // a big row, so it gets longer than a read. Out of time is not "not sent": the row may land.
 const PUSH_SEND_MS = MENU_WAIT_MS * 2;
-const PUSH_MAY_LAND = 'The push may still land: the database did not answer in time. Check the tills before pushing again.';
+const PUSH_MAY_LAND = 'The push may still land: the database did not answer in time. Check the POS before pushing again.';
 
 // 27 Sep 2026. Peter: "I archived choc babychino but its still on the menu board". Push to POS
 // used to (1) build the tills' snapshot from this tab's MEMORY, taken when the button last
@@ -1657,7 +1657,7 @@ function PushToPOSButton({ nameCandidates = [] }) {
           return;
         }
         if (res?.error) {
-          stop(`Push failed: the tills were not told (${res.error.message || 'the database refused it'}). Try again.`);
+          stop(`Push failed: the POS was not told (${res.error.message || 'the database refused it'}). Try again.`);
           return;
         }
       }
@@ -1681,7 +1681,7 @@ function PushToPOSButton({ nameCandidates = [] }) {
       setTimeout(() => setJustPushed(false), 3000);
     } catch (e) {
       console.warn('[handlePush] failed:', e?.message || e);
-      stop(`Push did not finish (${e?.message || 'unexpected error'}). Check the tills before pushing again.`);
+      stop(`Push did not finish (${e?.message || 'unexpected error'}). Check the POS before pushing again.`);
     } finally {
       setPushing(false);
     }

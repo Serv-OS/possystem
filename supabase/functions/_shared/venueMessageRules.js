@@ -97,7 +97,7 @@ export function sendResultLine({ sent = 0, written = null } = {}) {
   const n = Number(sent) || 0;
   const w = written == null ? n : Math.max(0, Math.min(n, Number(written) || 0));
   const venues = (k) => (k === 1 ? '1 venue' : `${k} venues`);
-  const live = 'It is on their tills and Back Office now.';
+  const live = 'It is on their POS and Back Office now.';
   if (w === 0) return `Already sent: ${n === 1 ? 'that venue has' : `all ${venues(n)} have`} this message. Nothing was sent twice.`;
   if (w < n) return `Sent to ${venues(w)}. The other ${n - w} already had it. ${live}`;
   return `Sent to ${venues(n)}. ${live}`;

@@ -206,7 +206,7 @@ export default function CustomerDisplaySurface() {
         <ServOSIcon size={72} />
         <div style={{ marginTop: 20, fontSize: 22, fontWeight: 700 }}>Customer display</div>
         <div style={{ marginTop: 10, fontSize: 15, color: C.dim, maxWidth: 520, lineHeight: 1.5 }}>
-          Pair this device, or open with <code style={{ color: brand }}>?till=&lt;till id&gt;</code> to mirror a specific till.
+          Pair this device, or open with <code style={{ color: brand }}>?till=&lt;till id&gt;</code> to mirror a specific POS.
         </div>
       </div>
     );
@@ -408,7 +408,7 @@ function LoyaltyResultPanel({ result, brand, venueName, C, onRedeem }) {
       <Centered>
         <div style={{ fontSize: 64 }}><Icon name="checkCircle" size={58} style={{ margin: '0 auto' }} /></div>
         <div style={{ fontSize: 26, fontWeight: 800, marginTop: 8 }}>{result.rewardSelected}</div>
-        <div style={{ fontSize: 16, color: C.dim, marginTop: 10 }}>Added — applied at the till</div>
+        <div style={{ fontSize: 16, color: C.dim, marginTop: 10 }}>Added, applied at the POS</div>
       </Centered>
     );
   }

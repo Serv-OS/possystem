@@ -853,7 +853,7 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
     for (const k of ORDER_TYPE_TAX_KEYS) if (has(pto, k)) out[k] = pto[k];
     return out;
   };
-  // 18 Oct follow up: a size with NO VAT rate of its own is charged its product's rate on the till
+  // 18 Oct follow up: a size with NO VAT rate of its own is charged its product's rate on the POS
   // and the kiosk only while it has no VAT keys of its own (store addItem, kioskLineTaxRefs). Giving
   // it its product's order type keys would move its eat in VAT to the site's standard rate, so it is
   // blocked in words instead (no live size has no rate today; the product sheet refuses a new one).
@@ -1368,7 +1368,7 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
       continue;
     }
     // Brought back (archived false, directly or by Undo): back on the venue menu, with its link,
-    // so its products show on the tills again (design 1.9: removal is reversible).
+    // so its products show on the POS again (design 1.9: removal is reversible).
     // Already on the venue menu by its menu id (18 Oct follow up): nothing to bring back. A link
     // there would only be a second record of the same thing (menuMembership reads either).
     if (!placed.has(cid) && t.fields.has('archived') && !c.archived && vrow.menu_id !== venueMenuId) {
@@ -1686,7 +1686,7 @@ export function countsWords(counts) {
 
 // Plain words for the columns publish writes (17 Oct verification: never a raw column name, id,
 // web address or true/false in the preview a manager checks before publishing).
-const TEXT_WORDS = { name: 'name', menu_name: 'name on the till', receipt_name: 'receipt name', kitchen_name: 'kitchen ticket name', description: 'description', item_code: 'item code' };
+const TEXT_WORDS = { name: 'name', menu_name: 'name on the POS', receipt_name: 'receipt name', kitchen_name: 'kitchen ticket name', description: 'description', item_code: 'item code' };
 const TYPE_WORDS = { simple: 'a simple product', modifiable: 'a product with options', variants: 'a product with variants', subitem: 'a sub item', combo: 'a Combo' };
 const PRICE_LABEL = { dineIn: 'eat in', takeaway: 'takeaway', collection: 'collection', delivery: 'delivery', driveThru: 'drive thru' };
 const quoteText = (v) => {
@@ -1748,7 +1748,7 @@ export function lineWords(line, names = {}) {
   if (line.column === 'tax_profile_id' && line.profileOff) return `${who}: follows this site's own tax again`;
   if (line.column === 'tax_profile_id') {
     return line.after == null
-      ? `${who}: the till now charges the VAT set here. Until now an old tax profile hid it.`
+      ? `${who}: the POS now charges the VAT set here. Until now an old tax profile hid it.`
       : `${who}: its old tax profile is put back`;
   }
   if (line.column === 'archived') return `${who}: ${line.after ? 'turned off' : 'turned on'}`;

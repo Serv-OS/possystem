@@ -569,9 +569,9 @@ export default function LocationSettings() {
           and name still forced"): the same setting now covers every till order type, dine in included
           (lib/customerDetailsRule.js). The key stays takeaway_customer_details for compatibility. */}
       <div style={S.card}>
-        <div style={{ ...S.h2, display:'flex', alignItems:'center', gap:6 }}><Icon name="user" size={15} />Customer details on the till</div>
+        <div style={{ ...S.h2, display:'flex', alignItems:'center', gap:6 }}><Icon name="user" size={15} />Customer details on the POS</div>
         <div style={S.desc}>
-          What the till asks for when a customer goes on an order, for every order type: dine in, takeaway, collection and drive thru. Quick service: take just a name, or skip details completely.
+          What the POS asks for when a customer goes on an order, for every order type: dine in, takeaway, collection and drive thru. Quick service: take just a name, or skip details completely.
         </div>
         <div style={{ display:'flex', flexDirection:'column', gap:8 }}>
           {[
@@ -603,7 +603,7 @@ export default function LocationSettings() {
           })}
         </div>
         <div style={{ fontSize:11, color:'var(--t4)', marginTop:10 }}>
-          Applies to till orders only. Drive thru is always name only and delivery always needs full details. Online, QR and kiosk ordering are unaffected. Tills pick this up on the next Push to POS or reload.
+          Applies to POS orders only. Drive thru is always name only and delivery always needs full details. Online, QR and kiosk ordering are unaffected. Every POS picks this up on the next Push to POS or reload.
         </div>
       </div>
 

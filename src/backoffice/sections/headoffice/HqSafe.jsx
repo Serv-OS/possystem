@@ -121,7 +121,7 @@ export default function HqSafe({ hq }) {
     run('cancelled the deposit', () => setDepositStatus(d, 'cancelled', hq.orgId, hq.userName));
   };
 
-  const sub = 'The till fills this. Tick what went in, count the safe, make up the bag for the bank.';
+  const sub = 'The POS fills this. Tick what went in, count the safe, make up the bag for the bank.';
   if (state.absent) {
     return (
       <div style={page}>
@@ -153,7 +153,7 @@ export default function HqSafe({ hq }) {
           note={summary.lastCountDate ? `Variance on ${dateText(summary.lastCountDate, currency)}` : 'Not counted yet'} icon="checkSquare" />
       </div>
 
-      <SectionHead title="Waiting to go in the safe" sub="Cash ups, floats and drops the till has recorded that the ledger has not seen."
+      <SectionHead title="Waiting to go in the safe" sub="Cash ups, floats and drops the POS has recorded that the ledger has not seen."
         right={waiting.length ? <button type="button" style={{ ...accBtn, ...disabled(busy || !picked.length) }} disabled={busy || !picked.length} onClick={putInSafe}>{busy ? 'Posting' : `Put in safe (${signedMoney(waitingTotal(picked), currency)})`}</button> : null} />
       {!waiting.length && !loading && <EmptyCard title="Nothing waiting" body="Every cash up and drop is in the safe." />}
       {!!waiting.length && !movements.length && unticked.size > 0 && <AmberLine>First use: only the last two days are ticked. Tick older rows if that cash really is in the safe, or count the safe first and let the count set the balance.</AmberLine>}

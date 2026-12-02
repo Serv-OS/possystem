@@ -547,7 +547,7 @@ function Editor({ board, setBoard, cats, catsErr = '', itemsByCat, addOnsByCat =
                 <div>
                   <Toggle on={followMenus} label="Follow timed menus" set={v => setLayout({ followMenus: v })} />
                   <div style={{ fontSize: 11.5, color: 'var(--t4)', marginTop: 6, lineHeight: 1.5, maxWidth: 560 }}>
-                    Show only the categories on the menu that is on right now. Uses the same schedules as the till, kiosk and online ordering. Prices follow that menu too.
+                    Show only the categories on the menu that is on right now. Uses the same schedules as the POS, kiosk and online ordering. Prices follow that menu too.
                   </div>
                   {followStatus && (
                     <div style={{ fontSize: 11.5, color: activeMenu && menusOk ? 'var(--grn)' : 'var(--t3)', marginTop: 4, lineHeight: 1.5 }}>{followStatus}</div>

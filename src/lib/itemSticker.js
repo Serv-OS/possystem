@@ -11,7 +11,7 @@
  */
 
 export const CHANNEL_WORDS = {
-  till: 'Till', table: 'Table', bar: 'Bar tab', kiosk: 'Kiosk', online: 'Online ordering', qr: 'QR ordering',
+  till: 'POS', table: 'Table', bar: 'Bar tab', kiosk: 'Kiosk', online: 'Online ordering', qr: 'QR ordering',
   hubrise: 'Delivery app', catering: 'Catering', ezcater: 'ezCater',
 };
 export const ORDER_TYPE_WORDS = { 'dine-in': 'Eat in', takeaway: 'Take away', collection: 'Collection', delivery: 'Delivery', 'drive-thru': 'Drive thru' };

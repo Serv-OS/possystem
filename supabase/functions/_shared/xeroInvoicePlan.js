@@ -595,7 +595,7 @@ export function planXeroInvoiceDay(grouped, { mapping = {}, detail = {}, site = 
       const taxType = res.taxType;
       if (!taxType) blockedRates.set(b.key, { key: b.key, name: b.name || b.key, pct: b.pct ?? null });
       const noVat = res.source === 'no_vat';
-      if (noVat && tillTax) warnings.push({ code: 'vat_not_registered', message: `The till booked ${taxWord} at ${b.name || r}, but this venue is set as not VAT registered, so the invoice carries none.` });
+      if (noVat && tillTax) warnings.push({ code: 'vat_not_registered', message: `The POS booked ${taxWord} at ${b.name || r}, but this venue is set as not VAT registered, so the invoice carries none.` });
       const pct = rateOf(taxType, rev) ?? b.pct ?? 0;
       const gift = g.gift || 0;
       const base = S + C - gift;
@@ -633,7 +633,7 @@ export function planXeroInvoiceDay(grouped, { mapping = {}, detail = {}, site = 
         push('discount', d, `${DISCOUNT_GROUP_NAMES[d] || d} ${label}`.trim(), discountAccount(d), -amt, -DT[d]);
       });
       if (!noVat && exclusive && far(invoiceVat, xeroCalc)) large.push(`${b.name || r}: ServOS ${major(invoiceVat).toFixed(2)}, Xero would work out ${major(xeroCalc).toFixed(2)}`);
-      if (gift && b.pct > 0) warnings.push({ code: 'gift_card_vat_charged', message: `Gift cards were sold at ${b.name || r}, so the till charged VAT on them. They post with No VAT; give gift card items a No VAT rate in ServOS.` });
+      if (gift && b.pct > 0) warnings.push({ code: 'gift_card_vat_charged', message: `Gift cards were sold at ${b.name || r}, so the POS charged VAT on them. They post with No VAT; give gift card items a No VAT rate in ServOS.` });
       vatTie.push({ key: r, label: b.name || r, pct: b.pct ?? null, taxType, tillVat: tillTax, invoiceVat, xeroCalc });
     }
     return lines;
@@ -926,7 +926,7 @@ export function cardFeesMissingWords(unknown) {
   const one = all === 1;
   const some = (n, alone, single, many) => (!n ? '' : one ? `${alone} ` : n === 1 ? `1 of them ${single} ` : `${n} of them ${many} `);
   return `No card fee was found for ${parts.join(' and ') || 'some card payments'}. `
-    + some(of('no_reference'), 'It has no card processor reference on the till record.', 'has no card processor reference on the till record.', 'have no card processor reference on the till record.')
+    + some(of('no_reference'), 'It has no card processor reference on the POS record.', 'has no card processor reference on the POS record.', 'have no card processor reference on the POS record.')
     + some(of('other_processor'), 'It was taken by another card processor, so ServOS holds no fee for it.', 'was taken by another card processor, so ServOS holds no fee for it.', 'were taken by another card processor, so ServOS holds no fee for them.')
     + `The Card fees line leaves ${one ? 'it' : 'them'} out, so the card clearing account will be out by ${one ? 'its fee' : 'their fees'}. Check ${one ? 'it' : 'them'} under Card payments and put the difference right in Xero.`;
 }

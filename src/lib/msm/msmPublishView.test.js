@@ -54,7 +54,7 @@ test('a version in words: scheduled, running, done, partly done with the reason,
   assert.match(wf.detail, /Station will fail unless it is fixed: Station has no 20% VAT rate\./);
   const r = versionSummary({ status: 'running', sites: [{ location_id: 'a', status: 'done' }, { location_id: 'b', status: 'running', due_at: new Date(T).toISOString() }] }, names, T);
   assert.equal(r.detail, 'Done at 1 of 2 sites so far');
-  assert.equal(versionSummary({ status: 'done', sites: [{ location_id: 'a', status: 'done' }, { location_id: 'b', status: 'nothing' }] }, names, T).detail, 'On the tills at all 2 sites');
+  assert.equal(versionSummary({ status: 'done', sites: [{ location_id: 'a', status: 'done' }, { location_id: 'b', status: 'nothing' }] }, names, T).detail, 'On the POS at all 2 sites');
   const p = versionSummary({ status: 'partly_done', sites: [{ location_id: 'a', status: 'done' }, { location_id: 'b', status: 'failed', error: 'no 20% VAT rate' }] }, names, T);
   assert.deepEqual([p.head, p.detail, p.tone], ['Done at 1 of 2', 'Riverside failed: no 20% VAT rate.', 'warn']);
   const late = versionSummary({ status: 'running', sites: [{ location_id: 'c', status: 'scheduled', due_at: new Date(T - 20 * 60000).toISOString() }] }, names, T);

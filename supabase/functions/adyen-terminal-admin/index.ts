@@ -3042,7 +3042,7 @@ Deno.serve(async (req) => {
             .eq('location_id', opsLocationId).not('adyen_terminal_id', 'is', null).neq('status', 'retired'),
         ]);
         if (pd.error) return { readers: [], error: `The reader list could not be read: ${pd.error.message}` };
-        if (td.error) return { readers: [], error: `The till links could not be read: ${td.error.message}` };
+        if (td.error) return { readers: [], error: `The POS links could not be read: ${td.error.message}` };
         const byPoiid = new Map<string, GoliveReader>();
         const out: GoliveReader[] = [];
         for (const r of (pd.data || []) as Dict[]) {

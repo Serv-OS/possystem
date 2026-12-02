@@ -142,7 +142,7 @@ function KioskSurfaceInner() {
         setError(claimRefusalMessage(res, rpcErr));
         return;
       } else if (res.type !== 'kiosk') {
-        setError('That code is for a till, not a kiosk. Use the code from Back Office, Channels, Kiosks.');
+        setError('That code is for a POS, not a kiosk. Use the code from Back Office, Channels, Kiosks.');
         return;
       } else {
         if (res.device_secret) localStorage.setItem(KIOSK_SECRET_KEY, res.device_secret);

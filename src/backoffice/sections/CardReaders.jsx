@@ -51,7 +51,7 @@ export default function CardReaders() {
     <div style={S.page}>
       <h1 style={S.h1}>Card readers</h1>
       <div style={S.sub}>
-        Card readers for this venue. Add a reader by its serial number and it takes payments from the till.
+        Card readers for this venue. Add a reader by its serial number and it takes payments from the POS.
       </div>
 
       {/* Two sibling panels, one per kind of hardware, both self-gating.

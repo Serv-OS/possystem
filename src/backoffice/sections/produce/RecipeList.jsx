@@ -197,7 +197,7 @@ export default function RecipeList({ orgCtx, onOpen }) {
       {tab === 'missing' ? <RecipeMissing orgCtx={orgCtx} onOpen={onOpen} /> : (
         <>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', margin: '0 0 12px' }}>
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search recipes and till products" aria-label="Search recipes and till products"
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search recipes and POS products" aria-label="Search recipes and POS products"
               style={{ ...ui.input, width: 260, maxWidth: '100%' }} />
             <select value={filt.kind} onChange={(e) => setF('kind', e.target.value)} aria-label="Kind" style={pickStyle}>
               <option value="">Kind: any</option>

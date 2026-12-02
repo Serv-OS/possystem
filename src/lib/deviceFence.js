@@ -89,7 +89,7 @@ export function claimRefusalMessage(data, error) {
   const reason = data && data.reason;
   if (reason === 'not_found') return 'Pairing code not found. Check the code in Back Office.';
   if (reason === 'expired') return 'This pairing code has expired. Issue a new one in Back Office.';
-  if (reason === 'already_paired') return 'This device is already paired to another till. Issue a new code in Back Office to move it.';
+  if (reason === 'already_paired') return 'This device is already paired to another POS. Issue a new code in Back Office to move it.';
   if (reason === 'locked') return 'Pairing is paused for a moment. Try again shortly.';   // the server stopped locking on 23 Sep 2026; kept for an old database
   // A request that never completed is the network, not the code. Apple's reviewer saw the
   // raw "TypeError: Load failed" (22 Sep 2026) and read it as a broken app.
@@ -211,7 +211,7 @@ export async function issuePairingCodeWithFallback({ rpc, deviceId, force = fals
   const d = r.data || {};
   if (d.ok === false && d.reason === 'paired' && !force) {
     const yes = confirmPaired ? await confirmPaired(d.message) : false;
-    if (!yes) return { ok: false, reason: 'cancelled', message: 'No new code issued. The till stays paired.' };
+    if (!yes) return { ok: false, reason: 'cancelled', message: 'No new code issued. The POS stays paired.' };
     r = await ask(true);
     if (r.error) return { ok: false, reason: 'error', message: r.error.message || 'Could not issue a code.' };
     return r.data && r.data.ok ? { ok: true, code: r.data.code, expires_at: r.data.expires_at || null } : { ok: false, reason: (r.data && r.data.reason) || 'error', message: (r.data && r.data.message) || 'Could not issue a code.' };
@@ -222,11 +222,11 @@ export async function issuePairingCodeWithFallback({ rpc, deviceId, force = fals
 
 /** The banner words (contract A7). Plain, calm, and says the open work is safe. */
 export function linkBannerText({ kind, venueName } = {}) {
-  const what = kind === 'kiosk' ? 'This kiosk' : 'This till';
+  const what = kind === 'kiosk' ? 'This kiosk' : 'This POS';
   const where = venueName ? ` to ${venueName}` : ' to its venue';
   return {
     title: `${what} is not linked${where}.`,
-    body: 'Your open orders are safe on this till. Ask a manager to pair it again. Bar tabs hidden on this till come back once it is paired, and work taken meanwhile is sent then.',
+    body: 'Your open orders are safe on this POS. Ask a manager to pair it again. Bar tabs hidden on this POS come back once it is paired, and work taken meanwhile is sent then.',
   };
 }
 
@@ -396,7 +396,7 @@ export async function runDeviceLink({ rpc, device, readLegacyCode, saveSecret, s
   }
 
   const reason = (secretRefusal && secretRefusal.reason) || 'not_bound';
-  return { outcome: 'lost', reason, message: (secretRefusal && secretRefusal.message) || 'This till is not paired.' };
+  return { outcome: 'lost', reason, message: (secretRefusal && secretRefusal.message) || 'This POS is not paired.' };
 }
 
 /**
@@ -493,8 +493,8 @@ export function cardLinkRefusalMessage({ kind, venueName, reason } = {}) {
     return 'This kiosk cannot take card payments right now. Please ask a member of staff. Nothing has been charged.';
   }
   if (reason === 'unknown') {
-    return 'Could not check that this till is linked, so the card payment was not started. Check the connection and try again, take cash, or use another till. Nothing has been charged.';
+    return 'Could not check that this POS is linked, so the card payment was not started. Check the connection and try again, take cash, or use another POS. Nothing has been charged.';
   }
   const where = venueName ? ` to ${venueName}` : ' to its venue';
-  return `This till is not linked${where}, so it cannot take card payments. Nothing has been charged. Take cash or use another till, and ask a manager to pair it again.`;
+  return `This POS is not linked${where}, so it cannot take card payments. Nothing has been charged. Take cash or use another POS, and ask a manager to pair it again.`;
 }

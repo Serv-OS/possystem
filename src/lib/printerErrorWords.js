@@ -82,8 +82,8 @@ const SELF_TEST = 'Print the printer self test page to confirm its IP. Hold FEED
 
 function sameNetworkStep(device) {
   if (device === 'ipad') return 'Check the iPad is on the same network as the printer.';
-  if (device === 'android') return 'Check the till is on the same network as the printer.';
-  return 'Check the till or iPad is on the same network as the printer.';
+  if (device === 'android') return 'Check the POS is on the same network as the printer.';
+  return 'Check the POS or iPad is on the same network as the printer.';
 }
 
 function localNetworkStep(device) {
@@ -135,7 +135,7 @@ export function printerErrorGuidance(rawText, { ip, port, device, env } = {}) {
     case 'nonetwork':
       return {
         kind, raw,
-        title: who === 'ipad' ? 'The iPad has no network connection.' : who === 'android' ? 'The till has no network connection.' : 'The till or iPad has no network connection.',
+        title: who === 'ipad' ? 'The iPad has no network connection.' : who === 'android' ? 'The POS has no network connection.' : 'The POS or iPad has no network connection.',
         steps: keep([
           'Turn Wi-Fi on and join the same network as the printer.',
           who === 'android' ? null : (who === 'ipad'
@@ -147,12 +147,12 @@ export function printerErrorGuidance(rawText, { ip, port, device, env } = {}) {
     case 'permission':
       return {
         kind, raw,
-        title: who === 'ipad' ? 'The iPad is not allowed to reach the printer.' : who === 'android' ? 'The till is not allowed to reach the printer.' : 'The till or iPad is not allowed to reach the printer.',
+        title: who === 'ipad' ? 'The iPad is not allowed to reach the printer.' : who === 'android' ? 'The POS is not allowed to reach the printer.' : 'The POS or iPad is not allowed to reach the printer.',
         steps: keep([
           who === 'android' ? null : (who === 'ipad'
             ? 'Open iPad Settings, ServOS POS, and turn Local Network on.'
             : 'On an iPad, open Settings, ServOS POS, and turn Local Network on.'),
-          who === 'ipad' ? null : 'On an Android till, turn off any VPN or firewall app.',
+          who === 'ipad' ? null : 'On an Android POS, turn off any VPN or firewall app.',
           'Then try again.',
         ]),
       };

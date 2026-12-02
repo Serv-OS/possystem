@@ -171,11 +171,11 @@ export default function AdminVenueMessages() {
 
   const withdraw = async (g) => {
     setErr(''); setNote('');
-    if (!window.confirm('Withdraw this message? The pop up disappears from every till and Back Office at once.')) return;
+    if (!window.confirm('Withdraw this message? The pop up disappears from every POS and Back Office at once.')) return;
     setBusy(`withdraw:${g.broadcastId}`);
     try {
       await callVenueMessages('withdraw', { broadcast_id: g.broadcastId });
-      setNote('Withdrawn. It is gone from every till and Back Office.');
+      setNote('Withdrawn. It is gone from every POS and Back Office.');
       await load({ quiet: true });
     } catch (e) { setErr(e.message); }
     finally { setBusy(''); }
@@ -185,7 +185,7 @@ export default function AdminVenueMessages() {
     <div data-testid="admin-venue-messages">
       <div style={S.h1}>Messages to venues</div>
       <div style={S.sub}>
-        Send a message that pops up on the tills and in Back Office of the venues you tick. It stays until someone
+        Send a message that pops up on the POS and in Back Office of the venues you tick. It stays until someone
         there taps Got it, and you see who did and when. It never shows over a payment, or on a kiosk, kitchen screen
         or customer screen.
       </div>
@@ -322,7 +322,7 @@ export default function AdminVenueMessages() {
                       </span>
                       <span style={{ color: v.status === 'waiting' ? 'var(--red)' : 'var(--t2)' }}>
                         {venueStatusLine(v)}
-                        {v.status !== 'waiting' && v.confirmedAt ? ` (venue time${v.confirmedVia === 'till' ? `, on ${v.confirmedDevice || 'a till'}` : v.confirmedVia === 'backoffice' ? ', in Back Office' : ''})` : ''}
+                        {v.status !== 'waiting' && v.confirmedAt ? ` (venue time${v.confirmedVia === 'till' ? `, on ${v.confirmedDevice || 'a POS'}` : v.confirmedVia === 'backoffice' ? ', in Back Office' : ''})` : ''}
                       </span>
                     </div>
                   ))}

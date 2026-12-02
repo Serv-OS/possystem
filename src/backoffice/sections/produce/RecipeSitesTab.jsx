@@ -120,7 +120,7 @@ export default function RecipeSitesTab({ detail, editable = false, reload, focus
   const linkProduct = (m, menuItemId) => {
     if (!menuItemId || menuItemId === m.menuItemId) return;
     const name = (menus[m.siteId]?.rows || []).find((x) => x.id === menuItemId)?.name || 'that product';
-    run(m, [{ location_id: m.siteId, menu_item_id: menuItemId }], `Till product at ${m.name}: ${name}. Sales of it there take stock off through ${recipe.name}.`, `${m.siteId}|product`);
+    run(m, [{ location_id: m.siteId, menu_item_id: menuItemId }], `POS product at ${m.name}: ${name}. Sales of it there take stock off through ${recipe.name}.`, `${m.siteId}|product`);
   };
   const setHow = async (m, how) => {
     if (!how || how === m.how) return;
@@ -155,7 +155,7 @@ export default function RecipeSitesTab({ detail, editable = false, reload, focus
           <tr>
             <Th>On</Th>
             <Th>Site</Th>
-            <Th>Till product</Th>
+            <Th>POS product</Th>
             <Th right hint="From the menu at that site. Change it in Menu Manager.">Sale price here</Th>
             <Th right hint="Costed now, from what this site pays its suppliers.">Cost here</Th>
             <Th right>GP here</Th>
@@ -204,7 +204,7 @@ export default function RecipeSitesTab({ detail, editable = false, reload, focus
                     {m.needsCheck && <div style={{ marginTop: 4 }}><Pill tone="warn">Check again</Pill></div>}
                   </td>
                   <td style={tdStyle}>
-                    <select aria-label={`Till product at ${m.name}`} value={m.menuItemId || ''} disabled={!editable || !!busy}
+                    <select aria-label={`POS product at ${m.name}`} value={m.menuItemId || ''} disabled={!editable || !!busy}
                       onFocus={() => loadMenu(m.siteId)} onMouseDown={() => loadMenu(m.siteId)}
                       onChange={(e) => linkProduct(m, e.target.value)} style={{ ...selectStyle, opacity: editable ? 1 : 0.55 }}>
                       {!m.menuItemId && <option value="">Not linked yet</option>}

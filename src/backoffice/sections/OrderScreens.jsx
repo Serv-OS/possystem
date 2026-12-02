@@ -303,18 +303,18 @@ function KeepPaidBox({ locId }) {
   };
 
   return (
-    <Box title="Paid till orders" help={[
-      'Turn this on when customers pay at the till and then wait for their order.',
+    <Box title="Paid POS orders" help={[
+      'Turn this on when customers pay at the POS and then wait for their order.',
       'Staff must tap Ready and then Collected in Orders Hub, so the order screen stays right.',
       'Until staff tap Collected, the order stays open and adds to the wait time online and kiosk customers see.',
       'Customers who gave a phone number or email may get messages when their order is confirmed and when it is ready.',
-      'Tills pick up this change the next time they start.',
+      'Each POS picks up this change the next time it starts.',
     ]}>
       <Check
         checked={value === true}
         disabled={value === null || busy}
         onChange={change}
-        label="Keep paid till orders in Orders Hub until they are collected"
+        label="Keep paid POS orders in Orders Hub until they are collected"
       />
       {msg.text && <div style={{ ...S.help, marginTop: 8, color: msg.ok ? 'var(--grn)' : 'var(--red)' }} role="status">{msg.text}</div>}
     </Box>
@@ -360,7 +360,7 @@ function KitchenBumpBox({ locId }) {
       'Customers who gave a phone number or email get their ready message as usual, and the order screen moves it to Ready.',
       'With the second switch on as well, a paid order is then marked collected too, so it leaves the queue. An order that still needs payment stays at Ready.',
       'Kitchen screens pick up a change within a minute.',
-      'Tills and kitchen screens must be on the latest version. Restart them after turning this on, or orders sent from an older till will not mark ready by themselves.',
+      'POS and kitchen screens must be on the latest version. Restart them after turning this on, or orders sent from an older POS will not mark ready by themselves.',
     ]}>
       <Check
         checked={value?.ready === true}
@@ -568,7 +568,7 @@ function Editor({ initial, locId, onSaved, onClose }) {
           </Box>
 
           {/* 5. Timing and sound */}
-          <Box title="Timing and sound" help={['Orders show as Ready when staff tap Ready in Orders Hub or on the handheld till.']}>
+          <Box title="Timing and sound" help={['Orders show as Ready when staff tap Ready in Orders Hub or on the handheld POS.']}>
             <Field label="Keep collected orders on screen for this many minutes" help="0 means the order leaves the screen the moment staff tap Collected.">
               <input type="number" min={0} max={30} step={1} style={{ ...S.inp, width: 120 }}
                 value={settings.lingerMinutes ?? ''} onChange={e => setSettings({ lingerMinutes: e.target.value })} />

@@ -20,7 +20,7 @@
 // ── Constants ────────────────────────────────────────────────────────────────
 
 export const CHANNELS = [
-  { key: 'till', label: 'Till', group: 'venue' },
+  { key: 'till', label: 'POS', group: 'venue' },
   { key: 'kiosk', label: 'Kiosk', group: 'venue' },
   { key: 'online', label: 'Online', group: 'venue' },
   { key: 'qr', label: 'Table QR', group: 'venue' },
@@ -112,7 +112,7 @@ const HOUR = 3600000;
 
 const COURIER_LABELS = { stuart: 'Stuart', uber_api: 'Uber Direct', hubrise_bridge: 'Courier' };
 const CHANNEL_SCREEN_LABELS = {
-  till: 'Till', kiosk: 'Kiosk', online: 'Online', qr: 'Table QR', catering: 'Catering',
+  till: 'POS', kiosk: 'Kiosk', online: 'Online', qr: 'Table QR', catering: 'Catering',
   deliveroo: 'Deliveroo', ubereats: 'Uber Eats', justeat: 'Just Eat', ezcater: 'ezCater',
 };
 

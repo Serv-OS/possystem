@@ -39,7 +39,7 @@ export const MOVE_NON_BLOCKING = ['departed', 'cancelled', 'no_show'];
 
 // Statuses that cannot be edited, each with the words the sheet shows.
 export const EDIT_REFUSALS = {
-  dining: 'This party is seated. Change the table on the till, where the tab is.',
+  dining: 'This party is seated. Change the table on the POS, where the tab is.',
   departed: 'This party has left. A finished booking cannot be changed.',
   cancelled: 'This booking was cancelled. Make a new booking instead.',
   no_show: 'This booking was marked as a no show. Undo the no show first if that was a mistake.',

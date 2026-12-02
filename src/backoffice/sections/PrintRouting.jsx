@@ -257,7 +257,7 @@ function OrderTypeRouter({ centreId, centreName, routing, setRouting, centres, c
       {!takesAll && gaps.length === 0 && (
         <p style={OT.help}>If no center takes an order type, the order still goes to every center that matches the category.</p>
       )}
-      <p style={OT.help}>Tills use this after you press <strong>Push to POS</strong>. Kiosk and online orders use it straight away.</p>
+      <p style={OT.help}>POS use this after you press <strong>Push to POS</strong>. Kiosk and online orders use it straight away.</p>
     </div>
   );
 }
@@ -787,7 +787,7 @@ export default function PrintRouting() {
                 </select>
                 <div style={{ fontSize:11, color: venuePrinterId ? 'var(--t3)' : 'var(--red)', marginTop:6, lineHeight:1.5 }}>
                   {venuePrinterId
-                    ? 'Used for online, delivery and HubRise receipts. Till and handheld receipts use the printer set on each device.'
+                    ? 'Used for online, delivery and HubRise receipts. POS and handheld receipts use the printer set on each device.'
                     : 'Online, delivery and HubRise receipts have nowhere to print. Pick a printer above.'}
                 </div>
               </>
