@@ -14,7 +14,8 @@ import { useStore } from '../store';
 import { Icon } from './ServOSIcons';
 import { parseAamva, looksLikeAamva, idVerdict } from '../lib/aamva';
 import { checkRow, withoutNewColumns } from '../lib/ageIdGate';
-import { legalDrinkingAge } from '../lib/foodLaw';
+import { legalDrinkingAge, isUsVenue } from '../lib/foodLaw';
+import { partsToYmd } from '../lib/aamva';
 import { venueToday } from '../lib/venueDates';
 
 async function saveCheck(row) {
@@ -125,8 +126,9 @@ export default function AgeIdScanModal({ open, itemName, opsLocationId, onPass, 
                 <input aria-label="First name" placeholder="First name" style={inputStyle} value={typed.firstName} onChange={(e) => setTyped({ ...typed, firstName: e.target.value })} autoFocus />
                 <input aria-label="Last name" placeholder="Last name" style={inputStyle} value={typed.lastName} onChange={(e) => setTyped({ ...typed, lastName: e.target.value })} />
               </div>
-              <label style={{ fontSize: 12, color: 'var(--t3)' }}>Date of birth<input type="date" aria-label="Date of birth" style={inputStyle} value={typed.dob} onChange={(e) => setTyped({ ...typed, dob: e.target.value })} /></label>
-              <label style={{ fontSize: 12, color: 'var(--t3)' }}>Expiry date<input type="date" aria-label="Expiry date" style={inputStyle} value={typed.expiry} onChange={(e) => setTyped({ ...typed, expiry: e.target.value })} /></label>
+              {/* 5.12.199 (Peter): a calendar went back one month a tap, so a date of birth is typed. */}
+              <DateBoxes label="Date of birth" value={typed.dob} onChange={(v) => setTyped({ ...typed, dob: v })} inputStyle={inputStyle} />
+              <DateBoxes label="Expiry date" value={typed.expiry} onChange={(v) => setTyped({ ...typed, expiry: v })} inputStyle={inputStyle} />
               <input aria-label="ID number" placeholder="ID number (only the last 4 are kept)" style={{ ...inputStyle, textTransform: 'uppercase' }} value={typed.licence} onChange={(e) => setTyped({ ...typed, licence: e.target.value })} />
               {error && <div style={{ color: 'var(--red)', fontSize: 13, fontWeight: 600 }}>{error}</div>}
               <div style={{ display: 'flex', gap: 10 }}>
@@ -154,6 +156,40 @@ export default function AgeIdScanModal({ open, itemName, opsLocationId, onPass, 
             </>
           )}
         </div>
+      </div>
+    </div>
+  );
+}
+
+// 5.12.199: a date typed in three boxes, month / day / year at a US venue and day / month / year
+// elsewhere. Each box moves on by itself when full. `value` and onChange use 'YYYY-MM-DD' ('' while
+// it is not a whole real date).
+function DateBoxes({ label, value, onChange, inputStyle }) {
+  const us = isUsVenue();
+  const [parts, setParts] = useState(() => {
+    const [y = '', m = '', d = ''] = String(value || '').split('-');
+    return { d, m, y };
+  });
+  const refs = { d: useRef(null), m: useRef(null), y: useRef(null) };
+  const order = us ? ['m', 'd', 'y'] : ['d', 'm', 'y'];
+  const size = { d: 2, m: 2, y: 4 };
+  const hint = { d: 'DD', m: 'MM', y: 'YYYY' };
+  const set = (k, raw) => {
+    const v = String(raw).replace(/\D/g, '').slice(0, size[k]);
+    const next = { ...parts, [k]: v };
+    setParts(next);
+    onChange(partsToYmd(next.y, next.m, next.d) || '');
+    if (v.length === size[k]) { const i = order.indexOf(k); if (i < order.length - 1) refs[order[i + 1]].current?.focus(); }
+  };
+  return (
+    <div style={{ fontSize: 12, color: 'var(--t3)' }}>
+      {label}
+      <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+        {order.map((k) => (
+          <input key={k} ref={refs[k]} aria-label={`${label} ${hint[k]}`} inputMode="numeric" placeholder={hint[k]}
+            value={parts[k]} onChange={(e) => set(k, e.target.value)}
+            style={{ ...inputStyle, width: k === 'y' ? 110 : 72, textAlign: 'center', fontSize: 18, fontWeight: 700 }} />
+        ))}
       </div>
     </div>
   );
