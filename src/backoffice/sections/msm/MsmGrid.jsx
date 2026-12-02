@@ -47,7 +47,7 @@ import { activeTaxText as tt } from '../../../lib/taxWords';
 const NAME_W = 300;
 const NAME_MIN = 170;
 const DEF_W = 116;
-const SITE_W = 132;      // the widest a site column gets
+const SITE_W = 190;      // the widest a site column gets (5.12.193: grows to fill a wide screen)
 const SITE_MIN = 112;    // 5.12.192: columns shrink to this so every site fits across the page
 const HEAD_H = 46;
 

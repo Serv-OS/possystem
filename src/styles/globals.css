@@ -582,6 +582,11 @@ button { font-family: inherit; }
   max-width: none !important;
   padding: 0 !important;
 }
+/* 5.12.193: wide tools that keep the page padding (the Multi site menu grid): no width cap,
+   so every site column fits on a wide screen (Peter, 2 Dec 2026: "make this fill the page"). */
+.bo-page-shell > .bo-wide {
+  max-width: none !important;
+}
 
 /* ============================================================
    SERVOS — "liquid glass" visual system (v5.5.350)
