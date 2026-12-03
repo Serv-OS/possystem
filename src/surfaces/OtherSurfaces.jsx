@@ -98,7 +98,7 @@ export function PaymentScreen({ subtotal, service, total, items, taxBreakdown, o
             <div style={{ marginBottom:18 }}>
               <div style={{ fontSize:11, color:'var(--t3)', marginBottom:6 }}>Custom amount</div>
               <div style={{ display:'flex', alignItems:'center', gap:8 }}>
-                <span style={{ color:'var(--t3)', fontSize:18 }}>£</span>
+                <span style={{ color:'var(--t3)', fontSize:18 }}>{currencySymbol()}</span>
                 <input className="input" type="number" placeholder="0.00" value={customTip}
                   onChange={e => { setCustomTip(e.target.value); setTipPct(null); }}/>
               </div>
@@ -163,7 +163,7 @@ export function PaymentScreen({ subtotal, service, total, items, taxBreakdown, o
           <>
             <div style={{ fontSize:16, fontWeight:600, marginBottom:20 }}>Cash · {money(grand)} due</div>
             <div style={{ display:'flex', alignItems:'center', gap:10, marginBottom:12 }}>
-              <span style={{ fontSize:22, color:'var(--t3)' }}>£</span>
+              <span style={{ fontSize:22, color:'var(--t3)' }}>{currencySymbol()}</span>
               <input className="input" type="number" placeholder="0.00" value={cash}
                 onChange={e=>setCash(e.target.value)} style={{ fontSize:20, fontWeight:600, height:52 }}/>
             </div>

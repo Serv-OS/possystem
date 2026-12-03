@@ -66,7 +66,7 @@ import { needsOrderDetails, orderFlag, orderCovers, flagTableLabel, defaultOrder
 import { newCheckTarget } from '../lib/tableChecks';   // 24 Nov 2026: New check from the floor plan
 // 30 Sep 2026 (Peter, Coffee Boy): one customer details setting for every till order type.
 import { promptsOnTypeChange, sendsWithoutPrompt } from '../lib/customerDetailsRule';
-import { money, getActiveCurrencyCode } from '../lib/currency';
+import { money, getActiveCurrencyCode, currencySymbol } from '../lib/currency';
 import { breakdownLabel, breakdownIsExclusive } from '../lib/receiptTax';   // v5.7.34: rate-null guards
 import { Icon, EmojiIcon } from '../components/ServOSIcons';
 import { stripEmoji } from '../lib/emojiIcons';
@@ -1593,7 +1593,7 @@ export default function POSSurface() {
               <div style={{ fontSize:12, color:'var(--t3)', marginBottom:18 }}>Drawer: {_mDrw.name}</div>
               <label style={{ fontSize:11, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.07em', display:'block', marginBottom:6 }}>Amount</label>
               <div style={{ position:'relative', marginBottom:14 }}>
-                <span style={{ position:'absolute', left:14, top:'50%', transform:'translateY(-50%)', fontSize:22, fontWeight:700, color:'var(--t3)' }}>£</span>
+                <span style={{ position:'absolute', left:14, top:'50%', transform:'translateY(-50%)', fontSize:22, fontWeight:700, color:'var(--t3)' }}>{currencySymbol()}</span>
                 <input type="number" step="0.01" min="0" autoFocus value={cashActionAmount} onChange={e => setCashActionAmount(e.target.value)} placeholder="0.00"
                   style={{ width:'100%', padding:'14px 14px 14px 36px', fontSize:22, fontWeight:800, fontFamily:'var(--font-mono)', borderRadius:10, border:'1.5px solid var(--bdr2)', background:'var(--bg2)', color:'var(--t1)' }} />
               </div>
@@ -2663,7 +2663,7 @@ export default function POSSurface() {
         <div className="modal-back"><div className="modal-box" style={{maxWidth:360}}>
           <div style={{fontSize:16,fontWeight:600,marginBottom:16,color:'var(--t1)'}}>Custom item</div>
           <div style={{marginBottom:12}}><label style={{display:'block',fontSize:11,color:'var(--t2)',fontWeight:700,textTransform:'uppercase',letterSpacing:'.06em',marginBottom:6}}>Item name</label><input className="input" placeholder="Today's special, Staff meal…" value={customName} onChange={e=>setCustomName(e.target.value)} autoFocus/></div>
-          <div style={{marginBottom:12}}><label style={{display:'block',fontSize:11,color:'var(--t2)',fontWeight:700,textTransform:'uppercase',letterSpacing:'.06em',marginBottom:6}}>Price (£)</label><input className="input" type="number" placeholder="0.00" value={customPrice} onChange={e=>setCustomPrice(e.target.value)}/></div>
+          <div style={{marginBottom:12}}><label style={{display:'block',fontSize:11,color:'var(--t2)',fontWeight:700,textTransform:'uppercase',letterSpacing:'.06em',marginBottom:6}}>Price ({currencySymbol()})</label><input className="input" type="number" placeholder="0.00" value={customPrice} onChange={e=>setCustomPrice(e.target.value)}/></div>
           <div style={{marginBottom:20}}><label style={{display:'block',fontSize:11,color:'var(--t2)',fontWeight:700,textTransform:'uppercase',letterSpacing:'.06em',marginBottom:6}}>Kitchen note</label><input className="input" placeholder="Allergy note, special request…" value={customNote} onChange={e=>setCustomNote(e.target.value)}/></div>
           <div style={{display:'flex',gap:8}}>
             <button className="btn btn-ghost" style={{flex:1}} onClick={()=>{setShowCustom(false);setCustomName('');setCustomPrice('');setCustomNote('');}}>Cancel</button>
