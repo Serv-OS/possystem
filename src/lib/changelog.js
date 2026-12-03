@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    v: '5.12.210',
+    date: '3 Dec 2026',
+    items: [
+      'US venues: Back Office showed £ instead of $ on some screens (Peter, 3 Dec 2026, Mozz Sandy Loyalty: "Points per £1 spent").',
+      'Why: switching venue clears the saved currency, and only screens that read the venue\'s own settings set it again. Back Office now sets the venue\'s currency and clock as it loads, before any screen draws.',
+      'Also fixed £ typed straight into: kiosk custom tip and option prices, QR custom tip, POS custom price and amount boxes. They now follow the venue\'s currency. UK venues see no change. No database update is needed.',
+    ],
+  },
+  {
     v: '5.12.209',
     date: '3 Dec 2026',
     items: [

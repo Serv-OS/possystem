@@ -876,7 +876,7 @@ export default function QrCheckout({ cart, theme, location, tableId, tableLabel,
           </div>
           </>)}
           {tipRule.on && tipMode === 'custom' && (
-            <Field label="Custom tip (£)" value={customTip} onChange={setCustomTip} placeholder="0.00" type="number" theme={theme} cardBdr={cardBdr} inputBg={inputBg}/>
+            <Field label={`Custom tip (${currencySymbol()})`} value={customTip} onChange={setCustomTip} placeholder="0.00" type="number" theme={theme} cardBdr={cardBdr} inputBg={inputBg}/>
           )}
 
           <SectionTitle>Order summary</SectionTitle>

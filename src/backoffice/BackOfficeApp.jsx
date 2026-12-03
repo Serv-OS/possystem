@@ -125,6 +125,7 @@ import ServosMessages from './sections/ServosMessages';
 import BoBilling from './sections/BoBilling';
 import VenueMessagePopup from '../components/VenueMessagePopup';
 import { money, currencySymbol } from '../lib/currency';
+import { adoptVenueRegion } from '../lib/locationTime';
 import { dayText, venueToday, zoneOr } from '../lib/venueDates';
 import { venueHour, dayPart } from '../lib/aiClock.js';
 import { subscribeSaveHealth } from '../lib/saveHealth';
@@ -793,6 +794,14 @@ export default function BackOfficeApp() {
         if (locRes.data?.name) locationName = locRes.data.name;
         venueOrgId = locRes.data?.org_id || null;
       } catch (e) { console.warn('[BackOfficeApp] org/location name lookup failed:', e?.message); }
+      // 5.12.210: set the venue's currency and clock BEFORE the screens draw. A venue switch wipes
+      // every rpos-* key (the tenant fence), the saved currency with them, so money read £ at a US
+      // venue on any screen that never read the venue's settings itself (Loyalty: "Points per £1").
+      if (effectiveLocId) {
+        try {
+          await Promise.race([adoptVenueRegion(effectiveLocId), new Promise((r) => setTimeout(r, 4000))]);
+        } catch (e) { console.warn('[BackOfficeApp] venue currency read failed:', e?.message); }
+      }
       if (stale) return;
 
       setOrgCtx({
