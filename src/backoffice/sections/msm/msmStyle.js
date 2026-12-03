@@ -3,7 +3,7 @@
 // MULTI SITE MENU (v5.11.75): the shared styles and the money format for the screens (kept out of
 // msmUi.jsx so that file holds components only).
 
-import { currencySymbol } from '../../../lib/currency';
+import { currencySymbol } from '../../../lib/currency.js';
 
 export const ui = {
   page: { padding: '22px 26px 40px', maxWidth: 'none', color: 'var(--t1)' },
@@ -16,4 +16,14 @@ export const ui = {
   err: { fontSize: 12.5, color: 'var(--red)', lineHeight: 1.5 },
 };
 
-export const money = (v) => (v == null || !Number.isFinite(Number(v)) ? '' : `${currencySymbol()}${Number(v).toFixed(2)}`);
+// v5.12.213: the Multi site menu shows the SITES' currency, not the last venue this browser opened
+// (a US company showed £ when the browser's active venue was a UK one). MultiSiteMenu sets it from
+// the sites' currency when they all share one; otherwise it falls back to the active venue's.
+let msmCurrency = null;
+export function setMsmCurrency(code) { msmCurrency = code ? String(code).toUpperCase() : null; }
+export function msmCurrencyOf(sites) {
+  const cs = [...new Set((sites || []).map((s) => String(s?.currency || '').toUpperCase()).filter(Boolean))];
+  return cs.length === 1 ? cs[0] : null;
+}
+
+export const money = (v) => (v == null || !Number.isFinite(Number(v)) ? '' : `${currencySymbol(msmCurrency || undefined)}${Number(v).toFixed(2)}`);

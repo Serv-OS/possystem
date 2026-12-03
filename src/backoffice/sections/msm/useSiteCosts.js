@@ -72,7 +72,7 @@ async function companyTargetRows(orgId) {
  * (comboCost) and added to the same Map the grid reads. A package that already has a cost (its own
  * recipe) keeps it. If the read fails the packages simply stay "No recipe", as before.
  */
-async function addPackageCosts(loc, costs) {
+export async function addPackageCosts(loc, costs) {
   if (!supabase || !(costs instanceof Map)) return;
   const r = await readAllRows(() => supabase.from('menu_items').select('id, combo').eq('location_id', loc).eq('type', 'combo').order('id'));
   if (!r.rows) { console.warn('[MultiSiteMenu] packages not read for', loc, r.error?.message); return; }
