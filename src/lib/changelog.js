@@ -4,6 +4,7 @@ export const CHANGELOG = [
     date: '3 Dec 2026',
     items: [
       'Multi site menu: prices show in the company\'s own currency. A US company like Mozz showed £ when the browser had last opened a UK venue; it now shows $ for every price, group price and change. A company whose sites use more than one currency keeps the venue\'s own symbol.',
+      'Menu, Items list: a package (combo) now shows its cost and GP, worked out from the products in it, the same way as the Multi site menu. It showed "No recipe" and no GP. A package with choices shows a range, for example 28% to 34%. If a product in it has no recipe, it still says "No recipe".',
     ],
   },
   {

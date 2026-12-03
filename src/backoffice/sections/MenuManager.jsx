@@ -71,6 +71,7 @@ import { orderOptionFlow } from '../../lib/optionFlow';
 import { fetchRecipes, buildCostingCtx, costRecipeWith } from '../../lib/stock/recipes';
 import { stockApi } from '../../lib/stock/stockApi';
 import { readPlateCostMap, costOrFallback } from '../../lib/stock/plateCostsRead';
+import { addPackageCosts } from './msm/useSiteCosts';
 import { resolveTaxRate, netOf, formatRateLabel } from '../../lib/tax';
 import { profileLabel, rateLabel, taxRuleFor, taxRuleWords, venueRunsOnProfiles, productsOnOldRate } from '../../lib/taxProfileWords';
 import { DIET_TAGS } from '../../lib/dietary';
@@ -1874,7 +1875,12 @@ function useRecipeCosts() {
         };
         const read = await costOrFallback(() => readPlateCostMap(stockApi, loc), today);
         if (!alive) return;
-        setCosts(read.data ? Object.fromEntries(read.data) : {});
+        // 5.12.213: a package (combo) has no recipe of its own: cost it from the products in it, the
+        // same rule as the Multi site menu (5.12.207). A product in it with no recipe keeps "No recipe".
+        const map = read.data instanceof Map ? new Map(read.data) : new Map();
+        try { await addPackageCosts(loc, map); } catch { /* packages stay "No recipe" */ }
+        if (!alive) return;
+        setCosts(Object.fromEntries(map));
       } catch { if (alive) setCosts({}); }
     })();
     return () => { alive = false; };
@@ -2529,10 +2535,15 @@ function ItemsLibrary() {
             const modCount = (item.assignedModifierGroups||[]).length + (item.assignedInstructionGroups||[]).length;
             const allergyN = (item.allergens||[]).length;
             // v5.5.813: recipe-derived plate cost + GP% on the ex-VAT net price.
-            const cost     = recipeCosts ? recipeCosts[String(item.id)] ?? null : null;
+            // 5.12.213: a package's cost is { low, high } (the cheapest and dearest picks); its GP
+            // is the range, coloured by the worst case.
+            const rawCost  = recipeCosts ? recipeCosts[String(item.id)] ?? null : null;
+            const pack     = rawCost != null && typeof rawCost === 'object' && rawCost.pack ? rawCost : null;
+            const cost     = pack ? pack.high : rawCost;
             const netPrice = cost != null ? netSell(item) : null;
-            const gp       = (cost != null && netPrice != null && netPrice > 0)
-              ? Math.round(((netPrice - cost) / netPrice) * 100) : null;
+            const gpOf     = (c) => Math.round(((netPrice - c) / netPrice) * 100);
+            const gp       = (cost != null && netPrice != null && netPrice > 0) ? gpOf(cost) : null;
+            const gpBest   = pack && gp != null ? gpOf(pack.low) : null;
 
             return (
               <div key={item.id}>
@@ -2586,13 +2597,13 @@ function ItemsLibrary() {
                   {/* B7: COST + GP% from the linked recipe (read-only, derived) */}
                   {showMoney && (
                     <span style={{ ...numSt, fontSize:12, color:'var(--t3)', textAlign:'right' }}>
-                      {recipeCosts == null ? '' : cost != null ? money(cost)
+                      {recipeCosts == null ? '' : cost != null ? (pack && pack.low !== pack.high ? `${money(pack.low)} to ${money(pack.high)}` : money(cost))
                         : <span title="Cost comes from the linked recipe — add one in Produce → Recipes" style={{ fontSize:10.5, fontWeight:600, color:'var(--amber, #F5A623)' }}>No recipe</span>}
                     </span>
                   )}
                   {showMoney && (
                     <span style={{ ...numSt, fontSize:12.5, fontWeight:700, textAlign:'right', color: gp == null ? 'var(--t4)' : gp >= 62 ? 'var(--grn)' : 'var(--amber, #F5A623)' }}>
-                      {recipeCosts == null ? '' : gp == null ? '—' : `${gp}%`}
+                      {recipeCosts == null ? '' : gp == null ? '—' : gpBest != null && gpBest !== gp ? `${gp}% to ${gpBest}%` : `${gp}%`}
                     </span>
                   )}
                   {/* B2: MODS as a neutral chip, hidden at zero */}
