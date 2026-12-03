@@ -100,9 +100,9 @@ const SAAS_CATALOGS: Record<SaasCurrency, SaasCatalog> = {
   GBP: {
     currency: 'GBP',
     plans: {
-      starter: { label: 'Starter',         monthly: 99,  devices: 2,  volume_min: 0,       volume_max: 800000 },
+      starter: { label: 'Starter',         monthly: 99,  devices: 3,  volume_min: 0,       volume_max: 800000 },
       growth:  { label: 'Growth',          monthly: 199, devices: 5,  volume_min: 800001,  volume_max: 1500000 }, // £199 from 1 Dec 2026 (Peter: prices final)
-      scale:   { label: 'Scale',           monthly: 299, devices: 10, volume_min: 1500001, volume_max: null },
+      scale:   { label: 'Scale',           monthly: 299, devices: 20, volume_min: 1500001, volume_max: null },
       free:    { label: 'Free (old plan)', monthly: 0,   devices: 2,  volume_min: 0,       volume_max: 800000, legacy: true },
     },
     extra_device_monthly: 39, // pounds
@@ -112,9 +112,9 @@ const SAAS_CATALOGS: Record<SaasCurrency, SaasCatalog> = {
   USD: {
     currency: 'USD',
     plans: {
-      starter: { label: 'Starter',         monthly: 149, devices: 2,  volume_min: 0,       volume_max: 800000 },
+      starter: { label: 'Starter',         monthly: 149, devices: 3,  volume_min: 0,       volume_max: 800000 },
       growth:  { label: 'Growth',          monthly: 299, devices: 5,  volume_min: 800001,  volume_max: 1500000 },
-      scale:   { label: 'Full',            monthly: 399, devices: 10, volume_min: 1500001, volume_max: null },
+      scale:   { label: 'Full',            monthly: 399, devices: 20, volume_min: 1500001, volume_max: null },
       free:    { label: 'Free (old plan)', monthly: 0,   devices: 2,  volume_min: 0,       volume_max: 800000, legacy: true },
     },
     extra_device_monthly: 39, // dollars, PRICE TO CONFIRM (no US price agreed yet)
