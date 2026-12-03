@@ -13,6 +13,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
+import { fitIdempotencyKey } from '../../../supabase/functions/_shared/adyenPayouts.ts';
 import { ensurePushSweep } from '../../../supabase/functions/_shared/adyenPayouts.ts';
 
 const BA = 'BA_VENUE';
@@ -252,4 +253,38 @@ test('ensurePushSweep: the other live push is switched off and the kept one gets
   assert.equal(out.sweep.id, 'SWPC_1');
   assert.equal(out.updatedPriorities, true);
   assert.equal(out.sweep.speed, 'fast');
+});
+
+// 3 Dec 2026: Adyen refused every Pay out daily with 422 2_021, because
+// sweep:<env>:<venue uuid>:<SI...> is over 64 characters.
+
+test('fitIdempotencyKey: a real sweep key fits in 64, is stable, and differs per bank', async () => {
+  const venue = 'ab04a462-75e4-4fec-b4ae-46093368b10b';
+  const a = `sweep:live:${venue}:SE32DGN223228B5QDDGQPD8GG`;
+  const b = `sweep:live:${venue}:SE32DGN223228B5QDDGQPD9XX`;
+  assert.ok(a.length > 64);
+  const ka = await fitIdempotencyKey(a);
+  assert.ok(ka.length <= 64 && /^[\x20-\x7e]+$/.test(ka));
+  assert.equal(ka, await fitIdempotencyKey(a));
+  assert.notEqual(ka, await fitIdempotencyKey(b));
+  assert.equal(await fitIdempotencyKey('ah:live:x'), 'ah:live:x');
+  assert.equal(await fitIdempotencyKey(''), undefined);
+});
+
+test('ensurePushSweep: the create sends a key Adyen accepts (64 or under)', async () => {
+  let sent = null;
+  const api = {
+    bcl: async (method, path, body, key) => {
+      if (method === 'GET') return { ok: true, status: 200, data: { sweeps: [] } };
+      sent = key;
+      return { ok: true, status: 200, data: { id: 'SWE_NEW', status: 'active' } };
+    },
+    mgmt: async () => { throw new Error('no'); },
+  };
+  const out = await ensurePushSweep(api, {
+    balanceAccountId: 'BA_X', transferInstrumentId: 'SE32DGN223228B5QDDGQPD8GG', currency: 'GBP', schedule: 'daily',
+    idempotencyKey: 'sweep:live:ab04a462-75e4-4fec-b4ae-46093368b10b:SE32DGN223228B5QDDGQPD8GG',
+  });
+  assert.equal(out.ok, true);
+  assert.ok(sent && sent.length <= 64);
 });

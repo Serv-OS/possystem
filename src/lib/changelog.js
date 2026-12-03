@@ -1,5 +1,26 @@
 export const CHANGELOG = [
   {
+    v: '5.12.208',
+    date: '3 Dec 2026',
+    items: [
+      'Go live flow, Pay out daily: the button now works (Peter, 3 Dec 2026: "this button never works"). Every click failed with "Adyen would not set up the daily payout."',
+      'Why: each request to Adyen carries a reference so a double click cannot make two payouts. Ours was about 75 characters and Adyen allows 64, so Adyen refused every one. It happened at every venue, on both the Go live flow and the onboarding page.',
+      'Now a reference that is too long is shortened to a fixed code made from it. The same venue and bank always give the same code, so a double click is still safe. No database update is needed.',
+    ],
+  },
+  {
+    v: '5.12.207',
+    date: '2 Dec 2026',
+    items: [
+      'Multi site menu, GP view: a package now has a GP (Peter, 2 Dec 2026: "the packages that are made up of other products havent got GPs, its a combo with products included so it should have a GP"). A package has no recipe of its own, so it showed "No recipe".',
+      'Its cost is now the cost of the products in it at that site. A package of fixed products is exact: every included product, times how many of it. Its GP is the package price less that.',
+      'A package with a choice in it (pick 5 pizzas) shows a range, for example "72 to 85% GP": the cheapest picks to the dearest. It is judged against its target on the lowest GP.',
+      'Not counted: optional extras, and anything in the package that carries its own price. They are sold on top of the package price.',
+      'If a fixed product in the package has no recipe, the package still says "No recipe": a part figure would read as the whole cost.',
+      'The grid, the product sheet and Change prices all show it. Hover a package\'s GP to see what its products cost. No database update is needed.',
+    ],
+  },
+  {
     v: '5.12.206',
     date: '2 Dec 2026',
     items: [

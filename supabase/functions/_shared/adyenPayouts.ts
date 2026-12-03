@@ -153,6 +153,23 @@ export interface SweepOutcome {
 // idempotency key names the bank (sweep:<env>:<venue>:<SI...>), so a create
 // for a different bank inside Adyen's replay window is a new request, not a
 // replay.
+// Adyen refuses an Idempotency-Key over 64 printable ASCII characters
+// (422, errorCode 2_021). sweep:<env>:<venue uuid>:<SI...> is about 75, so
+// every Pay out daily failed at the create (found 3 Dec 2026). A key that
+// fits is sent as it is; a longer one becomes its prefix plus a SHA-256 of
+// the whole key: the same input always gives the same key (a retry is still
+// a replay) and a different bank still gives a different key.
+export const ADYEN_IDEMPOTENCY_MAX = 64;
+export async function fitIdempotencyKey(key: string | null | undefined): Promise<string | undefined> {
+  const k = String(key ?? '').replace(/[^\x20-\x7e]/g, '');
+  if (!k) return undefined;
+  if (k.length <= ADYEN_IDEMPOTENCY_MAX) return k;
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(k));
+  const hex = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  const prefix = (k.split(':')[0] || 'k').slice(0, 10);
+  return `${prefix}:${hex}`.slice(0, ADYEN_IDEMPOTENCY_MAX);
+}
+
 export async function ensurePushSweep(api: AdyenApi, opts: {
   balanceAccountId: string; transferInstrumentId: string; currency: string;
   schedule?: string; cronExpression?: string | null; description?: string; idempotencyKey?: string;
@@ -212,7 +229,7 @@ export async function ensurePushSweep(api: AdyenApi, opts: {
     }
     return { ok: true, stage: 'done', status: list.status, sweep: keep, created: false, existed: true, updated: false, updatedPriorities: false, retargeted: null, deactivated, data: null };
   }
-  const r = await api.bcl('POST', `/balanceAccounts/${ba}/sweeps`, payload, opts.idempotencyKey);
+  const r = await api.bcl('POST', `/balanceAccounts/${ba}/sweeps`, payload, await fitIdempotencyKey(opts.idempotencyKey));
   const id = String((r.data as Dict | null)?.id ?? '').trim();
   if (!r.ok || !id) return { ok: false, stage: 'create', status: r.status, sweep: null, ...none, deactivated, data: r.data ?? null };
   return {
