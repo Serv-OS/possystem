@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    v: '5.12.211',
+    date: '3 Dec 2026',
+    items: [
+      'Gift cards: a US company\'s gift card pages showed £ (Peter, 3 Dec 2026: "we need to fix the giftcards too"). The card was always charged in dollars; only the words were wrong.',
+      'The buy page (amount buttons, custom amount box, "Choose between", the Buy button and the payment total), the customer account gift balances and the Back Office gift preview now show the gift card\'s own currency: $ for a US company, £ for a UK one.',
+      'UK companies see no change. No database update is needed.',
+    ],
+  },
+  {
     v: '5.12.210',
     date: '3 Dec 2026',
     items: [

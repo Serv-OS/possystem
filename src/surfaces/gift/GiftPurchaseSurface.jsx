@@ -10,7 +10,7 @@
 //   6. Customer lands on /gift/success with purchase_id in the query string
 
 import { useState, useEffect, useMemo } from 'react';
-import { callGiftPublic, formatAmount, buildGiftTheme, fetchGiftBranding, fetchGiftLimits, giftPresetsFor, GIFT_DEFAULT_LIMITS, giftUrl } from './giftHelpers';
+import { callGiftPublic, formatAmount, giftSymbol, giftCurrency, buildGiftTheme, fetchGiftBranding, fetchGiftLimits, giftPresetsFor, GIFT_DEFAULT_LIMITS, giftUrl } from './giftHelpers';
 import AdyenPaymentForm from '../../components/AdyenPaymentForm';
 import { supabase } from '../../lib/supabase';
 
@@ -184,7 +184,7 @@ export default function GiftPurchaseSurface({ location }) {
                 <span style={{
                   position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)',
                   color: t.textMuted, fontSize: 18, fontWeight: 700,
-                }}>£</span>
+                }}>{giftSymbol()}</span>
                 <input
                   type="number"
                   min={limits.minMinor / 100}
@@ -277,12 +277,12 @@ export default function GiftPurchaseSurface({ location }) {
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
               <span style={{ fontSize: 14, fontWeight: 600, color: t.textMuted }}>Paying</span>
-              <span style={{ fontSize: 22, fontWeight: 800 }}>{formatAmount(adyenSession.amount_minor || amountMinor, adyenSession.currency || 'gbp')}</span>
+              <span style={{ fontSize: 22, fontWeight: 800 }}>{formatAmount(adyenSession.amount_minor || amountMinor, adyenSession.currency)}</span>
             </div>
             <AdyenPaymentForm
               locationId={adyenSession.location_id || location?.id}
               amountMinor={adyenSession.amount_minor || amountMinor}
-              currency={String(adyenSession.currency || 'gbp').toUpperCase()}
+              currency={String(adyenSession.currency || giftCurrency()).toUpperCase()}
               reference={adyenSession.reference}
               merchantName={t.displayName || location?.name || ''}
               customerEmail={senderEmail.trim()}
