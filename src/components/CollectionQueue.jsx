@@ -3,6 +3,7 @@ import { useStore } from '../store';
 import { money } from '../lib/currency';
 import { shortOrderRef } from '../lib/db';
 import { Icon } from './ServOSIcons';
+import { showPhone } from '../lib/regionPack';   // 5.12.212: (801) 555-1234 at a US venue
 
 const STATUS_FLOW = ['received', 'prep', 'ready', 'collected'];
 const STATUS_META = {
@@ -154,7 +155,7 @@ export default function CollectionQueue({ onClose }) {
                       <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--t2)' }}>{order.customer.name}</span>
                     </div>
                     <div style={{ fontSize: 11, color: 'var(--t3)', marginTop: 2, display: 'flex', gap: 10 }}>
-                      <span>{order.customer.phone}</span>
+                      <span>{showPhone(order.customer.phone)}</span>
                       {order.customer.email && <span>{order.customer.email}</span>}
                     </div>
                   </div>

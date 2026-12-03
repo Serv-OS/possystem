@@ -19,7 +19,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { supabase, ensureAuthToken } from '../lib/supabase';
 import { money, setActiveCurrency, getActiveCurrencyCode } from '../lib/currency';
-import { displayNumberAccepted, ukRuleApplies, CHECK_NUMBER_TEXT } from '../lib/ukMobile';
+import { displayNumberAccepted, ukRuleApplies, usRuleApplies, keypadText, CHECK_NUMBER_TEXT } from '../lib/ukMobile';
 import { subscribeDisplay, getDisplayTargetId, publishCustomerPhone, publishRedeemReward, publishCustomerTip, isLoyaltyEnabled } from '../lib/customerDisplay';
 import { ServOSIcon } from '../components/ServOSBrand';
 import { Icon, EmojiIcon } from '../components/ServOSIcons';
@@ -281,7 +281,7 @@ export default function CustomerDisplaySurface() {
     if (loyaltyResult) left = <LoyaltyResultPanel result={loyaltyResult} brand={brand} venueName={venueName} C={C} onRedeem={(r) => publishRedeemReward(r)} />;
     else if (submitting) left = <Centered><div style={{ fontSize: 24, color: C.dim }}>Checking…</div></Centered>;
     else if (loyaltyEnabled) left = <PhoneKeypad value={phoneInput} brand={brand} C={C}
-      error={phoneError} ukNumber={ukRuleApplies(getActiveCurrencyCode())}
+      error={phoneError} ukNumber={ukRuleApplies(getActiveCurrencyCode())} currency={getActiveCurrencyCode()}
       onKey={d => { setPhoneError(false); setPhoneInput(p => (p + d).slice(0, 15)); }}
       onBackspace={() => { setPhoneError(false); setPhoneInput(p => p.slice(0, -1)); }}
       onSubmit={submitPhone} />;
@@ -346,7 +346,7 @@ function Centered({ children }) {
   return <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: 24 }}>{children}</div>;
 }
 
-function PhoneKeypad({ value, brand, C, error, ukNumber, onKey, onBackspace, onSubmit }) {
+function PhoneKeypad({ value, brand, C, error, ukNumber, currency, onKey, onBackspace, onSubmit }) {
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'];
   const ready = (value || '').replace(/\D/g, '').length >= 7;
   return (
@@ -356,7 +356,8 @@ function PhoneKeypad({ value, brand, C, error, ukNumber, onKey, onBackspace, onS
       {/* 27 Sep 2026: the hint showed ten zeros, one short of a UK mobile (0776295512 came in with
           ten digits); a UK venue's hint now has the eleven of 07xxx xxxxxx. */}
       <div style={{ fontSize: 32, fontWeight: 800, letterSpacing: '2px', minHeight: 42, marginBottom: error ? 6 : 16, fontVariantNumeric: 'tabular-nums' }}>
-        {value || <span style={{ color: C.faint }}>{ukNumber ? '07000 000000' : '0000000000'}</span>}
+        {/* 5.12.212: a US till shows a US number, (801) 555-1234, as it is typed. */}
+        {value ? keypadText(value, currency) : <span style={{ color: C.faint }}>{ukNumber ? '07000 000000' : usRuleApplies(currency) ? '(000) 000-0000' : '0000000000'}</span>}
       </div>
       {error && <div role="alert" data-check-number style={{ fontSize: 18, fontWeight: 800, color: '#dc2626', marginBottom: 10, textAlign: 'center' }}>{CHECK_NUMBER_TEXT}</div>}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 80px)', gap: 10 }}>

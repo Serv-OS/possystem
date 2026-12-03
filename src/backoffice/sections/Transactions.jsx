@@ -31,6 +31,7 @@ import { Icon, hasIcon } from '../../components/ServOSIcons';
 import { localeDateString, localeTimeString, zoneOr } from '../../lib/venueDates';
 // 5.12.123 Combos: a Combo shows with its picks under it and is refunded whole (lib/combo.js).
 import { displayOrder, lineShow, comboUids, isComboParent, COMBO_WORDS } from '../../lib/combo.js';
+import { showPhone } from '../../lib/regionPack';   // 5.12.212: (801) 555-1234 at a US venue
 
 // ── Formatting helpers ──────────────────────────────────────────────
 // timeZone: only passed when several sites are listed, so each row reads on its own site's
@@ -591,7 +592,7 @@ export default function Transactions({ checks: parentChecks = [], fmt: parentFmt
                                 if (!isDeliveryish) return null;
                                 return (
                                   <>
-                                    {cust.phone && <div><strong>Phone:</strong> {cust.phone}</div>}
+                                    {cust.phone && <div><strong>Phone:</strong> {showPhone(cust.phone)}</div>}
                                     {addrStr && <div><strong>Address:</strong> {addrStr}</div>}
                                     {cust.delivery_mode && <div><strong>Fulfilment:</strong> {cust.delivery_mode === 'uber' ? 'Courier' : 'Self-delivery'}</div>}
                                     {cust.delivery_fee != null && <div><strong>Delivery fee:</strong> {fmt(Number(cust.delivery_fee))}</div>}

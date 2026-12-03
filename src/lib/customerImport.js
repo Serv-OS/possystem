@@ -525,9 +525,13 @@ export function toCsv(rows) {
  * accented names properly on Windows.
  */
 export function templateCsv(opts) {
+  const usTemplate = /^(US|USA)$/i.test(String((opts && opts.country) || ''));
   const example = [];
   for (let i = 0; i < TEMPLATE_COLUMNS.length; i++) {
     const col = TEMPLATE_COLUMNS[i];
+    // 5.12.212: a US company's template shows a US number ((801) 555-0123 is a 555-01xx number,
+    // kept for examples, so it rings nobody). Brackets and a space keep Excel reading it as text.
+    if (col === 'phone' && usTemplate) { example.push('(801) 555-0123'); continue; }
     example.push(TEMPLATE_EXAMPLE[col] === undefined ? '' : TEMPLATE_EXAMPLE[col]);
   }
   const text = toCsv([TEMPLATE_COLUMNS.slice(), example]);

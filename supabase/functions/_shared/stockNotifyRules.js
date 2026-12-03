@@ -11,6 +11,8 @@
 // (stock_notify_sent) is marked sent with the bell id, and a row already sent is skipped.
 // No phone push (Peter: SMS, email and the bell first).
 
+import { toE164 as regionE164 } from './regionPack.js';
+
 export const NOTIFY_KINDS = Object.freeze([
   'order_by', 'approval_wait', 'approval_60', 'approval_30', 'sent_unapproved',
   'price_rise', 'invoice_unplaced', 'count_due', 'count_missed', 'count_second_approval',
@@ -225,8 +227,11 @@ export function bellRow(kind, payload, locationId) {
   };
 }
 
-/** A UK mobile to +44 (the ops-escalate rule), anything else kept as typed with only + and digits. */
-export function toE164(p) {
+/** A UK mobile to +44 (the ops-escalate rule), anything else kept as typed with only + and digits.
+ *  5.12.212: with the venue's currency, read that country's way (a US (801) 555-1234 is +18015551234;
+ *  before, it stayed 8015551234 and send-sms refused it, so the stock text was lost). */
+export function toE164(p, currency = null) {
+  if (currency) return regionE164(String(p || ''), currency) || '';
   const d = String(p || '').replace(/[^\d+]/g, '');
   if (!d) return '';
   if (d.startsWith('+')) return d;
@@ -277,7 +282,7 @@ export function emailOf(words, link = null) {
  * targets is stock_notify_targets' answer. Numbers and addresses are sent once each; a person whose
  * sms or email flag is false is skipped for that channel; bad numbers and addresses are left out.
  */
-export function planSend(row, targets, { origin = null, league = null } = {}) {
+export function planSend(row, targets, { origin = null, league = null, currency = null } = {}) {
   const kind = row?.kind;
   const ch = channelsOf(kind);
   const words = wordsOf(kind, row?.payload || {});
@@ -294,7 +299,7 @@ export function planSend(row, targets, { origin = null, league = null } = {}) {
   const mails = new Set();
   for (const person of (targets?.people || [])) {
     if (ch.sms && person?.sms !== false) {
-      const to = toE164(person?.mobile);
+      const to = toE164(person?.mobile, currency);
       if (/^\+?\d{8,15}$/.test(to)) phones.add(to);
     }
     if (ch.email && person?.email_on !== false) {

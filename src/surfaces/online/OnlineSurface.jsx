@@ -1784,7 +1784,7 @@ function LoyaltyModal({ theme, cardBdr, muted, companyId, locationId, onClose, o
 
   const sendCode = async () => {
     const cleaned = phone.replace(/[^\d+]/g, '');
-    if (cleaned.length < 10) { setErr('Enter a valid UK mobile number.'); return; }
+    if (cleaned.length < 10) { setErr(activeCountry() === 'US' ? 'Enter a valid US mobile number.' : 'Enter a valid UK mobile number.'); return; }
     if (!companyId) { setErr('Unable to resolve venue. Please try again.'); return; }
     setErr(''); setWorking(true);
     try {

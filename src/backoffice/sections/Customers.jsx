@@ -22,6 +22,7 @@ import {
 import { stampCardWords } from '../../lib/stampSummary';   // 21 Oct 2026: the same words as the loyalty app
 
 const FUNCTIONS_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1`;
+import { showPhone } from '../../lib/regionPack';   // 5.12.212: (801) 555-1234 at a US venue
 
 async function callGift(endpoint, body) {
   const { data: session } = await supabase.auth.getSession();
@@ -530,7 +531,7 @@ export default function Customers() {
                       <div style={{ fontWeight:700, color:'var(--t1)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{c.name}</div>
                       {c.email && <div style={{ fontSize:11, color:'var(--t4)', marginTop:2, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{c.email}</div>}
                     </div>
-                    <div style={{ color:'var(--t2)', fontFamily:'var(--font-mono)', fontSize:12 }}>{c.phone_raw || c.phone || '—'}</div>
+                    <div style={{ color:'var(--t2)', fontFamily:'var(--font-mono)', fontSize:12 }}>{showPhone(c.phone_raw || c.phone) || '—'}</div>
                     <div style={{ textAlign:'center' }}>
                       {loyalty ? (
                         <span style={{ fontSize:10, fontWeight:800, padding:'2px 8px', borderRadius:10, background:'rgba(76,175,80,0.12)', color:'var(--grn,#4caf50)', border:'1px solid rgba(76,175,80,0.25)' }}>
@@ -785,7 +786,7 @@ function DetailPanel({ customer, loyalty, tier, stampCards = [], stampPrograms =
         <div style={{ minWidth:0, flex:1 }}>
           <div style={{ fontSize:18, fontWeight:800, color:'var(--t1)', overflow:'hidden', textOverflow:'ellipsis' }}>{customer.name}</div>
           <div style={{ fontSize:12, color:'var(--t3)', marginTop:4 }}>
-            <span style={{ fontFamily:'var(--font-mono)' }}>{customer.phone_raw || customer.phone || ''}</span>
+            <span style={{ fontFamily:'var(--font-mono)' }}>{showPhone(customer.phone_raw || customer.phone || '')}</span>
             {customer.email && <span> · {customer.email}</span>}
           </div>
         </div>
@@ -1603,7 +1604,7 @@ function Leaderboard({ rows, showLocations, compact }) {
               </div>
             )}
           </div>
-          {!compact && <div style={{ color:'var(--t3)', fontFamily:'var(--font-mono)', fontSize:11 }}>{c.phone_raw || c.phone || '—'}</div>}
+          {!compact && <div style={{ color:'var(--t3)', fontFamily:'var(--font-mono)', fontSize:11 }}>{showPhone(c.phone_raw || c.phone) || '—'}</div>}
           <div style={{ textAlign:'right', color:'var(--t1)', fontWeight:700, fontFamily:'var(--font-mono)' }}>{c.totalVisits || 0}</div>
           <div style={{ textAlign:'right', color:'var(--acc)', fontWeight:800, fontFamily:'var(--font-mono)' }}>{money((Number(c.totalSpend) || 0))}</div>
           <div style={{ textAlign:'right', color:'var(--t3)', fontSize:11 }}>{c.lastVisit ? fmtRel(c.lastVisit) : '—'}</div>

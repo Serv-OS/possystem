@@ -9,6 +9,8 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { secondStepRefusal } from '../_shared/second-step.ts';
+import { opsOrgCurrency } from '../_shared/smsSender.ts';
+import { toE164 as regionE164 } from '../_shared/regionPack.js';
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
@@ -55,8 +57,11 @@ Deno.serve(async (req) => {
     const channel = String(body.channel ?? '').trim();
     const address = String(body.address ?? '').trim();
     if (!['email', 'sms'].includes(channel) || !address) return json({ error: 'channel + address required' }, 400);
+    // 5.12.212: a phone is saved the way the send reads it (+18015551234), so the block matches.
+    const cur = channel === 'sms' ? await opsOrgCurrency(sb, org_id) : null;
+    const saved = channel === 'sms' ? (regionE164(address, cur || 'GBP') || norm(channel, address)) : norm(channel, address);
     const { error } = await sb.from('marketing_suppressions').upsert(
-      { org_id, channel, address: norm(channel, address), reason: body.reason || 'manual', source: 'back_office' },
+      { org_id, channel, address: saved, reason: body.reason || 'manual', source: 'back_office' },
       { onConflict: 'org_id,channel,address', ignoreDuplicates: true });
     if (error) return json({ error: error.message }, 500);
     return json({ ok: true });

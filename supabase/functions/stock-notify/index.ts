@@ -32,6 +32,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { CRON_KEY_HEADER, isServiceRoleBearer } from '../_shared/cronKey.js';
 import { cronAccess, sendable, planSend, bellRow, outcomeOf, channelsOf } from '../_shared/stockNotifyRules.js';
+import { opsVenueCurrency, opsOrgCurrency } from '../_shared/smsSender.ts';
 
 // the Back Office the alert email links to (the row in focus); APP_ORIGIN overrides it
 const APP_ORIGIN = Deno.env.get('APP_ORIGIN') || 'https://app.serv-os.app';
@@ -103,7 +104,9 @@ Deno.serve(async (req) => {
       }
       league = lg;
     }
-    const plan = planSend(row, targets || {}, { origin: APP_ORIGIN, league });
+    // 5.12.212: staff mobiles read with the venue's country (a US (801) 555-1234 is +18015551234).
+    const currency = (await opsVenueCurrency(sb, row.location_id)) || (await opsOrgCurrency(sb, row.org_id));
+    const plan = planSend(row, targets || {}, { origin: APP_ORIGIN, league, currency });
     if (!weekly && !plan.bell.length) {
       await sb.from('stock_notify_sent').update({ status: 'skipped', last_error: 'no site to tell' }).eq('id', row.id);
       continue;

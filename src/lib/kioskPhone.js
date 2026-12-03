@@ -19,8 +19,9 @@ export function kioskPhoneRegion(currencyCode) {
 }
 
 /** The most digits the keypad takes for a region (README: capped at 11). */
-export function kioskPhoneMaxLength(region) {
-  return region === 'us' ? 10 : 11;
+export function kioskPhoneMaxLength() {
+  // 5.12.212: 11 for the US too, so a guest who starts with the 1 can finish the number.
+  return 11;
 }
 
 /**
@@ -32,7 +33,9 @@ export function kioskPhoneMaxLength(region) {
 export function kioskE164(digits, region) {
   const d = onlyDigits(digits);
   if (region === 'us') {
-    return /^[2-9]\d{9}$/.test(d) ? `+1${d}` : null;
+    // 5.12.212: the exchange never starts 0 or 1 either; a leading 1 is fine.
+    const m = /^1?([2-9]\d{2}[2-9]\d{6})$/.exec(d);
+    return m ? `+1${m[1]}` : null;
   }
   if (/^07\d{9}$/.test(d)) return `+44${d.slice(1)}`;
   if (/^7\d{9}$/.test(d)) return `+44${d}`;
@@ -47,12 +50,17 @@ export function kioskPhoneValid(digits, region) {
 /**
  * Keypad display grouping.
  *   UK: a space after the 5th digit ("07700 900123", README 6).
- *   US: 3, 3, 4 ("415 555 0123").
+ *   US: (415) 555-0123 (5.12.212; was "415 555 0123").
  */
 export function kioskPhoneDisplay(digits, region) {
   const d = onlyDigits(digits);
   if (region === 'us') {
-    return [d.slice(0, 3), d.slice(3, 6), d.slice(6, 10)].filter(Boolean).join(' ');
+    // 5.12.212: the way Americans write it, (415) 555-0123; a leading 1 is shown as "1 ".
+    const lead = d.length === 11 && d.startsWith('1') ? '1 ' : '';
+    const n = lead ? d.slice(1) : d.slice(0, 10);
+    if (n.length <= 3) return lead + n;
+    if (n.length <= 6) return `${lead}(${n.slice(0, 3)}) ${n.slice(3)}`;
+    return `${lead}(${n.slice(0, 3)}) ${n.slice(3, 6)}-${n.slice(6)}`;
   }
   return d.length > 5 ? `${d.slice(0, 5)} ${d.slice(5)}` : d;
 }

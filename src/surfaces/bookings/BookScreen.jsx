@@ -16,6 +16,7 @@ import { toMin, toHM, turnFor, serviceSlots, dayNotice } from '../../lib/booking
 import {
   mono, tintBg, tintBd, rulesOf, initialsOf, Chip, SectionTitle } from './bits.jsx';
 import { useVenueClock } from './useVenueClock.js';
+import { showPhone } from '../../lib/regionPack';   // 5.12.212: (801) 555-1234 at a US venue
 
 const COVERS = [1, 2, 3, 4, 5, 6, 7, 8, 10, 12];
 
@@ -253,7 +254,7 @@ export default function BookScreen({ onBooked }) {
             <div style={{ width: 32, height: 32, borderRadius: 999, display: 'grid', placeItems: 'center', background: tintBg('var(--uv)'), color: 'var(--uv)', fontSize: 12, fontWeight: 800 }}>{initialsOf(guest.name)}</div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 13, fontWeight: 700 }}>{guest.name || 'Guest'}</div>
-              <div style={{ fontSize: 11, color: 'var(--t3)', ...mono }}>{guest.phone || ''}</div>
+              <div style={{ fontSize: 11, color: 'var(--t3)', ...mono }}>{showPhone(guest.phone || '')}</div>
               <GuestTags customerId={guest.id} compact />
             </div>
             <button onClick={() => setGuest(null)} style={{ background: 'none', border: 'none', color: 'var(--t3)', cursor: 'pointer', fontSize: 15 }}>✕</button>
@@ -275,7 +276,7 @@ export default function BookScreen({ onBooked }) {
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--t1)' }}>{c.name || 'Unnamed'}</div>
                   <div style={{ fontSize: 11, color: 'var(--t3)', ...mono }}>
-                    {c.phone || 'no phone'}{Number.isFinite(c.visits) ? ` · ${c.visits} visits` : ''}
+                    {showPhone(c.phone) || 'no phone'}{Number.isFinite(c.visits) ? ` · ${c.visits} visits` : ''}
                   </div>
                 </div>
                 {Number(c.no_shows) > 0 && (
