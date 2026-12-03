@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    v: '5.12.208',
+    date: '3 Dec 2026',
+    items: [
+      'Go live flow, Pay out daily: the button now works (Peter, 3 Dec 2026: "this button never works"). Every click failed with "Adyen would not set up the daily payout."',
+      'Why: each request to Adyen carries a reference so a double click cannot make two payouts. Ours was about 75 characters and Adyen allows 64, so Adyen refused every one. It happened at every venue, on both the Go live flow and the onboarding page.',
+      'Now a reference that is too long is shortened to a fixed code made from it. The same venue and bank always give the same code, so a double click is still safe. No database update is needed.',
+    ],
+  },
+  {
     v: '5.12.207',
     date: '2 Dec 2026',
     items: [
