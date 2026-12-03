@@ -49,7 +49,7 @@ import { categoryGuardWords, menusGuardWords, foundSiteMenus, menusReady } from 
 import { assembleProfilesByLoc } from '../../../lib/msm/msmTaxProfiles';
 import MsmGroups from './MsmGroups';
 import { WORDS } from '../../../lib/msm/msmWords';
-import { ui } from './msmStyle';
+import { ui, setMsmCurrency, msmCurrencyOf } from './msmStyle';
 import MsmGrid from './MsmGrid';
 import MsmProductSheet from './MsmProductSheet';
 import MsmChangePrices from './MsmChangePrices';
@@ -79,7 +79,7 @@ const saveTab = (t) => { try { localStorage.setItem(TAB_KEY, t); } catch { /* pr
 async function readSites(client, { ids = null, orgId = null }) {
   if (!client) return { rows: [], error: null };
   const r = await readAllRows(() => {
-    let q = client.from('locations').select('id,name,timezone,org_id');
+    let q = client.from('locations').select('id,name,timezone,org_id,currency');
     if (ids) q = q.in('id', ids); else q = q.eq('org_id', orgId);
     return q.order('name').order('id');
   });
@@ -140,8 +140,9 @@ export default function MultiSiteMenu({ access, orgCtx, onAccessLost }) {
       const names = await readSites(client, { ids });
       if (!live_()) return;
       const byId = new Map((names.rows || []).map((r) => [r.id, r]));
-      const cols = ids.map((id) => ({ id, name: byId.get(id)?.name || `Site ${id.slice(-4)}`, timezone: byId.get(id)?.timezone || 'Europe/London' }))
+      const cols = ids.map((id) => ({ id, name: byId.get(id)?.name || `Site ${id.slice(-4)}`, timezone: byId.get(id)?.timezone || 'Europe/London', currency: byId.get(id)?.currency || null }))
         .sort((a, b) => a.name.localeCompare(b.name));
+      setMsmCurrency(msmCurrencyOf(cols));
       setMenu(c.menu); setLive(c); setSites(cols);
       const drafts = s.rows || [];
       setSets(drafts);
