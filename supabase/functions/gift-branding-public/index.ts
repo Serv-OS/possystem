@@ -5,7 +5,7 @@
 // colours, logo, and hero image before rendering.
 //
 // Body: { company_id }
-// Returns: { branding, enabled, limits: { min_minor, max_minor } }
+// Returns: { branding, enabled, limits: { min_minor, max_minor }, currency }
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
@@ -37,7 +37,7 @@ Deno.serve(async (req) => {
 
   const { data } = await platformAdmin
     .from('gift_brand_config')
-    .select('branding, enabled, min_card_value_minor, max_card_value_minor')
+    .select('branding, enabled, min_card_value_minor, max_card_value_minor, currency')
     .eq('company_id', companyId)
     .maybeSingle();
 
@@ -50,5 +50,8 @@ Deno.serve(async (req) => {
       min_minor: data?.min_card_value_minor ?? null,
       max_minor: data?.max_card_value_minor ?? null,
     },
+    // 5.12.211: the card's currency (the one gift-checkout-session charges in), so a US
+    // company's page reads $ not £. Null when the company has no gift config yet.
+    currency: data?.currency || null,
   });
 });
