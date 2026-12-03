@@ -90,6 +90,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { getValidAccessToken, xeroApi } from '../_shared/xero.ts';
+import { isSignInRefused } from '../_shared/xeroTokens.js';
 import { postedElsewhere, setupMadeForAnother, autoPostHeld } from '../_shared/xeroOrg.js';
 import { venueClock, loadAccountingDay, venueSite } from '../_shared/accountingData.ts';
 import { businessDayWindow, isYmd, isBusinessDayOver, lastCompletedBusinessDay, currentBusinessDay, wallClock, addDays } from '../_shared/businessDay.js';
@@ -828,7 +829,12 @@ Deno.serve(async (req) => {
   if (auto && !dryRun) {
     try {
       const scan = await scanXeroGaps(sb, platform, locationId, { now, venue });
-      if (scan.gaps.length) {
+      // 3 Dec 2026: while Xero refuses this site's sign in, Push cannot work, so no "press Push"
+      // notices: the one "Xero is disconnected" notice says what to do first.
+      const { data: lastRun } = await sb.from(LOG).select('status,detail').eq('location_id', locationId).eq('kind', 'daily_sales')
+        .order('created_at', { ascending: false }).limit(1);
+      const signInLost = lastRun?.[0]?.status === 'error' && isSignInRefused(lastRun[0]?.detail?.error);
+      if (scan.gaps.length && !signInLost) {
         const { name } = await siteNameFor(locationId, null, false);
         const wrote = await noticeXeroGaps(sb, locationId, name || 'This site', scan.gaps, venue.currency);
         console.warn(`[xero-sales] gap scan: ${scan.gaps.map((g) => g.date).join(', ')} not posted at ${locationId}; ${wrote} new notice(s)`);

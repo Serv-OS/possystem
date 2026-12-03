@@ -13,6 +13,8 @@
 // organisations, so a family fenced by organisation would split one token chain in two and the
 // half that refreshed second would be left holding a spent refresh token.
 
+import { stableUuid } from './stableId.js';
+
 /** The claims of a Xero access token (a JWT), or null. Read only for our own stored rows. */
 export function xeroClaimsFromToken(jwt) {
   const part = String(jwt ?? '').split('.')[1];
@@ -54,4 +56,42 @@ export function pickTokenDonor(rows, self) {
   const fam = tokenFamily(rows, self).filter((r) => r.refresh_token && r.refresh_token !== self.refresh_token);
   fam.sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')));
   return fam[0] || null;
+}
+
+// ── SIGN IN LOST (3 Dec 2026) ────────────────────────────────────────────────
+// Xero refused the stored sign in (invalid_grant: the refresh token was spent or revoked) and
+// no other site signed in by the same Xero user holds a newer one. Every post for the site
+// fails until someone signs in again. Coffee Boy found this 3 days late (1 to 3 Dec, five
+// sites): the only sign was a raw token error on each day. Now the first refusal writes ONE
+// venue notice per site and sign in, and the Xero screen says so in red.
+
+export const SIGN_IN_LOST_CODE = 'xero_sign_in_lost';
+
+/** True when an error (or its text) says Xero refused the stored sign in. */
+export function isSignInRefused(err) {
+  if (err && typeof err === 'object' && err.code === SIGN_IN_LOST_CODE) return true;
+  const t = String(err?.message ?? err ?? '');
+  return /invalid_grant|token refresh failed|no longer accepts the sign in/i.test(t);
+}
+
+/** The words a person reads on a failed day and on the Xero screen. */
+export function signInLostWords(xeroSaid) {
+  const said = String(xeroSaid || '').match(/"error_description"\s*:\s*"([^"]+)"/)?.[1] || '';
+  return `Xero no longer accepts the sign in for this site, so nothing can be sent to Xero.${said ? ` (Xero said: ${said}.)` : ''} Open Back Office, Xero and press Reconnect Xero. Sign in with the same Xero login as before: other sites that use that login start working again by themselves. Then press Push on each day that was not posted.`;
+}
+
+/** The venue notice (venue_messages) for one site whose sign in was lost. */
+export function signInLostNotice({ siteName, orgName }) {
+  const site = String(siteName || 'This site').trim() || 'This site';
+  const org = String(orgName || '').trim();
+  return {
+    kind: 'action',
+    title: 'Xero is disconnected',
+    body: `${site}: Xero no longer accepts this site's sign in, so sales are not being sent${org ? ` to ${org}` : ' to Xero'}. Open Back Office, Xero and press Reconnect Xero. Sign in with the same Xero login as before. Then press Push on each day that was not posted.`,
+  };
+}
+
+/** One notice per site and sign in: a new sign in that is lost again gets a new notice. */
+export function signInLostNoticeId(locationId, signInKey) {
+  return stableUuid(`xero-sign-in-lost|${locationId}|${signInKey || 'unknown'}`);
 }

@@ -42,7 +42,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { authorizeUrl, exchangeCode, getConnections, getValidAccessToken, signState, verifyState, XERO_SCOPES, XERO_PAYROLL_SCOPES } from '../_shared/xero.ts';
 import { organisationForSignIn, signInGrantFresh, shouldAskWhichOrganisation, autoPostHeld, signInHolds, organisationChoices, mappingForNewOrganisation, autoDailyAfterOrganisationChange, allowedOrganisations, previousOrganisation } from '../_shared/xeroOrg.js';
 import { secondStepRefusal } from '../_shared/second-step.ts';
-import { xeroUserIdFromToken, xeroAuthEventIdFromToken } from '../_shared/xeroTokens.js';
+import { xeroUserIdFromToken, xeroAuthEventIdFromToken, isSignInRefused } from '../_shared/xeroTokens.js';
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
@@ -325,7 +325,15 @@ Deno.serve(async (req) => {
   if (action === 'status') {
     const { data: c } = await sb.from('xero_connections').select('*').eq('location_id', locationId).maybeSingle();
     const last = c ? await lastOrganisationRecord(locationId).catch(() => null) : null;
-    return json(publicStatus(c, last && last.via !== 'disconnect' ? last : null));
+    // 3 Dec 2026: does Xero still accept this site's sign in? getValidAccessToken refreshes only
+    // when the token is near its end (and rotates every site sharing it), so this costs nothing
+    // most of the time. Only a refused sign in is reported; any other failure says nothing.
+    let signInLost: string | null = null;
+    if (c && CLIENT_ID && CLIENT_SECRET) {
+      try { await getValidAccessToken(sb, locationId, CLIENT_ID, CLIENT_SECRET); }
+      catch (e) { if (isSignInRefused(e)) signInLost = (e as Error).message; }
+    }
+    return json({ ...publicStatus(c, last && last.via !== 'disconnect' ? last : null), sign_in_lost: signInLost });
   }
 
   // ── organisations: every Xero organisation this site's stored sign in can see ──
