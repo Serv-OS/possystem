@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.213',
+    date: '3 Dec 2026',
+    items: [
+      'Multi site menu: prices show in the company\'s own currency. A US company like Mozz showed £ when the browser had last opened a UK venue; it now shows $ for every price, group price and change. A company whose sites use more than one currency keeps the venue\'s own symbol.',
+    ],
+  },
+  {
     v: '5.12.212',
     date: '3 Dec 2026',
     items: [
