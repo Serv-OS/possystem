@@ -888,9 +888,9 @@ export default function KioskProductModal({ item, allItems = [], brandColor, bra
                   const priceLabel = g.__isVariantGroup
                     ? money(Number(opt.__absolutePrice ?? 0))
                     : (opt.price && opt.price > 0)
-                      ? '+£' + Number(opt.price).toFixed(2)
+                      ? '+' + money(Number(opt.price))
                       : (opt.price && opt.price < 0)
-                        ? '-£' + Math.abs(opt.price).toFixed(2)
+                        ? '-' + money(Math.abs(opt.price))
                         : '';
                   const atCap = picked.length >= g._max && !g._isSingle;
                   const showStepper = (!g._isSingle && optCount > 0) && !isOnceEach(g);   // 5.12.112: once each has no stepper, a tap takes it off
@@ -1106,7 +1106,7 @@ export default function KioskProductModal({ item, allItems = [], brandColor, bra
                             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                               {(sub.options || []).map(subOpt => {
                                 const isSubSel = subSel.includes(subOpt.id);
-                                const subPriceLabel = (subOpt.price && subOpt.price > 0) ? '+£' + Number(subOpt.price).toFixed(2) : '';
+                                const subPriceLabel = (subOpt.price && subOpt.price > 0) ? '+' + money(Number(subOpt.price)) : '';
                                 // v5.5.27: sub-options also inherit from sold-alone subitems by name match.
                                 const subEffective = resolveOpt(subOpt);
                                 return (
