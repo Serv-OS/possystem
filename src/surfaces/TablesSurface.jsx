@@ -29,6 +29,7 @@ const STATUS = {
   // as free, but keeps its own label so staff know the bill lives elsewhere.
   joined:    { color:'#e8a020', bg:'rgba(232,160,32,.10)', border:'rgba(232,160,32,.3)',  label:'Joined'    },
 };
+import { showPhone } from '../lib/regionPack';   // 5.12.212: (801) 555-1234 at a US venue
 
 function mins(ts) {
   if (!ts) return 0;
@@ -240,7 +241,7 @@ function ReservationModal({ table, existing, onConfirm, onCancel }) {
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--t1)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{c.name}</div>
                     <div style={{ fontSize: 11, color: 'var(--t3)', marginTop: 1, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>
-                      {c.phone_raw || c.phone}
+                      {showPhone(c.phone_raw || c.phone)}
                       {Array.isArray(c.allergens) && c.allergens.length > 0 && (
                         <span style={{ marginLeft: 6, color:'#e8a020' }}>· <Icon name="warn" size={11} style={{ display:'inline-block', verticalAlign:'-2px', marginRight:4 }} />{c.allergens.join(', ')}</span>
                       )}
@@ -1081,7 +1082,7 @@ export default function TablesSurface() {
                         {selectedTable.session.customer.name || 'Guest'}
                       </div>
                       <div style={{ fontSize:12, color:'var(--t3)' }}>
-                        {selectedTable.session.customer.phone}
+                        {showPhone(selectedTable.session.customer.phone)}
                       </div>
                       {Array.isArray(selectedTable.session.customer.allergens) && selectedTable.session.customer.allergens.length > 0 && (
                         <div style={{ fontSize:11, color:'var(--orn)', marginTop:4 }}>

@@ -40,7 +40,7 @@ import { createSessionToken as mintSessionToken, verifySessionToken as readSessi
 import { giftCardRecipientFilter, memberGiftCards, MEMBER_GIFT_CARD_COLUMNS } from '../_shared/giftCardMatch.ts';
 import { resolveSenderForOrg } from '../_shared/sending-domain.ts';
 import { maskEmail } from '../_shared/customerMergePlan.js';
-import { orgPhoneRegion, smsPhoneKey, phoneKeyReadable } from '../_shared/phoneKey.js';
+import { orgPhoneRegion, smsPhoneKey, phoneKeyReadable, phoneRegionFromCurrency } from '../_shared/phoneKey.js';
 import { readCustomerByPhone } from '../_shared/customerPhoneRead.js';
 import {
   JOIN_MESSAGES, joinMessage, saveMemberProfile, joinNotice, providerEmailRequest, pickPortalVenue, portalVenueName,
@@ -646,7 +646,15 @@ Deno.serve(async (req) => {
   if (!tokenOnlyAction && !rawPhone) return json({ error: 'phone required' }, 400);
 
   const org = tokenOnlyAction ? null : await loginOrg(companyId);
-  const phoneRegion = org?.region || '';
+  let phoneRegion = org?.region || '';
+  // 5.12.212: a company with UK and US sites has no one country, so a guest typing 8015551234 was
+  // asked for a country code. The site the guest is at (when the page names it) settles it.
+  if (!tokenOnlyAction && !phoneRegion && typeof body.location_id === 'string' && body.location_id) {
+    try {
+      const { data: here } = await opsAdmin.from('locations').select('currency').eq('id', body.location_id).maybeSingle();
+      phoneRegion = phoneRegionFromCurrency(here?.currency) || '';
+    } catch { /* stays unknown: the country code is asked for, as before */ }
+  }
   const phone = tokenOnlyAction ? null : loginPhone(rawPhone, phoneRegion);
   if (!tokenOnlyAction && !phone) return json({ error: 'Invalid phone number' }, 400);
   // Twilio texts only a whole international number: say what is missing instead of a failed send.

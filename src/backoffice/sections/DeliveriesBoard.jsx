@@ -12,6 +12,7 @@ import { statusLabel, isTerminalStatus } from '../../lib/delivery/status';
 import { money } from '../../lib/currency';
 import { activeRegionPack } from '../../lib/regionPack';
 import { US_COURIER_LINE } from '../../lib/usCourierWords';
+import { showPhone } from '../../lib/regionPack';   // 5.12.212: (801) 555-1234 at a US venue
 
 const fmtAddr = (a) => !a ? '' : (typeof a === 'string' ? a : [a.line1, a.line2, a.city, a.postcode].filter(Boolean).join(', '));
 const fmtTime = (t) => { if (!t) return '—'; const d = new Date(t); return isNaN(d.getTime()) ? String(t) : d.toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }); };
@@ -147,7 +148,7 @@ export default function DeliveriesBoard() {
                 {detail.order?.customer && (
                   <div style={{ fontSize: 12.5, color: 'var(--t2)', lineHeight: 1.5, borderTop: '1px solid var(--bdr)', paddingTop: 12, marginBottom: 12 }}>
                     {detail.order.customer.name && <div style={{ fontWeight: 700, color: 'var(--t1)' }}>{detail.order.customer.name}</div>}
-                    {detail.order.customer.phone && <div>{detail.order.customer.phone}</div>}
+                    {detail.order.customer.phone && <div>{showPhone(detail.order.customer.phone)}</div>}
                     {detail.order.customer.address && <div>{fmtAddr(detail.order.customer.address)}</div>}
                   </div>
                 )}

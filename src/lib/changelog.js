@@ -1,5 +1,19 @@
 export const CHANGELOG = [
   {
+    v: '5.12.212',
+    date: '3 Dec 2026',
+    items: [
+      'US venues use US phone numbers everywhere (Peter, 3 Dec 2026: "US accounts use a US phone number", "make sure texts come from a US number too", "only for US accounts").',
+      'Texts: a US venue\'s texts now go out from our US number, (628) 377-3923. That covers order ready, waitlist, bookings, reviews, staff and stock alerts, the loyalty welcome and marketing. UK venues keep the UK number, unchanged.',
+      'A number typed without its country code is read the venue\'s way before it is texted: (801) 555-1234 at a US venue is +1 801 555 1234. Booking reminders, review texts, stock alerts and marketing test sends used to fail on a number typed like that.',
+      'Customer display: a US venue takes only a real US number (10 digits, or 11 starting with 1), shown as (801) 555-1234 while it is typed. Before, any 7 to 15 digits were taken.',
+      'Kiosk: the country label reads US +1 at a US venue (was GB +44), and the keypad writes (415) 555-0123 and takes a leading 1.',
+      'US screens show numbers as (801) 555-1234: customers, loyalty, bookings, waitlist, tables, collection, transactions, deliveries, catering and reports. UK screens show numbers exactly as before.',
+      'The gift card page, online ordering words and the customer import template give a US example at a US venue. A company with UK and US sites now reads a guest\'s number with the site they are at, instead of asking for a country code.',
+      'No database update is needed.',
+    ],
+  },
+  {
     v: '5.12.211',
     date: '3 Dec 2026',
     items: [

@@ -29,6 +29,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { toE164 as regionE164 } from '../_shared/regionPack.js';
+import { smsFrom } from '../_shared/smsSender.ts';
 import { resolveSenderFrom, callerCanBrandForLocation, type Sender } from '../_shared/sending-domain.ts';
 import { resolveAndRender } from '../_shared/template-resolver.ts';
 import { wrapInEmailHtml } from '../_shared/template-resolver.ts';
@@ -70,16 +71,16 @@ const json = (b: unknown, s = 200) =>
 // refuses. No currency reads as the UK; what cannot be read is sent as before.
 function toE164(phone: string, currency?: string | null): string {
   const clean = phone.replace(/\s/g, '');
-  const read = regionE164(clean, currency || 'GBP');
-  if (read) return read;
-  if (clean.startsWith('+')) return clean;
-  if (clean.startsWith('0')) return '+44' + clean.slice(1);
-  return '+' + clean;
+  // 5.12.212: a number the venue's country cannot read is not texted. The old fallback made a US
+  // venue's 555-1234 into +5551234 and any 0 number into a UK one.
+  return regionE164(clean, currency || 'GBP') || '';
 }
 
 // ── SMS via Twilio ───────────────────────────────────────────────────
-async function sendSms(to: string, message: string): Promise<boolean> {
-  if (!TWILIO_SID || !TWILIO_TOKEN || !TWILIO_FROM) return false;
+async function sendSms(to: string, message: string, currency?: string | null): Promise<boolean> {
+  // 5.12.212: a US venue's welcome text goes from the US number, every other venue's from the UK one.
+  const from = smsFrom(currency ?? null, to) || TWILIO_FROM;
+  if (!TWILIO_SID || !TWILIO_TOKEN || !from || !to) return false;
   try {
     const url = `https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SID}/Messages.json`;
     const res = await fetch(url, {
@@ -88,7 +89,7 @@ async function sendSms(to: string, message: string): Promise<boolean> {
         'Authorization': 'Basic ' + btoa(`${TWILIO_SID}:${TWILIO_TOKEN}`),
         'Content-Type': 'application/x-www-form-urlencoded',
       },
-      body: new URLSearchParams({ To: to, From: TWILIO_FROM, Body: message }),
+      body: new URLSearchParams({ To: to, From: from, Body: message }),
     });
     return res.ok;
   } catch {
@@ -205,7 +206,7 @@ Deno.serve(async (req) => {
     // An empty {{portal_url}} never leaves a dangling "View your account:" line (v5.9.85).
     const smsMsg = dropEmptyLinkLines(rendered?.body || `Hi ${firstName || 'there'}! Welcome to ${venueName}! You're now earning loyalty points on every order.`);
 
-    smsSent = await sendSms(e164, smsMsg);
+    smsSent = await sendSms(e164, smsMsg, loc?.currency ?? null);
 
     // Audit log
     try {

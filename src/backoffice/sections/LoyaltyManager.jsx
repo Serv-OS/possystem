@@ -18,6 +18,7 @@ import {
   categoryIdChips, removeCategoryIdChip, itemEntriesFromIds, itemIdsFromEntries,
 } from '../../lib/loyaltyCategoryPicker';
 import { Icon, EmojiIcon } from '../../components/ServOSIcons';
+import { showPhone } from '../../lib/regionPack';   // 5.12.212: (801) 555-1234 at a US venue
 
 const FUNCTIONS_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1`;
 
@@ -1420,7 +1421,7 @@ function MembersPanel({ config }) {
                   </div>
                   {m.email && <div style={{ fontSize: 11, color: 'var(--t4)', marginTop: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.email}</div>}
                 </div>
-                <div style={{ color: 'var(--t2)', fontFamily: 'var(--font-mono)', fontSize: 11 }}>{m.phone || '—'}</div>
+                <div style={{ color: 'var(--t2)', fontFamily: 'var(--font-mono)', fontSize: 11 }}>{showPhone(m.phone) || '—'}</div>
                 <div style={{ color: 'var(--t4)', fontFamily: 'var(--font-mono)', fontSize: 11 }}>{m.member_code || '—'}</div>
                 <div style={{ textAlign: 'right', color: 'var(--acc)', fontWeight: 700, fontFamily: 'var(--font-mono)' }}>{(m.points_balance || 0).toLocaleString()}</div>
                 <div style={{ textAlign: 'right', color: 'var(--t1)', fontFamily: 'var(--font-mono)' }}>{m.visit_count || 0}</div>

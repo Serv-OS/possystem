@@ -157,14 +157,60 @@ export function toE164(raw, countryCodeOrVenue = '44') {
   if (s.startsWith('00')) return valid('+' + s.slice(2));
   if (cc === '1') {
     // North American numbers: ten digits (area code first, never 0 or 1), or eleven with the 1.
-    if (/^[2-9]\d{9}$/.test(s)) return '+1' + s;
-    if (/^1[2-9]\d{9}$/.test(s)) return '+' + s;
+    // 5.12.212: the exchange (digits 4 to 6) never starts 0 or 1 either.
+    if (/^[2-9]\d{2}[2-9]\d{6}$/.test(s)) return '+1' + s;
+    if (/^1[2-9]\d{2}[2-9]\d{6}$/.test(s)) return '+' + s;
     return null;
   }
   if (s.startsWith('0')) return valid('+' + cc + s.slice(1));          // national 0 dropped
   if (s.startsWith(cc)) return valid('+' + s);                         // country code without the +
   if (/^[1-9]\d{6,14}$/.test(s)) return valid('+' + cc + s);           // bare national, no leading 0
   return null;
+}
+
+/**
+ * 5.12.212: a phone number the way people write it in the venue's country, for showing on screen.
+ *   US venue   +18015551234 / 8015551234 / 1-801-555-1234  -> (801) 555-1234
+ *   UK venue   +447700900123 / 07700900123                 -> 07700 900123
+ *   a number from another country (a +44 at a US venue)    -> +44 7700 900123
+ * Anything that is not a phone number is shown as it was typed (never hidden, never ''), and an
+ * empty value reads ''.
+ */
+export function formatPhone(raw, venue = 'GBP') {
+  if (raw == null) return '';
+  const typed = String(raw).trim();
+  if (!typed) return '';
+  const e = toE164(typed, venue);
+  if (!e) return typed;
+  const home = PACKS[regionOf(venue)].phoneDefaultCountryCode;
+  if (e.startsWith('+1') && e.length === 12) {
+    const d = e.slice(2);
+    const local = `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`;
+    return home === '1' ? local : `+1 ${local}`;
+  }
+  if (e.startsWith('+44')) {
+    const n = e.slice(3);
+    if (home === '44') return n.startsWith('7') ? `0${n.slice(0, 4)} ${n.slice(4)}` : `0${n}`;
+    return n.startsWith('7') ? `+44 ${n.slice(0, 4)} ${n.slice(4)}` : `+44 ${n}`;
+  }
+  if (e.startsWith('+353') && home === '353') return `0${e.slice(4)}`;
+  return e;
+}
+
+/**
+ * 5.12.212 (Peter, 3 Dec 2026: "US accounts use a US phone number", "make sure texts come from a
+ * US number too", "only for US accounts"): which of our numbers a text goes out from.
+ *   a US venue           the US number (env TWILIO_FROM_NUMBER_US), when it is set
+ *   every other venue    the UK number (env TWILIO_FROM_NUMBER), exactly as before
+ *   venue not known      by the number being texted: a +1 number gets the US number, else the UK one
+ * Pure: the caller passes the two numbers in, so tests run without Deno.
+ * @param {{venue?: object|string|null, to?: string, ukFrom?: string, usFrom?: string}} o
+ * @returns {string} the From number ('' when none is set)
+ */
+export function smsFromFor({ venue = null, to = '', ukFrom = '', usFrom = '' } = {}) {
+  const known = venue && (typeof venue === 'string' ? venue.trim() : (venue.country || venue.currency));
+  const us = known ? regionOf(venue) === 'US' : String(to || '').startsWith('+1');
+  return (us && usFrom) ? usFrom : (ukFrom || '');
 }
 
 /**

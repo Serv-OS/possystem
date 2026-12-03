@@ -7,7 +7,7 @@
 // the pack follows the venue, as the currency does.
 
 import { getActiveCurrencyCode } from './currency';
-import { regionPack, regionOf, toE164 as toE164For, wfMoneyText, fmtDateNumeric } from '../../supabase/functions/_shared/regionPack.js';
+import { regionPack, regionOf, toE164 as toE164For, formatPhone as formatPhoneFor, wfMoneyText, fmtDateNumeric } from '../../supabase/functions/_shared/regionPack.js';
 
 export { regionPack, regionOf, DOC_INFO, docLabel, docFilePrefix, payPeriodAllowed, fmtDateNumeric, wfMoneyText } from '../../supabase/functions/_shared/regionPack.js';
 
@@ -24,6 +24,18 @@ export function activeCountry() {
 /** A phone number in E.164, read with the active venue's country unless one is given. */
 export function toE164(raw, countryCodeOrVenue) {
   return toE164For(raw, countryCodeOrVenue ?? getActiveCurrencyCode());
+}
+
+/** 5.12.212: a phone number written the active venue's way: (801) 555-1234 (US), 07700 900123 (UK). */
+export function formatPhone(raw, countryCodeOrVenue) {
+  return formatPhoneFor(raw, countryCodeOrVenue ?? getActiveCurrencyCode());
+}
+
+/** 5.12.212: a stored phone number shown on screen. A US venue reads it (801) 555-1234; every other
+ *  venue sees it exactly as stored, as before (no change for UK screens). */
+export function showPhone(raw) {
+  if (raw == null || raw === '') return raw ?? '';
+  return activeCountry() === 'US' ? formatPhoneFor(raw, 'USD') : raw;
 }
 
 /** Workforce money for the active venue: "£1,234" for a UK venue (as before), "$1,234" for a US one. */

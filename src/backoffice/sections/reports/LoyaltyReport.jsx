@@ -10,6 +10,7 @@ import { supabase, platformSupabase, getLocationId, getActiveLocationSync } from
 import { money } from '../../../lib/currency';
 import { EmojiIcon } from '../../../components/ServOSIcons';
 import { localeDateString, localeString, zoneOr } from '../../../lib/venueDates';
+import { showPhone } from '../../../lib/regionPack';   // 5.12.212: (801) 555-1234 at a US venue
 
 // 28 Sep 2026 (Peter: "its also capped to 1000 in the loyalty reports"): the API returns at most
 // 1,000 rows per request, so members and stamp cards stopped at 1,000 and the period's
@@ -310,7 +311,7 @@ function MembersTab({ data }) {
               <span style={{ fontWeight: 800, color: i < 3 ? 'var(--acc)' : 'var(--t4)', fontSize: 11 }}>{i + 1}</span>
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontWeight: 700, color: 'var(--t1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name || 'Unnamed'}</div>
-                <div style={{ fontSize: 10, color: 'var(--t4)' }}>{c.phone_raw || c.phone || c.email || ''}</div>
+                <div style={{ fontSize: 10, color: 'var(--t4)' }}>{showPhone(c.phone_raw || c.phone) || c.email || ''}</div>
               </div>
               <div style={{ textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--acc)' }}>{fmt((m.lifetime_spend_minor || 0) / 100)}</div>
               <div style={{ textAlign: 'right', fontFamily: 'var(--font-mono)', color: 'var(--t1)' }}>{(m.points_balance || 0).toLocaleString()}</div>

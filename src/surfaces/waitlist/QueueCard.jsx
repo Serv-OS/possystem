@@ -17,6 +17,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../../store';
 import { STATUS, waitState } from '../../lib/waitlist/waitlist';
 import { Icon } from '../../components/ServOSIcons';
+import { formatPhone } from '../../lib/regionPack';
 
 const mono = { fontFamily: 'var(--font-mono)' };
 
@@ -27,13 +28,9 @@ const mmss = (ms) => {
   return `${m}:${String(ss).padStart(2, '0')}`;
 };
 
-// pretty UK-ish phone grouping; falls back to raw
+// 5.12.212: the venue's way, (801) 555-1234 at a US venue, 07700 900123 at a UK one; falls back to raw.
 function fmtPhone(p) {
-  if (!p) return '';
-  const d = String(p).replace(/[^\d+]/g, '');
-  if (d.startsWith('+44') && d.length >= 12) return `${d.slice(0, 3)} ${d.slice(3, 7)} ${d.slice(7)}`;
-  if (d.length === 11) return `${d.slice(0, 5)} ${d.slice(5)}`;
-  return p;
+  return formatPhone(p);
 }
 
 const PILL = {

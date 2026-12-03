@@ -28,6 +28,8 @@ import { secondStepRefusal } from '../_shared/second-step.ts';
 import { mentionsLoyalty } from '../_shared/loyaltyMerge.js';
 import { loyaltyValuesFor, BLANK_LOYALTY } from '../_shared/loyaltyMergeRead.ts';
 import { trackLinks } from '../_shared/marketingTracking.ts';
+import { smsFrom, opsOrgCurrency, SMS_FROM_US } from '../_shared/smsSender.ts';
+import { toE164 as regionE164 } from '../_shared/regionPack.js';
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
@@ -175,9 +177,11 @@ async function sendEmail(to: string, subject: string, html: string, text: string
   throw new Error(`email provider '${EMAIL_PROVIDER}' is log-only`); // caught → treated as sandbox upstream
 }
 
-async function sendSms(to: string, body: string): Promise<{ id?: string }> {
-  if (!TWILIO_SID || !TWILIO_TOKEN || !TWILIO_FROM) throw new Error('twilio not configured');
-  const form = new URLSearchParams({ To: to, From: TWILIO_FROM, Body: body.slice(0, 1600) });
+async function sendSms(to: string, body: string, currency: string | null = null): Promise<{ id?: string }> {
+  // 5.12.212: a US company's texts go from the US number, every other company's from the UK one.
+  const from = smsFrom(currency, to) || TWILIO_FROM;
+  if (!TWILIO_SID || !TWILIO_TOKEN || !from) throw new Error('twilio not configured');
+  const form = new URLSearchParams({ To: to, From: from, Body: body.slice(0, 1600) });
   const r = await withRetry(() => fetch(`https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SID}/Messages.json`, {
     method: 'POST', headers: { Authorization: 'Basic ' + btoa(`${TWILIO_SID}:${TWILIO_TOKEN}`), 'content-type': 'application/x-www-form-urlencoded' },
     body: form.toString(),
@@ -221,9 +225,13 @@ Deno.serve(async (req) => {
     if (!customer) return json({ error: 'customer not found in this org' }, 404);
   }
   const customerId: string | null = customer?.id ?? null;
+  // 5.12.212: a phone typed without +1 / +44 (a test send of (801) 555-1234) is read with the
+  // company's country; one it cannot read goes through as typed, as before.
+  const orgCurrency = channel === 'sms' ? await opsOrgCurrency(opsAdmin, org_id) : null;
+  const typedPhone = channel === 'email' ? '' : String(to.phone || customer?.phone || '').replace(/\s/g, '');
   const address = channel === 'email'
     ? String(to.email || customer?.email || '').trim()
-    : String(to.phone || customer?.phone || '').replace(/\s/g, '');
+    : ((typedPhone && regionE164(typedPhone, orgCurrency || 'GBP')) || typedPhone);
 
   const bypassConsent = body?.bypass_consent === true; // transactional override; never set for marketing blasts
   const idempotencyKey = body?.idempotency_key ? String(body.idempotency_key) : null;
@@ -257,7 +265,8 @@ Deno.serve(async (req) => {
     return json({ ok: false, status: 'unreachable', message_id: r.id });
   }
   // ---- gate: suppression (hard block, always) ----
-  if (await isSuppressed(org_id, channel, address)) {
+  // 5.12.212: the number as typed too, so a suppression saved before numbers were read still blocks.
+  if (await isSuppressed(org_id, channel, address) || (typedPhone && typedPhone !== address && await isSuppressed(org_id, channel, typedPhone))) {
     const r = await logRow({ status: 'suppressed', subject: body?.subject || null });
     return json({ ok: false, status: 'suppressed', message_id: r.id });
   }
@@ -295,7 +304,7 @@ Deno.serve(async (req) => {
 
   // ---- sandbox? (forced, or no real provider configured) ----
   const emailLive = EMAIL_PROVIDER === 'resend' ? !!RESEND_KEY : EMAIL_PROVIDER === 'postmark' ? !!POSTMARK_TOKEN : EMAIL_PROVIDER === 'sendgrid' ? !!SENDGRID_KEY : false;
-  const smsLive = !!(TWILIO_SID && TWILIO_TOKEN && TWILIO_FROM);
+  const smsLive = !!(TWILIO_SID && TWILIO_TOKEN && (TWILIO_FROM || SMS_FROM_US));
   const live = channel === 'email' ? emailLive : smsLive;
   const sandbox = FORCE_SANDBOX || body?.sandbox === true || !live;
 
@@ -311,7 +320,7 @@ Deno.serve(async (req) => {
     const sender = await resolveSenderForOrg(opsAdmin, org_id, EMAIL_FROM);   // per-org branded From, else platform default
     const res = channel === 'email'
       ? await sendEmail(address, subject || '(no subject)', html, text, link, sender)
-      : await sendSms(address, smsBody);
+      : await sendSms(address, smsBody, orgCurrency);
     const r = await logRow({ status: 'sent', subject: subject || null, preview, provider: channel === 'email' ? EMAIL_PROVIDER : 'twilio', provider_message_id: res.id || null, sent_at: new Date().toISOString() });
     return json({ ok: true, status: 'sent', message_id: r.id, provider_message_id: res.id || null });
   } catch (e) {

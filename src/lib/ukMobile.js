@@ -51,8 +51,35 @@ export function ukRuleApplies(currency) {
  */
 export function displayNumberAccepted(raw, currency = 'GBP') {
   if (ukRuleApplies(currency)) return isUkMobile(raw);
+  // 5.12.212 (Peter, 3 Dec 2026: "US accounts use a US phone number"): a US venue takes a US number
+  // only: ten digits (area code and exchange never start 0 or 1), or eleven with the leading 1.
+  if (usRuleApplies(currency)) return isUsNumber(raw);
   const d = str(raw).replace(/\D/g, '');
   return d.length >= 7 && d.length <= 15;
+}
+
+/** 5.12.212: does the US rule apply to this till? A USD till does. */
+export function usRuleApplies(currency) {
+  return str(currency).trim().toUpperCase() === 'USD';
+}
+
+/** A US number: (801) 555-1234, 801-555-1234, 8015551234, 1 801 555 1234 or +18015551234. */
+export function isUsNumber(raw) {
+  const s = str(raw).trim();
+  if (!s || !/^\+?[\d\s().-]+$/.test(s)) return false;
+  const d = s.replace(/\D/g, '');
+  return /^1?[2-9]\d{2}[2-9]\d{6}$/.test(d) && (!s.startsWith('+') || d.length === 11);
+}
+
+/** 5.12.212: the keypad's digits the venue's way while they are typed: (801) 555-1234 for a US till. */
+export function keypadText(digits, currency) {
+  const d = str(digits).replace(/\D/g, '');
+  if (!usRuleApplies(currency)) return d;
+  const n = d.length === 11 && d.startsWith('1') ? d.slice(1) : d;
+  if (n.length > 10) return d;
+  if (n.length <= 3) return n;
+  if (n.length <= 6) return `(${n.slice(0, 3)}) ${n.slice(3)}`;
+  return `(${n.slice(0, 3)}) ${n.slice(3, 6)}-${n.slice(6)}`;
 }
 
 /** The words the display shows for a number it will not send. */

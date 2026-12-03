@@ -15,6 +15,7 @@ import { Icon } from './ServOSIcons';
 import { activeCountry, activeRegionPack } from '../lib/regionPack';
 import { postcodeLabel, addressCountry } from '../lib/online/deliveryCoverage';
 import { getActiveCurrencyCode } from '../lib/currency';
+import { showPhone } from '../lib/regionPack';   // 5.12.212: (801) 555-1234 at a US venue
 
 // forTable: a dine in form opened on a floor table ('Attach to table'); false for a walk in dine in
 // order ('Add customer to order'). Missing means a table (TablesSurface never passes it).
@@ -278,7 +279,7 @@ export default function CustomerModal({ orderType, existing, onConfirm, onCancel
                 </div>
                 <div style={{ flex: 1 }}>
                   <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--t1)' }}>{c.name}</div>
-                  <div style={{ fontSize: 11, color: 'var(--t3)', marginTop: 1 }}>{c.phone} · {c.visits} visit{c.visits!==1?'s':''} · {c.lastOrder}</div>
+                  <div style={{ fontSize: 11, color: 'var(--t3)', marginTop: 1 }}>{showPhone(c.phone)} · {c.visits} visit{c.visits!==1?'s':''} · {c.lastOrder}</div>
                 </div>
                 <div style={{ fontSize: 11, color: 'var(--acc)', fontWeight: 600 }}>Select →</div>
               </div>

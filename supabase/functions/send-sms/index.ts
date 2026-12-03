@@ -17,12 +17,15 @@
 // Required secrets:
 //   TWILIO_ACCOUNT_SID
 //   TWILIO_AUTH_TOKEN
-//   TWILIO_FROM_NUMBER   — E.164 format, e.g. "+447576584620"
+//   TWILIO_FROM_NUMBER   — E.164 format, e.g. "+447576584620" (every venue that is not in the US)
+//   TWILIO_FROM_NUMBER_US — 5.12.212: the US number a US venue's texts go out from
 //
 // Deploys to Ops DB project (tbetcegmszzotrwdtqhi).
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { secondStepRefusal } from '../_shared/second-step.ts';
+import { smsFrom, opsVenueCurrency } from '../_shared/smsSender.ts';
+import { toE164 as regionE164 } from '../_shared/regionPack.js';
 
 const ACCOUNT_SID = Deno.env.get('TWILIO_ACCOUNT_SID') ?? '';
 const AUTH_TOKEN = Deno.env.get('TWILIO_AUTH_TOKEN') ?? '';
@@ -78,8 +81,14 @@ Deno.serve(async (req) => {
     return json({ error: 'missing required fields: to, message, location_id' }, 400);
   }
 
-  // Validate E.164 format
-  const phone = body.to.replace(/\s/g, '');
+  // 5.12.212: the venue's country reads a number typed without its code ((801) 555-1234 at a US
+  // venue is +18015551234, 07700 900123 at a UK one +447700900123). Callers that sent the number as
+  // the guest typed it (booking reminders, review texts) were refused before. The venue's currency
+  // also picks the From number: a US venue's texts go from the US number, every other venue's from
+  // the UK one.
+  const venueCurrency = await opsVenueCurrency(sb, body.location_id);
+  const typed = String(body.to).replace(/\s/g, '');
+  const phone = regionE164(typed, venueCurrency || 'GBP') || typed;
   if (!/^\+[1-9]\d{6,14}$/.test(phone)) {
     // 5.12.57: no UK example in the words: a US venue reads the same refusal.
     return json({ error: 'invalid phone number: it must be E.164, a + then the country code and the number, no spaces' }, 400);
@@ -88,13 +97,16 @@ Deno.serve(async (req) => {
   // Truncate message to Twilio max (1600 chars)
   const message = body.message.slice(0, 1600);
 
+  // 5.12.212: a US venue's texts go out from the US number, every other venue's from the UK one.
+  const fromNumber = smsFrom(venueCurrency, phone) || FROM_NUMBER;
+
   // Insert audit row
   const { data: row, error: insertErr } = await sb
     .from('sms_messages')
     .insert({
       location_id: body.location_id,
       to_number: phone,
-      from_number: FROM_NUMBER,
+      from_number: fromNumber,
       message,
       type: body.type || 'custom',
       reference_id: body.reference_id || null,
@@ -114,7 +126,7 @@ Deno.serve(async (req) => {
     const twilioUrl = `https://api.twilio.com/2010-04-01/Accounts/${ACCOUNT_SID}/Messages.json`;
     const formData = new URLSearchParams();
     formData.append('To', phone);
-    formData.append('From', FROM_NUMBER);
+    formData.append('From', fromNumber);
     formData.append('Body', message);
 
     const res = await fetch(twilioUrl, {

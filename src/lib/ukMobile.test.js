@@ -71,7 +71,7 @@ test('only a UK till uses the UK rule; a US or EU till keeps the old seven digit
 
 test('pins: the display checks before it sends, the till checks again before it creates anything', () => {
   const display = code(read('../surfaces/CustomerDisplaySurface.jsx'));
-  assert.match(display, /import \{ displayNumberAccepted, ukRuleApplies, CHECK_NUMBER_TEXT \} from '\.\.\/lib\/ukMobile'/);
+  assert.match(display, /import \{ displayNumberAccepted, ukRuleApplies, [^}]*CHECK_NUMBER_TEXT \} from '\.\.\/lib\/ukMobile'/);
   const submit = display.slice(display.indexOf('const submitPhone = () => {'), display.indexOf('publishCustomerPhone(phoneInput);'));
   assert.match(submit, /if \(!displayNumberAccepted\(phoneInput, getActiveCurrencyCode\(\)\)\) \{ setPhoneError\(true\); return; \}/,
     'a number that is not accepted is never published to the till');
