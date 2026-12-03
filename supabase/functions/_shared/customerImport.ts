@@ -612,10 +612,14 @@ export function toCsv(rows: unknown): string {
  * example row. Pass { bom: true } for the byte order mark that makes Excel read
  * accented names properly on Windows.
  */
-export function templateCsv(opts?: { bom?: boolean } | null): string {
+export function templateCsv(opts?: { bom?: boolean; country?: string } | null): string {
+  const usTemplate = /^(US|USA)$/i.test(String(opts?.country || ''));
   const example: string[] = [];
   for (let i = 0; i < TEMPLATE_COLUMNS.length; i++) {
     const col = TEMPLATE_COLUMNS[i];
+    // 5.12.212: a US company's template shows a US number ((801) 555-0123 is a 555-01xx number,
+    // kept for examples, so it rings nobody). Brackets and a space keep Excel reading it as text.
+    if (col === 'phone' && usTemplate) { example.push('(801) 555-0123'); continue; }
     example.push(TEMPLATE_EXAMPLE[col] === undefined ? '' : TEMPLATE_EXAMPLE[col]);
   }
   const text = toCsv([TEMPLATE_COLUMNS.slice(), example]);

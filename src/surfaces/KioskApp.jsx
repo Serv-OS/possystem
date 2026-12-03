@@ -4364,7 +4364,7 @@ function ScreenLoyalty({ brandColor, customerName, customerPhone, customerEmail,
                 fontSize: 'clamp(15px, 1.8vw, 18px)', fontWeight: 600, color: 'var(--kFg)',
                 fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0,
               }}>
-                GB +44 <span style={{ color: 'var(--kFgFaint)', fontSize: 12 }}>▾</span>
+                {venueCurrency() === 'usd' ? 'US +1' : 'GB +44'} <span style={{ color: 'var(--kFgFaint)', fontSize: 12 }}>▾</span>
               </div>
               <input
                 value={phone}
@@ -4788,7 +4788,7 @@ function ScreenLoyalty({ brandColor, customerName, customerPhone, customerEmail,
               fontSize: 'clamp(15px, 1.8vw, 18px)', fontWeight: 600, color: 'var(--kFg)',
               fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0,
             }}>
-              GB +44 <span style={{ color: 'var(--kFgFaint)', fontSize: 12 }}>{'▾'}</span>
+              {venueCurrency() === 'usd' ? 'US +1' : 'GB +44'} <span style={{ color: 'var(--kFgFaint)', fontSize: 12 }}>{'▾'}</span>
             </div>
             <input
               value={phone}

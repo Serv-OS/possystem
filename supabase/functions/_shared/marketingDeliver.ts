@@ -14,6 +14,8 @@ import { resendBatchItems, SMS_GAP_MS } from './campaignBatch.js';
 import { mentionsLoyalty } from './loyaltyMerge.js';
 import { loyaltyValuesFor, BLANK_LOYALTY } from './loyaltyMergeRead.ts';
 import { trackLinks } from './marketingTracking.ts';
+import { smsFrom, opsOrgCurrency, SMS_FROM_US } from './smsSender.ts';
+import { toE164 as regionE164 } from './regionPack.js';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
@@ -72,9 +74,11 @@ async function resendBatch(mails: { to: string; subject: string; html: string; t
   return { ids: items.map((_, i) => data[i]?.id ?? null) };
 }
 
-async function sendSms(to: string, body: string): Promise<{ id?: string }> {
-  if (!TWILIO_SID || !TWILIO_TOKEN || !TWILIO_FROM) throw new Error('twilio not configured');
-  const form = new URLSearchParams({ To: to, From: TWILIO_FROM, Body: body.slice(0, 1600) });
+async function sendSms(to: string, body: string, currency: string | null = null): Promise<{ id?: string }> {
+  // 5.12.212: a US company's texts go from the US number, every other company's from the UK one.
+  const from = smsFrom(currency, to) || TWILIO_FROM;
+  if (!TWILIO_SID || !TWILIO_TOKEN || !from) throw new Error('twilio not configured');
+  const form = new URLSearchParams({ To: to, From: from, Body: body.slice(0, 1600) });
   const r = await withRetry(() => fetch(`https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SID}/Messages.json`, {
     method: 'POST', headers: { Authorization: 'Basic ' + btoa(`${TWILIO_SID}:${TWILIO_TOKEN}`), 'content-type': 'application/x-www-form-urlencoded' },
     body: form.toString(),
@@ -107,18 +111,24 @@ export async function deliverBatch(sb: any, p: DeliverParams): Promise<DeliverRe
     const marketing = mine.find((r: any) => /market/i.test(r.purpose || ''));
     consentOf.set(row.customer_id, !!(marketing ?? mine[0]).consented);
   }
+  // 5.12.212: the company's country (its venues' currency) reads a phone typed without +1 / +44.
+  const orgCurrency = channel === 'sms' ? await opsOrgCurrency(sb, p.org_id) : null;
   const addrOf = (r: DeliverRecipient) => {
     const c = cmap.get(r.customer_id);
-    return channel === 'email' ? String(c?.email || '').trim() : String(c?.phone || '').replace(/\s/g, '');
+    if (channel === 'email') return String(c?.email || '').trim();
+    const raw = String(c?.phone || '').replace(/\s/g, '');
+    return (raw && regionE164(raw, orgCurrency || 'GBP')) || raw;
   };
-  const addrs = [...new Set(recips.map(addrOf).filter(Boolean).map((a) => normAddr(channel, a)))];
+  // The number as stored, so a suppression saved before 5.12.212 (as typed) still matches.
+  const rawOf = (r: DeliverRecipient) => channel === 'email' ? '' : String(cmap.get(r.customer_id)?.phone || '').replace(/\s/g, '');
+  const addrs = [...new Set([...recips.map(addrOf), ...recips.map(rawOf)].filter(Boolean).map((a) => normAddr(channel, a)))];
   const { data: sup } = addrs.length
     ? await sb.from('marketing_suppressions').select('address').eq('org_id', p.org_id).eq('channel', channel).in('address', addrs)
     : { data: [] };
   const suppressed = new Set((sup ?? []).map((s: any) => s.address));
 
   const emailLive = EMAIL_PROVIDER === 'resend' && !!RESEND_KEY;
-  const smsLive = !!(TWILIO_SID && TWILIO_TOKEN && TWILIO_FROM);
+  const smsLive = !!(TWILIO_SID && TWILIO_TOKEN && (TWILIO_FROM || SMS_FROM_US));
   const live = channel === 'email' ? emailLive : smsLive;
   const sandbox = FORCE_SANDBOX || p.sandbox === true || !live;
 
@@ -144,7 +154,7 @@ export async function deliverBatch(sb: any, p: DeliverParams): Promise<DeliverRe
     if (!cust) { results.push({ customer_id: r.customer_id, ok: false, status: 'unreachable', error: 'customer not found in this org' }); continue; }
     const address = addrOf(r);
     if (!address) { rows.push({ ...baseRow(r, address), status: 'unreachable', error: `no ${channel} address` }); results.push({ customer_id: r.customer_id, ok: false, status: 'unreachable' }); continue; }
-    if (suppressed.has(normAddr(channel, address))) { rows.push({ ...baseRow(r, address), status: 'suppressed', subject: p.subject || null }); results.push({ customer_id: r.customer_id, ok: false, status: 'suppressed' }); continue; }
+    if (suppressed.has(normAddr(channel, address)) || (rawOf(r) && suppressed.has(normAddr(channel, rawOf(r))))) { rows.push({ ...baseRow(r, address), status: 'suppressed', subject: p.subject || null }); results.push({ customer_id: r.customer_id, ok: false, status: 'suppressed' }); continue; }
     const consent = consentOf.has(r.customer_id) ? consentOf.get(r.customer_id) : !!cust.marketing_opt_in;
     if (!consent) { rows.push({ ...baseRow(r, address), status: 'no_consent', subject: p.subject || null }); results.push({ customer_id: r.customer_id, ok: false, status: 'no_consent' }); continue; }
 
@@ -184,7 +194,7 @@ export async function deliverBatch(sb: any, p: DeliverParams): Promise<DeliverRe
   } else {
     for (const s of toSend) {
       try {
-        const res = await sendSms(s.address, s.sms);
+        const res = await sendSms(s.address, s.sms, orgCurrency);
         rows.push({ ...baseRow(s.r, s.address), status: 'sent', subject: null, preview: s.preview, provider: 'twilio', provider_message_id: res.id || null, sent_at: new Date().toISOString() });
         results.push({ customer_id: s.r.customer_id, ok: true, status: 'sent', provider_message_id: res.id || null });
       } catch (e) {

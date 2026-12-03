@@ -19,6 +19,7 @@ import { useStore } from '../../store';
 import { loadRequests, acceptRequest, declineRequest } from '../../lib/bookings/hostData.js';
 import { requestAlert } from '../../lib/bookings/requestAlerts.js';
 import { DECLINE_DEFAULT } from '../../../supabase/functions/_shared/bookingHost.js';
+import { showPhone } from '../../lib/regionPack';   // 5.12.212: (801) 555-1234 at a US venue
 
 const POLL_MS = 45000;
 const sayDate = (d) => {
@@ -142,7 +143,7 @@ export default function RequestsInbox({ bar = false }) {
                 <div style={{ fontSize: 13.5, fontWeight: 700, marginTop: 4, fontFamily: 'var(--font-mono)' }}>
                   {r.party} guests · {sayDate(r.date)}{r.time ? ` · ${r.time}` : ''}
                 </div>
-                {r.phone && <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 2, fontFamily: 'var(--font-mono)' }}>{r.phone}{r.email ? ` · ${r.email}` : ''}</div>}
+                {r.phone && <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 2, fontFamily: 'var(--font-mono)' }}>{showPhone(r.phone)}{r.email ? ` · ${r.email}` : ''}</div>}
                 {r.note && <div style={{ fontSize: 12.5, color: 'var(--t2)', marginTop: 6, lineHeight: 1.4 }}>{r.note}</div>}
                 {note?.id === r.id && <div role={note.ok ? 'status' : 'alert'} style={{ fontSize: 12.5, marginTop: 8, fontWeight: 700, lineHeight: 1.45, color: note.ok ? 'var(--grn)' : 'var(--red)' }}>{note.text}</div>}
                 {decline?.id === r.id ? (

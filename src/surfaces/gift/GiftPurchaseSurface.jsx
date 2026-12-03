@@ -13,6 +13,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { callGiftPublic, formatAmount, giftSymbol, giftCurrency, buildGiftTheme, fetchGiftBranding, fetchGiftLimits, giftPresetsFor, GIFT_DEFAULT_LIMITS, giftUrl } from './giftHelpers';
 import AdyenPaymentForm from '../../components/AdyenPaymentForm';
 import { supabase } from '../../lib/supabase';
+import { activeCountry } from '../../lib/regionPack';   // 5.12.212: a US gift page shows a US example number
 
 export default function GiftPurchaseSurface({ location }) {
   const [giftBranding, setGiftBranding] = useState(null);
@@ -216,7 +217,7 @@ export default function GiftPurchaseSurface({ location }) {
         <Section title="Your details" t={t}>
           <Input label="Your name" value={senderName} onChange={setSenderName} placeholder="Your name" t={t} />
           <Input label="Your email" type="email" value={senderEmail} onChange={setSenderEmail} placeholder="you@email.com" t={t} />
-          <Input label="Your mobile number" type="tel" value={senderPhone} onChange={v => setSenderPhone(v.replace(/[^0-9 +]/g, ''))} placeholder="07xxx xxx xxx" t={t} inputMode="tel" />
+          <Input label="Your mobile number" type="tel" value={senderPhone} onChange={v => setSenderPhone(v.replace(/[^0-9 +]/g, ''))} placeholder={activeCountry() === 'US' ? '(801) 555-1234' : '07xxx xxx xxx'} t={t} inputMode="tel" />
         </Section>
 
         {/* ── Delivery ───────────────────────────────────── */}

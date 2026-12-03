@@ -80,6 +80,7 @@ import { compareMenuItems } from '../lib/menuItemOrder.js';
 // reads the guest's CRM record once (cached five minutes), renders nothing when there is nothing
 // to say, and nothing at all if it ever fails (bookings/GuestTags.jsx, lib/bookings/tillGuestTags.js).
 import { TillGuestTags } from './bookings/GuestTags.jsx';
+import { showPhone } from '../lib/regionPack';   // 5.12.212: (801) 555-1234 at a US venue
 
 const COURSE_COLORS = {
   0:{label:'Immediate',color:'#22d3ee',bg:'rgba(34,211,238,.1)'},
@@ -1387,7 +1388,7 @@ export default function POSSurface() {
         <div style={{width:32,height:32,borderRadius:'50%',background:'var(--acc-d)',border:'1.5px solid var(--acc-b)',display:'flex',alignItems:'center',justifyContent:'center',fontSize:11,fontWeight:800,color:'var(--acc)',flexShrink:0}}>{customerInitials(customer.name, customer.phone)}</div>
         <div style={{flex:1,minWidth:0}}>
           <div style={{fontSize:13,fontWeight:700,color:'var(--t1)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{customerLabel(customer.name)}{stampChip(customer.stampSummary) ? <span style={{fontSize:11,fontWeight:800,color:'var(--acc)',marginLeft:6,display:'inline-flex',alignItems:'center',gap:3,verticalAlign:'-1px'}}><EmojiIcon value={customer.stampSummary[0]?.icon} fallback="cup" size={12} />{stripEmoji(stampChip(customer.stampSummary))}</span> : null}</div>
-          <div style={{fontSize:11,color:'var(--t3)'}}>{customer.phone}{orderType==='collection'?<> · {customer.isASAP?<><Icon name="bolt" size={11} style={{display:'inline-block',verticalAlign:'-2px',marginRight:4}} />ASAP</>:<><Icon name="clock" size={11} style={{display:'inline-block',verticalAlign:'-2px',marginRight:4}} />{customer.collectionTime}</>}</>:orderType==='dine-in'?(activeTableId?' · Guest':' · Named order'):''}</div>
+          <div style={{fontSize:11,color:'var(--t3)'}}>{showPhone(customer.phone)}{orderType==='collection'?<> · {customer.isASAP?<><Icon name="bolt" size={11} style={{display:'inline-block',verticalAlign:'-2px',marginRight:4}} />ASAP</>:<><Icon name="clock" size={11} style={{display:'inline-block',verticalAlign:'-2px',marginRight:4}} />{customer.collectionTime}</>}</>:orderType==='dine-in'?(activeTableId?' · Guest':' · Named order'):''}</div>
           {/* v5.5.894: persistent allergy warning — the attach toast is only ~3s */}
           {Array.isArray(customer.allergens)&&customer.allergens.length>0&&(
             <div style={{fontSize:11,fontWeight:800,color:'var(--red)',marginTop:2}}>

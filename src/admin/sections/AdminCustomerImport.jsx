@@ -294,7 +294,7 @@ export default function AdminCustomerImport({ orgs, sbFetch }) {
 
   // ── 2. the template ───────────────────────────────────────────────────────
   const downloadTemplate = () => {
-    const ok = saveFile(templateCsv({ bom: true }), TEMPLATE_FILE_NAME);
+    const ok = saveFile(templateCsv({ bom: true, country: ctx?.country || '' }), TEMPLATE_FILE_NAME);
     if (!ok) setFileNote('We could not save the template. Check your downloads are allowed.');
   };
 

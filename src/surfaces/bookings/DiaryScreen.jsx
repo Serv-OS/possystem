@@ -59,6 +59,7 @@ const CARD_IMPOSSIBLE_SOURCES = new Set(['walk_in', 'host']);
 
 // 16 Oct 2026: the Inspector's Messages section (what the guest was sent, the guest link).
 import GuestMessages from './GuestMessages.jsx';
+import { showPhone } from '../../lib/regionPack';   // 5.12.212: (801) 555-1234 at a US venue
 
 const MIN_SLOT_W = 24;   // narrowest a 15-min column may go before overflow-x kicks in
 const GUTTER = 104;      // row-label column (border-box, divider included)
@@ -1056,7 +1057,7 @@ export function Inspector({ b, nowMin, packages, tables, onClose, startMoving = 
             </div>
             <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: 13, fontWeight: 700 }}>{b.customer.name || 'Guest'}</div>
-              <div style={{ fontSize: 11, color: 'var(--t3)', ...mono }}>{b.customer.phone || 'no phone on file'}</div>
+              <div style={{ fontSize: 11, color: 'var(--t3)', ...mono }}>{showPhone(b.customer.phone) || 'no phone on file'}</div>
               {b.customer.allergens?.length > 0 && (
                 <div style={{ fontSize: 11, color: 'var(--red)', fontWeight: 700, textTransform: 'capitalize' }}>{b.customer.allergens.join(', ')}</div>
               )}
