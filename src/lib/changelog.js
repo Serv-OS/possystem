@@ -1,5 +1,16 @@
 export const CHANGELOG = [
   {
+    v: '5.12.214',
+    date: '3 Dec 2026',
+    items: [
+      'Website sign up, step 2: once a customer has paid on the website, the ServOS CRM can create their whole account in one go. The company, each site with its SV code, each site\'s plan, US sales tax, the owner login and the online features set up. The owner gets an email to set their own password. Nobody types a password for them.',
+      'It can also add new sites to a company that already uses ServOS, for that company\'s owner only.',
+      'Sending the same sign up twice never makes two accounts: it carries on from where it stopped.',
+      'Only the CRM can call it, with the same shared secret as the plan sync. No login can.',
+      'Database update needed: 20270102a_OPS_signup_provisions.sql (one new table).',
+    ],
+  },
+  {
     v: '5.12.213',
     date: '3 Dec 2026',
     items: [
