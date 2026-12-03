@@ -381,6 +381,14 @@ export default function XeroIntegration() {
         </div>
       ) : connected ? (
         <>
+        {/* 3 Dec 2026: Xero refused this site's sign in. Every tab, above everything else. */}
+        {status?.sign_in_lost && (
+          <div style={{ ...S.banner(false), maxWidth: 720, fontWeight: 600 }}>
+            <div style={{ fontWeight: 800, fontSize: 14, marginBottom: 4 }}>Xero is disconnected. Nothing is being sent to {status.tenant_name || 'Xero'}.</div>
+            <div>{status.sign_in_lost}</div>
+            <button style={{ ...S.btn, marginTop: 10 }} onClick={connect} disabled={busy}>{busy ? 'Opening Xero…' : 'Reconnect Xero'}</button>
+          </div>
+        )}
         {siblings.length > 0 && (
           <div style={{ ...S.banner(true), background: 'rgba(80,120,200,.12)', color: 'var(--t2)', border: '1px solid rgba(80,120,200,.3)' }}>
             {siblings.map((x) => x.name).join(', ')} also post{siblings.length === 1 ? 's' : ''} to {tenantName || status.tenant_name || 'this Xero organisation'}. Sites that share a Xero organisation are one company with one {activeTaxWords().us ? 'tax ID' : 'VAT number'}; each site&rsquo;s postings carry its own name, number and tracking option.
@@ -391,7 +399,9 @@ export default function XeroIntegration() {
         </div>
         {tab === 'connection' && (
         <div style={S.card}>
-          <div style={S.pill('rgba(46,143,78,.16)', '#2f8f4e')}>● Connected</div>
+          {status?.sign_in_lost
+            ? <div style={S.pill('rgba(200,60,60,.16)', '#c33')}>● Disconnected: reconnect Xero</div>
+            : <div style={S.pill('rgba(46,143,78,.16)', '#2f8f4e')}>● Connected</div>}
           <div style={{ marginTop: 12, fontSize: 15, fontWeight: 800, color: 'var(--t1)' }}>{status.tenant_name || 'Xero organisation'}</div>
           <div style={{ fontSize: 12, color: 'var(--t4)', marginTop: 2 }}>Linked {status.connected_at ? new Date(status.connected_at).toLocaleDateString() : ''}</div>
           <OrganisationPicker locId={locId} currentName={status.tenant_name} postMode={postMode} autoDaily={autoDaily} startDate={startDate}

@@ -1,5 +1,15 @@
 export const CHANGELOG = [
   {
+    v: '5.12.209',
+    date: '3 Dec 2026',
+    items: [
+      'Xero: a site whose Xero sign in stops working is now told at once (Peter, 3 Dec 2026). Coffee Boy Leeds, Huddersfield, Headingley, Preston and Barnsley share one Xero login, Xero stopped accepting it on 1 Dec, and nothing reached Xero for 3 days with no clear warning.',
+      'The first time Xero refuses a site\'s sign in, the site gets one pop up notice in Back Office: "Xero is disconnected", naming the site and the Xero organisation, and saying to press Reconnect Xero with the same Xero login as before.',
+      'The Xero page shows a red "Xero is disconnected" box on every tab with a Reconnect Xero button, and the Connected label turns red. A failed day now says the same in plain words instead of Xero\'s raw error.',
+      'While the sign in is lost, the "a day is not posted, press Push" notices wait: Push cannot work until Xero is reconnected. Reconnecting one site with that login brings back the other sites that use it. No database update is needed.',
+    ],
+  },
+  {
     v: '5.12.208',
     date: '3 Dec 2026',
     items: [

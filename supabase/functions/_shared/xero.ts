@@ -5,7 +5,7 @@
 // and refresh on demand. Xero ROTATES the refresh token on every refresh — callers MUST
 // persist the new refresh_token each time (getValidAccessToken does this).
 
-import { pickTokenDonor } from './xeroTokens.js';
+import { pickTokenDonor, isSignInRefused, signInLostWords, signInLostNotice, signInLostNoticeId, xeroAuthEventIdFromToken, SIGN_IN_LOST_CODE } from './xeroTokens.js';
 
 // NB: Xero DEPRECATED the broad `accounting.transactions` scope on 2 Mar 2026 — apps
 // created after that date get `invalid_scope` if they request it. Use the fine-grained
@@ -128,6 +128,14 @@ export async function getValidAccessToken(sb: any, locationId: string, clientId:
         return { accessToken: got.accessToken, tenantId: again.tenant_id, tenantName: again.tenant_name };
       }
     }
+    // 3 Dec 2026: Xero refused the sign in and no sibling holds a newer one. Say so plainly and
+    // tell the venue once (one notice per site and sign in), so it is not found days later.
+    if (depth === 0 && isSignInRefused(e)) {
+      await noticeSignInLost(sb, locationId, again).catch((n) => console.warn('[xero] could not write the sign in notice:', (n as Error)?.message));
+      const lost: any = new Error(signInLostWords((e as Error)?.message));
+      lost.code = SIGN_IN_LOST_CODE;
+      throw lost;
+    }
     throw e;
   }
   // Every row holding the refresh token we started from rotates together (the venues sharing
@@ -145,6 +153,18 @@ export async function getValidAccessToken(sb: any, locationId: string, clientId:
   // token for now, but the stored row is the one every later call will refresh from.
   const winner = await read();
   return fresh(winner) ? out(winner) : out(c, t.access_token);
+}
+
+/** One venue notice per site and lost sign in (venue_messages, unique on broadcast_id and venue). */
+async function noticeSignInLost(sb: any, locationId: string, row: any): Promise<void> {
+  const { data: loc } = await sb.from('locations').select('name').eq('id', locationId).maybeSingle();
+  const n = signInLostNotice({ siteName: loc?.name, orgName: row?.tenant_name });
+  const id = signInLostNoticeId(locationId, xeroAuthEventIdFromToken(row?.access_token) || row?.created_at || null);
+  const { error } = await sb.from('venue_messages').upsert([{
+    broadcast_id: id, location_id: locationId, kind: n.kind, title: n.title, body: n.body,
+    sent_by: null, sent_by_name: 'ServOS Xero check', sent_at: new Date().toISOString(),
+  }], { onConflict: 'broadcast_id,location_id', ignoreDuplicates: true });
+  if (error) throw new Error(error.message);
 }
 
 /**
