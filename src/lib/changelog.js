@@ -4,7 +4,7 @@ export const CHANGELOG = [
     date: '4 Dec 2026',
     items: [
       'Billing pause and unlock (parts 2 and 3 of the billing lock). THE PAUSE IS OFF until the owner switches it on in the database, so for now staff see only the warning strip, exactly as in 5.12.217.',
-      'Once switched on: when a site\'s ServOS invoice is 14 or more days overdue, staff screens show "ServOS is paused on this site", how many days the invoice is overdue, the amount, a Pay now button and a QR code to pay from a phone. Both open the invoice's own pay page on billing.serv-os.app (no login needed).',
+      'Once switched on: when a site\'s ServOS invoice is 14 or more days overdue, staff screens show "ServOS is paused on this site", how many days the invoice is overdue, the amount, a Pay now button and a QR code to pay from a phone. Both open the invoice\'s own pay page on billing.serv-os.app (no login needed).',
       'Never in the middle of service: a POS that is already running waits for the site\'s next trading day start (or the next time the app is opened). The strip says so first: "ServOS pauses at the start of trading tomorrow".',
       'POS: no new orders while paused. Open tables and bar tabs are listed under "Close open tabs" and can still be paid and closed, a counter order already started can be finished, and the Orders screen still works. The top bar (clock out, sign out) is never covered.',
       'Phone POS (handheld): the same pause screen and red strip. A payment already being taken always finishes, open tables can still be paid and closed, and Orders and Me (sign out, clock out) stay open. New orders and seating new tables are paused.',
