@@ -150,3 +150,34 @@ export function PauseGate({ locationId, open, onOpenBilling = null, compact = fa
   if (!paused || !notice || open) return children;
   return <BillingPauseScreen notice={notice} onOpenBilling={onOpenBilling} compact={compact} />;
 }
+
+/** The phone POS (MPOS): compact pause screen. Open tables to close, the Orders tab, and Me (sign out, clock out). */
+export function MposPauseScreen({ notice, onOpenTable, onOrders, onMe }) {
+  const tables = useStore((s) => s.tables);
+  const tabs = useStore((s) => s.tabs);
+  const list = openChecks({ tables, tabs });
+  const open = list.filter((c) => c.kind === 'table');
+  const tabCount = list.length - open.length;
+  return (
+    <BillingPauseScreen notice={notice} compact>
+      <div data-testid="billing-close-open" style={{ display: 'flex', flexDirection: 'column', gap: 10, borderTop: '1px solid var(--bdr, rgba(148,163,184,0.25))', paddingTop: 16 }}>
+        <div style={{ fontSize: 16, fontWeight: 800 }}>Close open tabs</div>
+        <div style={{ fontSize: 13, color: 'var(--t3, #94a3b8)', lineHeight: 1.5 }}>
+          New orders are paused. Open tables can still be paid and closed, and Orders still works.
+        </div>
+        {open.length === 0 && <div style={{ fontSize: 14, color: 'var(--t2, #cbd5e1)' }}>No open tables.</div>}
+        {open.map((c) => (
+          <button key={c.id} type="button" style={rowBtn} onClick={() => onOpenTable?.(c.id)}>
+            <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Table {c.label}</span>
+            <span style={{ fontSize: 13, color: 'var(--t3, #94a3b8)', fontWeight: 600, flex: 'none' }}>{c.count} {c.count === 1 ? 'item' : 'items'}</span>
+          </button>
+        ))}
+        {tabCount > 0 && <div style={{ fontSize: 13, color: 'var(--t3, #94a3b8)' }}>Bar tabs can be closed on the main POS.</div>}
+        <div style={{ display: 'flex', gap: 10 }}>
+          <button type="button" style={{ ...rowBtn, justifyContent: 'center', background: 'transparent' }} onClick={onOrders}>Orders</button>
+          <button type="button" style={{ ...rowBtn, justifyContent: 'center', background: 'transparent' }} onClick={onMe}>Sign out or clock out</button>
+        </div>
+      </div>
+    </BillingPauseScreen>
+  );
+}

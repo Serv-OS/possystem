@@ -219,3 +219,24 @@ export function tillOpenWhilePaused({ surface, activeTableId, tables, activeTabI
 export function cacheFresh(entry, now, maxAge = CACHE_MS) {
   return !!entry && Number.isFinite(entry.at) && now - entry.at < maxAge;
 }
+
+
+// ── The phone POS (MPOS), same rules as the POS (5.12.218) ─────────────────────────────────────
+// Flow screens that are already taking or finishing a payment are never cut off; screens that
+// start something new are. The Orders tab (find, pay, refund) and the Me tab (sign out, clock out)
+// stay open; Home and Tables show the pause screen with the open tables to close.
+const MPOS_ALWAYS = ['tender', 'card', 'receipt', 'done', 'sentConfirm', 'history', 'queueDetail', 'orderDetail'];
+const MPOS_ON_A_CHECK = ['tableView', 'menu', 'item', 'combo', 'variantPicker', 'cart'];
+
+export function mposOpenWhilePaused({ screen = null, tab = null, tableId = null, activeTableId = null, tables, walkInOrder } = {}) {
+  if (screen) {
+    if (MPOS_ALWAYS.includes(screen)) return true;
+    if (!MPOS_ON_A_CHECK.includes(screen)) return false;
+    const id = tableId || activeTableId;
+    const t = id ? (tables || []).find((x) => x?.id === id) : null;
+    if (Array.isArray(t?.session?.items) && t.session.items.length) return true;
+    // a counter order already started (never on the table view of an empty table)
+    return screen !== 'tableView' && !id && Array.isArray(walkInOrder?.items) && walkInOrder.items.length > 0;
+  }
+  return tab === 'orders' || tab === 'me';
+}

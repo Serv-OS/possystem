@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import {
   cleanNotice, noticeText, pauseWords, moneyText, tradingStartOn, nextTradingStart, pauseStartsAt,
   stepSession, pauseView, tillOpenWhilePaused, openChecks, BO_OPEN_WHILE_PAUSED, MANAGER_OPEN_WHILE_PAUSED,
-  PAUSED_POLL_MS,
+  PAUSED_POLL_MS, mposOpenWhilePaused,
 } from './billingNotice.js';
 import { billingPatch, payLink } from '../../supabase/functions/_shared/crmPlanSyncRules.js';
 
@@ -56,7 +56,7 @@ test('the words: tomorrow, the next trading day, paused, and the kitchen keeps w
   assert.equal(moneyText(349, 'USD'), '$349.00');
   assert.equal(moneyText(0, 'GBP'), '');
   for (const t of [noticeText(PAUSED, { paused: true, kitchen: true }), noticeText(PAUSED, { waiting: true }), ...Object.values(w).filter((x) => typeof x === 'string'),
-    read('src/components/BillingPause.jsx').match(/>[^<>{}]{3,}</g).join(' ')]) {
+    read('src/components/BillingPause.jsx').match(/>[^<>{}\n]{3,}</g).join(' ')]) {
     assert.doesNotMatch(t, /[–—]| - /, t);
     assert.doesNotMatch(t, /\btill\b/i, t);
   }
@@ -193,5 +193,29 @@ test('mounted: POS, Back Office, manager app; never a customer screen; kitchen n
   const walk = (d) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else if (/\.jsx?$/.test(f)) files.push(p); } };
   walk(new URL('../surfaces', import.meta.url).pathname);
   const users = files.filter((f) => /BillingPause|PauseGate/.test(readFileSync(f, 'utf8'))).map((f) => f.split('/src/')[1]).sort();
-  assert.deepEqual(users, ['surfaces/ManagerSurface.jsx']);
+  assert.deepEqual(users, ['surfaces/MPOSSurface.jsx', 'surfaces/ManagerSurface.jsx']);
+});
+
+test('phone POS (MPOS): payments in progress, open table checks, Orders and Me stay open; nothing new starts', () => {
+  const tables = [{ id: 't1', label: '4', session: { items: [{}] } }, { id: 't2', label: '5', session: { items: [] } }];
+  for (const screen of ['tender', 'card', 'receipt', 'done', 'sentConfirm', 'history', 'queueDetail', 'orderDetail']) {
+    assert.equal(mposOpenWhilePaused({ screen, tables }), true, screen);
+  }
+  for (const screen of ['newOrder', 'customerCapture', 'pickTable', 'covers', 'somethingNew']) {
+    assert.equal(mposOpenWhilePaused({ screen, tableId: 't1', tables, walkInOrder: { items: [{}] } }), false, screen);
+  }
+  assert.equal(mposOpenWhilePaused({ screen: 'tableView', tableId: 't1', tables }), true);
+  assert.equal(mposOpenWhilePaused({ screen: 'tableView', tableId: 't2', tables }), false);
+  assert.equal(mposOpenWhilePaused({ screen: 'menu', activeTableId: 't1', tables }), true);
+  assert.equal(mposOpenWhilePaused({ screen: 'menu', tables }), false);
+  assert.equal(mposOpenWhilePaused({ screen: 'cart', tables, walkInOrder: { items: [{}] } }), true);
+  assert.equal(mposOpenWhilePaused({ screen: 'tableView', tables, walkInOrder: { items: [{}] } }), false);
+  assert.equal(mposOpenWhilePaused({ tab: 'orders' }), true);
+  assert.equal(mposOpenWhilePaused({ tab: 'me' }), true);
+  assert.equal(mposOpenWhilePaused({ tab: 'home' }), false);
+  assert.equal(mposOpenWhilePaused({ tab: 'tables' }), false);
+  const src = read('src/surfaces/MPOSSurface.jsx');
+  assert.match(src, /<BillingNotice locationId=\{billLoc\} compact \/>/);
+  assert.match(src, /!mposOpenWhilePaused\(/);
+  assert.match(src, /tab !== 'me' && !billPaused/);
 });

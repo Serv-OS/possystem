@@ -128,5 +128,5 @@ test('mounted on staff screens only', () => {
   const walk = (d) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else if (/\.jsx?$/.test(f)) files.push(p); } };
   walk(new URL('../surfaces', import.meta.url).pathname);
   const users = files.filter((f) => readFileSync(f, 'utf8').includes('BillingNotice')).map((f) => f.split('/src/')[1]).sort();
-  assert.deepEqual(users, ['surfaces/ManagerSurface.jsx', 'surfaces/kds/KDSSurface.jsx']);
+  assert.deepEqual(users, ['surfaces/MPOSSurface.jsx', 'surfaces/ManagerSurface.jsx', 'surfaces/kds/KDSSurface.jsx']);
 });
