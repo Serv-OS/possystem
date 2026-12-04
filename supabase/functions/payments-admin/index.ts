@@ -39,7 +39,7 @@ import {
   type ResellerRate, type ResellerSettings,
 } from '../_shared/resellerRate.ts';
 import { secondStepRefusal } from '../_shared/second-step.ts';
-import { decideCrmPlan, sameSecret, MAX_VENUES } from '../_shared/crmPlanSyncRules.js';
+import { decideCrmPlan, sameSecret, MAX_VENUES, billingPatch, billingEntries } from '../_shared/crmPlanSyncRules.js';
 import { normalizeVenueCode } from '../_shared/boBillingRules.js';
 import { cardFigures, monthRange, buyRateFor, isServosBillingPayment, servosBillingSummary } from '../_shared/crmCardFiguresRules.js';
 
@@ -237,8 +237,42 @@ async function crmPlanSync(req: Request, secret: string): Promise<Response> {
       results.push({ venue_code: codeOf.get(r.location_id) || null, location_id: r.location_id, status: error ? 'error' : 'not_billed', was: Number(r.monthly_fee), reason: error?.message });
     }
   }
-  console.log(`crm_plan_sync: ${results.filter((r) => r.status === 'set').length} set, ${results.filter((r) => r.status === 'unchanged').length} unchanged, ${results.filter((r) => r.status === 'skip').length} skipped, ${results.filter((r) => r.status === 'error').length} errors`);
-  return json({ ok: true, results });
+  // Billing warning (v5.12.217): what each site owes, on its subscriptions row. Apart from the
+  // plan writes above, and never able to fail them: until 20270104a_OPS_billing_warning.sql is
+  // run the columns are not there, so the first "column does not exist" stops this quietly.
+  const billing = await writeBilling(billingEntries(body.venues, body.billing, normalizeVenueCode), byCode);
+  console.log(`crm_plan_sync: ${results.filter((r) => r.status === 'set').length} set, ${results.filter((r) => r.status === 'unchanged').length} unchanged, ${results.filter((r) => r.status === 'skip').length} skipped, ${results.filter((r) => r.status === 'error').length} errors; billing ${billing.written} written, ${billing.no_plan} no plan${billing.error ? `, ${billing.error}` : ''}`);
+  return json({ ok: true, results, billing });
+}
+
+// One update per site that has a subscriptions row. A site with none has no plan and is never
+// warned (location_billing_notice), so nothing is written for it.
+type BillingWrite = { written: number; no_plan: number; no_venue: number; errors: number; error?: string };
+async function writeBilling(entries: Map<string, any>, byCode: Map<string, any>): Promise<BillingWrite> {
+  const out: BillingWrite = { written: 0, no_plan: 0, no_venue: 0, errors: 0 };
+  if (!entries.size) return out;
+  const ids = [...entries.keys()].map((c) => byCode.get(c)?.id).filter(Boolean);
+  if (!ids.length) { out.no_venue = entries.size; return out; }
+  const { data: subs, error } = await opsAdmin.from('subscriptions').select('location_id').in('location_id', ids);
+  if (error) { out.error = `subscriptions read failed: ${error.message}`; return out; }
+  const has = new Set((subs ?? []).map((r: any) => r.location_id));
+  const now = new Date().toISOString();
+  for (const [code, entry] of entries) {
+    const loc = byCode.get(code);
+    if (!loc) { out.no_venue++; continue; }
+    if (!has.has(loc.id)) { out.no_plan++; continue; }
+    const patch = billingPatch(entry, now);
+    if (!patch) continue;
+    const { error: upErr } = await opsAdmin.from('subscriptions').update(patch).eq('location_id', loc.id);
+    if (!upErr) { out.written++; continue; }
+    out.errors++;
+    if (String((upErr as any).code ?? '') === '42703' || String((upErr as any).code ?? '') === 'PGRST204' || /column .* does not exist|billing_\w+.*schema cache/i.test(upErr.message)) {
+      out.error = 'billing columns missing: run 20270104a_OPS_billing_warning.sql';
+      break;
+    }
+    out.error = upErr.message;
+  }
+  return out;
 }
 
 // One month of every venue's card money for the CRM (_shared/crmCardFiguresRules.js).

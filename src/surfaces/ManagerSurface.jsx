@@ -21,6 +21,7 @@ import { fetchManagerSnapshot } from '../lib/manager/data';
 import { roleFlags, TABS } from '../lib/manager/access';
 import { regionPack } from '../lib/regionPack';
 import CardErrorBoundary from '../components/CardErrorBoundary';
+import BillingNotice from '../components/BillingNotice';
 import { Icon } from '../components/ServOSIcons';
 import ManagerHome from './manager/ManagerHome';
 import ManagerReports from './manager/ManagerReports';
@@ -232,6 +233,8 @@ function Shell({ ctx, tabs, active, onTab, onLogout, hideNav, children }) {
           <Icon name="signout" size={18} />
         </button>
       </div>
+      {/* 5.12.217 billing warning, part 1 (staff only: this app needs a staff PIN) */}
+      <BillingNotice locationId={ctx.loc} compact style={{ borderRadius: 12, border: '1px solid rgba(245,166,35,0.45)', marginBottom: 12 }} />
       {children}
       {!hideNav && <TabBar tabs={tabs} active={active} onTab={onTab} />}
       <ManagerToast rail />
