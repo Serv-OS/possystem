@@ -503,6 +503,29 @@ Deno.serve(async (req) => {
       };
     }
 
+    // Device lock (stage 4, 3 Dec 2026): online ordering and QR ordering each count as one device
+    // on the plan. Switching one ON at a full site is refused; switching off, or saving it on when it
+    // already was, is never refused. Fails open: no usage figures = allowed.
+    if (row.online_enabled === true || row.qr_enabled === true) {
+      try {
+        const { data: cur } = await platformAdmin.from('locations')
+          .select('online_enabled, qr_enabled').eq('id', loc.id).maybeSingle();
+        const adding = (row.online_enabled === true && !(cur as any)?.online_enabled ? 1 : 0)
+          + (row.qr_enabled === true && !(cur as any)?.qr_enabled ? 1 : 0);
+        if (adding > 0) {
+          const { data: u, error: uErr } = await opsAdmin.rpc('location_device_usage', { p_location: ops });
+          const allow = u && (u as any).allowance != null ? Number((u as any).allowance) : null;
+          if (!uErr && allow != null && Number((u as any).used) + adding > allow) {
+            return json({
+              code: 'device_limit',
+              error: `Online and QR ordering each count as one device on your plan. This site has used ${(u as any).used} of its ${allow} devices. Remove a device, or ask us to move you to a bigger plan.`,
+              used: (u as any).used, allowance: allow,
+            }, 409);
+          }
+        }
+      } catch (e) { console.error('[location-admin] device limit check:', String((e as Error)?.message || e)); }
+    }
+
     // .select() forces a round-trip on the actual mutated row: a PostgREST
     // UPDATE that matches nothing RESOLVES with 0 rows rather than erroring, so
     // without this the caller cannot tell "saved" from "silently dropped".
@@ -522,6 +545,16 @@ Deno.serve(async (req) => {
     // (US sites: dollars, US phone numbers, US payroll) reads it on the server (staff-portal,
     // workforce-compute, manager-approve, workforce-clock), so a venue switched to USD here must be
     // a US venue there too. Never fails the save (the Platform row is the record).
+    // Device lock: the Ops copy of the channel switches, which the pairing check counts. Never fails the save.
+    if ('online_enabled' in row || 'qr_enabled' in row) {
+      try {
+        const copy: Record<string, unknown> = {};
+        if ('online_enabled' in row) copy.online_enabled = !!row.online_enabled;
+        if ('qr_enabled' in row) copy.qr_enabled = !!row.qr_enabled;
+        const { error: chErr } = await opsAdmin.from('locations').update(copy).eq('id', ops);
+        if (chErr) console.error('[location-admin] ops channel copy:', chErr.message);
+      } catch (e) { console.error('[location-admin] ops channel copy:', String((e as Error)?.message || e)); }
+    }
     if ('currency' in row && row.currency) {
       try {
         const { error: curErr } = await opsAdmin.from('locations').update({ currency: row.currency }).eq('id', ops);

@@ -161,6 +161,8 @@ export default function DeviceRegistry() {
   // Which profiles are master, and when each device was last seen (read beside the device list).
   const [masterFacts, setMasterFacts] = useState(null);
   const [locationId, setLocationId] = useState(null);
+  // Devices on the plan (device lock, 3 Dec 2026): figures only, never a warning. Null = not shown.
+  const [usage, setUsage] = useState(null);
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
   const [pairStep, setPairStep] = useState(1);
@@ -196,6 +198,8 @@ export default function DeviceRegistry() {
   const loadDevices = async (locId) => {
     const { data } = await supabase.from('devices').select('*').eq('location_id', locId).order('created_at');
     setDevices(data || []);
+    supabase.rpc('location_device_usage', { p_location: locId })
+      .then(({ data: u, error: uErr }) => setUsage(!uErr && u && u.allowance != null && Number(u.used) <= Number(u.allowance) ? u : null), () => setUsage(null));
     // 12 Oct 2026 (D9): read again with every device list load, so adding, removing or
     // moving a till to another profile updates the master till lines too.
     setMasterFacts(await readMasterFacts(locId));
@@ -342,6 +346,12 @@ export default function DeviceRegistry() {
     <div style={S.page}>
       <div style={{ ...S.h1, display:'flex', alignItems:'center', gap:8 }}><Icon name="phone" size={22} />Devices</div>
       <div style={S.sub}>Manage POS terminals, KDS screens and kiosks at this location</div>
+      {usage && (
+        <div style={{ fontSize:13, color:'var(--t2)', margin:'-8px 0 16px' }}>
+          Devices on your plan: <b style={{ color:'var(--t1)', fontVariantNumeric:'tabular-nums' }}>{usage.used} of {usage.allowance}</b> used
+          <span style={{ color:'var(--t3)' }}> (POS, handhelds, kiosks, kitchen screens, menu boards, and online, QR and catering ordering)</span>
+        </div>
+      )}
 
       {!showAdd && (
         <button onClick={()=>{ setShowAdd(true); setPairStep(1); setError(''); }}
