@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    v: '5.12.215',
+    date: '4 Dec 2026',
+    items: [
+      'POS: fixed a loop that made a POS freeze, show "Failed to fetch" and refuse card payments (Coffee Boy Barnsley POS 1, 4 Dec 2026). The POS keeps collected orders in its list, and every 15 seconds its check against the server undid the note that they were already cleared, so it deleted every one of them again. Barnsley POS 1 sent about 106,000 of these requests in 2.5 hours, and the check that a card payment needs before it starts timed out behind them.',
+      'A collected order is now cleared from the server once and then left alone. Huddersfield Drive Thru, Huddersfield Counter and Preston POS had the same loop on a smaller scale.',
+      'Nothing to do on site: the POS picks up the fix the next time the app is closed and opened.',
+    ],
+  },
+  {
     v: '5.12.214',
     date: '3 Dec 2026',
     items: [

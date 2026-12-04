@@ -506,3 +506,41 @@ test('a write the list sync buffered on an older build is never sent from a kitc
   assert.equal(server.rows.bar_tabs.length, 0);
   OQ.setReplayGuard(null);
 });
+
+// 4 Dec 2026, Coffee Boy Barnsley POS 1: ~11 DELETE order_queue a second, all day, for 430 old
+// collected orders the device still held. The reconciler latches every row it keeps every 15 s
+// (latchQueueRows), which wrote the row's hash over the 'cleared' mark, so the next flush deleted
+// every held collected order again, for ever. The card link check then timed out behind the storm.
+test('till: a collected order is cleared once, and a reconciler pass never sends it again', async () => {
+  await page();
+  serverInsertsOrder(orderRow('T6', { status: 'ready' }));
+  serverInsertsOrder(orderRow('T7', { status: 'ready' }));
+  await flush();
+  serverUpdatesOrder('T6', { status: 'collected' });
+  await flush();
+  assert.equal(deletes('order_queue').length, 1, 'cleared once');
+  assert.equal(held('T6')?.status, 'collected', 'the till still lists it (history)');
+
+  for (let i = 0; i < 5; i += 1) {                       // five reconciler passes, then flushes
+    QS.latchQueueRows(globalThis.__q.state.orderQueue);
+    await flush();
+  }
+  assert.equal(deletes('order_queue').length, 1, 'no delete after a reconciler pass');
+  assert.equal(buffered().filter((i) => i.type === 'delete').length, 1, 'and nothing more buffered');
+  assert.equal(serverOrder('T7')?.status, 'ready', 'the open order is untouched');
+});
+
+test('till: collected orders saved on the device before a restart are cleared once, not every pass', async () => {
+  await page();
+  const old = ['R1', 'R2', 'R3'].map((ref) => QS.queueFromRow(orderRow(ref, { status: 'collected' })));
+  globalThis.__q.state = { ...globalThis.__q.state, orderQueue: old };
+  QS.primeQueueSync(LOC);
+  await flush();
+  const first = deletes('order_queue').length;
+  assert.ok(first >= 1, 'the saved collected orders are cleared');
+  for (let i = 0; i < 5; i += 1) {
+    QS.latchQueueRows(globalThis.__q.state.orderQueue);
+    await flush();
+  }
+  assert.equal(deletes('order_queue').length, first, 'and never again');
+});
