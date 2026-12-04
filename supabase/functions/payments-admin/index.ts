@@ -257,13 +257,25 @@ async function writeBilling(entries: Map<string, any>, byCode: Map<string, any>)
   if (error) { out.error = `subscriptions read failed: ${error.message}`; return out; }
   const has = new Set((subs ?? []).map((r: any) => r.location_id));
   const now = new Date().toISOString();
+  // 5.12.218: billing_pay_url comes with 20270105a_OPS_billing_pause.sql. Until that is run, the
+  // update is tried once with it, and on "no such column" the rest go without it (the warning
+  // keeps working exactly as in part 1).
+  let payUrlColumn = true;
+  const missingColumn = (e: any, name: RegExp) => (String(e?.code ?? '') === '42703' || String(e?.code ?? '') === 'PGRST204' || /does not exist|schema cache/i.test(String(e?.message ?? ''))) && name.test(String(e?.message ?? ''));
   for (const [code, entry] of entries) {
     const loc = byCode.get(code);
     if (!loc) { out.no_venue++; continue; }
     if (!has.has(loc.id)) { out.no_plan++; continue; }
-    const patch = billingPatch(entry, now);
+    const patch: any = billingPatch(entry, now);
     if (!patch) continue;
-    const { error: upErr } = await opsAdmin.from('subscriptions').update(patch).eq('location_id', loc.id);
+    if (!payUrlColumn) delete patch.billing_pay_url;
+    let { error: upErr } = await opsAdmin.from('subscriptions').update(patch).eq('location_id', loc.id);
+    if (upErr && 'billing_pay_url' in patch && missingColumn(upErr, /billing_pay_url/)) {
+      payUrlColumn = false;
+      out.error = 'billing_pay_url missing: run 20270105a_OPS_billing_pause.sql';
+      delete patch.billing_pay_url;
+      ({ error: upErr } = await opsAdmin.from('subscriptions').update(patch).eq('location_id', loc.id));
+    }
     if (!upErr) { out.written++; continue; }
     out.errors++;
     if (String((upErr as any).code ?? '') === '42703' || String((upErr as any).code ?? '') === 'PGRST204' || /column .* does not exist|billing_\w+.*schema cache/i.test(upErr.message)) {

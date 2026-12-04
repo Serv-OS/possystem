@@ -116,6 +116,7 @@ import ActivityFeed from './components/ActivityFeed';
 import KioskStaffAlert from './components/KioskStaffAlert';
 import VenueMessagePopup from './components/VenueMessagePopup';
 import BillingNotice from './components/BillingNotice';
+import { TillPauseGate } from './components/BillingPause';
 import { tillMayHostPopup } from './lib/venueMessageRules';
 import ConfigSyncBanner from './components/ConfigSyncBanner';
 import CardAdoptedBanner from './components/CardAdoptedBanner';
@@ -1122,12 +1123,17 @@ function ValidatedPOSApp({ pairedDevice, staff, surface, setSurface, toast, shif
         {/* v5.5.365 ServOS: overflow visible so the floating panels' shadows aren't
             clipped square by this wrapper — they reach the body's padding instead */}
         <div style={{ display:'flex', flex:1, overflow:'visible', minWidth:0 }}>
-          {surface==='tables'     && <TablesSurface />}
-          {surface==='pos'        && <POSSurface />}
-          {surface==='bar'        && <BarSurface />}
-          {surface==='orders'     && <OrdersHub />}
-          {surface==='kds'        && <KDSSurface />}
-          {surface==='ai'         && <AIAssistantSurface />}
+          {/* 5.12.218 billing lock parts 2 and 3: while the site is paused, the pause screen takes the
+              surface's place, except Orders, an open table check, a counter order already started
+              and an open bar tab (components/BillingPause.jsx). Off until the owner switches it on. */}
+          <TillPauseGate locationId={pairedDevice?.locationId || null}>
+            {surface==='tables'     && <TablesSurface />}
+            {surface==='pos'        && <POSSurface />}
+            {surface==='bar'        && <BarSurface />}
+            {surface==='orders'     && <OrdersHub />}
+            {surface==='kds'        && <KDSSurface />}
+            {surface==='ai'         && <AIAssistantSurface />}
+          </TillPauseGate>
         </div>
       </div>
       {toast && <Toast toast={toast} />}

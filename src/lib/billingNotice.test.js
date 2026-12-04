@@ -33,7 +33,7 @@ test('fail open: anything odd is no warning', () => {
     assert.equal(noticeText(bad), '');
   }
   assert.deepEqual(cleanNotice({ days_overdue: 3, pause_in_days: 11, amount: 'x', currency: 'pounds' }),
-    { overdue_since: null, days_overdue: 3, pause_in_days: 11, amount: null, currency: null });
+    { overdue_since: null, days_overdue: 3, pause_in_days: 11, amount: null, currency: null, paused: false, pay_url: null });
 });
 
 test('a cached answer lasts 30 minutes', () => {
@@ -120,7 +120,7 @@ test('mounted on staff screens only', () => {
   assert.ok(shell.includes('<BillingNotice'), 'till shell');
   assert.ok(app.includes('<KDSSurface billingNotice />'), 'paired kitchen screen');
   assert.equal((app.match(/<BillingNotice/g) || []).length, 1);
-  assert.ok(read('src/surfaces/kds/KDSSurface.jsx').includes('{billingNotice && live && <BillingNotice locationId={locationId} />}'));
+  assert.ok(read('src/surfaces/kds/KDSSurface.jsx').includes('{billingNotice && live && <BillingNotice locationId={locationId} kitchen />}'));
   assert.ok(read('src/backoffice/BackOfficeApp.jsx').includes("onOpenBilling={canOpen('billing') ? () => setSection('billing') : null}"));
   assert.ok(read('src/surfaces/ManagerSurface.jsx').includes('<BillingNotice locationId={ctx.loc}'));
   // never on a customer screen

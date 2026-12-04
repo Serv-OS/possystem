@@ -1033,7 +1033,7 @@ export function KDSSurface({ billingNotice = false } = {}) {
         .kds-pills::-webkit-scrollbar { display: none; }
       `}</style>
 
-      {billingNotice && live && <BillingNotice locationId={locationId} />}
+      {billingNotice && live && <BillingNotice locationId={locationId} kitchen />}
 
       {/* ── header ── one row at every width: the pills scroll sideways on a small screen
           instead of wrapping (wrapped, the header took a third of a 1024 by 600 screen). */}

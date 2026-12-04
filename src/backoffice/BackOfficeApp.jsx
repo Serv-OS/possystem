@@ -125,6 +125,8 @@ import ServosMessages from './sections/ServosMessages';
 import BoBilling from './sections/BoBilling';
 import VenueMessagePopup from '../components/VenueMessagePopup';
 import BillingNotice from '../components/BillingNotice';
+import { PauseGate } from '../components/BillingPause';
+import { BO_OPEN_WHILE_PAUSED } from '../lib/billingNotice';
 import { money, currencySymbol } from '../lib/currency';
 import { adoptVenueRegion } from '../lib/locationTime';
 import { dayText, venueToday, zoneOr } from '../lib/venueDates';
@@ -1253,6 +1255,10 @@ export default function BackOfficeApp() {
           <BillingNotice locationId={orgCtx.locationId} onOpenBilling={canOpen('billing') ? () => setSection('billing') : null} />
         )}
         <div className="bo-page-shell">
+          {/* 5.12.218 billing lock parts 2 and 3: a paused site sees the pause screen over every section
+              but Billing, Reports, End of day, Sign in security and ServOS messages (BO_OPEN_WHILE_PAUSED). */}
+          <PauseGate locationId={authUser && !isMock ? (orgCtx?.locationId || null) : null} open={BO_OPEN_WHILE_PAUSED.includes(section)}
+            onOpenBilling={canOpen('billing') ? () => setSection('billing') : null}>
           {section === 'overview'   && <BOOverview setSection={setSection} canOpen={canOpen} orgCtx={orgCtx} />}
           {section === 'security'   && <SignInSecurity orgCtx={orgCtx} />}
           {section === 'servos-messages' && <ServosMessages locationId={orgCtx?.locationId || null} />}
@@ -1353,6 +1359,7 @@ export default function BackOfficeApp() {
           {section === 'giftcards' && <GiftCards />}
           {section === 'loyalty' && <LoyaltyManager />}
           {section === 'messages' && <MessageTemplates />}
+          </PauseGate>
         </div>
       </div>
       </StockScopeProvider>
