@@ -356,7 +356,12 @@ function duePublish(keys, marks) {
  * till had collected it in that half second the upsert re-created it (a zombie). Pending rows
  * (a local change the server has not seen) are left alone: the flush must send those.
  */
-export function latchQueueRows(rows) { for (const o of rows || []) if (o?.ref && o._sync?.hash && !isPendingLocal(o, queueHash)) _lastSentQueue[o.ref] = o._sync.hash; }
+// 4 Dec 2026 (Barnsley POS 1, 5.12.215): a collected order is never latched. The till keeps
+// collected orders in its list (history), and the reconciler latches every row it keeps every
+// 15 s; writing the hash over the 'cleared' mark made the next flush delete every held collected
+// order again, for ever (106,000 deletes in 2.5 hours on one till, the card check timed out behind
+// them). A collected row has nothing to send: it is cleared once (the flush) and left alone.
+export function latchQueueRows(rows) { for (const o of rows || []) if (o?.ref && o.status !== 'collected' && o._sync?.hash && !isPendingLocal(o, queueHash)) _lastSentQueue[o.ref] = o._sync.hash; }
 export function latchTabRows(rows) { for (const t of rows || []) if (t?.id && t._sync?.hash && !isPendingLocal(t, tabHash)) _lastSentTab[t.id] = t._sync.hash; }
 
 /** Stamp rows the server just confirmed, when their payload is still what was sent. */
