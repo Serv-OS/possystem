@@ -1,5 +1,18 @@
 export const CHANGELOG = [
   {
+    v: '5.12.217',
+    date: '4 Dec 2026',
+    items: [
+      'Billing warning (part 1 of the billing lock, warning only): when a site\'s ServOS invoice is overdue, staff see a thin strip saying so, for example "Your ServOS invoice is 3 days overdue. ServOS pauses on this site in 11 days. An owner can pay in Back Office, Settings, Billing."',
+      'Billing is per site. The pause comes 14 days after an invoice goes overdue. Nothing is paused or blocked yet: this version only warns.',
+      'It shows on the POS (under the top bar, never over an order button), kitchen screens, Back Office (where "Billing" opens the Billing page) and the manager app. Never on a kiosk, online ordering, QR ordering, customer display or menu board.',
+      'Sites that are free of charge in the CRM, sites on the Free plan or no plan, and demo venues are never warned. If ServOS has not heard from the CRM in 3 days, or anything goes wrong reading it, nothing shows.',
+      'The ServOS CRM sends what each site owes once a day, and again as soon as an invoice is paid, so paying clears the warning.',
+      'Only ServOS can change these billing details: a venue cannot clear its own warning.',
+      'Database update needed: 20270104a_OPS_billing_warning.sql.',
+    ],
+  },
+  {
     v: '5.12.216',
     date: '4 Dec 2026',
     items: [

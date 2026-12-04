@@ -124,6 +124,7 @@ import TableBookings from './sections/TableBookings';
 import ServosMessages from './sections/ServosMessages';
 import BoBilling from './sections/BoBilling';
 import VenueMessagePopup from '../components/VenueMessagePopup';
+import BillingNotice from '../components/BillingNotice';
 import { money, currencySymbol } from '../lib/currency';
 import { adoptVenueRegion } from '../lib/locationTime';
 import { dayText, venueToday, zoneOr } from '../lib/venueDates';
@@ -1247,6 +1248,10 @@ export default function BackOfficeApp() {
             gets no button to it; the banner tells it the other way to change a password. */}
         <WeakPasswordBanner onFix={canOpen('security') ? () => setSection('security') : null} />
         <OtherTabBanner key={orgCtx?.locationId || 'none'} venue={orgCtx?.locationId || null} />
+        {/* 5.12.217 billing warning, part 1: "Billing" opens the Billing section for a login that may see it */}
+        {authUser && !isMock && orgCtx?.locationId && (
+          <BillingNotice locationId={orgCtx.locationId} onOpenBilling={canOpen('billing') ? () => setSection('billing') : null} />
+        )}
         <div className="bo-page-shell">
           {section === 'overview'   && <BOOverview setSection={setSection} canOpen={canOpen} orgCtx={orgCtx} />}
           {section === 'security'   && <SignInSecurity orgCtx={orgCtx} />}

@@ -67,7 +67,7 @@ test('App.jsx mounts it once, inside the till shell only, behind tillMayHostPopu
   // The other bodies of a paired device (kitchen screen, PIN screen, kiosk, phone till) are
   // chosen before the shell and never carry it.
   const otherBodies = between(app, 'let body;', '<CardUserSwitch />');
-  assert.ok(otherBodies.includes('<KDSSurface />') && otherBodies.includes('<PINScreen />')
+  assert.ok(otherBodies.includes('<KDSSurface billingNotice />') && otherBodies.includes('<PINScreen />')
     && otherBodies.includes('<KioskSurface />') && otherBodies.includes('<MPOSSurface />'));
   assert.equal(count(otherBodies, 'VenueMessagePopup'), 0);
   // It is not in the fixed slot that sits over EVERY body (where the kiosk card alert lives).

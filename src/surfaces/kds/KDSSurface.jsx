@@ -74,6 +74,7 @@ import { KdsTicketCard, KdsTicketModal } from './KdsTicketCard';
 import { KdsSettingsSheet, KdsManagerPin } from './KdsSettingsSheet';
 import { C, SANS, MONO, ghostBtn, pill, monoLabel, KDS_KEYFRAMES } from './kdsStyles';
 import { Icon } from '../../components/ServOSIcons';
+import BillingNotice from '../../components/BillingNotice';
 import { stripEmoji } from '../../lib/emojiIcons';
 
 // Database fence stage 1, fix round 2 (the zero row blocker): every kds_tickets update here counts
@@ -165,7 +166,9 @@ function stationLabel(id) {
   return r?.centres?.find(c => c.id === id)?.name || null;
 }
 
-export function KDSSurface() {
+// billingNotice: only a paired kitchen screen (App.jsx) shows the overdue invoice strip here;
+// inside the till shell the shell shows it once already.
+export function KDSSurface({ billingNotice = false } = {}) {
   const storeTickets = useStore(s => s.kdsTickets);
   const bumpTicket = useStore(s => s.bumpTicket);
   const showToast = useStore(s => s.showToast);
@@ -1029,6 +1032,8 @@ export function KDSSurface() {
         .kds-bump-lg:hover { background: ${C.bumpHover} !important; }
         .kds-pills::-webkit-scrollbar { display: none; }
       `}</style>
+
+      {billingNotice && live && <BillingNotice locationId={locationId} />}
 
       {/* ── header ── one row at every width: the pills scroll sideways on a small screen
           instead of wrapping (wrapped, the header took a third of a 1024 by 600 screen). */}
