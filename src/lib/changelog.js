@@ -1,5 +1,22 @@
 export const CHANGELOG = [
   {
+    v: '5.12.218',
+    date: '4 Dec 2026',
+    items: [
+      'Billing pause and unlock (parts 2 and 3 of the billing lock). THE PAUSE IS OFF until the owner switches it on in the database, so for now staff see only the warning strip, exactly as in 5.12.217.',
+      'Once switched on: when a site\'s ServOS invoice is 14 or more days overdue, staff screens show "ServOS is paused on this site", how many days the invoice is overdue, the amount, a Pay now button and a QR code to pay from a phone. Both open the invoice\'s own pay page on billing.serv-os.app (no login needed).',
+      'Never in the middle of service: a POS that is already running waits for the site\'s next trading day start (or the next time the app is opened). The strip says so first: "ServOS pauses at the start of trading tomorrow".',
+      'POS: no new orders while paused. Open tables and bar tabs are listed under "Close open tabs" and can still be paid and closed, a counter order already started can be finished, and the Orders screen still works. The top bar (clock out, sign out) is never covered.',
+      'Phone POS (handheld): the same pause screen and red strip. A payment already being taken always finishes, open tables can still be paid and closed, and Orders and Me (sign out, clock out) stay open. New orders and seating new tables are paused.',
+      'Back Office: Billing, Reports, End of day, Sign in security and ServOS messages stay open so the owner can pay. Manager app: Reports and Team stay open.',
+      'Kitchen screens are never paused: online and kiosk orders keep coming in. Their strip says ServOS is paused and that kitchen screens keep working.',
+      'Online ordering, kiosk, QR ordering, customer display and menu boards are never touched.',
+      'Paying unlocks by itself: the CRM tells ServOS as soon as an invoice is paid, and a paused screen checks every minute (and when the app comes to the front), then shows "Thanks, ServOS is running again."',
+      'Never paused: sites that are free of charge, on the Free plan or no plan, demo venues, or when ServOS has not heard from the CRM in 3 days. Any error means no pause.',
+      'Database update needed: 20270105a_OPS_billing_pause.sql. The line that switches the pause on is at the bottom of that file, commented out.',
+    ],
+  },
+  {
     v: '5.12.217',
     date: '4 Dec 2026',
     items: [

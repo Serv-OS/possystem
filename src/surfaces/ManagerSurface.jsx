@@ -22,6 +22,8 @@ import { roleFlags, TABS } from '../lib/manager/access';
 import { regionPack } from '../lib/regionPack';
 import CardErrorBoundary from '../components/CardErrorBoundary';
 import BillingNotice from '../components/BillingNotice';
+import { PauseGate } from '../components/BillingPause';
+import { MANAGER_OPEN_WHILE_PAUSED } from '../lib/billingNotice';
 import { Icon } from '../components/ServOSIcons';
 import ManagerHome from './manager/ManagerHome';
 import ManagerReports from './manager/ManagerReports';
@@ -235,7 +237,8 @@ function Shell({ ctx, tabs, active, onTab, onLogout, hideNav, children }) {
       </div>
       {/* 5.12.217 billing warning, part 1 (staff only: this app needs a staff PIN) */}
       <BillingNotice locationId={ctx.loc} compact style={{ borderRadius: 12, border: '1px solid rgba(245,166,35,0.45)', marginBottom: 12 }} />
-      {children}
+      {/* 5.12.218 billing lock parts 2 and 3: paused site = pause screen, but Reports and Team stay open */}
+      <PauseGate locationId={ctx.loc} open={MANAGER_OPEN_WHILE_PAUSED.includes(active)} compact>{children}</PauseGate>
       {!hideNav && <TabBar tabs={tabs} active={active} onTab={onTab} />}
       <ManagerToast rail />
     </div>

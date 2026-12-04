@@ -12,6 +12,8 @@
 //
 // PURE: node tests load it and the edge function imports it under Deno.
 
+import { crmLink } from './boBillingRules.js';
+
 export const MAX_VENUES = 500;
 
 /** Constant time string compare, so the secret cannot be guessed a character at a time. */
@@ -70,6 +72,13 @@ export function decideCrmPlan(entry, venueCur, catalog, current) {
 
 const BILLING_KEYS = ['overdue_since', 'overdue_amount', 'billing_exempt', 'billing_currency'];
 
+// Billing lock parts 2 and 3 (v5.12.218): the CRM also sends pay_url, the public pay page of the
+// site's oldest overdue invoice, shown on the pause screen as Pay now and a QR code. Kept only
+// when it is an https link on the CRM's own address (boBillingRules CRM_SITES) and the site is
+// overdue. Written to billing_pay_url (20270105a_OPS_billing_pause.sql) only when the CRM sent the
+// key, so an older CRM never clears it and a ServOS database without the column is not asked to
+// write it (writeBilling also drops it and carries on if the column is missing).
+
 /** A real calendar date 'YYYY-MM-DD', else null. */
 export function billingDate(v) {
   const s = String(v ?? '').trim();
@@ -90,13 +99,22 @@ export function billingPatch(entry, nowIso) {
   const n = Number(entry.overdue_amount);
   const amount = since && Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
   const cur = String(entry.billing_currency ?? entry.currency ?? '').trim().toUpperCase();
-  return {
+  const out = {
     billing_overdue_since: since,
     billing_overdue_amount: amount,
     billing_currency: since && /^[A-Z]{3}$/.test(cur) ? cur : null,
     billing_exempt: exempt,
     billing_checked_at: nowIso,
   };
+  if ('pay_url' in entry) out.billing_pay_url = since ? payLink(entry.pay_url) : null;
+  return out;
+}
+
+/** The pay page link, or null: https, on the CRM's own address, a plain path, at most 300 characters. */
+export function payLink(url) {
+  const u = crmLink(url);
+  if (!u || u.length > 300 || !/^https:\/\/[a-z0-9.-]+\/[A-Za-z0-9/_\-.?=&%]*$/.test(u)) return null;
+  return u;
 }
 
 /** Every entry with billing fields, plan entries first then body.billing, one per venue code. */
