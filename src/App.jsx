@@ -115,6 +115,7 @@ import MasterOfflineModal from './components/MasterOfflineModal';
 import ActivityFeed from './components/ActivityFeed';
 import KioskStaffAlert from './components/KioskStaffAlert';
 import VenueMessagePopup from './components/VenueMessagePopup';
+import BillingNotice from './components/BillingNotice';
 import { tillMayHostPopup } from './lib/venueMessageRules';
 import ConfigSyncBanner from './components/ConfigSyncBanner';
 import CardAdoptedBanner from './components/CardAdoptedBanner';
@@ -1082,7 +1083,8 @@ function ValidatedPOSApp({ pairedDevice, staff, surface, setSurface, toast, shif
     // KDS devices always show KDS surface regardless of URL mode
     // v5.8.66: a paired kitchen screen never had a Toast, so every KDS message (held,
     // recalled, a failed save) was invisible on the wall. Render it here too.
-    body = <><KioskAutoUpdate /><KDSSurface />{toast && <Toast toast={toast} />}</>;
+    // 5.12.217: billingNotice = the overdue invoice strip at the top of the board (staff screen).
+    body = <><KioskAutoUpdate /><KDSSurface billingNotice />{toast && <Toast toast={toast} />}</>;
   } else if (!staff) {
     // 12 Oct 2026: a till that signs out after each sale sits here most of the day and drew no
     // toast, so "sent without the menu" and "no kitchen screen" went unseen. Same as the KDS body above.
@@ -1111,6 +1113,8 @@ function ValidatedPOSApp({ pairedDevice, staff, surface, setSurface, toast, shif
       {/* 30 Sep 2026: a card sale booked after its checkout closed (sticky, see the component) */}
       <CardAdoptedBanner />
       <TrainingModeBanner />
+      {/* 5.12.217 billing warning, part 1: a thin strip in the flow, never over an order button */}
+      <BillingNotice locationId={pairedDevice?.locationId || null} compact />
       {/* v5.5.356 ServOS: floating panels — padding + gap so the rail and
           surface panels sit as separate rounded glass cards over the scene */}
       <div style={{ display:'flex', flex:1, overflow:'hidden', gap:14, padding:16 }}>

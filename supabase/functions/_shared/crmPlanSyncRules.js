@@ -59,3 +59,63 @@ export function decideCrmPlan(entry, venueCur, catalog, current) {
   }
   return { action: 'set', plan, extra_devices, hubrise, monthly_fee };
 }
+
+// ── Billing warning, part 1 (v5.12.217, 4 Dec 2026) ─────────────────────────────────────────
+// The CRM also says what each venue owes: overdue_since (due date of its oldest unpaid overdue
+// invoice, or null), overdue_amount, billing_currency, billing_exempt. Plan entries carry them;
+// venues with no licence line come in the separate body.billing list, which never touches a plan.
+// Written to that site's subscriptions row (billing_* columns, 20270104a_OPS_billing_warning.sql)
+// with billing_checked_at, so a site the CRM stops talking about goes stale and shows nothing.
+// A site with no subscriptions row has no plan, and is never warned, so nothing is written there.
+
+const BILLING_KEYS = ['overdue_since', 'overdue_amount', 'billing_exempt', 'billing_currency'];
+
+/** A real calendar date 'YYYY-MM-DD', else null. */
+export function billingDate(v) {
+  const s = String(v ?? '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
+  const d = new Date(`${s}T00:00:00Z`);
+  return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== s ? null : s;
+}
+
+/**
+ * The subscriptions columns to write for one CRM entry, or null when the entry says nothing
+ * about billing (an older CRM). Nothing overdue = every overdue field null; free of charge =
+ * never overdue, whatever else was sent.
+ */
+export function billingPatch(entry, nowIso) {
+  if (!entry || typeof entry !== 'object' || !BILLING_KEYS.some((k) => k in entry)) return null;
+  const exempt = entry.billing_exempt === true;
+  const since = exempt ? null : billingDate(entry.overdue_since);
+  const n = Number(entry.overdue_amount);
+  const amount = since && Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
+  const cur = String(entry.billing_currency ?? entry.currency ?? '').trim().toUpperCase();
+  return {
+    billing_overdue_since: since,
+    billing_overdue_amount: amount,
+    billing_currency: since && /^[A-Z]{3}$/.test(cur) ? cur : null,
+    billing_exempt: exempt,
+    billing_checked_at: nowIso,
+  };
+}
+
+/** Every entry with billing fields, plan entries first then body.billing, one per venue code. */
+export function billingEntries(venues, billing, normalize) {
+  const out = new Map();
+  for (const list of [venues, billing]) {
+    for (const v of Array.isArray(list) ? list.slice(0, MAX_VENUES) : []) {
+      const code = normalize(v?.venue_code);
+      if (code && !out.has(code) && billingPatch(v, 'x')) out.set(code, v);
+    }
+  }
+  return out;
+}
+
+/** The same days the database function location_billing_notice works out (for tests and the UI). */
+export function billingDays(overdueSince, today, pauseAfter = 14) {
+  const a = billingDate(overdueSince), b = billingDate(today);
+  if (!a || !b) return null;
+  const days = Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000);
+  if (days < 1) return null;
+  return { days_overdue: days, pause_in_days: Math.max(0, pauseAfter - days) };
+}
