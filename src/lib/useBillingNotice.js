@@ -32,6 +32,11 @@ async function clockFor(locationId) {
   return c;
 }
 
+function lastGood(locationId) {
+  const hit = cache.get(locationId);
+  return cacheFresh(hit, Date.now(), CACHE_MS) ? hit.notice : null;
+}
+
 function readNotice(locationId) {
   if (inFlight.has(locationId)) return inFlight.get(locationId);
   const p = (async () => {
@@ -40,8 +45,10 @@ function readNotice(locationId) {
       const call = Promise.resolve().then(() => supabase.rpc('location_billing_notice', { p_location_id: locationId }));
       const timeout = new Promise((resolve) => { timer = setTimeout(() => resolve({ data: null, error: 'timeout' }), FETCH_TIMEOUT_MS); });
       const { data, error } = (await Promise.race([call, timeout])) || {};
-      // A failed read keeps nothing: the next look tries again, and until then nothing shows.
-      if (error) return null;
+      // A failed read keeps nothing: the next look tries again. Until then the last good answer
+      // stands for up to 30 minutes (so a network blip does not flick a paused screen on and
+      // off), then nothing shows (fail open).
+      if (error) return lastGood(locationId);
       const notice = cleanNotice(data);
       // Only a good answer moves the pause memory. The clock is read once, and only when paused.
       const clock = notice?.paused ? await clockFor(locationId) : null;
@@ -49,7 +56,7 @@ function readNotice(locationId) {
       cache.set(locationId, { at: Date.now(), notice });
       return notice;
     } catch {
-      return null;
+      return lastGood(locationId);
     } finally {
       clearTimeout(timer);
       inFlight.delete(locationId);
@@ -117,6 +124,8 @@ export function useBillingPause(locationId) {
     if (state.paused) { wasPaused.current = true; return; }
     if (!wasPaused.current || state.notice?.paused) return;
     wasPaused.current = false;
+    // Only a good answer saying "not paused" thanks anyone (never a failed read).
+    if (sessions.get(locationId)?.pauseFrom != null) return;
     setThanked(true);
     clearTimeout(thankTimer.current);
     thankTimer.current = setTimeout(() => setThanked(false), 8000);
