@@ -66,6 +66,10 @@ import { quoteForWalkIn } from '../lib/orderPlacedFrom';   // v5.11.78 round 1: 
 import MQueueDetail from './mpos/MQueueDetail';
 import { Sx, money } from './mpos/MShellStyles';
 import { Icon } from '../components/ServOSIcons';
+import BillingNotice from '../components/BillingNotice';
+import { MposPauseScreen } from '../components/BillingPause';
+import { useBillingPause } from '../lib/useBillingNotice';
+import { mposOpenWhilePaused } from '../lib/billingNotice';
 
 const TABS = [
   { id:'home',   label:'Home',   icon:'house' },
@@ -234,6 +238,13 @@ function MPOSRouter() {
   // v5.11.1: the tip pass and the card screen are payment busy (lib/paymentBusy.js), so a release
   // never reloads the handset while the customer is paying on it. MCardFlow holds its own too.
   usePaymentBusy(flow.screen === 'tender' || flow.screen === 'card', 'mpos pay');
+
+  // 5.12.218 billing lock parts 2 and 3 (components/BillingPause.jsx): a paused site cannot start
+  // anything new on the phone. Payments in progress, open table checks, Orders and Me stay open.
+  const billLoc = getActiveLocationSync();
+  const { notice: billNotice, paused: billPaused } = useBillingPause(billLoc);
+  const billTables = useStore((s) => s.tables);
+  const billWalkIn = useStore((s) => s.walkInOrder);
 
   // v5.5.977 — the two failures the server must never be able to walk past.
   // closeFailure: the card was APPROVED and the sale did not record (money gone,
@@ -682,6 +693,24 @@ function MPOSRouter() {
     );
   }
 
+  if (billPaused && billNotice && !mposOpenWhilePaused({ screen: flow.screen, tab, tableId: flow.context?.tableId || null, activeTableId, tables: billTables, walkInOrder: billWalkIn })) {
+    return (
+      <div style={Sx.shell}>
+        <div style={{ ...Sx.body, overflowY: 'auto', padding: '12px 14px calc(16px + env(safe-area-inset-bottom))' }}>
+          <MposPauseScreen
+            notice={billNotice}
+            onOpenTable={(tableId) => {
+              useStore.setState({ activeTableId: tableId, orderType: 'dine-in', deliveryQuote: null });
+              setFlow({ screen: 'tableView', context: { tableId } });
+            }}
+            onOrders={() => { setFlow({ screen: null }); setTab('orders'); }}
+            onMe={() => { setFlow({ screen: null }); setTab('me'); }}
+          />
+        </div>
+      </div>
+    );
+  }
+
   // ── Render flow overlays first so they sit above everything ──────────────
 
   if (flow.screen === 'newOrder') {
@@ -993,6 +1022,8 @@ function MPOSRouter() {
   // ── Default: tab bar shell ────────────────────────────────────────────────
   return (
     <div style={Sx.shell}>
+      {/* 5.12.218: the billing strip (warning, then paused) on the phone POS too */}
+      <BillingNotice locationId={billLoc} compact />
       <div style={Sx.body}>
         {tab === 'home'   && <MHome onTakeOrder={startNewOrder} onSeeOrders={() => setTab('orders')} onSeeTables={() => setTab('tables')} />}
         {tab === 'orders' && (
@@ -1029,7 +1060,7 @@ function MPOSRouter() {
         {tab === 'tables' && <MTablesList onPickTable={onPickTable} />}
         {tab === 'me'     && <MMe onOpenHistory={() => setFlow({ screen: 'history' })} />}
 
-        {!runnerMode && tab !== 'me' && (
+        {!runnerMode && tab !== 'me' && !billPaused && (
           <button onClick={startNewOrder} aria-label="New order" style={{
             position:'absolute', right:18, bottom:'calc(76px + env(safe-area-inset-bottom))',
             width:60, height:60, borderRadius:'50%', border:'none',
