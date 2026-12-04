@@ -1,5 +1,19 @@
 export const CHANGELOG = [
   {
+    v: '5.12.216',
+    date: '4 Dec 2026',
+    items: [
+      'Device lock: each site can pair as many devices as its plan allows. Start 3, Grow 5, Scale 20 (Peter, 3 Dec 2026).',
+      'A device is a POS, handheld, kiosk, kitchen screen or menu board, and each ordering channel that is switched on (online ordering, QR code ordering, catering). Order ready screens and clock in devices are free.',
+      'Nothing paired today is ever unpaired and nobody is warned. A full site is only stopped from pairing a new device, or switching on a new channel, with a plain message saying why.',
+      'Sites on the old Free plan, sites with no plan and demo venues are not locked. If the check ever fails, the device pairs anyway.',
+      'Back Office, Devices shows "Devices on your plan: X of Y used" (hidden when a site is already over).',
+      'Only ServOS can change a site\'s plan: a venue can no longer raise its own device limit.',
+      'Plan list: Start now allows 3 devices (was 2) and Scale 20 (was 10).',
+      'Database update needed: 20270103a_OPS_device_lock.sql.',
+    ],
+  },
+  {
     v: '5.12.215',
     date: '4 Dec 2026',
     items: [

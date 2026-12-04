@@ -32,7 +32,7 @@ function loadCatalog() {
 const C = loadCatalog();
 
 test('the catalog: Starter 99, Growth 149, Scale 299, and Free kept as an old plan at 0', () => {
-  assert.match(fn, /starter:\s*\{ label: 'Starter',\s*monthly: 99,\s*devices: 2,\s*volume_min: 0,\s*volume_max: 800000 \}/);
+  assert.match(fn, /starter:\s*\{ label: 'Starter',\s*monthly: 99,\s*devices: 3,\s*volume_min: 0,\s*volume_max: 800000 \}/);
   assert.match(fn, /growth:\s*\{ label: 'Growth',\s*monthly: 199,/);
   assert.match(fn, /scale:\s*\{ label: 'Scale',\s*monthly: 299,/);
   assert.match(fn, /free:\s*\{ label: 'Free \(old plan\)', monthly: 0,\s*devices: 2,\s*volume_min: 0,\s*volume_max: 800000, legacy: true \}/);
