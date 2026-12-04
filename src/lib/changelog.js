@@ -1,7 +1,7 @@
 export const CHANGELOG = [
   {
-    v: '5.12.215',
-    date: '3 Dec 2026',
+    v: '5.12.216',
+    date: '4 Dec 2026',
     items: [
       'Device lock: each site can pair as many devices as its plan allows. Start 3, Grow 5, Scale 20 (Peter, 3 Dec 2026).',
       'A device is a POS, handheld, kiosk, kitchen screen or menu board, and each ordering channel that is switched on (online ordering, QR code ordering, catering). Order ready screens and clock in devices are free.',
@@ -11,6 +11,15 @@ export const CHANGELOG = [
       'Only ServOS can change a site\'s plan: a venue can no longer raise its own device limit.',
       'Plan list: Start now allows 3 devices (was 2) and Scale 20 (was 10).',
       'Database update needed: 20270103a_OPS_device_lock.sql.',
+    ],
+  },
+  {
+    v: '5.12.215',
+    date: '4 Dec 2026',
+    items: [
+      'POS: fixed a loop that made a POS freeze, show "Failed to fetch" and refuse card payments (Coffee Boy Barnsley POS 1, 4 Dec 2026). The POS keeps collected orders in its list, and every 15 seconds its check against the server undid the note that they were already cleared, so it deleted every one of them again. Barnsley POS 1 sent about 106,000 of these requests in 2.5 hours, and the check that a card payment needs before it starts timed out behind them.',
+      'A collected order is now cleared from the server once and then left alone. Huddersfield Drive Thru, Huddersfield Counter and Preston POS had the same loop on a smaller scale.',
+      'Nothing to do on site: the POS picks up the fix the next time the app is closed and opened.',
     ],
   },
   {
