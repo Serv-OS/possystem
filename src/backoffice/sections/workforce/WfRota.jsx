@@ -28,6 +28,7 @@ import { availabilityInEffect, availabilityRowsOf } from '../../../../supabase/f
 import { plannedPremium } from '../../../../supabase/functions/_shared/payPremiums.js';
 import { activeCountry, activeRegionPack } from '../../../lib/regionPack';
 import { mapLinkedShifts, otherSiteClash, otherSiteClashWords, weekHoursLine, asRuleShifts } from '../../../staff/crossSiteRota';
+import { dayTotals, weekTotals, personWeek, hoursWords } from '../../../staff/rotaTotals';
 
 const GRP_ORDER = ['mgmt', 'bar', 'floor', 'kitchen', 'door'];
 
@@ -463,6 +464,12 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
     shifts.forEach(s => { if (m[s.date] != null) m[s.date] += Number(s.computedCost || 0); });
     return m;
   }, [shifts, wk]);
+
+  // 5.12.219 (HR feedback): headcount and hours per day, and the week, from the same shifts as the wage row.
+  const isoDays = useMemo(() => wk.days.map(d => d.iso), [wk]);
+  const totalsByIso = useMemo(() => dayTotals(shifts, isoDays), [shifts, isoDays]);
+  const weekTot = useMemo(() => weekTotals(shifts, isoDays), [shifts, isoDays]);
+  const personWeekFor = useCallback((staffId) => personWeek(shifts, staffId, isoDays), [shifts, isoDays]);
 
   // per-day ACTUAL wage from timesheets (pay_amount, else actual_hours × rate), by clock-in date
   const actualWageByIso = useMemo(() => {
@@ -1328,19 +1335,35 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
           onEdit={(sh) => setOpenEditing({ shift: sh, day: null })} onDecide={decide} priceOf={priceOf} venueTz={venueTz} />
         {AiReport}
         <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 760 }}>
-            <thead><tr><th style={{ ...th, minWidth: 160 }}>Team</th>{dayCols}</tr></thead>
+          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 850 }}>
+            <thead><tr><th style={{ ...th, minWidth: 160 }}>Team</th>{dayCols}<th style={{ ...th, textAlign: 'center', minWidth: 92, borderLeft: '1px solid var(--glass-border)' }} title="Shifts, hours and projected gross wages for the week, from the shifts on this rota">Week</th></tr></thead>
             <tbody>
               {groups.map(g => (
                 <RotaGroup key={g.grp} g={g} wk={wk} roles={roles} shiftsFor={shiftsFor}
                   otherFor={(staffId, iso) => otherShifts.filter(x => x.staffId === staffId && x.date === iso)}
-                  weekLineFor={weekLineFor}
+                  weekLineFor={weekLineFor} personWeekFor={personWeekFor}
                   warnFor={(s, iso) => clashWarnings({ staffName: s.name, staffId: s.id, dateIso: iso, timeOff, availability: avail })}
                   onCell={(s, d, shift) => setEditing({ staff: s, day: d, shift })} />
               ))}
 
               {/* ── footer metric rows ── */}
-              <tr><td colSpan={8} style={{ padding: '6px 0' }} /></tr>
+              <tr><td colSpan={9} style={{ padding: '6px 0' }} /></tr>
+
+              <FooterRow label="Headcount" tint="grey" week={weekTot.headcount ? `${weekTot.headcount} ${weekTot.headcount === 1 ? 'person' : 'people'}` : ''}>
+                {wk.days.map(d => (
+                  <td key={d.iso} style={{ ...td, textAlign: 'center', borderTop: '1px solid var(--glass-border)' }}>
+                    <span className="mono" style={{ fontSize: 12, color: totalsByIso[d.iso]?.headcount ? 'var(--t1)' : 'var(--t4)' }}>{totalsByIso[d.iso]?.headcount || '–'}</span>
+                  </td>
+                ))}
+              </FooterRow>
+
+              <FooterRow label="Scheduled hours" tint="grey" week={weekTot.hours ? hoursWords(weekTot.hours) : ''}>
+                {wk.days.map(d => (
+                  <td key={d.iso} style={{ ...td, textAlign: 'center' }}>
+                    <span className="mono" style={{ fontSize: 12, color: totalsByIso[d.iso]?.hours ? 'var(--t1)' : 'var(--t4)' }}>{totalsByIso[d.iso]?.hours ? hoursWords(totalsByIso[d.iso].hours) : '–'}</span>
+                  </td>
+                ))}
+              </FooterRow>
 
               <FooterRow label="Forecast" tint="blu">
                 {wk.days.map(d => (
@@ -1373,7 +1396,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
                 ))}
               </FooterRow>
 
-              <FooterRow label="Scheduled wage" tint="amber">
+              <FooterRow label="Scheduled wage" tint="amber" week={weekTot.wage > 0 ? money(weekTot.wage) : ''}>
                 {wk.days.map(d => (
                   <td key={d.iso} style={{ ...td, textAlign: 'center' }}>
                     <span className="mono" style={{ fontSize: 12, color: wageByIso[d.iso] > 0 ? 'var(--t1)' : 'var(--t4)' }}>{wageByIso[d.iso] > 0 ? money(wageByIso[d.iso]) : '–'}</span>
@@ -1381,7 +1404,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
                 ))}
               </FooterRow>
 
-              <FooterRow label="Actual wage" tint="amber">
+              <FooterRow label="Actual wage" tint="amber" week={Object.values(actualWageByIso).reduce((t, v) => t + (Number(v) || 0), 0) > 0 ? money(Object.values(actualWageByIso).reduce((t, v) => t + (Number(v) || 0), 0)) : ''}>
                 {wk.days.map(d => (
                   <td key={d.iso} style={{ ...td, textAlign: 'center' }}>
                     <span className="mono" style={{ fontSize: 12, color: actualWageByIso[d.iso] > 0 ? 'var(--t1)' : 'var(--t4)' }}>{actualWageByIso[d.iso] > 0 ? money(actualWageByIso[d.iso]) : '–'}</span>
@@ -1442,12 +1465,12 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
 }
 
 // ── group of staff rows under a section heading ───────────────────────────────
-function RotaGroup({ g, wk, roles, shiftsFor, otherFor, weekLineFor, warnFor, onCell }) {
+function RotaGroup({ g, wk, roles, shiftsFor, otherFor, weekLineFor, personWeekFor, warnFor, onCell }) {
   const col = groupColor(g.grp);
   return (
     <>
       <tr>
-        <td colSpan={8} style={{ padding: '10px 10px 4px', borderBottom: '1px solid var(--bdr)' }}>
+        <td colSpan={9} style={{ padding: '10px 10px 4px', borderBottom: '1px solid var(--bdr)' }}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontFamily: 'var(--font-mono)', fontSize: 10, fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase', color: col }}>
             <span style={{ width: 8, height: 8, borderRadius: '50%', background: col }} />{g.label}
           </span>
@@ -1502,6 +1525,21 @@ function RotaGroup({ g, wk, roles, shiftsFor, otherFor, weekLineFor, warnFor, on
               </td>
             );
           })}
+          {(() => {
+            // 5.12.219: this person's week (shifts on this rota, before or after publishing).
+            const w = personWeekFor ? personWeekFor(s.id) : null;
+            return (
+              <td style={{ ...td, textAlign: 'center', verticalAlign: 'middle', borderLeft: '1px solid var(--glass-border)', whiteSpace: 'nowrap' }} data-testid="rota-person-week">
+                {w && w.shifts > 0 ? (
+                  <>
+                    <div className="mono" style={{ fontSize: 12, fontWeight: 700, color: 'var(--t1)' }}>{hoursWords(w.hours)}</div>
+                    <div style={{ fontSize: 10.5, color: 'var(--t3)', marginTop: 1 }}>{w.shifts} shift{w.shifts === 1 ? '' : 's'}</div>
+                    <div className="mono" style={{ fontSize: 11, color: 'var(--t2)', marginTop: 1 }} title="Projected gross wages: hours times their rate, plus any pay premiums">{money(w.wage)}</div>
+                  </>
+                ) : <span style={{ fontSize: 12, color: 'var(--t4)' }}>–</span>}
+              </td>
+            );
+          })()}
         </tr>
       ))}
     </>
@@ -1509,11 +1547,15 @@ function RotaGroup({ g, wk, roles, shiftsFor, otherFor, weekLineFor, warnFor, on
 }
 
 // ── footer metric row shell ───────────────────────────────────────────────────
-function FooterRow({ label, tint, children }) {
+// 5.12.219: week = the figure for the Week column (blank when there is no week total for that row).
+function FooterRow({ label, tint, week = '', children }) {
   return (
     <tr>
       <td style={{ ...td, fontFamily: 'var(--font-mono)', fontSize: 10, fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--t3)' }}>{label}</td>
       {children}
+      <td style={{ ...td, textAlign: 'center', borderLeft: '1px solid var(--glass-border)' }}>
+        {week ? <span className="mono" style={{ fontSize: 12, fontWeight: 700, color: 'var(--t1)' }}>{week}</span> : null}
+      </td>
     </tr>
   );
 }

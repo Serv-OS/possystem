@@ -290,7 +290,16 @@ test('WfPayroll Export CSV (BACS), UK venue, no premiums: 5.11.101 writes 5.11.1
   assert.match(a, /^"First name","Surname","NI number"/);
   assert.match(a, /"Tronc tips \(PAYE, no NIC - independent troncmaster\)"/);
   assert.match(a, /"'=cmd\|evil"/, 'the formula guard is there');
-  assert.equal(b, a);
+  // 5.12.219 (HR feedback): the file gained three holiday balance columns after Holiday pay (and one note
+  // line). Everything else must still be byte for byte the old file, so take exactly those out and compare.
+  const header = b.split('\n')[0].split('","');
+  const at = header.indexOf('Holiday accrued (hours)');
+  assert.deepEqual(header.slice(at, at + 3), ['Holiday accrued (hours)', 'Holiday taken (hours)', 'Holiday remaining (hours)']);
+  const stripped = b.split('\n')
+    .filter(line => !/^"Holiday (accrued, taken and remaining are|balances could not be read)/.test(line))
+    .map(line => { if (!line.includes('","')) return line; const c = line.split('","'); c.splice(at, 3); return c.join('","'); })
+    .join('\n');
+  assert.equal(stripped, a);
 });
 
 test('workforce-compute payroll.period, US venue: venue days, whole work weeks for overtime, the evening shift of the last day', { skip: SKIP }, async () => {
