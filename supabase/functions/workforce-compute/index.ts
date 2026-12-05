@@ -17,6 +17,7 @@
 //                  balances at the company's other sites, for the Adjust balance box.
 //   accrual.adjust  { location_id, staff_id, hours, note, from_staff_id? } → (5.12.89) a hand
 //                  correction, or hours brought over from another site (two ledger lines).
+//   adjust.add / adjust.list / adjust.delete  (5.12.221) payroll adjustments: owner, admin or manager.
 //   pay.period   { location_id }                    → per-staff pay from approved
 //                  timesheets (read-only summary).
 //   labour       { location_id, from, to }          → daily closed_checks revenue.
@@ -41,6 +42,8 @@ import { tipPoolExclusion } from '../_shared/usTipPool.js';
 import { tipLedger, sellerIndex } from '../_shared/tipLedger.js';
 // 5.12.89 (HR feedback, 23 Nov 2026): a holiday balance changed by hand or brought over from another site.
 import { adjustProblem, transferProblem, samePersonRecords, transferNotes, ledgerBalance } from '../_shared/holidayAdjust.js';
+// 5.12.221 (HR feedback, 5 Dec 2026): payroll adjustments (added to or taken off the next payroll).
+import { cleanAdjustment, adjustmentsForPeriod, adjustmentSums } from '../_shared/payAdjust.js';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -65,6 +68,18 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 async function writeAudit(loc: string, org: string | null, action: string, d: Record<string, unknown> = {}) {
   const { error } = await writeWfAudit(admin, loc, org, action, d);
   if (error) console.error(`[workforce-compute] ${action}: ${error}`);
+}
+
+/** 5.12.221: is this error "the table is not there yet" (SQL 20270107a not run)? Payroll then works as before. */
+const tableMissing = (e: any) => !!e && (e.code === '42P01' || e.code === 'PGRST205' || /wf_pay_adjustments/.test(String(e.message || '')) && /does not exist|schema cache/.test(String(e.message || '')));
+
+/** 5.12.221: the adjustments of a pay period (see _shared/payAdjust.js), or { missing: true } before the SQL. */
+async function readAdjustments(loc: string, to: string, runId: string | null) {
+  let q = admin.from('wf_pay_adjustments').select('*').eq('location_id', loc).is('deleted_at', null);
+  q = runId ? q.eq('payroll_run_id', runId) : q.is('payroll_run_id', null).lte('apply_on', to);
+  const { data, error } = await q.order('apply_on', { ascending: true }).limit(5000);
+  if (error) return tableMissing(error) ? { rows: [] as any[], missing: true } : { rows: [] as any[], error: error.message };
+  return { rows: adjustmentsForPeriod(data ?? [], { to, runId }) as any[], missing: false };
 }
 
 /** Largest-remainder allocation of a pool (£) across weighted units → pennies. */
@@ -402,6 +417,72 @@ Deno.serve(async (req) => {
       if (error) return json({ error: error.message }, 500);
       await writeAudit(location_id, org, 'accrual.adjust', { actorId: user.id, entity: 'wf_staff', entityId: me.id, reason: `${hours > 0 ? '+' : ''}${hours.toFixed(2)}h: ${note}`, after: { hours, balance: round2(balance + hours) } });
       return json({ ok: true, adjusted: hours, balance: round2(balance + hours) });
+    }
+
+    // ── PAYROLL ADJUSTMENTS (5.12.221, HR feedback 5 Dec 2026) ─────────────────
+    // A one off amount added to or taken off a person's next payroll, before or after tax, with a note.
+    //   adjust.list    { from, to }   the period's adjustments (a closed period: the ones its run paid)
+    //   adjust.add     { staff_id, apply_on, type, direction, amount, tax, note }
+    //   adjust.delete  { id, reason } only while it is in no closed run; kept, marked deleted
+    // Money, so an owner, admin or manager of this site only (site membership alone is not enough).
+    if (action === 'adjust.list' || action === 'adjust.add' || action === 'adjust.delete') {
+      const [{ data: ulRole }, { data: profRole }] = await Promise.all([
+        admin.from('user_locations').select('role').eq('user_id', user.id).eq('location_id', location_id).limit(1),
+        admin.from('user_profiles').select('role, full_name, email').eq('id', user.id).maybeSingle(),
+      ]);
+      const isSuper = (profRole as any)?.role === 'super_admin';
+      const myRole = String((ulRole as any)?.[0]?.role || '').toLowerCase();
+      if (!isSuper && !['owner', 'admin', 'manager'].includes(myRole)) return json({ error: 'Only an owner or manager of this site can see or change payroll adjustments.' }, 403);
+      const actorName = String((profRole as any)?.full_name || (profRole as any)?.email || 'A manager').slice(0, 120);
+      const needSql = { ok: false, needsSql: true, error: 'Payroll adjustments need the database update 20270107a. They work once that is run.' };
+
+      if (action === 'adjust.list') {
+        const { from, to } = body;
+        if (!from || !to) return json({ error: 'from/to required' }, 400);
+        const { data: run } = await admin.from('wf_payroll_runs').select('id').eq('location_id', location_id).eq('period_start', from).maybeSingle();
+        const got = await readAdjustments(location_id, String(to), (run as any)?.id || null);
+        if (got.missing) return json({ ...needSql, ok: true, rows: [] });
+        if (got.error) return json({ error: got.error }, 500);
+        return json({ ok: true, closed: !!run, rows: got.rows.map((r: any) => ({
+          id: r.id, staff_id: r.staff_id, apply_on: r.apply_on, type: r.type, amount: Number(r.amount), tax: r.tax, note: r.note,
+          created_by_name: r.created_by_name, created_at: r.created_at, payroll_run_id: r.payroll_run_id,
+        })) });
+      }
+
+      if (action === 'adjust.add') {
+        const c = cleanAdjustment(body);
+        if (!c.ok) return json({ error: c.error }, 400);
+        const { data: who } = await admin.from('wf_staff').select('id, location_id, name').eq('id', c.adj.staff_id).maybeSingle();
+        if (!who || (who as any).location_id !== location_id) return json({ error: 'That person is not on this site.' }, 404);
+        const { data: row, error } = await admin.from('wf_pay_adjustments').insert({
+          ...c.adj, location_id, org_id: org, currency: cur, created_by: user.id, created_by_name: actorName,
+        }).select().single();
+        if (error) return tableMissing(error) ? json(needSql) : json({ error: error.message }, 500);
+        const amt = Number(c.adj.amount);
+        await writeAudit(location_id, org, 'payroll.adjust.add', {
+          actorId: user.id, amount: amt, currency: cur, entity: 'wf_pay_adjustments', entityId: (row as any).id,
+          reason: `${(who as any).name || 'staff'}: ${amt < 0 ? '-' : '+'}${sym}${Math.abs(amt).toFixed(2)} ${c.adj.tax} tax (${c.adj.type}) from ${c.adj.apply_on}: ${c.adj.note}`,
+          after: { staff_id: c.adj.staff_id, apply_on: c.adj.apply_on, type: c.adj.type, amount: amt, tax: c.adj.tax },
+        });
+        return json({ ok: true, row });
+      }
+
+      // adjust.delete
+      const reason = String(body.reason || '').trim().replace(/\s+/g, ' ').slice(0, 300);
+      const { data: cur0, error: rErr } = await admin.from('wf_pay_adjustments').select('*').eq('id', String(body.id || '')).maybeSingle();
+      if (rErr) return tableMissing(rErr) ? json(needSql) : json({ error: rErr.message }, 500);
+      if (!cur0 || (cur0 as any).location_id !== location_id || (cur0 as any).deleted_at) return json({ error: 'That adjustment was not found.' }, 404);
+      if ((cur0 as any).payroll_run_id) return json({ error: 'That adjustment was paid in a closed payroll, so it cannot be deleted. Add another adjustment to put it right.' }, 409);
+      const { data: gone, error: dErr } = await admin.from('wf_pay_adjustments')
+        .update({ deleted_at: new Date().toISOString(), deleted_by: user.id, delete_reason: reason || null })
+        .eq('id', (cur0 as any).id).is('payroll_run_id', null).is('deleted_at', null).select('id');
+      if (dErr) return json({ error: dErr.message }, 500);
+      if (!(gone ?? []).length) return json({ error: 'That adjustment was just paid in a closed payroll, so it cannot be deleted.' }, 409);
+      await writeAudit(location_id, org, 'payroll.adjust.delete', {
+        actorId: user.id, amount: Number((cur0 as any).amount), currency: cur, entity: 'wf_pay_adjustments', entityId: (cur0 as any).id,
+        reason: `deleted${reason ? `: ${reason}` : ''} (was ${Number((cur0 as any).amount).toFixed(2)} ${(cur0 as any).tax} tax, ${(cur0 as any).note})`,
+      });
+      return json({ ok: true });
     }
 
     // ── TIME OFF DECISION — approve (paid/unpaid) or deny, with the ledger ───
@@ -1023,7 +1104,14 @@ Deno.serve(async (req) => {
         });
       }
 
-      const ids = new Set([...Object.keys(base), ...Object.keys(troncTips), ...Object.keys(directTips), ...(ledger ? Object.keys(ledger.lines).filter((k) => ledger.lines[k].paidCash) : []), ...Object.keys(holiday), ...Object.keys(topUps), ...Object.keys(hoPay)]);
+      // 5.12.221: payroll adjustments of this period (a closed period: exactly the ones its run paid).
+      const adjRead = await readAdjustments(location_id, String(to), existingRun ? (existingRun as any).id : null);
+      if ((adjRead as any).error) return json({ error: `Could not read the payroll adjustments: ${(adjRead as any).error}` }, 500);
+      const adjRows = adjRead.rows;
+      const adjBy = adjustmentSums(adjRows) as Record<string, { before: number; after: number; lines: any[] }>;
+      const withAdj = adjRows.length > 0;
+
+      const ids = new Set([...Object.keys(base), ...Object.keys(troncTips), ...Object.keys(directTips), ...(ledger ? Object.keys(ledger.lines).filter((k) => ledger.lines[k].paidCash) : []), ...Object.keys(holiday), ...Object.keys(topUps), ...Object.keys(hoPay), ...Object.keys(adjBy)]);
       const staff = [...ids].map((id) => {
         const b = base[id] ?? { hours: 0, pay: 0 };
         const tronc = round2(troncTips[id] ?? 0);
@@ -1076,6 +1164,12 @@ Deno.serve(async (req) => {
           line.head_office = true; line.salary = hoPay[id].pay; line.salary_basis = hoPay[id].basis;
           line.salary_days = hoPay[id].days; line.total = round2(line.total + line.salary);
         }
+        // 5.12.221: payroll adjustments, in their own keys and NOT in total (payroll software taxes the
+        // before tax ones and takes the after tax ones off net pay). Only a period that has any carries them.
+        if (withAdj) {
+          const a = adjBy[id];
+          line.adj_before_tax = a?.before ?? 0; line.adj_after_tax = a?.after ?? 0; line.adj_lines = a?.lines ?? [];
+        }
         return line as { staff_id: string; hours: number; pay: number; holiday_hours: number; holiday_pay: number; tips_tronc: number; tips_direct: number; tips: number; total: number; premium_pay?: number };
       }).sort((a, b) => b.total - a.total);
       const totals: Record<string, number> = {
@@ -1098,6 +1192,10 @@ Deno.serve(async (req) => {
       }
       // 5.12.56: head office salaries, its own total (in total, which is what the site pays out; never labour).
       if (Object.keys(hoPay).length) totals.head_office_salary = round2(staff.reduce((a, s: any) => a + (s.salary || 0), 0));
+      if (withAdj) {
+        totals.adj_before_tax = round2(staff.reduce((a, s: any) => a + (s.adj_before_tax || 0), 0));
+        totals.adj_after_tax = round2(staff.reduce((a, s: any) => a + (s.adj_after_tax || 0), 0));
+      }
       const payload = {
         ok: true, from, to, staff, totals,
         policy: { tipMode, directPct: Math.round(directShare * 100), allocator, troncmasterName: policy.troncmasterName ?? null },
@@ -1123,10 +1221,23 @@ Deno.serve(async (req) => {
       }).select().single();
       if (runErr) return json({ error: runErr.message }, 500);
 
+      // 5.12.221: stamp the period's adjustments with this run, so each is paid once.
+      const adjIds = adjRows.map((r: any) => r.id);
+      if (adjIds.length) {
+        const { data: stamped, error: adjErr } = await admin.from('wf_pay_adjustments')
+          .update({ payroll_run_id: run.id }).in('id', adjIds).is('payroll_run_id', null).is('deleted_at', null).select('id');
+        if (adjErr || (stamped ?? []).length !== adjIds.length) {
+          await admin.from('wf_pay_adjustments').update({ payroll_run_id: null }).eq('payroll_run_id', run.id);
+          await admin.from('wf_payroll_runs').delete().eq('id', run.id);
+          return json({ error: adjErr ? adjErr.message : 'A payroll adjustment was changed while closing. Run payroll again, then close.' }, adjErr ? 500 : 409);
+        }
+      }
+
       if (tsIds.length) {
         const { error: tsErr } = await admin.from('wf_timesheets')
           .update({ status: 'paid', payroll_run_id: run.id }).in('id', tsIds).eq('status', 'approved');
         if (tsErr) {
+          if (adjIds.length) await admin.from('wf_pay_adjustments').update({ payroll_run_id: null }).eq('payroll_run_id', run.id);
           await admin.from('wf_payroll_runs').delete().eq('id', run.id);
           return json({ error: tsErr.message }, 500);
         }
@@ -1135,7 +1246,7 @@ Deno.serve(async (req) => {
       await writeAudit(location_id, org, 'payroll.close', {
         actorId: user.id, amount: totals.total, currency: cur, entity: 'wf_payroll_runs', entityId: run.id,
         reason: `period ${from} – ${to}: ${staff.length} staff, pay ${sym}${totals.pay.toFixed(2)} + tips ${sym}${totals.tips.toFixed(2)}; ${tsIds.length} timesheet(s) marked paid`,
-        after: { period_start: from, period_end: to, totals, timesheets_paid: tsIds.length },
+        after: { period_start: from, period_end: to, totals, timesheets_paid: tsIds.length, ...(adjIds.length ? { adjustments: adjIds.length } : {}) },
       });
       return json({ ...payload, closedRun: { id: run.id, created_at: run.created_at }, timesheetsPaid: tsIds.length });
     }

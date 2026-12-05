@@ -22,6 +22,9 @@ import { payPeriod, payCfgFrom, shiftPayPeriod } from '../../../staff/wfWeek';
 // 5.12.57: the words that follow the venue's law (Holiday or PTO, Tronc or Tip pool), and a closed
 // run's wages as Total minus tips, so every wage part the server pays is in them.
 import { holidayWord, holidayWordLower, tipPoolName, wagesOf } from '../../../staff/payLaw';
+// 5.12.221: payroll adjustments (added to or taken off pay, before or after tax).
+import { PayAdjustmentsModal } from './WfPayAdjustments';
+import { adjDetails, adjLineWords, adjFileNote } from '../../../../supabase/functions/_shared/payAdjust.js';
 
 // v5.11.101: the venue's money (a UK venue reads exactly as before).
 const money = (n, dp = 2) => venueMoney(n, dp);
@@ -60,6 +63,14 @@ export default function WfPayroll({ ctx, staff = [], privateHidden = false, role
   // these figures (every other payroll and its files are exactly as before).
   const withPaidCash = run?.totals?.tips_paid_cash != null;
   const [payoutsOpen, setPayoutsOpen] = useState(false);
+  // 5.12.221: only a period with adjustments carries these keys (every other table and file is as before).
+  const withAdj = run?.totals?.adj_before_tax != null;
+  const [adjOpen, setAdjOpen] = useState(false);
+  const signed = (n) => { const v = Number(n || 0); return v === 0 ? '' : `${v < 0 ? '-' : '+'}${money(Math.abs(v))}`; };
+  const adjHead = withAdj ? ['Adjustments before tax', 'Adjustments after tax', 'Adjustment details'] : [];
+  const adjCols = (r) => (withAdj ? [Number(r.adj_before_tax || 0).toFixed(2), Number(r.adj_after_tax || 0).toFixed(2), adjDetails(r.adj_lines, pack.country)] : []);
+  const adjTotals = () => (withAdj ? [Number(run.totals.adj_before_tax || 0).toFixed(2), Number(run.totals.adj_after_tax || 0).toFixed(2), ''] : []);
+  const adjNote = withAdj ? [[adjFileNote(pack.country)]] : [];
   const paidCashCols = (r) => (withPaidCash ? [Number(r.tips_paid_cash || 0).toFixed(2), Number(r.tips_on_payroll ?? r.tips ?? 0).toFixed(2)] : []);
   const paidCashNote = withPaidCash ? [['Tips paid in cash were handed to the person from the drawer. They are taxed as tips but already paid: pay only Tips still to pay. Refunded tips have already been taken off the direct tips.']] : [];
   const topUpTitle = (r) => (r.tip_credit_weeks || []).filter(w => w.topUp > 0)
@@ -126,7 +137,7 @@ export default function WfPayroll({ ctx, staff = [], privateHidden = false, role
       return [parts.slice(0, -1).join(' ') || parts[0] || '', parts.length > 1 ? parts[parts.length - 1] : ''];
     };
     const rows = [
-      ['Employee ID', 'First name', 'Last name', 'SSN last 4', 'Period start', 'Period end', 'Regular hours', 'Overtime hours', 'Hours at other sites', 'Regular rate (blended)', 'Overtime premium', 'Double time hours', 'Meal break premium', 'Tip credit top up', 'Gross wages', ...(withSalary ? ['Salary (head office)'] : []), ...(withPrem ? ['Premium pay'] : []), `${hw} hours`, `${hw} pay`, 'Tips (direct)', 'Tips (pooled)', ...(withPaidCash ? ['Tips paid in cash', 'Tips still to pay'] : []), 'Cash tips (declared)', 'Total'],
+      ['Employee ID', 'First name', 'Last name', 'SSN last 4', 'Period start', 'Period end', 'Regular hours', 'Overtime hours', 'Hours at other sites', 'Regular rate (blended)', 'Overtime premium', 'Double time hours', 'Meal break premium', 'Tip credit top up', 'Gross wages', ...(withSalary ? ['Salary (head office)'] : []), ...(withPrem ? ['Premium pay'] : []), `${hw} hours`, `${hw} pay`, 'Tips (direct)', 'Tips (pooled)', ...(withPaidCash ? ['Tips paid in cash', 'Tips still to pay'] : []), 'Cash tips (declared)', 'Total', ...adjHead],
       ...run.staff.map(r => {
         const s = staffById[r.staff_id] || {};
         const [first, last] = names(r.staff_id);
@@ -135,7 +146,7 @@ export default function WfPayroll({ ctx, staff = [], privateHidden = false, role
           Number(r.other_site_hours || 0).toFixed(2), r.regular_rate != null ? Number(r.regular_rate).toFixed(4) : '', Number(r.overtime_premium || 0).toFixed(2), Number(r.double_time_hours || 0).toFixed(2), Number(r.meal_premium || 0).toFixed(2), Number(r.tip_credit_topup || 0).toFixed(2),
           Number(r.pay || 0).toFixed(2), ...salaryCell(r),
           ...(withPrem ? [Number(r.premium_pay || 0).toFixed(2)] : []), Number(r.holiday_hours || 0).toFixed(2), Number(r.holiday_pay || 0).toFixed(2),
-          Number(r.tips_direct || 0).toFixed(2), Number(r.tips_tronc || 0).toFixed(2), ...paidCashCols(r), Number(r.tips_cash_declared || 0).toFixed(2), Number(r.total || 0).toFixed(2)];
+          Number(r.tips_direct || 0).toFixed(2), Number(r.tips_tronc || 0).toFixed(2), ...paidCashCols(r), Number(r.tips_cash_declared || 0).toFixed(2), Number(r.total || 0).toFixed(2), ...adjCols(r)];
       }),
       [],
       ['Notes for payroll:'],
@@ -145,6 +156,7 @@ export default function WfPayroll({ ctx, staff = [], privateHidden = false, role
       ['Tip credit top up: for each work week, a server paid below the minimum wage must reach it with their tips. When their cash wage plus the tips they kept (card tips and pooled tips) is less than the minimum wage x their hours, the difference is the top up and is wages. Declared cash tips (asked at clock out) are counted toward it.'],
       ['Cash tips (declared) are what staff reported at clock out. They are tips for tax reporting, already in the employee\'s hands, and are not part of Total.'],
       ...paidCashNote,
+      ...adjNote,
       ...(withSalary ? [['Salary (head office) is the annual salary for this pay period, with no timesheets: the year over the pay periods in a year, or the days employed for a start or leave inside the period. It is in Total.']] : []),
     ];
     const blob = new Blob([rows.map(r => r.map(esc).join(',')).join('\n')], { type: 'text/csv' });
@@ -181,18 +193,19 @@ export default function WfPayroll({ ctx, staff = [], privateHidden = false, role
       return [h.accrued.toFixed(2), h.taken.toFixed(2), h.remaining.toFixed(2)];
     };
     const rows = [
-      ['First name', 'Surname', 'NI number', 'Period start', 'Period end', 'Hours', 'Basic pay', ...(withSalary ? ['Salary (head office)'] : []), ...(withPrem ? ['Premium pay'] : []), 'Holiday hours', 'Holiday pay', 'Holiday accrued (hours)', 'Holiday taken (hours)', 'Holiday remaining (hours)', troncCol, directCol, ...(withPaidCash ? ['Tips paid in cash', 'Tips still to pay'] : []), 'Gross total', 'Account name', 'Sort code', 'Account number'],
+      ['First name', 'Surname', 'NI number', 'Period start', 'Period end', 'Hours', 'Basic pay', ...(withSalary ? ['Salary (head office)'] : []), ...(withPrem ? ['Premium pay'] : []), 'Holiday hours', 'Holiday pay', 'Holiday accrued (hours)', 'Holiday taken (hours)', 'Holiday remaining (hours)', troncCol, directCol, ...(withPaidCash ? ['Tips paid in cash', 'Tips still to pay'] : []), 'Gross total', ...adjHead, 'Account name', 'Sort code', 'Account number'],
       ...run.staff.map(r => {
         const s = staffById[r.staff_id] || {};
         const parts = String(s.name || nameOf(r.staff_id)).trim().split(/\s+/);
         const first = parts.slice(0, -1).join(' ') || parts[0] || '';
         const last = parts.length > 1 ? parts[parts.length - 1] : '';
-        return [first, last, s.niNumber || '', period.startIso, period.endIso, r.hours.toFixed(2), r.pay.toFixed(2), ...salaryCell(r), ...(withPrem ? [Number(r.premium_pay || 0).toFixed(2)] : []), Number(r.holiday_hours || 0).toFixed(2), Number(r.holiday_pay || 0).toFixed(2), ...holCells(r.staff_id), r.tips_tronc.toFixed(2), r.tips_direct.toFixed(2), ...paidCashCols(r), r.total.toFixed(2), s.bankAccountName || '', s.bankSortCode || '', s.bankAccount || s.bankMasked || ''];
+        return [first, last, s.niNumber || '', period.startIso, period.endIso, r.hours.toFixed(2), r.pay.toFixed(2), ...salaryCell(r), ...(withPrem ? [Number(r.premium_pay || 0).toFixed(2)] : []), Number(r.holiday_hours || 0).toFixed(2), Number(r.holiday_pay || 0).toFixed(2), ...holCells(r.staff_id), r.tips_tronc.toFixed(2), r.tips_direct.toFixed(2), ...paidCashCols(r), r.total.toFixed(2), ...adjCols(r), s.bankAccountName || '', s.bankSortCode || '', s.bankAccount || s.bankMasked || ''];
       }),
-      ['TOTAL', '', '', '', '', '', run.totals.pay.toFixed(2), ...(withSalary ? [Number(run.totals.head_office_salary || 0).toFixed(2)] : []), ...(withPrem ? [Number(run.totals.premium_pay || 0).toFixed(2)] : []), '', Number(run.totals.holiday_pay || 0).toFixed(2), '', '', '', run.totals.tips_tronc.toFixed(2), run.totals.tips_direct.toFixed(2), ...(withPaidCash ? [Number(run.totals.tips_paid_cash || 0).toFixed(2), Number(run.totals.tips_on_payroll || 0).toFixed(2)] : []), run.totals.total.toFixed(2), '', '', ''],
+      ['TOTAL', '', '', '', '', '', run.totals.pay.toFixed(2), ...(withSalary ? [Number(run.totals.head_office_salary || 0).toFixed(2)] : []), ...(withPrem ? [Number(run.totals.premium_pay || 0).toFixed(2)] : []), '', Number(run.totals.holiday_pay || 0).toFixed(2), '', '', '', run.totals.tips_tronc.toFixed(2), run.totals.tips_direct.toFixed(2), ...(withPaidCash ? [Number(run.totals.tips_paid_cash || 0).toFixed(2), Number(run.totals.tips_on_payroll || 0).toFixed(2)] : []), run.totals.total.toFixed(2), ...adjTotals(), '', '', ''],
       [],
       ['Notes for payroll:'],
       ...paidCashNote,
+      ...adjNote,
       [hol ? 'Holiday accrued, taken and remaining are each person\'s holiday balance in hours on the day this file was made (accrued includes any adjustments or hours brought over).' : 'Holiday balances could not be read just now, so those columns are blank. Export again to include them.'],
       [isUK ? 'Tips are separate pay elements and must not count toward National Minimum Wage.' : 'Tips are reported separately from wages; managers/supervisors must not receive pooled tips (FLSA). State tip-credit rules vary.'],
       ...(isUK ? [[troncFree
@@ -345,6 +358,7 @@ export default function WfPayroll({ ctx, staff = [], privateHidden = false, role
                     {withPaidCash && <th style={{ ...th, textAlign: 'right' }} title="Tips payroll still pays: direct plus pooled, less what was paid in cash">Tips to pay</th>}
                     {withCashTips && <th style={{ ...th, textAlign: 'right' }} title="Cash tips staff declared at clock out. Reported to payroll as tips; not added to the total you pay">Cash tips (declared)</th>}
                     <th style={{ ...th, textAlign: 'right' }}>Total</th>
+                    {withAdj && <th style={{ ...th, textAlign: 'right' }} title="Payroll adjustments: before tax ones change gross pay, after tax ones net pay. Not in Total: your payroll software works out the tax">Adjustments</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -384,6 +398,12 @@ export default function WfPayroll({ ctx, staff = [], privateHidden = false, role
                       {withPaidCash && <td style={{ ...td, textAlign: 'right' }} className="mono">{money(r.tips_on_payroll ?? r.tips ?? 0)}</td>}
                       {withCashTips && <td style={{ ...td, textAlign: 'right' }} className="mono">{r.tips_cash_declared ? money(r.tips_cash_declared) : <span style={{ color: 'var(--t4)' }}>—</span>}</td>}
                       <td style={{ ...td, textAlign: 'right', fontWeight: 700 }} className="mono">{money(r.total)}</td>
+                      {withAdj && <td style={{ ...td, textAlign: 'right' }} className="mono" title={(r.adj_lines || []).map((l) => adjLineWords(l, pack.country)).join('\n') || undefined}>
+                        {!Number(r.adj_before_tax) && !Number(r.adj_after_tax) ? <span style={{ color: 'var(--t4)' }}>—</span> : <>
+                          {Number(r.adj_before_tax) !== 0 && <div>{signed(r.adj_before_tax)} <span style={{ fontSize: 10.5, color: 'var(--t3)' }}>before tax</span></div>}
+                          {Number(r.adj_after_tax) !== 0 && <div>{signed(r.adj_after_tax)} <span style={{ fontSize: 10.5, color: 'var(--t3)' }}>after tax</span></div>}
+                        </>}
+                      </td>}
                     </tr>
                   ))}
                 </tbody>
@@ -405,6 +425,10 @@ export default function WfPayroll({ ctx, staff = [], privateHidden = false, role
                     {withPaidCash && <td style={{ ...td, textAlign: 'right', fontWeight: 700, borderBottom: 'none' }} className="mono">{money(run.totals.tips_on_payroll || 0)}</td>}
                     {withCashTips && <td style={{ ...td, textAlign: 'right', fontWeight: 700, borderBottom: 'none' }} className="mono">{money(run.totals.tips_cash_declared || 0)}</td>}
                     <td style={{ ...td, textAlign: 'right', fontWeight: 700, borderBottom: 'none' }} className="mono">{money(run.totals.total)}</td>
+                    {withAdj && <td style={{ ...td, textAlign: 'right', fontWeight: 700, borderBottom: 'none', fontSize: 12 }} className="mono">
+                      {Number(run.totals.adj_before_tax) !== 0 && <div>{signed(run.totals.adj_before_tax)} before</div>}
+                      {Number(run.totals.adj_after_tax) !== 0 && <div>{signed(run.totals.adj_after_tax)} after</div>}
+                    </td>}
                   </tr>
                 </tfoot>
               </table>
@@ -416,7 +440,13 @@ export default function WfPayroll({ ctx, staff = [], privateHidden = false, role
                   : `${nameOf(f.staffId)} was given ${money(f.amount)} more in cash tips than their tips for this period. Check the tips paid in cash.`}
               </div>
             ))}
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
+            {withAdj && (
+              <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 10, lineHeight: 1.55 }}>
+                Adjustments are not in Total. The CSV has them in their own columns. Xero and QuickBooks payroll files carry hours only, so enter adjustments there by hand.
+              </div>
+            )}
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
+              <button className="btn btn-ghost btn-sm" onClick={() => setAdjOpen(true)} title="Money added to or taken off someone's pay in this period, before or after tax">Adjustments</button>
               <button className="btn btn-ghost btn-sm" onClick={() => setPayoutsOpen(true)} title="Tips handed to staff in cash from the drawer: payroll taxes them but does not pay them again">Tips paid in cash</button>
               <button className="btn btn-ghost btn-sm" onClick={exportCsv}><Icon name="tag" size={14} /> {usExport ? 'Export CSV (US payroll)' : 'Export CSV (BACS)'}</button>
             </div>
@@ -467,6 +497,7 @@ export default function WfPayroll({ ctx, staff = [], privateHidden = false, role
       )}
 
       {usExport && <AcaCard ctx={ctx} />}
+      {adjOpen && <PayAdjustmentsModal ctx={ctx} staff={staff} period={period} money={money} onClose={() => setAdjOpen(false)} onChanged={() => compute()} showToast={showToast} />}
       {payoutsOpen && <TipPayoutsModal ctx={ctx} staff={staff} period={period} money={money} onClose={() => setPayoutsOpen(false)} onChanged={() => compute()} showToast={showToast} />}
     </div>
   );
