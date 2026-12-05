@@ -150,6 +150,22 @@ export async function offboardStaff(staffId) {
 }
 
 /**
+ * 5.12.220 (HR feedback, 5 Dec 2026): exit surveys (workforce-exit edge function; rules in
+ * supabase/functions/_shared/exitSurvey.js). sendExitSurvey texts and emails a leaver the survey link;
+ * auto: true is the call straight after archiving and does nothing when the site switched surveys off.
+ * Answers { ok, via: ['email','text'], resent } or { ok, skipped: 'off' | 'no_contact' | 'answered' }.
+ */
+export async function sendExitSurvey(staffId, { auto = false } = {}) {
+  if (isMock || !supabase) return { ok: true, mock: true, via: [] };
+  return invokeFn('workforce-exit', { action: 'send', staff_id: staffId, auto });
+}
+/** The site's exit surveys: { canRead, surveys: [{ staffId, state, sentAt, completedAt, answers }], summary }. */
+export async function loadExitSurveys(locationId) {
+  if (isMock || !supabase || !locationId) return { ok: true, canRead: true, surveys: [], summary: null };
+  return invokeFn('workforce-exit', { action: 'list', location_id: locationId });
+}
+
+/**
  * 5.12.89 (Peter, 23 Nov 2026): a leaver comes back. The mirror of offboardStaff, on the server: the
  * SAME record is made active again (its documents, timesheets and holiday ledger are theirs again)
  * and their own till user is switched back on unless somebody now uses that PIN. Back Office access

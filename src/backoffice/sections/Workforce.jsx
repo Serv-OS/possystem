@@ -15,7 +15,7 @@ import { Icon } from '../../components/ServOSIcons';
 // 5.12.57: no seed numbers on any screen (the dashboard read the seed forecast and rates, so it
 // always said 0 and All clear); positions are the site's own.
 import { isHourly, FIXED_HOLIDAY_DAYS } from '../../staff/labour';
-import { loadStaff, saveStaff, offboardStaff, markPosUser, loadRoles, loadSections, loadSettings, loadDocuments, loadTimesheets, loadOnboarding, loadAccrual, accrualBalances, signedDocUrl, saveStaffBank, saveOnboarding, sendEmail, sendPortalInvite, loadCompanySites, loadCompanyStaffRecords, loadSiteRoles, addStaffSite, linkStaffRecords, unlinkStaffRecord, setPrimaryLocation, loadLeavers, reinstateStaff, loadTimesheetsFor, textTillPin, loadTillPins } from '../../staff/wfData';
+import { loadStaff, saveStaff, offboardStaff, markPosUser, loadRoles, loadSections, loadSettings, loadDocuments, loadTimesheets, loadOnboarding, loadAccrual, accrualBalances, signedDocUrl, saveStaffBank, saveOnboarding, sendEmail, sendPortalInvite, loadCompanySites, loadCompanyStaffRecords, loadSiteRoles, addStaffSite, linkStaffRecords, unlinkStaffRecord, setPrimaryLocation, loadLeavers, reinstateStaff, loadTimesheetsFor, textTillPin, loadTillPins, sendExitSurvey, loadExitSurveys } from '../../staff/wfData';
 // 5.12.91 (HR feedback batch 2): a till PIN can be generated and texted, and set up from Onboarding.
 import { generatePin, takenPins, pinSentWords } from '../../staff/pinRules';
 // 5.12.89 (HR feedback and Peter, 23 Nov 2026): leavers can be seen and reinstated, adding someone who
@@ -54,6 +54,8 @@ import { loadPrivateDetails, loadSiteRates, HIDDEN_WORDS } from '../../staff/pri
 // 5.12.57: the words that follow the venue's law (Holiday or PTO, Tronc or Tip pool, the leaver balance).
 import { holidayWord, tipPoolName, ukHoliday, leaverBalanceWords } from '../../staff/payLaw';
 import { searchAndSort, noMatchWords } from '../../staff/staffSearch';
+import { ExitSummaryCard, ExitSurveyCell, ExitAnswersModal } from './workforce/WfExitSurveys';
+import { exitSurveyCfg } from '../../../supabase/functions/_shared/exitSurvey.js';
 
 // v5.11.101: the venue's money and region (the region pack follows the venue's currency). A UK venue
 // reads byte for byte as before.
@@ -172,6 +174,29 @@ export default function Workforce({ section, orgCtx }) {
   // 5.12.219 (HR feedback, 5 Dec 2026): one search box for the staff pages (Staff, Leavers, Onboarding,
   // Compliance). It only narrows what is SHOWN: rota cost, pay and counts always use everyone.
   const [staffQuery, setStaffQuery] = useState('');
+  // 5.12.220 (HR feedback): exit surveys for the Leavers list. Read when Leavers is opened.
+  const [exitData, setExitData] = useState(null);
+  const [exitBusy, setExitBusy] = useState('');
+  const [exitOpen, setExitOpen] = useState(null);   // { person, survey }
+  const reloadExit = () => loadExitSurveys(locationId).then(setExitData).catch(() => setExitData(null));
+  useEffect(() => { if (key === 'staff' && staffTab === 'leavers' && locationId) reloadExit(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [key, staffTab, locationId]);
+  const sendSurvey = async (person, { auto = false } = {}) => {
+    if (!auto) setExitBusy(person.id);
+    try {
+      const r = await sendExitSurvey(person.id, { auto });
+      const first = String(person?.name || 'They').split(' ')[0];
+      if (r?.skipped === 'off') return;
+      if (r?.skipped === 'no_contact') { if (!auto) showToast?.(`${first} has no email or mobile, so no survey was sent.`, 'info'); return; }
+      if (r?.skipped === 'answered') { showToast?.(`${first} has already answered the exit survey.`, 'info'); return; }
+      const via = (r?.via || []).join(' and ');
+      showToast?.(via ? `Exit survey sent to ${first} by ${via}.` : `The exit survey could not be sent to ${first}. Check their email and mobile.`, via ? 'success' : 'error');
+    } catch (e) {
+      showToast?.(`Exit survey not sent: ${e.message || 'please try again'}`, 'error');
+    } finally {
+      if (!auto) setExitBusy('');
+      if (key === 'staff' && staffTab === 'leavers') reloadExit();
+    }
+  };
   const searchable = ['staff', 'onboarding', 'compliance'].includes(key);
 
   const week = useMemo(() => buildWeek(), []);
@@ -268,7 +293,9 @@ export default function Workforce({ section, orgCtx }) {
       // access revocation is part of the same server action as the archive:
       // before this, a leaver's till PIN and Back Office login kept working
       // until someone remembered two separate manual toggles.
-      const accessNote = '\n\nArchiving also signs them out for good: their POS PIN stops working, their Back Office access to this venue is removed, and their staff app locks.';
+      const surveyOn = exitSurveyCfg(settings?.settings).enabled;
+      const accessNote = '\n\nArchiving also signs them out for good: their POS PIN stops working, their Back Office access to this venue is removed, and their staff app locks.'
+        + (surveyOn && (person?.email || person?.mobile) ? '\n\nThey will be sent a short exit survey by email and text (Workforce settings, Exit surveys).' : '');
       if (Math.abs(bal) >= 0.05) {
         // 5.12.57: at a US venue the balance is PTO, and taking an overdrawn balance back from final pay
         // is unlawful in several states: say the balance and check with the payroll provider. UK as before.
@@ -288,6 +315,9 @@ export default function Workforce({ section, orgCtx }) {
       if (r?.boVenueRevoked) bits.push(r?.boLoginDisabled ? 'Back Office login disabled' : 'Back Office access to this venue removed');
       showToast?.(`Archived as a leaver${bits.length ? ` · ${bits.join(' · ')}` : ''}`, 'success');
       loadLeavers(locationId).then(rows => setLeavers(rows || [])).catch(() => {});   // 5.12.89: they show under Leavers at once
+      // 5.12.220: the exit survey (the server does nothing when the site has it switched off).
+      const gone = prev.find(x => x.id === id);
+      if (gone) sendSurvey(gone, { auto: true });
     } catch (e) {
       setStaff(prev);
       showToast?.(`NOT archived — ${e.message || 'the change was rejected'}`, 'error');
@@ -383,7 +413,8 @@ export default function Workforce({ section, orgCtx }) {
       {key === 'staff' && (loading
         ? <Card style={{ textAlign: 'center', padding: 44, color: 'var(--t3)' }}>Loading staff…</Card>
         : staffTab === 'leavers'
-          ? <WfLeavers leavers={searchAndSort(leavers, { query: staffQuery, aToZ })} query={staffQuery} roles={rolesMap} busyId={reinstating} onView={setViewing} onReinstate={reinstate} />
+          ? <><ExitSummaryCard data={exitData} /><WfLeavers leavers={searchAndSort(leavers, { query: staffQuery, aToZ })} query={staffQuery} roles={rolesMap}
+              exit={exitData} exitBusy={exitBusy} onSendSurvey={(p) => sendSurvey(p)} onOpenSurvey={(person, survey) => setExitOpen({ person, survey })} busyId={reinstating} onView={setViewing} onReinstate={reinstate} /></>
           : <WfStaff staff={searchAndSort(staffView, { query: staffQuery })} query={staffQuery} roles={rolesMap} holidayHours={holidayHours} headOffice={headOfficeSwitchOn(settings)} onAdd={() => setAddOpen(true)} onView={setViewing} onEdit={setEditing} onSetPos={setPosFor} onRemove={removeStaff} />)}
       {key === 'timesheets' && <WfTimesheets {...sectionProps} />}
       {key === 'payroll' && (
@@ -408,6 +439,7 @@ export default function Workforce({ section, orgCtx }) {
         onAddNew={() => { const d = existing.data; setExisting(null); saveMember(d, { skipCheck: true }); }}
         onOpen={(id) => { const person = staffView.find(x => x.id === id); setExisting(null); if (person) setViewing(person); }}
         onReinstate={(m) => reinstate(leavers.find(x => x.id === m.id) || { id: m.id, name: m.name })} />}
+      {exitOpen && <ExitAnswersModal person={exitOpen.person} survey={exitOpen.survey} onClose={() => setExitOpen(null)} />}
       {viewing && <StaffDetailModal staff={viewing} privateOk={privateOk} onReinstate={reinstate} reinstating={reinstating === viewing.id} roles={rolesMap} ctx={ctx} showToast={showToast} onPeopleChanged={() => loadStaff(locationId).then(rows => setStaff(rows))} onClose={() => setViewing(null)} onEdit={(s) => { setViewing(null); setEditing(s); }} onSetPos={(s) => { setViewing(null); setPosFor(s); }}
         onPatch={(patch) => { setStaff(st => st.map(x => x.id === viewing.id ? { ...x, ...patch } : x)); setViewing(v => v ? { ...v, ...patch } : v); }} />}
       {(addOpen || editing) && <AddStaffModal locName={locName} staff={editing} draft={editing ? null : draft} privateOk={privateOk} roles={rolesMap} sections={sections} headOffice={headOfficeSwitchOn(settings)} onClose={() => { setAddOpen(false); setEditing(null); setDraft(null); }} onSave={(d) => { setDraft(null); saveMember(d); }} />}
@@ -487,13 +519,16 @@ function WfStaff({ staff, query = '', roles = {}, holidayHours = {}, headOffice 
 // someone"). The people who have left this site, newest first. Their record is kept as it was: open
 // it to read their details, documents and timesheets, or reinstate them.
 const dayWords = (iso) => iso ? localeDateString(new Date(String(iso).slice(0, 10) + 'T00:00:00'), { day: '2-digit', month: 'short', year: 'numeric' }) : '';
-function WfLeavers({ leavers, query = '', roles = {}, busyId = '', onView, onReinstate }) {
+function WfLeavers({ leavers, query = '', roles = {}, busyId = '', onView, onReinstate, exit = null, exitBusy = '', onSendSurvey, onOpenSurvey }) {
+  // 5.12.220: the newest survey per person (the list comes newest first).
+  const surveyOf = {};
+  (exit?.surveys || []).forEach(sv => { if (!surveyOf[sv.staffId]) surveyOf[sv.staffId] = sv; });
   if (!leavers.length && query.trim()) return <EmptyState icon="team" title="No match" body={noMatchWords(query)} />;
   if (!leavers.length) return <EmptyState icon="team" title="No leavers" body="When you archive someone they move here. Their record, documents and timesheets are kept, and you can reinstate them if they come back." />;
   return (
     <Card style={{ padding: 0, overflow: 'hidden' }}>
       <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-        <thead><tr>{['Name', 'Position', 'Started', 'Left', 'Mobile', ''].map((h, i) => <th key={i} style={th}>{h}</th>)}</tr></thead>
+        <thead><tr>{['Name', 'Position', 'Started', 'Left', 'Mobile', 'Exit survey', ''].map((h, i) => <th key={i} style={th}>{h}</th>)}</tr></thead>
         <tbody>
           {leavers.map(s => (
             <tr key={s.id}>
@@ -502,6 +537,7 @@ function WfLeavers({ leavers, query = '', roles = {}, busyId = '', onView, onRei
               <td style={{ ...td, fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--t3)' }}>{dayWords(s.startDate) || 'Not set'}</td>
               <td style={{ ...td, fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--t2)' }}>{dayWords(s.leaverDate) || 'Not set'}</td>
               <td style={{ ...td, fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--t3)' }}>{s.mobile || 'None'}</td>
+              <td style={td}>{exit?.needsSql ? <span style={{ fontSize: 11.5, color: 'var(--t4)' }}>Needs a database update</span> : <ExitSurveyCell person={s} survey={surveyOf[s.id]} canRead={!!exit?.canRead} busy={exitBusy === s.id} onSend={onSendSurvey} onOpen={(sv) => onOpenSurvey?.(s, sv)} />}</td>
               <td style={{ ...td, textAlign: 'right', whiteSpace: 'nowrap' }}>
                 <button className="btn btn-ghost btn-xs" onClick={() => onView?.(s)}>View</button>{' '}
                 <button className="btn btn-acc btn-xs" disabled={!!busyId} onClick={() => onReinstate?.(s)}>{busyId === s.id ? 'Reinstating…' : 'Reinstate'}</button>

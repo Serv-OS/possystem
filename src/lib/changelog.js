@@ -1,5 +1,17 @@
 export const CHANGELOG = [
   {
+    v: '5.12.220',
+    date: '5 Dec 2026',
+    items: [
+      'Exit surveys (Workforce). When you archive someone as a leaver, they are sent a 2 minute survey by email and text (and an app notification if they have the staff app). The archive message says so first.',
+      'The survey asks the main reason they left, four 1 to 5 ratings (overall, how they were managed, training, the team), would they work here again, would they recommend you, what you could have done better, and anything else. The link works once and lasts 30 days.',
+      'Their answers are emailed to the owner, and to any extra emails you add (for example a head office people team). Site managers get them too only if you tick Site managers too (off by default, as leavers often talk about their manager).',
+      'Workforce, Staff, Leavers: a new Exit survey column (Sent, Answered, Link expired) with Send survey, Send again and Answers buttons, and a Why people leave summary at the top: main reasons, average ratings, would return and would recommend.',
+      'Workforce, Settings, Exit surveys: switch it off, choose who gets the answers. On by default. Off means nothing is sent automatically, but you can still send one by hand.',
+      'Database update needed: 20270106a_OPS_wf_exit_surveys.sql (one new private table).',
+    ],
+  },
+  {
     v: '5.12.219',
     date: '5 Dec 2026',
     items: [
