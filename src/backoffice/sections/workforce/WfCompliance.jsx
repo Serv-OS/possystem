@@ -14,6 +14,7 @@ import * as wf from '../../../staff/wfData';
 import { activeRegionPack, DOC_INFO } from '../../../lib/regionPack';
 import { localeDateString } from '../../../lib/venueDates';
 import { HIDDEN_WORDS } from '../../../staff/privateDetails';
+import { searchAndSort, noMatchWords } from '../../../staff/staffSearch';
 // 5.12.89 (HR feedback, 23 Nov 2026): a rejection carries its reason, and any document can be asked for again.
 import { rejectNoteProblem, askedWords } from '../../../../supabase/functions/_shared/docRequests.js';
 
@@ -86,7 +87,7 @@ function requiredTypes(member, rolesMap) {
   return req;
 }
 
-export default function WfCompliance({ ctx, staff, leavers = [], roles, sections, settings, week, showToast }) {
+export default function WfCompliance({ ctx, staff, leavers = [], roles, sections, settings, week, showToast, staffQuery = '', aToZ = false }) {
   const [docs, setDocs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [adding, setAdding] = useState(false);
@@ -147,6 +148,10 @@ export default function WfCompliance({ ctx, staff, leavers = [], roles, sections
   }, [staff, byStaff, rolesMap]);
   // People who have left and still have documents on file, newest leaver first (the list arrives that way).
   const leaversWithDocs = useMemo(() => (leavers || []).filter(m => (byStaff.get(m.id) || []).length > 0), [leavers, byStaff]);
+  // 5.12.219: the search box narrows the people shown; staff come in A to Z already when it is on.
+  const shownStaff = useMemo(() => searchAndSort(staff, { query: staffQuery }), [staff, staffQuery]);
+  const shownLeavers = useMemo(() => searchAndSort(leaversWithDocs, { query: staffQuery, aToZ }), [leaversWithDocs, staffQuery, aToZ]);
+  const searching = !!String(staffQuery).trim();
 
   async function handleSave(form) {
     // Keyed in by a manager → they've seen the document, so it's reviewed
@@ -256,12 +261,13 @@ export default function WfCompliance({ ctx, staff, leavers = [], roles, sections
       {view === 'leavers' ? (
         leaversWithDocs.length === 0
           ? <EmptyState icon="team" title="No documents kept for leavers" body="When someone who has documents on file is archived, their documents are kept and listed here, read only." />
-          : <LeaverDocs leavers={leaversWithDocs} byStaff={byStaff} rolesMap={rolesMap} />
+          : (searching && !shownLeavers.length ? <EmptyState icon="team" title="No match" body={noMatchWords(staffQuery)} /> : <LeaverDocs leavers={shownLeavers} byStaff={byStaff} rolesMap={rolesMap} />)
       ) : view !== 'all' && viewCounts[view] === 0 ? (
         <EmptyState icon="check" title="Nothing here" body={view === 'pending' ? 'No uploads are waiting for review.' : view === 'rejected' ? 'No documents are rejected.' : 'No documents need attention.'} />
       ) : (
       <div style={{ display: 'grid', gap: 14 }}>
-        {(staff || []).map(member => {
+        {searching && !shownStaff.length && <EmptyState icon="team" title="No match" body={noMatchWords(staffQuery)} />}
+        {shownStaff.map(member => {
           const everyRow = rowsFor(member);
           const rows = view === 'all' ? everyRow : everyRow.filter(d => inView(docStatus(d)));
           if (!rows.length) return null;

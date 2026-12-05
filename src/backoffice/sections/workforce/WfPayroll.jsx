@@ -160,7 +160,7 @@ export default function WfPayroll({ ctx, staff = [], privateHidden = false, role
   // NIC-free only when an independent troncmaster decides shares (HMRC E24);
   // employer-allocated tips attract NICs; tips NEVER count toward National
   // Minimum Wage, so the bureau checks NMW on basic pay alone.
-  const exportCsv = () => {
+  const exportCsv = async () => {
     if (!run?.staff?.length) return;
     // Neutralise spreadsheet formula injection: a value starting with = + - @
     // (or tab/CR) is treated as a live formula by Excel/Sheets. A name like
@@ -171,19 +171,29 @@ export default function WfPayroll({ ctx, staff = [], privateHidden = false, role
     const troncFree = isUK && run.policy?.allocator === 'troncmaster';
     const troncCol = !isUK ? 'Pooled tips' : troncFree ? 'Tronc tips (PAYE, no NIC - independent troncmaster)' : 'Pooled tips (PAYE + NIC - employer allocated)';
     const directCol = !isUK ? 'Direct tips' : troncFree ? 'Direct tips via tronc (PAYE, no NIC)' : 'Direct tips (PAYE + NIC - employer allocated)';
+    // 5.12.219 (HR feedback, 5 Dec 2026): each person's holiday balance from the ledger, as at today, so the
+    // payroll bureau can print it on the payslip (it read zero when nobody sent it). Blank if it could not be read.
+    let hol = null;
+    try { hol = wf.holidaySummary(await wf.loadAccrual(ctx.locationId)); } catch { hol = null; }
+    const holCells = (id) => {
+      if (!hol) return ['', '', ''];
+      const h = hol[id] || { accrued: 0, taken: 0, remaining: 0 };
+      return [h.accrued.toFixed(2), h.taken.toFixed(2), h.remaining.toFixed(2)];
+    };
     const rows = [
-      ['First name', 'Surname', 'NI number', 'Period start', 'Period end', 'Hours', 'Basic pay', ...(withSalary ? ['Salary (head office)'] : []), ...(withPrem ? ['Premium pay'] : []), 'Holiday hours', 'Holiday pay', troncCol, directCol, ...(withPaidCash ? ['Tips paid in cash', 'Tips still to pay'] : []), 'Gross total', 'Account name', 'Sort code', 'Account number'],
+      ['First name', 'Surname', 'NI number', 'Period start', 'Period end', 'Hours', 'Basic pay', ...(withSalary ? ['Salary (head office)'] : []), ...(withPrem ? ['Premium pay'] : []), 'Holiday hours', 'Holiday pay', 'Holiday accrued (hours)', 'Holiday taken (hours)', 'Holiday remaining (hours)', troncCol, directCol, ...(withPaidCash ? ['Tips paid in cash', 'Tips still to pay'] : []), 'Gross total', 'Account name', 'Sort code', 'Account number'],
       ...run.staff.map(r => {
         const s = staffById[r.staff_id] || {};
         const parts = String(s.name || nameOf(r.staff_id)).trim().split(/\s+/);
         const first = parts.slice(0, -1).join(' ') || parts[0] || '';
         const last = parts.length > 1 ? parts[parts.length - 1] : '';
-        return [first, last, s.niNumber || '', period.startIso, period.endIso, r.hours.toFixed(2), r.pay.toFixed(2), ...salaryCell(r), ...(withPrem ? [Number(r.premium_pay || 0).toFixed(2)] : []), Number(r.holiday_hours || 0).toFixed(2), Number(r.holiday_pay || 0).toFixed(2), r.tips_tronc.toFixed(2), r.tips_direct.toFixed(2), ...paidCashCols(r), r.total.toFixed(2), s.bankAccountName || '', s.bankSortCode || '', s.bankAccount || s.bankMasked || ''];
+        return [first, last, s.niNumber || '', period.startIso, period.endIso, r.hours.toFixed(2), r.pay.toFixed(2), ...salaryCell(r), ...(withPrem ? [Number(r.premium_pay || 0).toFixed(2)] : []), Number(r.holiday_hours || 0).toFixed(2), Number(r.holiday_pay || 0).toFixed(2), ...holCells(r.staff_id), r.tips_tronc.toFixed(2), r.tips_direct.toFixed(2), ...paidCashCols(r), r.total.toFixed(2), s.bankAccountName || '', s.bankSortCode || '', s.bankAccount || s.bankMasked || ''];
       }),
-      ['TOTAL', '', '', '', '', '', run.totals.pay.toFixed(2), ...(withSalary ? [Number(run.totals.head_office_salary || 0).toFixed(2)] : []), ...(withPrem ? [Number(run.totals.premium_pay || 0).toFixed(2)] : []), '', Number(run.totals.holiday_pay || 0).toFixed(2), run.totals.tips_tronc.toFixed(2), run.totals.tips_direct.toFixed(2), ...(withPaidCash ? [Number(run.totals.tips_paid_cash || 0).toFixed(2), Number(run.totals.tips_on_payroll || 0).toFixed(2)] : []), run.totals.total.toFixed(2), '', '', ''],
+      ['TOTAL', '', '', '', '', '', run.totals.pay.toFixed(2), ...(withSalary ? [Number(run.totals.head_office_salary || 0).toFixed(2)] : []), ...(withPrem ? [Number(run.totals.premium_pay || 0).toFixed(2)] : []), '', Number(run.totals.holiday_pay || 0).toFixed(2), '', '', '', run.totals.tips_tronc.toFixed(2), run.totals.tips_direct.toFixed(2), ...(withPaidCash ? [Number(run.totals.tips_paid_cash || 0).toFixed(2), Number(run.totals.tips_on_payroll || 0).toFixed(2)] : []), run.totals.total.toFixed(2), '', '', ''],
       [],
       ['Notes for payroll:'],
       ...paidCashNote,
+      [hol ? 'Holiday accrued, taken and remaining are each person\'s holiday balance in hours on the day this file was made (accrued includes any adjustments or hours brought over).' : 'Holiday balances could not be read just now, so those columns are blank. Export again to include them.'],
       [isUK ? 'Tips are separate pay elements and must not count toward National Minimum Wage.' : 'Tips are reported separately from wages; managers/supervisors must not receive pooled tips (FLSA). State tip-credit rules vary.'],
       ...(isUK ? [[troncFree
         ? `Tronc/direct tip amounts were allocated by the independent troncmaster${run.policy?.troncmasterName ? ` (${run.policy.troncmasterName})` : ''} and must not be altered - taxable via PAYE, exempt from employee and employer NICs (HMRC E24).`
