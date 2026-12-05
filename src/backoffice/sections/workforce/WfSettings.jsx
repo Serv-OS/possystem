@@ -12,6 +12,7 @@ import { Card, EmptyState, th, td, inputStyle, labelStyle, LoadingCard } from '.
 import * as wf from '../../../staff/wfData';
 import { payPeriod, shiftPayPeriod } from '../../../staff/wfWeek';
 import WfGeofenceCard from './WfGeofenceCard';
+import { ExitSurveySettingsCard } from './WfExitSurveys';
 // 5.12.148: payroll shared core part 2, the employer that pays this site's staff.
 import WfEmployerCard from './WfEmployerCard';
 import { activeRegionPack } from '../../../lib/regionPack';
@@ -323,6 +324,9 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
         showToast={showToast}
         onSaved={(gf) => onSettingsSaved?.({ ...(settings || {}), clockGeofence: gf })}
       />
+
+      {/* ───────────── EXIT SURVEYS (5.12.220) ───────────── */}
+      <ExitSurveySettingsCard key={JSON.stringify(settings?.settings?.exitSurvey || {})} ctx={ctx} settings={settings} showToast={showToast} onSettingsSaved={onSettingsSaved} />
 
       {/* ───────────── EMPLOYER FOR PAYROLL (5.12.148) ───────────── */}
       <WfEmployerCard ctx={ctx} staff={staff} currency={settings?.currency} showToast={showToast} />
