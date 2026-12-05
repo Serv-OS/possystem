@@ -27,6 +27,8 @@ import { getLocationConfig } from '../../../lib/locationTime';
 import { sheetPay, anyPremium } from '../../../../supabase/functions/_shared/payPremiums.js';
 // 5.12.147: every change to a timesheet is kept (SQL 20261223a); History shows it in words.
 import { describeChange } from '../../../staff/timesheetHistory.js';
+// 5.12.221 (HR feedback, 5 Dec 2026): payroll adjustments, from here as well as Payroll.
+import { PayAdjustmentsModal } from './WfPayAdjustments';
 
 const VAR_TOL = 0.17; // ≈ ±10 min — beyond this we flag the variance.
 const round2 = n => Math.round((Number(n) || 0) * 100) / 100;
@@ -73,6 +75,7 @@ export default function WfTimesheets({ ctx, staff, roles, sections, settings, we
   const [editId, setEditId] = useState(null);          // timesheet id open in the inline editor
   const [eform, setEform] = useState({ start: '', end: '', breakMins: '0', paid: false, date: null, reason: '' });
   const [historyOf, setHistoryOf] = useState(null);     // the row whose History is open
+  const [adjOpen, setAdjOpen] = useState(false);        // 5.12.221: Payroll adjustments
   // Venue timezone — clock punches are stored UTC, so display/edit must convert to venue-local.
   const [tz, setTz] = useState(() => zoneOr(null));   // 5.12.57: the active venue's zone until this site's loads
   useEffect(() => { let alive = true; getLocationConfig(ctx?.locationId).then(c => { if (alive && c?.timezone) setTz(c.timezone); }).catch(() => {}); return () => { alive = false; }; }, [ctx?.locationId]);
@@ -432,6 +435,7 @@ export default function WfTimesheets({ ctx, staff, roles, sections, settings, we
             <button className="btn btn-ghost btn-xs" style={{ marginTop: 1 }} onClick={gotoNow}>{mode === 'week' ? 'This week' : 'This period'}</button>
           </div>
           <button className="btn btn-ghost btn-xs" onClick={() => goto(1)} title="Next"><Icon name="chevron" size={13} /></button>
+          <button className="btn btn-ghost btn-sm" onClick={() => setAdjOpen(true)} title="Money added to or taken off someone's pay in a pay period, before or after tax">Payroll adjustment</button>
           <button className="btn btn-acc btn-sm" onClick={() => setAdding(true)}><Icon name="plus" size={14} /> Add timesheet</button>
         </div>
       </div>
@@ -608,6 +612,7 @@ export default function WfTimesheets({ ctx, staff, roles, sections, settings, we
         </div>
       )}
 
+      {adjOpen && <PayAdjustmentsModal ctx={ctx} staff={staff} period={mode === 'period' ? pp : payPeriod(payCfg, new Date(wk.startIso + 'T00:00:00'))} money={(n) => money(n, 2)} onClose={() => setAdjOpen(false)} showToast={showToast} />}
       {historyOf && <TimesheetHistoryModal row={historyOf} name={staffMap[historyOf.staffId]?.name} tz={tz} onClose={() => setHistoryOf(null)} />}
 
       {adding && (

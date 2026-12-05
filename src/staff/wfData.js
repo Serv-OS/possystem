@@ -85,6 +85,19 @@ async function invokeFn(name, body) {
   return data;
 }
 
+/** 5.12.221: payroll adjustments (workforce-compute adjust.*): owner, admin or manager of the site only.
+ *  list answers { rows, closed, needsSql? }. */
+export async function loadPayAdjustments(locationId, from, to) {
+  if (isMock || !supabase) return { ok: true, rows: [], closed: false };
+  return invokeFn('workforce-compute', { action: 'adjust.list', location_id: locationId, from, to });
+}
+export async function addPayAdjustment(locationId, adj) {
+  return invokeFn('workforce-compute', { action: 'adjust.add', location_id: locationId, ...adj });
+}
+export async function deletePayAdjustment(locationId, id, reason) {
+  return invokeFn('workforce-compute', { action: 'adjust.delete', location_id: locationId, id, reason });
+}
+
 /** Call the server-side compute edge function (tronc / pay / accrual / labour). */
 export async function invokeCompute(action, payload = {}) {
   if (isMock || !supabase) return { ok: true, mock: true, action };

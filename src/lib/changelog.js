@@ -1,5 +1,17 @@
 export const CHANGELOG = [
   {
+    v: '5.12.221',
+    date: '5 Dec 2026',
+    items: [
+      'Payroll adjustments (Workforce). Add money to, or take money off, someone\'s pay in a pay period: a bonus, a pay correction, expenses paid back, an advance or overpayment being paid back, salary sacrifice, jury service, an attachment of earnings order, uniform or equipment, or something else.',
+      'Each one is Before tax (changes gross pay) or After tax (changes net pay), has a date it applies from and a note saying why. US venues read their own words (PTO pay correction, Pre-tax deduction, Wage garnishment).',
+      'Open it from Timesheets (Payroll adjustment button) or Payroll (Adjustments button under Run payroll). Owners and managers only. Every add and delete is in the audit log; a deleted one is kept, marked deleted.',
+      'Run payroll shows a new Adjustments column. The CSV export (UK and US) has three new columns: Adjustments before tax, Adjustments after tax and Adjustment details, plus a note for the payroll bureau. They are not added into the total, so your payroll software works out the tax.',
+      'Closing payroll pays each adjustment once. One added late, dated in a period already closed, is paid in the next one. Once paid it cannot be deleted: add another to put it right.',
+      'Database update needed: 20270107a_OPS_wf_pay_adjustments.sql (one new private table). Payroll works as before until it is run.',
+    ],
+  },
+  {
     v: '5.12.220',
     date: '5 Dec 2026',
     items: [
