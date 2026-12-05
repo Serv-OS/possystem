@@ -10,12 +10,18 @@
 // The pin is set by STANDING AT THE VENUE and pressing "Use my location". Venue
 // addresses in this database are too rough to geocode for a hard block
 // ("123 Not sure yet"), so the operator's own position is the reliable source.
+//
+// 5.12.219 (HR feedback, 5 Dec 2026): an address or postcode search as well. Picking a result moves
+// the pin there; the manager then checks it on the map (and can still drag it, or use their location).
 
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Card, inputStyle, labelStyle } from '../../../staff/wfUi';
 import * as wf from '../../../staff/wfData';
+import AddressAutocomplete from '../../../components/AddressAutocomplete';
+import { mapboxToken } from '../../../lib/address/mapbox';
+import { activeRegionPack } from '../../../lib/regionPack';
 
 const TILES = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
 const ATTRIB = '&copy; OpenStreetMap';
@@ -38,6 +44,9 @@ export default function WfGeofenceCard({ ctx, geofence, showToast, onSaved }) {
   const [saving, setSaving]     = useState(false);
   const [locating, setLocating] = useState(false);
   const [testResult, setTestResult] = useState(null);
+  const [findText, setFindText] = useState('');
+  const canSearch = !!mapboxToken();
+  const country = activeRegionPack().country;
 
   // The parent loads venue settings ASYNCHRONOUSLY and first renders this card
   // with an empty object. useState only reads its initial value once, so
@@ -87,6 +96,14 @@ export default function WfGeofenceCard({ ctx, geofence, showToast, onSaved }) {
     mapRef.current.setView([lat, lng]);
   }, [lat, lng]);
   useEffect(() => { circRef.current?.setRadius(radius); }, [radius]);
+
+  // 5.12.219: a picked address or postcode moves the pin. Never saved until the manager presses Save.
+  const pinAtAddress = (found) => {
+    const la = Number(found?.lat), ln = Number(found?.lng);
+    if (!Number.isFinite(la) || !Number.isFinite(ln)) { showToast('That address has no map position. Try the postcode, or use your location.', 'error'); return; }
+    setLat(Number(la.toFixed(6))); setLng(Number(ln.toFixed(6))); setTestResult(null);
+    showToast('Pin moved to that address. Check it is on your staff entrance, drag it if not, then Save.', 'success');
+  };
 
   const useMyLocation = () => {
     if (!navigator.geolocation) { showToast('This browser cannot read your location', 'error'); return; }
@@ -162,6 +179,13 @@ export default function WfGeofenceCard({ ctx, geofence, showToast, onSaved }) {
 
         <div>
           <div style={labelStyle}>Where the venue is</div>
+          {canSearch && (
+            <div style={{ marginTop: 6, maxWidth: 420 }} data-testid="wf-geofence-search">
+              <AddressAutocomplete value={findText} onChangeText={setFindText} onSelect={pinAtAddress} inputStyle={inputStyle}
+                country={country === 'US' ? 'us' : country === 'IE' ? 'ie' : 'gb'}
+                placeholder={country === 'US' ? 'Search an address or ZIP code' : 'Search an address or postcode'} />
+            </div>
+          )}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
             <button className="btn btn-acc" onClick={useMyLocation} disabled={locating}>
               {locating ? 'Finding you…' : pinned ? 'Move pin to where I am' : 'Use my location'}
@@ -173,7 +197,7 @@ export default function WfGeofenceCard({ ctx, geofence, showToast, onSaved }) {
             )}
           </div>
           <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 8 }}>
-            Stand at the staff entrance and press <b>Use my location</b>. You can drag the pin to adjust.
+            {canSearch ? <>Search the address or postcode, or stand at the staff entrance and press <b>Use my location</b>. You can drag the pin to adjust.</> : <>Stand at the staff entrance and press <b>Use my location</b>. You can drag the pin to adjust.</>}
           </div>
         </div>
 
@@ -199,7 +223,7 @@ export default function WfGeofenceCard({ ctx, geofence, showToast, onSaved }) {
             height: 120, borderRadius: 12, border: '1px dashed var(--bdr2)', display: 'flex',
             alignItems: 'center', justifyContent: 'center', color: 'var(--t3)', fontSize: 13, textAlign: 'center', padding: 16,
           }}>
-            No pin yet. Press <b style={{ margin: '0 4px' }}>Use my location</b> while you are at the venue.
+            {canSearch ? 'No pin yet. Search the address above, or press Use my location while you are at the venue.' : <>No pin yet. Press <b style={{ margin: '0 4px' }}>Use my location</b> while you are at the venue.</>}
           </div>
         )}
 

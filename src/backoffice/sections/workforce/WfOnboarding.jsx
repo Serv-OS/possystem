@@ -17,6 +17,7 @@ import * as wf from '../../../staff/wfData';
 import { activeRegionPack, docLabel } from '../../../lib/regionPack';
 import { localeDateString } from '../../../lib/venueDates';
 import { inviteState } from '../../../lib/staffInvite';
+import { searchAndSort, noMatchWords } from '../../../staff/staffSearch';
 // 5.12.57: what onboarding says when a venue has no contract of its own to offer.
 import { noTemplateWords } from '../../../staff/docTemplates';
 
@@ -131,7 +132,7 @@ export function PickTemplateModal({ kind, member, role, ctx, title, cta, onClose
   );
 }
 
-export default function WfOnboarding({ ctx, staff = [], leavers = [], roles, sections, settings, week, showToast, onSetPos }) {
+export default function WfOnboarding({ ctx, staff = [], leavers = [], roles, sections, settings, week, showToast, onSetPos, staffQuery = '', aToZ = false }) {
   const [cases, setCases] = useState([]);
   const [loading, setLoading] = useState(true);
   const [picking, setPicking] = useState(false);
@@ -211,7 +212,11 @@ export default function WfOnboarding({ ctx, staff = [], leavers = [], roles, sec
   const liveCases = cases.filter(c => !isArchived(c));
   const activeCases = liveCases.filter(c => !caseDone(c, nameOf(c.staffId)));
   const doneCases = liveCases.filter(c => caseDone(c, nameOf(c.staffId)));
-  const shown = tab === 'archived' ? archivedCases : tab === 'done' ? doneCases : activeCases;
+  // 5.12.219: the search box and A to Z narrow and order the cards on every tab (the counts stay whole).
+  const caseOpts = { query: staffQuery, aToZ, personOf: c => nameOf(c.staffId) };
+  const shown = searchAndSort(tab === 'archived' ? archivedCases : tab === 'done' ? doneCases : activeCases, caseOpts);
+  const archivedShown = searchAndSort(archivedCases, { query: staffQuery, aToZ, personOf: c => leaverById[c.staffId] || {} });
+  const searching = !!String(staffQuery).trim();
 
   return (
     <>
@@ -236,7 +241,11 @@ export default function WfOnboarding({ ctx, staff = [], leavers = [], roles, sec
       {tab === 'archived' ? (
         archivedCases.length === 0
           ? <EmptyState icon="team" title="Nothing archived" body="When someone who was being onboarded is archived as a leaver, their onboarding moves here." />
-          : <ArchivedCases cases={archivedCases} leaverById={leaverById} rolesMap={rolesMap} />
+          : archivedShown.length === 0
+            ? <EmptyState icon="team" title="No match" body={noMatchWords(staffQuery)} />
+            : <ArchivedCases cases={archivedShown} leaverById={leaverById} rolesMap={rolesMap} />
+      ) : shown.length === 0 && searching ? (
+        <EmptyState icon="team" title="No match" body={noMatchWords(staffQuery)} />
       ) : shown.length === 0 ? (
         tab === 'done'
           ? <EmptyState icon="team" title="No completed onboardings yet" body="Once every step on a starter is ticked (including POS access), they move here automatically." />

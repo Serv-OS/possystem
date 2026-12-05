@@ -5,7 +5,8 @@ import { readFileSync } from 'node:fs';
 const wf = readFileSync(new URL('../backoffice/sections/Workforce.jsx', import.meta.url), 'utf8');
 
 test('the Workforce screens share one A to Z switch, remembered on the computer', () => {
-  assert.match(wf, /\['staff', 'rota', 'timeoff', 'availability'\]\.includes\(key\)/);
+  // 5.12.219: Onboarding and Compliance joined.
+  assert.match(wf, /\['staff', 'rota', 'timeoff', 'availability', 'onboarding', 'compliance'\]\.includes\(key\)/);
   assert.match(wf, /localStorage\.setItem\('servos-wf-staff-az'/);
   assert.match(wf, /const staffView = useMemo\(\(\) => ordered\.map/);
   assert.match(wf, /<WfRota \{\.\.\.sectionProps\} staff=\{rotaStaffOf\(ordered, settings\)\} \/>/);

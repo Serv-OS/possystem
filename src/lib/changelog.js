@@ -1,5 +1,17 @@
 export const CHANGELOG = [
   {
+    v: '5.12.219',
+    date: '5 Dec 2026',
+    items: [
+      'Workforce: a Search staff box on Staff (current team and leavers), Onboarding (In progress, Completed, Archived) and Compliance. Search by name, email or mobile. The A to Z button now also works on Onboarding and Compliance.',
+      'Clock in from a phone (Workforce settings): search an address or postcode to put the pin there, then check it on the map. You can still drag the pin or use your location.',
+      'Compliance: two new document types, Previous employment contract and P45 from previous employer (for TUPE transfers or keeping earlier records). Both are private, like Right to Work.',
+      'Rota: new Headcount and Scheduled hours rows for each day, and a Week column after Sunday with each person\'s shifts, hours and projected gross wages, plus week totals for headcount, hours and wages. Works before the rota is published.',
+      'Payroll export (UK and Ireland): three new columns, Holiday accrued, Holiday taken and Holiday remaining (hours, as at the day of the export), so payslips can show holiday balances.',
+      'Fix: holiday balances at a busy site could stop counting after 1,000 ledger lines. They now read every line.',
+    ],
+  },
+  {
     v: '5.12.218',
     date: '4 Dec 2026',
     items: [

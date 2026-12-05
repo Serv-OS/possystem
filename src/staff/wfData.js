@@ -973,9 +973,16 @@ const mapAccrual = r => ({ id: r.id, staffId: r.staff_id, kind: r.kind, periodSt
 export async function loadAccrual(locationId) {
   if (isMock || !supabase) return lsGet('accrual');
   if (!locationId) return [];
-  const { data, error } = await supabase.from('wf_holiday_accrual').select('id,staff_id,kind,accrued_hours,created_at').eq('location_id', locationId).order('created_at', { ascending: false }).limit(5000);
-  if (error) { console.warn('[wf] loadAccrual:', error.message); return []; }
-  return (data || []).map(mapAccrual);
+  // 5.12.219: paged. The server hands back at most 1000 rows a call, so one read of a busy site's
+  // ledger stopped short and balances (Staff page, payroll export) came out too low.
+  const PAGE = 1000; const out = [];
+  for (let from = 0; from < 50000; from += PAGE) {
+    const { data, error } = await supabase.from('wf_holiday_accrual').select('id,staff_id,kind,accrued_hours,created_at').eq('location_id', locationId).order('created_at', { ascending: false }).order('id', { ascending: true }).range(from, from + PAGE - 1);
+    if (error) { console.warn('[wf] loadAccrual:', error.message); return out.map(mapAccrual); }
+    out.push(...(data || []));
+    if (!data || data.length < PAGE) break;
+  }
+  return out.map(mapAccrual);
 }
 /**
  * 5.12.89 (HR feedback, 23 Nov 2026): the Adjust balance box. holidaySources reads the person's
@@ -991,6 +998,8 @@ export async function adjustHoliday(locationId, { staffId, hours, note, fromStaf
   if (isMock || !supabase) { lsUpsert('accrual', { staffId, kind: 'adjustment', accruedHours: Number(hours) || 0, createdAt: new Date().toISOString() }); return { ok: true, mock: true }; }
   return invokeFn('workforce-compute', { action: 'accrual.adjust', location_id: locationId, staff_id: staffId, hours, note, from_staff_id: fromStaffId });
 }
+// 5.12.219: holiday accrued / taken / remaining per person for the payroll export (pure, in its own file).
+export { holidaySummary } from './holidaySummary.js';
 /** Per-staff balance (hours) derived from the ledger. */
 export function accrualBalances(rows) {
   const bal = {};

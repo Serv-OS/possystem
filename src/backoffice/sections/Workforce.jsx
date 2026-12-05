@@ -53,6 +53,7 @@ import { getActiveCurrencyCode } from '../../lib/currency';
 import { loadPrivateDetails, loadSiteRates, HIDDEN_WORDS } from '../../staff/privateDetails';
 // 5.12.57: the words that follow the venue's law (Holiday or PTO, Tronc or Tip pool, the leaver balance).
 import { holidayWord, tipPoolName, ukHoliday, leaverBalanceWords } from '../../staff/payLaw';
+import { searchAndSort, noMatchWords } from '../../staff/staffSearch';
 
 // v5.11.101: the venue's money and region (the region pack follows the venue's currency). A UK venue
 // reads byte for byte as before.
@@ -168,6 +169,10 @@ export default function Workforce({ section, orgCtx }) {
   const flipAToZ = () => setAToZ(v => { const n = !v; try { localStorage.setItem('servos-wf-staff-az', n ? '1' : '0'); } catch { /* per computer only */ } return n; });
   const ordered = useMemo(() => (aToZ ? [...staff].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' })) : staff), [staff, aToZ]);
   const staffView = useMemo(() => ordered.map(s => (priv.byId[s.id] ? { ...s, ...priv.byId[s.id] } : s)), [ordered, priv]);
+  // 5.12.219 (HR feedback, 5 Dec 2026): one search box for the staff pages (Staff, Leavers, Onboarding,
+  // Compliance). It only narrows what is SHOWN: rota cost, pay and counts always use everyone.
+  const [staffQuery, setStaffQuery] = useState('');
+  const searchable = ['staff', 'onboarding', 'compliance'].includes(key);
 
   const week = useMemo(() => buildWeek(), []);
   const ctx = useMemo(() => ({ locationId, orgId: orgCtx?.orgId || null, locName: orgCtx?.locationName || 'our team', actor: { id: orgCtx?.userId || null, name: orgCtx?.userName || null } }), [locationId, orgCtx]);
@@ -177,6 +182,7 @@ export default function Workforce({ section, orgCtx }) {
   const sectionProps = {
     ctx, staff: staffView, privateHidden: !privateOk, roles, sections, settings, week, showToast,
     leavers,               // 5.12.91: Training and Compliance show people who have left apart from the team
+    staffQuery: searchable ? staffQuery : '', aToZ,   // 5.12.219: search and A to Z on the staff pages
     onSetPos: setPosFor,   // 5.12.91: Onboarding gives till access without leaving the page
     onSettingsSaved: setSettings,
     onRolesChanged: (list) => { const map = {}; (list || []).forEach(r => { map[r.key] = r; }); setRoles({ list: list || [], map }); },
@@ -346,7 +352,14 @@ export default function Workforce({ section, orgCtx }) {
           <div style={{ fontSize: 13, color: 'var(--t3)', marginTop: 2 }}>{sub}</div>
         </div>
         <div style={{ flex: 1 }} />
-        {['staff', 'rota', 'timeoff', 'availability'].includes(key) && (
+        {searchable && (
+          <div style={{ position: 'relative', width: 230, maxWidth: '100%' }}>
+            <span style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--t3)', display: 'flex' }}><Icon name="search" size={14} /></span>
+            <input data-testid="wf-staff-search" type="search" value={staffQuery} onChange={e => setStaffQuery(e.target.value)} placeholder="Search staff" aria-label="Search staff by name, email or mobile"
+              style={{ width: '100%', height: 32, padding: '0 10px 0 30px', borderRadius: 9, border: '1px solid var(--inset-border)', background: 'var(--inset)', color: 'var(--t1)', fontSize: 16, boxSizing: 'border-box' }} />
+          </div>
+        )}
+        {['staff', 'rota', 'timeoff', 'availability', 'onboarding', 'compliance'].includes(key) && (
           <button className="btn btn-ghost btn-sm" data-testid="wf-staff-a-to-z" onClick={flipAToZ} title={aToZ ? 'Showing A to Z. Press for the order people joined' : 'Showing the order people joined. Press for A to Z'}>
             {aToZ ? 'A to Z' : 'Order joined'}
           </button>
@@ -370,8 +383,8 @@ export default function Workforce({ section, orgCtx }) {
       {key === 'staff' && (loading
         ? <Card style={{ textAlign: 'center', padding: 44, color: 'var(--t3)' }}>Loading staff…</Card>
         : staffTab === 'leavers'
-          ? <WfLeavers leavers={leavers} roles={rolesMap} busyId={reinstating} onView={setViewing} onReinstate={reinstate} />
-          : <WfStaff staff={staffView} roles={rolesMap} holidayHours={holidayHours} headOffice={headOfficeSwitchOn(settings)} onAdd={() => setAddOpen(true)} onView={setViewing} onEdit={setEditing} onSetPos={setPosFor} onRemove={removeStaff} />)}
+          ? <WfLeavers leavers={searchAndSort(leavers, { query: staffQuery, aToZ })} query={staffQuery} roles={rolesMap} busyId={reinstating} onView={setViewing} onReinstate={reinstate} />
+          : <WfStaff staff={searchAndSort(staffView, { query: staffQuery })} query={staffQuery} roles={rolesMap} holidayHours={holidayHours} headOffice={headOfficeSwitchOn(settings)} onAdd={() => setAddOpen(true)} onView={setViewing} onEdit={setEditing} onSetPos={setPosFor} onRemove={removeStaff} />)}
       {key === 'timesheets' && <WfTimesheets {...sectionProps} />}
       {key === 'payroll' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
@@ -428,9 +441,10 @@ function EmptyState({ icon = 'sparkle', title, body, cta, onCta }) {
 }
 
 // ── Staff (HR list + CRUD) ──
-function WfStaff({ staff, roles = {}, holidayHours = {}, headOffice = false, onAdd, onView, onEdit, onSetPos, onRemove }) {
+function WfStaff({ staff, query = '', roles = {}, holidayHours = {}, headOffice = false, onAdd, onView, onEdit, onSetPos, onRemove }) {
   // 5.12.57: a US venue's column is PTO, and a salaried person has no statutory 28 days there.
   const pack = activeRegionPack();
+  if (staff.length === 0 && query.trim()) return <EmptyState icon="team" title="No match" body={noMatchWords(query)} />;
   if (staff.length === 0) return <EmptyState icon="team" title="No staff yet" body="Add your team here. Each person is an HR record. You can then set them as a POS user to give them POS access on the Team page." cta="Add staff member" onCta={onAdd} />;
   return (
     <Card style={{ padding: 0, overflow: 'hidden' }}>
@@ -473,7 +487,8 @@ function WfStaff({ staff, roles = {}, holidayHours = {}, headOffice = false, onA
 // someone"). The people who have left this site, newest first. Their record is kept as it was: open
 // it to read their details, documents and timesheets, or reinstate them.
 const dayWords = (iso) => iso ? localeDateString(new Date(String(iso).slice(0, 10) + 'T00:00:00'), { day: '2-digit', month: 'short', year: 'numeric' }) : '';
-function WfLeavers({ leavers, roles = {}, busyId = '', onView, onReinstate }) {
+function WfLeavers({ leavers, query = '', roles = {}, busyId = '', onView, onReinstate }) {
+  if (!leavers.length && query.trim()) return <EmptyState icon="team" title="No match" body={noMatchWords(query)} />;
   if (!leavers.length) return <EmptyState icon="team" title="No leavers" body="When you archive someone they move here. Their record, documents and timesheets are kept, and you can reinstate them if they come back." />;
   return (
     <Card style={{ padding: 0, overflow: 'hidden' }}>
