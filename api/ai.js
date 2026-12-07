@@ -18,6 +18,7 @@
  */
 
 import { requireUser } from './_userAuth.js';
+import { aiFetch, venueFor } from './_lib/aiMeter.js';
 
 const ALLOWED_TOOLS_FOH = [
   'get_pos_health',
@@ -516,7 +517,9 @@ export default async function handler(req, res) {
   const maxTokens = isRota ? 4000 : 1500;
 
   try {
-    const response = await fetch('https://api.anthropic.com/v1/messages', {
+    // 5.12.222: every call is booked against the AI allowance first (api/_lib/aiMeter.js).
+    const metered = aiFetch({ feature: isRota ? 'rota' : 'assistant', locationId: venueFor(location_id, who), userId: who.user?.id });
+    const response = await metered('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

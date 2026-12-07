@@ -6,6 +6,12 @@
 // feedback). The output is always a DRAFT — a human approves/edits/regenerates
 // in the Approval Queue before anything is posted or sent. Mirrors api/ai.js
 // (same Anthropic key + version + model).
+//
+// 5.12.222: a signed in person who reaches the venue only (it was open to anyone with the
+// address, on the ServOS key), and every call is booked against the AI allowance.
+
+import { requireUser } from './_userAuth.js';
+import { aiFetch, venueFor } from './_lib/aiMeter.js';
 
 const GUARDRAILS = `You draft replies to customer reviews for a hospitality/retail venue. Rules:
 - Write ONLY the reply text — no preamble, no "Here's a draft", no quotation marks, no markdown.
@@ -18,6 +24,11 @@ const GUARDRAILS = `You draft replies to customer reviews for a hospitality/reta
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+  const who = await requireUser(req, {
+    locationId: req.body?.location_id ?? null, venueRequired: false, device: 'none',
+    signInMessage: 'Sign in to Back Office to draft a reply.',
+  });
+  if (!who.ok) return res.status(who.status).json({ error: who.error });
 
   const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
   if (!ANTHROPIC_API_KEY) return res.status(500).json({ error: 'AI not configured' });
@@ -39,7 +50,8 @@ Star rating: ${feedback.rating}/5${platform}
 Their feedback: "${(feedback.comment || feedback.private_detail || '').toString().slice(0, 2000) || '(no written comment)'}"`;
 
   try {
-    const response = await fetch('https://api.anthropic.com/v1/messages', {
+    const metered = aiFetch({ feature: 'review_draft', locationId: venueFor(req.body?.location_id, who), userId: who.user?.id });
+    const response = await metered('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

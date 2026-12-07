@@ -46,6 +46,7 @@
 // messages and @mentions of the caller) and the caller's own profile id (member_id), which the Back
 // Office chat bell needs. Neither new action is open to the Manager app's PIN.
 
+import { aiFetch } from '../_shared/aiMeter.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { secondStepRefusal } from '../_shared/second-step.ts';
 import { checkMessage, checkName, BLOCKED_WORD_TEXT } from '../_shared/chatFilter.js';
@@ -351,7 +352,9 @@ async function aiCheck(orgId: string, messageId: number, text: string) {
   if (!ANTHROPIC_API_KEY || !text.trim()) return;
   const opts = await filterOpts(orgId);
   if (!opts.aiCheck) return;
-  const res = await fetch('https://api.anthropic.com/v1/messages', {
+  // 5.12.222: booked against the company's AI allowance (_shared/aiMeter.ts); over it, no check runs.
+  const metered = aiFetch(admin, { feature: 'team_chat', locationId: null, orgId });
+  const res = await metered('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     signal: AbortSignal.timeout(AI_TIMEOUT_MS),
     headers: { 'x-api-key': ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
