@@ -130,7 +130,7 @@ export default function AiUsagePanel({ onClose }) {
                       {busy ? 'Checking…' : 'Check and save'}
                     </button>
                   </div>
-                ) : <div style={{ ...small, marginTop: 6 }}>Only an owner or admin can add a key.</div>}
+                ) : <div style={{ ...small, marginTop: 6 }}>Only an owner of the company can add a key.</div>}
               </>
             )}
           </div>

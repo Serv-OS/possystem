@@ -27,7 +27,7 @@
  */
 
 import { requireUser } from './_userAuth.js';
-import { aiFetch, venueFor } from './_lib/aiMeter.js';
+import { aiFetch } from './_lib/aiMeter.js';
 import { assembleVenueFacts, factsSummaryLines, restSelect } from './_lib/website/venueFacts.js';
 import { buildPatchTool, describeBlocks, schemasFromModule, FALLBACK_BLOCK_SCHEMAS, TOOL_NAME, PAGE_KINDS } from './_lib/website/schemaToTool.js';
 import { buildSystemPrompt, buildUserMessage, historyTurns, pickLayout, LAYOUT_IDS } from './_lib/website/designerPrompt.js';
@@ -627,7 +627,13 @@ export async function runDesigner({ body, user, reached = [], env = globalThis.p
   if (!apiKey) return { status: 500, json: { error: 'AI not configured' } };
   // 5.12.222: the model calls are booked against the AI allowance (api/_lib/aiMeter.js); the
   // database reads and writes keep the plain fetch.
-  const aiFetchImpl = aiFetch({ feature: 'website_designer', locationId: venueFor(null, { reached }), userId: user?.id, env, fetchImpl: fetchImpl || fetch });
+  // The allowance charged is the website's own company (a login can reach more than one): one of
+  // that company's venues, by its Ops id (legacy rows use the same id).
+  const coVenues = await restSelect(platform, `locations?company_id=eq.${site.company_id}&select=id,ops_location_id&limit=50`, { fetchImpl }).catch(() => []);
+  const coOps = (Array.isArray(coVenues) ? coVenues : []).map((l) => String(l.ops_location_id || l.id || '')).filter((v) => UUID_RE.test(v));
+  const aiVenue = coOps.find((v) => (reached || []).includes(v)) || coOps[0] || null;
+  if (!aiVenue) return { status: 400, json: { error: 'This website has no venue to charge its AI use to.' } };
+  const aiFetchImpl = aiFetch({ feature: 'website_designer', locationId: aiVenue, userId: user?.id, env, fetchImpl: fetchImpl || fetch });
   const model = mode === 'page' ? (env.WEBSITE_DESIGNER_PAGE_MODEL || DEFAULT_PAGE_MODEL) : (env.WEBSITE_DESIGNER_MODEL || DEFAULT_MODEL);
   const schemas = await loadBlockSchemas(importers.schemas);
   const validate = await loadValidator(importers.validator);

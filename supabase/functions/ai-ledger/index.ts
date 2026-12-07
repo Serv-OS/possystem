@@ -14,7 +14,7 @@
 //                   encrypted; only the last 4 characters can ever be read back
 //        remove_key { location_id }
 //        set_enabled { location_id, enabled }
-//      A manager may read the summary; only an owner or admin changes anything. The monthly limit on
+//      A manager may read the summary; only an owner of the company changes anything. The monthly limit on
 //      the ServOS key is set by ServOS (ai_settings.monthly_cap_usd, or AI_COMPANY_MONTHLY_USD), never
 //      from Back Office, so a company cannot raise its own allowance.
 //
@@ -114,7 +114,10 @@ Deno.serve(async (req) => {
   const { data: venue } = await admin.from('locations').select('org_id').eq('id', loc).maybeSingle();
   const org = (venue as any)?.org_id;
   if (!org) return json({ error: 'Venue not found' }, 404);
-  const canChange = role === 'owner' || role === 'admin';
+  // Company wide changes (the key, switching AI off) are for an owner of the company: the owner
+  // role at this venue AND a profile in this company, or a super admin (roleAt answers 'admin').
+  const { data: prof } = await admin.from('user_profiles').select('org_id').eq('id', user.id).maybeSingle();
+  const canChange = role === 'admin' || (role === 'owner' && String((prof as any)?.org_id || '') === String(org));
 
   try {
     if (action === 'summary') {
@@ -143,7 +146,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    if (!canChange) return json({ error: 'Only an owner or admin can change AI settings.' }, 403);
+    if (!canChange) return json({ error: 'Only an owner of the company can change AI settings.' }, 403);
 
     if (action === 'save_key') {
       const key = String(body.api_key || '').trim();

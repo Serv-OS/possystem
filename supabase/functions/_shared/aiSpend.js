@@ -85,11 +85,22 @@ export function usageFigures(usage) {
   };
 }
 
-// Counting input high: a picture is counted at 1,600 tokens (Anthropic's large picture size), a PDF
-// at 3,000 tokens for every 50 KB of file, and text at one token for every 3 characters (real text
-// is nearer 4).
-const IMAGE_TOKENS = 1600;
-const PDF_TOKENS_PER_50KB = 3000;
+// Counting input high: a picture at 5,000 tokens (above a high resolution photo), each PDF page at
+// 3,000 tokens (Anthropic reads every page as a picture plus its text), and text at one token for
+// every 3 characters (real text is nearer 4). The pages are counted in the file itself; a file whose
+// pages cannot be counted is taken as one page for every 4 KB.
+const IMAGE_TOKENS = 5000;
+const PDF_PAGE_TOKENS = 3000;
+
+/** Pages in a base64 PDF (its /Type /Page objects), else one for every 4 KB. */
+export function pdfPages(b64) {
+  const s = String(b64 || '');
+  let text = '';
+  try { text = typeof atob === 'function' ? atob(s) : Buffer.from(s, 'base64').toString('latin1'); } catch { text = ''; }
+  const found = (text.match(/\/Type\s*\/Page(?![s\w])/g) || []).length;
+  const bytes = text.length || Math.ceil(s.length * 0.75);
+  return found > 0 ? found : Math.max(1, Math.ceil(bytes / 4096));
+}
 
 function countBlocks(v, acc) {
   if (v == null) return;
@@ -100,7 +111,7 @@ function countBlocks(v, acc) {
     const data = typeof v.source.data === 'string' ? v.source.data : '';
     if (v.type === 'image') acc.tokens += IMAGE_TOKENS;
     else if (v.source.type === 'text') acc.chars += data.length;
-    else acc.tokens += Math.max(1, Math.ceil((data.length * 0.75) / 50000)) * PDF_TOKENS_PER_50KB;
+    else acc.tokens += pdfPages(data) * PDF_PAGE_TOKENS;
     for (const [k, x] of Object.entries(v)) if (k !== 'source') countBlocks(x, acc);
     return;
   }

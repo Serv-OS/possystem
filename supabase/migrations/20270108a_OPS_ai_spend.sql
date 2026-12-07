@@ -97,7 +97,11 @@ begin
   -- per feature, so a busy team chat never holds up the assistant
   select count(*) into v_calls from public.ai_usage
    where org_id = v_org and feature = left(coalesce(p_feature, 'other'), 40) and created_at > now() - interval '1 minute';
-  if v_calls >= greatest(coalesce(p_rate, 40), 1) then return jsonb_build_object('ok', false, 'reason', 'rate'); end if;
+  -- team chat's safety check runs on every message (a fraction of a cent each), so a busy minute
+  -- never leaves messages unchecked: it is not held to the per minute limit
+  if coalesce(p_feature, '') <> 'team_chat' and v_calls >= greatest(coalesce(p_rate, 40), 1) then
+    return jsonb_build_object('ok', false, 'reason', 'rate');
+  end if;
 
   v_cap := coalesce(v_set.monthly_cap_usd, p_default_cap, 20);
   select coalesce(sum(public.ai_usage_counted(u)), 0) into v_spent

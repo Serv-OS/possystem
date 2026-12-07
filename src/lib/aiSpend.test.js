@@ -6,7 +6,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   costOf, worstCaseUsd, estimateInputTokens, clampMaxTokens, decideReserve, meteredFetch, refusalWords,
-  resetsOn, priceOf, FEATURES, DEFAULTS,
+  resetsOn, priceOf, FEATURES, DEFAULTS, pdfPages,
 } from '../../supabase/functions/_shared/aiSpend.js';
 import { aiFetch, venueFor, meterOn } from '../../api/_lib/aiMeter.js';
 
@@ -36,9 +36,16 @@ describe('the worst a call can cost', () => {
   });
   it('a picture and a PDF are counted by size, not by their base64 text', () => {
     const img = { model: 'claude-sonnet-5', max_tokens: 10, messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', data: 'A'.repeat(2_000_000) } }] }] };
-    assert.ok(estimateInputTokens(img) < 5000);
+    assert.ok(estimateInputTokens(img) >= 5000 && estimateInputTokens(img) < 6000);
     const pdf = { model: 'claude-sonnet-5', max_tokens: 10, messages: [{ role: 'user', content: [{ type: 'document', source: { type: 'base64', data: 'A'.repeat(400_000) } }] }] };
     assert.ok(estimateInputTokens(pdf) >= 6 * 3000);
+  });
+  it('a PDF is counted page by page (review: 3,000 per 50 KB under counted a long text PDF)', () => {
+    const pdf200 = Buffer.from('%PDF-1.4 ' + '<< /Type /Page /Parent 2 0 R >> '.repeat(200) + '<< /Type /Pages /Count 200 >>', 'latin1').toString('base64');
+    assert.equal(pdfPages(pdf200), 200);
+    const body = { model: 'claude-sonnet-5', max_tokens: 10, messages: [{ role: 'user', content: [{ type: 'document', source: { type: 'base64', data: pdf200 } }] }] };
+    assert.ok(estimateInputTokens(body) >= 200 * 3000);
+    assert.equal(pdfPages(Buffer.alloc(40960).toString('base64')), 10);   // pages not countable: one per 4 KB
   });
   it('a page the model may read counts as input', () => {
     const body = { model: 'claude-sonnet-5', max_tokens: 10, messages: [], tools: [{ type: 'web_fetch_20260209', name: 'web_fetch', max_uses: 2, max_content_tokens: 40000 }] };
@@ -207,5 +214,18 @@ describe('wiring: nothing reaches Anthropic around the meter', () => {
     assert.match(fn, /sameSecret\(req\.headers\.get\('x-ai-ledger-secret'\)/);
     assert.match(fn, /own_key_last4: key\.slice\(-4\)/);
     assert.doesNotMatch(fn, /monthly_cap_usd: body/);   // a company never raises its own allowance
+    // review: company wide changes need an owner of THAT company, not a role at one site
+    assert.match(fn, /role === 'owner' && String\(\(prof as any\)\?\.org_id \|\| ''\) === String\(org\)/);
+  });
+  it('team chat safety checks are never dropped by the per minute limit', () => {
+    assert.match(read('../../supabase/migrations/20270108a_OPS_ai_spend.sql'), /coalesce\(p_feature, ''\) <> 'team_chat' and v_calls >=/);
+  });
+  it('the website designer charges the website\'s own company', () => {
+    const src = read('../../api/website-designer.js');
+    assert.match(src, /locations\?company_id=eq\.\$\{site\.company_id\}/);
+    assert.match(src, /locationId: aiVenue/);
+  });
+  it('menu import shows the allowance words, not a raw reply', () => {
+    assert.match(read('../../api/ai/menu-import.js'), /JSON\.parse\(errBody\)\?\.error\?\.message/);
   });
 });

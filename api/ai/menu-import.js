@@ -219,7 +219,10 @@ export default async function handler(req, res) {
     if (!claudeRes.ok) {
       const errBody = await claudeRes.text();
       console.error('Anthropic error:', claudeRes.status, errBody);
-      return res.status(claudeRes.status).json({ error: `Anthropic API error: ${errBody.slice(0, 500)}` });
+      // 5.12.222: an AI allowance refusal (or any Anthropic error) reads as its own words.
+      let words = '';
+      try { words = JSON.parse(errBody)?.error?.message || ''; } catch { words = ''; }
+      return res.status(claudeRes.status).json({ error: words || `Anthropic API error: ${errBody.slice(0, 500)}` });
     }
 
     const data = await claudeRes.json();
