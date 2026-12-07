@@ -71,6 +71,7 @@ import OwnerDetail from './owner/OwnerDetail';
 import MixBar from './owner/MixBar';
 import OwnerHeadOffice from './owner/OwnerHeadOffice';
 import AskAi from './shared/AskAi';
+import AiActionItems from './shared/AiActionItems';
 import { money, toneColor, periodChip, periodChipOn } from './owner/style';
 import { headOfficeLineView } from '../lib/headOffice';
 import { localeTimeString } from '../../supabase/functions/_shared/venueDates.js';
@@ -463,6 +464,10 @@ function Dashboard({ theme, onToggleTheme }) {
           {/* 18 Nov 2026 (head office, slice 5): the Head office card, read only, between the company and
               the venues. Only once the hub is set up and has a figure; a database without it draws nothing. */}
           <OwnerHeadOffice snapshot={data} period={shown} reload={loads} />
+
+          {/* 5.12.225: the morning brief per venue and AI action items across every venue (venue name on
+              each). The AI suggests; nothing runs until the owner says Yes. */}
+          {data?.locations?.length > 0 && <div style={{ marginBottom: 12 }}><AiActionItems showVenue={multi} /></div>}
 
           {/* ── Per-venue cards ── */}
           {data?.locations?.map(l => <VenueCard key={l.ops_location_id} l={l} showName={multi} period={shown} basis={basis} showDates={shown !== 'today' && !dates}

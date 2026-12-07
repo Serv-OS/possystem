@@ -1,5 +1,18 @@
 export const CHANGELOG = [
   {
+    v: '5.12.225',
+    date: '7 Dec 2026',
+    items: [
+      'Action items: the AI suggests, you say Yes or No. Every AI agent starts at Suggests only: it never changes anything by itself. It writes an action item, and only when a manager taps Yes does ServOS carry it out, as that person, with their name on it. Tap No and nothing happens.',
+      'Morning brief: at 6am on each venue\'s own clock, the AI reads how yesterday went against the same day last week (net sales, covers, average check, labour %, refunds and voids, best sellers) and writes a short brief for the day.',
+      'With the brief it suggests action items, only from things ServOS can do for you: approve a timesheet, approve or decline a time off request, raise an order for a supplier whose items are below par, and notes worth a look. Every suggestion is checked against the real timesheets, requests and stock before it is shown.',
+      'Where to find them: Manager app Home (above Ask AI), the Owner app home screen (every venue, with the venue name on each), and Back Office, AI Assistant, Action items, which also keeps every answered item: who said Yes or No, when, and what happened.',
+      'Yes runs through the same checks as doing it by hand: in the Manager app the PIN you signed in with, in the Owner app and Back Office your own login. Supervisors and staff see the items but a manager answers them. A second tap, or two phones at once, can never run an item twice. Items not answered expire at the end of the next day.',
+      'The brief uses your AI allowance like the other AI features (Usage and key shows it as Morning brief and action items). A venue with no sales and nothing waiting gets a short brief with no AI cost.',
+      'Database update needed: 20270109a_OPS_ai_actions.sql (three private tables and the 15 minute schedule). Nothing changes until it is run.',
+    ],
+  },
+  {
     v: '5.12.224',
     date: '7 Dec 2026',
     items: [

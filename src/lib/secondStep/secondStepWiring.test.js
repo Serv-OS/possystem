@@ -20,6 +20,8 @@ export const WIRED_AT_TOP = [
   'challenge21-counter', 'create-user', 'customer-import', 'ezcater-connect', 'gift-fulfill',
   'hubrise-catalog-push', 'hubrise-connect', 'hubrise-inventory-push', 'hubrise-order-status',
   'location-admin', 'manager-approve', 'manager-snapshot',
+  // 5.12.224 and 5.12.225: the server side AI (assistant, action items, the morning brief's manual run)
+  'ai-assistant', 'ai-actions', 'ai-morning-brief',
   'marketing-admin', 'marketing-campaigns', 'marketing-compliance', 'marketing-domains', 'marketing-report',
   'marketing-segments', 'marketing-send', 'marketing-workflows', 'marketing-forms',
   'menu-translate', 'owner-snapshot', 'payments-admin', 'payments-processor', 'provision-location',
