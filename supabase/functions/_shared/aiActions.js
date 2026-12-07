@@ -37,7 +37,8 @@ export const ACTION_KINDS = Object.freeze([...WRITE_KINDS, ...INFO_KINDS]);
 export const AGENTS = Object.freeze(['morning_brief', DOCTOR_AGENT]);
 export const isManagerApproveKind = (kind) => MANAGER_APPROVE_KINDS.includes(String(kind || ''));
 export const STATUSES = Object.freeze(['pending', 'approved', 'declined', 'done', 'failed', 'expired']);
-/** How far each agent may go. Only 'suggest' exists today; 'off' stops the agent. */
+/** How far each agent may go: 'off' stops it, 'suggest' (the morning brief's only level). 5.12.227: the
+ * Device doctor has its own levels, with 'heal' its default (deviceDoctor.js doctorAutonomyOf). */
 export const AUTONOMY = Object.freeze(['off', 'suggest']);
 export const DEFAULT_AUTONOMY = 'suggest';
 

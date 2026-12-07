@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { supabase } from '../../lib/supabase';
+import { getAgentSettings, setDoctorLevel, DOCTOR_LEVELS } from '../../lib/aiActions';
 import AIChat from '../../components/AIChat';
 import { Icon } from '../../components/ServOSIcons';
 import AiUsagePanel, { AiUsageLine } from './AiUsagePanel';
@@ -7,16 +9,58 @@ import AiActionItems from '../../surfaces/shared/AiActionItems';
 // 5.12.225: Action items. The morning brief per venue, the AI's suggestions waiting for a Yes or No,
 // and every answered one (the audit log: who decided, when, and what happened). The AI only
 // suggests; nothing runs until a manager says Yes.
+// 5.12.227: how far the Device doctor goes, for the company. Owners and admins change it; everyone
+// else sees it. 'Fix by itself' (the default) fixes a moved printer by itself when it is sure.
+function DoctorLevelSwitch() {
+  const [s, setS] = useState({ loading: true, level: null, mayChange: false, error: '', needsUpdate: false });
+  const [saving, setSaving] = useState(false);
+  const invoke = supabase ? (name, opts) => supabase.functions.invoke(name, opts) : null;
+  useEffect(() => {
+    let live = true;
+    getAgentSettings(invoke).then((r) => { if (live) setS(r.ok ? { loading: false, level: r.level, mayChange: r.mayChange, error: '', needsUpdate: r.needsUpdate } : { loading: false, level: null, mayChange: false, error: r.error, needsUpdate: false }); });
+    return () => { live = false; };
+  }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  const choose = async (level) => {
+    if (saving || !s.mayChange || level === s.level) return;
+    setSaving(true);
+    const r = await setDoctorLevel(invoke, level);
+    setSaving(false);
+    setS((p) => (r.ok ? { ...p, level: r.level, error: '' } : { ...p, error: r.error }));
+  };
+  if (s.loading || (!s.level && !s.error)) return null;
+  const now = DOCTOR_LEVELS.find((l) => l.level === s.level);
+  return (
+    <div style={{ padding: 16, borderRadius: 12, border: '1px solid var(--bdr)', background: 'var(--bg2)', marginBottom: 14 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <Icon name="print" size={17} style={{ color: 'var(--acc)' }} />
+        <div style={{ flex: 1, minWidth: 200 }}>
+          <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--t1)' }}>Device doctor</div>
+          <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 2 }}>{now ? now.words : ''}</div>
+        </div>
+        <div style={{ display: 'flex', gap: 6 }}>
+          {DOCTOR_LEVELS.map((l) => (
+            <button key={l.level} type="button" disabled={!s.mayChange || saving} onClick={() => choose(l.level)}
+              className={`btn btn-sm ${l.level === s.level ? 'btn-primary' : 'btn-ghost'}`} style={{ opacity: !s.mayChange && l.level !== s.level ? 0.5 : 1 }}>{l.label}</button>
+          ))}
+        </div>
+      </div>
+      {!s.mayChange && <div style={{ fontSize: 11.5, color: 'var(--t3)', marginTop: 8 }}>An owner or admin can change this.</div>}
+      {s.error && <div style={{ fontSize: 12, color: 'var(--red)', marginTop: 8 }}>{s.error}</div>}
+    </div>
+  );
+}
+
 function AiActionsPanel({ onClose }) {
   return (
     <div style={{ padding: '18px 24px', overflowY: 'auto', height: '100%', boxSizing: 'border-box' }}>
       <div style={{ display: 'flex', alignItems: 'center', marginBottom: 14 }}>
         <div>
           <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--t1)' }}>Action items</div>
-          <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 2 }}>Every AI agent starts at Suggests only: it never changes anything by itself. Say Yes and ServOS does it, as you, with your name on it. Say No and nothing happens.</div>
+          <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 2 }}>The AI suggests and you decide: say Yes and ServOS does it, as you, with your name on it. Say No and nothing happens. The one exception is the Device doctor at Fix by itself: it fixes a printer that moved address on its own, and every fix it makes is listed here.</div>
         </div>
         <button className="btn btn-ghost btn-sm" style={{ marginLeft: 'auto' }} onClick={onClose}>Back to the assistant</button>
       </div>
+      <DoctorLevelSwitch />
       <AiActionItems variant="office" showVenue history />
     </div>
   );

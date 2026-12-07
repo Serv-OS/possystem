@@ -1,5 +1,18 @@
 export const CHANGELOG = [
   {
+    v: '5.12.227',
+    date: '7 Dec 2026',
+    items: [
+      'Device doctor on the POS: open Status on the POS and the new Device doctor section shows the last check, each printer OK or not answering, whether UniFi was read or refused its key (and where to fix it: Back Office, Customers, WiFi), network devices that are down, and any POS on an old version.',
+      'It fixes a moved printer by itself: when a printer stops answering and the doctor is sure where it went (UniFi sees its hardware address at exactly one new address, and no other printer uses that address), it points the POS at the new address straight away. No one has to tap Yes.',
+      'You can see what it fixed: Status lists it, for example "21:40 Kitchen printer moved to 10.0.0.112: fixed by Device doctor". Every fix it makes by itself is also in Back Office, AI Assistant, Action items, with "Device doctor (automatic)" as who decided.',
+      'Still a button, never automatic: reprinting stuck tickets (a reprint can send food to the kitchen twice) and asking UniFi to keep the printer at its address. These show on the POS Status with Yes and No, and a manager PIN decides. Staff see them with "A manager decides this one".',
+      'Check now on the POS runs the doctor for that venue straight away (once a minute).',
+      'New setting in Back Office, AI Assistant, Action items: Device doctor Fix by itself (the default), Suggest only (everything waits for a Yes, as before) or Off. Owners and admins can change it, for the whole company.',
+      'Database update needed: 20270111a_OPS_device_doctor_heal.sql (run after 20270110a). Until it is run the doctor keeps suggesting, as before, and the setting cannot be saved.',
+    ],
+  },
+  {
     v: '5.12.226',
     date: '7 Dec 2026',
     items: [

@@ -25,6 +25,13 @@
 // device fence, PIN check, venue fence and wf_audit row all apply exactly as when the person does it
 // by hand. Its answer is stored on the item (done or failed). ON NO: declined, nothing runs.
 // ai_actions is the audit log: rows are never deleted.
+//
+// 5.12.227: a POS paired to the venue (aiCaller.ts arm (c)) answers the Device doctor's items from
+// the Status drawer with a manager PIN (only those: a POS never sees or answers a timesheet or a
+// time off request). And the Device doctor's level per company:
+//   POST { action: 'agent_settings' }                         200 { ok, device_doctor, may_change }
+//   POST { action: 'set_agent', agent: 'device_doctor', autonomy: 'heal'|'suggest'|'off' }
+//        an owner or admin Back Office login only, for their own company (ai_agent_settings).
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { secondStepRefusal } from '../_shared/second-step.ts';
@@ -32,7 +39,7 @@ import { aiCallerTools } from '../_shared/aiCaller.ts';
 import {
   parseDecision, mayDecide, stillOpen, flipTo, isWriteKind, approveBody, outcomeOf, resultWords, briefForLevel, EXPIRED_WORDS,
 } from '../_shared/aiActions.js';
-import { isDoctorKind, doctorPayload, topicOf } from '../_shared/deviceDoctor.js';
+import { isDoctorKind, doctorPayload, topicOf, DOCTOR_AGENT, DOCTOR_AUTONOMY, doctorAutonomyOf, AUTONOMY_WORDS } from '../_shared/deviceDoctor.js';
 import { runDoctorAction } from '../_shared/deviceDoctorExec.ts';
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
@@ -107,6 +114,31 @@ Deno.serve(async (req) => {
     if (!who.ok) return who.res;
     const caller = who.caller;
     const venueIds = loc ? caller.allowed.filter((id) => id === loc) : caller.allowed;
+    // 5.12.227: the agent switch (Back Office, AI Assistant, Action items). Owners and admins only.
+    const mayChangeAgents = caller.kind === 'office' && ['owner', 'admin', 'super_admin'].includes(String(caller.officeRole || '')) && !!caller.orgId;
+
+    if (action === 'agent_settings') {
+      if (caller.kind !== 'office' || !caller.orgId) return json({ ok: true, device_doctor: null, may_change: false });
+      const { data, error } = await ops.from('ai_agent_settings').select('autonomy').eq('org_id', caller.orgId).eq('agent', DOCTOR_AGENT).maybeSingle();
+      if (error && isMissingTable(error)) return json({ ok: true, device_doctor: null, may_change: false, needs_update: true });
+      const level = doctorAutonomyOf((data as any)?.autonomy);
+      return json({ ok: true, device_doctor: { level, words: AUTONOMY_WORDS[level] }, may_change: mayChangeAgents });
+    }
+    if (action === 'set_agent') {
+      if (!mayChangeAgents) return json({ error: 'Only an owner or admin can change this.' }, 403);
+      if (String(body?.agent || '') !== DOCTOR_AGENT) return json({ error: 'Only the Device doctor can be changed here.' }, 400);
+      const want = String(body?.autonomy || '');
+      if (!DOCTOR_AUTONOMY.includes(want)) return json({ error: 'Choose Fix by itself, Suggest only or Off.' }, 400);
+      const { error } = await ops.from('ai_agent_settings').upsert(
+        { org_id: caller.orgId, agent: DOCTOR_AGENT, autonomy: want, updated_at: new Date().toISOString(), updated_by: caller.userId },
+        { onConflict: 'org_id,agent' },
+      );
+      if (error) {
+        if (/23514|check constraint/i.test(`${(error as any).code || ''} ${error.message || ''}`)) return json({ error: 'This needs the database update 20270111a first. Nothing was changed.' }, 503);
+        throw new Error(error.message);
+      }
+      return json({ ok: true, device_doctor: { level: want, words: AUTONOMY_WORDS[want] }, may_change: true });
+    }
 
     // ── list ──────────────────────────────────────────────────────────────────────────────
     if (action === 'list') {
@@ -133,14 +165,16 @@ Deno.serve(async (req) => {
       for (const b of briefs.data ?? []) if (!latest[b.location_id]) latest[b.location_id] = b;
       // Labour and profit never reach someone who may not see them (a supervisor; staff see none).
       const level = caller.level === 'full' ? 'full' : 'view';
+      // A POS sees only the Device doctor's items, and no brief.
+      const forPos = (rows: any[]) => (caller.pos ? rows.filter((i) => i.agent === DOCTOR_AGENT) : rows);
       return json({
         ok: true, may_approve: caller.mayApprove,
-        items: [...(pend.data ?? []), ...(done.data ?? [])].map((i) => shape(i, caller, names)),
+        items: forPos([...(pend.data ?? []), ...(done.data ?? [])]).map((i) => shape(i, caller, names)),
         devices: devs.error ? [] : (devs.data ?? []).map((d: any) => ({
           location_id: d.location_id, last_run_at: d.last_run_at,
           summary: { printers: d.summary?.printers, printers_ok: d.summary?.printers_ok, printers_down: d.summary?.printers_down, stuck_tickets: d.summary?.stuck_tickets, network_down: d.summary?.network_down, weak_wifi: d.summary?.weak_wifi, old_app: d.summary?.old_app },
         })),
-        briefs: caller.level === 'none' ? [] : Object.values(latest).map((b: any) => ({
+        briefs: caller.level === 'none' || caller.pos ? [] : Object.values(latest).map((b: any) => ({
           id: b.id, location_id: b.location_id, venue: names[b.location_id] || '', brief_day: b.brief_day, report_day: b.report_day,
           created_at: b.created_at, ...briefForLevel(b.body || {}, level),
         })),
@@ -158,6 +192,7 @@ Deno.serve(async (req) => {
       if (readErr && isMissingTable(readErr)) return json({ error: NEEDS_UPDATE }, 503);
       if (readErr) throw new Error(readErr.message);
       if (!item || !caller.allowed.includes(item.location_id)) return json({ error: 'That action item was not found.' }, 404);
+      if (caller.pos && item.agent !== DOCTOR_AGENT) return json({ error: 'That action item was not found.' }, 404);
       const venues = await readVenues([item.location_id]);
       const names = { [item.location_id]: venues[item.location_id]?.name || '' };
 

@@ -11,10 +11,18 @@
 //     still on an old version of the app half an hour after a release.
 // It learns each printer's MAC from UniFi while the printer is working (the client at its address).
 //
-// SUGGESTS ONLY. It never fixes anything by itself: it writes action items (public.ai_actions, the
-// audit log) and a manager or owner says Yes or No in the app (ai-actions). The only things it writes
-// itself are its own notes: a printer's learned MAC (device_doctor_printers), the venue's last check
-// (device_doctor_state) and closing its own items when the problem clears by itself.
+// 5.12.227 SELF HEAL (Peter: "the device doctor should be part of the POS under status so it can self
+// heal and you can see that"). At the company's level 'heal' (the default; ai_agent_settings) ONE fix
+// runs by itself: a printer that moved address, and only when the doctor is SURE (deviceDoctor.js
+// sureMove: its learned MAC at exactly one new address in UniFi, failing at the old one, the new
+// address no other printer's). It runs through the same executor as a manager's Yes
+// (deviceDoctorExec.ts runDoctorAction, every check made again) and writes an ai_actions row
+// (decided_by_name 'Device doctor (automatic)'), so the audit log and the POS Status show it.
+// Everything else still waits for a Yes: stuck tickets (a reprint can send food twice), keeping the
+// address fixed in UniFi, notes. At 'suggest' everything waits for a Yes (5.12.226).
+// Apart from that one fix it writes only its own notes: a printer's learned MAC
+// (device_doctor_printers), the venue's last check (device_doctor_state), its suggestions, and
+// closing its own items when the problem clears by itself.
 // No AI model is called (plain rules, _shared/deviceDoctor.js): it costs nothing.
 //
 // UniFi is asked as little as possible: the connected clients only when a printer with a known MAC is
@@ -25,7 +33,11 @@
 //                                                 header x-cron-key (vault secret
 //                                                 ai_device_doctor_cron_key, checked by
 //                                                 public.ai_device_doctor_cron_ok), or the service role.
-//   POST { action: 'run', ops_location_id, pin? } a manager or owner asks for a check now.
+//   POST { action: 'run', ops_location_id, pin? } a check now: a manager or owner, or the POS itself
+//                                                 (Status, Check now). Once a minute per venue.
+//   POST { action: 'status', ops_location_id }    5.12.227: the POS Status drawer's Device doctor
+//                                                 section (a POS paired to the venue, no PIN needed:
+//                                                 read only), or a Back Office login of the venue.
 //
 // Demo venues are left out of the cron. A company that switched AI off (ai_settings.enabled) or this
 // agent off (ai_agent_settings 'device_doctor' autonomy 'off') is left out.
@@ -34,10 +46,11 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { secondStepRefusal } from '../_shared/second-step.ts';
 import { aiCallerTools, type Venue } from '../_shared/aiCaller.ts';
 import { CRON_KEY_HEADER, isServiceRoleBearer } from '../_shared/cronKey.js';
-import { autonomyOf } from '../_shared/aiActions.js';
+import { runDoctorAction } from '../_shared/deviceDoctorExec.ts';
 import { usableBinding, unifiFor, readClients, readNetDevices, BINDING_COLS } from '../_shared/unifiClassic.ts';
 import {
   DOCTOR_AGENT, diagnoseVenue, needsClients, networkDue, expiresAt, COOL_OFF_MS, STUCK_WINDOW_MS, HEARTBEAT_FRESH_MS,
+  doctorAutonomyOf, healPlan, healRow, statusView, checkNowWait, AUTONOMY_WORDS,
 } from '../_shared/deviceDoctor.js';
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-cron-key' };
@@ -68,17 +81,26 @@ async function deployedVersion(): Promise<string | null> {
   }
 }
 
-// Companies that switched AI off, or this agent off.
-async function switchedOff(): Promise<Set<string>> {
+// Companies that switched AI off, or this agent off; and each company's level for this agent
+// (5.12.227: nothing stored is 'heal').
+async function agentLevels(): Promise<{ off: Set<string>; level: Record<string, string> }> {
   const off = new Set<string>();
+  const level: Record<string, string> = {};
   const [{ data: s }, { data: a, error: aErr }] = await Promise.all([
     ops.from('ai_settings').select('org_id, enabled').eq('enabled', false),
     ops.from('ai_agent_settings').select('org_id, autonomy').eq('agent', DOCTOR_AGENT),
   ]);
   for (const r of s ?? []) off.add(String((r as any).org_id));
-  if (!aErr) for (const r of a ?? []) if (autonomyOf((r as any).autonomy) === 'off') off.add(String((r as any).org_id));
-  return off;
+  if (!aErr) {
+    for (const r of a ?? []) {
+      const l = doctorAutonomyOf((r as any).autonomy);
+      level[String((r as any).org_id)] = l;
+      if (l === 'off') off.add(String((r as any).org_id));
+    }
+  }
+  return { off, level };
 }
+const levelFor = (levels: { level: Record<string, string> }, orgId: string | null) => doctorAutonomyOf(orgId ? levels.level[String(orgId)] : null);
 
 const groupBy = (rows: any[], key = 'location_id') => {
   const m: Record<string, any[]> = {};
@@ -102,7 +124,7 @@ async function readAll(ids: string[]) {
     ops.from('wifi_unifi_bindings').select(BINDING_COLS).in('location_id', ids),
     ops.from('device_doctor_state').select('location_id, last_run_at, network_checked_at, summary').in('location_id', ids),
     ops.from('ai_actions').select('id, location_id, kind, target_key, payload, status, created_at').in('location_id', ids).eq('agent', DOCTOR_AGENT).eq('status', 'pending').limit(1000),
-    ops.from('ai_actions').select('location_id, kind, target_key, status, decided_at, finished_at').in('location_id', ids).eq('agent', DOCTOR_AGENT).neq('status', 'pending').gte('created_at', cool).limit(1000),
+    ops.from('ai_actions').select('location_id, kind, target_key, status, decided_at, finished_at, decided_by_kind').in('location_id', ids).eq('agent', DOCTOR_AGENT).neq('status', 'pending').gte('created_at', cool).limit(1000),
   ]);
   const err = printers.error || macs.error || state.error || pending.error;
   if (err) { if (isMissingTable(err)) throw Object.assign(new Error(NEEDS_UPDATE), { needsUpdate: true }); throw new Error(err.message); }
@@ -121,10 +143,10 @@ async function readAll(ids: string[]) {
 }
 
 // One venue. Never throws: a failure is answered in its result.
-async function checkVenue(venue: Venue, all: any, deployed: string | null, { force = false } = {}) {
+async function checkVenue(venue: Venue, all: any, deployed: string | null, { force = false, level = 'heal' } = {}) {
   const id = venue.id;
   const nowMs = Date.now();
-  const out: any = { venue: id, proposed: 0, cleared: 0, learned: 0 };
+  const out: any = { venue: id, proposed: 0, cleared: 0, learned: 0, healed: 0 };
   try {
     const st = all.state[id] || null;
     const printers = all.printers[id] || [];
@@ -171,8 +193,17 @@ async function checkVenue(venue: Venue, all: any, deployed: string | null, { for
       out.cleared += (data ?? []).length;
     }
 
+    // 5.12.227: what the doctor fixes by itself (only a printer move it is SURE of, at 'heal').
+    const plan = healPlan({ autonomy: level, proposals: diag.proposals, printers, states: diag.states, clients, recent: all.recent[id] || [], nowMs });
+    const toSuggest = [...plan.suggest];
+    for (const p of plan.heal) {
+      const healed = await healOne(venue, p, nowMs);
+      if (healed === 'not_started') toSuggest.push(p);   // the row could not be written (20270111a not run): a suggestion instead
+      else if (healed === 'done') out.healed += 1;
+    }
+
     // The suggestions. One at a time so one already waiting (the unique index) never stops the rest.
-    for (const p of diag.proposals) {
+    for (const p of toSuggest) {
       const { error } = await ops.from('ai_actions').insert({
         org_id: venue.orgId, location_id: id, agent: DOCTOR_AGENT, kind: p.kind, target_key: p.target_key,
         title: p.title, why: p.why, payload: p.payload, status: 'pending', expires_at: expiresAt(p, nowMs),
@@ -195,6 +226,29 @@ async function checkVenue(venue: Venue, all: any, deployed: string | null, { for
     return { ...out, error: (e as Error)?.message || 'failed' };
   }
 }
+
+// One self heal: the audit row first (approved, by 'Device doctor (automatic)'), then the same
+// executor a manager's Yes runs (every check made again, UniFi asked again), then its outcome.
+async function healOne(venue: Venue, p: any, nowMs: number): Promise<'done' | 'failed' | 'not_started'> {
+  const { data: row, error } = await ops.from('ai_actions').insert(healRow(p, { orgId: venue.orgId, locationId: venue.id, nowMs }))
+    .select('id, org_id, location_id, agent, kind, target_key, payload, status').maybeSingle();
+  if (error || !row) {
+    if (error) console.error('[ai-device-doctor] heal row', venue.id, error.message);
+    return 'not_started';
+  }
+  let outcome: { status: string; result: any };
+  try {
+    outcome = await runDoctorAction(ops, row, { timeZone: venue.clock.timeZone });
+  } catch (e) {
+    console.error('[ai-device-doctor] heal', venue.id, (e as Error)?.message);
+    outcome = { status: 'failed', result: { ok: false, unknown: true, error: 'The Device doctor could not finish this. Check the printer in Back Office, Printers.' } };
+  }
+  await ops.from('ai_actions').update({ status: outcome.status, result: outcome.result, finished_at: new Date().toISOString() })
+    .eq('id', row.id).eq('status', 'approved');
+  return outcome.status === 'done' ? 'done' : 'failed';
+}
+
+const ITEM_COLS = 'id, agent, kind, target_key, title, why, payload, status, created_at, expires_at, decided_by_name, decided_by_kind, decided_at, finished_at, result';
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -223,7 +277,8 @@ Deno.serve(async (req) => {
       ]);
       const candidates = [...new Set([...(pl ?? []), ...(hb ?? []), ...(bd ?? [])].map((r: any) => String(r.location_id)).filter((x) => UUID.test(x)))];
       if (!candidates.length) return json({ ok: true, venues: 0, results: [] });
-      const [{ data: locs }, off] = await Promise.all([ops.from('locations').select('id, org_id, is_demo').in('id', candidates), switchedOff()]);
+      const [{ data: locs }, levels] = await Promise.all([ops.from('locations').select('id, org_id, is_demo').in('id', candidates), agentLevels()]);
+      const off = levels.off;
       const ids = (locs ?? []).filter((l: any) => l.is_demo !== true && !(l.org_id && off.has(String(l.org_id)))).map((l: any) => String(l.id));
       if (!ids.length) return json({ ok: true, venues: 0, results: [] });
 
@@ -235,7 +290,7 @@ Deno.serve(async (req) => {
       const results: any[] = [];
       for (let i = 0; i < order.length; i += PARALLEL) {
         if (Date.now() - started > TICK_BUDGET_MS) { results.push({ deferred: order.length - i }); break; }
-        results.push(...await Promise.all(order.slice(i, i + PARALLEL).map((id) => checkVenue(venues[id], all, deployed))));
+        results.push(...await Promise.all(order.slice(i, i + PARALLEL).map((id) => checkVenue(venues[id], all, deployed, { level: levelFor(levels, venues[id]?.orgId) }))));
       }
       return json({ ok: true, venues: ids.length, deployed, results });
     }
@@ -245,16 +300,57 @@ Deno.serve(async (req) => {
       const loc = typeof body?.ops_location_id === 'string' ? body.ops_location_id.trim() : '';
       if (!UUID.test(loc)) return json({ error: 'Say which venue.' }, 400);
       const pin = body?.pin != null ? String(body.pin).trim() : '';
-      const who = await whoIsAsking(req, loc, pin, { what: 'the device check', levelNeeded: false });
+      // 5.12.227: the POS itself may ask (Status, Check now), for its own venue only.
+      const who = await whoIsAsking(req, loc, pin, { what: 'the device check', levelNeeded: false, posWithoutPin: true });
       if (!who.ok) return who.res;
-      if (!who.caller.mayApprove) return json({ error: 'A manager or owner can ask for a device check.' }, 403);
+      if (!who.caller.mayApprove && !who.caller.pos) return json({ error: 'A manager or owner can ask for a device check.' }, 403);
       const venue = (await readVenues([loc]))[loc];
-      if (venue.orgId && (await switchedOff()).has(String(venue.orgId))) return json({ error: 'The Device doctor is switched off for your company.' }, 403);
+      const levels = await agentLevels();
+      if (venue.orgId && levels.off.has(String(venue.orgId))) return json({ error: 'The Device doctor is switched off for your company.' }, 403);
+      // Once a minute per venue (the last check by anyone counts, the cron's too).
+      const { data: st } = await ops.from('device_doctor_state').select('last_run_at').eq('location_id', loc).maybeSingle();
+      const wait = checkNowWait((st as any)?.last_run_at, Date.now());
+      if (wait > 0) return json({ error: `The doctor checked a moment ago. Try again in ${wait} second${wait === 1 ? '' : 's'}.`, wait }, 429);
       let all: any;
       try { all = await readAll([loc]); } catch (e) { if ((e as any)?.needsUpdate) return json({ error: NEEDS_UPDATE }, 503); throw e; }
-      const r = await checkVenue(venue, all, await deployedVersion(), { force: true });
+      const r = await checkVenue(venue, all, await deployedVersion(), { force: true, level: levelFor(levels, venue.orgId) });
       if (r.error) return json({ error: 'The device check could not finish just now. Try again in a minute.' }, 502);
-      return json({ ok: true, proposed: r.proposed, cleared: r.cleared, summary: r.summary, ...(r.unifi_error ? { unifi: 'UniFi could not be read just now.' } : {}) });
+      return json({ ok: true, proposed: r.proposed, cleared: r.cleared, healed: r.healed, summary: r.summary, ...(r.unifi_error ? { unifi: 'UniFi could not be read just now.' } : {}) });
+    }
+
+    // ── 5.12.227: the POS Status drawer (read only) ──────────────────────────────────────────
+    if (action === 'status') {
+      const loc = typeof body?.ops_location_id === 'string' ? body.ops_location_id.trim() : '';
+      if (!UUID.test(loc)) return json({ error: 'Say which venue.' }, 400);
+      const pin = body?.pin != null ? String(body.pin).trim() : '';
+      // A POS paired to THIS venue (no PIN: read only), a Manager app with a PIN, or a Back Office
+      // login that reaches the venue. Every read below is fenced to loc.
+      const who = await whoIsAsking(req, loc, pin, { what: 'the Device doctor', levelNeeded: false, posWithoutPin: true });
+      if (!who.ok) return who.res;
+      if (!who.caller.allowed.includes(loc)) return json({ error: 'That venue is not one of yours.' }, 403);
+      const venue = (await readVenues([loc]))[loc];
+      const levels = await agentLevels();
+      const since = new Date(Date.now() - 24 * 3600000).toISOString();
+      const fresh = new Date(Date.now() - STUCK_WINDOW_MS).toISOString();
+      const [printers, health, jobs, state, bind, pend, hist] = await Promise.all([
+        ops.from('printers').select('id, location_id, name, connection, ip, port').eq('location_id', loc).order('id').limit(200),
+        ops.from('printer_health').select('printer_id, location_id, status, last_success_at, last_error_at, last_error').eq('location_id', loc).limit(200),
+        ops.from('print_jobs').select('id, location_id, printer_id, job_type, status, attempts, max_attempts, created_at, printed_at, dismissed_at, error_message, error')
+          .eq('location_id', loc).in('status', ['failed_permanent', 'failed']).gte('created_at', fresh).is('dismissed_at', null).order('created_at').limit(500),
+        ops.from('device_doctor_state').select('location_id, last_run_at, network_checked_at, unifi_error, summary').eq('location_id', loc).maybeSingle(),
+        ops.from('wifi_unifi_bindings').select('location_id').eq('location_id', loc).limit(1),
+        ops.from('ai_actions').select(ITEM_COLS).eq('location_id', loc).eq('agent', DOCTOR_AGENT).eq('status', 'pending').gt('expires_at', new Date().toISOString()).order('created_at').limit(50),
+        ops.from('ai_actions').select(ITEM_COLS).eq('location_id', loc).eq('agent', DOCTOR_AGENT).in('status', ['done', 'failed', 'expired']).gte('created_at', since).order('created_at', { ascending: false }).limit(30),
+      ]);
+      if (state.error && isMissingTable(state.error)) return json({ ok: true, needs_update: true });
+      for (const r of [printers, health, jobs, pend, hist]) if (r.error) throw new Error(r.error.message);
+      const view = statusView({
+        state: state.data || null, printers: printers.data ?? [], health: health.data ?? [], jobs: jobs.data ?? [],
+        pending: pend.data ?? [], history: hist.data ?? [], hasBinding: (bind.data ?? []).length > 0,
+        autonomy: venue.orgId ? levels.level[String(venue.orgId)] : null, nowMs: Date.now(), timeZone: venue.clock.timeZone,
+      });
+      if (venue.orgId && levels.off.has(String(venue.orgId))) { view.level = 'off'; view.level_words = AUTONOMY_WORDS.off; }
+      return json({ ok: true, may_approve: who.caller.mayApprove, check_in: checkNowWait(state.data?.last_run_at, Date.now()), ...view });
     }
 
     return json({ error: `unknown action: ${action}` }, 400);
