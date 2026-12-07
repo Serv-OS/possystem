@@ -23,6 +23,7 @@ import MBottomSheet from './MBottomSheet';
 import { Icon } from '../../components/ServOSIcons';
 import { resolveItemPrice, planCartLine } from '../../lib/menuPricing';
 import { comboPosOnly } from '../../lib/combo.js';
+import { aiRequestInit } from '../../lib/aiRequest';
 
 const SpeechRecognitionImpl =
   typeof window !== 'undefined'
@@ -139,16 +140,13 @@ export default function MVoiceOrder({ onClose }) {
     }
     setPhaseSafe('parsing');
     try {
-      const res = await fetch('/api/voice-order', {
-        method:'POST',
-        headers:{ 'content-type':'application/json' },
-        body: JSON.stringify({
+      // 5.12.222: sent with this device's sign in and venue (aiRequestInit), as every AI call is.
+      const res = await fetch('/api/voice-order', await aiRequestInit({
           transcript: fullText,
           // 5.12.123: a Combo with steps is rung up on the main POS, so the parser never hears of it.
           menu: menuItems.filter(m => !comboPosOnly(m)),
           modifierGroups: modifierGroupDefs,
-        }),
-      });
+      }));
       const j = await res.json();
       if (!res.ok) throw new Error(j?.error || `HTTP ${res.status}`);
       setParsed(j);

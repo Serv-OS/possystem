@@ -26,6 +26,7 @@
 import ExcelJS from 'exceljs';
 import mammoth from 'mammoth';
 import { requireUser } from '../_userAuth.js';
+import { aiFetch, venueFor } from '../_lib/aiMeter.js';
 
 export const config = {
   api: {
@@ -197,7 +198,8 @@ export default async function handler(req, res) {
 
   // Call Claude with the tool
   try {
-    const claudeRes = await fetch('https://api.anthropic.com/v1/messages', {
+    const metered = aiFetch({ feature: 'menu_import', locationId: venueFor(req.body?.location_id, who), userId: who.user?.id });   // 5.12.222
+    const claudeRes = await metered('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -217,7 +219,10 @@ export default async function handler(req, res) {
     if (!claudeRes.ok) {
       const errBody = await claudeRes.text();
       console.error('Anthropic error:', claudeRes.status, errBody);
-      return res.status(claudeRes.status).json({ error: `Anthropic API error: ${errBody.slice(0, 500)}` });
+      // 5.12.222: an AI allowance refusal (or any Anthropic error) reads as its own words.
+      let words = '';
+      try { words = JSON.parse(errBody)?.error?.message || ''; } catch { words = ''; }
+      return res.status(claudeRes.status).json({ error: words || `Anthropic API error: ${errBody.slice(0, 500)}` });
     }
 
     const data = await claudeRes.json();

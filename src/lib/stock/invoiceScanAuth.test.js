@@ -107,7 +107,7 @@ test('the scan route checks first, holds no service key, and the web app sends t
   const check = handler.indexOf('await requireVenueUser(req, { locationId: req.body?.location_id ?? null })');
   assert.ok(check > 0, 'the check is there');
   assert.ok(check < handler.indexOf('process.env.ANTHROPIC_API_KEY'), 'before the key is read');
-  assert.ok(check < handler.indexOf("fetch('https://api.anthropic.com"), 'before anything is spent');
+  assert.ok(check < handler.indexOf("metered('https://api.anthropic.com"), 'before anything is spent (5.12.222: the call goes through the AI meter)');
   assert.match(handler, /if \(!who\.ok\) return res\.status\(who\.status\)\.json\(\{ error: who\.error \}\);/);
   const helper = read('api/_userAuth.js');
   assert.doesNotMatch(helper, /SERVICE_ROLE|service_role|SERVICE_KEY/i, 'the helper never sees the service key');

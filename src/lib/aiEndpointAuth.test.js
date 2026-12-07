@@ -151,7 +151,7 @@ test('both AI routes check first, before the key is read or anything is spent (s
     const check = handler.indexOf('await requireUser(req, {');
     assert.ok(check > 0, `${file}: the check is there`);
     assert.ok(check < handler.indexOf('process.env.ANTHROPIC_API_KEY'), `${file}: before the key is read`);
-    assert.ok(check < handler.indexOf("fetch('https://api.anthropic.com"), `${file}: before anything is spent`);
+    assert.ok(check < handler.indexOf("metered('https://api.anthropic.com"), `${file}: before anything is spent`);
     assert.ok(handler.includes(device), `${file}: ${device}`);
     assert.ok(handler.includes('venueRequired: false'), `${file}: a signed in person needs no venue`);
     assert.match(handler, /if \(!who\.ok\) return res\.status\(who\.status\)\.json\(\{ error: who\.error \}\);/);

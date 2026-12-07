@@ -40,6 +40,7 @@
 // background as well, with or without a kiosk (menu_translate_cron calls it, migration 20261020a).
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { aiFetch } from '../_shared/aiMeter.ts';
 import {
   MENU_LANGS, RUN_LIMIT, menuEntities, planTranslations, batchPlan, splitBatch, orphanedRows,
   translationPrompt, parseTranslations, TRANSLATE_TOOL,
@@ -186,7 +187,7 @@ Deno.serve(async (req) => {
       const b = batches[next++];
       if (Date.now() - started > budgetMs) { skippedForTime += b.entries.length; continue; }
       try {
-        const reply = await askClaude(translationPrompt(b.lang, b.entries, venueName));
+        const reply = await askClaude(translationPrompt(b.lang, b.entries, venueName), aiFetch(opsAdmin, { feature: 'menu_translate', locationId }));
         if (reply === TOO_LONG) {
           // The reply was cut at max_tokens: try the two halves (a single entry is a problem).
           const halves = splitBatch(b);
@@ -237,8 +238,9 @@ const TOO_LONG = Symbol('too long');
  * No sampling parameters: claude-sonnet-5 rejects them. A reply cut at max_tokens resolves
  * TOO_LONG so the caller can split the batch.
  */
-async function askClaude(prompt: string): Promise<unknown> {
-  const res = await fetch('https://api.anthropic.com/v1/messages', {
+// 5.12.222: f is the metered fetch (_shared/aiMeter.ts): each call is booked against the AI allowance.
+async function askClaude(prompt: string, f: typeof fetch = fetch): Promise<unknown> {
+  const res = await f('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     signal: AbortSignal.timeout(CLAUDE_TIMEOUT_MS),
     headers: {
