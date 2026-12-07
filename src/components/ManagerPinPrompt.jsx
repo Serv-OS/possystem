@@ -6,7 +6,8 @@
  * Shown only on the database's answer, so a company with no limit never sees it.
  *
  * Props: words (the database's words, e.g. 'Over £25 needs a manager PIN.'), onPin(pin), onCancel,
- * busy (a send is in flight), error (the last refusal in words, shown under the box).
+ * busy (a send is in flight), error (the last refusal in words, shown under the box),
+ * confirmWord (5.12.227: the button's word, 'Approve' unless the caller says, e.g. the Device doctor's 'No').
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -17,7 +18,7 @@ const input = { width: '100%', boxSizing: 'border-box', background: 'var(--bg2)'
 const btn = (primary) => ({ flex: 1, padding: '11px 14px', borderRadius: 9, fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
   background: primary ? 'var(--acc)' : 'var(--bg2)', color: primary ? '#fff' : 'var(--t1)', border: primary ? 0 : '1px solid var(--bdr)' });
 
-export default function ManagerPinPrompt({ words = '', onPin, onCancel, busy = false, error = null }) {
+export default function ManagerPinPrompt({ words = '', onPin, onCancel, busy = false, error = null, confirmWord = 'Approve' }) {
   const [pin, setPin] = useState('');
   const box = useRef(null);
   useEffect(() => { box.current?.focus(); }, []);
@@ -38,7 +39,7 @@ export default function ManagerPinPrompt({ words = '', onPin, onCancel, busy = f
         {error && <div style={{ fontSize: 12.5, color: 'var(--red, #ef4444)', marginTop: 8 }}>{error}</div>}
         <div style={{ display: 'flex', gap: 10, marginTop: 16 }}>
           <button type="button" onClick={() => onCancel?.()} style={btn(false)}>Cancel</button>
-          <button type="button" onClick={send} disabled={busy || !pin.trim()} style={{ ...btn(true), opacity: busy || !pin.trim() ? 0.6 : 1 }}>{busy ? 'Checking...' : 'Approve'}</button>
+          <button type="button" onClick={send} disabled={busy || !pin.trim()} style={{ ...btn(true), opacity: busy || !pin.trim() ? 0.6 : 1 }}>{busy ? 'Checking...' : confirmWord}</button>
         </div>
       </div>
     </div>

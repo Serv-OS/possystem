@@ -115,3 +115,37 @@ export function devicesLine(d) {
   if (!n('printers')) return { tone: 'ok', text: 'No printers set up' };
   return { tone: 'ok', text: `${n('printers_ok') || n('printers')} printer${(n('printers_ok') || n('printers')) === 1 ? '' : 's'} OK` };
 }
+
+// ── 5.12.227: the Device doctor's level (Back Office, AI Assistant, Action items) ──────────────
+
+/** The levels an owner or admin may choose, in the order the switch shows them. */
+export const DOCTOR_LEVELS = Object.freeze([
+  { level: 'heal', label: 'Fix by itself', words: 'Fixes a printer that moved address by itself, when it is sure. Reprints and keeping the address fixed still wait for a Yes.' },
+  { level: 'suggest', label: 'Suggest only', words: 'Nothing changes until a manager says Yes.' },
+  { level: 'off', label: 'Off', words: 'The Device doctor does not check your venues.' },
+]);
+
+/** The company's level for the Device doctor, and whether this login may change it. */
+export async function getAgentSettings(invoke) {
+  if (typeof invoke !== 'function') return { ok: false, error: AI_ACTIONS_UNREACHABLE };
+  try {
+    const { data, error } = await withTimeout(invoke('ai-actions', { body: { action: 'agent_settings' } }), AI_ACTIONS_LIST_TIMEOUT_MS, 'Agent settings');
+    if (error || !data || data.error) return { ok: false, error: await errorWords(error, data, 'The setting could not be read.') };
+    return { ok: true, level: data.device_doctor?.level || null, mayChange: data.may_change === true, needsUpdate: data.needs_update === true };
+  } catch (e) {
+    return { ok: false, error: e instanceof TimeoutError ? AI_ACTIONS_UNREACHABLE : (e?.message || AI_ACTIONS_UNREACHABLE) };
+  }
+}
+
+/** Set the Device doctor's level (owners and admins; the server checks). */
+export async function setDoctorLevel(invoke, level) {
+  if (typeof invoke !== 'function') return { ok: false, error: AI_ACTIONS_UNREACHABLE };
+  if (!DOCTOR_LEVELS.some((l) => l.level === level)) return { ok: false, error: 'Choose Fix by itself, Suggest only or Off.' };
+  try {
+    const { data, error } = await invoke('ai-actions', { body: { action: 'set_agent', agent: 'device_doctor', autonomy: level } });
+    if (error || !data || data.error) return { ok: false, error: await errorWords(error, data, 'The setting could not be saved.') };
+    return { ok: true, level: data.device_doctor?.level || level };
+  } catch (e) {
+    return { ok: false, error: e?.message || AI_ACTIONS_UNREACHABLE };
+  }
+}
