@@ -32,6 +32,8 @@ import { aiCallerTools } from '../_shared/aiCaller.ts';
 import {
   parseDecision, mayDecide, stillOpen, flipTo, isWriteKind, approveBody, outcomeOf, resultWords, briefForLevel, EXPIRED_WORDS,
 } from '../_shared/aiActions.js';
+import { isDoctorKind, doctorPayload, topicOf } from '../_shared/deviceDoctor.js';
+import { runDoctorAction } from '../_shared/deviceDoctorExec.ts';
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
@@ -54,7 +56,7 @@ function shape(item: any, caller: any, names: Record<string, string>) {
   const p = item.payload || {};
   return {
     id: item.id, location_id: item.location_id, venue: names[item.location_id] || '', agent: item.agent,
-    kind: item.kind, is_write: isWriteKind(item.kind), title: item.title, why: item.why || '',
+    kind: item.kind, is_write: isWriteKind(item.kind), topic: topicOf(item), title: item.title, why: item.why || '',
     lines: Array.isArray(p.display) ? p.display.slice(0, 30) : [],
     decision: item.kind === 'timeoff.decide' ? (p.decision || null) : null,
     status: item.status, created_at: item.created_at, expires_at: item.expires_at,
@@ -111,13 +113,15 @@ Deno.serve(async (req) => {
       try { await expireOld(venueIds); } catch { /* the read below still answers */ }
       const history = body?.history === true;
       const since = new Date(Date.now() - 2 * 86400000).toISOString();
-      const [pend, done, briefs] = await Promise.all([
+      const [pend, done, briefs, devs] = await Promise.all([
         ops.from('ai_actions').select(ITEM_COLS).in('location_id', venueIds).eq('status', 'pending').order('created_at').order('id').limit(100),
         history
           ? ops.from('ai_actions').select(ITEM_COLS).in('location_id', venueIds).neq('status', 'pending').order('created_at', { ascending: false }).order('id').limit(200)
           : ops.from('ai_actions').select(ITEM_COLS).in('location_id', venueIds).neq('status', 'pending').gte('created_at', since).order('created_at', { ascending: false }).order('id').limit(50),
         ops.from('ai_briefs').select('id, location_id, brief_day, report_day, body, created_at').in('location_id', venueIds).eq('status', 'ok')
           .gte('created_at', since).order('brief_day', { ascending: false }).limit(200),
+        // 5.12.226: the Device doctor's last look per venue (a missing table before 20270110a is no error).
+        ops.from('device_doctor_state').select('location_id, last_run_at, summary').in('location_id', venueIds).limit(200),
       ]);
       const err = pend.error || done.error || briefs.error;
       if (err && isMissingTable(err)) return json({ ok: true, items: [], briefs: [], may_approve: caller.mayApprove, needs_update: true });
@@ -132,6 +136,10 @@ Deno.serve(async (req) => {
       return json({
         ok: true, may_approve: caller.mayApprove,
         items: [...(pend.data ?? []), ...(done.data ?? [])].map((i) => shape(i, caller, names)),
+        devices: devs.error ? [] : (devs.data ?? []).map((d: any) => ({
+          location_id: d.location_id, last_run_at: d.last_run_at,
+          summary: { printers: d.summary?.printers, printers_ok: d.summary?.printers_ok, printers_down: d.summary?.printers_down, stuck_tickets: d.summary?.stuck_tickets, network_down: d.summary?.network_down, weak_wifi: d.summary?.weak_wifi, old_app: d.summary?.old_app },
+        })),
         briefs: caller.level === 'none' ? [] : Object.values(latest).map((b: any) => ({
           id: b.id, location_id: b.location_id, venue: names[b.location_id] || '', brief_day: b.brief_day, report_day: b.report_day,
           created_at: b.created_at, ...briefForLevel(b.body || {}, level),
@@ -165,13 +173,16 @@ Deno.serve(async (req) => {
       const who = { decided_by_id: caller.actorId, decided_by_name: caller.actorName, decided_by_kind: caller.kind === 'device' ? 'staff_pin' : 'office', decided_at: nowIso };
 
       // A Yes on a write: is it still waiting, and is what would run well formed? If not, it is
-      // closed here and nothing runs.
+      // closed here and nothing runs. 5.12.226: a Device doctor write runs in deviceDoctorExec.ts
+      // (it checks its own state again at the moment of the Yes), never through manager-approve.
       const runs = decision === 'yes' && isWriteKind(item.kind);
-      const mb = runs ? approveBody(item) : null;
+      const doctor = runs && isDoctorKind(item.kind);
+      const mb = runs && !doctor ? approveBody(item) : null;
       if (runs) {
-        const stale = mb ? await stillWaiting(item) : 'ServOS could not read what this would do. Nothing was done.';
+        const readable = doctor ? !!doctorPayload(item.kind, item.payload) : !!mb;
+        const stale = !readable ? 'ServOS could not read what this would do. Nothing was done.' : doctor ? null : await stillWaiting(item);
         if (stale) {
-          const { data: closed } = await ops.from('ai_actions').update({ ...who, status: mb ? 'expired' : 'failed', finished_at: nowIso, result: { ok: false, error: stale } })
+          const { data: closed } = await ops.from('ai_actions').update({ ...who, status: readable ? 'expired' : 'failed', finished_at: nowIso, result: { ok: false, error: stale } })
             .eq('id', id).eq('status', 'pending').select(ITEM_COLS).maybeSingle();
           if (!closed) return json({ error: 'Someone has already answered this one.' }, 409);
           return json({ ok: true, item: shape(closed, caller, names) });
@@ -186,9 +197,18 @@ Deno.serve(async (req) => {
       if (!flipped) return json({ error: 'Someone has already answered this one.' }, 409);
       if (!runs) return json({ ok: true, item: shape(flipped, caller, names) });
 
-      // Run it through manager-approve as THIS person: their own sign in, their own PIN.
       let outcome: { status: string; result: any };
-      try {
+      if (doctor) {
+        // The Device doctor's fix, as THIS person (decided_by on the item is the audit), after the
+        // same fence: mayDecide above (a manager or owner only) and the flip.
+        try {
+          outcome = await runDoctorAction(ops, flipped, { timeZone: venues[item.location_id]?.clock?.timeZone });
+        } catch (e) {
+          console.error('[ai-actions] device doctor', (e as Error)?.message);
+          outcome = { status: 'failed', result: { ok: false, unknown: true, error: 'ServOS could not finish this just now. Check the printer in Back Office, Printers before trying again.' } };
+        }
+      } else try {
+        // Run it through manager-approve as THIS person: their own sign in, their own PIN.
         const res = await fetch(`${SUPABASE_URL}/functions/v1/manager-approve`, {
           method: 'POST',
           signal: AbortSignal.timeout(APPROVE_TIMEOUT_MS),

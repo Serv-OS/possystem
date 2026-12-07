@@ -31,6 +31,7 @@ import {
   stripForLevel, toolsFor, pickVenues, buildSystemPrompt, cleanMessages, runAgent, moneyText,
   DETAIL_CHECK_COLS, MAX_DETAIL_DAYS, MAX_DETAIL_ROWS, TOO_MANY_WORDS, ASSISTANT_MODEL, ASSISTANT_MAX_TOKENS,
 } from '../_shared/aiAssistantCore.js';
+import { deviceHealth, STUCK_WINDOW_MS } from '../_shared/deviceDoctor.js';
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
@@ -98,6 +99,25 @@ async function checksFor(venue: Venue, range: { fromIso: string; endIso: string 
     if (!data || data.length < 1000) break;
   }
   return { rows };
+}
+
+// 5.12.226: printers, screens and the network at one venue (already fenced by pickVenues). Read only.
+async function deviceHealthFor(id: string, timeZone: string) {
+  const nowMs = Date.now();
+  const [pr, hl, jb, hb, st, pd] = await Promise.all([
+    ops.from('printers').select('id, name, connection, ip, port').eq('location_id', id).order('id').limit(100),
+    ops.from('printer_health').select('printer_id, status, last_success_at, last_error_at, last_error').eq('location_id', id).limit(100),
+    ops.from('print_jobs').select('id, printer_id, job_type, status, attempts, max_attempts, created_at, printed_at, dismissed_at, error_message, error')
+      .eq('location_id', id).in('status', ['failed_permanent', 'failed']).gte('created_at', new Date(nowMs - STUCK_WINDOW_MS).toISOString()).is('dismissed_at', null).limit(500),
+    ops.from('device_heartbeats').select('device_id, device_name, role, last_seen, version').eq('location_id', id).gte('last_seen', new Date(nowMs - 86400000).toISOString()).limit(100),
+    ops.from('device_doctor_state').select('network_checked_at, unifi_error, summary').eq('location_id', id).maybeSingle(),
+    ops.from('ai_actions').select('title').eq('location_id', id).eq('agent', 'device_doctor').eq('status', 'pending').limit(10),
+  ]);
+  if (pr.error) throw new Error(pr.error.message);
+  return deviceHealth({
+    printers: pr.data ?? [], health: hl.data ?? [], jobs: jb.data ?? [], heartbeats: hb.data ?? [],
+    state: st.error ? null : st.data ?? null, pending: pd.error ? [] : pd.data ?? [], nowMs, timeZone,
+  });
 }
 
 // ── the tools ────────────────────────────────────────────────────────────────────────────────
@@ -194,6 +214,19 @@ function toolRunner(caller: Caller, venues: Record<string, Venue>, focusId: stri
           } catch (e) {
             console.error('[ai-assistant] venue now', id, (e as Error)?.message);
             return { error: 'The live view could not be read just now. Try again in a moment.' };
+          }
+        }
+
+        case 'get_device_health': {
+          const pick = pickVenues(input?.venue, caller.allowed, { allowAll: false, defaultId: focusId, names });
+          if (!pick.ok) return { error: pick.error };
+          const id = pick.ids[0];
+          read.add(id);
+          try {
+            return { venue: venues[id].name, ...await deviceHealthFor(id, venues[id].clock.timeZone) };
+          } catch (e) {
+            console.error('[ai-assistant] device health', id, (e as Error)?.message);
+            return { error: 'The printers and devices could not be read just now. Try again in a moment.' };
           }
         }
 

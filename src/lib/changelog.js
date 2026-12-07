@@ -1,5 +1,20 @@
 export const CHANGELOG = [
   {
+    v: '5.12.226',
+    date: '7 Dec 2026',
+    items: [
+      'Device doctor: ServOS now keeps an eye on your printers, POS screens and network every 10 minutes, and suggests the fix as an action item. Like every AI agent it only suggests: nothing changes until a manager or owner taps Yes.',
+      'Printer moved address: when a printer stops answering and UniFi sees it at a new address (found by its fixed hardware address), you get "Kitchen printer moved from 10.0.0.104 to 10.0.0.112". Yes points the POS at the new address straight away, and then offers to reprint the tickets that got stuck and to ask UniFi to keep the printer at that address so it cannot move again.',
+      'Stuck tickets: once a printer is printing again, ServOS offers to reprint the tickets that gave up while it was away (from the last 4 hours, listed with their table and time). Cash drawer kicks and tickets already on paper are never reprinted.',
+      'If UniFi cannot see the printer at all, you get a note to check its power and cable. Venues without UniFi connected get the same printer notes, without the address fix.',
+      'Network health, for venues with UniFi: an access point, switch or gateway that has gone offline, and a POS on weak WiFi. A POS or kitchen screen still on an old version of ServOS half an hour after an update gets a note saying how to reload it.',
+      'A suggestion that sorts itself out (the printer prints again, the access point comes back) closes by itself. One you say No to is not raised again for 6 hours.',
+      'Ask AI can now answer "is the kitchen printer OK?" and "why is nothing printing?". The Manager app Home shows a Devices line with the last check.',
+      'Yes follows the same rules as other action items: a manager or owner PIN in the Manager app, or an owner, admin or manager login. Supervisors and staff see the items but cannot answer them. The Device doctor makes no AI model calls, so it uses none of your AI allowance. It can be switched off per company.',
+      'Database update needed: 20270110a_OPS_device_doctor.sql (two private tables, the new action kinds and the 10 minute schedule). Nothing changes until it is run.',
+    ],
+  },
+  {
     v: '5.12.225',
     date: '7 Dec 2026',
     items: [
