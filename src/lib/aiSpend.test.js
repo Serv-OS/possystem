@@ -197,6 +197,8 @@ describe('wiring: nothing reaches Anthropic around the meter', () => {
     assert.match(read('../../api/website-designer.js'), /fetchImpl: aiFetchImpl/);
     assert.match(read('../../supabase/functions/menu-translate/index.ts'), /aiFetch\(opsAdmin, \{ feature: 'menu_translate'/);
     assert.match(read('../../supabase/functions/team-chat/index.ts'), /aiFetch\(admin, \{ feature: 'team_chat'/);
+    // 5.12.224: the phone apps' assistant runs on the server.
+    assert.match(read('../../supabase/functions/ai-assistant/index.ts'), /aiFetch\(ops, \{ feature: 'assistant'/);
   });
   it('review drafts and voice orders now need a sign in (they were open to anyone)', () => {
     assert.match(read('../../api/review-draft.js'), /await requireUser\(req/);
