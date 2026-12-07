@@ -31,6 +31,7 @@ import ManagerTeam from './manager/ManagerTeam';
 import ManagerOps from './manager/ManagerOps';
 import ManagerKitchen from './manager/ManagerKitchen';
 import ManagerChat from './manager/ManagerChat';
+import AskAi from './shared/AskAi';
 import { LayoutContext, useLayout, useViewportLayout } from './manager/useLayout';
 
 const mono = { fontFamily: 'var(--font-mono)' };
@@ -50,6 +51,7 @@ function ManagerApp() {
   const [snap, setSnap] = useState(null);     // one shared snapshot for every tab
   const [snapErr, setSnapErr] = useState('');
   const [chatFull, setChatFull] = useState(false);   // 5.11.102: a chat is open, the tab bar steps aside for its composer
+  const [askAi, setAskAi] = useState(false);          // 5.12.224: Ask AI is open, full screen inside the shell
 
   // ServOS glass skin for the whole surface; dark default, per-device light toggle.
   useEffect(() => {
@@ -144,14 +146,18 @@ function ManagerApp() {
   // 5.11.102 review fix A8: dates the venue's way (en-US for a US venue), from its currency.
   const ctx = { loc, venueName, operator, flags, setTab, snap, snapErr, refreshSnap, dark, setChatFull, locale: regionPack(snap?.money?.currency || 'GBP').locale,
     opsJump,
+    // 5.12.224: Ask AI, only for people who can see Reports (the server refuses anyone else too).
+    openAskAi: flags.reports_view ? () => setAskAi(true) : null,
     goOps: (view) => { setOpsJump({ view, k: Date.now() }); setTab('ops'); },
     toggleTheme: () => { const n = !dark; setDark(n); localStorage.setItem('mgr-theme', n ? 'dark' : 'light'); } };
 
+  const askOpen = askAi && !!flags.reports_view;
   return (
-    <Shell ctx={ctx} tabs={visibleTabs} active={activeTab} onTab={setTab} hideNav={activeTab === 'chat' && chatFull}
-      onLogout={() => { setOperator(null); setTab('home'); setStage('pin'); }}>
+    <Shell ctx={ctx} tabs={visibleTabs} active={activeTab} onTab={(k) => { setAskAi(false); setTab(k); }} hideNav={askOpen || (activeTab === 'chat' && chatFull)}
+      onLogout={() => { setAskAi(false); setOperator(null); setTab('home'); setStage('pin'); }}>
       <CardErrorBoundary>
-        {activeTab === 'home' ? <ManagerHome ctx={ctx} />
+        {askOpen ? <AskAi opsLocationId={loc} pin={operator?.pin} sub={venueName} onClose={() => setAskAi(false)} />
+          : activeTab === 'home' ? <ManagerHome ctx={ctx} />
           : activeTab === 'reports' ? <ManagerReports ctx={ctx} />
           : activeTab === 'team' ? <ManagerTeam ctx={ctx} />
           : activeTab === 'ops' ? <ManagerOps ctx={ctx} />
@@ -331,7 +337,9 @@ function PinScreen({ loc, venueName, onOk }) {
   const submit = async (p) => {
     const { data, error } = await opsPinLogin(loc, p);
     if (error || !data?.ok) { setErr('PIN not recognised'); setPin(''); return; }
-    onOk({ id: data.id, name: data.name, role: data.role, permissions: data.permissions || [] });
+    // 5.12.224: the PIN is kept in memory for this sign in only (never stored), so Ask AI can send it:
+    // the server reads who is asking from the PIN itself, never from a staff id the phone sends.
+    onOk({ id: data.id, name: data.name, role: data.role, permissions: data.permissions || [], pin: p });
   };
   const tap = (d) => { setErr(''); const next = (pin + d).slice(0, 6); setPin(next); if (next.length === 4) submit(next); };
   return (

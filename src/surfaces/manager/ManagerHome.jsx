@@ -12,7 +12,7 @@ import { belowPar, stockNeedNow } from '../../lib/manager/kitchen';
 import { money } from '../../lib/currency';
 import { localeDateString, localeTimeString, clockParts } from '../../../supabase/functions/_shared/venueDates.js';
 import { taxText } from '../../lib/taxWords';   // 5.12.57: the snapshot venue's own tax words
-import { syne, mono } from './ui';
+import { syne, mono, NavCard } from './ui';
 import { useLayout } from './useLayout';
 import { cols } from './layout';
 import { Icon } from '../../components/ServOSIcons';
@@ -155,6 +155,13 @@ export default function ManagerHome({ ctx }) {
             onClick={() => setTab('kitchen')} />
         )}
       </div>
+
+      {/* 5.12.224: Ask AI (Reports access only): sales for any day, week, month or year, and what is happening now */}
+      {flags.reports_view && ctx.openAskAi && (
+        <div style={{ marginTop: 12, ...(split ? L.s.span : null) }}>
+          <NavCard icon="sparkle" title="Ask AI" sub="Sales for any day, week or year, and what is happening now" onClick={ctx.openAskAi} />
+        </div>
+      )}
     </div>
   );
 }
