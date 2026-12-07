@@ -1,5 +1,16 @@
 export const CHANGELOG = [
   {
+    v: '5.12.223',
+    date: '7 Dec 2026',
+    items: [
+      'AI assistant: past dates. Every sales question now works for any day or period, not just today: "sales yesterday", "best sellers last week", "who sold the most last month", "busiest hour on Saturday", "how many lattes in November".',
+      'New in Back Office: sales, labour and profit for any period, up to years, from the Daily trading report\'s own figures (net sales after discounts and refunds, before VAT, tips and service). Ask "how did this year do", "are we up on last year", "labour % last week": it gives the total, the average, best and worst day, a day or month breakdown, and the change against the period before or the same period last year.',
+      'Days are the venue\'s business days on its own clock, the same days the reports use, so the assistant\'s figures match Sales summary and Daily trading. The assistant always says which days a figure covers.',
+      'Item, hour, payment and server detail covers up to about a month at a time. For longer, the assistant gives the totals and says so, rather than a part figure.',
+      'Labour and profit stay in Back Office: the POS shift assistant reads past sales but not labour or profit.',
+    ],
+  },
+  {
     v: '5.12.222',
     date: '7 Dec 2026',
     items: [

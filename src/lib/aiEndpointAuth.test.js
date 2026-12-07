@@ -161,7 +161,7 @@ test('both AI routes check first, before the key is read or anything is spent (s
 
 test('every caller sends the token and the venue through aiRequestInit (source)', () => {
   const callers = [
-    ['src/components/AIChat.jsx', "fetch(API_ENDPOINT, await aiRequestInit({ messages: buildApiMessages(msgs), mode }))"],
+    ['src/components/AIChat.jsx', "fetch(API_ENDPOINT, await aiRequestInit({ messages: buildApiMessages(msgs), mode, venue_today, currency: getActiveCurrencyCode() }))"],
     ['src/staff/wfData.js', "fetch('/api/ai', await aiRequestInit({ messages, mode }))"],
     ['src/backoffice/components/MenuImportModal.jsx', "fetch('/api/ai/menu-import', await aiRequestInit({ filename: file.name, mimeType: file.type, base64 }))"],
   ];

@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { executeTool, executeConfirmedAction, WRITE_TOOLS } from '../lib/aiTools';
+import { executeTool, executeConfirmedAction, WRITE_TOOLS, venueTodayForAi } from '../lib/aiTools';
+import { getActiveCurrencyCode } from '../lib/currency';
 import { useStore } from '../store';
 import { aiRequestInit } from '../lib/aiRequest';
 import { Icon } from './ServOSIcons';
@@ -9,6 +10,7 @@ const API_ENDPOINT = '/api/ai';
 function ToolCallBadge({ name }) {
   const labels = {
     get_sales_summary:    ['chart', 'Looking up sales…'],
+    get_sales_for_period: ['chart', 'Reading the trading report…'],
     search_sops:          ['note', 'Reading the SOPs…'],
     get_shift_summary:    ['chart', 'Pulling shift overview…'],
     get_top_items:        ['trophy', 'Checking top sellers…'],
@@ -134,7 +136,9 @@ export default function AIChat({ mode = 'foh', initialContext = '', placeholder 
 
   const sendToAPI = useCallback(async (msgs) => {
     // v5.11.104: the route checks who is asking; send this session's token and the venue.
-    const res = await fetch(API_ENDPOINT, await aiRequestInit({ messages: buildApiMessages(msgs), mode }));
+    // 5.12.223: the venue's business day and currency, so "last Friday" reads the right days.
+    const venue_today = await venueTodayForAi();
+    const res = await fetch(API_ENDPOINT, await aiRequestInit({ messages: buildApiMessages(msgs), mode, venue_today, currency: getActiveCurrencyCode() }));
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       throw new Error(err.error || 'API error');

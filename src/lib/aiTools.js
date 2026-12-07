@@ -12,6 +12,9 @@ import { venueDayStart, venueHour, hourLabel } from './aiClock.js';
 import { fetchSops } from './ops/documents';
 import { searchSops, SOP_WORDS } from './ops/sopRules';
 import { comboPosOnly, comboNotHereWords } from './combo.js';
+import { resolvePeriod, comparePeriod, chunkDays, sumTrading, periodBreakdown, pctChange, asksForPeriod, normCheck } from './aiPeriod.js';
+import { getLocationConfig } from './locationTime';
+import { fetchClosedChecksRange } from './db';
 
 // 5.12.57 (batch 8): the assistant reads times on the VENUE's clock and in its words ('2:05 PM' at a
 // US venue), never the till's own clock; with no zone yet it says it does not know rather than guess.
@@ -23,6 +26,56 @@ const venueWhenOf = (t) => { const o = onVenue({ hour: '2-digit', minute: '2-dig
 const dayStart = () => venueDayStart(zoneOr());
 const hourOf = (ts) => venueHour(ts, zoneOr());
 const hourText = (h) => hourLabel(h, getActiveCurrencyCode());
+
+// 5.12.223 (AI Wave 1, Peter 7 Dec 2026: "you told me to ask yesterday and it cant do that"):
+// every sales tool takes a period ("yesterday", "last_month", "this_year") or dates. No period is
+// today, read exactly as before. A period is read over the VENUE's business days (lib/aiPeriod.js)
+// with the paged loader the reports use (db.js fetchClosedChecksRange), so a busy week is never cut
+// at 1,000 checks; too many checks for one read says so instead of answering with part of them.
+const venueConfig = async () => { try { return (await getLocationConfig()) || {}; } catch { return {}; } };
+
+async function checksFor(toolInput, locationId, storeState, cols) {
+  if (!asksForPeriod(toolInput)) {
+    const sod = dayStart();
+    let rows = [];
+    if (locationId && supabase) {
+      const { data } = await supabase.from('closed_checks')
+        .select(cols).eq('location_id', locationId)
+        .gte('closed_at', sod.toISOString()).order('closed_at', { ascending: false });
+      rows = data || [];
+    } else {
+      rows = (storeState.closedChecks || []).filter(c => c.closedAt && new Date(c.closedAt) >= sod);
+    }
+    return { checks: rows.map(normCheck), label: 'today', range: null };
+  }
+  const range = resolvePeriod(toolInput, await venueConfig());
+  if (!range.ok) return { error: range.error };
+  if (!locationId) return { error: 'No venue is selected, so past sales cannot be read.' };
+  const r = await fetchClosedChecksRange(locationId, range.from, range.to);
+  if (r?.tooMany) return { error: `There are too many sales in ${range.label} to read one by one. Ask for a month or less, or use get_sales_for_period for the totals of a longer period.` };
+  if (r?.error || !r?.data) return { error: `Sales for ${range.label} could not be read just now. Try again in a moment.` };
+  return { checks: r.data.map(normCheck), label: range.label, range };
+}
+
+/** The venue's business day today ('YYYY-MM-DD'), for the assistant's prompt; null when unknown. */
+export async function venueTodayForAi() {
+  try { const r = resolvePeriod({ period: 'today' }, await venueConfig()); return r.ok ? r.today : null; } catch { return null; }
+}
+
+const periodOf = (got) => (got.range ? { period: got.label, from: got.range.fromDay, to: got.range.toDay } : { period: 'today' });
+
+// The P&L figures for a range (trading-report, the Daily trading report's own numbers), read in
+// pieces of 120 days, the most one call answers.
+async function tradingFor(range, locationId) {
+  // The pieces go out together (a year is 3); any piece failing fails the answer, never a part total.
+  const answers = await Promise.all(chunkDays(range.fromDay, range.toDay, 120).map(([from, to]) =>
+    supabase.functions.invoke('trading-report', { body: { action: 'get', ops_location_id: locationId, from, to } })
+      .catch((error) => ({ error }))));
+  const bad = answers.find((a) => a?.error || !a?.data?.ok);
+  if (bad) return { error: bad?.data?.error || 'The sales report could not be read just now. Try again in a moment.' };
+  const parts = answers.map((a) => a.data);
+  return { totals: sumTrading(parts), demo: parts.some((p) => p.demo_left_out) };
+}
 
 // Tools that require user confirmation before executing
 export const WRITE_TOOLS = new Set(['add_menu_item', 'update_item_price', 'eighty_six_item', 'add_to_order', 'remove_from_order', 'apply_order_discount']);
@@ -38,21 +91,11 @@ export async function executeTool(toolName, toolInput, storeState = {}) {
   switch (toolName) {
 
     case 'get_sales_summary': {
-      // Always fetch live from Supabase so data is consistent across all devices
-      const sod = dayStart();
-      let checks = [];
-      if (locationId && supabase) {
-        const { data } = await supabase.from('closed_checks')
-          .select('*').eq('location_id', locationId)
-          .gte('closed_at', sod.toISOString()).order('closed_at', { ascending: false });
-        checks = data || [];
-      } else {
-        const { closedChecks = [] } = storeState;
-        checks = closedChecks.filter(c => c.closedAt && new Date(c.closedAt) >= sod);
-      }
-      // Normalise field names (DB uses snake_case, store uses camelCase)
-      const norm = checks.map(c => ({ total: c.total, covers: c.covers || c.covers || 1, tip: c.tip || 0, method: c.payment_method || c.method, items: c.items || [], closedAt: c.closed_at || c.closedAt }));
-      const revenue = norm.reduce((s, c) => s + (c.total || 0), 0);
+      // Money taken (check totals, with tips and service), for today or any period.
+      const got = await checksFor(toolInput, locationId, storeState, '*');
+      if (got.error) return { result: { error: got.error } };
+      const norm = got.checks;
+      const revenue = norm.reduce((s, c) => s + c.total, 0);
       const covers  = norm.reduce((s, c) => s + c.covers, 0);
       const tips    = norm.reduce((s, c) => s + c.tip, 0);
       const card    = norm.filter(c => c.method === 'card').reduce((s, c) => s + c.total, 0);
@@ -60,7 +103,7 @@ export async function executeTool(toolName, toolInput, storeState = {}) {
       const avg     = norm.length ? revenue / norm.length : 0;
       return {
         result: {
-          period: 'today',
+          ...periodOf(got),
           checks: norm.length,
           revenue: `${money(revenue)}`,
           covers,
@@ -72,21 +115,53 @@ export async function executeTool(toolName, toolInput, storeState = {}) {
       };
     }
 
+    case 'get_sales_for_period': {
+      // 5.12.223: the P&L view of any period, the Daily trading report's own figures: net sales
+      // (after discounts and refunds, before VAT, tips and service), labour, profit, best and worst
+      // day, and optionally the same against the period before or the same period last year.
+      const config = await venueConfig();
+      const range = resolvePeriod(toolInput, config);
+      if (!range.ok) return { result: { error: range.error } };
+      if (!locationId || !supabase) return { result: { error: 'No venue is selected, so the sales report cannot be read.' } };
+      const now = await tradingFor(range, locationId);
+      if (now.error) return { result: { error: now.error } };
+      const t = now.totals;
+      const out = {
+        period: range.label, from: range.fromDay, to: range.toDay, days: range.days,
+        net_sales: money(t.net_sales), gross_sales: money(t.gross_sales), vat: money(t.vat),
+        refunds: money(t.refunds), refund_count: t.refund_count,
+        labour_cost: money(t.labour), labour_pct_of_sales: t.labour_pct,
+        gross_profit: money(t.gross_profit), operating_profit: money(t.operating_profit), waste: money(t.waste),
+        trading_days: t.trading_days, average_day: money(t.average_day),
+        best_day: t.best_day ? { date: t.best_day.date, net_sales: money(t.best_day.net_sales) } : null,
+        worst_day: t.worst_day ? { date: t.worst_day.date, net_sales: money(t.worst_day.net_sales) } : null,
+        breakdown: (() => { const b = periodBreakdown(t.rows); return { by: b.by, rows: b.rows.map((r) => ({ ...r, net_sales: money(r.net_sales), labour: money(r.labour) })) }; })(),
+        note: 'Net sales are after discounts and refunds, before VAT, tips and service: the Daily trading report figure. Profit uses the venue cost settings in Daily trading.',
+        ...(now.demo ? { demo_left_out: true } : {}),
+      };
+      if (toolInput.compare === 'previous_period' || toolInput.compare === 'same_period_last_year') {
+        const cr = comparePeriod(range, toolInput.compare, config);
+        const before = cr ? await tradingFor(cr, locationId) : { error: 'no dates' };
+        if (before.error) out.compare = { error: 'The comparison period could not be read.' };
+        else {
+          const b = before.totals;
+          out.compare = {
+            period: cr.label, net_sales: money(b.net_sales), labour_cost: money(b.labour), labour_pct_of_sales: b.labour_pct,
+            trading_days: b.trading_days,
+            net_sales_change_pct: pctChange(t.net_sales, b.net_sales),
+            labour_change_pct: pctChange(t.labour, b.labour),
+          };
+        }
+      }
+      return { result: out };
+    }
+
     case 'get_top_items': {
       const limit = Math.min(toolInput.limit || 5, 10);
-      const sod = dayStart();
-      let checks = [];
-      if (locationId && supabase) {
-        const { data } = await supabase.from('closed_checks')
-          .select('items').eq('location_id', locationId)
-          .gte('closed_at', sod.toISOString());
-        checks = data || [];
-      } else {
-        const { closedChecks = [] } = storeState;
-        checks = closedChecks.filter(c => c.closedAt && new Date(c.closedAt) >= sod);
-      }
+      const got = await checksFor(toolInput, locationId, storeState, 'items');
+      if (got.error) return { result: { error: got.error } };
       const itemMap = {};
-      checks.forEach(c => (c.items || []).forEach(i => {
+      got.checks.forEach(c => (c.items || []).forEach(i => {
         itemMap[i.name] = (itemMap[i.name] || { qty: 0, revenue: 0 });
         itemMap[i.name].qty     += (i.qty || 1);
         itemMap[i.name].revenue += (i.price || 0) * (i.qty || 1);
@@ -95,7 +170,7 @@ export async function executeTool(toolName, toolInput, storeState = {}) {
         .sort((a, b) => b[1].qty - a[1].qty)
         .slice(0, limit)
         .map(([name, data]) => ({ name, qty: data.qty, revenue: `${money(data.revenue)}` }));
-      return { result: { period: 'today', items: top } };
+      return { result: { ...periodOf(got), items: top } };
     }
 
     // "What is broken right now, and what do I do about it?"
@@ -301,19 +376,11 @@ export async function executeTool(toolName, toolInput, storeState = {}) {
     }
 
     case 'search_item_sales': {
-      const sod = dayStart();
       const query = (toolInput.query || '').toLowerCase();
-      let checks = [];
-      if (locationId && supabase) {
-        const { data } = await supabase.from('closed_checks')
-          .select('items').eq('location_id', locationId)
-          .gte('closed_at', sod.toISOString());
-        checks = data || [];
-      } else {
-        checks = (storeState.closedChecks || []).filter(c => c.closedAt && new Date(c.closedAt) >= sod);
-      }
+      const got = await checksFor(toolInput, locationId, storeState, 'items');
+      if (got.error) return { result: { error: got.error } };
       const matches = {};
-      checks.forEach(c => (c.items || []).forEach(i => {
+      got.checks.forEach(c => (c.items || []).forEach(i => {
         if ((i.name || '').toLowerCase().includes(query)) {
           const key = i.name;
           matches[key] = matches[key] || { qty: 0, revenue: 0 };
@@ -321,62 +388,43 @@ export async function executeTool(toolName, toolInput, storeState = {}) {
           matches[key].revenue += (i.price || 0) * (i.qty || 1);
         }
       }));
-      const results = Object.entries(matches)
-        .sort((a, b) => b[1].qty - a[1].qty)
-        .map(([name, d]) => ({ name, qty_sold: d.qty, revenue: `${money(d.revenue)}` }));
-      const totalQty = results.reduce((s, r) => s + r.qty_sold, 0);
-      const totalRev = results.reduce((s, r) => s + parseFloat(r.revenue.slice(1)), 0);
-      if (!results.length) return { result: { found: false, query, message: `No sales found for "${toolInput.query}" today` } };
-      return { result: { query: toolInput.query, found: true, total_sold: totalQty, total_revenue: `${money(totalRev)}`, breakdown: results } };
+      const sorted = Object.entries(matches).sort((a, b) => b[1].qty - a[1].qty);
+      const results = sorted.map(([name, d]) => ({ name, qty_sold: d.qty, revenue: `${money(d.revenue)}` }));
+      const totalQty = sorted.reduce((s, [, d]) => s + d.qty, 0);
+      const totalRev = sorted.reduce((s, [, d]) => s + d.revenue, 0);
+      if (!results.length) return { result: { ...periodOf(got), found: false, query, message: `No sales found for "${toolInput.query}" ${got.label}` } };
+      return { result: { ...periodOf(got), query: toolInput.query, found: true, total_sold: totalQty, total_revenue: `${money(totalRev)}`, breakdown: results } };
     }
 
     case 'get_hourly_breakdown': {
-      const sod = dayStart();
-      let checks = [];
-      if (locationId && supabase) {
-        const { data } = await supabase.from('closed_checks')
-          .select('total, covers, closed_at').eq('location_id', locationId)
-          .gte('closed_at', sod.toISOString()).order('closed_at');
-        checks = data || [];
-      } else {
-        checks = (storeState.closedChecks || []).filter(c => c.closedAt && new Date(c.closedAt) >= sod);
-      }
+      const got = await checksFor(toolInput, locationId, storeState, 'total, covers, closed_at');
+      if (got.error) return { result: { error: got.error } };
       const hourMap = {};
-      checks.forEach(c => {
-        const ts = c.closed_at || (c.closedAt ? new Date(c.closedAt).toISOString() : null);
-        if (!ts) return;
-        const h = hourOf(ts);
+      got.checks.forEach(c => {
+        if (!c.closed_at) return;
+        const h = hourOf(c.closed_at);
         hourMap[h] = hourMap[h] || { checks: 0, revenue: 0, covers: 0 };
         hourMap[h].checks++;
-        hourMap[h].revenue += c.total || 0;
-        hourMap[h].covers  += c.covers || 1;
+        hourMap[h].revenue += c.total;
+        hourMap[h].covers  += c.covers;
       });
       // keyed by the venue hour (0 to 23) and sorted as numbers, then labelled the venue's way
-      const hours = Object.keys(hourMap).map(Number)
-        .sort((a, b) => a - b)
-        .map((h) => { const d = hourMap[h]; return { hour: hourText(h), checks: d.checks, covers: d.covers, revenue: `${money(d.revenue)}` }; });
-      const peak = hours.length ? hours.reduce((a, b) => parseFloat(b.revenue.slice(1)) > parseFloat(a.revenue.slice(1)) ? b : a) : null;
-      return { result: { hours, peak_hour: peak?.hour || 'n/a', peak_revenue: peak?.revenue || money(0) } };
+      const keys = Object.keys(hourMap).map(Number).sort((a, b) => a - b);
+      const hours = keys.map((h) => { const d = hourMap[h]; return { hour: hourText(h), checks: d.checks, covers: d.covers, revenue: `${money(d.revenue)}` }; });
+      const peakKey = keys.length ? keys.reduce((a, b) => (hourMap[b].revenue > hourMap[a].revenue ? b : a)) : null;
+      return { result: { ...periodOf(got), ...(got.range && got.range.days > 1 ? { note: `Each hour adds up all ${got.range.days} days.` } : {}), hours, peak_hour: peakKey != null ? hourText(peakKey) : 'n/a', peak_revenue: money(peakKey != null ? hourMap[peakKey].revenue : 0) } };
     }
 
     case 'get_payment_breakdown': {
-      const sod = dayStart();
-      let checks = [];
-      if (locationId && supabase) {
-        const { data } = await supabase.from('closed_checks')
-          .select('total, method, tip, covers').eq('location_id', locationId)
-          .gte('closed_at', sod.toISOString());
-        checks = data || [];
-      } else {
-        checks = (storeState.closedChecks || []).filter(c => c.closedAt && new Date(c.closedAt) >= sod);
-      }
+      const got = await checksFor(toolInput, locationId, storeState, 'total, method, tip, covers');
+      if (got.error) return { result: { error: got.error } };
       const byMethod = {};
-      checks.forEach(c => {
-        const m = c.method || c.payment_method || 'unknown';
+      got.checks.forEach(c => {
+        const m = c.method;
         byMethod[m] = byMethod[m] || { count: 0, total: 0, tips: 0 };
         byMethod[m].count++;
-        byMethod[m].total += c.total || 0;
-        byMethod[m].tips  += c.tip || 0;
+        byMethod[m].total += c.total;
+        byMethod[m].tips  += c.tip;
       });
       const breakdown = Object.entries(byMethod).map(([method, d]) => ({
         method, checks: d.count,
@@ -384,28 +432,20 @@ export async function executeTool(toolName, toolInput, storeState = {}) {
         tips: d.tips > 0 ? `${money(d.tips)}` : null,
         avg_check: `${money((d.total / d.count))}`,
       }));
-      const totalTips = checks.reduce((s, c) => s + (c.tip || 0), 0);
-      return { result: { breakdown, total_tips: `${money(totalTips)}` } };
+      const totalTips = got.checks.reduce((s, c) => s + c.tip, 0);
+      return { result: { ...periodOf(got), breakdown, total_tips: `${money(totalTips)}` } };
     }
 
     case 'get_server_performance': {
-      const sod = dayStart();
-      let checks = [];
-      if (locationId && supabase) {
-        const { data } = await supabase.from('closed_checks')
-          .select('total, covers, server').eq('location_id', locationId)
-          .gte('closed_at', sod.toISOString());
-        checks = data || [];
-      } else {
-        checks = (storeState.closedChecks || []).filter(c => c.closedAt && new Date(c.closedAt) >= sod);
-      }
+      const got = await checksFor(toolInput, locationId, storeState, 'total, covers, server');
+      if (got.error) return { result: { error: got.error } };
       const serverMap = {};
-      checks.forEach(c => {
-        const name = c.server || 'Unknown';
+      got.checks.forEach(c => {
+        const name = c.server;
         serverMap[name] = serverMap[name] || { checks: 0, covers: 0, revenue: 0 };
         serverMap[name].checks++;
-        serverMap[name].covers  += c.covers || 1;
-        serverMap[name].revenue += c.total  || 0;
+        serverMap[name].covers  += c.covers;
+        serverMap[name].revenue += c.total;
       });
       const servers = Object.entries(serverMap)
         .sort((a, b) => b[1].revenue - a[1].revenue)
@@ -414,34 +454,25 @@ export async function executeTool(toolName, toolInput, storeState = {}) {
           revenue: `${money(d.revenue)}`,
           avg_check: `${money((d.revenue / d.checks))}`,
         }));
-      return { result: { servers } };
+      return { result: { ...periodOf(got), servers } };
     }
 
     case 'get_covers_report': {
-      const sod = dayStart();
-      let checks = [];
-      if (locationId && supabase) {
-        const { data } = await supabase.from('closed_checks')
-          .select('covers, server, closed_at').eq('location_id', locationId)
-          .gte('closed_at', sod.toISOString());
-        checks = data || [];
-      } else {
-        checks = (storeState.closedChecks || []).filter(c => c.closedAt && new Date(c.closedAt) >= sod);
-      }
-      const totalCovers = checks.reduce((s, c) => s + (c.covers || 1), 0);
+      const got = await checksFor(toolInput, locationId, storeState, 'covers, server, closed_at');
+      if (got.error) return { result: { error: got.error } };
+      const totalCovers = got.checks.reduce((s, c) => s + c.covers, 0);
       const byServer = {};
       const byHour = {};
-      checks.forEach(c => {
-        const name = c.server || 'Unknown';
-        byServer[name] = (byServer[name] || 0) + (c.covers || 1);
-        const ts = c.closed_at || (c.closedAt ? new Date(c.closedAt).toISOString() : null);
-        if (ts) {
-          const h = hourOf(ts);
-          byHour[h] = (byHour[h] || 0) + (c.covers || 1);
+      got.checks.forEach(c => {
+        byServer[c.server] = (byServer[c.server] || 0) + c.covers;
+        if (c.closed_at) {
+          const h = hourOf(c.closed_at);
+          byHour[h] = (byHour[h] || 0) + c.covers;
         }
       });
       return {
         result: {
+          ...periodOf(got),
           total_covers: totalCovers,
           by_server: Object.entries(byServer).sort((a,b)=>b[1]-a[1]).map(([s,c])=>({ server:s, covers:c })),
           by_hour: Object.keys(byHour).map(Number).sort((a,b)=>a-b).map((h)=>({ hour:hourText(h), covers:byHour[h] })),
