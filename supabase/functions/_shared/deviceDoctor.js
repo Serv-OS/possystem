@@ -444,7 +444,7 @@ export function diagnoseVenue(a) {
   const proposals = [...byKey.values()].filter((f) => !pendingKeys.has(keyOf(f.kind, f.target_key)) && !cooling.has(keyOf(f.kind, f.target_key)));
 
   // The web app's version could not be read this time: keep what was known (the grace is not reset).
-  return { proposals, clears, learn, staleSince: a.deployed ? staleSince : { ...(a.staleSince || {}) }, summary };
+  return { proposals, clears, learn, staleSince: a.deployed ? staleSince : { ...(a.staleSince || {}) }, summary, states };
 }
 
 function note(target, title, why) {
@@ -678,6 +678,185 @@ export function deviceHealth({ printers = [], health = [], jobs = [], heartbeats
     }),
     network: state ? { checked: at(state.network_checked_at), devices_offline: Number(state.summary?.network_down) || 0, weak_wifi: Number(state.summary?.weak_wifi) || 0, unifi_problem: state.unifi_error ? 'UniFi could not be read on the last check' : null } : null,
     waiting_for_a_yes: pending.slice(0, 10).map((p) => String(p.title || '').slice(0, 160)),
-    note: 'Printer "printing" means its last print worked. The Device doctor checks every 10 minutes and puts any fix in Action items for a manager to say Yes or No.',
+    note: 'Printer "printing" means its last print worked. The Device doctor checks every 10 minutes. A printer that moved address it fixes by itself when it is sure (unless the company set it to Suggest only); every other fix waits in Action items for a manager to say Yes or No. The POS Status screen shows what it fixed.',
   };
+}
+
+// ── 5.12.227: self heal (Peter: "the device doctor should be part of the POS under status so it can
+// self heal and you can see that") ──────────────────────────────────────────────────────────────
+//
+// How far the Device doctor goes, per company (ai_agent_settings, agent 'device_doctor'):
+//   'heal'     (the default) a printer that MOVED address is fixed by itself, but only when the
+//              doctor is SURE (sureMove below). Everything else still waits for a Yes: stuck
+//              tickets (a reprint can send food twice), keeping the address fixed in UniFi, notes.
+//   'suggest'  everything waits for a Yes (5.12.226).
+//   'off'      the doctor does not run.
+// A self heal still writes an ai_actions row (status done, decided_by_name 'Device doctor
+// (automatic)', decided_by_kind 'automatic'): the audit log and the POS Status show it.
+
+export const DOCTOR_AUTONOMY = Object.freeze(['off', 'suggest', 'heal']);
+export const DOCTOR_DEFAULT_AUTONOMY = 'heal';
+export const AUTO_KIND = 'automatic';
+export const AUTO_NAME = 'Device doctor (automatic)';
+/** The only kind the doctor may carry out by itself. */
+export const HEAL_KINDS = Object.freeze(['printer.update_ip']);
+
+/** The Device doctor's level from the stored value. Nothing stored (or anything unknown) is the default, 'heal'. */
+export function doctorAutonomyOf(value) {
+  const v = String(value ?? '').trim().toLowerCase();
+  return v === 'off' || v === 'suggest' || v === 'heal' ? v : DOCTOR_DEFAULT_AUTONOMY;
+}
+
+export const AUTONOMY_WORDS = Object.freeze({
+  heal: 'Fixes a moved printer by itself. Everything else waits for a Yes.',
+  suggest: 'Suggests only. Nothing changes until a manager says Yes.',
+  off: 'Switched off. The Device doctor does not check this company.',
+});
+
+/**
+ * Is the doctor SURE a printer moved, so it may fix it by itself? Every one of:
+ *   - the printer is failing at its old address now (down, with a fault that means "not there");
+ *   - the POS still prints to the old address the finding names;
+ *   - its learned hardware address (MAC) is the finding's, and UniFi sees that MAC at exactly ONE
+ *     address, the new one (a MAC listed twice at two addresses is not sure);
+ *   - exactly one client is at the new address in UniFi, and it is this printer;
+ *   - no other printer at the venue is set to the new address;
+ *   - the doctor has not tried this by itself and failed in the last few hours.
+ * @returns {{ sure: boolean, why: string }}
+ */
+export function sureMove({ proposal, printer, state, clients, printers = [], recent = [], nowMs = Date.now() }) {
+  const no = (why) => ({ sure: false, why });
+  if (!proposal || proposal.kind !== 'printer.update_ip') return no('not a printer move');
+  const pl = doctorPayload(proposal.kind, proposal.payload);
+  if (!pl) return no('the finding cannot be read');
+  if (!printer || String(printer.id) !== pl.printer_id) return no('no such printer');
+  if (normMac(printer.mac) !== pl.mac) return no('the hardware address is not the learned one');
+  if (printer.ip !== pl.old_ip) return no('the POS no longer prints to the old address');
+  if (!state || state.state !== 'down' || !AWAY_FAULTS.includes(String(state.fault || ''))) return no('the printer is not failing at its old address');
+  if (!Array.isArray(clients)) return no('UniFi was not read');
+  const ips = new Set(clients.filter((c) => c && c.mac === pl.mac).map((c) => c.ip || ''));
+  if (ips.size !== 1 || !ips.has(pl.new_ip)) return no('UniFi does not see it at exactly one new address');
+  const atNew = clients.filter((c) => c && c.ip === pl.new_ip);
+  if (atNew.length !== 1 || atNew[0].mac !== pl.mac) return no('something else is at the new address');
+  if ((printers || []).some((p) => p && String(p.id) !== pl.printer_id && String(p.ip || '') === pl.new_ip)) return no('another printer is set to the new address');
+  const triedLately = (recent || []).some((r) => r && r.kind === 'printer.update_ip' && String(r.target_key) === pl.printer_id
+    && r.decided_by_kind === AUTO_KIND && (r.status === 'failed' || r.status === 'expired')
+    && nowMs - (ms(r.finished_at || r.decided_at) || 0) < COOL_OFF_MS);
+  if (triedLately) return no('it tried by itself lately and it did not work');
+  return { sure: true, why: 'sure' };
+}
+
+/**
+ * Which findings the doctor fixes by itself, and which wait for a Yes.
+ * @returns {{ heal: object[], suggest: object[] }}
+ */
+export function healPlan({ autonomy, proposals = [], printers = [], states = {}, clients = null, recent = [], nowMs = Date.now() }) {
+  const level = doctorAutonomyOf(autonomy);
+  if (level === 'off') return { heal: [], suggest: [] };
+  const heal = []; const suggest = [];
+  for (const p of proposals) {
+    if (level === 'heal' && HEAL_KINDS.includes(p.kind)) {
+      const printer = printers.find((x) => String(x.id) === String(p.payload?.printer_id));
+      if (sureMove({ proposal: p, printer, state: states[printer?.id], clients, printers, recent, nowMs }).sure) { heal.push(p); continue; }
+    }
+    suggest.push(p);
+  }
+  return { heal, suggest };
+}
+
+/** The ai_actions row a self heal writes before it runs (approved; done or failed once it ran). */
+export function healRow(proposal, { orgId, locationId, nowMs = Date.now() }) {
+  const at = new Date(nowMs).toISOString();
+  return {
+    org_id: orgId ?? null, location_id: locationId, agent: DOCTOR_AGENT, kind: proposal.kind, target_key: proposal.target_key,
+    title: proposal.title, why: 'The Device doctor was sure, so it fixed this by itself.', payload: proposal.payload,
+    status: 'approved', expires_at: expiresAt(proposal, nowMs),
+    decided_by_id: DOCTOR_AGENT, decided_by_name: AUTO_NAME, decided_by_kind: AUTO_KIND, decided_at: at,
+  };
+}
+
+// ── the POS Status drawer's view (ai-device-doctor 'status') ─────────────────────────────────
+
+const UNIFI_FIX = 'Fix it in Back Office, Customers, WiFi: paste a new UniFi key there.';
+
+/** UniFi as the venue reads it: none, ok, refused (the key), or could not be read. */
+export function unifiStatus({ hasBinding, state }) {
+  if (!hasBinding) return { tone: 'none', words: 'UniFi is not connected. The doctor checks the printers without it.', fix: null };
+  const err = String(state?.unifi_error || '');
+  if (!err) {
+    return state?.network_checked_at
+      ? { tone: 'ok', words: 'UniFi read OK.', fix: null }
+      : { tone: 'none', words: 'UniFi has not been read yet.', fix: null };
+  }
+  if (/\b40[13]\b|key was refused|key could not be read/i.test(err)) return { tone: 'bad', words: 'UniFi refused the key.', fix: UNIFI_FIX };
+  return { tone: 'warn', words: 'UniFi could not be read on the last check. It tries again in 10 minutes.', fix: null };
+}
+
+/** One line for something the doctor (or a manager, on its suggestion) fixed. null for anything else. */
+export function fixedLine(item, timeZone = 'Europe/London') {
+  if (!item || item.agent !== DOCTOR_AGENT) return null;
+  const p = item.payload || {}; const r = item.result || {};
+  const at = clockText(item.finished_at || item.decided_at || item.created_at, timeZone);
+  const auto = item.decided_by_kind === AUTO_KIND;
+  const by = auto ? 'fixed by Device doctor' : `fixed after ${String(item.decided_by_name || 'a manager').slice(0, 40)} said Yes`;
+  const label = printerLabel(p.printer_name);
+  let words = null;
+  if (item.status === 'done') {
+    if (item.kind === 'printer.update_ip') words = `${label} moved to ${r.new_ip || p.new_ip}: ${by}`;
+    else if (item.kind === 'print.retry') { const n = Number(r.reprinted) || 0; words = `${n} stuck ticket${n === 1 ? '' : 's'} sent to the ${label} again: ${by}`; }
+    else if (item.kind === 'unifi.fixed_ip') words = `UniFi keeps the ${label} at ${r.ip || p.ip}: ${by}`;
+  } else if (auto && (item.status === 'failed' || item.status === 'expired') && item.kind === 'printer.update_ip') {
+    words = `Tried to move the ${label} to ${p.new_ip} by itself, but did not: ${String(r.error || 'it could not finish').replace(/\.$/, '')}`;
+  }
+  return words ? { at, words, auto, ok: item.status === 'done', id: item.id || null } : null;
+}
+
+/**
+ * Everything the POS Status drawer shows for the Device doctor at one venue, in plain words.
+ * @param a.state     device_doctor_state row (null: never checked)
+ * @param a.printers  printers rows; a.health printer_health rows; a.jobs stuck candidates
+ * @param a.pending   the doctor's waiting items (full rows); a.history its answered ones (newest first)
+ * @param a.hasBinding the venue has UniFi connected
+ * @param a.autonomy  the company's level for this agent (raw)
+ */
+export function statusView({ state = null, printers = [], health = [], jobs = [], pending = [], history = [], hasBinding = false, autonomy = null, nowMs = Date.now(), timeZone = 'Europe/London' } = {}) {
+  const level = doctorAutonomyOf(autonomy);
+  const hById = new Map(health.map((h) => [String(h.printer_id), h]));
+  const last = ms(state?.last_run_at);
+  const mins = last == null ? null : Math.max(0, Math.round((nowMs - last) / 60000));
+  const lastWords = last == null ? 'Not checked yet.' : mins < 1 ? 'Last check just now.' : mins < 60 ? `Last check ${mins} minute${mins === 1 ? '' : 's'} ago (${clockText(state.last_run_at, timeZone)}).` : `Last check at ${clockText(state.last_run_at, timeZone)}.`;
+  const pend = (pending || []).filter((i) => i && i.status === 'pending' && i.agent === DOCTOR_AGENT);
+  const noteTitles = (prefix) => pend.filter((i) => i.kind === 'note' && String(i.target_key || '').startsWith(prefix)).map((i) => String(i.title || '').slice(0, 160));
+  return {
+    level, level_words: AUTONOMY_WORDS[level],
+    last_run_at: state?.last_run_at || null, last_words: lastWords,
+    stale: last == null || nowMs - last > 30 * 60 * 1000,
+    printers: (printers || []).filter((p) => p && p.id).map((p) => {
+      const h = hById.get(String(p.id)) || null;
+      const stuck = stuckJobs(jobs, p.id, nowMs);
+      const st = printerState({ printer: p, health: h, stuck, nowMs });
+      const label = printerLabel(p.name);
+      const words = st.state === 'ok' ? 'Printing' : st.state === 'down' ? `Not answering at ${p.ip || 'its address'}` : 'Not known yet (nothing printed lately)';
+      return { id: String(p.id), name: label, ip: p.ip || null, state: st.state, words, stuck: stuck.length };
+    }),
+    unifi: unifiStatus({ hasBinding, state }),
+    network_down: noteTitles('netdev:'),
+    weak_wifi: noteTitles('wifi:'),
+    old_app: noteTitles('app:'),
+    fixed: (history || []).map((i) => fixedLine(i, timeZone)).filter(Boolean).slice(0, 10),
+    waiting: pend.filter((i) => i.kind !== 'note').map((i) => ({
+      id: i.id, kind: i.kind, title: String(i.title || ''), why: String(i.why || ''),
+      lines: Array.isArray(i.payload?.display) ? i.payload.display.slice(0, 30) : [],
+    })),
+    notes: pend.filter((i) => i.kind === 'note' && String(i.target_key || '').startsWith('printer:')).map((i) => ({ id: i.id, title: String(i.title || ''), why: String(i.why || '') })),
+  };
+}
+
+/** "Check now" at most once a minute per venue (the last check, by anyone, counts). */
+export const CHECK_NOW_EVERY_MS = 60 * 1000;
+export function checkNowWait(lastRunIso, nowMs = Date.now()) {
+  const t = ms(lastRunIso);
+  if (t == null) return 0;
+  const left = CHECK_NOW_EVERY_MS - (nowMs - t);
+  return left > 0 ? Math.ceil(left / 1000) : 0;
 }

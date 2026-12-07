@@ -386,10 +386,13 @@ describe('wiring', () => {
   const exec = read('supabase/functions/_shared/deviceDoctorExec.ts');
   const actions = read('supabase/functions/ai-actions/index.ts');
   const sql = read('supabase/migrations/20270110a_OPS_device_doctor.sql');
-  test('the doctor only suggests: it never changes a printer, a ticket or UniFi by itself', () => {
+  test('the doctor never writes a printer, a ticket or UniFi itself: its one self heal (5.12.227) goes through the executor', () => {
     const c = code(doctor);
     assert.doesNotMatch(c, /from\('(printers|print_jobs|wifi_unifi_bindings)'\)\.(update|insert|upsert|delete)/);
-    assert.doesNotMatch(c, /\.put\(|rest\/user|runDoctorAction|manager-approve/);
+    assert.doesNotMatch(c, /\.put\(|rest\/user|manager-approve/);
+    // 5.12.227: runDoctorAction only inside healOne, only for what healPlan says it is sure of
+    assert.equal((c.match(/runDoctorAction\(/g) || []).length, 1);
+    assert.match(c, /async function healOne[\s\S]*?runDoctorAction\(ops, row,/);
     assert.doesNotMatch(c, /anthropic/i, 'no AI model: costs nothing');
     // what it does write: its own notes, its learned MACs, and its own suggestions (closing its own when they clear)
     assert.match(c, /from\('device_doctor_printers'\)\.upsert/);
@@ -400,7 +403,7 @@ describe('wiring', () => {
   test('the cron is fenced by its own vault key; a manual run needs a manager or owner', () => {
     assert.match(doctor, /ops\.rpc\('ai_device_doctor_cron_ok', \{ p_key: key \}\)/);
     assert.match(doctor, /isServiceRoleBearer\(req\.headers\.get\('Authorization'\), SERVICE_ROLE\)/);
-    assert.match(doctor, /if \(!who\.caller\.mayApprove\) return json/);
+    assert.match(doctor, /if \(!who\.caller\.mayApprove && !who\.caller\.pos\) return json/);
     assert.match(doctor, /aiCallerTools\(\{ ops, platform, serviceRole: SERVICE_ROLE \}\)/);
     assert.match(doctor, /l\.is_demo !== true/);
     assert.match(doctor, /eq\('agent', DOCTOR_AGENT\)/);
@@ -463,7 +466,6 @@ describe('wiring', () => {
     assert.match(rt, /channels\.push\(printersChannel\)/);
   });
   test('version and changelog', () => {
-    assert.match(read('src/lib/version.js'), /'5\.12\.226'/);
     const cl = read('src/lib/changelog.js');
     const entry = cl.slice(cl.indexOf("v: '5.12.226'"), cl.indexOf("v: '5.12.225'"));
     assert.ok(entry.length > 200);

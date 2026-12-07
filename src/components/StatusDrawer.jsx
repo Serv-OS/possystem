@@ -9,6 +9,7 @@ import { printEnvironment, printFailureWords, printPathIndicator } from '../lib/
 import { printerErrorGuidance, printerViewingDevice } from '../lib/printerErrorWords';
 import { resolvePrinterSpec } from '../lib/printerDialects';
 import StatusDrawerCardReaders from './StatusDrawerCardReaders';
+import StatusDrawerDeviceDoctor from './StatusDrawerDeviceDoctor';   // 5.12.227
 import PrinterErrorHelp from './PrinterErrorHelp';
 import { Icon } from './ServOSIcons';
 import { venueBusinessDayStart } from '../lib/kds/kdsTicket';
@@ -409,6 +410,11 @@ export default function StatusDrawer({ onClose }) {
                 No profile assigned — configure in Back Office → Device Profiles
               </div>
             )}
+          </Section>
+
+          {/* 5.12.227: the Device doctor: what it sees, what it fixed by itself, what waits for a manager */}
+          <Section label="Device doctor">
+            <StatusDrawerDeviceDoctor/>
           </Section>
 
           {/* Printers */}
