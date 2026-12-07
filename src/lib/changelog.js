@@ -1,5 +1,17 @@
 export const CHANGELOG = [
   {
+    v: '5.12.224',
+    date: '7 Dec 2026',
+    items: [
+      'Ask AI on your phone. The Owner app and the Manager app now have Ask AI: ask about sales for any day, week, month or year, and what is happening right now, in plain words.',
+      'Owner app: tap Ask AI at the top. It can read every venue your login can see, one at a time or all together, with a total for each currency.',
+      'Manager app: Ask AI is on the Home tab for anyone who can see Reports. It reads the venue the phone is paired to, as the person signed in with their PIN. Staff without Reports access do not see it.',
+      'It can answer: sales and the Daily trading figures for any period (with the change on the period before or last year), best sellers, how many of an item sold, busiest hours, payments, servers, covers, and right now: money taken today, open tables, who is on shift and any alerts.',
+      'Supervisors see sales but not labour cost or profit, the same as their Reports tab.',
+      'It only reads. It cannot change prices, the menu or the rota. It uses your AI allowance like the Back Office assistant.',
+    ],
+  },
+  {
     v: '5.12.223',
     date: '7 Dec 2026',
     items: [

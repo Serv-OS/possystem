@@ -70,6 +70,7 @@ import { DEMO_NOTE } from '../../supabase/functions/_shared/demoHistory.js';
 import OwnerDetail from './owner/OwnerDetail';
 import MixBar from './owner/MixBar';
 import OwnerHeadOffice from './owner/OwnerHeadOffice';
+import AskAi from './shared/AskAi';
 import { money, toneColor, periodChip, periodChipOn } from './owner/style';
 import { headOfficeLineView } from '../lib/headOffice';
 import { localeTimeString } from '../../supabase/functions/_shared/venueDates.js';
@@ -338,13 +339,25 @@ function Dashboard({ theme, onToggleTheme }) {
     try { if (window.history.state?.ownerDetail) { window.history.back(); went = true; } } catch { /* fall through to a plain close */ }
     if (!went) setOpen(null);
   }, []);
+  // 5.12.224: Ask AI, full screen, with its own step in the phone's history like a report screen.
+  const [ask, setAsk] = useState(false);
+  const openAsk = useCallback(() => {
+    try { cardsScroll.current = window.scrollY || 0; } catch { /* no window */ }
+    try { window.history.pushState({ ...(window.history.state || {}), ownerAsk: true }, ''); } catch { /* history closed to us: the Back button still works */ }
+    setAsk(true);
+  }, []);
+  const closeAsk = useCallback(() => {
+    let went = false;
+    try { if (window.history.state?.ownerAsk) { window.history.back(); went = true; } } catch { /* fall through to a plain close */ }
+    if (!went) setAsk(false);
+  }, []);
   useEffect(() => {
-    const onPop = () => setOpen(null);
+    const onPop = () => { setOpen(null); setAsk(false); };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
   // The reports start at the top; the cards come back where they were left.
-  const isOpen = !!open;
+  const isOpen = !!open || ask;
   useEffect(() => { try { window.scrollTo(0, isOpen ? 0 : cardsScroll.current); } catch { /* no window */ } }, [isOpen]);
   const refresh = useCallback(() => { load(period); setTick((n) => n + 1); }, [load, period]);
 
@@ -376,6 +389,12 @@ function Dashboard({ theme, onToggleTheme }) {
   const sb = shownBasis(data, basisAsked);
   const basis = sb.basis;
 
+  // 5.12.224: every venue this login reaches; the assistant picks the one asked about.
+  if (ask) {
+    const n = data?.locations?.length || 0;
+    return <AskAi onClose={closeAsk} sub={n > 1 ? `${n} venues` : (data?.locations?.[0]?.name || '')} />;
+  }
+
   return (
     <>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
@@ -387,6 +406,12 @@ function Dashboard({ theme, onToggleTheme }) {
           <div style={{ fontSize: 11, color: 'var(--t4)', marginTop: 2 }}>{updated ? `Updated ${updated}` : 'Today'}</div>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
+          {data?.locations?.length > 0 && (
+            <button onClick={openAsk} title="Ask AI" aria-label="Ask AI"
+              style={{ ...iconBtn, width: 'auto', padding: '0 12px', display: 'flex', alignItems: 'center', gap: 6, color: 'var(--acc)', fontWeight: 800, fontSize: 13 }}>
+              <Icon name="sparkle" size={15} />Ask AI
+            </button>
+          )}
           <ThemeBtn theme={theme} onClick={onToggleTheme} />
           <button onClick={refresh} disabled={busy} title="Refresh" aria-busy={busy}
             style={{ ...iconBtn, opacity: busy ? 0.55 : 1, cursor: busy ? 'default' : 'pointer' }}>{busy ? '⋯' : '↻'}</button>
