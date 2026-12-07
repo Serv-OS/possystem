@@ -5,6 +5,7 @@ import AIChat from '../../components/AIChat';
 import { Icon } from '../../components/ServOSIcons';
 import AiUsagePanel, { AiUsageLine } from './AiUsagePanel';
 import AiActionItems from '../../surfaces/shared/AiActionItems';
+import AiImpactPanel from './AiImpactPanel';   // 5.12.228
 
 // 5.12.225: Action items. The morning brief per venue, the AI's suggestions waiting for a Yes or No,
 // and every answered one (the audit log: who decided, when, and what happened). The AI only
@@ -70,7 +71,10 @@ export default function AIAssistantSection() {
   // 5.12.222: AI usage and key (the monthly allowance, by feature and site; the company's own key).
   const [usage, setUsage] = useState(false);
   const [actions, setActions] = useState(false);
+  // 5.12.228: AI impact (what the AI did: actions, approval rate, hours and tickets saved, AI cost).
+  const [impact, setImpact] = useState(false);
   if (usage) return <AiUsagePanel onClose={() => setUsage(false)} />;
+  if (impact) return <AiImpactPanel onClose={() => setImpact(false)} />;
   if (actions) return <AiActionsPanel onClose={() => setActions(false)} />;
   return (
     <div style={{ display:'flex', flexDirection:'column', height:'100%', overflow:'hidden' }}>
@@ -85,6 +89,7 @@ export default function AIAssistantSection() {
           <div style={{ marginLeft:'auto', display:'flex', gap:8, alignItems:'center' }}>
             <AiUsageLine onOpen={() => setUsage(true)} />
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => setActions(true)}>Action items</button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setImpact(true)}>AI impact</button>
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => setUsage(true)}>Usage and key</button>
           </div>
         </div>

@@ -72,6 +72,7 @@ import MixBar from './owner/MixBar';
 import OwnerHeadOffice from './owner/OwnerHeadOffice';
 import AskAi from './shared/AskAi';
 import AiActionItems from './shared/AiActionItems';
+import AiImpactCard from './shared/AiImpactCard';   // 5.12.228
 import { money, toneColor, periodChip, periodChipOn } from './owner/style';
 import { headOfficeLineView } from '../lib/headOffice';
 import { localeTimeString } from '../../supabase/functions/_shared/venueDates.js';
@@ -468,6 +469,8 @@ function Dashboard({ theme, onToggleTheme }) {
           {/* 5.12.225: the morning brief per venue and AI action items across every venue (venue name on
               each). The AI suggests; nothing runs until the owner says Yes. */}
           {data?.locations?.length > 0 && <div style={{ marginBottom: 12 }}><AiActionItems showVenue={multi} /></div>}
+          {/* 5.12.228: AI impact this month, across every venue (actions done, hours saved, tickets saved, approval rate). */}
+          {data?.locations?.length > 0 && <AiImpactCard />}
 
           {/* ── Per-venue cards ── */}
           {data?.locations?.map(l => <VenueCard key={l.ops_location_id} l={l} showName={multi} period={shown} basis={basis} showDates={shown !== 'today' && !dates}

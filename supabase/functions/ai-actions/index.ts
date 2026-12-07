@@ -32,6 +32,13 @@
 //   POST { action: 'agent_settings' }                         200 { ok, device_doctor, may_change }
 //   POST { action: 'set_agent', agent: 'device_doctor', autonomy: 'heal'|'suggest'|'off' }
 //        an owner or admin Back Office login only, for their own company (ai_agent_settings).
+//
+// 5.12.228: the AI impact page (Back Office, AI Assistant, AI impact; the Owner app home card).
+//   POST { action: 'impact', period?: 'this_month'|'last_month'|'last_30_days'|'last_90_days'|'this_year', ops_location_id? }
+//     200 { ok, venues, period, totals, per_venue, by_kind, by_agent, weeks, cost_by_feature, minutes, capped, money_shown, empty }
+//   A Back Office login only (the Owner app is one), over caller.allowed, or one venue of it. Read
+//   only, no AI call. Every figure is counted from rows (_shared/aiImpact.js, pure, tested); hours
+//   saved is an estimate from the fixed minutes in IMPACT_MINUTES. A view level login gets no money.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { secondStepRefusal } from '../_shared/second-step.ts';
@@ -41,6 +48,10 @@ import {
 } from '../_shared/aiActions.js';
 import { isDoctorKind, doctorPayload, topicOf, DOCTOR_AGENT, DOCTOR_AUTONOMY, doctorAutonomyOf, AUTONOMY_WORDS } from '../_shared/deviceDoctor.js';
 import { runDoctorAction } from '../_shared/deviceDoctorExec.ts';
+import {
+  pickImpactVenues, impactClock, impactPeriod, impactFrom, isPrinterFix, nextFixes, fixWindow, ticketsAfterFix,
+  MAX_ROWS, PAGE_ROWS, MAX_FIXES_CHECKED,
+} from '../_shared/aiImpact.js';
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
@@ -98,6 +109,69 @@ async function stillWaiting(item: any): Promise<string | null> {
   return null;
 }
 
+// 5.12.228: every row of a read, a page of PAGE_ROWS at a time (PostgREST answers at most 1000 rows a
+// call), up to MAX_ROWS. capped: true when it stopped before the end, so the page says so.
+async function readAllRows(build: (from: number, to: number) => any): Promise<{ rows: any[]; capped: boolean; error: any }> {
+  const rows: any[] = [];
+  for (let from = 0; from < MAX_ROWS; from += PAGE_ROWS) {
+    const { data, error } = await build(from, from + PAGE_ROWS - 1);
+    if (error) return { rows, capped: false, error };
+    rows.push(...(data ?? []));
+    if ((data ?? []).length < PAGE_ROWS) return { rows, capped: false, error: null };
+  }
+  return { rows, capped: true, error: null };
+}
+
+const IMPACT_ACTION_COLS = 'id, location_id, agent, kind, status, decided_by_kind, created_at, decided_at, finished_at, payload, result';
+
+// The AI impact page's numbers (read only). venueIds: already fenced to caller.allowed.
+async function impactOf(caller: any, venueIds: string[], periodKey: string, allVenues: boolean) {
+  const venues = await readVenues(venueIds);
+  const list = venueIds.map((id) => ({ id, name: venues[id]?.name || 'Venue', clock: venues[id]?.clock || {} }));
+  const clock = impactClock(list);
+  const period = impactPeriod(periodKey, clock);
+  const level = caller.level === 'full' ? 'full' : 'view';
+  const inPeriod = (q: any, col = 'created_at') => q.gte(col, period.fromIso).lt(col, period.endIso);
+
+  const [acts, briefs, usage] = await Promise.all([
+    readAllRows((a, b) => inPeriod(ops.from('ai_actions').select(IMPACT_ACTION_COLS).in('location_id', venueIds)).order('created_at').order('id').range(a, b)),
+    readAllRows((a, b) => inPeriod(ops.from('ai_briefs').select('id, location_id, created_at').in('location_id', venueIds).eq('status', 'ok')).order('created_at').order('id').range(a, b)),
+    level === 'full'
+      ? readAllRows((a, b) => inPeriod(ops.from('ai_usage').select('id, location_id, feature, status, cost_usd, worst_usd, created_at').in('location_id', venueIds)).order('created_at').order('id').range(a, b))
+      : Promise.resolve({ rows: [], capped: false, error: null }),
+  ]);
+  if (acts.error && isMissingTable(acts.error)) return { needs_update: true };
+  for (const r of [acts, briefs, usage]) if (r.error && !isMissingTable(r.error)) throw new Error(r.error.message);
+
+  // The company's AI use not tied to a venue (all venues, an owner or admin only: it is company wide).
+  let orgUsage: { rows: any[]; capped: boolean } = { rows: [], capped: false };
+  if (level === 'full' && allVenues && caller.orgId && ['owner', 'admin', 'super_admin'].includes(String(caller.officeRole || ''))) {
+    const r = await readAllRows((a, b) => inPeriod(ops.from('ai_usage').select('id, location_id, feature, status, cost_usd, worst_usd, created_at').eq('org_id', caller.orgId).is('location_id', null)).order('created_at').order('id').range(a, b));
+    if (!r.error) orgUsage = r;
+  }
+
+  // Tickets that printed after each printer fix (one small read per fix, at most MAX_FIXES_CHECKED).
+  const fixes = acts.rows.filter(isPrinterFix);
+  const next = nextFixes(acts.rows);
+  const afterFix: Record<string, number> = {};
+  const checked = fixes.slice(0, MAX_FIXES_CHECKED);
+  for (let i = 0; i < checked.length; i += 10) {
+    await Promise.all(checked.slice(i, i + 10).map(async (f: any) => {
+      const w = fixWindow(f, next[f.id]);
+      const { data, error } = await ops.from('print_jobs').select('id, printer_id, job_type, status, printed_at, created_at')
+        .eq('location_id', f.location_id).eq('printer_id', f.payload.printer_id).gte('created_at', w.fromIso).lt('created_at', w.toIso)
+        .order('created_at').limit(PAGE_ROWS);
+      if (!error) afterFix[f.id] = ticketsAfterFix(data ?? [], { printerId: f.payload.printer_id, ...w });
+    }));
+  }
+
+  const out = impactFrom({
+    actions: acts.rows, briefs: briefs.rows, usage: [...usage.rows, ...orgUsage.rows], afterFix, venues: list, period, clock, level,
+    capped: { actions: acts.capped, usage: usage.capped || orgUsage.capped, briefs: briefs.capped, fixes: fixes.length > MAX_FIXES_CHECKED },
+  });
+  return { ...out, venues: list.map((v) => ({ id: v.id, name: v.name })) };
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   const secondStepBlock = await secondStepRefusal(req); if (secondStepBlock) return secondStepBlock; // docs/SECOND_STEP.md
@@ -138,6 +212,16 @@ Deno.serve(async (req) => {
         throw new Error(error.message);
       }
       return json({ ok: true, device_doctor: { level: want, words: AUTONOMY_WORDS[want] }, may_change: true });
+    }
+
+    // ── 5.12.228: the AI impact page ──────────────────────────────────────────────────────
+    if (action === 'impact') {
+      if (caller.kind !== 'office') return json({ error: 'The AI impact page is in Back Office and the Owner app.' }, 403);
+      const pick = pickImpactVenues(caller.allowed, loc || null);
+      if (!pick.ok) return json({ error: pick.error }, 403);
+      const res = await impactOf(caller, pick.ids, String(body?.period || 'this_month'), !loc);
+      if ((res as any).needs_update) return json({ ok: true, needs_update: true, venues: [], empty: true });
+      return json({ ok: true, ...res });
     }
 
     // ── list ──────────────────────────────────────────────────────────────────────────────

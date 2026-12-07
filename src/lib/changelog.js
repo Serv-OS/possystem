@@ -1,5 +1,18 @@
 export const CHANGELOG = [
   {
+    v: '5.12.228',
+    date: '7 Dec 2026',
+    items: [
+      'AI impact: a new page in Back Office, AI Assistant (next to Action items and Usage and key) showing what the AI did for your venues: actions done (by the AI itself and after a Yes), how many suggestions you said Yes and No to, the approval rate week by week, hours saved, tickets saved and what the AI cost.',
+      'Choose the period (this month, last month, the last 30 or 90 days, this year) and all venues or one. With several venues there is a table per venue with an All venues total.',
+      'Every number is counted from ServOS records: each AI suggestion and who answered it, each morning brief, each printed ticket and each AI request on the spend meter. Tickets saved is the stuck tickets the AI reprinted plus the tickets that printed in the 4 hours after it fixed a printer\'s address. Cash drawer kicks and test pages never count.',
+      'Hours saved is an estimate, and is labelled as one: a fixed time for each thing the AI did (for example 2 minutes per timesheet approved, 20 minutes per printer address fixed). How we count, at the bottom of the page, lists every figure.',
+      'Owner app: a new "AI impact this month" card on the home screen, across all your venues: actions done, hours saved, tickets saved and the approval rate.',
+      'AI cost shows in US dollars, as AI is charged. Logins that do not see profit see the page without money figures.',
+      'Optional database update: 20270112a_OPS_ai_impact.sql (two indexes that make the page quicker). The page works without it.',
+    ],
+  },
+  {
     v: '5.12.227',
     date: '7 Dec 2026',
     items: [
