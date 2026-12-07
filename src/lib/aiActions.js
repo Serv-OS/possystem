@@ -35,7 +35,7 @@ export async function listAiActions(invoke, { opsLocationId = null, pin = null, 
   try {
     const { data, error } = await withTimeout(invoke('ai-actions', { body }), ms, 'Action items');
     if (error || !data || data.error) return { ok: false, error: await errorWords(error, data, 'Action items could not be loaded.') };
-    return { ok: true, items: Array.isArray(data.items) ? data.items : [], briefs: Array.isArray(data.briefs) ? data.briefs : [], mayApprove: data.may_approve === true, needsUpdate: data.needs_update === true };
+    return { ok: true, items: Array.isArray(data.items) ? data.items : [], briefs: Array.isArray(data.briefs) ? data.briefs : [], devices: Array.isArray(data.devices) ? data.devices : [], mayApprove: data.may_approve === true, needsUpdate: data.needs_update === true };
   } catch (e) {
     return { ok: false, error: e instanceof TimeoutError ? AI_ACTIONS_UNREACHABLE : (e?.message || AI_ACTIONS_UNREACHABLE) };
   }
@@ -88,4 +88,30 @@ export function statusWords(status) {
     case 'expired': return 'Expired';
     default: return String(status || '');
   }
+}
+
+// ── 5.12.226: the Device doctor on the screens ─────────────────────────────────────────────────
+
+/** The icon for an item's topic (the server sends topic: printer, network, device). Icons, never emoji. */
+export const TOPIC_ICONS = Object.freeze({ printer: 'print', network: 'signal', device: 'tablet' });
+export const topicIcon = (topic) => TOPIC_ICONS[topic] || null;
+
+/**
+ * One short line for the Manager app Home from the doctor's last look at the venue
+ * (device_doctor_state.summary): "Printers: 2 OK" or "Printers: 1 not answering, 3 stuck tickets".
+ * null when the doctor has not looked yet. tone: 'ok' | 'warn'.
+ */
+export function devicesLine(d) {
+  const s = d?.summary;
+  if (!s || typeof s !== 'object') return null;
+  const n = (k) => Math.max(0, Number(s[k]) || 0);
+  const parts = [];
+  if (n('printers_down')) parts.push(`${n('printers_down')} printer${n('printers_down') === 1 ? '' : 's'} not answering`);
+  if (n('stuck_tickets')) parts.push(`${n('stuck_tickets')} stuck ticket${n('stuck_tickets') === 1 ? '' : 's'}`);
+  if (n('network_down')) parts.push(`${n('network_down')} network device${n('network_down') === 1 ? '' : 's'} offline`);
+  if (n('weak_wifi')) parts.push(`${n('weak_wifi')} on weak WiFi`);
+  if (n('old_app')) parts.push(`${n('old_app')} on an old version`);
+  if (parts.length) return { tone: 'warn', text: parts.join(', ') };
+  if (!n('printers')) return { tone: 'ok', text: 'No printers set up' };
+  return { tone: 'ok', text: `${n('printers_ok') || n('printers')} printer${(n('printers_ok') || n('printers')) === 1 ? '' : 's'} OK` };
 }

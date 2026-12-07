@@ -11,7 +11,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
-import { listAiActions, decideAiAction, splitItems, withItem, statusWords } from '../../lib/aiActions';
+import { listAiActions, decideAiAction, splitItems, withItem, statusWords, topicIcon, devicesLine } from '../../lib/aiActions';
 import { Icon } from '../../components/ServOSIcons';
 
 const mono = { fontFamily: 'var(--font-mono)' };
@@ -23,13 +23,13 @@ const when = (iso) => {
 const STATUS_TONE = { done: 'var(--grn)', failed: 'var(--red)', declined: 'var(--t3)', expired: 'var(--t3)', approved: 'var(--orn)', pending: 'var(--acc)' };
 
 function useActionItems({ opsLocationId, pin, history }) {
-  const [state, setState] = useState({ loading: true, items: [], briefs: [], mayApprove: false, needsUpdate: false, error: '' });
+  const [state, setState] = useState({ loading: true, items: [], briefs: [], devices: [], mayApprove: false, needsUpdate: false, error: '' });
   const live = useRef(true);
   useEffect(() => () => { live.current = false; }, []);
   const load = useCallback(async () => {
     const r = await listAiActions(invoke(), { opsLocationId, pin, history });
     if (!live.current) return;
-    setState((s) => (r.ok ? { loading: false, items: r.items, briefs: r.briefs, mayApprove: r.mayApprove, needsUpdate: r.needsUpdate, error: '' } : { ...s, loading: false, error: r.error }));
+    setState((s) => (r.ok ? { loading: false, items: r.items, briefs: r.briefs, devices: r.devices, mayApprove: r.mayApprove, needsUpdate: r.needsUpdate, error: '' } : { ...s, loading: false, error: r.error }));
   }, [opsLocationId, pin, history]);
   useEffect(() => { load(); }, [load]);
   const replace = (item) => setState((s) => ({ ...s, items: withItem(s.items, item) }));
@@ -67,6 +67,8 @@ export default function AiActionItems({ opsLocationId = null, pin = null, showVe
   }
 
   const briefs = showBrief ? s.briefs : [];
+  // 5.12.226: the Device doctor's last look, on the Manager app Home (one venue) only.
+  const dev = !office && opsLocationId ? devicesLine((s.devices || []).find((d) => d.location_id === opsLocationId)) : null;
   const shownAnswered = history ? answered : answered.slice(0, 5);
 
   return (
@@ -97,6 +99,13 @@ export default function AiActionItems({ opsLocationId = null, pin = null, showVe
             style={{ background: 'none', border: 'none', color: 'var(--t3)', cursor: 'pointer', padding: 6 }}><Icon name="refresh" size={16} /></button>
         </div>
 
+        {dev && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', marginBottom: 8, borderRadius: 10, border: '1px solid var(--bdr)', fontSize: 12.5 }}>
+            <Icon name={dev.tone === 'warn' ? 'warn' : 'print'} size={15} style={{ color: dev.tone === 'warn' ? 'var(--orn)' : 'var(--grn)' }} />
+            <span style={{ fontWeight: 700, color: 'var(--t1)' }}>Devices</span>
+            <span style={{ flex: 1, minWidth: 0, color: 'var(--t2)' }}>{dev.text}</span>
+          </div>
+        )}
         {s.loading && <div style={{ fontSize: 12.5, color: 'var(--t3)' }}>Loading…</div>}
         {!s.loading && s.error && <div style={{ fontSize: 12.5, color: 'var(--red)' }}>{s.error}</div>}
         {!s.loading && !s.error && !waiting.length && <div style={{ fontSize: 12.5, color: 'var(--t3)' }}>Nothing waiting for you.</div>}
@@ -134,7 +143,10 @@ function ItemRow({ it, showVenue, busy, err, onDecide, office }) {
   return (
     <div style={{ padding: '10px 0', borderTop: '1px solid var(--bdr)' }}>
       {showVenue && it.venue && <div style={{ fontSize: 10.5, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.07em', ...mono }}>{it.venue}</div>}
-      <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--t1)', marginTop: 2 }}>{it.title}</div>
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginTop: 2 }}>
+        {topicIcon(it.topic) && <Icon name={topicIcon(it.topic)} size={16} style={{ color: 'var(--acc)', marginTop: 1 }} />}
+        <div style={{ flex: 1, minWidth: 0, fontSize: 13.5, fontWeight: 800, color: 'var(--t1)' }}>{it.title}</div>
+      </div>
       {it.why && <div style={{ fontSize: 12.5, color: 'var(--t2)', marginTop: 3, lineHeight: 1.45 }}>{it.why}</div>}
       {it.lines?.length > 0 && (
         <ul style={{ margin: '6px 0 0', paddingLeft: 18, fontSize: 12, color: 'var(--t3)' }}>
