@@ -20,6 +20,17 @@
 import { requireUser } from './_userAuth.js';
 import { aiFetch, venueFor } from './_lib/aiMeter.js';
 
+
+// 5.12.223 (AI Wave 1): every sales tool takes a period or dates. No period = today, as before.
+// The dates are venue business days, worked out on the venue's clock in the browser
+// (src/lib/aiPeriod.js); the model never does date sums for "yesterday" or "last month".
+const PERIOD_PROPS = {
+  period: { type: 'string', enum: ['today', 'yesterday', 'this_week', 'last_week', 'this_month', 'last_month', 'last_7_days', 'last_30_days', 'this_year', 'last_year', 'custom'], description: 'Which days. Default today. Use custom with from/to (or date) for anything else.' },
+  date: { type: 'string', description: 'One day, YYYY-MM-DD (e.g. "on 3 November" is the most recent 3 November up to today).' },
+  from: { type: 'string', description: 'First day, YYYY-MM-DD (with period custom).' },
+  to: { type: 'string', description: 'Last day, YYYY-MM-DD (with period custom).' },
+};
+
 const ALLOWED_TOOLS_FOH = [
   'get_pos_health',
   'get_sales_summary',
@@ -51,6 +62,7 @@ const ALLOWED_TOOLS_FOH = [
 const ALLOWED_TOOLS_BOH = [
   'get_pos_health',
   'get_sales_summary',
+  'get_sales_for_period',
   'get_top_items',
   'search_item_sales',
   'get_hourly_breakdown',
@@ -84,8 +96,8 @@ const TOOL_DEFINITIONS = {
 
   get_sales_summary: {
     name: 'get_sales_summary',
-    description: 'Get a summary of sales for today: total revenue, cover count, check count, average check value, tips, and card vs cash split.',
-    input_schema: { type: 'object', properties: {}, required: [] },
+    description: 'Money taken for today or any period: check totals (with tips and service), check count, covers, average check, tips, and card vs cash. For net sales, labour or profit over a period use get_sales_for_period.',
+    input_schema: { type: 'object', properties: {  ...PERIOD_PROPS }, required: [] },
   },
 
   get_shift_summary: {
@@ -94,50 +106,46 @@ const TOOL_DEFINITIONS = {
     input_schema: { type: 'object', properties: {}, required: [] },
   },
 
+  get_sales_for_period: {
+    name: 'get_sales_for_period',
+    description: 'The Daily trading (P&L) figures for any period, up to years: net sales (after discounts and refunds, before VAT, tips and service), VAT, refunds, labour cost and labour % of sales, gross and operating profit, average, best and worst day, a day or month breakdown, and optionally a comparison with the period before or the same period last year. THE tool for "sales yesterday", "sales this year", "how did last month do", "are we up on last year", "labour % last week".',
+    input_schema: { type: 'object', properties: { ...PERIOD_PROPS, compare: { type: 'string', enum: ['none', 'previous_period', 'same_period_last_year'], description: 'Also read this period to compare with. Use same_period_last_year for "vs last year", previous_period for "vs last week/month".' } }, required: [] },
+  },
+
   get_top_items: {
     name: 'get_top_items',
-    description: 'Get the top-selling menu items by quantity sold today. Use for "what\'s selling well", "top sellers", "best performing items" questions.',
-    input_schema: {
-      type: 'object',
-      properties: { limit: { type: 'number', description: 'Number of items to return (default 5, max 20)' } },
-      required: [],
-    },
+    description: 'Top selling menu items by quantity for today or any period (a month or less). For "what\'s selling well", "top sellers", "best items last week".',
+    input_schema: { type: 'object', properties: { limit: { type: 'number', description: 'Number of items to return (default 5, max 10)' }, ...PERIOD_PROPS }, required: [] },
   },
 
   search_item_sales: {
     name: 'search_item_sales',
-    description: 'Look up how many of a specific item or category have been sold today. Use for questions like "how many lattes have I sold", "how many pints of lager", "how much have I made on burgers". Searches by item name (partial match).',
-    input_schema: {
-      type: 'object',
-      properties: {
-        query: { type: 'string', description: 'Item name or partial name to search for (e.g. "latte", "lager", "burger")' },
-      },
-      required: ['query'],
-    },
+    description: 'How many of an item were sold, and for how much, today or in any period (a month or less). For "how many lattes have I sold", "how many burgers last week". Searches by item name (partial match).',
+    input_schema: { type: 'object', properties: { query: { type: 'string', description: 'Item name or partial name (e.g. "latte", "lager", "burger")' }, ...PERIOD_PROPS }, required: ['query'] },
   },
 
   get_hourly_breakdown: {
     name: 'get_hourly_breakdown',
-    description: 'Get revenue and cover counts broken down by hour for today. Use for "what\'s been my busiest hour", "when did we peak", "hourly sales".',
-    input_schema: { type: 'object', properties: {}, required: [] },
+    description: 'Revenue and covers by hour, today or over any period (a month or less, each hour adding up all the days). For "busiest hour", "when did we peak", "hourly sales".',
+    input_schema: { type: 'object', properties: {  ...PERIOD_PROPS }, required: [] },
   },
 
   get_payment_breakdown: {
     name: 'get_payment_breakdown',
-    description: 'Get detailed payment method breakdown: card, cash, split, and any tips. Also shows average check value per payment type.',
-    input_schema: { type: 'object', properties: {}, required: [] },
+    description: 'Payment methods (card, cash, split), tips and average check per method, today or in any period (a month or less).',
+    input_schema: { type: 'object', properties: {  ...PERIOD_PROPS }, required: [] },
   },
 
   get_server_performance: {
     name: 'get_server_performance',
-    description: 'Get sales performance per server/staff member for today: covers, checks, revenue, and average check value per person. Use for "who\'s sold the most", "server stats", "staff performance".',
-    input_schema: { type: 'object', properties: {}, required: [] },
+    description: 'Sales per server: covers, checks, revenue and average check, today or in any period (a month or less). For "who sold the most", "staff performance last week".',
+    input_schema: { type: 'object', properties: {  ...PERIOD_PROPS }, required: [] },
   },
 
   get_covers_report: {
     name: 'get_covers_report',
-    description: 'Get cover count breakdown by hour and by server for today.',
-    input_schema: { type: 'object', properties: {}, required: [] },
+    description: 'Covers by hour and by server, today or in any period (a month or less).',
+    input_schema: { type: 'object', properties: {  ...PERIOD_PROPS }, required: [] },
   },
 
   get_floor_status: {
@@ -416,12 +424,21 @@ FIRST, then answer from what it returns.
 - Never claim you have fixed anything. You can only look and advise.
 `;
 
+const SYSTEM_DATES_FOH = `
+
+DATES: the sales tools take a period (yesterday, last_week, this_month...) or dates (YYYY-MM-DD); no
+period means today. Say which days a figure covers.`;
+
 const SYSTEM_BOH = `You are an AI assistant for restaurant managers in the back office. You help with reporting, menu management, and operational insight.
 
 PERSONALITY: Professional, data-driven, clear. Present numbers in a way that's easy to act on.
 
 YOU CAN ANSWER QUESTIONS LIKE:
+- "What were sales yesterday / this year / last month?" → get_sales_for_period
+- "Are we up on last year?" / "How does this week compare?" → get_sales_for_period with compare
+- "What was labour % last week?" → get_sales_for_period
 - "How many lattes have I sold today?" → search_item_sales
+- "Best sellers last week?" → get_top_items with period last_week
 - "What's my top selling item?" → get_top_items
 - "Give me a full shift summary" → get_shift_summary
 - "What's the payment breakdown?" → get_payment_breakdown
@@ -437,6 +454,13 @@ YOU CAN ANSWER QUESTIONS LIKE:
 - "How's the waitlist?" → get_waitlist
 - "Give me a menu overview / what's off?" → get_menu_overview
 - "What's our SOP for a spill?" / "What does the closing procedure say?" / "List our SOPs" → search_sops
+
+DATES: every sales tool takes a period (yesterday, last_week, this_month, this_year...) or dates
+(YYYY-MM-DD). No period means today. Always say which days a figure covers ("Sales last week, 1 to 7
+Dec: ..."). Sales, profit and labour over any period come from get_sales_for_period (the Daily trading
+report's figures). Item, hour, payment and server detail is read check by check, so it covers a month
+or less; for longer, give the totals from get_sales_for_period and say the detail needs a shorter period.
+Never say you can only see today.
 
 SOPs (standard operating procedures): for any "how do we", "what's the procedure", "what's our policy"
 question call search_sops with the subject and answer in the SOP's OWN WORDS, steps in order, naming
@@ -492,7 +516,7 @@ Return ONLY a JSON array — no prose, no explanation, no markdown code fences:
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
-  const { messages, mode = 'foh', location_id = null, currency = null } = req.body || {};
+  const { messages, mode = 'foh', location_id = null, currency = null, venue_today = null } = req.body || {};
   // v5.11.104: the sign in check comes before anything else is read or spent.
   const who = await requireUser(req, {
     locationId: location_id,
@@ -513,7 +537,11 @@ export default async function handler(req, res) {
   // 5.12.57: the prompts' money symbol is the venue's (the caller sends its currency; only known codes are
   // used, and an older caller that sends none reads pounds as before). They said "Always use £" everywhere.
   const sym = { GBP: '\u00A3', USD: '$', EUR: '\u20AC' }[String(currency || '').toUpperCase()] || '\u00A3';
-  const systemPrompt = (isRota ? SYSTEM_ROTA : (mode === 'boh' ? SYSTEM_BOH : SYSTEM_FOH)).split('\u00A3').join(sym);
+  // 5.12.223: the model is told the venue's date so "on 3 November" or "last Friday" can be turned into
+  // dates; only a real YYYY-MM-DD is used. The tools still work the days out on the venue's clock.
+  const today = typeof venue_today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(venue_today) ? venue_today : null;
+  const todayLine = !isRota && today ? `\n\nToday at this venue is ${new Date(`${today}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })} ${today}.` : '';
+  const systemPrompt = ((isRota ? SYSTEM_ROTA : (mode === 'boh' ? SYSTEM_BOH : SYSTEM_FOH + SYSTEM_DATES_FOH)) + todayLine).split('\u00A3').join(sym);
   const maxTokens = isRota ? 4000 : 1500;
 
   try {
