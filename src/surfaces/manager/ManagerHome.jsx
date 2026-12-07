@@ -5,6 +5,7 @@
 // v5.11.96 (multi site stock Drop 3, contract 3.4): the stock bell rows of the last 24 hours (snapshot
 // stock.alerts) join the need bar: '2 orders waiting for approval', 'Count due today', 'Transfer
 // waiting', 'Delivery overdue', 'Order by in 1 hour: <supplier>'. They tap to the Kitchen tab.
+// 5.12.225: the morning brief and Action items (shared/AiActionItems.jsx) sit above Ask AI.
 import { classifyFloor } from '../../lib/manager/floor';
 import { onShiftNow, noShows, breaksDue } from '../../lib/manager/team';
 import { venueBreakPolicy } from '../../staff/breaks.js';
@@ -17,6 +18,7 @@ import { useLayout } from './useLayout';
 import { cols } from './layout';
 import { Icon } from '../../components/ServOSIcons';
 import { DEMO_NOTE } from '../../../supabase/functions/_shared/demoHistory.js';
+import AiActionItems from '../shared/AiActionItems';
 
 function HeroStat({ label, value, tone = 'var(--t1)' }) {
   const L = useLayout();
@@ -155,6 +157,15 @@ export default function ManagerHome({ ctx }) {
             onClick={() => setTab('kitchen')} />
         )}
       </div>
+
+      {/* 5.12.225: the morning brief and AI action items (Yes or No; nothing runs without a Yes). Anyone
+          who can see Reports or approve; only someone who may approve gets the buttons (the server
+          decides that, from the PIN). */}
+      {(flags.reports_view || flags.team_approvals) && (
+        <div style={split ? L.s.span : undefined}>
+          <AiActionItems opsLocationId={ctx.loc} pin={operator?.pin} />
+        </div>
+      )}
 
       {/* 5.12.224: Ask AI (Reports access only): sales for any day, week, month or year, and what is happening now */}
       {flags.reports_view && ctx.openAskAi && (

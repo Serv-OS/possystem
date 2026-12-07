@@ -2,11 +2,32 @@ import { useState } from 'react';
 import AIChat from '../../components/AIChat';
 import { Icon } from '../../components/ServOSIcons';
 import AiUsagePanel, { AiUsageLine } from './AiUsagePanel';
+import AiActionItems from '../../surfaces/shared/AiActionItems';
+
+// 5.12.225: Action items. The morning brief per venue, the AI's suggestions waiting for a Yes or No,
+// and every answered one (the audit log: who decided, when, and what happened). The AI only
+// suggests; nothing runs until a manager says Yes.
+function AiActionsPanel({ onClose }) {
+  return (
+    <div style={{ padding: '18px 24px', overflowY: 'auto', height: '100%', boxSizing: 'border-box' }}>
+      <div style={{ display: 'flex', alignItems: 'center', marginBottom: 14 }}>
+        <div>
+          <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--t1)' }}>Action items</div>
+          <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 2 }}>Every AI agent starts at Suggests only: it never changes anything by itself. Say Yes and ServOS does it, as you, with your name on it. Say No and nothing happens.</div>
+        </div>
+        <button className="btn btn-ghost btn-sm" style={{ marginLeft: 'auto' }} onClick={onClose}>Back to the assistant</button>
+      </div>
+      <AiActionItems variant="office" showVenue history />
+    </div>
+  );
+}
 
 export default function AIAssistantSection() {
   // 5.12.222: AI usage and key (the monthly allowance, by feature and site; the company's own key).
   const [usage, setUsage] = useState(false);
+  const [actions, setActions] = useState(false);
   if (usage) return <AiUsagePanel onClose={() => setUsage(false)} />;
+  if (actions) return <AiActionsPanel onClose={() => setActions(false)} />;
   return (
     <div style={{ display:'flex', flexDirection:'column', height:'100%', overflow:'hidden' }}>
       {/* Header */}
@@ -19,6 +40,7 @@ export default function AIAssistantSection() {
           </div>
           <div style={{ marginLeft:'auto', display:'flex', gap:8, alignItems:'center' }}>
             <AiUsageLine onOpen={() => setUsage(true)} />
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setActions(true)}>Action items</button>
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => setUsage(true)}>Usage and key</button>
           </div>
         </div>
