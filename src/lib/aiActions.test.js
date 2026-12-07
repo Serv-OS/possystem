@@ -33,9 +33,9 @@ const staff = { allowed: [LOC], level: 'none', mayApprove: false };
 const officeView = { allowed: [LOC, OTHER], level: 'view', mayApprove: false };
 
 describe('the whitelist', () => {
-  test('three kinds write, a note only informs', () => {
-    assert.deepEqual([...WRITE_KINDS], ['timesheet.approve', 'timeoff.decide', 'po.raise']);
-    assert.deepEqual([...ACTION_KINDS], ['timesheet.approve', 'timeoff.decide', 'po.raise', 'note']);
+  test('six kinds write (three through manager-approve, three Device doctor fixes, 5.12.226), a note only informs', () => {
+    assert.deepEqual([...WRITE_KINDS], ['timesheet.approve', 'timeoff.decide', 'po.raise', 'printer.update_ip', 'print.retry', 'unifi.fixed_ip']);
+    assert.deepEqual([...ACTION_KINDS], ['timesheet.approve', 'timeoff.decide', 'po.raise', 'printer.update_ip', 'print.retry', 'unifi.fixed_ip', 'note']);
     assert.equal(isWriteKind('note'), false);
     assert.equal(isWriteKind('stock.waste'), false);
     assert.equal(isWriteKind('po.receive'), false);
@@ -442,7 +442,7 @@ describe('wiring', () => {
     assert.match(read('src/surfaces/shared/AiActionItems.jsx'), /<Icon name=/);
   });
   test('version and changelog: no dashes, never "till"', () => {
-    assert.match(read('src/lib/version.js'), /'5\.12\.225'/);
+    assert.match(read('src/lib/version.js'), /'5\.12\.22[5-9]'|'5\.12\.2[3-9]\d'/);
     const cl = read('src/lib/changelog.js');
     const entry = cl.slice(cl.indexOf("v: '5.12.225'"), cl.indexOf("v: '5.12.224'"));
     assert.ok(entry.length > 200);

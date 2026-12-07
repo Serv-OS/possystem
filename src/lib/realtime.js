@@ -22,6 +22,7 @@ import { closedCheckRefundFields, closedCheckTaxFields, serverTipFields } from '
 import { resolvePushSnapshot, isNewerPush } from './configPushReceive';
 import { createMsmTillWatch, startMsmCatchUp, isUnattendedDevice, markSeen } from './msm/msmTillWatch.js';
 import { fetchMenuStockFacts, mergeStockFacts } from './menuStockFacts.js';
+import { applyPrinterRow } from './print/printerRegistrySync.js';
 import { merge86, stockRowNeeds86Refresh } from './eightySixSync.js';
 // v5.6.83: the same prepend-only ceiling the store applies. Cross-device inserts and
 // refund echoes land here, so capping only the local sale paths would still let a busy
@@ -926,6 +927,25 @@ export function startRealtime(store, locationId = LOCATION_ID) {
     });
   channels.push(activityChannel);
   kioskAlertsRealtimeStarted(store, locationId);
+
+  // ── Printers: a new address reaches this device's printer list (5.12.226, Device doctor) ──
+  // A manager's Yes to "printer moved" changes printers.ip on the server; PrintOrchestrator prints to
+  // this device's own copy of the list, so the copy follows (lib/print/printerRegistrySync.js).
+  const printersChannel = supabase
+    .channel(`printers:${locationId}`)
+    .on('postgres_changes', {
+      event: 'UPDATE', schema: 'public', table: 'printers', filter: `location_id=eq.${locationId}`,
+    }, ({ new: row }) => {
+      try {
+        const list = JSON.parse(localStorage.getItem('rpos-printers') || '[]');
+        const next = applyPrinterRow(list, row, locationId);
+        if (!next) return;
+        localStorage.setItem('rpos-printers', JSON.stringify(next));
+        window.dispatchEvent(new Event('rpos-printers-updated'));
+      } catch { /* the next load or Push to POS catches up */ }
+    })
+    .subscribe();
+  channels.push(printersChannel);
 
   // Single teardown path (resets _rtLocation too) so a later startRealtime re-subscribes cleanly.
   return stopRealtime;

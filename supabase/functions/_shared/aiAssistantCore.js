@@ -489,7 +489,7 @@ const PERIOD_PROPS = {
 };
 const VENUE_PROP = { type: 'string', description: 'The venue id from list_venues. Leave it out when there is only one venue.' };
 
-export const TOOL_NAMES = ['list_venues', 'get_sales_for_period', 'get_sales_detail', 'get_venue_now'];
+export const TOOL_NAMES = ['list_venues', 'get_sales_for_period', 'get_sales_detail', 'get_venue_now', 'get_device_health'];
 
 /** The tools for a caller: everything for 'full', the same tools without labour or profit for 'view', none for 'none'. */
 export function toolsFor(flags) {
@@ -535,6 +535,12 @@ export function toolsFor(flags) {
     {
       name: 'get_venue_now',
       description: 'What is happening at one venue right now: money taken today so far, open tables, team on shift, and alerts (ops, maintenance, stock, deliveries due).',
+      input_schema: { type: 'object', properties: { venue: VENUE_PROP }, required: [] },
+    },
+    {
+      // 5.12.226 (Device doctor): read only.
+      name: 'get_device_health',
+      description: 'Printers, POS and kitchen screens at one venue right now: is each printer printing (and stuck tickets), which screens are on and their app version, the network (UniFi) on the last check, and Device doctor fixes waiting for a Yes. THE tool for "is the kitchen printer OK?", "why is nothing printing?", "is the WiFi OK?".',
       input_schema: { type: 'object', properties: { venue: VENUE_PROP }, required: [] },
     },
   ];
@@ -583,6 +589,7 @@ export function buildSystemPrompt({ venues = [], level = 'full', who = null, foc
     'Money comes back already written in the venue\'s currency: repeat it as given. Never add amounts in different currencies together.',
     'Only state figures a tool gave you. If a tool says it could not read something, say so plainly; never guess a number.',
     'You can only read. You cannot change prices, the menu, the rota or anything else: say they can do that in Back Office.',
+    'For printers, POS screens and WiFi use get_device_health. A printer fix (a new address, reprinting tickets) is offered in Action items for a manager to say Yes to: you cannot do it yourself.',
   ];
   if (levelOf(level) === 'view') lines.push('This person may not see labour cost, labour % or profit. If asked, say a manager can see those.');
   if (who) lines.push(`You are talking to ${who}.`);

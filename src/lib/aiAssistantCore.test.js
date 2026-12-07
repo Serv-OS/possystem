@@ -359,7 +359,7 @@ describe('wiring', () => {
   });
   test('every venue a tool names is checked against the caller\'s allowed list; results stripped by level', () => {
     const picks = fn.match(/pickVenues\(input\?\.venue, caller\.allowed/g) || [];
-    assert.equal(picks.length, 3);
+    assert.equal(picks.length, 4);   // 5.12.226: get_device_health too
     assert.match(fn, /return stripForLevel\(out, caller\.level\)/);
     assert.match(fn, /if \(loc && !ids\.includes\(loc\)\)/);
     assert.match(fn, /ownerVenueIds\(/);

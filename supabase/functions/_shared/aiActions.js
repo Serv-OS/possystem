@@ -20,15 +20,22 @@ import { addDays, businessDayOf, businessDayStartMs, wallClock } from './busines
 import { hhmmText } from './venueDates.js';
 import { packsForBase } from './purchasingRules.js';
 import { moneyText, pctChange, weekdayName } from './aiAssistantCore.js';
+import { DOCTOR_KINDS, DOCTOR_AGENT, doctorDoneWords } from './deviceDoctor.js';
 
 // ── kinds ────────────────────────────────────────────────────────────────────────────────────
 
-/** Kinds that WRITE when a person says Yes: each is one manager-approve action. */
-export const WRITE_KINDS = Object.freeze(['timesheet.approve', 'timeoff.decide', 'po.raise']);
+/** Kinds that WRITE through manager-approve when a person says Yes (the morning brief's). */
+export const MANAGER_APPROVE_KINDS = Object.freeze(['timesheet.approve', 'timeoff.decide', 'po.raise']);
+/**
+ * Kinds that WRITE when a person says Yes. 5.12.226: the Device doctor's three (printer.update_ip,
+ * print.retry, unifi.fixed_ip) run in _shared/deviceDoctorExec.ts, behind the same fence.
+ */
+export const WRITE_KINDS = Object.freeze([...MANAGER_APPROVE_KINDS, ...DOCTOR_KINDS]);
 /** Info only: Yes means "seen", nothing runs. */
 export const INFO_KINDS = Object.freeze(['note']);
 export const ACTION_KINDS = Object.freeze([...WRITE_KINDS, ...INFO_KINDS]);
-export const AGENTS = Object.freeze(['morning_brief']);
+export const AGENTS = Object.freeze(['morning_brief', DOCTOR_AGENT]);
+export const isManagerApproveKind = (kind) => MANAGER_APPROVE_KINDS.includes(String(kind || ''));
 export const STATUSES = Object.freeze(['pending', 'approved', 'declined', 'done', 'failed', 'expired']);
 /** How far each agent may go. Only 'suggest' exists today; 'off' stops the agent. */
 export const AUTONOMY = Object.freeze(['off', 'suggest']);
@@ -150,6 +157,7 @@ export function resultWords(item) {
     }
     if (item.kind === 'timesheet.approve') return 'Done: timesheet approved.';
     if (item.kind === 'timeoff.decide') return item.payload?.decision === 'denied' ? 'Done: time off declined.' : 'Done: time off approved.';
+    if (DOCTOR_KINDS.includes(item.kind)) return doctorDoneWords(item);
     return 'Done.';
   }
   return '';
