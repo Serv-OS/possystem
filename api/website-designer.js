@@ -27,6 +27,7 @@
  */
 
 import { requireUser } from './_userAuth.js';
+import { aiFetch, venueFor } from './_lib/aiMeter.js';
 import { assembleVenueFacts, factsSummaryLines, restSelect } from './_lib/website/venueFacts.js';
 import { buildPatchTool, describeBlocks, schemasFromModule, FALLBACK_BLOCK_SCHEMAS, TOOL_NAME, PAGE_KINDS } from './_lib/website/schemaToTool.js';
 import { buildSystemPrompt, buildUserMessage, historyTurns, pickLayout, LAYOUT_IDS } from './_lib/website/designerPrompt.js';
@@ -624,6 +625,9 @@ export async function runDesigner({ body, user, reached = [], env = globalThis.p
 
   const apiKey = env.ANTHROPIC_API_KEY;
   if (!apiKey) return { status: 500, json: { error: 'AI not configured' } };
+  // 5.12.222: the model calls are booked against the AI allowance (api/_lib/aiMeter.js); the
+  // database reads and writes keep the plain fetch.
+  const aiFetchImpl = aiFetch({ feature: 'website_designer', locationId: venueFor(null, { reached }), userId: user?.id, env, fetchImpl: fetchImpl || fetch });
   const model = mode === 'page' ? (env.WEBSITE_DESIGNER_PAGE_MODEL || DEFAULT_PAGE_MODEL) : (env.WEBSITE_DESIGNER_MODEL || DEFAULT_MODEL);
   const schemas = await loadBlockSchemas(importers.schemas);
   const validate = await loadValidator(importers.validator);
@@ -648,7 +652,7 @@ export async function runDesigner({ body, user, reached = [], env = globalThis.p
   for (let attempt = 0; attempt < 2; attempt++) {
     let out;
     try {
-      out = await callClaude({ apiKey, model, system, messages, tool, fetchImpl, allowFetch: linksIn(message).length > 0 || linksIn(historyText(facts.recent_messages)).length > 0 });
+      out = await callClaude({ apiKey, model, system, messages, tool, fetchImpl: aiFetchImpl, allowFetch: linksIn(message).length > 0 || linksIn(historyText(facts.recent_messages)).length > 0 });
     } catch (e) {
       return { status: 502, json: { error: e?.message || 'The designer could not be reached.' } };
     }

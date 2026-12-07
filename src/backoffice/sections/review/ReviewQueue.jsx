@@ -12,6 +12,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase, getActiveLocationSync } from '../../../lib/supabase';
 import { Icon } from '../../../components/ServOSIcons';
+import { aiRequestInit } from '../../../lib/aiRequest';
 
 const SOURCE_LABEL = { google: 'Google', tripadvisor: 'TripAdvisor', facebook: 'Facebook', thefork: 'TheFork', trustpilot: 'Trustpilot', booking: 'Booking.com', yelp: 'Yelp', opentable: 'OpenTable', ubereats: 'Uber Eats', deliveroo: 'Deliveroo', justeat: 'Just Eat' };
 const TONES = ['Warm', 'Professional', 'Apologetic', 'Brief'];
@@ -35,15 +36,13 @@ const S = {
 };
 
 async function draftFor(fb, venueName) {
-  const res = await fetch('/api/review-draft', {
-    method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
+  // 5.12.222: sent with this session's sign in and venue (aiRequestInit), as every AI call is.
+  const res = await fetch('/api/review-draft', await aiRequestInit({
       feedback: { rating: fb.rating, comment: fb.comment, private_detail: fb.private_detail, customer_name: fb.customer_name, is_public: fb.is_public, source_platform: fb.source_platform },
       venue: { name: venueName || undefined },
       kind: fb.is_public ? 'public_reply' : 'private_recovery',
       tone: fb.__tone || undefined,
-    }),
-  });
+  }));
   const j = await res.json().catch(() => ({}));
   if (!res.ok || j.error) throw new Error(j.error || `Draft failed (${res.status})`);
   return j.draft || '';

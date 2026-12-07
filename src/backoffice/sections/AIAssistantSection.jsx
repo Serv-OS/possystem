@@ -1,7 +1,12 @@
+import { useState } from 'react';
 import AIChat from '../../components/AIChat';
 import { Icon } from '../../components/ServOSIcons';
+import AiUsagePanel, { AiUsageLine } from './AiUsagePanel';
 
 export default function AIAssistantSection() {
+  // 5.12.222: AI usage and key (the monthly allowance, by feature and site; the company's own key).
+  const [usage, setUsage] = useState(false);
+  if (usage) return <AiUsagePanel onClose={() => setUsage(false)} />;
   return (
     <div style={{ display:'flex', flexDirection:'column', height:'100%', overflow:'hidden' }}>
       {/* Header */}
@@ -12,8 +17,9 @@ export default function AIAssistantSection() {
             <div style={{ fontSize:16, fontWeight:800, color:'var(--t1)' }}>AI Assistant</div>
             <div style={{ fontSize:11, color:'var(--t3)', marginTop:1 }}>Sales · Menu · Servers · Floor · Reporting</div>
           </div>
-          <div style={{ marginLeft:'auto', padding:'4px 10px', borderRadius:20, background:'var(--acc-d)', border:'1px solid var(--acc-b)', fontSize:11, fontWeight:700, color:'var(--acc)' }}>
-            Claude Sonnet
+          <div style={{ marginLeft:'auto', display:'flex', gap:8, alignItems:'center' }}>
+            <AiUsageLine onOpen={() => setUsage(true)} />
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setUsage(true)}>Usage and key</button>
           </div>
         </div>
 

@@ -19,6 +19,7 @@
  */
 
 import { requireVenueUser } from './_userAuth.js';
+import { aiFetch } from './_lib/aiMeter.js';
 import { invoiceScanSystem, invoiceScanAsk } from '../src/lib/stock/invoiceScanPrompt.js';
 
 // 5.12.57 (US basics batch 7): the text is the site's (src/lib/stock/invoiceScanPrompt.js). The body
@@ -44,7 +45,8 @@ export default async function handler(req, res) {
     : { type: 'image', source: { type: 'base64', media_type, data: image } };
 
   try {
-    const response = await fetch('https://api.anthropic.com/v1/messages', {
+    const metered = aiFetch({ feature: 'invoice_scan', locationId: req.body?.location_id ?? null, userId: who.user?.id });   // 5.12.222
+    const response = await metered('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: {
         'content-type': 'application/json',

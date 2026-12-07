@@ -12,6 +12,9 @@
  *   • Token-efficient: ~3-5K tokens per call vs 10K+ for the chat endpoint.
  */
 
+import { requireUser } from './_userAuth.js';
+import { aiFetch, venueFor } from './_lib/aiMeter.js';
+
 const SYSTEM_PROMPT = `You are a voice-order parser for a restaurant POS system.
 
 A server has just spoken an order at the table. You receive the transcript and
@@ -133,6 +136,13 @@ export function comboWithSteps(m) {
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+  // 5.12.222: a POS bound to the venue, or a signed in person who reaches it (it was open to anyone
+  // with the address, on the ServOS key), and every call is booked against the AI allowance.
+  const who = await requireUser(req, {
+    locationId: req.body?.location_id ?? null, venueRequired: false, device: 'pos',
+    signInMessage: 'Voice orders need this device to be signed in to the venue.',
+  });
+  if (!who.ok) return res.status(who.status).json({ error: who.error });
 
   const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
   if (!ANTHROPIC_API_KEY) return res.status(500).json({ error: 'AI not configured' });
@@ -228,7 +238,8 @@ export default async function handler(req, res) {
     `Modifier groups (${compactGroups.length}):\n${JSON.stringify(compactGroups)}`;
 
   try {
-    const response = await fetch('https://api.anthropic.com/v1/messages', {
+    const metered = aiFetch({ feature: 'voice_order', locationId: venueFor(req.body?.location_id, who), userId: who.user?.id });
+    const response = await metered('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

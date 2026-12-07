@@ -1,5 +1,16 @@
 export const CHANGELOG = [
   {
+    v: '5.12.222',
+    date: '7 Dec 2026',
+    items: [
+      'AI spend limit. Every AI feature (shift and Back Office assistant, Build rota with AI, review reply drafts, invoice scan, SOP reader, menu import, voice orders, website designer, menu translation, team chat checks) now goes through one meter, so the ServOS AI bill cannot run away.',
+      'Before each AI request, the most it could cost is booked against the company\'s monthly AI allowance (20 US dollars by default) and an overall allowance for every company together (300 US dollars). Over either, or more than 40 requests a minute for one feature, the request is not sent and the person reads why and when it resets. Each request is then settled at what it really cost.',
+      'Back Office, AI Assistant, Usage and key: this month\'s AI spend against the allowance, by feature and by site. An owner or admin can add their own Anthropic key (checked, stored encrypted, only the last 4 characters shown): AI then runs on their own Anthropic bill with no ServOS allowance. They can also switch AI off for the whole company.',
+      'Security: review reply drafts and voice orders now need a sign in. Both could be used by anyone who found their address, on the ServOS AI key.',
+      'Database update needed: 20270108a_OPS_ai_spend.sql (two private tables). AI works as before until it is run and the meter is switched on.',
+    ],
+  },
+  {
     v: '5.12.221',
     date: '5 Dec 2026',
     items: [

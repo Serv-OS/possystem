@@ -12,6 +12,7 @@
  */
 
 import { requireVenueUser } from './_userAuth.js';
+import { aiFetch } from './_lib/aiMeter.js';
 
 const SYSTEM = `You transcribe a restaurant's standard operating procedure (SOP) document into plain text.
 Write out every word of the document in reading order. Keep headings, numbered steps, bullet points and
@@ -37,7 +38,8 @@ export default async function handler(req, res) {
     : { type: 'image', source: { type: 'base64', media_type, data: image } };
 
   try {
-    const response = await fetch('https://api.anthropic.com/v1/messages', {
+    const metered = aiFetch({ feature: 'sop_text', locationId: req.body?.location_id ?? null, userId: who.user?.id });   // 5.12.222
+    const response = await metered('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-api-key': ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
       body: JSON.stringify({
