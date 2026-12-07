@@ -456,8 +456,8 @@ export function fixedIpProposal(printer, mac, ip, networkId = null) {
   const label = printerLabel(printer?.name);
   return {
     kind: 'unifi.fixed_ip', target_key: String(printer?.id),
-    title: `Keep the ${label} at ${ip}`,
-    why: 'Yes asks UniFi to always give it this address, so it cannot move again and stop printing.',
+    title: `Lock the ${label} to ${ip} so it can never move`,
+    why: 'Nothing is wrong now. Yes asks UniFi to always give this printer the same address, so it can never move and stop printing.',
     payload: { printer_id: String(printer?.id), printer_name: label, mac: normMac(mac), ip, network_id: networkId || null },
     ttlMs: WRITE_TTL_MS,
   };

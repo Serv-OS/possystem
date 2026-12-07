@@ -115,7 +115,7 @@ describe('learning the hardware address', () => {
     const r = run({ printers: [fresh], health: [okHealth], unifi: { clients: [client(MAC, '10.0.0.104')], devices: null } });
     assert.deepEqual(r.learn, [{ printer_id: 'prn-1', mac, ip: '10.0.0.104' }]);
     const fix = r.proposals.find((p) => p.kind === 'unifi.fixed_ip');
-    assert.equal(fix.title, 'Keep the Kitchen printer at 10.0.0.104');
+    assert.equal(fix.title, 'Lock the Kitchen printer to 10.0.0.104 so it can never move');
     assert.deepEqual(fix.payload, { printer_id: 'prn-1', printer_name: 'Kitchen printer', mac, ip: '10.0.0.104', network_id: 'net1' });
   });
   test('not when UniFi already keeps it fixed, and never from a guess (two clients at one address)', () => {
