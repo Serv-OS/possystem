@@ -1,0 +1,216 @@
+// supabase/functions/ai-actions/index.ts
+//
+// 5.12.225: AI ACTION ITEMS (Peter, 7 Dec 2026). The AI suggests; a person says Yes or No; only on
+// Yes does the server carry it out. Every agent starts at "Suggests only": nothing here lets the AI
+// write by itself. The rules are in _shared/aiActions.js (pure, tested).
+//
+//   POST { action: 'list', ops_location_id?, pin?, history? }
+//     200 { ok, items: [...], briefs: [...], may_approve, needs_update? }
+//         items: waiting ones, then the last two days' answered ones (history: the last 200 answered,
+//         the audit log, for Back Office). briefs: the latest morning brief per venue.
+//   POST { action: 'decide', id, decision: 'yes' | 'no', ops_location_id?, pin? }
+//     200 { ok, item }   the item as it now stands (done, failed, declined), with its words
+//     403/409            not this person's to answer, already answered, expired
+//
+// WHO (the same rule as ai-assistant, one copy in _shared/aiCaller.ts): a Back Office login (Owner
+// app, Back Office) over the venues it reaches; a Manager app device paired to ops_location_id with
+// the staff PIN read here. A write item (timesheet, time off, supplier order) is answered only by
+// someone manager-approve would let do it by hand: a PIN holder with approvals (manager, owner, or
+// the manager_approvals permission), or an owner, admin or manager login. Supervisors and staff see
+// the items; a manager answers them.
+//
+// ON YES: the item is flipped from pending in ONE update (where status = 'pending' and not expired),
+// so a double tap, or two phones at once, can never run it twice. Then it runs through
+// manager-approve, server to server, carrying the caller's OWN sign in and PIN: manager-approve's
+// device fence, PIN check, venue fence and wf_audit row all apply exactly as when the person does it
+// by hand. Its answer is stored on the item (done or failed). ON NO: declined, nothing runs.
+// ai_actions is the audit log: rows are never deleted.
+
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { secondStepRefusal } from '../_shared/second-step.ts';
+import { aiCallerTools } from '../_shared/aiCaller.ts';
+import {
+  parseDecision, mayDecide, stillOpen, flipTo, isWriteKind, approveBody, outcomeOf, resultWords, briefForLevel, EXPIRED_WORDS,
+} from '../_shared/aiActions.js';
+
+const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
+const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
+
+const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
+const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+const ops = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { autoRefreshToken: false, persistSession: false } });
+const platform = createClient(Deno.env.get('PLATFORM_SUPABASE_URL') ?? '', Deno.env.get('PLATFORM_SUPABASE_SERVICE_ROLE_KEY') ?? '', { auth: { autoRefreshToken: false, persistSession: false } });
+const { whoIsAsking, readVenues } = aiCallerTools({ ops, platform, serviceRole: SERVICE_ROLE });
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const NEEDS_UPDATE = 'Action items need a database update (20270109a). Nothing was changed.';
+const isMissingTable = (e: any) => !!e && /42P01|PGRST205|does not exist|Could not find the table/i.test(`${e.code || ''} ${e.message || ''}`);
+const ITEM_COLS = 'id, org_id, location_id, agent, kind, target_key, title, why, payload, status, created_at, expires_at, decided_by_name, decided_by_kind, decided_at, finished_at, result';
+// A write gets a minute: a lost answer must not read as a refusal (the item then says to check by hand).
+const APPROVE_TIMEOUT_MS = 60000;
+
+// What a screen is shown of an item: never the raw payload ids beyond what it needs.
+function shape(item: any, caller: any, names: Record<string, string>) {
+  const p = item.payload || {};
+  return {
+    id: item.id, location_id: item.location_id, venue: names[item.location_id] || '', agent: item.agent,
+    kind: item.kind, is_write: isWriteKind(item.kind), title: item.title, why: item.why || '',
+    lines: Array.isArray(p.display) ? p.display.slice(0, 30) : [],
+    decision: item.kind === 'timeoff.decide' ? (p.decision || null) : null,
+    status: item.status, created_at: item.created_at, expires_at: item.expires_at,
+    decided_by_name: item.decided_by_name || null, decided_by_kind: item.decided_by_kind || null, decided_at: item.decided_at || null,
+    result_words: resultWords(item),
+    can_decide: item.status === 'pending' && mayDecide(caller, item).ok,
+  };
+}
+
+// Pending items past their time are marked expired when anyone looks (the audit log keeps them).
+async function expireOld(venueIds: string[]) {
+  if (!venueIds.length) return;
+  await ops.from('ai_actions').update({ status: 'expired', finished_at: new Date().toISOString(), result: { ok: false, error: EXPIRED_WORDS } })
+    .in('location_id', venueIds).eq('status', 'pending').lte('expires_at', new Date().toISOString());
+}
+
+// Is the thing still waiting? A timesheet someone approved by hand, or a time off request already
+// answered, is not run again: the item is closed as already dealt with.
+async function stillWaiting(item: any): Promise<string | null> {
+  const id = item?.payload?.target_id;
+  if (item.kind === 'timesheet.approve') {
+    const { data: ts } = await ops.from('wf_timesheets').select('id, location_id, status, clock_out').eq('id', id).maybeSingle();
+    if (!ts || ts.location_id !== item.location_id) return 'That timesheet is no longer there. Nothing was done.';
+    if (!ts.clock_out) return 'That shift is open again. Nothing was done.';
+    if (ts.status === 'approved' || ts.status === 'paid') return 'Already approved. Nothing was done.';
+  }
+  if (item.kind === 'timeoff.decide') {
+    const { data: lv } = await ops.from('wf_time_off').select('id, location_id, status').eq('id', id).maybeSingle();
+    if (!lv || lv.location_id !== item.location_id) return 'That time off request is no longer there. Nothing was done.';
+    if (lv.status !== 'pending') return 'Already answered. Nothing was done.';
+  }
+  return null;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  const secondStepBlock = await secondStepRefusal(req); if (secondStepBlock) return secondStepBlock; // docs/SECOND_STEP.md
+  if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
+
+  let body: any; try { body = await req.json(); } catch { return json({ error: 'bad json' }, 400); }
+  const action = String(body?.action || '');
+  const loc = typeof body?.ops_location_id === 'string' ? body.ops_location_id.trim() : '';
+  if (loc && !UUID.test(loc)) return json({ error: 'That venue is not one of yours.' }, 403);
+  const pin = body?.pin != null ? String(body.pin).trim() : '';
+
+  try {
+    const who = await whoIsAsking(req, loc, pin, { what: 'action items', levelNeeded: false });
+    if (!who.ok) return who.res;
+    const caller = who.caller;
+    const venueIds = loc ? caller.allowed.filter((id) => id === loc) : caller.allowed;
+
+    // ── list ──────────────────────────────────────────────────────────────────────────────
+    if (action === 'list') {
+      try { await expireOld(venueIds); } catch { /* the read below still answers */ }
+      const history = body?.history === true;
+      const since = new Date(Date.now() - 2 * 86400000).toISOString();
+      const [pend, done, briefs] = await Promise.all([
+        ops.from('ai_actions').select(ITEM_COLS).in('location_id', venueIds).eq('status', 'pending').order('created_at').order('id').limit(100),
+        history
+          ? ops.from('ai_actions').select(ITEM_COLS).in('location_id', venueIds).neq('status', 'pending').order('created_at', { ascending: false }).order('id').limit(200)
+          : ops.from('ai_actions').select(ITEM_COLS).in('location_id', venueIds).neq('status', 'pending').gte('created_at', since).order('created_at', { ascending: false }).order('id').limit(50),
+        ops.from('ai_briefs').select('id, location_id, brief_day, report_day, body, created_at').in('location_id', venueIds).eq('status', 'ok')
+          .gte('created_at', since).order('brief_day', { ascending: false }).limit(200),
+      ]);
+      const err = pend.error || done.error || briefs.error;
+      if (err && isMissingTable(err)) return json({ ok: true, items: [], briefs: [], may_approve: caller.mayApprove, needs_update: true });
+      if (err) throw new Error(err.message);
+      const venues = await readVenues(venueIds);
+      const names: Record<string, string> = {};
+      for (const v of Object.values(venues)) names[v.id] = v.name;
+      const latest: Record<string, any> = {};
+      for (const b of briefs.data ?? []) if (!latest[b.location_id]) latest[b.location_id] = b;
+      // Labour and profit never reach someone who may not see them (a supervisor; staff see none).
+      const level = caller.level === 'full' ? 'full' : 'view';
+      return json({
+        ok: true, may_approve: caller.mayApprove,
+        items: [...(pend.data ?? []), ...(done.data ?? [])].map((i) => shape(i, caller, names)),
+        briefs: caller.level === 'none' ? [] : Object.values(latest).map((b: any) => ({
+          id: b.id, location_id: b.location_id, venue: names[b.location_id] || '', brief_day: b.brief_day, report_day: b.report_day,
+          created_at: b.created_at, ...briefForLevel(b.body || {}, level),
+        })),
+      });
+    }
+
+    // ── decide ────────────────────────────────────────────────────────────────────────────
+    if (action === 'decide') {
+      const id = String(body?.id || '');
+      if (!UUID.test(id)) return json({ error: 'That action item was not found.' }, 404);
+      const decision = parseDecision(body?.decision);
+      if (!decision) return json({ error: 'Say Yes or No.' }, 400);
+
+      const { data: item, error: readErr } = await ops.from('ai_actions').select(ITEM_COLS).eq('id', id).maybeSingle();
+      if (readErr && isMissingTable(readErr)) return json({ error: NEEDS_UPDATE }, 503);
+      if (readErr) throw new Error(readErr.message);
+      if (!item || !caller.allowed.includes(item.location_id)) return json({ error: 'That action item was not found.' }, 404);
+      const venues = await readVenues([item.location_id]);
+      const names = { [item.location_id]: venues[item.location_id]?.name || '' };
+
+      const allowed = mayDecide(caller, item);
+      if (!allowed.ok) return json({ error: allowed.error }, allowed.status);
+      const open = stillOpen(item, Date.now());
+      if (!open.ok) {
+        if (open.expire) await expireOld([item.location_id]);
+        return json({ error: open.error }, open.status);
+      }
+
+      const nowIso = new Date().toISOString();
+      const who = { decided_by_id: caller.actorId, decided_by_name: caller.actorName, decided_by_kind: caller.kind === 'device' ? 'staff_pin' : 'office', decided_at: nowIso };
+
+      // A Yes on a write: is it still waiting, and is what would run well formed? If not, it is
+      // closed here and nothing runs.
+      const runs = decision === 'yes' && isWriteKind(item.kind);
+      const mb = runs ? approveBody(item) : null;
+      if (runs) {
+        const stale = mb ? await stillWaiting(item) : 'ServOS could not read what this would do. Nothing was done.';
+        if (stale) {
+          const { data: closed } = await ops.from('ai_actions').update({ ...who, status: mb ? 'expired' : 'failed', finished_at: nowIso, result: { ok: false, error: stale } })
+            .eq('id', id).eq('status', 'pending').select(ITEM_COLS).maybeSingle();
+          if (!closed) return json({ error: 'Someone has already answered this one.' }, 409);
+          return json({ ok: true, item: shape(closed, caller, names) });
+        }
+      }
+
+      // THE FLIP: one update, only from pending and before it expires. A second tap finds no row.
+      const { data: flipped, error: flipErr } = await ops.from('ai_actions')
+        .update({ ...who, status: flipTo(item.kind, decision), ...(runs ? {} : { finished_at: nowIso }), ...(decision === 'no' ? { result: { ok: true, declined: true } } : (!runs ? { result: { ok: true, seen: true } } : {})) })
+        .eq('id', id).eq('status', 'pending').gt('expires_at', nowIso).select(ITEM_COLS).maybeSingle();
+      if (flipErr) throw new Error(flipErr.message);
+      if (!flipped) return json({ error: 'Someone has already answered this one.' }, 409);
+      if (!runs) return json({ ok: true, item: shape(flipped, caller, names) });
+
+      // Run it through manager-approve as THIS person: their own sign in, their own PIN.
+      let outcome: { status: string; result: any };
+      try {
+        const res = await fetch(`${SUPABASE_URL}/functions/v1/manager-approve`, {
+          method: 'POST',
+          signal: AbortSignal.timeout(APPROVE_TIMEOUT_MS),
+          headers: { 'Content-Type': 'application/json', Authorization: req.headers.get('Authorization') ?? '' },
+          body: JSON.stringify({ ...mb, ...(caller.kind === 'device' ? { pin } : {}) }),
+        });
+        const data = await res.json().catch(() => null);
+        outcome = outcomeOf(res.ok, data);
+      } catch (e) {
+        console.error('[ai-actions] manager-approve', (e as Error)?.message);
+        outcome = { status: 'failed', result: { ok: false, unknown: true, error: 'ServOS did not answer in time. Check by hand (Team or Kitchen) before doing it again.' } };
+      }
+      const { data: finished, error: finErr } = await ops.from('ai_actions')
+        .update({ status: outcome.status, result: outcome.result, finished_at: new Date().toISOString() })
+        .eq('id', id).eq('status', 'approved').select(ITEM_COLS).maybeSingle();
+      if (finErr) console.error('[ai-actions] store result', finErr.message);
+      return json({ ok: true, item: shape(finished || { ...flipped, ...outcome }, caller, names) });
+    }
+
+    return json({ error: `unknown action: ${action}` }, 400);
+  } catch (e) {
+    console.error('[ai-actions]', (e as Error)?.message);
+    return json({ error: 'Action items could not be loaded just now. Try again in a moment.' }, 500);
+  }
+});

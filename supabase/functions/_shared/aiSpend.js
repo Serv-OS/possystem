@@ -46,6 +46,8 @@ export const FEATURES = {
   website_designer: { label: 'Website designer', maxTokens: 32000 },
   menu_translate: { label: 'Menu translation', maxTokens: 16000 },
   team_chat: { label: 'Team chat translation and checks', maxTokens: 400 },
+  // 5.12.225: the morning brief (one call per venue per morning; it proposes action items, never acts)
+  morning_brief: { label: 'Morning brief and action items', maxTokens: 2000 },
 };
 export const featureLabel = (k) => FEATURES[k]?.label || 'Other AI';
 

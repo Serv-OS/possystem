@@ -336,7 +336,8 @@ describe('the phone client (src/lib/askAi.js)', () => {
 });
 
 describe('wiring', () => {
-  const fn = read('supabase/functions/ai-assistant/index.ts');
+  // 5.12.225: who is asking moved to _shared/aiCaller.ts (ai-actions and ai-morning-brief share it).
+  const fn = read('supabase/functions/ai-assistant/index.ts') + read('supabase/functions/_shared/aiCaller.ts');
   test('the function checks the caller itself, second step first', () => {
     assert.match(fn, /secondStepRefusal\(req\)/);
     assert.match(fn, /Authorization/);
@@ -349,7 +350,7 @@ describe('wiring', () => {
   });
   test('a paired device needs a PIN, read on the server; a staff id from the phone is never used', () => {
     assert.match(fn, /from\('ops_devices'\)\.select\('id'\)\.eq\('device_uid', user\.id\)\.eq\('location_id', loc\)/);
-    assert.match(fn, /if \(!pin\) return \{ ok: false, res: json\(\{ error: 'Enter your PIN/);
+    assert.match(fn, /if \(!pin\) return \{ ok: false, res: json\(\{ error: [`']Enter your PIN/);
     assert.match(fn, /from\('staff_members'\)\.select\([^)]*\)\.eq\('location_id', loc\)\.eq\('pin', String\(pin\)\)/);
     assert.match(fn, /roleFlags\(op\.role, op\.permissions\)/);
     assert.match(fn, /NO_REPORTS_WORDS/);
@@ -393,6 +394,6 @@ describe('wiring', () => {
     const entry = cl.slice(cl.indexOf("v: '5.12.224'"), cl.indexOf("v: '5.12.223'"));
     assert.ok(entry.length > 100);
     assert.doesNotMatch(entry, /[–—]|\btill\b/i);
-    assert.match(read('src/lib/version.js'), /'5\.12\.224'/);
+    assert.match(cl, /v: '5\.12\.224'/);
   });
 });

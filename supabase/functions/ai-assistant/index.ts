@@ -24,13 +24,12 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { secondStepRefusal } from '../_shared/second-step.ts';
 import { aiFetch } from '../_shared/aiMeter.ts';
-import { ownerVenueIds, venueMeta } from '../_shared/ownerSnapshot.js';
-import { roleFlags } from '../_shared/managerAccess.js';
+import { aiCallerTools, type Venue, type Caller } from '../_shared/aiCaller.ts';
 import {
   resolvePeriod, comparePeriod, chunkDays, sumTrading, combineByCurrency, salesPeriodResult, compareResult,
-  venueToday, weekdayName, clockOf, countedChecks, detailView, summariseNow, levelOf, levelForOfficeRole,
+  venueToday, weekdayName, countedChecks, detailView, summariseNow,
   stripForLevel, toolsFor, pickVenues, buildSystemPrompt, cleanMessages, runAgent, moneyText,
-  DETAIL_CHECK_COLS, MAX_DETAIL_DAYS, MAX_DETAIL_ROWS, TOO_MANY_WORDS, NO_REPORTS_WORDS, ASSISTANT_MODEL, ASSISTANT_MAX_TOKENS,
+  DETAIL_CHECK_COLS, MAX_DETAIL_DAYS, MAX_DETAIL_ROWS, TOO_MANY_WORDS, ASSISTANT_MODEL, ASSISTANT_MAX_TOKENS,
 } from '../_shared/aiAssistantCore.js';
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
@@ -47,92 +46,10 @@ const MODEL_TIMEOUT_MS = 40000;
 const READ_TIMEOUT_MS = 25000;
 const PARALLEL_READS = 6;
 
-type Venue = { id: string; name: string; currency: string; clock: { timeZone: string; dayStart: string }; demo: boolean };
-type Caller = { kind: 'office' | 'device'; level: 'full' | 'view'; allowed: string[]; userId: string | null; who: string | null };
 
 // ── who is asking ────────────────────────────────────────────────────────────────────────────
-
-// The PIN is read here, against this venue's staff (manager-approve resolveOperator's rule): an
-// active row first, so a stale inactive duplicate cannot shadow a live PIN.
-async function resolveOperator(loc: string, pin: string) {
-  if (!pin) return null;
-  const { data: rows } = await ops.from('staff_members').select('id, name, role, permissions, active, auth_user_id').eq('location_id', loc).eq('pin', String(pin)).limit(5);
-  return (rows || []).find((r: any) => r.active !== false) || null;
-}
-
-// The venues a Back Office login reaches: the Owner app's list (owner-snapshot).
-async function officeVenues(user: any): Promise<{ ids: string[]; role: string | null }> {
-  const { data: prof } = await ops.from('user_profiles').select('role, org_id').eq('id', user.id).maybeSingle();
-  const role = (prof as any)?.role ?? null;
-  if (role === 'super_admin') {
-    const { data } = await ops.from('locations').select('id').order('id').limit(50);
-    return { ids: (data ?? []).map((l: any) => l.id), role };
-  }
-  const { data } = await ops.from('user_locations').select('location_id').eq('user_id', user.id);
-  const linkedIds = [...new Set((data ?? []).map((r: any) => r.location_id))] as string[];
-  let companyVenues: { id: string; org_id: string | null }[] = [];
-  if (role === 'owner' && (prof as any)?.org_id) {
-    const { data: own, error } = await ops.from('locations').select('id, org_id').eq('org_id', (prof as any).org_id).order('id');
-    if (error) throw new Error(`Could not read the company's venues: ${error.message}`);
-    companyVenues = (own ?? []).map((l: any) => ({ id: l.id, org_id: l.org_id ?? null }));
-  }
-  return { ids: ownerVenueIds({ user, profile: prof ?? null, linkedIds, companyVenues }), role };
-}
-
-async function whoIsAsking(req: Request, loc: string, pin: string): Promise<{ ok: true; caller: Caller } | { ok: false; res: Response }> {
-  const token = (req.headers.get('Authorization') ?? '').replace('Bearer ', '').trim();
-  if (!token) return { ok: false, res: json({ error: 'Sign in to use the AI assistant.' }, 401) };
-  if (token === SERVICE_ROLE) return { ok: false, res: json({ error: 'The AI assistant answers people, not servers.' }, 403) };
-  const { data: { user } } = await ops.auth.getUser(token);
-  if (!user) return { ok: false, res: json({ error: 'Sign in to use the AI assistant.' }, 401) };
-
-  // (b) A Manager app device paired to this venue: the PIN decides who is asking.
-  if (loc) {
-    const { data: dev } = await ops.from('ops_devices').select('id').eq('device_uid', user.id).eq('location_id', loc).eq('active', true).not('claimed_at', 'is', null).maybeSingle();
-    if (dev) {
-      if (!pin) return { ok: false, res: json({ error: 'Enter your PIN to use the AI assistant.' }, 403) };
-      const op: any = await resolveOperator(loc, pin);
-      if (!op) return { ok: false, res: json({ error: 'PIN not recognised' }, 403) };
-      const level = levelOf(roleFlags(op.role, op.permissions));
-      if (level === 'none') return { ok: false, res: json({ error: NO_REPORTS_WORDS }, 403) };
-      return { ok: true, caller: { kind: 'device', level, allowed: [loc], userId: UUID.test(String(op.auth_user_id || '')) ? String(op.auth_user_id) : null, who: op.name || null } };
-    }
-  }
-  if (user.is_anonymous) return { ok: false, res: json({ error: 'This device is not paired to that venue.' }, 403) };
-
-  // (a) A Back Office login: the venues it reaches.
-  const { ids, role } = await officeVenues(user);
-  if (!ids.length) return { ok: false, res: json({ error: 'No venues are linked to your account yet.' }, 403) };
-  if (loc && !ids.includes(loc)) return { ok: false, res: json({ error: 'That venue is not one of yours.' }, 403) };
-  return { ok: true, caller: { kind: 'office', level: levelForOfficeRole(role) as 'full' | 'view', allowed: ids, userId: user.id, who: null } };
-}
-
-// Names, clocks and currencies: the Platform locations row (the reports' and Xero's clock), then the
-// Ops row (manager-snapshot's currency), then the workforce setting.
-async function readVenues(ids: string[]): Promise<Record<string, Venue>> {
-  const orFilter = ids.flatMap((id) => [`ops_location_id.eq.${id}`, `id.eq.${id}`]).join(',');
-  const [{ data: plocs, error: pErr }, { data: orows }, { data: vsRows }] = await Promise.all([
-    platform.from('locations').select('id, ops_location_id, name, timezone, currency, business_day_start').or(orFilter),
-    ops.from('locations').select('id, name, currency, is_demo').in('id', ids),
-    ops.from('wf_venue_settings').select('location_id, currency').in('location_id', ids),
-  ]);
-  if (pErr) throw new Error(`Could not read the venues: ${pErr.message}`);
-  const meta: any = venueMeta(ids, plocs ?? [], vsRows ?? []);
-  const opsRow: Record<string, any> = {};
-  for (const r of orows ?? []) opsRow[(r as any).id] = r;
-  const out: Record<string, Venue> = {};
-  for (const id of ids) {
-    const m = meta[id]; const o = opsRow[id] || {};
-    out[id] = {
-      id,
-      name: (m.found ? m.name : o.name) || o.name || 'Venue',
-      currency: String((m.found ? m.currency : (o.currency || m.currency)) || 'GBP').toUpperCase(),
-      clock: clockOf({ timeZone: m.tz, dayStart: m.dayStart }),
-      demo: o.is_demo === true,
-    };
-  }
-  return out;
-}
+// 5.12.225: the rule lives in _shared/aiCaller.ts (ai-actions and ai-morning-brief use it too).
+const { whoIsAsking, readVenues } = aiCallerTools({ ops, platform, serviceRole: SERVICE_ROLE });
 
 // ── reads ────────────────────────────────────────────────────────────────────────────────────
 
