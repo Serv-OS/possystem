@@ -101,3 +101,12 @@ test('the public config never returns the promo codes', () => {
   assert.doesNotMatch(pub, /[^_]promos:/);
   assert.match(pub, /has_promos:/);
 });
+
+test('5.12.229 at the top, plain words, names the Platform SQL', () => {
+  assert.match(read('../lib/version.js'), /'5\.12\.229'/);
+  const cl = read('../lib/changelog.js');
+  assert.ok(cl.indexOf("v: '5.12.229'") > 0 && cl.indexOf("v: '5.12.229'") < cl.indexOf("v: '5.12.228'"));
+  const entry = cl.slice(cl.indexOf("v: '5.12.229'"), cl.indexOf("v: '5.12.228'"));
+  assert.doesNotMatch(entry, /[\u2013\u2014]|\btills?\b/i);
+  assert.match(entry, /20270112b_PLATFORM_gift_promos\.sql/);
+});
