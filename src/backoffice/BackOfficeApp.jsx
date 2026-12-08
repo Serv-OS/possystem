@@ -1267,7 +1267,7 @@ export default function BackOfficeApp() {
           <PauseGate locationId={authUser && !isMock ? (orgCtx?.locationId || null) : null} open={BO_OPEN_WHILE_PAUSED.includes(section)}
             onOpenBilling={canOpen('billing') ? () => setSection('billing') : null}>
           {section === 'overview'   && <BOOverview setSection={setSection} canOpen={canOpen} orgCtx={orgCtx} aiItems={!isMock && canOpen('ai-manager') ? aiItems : null} />}
-          {section === 'ai-manager' && <AiManager source={aiItems} canOpen={canOpen} setSection={setSection} />}
+          {section === 'ai-manager' && <AiManager source={aiItems} canOpen={canOpen} setSection={setSection} userName={authUser?.user_metadata?.full_name || orgCtx?.userName || null} />}
           {section === 'security'   && <SignInSecurity orgCtx={orgCtx} />}
           {section === 'servos-messages' && <ServosMessages locationId={orgCtx?.locationId || null} />}
           {section === 'billing' && <BoBilling locationId={orgCtx?.locationId || null} />}
