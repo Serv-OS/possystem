@@ -62,6 +62,10 @@ export default function FloorPlanBuilder() {
   const sectionChain = useRef(Promise.resolve());   // one section save at a time
   const [sectionNote, setSectionNote] = useState(null);   // a failed section save, until the next one works
   const canvasRef  = useRef(null);
+  const boardRef   = useRef(null);   // 5.12.247: the scroll area the plan is fitted into
+  const [boardSize, setBoardSize] = useState({ w: 0, h: 0 });
+  const [zoomPick, setZoomPick] = useState(null);   // null = fit the plan to the screen
+  const zoomRef    = useRef(1);
   const dragStart  = useRef(null);   // pre-drag position, for reverting a rejected move
 
   const { markBOChange } = useStore();
@@ -204,6 +208,32 @@ export default function FloorPlanBuilder() {
     !t.parentId && (viewSection === 'all' || (viewSection === OTHER_SECTION ? !sectionIds.has(t.section) : t.section === viewSection))
   );
 
+  // 5.12.247 (Peter: "it needs to be the usable area to actually build a floor plan"): the plan is
+  // drawn zoomed to fill the work area, so tables are a size you can grab and read. The saved
+  // positions do not change: the zoom is only how the builder draws them, and drags are divided
+  // back by it. The plan area is the room the tables use plus space to add more.
+  const planTables = tablesForThisLocation.filter(t => !t.parentId);
+  const planW = Math.max(480, ...planTables.map(t => num(t.x) + num(t.w) + 120));
+  const planH = Math.max(320, ...planTables.map(t => num(t.y) + num(t.h) + 100));
+  const fitZoom = boardSize.w > 0
+    ? Math.min(2.4, Math.max(0.6, Math.min((boardSize.w - 48) / planW, (boardSize.h - 48) / planH)))
+    : 1;
+  const zoom = zoomPick ?? fitZoom;
+  zoomRef.current = zoom;
+  // The drawn plan always fills the work area, so there is room to drop tables anywhere on it.
+  const drawW = Math.max(planW * zoom, boardSize.w - 48);
+  const drawH = Math.max(planH * zoom, boardSize.h - 48);
+  useEffect(() => {
+    const el = boardRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(([entry]) => {
+      const r = entry.contentRect;
+      setBoardSize(prev => (Math.abs(prev.w - r.width) < 2 && Math.abs(prev.h - r.height) < 2 ? prev : { w: r.width, h: r.height }));
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   const addSectionSaved = (sec) => {
     const prev = useStore.getState().locationSections || [];
     const label = String(sec.label || '').trim();
@@ -243,14 +273,16 @@ export default function FloorPlanBuilder() {
     setDragging(tableId);
     setSelected(tableId);
     dragStart.current = { id: tableId, x: table.x, y: table.y };
-    setDragOffset({ x: e.clientX - rect.left - table.x, y: e.clientY - rect.top - table.y });
+    const z = zoomRef.current || 1;
+    setDragOffset({ x: (e.clientX - rect.left) / z - table.x, y: (e.clientY - rect.top) / z - table.y });
   }, [tables]);
 
   const handleMouseMove = useCallback((e) => {
     if (!dragging || !canvasRef.current) return;
     const rect = canvasRef.current.getBoundingClientRect();
-    const x = Math.max(0, Math.round((e.clientX - rect.left - dragOffset.x) / 8) * 8);
-    const y = Math.max(28, Math.round((e.clientY - rect.top - dragOffset.y) / 8) * 8);
+    const z = zoomRef.current || 1;
+    const x = Math.max(0, Math.round(((e.clientX - rect.left) / z - dragOffset.x) / 8) * 8);
+    const y = Math.max(28, Math.round(((e.clientY - rect.top) / z - dragOffset.y) / 8) * 8);
     updateTableLayout(dragging, { x, y });
   }, [dragging, dragOffset, updateTableLayout]);
 
@@ -436,7 +468,7 @@ export default function FloorPlanBuilder() {
       <style>{SV_CSS}</style>
 
       {/* ── Left panel ── */}
-      <div style={{ width:300, borderRight:'1px solid var(--bdr)', display:'flex', flexDirection:'column', background:'var(--bg1)', flexShrink:0, overflow:'hidden' }}>
+      <div style={{ width:268, borderRight:'1px solid var(--bdr)', display:'flex', flexDirection:'column', background:'var(--bg1)', flexShrink:0, overflow:'hidden' }}>
 
         {/* Sections management */}
         <div style={{ padding:'12px 12px 8px', borderBottom:'1px solid var(--bdr)' }}>
@@ -454,9 +486,6 @@ export default function FloorPlanBuilder() {
             textAlign:'left', borderLeft:`2px solid ${viewSection==='all' ? 'var(--acc)' : 'transparent'}`,
           }}>All sections</button>
 
-          <div style={{ fontSize:15, color:'var(--t3)', lineHeight:1.4, margin:'2px 0 6px' }}>
-            Section changes save straight away. {TILLS_TEXT}.
-          </div>
           {sectionNote && (
             <div style={{ fontSize:15, color:'var(--red)', lineHeight:1.4, margin:'0 0 6px', fontWeight:700 }}>{sectionNote}</div>
           )}
@@ -465,9 +494,9 @@ export default function FloorPlanBuilder() {
             const active = viewSection === sec.id;
             const count = tablesForThisLocation.filter(t => t.section === sec.id && !t.parentId).length;
             return (
-              <div key={sec.id} style={{ display:'flex', alignItems:'center', marginBottom:2 }}>
+              <div key={sec.id} style={{ display:'flex', alignItems:'center', gap:4, marginBottom:2 }}>
                 <button onClick={() => setViewSection(sec.id)} style={{
-                  flex:1, padding:'6px 8px', borderRadius:8, cursor:'pointer', fontFamily:'inherit',
+                  flex:1, minWidth:0, padding:'8px 10px', minHeight:44, borderRadius:8, cursor:'pointer', fontFamily:'inherit',
                   fontSize:15, fontWeight: active ? 700 : 400, border:'none',
                   background: active ? `${sec.color}22` : 'transparent',
                   color: active ? sec.color : 'var(--t2)', textAlign:'left',
@@ -481,24 +510,26 @@ export default function FloorPlanBuilder() {
                     <span style={{ fontSize:15, color:'var(--t3)' }}>{count}</span>
                   )}
                 </button>
-                {/* v4.6.56: reorder buttons */}
+                {/* v4.6.56: reorder buttons. 5.12.247: shown on the chosen section only, so the list reads clean. */}
+                {active && <>
                 <button onClick={(e) => { e.stopPropagation(); moveSectionSaved(sec.id, 'up'); }} style={{
-                  width:36, height:40, borderRadius:8, border:'1px solid var(--bdr)', background:'var(--bg2)',
+                  width:34, height:40, borderRadius:8, border:'1px solid var(--bdr)', background:'var(--bg2)',
                   color:'var(--t3)', cursor:'pointer', fontFamily:'inherit', fontSize:15, padding:0,
                   display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0,
                 }} title="Move up">▲</button>
                 <button onClick={(e) => { e.stopPropagation(); moveSectionSaved(sec.id, 'down'); }} style={{
-                  width:36, height:40, borderRadius:8, border:'1px solid var(--bdr)', background:'var(--bg2)',
+                  width:34, height:40, borderRadius:8, border:'1px solid var(--bdr)', background:'var(--bg2)',
                   color:'var(--t3)', cursor:'pointer', fontFamily:'inherit', fontSize:15, padding:0,
                   display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0,
                 }} title="Move down">▼</button>
                 <button onClick={() => setEditingSection(sec)} style={{
-                  width:36, height:40, borderRadius:8, border:'1px solid var(--bdr)', background:'var(--bg2)',
+                  width:34, height:40, borderRadius:8, border:'1px solid var(--bdr)', background:'var(--bg2)',
                   color:'var(--t3)', cursor:'pointer', fontFamily:'inherit', fontSize:16,
                   display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0,
                 }}
                 onMouseEnter={e => e.currentTarget.style.color = 'var(--t1)'}
-                onMouseLeave={e => e.currentTarget.style.color = 'var(--t4)'}>✎</button>
+                onMouseLeave={e => e.currentTarget.style.color = 'var(--t4)'} title="Edit section" aria-label={`Edit ${sec.label}`}>✎</button>
+                </>}
               </div>
             );
           })}
@@ -516,13 +547,6 @@ export default function FloorPlanBuilder() {
           )}
         </div>
 
-        {/* Add table button */}
-        <div style={{ padding:'10px 12px', borderBottom:'1px solid var(--bdr)' }}>
-          <button onClick={() => setShowAddTable(true)} style={{
-            width:'100%', padding:'8px', borderRadius:9, cursor:'pointer', fontFamily:'inherit',
-            background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:15, fontWeight:700,
-          }}>+ Add table</button>
-        </div>
 
         {/* Selected table editor */}
         <div style={{ flex:1, overflowY:'auto', padding:'10px 12px' }}>
@@ -644,19 +668,26 @@ export default function FloorPlanBuilder() {
               }}>Remove table</button>
             </>
           ) : (
-            <div style={{ textAlign:'center', padding:'30px 0', color:'var(--t3)' }}>
-              <div style={{ fontSize:28, marginBottom:8, opacity:.3 }}>⬚</div>
-              <div style={{ fontSize:15 }}>Click a table to edit</div>
+            <div style={{ padding:'18px 4px', color:'var(--t3)', fontSize:15, lineHeight:1.5 }}>
+              Click a table on the plan to change its name, covers, shape or section.
             </div>
           )}
         </div>
       </div>
 
       {/* ── Canvas ── */}
-      <div style={{ flex:1, overflow:'auto', background:'var(--bg)' }}>
-        <div style={{ padding:'8px 14px', borderBottom:'1px solid var(--bdr)', fontSize:15, color:'var(--t3)', background:'var(--bg1)', display:'flex', gap:16, alignItems:'center', flexShrink:0 }}>
-          <span>Drag a table to move it. Click it to edit.</span>
-          {selected && <span style={{ color:'var(--acc)', fontWeight:700 }}>Editing: {selectedTable?.label}</span>}
+      <div style={{ flex:1, minWidth:0, display:'flex', flexDirection:'column', background:'var(--bg)' }}>
+        <div style={{ padding:'10px 16px', borderBottom:'1px solid var(--bdr)', fontSize:15, color:'var(--t3)', background:'var(--bg1)', display:'flex', gap:12, alignItems:'center', flexWrap:'wrap', flexShrink:0 }}>
+          <button onClick={() => setShowAddTable(true)} style={{
+            minHeight:44, padding:'0 18px', borderRadius:12, cursor:'pointer', fontFamily:'inherit',
+            background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:16, fontWeight:700,
+          }}>+ Add table</button>
+          <span style={{ display:'inline-flex', alignItems:'center', gap:4 }} role="group" aria-label="Zoom">
+            <button data-sw onClick={() => setZoomPick(Math.max(0.5, Math.round((zoom - 0.2) * 10) / 10))} title="Smaller" aria-label="Zoom out" style={{ width:44, height:44, borderRadius:10, border:'1px solid var(--bdr2)', background:'var(--bg2)', color:'var(--t1)', fontSize:20, cursor:'pointer', fontFamily:'inherit' }}>−</button>
+            <button data-sw onClick={() => setZoomPick(null)} title="Fit the plan to the screen" style={{ minWidth:72, height:44, borderRadius:10, border:'1px solid var(--bdr2)', background: zoomPick == null ? 'var(--acc-d)' : 'var(--bg2)', color: zoomPick == null ? 'var(--acc)' : 'var(--t1)', fontSize:15, fontWeight:700, cursor:'pointer', fontFamily:'inherit' }}>{zoomPick == null ? 'Fit' : `${Math.round(zoom * 100)}%`}</button>
+            <button data-sw onClick={() => setZoomPick(Math.min(3, Math.round((zoom + 0.2) * 10) / 10))} title="Bigger" aria-label="Zoom in" style={{ width:44, height:44, borderRadius:10, border:'1px solid var(--bdr2)', background:'var(--bg2)', color:'var(--t1)', fontSize:20, cursor:'pointer', fontFamily:'inherit' }}>+</button>
+          </span>
+          <span>{selected ? <span style={{ color:'var(--acc)', fontWeight:700 }}>Editing {selectedTable?.label}</span> : 'Drag a table to move it. Click it to edit.'}</span>
           <span style={{ marginLeft:'auto', display:'flex', alignItems:'center', gap:6 }}>
             {saveStatus === 'saving' && (
               <span style={{ display:'flex', alignItems:'center', gap:5, color:'var(--t3)' }}>
@@ -677,7 +708,7 @@ export default function FloorPlanBuilder() {
               </span>
             )}
             {saveStatus === 'saved' && (
-              <span style={{ color:'var(--t3)' }}>Changes save straight away. Push to POS updates every POS now</span>
+              <span style={{ color:'var(--t3)' }} title={`Changes save straight away. ${TILLS_TEXT}.`}>All saved</span>
             )}
             <span style={{ color:'var(--bdr2)' }}>·</span>
             <span>{displayTables.length} table{displayTables.length !== 1 ? 's' : ''}</span>
@@ -695,12 +726,15 @@ export default function FloorPlanBuilder() {
           </div>
         )}
 
+        <div ref={boardRef} style={{ flex:1, minHeight:0, overflow:'auto', padding:24, boxSizing:'border-box' }}>
+        <div style={{ width: drawW, height: drawH, position:'relative',
+          background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:16, boxShadow:'0 1px 3px rgba(0,0,0,.04)',
+          backgroundImage:'radial-gradient(var(--bdr) 1px, transparent 1px)', backgroundSize:`${24 * zoom}px ${24 * zoom}px` }}>
         <div
           ref={canvasRef}
           style={{
-            position:'relative', minWidth:700, minHeight:'max(600px, calc(100% - 110px))',
-            margin:20, background:'var(--bg1)',
-            border:'1px solid var(--bdr)', borderRadius:16,
+            position:'absolute', left:0, top:0, width: drawW / zoom, height: drawH / zoom,
+            transform:`scale(${zoom})`, transformOrigin:'0 0',
             userSelect:'none', cursor: dragging ? 'grabbing' : 'default',
           }}
           onMouseMove={handleMouseMove}
@@ -715,10 +749,9 @@ export default function FloorPlanBuilder() {
             const minX = secTables.length ? Math.min(...secTables.map(t => t.x)) - 20 : 20 + i * 160;
             return (
               <div key={sec.id} style={{
-                position:'absolute', top:8, left:Math.max(8, minX),
-                fontSize:9, fontWeight:800, color:sec.color,
-                textTransform:'uppercase', letterSpacing:'.1em', opacity:.7,
-              display:'inline-flex', alignItems:'center', gap:4 }}><EmojiIcon value={sec.icon} fallback="utensils" size={11} />{sec.label}</div>
+                position:'absolute', top:6, left:Math.max(8, minX),
+                fontSize:12, fontWeight:700, color:sec.color, opacity:.85,
+              display:'inline-flex', alignItems:'center', gap:4, pointerEvents:'none' }}><EmojiIcon value={sec.icon} fallback="utensils" size={12} />{sec.label}</div>
             );
           })}
 
@@ -745,13 +778,15 @@ export default function FloorPlanBuilder() {
                   gap:2, transition:'box-shadow .1s, background .1s', userSelect:'none',
                 }}
               >
-                <div style={{ fontSize: table.w > 80 ? 13 : 10, fontWeight:800, color:sColor, letterSpacing:'-.01em' }}>{table.label}</div>
-                <div style={{ fontSize:9, color:sColor, opacity:.7 }}>{table.maxCovers} cvr</div>
+                <div style={{ fontSize: table.w > 80 ? 15 : 12, fontWeight:800, color:sColor, letterSpacing:'-.01em', pointerEvents:'none' }}>{table.label}</div>
+                <div style={{ fontSize:11, color:sColor, opacity:.8, pointerEvents:'none' }}>{table.maxCovers} seats</div>
                 {isActive && <div style={{ width:6, height:6, borderRadius:'50%', background:sColor, position:'absolute', top:4, right:4 }}/>}
                 {isSelected && <div style={{ position:'absolute', top:-8, right:-8, width:16, height:16, borderRadius:'50%', background:sColor, display:'flex', alignItems:'center', justifyContent:'center', fontSize:9, color:'#fff', fontWeight:800 }}>✓</div>}
               </div>
             );
           })}
+        </div>
+        </div>
         </div>
       </div>
 
