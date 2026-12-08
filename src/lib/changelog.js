@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    v: '5.12.244',
+    date: '8 Dec 2026',
+    items: [
+      'Back Office: Discounts, Tax and Challenge ID have the new look. Bigger text, bigger boxes to type in, bigger buttons, and the whole width of the screen.',
+      'Clearer words: "Automatic discounts" instead of "Auto-discount rules", "Older rates" instead of "Legacy rates", and no more labels in capitals.',
+    ],
+  },
+  {
     v: '5.12.243',
     date: '8 Dec 2026',
     items: [
