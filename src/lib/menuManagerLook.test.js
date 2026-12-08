@@ -17,7 +17,7 @@ test('Menu manager: nothing under 15px, no shouting labels', () => {
   assert.match(mm, /const inp = \{[^}]*minHeight:48[^}]*fontSize:17/);
 });
 
-test('category names wrap, never cut off; the hover buttons sit over the row, not in a fixed gap', () => {
+test('category names wrap, never cut off; the buttons show under the picked row, never over the name', () => {
   const mm = read(FILES[0]);
   for (const who of ['cat', 'sub']) {
     const m = mm.match(new RegExp(`<span title=\\{${who}\\.label\\} style=\\{\\{([^}]*)\\}\\}>\\{${who}\\.label\\}</span>`));
@@ -26,7 +26,11 @@ test('category names wrap, never cut off; the hover buttons sit over the row, no
     assert.match(m[1], /whiteSpace:'normal'/);
   }
   assert.doesNotMatch(mm, /position:'relative', width:118/);
-  assert.match(mm, /\.mm-zone \.mm-acts \{ background:var\(--bg1\)/);
+  assert.doesNotMatch(mm, /mm-zone/);
+  assert.match(mm, /\{active && \(<div className="mm-acts"/);
+  assert.match(mm, /\{sa && \(<div className="mm-acts"/);
+  assert.match(mm, /\{selMenuId===m\.id && \(<span className="mm-acts"/);
+  assert.doesNotMatch(mm, /position:'absolute', bottom:6, right:6/, 'sizes toggle never sits on the price');
 });
 
 test('no dashes in the words Menu manager shows', () => {
