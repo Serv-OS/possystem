@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    v: '5.12.247',
+    date: '8 Dec 2026',
+    items: [
+      'Back Office, Floor plan: the plan is now the main thing on the page. It zooms to fill the space, so tables are big enough to grab and read, and the whole area is room to place tables.',
+      'New Fit, smaller and bigger buttons over the plan. Add table sits over the plan too.',
+      'The side panel is slimmer and calmer: the long note about saving is gone (the top bar says All saved), and the move and edit buttons show only on the section you pick.',
+    ],
+  },
+  {
     v: '5.12.246',
     date: '8 Dec 2026',
     items: [
