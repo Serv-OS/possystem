@@ -137,6 +137,50 @@ export async function getAgentSettings(invoke) {
   }
 }
 
+/** 5.12.233: every agent's level for the AI Manager: { doctor, brief, mayChange }. */
+export async function getAgents(invoke) {
+  if (typeof invoke !== 'function') return { ok: false, error: AI_ACTIONS_UNREACHABLE };
+  try {
+    const { data, error } = await withTimeout(invoke('ai-actions', { body: { action: 'agent_settings' } }), AI_ACTIONS_LIST_TIMEOUT_MS, 'Agent settings');
+    if (error || !data || data.error) return { ok: false, error: await errorWords(error, data, 'The AI agents could not be read.') };
+    return { ok: true, doctor: data.device_doctor?.level || null, brief: data.morning_brief?.level || (data.device_doctor ? 'suggest' : null), mayChange: data.may_change === true, needsUpdate: data.needs_update === true };
+  } catch (e) {
+    return { ok: false, error: e instanceof TimeoutError ? AI_ACTIONS_UNREACHABLE : (e?.message || AI_ACTIONS_UNREACHABLE) };
+  }
+}
+
+/** 5.12.233: turn the morning brief on ('suggest') or off. Owners and admins; the server checks. */
+export async function setBriefLevel(invoke, level) {
+  if (typeof invoke !== 'function') return { ok: false, error: AI_ACTIONS_UNREACHABLE };
+  if (level !== 'suggest' && level !== 'off') return { ok: false, error: 'Choose On or Off.' };
+  try {
+    const { data, error } = await invoke('ai-actions', { body: { action: 'set_agent', agent: 'morning_brief', autonomy: level } });
+    if (error || !data || data.error) return { ok: false, error: await errorWords(error, data, 'The setting could not be saved.') };
+    return { ok: true, level: data.morning_brief?.level || level };
+  } catch (e) {
+    return { ok: false, error: e?.message || AI_ACTIONS_UNREACHABLE };
+  }
+}
+
+/**
+ * 5.12.233: "Done by AI" for the AI Manager: every answered item from the last `hours`, newest
+ * first, in plain words: what happened and who said so (the AI by itself, or a person's Yes).
+ */
+export function doneTimeline(items, nowMs = Date.now(), hours = 24) {
+  const since = nowMs - hours * 3600000;
+  return (Array.isArray(items) ? items : [])
+    .filter((i) => i && i.status !== 'pending')
+    .map((i) => ({ i, at: Date.parse(i.finished_at || i.decided_at || i.created_at || '') }))
+    .filter((x) => Number.isFinite(x.at) && x.at >= since)
+    .sort((a, b) => b.at - a.at)
+    .map(({ i, at }) => ({
+      id: i.id, at, title: i.title, venue: i.venue || '', status: i.status,
+      tone: i.status === 'done' ? 'done' : i.status === 'failed' ? 'failed' : 'quiet',
+      who: i.decided_by_kind === 'automatic' ? 'By itself' : i.status === 'expired' ? 'Nobody answered' : i.decided_by_name ? `${i.status === 'declined' ? 'No' : 'Yes'} from ${i.decided_by_name}` : '',
+      words: i.result_words || statusWords(i.status),
+    }));
+}
+
 /** Set the Device doctor's level (owners and admins; the server checks). */
 export async function setDoctorLevel(invoke, level) {
   if (typeof invoke !== 'function') return { ok: false, error: AI_ACTIONS_UNREACHABLE };

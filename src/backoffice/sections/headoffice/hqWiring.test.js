@@ -19,7 +19,7 @@ const DASHES = new RegExp(`[${String.fromCharCode(0x2013)}${String.fromCharCode(
 test('the seven routes sit under Head office, right after Overview, with no section key of their own', () => {
   const row = NAV_IA.find((r) => r.label === 'Head office');
   assert.ok(row, 'a Head office row');
-  assert.equal(NAV_IA.indexOf(row), 1);
+  assert.equal(NAV_IA.indexOf(row), 2, '5.12.233: after Overview and AI Manager');
   assert.deepEqual(routesOfRow(row), ROUTES);
   assert.deepEqual(row.children.map((c) => c[1]), ['Scorecard', 'Departments', 'Internal projects', 'Weekly check in', 'Daily numbers', 'Safe and banking', 'Targets']);
   // Fail closed: a login with a list of sections never sees the hub; owners and unlimited logins do.

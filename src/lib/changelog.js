@@ -1,5 +1,15 @@
 export const CHANGELOG = [
   {
+    v: '5.12.233',
+    date: '8 Dec 2026',
+    items: [
+      'Back Office: new AI Manager, right under Overview in the menu. One screen for the AI: what needs you (Yes or No), the morning brief for each venue, everything the AI did in the last 24 hours and who said Yes, and the AI agents with on and off switches.',
+      'Overview: one slim AI Manager line at the top. When something needs you, the first one is right there with Yes and No; when nothing does, it says so in one line.',
+      'A new AI button in the top bar of every Back Office page shows how many things are waiting. Back Office checks for new ones every 2 minutes.',
+      'Owners and admins can turn the morning brief on or off in AI Manager, AI agents.',
+    ],
+  },
+  {
     v: '5.12.232',
     date: '8 Dec 2026',
     items: [

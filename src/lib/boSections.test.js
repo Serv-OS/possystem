@@ -59,14 +59,18 @@ const NOTHING = { role: 'manager', sections: [] };
 // shared rules and the user_profiles CHECK changed together). A row with no key fails closed: only a
 // login that opens everything is shown it, and a login with a list never is (the test below).
 const KEYLESS_ROWS = ['Head office'];
-const keyed = (rows) => rows.filter((r) => !KEYLESS_ROWS.includes(r.label));
+// 5.12.233: rows that share another row's key (AI Manager opens with Overview).
+const ALIAS_ROWS = ['AI Manager'];
+const keyed = (rows) => rows.filter((r) => !KEYLESS_ROWS.includes(r.label) && !ALIAS_ROWS.includes(r.label));
 
 test('15 sections, the decided keys, in sidebar order', () => {
   assert.deepEqual([...BO_SECTION_KEYS], KEYS);
-  assert.equal(NAV_IA.length, 16);
+  assert.equal(NAV_IA.length, 17);
+  assert.equal(sectionKeyOfRow(NAV_IA.find((r) => r.label === 'AI Manager')), 'overview', '5.12.233: AI Manager opens with Overview');
   assert.deepEqual(keyed(NAV_IA).map(sectionKeyOfRow), KEYS, 'every keyed sidebar row has its key, in order');
   assert.deepEqual(NAV_IA.filter((r) => KEYLESS_ROWS.includes(r.label)).map(sectionKeyOfRow), [null], 'Head office has no key');
-  assert.equal(NAV_IA[1].label, 'Head office', 'right after Overview');
+  assert.equal(NAV_IA[1].label, 'AI Manager', 'right after Overview');
+  assert.equal(NAV_IA[2].label, 'Head office', 'then Head office');
   assert.deepEqual(SECTIONS.map((s) => s.key), KEYS);
   assert.deepEqual(SECTIONS.map((s) => s.label), keyed(NAV_IA).map((r) => r.label));
   assert.equal(Object.keys(SECTION_KEY_BY_LABEL).length, 15, 'no label without a row');
@@ -74,7 +78,7 @@ test('15 sections, the decided keys, in sidebar order', () => {
 });
 
 test('the route map is built from the sidebar: every route in exactly one section', () => {
-  assert.equal(allRoutes.length, 103 + 7 + 1 + 1);   // 5.12.180: billing (Billing) under Settings; 5.12.131: quickbooks (QuickBooks (accounting)) under Settings; 16 Nov 2026: the 7 hq- routes under Head office (no key, so they are in NO section); 5.12.67: website-report (Website report) under Customers; 5.12.40: marketing-forms (Forms) under Customers; 5.11.102: wf-chat (Team chat) under Workforce; 16 Oct 2026: stock-areas and stock-transfers under Inventory; 17 Oct: multi-site-menu under Menu; v5.11.96: the 6 Drop 3 stock routes; v5.11.92 (Drop 4a): stock-gp under Reports
+  assert.equal(allRoutes.length, 103 + 7 + 1 + 1 + 1);   // 5.12.233: ai-manager (AI Manager)   // 5.12.180: billing (Billing) under Settings; 5.12.131: quickbooks (QuickBooks (accounting)) under Settings; 16 Nov 2026: the 7 hq- routes under Head office (no key, so they are in NO section); 5.12.67: website-report (Website report) under Customers; 5.12.40: marketing-forms (Forms) under Customers; 5.11.102: wf-chat (Team chat) under Workforce; 16 Oct 2026: stock-areas and stock-transfers under Inventory; 17 Oct: multi-site-menu under Menu; v5.11.96: the 6 Drop 3 stock routes; v5.11.92 (Drop 4a): stock-gp under Reports
   assert.equal(new Set(allRoutes).size, allRoutes.length, 'no route listed twice');
   const map = buildRouteSections(NAV_IA);
   assert.equal(map.size, allRoutes.length - 7, 'the 7 Head office routes are in no section');
@@ -99,10 +103,10 @@ test('the route map is built from the sidebar: every route in exactly one sectio
 
 test('a sidebar row with no key fails closed: only a login that opens everything is shown it', () => {
   const nav = [...NAV_IA, { label: 'Brand new', icon: 'home', single: 'brand-new' }];
-  assert.equal(sectionKeyOfRow(nav[16]), null);
+  assert.equal(sectionKeyOfRow(nav[17]), null);
   assert.equal(buildRouteSections(nav).has('brand-new'), false);
-  assert.equal(filterNav(nav, OWNER).length, 17);
-  assert.equal(filterNav(nav, MANAGER).length, 17);
+  assert.equal(filterNav(nav, OWNER).length, 18);
+  assert.equal(filterNav(nav, MANAGER).length, 18);
   assert.equal(filterNav(nav, MO).some((r) => r.label === 'Brand new'), false);
   // Even a list holding all 15 keys is a LIST: a new part is not on it.
   assert.equal(filterNav(nav, { role: 'manager', sections: [...KEYS] }).some((r) => r.label === 'Brand new'), false);
@@ -229,9 +233,11 @@ test('one section each: that section, all of it, and no other', () => {
   for (const row of keyed(NAV_IA)) {
     const key = sectionKeyOfRow(row);
     const who = { role: 'manager', sections: [key] };
-    assert.deepEqual(filterNav(NAV_IA, who).map((r) => r.label), [row.label]);
+    const same = NAV_IA.filter((r) => sectionKeyOfRow(r) === key);
+    assert.deepEqual(filterNav(NAV_IA, who).map((r) => r.label), same.map((r) => r.label));
     assert.equal(firstAllowedRoute(who), routesOfRow(row)[0]);
-    for (const id of allRoutes) assert.equal(canOpenRoute(id, who), routesOfRow(row).includes(id) && !GATED.includes(id), `${key} / ${id}`);
+    const routes = same.flatMap(routesOfRow);
+    for (const id of allRoutes) assert.equal(canOpenRoute(id, who), routes.includes(id) && !GATED.includes(id), `${key} / ${id}`);
   }
 });
 
@@ -670,7 +676,7 @@ test('BackOfficeApp: the profile read fails closed, and the two plain screens', 
 });
 
 test('BackOfficeApp: links on Overview and in Reports to a part the login is not shown are left out', () => {
-  assert.match(boCode, /\{section === 'overview'\s+&& <BOOverview setSection=\{setSection\} canOpen=\{canOpen\} orgCtx=\{orgCtx\} \/>\}/);
+  assert.match(boCode, /\{section === 'overview'\s+&& <BOOverview setSection=\{setSection\} canOpen=\{canOpen\} orgCtx=\{orgCtx\} aiItems=\{[^}]*\} \/>\}/);
   assert.match(boCode, /\]\.filter\(a => canOpen\(a\.target\)\);/, 'quick actions');
   assert.match(boCode, /const toReports = canOpen\('reports'\) \? \(\) => setSection\('reports'\) : undefined;/);
   assert.doesNotMatch(boCode, /onClick=\{\(\) => setSection\('reports'\)\}/);
@@ -694,7 +700,7 @@ test('BackOfficeApp: links on Overview and in Reports to a part the login is not
   // v5.11.92 (Drop 4a): Reports > Stock and GP is the same reports shell, opened on the head office
   // dashboard, handed the share link once (stockLink) and keyed apart from All reports.
   assert.match(boCode, /\{section === 'stock-gp' && <BOReports setSection=\{setSection\} canOpen=\{canOpen\} initialView="stock_home" stockLink=\{stockReportLink\} onLinkUsed=\{\(\) => setStockReportLink\(null\)\} key="stock-gp" \/>\}/);
-  assert.equal((shell.match(/setSection=\{setSection\}/g) || []).length, 9);   // 16 Nov 2026: Head office moves between its own screens
+  assert.equal((shell.match(/setSection=\{setSection\}/g) || []).length, 10);   // 16 Nov 2026: Head office moves between its own screens; 5.12.233: AI Manager
 });
 
 // ── the Team screen ─────────────────────────────────────────────────────────
