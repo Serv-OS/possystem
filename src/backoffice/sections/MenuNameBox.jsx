@@ -11,7 +11,7 @@ import { useState } from 'react';
 import { useStore } from '../../store';
 import { renameMenu, menuNameProblem, cleanMenuName, MENU_NAME_MAX } from '../../lib/menuRename';
 
-const box = { background:'var(--bg2)', border:'1px solid var(--bdr)', borderRadius:6, padding:'5px 7px', color:'var(--t1)', fontFamily:'inherit', fontSize:12, outline:'none', minWidth:0 };
+const box = { background:'var(--bg2)', border:'1px solid var(--bdr)', borderRadius:6, padding:'5px 7px', color:'var(--t1)', fontFamily:'inherit', fontSize:15, outline:'none', minWidth:0 };
 
 export default function MenuNameBox({ menu }) {
   const menus = useStore(s => s.menus);
@@ -38,7 +38,7 @@ export default function MenuNameBox({ menu }) {
 
   return (
     <div style={{ marginBottom:10, paddingBottom:8, borderBottom:'1px solid var(--bdr)' }}>
-      <div style={{ fontSize:10, fontWeight:700, color:'var(--t3)', textTransform:'uppercase', letterSpacing:'.06em', marginBottom:6 }}>Menu name</div>
+      <div style={{ fontSize:15, fontWeight:700, color:'var(--t3)', marginBottom:6 }}>Menu name</div>
       <div style={{ display:'flex', gap:5, alignItems:'center' }}>
         <input value={value} maxLength={MENU_NAME_MAX} aria-label="Menu name" aria-invalid={!!words}
           onChange={e => { setTyped(e.target.value); setRefused(''); }}
@@ -47,14 +47,14 @@ export default function MenuNameBox({ menu }) {
           style={{ ...box, flex:1, borderColor: words ? 'var(--red)' : 'var(--bdr)' }} />
         {dirty && (
           <button onMouseDown={e => e.preventDefault()} onClick={save} disabled={!!problem}
-            style={{ padding:'5px 8px', fontSize:10, fontWeight:700, borderRadius:5, border:'none', background:'var(--acc)', color:'#0b0c10', cursor: problem ? 'default' : 'pointer', fontFamily:'inherit', opacity: problem ? .45 : 1, flexShrink:0 }}>
+            style={{ padding:'5px 8px', fontSize:15, fontWeight:700, borderRadius:5, border:'none', background:'var(--acc)', color:'#0b0c10', cursor: problem ? 'default' : 'pointer', fontFamily:'inherit', opacity: problem ? .45 : 1, flexShrink:0 }}>
             Rename
           </button>
         )}
       </div>
       {words
-        ? <div role="alert" style={{ fontSize:10, color:'var(--red)', lineHeight:1.45, marginTop:5 }}>{words} The name was not changed.</div>
-        : dirty && <div style={{ fontSize:10, color:'var(--t4)', lineHeight:1.45, marginTop:5 }}>Press Enter or Rename to save. Esc puts the old name back.</div>}
+        ? <div role="alert" style={{ fontSize:15, color:'var(--red)', lineHeight:1.45, marginTop:5 }}>{words} The name was not changed.</div>
+        : dirty && <div style={{ fontSize:15, color:'var(--t4)', lineHeight:1.45, marginTop:5 }}>Press Enter or Rename to save. Esc puts the old name back.</div>}
     </div>
   );
 }

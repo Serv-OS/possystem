@@ -145,7 +145,7 @@ async function cloneItem(item, menuItems, addMenuItem, updateMenuItem, markBOCha
   // don't render in ?mode=office, and this flow already uses window.prompt.
   const dup = findDuplicateProductName(menuItems, name);
   if (dup) {
-    window.alert(`A product called "${dup.menuName || dup.name}" already exists — choose a different name.`);
+    window.alert(`A product called "${dup.menuName || dup.name}" already exists, choose a different name.`);
     return;
   }
 
@@ -181,7 +181,7 @@ async function cloneItem(item, menuItems, addMenuItem, updateMenuItem, markBOCha
   });
   // Store-level backstop (stale list race) — same rule, same message
   if (!newItem) {
-    window.alert(`A product called "${name}" already exists — choose a different name.`);
+    window.alert(`A product called "${name}" already exists, choose a different name.`);
     return;
   }
 
@@ -256,7 +256,7 @@ async function archiveVariantRow(id) {
   // a row RLS hides, or one carrying a different location_id than this session resolved,
   // reads exactly like a save. Ask for the id back and treat nothing as the failure it is.
   const err = error || (!data || data.length === 0
-    ? new Error('Variant archive matched 0 rows — RLS blocked it or the row is scoped to another location')
+    ? new Error('Variant archive matched 0 rows, RLS blocked it or the row is scoped to another location')
     : null);
   reportSave('variant archive', err);
   return { error: err };
@@ -357,7 +357,7 @@ function TaxSection({ item, onUpdate, markBOChange, lockRate = false, lockOverri
   const ratesOnly = (taxProfiles || []).filter(p => p.active !== false).length === 0;
   const hasRates = !!taxRates?.length;
   if (!hasRates && ratesOnly) return (
-    <div style={{ padding:'20px 0', color:'var(--t4)', fontSize:12, textAlign:'center' }}>
+    <div style={{ padding:'20px 0', color:'var(--t4)', fontSize:15, textAlign:'center' }}>
       {NO_VENUE_RATES}.<br/>
       Go to <strong style={{ color:'var(--t2)' }}>{taxMenu}</strong> to set up this venue's rates first.
     </div>
@@ -395,20 +395,20 @@ function TaxSection({ item, onUpdate, markBOChange, lockRate = false, lockOverri
       <MsmLocked on={lockRate} label={tw.Tax}>
       {/* 5.12.99: what this product charges, in one line, before any picker. */}
       {activeProfiles.length > 0 && (
-        <div style={{ marginBottom:14, padding:'9px 11px', borderRadius:9, background:'var(--bg3)', border:'1px solid var(--bdr)', fontSize:12, color:'var(--t2)', lineHeight:1.6 }}>
+        <div style={{ marginBottom:14, padding:'9px 11px', borderRadius:9, background:'var(--bg3)', border:'1px solid var(--bdr)', fontSize:15, color:'var(--t2)', lineHeight:1.6 }}>
           <strong style={{ color:'var(--t1)' }}>This product charges:</strong> {taxRuleWords(rule)}
         </div>
       )}
       {/* The product's own tax profile. It comes before everything else on the product. */}
       {activeProfiles.length > 0 && (
         <div style={{ marginBottom:16 }}>
-          <span style={{ fontSize:10, fontWeight:700, color:'var(--t3)', textTransform:'uppercase', letterSpacing:'.07em', display:'block', marginBottom:5 }}>Tax profile (override)</span>
+          <span style={{ fontSize:15, fontWeight:700, color:'var(--t3)', display:'block', marginBottom:5 }}>Tax profile (override)</span>
           <select value={item.taxProfileId || ''} onChange={e => setTaxProfile(e.target.value)}
-            style={{ width:'100%', padding:'8px 11px', borderRadius:9, border:'1.5px solid var(--bdr2)', background:'var(--bg3)', color:'var(--t1)', fontSize:13, fontFamily:'inherit', outline:'none' }}>
+            style={{ width:'100%', padding:'8px 11px', borderRadius:9, border:'1.5px solid var(--bdr2)', background:'var(--bg3)', color:'var(--t1)', fontSize:16, fontFamily:'inherit', outline:'none' }}>
             <option value="">{followed.kind === 'none' ? 'None of its own (no tax set anywhere)' : `None of its own: follows ${followed.label}`}</option>
             {activeProfiles.map(p => <option key={p.id} value={p.id}>{profileLabel(p)}</option>)}
           </select>
-          <div style={{ fontSize:11, color:'var(--t4)', marginTop:5, lineHeight:1.6 }}>
+          <div style={{ fontSize:15, color:'var(--t4)', marginTop:5, lineHeight:1.6 }}>
             A profile picked here is what this product charges, before its category and the venue default. Profiles are made in {taxMenu} → Tax profiles.
           </div>
         </div>
@@ -417,24 +417,24 @@ function TaxSection({ item, onUpdate, markBOChange, lockRate = false, lockOverri
       {/* 27 Sep 2026: a shared copy's tax is not this venue's own field (lib/shareCopy.js
           SHARED_OVERRIDABLE); the master's next edit writes its rate here again. */}
       {copyNote && (
-        <div style={{ marginBottom:12, padding:'8px 11px', borderRadius:9, background:'var(--bg3)', border:'1px solid var(--bdr)', fontSize:11, color:'var(--t3)', lineHeight:1.6 }}>
+        <div style={{ marginBottom:12, padding:'8px 11px', borderRadius:9, background:'var(--bg3)', border:'1px solid var(--bdr)', fontSize:15, color:'var(--t3)', lineHeight:1.6 }}>
           This is a shared product. Its tax rate follows the master at the venue that owns it: set it there. A change here is replaced by the master's next edit.
         </div>
       )}
 
       {!hasRates && (
-        <div style={{ fontSize:11, color:'var(--t4)', lineHeight:1.6 }}>
+        <div style={{ fontSize:15, color:'var(--t4)', lineHeight:1.6 }}>
           This venue charges through tax profiles only, so there are no old style rates to pick here.
         </div>
       )}
       {hasRates && (
       <div style={{ marginBottom:16 }}>
-        <span style={{ fontSize:10, fontWeight:700, color:'var(--t3)', textTransform:'uppercase', letterSpacing:'.07em', display:'block', marginBottom:5 }}>{onProfiles ? 'Old style rate' : 'Default tax rate'}</span>
+        <span style={{ fontSize:15, fontWeight:700, color:'var(--t3)', display:'block', marginBottom:5 }}>{onProfiles ? 'Old style rate' : 'Default tax rate'}</span>
         <select value={item.taxRateId || ''} onChange={e => setTaxRate(e.target.value)}
-          style={{ width:'100%', padding:'8px 11px', borderRadius:9, border:'1.5px solid var(--bdr2)', background:'var(--bg3)', color:'var(--t1)', fontSize:13, fontFamily:'inherit', outline:'none' }}>
+          style={{ width:'100%', padding:'8px 11px', borderRadius:9, border:'1.5px solid var(--bdr2)', background:'var(--bg3)', color:'var(--t1)', fontSize:16, fontFamily:'inherit', outline:'none' }}>
           <option value="">{noneOptionWords(onProfiles)}</option>{notOffered(item.taxRateId)}{rateOptions}
         </select>
-        <div style={{ fontSize:11, color:'var(--t4)', marginTop:5, lineHeight:1.6 }}>
+        <div style={{ fontSize:15, color:'var(--t4)', marginTop:5, lineHeight:1.6 }}>
           {!onProfiles
             ? 'Applied to all order types unless overridden below.'
             : ownProfile
@@ -449,10 +449,10 @@ function TaxSection({ item, onUpdate, markBOChange, lockRate = false, lockOverri
           office's (eat in, takeaway, delivery, bar tab); counter and drive thru stay the site's. */}
       {hasRates && (
       <div style={{ marginBottom:8 }}>
-        <span style={{ fontSize:10, fontWeight:700, color:'var(--t3)', textTransform:'uppercase', letterSpacing:'.07em', display:'block', marginBottom:8 }}>
+        <span style={{ fontSize:15, fontWeight:700, color:'var(--t3)', display:'block', marginBottom:8 }}>
           Per-order-type overrides
         </span>
-        <div style={{ fontSize:11, color:'var(--t4)', marginBottom:10, lineHeight:1.6 }}>
+        <div style={{ fontSize:15, color:'var(--t4)', marginBottom:10, lineHeight:1.6 }}>
           Override the tax rate for specific order types. {tw.us ? 'For example, set packaged food to go to Tax Exempt.' : 'Common UK use: set takeaway to Zero Rate for food items.'}{' '}
           Drive thru, collection and online collection use the takeaway override unless they have their own.
           {onProfiles && (
@@ -464,16 +464,16 @@ function TaxSection({ item, onUpdate, markBOChange, lockRate = false, lockOverri
         {ORDER_TYPES_TAX.map(ot => (
           <MsmLocked key={ot} on={lockOverrides && OWNED_TAX_KEYS.includes(ot)} label={`${ORDER_TYPE_TAX_LABEL[ot] || 'Order type'} ${tw.tax}`}>
           <div style={{ display:'grid', gridTemplateColumns:'100px 1fr', gap:8, alignItems:'center', marginBottom:6 }}>
-            <span style={{ fontSize:12, color:'var(--t2)', fontWeight:600 }}>{ORDER_TYPE_TAX_LABEL[ot] || ot}</span>
+            <span style={{ fontSize:15, color:'var(--t2)', fontWeight:600 }}>{ORDER_TYPE_TAX_LABEL[ot] || ot}</span>
             <select value={item.taxOverrides?.[ot] || ''}
               onChange={e => setOverride(ot, e.target.value)}
-              style={{ padding:'6px 10px', borderRadius:8, border:'1px solid var(--bdr)', background:'var(--bg)', color:'var(--t1)', fontSize:12, fontFamily:'inherit', outline:'none' }}>
+              style={{ padding:'6px 10px', borderRadius:8, border:'1px solid var(--bdr)', background:'var(--bg)', color:'var(--t1)', fontSize:15, fontFamily:'inherit', outline:'none' }}>
               <option value="">Use default</option>
               {notOffered(item.taxOverrides?.[ot])}
               {rateOptions}
             </select>
             {ORDER_TYPE_TAX_NOTE[ot] && (
-              <span style={{ gridColumn:'2', fontSize:11, color:'var(--t4)', lineHeight:1.5 }}>{ORDER_TYPE_TAX_NOTE[ot]}</span>
+              <span style={{ gridColumn:'2', fontSize:15, color:'var(--t4)', lineHeight:1.5 }}>{ORDER_TYPE_TAX_NOTE[ot]}</span>
             )}
           </div>
           </MsmLocked>
@@ -485,8 +485,8 @@ function TaxSection({ item, onUpdate, markBOChange, lockRate = false, lockOverri
 }
 
 // ── Shared ───────────────────────────────────────────────────────────────────
-const inp = { background:'var(--bg3)', border:'1.5px solid var(--bdr2)', borderRadius:9, padding:'8px 11px', color:'var(--t1)', fontSize:13, fontFamily:'inherit', outline:'none', width:'100%', boxSizing:'border-box' };
-const lbl = { fontSize:10, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.1em', marginBottom:5, display:'block' };
+const inp = { background:'var(--bg)', border:'2px solid var(--bdr2)', borderRadius:12, padding:'10px 14px', minHeight:48, color:'var(--t1)', fontSize:17, fontFamily:'inherit', outline:'none', width:'100%', boxSizing:'border-box' };
+const lbl = { fontSize:15, fontWeight:600, color:'var(--t2)', marginBottom:6, display:'block' };   // 5.12.241: new look
 const COLOURS = ['#3b82f6','#e8a020','#22c55e','#a855f7','#ef4444','#22d3ee','#f97316','#ec4899','#10b981','#8b5cf6','#eab308','#78716c'];
 const ICONS   = ['🍽','🥗','🍖','🍕','🍸','☕','🎂','🥤','🌿','🔥','❄️','⭐','🌮','🦞','🍜','🥩','🍤','🥚','🥐'];
 
@@ -544,14 +544,14 @@ export default function MenuManager({ setSection = null, canOpen = null } = {}) 
   return (
     <div className="bo-workspace" style={{ display:'flex', flexDirection:'column', height:'100%', overflow:'hidden' }}>
       {msmManaged > 0 && (
-        <div role="status" style={{ padding:'8px 16px', background:'var(--blu-d, var(--bg2))', borderBottom:'1px solid var(--bdr)', fontSize:12.5, color:'var(--t2)', flexShrink:0 }}>
+        <div role="status" style={{ padding:'8px 16px', background:'var(--blu-d, var(--bg2))', borderBottom:'1px solid var(--bdr)', fontSize:16, color:'var(--t2)', flexShrink:0 }}>
           <Icon name="lock" size={13} style={{ display:'inline-block', verticalAlign:'-2px', marginRight:4 }} />{msmManaged} product{msmManaged === 1 ? ' here is' : 's here are'} managed by your Multi site menu (Multi site menu). Their names, prices, categories, {activeTaxWords().tax}, photos and option groups are set there and show read only here. Button colour, order, print centre, timed menu prices, 86, cooking preferences and recipes stay yours.
-          {openMsm && <> <button type="button" onClick={openMsm} style={{ background:'none', border:'none', padding:0, color:'var(--acc)', cursor:'pointer', fontFamily:'inherit', fontSize:12.5, fontWeight:700, textDecoration:'underline' }}>Open the Multi site menu</button></>}
+          {openMsm && <> <button type="button" onClick={openMsm} style={{ background:'none', border:'none', padding:0, color:'var(--acc)', cursor:'pointer', fontFamily:'inherit', fontSize:17, fontWeight:700, textDecoration:'underline' }}>Open the Multi site menu</button></>}
         </div>
       )}
       <nav style={{ display:'flex', borderBottom:'1px solid var(--bdr)', background:'var(--bg1)', flexShrink:0, alignItems:'center' }}>
         {[['menu','utensils','Menus'],['quick','bolt','Quick Screen'],['items','clipboard','Items'],['modifiers',null,'⊕ Modifier groups'],['instructions','note','Instruction groups']].map(([id,icon,label])=>(
-          <button key={id} onClick={()=>setTab(id)} style={{ padding:'0 20px', height:46, cursor:'pointer', fontFamily:'inherit', border:'none', borderBottom:`3px solid ${tab===id?'var(--acc)':'transparent'}`, background:'transparent', color:tab===id?'var(--acc)':'var(--t3)', fontSize:13, fontWeight:tab===id?800:500, display:'inline-flex', alignItems:'center', gap:6 }}>{icon && <Icon name={icon} size={15} />}
+          <button key={id} onClick={()=>setTab(id)} style={{ padding:'0 22px', height:56, cursor:'pointer', fontFamily:'inherit', border:'none', borderBottom:`3px solid ${tab===id?'var(--acc)':'transparent'}`, background:'transparent', color:tab===id?'var(--t1)':'var(--t3)', fontSize:17, fontWeight:tab===id?800:600, display:'inline-flex', alignItems:'center', gap:8 }}>{icon && <Icon name={icon} size={18} />}
             {label}
           </button>
         ))}
@@ -559,7 +559,7 @@ export default function MenuManager({ setSection = null, canOpen = null } = {}) 
         <button
           onClick={()=>setImportOpen(true)}
           title="Drop a menu file, AI builds it"
-          style={{ margin:'0 12px', padding:'0 14px', height:32, cursor:'pointer', fontFamily:'inherit', fontSize:12, fontWeight:700, border:'1px solid var(--acc-b)', borderRadius:8, background:'var(--acc-d)', color:'var(--acc)' }}>
+          style={{ margin:'0 12px', padding:'0 18px', height:44, cursor:'pointer', fontFamily:'inherit', fontSize:15, fontWeight:700, border:'1px solid var(--acc-b)', borderRadius:8, background:'var(--acc-d)', color:'var(--acc)' }}>
           ↗ Import menu
         </button>
       </nav>
@@ -830,7 +830,7 @@ function MenuTab() {
       markBOChange(); showToast(isEnd ? `${dragged.label} → end of its level` : 'Reordered','success');
     } else {
       // v5.5.956: never refuse SILENTLY — the invisible no-op read as "snapped back".
-      showToast('Drag reorders within the same level — use the ↕ Move button to change parent', 'info');
+      showToast('Drag reorders within the same level, use the ↕ Move button to change parent', 'info');
     }
     setDragCatId(null); setOverCatId(null);
   },[dragCatId, menuCategories, updateCategory, markBOChange, showToast, menus, selMenuId, roots, setMenuOrder]);
@@ -868,7 +868,7 @@ function MenuTab() {
     const ti      = without.findIndex(i=>i.id===targetId);
     const reordered=[...without.slice(0,ti), items.find(i=>i.id===dragItemId), ...without.slice(ti)];
     reordered.forEach((item,idx)=>{ if(item&&(item.sortOrder??999)!==idx) updateMenuItem(item.id,{sortOrder:idx}); });
-    markBOChange(); showToast('Order updated — reflects on POS instantly','success');
+    markBOChange(); showToast('Order updated, reflects on POS instantly','success');
     setDragItemId(null); setOverItemId(null);
   },[dragItemId, displayItems, updateMenuItem, markBOChange, showToast]);
 
@@ -882,7 +882,7 @@ function MenuTab() {
       type, cat:selCatId||undefined, allergens:[],
       pricing:{base:0,dineIn:null,takeaway:null,collection:null,delivery:null,driveThru:null},
       assignedModifierGroups:[], assignedInstructionGroups:[], cats:[], });
-    if (!created) { window.alert(`A product called "${freshName}" already exists — rename it before adding another.`); return; }
+    if (!created) { window.alert(`A product called "${freshName}" already exists, rename it before adding another.`); return; }
     markBOChange();
     setTimeout(()=>{ const id=useStore.getState().menuItems.slice(-1)[0]?.id; if(id) setSelItemId(id); },30);
   };
@@ -900,7 +900,7 @@ function MenuTab() {
     if (!_menuId) {
       const created = addMenu({ name: 'Main menu', isActive: true, isDefault: true });
       _menuId = created?.id || null;
-      if (_menuId) { setSelMenuId(_menuId); showToast('This venue had no menu — created "Main menu" for you', 'success'); }
+      if (_menuId) { setSelMenuId(_menuId); showToast('This venue had no menu, created "Main menu" for you', 'success'); }
     }
     // 5.12.145: never a second category of the same name in the same place.
     const _twin = siteCategoryAddWords(menuCategories, catForm.label, catForm.parentId || null);
@@ -916,11 +916,12 @@ function MenuTab() {
     <div style={{ display:'flex', height:'100%', overflow:'hidden' }}>
 
       {/* ── PANEL 0: Menu selector ─────────────────────────────────────── */}
-      <div style={{ width:224, borderRight:'1px solid var(--bdr)', display:'flex', flexDirection:'column', overflow:'hidden', background:'var(--bg2)', flexShrink:0 }}>
+      {/* 5.12.241: hidden while an item is open, so the item grid keeps its room; back when the item closes. */}
+      <div style={{ width:250, borderRight:'1px solid var(--bdr)', display: selItem ? 'none' : 'flex', flexDirection:'column', overflow:'hidden', background:'var(--bg2)', flexShrink:0 }}>
         <div style={{ padding:'8px 10px', borderBottom:'1px solid var(--bdr)', display:'flex', alignItems:'center', gap:6, flexShrink:0 }}>
-          <span style={{ fontSize:10, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.07em', flex:1 }}>Menus</span>
+          <span style={{ fontSize:17, fontWeight:700, color:'var(--t1)', flex:1 }}>Menus</span>
           <button onClick={()=>{setAddingMenu(true);setNewMenuName('');}}
-            style={{ width:22,height:22,borderRadius:6,cursor:'pointer',background:'var(--acc)',border:'none',color:'#0b0c10',fontSize:15,fontWeight:700,display:'flex',alignItems:'center',justifyContent:'center' }}>+</button>
+            style={{ width:40,height:40,borderRadius:10,cursor:'pointer',background:'var(--acc)',border:'none',color:'#0b0c10',fontSize:15,fontWeight:700,display:'flex',alignItems:'center',justifyContent:'center' }}>+</button>
         </div>
 
         {/* Inline new menu form */}
@@ -938,7 +939,7 @@ function MenuTab() {
                 if (e.key==='Escape') { setAddingMenu(false); setNewMenuName(''); }
               }}
               placeholder="Menu name…"
-              style={{ ...inp, fontSize:12, marginBottom:6 }}/>
+              style={{ ...inp, fontSize:15, marginBottom:6 }}/>
             <div style={{ display:'flex', gap:5 }}>
               <button onClick={()=>{
                   if (!newMenuName.trim()) return;
@@ -949,11 +950,11 @@ function MenuTab() {
                   setAddingMenu(false); setNewMenuName('');
                 }}
                 disabled={!newMenuName.trim()}
-                style={{ flex:1,padding:'5px',borderRadius:7,cursor:'pointer',fontFamily:'inherit',background:'var(--acc)',border:'none',color:'#0b0c10',fontSize:11,fontWeight:700,opacity:newMenuName.trim()?1:.4 }}>
+                style={{ flex:1,padding:'5px',borderRadius:7,cursor:'pointer',fontFamily:'inherit',background:'var(--acc)',border:'none',color:'#0b0c10',fontSize:15,fontWeight:700,opacity:newMenuName.trim()?1:.4 }}>
                 Create
               </button>
               <button onClick={()=>{setAddingMenu(false);setNewMenuName('');}}
-                style={{ padding:'5px 8px',borderRadius:7,cursor:'pointer',fontFamily:'inherit',background:'var(--bg3)',border:'1px solid var(--bdr)',color:'var(--t3)',fontSize:11 }}>
+                style={{ padding:'5px 8px',borderRadius:7,cursor:'pointer',fontFamily:'inherit',background:'var(--bg3)',border:'1px solid var(--bdr)',color:'var(--t3)',fontSize:15 }}>
                 Cancel
               </button>
             </div>
@@ -977,23 +978,23 @@ function MenuTab() {
                   background:selMenuId===m.id?'var(--acc-d)':'var(--bg1)', transition:'all .1s' }}>
                   <button onClick={()=>{ setSelMenuId(m.id); setSelCatId(null); }}
                     style={{ flex:1, minWidth:0, display:'flex', flexDirection:'column', padding:'9px 10px', cursor:'pointer', fontFamily:'inherit', textAlign:'left', border:'none', background:'transparent' }}>
-                    <div title={m.name} style={{ fontSize:12.5, fontWeight:700, color:selMenuId===m.id?'var(--acc)':'var(--t1)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', paddingRight:44 }}>
+                    <div title={m.name} style={{ fontSize:17, fontWeight:700, color:selMenuId===m.id?'var(--acc)':'var(--t1)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', paddingRight:44 }}>
                       {(m.isDefault ?? m.is_default)?'★ ':''}{m.name}
-                      {sched && <span style={{ marginLeft:4, fontSize:9, color:'var(--t4)', display:'inline-flex', verticalAlign:'middle' }}><Icon name="clock" size={10} /></span>}
+                      {sched && <span style={{ marginLeft:4, fontSize:15, color:'var(--t4)', display:'inline-flex', verticalAlign:'middle' }}><Icon name="clock" size={10} /></span>}
                     </div>
-                    <div style={{ fontSize:10, color:'var(--t4)', marginTop:2 }}>
-                      {sched ? `${sched.days?.length||7}d · ${sched.from}–${sched.to}` : 'Always active'}
+                    <div style={{ fontSize:15, color:'var(--t4)', marginTop:2 }}>
+                      {sched ? `${sched.days?.length||7}d · ${sched.from} to ${sched.to}` : 'Always active'}
                     </div>
                   </button>
                   <span className="mm-acts" style={{ position:'absolute', right:7, top:7, display:'flex', gap:4 }}>
                     <button onClick={()=>{ setEditingMenuId(isEditing ? null : m.id); }}
                       title="Edit menu settings"
-                      style={{ width:20,height:20,borderRadius:5,border:'1px solid var(--bdr)',background:isEditing?'var(--acc-d)':'var(--bg1)',color:isEditing?'var(--acc)':'var(--t3)',cursor:'pointer',fontSize:11,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>✎</button>
+                      style={{ minWidth:28,minHeight:28,borderRadius:5,border:'1px solid var(--bdr)',background:isEditing?'var(--acc-d)':'var(--bg1)',color:isEditing?'var(--acc)':'var(--t3)',cursor:'pointer',fontSize:15,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>✎</button>
                     {/* 5.12.130: a menu the Multi site menu uses here cannot be deleted at the site
                         (it says so, and where to change it). */}
                     {msmManagedMenuRole(m.id) && (
                       <span data-testid="menu-managed-lock" title={msmMenuDeleteWords(m.id)}
-                        style={{ height:20,padding:'0 6px',borderRadius:5,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',fontSize:10,fontWeight:700,display:'flex',alignItems:'center',flexShrink:0,cursor:'help' }}>
+                        style={{ minHeight:28,padding:'0 6px',borderRadius:5,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',fontSize:15,fontWeight:700,display:'flex',alignItems:'center',flexShrink:0,cursor:'help' }}>
                         {msmManagedMenuRole(m.id) === 'main' ? 'Main, managed' : 'Managed'}
                       </span>
                     )}
@@ -1005,17 +1006,17 @@ function MenuTab() {
                           removeMenu(m.id); markBOChange(); showToast(`"${m.name}" deleted`,'info');
                         }}
                         title="Delete menu"
-                        style={{ width:20,height:20,borderRadius:5,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',cursor:'pointer',fontSize:12,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>
+                        style={{ minWidth:28,minHeight:28,borderRadius:5,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',cursor:'pointer',fontSize:15,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>
                         ×
                       </button>
                     )}
                   </span>
                 </div>
                 {isEditing && (
-                  <div style={{ padding:8, marginBottom:4, background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:8, fontSize:11 }}>
+                  <div style={{ padding:8, marginBottom:4, background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:8, fontSize:15 }}>
                     {/* 5.12.121: rename this menu (MenuNameBox.jsx, rules in lib/menuRename.js). */}
                     <MenuNameBox menu={m} />
-                    <div style={{ fontSize:10, fontWeight:700, color:'var(--t3)', textTransform:'uppercase', letterSpacing:'.06em', marginBottom:6 }}>Schedule</div>
+                    <div style={{ fontSize:15, fontWeight:700, color:'var(--t3)', marginBottom:6 }}>Schedule</div>
                     <div style={{ display:'flex', gap:3, flexWrap:'wrap', marginBottom:8 }}>
                       {dayLabels.map((lab, i) => {
                         const dayNum = i + 1;
@@ -1026,7 +1027,7 @@ function MenuTab() {
                             updateMenu(m.id, { schedule: { days: next, from, to } });
                             markBOChange();
                           }}
-                            style={{ padding:'3px 7px', fontSize:10, fontWeight:600, borderRadius:4,
+                            style={{ padding:'3px 7px', fontSize:15, fontWeight:600, borderRadius:4,
                               background: on ? 'var(--acc-d)' : 'var(--bg3)',
                               color: on ? 'var(--acc)' : 'var(--t3)',
                               border: '1px solid ' + (on ? 'var(--acc)' : 'var(--bdr)'),
@@ -1036,24 +1037,24 @@ function MenuTab() {
                     </div>
                     <div style={{ display:'flex', gap:5, alignItems:'center', marginBottom:8 }}>
                       <input type="time" value={from} onChange={e=>{ updateMenu(m.id, { schedule: { days, from: e.target.value, to } }); markBOChange(); }}
-                        style={{ ...inp, fontSize:11, padding:'4px 6px', flex:1 }}/>
+                        style={{ ...inp, fontSize:15, padding:'4px 6px', flex:1 }}/>
                       <span style={{ color:'var(--t3)' }}>to</span>
                       <input type="time" value={to} onChange={e=>{ updateMenu(m.id, { schedule: { days, from, to: e.target.value } }); markBOChange(); }}
-                        style={{ ...inp, fontSize:11, padding:'4px 6px', flex:1 }}/>
+                        style={{ ...inp, fontSize:15, padding:'4px 6px', flex:1 }}/>
                     </div>
                     {sched && (
-                      <button onClick={()=>{ updateMenu(m.id, { schedule: null }); markBOChange(); showToast('Schedule cleared — always active','info'); }}
-                        style={{ width:'100%', padding:'4px', fontSize:10, fontWeight:600, borderRadius:5, border:'1px dashed var(--bdr)', background:'transparent', color:'var(--t3)', cursor:'pointer', marginBottom:8 }}>
+                      <button onClick={()=>{ updateMenu(m.id, { schedule: null }); markBOChange(); showToast('Schedule cleared, always active','info'); }}
+                        style={{ width:'100%', padding:'4px', fontSize:15, fontWeight:600, borderRadius:5, border:'1px dashed var(--bdr)', background:'transparent', color:'var(--t3)', cursor:'pointer', marginBottom:8 }}>
                         Clear schedule (always active)
                       </button>
                     )}
                     <div style={{ display:'flex', gap:6, alignItems:'center', marginBottom:6 }}>
-                      <span style={{ fontSize:10, fontWeight:700, color:'var(--t3)', textTransform:'uppercase', letterSpacing:'.06em', flex:1 }}>Priority</span>
+                      <span style={{ fontSize:15, fontWeight:700, color:'var(--t3)', flex:1 }}>Priority</span>
                       <input type="number" min={0} max={99} value={m.priority ?? 0}
                         onChange={e=>{ updateMenu(m.id, { priority: parseInt(e.target.value)||0 }); markBOChange(); }}
-                        style={{ ...inp, fontSize:11, padding:'3px 6px', width:50, textAlign:'right' }}/>
+                        style={{ ...inp, fontSize:15, padding:'3px 6px', width:50, textAlign:'right' }}/>
                     </div>
-                    <div style={{ fontSize:10, color:'var(--t4)', lineHeight:1.4 }}>
+                    <div style={{ fontSize:15, color:'var(--t4)', lineHeight:1.4 }}>
                       Higher priority wins when multiple scheduled menus overlap.
                     </div>
                     {!(m.isDefault ?? m.is_default) && (
@@ -1064,7 +1065,7 @@ function MenuTab() {
                           updateMenu(m.id, { isDefault: true, is_default: true });
                           markBOChange(); showToast(`"${m.name}" is now the default`,'success');
                         }}
-                        style={{ width:'100%', padding:'4px 8px', marginTop:6, fontSize:10, fontWeight:600, borderRadius:5, border:'1px solid var(--acc)', background:'var(--acc-d)', color:'var(--acc)', cursor:'pointer' }}>
+                        style={{ width:'100%', padding:'4px 8px', marginTop:6, fontSize:15, fontWeight:600, borderRadius:5, border:'1px solid var(--acc)', background:'var(--acc-d)', color:'var(--acc)', cursor:'pointer' }}>
                         Set as default
                       </button>
                     )}
@@ -1081,42 +1082,42 @@ function MenuTab() {
       {/* ── PANEL 1: Category tree ─────────────────────────────────────── */}
       {/* v5.5.813: widened toward the handoff's 336px so full category names
           render instead of truncating ("Burgers/Sandwiches", "Hot drinks"). */}
-      <div style={{ width:300, borderRight:'1px solid var(--bdr)', display:'flex', flexDirection:'column', overflow:'hidden', background:'var(--bg1)', flexShrink:0 }}>
+      <div style={{ width:330, borderRight:'1px solid var(--bdr)', display:'flex', flexDirection:'column', overflow:'hidden', background:'var(--bg1)', flexShrink:0 }}>
         <div style={{ padding:'8px 10px', borderBottom:'1px solid var(--bdr)', flexShrink:0 }}>
           <div style={{ display:'flex', gap:6, alignItems:'center' }}>
-            <span style={{ fontSize:12, fontWeight:700, color:'var(--t1)', flex:1 }}>Categories</span>
-            <button onClick={()=>setAddingCat(v=>!v)} style={{ width:24, height:24, borderRadius:6, cursor:'pointer', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:15, fontWeight:700, display:'flex', alignItems:'center', justifyContent:'center' }}>+</button>
+            <span style={{ fontSize:15, fontWeight:700, color:'var(--t1)', flex:1 }}>Categories</span>
+            <button onClick={()=>setAddingCat(v=>!v)} style={{ width:40, height:40, borderRadius:10, cursor:'pointer', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:15, fontWeight:700, display:'flex', alignItems:'center', justifyContent:'center' }}>+</button>
           </div>
           {/* v5.5.815: find-as-you-type filter over the category tree */}
           <div style={{ position:'relative', marginTop:7 }}>
-            <span style={{ position:'absolute', left:8, top:'50%', transform:'translateY(-50%)', fontSize:10, color:'var(--t4)', pointerEvents:'none', display:'flex' }}><Icon name="search" size={12} /></span>
+            <span style={{ position:'absolute', left:8, top:'50%', transform:'translateY(-50%)', fontSize:15, color:'var(--t4)', pointerEvents:'none', display:'flex' }}><Icon name="search" size={12} /></span>
             <input value={catFilter} onChange={e=>setCatFilter(e.target.value)}
               onKeyDown={e=>{ if(e.key==='Escape'){ e.stopPropagation(); setCatFilter(''); } }}
               placeholder="Filter categories…" aria-label="Filter categories"
-              style={{ ...inp, fontSize:11.5, padding:'5px 24px 5px 24px' }}/>
+              style={{ ...inp, fontSize:15, padding:'5px 24px 5px 24px' }}/>
             {catFilter && (
               <button onClick={()=>setCatFilter('')} aria-label="Clear category filter" title="Clear"
-                style={{ position:'absolute', right:5, top:'50%', transform:'translateY(-50%)', width:16, height:16, borderRadius:4, border:'none', background:'var(--bg3)', color:'var(--t3)', cursor:'pointer', fontSize:10, lineHeight:1, display:'flex', alignItems:'center', justifyContent:'center' }}>×</button>
+                style={{ position:'absolute', right:5, top:'50%', transform:'translateY(-50%)', minWidth:24, minHeight:24, borderRadius:4, border:'none', background:'var(--bg3)', color:'var(--t3)', cursor:'pointer', fontSize:15, lineHeight:1, display:'flex', alignItems:'center', justifyContent:'center' }}>×</button>
             )}
           </div>
         </div>
 
         {addingCat && (
           <div style={{ padding:'8px', borderBottom:'1px solid var(--bdr)', background:'var(--bg2)', flexShrink:0 }}>
-            <input style={{ ...inp, fontSize:12, marginBottom:6 }} value={catForm.label} onChange={e=>setCatForm(f=>({...f,label:e.target.value}))} onKeyDown={e=>e.key==='Enter'&&saveNewCat()} placeholder="Category name…" autoFocus/>
+            <input style={{ ...inp, fontSize:15, marginBottom:6 }} value={catForm.label} onChange={e=>setCatForm(f=>({...f,label:e.target.value}))} onKeyDown={e=>e.key==='Enter'&&saveNewCat()} placeholder="Category name…" autoFocus/>
             <div style={{ display:'flex', gap:3, flexWrap:'wrap', marginBottom:6 }}>
-              {ICONS.slice(0,12).map(ic=><button key={ic} onClick={()=>setCatForm(f=>({...f,icon:ic}))} style={{ width:24,height:24,borderRadius:5,border:`1.5px solid ${catForm.icon===ic?'var(--acc)':'var(--bdr)'}`,background:catForm.icon===ic?'var(--acc-d)':'var(--bg3)',cursor:'pointer',fontSize:12,display:'flex',alignItems:'center',justifyContent:'center',color:'var(--t2)' }}><EmojiIcon value={ic} fallback="utensils" size={13} /></button>)}
+              {ICONS.slice(0,12).map(ic=><button key={ic} onClick={()=>setCatForm(f=>({...f,icon:ic}))} style={{ minWidth:32,minHeight:32,borderRadius:5,border:`1.5px solid ${catForm.icon===ic?'var(--acc)':'var(--bdr)'}`,background:catForm.icon===ic?'var(--acc-d)':'var(--bg3)',cursor:'pointer',fontSize:15,display:'flex',alignItems:'center',justifyContent:'center',color:'var(--t2)' }}><EmojiIcon value={ic} fallback="utensils" size={13} /></button>)}
             </div>
             <div style={{ display:'flex', gap:3, flexWrap:'wrap', marginBottom:6 }}>
               {COLOURS.map(c=><button key={c} onClick={()=>setCatForm(f=>({...f,color:c}))} style={{ width:16,height:16,borderRadius:'50%',background:c,border:'none',cursor:'pointer',outline:catForm.color===c?'2px solid white':'none',outlineOffset:1 }}/>)}
             </div>
-            <select value={catForm.parentId} onChange={e=>setCatForm(f=>({...f,parentId:e.target.value}))} style={{ ...inp, fontSize:11, padding:'4px 7px', marginBottom:6 }}>
+            <select value={catForm.parentId} onChange={e=>setCatForm(f=>({...f,parentId:e.target.value}))} style={{ ...inp, fontSize:15, padding:'4px 7px', marginBottom:6 }}>
               <option value="">Root category</option>
               {roots.map(r=><option key={r.id} value={r.id}>Under: {r.label}</option>)}
             </select>
             <div style={{ display:'flex', gap:5 }}>
-              <button onClick={()=>setAddingCat(false)} style={{ flex:1,padding:'4px',borderRadius:6,cursor:'pointer',fontFamily:'inherit',background:'var(--bg3)',border:'1px solid var(--bdr)',color:'var(--t3)',fontSize:11 }}>Cancel</button>
-              <button onClick={saveNewCat} disabled={!catForm.label.trim()} style={{ flex:2,padding:'4px',borderRadius:6,cursor:'pointer',fontFamily:'inherit',background:'var(--acc)',border:'none',color:'#0b0c10',fontSize:11,fontWeight:700,opacity:catForm.label.trim()?1:.4 }}>Add</button>
+              <button onClick={()=>setAddingCat(false)} style={{ flex:1,padding:'4px',borderRadius:6,cursor:'pointer',fontFamily:'inherit',background:'var(--bg3)',border:'1px solid var(--bdr)',color:'var(--t3)',fontSize:15 }}>Cancel</button>
+              <button onClick={saveNewCat} disabled={!catForm.label.trim()} style={{ flex:2,padding:'4px',borderRadius:6,cursor:'pointer',fontFamily:'inherit',background:'var(--acc)',border:'none',color:'#0b0c10',fontSize:15,fontWeight:700,opacity:catForm.label.trim()?1:.4 }}>Add</button>
             </div>
           </div>
         )}
@@ -1127,7 +1128,7 @@ function MenuTab() {
           const onNoMenu = categoriesOnNoMenu(menuCategories, categoryLinks);
           if (!onNoMenu.length) return null;
           return (
-            <div style={{ padding:'8px 10px', borderBottom:'1px solid var(--bdr)', background:'var(--acc-d)', fontSize:11, lineHeight:1.45, color:'var(--t2)', flexShrink:0 }}>
+            <div style={{ padding:'8px 10px', borderBottom:'1px solid var(--bdr)', background:'var(--acc-d)', fontSize:15, lineHeight:1.45, color:'var(--t2)', flexShrink:0 }}>
               <div style={{ fontWeight:700, color:'var(--acc)', marginBottom:2 }}>{onNoMenu.length === 1 ? '1 category is not on any menu' : `${onNoMenu.length} categories are not on any menu`}</div>
               <div>{onNoMenu.map(c => c.label).join(', ')}. Use Link existing category to put {onNoMenu.length === 1 ? 'it' : 'them'} on this menu.</div>
             </div>
@@ -1138,7 +1139,7 @@ function MenuTab() {
         {!addingCat && selMenuId && (
           <div style={{ padding: '6px 10px', borderBottom: '1px solid var(--bdr)', flexShrink: 0 }}>
             <button onClick={() => setShowLinkPicker(s => !s)}
-              style={{ width:'100%', padding:'5px 8px', borderRadius:6, border:'1px dashed var(--bdr2,var(--bdr))', background:'transparent', color:'var(--t3)', cursor:'pointer', fontSize:11, fontFamily:'inherit' }}>
+              style={{ width:'100%', padding:'5px 8px', borderRadius:6, border:'1px dashed var(--bdr2,var(--bdr))', background:'transparent', color:'var(--t3)', cursor:'pointer', fontSize:15, fontFamily:'inherit' }}>
               {showLinkPicker ? '✕ Cancel' : '+ Link existing category'}
             </button>
             {showLinkPicker && (
@@ -1152,17 +1153,17 @@ function MenuTab() {
                     .filter(c => !c.parentId && !c.isSpecial && !inMenuCatIds.has(c.id))
                     .sort((a,b) => (a.label||'').localeCompare(b.label||''));
                   if (available.length === 0) {
-                    return <div style={{ padding:8, fontSize:11, color:'var(--t3)', textAlign:'center' }}>No categories left to link.</div>;
+                    return <div style={{ padding:8, fontSize:15, color:'var(--t3)', textAlign:'center' }}>No categories left to link.</div>;
                   }
                   return available.map(c => (
                     <button key={c.id} onClick={() => handleLinkCat(c.id)}
-                      style={{ display:'flex', width:'100%', alignItems:'center', gap:8, padding:'5px 8px', border:'none', background:'transparent', cursor:'pointer', fontFamily:'inherit', fontSize:11.5, color:'var(--t1)', textAlign:'left', borderRadius:4 }}
+                      style={{ display:'flex', width:'100%', alignItems:'center', gap:8, padding:'5px 8px', border:'none', background:'transparent', cursor:'pointer', fontFamily:'inherit', fontSize:15, color:'var(--t1)', textAlign:'left', borderRadius:4 }}
                       onMouseEnter={e=>e.currentTarget.style.background='var(--bg3)'}
                       onMouseLeave={e=>e.currentTarget.style.background='transparent'}>
                       <span style={{ width:6, height:6, borderRadius:2, background:c.color || 'var(--t3)', flexShrink:0 }} />
                       <span style={{ flex:1, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{c.label}</span>
                       {c.scope && c.scope !== 'local' && (
-                        <span style={{ fontSize:9, fontFamily:'ui-monospace,monospace', fontWeight:700, letterSpacing:'0.06em', color:c.scope==='shared'?'#80b4ff':'#c89bff', textTransform:'uppercase' }}>{c.scope}</span>
+                        <span style={{ fontSize:15, fontFamily:'ui-monospace,monospace', fontWeight:700, color:c.scope==='shared'?'#80b4ff':'#c89bff' }}>{c.scope}</span>
                       )}
                     </button>
                   ));
@@ -1176,7 +1177,7 @@ function MenuTab() {
 
 
         {/* v5.5.956: catch-all drop zone. Dropping BELOW the last row (or in any gap)
-            used to hit an element with no drop handler — the browser cancelled the
+            used to hit an element with no drop handler, the browser cancelled the
             drag and the row "snapped back" (Liqueurs-to-bottom). Anywhere that isn't
             a category row now means "send to the END of its own level". Row drops
             stopPropagation, so this never double-fires.
@@ -1189,13 +1190,16 @@ function MenuTab() {
           onDragOver={e=>{ if (dragCatId) e.preventDefault(); }}
           onDrop={e=>{ if (dragCatId) onCatDrop(e, overCatId && overCatId!==dragCatId ? overCatId : 'end'); }}>
           {/* v5.5.813 (handoff markers 1 + 2): row actions are hidden at rest and
-              fade in on hover. They stay in the DOM and in tab order — revealed on
+              fade in on hover. They stay in the DOM and in tab order, revealed on
               :focus-within for keyboard users, and always shown on touch devices
               where there is no hover at all. The count cross-fades inside a
               fixed-width zone so nothing shifts. Delete is neutral until its own
               hover, keeping red reserved for real meaning. */}
           <style>{`
             .mm-catrow .mm-acts { opacity:0; pointer-events:none; transition:opacity .12s; }
+            /* 5.12.241: the name gets the whole row. The buttons sit over its right end on hover,
+               on the panel colour, instead of a fixed gap that cut long names off. */
+            .mm-zone .mm-acts { background:var(--bg1); padding-left:8px; box-shadow:-12px 0 10px var(--bg1); border-radius:6px; }
             .mm-catrow:hover .mm-acts, .mm-catrow:focus-within .mm-acts { opacity:1; pointer-events:auto; }
             .mm-catrow .mm-count { transition:opacity .1s; }
             .mm-catrow:hover .mm-count, .mm-catrow:focus-within .mm-count { opacity:0; }
@@ -1205,6 +1209,7 @@ function MenuTab() {
             @media (hover:none) {
               .mm-catrow .mm-acts { opacity:1; pointer-events:auto; }
               .mm-catrow:hover .mm-count { opacity:1; }
+              .mm-zone { min-width:118px !important; } .mm-zone-sub { min-width:64px !important; }
               .mm-catrow .mm-grip { opacity:.75; }
             }
           `}</style>
@@ -1219,7 +1224,7 @@ function MenuTab() {
               ? roots.filter(r => hit(r) || kidsOf(r.id).some(hit))
               : roots;
             if (q && visibleRoots.length === 0) {
-              return <div style={{ textAlign:'center', padding:'20px 8px', color:'var(--t4)', fontSize:11 }}>No categories match “{catFilter.trim()}”</div>;
+              return <div style={{ textAlign:'center', padding:'20px 8px', color:'var(--t4)', fontSize:15 }}>No categories match “{catFilter.trim()}”</div>;
             }
             return visibleRoots.map(cat=>{
             const allKids  = kidsOf(cat.id);
@@ -1238,28 +1243,28 @@ function MenuTab() {
             return (
               <div key={cat.id} style={{ opacity:dragging?.3:1 }}>
                 <div className="mm-catrow" draggable onDragStart={e=>{setDragCatId(cat.id);beginDrag(e,cat.id);}} onDragOver={e=>dragOver(e,cat.id,overCatId,setOverCatId)} onDragEnd={()=>{setDragCatId(null);setOverCatId(null);}} onDrop={e=>onCatDrop(e,cat.id)} onClick={()=>{setSelCatId(cat.id);setSelItemId(null);setSearch('');}}
-                  style={{ display:'flex', alignItems:'center', gap:7, height:40, padding:'0 8px', borderRadius:8, marginTop:6, cursor:'grab', userSelect:'none', border:`1.5px solid ${!isReorder&&over?'var(--acc)':active?color+'55':'transparent'}`, boxShadow: isReorder ? 'inset 0 3px 0 0 var(--acc)' : undefined, background:!isReorder&&over?'var(--acc-d)':active?color+'18':'transparent' }}>
-                  <span className="mm-grip" style={{ fontSize:8, color:'var(--t4)', flexShrink:0 }}>⣿</span>
+                  style={{ display:'flex', alignItems:'center', gap:7, minHeight:44, padding:'4px 8px', borderRadius:8, marginTop:6, cursor:'grab', userSelect:'none', border:`1.5px solid ${!isReorder&&over?'var(--acc)':active?color+'55':'transparent'}`, boxShadow: isReorder ? 'inset 0 3px 0 0 var(--acc)' : undefined, background:!isReorder&&over?'var(--acc-d)':active?color+'18':'transparent' }}>
+                  <span className="mm-grip" style={{ fontSize:15, color:'var(--t4)', flexShrink:0 }}>⣿</span>
                   {/* v5.5.815: collapse/expand — only on groups that have children */}
                   {allKids.length > 0 ? (
                     <button onClick={e=>{e.stopPropagation();toggleCollapsed(cat.id);}}
                       title={isCollapsed ? 'Expand group' : 'Collapse group'}
                       aria-label={isCollapsed ? 'Expand group' : 'Collapse group'}
-                      style={{ width:15, height:15, flexShrink:0, border:'none', background:'transparent', cursor:'pointer', color:'var(--t4)', fontSize:9, lineHeight:1, padding:0, display:'flex', alignItems:'center', justifyContent:'center', transform:isCollapsed?'rotate(-90deg)':'none', transition:'transform .14s' }}>▼</button>
+                      style={{ minWidth:23, minHeight:23, flexShrink:0, border:'none', background:'transparent', cursor:'pointer', color:'var(--t4)', fontSize:15, lineHeight:1, padding:0, display:'flex', alignItems:'center', justifyContent:'center', transform:isCollapsed?'rotate(-90deg)':'none', transition:'transform .14s' }}>▼</button>
                   ) : <span style={{ width:15, flexShrink:0 }}/>}
                   <div style={{ width:8, height:8, borderRadius:3, background:color, flexShrink:0, boxShadow:'inset 0 0 0 1px rgba(0,0,0,.1)' }}/>
                   <CatGlyph cat={cat} size={20}/>
-                  <span title={cat.label} style={{ fontSize:13.5, fontWeight:active?700:600, color:active?color:(count===0?'var(--t3)':'var(--t1)'), flex:1, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', minWidth:0 }}>{cat.label}</span>
-                  {msmSiteOnlyCategory(cat.id) && <span data-testid="category-site-only" title="Made at this site. The Multi site menu does not run it, so its changes never reach the other sites." style={{ fontSize:9.5, fontWeight:700, color:'var(--amb, #b45309)', border:'1px solid currentColor', borderRadius:5, padding:'1px 5px', flexShrink:0, whiteSpace:'nowrap' }}>This site only</span>}
+                  <span title={cat.label} style={{ fontSize:16, fontWeight:active?700:600, color:active?color:(count===0?'var(--t3)':'var(--t1)'), flex:1, whiteSpace:'normal', overflowWrap:'anywhere', lineHeight:1.25, minWidth:0 }}>{cat.label}</span>
+                  {msmSiteOnlyCategory(cat.id) && <span data-testid="category-site-only" title="Made at this site. The Multi site menu does not run it, so its changes never reach the other sites." style={{ fontSize:15, fontWeight:700, color:'var(--amb, #b45309)', border:'1px solid currentColor', borderRadius:5, padding:'1px 5px', flexShrink:0, whiteSpace:'nowrap' }}>This site only</span>}
                   {/* Fixed-width zone: count cross-fades out as actions fade in */}
-                  <span style={{ position:'relative', width:118, height:20, flexShrink:0 }}>
-                    <span className="mm-count" style={{ position:'absolute', right:2, top:'50%', transform:'translateY(-50%)', fontSize:11.5, fontVariantNumeric:'tabular-nums', color:count===0?'var(--t4)':'var(--t3)' }}>{count}</span>
+                  <span className="mm-zone" style={{ position:'relative', minWidth:32, height:20, flexShrink:0 }}>
+                    <span className="mm-count" style={{ position:'absolute', right:2, top:'50%', transform:'translateY(-50%)', fontSize:15, fontVariantNumeric:'tabular-nums', color:count===0?'var(--t4)':'var(--t3)' }}>{count}</span>
                     <span className="mm-acts" style={{ position:'absolute', right:0, top:'50%', transform:'translateY(-50%)', display:'flex', gap:4 }}>
-                      <button data-testid="category-up" onClick={e=>{e.stopPropagation();moveCatStep(cat.id,-1,visibleRoots);}} title="Move up" aria-label={`Move ${cat.label} up`} style={{ width:20,height:20,borderRadius:5,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',cursor:'pointer',fontSize:10,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>▲</button>
-                      <button data-testid="category-down" onClick={e=>{e.stopPropagation();moveCatStep(cat.id,1,visibleRoots);}} title="Move down" aria-label={`Move ${cat.label} down`} style={{ width:20,height:20,borderRadius:5,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',cursor:'pointer',fontSize:10,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>▼</button>
-                      <button onClick={e=>{e.stopPropagation();setEditingCat(cat);}} title={CATEGORY_PHOTO_COPY.editCategory} aria-label={CATEGORY_PHOTO_COPY.editCategory} style={{ width:20,height:20,borderRadius:5,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',cursor:'pointer',fontSize:11,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>✎</button>
-                      <button onClick={e=>{e.stopPropagation();setMovingCatId(cat.id);}} title="Move / nest this category" style={{ width:20,height:20,borderRadius:5,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',cursor:'pointer',fontSize:11,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>↕</button>
-                      {msmCategoryDeleteWords(cat.id) ? <span data-testid="category-managed-lock" title={msmCategoryDeleteWords(cat.id)} style={{ height:20,padding:'0 5px',borderRadius:5,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',fontSize:9.5,fontWeight:700,display:'flex',alignItems:'center',cursor:'help' }}>Managed</span> : <button className="mm-del" onClick={e=>{e.stopPropagation();const why=siteCategoryDeleteWords(cat.id,menuCategories,menuItems);if(why){showToast(why,'error');return;}if(confirm(`Delete "${cat.label}"? It is empty, so nothing else changes.`)){removeCategory(cat.id);if(selCatId===cat.id)setSelCatId(null);markBOChange();}}} title="Delete category" style={{ width:20,height:20,borderRadius:5,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',cursor:'pointer',fontSize:12,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>×</button>}
+                      <button data-testid="category-up" onClick={e=>{e.stopPropagation();moveCatStep(cat.id,-1,visibleRoots);}} title="Move up" aria-label={`Move ${cat.label} up`} style={{ minWidth:28,minHeight:28,borderRadius:5,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',cursor:'pointer',fontSize:15,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>▲</button>
+                      <button data-testid="category-down" onClick={e=>{e.stopPropagation();moveCatStep(cat.id,1,visibleRoots);}} title="Move down" aria-label={`Move ${cat.label} down`} style={{ minWidth:28,minHeight:28,borderRadius:5,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',cursor:'pointer',fontSize:15,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>▼</button>
+                      <button onClick={e=>{e.stopPropagation();setEditingCat(cat);}} title={CATEGORY_PHOTO_COPY.editCategory} aria-label={CATEGORY_PHOTO_COPY.editCategory} style={{ minWidth:28,minHeight:28,borderRadius:5,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',cursor:'pointer',fontSize:15,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>✎</button>
+                      <button onClick={e=>{e.stopPropagation();setMovingCatId(cat.id);}} title="Move / nest this category" style={{ minWidth:28,minHeight:28,borderRadius:5,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',cursor:'pointer',fontSize:15,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>↕</button>
+                      {msmCategoryDeleteWords(cat.id) ? <span data-testid="category-managed-lock" title={msmCategoryDeleteWords(cat.id)} style={{ minHeight:28,padding:'0 5px',borderRadius:5,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',fontSize:15,fontWeight:700,display:'flex',alignItems:'center',cursor:'help' }}>Managed</span> : <button className="mm-del" onClick={e=>{e.stopPropagation();const why=siteCategoryDeleteWords(cat.id,menuCategories,menuItems);if(why){showToast(why,'error');return;}if(confirm(`Delete "${cat.label}"? It is empty, so nothing else changes.`)){removeCategory(cat.id);if(selCatId===cat.id)setSelCatId(null);markBOChange();}}} title="Delete category" style={{ minWidth:28,minHeight:28,borderRadius:5,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',cursor:'pointer',fontSize:15,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>×</button>}
                     </span>
                   </span>
                 </div>
@@ -1275,19 +1280,19 @@ function MenuTab() {
                       {sr && <div style={{ height:2, background:'var(--acc)', borderRadius:2, margin:'1px 12px' }}/>}
                       {(() => { const subCount = menuItems.filter(i=>!i.archived&&i.type!=='subitem'&&i.cat===sub.id).length; return (
                       <div className="mm-catrow" draggable onDragStart={e=>{setDragCatId(sub.id);beginDrag(e,sub.id);}} onDragOver={e=>dragOver(e,sub.id,overCatId,setOverCatId)} onDragEnd={()=>{setDragCatId(null);setOverCatId(null);}} onDrop={e=>onCatDrop(e,sub.id)} onClick={()=>{setSelCatId(sub.id);setSelItemId(null);setSearch('');}}
-                        style={{ display:'flex', alignItems:'center', gap:6, height:36, padding:'0 8px 0 12px', margin:'1px 0 0 26px', borderRadius:'0 7px 7px 0', cursor:'grab',
+                        style={{ display:'flex', alignItems:'center', gap:6, minHeight:40, padding:'4px 8px 4px 12px', margin:'1px 0 0 26px', borderRadius:'0 7px 7px 0', cursor:'grab',
                           borderLeft:'2px solid var(--bdr)',
                           border:`1.5px solid ${!sr&&so?'var(--acc)':sa?sc+'55':'transparent'}`, borderLeftWidth:2, borderLeftColor:!sr&&so?'var(--acc)':sa?sc+'55':'var(--bdr)',
                           background:!sr&&so?'var(--acc-d)':sa?sc+'18':'transparent' }}>
                         <CatGlyph cat={sub} size={17}/>
-                        <span title={sub.label} style={{ fontSize:13, fontWeight:sa?700:500, color:sa?sc:(subCount===0?'var(--t3)':'var(--t2)'), flex:1, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', minWidth:0 }}>{sub.label}</span>
-                        {msmSiteOnlyCategory(sub.id) && <span data-testid="category-site-only" title="Made at this site. The Multi site menu does not run it, so its changes never reach the other sites." style={{ fontSize:9.5, fontWeight:700, color:'var(--amb, #b45309)', border:'1px solid currentColor', borderRadius:5, padding:'1px 5px', flexShrink:0, whiteSpace:'nowrap' }}>This site only</span>}
-                        <span style={{ position:'relative', width:64, height:18, flexShrink:0 }}>
-                          <span className="mm-count" style={{ position:'absolute', right:2, top:'50%', transform:'translateY(-50%)', fontSize:11, fontVariantNumeric:'tabular-nums', color:subCount===0?'var(--t4)':'var(--t3)' }}>{subCount}</span>
+                        <span title={sub.label} style={{ fontSize:16, fontWeight:sa?700:500, color:sa?sc:(subCount===0?'var(--t3)':'var(--t2)'), flex:1, whiteSpace:'normal', overflowWrap:'anywhere', lineHeight:1.25, minWidth:0 }}>{sub.label}</span>
+                        {msmSiteOnlyCategory(sub.id) && <span data-testid="category-site-only" title="Made at this site. The Multi site menu does not run it, so its changes never reach the other sites." style={{ fontSize:15, fontWeight:700, color:'var(--amb, #b45309)', border:'1px solid currentColor', borderRadius:5, padding:'1px 5px', flexShrink:0, whiteSpace:'nowrap' }}>This site only</span>}
+                        <span className="mm-zone mm-zone-sub" style={{ position:'relative', minWidth:32, height:18, flexShrink:0 }}>
+                          <span className="mm-count" style={{ position:'absolute', right:2, top:'50%', transform:'translateY(-50%)', fontSize:15, fontVariantNumeric:'tabular-nums', color:subCount===0?'var(--t4)':'var(--t3)' }}>{subCount}</span>
                           <span className="mm-acts" style={{ position:'absolute', right:0, top:'50%', transform:'translateY(-50%)', display:'flex', gap:4 }}>
-                            <button onClick={e=>{e.stopPropagation();setEditingCat(sub);}} title={CATEGORY_PHOTO_COPY.editCategory} aria-label={CATEGORY_PHOTO_COPY.editCategory} style={{ width:18,height:18,borderRadius:4,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',cursor:'pointer',fontSize:10,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>✎</button>
-                            <button onClick={e=>{e.stopPropagation();setMovingCatId(sub.id);}} title="Move / un-nest" style={{ width:18,height:18,borderRadius:4,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',cursor:'pointer',fontSize:10,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>↕</button>
-                            {msmCategoryDeleteWords(sub.id) ? <span data-testid="category-managed-lock" title={msmCategoryDeleteWords(sub.id)} style={{ height:18,padding:'0 4px',borderRadius:4,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',fontSize:9,fontWeight:700,display:'flex',alignItems:'center',cursor:'help' }}>Managed</span> : <button className="mm-del" onClick={e=>{e.stopPropagation();const why=siteCategoryDeleteWords(sub.id,menuCategories,menuItems);if(why){showToast(why,'error');return;}if(confirm(`Delete "${sub.label}"?`)){removeCategory(sub.id);if(selCatId===sub.id)setSelCatId(null);markBOChange();}}} title="Delete" style={{ width:18,height:18,borderRadius:4,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',cursor:'pointer',fontSize:11,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>×</button>}
+                            <button onClick={e=>{e.stopPropagation();setEditingCat(sub);}} title={CATEGORY_PHOTO_COPY.editCategory} aria-label={CATEGORY_PHOTO_COPY.editCategory} style={{ minWidth:26,minHeight:26,borderRadius:4,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',cursor:'pointer',fontSize:15,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>✎</button>
+                            <button onClick={e=>{e.stopPropagation();setMovingCatId(sub.id);}} title="Move / un-nest" style={{ minWidth:26,minHeight:26,borderRadius:4,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',cursor:'pointer',fontSize:15,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>↕</button>
+                            {msmCategoryDeleteWords(sub.id) ? <span data-testid="category-managed-lock" title={msmCategoryDeleteWords(sub.id)} style={{ minHeight:26,padding:'0 4px',borderRadius:4,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',fontSize:15,fontWeight:700,display:'flex',alignItems:'center',cursor:'help' }}>Managed</span> : <button className="mm-del" onClick={e=>{e.stopPropagation();const why=siteCategoryDeleteWords(sub.id,menuCategories,menuItems);if(why){showToast(why,'error');return;}if(confirm(`Delete "${sub.label}"?`)){removeCategory(sub.id);if(selCatId===sub.id)setSelCatId(null);markBOChange();}}} title="Delete" style={{ minWidth:26,minHeight:26,borderRadius:4,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',cursor:'pointer',fontSize:15,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>×</button>}
                           </span>
                         </span>
                       </div> ); })()}
@@ -1298,7 +1303,7 @@ function MenuTab() {
             );
             });
           })()}
-          {roots.length===0 && <div style={{ textAlign:'center', padding:'20px 6px', color:'var(--t4)', fontSize:10 }}>No categories.<br/>Click + to add one.</div>}
+          {roots.length===0 && <div style={{ textAlign:'center', padding:'20px 6px', color:'var(--t4)', fontSize:15 }}>No categories.<br/>Click + to add one.</div>}
         </div>
       </div>
 
@@ -1310,8 +1315,8 @@ function MenuTab() {
             {selCat && (
               <div style={{ display:'flex', alignItems:'center', gap:6 }}>
                 <div style={{ width:28, height:28, borderRadius:8, background:`${selCat.color||'#3b82f6'}22`, display:'flex', alignItems:'center', justifyContent:'center', fontSize:16 }}>{selCat.icon && <EmojiIcon value={selCat.icon} fallback="utensils" size={16} />}</div>
-                <span style={{ fontSize:14, fontWeight:800, color:'var(--t1)' }}>{selCat.label}</span>
-                <span style={{ fontSize:10, color:'var(--t4)' }}>{displayItems.length} items</span>
+                <span style={{ fontSize:19, fontWeight:800, color:'var(--t1)' }}>{selCat.label}</span>
+                <span style={{ fontSize:15, color:'var(--t4)' }}>{displayItems.length} items</span>
                 {/* v5.8.65: a visible way to the category photo (it lives in the edit modal) */}
                 {(() => { const ph = categoryPhotoUrl(selCat); return (
                   <button onClick={()=>setEditingCat(selCat)} title={CATEGORY_PHOTO_COPY.editCategory}
@@ -1324,22 +1329,22 @@ function MenuTab() {
             )}
             {selCat && !search && (
               <button onClick={addSpacer} title="Add blank spacer cell to this category's grid"
-                style={{ padding:'5px 10px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr2)', color:'var(--t3)', fontSize:11, fontWeight:600, flexShrink:0, marginLeft:'auto' }}>
+                style={{ padding:'5px 10px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr2)', color:'var(--t3)', fontSize:15, fontWeight:600, flexShrink:0, marginLeft:'auto' }}>
                 + Spacer
               </button>
             )}
             <div style={{ position:'relative', flex:1, maxWidth:260 }}>
-              <span style={{ position:'absolute', left:9, top:'50%', transform:'translateY(-50%)', fontSize:12, color:'var(--t4)', display:'flex' }}><Icon name="search" size={14} /></span>
-              <input style={{ ...inp, paddingLeft:28, fontSize:12 }} placeholder="Search all items…" value={search} onChange={e=>setSearch(e.target.value)}/>
-              {search && <button onClick={()=>setSearch('')} style={{ position:'absolute', right:8, top:'50%', transform:'translateY(-50%)', background:'none', border:'none', color:'var(--t4)', cursor:'pointer', fontSize:14 }}>×</button>}
+              <span style={{ position:'absolute', left:9, top:'50%', transform:'translateY(-50%)', fontSize:15, color:'var(--t4)', display:'flex' }}><Icon name="search" size={14} /></span>
+              <input style={{ ...inp, paddingLeft:28, fontSize:15 }} placeholder="Search all items…" value={search} onChange={e=>setSearch(e.target.value)}/>
+              {search && <button onClick={()=>setSearch('')} style={{ position:'absolute', right:8, top:'50%', transform:'translateY(-50%)', background:'none', border:'none', color:'var(--t4)', cursor:'pointer', fontSize:17 }}>×</button>}
             </div>
             <div style={{ marginLeft:'auto', display:'flex', gap:6 }}>
               <div style={{ display:'flex', borderRadius:8, overflow:'hidden', border:'1px solid var(--bdr)' }}>
                 {[['grid','⊞ Grid'],['list','☰ List']].map(([m,l]) => (
-                  <button key={m} onClick={()=>setViewMode(m)} style={{ padding:'5px 10px', cursor:'pointer', fontFamily:'inherit', background:viewMode===m?'var(--acc-d)':'var(--bg3)', border:'none', borderRight:'1px solid var(--bdr)', color:viewMode===m?'var(--acc)':'var(--t3)', fontSize:11, fontWeight:viewMode===m?700:400 }}>{l}</button>
+                  <button key={m} onClick={()=>setViewMode(m)} style={{ padding:'5px 10px', cursor:'pointer', fontFamily:'inherit', background:viewMode===m?'var(--acc-d)':'var(--bg3)', border:'none', borderRight:'1px solid var(--bdr)', color:viewMode===m?'var(--acc)':'var(--t3)', fontSize:15, fontWeight:viewMode===m?700:400 }}>{l}</button>
                 ))}
               </div>
-              <button onClick={()=>setShowAddPanel(v=>!v)} style={{ padding:'6px 12px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:12, fontWeight:700 }}>+ Add items</button>
+              <button onClick={()=>setShowAddPanel(v=>!v)} style={{ padding:'6px 12px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:15, fontWeight:700 }}>+ Add items</button>
             </div>
           </div>
 
@@ -1376,34 +1381,34 @@ function MenuTab() {
             return (
               <div style={{ borderBottom:'2px solid var(--acc-b)', background:'var(--acc-d)', flexShrink:0, maxHeight:260, display:'flex', flexDirection:'column', overflow:'hidden' }}>
                 <div style={{ padding:'8px 12px', display:'flex', gap:8, alignItems:'center', flexShrink:0, borderBottom:'1px solid var(--acc-b)' }}>
-                  <span style={{ fontSize:11, fontWeight:700, color:'var(--acc)' }}>Add items to {selCat.label}</span>
+                  <span style={{ fontSize:15, fontWeight:700, color:'var(--acc)' }}>Add items to {selCat.label}</span>
                   <div style={{ position:'relative', flex:1, maxWidth:320 }}>
-                    <span style={{ position:'absolute',left:9,top:'50%',transform:'translateY(-50%)',fontSize:12,color:'var(--t4)', display:'flex' }}><Icon name="search" size={14} /></span>
-                    <input autoFocus style={{ ...inp, paddingLeft:28, fontSize:12 }} value={addSearch} onChange={e=>setAddSearch(e.target.value)} placeholder="Search items to add…"/>
-                    {addSearch&&<button onClick={()=>setAddSearch('')} style={{ position:'absolute',right:8,top:'50%',transform:'translateY(-50%)',background:'none',border:'none',color:'var(--t4)',cursor:'pointer',fontSize:14 }}>×</button>}
+                    <span style={{ position:'absolute',left:9,top:'50%',transform:'translateY(-50%)',fontSize:15,color:'var(--t4)', display:'flex' }}><Icon name="search" size={14} /></span>
+                    <input autoFocus style={{ ...inp, paddingLeft:28, fontSize:15 }} value={addSearch} onChange={e=>setAddSearch(e.target.value)} placeholder="Search items to add…"/>
+                    {addSearch&&<button onClick={()=>setAddSearch('')} style={{ position:'absolute',right:8,top:'50%',transform:'translateY(-50%)',background:'none',border:'none',color:'var(--t4)',cursor:'pointer',fontSize:17 }}>×</button>}
                   </div>
-                  <button onClick={()=>{setShowAddPanel(false);setAddSearch('');}} style={{ padding:'4px 10px',borderRadius:7,cursor:'pointer',fontFamily:'inherit',background:'var(--bg3)',border:'1px solid var(--bdr)',color:'var(--t3)',fontSize:11 }}>Done</button>
+                  <button onClick={()=>{setShowAddPanel(false);setAddSearch('');}} style={{ padding:'4px 10px',borderRadius:7,cursor:'pointer',fontFamily:'inherit',background:'var(--bg3)',border:'1px solid var(--bdr)',color:'var(--t3)',fontSize:15 }}>Done</button>
                 </div>
                 <div style={{ overflowY:'auto', flex:1 }}>
                   {/* Items already in this category */}
                   {displayItems.length>0&&(
-                    <div style={{ padding:'4px 12px 2px', fontSize:9, fontWeight:700, color:'var(--acc)', textTransform:'uppercase', letterSpacing:'.07em', marginTop:4 }}>
+                    <div style={{ padding:'4px 12px 2px', fontSize:15, fontWeight:700, color:'var(--acc)', marginTop:4 }}>
                       Already in {selCat.label} ({displayItems.length})
                     </div>
                   )}
                   {displayItems.map(item=>(
                     <div key={item.id} style={{ display:'flex',alignItems:'center',gap:10,padding:'6px 12px',borderBottom:'1px solid var(--acc-b)' }}>
                       <div style={{ flex:1,minWidth:0 }}>
-                        <span style={{ fontSize:12,fontWeight:600,color:'var(--t1)' }}>{item.menuName||item.name}</span>
-                        <span style={{ fontSize:10,color:'var(--t4)',marginLeft:8 }}>{money((item.pricing?.base??item.price??0))}</span>
+                        <span style={{ fontSize:15,fontWeight:600,color:'var(--t1)' }}>{item.menuName||item.name}</span>
+                        <span style={{ fontSize:15,color:'var(--t4)',marginLeft:8 }}>{money((item.pricing?.base??item.price??0))}</span>
                       </div>
-                      <span style={{ fontSize:10,fontWeight:600,padding:'2px 7px',borderRadius:6,background:'var(--grn-d)',color:'var(--grn)',border:'1px solid var(--grn-b)' }}>✓ In menu</span>
-                      <button onClick={()=>removeFromCat(item)} style={{ padding:'3px 8px',borderRadius:6,cursor:'pointer',fontFamily:'inherit',background:'var(--red-d)',border:'1px solid var(--red-b)',color:'var(--red)',fontSize:10,fontWeight:600 }}>Remove</button>
+                      <span style={{ fontSize:15,fontWeight:600,padding:'2px 7px',borderRadius:6,background:'var(--grn-d)',color:'var(--grn)',border:'1px solid var(--grn-b)' }}>✓ In menu</span>
+                      <button onClick={()=>removeFromCat(item)} style={{ padding:'3px 8px',borderRadius:6,cursor:'pointer',fontFamily:'inherit',background:'var(--red-d)',border:'1px solid var(--red-b)',color:'var(--red)',fontSize:15,fontWeight:600 }}>Remove</button>
                     </div>
                   ))}
                   {/* Items NOT in this category */}
                   {notInCat.length>0&&(
-                    <div style={{ padding:'4px 12px 2px', fontSize:9, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.07em', marginTop:6 }}>
+                    <div style={{ padding:'4px 12px 2px', fontSize:15, fontWeight:700, color:'var(--t4)', marginTop:6 }}>
                       Available to add {addSearch?`matching "${addSearch}"`:''}
                     </div>
                   )}
@@ -1412,21 +1417,21 @@ function MenuTab() {
                     return (
                       <div key={item.id} style={{ display:'flex',alignItems:'center',gap:10,padding:'6px 12px',borderBottom:'1px solid var(--bdr)',background:'var(--bg2)' }}>
                         <div style={{ flex:1,minWidth:0 }}>
-                          <span style={{ fontSize:12,fontWeight:600,color:'var(--t1)' }}>{item.menuName||item.name}</span>
-                          {itemCat&&<span style={{ fontSize:9,color:'var(--t4)',marginLeft:7,display:'inline-flex',alignItems:'center',gap:3 }}>{itemCat.icon && <EmojiIcon value={itemCat.icon} fallback="utensils" size={10} />}{itemCat.label}</span>}
-                          <span style={{ fontSize:10,color:'var(--t4)',marginLeft:8 }}>{money((item.pricing?.base??item.price??0))}</span>
+                          <span style={{ fontSize:15,fontWeight:600,color:'var(--t1)' }}>{item.menuName||item.name}</span>
+                          {itemCat&&<span style={{ fontSize:15,color:'var(--t4)',marginLeft:7,display:'inline-flex',alignItems:'center',gap:3 }}>{itemCat.icon && <EmojiIcon value={itemCat.icon} fallback="utensils" size={10} />}{itemCat.label}</span>}
+                          <span style={{ fontSize:15,color:'var(--t4)',marginLeft:8 }}>{money((item.pricing?.base??item.price??0))}</span>
                         </div>
                         {isMsmManaged(item.id)
-                          ? <span title="Run by the Multi site menu: its categories are set there" style={{ fontSize:10,fontWeight:700,color:'var(--t3)',flexShrink:0 }}>Set by head office</span>
-                          : <button onClick={()=>addToCat(item)} style={{ padding:'4px 10px',borderRadius:7,cursor:'pointer',fontFamily:'inherit',background:'var(--acc)',border:'none',color:'#0b0c10',fontSize:11,fontWeight:700,flexShrink:0 }}>+ Add</button>}
+                          ? <span title="Run by the Multi site menu: its categories are set there" style={{ fontSize:15,fontWeight:700,color:'var(--t3)',flexShrink:0 }}>Set by head office</span>
+                          : <button onClick={()=>addToCat(item)} style={{ padding:'4px 10px',borderRadius:7,cursor:'pointer',fontFamily:'inherit',background:'var(--acc)',border:'none',color:'#0b0c10',fontSize:15,fontWeight:700,flexShrink:0 }}>+ Add</button>}
                       </div>
                     );
                   })}
                   {notInCat.length===0&&addSearch&&(
-                    <div style={{ padding:'12px',textAlign:'center',fontSize:11,color:'var(--t4)' }}>No items matching "{addSearch}" — create it in the Items tab</div>
+                    <div style={{ padding:'12px',textAlign:'center',fontSize:15,color:'var(--t4)' }}>No items matching "{addSearch}", create it in the Items tab</div>
                   )}
                   {notInCat.length===0&&!addSearch&&displayItems.length>0&&(
-                    <div style={{ padding:'12px',textAlign:'center',fontSize:11,color:'var(--t4)' }}>All items are already in this category</div>
+                    <div style={{ padding:'12px',textAlign:'center',fontSize:15,color:'var(--t4)' }}>All items are already in this category</div>
                   )}
                 </div>
               </div>
@@ -1446,8 +1451,8 @@ function MenuTab() {
             {displayItems.length===0 ? (
               <div style={{ textAlign:'center', padding:'48px 0', color:'var(--t4)' }}>
                 <div style={{ opacity:.15, marginBottom:10, display:'flex', justifyContent:'center' }}><EmojiIcon value={selCat?.icon} fallback="utensils" size={36} /></div>
-                <div style={{ fontSize:13, fontWeight:600, color:'var(--t3)', marginBottom:8 }}>No items in {selCat?.label||'this category'}</div>
-                <button onClick={()=>setShowAddPanel(true)} style={{ padding:'8px 18px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:13, fontWeight:700 }}>+ Add items to this category</button>
+                <div style={{ fontSize:17, fontWeight:600, color:'var(--t3)', marginBottom:8 }}>No items in {selCat?.label||'this category'}</div>
+                <button onClick={()=>setShowAddPanel(true)} style={{ padding:'8px 18px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:17, fontWeight:700 }}>+ Add items to this category</button>
               </div>
             ) : (
               // v5.5.817: LOCKED TO THE POS GRID. This is a layout editor, not a
@@ -1483,9 +1488,9 @@ function MenuTab() {
                         display:'flex', alignItems:'center', justifyContent:'center', flexDirection:'column', gap:4,
                         cursor:'grab', transition:'all .1s' }}>
                       <span style={{ fontSize:20, opacity:.2 }}>□</span>
-                      <span style={{ fontSize:9, color:'var(--t4)', fontWeight:600, letterSpacing:'.05em' }}>SPACER</span>
+                      <span style={{ fontSize:15, color:'var(--t4)', fontWeight:600 }}>SPACER</span>
                       <button onClick={e=>{e.stopPropagation();removeSpacer(item.id);}}
-                        style={{ position:'absolute', top:4, right:4, width:18, height:18, borderRadius:5, border:'1px solid var(--bdr)', background:'var(--bg4)', color:'var(--t4)', cursor:'pointer', fontSize:11, display:'flex', alignItems:'center', justifyContent:'center', fontFamily:'inherit' }}>×</button>
+                        style={{ position:'absolute', top:4, right:4, minWidth:26, minHeight:26, borderRadius:5, border:'1px solid var(--bdr)', background:'var(--bg4)', color:'var(--t4)', cursor:'pointer', fontSize:15, display:'flex', alignItems:'center', justifyContent:'center', fontFamily:'inherit' }}>×</button>
                     </div>
                   );
 
@@ -1525,29 +1530,29 @@ function MenuTab() {
                         {/* Colour bar — matches POS */}
                         <div style={{ position:'absolute', left:0, top:0, bottom:0, width:4, background:catColor, opacity:.8 }}/>
                         {/* marker 7: stock state is visible while scanning, not only after opening */}
-                        {is86 && <span style={{ position:'absolute', top:9, right:9, zIndex:2, fontSize:9.5, fontWeight:800, padding:'2px 6px', borderRadius:6, background:'var(--red-d)', color:'var(--red)', border:'1px solid var(--red-b)', lineHeight:1.3 }}>86</span>}
+                        {is86 && <span style={{ position:'absolute', top:9, right:9, zIndex:2, fontSize:15, fontWeight:800, padding:'2px 6px', borderRadius:6, background:'var(--red-d)', color:'var(--red)', border:'1px solid var(--red-b)', lineHeight:1.3 }}>86</span>}
                         <div style={{ padding:'11px 11px 10px 14px', display:'flex', flexDirection:'column', gap:5, flex:1 }}>
-                          <div title={item.menuName||item.name} style={{ fontSize:14, fontWeight:700, color:active?'var(--acc)':'var(--t1)', lineHeight:1.25, paddingRight:is86?30:14 }}>
+                          <div title={item.menuName||item.name} style={{ fontSize:17, fontWeight:700, color:active?'var(--acc)':'var(--t1)', lineHeight:1.25, paddingRight:is86?30:14 }}>
                             {item.menuName||item.name}
                           </div>
-                          {item.description && <div style={{ fontSize:11.5, color:'var(--t4)', lineHeight:1.4, overflow:'hidden', display:'-webkit-box', WebkitLineClamp:2, WebkitBoxOrient:'vertical' }}>{item.description}</div>}
+                          {item.description && <div style={{ fontSize:15, color:'var(--t4)', lineHeight:1.4, overflow:'hidden', display:'-webkit-box', WebkitLineClamp:2, WebkitBoxOrient:'vertical' }}>{item.description}</div>}
                           <div style={{ marginTop:'auto', display:'flex', alignItems:'center', gap:5, flexWrap:'wrap' }}>
                             {isParent ? (
-                              <span style={{ fontSize:13, fontWeight:700, color:'var(--t1)', fontVariantNumeric:'tabular-nums' }}>from {money(Math.min(...children.map(c=>c.pricing?.base??c.price??0)))}</span>
+                              <span style={{ fontSize:17, fontWeight:700, color:'var(--t1)', fontVariantNumeric:'tabular-nums' }}>from {money(Math.min(...children.map(c=>c.pricing?.base??c.price??0)))}</span>
                             ) : (
-                              <span style={{ fontSize:14, fontWeight:700, color:'var(--t1)', fontVariantNumeric:'tabular-nums' }}>{p.base>0?`${money(p.base)}`:'free'}</span>
+                              <span style={{ fontSize:17, fontWeight:700, color:'var(--t1)', fontVariantNumeric:'tabular-nums' }}>{p.base>0?`${money(p.base)}`:'free'}</span>
                             )}
-                            {isParent && <span style={{ fontSize:9, padding:'1px 5px', borderRadius:8, background:'var(--bg3)', border:'1px solid var(--bdr)', color:'var(--t3)', fontWeight:700 }}>sizes</span>}
-                            {(item.assignedModifierGroups||[]).length>0 && <span style={{ fontSize:9, color:'var(--t3)', padding:'1px 5px', borderRadius:6, background:'var(--bg3)', border:'1px solid var(--bdr)', fontWeight:700 }}>⊕ options</span>}
-                            {(item.allergens||[]).length>0 && <span style={{ fontSize:10, color:'#3B6FD8', fontWeight:700 }}>△{item.allergens.length}</span>}
+                            {isParent && <span style={{ fontSize:15, padding:'1px 5px', borderRadius:8, background:'var(--bg3)', border:'1px solid var(--bdr)', color:'var(--t3)', fontWeight:700 }}>sizes</span>}
+                            {(item.assignedModifierGroups||[]).length>0 && <span style={{ fontSize:15, color:'var(--t3)', padding:'1px 5px', borderRadius:6, background:'var(--bg3)', border:'1px solid var(--bdr)', fontWeight:700 }}>⊕ options</span>}
+                            {(item.allergens||[]).length>0 && <span style={{ fontSize:15, color:'#3B6FD8', fontWeight:700 }}>△{item.allergens.length}</span>}
                           </div>
                         </div>
                         {/* Drag handle — top right */}
-                        <div style={{ position:'absolute', top:4, right:6, fontSize:9, color:'var(--t4)', cursor:'grab', lineHeight:1 }}>⣿</div>
+                        <div style={{ position:'absolute', top:4, right:6, fontSize:15, color:'var(--t4)', cursor:'grab', lineHeight:1 }}>⣿</div>
                         {/* Variant expand toggle */}
                         {isParent && (
                           <button onClick={e=>{e.stopPropagation();setExpandedParentId(expandedParentId===item.id?null:item.id);}}
-                            style={{ position:'absolute', bottom:6, right:6, fontSize:9, fontWeight:700, padding:'2px 6px', borderRadius:6, cursor:'pointer', fontFamily:'inherit',
+                            style={{ position:'absolute', bottom:6, right:6, fontSize:15, fontWeight:700, padding:'2px 6px', borderRadius:6, cursor:'pointer', fontFamily:'inherit',
                               background:expandedParentId===item.id?catColor+'33':'var(--bg4)', border:`1px solid ${expandedParentId===item.id?catColor+'55':'var(--bdr)'}`,
                               color:expandedParentId===item.id?catColor:'var(--t4)' }}>
                             {expandedParentId===item.id?'▲ hide':'▼ variants'}
@@ -1557,7 +1562,7 @@ function MenuTab() {
                       {/* Inline variant children — shown when expanded */}
                       {isParent && expandedParentId===item.id && (
                         <div style={{ margin:'4px 0 0', padding:'8px', background:'var(--bg3)', borderRadius:10, border:`1px solid ${catColor}33` }}>
-                          <div style={{ fontSize:9, fontWeight:700, color:catColor, textTransform:'uppercase', letterSpacing:'.07em', marginBottom:6 }}>Variants — {children.length} sizes</div>
+                          <div style={{ fontSize:15, fontWeight:700, color:catColor, marginBottom:6 }}>Variants, {children.length} sizes</div>
                           <div style={{ display:'flex', flexWrap:'wrap', gap:6 }}>
                             {children.sort(compareMenuItems).map(child=>{
                               const cp = child.pricing?.base ?? child.price ?? 0;
@@ -1567,9 +1572,9 @@ function MenuTab() {
                                   style={{ display:'flex', flexDirection:'column', alignItems:'flex-start', padding:'8px 10px', borderRadius:10, cursor:'pointer', fontFamily:'inherit',
                                     border:`1.5px solid ${isSelChild?'var(--acc)':catColor+'44'}`, background:isSelChild?'var(--acc-d)':catColor+'11',
                                     minWidth:90, flex:'1 1 90px', maxWidth:140 }}>
-                                  <div style={{ fontSize:12, fontWeight:700, color:isSelChild?'var(--acc)':'var(--t1)', marginBottom:4 }}>{child.menuName||child.name}</div>
-                                  <div style={{ fontSize:13, fontWeight:800, color:catColor, fontFamily:'var(--font-mono)' }}>{money(cp)}</div>
-                                  {(child.allergens||[]).length>0 && <div style={{ fontSize:9, color:'var(--red)', marginTop:3 }}><Icon name="warn" size={10} style={{ display:'inline-block', verticalAlign:'-1px', marginRight:2 }} />{child.allergens.length}</div>}
+                                  <div style={{ fontSize:15, fontWeight:700, color:isSelChild?'var(--acc)':'var(--t1)', marginBottom:4 }}>{child.menuName||child.name}</div>
+                                  <div style={{ fontSize:17, fontWeight:800, color:catColor, fontFamily:'var(--font-mono)' }}>{money(cp)}</div>
+                                  {(child.allergens||[]).length>0 && <div style={{ fontSize:15, color:'var(--red)', marginTop:3 }}><Icon name="warn" size={10} style={{ display:'inline-block', verticalAlign:'-1px', marginRight:2 }} />{child.allergens.length}</div>}
                                 </button>
                               );
                             })}
@@ -1588,7 +1593,7 @@ function MenuTab() {
               </div>
             )}
           </div>
-          <div style={{ padding:'5px 12px', borderTop:'1px solid var(--bdr)', fontSize:9.5, color:'var(--t4)', background:'var(--bg1)', display:'flex', alignItems:'center', gap:8, flexWrap:'wrap' }}>
+          <div style={{ padding:'5px 12px', borderTop:'1px solid var(--bdr)', fontSize:15, color:'var(--t4)', background:'var(--bg1)', display:'flex', alignItems:'center', gap:8, flexWrap:'wrap' }}>
             <span style={{ display:'inline-flex', alignItems:'center', gap:5, fontWeight:700, color:'var(--t3)' }}>
               <span style={{ width:5, height:5, borderRadius:'50%', background:'var(--acc)' }}/>
               This is the POS layout: 6 columns, the same as on the POS screen
@@ -1600,10 +1605,10 @@ function MenuTab() {
         </>) : (
           <div style={{ flex:1, display:'flex', alignItems:'center', justifyContent:'center', flexDirection:'column', gap:10, color:'var(--t4)' }}>
             <span style={{ opacity:.12, display:'flex' }}><Icon name="utensils" size={40} /></span>
-            <span style={{ fontSize:13, fontWeight:600, color:'var(--t3)' }}>Select a category to see its items</span>
-            <span style={{ fontSize:11, color:'var(--t4)' }}>or use search to find any item</span>
+            <span style={{ fontSize:17, fontWeight:600, color:'var(--t3)' }}>Select a category to see its items</span>
+            <span style={{ fontSize:15, color:'var(--t4)' }}>or use search to find any item</span>
             <div style={{ position:'relative', marginTop:4 }}>
-              <span style={{ position:'absolute', left:9, top:'50%', transform:'translateY(-50%)', fontSize:12, color:'var(--t4)', display:'flex' }}><Icon name="search" size={14} /></span>
+              <span style={{ position:'absolute', left:9, top:'50%', transform:'translateY(-50%)', fontSize:15, color:'var(--t4)', display:'flex' }}><Icon name="search" size={14} /></span>
               <input style={{ ...inp, paddingLeft:28, width:260 }} placeholder="Search all items…" value={search} onChange={e=>setSearch(e.target.value)} autoFocus/>
             </div>
           </div>
@@ -1699,15 +1704,15 @@ function ListItemView({ items, menuItems, selItemId, setSelItemId, catColor, add
       {/* Header row */}
       <div style={{ display:'grid', gridTemplateColumns:'28px 1fr 90px 80px 60px 50px', gap:0, padding:'6px 12px', borderBottom:'2px solid var(--bdr)', position:'sticky', top:0, background:'var(--bg1)', zIndex:5 }}>
         <div/>
-        <div style={{ fontSize:9, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.07em' }}>Item</div>
-        <div style={{ fontSize:9, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.07em' }}>Type</div>
-        <div style={{ fontSize:9, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.07em' }}>Price</div>
-        <div style={{ fontSize:9, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.07em' }}>Mods</div>
-        <div style={{ fontSize:9, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.07em' }}><Icon name="warn" size={11} /></div>
+        <div style={{ fontSize:15, fontWeight:800, color:'var(--t4)' }}>Item</div>
+        <div style={{ fontSize:15, fontWeight:800, color:'var(--t4)' }}>Type</div>
+        <div style={{ fontSize:15, fontWeight:800, color:'var(--t4)' }}>Price</div>
+        <div style={{ fontSize:15, fontWeight:800, color:'var(--t4)' }}>Mods</div>
+        <div style={{ fontSize:15, fontWeight:800, color:'var(--t4)' }}><Icon name="warn" size={11} /></div>
       </div>
 
       {items.length === 0 && (
-        <div style={{ padding:'40px', textAlign:'center', color:'var(--t4)', fontSize:12 }}>No items — click + Item to add one</div>
+        <div style={{ padding:'40px', textAlign:'center', color:'var(--t4)', fontSize:15 }}>No items, click + Item to add one</div>
       )}
 
       {items.map((item, i) => {
@@ -1742,24 +1747,24 @@ function ListItemView({ items, menuItems, selItemId, setSelItemId, catColor, add
                 borderBottom:'1px solid var(--bdr)',
                 opacity:dragIdx===i?.4:1,
                 transition:'background .1s' }}>
-              <span style={{ fontSize:10, color:'var(--t4)', cursor:'grab', textAlign:'center' }}>⠿</span>
+              <span style={{ fontSize:15, color:'var(--t4)', cursor:'grab', textAlign:'center' }}>⠿</span>
               <div style={{ display:'flex', alignItems:'center', gap:8, minWidth:0 }}>
                 {hasVars && (
-                  <button onClick={e=>{e.stopPropagation();toggleExpand(item.id);}} style={{ width:16, height:16, borderRadius:4, border:'1px solid var(--bdr)', background:'var(--bg3)', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', fontSize:9, color:'var(--t4)', flexShrink:0, fontFamily:'inherit' }}>
+                  <button onClick={e=>{e.stopPropagation();toggleExpand(item.id);}} style={{ minWidth:24, minHeight:24, borderRadius:4, border:'1px solid var(--bdr)', background:'var(--bg3)', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', fontSize:15, color:'var(--t4)', flexShrink:0, fontFamily:'inherit' }}>
                     {expanded?'▾':'▸'}
                   </button>
                 )}
-                <span style={{ fontSize:13, fontWeight:700, color:isSel?'var(--acc)':is86?'var(--red)':'var(--t1)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>
+                <span style={{ fontSize:17, fontWeight:700, color:isSel?'var(--acc)':is86?'var(--red)':'var(--t1)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>
                   {item.menuName||item.name}
                 </span>
-                {is86 && <span style={{ fontSize:8, padding:'1px 4px', borderRadius:4, background:'var(--red-d)', color:'var(--red)', border:'1px solid var(--red-b)', flexShrink:0 }}>86</span>}
+                {is86 && <span style={{ fontSize:15, padding:'1px 4px', borderRadius:4, background:'var(--red-d)', color:'var(--red)', border:'1px solid var(--red-b)', flexShrink:0 }}>86</span>}
               </div>
-              <span style={{ fontSize:10, fontWeight:600, color:typeColor(item.type||'simple') }}>{typeLabel(item.type||'simple')}</span>
-              <span style={{ fontSize:12, fontWeight:700, color:catColor, fontFamily:'var(--font-mono)' }}>
+              <span style={{ fontSize:15, fontWeight:600, color:typeColor(item.type||'simple') }}>{typeLabel(item.type||'simple')}</span>
+              <span style={{ fontSize:15, fontWeight:700, color:catColor, fontFamily:'var(--font-mono)' }}>
                 {hasVars && variants.length>0 ? `from ${money(fromP)}` : `${money(price)}`}
               </span>
-              <span style={{ fontSize:11, color:modCount>0?'var(--acc)':'var(--t4)', fontWeight:modCount>0?700:400 }}>{modCount>0?`⊕ ${modCount}`:''}</span>
-              <span style={{ fontSize:10, color:allergCount>0?'var(--red)':'var(--t4)' }}>{allergCount>0?allergCount:''}</span>
+              <span style={{ fontSize:15, color:modCount>0?'var(--acc)':'var(--t4)', fontWeight:modCount>0?700:400 }}>{modCount>0?`⊕ ${modCount}`:''}</span>
+              <span style={{ fontSize:15, color:allergCount>0?'var(--red)':'var(--t4)' }}>{allergCount>0?allergCount:''}</span>
             </div>
 
             {/* Variant children — shown when parent is expanded */}
@@ -1774,27 +1779,27 @@ function ListItemView({ items, menuItems, selItemId, setSelItemId, catColor, add
                         background:vSel?'var(--acc-d)':'transparent', borderBottom:'1px solid var(--bdr)', transition:'background .1s' }}>
                       <div/>
                       <div style={{ display:'flex', alignItems:'center', gap:6, minWidth:0 }}>
-                        <span style={{ fontSize:10, color:catColor, flexShrink:0 }}>└</span>
+                        <span style={{ fontSize:15, color:catColor, flexShrink:0 }}>└</span>
                         <input
-                          style={{ fontSize:12, fontWeight:600, color:vSel?'var(--acc)':'var(--t1)', background:'transparent', border:'none', outline:'none', width:'100%', fontFamily:'inherit', cursor:'text' }}
+                          style={{ fontSize:15, fontWeight:600, color:vSel?'var(--acc)':'var(--t1)', background:'transparent', border:'none', outline:'none', width:'100%', fontFamily:'inherit', cursor:'text' }}
                           value={v.menuName||v.name||''}
                           onClick={e=>e.stopPropagation()}
                           onChange={e=>{updateMenuItem(v.id,{menuName:e.target.value,name:e.target.value,receiptName:e.target.value,kitchenName:e.target.value});markBOChange();}}
                           placeholder="Variant name"
                         />
                       </div>
-                      <span style={{ fontSize:10, color:'var(--t4)' }}>variant</span>
+                      <span style={{ fontSize:15, color:'var(--t4)' }}>variant</span>
                       <div style={{ display:'flex', alignItems:'center', gap:2 }}>
-                        <span style={{ fontSize:11, color:'var(--t4)', fontWeight:700 }}>{currencySymbol()}</span>
+                        <span style={{ fontSize:15, color:'var(--t4)', fontWeight:700 }}>{currencySymbol()}</span>
                         <input type="number" step="0.01" min="0" {...selectOnFocus}
-                          style={{ fontSize:12, fontWeight:700, color:catColor, background:'transparent', border:'none', outline:'none', width:55, fontFamily:'inherit', cursor:'text' }}
+                          style={{ fontSize:15, fontWeight:700, color:catColor, background:'transparent', border:'none', outline:'none', width:55, fontFamily:'inherit', cursor:'text' }}
                           value={vp.base!==undefined?vp.base:''}
                           onClick={e=>e.stopPropagation()}
                           onChange={e=>{updateMenuItem(v.id,{pricing:{...vp,base:parseFloat(e.target.value)||0},price:parseFloat(e.target.value)||0});markBOChange();}}
                           placeholder="0.00"
                         />
                       </div>
-                      <span style={{ fontSize:10, color:(v.allergens||[]).length>0?'var(--red)':'var(--t4)' }}>
+                      <span style={{ fontSize:15, color:(v.allergens||[]).length>0?'var(--red)':'var(--t4)' }}>
                         {(v.allergens||[]).length>0?(v.allergens||[]).length:''}
                       </span>
                       <button
@@ -1809,19 +1814,19 @@ function ListItemView({ items, menuItems, selItemId, setSelItemId, catColor, add
                             // The row is untouched in the DB — it comes straight back on
                             // the next config load and every other till is still selling it.
                             updateMenuItem(v.id, { archived:false, parentId:prevParentId });
-                            showToast(`"${v.menuName||v.name||'Variant'}" was NOT removed — it is still on sale. Check you're signed in, then try again`, 'error');
+                            showToast(`"${v.menuName||v.name||'Variant'}" was NOT removed, it is still on sale. Check you're signed in, then try again`, 'error');
                             return;
                           }
                           showToast('Variant removed', 'info');
                         }}
-                        style={{ width:18,height:18,borderRadius:4,border:'1px solid var(--red-b)',background:'var(--red-d)',color:'var(--red)',cursor:'pointer',fontSize:11,display:'flex',alignItems:'center',justifyContent:'center' }}>×</button>
+                        style={{ minWidth:26,minHeight:26,borderRadius:4,border:'1px solid var(--red-b)',background:'var(--red-d)',color:'var(--red)',cursor:'pointer',fontSize:15,display:'flex',alignItems:'center',justifyContent:'center' }}>×</button>
                     </div>
                   );
                 })}
                 {/* Add variant row */}
                 <div style={{ padding:'5px 12px 5px 44px' }}>
                   <button onClick={e=>{e.stopPropagation();addVariant(item.id, item.cat, item.allergens||[], variants.length);if(item.type!=='variants'){updateMenuItem(item.id,{type:'variants'});markBOChange();}}}
-                    style={{ fontSize:11, fontWeight:600, color:catColor, background:'none', border:`1px dashed ${catColor}55`, borderRadius:7, padding:'3px 10px', cursor:'pointer', fontFamily:'inherit' }}>
+                    style={{ fontSize:15, fontWeight:600, color:catColor, background:'none', border:`1px dashed ${catColor}55`, borderRadius:7, padding:'3px 10px', cursor:'pointer', fontFamily:'inherit' }}>
                     + Add variant
                   </button>
                 </div>
@@ -1832,7 +1837,7 @@ function ListItemView({ items, menuItems, selItemId, setSelItemId, catColor, add
       })}
 
       {/* Drag drop footer */}
-      <div style={{ padding:'4px 12px', borderTop:'1px solid var(--bdr)', fontSize:9, color:'var(--t4)', background:'var(--bg1)' }}>
+      <div style={{ padding:'4px 12px', borderTop:'1px solid var(--bdr)', fontSize:15, color:'var(--t4)', background:'var(--bg1)' }}>
         Drag rows to reorder · click row to edit · expand ▾ to see/edit variants
       </div>
     </div>
@@ -2015,7 +2020,7 @@ function ItemsLibrary() {
     const created = addMenuItem({ name:freshName, menuName:freshName, receiptName:freshName, kitchenName:freshName,
       type:'simple', cat:defCat, allergens:[], pricing:{base:0},
       assignedModifierGroups:[], assignedInstructionGroups:[], cats:[], sortOrder:999 });
-    if (!created) { window.alert(`A product called "${freshName}" already exists — rename it before adding another.`); return; }
+    if (!created) { window.alert(`A product called "${freshName}" already exists, rename it before adding another.`); return; }
     markBOChange();
     setTimeout(()=>{ const last=useStore.getState().menuItems.slice(-1)[0]; if(last) setSelItemId(last.id); }, 30);
   };
@@ -2043,7 +2048,7 @@ function ItemsLibrary() {
   // The handoff's mock had no Back Office sidebar; here the detail panel eats the
   // width the money columns were meant to fill. So COST + GP% show only while the
   // panel is closed — the list stays readable instead of scrolling sideways.
-  const hdrSt = { fontSize:10, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.07em' };
+  const hdrSt = { fontSize:15, fontWeight:800, color:'var(--t4)' };
   const showMoney = !selItem;
   // v5.9.61: a Sharing column (Local / Shared / Global) sits before Type. Peter, 24 Sep:
   // "add the status in the main list in a new column in front of type".
@@ -2066,35 +2071,35 @@ function ItemsLibrary() {
         {/* Toolbar */}
         <div style={{ padding:'10px 12px', borderBottom:'1px solid var(--bdr)', display:'flex', gap:8, alignItems:'center', flexWrap:'wrap', flexShrink:0 }}>
           <div style={{ position:'relative', flex:1, minWidth:160 }}>
-            <span style={{ position:'absolute',left:9,top:'50%',transform:'translateY(-50%)',fontSize:12,color:'var(--t4)', display:'flex' }}><Icon name="search" size={14} /></span>
+            <span style={{ position:'absolute',left:9,top:'50%',transform:'translateY(-50%)',fontSize:15,color:'var(--t4)', display:'flex' }}><Icon name="search" size={14} /></span>
             <input style={{ ...inp, paddingLeft:28 }} value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search all items…"/>
           </div>
-          <select value={typeFilter} onChange={e=>setTypeFilter(e.target.value)} style={{ ...inp, width:'auto', cursor:'pointer', fontSize:11 }}>
+          <select value={typeFilter} onChange={e=>setTypeFilter(e.target.value)} style={{ ...inp, width:'auto', cursor:'pointer', fontSize:15 }}>
             <option value="all">All types</option>
             <option value="simple">Simple</option>
             <option value="modifiable">Options (modifiable)</option>
             <option value="variants">Has variants</option>
             <option value="subitem">⊕ Sub items</option>
           </select>
-          <select value={catFilter} onChange={e=>setCatFilter(e.target.value)} style={{ ...inp, width:'auto', cursor:'pointer', fontSize:11 }}>
+          <select value={catFilter} onChange={e=>setCatFilter(e.target.value)} style={{ ...inp, width:'auto', cursor:'pointer', fontSize:15 }}>
             <option value="all">All categories</option>
             {allCats.map(c=><option key={c.id} value={c.id}>{c.label}</option>)}
           </select>
-          <button onClick={()=>{setShowArchived(v=>!v);setSelItemId(null);}} style={{ padding:'7px 12px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:showArchived?'var(--red-d)':'var(--bg3)', border:`1px solid ${showArchived?'var(--red-b)':'var(--bdr)'}`, color:showArchived?'var(--red)':'var(--t3)', fontSize:12, fontWeight:showArchived?700:400, flexShrink:0 }}>
+          <button onClick={()=>{setShowArchived(v=>!v);setSelItemId(null);}} style={{ padding:'7px 12px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:showArchived?'var(--red-d)':'var(--bg3)', border:`1px solid ${showArchived?'var(--red-b)':'var(--bdr)'}`, color:showArchived?'var(--red)':'var(--t3)', fontSize:15, fontWeight:showArchived?700:400, flexShrink:0 }}>
             {showArchived ? '← Back to active' : `Archived${archivedCount>0?` (${archivedCount})`:''}${archivedLoading ? '…' : ''}`}
           </button>
-          {!showArchived && <button onClick={addNewItem} style={{ padding:'7px 14px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:12, fontWeight:700, flexShrink:0 }}>+ Item</button>}
+          {!showArchived && <button onClick={addNewItem} style={{ padding:'7px 14px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:15, fontWeight:700, flexShrink:0 }}>+ Item</button>}
         </div>
 
         {/* Stats + legend (handoff B5) */}
-        <div style={{ padding:'6px 12px', borderBottom:'1px solid var(--bdr)', fontSize:11, color:'var(--t3)', flexShrink:0, display:'flex', alignItems:'center', gap:12, flexWrap:'wrap' }}>
+        <div style={{ padding:'6px 12px', borderBottom:'1px solid var(--bdr)', fontSize:15, color:'var(--t3)', flexShrink:0, display:'flex', alignItems:'center', gap:12, flexWrap:'wrap' }}>
           <span>{parents.length} items · {totalVariants} total variants</span>
-          <span style={{ marginLeft:'auto', display:'flex', alignItems:'center', gap:14, fontSize:10.5, color:'var(--t4)' }}>
+          <span style={{ marginLeft:'auto', display:'flex', alignItems:'center', gap:14, fontSize:15, color:'var(--t4)' }}>
             <span style={{ display:'inline-flex', alignItems:'center', gap:5 }}>
               <span style={{ width:8, height:8, borderRadius:2, background:'var(--acc)' }}/>POS button colour
             </span>
             <span style={{ display:'inline-flex', alignItems:'center', gap:5 }}>
-              <span style={{ background:'var(--red-d)', border:'1px solid var(--red-b)', color:'var(--red)', borderRadius:4, fontSize:9, fontWeight:800, padding:'1px 4px' }}>86</span>Out of stock
+              <span style={{ background:'var(--red-d)', border:'1px solid var(--red-b)', color:'var(--red)', borderRadius:4, fontSize:15, fontWeight:800, padding:'1px 4px' }}>86</span>Out of stock
             </span>
           </span>
         </div>
@@ -2135,14 +2140,14 @@ function ItemsLibrary() {
           if (!taggedOwn.length && hasProfiles && !bulkTaxResult) return null;
           if (noRate.all.length === 0 && noRate.foreignOverride.length === 0 && !bulkTaxResult) return null;
           const overrideNote = noRate.foreignOverride.length > 0 && (
-            <span style={{ fontSize:11, color:'var(--amber, #F5A623)', flexBasis:'100%' }}>
+            <span style={{ fontSize:15, color:'var(--amber, #F5A623)', flexBasis:'100%' }}>
               {noRate.foreignOverride.length} product{noRate.foreignOverride.length === 1 ? ' has' : 's have'} an order type tax rate that is not one of this venue's live rates ({noRate.foreignOverride.slice(0, 5).map(i => i.menuName || i.name || 'Item').join(', ')}{noRate.foreignOverride.length > 5 ? '…' : ''}). The POS ignores it and use the product's own rate: open {noRate.foreignOverride.length === 1 ? 'it' : 'them'} and pick this venue's rate.
             </span>
           );
           const foreignIds = new Set(noRate.foreign.map(i => i.id));
           const inactiveIds = new Set(noRate.inactive.map(i => i.id));
           const listNames = noRate.all.length > 0 && (
-            <details style={{ fontSize:11, color:'var(--t3)', flexBasis:'100%' }}>
+            <details style={{ fontSize:15, color:'var(--t3)', flexBasis:'100%' }}>
               <summary style={{ cursor:'pointer' }}>Show {noRate.all.length === 1 ? 'it' : `all ${noRate.all.length}`}</summary>
               <div style={{ marginTop:4, lineHeight:1.7, maxHeight:140, overflowY:'auto' }}>
                 {noRate.all.slice(0, 200).map(i => `${i.menuName || i.name || 'Item'}${foreignIds.has(i.id) ? " (another venue's rate)" : ''}${inactiveIds.has(i.id) ? ' (an inactive rate)' : ''}${isSharedCopy(i) ? ' (shared)' : ''}`).join(', ')}{noRate.all.length > 200 ? '…' : ''}
@@ -2152,7 +2157,7 @@ function ItemsLibrary() {
           if (noRate.all.length && !taggedOwn.length) {
             return (
               <div style={{ padding:'8px 12px', borderBottom:'1px solid var(--bdr)', background:'var(--red-d)', display:'flex', alignItems:'center', gap:10, flexWrap:'wrap', flexShrink:0 }}>
-                <span style={{ fontSize:12, fontWeight:800, color:'var(--red)' }}><Icon name="warn" size={13} style={{ display:'inline-block', verticalAlign:'-2px', marginRight:4 }} />{NO_VENUE_RATES}, so {noRate.all.length} product{noRate.all.length === 1 ? '' : 's'} record no {ukVenue ? 'VAT' : tw.sales}. Open {taxMenu} and {ukVenue ? 'press Seed UK rates' : tw.us ? 'set up tax profiles, or type the rate under US Sales Tax and press Seed US rates' : 'add its rates'}.</span>
+                <span style={{ fontSize:15, fontWeight:800, color:'var(--red)' }}><Icon name="warn" size={13} style={{ display:'inline-block', verticalAlign:'-2px', marginRight:4 }} />{NO_VENUE_RATES}, so {noRate.all.length} product{noRate.all.length === 1 ? '' : 's'} record no {ukVenue ? 'VAT' : tw.sales}. Open {taxMenu} and {ukVenue ? 'press Seed UK rates' : tw.us ? 'set up tax profiles, or type the rate under US Sales Tax and press Seed US rates' : 'add its rates'}.</span>
                 {listNames}
               </div>
             );
@@ -2232,30 +2237,30 @@ function ItemsLibrary() {
           return (
             <div style={{ padding:'8px 12px', borderBottom:'1px solid var(--bdr)', background:'color-mix(in srgb, var(--amber, #F5A623) 12%, transparent)', display:'flex', alignItems:'center', gap:10, flexWrap:'wrap', flexShrink:0 }}>
               {noRate.all.length > 0 && <>
-                <span style={{ fontSize:12, fontWeight:700, color:'var(--amber, #F5A623)' }}><Icon name="warn" size={13} style={{ display:'inline-block', verticalAlign:'-2px', marginRight:4 }} />{noRate.all.length} product{noRate.all.length===1?' has':'s have'} no tax rate here{whyWords ? ` (${whyWords})` : ''}. {untilWords}</span>
-                <select value={bulkTaxId} disabled={running} onChange={e=>setBulkTaxId(e.target.value)} style={{ ...inp, width:'auto', fontSize:11, cursor:'pointer' }}>
+                <span style={{ fontSize:15, fontWeight:700, color:'var(--amber, #F5A623)' }}><Icon name="warn" size={13} style={{ display:'inline-block', verticalAlign:'-2px', marginRight:4 }} />{noRate.all.length} product{noRate.all.length===1?' has':'s have'} no tax rate here{whyWords ? ` (${whyWords})` : ''}. {untilWords}</span>
+                <select value={bulkTaxId} disabled={running} onChange={e=>setBulkTaxId(e.target.value)} style={{ ...inp, width:'auto', fontSize:15, cursor:'pointer' }}>
                   <option value="">Pick a rate</option>
                   {offered.map(t=><option key={t.id} value={t.id}>{formatRateLabel(t)}{(t.isDefault || t.is_default) ? ' (default)' : ''}</option>)}
                 </select>
                 {running ? (
                   <>
-                    <span style={{ fontSize:11, color:'var(--t3)' }}>Saving… {bulkRun.done} of {bulkRun.total}</span>
-                    <button onClick={()=>{ bulkTaxStop.current = true; }} style={{ padding:'6px 12px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr)', color:'var(--t2)', fontSize:12, fontWeight:700 }}>Stop</button>
+                    <span style={{ fontSize:15, color:'var(--t3)' }}>Saving… {bulkRun.done} of {bulkRun.total}</span>
+                    <button onClick={()=>{ bulkTaxStop.current = true; }} style={{ padding:'6px 12px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr)', color:'var(--t2)', fontSize:15, fontWeight:700 }}>Stop</button>
                   </>
                 ) : (
                   <button disabled={!chosen || menuLoading} onClick={go}
-                    style={{ padding:'6px 14px', borderRadius:8, cursor:chosen?'pointer':'not-allowed', fontFamily:'inherit', background:chosen?'var(--acc)':'var(--bg3)', border:'none', color:chosen?'#0b0c10':'var(--t4)', fontSize:12, fontWeight:800 }}>
+                    style={{ padding:'6px 14px', borderRadius:8, cursor:chosen?'pointer':'not-allowed', fontFamily:'inherit', background:chosen?'var(--acc)':'var(--bg3)', border:'none', color:chosen?'#0b0c10':'var(--t4)', fontSize:15, fontWeight:800 }}>
                     Apply to all {noRate.all.length}
                   </button>
                 )}
-                <span style={{ fontSize:10.5, color:'var(--t4)' }}>Only fills the gaps: products with one of this venue's rates are untouched.</span>
+                <span style={{ fontSize:15, color:'var(--t4)' }}>Only fills the gaps: products with one of this venue's rates are untouched.</span>
                 {listNames}
               </>}
               {overrideNote}
               {bulkTaxResult && (
-                <span style={{ fontSize:11, color:'var(--t2)', flexBasis:'100%', display:'flex', gap:8, alignItems:'center' }}>
+                <span style={{ fontSize:15, color:'var(--t2)', flexBasis:'100%', display:'flex', gap:8, alignItems:'center' }}>
                   {bulkTaxResult}
-                  <button onClick={()=>setBulkTaxResult('')} style={{ padding:'2px 8px', borderRadius:6, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr)', color:'var(--t3)', fontSize:10 }}>OK</button>
+                  <button onClick={()=>setBulkTaxResult('')} style={{ padding:'2px 8px', borderRadius:6, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr)', color:'var(--t3)', fontSize:15 }}>OK</button>
                 </span>
               )}
             </div>
@@ -2267,11 +2272,11 @@ function ItemsLibrary() {
             is offered whatever it never received. Each master is re-sent by its owner. */}
         {Array.isArray(missingShared) && missingShared.length > 0 && (
           <div style={{ padding:'8px 12px', borderBottom:'1px solid var(--bdr)', background:'color-mix(in srgb, var(--amber, #F5A623) 12%, transparent)', display:'flex', alignItems:'center', gap:10, flexWrap:'wrap', flexShrink:0 }}>
-            <span style={{ fontSize:12, fontWeight:700, color:'var(--amber, #F5A623)' }}>
+            <span style={{ fontSize:15, fontWeight:700, color:'var(--amber, #F5A623)' }}>
               {missingShared.length} shared product{missingShared.length===1?'':'s'} from your other venues {missingShared.length===1?'is':'are'} not here yet
             </span>
             {pullRun ? (
-              <span style={{ fontSize:11, color:'var(--t3)' }}>Pulling… {pullRun.done} of {pullRun.total}</span>
+              <span style={{ fontSize:15, color:'var(--t3)' }}>Pulling… {pullRun.done} of {pullRun.total}</span>
             ) : (
               <button onClick={async ()=>{
                 const loc = tabVenue();
@@ -2292,11 +2297,11 @@ function ItemsLibrary() {
                 useStore.getState().markBOChange?.();
                 useStore.getState().showToast?.(bulkScopeWords(result, 'shared'), result.failed.length ? 'error' : 'success');
                 setMissingShared([]);
-              }} style={{ padding:'6px 14px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:12, fontWeight:800 }}>
+              }} style={{ padding:'6px 14px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:15, fontWeight:800 }}>
                 Pull them into this venue
               </button>
             )}
-            <span style={{ fontSize:10, color:'var(--t4) ' }}>{missingShared.slice(0,4).map(m=>m.menu_name||m.name).join(', ')}{missingShared.length>4?'…':''}</span>
+            <span style={{ fontSize:15, color:'var(--t4) ' }}>{missingShared.slice(0,4).map(m=>m.menu_name||m.name).join(', ')}{missingShared.length>4?'…':''}</span>
           </div>
         )}
 
@@ -2332,31 +2337,31 @@ function ItemsLibrary() {
           };
           return (
             <div style={{ padding:'8px 12px', borderBottom:'1px solid var(--bdr)', background:'color-mix(in srgb, var(--acc) 6%, transparent)', display:'flex', alignItems:'center', gap:10, flexWrap:'wrap', flexShrink:0 }}>
-              <span style={{ fontSize:12, fontWeight:700, color:'var(--t2)' }}>Sharing quick apply</span>
-              <select value={bulkScope} disabled={running} onChange={e=>setBulkScope(e.target.value)} style={{ ...inp, width:'auto', fontSize:11, cursor:'pointer' }}>
-                <option value="">— pick a sharing level —</option>
+              <span style={{ fontSize:15, fontWeight:700, color:'var(--t2)' }}>Sharing quick apply</span>
+              <select value={bulkScope} disabled={running} onChange={e=>setBulkScope(e.target.value)} style={{ ...inp, width:'auto', fontSize:15, cursor:'pointer' }}>
+                <option value="">Pick a sharing level</option>
                 <option value="local">Local · this venue only</option>
                 <option value="shared">Shared · every venue in the org, each can override</option>
                 <option value="global">Global · managed centrally, no overrides</option>
               </select>
               {running ? (
                 <>
-                  <span style={{ fontSize:11, color:'var(--t3)' }}>Applying… {bulkScopeRun.done} of {bulkScopeRun.total}</span>
-                  <button onClick={()=>{ bulkScopeStop.current = true; }} style={{ padding:'6px 12px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr)', color:'var(--t2)', fontSize:12, fontWeight:700 }}>Stop after this one</button>
+                  <span style={{ fontSize:15, color:'var(--t3)' }}>Applying… {bulkScopeRun.done} of {bulkScopeRun.total}</span>
+                  <button onClick={()=>{ bulkScopeStop.current = true; }} style={{ padding:'6px 12px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr)', color:'var(--t2)', fontSize:15, fontWeight:700 }}>Stop after this one</button>
                 </>
               ) : (
                 <button disabled={!bulkScope || !targets.length} onClick={go}
-                  style={{ padding:'6px 14px', borderRadius:8, cursor:(bulkScope&&targets.length)?'pointer':'not-allowed', fontFamily:'inherit', background:(bulkScope&&targets.length)?'var(--acc)':'var(--bg3)', border:'none', color:(bulkScope&&targets.length)?'#0b0c10':'var(--t4)', fontSize:12, fontWeight:800 }}>
+                  style={{ padding:'6px 14px', borderRadius:8, cursor:(bulkScope&&targets.length)?'pointer':'not-allowed', fontFamily:'inherit', background:(bulkScope&&targets.length)?'var(--acc)':'var(--bg3)', border:'none', color:(bulkScope&&targets.length)?'#0b0c10':'var(--t4)', fontSize:15, fontWeight:800 }}>
                   {bulkScope ? `Apply to ${targets.length} of ${inView} in view` : 'Apply'}
                 </button>
               )}
               {bulkScope && bulkScope !== 'local' && !running && (
-                <label style={{ display:'flex', alignItems:'center', gap:5, fontSize:10, color:'var(--t3)', cursor:'pointer' }}>
+                <label style={{ display:'flex', alignItems:'center', gap:5, fontSize:15, color:'var(--t3)', cursor:'pointer' }}>
                   <input type="checkbox" checked={bulkResend} onChange={e=>setBulkResend(e.target.checked)} /> include products already {bulkScope} (re-send to every venue)
                 </label>
               )}
               {bulkScope && !running && (
-                <span style={{ fontSize:10, color:'var(--t4)' }}>
+                <span style={{ fontSize:15, color:'var(--t4)' }}>
                   {targets.length === 0
                     ? `All ${inView} in view ${inView === 1 ? 'is' : 'are'} already ${bulkScope}${bulkScope !== 'local' ? ' (tick include to re-send them)' : ''}.`
                     : `${already ? `${already} already ${bulkScope}${bulkResend ? ', included' : ', tick include to re-send them'}. ` : ''}Variants and sub-items follow their product.`}
@@ -2385,7 +2390,7 @@ function ItemsLibrary() {
           const stripOnProfiles = venueRunsOnProfiles({ taxProfiles: profiles, taxRates: ownTaxRates, venueDefaultProfileId: venueDefaultTaxProfileId, isMirror: isLegacyMirror });
           const onOldRate = stripOnProfiles ? productsOnOldRate(activeItems, ownTaxRates) : [];
           const oldRateNote = onOldRate.length > 0 && (
-            <span style={{ fontSize:11, color:'var(--amber, #F5A623)', flexBasis:'100%' }}>
+            <span style={{ fontSize:15, color:'var(--amber, #F5A623)', flexBasis:'100%' }}>
               {onOldRate.length} product{onOldRate.length === 1 ? ' holds' : 's hold'} an old style rate, which comes before the category and venue profiles: {onOldRate.slice(0, 8).map(i => `${i.menuName || i.name || 'Item'} (${rateLabel(ownTaxRates.find(r => r.id === i.taxRateId))})`).join(', ')}{onOldRate.length > 8 ? ` and ${onOldRate.length - 8} more` : ''}. Open the product, Tax, and set Old style rate to None to follow the profiles.
             </span>
           );
@@ -2404,22 +2409,22 @@ function ItemsLibrary() {
           };
           return (
             <div style={{ padding:'8px 12px', borderBottom:'1px solid var(--bdr)', background:'color-mix(in srgb, var(--acc) 9%, transparent)', display:'flex', alignItems:'center', gap:10, flexWrap:'wrap', flexShrink:0 }}>
-              <span style={{ fontSize:12, fontWeight:700, color:'var(--t2)' }}>Tax profile quick apply</span>
-              <select value={bulkProfileId} onChange={e=>setBulkProfileId(e.target.value)} style={{ ...inp, width:'auto', fontSize:11, cursor:'pointer' }}>
-                <option value="">— pick a profile —</option>
+              <span style={{ fontSize:15, fontWeight:700, color:'var(--t2)' }}>Tax profile quick apply</span>
+              <select value={bulkProfileId} onChange={e=>setBulkProfileId(e.target.value)} style={{ ...inp, width:'auto', fontSize:15, cursor:'pointer' }}>
+                <option value="">Pick a profile</option>
                 {profiles.map(p=><option key={p.id} value={p.id}>{profileLabel(p)}</option>)}
               </select>
               <button disabled={!bulkProfileId || !missingProfile.length}
                 onClick={()=>apply(missingProfile, 'items without a profile', true)}
-                style={{ padding:'6px 14px', borderRadius:8, cursor:(bulkProfileId&&missingProfile.length)?'pointer':'not-allowed', fontFamily:'inherit', background:(bulkProfileId&&missingProfile.length)?'var(--acc)':'var(--bg3)', border:'none', color:(bulkProfileId&&missingProfile.length)?'#0b0c10':'var(--t4)', fontSize:12, fontWeight:800 }}>
+                style={{ padding:'6px 14px', borderRadius:8, cursor:(bulkProfileId&&missingProfile.length)?'pointer':'not-allowed', fontFamily:'inherit', background:(bulkProfileId&&missingProfile.length)?'var(--acc)':'var(--bg3)', border:'none', color:(bulkProfileId&&missingProfile.length)?'#0b0c10':'var(--t4)', fontSize:15, fontWeight:800 }}>
                 Fill {missingProfile.length} without one
               </button>
               <button disabled={!bulkProfileId}
                 onClick={()=>{ if (window.confirm(`Set this profile on ALL ${activeItems.length} items? Existing item profiles are replaced. A product's own profile comes before any old style rate on it.`)) apply(activeItems, 'all items', false); }}
-                style={{ padding:'6px 14px', borderRadius:8, cursor:bulkProfileId?'pointer':'not-allowed', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr)', color:bulkProfileId?'var(--t1)':'var(--t4)', fontSize:12, fontWeight:800 }}>
+                style={{ padding:'6px 14px', borderRadius:8, cursor:bulkProfileId?'pointer':'not-allowed', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr)', color:bulkProfileId?'var(--t1)':'var(--t4)', fontSize:15, fontWeight:800 }}>
                 Apply to all {activeItems.length}
               </button>
-              <span style={{ fontSize:10.5, color:'var(--t4)' }}>{coverWords}</span>
+              <span style={{ fontSize:15, color:'var(--t4)' }}>{coverWords}</span>
               {oldRateNote}
             </div>
           );
@@ -2433,7 +2438,7 @@ function ItemsLibrary() {
           <div style={hdrSt}>Type</div>
           <div style={{ ...hdrSt, textAlign:'right' }}>Price</div>
           {showMoney && <div style={{ ...hdrSt, textAlign:'right' }}>Cost</div>}
-          {showMoney && <div style={{ ...hdrSt, textAlign:'right' }} title={activeTaxWords().us ? 'Gross profit %, worked out from the linked recipe on the price before tax' : 'Gross profit % — auto-calculated from the linked recipe, on the ex-VAT price'}>GP %</div>}
+          {showMoney && <div style={{ ...hdrSt, textAlign:'right' }} title={activeTaxWords().us ? 'Gross profit %, worked out from the linked recipe on the price before tax' : 'Gross profit %, auto-calculated from the linked recipe, on the ex-VAT price'}>GP %</div>}
           <div style={{ ...hdrSt, textAlign:'center' }}>Mods</div>
           <div style={{ ...hdrSt, textAlign:'center' }} title="Allergens"><Icon name="warn" size={11} style={{ display:'inline-block' }} /></div>
         </div>
@@ -2445,7 +2450,7 @@ function ItemsLibrary() {
           {showArchived && (
             <>
               {parents.length === 0 ? (
-                <div style={{ textAlign:'center', padding:'48px', color:'var(--t4)', fontSize:13 }}>
+                <div style={{ textAlign:'center', padding:'48px', color:'var(--t4)', fontSize:16 }}>
                   <div style={{ opacity:.12, marginBottom:12, display:'flex', justifyContent:'center' }}><Icon name="package" size={32} /></div>
                   <div style={{ fontWeight:600, color:'var(--t3)' }}>No archived items</div>
                 </div>
@@ -2456,10 +2461,10 @@ function ItemsLibrary() {
                     style={{ display:'flex', alignItems:'center', gap:12, padding:'10px 14px', cursor:'pointer',
                       background:isSel?'var(--acc-d)':'transparent', borderBottom:'1px solid var(--bdr)', transition:'background .1s' }}>
                     <div style={{ flex:1, minWidth:0 }}>
-                      <div style={{ fontSize:13, fontWeight:600, color:isSel?'var(--acc)':'var(--t3)', textDecoration:'line-through', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>
+                      <div style={{ fontSize:17, fontWeight:600, color:isSel?'var(--acc)':'var(--t3)', textDecoration:'line-through', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>
                         {item.menuName||item.name}
                       </div>
-                      <div style={{ fontSize:10, color:'var(--t4)', marginTop:2 }}>{item.type} · archived</div>
+                      <div style={{ fontSize:15, color:'var(--t4)', marginTop:2 }}>{item.type} · archived</div>
                     </div>
                     <button onClick={e=>{
                       e.stopPropagation();
@@ -2467,7 +2472,7 @@ function ItemsLibrary() {
                       markBOChange();
                       showToast(`${item.menuName||item.name} restored`, 'success');
                       setSelItemId(null);
-                    }} style={{ padding:'5px 12px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--grn-d)', border:'1px solid var(--grn-b)', color:'var(--grn)', fontSize:11, fontWeight:700, flexShrink:0 }}>
+                    }} style={{ padding:'5px 12px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--grn-d)', border:'1px solid var(--grn-b)', color:'var(--grn)', fontSize:15, fontWeight:700, flexShrink:0 }}>
                       Unarchive
                     </button>
                   </div>
@@ -2480,10 +2485,10 @@ function ItemsLibrary() {
           {!showArchived && typeFilter === 'subitem' && (
             <>
               {parents.length === 0 ? (
-                <div style={{ textAlign:'center', padding:'48px', color:'var(--t4)', fontSize:13 }}>
+                <div style={{ textAlign:'center', padding:'48px', color:'var(--t4)', fontSize:16 }}>
                   <div style={{ fontSize:32, opacity:.12, marginBottom:12 }}>⊕</div>
                   <div style={{ fontWeight:600, color:'var(--t3)', marginBottom:6 }}>No sub-items yet</div>
-                  <div style={{ fontSize:11, color:'var(--t4)', marginBottom:16, lineHeight:1.6 }}>Sub-items are modifier options — Whole Milk, Oat Milk, Chips etc.<br/>Create an item and set its type to "Sub item".</div>
+                  <div style={{ fontSize:15, color:'var(--t4)', marginBottom:16, lineHeight:1.6 }}>Sub-items are modifier options, Whole Milk, Oat Milk, Chips etc.<br/>Create an item and set its type to "Sub item".</div>
                 </div>
               ) : parents.map(item => {
                 const isSel = selItemId === item.id;
@@ -2494,19 +2499,19 @@ function ItemsLibrary() {
                       background:isSel?'var(--acc-d)':'transparent', borderBottom:'1px solid var(--bdr)', transition:'background .1s' }}>
                     {/* POS visibility toggle */}
                     <div onClick={e=>{e.stopPropagation();updateMenuItem(item.id,{soldAlone:!item.soldAlone});markBOChange();}}
-                      title={item.soldAlone?'Visible on POS — click to hide':'Hidden from POS — click to show'}
+                      title={item.soldAlone?'Visible on POS, click to hide':'Hidden from POS, click to show'}
                       style={{ width:32, height:18, borderRadius:9, background:item.soldAlone?'var(--grn)':'var(--bg5)', border:`1.5px solid ${item.soldAlone?'var(--grn)':'var(--bdr2)'}`, position:'relative', flexShrink:0, cursor:'pointer', transition:'all .2s' }}>
                       <div style={{ width:13, height:13, borderRadius:'50%', background:'#fff', position:'absolute', top:2, left:item.soldAlone?16:2, transition:'left .2s', boxShadow:'0 1px 3px #0003' }}/>
                     </div>
                     <div style={{ flex:1, minWidth:0 }}>
-                      <div style={{ fontSize:13, fontWeight:600, color:isSel?'var(--acc)':'var(--t1)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>
+                      <div style={{ fontSize:17, fontWeight:600, color:isSel?'var(--acc)':'var(--t1)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>
                         {item.menuName||item.name}
                       </div>
-                      <div style={{ fontSize:10, color:item.soldAlone?'var(--grn)':'var(--t4)', marginTop:1 }}>
-                        {item.soldAlone ? '✓ Visible on POS' : 'Modifier only — not on POS'}
+                      <div style={{ fontSize:15, color:item.soldAlone?'var(--grn)':'var(--t4)', marginTop:1 }}>
+                        {item.soldAlone ? '✓ Visible on POS' : 'Modifier only, not on POS'}
                       </div>
                     </div>
-                    <span style={{ fontSize:12, fontWeight:700, color:'var(--acc)', fontFamily:'var(--font-mono)', flexShrink:0 }}>
+                    <span style={{ fontSize:15, fontWeight:700, color:'var(--acc)', fontFamily:'var(--font-mono)', flexShrink:0 }}>
                       {price>0?`${money(price)}`:'Free'}
                     </span>
                   </div>
@@ -2516,10 +2521,10 @@ function ItemsLibrary() {
           )}
 
           {typeFilter !== 'subitem' && parents.length === 0 && (
-            <div style={{ textAlign:'center', padding:'48px', color:'var(--t4)', fontSize:13 }}>
+            <div style={{ textAlign:'center', padding:'48px', color:'var(--t4)', fontSize:16 }}>
               <div style={{ opacity:.12, marginBottom:12, display:'flex', justifyContent:'center' }}><Icon name="clipboard" size={36} /></div>
               <div style={{ fontWeight:600, color:'var(--t3)', marginBottom:8 }}>No items found</div>
-              <button onClick={addNewItem} style={{ padding:'8px 18px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:13, fontWeight:700 }}>+ Add first item</button>
+              <button onClick={addNewItem} style={{ padding:'8px 18px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:17, fontWeight:700 }}>+ Add first item</button>
             </div>
           )}
 
@@ -2559,62 +2564,62 @@ function ItemsLibrary() {
                   {/* B6: two-line identity — name, then category glyph + name */}
                   <div style={{ minWidth:0, paddingRight:10 }}>
                     <div style={{ display:'flex', alignItems:'center', gap:7, minWidth:0 }}>
-                      <span title={item.menuName||item.name} style={{ fontSize:13.5, fontWeight:700, color:isSel?'var(--acc)':is86?'var(--red)':'var(--t1)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>
+                      <span title={item.menuName||item.name} style={{ fontSize:17, fontWeight:700, color:isSel?'var(--acc)':is86?'var(--red)':'var(--t1)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>
                         {item.menuName||item.name}
                       </span>
-                      {is86 && !isSel && <span style={{ flexShrink:0, fontSize:9, fontWeight:800, padding:'1px 5px', borderRadius:5, background:'var(--red-d)', color:'var(--red)', border:'1px solid var(--red-b)' }}>86'd</span>}
+                      {is86 && !isSel && <span style={{ flexShrink:0, fontSize:15, fontWeight:800, padding:'1px 5px', borderRadius:5, background:'var(--red-d)', color:'var(--red)', border:'1px solid var(--red-b)' }}>86'd</span>}
                     </div>
                     {cat ? (
                       <div style={{ display:'flex', alignItems:'center', gap:5, marginTop:2, minWidth:0 }}>
                         <CatGlyph cat={cat} size={14}/>
-                        <span style={{ fontSize:11, color:'var(--t4)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{cat.label}</span>
+                        <span style={{ fontSize:15, color:'var(--t4)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{cat.label}</span>
                       </div>
                     ) : item.type === 'subitem' ? (
-                      <div style={{ fontSize:11, color:'var(--t4)', marginTop:2 }}>Modifier option</div>
+                      <div style={{ fontSize:15, color:'var(--t4)', marginTop:2 }}>Modifier option</div>
                     ) : (
-                      <div style={{ fontSize:11, color:'var(--t4)', marginTop:2, fontStyle:'italic' }}>No category</div>
+                      <div style={{ fontSize:15, color:'var(--t4)', marginTop:2, fontStyle:'italic' }}>No category</div>
                     )}
                   </div>
                   {/* v5.9.61: SHARING pill, same colours as the editor's Sharing cards */}
                   <span>
                     {(() => { const sp = SCOPE_PILL[item.scope || 'local'] || SCOPE_PILL.local; return (
-                      <span title={item.masterId && item.masterId !== item.id ? 'A copy: managed at the venue that owns it' : sp.label} style={{ display:'inline-flex', alignItems:'center', background:sp.bg, border:`1px solid ${sp.border}`, color:sp.color, borderRadius:6, padding:'2px 8px', fontSize:11, fontWeight:700 }}>
+                      <span title={item.masterId && item.masterId !== item.id ? 'A copy: managed at the venue that owns it' : sp.label} style={{ display:'inline-flex', alignItems:'center', background:sp.bg, border:`1px solid ${sp.border}`, color:sp.color, borderRadius:6, padding:'2px 8px', fontSize:15, fontWeight:700 }}>
                         {sp.label}{item.masterId && item.masterId !== item.id ? ' ↙' : ''}
                       </span>
                     ); })()}
                   </span>
                   {/* B4: TYPE as a quiet neutral pill */}
                   <span>
-                    <span style={{ display:'inline-flex', alignItems:'center', gap:4, background:'var(--bg3)', border:'1px solid var(--bdr)', color:'var(--t3)', borderRadius:6, padding:'2px 8px', fontSize:11, fontWeight:600 }}>
-                      {(item.type||'simple')==='modifiable' && <span style={{ fontSize:9 }}>◈</span>}
+                    <span style={{ display:'inline-flex', alignItems:'center', gap:4, background:'var(--bg3)', border:'1px solid var(--bdr)', color:'var(--t3)', borderRadius:6, padding:'2px 8px', fontSize:15, fontWeight:600 }}>
+                      {(item.type||'simple')==='modifiable' && <span style={{ fontSize:15 }}>◈</span>}
                       {typeLabel(item.type||'simple')}
                     </span>
                   </span>
                   {/* B1: price is ink, tabular, right-aligned — no category colour */}
-                  <span style={{ ...numSt, fontSize:13, fontWeight:700, color:'var(--t1)', textAlign:'right' }}>
+                  <span style={{ ...numSt, fontSize:17, fontWeight:700, color:'var(--t1)', textAlign:'right' }}>
                     {hasVars&&variants.length>0 ? `from ${money(fromP)}` : `${money(price)}`}
                   </span>
                   {/* B7: COST + GP% from the linked recipe (read-only, derived) */}
                   {showMoney && (
-                    <span style={{ ...numSt, fontSize:12, color:'var(--t3)', textAlign:'right' }}>
+                    <span style={{ ...numSt, fontSize:15, color:'var(--t3)', textAlign:'right' }}>
                       {recipeCosts == null ? '' : cost != null ? (pack && pack.low !== pack.high ? `${money(pack.low)} to ${money(pack.high)}` : money(cost))
-                        : <span title="Cost comes from the linked recipe — add one in Produce → Recipes" style={{ fontSize:10.5, fontWeight:600, color:'var(--amber, #F5A623)' }}>No recipe</span>}
+                        : <span title="Cost comes from the linked recipe, add one in Produce → Recipes" style={{ fontSize:15, fontWeight:600, color:'var(--amber, #F5A623)' }}>No recipe</span>}
                     </span>
                   )}
                   {showMoney && (
-                    <span style={{ ...numSt, fontSize:12.5, fontWeight:700, textAlign:'right', color: gp == null ? 'var(--t4)' : gp >= 62 ? 'var(--grn)' : 'var(--amber, #F5A623)' }}>
+                    <span style={{ ...numSt, fontSize:17, fontWeight:700, textAlign:'right', color: gp == null ? 'var(--t4)' : gp >= 62 ? 'var(--grn)' : 'var(--amber, #F5A623)' }}>
                       {recipeCosts == null ? '' : gp == null ? '—' : gpBest != null && gpBest !== gp ? `${gp}% to ${gpBest}%` : `${gp}%`}
                     </span>
                   )}
                   {/* B2: MODS as a neutral chip, hidden at zero */}
                   <span style={{ textAlign:'center' }}>
                     {modCount>0 && (
-                      <span style={{ display:'inline-flex', alignItems:'center', gap:4, background:'var(--bg3)', border:'1px solid var(--bdr)', color:'var(--t3)', borderRadius:6, padding:'2px 7px', fontSize:11, fontWeight:600 }}>
+                      <span style={{ display:'inline-flex', alignItems:'center', gap:4, background:'var(--bg3)', border:'1px solid var(--bdr)', color:'var(--t3)', borderRadius:6, padding:'2px 7px', fontSize:15, fontWeight:600 }}>
                         ⊕ {modCount}
                       </span>
                     )}
                   </span>
-                  <span style={{ fontSize:10.5, textAlign:'center', color:allergyN>0?'var(--t3)':'var(--t4)' }}>{allergyN>0?allergyN:''}</span>
+                  <span style={{ fontSize:15, textAlign:'center', color:allergyN>0?'var(--t3)':'var(--t4)' }}>{allergyN>0?allergyN:''}</span>
                 </div>
 
                 {/* soldAlone toggle for sub-items */}
@@ -2626,19 +2631,19 @@ function ItemsLibrary() {
                       <div style={{ width:36, height:20, borderRadius:10, background:item.soldAlone?'var(--grn)':'var(--bg5)', border:`1.5px solid ${item.soldAlone?'var(--grn)':'var(--bdr2)'}`, position:'relative', transition:'all .2s', flexShrink:0 }}>
                         <div style={{ width:14, height:14, borderRadius:'50%', background:'#fff', position:'absolute', top:2, left:item.soldAlone?18:2, transition:'left .2s', boxShadow:'0 1px 3px #0003' }}/>
                       </div>
-                      <span style={{ fontSize:11, fontWeight:700, color:item.soldAlone?'var(--grn)':'var(--t4)' }}>
-                        {item.soldAlone?'Sold alone — visible on POS':'Also sell standalone'}
+                      <span style={{ fontSize:15, fontWeight:700, color:item.soldAlone?'var(--grn)':'var(--t4)' }}>
+                        {item.soldAlone?'Sold alone, visible on POS':'Also sell standalone'}
                       </span>
                     </button>
                     {item.soldAlone && (
                       <div style={{ display:'flex', alignItems:'center', gap:6, marginLeft:'auto' }}>
-                        <span style={{ fontSize:10, color:'var(--t3)' }}>Category:</span>
+                        <span style={{ fontSize:15, color:'var(--t3)' }}>Category:</span>
                         <select value={item.cat||''} onChange={e=>{updateMenuItem(item.id,{cat:e.target.value}); markBOChange();}}
-                          style={{ ...inp, width:'auto', fontSize:11, padding:'3px 8px', color:item.cat?'var(--t1)':'var(--t4)', cursor:'pointer' }}>
-                          <option value="">— pick a category —</option>
+                          style={{ ...inp, width:'auto', fontSize:15, padding:'3px 8px', color:item.cat?'var(--t1)':'var(--t4)', cursor:'pointer' }}>
+                          <option value="">Pick a category</option>
                           {allCats.map(c=><option key={c.id} value={c.id}>{c.label}</option>)}
                         </select>
-                        {item.cat && <span style={{ fontSize:10, fontWeight:600, color:'var(--grn)' }}>✓ Will show on POS</span>}
+                        {item.cat && <span style={{ fontSize:15, fontWeight:600, color:'var(--grn)' }}>✓ Will show on POS</span>}
                       </div>
                     )}
                     <SoldAloneNote item={item} style={{ flexBasis:'100%' }} />
@@ -2658,25 +2663,25 @@ function ItemsLibrary() {
                             background:vSel?'var(--acc-d)':'transparent', borderBottom:'1px solid var(--bdr)', transition:'background .1s' }}>
                           <div/>
                           <div style={{ display:'flex', alignItems:'center', gap:6, minWidth:0 }}>
-                            <span style={{ fontSize:10, color:'var(--t4)', flexShrink:0, lineHeight:1 }}>└</span>
-                            <span title={v.menuName||v.name} style={{ fontSize:12.5, fontWeight:600, color:vSel?'var(--acc)':'var(--t2)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{v.menuName||v.name}</span>
+                            <span style={{ fontSize:15, color:'var(--t4)', flexShrink:0, lineHeight:1 }}>└</span>
+                            <span title={v.menuName||v.name} style={{ fontSize:17, fontWeight:600, color:vSel?'var(--acc)':'var(--t2)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{v.menuName||v.name}</span>
                           </div>
-                          <span style={{ fontSize:10, color:'var(--t4)' }} title="A variant follows its product's sharing">↳ follows</span>
+                          <span style={{ fontSize:15, color:'var(--t4)' }} title="A variant follows its product's sharing">↳ follows</span>
                           <span>
-                            <span style={{ display:'inline-flex', alignItems:'center', background:'var(--bg3)', border:'1px solid var(--bdr)', color:'var(--t4)', borderRadius:6, padding:'1px 7px', fontSize:10, fontWeight:600 }}>size</span>
+                            <span style={{ display:'inline-flex', alignItems:'center', background:'var(--bg3)', border:'1px solid var(--bdr)', color:'var(--t4)', borderRadius:6, padding:'1px 7px', fontSize:15, fontWeight:600 }}>size</span>
                           </span>
-                          <span style={{ ...numSt, fontSize:12.5, fontWeight:700, color:'var(--t1)', textAlign:'right' }}>{money((vp.base||0))}</span>
+                          <span style={{ ...numSt, fontSize:17, fontWeight:700, color:'var(--t1)', textAlign:'right' }}>{money((vp.base||0))}</span>
                           {showMoney && <span/>}
                           {showMoney && <span/>}
                           <span/>
-                          <span style={{ fontSize:10.5, textAlign:'center', color:vAll>0?'var(--t3)':'var(--t4)' }}>{vAll>0?vAll:''}</span>
+                          <span style={{ fontSize:15, textAlign:'center', color:vAll>0?'var(--t3)':'var(--t4)' }}>{vAll>0?vAll:''}</span>
                         </div>
                       );
                     })}
                     {/* Add size button */}
                     <div style={{ padding:'5px 12px 5px 28px', borderBottom:'1px solid var(--bdr)' }}>
                       <button onClick={e=>{e.stopPropagation();addVariant(item.id,item.cat,item.allergens||[],variants.length);if(item.type!=='variants')updateMenuItem(item.id,{type:'variants'});}}
-                        style={{ fontSize:10, fontWeight:600, color, background:'none', border:`1px dashed ${color}55`, borderRadius:6, padding:'2px 10px', cursor:'pointer', fontFamily:'inherit' }}>
+                        style={{ fontSize:15, fontWeight:600, color, background:'none', border:`1px dashed ${color}55`, borderRadius:6, padding:'2px 10px', cursor:'pointer', fontFamily:'inherit' }}>
                         + Add variant
                       </button>
                     </div>
@@ -2743,7 +2748,7 @@ function ItemImageUpload({ item, onUpdate, markBOChange, showToast }) {
 
     if (error) {
       console.error('Image upload failed:', error);
-      showToast('Upload failed — check connection', 'error');
+      showToast('Upload failed, check connection', 'error');
       return;
     }
 
@@ -2763,7 +2768,7 @@ function ItemImageUpload({ item, onUpdate, markBOChange, showToast }) {
       // Same two traps as archiveVariantRow: `id` alone is cross-tenant, and an
       // update that matched NO rows comes back as a plain success with an empty body.
       const err = dbErr || (!data?.length
-        ? new Error('Image update matched 0 rows — RLS blocked it or the row is scoped to another location')
+        ? new Error('Image update matched 0 rows, RLS blocked it or the row is scoped to another location')
         : null);
       reportSave('item image', err);
       if (err) {
@@ -2795,12 +2800,12 @@ function ItemImageUpload({ item, onUpdate, markBOChange, showToast }) {
         .eq('location_id', resolvedLocId)
         .select('id');
       const err = error || (!data?.length
-        ? new Error('Image removal matched 0 rows — RLS blocked it or the row is scoped to another location')
+        ? new Error('Image removal matched 0 rows, RLS blocked it or the row is scoped to another location')
         : null);
       reportSave('item image', err);
       if (err) {
         onUpdate({ image: prevImage });
-        showToast('Image was NOT removed — it is still live on POS, kiosk and online. Check you\'re signed in, then try again', 'error');
+        showToast('Image was NOT removed, it is still live on POS, kiosk and online. Check you\'re signed in, then try again', 'error');
         return;
       }
     }
@@ -2813,7 +2818,7 @@ function ItemImageUpload({ item, onUpdate, markBOChange, showToast }) {
 
   return (
     <div>
-      <span style={{ fontSize:10, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.07em', display:'block', marginBottom:6 }}>
+      <span style={{ fontSize:15, fontWeight:700, color:'var(--t4)', display:'block', marginBottom:6 }}>
         Product image
         <span style={{ fontWeight:400, textTransform:'none', letterSpacing:0, marginLeft:4 }}>(POS, kiosk &amp; online ordering)</span>
       </span>
@@ -2822,13 +2827,13 @@ function ItemImageUpload({ item, onUpdate, markBOChange, showToast }) {
         <div style={{ position:'relative', borderRadius:12, overflow:'hidden', border:'1px solid var(--bdr)', marginBottom:6 }}>
           <img src={item.image} alt={item.name} style={{ width:'100%', height:140, objectFit:'cover', display:'block' }} />
           <div style={{ position:'absolute', inset:0, background:'linear-gradient(to top, rgba(0,0,0,.6) 0%, transparent 60%)', display:'flex', alignItems:'flex-end', justifyContent:'space-between', padding:'10px 12px' }}>
-            <span style={{ fontSize:11, color:'rgba(255,255,255,.8)', fontWeight:600 }}>✓ Image set</span>
+            <span style={{ fontSize:15, color:'rgba(255,255,255,.8)', fontWeight:600 }}>✓ Image set</span>
             <div style={{ display:'flex', gap:6 }}>
-              <label style={{ padding:'5px 10px', borderRadius:7, background:'rgba(255,255,255,.15)', color:'#fff', fontSize:11, fontWeight:600, cursor:'pointer', border:'1px solid rgba(255,255,255,.3)' }}>
+              <label style={{ padding:'5px 10px', borderRadius:7, background:'rgba(255,255,255,.15)', color:'#fff', fontSize:15, fontWeight:600, cursor:'pointer', border:'1px solid rgba(255,255,255,.3)' }}>
                 Replace
                 <input type="file" accept="image/*" style={{ display:'none' }} onChange={handleFile} />
               </label>
-              <button onClick={handleRemove} style={{ padding:'5px 10px', borderRadius:7, background:'rgba(239,68,68,.3)', color:'#fff', fontSize:11, fontWeight:600, cursor:'pointer', border:'1px solid rgba(239,68,68,.5)', fontFamily:'inherit' }}>
+              <button onClick={handleRemove} style={{ padding:'5px 10px', borderRadius:7, background:'rgba(239,68,68,.3)', color:'#fff', fontSize:15, fontWeight:600, cursor:'pointer', border:'1px solid rgba(239,68,68,.5)', fontFamily:'inherit' }}>
                 Remove
               </button>
             </div>
@@ -2845,12 +2850,12 @@ function ItemImageUpload({ item, onUpdate, markBOChange, showToast }) {
           onMouseLeave={e=>e.currentTarget.style.borderColor='var(--bdr2)'}
         >
           {uploading ? (
-            <span style={{ fontSize:12, color:'var(--t3)' }}>Uploading…</span>
+            <span style={{ fontSize:15, color:'var(--t3)' }}>Uploading…</span>
           ) : (
             <>
               <span style={{ display:'flex', color:'var(--t3)' }}><Icon name="image" size={24} /></span>
-              <span style={{ fontSize:12, fontWeight:600, color:'var(--t2)' }}>Click to upload image</span>
-              <span style={{ fontSize:10, color:'var(--t4)' }}>JPG, PNG or WebP · max 5MB</span>
+              <span style={{ fontSize:15, fontWeight:600, color:'var(--t2)' }}>Click to upload image</span>
+              <span style={{ fontSize:15, color:'var(--t4)' }}>JPG, PNG or WebP · max 5MB</span>
             </>
           )}
           <input type="file" accept="image/*" style={{ display:'none' }} onChange={handleFile} disabled={uploading} />
@@ -2867,7 +2872,7 @@ const SOLD_ALONE_NOTE = 'This shows as its own product on the POS, kiosk and onl
 function SoldAloneNote({ item, style }) {
   if (item?.type !== 'subitem' || isOptionOnlyItem(item)) return null;
   return (
-    <div data-sold-alone-note style={{ fontSize:11, lineHeight:1.45, fontWeight:600, color:'var(--t2)', background:'var(--acc-d)', border:'1px solid var(--acc-b)', borderRadius:8, padding:'6px 9px', ...style }}>
+    <div data-sold-alone-note style={{ fontSize:15, lineHeight:1.45, fontWeight:600, color:'var(--t2)', background:'var(--acc-d)', border:'1px solid var(--acc-b)', borderRadius:8, padding:'6px 9px', ...style }}>
       {SOLD_ALONE_NOTE}
     </div>
   );
@@ -2982,7 +2987,7 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
       // Nothing was archived — the variant returns on the next config load and
       // every other till carries on selling it. Put it back rather than lie.
       updateMenuItem(id, { archived: false, parentId: removed?.parentId ?? item.id });
-      showToast(`"${removed?.menuName || removed?.name || 'Variant'}" was NOT removed — it is still on sale. Check you're signed in, then try again`, 'error');
+      showToast(`"${removed?.menuName || removed?.name || 'Variant'}" was NOT removed, it is still on sale. Check you're signed in, then try again`, 'error');
       return;
     }
     showToast('Variant removed', 'info');
@@ -3063,10 +3068,10 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
     isPizza && { id:'pizza', label:'Pizza' },
   ].filter(Boolean);
 
-  const lbl = { fontSize:10, fontWeight:700, color:'var(--t3)', textTransform:'uppercase', letterSpacing:'.07em', display:'block', marginBottom:5 };
+  const lbl = { fontSize:15, fontWeight:700, color:'var(--t3)', display:'block', marginBottom:5 };
 
   return (
-    <div style={{ width:420, borderLeft:'1px solid var(--bdr)', display:'flex', flexDirection:'column', overflow:'hidden', background:'var(--bg1)', flexShrink:0 }}>
+    <div style={{ width:500, borderLeft:'1px solid var(--bdr)', display:'flex', flexDirection:'column', overflow:'hidden', background:'var(--bg1)', flexShrink:0 }}>
 
       {/* ── Header ──────────────────────────────────────────────────────── */}
       <div style={{ padding:'12px 16px 0', borderBottom:'1px solid var(--bdr)', flexShrink:0, background:'var(--bg1)' }}>
@@ -3075,9 +3080,9 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
             {/* v5.5.813 (handoff marker 7): out-of-stock is labelled, not just a
                 bare red number, so the state is unambiguous at a glance. */}
             <div style={{ display:'flex', alignItems:'center', gap:8, flexWrap:'wrap' }}>
-              <div style={{ fontSize:14, fontWeight:800, color:'var(--t1)', lineHeight:1.3, minWidth:0, overflow:'hidden', textOverflow:'ellipsis' }}>{item.menuName||item.name}</div>
+              <div style={{ fontSize:19, fontWeight:800, color:'var(--t1)', lineHeight:1.3, minWidth:0, overflow:'hidden', textOverflow:'ellipsis' }}>{item.menuName||item.name}</div>
               {is86 && (
-                <span style={{ display:'inline-flex', alignItems:'center', gap:5, background:'var(--red-d)', border:'1px solid var(--red-b)', color:'var(--red)', borderRadius:999, padding:'2px 9px', fontSize:10, fontWeight:800, whiteSpace:'nowrap', flexShrink:0 }}>
+                <span style={{ display:'inline-flex', alignItems:'center', gap:5, background:'var(--red-d)', border:'1px solid var(--red-b)', color:'var(--red)', borderRadius:999, padding:'2px 9px', fontSize:15, fontWeight:800, whiteSpace:'nowrap', flexShrink:0 }}>
                   <span style={{ width:5, height:5, borderRadius:'50%', background:'var(--red)' }}/>86 · Out of stock
                 </span>
               )}
@@ -3086,13 +3091,13 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
             <div style={{ display:'flex', gap:5, marginTop:4, flexWrap:'wrap' }}>
               {[['simple','Simple'],['modifiable','Modifiable'],['variants','Has variants'],['combo','Combo'],['subitem','Sub item']].map(([v,l]) => {
                 const act = (item.type||'simple')===v || (v==='variants'&&isParent&&item.type!=='pizza');
-                return <button key={v} onClick={()=>f('type',v)} style={{ padding:'2px 7px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', fontSize:9, fontWeight:act?700:400, border:`1px solid ${act?'var(--acc)':'var(--bdr)'}`, background:act?'var(--acc-d)':'var(--bg3)', color:act?'var(--acc)':'var(--t4)' }}>{l}</button>;
+                return <button key={v} onClick={()=>f('type',v)} style={{ padding:'2px 7px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', fontSize:15, fontWeight:act?700:400, border:`1px solid ${act?'var(--acc)':'var(--bdr)'}`, background:act?'var(--acc-d)':'var(--bg3)', color:act?'var(--acc)':'var(--t4)' }}>{l}</button>;
               })}
             </div>
             </MsmLocked>
           </div>
           <div style={{ display:'flex', gap:5, flexShrink:0 }}>
-            <button onClick={onToggle86} style={{ fontSize:9, padding:'3px 8px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', border:`1px solid ${is86?'var(--grn-b)':'var(--red-b)'}`, background:is86?'var(--grn-d)':'var(--red-d)', color:is86?'var(--grn)':'var(--red)', fontWeight:700 }}>{is86?'Un-86':'86'}</button>
+            <button onClick={onToggle86} style={{ fontSize:15, padding:'3px 8px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', border:`1px solid ${is86?'var(--grn-b)':'var(--red-b)'}`, background:is86?'var(--grn-d)':'var(--red-d)', color:is86?'var(--grn)':'var(--red)', fontWeight:700 }}>{is86?'Un-86':'86'}</button>
             <button onClick={onClose} style={{ background:'none', border:'none', color:'var(--t4)', cursor:'pointer', fontSize:18, lineHeight:1 }}>×</button>
           </div>
         </div>
@@ -3102,7 +3107,7 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
         <div style={{ position:'relative' }}>
         <div className="mm-tabs" style={{ display:'flex', gap:0, marginBottom:'-1px', overflowX:'auto', scrollbarWidth:'none', paddingRight:30 }}>
           {SECS.map(s => (
-            <button key={s.id} onClick={()=>setSec(s.id)} style={{ padding:'8px 12px', cursor:'pointer', fontFamily:'inherit', border:'none', borderBottom:`2px solid ${sec===s.id?'var(--acc)':'transparent'}`, background:'transparent', color:sec===s.id?'var(--acc)':'var(--t4)', fontSize:11, fontWeight:sec===s.id?700:400, whiteSpace:'nowrap', flexShrink:0, transition:'color .12s' }}>{s.label}</button>
+            <button key={s.id} onClick={()=>setSec(s.id)} style={{ padding:'8px 12px', cursor:'pointer', fontFamily:'inherit', border:'none', borderBottom:`2px solid ${sec===s.id?'var(--acc)':'transparent'}`, background:'transparent', color:sec===s.id?'var(--acc)':'var(--t4)', fontSize:15, fontWeight:sec===s.id?700:400, whiteSpace:'nowrap', flexShrink:0, transition:'color .12s' }}>{s.label}</button>
           ))}
         </div>
         <div style={{ position:'absolute', right:0, top:0, bottom:1, width:38, pointerEvents:'none',
@@ -3134,7 +3139,7 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
                   onKeyDown={e=>{ if (e.key==='Enter') e.currentTarget.blur(); }}
                   placeholder="Name shown on POS button"/>
                 {nameDup && (
-                  <div style={{ fontSize:11, color:'var(--red)', marginTop:4, fontWeight:600 }}>
+                  <div style={{ fontSize:15, color:'var(--red)', marginTop:4, fontWeight:600 }}>
                     A product called “{nameDup.menuName || nameDup.name}” already exists
                   </div>
                 )}
@@ -3158,7 +3163,7 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
               )}
             </div>
             {isParent && (
-              <div style={{ padding:'8px 10px', background:'var(--bg3)', borderRadius:8, fontSize:11, color:'var(--t3)', marginTop:-6 }}>
+              <div style={{ padding:'8px 10px', background:'var(--bg3)', borderRadius:8, fontSize:15, color:'var(--t3)', marginTop:-6 }}>
                 This item has variants. Each variant carries its own price, set in the Variants tab.
               </div>
             )}
@@ -3192,14 +3197,14 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
                     placeholder="e.g. FLATWHITE"
                     aria-label="Item code"/>
                   <button onClick={suggestCode}
-                    style={{ padding:'8px 12px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', fontSize:11, fontWeight:700,
+                    style={{ padding:'8px 12px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', fontSize:15, fontWeight:700,
                       border:'1px solid var(--bdr2)', background:'var(--bg3)', color:'var(--t1)', flexShrink:0 }}>
                     Suggest
                   </button>
                 </div>
-                <div style={{ fontSize:11, color:'var(--t4)', marginTop:4, lineHeight:1.4 }}>{ITEM_CODE_HELP}</div>
+                <div style={{ fontSize:15, color:'var(--t4)', marginTop:4, lineHeight:1.4 }}>{ITEM_CODE_HELP}</div>
                 {codeMsg && (
-                  <div style={{ fontSize:11, color:'var(--red)', marginTop:4, fontWeight:600 }}>{codeMsg}</div>
+                  <div style={{ fontSize:15, color:'var(--red)', marginTop:4, fontWeight:600 }}>{codeMsg}</div>
                 )}
               </div>
               </MsmLocked>
@@ -3222,7 +3227,7 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
             <div>
               <span style={lbl}>Primary category</span>
               <select value={item.cat||''} onChange={e=>f('cat',e.target.value)} style={{ ...inp, cursor:'pointer' }}>
-                <option value="">— none —</option>
+                <option value="">None</option>
                 {rootCats.map(c=><optgroup key={c.id} label={c.label}><option value={c.id}>{c.label}</option>{subCats.filter(s=>s.parentId===c.id).map(s=><option key={s.id} value={s.id}>  └ {s.label}</option>)}</optgroup>)}
               </select>
             </div>
@@ -3231,7 +3236,7 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
             {/* v5.5.813 (handoff marker 9): with 26 categories this list ran ~6 rows
                 and pushed Sharing + Lock pricing below the fold. Capped at 9 with a
                 "+ N more" toggle. Unlike the mock these chips are TOGGLES, not a
-                read-only list — so selected chips always sort first and stay
+                read-only list, so selected chips always sort first and stay
                 visible, and the toggle only hides unselected ones. Nothing becomes
                 unreachable. */}
             {(() => {
@@ -3247,10 +3252,10 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
                   <div style={{ display:'flex', flexWrap:'wrap', gap:4 }}>
                     {shown.map(c=>{
                       const on = isOn(c);
-                      return <button key={c.id} onClick={()=>{const cur=item.cats||[];onUpdate({cats:on?cur.filter(id=>id!==c.id):[...cur,c.id]});}} style={{ padding:'2px 7px', borderRadius:10, cursor:'pointer', fontFamily:'inherit', fontSize:10, fontWeight:on?700:400, border:`1px solid ${on?'var(--acc)':'var(--bdr)'}`, background:on?'var(--acc-d)':'var(--bg3)', color:on?'var(--acc)':'var(--t4)', display:'inline-flex', alignItems:'center', gap:3 }}>{c.icon && <EmojiIcon value={c.icon} fallback="utensils" size={11} />}{c.label}</button>;
+                      return <button key={c.id} onClick={()=>{const cur=item.cats||[];onUpdate({cats:on?cur.filter(id=>id!==c.id):[...cur,c.id]});}} style={{ padding:'2px 7px', borderRadius:10, cursor:'pointer', fontFamily:'inherit', fontSize:15, fontWeight:on?700:400, border:`1px solid ${on?'var(--acc)':'var(--bdr)'}`, background:on?'var(--acc-d)':'var(--bg3)', color:on?'var(--acc)':'var(--t4)', display:'inline-flex', alignItems:'center', gap:3 }}>{c.icon && <EmojiIcon value={c.icon} fallback="utensils" size={11} />}{c.label}</button>;
                     })}
                     {(hidden > 0 || showAllCats) && (
-                      <button onClick={()=>setShowAllCats(v=>!v)} style={{ padding:'2px 9px', borderRadius:10, cursor:'pointer', fontFamily:'inherit', fontSize:10, fontWeight:700, border:'1px dashed var(--bdr2)', background:'transparent', color:'var(--acc)' }}>
+                      <button onClick={()=>setShowAllCats(v=>!v)} style={{ padding:'2px 9px', borderRadius:10, cursor:'pointer', fontFamily:'inherit', fontSize:15, fontWeight:700, border:'1px dashed var(--bdr2)', background:'transparent', color:'var(--acc)' }}>
                         {showAllCats ? 'Show fewer' : `+ ${hidden} more`}
                       </button>
                     )}
@@ -3279,21 +3284,21 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
                       const on = !no.includes(k);
                       return (
                         <button key={k} type="button" aria-pressed={on} onClick={() => f('visibility', toggleSoldAs(item.visibility, k, !on))}
-                          style={{ padding:'5px 10px', borderRadius:20, cursor:'pointer', fontFamily:'inherit', fontSize:11, fontWeight:650,
+                          style={{ padding:'5px 10px', borderRadius:20, cursor:'pointer', fontFamily:'inherit', fontSize:15, fontWeight:650,
                             border:`1px solid ${on ? 'var(--acc)' : 'var(--bdr2)'}`, background: on ? 'var(--acc-d)' : 'transparent', color: on ? 'var(--acc)' : 'var(--t4)', textDecoration: on ? 'none' : 'line-through' }}>
                           {on ? '✓ ' : ''}{SOLD_AS_WORDS[k]}
                         </button>
                       );
                     })}
                   </div>
-                  <div style={{ fontSize:10.5, color:'var(--t4)', marginTop:5, lineHeight:1.45 }}>
+                  <div style={{ fontSize:15, color:'var(--t4)', marginTop:5, lineHeight:1.45 }}>
                     {no.length ? `${soldAsSummary(item)}. On the POS it is greyed out on the other order types, and it is left off the kiosk and online for them.` : 'Sold on every order type.'}
                     {differ.length > 0 && !msmLock && (
                       <> <button type="button" data-testid="mm-sold-as-category" onClick={() => {
                         differ.forEach(i => updateMenuItem(i.id, { visibility: withNotSoldAs(i.visibility, no) }));
                         markBOChange?.();
                         showToast?.(`${differ.length} more product${differ.length === 1 ? '' : 's'} in ${catLabel} now ${no.length ? `set to ${soldAsSummary(item).toLowerCase()}` : 'sold on every order type'}`, 'success');
-                      }} style={{ background:'none', border:'none', padding:0, color:'var(--acc)', fontWeight:700, cursor:'pointer', fontFamily:'inherit', fontSize:10.5 }}>
+                      }} style={{ background:'none', border:'none', padding:0, color:'var(--acc)', fontWeight:700, cursor:'pointer', fontFamily:'inherit', fontSize:15 }}>
                         Use this for all {mates.length} other product{mates.length === 1 ? '' : 's'} in {catLabel}
                       </button></>
                     )}
@@ -3338,9 +3343,9 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
                           onUpdate({ scope: prev }); // revert
                           return;
                         }
-                        const notReached = result.skippedPeers ? ` — NOT reached at ${result.skippedPeers} venue(s), try again` : '';
-                        if (result.action === 'promoted')   showToast(`"${item.name}" promoted to ${s.id} — copied to ${result.createdCount} other location(s)${notReached}`, result.skippedPeers ? 'error' : 'success');
-                        else if (result.action === 'demoted')  showToast(`"${item.name}" set to local at this site only — siblings unchanged`, 'info');
+                        const notReached = result.skippedPeers ? `, NOT reached at ${result.skippedPeers} venue(s), try again` : '';
+                        if (result.action === 'promoted')   showToast(`"${item.name}" promoted to ${s.id}, copied to ${result.createdCount} other location(s)${notReached}`, result.skippedPeers ? 'error' : 'success');
+                        else if (result.action === 'demoted')  showToast(`"${item.name}" set to local at this site only, siblings unchanged`, 'info');
                         else if (result.action === 'rescoped') showToast(`"${item.name}" rescoped to ${s.id} across ${result.updatedSiblings + 1} location(s)${notReached}`, result.skippedPeers ? 'error' : 'success');
                         if (Array.isArray(result.unmapped) && result.unmapped.length) {
                           // Words, not uuids: "Location 2: tax rate 'VAT 20%'".
@@ -3369,9 +3374,9 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
                           }}>
                             {on && <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--amber, #F5A623)' }}/>}
                           </span>
-                          <span style={{ fontWeight: 700, fontSize: 13, color: on ? 'var(--amber, #F5A623)' : 'var(--t1)' }}>{s.label}</span>
+                          <span style={{ fontWeight: 700, fontSize:17, color: on ? 'var(--amber, #F5A623)' : 'var(--t1)' }}>{s.label}</span>
                         </div>
-                        <div style={{ fontSize: 11, color: 'var(--t3)', lineHeight: 1.45, marginTop: 5 }}>{s.desc}</div>
+                        <div style={{ fontSize:15, color: 'var(--t3)', lineHeight: 1.45, marginTop: 5 }}>{s.desc}</div>
                       </button>
                     );
                   })}
@@ -3391,8 +3396,8 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
                       }} />
                     </button>
                     <div style={{ display: 'flex', flexDirection: 'column' }}>
-                      <span style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--t1)' }}>Lock pricing</span>
-                      <span style={{ fontSize: 11, color: 'var(--t3)' }}>Other locations can change category &amp; image but not price.</span>
+                      <span style={{ fontSize:16, fontWeight: 500, color: 'var(--t1)' }}>Lock pricing</span>
+                      <span style={{ fontSize:15, color: 'var(--t3)' }}>Other locations can change category &amp; image but not price.</span>
                     </div>
                   </div>
                 )}
@@ -3401,8 +3406,8 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
 
             {isSub && (
               <div style={{ display:'flex', flexDirection:'column', gap:10 }}>
-                <div style={{ padding:'8px 10px', background:'var(--bg3)', borderRadius:8, fontSize:11, color:'var(--t3)', lineHeight:1.5 }}>
-                  Sub items are modifier options — e.g. Whole Milk, Oat Milk, Chips. Assign them to modifier groups in the Modifier groups tab.
+                <div style={{ padding:'8px 10px', background:'var(--bg3)', borderRadius:8, fontSize:15, color:'var(--t3)', lineHeight:1.5 }}>
+                  Sub items are modifier options, e.g. Whole Milk, Oat Milk, Chips. Assign them to modifier groups in the Modifier groups tab.
                 </div>
                 {/* Sold alone: the same switch as the Items list, shown here too because this is
                     where the "Sub item" chip is tapped. */}
@@ -3414,18 +3419,18 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
                     <div style={{ width:36, height:20, borderRadius:10, background:item.soldAlone?'var(--grn)':'var(--bg5)', border:`1.5px solid ${item.soldAlone?'var(--grn)':'var(--bdr2)'}`, position:'relative', transition:'all .2s', flexShrink:0 }}>
                       <div style={{ width:14, height:14, borderRadius:'50%', background:'#fff', position:'absolute', top:2, left:item.soldAlone?18:2, transition:'left .2s', boxShadow:'0 1px 3px #0003' }}/>
                     </div>
-                    <span style={{ fontSize:12, fontWeight:700, color:item.soldAlone?'var(--grn)':'var(--t3)' }}>{item.soldAlone ? 'On' : 'Off'}</span>
+                    <span style={{ fontSize:15, fontWeight:700, color:item.soldAlone?'var(--grn)':'var(--t3)' }}>{item.soldAlone ? 'On' : 'Off'}</span>
                   </button>
                   <SoldAloneNote item={item} style={{ marginTop:6 }} />
                   {!item.soldAlone && (
-                    <div style={{ fontSize:10, color:'var(--t4)', marginTop:4 }}>Only an option. It is not a product on the POS, kiosk or online.</div>
+                    <div style={{ fontSize:15, color:'var(--t4)', marginTop:4 }}>Only an option. It is not a product on the POS, kiosk or online.</div>
                   )}
                 </div>
                 </MsmLocked>
                 <div>
                   <span style={lbl}>Group tag</span>
                   <input style={inp} value={item.subGroup||''} onChange={e=>f('subGroup',e.target.value)} placeholder="e.g. Milks, Sauces, Proteins…"/>
-                  <div style={{ fontSize:10, color:'var(--t4)', marginTop:4 }}>Groups sub-items in the Items → Sub items view. Not shown on POS.</div>
+                  <div style={{ fontSize:15, color:'var(--t4)', marginTop:4 }}>Groups sub-items in the Items → Sub items view. Not shown on POS.</div>
                 </div>
               </div>
             )}
@@ -3458,7 +3463,7 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
           <div style={{ display:'flex', flexDirection:'column', gap:0 }}>
 
             {/* Intro */}
-            <div style={{ padding:'8px 12px', background:'var(--bg3)', borderRadius:10, marginBottom:14, fontSize:11, color:'var(--t3)', lineHeight:1.5 }}>
+            <div style={{ padding:'8px 12px', background:'var(--bg3)', borderRadius:10, marginBottom:14, fontSize:15, color:'var(--t3)', lineHeight:1.5 }}>
               This is the <strong style={{ color:'var(--t1)' }}>exact order</strong> the customer goes through when ordering this item on the POS. Drag modifier groups to reorder them.
             </div>
 
@@ -3466,28 +3471,28 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
             {(isParent || (item.type||'simple')==='variants') && (
               <div style={{ marginBottom:16 }}>
                 <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:10 }}>
-                  <div style={{ width:22, height:22, borderRadius:'50%', background:'var(--acc)', display:'flex', alignItems:'center', justifyContent:'center', fontSize:11, fontWeight:800, color:'#0b0c10', flexShrink:0 }}>1</div>
-                  <span style={{ fontSize:12, fontWeight:700, color:'var(--t1)' }}>Choose {item.variantLabel||'Size'}</span>
-                  <span style={{ fontSize:10, color:'var(--t4)' }}>customer picks one</span>
+                  <div style={{ minWidth:30, minHeight:30, borderRadius:'50%', background:'var(--acc)', display:'flex', alignItems:'center', justifyContent:'center', fontSize:15, fontWeight:800, color:'#0b0c10', flexShrink:0 }}>1</div>
+                  <span style={{ fontSize:15, fontWeight:700, color:'var(--t1)' }}>Choose {item.variantLabel||'Size'}</span>
+                  <span style={{ fontSize:15, color:'var(--t4)' }}>customer picks one</span>
                 </div>
                 <div style={{ paddingLeft:30 }}>
                   {variants.length === 0 && (
-                    <div style={{ padding:'10px', background:'var(--bg3)', borderRadius:8, fontSize:11, color:'var(--t4)', marginBottom:8 }}>No variants yet — click the "Variants" tab to add them</div>
+                    <div style={{ padding:'10px', background:'var(--bg3)', borderRadius:8, fontSize:15, color:'var(--t4)', marginBottom:8 }}>No variants yet, click the "Variants" tab to add them</div>
                   )}
                   {variants.map((v,vi) => {
                     const vp = v.pricing || { base: v.price || 0 };
                     return (
                       <div key={v.id} style={{ display:'grid', gridTemplateColumns:'1fr 90px 32px', gap:6, marginBottom:6, alignItems:'center' }}>
-                        <input style={{ ...inp, fontSize:13, fontWeight:600 }} value={v.menuName||v.name||''} onChange={e=>updVariant(v.id,{menuName:e.target.value,name:e.target.value,receiptName:e.target.value,kitchenName:e.target.value})} placeholder={`Size ${vi+1}`}/>
+                        <input style={{ ...inp, fontSize:17, fontWeight:600 }} value={v.menuName||v.name||''} onChange={e=>updVariant(v.id,{menuName:e.target.value,name:e.target.value,receiptName:e.target.value,kitchenName:e.target.value})} placeholder={`Size ${vi+1}`}/>
                         <div style={{ position:'relative' }}>
-                          <span style={{ position:'absolute', left:8, top:'50%', transform:'translateY(-50%)', fontSize:12, color:'var(--t4)', fontWeight:700 }}>{currencySymbol()}</span>
-                          <input type="number" step="0.01" min="0" {...selectOnFocus} style={{ ...inp, paddingLeft:20, fontSize:13, fontWeight:700, color:'var(--acc)' }} value={vp.base!==undefined?vp.base:''} placeholder="0.00" onChange={e=>updVariant(v.id,{pricing:{...vp,base:parseFloat(e.target.value)||0},price:parseFloat(e.target.value)||0})}/>
+                          <span style={{ position:'absolute', left:8, top:'50%', transform:'translateY(-50%)', fontSize:15, color:'var(--t4)', fontWeight:700 }}>{currencySymbol()}</span>
+                          <input type="number" step="0.01" min="0" {...selectOnFocus} style={{ ...inp, paddingLeft:20, fontSize:17, fontWeight:700, color:'var(--acc)' }} value={vp.base!==undefined?vp.base:''} placeholder="0.00" onChange={e=>updVariant(v.id,{pricing:{...vp,base:parseFloat(e.target.value)||0},price:parseFloat(e.target.value)||0})}/>
                         </div>
                         <button onClick={()=>removeVariant(v.id)} style={{ width:32,height:34,borderRadius:7,border:'1px solid var(--red-b)',background:'var(--red-d)',color:'var(--red)',cursor:'pointer',fontSize:15,display:'flex',alignItems:'center',justifyContent:'center' }}>×</button>
                       </div>
                     );
                   })}
-                  <button onClick={addVariant} style={{ padding:'7px 12px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1.5px dashed var(--bdr2)', color:'var(--t3)', fontSize:11, fontWeight:600, marginTop:2 }}>+ Add {item.variantLabel||'variant'}</button>
+                  <button onClick={addVariant} style={{ padding:'7px 12px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1.5px dashed var(--bdr2)', color:'var(--t3)', fontSize:15, fontWeight:600, marginTop:2 }}>+ Add {item.variantLabel||'variant'}</button>
                 </div>
               </div>
             )}
@@ -3497,8 +3502,8 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
                 they are listed below; Move puts them on the sizes (lib/menuRules.js rule 5). */}
             {isParent && (assignedMods.length > 0 || assignedInst.length > 0) && (
               <div style={{ padding:'12px 14px', marginBottom:14, background:'var(--acc-d)', border:'1.5px solid var(--acc-b)', borderRadius:10 }}>
-                <div style={{ fontSize:12, fontWeight:700, color:'var(--acc)', marginBottom:4 }}>These options are saved on the main product</div>
-                <div style={{ fontSize:11, color:'var(--t2)', lineHeight:1.5, marginBottom:8 }}>
+                <div style={{ fontSize:15, fontWeight:700, color:'var(--acc)', marginBottom:4 }}>These options are saved on the main product</div>
+                <div style={{ fontSize:15, color:'var(--t2)', lineHeight:1.5, marginBottom:8 }}>
                   An item with variants keeps its options on each variant. Move them so every variant without its own gets a copy. What the POS, kiosk and online show stays the same.
                 </div>
                 <button onClick={()=>{
@@ -3508,7 +3513,7 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
                   onUpdate(move.mainPatch);
                   markBOChange();
                   showToast?.('Options moved onto the variants', 'success');
-                }} style={{ padding:'6px 12px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:11, fontWeight:700 }}>Move options onto the variants</button>
+                }} style={{ padding:'6px 12px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:15, fontWeight:700 }}>Move options onto the variants</button>
               </div>
             )}
 
@@ -3530,25 +3535,25 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
                     onDragEnd={()=>{setDragModIdx(null);setOverModIdx(null);}}
                     style={{ marginBottom:14, opacity:dragModIdx===i?.4:1, border:`1.5px solid ${overModIdx===i?'var(--acc)':'transparent'}`, borderRadius:10, padding:overModIdx===i?'4px':0, transition:'all .1s' }}>
                     <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:8 }}>
-                      <div style={{ width:22, height:22, borderRadius:'50%', background:isReq?'var(--red)':'var(--bg4)', display:'flex', alignItems:'center', justifyContent:'center', fontSize:11, fontWeight:800, color:isReq?'#fff':'var(--t3)', flexShrink:0 }}>{stepNum}</div>
+                      <div style={{ minWidth:30, minHeight:30, borderRadius:'50%', background:isReq?'var(--red)':'var(--bg4)', display:'flex', alignItems:'center', justifyContent:'center', fontSize:15, fontWeight:800, color:isReq?'#fff':'var(--t3)', flexShrink:0 }}>{stepNum}</div>
                       <div style={{ flex:1, minWidth:0 }}>
-                        <span style={{ fontSize:12, fontWeight:700, color:'var(--t1)' }}>{def.name}</span>
-                        <span style={{ fontSize:9, color:'var(--t4)', marginLeft:6 }}>{isReq?'required':'optional'} · {modeLabel}</span>
+                        <span style={{ fontSize:15, fontWeight:700, color:'var(--t1)' }}>{def.name}</span>
+                        <span style={{ fontSize:15, color:'var(--t4)', marginLeft:6 }}>{isReq?'required':'optional'} · {modeLabel}</span>
                       </div>
-                      <span style={{ fontSize:10, color:'var(--t4)', cursor:'grab' }}>⠿</span>
-                      <button onClick={()=>removeMod(ag.groupId)} style={{ width:22,height:22,borderRadius:6,border:'1px solid var(--red-b)',background:'var(--red-d)',color:'var(--red)',cursor:'pointer',fontSize:12,display:'flex',alignItems:'center',justifyContent:'center' }}>×</button>
+                      <span style={{ fontSize:15, color:'var(--t4)', cursor:'grab' }}>⠿</span>
+                      <button onClick={()=>removeMod(ag.groupId)} style={{ minWidth:30,minHeight:30,borderRadius:6,border:'1px solid var(--red-b)',background:'var(--red-d)',color:'var(--red)',cursor:'pointer',fontSize:15,display:'flex',alignItems:'center',justifyContent:'center' }}>×</button>
                     </div>
                     <div style={{ paddingLeft:30 }}>
                       {(def.options||[]).map(opt => (
-                        <span key={opt.id} style={{ display:'inline-block', marginRight:6, marginBottom:4, padding:'3px 9px', borderRadius:12, fontSize:11, background:'var(--bg3)', border:'1px solid var(--bdr)', color:'var(--t2)' }}>
+                        <span key={opt.id} style={{ display:'inline-block', marginRight:6, marginBottom:4, padding:'3px 9px', borderRadius:12, fontSize:15, background:'var(--bg3)', border:'1px solid var(--bdr)', color:'var(--t2)' }}>
                           {opt.name}{opt.price>0&&<span style={{ color:'var(--t4)', marginLeft:3 }}>+{money(opt.price)}</span>}
-                          {opt.subGroupId && <span style={{ color:'var(--acc)', marginLeft:3, fontSize:9 }}>↳</span>}
+                          {opt.subGroupId && <span style={{ color:'var(--acc)', marginLeft:3, fontSize:15 }}>↳</span>}
                         </span>
                       ))}
                       {/* Nested modifier indicators */}
                       {(def.options||[]).filter(o=>o.subGroupId).map(o => {
                         const sub = (modifierGroupDefs||[]).find(d=>d.id===o.subGroupId);
-                        return sub ? <div key={o.id} style={{ fontSize:9, color:'var(--acc)', marginTop:2 }}>↳ If "{o.name}": also shows <strong>{sub.name}</strong></div> : null;
+                        return sub ? <div key={o.id} style={{ fontSize:15, color:'var(--acc)', marginTop:2 }}>↳ If "{o.name}": also shows <strong>{sub.name}</strong></div> : null;
                       })}
                     </div>
                   </div>
@@ -3568,19 +3573,19 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
                   onDragEnd={()=>{setDragModIdx(null);setOverModIdx(null);}}
                   style={{ marginBottom:14, opacity:dragModIdx===i?.4:1, border:`1.5px solid ${overModIdx===i?'var(--acc)':'transparent'}`, borderRadius:10, padding:overModIdx===i?'4px':0, transition:'all .1s' }}>
                   <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:8 }}>
-                    <div style={{ width:22, height:22, borderRadius:'50%', background:isReq?'var(--red)':'var(--grn)', display:'flex', alignItems:'center', justifyContent:'center', fontSize:11, fontWeight:800, color:'#fff', flexShrink:0 }}>{stepNum}</div>
+                    <div style={{ minWidth:30, minHeight:30, borderRadius:'50%', background:isReq?'var(--red)':'var(--grn)', display:'flex', alignItems:'center', justifyContent:'center', fontSize:15, fontWeight:800, color:'#fff', flexShrink:0 }}>{stepNum}</div>
                     <div style={{ flex:1, minWidth:0 }}>
-                      <span style={{ fontSize:12, fontWeight:700, color:'var(--t1)' }}>{def.name}</span>
-                      <span style={{ fontSize:9, fontWeight:600, color:isReq?'var(--red)':'var(--grn)', marginLeft:6 }}>{isReq?'required':'optional'} · no charge</span>
+                      <span style={{ fontSize:15, fontWeight:700, color:'var(--t1)' }}>{def.name}</span>
+                      <span style={{ fontSize:15, fontWeight:600, color:isReq?'var(--red)':'var(--grn)', marginLeft:6 }}>{isReq?'required':'optional'} · no charge</span>
                     </div>
                     <button onClick={()=>updateInst(ag.groupId,{min:isReq?0:1})} title={isReq?'Make optional':'Mark as required'}
-                      style={{ padding:'3px 9px', borderRadius:6, border:`1px solid ${isReq?'var(--red-b)':'var(--bdr)'}`, background:isReq?'var(--red-d)':'var(--bg3)', color:isReq?'var(--red)':'var(--t3)', cursor:'pointer', fontSize:10, fontWeight:700 }}>{isReq?'Required':'Optional'}</button>
-                    <span style={{ fontSize:10, color:'var(--t4)', cursor:'grab' }}>⣿</span>
-                    <button onClick={()=>removeInst(ag.groupId)} style={{ width:22,height:22,borderRadius:6,border:'1px solid var(--grn-b)',background:'var(--grn-d)',color:'var(--grn)',cursor:'pointer',fontSize:12,display:'flex',alignItems:'center',justifyContent:'center' }}>×</button>
+                      style={{ padding:'3px 9px', borderRadius:6, border:`1px solid ${isReq?'var(--red-b)':'var(--bdr)'}`, background:isReq?'var(--red-d)':'var(--bg3)', color:isReq?'var(--red)':'var(--t3)', cursor:'pointer', fontSize:15, fontWeight:700 }}>{isReq?'Required':'Optional'}</button>
+                    <span style={{ fontSize:15, color:'var(--t4)', cursor:'grab' }}>⣿</span>
+                    <button onClick={()=>removeInst(ag.groupId)} style={{ minWidth:30,minHeight:30,borderRadius:6,border:'1px solid var(--grn-b)',background:'var(--grn-d)',color:'var(--grn)',cursor:'pointer',fontSize:15,display:'flex',alignItems:'center',justifyContent:'center' }}>×</button>
                   </div>
                   <div style={{ paddingLeft:30 }}>
                     {(def.options||[]).map((opt,oi) => (
-                      <span key={oi} style={{ display:'inline-block', marginRight:6, marginBottom:4, padding:'3px 9px', borderRadius:12, fontSize:11, background:'var(--grn-d)', border:'1px solid var(--grn-b)', color:'var(--grn)' }}>{opt}</span>
+                      <span key={oi} style={{ display:'inline-block', marginRight:6, marginBottom:4, padding:'3px 9px', borderRadius:12, fontSize:15, background:'var(--grn-d)', border:'1px solid var(--grn-b)', color:'var(--grn)' }}>{opt}</span>
                     ))}
                   </div>
                 </div>
@@ -3589,7 +3594,7 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
 
             {/* Empty state */}
             {!isParent && assignedMods.length===0 && assignedInst.length===0 && (
-              <div style={{ padding:'16px', textAlign:'center', color:'var(--t4)', fontSize:11 }}>
+              <div style={{ padding:'16px', textAlign:'center', color:'var(--t4)', fontSize:15 }}>
                 No flow yet. Use the <strong>Modifiers</strong> tab to assign modifier and instruction groups.
               </div>
             )}
@@ -3597,21 +3602,21 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
             {/* Add modifier/instruction quick-add. v5.8.70: never on the main product of an item
                 with sizes (this box used to save there, the hole behind the kiosk's wrong options). */}
             {isParent ? (
-              <div style={{ marginTop:8, padding:'10px 12px', background:'var(--bg3)', borderRadius:10, border:'1px solid var(--bdr)', fontSize:11, color:'var(--t3)', lineHeight:1.5 }}>
+              <div style={{ marginTop:8, padding:'10px 12px', background:'var(--bg3)', borderRadius:10, border:'1px solid var(--bdr)', fontSize:15, color:'var(--t3)', lineHeight:1.5 }}>
                 To add options, open each size from the item list and use its Modifiers tab.
               </div>
             ) : (
             <div style={{ marginTop:8, padding:'10px 12px', background:'var(--bg3)', borderRadius:10, border:'1px solid var(--bdr)' }}>
-              <div style={{ fontSize:10, fontWeight:700, color:'var(--t3)', textTransform:'uppercase', letterSpacing:'.07em', marginBottom:8 }}>Add to flow</div>
+              <div style={{ fontSize:15, fontWeight:700, color:'var(--t3)', marginBottom:8 }}>Add to flow</div>
               <div style={{ position:'relative', marginBottom:6 }}>
-                <span style={{ position:'absolute', left:9, top:'50%', transform:'translateY(-50%)', fontSize:12, color:'var(--t4)', display:'flex' }}><Icon name="search" size={14} /></span>
-                <input style={{ ...inp, paddingLeft:28, fontSize:12 }} value={modSearch} onChange={e=>setModSearch(e.target.value)} placeholder="Search modifier groups…"/>
+                <span style={{ position:'absolute', left:9, top:'50%', transform:'translateY(-50%)', fontSize:15, color:'var(--t4)', display:'flex' }}><Icon name="search" size={14} /></span>
+                <input style={{ ...inp, paddingLeft:28, fontSize:15 }} value={modSearch} onChange={e=>setModSearch(e.target.value)} placeholder="Search modifier groups…"/>
               </div>
               {modSearch && filteredMods.slice(0,4).map(g => (
                 <div key={g.id} onClick={()=>addMod(g.id)} style={{ display:'flex', alignItems:'center', gap:8, padding:'6px 10px', marginBottom:4, borderRadius:8, border:'1px solid var(--bdr)', cursor:'pointer', background:'var(--bg2)' }}
                   onMouseEnter={e=>e.currentTarget.style.background='var(--bg3)'} onMouseLeave={e=>e.currentTarget.style.background='var(--bg2)'}>
-                  <span style={{ flex:1, fontSize:12, fontWeight:600 }}>{g.name}</span>
-                  <span style={{ fontSize:11, fontWeight:700, color:'var(--acc)' }}>+</span>
+                  <span style={{ flex:1, fontSize:15, fontWeight:600 }}>{g.name}</span>
+                  <span style={{ fontSize:15, fontWeight:700, color:'var(--acc)' }}>+</span>
                 </div>
               ))}
             </div>
@@ -3629,7 +3634,7 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
               <div style={{ display:'flex', gap:4, flexWrap:'wrap', marginBottom:7 }}>
                 {['Size','Serving','Type','Cut','Style','Strength','Format','Portion','Blend','Roast','Weight'].map(l=>{
                   const act=(item.variantLabel||'Size')===l;
-                  return <button key={l} onClick={()=>onUpdate({variantLabel:l})} style={{ padding:'3px 9px', borderRadius:12, cursor:'pointer', fontFamily:'inherit', fontSize:11, fontWeight:act?700:400, border:`1px solid ${act?'var(--acc)':'var(--bdr)'}`, background:act?'var(--acc-d)':'var(--bg3)', color:act?'var(--acc)':'var(--t3)' }}>{l}</button>;
+                  return <button key={l} onClick={()=>onUpdate({variantLabel:l})} style={{ padding:'3px 9px', borderRadius:12, cursor:'pointer', fontFamily:'inherit', fontSize:15, fontWeight:act?700:400, border:`1px solid ${act?'var(--acc)':'var(--bdr)'}`, background:act?'var(--acc-d)':'var(--bg3)', color:act?'var(--acc)':'var(--t3)' }}>{l}</button>;
                 })}
               </div>
               <input style={inp} value={item.variantLabel||''} onChange={e=>onUpdate({variantLabel:e.target.value})} placeholder="Custom label e.g. Colour, Region, Weight…"/>
@@ -3638,7 +3643,7 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
                   (lib/venueMenuRead.js withItemExtras), as it always did. Unlike the fields above
                   it is not saved as it is typed: the tills get it with the next push. */}
               {!isMock && (item.variantLabel || 'Size') !== 'Size' && (
-                <div style={{ fontSize:10.5, color:'var(--t4)', marginTop:5, lineHeight:1.5 }}>
+                <div style={{ fontSize:15, color:'var(--t4)', marginTop:5, lineHeight:1.5 }}>
                   The POS gets this label with the next Push to POS.
                 </div>
               )}
@@ -3648,39 +3653,39 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
             <div>
               <span style={lbl}>Variants <span style={{ fontWeight:400, textTransform:'none' }}>(each becomes a button on POS)</span></span>
               {variants.length === 0 && (
-                <div style={{ padding:'12px', background:'var(--bg3)', borderRadius:9, fontSize:11, color:'var(--t4)', textAlign:'center', marginBottom:8 }}>No variants yet — click "+ Add" below</div>
+                <div style={{ padding:'12px', background:'var(--bg3)', borderRadius:9, fontSize:15, color:'var(--t4)', textAlign:'center', marginBottom:8 }}>No variants yet, click "+ Add" below</div>
               )}
               {variants.map((v,vi) => {
                 const vp = v.pricing || { base: v.price || 0 };
                 return (
                   <div key={v.id} draggable onDragStart={e=>{setDragModIdx(vi);beginDrag(e,vi);}} onDragOver={e=>dragOver(e,vi,overModIdx,setOverModIdx)} onDrop={e=>{e.preventDefault();if(dragModIdx!==null&&dragModIdx!==vi){reorderVariants(dragModIdx,vi);}setDragModIdx(null);setOverModIdx(null);}} onDragEnd={()=>{setDragModIdx(null);setOverModIdx(null);}}
                     style={{ display:'grid', gridTemplateColumns:'18px 1fr 100px 32px', gap:6, alignItems:'center', marginBottom:6, opacity:dragModIdx===vi?.4:1, background:overModIdx===vi?'var(--acc-d)':'transparent', borderRadius:8, padding:'2px 0' }}>
-                    <span style={{ fontSize:10, color:'var(--t4)', cursor:'grab', textAlign:'center' }}>⠿</span>
-                    <input style={{ ...inp, fontSize:13, fontWeight:600 }} value={v.menuName||v.name||''} onChange={e=>updVariant(v.id,{menuName:e.target.value,name:e.target.value,receiptName:e.target.value,kitchenName:e.target.value})} placeholder={`${item.variantLabel||'Size'} ${vi+1}`}/>
+                    <span style={{ fontSize:15, color:'var(--t4)', cursor:'grab', textAlign:'center' }}>⠿</span>
+                    <input style={{ ...inp, fontSize:17, fontWeight:600 }} value={v.menuName||v.name||''} onChange={e=>updVariant(v.id,{menuName:e.target.value,name:e.target.value,receiptName:e.target.value,kitchenName:e.target.value})} placeholder={`${item.variantLabel||'Size'} ${vi+1}`}/>
                     <div style={{ position:'relative' }}>
-                      <span style={{ position:'absolute', left:8, top:'50%', transform:'translateY(-50%)', fontSize:12, color:'var(--t4)', fontWeight:700 }}>{currencySymbol()}</span>
-                      <input type="number" step="0.01" min="0" {...selectOnFocus} style={{ ...inp, paddingLeft:20, fontSize:13, fontWeight:700, color:'var(--acc)' }} value={vp.base!==undefined?vp.base:''} placeholder="0.00" onChange={e=>updVariant(v.id,{pricing:{...vp,base:parseFloat(e.target.value)||0},price:parseFloat(e.target.value)||0})}/>
+                      <span style={{ position:'absolute', left:8, top:'50%', transform:'translateY(-50%)', fontSize:15, color:'var(--t4)', fontWeight:700 }}>{currencySymbol()}</span>
+                      <input type="number" step="0.01" min="0" {...selectOnFocus} style={{ ...inp, paddingLeft:20, fontSize:17, fontWeight:700, color:'var(--acc)' }} value={vp.base!==undefined?vp.base:''} placeholder="0.00" onChange={e=>updVariant(v.id,{pricing:{...vp,base:parseFloat(e.target.value)||0},price:parseFloat(e.target.value)||0})}/>
                     </div>
                     <button onClick={()=>removeVariant(v.id)} style={{ width:32, height:34, borderRadius:7, border:'1px solid var(--red-b)', background:'var(--red-d)', color:'var(--red)', cursor:'pointer', fontSize:15, display:'flex', alignItems:'center', justifyContent:'center' }}>×</button>
                   </div>
                 );
               })}
-              <button onClick={addVariant} style={{ width:'100%', padding:'9px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1.5px dashed var(--bdr2)', color:'var(--t2)', fontSize:12, fontWeight:600, marginTop:4 }}>+ Add {item.variantLabel||'variant'}</button>
+              <button onClick={addVariant} style={{ width:'100%', padding:'9px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1.5px dashed var(--bdr2)', color:'var(--t2)', fontSize:15, fontWeight:600, marginTop:4 }}>+ Add {item.variantLabel||'variant'}</button>
             </div>
 
             {/* POS preview for variants */}
             {variants.length > 0 && (
               <div style={{ padding:'10px 12px', background:'var(--bg2)', borderRadius:10, border:'1px solid var(--bdr)' }}>
-                <div style={{ fontSize:9, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.07em', marginBottom:8 }}>POS preview</div>
-                <div style={{ fontSize:11, fontWeight:700, color:'var(--t3)', marginBottom:6 }}>Choose {item.variantLabel||'Size'}</div>
+                <div style={{ fontSize:15, fontWeight:800, color:'var(--t4)', marginBottom:8 }}>POS preview</div>
+                <div style={{ fontSize:15, fontWeight:700, color:'var(--t3)', marginBottom:6 }}>Choose {item.variantLabel||'Size'}</div>
                 <div style={{ display:'flex', flexDirection:'column', gap:4 }}>
                   {variants.map(v => {
                     const vp = v.pricing||{base:v.price||0};
                     return (
                       <div key={v.id} style={{ display:'flex', alignItems:'center', gap:8, padding:'6px 10px', borderRadius:8, border:'1.5px solid var(--bdr)', background:'var(--bg3)' }}>
                         <div style={{ width:14,height:14,borderRadius:'50%',border:'2px solid var(--bdr2)',flexShrink:0 }}/>
-                        <span style={{ fontSize:12, fontWeight:500, color:'var(--t1)', flex:1 }}>{v.menuName||v.name||'—'}</span>
-                        <span style={{ fontSize:13, fontWeight:800, color:'var(--acc)', fontFamily:'var(--font-mono)' }}>{money((vp.base||0))}</span>
+                        <span style={{ fontSize:15, fontWeight:500, color:'var(--t1)', flex:1 }}>{v.menuName||v.name||'—'}</span>
+                        <span style={{ fontSize:17, fontWeight:800, color:'var(--acc)', fontFamily:'var(--font-mono)' }}>{money((vp.base||0))}</span>
                       </div>
                     );
                   })}
@@ -3695,7 +3700,7 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
         {sec==='modifiers' && !isSub && !hasSteps && (
           <div style={{ display:'flex', flexDirection:'column', gap:20 }}>
             {lockOn('assigned_modifier_groups') && (
-              <div role="note" style={{ padding:'8px 10px', borderRadius:8, background:'var(--blu-d, var(--bg3))', fontSize:11, color:'var(--t2)', lineHeight:1.5 }}>
+              <div role="note" style={{ padding:'8px 10px', borderRadius:8, background:'var(--blu-d, var(--bg3))', fontSize:15, color:'var(--t2)', lineHeight:1.5 }}>
                 <Icon name="lock" size={12} style={{ display:'inline-block', verticalAlign:'-2px', marginRight:4 }} />The option groups on this product are set by head office in the Multi site menu, so changes to them here are not saved. Instruction groups (cooking preferences) below stay yours.
               </div>
             )}
@@ -3703,9 +3708,9 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
             {/* Block modifiers on parent items that have variants */}
             {isParent ? (
               <div style={{ padding:'16px 18px', background:'var(--acc-d)', border:'1.5px solid var(--acc-b)', borderRadius:12 }}>
-                <div style={{ fontSize:13, fontWeight:700, color:'var(--acc)', marginBottom:6, display:'flex', alignItems:'center', gap:6 }}><Icon name="warn" size={15} />Assign modifiers to variants, not the parent</div>
-                <div style={{ fontSize:12, color:'var(--t2)', lineHeight:1.6 }}>
-                  This item has {variants.length} size{variants.length!==1?'s':''} (variants). Modifiers must be assigned to each size individually — not to the parent product. Click a size in the Flow tab to edit its modifiers.
+                <div style={{ fontSize:17, fontWeight:700, color:'var(--acc)', marginBottom:6, display:'flex', alignItems:'center', gap:6 }}><Icon name="warn" size={15} />Assign modifiers to variants, not the parent</div>
+                <div style={{ fontSize:15, color:'var(--t2)', lineHeight:1.6 }}>
+                  This item has {variants.length} size{variants.length!==1?'s':''} (variants). Modifiers must be assigned to each size individually, not to the parent product. Click a size in the Flow tab to edit its modifiers.
                 </div>
               </div>
             ) : (<>
@@ -3713,12 +3718,12 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
               <div>
               <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:10 }}>
                 <span style={{ ...lbl, margin:0 }}>Modifier groups</span>
-                <span style={{ fontSize:9, color:'var(--t4)', fontWeight:400 }}>paid options — drag to reorder</span>
+                <span style={{ fontSize:15, color:'var(--t4)', fontWeight:400 }}>paid options, drag to reorder</span>
               </div>
 
               {/* Assigned groups */}
               {assignedMods.length === 0 ? (
-                <div style={{ padding:'10px 12px', background:'var(--bg3)', borderRadius:8, fontSize:11, color:'var(--t4)', marginBottom:10, textAlign:'center' }}>No modifier groups assigned yet</div>
+                <div style={{ padding:'10px 12px', background:'var(--bg3)', borderRadius:8, fontSize:15, color:'var(--t4)', marginBottom:10, textAlign:'center' }}>No modifier groups assigned yet</div>
               ) : (
                 <div style={{ marginBottom:10 }}>
                   {assignedMods.map((ag, i) => {
@@ -3732,12 +3737,12 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
                         onDrop={e=>{e.preventDefault();if(dragModIdx!==null&&dragModIdx!==i)reorderMods(dragModIdx,i);setDragModIdx(null);setOverModIdx(null);}}
                         onDragEnd={()=>{setDragModIdx(null);setOverModIdx(null);}}
                         style={{ display:'grid', gridTemplateColumns:'18px 1fr auto', gap:6, alignItems:'center', padding:'8px 10px', marginBottom:5, borderRadius:9, border:`1.5px solid ${overModIdx===i?'var(--acc)':'var(--bdr)'}`, background:overModIdx===i?'var(--acc-d)':'var(--bg3)', opacity:dragModIdx===i?.4:1, cursor:'default' }}>
-                        <span style={{ fontSize:10, color:'var(--t4)', cursor:'grab' }}>⠿</span>
+                        <span style={{ fontSize:15, color:'var(--t4)', cursor:'grab' }}>⠿</span>
                         <div>
-                          <div style={{ fontSize:12, fontWeight:700, color:'var(--t1)' }}>{def.name}</div>
-                          <div style={{ fontSize:9, color:'var(--t4)' }}>{(def.options||[]).length} options · {isReq?'required':'optional'} · {modeLabel}</div>
+                          <div style={{ fontSize:15, fontWeight:700, color:'var(--t1)' }}>{def.name}</div>
+                          <div style={{ fontSize:15, color:'var(--t4)' }}>{(def.options||[]).length} options · {isReq?'required':'optional'} · {modeLabel}</div>
                         </div>
-                        <button onClick={()=>removeMod(ag.groupId)} style={{ width:24,height:24,borderRadius:6,border:'1px solid var(--red-b)',background:'var(--red-d)',color:'var(--red)',cursor:'pointer',fontSize:13,display:'flex',alignItems:'center',justifyContent:'center' }}>×</button>
+                        <button onClick={()=>removeMod(ag.groupId)} style={{ minWidth:32,minHeight:32,borderRadius:6,border:'1px solid var(--red-b)',background:'var(--red-d)',color:'var(--red)',cursor:'pointer',fontSize:16,display:'flex',alignItems:'center',justifyContent:'center' }}>×</button>
                       </div>
                     );
                   })}
@@ -3746,8 +3751,8 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
 
               {/* Search to add */}
               <div style={{ position:'relative' }}>
-                <span style={{ position:'absolute', left:9, top:'50%', transform:'translateY(-50%)', fontSize:12, color:'var(--t4)', display:'flex' }}><Icon name="search" size={14} /></span>
-                <input style={{ ...inp, paddingLeft:28, fontSize:12 }} value={modSearch} onChange={e=>setModSearch(e.target.value)} placeholder="Search modifier groups to add…"/>
+                <span style={{ position:'absolute', left:9, top:'50%', transform:'translateY(-50%)', fontSize:15, color:'var(--t4)', display:'flex' }}><Icon name="search" size={14} /></span>
+                <input style={{ ...inp, paddingLeft:28, fontSize:15 }} value={modSearch} onChange={e=>setModSearch(e.target.value)} placeholder="Search modifier groups to add…"/>
               </div>
               {/* v5.12.86: always list the groups that can be added. Before, the list only appeared on its own with 6 or fewer unassigned groups, so venues with 7 or more saw an empty panel until they typed. */}
               {filteredMods.length > 0 && (
@@ -3756,17 +3761,17 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
                     <div key={g.id} style={{ display:'flex', alignItems:'center', gap:8, padding:'8px 10px', borderBottom:'1px solid var(--bdr)', cursor:'pointer' }} onClick={()=>addMod(g.id)}
                       onMouseEnter={e=>e.currentTarget.style.background='var(--bg3)'} onMouseLeave={e=>e.currentTarget.style.background='transparent'}>
                       <div style={{ flex:1 }}>
-                        <div style={{ fontSize:12, fontWeight:600, color:'var(--t1)' }}>{g.name}</div>
-                        <div style={{ fontSize:9, color:'var(--t4)' }}>{(g.options||[]).map(o=>o.name||o.label).slice(0,4).join(' · ')}{(g.options||[]).length>4?'…':''}</div>
+                        <div style={{ fontSize:15, fontWeight:600, color:'var(--t1)' }}>{g.name}</div>
+                        <div style={{ fontSize:15, color:'var(--t4)' }}>{(g.options||[]).map(o=>o.name||o.label).slice(0,4).join(' · ')}{(g.options||[]).length>4?'…':''}</div>
                       </div>
-                      <button style={{ padding:'3px 9px', borderRadius:7, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:10, fontWeight:700 }}>+ Add</button>
+                      <button style={{ padding:'3px 9px', borderRadius:7, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:15, fontWeight:700 }}>+ Add</button>
                     </div>
                   ))}
-                  {filteredMods.length > 8 && <div style={{ padding:'6px 10px', fontSize:10, color:'var(--t4)', textAlign:'center' }}>{filteredMods.length-8} more — type to filter</div>}
+                  {filteredMods.length > 8 && <div style={{ padding:'6px 10px', fontSize:15, color:'var(--t4)', textAlign:'center' }}>{filteredMods.length-8} more, type to filter</div>}
                 </div>
               )}
               {modSearch && filteredMods.length === 0 && (
-                <div style={{ marginTop:4, padding:'8px 10px', fontSize:11, color:'var(--t4)', textAlign:'center', background:'var(--bg3)', borderRadius:8 }}>No matching groups — create one in the Modifier groups tab</div>
+                <div style={{ marginTop:4, padding:'8px 10px', fontSize:15, color:'var(--t4)', textAlign:'center', background:'var(--bg3)', borderRadius:8 }}>No matching groups, create one in the Modifier groups tab</div>
               )}
             </div>
             </MsmLocked>
@@ -3775,7 +3780,7 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
             <div>
               <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:10 }}>
                 <span style={{ ...lbl, margin:0 }}>Instruction groups</span>
-                <span style={{ fontSize:9, color:'var(--t4)', fontWeight:400 }}>no price change (cooking pref, notes)</span>
+                <span style={{ fontSize:15, color:'var(--t4)', fontWeight:400 }}>no price change (cooking pref, notes)</span>
               </div>
 
               {assignedInst.length > 0 && (
@@ -3786,10 +3791,10 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
                     return (
                       <div key={gid} style={{ display:'flex', alignItems:'center', gap:8, padding:'7px 10px', marginBottom:4, borderRadius:8, border:'1.5px solid var(--grn-b)', background:'var(--grn-d)' }}>
                         <div style={{ flex:1 }}>
-                          <div style={{ fontSize:12, fontWeight:700, color:'var(--grn)' }}>{def.name}</div>
-                          <div style={{ fontSize:9, color:'var(--grn)', opacity:.7 }}>{(def.options||[]).slice(0,4).join(' · ')}</div>
+                          <div style={{ fontSize:15, fontWeight:700, color:'var(--grn)' }}>{def.name}</div>
+                          <div style={{ fontSize:15, color:'var(--grn)', opacity:.7 }}>{(def.options||[]).slice(0,4).join(' · ')}</div>
                         </div>
-                        <button onClick={()=>removeInst(gid)} style={{ width:22,height:22,borderRadius:5,border:'1px solid var(--grn-b)',background:'transparent',color:'var(--grn)',cursor:'pointer',fontSize:13,display:'flex',alignItems:'center',justifyContent:'center' }}>×</button>
+                        <button onClick={()=>removeInst(gid)} style={{ minWidth:30,minHeight:30,borderRadius:5,border:'1px solid var(--grn-b)',background:'transparent',color:'var(--grn)',cursor:'pointer',fontSize:16,display:'flex',alignItems:'center',justifyContent:'center' }}>×</button>
                       </div>
                     );
                   })}
@@ -3797,8 +3802,8 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
               )}
 
               <div style={{ position:'relative' }}>
-                <span style={{ position:'absolute', left:9, top:'50%', transform:'translateY(-50%)', fontSize:12, color:'var(--t4)', display:'flex' }}><Icon name="search" size={14} /></span>
-                <input style={{ ...inp, paddingLeft:28, fontSize:12 }} value={instSearch} onChange={e=>setInstSearch(e.target.value)} placeholder="Search instruction groups to add…"/>
+                <span style={{ position:'absolute', left:9, top:'50%', transform:'translateY(-50%)', fontSize:15, color:'var(--t4)', display:'flex' }}><Icon name="search" size={14} /></span>
+                <input style={{ ...inp, paddingLeft:28, fontSize:15 }} value={instSearch} onChange={e=>setInstSearch(e.target.value)} placeholder="Search instruction groups to add…"/>
               </div>
               {filteredInst.length > 0 && (
                 <div style={{ marginTop:4, border:'1px solid var(--bdr)', borderRadius:8, overflow:'hidden', background:'var(--bg2)' }}>
@@ -3806,10 +3811,10 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
                     <div key={g.id} style={{ display:'flex', alignItems:'center', gap:8, padding:'7px 10px', borderBottom:'1px solid var(--bdr)', cursor:'pointer' }} onClick={()=>addInst(g.id)}
                       onMouseEnter={e=>e.currentTarget.style.background='var(--bg3)'} onMouseLeave={e=>e.currentTarget.style.background='transparent'}>
                       <div style={{ flex:1 }}>
-                        <div style={{ fontSize:12, fontWeight:600, color:'var(--t1)' }}>{g.name}</div>
-                        <div style={{ fontSize:9, color:'var(--t4)' }}>{(g.options||[]).slice(0,4).join(' · ')}</div>
+                        <div style={{ fontSize:15, fontWeight:600, color:'var(--t1)' }}>{g.name}</div>
+                        <div style={{ fontSize:15, color:'var(--t4)' }}>{(g.options||[]).slice(0,4).join(' · ')}</div>
                       </div>
-                      <button style={{ padding:'3px 9px', borderRadius:7, cursor:'pointer', fontFamily:'inherit', background:'var(--grn)', border:'none', color:'#fff', fontSize:10, fontWeight:700 }}>+ Add</button>
+                      <button style={{ padding:'3px 9px', borderRadius:7, cursor:'pointer', fontFamily:'inherit', background:'var(--grn)', border:'none', color:'#fff', fontSize:15, fontWeight:700 }}>+ Add</button>
                     </div>
                   ))}
                 </div>
@@ -3824,14 +3829,14 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
         {/* ════ PRICING ════════════════════════════════════════════════════ */}
         {sec==='pricing' && (
           <div style={{ display:'flex', flexDirection:'column', gap:12 }}>
-            {isParent && <div style={{ padding:'8px 10px', background:'var(--bg3)', borderRadius:8, fontSize:11, color:'var(--t3)' }}>This item has variants — set prices on each variant in the Variants tab.</div>}
+            {isParent && <div style={{ padding:'8px 10px', background:'var(--bg3)', borderRadius:8, fontSize:15, color:'var(--t3)' }}>This item has variants, set prices on each variant in the Variants tab.</div>}
             {/* The base price is edited on the Details tab, beside the name (23 Sep 2026).
                 It is shown here as the reference every row below falls back to, so the
                 placeholders make sense, but there is one place to change it. */}
             {!isParent && (
               <div style={{ display:'flex', alignItems:'baseline', justifyContent:'space-between', padding:'8px 10px', background:'var(--bg3)', borderRadius:8 }}>
-                <span style={{ fontSize:11, color:'var(--t3) ' }}>Base price <span style={{ fontSize:9, color:'var(--t4)' }}>· every price below falls back to it</span></span>
-                <span style={{ fontSize:14, fontWeight:800, color:'var(--acc)' }}>{money(p.base||0)} <button onClick={()=>setSec('details')} style={{ marginLeft:8, background:'none', border:'none', color:'var(--t3)', cursor:'pointer', fontSize:10, fontFamily:'inherit', textDecoration:'underline' }}>edit on Details</button></span>
+                <span style={{ fontSize:15, color:'var(--t3) ' }}>Base price <span style={{ fontSize:15, color:'var(--t4)' }}>· every price below falls back to it</span></span>
+                <span style={{ fontSize:19, fontWeight:800, color:'var(--acc)' }}>{money(p.base||0)} <button onClick={()=>setSec('details')} style={{ marginLeft:8, background:'none', border:'none', color:'var(--t3)', cursor:'pointer', fontSize:15, fontFamily:'inherit', textDecoration:'underline' }}>edit on Details</button></span>
               </div>
             )}
             {/* Multi site menu (17 Oct 2026 verification): head office owns the order type prices
@@ -3849,12 +3854,12 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
               <div>
                 <div style={{ display:'flex', alignItems:'baseline', gap:6, marginBottom:5 }}>
                   <span style={lbl}>{label}</span>
-                  {hint && <span style={{ fontSize:9, color:'var(--t4)', fontWeight:400 }}>{hint}</span>}
+                  {hint && <span style={{ fontSize:15, color:'var(--t4)', fontWeight:400 }}>{hint}</span>}
                 </div>
                 <div style={{ position:'relative' }}>
-                  <span style={{ position:'absolute', left:10, top:'50%', transform:'translateY(-50%)', fontSize:13, color:'var(--t4)', fontWeight:700 }}>{currencySymbol()}</span>
-                  <input type="number" step="0.01" min="0" {...selectOnFocus} style={{ ...inp, paddingLeft:26, fontSize:13, fontWeight:400, color:'var(--t1)' }} value={p[k]!==null&&p[k]!==undefined?p[k]:''} placeholder={(k==='driveThru'&&p.takeaway!==null&&p.takeaway!==undefined)?`${p.takeaway} (takeaway)`:`${p.base||0} (base)`} onChange={e=>fp(k,e.target.value)}/>
-                  {p[k]!==null&&p[k]!==undefined&&<button onClick={()=>fp(k,'')} style={{ position:'absolute', right:8, top:'50%', transform:'translateY(-50%)', background:'none', border:'none', color:'var(--t4)', cursor:'pointer', fontSize:14 }}>×</button>}
+                  <span style={{ position:'absolute', left:10, top:'50%', transform:'translateY(-50%)', fontSize:17, color:'var(--t4)', fontWeight:700 }}>{currencySymbol()}</span>
+                  <input type="number" step="0.01" min="0" {...selectOnFocus} style={{ ...inp, paddingLeft:26, fontSize:16, fontWeight:400, color:'var(--t1)' }} value={p[k]!==null&&p[k]!==undefined?p[k]:''} placeholder={(k==='driveThru'&&p.takeaway!==null&&p.takeaway!==undefined)?`${p.takeaway} (takeaway)`:`${p.base||0} (base)`} onChange={e=>fp(k,e.target.value)}/>
+                  {p[k]!==null&&p[k]!==undefined&&<button onClick={()=>fp(k,'')} style={{ position:'absolute', right:8, top:'50%', transform:'translateY(-50%)', background:'none', border:'none', color:'var(--t4)', cursor:'pointer', fontSize:17 }}>×</button>}
                 </div>
               </div>
               </MsmLocked>
@@ -3872,7 +3877,7 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
         {sec==='allergens' && (
           <MsmLocked on={lockOn('allergens') || lockOn('tags')} label="Allergens and dietary">
           <div>
-            <span style={lbl}>Dietary — shows as a badge on the print menu &amp; menu board</span>
+            <span style={lbl}>Dietary, shows as a badge on the print menu &amp; menu board</span>
             <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:5, marginBottom:16 }}>
               {DIET_TAGS.map(d=>{
                 const on=(item.tags||[]).includes(d.id);
@@ -3881,7 +3886,7 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
                     <div style={{ width:16,height:16,borderRadius:3,border:`2px solid ${on?'var(--grn,#2f8f4e)':'var(--bdr2)'}`,background:on?'var(--grn,#2f8f4e)':'transparent',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>
                       {on&&<div style={{ width:6,height:6,borderRadius:1,background:'#fff' }}/>}
                     </div>
-                    <span style={{ fontSize:11, fontWeight:on?700:400, color:on?'var(--grn,#2f8f4e)':'var(--t1)', display:'inline-flex', alignItems:'center', gap:4 }}><Icon name={d.icon} size={13} />{d.label} <b style={{ opacity:.7 }}>{d.badge}</b></span>
+                    <span style={{ fontSize:15, fontWeight:on?700:400, color:on?'var(--grn,#2f8f4e)':'var(--t1)', display:'inline-flex', alignItems:'center', gap:4 }}><Icon name={d.icon} size={13} />{d.label} <b style={{ opacity:.7 }}>{d.badge}</b></span>
                   </button>
                 );
               })}
@@ -3897,7 +3902,7 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
                     <div style={{ width:16,height:16,borderRadius:3,border:`2px solid ${on?'var(--red)':'var(--bdr2)'}`,background:on?'var(--red)':'transparent',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>
                       {on&&<div style={{ width:6,height:6,borderRadius:1,background:'#fff' }}/>}
                     </div>
-                    <span style={{ fontSize:11, fontWeight:on?700:400, color:on?'var(--red)':'var(--t1)' }}>{a.icon} {a.label}</span>
+                    <span style={{ fontSize:15, fontWeight:on?700:400, color:on?'var(--red)':'var(--t1)' }}>{a.icon} {a.label}</span>
                   </button>
                 );
               })}
@@ -3912,7 +3917,7 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
                     <div style={{ width:16,height:16,borderRadius:3,border:`2px solid ${on?'var(--red)':'var(--bdr2)'}`,background:on?'var(--red)':'transparent',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>
                       {on&&<div style={{ width:6,height:6,borderRadius:1,background:'#fff' }}/>}
                     </div>
-                    <span style={{ fontSize:11, fontWeight:on?700:400, color:on?'var(--red)':'var(--t1)' }}>{a.icon} {a.label}</span>
+                    <span style={{ fontSize:15, fontWeight:on?700:400, color:on?'var(--red)':'var(--t1)' }}>{a.icon} {a.label}</span>
                   </button>
                 );
               })}
@@ -3934,8 +3939,8 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
 
       {/* ── Footer ──────────────────────────────────────────────────────── */}
       <div style={{ padding:'8px 16px', borderTop:'1px solid var(--bdr)', flexShrink:0, display:'flex', gap:8 }}>
-        <button onClick={onClone} style={{ flex:1, padding:'7px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'transparent', border:'1px solid var(--acc-b)', color:'var(--acc)', fontSize:11, fontWeight:600 }}>⧉ Clone item</button>
-        <button onClick={()=>{if(confirm('Archive this item?'))onArchive();}} style={{ flex:1, padding:'7px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'transparent', border:'1px solid var(--red-b)', color:'var(--red)', fontSize:11, fontWeight:600 }}>Archive item</button>
+        <button onClick={onClone} style={{ flex:1, padding:'7px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'transparent', border:'1px solid var(--acc-b)', color:'var(--acc)', fontSize:15, fontWeight:600 }}>⧉ Clone item</button>
+        <button onClick={()=>{if(confirm('Archive this item?'))onArchive();}} style={{ flex:1, padding:'7px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'transparent', border:'1px solid var(--red-b)', color:'var(--red)', fontSize:15, fontWeight:600 }}>Archive item</button>
       </div>
     </div>
   );
@@ -3983,8 +3988,8 @@ function PizzaBuilder({ item, onUpdate, markBOChange }) {
     u({ defaultToppings: tops.includes(id)?tops.filter(x=>x!==id):[...tops,id] });
   };
 
-  const sbl = { fontSize:11, fontWeight:700, color:'var(--t2)', display:'block', marginBottom:8, paddingBottom:5, borderBottom:'1px solid var(--bdr)' };
-  const badge = (txt, color) => <span style={{ fontSize:9, fontWeight:700, padding:'2px 7px', borderRadius:9, background:`${color}22`, color, border:`1px solid ${color}55`, marginLeft:6 }}>{txt}</span>;
+  const sbl = { fontSize:15, fontWeight:700, color:'var(--t2)', display:'block', marginBottom:8, paddingBottom:5, borderBottom:'1px solid var(--bdr)' };
+  const badge = (txt, color) => <span style={{ fontSize:15, fontWeight:700, padding:'2px 7px', borderRadius:9, background:`${color}22`, color, border:`1px solid ${color}55`, marginLeft:6 }}>{txt}</span>;
 
   return (
     <div style={{ display:'flex', flexDirection:'column', gap:22 }}>
@@ -3992,45 +3997,45 @@ function PizzaBuilder({ item, onUpdate, markBOChange }) {
       {/* ── SIZES ───────────────────────────────────────────────────── */}
       <div>
         <div style={{ display:'flex', alignItems:'center', marginBottom:8 }}>
-          <span style={{ fontSize:11, fontWeight:700, color:'var(--t2)' }}>Sizes & prices</span>
+          <span style={{ fontSize:15, fontWeight:700, color:'var(--t2)' }}>Sizes & prices</span>
           {badge(useCustomSizes?'Custom':'Global default','var(--acc)')}
-          {useCustomSizes && <button onClick={()=>u({pizzaSizes:null})} style={{ marginLeft:'auto', fontSize:9, color:'var(--t4)', background:'none', border:'none', cursor:'pointer', fontFamily:'inherit' }}>Reset to global</button>}
+          {useCustomSizes && <button onClick={()=>u({pizzaSizes:null})} style={{ marginLeft:'auto', fontSize:15, color:'var(--t4)', background:'none', border:'none', cursor:'pointer', fontFamily:'inherit' }}>Reset to global</button>}
         </div>
 
         {sizes.map((s,i) => (
           <div key={s.id} style={{ display:'grid', gridTemplateColumns:'1fr 90px 32px', gap:6, marginBottom:6, alignItems:'center' }}>
-            <input value={s.name} onChange={e=>updateSize(s.id,{name:e.target.value})} style={{ ...inp, fontSize:12, fontWeight:600 }} placeholder={`Size ${i+1}`}/>
+            <input value={s.name} onChange={e=>updateSize(s.id,{name:e.target.value})} style={{ ...inp, fontSize:15, fontWeight:600 }} placeholder={`Size ${i+1}`}/>
             <div style={{ position:'relative' }}>
-              <span style={{ position:'absolute', left:8, top:'50%', transform:'translateY(-50%)', fontSize:11, color:'var(--t4)', fontWeight:700 }}>{currencySymbol()}</span>
-              <input type="number" step="0.01" min="0" {...selectOnFocus} value={s.basePrice||''} onChange={e=>updateSize(s.id,{basePrice:parseFloat(e.target.value)||0})} style={{ ...inp, paddingLeft:20, fontSize:13, fontWeight:700, color:'var(--acc)' }} placeholder="0.00"/>
+              <span style={{ position:'absolute', left:8, top:'50%', transform:'translateY(-50%)', fontSize:15, color:'var(--t4)', fontWeight:700 }}>{currencySymbol()}</span>
+              <input type="number" step="0.01" min="0" {...selectOnFocus} value={s.basePrice||''} onChange={e=>updateSize(s.id,{basePrice:parseFloat(e.target.value)||0})} style={{ ...inp, paddingLeft:20, fontSize:17, fontWeight:700, color:'var(--acc)' }} placeholder="0.00"/>
             </div>
             <button onClick={()=>removeSize(s.id)} style={{ width:32, height:34, borderRadius:7, border:'1px solid var(--red-b)', background:'var(--red-d)', color:'var(--red)', cursor:'pointer', fontSize:15, display:'flex', alignItems:'center', justifyContent:'center' }}>×</button>
           </div>
         ))}
 
         <div style={{ display:'grid', gridTemplateColumns:'1fr 90px auto', gap:6, marginTop:4 }}>
-          <input value={newSizeName} onChange={e=>setNewSizeName(e.target.value)} onKeyDown={e=>e.key==='Enter'&&addSize()} style={{ ...inp, fontSize:12 }} placeholder={'Size name e.g. Medium 11"'}/>
+          <input value={newSizeName} onChange={e=>setNewSizeName(e.target.value)} onKeyDown={e=>e.key==='Enter'&&addSize()} style={{ ...inp, fontSize:15 }} placeholder={'Size name e.g. Medium 11"'}/>
           <div style={{ position:'relative' }}>
-            <span style={{ position:'absolute', left:8, top:'50%', transform:'translateY(-50%)', fontSize:11, color:'var(--t4)', fontWeight:700 }}>{currencySymbol()}</span>
-            <input type="number" step="0.01" min="0" {...selectOnFocus} value={newSizePrice} onChange={e=>setNewSizePrice(e.target.value)} onKeyDown={e=>e.key==='Enter'&&addSize()} style={{ ...inp, paddingLeft:20, fontSize:12 }} placeholder="0.00"/>
+            <span style={{ position:'absolute', left:8, top:'50%', transform:'translateY(-50%)', fontSize:15, color:'var(--t4)', fontWeight:700 }}>{currencySymbol()}</span>
+            <input type="number" step="0.01" min="0" {...selectOnFocus} value={newSizePrice} onChange={e=>setNewSizePrice(e.target.value)} onKeyDown={e=>e.key==='Enter'&&addSize()} style={{ ...inp, paddingLeft:20, fontSize:15 }} placeholder="0.00"/>
           </div>
-          <button onClick={addSize} disabled={!newSizeName.trim()} style={{ padding:'7px 12px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:12, fontWeight:700, opacity:newSizeName.trim()?1:.4 }}>+ Add</button>
+          <button onClick={addSize} disabled={!newSizeName.trim()} style={{ padding:'7px 12px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:15, fontWeight:700, opacity:newSizeName.trim()?1:.4 }}>+ Add</button>
         </div>
       </div>
 
       {/* ── BASES ───────────────────────────────────────────────────── */}
       <div>
         <div style={{ display:'flex', alignItems:'center', marginBottom:8 }}>
-          <span style={{ fontSize:11, fontWeight:700, color:'var(--t2)' }}>Available bases</span>
+          <span style={{ fontSize:15, fontWeight:700, color:'var(--t2)' }}>Available bases</span>
           {badge(useCustomBases?'Custom':'All available','var(--grn)')}
         </div>
         <div style={{ display:'flex', flexWrap:'wrap', gap:6 }}>
           {PIZZA_BASES.map(b => {
             const avail = useCustomBases ? bases.includes(b.id) : true;
             return (
-              <button key={b.id} onClick={()=>toggleBase(b.id)} style={{ padding:'6px 12px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', fontSize:12, fontWeight:avail?700:400, border:`1.5px solid ${avail?'var(--acc)':'var(--bdr)'}`, background:avail?'var(--acc-d)':'var(--bg3)', color:avail?'var(--acc)':'var(--t3)' }}>
+              <button key={b.id} onClick={()=>toggleBase(b.id)} style={{ padding:'6px 12px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', fontSize:15, fontWeight:avail?700:400, border:`1.5px solid ${avail?'var(--acc)':'var(--bdr)'}`, background:avail?'var(--acc-d)':'var(--bg3)', color:avail?'var(--acc)':'var(--t3)' }}>
                 {avail?'✓ ':''}{b.name}
-                {b.allergens.length>0&&<span style={{ fontSize:9, color:'var(--t4)', marginLeft:4, display:'inline-flex', verticalAlign:'middle' }}><Icon name="warn" size={10} /></span>}
+                {b.allergens.length>0&&<span style={{ fontSize:15, color:'var(--t4)', marginLeft:4, display:'inline-flex', verticalAlign:'middle' }}><Icon name="warn" size={10} /></span>}
               </button>
             );
           })}
@@ -4040,16 +4045,16 @@ function PizzaBuilder({ item, onUpdate, markBOChange }) {
       {/* ── CRUSTS ──────────────────────────────────────────────────── */}
       <div>
         <div style={{ display:'flex', alignItems:'center', marginBottom:8 }}>
-          <span style={{ fontSize:11, fontWeight:700, color:'var(--t2)' }}>Available crusts</span>
+          <span style={{ fontSize:15, fontWeight:700, color:'var(--t2)' }}>Available crusts</span>
           {badge(useCustomCrusts?'Custom':'All available','var(--grn)')}
         </div>
         <div style={{ display:'flex', flexWrap:'wrap', gap:6 }}>
           {PIZZA_CRUSTS.map(c => {
             const avail = useCustomCrusts ? crusts.includes(c.id) : true;
             return (
-              <button key={c.id} onClick={()=>toggleCrust(c.id)} style={{ display:'flex', alignItems:'center', gap:5, padding:'6px 12px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', fontSize:12, fontWeight:avail?700:400, border:`1.5px solid ${avail?'var(--acc)':'var(--bdr)'}`, background:avail?'var(--acc-d)':'var(--bg3)', color:avail?'var(--acc)':'var(--t3)' }}>
+              <button key={c.id} onClick={()=>toggleCrust(c.id)} style={{ display:'flex', alignItems:'center', gap:5, padding:'6px 12px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', fontSize:15, fontWeight:avail?700:400, border:`1.5px solid ${avail?'var(--acc)':'var(--bdr)'}`, background:avail?'var(--acc-d)':'var(--bg3)', color:avail?'var(--acc)':'var(--t3)' }}>
                 {avail?'✓ ':''}{c.name}
-                {(c.extra||0)>0&&<span style={{ fontSize:10, color:'var(--t4)', fontFamily:'var(--font-mono)' }}>+{money(c.extra)}</span>}
+                {(c.extra||0)>0&&<span style={{ fontSize:15, color:'var(--t4)', fontFamily:'var(--font-mono)' }}>+{money(c.extra)}</span>}
               </button>
             );
           })}
@@ -4059,8 +4064,8 @@ function PizzaBuilder({ item, onUpdate, markBOChange }) {
       {/* ── DEFAULT TOPPINGS ────────────────────────────────────────── */}
       <div>
         <div style={{ marginBottom:8 }}>
-          <span style={{ fontSize:11, fontWeight:700, color:'var(--t2)' }}>Default toppings</span>
-          <div style={{ fontSize:10, color:'var(--t4)', marginTop:3 }}>Pre-selected when customer opens this pizza. They can still add/remove any topping.</div>
+          <span style={{ fontSize:15, fontWeight:700, color:'var(--t2)' }}>Default toppings</span>
+          <div style={{ fontSize:15, color:'var(--t4)', marginTop:3 }}>Pre-selected when customer opens this pizza. They can still add/remove any topping.</div>
         </div>
         <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:5 }}>
           {PIZZA_TOPPINGS.map(t => {
@@ -4068,8 +4073,8 @@ function PizzaBuilder({ item, onUpdate, markBOChange }) {
             return (
               <button key={t.id} onClick={()=>toggleTop(t.id)} style={{ display:'flex', alignItems:'center', gap:7, padding:'7px 10px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', textAlign:'left', border:`1.5px solid ${on?t.color||'var(--acc)':'var(--bdr)'}`, background:on?(t.color||'var(--acc)')+'18':'var(--bg3)', transition:'all .1s' }}>
                 <div style={{ width:12,height:12,borderRadius:'50%',background:t.color||'var(--acc)',flexShrink:0,boxShadow:on?`0 0 6px ${t.color}88`:'none' }}/>
-                <span style={{ fontSize:11, fontWeight:on?700:400, color:on?t.color||'var(--acc)':'var(--t1)', flex:1 }}>{t.name}</span>
-                {t.price>0&&<span style={{ fontSize:10, color:'var(--t4)', fontFamily:'var(--font-mono)' }}>+{money(t.price)}</span>}
+                <span style={{ fontSize:15, fontWeight:on?700:400, color:on?t.color||'var(--acc)':'var(--t1)', flex:1 }}>{t.name}</span>
+                {t.price>0&&<span style={{ fontSize:15, color:'var(--t4)', fontFamily:'var(--font-mono)' }}>+{money(t.price)}</span>}
               </button>
             );
           })}
@@ -4078,8 +4083,8 @@ function PizzaBuilder({ item, onUpdate, markBOChange }) {
 
       {/* ── POS PREVIEW ─────────────────────────────────────────────── */}
       <div style={{ padding:'12px', background:'var(--bg2)', borderRadius:10, border:'1px solid var(--bdr)' }}>
-        <div style={{ fontSize:9, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.07em', marginBottom:8 }}>Order flow preview</div>
-        <div style={{ fontSize:11, color:'var(--t3)', lineHeight:2, marginBottom:4 }}>
+        <div style={{ fontSize:15, fontWeight:800, color:'var(--t4)', marginBottom:8 }}>Order flow preview</div>
+        <div style={{ fontSize:15, color:'var(--t3)', lineHeight:2, marginBottom:4 }}>
           1. Choose size: <strong style={{ color:'var(--t1)' }}>{sizes.map(s=>s.name).join(' / ')}</strong><br/>
           2. Choose base: <strong style={{ color:'var(--t1)' }}>{(useCustomBases?PIZZA_BASES.filter(b=>bases.includes(b.id)):PIZZA_BASES).map(b=>b.name).join(' / ')}</strong><br/>
           3. Choose crust: <strong style={{ color:'var(--t1)' }}>{(useCustomCrusts?PIZZA_CRUSTS.filter(c=>crusts.includes(c.id)):PIZZA_CRUSTS).map(c=>c.name).join(' / ')}</strong><br/>
@@ -4231,26 +4236,26 @@ function ModifiersTab() {
       {msmConfirmDialog}
 
       {/* ── Left: group list ─────────────────────────────────────── */}
-      <div style={{ width:270, borderRight:'1px solid var(--bdr)', display:'flex', flexDirection:'column', overflow:'hidden' }}>
+      <div style={{ width:310, borderRight:'1px solid var(--bdr)', display:'flex', flexDirection:'column', overflow:'hidden' }}>
         <div style={{ padding:'10px 12px', borderBottom:'1px solid var(--bdr)', flexShrink:0 }}>
-          <div style={{ fontSize:13, fontWeight:800, color:'var(--t1)', marginBottom:4 }}>Modifier groups</div>
-          <div style={{ fontSize:10, color:'var(--t3)', lineHeight:1.5, marginBottom:8 }}>Paid options. Create here, assign to items via the item editor → Modifiers tab. Drag to reorder.</div>
+          <div style={{ fontSize:17, fontWeight:800, color:'var(--t1)', marginBottom:4 }}>Modifier groups</div>
+          <div style={{ fontSize:15, color:'var(--t3)', lineHeight:1.5, marginBottom:8 }}>Paid options. Create here, assign to items via the item editor → Modifiers tab. Drag to reorder.</div>
           <div style={{ display:'flex', gap:6 }}>
-            <input style={{ ...inp, flex:1, fontSize:12, padding:'6px 10px' }} value={newName} onChange={e=>setNewName(e.target.value)} onKeyDown={e=>e.key==='Enter'&&addGroup()} placeholder="Group name e.g. Sides"/>
-            <button onClick={addGroup} disabled={!newName.trim()} style={{ padding:'6px 14px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:13, fontWeight:700, opacity:newName.trim()?1:.4 }}>+</button>
+            <input style={{ ...inp, flex:1, fontSize:15, padding:'6px 10px' }} value={newName} onChange={e=>setNewName(e.target.value)} onKeyDown={e=>e.key==='Enter'&&addGroup()} placeholder="Group name e.g. Sides"/>
+            <button onClick={addGroup} disabled={!newName.trim()} style={{ padding:'6px 14px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:17, fontWeight:700, opacity:newName.trim()?1:.4 }}>+</button>
           </div>
           {/* Search, by group name OR by an option inside it: somebody looking for
               oat milk is looking for the Milk group. */}
           <div style={{ position:'relative', marginTop:6 }}>
-            <span style={{ position:'absolute', left:8, top:'50%', transform:'translateY(-50%)', fontSize:11, color:'var(--t4)', display:'flex' }}><Icon name="search" size={13} /></span>
-            <input style={{ ...inp, paddingLeft:26, fontSize:12, padding:'6px 10px 6px 26px' }} value={groupSearch}
+            <span style={{ position:'absolute', left:8, top:'50%', transform:'translateY(-50%)', fontSize:15, color:'var(--t4)', display:'flex' }}><Icon name="search" size={13} /></span>
+            <input style={{ ...inp, paddingLeft:26, fontSize:15, padding:'6px 10px 6px 26px' }} value={groupSearch}
               onChange={e=>setGroupSearch(e.target.value)} placeholder="Search groups or options…" autoComplete="off"/>
             {searching && (
-              <button onClick={()=>setGroupSearch('')} style={{ position:'absolute', right:6, top:'50%', transform:'translateY(-50%)', background:'none', border:'none', color:'var(--t4)', cursor:'pointer', fontSize:13 }}>×</button>
+              <button onClick={()=>setGroupSearch('')} style={{ position:'absolute', right:6, top:'50%', transform:'translateY(-50%)', background:'none', border:'none', color:'var(--t4)', cursor:'pointer', fontSize:16 }}>×</button>
             )}
           </div>
           {searching && (
-            <div style={{ fontSize:9, color:'var(--t4)', marginTop:5 }}>
+            <div style={{ fontSize:15, color:'var(--t4)', marginTop:5 }}>
               {shownGroups.length} of {(groups||[]).length}. Clear the search to drag and reorder.
             </div>
           )}
@@ -4263,25 +4268,25 @@ function ModifiersTab() {
             return (
             <div key={g.id} draggable={!searching}
               onDragStart={e=>{ if(searching) return; setDragGIdx(gi);beginDrag(e,gi);}} onDragOver={e=>{ if(!searching) dragOver(e,gi,overGIdx,setOverGIdx); }}
-              onDrop={e=>{e.preventDefault();if(dragGIdx!==null&&dragGIdx!==gi){reorderModifierGroupDefs(dragGIdx,gi);markBOChange();/* v5.5.834: was the only modifier-group mutation missing this — add/edit/delete all mark, so a reorder alone never lit the "Push to POS" badge */}setDragGIdx(null);setOverGIdx(null);}}
+              onDrop={e=>{e.preventDefault();if(dragGIdx!==null&&dragGIdx!==gi){reorderModifierGroupDefs(dragGIdx,gi);markBOChange();/* v5.5.834: was the only modifier-group mutation missing this, add/edit/delete all mark, so a reorder alone never lit the "Push to POS" badge */}setDragGIdx(null);setOverGIdx(null);}}
               onDragEnd={()=>{setDragGIdx(null);setOverGIdx(null);}}
               onClick={()=>setSelId(g.id===selId?null:g.id)}
               style={{ display:'flex', alignItems:'center', gap:7, padding:'8px 10px', marginBottom:3, borderRadius:9, cursor:'pointer',
                 border:`1.5px solid ${selId===g.id?'var(--acc)':overGIdx===gi?'var(--acc-b)':'var(--bdr)'}`,
                 background:selId===g.id?'var(--acc-d)':overGIdx===gi?'var(--bg3)':'transparent',
                 opacity:dragGIdx===gi?.4:1 }}>
-              <span style={{ fontSize:10, color:'var(--t4)', cursor:'grab', flexShrink:0 }}>⠿</span>
+              <span style={{ fontSize:15, color:'var(--t4)', cursor:'grab', flexShrink:0 }}>⠿</span>
               <div style={{ flex:1, minWidth:0 }}>
-                <div style={{ fontSize:12, fontWeight:700, color:selId===g.id?'var(--acc)':'var(--t1)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{g.name}</div>
-                <div style={{ fontSize:9, color:'var(--t4)', marginTop:1 }}>{(g.options||[]).length} opts · {g.min>0?'required':'optional'}{groupLock(msmLockSt, g.id) ? <>{' · '}<Icon name="lock" size={9} style={{ display:'inline-block', verticalAlign:'-1px', marginRight:2 }} />head office</> : ''}</div>
+                <div style={{ fontSize:15, fontWeight:700, color:selId===g.id?'var(--acc)':'var(--t1)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{g.name}</div>
+                <div style={{ fontSize:15, color:'var(--t4)', marginTop:1 }}>{(g.options||[]).length} opts · {g.min>0?'required':'optional'}{groupLock(msmLockSt, g.id) ? <>{' · '}<Icon name="lock" size={9} style={{ display:'inline-block', verticalAlign:'-1px', marginRight:2 }} />head office</> : ''}</div>
               </div>
               {groupLock(msmLockSt, g.id)
-                ? <span title="Managed by head office in the Multi site menu, so it cannot be deleted here" style={{ width:20, textAlign:'center', fontSize:11, flexShrink:0 }}><Icon name="lock" size={12} style={{ display:'inline-block' }} /></span>
-                : <button onClick={e=>{e.stopPropagation();if(confirm(`Remove "${g.name}"?`)){removeModifierGroupDef(g.id);if(selId===g.id)setSelId(null);markBOChange();}}} style={{ width:20,height:20,borderRadius:5,border:'1px solid var(--red-b)',background:'var(--red-d)',color:'var(--red)',cursor:'pointer',fontSize:12,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>×</button>}
+                ? <span title="Managed by head office in the Multi site menu, so it cannot be deleted here" style={{ width:20, textAlign:'center', fontSize:15, flexShrink:0 }}><Icon name="lock" size={12} style={{ display:'inline-block' }} /></span>
+                : <button onClick={e=>{e.stopPropagation();if(confirm(`Remove "${g.name}"?`)){removeModifierGroupDef(g.id);if(selId===g.id)setSelId(null);markBOChange();}}} style={{ minWidth:28,minHeight:28,borderRadius:5,border:'1px solid var(--red-b)',background:'var(--red-d)',color:'var(--red)',cursor:'pointer',fontSize:15,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>×</button>}
             </div>
           );})}
-          {searching && shownGroups.length===0 && <div style={{ textAlign:'center', padding:'24px 8px', color:'var(--t4)', fontSize:11 }}>Nothing matches “{groupSearch}”</div>}
-          {(!groups||groups.length===0)&&<div style={{ textAlign:'center', padding:'32px 8px', color:'var(--t4)', fontSize:11 }}>No modifier groups yet</div>}
+          {searching && shownGroups.length===0 && <div style={{ textAlign:'center', padding:'24px 8px', color:'var(--t4)', fontSize:15 }}>Nothing matches “{groupSearch}”</div>}
+          {(!groups||groups.length===0)&&<div style={{ textAlign:'center', padding:'32px 8px', color:'var(--t4)', fontSize:15 }}>No modifier groups yet</div>}
         </div>
       </div>
 
@@ -4321,8 +4326,8 @@ function ModifiersTab() {
                     upd({ selectionType: mode.id, max: newMax, min: newMin });
                   }} style={{ padding:'8px 8px 7px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', textAlign:'left', border:`2px solid ${act?'var(--acc)':'var(--bdr)'}`, background:act?'var(--acc-d)':'var(--bg3)' }}>
                     <div style={{ fontSize:15, marginBottom:3 }}>{hasIcon(mode.icon) ? <Icon name={mode.icon} size={15} /> : mode.icon}</div>
-                    <div style={{ fontSize:11, fontWeight:700, color:act?'var(--acc)':'var(--t2)' }}>{mode.label}</div>
-                    <div style={{ fontSize:9, color:'var(--t4)', lineHeight:1.4 }}>{mode.hint}</div>
+                    <div style={{ fontSize:15, fontWeight:700, color:act?'var(--acc)':'var(--t2)' }}>{mode.label}</div>
+                    <div style={{ fontSize:15, color:'var(--t4)', lineHeight:1.4 }}>{mode.hint}</div>
                   </button>
                 );
               })}
@@ -4334,8 +4339,8 @@ function ModifiersTab() {
               <label data-testid="mm-group-once-each" style={{ display:'flex', alignItems:'flex-start', gap:8, marginBottom:10, padding:'7px 10px', borderRadius:8, background:'var(--bg3)', border:'1px solid var(--bdr)', cursor:'pointer' }}>
                 <input type="checkbox" checked={isOnceEach(sel)} onChange={e=>upd({ selectionType: e.target.checked ? ONCE_EACH : 'multiple' })} style={{ marginTop:2 }}/>
                 <span>
-                  <span style={{ display:'block', fontSize:11, fontWeight:700, color:'var(--t1)' }}>Each option only once</span>
-                  <span style={{ display:'block', fontSize:9.5, color:'var(--t4)', lineHeight:1.4 }}>Ticked: a customer can pick several options, but never the same one twice. Not ticked: tapping an option again adds another.</span>
+                  <span style={{ display:'block', fontSize:15, fontWeight:700, color:'var(--t1)' }}>Each option only once</span>
+                  <span style={{ display:'block', fontSize:15, color:'var(--t4)', lineHeight:1.4 }}>Ticked: a customer can pick several options, but never the same one twice. Not ticked: tapping an option again adds another.</span>
                 </span>
               </label>
             )}
@@ -4345,42 +4350,42 @@ function ModifiersTab() {
 
               {/* Optional / Required toggle — always shown */}
               <div style={{ display:'flex', gap:5 }}>
-                {[[false,'Optional — skip if desired'],[true,'Required — must pick']].map(([req,label])=>{
+                {[[false,'Optional, skip if desired'],[true,'Required, must pick']].map(([req,label])=>{
                   const act = req ? (sel.min||0)>0 : !(sel.min>0);
                   return <button key={label} onClick={()=>upd({ min: req ? (sel.selectionType==='single' ? 1 : (sel.min>1?sel.min:1)) : 0 })}
                     style={{ flex:1, padding:'6px 8px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', textAlign:'center',
                       border:`1.5px solid ${act?'var(--acc)':'var(--bdr)'}`, background:act?'var(--acc-d)':'var(--bg3)',
-                      fontSize:10, fontWeight:act?700:400, color:act?'var(--acc)':'var(--t3)' }}>{label}</button>;
+                      fontSize:15, fontWeight:act?700:400, color:act?'var(--acc)':'var(--t3)' }}>{label}</button>;
                 })}
               </div>
 
               {/* Min picks — only shown for multi/quantity when required */}
               {sel.selectionType !== 'single' && (sel.min||0) > 0 && (
                 <div style={{ display:'flex', alignItems:'center', gap:5, padding:'6px 10px', borderRadius:8, background:'var(--bg3)', border:'1px solid var(--bdr)' }}>
-                  <span style={{ fontSize:10, color:'var(--t4)', flexShrink:0 }}>Min picks:</span>
+                  <span style={{ fontSize:15, color:'var(--t4)', flexShrink:0 }}>Min picks:</span>
                   {[1,2,3,4,5].map(v => {
                     const act = (sel.min||1) === v;
                     const valid = v <= (sel.max>=99 ? 99 : (sel.max||3));
                     if (!valid) return null;
-                    return <button key={v} onClick={()=>upd({min:v})} style={{ width:28, height:28, borderRadius:7, cursor:'pointer', fontFamily:'inherit', fontSize:11, fontWeight:act?700:400, border:`1px solid ${act?'var(--acc)':'var(--bdr)'}`, background:act?'var(--acc-d)':'var(--bg3)', color:act?'var(--acc)':'var(--t3)', flexShrink:0 }}>{v}</button>;
+                    return <button key={v} onClick={()=>upd({min:v})} style={{ minWidth:36, minHeight:36, borderRadius:7, cursor:'pointer', fontFamily:'inherit', fontSize:15, fontWeight:act?700:400, border:`1px solid ${act?'var(--acc)':'var(--bdr)'}`, background:act?'var(--acc-d)':'var(--bg3)', color:act?'var(--acc)':'var(--t3)', flexShrink:0 }}>{v}</button>;
                   })}
                   <PickNumBox value={sel.min||1} min={1} max={sel.max>=99?50:sel.max||3}
-                    style={{ ...inp, width:48, padding:'3px 5px', fontSize:11 }}
+                    style={{ ...inp, width:48, padding:'3px 5px', fontSize:15 }}
                     onCommit={v=>upd({min:v})}/>
-                  <span style={{ fontSize:9, color:'var(--t4)', flexShrink:0 }}>of {sel.max>=99?'∞':sel.max||3}</span>
+                  <span style={{ fontSize:15, color:'var(--t4)', flexShrink:0 }}>of {sel.max>=99?'∞':sel.max||3}</span>
                 </div>
               )}
 
               {/* Max picks — only shown for multi/quantity */}
               {sel.selectionType !== 'single' && (
                 <div style={{ display:'flex', alignItems:'center', gap:5 }}>
-                  <span style={{ fontSize:10, color:'var(--t4)', flexShrink:0 }}>Max picks:</span>
+                  <span style={{ fontSize:15, color:'var(--t4)', flexShrink:0 }}>Max picks:</span>
                   {[['2',2],['3',3],['4',4],['5',5],['∞',99]].map(([l,v])=>{
                     const act = v===99 ? (sel.max||0)>=99 : (sel.max||3)===v;
-                    return <button key={l} onClick={()=>upd({max:v, min: (sel.min||0)>v&&v<99?v:sel.min||0})} style={{ width:28, height:28, borderRadius:7, cursor:'pointer', fontFamily:'inherit', fontSize:11, fontWeight:act?700:400, border:`1px solid ${act?'var(--acc)':'var(--bdr)'}`, background:act?'var(--acc-d)':'var(--bg3)', color:act?'var(--acc)':'var(--t3)', flexShrink:0 }}>{l}</button>;
+                    return <button key={l} onClick={()=>upd({max:v, min: (sel.min||0)>v&&v<99?v:sel.min||0})} style={{ minWidth:36, minHeight:36, borderRadius:7, cursor:'pointer', fontFamily:'inherit', fontSize:15, fontWeight:act?700:400, border:`1px solid ${act?'var(--acc)':'var(--bdr)'}`, background:act?'var(--acc-d)':'var(--bg3)', color:act?'var(--acc)':'var(--t3)', flexShrink:0 }}>{l}</button>;
                   })}
                   <PickNumBox value={(sel.max||3)>=99?null:(sel.max||3)} min={2} max={50}
-                    style={{ ...inp, width:48, padding:'3px 5px', fontSize:11 }}
+                    style={{ ...inp, width:48, padding:'3px 5px', fontSize:15 }}
                     onCommit={v=>upd({max:v, min:(sel.min||0)>v?v:sel.min||0})}/>
                 </div>
               )}
@@ -4391,8 +4396,8 @@ function ModifiersTab() {
           {/* Options */}
           <div style={{ flex:1, overflowY:'auto', padding:'14px 16px' }}>
             <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:10 }}>
-              <span style={{ fontSize:10, fontWeight:700, color:'var(--t3)', textTransform:'uppercase', letterSpacing:'.07em' }}>Options</span>
-              <span style={{ fontSize:9, color:'var(--t4)' }}>{glock ? <><Icon name="lock" size={9} style={{ display:'inline-block', verticalAlign:'-1px', marginRight:2 }} />set by head office</> : 'drag to reorder · nested = links to another group'}</span>
+              <span style={{ fontSize:15, fontWeight:700, color:'var(--t3)' }}>Options</span>
+              <span style={{ fontSize:15, color:'var(--t4)' }}>{glock ? <><Icon name="lock" size={9} style={{ display:'inline-block', verticalAlign:'-1px', marginRight:2 }} />set by head office</> : 'drag to reorder · nested = links to another group'}</span>
             </div>
             <fieldset disabled={!!glock} style={{ border:'none', padding:0, margin:0, minWidth:0, opacity: glock ? 0.62 : 1 }}>
 
@@ -4403,7 +4408,7 @@ function ModifiersTab() {
                 onDragEnd={()=>{setDragOIdx(null);setOverOIdx(null);}}
                 style={{ marginBottom:8, padding:'8px 10px', borderRadius:10, border:`1px solid ${overOIdx===oi?'var(--acc)':'var(--bdr)'}`, background:'var(--bg2)', opacity:dragOIdx===oi?.4:1 }}>
                 <div style={{ display:'grid', gridTemplateColumns:'14px 36px 1fr 90px auto', gap:6, alignItems:'center' }}>
-                  <span style={{ fontSize:10, color:'var(--t4)', cursor:'grab' }}>⠿</span>
+                  <span style={{ fontSize:15, color:'var(--t4)', cursor:'grab' }}>⠿</span>
                   {/* Option image — shows inherited image from matching sub-item (set on the item itself) */}
                   <div style={{ width:36, height:36, borderRadius:7, overflow:'hidden', border:'1px solid var(--bdr)', background:'var(--bg3)', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0, position:'relative' }}>
                     {(() => {
@@ -4417,15 +4422,15 @@ function ModifiersTab() {
                         : <span style={{ opacity:.3, display:'flex' }}><Icon name="image" size={12} /></span>;
                     })()}
                   </div>
-                  <input style={{ ...inp, fontSize:13, fontWeight:600 }} value={opt.name} onChange={e=>updOpt(opt.id,{name:e.target.value})} placeholder="Option name"/>
+                  <input style={{ ...inp, fontSize:17, fontWeight:600 }} value={opt.name} onChange={e=>updOpt(opt.id,{name:e.target.value})} placeholder="Option name"/>
                   <div style={{ position:'relative' }}>
-                    <span style={{ position:'absolute', left:8, top:'50%', transform:'translateY(-50%)', fontSize:11, color:'var(--t4)', fontWeight:700 }}>{currencySymbol()}</span>
+                    <span style={{ position:'absolute', left:8, top:'50%', transform:'translateY(-50%)', fontSize:15, color:'var(--t4)', fontWeight:700 }}>{currencySymbol()}</span>
                     {/* Database fence stage 1 (fix round 3, 19 Sep): min="0" is only a hint to
                         the spinner, so a typed minus sign saved a minus priced option in
                         silence. A minus price is a real setting (a venue may price "No cheese"
                         at -0.50 and the server honours it), but it takes money off every bill
                         that carries it, so it is confirmed once when the box is left. */}
-                    <input type="number" step="0.01" min="0" {...selectOnFocus} style={{ ...inp, paddingLeft:20, fontSize:12, color:'var(--acc)' }} value={opt.price||''} placeholder="0.00"
+                    <input type="number" step="0.01" min="0" {...selectOnFocus} style={{ ...inp, paddingLeft:20, fontSize:15, color:'var(--acc)' }} value={opt.price||''} placeholder="0.00"
                       onChange={e=>updOpt(opt.id,{price:parseFloat(e.target.value)||0})}
                       onBlur={e=>{
                         const v = parseFloat(e.target.value) || 0;
@@ -4434,31 +4439,31 @@ function ModifiersTab() {
                         if (!ok) updOpt(opt.id,{price:0});
                       }}/>
                   </div>
-                  <button onClick={()=>delOpt(opt.id)} style={{ width:28,height:34,borderRadius:7,border:'1px solid var(--red-b)',background:'var(--red-d)',color:'var(--red)',cursor:'pointer',fontSize:14,display:'flex',alignItems:'center',justifyContent:'center' }}>×</button>
+                  <button onClick={()=>delOpt(opt.id)} style={{ width:28,height:34,borderRadius:7,border:'1px solid var(--red-b)',background:'var(--red-d)',color:'var(--red)',cursor:'pointer',fontSize:17,display:'flex',alignItems:'center',justifyContent:'center' }}>×</button>
                 </div>
 
                 {/* Nested sub-group selector */}
                 <div style={{ marginTop:7, paddingTop:7, borderTop:'1px solid var(--bdr)', display:'flex', alignItems:'center', gap:7 }}>
-                  <span style={{ fontSize:9, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.05em', flexShrink:0 }}>↳ Nested group:</span>
+                  <span style={{ fontSize:15, fontWeight:700, color:'var(--t4)', flexShrink:0 }}>↳ Nested group:</span>
                   <select value={opt.subGroupId||''} onChange={e=>updOpt(opt.id,{subGroupId:e.target.value||undefined})}
-                    style={{ ...inp, fontSize:11, padding:'3px 7px', flex:1, color:opt.subGroupId?'var(--acc)':'var(--t4)' }}>
-                    <option value="">None — no sub-options</option>
+                    style={{ ...inp, fontSize:15, padding:'3px 7px', flex:1, color:opt.subGroupId?'var(--acc)':'var(--t4)' }}>
+                    <option value="">None, no sub-options</option>
                     {(groups||[]).filter(g=>g.id!==sel.id).map(g=><option key={g.id} value={g.id}>{g.name}</option>)}
                   </select>
-                  {opt.subGroupId && <span style={{ fontSize:9, color:'var(--acc)', fontWeight:700, flexShrink:0 }}>▼ shows when selected</span>}
+                  {opt.subGroupId && <span style={{ fontSize:15, color:'var(--acc)', fontWeight:700, flexShrink:0 }}>▼ shows when selected</span>}
                 </div>
               </div>
             ))}
 
             {/* Add option — must come from Items list */}
             <div style={{ marginTop:6, padding:'10px 12px', background:'var(--bg3)', borderRadius:10, border:'1.5px dashed var(--bdr2)' }}>
-              <div style={{ fontSize:10, fontWeight:700, color:'var(--t3)', marginBottom:6 }}>Add option from Items list</div>
-              <div style={{ fontSize:10, color:'var(--t4)', marginBottom:8, lineHeight:1.5 }}>
+              <div style={{ fontSize:15, fontWeight:700, color:'var(--t3)', marginBottom:6 }}>Add option from Items list</div>
+              <div style={{ fontSize:15, color:'var(--t4)', marginBottom:8, lineHeight:1.5 }}>
                 Items must be created in the <strong style={{ color:'var(--t2)' }}>Items tab</strong> with type <strong style={{ color:'var(--t2)' }}>Sub item</strong> before being added here.
               </div>
               <div style={{ position:'relative', marginBottom:6 }}>
-                <span style={{ position:'absolute', left:8, top:'50%', transform:'translateY(-50%)', fontSize:11, color:'var(--t4)', display:'flex' }}><Icon name="search" size={13} /></span>
-                <input style={{ ...inp, paddingLeft:26, fontSize:12 }} value={itemSearch} onChange={e=>setItemSearch(e.target.value)} placeholder="Search sub-items by name…" autoComplete="off"/>
+                <span style={{ position:'absolute', left:8, top:'50%', transform:'translateY(-50%)', fontSize:15, color:'var(--t4)', display:'flex' }}><Icon name="search" size={13} /></span>
+                <input style={{ ...inp, paddingLeft:26, fontSize:15 }} value={itemSearch} onChange={e=>setItemSearch(e.target.value)} placeholder="Search sub-items by name…" autoComplete="off"/>
               </div>
               {itemSearch && (() => {
                 const subItems = (menuItems||[])
@@ -4466,8 +4471,8 @@ function ModifiersTab() {
                   .filter(it => (it.menuName||it.name||'').toLowerCase().includes(itemSearch.toLowerCase()))
                   .filter(it => !(sel.options||[]).some(o => o.name === (it.menuName||it.name)));
                 if (subItems.length === 0) return (
-                  <div style={{ fontSize:11, color:'var(--t4)', textAlign:'center', padding:'8px 0' }}>
-                    No sub-items match — <span style={{ color:'var(--acc)', fontWeight:600 }}>create it in Items tab first</span>
+                  <div style={{ fontSize:15, color:'var(--t4)', textAlign:'center', padding:'8px 0' }}>
+                    No sub-items match, <span style={{ color:'var(--acc)', fontWeight:600 }}>create it in Items tab first</span>
                   </div>
                 );
                 return (
@@ -4479,11 +4484,11 @@ function ModifiersTab() {
                         <button key={it.id} onClick={()=>{
                           upd({ options:[...(sel.options||[]), { id:`opt-${Date.now()}-${it.id}`, name, price, itemId: it.id }] });
                           setItemSearch('');
-                        }} style={{ display:'flex', alignItems:'center', justifyContent:'space-between', padding:'7px 10px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--bg2)', border:'1px solid var(--bdr)', fontSize:12, color:'var(--t1)', textAlign:'left' }}
+                        }} style={{ display:'flex', alignItems:'center', justifyContent:'space-between', padding:'7px 10px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--bg2)', border:'1px solid var(--bdr)', fontSize:15, color:'var(--t1)', textAlign:'left' }}
                         onMouseEnter={e=>e.currentTarget.style.borderColor='var(--acc)'}
                         onMouseLeave={e=>e.currentTarget.style.borderColor='var(--bdr)'}>
                           <span style={{ fontWeight:600 }}>{name}</span>
-                          <span style={{ color:'var(--acc)', fontFamily:'var(--font-mono)', fontSize:11, flexShrink:0 }}>
+                          <span style={{ color:'var(--acc)', fontFamily:'var(--font-mono)', fontSize:15, flexShrink:0 }}>
                             {price > 0 ? `${money(price)}` : 'Free'}
                           </span>
                         </button>
@@ -4493,8 +4498,8 @@ function ModifiersTab() {
                 );
               })()}
               {!itemSearch && (menuItems||[]).filter(it=>it.type==='subitem'&&!it.archived).length === 0 && (
-                <div style={{ fontSize:11, color:'var(--t4)', textAlign:'center', padding:'4px 0' }}>
-                  No sub-items yet — create them in the <strong>Items tab</strong> with type Sub item
+                <div style={{ fontSize:15, color:'var(--t4)', textAlign:'center', padding:'4px 0' }}>
+                  No sub-items yet, create them in the <strong>Items tab</strong> with type Sub item
                 </div>
               )}
             </div>
@@ -4508,8 +4513,8 @@ function ModifiersTab() {
                 afternoon. The rules live in lib/menu/modifierAttach.js. */}
             <div style={{ marginTop:14, padding:'12px 14px', background:'var(--bg2)', borderRadius:10, border:'1px solid var(--bdr)' }}>
               <div style={{ display:'flex', alignItems:'baseline', justifyContent:'space-between', marginBottom:8 }}>
-                <div style={{ fontSize:12, fontWeight:800, color:'var(--t1)' }}>On these products</div>
-                <div style={{ fontSize:10, color:'var(--t3)' }}>
+                <div style={{ fontSize:15, fontWeight:800, color:'var(--t1)' }}>On these products</div>
+                <div style={{ fontSize:15, color:'var(--t3)' }}>
                   {carrying.length === 0 ? 'Not on any product yet' : carrying.length === 1 ? 'On 1 product' : `On ${carrying.length} products`}
                 </div>
               </div>
@@ -4517,10 +4522,10 @@ function ModifiersTab() {
               {carrying.length > 0 && (
                 <div style={{ display:'flex', flexWrap:'wrap', gap:5, marginBottom:10 }}>
                   {carrying.map(it => (
-                    <span key={it.id} style={{ display:'inline-flex', alignItems:'center', gap:6, padding:'4px 8px', borderRadius:7, background:'var(--acc-d)', border:'1px solid var(--acc-b)', fontSize:11, color:'var(--t1)' }}>
+                    <span key={it.id} style={{ display:'inline-flex', alignItems:'center', gap:6, padding:'4px 8px', borderRadius:7, background:'var(--acc-d)', border:'1px solid var(--acc-b)', fontSize:15, color:'var(--t1)' }}>
                       {displayNameOf(it, menuItems||[])}{optionLocked(it.id) ? <Icon name="lock" size={11} /> : ''}
                       <button onClick={()=>detachOne(it.id)} title={optionLocked(it.id) ? 'Head office sets the option groups on this product in the Multi site menu' : 'Take it off this product'}
-                        style={{ background:'none', border:'none', color:'var(--t3)', cursor:'pointer', fontSize:12, lineHeight:1, padding:0 }}>×</button>
+                        style={{ background:'none', border:'none', color:'var(--t3)', cursor:'pointer', fontSize:15, lineHeight:1, padding:0 }}>×</button>
                     </span>
                   ))}
                 </div>
@@ -4528,11 +4533,11 @@ function ModifiersTab() {
 
               <div style={{ display:'flex', gap:6, marginBottom:8 }}>
                 <div style={{ position:'relative', flex:1 }}>
-                  <span style={{ position:'absolute', left:8, top:'50%', transform:'translateY(-50%)', fontSize:11, color:'var(--t4)', display:'flex' }}><Icon name="search" size={13} /></span>
-                  <input style={{ ...inp, paddingLeft:26, fontSize:12 }} value={attachSearch}
+                  <span style={{ position:'absolute', left:8, top:'50%', transform:'translateY(-50%)', fontSize:15, color:'var(--t4)', display:'flex' }}><Icon name="search" size={13} /></span>
+                  <input style={{ ...inp, paddingLeft:26, fontSize:15 }} value={attachSearch}
                     onChange={e=>setAttachSearch(e.target.value)} placeholder="Search products by name…" autoComplete="off"/>
                 </div>
-                <select style={{ ...inp, fontSize:12, maxWidth:170 }} value={attachCat} onChange={e=>setAttachCat(e.target.value)}>
+                <select style={{ ...inp, fontSize:15, maxWidth:170 }} value={attachCat} onChange={e=>setAttachCat(e.target.value)}>
                   <option value="">Every category</option>
                   {/* 5.12.27: a category's words are its label (c.name never existed, so every row was blank). */}
                   {attachCatOptions(menuCategories||[]).map(c => <option key={c.id} value={c.id}>{c.words}</option>)}
@@ -4540,18 +4545,18 @@ function ModifiersTab() {
               </div>
 
               {offerable.length === 0 ? (
-                <div style={{ fontSize:11, color:'var(--t4)', textAlign:'center', padding:'10px 0' }}>
+                <div style={{ fontSize:15, color:'var(--t4)', textAlign:'center', padding:'10px 0' }}>
                   No products match. Sub items and sizes are never listed: a sub item IS an option, and a size takes its options from its parent.
                 </div>
               ) : (
                 <>
                   <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:6 }}>
                     <button onClick={()=>setPicked(new Set(offerable.filter(it=>!carrying.some(c=>c.id===it.id) && !optionLocked(it.id)).map(it=>it.id)))}
-                      style={{ background:'none', border:'none', color:'var(--acc)', cursor:'pointer', fontSize:11, fontWeight:700, padding:0 }}>
+                      style={{ background:'none', border:'none', color:'var(--acc)', cursor:'pointer', fontSize:15, fontWeight:700, padding:0 }}>
                       Select all {offerable.length} shown
                     </button>
                     {pickedIds.length > 0 && (
-                      <button onClick={clearPicked} style={{ background:'none', border:'none', color:'var(--t3)', cursor:'pointer', fontSize:11, padding:0 }}>Clear</button>
+                      <button onClick={clearPicked} style={{ background:'none', border:'none', color:'var(--t3)', cursor:'pointer', fontSize:15, padding:0 }}>Clear</button>
                     )}
                   </div>
                   <div style={{ maxHeight:240, overflowY:'auto', display:'flex', flexDirection:'column', gap:2, marginBottom:10 }}>
@@ -4570,22 +4575,22 @@ function ModifiersTab() {
                           background: on ? 'var(--acc-d)' : 'transparent', border:`1px solid ${on ? 'var(--acc-b)' : 'transparent'}`, opacity: (has || locked) ? .55 : 1,
                           marginLeft: it.parentId ? 14 : 0 }}>
                           <input type="checkbox" checked={has || on} disabled={has || locked} onChange={()=>togglePick(it.id)} style={{ width:14, height:14 }}/>
-                          <span style={{ fontSize:12, color:'var(--t1)', flex:1, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>
+                          <span style={{ fontSize:15, color:'var(--t1)', flex:1, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>
                             {displayNameOf(it, menuItems||[])}
                           </span>
-                          {sizes.length > 0 && !has && !locked && <span style={{ fontSize:9, color:'var(--t3)' }}>all {sizes.length} sizes</span>}
-                          {has && <span style={{ fontSize:9, color:'var(--t4)' }}>already on</span>}
-                          {locked && <span style={{ fontSize:9, color:'var(--t4)', display:'inline-flex', alignItems:'center', gap:3 }}><Icon name="lock" size={9} />head office</span>}
+                          {sizes.length > 0 && !has && !locked && <span style={{ fontSize:15, color:'var(--t3)' }}>all {sizes.length} sizes</span>}
+                          {has && <span style={{ fontSize:15, color:'var(--t4)' }}>already on</span>}
+                          {locked && <span style={{ fontSize:15, color:'var(--t4)', display:'inline-flex', alignItems:'center', gap:3 }}><Icon name="lock" size={9} />head office</span>}
                         </label>
                       );
                     })}
                   </div>
                   <button onClick={applyAttach} disabled={!realTargets.length}
                     style={{ width:'100%', padding:'9px 14px', borderRadius:9, cursor:realTargets.length?'pointer':'default', fontFamily:'inherit',
-                      background: realTargets.length ? 'var(--acc)' : 'var(--bg3)', border:'none', color: realTargets.length ? '#0b0c10' : 'var(--t4)', fontSize:12.5, fontWeight:800 }}>
+                      background: realTargets.length ? 'var(--acc)' : 'var(--bg3)', border:'none', color: realTargets.length ? '#0b0c10' : 'var(--t4)', fontSize:16, fontWeight:800 }}>
                     {attachButtonLabel(realTargets.length)}
                   </button>
-                  <div style={{ fontSize:10, color:'var(--t4)', marginTop:6, lineHeight:1.5 }}>
+                  <div style={{ fontSize:15, color:'var(--t4)', marginTop:6, lineHeight:1.5 }}>
                     Each product keeps its own settings for this group, and anything that already has it is left alone.
                     A product with variants goes on <strong style={{ color:'var(--t3)' }}>every variant</strong>, because that is where the POS reads options from. Tick a single variant to do just one.
                   </div>
@@ -4597,8 +4602,8 @@ function ModifiersTab() {
       ) : (
         <div style={{ flex:1, display:'flex', alignItems:'center', justifyContent:'center', flexDirection:'column', gap:8, color:'var(--t4)' }}>
           <div style={{ fontSize:40, opacity:.12 }}>⊕</div>
-          <div style={{ fontSize:13, fontWeight:600, color:'var(--t3)' }}>Select a group to edit</div>
-          <div style={{ fontSize:11, color:'var(--t4)' }}>Or create a new group above</div>
+          <div style={{ fontSize:17, fontWeight:600, color:'var(--t3)' }}>Select a group to edit</div>
+          <div style={{ fontSize:15, color:'var(--t4)' }}>Or create a new group above</div>
         </div>
       )}
     </div>
@@ -4632,13 +4637,13 @@ function InstructionsTab() {
     <div style={{ display:'flex', height:'100%', overflow:'hidden' }}>
 
       {/* ── Left: group list ─────────────────────────────────────── */}
-      <div style={{ width:270, borderRight:'1px solid var(--bdr)', display:'flex', flexDirection:'column', overflow:'hidden' }}>
+      <div style={{ width:310, borderRight:'1px solid var(--bdr)', display:'flex', flexDirection:'column', overflow:'hidden' }}>
         <div style={{ padding:'10px 12px', borderBottom:'1px solid var(--bdr)', flexShrink:0 }}>
-          <div style={{ fontSize:13, fontWeight:800, color:'var(--t1)', marginBottom:4 }}>Instruction groups</div>
-          <div style={{ fontSize:10, color:'var(--t3)', lineHeight:1.5, marginBottom:8 }}>Preparation choices (no price change). Drag to reorder. Assign to items via Modifiers tab.</div>
+          <div style={{ fontSize:17, fontWeight:800, color:'var(--t1)', marginBottom:4 }}>Instruction groups</div>
+          <div style={{ fontSize:15, color:'var(--t3)', lineHeight:1.5, marginBottom:8 }}>Preparation choices (no price change). Drag to reorder. Assign to items via Modifiers tab.</div>
           <div style={{ display:'flex', gap:6 }}>
-            <input style={{ ...inp, flex:1, fontSize:12, padding:'6px 10px' }} value={newName} onChange={e=>setNewName(e.target.value)} onKeyDown={e=>e.key==='Enter'&&addGroup()} placeholder="e.g. Cooking preference"/>
-            <button onClick={addGroup} disabled={!newName.trim()} style={{ padding:'6px 14px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:13, fontWeight:700, opacity:newName.trim()?1:.4 }}>+</button>
+            <input style={{ ...inp, flex:1, fontSize:15, padding:'6px 10px' }} value={newName} onChange={e=>setNewName(e.target.value)} onKeyDown={e=>e.key==='Enter'&&addGroup()} placeholder="e.g. Cooking preference"/>
+            <button onClick={addGroup} disabled={!newName.trim()} style={{ padding:'6px 14px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:17, fontWeight:700, opacity:newName.trim()?1:.4 }}>+</button>
           </div>
         </div>
         <div style={{ flex:1, overflowY:'auto', padding:'6px' }}>
@@ -4652,15 +4657,15 @@ function InstructionsTab() {
                 border:`1.5px solid ${selId===g.id?'var(--grn)':overGIdx===gi?'var(--grn-b)':'var(--bdr)'}`,
                 background:selId===g.id?'var(--grn-d)':overGIdx===gi?'var(--bg3)':'transparent',
                 opacity:dragGIdx===gi?.4:1 }}>
-              <span style={{ fontSize:10, color:'var(--t4)', cursor:'grab', flexShrink:0 }}>⠿</span>
+              <span style={{ fontSize:15, color:'var(--t4)', cursor:'grab', flexShrink:0 }}>⠿</span>
               <div style={{ flex:1, minWidth:0 }}>
-                <div style={{ fontSize:12, fontWeight:700, color:selId===g.id?'var(--grn)':'var(--t1)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{g.name}</div>
-                <div style={{ fontSize:9, color:'var(--t4)', marginTop:1 }}>{(g.options||[]).slice(0,3).join(' · ')}{(g.options||[]).length>3?'…':''}</div>
+                <div style={{ fontSize:15, fontWeight:700, color:selId===g.id?'var(--grn)':'var(--t1)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{g.name}</div>
+                <div style={{ fontSize:15, color:'var(--t4)', marginTop:1 }}>{(g.options||[]).slice(0,3).join(' · ')}{(g.options||[]).length>3?'…':''}</div>
               </div>
-              <button onClick={e=>{e.stopPropagation();if(confirm(`Remove "${g.name}"?`)){removeInstructionGroupDef(g.id);if(selId===g.id)setSelId(null);markBOChange();}}} style={{ width:20,height:20,borderRadius:5,border:'1px solid var(--red-b)',background:'var(--red-d)',color:'var(--red)',cursor:'pointer',fontSize:12,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>×</button>
+              <button onClick={e=>{e.stopPropagation();if(confirm(`Remove "${g.name}"?`)){removeInstructionGroupDef(g.id);if(selId===g.id)setSelId(null);markBOChange();}}} style={{ minWidth:28,minHeight:28,borderRadius:5,border:'1px solid var(--red-b)',background:'var(--red-d)',color:'var(--red)',cursor:'pointer',fontSize:15,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>×</button>
             </div>
           ))}
-          {(!groups||groups.length===0)&&<div style={{ textAlign:'center', padding:'32px 8px', color:'var(--t4)', fontSize:11 }}>No instruction groups yet</div>}
+          {(!groups||groups.length===0)&&<div style={{ textAlign:'center', padding:'32px 8px', color:'var(--t4)', fontSize:15 }}>No instruction groups yet</div>}
         </div>
       </div>
 
@@ -4669,12 +4674,12 @@ function InstructionsTab() {
         <div style={{ flex:1, display:'flex', flexDirection:'column', overflow:'hidden' }}>
           <div style={{ padding:'12px 16px', borderBottom:'1px solid var(--bdr)', background:'var(--bg1)', flexShrink:0 }}>
             <input style={{ ...inp, fontSize:16, fontWeight:800, border:'none', background:'transparent', padding:'0 0 6px', color:'var(--t1)' }} value={sel.name} onChange={e=>upd({name:e.target.value})}/>
-            <div style={{ fontSize:11, color:'var(--t3)', marginTop:2 }}>Printed on kitchen ticket. Customer picks one — no price change.</div>
+            <div style={{ fontSize:15, color:'var(--t3)', marginTop:2 }}>Printed on kitchen ticket. Customer picks one, no price change.</div>
           </div>
           <div style={{ flex:1, overflowY:'auto', padding:'14px 16px' }}>
             <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:10 }}>
-              <span style={{ fontSize:10, fontWeight:700, color:'var(--t3)', textTransform:'uppercase', letterSpacing:'.07em' }}>Options</span>
-              <span style={{ fontSize:9, color:'var(--t4)' }}>drag to reorder</span>
+              <span style={{ fontSize:15, fontWeight:700, color:'var(--t3)' }}>Options</span>
+              <span style={{ fontSize:15, color:'var(--t4)' }}>drag to reorder</span>
             </div>
 
             {(sel.options||[]).map((opt,oi)=>(
@@ -4684,22 +4689,22 @@ function InstructionsTab() {
                 onDragEnd={()=>{setDragOIdx(null);setOverOIdx(null);}}
                 style={{ display:'grid', gridTemplateColumns:'14px 1fr auto', gap:7, marginBottom:6, alignItems:'center',
                   background:overOIdx===oi?'var(--bg3)':'transparent', borderRadius:8, padding:'2px 0', opacity:dragOIdx===oi?.4:1 }}>
-                <span style={{ fontSize:10, color:'var(--t4)', cursor:'grab', textAlign:'center' }}>⠿</span>
+                <span style={{ fontSize:15, color:'var(--t4)', cursor:'grab', textAlign:'center' }}>⠿</span>
                 <input style={inp} value={opt} onChange={e=>{const o=[...(sel.options||[])];o[oi]=e.target.value;upd({options:o});}}/>
-                <button onClick={()=>upd({options:(sel.options||[]).filter((_,idx)=>idx!==oi)})} style={{ width:30,height:36,borderRadius:7,border:'1px solid var(--red-b)',background:'var(--red-d)',color:'var(--red)',cursor:'pointer',fontSize:14,display:'flex',alignItems:'center',justifyContent:'center' }}>×</button>
+                <button onClick={()=>upd({options:(sel.options||[]).filter((_,idx)=>idx!==oi)})} style={{ width:30,height:36,borderRadius:7,border:'1px solid var(--red-b)',background:'var(--red-d)',color:'var(--red)',cursor:'pointer',fontSize:17,display:'flex',alignItems:'center',justifyContent:'center' }}>×</button>
               </div>
             ))}
 
             <div style={{ display:'flex', gap:7, marginTop:8 }}>
               <input style={{ ...inp, flex:1 }} value={newOpt} onChange={e=>setNewOpt(e.target.value)} onKeyDown={e=>e.key==='Enter'&&addOpt()} placeholder="e.g. Rare, Medium rare, Well done"/>
-              <button onClick={addOpt} disabled={!newOpt.trim()} style={{ padding:'7px 14px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr2)', color:'var(--t2)', fontSize:12, fontWeight:600, opacity:newOpt.trim()?1:.4 }}>+ Add</button>
+              <button onClick={addOpt} disabled={!newOpt.trim()} style={{ padding:'7px 14px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr2)', color:'var(--t2)', fontSize:15, fontWeight:600, opacity:newOpt.trim()?1:.4 }}>+ Add</button>
             </div>
           </div>
         </div>
       ) : (
         <div style={{ flex:1, display:'flex', alignItems:'center', justifyContent:'center', flexDirection:'column', gap:8 }}>
           <div style={{ opacity:.12, display:'flex' }}><Icon name="note" size={40} /></div>
-          <div style={{ fontSize:13, fontWeight:600, color:'var(--t3)' }}>Select a group to edit</div>
+          <div style={{ fontSize:17, fontWeight:600, color:'var(--t3)' }}>Select a group to edit</div>
         </div>
       )}
     </div>
@@ -4719,7 +4724,7 @@ function CatModal({ cat, roots, onSave, onDelete, onClose }) {
   const { taxProfiles, venueDefaultTaxProfileId } = useStore();
   const activeProfiles = (taxProfiles || []).filter(p => p.active !== false);
   const venueProfile = activeProfiles.find(p => p.id === venueDefaultTaxProfileId) || null;
-  const COURSES = [{v:0,l:'Immediate',hint:'Drinks, bread — fires instantly with order'},{v:1,l:'Course 1',hint:'Starters / first plates'},{v:2,l:'Course 2',hint:'Mains'},{v:3,l:'Course 3',hint:'Desserts'}];
+  const COURSES = [{v:0,l:'Immediate',hint:'Drinks, bread, fires instantly with order'},{v:1,l:'Course 1',hint:'Starters / first plates'},{v:2,l:'Course 2',hint:'Mains'},{v:3,l:'Course 3',hint:'Desserts'}];
   return (
     <div className="modal-back" onClick={e=>e.target===e.currentTarget&&onClose()}>
       <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr2)', borderRadius:18, width:'100%', maxWidth:480, maxHeight:'90vh', overflowY:'auto', padding:'20px', boxShadow:'var(--sh3)' }}>
@@ -4731,15 +4736,15 @@ function CatModal({ cat, roots, onSave, onDelete, onClose }) {
           <div><span style={lbl}>Name</span><input style={inp} value={f.label} onChange={e=>set('label',e.target.value)} autoFocus/></div>
           <CategoryPhotoField cat={cat}/>
           <div><span style={lbl}>Accounting group</span><input style={inp} value={f.accountingGroup} onChange={e=>set('accountingGroup',e.target.value)} placeholder="e.g. Food, Beverages"/></div>
-          <div><span style={lbl}>Icon</span><div style={{ display:'flex', gap:3, flexWrap:'wrap' }}>{ICONS.map(ic=><button key={ic} onClick={()=>set('icon',ic)} style={{ width:28,height:28,borderRadius:7,border:`1.5px solid ${f.icon===ic?'var(--acc)':'var(--bdr)'}`,background:f.icon===ic?'var(--acc-d)':'var(--bg3)',cursor:'pointer',fontSize:14,display:'flex',alignItems:'center',justifyContent:'center',color:'var(--t2)' }}><EmojiIcon value={ic} fallback="utensils" size={15} /></button>)}</div></div>
+          <div><span style={lbl}>Icon</span><div style={{ display:'flex', gap:3, flexWrap:'wrap' }}>{ICONS.map(ic=><button key={ic} onClick={()=>set('icon',ic)} style={{ minWidth:36,minHeight:36,borderRadius:7,border:`1.5px solid ${f.icon===ic?'var(--acc)':'var(--bdr)'}`,background:f.icon===ic?'var(--acc-d)':'var(--bg3)',cursor:'pointer',fontSize:17,display:'flex',alignItems:'center',justifyContent:'center',color:'var(--t2)' }}><EmojiIcon value={ic} fallback="utensils" size={15} /></button>)}</div></div>
           <div><span style={lbl}>Colour</span><div style={{ display:'flex', gap:5, flexWrap:'wrap' }}>{COLOURS.map(c=><button key={c} onClick={()=>set('color',c)} style={{ width:20,height:20,borderRadius:'50%',background:c,border:'none',cursor:'pointer',outline:f.color===c?'3px solid var(--t1)':'none',outlineOffset:2 }}/>)}</div></div>
           <div>
             <span style={lbl}>Default course</span>
             <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:5 }}>
               {COURSES.map(({v,l,hint})=>(
                 <button key={v} onClick={()=>set('defaultCourse',v)} style={{ padding:'7px 10px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', textAlign:'left', border:`2px solid ${f.defaultCourse===v?'var(--acc)':'var(--bdr)'}`, background:f.defaultCourse===v?'var(--acc-d)':'var(--bg3)' }}>
-                  <div style={{ fontSize:11, fontWeight:700, color:f.defaultCourse===v?'var(--acc)':'var(--t2)', display:'flex', alignItems:'center', gap:5 }}><Icon name={v===0?'bolt':'hash'} size={12} />{l}</div>
-                  <div style={{ fontSize:9, color:'var(--t4)', marginTop:2 }}>{hint}</div>
+                  <div style={{ fontSize:15, fontWeight:700, color:f.defaultCourse===v?'var(--acc)':'var(--t2)', display:'flex', alignItems:'center', gap:5 }}><Icon name={v===0?'bolt':'hash'} size={12} />{l}</div>
+                  <div style={{ fontSize:15, color:'var(--t4)', marginTop:2 }}>{hint}</div>
                 </button>
               ))}
             </div>
@@ -4757,16 +4762,16 @@ function CatModal({ cat, roots, onSave, onDelete, onClose }) {
                 <option value="">{venueProfile ? `None of its own: follows ${profileLabel(venueProfile)}` : 'Inherit venue default'}</option>
                 {activeProfiles.map(p=><option key={p.id} value={p.id}>{profileLabel(p)}</option>)}
               </select>
-              <div style={{ fontSize:10, color:'var(--t4)', marginTop:4, lineHeight:1.5 }}>
+              <div style={{ fontSize:15, color:'var(--t4)', marginTop:4, lineHeight:1.5 }}>
                 Items in this category charge through this profile unless the item has its own profile or its own rate.
               </div>
             </div>
           )}
         </div>
         <div style={{ display:'flex', gap:7, marginTop:14 }}>
-          <button onClick={()=>{if(confirm('Delete?'))onDelete();}} style={{ padding:'8px 12px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', background:'var(--red-d)', border:'1px solid var(--red-b)', color:'var(--red)', fontSize:12, fontWeight:600 }}>Delete</button>
-          <button onClick={onClose} style={{ flex:1, padding:'8px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr2)', color:'var(--t2)', fontSize:12 }}>Cancel</button>
-          <button onClick={()=>onSave(categoryFormPatch(opened, f))} disabled={!f.label.trim()} style={{ flex:2, padding:'8px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:13, fontWeight:800, opacity:f.label.trim()?1:.4 }}>Save</button>
+          <button onClick={()=>{if(confirm('Delete?'))onDelete();}} style={{ padding:'8px 12px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', background:'var(--red-d)', border:'1px solid var(--red-b)', color:'var(--red)', fontSize:15, fontWeight:600 }}>Delete</button>
+          <button onClick={onClose} style={{ flex:1, padding:'8px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr2)', color:'var(--t2)', fontSize:15 }}>Cancel</button>
+          <button onClick={()=>onSave(categoryFormPatch(opened, f))} disabled={!f.label.trim()} style={{ flex:2, padding:'8px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:17, fontWeight:800, opacity:f.label.trim()?1:.4 }}>Save</button>
         </div>
       </div>
     </div>
@@ -4783,31 +4788,31 @@ function MoveCatModal({ cat, allCats, onSave, onClose }) {
     <div className="modal-back" onClick={e=>e.target===e.currentTarget&&onClose()}>
       {/* v5.5.960: maxHeight + scrollable option list. With 20+ root categories the
           list ran past the viewport, the Move/Cancel buttons went off-page and the
-          modal body had no scroll — the picker was unusable at Wing Fest scale. */}
+          modal body had no scroll, the picker was unusable at Wing Fest scale. */}
       <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr2)', borderRadius:18, width:'100%', maxWidth:380, padding:'20px', boxShadow:'var(--sh3)', maxHeight:'85vh', display:'flex', flexDirection:'column' }}>
         <div style={{ fontSize:15, fontWeight:800, color:'var(--t1)', marginBottom:4, flexShrink:0 }}>Move "{cat.label}"</div>
-        <div style={{ fontSize:12, color:'var(--t3)', marginBottom:16, flexShrink:0 }}>Choose where this category sits in the hierarchy.</div>
+        <div style={{ fontSize:15, color:'var(--t3)', marginBottom:16, flexShrink:0 }}>Choose where this category sits in the hierarchy.</div>
         <div style={{ display:'flex', flexDirection:'column', gap:8, marginBottom:20, overflowY:'auto', flex:1, minHeight:0, paddingRight:4 }}>
           <div onClick={()=>setParentId('')} style={{ display:'flex', alignItems:'center', gap:10, padding:'10px 12px', borderRadius:10, border:`2px solid ${parentId===''?'var(--acc)':'var(--bdr)'}`, background:parentId===''?'var(--acc-d)':'var(--bg3)', cursor:'pointer' }}>
             <div style={{ width:18,height:18,borderRadius:'50%',border:`2px solid ${parentId===''?'var(--acc)':'var(--bdr2)'}`,background:parentId===''?'var(--acc)':'transparent',flexShrink:0 }}/>
             <div>
-              <div style={{ fontSize:12, fontWeight:700, color:parentId===''?'var(--acc)':'var(--t1)' }}>Root category</div>
-              <div style={{ fontSize:10, color:'var(--t4)' }}>Appears at the top level of the menu</div>
+              <div style={{ fontSize:15, fontWeight:700, color:parentId===''?'var(--acc)':'var(--t1)' }}>Root category</div>
+              <div style={{ fontSize:15, color:'var(--t4)' }}>Appears at the top level of the menu</div>
             </div>
           </div>
           {roots.map(r=>(
             <div key={r.id} onClick={()=>setParentId(r.id)} style={{ display:'flex', alignItems:'center', gap:10, padding:'10px 12px', borderRadius:10, border:`2px solid ${parentId===r.id?'var(--acc)':'var(--bdr)'}`, background:parentId===r.id?'var(--acc-d)':'var(--bg3)', cursor:'pointer' }}>
               <div style={{ width:18,height:18,borderRadius:'50%',border:`2px solid ${parentId===r.id?'var(--acc)':'var(--bdr2)'}`,background:parentId===r.id?'var(--acc)':'transparent',flexShrink:0 }}/>
               <div>
-                <div style={{ fontSize:12, fontWeight:700, color:parentId===r.id?'var(--acc)':'var(--t1)', display:'flex', alignItems:'center', gap:5 }}>{r.icon && <EmojiIcon value={r.icon} fallback="utensils" size={13} />}{r.label}</div>
-                <div style={{ fontSize:10, color:'var(--t4)' }}>Nest as subcategory of {r.label}</div>
+                <div style={{ fontSize:15, fontWeight:700, color:parentId===r.id?'var(--acc)':'var(--t1)', display:'flex', alignItems:'center', gap:5 }}>{r.icon && <EmojiIcon value={r.icon} fallback="utensils" size={13} />}{r.label}</div>
+                <div style={{ fontSize:15, color:'var(--t4)' }}>Nest as subcategory of {r.label}</div>
               </div>
             </div>
           ))}
         </div>
         <div style={{ display:'flex', gap:8, flexShrink:0 }}>
-          <button onClick={onClose} style={{ flex:1, padding:'9px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr2)', color:'var(--t2)', fontSize:12 }}>Cancel</button>
-          <button onClick={()=>onSave(parentId||null)} style={{ flex:2, padding:'9px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:13, fontWeight:800 }}>Move here</button>
+          <button onClick={onClose} style={{ flex:1, padding:'9px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr2)', color:'var(--t2)', fontSize:15 }}>Cancel</button>
+          <button onClick={()=>onSave(parentId||null)} style={{ flex:2, padding:'9px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:17, fontWeight:800 }}>Move here</button>
         </div>
       </div>
     </div>
@@ -4904,7 +4909,7 @@ function QuickScreenManager() {
     if (err) {
       console.error('[QuickScreen] save failed:', err.message);
       setQuickScreenIds(prevIds);      // the tills keep the grid that is actually stored
-      showToast('Quick Screen was NOT saved — check you\'re signed in, then try again', 'error');
+      showToast('Quick Screen was NOT saved, check you\'re signed in, then try again', 'error');
       return false;
     }
     return true;
@@ -4942,7 +4947,7 @@ function QuickScreenManager() {
     if (err) {
       setQuickScreenMode(prevMode);
       if (auto !== undefined) setQuickScreenAuto(prevAuto);
-      showToast('Quick Screen settings NOT saved — check connection', 'error');
+      showToast('Quick Screen settings NOT saved, check connection', 'error');
       return false;
     }
     return true;
@@ -4951,7 +4956,7 @@ function QuickScreenManager() {
   const recompute = async (mode = quickScreenMode) => {
     if (isMock) {
       await saveSmart(mode);   // still switch the mode locally in demo
-      showToast('Demo mode — no sales history to rank', 'info');
+      showToast('Demo mode, no sales history to rank', 'info');
       return;
     }
     setRanking(true);
@@ -4991,10 +4996,10 @@ function QuickScreenManager() {
       const total = DAYPARTS.reduce((s, d) => s + lists[d].length, 0);
       showToast(total
         ? `Ranked ${checks.length} checks from the last ${RANK_DAYS} days`
-        : 'No sales history yet — pins will show until there is', 'success');
+        : 'No sales history yet, pins will show until there is', 'success');
     } catch (e) {
       reportSave('quick screen', e);
-      showToast('Could not rank sales — check connection', 'error');
+      showToast('Could not rank sales, check connection', 'error');
     } finally { setRanking(false); }
   };
 
@@ -5015,7 +5020,7 @@ function QuickScreenManager() {
     if (slots.includes(itemId)) { showToast('Already on Quick Screen','warning'); return; }
     const next = [...slots];
     const firstEmpty = next.findIndex(s => !s);
-    if (firstEmpty === -1) { showToast('Quick Screen is full — remove an item first','warning'); return; }
+    if (firstEmpty === -1) { showToast('Quick Screen is full, remove an item first','warning'); return; }
     next[firstEmpty] = itemId;
     // Toast only once the write has landed — save() toasts its own failure, and
     // showToast is single-slot, so a premature success would overwrite it.
@@ -5043,9 +5048,9 @@ function QuickScreenManager() {
         <div style={{ padding:'12px 16px', borderBottom:'1px solid var(--bdr)', background:'var(--bg1)', flexShrink:0 }}>
           <div style={{ display:'flex', alignItems:'baseline', gap:10, marginBottom:2 }}>
             <span style={{ fontSize:15, fontWeight:800, color:'var(--t1)', display:'inline-flex', alignItems:'center', gap:6 }}><Icon name="bolt" size={16} />Quick Screen</span>
-            <span style={{ fontSize:11, color:'var(--t4)' }}>{quickScreenIds.filter(Boolean).length}/{SLOTS} slots used</span>
+            <span style={{ fontSize:15, color:'var(--t4)' }}>{quickScreenIds.filter(Boolean).length}/{SLOTS} slots used</span>
           </div>
-          <div style={{ fontSize:11, color:'var(--t3)' }}>Click an item to add it, or drag it onto a slot. Drag within the grid to reorder. ✕ to remove.</div>
+          <div style={{ fontSize:15, color:'var(--t3)' }}>Click an item to add it, or drag it onto a slot. Drag within the grid to reorder. ✕ to remove.</div>
 
           {/* v5.5.962 Smart Quick Screen — mode + best-seller rankings */}
           <div style={{ marginTop:10, display:'flex', alignItems:'center', gap:8, flexWrap:'wrap' }}>
@@ -5053,15 +5058,15 @@ function QuickScreenManager() {
               ['hybrid','Hybrid','Your pins first, best sellers fill the empty slots'],
               ['auto','Auto','Best sellers for the current daypart']].map(([id,label,desc])=>(
               <button key={id} onClick={()=>pickMode(id)} title={desc}
-                style={{ padding:'5px 12px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', fontSize:11, fontWeight:700,
+                style={{ padding:'5px 12px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', fontSize:15, fontWeight:700,
                   background:quickScreenMode===id?'var(--acc-d)':'var(--bg3)',
                   border:`1.5px solid ${quickScreenMode===id?'var(--acc)':'var(--bdr)'}`,
                   color:quickScreenMode===id?'var(--acc)':'var(--t3)' }}>
                 {label}
               </button>
             ))}
-            <span style={{ fontSize:10.5, color:'var(--t4)' }}>
-              {quickScreenMode==='manual' ? 'Pins only — exactly what you set below.'
+            <span style={{ fontSize:15, color:'var(--t4)' }}>
+              {quickScreenMode==='manual' ? 'Pins only: exactly what you set below.'
                : quickScreenMode==='auto' ? 'Best sellers per daypart from real sales. Pins show only until sales data exists.'
                : 'Pins keep their slots; best sellers for the daypart fill the rest.'}
             </span>
@@ -5070,13 +5075,13 @@ function QuickScreenManager() {
           {quickScreenMode!=='manual' && (
             <div style={{ marginTop:8, padding:'8px 10px', borderRadius:10, background:'var(--bg2)', border:'1px solid var(--bdr)' }}>
               <div style={{ display:'flex', alignItems:'center', gap:10, flexWrap:'wrap' }}>
-                <span style={{ fontSize:10.5, color:'var(--t3)' }}>
+                <span style={{ fontSize:15, color:'var(--t3)' }}>
                   {quickScreenAuto?.computed_at
                     ? `Ranked ${quickScreenAuto.checks ?? '?'} checks · last ${quickScreenAuto.days ?? RANK_DAYS} days · ${new Date(quickScreenAuto.computed_at).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}`
                     : 'No sales ranking computed yet.'}
                 </span>
                 <button onClick={()=>recompute()} disabled={ranking}
-                  style={{ padding:'4px 10px', borderRadius:7, cursor:ranking?'wait':'pointer', fontFamily:'inherit', fontSize:10.5, fontWeight:700,
+                  style={{ padding:'4px 10px', borderRadius:7, cursor:ranking?'wait':'pointer', fontFamily:'inherit', fontSize:15, fontWeight:700,
                     background:'var(--bg3)', border:'1px solid var(--bdr2)', color:'var(--t2)' }}>
                   {ranking?'Ranking…':'↻ Refresh from sales'}
                 </button>
@@ -5088,7 +5093,7 @@ function QuickScreenManager() {
                       .map(id=>{const it=menuItems.find(m=>m.id===id);return it?(it.menuName||it.name):null;})
                       .filter(Boolean);
                     return (
-                      <span key={dp} style={{ fontSize:10, color:'var(--t4)' }}>
+                      <span key={dp} style={{ fontSize:15, color:'var(--t4)' }}>
                         <span style={{ fontWeight:800, color:'var(--t3)', textTransform:'capitalize' }}>{dp}:</span>{' '}
                         {names.length?names.join(', '):'—'}
                       </span>
@@ -5137,13 +5142,13 @@ function QuickScreenManager() {
 
                   {item ? (<>
                     {!item.image && <div style={{ position:'absolute',left:0,top:0,bottom:0,width:4,background:color,zIndex:1 }}/>}
-                    <button onClick={()=>clearSlot(idx)} style={{ position:'absolute',top:4,right:4,width:18,height:18,borderRadius:5,border:'none',background:'rgba(0,0,0,.2)',color:'#fff',cursor:'pointer',fontSize:11,display:'flex',alignItems:'center',justifyContent:'center',zIndex:2 }}>×</button>
+                    <button onClick={()=>clearSlot(idx)} style={{ position:'absolute',top:4,right:4,minWidth:26,minHeight:26,borderRadius:5,border:'none',background:'rgba(0,0,0,.2)',color:'#fff',cursor:'pointer',fontSize:15,display:'flex',alignItems:'center',justifyContent:'center',zIndex:2 }}>×</button>
                     <div style={{ padding:'8px 8px 6px 12px', height:'100%', boxSizing:'border-box', display:'flex', flexDirection:'column', position:'relative', zIndex:1 }}>
-                      {!item.image && <div style={{ fontSize:10, color:color, fontWeight:600, marginBottom:2, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{cat?.icon && <EmojiIcon value={cat.icon} fallback="utensils" size={10} style={{ display:'inline-block', verticalAlign:'-1px', marginRight:3 }} />}{cat?.label}</div>}
+                      {!item.image && <div style={{ fontSize:15, color:color, fontWeight:600, marginBottom:2, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{cat?.icon && <EmojiIcon value={cat.icon} fallback="utensils" size={10} style={{ display:'inline-block', verticalAlign:'-1px', marginRight:3 }} />}{cat?.label}</div>}
                       {item.image && <div style={{ flex:1 }}/>}
-                      <div style={{ fontSize:12, fontWeight:700, color:item.image?'#fff':'var(--t1)', flex:item.image?0:1, overflow:'hidden',
+                      <div style={{ fontSize:15, fontWeight:700, color:item.image?'#fff':'var(--t1)', flex:item.image?0:1, overflow:'hidden',
                         textShadow:item.image?'0 1px 4px rgba(0,0,0,1)':'none' }}>{item.menuName||item.name}</div>
-                      <div style={{ fontSize:12, fontWeight:800, fontFamily:'var(--font-mono)', marginTop:'auto',
+                      <div style={{ fontSize:15, fontWeight:800, fontFamily:'var(--font-mono)', marginTop:'auto',
                         color:item.image?'#fff':color, textShadow:item.image?'0 1px 6px rgba(0,0,0,1)':'none' }}>
                         {kids.length>0?`from ${money(fromP)}`:`${money(price)}`}
                       </div>
@@ -5151,7 +5156,7 @@ function QuickScreenManager() {
                   </>) : (
                     <div style={{ height:'100%',display:'flex',alignItems:'center',justifyContent:'center',flexDirection:'column',gap:3 }}>
                       <span style={{ fontSize:18,opacity:.15 }}>+</span>
-                      <span style={{ fontSize:8,color:'var(--t4)' }}>{idx+1}</span>
+                      <span style={{ fontSize:15,color:'var(--t4)' }}>{idx+1}</span>
                     </div>
                   )}
                 </div>
@@ -5163,23 +5168,23 @@ function QuickScreenManager() {
             {/* Same rule as addItem: toast only once the write has landed — save() toasts
                 its own failure and showToast is single-slot, so a premature success lies. */}
             <button onClick={async()=>{ if (await save([])) showToast('Quick Screen cleared','info'); }}
-              style={{ padding:'6px 14px',borderRadius:9,cursor:'pointer',fontFamily:'inherit',background:'var(--red-d)',border:'1px solid var(--red-b)',color:'var(--red)',fontSize:12,fontWeight:600 }}>Clear all</button>
+              style={{ padding:'6px 14px',borderRadius:9,cursor:'pointer',fontFamily:'inherit',background:'var(--red-d)',border:'1px solid var(--red-b)',color:'var(--red)',fontSize:15,fontWeight:600 }}>Clear all</button>
             <button onClick={async()=>{ const ids=allItems.slice(0,SLOTS).map(i=>i.id); if (await save(ids)) showToast('Auto-filled','success'); }}
-              style={{ padding:'6px 14px',borderRadius:9,cursor:'pointer',fontFamily:'inherit',background:'var(--bg3)',border:'1px solid var(--bdr2)',color:'var(--t2)',fontSize:12,fontWeight:600 }}>Auto-fill from menu</button>
+              style={{ padding:'6px 14px',borderRadius:9,cursor:'pointer',fontFamily:'inherit',background:'var(--bg3)',border:'1px solid var(--bdr2)',color:'var(--t2)',fontSize:15,fontWeight:600 }}>Auto-fill from menu</button>
           </div>
         </div>
       </div>
 
       {/* ── Right: item picker ───────────────────────────────────────── */}
-      <div style={{ width:280, display:'flex', flexDirection:'column', overflow:'hidden', background:'var(--bg1)', flexShrink:0 }}>
+      <div style={{ width:320, display:'flex', flexDirection:'column', overflow:'hidden', background:'var(--bg1)', flexShrink:0 }}>
         <div style={{ padding:'10px 12px', borderBottom:'1px solid var(--bdr)', flexShrink:0 }}>
-          <div style={{ fontSize:12, fontWeight:700, color:'var(--t2)', marginBottom:8 }}>Add items →</div>
+          <div style={{ fontSize:15, fontWeight:700, color:'var(--t2)', marginBottom:8 }}>Add items →</div>
           <div style={{ position:'relative', marginBottom:7 }}>
-            <span style={{ position:'absolute',left:8,top:'50%',transform:'translateY(-50%)',fontSize:11,color:'var(--t4)', display:'flex' }}><Icon name="search" size={13} /></span>
-            <input style={{ ...inp, paddingLeft:26, fontSize:11 }} value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search items…"/>
-            {search && <button onClick={()=>setSearch('')} style={{ position:'absolute',right:7,top:'50%',transform:'translateY(-50%)',background:'none',border:'none',color:'var(--t4)',cursor:'pointer',fontSize:13 }}>×</button>}
+            <span style={{ position:'absolute',left:8,top:'50%',transform:'translateY(-50%)',fontSize:15,color:'var(--t4)', display:'flex' }}><Icon name="search" size={13} /></span>
+            <input style={{ ...inp, paddingLeft:26, fontSize:15 }} value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search items…"/>
+            {search && <button onClick={()=>setSearch('')} style={{ position:'absolute',right:7,top:'50%',transform:'translateY(-50%)',background:'none',border:'none',color:'var(--t4)',cursor:'pointer',fontSize:16 }}>×</button>}
           </div>
-          <select value={catFilter} onChange={e=>setCatFilter(e.target.value)} style={{ ...inp, fontSize:11, cursor:'pointer' }}>
+          <select value={catFilter} onChange={e=>setCatFilter(e.target.value)} style={{ ...inp, fontSize:15, cursor:'pointer' }}>
             <option value="">All categories</option>
             {roots.map(c=><option key={c.id} value={c.id}>{c.label}</option>)}
           </select>
@@ -5204,12 +5209,12 @@ function QuickScreenManager() {
                 onMouseLeave={e=>{if(!inScreen)e.currentTarget.style.background='var(--bg1)';}}>
                 <div style={{ width:3,height:32,borderRadius:2,background:color,flexShrink:0 }}/>
                 <div style={{ flex:1,minWidth:0 }}>
-                  <div style={{ fontSize:11,fontWeight:700,color:'var(--t1)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap' }}>{item.menuName||item.name}</div>
-                  <div style={{ fontSize:9,color:'var(--t4)' }}>{cat?.icon && <EmojiIcon value={cat.icon} fallback="utensils" size={10} style={{ display:'inline-block', verticalAlign:'-1px', marginRight:3 }} />}{cat?.label} · {money(price)}</div>
+                  <div style={{ fontSize:15,fontWeight:700,color:'var(--t1)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap' }}>{item.menuName||item.name}</div>
+                  <div style={{ fontSize:15,color:'var(--t4)' }}>{cat?.icon && <EmojiIcon value={cat.icon} fallback="utensils" size={10} style={{ display:'inline-block', verticalAlign:'-1px', marginRight:3 }} />}{cat?.label} · {money(price)}</div>
                 </div>
                 {inScreen
-                  ? <span style={{ fontSize:9,fontWeight:700,color:'var(--grn)',flexShrink:0 }}>✓</span>
-                  : <span style={{ fontSize:14,color:'var(--acc)',flexShrink:0,fontWeight:300 }}>+</span>
+                  ? <span style={{ fontSize:15,fontWeight:700,color:'var(--grn)',flexShrink:0 }}>✓</span>
+                  : <span style={{ fontSize:17,color:'var(--acc)',flexShrink:0,fontWeight:300 }}>+</span>
                 }
               </div>
             );
