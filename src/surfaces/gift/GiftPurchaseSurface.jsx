@@ -10,7 +10,7 @@
 //   6. Customer lands on /gift/success with purchase_id in the query string
 
 import { useState, useEffect, useMemo } from 'react';
-import { callGiftPublic, formatAmount, giftSymbol, giftCurrency, buildGiftTheme, fetchGiftBranding, fetchGiftLimits, giftPresetsFor, GIFT_DEFAULT_LIMITS, giftUrl } from './giftHelpers';
+import { callGiftPublic, formatAmount, giftSymbol, giftCurrency, buildGiftTheme, fetchGiftBranding, fetchGiftLimits, fetchGiftExtras, giftPresetsFor, GIFT_DEFAULT_LIMITS, giftUrl } from './giftHelpers';
 import AdyenPaymentForm from '../../components/AdyenPaymentForm';
 import { supabase } from '../../lib/supabase';
 import { activeCountry } from '../../lib/regionPack';   // 5.12.212: a US gift page shows a US example number
@@ -24,6 +24,7 @@ export default function GiftPurchaseSurface({ location }) {
     fetchGiftBranding(location?.company_id).then(b => { if (b) setGiftBranding(b); });
     fetchGiftLimits(location?.company_id).then(l => { if (l) setLimits(l); });
   }, [location?.company_id]);
+
   const t = useMemo(() => buildGiftTheme(location, giftBranding), [location, giftBranding]);
   const presets = useMemo(() => giftPresetsFor(limits), [limits]);
   // Amount (minor units)
@@ -49,6 +50,42 @@ export default function GiftPurchaseSurface({ location }) {
   // form online and QR use. The server fixed the amount and the reference (`gift:<purchase id>`).
   const [adyenSession, setAdyenSession] = useState(null);
 
+  // 5.12.229: promo codes (online only) and gift card terms. A code makes the amounts the
+  // promo's own card values, each showing what the customer pays. The server prices it again.
+  const [venueTerms, setVenueTerms] = useState(null);
+  const [hasPromos, setHasPromos] = useState(false);
+  const [promoInput, setPromoInput] = useState(() => {
+    try { return (new URLSearchParams(window.location.search).get('promo') || '').toUpperCase(); } catch { return ''; }
+  });
+  const [promo, setPromo] = useState(null);          // { code, tiers: [{ value_minor, off_minor, charge_minor }], terms }
+  const [promoTerms, setPromoTerms] = useState(null);
+  const [promoError, setPromoError] = useState('');
+  const [promoBusy, setPromoBusy] = useState(false);
+  const [agreed, setAgreed] = useState(false);
+  const applyPromo = async (codeArg) => {
+    const code = String(codeArg ?? promoInput).trim().toUpperCase();
+    if (!code || promoBusy) return;
+    setPromoBusy(true); setPromoError('');
+    try {
+      const r = await callGiftPublic('gift-checkout-session', { action: 'quote', company_id: location.company_id, location_id: location.id, promo_code: code });
+      if (!r?.ok || !r.promo) throw new Error(r?.error || 'That promo code is not valid.');
+      setPromo(r.promo); setPromoTerms(r.terms || null); setAgreed(false);
+      setIsCustom(false); setCustomAmount('');
+      setSelectedPreset(r.promo.tiers?.[0]?.value_minor || null);
+    } catch (e) {
+      setPromo(null); setPromoTerms(null); setPromoError(e.message || 'That promo code is not valid.');
+    } finally { setPromoBusy(false); }
+  };
+  const removePromo = () => { setPromo(null); setPromoTerms(null); setPromoInput(''); setPromoError(''); setSelectedPreset(null); setAgreed(false); };
+  useEffect(() => {
+    fetchGiftExtras(location?.company_id).then(x => { setVenueTerms(x.terms); setHasPromos(x.hasPromos); });
+  }, [location?.company_id]);
+  // A link with ?promo=CODE fills the box and applies it once the page knows the venue.
+  useEffect(() => {
+    if (promoInput && location?.company_id && !promo) applyPromo(promoInput);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location?.company_id]);
+
   // Resolve the amount
   const amountMinor = useMemo(() => {
     if (isCustom) {
@@ -63,8 +100,12 @@ export default function GiftPurchaseSurface({ location }) {
   // v5.5.220: phone mandatory — links purchase to customer profile for loyalty
   const phoneClean = senderPhone.replace(/[^\d+]/g, '');
   const phoneValid = phoneClean.length >= 10;
+  const promoTier = promo ? (promo.tiers || []).find(x => x.value_minor === amountMinor) || null : null;
+  const payMinor = promoTier ? promoTier.charge_minor : amountMinor;
+  const shownTerms = promo ? promoTerms : venueTerms;
   const canSubmit = amountMinor >= limits.minMinor && amountMinor <= limits.maxMinor && senderName.trim() && senderEmail.trim() && phoneValid
-    && (deliveryType === 'self' || (recipientName.trim() && recipientEmail.trim()));
+    && (deliveryType === 'self' || (recipientName.trim() && recipientEmail.trim()))
+    && (!promo || !!promoTier) && (!shownTerms || agreed);
 
   const handleBuy = async () => {
     if (!canSubmit || loading) return;
@@ -75,6 +116,7 @@ export default function GiftPurchaseSurface({ location }) {
         company_id: location.company_id,
         location_id: location.id,
         amount_minor: amountMinor,
+        promo_code: promo?.code || null,
         sender_name: senderName.trim(),
         sender_email: senderEmail.trim(),
         sender_phone: senderPhone.trim(),
@@ -154,7 +196,16 @@ export default function GiftPurchaseSurface({ location }) {
           <div style={{
             display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10,
           }}>
-            {presets.map(amt => (
+            {promo ? promo.tiers.map(x => (
+              <AmountChip
+                key={x.value_minor}
+                label={formatAmount(x.value_minor)}
+                sub={`Pay ${formatAmount(x.charge_minor)}`}
+                selected={selectedPreset === x.value_minor}
+                onClick={() => { setSelectedPreset(x.value_minor); setIsCustom(false); }}
+                t={t}
+              />
+            )) : presets.map(amt => (
               <AmountChip
                 key={amt}
                 label={formatAmount(amt)}
@@ -165,8 +216,46 @@ export default function GiftPurchaseSurface({ location }) {
             ))}
           </div>
 
-          {/* Custom amount */}
-          <div style={{ marginTop: 12 }}>
+          {/* 5.12.229: promo code */}
+          {(hasPromos || promo || promoInput) && (
+            <div style={{ marginTop: 14 }}>
+              {promo ? (
+                <div style={{
+                  display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10,
+                  padding: '10px 14px', borderRadius: 10, border: `1px solid ${t.accent}`, background: t.accent + '14',
+                }}>
+                  <span style={{ fontSize: 13, fontWeight: 700 }}>Promo <b>{promo.code}</b> applied</span>
+                  <button onClick={removePromo} style={{ background: 'none', border: 'none', color: t.textMuted, fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>Remove</button>
+                </div>
+              ) : (
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <input
+                    value={promoInput}
+                    onChange={e => setPromoInput(e.target.value.toUpperCase().replace(/\s/g, ''))}
+                    onKeyDown={e => { if (e.key === 'Enter') applyPromo(); }}
+                    placeholder="Promo code"
+                    autoCapitalize="characters"
+                    style={{
+                      flex: 1, minWidth: 0, padding: '12px 14px', borderRadius: 10,
+                      border: `1px solid ${t.border}`, background: t.inputBg, color: t.text,
+                      fontSize: 16, fontWeight: 700, letterSpacing: '0.06em', boxSizing: 'border-box', outline: 'none', fontFamily: 'inherit',
+                    }}
+                  />
+                  <button onClick={() => applyPromo()} disabled={!promoInput.trim() || promoBusy}
+                    style={{
+                      padding: '0 18px', borderRadius: 10, border: `1px solid ${t.accent}`, background: 'transparent',
+                      color: t.accent, fontWeight: 800, fontSize: 14, cursor: 'pointer', opacity: (!promoInput.trim() || promoBusy) ? 0.5 : 1,
+                    }}>
+                    {promoBusy ? '...' : 'Apply'}
+                  </button>
+                </div>
+              )}
+              {promoError && <div style={{ fontSize: 12, color: t.error, marginTop: 6 }}>{promoError}</div>}
+            </div>
+          )}
+
+          {/* Custom amount (not with a promo: a promo works on its own card values only) */}
+          {!promo && <div style={{ marginTop: 12 }}>
             <button
               onClick={() => { setIsCustom(true); setSelectedPreset(null); }}
               style={{
@@ -210,7 +299,7 @@ export default function GiftPurchaseSurface({ location }) {
                 )}
               </div>
             )}
-          </div>
+          </div>}
         </Section>
 
         {/* ── Your details ───────────────────────────────── */}
@@ -305,8 +394,20 @@ export default function GiftPurchaseSurface({ location }) {
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span style={{ fontSize: 14, fontWeight: 600, color: t.textMuted }}>Gift card value</span>
-              <span style={{ fontSize: 22, fontWeight: 800 }}>{formatAmount(amountMinor)}</span>
+              <span style={{ fontSize: promoTier ? 16 : 22, fontWeight: 800 }}>{formatAmount(amountMinor)}</span>
             </div>
+            {promoTier && (
+              <>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 6, color: t.accent }}>
+                  <span style={{ fontSize: 13, fontWeight: 700 }}>Promo {promo.code}</span>
+                  <span style={{ fontSize: 14, fontWeight: 800 }}>-{formatAmount(promoTier.off_minor)}</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, paddingTop: 8, borderTop: `1px solid ${t.border}` }}>
+                  <span style={{ fontSize: 14, fontWeight: 700 }}>You pay</span>
+                  <span style={{ fontSize: 22, fontWeight: 800 }}>{formatAmount(payMinor)}</span>
+                </div>
+              </>
+            )}
             {deliveryType === 'email' && recipientName && (
               <div style={{ fontSize: 12, color: t.textMuted, marginTop: 8 }}>
                 Delivered by email to <b style={{ color: t.text }}>{recipientName}</b>
@@ -317,6 +418,21 @@ export default function GiftPurchaseSurface({ location }) {
                 Sent to your email
               </div>
             )}
+          </div>
+        )}
+
+        {/* 5.12.229: terms and conditions, agreed before payment */}
+        {!adyenSession && shownTerms && (
+          <div style={{
+            background: t.card, border: `1px solid ${t.border}`, borderRadius: t.radius,
+            padding: '16px 20px', marginBottom: 16,
+          }}>
+            <div style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', opacity: 0.7, marginBottom: 8 }}>Terms and conditions</div>
+            <div style={{ fontSize: 12, lineHeight: 1.55, color: t.textMuted, whiteSpace: 'pre-wrap', maxHeight: 180, overflowY: 'auto' }}>{shownTerms}</div>
+            <label style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 12, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+              <input type="checkbox" checked={agreed} onChange={e => setAgreed(e.target.checked)} style={{ width: 18, height: 18, accentColor: t.accent }} />
+              I agree to the terms and conditions
+            </label>
           </div>
         )}
 
@@ -342,7 +458,9 @@ export default function GiftPurchaseSurface({ location }) {
             marginBottom: 16,
           }}
         >
-          {loading ? 'Starting payment…' : `Buy ${amountMinor > 0 ? formatAmount(amountMinor) : ''} Gift Card`}
+          {loading ? 'Starting payment…' : promoTier
+            ? `Pay ${formatAmount(payMinor)} for a ${formatAmount(amountMinor)} Gift Card`
+            : `Buy ${amountMinor > 0 ? formatAmount(amountMinor) : ''} Gift Card`}
         </button>
 
         {/* Links */}
@@ -405,7 +523,7 @@ function Input({ label, value, onChange, placeholder, type = 'text', t, inputMod
   );
 }
 
-function AmountChip({ label, selected, onClick, t }) {
+function AmountChip({ label, sub, selected, onClick, t }) {
   return (
     <button
       onClick={onClick}
@@ -418,6 +536,7 @@ function AmountChip({ label, selected, onClick, t }) {
       }}
     >
       {label}
+      {sub && <div style={{ fontSize: 11, fontWeight: 700, marginTop: 3, opacity: 0.8 }}>{sub}</div>}
     </button>
   );
 }

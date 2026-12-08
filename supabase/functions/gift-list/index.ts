@@ -63,12 +63,15 @@ Deno.serve(async (req) => {
   // issues the card) reads as 'paid', the status the screen knows.
   if (body.action === 'purchases' || body.kind === 'purchases') {
     if (!body.location_id) return json({ error: 'location_id required' }, 400);
-    const { data: rows, error: pErr } = await platformAdmin
+    // 5.12.229: the promo code and what was paid, when the columns exist (falls back without).
+    const list = (cols: string) => platformAdmin
       .from('gift_card_purchases')
-      .select(PURCHASE_LIST_COLUMNS)
+      .select(cols)
       .eq('company_id', companyId)
       .order('created_at', { ascending: false })
       .limit(Math.min(Number(body.limit) || 50, 200));
+    let { data: rows, error: pErr } = await list(`${PURCHASE_LIST_COLUMNS}, promo_code, charge_minor`);
+    if (pErr) ({ data: rows, error: pErr } = await list(PURCHASE_LIST_COLUMNS));
     if (pErr) return json({ error: pErr.message }, 500);
     const purchases = ((rows as any[]) ?? []).map((r) => ({ ...r, status: r.status === 'fulfilling' ? 'paid' : r.status }));
     return json({ purchases });
