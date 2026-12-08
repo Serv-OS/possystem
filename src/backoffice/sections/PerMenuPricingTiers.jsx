@@ -31,7 +31,7 @@ const inp = {
   padding: '6px 9px',
   color: 'var(--t1)',
   fontFamily: 'inherit',
-  fontSize: 12,
+  fontSize:15,
   outline: 'none',
 };
 
@@ -42,7 +42,7 @@ const btn = {
   padding: '6px 12px',
   color: 'var(--t1)',
   fontFamily: 'inherit',
-  fontSize: 12,
+  fontSize:15,
   cursor: 'pointer',
 };
 
@@ -115,16 +115,16 @@ export default function PerMenuPricingTiers({ item, onUpdate }) {
     <div style={{ marginTop: 18, paddingTop: 14, borderTop: '1px solid var(--bdr)' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
         <div>
-          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--t1)' }}>Per-menu pricing tiers</div>
-          <div style={{ fontSize: 10.5, color: 'var(--t3)', marginTop: 2 }}>Override prices for this item on specific menus (e.g. {activeRegionPack().country === 'US' ? 'a delivery app' : 'Deliveroo'} +0.50). Empty fields fall back to channel/base above.</div>
+          <div style={{ fontSize:15, fontWeight: 700, color: 'var(--t1)' }}>Per-menu pricing tiers</div>
+          <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>Override prices for this item on specific menus (e.g. {activeRegionPack().country === 'US' ? 'a delivery app' : 'Deliveroo'} +0.50). Empty fields fall back to channel/base above.</div>
         </div>
         {hasAnyAvailable && (
-          <button onClick={addTier} style={Object.assign({}, btn, { fontSize: 11, padding: '5px 10px', whiteSpace: 'nowrap' })}>+ Add menu tier</button>
+          <button onClick={addTier} style={Object.assign({}, btn, { fontSize:15, padding: '5px 10px', whiteSpace: 'nowrap' })}>+ Add menu tier</button>
         )}
       </div>
 
       {tierEntries.length === 0 ? (
-        <div style={{ padding: '14px 12px', background: 'var(--bg2)', border: '1px dashed var(--bdr)', borderRadius: 6, fontSize: 11, color: 'var(--t3)', textAlign: 'center' }}>
+        <div style={{ padding: '14px 12px', background: 'var(--bg2)', border: '1px dashed var(--bdr)', borderRadius: 6, fontSize:15, color: 'var(--t3)', textAlign: 'center' }}>
           No menu tiers set. Item uses the prices above on every menu.
         </div>
       ) : (
@@ -136,12 +136,12 @@ export default function PerMenuPricingTiers({ item, onUpdate }) {
               <div key={menuId} style={{ background: 'var(--bg2)', border: '1px solid var(--bdr)', borderRadius: 7, padding: 10 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                   <select value={menuId} onChange={e => moveTier(menuId, e.target.value)}
-                    style={Object.assign({}, inp, { fontSize: 11.5, padding: '4px 8px', flex: 1, fontWeight: 600 })}>
+                    style={Object.assign({}, inp, { fontSize:15, padding: '4px 8px', flex: 1, fontWeight: 600 })}>
                     {!menu && <option value={menuId}>(unknown menu)</option>}
                     {remainingMenus.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
                   </select>
                   <button onClick={() => removeTier(menuId)} title="Remove this tier"
-                    style={{ background: 'none', border: '1px solid var(--bdr)', borderRadius: 5, color: 'var(--t3)', cursor: 'pointer', width: 24, height: 24, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, lineHeight: 1, flexShrink: 0 }}>x</button>
+                    style={{ background: 'none', border: '1px solid var(--bdr)', borderRadius: 5, color: 'var(--t3)', cursor: 'pointer', minWidth:32, minHeight:32, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize:17, lineHeight: 1, flexShrink: 0 }}>x</button>
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
                   {CHANNELS.map(({ k, label, fb }) => {
@@ -152,14 +152,14 @@ export default function PerMenuPricingTiers({ item, onUpdate }) {
                     const placeholder = k === 'all' ? '—' : (fallbackValue !== '' ? Number(fallbackValue).toFixed(2) : '0.00');
                     return (
                       <div key={k} style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                        <label style={{ fontSize: 9.5, fontWeight: 600, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '0.05em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</label>
+                        <label style={{ fontSize:15, fontWeight: 600, color: 'var(--t3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</label>
                         <div style={{ position: 'relative' }}>
-                          <span style={{ position: 'absolute', left: 8, top: '50%', transform: 'translateY(-50%)', color: 'var(--t4)', fontSize: 11, pointerEvents: 'none' }}>{currencySymbol()}</span>
+                          <span style={{ position: 'absolute', left: 8, top: '50%', transform: 'translateY(-50%)', color: 'var(--t4)', fontSize:15, pointerEvents: 'none' }}>{currencySymbol()}</span>
                           <input type="number" step="0.01" min="0" {...selectOnFocus}
                             value={v != null && v !== undefined ? v : ''}
                             onChange={e => setTierField(menuId, k, e.target.value)}
                             placeholder={placeholder}
-                            style={Object.assign({}, inp, { paddingLeft: 18, paddingRight: 6, fontSize: 11.5, width: '100%' })}
+                            style={Object.assign({}, inp, { paddingLeft: 18, paddingRight: 6, fontSize:15, width: '100%' })}
                           />
                         </div>
                       </div>

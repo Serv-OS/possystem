@@ -26,8 +26,8 @@ import {
   stepIncluded, INCLUDED_WORDS, INCLUDED_MAX,
 } from '../../lib/combo.js';
 
-const inp = { background:'var(--bg3)', border:'1.5px solid var(--bdr2)', borderRadius:9, padding:'8px 11px', color:'var(--t1)', fontSize:13, fontFamily:'inherit', outline:'none', width:'100%', boxSizing:'border-box' };
-const lbl = { fontSize:10, fontWeight:700, color:'var(--t3)', textTransform:'uppercase', letterSpacing:'.07em', display:'block', marginBottom:5 };
+const inp = { background:'var(--bg3)', border:'1.5px solid var(--bdr2)', borderRadius:9, padding:'8px 11px', color:'var(--t1)', fontSize:16, fontFamily:'inherit', outline:'none', width:'100%', boxSizing:'border-box' };
+const lbl = { fontSize:15, fontWeight:700, color:'var(--t3)', display:'block', marginBottom:5 };
 const KINDS = [
   { id: 'single', hint: 'Pick one, like a drink' },
   { id: 'multiple', hint: 'Pick a few, like sides' },
@@ -174,7 +174,7 @@ export default function ComboStepsTab({ item, menuItems = [], categories = [], o
   };
 
   const note = (tone, words, key) => (
-    <div key={key} style={{ fontSize:11.5, lineHeight:1.45, fontWeight:600, padding:'7px 10px', borderRadius:8, marginBottom:6,
+    <div key={key} style={{ fontSize:15, lineHeight:1.45, fontWeight:600, padding:'7px 10px', borderRadius:8, marginBottom:6,
       color: tone === 'stop' ? 'var(--red)' : tone === 'note' ? 'var(--amber, #F5A623)' : 'var(--t2)',
       background: tone === 'stop' ? 'var(--red-d)' : tone === 'note' ? 'rgba(245,166,35,.10)' : 'var(--bg3)',
       border:`1px solid ${tone === 'stop' ? 'var(--red-b)' : tone === 'note' ? 'rgba(245,166,35,.35)' : 'var(--bdr)'}` }}>{words}</div>
@@ -182,7 +182,7 @@ export default function ComboStepsTab({ item, menuItems = [], categories = [], o
 
   return (
     <div data-testid="combo-steps-tab" style={{ display:'flex', flexDirection:'column', gap:12 }}>
-      <div style={{ padding:'9px 12px', background:'var(--bg3)', borderRadius:10, fontSize:11.5, color:'var(--t3)', lineHeight:1.5 }}>
+      <div style={{ padding:'9px 12px', background:'var(--bg3)', borderRadius:10, fontSize:15, color:'var(--t3)', lineHeight:1.5 }}>
         A Combo is <strong style={{ color:'var(--t1)' }}>one product at a set price</strong>, built from real products in steps.
         Each pick goes to the kitchen as its own item, at its own station, with its own options. The Combo itself never prints in the kitchen.
         <div style={{ marginTop:5 }}>Set price: <strong style={{ color:'var(--acc)', fontFamily:'var(--font-mono)' }}>{money(setPrice)}</strong> <span style={{ color:'var(--t4)' }}>{priceWhere}</span></div>
@@ -195,7 +195,7 @@ export default function ComboStepsTab({ item, menuItems = [], categories = [], o
       {block && !readOnly && columnReady && comboHasSteps(item) && (
         <div data-testid="combo-steps-still-live">
           {note('stop', `This product still has ${steps.length === 1 ? '1 step' : `${steps.length} steps`}, and the POS still asks ${steps.length === 1 ? 'it' : 'them'}. Undo what is said above to edit ${steps.length === 1 ? 'it' : 'them'}, or take ${steps.length === 1 ? 'it' : 'them'} off.`, 'live')}
-          <button className="btn btn-ghost" data-testid="combo-steps-take-off" style={{ height:38, padding:'0 14px', fontSize:12.5, fontWeight:700 }} onClick={takeStepsOff}>Take the steps off</button>
+          <button className="btn btn-ghost" data-testid="combo-steps-take-off" style={{ height:38, padding:'0 14px', fontSize:17, fontWeight:700 }} onClick={takeStepsOff}>Take the steps off</button>
         </div>
       )}
 
@@ -206,7 +206,7 @@ export default function ComboStepsTab({ item, menuItems = [], categories = [], o
           {warnings.filter(w => !w.stepId).map((w, i) => note(w.level, w.words, `w${i}`))}
 
           {steps.length === 0 && (
-            <div style={{ padding:'18px 12px', textAlign:'center', border:'1.5px dashed var(--bdr2)', borderRadius:12, color:'var(--t3)', fontSize:12 }}>
+            <div style={{ padding:'18px 12px', textAlign:'center', border:'1.5px dashed var(--bdr2)', borderRadius:12, color:'var(--t3)', fontSize:15 }}>
               No steps yet. With no steps this product sells exactly as it does today.
             </div>
           )}
@@ -229,16 +229,16 @@ export default function ComboStepsTab({ item, menuItems = [], categories = [], o
 
                 {/* The step's head: its number, name and rule in words. Tap to open. */}
                 <div style={{ display:'flex', alignItems:'center', gap:8, padding:'10px 12px', cursor:'pointer' }} onClick={() => openStep(isOpen ? null : s.id)}>
-                  <span style={{ fontSize:10, color:'var(--t4)', cursor:'grab', flexShrink:0 }} title="Drag to reorder">⠿</span>
-                  <span style={{ width:22, height:22, borderRadius:'50%', background:'var(--acc)', color:'#0b0c10', fontSize:11, fontWeight:800, display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}>{si + 1}</span>
+                  <span style={{ fontSize:15, color:'var(--t4)', cursor:'grab', flexShrink:0 }} title="Drag to reorder">⠿</span>
+                  <span style={{ minWidth:30, minHeight:30, borderRadius:'50%', background:'var(--acc)', color:'#0b0c10', fontSize:15, fontWeight:800, display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}>{si + 1}</span>
                   <div style={{ flex:1, minWidth:0 }}>
-                    <div style={{ fontSize:13, fontWeight:700, color:'var(--t1)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{s.name}</div>
-                    <div style={{ fontSize:10.5, color:'var(--t4)', marginTop:1 }}>{stepIncluded(s) ? `${INCLUDED_WORDS} · ${s.products.length} product${s.products.length === 1 ? '' : 's'} · ${s.max} item${s.max === 1 ? '' : 's'} in all` : `${STEP_KIND_WORDS[s.selectionType]} · ${s.products.length} product${s.products.length === 1 ? '' : 's'} · ${PRICING_WORDS[s.pricing]}${s.asIs ? ' · goes as it is' : ''}`}</div>
+                    <div style={{ fontSize:17, fontWeight:700, color:'var(--t1)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{s.name}</div>
+                    <div style={{ fontSize:15, color:'var(--t4)', marginTop:1 }}>{stepIncluded(s) ? `${INCLUDED_WORDS} · ${s.products.length} product${s.products.length === 1 ? '' : 's'} · ${s.max} item${s.max === 1 ? '' : 's'} in all` : `${STEP_KIND_WORDS[s.selectionType]} · ${s.products.length} product${s.products.length === 1 ? '' : 's'} · ${PRICING_WORDS[s.pricing]}${s.asIs ? ' · goes as it is' : ''}`}</div>
                   </div>
                   <div style={{ display:'flex', gap:3, flexShrink:0 }} onClick={e => e.stopPropagation()}>
-                    <button onClick={() => moveStep(si, si - 1)} disabled={si === 0} aria-label="Move this step up" style={{ width:26, height:26, borderRadius:6, border:'1px solid var(--bdr)', background:'var(--bg3)', color: si === 0 ? 'var(--t4)' : 'var(--t2)', cursor: si === 0 ? 'default' : 'pointer', fontSize:11, opacity: si === 0 ? .4 : 1 }}>▲</button>
-                    <button onClick={() => moveStep(si, si + 1)} disabled={si === steps.length - 1} aria-label="Move this step down" style={{ width:26, height:26, borderRadius:6, border:'1px solid var(--bdr)', background:'var(--bg3)', color: si === steps.length - 1 ? 'var(--t4)' : 'var(--t2)', cursor: si === steps.length - 1 ? 'default' : 'pointer', fontSize:11, opacity: si === steps.length - 1 ? .4 : 1 }}>▼</button>
-                    <button onClick={() => removeStep(s)} aria-label="Remove this step" style={{ width:26, height:26, borderRadius:6, border:'1px solid var(--red-b)', background:'var(--red-d)', color:'var(--red)', cursor:'pointer', fontSize:13 }}>×</button>
+                    <button onClick={() => moveStep(si, si - 1)} disabled={si === 0} aria-label="Move this step up" style={{ minWidth:34, minHeight:34, borderRadius:6, border:'1px solid var(--bdr)', background:'var(--bg3)', color: si === 0 ? 'var(--t4)' : 'var(--t2)', cursor: si === 0 ? 'default' : 'pointer', fontSize:15, opacity: si === 0 ? .4 : 1 }}>▲</button>
+                    <button onClick={() => moveStep(si, si + 1)} disabled={si === steps.length - 1} aria-label="Move this step down" style={{ minWidth:34, minHeight:34, borderRadius:6, border:'1px solid var(--bdr)', background:'var(--bg3)', color: si === steps.length - 1 ? 'var(--t4)' : 'var(--t2)', cursor: si === steps.length - 1 ? 'default' : 'pointer', fontSize:15, opacity: si === steps.length - 1 ? .4 : 1 }}>▼</button>
+                    <button onClick={() => removeStep(s)} aria-label="Remove this step" style={{ minWidth:34, minHeight:34, borderRadius:6, border:'1px solid var(--red-b)', background:'var(--red-d)', color:'var(--red)', cursor:'pointer', fontSize:16 }}>×</button>
                   </div>
                 </div>
                 {!isOpen && mine.length > 0 && <div style={{ padding:'0 12px 8px' }}>{mine.map((w, i) => note(w.level, w.words, i))}</div>}
@@ -262,15 +262,15 @@ export default function ComboStepsTab({ item, menuItems = [], categories = [], o
                             <button key={k.id} type="button" data-testid={`combo-kind-${k.id}`}
                               onClick={() => { if (!on) setStep(s.id, x => stepWithForm(x, { ...f, ...toKind(k.id) })); }}
                               style={{ padding:'8px 8px 7px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', textAlign:'left', border:`2px solid ${on ? 'var(--acc)' : 'var(--bdr)'}`, background: on ? 'var(--acc-d)' : 'var(--bg3)' }}>
-                              <div style={{ fontSize:11, fontWeight:700, color: on ? 'var(--acc)' : 'var(--t2)', lineHeight:1.25 }}>{KIND_WORDS[k.id]}</div>
-                              <div style={{ fontSize:9.5, color:'var(--t4)', lineHeight:1.35, marginTop:2 }}>{k.hint}</div>
+                              <div style={{ fontSize:15, fontWeight:700, color: on ? 'var(--acc)' : 'var(--t2)', lineHeight:1.25 }}>{KIND_WORDS[k.id]}</div>
+                              <div style={{ fontSize:15, color:'var(--t4)', lineHeight:1.35, marginTop:2 }}>{k.hint}</div>
                             </button>
                           );
                         })}
                       </div>
                       <div style={{ display:'flex', gap:14, flexWrap:'wrap', alignItems:'flex-end', marginTop:10 }}>
                         {f.choice !== 'quantity' && f.choice !== 'included' && (
-                          <label style={{ display:'flex', alignItems:'center', gap:7, fontSize:12, color:'var(--t1)', cursor:'pointer', minHeight:32 }}>
+                          <label style={{ display:'flex', alignItems:'center', gap:7, fontSize:15, color:'var(--t1)', cursor:'pointer', minHeight:32 }}>
                             <input type="checkbox" data-testid="combo-must-choose" checked={f.mustChoose} onChange={e => setStep(s.id, x => stepWithForm(x, { ...f, mustChoose: e.target.checked, min: e.target.checked ? Math.max(1, f.min) : 0 }))} />
                             Customers must choose
                           </label>
@@ -282,7 +282,7 @@ export default function ComboStepsTab({ item, menuItems = [], categories = [], o
                           <div><span style={lbl}>Up to</span><NumBox label="Up to" value={f.max} min={1} max={98} onCommit={v => setStep(s.id, x => stepWithForm(x, { ...f, max: v }))} /></div>
                         )}
                         {f.choice === 'multiple' && (
-                          <label style={{ display:'flex', alignItems:'center', gap:7, fontSize:12, color:'var(--t1)', cursor:'pointer', minHeight:32 }}>
+                          <label style={{ display:'flex', alignItems:'center', gap:7, fontSize:15, color:'var(--t1)', cursor:'pointer', minHeight:32 }}>
                             <input type="checkbox" data-testid="combo-no-limit" checked={f.max >= UNLIMITED} onChange={e => setStep(s.id, x => stepWithForm(x, { ...f, max: e.target.checked ? UNLIMITED : 3 }))} /> As many as they like
                           </label>
                         )}
@@ -291,12 +291,12 @@ export default function ComboStepsTab({ item, menuItems = [], categories = [], o
                         )}
                       </div>
                       {f.choice === 'multiple' && (
-                        <label style={{ display:'flex', alignItems:'center', gap:7, fontSize:12, color:'var(--t1)', cursor:'pointer', marginTop:8, minHeight:28 }}>
+                        <label style={{ display:'flex', alignItems:'center', gap:7, fontSize:15, color:'var(--t1)', cursor:'pointer', marginTop:8, minHeight:28 }}>
                           <input type="checkbox" data-testid="combo-once-each" checked={f.onceEach} onChange={e => setStep(s.id, x => stepWithForm(x, { ...f, onceEach: e.target.checked }))} />
                           Each product only once
                         </label>
                       )}
-                      <div data-testid="combo-step-sentence" style={{ marginTop:8, fontSize:12.5, fontWeight:700, color:'var(--t1)' }}>{stepSentence(s)}</div>
+                      <div data-testid="combo-step-sentence" style={{ marginTop:8, fontSize:17, fontWeight:700, color:'var(--t1)' }}>{stepSentence(s)}</div>
                     </div>
 
                     {stepIncluded(s) && note('info', 'Each product below is always in this Combo, at no extra price: nobody can remove or swap it. Each one goes to the kitchen as its own item. Tick Add ons to let staff and customers add that product\'s own options to it (paid options charge on top).', 'incl')}
@@ -311,8 +311,8 @@ export default function ComboStepsTab({ item, menuItems = [], categories = [], o
                           return (
                             <button key={id} type="button" data-testid={`combo-pricing-${id}`} onClick={() => { if (!on && keepPricesOk(s, id)) setStep(s.id, x => ({ ...x, pricing: id })); }}
                               style={{ padding:'8px 9px 7px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', textAlign:'left', border:`2px solid ${on ? 'var(--acc)' : 'var(--bdr)'}`, background: on ? 'var(--acc-d)' : 'var(--bg3)' }}>
-                              <div style={{ fontSize:11.5, fontWeight:700, color: on ? 'var(--acc)' : 'var(--t2)' }}>{PRICING_WORDS[id]}</div>
-                              <div style={{ fontSize:9.5, color:'var(--t4)', lineHeight:1.35, marginTop:2 }}>{hint}</div>
+                              <div style={{ fontSize:15, fontWeight:700, color: on ? 'var(--acc)' : 'var(--t2)' }}>{PRICING_WORDS[id]}</div>
+                              <div style={{ fontSize:15, color:'var(--t4)', lineHeight:1.35, marginTop:2 }}>{hint}</div>
                             </button>
                           );
                         })}
@@ -331,8 +331,8 @@ export default function ComboStepsTab({ item, menuItems = [], categories = [], o
                           return (
                             <button key={String(asIs)} type="button" data-testid={`combo-asis-${asIs ? 'on' : 'off'}`} disabled={readOnly} onClick={() => { if (!on) setStep(s.id, x => { const n = { ...x }; if (asIs) n.asIs = true; else delete n.asIs; return n; }); }}
                               style={{ padding:'8px 9px 7px', borderRadius:9, cursor: readOnly ? 'default' : 'pointer', fontFamily:'inherit', textAlign:'left', border:`2px solid ${on ? 'var(--acc)' : 'var(--bdr)'}`, background: on ? 'var(--acc-d)' : 'var(--bg3)' }}>
-                              <div style={{ fontSize:11.5, fontWeight:700, color: on ? 'var(--acc)' : 'var(--t2)' }}>{title}</div>
-                              <div style={{ fontSize:9.5, color:'var(--t4)', lineHeight:1.35, marginTop:2 }}>{hint}</div>
+                              <div style={{ fontSize:15, fontWeight:700, color: on ? 'var(--acc)' : 'var(--t2)' }}>{title}</div>
+                              <div style={{ fontSize:15, color:'var(--t4)', lineHeight:1.35, marginTop:2 }}>{hint}</div>
                             </button>
                           );
                         })}
@@ -371,37 +371,37 @@ export default function ComboStepsTab({ item, menuItems = [], categories = [], o
                             onDragEnd={() => { setDragProd(null); setOverProd(null); }}
                             style={{ display:'grid', gridTemplateColumns: stepIncluded(s) ? '14px 1fr auto auto 26px' : s.pricing === PRICING_SET ? '14px 1fr 86px 26px' : '14px 1fr auto 26px', gap:6, alignItems:'center', padding:'6px 8px', marginBottom:4, borderRadius:8,
                               border:`1px solid ${overProd === pi && dragProd?.step === s.id ? 'var(--acc)' : 'var(--bdr)'}`, background:'var(--bg3)', opacity: gone ? .6 : 1 }}>
-                            <span style={{ fontSize:10, color:'var(--t4)', cursor:'grab' }}>⠿</span>
+                            <span style={{ fontSize:15, color:'var(--t4)', cursor:'grab' }}>⠿</span>
                             <div style={{ minWidth:0 }}>
-                              <div style={{ fontSize:12, fontWeight:600, color: gone ? 'var(--red)' : 'var(--t1)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', textDecoration: gone ? 'line-through' : 'none' }}>
+                              <div style={{ fontSize:15, fontWeight:600, color: gone ? 'var(--red)' : 'var(--t1)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', textDecoration: gone ? 'line-through' : 'none' }}>
                                 {row ? (parent ? `${nameOf(parent)}, ${nameOf(row)}` : nameOf(row)) : 'Not on the menu any more'}
                               </div>
-                              {row && !gone && <div style={{ fontSize:10, color:'var(--t4)' }}>{(sizesOf.get(row.id) || []).length ? 'Any variant, asked on the POS · ' : ''}{priceWords(row)} on its own</div>}
+                              {row && !gone && <div style={{ fontSize:15, color:'var(--t4)' }}>{(sizesOf.get(row.id) || []).length ? 'Any variant, asked on the POS · ' : ''}{priceWords(row)} on its own</div>}
                             </div>
                             {stepIncluded(s) ? (
                               <>
                                 <div style={{ display:'flex', alignItems:'center', gap:4 }} title="How many of this product are in the Combo">
-                                  <span style={{ fontSize:10.5, color:'var(--t4)', fontWeight:700 }}>Qty</span>
-                                  {readOnly ? <strong style={{ fontSize:12 }}>{p.qty}</strong> : <NumBox label={`How many ${nameOf(row)}`} value={p.qty} min={1} max={INCLUDED_MAX} width={52} onCommit={v => setStep(s.id, x => ({ ...x, products: x.products.map(q => (q.itemId === p.itemId ? { ...q, qty: v } : q)) }))} />}
+                                  <span style={{ fontSize:15, color:'var(--t4)', fontWeight:700 }}>Qty</span>
+                                  {readOnly ? <strong style={{ fontSize:15 }}>{p.qty}</strong> : <NumBox label={`How many ${nameOf(row)}`} value={p.qty} min={1} max={INCLUDED_MAX} width={52} onCommit={v => setStep(s.id, x => ({ ...x, products: x.products.map(q => (q.itemId === p.itemId ? { ...q, qty: v } : q)) }))} />}
                                 </div>
-                                <label data-testid="combo-included-addons" style={{ display:'flex', alignItems:'center', gap:5, fontSize:11, fontWeight:600, color:'var(--t2)', cursor: readOnly ? 'default' : 'pointer', whiteSpace:'nowrap' }} title="Let staff and customers add this product's own options to it">
+                                <label data-testid="combo-included-addons" style={{ display:'flex', alignItems:'center', gap:5, fontSize:15, fontWeight:600, color:'var(--t2)', cursor: readOnly ? 'default' : 'pointer', whiteSpace:'nowrap' }} title="Let staff and customers add this product's own options to it">
                                   <input type="checkbox" disabled={readOnly} checked={p.addOns === true} onChange={e => setStep(s.id, x => ({ ...x, products: x.products.map(q => { if (q.itemId !== p.itemId) return q; const n = { ...q }; if (e.target.checked) n.addOns = true; else delete n.addOns; return n; }) }))} />
                                   Add ons
                                 </label>
                               </>
                             ) : s.pricing === PRICING_SET ? (
                               <div style={{ position:'relative' }} title="Price bump: added to the set price when this product is picked. Blank = none.">
-                                <span style={{ position:'absolute', left:7, top:'50%', transform:'translateY(-50%)', fontSize:10.5, color:'var(--t4)', fontWeight:700 }}>+{currencySymbol()}</span>
+                                <span style={{ position:'absolute', left:7, top:'50%', transform:'translateY(-50%)', fontSize:15, color:'var(--t4)', fontWeight:700 }}>+{currencySymbol()}</span>
                                 <input type="number" step="0.01" min="0" aria-label={`Price bump for ${nameOf(row)}`} {...selectOnFocus}
-                                  style={{ ...inp, paddingLeft:24, padding:'5px 6px 5px 24px', fontSize:12, color:'var(--acc)' }} placeholder="0.00"
+                                  style={{ ...inp, paddingLeft:24, padding:'5px 6px 5px 24px', fontSize:15, color:'var(--acc)' }} placeholder="0.00"
                                   value={bumpDraft[key] ?? (p.bump || '')} onChange={e => setBumpDraft(d => ({ ...d, [key]: e.target.value }))}
                                   onBlur={() => commitBump(s, p.itemId)} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
                               </div>
                             ) : (
-                              <span style={{ fontSize:11, fontWeight:700, color:'var(--acc)', fontFamily:'var(--font-mono)' }}>{row && !gone ? priceWords(row) : ''}</span>
+                              <span style={{ fontSize:15, fontWeight:700, color:'var(--acc)', fontFamily:'var(--font-mono)' }}>{row && !gone ? priceWords(row) : ''}</span>
                             )}
                             <button onClick={() => setStep(s.id, x => ({ ...x, products: x.products.filter(q => q.itemId !== p.itemId) }))} aria-label={`Take ${nameOf(row)} out of this step`}
-                              style={{ width:26, height:28, borderRadius:6, border:'1px solid var(--red-b)', background:'var(--red-d)', color:'var(--red)', cursor:'pointer', fontSize:13 }}>×</button>
+                              style={{ width:26, minHeight:36, borderRadius:6, border:'1px solid var(--red-b)', background:'var(--red-d)', color:'var(--red)', cursor:'pointer', fontSize:16 }}>×</button>
                           </div>
                         );
                       })}
@@ -410,10 +410,10 @@ export default function ComboStepsTab({ item, menuItems = [], categories = [], o
                       <div style={{ marginTop:8, border:'1px solid var(--bdr)', borderRadius:10, overflow:'hidden' }}>
                         <div style={{ position:'relative', borderBottom:'1px solid var(--bdr)' }}>
                           <span style={{ position:'absolute', left:9, top:'50%', transform:'translateY(-50%)', color:'var(--t4)', display:'flex' }}><Icon name="search" size={13} /></span>
-                          <input style={{ ...inp, border:'none', borderRadius:0, paddingLeft:28, fontSize:12 }} value={search} onChange={e => setSearch(e.target.value)} placeholder="Add products: find by name or category" aria-label="Find products to add" autoComplete="off" />
+                          <input style={{ ...inp, border:'none', borderRadius:0, paddingLeft:28, fontSize:15 }} value={search} onChange={e => setSearch(e.target.value)} placeholder="Add products: find by name or category" aria-label="Find products to add" autoComplete="off" />
                         </div>
                         <div data-testid="combo-product-list" style={{ maxHeight:210, overflowY:'auto', padding:4 }}>
-                          {candidates.length === 0 && <div style={{ padding:'14px 8px', textAlign:'center', fontSize:11, color:'var(--t4)' }}>Nothing matches “{search}”.</div>}
+                          {candidates.length === 0 && <div style={{ padding:'14px 8px', textAlign:'center', fontSize:15, color:'var(--t4)' }}>Nothing matches “{search}”.</div>}
                           {candidates.map(c => {
                             const has = s.products.some(p => p.itemId === c.row.id);
                             // An included item never asks a variant: add the variant itself.
@@ -421,11 +421,11 @@ export default function ComboStepsTab({ item, menuItems = [], categories = [], o
                             return (
                               <div key={c.row.id} style={{ display:'flex', alignItems:'center', gap:8, padding:'5px 8px', paddingLeft: c.size ? 22 : 8, borderRadius:7 }}>
                                 <div style={{ flex:1, minWidth:0 }}>
-                                  <div style={{ fontSize:12, fontWeight: c.size ? 500 : 600, color:'var(--t1)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{c.size ? `↳ ${nameOf(c.row)} only` : nameOf(c.row)}</div>
-                                  {!c.size && <div style={{ fontSize:10, color:'var(--t4)' }}>{catName.get(c.row.cat) || 'No category'} · {priceWords(c.row)}{(sizesOf.get(c.row.id) || []).length ? ' · any variant' : ''}</div>}
+                                  <div style={{ fontSize:15, fontWeight: c.size ? 500 : 600, color:'var(--t1)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{c.size ? `↳ ${nameOf(c.row)} only` : nameOf(c.row)}</div>
+                                  {!c.size && <div style={{ fontSize:15, color:'var(--t4)' }}>{catName.get(c.row.cat) || 'No category'} · {priceWords(c.row)}{(sizesOf.get(c.row.id) || []).length ? ' · any variant' : ''}</div>}
                                 </div>
                                 <button disabled={has || needsVariant} data-testid="combo-add-product" onClick={() => setStep(s.id, x => ({ ...x, products: [...x.products, stepIncluded(x) ? { itemId: c.row.id, bump: 0, qty: 1 } : { itemId: c.row.id, bump: 0 }] }))}
-                                  style={{ height:28, padding:'0 12px', borderRadius:7, cursor: has || needsVariant ? 'default' : 'pointer', fontFamily:'inherit', fontSize:11, fontWeight:800, flexShrink:0,
+                                  style={{ height:28, padding:'0 12px', borderRadius:7, cursor: has || needsVariant ? 'default' : 'pointer', fontFamily:'inherit', fontSize:15, fontWeight:800, flexShrink:0,
                                     border:`1px solid ${has || needsVariant ? 'var(--bdr)' : 'var(--acc-b)'}`, background: has || needsVariant ? 'transparent' : 'var(--acc-d)', color: has || needsVariant ? 'var(--t4)' : 'var(--acc)' }}>{has ? 'In this step' : needsVariant ? 'Pick a variant' : '+ Add'}</button>
                               </div>
                             );
@@ -439,7 +439,7 @@ export default function ComboStepsTab({ item, menuItems = [], categories = [], o
             );
           })}
 
-          {!readOnly && <button onClick={addStep} data-testid="combo-add-step" style={{ height:40, borderRadius:10, cursor:'pointer', fontFamily:'inherit', fontSize:13, fontWeight:800, border:'1.5px dashed var(--acc-b)', background:'var(--acc-d)', color:'var(--acc)' }}>+ Add a step</button>}
+          {!readOnly && <button onClick={addStep} data-testid="combo-add-step" style={{ height:40, borderRadius:10, cursor:'pointer', fontFamily:'inherit', fontSize:17, fontWeight:800, border:'1.5px dashed var(--acc-b)', background:'var(--acc-d)', color:'var(--acc)' }}>+ Add a step</button>}
         </>
       )}
     </div>

@@ -41,10 +41,10 @@ export default function MenuItemFactsPanel({ locationId, menuItemId, siteName = 
 
   const w = factsPanelWords(row);
   if (!w) return null;
-  const line = { fontSize: 12, color: 'var(--t2)', lineHeight: 1.5 };
+  const line = { fontSize:15, color: 'var(--t2)', lineHeight: 1.5 };
   return (
     <div style={{ marginTop: 14, padding: '10px 12px', borderRadius: 10, background: 'var(--bg2)', border: '1px solid var(--bdr)' }}>
-      <div style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--t2)', marginBottom: 4 }}>
+      <div style={{ fontSize:15, fontWeight: 800, color: 'var(--t2)', marginBottom: 4 }}>
         {siteName ? `From the recipe at ${siteName}` : PANEL_TITLE}
       </div>
       <div style={line}>Allergens: {w.allergens.length ? labels(w.allergens) : 'none from the ingredients yet'}</div>
@@ -52,7 +52,7 @@ export default function MenuItemFactsPanel({ locationId, menuItemId, siteName = 
       {w.kcal && <div style={line}>{w.kcal} a portion</div>}
       <div style={{ ...line, color: row?.checked_at ? 'var(--grn, #2f8f4e)' : 'var(--t3)' }}>{w.checked}</div>
       {w.check && <div style={{ ...line, color: 'var(--orn, #b45309)', fontWeight: 700 }}>{w.check}</div>}
-      <div style={{ fontSize: 11, color: 'var(--t4)', marginTop: 6, lineHeight: 1.5 }}>{PANEL_NOTE}</div>
+      <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 6, lineHeight: 1.5 }}>{PANEL_NOTE}</div>
     </div>
   );
 }
