@@ -17,7 +17,8 @@ import { supabase } from '../../lib/supabase';
 import { Icon } from '../../components/ServOSIcons';
 import AiActionItems from '../../surfaces/shared/AiActionItems';
 import AiAlertsControl from '../../surfaces/shared/AiAlertsControl';
-import { splitItems, doneTimeline, getAgents, setBriefLevel, setDoctorLevel, DOCTOR_LEVELS } from '../../lib/aiActions';
+import { splitItems, doneTimeline, getAgents, setBriefLevel, setDoctorLevel, decideAiAction, DOCTOR_LEVELS } from '../../lib/aiActions';
+import { helloLine, lanes, waitingWords, agentName, buttonWords, yesDoes, OPEN_SECTIONS, ringOf } from '../../lib/aiManagerView';
 
 const invoke = () => (supabase ? (name, opts) => supabase.functions.invoke(name, opts) : null);
 const mono = { fontFamily: 'var(--font-mono)' };
@@ -31,19 +32,80 @@ const CSS = `
 @media (prefers-reduced-motion:reduce){.sv-ai-dot{animation:none}}
 `;
 
-const panel = { padding: 16, borderRadius: 14, border: '1px solid var(--bdr)', background: 'var(--bg2)' };
-const h3 = { fontSize: 14, fontWeight: 800, color: 'var(--t1)', margin: 0 };
 
-function Head({ icon, title, count, right }) {
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-      <Icon name={icon} size={16} style={{ color: 'var(--acc)' }} />
-      <h3 style={h3}>{title}</h3>
-      {count > 0 && <span style={{ ...mono, fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 99, background: 'var(--red-d)', color: 'var(--red)' }}>{count}</span>}
-      <span style={{ marginLeft: 'auto' }}>{right}</span>
-    </div>
-  );
-}
+// 5.12.237: Design Language v1 for this page only (one page at a time, Peter reviews each). 17px
+// to read, nothing under 15px, 48px buttons (56 for Do now), red do now, amber today, green done,
+// violet AI. Colours come from the theme, so light and dark both work.
+const PAGE_CSS = `
+.aim{font-size:17px;line-height:1.5;color:var(--t1)}
+.aim h2,.aim h3,.aim h4{margin:0;text-wrap:balance}
+.aim-hello{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:center;padding:26px 28px;border-radius:20px;border:1px solid var(--bdr);
+  background:radial-gradient(120% 140% at 0% 0%,var(--grn-d),transparent 60%),var(--bg2);margin-bottom:24px}
+@media (max-width:760px){.aim-hello{grid-template-columns:1fr}}
+.aim-when{display:flex;align-items:center;gap:8px;font-family:var(--font-mono);font-size:15px;letter-spacing:.06em;color:var(--grn)}
+.aim-h1{margin:8px 0 6px!important;font-size:clamp(28px,3.2vw,38px);line-height:1.12;letter-spacing:-.02em;font-weight:700}
+.aim-h1 em{font-style:normal}
+.aim-red{color:var(--red)} .aim-green{color:var(--grn)}
+.aim-sub{margin:0;font-size:18px;color:var(--t2)}
+.aim-wins{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.aim-win{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:99px;background:var(--bg);border:1px solid var(--bdr);font-size:15px;font-weight:600}
+.aim-win i{width:10px;height:10px;border-radius:50%;background:var(--grn);display:inline-block}
+.aim-ring{width:132px;height:132px;position:relative;display:grid;place-items:center}
+.aim-ring svg{position:absolute;inset:0}
+.aim-ring b{font-size:32px;line-height:1;display:block;text-align:center}
+.aim-ring span{font-size:15px;color:var(--t3);display:block;text-align:center}
+.aim-b{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:12px;font:inherit;font-size:17px;font-weight:700;
+  border:2px solid transparent;cursor:pointer;transition:transform .08s ease,box-shadow .15s ease,border-color .15s}
+.aim-b:active{transform:translateY(1px)}
+.aim-b:disabled{opacity:.6;cursor:default}
+.aim-b:focus-visible{outline:3px solid var(--grn);outline-offset:2px}
+.aim-b-lg{min-height:56px;padding:0 26px;font-size:18px}
+.aim-b-go{background:var(--grn);color:#06130C;box-shadow:0 2px 0 rgba(0,0,0,.18),0 6px 16px rgba(21,194,106,.25)}
+.aim-b-go:hover:not(:disabled){box-shadow:0 2px 0 rgba(0,0,0,.18),0 8px 22px rgba(21,194,106,.4)}
+.aim-b-out{background:var(--bg);color:var(--t1);border-color:var(--bdr2);box-shadow:0 2px 0 rgba(0,0,0,.08)}
+.aim-b-out:hover:not(:disabled){border-color:var(--t2)}
+.aim-b-ai{background:var(--uv,#7C5CFF);color:#fff;box-shadow:0 2px 0 rgba(0,0,0,.18)}
+.aim-b-quiet{background:transparent;color:var(--t2);text-decoration:underline;text-underline-offset:4px;padding:0 10px}
+.aim-acts{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.aim-lane{display:grid;gap:14px}
+.aim-lane-h{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.aim-lane-h h3{font-size:21px;font-weight:700}
+.aim-tag{font-size:15px;font-weight:700;padding:4px 12px;border-radius:99px}
+.aim-tag-now{background:var(--red-d);color:var(--red)} .aim-tag-soon{background:rgba(245,166,35,.16);color:var(--orn)}
+.aim-task{background:var(--bg2);border:1px solid var(--bdr);border-radius:18px;padding:20px 22px;display:grid;gap:10px;box-shadow:0 1px 2px rgba(0,0,0,.06),0 10px 28px rgba(0,0,0,.06);transition:opacity .4s,transform .4s}
+.aim-now{border:2px solid var(--red)}
+.aim-soon{border-left:6px solid var(--orn)}
+.aim-gone{opacity:0;transform:translateX(40px) scale(.98)}
+.aim-meta{display:flex;gap:12px;flex-wrap:wrap;align-items:center;font-size:15px;color:var(--t3)}
+.aim-meta b{color:var(--uv,#7C5CFF)}
+.aim-title{font-size:21px;line-height:1.25;font-weight:700}
+.aim-now .aim-title{font-size:23px}
+.aim-why{margin:0;font-size:17px;color:var(--t2)}
+.aim-lines{margin:0;padding-left:20px;font-size:16px;color:var(--t2);display:grid;gap:2px}
+.aim-does{font-size:16px;color:var(--t2);background:var(--bg3);border-radius:12px;padding:10px 14px}
+.aim-small{font-size:15px;color:var(--t3)}
+.aim-err{font-size:16px;color:var(--red)}
+.aim-toast{display:flex;align-items:center;gap:10px;padding:14px 18px;border-radius:14px;background:var(--grn-d);border:1px solid var(--grn);font-weight:700;font-size:17px;margin-bottom:18px}
+.aim-toast-quiet{background:var(--bg3);border-color:var(--bdr)}
+.aim-clear{display:grid;place-items:center;text-align:center;gap:10px;padding:40px 20px;border-radius:20px;border:1px solid var(--bdr);
+  background:radial-gradient(80% 120% at 50% 0%,var(--grn-d),transparent 70%),var(--bg2)}
+.aim-clear h3{font-size:30px} .aim-clear p{margin:0;color:var(--t2);font-size:18px}
+.aim-big{width:88px;height:88px;border-radius:50%;background:var(--grn);color:#06130C;display:grid;place-items:center;animation:aimPop .5s cubic-bezier(.2,1.4,.4,1)}
+@keyframes aimPop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+.aim-card{background:var(--bg2);border:1px solid var(--bdr);border-radius:18px;padding:20px 22px;display:grid;gap:12px;align-content:start}
+.aim-card > h3{font-size:20px;font-weight:700}
+.aim-agents{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}
+@media (max-width:900px){.aim-agents{grid-template-columns:1fr}}
+.aim-agent{display:flex;gap:12px;align-items:center;padding:14px 0;border-top:1px solid var(--bdr);flex-wrap:wrap}
+.aim-seg{display:inline-flex;border:2px solid var(--bdr2);border-radius:12px;overflow:hidden}
+.aim-seg button{border:none;min-height:44px;padding:0 16px;font:inherit;font-size:15px;font-weight:700;cursor:pointer;background:transparent;color:var(--t2)}
+.aim-seg button[aria-pressed="true"]{background:var(--t1);color:var(--bg)}
+.aim-seg button:disabled{cursor:default}
+@media (prefers-reduced-motion:reduce){.aim-task,.aim-big{transition:none;animation:none}}
+`;
+
+const panel = { padding: 16, borderRadius: 14, border: '1px solid var(--bdr)', background: 'var(--bg2)' };
+
 
 /** The bell in the Back Office top bar: how many things wait for a Yes or No, from every page. */
 export function AiBell({ source, onOpen }) {
@@ -98,15 +160,15 @@ export function AiManagerStrip({ source, onOpen }) {
 
 function Briefs({ briefs }) {
   if (!briefs?.length) {
-    return <div style={{ fontSize: 12.5, color: 'var(--t3)' }}>Written each morning, between 6am and 11am, for every venue with sales yesterday.</div>;
+    return <div style={{ fontSize: 16, color: 'var(--t3)' }}>Written each morning, between 6am and 11am, for every venue with sales yesterday.</div>;
   }
   return (
     <div style={{ display: 'grid', gap: 12 }}>
       {briefs.map((b) => (
         <div key={b.id}>
-          <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--t2)' }}>{b.venue}<span style={{ color: 'var(--t3)', fontWeight: 600 }}> · how {b.report_day} went</span></div>
+          <div style={{ fontSize: 17, fontWeight: 700, color: 'var(--t1)' }}>{b.venue}<span style={{ color: 'var(--t3)', fontWeight: 500 }}> · how {b.report_day} went</span></div>
           <ul style={{ margin: '6px 0 0', paddingLeft: 18, display: 'grid', gap: 4 }}>
-            {(b.bullets || []).map((x, i) => <li key={i} style={{ fontSize: 13, lineHeight: 1.45, color: 'var(--t2)' }}>{x.text}</li>)}
+            {(b.bullets || []).map((x, i) => <li key={i} style={{ fontSize: 17, lineHeight: 1.5, color: 'var(--t2)' }}>{x.text}</li>)}
           </ul>
         </div>
       ))}
@@ -118,18 +180,18 @@ const TONE = { done: { bg: 'var(--grn-d)', fg: 'var(--grn)', icon: 'check' }, fa
 
 function Timeline({ items }) {
   const rows = doneTimeline(items);
-  if (!rows.length) return <div style={{ fontSize: 12.5, color: 'var(--t3)' }}>Nothing yet today. Every Yes, No and fix shows here, with who said so.</div>;
+  if (!rows.length) return <div style={{ fontSize: 16, color: 'var(--t3)' }}>Nothing yet today. Every Yes, No and fix shows here, with who said so.</div>;
   return (
     <div style={{ display: 'grid' }}>
       {rows.slice(0, 12).map((r) => {
         const t = TONE[r.tone];
         return (
-          <div key={r.id} style={{ display: 'grid', gridTemplateColumns: '64px 22px minmax(0,1fr)', gap: 8, padding: '7px 0', alignItems: 'start' }}>
-            <span style={{ ...mono, fontSize: 11.5, color: 'var(--t3)', paddingTop: 3, whiteSpace: 'nowrap' }}>{hhmm(r.at)}</span>
-            <span style={{ width: 22, height: 22, borderRadius: 7, display: 'grid', placeItems: 'center', background: t.bg, color: t.fg }}><Icon name={t.icon} size={13} /></span>
+          <div key={r.id} style={{ display: 'grid', gridTemplateColumns: '64px 28px minmax(0,1fr)', gap: 10, padding: '10px 0', borderTop: '1px solid var(--bdr)', alignItems: 'start' }}>
+            <span style={{ ...mono, fontSize: 15, color: 'var(--t3)', paddingTop: 2, whiteSpace: 'nowrap' }}>{hhmm(r.at)}</span>
+            <span style={{ width: 28, height: 28, borderRadius: 9, display: 'grid', placeItems: 'center', background: t.bg, color: t.fg }}><Icon name={t.icon} size={16} /></span>
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 13, color: 'var(--t1)', lineHeight: 1.35 }}>{r.title}</div>
-              <div style={{ fontSize: 11.5, color: 'var(--t3)' }}>{[r.venue, r.who, r.words].filter(Boolean).join(' · ')}</div>
+              <div style={{ fontSize: 17, color: 'var(--t1)', lineHeight: 1.35 }}>{r.title}</div>
+              <div style={{ fontSize: 15, color: 'var(--t3)' }}>{[r.venue, r.who, r.words].filter(Boolean).join(' · ')}</div>
             </div>
           </div>
         );
@@ -138,7 +200,6 @@ function Timeline({ items }) {
   );
 }
 
-const COMING = [];
 // The On/Off agents and the server name of each (5.12.235 shift, 5.12.236 the rest).
 const OPS_KEYS = { shift: 'shift_manager', stock: 'stock_watch', customers: 'customer_care', money: 'cards_cash' };
 
@@ -159,31 +220,30 @@ function Agents({ devices }) {
   };
   const lastLook = (devices || []).map((d) => Date.parse(d.last_run_at || '')).filter(Number.isFinite).sort((a, b) => b - a)[0];
   const seg = (agent, options, value) => (
-    <div role="group" style={{ display: 'inline-flex', border: '1px solid var(--bdr)', borderRadius: 9, overflow: 'hidden' }}>
+    <div role="group" aria-label="Switch" className="aim-seg">
       {options.map(([level, label]) => (
-        <button key={level} type="button" aria-pressed={value === level} disabled={!s.mayChange || saving === agent} onClick={() => save(agent, level)}
-          style={{ border: 'none', padding: '5px 10px', fontSize: 12, fontWeight: 700, fontFamily: 'inherit', cursor: s.mayChange ? 'pointer' : 'default',
-            background: value === level ? 'var(--t1)' : 'transparent', color: value === level ? 'var(--bg)' : 'var(--t2)' }}>{label}</button>
+        <button key={level} type="button" aria-pressed={value === level} disabled={!s.mayChange || saving === agent} onClick={() => save(agent, level)}>{label}</button>
       ))}
     </div>
   );
   const row = (icon, name, words, on, control) => (
-    <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '10px 0', borderTop: '1px solid var(--bdr)', flexWrap: 'wrap' }}>
-      <Icon name={icon} size={16} style={{ color: on ? 'var(--acc)' : 'var(--t4)', marginTop: 2 }} />
-      <div style={{ flex: '1 1 160px', minWidth: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+    <div className="aim-agent">
+      <Icon name={icon} size={20} style={{ color: on ? 'var(--uv, #7C5CFF)' : 'var(--t4)' }} />
+      <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           {on ? <span className="sv-ai-dot" aria-hidden /> : <span aria-hidden style={{ width: 8, height: 8, borderRadius: 4, background: 'var(--t4)' }} />}
-          <span style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--t1)' }}>{name}</span>
+          <span style={{ fontSize: 17, fontWeight: 700, color: 'var(--t1)' }}>{name}</span>
         </div>
-        <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 2 }}>{words}</div>
+        <div style={{ fontSize: 15, color: 'var(--t3)', marginTop: 2 }}>{words}</div>
       </div>
       {control}
     </div>
   );
-  if (s.loading) return <div style={{ fontSize: 12.5, color: 'var(--t3)' }}>Loading…</div>;
+  if (s.loading) return <div style={{ fontSize: 16, color: 'var(--t3)' }}>Loading…</div>;
   const doc = DOCTOR_LEVELS.find((l) => l.level === s.doctor);
   return (
     <div>
+      <div className="aim-agents">
       {row('sunrise', 'Morning brief', s.brief === 'off' ? 'Off. No brief is written.' : 'Writes how yesterday went for each venue, each morning, and suggests what to do.', s.brief !== 'off',
         seg('brief', [['suggest', 'On'], ['off', 'Off']], s.brief))}
       {row('print', 'Device doctor', `${doc ? doc.words : ''}${lastLook && s.doctor !== 'off' ? ` Last check ${hhmm(lastLook)}.` : ''}`, s.doctor !== 'off',
@@ -196,76 +256,153 @@ function Agents({ devices }) {
         seg('customers', [['suggest', 'On'], ['off', 'Off']], s.customers))}
       {row('card', 'Cards and cash', s.money === 'off' ? 'Off. Card readers and cash ups are not watched.' : 'Tells you straight away when a card was charged but is not on a check, or a reader keeps failing, and when a drawer was not cashed up.', s.money !== 'off',
         seg('money', [['suggest', 'On'], ['off', 'Off']], s.money))}
-      {COMING.map(([icon, name, words]) => row(icon, name, words, false,
-        <span style={{ ...mono, fontSize: 10.5, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--t3)', padding: '4px 8px', borderRadius: 6, background: 'var(--bg3)' }}>Next release</span>))}
-      {!s.mayChange && <div style={{ fontSize: 11.5, color: 'var(--t3)', marginTop: 6 }}>An owner or admin can turn agents on or off.</div>}
-      {s.error && <div style={{ fontSize: 12, color: 'var(--red)', marginTop: 6 }}>{s.error}</div>}
+      </div>
+      {!s.mayChange && <div style={{ fontSize: 15, color: 'var(--t3)', marginTop: 6 }}>An owner or admin can turn agents on or off.</div>}
+      {s.error && <div style={{ fontSize: 16, color: 'var(--red)', marginTop: 6 }}>{s.error}</div>}
     </div>
   );
 }
 
-/** The full AI Manager screen (sidebar: AI Manager). */
-export default function AiManager({ source, canOpen, setSection }) {
+/** The full AI Manager screen (sidebar: AI Manager). 5.12.237: Design Language v1, the page Peter voted Yes on. */
+export default function AiManager({ source, canOpen, setSection, userName }) {
   const { waiting } = splitItems(source?.items);
-  const venues = new Set((source?.items || []).map((i) => i.location_id).concat((source?.briefs || []).map((b) => b.location_id)).filter(Boolean)).size;
+  const [gone, setGone] = useState({});         // id -> 'yes' | 'no' while the card slides away
+  const [toast, setToast] = useState(null);     // { ok, text }
+  const [busy, setBusy] = useState({});
+  const [errs, setErrs] = useState({});
+  const now = new Date();
   const mayAsk = typeof canOpen === 'function' ? canOpen('ai') : true;
+  const mayOpen = (sec) => (typeof canOpen === 'function' ? canOpen(sec) : true);
   if (source?.needsUpdate) {
-    return <div style={{ padding: 24, color: 'var(--t3)', fontSize: 13 }}>The AI Manager needs the database update 20270109a before it can start.</div>;
+    return <div style={{ padding: 24, color: 'var(--t3)', fontSize: 17 }}>The AI Manager needs the database update 20270109a before it can start.</div>;
   }
-  return (
-    <div style={{ padding: '18px 24px 40px', overflowY: 'auto', height: '100%', boxSizing: 'border-box' }}>
-      <style>{CSS}</style>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span className="sv-ai-dot" aria-hidden />
-            <span style={{ ...mono, fontSize: 11, letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--grn)' }}>Working</span>
-          </div>
-          <div style={{ fontSize: 13, color: 'var(--t3)', marginTop: 4 }}>
-            The AI checks your {venues > 1 ? `${venues} venues` : 'venue'} all day and asks before it changes anything.
-          </div>
-        </div>
-        <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={source?.load}><Icon name="refresh" size={14} /> Check now</button>
-          {mayAsk && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSection('ai')}>History and AI impact</button>}
-        </div>
-      </div>
+  const shown = waiting.filter((i) => !gone[i.id] || gone[i.id] === 'leaving');
+  const { now: doNow, today } = lanes(shown);
+  const doneToday = doneTimeline(source?.items).filter((d) => d.status === 'done').length;
+  const ring = ringOf(doneToday, waiting.length);
+  const hello = helloLine({ hour: now.getHours(), userName, waiting: waiting.length });
+  const devices = source?.devices || [];
+  const printers = devices.reduce((n, d) => n + (Number(d?.summary?.printers) || 0), 0);
+  const printersDown = devices.reduce((n, d) => n + (Number(d?.summary?.printers_down) || 0), 0);
+  const wins = [];
+  if (doneToday) wins.push(`${doneToday} job${doneToday === 1 ? '' : 's'} done for you today`);
+  if (printers && !printersDown) wins.push(`All ${printers} printer${printers === 1 ? '' : 's'} answering`);
+  if ((source?.briefs || []).length) wins.push(`Morning brief ready for ${source.briefs.length} venue${source.briefs.length === 1 ? '' : 's'}`);
 
-      <div className="sv-ai-grid">
-        <div style={{ display: 'grid', gap: 18, minWidth: 0 }}>
-          <section style={panel} aria-label="Needs you">
-            <Head icon="checkSquare" title="Needs you" count={waiting.length} right={<span style={{ fontSize: 11.5, color: 'var(--t3)' }}>Nothing happens unless you say Yes</span>} />
-            {source?.error && !source.items.length
-              ? <div style={{ fontSize: 12.5, color: 'var(--red)' }}>{source.error}</div>
-              : <AiActionItems source={source} variant="office" showVenue showBrief={false} hideHead showAnswered={false} emptyWords="Nothing needs you. The AI will ask here when something does." />}
-          </section>
-          <section style={panel} aria-label="Morning brief">
-            <Head icon="sunrise" title="Morning brief" />
-            <Briefs briefs={source?.briefs} />
-          </section>
+  const decide = async (item, decision) => {
+    if (busy[item.id]) return;
+    setBusy((b) => ({ ...b, [item.id]: true })); setErrs((e) => ({ ...e, [item.id]: '' }));
+    const r = await decideAiAction(invoke(), { id: item.id, decision, opsLocationId: item.location_id });
+    setBusy((b) => ({ ...b, [item.id]: false }));
+    if (!r.ok) {
+      setErrs((e) => ({ ...e, [item.id]: r.error }));
+      if (/already answered|expired/i.test(r.error)) source?.load?.();
+      return;
+    }
+    setGone((g) => ({ ...g, [item.id]: 'leaving' }));
+    const ok = decision === 'yes' && r.item?.status !== 'failed';
+    setToast({ ok, text: decision === 'no' ? 'Left for you. Nothing was changed.' : (r.item?.result_words || (item.is_write ? 'Done.' : 'Noted.')) });
+    setTimeout(() => { setGone((g) => ({ ...g, [item.id]: 'gone' })); source?.replace?.(r.item); }, 420);
+    setTimeout(() => setToast(null), 4000);
+  };
+
+  const card = (it, lane) => {
+    const w = buttonWords(it);
+    const does = yesDoes(it);
+    const open = OPEN_SECTIONS[it.open];
+    return (
+      <article key={it.id} className={`aim-task aim-${lane}${gone[it.id] === 'leaving' ? ' aim-gone' : ''}`}>
+        <div className="aim-meta"><b>{agentName(it.agent)}</b>{it.venue && <span>{it.venue}</span>}<span>{waitingWords(it.created_at)}</span></div>
+        <h4 className="aim-title">{it.title}</h4>
+        {it.why && <p className="aim-why">{it.why}</p>}
+        {it.lines?.length > 0 && <ul className="aim-lines">{it.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>}
+        {does && <div className="aim-does">{does}</div>}
+        {it.can_decide ? (
+          <div className="aim-acts">
+            <button type="button" className={`aim-b aim-b-go${lane === 'now' ? ' aim-b-lg' : ''}`} disabled={!!busy[it.id]} onClick={() => decide(it, 'yes')}>{busy[it.id] ? 'Working…' : w.yes}</button>
+            <button type="button" className={`aim-b aim-b-out${lane === 'now' ? ' aim-b-lg' : ''}`} disabled={!!busy[it.id]} onClick={() => decide(it, 'no')}>{w.no}</button>
+            {open && mayOpen(open.section) && <button type="button" className="aim-b aim-b-quiet" onClick={() => setSection(open.section)}>{open.label}</button>}
+          </div>
+        ) : (
+          <div className="aim-small">A manager decides this one.</div>
+        )}
+        {errs[it.id] && <div className="aim-err">{errs[it.id]}</div>}
+      </article>
+    );
+  };
+
+  return (
+    <div className="aim" style={{ padding: '22px 26px 48px', overflowY: 'auto', height: '100%', boxSizing: 'border-box' }}>
+      <style>{CSS}{PAGE_CSS}</style>
+
+      <section className="aim-hello" aria-label="Today">
+        <div style={{ minWidth: 0 }}>
+          <div className="aim-when"><span className="sv-ai-dot" aria-hidden /> {now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} · {hhmm(now.getTime())}</div>
+          <h2 className="aim-h1">{hello.hi} <em className={waiting.length ? 'aim-red' : 'aim-green'}>{hello.need}</em></h2>
+          <p className="aim-sub">
+            {waiting.length ? 'Everything else is running. ' : 'Nothing needs you. '}
+            The AI checks your venues all day and asks before it changes anything.
+          </p>
+          {wins.length > 0 && <div className="aim-wins">{wins.map((w) => <span key={w} className="aim-win"><i aria-hidden />{w}</span>)}</div>}
+          <div className="aim-acts" style={{ marginTop: 18 }}>
+            {mayAsk && <button type="button" className="aim-b aim-b-ai" onClick={() => setSection('ai')}><Icon name="sparkles" size={18} /> Ask AI</button>}
+            <button type="button" className="aim-b aim-b-out" onClick={source?.load}><Icon name="refresh" size={18} /> Check now</button>
+          </div>
         </div>
-        <div style={{ display: 'grid', gap: 18, minWidth: 0 }}>
-          <section style={panel} aria-label="Done by AI">
-            <Head icon="clock" title="Done by AI, last 24 hours" />
-            <Timeline items={source?.items} />
-          </section>
-          <section style={panel} aria-label="AI agents">
-            <Head icon="sparkles" title="AI agents" />
-            <Agents devices={source?.devices} />
-          </section>
-          {/* 5.12.234: alerts on this computer (AI Manager release 2) */}
-          <section style={panel} aria-label="Alerts">
-            <AiAlertsControl where="computer" />
-          </section>
-          {mayAsk && (
-            <section style={panel} aria-label="Ask AI">
-              <Head icon="chat" title="Ask AI" />
-              <div style={{ fontSize: 12.5, color: 'var(--t3)', marginBottom: 10 }}>Ask about any venue and any day: sales, labour, best sellers, who was on.</div>
-              <button type="button" className="btn btn-primary btn-sm" onClick={() => setSection('ai')}>Ask AI</button>
-            </section>
+        <div className="aim-ring" aria-label={`${ring.done} of ${ring.total} jobs done today`}>
+          <svg viewBox="0 0 132 132" aria-hidden><circle cx="66" cy="66" r="56" fill="none" stroke="var(--bdr)" strokeWidth="12" />
+            <circle cx="66" cy="66" r="56" fill="none" stroke="var(--grn)" strokeWidth="12" strokeLinecap="round" strokeDasharray="352" strokeDashoffset={352 * (1 - ring.part)} transform="rotate(-90 66 66)" style={{ transition: 'stroke-dashoffset .5s' }} /></svg>
+          <div><b>{ring.total ? `${ring.done}/${ring.total}` : '0'}</b><span>done today</span></div>
+        </div>
+      </section>
+
+      {toast && <div className={`aim-toast${toast.ok ? '' : ' aim-toast-quiet'}`} role="status">{toast.ok && <Icon name="check" size={18} />} {toast.text}</div>}
+
+      {source?.error && !source.items?.length && <div className="aim-err" style={{ fontSize: 17 }}>{source.error}</div>}
+
+      {source?.loading && !source.items?.length ? (
+        <div className="aim-small" style={{ padding: '18px 0' }}>Loading…</div>
+      ) : shown.length ? (
+        <div style={{ display: 'grid', gap: 26 }}>
+          {doNow.length > 0 && (
+            <div className="aim-lane">
+              <div className="aim-lane-h"><span className="aim-tag aim-tag-now">Do now</span><h3>Needs you in the next few minutes</h3></div>
+              {doNow.map((it) => card(it, 'now'))}
+            </div>
+          )}
+          {today.length > 0 && (
+            <div className="aim-lane">
+              <div className="aim-lane-h"><span className="aim-tag aim-tag-soon">Today</span><h3>When you have a minute</h3></div>
+              {today.map((it) => card(it, 'soon'))}
+            </div>
           )}
         </div>
+      ) : !source?.error && (
+        <section className="aim-clear" aria-label="All clear">
+          <div className="aim-big"><Icon name="check" size={44} /></div>
+          <h3>All clear. Nice work.</h3>
+          <p>Nothing needs you. The AI keeps watching and will ask here when something does.</p>
+        </section>
+      )}
+
+      <div className="sv-ai-grid" style={{ marginTop: 28 }}>
+        <section className="aim-card" aria-label="Done for you">
+          <h3>Done for you, last 24 hours</h3>
+          <Timeline items={source?.items} />
+        </section>
+        <section className="aim-card" aria-label="Morning brief">
+          <h3>Morning brief</h3>
+          <Briefs briefs={source?.briefs} />
+        </section>
       </div>
+      <section className="aim-card" aria-label="Your AI team" style={{ marginTop: 22 }}>
+        <h3>Your AI team</h3>
+        <Agents devices={source?.devices} />
+      </section>
+      {/* 5.12.234: alerts on this computer (AI Manager release 2) */}
+      <section className="aim-card" aria-label="Alerts" style={{ marginTop: 22 }}>
+        <AiAlertsControl where="computer" />
+      </section>
     </div>
   );
 }

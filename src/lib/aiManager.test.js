@@ -39,7 +39,7 @@ test('Back Office: its own sidebar item, a slim Overview strip, a bell, one load
   const bo = read('../backoffice/BackOfficeApp.jsx');
   assert.match(bo, /const aiItems = useActionItems\(\{ skip: isMock \|\| !authUser \|\| !secondStepOk \|\| !orgCtx \|\| !canOpen\('ai-manager'\), pollMs: 120000 \}\);/);
   assert.match(bo, /<AiBell source=\{aiItems\} onOpen=\{\(\) => setSection\('ai-manager'\)\} \/>/);
-  assert.match(bo, /\{section === 'ai-manager' && <AiManager source=\{aiItems\} canOpen=\{canOpen\} setSection=\{setSection\} \/>\}/);
+  assert.match(bo, /\{section === 'ai-manager' && <AiManager source=\{aiItems\} canOpen=\{canOpen\} setSection=\{setSection\} userName=\{[^}]+\} \/>\}/);
   assert.match(bo, /\{aiItems && <AiManagerStrip source=\{aiItems\} onOpen=\{\(\) => setSection\('ai-manager'\)\} \/>\}/);
   const ui = read('../backoffice/sections/AiManager.jsx');
   // The strip shows at most one item: it never pushes the sales down.

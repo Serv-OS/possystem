@@ -57,7 +57,7 @@ const BRIEF_LEVELS = ['suggest', 'off'];
 const briefLevelOf = (v: unknown) => (v === 'off' ? 'off' : 'suggest');
 import { isDoctorKind, doctorPayload, topicOf, DOCTOR_AGENT, DOCTOR_AUTONOMY, doctorAutonomyOf, AUTONOMY_WORDS } from '../_shared/deviceDoctor.js';
 import { runDoctorAction } from '../_shared/deviceDoctorExec.ts';
-import { cleanAlertDevice, cleanOpenUrl } from '../_shared/aiNotify.js';
+import { cleanAlertDevice, cleanOpenUrl, isUrgent } from '../_shared/aiNotify.js';
 import { SHIFT_AGENT, SHIFT_LEVELS, shiftLevelOf } from '../_shared/shiftManager.js';
 import { OPS_AGENTS, OPS_LEVELS, opsLevelOf } from '../_shared/opsAgents.js';
 import {
@@ -87,6 +87,8 @@ function shape(item: any, caller: any, names: Record<string, string>) {
   return {
     id: item.id, location_id: item.location_id, venue: names[item.location_id] || '', agent: item.agent,
     kind: item.kind, is_write: isWriteKind(item.kind), topic: topicOf(item), title: item.title, why: item.why || '',
+    // 5.12.237: the AI Manager puts urgent items under Do now, and links a note to the screen that fixes it.
+    urgent: isUrgent(item), open: typeof p.open === 'string' ? p.open.slice(0, 30) : null,
     lines: Array.isArray(p.display) ? p.display.slice(0, 30) : [],
     decision: item.kind === 'timeoff.decide' ? (p.decision || null) : null,
     status: item.status, created_at: item.created_at, expires_at: item.expires_at,

@@ -1,5 +1,15 @@
 export const CHANGELOG = [
   {
+    v: '5.12.237',
+    date: '8 Dec 2026',
+    items: [
+      'Back Office, AI Manager: new look, the first page in the new design. Bigger text, big buttons, and the important things first.',
+      'It says hello by name and tells you how many things need you, in red. All clear in green when nothing does.',
+      'Do now (red) for urgent things, Today (amber) for the rest. Buttons say what happens, for example "Yes, send the order" or "Yes, clock them out".',
+      'Notes link straight to the screen that fixes them, for example Open reviews.',
+    ],
+  },
+  {
     v: '5.12.236',
     date: '8 Dec 2026',
     items: [
