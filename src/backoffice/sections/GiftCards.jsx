@@ -1304,7 +1304,9 @@ function BalancesPanel() {
   const name = (id) => (id ? r?.siteNames?.[id] || 'Another site' : 'Back office / online');
   const csv = async () => {
     const { giftLedgerCsv } = await import('../../../supabase/functions/_shared/giftLedger.js');
-    const blob = new Blob([giftLedgerCsv(s, { siteName: name, currency: r?.currency || '' })], { type: 'text/csv' });
+    const { onlineGiftCsv } = await import('../../../supabase/functions/_shared/giftPromo.js');
+    const extra = r?.online?.count ? `\n${onlineGiftCsv(r.online, { siteName: name, currency: r?.currency || '' })}` : '';
+    const blob = new Blob([giftLedgerCsv(s, { siteName: name, currency: r?.currency || '' }) + extra], { type: 'text/csv' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `gift-card-balances-${from}-to-${to}.csv`; a.click();
   };
   const row = (label, v, strong) => (
@@ -1347,6 +1349,33 @@ function BalancesPanel() {
                 </tr>
               ))}</tbody>
             </table>
+          )}
+          {/* 5.12.230: gift cards sold online, the figures the accountant enters by hand */}
+          {r?.online?.count > 0 && (
+            <div style={{ marginTop: 20, maxWidth: 680 }}>
+              <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--t1)', marginBottom: 4 }}>Sold online: {r.online.count} card{r.online.count === 1 ? '' : 's'}</div>
+              <div style={{ fontSize: 12.5, color: 'var(--t3)', marginBottom: 8, lineHeight: 1.5 }}>
+                From 7 Dec 2026 gift cards sold on your website go into the daily QuickBooks entry or Xero invoice, to your Gift cards account. Before that date, enter these figures by hand.
+                The promo discount is what customers saved with a promo code: a marketing cost.
+              </div>
+              <div style={{ maxWidth: 520 }}>
+                {row('Money taken (card payments)', r.online.paid)}
+                {row('Promo discount (marketing cost)', r.online.promo_discount)}
+                {row('Gift card value owed (gift card liability)', r.online.card_value, true)}
+              </div>
+              {r.online.by_code.some((x) => x.code) && (
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, marginTop: 12 }}>
+                  <thead><tr style={{ textAlign: 'left', color: 'var(--t3)', fontSize: 12 }}><th style={{ padding: 6 }}>Promo code</th><th style={{ padding: 6, textAlign: 'right' }}>Cards</th><th style={{ padding: 6, textAlign: 'right' }}>Card value</th><th style={{ padding: 6, textAlign: 'right' }}>Paid</th><th style={{ padding: 6, textAlign: 'right' }}>Discount</th></tr></thead>
+                  <tbody>{r.online.by_code.map((x) => (
+                    <tr key={x.code || 'none'} style={{ borderTop: '1px solid var(--bdr)' }}>
+                      <td style={{ padding: 6, color: 'var(--t1)' }}>{x.code || 'No code'}</td>
+                      <td style={{ padding: 6, textAlign: 'right' }}>{x.count}</td>
+                      {[x.card_value, x.paid, x.promo_discount].map((v, i) => <td key={i} style={{ padding: 6, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{money(v)}</td>)}
+                    </tr>
+                  ))}</tbody>
+                </table>
+              )}
+            </div>
           )}
           <div style={{ fontSize: 12.5, color: 'var(--t2)', marginTop: 14, lineHeight: 1.7 }}>
             <div>Expired with money left: <b>{s.expired.count}</b> card{s.expired.count === 1 ? '' : 's'}, {money(s.expired.amount)}.</div>

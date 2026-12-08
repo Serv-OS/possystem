@@ -466,7 +466,7 @@ export default function SiteSetup({ locId, venue, siblings = [], postMode, onMod
         <div style={{ ...fieldRow, marginTop: 14 }}><span style={flabel}>Tips (owed to staff)</span><AcctSelect value={map.tipsAccount} list={liabilities} onChange={(v) => set({ tipsAccount: v })} /></div>
         <div style={fieldRow}><span style={flabel}>Service charge</span><AcctSelect value={map.serviceAccount} list={[...liabilities, ...revenue]} onChange={(v) => set({ serviceAccount: v })} /></div>
         <div style={fieldRow}><span style={flabel}>Gift card liability</span><AcctSelect value={map.giftLiabilityAccount} list={liabilities} onChange={(v) => set({ giftLiabilityAccount: v })} /></div>
-        {data.seen?.onlineGift && <div style={S.note}>Gift cards sold online are not in the daily invoice yet. Record them in Xero by hand for now.</div>}
+        {data.seen?.onlineGift && <div style={S.note}>Gift cards sold online go on the daily invoice from 7 Dec 2026: the card value to the gift card liability, any promo discount to Promotions, and the money paid into card clearing.</div>}
       </div>
 
       <div style={S.wide}>
