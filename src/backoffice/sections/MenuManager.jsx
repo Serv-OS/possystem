@@ -973,12 +973,12 @@ function MenuTab() {
               <div key={m.id}>
                 {/* mm-catrow gives the menu card the same hover-reveal behaviour
                     as the category rows (handoff marker 1). */}
-                <div className="mm-catrow" style={{ position:'relative', display:'flex', alignItems:'center', gap:4, marginBottom:4,
+                <div className="mm-catrow" style={{ position:'relative', display:'flex', flexWrap:'wrap', alignItems:'center', gap:4, marginBottom:4,
                   borderRadius:9, border:`1.5px solid ${selMenuId===m.id?'var(--acc)':'var(--bdr)'}`,
                   background:selMenuId===m.id?'var(--acc-d)':'var(--bg1)', transition:'all .1s' }}>
                   <button onClick={()=>{ setSelMenuId(m.id); setSelCatId(null); }}
                     style={{ flex:1, minWidth:0, display:'flex', flexDirection:'column', padding:'9px 10px', cursor:'pointer', fontFamily:'inherit', textAlign:'left', border:'none', background:'transparent' }}>
-                    <div title={m.name} style={{ fontSize:17, fontWeight:700, color:selMenuId===m.id?'var(--acc)':'var(--t1)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', paddingRight:44 }}>
+                    <div title={m.name} style={{ fontSize:17, fontWeight:700, color:selMenuId===m.id?'var(--acc)':'var(--t1)', whiteSpace:'normal', overflowWrap:'anywhere', lineHeight:1.25 }}>
                       {(m.isDefault ?? m.is_default)?'★ ':''}{m.name}
                       {sched && <span style={{ marginLeft:4, fontSize:15, color:'var(--t4)', display:'inline-flex', verticalAlign:'middle' }}><Icon name="clock" size={10} /></span>}
                     </div>
@@ -986,15 +986,15 @@ function MenuTab() {
                       {sched ? `${sched.days?.length||7}d · ${sched.from} to ${sched.to}` : 'Always active'}
                     </div>
                   </button>
-                  <span className="mm-acts" style={{ position:'absolute', right:7, top:7, display:'flex', gap:4 }}>
+                  {selMenuId===m.id && (<span className="mm-acts" style={{ flexBasis:'100%', display:'flex', flexWrap:'wrap', gap:6, padding:'0 10px 10px' }}>
                     <button onClick={()=>{ setEditingMenuId(isEditing ? null : m.id); }}
                       title="Edit menu settings"
-                      style={{ minWidth:28,minHeight:28,borderRadius:5,border:'1px solid var(--bdr)',background:isEditing?'var(--acc-d)':'var(--bg1)',color:isEditing?'var(--acc)':'var(--t3)',cursor:'pointer',fontSize:15,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>✎</button>
+                      style={{ minWidth:40,minHeight:40,borderRadius:8,border:'1px solid var(--bdr)',background:isEditing?'var(--acc-d)':'var(--bg1)',color:isEditing?'var(--acc)':'var(--t3)',cursor:'pointer',fontSize:17,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>✎</button>
                     {/* 5.12.130: a menu the Multi site menu uses here cannot be deleted at the site
                         (it says so, and where to change it). */}
                     {msmManagedMenuRole(m.id) && (
                       <span data-testid="menu-managed-lock" title={msmMenuDeleteWords(m.id)}
-                        style={{ minHeight:28,padding:'0 6px',borderRadius:5,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',fontSize:15,fontWeight:700,display:'flex',alignItems:'center',flexShrink:0,cursor:'help' }}>
+                        style={{ minHeight:40,padding:'0 12px',borderRadius:8,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',fontSize:15,fontWeight:700,display:'flex',alignItems:'center',flexShrink:0,cursor:'help' }}>
                         {msmManagedMenuRole(m.id) === 'main' ? 'Main, managed' : 'Managed'}
                       </span>
                     )}
@@ -1006,11 +1006,11 @@ function MenuTab() {
                           removeMenu(m.id); markBOChange(); showToast(`"${m.name}" deleted`,'info');
                         }}
                         title="Delete menu"
-                        style={{ minWidth:28,minHeight:28,borderRadius:5,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',cursor:'pointer',fontSize:15,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>
+                        style={{ minWidth:40,minHeight:40,borderRadius:8,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',cursor:'pointer',fontSize:17,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>
                         ×
                       </button>
                     )}
-                  </span>
+                  </span>)}
                 </div>
                 {isEditing && (
                   <div style={{ padding:8, marginBottom:4, background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:8, fontSize:15 }}>
@@ -1196,20 +1196,12 @@ function MenuTab() {
               fixed-width zone so nothing shifts. Delete is neutral until its own
               hover, keeping red reserved for real meaning. */}
           <style>{`
-            .mm-catrow .mm-acts { opacity:0; pointer-events:none; transition:opacity .12s; }
-            /* 5.12.241: the name gets the whole row. The buttons sit over its right end on hover,
-               on the panel colour, instead of a fixed gap that cut long names off. */
-            .mm-zone .mm-acts { background:var(--bg1); padding-left:8px; box-shadow:-12px 0 10px var(--bg1); border-radius:6px; }
-            .mm-catrow:hover .mm-acts, .mm-catrow:focus-within .mm-acts { opacity:1; pointer-events:auto; }
-            .mm-catrow .mm-count { transition:opacity .1s; }
-            .mm-catrow:hover .mm-count, .mm-catrow:focus-within .mm-count { opacity:0; }
+            /* 5.12.242: the buttons show on the picked category, on their own line under
+               the name. Nothing ever sits on top of the name. */
             .mm-catrow .mm-grip { opacity:0; transition:opacity .12s; }
             .mm-catrow:hover .mm-grip { opacity:.75; }
             .mm-del:hover { background:var(--red-d) !important; border-color:var(--red-b) !important; color:var(--red) !important; }
             @media (hover:none) {
-              .mm-catrow .mm-acts { opacity:1; pointer-events:auto; }
-              .mm-catrow:hover .mm-count { opacity:1; }
-              .mm-zone { min-width:118px !important; } .mm-zone-sub { min-width:64px !important; }
               .mm-catrow .mm-grip { opacity:.75; }
             }
           `}</style>
@@ -1243,7 +1235,7 @@ function MenuTab() {
             return (
               <div key={cat.id} style={{ opacity:dragging?.3:1 }}>
                 <div className="mm-catrow" draggable onDragStart={e=>{setDragCatId(cat.id);beginDrag(e,cat.id);}} onDragOver={e=>dragOver(e,cat.id,overCatId,setOverCatId)} onDragEnd={()=>{setDragCatId(null);setOverCatId(null);}} onDrop={e=>onCatDrop(e,cat.id)} onClick={()=>{setSelCatId(cat.id);setSelItemId(null);setSearch('');}}
-                  style={{ display:'flex', alignItems:'center', gap:7, minHeight:44, padding:'4px 8px', borderRadius:8, marginTop:6, cursor:'grab', userSelect:'none', border:`1.5px solid ${!isReorder&&over?'var(--acc)':active?color+'55':'transparent'}`, boxShadow: isReorder ? 'inset 0 3px 0 0 var(--acc)' : undefined, background:!isReorder&&over?'var(--acc-d)':active?color+'18':'transparent' }}>
+                  style={{ display:'flex', flexWrap:'wrap', alignItems:'center', gap:7, minHeight:44, padding:'4px 8px', borderRadius:8, marginTop:6, cursor:'grab', userSelect:'none', border:`1.5px solid ${!isReorder&&over?'var(--acc)':active?color+'55':'transparent'}`, boxShadow: isReorder ? 'inset 0 3px 0 0 var(--acc)' : undefined, background:!isReorder&&over?'var(--acc-d)':active?color+'18':'transparent' }}>
                   <span className="mm-grip" style={{ fontSize:15, color:'var(--t4)', flexShrink:0 }}>⣿</span>
                   {/* v5.5.815: collapse/expand — only on groups that have children */}
                   {allKids.length > 0 ? (
@@ -1256,17 +1248,15 @@ function MenuTab() {
                   <CatGlyph cat={cat} size={20}/>
                   <span title={cat.label} style={{ fontSize:16, fontWeight:active?700:600, color:active?color:(count===0?'var(--t3)':'var(--t1)'), flex:1, whiteSpace:'normal', overflowWrap:'anywhere', lineHeight:1.25, minWidth:0 }}>{cat.label}</span>
                   {msmSiteOnlyCategory(cat.id) && <span data-testid="category-site-only" title="Made at this site. The Multi site menu does not run it, so its changes never reach the other sites." style={{ fontSize:15, fontWeight:700, color:'var(--amb, #b45309)', border:'1px solid currentColor', borderRadius:5, padding:'1px 5px', flexShrink:0, whiteSpace:'nowrap' }}>This site only</span>}
-                  {/* Fixed-width zone: count cross-fades out as actions fade in */}
-                  <span className="mm-zone" style={{ position:'relative', minWidth:32, height:20, flexShrink:0 }}>
-                    <span className="mm-count" style={{ position:'absolute', right:2, top:'50%', transform:'translateY(-50%)', fontSize:15, fontVariantNumeric:'tabular-nums', color:count===0?'var(--t4)':'var(--t3)' }}>{count}</span>
-                    <span className="mm-acts" style={{ position:'absolute', right:0, top:'50%', transform:'translateY(-50%)', display:'flex', gap:4 }}>
-                      <button data-testid="category-up" onClick={e=>{e.stopPropagation();moveCatStep(cat.id,-1,visibleRoots);}} title="Move up" aria-label={`Move ${cat.label} up`} style={{ minWidth:28,minHeight:28,borderRadius:5,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',cursor:'pointer',fontSize:15,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>▲</button>
-                      <button data-testid="category-down" onClick={e=>{e.stopPropagation();moveCatStep(cat.id,1,visibleRoots);}} title="Move down" aria-label={`Move ${cat.label} down`} style={{ minWidth:28,minHeight:28,borderRadius:5,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',cursor:'pointer',fontSize:15,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>▼</button>
-                      <button onClick={e=>{e.stopPropagation();setEditingCat(cat);}} title={CATEGORY_PHOTO_COPY.editCategory} aria-label={CATEGORY_PHOTO_COPY.editCategory} style={{ minWidth:28,minHeight:28,borderRadius:5,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',cursor:'pointer',fontSize:15,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>✎</button>
-                      <button onClick={e=>{e.stopPropagation();setMovingCatId(cat.id);}} title="Move / nest this category" style={{ minWidth:28,minHeight:28,borderRadius:5,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',cursor:'pointer',fontSize:15,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>↕</button>
-                      {msmCategoryDeleteWords(cat.id) ? <span data-testid="category-managed-lock" title={msmCategoryDeleteWords(cat.id)} style={{ minHeight:28,padding:'0 5px',borderRadius:5,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',fontSize:15,fontWeight:700,display:'flex',alignItems:'center',cursor:'help' }}>Managed</span> : <button className="mm-del" onClick={e=>{e.stopPropagation();const why=siteCategoryDeleteWords(cat.id,menuCategories,menuItems);if(why){showToast(why,'error');return;}if(confirm(`Delete "${cat.label}"? It is empty, so nothing else changes.`)){removeCategory(cat.id);if(selCatId===cat.id)setSelCatId(null);markBOChange();}}} title="Delete category" style={{ minWidth:28,minHeight:28,borderRadius:5,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',cursor:'pointer',fontSize:15,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>×</button>}
-                    </span>
-                  </span>
+                  {/* 5.12.242: count only; the buttons show under the picked category */}
+                  <span className="mm-count" style={{ flexShrink:0, minWidth:24, textAlign:'right', fontSize:15, fontVariantNumeric:'tabular-nums', color:count===0?'var(--t4)':'var(--t3)' }}>{count}</span>
+{active && (<div className="mm-acts" onClick={e=>e.stopPropagation()} style={{ flexBasis:'100%', display:'flex', flexWrap:'wrap', gap:6, padding:'6px 0 2px 38px', cursor:'default' }}>
+                      <button data-testid="category-up" onClick={e=>{e.stopPropagation();moveCatStep(cat.id,-1,visibleRoots);}} title="Move up" aria-label={`Move ${cat.label} up`} style={{ minWidth:40,minHeight:40,borderRadius:8,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t2)',cursor:'pointer',fontSize:17,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>▲</button>
+                      <button data-testid="category-down" onClick={e=>{e.stopPropagation();moveCatStep(cat.id,1,visibleRoots);}} title="Move down" aria-label={`Move ${cat.label} down`} style={{ minWidth:40,minHeight:40,borderRadius:8,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t2)',cursor:'pointer',fontSize:17,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>▼</button>
+                      <button onClick={e=>{e.stopPropagation();setEditingCat(cat);}} title={CATEGORY_PHOTO_COPY.editCategory} aria-label={CATEGORY_PHOTO_COPY.editCategory} style={{ minWidth:40,minHeight:40,borderRadius:8,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t2)',cursor:'pointer',fontSize:17,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>✎</button>
+                      <button onClick={e=>{e.stopPropagation();setMovingCatId(cat.id);}} title="Move / nest this category" style={{ minWidth:40,minHeight:40,borderRadius:8,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t2)',cursor:'pointer',fontSize:17,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>↕</button>
+                      {msmCategoryDeleteWords(cat.id) ? <span data-testid="category-managed-lock" title={msmCategoryDeleteWords(cat.id)} style={{ minHeight:40,padding:'0 12px',borderRadius:8,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',fontSize:15,fontWeight:700,display:'flex',alignItems:'center',cursor:'help' }}>Managed</span> : <button className="mm-del" onClick={e=>{e.stopPropagation();const why=siteCategoryDeleteWords(cat.id,menuCategories,menuItems);if(why){showToast(why,'error');return;}if(confirm(`Delete "${cat.label}"? It is empty, so nothing else changes.`)){removeCategory(cat.id);if(selCatId===cat.id)setSelCatId(null);markBOChange();}}} title="Delete category" style={{ minWidth:40,minHeight:40,borderRadius:8,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t2)',cursor:'pointer',fontSize:17,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>×</button>}
+                    </div>)}
                 </div>
                 {/* Subcats — hidden while the group is collapsed */}
                 {!isCollapsed && children.map(sub=>{
@@ -1280,21 +1270,19 @@ function MenuTab() {
                       {sr && <div style={{ height:2, background:'var(--acc)', borderRadius:2, margin:'1px 12px' }}/>}
                       {(() => { const subCount = menuItems.filter(i=>!i.archived&&i.type!=='subitem'&&i.cat===sub.id).length; return (
                       <div className="mm-catrow" draggable onDragStart={e=>{setDragCatId(sub.id);beginDrag(e,sub.id);}} onDragOver={e=>dragOver(e,sub.id,overCatId,setOverCatId)} onDragEnd={()=>{setDragCatId(null);setOverCatId(null);}} onDrop={e=>onCatDrop(e,sub.id)} onClick={()=>{setSelCatId(sub.id);setSelItemId(null);setSearch('');}}
-                        style={{ display:'flex', alignItems:'center', gap:6, minHeight:40, padding:'4px 8px 4px 12px', margin:'1px 0 0 26px', borderRadius:'0 7px 7px 0', cursor:'grab',
+                        style={{ display:'flex', flexWrap:'wrap', alignItems:'center', gap:6, minHeight:40, padding:'4px 8px 4px 12px', margin:'1px 0 0 26px', borderRadius:'0 7px 7px 0', cursor:'grab',
                           borderLeft:'2px solid var(--bdr)',
                           border:`1.5px solid ${!sr&&so?'var(--acc)':sa?sc+'55':'transparent'}`, borderLeftWidth:2, borderLeftColor:!sr&&so?'var(--acc)':sa?sc+'55':'var(--bdr)',
                           background:!sr&&so?'var(--acc-d)':sa?sc+'18':'transparent' }}>
                         <CatGlyph cat={sub} size={17}/>
                         <span title={sub.label} style={{ fontSize:16, fontWeight:sa?700:500, color:sa?sc:(subCount===0?'var(--t3)':'var(--t2)'), flex:1, whiteSpace:'normal', overflowWrap:'anywhere', lineHeight:1.25, minWidth:0 }}>{sub.label}</span>
                         {msmSiteOnlyCategory(sub.id) && <span data-testid="category-site-only" title="Made at this site. The Multi site menu does not run it, so its changes never reach the other sites." style={{ fontSize:15, fontWeight:700, color:'var(--amb, #b45309)', border:'1px solid currentColor', borderRadius:5, padding:'1px 5px', flexShrink:0, whiteSpace:'nowrap' }}>This site only</span>}
-                        <span className="mm-zone mm-zone-sub" style={{ position:'relative', minWidth:32, height:18, flexShrink:0 }}>
-                          <span className="mm-count" style={{ position:'absolute', right:2, top:'50%', transform:'translateY(-50%)', fontSize:15, fontVariantNumeric:'tabular-nums', color:subCount===0?'var(--t4)':'var(--t3)' }}>{subCount}</span>
-                          <span className="mm-acts" style={{ position:'absolute', right:0, top:'50%', transform:'translateY(-50%)', display:'flex', gap:4 }}>
-                            <button onClick={e=>{e.stopPropagation();setEditingCat(sub);}} title={CATEGORY_PHOTO_COPY.editCategory} aria-label={CATEGORY_PHOTO_COPY.editCategory} style={{ minWidth:26,minHeight:26,borderRadius:4,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',cursor:'pointer',fontSize:15,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>✎</button>
-                            <button onClick={e=>{e.stopPropagation();setMovingCatId(sub.id);}} title="Move / un-nest" style={{ minWidth:26,minHeight:26,borderRadius:4,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',cursor:'pointer',fontSize:15,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>↕</button>
-                            {msmCategoryDeleteWords(sub.id) ? <span data-testid="category-managed-lock" title={msmCategoryDeleteWords(sub.id)} style={{ minHeight:26,padding:'0 4px',borderRadius:4,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',fontSize:15,fontWeight:700,display:'flex',alignItems:'center',cursor:'help' }}>Managed</span> : <button className="mm-del" onClick={e=>{e.stopPropagation();const why=siteCategoryDeleteWords(sub.id,menuCategories,menuItems);if(why){showToast(why,'error');return;}if(confirm(`Delete "${sub.label}"?`)){removeCategory(sub.id);if(selCatId===sub.id)setSelCatId(null);markBOChange();}}} title="Delete" style={{ minWidth:26,minHeight:26,borderRadius:4,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',cursor:'pointer',fontSize:15,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>×</button>}
-                          </span>
-                        </span>
+                        <span className="mm-count" style={{ flexShrink:0, minWidth:24, textAlign:'right', fontSize:15, fontVariantNumeric:'tabular-nums', color:subCount===0?'var(--t4)':'var(--t3)' }}>{subCount}</span>
+{sa && (<div className="mm-acts" onClick={e=>e.stopPropagation()} style={{ flexBasis:'100%', display:'flex', flexWrap:'wrap', gap:6, padding:'6px 0 2px 24px', cursor:'default' }}>
+                            <button onClick={e=>{e.stopPropagation();setEditingCat(sub);}} title={CATEGORY_PHOTO_COPY.editCategory} aria-label={CATEGORY_PHOTO_COPY.editCategory} style={{ minWidth:40,minHeight:40,borderRadius:8,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t2)',cursor:'pointer',fontSize:17,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>✎</button>
+                            <button onClick={e=>{e.stopPropagation();setMovingCatId(sub.id);}} title="Move / un-nest" style={{ minWidth:40,minHeight:40,borderRadius:8,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t2)',cursor:'pointer',fontSize:17,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>↕</button>
+                            {msmCategoryDeleteWords(sub.id) ? <span data-testid="category-managed-lock" title={msmCategoryDeleteWords(sub.id)} style={{ minHeight:40,padding:'0 12px',borderRadius:8,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t3)',fontSize:15,fontWeight:700,display:'flex',alignItems:'center',cursor:'help' }}>Managed</span> : <button className="mm-del" onClick={e=>{e.stopPropagation();const why=siteCategoryDeleteWords(sub.id,menuCategories,menuItems);if(why){showToast(why,'error');return;}if(confirm(`Delete "${sub.label}"?`)){removeCategory(sub.id);if(selCatId===sub.id)setSelCatId(null);markBOChange();}}} title="Delete" style={{ minWidth:40,minHeight:40,borderRadius:8,border:'1px solid var(--bdr)',background:'var(--bg1)',color:'var(--t2)',cursor:'pointer',fontSize:17,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>×</button>}
+                          </div>)}
                       </div> ); })()}
                     </div>
                   );
@@ -1542,22 +1530,23 @@ function MenuTab() {
                             ) : (
                               <span style={{ fontSize:17, fontWeight:700, color:'var(--t1)', fontVariantNumeric:'tabular-nums' }}>{p.base>0?`${money(p.base)}`:'free'}</span>
                             )}
-                            {isParent && <span style={{ fontSize:15, padding:'1px 5px', borderRadius:8, background:'var(--bg3)', border:'1px solid var(--bdr)', color:'var(--t3)', fontWeight:700 }}>sizes</span>}
+                            
+                            {/* 5.12.242: sizes toggle sits on the price line, never on top of it */}
+                        {isParent && (
+                          <button onClick={e=>{e.stopPropagation();setExpandedParentId(expandedParentId===item.id?null:item.id);}}
+                            style={{ minHeight:36, fontSize:15, fontWeight:700, padding:'4px 10px', borderRadius:8, whiteSpace:'nowrap', cursor:'pointer', fontFamily:'inherit',
+                              background:expandedParentId===item.id?catColor+'33':'var(--bg3)', border:`1px solid ${expandedParentId===item.id?catColor+'55':'var(--bdr)'}`,
+                              color:expandedParentId===item.id?catColor:'var(--t2)' }}>
+                            {expandedParentId===item.id?'▲ Hide sizes':`▼ ${children.length} sizes`}
+                          </button>
+                        )}
                             {(item.assignedModifierGroups||[]).length>0 && <span style={{ fontSize:15, color:'var(--t3)', padding:'1px 5px', borderRadius:6, background:'var(--bg3)', border:'1px solid var(--bdr)', fontWeight:700 }}>⊕ options</span>}
                             {(item.allergens||[]).length>0 && <span style={{ fontSize:15, color:'#3B6FD8', fontWeight:700 }}>△{item.allergens.length}</span>}
                           </div>
                         </div>
                         {/* Drag handle — top right */}
                         <div style={{ position:'absolute', top:4, right:6, fontSize:15, color:'var(--t4)', cursor:'grab', lineHeight:1 }}>⣿</div>
-                        {/* Variant expand toggle */}
-                        {isParent && (
-                          <button onClick={e=>{e.stopPropagation();setExpandedParentId(expandedParentId===item.id?null:item.id);}}
-                            style={{ position:'absolute', bottom:6, right:6, fontSize:15, fontWeight:700, padding:'2px 6px', borderRadius:6, cursor:'pointer', fontFamily:'inherit',
-                              background:expandedParentId===item.id?catColor+'33':'var(--bg4)', border:`1px solid ${expandedParentId===item.id?catColor+'55':'var(--bdr)'}`,
-                              color:expandedParentId===item.id?catColor:'var(--t4)' }}>
-                            {expandedParentId===item.id?'▲ hide':'▼ variants'}
-                          </button>
-                        )}
+                        
                       </div>
                       {/* Inline variant children — shown when expanded */}
                       {isParent && expandedParentId===item.id && (

@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    v: '5.12.242',
+    date: '8 Dec 2026',
+    items: [
+      'Back Office, Menu manager: the category buttons no longer cover the name. Click a category and its buttons (move up, move down, edit, move, delete) show on a line under it.',
+      'Menus work the same way: the edit and delete buttons show under the menu you picked, and long menu names wrap instead of being cut off.',
+      'Item tiles: the sizes button sits next to the price instead of on top of it, and says how many sizes there are.',
+    ],
+  },
+  {
     v: '5.12.241',
     date: '8 Dec 2026',
     items: [
