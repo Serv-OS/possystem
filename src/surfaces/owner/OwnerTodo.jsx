@@ -13,6 +13,7 @@
 import { useEffect, useRef, useState } from 'react';
 import AiActionItems, { useActionItems } from '../shared/AiActionItems';
 import AiImpactCard from '../shared/AiImpactCard';
+import AiAlertsControl from '../shared/AiAlertsControl';
 import { Icon } from '../../components/ServOSIcons';
 import { splitItems } from '../../lib/aiActions';
 import { todoPill, readSeen, markSeen } from '../../lib/ownerTodo';
@@ -128,6 +129,10 @@ export default function OwnerTodo({ showVenue = false, hidden = false }) {
               </button>
             </div>
             <AiActionItems source={s} showVenue={showVenue} briefLast hideHead />
+            {/* 5.12.234: alerts on this phone (the Owner iOS app needs its next build; a browser works now) */}
+            <div style={{ margin: '14px 0 0', padding: 16, borderRadius: 18, border: '1px solid var(--bdr)', background: 'var(--bg1, #161A18)' }}>
+              <AiAlertsControl ownerApp />
+            </div>
             <div style={{ height: 12 }} />
             <AiImpactCard />
           </div>

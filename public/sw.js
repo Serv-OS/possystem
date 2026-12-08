@@ -73,6 +73,14 @@ self.addEventListener('notificationclick', e => {
   const url = new URL(data.url || '/?mode=staff', self.location.origin).href;
   e.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    // 5.12.234: an AI alert opens the screen that turned it on (Back Office, the Owner app).
+    if (data.type === 'ai.todo') {
+      const want = String(data.url || '/');
+      const mode = (want.match(/mode=([\w-]+)/) || [])[1] || null;
+      const hit = wins.find(w => (mode ? w.url.includes(`mode=${mode}`) : !w.url.includes('mode=staff')) && 'focus' in w);
+      if (hit) { hit.postMessage({ type: 'AI_ALERT_OPEN', data }); return hit.focus(); }
+      return self.clients.openWindow(url);
+    }
     for (const w of wins) {
       if (w.url.includes('mode=staff') && 'focus' in w) {
         w.postMessage({ type: 'PUSH_OPEN', data });
