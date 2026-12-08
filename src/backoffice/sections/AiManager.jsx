@@ -16,6 +16,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { Icon } from '../../components/ServOSIcons';
 import AiActionItems from '../../surfaces/shared/AiActionItems';
+import AiAlertsControl from '../../surfaces/shared/AiAlertsControl';
 import { splitItems, doneTimeline, getAgents, setBriefLevel, setDoctorLevel, DOCTOR_LEVELS } from '../../lib/aiActions';
 
 const invoke = () => (supabase ? (name, opts) => supabase.functions.invoke(name, opts) : null);
@@ -245,6 +246,10 @@ export default function AiManager({ source, canOpen, setSection }) {
           <section style={panel} aria-label="AI agents">
             <Head icon="sparkles" title="AI agents" />
             <Agents devices={source?.devices} />
+          </section>
+          {/* 5.12.234: alerts on this computer (AI Manager release 2) */}
+          <section style={panel} aria-label="Alerts">
+            <AiAlertsControl where="computer" />
           </section>
           {mayAsk && (
             <section style={panel} aria-label="Ask AI">
