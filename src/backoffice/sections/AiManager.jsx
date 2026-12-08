@@ -139,7 +139,6 @@ function Timeline({ items }) {
 }
 
 const COMING = [
-  ['team', 'Shift manager', 'No shows, cover, labour, clock outs, swaps, rota gaps, breaks'],
   ['inventory', 'Stock', 'Sold out everywhere, orders before you run out, price rises, waste'],
   ['star', 'Customers', 'Review replies, big bookings, quiet day offers'],
 ];
@@ -149,13 +148,13 @@ function Agents({ devices }) {
   const [saving, setSaving] = useState('');
   useEffect(() => {
     let live = true;
-    getAgents(invoke()).then((r) => { if (live) setS(r.ok ? { loading: false, doctor: r.doctor, brief: r.brief, mayChange: r.mayChange, error: '' } : { loading: false, doctor: null, brief: null, mayChange: false, error: r.error }); });
+    getAgents(invoke()).then((r) => { if (live) setS(r.ok ? { loading: false, doctor: r.doctor, brief: r.brief, shift: r.shift, mayChange: r.mayChange, error: '' } : { loading: false, doctor: null, brief: null, shift: null, mayChange: false, error: r.error }); });
     return () => { live = false; };
   }, []);
   const save = async (agent, level) => {
     if (saving || !s.mayChange) return;
     setSaving(agent);
-    const r = agent === 'brief' ? await setBriefLevel(invoke(), level) : await setDoctorLevel(invoke(), level);
+    const r = agent === 'brief' ? await setBriefLevel(invoke(), level) : agent === 'shift' ? await setBriefLevel(invoke(), level, 'shift_manager') : await setDoctorLevel(invoke(), level);
     setSaving('');
     setS((p) => (r.ok ? { ...p, [agent]: r.level, error: '' } : { ...p, error: r.error }));
   };
@@ -190,6 +189,8 @@ function Agents({ devices }) {
         seg('brief', [['suggest', 'On'], ['off', 'Off']], s.brief))}
       {row('print', 'Device doctor', `${doc ? doc.words : ''}${lastLook && s.doctor !== 'off' ? ` Last check ${hhmm(lastLook)}.` : ''}`, s.doctor !== 'off',
         seg('doctor', DOCTOR_LEVELS.map((l) => [l.level, l.label]), s.doctor))}
+      {row('team', 'Shift manager', s.shift === 'off' ? 'Off. No shows and clock outs are not watched.' : 'Watches the rota all day: no shows (who is free to cover), people still clocked in after their shift, breaks due. Asks before it changes anything.', s.shift !== 'off',
+        seg('shift', [['suggest', 'On'], ['off', 'Off']], s.shift))}
       {COMING.map(([icon, name, words]) => row(icon, name, words, false,
         <span style={{ ...mono, fontSize: 10.5, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--t3)', padding: '4px 8px', borderRadius: 6, background: 'var(--bg3)' }}>Next release</span>))}
       {!s.mayChange && <div style={{ fontSize: 11.5, color: 'var(--t3)', marginTop: 6 }}>An owner or admin can turn agents on or off.</div>}

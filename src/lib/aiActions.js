@@ -143,20 +143,20 @@ export async function getAgents(invoke) {
   try {
     const { data, error } = await withTimeout(invoke('ai-actions', { body: { action: 'agent_settings' } }), AI_ACTIONS_LIST_TIMEOUT_MS, 'Agent settings');
     if (error || !data || data.error) return { ok: false, error: await errorWords(error, data, 'The AI agents could not be read.') };
-    return { ok: true, doctor: data.device_doctor?.level || null, brief: data.morning_brief?.level || (data.device_doctor ? 'suggest' : null), mayChange: data.may_change === true, needsUpdate: data.needs_update === true };
+    return { ok: true, doctor: data.device_doctor?.level || null, brief: data.morning_brief?.level || (data.device_doctor ? 'suggest' : null), shift: data.shift_manager?.level || (data.device_doctor ? 'suggest' : null), mayChange: data.may_change === true, needsUpdate: data.needs_update === true };
   } catch (e) {
     return { ok: false, error: e instanceof TimeoutError ? AI_ACTIONS_UNREACHABLE : (e?.message || AI_ACTIONS_UNREACHABLE) };
   }
 }
 
 /** 5.12.233: turn the morning brief on ('suggest') or off. Owners and admins; the server checks. */
-export async function setBriefLevel(invoke, level) {
+export async function setBriefLevel(invoke, level, agent = 'morning_brief') {
   if (typeof invoke !== 'function') return { ok: false, error: AI_ACTIONS_UNREACHABLE };
   if (level !== 'suggest' && level !== 'off') return { ok: false, error: 'Choose On or Off.' };
   try {
-    const { data, error } = await invoke('ai-actions', { body: { action: 'set_agent', agent: 'morning_brief', autonomy: level } });
+    const { data, error } = await invoke('ai-actions', { body: { action: 'set_agent', agent, autonomy: level } });
     if (error || !data || data.error) return { ok: false, error: await errorWords(error, data, 'The setting could not be saved.') };
-    return { ok: true, level: data.morning_brief?.level || level };
+    return { ok: true, level: data[agent]?.level || level };
   } catch (e) {
     return { ok: false, error: e?.message || AI_ACTIONS_UNREACHABLE };
   }
