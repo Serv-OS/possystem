@@ -34,7 +34,7 @@ export const WRITE_KINDS = Object.freeze([...MANAGER_APPROVE_KINDS, ...DOCTOR_KI
 /** Info only: Yes means "seen", nothing runs. */
 export const INFO_KINDS = Object.freeze(['note']);
 export const ACTION_KINDS = Object.freeze([...WRITE_KINDS, ...INFO_KINDS]);
-export const AGENTS = Object.freeze(['morning_brief', DOCTOR_AGENT, 'shift_manager']);
+export const AGENTS = Object.freeze(['morning_brief', DOCTOR_AGENT, 'shift_manager', 'stock_watch', 'customer_care', 'cards_cash']);   // 5.12.236: release 4
 export const isManagerApproveKind = (kind) => MANAGER_APPROVE_KINDS.includes(String(kind || ''));
 export const STATUSES = Object.freeze(['pending', 'approved', 'declined', 'done', 'failed', 'expired']);
 /** How far each agent may go: 'off' stops it, 'suggest' (the morning brief's only level). 5.12.227: the
