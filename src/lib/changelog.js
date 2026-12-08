@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    v: '5.12.239',
+    date: '8 Dec 2026',
+    items: [
+      'Back Office, Overview: new look, the second page in the new design. Bigger text, big buttons, and it uses the whole width of the screen.',
+      'It says hello by name. Four big numbers across the top: sales, guests, tables in use and POS on. The POS number turns red when one is off.',
+      'Today so far on the left, Go to on the right. On a smaller screen they stack.',
+    ],
+  },
+  {
     v: '5.12.238',
     date: '8 Dec 2026',
     items: [

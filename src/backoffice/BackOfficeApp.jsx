@@ -133,6 +133,8 @@ import { money, currencySymbol } from '../lib/currency';
 import { adoptVenueRegion } from '../lib/locationTime';
 import { dayText, venueToday, zoneOr } from '../lib/venueDates';
 import { venueHour, dayPart } from '../lib/aiClock.js';
+import { OV_CSS, posTone, salesWords } from '../lib/overviewView.js';   // 5.12.239
+import { firstName } from '../lib/aiManagerView.js';
 import { subscribeSaveHealth } from '../lib/saveHealth';
 import { shouldRegate, sessionIdOf, idleTooLong, idleSignOutMessage, ACTIVITY_EVENTS } from '../lib/backOfficeSession';
 import { NAV_IA, EVERYTHING, canOpenRoute, guardRoute, filterNav, canPushToPos, readProfileRow, sectionsFromProfileRow, sectionKeyOfRoute, routeLabel, stockAccessOf, STOCK_REPORTS_ALIAS } from '../lib/boSections';
@@ -1266,7 +1268,7 @@ export default function BackOfficeApp() {
               but Billing, Reports, End of day, Sign in security and ServOS messages (BO_OPEN_WHILE_PAUSED). */}
           <PauseGate locationId={authUser && !isMock ? (orgCtx?.locationId || null) : null} open={BO_OPEN_WHILE_PAUSED.includes(section)}
             onOpenBilling={canOpen('billing') ? () => setSection('billing') : null}>
-          {section === 'overview'   && <BOOverview setSection={setSection} canOpen={canOpen} orgCtx={orgCtx} aiItems={!isMock && canOpen('ai-manager') ? aiItems : null} />}
+          {section === 'overview'   && <BOOverview setSection={setSection} canOpen={canOpen} orgCtx={orgCtx} aiItems={!isMock && canOpen('ai-manager') ? aiItems : null} userName={authUser?.user_metadata?.full_name || orgCtx?.userName || null} />}
           {section === 'ai-manager' && <AiManager source={aiItems} canOpen={canOpen} setSection={setSection} userName={authUser?.user_metadata?.full_name || orgCtx?.userName || null} />}
           {section === 'security'   && <SignInSecurity orgCtx={orgCtx} />}
           {section === 'servos-messages' && <ServosMessages locationId={orgCtx?.locationId || null} />}
@@ -1776,35 +1778,30 @@ function payBucket(method) {
   return method ? method[0].toUpperCase() + method.slice(1) : 'Other';
 }
 
-// Compact horizontal-bar list card for the overview snapshots.
+// Compact bar list card for the overview snapshots. 5.12.239: new look (17px words, 48px links).
 function SnapCard({ title, rows, onClick, empty }) {
   const max = Math.max(1, ...rows.map(r => r.value || 0));
   return (
-    <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:14, padding:'16px 18px' }}>
-      <div style={{ display:'flex', justifyContent:'space-between', alignItems:'baseline', marginBottom:14 }}>
-        <div style={{ fontSize:11, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.07em' }}>{title}</div>
-        {onClick && <button onClick={onClick} style={{ fontSize:11, color:'var(--acc)', background:'none', border:'none', cursor:'pointer', fontFamily:'inherit', fontWeight:700 }}>Reports →</button>}
+    <section className="ov-card">
+      <div className="ov-card-h">
+        <h3>{title}</h3>
+        {onClick && <button type="button" className="ov-link" onClick={onClick}>See report</button>}
       </div>
       {rows.length === 0 ? (
-        <div style={{ fontSize:12, color:'var(--t4)', padding:'6px 0' }}>{empty || 'Nothing yet today'}</div>
+        <div className="ov-empty">{empty || 'Nothing yet today'}</div>
       ) : rows.map((r, i) => (
-        <div key={r.label + i} style={{ marginBottom: i === rows.length - 1 ? 0 : 10, opacity: r.soon ? 0.45 : 1 }}>
-          <div style={{ display:'flex', justifyContent:'space-between', fontSize:12, marginBottom:4, gap:8 }}>
-            <span style={{ color:'var(--t2)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{r.label}</span>
-            <span style={{ color:'var(--t1)', fontWeight:700, fontFamily:'var(--font-mono)', flexShrink:0 }}>{r.display}</span>
-          </div>
-          <div style={{ height:6, borderRadius:3, background:'var(--bg3)', overflow:'hidden' }}>
-            <div style={{ height:'100%', width:`${Math.round(((r.value || 0) / max) * 100)}%`, background:r.color || 'var(--acc)', borderRadius:3 }}/>
-          </div>
+        <div key={r.label + i} className={`ov-row${r.soon ? ' ov-off' : ''}`}>
+          <div className="ov-row-t"><span>{r.label}</span><b>{r.display}</b></div>
+          <div className="ov-bar"><i style={{ width:`${Math.round(((r.value || 0) / max) * 100)}%`, background:r.color || 'var(--grn)' }}/></div>
         </div>
       ))}
-    </div>
+    </section>
   );
 }
 
 // 8 Oct 2026: canOpen says which other parts of Back Office this login is shown. A quick action
 // or a "Reports" link to a part it is not shown is left off the page, never a dead button.
-function BOOverview({ setSection, canOpen = () => true, orgCtx, aiItems = null }) {
+function BOOverview({ setSection, canOpen = () => true, orgCtx, aiItems = null, userName = null }) {
   const { closedChecks, tables, staff: currentStaff } = useStore();
 
   // v5.5.296: Fetch live data directly from Supabase instead of relying on the
@@ -1849,11 +1846,13 @@ function BOOverview({ setSection, canOpen = () => true, orgCtx, aiItems = null }
   const totalTables = tables.filter(t => !t.parentId).length;
   const activeTbls  = liveSessions.length;
 
+  const pos = posTone(onlineDevs, liveDevices.length);
+  const hi = firstName(userName || currentStaff?.name);
   const stats = [
-    { label:"Revenue today",   value:`${money(revenue)}`, color:'var(--acc)', sub:`${todayChecks.length} closed checks` },
-    { label:'Covers today',    value:covers,                    color:'var(--blu)', sub:`${currencySymbol()}${covers > 0 ? (revenue / covers).toFixed(2) : '0.00'}/head` },
-    { label:'Tables active',   value:activeTbls,                color:'var(--grn)', sub:`of ${totalTables} tables` },
-    { label:'Terminals online',value:`${onlineDevs}/${liveDevices.length}`, color: onlineDevs === liveDevices.length && liveDevices.length > 0 ? 'var(--grn)' : 'var(--acc)', sub:'this site' },
+    { label:'Sales today',  value:money(revenue), sub:salesWords(todayChecks.length) },
+    { label:'Guests today', value:covers,         sub:`${money(covers > 0 ? revenue / covers : 0)} each` },
+    { label:'Tables in use', value:activeTbls,    sub:totalTables ? `of ${totalTables} tables` : 'No tables set up' },
+    { label:'POS on',       value:liveDevices.length ? `${onlineDevs} of ${liveDevices.length}` : 'None', sub:pos.words, tone:pos.tone },
   ];
 
   // v5.5.340: today's snapshot aggregates for the overview dashboard.
@@ -1901,119 +1900,91 @@ function BOOverview({ setSection, canOpen = () => true, orgCtx, aiItems = null }
   const toReports = canOpen('reports') ? () => setSection('reports') : undefined;
 
   return (
-    <div style={{ flex:1, overflowY:'auto', padding:28 }}>
+    <div className="ov bo-wide" style={{ flex:1, overflowY:'auto' }}>
+      <style>{OV_CSS}</style>
       <SupabaseSetup />
-      {/* 5.12.233: one slim AI Manager strip: the first thing that needs you, or one quiet line. */}
-      {aiItems && <AiManagerStrip source={aiItems} onOpen={() => setSection('ai-manager')} />}
 
       {/* No location warning */}
       {!orgCtx?.locationId && !isMock && (
-        <div style={{ padding:'14px 18px', borderRadius:10, background:'#fef9c3', border:'1px solid #fde047', marginBottom:20, fontSize:13 }}>
-          <strong><Icon name="warn" size={14} style={{ display:'inline-block', verticalAlign:'-2px', marginRight:6 }} />No location assigned to your account.</strong>{' '}
+        <div className="ov-warn" role="alert">
+          <Icon name="warn" size={20} />
+          <strong>No venue is linked to your login.</strong>
           {canOpen('admin')
-            ? <>Go to <button onClick={() => setSection('admin')} style={{ background:'none', border:'none', cursor:'pointer', color:'var(--acc)', fontWeight:700, fontSize:13, padding:0, textDecoration:'underline' }}>Company Admin</button> → create an organisation and location first.</>
-            : 'Ask the owner to add you to a venue.'}
+            ? <button type="button" className="ov-b" onClick={() => setSection('admin')}>Open Company Admin</button>
+            : <span>Ask the owner to add you to a venue.</span>}
         </div>
       )}
 
-      <div style={{ marginBottom:28 }}>
-        <div style={{ fontSize:11, fontWeight:700, color:'var(--acc)', letterSpacing:'.08em', textTransform:'uppercase', marginBottom:4 }}>
-          {orgCtx?.locationName ? `${orgCtx.orgName} · ${orgCtx.locationName}` : orgCtx?.orgName || 'Serv OS'}
-        </div>
-        <div style={{ fontSize:24, fontWeight:800, color:'var(--t1)', letterSpacing:'-.01em', marginBottom:4 }}>
+      <header className="ov-hello">
+        <div>
+          <div className="ov-where">{orgCtx?.locationName ? `${orgCtx.orgName} · ${orgCtx.locationName}` : orgCtx?.orgName || 'ServOS'}</div>
           {/* 5.12.60: good morning by the VENUE's hour (laptop's with no zone known) */}
-          Good {dayPart(venueHour(new Date(), zoneOr()))}
-          {currentStaff?.name ? `, ${currentStaff.name}` : ''}
-        </div>
-        <div style={{ fontSize:13, color:'var(--t3)' }}>
+          <h1 className="ov-h1">Good {dayPart(venueHour(new Date(), zoneOr()))}{hi ? `, ${hi}` : ''}.</h1>
           {/* 5.12.57: the venue's today in its words */}
-          {dayText(venueToday(), { weekday: 'long', month: 'long' })}
+          <p className="ov-sub">{dayText(venueToday(), { weekday: 'long', month: 'long' })}. Here is today so far.</p>
         </div>
-      </div>
+        {toReports && <button type="button" className="ov-b" onClick={toReports}><Icon name="chart" size={18} />All reports</button>}
+      </header>
 
-      {/* KPI row */}
-      <div style={{ display:'grid', gridTemplateColumns:'repeat(4,1fr)', gap:12, marginBottom:28 }}>
+      {/* 5.12.233: one slim AI Manager strip: the first thing that needs you, or one quiet line. */}
+      {aiItems && <AiManagerStrip source={aiItems} onOpen={() => setSection('ai-manager')} />}
+
+      <div className="ov-kpis">
         {stats.map(s => (
-          <div key={s.label} style={{
-            position:'relative', overflow:'hidden',
-            background:'var(--glass-bg)', backdropFilter:'blur(22px) saturate(150%)', WebkitBackdropFilter:'blur(22px) saturate(150%)',
-            border:'1px solid var(--glass-border)', boxShadow:'var(--glass-shadow), var(--glass-hi)',
-            borderRadius:16, padding:'18px 20px',
-          }}>
-            <div style={{ position:'absolute', left:0, top:0, bottom:0, width:3, background:s.color }} />
-            <div style={{ fontSize:10, fontWeight:700, color:'var(--t3)', textTransform:'uppercase', letterSpacing:'.1em', marginBottom:10, fontFamily:'var(--font-mono)' }}>{s.label}</div>
-            <div style={{ fontSize:28, fontWeight:800, color:s.color, fontFamily:'var(--font-mono)', letterSpacing:'-.02em' }}>{s.value}</div>
-            <div style={{ fontSize:11, color:'var(--t3)', marginTop:5 }}>{s.sub}</div>
+          <div key={s.label} className={`ov-kpi${s.tone === 'good' ? ' ov-good' : s.tone === 'bad' ? ' ov-bad' : ''}`}>
+            <div className="ov-kpi-l">{s.label}</div>
+            <div className="ov-kpi-v">{s.value}</div>
+            <div className="ov-kpi-s">{s.sub}</div>
           </div>
         ))}
       </div>
 
-      {/* Quick actions */}
-      {quickActions.length > 0 && <div style={{ fontSize:13, fontWeight:700, color:'var(--t2)', marginBottom:12 }}>Quick actions</div>}
-      <div style={{ display:'grid', gridTemplateColumns:'repeat(3,1fr)', gap:10, marginBottom:28 }}>
-        {quickActions.map(a => (
-          <button key={a.label} onClick={() => setSection(a.target)} style={{
-            background:'var(--glass-bg)', backdropFilter:'blur(22px) saturate(150%)', WebkitBackdropFilter:'blur(22px) saturate(150%)',
-            border:'1px solid var(--glass-border)', boxShadow:'var(--glass-shadow), var(--glass-hi)',
-            borderRadius:15, padding:'15px 17px', cursor:'pointer',
-            textAlign:'left', fontFamily:'inherit', transition:'transform .14s, box-shadow .14s',
-            display:'flex', alignItems:'center', gap:14,
-          }}
-          onMouseEnter={e => { e.currentTarget.style.transform='translateY(-2px)'; }}
-          onMouseLeave={e => { e.currentTarget.style.transform='translateY(0)'; }}>
-            <span style={{ width:42, height:42, borderRadius:12, flexShrink:0, display:'flex', alignItems:'center', justifyContent:'center',
-              color:`oklch(var(--cat-l) var(--cat-c) ${a.h})`,
-              background:`color-mix(in oklch, oklch(var(--cat-l) var(--cat-c) ${a.h}) 14%, transparent)`,
-              border:`1px solid color-mix(in oklch, oklch(var(--cat-l) var(--cat-c) ${a.h}) 24%, transparent)` }}>
-              <Icon name={a.icon} size={20} />
-            </span>
-            <div>
-              <div style={{ fontSize:13.5, fontWeight:600, color:'var(--t1)', marginBottom:3 }}>{a.label}</div>
-              <div style={{ fontSize:11.5, color:'var(--t3)' }}>{a.sub}</div>
-            </div>
-          </button>
-        ))}
-      </div>
-
-      {/* ── Today's snapshot (v5.5.340) ── */}
-      <div style={{ fontSize:13, fontWeight:700, color:'var(--t2)', marginBottom:12 }}>Today's snapshot</div>
-      <div style={{ display:'grid', gridTemplateColumns:'repeat(2,1fr)', gap:12, marginBottom:28 }}>
-        <SnapCard title="Sales by order source" onClick={toReports}
-          rows={[
-            ...SOURCE_META.filter(s => s.key !== 'delivery').map(s => { const v = snap.sources[s.key] || 0; return { label:s.label, value: s.soon ? 0 : v, color:s.color, soon:s.soon, display: s.soon ? 'Not connected' : money(v) }; }),
-            // v5.5.856: one row PER delivery platform (was a single "Delivery apps" roll-up)
-            ...Object.entries(snap.sources).filter(([k]) => k.startsWith('hr:')).sort((a, b) => b[1] - a[1])
-              .map(([k, v]) => ({ label: k.slice(3), value: v, color:'#ef4444', display: money(v) })),
-          ]}/>
-        <SnapCard title="Sales by user" onClick={toReports} empty="No sales yet today"
-          rows={Object.entries(snap.users).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([name,total]) => ({ label:name, value:total, display:money(total) }))}/>
-        <SnapCard title="Top sellers" onClick={toReports} empty="No items sold yet today"
-          rows={Object.entries(snap.products).map(([name,v])=>({ name, ...v })).sort((a,b)=>b.qty-a.qty).slice(0,6).map(p => ({ label:p.name, value:p.qty, color:'var(--grn)', display:`${p.qty} · ${money(p.rev)}` }))}/>
-        <SnapCard title="Payment mix" onClick={toReports} empty="No payments yet today"
-          rows={Object.entries(snap.methods).sort((a,b)=>b[1]-a[1]).map(([m,total]) => ({ label:m, value:total, color:'var(--blu)', display:money(total) }))}/>
-        <SnapCard title="Sales by order type" onClick={toReports} empty="No sales yet today"
-          rows={Object.entries(snap.types).sort((a,b)=>b[1]-a[1]).map(([t,total]) => ({ label: ORDER_TYPE_LABEL[t] || t, value:total, color:'#e8a020', display:money(total) }))}/>
-        <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:14, padding:'16px 18px' }}>
-          <div style={{ fontSize:11, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.07em', marginBottom:14 }}>Discounts &amp; tips today</div>
-          <div style={{ display:'flex', gap:16 }}>
-            <div style={{ flex:1 }}>
-              <div style={{ fontSize:22, fontWeight:800, color:'var(--red)', fontFamily:'var(--font-mono)' }}>{money(snap.discTotal)}</div>
-              <div style={{ fontSize:11, color:'var(--t3)', marginTop:3 }}>{snap.discCount} discount{snap.discCount===1?'':'s'} applied</div>
-            </div>
-            <div style={{ flex:1 }}>
-              <div style={{ fontSize:22, fontWeight:800, color:'var(--grn)', fontFamily:'var(--font-mono)' }}>{money(snap.tips)}</div>
-              <div style={{ fontSize:11, color:'var(--t3)', marginTop:3 }}>tips collected</div>
-            </div>
-            {snap.refunds > 0 && (
-              <div style={{ flex:1 }}>
-                <div style={{ fontSize:22, fontWeight:800, color:'var(--t2)', fontFamily:'var(--font-mono)' }}>{money(snap.refunds)}</div>
-                <div style={{ fontSize:11, color:'var(--t3)', marginTop:3 }}>refunded</div>
+      <div className="ov-cols">
+        <main className="ov-main">
+          <h2 className="ov-h2">Today so far</h2>
+          <div className="ov-snaps">
+            <SnapCard title="Where sales came from" onClick={toReports}
+              rows={[
+                ...SOURCE_META.filter(s => s.key !== 'delivery').map(s => { const v = snap.sources[s.key] || 0; return { label:s.label, value: s.soon ? 0 : v, color:s.color, soon:s.soon, display: s.soon ? 'Not connected' : money(v) }; }),
+                // v5.5.856: one row PER delivery platform (was a single "Delivery apps" roll-up)
+                ...Object.entries(snap.sources).filter(([k]) => k.startsWith('hr:')).sort((a, b) => b[1] - a[1])
+                  .map(([k, v]) => ({ label: k.slice(3), value: v, color:'#ef4444', display: money(v) })),
+              ]}/>
+            <SnapCard title="Sales by staff" onClick={toReports} empty="No sales yet today"
+              rows={Object.entries(snap.users).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([name,total]) => ({ label:name, value:total, display:money(total) }))}/>
+            <SnapCard title="Best sellers" onClick={toReports} empty="Nothing sold yet today"
+              rows={Object.entries(snap.products).map(([name,v])=>({ name, ...v })).sort((a,b)=>b.qty-a.qty).slice(0,6).map(p => ({ label:p.name, value:p.qty, color:'var(--grn)', display:`${p.qty} · ${money(p.rev)}` }))}/>
+            <SnapCard title="How people paid" onClick={toReports} empty="No payments yet today"
+              rows={Object.entries(snap.methods).sort((a,b)=>b[1]-a[1]).map(([m,total]) => ({ label:m, value:total, color:'var(--blu)', display:money(total) }))}/>
+            <SnapCard title="Eat in or take out" onClick={toReports} empty="No sales yet today"
+              rows={Object.entries(snap.types).sort((a,b)=>b[1]-a[1]).map(([t,total]) => ({ label: ORDER_TYPE_LABEL[t] || t, value:total, color:'#e8a020', display:money(total) }))}/>
+            <section className="ov-card">
+              <div className="ov-card-h"><h3>Discounts, tips and refunds</h3></div>
+              <div className="ov-money">
+                <div><b style={{ color:'var(--red)' }}>{money(snap.discTotal)}</b><span>{snap.discCount} discount{snap.discCount===1?'':'s'}</span></div>
+                <div><b style={{ color:'var(--grn)' }}>{money(snap.tips)}</b><span>in tips</span></div>
+                <div><b>{money(snap.refunds)}</b><span>refunded</span></div>
               </div>
-            )}
+            </section>
           </div>
-        </div>
-      </div>
+        </main>
 
+        {quickActions.length > 0 && (
+          <aside className="ov-side">
+            <h2 className="ov-h2">Go to</h2>
+            <div className="ov-go-list">
+              {quickActions.map(a => (
+                <button key={a.label} type="button" className="ov-go" onClick={() => setSection(a.target)}>
+                  <span className="ov-go-i" style={{ color:`oklch(var(--cat-l) var(--cat-c) ${a.h})`, background:`color-mix(in oklch, oklch(var(--cat-l) var(--cat-c) ${a.h}) 14%, transparent)` }}>
+                    <Icon name={a.icon} size={22} />
+                  </span>
+                  <span><b>{a.label}</b><small>{a.sub}</small></span>
+                </button>
+              ))}
+            </div>
+          </aside>
+        )}
+      </div>
     </div>
   );
 }

@@ -676,11 +676,12 @@ test('BackOfficeApp: the profile read fails closed, and the two plain screens', 
 });
 
 test('BackOfficeApp: links on Overview and in Reports to a part the login is not shown are left out', () => {
-  assert.match(boCode, /\{section === 'overview'\s+&& <BOOverview setSection=\{setSection\} canOpen=\{canOpen\} orgCtx=\{orgCtx\} aiItems=\{[^}]*\} \/>\}/);
+  assert.match(boCode, /\{section === 'overview'\s+&& <BOOverview setSection=\{setSection\} canOpen=\{canOpen\} orgCtx=\{orgCtx\} aiItems=\{[^}]*\}[^>]*\/>\}/);
   assert.match(boCode, /\]\.filter\(a => canOpen\(a\.target\)\);/, 'quick actions');
   assert.match(boCode, /const toReports = canOpen\('reports'\) \? \(\) => setSection\('reports'\) : undefined;/);
   assert.doesNotMatch(boCode, /onClick=\{\(\) => setSection\('reports'\)\}/);
-  assert.match(boCode, /\{canOpen\('admin'\)\s+\? <>Go to <button onClick=\{\(\) => setSection\('admin'\)\}/);
+  // 5.12.239: the new Overview shows an Open Company Admin button, only to a login that may open it.
+  assert.match(boCode, /\{canOpen\('admin'\)\s+\? <button type="button" className="ov-b" onClick=\{\(\) => setSection\('admin'\)\}>Open Company Admin<\/button>/);
   assert.match(boCode, /\{section === 'reports'\s+&& <BOReports setSection=\{setSection\} canOpen=\{canOpen\} \/>\}/);
   const catalog = code(read('../backoffice/sections/reports/Catalog.jsx'));
   // v5.11.92 (Drop 4a): a tile may also carry a gate (the Stock and GP category: stock-gp), checked
