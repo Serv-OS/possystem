@@ -241,8 +241,7 @@ describe('the screens', () => {
 });
 
 describe('version and changelog', () => {
-  test('5.12.228 at the top, plain words', () => {
-    assert.match(read('src/lib/version.js'), /'5\.12\.228'/);
+  test('5.12.228 in the changelog, plain words', () => {
     const cl = read('src/lib/changelog.js');
     assert.ok(cl.indexOf("v: '5.12.228'") > 0 && cl.indexOf("v: '5.12.228'") < cl.indexOf("v: '5.12.227'"));
     const entry = cl.slice(cl.indexOf("v: '5.12.228'"), cl.indexOf("v: '5.12.227'"));

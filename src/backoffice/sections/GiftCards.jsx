@@ -10,6 +10,7 @@ const FUNCTIONS_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1`;
 import { CUSTOMER_ROOT, customerUrl } from '../../lib/env';
 import { currencySymbol, getActiveCurrencyCode } from '../../lib/currency';
 import { activeCountry } from '../../lib/regionPack';
+import GiftPromosPanel from './GiftPromosPanel';
 const ASSET_BUCKET = 'receipt-assets';
 
 const BLANK_BRANDING = {
@@ -309,6 +310,7 @@ export default function GiftCards() {
           { id: 'purchases', label: 'Online purchases' },
           { id: 'balances', label: 'Balances for your accountant' },
           { id: 'branding', label: 'Branding' },
+          { id: 'promos', label: 'Promo codes and terms' },
           { id: 'settings', label: 'Settings' },
         ].map(t => (
           <button
@@ -338,6 +340,7 @@ export default function GiftCards() {
       {tab === 'purchases' && <PurchasesPanel companyId={locationRow?.company_id} businessName={locationRow?.company_name || locationRow?.name} brandConfig={brandConfig} />}
       {tab === 'branding' && <BrandingPanel locationRow={locationRow} opsLocId={opsLocId} brandConfig={brandConfig} onConfigUpdate={setBrandConfig} />}
       {tab === 'settings' && <SettingsPanel brandConfig={brandConfig} companyId={locationRow?.company_id} onConfigUpdate={setBrandConfig} />}
+      {tab === 'promos' && <GiftPromosPanel brandConfig={brandConfig} onConfigUpdate={setBrandConfig} callGift={callGift} />}
     </div>
   );
 }
@@ -1446,7 +1449,14 @@ function PurchasesPanel({ companyId, businessName, brandConfig }) {
             <tbody>
               {purchases.map(p => (
                 <tr key={p.id} style={{ borderBottom: '1px solid var(--bdr)' }}>
-                  <td style={{ padding: '8px', fontWeight: 700, color: 'var(--t1)' }}>{fmtMoney(p.amount_minor, p.currency)}</td>
+                  <td style={{ padding: '8px', fontWeight: 700, color: 'var(--t1)' }}>
+                    {fmtMoney(p.amount_minor, p.currency)}
+                    {p.promo_code && (
+                      <div style={{ fontSize: 10, fontWeight: 600, color: 'var(--t3)' }}>
+                        Paid {fmtMoney(p.charge_minor ?? p.amount_minor, p.currency)} with {p.promo_code}
+                      </div>
+                    )}
+                  </td>
                   <td style={{ padding: '8px' }}><span style={{ ...S.pill, ...statusColor(p.status), fontSize: 10, padding: '1px 6px' }}>{p.status}</span></td>
                   <td style={{ padding: '8px', fontFamily: 'var(--font-mono)', color: 'var(--t2)' }}>
                     {p.fulfilled_code ? <CodeCell code={p.fulfilled_code} /> : p.code_last4 ? `...${p.code_last4}` : String.fromCodePoint(0x2014)}

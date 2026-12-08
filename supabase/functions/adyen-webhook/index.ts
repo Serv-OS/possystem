@@ -92,6 +92,7 @@ import { promotePaidBooking, markPaymentNeedsRefund, loadBookingDue } from '../_
 import { settleBookingRefundEvent, partRefundFromAdyen } from '../_shared/bookingRefund.ts';
 import { looksLikeBackendDown } from '../_shared/backendDown.js';
 import { giftPurchaseIdFromReference, adyenGiftAmountOk } from '../_shared/giftAdyenRules.js';
+import { expectedCharge } from '../_shared/giftPromo.js';
 // v5.11.16: a reader tip the settle could not record is healed from Adyen's own
 // AUTHORISATION the moment it lands (see the live money event block below).
 import { jobIdFromMerchantReference } from '../_shared/readerTip.js';
@@ -280,15 +281,22 @@ async function resolveLocation(item: any, jobOpsLocationId: string | null, live:
 async function maybeFulfilGift(purchaseId: string, item: any): Promise<void> {
   const { data: p } = await platformAdmin
     .from('gift_card_purchases')
-    .select('id, amount_minor, status, processor')
+    .select('*')   // 5.12.229: '*' so promo_code is read when the column exists
     .eq('id', purchaseId)
     .maybeSingle();
   if (!p) { console.error('[adyen-webhook] gift purchase not found', purchaseId); return; }
   if (String(p.processor || '').toLowerCase() !== 'adyen') { console.error('[adyen-webhook] gift purchase is not an Adyen purchase', purchaseId, p.processor); return; }
   if (p.status === 'fulfilled' || p.status === 'fulfilling') return;
   const authorised = Number(item?.amount?.value);
-  if (!adyenGiftAmountOk(authorised, p.amount_minor)) {
-    console.error('[adyen-webhook] gift amount mismatch, NOT issuing', p.id, authorised, p.amount_minor);
+  // 5.12.229: a promo purchase pays less than the card value. The price is worked out again from
+  // the promo on the config (_shared/giftPromo.js), never read from the purchase row.
+  let want: number | null = Number(p.amount_minor);
+  if (p.promo_code) {
+    const { data: cfg } = await platformAdmin.from('gift_brand_config').select('*').eq('company_id', p.company_id).maybeSingle();
+    want = expectedCharge(p, (cfg as any)?.promos);
+  }
+  if (want == null || !adyenGiftAmountOk(authorised, want)) {
+    console.error('[adyen-webhook] gift amount mismatch, NOT issuing', p.id, authorised, p.amount_minor, p.promo_code || null);
     return;
   }
   await platformAdmin.from('gift_card_purchases')

@@ -50,6 +50,7 @@ import {
   purchaseCardId, issueLedgerKey, proofReasonRetryable, processorErrorReason,
 } from '../_shared/giftFulfilPlan.ts';
 import { giftReference, adyenLedgerProvesPurchase } from '../_shared/giftAdyenRules.js';
+import { expectedCharge, findPromo, cardTerms } from '../_shared/giftPromo.js';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -96,7 +97,16 @@ async function provePurchasePaid(purchase: any): Promise<ProofResult> {
       if (ledErr) throw ledErr;
       if (!led) return { ok: false, reason: 'no_processor_session' };
       if (String(led.location_id || '') !== String(purchase.location_id || '')) return { ok: false, reason: 'session_not_for_purchase' };
-      return adyenLedgerProvesPurchase(led, purchase);
+      // 5.12.229: a promo purchase must cover the PROMO price, worked out again from the config
+      // (_shared/giftPromo.js), never the row's own charge_minor (the row has been anon writable).
+      let want: number | null = Number(purchase.amount_minor);
+      if (purchase.promo_code) {
+        const { data: cfg, error: cfgErr } = await platformAdmin.from('gift_brand_config').select('*').eq('company_id', purchase.company_id).maybeSingle();
+        if (cfgErr) throw cfgErr;
+        want = expectedCharge(purchase, (cfg as any)?.promos);
+        if (want == null) return { ok: false, reason: 'promo_not_found' };
+      }
+      return adyenLedgerProvesPurchase(led, { ...purchase, amount_minor: want });
     }
     return { ok: false, reason: 'processor_unverifiable' };
   } catch (e) {
@@ -164,9 +174,14 @@ interface EmailBranding {
 function buildGiftCardEmail(opts: {
   senderName: string; recipientName: string; message: string | null;
   code: string; amountFormatted: string; expiresAt: string | null;
-  venueName: string; balanceUrl: string; branding?: EmailBranding | null;
+  venueName: string; balanceUrl: string; branding?: EmailBranding | null; terms?: string | null;
 }): string {
   const { senderName, recipientName, message, code, amountFormatted, expiresAt, venueName, balanceUrl } = opts;
+  // 5.12.229: the card's terms and conditions, as typed in Back Office (escaped, line breaks kept).
+  const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const termsBlock = opts.terms
+    ? `<div style="text-align:left;border-top:1px solid #eee;margin-top:20px;padding-top:14px;"><div style="font-size:11px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:6px;">Terms and conditions</div><div style="font-size:12px;line-height:1.5;color:#777;">${esc(opts.terms).replace(/\n/g, '<br>')}</div></div>`
+    : '';
   const b = opts.branding || {};
   const bg = b.background || '#0e0e10';
   const fg = b.foreground || '#ffffff';
@@ -211,6 +226,7 @@ function buildGiftCardEmail(opts: {
       <div style="font-size:12px;color:#888;margin-top:8px;">Present this code when ordering</div>
     </div>
     ${expiryLine}
+    ${termsBlock}
     <div style="text-align:center;margin-top:24px;">
       <a href="${balanceUrl}" style="display:inline-block;padding:12px 28px;background:${accent};color:${accentText};border-radius:99px;font-weight:800;font-size:14px;text-decoration:none;">Check Balance</a>
     </div>
@@ -421,6 +437,9 @@ Deno.serve(async (req) => {
   // card for this purchase. An earlier attempt that died after inserting the card (before the
   // purchase said 'fulfilled') left it here: finish the job with THAT card, never issue another.
   // No email has gone out for it yet (the email is sent only after the purchase is marked).
+  // 5.12.229: a promo card can carry its own expiry and terms; otherwise the venue's.
+  const promo = purchase.promo_code ? findPromo((config as any).promos, purchase.promo_code) : null;
+  const terms = cardTerms((config as any).terms, promo);
   const cardId = await purchaseCardId(purchase.id);
   const cardCols = 'id, code_plain, code_last4, expires_at';
   let { data: card } = await platformAdmin.from('gift_cards').select(cardCols).eq('id', cardId).maybeSingle();
@@ -444,12 +463,14 @@ Deno.serve(async (req) => {
     if (existing) { await releaseClaim(); return json({ error: 'Code collision, please retry', retryable: true }, 500); }
 
     // Compute expiry from brand config
+    const expiryMonths = Number(promo?.expiry_months) || Number(config.default_expiry_months) || 0;
     let expiresAt: string | null = null;
-    if (config.default_expiry_months) {
+    if (expiryMonths > 0) {
       const d = new Date();
-      d.setMonth(d.getMonth() + config.default_expiry_months);
+      d.setMonth(d.getMonth() + expiryMonths);
       expiresAt = d.toISOString();
     }
+
 
     // Insert card, with the purchase's own card id. The plaintext code stays on the card only
     // (service role reads it for Back Office voucher and resend).
@@ -472,6 +493,10 @@ Deno.serve(async (req) => {
         recipient_phone: purchase.sender_phone || null,
         note: purchase.message || null,
         source: 'online',
+        // 5.12.229: the terms the card was sold under, fixed at sale (only when there are any,
+        // so a card still issues before the SQL that adds the column has run).
+        ...(terms ? { terms } : {}),
+        ...(purchase.promo_code ? { promo_code: purchase.promo_code } : {}),
       })
       .select(cardCols)
       .single();
@@ -504,7 +529,9 @@ Deno.serve(async (req) => {
       location_id: purchase.location_id,
       channel: 'online',
       idempotency_key: issueLedgerKey(purchase.id),
-      note: `Online purchase by ${purchase.sender_name}`,
+      note: purchase.promo_code
+        ? `Online purchase by ${purchase.sender_name}, promo ${purchase.promo_code}, paid ${purchase.charge_minor ?? '?'} minor`
+        : `Online purchase by ${purchase.sender_name}`,
     });
 
   if (txErr && txErr.code !== '23505') {
@@ -634,6 +661,7 @@ Deno.serve(async (req) => {
       venueName,
       balanceUrl,
       branding: config.branding || null,
+      terms,
     });
 
     // Call send-receipt on Ops DB
