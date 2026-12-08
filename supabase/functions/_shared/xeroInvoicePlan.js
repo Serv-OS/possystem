@@ -428,7 +428,7 @@ export function invoiceReadiness(mapping, ctx = {}) {
   }
   if (seen.deposits) warnings.push({ code: 'deposits_seen', message: 'Booking deposits were used as payment. They post as a payment from the deposits account; VAT on deposits when they are taken comes in the next update.' });
   if (Number(seen.unresolvedShare) > 0.02) warnings.push({ code: 'unresolved_categories', message: `${Math.round(Number(seen.unresolvedShare) * 100)}% of sales are in categories with no sales group, so they post to Other sales.` });
-  if (seen.onlineGift) warnings.push({ code: 'online_gift_not_posted', message: 'Gift cards sold online are not posted yet. Record them in Xero by hand for now.' });
+  if (seen.onlineGift && !seen.gift) item('gift', !!m.giftLiabilityAccount, 'Gift card liability', 'Choose the gift card liability account. Gift cards sold online post to it.');
   if (ctx.lightspeedLastDate && YMD_RE.test(String(start || '')) && String(start) <= String(ctx.lightspeedLastDate)) {
     warnings.push({ code: 'lightspeed_overlap', message: `Lightspeed posted this site's sales up to ${ctx.lightspeedLastDate}. Pick a later start day, or the same sales will be in Xero twice.` });
   }
@@ -722,6 +722,15 @@ export function planXeroInvoiceDay(grouped, { mapping = {}, detail = {}, site = 
   // card liability, beside gift card menu items booked at a No VAT rate (each bucket's gift).
   const giftSold = Object.values(groups.sales || {}).reduce((s, b) => s + (b.gift || 0), 0) + (groups.giftSold || 0);
   if (giftSold) salesLines.push(giftLine(giftSold, 'Gift cards sold'));
+  // 5.12.231: gift cards sold ONLINE that day (groups.onlineGift, read by loadInvoiceDay): the full
+  // card value to the gift card liability, the promo discount as a minus line to Promotions, and
+  // the money paid into the card clearing payment below.
+  const og = groups.onlineGift;
+  const onlinePaid = og?.value > 0 ? Math.max(0, og.paid || 0) : 0;
+  if (og?.value > 0) {
+    salesLines.push(giftLine(og.value, `Gift cards sold online (${og.count})`));
+    if (og.discount > 0) salesLines.push({ kind: 'gift_online_promo', group: null, rateKey: null, description: 'Promo discount on gift cards sold online', account: discountAccount('promo'), taxType: 'NONE', amount: -og.discount, tax: 0, xeroCalc: 0 });
+  }
   salesLines.push(...extras(st, false));
   const rt = summary.refunds?.totals || { gross: 0, tip: 0, service: 0 };
   const refundLines = [...sideLines(groups.refunds, rt, summary.refunds?.credits, false, refundTie, refundVatLarge)];
@@ -733,6 +742,17 @@ export function planXeroInvoiceDay(grouped, { mapping = {}, detail = {}, site = 
   const salesTotal = sum(salesLines, (l) => l.amount);
   const refundTotal = sum(refundLines, (l) => l.amount);
   const salesMoney = hasSales ? moneyByAccount(summary.sales?.byMethod, false) : new Map();
+  if (hasSales && onlinePaid > 0) {
+    const c = clearingFor({ kind: 'card', processor: 'adyen' }, m.clearing);
+    if (!c.account) blockOnce({ code: 'clearing_unmapped', key: c.key, message: `No clearing account is chosen for ${clearingLabel(c.key)} (gift cards sold online, ${major(onlinePaid).toFixed(2)}). Choose one under ${where('Payments')}.` });
+    else {
+      const p = salesMoney.get(c.account) || { account: c.account, kinds: [], amount: 0 };
+      const lbl = clearingLabel(c.key);
+      if (!p.kinds.includes(lbl)) p.kinds.push(lbl);
+      p.amount += onlinePaid;
+      salesMoney.set(c.account, p);
+    }
+  }
   const refundMoney = hasRefunds ? moneyByAccount(summary.refunds?.byMethod, true) : new Map();
 
   // ── which way the day's refunds go: minus lines on the invoice, or the credit note
@@ -791,7 +811,7 @@ export function planXeroInvoiceDay(grouped, { mapping = {}, detail = {}, site = 
   // ── the invoice
   let invoice = null, payments = [];
   if (hasSales) {
-    if (salesTotal !== (st.gross || 0)) blockOnce({ code: 'totals_mismatch', message: `The invoice lines come to ${major(salesTotal).toFixed(2)} but the day's takings are ${major(st.gross || 0).toFixed(2)}. Nothing was posted.` });
+    if (salesTotal !== (st.gross || 0) + onlinePaid) blockOnce({ code: 'totals_mismatch', message: `The invoice lines come to ${major(salesTotal).toFixed(2)} but the day's takings are ${major((st.gross || 0) + onlinePaid).toFixed(2)}. Nothing was posted.` });
     if (salesTotal < 0) blockOnce({ code: 'negative_invoice', message: 'The day comes to less than nothing after discounts, so it cannot be an invoice.' });
     if (asLines && refundTotal !== (rt.gross || 0)) blockOnce({ code: 'refund_totals_mismatch', message: `The refund lines come to ${major(refundTotal).toFixed(2)} but the day's refunds are ${major(rt.gross || 0).toFixed(2)}. Nothing was posted.` });
     let lines = asLines ? [...salesLines, ...refundLines.map(minus)] : salesLines;
@@ -897,7 +917,7 @@ export function planXeroInvoiceDay(grouped, { mapping = {}, detail = {}, site = 
     invoice, payments, creditNote, refundPayments,
     vatTie: [...vatTie.map((v) => ({ side: 'sales', ...v })), ...refundTie.map((v) => ({ side: 'refunds', ...v }))],
     warnings, blocked, blockedRates: blockedList, notReady, hooks,
-    totals: { sales: st.gross || 0, refunds: rt.gross || 0, vat: vatTie.reduce((s, v) => s + v.invoiceVat, 0), refundVat: refundTie.reduce((s, v) => s + v.invoiceVat, 0), ...(fee?.line ? { fees: fee.net } : {}) },
+    totals: { sales: st.gross || 0, refunds: rt.gross || 0, vat: vatTie.reduce((s, v) => s + v.invoiceVat, 0), refundVat: refundTie.reduce((s, v) => s + v.invoiceVat, 0), ...(fee?.line ? { fees: fee.net } : {}), ...(og?.value > 0 ? { onlineGift: og.value, onlineGiftPaid: onlinePaid } : {}) },
     ...(fee ? { cardFees: fee } : {}),
   };
 }
@@ -951,7 +971,7 @@ export function seenFromGrouped(grouped) {
   const summary = grouped?.summary || {};
   const groups = grouped?.groups || {};
   const g = new Set(), d = new Set();
-  let gift = !!groups.giftSold || !!groups.giftRefunded, deposits = false;
+  let gift = !!groups.giftSold || !!groups.giftRefunded || !!groups.onlineGift, deposits = false;
   for (const side of [groups.sales, groups.refunds]) {
     for (const b of Object.values(side || {})) {
       for (const [k, v] of Object.entries(b.goods || {})) if (v) g.add(k);
@@ -967,6 +987,8 @@ export function seenFromGrouped(grouped) {
     if (r.kind === 'gift_card') gift = true;
     if (r.kind === 'deposit') deposits = true;
   }
+  if (groups.onlineGift?.discount > 0) d.add('promo');
+  if (groups.onlineGift?.paid > 0) money.add(clearingKeys({ kind: 'card', processor: 'adyen' })[0]);
   const st = summary.sales?.totals || {}, rt = summary.refunds?.totals || {};
   return {
     groups: [...g].sort(), discountGroups: [...d].sort((a, b) => DISCOUNT_GROUPS.indexOf(a) - DISCOUNT_GROUPS.indexOf(b)), moneyKeys: [...money].sort(),

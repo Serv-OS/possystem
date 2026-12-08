@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { cleanPromos, quotePromo, expectedCharge, cardTerms, promoUsable, publicPromo } from '../../supabase/functions/_shared/giftPromo.js';
+import { cleanPromos, quotePromo, expectedCharge, cardTerms, promoUsable, publicPromo, summariseOnlineGiftSales, onlineGiftCsv } from '../../supabase/functions/_shared/giftPromo.js';
 
 // Peter's tiers, 7 Dec 2026.
 const PETER = [{
@@ -102,11 +102,43 @@ test('the public config never returns the promo codes', () => {
   assert.match(pub, /has_promos:/);
 });
 
-test('5.12.229 at the top, plain words, names the Platform SQL', () => {
-  assert.match(read('../lib/version.js'), /'5\.12\.229'/);
+test('5.12.229 in the changelog, plain words, names the Platform SQL', () => {
   const cl = read('../lib/changelog.js');
   assert.ok(cl.indexOf("v: '5.12.229'") > 0 && cl.indexOf("v: '5.12.229'") < cl.indexOf("v: '5.12.228'"));
   const entry = cl.slice(cl.indexOf("v: '5.12.229'"), cl.indexOf("v: '5.12.228'"));
   assert.doesNotMatch(entry, /[\u2013\u2014]|\btills?\b/i);
   assert.match(entry, /20270112b_PLATFORM_gift_promos\.sql/);
+});
+
+test('5.12.230: online sales for the accountant: money taken, promo discount, value owed', () => {
+  const ps = [
+    { amount_minor: 5000, charge_minor: 4000, promo_code: 'XMAS', location_id: 'A', status: 'fulfilled', fulfilled_at: '2026-12-05T12:00:00Z' },
+    { amount_minor: 50000, charge_minor: 30000, promo_code: 'xmas', location_id: 'B', status: 'fulfilled', fulfilled_at: '2026-12-06T12:00:00Z' },
+    { amount_minor: 2500, location_id: 'A', status: 'fulfilled', fulfilled_at: '2026-12-06T13:00:00Z' },                 // no promo: paid in full
+    { amount_minor: 5000, charge_minor: 4000, promo_code: 'XMAS', status: 'paid', fulfilled_at: null },                  // not issued yet
+    { amount_minor: 5000, charge_minor: 4000, promo_code: 'XMAS', status: 'fulfilled', fulfilled_at: '2026-11-30T12:00:00Z' }, // before the period
+    { amount_minor: 5000, charge_minor: 9999, status: 'fulfilled', fulfilled_at: '2026-12-06T14:00:00Z' },               // never more than the value
+  ];
+  const o = summariseOnlineGiftSales(ps, '2026-12-01T00:00:00Z', '2027-01-01T00:00:00Z');
+  assert.equal(o.count, 4);
+  assert.equal(o.card_value, 62500);
+  assert.equal(o.paid, 41500);
+  assert.equal(o.promo_discount, 21000);
+  assert.equal(o.paid + o.promo_discount, o.card_value);
+  const x = o.by_code.find((r) => r.code === 'XMAS');
+  assert.equal(x.count, 2); assert.equal(x.promo_discount, 21000);
+  const csv = onlineGiftCsv(o, { currency: 'USD' });
+  assert.match(csv, /Money taken \(card payments\)",415\.00/);
+  assert.match(csv, /Promo discount \(marketing cost\)",210\.00/);
+  assert.match(csv, /"XMAS",2,550\.00,340\.00,210\.00/);
+});
+
+test('5.12.230 in the changelog; the balances report carries online sales', () => {
+  const cl = read('../lib/changelog.js');
+  const entry = cl.slice(cl.indexOf("v: '5.12.230'"), cl.indexOf("v: '5.12.229'"));
+  assert.ok(entry.length > 20);
+  assert.doesNotMatch(entry, /[\u2013\u2014]|\btills?\b/i);
+  const gl = read('../../supabase/functions/gift-list/index.ts');
+  assert.match(gl, /summariseOnlineGiftSales\(purchases, from, to\)/);
+  assert.match(gl, /json\(\{ ok: true, summary, online,/);
 });

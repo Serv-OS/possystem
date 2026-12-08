@@ -38,6 +38,7 @@ import { xeroApi } from './xero.ts';
 import { revenueTaxRates, expenseTaxRates, healedTaxType } from './xeroTax.js';
 import { contactName, planSteps, stepIdempotencyKey, xeroDocLink, retryConflicts, isNumberTaken } from './xeroInvoicePlan.js';
 import { loadAccountingDay, venueCategories } from './accountingData.ts';
+import { loadOnlineGiftDay } from './onlineGiftDay.ts';
 import { buildGroupedDay, makeGroupResolver } from './accountingGroups.js';
 
 const DAY_MS = 86400000;
@@ -83,6 +84,8 @@ export async function loadInvoiceDay(ops: any, platform: any, locationId: string
   const categories = await venueCategories(ops, locationId, [...rows.sale, ...rows.refund]);
   const resolver = makeGroupResolver(opts.mapping || {}, categories);
   const grouped = buildGroupedDay({ day: loaded.day, saleRows: rows.sale, refundRows: rows.refund, venue, taxRates: loaded.taxRates, resolver });
+  // 5.12.231: gift cards sold online that day go on the same invoice (gift card liability).
+  grouped.groups.onlineGift = await loadOnlineGiftDay(platform, locationId, date, loaded.day);
   return { grouped, taxRates: loaded.taxRates, day: loaded.day, categories, rows };
 }
 

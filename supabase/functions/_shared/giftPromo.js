@@ -153,3 +153,71 @@ export function publicPromo(promo) {
     ends_on: promo.ends_on || null,
   };
 }
+
+/**
+ * 5.12.230: gift cards sold ONLINE in a period, for the accountant. Online sales are not posted
+ * to QuickBooks or Xero (they are entered by hand), so this gives the three figures to enter:
+ * money taken, promo discount, and gift card value owed. Counts purchases fulfilled in
+ * [from, to). charge_minor missing (no promo, or before 5.12.229) means paid = card value.
+ * @param {Array<{ amount_minor, charge_minor?, promo_code?, location_id?, status?, fulfilled_at? }>} purchases
+ */
+export function summariseOnlineGiftSales(purchases, from, to) {
+  const fromMs = Date.parse(from), toMs = Date.parse(to);
+  const out = { count: 0, card_value: 0, paid: 0, promo_discount: 0, by_code: [], by_site: [] };
+  const codes = new Map(), sites = new Map();
+  const add = (m, k, row) => {
+    const v = m.get(k) || { key: k, count: 0, card_value: 0, paid: 0, promo_discount: 0 };
+    v.count += 1; v.card_value += row.value; v.paid += row.paid; v.promo_discount += row.value - row.paid;
+    m.set(k, v);
+  };
+  for (const p of purchases || []) {
+    if (String(p?.status || '') !== 'fulfilled') continue;
+    const at = Date.parse(p?.fulfilled_at || '');
+    if (!Number.isFinite(at) || at < fromMs || at >= toMs) continue;
+    const value = Math.round(Number(p.amount_minor)) || 0;
+    const charge = p.charge_minor == null ? value : Math.round(Number(p.charge_minor));
+    const paid = Math.min(value, Math.max(0, Number.isFinite(charge) ? charge : value));
+    const row = { value, paid };
+    out.count += 1; out.card_value += value; out.paid += paid; out.promo_discount += value - paid;
+    add(codes, normPromoCode(p.promo_code) || '', row);
+    add(sites, p.location_id || '', row);
+  }
+  out.by_code = [...codes.values()].map(({ key, ...v }) => ({ code: key || null, ...v })).sort((a, b) => b.card_value - a.card_value);
+  out.by_site = [...sites.values()].map(({ key, ...v }) => ({ locationId: key || null, ...v })).sort((a, b) => b.card_value - a.card_value);
+  return out;
+}
+
+/** CSV lines for the online sales section of the accountant's download (major units). */
+export function onlineGiftCsv(o, { siteName = (id) => id || '', currency = '' } = {}) {
+  const m = (v) => (Math.round(Number(v) || 0) / 100).toFixed(2);
+  const q = (s) => `"${String(s ?? '').replace(/"/g, '""')}"`;
+  const lines = [
+    '',
+    q('Gift cards sold online (from 7 Dec 2026 these are in the daily QuickBooks entry or Xero invoice)'),
+    [q('Line'), q(`Amount ${currency}`.trim())].join(','),
+    [q('Money taken (card payments)'), m(o.paid)].join(','),
+    [q('Promo discount (marketing cost)'), m(o.promo_discount)].join(','),
+    [q('Gift card value owed (gift card liability)'), m(o.card_value)].join(','),
+    '',
+    [q('Promo code'), q('Cards'), q('Card value'), q('Paid'), q('Promo discount')].join(','),
+    ...o.by_code.map((r) => [q(r.code || 'No code'), r.count, m(r.card_value), m(r.paid), m(r.promo_discount)].join(',')),
+    '',
+    [q('Site'), q('Cards'), q('Card value'), q('Paid'), q('Promo discount')].join(','),
+    ...o.by_site.map((r) => [q(siteName(r.locationId)), r.count, m(r.card_value), m(r.paid), m(r.promo_discount)].join(',')),
+  ];
+  return lines.join('\n');
+}
+
+/**
+ * 5.12.231: gift cards sold ONLINE go into the daily QuickBooks entry and the daily Xero invoice
+ * of the site and business day they were issued on (fulfilled_at), from this business day on.
+ * Days before it were entered by hand (the Balances report), so they are never sent again.
+ */
+export const ONLINE_GIFT_POST_FROM = '2026-12-07';
+
+/** The online gift card sales of one business day, for the accounting planners, or null. */
+export function onlineGiftDay(purchases, fromMs, toMs) {
+  const s = summariseOnlineGiftSales(purchases, new Date(fromMs).toISOString(), new Date(toMs).toISOString());
+  if (!s.count || !s.card_value) return null;
+  return { count: s.count, value: s.card_value, paid: s.paid, discount: s.promo_discount, byCode: s.by_code };
+}

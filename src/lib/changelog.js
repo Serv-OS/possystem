@@ -1,5 +1,24 @@
 export const CHANGELOG = [
   {
+    v: '5.12.231',
+    date: '7 Dec 2026',
+    items: [
+      'Gift cards sold online now go into QuickBooks and Xero automatically, from 7 Dec 2026, in the daily entry (QuickBooks) or daily invoice (Xero) of the site and day they were sold.',
+      'The full card value goes to your Gift cards account, so its balance is what customers can still spend. Any promo discount goes to Discounts (QuickBooks) or Promotions (Xero). The money paid goes to card clearing.',
+      'Online gift cards sold before 7 Dec 2026 are not sent: enter those by hand from Back Office, Gift cards, Balances.',
+    ],
+  },
+  {
+    v: '5.12.230',
+    date: '7 Dec 2026',
+    items: [
+      'Gift card balances report (Back Office, Gift cards, Balances) now shows gift cards sold online in the period: money taken, promo discount and gift card value owed, with a table by promo code.',
+      'Gift cards sold online are not sent to QuickBooks or Xero, so your accountant enters these three figures by hand. The promo discount is what customers saved with a code (a marketing cost), so money taken plus promo discount always equals the value owed.',
+      'The accountant download (CSV) includes the same online section, by promo code and by site.',
+      'The QuickBooks and Xero notes about online gift cards now point to this report.',
+    ],
+  },
+  {
     v: '5.12.229',
     date: '7 Dec 2026',
     items: [

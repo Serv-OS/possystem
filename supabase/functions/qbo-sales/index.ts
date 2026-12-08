@@ -35,6 +35,7 @@ import { currentBusinessDay, businessDayWindow, addDays, isYmd } from '../_share
 import { loadCardFees, cardFeesWait } from '../_shared/xeroCardFees.ts';
 import { setupGaps, resolverMapping, mayPostDate, closeDateOf, sandboxCurrencyNote, newMethods, previewTenders, tenderDefault, validAccountName } from '../_shared/qboPlan.js';
 import { planJournalDay, autoDay, shortHash, dayWords } from '../_shared/qboDailyPlan.js';
+import { loadOnlineGiftDay } from '../_shared/onlineGiftDay.ts';
 import { accessFor, qboApi, qboQueryAll, companyFacts, QboError } from '../_shared/qbo.ts';
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
@@ -123,6 +124,8 @@ async function planDay(locationId: string, date: string, link: any, opts: { nowM
   const rows = loaded.rows || { sale: [], refund: [] };
   const categories = await venueCategories(sb, locationId, [...rows.sale, ...rows.refund]);
   const grouped = buildGroupedDay({ day: loaded.day, saleRows: rows.sale, refundRows: rows.refund, venue, taxRates: loaded.taxRates, resolver: makeGroupResolver(resolverMapping(mapping), categories) });
+  // 5.12.231: gift cards sold online that day go into the same entry (Gift cards account).
+  grouped.groups.onlineGift = await loadOnlineGiftDay(platform, locationId, date, loaded.day, site.platformId || null);
   let cardFees: any = null, wait: any = null;
   if (mapping.accounts?.cardFees) {
     // The card money the fees are read for: every card tender of the day ('card' is only a marker

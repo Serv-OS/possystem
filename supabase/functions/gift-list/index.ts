@@ -23,6 +23,7 @@
 import {
   cors, json, platformAdmin, authenticateCaller, resolveCompanyForLocation,
 } from '../_shared/gift-card-utils.ts';
+import { summariseOnlineGiftSales } from '../_shared/giftPromo.js';
 import { PURCHASE_LIST_COLUMNS } from '../_shared/companyStaffAccess.js';
 import { callerIsStaffFor, recordAuthority } from '../_shared/loyalty-utils.ts';
 import { decideGiftListAuthority } from '../_shared/gift-authority.ts';
@@ -96,10 +97,15 @@ Deno.serve(async (req) => {
         page('gift_cards', 'id, status, balance_minor, expires_at, issued_at, created_at'),
       ]);
       const summary = summariseGiftLedger({ tx, cards, from, to });
-      const ids = summary.sites.map((x: any) => x.locationId).filter(Boolean);
+      // 5.12.230: gift cards sold online in the period: money taken, promo discount, value owed.
+      let purchases: any[] = [];
+      try { purchases = await page('gift_card_purchases', 'id, amount_minor, charge_minor, promo_code, location_id, status, fulfilled_at, created_at'); }
+      catch { try { purchases = await page('gift_card_purchases', 'id, amount_minor, location_id, status, fulfilled_at, created_at'); } catch { purchases = []; } }
+      const online = summariseOnlineGiftSales(purchases, from, to);
+      const ids = [...new Set([...summary.sites.map((x: any) => x.locationId), ...online.by_site.map((x: any) => x.locationId)])].filter(Boolean);
       const { data: locs } = ids.length ? await platformAdmin.from('locations').select('id, name, currency').in('id', ids) : { data: [] as any[] };
       const names = Object.fromEntries((locs || []).map((l: any) => [l.id, l.name]));
-      return json({ ok: true, summary, siteNames: names, currency: (locs || [])[0]?.currency || null });
+      return json({ ok: true, summary, online, siteNames: names, currency: (locs || [])[0]?.currency || null });
     } catch (e) {
       return json({ error: (e as Error).message || 'Could not read the gift cards.' }, 400);
     }
