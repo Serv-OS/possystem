@@ -428,7 +428,7 @@ export function invoiceReadiness(mapping, ctx = {}) {
   }
   if (seen.deposits) warnings.push({ code: 'deposits_seen', message: 'Booking deposits were used as payment. They post as a payment from the deposits account; VAT on deposits when they are taken comes in the next update.' });
   if (Number(seen.unresolvedShare) > 0.02) warnings.push({ code: 'unresolved_categories', message: `${Math.round(Number(seen.unresolvedShare) * 100)}% of sales are in categories with no sales group, so they post to Other sales.` });
-  if (seen.onlineGift) warnings.push({ code: 'online_gift_not_posted', message: 'Gift cards sold online are not posted yet. Record them in Xero by hand for now.' });
+  if (seen.onlineGift) warnings.push({ code: 'online_gift_not_posted', message: 'Gift cards sold online are not posted yet. Record them in Xero by hand for now: Back Office, Gift cards, Balances shows money taken, promo discount and value owed.' });
   if (ctx.lightspeedLastDate && YMD_RE.test(String(start || '')) && String(start) <= String(ctx.lightspeedLastDate)) {
     warnings.push({ code: 'lightspeed_overlap', message: `Lightspeed posted this site's sales up to ${ctx.lightspeedLastDate}. Pick a later start day, or the same sales will be in Xero twice.` });
   }

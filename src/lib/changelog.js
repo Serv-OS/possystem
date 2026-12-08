@@ -1,5 +1,15 @@
 export const CHANGELOG = [
   {
+    v: '5.12.230',
+    date: '7 Dec 2026',
+    items: [
+      'Gift card balances report (Back Office, Gift cards, Balances) now shows gift cards sold online in the period: money taken, promo discount and gift card value owed, with a table by promo code.',
+      'Gift cards sold online are not sent to QuickBooks or Xero, so your accountant enters these three figures by hand. The promo discount is what customers saved with a code (a marketing cost), so money taken plus promo discount always equals the value owed.',
+      'The accountant download (CSV) includes the same online section, by promo code and by site.',
+      'The QuickBooks and Xero notes about online gift cards now point to this report.',
+    ],
+  },
+  {
     v: '5.12.229',
     date: '7 Dec 2026',
     items: [
