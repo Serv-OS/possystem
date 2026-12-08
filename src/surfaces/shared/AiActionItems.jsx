@@ -22,7 +22,7 @@ const when = (iso) => {
 };
 const STATUS_TONE = { done: 'var(--grn)', failed: 'var(--red)', declined: 'var(--t3)', expired: 'var(--t3)', approved: 'var(--orn)', pending: 'var(--acc)' };
 
-function useActionItems({ opsLocationId, pin, history }) {
+export function useActionItems({ opsLocationId = null, pin = null, history = false } = {}) {
   const [state, setState] = useState({ loading: true, items: [], briefs: [], devices: [], mayApprove: false, needsUpdate: false, error: '' });
   const live = useRef(true);
   useEffect(() => () => { live.current = false; }, []);
@@ -39,8 +39,17 @@ function useActionItems({ opsLocationId, pin, history }) {
 /**
  * @param {{ opsLocationId?: string|null, pin?: string|null, showVenue?: boolean, variant?: 'phone'|'office', history?: boolean, showBrief?: boolean }} props
  */
-export default function AiActionItems({ opsLocationId = null, pin = null, showVenue = false, variant = 'phone', history = false, showBrief = true }) {
-  const s = useActionItems({ opsLocationId, pin, history });
+export default function AiActionItems(props) {
+  // 5.12.232: the Owner app loads the items once (its To do button needs the count) and hands them in.
+  return props.source ? <ActionItemsView {...props} s={props.source} /> : <OwnLoad {...props} />;
+}
+
+function OwnLoad(props) {
+  const s = useActionItems({ opsLocationId: props.opsLocationId, pin: props.pin, history: props.history });
+  return <ActionItemsView {...props} s={s} />;
+}
+
+function ActionItemsView({ s, opsLocationId = null, pin = null, showVenue = false, variant = 'phone', history = false, showBrief = true, briefLast = false, hideHead = false }) {
   const [busy, setBusy] = useState({});      // id -> true while its answer is on its way
   const [errs, setErrs] = useState({});      // id -> words
   const office = variant === 'office';
@@ -71,9 +80,7 @@ export default function AiActionItems({ opsLocationId = null, pin = null, showVe
   const dev = !office && opsLocationId ? devicesLine((s.devices || []).find((d) => d.location_id === opsLocationId)) : null;
   const shownAnswered = history ? answered : answered.slice(0, 5);
 
-  return (
-    <>
-      {briefs.map((b) => (
+  const briefCards = briefs.map((b) => (
         <div key={b.id} {...glass} style={card}>
           <div style={head}>
             <div style={chip}><Icon name="sunrise" size={17} /></div>
@@ -86,10 +93,14 @@ export default function AiActionItems({ opsLocationId = null, pin = null, showVe
             {(b.bullets || []).map((x, i) => <li key={i} style={{ fontSize: 13, lineHeight: 1.45, color: 'var(--t2)' }}>{x.text}</li>)}
           </ul>
         </div>
-      ))}
+  ));
+
+  return (
+    <>
+      {!briefLast && briefCards}
 
       <div {...glass} style={card}>
-        <div style={head}>
+        {!hideHead && <div style={head}>
           <div style={chip}><Icon name="checkSquare" size={17} /></div>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 15, fontWeight: 800 }}>Action items{waiting.length ? ` (${waiting.length})` : ''}</div>
@@ -97,7 +108,7 @@ export default function AiActionItems({ opsLocationId = null, pin = null, showVe
           </div>
           <button type="button" onClick={s.load} title="Refresh" aria-label="Refresh action items"
             style={{ background: 'none', border: 'none', color: 'var(--t3)', cursor: 'pointer', padding: 6 }}><Icon name="refresh" size={16} /></button>
-        </div>
+        </div>}
 
         {dev && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', marginBottom: 8, borderRadius: 10, border: '1px solid var(--bdr)', fontSize: 12.5 }}>
@@ -110,8 +121,8 @@ export default function AiActionItems({ opsLocationId = null, pin = null, showVe
         {!s.loading && s.error && <div style={{ fontSize: 12.5, color: 'var(--red)' }}>{s.error}</div>}
         {!s.loading && !s.error && !waiting.length && <div style={{ fontSize: 12.5, color: 'var(--t3)' }}>Nothing waiting for you.</div>}
 
-        {waiting.map((it) => (
-          <ItemRow key={it.id} it={it} showVenue={showVenue} busy={!!busy[it.id]} err={errs[it.id]} onDecide={decide} office={office} />
+        {waiting.map((it, i) => (
+          <ItemRow key={it.id} it={it} flush={hideHead && i === 0} showVenue={showVenue} busy={!!busy[it.id]} err={errs[it.id]} onDecide={decide} office={office} />
         ))}
 
         {shownAnswered.length > 0 && (
@@ -131,17 +142,18 @@ export default function AiActionItems({ opsLocationId = null, pin = null, showVe
           </div>
         )}
       </div>
+      {briefLast && briefCards}
     </>
   );
 }
 
-function ItemRow({ it, showVenue, busy, err, onDecide, office }) {
+function ItemRow({ it, showVenue, busy, err, onDecide, office, flush = false }) {
   const note = !it.is_write;
   const btn = (primary) => (office
     ? { className: `btn ${primary ? 'btn-primary' : 'btn-ghost'} btn-sm` }
     : { style: { flex: 1, minHeight: 44, borderRadius: 12, border: primary ? 'none' : '1px solid var(--bdr2)', background: primary ? 'var(--acc)' : 'transparent', color: primary ? 'var(--on-acc, #fff)' : 'var(--t1)', fontWeight: 800, fontSize: 14, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1, fontFamily: 'inherit' } });
   return (
-    <div style={{ padding: '10px 0', borderTop: '1px solid var(--bdr)' }}>
+    <div style={{ padding: flush ? '0 0 10px' : '10px 0', borderTop: flush ? 'none' : '1px solid var(--bdr)' }}>
       {showVenue && it.venue && <div style={{ fontSize: 10.5, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.07em', ...mono }}>{it.venue}</div>}
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginTop: 2 }}>
         {topicIcon(it.topic) && <Icon name={topicIcon(it.topic)} size={16} style={{ color: 'var(--acc)', marginTop: 1 }} />}
