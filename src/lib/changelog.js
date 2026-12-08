@@ -1,5 +1,15 @@
 export const CHANGELOG = [
   {
+    v: '5.12.235',
+    date: '8 Dec 2026',
+    items: [
+      'AI Shift manager: watches the rota all day and asks you when something needs a manager. Turn it on or off in Back Office, AI Manager, AI agents.',
+      'No shows: 15 minutes after a shift starts with no clock in, you get an urgent alert with who is free today to cover.',
+      'Forgot to clock out: 30 minutes after a shift ends (or 14 hours with no shift), it asks "Clock Sam out?". Yes clocks them out now; fix the time in Timesheets if they left earlier.',
+      'Breaks (UK venues): after 5 hours 30 minutes on with no break, it reminds you a 20 minute break is due.',
+    ],
+  },
+  {
     v: '5.12.234',
     date: '8 Dec 2026',
     items: [
