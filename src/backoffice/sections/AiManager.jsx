@@ -139,17 +139,20 @@ export function AiManagerStrip({ source, onOpen }) {
   const done = doneTimeline(source.items).filter((d) => d.status === 'done').length;
   const quiet = !waiting.length;
   return (
-    <div style={{ ...panel, padding: quiet ? '10px 14px' : 14, marginBottom: 16, borderColor: quiet ? 'var(--bdr)' : 'var(--acc-b)' }}>
+    <div style={{ ...panel, padding: quiet ? '12px 18px' : '16px 20px', marginBottom: 20, borderRadius: 18, border: quiet ? '1px solid var(--bdr)' : '2px solid var(--uv, #7C5CFF)' }}>
       <style>{CSS}</style>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+      {/* 5.12.239: new look (17px words, 48px button) for the Overview page */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <span className="sv-ai-dot" aria-hidden />
-        <span style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--t1)' }}>AI Manager</span>
-        <span style={{ fontSize: 13, color: 'var(--t3)' }}>
+        <span style={{ fontSize: 17, fontWeight: 800, color: 'var(--uv, #7C5CFF)' }}>AI Manager</span>
+        <span style={{ fontSize: 17, color: quiet ? 'var(--t2)' : 'var(--t1)', fontWeight: quiet ? 500 : 700 }}>
           {quiet
             ? `Nothing needs you.${done ? ` ${done} thing${done === 1 ? '' : 's'} done today.` : ''}`
             : `${waiting.length} thing${waiting.length === 1 ? ' needs' : 's need'} you`}
         </span>
-        <button type="button" className="btn btn-ghost btn-sm" style={{ marginLeft: 'auto' }} onClick={onOpen}>
+        <button type="button" onClick={onOpen}
+          style={{ marginLeft: 'auto', minHeight: 48, padding: '0 20px', borderRadius: 12, font: 'inherit', fontSize: 17, fontWeight: 700, cursor: 'pointer',
+            border: quiet ? '2px solid var(--bdr2)' : '2px solid transparent', background: quiet ? 'var(--bg)' : 'var(--uv, #7C5CFF)', color: quiet ? 'var(--t1)' : '#fff' }}>
           {quiet ? 'Open' : waiting.length > 1 ? `See all ${waiting.length}` : 'Open'}
         </button>
       </div>
