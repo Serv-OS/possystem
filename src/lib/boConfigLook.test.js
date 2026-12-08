@@ -31,3 +31,21 @@ test('no dashes in the words these pages show', () => {
     for (const l of lines) assert.doesNotMatch(l, / — |–/, `${f}: ${l.trim().slice(0, 80)}`);
   }
 });
+
+// 5.12.245: Floor plan. The panels and pop ups follow the kit; the table tiles on the plan keep their
+// own sizes, because they mirror the POS floor and scale with each table.
+test('Floor plan: panels and pop ups 15px and up, tiles untouched, no capitals labels outside the plan', () => {
+  const src = read('../backoffice/sections/FloorPlanBuilder.jsx');
+  const lines = src.split('\n');
+  const a = lines.findIndex((l) => l.includes("position:'absolute', top:8, left:Math.max(8, minX)")) - 3;
+  const b = lines.findIndex((l) => l.includes("isSelected && <div style={{ position:'absolute', top:-8, right:-8")) + 1;
+  assert.ok(a > 0 && b > a, 'found the plan tiles');
+  lines.forEach((l, i) => {
+    if (i >= a && i <= b) return;
+    for (const m of l.matchAll(/fontSize:\s*([0-9.]+)/g)) assert.ok(Number(m[1]) >= 15, `line ${i + 1} fontSize ${m[1]}`);
+    assert.doesNotMatch(l, /textTransform:\s*'uppercase'/, `line ${i + 1}`);
+    if (!/^\s*(\/\/|\*|\/\*|\{\/\*)/.test(l)) assert.doesNotMatch(l.split(' // ')[0], / — |–/, `line ${i + 1}`);
+  });
+  assert.match(src, /className="sv sv-form"/);
+  assert.match(src, /<button key=\{c\} data-sw/, 'colour dots stay round');
+});
