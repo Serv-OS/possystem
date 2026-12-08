@@ -15,7 +15,7 @@ import {
   normalizeAdyenEnv, adyenEnvFromRow, adyenSecretName, adyenSecretNames, adyenLivePrefixName, adyenLivePrefixNames, liveCheckoutBase,
   resolveAdyenConfig, assertAdyenConfigured, adyenNotConfiguredMessage, terminalEndpointFor,
   liveTerminalApiBase, terminalEndpointForConfig, webhookHmacPolicy, effectiveMerchantAccount,
-  parseAdyenRegion, normaliseAdyenRegion, normalizeAdyenRegion, adyenRegionFromRow, dropinEnvironmentFor,
+  parseAdyenRegion, normaliseAdyenRegion, normalizeAdyenRegion, adyenRegionFromRow, dropinEnvironmentFor, adyenDataCentre,
   resolveLiveRegionsConfigured, resolveWebhookKeys, resolveWebhookAuthPairs,
   isAdyenRegionCheckError, adyenRegionMigrationMessage,
   adyenAccountRowPatch, adyenRegionRetryWithoutColumn, resolveRegionByMerchantAccount,
@@ -103,31 +103,43 @@ test('adyenRegionFromRow: the row first, then the platform location currency, th
   assert.equal(adyenRegionFromRow(undefined, undefined), 'UK');
 });
 
-test('dropinEnvironmentFor: test, live (UK, the EU data centre) and live-us', () => {
+test('dropinEnvironmentFor: follows the DATA CENTRE (EU by default), never the venue country', () => {
   assert.equal(dropinEnvironmentFor('test', 'UK'), 'test');
   assert.equal(dropinEnvironmentFor('test', 'US'), 'test');
+  assert.equal(dropinEnvironmentFor('test', 'US', 'US'), 'test');
   assert.equal(dropinEnvironmentFor('live', 'UK'), 'live');
   assert.equal(dropinEnvironmentFor('live', 'EU'), 'live');
-  assert.equal(dropinEnvironmentFor('live', 'US'), 'live-us');
+  assert.equal(dropinEnvironmentFor('live', 'US'), 'live');           // a US venue on the FranPOS (EU) company
+  assert.equal(dropinEnvironmentFor('live', 'US', 'EU'), 'live');
+  assert.equal(dropinEnvironmentFor('live', 'US', 'US'), 'live-us');  // only an explicit US data centre
+  assert.equal(dropinEnvironmentFor('live', 'US', 'live-us'), 'live-us');
   assert.equal(dropinEnvironmentFor('live', undefined), 'live');
-  assert.equal(resolveAdyenConfig('live', reader(REGIONS), { region: 'US' }).dropinEnvironment, 'live-us');
+  assert.equal(adyenDataCentre(undefined), 'EU');
+  assert.equal(adyenDataCentre(''), 'EU');
+  assert.equal(adyenDataCentre('eu'), 'EU');
+  assert.equal(adyenDataCentre(' us '), 'US');
+  assert.equal(adyenDataCentre('rubbish'), 'EU');
+  assert.equal(resolveAdyenConfig('live', reader(REGIONS), { region: 'US' }).dropinEnvironment, 'live');
+  assert.equal(resolveAdyenConfig('live', reader(REGIONS), { region: 'US' }).dataCentre, 'EU');
+  assert.equal(resolveAdyenConfig('live', reader({ ...REGIONS, ADYEN_LIVE_US_DATA_CENTRE: 'US' }), { region: 'US' }).dropinEnvironment, 'live-us');
+  assert.equal(resolveAdyenConfig('live', reader({ ...REGIONS, ADYEN_LIVE_US_DATA_CENTRE: 'US' }), { region: 'UK' }).dropinEnvironment, 'live');
   assert.equal(resolveAdyenConfig('live', reader(REGIONS), { region: 'UK' }).dropinEnvironment, 'live');
   assert.equal(resolveAdyenConfig('test', reader(REGIONS), { region: 'US' }).dropinEnvironment, 'test');
 });
 
 // ── Secret names ─────────────────────────────────────────────────────────────
 
-test('secret names: the test set is the twenty unprefixed names in use today', () => {
+test('secret names: the test set is the twenty one unprefixed names in use today', () => {
   const expected = [
     'ADYEN_API_KEY', 'ADYEN_CLIENT_KEY', 'ADYEN_HMAC_KEY', 'ADYEN_MERCHANT_ACCOUNT', 'ADYEN_DEVICE_BASE',
     'ADYEN_MANAGEMENT_KEY', 'ADYEN_LEM_KEY', 'ADYEN_BP_KEY', 'ADYEN_BP_HMAC_KEY',
     'ADYEN_EVENTS_USER', 'ADYEN_EVENTS_PASS', 'ADYEN_WEBHOOK_USER', 'ADYEN_WEBHOOK_PASS',
     'ADYEN_REPORT_API_KEY', 'ADYEN_REPORT_USER', 'ADYEN_REPORT_PASS',
-    'ADYEN_CHECKOUT_BASE', 'ADYEN_MGMT_BASE', 'ADYEN_LEM_BASE', 'ADYEN_BP_BASE',
+    'ADYEN_CHECKOUT_BASE', 'ADYEN_MGMT_BASE', 'ADYEN_LEM_BASE', 'ADYEN_BP_BASE', 'ADYEN_DATA_CENTRE',
   ];
   const got = FIELDS.map((f) => adyenSecretName('test', f));
   assert.deepEqual(got.slice().sort(), expected.slice().sort());
-  assert.equal(got.length, 20);
+  assert.equal(got.length, 21);
   // the test set is one set: the same names whatever the region
   for (const f of FIELDS) assert.equal(adyenSecretName('test', f, 'US'), adyenSecretName('test', f, 'UK'), f);
 });
@@ -290,7 +302,8 @@ test('live US: reads ONLY the ADYEN_LIVE_US_ names, never the UK names, never th
   const cfg = resolveAdyenConfig('live', reader(withoutBases(REGIONS, 'ADYEN_LIVE_US_')), { region: 'US' });
   assert.equal(cfg.region, 'US');
   assert.equal(cfg.live, true);
-  assert.equal(cfg.dropinEnvironment, 'live-us');
+  assert.equal(cfg.dropinEnvironment, 'live');   // FranPOS company: EU data centre
+  assert.equal(cfg.dataCentre, 'EU');
   assert.equal(cfg.configured, true);
   assert.deepEqual(cfg.missing, []);
   assert.equal(cfg.apiKey, 'us-apiKey');
@@ -304,12 +317,12 @@ test('live US: reads ONLY the ADYEN_LIVE_US_ names, never the UK names, never th
   assert.equal(cfg.reportApiKey, 'us-reportApiKey');
   assert.equal(cfg.prefix, 'usprefix-ServOS');
   assert.equal(cfg.checkoutBase, 'https://usprefix-ServOS-checkout-live.adyenpayments.com/checkout/v72');
-  assert.equal(cfg.deviceBase, 'https://terminal-api-live-us.adyen.com');
+  assert.equal(cfg.deviceBase, 'https://terminal-api-live.adyen.com');      // EU data centre, like the UK
   assert.equal(cfg.managementBase, 'https://management-live.adyen.com/v3');     // same host both regions
   assert.equal(cfg.lemBase, 'https://kyc-live.adyen.com/lem/v4');
   assert.equal(cfg.balancePlatformBase, 'https://balanceplatform-api-live.adyen.com/bcl/v2');
   for (const [k, v] of Object.entries(cfg)) {
-    if (k === 'dropinEnvironment') continue;   // fixed vocabulary ('live-us'), not a secret value
+    if (k === 'dropinEnvironment' || k === 'dataCentre') continue;   // fixed vocabulary, not a secret value
     if (typeof v === 'string') assert.ok(!/^(uk|test|live)-/.test(v), `${k} read the wrong set: ${v}`);
   }
 
@@ -353,18 +366,21 @@ test('checkout host per region: each region builds its live checkout host from I
   assert.deepEqual(usNoPrefix.missing, ['ADYEN_LIVE_US_PREFIX']);
 });
 
-test('terminal host per region: live UK is the classic EU data centre host, live US the -us host, an override wins', () => {
+test('terminal host follows the data centre: UK and US on the FranPOS (EU) company share the classic host, DATA_CENTRE=US moves a set, an override wins', () => {
   const uk = resolveAdyenConfig('live', reader(withoutBases(REGIONS, 'ADYEN_LIVE_')), { region: 'UK' });
   const us = resolveAdyenConfig('live', reader(withoutBases(REGIONS, 'ADYEN_LIVE_')), { region: 'US' });
   assert.equal(uk.deviceBase, 'https://terminal-api-live.adyen.com');
-  assert.equal(us.deviceBase, 'https://terminal-api-live-us.adyen.com');
+  assert.equal(us.deviceBase, 'https://terminal-api-live.adyen.com');
+  const usDc = resolveAdyenConfig('live', reader({ ...withoutBases(REGIONS, 'ADYEN_LIVE_'), ADYEN_LIVE_US_DATA_CENTRE: 'US' }), { region: 'US' });
+  assert.equal(usDc.deviceBase, 'https://terminal-api-live-us.adyen.com');
+  assert.equal(terminalEndpointForConfig(usDc, 'M', 'AMS1-1', 'sync', 'US'), 'https://terminal-api-live-us.adyen.com/sync');
   assert.equal(uk.deviceBaseOverride, false);
   assert.equal(us.deviceBaseOverride, false);
   // the endpoint derives from the config's OWN region when no region argument is given
   assert.equal(terminalEndpointForConfig(uk, 'M', 'AMS1-1', 'sync'), 'https://terminal-api-live.adyen.com/sync');
-  assert.equal(terminalEndpointForConfig(us, 'M', 'AMS1-1', 'sync'), 'https://terminal-api-live-us.adyen.com/sync');
-  assert.equal(terminalEndpointForConfig(us, 'M', 'AMS1-1', 'async', null), 'https://terminal-api-live-us.adyen.com/async');
-  assert.equal(terminalEndpointForConfig(us, 'M', 'AMS1-1', 'sync', 'US'), 'https://terminal-api-live-us.adyen.com/sync');
+  assert.equal(terminalEndpointForConfig(us, 'M', 'AMS1-1', 'sync'), 'https://terminal-api-live.adyen.com/sync');
+  assert.equal(terminalEndpointForConfig(us, 'M', 'AMS1-1', 'async', null), 'https://terminal-api-live.adyen.com/async');
+  assert.equal(terminalEndpointForConfig(us, 'M', 'AMS1-1', 'sync', 'US'), 'https://terminal-api-live.adyen.com/sync');
   assert.equal(terminalEndpointForConfig(uk, 'M', 'AMS1-1', 'sync', 'UK'), 'https://terminal-api-live.adyen.com/sync');
   // the region's OWN device base override is authoritative; the other region's override is ignored
   const withUs = resolveAdyenConfig('live', reader({ ...REGIONS, ADYEN_LIVE_US_DEVICE_BASE: 'https://device-api-live-us.adyen.com/', ADYEN_LIVE_UK_DEVICE_BASE: undefined, ADYEN_LIVE_DEVICE_BASE: undefined }), { region: 'US' });
@@ -605,10 +621,10 @@ test('liveTerminalApiBase: UK (the EU data centre) is the bare classic host, eve
   assert.equal(liveTerminalApiBase('apse'), 'https://terminal-api-live-apse.adyen.com');
 });
 
-test('terminalEndpointForConfig: live US venues go to the US classic host, UK unchanged', () => {
+test('terminalEndpointForConfig: the region argument never moves the host, only the data centre does', () => {
   const live = resolveAdyenConfig('live', reader({ ADYEN_LIVE_API_KEY: 'k', [ADYEN_LIVE_PREFIX_NAME]: 'p' }));
-  assert.equal(terminalEndpointForConfig(live, 'M', 'AMS1-1', 'sync', 'us'), 'https://terminal-api-live-us.adyen.com/sync');
-  assert.equal(terminalEndpointForConfig(live, 'M', 'AMS1-1', 'async', 'us'), 'https://terminal-api-live-us.adyen.com/async');
+  assert.equal(terminalEndpointForConfig(live, 'M', 'AMS1-1', 'sync', 'us'), 'https://terminal-api-live.adyen.com/sync');
+  assert.equal(terminalEndpointForConfig(live, 'M', 'AMS1-1', 'async', 'us'), 'https://terminal-api-live.adyen.com/async');
   assert.equal(terminalEndpointForConfig(live, 'M', 'AMS1-1', 'sync', 'eu'), 'https://terminal-api-live.adyen.com/sync');
   assert.equal(terminalEndpointForConfig(live, 'M', 'AMS1-1', 'sync', 'UK'), 'https://terminal-api-live.adyen.com/sync');
   assert.equal(terminalEndpointForConfig(live, 'M', 'AMS1-1', 'sync'), 'https://terminal-api-live.adyen.com/sync');

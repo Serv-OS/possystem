@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.243',
+    date: '8 Dec 2026',
+    items: [
+      'US card payments: online orders, QR, kiosk, bookings and card readers at US venues now use the same Adyen connection as the UK. Before this, US card forms and readers pointed at the wrong Adyen address and would have been refused.',
+    ],
+  },
+  {
     v: '5.12.242',
     date: '8 Dec 2026',
     items: [
