@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    v: '5.12.245',
+    date: '8 Dec 2026',
+    items: [
+      'Back Office, Floor plan: new look. Bigger text, bigger boxes and buttons in the side panel and in Add table and New section, and a wider side panel.',
+      'The move up, move down and edit buttons on each section are big enough to tap. The tables on the plan look the same as on the POS.',
+    ],
+  },
+  {
     v: '5.12.244',
     date: '8 Dec 2026',
     items: [

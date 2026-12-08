@@ -7,6 +7,7 @@ import { deleteRefusalReason, writeRefusal, loadPlanState, normaliseFloorRow, pi
 import { isSessionClosed } from '../../sync/sessionClosure';
 import { reportSave } from '../../lib/saveHealth';
 import { Icon, EmojiIcon } from '../../components/ServOSIcons';
+import { SV_CSS } from '../kit/svKit.js';
 
 const SHAPES = [{ id:'sq', label:'Square/Rect' }, { id:'rd', label:'Round' }];
 const SECTION_PALETTE = ['#3b82f6','#e8a020','#22c55e','#a855f7','#ef4444','#22d3ee','#f97316','#ec4899'];
@@ -431,32 +432,33 @@ export default function FloorPlanBuilder() {
   const tableLabel = (id) => tablesForThisLocation.find(t => t.id === id)?.label || id;
 
   return (
-    <div style={{ display:'flex', height:'100%', overflow:'hidden' }}>
+    <div className="sv sv-form" style={{ display:'flex', height:'100%', overflow:'hidden' }}>
+      <style>{SV_CSS}</style>
 
       {/* ── Left panel ── */}
-      <div style={{ width:240, borderRight:'1px solid var(--bdr)', display:'flex', flexDirection:'column', background:'var(--bg1)', flexShrink:0, overflow:'hidden' }}>
+      <div style={{ width:300, borderRight:'1px solid var(--bdr)', display:'flex', flexDirection:'column', background:'var(--bg1)', flexShrink:0, overflow:'hidden' }}>
 
         {/* Sections management */}
         <div style={{ padding:'12px 12px 8px', borderBottom:'1px solid var(--bdr)' }}>
           <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:8 }}>
-            <span style={{ fontSize:10, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.1em' }}>Sections</span>
-            <button onClick={() => setShowAddSection(true)} style={{ fontSize:11, fontWeight:700, color:'var(--acc)', background:'none', border:'none', cursor:'pointer', fontFamily:'inherit', padding:0 }}>+ Add</button>
+            <span style={{ fontSize:15, fontWeight:800, color:'var(--t3)' }}>Sections</span>
+            <button onClick={() => setShowAddSection(true)} style={{ fontSize:15, fontWeight:700, color:'var(--acc)', background:'none', border:'none', cursor:'pointer', fontFamily:'inherit', padding:0 }}>+ Add</button>
           </div>
 
           <button onClick={() => setViewSection('all')} style={{
             width:'100%', marginBottom:3, padding:'6px 8px', borderRadius:8,
-            cursor:'pointer', fontFamily:'inherit', fontSize:12,
+            cursor:'pointer', fontFamily:'inherit', fontSize:15,
             fontWeight: viewSection==='all' ? 700 : 400, border:'none',
             background: viewSection==='all' ? 'var(--acc-d)' : 'transparent',
             color: viewSection==='all' ? 'var(--acc)' : 'var(--t2)',
             textAlign:'left', borderLeft:`2px solid ${viewSection==='all' ? 'var(--acc)' : 'transparent'}`,
           }}>All sections</button>
 
-          <div style={{ fontSize:10, color:'var(--t4)', lineHeight:1.4, margin:'2px 0 6px' }}>
+          <div style={{ fontSize:15, color:'var(--t3)', lineHeight:1.4, margin:'2px 0 6px' }}>
             Section changes save straight away. {TILLS_TEXT}.
           </div>
           {sectionNote && (
-            <div style={{ fontSize:11, color:'var(--red)', lineHeight:1.4, margin:'0 0 6px', fontWeight:700 }}>{sectionNote}</div>
+            <div style={{ fontSize:15, color:'var(--red)', lineHeight:1.4, margin:'0 0 6px', fontWeight:700 }}>{sectionNote}</div>
           )}
 
           {locationSections.map(sec => {
@@ -466,7 +468,7 @@ export default function FloorPlanBuilder() {
               <div key={sec.id} style={{ display:'flex', alignItems:'center', marginBottom:2 }}>
                 <button onClick={() => setViewSection(sec.id)} style={{
                   flex:1, padding:'6px 8px', borderRadius:8, cursor:'pointer', fontFamily:'inherit',
-                  fontSize:12, fontWeight: active ? 700 : 400, border:'none',
+                  fontSize:15, fontWeight: active ? 700 : 400, border:'none',
                   background: active ? `${sec.color}22` : 'transparent',
                   color: active ? sec.color : 'var(--t2)', textAlign:'left',
                   borderLeft:`2px solid ${active ? sec.color : 'transparent'}`,
@@ -474,25 +476,25 @@ export default function FloorPlanBuilder() {
                 }}>
                   <span style={{ display:'inline-flex', alignItems:'center', gap:6 }}><EmojiIcon value={sec.icon} fallback="utensils" size={15} />{sec.label}</span>
                   {sec.hidden ? (
-                    <span style={{ fontSize:9, color:'var(--amb,#e8a020)', background:'rgba(232,160,32,.12)', padding:'2px 6px', borderRadius:4, fontWeight:700, textTransform:'uppercase', letterSpacing:'.05em' }}>hidden</span>
+                    <span style={{ fontSize:15, color:'var(--amb,#e8a020)', background:'rgba(232,160,32,.12)', padding:'2px 6px', borderRadius:4, fontWeight:700 }}>hidden</span>
                   ) : (
-                    <span style={{ fontSize:10, color:'var(--t4)' }}>{count}</span>
+                    <span style={{ fontSize:15, color:'var(--t3)' }}>{count}</span>
                   )}
                 </button>
                 {/* v4.6.56: reorder buttons */}
                 <button onClick={(e) => { e.stopPropagation(); moveSectionSaved(sec.id, 'up'); }} style={{
-                  width:18, height:22, borderRadius:5, border:'none', background:'transparent',
-                  color:'var(--t4)', cursor:'pointer', fontFamily:'inherit', fontSize:11, padding:0,
+                  width:36, height:40, borderRadius:8, border:'1px solid var(--bdr)', background:'var(--bg2)',
+                  color:'var(--t3)', cursor:'pointer', fontFamily:'inherit', fontSize:15, padding:0,
                   display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0,
                 }} title="Move up">▲</button>
                 <button onClick={(e) => { e.stopPropagation(); moveSectionSaved(sec.id, 'down'); }} style={{
-                  width:18, height:22, borderRadius:5, border:'none', background:'transparent',
-                  color:'var(--t4)', cursor:'pointer', fontFamily:'inherit', fontSize:11, padding:0,
+                  width:36, height:40, borderRadius:8, border:'1px solid var(--bdr)', background:'var(--bg2)',
+                  color:'var(--t3)', cursor:'pointer', fontFamily:'inherit', fontSize:15, padding:0,
                   display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0,
                 }} title="Move down">▼</button>
                 <button onClick={() => setEditingSection(sec)} style={{
-                  width:22, height:22, borderRadius:6, border:'none', background:'transparent',
-                  color:'var(--t4)', cursor:'pointer', fontFamily:'inherit', fontSize:13,
+                  width:36, height:40, borderRadius:8, border:'1px solid var(--bdr)', background:'var(--bg2)',
+                  color:'var(--t3)', cursor:'pointer', fontFamily:'inherit', fontSize:16,
                   display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0,
                 }}
                 onMouseEnter={e => e.currentTarget.style.color = 'var(--t1)'}
@@ -503,13 +505,13 @@ export default function FloorPlanBuilder() {
           {orphanTables.length > 0 && (
             <button onClick={() => setViewSection(OTHER_SECTION)} style={{
               width:'100%', marginTop:2, padding:'6px 8px', borderRadius:8, cursor:'pointer', fontFamily:'inherit',
-              fontSize:12, fontWeight: viewSection === OTHER_SECTION ? 700 : 400, border:'none',
+              fontSize:15, fontWeight: viewSection === OTHER_SECTION ? 700 : 400, border:'none',
               background: viewSection === OTHER_SECTION ? 'var(--acc-d)' : 'transparent',
               color: viewSection === OTHER_SECTION ? 'var(--acc)' : 'var(--t2)', textAlign:'left',
               display:'flex', alignItems:'center', justifyContent:'space-between',
             }} title="Tables whose section is not in the list. Pick a section for each one.">
               <span>Other (no section)</span>
-              <span style={{ fontSize:10, color:'var(--t4)' }}>{orphanTables.length}</span>
+              <span style={{ fontSize:15, color:'var(--t3)' }}>{orphanTables.length}</span>
             </button>
           )}
         </div>
@@ -518,7 +520,7 @@ export default function FloorPlanBuilder() {
         <div style={{ padding:'10px 12px', borderBottom:'1px solid var(--bdr)' }}>
           <button onClick={() => setShowAddTable(true)} style={{
             width:'100%', padding:'8px', borderRadius:9, cursor:'pointer', fontFamily:'inherit',
-            background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:12, fontWeight:700,
+            background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:15, fontWeight:700,
           }}>+ Add table</button>
         </div>
 
@@ -526,36 +528,36 @@ export default function FloorPlanBuilder() {
         <div style={{ flex:1, overflowY:'auto', padding:'10px 12px' }}>
           {selected && selectedTable ? (
             <>
-              <div style={{ fontSize:10, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.1em', marginBottom:10 }}>
-                Edit — {selectedTable.label}
+              <div style={{ fontSize:15, fontWeight:800, color:'var(--t3)', marginBottom:10 }}>
+                Edit table {selectedTable.label}
               </div>
 
               <div style={{ marginBottom:9 }}>
-                <label style={{ display:'block', fontSize:10, color:'var(--t4)', marginBottom:4 }}>Label</label>
-                <input style={{ width:'100%', background:'var(--bg3)', border:`1px solid ${labelDraft.trim() && labelTaken(labelDraft, selectedTable.id) ? 'var(--red)' : 'var(--bdr2)'}`, borderRadius:8, padding:'6px 9px', color:'var(--t1)', fontSize:12, fontFamily:'inherit', outline:'none', boxSizing:'border-box' }}
+                <label style={{ display:'block', fontSize:15, color:'var(--t3)', marginBottom:4 }}>Label</label>
+                <input style={{ width:'100%', background:'var(--bg3)', border:`1px solid ${labelDraft.trim() && labelTaken(labelDraft, selectedTable.id) ? 'var(--red)' : 'var(--bdr2)'}`, borderRadius:10, padding:'10px 12px', minHeight:44, color:'var(--t1)', fontSize:15, fontFamily:'inherit', outline:'none', boxSizing:'border-box' }}
                   value={labelDraft} onChange={e => setLabelDraft(e.target.value)} onBlur={commitLabel}
                   onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}/>
                 {labelDraft.trim() && labelTaken(labelDraft, selectedTable.id) && (
-                  <div style={{ fontSize:10, color:'var(--red)', marginTop:3, display:'flex', alignItems:'center', gap:4 }}><Icon name="warn" size={12} />“{labelDraft.trim()}” is already used</div>
+                  <div style={{ fontSize:15, color:'var(--red)', marginTop:3, display:'flex', alignItems:'center', gap:4 }}><Icon name="warn" size={12} />“{labelDraft.trim()}” is already used</div>
                 )}
               </div>
 
               <div style={{ marginBottom:9 }}>
-                <label style={{ display:'block', fontSize:10, color:'var(--t4)', marginBottom:4 }}>Max covers</label>
+                <label style={{ display:'block', fontSize:15, color:'var(--t3)', marginBottom:4 }}>Max covers</label>
                 <div style={{ display:'flex', alignItems:'center', gap:8 }}>
-                  <button onClick={() => upd('maxCovers', Math.max(1, selectedTable.maxCovers - 1))} style={{ width:28, height:28, borderRadius:7, border:'1px solid var(--bdr2)', background:'var(--bg3)', color:'var(--t1)', fontSize:16, cursor:'pointer', fontFamily:'inherit' }}>−</button>
+                  <button onClick={() => upd('maxCovers', Math.max(1, selectedTable.maxCovers - 1))} style={{ width:44, height:44, borderRadius:10, border:'1px solid var(--bdr2)', background:'var(--bg3)', color:'var(--t1)', fontSize:16, cursor:'pointer', fontFamily:'inherit' }}>−</button>
                   <span style={{ fontSize:16, fontWeight:800, minWidth:24, textAlign:'center' }}>{selectedTable.maxCovers}</span>
-                  <button onClick={() => upd('maxCovers', Math.min(20, selectedTable.maxCovers + 1))} style={{ width:28, height:28, borderRadius:7, border:'1px solid var(--bdr2)', background:'var(--bg3)', color:'var(--t1)', fontSize:16, cursor:'pointer', fontFamily:'inherit' }}>+</button>
+                  <button onClick={() => upd('maxCovers', Math.min(20, selectedTable.maxCovers + 1))} style={{ width:44, height:44, borderRadius:10, border:'1px solid var(--bdr2)', background:'var(--bg3)', color:'var(--t1)', fontSize:16, cursor:'pointer', fontFamily:'inherit' }}>+</button>
                 </div>
               </div>
 
               <div style={{ marginBottom:9 }}>
-                <label style={{ display:'block', fontSize:10, color:'var(--t4)', marginBottom:4 }}>Shape</label>
+                <label style={{ display:'block', fontSize:15, color:'var(--t3)', marginBottom:4 }}>Shape</label>
                 <div style={{ display:'flex', gap:5 }}>
                   {SHAPES.map(sh => (
                     <button key={sh.id} onClick={() => upd('shape', sh.id)} style={{
                       flex:1, padding:'5px', borderRadius:7, cursor:'pointer', fontFamily:'inherit',
-                      fontSize:10, fontWeight:700,
+                      fontSize:15, fontWeight:700,
                       border:`1px solid ${selectedTable.shape===sh.id?'var(--acc)':'var(--bdr)'}`,
                       background: selectedTable.shape===sh.id ? 'var(--acc-d)' : 'var(--bg3)',
                       color: selectedTable.shape===sh.id ? 'var(--acc)' : 'var(--t2)',
@@ -565,10 +567,10 @@ export default function FloorPlanBuilder() {
               </div>
 
               <div style={{ marginBottom:9 }}>
-                <label style={{ display:'block', fontSize:10, color:'var(--t4)', marginBottom:4 }}>Section</label>
+                <label style={{ display:'block', fontSize:15, color:'var(--t3)', marginBottom:4 }}>Section</label>
                 <select value={selectedTable.section} onChange={e => upd('section', e.target.value)} style={{
                   width:'100%', background:'var(--bg3)', border:'1px solid var(--bdr2)',
-                  borderRadius:8, padding:'6px 9px', color:'var(--t1)', fontSize:12,
+                  borderRadius:10, padding:'10px 12px', minHeight:44, color:'var(--t1)', fontSize:15,
                   fontFamily:'inherit', outline:'none', cursor:'pointer',
                 }}>
                   {!sectionIds.has(selectedTable.section) && (
@@ -582,13 +584,13 @@ export default function FloorPlanBuilder() {
                 const grp = groupOf(selectedTable.id);
                 return (
                   <div style={{ marginBottom:9, padding:'8px 9px', background:'var(--bg2)', border:'1px solid var(--bdr)', borderRadius:8 }}>
-                    <label style={{ display:'block', fontSize:10, color:'var(--t4)', marginBottom:4 }}>Booking join group</label>
+                    <label style={{ display:'block', fontSize:15, color:'var(--t3)', marginBottom:4 }}>Booking join group</label>
                     <select value={grp?.id || ''} onChange={e => assignToGroup(selectedTable.id, e.target.value)} style={{
                       width:'100%', background:'var(--bg3)', border:'1px solid var(--bdr2)',
-                      borderRadius:8, padding:'6px 9px', color:'var(--t1)', fontSize:12,
+                      borderRadius:10, padding:'10px 12px', minHeight:44, color:'var(--t1)', fontSize:15,
                       fontFamily:'inherit', outline:'none', cursor:'pointer', boxSizing:'border-box',
                     }}>
-                      <option value="">None — never combined</option>
+                      <option value="">None: never combined</option>
                       {joinGroups.map(g => <option key={g.id} value={g.id}>{g.label} ({g.tableIds.length})</option>)}
                       <option value="__new__">+ New run…</option>
                     </select>
@@ -598,7 +600,7 @@ export default function FloorPlanBuilder() {
                           {grp.tableIds.map(id => (
                             <span key={id} style={{
                               display:'inline-flex', alignItems:'center', gap:3, padding:'2px 6px', borderRadius:6,
-                              fontSize:10, fontWeight:700,
+                              fontSize:15, fontWeight:700,
                               background: id === selectedTable.id ? 'var(--acc-d)' : 'var(--bg3)',
                               border:`1px solid ${id === selectedTable.id ? 'var(--acc-b)' : 'var(--bdr)'}`,
                               color: id === selectedTable.id ? 'var(--acc)' : 'var(--t2)',
@@ -606,14 +608,14 @@ export default function FloorPlanBuilder() {
                           ))}
                         </div>
                         <div style={{ display:'flex', alignItems:'center', gap:6, marginTop:7 }}>
-                          <button onClick={() => nudgeInGroup(selectedTable.id, -1)} title="Move earlier in the run" style={{ width:26, height:24, borderRadius:6, border:'1px solid var(--bdr2)', background:'var(--bg3)', color:'var(--t1)', cursor:'pointer', fontFamily:'inherit', fontSize:11 }}>◀</button>
-                          <button onClick={() => nudgeInGroup(selectedTable.id, 1)} title="Move later in the run" style={{ width:26, height:24, borderRadius:6, border:'1px solid var(--bdr2)', background:'var(--bg3)', color:'var(--t1)', cursor:'pointer', fontFamily:'inherit', fontSize:11 }}>▶</button>
-                          <label style={{ display:'flex', alignItems:'center', gap:5, fontSize:10, color:'var(--t3)', marginLeft:'auto', cursor:'pointer' }}>
+                          <button onClick={() => nudgeInGroup(selectedTable.id, -1)} title="Move earlier in the run" style={{ minWidth:44, minHeight:44, borderRadius:10, border:'1px solid var(--bdr2)', background:'var(--bg3)', color:'var(--t1)', cursor:'pointer', fontFamily:'inherit', fontSize:15 }}>◀</button>
+                          <button onClick={() => nudgeInGroup(selectedTable.id, 1)} title="Move later in the run" style={{ minWidth:44, minHeight:44, borderRadius:10, border:'1px solid var(--bdr2)', background:'var(--bg3)', color:'var(--t1)', cursor:'pointer', fontFamily:'inherit', fontSize:15 }}>▶</button>
+                          <label style={{ display:'flex', alignItems:'center', gap:5, fontSize:15, color:'var(--t3)', marginLeft:'auto', cursor:'pointer' }}>
                             <input type="checkbox" checked={grp.kind === 'bar'} onChange={e => setJoinGroups(joinGroups.map(g => g.id === grp.id ? { ...g, kind: e.target.checked ? 'bar' : 'tables' } : g))} />
                             Bar stools
                           </label>
                         </div>
-                        <div style={{ fontSize:9.5, color:'var(--t4)', marginTop:6, lineHeight:1.4 }}>
+                        <div style={{ fontSize:15, color:'var(--t3)', marginTop:6, lineHeight:1.4 }}>
                           Only tables NEXT TO each other in the run can be pushed together. Order = physical adjacency.
                         </div>
                       </>
@@ -625,9 +627,9 @@ export default function FloorPlanBuilder() {
               <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:6, marginBottom:12 }}>
                 {[['Width','w'],['Height','h']].map(([label, key]) => (
                   <div key={key}>
-                    <label style={{ display:'block', fontSize:10, color:'var(--t4)', marginBottom:4 }}>{label}px</label>
+                    <label style={{ display:'block', fontSize:15, color:'var(--t3)', marginBottom:4 }}>{label} (px)</label>
                     <input type="number" min="40" max="200" step="8"
-                      style={{ width:'100%', background:'var(--bg3)', border:'1px solid var(--bdr2)', borderRadius:8, padding:'6px 9px', color:'var(--t1)', fontSize:12, fontFamily:'inherit', outline:'none', boxSizing:'border-box' }}
+                      style={{ width:'100%', background:'var(--bg3)', border:'1px solid var(--bdr2)', borderRadius:10, padding:'10px 12px', minHeight:44, color:'var(--t1)', fontSize:15, fontFamily:'inherit', outline:'none', boxSizing:'border-box' }}
                       value={sizeDraft[key] ?? selectedTable[key]}
                       onChange={e => setSizeDraft(d => ({ ...d, [key]: e.target.value }))}
                       onBlur={() => commitSize(key)}
@@ -638,13 +640,13 @@ export default function FloorPlanBuilder() {
 
               <button onClick={removeSelectedTable} style={{
                 width:'100%', padding:'7px', borderRadius:8, cursor:'pointer', fontFamily:'inherit',
-                background:'var(--red-d)', border:'1px solid var(--red-b)', color:'var(--red)', fontSize:12, fontWeight:700,
+                background:'var(--red-d)', border:'1px solid var(--red-b)', color:'var(--red)', fontSize:15, fontWeight:700,
               }}>Remove table</button>
             </>
           ) : (
-            <div style={{ textAlign:'center', padding:'30px 0', color:'var(--t4)' }}>
+            <div style={{ textAlign:'center', padding:'30px 0', color:'var(--t3)' }}>
               <div style={{ fontSize:28, marginBottom:8, opacity:.3 }}>⬚</div>
-              <div style={{ fontSize:12 }}>Click a table to edit</div>
+              <div style={{ fontSize:15 }}>Click a table to edit</div>
             </div>
           )}
         </div>
@@ -652,8 +654,8 @@ export default function FloorPlanBuilder() {
 
       {/* ── Canvas ── */}
       <div style={{ flex:1, overflow:'auto', background:'var(--bg)' }}>
-        <div style={{ padding:'8px 14px', borderBottom:'1px solid var(--bdr)', fontSize:11, color:'var(--t4)', background:'var(--bg1)', display:'flex', gap:16, alignItems:'center', flexShrink:0 }}>
-          <span>Drag tables to reposition · click to select</span>
+        <div style={{ padding:'8px 14px', borderBottom:'1px solid var(--bdr)', fontSize:15, color:'var(--t3)', background:'var(--bg1)', display:'flex', gap:16, alignItems:'center', flexShrink:0 }}>
+          <span>Drag a table to move it. Click it to edit.</span>
           {selected && <span style={{ color:'var(--acc)', fontWeight:700 }}>Editing: {selectedTable?.label}</span>}
           <span style={{ marginLeft:'auto', display:'flex', alignItems:'center', gap:6 }}>
             {saveStatus === 'saving' && (
@@ -675,7 +677,7 @@ export default function FloorPlanBuilder() {
               </span>
             )}
             {saveStatus === 'saved' && (
-              <span style={{ color:'var(--t4)' }}>Changes save straight away. Push to POS updates every POS now</span>
+              <span style={{ color:'var(--t3)' }}>Changes save straight away. Push to POS updates every POS now</span>
             )}
             <span style={{ color:'var(--bdr2)' }}>·</span>
             <span>{displayTables.length} table{displayTables.length !== 1 ? 's' : ''}</span>
@@ -685,7 +687,7 @@ export default function FloorPlanBuilder() {
         {/* v5.9.4: tables deleted from the plan that still hold an open order on a till. Read only:
             they are not on the canvas and nothing here can write them back into the plan. */}
         {retiredTables.length > 0 && (
-          <div style={{ margin:'12px 20px 0', padding:'8px 12px', borderRadius:10, border:'1px solid var(--bdr)', background:'var(--bg2)', fontSize:12, color:'var(--t2)' }}>
+          <div style={{ margin:'12px 20px 0', padding:'8px 12px', borderRadius:10, border:'1px solid var(--bdr)', background:'var(--bg2)', fontSize:15, color:'var(--t2)' }}>
             <div style={{ fontWeight:700, marginBottom:4 }}>Deleted, still has an open order</div>
             <div style={{ color:'var(--t3)' }}>
               {retiredTables.map(t => t.label || t.id).join(', ')}. Close or move the order on the POS and the table goes by itself.
@@ -814,7 +816,7 @@ function AddTableModal({ sections, defaultSection, labelTaken, onAdd, onClose })
   const [section, setSection]   = useState(defaultSection || sections[0]?.id);
 
   const dup = !!label.trim() && typeof labelTaken === 'function' && labelTaken(label);
-  const inp = { width:'100%', background:'var(--bg3)', border:`1.5px solid ${dup ? 'var(--red)' : 'var(--bdr2)'}`, borderRadius:10, padding:'9px 12px', color:'var(--t1)', fontSize:13, fontFamily:'inherit', outline:'none', display:'block', boxSizing:'border-box' };
+  const inp = { width:'100%', background:'var(--bg3)', border:`1.5px solid ${dup ? 'var(--red)' : 'var(--bdr2)'}`, borderRadius:12, padding:'10px 14px', minHeight:48, color:'var(--t1)', fontSize:16, fontFamily:'inherit', outline:'none', display:'block', boxSizing:'border-box' };
 
   return (
     <div className="modal-back" onClick={e => e.target === e.currentTarget && onClose()}>
@@ -825,28 +827,28 @@ function AddTableModal({ sections, defaultSection, labelTaken, onAdd, onClose })
         </div>
         <div style={{ padding:'18px 20px' }}>
           <div style={{ marginBottom:14 }}>
-            <label style={{ display:'block', fontSize:11, fontWeight:700, color:'var(--t3)', textTransform:'uppercase', letterSpacing:'.07em', marginBottom:6 }}>Label</label>
+            <label style={{ display:'block', fontSize:15, fontWeight:700, color:'var(--t3)', marginBottom:6 }}>Label</label>
             <input style={inp} placeholder="T11, Bar stool 1, Banquette…" value={label} onChange={e => setLabel(e.target.value)} autoFocus/>
-            {dup && <div style={{ fontSize:11, color:'var(--red)', marginTop:5, display:'flex', alignItems:'center', gap:4 }}><Icon name="warn" size={13} />A table called “{label.trim()}” already exists at this location</div>}
+            {dup && <div style={{ fontSize:15, color:'var(--red)', marginTop:5, display:'flex', alignItems:'center', gap:4 }}><Icon name="warn" size={13} />A table called “{label.trim()}” already exists at this location</div>}
           </div>
           <div style={{ marginBottom:14 }}>
-            <label style={{ display:'block', fontSize:11, fontWeight:700, color:'var(--t3)', textTransform:'uppercase', letterSpacing:'.07em', marginBottom:8 }}>Max covers</label>
+            <label style={{ display:'block', fontSize:15, fontWeight:700, color:'var(--t3)', marginBottom:8 }}>Max covers</label>
             <div style={{ display:'flex', alignItems:'center', gap:14 }}>
-              <button onClick={() => setMaxCovers(c => Math.max(1,c-1))} style={{ width:36, height:36, borderRadius:9, border:'1px solid var(--bdr2)', background:'var(--bg3)', color:'var(--t1)', fontSize:22, cursor:'pointer', fontFamily:'inherit' }}>−</button>
+              <button onClick={() => setMaxCovers(c => Math.max(1,c-1))} style={{ width:48, height:48, borderRadius:12, border:'1px solid var(--bdr2)', background:'var(--bg3)', color:'var(--t1)', fontSize:22, cursor:'pointer', fontFamily:'inherit' }}>−</button>
               <span style={{ fontSize:24, fontWeight:800, minWidth:30, textAlign:'center' }}>{maxCovers}</span>
-              <button onClick={() => setMaxCovers(c => Math.min(20,c+1))} style={{ width:36, height:36, borderRadius:9, border:'1px solid var(--bdr2)', background:'var(--bg3)', color:'var(--t1)', fontSize:22, cursor:'pointer', fontFamily:'inherit' }}>+</button>
+              <button onClick={() => setMaxCovers(c => Math.min(20,c+1))} style={{ width:48, height:48, borderRadius:12, border:'1px solid var(--bdr2)', background:'var(--bg3)', color:'var(--t1)', fontSize:22, cursor:'pointer', fontFamily:'inherit' }}>+</button>
             </div>
           </div>
           <div style={{ marginBottom:14 }}>
-            <label style={{ display:'block', fontSize:11, fontWeight:700, color:'var(--t3)', textTransform:'uppercase', letterSpacing:'.07em', marginBottom:8 }}>Shape</label>
+            <label style={{ display:'block', fontSize:15, fontWeight:700, color:'var(--t3)', marginBottom:8 }}>Shape</label>
             <div style={{ display:'flex', gap:8 }}>
-              {SHAPES.map(s => <button key={s.id} onClick={() => setShape(s.id)} style={{ flex:1, padding:'9px', borderRadius:10, cursor:'pointer', fontFamily:'inherit', fontSize:12, fontWeight:700, border:`1.5px solid ${shape===s.id?'var(--acc)':'var(--bdr)'}`, background:shape===s.id?'var(--acc-d)':'var(--bg3)', color:shape===s.id?'var(--acc)':'var(--t2)' }}>{s.label}</button>)}
+              {SHAPES.map(s => <button key={s.id} onClick={() => setShape(s.id)} style={{ flex:1, padding:'9px', borderRadius:10, cursor:'pointer', fontFamily:'inherit', fontSize:15, fontWeight:700, border:`1.5px solid ${shape===s.id?'var(--acc)':'var(--bdr)'}`, background:shape===s.id?'var(--acc-d)':'var(--bg3)', color:shape===s.id?'var(--acc)':'var(--t2)' }}>{s.label}</button>)}
             </div>
           </div>
           <div style={{ marginBottom:20 }}>
-            <label style={{ display:'block', fontSize:11, fontWeight:700, color:'var(--t3)', textTransform:'uppercase', letterSpacing:'.07em', marginBottom:8 }}>Section</label>
+            <label style={{ display:'block', fontSize:15, fontWeight:700, color:'var(--t3)', marginBottom:8 }}>Section</label>
             <div style={{ display:'flex', gap:6, flexWrap:'wrap' }}>
-              {sections.map(s => <button key={s.id} onClick={() => setSection(s.id)} style={{ padding:'7px 14px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', fontSize:12, fontWeight:700, border:`1.5px solid ${section===s.id?s.color:'var(--bdr)'}`, background:section===s.id?`${s.color}22`:'var(--bg3)', color:section===s.id?s.color:'var(--t2)', display:'inline-flex', alignItems:'center', gap:6 }}><EmojiIcon value={s.icon} fallback="utensils" size={14} />{s.label}</button>)}
+              {sections.map(s => <button key={s.id} onClick={() => setSection(s.id)} style={{ padding:'7px 14px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', fontSize:15, fontWeight:700, border:`1.5px solid ${section===s.id?s.color:'var(--bdr)'}`, background:section===s.id?`${s.color}22`:'var(--bg3)', color:section===s.id?s.color:'var(--t2)', display:'inline-flex', alignItems:'center', gap:6 }}><EmojiIcon value={s.icon} fallback="utensils" size={14} />{s.label}</button>)}
             </div>
           </div>
           <div style={{ display:'flex', gap:8 }}>
@@ -876,19 +878,19 @@ function SectionModal({ section, onSave, onDelete, onClose }) {
         </div>
         <div style={{ padding:'18px 20px' }}>
           <div style={{ marginBottom:14 }}>
-            <label style={{ display:'block', fontSize:11, fontWeight:700, color:'var(--t3)', textTransform:'uppercase', letterSpacing:'.07em', marginBottom:6 }}>Name</label>
-            <input style={{ width:'100%', background:'var(--bg3)', border:'1.5px solid var(--bdr2)', borderRadius:10, padding:'9px 12px', color:'var(--t1)', fontSize:13, fontFamily:'inherit', outline:'none', boxSizing:'border-box' }} value={label} onChange={e => setLabel(e.target.value)} placeholder="e.g. Rooftop, Garden, Private dining" autoFocus/>
+            <label style={{ display:'block', fontSize:15, fontWeight:700, color:'var(--t3)', marginBottom:6 }}>Name</label>
+            <input style={{ width:'100%', background:'var(--bg3)', border:'1.5px solid var(--bdr2)', borderRadius:12, padding:'10px 14px', minHeight:48, color:'var(--t1)', fontSize:16, fontFamily:'inherit', outline:'none', boxSizing:'border-box' }} value={label} onChange={e => setLabel(e.target.value)} placeholder="e.g. Rooftop, Garden, Private dining" autoFocus/>
           </div>
           <div style={{ marginBottom:14 }}>
-            <label style={{ display:'block', fontSize:11, fontWeight:700, color:'var(--t3)', textTransform:'uppercase', letterSpacing:'.07em', marginBottom:8 }}>Colour</label>
+            <label style={{ display:'block', fontSize:15, fontWeight:700, color:'var(--t3)', marginBottom:8 }}>Colour</label>
             <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}>
-              {SECTION_PALETTE.map(c => <button key={c} onClick={() => setColor(c)} style={{ width:28, height:28, borderRadius:'50%', background:c, border:'none', cursor:'pointer', outline:color===c?'3px solid var(--t1)':'3px solid transparent', outlineOffset:2 }}/>)}
+              {SECTION_PALETTE.map(c => <button key={c} data-sw aria-label={`Colour ${c}`} onClick={() => setColor(c)} style={{ width:40, height:40, borderRadius:'50%', background:c, border:'none', cursor:'pointer', outline:color===c?'3px solid var(--t1)':'3px solid transparent', outlineOffset:2 }}/>)}
             </div>
           </div>
           <div style={{ marginBottom:20 }}>
-            <label style={{ display:'block', fontSize:11, fontWeight:700, color:'var(--t3)', textTransform:'uppercase', letterSpacing:'.07em', marginBottom:8 }}>Icon</label>
+            <label style={{ display:'block', fontSize:15, fontWeight:700, color:'var(--t3)', marginBottom:8 }}>Icon</label>
             <div style={{ display:'flex', gap:6, flexWrap:'wrap' }}>
-              {ICONS.map(ic => <button key={ic} onClick={() => setIcon(ic)} style={{ width:36, height:36, borderRadius:9, border:`1.5px solid ${icon===ic?'var(--acc)':'var(--bdr)'}`, background:icon===ic?'var(--acc-d)':'var(--bg3)', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', color:'var(--t2)' }}><EmojiIcon value={ic} fallback="square" size={18} /></button>)}
+              {ICONS.map(ic => <button key={ic} onClick={() => setIcon(ic)} style={{ width:48, height:48, borderRadius:12, border:`1.5px solid ${icon===ic?'var(--acc)':'var(--bdr)'}`, background:icon===ic?'var(--acc-d)':'var(--bg3)', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', color:'var(--t2)' }}><EmojiIcon value={ic} fallback="square" size={18} /></button>)}
             </div>
           </div>
           {/* v4.6.56: Hide on POS toggle (only on Edit) */}
@@ -897,14 +899,14 @@ function SectionModal({ section, onSave, onDelete, onClose }) {
               <label style={{ display:'flex', alignItems:'center', gap:10, cursor:'pointer' }}>
                 <input type="checkbox" checked={hidden} onChange={e => setHidden(e.target.checked)} style={{ width:16, height:16, cursor:'pointer', accentColor:'var(--acc)' }}/>
                 <div style={{ flex:1 }}>
-                  <div style={{ fontSize:13, fontWeight:700, color: hidden ? 'var(--amb,#e8a020)' : 'var(--t1)' }}>Hide on POS</div>
-                  <div style={{ fontSize:11, color:'var(--t3)', marginTop:2, lineHeight:1.4 }}>Section disappears from POS tabs and the All view. Tables stay in place; you can unhide anytime.</div>
+                  <div style={{ fontSize:17, fontWeight:700, color: hidden ? 'var(--amb,#e8a020)' : 'var(--t1)' }}>Hide on POS</div>
+                  <div style={{ fontSize:15, color:'var(--t3)', marginTop:2, lineHeight:1.4 }}>Section disappears from POS tabs and the All view. Tables stay in place; you can unhide anytime.</div>
                 </div>
               </label>
             </div>
           )}
           <div style={{ display:'flex', gap:8 }}>
-            {section && onDelete && <button onClick={onDelete} style={{ padding:'8px 12px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', background:'var(--red-d)', border:'1px solid var(--red-b)', color:'var(--red)', fontSize:12, fontWeight:700 }}>Remove</button>}
+            {section && onDelete && <button onClick={onDelete} style={{ padding:'8px 12px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', background:'var(--red-d)', border:'1px solid var(--red-b)', color:'var(--red)', fontSize:15, fontWeight:700 }}>Remove</button>}
             <button className="btn btn-ghost" style={{ flex:1 }} onClick={onClose}>Cancel</button>
             <button className="btn btn-acc" style={{ flex:2, height:40 }} disabled={!label.trim()} onClick={() => onSave({ label, color, icon, hidden })}>
               {section ? 'Save' : 'Add section'}
