@@ -79,7 +79,7 @@ export default function OwnerTodo({ showVenue = false, hidden = false }) {
           <div style={{ width: '100%', maxWidth: 492, display: 'flex', justifyContent: small ? 'flex-end' : 'center' }}>
             <button type="button" onClick={show} className="sv-glass sv-todo-pill"
               aria-label={pill.kind === 'todo' ? `${pill.title}. Open the to do list` : `${pill.title}. Open the AI`}
-              style={{ pointerEvents: 'auto', fontFamily: 'inherit', cursor: 'pointer', color: 'var(--t1)',
+              style={{ pointerEvents: 'auto', fontFamily: 'inherit', cursor: 'pointer', color: 'var(--t1)', backgroundColor: 'var(--bg1, #161A18)',
                 display: 'flex', alignItems: 'center', gap: 10, minHeight: small ? 44 : 56,
                 width: small ? 'auto' : '100%', padding: small ? '0 14px' : '8px 10px 8px 8px',
                 borderRadius: 999, border: `1px solid ${pill.kind === 'todo' ? 'var(--acc-b)' : 'var(--bdr)'}`,
@@ -120,14 +120,14 @@ export default function OwnerTodo({ showVenue = false, hidden = false }) {
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, position: 'sticky', top: -8, zIndex: 1, background: 'var(--bg, #0F1211)', padding: '4px 0 6px' }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 20, fontWeight: 900, letterSpacing: '-.01em' }}>{waiting.length ? `To do (${waiting.length})` : 'To do'}</div>
-                <div style={{ fontSize: 12, color: 'var(--t3)' }}>The AI suggests. Nothing happens unless you say Yes.</div>
+                <div style={{ fontSize: 12, color: 'var(--t3)' }}>Nothing happens unless you say Yes.</div>
               </div>
               <button type="button" onClick={() => setOpen(false)} aria-label="Close"
                 style={{ width: 44, height: 44, borderRadius: 999, border: '1px solid var(--bdr)', background: 'transparent', color: 'var(--t1)', cursor: 'pointer', display: 'grid', placeItems: 'center', flexShrink: 0 }}>
                 <Icon name="close" size={18} />
               </button>
             </div>
-            <AiActionItems source={s} showVenue={showVenue} briefLast />
+            <AiActionItems source={s} showVenue={showVenue} briefLast hideHead />
             <div style={{ height: 12 }} />
             <AiImpactCard />
           </div>

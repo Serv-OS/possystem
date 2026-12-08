@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    v: '5.12.232',
+    date: '8 Dec 2026',
+    items: [
+      'Owner app: the home screen is your sales again. The AI action items, morning brief and AI impact no longer sit between the sales and your venues.',
+      'One button at the bottom of the screen says what the AI needs, for example "3 things need you", with the first one named. Tap it to answer each one with Yes or No, then read the morning brief and what the AI did this month.',
+      'When nothing needs you it says "Morning brief is ready" once, then shrinks to a small "All done" in the corner. It is hidden on the reports screens and checks for new items every 2 minutes.',
+    ],
+  },
+  {
     v: '5.12.231',
     date: '7 Dec 2026',
     items: [
