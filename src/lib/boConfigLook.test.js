@@ -46,6 +46,6 @@ test('Floor plan: panels and pop ups 15px and up, tiles untouched, no capitals l
     assert.doesNotMatch(l, /textTransform:\s*'uppercase'/, `line ${i + 1}`);
     if (!/^\s*(\/\/|\*|\/\*|\{\/\*)/.test(l)) assert.doesNotMatch(l.split(' // ')[0], / — |–/, `line ${i + 1}`);
   });
-  assert.match(src, /className="sv sv-form"/);
+  assert.match(src, /className="sv sv-form bo-workspace"/, 'edge to edge, like the Menu manager');
   assert.match(src, /<button key=\{c\} data-sw/, 'colour dots stay round');
 });
