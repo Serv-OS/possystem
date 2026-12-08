@@ -83,6 +83,8 @@ const CentralKitchen = lazy(() => import('./sections/produce/CentralKitchen'));
 import SupabaseSetup from '../lib/SupabaseSetup';
 import CompanyAdmin from './sections/CompanyAdmin';
 import AIAssistantSection from './sections/AIAssistantSection';
+import AiManager, { AiBell, AiManagerStrip } from './sections/AiManager';   // 5.12.233
+import { useActionItems } from '../surfaces/shared/AiActionItems';
 import NetworkStatus from './sections/NetworkStatus';
 import LocationSettings from './sections/LocationSettings';
 import ReceiptBranding from './sections/ReceiptBranding';
@@ -163,6 +165,7 @@ const MOCK_MSM_ACCESS = Object.freeze({ installed: true, enabled: true, role: 'e
 
 const NAV = [
   { id:'overview',   label:'Overview',        icon:'home',  group:'Dashboard' },
+  { id:'ai-manager', label:'AI Manager',      icon:'ai',    group:'Dashboard' },   // 5.12.233
   // 16 Nov 2026: Head office hub (sidebar rows come from NAV_IA; these give the top bar its title).
   { id:'hq-scorecard',   label:'Scorecard',        icon:'chart',       group:'Head office' },
   { id:'hq-departments', label:'Departments',      icon:'building',    group:'Head office' },
@@ -551,6 +554,8 @@ export default function BackOfficeApp() {
   const canOpen = useCallback((routeId) => canOpenRoute(routeId, access), [access]);
   // MARKER 5.11.109 Back Office chat bell: unread Team chat on every page (components/ChatBell.jsx),
   // only for a login that may open Team chat.
+  // 5.12.233: the AI Manager's items, loaded once for the bell, the Overview strip and the screen.
+  const aiItems = useActionItems({ skip: isMock || !authUser || !secondStepOk || !orgCtx || !canOpen('ai-manager'), pollMs: 120000 });
   const chatSummary = useBoChatInbox({ enabled: !isMock && !!authUser && secondStepOk && !!orgCtx && canOpen('wf-chat'), orgId: orgCtx?.venueOrgId || null });
   const openTeamChat = (conversationId) => { requestChatOpen(conversationId); setSection('wf-chat'); };
   // v5.11.92 (Drop 4a, contract 2.2): one report to open in Stock and GP with its filters (a "See the
@@ -1213,6 +1218,8 @@ export default function BackOfficeApp() {
           </div>
           <div style={{ display:'flex', alignItems:'center', gap:12 }}>
             {/* v5.11.109: Team chat from every page (unread, direct messages and @mentions first). */}
+            {/* 5.12.233: what the AI needs a Yes or No on, from every page. */}
+            {canOpen('ai-manager') && !isMock && <AiBell source={aiItems} onOpen={() => setSection('ai-manager')} />}
             <ChatBell summary={chatSummary} onOpen={openTeamChat} />
             {/* Quick nav: POS / Office segmented (Office active) */}
             <div style={{ display:'inline-flex', gap:2, padding:3, borderRadius:11, background:'var(--inset)', border:'1px solid var(--inset-border)' }}>
@@ -1259,7 +1266,8 @@ export default function BackOfficeApp() {
               but Billing, Reports, End of day, Sign in security and ServOS messages (BO_OPEN_WHILE_PAUSED). */}
           <PauseGate locationId={authUser && !isMock ? (orgCtx?.locationId || null) : null} open={BO_OPEN_WHILE_PAUSED.includes(section)}
             onOpenBilling={canOpen('billing') ? () => setSection('billing') : null}>
-          {section === 'overview'   && <BOOverview setSection={setSection} canOpen={canOpen} orgCtx={orgCtx} />}
+          {section === 'overview'   && <BOOverview setSection={setSection} canOpen={canOpen} orgCtx={orgCtx} aiItems={!isMock && canOpen('ai-manager') ? aiItems : null} />}
+          {section === 'ai-manager' && <AiManager source={aiItems} canOpen={canOpen} setSection={setSection} />}
           {section === 'security'   && <SignInSecurity orgCtx={orgCtx} />}
           {section === 'servos-messages' && <ServosMessages locationId={orgCtx?.locationId || null} />}
           {section === 'billing' && <BoBilling locationId={orgCtx?.locationId || null} />}
@@ -1796,7 +1804,7 @@ function SnapCard({ title, rows, onClick, empty }) {
 
 // 8 Oct 2026: canOpen says which other parts of Back Office this login is shown. A quick action
 // or a "Reports" link to a part it is not shown is left off the page, never a dead button.
-function BOOverview({ setSection, canOpen = () => true, orgCtx }) {
+function BOOverview({ setSection, canOpen = () => true, orgCtx, aiItems = null }) {
   const { closedChecks, tables, staff: currentStaff } = useStore();
 
   // v5.5.296: Fetch live data directly from Supabase instead of relying on the
@@ -1895,6 +1903,8 @@ function BOOverview({ setSection, canOpen = () => true, orgCtx }) {
   return (
     <div style={{ flex:1, overflowY:'auto', padding:28 }}>
       <SupabaseSetup />
+      {/* 5.12.233: one slim AI Manager strip: the first thing that needs you, or one quiet line. */}
+      {aiItems && <AiManagerStrip source={aiItems} onOpen={() => setSection('ai-manager')} />}
 
       {/* No location warning */}
       {!orgCtx?.locationId && !isMock && (

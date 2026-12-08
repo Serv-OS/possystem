@@ -51,6 +51,9 @@ export {
 // collapsible accordion of existing routes.
 export const NAV_IA = [
   { label:'Overview',   icon:'home',      single:'overview' },
+  // 5.12.233: the AI Manager, its own row under Overview. Same section key as Overview
+  // (SECTION_ALIAS_LABELS): whoever may open the dashboard may open the AI Manager.
+  { label:'AI Manager', icon:'ai',        single:'ai-manager' },
   // 16 Nov 2026, Head office hub (Mozz Pizza's leadership app). No section key of its own: a row with
   // no key fails closed, so only a login that opens everything (owners, ServOS, an unlimited login)
   // is shown it. A franchisee with a list never sees it. Adding a 16th key needs the shared rules
@@ -94,9 +97,14 @@ export const SECTION_KEY_BY_LABEL = Object.freeze({
   'Settings': 'settings',
 });
 
+// 5.12.233: rows that share another row's key (no 16th key, no database change). Never a tick box
+// of their own: SECTIONS lists each key once.
+export const SECTION_ALIAS_LABELS = Object.freeze({ 'AI Manager': 'overview' });
+
 /** The key of a sidebar row, or null when the row has none. */
 export function sectionKeyOfRow(row) {
-  const key = row && Object.prototype.hasOwnProperty.call(SECTION_KEY_BY_LABEL, row.label) ? SECTION_KEY_BY_LABEL[row.label] : null;
+  const own = (o) => row && Object.prototype.hasOwnProperty.call(o, row.label);
+  const key = own(SECTION_KEY_BY_LABEL) ? SECTION_KEY_BY_LABEL[row.label] : own(SECTION_ALIAS_LABELS) ? SECTION_ALIAS_LABELS[row.label] : null;
   return key && BO_SECTION_KEYS.includes(key) ? key : null;
 }
 
@@ -109,7 +117,8 @@ export function routesOfRow(row) {
 
 /** [{ key, label }] for the 15 sections, in sidebar order. For tick boxes and plain wording. */
 export const SECTIONS = Object.freeze(
-  NAV_IA.map((row) => ({ key: sectionKeyOfRow(row), label: row.label })).filter((s) => s.key),
+  NAV_IA.filter((row) => !Object.prototype.hasOwnProperty.call(SECTION_ALIAS_LABELS, row.label))
+    .map((row) => ({ key: sectionKeyOfRow(row), label: row.label })).filter((s) => s.key),
 );
 
 /**

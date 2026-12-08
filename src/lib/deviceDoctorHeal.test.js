@@ -251,10 +251,11 @@ describe('wiring', () => {
     assert.match(ui, /<ManagerPinPrompt /);
     assert.match(read('src/components/StatusDrawer.jsx'), /<Section label="Device doctor">\s*<StatusDrawerDeviceDoctor\/>/);
   });
-  test('the switch: owners and admins, their own company, the device_doctor agent only', () => {
+  test('the switch: owners and admins, their own company, the device_doctor and (5.12.233) morning_brief agents only', () => {
     assert.match(actions, /const mayChangeAgents = caller\.kind === 'office' && \['owner', 'admin', 'super_admin'\]\.includes/);
     assert.match(actions, /if \(!mayChangeAgents\) return json\(\{ error: 'Only an owner or admin can change this\.' \}, 403\)/);
-    assert.match(actions, /org_id: caller\.orgId, agent: DOCTOR_AGENT, autonomy: want/);
+    assert.match(actions, /org_id: caller\.orgId, agent, autonomy: want/);
+    assert.match(actions, /if \(agent === DOCTOR_AGENT\) \{\s+if \(!DOCTOR_AUTONOMY\.includes\(want\)\)/);
     assert.match(read('src/backoffice/sections/AIAssistantSection.jsx'), /<DoctorLevelSwitch \/>/);
   });
   test('the SQL: aborts unless 20270110a ran, widens the two checks, idempotent', () => {
