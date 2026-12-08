@@ -54,7 +54,7 @@ export default function Challenge21Report({ locationId }) {
         .order('id', { ascending: false }));
       if (qErr) {
         if (/relation .* does not exist/i.test(qErr.message)) {
-          setError('DB migration missing — run the Challenge 21 SQL to create the challenge_21_checks table.');
+          setError('DB migration missing: run the Challenge 21 SQL to create the challenge_21_checks table.');
         } else {
           setError(qErr.message);
         }
@@ -122,14 +122,14 @@ export default function Challenge21Report({ locationId }) {
         </Field>
         <button onClick={load} disabled={loading} style={{
           padding: '10px 18px', borderRadius: 8, background: 'var(--acc)',
-          color: '#0b0c10', border: 'none', fontWeight: 700, fontSize: 13,
+          color: '#0b0c10', border: 'none', fontWeight: 700, fontSize:16,
           cursor: loading ? 'wait' : 'pointer', fontFamily: 'inherit',
         }}>{loading ? 'Loading…' : 'Refresh'}</button>
         <button onClick={exportCsv} disabled={!rows.length} style={{
           padding: '10px 18px', borderRadius: 8,
           background: rows.length ? 'var(--bg3)' : 'var(--bg2)',
           color: rows.length ? 'var(--t1)' : 'var(--t4)',
-          border: '1px solid var(--bdr2)', fontWeight: 700, fontSize: 13,
+          border: '1px solid var(--bdr2)', fontWeight: 700, fontSize:16,
           cursor: rows.length ? 'pointer' : 'not-allowed', fontFamily: 'inherit',
           marginLeft: 'auto',
         }}>⬇ Export CSV</button>
@@ -146,7 +146,7 @@ export default function Challenge21Report({ locationId }) {
         <div style={{
           padding: '12px 14px', borderRadius: 10, marginBottom: 14,
           background: '#fef2f2', border: '1px solid #fca5a5',
-          color: '#991b1b', fontSize: 13,
+          color: '#991b1b', fontSize:16,
         }}>{error}</div>
       )}
 
@@ -157,8 +157,8 @@ export default function Challenge21Report({ locationId }) {
       }}>
         <div style={{
           display: 'grid', gridTemplateColumns: '150px 1fr 1fr 110px 1fr 1fr 110px',
-          padding: '12px 16px', fontSize: 11, fontWeight: 800,
-          textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--t4)',
+          padding: '12px 16px', fontSize:15, fontWeight: 600,
+          color: 'var(--t3)',
           background: 'var(--bg2)', borderBottom: '1px solid var(--bdr)',
         }}>
           <span>When</span>
@@ -170,35 +170,35 @@ export default function Challenge21Report({ locationId }) {
           <span style={{ textAlign:'right' }}>Status</span>
         </div>
         {rows.length === 0 && !loading && (
-          <div style={{ padding: '32px 16px', textAlign:'center', color:'var(--t4)', fontSize: 13 }}>
-            No Challenge 21 checks recorded in this range.
+          <div style={{ padding: '32px 16px', textAlign:'center', color:'var(--t4)', fontSize:16 }}>
+            No ID checks in these dates.
           </div>
         )}
         {rows.map(r => (
           <div key={r.id} style={{
             display: 'grid', gridTemplateColumns: '150px 1fr 1fr 110px 1fr 1fr 110px',
-            padding: '12px 16px', fontSize: 13, color:'var(--t1)',
+            padding: '12px 16px', fontSize:16, color:'var(--t1)',
             borderBottom: '1px solid var(--bdr)', alignItems:'center',
           }}>
-            <span style={{ fontFamily:'var(--font-mono)', fontSize: 11, color:'var(--t3)' }}>
+            <span style={{ fontFamily:'var(--font-mono)', fontSize:15, color:'var(--t3)' }}>
               {/* 5.12.57: the venue's words on the venue's clock, not the laptop's */}
               {zoneOr() ? localeString(r.triggered_at, { dateStyle:'short', timeStyle:'short', timeZone: zoneOr() }) : ''}
             </span>
             <span>{r.staff_name || '—'}</span>
             <span style={{ fontWeight: 600 }}>{r.customer_first_name || '—'} {r.customer_last_name_initial || ''}{r.customer_last_name_initial ? '.' : ''}</span>
             {/* 5.12.197: a scanned check carries the age, expiry and state read from the card. */}
-            <span style={{ fontSize: 12, color:'var(--t2)' }}>{r.age_years != null ? `${r.age_years}` : '—'}</span>
-            <span style={{ fontSize: 12, color:'var(--t2)' }}>{idWords(r)}</span>
-            <span style={{ fontFamily:'var(--font-mono)', fontSize: 12, color:'var(--t2)' }}>{maskIdNumber(r.id_document_number) || '—'}</span>
+            <span style={{ fontSize:15, color:'var(--t2)' }}>{r.age_years != null ? `${r.age_years}` : '—'}</span>
+            <span style={{ fontSize:15, color:'var(--t2)' }}>{idWords(r)}</span>
+            <span style={{ fontFamily:'var(--font-mono)', fontSize:15, color:'var(--t2)' }}>{maskIdNumber(r.id_document_number) || '—'}</span>
             <span style={{ textAlign:'right' }}>
               {(r.cancelled || (r.result && r.result !== 'passed')) ? (
-                <span style={{ fontSize: 10, fontWeight: 800, padding:'3px 8px', borderRadius: 6,
+                <span style={{ fontSize:15, fontWeight: 800, padding:'3px 8px', borderRadius: 6,
                   background:'#fee2e2', color:'#991b1b' }}>{RESULT_WORDS[r.result] || 'REFUSED'}</span>
               ) : r.result === 'passed' ? (
-                <span style={{ fontSize: 10, fontWeight: 800, padding:'3px 8px', borderRadius: 6,
+                <span style={{ fontSize:15, fontWeight: 800, padding:'3px 8px', borderRadius: 6,
                   background:'#dcfce7', color:'#14532d' }}>PASSED</span>
               ) : (
-                <span style={{ fontSize: 10, fontWeight: 800, padding:'3px 8px', borderRadius: 6,
+                <span style={{ fontSize:15, fontWeight: 800, padding:'3px 8px', borderRadius: 6,
                   background:'#dcfce7', color:'#14532d' }}>✓ LOGGED</span>
               )}
             </span>
@@ -210,7 +210,7 @@ export default function Challenge21Report({ locationId }) {
 }
 
 // 5.12.197: what a scanned or typed check says about the ID itself.
-const RESULT_WORDS = { under_age: 'UNDER AGE', expired: 'EXPIRED', unreadable: 'UNREADABLE' };
+const RESULT_WORDS = { under_age: 'Under age', expired: 'Expired', unreadable: 'Unreadable' };
 function idWords(r) {
   const how = r.method === 'scanned' ? 'Scanned' : r.method === 'typed' ? 'Typed' : (r.id_type || '');
   const bits = [how, r.id_state, r.id_expiry ? `exp ${ymdText(r.id_expiry, isUsVenue())}` : null].filter(Boolean);
@@ -227,7 +227,7 @@ function csv(s) {
 function Field({ label, children }) {
   return (
     <div style={{ display:'flex', flexDirection:'column', gap: 4 }}>
-      <span style={{ fontSize: 10, fontWeight: 700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'0.05em' }}>{label}</span>
+      <span style={{ fontSize:15, fontWeight: 700, color:'var(--t4)' }}>{label}</span>
       {children}
     </div>
   );
@@ -239,14 +239,14 @@ function Stat({ label, value, colour }) {
       flex: 1, padding: 14, borderRadius: 12,
       background: 'var(--bg1)', border: '1px solid var(--bdr)',
     }}>
-      <div style={{ fontSize: 10, fontWeight: 700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'0.05em' }}>{label}</div>
+      <div style={{ fontSize:15, fontWeight: 700, color:'var(--t4)' }}>{label}</div>
       <div style={{ fontSize: 28, fontWeight: 900, color: colour, marginTop: 4, fontFamily:'var(--font-mono)' }}>{value}</div>
     </div>
   );
 }
 
 const inputStyle = {
-  padding: '8px 12px', borderRadius: 8,
-  border: '1px solid var(--bdr2)', background: 'var(--bg2)',
-  color: 'var(--t1)', fontSize: 13, fontFamily: 'inherit',
+  minHeight: 48, padding: '10px 14px', borderRadius: 12, boxSizing: 'border-box',
+  border: '2px solid var(--bdr2)', background: 'var(--bg2)',
+  color: 'var(--t1)', fontSize: 17, fontFamily: 'inherit',
 };
