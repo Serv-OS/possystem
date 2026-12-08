@@ -28,6 +28,7 @@
 import { allocate, MONEY_KINDS } from './accountingDay.js';
 import { OTHER_GROUP, DISCOUNT_GROUPS, DISCOUNT_GROUP_NAMES } from './accountingGroups.js';
 import { salesAccountFor, methodLabel } from './qboPlan.js';
+import { ONLINE_GIFT_POST_FROM } from './giftPromo.js';
 
 const major = (m) => (Math.round(m) / 100) || 0;
 const totalsByRate = (t) => (t?.byRate && Object.keys(t.byRate).length ? t.byRate : ((t?.sales || t?.tax) ? { default: { sales: t.sales || 0, tax: t.tax || 0 } } : {}));
@@ -170,6 +171,20 @@ export function planJournalDay(grouped, { mapping = {}, date, siteName = '', loc
   const salesMoney = moneyLines(summary.sales?.byMethod, 1, '');
   moneyLines(summary.refunds?.byMethod, -1, 'Refund: ');
 
+  // 5.12.231: gift cards sold ONLINE that day (groups.onlineGift, read by qbo-sales from the
+  // Platform database). The full card value goes to Gift cards, like a POS gift card sale, the
+  // promo discount to Discounts, and the money the customer paid into card clearing.
+  const og = groups.onlineGift;
+  if (og?.value > 0) {
+    push('gift_online', `Gift cards sold online (${og.count})`, need('giftCards', 'gift cards'), og.value);
+    if (og.discount > 0) push('gift_online_promo', 'Promo discount on gift cards sold online', need('discounts', 'discounts'), -og.discount);
+    if (og.paid > 0) {
+      const cardAcct = tenders.card || [...salesMoney.entries()].find(([, e]) => e.kinds.has('card'))?.[0] || Object.entries(tenders).find(([k]) => /card/i.test(k) && !/gift/i.test(k))?.[1] || null;
+      if (!cardAcct) block('tender_card', `No account is chosen for card payments (gift cards sold online, ${major(og.paid).toFixed(2)}). Choose one in Setup. Nothing was posted.`);
+      else push('gift_online_payment', 'Card payments for gift cards sold online', cardAcct, -og.paid);
+    }
+  }
+
   // Card fees (the Xero rule): carried only when they were read for exactly the card money on
   // the card clearing account, so the fee and the payout agree.
   let fee = null;
@@ -213,8 +228,11 @@ export function planJournalDay(grouped, { mapping = {}, date, siteName = '', loc
   if ((summary.sales?.byMethod || []).some((r) => r.kind === 'deposit' && r.gross)) {
     warnings.push({ code: 'deposits_seen', message: 'Booking or catering deposits were used as payment today. They come off Customer deposits, but ServOS does not send deposits when they are TAKEN yet: record those in QuickBooks by hand (a deposit into card clearing from Customer deposits), or Customer deposits goes below zero.' });
   }
-  if ((summary.sales?.byMethod || []).some((r) => r.kind === 'gift_card' && r.gross)) {
-    warnings.push({ code: 'online_gift_not_posted', message: 'Gift cards were used as payment today. Gift cards sold on the POS are in the daily entry, but gift cards sold ONLINE are not sent yet: record those in QuickBooks by hand (Back Office, Gift cards, Balances shows money taken, promo discount and value owed), or the gift cards account goes below zero.' });
+  if (og?.paid > 0 && fee?.line) {
+    warnings.push({ code: 'online_gift_fees', message: 'The card fees line covers POS card payments only. Card fees on gift cards sold online are taken from the payout too, so card clearing may be a little over the payout.' });
+  }
+  if (!og && date < ONLINE_GIFT_POST_FROM && (summary.sales?.byMethod || []).some((r) => r.kind === 'gift_card' && r.gross)) {
+    warnings.push({ code: 'online_gift_not_posted', message: 'Gift cards were used as payment today. Gift cards sold on the POS are in the daily entry, but gift cards sold ONLINE before 7 Dec 2026 were not sent: record those in QuickBooks by hand (Back Office, Gift cards, Balances shows money taken, promo discount and value owed), or the gift cards account goes below zero.' });
   }
   if (groups.unresolved?.goods > 0 && groups.goodsTotal > 0 && groups.unresolved.goods / groups.goodsTotal > 0.02) {
     warnings.push({ code: 'other_sales', message: `${Math.round((groups.unresolved.goods / groups.goodsTotal) * 100)}% of the day's sales are in categories with no account, so they post to Sales (everything else).` });
@@ -237,6 +255,7 @@ export function planJournalDay(grouped, { mapping = {}, date, siteName = '', loc
     totals: {
       credit, debit, sales: st.gross || 0, refunds: rt.gross || 0,
       tax: lines.filter((l) => l.kind === 'tax' || l.kind === 'refund_tax').reduce((s, l) => s + l.amount, 0),
+      ...(og?.value > 0 ? { onlineGift: og.value, onlineGiftPaid: og.paid } : {}),
       ...(fee?.line ? { fees: fee.net } : {}),
     },
   };

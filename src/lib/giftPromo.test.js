@@ -133,8 +133,7 @@ test('5.12.230: online sales for the accountant: money taken, promo discount, va
   assert.match(csv, /"XMAS",2,550\.00,340\.00,210\.00/);
 });
 
-test('5.12.230 at the top; the balances report carries online sales', () => {
-  assert.match(read('../lib/version.js'), /'5\.12\.230'/);
+test('5.12.230 in the changelog; the balances report carries online sales', () => {
   const cl = read('../lib/changelog.js');
   const entry = cl.slice(cl.indexOf("v: '5.12.230'"), cl.indexOf("v: '5.12.229'"));
   assert.ok(entry.length > 20);

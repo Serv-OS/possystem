@@ -1355,7 +1355,7 @@ function BalancesPanel() {
             <div style={{ marginTop: 20, maxWidth: 680 }}>
               <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--t1)', marginBottom: 4 }}>Sold online: {r.online.count} card{r.online.count === 1 ? '' : 's'}</div>
               <div style={{ fontSize: 12.5, color: 'var(--t3)', marginBottom: 8, lineHeight: 1.5 }}>
-                Gift cards sold on your website are not sent to QuickBooks or Xero. Enter these three figures by hand.
+                From 7 Dec 2026 gift cards sold on your website go into the daily QuickBooks entry or Xero invoice, to your Gift cards account. Before that date, enter these figures by hand.
                 The promo discount is what customers saved with a promo code: a marketing cost.
               </div>
               <div style={{ maxWidth: 520 }}>

@@ -193,7 +193,7 @@ export function onlineGiftCsv(o, { siteName = (id) => id || '', currency = '' } 
   const q = (s) => `"${String(s ?? '').replace(/"/g, '""')}"`;
   const lines = [
     '',
-    q('Gift cards sold online (not posted to QuickBooks or Xero: enter by hand)'),
+    q('Gift cards sold online (from 7 Dec 2026 these are in the daily QuickBooks entry or Xero invoice)'),
     [q('Line'), q(`Amount ${currency}`.trim())].join(','),
     [q('Money taken (card payments)'), m(o.paid)].join(','),
     [q('Promo discount (marketing cost)'), m(o.promo_discount)].join(','),
@@ -206,4 +206,18 @@ export function onlineGiftCsv(o, { siteName = (id) => id || '', currency = '' } 
     ...o.by_site.map((r) => [q(siteName(r.locationId)), r.count, m(r.card_value), m(r.paid), m(r.promo_discount)].join(',')),
   ];
   return lines.join('\n');
+}
+
+/**
+ * 5.12.231: gift cards sold ONLINE go into the daily QuickBooks entry and the daily Xero invoice
+ * of the site and business day they were issued on (fulfilled_at), from this business day on.
+ * Days before it were entered by hand (the Balances report), so they are never sent again.
+ */
+export const ONLINE_GIFT_POST_FROM = '2026-12-07';
+
+/** The online gift card sales of one business day, for the accounting planners, or null. */
+export function onlineGiftDay(purchases, fromMs, toMs) {
+  const s = summariseOnlineGiftSales(purchases, new Date(fromMs).toISOString(), new Date(toMs).toISOString());
+  if (!s.count || !s.card_value) return null;
+  return { count: s.count, value: s.card_value, paid: s.paid, discount: s.promo_discount, byCode: s.by_code };
 }
