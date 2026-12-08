@@ -43,8 +43,8 @@ import { toBase, fromBase, unitOptions, formatToken, unitLabel, displayInUnits }
 import { Icon } from '../../../../components/ServOSIcons';
 
 const KINDS = [
-  { id: 'PURCHASED', label: 'Purchased', desc: 'Bought from a supplier — cost comes from invoices/packs.' },
-  { id: 'MADE', label: 'Made here', desc: 'Produced from other items — cost rolls up from its recipe.' },
+  { id: 'PURCHASED', label: 'Purchased', desc: 'Bought from a supplier. Cost comes from invoices and packs.' },
+  { id: 'MADE', label: 'Made here', desc: 'Made from other items. Cost rolls up from its recipe.' },
 ];
 const FILTERS = [
   { id: 'all', label: 'All' },
@@ -94,7 +94,7 @@ function UnitSelect({ value, onChange, style }) {
   const picks = useVenueUnitPicks();
   return (
     <select value={value || ''} onChange={e => onChange(e.target.value)}
-      style={{ background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '7px 8px', fontSize: 13, ...style }}>
+      style={{ background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '7px 8px', fontSize:16, ...style }}>
       {DIM_ORDER.map(dim => (
         <optgroup key={dim} label={dim[0] + dim.slice(1).toLowerCase()}>
           {picks.list.filter(u => u.dimension === dim).map(u => (
@@ -107,8 +107,8 @@ function UnitSelect({ value, onChange, style }) {
   );
 }
 
-const fieldStyle = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize: 13, outline: 'none', boxSizing: 'border-box' };
-const labelStyle = { display: 'block', fontSize: 11, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 5 };
+const fieldStyle = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize:16, outline: 'none', boxSizing: 'border-box' };
+const labelStyle = { display: 'block', fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 5 };
 
 function Field({ label, children }) {
   return <div style={{ marginBottom: 14 }}><label style={labelStyle}>{label}</label>{children}</div>;
@@ -252,14 +252,14 @@ export default function StockItemsSplit({ orgCtx = null, siteId = null }) {
           <div style={{ display: 'flex', gap: 5, marginTop: 10, flexWrap: 'wrap' }}>
             {FILTERS.map(f => (
               <button key={f.id} onClick={() => setFilter(f.id)} style={{
-                fontSize: 11, padding: '4px 9px', borderRadius: 5, cursor: 'pointer',
+                fontSize:15, padding: '4px 9px', borderRadius: 5, cursor: 'pointer',
                 background: filter === f.id ? 'var(--bg3)' : 'transparent', color: filter === f.id ? 'var(--t1)' : 'var(--t3)',
                 border: '1px solid ' + (filter === f.id ? 'var(--bg3)' : 'var(--bdr2, var(--bdr))'),
               }}>{f.label}</button>
             ))}
           </div>
           {areasOn && areas.length > 0 && (
-            <select value={areaFilter} onChange={e => setAreaFilter(e.target.value)} title="Show items in one area" style={{ ...fieldStyle, marginTop: 8, padding: '5px 8px', fontSize: 11 }}>
+            <select value={areaFilter} onChange={e => setAreaFilter(e.target.value)} title="Show items in one area" style={{ ...fieldStyle, marginTop: 8, padding: '5px 8px', fontSize:15 }}>
               <option value="any">Area: any</option>
               {areas.map(a => <option key={a.id} value={a.id}>Area: {a.name}</option>)}
               <option value="none">Area: no area</option>
@@ -267,9 +267,9 @@ export default function StockItemsSplit({ orgCtx = null, siteId = null }) {
           )}
         </div>
         <div style={{ flex: 1, overflowY: 'auto', minHeight: 0 }}>
-          {loading && <div style={{ padding: 16, color: 'var(--t3)', fontSize: 13 }}>Loading…</div>}
+          {loading && <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>Loading…</div>}
           {!loading && filtered.length === 0 && (
-            <div style={{ padding: 16, color: 'var(--t3)', fontSize: 13 }}>
+            <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>
               No stock items yet. Press <b>+</b> to add one (e.g. a crate of cans, a bag of flour, a prep batch).
             </div>
           )}
@@ -285,17 +285,17 @@ export default function StockItemsSplit({ orgCtx = null, siteId = null }) {
                   <Icon name={it.kind === 'MADE' ? 'cookingPot' : 'package'} size={16}/>
                 </div>
                 <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ fontSize: 13, color: 'var(--t1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  <div style={{ fontSize:16, color: 'var(--t1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {belowZeroItems.has(it.id) && <span title="An area holds this item below zero: a transfer or a count puts it right" style={{ color: 'var(--red, #ef4444)', marginRight: 5 }}>●</span>}
                     {it.name}
                   </div>
-                  <div style={{ fontSize: 11, color: 'var(--t3)', marginTop: 2, display: 'flex', gap: 8 }}>
+                  <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2, display: 'flex', gap: 8 }}>
                     {(() => { const oh = displayInUnits(Number(it.onHand || 0), { baseUnit: it.baseUnit, formats: it.packaging || [] }); return <span style={{ color: 'var(--t2)' }}>{oh.qty} {oh.label}</span>; })()}
                     <span>· {fmtUnitCost(it.currentCost)}/{it.baseUnit}</span>
                   </div>
                   {areasOn && areas.length > 0 && !it.archivedAt && (
                     <select value={it.areaId || ''} onClick={e => e.stopPropagation()} onChange={e => { e.stopPropagation(); changeRowArea(it, e.target.value); }}
-                      title="The area this item lives in" style={{ ...fieldStyle, marginTop: 4, padding: '3px 6px', fontSize: 11, width: '100%' }}>
+                      title="The area this item lives in" style={{ ...fieldStyle, marginTop: 4, padding: '3px 6px', fontSize:15, width: '100%' }}>
                       <option value="">No area</option>
                       {areas.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
                     </select>
@@ -314,8 +314,8 @@ export default function StockItemsSplit({ orgCtx = null, siteId = null }) {
             <div>
               <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 10 }}><Icon name="package" size={40}/></div>
               <div style={{ fontSize: 15, color: 'var(--t2)' }}>Select a stock item, or press + to add one.</div>
-              <div style={{ fontSize: 12, marginTop: 6, maxWidth: 360 }}>
-                Stock items are what you hold and buy or make — separate from menu products. Link them to dishes with recipes (coming next).
+              <div style={{ fontSize:15, marginTop: 6, maxWidth: 360 }}>
+                Stock items are what you hold and buy or make, separate from menu products. Link them to dishes with recipes (coming next).
               </div>
             </div>
           </div>
@@ -327,27 +327,27 @@ export default function StockItemsSplit({ orgCtx = null, siteId = null }) {
             <div style={{ padding: '16px 22px', borderBottom: '1px solid var(--bdr)', display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
               <div style={{ flex: 1, minWidth: 200 }}>
                 <h1 style={{ fontSize: 21, fontWeight: 600, margin: 0, color: 'var(--t1)' }}>{draft.name || 'New stock item'}</h1>
-                <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 3 }}>
+                <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 3 }}>
                   {draft.kind === 'MADE' ? 'Made here' : 'Purchased'} · base unit {draft.baseUnit}
                   {draft.archivedAt && <span style={{ color: 'var(--red, #ef4444)' }}> · archived</span>}
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 22, textAlign: 'right' }}>
                 <div>
-                  <div style={{ fontSize: 11, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.05em' }}>On hand</div>
-                  {(() => { const oh = displayInUnits(Number(draft.onHand || 0), { baseUnit: draft.baseUnit, formats: draft.packaging || [] }); return <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--t1)' }}>{oh.qty}<span style={{ fontSize: 12, color: 'var(--t3)' }}> {oh.label}</span></div>; })()}
+                  <div style={{ fontSize:15, color: 'var(--t3)' }}>On hand</div>
+                  {(() => { const oh = displayInUnits(Number(draft.onHand || 0), { baseUnit: draft.baseUnit, formats: draft.packaging || [] }); return <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--t1)' }}>{oh.qty}<span style={{ fontSize:15, color: 'var(--t3)' }}> {oh.label}</span></div>; })()}
                 </div>
                 <div>
-                  <div style={{ fontSize: 11, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.05em' }}>Current cost</div>
-                  <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--t1)' }}>{fmtUnitCost(draft.currentCost)}<span style={{ fontSize: 12, color: 'var(--t3)' }}> /{draft.baseUnit}</span></div>
+                  <div style={{ fontSize:15, color: 'var(--t3)' }}>Current cost</div>
+                  <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--t1)' }}>{fmtUnitCost(draft.currentCost)}<span style={{ fontSize:15, color: 'var(--t3)' }}> /{draft.baseUnit}</span></div>
                 </div>
                 <div>
-                  <div style={{ fontSize: 11, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.05em' }}>Value</div>
+                  <div style={{ fontSize:15, color: 'var(--t3)' }}>Value</div>
                   <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--t1)' }}>{draft.currentCost != null ? money(Number(draft.onHand || 0) * Number(draft.currentCost)) : '—'}</div>
                 </div>
               </div>
               {draft.id && (
-                <button onClick={toggleArchive} style={{ padding: '8px 14px', borderRadius: 8, cursor: 'pointer', background: 'var(--bg2)', border: '1px solid var(--bdr)', color: 'var(--t2)', fontSize: 13 }}>
+                <button onClick={toggleArchive} style={{ padding: '8px 14px', borderRadius: 8, cursor: 'pointer', background: 'var(--bg2)', border: '1px solid var(--bdr)', color: 'var(--t2)', fontSize:16 }}>
                   {draft.archivedAt ? 'Restore' : 'Archive'}
                 </button>
               )}
@@ -361,7 +361,7 @@ export default function StockItemsSplit({ orgCtx = null, siteId = null }) {
                   know exists. */}
               {(draft.kind === 'MADE' ? ['General', 'Units', 'Stock', 'Recipe', 'Dimension & Measure'] : TABS).map(t => (
                 <button key={t} onClick={() => setTab(t)} style={{
-                  padding: '8px 14px', fontSize: 13, cursor: 'pointer', background: 'transparent', border: 0,
+                  padding: '8px 14px', fontSize:16, cursor: 'pointer', background: 'transparent', border: 0,
                   color: tab === t ? 'var(--t1)' : 'var(--t3)', fontWeight: tab === t ? 700 : 400,
                   borderBottom: '2px solid ' + (tab === t ? 'var(--acc)' : 'transparent'), marginBottom: -1,
                 }}>{t}</button>
@@ -411,8 +411,8 @@ function GeneralTab({ draft, upd, onSave, saving, areas = null, savedAreaId = nu
               background: draft.kind === k.id ? 'var(--acc-d, rgba(249,115,22,0.10))' : 'var(--bg2)',
               border: '1.5px solid ' + (draft.kind === k.id ? 'var(--acc)' : 'var(--bdr)'),
             }}>
-              <div style={{ fontSize: 13, fontWeight: 700, color: draft.kind === k.id ? 'var(--acc)' : 'var(--t1)' }}>{k.label}</div>
-              <div style={{ fontSize: 11, color: 'var(--t3)', marginTop: 2 }}>{k.desc}</div>
+              <div style={{ fontSize:17, fontWeight: 700, color: draft.kind === k.id ? 'var(--acc)' : 'var(--t1)' }}>{k.label}</div>
+              <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>{k.desc}</div>
             </button>
           ))}
         </div>
@@ -429,9 +429,9 @@ function GeneralTab({ draft, upd, onSave, saving, areas = null, savedAreaId = nu
               {areas.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
               {areas.length === 0 && <option value="" disabled>Set up stock areas first (Inventory, Stock areas)</option>}
             </select>
-            {draft.storageLocation && !legacyMatch && <div style={{ fontSize: 11, color: 'var(--t4)', marginTop: 4 }}>Legacy text: {draft.storageLocation}</div>}
+            {draft.storageLocation && !legacyMatch && <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 4 }}>Legacy text: {draft.storageLocation}</div>}
             {areaChanged && oldHolding > 0 && (
-              <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 12, color: 'var(--t2)', marginTop: 6, cursor: 'pointer' }}>
+              <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize:15, color: 'var(--t2)', marginTop: 6, cursor: 'pointer' }}>
                 <input type="checkbox" checked={draft.moveHolding !== false} onChange={e => upd('moveHolding', e.target.checked)} /> Also move {Math.round(oldHolding * 1000) / 1000} {draft.baseUnit} from {oldAreaName}
               </label>
             )}
@@ -448,14 +448,14 @@ function GeneralTab({ draft, upd, onSave, saving, areas = null, savedAreaId = nu
           </select>
         </Field>
       </div>
-      <div style={{ fontSize: 11, color: 'var(--t4)', margin: '-6px 0 14px' }}>{purchaseTaxHint(getActiveCurrencyCode(), { long: true })}</div>
+      <div style={{ fontSize:15, color: 'var(--t4)', margin: '-6px 0 14px' }}>{purchaseTaxHint(getActiveCurrencyCode(), { long: true })}</div>
 
       <Field label="Tracking">
         <div style={{ display: 'flex', gap: 18 }}>
-          <label style={{ display: 'flex', gap: 7, alignItems: 'center', fontSize: 13, color: 'var(--t2)', cursor: 'pointer' }}>
+          <label style={{ display: 'flex', gap: 7, alignItems: 'center', fontSize:16, color: 'var(--t2)', cursor: 'pointer' }}>
             <input type="checkbox" checked={draft.isTracked !== false} onChange={e => upd('isTracked', e.target.checked)} /> Track stock & deplete on use
           </label>
-          <label style={{ display: 'flex', gap: 7, alignItems: 'center', fontSize: 13, color: 'var(--t2)', cursor: 'pointer' }}>
+          <label style={{ display: 'flex', gap: 7, alignItems: 'center', fontSize:16, color: 'var(--t2)', cursor: 'pointer' }}>
             <input type="checkbox" checked={draft.isSellable === true} onChange={e => upd('isSellable', e.target.checked)} /> Sold directly (also a menu item)
           </label>
         </div>
@@ -469,7 +469,7 @@ function GeneralTab({ draft, upd, onSave, saving, areas = null, savedAreaId = nu
             const on = (draft.allergens || []).includes(id);
             return (
               <button key={id} onClick={() => upd('allergens', on ? draft.allergens.filter(x => x !== id) : [...(draft.allergens || []), id])}
-                style={{ fontSize: 12, padding: '5px 10px', borderRadius: 6, cursor: 'pointer', background: on ? 'var(--bg3)' : 'var(--bg2)', color: on ? 'var(--t1)' : 'var(--t3)', border: '1px solid ' + (on ? 'var(--acc)' : 'var(--bdr)') }}>
+                style={{ fontSize:15, padding: '5px 10px', borderRadius: 6, cursor: 'pointer', background: on ? 'var(--bg3)' : 'var(--bg2)', color: on ? 'var(--t1)' : 'var(--t3)', border: '1px solid ' + (on ? 'var(--acc)' : 'var(--bdr)') }}>
                 {lbl}
               </button>
             );
@@ -479,7 +479,7 @@ function GeneralTab({ draft, upd, onSave, saving, areas = null, savedAreaId = nu
 
       <Field label="Notes"><textarea value={draft.notes || ''} onChange={e => upd('notes', e.target.value)} style={{ ...fieldStyle, minHeight: 60, resize: 'vertical' }} /></Field>
 
-      <button onClick={onSave} disabled={saving} className="btn btn-acc" style={{ padding: '10px 22px', borderRadius: 8, background: 'var(--acc)', color: '#fff', border: 0, fontSize: 14, fontWeight: 700, cursor: 'pointer', opacity: saving ? 0.6 : 1 }}>
+      <button onClick={onSave} disabled={saving} className="btn btn-acc" style={{ padding: '10px 22px', borderRadius: 8, background: 'var(--acc)', color: '#fff', border: 0, fontSize:17, fontWeight: 700, cursor: 'pointer', opacity: saving ? 0.6 : 1 }}>
         {saving ? 'Saving…' : draft.id ? 'Save changes' : 'Create item'}
       </button>
     </div>
@@ -587,34 +587,34 @@ function StockTab({ draft, locId, onChanged, showToast, areas = null, holdings =
             <select value={countUnit} onChange={e => setCountUnit(e.target.value)} style={{ ...fieldStyle, width: 150 }}>
               {countOpts.map(o => <option key={o.token} value={o.token}>{o.label}</option>)}
             </select>
-            <button onClick={applyCount} disabled={busy} style={{ padding: '8px 16px', borderRadius: 7, background: 'var(--acc)', color: '#fff', border: 0, cursor: 'pointer', fontSize: 13, fontWeight: 700, opacity: busy ? 0.6 : 1 }}>Update stock</button>
-            {countBase != null && countUnit !== draft.baseUnit && <span style={{ fontSize: 11, color: 'var(--t4)' }}>= {Math.round(countBase * 1000) / 1000} {draft.baseUnit}</span>}
+            <button onClick={applyCount} disabled={busy} style={{ padding: '8px 16px', borderRadius: 7, background: 'var(--acc)', color: '#fff', border: 0, cursor: 'pointer', fontSize:17, fontWeight: 700, opacity: busy ? 0.6 : 1 }}>Update stock</button>
+            {countBase != null && countUnit !== draft.baseUnit && <span style={{ fontSize:15, color: 'var(--t4)' }}>= {Math.round(countBase * 1000) / 1000} {draft.baseUnit}</span>}
           </div>
         </Field>
-        <div style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--t3)' }}>
-          Stock value: <b style={{ color: 'var(--t1)', fontSize: 14 }}>{cost != null ? money(onHand * cost) : '—'}</b>
+        <div style={{ marginLeft: 'auto', fontSize:15, color: 'var(--t3)' }}>
+          Stock value: <b style={{ color: 'var(--t1)', fontSize:17 }}>{cost != null ? money(onHand * cost) : '—'}</b>
         </div>
       </div>
 
       {/* 16 Oct 2026: where the stock sits, area by area. Below zero is shown red, never hidden. */}
       {Array.isArray(areas) && areas.length > 0 && (
         <div style={{ marginBottom: 18 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 8 }}>By area</div>
+          <div style={{ fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 8 }}>By area</div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {areas.filter(a => a.id === draft.areaId || Number(holdings[a.id] || 0) !== 0).map(a => {
               const q = Number(holdings[a.id] || 0);
               const d = displayInUnits(q, { baseUnit: draft.baseUnit, formats: draft.packaging || [], itemConversions: uomItem.itemConversions });
               return (
                 <div key={a.id} style={{ padding: '8px 12px', borderRadius: 8, background: 'var(--bg1)', border: '1px solid ' + (q < 0 ? 'var(--red, #ef4444)' : 'var(--bdr)'), minWidth: 120 }}>
-                  <div style={{ fontSize: 11, color: 'var(--t3)' }}>{a.name}{a.id === draft.areaId ? ' · lives here' : ''}</div>
-                  <div style={{ fontSize: 15, fontWeight: 700, color: q < 0 ? 'var(--red, #ef4444)' : 'var(--t1)' }}>{d.qty} <span style={{ fontSize: 11, color: 'var(--t3)' }}>{d.label}</span></div>
+                  <div style={{ fontSize:15, color: 'var(--t3)' }}>{a.name}{a.id === draft.areaId ? ' · lives here' : ''}</div>
+                  <div style={{ fontSize: 15, fontWeight: 700, color: q < 0 ? 'var(--red, #ef4444)' : 'var(--t1)' }}>{d.qty} <span style={{ fontSize:15, color: 'var(--t3)' }}>{d.label}</span></div>
                 </div>
               );
             })}
             {(() => { const sum = Object.values(holdings).reduce((s, q) => s + (Number(q) || 0), 0); const un = Math.round((onHand - sum) * 10000) / 10000; if (Math.abs(un) < 1e-9) return null; const d = displayInUnits(un, { baseUnit: draft.baseUnit, formats: draft.packaging || [], itemConversions: uomItem.itemConversions }); return (
               <div style={{ padding: '8px 12px', borderRadius: 8, background: 'var(--bg1)', border: '1px solid var(--bdr)', minWidth: 120 }}>
-                <div style={{ fontSize: 11, color: 'var(--t3)' }}>Unassigned</div>
-                <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--t1)' }}>{d.qty} <span style={{ fontSize: 11, color: 'var(--t3)' }}>{d.label}</span></div>
+                <div style={{ fontSize:15, color: 'var(--t3)' }}>Unassigned</div>
+                <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--t1)' }}>{d.qty} <span style={{ fontSize:15, color: 'var(--t3)' }}>{d.label}</span></div>
               </div>
             ); })()}
           </div>
@@ -630,21 +630,21 @@ function StockTab({ draft, locId, onChanged, showToast, areas = null, holdings =
           <input type="number" min="0" step="any" value={parEdit.reorderPoint} onChange={e => setParEdit(p => ({ ...p, reorderPoint: e.target.value }))} onBlur={() => savePar(parEdit)} placeholder="min before reorder" style={{ ...fieldStyle, width: 140 }} />
         </Field>
         {countUnit !== draft.baseUnit && parBase.parLevel !== '' && (
-          <div style={{ fontSize: 11, color: 'var(--t4)', paddingBottom: 10 }}>
+          <div style={{ fontSize:15, color: 'var(--t4)', paddingBottom: 10 }}>
             = {Math.round(Number(parBase.parLevel) * 1000) / 1000} {draft.baseUnit} par
             {parBase.reorderPoint !== '' && <> · reorder at {Math.round(Number(parBase.reorderPoint) * 1000) / 1000} {draft.baseUnit}</>}
           </div>
         )}
-        {belowReorder && <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--red, #ef4444)', paddingBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}><Icon name="warn" size={14}/>{draft.kind === 'MADE' ? 'below the make-more level — batch needed' : 'at/below reorder point — time to order'}</div>}
+        {belowReorder && <div style={{ fontSize:15, fontWeight: 700, color: 'var(--red, #ef4444)', paddingBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}><Icon name="warn" size={14}/>{draft.kind === 'MADE' ? 'below the make more level: batch needed' : 'at or below the reorder point: time to order'}</div>}
       </div>
 
-      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 8 }}>
+      <div style={{ fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 8 }}>
         Movement history
       </div>
-      {moves == null && <div style={{ fontSize: 12, color: 'var(--t3)' }}>Loading…</div>}
-      {moves && moves.length === 0 && <div style={{ fontSize: 12, color: 'var(--t3)' }}>No movements yet. Set a count above to start the ledger. Deliveries, production, waste and sales will appear here.</div>}
+      {moves == null && <div style={{ fontSize:15, color: 'var(--t3)' }}>Loading…</div>}
+      {moves && moves.length === 0 && <div style={{ fontSize:15, color: 'var(--t3)' }}>No movements yet. Set a count above to start the ledger. Deliveries, production, waste and sales will appear here.</div>}
       {moves && moves.length > 0 && (
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize:16 }}>
           <thead>
             <tr style={{ color: 'var(--t3)', textAlign: 'left' }}>
               {['Date', 'Type', 'Qty', 'Unit cost', 'Value', 'Balance', 'Note'].map((h, i) => (
@@ -699,22 +699,22 @@ function DimensionTab({ draft, locId, onChanged, showToast }) {
   const remove = async (id) => {
     const { error } = await deleteItemConversion(id, draft.id, locId, { ...INV, version: versionIn(draft.conversions, id) });
     reportSave('unit conversion delete', error);
-    if (error) { showToast?.('Bridge NOT removed — recipe conversions still use it', 'error'); return; }
+    if (error) { showToast?.('Bridge NOT removed: recipe conversions still use it', 'error'); return; }
     onChanged();
   };
 
   return (
     <div style={{ maxWidth: 680 }}>
-      <p style={{ fontSize: 13, color: 'var(--t2)', marginTop: 0 }}>
+      <p style={{ fontSize:16, color: 'var(--t2)', marginTop: 0 }}>
         Base unit is <b>{draft.baseUnit}</b> ({dim?.toLowerCase()}). Add a bridge whenever you buy or recipe in a
-        <i> different dimension</i> — e.g. buy onions by the each but recipe in grams: <b>1 each = 110 g</b>.
+        <i> different dimension</i>, for example buy onions by the each but recipe in grams: <b>1 each = 110 g</b>.
         Same-dimension conversions (kg↔g, L↔ml) are automatic.
       </p>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
-        {(draft.conversions || []).length === 0 && <div style={{ fontSize: 12, color: 'var(--t3)' }}>No bridges yet.</div>}
+        {(draft.conversions || []).length === 0 && <div style={{ fontSize:15, color: 'var(--t3)' }}>No bridges yet.</div>}
         {(draft.conversions || []).map(c => (
           <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 7, padding: '8px 12px' }}>
-            <span style={{ fontSize: 13, color: 'var(--t1)' }}>{c.fromQty} {c.fromUnit} = {c.toQty} {c.toUnit}</span>
+            <span style={{ fontSize:16, color: 'var(--t1)' }}>{c.fromQty} {c.fromUnit} = {c.toQty} {c.toUnit}</span>
             <button onClick={() => remove(c.id)} style={{ marginLeft: 'auto', background: 'transparent', border: 0, color: 'var(--t3)', cursor: 'pointer', fontSize: 16 }}>×</button>
           </div>
         ))}
@@ -725,7 +725,7 @@ function DimensionTab({ draft, locId, onChanged, showToast }) {
         <span style={{ color: 'var(--t3)' }}>=</span>
         <input type="number" min="0" step="any" value={row.toQty} onChange={e => setRow(r => ({ ...r, toQty: e.target.value }))} style={{ ...fieldStyle, width: 70 }} placeholder="qty" />
         <UnitSelect value={row.toUnit} onChange={v => setRow(r => ({ ...r, toUnit: v }))} />
-        <button onClick={add} style={{ padding: '8px 16px', borderRadius: 7, background: 'var(--acc)', color: '#fff', border: 0, cursor: 'pointer', fontSize: 13, fontWeight: 700 }}>Add bridge</button>
+        <button onClick={add} style={{ padding: '8px 16px', borderRadius: 7, background: 'var(--acc)', color: '#fff', border: 0, cursor: 'pointer', fontSize:17, fontWeight: 700 }}>Add bridge</button>
       </div>
     </div>
   );
@@ -790,18 +790,18 @@ function UnitsTab({ draft, locId, onChanged, showToast }) {
 
   return (
     <div style={{ maxWidth: 680 }}>
-      <p style={{ fontSize: 13, color: 'var(--t2)', marginTop: 0 }}>
-        Define the units your staff actually use — <b>Keg</b>, <b>Case</b>, <b>Bottle</b>, <b>{glass}</b>. You then
+      <p style={{ fontSize:16, color: 'var(--t2)', marginTop: 0 }}>
+        Define the units your staff actually use: <b>Keg</b>, <b>Case</b>, <b>Bottle</b>, <b>{glass}</b>. You then
         <b> buy, count and sell</b> in these; the maths happens in the background in {draft.baseUnit} (which staff never see).
         A unit can be made of another (e.g. <b>Case = 6 × Bottle</b>).
       </p>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
-        {formats.length === 0 && <div style={{ fontSize: 12, color: 'var(--t3)' }}>No units yet — add one below (e.g. Keg = 50 l).</div>}
+        {formats.length === 0 && <div style={{ fontSize:15, color: 'var(--t3)' }}>No units yet. Add one below (for example Keg = 50 l).</div>}
         {formats.map(p => (
           <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 8, padding: '9px 14px' }}>
-            <span style={{ fontSize: 13, color: 'var(--t1)', fontWeight: 600, minWidth: 90 }}>1 {p.name}</span>
-            <span style={{ fontSize: 12, color: 'var(--t3)' }}>= {sizeLabel(p)}</span>
+            <span style={{ fontSize:17, color: 'var(--t1)', fontWeight: 600, minWidth: 90 }}>1 {p.name}</span>
+            <span style={{ fontSize:15, color: 'var(--t3)' }}>= {sizeLabel(p)}</span>
             <div style={{ marginLeft: 'auto', display: 'flex', gap: 6, alignItems: 'center' }}>
               {p.isCountDefault ? <span style={{ ...badge('count'), display: 'inline-flex', alignItems: 'center', gap: 4 }}><Icon name="clipboard" size={12}/>count</span> : <button onClick={() => makeDefault(p.id, 'count')} style={ghostBtn}>set count</button>}
               {p.isPurchaseDefault ? <span style={{ ...badge('buy'), display: 'inline-flex', alignItems: 'center', gap: 4 }}><Icon name="cart" size={12}/>buy</span> : <button onClick={() => makeDefault(p.id, 'purchase')} style={ghostBtn}>set buy</button>}
@@ -812,21 +812,21 @@ function UnitsTab({ draft, locId, onChanged, showToast }) {
       </div>
 
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, flexWrap: 'wrap', background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 10, padding: 14 }}>
-        <span style={{ fontSize: 13, color: 'var(--t3)', paddingBottom: 8 }}>1</span>
+        <span style={{ fontSize:16, color: 'var(--t3)', paddingBottom: 8 }}>1</span>
         <input value={row.name} onChange={e => setRow(r => ({ ...r, name: e.target.value }))} placeholder={`Keg / Case / Bottle / ${glass}`} style={{ ...fieldStyle, width: 200 }} />
-        <span style={{ fontSize: 13, color: 'var(--t3)', paddingBottom: 8 }}>=</span>
+        <span style={{ fontSize:16, color: 'var(--t3)', paddingBottom: 8 }}>=</span>
         <input type="number" min="0" step="any" value={row.qty} onChange={e => setRow(r => ({ ...r, qty: e.target.value }))} placeholder="50" style={{ ...fieldStyle, width: 80 }} />
         <select value={row.of} onChange={e => setRow(r => ({ ...r, of: e.target.value }))} style={{ ...fieldStyle, width: 150 }}>
           {ofOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
-        <button onClick={add} disabled={adding} style={{ padding: '8px 16px', borderRadius: 7, background: 'var(--acc)', color: '#fff', border: 0, cursor: 'pointer', fontSize: 13, fontWeight: 700, opacity: adding ? 0.6 : 1 }}>{adding ? 'Adding…' : 'Add unit'}</button>
-        {previewBase > 0 && <div style={{ fontSize: 11, color: 'var(--t4)', width: '100%', marginTop: 4 }}>= {previewBase} {draft.baseUnit}</div>}
+        <button onClick={add} disabled={adding} style={{ padding: '8px 16px', borderRadius: 7, background: 'var(--acc)', color: '#fff', border: 0, cursor: 'pointer', fontSize:17, fontWeight: 700, opacity: adding ? 0.6 : 1 }}>{adding ? 'Adding…' : 'Add unit'}</button>
+        {previewBase > 0 && <div style={{ fontSize:15, color: 'var(--t4)', width: '100%', marginTop: 4 }}>= {previewBase} {draft.baseUnit}</div>}
       </div>
     </div>
   );
 }
-const badge = () => ({ fontSize: 10, fontWeight: 700, color: 'var(--acc)', padding: '3px 7px', borderRadius: 20, background: 'var(--acc-d, rgba(249,115,22,0.12))' });
-const ghostBtn = { fontSize: 10, padding: '3px 7px', borderRadius: 6, background: 'var(--bg2)', border: '1px solid var(--bdr)', color: 'var(--t3)', cursor: 'pointer' };
+const badge = () => ({ fontSize:15, fontWeight: 700, color: 'var(--acc)', padding: '3px 7px', borderRadius: 20, background: 'var(--acc-d, rgba(249,115,22,0.12))' });
+const ghostBtn = { fontSize:15, padding: '3px 7px', borderRadius: 6, background: 'var(--bg2)', border: '1px solid var(--bdr)', color: 'var(--t3)', cursor: 'pointer' };
 
 // ── Suppliers tab (pack → unit cost) ──────────────────────────────────────────
 function SuppliersTab({ draft, suppliers, locId, onChanged, showToast }) {
@@ -893,7 +893,7 @@ function SuppliersTab({ draft, suppliers, locId, onChanged, showToast }) {
   const removeRow = async (sp) => {
     const { error } = await deleteSupplierProduct(sp.id, draft.id, locId, { ...INV, version: sp.rowVersion });
     reportSave('supplier pack delete', error);
-    if (error) { showToast?.('Supplier pack NOT removed — it still sets this cost', 'error'); return; }
+    if (error) { showToast?.('Supplier pack NOT removed: it still sets this cost', 'error'); return; }
     onChanged();
   };
   const setPreferred = async (sp) => {
@@ -901,7 +901,7 @@ function SuppliersTab({ draft, suppliers, locId, onChanged, showToast }) {
     reportSave('preferred supplier pack', error);
     // The preferred pack IS this item's cost — a badge that moved on screen only
     // would leave every recipe costed off the old pack.
-    if (error) { showToast?.('Preferred pack NOT changed — cost is unchanged', 'error'); return; }
+    if (error) { showToast?.('Preferred pack NOT changed: cost is unchanged', 'error'); return; }
     // The preference DID move; only the recompute failed. Saying "NOT changed" here would
     // be the opposite of what happened.
     if (partial) showToast?.(`Preferred pack changed, but the cost was NOT recalculated: ${partial}`, 'warning');
@@ -921,32 +921,32 @@ function SuppliersTab({ draft, suppliers, locId, onChanged, showToast }) {
   return (
     <div style={{ maxWidth: 760 }}>
       {/* 5.12.57: the example prices are in the venue's own symbol, never a typed pound sign. */}
-      <p style={{ fontSize: 13, color: 'var(--t2)', marginTop: 0 }}>
-        Enter what you buy it in (a unit from the <b>Units</b> tab) and what it costs — e.g. <b>1 Keg for {currencySymbol()}152</b> or
+      <p style={{ fontSize:16, color: 'var(--t2)', marginTop: 0 }}>
+        Enter what you buy it in (a unit from the <b>Units</b> tab) and what it costs, for example <b>1 Keg for {currencySymbol()}152</b> or
         <b> 1 Case for {currencySymbol()}40</b>. The cost per {draft.baseUnit} is worked out for you and the <b>preferred</b> line sets this
         item's cost. {(draft.packaging || []).length === 0 && <span style={{ color: 'var(--red, #ef4444)' }}>Tip: add your buy units on the Units tab first.</span>}
       </p>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
-        {(draft.supplierProducts || []).length === 0 && <div style={{ fontSize: 12, color: 'var(--t3)' }}>No supplier packs yet.</div>}
+        {(draft.supplierProducts || []).length === 0 && <div style={{ fontSize:15, color: 'var(--t3)' }}>No supplier packs yet.</div>}
         {(draft.supplierProducts || []).map(sp => (
           <div key={sp.id} style={{ display: 'flex', alignItems: 'center', gap: 12, background: 'var(--bg1)', border: '1px solid ' + (sp.isPreferred ? 'var(--acc)' : 'var(--bdr)'), borderRadius: 8, padding: '10px 14px' }}>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 13, color: 'var(--t1)', fontWeight: 600 }}>{supName(sp.supplierId)} {sp.supplierSku ? <span style={{ color: 'var(--t3)', fontWeight: 400 }}>· {sp.supplierSku}</span> : null}</div>
-              <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 2 }}>
+              <div style={{ fontSize:17, color: 'var(--t1)', fontWeight: 600 }}>{supName(sp.supplierId)} {sp.supplierSku ? <span style={{ color: 'var(--t3)', fontWeight: 400 }}>· {sp.supplierSku}</span> : null}</div>
+              <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>
 {sp.packDescription || `${sp.innerQty} ${sp.innerUnit}`} for {money(sp.packPrice)}{sp.priceIncludesTax ? ` ${tw.incTax}` : ''} → <b style={{ color: 'var(--t1)' }}>{fmtUnitCost(sp.baseUnitCost)}/{draft.baseUnit}</b>{sp.vatRate > 0 ? <span style={{ color: 'var(--t4)' }}> {tw.exTax}</span> : null}
               </div>
             </div>
             {sp.isPreferred
-              ? <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--acc)', padding: '3px 8px', borderRadius: 20, background: 'var(--acc-d, rgba(249,115,22,0.12))' }}>Preferred</span>
-              : <button onClick={() => setPreferred(sp)} style={{ fontSize: 11, padding: '4px 9px', borderRadius: 6, background: 'var(--bg2)', border: '1px solid var(--bdr)', color: 'var(--t2)', cursor: 'pointer' }}>Make preferred</button>}
-            <button onClick={() => editRow(sp)} style={{ background: 'transparent', border: 0, color: 'var(--t3)', cursor: 'pointer', fontSize: 13 }}>Edit</button>
+              ? <span style={{ fontSize:15, fontWeight: 700, color: 'var(--acc)', padding: '3px 8px', borderRadius: 20, background: 'var(--acc-d, rgba(249,115,22,0.12))' }}>Preferred</span>
+              : <button onClick={() => setPreferred(sp)} style={{ fontSize:15, padding: '4px 9px', borderRadius: 6, background: 'var(--bg2)', border: '1px solid var(--bdr)', color: 'var(--t2)', cursor: 'pointer' }}>Make preferred</button>}
+            <button onClick={() => editRow(sp)} style={{ background: 'transparent', border: 0, color: 'var(--t3)', cursor: 'pointer', fontSize:16 }}>Edit</button>
             <button onClick={() => removeRow(sp)} style={{ background: 'transparent', border: 0, color: 'var(--t3)', cursor: 'pointer', fontSize: 16 }}>×</button>
           </div>
         ))}
       </div>
 
-      {!adding && <button onClick={startAdd} style={{ padding: '8px 16px', borderRadius: 7, background: 'var(--bg2)', border: '1px solid var(--bdr)', color: 'var(--t1)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>+ Add supplier pack</button>}
+      {!adding && <button onClick={startAdd} style={{ padding: '8px 16px', borderRadius: 7, background: 'var(--bg2)', border: '1px solid var(--bdr)', color: 'var(--t1)', cursor: 'pointer', fontSize:17, fontWeight: 600 }}>+ Add supplier pack</button>}
 
       {adding && row && (
         <div style={{ background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 10, padding: 16, marginTop: 8 }}>
@@ -957,49 +957,49 @@ function SuppliersTab({ draft, suppliers, locId, onChanged, showToast }) {
                 {suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
               <input value={newSupplier} onChange={e => setNewSupplier(e.target.value)} placeholder="…or new supplier name" style={{ ...fieldStyle, width: 200 }} />
-              <button onClick={addSupplier} style={{ padding: '8px 12px', borderRadius: 7, background: 'var(--bg2)', border: '1px solid var(--bdr)', color: 'var(--t1)', cursor: 'pointer', fontSize: 13 }}>Add</button>
+              <button onClick={addSupplier} style={{ padding: '8px 12px', borderRadius: 7, background: 'var(--bg2)', border: '1px solid var(--bdr)', color: 'var(--t1)', cursor: 'pointer', fontSize:16 }}>Add</button>
             </div>
           </Field>
           <Field label="How you buy it">
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 13, color: 'var(--t3) ' }}>Buy</span>
+              <span style={{ fontSize:16, color: 'var(--t3) ' }}>Buy</span>
               <input type="number" min="0" step="any" value={row.buyQty} onChange={e => setRow(r => ({ ...r, buyQty: e.target.value }))} placeholder="1" style={{ ...fieldStyle, width: 70 }} />
               <select value={row.buyUnit} onChange={e => setRow(r => ({ ...r, buyUnit: e.target.value }))} style={{ ...fieldStyle, width: 170 }}>
                 {buyOpts.map(o => <option key={o.token} value={o.token}>{o.label}</option>)}
               </select>
-              <span style={{ fontSize: 13, color: 'var(--t3)' }}>for</span>
-              <span style={{ fontSize: 13, color: 'var(--t2)' }}>{currencySymbol()}</span>
+              <span style={{ fontSize:16, color: 'var(--t3)' }}>for</span>
+              <span style={{ fontSize:16, color: 'var(--t2)' }}>{currencySymbol()}</span>
               <input type="number" min="0" step="any" value={row.packPrice} onChange={e => setRow(r => ({ ...r, packPrice: e.target.value }))} placeholder="152" style={{ ...fieldStyle, width: 100 }} />
             </div>
-            <div style={{ fontSize: 11, color: 'var(--t4)', marginTop: 6 }}>e.g. <b>1 Keg for {currencySymbol()}152</b>, or <b>1 Case for {currencySymbol()}40</b>. Add units on the <b>Units</b> tab.</div>
+            <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 6 }}>e.g. <b>1 Keg for {currencySymbol()}152</b>, or <b>1 Case for {currencySymbol()}40</b>. Add units on the <b>Units</b> tab.</div>
             {rateDecFor(row) > 0 ? (
-              <label style={{ display: 'flex', gap: 7, alignItems: 'center', fontSize: 13, color: 'var(--t2)', cursor: 'pointer', marginTop: 8 }}>
+              <label style={{ display: 'flex', gap: 7, alignItems: 'center', fontSize:16, color: 'var(--t2)', cursor: 'pointer', marginTop: 8 }}>
                 <input type="checkbox" checked={row.priceIncludesTax === true} onChange={e => setRow(r => ({ ...r, priceIncludesTax: e.target.checked }))} />
-                This price <b>includes {formatRateLabel(rateObjFor(row))}</b> — strip it to get the net cost
+                This price <b>includes {formatRateLabel(rateObjFor(row))}</b>. Strip it to get the net cost
               </label>
             ) : (
               tw.keptInCost
-                ? <div style={{ fontSize: 11, color: 'var(--t4)', marginTop: 8 }}>Enter the price you pay, tax included: the sales tax stays in the cost.</div>
-                : <div style={{ fontSize: 11, color: 'var(--t4)', marginTop: 8 }}>No purchase VAT set for this item — set it on the <b>General</b> tab to handle inc-VAT prices.</div>
+                ? <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 8 }}>Enter the price you pay, tax included: the sales tax stays in the cost.</div>
+                : <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 8 }}>No purchase VAT set for this item. Set it on the <b>General</b> tab to handle inc-VAT prices.</div>
             )}
           </Field>
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 4, flexWrap: 'wrap' }}>
-            <div style={{ fontSize: 14, color: 'var(--t1)' }}>
-              Works out at: <b>{unitBad(row) ? '—' : fmtUnitCost(preview(row))}</b> /{draft.baseUnit} <span style={{ color: 'var(--t4)', fontSize: 12 }}>{tw.keptInCost ? 'tax in' : 'ex VAT'}</span>
+            <div style={{ fontSize:17, color: 'var(--t1)' }}>
+              Works out at: <b>{unitBad(row) ? '—' : fmtUnitCost(preview(row))}</b> /{draft.baseUnit} <span style={{ color: 'var(--t4)', fontSize:15 }}>{tw.keptInCost ? 'tax in' : 'ex VAT'}</span>
               {!unitBad(row) && rateDecFor(row) > 0 && (
-                <span style={{ color: 'var(--t3)', fontSize: 12, marginLeft: 8 }}>
+                <span style={{ color: 'var(--t3)', fontSize:15, marginLeft: 8 }}>
                   {row.priceIncludesTax
                     ? `· ${money(Number(row.packPrice) || 0)} inc VAT → ${money(netPackOf(row))} net`
                     : `· pay ${money((Number(row.packPrice) || 0) * (1 + rateDecFor(row)))} inc ${Math.round(rateDecFor(row) * 100)}% VAT`}
                 </span>
               )}
-              {unitBad(row) && <span style={{ color: 'var(--red, #ef4444)', fontSize: 12, marginLeft: 8 }}>can't resolve that unit — check the Units tab</span>}
+              {unitBad(row) && <span style={{ color: 'var(--red, #ef4444)', fontSize:15, marginLeft: 8 }}>can't resolve that unit. Check the Units tab</span>}
             </div>
-            <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 13, color: 'var(--t2)', cursor: 'pointer', marginLeft: 'auto' }}>
+            <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize:16, color: 'var(--t2)', cursor: 'pointer', marginLeft: 'auto' }}>
               <input type="checkbox" checked={row.isPreferred} onChange={e => setRow(r => ({ ...r, isPreferred: e.target.checked }))} /> Preferred
             </label>
-            <button onClick={() => { setAdding(false); setRow(null); }} style={{ padding: '8px 14px', borderRadius: 7, background: 'transparent', border: '1px solid var(--bdr)', color: 'var(--t2)', cursor: 'pointer', fontSize: 13 }}>Cancel</button>
-            <button onClick={saveRow} style={{ padding: '8px 18px', borderRadius: 7, background: 'var(--acc)', color: '#fff', border: 0, cursor: 'pointer', fontSize: 13, fontWeight: 700 }}>Save pack</button>
+            <button onClick={() => { setAdding(false); setRow(null); }} style={{ padding: '8px 14px', borderRadius: 7, background: 'transparent', border: '1px solid var(--bdr)', color: 'var(--t2)', cursor: 'pointer', fontSize:16 }}>Cancel</button>
+            <button onClick={saveRow} style={{ padding: '8px 18px', borderRadius: 7, background: 'var(--acc)', color: '#fff', border: 0, cursor: 'pointer', fontSize:17, fontWeight: 700 }}>Save pack</button>
           </div>
         </div>
       )}
@@ -1085,10 +1085,10 @@ function RecipeTab({ draft, items, locId, showToast, onChanged }) {
     onChanged?.();
   };
 
-  if (recipe === null) return <div style={{ color: 'var(--t3)', fontSize: 13 }}>Loading…</div>;
+  if (recipe === null) return <div style={{ color: 'var(--t3)', fontSize:16 }}>Loading…</div>;
   return (
     <div style={{ maxWidth: 620 }}>
-      <div style={{ fontSize: 12.5, color: 'var(--t3)', marginBottom: 14 }}>
+      <div style={{ fontSize:16, color: 'var(--t3)', marginBottom: 14 }}>
         What goes into a batch of <b style={{ color: 'var(--t1)' }}>{draft.name}</b>, and how much a batch makes.
         Saving updates this item's cost from its ingredients.
       </div>
@@ -1102,11 +1102,11 @@ function RecipeTab({ draft, items, locId, showToast, onChanged }) {
           </select>
         </Field>
       </div>
-      <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.06em', color: 'var(--t4)', marginBottom: 8 }}>INGREDIENTS</div>
+      <div style={{ fontSize:15, fontWeight: 800, color: 'var(--t4)', marginBottom: 8 }}>INGREDIENTS</div>
       {lines.map((l, i) => (
         <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
           <select value={l.componentItemId} onChange={e => updLine(i, 'componentItemId', e.target.value)} style={{ ...fieldStyle, flex: 1 }}>
-            <option value="">— pick an ingredient —</option>
+            <option value="">Pick an ingredient</option>
             {components.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
           <input type="number" min="0" step="any" placeholder="qty" value={l.qty} onChange={e => updLine(i, 'qty', e.target.value)} style={{ ...fieldStyle, width: 80 }} />
@@ -1125,14 +1125,14 @@ function RecipeTab({ draft, items, locId, showToast, onChanged }) {
           <button onClick={() => rmLine(i)} style={{ background: 'transparent', border: 0, color: 'var(--t3)', cursor: 'pointer', fontSize: 16 }}>×</button>
         </div>
       ))}
-      <button onClick={addLine} style={{ padding: '7px 12px', borderRadius: 8, background: 'var(--bg2)', border: '1px dashed var(--bdr)', color: 'var(--t2)', fontSize: 12.5, cursor: 'pointer', marginBottom: 16 }}>+ Add ingredient</button>
+      <button onClick={addLine} style={{ padding: '7px 12px', borderRadius: 8, background: 'var(--bg2)', border: '1px dashed var(--bdr)', color: 'var(--t2)', fontSize:16, cursor: 'pointer', marginBottom: 16 }}>+ Add ingredient</button>
       <div>
-        <button onClick={save} disabled={saving} style={{ padding: '9px 18px', borderRadius: 8, background: 'var(--acc)', border: 0, color: '#0b0c10', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>{saving ? 'Saving…' : 'Save recipe'}</button>
+        <button onClick={save} disabled={saving} style={{ padding: '9px 18px', borderRadius: 8, background: 'var(--acc)', border: 0, color: '#0b0c10', fontSize:17, fontWeight: 700, cursor: 'pointer' }}>{saving ? 'Saving…' : 'Save recipe'}</button>
       </div>
     </div>
   );
 }
 
 function NeedSaveFirst() {
-  return <div style={{ fontSize: 13, color: 'var(--t3)', padding: '8px 0' }}>Save the item on the <b>General</b> tab first, then add details here.</div>;
+  return <div style={{ fontSize:16, color: 'var(--t3)', padding: '8px 0' }}>Save the item on the <b>General</b> tab first, then add details here.</div>;
 }

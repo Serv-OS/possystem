@@ -16,7 +16,7 @@ import { useStore } from '../../../../store';
 import { stockApi } from '../../../../lib/stock/stockApi';
 import { packPrice, countPackOf } from '../../../../lib/stock/packPrice';
 import { linkAt, rowSitesText, untickFacts } from '../../../../lib/stock/itemListRules';
-import { Btn, Popover, ui } from '../stockUi';
+import { Btn, Popover, uiSv as ui } from '../stockUi';
 import UntickChoiceModal from './UntickChoiceModal';
 
 /** Take one item off one site: read what it holds there, then ask Stop ordering or Remove now. */
@@ -62,10 +62,10 @@ export default function SitesPopover({ row, sites, onTick, onOpenSitesTab, canTi
   return (
     <>
       <Popover label={label} width={320} ariaLabel={`Sites for ${row.name}: ${label}`}
-        btnStyle={{ borderRadius: 999, padding: '3px 10px', fontSize: 12, fontWeight: 600, background: 'var(--bg2)', color: 'var(--t1)' }}>
+        btnStyle={{ borderRadius: 999, padding: '3px 10px', fontSize:15, fontWeight: 600, background: 'var(--bg2)', color: 'var(--t1)' }}>
         {(close) => (
           <div>
-            <div style={{ fontSize: 14, fontWeight: 800, marginBottom: 8 }}>Sites for {row.name}</div>
+            <div style={{ fontSize:19, fontWeight: 800, marginBottom: 8 }}>Sites for {row.name}</div>
             <div style={{ display: 'grid', gap: 2, maxHeight: 320, overflowY: 'auto' }}>
               {sites.map((s) => {
                 const link = linkAt(row, s.id);
@@ -73,7 +73,7 @@ export default function SitesPopover({ row, sites, onTick, onOpenSitesTab, canTi
                 const can = canTick(s.id);
                 const price = on ? packPrice(link.unit_price, pack, row.main?.currency) : '';
                 return (
-                  <label key={s.id} style={{ ...ui.row, justifyContent: 'space-between', padding: '6px 2px', borderBottom: '1px solid var(--bdr)', fontSize: 13, cursor: can ? 'pointer' : 'default', opacity: can ? 1 : 0.55 }}>
+                  <label key={s.id} style={{ ...ui.row, justifyContent: 'space-between', padding: '6px 2px', borderBottom: '1px solid var(--bdr)', fontSize:16, cursor: can ? 'pointer' : 'default', opacity: can ? 1 : 0.55 }}>
                     <span style={ui.row}>
                       <input type="checkbox" checked={on} disabled={!can || busySite === s.id}
                         aria-label={`${row.name} at ${s.name}`}
@@ -83,7 +83,7 @@ export default function SitesPopover({ row, sites, onTick, onOpenSitesTab, canTi
                         }} />
                       <span>{s.name}</span>
                     </span>
-                    <span style={{ fontSize: 12, color: on ? 'var(--t2)' : 'var(--t4)', fontVariantNumeric: 'tabular-nums' }}>
+                    <span style={{ fontSize:15, color: on ? 'var(--t2)' : 'var(--t4)', fontVariantNumeric: 'tabular-nums' }}>
                       {busySite === s.id ? 'Saving…' : on ? (price || 'No price yet') : 'Not here'}
                     </span>
                   </label>

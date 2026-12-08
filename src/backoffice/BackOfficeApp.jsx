@@ -142,6 +142,7 @@ import { NAV_IA, EVERYTHING, canOpenRoute, guardRoute, filterNav, canPushToPos, 
 import { readShareLink } from '../lib/stock/reportLink';
 // v5.11.89 (multi site stock Drop 1): the site picker's scope, held here and handed to the stock screens.
 import { StockScopeProvider, StockSiteGate } from './StockScope';
+import InventoryLook from './kit/InventoryLook';
 import StockSitePicker from './components/StockSitePicker';
 import { fetchStockSiteScope } from '../lib/stock/siteScopeLoad';
 import { oneSiteOf, resolveChoice, readChoice, writeChoice } from '../lib/stock/siteScope';
@@ -1296,14 +1297,14 @@ export default function BackOfficeApp() {
             </Suspense>
           )}
           {section === 'floorplan'  && <FloorPlanBuilder />}
-          {section === 'inventory'  && <Inventory />}
-          {section === 'stock-overview' && <StockOverview setSection={setSection} canOpen={canOpen} siteId={stockSiteId} key={stockSiteKey} />}
+          {section === 'inventory'  && <InventoryLook><Inventory /></InventoryLook>}
+          {section === 'stock-overview' && <InventoryLook><StockOverview setSection={setSection} canOpen={canOpen} siteId={stockSiteId} key={stockSiteKey} /></InventoryLook>}
           {section === 'stock-reports' && <StockSiteGate oneSiteId={stockSiteId}>{(id) => <StockReports siteId={id} />}</StockSiteGate>}
-          {section === 'stock-counts' && <StockSiteGate oneSiteId={stockSiteId}>{(id) => <StockCounts orgCtx={orgCtx} siteId={id} />}</StockSiteGate>}
-          {section === 'stock-areas' && <StockSiteGate oneSiteId={stockSiteId}>{(id) => <StockAreas orgCtx={orgCtx} siteId={id} />}</StockSiteGate>}
-          {section === 'stock-transfers' && <StockSiteGate oneSiteId={stockSiteId}>{(id) => <StockTransfers orgCtx={orgCtx} siteId={id} />}</StockSiteGate>}
-          {section === 'wastage'    && <StockSiteGate oneSiteId={stockSiteId}>{(id) => <Wastage siteId={id} />}</StockSiteGate>}
-          {section === 'stock-items' && <StockItems orgCtx={orgCtx} siteId={stockSiteId} />}
+          {section === 'stock-counts' && <InventoryLook><StockSiteGate oneSiteId={stockSiteId}>{(id) => <StockCounts orgCtx={orgCtx} siteId={id} />}</StockSiteGate></InventoryLook>}
+          {section === 'stock-areas' && <InventoryLook><StockSiteGate oneSiteId={stockSiteId}>{(id) => <StockAreas orgCtx={orgCtx} siteId={id} />}</StockSiteGate></InventoryLook>}
+          {section === 'stock-transfers' && <InventoryLook><StockSiteGate oneSiteId={stockSiteId}>{(id) => <StockTransfers orgCtx={orgCtx} siteId={id} />}</StockSiteGate></InventoryLook>}
+          {section === 'wastage'    && <InventoryLook><StockSiteGate oneSiteId={stockSiteId}>{(id) => <Wastage siteId={id} />}</StockSiteGate></InventoryLook>}
+          {section === 'stock-items' && <InventoryLook><StockItems orgCtx={orgCtx} siteId={stockSiteId} /></InventoryLook>}
           {section === 'recipes'    && <Recipes orgCtx={orgCtx} siteId={stockSiteId} />}
           {section === 'batches'    && <Batches orgCtx={orgCtx} siteId={stockSiteId} />}
           {section === 'ops-overview'    && <OpsOverview setSection={setSection} />}

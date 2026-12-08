@@ -23,15 +23,15 @@ import { Icon } from '../../../../components/ServOSIcons';
 
 const INV = Object.freeze({ section: 'inventory' });
 
-const fieldStyle = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize: 13, outline: 'none', boxSizing: 'border-box' };
-const labelStyle = { display: 'block', fontSize: 11, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 5 };
+const fieldStyle = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize:16, outline: 'none', boxSizing: 'border-box' };
+const labelStyle = { display: 'block', fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 5 };
 
 function Field({ label, children }) {
   return <div style={{ marginBottom: 14 }}><label style={labelStyle}>{label}</label>{children}</div>;
 }
 
 function NeedSaveFirst() {
-  return <div style={{ fontSize: 13, color: 'var(--t3)', padding: '8px 0' }}>This site has no row for the item yet. Tick it on the <b>Sites</b> tab first.</div>;
+  return <div style={{ fontSize:16, color: 'var(--t3)', padding: '8px 0' }}>This site has no row for the item yet. Tick it on the <b>Sites</b> tab first.</div>;
 }
 
 /** A per unit cost with up to 4 places (unit costs are often fractions of a penny). */
@@ -138,34 +138,34 @@ export default function StockTab({ draft, locId, onChanged, showToast, areas = n
             <select value={countUnit} onChange={e => setCountUnit(e.target.value)} style={{ ...fieldStyle, width: 150 }}>
               {countOpts.map(o => <option key={o.token} value={o.token}>{o.label}</option>)}
             </select>
-            <button onClick={applyCount} disabled={busy} style={{ padding: '8px 16px', borderRadius: 7, background: 'var(--acc)', color: '#fff', border: 0, cursor: 'pointer', fontSize: 13, fontWeight: 700, opacity: busy ? 0.6 : 1 }}>Update stock</button>
-            {countBase != null && countUnit !== draft.baseUnit && <span style={{ fontSize: 11, color: 'var(--t4)' }}>= {Math.round(countBase * 1000) / 1000} {draft.baseUnit}</span>}
+            <button onClick={applyCount} disabled={busy} style={{ padding: '8px 16px', borderRadius: 7, background: 'var(--acc)', color: '#fff', border: 0, cursor: 'pointer', fontSize:17, fontWeight: 700, opacity: busy ? 0.6 : 1 }}>Update stock</button>
+            {countBase != null && countUnit !== draft.baseUnit && <span style={{ fontSize:15, color: 'var(--t4)' }}>= {Math.round(countBase * 1000) / 1000} {draft.baseUnit}</span>}
           </div>
         </Field>
-        <div style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--t3)' }}>
-          Stock value: <b style={{ color: 'var(--t1)', fontSize: 14 }}>{cost != null ? money(Math.max(0, onHand) * cost, currency) : 'None'}</b>
+        <div style={{ marginLeft: 'auto', fontSize:15, color: 'var(--t3)' }}>
+          Stock value: <b style={{ color: 'var(--t1)', fontSize:17 }}>{cost != null ? money(Math.max(0, onHand) * cost, currency) : 'None'}</b>
         </div>
       </div>
 
       {/* where the stock sits, area by area. Below zero is shown red, never hidden. */}
       {Array.isArray(areas) && areas.length > 0 && (
         <div style={{ marginBottom: 18 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 8 }}>By area</div>
+          <div style={{ fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 8 }}>By area</div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {areas.filter(a => a.id === draft.areaId || Number(holdings[a.id] || 0) !== 0).map(a => {
               const q = Number(holdings[a.id] || 0);
               const d = displayInUnits(q, { baseUnit: draft.baseUnit, formats: draft.packaging || [], itemConversions: uomItem.itemConversions });
               return (
                 <div key={a.id} style={{ padding: '8px 12px', borderRadius: 8, background: 'var(--bg1)', border: '1px solid ' + (q < 0 ? 'var(--red, #ef4444)' : 'var(--bdr)'), minWidth: 120 }}>
-                  <div style={{ fontSize: 11, color: 'var(--t3)' }}>{a.name}{a.id === draft.areaId ? ' · lives here' : ''}</div>
-                  <div style={{ fontSize: 15, fontWeight: 700, color: q < 0 ? 'var(--red, #ef4444)' : 'var(--t1)' }}>{d.qty} <span style={{ fontSize: 11, color: 'var(--t3)' }}>{d.label}</span></div>
+                  <div style={{ fontSize:15, color: 'var(--t3)' }}>{a.name}{a.id === draft.areaId ? ' · lives here' : ''}</div>
+                  <div style={{ fontSize: 15, fontWeight: 700, color: q < 0 ? 'var(--red, #ef4444)' : 'var(--t1)' }}>{d.qty} <span style={{ fontSize:15, color: 'var(--t3)' }}>{d.label}</span></div>
                 </div>
               );
             })}
             {(() => { const sum = Object.values(holdings).reduce((s, q) => s + (Number(q) || 0), 0); const un = Math.round((onHand - sum) * 10000) / 10000; if (Math.abs(un) < 1e-9) return null; const d = displayInUnits(un, { baseUnit: draft.baseUnit, formats: draft.packaging || [], itemConversions: uomItem.itemConversions }); return (
               <div style={{ padding: '8px 12px', borderRadius: 8, background: 'var(--bg1)', border: '1px solid var(--bdr)', minWidth: 120 }}>
-                <div style={{ fontSize: 11, color: 'var(--t3)' }}>Unassigned</div>
-                <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--t1)' }}>{d.qty} <span style={{ fontSize: 11, color: 'var(--t3)' }}>{d.label}</span></div>
+                <div style={{ fontSize:15, color: 'var(--t3)' }}>Unassigned</div>
+                <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--t1)' }}>{d.qty} <span style={{ fontSize:15, color: 'var(--t3)' }}>{d.label}</span></div>
               </div>
             ); })()}
           </div>
@@ -181,22 +181,22 @@ export default function StockTab({ draft, locId, onChanged, showToast, areas = n
           <input type="number" min="0" step="any" value={parEdit.reorderPoint} onChange={e => setParEdit(p => ({ ...p, reorderPoint: e.target.value }))} onBlur={() => savePar(parEdit)} placeholder="min before reorder" style={{ ...fieldStyle, width: 140 }} />
         </Field>
         {countUnit !== draft.baseUnit && parBase.parLevel !== '' && (
-          <div style={{ fontSize: 11, color: 'var(--t4)', paddingBottom: 10 }}>
+          <div style={{ fontSize:15, color: 'var(--t4)', paddingBottom: 10 }}>
             = {Math.round(Number(parBase.parLevel) * 1000) / 1000} {draft.baseUnit} par
             {parBase.reorderPoint !== '' && <> · reorder at {Math.round(Number(parBase.reorderPoint) * 1000) / 1000} {draft.baseUnit}</>}
           </div>
         )}
-        {belowReorder && <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--red, #ef4444)', paddingBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}><Icon name="warn" size={14}/>{draft.kind === 'MADE' ? 'below the make more level: a batch is needed' : 'at or below the reorder point: time to order'}</div>}
+        {belowReorder && <div style={{ fontSize:15, fontWeight: 700, color: 'var(--red, #ef4444)', paddingBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}><Icon name="warn" size={14}/>{draft.kind === 'MADE' ? 'below the make more level: a batch is needed' : 'at or below the reorder point: time to order'}</div>}
       </div>
 
-      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 8 }}>
+      <div style={{ fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 8 }}>
         Movement history
       </div>
-      {moves == null && <div style={{ fontSize: 12, color: 'var(--t3)' }}>Loading…</div>}
-      {moves && moves.length === 0 && <div style={{ fontSize: 12, color: 'var(--t3)' }}>No movements yet. Set a count above to start the ledger. Deliveries, production, waste and sales will appear here.</div>}
+      {moves == null && <div style={{ fontSize:15, color: 'var(--t3)' }}>Loading…</div>}
+      {moves && moves.length === 0 && <div style={{ fontSize:15, color: 'var(--t3)' }}>No movements yet. Set a count above to start the ledger. Deliveries, production, waste and sales will appear here.</div>}
       {moves && moves.length > 0 && (
         <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize:16 }}>
             <thead>
               <tr style={{ color: 'var(--t3)', textAlign: 'left' }}>
                 {['Date', 'Type', 'Qty', 'Unit cost', 'Value', 'Balance', 'Note'].map((h, i) => (

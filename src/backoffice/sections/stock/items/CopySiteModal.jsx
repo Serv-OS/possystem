@@ -10,7 +10,7 @@ import { useStore } from '../../../../store';
 import { stockApi } from '../../../../lib/stock/stockApi';
 import { pollJobs } from '../../../../lib/stock/companyData';
 import { copySiteCheck, importProgressWords } from '../../../../lib/stock/itemListRules';
-import { Btn, Modal, Field, Notice, ui } from '../stockUi';
+import { Btn, Modal, Field, Notice, uiSv as ui } from '../stockUi';
 
 export default function CopySiteModal({ sites, onClose }) {
   const showToast = useStore((s) => s.showToast);

@@ -23,9 +23,9 @@ import { Icon } from '../../../../components/ServOSIcons';
 import { stockPlaceholders } from '../../../../lib/stock/stockRegion';
 import { useSiteCurrency } from '../useSiteCurrency';
 
-const fieldStyle = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize: 13, outline: 'none', boxSizing: 'border-box' };
-const badge = () => ({ fontSize: 10, fontWeight: 700, color: 'var(--acc)', padding: '3px 7px', borderRadius: 20, background: 'var(--acc-d, rgba(249,115,22,0.12))' });
-const ghostBtn = { fontSize: 10, padding: '3px 7px', borderRadius: 6, background: 'var(--bg2)', border: '1px solid var(--bdr)', color: 'var(--t3)', cursor: 'pointer' };
+const fieldStyle = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize:16, outline: 'none', boxSizing: 'border-box' };
+const badge = () => ({ fontSize:15, fontWeight: 700, color: 'var(--acc)', padding: '3px 7px', borderRadius: 20, background: 'var(--acc-d, rgba(249,115,22,0.12))' });
+const ghostBtn = { fontSize:15, padding: '3px 7px', borderRadius: 6, background: 'var(--bg2)', border: '1px solid var(--bdr)', color: 'var(--t3)', cursor: 'pointer' };
 const offLook = (locked) => (locked ? { opacity: 0.55, cursor: 'not-allowed' } : null);
 
 export default function UnitsTab({ detail, homeSiteId, locked = false, reload }) {
@@ -95,18 +95,18 @@ export default function UnitsTab({ detail, homeSiteId, locked = false, reload })
 
   return (
     <div style={{ maxWidth: 680 }}>
-      <p style={{ fontSize: 13, color: 'var(--t2)', marginTop: 0 }}>
+      <p style={{ fontSize:16, color: 'var(--t2)', marginTop: 0 }}>
         Define the units your staff actually use: <b>Keg</b>, <b>Case</b>, <b>Bottle</b>, <b>{glass}</b>. You then
         <b> buy, count and sell</b> in these; the maths happens in the background in {baseUnit} (which staff never see).
         A unit can be made of another (e.g. <b>Case = 6 × Bottle</b>).
       </p>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
-        {formats.length === 0 && <div style={{ fontSize: 12, color: 'var(--t3)' }}>No units yet: add one below (e.g. Keg = 50 l).</div>}
+        {formats.length === 0 && <div style={{ fontSize:15, color: 'var(--t3)' }}>No units yet: add one below (e.g. Keg = 50 l).</div>}
         {formats.map(p => (
           <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 8, padding: '9px 14px' }}>
-            <span style={{ fontSize: 13, color: 'var(--t1)', fontWeight: 600, minWidth: 90 }}>1 {p.name}</span>
-            <span style={{ fontSize: 12, color: 'var(--t3)' }}>= {sizeLabel(p)}</span>
+            <span style={{ fontSize:17, color: 'var(--t1)', fontWeight: 600, minWidth: 90 }}>1 {p.name}</span>
+            <span style={{ fontSize:15, color: 'var(--t3)' }}>= {sizeLabel(p)}</span>
             <div style={{ marginLeft: 'auto', display: 'flex', gap: 6, alignItems: 'center' }}>
               {p.isCountDefault ? <span style={{ ...badge('count'), display: 'inline-flex', alignItems: 'center', gap: 4 }}><Icon name="clipboard" size={12}/>count</span> : <button disabled={locked} onClick={() => makeDefault(p.id, 'count')} style={{ ...ghostBtn, ...offLook(locked) }}>set count</button>}
               {p.isPurchaseDefault ? <span style={{ ...badge('buy'), display: 'inline-flex', alignItems: 'center', gap: 4 }}><Icon name="cart" size={12}/>buy</span> : <button disabled={locked} onClick={() => makeDefault(p.id, 'purchase')} style={{ ...ghostBtn, ...offLook(locked) }}>set buy</button>}
@@ -117,15 +117,15 @@ export default function UnitsTab({ detail, homeSiteId, locked = false, reload })
       </div>
 
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, flexWrap: 'wrap', background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 10, padding: 14, ...(locked ? { opacity: 0.55 } : null) }}>
-        <span style={{ fontSize: 13, color: 'var(--t3)', paddingBottom: 8 }}>1</span>
+        <span style={{ fontSize:16, color: 'var(--t3)', paddingBottom: 8 }}>1</span>
         <input disabled={locked} value={row.name} onChange={e => setRow(r => ({ ...r, name: e.target.value }))} placeholder={`Keg / Case / Bottle / ${glass}`} style={{ ...fieldStyle, width: 200 }} />
-        <span style={{ fontSize: 13, color: 'var(--t3)', paddingBottom: 8 }}>=</span>
+        <span style={{ fontSize:16, color: 'var(--t3)', paddingBottom: 8 }}>=</span>
         <input disabled={locked} type="number" min="0" step="any" value={row.qty} onChange={e => setRow(r => ({ ...r, qty: e.target.value }))} placeholder="50" style={{ ...fieldStyle, width: 80 }} />
         <select disabled={locked} value={row.of} onChange={e => setRow(r => ({ ...r, of: e.target.value }))} style={{ ...fieldStyle, width: 150 }}>
           {ofOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
-        <button onClick={add} disabled={adding || locked} style={{ padding: '8px 16px', borderRadius: 7, background: 'var(--acc)', color: '#fff', border: 0, cursor: locked ? 'not-allowed' : 'pointer', fontSize: 13, fontWeight: 700, opacity: adding ? 0.6 : 1 }}>{adding ? 'Adding…' : 'Add unit'}</button>
-        {previewBase > 0 && <div style={{ fontSize: 11, color: 'var(--t4)', width: '100%', marginTop: 4 }}>= {previewBase} {baseUnit}</div>}
+        <button onClick={add} disabled={adding || locked} style={{ padding: '8px 16px', borderRadius: 7, background: 'var(--acc)', color: '#fff', border: 0, cursor: locked ? 'not-allowed' : 'pointer', fontSize:17, fontWeight: 700, opacity: adding ? 0.6 : 1 }}>{adding ? 'Adding…' : 'Add unit'}</button>
+        {previewBase > 0 && <div style={{ fontSize:15, color: 'var(--t4)', width: '100%', marginTop: 4 }}>= {previewBase} {baseUnit}</div>}
       </div>
     </div>
   );

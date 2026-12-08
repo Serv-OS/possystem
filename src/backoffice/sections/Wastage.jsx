@@ -24,8 +24,8 @@ import ManagerPinPrompt from '../../components/ManagerPinPrompt'; // d3 multi
 import FreshCloseDown from './stock/FreshCloseDown'; // d3 multi
 import { useStockScope } from '../StockScope'; // d3 multi
 
-const field = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize: 13, outline: 'none', boxSizing: 'border-box' };
-const lbl = { display: 'block', fontSize: 11, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 5 };
+const field = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize:16, outline: 'none', boxSizing: 'border-box' };
+const lbl = { display: 'block', fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 5 };
 
 // v5.11.89 (multi site stock Drop 1): siteId is the picker's site (the signed in venue for a one site company).
 export default function Wastage({ siteId = null } = {}) {
@@ -98,26 +98,30 @@ export default function Wastage({ siteId = null } = {}) {
   };
 
   return (
-    <div style={{ height: '100%', overflowY: 'auto', background: 'var(--bg0)', padding: '22px 26px', maxWidth: 900 }}>
-      <h1 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 4px', color: 'var(--t1)' }}>Wastage</h1>
+    <div style={{ height: '100%', overflowY: 'auto', background: 'var(--bg0)', padding: '28px 32px 48px', boxSizing: 'border-box' }}>
+      <div className="sv-hello"><div style={{ minWidth: 0 }}>
+        <div className="sv-where">Inventory</div>
+        <h1 className="sv-h1">Wastage</h1>
+        <p className="sv-sub">Record spoilage, breakage and over production. It comes off stock, is valued at cost, and counts as explained loss, so it never shows up as a mystery in The Gap.</p>
+      </div>
       {/* v5.11.92 (Drop 4a, contract 2.4): the link renders nothing for a one site company (canOpenReports false), so its HTML is today's. */}
       {canOpenReports && locId && (
         <button type="button" onClick={() => openReport({ report: 'stock_waste', sites: { kind: 'sites', ids: [locId] }, period: 'last-week' })}
-          style={{ background: 'transparent', border: 'none', padding: '0 0 6px', color: 'var(--acc)', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>See the report</button>
+          style={{ minHeight: 48, padding: '0 20px', borderRadius: 12, background: 'transparent', border: '1px solid var(--bdr2)', color: 'var(--acc)', fontSize:17, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>See the report</button>
       )}
-      <div style={{ fontSize: 13, color: 'var(--t3)', marginBottom: 18 }}>Record spoilage, breakage, over-production etc. It comes off stock and is valued at cost — and counts as explained loss, so it doesn’t show up as a mystery in “The Gap”.</div>
+      </div>
 
       {/* Log form */}
       <div style={{ background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 12, padding: 18, marginBottom: 24 }}>
         <div style={{ display: 'flex', alignItems: 'center', marginBottom: 12 }}>
-          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--t1)', marginRight: 'auto' }}>Log waste</div>
+          <div style={{ fontSize:17, fontWeight: 700, color: 'var(--t1)', marginRight: 'auto' }}>Log waste</div>
           {/* v5.5.927: BO could only waste STOCK items. Wasting a SELLING item (a dropped
               burger) goes through the same modal the POS uses — recipe explosion deducts
               the patty, records cost AND the lost sale. One behaviour everywhere. */}
-          <button onClick={() => setShowProductWaste(true)} style={{ padding: '7px 13px', borderRadius: 8, background: 'var(--bg2)', border: '1px solid var(--bdr)', color: 'var(--t1)', fontSize: 12.5, fontWeight: 600, cursor: 'pointer' }}>
+          <button onClick={() => setShowProductWaste(true)} style={{ padding: '7px 13px', borderRadius: 8, background: 'var(--bg2)', border: '1px solid var(--bdr)', color: 'var(--t1)', fontSize:17, fontWeight: 600, cursor: 'pointer' }}>
             Waste a menu item…
           </button>
-          {sc.multi && <button onClick={() => setCloseDown(true)} style={{ marginLeft: 8, padding: '7px 13px', borderRadius: 8, background: 'var(--bg2)', border: '1px solid var(--bdr)', color: 'var(--t1)', fontSize: 12.5, fontWeight: 600, cursor: 'pointer' }}>End of day</button>}{/* d3 multi */}
+          {sc.multi && <button onClick={() => setCloseDown(true)} style={{ marginLeft: 8, padding: '7px 13px', borderRadius: 8, background: 'var(--bg2)', border: '1px solid var(--bdr)', color: 'var(--t1)', fontSize:17, fontWeight: 600, cursor: 'pointer' }}>End of day</button>}{/* d3 multi */}
         </div>
         {!row.item ? (
           // 26 Sep 2026, Peter: "should be able to waste without stock". With no stock items
@@ -125,13 +129,13 @@ export default function Wastage({ siteId = null } = {}) {
           // Only when the read succeeded: a failed read keeps the search box, never this line.
           // Archived items do not count: the search below never offers them either.
           !loading && !itemsError && countLiveStockItems(items) === 0 ? (
-            <div style={{ fontSize: 12.5, color: 'var(--t3)', lineHeight: 1.5 }}>No stock items are set up, so waste is recorded by menu item: tap <b>Waste a menu item…</b> above. Each record keeps the product, how many, the reason, a note and the lost sale. Add stock items to waste raw stock too.</div>
+            <div style={{ fontSize:16, color: 'var(--t3)', lineHeight: 1.5 }}>No stock items are set up, so waste is recorded by menu item: tap <b>Waste a menu item…</b> above. Each record keeps the product, how many, the reason, a note and the lost sale. Add stock items to waste raw stock too.</div>
           ) : (
             <div style={{ position: 'relative', maxWidth: 360 }}>
               <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search a stock item…" style={field} />
               {matches.length > 0 && (
                 <div style={{ position: 'absolute', zIndex: 5, left: 0, right: 0, background: 'var(--bg2)', border: '1px solid var(--bdr)', borderRadius: 8, marginTop: 4, overflow: 'hidden', boxShadow: '0 10px 30px rgba(0,0,0,0.3)' }}>
-                  {matches.map(i => <div key={i.id} onClick={() => pick(i)} style={{ padding: '9px 12px', cursor: 'pointer', fontSize: 13, color: 'var(--t1)' }}>{i.name}</div>)}
+                  {matches.map(i => <div key={i.id} onClick={() => pick(i)} style={{ padding: '9px 12px', cursor: 'pointer', fontSize:16, color: 'var(--t1)' }}>{i.name}</div>)}
                 </div>
               )}
             </div>
@@ -151,21 +155,21 @@ export default function Wastage({ siteId = null } = {}) {
               </select>
             </div>
             <div style={{ flex: 1, minWidth: 140 }}><label style={lbl}>Note</label><input value={row.note} onChange={e => setRow(r => ({ ...r, note: e.target.value }))} style={field} placeholder="optional" /></div>
-            <button onClick={submit} disabled={busy} style={{ padding: '9px 18px', borderRadius: 8, background: 'var(--acc)', color: '#fff', border: 0, fontSize: 14, fontWeight: 700, cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>Log waste</button>
+            <button onClick={submit} disabled={busy} style={{ padding: '9px 18px', borderRadius: 8, background: 'var(--acc)', color: '#fff', border: 0, fontSize:17, fontWeight: 700, cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>Log waste</button>
           </div>
         )}
       </div>
 
       {/* Log */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-        <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--t1)' }}>Last 30 days</div>
-        <div style={{ fontSize: 14, color: 'var(--t1)' }}>Waste at cost: <b style={{ color: 'var(--red, #ef4444)' }}>{total == null ? 'not read' : money(total)}</b>{lostSaleTotal > 0 && <span> · lost sales: <b style={{ color: 'var(--red, #ef4444)' }}>{money(lostSaleTotal)}</b></span>}</div>
+        <div style={{ fontSize:17, fontWeight: 700, color: 'var(--t1)' }}>Last 30 days</div>
+        <div style={{ fontSize:17, color: 'var(--t1)' }}>Waste at cost: <b style={{ color: 'var(--red, #ef4444)' }}>{total == null ? 'not read' : money(total)}</b>{lostSaleTotal > 0 && <span> · lost sales: <b style={{ color: 'var(--red, #ef4444)' }}>{money(lostSaleTotal)}</b></span>}</div>
       </div>
-      <div style={{ fontSize: 11, color: 'var(--t4)', marginBottom: 8 }}>Valued from the stock ledger, the same figure as Daily trading and Stock and GP. A row that took nothing off stock costs nothing.{wl.demoLeft > 0 ? ` ${DEMO_NOTE}.` : ''}</div>
-      {loading && <div style={{ fontSize: 12, color: 'var(--t3)' }}>Loading…</div>}
-      {!loading && shown.length === 0 && <div style={{ fontSize: 12, color: 'var(--t3)' }}>No waste logged yet.</div>}
+      <div style={{ fontSize:15, color: 'var(--t4)', marginBottom: 8 }}>Valued from the stock ledger, the same figure as Daily trading and Stock and GP. A row that took nothing off stock costs nothing.{wl.demoLeft > 0 ? ` ${DEMO_NOTE}.` : ''}</div>
+      {loading && <div style={{ fontSize:15, color: 'var(--t3)' }}>Loading…</div>}
+      {!loading && shown.length === 0 && <div style={{ fontSize:15, color: 'var(--t3)' }}>No waste logged yet.</div>}
       {shown.length > 0 && (
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize:16 }}>
           <thead><tr style={{ color: 'var(--t3)', textAlign: 'left' }}>{['Date', 'Item', 'Qty', 'Reason', 'Cost', 'Lost sale', 'Note'].map(h => <th key={h} style={{ padding: '6px 8px', borderBottom: '1px solid var(--bdr)', fontWeight: 600 }}>{h}</th>)}</tr></thead>
           <tbody>{shown.map(w => (
             <tr key={w.id} style={{ color: 'var(--t1)' }}>

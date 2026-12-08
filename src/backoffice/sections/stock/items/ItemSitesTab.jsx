@@ -32,7 +32,7 @@ import {
   siteRowModel, parPatchFor, pricePatchFor, packPriceWords, untickState, queuedNote,
   lastPaidWords, siteDraftOf, toPackQty, KIND_CHOICES,
 } from '../../../../lib/stock/itemPageRules';
-import { Btn, Pill, Modal, Sheet, Popover, SiteChecklist, Field, Notice, CellInput, SavedTick, ui } from '../stockUi';
+import { Btn, Pill, Modal, Sheet, Popover, SiteChecklist, Field, Notice, CellInput, SavedTick, uiSv as ui } from '../stockUi';
 import LockLine from '../LockLine';
 import UntickChoiceModal from './UntickChoiceModal';
 import StockTab from './StockTab';
@@ -57,9 +57,9 @@ const LABELS = Object.freeze({
 const KIND_HINT = 'Purchased from a supplier, or made here from other items. Sold directly: also sold as it is.';
 
 const grey = { color: 'var(--t4)' };
-const small = { fontSize: 11.5, color: 'var(--t4)', marginTop: 3, fontVariantNumeric: 'tabular-nums' };
-const selectStyle = { ...ui.input, width: '100%', maxWidth: 220, minWidth: 0, padding: '5px 8px', fontSize: 12.5 };
-const unitWord = { fontSize: 11.5, color: 'var(--t4)' };
+const small = { fontSize:15, color: 'var(--t4)', marginTop: 3, fontVariantNumeric: 'tabular-nums' };
+const selectStyle = { ...ui.input, width: '100%', maxWidth: 220, minWidth: 0, padding: '5px 8px', fontSize:16 };
+const unitWord = { fontSize:15, color: 'var(--t4)' };
 const listBox = { border: '1px solid var(--bdr)', borderRadius: 12, background: 'var(--bg1)', overflow: 'hidden' };
 const blockStyle = { padding: '12px 14px', borderBottom: '1px solid var(--bdr)', minWidth: 0 };
 // six facts a row on a desk screen (two rows a site), fewer on a narrow one, never wider than the page
@@ -67,8 +67,8 @@ const factGrid = {
   display: 'grid', gap: '12px 16px', marginTop: 10,
   gridTemplateColumns: 'repeat(auto-fill, minmax(max(140px, calc((100% - 80px) / 6)), 1fr))',
 };
-const factLabel = { fontSize: 10.5, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 5 };
-const factBody = { fontSize: 13, color: 'var(--t1)', minWidth: 0, fontVariantNumeric: 'tabular-nums' };
+const factLabel = { fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 5 };
+const factBody = { fontSize:16, color: 'var(--t1)', minWidth: 0, fontVariantNumeric: 'tabular-nums' };
 const line = { ...ui.row, gap: 6, flexWrap: 'wrap', minWidth: 0 };
 
 /** One labelled fact of a site. The help is the hover words of the label, marked by a dotted line. */
@@ -312,7 +312,7 @@ export default function ItemSitesTab({ detail, reload, focusSiteId = null, orgCt
                 <div style={{ ...line, gap: 10 }}>
                   {tick}
                   <span style={{ fontWeight: 700, ...grey }}>{m.name}</span>
-                  <span style={{ fontSize: 12.5, ...grey }}>
+                  <span style={{ fontSize:16, ...grey }}>
                     {busy === `${m.siteId}|on` ? 'Adding…' : "Not stocked here. Tick to add it: the site's row is made at once with on hand 0."}
                   </span>
                 </div>
@@ -325,8 +325,8 @@ export default function ItemSitesTab({ detail, reload, focusSiteId = null, orgCt
             <div key={m.siteId} ref={(el) => { rowRefs.current[m.siteId] = el; }} style={rowStyle}>
               <div style={{ ...line, gap: 10 }}>
                 {tick}
-                <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--t1)' }}>{m.name}</span>
-                {m.why && <span style={{ fontSize: 11.5, color: 'var(--blu, var(--t3))' }}>{m.why}</span>}
+                <span style={{ fontWeight: 700, fontSize:17, color: 'var(--t1)' }}>{m.name}</span>
+                {m.why && <span style={{ fontSize:15, color: 'var(--blu, var(--t3))' }}>{m.why}</span>}
                 {m.runningOut && <Pill tone="neutral">Running out</Pill>}
                 {m.runningOut && canTick && <Btn small kind="link" disabled={!!busy} onClick={() => tickOn(m)}>Order it again</Btn>}
                 {m.paused && <Pill tone="warn" title={pauseWords({ siteName: m.name, until: m.pausedUntil })}>Paused</Pill>}
@@ -407,7 +407,7 @@ export default function ItemSitesTab({ detail, reload, focusSiteId = null, orgCt
                     {KIND_CHOICES.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
                   </select>
                   {savedKey === `${m.siteId}|kind` && <SavedTick />}
-                  <label style={{ ...ui.row, gap: 5, marginTop: 5, fontSize: 12, color: 'var(--t3)', opacity: companyEditor ? 1 : 0.55 }}>
+                  <label style={{ ...ui.row, gap: 5, marginTop: 5, fontSize:15, color: 'var(--t3)', opacity: companyEditor ? 1 : 0.55 }}>
                     <input type="checkbox" checked={m.sellable} disabled={!companyEditor || !!item.archived_at || !!busy} aria-label={`Sold directly at ${m.name}`}
                       onChange={(e) => commitSellable(m, e.target.checked)} />
                     Sold directly
@@ -454,7 +454,7 @@ function PauseDates({ model, onSave }) {
   const save = async (paused) => { setBusy(true); await onSave(paused ? { paused: true, from: from || null, until: until || null } : { paused: false }); setBusy(false); };
   return (
     <div>
-      <div style={{ fontSize: 13.5, fontWeight: 800, marginBottom: 8 }}>Pause at {model.name}</div>
+      <div style={{ fontSize:17, fontWeight: 800, marginBottom: 8 }}>Pause at {model.name}</div>
       <Field label="From"><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} style={ui.input} /></Field>
       <Field label="Until" hint="Empty = until you unpause."><input type="date" value={until} onChange={(e) => setUntil(e.target.value)} style={ui.input} /></Field>
       {bad && <div style={{ ...ui.err, marginBottom: 8 }}>Until must be on or after From.</div>}

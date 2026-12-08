@@ -25,7 +25,7 @@ import { ymdInZone } from '../../../../lib/venueDate';
 import { sitesText } from '../../../../lib/stock/siteScope';
 import { pauseWords } from '../../../../lib/stock/pauseRules';
 import { itemTabs, startTabOf, canEditItem, homeSiteOf, supplierHeadWords } from '../../../../lib/stock/itemPageRules';
-import { Btn, Pill, PageHead, TabBar, CatchingUp, ErrorLine, useConfirm, ui } from '../stockUi';
+import { Btn, Pill, PageHead, TabBar, CatchingUp, ErrorLine, useConfirm, uiSv as ui } from '../stockUi';
 import LockLine from '../LockLine';
 import ItemDetailsTab from './ItemDetailsTab';
 import ItemPacksTab from './ItemPacksTab';
@@ -83,7 +83,7 @@ export default function ItemPage({ itemId, startTab = 'sites', focusSiteId = nul
       <div style={page}>
         <Btn small onClick={onBack}>‹ Stock items</Btn>
         <div style={{ marginTop: 14 }}>
-          {state.loading ? <div style={{ padding: 16, color: 'var(--t3)', fontSize: 13 }}>Loading…</div> : <ErrorLine error={state.error} />}
+          {state.loading ? <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>Loading…</div> : <ErrorLine error={state.error} />}
         </div>
       </div>
     );

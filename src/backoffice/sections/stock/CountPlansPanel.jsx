@@ -12,10 +12,10 @@ import {
   PLAN_COUNT_TYPES, PLAN_EVERY, IF_NOT_COUNTED, blankPlan, planProblem, planToSave, planSummary, hmOf,
 } from '../../../lib/stock/countPlanRules';
 import { useStockScope } from '../../StockScope';
-import { Btn, Field, Segmented, Sheet, SiteChecklist, ui, ErrorLine, EmptyLine, useConfirm } from './stockUi';
+import { Btn, Field, Segmented, Sheet, SiteChecklist, uiSv as ui, ErrorLine, EmptyLine, useConfirm } from './stockUi';
 
 const DAY_CHIPS = [[1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat'], [0, 'Sun']];
-const chip = (on) => ({ fontSize: 12, padding: '5px 10px', borderRadius: 7, cursor: 'pointer', fontFamily: 'inherit', background: on ? 'var(--acc-d, var(--bg3))' : 'var(--bg2)', color: 'var(--t1)', border: `1px solid ${on ? 'var(--acc)' : 'var(--bdr)'}` });
+const chip = (on) => ({ fontSize:15, padding: '5px 10px', borderRadius: 7, cursor: 'pointer', fontFamily: 'inherit', background: on ? 'var(--acc-d, var(--bg3))' : 'var(--bg2)', color: 'var(--t1)', border: `1px solid ${on ? 'var(--acc)' : 'var(--bdr)'}` });
 
 export default function CountPlansPanel({ orgCtx = null }) {
   const sc = useStockScope();
@@ -63,7 +63,7 @@ export default function CountPlansPanel({ orgCtx = null }) {
         <Btn kind="primary" onClick={() => setDraft(blankPlan())}>New plan</Btn>
       </div>
       <ErrorLine error={error} />
-      {plans === null && <div style={{ fontSize: 13, color: 'var(--t3)' }}>Loading…</div>}
+      {plans === null && <div style={{ fontSize:16, color: 'var(--t3)' }}>Loading…</div>}
       {plans && plans.length === 0 && !error && <EmptyLine>No count plans yet.</EmptyLine>}
       {(plans || []).map((p) => (
         <div key={p.id} onClick={() => setDraft({ ...blankPlan(), ...p, due_by: hmOf(p.due_by) || '10:00', dows: p.dows || [], group_ids: p.group_ids || [] })}
@@ -115,7 +115,7 @@ export default function CountPlansPanel({ orgCtx = null }) {
           <Field label="If an item is not counted">
             <Segmented value={draft.if_not_counted} onChange={(v) => set({ if_not_counted: v })} options={IF_NOT_COUNTED.map((x) => ({ value: x.id, label: x.label }))} />
           </Field>
-          <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}>
+          <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize:16 }}>
             <input type="checkbox" checked={draft.active !== false} onChange={(e) => set({ active: e.target.checked })} /> Plan is on
           </label>
         </Sheet>

@@ -23,7 +23,7 @@ import {
   ALLERGEN_CHIPS, DIETS, NUTRITION_FIELDS, factsOf, factsDraft, factsPatch, checkedWords, savedFactsWords,
   US_ALLERGEN_CHIPS, US_NUTRITION_FIELDS,
 } from '../../../../lib/stock/factsRules';
-import { Btn, Pill, Field, Notice, ui } from '../stockUi';
+import { Btn, Pill, Field, Notice, uiSv as ui } from '../stockUi';
 import { activeCountry } from '../../../../lib/regionPack';
 
 // 5.12.57: a US venue reads the allergen and nutrition words in US English (same ids and keys).
@@ -31,7 +31,7 @@ const chipsNow = () => (activeCountry() === 'US' ? US_ALLERGEN_CHIPS : ALLERGEN_
 const nutritionNow = () => (activeCountry() === 'US' ? US_NUTRITION_FIELDS : NUTRITION_FIELDS);
 
 const chipStyle = (on, locked) => ({
-  fontSize: 12, padding: '5px 10px', borderRadius: 6, cursor: locked ? 'not-allowed' : 'pointer', fontFamily: 'inherit',
+  fontSize:15, padding: '5px 10px', borderRadius: 6, cursor: locked ? 'not-allowed' : 'pointer', fontFamily: 'inherit',
   background: on ? 'var(--bg3)' : 'var(--bg2)', color: on ? 'var(--t1)' : 'var(--t3)', border: `1px solid ${on ? 'var(--acc)' : 'var(--bdr)'}`,
   opacity: locked ? 0.55 : 1,
 });
@@ -89,11 +89,11 @@ export default function WhatIsInIt({ detail, supplierItem, editable = false, rel
   return (
     <div style={{ padding: '12px 14px 14px', background: 'var(--bg2)', borderTop: '1px solid var(--bdr)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
-        <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--t1)' }}>What is in it</div>
+        <div style={{ fontSize:17, fontWeight: 700, color: 'var(--t1)' }}>What is in it</div>
         <div style={ui.sub}>{si.supplier_name ? `${si.supplier_name}'s ${item.name || 'item'}` : item.name}</div>
         <span style={{ flex: 1 }} />
         {facts.checked_at
-          ? <span style={{ fontSize: 12.5, color: 'var(--t2)' }}>{checkedWords(facts.checked_by_name, facts.checked_at, tz)}</span>
+          ? <span style={{ fontSize:16, color: 'var(--t2)' }}>{checkedWords(facts.checked_by_name, facts.checked_at, tz)}</span>
           : <Pill tone="neutral">Not checked yet</Pill>}
       </div>
 
@@ -117,7 +117,7 @@ export default function WhatIsInIt({ detail, supplierItem, editable = false, rel
           <Field label="Nutrition per 100 g" hint="Or per 100 ml for a drink. Leave a box empty when the pack does not say.">
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '8px 10px' }}>
               {nutritionNow().map((f) => (
-                <label key={f.key} style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 11.5, color: 'var(--t3)' }}>
+                <label key={f.key} style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize:15, color: 'var(--t3)' }}>
                   <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.label}{f.key === 'kcal' ? '' : ' (g)'}</span>
                   <input type="number" min="0" step="any" inputMode="decimal" value={draft.nutrition[f.key]} disabled={locked}
                     onChange={(e) => updNutrition(f.key, e.target.value)} aria-label={`${f.label} per 100 g`} style={{ ...field, padding: '6px 8px' }} />

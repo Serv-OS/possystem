@@ -53,9 +53,9 @@ const r3 = (v) => Math.round((Number(v) || 0) * 1000) / 1000;
 const NAME_KEY = 'rpos-stock-counter-name';
 const readName = (fallback) => { try { return localStorage.getItem(NAME_KEY) || fallback || ''; } catch { return fallback || ''; } };
 const keepName = (name) => { try { if (name) localStorage.setItem(NAME_KEY, name); } catch { /* a convenience only */ } };
-const fieldStyle = { background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize: 13, outline: 'none', boxSizing: 'border-box' };
-const chip = (on) => ({ fontSize: 11, padding: '4px 9px', borderRadius: 5, cursor: 'pointer', fontFamily: 'inherit', background: on ? 'var(--bg3)' : 'transparent', color: on ? 'var(--t1)' : 'var(--t3)', border: '1px solid ' + (on ? 'var(--bg3)' : 'var(--bdr2, var(--bdr))') });
-const ghost = { padding: '6px 12px', borderRadius: 8, cursor: 'pointer', fontFamily: 'inherit', background: 'var(--bg2)', border: '1px solid var(--bdr)', color: 'var(--t1)', fontSize: 12 };
+const fieldStyle = { background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize:16, outline: 'none', boxSizing: 'border-box' };
+const chip = (on) => ({ fontSize:15, padding: '4px 9px', borderRadius: 5, cursor: 'pointer', fontFamily: 'inherit', background: on ? 'var(--bg3)' : 'transparent', color: on ? 'var(--t1)' : 'var(--t3)', border: '1px solid ' + (on ? 'var(--bg3)' : 'var(--bdr2, var(--bdr))') });
+const ghost = { padding: '6px 12px', borderRadius: 8, cursor: 'pointer', fontFamily: 'inherit', background: 'var(--bg2)', border: '1px solid var(--bdr)', color: 'var(--t1)', fontSize:15 };
 
 // v5.11.89 (multi site stock Drop 1): siteId is the picker's site (always the signed in venue for a
 // one site company); "Start a count" on Stock items opens the new count panel once (takeOpenNew).
@@ -450,19 +450,19 @@ export default function StockCounts({ orgCtx = null, siteId = null }) {
     const hasAreas = areasOn && active.lines.some(l => l.areaId);
     return (
       <div style={{ height: '100%', overflowY: 'auto', background: 'var(--bg0)', padding: '18px 20px', maxWidth: 760, margin: '0 auto' }}>
-        <button onClick={() => { setActive(null); setReview(null); reload(); }} style={{ background: 'transparent', border: 0, color: 'var(--t3)', cursor: 'pointer', fontSize: 13, marginBottom: 10 }}>← All counts</button>
+        <button onClick={() => { setActive(null); setReview(null); reload(); }} style={{ background: 'transparent', border: 0, color: 'var(--t3)', cursor: 'pointer', fontSize:16, marginBottom: 10 }}>← All counts</button>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 4, gap: 10 }}>
           <h1 style={{ fontSize: 20, fontWeight: 700, margin: 0, color: 'var(--t1)' }}>{active.name}</h1>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             {areasOn && !approved && <button onClick={() => refreshActive()} title="Re read the sheet: other counters' figures and completed areas" style={ghost}>Refresh</button>}
             {approved && canOpenReports && locId && (
               <button type="button" onClick={() => openReport({ report: 'stock_gap', sites: { kind: 'sites', ids: [locId] }, period: 'between-counts' })}
-                style={{ background: 'transparent', border: 'none', padding: 0, color: 'var(--acc)', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>See the gap report</button>
+                style={{ background: 'transparent', border: 'none', padding: 0, color: 'var(--acc)', fontSize:15, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>See the gap report</button>
             )}
-            <span style={{ fontSize: 11, fontWeight: 700, color: approved ? 'var(--grn, #16a34a)' : 'var(--t3)' }}>{active.status}</span>
+            <span style={{ fontSize:15, fontWeight: 700, color: approved ? 'var(--grn, #16a34a)' : 'var(--t3)' }}>{active.status}</span>
           </div>
         </div>
-        <div style={{ fontSize: 12, color: 'var(--t3)', marginBottom: 10 }}>
+        <div style={{ fontSize:15, color: 'var(--t3)', marginBottom: 10 }}>
           {countedNum}/{active.lines.length} counted{approved ? ` · variance ${signedMoney(active.varianceValue || 0)}` : ''}
           {status.text && <span style={{ color: status.ready ? 'var(--grn, #16a34a)' : 'var(--t3)' }}> · {status.text}</span>}
           {active.startedByName && <span> · started by {active.startedByName}</span>}
@@ -483,20 +483,20 @@ export default function StockCounts({ orgCtx = null, siteId = null }) {
                 </>
               )}
               {categories.length > 1 && (
-                <select value={sheetFilter.category} onChange={e => setSheetFilter(f => ({ ...f, category: e.target.value }))} style={{ ...fieldStyle, padding: '4px 8px', fontSize: 11 }}>
+                <select value={sheetFilter.category} onChange={e => setSheetFilter(f => ({ ...f, category: e.target.value }))} style={{ ...fieldStyle, padding: '4px 8px', fontSize:15 }}>
                   <option value="">Any category</option>
                   {categories.map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
               )}
               <button onClick={() => setSheetFilter(f => ({ ...f, uncountedOnly: !f.uncountedOnly }))} style={chip(sheetFilter.uncountedOnly)}>Uncounted only</button>
               <button onClick={() => setSheetFilter(f => ({ ...f, varianceOnly: !f.varianceOnly }))} style={chip(sheetFilter.varianceOnly)}>Variance only</button>
-              {filtersOn && <span style={{ fontSize: 11, color: 'var(--t3)' }}>{shownLines.length} of {active.lines.length} lines</span>}
+              {filtersOn && <span style={{ fontSize:15, color: 'var(--t3)' }}>{shownLines.length} of {active.lines.length} lines</span>}
             </div>
           </div>
         )}
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 80 }}>
-          {groups.length === 0 && <div style={{ fontSize: 13, color: 'var(--t3)' }}>No lines match.</div>}
+          {groups.length === 0 && <div style={{ fontSize:16, color: 'var(--t3)' }}>No lines match.</div>}
           {groups.map(group => {
             const showHeader = hasAreas || group.areaId;
             const sub = areaSubtotal(group.lines, countedOf);
@@ -507,10 +507,10 @@ export default function StockCounts({ orgCtx = null, siteId = null }) {
               <div key={group.key}>
                 {showHeader && (
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 10, background: 'var(--bg2)', border: '1px solid ' + (row?.status === 'complete' ? 'var(--grn, #16a34a)' : 'var(--bdr)'), marginBottom: 8, flexWrap: 'wrap' }}>
-                    <button onClick={() => setCollapsed(c => ({ ...c, [group.key]: !isCollapsed }))} style={{ background: 'transparent', border: 0, color: 'var(--t3)', cursor: 'pointer', fontSize: 12, padding: 0 }} title={isCollapsed ? 'Show the lines' : 'Hide the lines'}>{isCollapsed ? '▸' : '▾'}</button>
+                    <button onClick={() => setCollapsed(c => ({ ...c, [group.key]: !isCollapsed }))} style={{ background: 'transparent', border: 0, color: 'var(--t3)', cursor: 'pointer', fontSize:15, padding: 0 }} title={isCollapsed ? 'Show the lines' : 'Hide the lines'}>{isCollapsed ? '▸' : '▾'}</button>
                     <div style={{ flex: 1, minWidth: 140 }}>
-                      <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--t1)' }}>{group.name}</div>
-                      <div style={{ fontSize: 11, color: 'var(--t3)' }}>
+                      <div style={{ fontSize:17, fontWeight: 700, color: 'var(--t1)' }}>{group.name}</div>
+                      <div style={{ fontSize:15, color: 'var(--t3)' }}>
                         {sub.counted}/{sub.total} counted{sub.counted ? ` · ${signedMoney(sub.varianceValue)} variance` : ''}
                         {row?.status === 'complete' && <span style={{ color: 'var(--grn, #16a34a)' }}> · Complete{row.completedByName ? ` · ${row.completedByName}` : ''}{row.completedAt ? ` · ${fmtVenueDateTime(row.completedAt, venueTz)}` : ''}</span>}
                       </div>
@@ -535,14 +535,14 @@ export default function StockCounts({ orgCtx = null, siteId = null }) {
                       return (
                         <div key={line.id} style={{ background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 10, padding: '10px 14px' }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
-                            <div style={{ fontSize: 14, color: 'var(--t1)' }}>{itemName(line.inventoryItemId)}</div>
+                            <div style={{ fontSize:17, color: 'var(--t1)' }}>{itemName(line.inventoryItemId)}</div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                              <div style={{ fontSize: 11, color: line.expectedQty < 0 ? 'var(--red, #ef4444)' : 'var(--t3)' }} title={line.expectedQty < 0 ? 'The system has this below zero: more was sold or used than was ever received' : undefined}>system: {r3(expDisp == null ? line.expectedQty : expDisp)} {dLabel}</div>
+                              <div style={{ fontSize:15, color: line.expectedQty < 0 ? 'var(--red, #ef4444)' : 'var(--t3)' }} title={line.expectedQty < 0 ? 'The system has this below zero: more was sold or used than was ever received' : undefined}>system: {r3(expDisp == null ? line.expectedQty : expDisp)} {dLabel}</div>
                               {/* drop a single item off the sheet without binning the whole count */}
                               {!approved && (
                                 <button onClick={() => removeLine(line)} title={`Remove ${itemName(line.inventoryItemId)} from this count`}
                                   style={{ width: 24, height: 24, flexShrink: 0, borderRadius: 7, cursor: 'pointer', fontFamily: 'inherit',
-                                    border: '1px solid var(--bdr)', background: 'var(--bg1)', color: 'var(--t3)', fontSize: 12, lineHeight: 1 }}>×</button>
+                                    border: '1px solid var(--bdr)', background: 'var(--bg1)', color: 'var(--t3)', fontSize:15, lineHeight: 1 }}>×</button>
                               )}
                             </div>
                           </div>
@@ -556,13 +556,13 @@ export default function StockCounts({ orgCtx = null, siteId = null }) {
                             const cDisp = fromBase(base, dToken, u);
                             const vDisp = (cDisp != null && expDisp != null) ? cDisp - expDisp : null;
                             return (
-                              <div style={{ fontSize: 11, marginTop: 6, color: variance < 0 ? 'var(--red, #ef4444)' : variance > 0 ? 'var(--grn, #16a34a)' : 'var(--t3)' }}>
+                              <div style={{ fontSize:15, marginTop: 6, color: variance < 0 ? 'var(--red, #ef4444)' : variance > 0 ? 'var(--grn, #16a34a)' : 'var(--t3)' }}>
                                 counted = {r3(cDisp == null ? base : cDisp)} {dLabel}{vDisp != null && vDisp !== 0 ? ` · ${vDisp > 0 ? '+' : ''}${r3(vDisp)} vs system` : ' · matches'}
                               </div>
                             );
                           })()}
                           {pieces && (
-                            <div style={{ fontSize: 11, marginTop: 4, color: roll.movedBetweenAreas ? 'var(--grn, #16a34a)' : 'var(--t4)' }}>
+                            <div style={{ fontSize:15, marginTop: 4, color: roll.movedBetweenAreas ? 'var(--grn, #16a34a)' : 'var(--t4)' }}>
                               {pieces.map(p => `${p.counted == null ? '?' : fmtQty(p.counted, line.inventoryItemId)} in ${areaNameOf(p.areaId)}`).join(', ')}
                               {roll.allCounted ? `: ${fmtQty(roll.counted, line.inventoryItemId)} total` : ''}
                               {roll.movedBetweenAreas ? ' · moved between areas, total matches' : ''}
@@ -588,26 +588,26 @@ export default function StockCounts({ orgCtx = null, siteId = null }) {
           <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', display: 'grid', placeItems: 'center', zIndex: 50, padding: 16 }} onClick={() => !busy && setReview(null)}>
             <div onClick={e => e.stopPropagation()} style={{ background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 14, padding: 18, maxWidth: 560, width: '100%', maxHeight: '90vh', overflowY: 'auto' }}>
               <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--t1)', marginBottom: 6 }}>Approve this count?</div>
-              <div style={{ fontSize: 13, color: 'var(--t2)', marginBottom: 10 }}>
+              <div style={{ fontSize:16, color: 'var(--t2)', marginBottom: 10 }}>
                 {review.countedNow} counted line{review.countedNow === 1 ? '' : 's'} will adjust stock to your figures and post the differences to the ledger.
                 {review.uncounted ? ` ${review.uncounted} uncounted line${review.uncounted === 1 ? '' : 's'} will be left as the system has them.` : ''}
               </div>
               {!review.gate.ok && (
                 <div style={{ padding: '10px 12px', borderRadius: 10, background: 'var(--bg2)', border: '1px solid var(--amber, #F5A623)', marginBottom: 10 }}>
-                  <div style={{ fontSize: 13, color: 'var(--t1)' }}>{review.gate.confirmText}</div>
-                  <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 12, color: 'var(--t2)', marginTop: 6, cursor: 'pointer' }}>
+                  <div style={{ fontSize:16, color: 'var(--t1)' }}>{review.gate.confirmText}</div>
+                  <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize:15, color: 'var(--t2)', marginTop: 6, cursor: 'pointer' }}>
                     <input type="checkbox" checked={review.confirmIncomplete} onChange={e => setReview(r => ({ ...r, confirmIncomplete: e.target.checked }))} /> Approve anyway (the count will say so)
                   </label>
                 </div>
               )}
               {review.warnings.length > 0 && (
                 <div style={{ padding: '10px 12px', borderRadius: 10, background: 'var(--bg2)', border: '1px solid var(--bdr)', marginBottom: 10 }}>
-                  <div style={{ fontSize: 12, color: 'var(--t3)', marginBottom: 6 }}>These items still hold stock in an area this count did not cover. Approving as counted ADDS to the item total; tick "it was moved" to record a transfer instead.</div>
+                  <div style={{ fontSize:15, color: 'var(--t3)', marginBottom: 6 }}>These items still hold stock in an area this count did not cover. Approving as counted ADDS to the item total; tick "it was moved" to record a transfer instead.</div>
                   {review.warnings.map(w => (
-                    <div key={w.lineId} style={{ fontSize: 12.5, color: 'var(--t1)', padding: '6px 0', borderTop: '1px solid var(--bg3)' }}>
+                    <div key={w.lineId} style={{ fontSize:16, color: 'var(--t1)', padding: '6px 0', borderTop: '1px solid var(--bg3)' }}>
                       <b>{itemName(w.itemId)}</b>: {areaNameOf(w.areaId)} {fmtQty(w.counted, w.itemId)}, {w.others.map(o => `${o.name} still ${fmtQty(o.qty, w.itemId)}`).join(', ')}, total {fmtQty(w.totalAfter, w.itemId)}
                       {w.moveFrom && (
-                        <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 12, color: 'var(--t2)', marginTop: 4, cursor: 'pointer' }}>
+                        <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize:15, color: 'var(--t2)', marginTop: 4, cursor: 'pointer' }}>
                           <input type="checkbox" checked={!!review.moves[w.lineId]} onChange={e => setReview(r => ({ ...r, moves: { ...r.moves, [w.lineId]: e.target.checked } }))} />
                           It was moved from {w.moveFrom.name} ({fmtQty(w.moveFrom.qty, w.itemId)}): record the transfer, total stays {fmtQty(w.totalAfter - w.moveFrom.qty, w.itemId)}
                         </label>
@@ -618,11 +618,11 @@ export default function StockCounts({ orgCtx = null, siteId = null }) {
               )}
               {review.needsCost && review.needsCost.length > 0 && (
                 <div style={{ padding: '10px 12px', borderRadius: 10, background: 'var(--bg2)', border: '1px solid var(--amber, #F5A623)', marginBottom: 10 }}>
-                  <div style={{ fontSize: 12.5, color: 'var(--t1)', marginBottom: 6 }}>Counted here for the first time with no cost yet. Opening stock is never valued at 0: enter a cost per {'base unit'} for each (from an invoice or the supplier price list).</div>
+                  <div style={{ fontSize:16, color: 'var(--t1)', marginBottom: 6 }}>Counted here for the first time with no cost yet. Opening stock is never valued at 0: enter a cost per {'base unit'} for each (from an invoice or the supplier price list).</div>
                   {review.needsCost.map(n => {
                     const iid = n.item_id || n.itemId;
                     return (
-                      <label key={iid} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, fontSize: 12.5, color: 'var(--t1)', padding: '4px 0', borderTop: '1px solid var(--bg3)' }}>
+                      <label key={iid} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, fontSize:16, color: 'var(--t1)', padding: '4px 0', borderTop: '1px solid var(--bg3)' }}>
                         <span>{n.name || itemName(iid)} <span style={{ color: 'var(--t3)' }}>per {itemsById[iid]?.baseUnit || 'unit'}</span></span>
                         <input inputMode="decimal" value={review.typedCosts?.[iid] ?? ''} placeholder="0.00"
                           onChange={e => { const v = e.target.value; setReview(r => ({ ...r, typedCosts: { ...(r.typedCosts || {}), [iid]: v } })); }}
@@ -633,7 +633,7 @@ export default function StockCounts({ orgCtx = null, siteId = null }) {
                 </div>
               )}
               {/* v5.11.84 (multi site stock Drop 0, plan 4.17): a manager PIN approves a count. */}
-              <label style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 10, fontSize: 12.5, color: 'var(--t1)', marginBottom: 10 }}>
+              <label style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 10, fontSize:16, color: 'var(--t1)', marginBottom: 10 }}>
                 Manager PIN
                 <input type="password" inputMode="numeric" autoComplete="off" value={review.pin || ''} placeholder="PIN"
                   onChange={e => { const v = e.target.value.replace(/\D/g, '').slice(0, 8); setReview(r => ({ ...r, pin: v })); }}
@@ -652,8 +652,8 @@ export default function StockCounts({ orgCtx = null, siteId = null }) {
 
         {!approved && (
           <div style={{ position: 'sticky', bottom: 0, background: 'var(--bg0)', padding: '12px 0', borderTop: '1px solid var(--bdr)', display: 'flex', gap: 10 }}>
-            <button onClick={saveProgress} style={{ flex: 1, padding: '12px', borderRadius: 10, background: 'var(--bg2)', border: '1px solid var(--bdr)', color: 'var(--t1)', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>Save progress</button>
-            <button onClick={approve} disabled={busy} style={{ flex: 2, padding: '12px', borderRadius: 10, background: 'var(--grn, #16a34a)', color: '#fff', border: 0, fontSize: 14, fontWeight: 700, cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>{posting ? postingText(posting.done, posting.total) : busy ? 'Approving...' : 'Approve & reconcile stock'}</button>
+            <button onClick={saveProgress} style={{ flex: 1, padding: '12px', borderRadius: 10, background: 'var(--bg2)', border: '1px solid var(--bdr)', color: 'var(--t1)', fontSize:17, fontWeight: 600, cursor: 'pointer' }}>Save progress</button>
+            <button onClick={approve} disabled={busy} style={{ flex: 2, padding: '12px', borderRadius: 10, background: 'var(--grn, #16a34a)', color: '#fff', border: 0, fontSize:17, fontWeight: 700, cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>{posting ? postingText(posting.done, posting.total) : busy ? 'Approving...' : 'Approve & reconcile stock'}</button>
           </div>
         )}
       </div>
@@ -665,29 +665,32 @@ export default function StockCounts({ orgCtx = null, siteId = null }) {
   if (editor && tab !== 'counts') return <div style={{ height: '100%', overflowY: 'auto', background: 'var(--bg0)', padding: '22px 26px', maxWidth: 900 }}><h1 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 12px', color: 'var(--t1)' }}>Stock counts</h1>{companyTabs}{tab === 'plans' ? <CountPlansPanel orgCtx={orgCtx} /> : <CountTemplatesPanel orgCtx={orgCtx} />}{lockModal}</div>; // d3 multi
   // ── Count list ──
   return (
-    <div style={{ height: '100%', overflowY: 'auto', background: 'var(--bg0)', padding: '22px 26px', maxWidth: 760 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-        <h1 style={{ fontSize: 22, fontWeight: 700, margin: 0, color: 'var(--t1)' }}>Stock counts</h1>
-        <button onClick={() => (areasOn ? setStarting(s => !s) : startLegacy())} disabled={busy || items.length === 0} style={{ padding: '10px 18px', borderRadius: 9, background: 'var(--acc)', color: '#fff', border: 0, fontSize: 14, fontWeight: 700, cursor: 'pointer', opacity: (busy || !items.length) ? 0.6 : 1 }}>{starting ? 'Close' : '+ New count'}</button>
+    <div style={{ height: '100%', overflowY: 'auto', background: 'var(--bg0)', padding: '28px 32px 48px', boxSizing: 'border-box' }}>
+      <div className="sv-hello">
+        <div style={{ minWidth: 0 }}>
+          <div className="sv-where">Inventory</div>
+          <h1 className="sv-h1">Stock counts</h1>
+          <p className="sv-sub">Count what you physically have. Approve puts the system right to your count and records the difference (it feeds The Gap report).{areasOn && areas.length > 0 ? ' Count area by area, by supplier, or spot check a few items. Each area is marked complete by whoever counted it, then the whole count is approved.' : ''}</p>
+        </div>
+        <button onClick={() => (areasOn ? setStarting(s => !s) : startLegacy())} disabled={busy || items.length === 0} style={{ minHeight: 48, padding: '0 22px', borderRadius: 12, background: 'var(--acc)', color: '#0b0c10', border: 0, fontSize:17, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', opacity: (busy || !items.length) ? 0.6 : 1 }}>{starting ? 'Close' : '+ New count'}</button>
       </div>
-      <div style={{ fontSize: 13, color: 'var(--t3)', marginBottom: 18 }}>Count what you physically have; Approve reconciles the system to your count and records the variance (feeds “The Gap” report).{areasOn && areas.length > 0 ? ' Count area by area, by supplier, or spot check a few items; each area is marked complete by whoever counted it, then the whole count is approved.' : ''}</div>
       {companyTabs}{/* d3 multi */}
       {sc.multi && <CountDueStrip siteId={locId} />}{/* d3 multi */}
       {lockModal}{/* d3 multi */}
-      {items.length === 0 && <div style={{ fontSize: 13, color: 'var(--t3)' }}>Add some stock items first (Inventory, Stock items).</div>}
+      {items.length === 0 && <div style={{ fontSize:16, color: 'var(--t3)' }}>Add some stock items first (Inventory, Stock items).</div>}
       {starting && areasOn && (
         <NewCountPanel areas={areas} suppliers={suppliers} items={items.filter(i => !i.archivedAt)} holdings={holdings} venueTz={venueTz} busy={busy}
           loginName={loginName} onStart={startWithScope} onCancel={() => setStarting(false)} templates={sc.multi ? templates : null} onTemplate={startFromTemplate} />
       )}
-      {counts.length === 0 && items.length > 0 && <div style={{ fontSize: 13, color: 'var(--t3)' }}>No counts yet. Press “New count” to walk the shelves.</div>}
+      {counts.length === 0 && items.length > 0 && <div style={{ fontSize:16, color: 'var(--t3)' }}>No counts yet. Press “New count” to walk the shelves.</div>}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {counts.map(c => {
           const st = countStatusText(c.areas);
           return (
             <div key={c.id} onClick={() => openCount(c.id)} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 10, padding: '12px 16px', cursor: 'pointer' }}>
               <div>
-                <div style={{ fontSize: 14, color: 'var(--t1)' }}>{c.name}</div>
-                <div style={{ fontSize: 11, color: 'var(--t3)', marginTop: 2 }}>
+                <div style={{ fontSize:17, color: 'var(--t1)' }}>{c.name}</div>
+                <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>
                   {fmtVenueDateTime(c.createdAt, venueTz)}
                   {c.status !== 'APPROVED' && st.text && <span style={{ color: st.ready ? 'var(--grn, #16a34a)' : 'var(--t3)', fontWeight: st.ready ? 700 : 400 }}> · {st.text}</span>}
                   {c.startedByName && <span> · {c.startedByName}</span>}
@@ -695,18 +698,18 @@ export default function StockCounts({ orgCtx = null, siteId = null }) {
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <div style={{ textAlign: 'right' }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: c.status === 'APPROVED' ? 'var(--grn)' : 'var(--t3)' }}>{c.status}</div>
-                  {c.varianceValue != null && <div style={{ fontSize: 12, color: c.varianceValue < 0 ? 'var(--red)' : 'var(--t2)', marginTop: 2 }}>{signedMoney(c.varianceValue)}</div>}
+                  <div style={{ fontSize:15, fontWeight: 700, color: c.status === 'APPROVED' ? 'var(--grn)' : 'var(--t3)' }}>{c.status}</div>
+                  {c.varianceValue != null && <div style={{ fontSize:15, color: c.varianceValue < 0 ? 'var(--red)' : 'var(--t2)', marginTop: 2 }}>{signedMoney(c.varianceValue)}</div>}
                 </div>
                 {/* v5.5.823: an approved count has already adjusted stock and is the
                     evidence behind those movements, so only unapproved sheets can go. */}
                 {c.status !== 'APPROVED' ? (
                   <button onClick={e => removeCount(e, c)} title="Delete this count"
                     style={{ width: 30, height: 30, flexShrink: 0, borderRadius: 8, cursor: 'pointer', fontFamily: 'inherit',
-                      border: '1px solid var(--bdr)', background: 'var(--bg1)', color: 'var(--t3)', fontSize: 14 }}>×</button>
+                      border: '1px solid var(--bdr)', background: 'var(--bg1)', color: 'var(--t3)', fontSize:17 }}>×</button>
                 ) : (
                   <span title="Approved counts have already adjusted your stock and cannot be deleted"
-                    style={{ width: 30, textAlign: 'center', color: 'var(--t4)', fontSize: 12, display: 'inline-flex', justifyContent: 'center' }}><Icon name="lock" size={13} /></span>
+                    style={{ width: 30, textAlign: 'center', color: 'var(--t4)', fontSize:15, display: 'inline-flex', justifyContent: 'center' }}><Icon name="lock" size={13} /></span>
                 )}
               </div>
             </div>
@@ -745,23 +748,23 @@ function NewCountPanel({ areas, suppliers, items, holdings, venueTz, busy, login
           const off = t.id === 'AREA' && noAreas;
           return (
             <button key={t.id} onClick={() => !off && setType(t.id)} disabled={off} style={cardStyle(type === t.id, off)} title={off ? 'Set up stock areas first (Inventory, Stock areas)' : t.desc}>
-              <div style={{ fontSize: 13, fontWeight: 700, color: type === t.id ? 'var(--acc)' : 'var(--t1)' }}>{t.label}</div>
-              <div style={{ fontSize: 11, color: 'var(--t3)', marginTop: 2 }}>{off ? 'Set up stock areas first' : t.desc}</div>
+              <div style={{ fontSize:17, fontWeight: 700, color: type === t.id ? 'var(--acc)' : 'var(--t1)' }}>{t.label}</div>
+              <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>{off ? 'Set up stock areas first' : t.desc}</div>
             </button>
           );
         })}
       </div>
-      {templates && templates.length > 0 && <div style={{ marginBottom: 14 }}><div style={{ fontSize: 11, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 6 }}>From a template</div><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>{templates.map(t => <button key={t.id} onClick={() => onTemplate?.(t, by.trim() || loginName || null)} disabled={busy} style={cardStyle(false, busy)}><div style={{ fontSize: 13, fontWeight: 700, color: 'var(--t1)' }}>{t.name}</div><div style={{ fontSize: 11, color: 'var(--t3)', marginTop: 2 }}>In this site's shelf order</div></button>)}</div></div>}{/* d3 multi */}
+      {templates && templates.length > 0 && <div style={{ marginBottom: 14 }}><div style={{ fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 6 }}>From a template</div><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>{templates.map(t => <button key={t.id} onClick={() => onTemplate?.(t, by.trim() || loginName || null)} disabled={busy} style={cardStyle(false, busy)}><div style={{ fontSize:17, fontWeight: 700, color: 'var(--t1)' }}>{t.name}</div><div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>In this site's shelf order</div></button>)}</div></div>}{/* d3 multi */}
       {type === 'AREA' && (
         <div style={{ marginBottom: 14 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 6 }}>Which areas</div>
+          <div style={{ fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 6 }}>Which areas</div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             {areas.map(a => {
               const on = areaIds.includes(a.id);
               return (
-                <label key={a.id} style={{ display: 'flex', gap: 6, alignItems: 'center', padding: '6px 10px', borderRadius: 8, border: '1px solid ' + (on ? 'var(--acc)' : 'var(--bdr)'), background: on ? 'var(--acc-d, rgba(249,115,22,0.10))' : 'var(--bg2)', fontSize: 13, color: 'var(--t1)', cursor: 'pointer' }}>
+                <label key={a.id} style={{ display: 'flex', gap: 6, alignItems: 'center', padding: '6px 10px', borderRadius: 8, border: '1px solid ' + (on ? 'var(--acc)' : 'var(--bdr)'), background: on ? 'var(--acc-d, rgba(249,115,22,0.10))' : 'var(--bg2)', fontSize:16, color: 'var(--t1)', cursor: 'pointer' }}>
                   <input type="checkbox" checked={on} onChange={e => setAreaIds(ids => e.target.checked ? [...ids, a.id] : ids.filter(x => x !== a.id))} />
-                  {a.name} <span style={{ fontSize: 11, color: 'var(--t3)' }}>({itemsInArea(a.id)})</span>
+                  {a.name} <span style={{ fontSize:15, color: 'var(--t3)' }}>({itemsInArea(a.id)})</span>
                 </label>
               );
             })}
@@ -770,7 +773,7 @@ function NewCountPanel({ areas, suppliers, items, holdings, venueTz, busy, login
       )}
       {type === 'SUPPLIER' && (
         <div style={{ marginBottom: 14 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 6 }}>Which supplier</div>
+          <div style={{ fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 6 }}>Which supplier</div>
           <select value={supplierId} onChange={e => setSupplierId(e.target.value)} style={{ ...fieldStyle, minWidth: 240 }}>
             <option value="">Pick a supplier</option>
             {suppliers.map(s => <option key={s.id} value={s.id}>{s.name} ({itemsOfSupplier(s.id)} item{itemsOfSupplier(s.id) === 1 ? '' : 's'})</option>)}
@@ -779,21 +782,21 @@ function NewCountPanel({ areas, suppliers, items, holdings, venueTz, busy, login
       )}
       {type === 'SPOT' && (
         <div style={{ marginBottom: 14 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 6 }}>Which items</div>
+          <div style={{ fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 6 }}>Which items</div>
           <StockItemPicker items={tracked} areas={areas} suppliers={suppliers} selected={itemIds} onChange={setItemIds} height={280} />
         </div>
       )}
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
         <div style={{ flex: 2, minWidth: 220 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 6 }}>Name</div>
+          <div style={{ fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 6 }}>Name</div>
           <input value={shownName} onChange={e => { setName(e.target.value); setNameTouched(true); }} style={{ ...fieldStyle, width: '100%' }} />
         </div>
         <div style={{ flex: 1, minWidth: 160 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 6 }}>Started by</div>
+          <div style={{ fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 6 }}>Started by</div>
           <input value={by} onChange={e => setBy(e.target.value)} placeholder="Your name" style={{ ...fieldStyle, width: '100%' }} />
         </div>
         <button onClick={onCancel} style={ghost}>Cancel</button>
-        <button onClick={start} disabled={!canStart} style={{ padding: '9px 18px', borderRadius: 9, background: 'var(--acc)', color: '#fff', border: 0, fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', opacity: canStart ? 1 : 0.6 }}>{busy ? 'Starting...' : 'Start'}</button>
+        <button onClick={start} disabled={!canStart} style={{ padding: '9px 18px', borderRadius: 9, background: 'var(--acc)', color: '#fff', border: 0, fontSize:17, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', opacity: canStart ? 1 : 0.6 }}>{busy ? 'Starting...' : 'Start'}</button>
       </div>
     </div>
   );

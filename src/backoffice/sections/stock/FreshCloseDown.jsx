@@ -11,7 +11,7 @@ import { useStore } from '../../../store';
 import { stockApi } from '../../../lib/stock/stockApi';
 import { logCloseDownWaste } from '../../../lib/stock/waste';
 import ManagerPinPrompt from '../../../components/ManagerPinPrompt';
-import { Sheet, Btn, ui, TableWrap, Th, Td, ErrorLine, EmptyLine } from './stockUi';
+import { Sheet, Btn, uiSv as ui, TableWrap, Th, Td, ErrorLine, EmptyLine } from './stockUi';
 
 const r3 = (v) => Math.round((Number(v) || 0) * 1000) / 1000;
 
@@ -54,12 +54,12 @@ export default function FreshCloseDown({ siteId, onDone, onClose }) {
   return (
     <Sheet title="End of day fresh close down" sub='Type what is left. It is booked as waste in one go, with the reason "end of day".' width={640} onClose={onClose} dirty={dirty && !busy}
       footer={<>
-        <span style={{ fontSize: 13, color: 'var(--t3)', marginRight: 'auto' }}>{lines.length} of {(rows || []).length} lines to book</span>
+        <span style={{ fontSize:16, color: 'var(--t3)', marginRight: 'auto' }}>{lines.length} of {(rows || []).length} lines to book</span>
         <Btn onClick={onClose} disabled={busy}>Cancel</Btn>
         <Btn kind="primary" onClick={() => book(null)} disabled={busy || !lines.length}>{busy ? 'Booking...' : 'Book as waste'}</Btn>
       </>}>
       <ErrorLine error={error} />
-      {rows === null && <div style={{ fontSize: 13, color: 'var(--t3)' }}>Loading…</div>}
+      {rows === null && <div style={{ fontSize:16, color: 'var(--t3)' }}>Loading…</div>}
       {rows && rows.length === 0 && !error && <EmptyLine>No short life items made or delivered here today.</EmptyLine>}
       {rows && rows.length > 0 && (
         <TableWrap minWidth={480}>
@@ -76,7 +76,7 @@ export default function FreshCloseDown({ siteId, onDone, onClose }) {
                       <input type="number" min="0" step="any" inputMode="decimal" aria-label={`Left: ${r.name}`} value={left[r.inventory_item_id] ?? ''}
                         onChange={(e) => setLeft((m) => ({ ...m, [r.inventory_item_id]: e.target.value }))}
                         style={{ ...ui.input, width: 90, textAlign: 'right' }} />
-                      <span style={{ fontSize: 12, color: 'var(--t3)', minWidth: 28 }}>{r.unit || ''}</span>
+                      <span style={{ fontSize:15, color: 'var(--t3)', minWidth: 28 }}>{r.unit || ''}</span>
                     </span>
                   </Td>
                 </tr>

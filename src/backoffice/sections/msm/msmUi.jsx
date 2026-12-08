@@ -6,8 +6,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ui } from './msmStyle';
+import { useSvLook } from '../../kit/svLook';
 
 export function Btn({ kind = 'ghost', small = false, children, style, ...rest }) {
+  const sv = useSvLook();
   const kinds = {
     primary: { background: 'var(--acc)', color: '#0b0c10', border: '1px solid var(--acc)' },
     ghost: { background: 'transparent', color: 'var(--t2)', border: '1px solid var(--bdr2)' },
@@ -20,6 +22,9 @@ export function Btn({ kind = 'ghost', small = false, children, style, ...rest })
       padding: small ? '5px 10px' : '8px 14px', borderRadius: 9, cursor: rest.disabled ? 'default' : 'pointer',
       fontSize: small ? 12 : 13, fontWeight: 700, fontFamily: 'inherit', whiteSpace: 'nowrap',
       opacity: rest.disabled ? 0.5 : 1, ...kinds[kind],
+      // v5.12.247 new look: 48 px buttons (44 small), 17 px words (16 small).
+      ...(sv ? { minHeight: small ? 44 : 48, padding: small ? '0 14px' : '0 20px', borderRadius: 12, fontSize: small ? 16 : 17, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, boxSizing: 'border-box' } : {}),
+      ...(sv && kind === 'link' ? { padding: '0 6px' } : {}),
       // A grey main button reads as "not yet" (the warnings still need a tick), never as ready.
       ...(rest.disabled && kind === 'primary' ? { background: 'var(--bg3)', color: 'var(--t3)', border: '1px solid var(--bdr2)', opacity: 0.85 } : {}),
       ...style,
@@ -28,6 +33,7 @@ export function Btn({ kind = 'ghost', small = false, children, style, ...rest })
 }
 
 export function Pill({ tone = 'neutral', children, title, style }) {
+  const sv = useSvLook();
   const tones = {
     neutral: { background: 'var(--bg3)', color: 'var(--t2)' },
     acc: { background: 'var(--acc-d)', color: 'var(--acc)' },
@@ -36,12 +42,13 @@ export function Pill({ tone = 'neutral', children, title, style }) {
     bad: { background: 'var(--red-d)', color: 'var(--red)' },
     blue: { background: 'var(--blu-d)', color: 'var(--blu)' },
   };
-  return <span title={title} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 8px', borderRadius: 20, fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap', ...tones[tone], ...style }}>{children}</span>;
+  return <span title={title} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 8px', borderRadius: 20, fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap', ...(sv ? { padding: '4px 12px', fontSize: 15 } : {}), ...tones[tone], ...style }}>{children}</span>;
 }
 
 /** An on or off switch. */
 export function Switch({ on, onChange, disabled, small = false, title, ariaLabel }) {
-  const w = small ? 26 : 34, h = small ? 15 : 19;
+  const sv = useSvLook();
+  const w = sv ? 52 : small ? 26 : 34, h = sv ? 30 : small ? 15 : 19;
   return (
     <button type="button" role="switch" aria-checked={!!on} title={title} aria-label={ariaLabel} disabled={disabled}
       onClick={(e) => { e.stopPropagation(); if (!disabled) onChange?.(!on); }}
@@ -54,6 +61,7 @@ export function Switch({ on, onChange, disabled, small = false, title, ariaLabel
 
 /** A row of buttons where one is chosen. */
 export function Segmented({ value, options, onChange, small = false }) {
+  const sv = useSvLook();
   return (
     <div style={{ display: 'inline-flex', background: 'var(--bg2)', border: '1px solid var(--bdr)', borderRadius: 10, padding: 2, gap: 2 }}>
       {options.map((o) => {
@@ -61,7 +69,8 @@ export function Segmented({ value, options, onChange, small = false }) {
         return (
           <button key={String(o.value)} type="button" onClick={() => onChange(o.value)} title={o.title}
             style={{ padding: small ? '4px 9px' : '6px 12px', borderRadius: 8, border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: small ? 12 : 12.5, fontWeight: 700,
-              background: on ? 'var(--bg4, var(--bg3))' : 'transparent', color: on ? 'var(--t1)' : 'var(--t3)' }}>{o.label}</button>
+              background: on ? 'var(--bg4, var(--bg3))' : 'transparent', color: on ? 'var(--t1)' : 'var(--t3)',
+              ...(sv ? { minHeight: 44, padding: '0 16px', fontSize: 16 } : {}) }}>{o.label}</button>
         );
       })}
     </div>
@@ -74,6 +83,7 @@ export function Segmented({ value, options, onChange, small = false }) {
  * box in Safari. This is a ServOS dialog with the action written on its button.
  */
 export function ConfirmDialog({ title, words, yes = 'Yes', no = 'Go back', danger = false, onYes, onNo }) {
+  const sv = useSvLook();
   useEffect(() => {
     const k = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onNo?.(); } };
     window.addEventListener('keydown', k, true);
@@ -83,8 +93,8 @@ export function ConfirmDialog({ title, words, yes = 'Yes', no = 'Go back', dange
     <div style={{ position: 'fixed', inset: 0, zIndex: 95, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
       <div onClick={onNo} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,.5)' }} />
       <div role="alertdialog" aria-modal="true" aria-label={title} style={{ position: 'relative', width: 'min(440px, 100%)', background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 16, boxShadow: 'var(--sh3, var(--sh))', padding: '20px 22px' }}>
-        <div style={{ fontSize: 17, fontWeight: 800, letterSpacing: '-.01em' }}>{title}</div>
-        {words && <div style={{ ...ui.sub, marginTop: 8, fontSize: 13, lineHeight: 1.5, whiteSpace: 'pre-line' }}>{words}</div>}
+        <div style={{ fontSize: sv ? 22 : 17, fontWeight: 800, letterSpacing: '-.01em' }}>{title}</div>
+        {words && <div style={{ ...ui.sub, marginTop: 8, fontSize: sv ? 17 : 13, lineHeight: 1.5, whiteSpace: 'pre-line' }}>{words}</div>}
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 18, flexWrap: 'wrap' }}>
           <Btn onClick={onNo}>{no}</Btn>
           <Btn kind={danger ? 'danger' : 'primary'} onClick={onYes} autoFocus>{yes}</Btn>
@@ -107,6 +117,7 @@ function useGuardedClose(onClose, dirty, dirtyWords) {
 
 /** A panel that slides in from the right. dirty: closing asks first. */
 export function Sheet({ title, sub, onClose, width = 560, children, footer, dirty = false, dirtyWords }) {
+  const sv = useSvLook();
   const guard = useGuardedClose(onClose, dirty, dirtyWords);
   useEffect(() => {
     const k = (e) => { if (e.key === 'Escape' && !guard.asking) guard.request(); };
@@ -120,8 +131,8 @@ export function Sheet({ title, sub, onClose, width = 560, children, footer, dirt
       <div role="dialog" aria-label={title} style={{ position: 'relative', width: `min(${width}px, 100vw)`, height: '100%', background: 'var(--bg1)', borderLeft: '1px solid var(--bdr)', boxShadow: 'var(--sh3, var(--sh))', display: 'flex', flexDirection: 'column' }}>
         <div style={{ padding: '18px 20px 14px', borderBottom: '1px solid var(--bdr)', display: 'flex', alignItems: 'flex-start', gap: 12 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 17, fontWeight: 800, letterSpacing: '-.01em' }}>{title}</div>
-            {sub && <div style={{ ...ui.sub, marginTop: 3 }}>{sub}</div>}
+            <div style={{ fontSize: sv ? 22 : 17, fontWeight: 800, letterSpacing: '-.01em' }}>{title}</div>
+            {sub && <div style={{ ...ui.sub, marginTop: 3, ...(sv ? { fontSize: 15 } : {}) }}>{sub}</div>}
           </div>
           <Btn small onClick={guard.request} aria-label="Close">Close</Btn>
         </div>
@@ -134,6 +145,7 @@ export function Sheet({ title, sub, onClose, width = 560, children, footer, dirt
 
 /** A centred dialog. dirty: closing asks first. */
 export function Modal({ title, sub, onClose, width = 760, children, footer, dirty = false, dirtyWords }) {
+  const sv = useSvLook();
   const guard = useGuardedClose(onClose, dirty, dirtyWords);
   useEffect(() => {
     const k = (e) => { if (e.key === 'Escape' && !guard.asking) guard.request(); };
@@ -147,8 +159,8 @@ export function Modal({ title, sub, onClose, width = 760, children, footer, dirt
       <div role="dialog" aria-label={title} style={{ position: 'relative', width: `min(${width}px, 100%)`, maxHeight: 'calc(100vh - 32px)', background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 16, boxShadow: 'var(--sh3, var(--sh))', display: 'flex', flexDirection: 'column' }}>
         <div style={{ padding: '18px 22px 12px', borderBottom: '1px solid var(--bdr)', display: 'flex', gap: 12, alignItems: 'flex-start' }}>
           <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 18, fontWeight: 800, letterSpacing: '-.01em' }}>{title}</div>
-            {sub && <div style={{ ...ui.sub, marginTop: 3 }}>{sub}</div>}
+            <div style={{ fontSize: sv ? 22 : 18, fontWeight: 800, letterSpacing: '-.01em' }}>{title}</div>
+            {sub && <div style={{ ...ui.sub, marginTop: 3, ...(sv ? { fontSize: 15 } : {}) }}>{sub}</div>}
           </div>
           <Btn small onClick={guard.request}>Close</Btn>
         </div>
@@ -169,6 +181,7 @@ export function Modal({ title, sub, onClose, width = 760, children, footer, dirt
  * the screen opens above the button instead (iPad in landscape).
  */
 export function Popover({ label, children, align = 'left', disabled, kind = 'ghost', small = true, width = 280, title, testId, btnStyle, ariaLabel }) {
+  const sv = useSvLook();
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState(null);
   const btnRef = useRef(null);
@@ -179,7 +192,7 @@ export function Popover({ label, children, align = 'left', disabled, kind = 'gho
     const r = el.getBoundingClientRect();
     const vw = window.innerWidth || 1024;
     const vh = window.innerHeight || 768;
-    const w = Math.min(width, vw - 16);
+    const w = Math.min(sv ? Math.max(width, 320) : width, vw - 16);
     let left = align === 'right' ? r.right - w : r.left;
     left = Math.max(8, Math.min(left, vw - w - 8));
     const below = vh - r.bottom - 14;
@@ -188,7 +201,7 @@ export function Popover({ label, children, align = 'left', disabled, kind = 'gho
     setPos(up
       ? { left, bottom: vh - r.top + 6, width: w, maxHeight: Math.max(140, above) }
       : { left, top: r.bottom + 6, width: w, maxHeight: Math.max(140, below) });
-  }, [align, width]);
+  }, [align, width, sv]);
   useEffect(() => {
     if (!open) return undefined;
     const outside = (e) => {
@@ -215,7 +228,7 @@ export function Popover({ label, children, align = 'left', disabled, kind = 'gho
   const panel = open && pos && typeof document !== 'undefined' ? createPortal(
     <div ref={panelRef} role="dialog" aria-label={typeof label === 'string' ? label : undefined} data-msm-popover="1"
       style={{ position: 'fixed', zIndex: 200, left: pos.left, top: pos.top, bottom: pos.bottom, width: pos.width, maxHeight: pos.maxHeight, overflowY: 'auto', boxSizing: 'border-box',
-        background: 'var(--bg1)', border: '1px solid var(--bdr2)', borderRadius: 12, boxShadow: 'var(--sh3, 0 12px 32px rgba(0,0,0,.35))', padding: 12, color: 'var(--t1)', fontFamily: 'inherit' }}>
+        background: 'var(--bg1)', border: '1px solid var(--bdr2)', borderRadius: 12, boxShadow: 'var(--sh3, 0 12px 32px rgba(0,0,0,.35))', padding: 12, color: 'var(--t1)', fontFamily: 'inherit', ...(sv ? { fontSize: 16 } : {}) }}>
       {typeof children === 'function' ? children(close) : children}
     </div>, document.body) : null;
   return (
@@ -228,6 +241,7 @@ export function Popover({ label, children, align = 'left', disabled, kind = 'gho
 
 /** A "More" style menu: a Popover whose items are plain rows. items: [{ label, hint, onClick, disabled, why }]. */
 export function MenuButton({ label = 'More', items, align = 'right', width = 280, kind = 'ghost', small = true }) {
+  const sv = useSvLook();
   return (
     <Popover label={label} align={align} width={width} kind={kind} small={small}>
       {(close) => (
@@ -235,9 +249,9 @@ export function MenuButton({ label = 'More', items, align = 'right', width = 280
           {items.filter(Boolean).map((it) => (
             <button key={it.label} type="button" disabled={it.disabled} title={it.disabled ? it.why : undefined}
               onClick={() => { close(); it.onClick?.(); }}
-              style={{ textAlign: 'left', background: 'transparent', border: 'none', borderRadius: 8, padding: '8px 10px', cursor: it.disabled ? 'default' : 'pointer', fontFamily: 'inherit', color: 'var(--t1)', opacity: it.disabled ? 0.5 : 1 }}>
-              <div style={{ fontSize: 13, fontWeight: 700 }}>{it.label}</div>
-              {(it.hint || (it.disabled && it.why)) && <div style={{ ...ui.sub, fontSize: 11.5 }}>{it.disabled && it.why ? it.why : it.hint}</div>}
+              style={{ textAlign: 'left', background: 'transparent', border: 'none', borderRadius: 8, padding: sv ? '12px 12px' : '8px 10px', minHeight: sv ? 48 : undefined, cursor: it.disabled ? 'default' : 'pointer', fontFamily: 'inherit', color: 'var(--t1)', opacity: it.disabled ? 0.5 : 1 }}>
+              <div style={{ fontSize: sv ? 17 : 13, fontWeight: 700 }}>{it.label}</div>
+              {(it.hint || (it.disabled && it.why)) && <div style={{ ...ui.sub, fontSize: sv ? 15 : 11.5 }}>{it.disabled && it.why ? it.why : it.hint}</div>}
             </button>
           ))}
         </div>
@@ -248,6 +262,7 @@ export function MenuButton({ label = 'More', items, align = 'right', width = 280
 
 /** Tick boxes for sites, with All and None, and saved groups of sites as shortcuts. */
 export function SiteChecklist({ sites, value, onChange, groups = [] }) {
+  const sv = useSvLook();
   const set = new Set(value);
   const toggle = (id) => { const s = new Set(set); if (s.has(id)) s.delete(id); else s.add(id); onChange([...s]); };
   return (
@@ -257,9 +272,9 @@ export function SiteChecklist({ sites, value, onChange, groups = [] }) {
         <Btn small kind="soft" onClick={() => onChange([])}>None</Btn>
         {groups.map((g) => <Btn key={g.id} small kind="soft" onClick={() => onChange((g.location_ids || []).filter((l) => sites.some((s) => s.id === l)))}>{g.name}</Btn>)}
       </div>
-      <div style={{ display: 'grid', gap: 2, maxHeight: 240, overflowY: 'auto' }}>
+      <div style={{ display: 'grid', gap: 2, maxHeight: sv ? 320 : 240, overflowY: 'auto' }}>
         {sites.map((s) => (
-          <label key={s.id} style={{ ...ui.row, padding: '5px 4px', fontSize: 13, cursor: 'pointer', borderRadius: 6 }}>
+          <label key={s.id} style={{ ...ui.row, padding: sv ? '10px 6px' : '5px 4px', fontSize: sv ? 17 : 13, cursor: 'pointer', borderRadius: 6 }}>
             <input type="checkbox" checked={set.has(s.id)} onChange={() => toggle(s.id)} />
             <span>{s.name}</span>
           </label>
@@ -274,6 +289,7 @@ export function SiteChecklist({ sites, value, onChange, groups = [] }) {
  * the strip (every staged note carries its own way on: [Undo], [Review and publish]).
  */
 export function Notice({ tone = 'warn', children, onClose, actions = null }) {
+  const sv = useSvLook();
   const tones = {
     good: { background: 'var(--acc-d)', color: 'var(--t1)', border: '1px solid var(--acc-b, var(--acc))' },
     warn: { background: 'color-mix(in srgb, var(--amber, #F5A623) 12%, transparent)', color: 'var(--t1)', border: '1px solid color-mix(in srgb, var(--amber, #F5A623) 45%, transparent)' },
@@ -282,10 +298,10 @@ export function Notice({ tone = 'warn', children, onClose, actions = null }) {
   };
   const list = (actions || []).filter(Boolean);
   return (
-    <div role="status" style={{ ...(tones[tone] || tones.warn), borderRadius: 10, padding: '9px 12px', fontSize: 13, lineHeight: 1.45, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+    <div role="status" style={{ ...(tones[tone] || tones.warn), borderRadius: sv ? 12 : 10, padding: sv ? '12px 16px' : '9px 12px', fontSize: sv ? 17 : 13, lineHeight: 1.45, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
       <div style={{ flex: '1 1 240px', minWidth: 0 }}>{children}</div>
       {list.map((a) => <Btn key={a.label} small kind={a.kind || 'soft'} onClick={a.onClick} disabled={a.disabled}>{a.label}</Btn>)}
-      {onClose && <button type="button" onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--t3)', cursor: 'pointer', fontSize: 12, fontWeight: 700, fontFamily: 'inherit' }}>Dismiss</button>}
+      {onClose && <button type="button" onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--t3)', cursor: 'pointer', fontSize: sv ? 16 : 12, minHeight: sv ? 44 : undefined, fontWeight: 700, fontFamily: 'inherit' }}>Dismiss</button>}
     </div>
   );
 }
@@ -295,13 +311,14 @@ export function Notice({ tone = 'warn', children, onClose, actions = null }) {
  * lib/msm/msmSummary.js makes the sentences).
  */
 export function SummaryBox({ lines, title = 'What this does', empty = null }) {
+  const sv = useSvLook();
   const list = (lines || []).filter(Boolean);
   if (!list.length) return empty;
   return (
     <div data-testid="msm-summary" style={{ background: 'var(--bg2)', border: '1px solid var(--bdr)', borderRadius: 12, padding: '10px 14px' }}>
-      <div style={{ ...ui.label, marginBottom: 4 }}>{title}</div>
+      <div style={{ ...ui.label, marginBottom: 4, ...(sv ? { fontSize: 15, textTransform: 'none', letterSpacing: 0 } : {}) }}>{title}</div>
       <ul style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 3 }}>
-        {list.slice(0, 12).map((l, i) => <li key={i} style={{ fontSize: 13, lineHeight: 1.45, color: 'var(--t1)' }}>{l}</li>)}
+        {list.slice(0, 12).map((l, i) => <li key={i} style={{ fontSize: sv ? 17 : 13, lineHeight: 1.45, color: 'var(--t1)' }}>{l}</li>)}
       </ul>
       {list.length > 12 && <div style={{ ...ui.sub, marginTop: 4 }}>And {list.length - 12} more.</div>}
     </div>
@@ -314,18 +331,19 @@ export function SummaryBox({ lines, title = 'What this does', empty = null }) {
  * "Schedule for tonight 23:00 instead": onAction(risk) is called for it.
  */
 export function ConfirmTicks({ risks, ticked, onChange, onAction = null, actionLabel = null }) {
+  const sv = useSvLook();
   const list = (risks || []).filter(Boolean);
   if (!list.length) return null;
   const set = ticked instanceof Set ? ticked : new Set();
   const flip = (k) => { const n = new Set(set); if (n.has(k)) n.delete(k); else n.add(k); onChange(n); };
   return (
     <div data-testid="msm-risks" style={{ border: '1px solid color-mix(in srgb, var(--amber, #F5A623) 50%, transparent)', background: 'color-mix(in srgb, var(--amber, #F5A623) 8%, transparent)', borderRadius: 12, padding: '10px 14px' }}>
-      <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 2 }}>Please check {list.length === 1 ? 'this' : `these ${list.length}`} before you go on</div>
+      <div style={{ fontSize: sv ? 17 : 13, fontWeight: 800, marginBottom: 2 }}>Please check {list.length === 1 ? 'this' : `these ${list.length}`} before you go on</div>
       <div style={{ ...ui.sub, marginBottom: 8 }}>Tick each one to say you meant it. Nothing reaches the POS until you publish.</div>
       {list.map((r) => (
         // The words wrap and a button drops onto its own line under them in a narrow column, never
         // one word per line beside it (17 Oct verification, at 1280 px).
-        <label key={r.key} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'flex-start', padding: '5px 0', fontSize: 13, cursor: 'pointer', borderTop: '1px solid var(--bdr)' }}>
+        <label key={r.key} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'flex-start', padding: sv ? '10px 0' : '5px 0', fontSize: sv ? 17 : 13, cursor: 'pointer', borderTop: '1px solid var(--bdr)' }}>
           <input type="checkbox" checked={set.has(r.key)} onChange={() => flip(r.key)} style={{ marginTop: 3 }} />
           <span style={{ flex: '1 1 180px', minWidth: 0 }}>{r.words}</span>
           {r.action && onAction && <Btn small kind="soft" style={{ marginLeft: 21, whiteSpace: 'normal', textAlign: 'left' }} onClick={(e) => { e.preventDefault(); onAction(r); }}>{actionLabel ? actionLabel(r) : 'Do that instead'}</Btn>}
@@ -337,11 +355,12 @@ export function ConfirmTicks({ risks, ticked, onChange, onAction = null, actionL
 
 /** A labelled field. */
 export function Field({ label, hint, children, style }) {
+  const sv = useSvLook();
   return (
-    <div style={{ marginBottom: 14, ...style }}>
-      {label && <span style={ui.label}>{label}</span>}
+    <div style={{ marginBottom: sv ? 18 : 14, ...style }}>
+      {label && <span style={sv ? { ...ui.label, fontSize: 15, textTransform: 'none', letterSpacing: 0, color: 'var(--t2)' } : ui.label}>{label}</span>}
       {children}
-      {hint && <div style={{ ...ui.sub, fontSize: 11.5, marginTop: 4 }}>{hint}</div>}
+      {hint && <div style={{ ...ui.sub, fontSize: sv ? 15 : 11.5, marginTop: 4 }}>{hint}</div>}
     </div>
   );
 }
@@ -372,7 +391,8 @@ export function WindowedList({ items, rowHeight = 34, height = 380, renderRow, e
 
 /** A small number in a circle, for tab badges. */
 export function Count({ n, tone = 'acc' }) {
+  const sv = useSvLook();
   if (!n) return null;
   const bg = tone === 'bad' ? 'var(--red)' : tone === 'blue' ? 'var(--blu)' : 'var(--acc)';
-  return <span style={{ marginLeft: 6, minWidth: 18, height: 18, padding: '0 5px', borderRadius: 9, background: bg, color: '#0b0c10', fontSize: 11, fontWeight: 800, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box' }}>{n}</span>;
+  return <span style={{ marginLeft: 6, minWidth: sv ? 24 : 18, height: sv ? 24 : 18, padding: '0 5px', borderRadius: sv ? 12 : 9, background: bg, color: '#0b0c10', fontSize: sv ? 15 : 11, fontWeight: 800, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box' }}>{n}</span>;
 }
