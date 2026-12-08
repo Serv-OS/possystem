@@ -204,11 +204,10 @@ export default function HqScorecard({ hq, go }) {
       <AmberLine>{state.slice2Message}</AmberLine>
       {!hq.sites.length && !loading && <EmptyCard title="No sites yet" body="The hub ranks the sites this login can manage. None were found." />}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12 }}>
+      <div className="sv-tiles">
         <StatTile label={`Net sales, ${periodWord.toLowerCase()}`} value={bigMoney(group.netToday, currency)} note={`${rows.filter((r) => r.net !== null).length} of ${rows.length} sites reporting`} icon="money" />
         <StatTile label="Portfolio prime cost" value={pct(group.prime)} tone={ragOf('prime_cost_pct', group.prime, companyBand.prime_cost_pct)} note={primeWords ? `Green ${primeWords.grn}` : 'No target set'} icon="target" />
         <StatTile label="Leadership morale" value={group.morale === null ? NA : `${group.morale} / 10`} note={group.morale === null ? 'Not logged yet' : 'Average of the sites'} icon="users" />
-        <StatTile label="Open hires" value={num(group.hires)} note="Still needed, every site" icon="user" />
         <StatTile label="Guest rating" value={group.rating === null ? NA : Number(group.rating).toFixed(1)} note={group.reviews ? `${num(group.reviews)} reviews` : 'No reviews counted'} icon="star" />
         <StatTile label="Cash in safes" value={more.safeSites ? bigMoney(more.safes, currency) : (group.cash !== null ? bigMoney(group.cash, currency) : NA)}
           note={more.safeSites ? `${more.safeSites} of ${rows.length} sites on the safe ledger` : (group.cash !== null ? 'Typed figures, no safe ledger yet' : 'No safe ledger yet')} icon="lock" />
@@ -235,7 +234,7 @@ export default function HqScorecard({ hq, go }) {
           </tbody>
         </table>
       </div>
-      <div style={{ display: 'flex', gap: 14, alignItems: 'center', fontSize: 12, color: 'var(--t3)', marginTop: 8, flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', gap: 14, alignItems: 'center', fontSize: 15, color: 'var(--t3)', marginTop: 8, flexWrap: 'wrap' }}>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Dot color="var(--grn)" />Green {primeWords?.grn || NA}</span>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Dot color="var(--orn)" />Amber {primeWords?.orn || NA}</span>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Dot color="var(--red)" />Red {primeWords?.red || NA}</span>
@@ -247,7 +246,7 @@ export default function HqScorecard({ hq, go }) {
       <AmberLine>{state.siteDaysMessage}</AmberLine>
       <Dayparts rows={rows} currency={currency} />
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12, marginTop: 22 }}>
+      <div className="sv-tiles sv-tiles-3" style={{ marginTop: 28 }}>
         <StatTile label="Turnover (average)" value={pct(group.turnover, 0)} note="Across the sites that logged it" icon="repeat" />
         <StatTile label="Open hires" value={num(group.hires)} note={group.leader ? `Leader on prime cost: ${group.leader.name}` : 'No site has a full prime cost yet'} icon="user" />
         <StatTile label="Internal projects in flight" value={num(openProjects)} note="Planning, in progress, at risk or blocked" icon="clipboard" />
@@ -260,9 +259,9 @@ function Dot({ color }) {
   return <span style={{ width: 8, height: 8, borderRadius: 4, background: color, display: 'inline-block' }} />;
 }
 
-/** The tiny tag beside a figure that came from a typed row, not the till. */
+/** The small pencil beside a figure that came from a typed row, not the POS (5.12.240: was a TYPED tag). */
 function Typed() {
-  return <span style={{ ...mono, fontSize: 9, fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--t4)', border: '1px solid var(--bdr)', borderRadius: 4, padding: '0 4px' }}>typed</span>;
+  return <span title="Typed into Daily numbers" aria-label="typed" style={{ display: 'inline-flex', color: 'var(--t4)' }}><Icon name="pencil" size={15} /></span>;
 }
 
 function Cell({ value, typed, children }) {
@@ -291,7 +290,7 @@ function LadderRow({ r, x }) {
       <td style={{ ...td, ...mono, color: 'var(--t3)', width: 36 }}>{r.rank === null ? NA : r.rank}</td>
       <td style={td}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ ...mono, fontSize: 10.5, fontWeight: 700, color: 'var(--t3)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '2px 5px' }}>{r.code || NA}</span>
+          <span style={{ ...mono, fontSize: 15, fontWeight: 700, color: 'var(--t3)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '2px 5px' }}>{r.code || NA}</span>
           <span style={{ fontWeight: 600 }}>{r.name}</span>
         </div>
       </td>
@@ -303,7 +302,7 @@ function LadderRow({ r, x }) {
           </div>
           {(isTyped(r.from.cogs) || isTyped(r.from.labour)) && <Typed />}
         </div>
-        <div style={{ display: 'flex', gap: 10, fontSize: 11, marginTop: 3, ...mono }}>
+        <div style={{ display: 'flex', gap: 10, fontSize: 15, marginTop: 3, ...mono }}>
           <span style={{ color: toneOr(r.cogsTone, 'var(--t4)') }}>COGS {pct(r.cogsPct)}</span>
           <span style={{ color: toneOr(r.labourTone, 'var(--t4)') }}>Labour {pct(r.labourPct)}</span>
         </div>
@@ -319,7 +318,7 @@ function LadderRow({ r, x }) {
         {checks ? (
           <div>
             <div className="mono" style={{ ...mono, fontWeight: 700, color: toneOr(ragOf('checks_pct', checks.checksPct, band.checks_pct), 'var(--t4)') }}>{checks.checksPct === null ? NA : pct(checks.checksPct, 0)}</div>
-            <div style={{ fontSize: 11, color: 'var(--t3)', whiteSpace: 'nowrap' }}>{checksWords(checks)}</div>
+            <div style={{ fontSize: 15, color: 'var(--t3)', whiteSpace: 'nowrap' }}>{checksWords(checks)}</div>
           </div>
         ) : <span style={{ color: 'var(--t4)' }}>{NA}</span>}
       </td>
@@ -332,14 +331,14 @@ function LadderRow({ r, x }) {
       <td style={{ ...td, ...mono }}><Cell value={num(r.hires)} typed={isTyped(r.from.hires)} /></td>
       <td style={{ ...td, ...mono }}>
         <Cell value={r.rating === null ? NA : Number(r.rating).toFixed(1)} typed={isTyped(r.from.rating)}>
-          {r.rating === null ? NA : `${Number(r.rating).toFixed(1)}`}{r.rating !== null && r.reviews !== null && <span style={{ color: 'var(--t4)', fontSize: 11 }}> ({num(r.reviews)})</span>}
+          {r.rating === null ? NA : `${Number(r.rating).toFixed(1)}`}{r.rating !== null && r.reviews !== null && <span style={{ color: 'var(--t4)', fontSize: 15 }}> ({num(r.reviews)})</span>}
         </Cell>
       </td>
       <td style={{ ...td, ...mono }}>
         {cash?.used ? (
           <div>
             <div style={{ fontWeight: 700, color: toneOr(ragOf('cash_held', cash.balance, band.cash_held)) }}>{exactMoney(cash.balance, r.currency)}</div>
-            <div style={{ fontSize: 11, color: toneOr(ragOf('unbanked_days', cash.unbankedDays, band.unbanked_days), 'var(--t4)'), whiteSpace: 'nowrap' }}>
+            <div style={{ fontSize: 15, color: toneOr(ragOf('unbanked_days', cash.unbankedDays, band.unbanked_days), 'var(--t4)'), whiteSpace: 'nowrap' }}>
               {cash.unbankedDays === null ? 'in the safe' : `${cash.unbankedDays} day${cash.unbankedDays === 1 ? '' : 's'} unbanked`}
             </div>
           </div>
@@ -381,26 +380,26 @@ function Dayparts({ rows, currency }) {
           const parts = r.parts || [];
           const has = parts.length > 0;
           return (
-            <div key={r.id} style={{ display: 'grid', gridTemplateColumns: '160px 1fr 90px', alignItems: 'center', gap: 12 }}>
+            <div key={r.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(160px, 240px) 1fr 120px', alignItems: 'center', gap: 12 }}>
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--t1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}</div>
-                {has && <div style={{ fontSize: 10.5, color: 'var(--t4)', marginTop: 2 }}>{partsWords(r)}</div>}
+                <div style={{ fontSize: 17, fontWeight: 600, color: 'var(--t1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}</div>
+                {has && <div style={{ fontSize: 15, color: 'var(--t4)', marginTop: 2 }}>{partsWords(r)}</div>}
               </div>
               {has && max > 0 ? (
                 <div>
                   <div style={{ display: 'flex', height: 18, borderRadius: 5, overflow: 'hidden', background: 'var(--bg3)', width: '100%' }}>
                     {parts.map((p, pi) => (p.amount > 0 ? <div key={p.key} title={`${p.name} ${exactMoney(p.amount, r.currency || currency)}`} style={{ width: `${(p.amount / max) * 100}%`, background: partColor(pi, p.key) }} /> : null))}
                   </div>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '2px 12px', fontSize: 11, color: 'var(--t3)', marginTop: 4 }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '2px 12px', fontSize: 15, color: 'var(--t3)', marginTop: 4 }}>
                     {parts.map((p, pi) => <span key={p.key} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Dot color={partColor(pi, p.key)} />{p.name} <span className="mono" style={mono}>{exactMoney(p.amount, r.currency || currency)}</span></span>)}
                   </div>
                 </div>
-              ) : <div style={{ fontSize: 12, color: 'var(--t4)' }}>No forecast for today and no projection logged</div>}
-              <div className="mono" style={{ ...mono, fontSize: 13, textAlign: 'right', color: has ? 'var(--t1)' : 'var(--t4)' }}>{has ? exactMoney(total, r.currency || currency) : NA}</div>
+              ) : <div style={{ fontSize: 15, color: 'var(--t4)' }}>No forecast for today and no projection logged</div>}
+              <div className="mono" style={{ ...mono, fontSize: 17, textAlign: 'right', color: has ? 'var(--t1)' : 'var(--t4)' }}>{has ? exactMoney(total, r.currency || currency) : NA}</div>
             </div>
           );
         })}
-        {!rows.length && <div style={{ fontSize: 13, color: 'var(--t3)' }}>No sites yet.</div>}
+        {!rows.length && <div style={{ fontSize: 17, color: 'var(--t3)' }}>No sites yet.</div>}
       </div>
     </div>
   );

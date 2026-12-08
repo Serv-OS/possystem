@@ -70,12 +70,12 @@ export default function HqCheckin({ hq }) {
       {tab === 'inbox' && isOwner && <OwnerInbox hq={hq} locale={locale} questions={state.questions} onQuestions={(qs) => setState((s) => ({ ...s, questions: qs }))} />}
 
       {tab === 'write' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 280px', gap: 18, alignItems: 'start' }}>
+        <div className="sv-cols">
           <div style={{ ...card, padding: 18, display: 'grid', gap: 14 }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
               <Field label="Week">
                 <input type="date" style={field} value={date} onChange={(e) => setDate(e.target.value || hq.today)} />
-                <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 4 }}>{label}</div>
+                <div style={{ fontSize: 15, color: 'var(--t3)', marginTop: 4 }}>{label}</div>
               </Field>
               <Field label="Department">
                 <select style={field} value={department} onChange={(e) => setDepartment(e.target.value)}>{DEPARTMENTS.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}</select>
@@ -87,10 +87,10 @@ export default function HqCheckin({ hq }) {
             {state.questions.map((q, i) => (
               <div key={q.id}>
                 <div style={{ display: 'flex', gap: 10, alignItems: 'baseline', marginBottom: 6 }}>
-                  <span className="mono" style={{ ...mono, fontSize: 11, color: 'var(--t4)', fontWeight: 700 }}>{String(i + 1).padStart(2, '0')}</span>
+                  <span className="mono" style={{ ...mono, fontSize: 15, color: 'var(--t4)', fontWeight: 700 }}>{String(i + 1).padStart(2, '0')}</span>
                   <div>
-                    <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--t1)' }}>{q.label}</div>
-                    {q.hint && <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 2 }}>{q.hint}</div>}
+                    <div style={{ fontSize: 17, fontWeight: 600, color: 'var(--t1)' }}>{q.label}</div>
+                    {q.hint && <div style={{ fontSize: 15, color: 'var(--t3)', marginTop: 2 }}>{q.hint}</div>}
                   </div>
                 </div>
                 {q.type === 'score5' ? (
@@ -112,8 +112,8 @@ export default function HqCheckin({ hq }) {
             </div>
           </div>
           <div style={{ ...card, padding: 16 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, fontWeight: 700, color: 'var(--t1)' }}><Icon name="lock" size={16} style={{ color: 'var(--t3)' }} />Private by design</div>
-            <div style={{ fontSize: 12.5, color: 'var(--t3)', lineHeight: 1.6, marginTop: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 19, fontWeight: 700, color: 'var(--t1)' }}><Icon name="lock" size={16} style={{ color: 'var(--t3)' }} />Private by design</div>
+            <div style={{ fontSize: 16, color: 'var(--t3)', lineHeight: 1.6, marginTop: 8 }}>
               Check ins go to the owner only. Other directors cannot open them, and the database enforces that, not just the screen.
             </div>
           </div>
@@ -145,7 +145,7 @@ function OwnerInbox({ hq, locale, questions, onQuestions }) {
           <option value="">Every week</option>
           {weeks.map((w) => <option key={w} value={w}>{weekLabel(w, locale)}</option>)}
         </select>
-        <span style={{ fontSize: 12.5, color: 'var(--t3)' }}>{shown.length} check in{shown.length === 1 ? '' : 's'}</span>
+        <span style={{ fontSize: 16, color: 'var(--t3)' }}>{shown.length} check in{shown.length === 1 ? '' : 's'}</span>
         <span style={{ flex: 1 }} />
         <button type="button" style={btn} onClick={() => setEditing((v) => !v)}>{editing ? 'Close questions' : 'Edit questions'}</button>
       </div>
@@ -160,24 +160,24 @@ function OwnerInbox({ hq, locale, questions, onQuestions }) {
           <div key={r.id} style={card}>
             <button type="button" onClick={() => setOpenId(open ? null : r.id)} style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', background: 'none', border: 0, padding: 0, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', color: 'var(--t1)' }}>
               <Icon name="chevron" size={13} style={{ color: 'var(--t4)', transform: open ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }} />
-              <span style={{ fontSize: 13, fontWeight: 600, minWidth: 190 }}>{weekLabel(r.week_start, locale)}</span>
-              <span style={{ fontSize: 13 }}>{r.author_name || 'Someone'}</span>
+              <span style={{ fontSize: 17, fontWeight: 600, minWidth: 190 }}>{weekLabel(r.week_start, locale)}</span>
+              <span style={{ fontSize: 17 }}>{r.author_name || 'Someone'}</span>
               <Chip tone="t2">{departmentLabel(r.department)}</Chip>
-              <span style={{ fontSize: 12.5, color: 'var(--t3)' }}>{siteName(hq.sites, r.location_id, 'No site')}</span>
+              <span style={{ fontSize: 16, color: 'var(--t3)' }}>{siteName(hq.sites, r.location_id, 'No site')}</span>
               <span style={{ flex: 1 }} />
               {score !== null && <Chip tone={score >= 4 ? 'grn' : score >= 3 ? 'orn' : 'red'}>Confidence {score} / 5</Chip>}
-              <span style={{ fontSize: 11.5, color: 'var(--t4)' }}>{dateTimeText(r.updated_at || r.created_at, hq.currency)}</span>
+              <span style={{ fontSize: 15, color: 'var(--t4)' }}>{dateTimeText(r.updated_at || r.created_at, hq.currency)}</span>
             </button>
             {open && (
               <div style={{ marginTop: 12, display: 'grid', gap: 10 }}>
                 {questions.map((q, i) => {
                   const v = r.answers?.[q.id];
                   return (
-                    <div key={q.id} style={{ display: 'grid', gridTemplateColumns: '28px 1fr', gap: 8 }}>
-                      <span className="mono" style={{ ...mono, fontSize: 11, color: 'var(--t4)', fontWeight: 700, paddingTop: 2 }}>{String(i + 1).padStart(2, '0')}</span>
+                    <div key={q.id} style={{ display: 'grid', gridTemplateColumns: '32px 1fr', gap: 8 }}>
+                      <span className="mono" style={{ ...mono, fontSize: 15, color: 'var(--t4)', fontWeight: 700, paddingTop: 2 }}>{String(i + 1).padStart(2, '0')}</span>
                       <div>
-                        <div style={{ fontSize: 12.5, color: 'var(--t3)' }}>{q.label}</div>
-                        <div style={{ fontSize: 13.5, color: v === undefined || v === '' ? 'var(--t4)' : 'var(--t1)', whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>{v === undefined || v === '' ? 'Left blank' : (q.type === 'score5' ? `${v} / 5` : String(v))}</div>
+                        <div style={{ fontSize: 16, color: 'var(--t3)' }}>{q.label}</div>
+                        <div style={{ fontSize: 17, color: v === undefined || v === '' ? 'var(--t4)' : 'var(--t1)', whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>{v === undefined || v === '' ? 'Left blank' : (q.type === 'score5' ? `${v} / 5` : String(v))}</div>
                       </div>
                     </div>
                   );
@@ -210,11 +210,11 @@ function QuestionEditor({ hq, questions, onSaved }) {
       <SectionHead title="The questions" sub="Every director answers these, in this order. A question with no label is dropped." style={{ margin: '0 0 10px' }} />
       <div style={{ display: 'grid', gap: 10 }}>
         {list.map((q, i) => (
-          <div key={q.id} style={{ display: 'grid', gridTemplateColumns: '28px minmax(0, 1fr) 130px auto', gap: 8, alignItems: 'start' }}>
-            <span className="mono" style={{ ...mono, fontSize: 11, color: 'var(--t4)', fontWeight: 700, paddingTop: 10 }}>{String(i + 1).padStart(2, '0')}</span>
+          <div key={q.id} style={{ display: 'grid', gridTemplateColumns: '32px minmax(0, 1fr) 170px auto', gap: 8, alignItems: 'start' }}>
+            <span className="mono" style={{ ...mono, fontSize: 15, color: 'var(--t4)', fontWeight: 700, paddingTop: 10 }}>{String(i + 1).padStart(2, '0')}</span>
             <div style={{ display: 'grid', gap: 6 }}>
               <input style={field} value={q.label} placeholder="The question" onChange={(e) => set(i, 'label', e.target.value)} />
-              <input style={{ ...field, fontSize: 12 }} value={q.hint} placeholder="A hint under it (optional)" onChange={(e) => set(i, 'hint', e.target.value)} />
+              <input style={{ ...field, fontSize: 15 }} value={q.hint} placeholder="A hint under it (optional)" onChange={(e) => set(i, 'hint', e.target.value)} />
             </div>
             <select style={field} value={q.type} onChange={(e) => set(i, 'type', e.target.value)}><option value="text">Text</option><option value="score5">Score 1 to 5</option></select>
             <div style={{ display: 'flex', gap: 4 }}>

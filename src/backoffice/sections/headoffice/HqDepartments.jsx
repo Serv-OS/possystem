@@ -134,7 +134,7 @@ export default function HqDepartments({ hq, go }) {
     <div style={page}>
       <PageHead title="Departments" sub="Each department's figures and the projects it is running." />
       <TabRow tabs={DEPARTMENTS.map((d) => [d.id, d.label])} value={dept} onChange={setDept} style={{ marginBottom: 14 }} />
-      <div style={{ fontSize: 13, color: 'var(--t3)', marginBottom: 14 }}>{info.blurb}</div>
+      <div style={{ fontSize: 17, color: 'var(--t3)', marginBottom: 14 }}>{info.blurb}</div>
       {(figures.loading || data.loading) && <LoadingLine>Loading</LoadingLine>}
       <AmberLine>{figures.error}</AmberLine>
       <AmberLine>{figures.snapMessage}</AmberLine>
@@ -146,7 +146,7 @@ export default function HqDepartments({ hq, go }) {
       </div>
       {dept === 'operations' && <OpsBySite hq={hq} extras={extras} targets={figures.targets} go={go} />}
       {dept === 'finance' && (
-        <div style={{ marginTop: 10, fontSize: 12.5 }}>
+        <div style={{ marginTop: 10, fontSize: 16 }}>
           <button type="button" onClick={() => go('hq-safe')} style={linkBtn}>Open Safe and banking</button>
         </div>
       )}
@@ -158,7 +158,7 @@ export default function HqDepartments({ hq, go }) {
         </EmptyCard>
       )}
       <CardGrid cards={mine} sites={hq.sites} currency={hq.currency} onOpen={(c) => setOpenId(c.id)} />
-      <div style={{ marginTop: 14, fontSize: 12.5 }}>
+      <div style={{ marginTop: 14, fontSize: 16 }}>
         <button type="button" onClick={() => go('hq-projects')} style={{ background: 'none', border: 0, padding: 0, color: 'var(--acc)', cursor: 'pointer', fontFamily: 'inherit', fontWeight: 600 }}>Every department's projects</button>
       </div>
 
@@ -189,7 +189,7 @@ function OpsBySite({ hq, extras, targets, go }) {
                   <td style={{ ...td, ...mono, color: missed ? 'var(--red)' : 'var(--t2)' }}>{w ? num(missed) : NA}</td>
                   <td style={{ ...td, ...mono, color: w?.temps.failed.critical ? 'var(--red)' : (w?.temps.failed.count ? 'var(--orn)' : 'var(--t2)') }}>{w ? `${num(w.temps.failed.count)}${w.temps.failed.critical ? ` (${num(w.temps.failed.critical)} critical)` : ''}` : NA}</td>
                   <td style={{ ...td, ...mono, color: w?.maintenance.urgent ? 'var(--red)' : 'var(--t2)' }}>{w ? num(w.maintenance.urgent) : NA}</td>
-                  <td style={{ ...td, color: 'var(--t3)', fontSize: 12 }}>{w ? checksWords(w) : 'No Operations rows'}</td>
+                  <td style={{ ...td, color: 'var(--t3)', fontSize: 15 }}>{w ? checksWords(w) : 'No Operations rows'}</td>
                 </tr>
               );
             })}
@@ -197,7 +197,7 @@ function OpsBySite({ hq, extras, targets, go }) {
           </tbody>
         </table>
       </div>
-      {!any && <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 6 }}>No checklists or temperature schedules were found for these sites in the Operations module.</div>}
+      {!any && <div style={{ fontSize: 15, color: 'var(--t3)', marginTop: 6 }}>No checklists or temperature schedules were found for these sites in the Operations module.</div>}
     </>
   );
 }

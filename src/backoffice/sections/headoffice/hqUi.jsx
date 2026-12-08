@@ -8,24 +8,27 @@
 import { Icon } from '../../../components/ServOSIcons';
 import { PROJECT_STATUSES, departmentLabel } from '../../../lib/hq/departments.js';
 import { shortMoney } from '../../../lib/hq/primeCost.js';
+import { svCard, svField, svLabel, svBtn, svBtnGo, svBtnSmall, svTh, svTd } from '../../kit/svKit.js';
 
 /** A one shot hand off between hub screens: which Daily numbers tab to open, which department
  *  a new project starts in. Read once on mount and cleared by the screen that reads it. */
 export const hqHandoff = { numbersTab: null, projectDept: null, notice: null };   // notice: one line for the next project screen (slice 6)
 
 // ── Styles ───────────────────────────────────────────────────────────────────
+// 5.12.240: the new look (Design Language v1) from src/backoffice/kit/svKit.js. Same names as
+// before, so every Head office screen picks it up: 17px text, nothing under 15px, 48px buttons.
 export const mono = { fontFamily: 'var(--font-mono)' };
-export const page = { height: '100%', overflowY: 'auto', background: 'var(--bg0)', padding: '22px 26px', boxSizing: 'border-box' };
-export const card = { background: 'var(--bg2)', border: '1px solid var(--bdr)', borderRadius: 12, padding: '14px 16px' };
-export const field = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 8, padding: '8px 10px', fontSize: 13, outline: 'none', boxSizing: 'border-box', fontFamily: 'inherit' };
-export const lbl = { display: 'block', fontSize: 11, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 5 };
-export const btn = { padding: '8px 14px', borderRadius: 8, border: '1px solid var(--bdr2)', background: 'var(--bg2)', color: 'var(--t1)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 600 };
-export const accBtn = { padding: '9px 16px', borderRadius: 8, background: 'var(--acc)', color: '#fff', border: 0, fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' };
-export const smallBtn = { ...btn, padding: '5px 10px', fontSize: 12 };
-export const linkBtn = { background: 'none', border: 0, padding: 0, color: 'var(--acc)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, fontWeight: 600 };
-export const tabBtn = (on) => ({ ...btn, background: on ? 'var(--acc-d)' : 'var(--bg2)', color: on ? 'var(--acc)' : 'var(--t2)', borderColor: on ? 'var(--acc)' : 'var(--bdr2)' });
-export const th = { padding: '10px 10px', textAlign: 'left', ...mono, fontSize: 9.5, fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--t3)', borderBottom: '1px solid var(--bdr)' };
-export const td = { padding: '10px 10px', borderBottom: '1px solid var(--bdr)', verticalAlign: 'middle', fontSize: 13, color: 'var(--t1)' };
+export const page = { paddingBottom: 48, fontSize: 17, color: 'var(--t1)', boxSizing: 'border-box' };
+export const card = svCard;
+export const field = svField;
+export const lbl = svLabel;
+export const btn = svBtn;
+export const accBtn = svBtnGo;
+export const smallBtn = svBtnSmall;
+export const linkBtn = { background: 'none', border: 0, padding: 0, color: 'var(--grn)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 17, fontWeight: 700, textDecoration: 'underline', textUnderlineOffset: 4 };
+export const tabBtn = (on) => ({ ...svBtn, minHeight: 48, padding: '0 18px', fontSize: 16, boxShadow: 'none', background: on ? 'var(--t1)' : 'var(--bg)', color: on ? 'var(--bg)' : 'var(--t2)', borderColor: on ? 'var(--t1)' : 'var(--bdr2)' });
+export const th = svTh;
+export const td = svTd;
 export const disabled = (on) => (on ? { opacity: 0.55, cursor: 'default' } : null);
 
 const TONE_COLOR = { grn: 'var(--grn)', orn: 'var(--orn)', red: 'var(--red)', acc: 'var(--acc)', t3: 'var(--t3)', t4: 'var(--t4)', t2: 'var(--t2)' };
@@ -88,40 +91,45 @@ export function addDays(ymd, n) {
 }
 
 // ── Pieces ───────────────────────────────────────────────────────────────────
+/** The top of every Head office screen: the hello card, with the screen's own buttons on the right. */
 export function PageHead({ title, sub, right }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', marginBottom: 18 }}>
-      <div>
-        <h1 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 4px', color: 'var(--t1)' }}>{title}</h1>
-        {sub && <div style={{ fontSize: 13, color: 'var(--t3)' }}>{sub}</div>}
+    <header className="sv-hello">
+      <div style={{ minWidth: 0 }}>
+        <div className="sv-where">Head office</div>
+        <h1 className="sv-h1">{title}</h1>
+        {sub && <p className="sv-sub">{sub}</p>}
       </div>
-      {right && <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>{right}</div>}
-    </div>
+      {right && <div className="sv-acts">{right}</div>}
+    </header>
   );
 }
 
 export function SectionHead({ title, sub, right, style }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, margin: '22px 0 10px', ...style }}>
-      <div>
-        <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--t1)' }}>{title}</div>
-        {sub && <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 2 }}>{sub}</div>}
+    <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', margin: '28px 0 12px', ...style }}>
+      <div style={{ minWidth: 0 }}>
+        <h2 className="sv-h2">{title}</h2>
+        {sub && <div style={{ fontSize: 16, color: 'var(--t3)', marginTop: 4, maxWidth: '80ch' }}>{sub}</div>}
       </div>
       {right}
     </div>
   );
 }
 
-/** One big figure. tone colours the value; note sits under it in small grey text. */
+/** The edge a toned tile wears: green on the left, amber on the left, a full red border. */
+const TILE_EDGE = { grn: { borderLeft: '6px solid var(--grn)' }, orn: { borderLeft: '6px solid var(--orn)' }, red: { border: '2px solid var(--red)' } };
+
+/** One big figure. tone colours the value and the edge; note sits under it. */
 export function StatTile({ label, value, note, tone, icon }) {
   return (
-    <div style={{ ...card, minWidth: 0 }}>
+    <div style={{ ...card, minWidth: 0, display: 'grid', gap: 4, alignContent: 'start', ...(TILE_EDGE[tone] || null) }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        <div style={{ ...lbl, marginBottom: 0 }}>{label}</div>
-        {icon && <Icon name={icon} size={15} style={{ color: 'var(--t4)' }} />}
+        <div style={{ fontSize: 16, fontWeight: 600, color: 'var(--t2)' }}>{label}</div>
+        {icon && <Icon name={icon} size={18} style={{ color: 'var(--t4)', flexShrink: 0 }} />}
       </div>
-      <div className="mono" style={{ ...mono, fontSize: 26, fontWeight: 700, marginTop: 8, color: tone ? toneColor(tone) : 'var(--t1)', lineHeight: 1.1 }}>{value}</div>
-      {note && <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 6 }}>{note}</div>}
+      <div className="mono" style={{ ...mono, fontSize: 32, fontWeight: 700, letterSpacing: '-.02em', fontVariantNumeric: 'tabular-nums', color: tone ? toneColor(tone) : 'var(--t1)', lineHeight: 1.15 }}>{value}</div>
+      {note && <div style={{ fontSize: 15, color: 'var(--t3)' }}>{note}</div>}
     </div>
   );
 }
@@ -129,9 +137,9 @@ export function StatTile({ label, value, note, tone, icon }) {
 /** A filter pill with an optional count. */
 export function Pill({ on, onClick, children, count }) {
   return (
-    <button type="button" onClick={onClick} style={{ ...tabBtn(on), padding: '6px 12px', borderRadius: 999, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+    <button type="button" onClick={onClick} style={{ ...tabBtn(on), borderRadius: 999, minHeight: 44 }}>
       {children}
-      {count !== undefined && count !== null && <span className="mono" style={{ ...mono, fontSize: 11, opacity: 0.8 }}>{count}</span>}
+      {count !== undefined && count !== null && <span className="mono" style={{ ...mono, fontSize: 15, opacity: 0.8 }}>{count}</span>}
     </button>
   );
 }
@@ -140,7 +148,7 @@ export function Pill({ on, onClick, children, count }) {
 export function Chip({ tone = 't3', children, style }) {
   const c = toneColor(tone);
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', fontSize: 10.5, fontWeight: 700, padding: '2px 8px', borderRadius: 999, color: c, border: `1px solid ${c}`, background: 'transparent', whiteSpace: 'nowrap', ...style }}>{children}</span>
+    <span style={{ display: 'inline-flex', alignItems: 'center', fontSize: 15, fontWeight: 700, padding: '3px 12px', borderRadius: 999, color: c, background: `color-mix(in srgb, ${c} 14%, transparent)`, whiteSpace: 'nowrap', ...style }}>{children}</span>
   );
 }
 
@@ -154,7 +162,7 @@ export function DepartmentChip({ id }) {
   return <Chip tone="t2">{departmentLabel(id)}</Chip>;
 }
 
-export function ProgressBar({ pct: p, tone = 'acc', height = 6 }) {
+export function ProgressBar({ pct: p, tone = 'grn', height = 8 }) {
   const v = Math.max(0, Math.min(100, Number(p) || 0));
   return (
     <div style={{ height, borderRadius: height, background: 'var(--bg3, var(--bdr))', overflow: 'hidden' }}>
@@ -166,36 +174,38 @@ export function ProgressBar({ pct: p, tone = 'acc', height = 6 }) {
 /** The one calm card when the tables are not there yet. */
 export function AbsentCard({ message }) {
   return (
-    <div style={{ ...card, maxWidth: 560, padding: 22 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 15, fontWeight: 700, color: 'var(--t1)' }}>
-        <Icon name="info" size={18} style={{ color: 'var(--t3)' }} />
+    <div style={{ ...card, maxWidth: 640, padding: 24, borderLeft: '6px solid var(--orn)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 19, fontWeight: 700, color: 'var(--t1)' }}>
+        <Icon name="info" size={20} style={{ color: 'var(--orn)' }} />
         Head office is not set up in the database yet
       </div>
-      <div style={{ fontSize: 13, color: 'var(--t3)', marginTop: 8, lineHeight: 1.6 }}>{message}</div>
+      <div style={{ fontSize: 17, color: 'var(--t2)', marginTop: 8, lineHeight: 1.6 }}>{message}</div>
     </div>
   );
 }
 
 export function EmptyCard({ title, body, children }) {
   return (
-    <div style={{ ...card, textAlign: 'center', padding: 28, color: 'var(--t3)' }}>
-      <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--t2)' }}>{title}</div>
-      {body && <div style={{ fontSize: 13, marginTop: 6, lineHeight: 1.6 }}>{body}</div>}
-      {children && <div style={{ marginTop: 12 }}>{children}</div>}
+    <div style={{ ...card, textAlign: 'center', padding: 32, color: 'var(--t3)' }}>
+      <div style={{ fontSize: 19, fontWeight: 700, color: 'var(--t1)' }}>{title}</div>
+      {body && <div style={{ fontSize: 17, marginTop: 6, lineHeight: 1.6 }}>{body}</div>}
+      {children && <div style={{ marginTop: 14, display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>{children}</div>}
     </div>
   );
 }
 
 export function LoadingLine({ children = 'Loading' }) {
-  return <div style={{ fontSize: 13, color: 'var(--t3)', padding: '10px 0' }}>{children}</div>;
+  return <div style={{ fontSize: 17, color: 'var(--t3)', padding: '10px 0' }}>{children}</div>;
 }
 
-/** A quiet amber line for a failure the screen can live with. */
+const NOTE = { display: 'flex', alignItems: 'center', gap: 10, fontSize: 16, fontWeight: 600, margin: '10px 0', padding: '12px 16px', borderRadius: 14 };
+
+/** An amber note for a failure the screen can live with. */
 export function AmberLine({ children, style }) {
   if (!children) return null;
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, color: 'var(--orn)', margin: '8px 0', ...style }}>
-      <Icon name="warn" size={14} />
+    <div role="status" style={{ ...NOTE, color: 'var(--t1)', background: 'color-mix(in srgb, var(--orn) 12%, transparent)', borderLeft: '6px solid var(--orn)', ...style }}>
+      <Icon name="warn" size={18} style={{ color: 'var(--orn)', flexShrink: 0 }} />
       <span>{children}</span>
     </div>
   );
@@ -204,8 +214,8 @@ export function AmberLine({ children, style }) {
 export function GreenLine({ children, style }) {
   if (!children) return null;
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, color: 'var(--grn)', margin: '8px 0', ...style }}>
-      <Icon name="check" size={14} />
+    <div role="status" style={{ ...NOTE, color: 'var(--t1)', background: 'var(--grn-d)', borderLeft: '6px solid var(--grn)', ...style }}>
+      <Icon name="check" size={18} style={{ color: 'var(--grn)', flexShrink: 0 }} />
       <span>{children}</span>
     </div>
   );
@@ -214,8 +224,8 @@ export function GreenLine({ children, style }) {
 /** Horizontal tab row. tabs = [[id, label]]. */
 export function TabRow({ tabs, value, onChange, style }) {
   return (
-    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', ...style }}>
-      {tabs.map(([id, label]) => <button key={id} type="button" style={tabBtn(value === id)} onClick={() => onChange(id)}>{label}</button>)}
+    <div role="tablist" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', ...style }}>
+      {tabs.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={value === id} style={tabBtn(value === id)} onClick={() => onChange(id)}>{label}</button>)}
     </div>
   );
 }
@@ -237,13 +247,13 @@ export function siteName(sites, locationId, none = 'All sites') {
 }
 
 /** A modal sheet over the screen. */
-export function Sheet({ title, onClose, children, width = 560 }) {
+export function Sheet({ title, onClose, children, width = 600 }) {
   return (
     <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '6vh 16px', zIndex: 60, overflowY: 'auto' }}>
-      <div onClick={(e) => e.stopPropagation()} style={{ ...card, width: '100%', maxWidth: width, padding: 20, background: 'var(--bg1)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-          <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--t1)' }}>{title}</div>
-          <button type="button" onClick={onClose} style={{ ...smallBtn, border: 0, background: 'transparent', color: 'var(--t3)' }} aria-label="Close"><Icon name="close" size={16} /></button>
+      <div className="sv" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={title} style={{ ...card, width: '100%', maxWidth: width, padding: 24, borderRadius: 20, background: 'var(--bg1)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 16 }}>
+          <h2 className="sv-h2">{title}</h2>
+          <button type="button" onClick={onClose} style={{ ...smallBtn, width: 48, minHeight: 48, padding: 0, boxShadow: 'none' }} aria-label="Close"><Icon name="close" size={20} /></button>
         </div>
         {children}
       </div>

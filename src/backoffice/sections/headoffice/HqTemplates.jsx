@@ -45,7 +45,7 @@ export default function HqTemplates({ hq, onUse }) {
   if (data.absent) return <AbsentCard message={NOT_SET_UP_6} />;
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(240px, 320px) 1fr', gap: 16, alignItems: 'start' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(260px, 360px) 1fr', gap: 16, alignItems: 'start' }}>
       <div style={{ display: 'grid', gap: 8 }}>
         <button type="button" style={accBtn} onClick={() => { setOpenId('new'); setMsg(null); }}>New template</button>
         {data.loading && <LoadingLine>Loading</LoadingLine>}
@@ -57,10 +57,10 @@ export default function HqTemplates({ hq, onUse }) {
           <button key={t.id} type="button" onClick={() => { setOpenId(t.id); setMsg(null); }}
             style={{ ...card, textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', color: 'var(--t1)', borderColor: openId === t.id ? 'var(--acc)' : 'var(--bdr)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
-              <span style={{ fontWeight: 700, fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.name}</span>
+              <span style={{ fontWeight: 700, fontSize: 19, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.name}</span>
               <DepartmentChip id={t.department} />
             </div>
-            <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 4 }}>{templateWords(t)}</div>
+            <div style={{ fontSize: 15, color: 'var(--t3)', marginTop: 4 }}>{templateWords(t)}</div>
           </button>
         ))}
       </div>
@@ -146,8 +146,8 @@ export function TemplateEditor({ hq, template, onSaved, onDeleted, onUse }) {
 
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 6 }}>
-            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--t1)' }}>Tasks <span style={{ color: 'var(--t3)', fontWeight: 500 }}>({total})</span></div>
-            <div style={{ fontSize: 12, color: 'var(--t3)' }}>Due day counts from the project's start date. Blank = no due date.</div>
+            <div style={{ fontSize: 19, fontWeight: 700, color: 'var(--t1)' }}>Tasks <span style={{ color: 'var(--t3)', fontWeight: 500 }}>({total})</span></div>
+            <div style={{ fontSize: 15, color: 'var(--t3)' }}>Due day counts from the project's start date. Blank = no due date.</div>
           </div>
           {t.tasks.map((task, i) => (
             <div key={task.key}>
@@ -162,16 +162,16 @@ export function TemplateEditor({ hq, template, onSaved, onDeleted, onUse }) {
           <button type="button" style={{ ...smallBtn, marginTop: 8 }} onClick={addTask}>+ Add task</button>
         </div>
         <AmberLine>{msg}</AmberLine>
-        <div style={{ fontSize: 12, color: 'var(--t4)' }}>{departmentLabel(t.department)} · a project made from this keeps its own copy of these tasks.</div>
+        <div style={{ fontSize: 15, color: 'var(--t4)' }}>{departmentLabel(t.department)} · a project made from this keeps its own copy of these tasks.</div>
       </div>
     </div>
   );
 }
 
 function TaskLine({ task, phases, depth = 0, first, last, onChange, onRemove, onMove, onSub }) {
-  const sel = { ...field, padding: '6px 8px', fontSize: 12.5 };
+  const sel = { ...field, padding: '6px 8px', fontSize: 16 };
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(160px, 2fr) 1fr 96px 90px auto', gap: 8, alignItems: 'center', padding: '5px 0', borderBottom: '1px solid var(--bdr)', marginLeft: depth * 26 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(180px, 2fr) 1fr 130px 120px auto', gap: 8, alignItems: 'center', padding: '5px 0', borderBottom: '1px solid var(--bdr)', marginLeft: depth * 26 }}>
       <input style={sel} value={task.title} onChange={(e) => onChange({ title: e.target.value })} placeholder={depth ? 'Sub task' : 'Task'} aria-label={depth ? 'Sub task title' : 'Task title'} />
       <select style={sel} value={task.phase || ''} onChange={(e) => onChange({ phase: e.target.value || null })} aria-label="Phase">
         <option value="">No phase</option>
