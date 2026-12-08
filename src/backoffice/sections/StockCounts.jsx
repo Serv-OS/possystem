@@ -449,10 +449,10 @@ export default function StockCounts({ orgCtx = null, siteId = null }) {
     const filtersOn = sheetFilter.q || sheetFilter.areaId !== 'any' || sheetFilter.category || sheetFilter.uncountedOnly || sheetFilter.varianceOnly;
     const hasAreas = areasOn && active.lines.some(l => l.areaId);
     return (
-      <div style={{ height: '100%', overflowY: 'auto', background: 'var(--bg0)', padding: '18px 20px', maxWidth: 760, margin: '0 auto' }}>
+      <div style={{ height: '100%', overflowY: 'auto', background: 'var(--bg0)', padding: '28px 32px 48px', boxSizing: 'border-box' }}>
         <button onClick={() => { setActive(null); setReview(null); reload(); }} style={{ background: 'transparent', border: 0, color: 'var(--t3)', cursor: 'pointer', fontSize:16, marginBottom: 10 }}>← All counts</button>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 4, gap: 10 }}>
-          <h1 style={{ fontSize: 20, fontWeight: 700, margin: 0, color: 'var(--t1)' }}>{active.name}</h1>
+          <h1 className="sv-h1" style={{ margin: 0 }}>{active.name}</h1>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             {areasOn && !approved && <button onClick={() => refreshActive()} title="Re read the sheet: other counters' figures and completed areas" style={ghost}>Refresh</button>}
             {approved && canOpenReports && locId && (
@@ -662,7 +662,7 @@ export default function StockCounts({ orgCtx = null, siteId = null }) {
 
   const companyTabs = editor ? <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 14 }}><Segmented value={tab} onChange={setTab} options={[{ value: 'counts', label: 'Counts' }, { value: 'plans', label: 'Plans' }, { value: 'templates', label: 'Templates' }]} /><button onClick={() => setLockOpen(true)} style={{ ...ghost, marginLeft: 'auto' }}>Lock period</button></div> : null; // d3 multi
   const lockModal = lockOpen ? <LockPeriodModal siteId={locId} onClose={() => setLockOpen(false)} /> : null; // d3 multi
-  if (editor && tab !== 'counts') return <div style={{ height: '100%', overflowY: 'auto', background: 'var(--bg0)', padding: '22px 26px', maxWidth: 900 }}><h1 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 12px', color: 'var(--t1)' }}>Stock counts</h1>{companyTabs}{tab === 'plans' ? <CountPlansPanel orgCtx={orgCtx} /> : <CountTemplatesPanel orgCtx={orgCtx} />}{lockModal}</div>; // d3 multi
+  if (editor && tab !== 'counts') return <div style={{ height: '100%', overflowY: 'auto', background: 'var(--bg0)', padding: '28px 32px 48px', boxSizing: 'border-box' }}><div className="sv-hello"><div style={{ minWidth: 0 }}><div className="sv-where">Inventory</div><h1 className="sv-h1">Stock counts</h1></div></div>{companyTabs}{tab === 'plans' ? <CountPlansPanel orgCtx={orgCtx} /> : <CountTemplatesPanel orgCtx={orgCtx} />}{lockModal}</div>; // d3 multi
   // ── Count list ──
   return (
     <div style={{ height: '100%', overflowY: 'auto', background: 'var(--bg0)', padding: '28px 32px 48px', boxSizing: 'border-box' }}>

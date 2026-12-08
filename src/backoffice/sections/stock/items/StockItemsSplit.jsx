@@ -107,7 +107,7 @@ function UnitSelect({ value, onChange, style }) {
   );
 }
 
-const fieldStyle = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize:16, outline: 'none', boxSizing: 'border-box' };
+const fieldStyle = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr2, var(--bdr))', borderRadius: 10, padding: '10px 12px', minHeight: 44, fontSize:17, fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' };
 const labelStyle = { display: 'block', fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 5 };
 
 function Field({ label, children }) {
@@ -241,18 +241,20 @@ export default function StockItemsSplit({ orgCtx = null, siteId = null }) {
   };
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '320px 1fr', height: '100%', minHeight: 0, background: 'var(--bg0)' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: '360px 1fr', height: '100%', minHeight: 0, background: 'var(--bg0)' }}>
       {/* ── Left list ── */}
       <aside style={{ borderRight: '1px solid var(--bdr)', background: 'var(--bg1)', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-        <div style={{ padding: 14, position: 'relative' }}>
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search stock items…"
-            style={{ ...fieldStyle, paddingRight: 40 }} />
-          <button onClick={startNew} title="New stock item"
-            style={{ position: 'absolute', top: 14, right: 16, width: 28, height: 28, borderRadius: 6, background: 'var(--acc)', color: '#fff', border: 0, fontSize: 18, lineHeight: 1, cursor: 'pointer' }}>+</button>
-          <div style={{ display: 'flex', gap: 5, marginTop: 10, flexWrap: 'wrap' }}>
+        <div style={{ padding: 16 }}>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search stock items…" aria-label="Search stock items"
+              style={{ ...fieldStyle, flex: 1, minWidth: 0, minHeight: 48, borderRadius: 12, fontSize: 17 }} />
+            <button onClick={startNew} title="New stock item" aria-label="New stock item"
+              style={{ minHeight: 48, padding: '0 16px', borderRadius: 12, background: 'var(--acc)', color: '#0b0c10', border: 0, fontSize: 17, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>+ New</button>
+          </div>
+          <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
             {FILTERS.map(f => (
               <button key={f.id} onClick={() => setFilter(f.id)} style={{
-                fontSize:15, padding: '4px 9px', borderRadius: 5, cursor: 'pointer',
+                fontSize:15, minHeight: 40, padding: '0 14px', borderRadius: 20, cursor: 'pointer', fontFamily: 'inherit', fontWeight: filter === f.id ? 700 : 500,
                 background: filter === f.id ? 'var(--bg3)' : 'transparent', color: filter === f.id ? 'var(--t1)' : 'var(--t3)',
                 border: '1px solid ' + (filter === f.id ? 'var(--bg3)' : 'var(--bdr2, var(--bdr))'),
               }}>{f.label}</button>
@@ -270,7 +272,7 @@ export default function StockItemsSplit({ orgCtx = null, siteId = null }) {
           {loading && <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>Loading…</div>}
           {!loading && filtered.length === 0 && (
             <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>
-              No stock items yet. Press <b>+</b> to add one (e.g. a crate of cans, a bag of flour, a prep batch).
+              No stock items yet. Press <b>+ New</b> to add one (a crate of cans, a bag of flour, a prep batch).
             </div>
           )}
           {filtered.map(it => {
@@ -295,7 +297,7 @@ export default function StockItemsSplit({ orgCtx = null, siteId = null }) {
                   </div>
                   {areasOn && areas.length > 0 && !it.archivedAt && (
                     <select value={it.areaId || ''} onClick={e => e.stopPropagation()} onChange={e => { e.stopPropagation(); changeRowArea(it, e.target.value); }}
-                      title="The area this item lives in" style={{ ...fieldStyle, marginTop: 4, padding: '3px 6px', fontSize:15, width: '100%' }}>
+                      title="The area this item lives in" style={{ ...fieldStyle, marginTop: 4, padding: '6px 10px', fontSize:15, width: '100%' }}>
                       <option value="">No area</option>
                       {areas.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
                     </select>
@@ -313,7 +315,7 @@ export default function StockItemsSplit({ orgCtx = null, siteId = null }) {
           <div style={{ display: 'grid', placeItems: 'center', height: '100%', color: 'var(--t3)', textAlign: 'center', padding: 24 }}>
             <div>
               <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 10 }}><Icon name="package" size={40}/></div>
-              <div style={{ fontSize: 15, color: 'var(--t2)' }}>Select a stock item, or press + to add one.</div>
+              <div style={{ fontSize: 15, color: 'var(--t2)' }}>Pick a stock item, or press + New to add one.</div>
               <div style={{ fontSize:15, marginTop: 6, maxWidth: 360 }}>
                 Stock items are what you hold and buy or make, separate from menu products. Link them to dishes with recipes (coming next).
               </div>
@@ -326,7 +328,7 @@ export default function StockItemsSplit({ orgCtx = null, siteId = null }) {
             {/* header */}
             <div style={{ padding: '16px 22px', borderBottom: '1px solid var(--bdr)', display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
               <div style={{ flex: 1, minWidth: 200 }}>
-                <h1 style={{ fontSize: 21, fontWeight: 600, margin: 0, color: 'var(--t1)' }}>{draft.name || 'New stock item'}</h1>
+                <h1 style={{ fontSize: 28, fontWeight: 700, margin: 0, color: 'var(--t1)', letterSpacing: '-.01em' }}>{draft.name || 'New stock item'}</h1>
                 <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 3 }}>
                   {draft.kind === 'MADE' ? 'Made here' : 'Purchased'} · base unit {draft.baseUnit}
                   {draft.archivedAt && <span style={{ color: 'var(--red, #ef4444)' }}> · archived</span>}

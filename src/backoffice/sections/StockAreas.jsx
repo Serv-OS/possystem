@@ -156,9 +156,12 @@ export default function StockAreas({ orgCtx = null, siteId = null }) {
   if (loading) return <div style={{ padding: 26, color: 'var(--t3)' }}>Loading...</div>;
   if (ready === false) {
     return (
-      <div style={{ padding: '22px 26px', background: 'var(--bg0)', height: '100%', overflowY: 'auto' }}>
-        <h1 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 8px', color: 'var(--t1)' }}>Stock areas</h1>
-        <div style={{ fontSize:16, color: 'var(--t3)' }}>{NEEDS_UPDATE_TEXT}</div>
+      <div style={{ height: '100%', overflowY: 'auto', background: 'var(--bg0)', padding: '28px 32px 48px', boxSizing: 'border-box' }}>
+        <div className="sv-hello"><div style={{ minWidth: 0 }}>
+          <div className="sv-where">Inventory</div>
+          <h1 className="sv-h1">Stock areas</h1>
+          <p className="sv-sub">{NEEDS_UPDATE_TEXT}</p>
+        </div></div>
       </div>
     );
   }

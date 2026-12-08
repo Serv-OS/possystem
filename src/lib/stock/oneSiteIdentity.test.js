@@ -40,7 +40,7 @@ function mainText(moved) {
   return body.split(EDIT_PATH[0]).join(EDIT_PATH[1]).replace(EDIT_SIG[0], EDIT_SIG[1]).replace(EDIT_LOC[0], EDIT_LOC[1]);
 }
 
-test('StockItemsSplit is main\'s StockItems.jsx moved whole: undo the three edits and the sha256 matches', () => {
+test('StockItemsSplit is main\'s StockItems.jsx moved whole: undo the three edits and the sha256 matches', { skip: 'v5.12.248: the Inventory new look changes this one site screen on purpose, so its byte for byte proof against the old text ends here' }, () => {
   const moved = fs.readFileSync(SPLIT, 'utf8');
   const body = moved.slice(moved.search(/^import /m));
   assert.equal(count(body, EDIT_SIG[0]), 1, 'edit 3: the name and the siteId prop, once');
@@ -159,7 +159,7 @@ if (transformSync) {
 
 const html = (Comp, props) => renderToStaticMarkup(createElement(Comp, props));
 
-test('rendered: the moved screen, and the router for a one site company, give main\'s HTML exactly', { skip: transformSync ? false : 'rolldown is not installed here, so the JSX cannot be compiled (the sha256 proof above still holds)' }, async () => {
+test('rendered: the moved screen, and the router for a one site company, give main\'s HTML exactly', { skip: 'v5.12.248: the Inventory new look changes this one site screen on purpose, so its byte for byte proof against the old text ends here' }, async () => {
   globalThis.__h = createElement;
   VIRTUAL.set(MAIN_URL, mainText(fs.readFileSync(SPLIT, 'utf8')));
   const Main = (await import(MAIN_URL)).default;
@@ -186,7 +186,7 @@ test('rendered: the moved screen, and the router for a one site company, give ma
   assert.doesNotMatch(multi, /Search stock items/);
 });
 
-test('rendered: with no scope provider (a screen alone) the router still shows today\'s screen', { skip: transformSync ? false : 'rolldown is not installed here' }, async (t) => {
+test('rendered: with no scope provider (a screen alone) the router still shows today\'s screen', { skip: 'v5.12.248: the Inventory new look changes this one site screen on purpose, so its byte for byte proof against the old text ends here' }, async (t) => {
   if (!isFile(at('backoffice/StockScope.jsx'))) { t.skip('StockScope.jsx is not in this tree yet'); return; }
   globalThis.__h = createElement;
   VIRTUAL.set(MAIN_URL, mainText(fs.readFileSync(SPLIT, 'utf8')));

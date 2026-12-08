@@ -105,7 +105,7 @@ export default function Inventory() {
     <div style={{ display:'flex', height:'100%', overflow:'hidden' }}>
 
       {/* Left panel — filters */}
-      <div style={{ width:200, borderRight:'1px solid var(--bdr)', background:'var(--bg1)', flexShrink:0, overflowY:'auto', padding:'14px 10px' }}>
+      <div style={{ width:240, borderRight:'1px solid var(--bdr)', background:'var(--bg1)', flexShrink:0, overflowY:'auto', padding:'16px 12px' }}>
         {/* Summary pills */}
         <div style={{ marginBottom:16 }}>
           <div style={{ fontSize:15, fontWeight:800, color:'var(--t4)', marginBottom:8, padding:'0 4px' }}>Today</div>
@@ -121,13 +121,13 @@ export default function Inventory() {
 
         <div style={{ fontSize:15, fontWeight:800, color:'var(--t4)', marginBottom:8, padding:'0 4px' }}>Status</div>
         {[['all','All items'], ['tracked','Tracked only'], ['low','Low / critical'], ['86d',"86'd"]].map(([id, label]) => (
-          <button key={id} onClick={() => setStatusFilter(id)} style={{ width:'100%', padding:'7px 8px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', fontSize:15, fontWeight:statusFilter===id?700:400, border:'none', background:statusFilter===id?'var(--acc-d)':'transparent', color:statusFilter===id?'var(--acc)':'var(--t2)', textAlign:'left', marginBottom:1, borderLeft:`2px solid ${statusFilter===id?'var(--acc)':'transparent'}` }}>{label}</button>
+          <button key={id} onClick={() => setStatusFilter(id)} style={{ width:'100%', padding:'8px 10px', minHeight:44, borderRadius:8, cursor:'pointer', fontFamily:'inherit', fontSize:16, fontWeight:statusFilter===id?700:400, border:'none', background:statusFilter===id?'var(--acc-d)':'transparent', color:statusFilter===id?'var(--acc)':'var(--t2)', textAlign:'left', marginBottom:1, borderLeft:`2px solid ${statusFilter===id?'var(--acc)':'transparent'}` }}>{label}</button>
         ))}
 
         <div style={{ height:1, background:'var(--bdr)', margin:'12px 0' }}/>
         <div style={{ fontSize:15, fontWeight:800, color:'var(--t4)', marginBottom:8, padding:'0 4px' }}>Category</div>
         {[{id:'all',label:'All categories'}, {id:OPTIONS_FILTER,label:'Options (sub items)'}, ...cats].map(c => (
-          <button key={c.id} onClick={() => setCatFilter(c.id)} style={{ width:'100%', padding:'7px 8px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', fontSize:15, fontWeight:catFilter===c.id?700:400, border:'none', background:catFilter===c.id?'var(--acc-d)':'transparent', color:catFilter===c.id?'var(--acc)':'var(--t2)', textAlign:'left', marginBottom:1, borderLeft:`2px solid ${catFilter===c.id?'var(--acc)':'transparent'}` }}>{c.label}</button>
+          <button key={c.id} onClick={() => setCatFilter(c.id)} style={{ width:'100%', padding:'8px 10px', minHeight:44, borderRadius:8, cursor:'pointer', fontFamily:'inherit', fontSize:16, fontWeight:catFilter===c.id?700:400, border:'none', background:catFilter===c.id?'var(--acc-d)':'transparent', color:catFilter===c.id?'var(--acc)':'var(--t2)', textAlign:'left', marginBottom:1, borderLeft:`2px solid ${catFilter===c.id?'var(--acc)':'transparent'}` }}>{c.label}</button>
         ))}
       </div>
 

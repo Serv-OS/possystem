@@ -57,3 +57,21 @@ test('Floor plan 5.12.247: the plan zooms to fill the work area and drags are di
   assert.match(src, /setZoomPick\(null\)/, 'Fit puts the zoom back to fit the screen');
   assert.doesNotMatch(src, /Section changes save straight away\. \{TILLS_TEXT\}/, 'no dumped save note in the side panel');
 });
+
+test('Inventory 5.12.248: the seven pages sit in the new look wrapper, other pages do not', () => {
+  const app = read('../backoffice/BackOfficeApp.jsx');
+  for (const s of ['inventory', 'stock-overview', 'stock-counts', 'stock-areas', 'stock-transfers', 'wastage', 'stock-items']) {
+    assert.match(app, new RegExp(`section === '${s}'\\s*&& <InventoryLook>`), s);
+  }
+  assert.doesNotMatch(app, /section === 'stock-reports' && <InventoryLook>/);
+  assert.doesNotMatch(app, /section === 'recipes'\s*&& <InventoryLook>/);
+  const look = read('../backoffice/kit/InventoryLook.jsx');
+  assert.match(look, /className="sv bo-workspace"/, 'fills the whole page');
+  const msm = read('../backoffice/sections/msm/msmUi.jsx');
+  assert.match(msm, /minHeight: small \? 44 : 48/, 'new look buttons 48 (44 small)');
+  for (const p of ['StockOverview', 'StockCounts', 'StockAreas', 'StockTransfers', 'Wastage']) {
+    const src = read(`../backoffice/sections/${p}.jsx`);
+    assert.match(src, /className="sv-hello"/, p);
+    assert.doesNotMatch(src, /maxWidth: (760|900|1040) \}/, `${p} no width cap`);
+  }
+});
