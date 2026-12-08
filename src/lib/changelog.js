@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.238',
+    date: '8 Dec 2026',
+    items: [
+      'Back Office, AI Manager: now uses the whole width of the screen. The things that need a Yes or No are on the left; what the AI did, the morning brief, your AI team and alerts are on the right. On a smaller screen they stack.',
+    ],
+  },
+  {
     v: '5.12.237',
     date: '8 Dec 2026',
     items: [
