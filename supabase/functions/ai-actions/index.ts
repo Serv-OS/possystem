@@ -58,6 +58,7 @@ const briefLevelOf = (v: unknown) => (v === 'off' ? 'off' : 'suggest');
 import { isDoctorKind, doctorPayload, topicOf, DOCTOR_AGENT, DOCTOR_AUTONOMY, doctorAutonomyOf, AUTONOMY_WORDS } from '../_shared/deviceDoctor.js';
 import { runDoctorAction } from '../_shared/deviceDoctorExec.ts';
 import { cleanAlertDevice, cleanOpenUrl } from '../_shared/aiNotify.js';
+import { SHIFT_AGENT, SHIFT_LEVELS, shiftLevelOf } from '../_shared/shiftManager.js';
 import {
   pickImpactVenues, impactClock, impactPeriod, impactFrom, isPrinterFix, nextFixes, fixWindow, ticketsAfterFix,
   MAX_ROWS, PAGE_ROWS, MAX_FIXES_CHECKED,
@@ -110,6 +111,12 @@ async function stillWaiting(item: any): Promise<string | null> {
     if (!ts || ts.location_id !== item.location_id) return 'That timesheet is no longer there. Nothing was done.';
     if (!ts.clock_out) return 'That shift is open again. Nothing was done.';
     if (ts.status === 'approved' || ts.status === 'paid') return 'Already approved. Nothing was done.';
+  }
+  // 5.12.235: the Shift manager's clock out. Someone clocked them out already: nothing to do.
+  if (item.kind === 'timesheet.clock_out') {
+    const { data: ts } = await ops.from('wf_timesheets').select('id, location_id, clock_out').eq('id', id).maybeSingle();
+    if (!ts || ts.location_id !== item.location_id) return 'That timesheet is no longer there. Nothing was done.';
+    if (ts.clock_out) return 'Already clocked out. Nothing was done.';
   }
   if (item.kind === 'timeoff.decide') {
     const { data: lv } = await ops.from('wf_time_off').select('id, location_id, status').eq('id', id).maybeSingle();
@@ -204,12 +211,13 @@ Deno.serve(async (req) => {
     if (action === 'agent_settings') {
       if (caller.kind !== 'office' || !caller.orgId) return json({ ok: true, device_doctor: null, morning_brief: null, may_change: false });
       // 5.12.233: every agent the AI Manager lists (Device doctor, morning brief).
-      const { data, error } = await ops.from('ai_agent_settings').select('agent, autonomy').eq('org_id', caller.orgId).in('agent', [DOCTOR_AGENT, BRIEF_AGENT]);
+      const { data, error } = await ops.from('ai_agent_settings').select('agent, autonomy').eq('org_id', caller.orgId).in('agent', [DOCTOR_AGENT, BRIEF_AGENT, SHIFT_AGENT]);
       if (error && isMissingTable(error)) return json({ ok: true, device_doctor: null, morning_brief: null, may_change: false, needs_update: true });
       const rows = (data ?? []) as any[];
       const level = doctorAutonomyOf(rows.find((r) => r.agent === DOCTOR_AGENT)?.autonomy);
       const brief = briefLevelOf(rows.find((r) => r.agent === BRIEF_AGENT)?.autonomy);
-      return json({ ok: true, device_doctor: { level, words: AUTONOMY_WORDS[level] }, morning_brief: { level: brief }, may_change: mayChangeAgents });
+      const shift = shiftLevelOf(rows.find((r) => r.agent === SHIFT_AGENT)?.autonomy);
+      return json({ ok: true, device_doctor: { level, words: AUTONOMY_WORDS[level] }, morning_brief: { level: brief }, shift_manager: { level: shift }, may_change: mayChangeAgents });
     }
     if (action === 'set_agent') {
       if (!mayChangeAgents) return json({ error: 'Only an owner or admin can change this.' }, 403);
@@ -217,6 +225,8 @@ Deno.serve(async (req) => {
       const want = String(body?.autonomy || '');
       if (agent === DOCTOR_AGENT) {
         if (!DOCTOR_AUTONOMY.includes(want)) return json({ error: 'Choose Fix by itself, Suggest only or Off.' }, 400);
+      } else if (agent === SHIFT_AGENT) {
+        if (!SHIFT_LEVELS.includes(want)) return json({ error: 'Choose On or Off.' }, 400);
       } else if (agent === BRIEF_AGENT) {
         if (!BRIEF_LEVELS.includes(want)) return json({ error: 'Choose On or Off.' }, 400);
       } else {
@@ -231,6 +241,7 @@ Deno.serve(async (req) => {
         throw new Error(error.message);
       }
       if (agent === BRIEF_AGENT) return json({ ok: true, morning_brief: { level: want }, may_change: true });
+      if (agent === SHIFT_AGENT) return json({ ok: true, shift_manager: { level: want }, may_change: true });
       return json({ ok: true, device_doctor: { level: want, words: AUTONOMY_WORDS[want] }, may_change: true });
     }
 

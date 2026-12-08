@@ -25,7 +25,7 @@ import { DOCTOR_KINDS, DOCTOR_AGENT, doctorDoneWords } from './deviceDoctor.js';
 // ── kinds ────────────────────────────────────────────────────────────────────────────────────
 
 /** Kinds that WRITE through manager-approve when a person says Yes (the morning brief's). */
-export const MANAGER_APPROVE_KINDS = Object.freeze(['timesheet.approve', 'timeoff.decide', 'po.raise']);
+export const MANAGER_APPROVE_KINDS = Object.freeze(['timesheet.approve', 'timeoff.decide', 'po.raise', 'timesheet.clock_out']);   // 5.12.235: clock out (Shift manager)
 /**
  * Kinds that WRITE when a person says Yes. 5.12.226: the Device doctor's three (printer.update_ip,
  * print.retry, unifi.fixed_ip) run in _shared/deviceDoctorExec.ts, behind the same fence.
@@ -34,7 +34,7 @@ export const WRITE_KINDS = Object.freeze([...MANAGER_APPROVE_KINDS, ...DOCTOR_KI
 /** Info only: Yes means "seen", nothing runs. */
 export const INFO_KINDS = Object.freeze(['note']);
 export const ACTION_KINDS = Object.freeze([...WRITE_KINDS, ...INFO_KINDS]);
-export const AGENTS = Object.freeze(['morning_brief', DOCTOR_AGENT]);
+export const AGENTS = Object.freeze(['morning_brief', DOCTOR_AGENT, 'shift_manager']);
 export const isManagerApproveKind = (kind) => MANAGER_APPROVE_KINDS.includes(String(kind || ''));
 export const STATUSES = Object.freeze(['pending', 'approved', 'declined', 'done', 'failed', 'expired']);
 /** How far each agent may go: 'off' stops it, 'suggest' (the morning brief's only level). 5.12.227: the
@@ -109,6 +109,8 @@ export function approveBody(item) {
   switch (item?.kind) {
     case 'timesheet.approve':
       return UUID.test(String(p.target_id || '')) ? { action: 'timesheet.approve', ops_location_id: loc, target_id: p.target_id } : null;
+    case 'timesheet.clock_out':
+      return UUID.test(String(p.target_id || '')) ? { action: 'timesheet.clock_out', ops_location_id: loc, target_id: p.target_id } : null;
     case 'timeoff.decide':
       if (!UUID.test(String(p.target_id || ''))) return null;
       if (p.decision !== 'approved' && p.decision !== 'denied') return null;
@@ -157,6 +159,7 @@ export function resultWords(item) {
       return `Order ${r.reference || ''} raised and sent to the supplier.`.replace('  ', ' ');
     }
     if (item.kind === 'timesheet.approve') return 'Done: timesheet approved.';
+    if (item.kind === 'timesheet.clock_out') return 'Done: clocked out. Fix the time in Timesheets if they left earlier.';
     if (item.kind === 'timeoff.decide') return item.payload?.decision === 'denied' ? 'Done: time off declined.' : 'Done: time off approved.';
     if (DOCTOR_KINDS.includes(item.kind)) return doctorDoneWords(item);
     return 'Done.';
