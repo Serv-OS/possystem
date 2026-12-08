@@ -1,5 +1,15 @@
 export const CHANGELOG = [
   {
+    v: '5.12.241',
+    date: '8 Dec 2026',
+    items: [
+      'Back Office, Menu manager: category names are never cut off. Long names wrap onto a second line, and the move and edit buttons sit over the row only while you point at it.',
+      'Menu manager: new look. Bigger text everywhere (nothing smaller than before), bigger boxes to type in, bigger tabs and add buttons. Labels are no longer in capitals.',
+      'While an item is open, the Menus list on the left steps aside so the item grid keeps its room. Close the item and it comes back.',
+      'The item grid still shows the same 6 columns as the POS screen.',
+    ],
+  },
+  {
     v: '5.12.240',
     date: '8 Dec 2026',
     items: [
