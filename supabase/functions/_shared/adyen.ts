@@ -31,9 +31,10 @@
 //   ADYEN_ENV is ONLY the fallback when a request cannot be tied to a venue
 //   row (default 'test'). It never picks the secret set for a known venue.
 //
-// Hosting per region: UK uses Adyen's EU data centre (Drop-in 'live',
-// terminal-api-live.adyen.com); US uses 'live-us' and
-// terminal-api-live-us.adyen.com. Checkout live is
+// Hosting follows the DATA CENTRE of the Adyen company account, not the
+// region: FranPOS is in the EU data centre for UK AND US (Drop-in 'live',
+// terminal-api-live.adyen.com). ADYEN_LIVE_<REGION>_DATA_CENTRE=US would
+// switch a set to 'live-us' and terminal-api-live-us.adyen.com. Checkout live is
 // https://<REGION PREFIX>-checkout-live.adyenpayments.com/checkout/v72.
 // Management, LEM and BCL live hosts are the same for both regions.
 //
@@ -98,6 +99,7 @@
 export type AdyenEnv = 'test' | 'live';
 export type AdyenRegion = 'UK' | 'US';
 export type AdyenDropinEnvironment = 'test' | 'live' | 'live-us';
+export type AdyenDataCentre = 'EU' | 'US';
 export interface AdyenTarget { env: AdyenEnv; region: AdyenRegion }
 
 export const ADYEN_REGIONS: readonly AdyenRegion[] = ['UK', 'US'] as const;
@@ -127,6 +129,7 @@ export const ADYEN_SECRET_SUFFIXES = {
   managementBase: 'MGMT_BASE',
   lemBase: 'LEM_BASE',
   balancePlatformBase: 'BP_BASE',
+  dataCentre: 'DATA_CENTRE',
 } as const;
 export type AdyenSecretField = keyof typeof ADYEN_SECRET_SUFFIXES;
 
@@ -156,7 +159,8 @@ export const ADYEN_DEFAULT_BASES: Record<AdyenEnv, { checkoutBase: string; manag
 export interface AdyenConfig {
   env: AdyenEnv;
   live: boolean;
-  region: AdyenRegion;                        // 'UK' | 'US', the secret set and hosts this config was built for
+  region: AdyenRegion;                        // 'UK' | 'US', the secret set this config was built for
+  dataCentre: AdyenDataCentre;                // 'EU' | 'US': the Adyen data centre of the company account (hosts follow this)
   dropinEnvironment: AdyenDropinEnvironment;  // Drop-in / Components `environment`: 'test' | 'live' | 'live-us'
   configured: boolean;     // test: apiKey set. live: apiKey AND prefix AND merchant account set (region set).
   missing: string[];       // secret NAMES that block `configured`, never values
@@ -229,9 +233,25 @@ export function adyenRegionFromRow(row: { region?: unknown } | null | undefined,
 }
 
 // The Adyen Drop-in / Components `environment` option for a venue.
-export function dropinEnvironmentFor(env: unknown, region: unknown): AdyenDropinEnvironment {
+// The DATA CENTRE is a property of the Adyen COMPANY account, not of the
+// venue's country. ServOS trades through the FranPOS company, which Adyen
+// hosts in the EU data centre for BOTH its UK and its US merchant accounts
+// (the US prefix answers on <prefix>-checkout-live, there is no -live-us
+// host, and the US client key only works with Drop-in 'live'). So the
+// default is EU everywhere; ADYEN_LIVE_<REGION>_DATA_CENTRE=US switches a
+// region set to Adyen's US data centre if a US company account is ever used.
+// KEEP IN SYNC with src/lib/payments/adyenEnv.js.
+export function adyenDataCentre(value: unknown): AdyenDataCentre {
+  const v = String(value ?? '').trim().toUpperCase().replace(/^LIVE-/, '');
+  return v === 'US' || v === 'USA' ? 'US' : 'EU';
+}
+
+// The Adyen Drop-in / Components `environment` option for a venue. It
+// follows the DATA CENTRE (above), never the venue's country: a US venue on
+// the FranPOS company is 'live', exactly like a UK venue.
+export function dropinEnvironmentFor(env: unknown, _region?: unknown, dataCentre?: unknown): AdyenDropinEnvironment {
   if (normalizeAdyenEnv(env) !== 'live') return 'test';
-  return normaliseAdyenRegion(region) === 'US' ? 'live-us' : 'live';
+  return adyenDataCentre(dataCentre) === 'US' ? 'live-us' : 'live';
 }
 
 // ── Secret names ─────────────────────────────────────────────────────────────
@@ -322,6 +342,7 @@ export function resolveAdyenConfig(
   const orTest = (field: AdyenSecretField): string => read(field) || read(field, 'test');
   const override = (field: AdyenSecretField): string => { const v = read(field); return v ? trimSlash(v) : ''; };
   const defaults = ADYEN_DEFAULT_BASES[e];
+  const dataCentre = adyenDataCentre(read('dataCentre'));
 
   const missing: string[] = [];
   if (!apiKey) missing.push(adyenSecretName(secretEnv, 'apiKey', region));
@@ -332,7 +353,8 @@ export function resolveAdyenConfig(
     env: e,
     live,
     region,
-    dropinEnvironment: dropinEnvironmentFor(e, region),
+    dataCentre,
+    dropinEnvironment: dropinEnvironmentFor(e, region, dataCentre),
     configured: missing.length === 0,
     missing,
     apiKey,
@@ -344,7 +366,7 @@ export function resolveAdyenConfig(
     managementBase: override('managementBase') || defaults.managementBase,
     lemBase: override('lemBase') || defaults.lemBase,
     balancePlatformBase: override('balancePlatformBase') || defaults.balancePlatformBase,
-    deviceBase: override('deviceBase') || (live ? liveTerminalApiBase(region) : defaults.deviceBase),
+    deviceBase: override('deviceBase') || (live ? liveTerminalApiBase(dataCentre) : defaults.deviceBase),
     deviceBaseOverride: !!override('deviceBase'),
     managementKey: orApiKey('managementKey'),
     lemKey: orApiKey('lemKey'),
@@ -797,9 +819,10 @@ export function terminalEndpointFor(deviceBase: string, merchantAccount: string,
 // host from the region (an explicit argument wins, else the config's own
 // region), and test keeps the test default. liveTerminalApiBase sits with the
 // resolver above. KEEP IN SYNC with src/lib/payments/adyenEnv.js.
-export function terminalEndpointForConfig(cfg: Pick<AdyenConfig, 'live' | 'deviceBase' | 'deviceBaseOverride'> & { region?: AdyenRegion | string }, merchantAccount: string, poiid: string, mode: 'sync' | 'async', region?: AdyenRegion | string | null): string {
-  const r = region ?? cfg.region ?? 'UK';
-  const base = (cfg.live && !cfg.deviceBaseOverride) ? liveTerminalApiBase(r) : cfg.deviceBase;
+export function terminalEndpointForConfig(cfg: Pick<AdyenConfig, 'live' | 'deviceBase' | 'deviceBaseOverride'> & { region?: AdyenRegion | string; dataCentre?: AdyenDataCentre | string }, merchantAccount: string, poiid: string, mode: 'sync' | 'async', _region?: AdyenRegion | string | null): string {
+  // The host follows the company's DATA CENTRE (cfg.dataCentre), never the
+  // venue's country: the region argument is kept for the call sites only.
+  const base = (cfg.live && !cfg.deviceBaseOverride) ? liveTerminalApiBase(adyenDataCentre(cfg.dataCentre)) : cfg.deviceBase;
   return terminalEndpointFor(base, merchantAccount, poiid, mode);
 }
 
