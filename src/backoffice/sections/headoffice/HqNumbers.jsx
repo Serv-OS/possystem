@@ -110,9 +110,9 @@ export default function HqNumbers({ hq }) {
 function Group({ title, note, children }) {
   return (
     <div style={{ ...card, padding: 16 }}>
-      <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--t1)', marginBottom: 10 }}>{title}</div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>{children}</div>
-      {note && <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 10, lineHeight: 1.5 }}>{note}</div>}
+      <div style={{ fontSize: 19, fontWeight: 700, color: 'var(--t1)', marginBottom: 10 }}>{title}</div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>{children}</div>
+      {note && <div style={{ fontSize: 15, color: 'var(--t3)', marginTop: 10, lineHeight: 1.5 }}>{note}</div>}
     </div>
   );
 }
@@ -130,7 +130,7 @@ function SysBox({ label, sys, value, onChange, format, inputMode = 'decimal', wi
         {overriding && <Chip tone="orn">Override</Chip>}
       </div>
       <input style={{ ...field, borderColor: overriding ? 'var(--orn)' : undefined }} inputMode={inputMode} value={value} onChange={onChange} placeholder={has ? 'Override' : 'Type it'} title={sys?.words || ''} />
-      <div style={{ fontSize: 11.5, color: 'var(--t3)', lineHeight: 1.45 }}>{sys?.words || ''}{sys?.hint ? ` ${sys.hint}` : ''}</div>
+      <div style={{ fontSize: 15, color: 'var(--t3)', lineHeight: 1.45 }}>{sys?.words || ''}{sys?.hint ? ` ${sys.hint}` : ''}</div>
     </div>
   );
 }
@@ -217,25 +217,25 @@ function LogDay({ hq, recent, onSaved }) {
 
   return (
     <div style={{ display: 'grid', gap: 12 }}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12, maxWidth: 560 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14, maxWidth: 720 }}>
         <Field label="Site"><select style={field} value={siteId} onChange={(e) => setSiteId(e.target.value)}>{hq.sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
         <Field label="Business date"><input type="date" style={field} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
       </div>
       {loadingRow && <LoadingLine>Loading that day</LoadingLine>}
       {!sysReady && <LoadingLine>Reading the POS, Workforce, stock, the forecast and reviews for this day</LoadingLine>}
       {sysReady && sys.problems.map((p, i) => <AmberLine key={i}>{p}</AmberLine>)}
-      <div style={{ fontSize: 12.5, color: 'var(--t3)', lineHeight: 1.5 }}>
+      <div style={{ fontSize: 16, color: 'var(--t3)', lineHeight: 1.5 }}>
         Each box shows what ServOS already knows for this site and day, and where it came from. Leave a box blank to keep that figure. Type in a box only to override it; the scorecard tags an override.
       </div>
       <Group title="Prime cost inputs" note={sys.demoLeftOut ? 'Demo sales are left out, the same as the reports.' : null}>
         {box('net_sales', 'Net sales', money)}{box('cogs', 'COGS', money)}{box('labour', 'Labour', money)}
-        <div style={{ alignSelf: 'end', fontSize: 13, color: prime === null ? 'var(--t4)' : 'var(--t1)', fontWeight: 600 }}>
+        <div style={{ alignSelf: 'end', fontSize: 17, color: prime === null ? 'var(--t4)' : 'var(--t1)', fontWeight: 600 }}>
           {prime === null ? 'Prime cost needs all three' : `Prime cost reads ${prime}%`}
         </div>
       </Group>
       <Group title="Projected sales by service period" note={partsNote}>
         {periods.map(partBox)}
-        {!periods.length && sysReady && <div style={{ fontSize: 12.5, color: 'var(--t3)', gridColumn: '1 / -1' }}>No service periods and no forecast for this day.</div>}
+        {!periods.length && sysReady && <div style={{ fontSize: 16, color: 'var(--t3)', gridColumn: '1 / -1' }}>No service periods and no forecast for this day.</div>}
       </Group>
       <Group title="Team and guests">
         {box('reviews_count', 'New reviews', (n) => num(n), { inputMode: 'numeric' })}
@@ -248,7 +248,7 @@ function LogDay({ hq, recent, onSaved }) {
       <AmberLine>{msg}</AmberLine>
       <GreenLine>{saved}</GreenLine>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-        <div style={{ fontSize: 12.5, color: 'var(--t3)' }}>Cash comes from the safe: see Safe and banking. Saving keeps today's figures as a record for the owner, overrides and all.</div>
+        <div style={{ fontSize: 16, color: 'var(--t3)' }}>Cash comes from the safe: see Safe and banking. Saving keeps today's figures as a record for the owner, overrides and all.</div>
         <button type="button" style={{ ...accBtn, ...disabled(saving || !siteId || !date || !sysReady) }} disabled={saving || !siteId || !date || !sysReady} onClick={save}>{saving ? 'Saving' : 'Save the day'}</button>
       </div>
     </div>
@@ -275,16 +275,16 @@ function ImportCsv({ hq, onSaved }) {
   };
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 260px', gap: 14, alignItems: 'start' }}>
+    <div className="sv-cols">
       <div style={{ ...card, padding: 16, display: 'grid', gap: 10 }}>
-        <textarea style={{ ...field, minHeight: 220, resize: 'vertical', ...mono, fontSize: 12 }} value={text} onChange={(e) => setText(e.target.value)} placeholder={CSV_TEMPLATE} spellCheck={false} />
+        <textarea style={{ ...field, minHeight: 220, resize: 'vertical', ...mono, fontSize: 15 }} value={text} onChange={(e) => setText(e.target.value)} placeholder={CSV_TEMPLATE} spellCheck={false} />
         {errors.length > 0 && (
-          <div style={{ border: '1px solid var(--orn)', borderRadius: 8, padding: '10px 12px', fontSize: 12.5, color: 'var(--orn)' }}>
+          <div style={{ border: '1px solid var(--orn)', borderRadius: 8, padding: '10px 12px', fontSize: 16, color: 'var(--orn)' }}>
             <div style={{ fontWeight: 700, marginBottom: 4 }}>Nothing was imported. Fix these and try again:</div>
             {errors.map((e, i) => <div key={i}>{e}</div>)}
           </div>
         )}
-        {ignored.length > 0 && <div style={{ fontSize: 12, color: 'var(--t3)' }}>Columns left out: {ignored.join(', ')}</div>}
+        {ignored.length > 0 && <div style={{ fontSize: 15, color: 'var(--t3)' }}>Columns left out: {ignored.join(', ')}</div>}
         <AmberLine>{msg}</AmberLine>
         <GreenLine>{done}</GreenLine>
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
@@ -293,12 +293,12 @@ function ImportCsv({ hq, onSaved }) {
         </div>
       </div>
       <div style={{ ...card, padding: 16 }}>
-        <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--t1)', marginBottom: 8 }}>Columns</div>
-        <div style={{ fontSize: 12, color: 'var(--t3)', lineHeight: 1.6 }}>One row per site per day. The header row is required; store and date must be there, the rest may be blank. Labor or labour, site or store, both read.</div>
+        <div style={{ fontSize: 19, fontWeight: 700, color: 'var(--t1)', marginBottom: 8 }}>Columns</div>
+        <div style={{ fontSize: 15, color: 'var(--t3)', lineHeight: 1.6 }}>One row per site per day. The header row is required; store and date must be there, the rest may be blank. Labor or labour, site or store, both read.</div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 10 }}>
-          {CSV_COLUMNS.map((c) => <span key={c} className="mono" style={{ ...mono, fontSize: 11, color: 'var(--t2)', border: '1px solid var(--bdr)', borderRadius: 5, padding: '1px 6px' }}>{c}</span>)}
+          {CSV_COLUMNS.map((c) => <span key={c} className="mono" style={{ ...mono, fontSize: 15, color: 'var(--t2)', border: '1px solid var(--bdr)', borderRadius: 5, padding: '1px 6px' }}>{c}</span>)}
         </div>
-        <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 10 }}>Your sites: {hq.sites.map((s) => s.name).join(', ') || 'none found'}</div>
+        <div style={{ fontSize: 15, color: 'var(--t3)', marginTop: 10 }}>Your sites: {hq.sites.map((s) => s.name).join(', ') || 'none found'}</div>
       </div>
     </div>
   );

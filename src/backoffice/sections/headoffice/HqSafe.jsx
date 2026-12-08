@@ -145,7 +145,7 @@ export default function HqSafe({ hq }) {
       <GreenLine>{saved}</GreenLine>
       {!hq.sites.length && !loading && <EmptyCard title="No sites yet" body="The safe belongs to a site. None were found for this login." />}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
         <StatTile label="Safe balance" value={money2(balance, currency)} tone={ragOf('cash_held', balance, band.cash_held)} note={summary.used ? `${site?.name || 'Site'}, on the ledger` : 'Nothing on the ledger yet'} icon="lock" />
         <StatTile label="In transit to bank" value={money2(summary.inTransit, currency)} note="Prepared or banked, not yet confirmed" icon="bank" />
         <StatTile label="Days since banking" value={summary.unbankedDays === null ? NA : num(summary.unbankedDays)} tone={ragOf('unbanked_days', summary.unbankedDays, band.unbanked_days)} note={summary.lastDeposit ? `Last bag ${dateText(summary.lastDeposit.business_date, currency)}` : 'No bag prepared yet'} icon="calendar" />
@@ -206,7 +206,7 @@ export default function HqSafe({ hq }) {
                     <div style={{ display: 'flex', gap: 6 }}>
                       {next && <button type="button" style={{ ...smallBtn, ...disabled(busy) }} disabled={busy} onClick={() => nextDeposit(d)}>{next === 'banked' ? 'Mark banked' : 'Confirm'}</button>}
                       {next && <button type="button" style={{ ...smallBtn, color: 'var(--red)', ...disabled(busy) }} disabled={busy} onClick={() => cancelDeposit(d)}>Cancel</button>}
-                      {!next && <span style={{ fontSize: 12, color: 'var(--t4)' }}>{d.status === 'confirmed' ? 'Done' : NA}</span>}
+                      {!next && <span style={{ fontSize: 15, color: 'var(--t4)' }}>{d.status === 'confirmed' ? 'Done' : NA}</span>}
                     </div>
                   </td>
                 </tr>
@@ -332,7 +332,7 @@ function CountSheet({ hq, siteId, today, expected, currency, onClose, onSaved })
           </div>
         )}
         <Field label="Note"><input style={field} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Anything the owner should know" /></Field>
-        <div style={{ fontSize: 13.5, fontWeight: 700, color: toneOf }}>{outcome.words}</div>
+        <div style={{ fontSize: 19, fontWeight: 700, color: toneOf }}>{outcome.words}</div>
         <AmberLine>{msg}</AmberLine>
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
           <button type="button" style={btn} onClick={onClose}>Close</button>
@@ -369,7 +369,7 @@ function DepositSheet({ hq, siteId, today, balance, keepBack, currency, onClose,
           <Field label="Amount"><input style={{ ...field, ...mono }} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} autoFocus /></Field>
           <Field label="Bag reference"><input style={{ ...field, ...mono }} value={bag} onChange={(e) => setBag(e.target.value)} placeholder="Bag number" /></Field>
         </div>
-        <div style={{ fontSize: 12, color: 'var(--t3)' }}>
+        <div style={{ fontSize: 15, color: 'var(--t3)' }}>
           {keepBack ? `Suggested: the balance less the ${money2(keepBack, currency)} the site keeps back (the Cash held target).` : 'Suggested: the whole balance. Set a Cash held target to keep some back for floats.'}
         </div>
         <Field label="Bank"><input style={field} value={bank} onChange={(e) => setBank(e.target.value)} placeholder="Which bank or account" /></Field>
@@ -397,8 +397,8 @@ function SmallMovement({ title, sign, currency, busy, onPost }) {
   };
   return (
     <div style={{ ...card, display: 'grid', gap: 10 }}>
-      <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--t1)' }}>{title}</div>
-      <div style={{ display: 'grid', gridTemplateColumns: '120px 1fr', gap: 10 }}>
+      <div style={{ fontSize: 19, fontWeight: 700, color: 'var(--t1)' }}>{title}</div>
+      <div style={{ display: 'grid', gridTemplateColumns: '160px 1fr', gap: 10 }}>
         <Field label="Amount"><input style={{ ...field, ...mono }} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" /></Field>
         <Field label="Note"><input style={field} value={note} onChange={(e) => setNote(e.target.value)} placeholder={sign < 0 ? 'What it paid for' : 'Where it came from'} /></Field>
       </div>
