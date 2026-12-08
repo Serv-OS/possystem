@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.246',
+    date: '8 Dec 2026',
+    items: [
+      'Back Office, Floor plan: uses the whole screen. No frame or margin round it, and the plan fills the space to the bottom.',
+    ],
+  },
+  {
     v: '5.12.245',
     date: '8 Dec 2026',
     items: [

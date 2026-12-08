@@ -432,7 +432,7 @@ export default function FloorPlanBuilder() {
   const tableLabel = (id) => tablesForThisLocation.find(t => t.id === id)?.label || id;
 
   return (
-    <div className="sv sv-form" style={{ display:'flex', height:'100%', overflow:'hidden' }}>
+    <div className="sv sv-form bo-workspace" style={{ display:'flex', height:'100%', minHeight:0, overflow:'hidden' }}>
       <style>{SV_CSS}</style>
 
       {/* ── Left panel ── */}
@@ -698,7 +698,7 @@ export default function FloorPlanBuilder() {
         <div
           ref={canvasRef}
           style={{
-            position:'relative', minWidth:700, minHeight:600,
+            position:'relative', minWidth:700, minHeight:'max(600px, calc(100% - 110px))',
             margin:20, background:'var(--bg1)',
             border:'1px solid var(--bdr)', borderRadius:16,
             userSelect:'none', cursor: dragging ? 'grabbing' : 'default',
