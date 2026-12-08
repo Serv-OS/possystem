@@ -143,7 +143,7 @@ export async function getAgents(invoke) {
   try {
     const { data, error } = await withTimeout(invoke('ai-actions', { body: { action: 'agent_settings' } }), AI_ACTIONS_LIST_TIMEOUT_MS, 'Agent settings');
     if (error || !data || data.error) return { ok: false, error: await errorWords(error, data, 'The AI agents could not be read.') };
-    return { ok: true, doctor: data.device_doctor?.level || null, brief: data.morning_brief?.level || (data.device_doctor ? 'suggest' : null), shift: data.shift_manager?.level || (data.device_doctor ? 'suggest' : null), mayChange: data.may_change === true, needsUpdate: data.needs_update === true };
+    return { ok: true, doctor: data.device_doctor?.level || null, brief: data.morning_brief?.level || (data.device_doctor ? 'suggest' : null), shift: data.shift_manager?.level || (data.device_doctor ? 'suggest' : null), stock: data.stock_watch?.level || (data.device_doctor ? 'suggest' : null), customers: data.customer_care?.level || (data.device_doctor ? 'suggest' : null), money: data.cards_cash?.level || (data.device_doctor ? 'suggest' : null), mayChange: data.may_change === true, needsUpdate: data.needs_update === true };
   } catch (e) {
     return { ok: false, error: e instanceof TimeoutError ? AI_ACTIONS_UNREACHABLE : (e?.message || AI_ACTIONS_UNREACHABLE) };
   }

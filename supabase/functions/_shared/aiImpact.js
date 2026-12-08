@@ -47,7 +47,7 @@ export const KIND_LABELS = Object.freeze({
   brief: 'Morning brief written (instead of pulling the reports)',
 });
 
-export const AGENT_LABELS = Object.freeze({ morning_brief: 'Morning brief', [DOCTOR_AGENT]: 'Device doctor', shift_manager: 'Shift manager' });
+export const AGENT_LABELS = Object.freeze({ morning_brief: 'Morning brief', [DOCTOR_AGENT]: 'Device doctor', shift_manager: 'Shift manager', stock_watch: 'Stock', customer_care: 'Customers', cards_cash: 'Cards and cash' });
 export const agentLabel = (a) => AGENT_LABELS[a] || String(a || 'Other');
 
 /** The kinds that change something (the approval rate is counted over these only: a note is not approved). */

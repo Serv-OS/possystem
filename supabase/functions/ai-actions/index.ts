@@ -59,6 +59,7 @@ import { isDoctorKind, doctorPayload, topicOf, DOCTOR_AGENT, DOCTOR_AUTONOMY, do
 import { runDoctorAction } from '../_shared/deviceDoctorExec.ts';
 import { cleanAlertDevice, cleanOpenUrl } from '../_shared/aiNotify.js';
 import { SHIFT_AGENT, SHIFT_LEVELS, shiftLevelOf } from '../_shared/shiftManager.js';
+import { OPS_AGENTS, OPS_LEVELS, opsLevelOf } from '../_shared/opsAgents.js';
 import {
   pickImpactVenues, impactClock, impactPeriod, impactFrom, isPrinterFix, nextFixes, fixWindow, ticketsAfterFix,
   MAX_ROWS, PAGE_ROWS, MAX_FIXES_CHECKED,
@@ -211,13 +212,15 @@ Deno.serve(async (req) => {
     if (action === 'agent_settings') {
       if (caller.kind !== 'office' || !caller.orgId) return json({ ok: true, device_doctor: null, morning_brief: null, may_change: false });
       // 5.12.233: every agent the AI Manager lists (Device doctor, morning brief).
-      const { data, error } = await ops.from('ai_agent_settings').select('agent, autonomy').eq('org_id', caller.orgId).in('agent', [DOCTOR_AGENT, BRIEF_AGENT, SHIFT_AGENT]);
+      const { data, error } = await ops.from('ai_agent_settings').select('agent, autonomy').eq('org_id', caller.orgId).in('agent', [DOCTOR_AGENT, BRIEF_AGENT, SHIFT_AGENT, ...OPS_AGENTS]);
       if (error && isMissingTable(error)) return json({ ok: true, device_doctor: null, morning_brief: null, may_change: false, needs_update: true });
       const rows = (data ?? []) as any[];
       const level = doctorAutonomyOf(rows.find((r) => r.agent === DOCTOR_AGENT)?.autonomy);
       const brief = briefLevelOf(rows.find((r) => r.agent === BRIEF_AGENT)?.autonomy);
       const shift = shiftLevelOf(rows.find((r) => r.agent === SHIFT_AGENT)?.autonomy);
-      return json({ ok: true, device_doctor: { level, words: AUTONOMY_WORDS[level] }, morning_brief: { level: brief }, shift_manager: { level: shift }, may_change: mayChangeAgents });
+      // 5.12.236: Stock, Customers, Cards and cash (On or Off; no row = On).
+      const opsLevels = Object.fromEntries(OPS_AGENTS.map((a) => [a, { level: opsLevelOf(rows.find((r) => r.agent === a)?.autonomy) }]));
+      return json({ ok: true, device_doctor: { level, words: AUTONOMY_WORDS[level] }, morning_brief: { level: brief }, shift_manager: { level: shift }, ...opsLevels, may_change: mayChangeAgents });
     }
     if (action === 'set_agent') {
       if (!mayChangeAgents) return json({ error: 'Only an owner or admin can change this.' }, 403);
@@ -227,6 +230,8 @@ Deno.serve(async (req) => {
         if (!DOCTOR_AUTONOMY.includes(want)) return json({ error: 'Choose Fix by itself, Suggest only or Off.' }, 400);
       } else if (agent === SHIFT_AGENT) {
         if (!SHIFT_LEVELS.includes(want)) return json({ error: 'Choose On or Off.' }, 400);
+      } else if ((OPS_AGENTS as readonly string[]).includes(agent)) {
+        if (!(OPS_LEVELS as readonly string[]).includes(want)) return json({ error: 'Choose On or Off.' }, 400);
       } else if (agent === BRIEF_AGENT) {
         if (!BRIEF_LEVELS.includes(want)) return json({ error: 'Choose On or Off.' }, 400);
       } else {
@@ -242,6 +247,7 @@ Deno.serve(async (req) => {
       }
       if (agent === BRIEF_AGENT) return json({ ok: true, morning_brief: { level: want }, may_change: true });
       if (agent === SHIFT_AGENT) return json({ ok: true, shift_manager: { level: want }, may_change: true });
+      if ((OPS_AGENTS as readonly string[]).includes(agent)) return json({ ok: true, [agent]: { level: want }, may_change: true });
       return json({ ok: true, device_doctor: { level: want, words: AUTONOMY_WORDS[want] }, may_change: true });
     }
 

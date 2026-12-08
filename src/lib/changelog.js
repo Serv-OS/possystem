@@ -1,5 +1,15 @@
 export const CHANGELOG = [
   {
+    v: '5.12.236',
+    date: '8 Dec 2026',
+    items: [
+      'Three more AI agents in Back Office, AI Manager. Each has an On and Off switch, and each only tells you things: it never changes anything.',
+      'Stock: tells you when a supplier puts prices up on an invoice (8% or more on the same item), and when waste is well above a normal week.',
+      'Customers: tells you about a review of 3 stars or fewer with no reply yet, and about parties of 8 or more today or tomorrow.',
+      'Cards and cash: an urgent alert when a card was charged but the sale is not on a check, or a card reader fails 3 payments in 30 minutes. Also tells you when a cash drawer was not cashed up.',
+    ],
+  },
+  {
     v: '5.12.235',
     date: '8 Dec 2026',
     items: [
