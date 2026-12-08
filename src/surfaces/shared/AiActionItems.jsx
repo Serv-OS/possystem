@@ -22,16 +22,25 @@ const when = (iso) => {
 };
 const STATUS_TONE = { done: 'var(--grn)', failed: 'var(--red)', declined: 'var(--t3)', expired: 'var(--t3)', approved: 'var(--orn)', pending: 'var(--acc)' };
 
-export function useActionItems({ opsLocationId = null, pin = null, history = false } = {}) {
+export function useActionItems({ opsLocationId = null, pin = null, history = false, skip = false, pollMs = 0 } = {}) {
   const [state, setState] = useState({ loading: true, items: [], briefs: [], devices: [], mayApprove: false, needsUpdate: false, error: '' });
   const live = useRef(true);
   useEffect(() => () => { live.current = false; }, []);
   const load = useCallback(async () => {
+    if (skip) { setState((s) => ({ ...s, loading: false })); return; }
     const r = await listAiActions(invoke(), { opsLocationId, pin, history });
     if (!live.current) return;
     setState((s) => (r.ok ? { loading: false, items: r.items, briefs: r.briefs, devices: r.devices, mayApprove: r.mayApprove, needsUpdate: r.needsUpdate, error: '' } : { ...s, loading: false, error: r.error }));
-  }, [opsLocationId, pin, history]);
+  }, [opsLocationId, pin, history, skip]);
   useEffect(() => { load(); }, [load]);
+  // 5.12.233: a screen that stays open (Back Office) checks again on its own, and on coming back.
+  useEffect(() => {
+    if (!pollMs || skip) return undefined;
+    const t = setInterval(() => { if (document.visibilityState === 'visible') load(); }, pollMs);
+    const onVis = () => { if (document.visibilityState === 'visible') load(); };
+    document.addEventListener('visibilitychange', onVis);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', onVis); };
+  }, [load, pollMs, skip]);
   const replace = (item) => setState((s) => ({ ...s, items: withItem(s.items, item) }));
   return { ...state, load, replace };
 }
@@ -49,7 +58,7 @@ function OwnLoad(props) {
   return <ActionItemsView {...props} s={s} />;
 }
 
-function ActionItemsView({ s, opsLocationId = null, pin = null, showVenue = false, variant = 'phone', history = false, showBrief = true, briefLast = false, hideHead = false }) {
+function ActionItemsView({ s, opsLocationId = null, pin = null, showVenue = false, variant = 'phone', history = false, showBrief = true, briefLast = false, hideHead = false, limit = 0, showAnswered = true, emptyWords = 'Nothing waiting for you.' }) {
   const [busy, setBusy] = useState({});      // id -> true while its answer is on its way
   const [errs, setErrs] = useState({});      // id -> words
   const office = variant === 'office';
@@ -78,7 +87,8 @@ function ActionItemsView({ s, opsLocationId = null, pin = null, showVenue = fals
   const briefs = showBrief ? s.briefs : [];
   // 5.12.226: the Device doctor's last look, on the Manager app Home (one venue) only.
   const dev = !office && opsLocationId ? devicesLine((s.devices || []).find((d) => d.location_id === opsLocationId)) : null;
-  const shownAnswered = history ? answered : answered.slice(0, 5);
+  const shownAnswered = !showAnswered ? [] : history ? answered : answered.slice(0, 5);
+  const shownWaiting = limit > 0 ? waiting.slice(0, limit) : waiting;
 
   const briefCards = briefs.map((b) => (
         <div key={b.id} {...glass} style={card}>
@@ -99,7 +109,7 @@ function ActionItemsView({ s, opsLocationId = null, pin = null, showVenue = fals
     <>
       {!briefLast && briefCards}
 
-      <div {...glass} style={card}>
+      <div {...(office && hideHead ? {} : glass)} style={office && hideHead ? {} : card}>
         {!hideHead && <div style={head}>
           <div style={chip}><Icon name="checkSquare" size={17} /></div>
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -119,9 +129,9 @@ function ActionItemsView({ s, opsLocationId = null, pin = null, showVenue = fals
         )}
         {s.loading && <div style={{ fontSize: 12.5, color: 'var(--t3)' }}>Loading…</div>}
         {!s.loading && s.error && <div style={{ fontSize: 12.5, color: 'var(--red)' }}>{s.error}</div>}
-        {!s.loading && !s.error && !waiting.length && <div style={{ fontSize: 12.5, color: 'var(--t3)' }}>Nothing waiting for you.</div>}
+        {!s.loading && !s.error && !waiting.length && <div style={{ fontSize: 12.5, color: 'var(--t3)' }}>{emptyWords}</div>}
 
-        {waiting.map((it, i) => (
+        {shownWaiting.map((it, i) => (
           <ItemRow key={it.id} it={it} flush={hideHead && i === 0} showVenue={showVenue} busy={!!busy[it.id]} err={errs[it.id]} onDecide={decide} office={office} />
         ))}
 

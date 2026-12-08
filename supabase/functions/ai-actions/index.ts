@@ -46,6 +46,10 @@ import { aiCallerTools } from '../_shared/aiCaller.ts';
 import {
   parseDecision, mayDecide, stillOpen, flipTo, isWriteKind, approveBody, outcomeOf, resultWords, briefForLevel, EXPIRED_WORDS,
 } from '../_shared/aiActions.js';
+// 5.12.233: the morning brief's switch in the AI Manager: on (suggest) or off. No row means on.
+const BRIEF_AGENT = 'morning_brief';
+const BRIEF_LEVELS = ['suggest', 'off'];
+const briefLevelOf = (v: unknown) => (v === 'off' ? 'off' : 'suggest');
 import { isDoctorKind, doctorPayload, topicOf, DOCTOR_AGENT, DOCTOR_AUTONOMY, doctorAutonomyOf, AUTONOMY_WORDS } from '../_shared/deviceDoctor.js';
 import { runDoctorAction } from '../_shared/deviceDoctorExec.ts';
 import {
@@ -78,7 +82,7 @@ function shape(item: any, caller: any, names: Record<string, string>) {
     lines: Array.isArray(p.display) ? p.display.slice(0, 30) : [],
     decision: item.kind === 'timeoff.decide' ? (p.decision || null) : null,
     status: item.status, created_at: item.created_at, expires_at: item.expires_at,
-    decided_by_name: item.decided_by_name || null, decided_by_kind: item.decided_by_kind || null, decided_at: item.decided_at || null,
+    decided_by_name: item.decided_by_name || null, decided_by_kind: item.decided_by_kind || null, decided_at: item.decided_at || null, finished_at: item.finished_at || null,
     result_words: resultWords(item),
     can_decide: item.status === 'pending' && mayDecide(caller, item).ok,
   };
@@ -192,25 +196,35 @@ Deno.serve(async (req) => {
     const mayChangeAgents = caller.kind === 'office' && ['owner', 'admin', 'super_admin'].includes(String(caller.officeRole || '')) && !!caller.orgId;
 
     if (action === 'agent_settings') {
-      if (caller.kind !== 'office' || !caller.orgId) return json({ ok: true, device_doctor: null, may_change: false });
-      const { data, error } = await ops.from('ai_agent_settings').select('autonomy').eq('org_id', caller.orgId).eq('agent', DOCTOR_AGENT).maybeSingle();
-      if (error && isMissingTable(error)) return json({ ok: true, device_doctor: null, may_change: false, needs_update: true });
-      const level = doctorAutonomyOf((data as any)?.autonomy);
-      return json({ ok: true, device_doctor: { level, words: AUTONOMY_WORDS[level] }, may_change: mayChangeAgents });
+      if (caller.kind !== 'office' || !caller.orgId) return json({ ok: true, device_doctor: null, morning_brief: null, may_change: false });
+      // 5.12.233: every agent the AI Manager lists (Device doctor, morning brief).
+      const { data, error } = await ops.from('ai_agent_settings').select('agent, autonomy').eq('org_id', caller.orgId).in('agent', [DOCTOR_AGENT, BRIEF_AGENT]);
+      if (error && isMissingTable(error)) return json({ ok: true, device_doctor: null, morning_brief: null, may_change: false, needs_update: true });
+      const rows = (data ?? []) as any[];
+      const level = doctorAutonomyOf(rows.find((r) => r.agent === DOCTOR_AGENT)?.autonomy);
+      const brief = briefLevelOf(rows.find((r) => r.agent === BRIEF_AGENT)?.autonomy);
+      return json({ ok: true, device_doctor: { level, words: AUTONOMY_WORDS[level] }, morning_brief: { level: brief }, may_change: mayChangeAgents });
     }
     if (action === 'set_agent') {
       if (!mayChangeAgents) return json({ error: 'Only an owner or admin can change this.' }, 403);
-      if (String(body?.agent || '') !== DOCTOR_AGENT) return json({ error: 'Only the Device doctor can be changed here.' }, 400);
+      const agent = String(body?.agent || '');
       const want = String(body?.autonomy || '');
-      if (!DOCTOR_AUTONOMY.includes(want)) return json({ error: 'Choose Fix by itself, Suggest only or Off.' }, 400);
+      if (agent === DOCTOR_AGENT) {
+        if (!DOCTOR_AUTONOMY.includes(want)) return json({ error: 'Choose Fix by itself, Suggest only or Off.' }, 400);
+      } else if (agent === BRIEF_AGENT) {
+        if (!BRIEF_LEVELS.includes(want)) return json({ error: 'Choose On or Off.' }, 400);
+      } else {
+        return json({ error: 'That AI agent cannot be changed here.' }, 400);
+      }
       const { error } = await ops.from('ai_agent_settings').upsert(
-        { org_id: caller.orgId, agent: DOCTOR_AGENT, autonomy: want, updated_at: new Date().toISOString(), updated_by: caller.userId },
+        { org_id: caller.orgId, agent, autonomy: want, updated_at: new Date().toISOString(), updated_by: caller.userId },
         { onConflict: 'org_id,agent' },
       );
       if (error) {
         if (/23514|check constraint/i.test(`${(error as any).code || ''} ${error.message || ''}`)) return json({ error: 'This needs the database update 20270111a first. Nothing was changed.' }, 503);
         throw new Error(error.message);
       }
+      if (agent === BRIEF_AGENT) return json({ ok: true, morning_brief: { level: want }, may_change: true });
       return json({ ok: true, device_doctor: { level: want, words: AUTONOMY_WORDS[want] }, may_change: true });
     }
 
