@@ -39,7 +39,8 @@ test('the list never carries fulfilled_code, and gift-list checks staff before r
   const i = fn.indexOf("if (body.action === 'purchases' || body.kind === 'purchases') {");
   assert.ok(i > gate);
   const block = fn.slice(i, i + 900);
-  assert.ok(block.includes('.select(PURCHASE_LIST_COLUMNS)'));
+  // 5.12.229: the list adds promo_code and charge_minor, falling back to the plain columns.
+  assert.ok(block.includes('await list(`${PURCHASE_LIST_COLUMNS}, promo_code, charge_minor`)') && block.includes('await list(PURCHASE_LIST_COLUMNS)'));
   assert.ok(!read('../../supabase/functions/gift-fulfill/index.ts').includes('fulfilled_code: normalized'), 'fulfil no longer copies the code onto the purchase');
   assert.ok(read('../../supabase/functions/gift-resend/index.ts').includes('const resendCode = (card as any).code_plain || purchase.fulfilled_code || null;'));
 });

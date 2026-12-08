@@ -1,5 +1,17 @@
 export const CHANGELOG = [
   {
+    v: '5.12.229',
+    date: '7 Dec 2026',
+    items: [
+      'Gift card promo codes, online only: Back Office, Gift cards, new tab Promo codes and terms. Make a code, list the card values it works on and the amount off each (for example a 50 card for 40, a 100 card for 75). Customers type the code on your online gift card page, or use a link ending ?promo=CODE.',
+      'The customer pays the lower price and the card is worth its full value. Each code can have start and end dates, its own card expiry, and can be turned on or off. Removing a code never breaks cards already bought with it.',
+      'The price is checked again on our server when the payment comes in, so the discount cannot be changed in the browser.',
+      'Gift card terms and conditions: type your terms once in the same tab. Each promo code can have its own terms too. The online page shows them before payment with an "I agree" tick box, the gift card email prints them, and each card keeps the terms it was sold under.',
+      'Online purchases in Back Office now show "Paid 40.00 with XMAS" under a card bought with a code.',
+      'Database update needed on the Platform project: 20270112b_PLATFORM_gift_promos.sql. Until it is run, promo codes and terms cannot be saved and gift cards sell as before.',
+    ],
+  },
+  {
     v: '5.12.228',
     date: '7 Dec 2026',
     items: [

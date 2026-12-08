@@ -38,6 +38,12 @@ async function fetchGiftPublic(companyId) {
   return _publicCache[companyId];
 }
 
+/** 5.12.229: the venue's gift card terms, and whether it has promo codes (never the codes). */
+export async function fetchGiftExtras(companyId) {
+  const data = await fetchGiftPublic(companyId);
+  return { terms: data?.terms || null, hasPromos: !!data?.has_promos };
+}
+
 /**
  * Fetch gift-specific branding for a company from gift_brand_config.
  * Returns the branding object or null.

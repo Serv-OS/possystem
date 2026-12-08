@@ -37,7 +37,7 @@ Deno.serve(async (req) => {
 
   const { data } = await platformAdmin
     .from('gift_brand_config')
-    .select('branding, enabled, min_card_value_minor, max_card_value_minor, currency')
+    .select('*')   // 5.12.229: '*' so terms is read once the column exists. Promos are NEVER returned.
     .eq('company_id', companyId)
     .maybeSingle();
 
@@ -53,5 +53,8 @@ Deno.serve(async (req) => {
     // 5.12.211: the card's currency (the one gift-checkout-session charges in), so a US
     // company's page reads $ not £. Null when the company has no gift config yet.
     currency: data?.currency || null,
+    // 5.12.229: the venue's gift card terms, and whether to show the promo code box (never the codes).
+    terms: (data as any)?.terms || null,
+    has_promos: Array.isArray((data as any)?.promos) && (data as any).promos.some((p: any) => p && p.active !== false && !p.archived),
   });
 });

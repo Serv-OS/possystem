@@ -65,7 +65,8 @@ test('adyen-webhook issues the card on a verified AUTHORISATION for a gift refer
   const upsert = src.indexOf("let { error: upErr } = await platformAdmin.from('adyen_payments')");
   assert.ok(upsert > 0 && hook > upsert, 'after the ledger row is written, so the proof can read it');
   const fn = src.slice(src.indexOf('async function maybeFulfilGift('));
-  assert.ok(fn.includes("if (!adyenGiftAmountOk(authorised, p.amount_minor))"), 'amount fence');
+  // 5.12.229: the fence is on the promo price worked out from the config (card value when no promo).
+  assert.ok(fn.includes("let want: number | null = Number(p.amount_minor);") && fn.includes("if (want == null || !adyenGiftAmountOk(authorised, want))"), 'amount fence');
   assert.ok(fn.includes(".update({ status: 'paid' })") && fn.includes(".eq('status', 'pending')"), 'pending to paid only');
   assert.ok(fn.includes("functions/v1/gift-fulfill") && fn.includes("SUPABASE_SERVICE_ROLE_KEY"), 'issues through gift-fulfill as the service role');
 });
@@ -79,7 +80,8 @@ test('gift-fulfill proves an Adyen purchase against the ledger row at its own ve
   const block = src.slice(i, src.indexOf("return { ok: false, reason: 'processor_unverifiable' };"));
   assert.ok(block.includes(".from('adyen_payments')") && block.includes(".eq('merchant_reference', giftReference(purchase.id))"));
   assert.ok(block.includes("String(led.location_id || '') !== String(purchase.location_id || '')"), 'the row must belong to the purchase venue');
-  assert.ok(block.includes('return adyenLedgerProvesPurchase(led, purchase);'));
+  assert.ok(block.includes('return adyenLedgerProvesPurchase(led, { ...purchase, amount_minor: want });'));
+  assert.ok(block.includes('let want: number | null = Number(purchase.amount_minor);'), 'no promo: the full card value');
 });
 
 test('the gift page pays in page on Adyen with the server reference and only navigates on success', () => {

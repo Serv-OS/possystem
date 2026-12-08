@@ -12,12 +12,15 @@
 //   'disable'  → sets enabled=false
 //   'settings' → updates min/max/expiry/currency
 //   'branding' → updates branding JSONB
+//   'promos'   → 5.12.229: saves the online promo code list (checked by _shared/giftPromo.js)
+//   'terms'    → 5.12.229: saves the venue's gift card terms and conditions
 
 import {
   cors, json, platformAdmin, authenticateCaller, resolveCompanyForLocation, generateHmacSecret,
 } from '../_shared/gift-card-utils.ts';
 import { requireStaff } from '../_shared/loyalty-utils.ts';
 import { companyGiftCurrency } from '../_shared/giftCurrency.js';
+import { cleanPromos, findPromo, PROMO_TERMS_MAX } from '../_shared/giftPromo.js';
 
 // The per company HMAC secret gift codes are looked up with never leaves the server
 // (INVARIANTS: "Never log or expose these"). Back Office never read it.
@@ -150,6 +153,36 @@ Deno.serve(async (req) => {
       .select('*')
       .eq('company_id', companyId)
       .maybeSingle();
+    return json({ config: withoutSecret(config) });
+  }
+
+  // ── PROMOS (5.12.229) — online promo codes ───────────────────────────
+  // A promo that has been saved is never dropped: one missing from the new list is kept as
+  // archived, so a purchase paid under it can still be priced and issued.
+  if (action === 'promos') {
+    const { data: cur, error: readErr } = await platformAdmin.from('gift_brand_config').select('*').eq('company_id', companyId).maybeSingle();
+    if (readErr) return json({ error: readErr.message }, 500);
+    if (!cur) return json({ error: 'Turn gift cards on first.' }, 400);
+    if (!('promos' in cur)) return json({ error: 'Promo codes need a database update first. Ask ServOS support.' }, 409);
+    const c = cleanPromos(body.promos);
+    if (!c.ok) return json({ error: c.error }, 400);
+    const kept = c.promos;
+    for (const old of (Array.isArray(cur.promos) ? cur.promos : [])) {
+      if (!findPromo(kept, old?.code)) kept.push({ ...old, active: false, archived: true });
+    }
+    const { error } = await platformAdmin.from('gift_brand_config').update({ promos: kept }).eq('company_id', companyId);
+    if (error) return json({ error: error.message }, 500);
+    const { data: config } = await platformAdmin.from('gift_brand_config').select('*').eq('company_id', companyId).maybeSingle();
+    return json({ config: withoutSecret(config) });
+  }
+
+  // ── TERMS (5.12.229) — gift card terms and conditions ────────────────
+  if (action === 'terms') {
+    const terms = String(body.terms ?? '').trim();
+    if (terms.length > PROMO_TERMS_MAX) return json({ error: 'The terms are too long.' }, 400);
+    const { error } = await platformAdmin.from('gift_brand_config').update({ terms: terms || null }).eq('company_id', companyId);
+    if (error) return json({ error: /terms/.test(error.message) ? 'Terms need a database update first. Ask ServOS support.' : error.message }, 500);
+    const { data: config } = await platformAdmin.from('gift_brand_config').select('*').eq('company_id', companyId).maybeSingle();
     return json({ config: withoutSecret(config) });
   }
 
