@@ -34,6 +34,11 @@
 //        an owner or admin Back Office login only, for their own company (ai_agent_settings).
 //
 // 5.12.228: the AI impact page (Back Office, AI Assistant, AI impact; the Owner app home card).
+// 5.12.234: AI alerts on this phone or computer (ai-notify sends them):
+//   POST { action: 'alerts_get' | 'alerts_off', token }       200 { ok, on, level }
+//   POST { action: 'alerts_set', level: 'all'|'urgent', platform: 'apns'|'webpush', token|subscription, open_url }
+//   A Manager app device (venue alerts, shared device) or an office login (web push). Never a POS.
+//
 //   POST { action: 'impact', period?: 'this_month'|'last_month'|'last_30_days'|'last_90_days'|'this_year', ops_location_id? }
 //     200 { ok, venues, period, totals, per_venue, by_kind, by_agent, weeks, cost_by_feature, minutes, capped, money_shown, empty }
 //   A Back Office login only (the Owner app is one), over caller.allowed, or one venue of it. Read
@@ -52,6 +57,7 @@ const BRIEF_LEVELS = ['suggest', 'off'];
 const briefLevelOf = (v: unknown) => (v === 'off' ? 'off' : 'suggest');
 import { isDoctorKind, doctorPayload, topicOf, DOCTOR_AGENT, DOCTOR_AUTONOMY, doctorAutonomyOf, AUTONOMY_WORDS } from '../_shared/deviceDoctor.js';
 import { runDoctorAction } from '../_shared/deviceDoctorExec.ts';
+import { cleanAlertDevice, cleanOpenUrl } from '../_shared/aiNotify.js';
 import {
   pickImpactVenues, impactClock, impactPeriod, impactFrom, isPrinterFix, nextFixes, fixWindow, ticketsAfterFix,
   MAX_ROWS, PAGE_ROWS, MAX_FIXES_CHECKED,
@@ -226,6 +232,49 @@ Deno.serve(async (req) => {
       }
       if (agent === BRIEF_AGENT) return json({ ok: true, morning_brief: { level: want }, may_change: true });
       return json({ ok: true, device_doctor: { level: want, words: AUTONOMY_WORDS[want] }, may_change: true });
+    }
+
+    // ── 5.12.234: AI alerts on this phone or computer ─────────────────────────────────────
+    // A Manager app device: about its one venue (a shared device, so a venue alert). An office
+    // login: every venue it reaches, in a browser (web push). A POS never gets alerts (it has the
+    // Status drawer). Anyone who may see the items may turn alerts on for themselves.
+    if (action === 'alerts_get' || action === 'alerts_set' || action === 'alerts_off') {
+      if (caller.pos) return json({ error: 'The POS shows these in Status.' }, 403);
+      const app = caller.kind === 'office' ? 'office' : 'manager';
+      if (app === 'manager' && !loc) return json({ error: 'That venue is not one of yours.' }, 403);
+      const mine = (q: any) => (app === 'manager' ? q.eq('app', 'manager').eq('location_id', loc) : q.eq('app', 'office').eq('user_id', caller.userId));
+      const token = String(body?.token || body?.subscription?.endpoint || '').trim();
+      if (action === 'alerts_get') {
+        if (!token) return json({ ok: true, on: false, level: null });
+        const { data, error } = await mine(ops.from('ai_alert_devices').select('level').eq('token', /^[0-9a-f]+$/i.test(token) ? token.toLowerCase() : token)).maybeSingle();
+        if (error && isMissingTable(error)) return json({ ok: true, on: false, level: null, needs_update: true });
+        if (error) throw new Error(error.message);
+        return json({ ok: true, on: !!data && data.level !== 'off', level: data?.level ?? null });
+      }
+      if (action === 'alerts_off') {
+        if (!token) return json({ ok: true, on: false });
+        // Set to off, never deleted here (this file never deletes; ai-notify forgets gone phones).
+        const { error } = await mine(ops.from('ai_alert_devices').update({ level: 'off', updated_at: new Date().toISOString() }).eq('token', /^[0-9a-f]+$/i.test(token) ? token.toLowerCase() : token));
+        if (error && !isMissingTable(error)) throw new Error(error.message);
+        return json({ ok: true, on: false });
+      }
+      const clean = cleanAlertDevice(body);
+      if (!clean.ok) return json({ error: clean.error }, 400);
+      if (app === 'office' && clean.row.platform !== 'webpush') return json({ error: 'Alerts on this app come with its next update. Use Back Office in a browser for now.' }, 400);
+      const orgId = app === 'office' ? (caller.orgId || null) : ((await ops.from('locations').select('org_id').eq('id', loc).maybeSingle()).data?.org_id ?? null);
+      const row = {
+        ...clean.row, app, org_id: orgId,
+        location_id: app === 'manager' ? loc : null, user_id: app === 'office' ? caller.userId : null,
+        open_url: cleanOpenUrl(body?.open_url), updated_at: new Date().toISOString(),
+      };
+      // One row per phone: a phone that moves venue, or changes hands, is re-pointed, and starts
+      // fresh (no old items told about again).
+      const { error } = await ops.from('ai_alert_devices').upsert({ ...row, last_sent_at: null, last_item_at: new Date().toISOString() }, { onConflict: 'platform,token' });
+      if (error) {
+        if (isMissingTable(error)) return json({ error: 'AI alerts need the database update 20270113a. Nothing was changed.' }, 503);
+        throw new Error(error.message);
+      }
+      return json({ ok: true, on: row.level !== 'off', level: row.level });
     }
 
     // ── 5.12.228: the AI impact page ──────────────────────────────────────────────────────

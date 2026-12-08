@@ -1,5 +1,15 @@
 export const CHANGELOG = [
   {
+    v: '5.12.234',
+    date: '8 Dec 2026',
+    items: [
+      'AI alerts: when the AI needs a Yes or No, your phone or computer gets one short alert, for example "3 things need you at Preston". Turn them on in Back Office, AI Manager, Alerts; in the Owner app To do sheet; or on the Manager app Home.',
+      'Never a flood: at most one alert every 15 minutes, only while the venue is open. Urgent things (printers, network, card readers) come straight away, any time.',
+      'Choose Everything that needs me, or Only urgent things. Alerts on a Manager app device are about the venue, never one person.',
+      'The Owner iPhone app gets alerts with its next update. Until then, turn them on in Back Office in a browser.',
+    ],
+  },
+  {
     v: '5.12.233',
     date: '8 Dec 2026',
     items: [

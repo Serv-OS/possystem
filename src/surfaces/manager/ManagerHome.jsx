@@ -19,6 +19,7 @@ import { cols } from './layout';
 import { Icon } from '../../components/ServOSIcons';
 import { DEMO_NOTE } from '../../../supabase/functions/_shared/demoHistory.js';
 import AiActionItems from '../shared/AiActionItems';
+import AiAlertsControl from '../shared/AiAlertsControl';
 
 function HeroStat({ label, value, tone = 'var(--t1)' }) {
   const L = useLayout();
@@ -164,6 +165,12 @@ export default function ManagerHome({ ctx }) {
       {(flags.reports_view || flags.team_approvals) && (
         <div style={split ? L.s.span : undefined}>
           <AiActionItems opsLocationId={ctx.loc} pin={operator?.pin} />
+          {/* 5.12.234: alerts on this venue device: about the venue, never one person (shared device) */}
+          {operator?.pin && (
+            <div style={{ marginTop: 12, padding: 16, borderRadius: 18, border: '1px solid var(--bdr)', background: 'var(--bg1, transparent)' }}>
+              <AiAlertsControl opsLocationId={ctx.loc} pin={operator.pin} />
+            </div>
+          )}
         </div>
       )}
 
