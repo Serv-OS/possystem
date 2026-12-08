@@ -71,8 +71,7 @@ import OwnerDetail from './owner/OwnerDetail';
 import MixBar from './owner/MixBar';
 import OwnerHeadOffice from './owner/OwnerHeadOffice';
 import AskAi from './shared/AskAi';
-import AiActionItems from './shared/AiActionItems';
-import AiImpactCard from './shared/AiImpactCard';   // 5.12.228
+import OwnerTodo from './owner/OwnerTodo';   // 5.12.232: the AI, out of the way of the sales
 import { money, toneColor, periodChip, periodChipOn } from './owner/style';
 import { headOfficeLineView } from '../lib/headOffice';
 import { localeTimeString } from '../../supabase/functions/_shared/venueDates.js';
@@ -466,17 +465,15 @@ function Dashboard({ theme, onToggleTheme }) {
               the venues. Only once the hub is set up and has a figure; a database without it draws nothing. */}
           <OwnerHeadOffice snapshot={data} period={shown} reload={loads} />
 
-          {/* 5.12.225: the morning brief per venue and AI action items across every venue (venue name on
-              each). The AI suggests; nothing runs until the owner says Yes. */}
-          {data?.locations?.length > 0 && <div style={{ marginBottom: 12 }}><AiActionItems showVenue={multi} /></div>}
-          {/* 5.12.228: AI impact this month, across every venue (actions done, hours saved, tickets saved, approval rate). */}
-          {data?.locations?.length > 0 && <AiImpactCard />}
-
           {/* ── Per-venue cards ── */}
           {data?.locations?.map(l => <VenueCard key={l.ops_location_id} l={l} showName={multi} period={shown} basis={basis} showDates={shown !== 'today' && !dates}
             bar={mixOn ? cardBar(l.mix, { quiet: !!quietBy[l.currency] }) : null} stockOn={stockOn} onOpen={() => openDetail(venueTarget(l))} />)}
         </div>
       )}
+
+      {/* 5.12.232: the AI's to do list, brief and impact live behind one button at the bottom, never
+          between the sales and the venues. Kept mounted on the reports screens (hidden) so the count stays. */}
+      {data?.locations?.length > 0 && <OwnerTodo showVenue={multi} hidden={!!open} />}
     </>
   );
 }

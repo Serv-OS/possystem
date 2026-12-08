@@ -22,7 +22,7 @@ const when = (iso) => {
 };
 const STATUS_TONE = { done: 'var(--grn)', failed: 'var(--red)', declined: 'var(--t3)', expired: 'var(--t3)', approved: 'var(--orn)', pending: 'var(--acc)' };
 
-function useActionItems({ opsLocationId, pin, history }) {
+export function useActionItems({ opsLocationId = null, pin = null, history = false } = {}) {
   const [state, setState] = useState({ loading: true, items: [], briefs: [], devices: [], mayApprove: false, needsUpdate: false, error: '' });
   const live = useRef(true);
   useEffect(() => () => { live.current = false; }, []);
@@ -39,8 +39,17 @@ function useActionItems({ opsLocationId, pin, history }) {
 /**
  * @param {{ opsLocationId?: string|null, pin?: string|null, showVenue?: boolean, variant?: 'phone'|'office', history?: boolean, showBrief?: boolean }} props
  */
-export default function AiActionItems({ opsLocationId = null, pin = null, showVenue = false, variant = 'phone', history = false, showBrief = true }) {
-  const s = useActionItems({ opsLocationId, pin, history });
+export default function AiActionItems(props) {
+  // 5.12.232: the Owner app loads the items once (its To do button needs the count) and hands them in.
+  return props.source ? <ActionItemsView {...props} s={props.source} /> : <OwnLoad {...props} />;
+}
+
+function OwnLoad(props) {
+  const s = useActionItems({ opsLocationId: props.opsLocationId, pin: props.pin, history: props.history });
+  return <ActionItemsView {...props} s={s} />;
+}
+
+function ActionItemsView({ s, opsLocationId = null, pin = null, showVenue = false, variant = 'phone', history = false, showBrief = true, briefLast = false }) {
   const [busy, setBusy] = useState({});      // id -> true while its answer is on its way
   const [errs, setErrs] = useState({});      // id -> words
   const office = variant === 'office';
@@ -71,9 +80,7 @@ export default function AiActionItems({ opsLocationId = null, pin = null, showVe
   const dev = !office && opsLocationId ? devicesLine((s.devices || []).find((d) => d.location_id === opsLocationId)) : null;
   const shownAnswered = history ? answered : answered.slice(0, 5);
 
-  return (
-    <>
-      {briefs.map((b) => (
+  const briefCards = briefs.map((b) => (
         <div key={b.id} {...glass} style={card}>
           <div style={head}>
             <div style={chip}><Icon name="sunrise" size={17} /></div>
@@ -86,7 +93,11 @@ export default function AiActionItems({ opsLocationId = null, pin = null, showVe
             {(b.bullets || []).map((x, i) => <li key={i} style={{ fontSize: 13, lineHeight: 1.45, color: 'var(--t2)' }}>{x.text}</li>)}
           </ul>
         </div>
-      ))}
+  ));
+
+  return (
+    <>
+      {!briefLast && briefCards}
 
       <div {...glass} style={card}>
         <div style={head}>
@@ -131,6 +142,7 @@ export default function AiActionItems({ opsLocationId = null, pin = null, showVe
           </div>
         )}
       </div>
+      {briefLast && briefCards}
     </>
   );
 }

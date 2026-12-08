@@ -283,7 +283,7 @@ describe('wiring', () => {
   test('Back Office and the Owner app show it', () => {
     const sec = read('src/backoffice/sections/AIAssistantSection.jsx');
     assert.match(sec, /onClick=\{\(\) => setImpact\(true\)\}>AI impact<\/button>/);
-    assert.match(read('src/surfaces/OwnerSurface.jsx'), /<AiImpactCard \/>/);
+    assert.match(read('src/surfaces/owner/OwnerTodo.jsx'), /<AiImpactCard \/>/);
   });
   test('the words on the screens: no em or en dashes, no emoji, POS never till', () => {
     for (const p of ['src/backoffice/sections/AiImpactPanel.jsx', 'src/surfaces/shared/AiImpactCard.jsx', 'src/lib/aiImpact.js', 'supabase/functions/_shared/aiImpact.js']) {

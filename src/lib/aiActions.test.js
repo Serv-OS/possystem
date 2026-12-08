@@ -430,7 +430,8 @@ describe('wiring', () => {
     assert.match(home, /<AiActionItems opsLocationId=\{ctx\.loc\} pin=\{operator\?\.pin\} \/>/);
     assert.ok(home.indexOf('<AiActionItems') < home.indexOf('ctx.openAskAi && ('), 'above Ask AI');
     const owner = read('src/surfaces/OwnerSurface.jsx');
-    assert.match(owner, /<AiActionItems showVenue=\{multi\} \/>/);
+    assert.match(owner, /<OwnerTodo showVenue=\{multi\} hidden=\{!!open\} \/>/);
+    assert.match(read('src/surfaces/owner/OwnerTodo.jsx'), /<AiActionItems source=\{s\} showVenue=\{showVenue\} briefLast \/>/);
     const bo = read('src/backoffice/sections/AIAssistantSection.jsx');
     assert.match(bo, /<AiActionItems variant="office" showVenue history \/>/);
     for (const p of ['src/surfaces/shared/AiActionItems.jsx', 'src/backoffice/sections/AIAssistantSection.jsx', 'src/lib/aiActions.js']) {
