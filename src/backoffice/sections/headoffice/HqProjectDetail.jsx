@@ -78,9 +78,9 @@ export default function HqProjectDetail({ hq, project, tasks, updates, onBack, r
               <DepartmentChip id={project.department} />
               <Chip tone="t3">{siteName(hq.sites, project.location_id)}</Chip>
             </div>
-            <h1 style={{ fontSize: 22, fontWeight: 700, margin: 0, color: 'var(--t1)' }}>{project.name}</h1>
-            {project.description && <div style={{ fontSize: 13, color: 'var(--t3)', marginTop: 4 }}>{project.description}</div>}
-            <div style={{ display: 'flex', gap: 16, fontSize: 12.5, color: 'var(--t3)', marginTop: 10, flexWrap: 'wrap' }}>
+            <h1 className="sv-h1">{project.name}</h1>
+            {project.description && <div style={{ fontSize: 17, color: 'var(--t3)', marginTop: 4 }}>{project.description}</div>}
+            <div style={{ display: 'flex', gap: 16, fontSize: 16, color: 'var(--t3)', marginTop: 10, flexWrap: 'wrap' }}>
               <span>Owner <b style={{ color: 'var(--t2)' }}>{project.owner_name || 'nobody yet'}</b></span>
               <span>Department <b style={{ color: 'var(--t2)' }}>{departmentLabel(project.department)}</b></span>
               <span>Start <b style={{ color: 'var(--t2)' }}>{dateText(project.start_date, currency)}</b></span>
@@ -93,7 +93,7 @@ export default function HqProjectDetail({ hq, project, tasks, updates, onBack, r
                 {PROJECT_STATUSES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
               </select>
             </Field>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--t3)', margin: '10px 0 4px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 15, color: 'var(--t3)', margin: '10px 0 4px' }}>
               <span>{progress.total ? `${progress.done} of ${progress.total} tasks done` : 'No tasks yet'}</span>
               <span className="mono" style={mono}>{progress.pct}%</span>
             </div>
@@ -109,12 +109,12 @@ export default function HqProjectDetail({ hq, project, tasks, updates, onBack, r
         <div style={{ display: 'grid', gap: 12 }}>
           {groupByPhase(tasks, phases).map((g) => (
             <div key={g.name || '(none)'} style={card}>
-              <div style={{ fontSize: 14, fontWeight: 700, color: g.name ? 'var(--t1)' : 'var(--t3)', marginBottom: 8 }}>{g.name || 'No phase'}</div>
+              <div style={{ fontSize: 19, fontWeight: 700, color: g.name ? 'var(--t1)' : 'var(--t3)', marginBottom: 8 }}>{g.name || 'No phase'}</div>
               {g.tasks.map((t) => <TaskRow key={t.id} t={t} {...rowProps} />)}
               <AddTaskRow busy={busy} onAdd={(title) => saveRow({ project_id: project.id, title, phase: g.name || null, status: 'todo', priority: 'P2' }, null)} />
             </div>
           ))}
-          {!phases.length && !tasks.length && <div style={{ fontSize: 13, color: 'var(--t3)' }}>No phases yet. Add the first one below, then add tasks inside it.</div>}
+          {!phases.length && !tasks.length && <div style={{ fontSize: 17, color: 'var(--t3)' }}>No phases yet. Add the first one below, then add tasks inside it.</div>}
           <AddPhase busy={busy} onAdd={addPhase} />
         </div>
       )}
@@ -122,7 +122,7 @@ export default function HqProjectDetail({ hq, project, tasks, updates, onBack, r
       {tab === 'tasks' && (
         <div style={card}>
           {taskTree(tasks).map((t) => <TaskRow key={t.id} t={t} {...rowProps} />)}
-          {!tasks.length && <div style={{ fontSize: 13, color: 'var(--t3)', marginBottom: 8 }}>No tasks yet.</div>}
+          {!tasks.length && <div style={{ fontSize: 17, color: 'var(--t3)', marginBottom: 8 }}>No tasks yet.</div>}
           <AddTaskRow busy={busy} onAdd={(title) => saveRow({ project_id: project.id, title, status: 'todo', priority: 'P2' }, null)} />
         </div>
       )}
@@ -158,8 +158,8 @@ function TaskRow({ t, depth = 0, tasks, currency, busy, onToggle, onEdit, onSub,
         <button type="button" onClick={() => onEdit(t)} style={{ ...linkBtn, color: done ? 'var(--t4)' : 'var(--t1)', fontWeight: 500, textDecoration: done ? 'line-through' : 'none', flex: 1, textAlign: 'left', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.title}</button>
         {blocked && <Chip tone="red">Blocked</Chip>}
         {t.status === 'in_progress' && <Chip tone="grn">In progress</Chip>}
-        <span style={{ fontSize: 12, color: 'var(--t3)', minWidth: 80, textAlign: 'right' }}>{t.owner_name || ''}</span>
-        <span className="mono" style={{ ...mono, fontSize: 12, color: 'var(--t3)', minWidth: 70, textAlign: 'right' }}>{t.due_date ? dateText(t.due_date, currency, { day: 'numeric', month: 'short' }) : ''}</span>
+        <span style={{ fontSize: 15, color: 'var(--t3)', minWidth: 80, textAlign: 'right' }}>{t.owner_name || ''}</span>
+        <span className="mono" style={{ ...mono, fontSize: 15, color: 'var(--t3)', minWidth: 70, textAlign: 'right' }}>{t.due_date ? dateText(t.due_date, currency, { day: 'numeric', month: 'short' }) : ''}</span>
         <Chip tone={PRIORITY_TONE[t.priority] || 't3'}>{t.priority || 'P2'}</Chip>
         <button type="button" style={{ ...smallBtn, padding: '3px 8px' }} onClick={() => onSub(t)} title="Add sub task">+ Sub task</button>
         <button type="button" style={{ ...smallBtn, padding: '3px 6px', color: 'var(--t3)' }} onClick={() => onDelete(t)} aria-label="Delete"><Icon name="trash" size={13} /></button>
@@ -222,7 +222,7 @@ function TaskSheet({ task, tasks, phases, currency, onClose, onSave }) {
         <Field label="Depends on">
           <select style={field} value={f.depends_on_id} onChange={set('depends_on_id')}><option value="">Nothing</option>{others.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}</select>
         </Field>
-        {task.due_date && <div style={{ fontSize: 12, color: 'var(--t4)' }}>Was due {dateText(task.due_date, currency)}</div>}
+        {task.due_date && <div style={{ fontSize: 15, color: 'var(--t4)' }}>Was due {dateText(task.due_date, currency)}</div>}
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
           <button type="button" style={btn} onClick={onClose}>Cancel</button>
           <button type="button" style={{ ...accBtn, ...disabled(saving || !f.title.trim()) }} disabled={saving || !f.title.trim()} onClick={save}>{saving ? 'Saving' : 'Save task'}</button>
@@ -254,13 +254,13 @@ function Updates({ hq, project, updates, currency, reload }) {
         </div>
       </div>
       <div style={card}>
-        {!feed.length && <div style={{ fontSize: 13, color: 'var(--t3)' }}>No updates yet.</div>}
+        {!feed.length && <div style={{ fontSize: 17, color: 'var(--t3)' }}>No updates yet.</div>}
         {feed.map((u) => (
           <div key={u.id} style={{ padding: '10px 0', borderBottom: '1px solid var(--bdr)', display: 'flex', gap: 10 }}>
             <Icon name={u.kind === 'activity' ? 'checkCircle' : 'chat'} size={15} style={{ color: u.kind === 'activity' ? 'var(--t4)' : 'var(--acc)', marginTop: 2, flexShrink: 0 }} />
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 13, color: u.kind === 'activity' ? 'var(--t3)' : 'var(--t1)', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{u.body}</div>
-              <div style={{ fontSize: 11.5, color: 'var(--t4)', marginTop: 3 }}>{u.author_name || 'Someone'}, {dateTimeText(u.created_at, currency)}</div>
+              <div style={{ fontSize: 17, color: u.kind === 'activity' ? 'var(--t3)' : 'var(--t1)', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{u.body}</div>
+              <div style={{ fontSize: 15, color: 'var(--t4)', marginTop: 3 }}>{u.author_name || 'Someone'}, {dateTimeText(u.created_at, currency)}</div>
             </div>
           </div>
         ))}
@@ -287,7 +287,7 @@ function SaveAsTemplateSheet({ hq, project, tasks, onClose, onSaved }) {
     <Sheet title="Save as template" onClose={onClose} width={480}>
       <div style={{ display: 'grid', gap: 12 }}>
         <Field label="Template name"><input style={field} value={name} onChange={(e) => setName(e.target.value)} autoFocus /></Field>
-        <div style={{ fontSize: 12.5, color: 'var(--t3)', lineHeight: 1.6 }}>
+        <div style={{ fontSize: 16, color: 'var(--t3)', lineHeight: 1.6 }}>
           {templateWords(preview)}. Due days are counted from this project's start date{project.start_date ? '' : ' (none set, so from its earliest task date)'}. Owners and done marks are not copied. Changing the template later does not change this project.
         </div>
         <AmberLine>{msg}</AmberLine>

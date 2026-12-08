@@ -76,7 +76,7 @@ export default function HqTargets({ hq }) {
       {state.loading && <LoadingLine>Loading</LoadingLine>}
       <AmberLine>{state.error}</AmberLine>
       {!state.loading && !state.isOwner && <AmberLine>Only a company owner can change targets.</AmberLine>}
-      <div style={{ fontSize: 12.5, color: 'var(--t3)', marginBottom: 12 }}>
+      <div style={{ fontSize: 16, color: 'var(--t3)', marginBottom: 12 }}>
         Green to: the figure is green up to (or from) this number. Amber to: amber up to (or from) this one. Past it the figure is red. Money targets are in {currency}.
         {companyCurrencies.length > 1 && !siteId && ` This company's sites use ${companyCurrencies.join(' and ')}: a money figure in the company band is read as that number in each site's own currency. Pick a site to give it a band of its own.`}
       </div>
@@ -97,7 +97,7 @@ export default function HqTargets({ hq }) {
                 <tr key={m.key}>
                   <td style={{ ...td, verticalAlign: 'top' }}>
                     <div style={{ fontWeight: 600 }}>{m.label}</div>
-                    <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 3, lineHeight: 1.5, maxWidth: 260 }}>{m.hint}</div>
+                    <div style={{ fontSize: 15, color: 'var(--t3)', marginTop: 3, lineHeight: 1.5, maxWidth: 260 }}>{m.hint}</div>
                   </td>
                   <td style={{ ...td, ...mono, verticalAlign: 'top', color: 'var(--t3)' }}>{unitWords(m.unit, currency)}</td>
                   <td style={{ ...td, verticalAlign: 'top' }}>
@@ -110,10 +110,10 @@ export default function HqTargets({ hq }) {
                       <BandEditor key={`s|${m.key}|${siteId}|${siteRow?.id || 'none'}|${str(siteRow?.green_to)}|${str(siteRow?.amber_to)}`}
                         hq={hq} metric={m} row={siteRow} fallback={null} locationId={siteId} canEdit={state.isOwner} justSaved={savedKey === `s|${m.key}|${siteId}`} onSaved={(did) => { setSavedKey(did ? `s|${m.key}|${siteId}` : null); reload(); }}
                         chip={siteRow ? <Chip tone="orn">override</Chip> : <Chip tone="t4">company band</Chip>} />
-                    ) : <span style={{ fontSize: 12, color: 'var(--t4)' }}>Pick a site above</span>}
+                    ) : <span style={{ fontSize: 15, color: 'var(--t4)' }}>Pick a site above</span>}
                   </td>
                   <td style={{ ...td, verticalAlign: 'top' }}>
-                    {words ? <ColourWords words={words} source={resolved[m.key]?.source} /> : <span style={{ fontSize: 12, color: 'var(--t4)' }}>No colour until a target is set.</span>}
+                    {words ? <ColourWords words={words} source={resolved[m.key]?.source} /> : <span style={{ fontSize: 15, color: 'var(--t4)' }}>No colour until a target is set.</span>}
                   </td>
                 </tr>
               );
@@ -127,7 +127,7 @@ export default function HqTargets({ hq }) {
 
 function ColourWords({ words, source }) {
   const line = (color, label, text) => (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5 }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 16 }}>
       <span style={{ width: 8, height: 8, borderRadius: 4, background: color, display: 'inline-block' }} />
       <span style={{ color: 'var(--t3)', minWidth: 44 }}>{label}</span>
       <span style={{ ...mono, color: 'var(--t1)' }}>{text}</span>
@@ -138,7 +138,7 @@ function ColourWords({ words, source }) {
       {line('var(--grn)', 'Green', words.grn)}
       {line('var(--orn)', 'Amber', words.orn)}
       {line('var(--red)', 'Red', words.red)}
-      {source && <div style={{ fontSize: 11, color: 'var(--t4)', marginTop: 2 }}>{source === 'site' ? 'From the site override' : source === 'company' ? 'From the company band' : 'The built in default'}</div>}
+      {source && <div style={{ fontSize: 15, color: 'var(--t4)', marginTop: 2 }}>{source === 'site' ? 'From the site override' : source === 'company' ? 'From the company band' : 'The built in default'}</div>}
     </div>
   );
 }
@@ -178,8 +178,8 @@ function BandEditor({ hq, metric, row, fallback, locationId, canEdit, justSaved 
     return (
       <div style={{ display: 'grid', gap: 4 }}>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-          <span style={{ ...mono, fontSize: 13 }}>{has ? `Green to ${str(row?.green_to ?? fallback?.green_to) || NA}` : NA}</span>
-          {has && <span style={{ ...mono, fontSize: 13 }}>Amber to {str(row?.amber_to ?? fallback?.amber_to) || NA}</span>}
+          <span style={{ ...mono, fontSize: 17 }}>{has ? `Green to ${str(row?.green_to ?? fallback?.green_to) || NA}` : NA}</span>
+          {has && <span style={{ ...mono, fontSize: 17 }}>Amber to {str(row?.amber_to ?? fallback?.amber_to) || NA}</span>}
           {chip}
         </div>
       </div>
@@ -191,7 +191,7 @@ function BandEditor({ hq, metric, row, fallback, locationId, canEdit, justSaved 
       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
         <Field label="Green to" style={{ width: 90 }}><input style={{ ...field, ...mono }} inputMode="decimal" value={g} onChange={(e) => setG(e.target.value)} placeholder="none" aria-label={`${metric.label} green to`} /></Field>
         <Field label="Amber to" style={{ width: 90 }}><input style={{ ...field, ...mono }} inputMode="decimal" value={a} onChange={(e) => setA(e.target.value)} placeholder="none" aria-label={`${metric.label} amber to`} /></Field>
-        <button type="button" style={{ ...(dirty ? accBtn : smallBtn), padding: '8px 12px', fontSize: 12.5, ...disabled(saving || !dirty) }} disabled={saving || !dirty} onClick={save}>{saving ? 'Saving' : 'Save'}</button>
+        <button type="button" style={{ ...(dirty ? accBtn : smallBtn), padding: '8px 12px', fontSize: 16, ...disabled(saving || !dirty) }} disabled={saving || !dirty} onClick={save}>{saving ? 'Saving' : 'Save'}</button>
         {row?.id && <button type="button" style={{ ...smallBtn, ...disabled(saving) }} disabled={saving} onClick={clear} title={locationId ? 'Back to the company band' : 'Back to the default'}>Clear</button>}
         {chip}
       </div>

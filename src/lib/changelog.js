@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    v: '5.12.240',
+    date: '8 Dec 2026',
+    items: [
+      'Back Office, Head office: new look on all seven screens (Scorecard, Departments, Internal projects, Weekly check in, Daily numbers, Safe and banking, Targets). Bigger text, big buttons, and the whole width of the screen.',
+      'Scorecard: eight big numbers in two rows, coloured green, amber or red by your targets. A small pencil now marks a typed figure instead of the TYPED tag.',
+      'Notes and warnings are clear amber or green boxes. On a smaller screen the columns stack.',
+    ],
+  },
+  {
     v: '5.12.239',
     date: '8 Dec 2026',
     items: [

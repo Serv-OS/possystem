@@ -108,13 +108,13 @@ export default function HqProjects({ hq }) {
 
       {mine.length > 0 && (
         <div style={{ ...card, marginBottom: 18 }}>
-          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--t1)', marginBottom: 8 }}>My work</div>
+          <div style={{ fontSize: 19, fontWeight: 700, color: 'var(--t1)', marginBottom: 8 }}>My work</div>
           <div style={{ display: 'grid', gap: 6 }}>
             {mine.map((t) => (
-              <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13 }}>
+              <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 17 }}>
                 <span style={{ flex: 1, color: 'var(--t1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.title}</span>
-                <span style={{ color: 'var(--t3)', fontSize: 12 }}>{projectName(t.project_id)}</span>
-                <span className="mono" style={{ ...mono, color: t.due_date && t.due_date < hq.today ? 'var(--red)' : 'var(--t3)', fontSize: 12, minWidth: 90, textAlign: 'right' }}>{t.due_date ? dateText(t.due_date, hq.currency, { day: 'numeric', month: 'short' }) : 'No due date'}</span>
+                <span style={{ color: 'var(--t3)', fontSize: 15 }}>{projectName(t.project_id)}</span>
+                <span className="mono" style={{ ...mono, color: t.due_date && t.due_date < hq.today ? 'var(--red)' : 'var(--t3)', fontSize: 15, minWidth: 90, textAlign: 'right' }}>{t.due_date ? dateText(t.due_date, hq.currency, { day: 'numeric', month: 'short' }) : 'No due date'}</span>
                 <button type="button" style={{ ...smallBtn, ...disabled(busyTask === t.id) }} disabled={busyTask === t.id} onClick={() => markDone(t)}>Done</button>
               </div>
             ))}
@@ -157,29 +157,29 @@ export function ProjectCard({ c, sites, currency, onOpen }) {
         <DepartmentChip id={c.department} />
       </div>
       <div>
-        <div style={{ fontSize: 15, fontWeight: 700 }}>{c.name}</div>
-        {c.description && <div style={{ fontSize: 12.5, color: 'var(--t3)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.description}</div>}
+        <div style={{ fontSize: 19, fontWeight: 700, lineHeight: 1.3 }}>{c.name}</div>
+        {c.description && <div style={{ fontSize: 16, color: 'var(--t3)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.description}</div>}
       </div>
-      <div style={{ background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 8, padding: '8px 10px', fontSize: 12.5 }}>
-        <div style={{ fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.05em', color: 'var(--t4)', marginBottom: 3 }}>Latest update</div>
+      <div style={{ background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 12, padding: '10px 14px', fontSize: 16 }}>
+        <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--t3)', marginBottom: 3 }}>Latest update</div>
         <div style={{ color: c.latest ? 'var(--t2)' : 'var(--t4)', lineHeight: 1.5, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{c.latest ? c.latest.body : 'No update posted yet'}</div>
       </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--t3)' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 15, color: 'var(--t3)' }}>
         <span>{c.owner_name || 'No owner'}</span>
         <span>{siteName(sites, c.location_id)}</span>
       </div>
       <div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--t3)', marginBottom: 4 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 15, color: 'var(--t3)', marginBottom: 4 }}>
           <span>{c.progress.total ? `${c.progress.done} of ${c.progress.total} tasks` : 'No tasks'}</span>
           <span className="mono" style={mono}>{c.progress.pct}%</span>
         </div>
         <ProgressBar pct={c.progress.pct} tone={tone} />
       </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--t3)', gap: 8, flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 15, color: 'var(--t3)', gap: 8, flexWrap: 'wrap' }}>
         <span>Due {c.due_date ? dateText(c.due_date, currency, { day: 'numeric', month: 'short' }) : NA}</span>
         <span>Updated {dateText(c.updated_at, currency, { day: 'numeric', month: 'short' })}</span>
       </div>
-      {c.risk && <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: c.risk.kind === 'blocked' ? 'var(--red)' : 'var(--orn)' }}><Icon name="warn" size={13} />{c.risk.reason}</div>}
+      {c.risk && <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 15, color: c.risk.kind === 'blocked' ? 'var(--red)' : 'var(--orn)' }}><Icon name="warn" size={13} />{c.risk.reason}</div>}
     </button>
   );
 }
@@ -268,7 +268,7 @@ export function CreateProjectSheet({ hq, onClose, onSaved, department = null, te
           <Field label="Due date"><input type="date" style={field} value={f.due_date} onChange={set('due_date')} /></Field>
         </div>
         <Field label="Phases, comma separated"><input style={field} value={f.phases} onChange={set('phases')} placeholder="Plan, Build, Open" /></Field>
-        {picked && <div style={{ fontSize: 12.5, color: 'var(--t3)' }}>The project gets the template's tasks with dates counted from the start date above. Change the template later and this project keeps its own copy.</div>}
+        {picked && <div style={{ fontSize: 16, color: 'var(--t3)' }}>The project gets the template's tasks with dates counted from the start date above. Change the template later and this project keeps its own copy.</div>}
         <AmberLine>{msg}</AmberLine>
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
           <button type="button" style={btn} onClick={onClose}>Cancel</button>

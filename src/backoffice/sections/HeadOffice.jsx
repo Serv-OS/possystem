@@ -29,6 +29,7 @@ import HqSafe from './headoffice/HqSafe';
 import HqTargets from './headoffice/HqTargets';
 import { page, LoadingLine, localYmd } from './headoffice/hqUi';
 import { fetchSiteDays } from '../../lib/hq/data.js';
+import { SV_CSS } from '../kit/svKit.js';
 
 /**
  * The hub's own context, built once from orgCtx and the sites this login can manage:
@@ -93,9 +94,17 @@ export default function HeadOffice({ section, orgCtx, setSection }) {
   // the app above must not hand them a fresh array and make them read again.
   const hq = useMemo(() => buildHqCtx(orgCtx, locations || [], siteCurrencies), [orgCtx, locations, siteCurrencies]);
 
-  if (locations === null) return <div style={page}><LoadingLine>Loading</LoadingLine></div>;
   const go = typeof setSection === 'function' ? setSection : () => {};
+  // 5.12.240: the new look. The whole width of the screen, the kit's CSS, one scroll for the screen.
+  return (
+    <div className="sv bo-wide" style={{ flex: 1, minHeight: 0, height: '100%', overflowY: 'auto', boxSizing: 'border-box' }}>
+      <style>{SV_CSS}</style>
+      {locations === null ? <div style={page}><LoadingLine>Loading</LoadingLine></div> : <HqScreen section={section} hq={hq} go={go} />}
+    </div>
+  );
+}
 
+function HqScreen({ section, hq, go }) {
   switch (section) {
     case 'hq-departments': return <HqDepartments hq={hq} go={go} />;
     case 'hq-projects': return <HqProjects hq={hq} go={go} />;
