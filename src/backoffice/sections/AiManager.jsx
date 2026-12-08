@@ -37,7 +37,11 @@ const CSS = `
 // to read, nothing under 15px, 48px buttons (56 for Do now), red do now, amber today, green done,
 // violet AI. Colours come from the theme, so light and dark both work.
 const PAGE_CSS = `
-.aim{font-size:17px;line-height:1.5;color:var(--t1)}
+.aim{font-size:17px;line-height:1.5;color:var(--t1);padding-bottom:48px!important}
+.aim-cols{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(360px,1fr);gap:28px;align-items:start}
+@media (max-width:1100px){.aim-cols{grid-template-columns:1fr}}
+.aim-main{display:grid;gap:26px;min-width:0;align-content:start}
+.aim-side{display:grid;gap:22px;min-width:0;align-content:start}
 .aim h2,.aim h3,.aim h4{margin:0;text-wrap:balance}
 .aim-hello{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:center;padding:26px 28px;border-radius:20px;border:1px solid var(--bdr);
   background:radial-gradient(120% 140% at 0% 0%,var(--grn-d),transparent 60%),var(--bg2);margin-bottom:24px}
@@ -94,8 +98,8 @@ const PAGE_CSS = `
 @keyframes aimPop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
 .aim-card{background:var(--bg2);border:1px solid var(--bdr);border-radius:18px;padding:20px 22px;display:grid;gap:12px;align-content:start}
 .aim-card > h3{font-size:20px;font-weight:700}
-.aim-agents{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}
-@media (max-width:900px){.aim-agents{grid-template-columns:1fr}}
+.aim-agents{display:grid;grid-template-columns:1fr}
+@media (max-width:1100px) and (min-width:760px){.aim-agents{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}}
 .aim-agent{display:flex;gap:12px;align-items:center;padding:14px 0;border-top:1px solid var(--bdr);flex-wrap:wrap}
 .aim-seg{display:inline-flex;border:2px solid var(--bdr2);border-radius:12px;overflow:hidden}
 .aim-seg button{border:none;min-height:44px;padding:0 16px;font:inherit;font-size:15px;font-weight:700;cursor:pointer;background:transparent;color:var(--t2)}
@@ -332,7 +336,7 @@ export default function AiManager({ source, canOpen, setSection, userName }) {
   };
 
   return (
-    <div className="aim" style={{ padding: '22px 26px 48px', overflowY: 'auto', height: '100%', boxSizing: 'border-box' }}>
+    <div className="aim bo-wide">
       <style>{CSS}{PAGE_CSS}</style>
 
       <section className="aim-hello" aria-label="Today">
@@ -356,8 +360,9 @@ export default function AiManager({ source, canOpen, setSection, userName }) {
         </div>
       </section>
 
+      <div className="aim-cols">
+      <div className="aim-main">
       {toast && <div className={`aim-toast${toast.ok ? '' : ' aim-toast-quiet'}`} role="status">{toast.ok && <Icon name="check" size={18} />} {toast.text}</div>}
-
       {source?.error && !source.items?.length && <div className="aim-err" style={{ fontSize: 17 }}>{source.error}</div>}
 
       {source?.loading && !source.items?.length ? (
@@ -385,7 +390,8 @@ export default function AiManager({ source, canOpen, setSection, userName }) {
         </section>
       )}
 
-      <div className="sv-ai-grid" style={{ marginTop: 28 }}>
+      </div>
+      <aside className="aim-side" aria-label="What the AI did and who is on">
         <section className="aim-card" aria-label="Done for you">
           <h3>Done for you, last 24 hours</h3>
           <Timeline items={source?.items} />
@@ -394,15 +400,16 @@ export default function AiManager({ source, canOpen, setSection, userName }) {
           <h3>Morning brief</h3>
           <Briefs briefs={source?.briefs} />
         </section>
+        <section className="aim-card" aria-label="Your AI team">
+          <h3>Your AI team</h3>
+          <Agents devices={source?.devices} />
+        </section>
+        {/* 5.12.234: alerts on this computer (AI Manager release 2) */}
+        <section className="aim-card" aria-label="Alerts">
+          <AiAlertsControl where="computer" />
+        </section>
+      </aside>
       </div>
-      <section className="aim-card" aria-label="Your AI team" style={{ marginTop: 22 }}>
-        <h3>Your AI team</h3>
-        <Agents devices={source?.devices} />
-      </section>
-      {/* 5.12.234: alerts on this computer (AI Manager release 2) */}
-      <section className="aim-card" aria-label="Alerts" style={{ marginTop: 22 }}>
-        <AiAlertsControl where="computer" />
-      </section>
     </div>
   );
 }
