@@ -79,7 +79,7 @@ test('a new legacy rate at a US venue defaults exclusive (added on top); at a UK
   assert.match(src, /useState\(\{ \.\.\.newRateDefaults\(tw\.country\), \.\.\.rate \}\)/);
   assert.doesNotMatch(src, /const EMPTY = /, 'no fixed inclusive starting values left');
   // The "(UK VAT)" label is only on a UK venue's option.
-  assert.match(src, /\{tw\.us \? 'Inclusive: tax is in the price' : 'Inclusive — tax is in the price \(UK VAT\)'\}/);
+  assert.match(src, /\{tw\.us \? 'Inclusive: tax is in the price' : 'Inclusive: tax is in the price \(UK VAT\)'\}/);
   assert.match(src, /\{tw\.us \? 'Inclusive: already inside the price' : 'Inclusive: already inside the price \(UK VAT\)'\}/);
 });
 

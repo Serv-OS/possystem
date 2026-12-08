@@ -1,3 +1,4 @@
+import { SV_CSS, svCard, svField, svLabel } from '../kit/svKit.js';
 import { useState, useEffect } from 'react';
 import { supabase, isMock, getLocationId } from '../../lib/supabase';
 import { useStore } from '../../store';
@@ -15,25 +16,25 @@ import { DISCOUNT_KIND_LABELS, DISCOUNT_KIND_HELP, DISCOUNT_KIND_NOT_SAVED, clea
 
 /* ── Style constants (match TaxManager / LocationSettings pattern) ────────── */
 const S = {
-  page:   { padding:'32px 40px', maxWidth:920 },
-  h1:     { fontSize:22, fontWeight:800, marginBottom:4, color:'var(--t1)' },
-  sub:    { fontSize:13, color:'var(--t3)', marginBottom:28 },
-  card:   { background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:14, padding:22, marginBottom:12 },
-  h2:     { fontSize:16, fontWeight:700, color:'var(--t1)', marginBottom:6 },
-  desc:   { fontSize:12, color:'var(--t3)', marginBottom:18 },
-  label:  { fontSize:12, fontWeight:600, color:'var(--t3)', marginBottom:5, display:'block', textTransform:'uppercase', letterSpacing:'.04em' },
-  input:  { width:'100%', padding:'9px 12px', borderRadius:8, border:'1px solid var(--bdr)', background:'var(--bg)', color:'var(--t1)', fontSize:13, fontFamily:'inherit', outline:'none', boxSizing:'border-box' },
-  select: { width:'100%', padding:'9px 12px', borderRadius:8, border:'1px solid var(--bdr)', background:'var(--bg)', color:'var(--t1)', fontSize:13, fontFamily:'inherit', outline:'none' },
-  btn:    { padding:'9px 18px', borderRadius:8, border:'none', cursor:'pointer', fontSize:13, fontWeight:700, fontFamily:'inherit' },
+  page:   { color:'var(--t1)' },
+  h1:     { fontSize:28, fontWeight:700, marginBottom:4, color:'var(--t1)' },
+  sub:    { fontSize:17, color:'var(--t2)', marginBottom:24 },
+  card:   { ...svCard, background:'var(--bg1)', marginBottom:14 },
+  h2:     { fontSize:21, fontWeight:700, color:'var(--t1)', marginBottom:6 },
+  desc:   { fontSize:17, color:'var(--t2)', marginBottom:18 },
+  label:  svLabel,
+  input:  svField,
+  select: svField,
+  btn:    { minHeight:48, padding:'0 20px', borderRadius:12, border:'none', cursor:'pointer', fontSize:17, fontWeight:700, fontFamily:'inherit' },
   row:    { display:'grid', gridTemplateColumns:'1fr 1fr', gap:14, marginBottom:14 },
-  badge:  { padding:'2px 8px', borderRadius:20, fontSize:11, fontWeight:700 },
+  badge:  { padding:'3px 10px', borderRadius:20, fontSize:15, fontWeight:700 },
   toggle: (on) => ({
-    width:40, height:22, borderRadius:11, border:'none', cursor:'pointer',
+    width:52, height:30, borderRadius:15, border:'none', cursor:'pointer', flexShrink:0,
     background: on ? 'var(--acc)' : 'var(--bg4)', position:'relative', transition:'background .2s',
   }),
   toggleDot: (on) => ({
-    position:'absolute', top:3, left: on ? 21 : 3,
-    width:16, height:16, borderRadius:'50%', background:'#fff', transition:'left .2s',
+    position:'absolute', top:3, left: on ? 25 : 3,
+    width:24, height:24, borderRadius:'50%', background:'#fff', transition:'left .2s',
   }),
 };
 
@@ -71,7 +72,7 @@ const scheduleSummary = (s) => {
     parts.push(s.days.slice().sort((a,b)=>a-b).map(d => map[d]).join(', '));
   }
   const w = (s.windows || [])[0];
-  if (w?.start && w?.end) parts.push(`${w.start}–${w.end}`);
+  if (w?.start && w?.end) parts.push(`${w.start} to ${w.end}`);
   if (s.startsAt) parts.push(`from ${s.startsAt}`);
   if (s.expiresAt) parts.push(`until ${s.expiresAt}`);
   return parts.join(' · ');
@@ -83,7 +84,7 @@ const CHANNEL_LABELS = { pos:'POS', online:'Online ordering', qr:'QR code orderi
 
 function Toggle({ value, onChange }) {
   return (
-    <button type="button" onClick={() => onChange(!value)} style={S.toggle(value)}>
+    <button type="button" data-sw onClick={() => onChange(!value)} style={S.toggle(value)}>
       <div style={S.toggleDot(value)} />
     </button>
   );
@@ -103,7 +104,7 @@ function CategoryPicker({ selected, onChange, categories }) {
         color: selectedLabels.length ? 'var(--t1)' : 'var(--t3)',
       }}>
         <span>{selectedLabels.length ? selectedLabels.join(', ') : 'Select categories...'}</span>
-        <span style={{ fontSize:10 }}>{open ? '▲' : '▼'}</span>
+        <span style={{ fontSize:15 }}>{open ? '▲' : '▼'}</span>
       </button>
       {open && (
         <div style={{ border:'1px solid var(--bdr)', borderRadius:8, background:'var(--bg1)', marginTop:4, maxHeight:200, overflowY:'auto', padding:4 }}>
@@ -120,10 +121,10 @@ function CategoryPicker({ selected, onChange, categories }) {
               }}>
                 {selected.includes(cat.id) && <div style={{ width:8, height:8, borderRadius:2, background:'#fff' }} />}
               </div>
-              <span style={{ fontSize:12, color:'var(--t1)', display:'inline-flex', alignItems:'center', gap:6 }}><EmojiIcon value={cat.icon} fallback="utensils" size={14} />{cat.label}</span>
+              <span style={{ fontSize:15, color:'var(--t1)', display:'inline-flex', alignItems:'center', gap:6 }}><EmojiIcon value={cat.icon} fallback="utensils" size={14} />{cat.label}</span>
             </div>
           ))}
-          {!categories.length && <div style={{ padding:10, fontSize:12, color:'var(--t3)' }}>No categories found</div>}
+          {!categories.length && <div style={{ padding:10, fontSize:15, color:'var(--t3)' }}>No categories found</div>}
         </div>
       )}
     </div>
@@ -146,7 +147,7 @@ function DiscountForm({ discount, categories, onSave, onCancel }) {
 
   return (
     <div style={{ ...S.card, border:'1.5px solid var(--acc-b)', background:'var(--acc-d)' }}>
-      <div style={{ fontSize:14, fontWeight:700, color:'var(--t1)', marginBottom:16 }}>
+      <div style={{ fontSize:17, fontWeight:700, color:'var(--t1)', marginBottom:16 }}>
         {discount?.id ? 'Edit discount' : 'Add discount'}
       </div>
 
@@ -194,7 +195,7 @@ function DiscountForm({ discount, categories, onSave, onCancel }) {
         <select style={S.select} value={form.kind || ''} onChange={e => f('kind', cleanDiscountKind(e.target.value))}>
           {Object.entries(DISCOUNT_KIND_LABELS).map(([k, label]) => <option key={k || 'none'} value={k}>{label}</option>)}
         </select>
-        <div style={{ fontSize:11, color:'var(--t3)', marginTop:5, lineHeight:1.4 }}>{DISCOUNT_KIND_HELP}</div>
+        <div style={{ fontSize:15, color:'var(--t3)', marginTop:5, lineHeight:1.4 }}>{DISCOUNT_KIND_HELP}</div>
       </div>
 
       <div style={{ display:'flex', alignItems:'center', gap:12, marginBottom:18 }}>
@@ -301,15 +302,15 @@ function RuleForm({ rule, categories, onSave, onCancel }) {
 
   return (
     <div style={{ ...S.card, border:'1.5px solid var(--acc-b)', background:'var(--acc-d)' }}>
-      <div style={{ fontSize:14, fontWeight:700, color:'var(--t1)', marginBottom:4 }}>
-        {rule?.id ? 'Edit auto-discount rule' : 'Add auto-discount rule'}
+      <div style={{ fontSize:17, fontWeight:700, color:'var(--t1)', marginBottom:4 }}>
+        {rule?.id ? 'Edit automatic discount' : 'Add automatic discount'}
       </div>
-      <div aria-live="polite" style={{ fontSize:13, lineHeight:1.5, color:'var(--t1)', fontWeight:600, marginBottom:16, padding:'10px 12px', borderRadius:8, background:'var(--bg1)', border:'1px solid var(--bdr)' }}>{summary}</div>
+      <div aria-live="polite" style={{ fontSize:17, lineHeight:1.5, color:'var(--t1)', fontWeight:600, marginBottom:16, padding:'10px 12px', borderRadius:8, background:'var(--bg1)', border:'1px solid var(--bdr)' }}>{summary}</div>
 
       <div style={{ marginBottom:14 }}>
         <label style={S.label}>Rule name</label>
         <input style={S.input} value={form.name} onChange={e => f('name', e.target.value)}
-          placeholder={isBundle ? `e.g. Lunch deal — starter + main + drink ${currencySymbol()}15` : isAll ? 'e.g. 6 donuts, 15% off all 6' : 'e.g. Buy 2 pizzas get 3rd 50% off'} />
+          placeholder={isBundle ? `e.g. Lunch deal: starter + main + drink ${currencySymbol()}15` : isAll ? 'e.g. 6 donuts, 15% off all 6' : 'e.g. Buy 2 pizzas get 3rd 50% off'} />
       </div>
 
       {/* Rule type selector */}
@@ -319,7 +320,7 @@ function RuleForm({ rule, categories, onSave, onCancel }) {
           {[['buy_x','Buy X get Y'],['buy_x_all','Buy X, discount the lot'],['bundle','Bundle / Meal deal']].map(([val, label]) => (
             <button key={val} type="button" onClick={() => pickType(val)} style={{
               flex:1, padding:'10px 14px', borderRadius:8, cursor:'pointer', fontFamily:'inherit',
-              fontSize:12, fontWeight:700, textAlign:'center',
+              fontSize:15, fontWeight:700, textAlign:'center',
               border:`1.5px solid ${form.triggerType === val ? 'var(--acc)' : 'var(--bdr)'}`,
               background: form.triggerType === val ? 'var(--acc-d)' : 'var(--bg3)',
               color: form.triggerType === val ? 'var(--acc)' : 'var(--t2)',
@@ -333,13 +334,13 @@ function RuleForm({ rule, categories, onSave, onCancel }) {
       {/* ── Buy-X trigger ── */}
       {!isBundle && (
         <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:10, padding:14, marginBottom:14 }}>
-          <div style={{ fontSize:12, fontWeight:700, color:'var(--t1)', marginBottom:10 }}>Trigger condition</div>
+          <div style={{ fontSize:15, fontWeight:700, color:'var(--t1)', marginBottom:10 }}>Trigger condition</div>
           <div style={S.row}>
             <div>
               <label style={S.label}>{isAll ? 'How many to buy' : 'Buy quantity'}</label>
               <input style={S.input} type="number" min="1" value={form.triggerQty}
                 onChange={e => f('triggerQty', e.target.value)} />
-              <div style={{ fontSize:11, color:'var(--t3)', marginTop:4 }}>{isAll ? 'Every one of these items gets the discount.' : 'How many items the customer pays full price for first'}</div>
+              <div style={{ fontSize:15, color:'var(--t3)', marginTop:4 }}>{isAll ? 'Every one of these items gets the discount.' : 'How many items the customer pays full price for first'}</div>
             </div>
             <div>
               <label style={S.label}>From categories</label>
@@ -353,12 +354,12 @@ function RuleForm({ rule, categories, onSave, onCancel }) {
       {isBundle && (
         <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:10, padding:14, marginBottom:14 }}>
           <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:10 }}>
-            <div style={{ fontSize:12, fontWeight:700, color:'var(--t1)' }}>Bundle items</div>
+            <div style={{ fontSize:15, fontWeight:700, color:'var(--t1)' }}>Bundle items</div>
             <button type="button" onClick={addGroup} style={{
-              ...S.btn, padding:'4px 12px', fontSize:11, background:'var(--acc)', color:'#0e0f14',
+              ...S.btn, padding:'4px 12px', fontSize:15, background:'var(--acc)', color:'#0e0f14',
             }}>+ Add category group</button>
           </div>
-          <div style={{ fontSize:11, color:'var(--t3)', marginBottom:12 }}>
+          <div style={{ fontSize:15, color:'var(--t3)', marginBottom:12 }}>
             Customer must buy the specified quantity from each category group to qualify
           </div>
           {form.triggerGroups.map((group, idx) => (
@@ -367,12 +368,12 @@ function RuleForm({ rule, categories, onSave, onCancel }) {
               background:'var(--bg2)', borderRadius:8, border:'1px solid var(--bdr)',
             }}>
               <div style={{ width:60, flexShrink:0 }}>
-                <label style={{ ...S.label, fontSize:10 }}>Qty</label>
+                <label style={{ ...S.label, fontSize:15 }}>Qty</label>
                 <input style={{ ...S.input, textAlign:'center' }} type="number" min="1" value={group.qty}
                   onChange={e => updateGroup(idx, { qty: parseInt(e.target.value) || 1 })} />
               </div>
               <div style={{ flex:1 }}>
-                <label style={{ ...S.label, fontSize:10 }}>From categories</label>
+                <label style={{ ...S.label, fontSize:15 }}>From categories</label>
                 <CategoryPicker selected={group.categoryIds} onChange={v => updateGroup(idx, { categoryIds: v })} categories={categories} />
               </div>
               {form.triggerGroups.length > 1 && (
@@ -388,14 +389,14 @@ function RuleForm({ rule, categories, onSave, onCancel }) {
       {/* Reward section — different for buy_x vs bundle */}
       {!isBundle && (
         <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:10, padding:14, marginBottom:14 }}>
-          <div style={{ fontSize:12, fontWeight:700, color:'var(--t1)', marginBottom:10 }}>Reward</div>
+          <div style={{ fontSize:15, fontWeight:700, color:'var(--t1)', marginBottom:10 }}>Reward</div>
           <div style={{ display:'grid', gridTemplateColumns: isAll ? '1fr 1fr' : '1fr 1fr 1fr', gap:14, marginBottom:14 }}>
             {!isAll && (
             <div>
               <label style={S.label}>Reward quantity</label>
               <input style={S.input} type="number" min="1" value={form.rewardQty}
                 onChange={e => f('rewardQty', e.target.value)} />
-              <div style={{ fontSize:11, color:'var(--t3)', marginTop:4 }}>How many items get the discount after the full price ones</div>
+              <div style={{ fontSize:15, color:'var(--t3)', marginTop:4 }}>How many items get the discount after the full price ones</div>
             </div>
             )}
             <div>
@@ -416,12 +417,12 @@ function RuleForm({ rule, categories, onSave, onCancel }) {
             )}
           </div>
 
-          {isAll && <div style={{ fontSize:11, color:'var(--t3)', marginBottom:4 }}>It counts again for every full set. When there are more items than a full set, the cheapest ones get it. An item never gets two automatic deals.</div>}
-          {!isAll && <div style={{ fontSize:11, color:'var(--t3)', marginBottom:10 }}>When prices differ, the cheapest items get the discount.</div>}
+          {isAll && <div style={{ fontSize:15, color:'var(--t3)', marginBottom:4 }}>It counts again for every full set. When there are more items than a full set, the cheapest ones get it. An item never gets two automatic deals.</div>}
+          {!isAll && <div style={{ fontSize:15, color:'var(--t3)', marginBottom:10 }}>When prices differ, the cheapest items get the discount.</div>}
           {!isAll && (
           <div style={{ display:'flex', alignItems:'center', gap:10, marginBottom: sameRewardCats ? 0 : 10 }}>
             <Toggle value={sameRewardCats} onChange={setSameRewardCats} />
-            <span style={{ fontSize:12, color:'var(--t2)' }}>Reward applies to same categories as trigger</span>
+            <span style={{ fontSize:15, color:'var(--t2)' }}>Reward applies to same categories as trigger</span>
           </div>
           )}
 
@@ -437,8 +438,8 @@ function RuleForm({ rule, categories, onSave, onCancel }) {
       {/* Bundle fixed price */}
       {isBundle && (
         <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:10, padding:14, marginBottom:14 }}>
-          <div style={{ fontSize:12, fontWeight:700, color:'var(--t1)', marginBottom:10 }}>Bundle price</div>
-          <div style={{ fontSize:11, color:'var(--t3)', marginBottom:10 }}>
+          <div style={{ fontSize:15, fontWeight:700, color:'var(--t1)', marginBottom:10 }}>Bundle price</div>
+          <div style={{ fontSize:15, color:'var(--t3)', marginBottom:10 }}>
             Set the total price customers pay for the bundle. The difference from individual item prices is the discount.
           </div>
           <div style={{ maxWidth:200 }}>
@@ -451,31 +452,31 @@ function RuleForm({ rule, categories, onSave, onCancel }) {
 
       {/* When it applies — days, time window, start + expiry */}
       <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:10, padding:14, marginBottom:14 }}>
-        <div style={{ fontSize:12, fontWeight:700, color:'var(--t1)', marginBottom:4 }}>When it applies</div>
-        <div style={{ fontSize:11, color:'var(--t3)', marginBottom:12 }}>Leave everything blank to run all day, every day, with no end date.</div>
+        <div style={{ fontSize:15, fontWeight:700, color:'var(--t1)', marginBottom:4 }}>When it applies</div>
+        <div style={{ fontSize:15, color:'var(--t3)', marginBottom:12 }}>Leave everything blank to run all day, every day, with no end date.</div>
 
         <label style={S.label}>Days</label>
         <div style={{ display:'flex', gap:6, flexWrap:'wrap', marginBottom:14 }}>
           {DOW.map(([d, label]) => (
             <button key={d} type="button" onClick={() => toggleDay(d)} style={{
-              padding:'6px 12px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', fontSize:12, fontWeight:600,
+              padding:'6px 12px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', fontSize:15, fontWeight:600,
               border:`1.5px solid ${sched.days.includes(d) ? 'var(--acc)' : 'var(--bdr)'}`,
               background: sched.days.includes(d) ? 'var(--acc-d)' : 'var(--bg3)',
               color: sched.days.includes(d) ? 'var(--acc)' : 'var(--t3)',
             }}>{label}</button>
           ))}
           {sched.days.length > 0 && (
-            <button type="button" onClick={() => setSched({ days: [] })} style={{ padding:'6px 10px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', fontSize:11, fontWeight:600, border:'1px solid var(--bdr)', background:'var(--bg3)', color:'var(--t3)' }}>Every day</button>
+            <button type="button" onClick={() => setSched({ days: [] })} style={{ padding:'6px 10px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', fontSize:15, fontWeight:600, border:'1px solid var(--bdr)', background:'var(--bg3)', color:'var(--t3)' }}>Every day</button>
           )}
         </div>
 
         <label style={S.label}>Time of day (optional)</label>
         <div style={{ display:'flex', gap:8, alignItems:'center', marginBottom:14 }}>
           <input type="time" style={{ ...S.input, width:130 }} value={win.start} onChange={e => setWindow({ start: e.target.value })} />
-          <span style={{ color:'var(--t3)', fontSize:12 }}>to</span>
+          <span style={{ color:'var(--t3)', fontSize:15 }}>to</span>
           <input type="time" style={{ ...S.input, width:130 }} value={win.end} onChange={e => setWindow({ end: e.target.value })} />
           {(win.start || win.end) && (
-            <button type="button" onClick={() => setSched({ windows: [] })} style={{ padding:'6px 10px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', fontSize:11, border:'1px solid var(--bdr)', background:'var(--bg3)', color:'var(--t3)' }}>Clear</button>
+            <button type="button" onClick={() => setSched({ windows: [] })} style={{ padding:'6px 10px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', fontSize:15, border:'1px solid var(--bdr)', background:'var(--bg3)', color:'var(--t3)' }}>Clear</button>
           )}
         </div>
 
@@ -489,16 +490,16 @@ function RuleForm({ rule, categories, onSave, onCancel }) {
             <input type="date" style={{ ...S.input, width:170 }} value={sched.expiresAt} onChange={e => setSched({ expiresAt: e.target.value })} />
           </div>
         </div>
-        {sched.expiresAt && <div style={{ fontSize:11, color:'var(--t3)', marginTop:6 }}>Stops applying after {sched.expiresAt} (inclusive, venue time).</div>}
+        {sched.expiresAt && <div style={{ fontSize:15, color:'var(--t3)', marginTop:6 }}>Stops applying after {sched.expiresAt} (inclusive, venue time).</div>}
       </div>
 
       {/* Channel targeting */}
       <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:10, padding:14, marginBottom:14 }}>
-        <div style={{ fontSize:12, fontWeight:700, color:'var(--t1)', marginBottom:10 }}>Active on channels</div>
+        <div style={{ fontSize:15, fontWeight:700, color:'var(--t1)', marginBottom:10 }}>Active on channels</div>
         <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}>
           {Object.entries(CHANNEL_LABELS).map(([key, label]) => (
             <button key={key} type="button" onClick={() => toggleChannel(key)} style={{
-              padding:'6px 14px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', fontSize:12, fontWeight:600,
+              padding:'6px 14px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', fontSize:15, fontWeight:600,
               border:`1.5px solid ${form.channels[key] ? 'var(--acc)' : 'var(--bdr)'}`,
               background: form.channels[key] ? 'var(--acc-d)' : 'var(--bg3)',
               color: form.channels[key] ? 'var(--acc)' : 'var(--t3)',
@@ -552,7 +553,7 @@ export default function DiscountManager() {
         // empty re-creates everything and ends up with duplicates.
         if (discRes.error || rulesRes.error) {
           console.error('[DiscountManager] load error:', discRes.error?.message || rulesRes.error?.message);
-          showToast?.('Discounts could not be loaded — this list may be incomplete. Reload before editing.', 'error');
+          showToast?.('Discounts could not be loaded: this list may be incomplete. Reload before editing.', 'error');
         }
         // 27 Sep 2026: each row carries its venue, so Push to POS sends only this venue's
         // (lib/venueTaxRates.js taggedVenueRows). Leeds pushed Train Station's presets.
@@ -603,14 +604,14 @@ export default function DiscountManager() {
     const locationId = await getLocationId().catch(() => null);
     if (!locationId || locationId === 'loc-demo') {
       reportSave('discount', new Error('Could not resolve the location for this venue'));
-      showToast?.(`"${form.name}" was NOT saved — could not resolve this location`, 'error');
+      showToast?.(`"${form.name}" was NOT saved: could not resolve this location`, 'error');
       return;
     }
     const { error, kindNotSaved } = await upsertDiscount(form, locationId);
     reportSave('discount', error);
     if (error) {
       // Nothing local changed yet, so there is nothing to roll back — just don't pretend.
-      showToast?.(`"${form.name}" was NOT saved — the database rejected it`, 'error');
+      showToast?.(`"${form.name}" was NOT saved: the database rejected it`, 'error');
       return;
     }
     // Re-fetch
@@ -619,7 +620,7 @@ export default function DiscountManager() {
       // The write landed; only the read-back failed. Don't publish a half-list to the POS.
       console.error('[DiscountManager] reload after save failed:', readErr.message);
       setEditingDiscount(null);
-      showToast?.(`"${form.name}" saved, but the list could not be refreshed — reload the page`, 'warning');
+      showToast?.(`"${form.name}" saved, but the list could not be refreshed: reload the page`, 'warning');
       return;
     }
     const mapped = (data || []).map(d => ({
@@ -642,7 +643,7 @@ export default function DiscountManager() {
     const disc = discounts.find(d => d.id === id);
     const { error } = await deleteDiscount(id);
     let failure = error;
-    if (!failure && await stillThere('discounts', id)) failure = new Error('Discount delete matched 0 rows — RLS blocked it');
+    if (!failure && await stillThere('discounts', id)) failure = new Error('Discount delete matched 0 rows: RLS blocked it');
     reportSave('discount delete', failure);
     if (failure) {
       // Store untouched — the POS keeps offering a discount that still exists.
@@ -665,13 +666,13 @@ export default function DiscountManager() {
     const locationId = await getLocationId().catch(() => null);
     if (!locationId || locationId === 'loc-demo') {
       reportSave('auto-discount rule', new Error('Could not resolve the location for this venue'));
-      showToast?.(`"${form.name}" was NOT saved — could not resolve this location`, 'error');
+      showToast?.(`"${form.name}" was NOT saved: could not resolve this location`, 'error');
       return;
     }
     const { error } = await upsertDiscountRule(form, locationId);
     reportSave('auto-discount rule', error);
     if (error) {
-      showToast?.(`"${form.name}" was NOT saved — the database rejected it`, 'error');
+      showToast?.(`"${form.name}" was NOT saved: the database rejected it`, 'error');
       return;
     }
     // Re-fetch
@@ -679,7 +680,7 @@ export default function DiscountManager() {
     if (readErr) {
       console.error('[DiscountManager] reload after save failed:', readErr.message);
       setEditingRule(null);
-      showToast?.(`"${form.name}" saved, but the list could not be refreshed — reload the page`, 'warning');
+      showToast?.(`"${form.name}" saved, but the list could not be refreshed: reload the page`, 'warning');
       return;
     }
     const mapped = (data || []).map(r => ({
@@ -704,10 +705,10 @@ export default function DiscountManager() {
     const rule = rules.find(r => r.id === id);
     const { error } = await deleteDiscountRule(id);
     let failure = error;
-    if (!failure && await stillThere('discount_rules', id)) failure = new Error('Rule delete matched 0 rows — RLS blocked it');
+    if (!failure && await stillThere('discount_rules', id)) failure = new Error('Rule delete matched 0 rows: RLS blocked it');
     reportSave('auto-discount rule delete', failure);
     if (failure) {
-      showToast?.(`"${rule?.name || 'Rule'}" was NOT deleted — it is still live`, 'error');
+      showToast?.(`"${rule?.name || 'Rule'}" was NOT deleted: it is still live`, 'error');
       return;
     }
     const next = rules.filter(r => r.id !== id);
@@ -721,25 +722,25 @@ export default function DiscountManager() {
     await saveRule({ ...rule, active: !rule.active });
   };
 
-  if (loading) return <div style={S.page}><div style={S.h1}>Discounts</div><div style={{ color:'var(--t3)', marginTop:20 }}>Loading...</div></div>;
+  if (loading) return <div className="sv bo-wide sv-page sv-form"><style>{SV_CSS}</style><h1 className="sv-h1">Discounts</h1><div style={{ color:'var(--t3)', marginTop:20 }}>Loading...</div></div>;
 
   return (
-    <div style={S.page}>
-      <div style={S.h1}>Discounts</div>
-      <div style={S.sub}>Create and manage discount presets for staff and automatic discount rules for customers</div>
+    <div className="sv bo-wide sv-page sv-form">
+      <style>{SV_CSS}</style>
+      <header className="sv-hello">
+        <div style={{ minWidth: 0 }}>
+          <div className="sv-where">Menu</div>
+          <h1 className="sv-h1">Discounts</h1>
+          <p className="sv-sub">Discount presets your staff pick on the POS, and rules that take money off for customers by themselves.</p>
+        </div>
+      </header>
 
       {/* Tabs */}
-      <div style={{ display:'flex', gap:4, marginBottom:20, background:'var(--bg2)', borderRadius:10, padding:3 }}>
-        {[['presets','Discount presets'],['rules','Auto-discount rules']].map(([id, label]) => (
-          <button key={id} onClick={() => setTab(id)} style={{
-            flex:1, padding:'10px 16px', borderRadius:8, cursor:'pointer', fontFamily:'inherit',
-            fontSize:13, fontWeight:600, border:'none',
-            background: tab === id ? 'var(--bg1)' : 'transparent',
-            color: tab === id ? 'var(--t1)' : 'var(--t3)',
-            boxShadow: tab === id ? '0 1px 3px rgba(0,0,0,.1)' : 'none',
-          }}>
+      <div className="sv-tabs" role="tablist">
+        {[['presets','Discount presets'],['rules','Automatic discounts']].map(([id, label]) => (
+          <button key={id} role="tab" aria-selected={tab === id} className="sv-tab" onClick={() => setTab(id)}>
             {label}
-            <span style={{ marginLeft:6, fontSize:11, opacity:.6 }}>
+            <span style={{ marginLeft:6, fontSize:15, opacity:.7 }}>
               ({id === 'presets' ? discounts.length : rules.length})
             </span>
           </button>
@@ -766,8 +767,8 @@ export default function DiscountManager() {
           {discounts.length === 0 && !editingDiscount && (
             <div style={{ ...S.card, textAlign:'center', padding:40 }}>
               <div style={{ marginBottom:8, display:'flex', justifyContent:'center', color:'var(--t3)' }}><Icon name="tag" size={32} /></div>
-              <div style={{ fontSize:14, fontWeight:600, color:'var(--t2)', marginBottom:4 }}>No discounts yet</div>
-              <div style={{ fontSize:12, color:'var(--t3)' }}>Add custom discounts your staff can apply at the POS</div>
+              <div style={{ fontSize:17, fontWeight:600, color:'var(--t2)', marginBottom:4 }}>No discounts yet</div>
+              <div style={{ fontSize:15, color:'var(--t3)' }}>Add custom discounts your staff can apply at the POS</div>
             </div>
           )}
 
@@ -779,7 +780,7 @@ export default function DiscountManager() {
               <div key={disc.id} style={{ ...S.card, display:'flex', alignItems:'center', gap:14, opacity: disc.active ? 1 : 0.5 }}>
                 <div style={{ flex:1 }}>
                   <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:4 }}>
-                    <span style={{ fontSize:14, fontWeight:700, color:'var(--t1)' }}>{disc.name}</span>
+                    <span style={{ fontSize:17, fontWeight:700, color:'var(--t1)' }}>{disc.name}</span>
                     <span style={{
                       ...S.badge,
                       background: disc.type === 'percent' ? 'var(--acc-d)' : 'var(--grn-d)',
@@ -803,7 +804,7 @@ export default function DiscountManager() {
                     )}
                   </div>
                   {disc.scope === 'category' && disc.categoryIds.length > 0 && (
-                    <div style={{ fontSize:11, color:'var(--t3)' }}>
+                    <div style={{ fontSize:15, color:'var(--t3)' }}>
                       {categories.filter(c => disc.categoryIds.includes(c.id)).map(c => c.label).join(', ')}
                     </div>
                   )}
@@ -825,7 +826,7 @@ export default function DiscountManager() {
               ...S.btn, background:'var(--acc)', color:'#0e0f14', marginBottom:16,
               display:'flex', alignItems:'center', gap:6,
             }}>
-              + Add auto-discount rule
+              + Add automatic discount
             </button>
           )}
 
@@ -837,8 +838,8 @@ export default function DiscountManager() {
           {rules.length === 0 && !editingRule && (
             <div style={{ ...S.card, textAlign:'center', padding:40 }}>
               <div style={{ marginBottom:8, display:'flex', justifyContent:'center', color:'var(--t3)' }}><Icon name="robot" size={32} /></div>
-              <div style={{ fontSize:14, fontWeight:600, color:'var(--t2)', marginBottom:4 }}>No auto-discount rules</div>
-              <div style={{ fontSize:12, color:'var(--t3)' }}>Create rules like "Buy 2 pizzas, get 3rd 50% off" that apply automatically</div>
+              <div style={{ fontSize:17, fontWeight:600, color:'var(--t2)', marginBottom:4 }}>No automatic discounts yet</div>
+              <div style={{ fontSize:15, color:'var(--t3)' }}>Create rules like "Buy 2 pizzas, get 3rd 50% off" that apply automatically</div>
             </div>
           )}
 
@@ -851,9 +852,9 @@ export default function DiscountManager() {
                 <div style={{ display:'flex', alignItems:'center', gap:14 }}>
                   <div style={{ flex:1 }}>
                     <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:4 }}>
-                      <span style={{ fontSize:14, fontWeight:700, color:'var(--t1)' }}>{rule.name}</span>
+                      <span style={{ fontSize:17, fontWeight:700, color:'var(--t1)' }}>{rule.name}</span>
                     </div>
-                    <div style={{ fontSize:12, color:'var(--t2)', marginBottom:6 }}>
+                    <div style={{ fontSize:15, color:'var(--t2)', marginBottom:6 }}>
                       {rule.triggerType === 'bundle' ? (
                         <>
                           {(rule.triggerGroups || []).map((g, i) => {
@@ -868,15 +869,15 @@ export default function DiscountManager() {
                       )}
                     </div>
                     {scheduleSummary(rule.schedule) && (
-                      <div style={{ fontSize:11, color:'var(--t3)', marginBottom:6, display:'flex', alignItems:'center', gap:6, flexWrap:'wrap' }}>
-                        <span style={{ fontSize:9, fontWeight:800, color:'var(--acc)', border:'1px solid var(--acc-b)', background:'var(--acc-d)', borderRadius:4, padding:'1px 5px', display:'inline-flex', alignItems:'center', gap:3 }}><Icon name="clock" size={10} />SCHEDULED</span>
+                      <div style={{ fontSize:15, color:'var(--t3)', marginBottom:6, display:'flex', alignItems:'center', gap:6, flexWrap:'wrap' }}>
+                        <span style={{ fontSize:15, fontWeight:800, color:'var(--acc)', border:'1px solid var(--acc-b)', background:'var(--acc-d)', borderRadius:4, padding:'1px 5px', display:'inline-flex', alignItems:'center', gap:3 }}><Icon name="clock" size={10} />SCHEDULED</span>
                         <span>{scheduleSummary(rule.schedule)}</span>
                       </div>
                     )}
                     <div style={{ display:'flex', gap:4 }}>
                       {Object.entries(CHANNEL_LABELS).map(([key, label]) => (
                         <span key={key} style={{
-                          ...S.badge, fontSize:10,
+                          ...S.badge, fontSize:15,
                           background: rule.channels?.[key] ? 'var(--grn-d)' : 'var(--bg3)',
                           color: rule.channels?.[key] ? 'var(--grn)' : 'var(--t4)',
                           border: `1px solid ${rule.channels?.[key] ? 'var(--grn-b)' : 'var(--bdr)'}`,

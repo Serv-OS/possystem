@@ -61,4 +61,11 @@ export const SV_CSS = `
 .sv-b:hover,.sv-b-out:hover{border-color:var(--t2)!important}
 .sv-b:active{transform:translateY(1px)}
 @media (prefers-reduced-motion:reduce){.sv *{transition:none!important}}
+.sv-tabs{display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--bdr);margin:0 0 22px}
+.sv-tab{min-height:48px;padding:0 18px;border:none;background:none;cursor:pointer;font-family:inherit;font-size:17px;font-weight:600;color:var(--t3);border-bottom:3px solid transparent;margin-bottom:-1px}
+.sv-tab[aria-selected=true]{color:var(--t1);font-weight:700;border-bottom-color:var(--grn)}
+.sv-tab:hover{color:var(--t1)}
+.sv-form button:not([data-sw]){min-height:44px}
+.sv-page{padding:28px 32px 48px;box-sizing:border-box}
+@media (max-width:700px){.sv-page{padding:18px 16px 40px}}
 `;

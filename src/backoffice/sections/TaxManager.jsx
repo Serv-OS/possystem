@@ -1,3 +1,4 @@
+import { SV_CSS, svCard, svField, svLabel } from '../kit/svKit.js';
 import { useState, useEffect, useMemo } from 'react';
 import { supabase, isMock, getLocationId } from '../../lib/supabase';
 import { UK_DEFAULT_RATES, usSeedRates, newRateDefaults } from '../../lib/tax';
@@ -25,17 +26,17 @@ const PROFILE_ORDER_TYPES = ['dine-in', 'takeaway', 'delivery', 'collection', 'b
 // inclusive VAT at a UK venue as before, exclusive (added on top) at a US venue.
 
 const S = {
-  page:   { padding:'32px 40px', maxWidth:980 },
-  h1:     { fontSize:22, fontWeight:800, marginBottom:4, color:'var(--t1)' },
-  sub:    { fontSize:13, color:'var(--t3)', marginBottom:28 },
-  card:   { background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:14, padding:22, marginBottom:12 },
-  label:  { fontSize:12, fontWeight:600, color:'var(--t3)', marginBottom:5, display:'block', textTransform:'uppercase', letterSpacing:'.04em' },
-  input:  { width:'100%', padding:'9px 12px', borderRadius:8, border:'1px solid var(--bdr)', background:'var(--bg)', color:'var(--t1)', fontSize:13, fontFamily:'inherit', outline:'none', boxSizing:'border-box' },
-  select: { width:'100%', padding:'9px 12px', borderRadius:8, border:'1px solid var(--bdr)', background:'var(--bg)', color:'var(--t1)', fontSize:13, fontFamily:'inherit', outline:'none' },
-  btn:    { padding:'9px 18px', borderRadius:8, border:'none', cursor:'pointer', fontSize:13, fontWeight:700, fontFamily:'inherit' },
+  page:   { color:'var(--t1)' },
+  h1:     { fontSize:28, fontWeight:700, marginBottom:4, color:'var(--t1)' },
+  sub:    { fontSize:17, color:'var(--t2)', marginBottom:24 },
+  card:   { ...svCard, background:'var(--bg1)', marginBottom:14 },
+  label:  svLabel,
+  input:  svField,
+  select: svField,
+  btn:    { minHeight:48, padding:'0 20px', borderRadius:12, border:'none', cursor:'pointer', fontSize:17, fontWeight:700, fontFamily:'inherit' },
   row:    { display:'grid', gridTemplateColumns:'1fr 1fr', gap:14, marginBottom:14 },
-  badge:  { padding:'2px 8px', borderRadius:20, fontSize:11, fontWeight:700 },
-  helper: { fontSize:11, color:'var(--t4)', marginTop:4, lineHeight:1.5 },
+  badge:  { padding:'3px 10px', borderRadius:20, fontSize:15, fontWeight:700 },
+  helper: { fontSize:15, color:'var(--t3)', marginTop:6, lineHeight:1.5 },
 };
 
 const genId = () => (typeof crypto !== 'undefined' && crypto.randomUUID)
@@ -72,7 +73,7 @@ function LineEditor({ line, index, count, onChange, onRemove, onMove }) {
   // (lineBasisSettings) rather than false.
   const chk = (k, label, helper, checked = line[k] === true) => (
     <div style={{ flex:1, minWidth:180 }}>
-      <label style={{ display:'flex', alignItems:'center', gap:8, cursor:'pointer', fontSize:12, fontWeight:600, color:'var(--t2)' }}>
+      <label style={{ display:'flex', alignItems:'center', gap:8, cursor:'pointer', fontSize:15, fontWeight:600, color:'var(--t2)' }}>
         <input type="checkbox" checked={checked} onChange={e => set(k, e.target.checked)}/>
         {label}
       </label>
@@ -87,14 +88,14 @@ function LineEditor({ line, index, count, onChange, onRemove, onMove }) {
   return (
     <div style={{ border:'1px solid var(--bdr)', borderRadius:10, padding:14, marginBottom:10, background:'var(--bg)' }}>
       <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:12 }}>
-        <span style={{ fontSize:11, fontWeight:800, color:'var(--t3)' }}>Line {index + 1}</span>
+        <span style={{ fontSize:15, fontWeight:800, color:'var(--t3)' }}>Line {index + 1}</span>
         {line.active === false && <span style={{ ...S.badge, background:'var(--bg3)', color:'var(--t4)', border:'1px solid var(--bdr)' }}>Off</span>}
         <div style={{ flex:1 }}/>
         <button onClick={() => onMove(-1)} disabled={index === 0} title="Move up"
-          style={{ ...S.btn, padding:'3px 9px', fontSize:12, background:'var(--bg3)', color:'var(--t2)', border:'1px solid var(--bdr)', opacity:index === 0 ? .4 : 1 }}>↑</button>
+          style={{ ...S.btn, padding:'3px 9px', fontSize:15, background:'var(--bg3)', color:'var(--t2)', border:'1px solid var(--bdr)', opacity:index === 0 ? .4 : 1 }}>↑</button>
         <button onClick={() => onMove(1)} disabled={index === count - 1} title="Move down"
-          style={{ ...S.btn, padding:'3px 9px', fontSize:12, background:'var(--bg3)', color:'var(--t2)', border:'1px solid var(--bdr)', opacity:index === count - 1 ? .4 : 1 }}>↓</button>
-        <button onClick={onRemove} style={{ ...S.btn, padding:'3px 10px', fontSize:12, background:'var(--red-d)', color:'var(--red)', border:'1px solid var(--red-b)' }}>Remove</button>
+          style={{ ...S.btn, padding:'3px 9px', fontSize:15, background:'var(--bg3)', color:'var(--t2)', border:'1px solid var(--bdr)', opacity:index === count - 1 ? .4 : 1 }}>↓</button>
+        <button onClick={onRemove} style={{ ...S.btn, padding:'3px 10px', fontSize:15, background:'var(--red-d)', color:'var(--red)', border:'1px solid var(--red-b)' }}>Remove</button>
       </div>
 
       <div style={S.row}>
@@ -195,7 +196,7 @@ function LineEditor({ line, index, count, onChange, onRemove, onMove }) {
         </div>
       </div>
 
-      <label style={{ display:'flex', alignItems:'center', gap:8, cursor:'pointer', fontSize:12, color:'var(--t2)' }}>
+      <label style={{ display:'flex', alignItems:'center', gap:8, cursor:'pointer', fontSize:15, color:'var(--t2)' }}>
         <input type="checkbox" checked={line.active !== false} onChange={e => set('active', e.target.checked)}/>
         Line is active
       </label>
@@ -259,8 +260,8 @@ function ProfilePreview({ draft }) {
 
   return (
     <div style={{ border:'1px solid var(--bdr)', borderRadius:12, padding:16, background:'var(--bg)', position:'sticky', top:0 }}>
-      <div style={{ fontSize:12, fontWeight:800, color:'var(--t1)', marginBottom:2 }}>Live preview</div>
-      <div style={{ fontSize:11, color:'var(--t4)', marginBottom:12, lineHeight:1.6 }}>
+      <div style={{ fontSize:15, fontWeight:800, color:'var(--t1)', marginBottom:2 }}>Live preview</div>
+      <div style={{ fontSize:15, color:'var(--t4)', marginBottom:12, lineHeight:1.6 }}>
         A sample 10.00 item ({tw.uk ? '£10.00 / $10.00' : money(10)}), computed with the real tax engine. Preview only, no POS uses this yet.
       </div>
 
@@ -270,13 +271,13 @@ function ProfilePreview({ draft }) {
       </select>
 
       {preview.error && (
-        <div style={{ padding:'8px 10px', borderRadius:8, background:'var(--red-d)', border:'1px solid var(--red-b)', color:'var(--red)', fontSize:11, lineHeight:1.5 }}>
+        <div style={{ padding:'8px 10px', borderRadius:8, background:'var(--red-d)', border:'1px solid var(--red-b)', color:'var(--red)', fontSize:15, lineHeight:1.5 }}>
           {preview.error}
         </div>
       )}
 
       {res && (
-        <div style={{ fontSize:12, color:'var(--t2)' }}>
+        <div style={{ fontSize:15, color:'var(--t2)' }}>
           <div style={{ display:'flex', justifyContent:'space-between', padding:'4px 0', color:'var(--t3)' }}>
             <span>Item price</span><span>10.00</span>
           </div>
@@ -289,18 +290,18 @@ function ProfilePreview({ draft }) {
             </div>
           ))}
           {!res.lines.length && (
-            <div style={{ padding:'6px 0', color:'var(--t4)', fontSize:11 }}>No lines apply to this order type.</div>
+            <div style={{ padding:'6px 0', color:'var(--t4)', fontSize:15 }}>No lines apply to this order type.</div>
           )}
           <div style={{ display:'flex', justifyContent:'space-between', padding:'7px 0 3px', borderTop:'1px solid var(--bdr)', marginTop:6, fontWeight:800, color:'var(--t1)' }}>
             <span>Total charged</span><span>{fmt(totalCharged)}</span>
           </div>
           {res.inclusiveExtractedTotal > 0 && (
-            <div style={{ display:'flex', justifyContent:'space-between', padding:'2px 0', fontSize:11, color:'var(--t4)' }}>
+            <div style={{ display:'flex', justifyContent:'space-between', padding:'2px 0', fontSize:15, color:'var(--t4)' }}>
               <span>of which tax already in the price</span><span>{fmt(res.inclusiveExtractedTotal)}</span>
             </div>
           )}
           {res.exclusiveTaxTotal > 0 && (
-            <div style={{ display:'flex', justifyContent:'space-between', padding:'2px 0', fontSize:11, color:'var(--t4)' }}>
+            <div style={{ display:'flex', justifyContent:'space-between', padding:'2px 0', fontSize:15, color:'var(--t4)' }}>
               <span>tax added on top</span><span>{fmt(res.exclusiveTaxTotal)}</span>
             </div>
           )}
@@ -363,7 +364,7 @@ function ProfileEditor({ profile, onSave, onCancel }) {
 
   return (
     <div style={{ ...S.card, border:'1.5px solid var(--acc-b)' }}>
-      <div style={{ fontSize:14, fontWeight:700, color:'var(--t1)', marginBottom:16 }}>
+      <div style={{ fontSize:17, fontWeight:700, color:'var(--t1)', marginBottom:16 }}>
         {profile?.id ? 'Edit tax profile' : 'New tax profile'}
       </div>
 
@@ -388,13 +389,13 @@ function ProfileEditor({ profile, onSave, onCancel }) {
             <input style={S.input} value={draft.description} onChange={e => d('description', e.target.value)} placeholder="What this profile is for (optional)"/>
           </div>
 
-          <label style={{ display:'flex', alignItems:'center', gap:8, cursor:'pointer', fontSize:13, color:'var(--t2)', marginBottom:16 }}>
+          <label style={{ display:'flex', alignItems:'center', gap:8, cursor:'pointer', fontSize:16, color:'var(--t2)', marginBottom:16 }}>
             <input type="checkbox" checked={draft.active} onChange={e => d('active', e.target.checked)}/>
             Profile is active
           </label>
 
-          <div style={{ fontSize:12, fontWeight:800, color:'var(--t1)', marginBottom:2 }}>Tax lines</div>
-          <div style={{ fontSize:11, color:'var(--t4)', marginBottom:10, lineHeight:1.6 }}>
+          <div style={{ fontSize:15, fontWeight:800, color:'var(--t1)', marginBottom:2 }}>Tax lines</div>
+          <div style={{ fontSize:15, color:'var(--t4)', marginBottom:10, lineHeight:1.6 }}>
             Lines are worked out top to bottom. Order matters when a line compounds on the ones above it.
           </div>
 
@@ -410,7 +411,7 @@ function ProfileEditor({ profile, onSave, onCancel }) {
           </button>
 
           {lineProblems.length > 0 && (
-            <div style={{ marginTop:10, fontSize:11, color:'var(--red)' }}>{lineProblems.join('. ')}.</div>
+            <div style={{ marginTop:10, fontSize:15, color:'var(--red)' }}>{lineProblems.join('. ')}.</div>
           )}
 
           <div style={{ display:'flex', gap:8, marginTop:16 }}>
@@ -645,29 +646,29 @@ function TaxProfilesSection() {
       : `${l.name} ${+(Number(l.rate) * 100).toFixed(4)}% ${l.mode === 'inclusive' ? 'incl.' : 'excl.'}`
   ).join(' + ') || 'No lines';
 
-  if (isMock) return <div style={{ color:'var(--t4)', fontSize:13, padding:'20px 0' }}>Tax profiles need a live database connection.</div>;
+  if (isMock) return <div style={{ color:'var(--t4)', fontSize:16, padding:'20px 0' }}>Tax profiles need a live database connection.</div>;
 
   return (
     <div>
       {/* 5.12.160: profiles have charged on the POS, kiosk and online since the cutover (v5.7.34);
           the old banner still said they were for setup only. */}
-      <div style={{ padding:'10px 14px', borderRadius:10, background:'var(--bg1)', border:'1px solid var(--bdr)', color:'var(--t3)', fontSize:12, lineHeight:1.7, marginBottom:18 }}>
+      <div style={{ padding:'10px 14px', borderRadius:10, background:'var(--bg1)', border:'1px solid var(--bdr)', color:'var(--t3)', fontSize:15, lineHeight:1.7, marginBottom:18 }}>
         These profiles are what the POS, kiosk and online ordering charge. A product uses its own profile or rate first, then its category's profile, then the venue default below.
       </div>
 
-      {msg   && <div style={{ padding:'10px 14px', borderRadius:8, background:'var(--grn-d)', border:'1px solid var(--grn-b)', color:'var(--grn)', fontSize:13, marginBottom:12 }}>{msg}</div>}
-      {error && <div style={{ padding:'10px 14px', borderRadius:8, background:'var(--red-d)', border:'1px solid var(--red-b)', color:'var(--red)', fontSize:13, marginBottom:12 }}>{error}</div>}
-      {needsBasisMigration && <div style={{ padding:'10px 14px', borderRadius:8, background:'var(--bg3)', border:'1px solid var(--bdr)', color:'var(--t2)', fontSize:13, marginBottom:12 }}>Saved, but the service charge and delivery fee switches need database update 20260919t before they are stored. Until then the POS uses the defaults: service charge taxed, delivery fee not.</div>}
+      {msg   && <div style={{ padding:'10px 14px', borderRadius:8, background:'var(--grn-d)', border:'1px solid var(--grn-b)', color:'var(--grn)', fontSize:16, marginBottom:12 }}>{msg}</div>}
+      {error && <div style={{ padding:'10px 14px', borderRadius:8, background:'var(--red-d)', border:'1px solid var(--red-b)', color:'var(--red)', fontSize:16, marginBottom:12 }}>{error}</div>}
+      {needsBasisMigration && <div style={{ padding:'10px 14px', borderRadius:8, background:'var(--bg3)', border:'1px solid var(--bdr)', color:'var(--t2)', fontSize:16, marginBottom:12 }}>Saved, but the service charge and delivery fee switches need database update 20260919t before they are stored. Until then the POS uses the defaults: service charge taxed, delivery fee not.</div>}
 
       {loading ? (
-        <div style={{ color:'var(--t4)', fontSize:13, padding:'20px 0' }}>Loading…</div>
+        <div style={{ color:'var(--t4)', fontSize:16, padding:'20px 0' }}>Loading…</div>
       ) : loadFailed ? null : (
         <>
           {/* Venue default profile */}
           <div style={{ ...S.card, display:'flex', alignItems:'center', gap:14, flexWrap:'wrap' }}>
             <div style={{ flex:1, minWidth:220 }}>
-              <div style={{ fontSize:13, fontWeight:800, color:'var(--t1)', marginBottom:3 }}>Venue default profile</div>
-              <div style={{ fontSize:11, color:'var(--t4)', lineHeight:1.6 }}>
+              <div style={{ fontSize:17, fontWeight:800, color:'var(--t1)', marginBottom:3 }}>Venue default profile</div>
+              <div style={{ fontSize:15, color:'var(--t4)', lineHeight:1.6 }}>
                 Used when an item and its category have no profile of their own. With no default set, the legacy default rate applies.
               </div>
             </div>
@@ -691,20 +692,20 @@ function TaxProfilesSection() {
               <div key={p.id} style={{ ...S.card, display:'flex', alignItems:'center', gap:16 }}>
                 <div style={{ flex:1, minWidth:0 }}>
                   <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:4, flexWrap:'wrap' }}>
-                    <span style={{ fontSize:14, fontWeight:700, color:'var(--t1)' }}>{p.name}</span>
+                    <span style={{ fontSize:17, fontWeight:700, color:'var(--t1)' }}>{p.name}</span>
                     {p.id === venueDefaultId && <span style={{ ...S.badge, background:'var(--grn-d)', color:'var(--grn)', border:'1px solid var(--grn-b)' }}>Venue default</span>}
                     {p.generatedFromRateId && <span style={{ ...S.badge, background:'var(--acc-d)', color:'var(--acc)', border:'1px solid var(--acc-b)' }}>Generated from your existing rate</span>}
                     {p.active === false && <span style={{ ...S.badge, background:'var(--bg3)', color:'var(--t4)', border:'1px solid var(--bdr)' }}>Inactive</span>}
                   </div>
-                  <div style={{ fontSize:12, color:'var(--t4)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>
+                  <div style={{ fontSize:15, color:'var(--t4)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>
                     {lineSummary(p)} · rounds per {p.rounding?.level === 'item' ? 'item' : 'invoice'}
                     {p.description ? ` · ${p.description}` : ''}
                   </div>
                 </div>
                 <div style={{ display:'flex', gap:6, flexShrink:0 }}>
-                  <button onClick={() => setEditId(p.id)} style={{ ...S.btn, background:'var(--bg3)', color:'var(--t2)', border:'1px solid var(--bdr)', padding:'7px 14px', fontSize:12 }}>Edit</button>
+                  <button onClick={() => setEditId(p.id)} style={{ ...S.btn, background:'var(--bg3)', color:'var(--t2)', border:'1px solid var(--bdr)', padding:'7px 14px', fontSize:15 }}>Edit</button>
                   <button onClick={() => handleDeleteProfile(p)} disabled={deleting === p.id}
-                    style={{ ...S.btn, background:'var(--red-d)', color:'var(--red)', border:'1px solid var(--red-b)', padding:'7px 14px', fontSize:12 }}>
+                    style={{ ...S.btn, background:'var(--red-d)', color:'var(--red)', border:'1px solid var(--red-b)', padding:'7px 14px', fontSize:15 }}>
                     {deleting === p.id ? '…' : 'Delete'}
                   </button>
                 </div>
@@ -713,8 +714,8 @@ function TaxProfilesSection() {
           })}
 
           {!profiles.length && (
-            <div style={{ ...S.card, color:'var(--t4)', fontSize:13, lineHeight:1.7 }}>
-              No tax profiles yet. Your legacy rates keep working; create a profile when you need stacked or jurisdiction-specific taxes.
+            <div style={{ ...S.card, color:'var(--t4)', fontSize:16, lineHeight:1.7 }}>
+              No tax profiles yet. Your older rates keep working; create a profile when you need stacked or jurisdiction-specific taxes.
             </div>
           )}
 
@@ -727,7 +728,7 @@ function TaxProfilesSection() {
             </button>
           )}
 
-          <div style={{ marginTop:20, padding:'12px 16px', borderRadius:10, background:'var(--bg3)', border:'1px solid var(--bdr)', fontSize:12, color:'var(--t4)', lineHeight:1.8 }}>
+          <div style={{ marginTop:20, padding:'12px 16px', borderRadius:10, background:'var(--bg3)', border:'1px solid var(--bdr)', fontSize:15, color:'var(--t4)', lineHeight:1.8 }}>
             <strong style={{ color:'var(--t2)' }}>Assigning profiles:</strong> Menu Manager → edit a category → Tax profile, or edit an item → Tax → Tax profile (override).
             The cascade is item override, then item legacy rate, then category profile, then the venue default above, then the legacy default rate.
           </div>
@@ -778,7 +779,7 @@ function RateForm({ rate, onSave, onCancel }) {
 
   return (
     <div style={{ ...S.card, border:'1.5px solid var(--acc-b)', background:'var(--acc-d)' }}>
-      <div style={{ fontSize:14, fontWeight:700, color:'var(--t1)', marginBottom:16 }}>
+      <div style={{ fontSize:17, fontWeight:700, color:'var(--t1)', marginBottom:16 }}>
         {rate?.id ? 'Edit tax rate' : 'Add tax rate'}
       </div>
 
@@ -804,8 +805,8 @@ function RateForm({ rate, onSave, onCancel }) {
         <div>
           <label style={S.label}>Tax model</label>
           <select style={S.select} value={form.type} onChange={e => f('type', e.target.value)}>
-            <option value="inclusive">{tw.us ? 'Inclusive: tax is in the price' : 'Inclusive — tax is in the price (UK VAT)'}</option>
-            <option value="exclusive">Exclusive — tax added on top (US Sales Tax)</option>
+            <option value="inclusive">{tw.us ? 'Inclusive: tax is in the price' : 'Inclusive: tax is in the price (UK VAT)'}</option>
+            <option value="exclusive">Exclusive: tax added on top (US Sales Tax)</option>
           </select>
         </div>
       </div>
@@ -831,9 +832,9 @@ function RateForm({ rate, onSave, onCancel }) {
       </div>
 
       <div style={{ display:'flex', alignItems:'center', gap:12, marginBottom:14 }}>
-        <label style={{ display:'flex', alignItems:'center', gap:8, cursor:'pointer', fontSize:13, color:'var(--t2)' }}>
+        <label style={{ display:'flex', alignItems:'center', gap:8, cursor:'pointer', fontSize:16, color:'var(--t2)' }}>
           <input type="checkbox" checked={form.is_default} onChange={e => f('is_default', e.target.checked)}/>
-          Default rate — applied to new menu items automatically
+          Default rate: applied to new menu items automatically
         </label>
       </div>
 
@@ -879,7 +880,7 @@ function LegacyRatesSection() {
     const locId = await getLocationId().catch(() => null);
     if (!locId) {
       setLoadFailed(true);
-      setError('Could not resolve this location — tax rates were NOT loaded. Nothing on this screen is live; reload before editing.');
+      setError('Could not resolve this location: tax rates were NOT loaded. Nothing on this screen is live; reload before editing.');
       setLoading(false);
       return;
     }
@@ -940,7 +941,7 @@ function LegacyRatesSection() {
   const handleSave = async (form) => {
     setError('');
     const locId = await getLocationId().catch(() => null);
-    if (!locId || locId === 'loc-demo') { setError('No location ID — nothing was saved.'); return; }
+    if (!locId || locId === 'loc-demo') { setError('No location ID: nothing was saved.'); return; }
 
     // If setting as default, unset all others first
     let clearedDefaults = false;
@@ -951,10 +952,10 @@ function LegacyRatesSection() {
       // carrying on would leave two rows flagged default — an ambiguous tax table. Only a venue
       // with no rates yet legitimately matches nothing.
       const unsetFailed = unsetErr || (rates.length > 0 && (!cleared || cleared.length === 0)
-        ? new Error('Clearing the previous default matched 0 rows — RLS blocked it') : null);
+        ? new Error('Clearing the previous default matched 0 rows: RLS blocked it') : null);
       reportSave('tax rates', unsetFailed);
       if (unsetFailed) {
-        setError(`Nothing was saved — the previous default rate could not be cleared (${unsetFailed.message}).`);
+        setError(`Nothing was saved: the previous default rate could not be cleared (${unsetFailed.message}).`);
         return;
       }
       clearedDefaults = (cleared || []).length > 0;
@@ -962,18 +963,18 @@ function LegacyRatesSection() {
 
     // If the write below fails after the defaults were cleared, the venue is left with NO
     // default rate — say so explicitly rather than leaving it to be discovered at the till.
-    const tail = clearedDefaults ? ' The previous default was already cleared — set a default rate before taking payments.' : '';
+    const tail = clearedDefaults ? ' The previous default was already cleared: set a default rate before taking payments.' : '';
 
     if (form.id) {
       const { data, error: err } = await supabase.from('tax_rates').update({ ...form, location_id:locId }).eq('id', form.id).select('id');
-      const failure = err || (!data || data.length === 0 ? new Error('Update matched 0 rows — RLS blocked it or the rate no longer exists') : null);
+      const failure = err || (!data || data.length === 0 ? new Error('Update matched 0 rows: RLS blocked it or the rate no longer exists') : null);
       reportSave('tax rate', failure);
-      if (failure) { setError(`"${form.name}" was NOT saved — ${failure.message}.${tail}`); return; }
+      if (failure) { setError(`"${form.name}" was NOT saved: ${failure.message}.${tail}`); return; }
     } else {
       const { data, error: err } = await supabase.from('tax_rates').insert({ ...form, location_id:locId }).select('id');
-      const failure = err || (!data || data.length === 0 ? new Error('Insert returned no row — RLS blocked it') : null);
+      const failure = err || (!data || data.length === 0 ? new Error('Insert returned no row: RLS blocked it') : null);
       reportSave('tax rate', failure);
-      if (failure) { setError(`"${form.name}" was NOT saved — ${failure.message}.${tail}`); return; }
+      if (failure) { setError(`"${form.name}" was NOT saved: ${failure.message}.${tail}`); return; }
     }
     reportSave('tax rate', null);
     setEditId(null);
@@ -989,10 +990,10 @@ function LegacyRatesSection() {
     setDeleting(id);
     const { data, error: err } = await supabase.from('tax_rates').delete().eq('id', id).select('id');
     setDeleting(null);
-    const failure = err || (!data || data.length === 0 ? new Error('Delete matched 0 rows — RLS blocked it') : null);
+    const failure = err || (!data || data.length === 0 ? new Error('Delete matched 0 rows: RLS blocked it') : null);
     reportSave('tax rate delete', failure);
     if (failure) {
-      setError(`Tax rate was NOT deleted — ${failure.message}. Nothing has changed.`);
+      setError(`Tax rate was NOT deleted: ${failure.message}. Nothing has changed.`);
       return;
     }
     // The only place an empty tax table is expected news.
@@ -1003,18 +1004,18 @@ function LegacyRatesSection() {
     if (seeding) return;
     setError('');
     const locId = await getLocationId().catch(() => null);
-    if (!locId || locId === 'loc-demo') { setError('Could not resolve this location — no rates were added.'); return; }
+    if (!locId || locId === 'loc-demo') { setError('Could not resolve this location: no rates were added.'); return; }
     setSeeding(true);
     // Was a bare loop of unchecked inserts followed by an unconditional "✓ N rates added" —
     // a blocked insert left a half-seeded (or completely empty) tax table looking complete.
     let added = 0;
     for (const r of defaults) {
       const { data, error: err } = await supabase.from('tax_rates').insert({ ...r, location_id: locId }).select('id');
-      const failure = err || (!data || data.length === 0 ? new Error('Insert returned no row — RLS blocked it') : null);
+      const failure = err || (!data || data.length === 0 ? new Error('Insert returned no row: RLS blocked it') : null);
       if (failure) {
         reportSave('tax rates', failure);
         setSeeding(false);
-        setError(`Only ${added} of ${defaults.length} rates were added — ${failure.message}. Delete any partial rates, fix the error, then seed again.`);
+        setError(`Only ${added} of ${defaults.length} rates were added: ${failure.message}. Delete any partial rates, fix the error, then seed again.`);
         await load();
         return;
       }
@@ -1036,11 +1037,11 @@ function LegacyRatesSection() {
 
   return (
     <div>
-      <div style={{ fontSize:15, fontWeight:800, color:'var(--t1)', marginBottom:6 }}>Legacy rates</div>
+      <div style={{ fontSize:21, fontWeight:700, color:'var(--t1)', marginBottom:6 }}>Older rates</div>
       {/* v5.7.33: profiles are the new way; these rates still do the charging */}
-      <div style={{ padding:'10px 14px', borderRadius:10, background:'var(--bg1)', border:'1px solid var(--bdr)', color:'var(--t3)', fontSize:12, lineHeight:1.7, marginBottom:18 }}>
+      <div style={{ padding:'10px 14px', borderRadius:10, background:'var(--bg1)', border:'1px solid var(--bdr)', color:'var(--t3)', fontSize:15, lineHeight:1.7, marginBottom:18 }}>
         Tax profiles (the tab above) are the new way to set up tax and will take over calculation in an upcoming update.
-        These legacy rates still work and are what every POS and customer page charges with today, so keep them correct.
+        These older rates still work and are what every POS and customer page charges with today, so keep them correct.
       </div>
 
       {/* Info panels. 5.12.57: only the venue's own country's panel and seed (a US venue is never
@@ -1048,8 +1049,8 @@ function LegacyRatesSection() {
       <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:12, marginBottom:24 }}>
         {!tw.us && (
         <div style={{ padding:'14px 16px', borderRadius:12, background:'var(--bg1)', border:'1px solid var(--bdr)' }}>
-          <div style={{ fontSize:13, fontWeight:700, color:'var(--t1)', marginBottom:4, display:'flex', alignItems:'center', gap:6 }}><Icon name="pound" size={14} />UK VAT (Inclusive)</div>{/* uk only: !tw.us above */}
-          <div style={{ fontSize:12, color:'var(--t4)', lineHeight:1.7 }}>{/* uk only: !tw.us above */}
+          <div style={{ fontSize:17, fontWeight:700, color:'var(--t1)', marginBottom:4, display:'flex', alignItems:'center', gap:6 }}><Icon name="pound" size={14} />UK VAT (Inclusive)</div>{/* uk only: !tw.us above */}
+          <div style={{ fontSize:15, color:'var(--t4)', lineHeight:1.7 }}>{/* uk only: !tw.us above */}
             Price shown on POS includes tax. VAT is extracted at checkout. Standard 20%, Reduced 5%, Zero 0%.
             Items can be zero-rated for takeaway but standard-rated for dine-in.
           </div>
@@ -1057,7 +1058,7 @@ function LegacyRatesSection() {
               duplicate set on top of rates that are already there. */}
           {tw.uk && !rates.length && !loading && !loadFailed && (
             <button onClick={() => seedRates(UK_DEFAULT_RATES)} disabled={seeding}
-              style={{ ...S.btn, background:'var(--acc)', color:'#fff', marginTop:10, padding:'7px 14px', fontSize:12, opacity: seeding ? .6 : 1 }}>
+              style={{ ...S.btn, background:'var(--acc)', color:'#fff', marginTop:10, padding:'7px 14px', fontSize:15, opacity: seeding ? .6 : 1 }}>
               {seeding ? 'Adding…' : 'Seed UK rates'}
             </button>
           )}
@@ -1065,8 +1066,8 @@ function LegacyRatesSection() {
         )}
         {tw.us && (
         <div style={{ padding:'14px 16px', borderRadius:12, background:'var(--bg1)', border:'1px solid var(--bdr)' }}>
-          <div style={{ fontSize:13, fontWeight:700, color:'var(--t1)', marginBottom:4, display:'flex', alignItems:'center', gap:6 }}><Icon name="money" size={14} />US Sales Tax (Exclusive)</div>
-          <div style={{ fontSize:12, color:'var(--t4)', lineHeight:1.7 }}>
+          <div style={{ fontSize:17, fontWeight:700, color:'var(--t1)', marginBottom:4, display:'flex', alignItems:'center', gap:6 }}><Icon name="money" size={14} />US Sales Tax (Exclusive)</div>
+          <div style={{ fontSize:15, color:'var(--t4)', lineHeight:1.7 }}>
             Tax is added on top of the item price at checkout. Rate varies by state/city.
             The customer-facing total is subtotal + tax.
           </div>
@@ -1083,10 +1084,10 @@ function LegacyRatesSection() {
                   <input style={S.input} value={usName} onChange={e => setUsName(e.target.value)} placeholder="Sales tax"/>
                 </div>
               </div>
-              <div style={{ fontSize:11, color:'var(--t4)', lineHeight:1.6 }}>Your combined state, county and city rate (Provo, Utah is about 7.45%). Check it with your state's tax office.</div>
-              {usSeedError && <div style={{ fontSize:12, color:'var(--red)', fontWeight:700, marginTop:6 }}>{usSeedError}</div>}
+              <div style={{ fontSize:15, color:'var(--t4)', lineHeight:1.6 }}>Your combined state, county and city rate (Provo, Utah is about 7.45%). Check it with your state's tax office.</div>
+              {usSeedError && <div style={{ fontSize:15, color:'var(--red)', fontWeight:700, marginTop:6 }}>{usSeedError}</div>}
               <button onClick={seedUs} disabled={seeding || usRate === ''}
-                style={{ ...S.btn, background:'var(--acc)', color:'#fff', marginTop:10, padding:'7px 14px', fontSize:12, opacity: seeding || usRate === '' ? .6 : 1 }}>
+                style={{ ...S.btn, background:'var(--acc)', color:'#fff', marginTop:10, padding:'7px 14px', fontSize:15, opacity: seeding || usRate === '' ? .6 : 1 }}>
                 {seeding ? 'Adding…' : 'Seed US rates'}
               </button>
             </div>
@@ -1099,7 +1100,7 @@ function LegacyRatesSection() {
           Not at a venue whose tax is set up as tax profiles (they charge through those), and in the
           venue's own words: a US venue is never told to seed UK rates. */}
       {!rates.length && !loading && !loadFailed && !noRatesIsFine && (
-        <div style={{ padding:'10px 14px', borderRadius:8, background:'var(--red-d)', border:'1px solid var(--red-b)', color:'var(--red)', fontSize:13, fontWeight:700, marginBottom:12 }}>
+        <div style={{ padding:'10px 14px', borderRadius:8, background:'var(--red-d)', border:'1px solid var(--red-b)', color:'var(--red)', fontSize:17, fontWeight:700, marginBottom:12 }}>
           {/* 5.12.57: each country is pointed at its own seed (an Irish venue has none: add rates). */}
           {ukVenue
             ? 'This venue has no tax rates, so its sales record no VAT. Press Seed UK rates (Standard 20% becomes the default), then check Menu, Items for products with no rate.'
@@ -1110,12 +1111,12 @@ function LegacyRatesSection() {
       )}
 
       {/* Messages */}
-      {msg   && <div style={{ padding:'10px 14px', borderRadius:8, background:'var(--grn-d)', border:'1px solid var(--grn-b)', color:'var(--grn)', fontSize:13, marginBottom:12 }}>{msg}</div>}
-      {error && <div style={{ padding:'10px 14px', borderRadius:8, background:'var(--red-d)', border:'1px solid var(--red-b)', color:'var(--red)', fontSize:13, marginBottom:12 }}>{error}</div>}
+      {msg   && <div style={{ padding:'10px 14px', borderRadius:8, background:'var(--grn-d)', border:'1px solid var(--grn-b)', color:'var(--grn)', fontSize:16, marginBottom:12 }}>{msg}</div>}
+      {error && <div style={{ padding:'10px 14px', borderRadius:8, background:'var(--red-d)', border:'1px solid var(--red-b)', color:'var(--red)', fontSize:16, marginBottom:12 }}>{error}</div>}
 
       {/* Rates list */}
       {loading ? (
-        <div style={{ color:'var(--t4)', fontSize:13, padding:'20px 0' }}>Loading…</div>
+        <div style={{ color:'var(--t4)', fontSize:16, padding:'20px 0' }}>Loading…</div>
       ) : (
         <>
           {rates.map(rate => {
@@ -1125,21 +1126,21 @@ function LegacyRatesSection() {
               <div key={rate.id} style={{ ...S.card, display:'flex', alignItems:'center', gap:16 }}>
                 <div style={{ flex:1 }}>
                   <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:4 }}>
-                    <span style={{ fontSize:14, fontWeight:700, color:'var(--t1)' }}>{rate.name}</span>
+                    <span style={{ fontSize:17, fontWeight:700, color:'var(--t1)' }}>{rate.name}</span>
                     <RateBadge rate={rate}/>
                     {rate.is_default && <span style={{ ...S.badge, background:'var(--grn-d)', color:'var(--grn)', border:'1px solid var(--grn-b)' }}>Default</span>}
                     {!rate.active && <span style={{ ...S.badge, background:'var(--bg3)', color:'var(--t4)', border:'1px solid var(--bdr)' }}>Inactive</span>}
                   </div>
-                  <div style={{ fontSize:12, color:'var(--t4)' }}>
+                  <div style={{ fontSize:15, color:'var(--t4)' }}>
                     {pct}% · {rate.type === 'inclusive' ? 'Tax included in price' : 'Tax added on top'} ·
                     {' '}{rate.code && <span style={{ fontFamily:'monospace' }}>{rate.code}</span>}
                     {' '}· Applies to: {(rate.applies_to || ['all']).join(', ')}
                   </div>
                 </div>
                 <div style={{ display:'flex', gap:6, flexShrink:0 }}>
-                  <button onClick={() => setEditId(rate.id)} style={{ ...S.btn, background:'var(--bg3)', color:'var(--t2)', border:'1px solid var(--bdr)', padding:'7px 14px', fontSize:12 }}>Edit</button>
+                  <button onClick={() => setEditId(rate.id)} style={{ ...S.btn, background:'var(--bg3)', color:'var(--t2)', border:'1px solid var(--bdr)', padding:'7px 14px', fontSize:15 }}>Edit</button>
                   <button onClick={() => handleDelete(rate.id)} disabled={deleting === rate.id}
-                    style={{ ...S.btn, background:'var(--red-d)', color:'var(--red)', border:'1px solid var(--red-b)', padding:'7px 14px', fontSize:12 }}>
+                    style={{ ...S.btn, background:'var(--red-d)', color:'var(--red)', border:'1px solid var(--red-b)', padding:'7px 14px', fontSize:15 }}>
                     {deleting === rate.id ? '…' : 'Delete'}
                   </button>
                 </div>
@@ -1159,7 +1160,7 @@ function LegacyRatesSection() {
           )}
 
           {rates.length > 0 && (
-            <div style={{ marginTop:20, padding:'12px 16px', borderRadius:10, background:'var(--bg3)', border:'1px solid var(--bdr)', fontSize:12, color:'var(--t4)', lineHeight:1.8 }}>
+            <div style={{ marginTop:20, padding:'12px 16px', borderRadius:10, background:'var(--bg3)', border:'1px solid var(--bdr)', fontSize:15, color:'var(--t4)', lineHeight:1.8 }}>
               <strong style={{ color:'var(--t2)' }}>Next steps:</strong> Go to Menu Manager → select an item → assign a tax rate.
               You can set different rates per order type {tw.us ? '(e.g. packaged food to go can use Tax Exempt).' : '(e.g. a burger is 20% dine-in but 0% takeaway).'}
             </div>
@@ -1178,18 +1179,19 @@ export default function TaxManager() {
   const [tab, setTab] = useState('profiles');
   const tw = activeTaxWords();   // 5.12.57: a US venue's menu name is Tax (it has no VAT)
   return (
-    <div style={S.page}>
-      <div style={S.h1}>{tw.us ? 'Tax' : 'Tax & VAT'}</div>
-      <div style={S.sub}>Set up tax profiles for this location, assign them to categories and items, and manage the legacy rates that currently charge.</div>
+    <div className="sv bo-wide sv-page sv-form">
+      <style>{SV_CSS}</style>
+      <header className="sv-hello">
+        <div style={{ minWidth: 0 }}>
+          <div className="sv-where">Menu</div>
+          <h1 className="sv-h1">{tw.us ? 'Tax' : 'Tax & VAT'}</h1>
+          <p className="sv-sub">Set up tax profiles for this location, give them to categories and items, and look after the older rates that still charge today.</p>
+        </div>
+      </header>
 
-      <div style={{ display:'flex', gap:0, borderBottom:'1px solid var(--bdr)', marginBottom:20 }}>
-        {[['profiles','Tax profiles'],['legacy','Legacy rates']].map(([id, label]) => (
-          <button key={id} onClick={() => setTab(id)} style={{
-            padding:'10px 18px', cursor:'pointer', fontFamily:'inherit', border:'none',
-            borderBottom:`3px solid ${tab === id ? 'var(--acc)' : 'transparent'}`,
-            background:'transparent', color: tab === id ? 'var(--acc)' : 'var(--t3)',
-            fontSize:13, fontWeight: tab === id ? 800 : 500,
-          }}>{label}</button>
+      <div className="sv-tabs" role="tablist">
+        {[['profiles','Tax profiles'],['legacy','Older rates']].map(([id, label]) => (
+          <button key={id} role="tab" aria-selected={tab === id} className="sv-tab" onClick={() => setTab(id)}>{label}</button>
         ))}
       </div>
 
