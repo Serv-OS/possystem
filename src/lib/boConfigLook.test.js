@@ -37,7 +37,7 @@ test('no dashes in the words these pages show', () => {
 test('Floor plan: panels and pop ups 15px and up, tiles untouched, no capitals labels outside the plan', () => {
   const src = read('../backoffice/sections/FloorPlanBuilder.jsx');
   const lines = src.split('\n');
-  const a = lines.findIndex((l) => l.includes("position:'absolute', top:8, left:Math.max(8, minX)")) - 3;
+  const a = lines.findIndex((l) => l.includes("position:'absolute', top:6, left:Math.max(8, minX)")) - 3;
   const b = lines.findIndex((l) => l.includes("isSelected && <div style={{ position:'absolute', top:-8, right:-8")) + 1;
   assert.ok(a > 0 && b > a, 'found the plan tiles');
   lines.forEach((l, i) => {
@@ -48,4 +48,12 @@ test('Floor plan: panels and pop ups 15px and up, tiles untouched, no capitals l
   });
   assert.match(src, /className="sv sv-form bo-workspace"/, 'edge to edge, like the Menu manager');
   assert.match(src, /<button key=\{c\} data-sw/, 'colour dots stay round');
+});
+
+test('Floor plan 5.12.247: the plan zooms to fill the work area and drags are divided back by the zoom', () => {
+  const src = read('../backoffice/sections/FloorPlanBuilder.jsx');
+  assert.match(src, /transform:`scale\(\$\{zoom\}\)`/, 'the plan is drawn zoomed');
+  assert.match(src, /\(e\.clientX - rect\.left\) \/ z - dragOffset\.x/, 'a drag is in plan pixels, not screen pixels');
+  assert.match(src, /setZoomPick\(null\)/, 'Fit puts the zoom back to fit the screen');
+  assert.doesNotMatch(src, /Section changes save straight away\. \{TILLS_TEXT\}/, 'no dumped save note in the side panel');
 });
