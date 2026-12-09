@@ -56,7 +56,7 @@ export default function MsmPhotoField({ value, productId, onChange, disabled = f
         <div style={{ width: 84, height: 64, borderRadius: 9, overflow: 'hidden', background: 'var(--bg3)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, border: '1px solid var(--bdr)' }}>
           {value
             ? <img src={value} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} onError={(e) => { e.currentTarget.style.display = 'none'; }} />
-            : <span style={{ ...ui.sub, fontSize: 11 }}>No photo</span>}
+            : <span style={{ ...ui.sub, fontSize:15 }}>No photo</span>}
         </div>
         <div style={{ flex: '1 1 180px', minWidth: 0 }}>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -64,7 +64,7 @@ export default function MsmPhotoField({ value, productId, onChange, disabled = f
             {value && <Btn small kind="ghost" disabled={disabled || busy} onClick={() => onChange('')}>Remove</Btn>}
             <Btn small kind="link" disabled={disabled} onClick={() => setLink((x) => !x)}>{link ? 'Hide the link' : 'or paste a link'}</Btn>
           </div>
-          <div style={{ ...ui.sub, fontSize: 11.5, marginTop: 4 }}>Or drop a photo here. JPG, PNG or WebP, up to 5 MB. Every site shows it once published.</div>
+          <div style={{ ...ui.sub, fontSize:15, marginTop: 4 }}>Or drop a photo here. JPG, PNG or WebP, up to 5 MB. Every site shows it once published.</div>
           <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" style={{ display: 'none' }} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) upload(f); }} />
         </div>
       </div>

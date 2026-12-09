@@ -263,7 +263,7 @@ export default function MsmPublish({ api, menu, live, eff, sites, sets, working,
           </div>
           {drafts.map((d) => (
             <div key={d.id} style={{ ...ui.row, padding: '9px 0', borderTop: '1px solid var(--bdr)' }}>
-              <div style={{ flex: 1, fontSize: 13.5, fontWeight: 700 }}>{d.title}</div>
+              <div style={{ flex: 1, fontSize:17, fontWeight: 700 }}>{d.title}</div>
               <Btn small kind="primary" onClick={() => setWorkingId(d.id)}>Open</Btn>
             </div>
           ))}
@@ -286,7 +286,7 @@ export default function MsmPublish({ api, menu, live, eff, sites, sets, working,
             <div style={{ ...ui.h2, flex: 1, margin: 0 }}>{working.title}</div>
             {sum && <Pill tone={sum.tone}>{sum.head}</Pill>}
           </div>
-          {working.run_local && <div style={{ fontSize: 14, fontWeight: 700, margin: '6px 0' }}>{scheduleButtonWords(String(working.run_local).replace(' ', 'T'), tz, working.lead_minutes).replace(/^Schedule for /, 'On the POS by ')}</div>}
+          {working.run_local && <div style={{ fontSize:17, fontWeight: 700, margin: '6px 0' }}>{scheduleButtonWords(String(working.run_local).replace(' ', 'T'), tz, working.lead_minutes).replace(/^Schedule for /, 'On the POS by ')}</div>}
           {sum && <div style={ui.sub}>{sum.detail}</div>}
           <div style={{ ...ui.sub, marginTop: 8 }}>{working.apply_when_idle === false
             ? 'At that time kiosks, kitchen screens and handhelds update by themselves; counter POS show Sync POS.'
@@ -368,7 +368,7 @@ export default function MsmPublish({ api, menu, live, eff, sites, sets, working,
               </Field>
               {past ? <Notice tone="bad">That time has already passed{mixedClocks ? ' at one of the sites' : ''}. Pick a later one.</Notice>
                 : !note.ok ? <Notice tone="bad">{note.words}</Notice>
-                  : <div style={{ fontSize: 13, fontWeight: 650, marginBottom: 4 }}>{note.words}.</div>}
+                  : <div style={{ fontSize:17, fontWeight: 650, marginBottom: 4 }}>{note.words}.</div>}
               {overlapWords.map((w) => <div key={w} style={{ marginTop: 8 }}><Notice>{w}</Notice></div>)}
             </div>
           )}
@@ -383,7 +383,7 @@ export default function MsmPublish({ api, menu, live, eff, sites, sets, working,
                   </select>
                 </Field>
               )}
-              <label style={{ ...ui.row, alignItems: 'flex-start', fontSize: 13, cursor: 'pointer' }}>
+              <label style={{ ...ui.row, alignItems: 'flex-start', fontSize:16, cursor: 'pointer' }}>
                 <input type="checkbox" checked={idle} onChange={(e) => setIdle(e.target.checked)} style={{ marginTop: 2 }} />
                 <span>Counter POS update by themselves between sales<span style={{ ...ui.sub, display: 'block' }}>Never in the middle of a sale: a POS with an order open takes it as soon as that sale ends. Off: staff see the usual Sync POS banner and tap it.</span></span>
               </label>
@@ -411,7 +411,7 @@ export default function MsmPublish({ api, menu, live, eff, sites, sets, working,
             {mode === 'now'
               ? (
                 <>
-                  <Btn kind="primary" style={{ width: '100%', padding: '11px 14px', fontSize: 14 }} disabled={publishBlocked({ canEdit, busy, blocked, ready, checking })} onClick={publishNow} data-testid="msm-publish-now">{busy ? 'Publishing…' : publishNowWords(reachSites)}</Btn>
+                  <Btn kind="primary" style={{ width: '100%', padding: '11px 14px', fontSize:17 }} disabled={publishBlocked({ canEdit, busy, blocked, ready, checking })} onClick={publishNow} data-testid="msm-publish-now">{busy ? 'Publishing…' : publishNowWords(reachSites)}</Btn>
                   {canEdit && (
                     <Btn small kind="soft" style={{ width: '100%', marginTop: 8, whiteSpace: 'normal' }} data-testid="msm-schedule-tomorrow"
                       onClick={() => { setMode('schedule'); setRunLocal(defaultRunLocal(Date.now(), tz)); }}>
@@ -421,7 +421,7 @@ export default function MsmPublish({ api, menu, live, eff, sites, sets, working,
                   )}
                 </>
               )
-              : <Btn kind="primary" style={{ width: '100%', padding: '11px 14px', fontSize: 14 }} disabled={scheduleBlocked({ canEdit, busy, blocked, past, noteOk: note.ok, ready, salesReading: sales === undefined })} onClick={schedule} data-testid="msm-schedule">{busy ? 'Scheduling…' : scheduleButtonWords(runLocal, tz, lead)}</Btn>}
+              : <Btn kind="primary" style={{ width: '100%', padding: '11px 14px', fontSize:17 }} disabled={scheduleBlocked({ canEdit, busy, blocked, past, noteOk: note.ok, ready, salesReading: sales === undefined })} onClick={schedule} data-testid="msm-schedule">{busy ? 'Scheduling…' : scheduleButtonWords(runLocal, tz, lead)}</Btn>}
           </div>
         </div>
       </div>
@@ -445,21 +445,21 @@ function SiteTabs({ preview, central }) {
               textAlign: 'left', padding: '8px 11px', borderRadius: 10, cursor: 'pointer', fontFamily: 'inherit', minWidth: 120,
               border: `1px solid ${on ? 'var(--acc)' : bad ? 'var(--red-b)' : 'var(--bdr)'}`, background: on ? 'var(--acc-d)' : 'var(--bg2)', color: 'var(--t1)',
             }}>
-              <div style={{ fontSize: 13, fontWeight: 750, display: 'flex', gap: 6, alignItems: 'center' }}>
+              <div style={{ fontSize:17, fontWeight: 750, display: 'flex', gap: 6, alignItems: 'center' }}>
                 <span style={{ width: 7, height: 7, borderRadius: 4, background: bad ? 'var(--red)' : (s.plan?.lines?.length ? 'var(--acc)' : 'var(--t4)') }} />{s.name}
               </div>
-              <div style={{ fontSize: 11.5, color: 'var(--t3)', marginTop: 2 }}>{s.missing ? 'Could not read' : s.plan?.lines?.length ? siteCount(s.plan.lines, central, s.location_id).words || 'Changes here' : 'Nothing changes'}</div>
+              <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>{s.missing ? 'Could not read' : s.plan?.lines?.length ? siteCount(s.plan.lines, central, s.location_id).words || 'Changes here' : 'Nothing changes'}</div>
             </button>
           );
         })}
       </div>
       {cur && (
         <div>
-          <div style={{ fontSize: 13.5, fontWeight: 700, marginBottom: 8 }}>{cur.name}: {cur.words}</div>
+          <div style={{ fontSize:17, fontWeight: 700, marginBottom: 8 }}>{cur.name}: {cur.words}</div>
           <WindowedList items={cur.lines || []} rowHeight={32} height={420}
             empty={<div style={ui.sub}>{cur.missing ? 'This site could not be read.' : 'Nothing changes at this site.'}</div>}
             renderRow={(l) => (
-              <div style={{ ...ui.row, height: '100%', borderBottom: '1px solid var(--bdr)', fontSize: 13, padding: '0 4px' }}>
+              <div style={{ ...ui.row, height: '100%', borderBottom: '1px solid var(--bdr)', fontSize:16, padding: '0 4px' }}>
                 <span style={{ width: 8, height: 8, borderRadius: 2, background: l.column === '(new)' ? 'var(--acc)' : l.column === 'archived' ? 'var(--t4)' : l.column?.startsWith('pricing.') ? 'var(--blu)' : 'var(--amber, #F5A623)', flexShrink: 0 }} />
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.words}</span>
               </div>
@@ -491,11 +491,11 @@ function DriftPanel({ drift, canEdit, onKeep, onPutBack, onBringIn, onSettle }) 
         const left = s.lines.filter((l) => !l.settled).length;
         return (
           <div key={s.location_id} style={{ borderTop: '1px solid var(--bdr)', padding: '8px 0' }}>
-            <div style={{ fontSize: 13, fontWeight: 750, marginBottom: 4 }}>
+            <div style={{ fontSize:17, fontWeight: 750, marginBottom: 4 }}>
               {s.name}: {s.lines.length} change{s.lines.length === 1 ? '' : 's'} made at the site{s.overwrite ? `, ${s.overwrite} this publish overwrites` : ''}{!left ? ' (all settled)' : ''}
             </div>
             {shown.map((l) => (
-              <div key={l.key} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', padding: '4px 0', fontSize: 12.5, opacity: l.settled ? 0.55 : 1 }}>
+              <div key={l.key} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', padding: '4px 0', fontSize:16, opacity: l.settled ? 0.55 : 1 }}>
                 <span style={{ flex: '1 1 220px', color: 'var(--t2)' }}>
                   {l.words}
                   {l.overwritten && !l.settled && <span style={{ color: 'var(--amber, #F5A623)', fontWeight: 700 }}> This publish overwrites it.</span>}
@@ -551,11 +551,11 @@ function HealthPanel({ preview, siteNames, categories = [], canEdit = false, onP
       </div>
       {!block.length && !warn.length && <div style={ui.sub}>{tt('Every product has a category, a price and a VAT rate at every site, and every new category prints somewhere.')}</div>}
       {block.map((p, i) => (
-        <div key={`b${i}`} style={{ display: 'flex', gap: 8, padding: '6px 0', borderTop: i ? '1px solid var(--bdr)' : 'none', fontSize: 12.5, flexWrap: 'wrap' }}>
+        <div key={`b${i}`} style={{ display: 'flex', gap: 8, padding: '6px 0', borderTop: i ? '1px solid var(--bdr)' : 'none', fontSize:16, flexWrap: 'wrap' }}>
           <span style={{ color: 'var(--red)', fontWeight: 800 }}>●</span>
           <span style={{ flex: '1 1 200px' }}><strong>{p.where}:</strong> {p.words}</span>
           {p.code === 'new_category_unrouted' && p.categoryId && canEdit && onPrintLike && (
-            <select aria-label="Prints like" style={{ ...ui.input, width: 'auto', minWidth: 170, padding: '5px 8px', fontSize: 12.5 }} value=""
+            <select aria-label="Prints like" style={{ ...ui.input, width: 'auto', minWidth: 170, padding: '5px 8px', fontSize:16 }} value=""
               onChange={(e) => { if (e.target.value) onPrintLike(p.categoryId, e.target.value); }}>
               <option value="">Prints like…</option>
               {categories.filter((c) => !c.archived && c.id !== p.categoryId && !c.parent_id).map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
@@ -565,7 +565,7 @@ function HealthPanel({ preview, siteNames, categories = [], canEdit = false, onP
         </div>
       ))}
       {shownWarn.map((p, i) => (
-        <div key={`w${i}`} style={{ display: 'flex', gap: 8, padding: '6px 0', borderTop: (i || block.length) ? '1px solid var(--bdr)' : 'none', fontSize: 12.5, color: 'var(--t2)', flexWrap: 'wrap' }}>
+        <div key={`w${i}`} style={{ display: 'flex', gap: 8, padding: '6px 0', borderTop: (i || block.length) ? '1px solid var(--bdr)' : 'none', fontSize:16, color: 'var(--t2)', flexWrap: 'wrap' }}>
           <span style={{ color: 'var(--amber, #F5A623)', fontWeight: 800 }}>●</span>
           <span style={{ flex: '1 1 200px' }}><strong>{p.where}:</strong> {p.words}</span>
           {canEdit && onOptionOff && p.code === 'option_inactive' && p.loc && <Btn small kind="soft" onClick={() => onOptionOff(p.loc, p)}>Turn the option off there too</Btn>}
@@ -599,9 +599,9 @@ function Progress({ version, tracking, siteNames, tzOf, api, canEdit, setNote, o
         {sum ? sum.detail : 'Starting…'}{tracking.runWords && open ? ` ${tracking.runWords}` : ''}
       </div>
       {(version?.sites || []).map((s) => (
-        <div key={s.location_id} style={{ ...ui.row, padding: '6px 0', borderTop: '1px solid var(--bdr)', fontSize: 13 }}>
+        <div key={s.location_id} style={{ ...ui.row, padding: '6px 0', borderTop: '1px solid var(--bdr)', fontSize:16 }}>
           <span style={{ flex: 1, fontWeight: 650 }}>{siteNames[s.location_id] || 'One site'}</span>
-          <span style={{ color: s.status === 'failed' ? 'var(--red)' : 'var(--t3)', fontSize: 12.5, maxWidth: '60%', textAlign: 'right' }}>{siteRowWords(s, tzOf(s.location_id))}</span>
+          <span style={{ color: s.status === 'failed' ? 'var(--red)' : 'var(--t3)', fontSize:16, maxWidth: '60%', textAlign: 'right' }}>{siteRowWords(s, tzOf(s.location_id))}</span>
           {canEdit && s.status === 'failed' && <Btn small kind="soft" disabled={busy === s.location_id} onClick={() => retry(s.location_id)}>Retry {siteNames[s.location_id] || ''}</Btn>}
         </div>
       ))}

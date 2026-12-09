@@ -131,7 +131,7 @@ export default function MsmSites({ api, client, menu, live, eff, sites, sets = [
                 {c.flags.slice(1).map((f) => <Pill key={f.state} tone={f.tone}>{f.label}</Pill>)}
               </div>
             )}
-            <div style={{ display: 'grid', gap: 4, marginTop: 10, fontSize: 12.5, color: 'var(--t2)' }}>
+            <div style={{ display: 'grid', gap: 4, marginTop: 10, fontSize:16, color: 'var(--t2)' }}>
               {c.nextAt != null && <div>Next update starts {whenText(c.nextAt, c.timezone)}</div>}
               {c.willFailWords && <div style={{ color: 'var(--red)' }}>Will fail: {c.willFailWords}</div>}
               {c.failed && <div style={{ color: 'var(--red)' }}>{c.failed.title ? `"${c.failed.title}" ` : ''}failed: {c.failed.error}</div>}
@@ -219,7 +219,7 @@ function DriftReview({ site, lines, central, names, editable, stage, onClose }) 
         const key = `${i}|${l.venueItemId || l.venueGroupId}|${l.column}`;
         const settled = done.has(key);
         return (
-          <div key={key} style={{ ...ui.row, flexWrap: 'wrap', alignItems: 'center', padding: '8px 0', borderBottom: '1px solid var(--bdr)', fontSize: 13, opacity: settled ? 0.55 : 1 }}>
+          <div key={key} style={{ ...ui.row, flexWrap: 'wrap', alignItems: 'center', padding: '8px 0', borderBottom: '1px solid var(--bdr)', fontSize:16, opacity: settled ? 0.55 : 1 }}>
             <span style={{ flex: '1 1 240px' }}>{driftWords(l, name, names)}{settled ? ' (in the draft)' : ''}</span>
             {editable && !settled && (l.kind === 'unknown_option'
               ? (
@@ -273,7 +273,7 @@ function BringIn({ site, own, raw, central, editable, stage, onClose }) {
           <div key={o.id} style={{ padding: '9px 0', borderBottom: '1px solid var(--bdr)' }}>
             <div style={{ ...ui.row, flexWrap: 'wrap', alignItems: 'center' }}>
               <div style={{ flex: '1 1 220px', minWidth: 0 }}>
-                <div style={{ fontSize: 13.5, fontWeight: 700 }}>{o.name}{o.sizes.length ? <span style={{ ...ui.sub, fontWeight: 500 }}> · {o.sizes.length} variant{o.sizes.length === 1 ? '' : 's'}</span> : null}</div>
+                <div style={{ fontSize:17, fontWeight: 700 }}>{o.name}{o.sizes.length ? <span style={{ ...ui.sub, fontWeight: 500 }}> · {o.sizes.length} variant{o.sizes.length === 1 ? '' : 's'}</span> : null}</div>
                 <div style={ui.sub}>
                   {o.match ? `Looks like ${o.match.name} in the Multi site menu${o.match.how === 'family' ? ' (already shared between sites)' : ' (same name)'}` : 'Not in the Multi site menu'}
                   {o.groups.length ? ` · option groups: ${o.groups.join(', ')}` : ''}
@@ -284,7 +284,7 @@ function BringIn({ site, own, raw, central, editable, stage, onClose }) {
                   {o.match && <Btn small kind="primary" onClick={() => work(o, o.match.productId)}>Link to {o.match.name}</Btn>}
                   <Btn small kind={o.match ? 'soft' : 'primary'} onClick={() => work(o, null)}>Bring in as a new product</Btn>
                   {linkable.length > 0 && (
-                    <select aria-label={`Link ${o.name} to another product`} style={{ ...ui.input, width: 'auto', maxWidth: 200, padding: '5px 8px', fontSize: 12.5 }} value=""
+                    <select aria-label={`Link ${o.name} to another product`} style={{ ...ui.input, width: 'auto', maxWidth: 200, padding: '5px 8px', fontSize:16 }} value=""
                       onChange={(e) => { if (e.target.value) work(o, e.target.value); }}>
                       <option value="">Link to another…</option>
                       {linkable.map((p) => <option key={p.id} value={p.id}>{p.menu_name || p.name}</option>)}
@@ -297,7 +297,7 @@ function BringIn({ site, own, raw, central, editable, stage, onClose }) {
               <div style={{ marginTop: 8, padding: '10px 12px', borderRadius: 10, background: 'var(--bg2)' }}>
                 {pick.result.ok
                   ? <>
-                    <ul style={{ margin: '0 0 8px', paddingLeft: 18, fontSize: 13, lineHeight: 1.5 }}>{pick.result.words.map((w) => <li key={w}>{w}</li>)}</ul>
+                    <ul style={{ margin: '0 0 8px', paddingLeft: 18, fontSize:16, lineHeight: 1.5 }}>{pick.result.words.map((w) => <li key={w}>{w}</li>)}</ul>
                     <div style={{ ...ui.row }}>
                       <Btn small kind="primary" disabled={busy} onClick={add}>{busy ? 'Adding…' : 'Add to draft'}</Btn>
                       <Btn small onClick={() => setPick(null)}>Cancel</Btn>
@@ -345,7 +345,7 @@ function BringInGroups({ site, own, raw, central, editable, stage, onClose }) {
           <div key={o.id} style={{ padding: '9px 0', borderBottom: '1px solid var(--bdr)' }} data-testid="msm-own-group">
             <div style={{ ...ui.row, flexWrap: 'wrap', alignItems: 'center' }}>
               <div style={{ flex: '1 1 220px', minWidth: 0 }}>
-                <div style={{ fontSize: 13.5, fontWeight: 700 }}>{o.name}<span style={{ ...ui.sub, fontWeight: 500 }}> · {o.options} option{o.options === 1 ? '' : 's'}</span></div>
+                <div style={{ fontSize:17, fontWeight: 700 }}>{o.name}<span style={{ ...ui.sub, fontWeight: 500 }}> · {o.options} option{o.options === 1 ? '' : 's'}</span></div>
                 <div style={ui.sub}>
                   {o.match ? `Looks like ${o.match.name} in the Multi site menu${o.match.how === 'family' ? ' (already shared between sites)' : ' (same name)'}` : 'Not in the Multi site menu'}
                   {o.usedBy.length ? ` · asked by ${o.usedBy.slice(0, 3).join(', ')}${o.usedBy.length > 3 ? ` and ${o.usedBy.length - 3} more` : ''}` : ''}
@@ -357,7 +357,7 @@ function BringInGroups({ site, own, raw, central, editable, stage, onClose }) {
                   {o.match && <Btn small kind="primary" onClick={() => work(o, o.match.groupId)}>Link to {o.match.name}</Btn>}
                   <Btn small kind={o.match ? 'soft' : 'primary'} onClick={() => work(o, null)}>Bring in as a new group</Btn>
                   {linkable.length > 0 && (
-                    <select aria-label={`Link ${o.name} to another option group`} style={{ ...ui.input, width: 'auto', maxWidth: 200, padding: '5px 8px', fontSize: 12.5 }} value=""
+                    <select aria-label={`Link ${o.name} to another option group`} style={{ ...ui.input, width: 'auto', maxWidth: 200, padding: '5px 8px', fontSize:16 }} value=""
                       onChange={(e) => { if (e.target.value) work(o, e.target.value); }}>
                       <option value="">Link to another…</option>
                       {linkable.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
@@ -370,7 +370,7 @@ function BringInGroups({ site, own, raw, central, editable, stage, onClose }) {
               <div style={{ marginTop: 8, padding: '10px 12px', borderRadius: 10, background: 'var(--bg2)' }}>
                 {pick.result.ok
                   ? <>
-                    <ul style={{ margin: '0 0 8px', paddingLeft: 18, fontSize: 13, lineHeight: 1.5 }}>{pick.result.words.map((w) => <li key={w}>{w}</li>)}</ul>
+                    <ul style={{ margin: '0 0 8px', paddingLeft: 18, fontSize:16, lineHeight: 1.5 }}>{pick.result.words.map((w) => <li key={w}>{w}</li>)}</ul>
                     <div style={{ ...ui.row }}>
                       <Btn small kind="primary" disabled={busy} onClick={add}>{busy ? 'Adding…' : 'Add to draft'}</Btn>
                       <Btn small onClick={() => setPick(null)}>Cancel</Btn>
@@ -392,7 +392,7 @@ function Proposal({ result, busy, onAdd, onCancel }) {
     <div style={{ marginTop: 8, padding: '10px 12px', borderRadius: 10, background: 'var(--bg2)' }}>
       {result.ok
         ? <>
-          <ul style={{ margin: '0 0 8px', paddingLeft: 18, fontSize: 13, lineHeight: 1.5 }}>{result.words.map((w) => <li key={w}>{w}</li>)}</ul>
+          <ul style={{ margin: '0 0 8px', paddingLeft: 18, fontSize:16, lineHeight: 1.5 }}>{result.words.map((w) => <li key={w}>{w}</li>)}</ul>
           {result.problems?.length > 0 && <div style={{ ...ui.sub, marginBottom: 8 }}>Left out: {result.problems.join(' ')}</div>}
           <div style={{ ...ui.row }}>
             <Btn small kind="primary" disabled={busy} onClick={onAdd}>{busy ? 'Adding…' : 'Add to draft'}</Btn>
@@ -435,14 +435,14 @@ function RepairSubItems({ site, list, raw, central, editable, stage, onClose }) 
       {!list.length && <Notice tone="good">Every sub item {name}'s options use is in the Multi site menu.</Notice>}
       {byGroup.map((g) => (
         <div key={g.name} style={{ padding: '8px 0', borderBottom: '1px solid var(--bdr)' }}>
-          <div style={{ fontSize: 13.5, fontWeight: 700 }}>{g.name}</div>
+          <div style={{ fontSize:17, fontWeight: 700 }}>{g.name}</div>
           <div style={{ ...ui.sub, display: 'grid', gap: 2, marginTop: 4 }}>
             {g.rows.map((u) => <div key={u.optionId}>{u.optionName} uses {u.itemName}</div>)}
           </div>
         </div>
       ))}
       {result && (result.ok
-        ? <ul style={{ margin: '12px 0 0', paddingLeft: 18, fontSize: 13, lineHeight: 1.5 }}>{result.words.map((w) => <li key={w}>{w}</li>)}{result.problems.map((w) => <li key={w} style={{ color: 'var(--t3)' }}>{w}</li>)}</ul>
+        ? <ul style={{ margin: '12px 0 0', paddingLeft: 18, fontSize:16, lineHeight: 1.5 }}>{result.words.map((w) => <li key={w}>{w}</li>)}{result.problems.map((w) => <li key={w} style={{ color: 'var(--t3)' }}>{w}</li>)}</ul>
         : <div style={{ marginTop: 12 }}><Notice tone="bad">{result.problems.join(' ')}</Notice></div>)}
     </Sheet>
   );
@@ -487,7 +487,7 @@ function SyncSheet({ sites, check, checking, derived, central, editable, stage, 
               <div key={`p|${o.id}`} style={{ marginTop: 8 }}>
                 <div style={{ ...ui.row, flexWrap: 'wrap', alignItems: 'center' }}>
                   <div style={{ flex: '1 1 220px', minWidth: 0 }}>
-                    <div style={{ fontSize: 13.5, fontWeight: 700 }}>{o.name}<span style={{ ...ui.sub, fontWeight: 500 }}> · product{o.sizes.length ? `, ${o.sizes.length} variant${o.sizes.length === 1 ? '' : 's'}` : ''}</span></div>
+                    <div style={{ fontSize:17, fontWeight: 700 }}>{o.name}<span style={{ ...ui.sub, fontWeight: 500 }}> · product{o.sizes.length ? `, ${o.sizes.length} variant${o.sizes.length === 1 ? '' : 's'}` : ''}</span></div>
                     <div style={ui.sub}>{o.match ? `Looks like ${o.match.name} in the Multi site menu${o.match.how === 'family' ? ' (already shared between sites)' : ' (same name)'}` : 'Not in the Multi site menu'}{o.groups.length ? ` · option groups: ${o.groups.join(', ')}` : ''}</div>
                   </div>
                   {editable && (
@@ -504,7 +504,7 @@ function SyncSheet({ sites, check, checking, derived, central, editable, stage, 
               <div key={`g|${g.id}`} style={{ marginTop: 8 }}>
                 <div style={{ ...ui.row, flexWrap: 'wrap', alignItems: 'center' }}>
                   <div style={{ flex: '1 1 220px', minWidth: 0 }}>
-                    <div style={{ fontSize: 13.5, fontWeight: 700 }}>{g.name}<span style={{ ...ui.sub, fontWeight: 500 }}> · option group, {g.options} option{g.options === 1 ? '' : 's'}</span></div>
+                    <div style={{ fontSize:17, fontWeight: 700 }}>{g.name}<span style={{ ...ui.sub, fontWeight: 500 }}> · option group, {g.options} option{g.options === 1 ? '' : 's'}</span></div>
                     <div style={ui.sub}>{g.match ? `Looks like ${g.match.name} in the Multi site menu${g.match.how === 'family' ? ' (already shared between sites)' : ' (same name)'}` : 'Not in the Multi site menu'}{g.usedBy.length ? ` · asked by ${g.usedBy.slice(0, 3).join(', ')}${g.usedBy.length > 3 ? ` and ${g.usedBy.length - 3} more` : ''}` : ''}</div>
                   </div>
                   {editable && (
@@ -521,7 +521,7 @@ function SyncSheet({ sites, check, checking, derived, central, editable, stage, 
               <div key={`c|${k.id}`} style={{ marginTop: 8 }} data-testid="msm-sync-category">
                 <div style={{ ...ui.row, flexWrap: 'wrap', alignItems: 'center' }}>
                   <div style={{ flex: '1 1 220px', minWidth: 0 }}>
-                    <div style={{ fontSize: 13.5, fontWeight: 700 }}>{k.parent ? `${k.parent} › ` : ''}{k.name}<span style={{ ...ui.sub, fontWeight: 500 }}> · category</span></div>
+                    <div style={{ fontSize:17, fontWeight: 700 }}>{k.parent ? `${k.parent} › ` : ''}{k.name}<span style={{ ...ui.sub, fontWeight: 500 }}> · category</span></div>
                     <div style={ui.sub}>Not in the Multi site menu</div>
                   </div>
                   {editable && <Btn small kind="primary" onClick={() => propose(`c|${k.id}`, bringInCategoriesChanges(central, s.id, raw, { venueCatIds: [k.id], siteName: s.name }))}>Bring in</Btn>}
@@ -533,7 +533,7 @@ function SyncSheet({ sites, check, checking, derived, central, editable, stage, 
               <div style={{ marginTop: 8 }}>
                 <div style={{ ...ui.row, flexWrap: 'wrap', alignItems: 'center' }}>
                   <div style={{ flex: '1 1 220px', minWidth: 0 }}>
-                    <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--red)' }}>{subItemCountWords(subs, s.name)}</div>
+                    <div style={{ fontSize:17, fontWeight: 700, color: 'var(--red)' }}>{subItemCountWords(subs, s.name)}</div>
                     <div style={ui.sub}>{[...new Set(subs.map((u) => u.itemName))].slice(0, 6).join(', ')}{subs.length > 6 ? ' and more' : ''}</div>
                   </div>
                   {editable && <Btn small kind="primary" onClick={() => propose(`s|${s.id}`, repairSubItemsChanges(central, s.id, raw, { siteName: s.name }))}>Bring the sub items in</Btn>}
@@ -681,7 +681,7 @@ function AddSite({ api, client, menu, live, sites, sets = [], setNote, onClose, 
         <div style={{ marginBottom: 12, display: 'grid', gap: 8 }}>
           <Notice tone="info">{site?.name || 'This site'} already sells {Math.max(owned.length, joinable.length)} of the Multi site menu's products as its own copies (like {(joinable.length ? joinable.map((o) => o.name) : owned.map((i) => i.menu_name || i.name)).slice(0, 2).join(' and ')}). It joins with them as they are, so nothing it sells today changes. Check what joining changes first: it takes a few seconds.</Notice>
           {join && (join.ok
-            ? <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, lineHeight: 1.5 }}>{join.words.map((w) => <li key={w}>{w}</li>)}</ul>
+            ? <ul style={{ margin: 0, paddingLeft: 18, fontSize:16, lineHeight: 1.5 }}>{join.words.map((w) => <li key={w}>{w}</li>)}</ul>
             : <Notice tone="bad">{join.problems[0]}</Notice>)}
         </div>
       )}

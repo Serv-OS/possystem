@@ -76,7 +76,7 @@ export default function MsmSpread({ ix, live, eff, sites, rows, channel, setChan
       {cols.length < 2 && <div style={{ ...ui.card, ...ui.sub }}>Pick at least two sites to compare.</div>}
       {cols.length >= 2 && <div style={{ ...ui.card, padding: 0, overflowX: 'auto' }}>
         <div style={{ minWidth: width }}>
-          <div style={{ display: 'flex', borderBottom: '1px solid var(--bdr)', background: 'var(--bg2)', fontSize: 11, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.05em' }}>
+          <div style={{ display: 'flex', borderBottom: '1px solid var(--bdr)', background: 'var(--bg2)', fontSize:15, fontWeight: 700, color: 'var(--t3)' }}>
             <div style={{ width: NAME_W, padding: '10px 14px', flexShrink: 0 }}>{what === 'options' ? 'Option (group)' : 'Product'}</div>
             {['Lowest', 'Highest', 'Spread', '%'].map((h) => <div key={h} style={{ width: NUM_W, padding: '10px 8px', textAlign: 'right', flexShrink: 0 }}>{h}</div>)}
             {cols.map((s) => <div key={s.id} title={s.name} style={{ width: SITE_W, padding: '10px 8px', textAlign: 'right', flexShrink: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.name}</div>)}
@@ -86,8 +86,8 @@ export default function MsmSpread({ ix, live, eff, sites, rows, channel, setChan
             renderRow={(r) => {
               const at = new Map(r.prices.map((p) => [p.loc, p]));
               return (
-                <div style={{ display: 'flex', alignItems: 'center', height: '100%', borderBottom: '1px solid var(--bdr)', fontSize: 13 }}>
-                  <button type="button" onClick={() => open(r)} style={{ width: NAME_W, padding: '0 14px', flexShrink: 0, textAlign: 'left', background: 'none', border: 'none', color: 'var(--t1)', fontFamily: 'inherit', fontSize: 13, fontWeight: 650, cursor: 'pointer', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <div style={{ display: 'flex', alignItems: 'center', height: '100%', borderBottom: '1px solid var(--bdr)', fontSize:16 }}>
+                  <button type="button" onClick={() => open(r)} style={{ width: NAME_W, padding: '0 14px', flexShrink: 0, textAlign: 'left', background: 'none', border: 'none', color: 'var(--t1)', fontFamily: 'inherit', fontSize:17, fontWeight: 650, cursor: 'pointer', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {r.label || r.product.menu_name || r.product.name}
                   </button>
                   <div style={{ width: NUM_W, padding: '0 8px', textAlign: 'right', flexShrink: 0 }}>{money(r.min)}</div>

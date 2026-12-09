@@ -418,7 +418,7 @@ export default function MsmGrid({ ix, live, eff, sites, staged, ctx, stage, edit
       {/* Bulk bar */}
       {selIds.length > 0 && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', padding: '8px 12px', borderRadius: 12, background: 'var(--acc-d)', border: '1px solid var(--acc-b, var(--bdr))' }}>
-          <strong style={{ fontSize: 13 }}>{selIds.length} selected</strong>
+          <strong style={{ fontSize:16 }}>{selIds.length} selected</strong>
           {editable && (
             <>
               <Btn small kind="primary" onClick={() => onChangePrices({ productIds: selIds })}>Change prices</Btn>
@@ -475,7 +475,7 @@ export default function MsmGrid({ ix, live, eff, sites, staged, ctx, stage, edit
               <div key={s.id} role="columnheader" style={{ ...headCell, width: siteW, position: 'relative' }} title={s.name} aria-label={s.name}
                 onMouseEnter={() => setHoverSite(s.id)} onMouseLeave={() => setHoverSite((h) => (h === s.id ? null : h))}>
                 {hoverSite === s.id && (
-                  <span role="tooltip" style={{ position: 'absolute', top: 'calc(100% + 4px)', left: '50%', transform: 'translateX(-50%)', zIndex: 30, background: 'var(--t1)', color: 'var(--bg, #fff)', padding: '5px 9px', borderRadius: 6, fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap', pointerEvents: 'none', boxShadow: '0 4px 14px rgba(0,0,0,.18)' }}>{s.name}</span>
+                  <span role="tooltip" style={{ position: 'absolute', top: 'calc(100% + 4px)', left: '50%', transform: 'translateX(-50%)', zIndex: 30, background: 'var(--t1)', color: 'var(--bg, #fff)', padding: '5px 9px', borderRadius: 6, fontSize:15, fontWeight: 600, whiteSpace: 'nowrap', pointerEvents: 'none', boxShadow: '0 4px 14px rgba(0,0,0,.18)' }}>{s.name}</span>
                 )}
                 <span style={{ overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', maxWidth: siteW - 12, wordBreak: 'break-word' }}>{s.name}</span>
                 {gpOn && costs.status[s.id] === 'loading' && <span style={{ fontWeight: 500, color: 'var(--t4)' }}>costing…</span>}
@@ -492,20 +492,20 @@ export default function MsmGrid({ ix, live, eff, sites, staged, ctx, stage, edit
                 <div key={`c:${r.id}`} role="row" style={{ display: 'flex', height: ROW_H, background: 'var(--bg2)', borderBottom: '1px solid var(--bdr)' }}>
                   <div style={{ position: 'sticky', left: 0, zIndex: 2, display: 'flex', alignItems: 'center', gap: 8, padding: `0 12px 0 ${12 + r.depth * 18}px`, width: nameW + DEF_W, boxSizing: 'border-box', background: 'var(--bg2)' }}>
                     <button type="button" aria-label={r.collapsed ? 'Open' : 'Close'} onClick={() => setCollapsed((c) => { const n = new Set(c); if (n.has(r.id)) n.delete(r.id); else n.add(r.id); return n; })}
-                      style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--t3)', fontSize: 12, width: 18, padding: 0 }}>{r.collapsed ? '▸' : '▾'}</button>
+                      style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--t3)', fontSize:15, width: 18, padding: 0 }}>{r.collapsed ? '▸' : '▾'}</button>
                     {renaming?.id === r.id ? (
                       <>
                         <input autoFocus aria-label={`New name for ${r.label}`} data-testid="msm-category-rename-input" maxLength={80} value={renaming.value}
                           onChange={(e) => setRenaming({ id: r.id, value: e.target.value })}
                           onKeyDown={(e) => { if (e.key === 'Enter') saveRename(); else if (e.key === 'Escape') setRenaming(null); e.stopPropagation(); }}
-                          style={{ ...ui.input, height: 28, padding: '2px 8px', fontSize: 13, fontWeight: 700, width: 180 }} />
+                          style={{ ...ui.input, minHeight:36, padding: '2px 8px', fontSize:17, fontWeight: 700, width: 180 }} />
                         <Btn small kind="primary" onClick={saveRename}>Save</Btn>
                         <Btn small kind="link" onClick={() => setRenaming(null)}>Cancel</Btn>
                       </>
                     ) : (
                       <>
-                        <span style={{ fontSize: 13, fontWeight: 800, color: r.id === NO_CATEGORY ? 'var(--red)' : 'var(--t1)' }}>{r.label}</span>
-                        <span style={{ fontSize: 11.5, color: 'var(--t4)' }}>{r.count}</span>
+                        <span style={{ fontSize:17, fontWeight: 800, color: r.id === NO_CATEGORY ? 'var(--red)' : 'var(--t1)' }}>{r.label}</span>
+                        <span style={{ fontSize:15, color: 'var(--t4)' }}>{r.count}</span>
                         {editable && r.id !== NO_CATEGORY && <Btn small kind="link" onClick={() => onChangePrices({ categoryIds: [r.id] })}>Change prices</Btn>}
                         {editable && r.id !== NO_CATEGORY && <Btn small kind="link" data-testid="msm-category-rename" onClick={() => setRenaming({ id: r.id, value: r.label || '' })}>Rename</Btn>}
                       </>
@@ -518,14 +518,14 @@ export default function MsmGrid({ ix, live, eff, sites, staged, ctx, stage, edit
                     if (!st.count) return null;
                     return (
                       <div data-testid="msm-category-shown-on" style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '0 12px', whiteSpace: 'nowrap' }}>
-                        <span style={{ fontSize: 11.5, color: 'var(--t4)', fontWeight: 650 }}>Shows on</span>
+                        <span style={{ fontSize:15, color: 'var(--t4)', fontWeight: 650 }}>Shows on</span>
                         {SHOWN_ON_KEYS.map((k) => {
                           const s = st[k];
                           return (
                             <button key={k} type="button" aria-pressed={s === 'on'} disabled={!editable}
                               title={s === 'on' ? `Hide everything in ${r.label} on ${SHOWN_ON_WORDS[k]}, at every site` : s === 'off' ? `Show everything in ${r.label} on ${SHOWN_ON_WORDS[k]} again` : `Some of ${r.label} is hidden on ${SHOWN_ON_WORDS[k]}. Tap to hide all of it there`}
                               onClick={() => tickShown(r.id, k, s === 'off')}
-                              style={{ padding: '3px 10px', borderRadius: 20, border: `1px solid ${s === 'on' ? 'var(--grn, #2f8f4e)' : 'var(--bdr2)'}`, background: s === 'on' ? 'color-mix(in srgb, var(--grn, #2f8f4e) 16%, transparent)' : 'transparent', color: s === 'on' ? 'var(--t1)' : 'var(--t4)', textDecoration: s === 'off' ? 'line-through' : 'none', fontSize: 12, fontWeight: 650, cursor: editable ? 'pointer' : 'default', fontFamily: 'inherit' }}>
+                              style={{ padding: '3px 10px', borderRadius: 20, border: `1px solid ${s === 'on' ? 'var(--grn, #2f8f4e)' : 'var(--bdr2)'}`, background: s === 'on' ? 'color-mix(in srgb, var(--grn, #2f8f4e) 16%, transparent)' : 'transparent', color: s === 'on' ? 'var(--t1)' : 'var(--t4)', textDecoration: s === 'off' ? 'line-through' : 'none', fontSize:15, fontWeight: 650, cursor: editable ? 'pointer' : 'default', fontFamily: 'inherit' }}>
                               {s === 'on' ? '✓ ' : s === 'mixed' ? 'some ' : ''}{SHOWN_ON_WORDS[k]}
                             </button>
                           );
@@ -539,11 +539,11 @@ export default function MsmGrid({ ix, live, eff, sites, staged, ctx, stage, edit
                     const on = new Set(menuKeysOf(cat, ix.categories, ctx?.eff?.menu));
                     return (
                       <div data-testid="msm-category-menus" style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '0 12px', whiteSpace: 'nowrap' }}>
-                        <span style={{ fontSize: 11.5, color: 'var(--t4)', fontWeight: 650 }}>On menus</span>
+                        <span style={{ fontSize:15, color: 'var(--t4)', fontWeight: 650 }}>On menus</span>
                         {menusList.map((m) => (
                           <button key={m.key} type="button" aria-pressed={on.has(m.key)} disabled={!editable} title={on.has(m.key) ? `Take ${r.label} off the ${m.name} menu` : `Put ${r.label} on the ${m.name} menu`}
                             onClick={() => tickMenu(r.id, m.key, !on.has(m.key))}
-                            style={{ padding: '3px 10px', borderRadius: 20, border: `1px solid ${on.has(m.key) ? 'var(--grn, #2f8f4e)' : 'var(--bdr2)'}`, background: on.has(m.key) ? 'color-mix(in srgb, var(--grn, #2f8f4e) 16%, transparent)' : 'transparent', color: on.has(m.key) ? 'var(--t1)' : 'var(--t3)', fontSize: 12, fontWeight: 650, cursor: editable ? 'pointer' : 'default', fontFamily: 'inherit' }}>
+                            style={{ padding: '3px 10px', borderRadius: 20, border: `1px solid ${on.has(m.key) ? 'var(--grn, #2f8f4e)' : 'var(--bdr2)'}`, background: on.has(m.key) ? 'color-mix(in srgb, var(--grn, #2f8f4e) 16%, transparent)' : 'transparent', color: on.has(m.key) ? 'var(--t1)' : 'var(--t3)', fontSize:15, fontWeight: 650, cursor: editable ? 'pointer' : 'default', fontFamily: 'inherit' }}>
                             {on.has(m.key) ? '✓ ' : ''}{m.name}
                           </button>
                         ))}
@@ -561,7 +561,7 @@ export default function MsmGrid({ ix, live, eff, sites, staged, ctx, stage, edit
                 <div style={{ position: 'sticky', left: 0, zIndex: 2, width: nameW, display: 'flex', alignItems: 'center', gap: 8, padding: `0 10px 0 ${12 + r.depth * 18 + (r.size ? 18 : 0)}px`, boxSizing: 'border-box', background: 'inherit', borderRight: '1px solid var(--bdr)' }}>
                   <input type="checkbox" aria-label={`Select ${p.name}`} checked={selected.has(p.id)} onChange={(e) => toggleSel(p.id, !!e.nativeEvent?.shiftKey)} />
                   <button type="button" onClick={() => onOpenProduct(p.id)} title="Open the product"
-                    style={{ flex: 1, minWidth: 0, textAlign: 'left', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', color: p.archived ? 'var(--t4)' : 'var(--t1)', fontSize: 13, fontWeight: r.size ? 500 : 650, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textDecoration: p.archived ? 'line-through' : 'none' }}>
+                    style={{ flex: 1, minWidth: 0, textAlign: 'left', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', color: p.archived ? 'var(--t4)' : 'var(--t1)', fontSize:16, fontWeight: r.size ? 500 : 650, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textDecoration: p.archived ? 'line-through' : 'none' }}>
                     {r.size ? '↳ ' : ''}{p.menu_name || p.name}
                   </button>
                   {isNew && <Pill tone="warn">New</Pill>}
@@ -573,14 +573,14 @@ export default function MsmGrid({ ix, live, eff, sites, staged, ctx, stage, edit
                     <VatCellView width={DEF_W} cell={profileVatCell(vatCell(p, p.parent_product_id ? ix.products.get(p.parent_product_id) : null, null, taxKey), groupTaxCell(p, profilesByLoc, cols.map((c) => c.id)))} group onOpen={() => onOpenProduct(p.id)} />
                     {cols.map((x) => {
                       const ps = ix.sites.get(`${p.id}|${x.id}`);
-                      if (!ps) return <div key={x.id} role="gridcell" style={{ ...cellBase, width: siteW, justifyContent: 'center', color: 'var(--t4)', fontSize: 12 }}>Not sold</div>;
+                      if (!ps) return <div key={x.id} role="gridcell" style={{ ...cellBase, width: siteW, justifyContent: 'center', color: 'var(--t4)', fontSize:15 }}>Not sold</div>;
                       return <VatCellView key={x.id} width={siteW} off={ps.active === false} cell={profileVatCell(vatCell(p, p.parent_product_id ? ix.products.get(p.parent_product_id) : null, ps, taxKey, ratesByLoc[x.id]), siteTaxCell(p, x.id, profilesByLoc))} onOpen={() => onOpenProduct(p.id)} />;
                     })}
                   </>
                 ) : !priceEditable(p, eff?.products) ? (
                   <>
                     <div role="gridcell" onClick={() => setFocus({ row: rowIndex, col: 0 })}
-                      style={{ ...cellBase, width: DEF_W, justifyContent: 'flex-start', color: 'var(--t4)', fontSize: 11.5, lineHeight: 1.2, ...(focus && focus.row === rowIndex && focus.col === 0 ? focusRing : {}) }}>Priced by its sizes below</div>
+                      style={{ ...cellBase, width: DEF_W, justifyContent: 'flex-start', color: 'var(--t4)', fontSize:15, lineHeight: 1.2, ...(focus && focus.row === rowIndex && focus.col === 0 ? focusRing : {}) }}>Priced by its sizes below</div>
                     {/* A product with sizes is turned on or off per site here, with its sizes (UI issue 11). */}
                     {cols.map((s, ci) => {
                       const c = cellFor(ix, p, s.id, channel);
@@ -593,10 +593,10 @@ export default function MsmGrid({ ix, live, eff, sites, staged, ctx, stage, edit
                           {(st.active || st.kept) && <span style={stagedMark} />}
                           {!c.exists
                             ? (editable ? <button type="button" aria-label={`Sell ${p.menu_name || p.name} and its variants at ${s.name}`} onClick={(e) => { e.stopPropagation(); toggle(p, s.id, true); }} title="Sell it and its variants at this site"
-                              style={{ background: 'none', border: '1px dashed var(--bdr2)', borderRadius: 7, color: 'var(--t3)', fontSize: 11.5, fontWeight: 700, padding: '3px 8px', cursor: 'pointer', fontFamily: 'inherit' }}>+ Sell here</button>
-                              : <span style={{ color: 'var(--t4)', fontSize: 12 }}>Not sold</span>)
+                              style={{ background: 'none', border: '1px dashed var(--bdr2)', borderRadius: 7, color: 'var(--t3)', fontSize:15, fontWeight: 700, padding: '3px 8px', cursor: 'pointer', fontFamily: 'inherit' }}>+ Sell here</button>
+                              : <span style={{ color: 'var(--t4)', fontSize:15 }}>Not sold</span>)
                             : <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                              <span style={{ fontSize: 12, color: c.active ? 'var(--t3)' : 'var(--t4)' }}>{c.active ? 'Sold here' : 'Off here'}</span>
+                              <span style={{ fontSize:15, color: c.active ? 'var(--t3)' : 'var(--t4)' }}>{c.active ? 'Sold here' : 'Off here'}</span>
                               <Switch small on={!!c.active} disabled={!editable} ariaLabel={`${p.menu_name || p.name} at ${s.name}: ${c.active ? 'on' : 'off'}`} title={c.active ? 'On here with its variants: turn off' : 'Off here: turn on with its variants'} onChange={(v) => toggle(p, s.id, v)} />
                             </div>}
                         </div>
@@ -636,14 +636,14 @@ export default function MsmGrid({ ix, live, eff, sites, staged, ctx, stage, edit
           )}
         </div>
       </div>
-      <div style={{ ...ui.sub, fontSize: 11.5 }}>
+      <div style={{ ...ui.sub, fontSize:15 }}>
         {mode === 'vat' ? tt('VAT is changed on each product (open it).') : 'Tap a price to change it. Blank puts a site back on the group price. Paste a column from a spreadsheet to fill prices down.'}
       </div>
     </div>
   );
 }
 
-const headCell = { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '0 8px', fontSize: 11.5, fontWeight: 700, color: 'var(--t2)', boxSizing: 'border-box', textAlign: 'center', lineHeight: 1.25, borderRight: '1px solid var(--bdr)' };
+const headCell = { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '0 8px', fontSize:15, fontWeight: 700, color: 'var(--t2)', boxSizing: 'border-box', textAlign: 'center', lineHeight: 1.25, borderRight: '1px solid var(--bdr)' };
 const cellBase = { position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 7, padding: '0 10px', boxSizing: 'border-box', borderRight: '1px solid var(--bdr)', fontVariantNumeric: 'tabular-nums' };
 const stagedMark = { position: 'absolute', left: 0, top: 6, bottom: 6, width: 3, borderRadius: 2, background: 'var(--amber, #F5A623)' };
 // GP under 60% is shown in coral, never amber (amber means a change waiting to go live).
@@ -667,8 +667,8 @@ function EditBox({ editing, setEditing, commitEdit }) {
           else if (e.key === 'Escape') { e.preventDefault(); commitEdit(editing, 'Cancel'); }
         }}
         onBlur={() => commitEdit(editing, null)}
-        style={{ width: '100%', padding: '5px 7px', borderRadius: 7, border: `1px solid ${editing.words ? 'var(--red)' : 'var(--acc)'}`, background: 'var(--bg2)', color: 'var(--t1)', fontSize: 13, textAlign: 'right', fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }} />
-      {editing.words && <div role="alert" style={{ position: 'absolute', top: '100%', right: 0, zIndex: 6, marginTop: 4, width: 200, background: 'var(--bg1)', border: '1px solid var(--red-b)', color: 'var(--red)', borderRadius: 8, padding: '6px 8px', fontSize: 11.5 }}>{editing.words}</div>}
+        style={{ width: '100%', padding: '5px 7px', borderRadius: 7, border: `1px solid ${editing.words ? 'var(--red)' : 'var(--acc)'}`, background: 'var(--bg2)', color: 'var(--t1)', fontSize:16, textAlign: 'right', fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }} />
+      {editing.words && <div role="alert" style={{ position: 'absolute', top: '100%', right: 0, zIndex: 6, marginTop: 4, width: 200, background: 'var(--bg1)', border: '1px solid var(--red-b)', color: 'var(--red)', borderRadius: 8, padding: '6px 8px', fontSize:15 }}>{editing.words}</div>}
     </div>
   );
 }
@@ -681,7 +681,7 @@ function PriceCell({ width, rowIndex, col, focus, editing, setFocus, setEditing,
       onClick={() => { setFocus({ row: rowIndex, col }); if (editable && !isEdit) setEditing({ row: rowIndex, col, text: price2(value), select: true }); }}>
       {staged && <span style={stagedMark} />}
       {isEdit ? <EditBox editing={editing} setEditing={setEditing} commitEdit={commitEdit} />
-        : <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--t1)' }}>{money(value)}</span>}
+        : <span style={{ fontSize:17, fontWeight: 700, color: 'var(--t1)' }}>{money(value)}</span>}
     </div>
   );
 }
@@ -695,8 +695,8 @@ function SiteCell({ width, rowIndex, col, cell, st, gp, gpOn, p, loc, siteName =
       <div role="gridcell" aria-label={`${nm} at ${siteName}: not sold`} style={{ ...cellBase, width, justifyContent: 'center', ...(isFocus ? focusRing : {}), opacity: pending ? 0.5 : 1 }} onClick={() => setFocus({ row: rowIndex, col })}>
         {st.active && <span style={stagedMark} />}
         {editable ? <button type="button" aria-label={`Sell ${nm} at ${siteName}`} onClick={(e) => { e.stopPropagation(); onToggle(p, loc, true); }} title={withSizes ? 'Sell it and its variants at this site' : 'Sell it at this site too'}
-            style={{ background: 'none', border: '1px dashed var(--bdr2)', borderRadius: 7, color: 'var(--t3)', fontSize: 11.5, fontWeight: 700, padding: '3px 8px', cursor: 'pointer', fontFamily: 'inherit' }}>+ Sell here</button>
-            : <span style={{ color: 'var(--t4)', fontSize: 12 }}>Not sold</span>}
+            style={{ background: 'none', border: '1px dashed var(--bdr2)', borderRadius: 7, color: 'var(--t3)', fontSize:15, fontWeight: 700, padding: '3px 8px', cursor: 'pointer', fontFamily: 'inherit' }}>+ Sell here</button>
+            : <span style={{ color: 'var(--t4)', fontSize:15 }}>Not sold</span>}
       </div>
     );
   }
@@ -711,15 +711,15 @@ function SiteCell({ width, rowIndex, col, cell, st, gp, gpOn, p, loc, siteName =
           <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
             {cell.keptCols.length > 0 && <KeptDot cols={cell.keptCols} editable={editable} vatWords={() => keptVat?.(p, loc) || []} onUseGroup={() => onUseGroup?.(p, loc)} />}
             {off
-              ? <span style={{ fontSize: 12, color: 'var(--t4)' }} title={cell.noPrice ? `Turned off at this site (${noPriceWords(siteName).toLowerCase()})` : `Turned off at this site (${money(cell.price)} when on)`}>Off here</span>
+              ? <span style={{ fontSize:15, color: 'var(--t4)' }} title={cell.noPrice ? `Turned off at this site (${noPriceWords(siteName).toLowerCase()})` : `Turned off at this site (${money(cell.price)} when on)`}>Off here</span>
               : cell.noPrice
-                ? <span style={{ fontSize: 12, color: 'var(--t3)', fontStyle: 'italic' }} title={`${noPriceWords(siteName)}. Type a price to sell it here at that price.`}>No price</span>
-                : <span style={{ fontSize: 13, fontWeight: cell.follows ? 500 : 750, color: cell.follows ? 'var(--t3)' : 'var(--t1)' }}
+                ? <span style={{ fontSize:15, color: 'var(--t3)', fontStyle: 'italic' }} title={`${noPriceWords(siteName)}. Type a price to sell it here at that price.`}>No price</span>
+                : <span style={{ fontSize:16, fontWeight: cell.follows ? 500 : 750, color: cell.follows ? 'var(--t3)' : 'var(--t1)' }}
                   title={cell.follows ? 'Follows the group price' : 'This site\'s own price'}>{money(cell.price)}</span>}
             <Switch small on={!off} disabled={!editable} ariaLabel={`${nm} at ${siteName}: ${off ? 'off' : 'on'}`} title={off ? 'Off at this site: turn on' : 'On at this site: turn off'} onChange={(v) => onToggle(p, loc, v)} />
           </div>
           {gpOn && (
-            <span style={{ fontSize: 10.5, fontWeight: 650, color: GP_COLOUR[gpTone(gp)], whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}
+            <span style={{ fontSize:15, fontWeight: 650, color: GP_COLOUR[gpTone(gp)], whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}
               title={gpHoverWords(gp, money) || undefined}>
               {gp ? (gp.noCost ? 'No cost' : gp.noRecipe ? 'No recipe' : gpCellWords(gp)) : '…'}
             </span>
@@ -806,14 +806,14 @@ function Key({ mode, onProfiles = false }) {
       : priceItems;
   if (!open) {
     return (
-      <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', fontSize: 11.5, color: 'var(--t3)' }}>
+      <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', fontSize:15, color: 'var(--t3)' }}>
         {items.map(([m], i) => <span key={i} style={{ display: 'inline-flex', alignItems: 'center' }}>{m}</span>)}
         <Btn small kind="link" onClick={() => setOpen(true)}>What do the marks mean?</Btn>
       </div>
     );
   }
   return (
-    <div data-testid="msm-grid-key" style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap', padding: '8px 12px', borderRadius: 10, background: 'var(--bg2)', border: '1px solid var(--bdr)', fontSize: 12, color: 'var(--t2)' }}>
+    <div data-testid="msm-grid-key" style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap', padding: '8px 12px', borderRadius: 10, background: 'var(--bg2)', border: '1px solid var(--bdr)', fontSize:15, color: 'var(--t2)' }}>
       {items.map(([m, w], i) => <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>{m}<span>{w}</span></span>)}
       <div style={{ flex: 1 }} />
       <Btn small kind="link" onClick={() => setOpen(false)}>Hide the key</Btn>
@@ -843,7 +843,7 @@ function KeptDotBody({ cols, editable, vatWords, onUseGroup }) {
   const back = cols.filter((c) => c !== 'tax_overrides' || words.length).map(colWord);
   const list = back.length > 1 ? `${back.slice(0, -1).join(', ')} and ${back[back.length - 1]}` : back[0] || 'settings';
   return (
-    <div style={{ fontSize: 12.5 }}>
+    <div style={{ fontSize:16 }}>
       <div style={{ fontWeight: 750, marginBottom: 4 }}>This site keeps its own</div>
       <div style={{ ...ui.sub, marginBottom: 8 }}>{cols.map(colWord).join(', ')}. Publishing never changes these here.</div>
       {editable && words.length > 0 && (
@@ -873,7 +873,7 @@ function VatCellView({ width, cell, group = false, off = false, onOpen }) {
       <div role="gridcell" onClick={onOpen}
         title={cell.missing ? 'This site has no tax profile of that name: publishing would stop here. Add it in that site\'s Tax settings.' : group ? 'Open the product to change its tax' : strong ? 'The tax profile the Multi site menu names, with this site\'s own rates' : 'This site\'s own tax profile decides (its category, then the site default)'}
         style={{ ...cellBase, width, justifyContent: 'center', cursor: 'pointer', opacity: off ? 0.5 : 1, background: group ? 'color-mix(in srgb, var(--bg2) 55%, transparent)' : undefined }}>
-        <span style={{ fontSize: 11.5, lineHeight: 1.2, textAlign: 'center', fontWeight: strong ? 750 : 500, color: cell.missing ? 'var(--red)' : strong ? 'var(--t1)' : 'var(--t3)', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{cell.words}</span>
+        <span style={{ fontSize:15, lineHeight: 1.2, textAlign: 'center', fontWeight: strong ? 750 : 500, color: cell.missing ? 'var(--red)' : strong ? 'var(--t1)' : 'var(--t3)', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{cell.words}</span>
       </div>
     );
   }
@@ -881,7 +881,7 @@ function VatCellView({ width, cell, group = false, off = false, onOpen }) {
     <div role="gridcell" onClick={onOpen} title={tt(group ? 'Open the product to change its VAT' : cell.own ? 'This site keeps its own VAT for this order type' : 'Follows the group')}
       style={{ ...cellBase, width, justifyContent: 'center', cursor: 'pointer', opacity: off ? 0.5 : 1, background: group ? 'color-mix(in srgb, var(--bg2) 55%, transparent)' : undefined }}>
       {cell.own && <span style={{ width: 6, height: 6, borderRadius: 3, background: 'var(--blu)', display: 'inline-block' }} />}
-      <span style={{ fontSize: 11.5, lineHeight: 1.2, textAlign: 'center', fontWeight: group || cell.own ? 750 : 500, color: group || cell.own ? 'var(--t1)' : 'var(--t3)', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{cell.words}</span>
+      <span style={{ fontSize:15, lineHeight: 1.2, textAlign: 'center', fontWeight: group || cell.own ? 750 : 500, color: group || cell.own ? 'var(--t1)' : 'var(--t3)', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{cell.words}</span>
     </div>
   );
 }

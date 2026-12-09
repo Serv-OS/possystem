@@ -189,7 +189,7 @@ export default function MsmGroupSheet({ ctx, eff, ix, sites, stage, editable, ca
             <span style={ui.label}>{isNew ? 'New option group' : 'Option group'}</span>
             <input aria-label="Option group name" style={{ ...ui.input, fontSize: 17, fontWeight: 750, padding: '9px 12px' }} value={draft.name} maxLength={80}
               placeholder="Like Milk, or Choose 3 donuts" onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))} readOnly={!editable} />
-            <div style={{ ...ui.sub, fontSize: 11.5, marginTop: 4 }}>{HELP.groupName}</div>
+            <div style={{ ...ui.sub, fontSize:15, marginTop: 4 }}>{HELP.groupName}</div>
           </div>
           {!isNew && (
             <div style={{ display: 'flex', gap: 6, alignItems: 'center', paddingTop: 20 }}>
@@ -221,8 +221,8 @@ export default function MsmGroupSheet({ ctx, eff, ix, sites, stage, editable, ca
                 style={{ textAlign: 'left', padding: '11px 12px', borderRadius: 12, cursor: editable ? 'pointer' : 'default', fontFamily: 'inherit', color: 'var(--t1)',
                   border: `1.5px solid ${on ? 'var(--acc)' : 'var(--bdr2)'}`, background: on ? 'var(--acc-d)' : 'var(--bg2)' }}>
                 <div style={{ fontSize: 18, fontWeight: 800, color: on ? 'var(--acc)' : 'var(--t3)', lineHeight: 1 }}>{c.icon}</div>
-                <div style={{ fontSize: 13.5, fontWeight: 800, marginTop: 6 }}>{CHOICE_WORDS[c.id]}</div>
-                <div style={{ ...ui.sub, fontSize: 11.5 }}>{c.words}</div>
+                <div style={{ fontSize:17, fontWeight: 800, marginTop: 6 }}>{CHOICE_WORDS[c.id]}</div>
+                <div style={{ ...ui.sub, fontSize:15 }}>{c.words}</div>
               </button>
             );
           })}
@@ -242,7 +242,7 @@ export default function MsmGroupSheet({ ctx, eff, ix, sites, stage, editable, ca
             <Field label="Up to" style={{ marginBottom: 0 }}>
               <div style={{ ...ui.row }}>
                 {Number(f.max) < 99 && <NumBox value={f.max} min={1} max={98} disabled={!editable} onChange={(v) => setForm({ max: v })} />}
-                <label style={{ ...ui.row, fontSize: 12.5, cursor: 'pointer' }}>
+                <label style={{ ...ui.row, fontSize:16, cursor: 'pointer' }}>
                   <input type="checkbox" disabled={!editable} checked={Number(f.max) >= 99} onChange={(e) => setForm({ max: e.target.checked ? 99 : 3 })} /> As many as they like
                 </label>
               </div>
@@ -252,7 +252,7 @@ export default function MsmGroupSheet({ ctx, eff, ix, sites, stage, editable, ca
               Several choices. Off = as before: the same option can be picked again. */}
           {f.choice === 'multiple' && (
             <Field label="The same option twice" hint="Not ticked: a customer can pick the same option again. Ticked: each option only once, on the POS, kiosk and online." style={{ marginBottom: 0 }}>
-              <label style={{ ...ui.row, fontSize: 12.5, cursor: 'pointer' }}>
+              <label style={{ ...ui.row, fontSize:16, cursor: 'pointer' }}>
                 <input type="checkbox" data-testid="msm-group-once-each" disabled={!editable} checked={!!f.onceEach} onChange={(e) => setForm({ onceEach: e.target.checked })} /> Each option only once
               </label>
             </Field>
@@ -263,10 +263,10 @@ export default function MsmGroupSheet({ ctx, eff, ix, sites, stage, editable, ca
             </Field>
           )}
         </div>
-        <div style={{ marginTop: 12, fontSize: 13.5, fontWeight: 750 }} data-testid="msm-rule-sentence">{sentence}</div>
-        <div style={{ ...ui.sub, fontSize: 11.5, marginTop: 4 }}>To give some choices free (like the first 2 free), set those options to 0.00.</div>
+        <div style={{ marginTop: 12, fontSize:17, fontWeight: 750 }} data-testid="msm-rule-sentence">{sentence}</div>
+        <div style={{ ...ui.sub, fontSize:15, marginTop: 4 }}>To give some choices free (like the first 2 free), set those options to 0.00.</div>
         {kept.map((k) => (
-          <div key={k.locationId} style={{ ...ui.row, marginTop: 10, fontSize: 12.5 }}>
+          <div key={k.locationId} style={{ ...ui.row, marginTop: 10, fontSize:16 }}>
             <span style={{ width: 7, height: 7, borderRadius: 4, background: 'var(--blu)', flexShrink: 0 }} />
             <span style={{ flex: 1 }}>{k.words}</span>
             {editable && <Btn small kind="link" onClick={() => takeGroupRule(k.locationId, k.columns)}>Use the group's</Btn>}
@@ -287,25 +287,25 @@ export default function MsmGroupSheet({ ctx, eff, ix, sites, stage, editable, ca
             </>
           )}
         </div>
-        <div style={{ ...ui.sub, fontSize: 11.5, marginBottom: 10 }}>
+        <div style={{ ...ui.sub, fontSize:15, marginBottom: 10 }}>
           {HELP.option} Grey prices follow the group price; a site's own price is bold. Leave a site's box blank to charge the group price. {tt(HELP.optionVat)}
         </div>
         {!draft.options.length && <Notice>No options yet. Add the answers, like Oat milk and Soya milk.</Notice>}
         {pendingSites.length > 0 && (
-          <div data-testid="msm-group-pending" style={{ ...ui.sub, fontSize: 12, margin: '0 0 10px', padding: '8px 10px', borderRadius: 9, background: 'var(--bg2)', border: '1px solid color-mix(in srgb, var(--amber, #F5A623) 45%, transparent)' }}>
+          <div data-testid="msm-group-pending" style={{ ...ui.sub, fontSize:15, margin: '0 0 10px', padding: '8px 10px', borderRadius: 9, background: 'var(--bg2)', border: '1px solid color-mix(in srgb, var(--amber, #F5A623) 45%, transparent)' }}>
             Goes to {siteList(pendingSites)} when you publish, with its options on there.
           </div>
         )}
         {draft.options.length > 0 && absentSites.length > 0 && (
-          <div data-testid="msm-group-absent" style={{ ...ui.sub, fontSize: 12, margin: '0 0 10px', padding: '8px 10px', borderRadius: 9, background: 'var(--bg2)', border: '1px solid var(--bdr)' }}>
+          <div data-testid="msm-group-absent" style={{ ...ui.sub, fontSize:15, margin: '0 0 10px', padding: '8px 10px', borderRadius: 9, background: 'var(--bg2)', border: '1px solid var(--bdr)' }}>
             Not at {siteList(absentSites)} yet. The group goes to a site when a product sold there asks it: use Add to products below, then Add to draft. Site prices can be set after that.
           </div>
         )}
         {draft.options.length > 0 && (
           <div style={{ overflowX: 'auto', border: '1px solid var(--bdr)', borderRadius: 12 }}>
-            <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: 520 + sites.length * 124, fontSize: 13 }}>
+            <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: 520 + sites.length * 124, fontSize:16 }}>
               <thead>
-                <tr style={{ background: 'var(--bg2)', color: 'var(--t3)', fontSize: 11.5, textAlign: 'left' }}>
+                <tr style={{ background: 'var(--bg2)', color: 'var(--t3)', fontSize:15, textAlign: 'left' }}>
                   <th style={th(36)} aria-label="Order" />
                   {/* The option's name stays in view while the site columns scroll sideways (17 Oct verification). */}
                   <th style={{ ...th(200), position: 'sticky', left: 0, zIndex: 1, background: 'var(--bg2)' }}>Option</th>
@@ -336,7 +336,7 @@ export default function MsmGroupSheet({ ctx, eff, ix, sites, stage, editable, ca
                         {(o.product_id || o.newSub) && (
                           <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 4, flexWrap: 'wrap' }}>
                             <Pill tone="blue" title={HELP.subItem}>Sub item</Pill>
-                            <span style={{ ...ui.sub, fontSize: 11 }}>
+                            <span style={{ ...ui.sub, fontSize:15 }}>
                               {o.newSub ? (o.newSub.soldAlone ? 'new, also sold on its own' : 'new, only an option')
                                 : prod ? (isOptionOnlyItem(prod) ? 'only an option' : `also sold on its own at ${money(prod.default_price)}`) : 'a product not in the Multi site menu'}
                             </span>
@@ -351,13 +351,13 @@ export default function MsmGroupSheet({ ctx, eff, ix, sites, stage, editable, ca
                           const no = notShownOn(prod);
                           return (
                             <div data-testid="msm-option-row-shown-on" style={{ display: 'flex', gap: 5, alignItems: 'center', marginTop: 5, flexWrap: 'wrap' }}>
-                              <span style={{ ...ui.sub, fontSize: 11 }}>Shows on</span>
+                              <span style={{ ...ui.sub, fontSize:15 }}>Shows on</span>
                               {SHOWN_ON_KEYS.map((k) => {
                                 const on = !no.includes(k);
                                 return (
                                   <button key={k} type="button" aria-pressed={on} disabled={!editable} title={on ? `Leave ${o.name || 'this option'} out on ${SHOWN_ON_WORDS[k]}, at every site` : `Show ${o.name || 'this option'} on ${SHOWN_ON_WORDS[k]} again`}
                                     onClick={() => tickShownOn(prod, k, !on)}
-                                    style={{ padding: '2px 8px', borderRadius: 20, border: `1px solid ${on ? 'var(--grn, #2f8f4e)' : 'var(--bdr2)'}`, background: on ? 'color-mix(in srgb, var(--grn, #2f8f4e) 16%, transparent)' : 'transparent', color: on ? 'var(--t1)' : 'var(--t4)', textDecoration: on ? 'none' : 'line-through', fontSize: 11, fontWeight: 650, cursor: editable ? 'pointer' : 'default', fontFamily: 'inherit' }}>
+                                    style={{ padding: '2px 8px', borderRadius: 20, border: `1px solid ${on ? 'var(--grn, #2f8f4e)' : 'var(--bdr2)'}`, background: on ? 'color-mix(in srgb, var(--grn, #2f8f4e) 16%, transparent)' : 'transparent', color: on ? 'var(--t1)' : 'var(--t4)', textDecoration: on ? 'none' : 'line-through', fontSize:15, fontWeight: 650, cursor: editable ? 'pointer' : 'default', fontFamily: 'inherit' }}>
                                     {on ? '✓ ' : ''}{SHOWN_ON_WORDS[k]}
                                   </button>
                                 );
@@ -369,13 +369,13 @@ export default function MsmGroupSheet({ ctx, eff, ix, sites, stage, editable, ca
                       <td style={td}>
                         <input aria-label={`Group price for ${o.name || 'this option'}`} readOnly={lock} inputMode="decimal" style={{ ...ui.input, padding: '6px 8px', textAlign: 'right', width: 84, fontWeight: 700, borderColor: pr.ok && pr.value != null ? 'var(--bdr2)' : 'var(--red)' }}
                           value={o.price} onChange={(e) => setOpt(i, { price: e.target.value })} onBlur={() => { if (pr.ok && pr.value != null) setOpt(i, { price: pr.value.toFixed(2) }); }} />
-                        {Number(o.price) < 0 && <div style={{ ...ui.sub, fontSize: 10.5 }}>{optionPriceWords(o.price)}</div>}
+                        {Number(o.price) < 0 && <div style={{ ...ui.sub, fontSize:15 }}>{optionPriceWords(o.price)}</div>}
                       </td>
                       {sites.map((s) => {
                         const st = o.sites?.[s.id] || { active: false, own: '', absent: true };
                         if (st.absent) {
                           return (
-                            <td key={s.id} style={{ ...td, color: 'var(--t4)', fontSize: 11.5 }} title={`${draft.name || 'This group'} is not at ${s.name} yet. It goes there, with its options on, when a product sold there gets it.`}>
+                            <td key={s.id} style={{ ...td, color: 'var(--t4)', fontSize:15 }} title={`${draft.name || 'This group'} is not at ${s.name} yet. It goes there, with its options on, when a product sold there gets it.`}>
                               Not here yet
                             </td>
                           );
@@ -389,13 +389,13 @@ export default function MsmGroupSheet({ ctx, eff, ix, sites, stage, editable, ca
                                 ? <input aria-label={`${o.name || 'Option'} price at ${s.name}`} readOnly={lock} inputMode="decimal" placeholder={pr.ok && pr.value != null ? pr.value.toFixed(2) : ''}
                                   style={{ ...ui.input, padding: '5px 7px', width: 72, textAlign: 'right', fontWeight: st.own ? 750 : 500, borderColor: sp.ok ? 'var(--bdr2)' : 'var(--red)' }}
                                   value={st.own} onChange={(e) => setOptSite(i, s.id, { own: e.target.value })} />
-                                : <span style={{ fontSize: 11.5, color: 'var(--t4)' }}>Off here</span>}
+                                : <span style={{ fontSize:15, color: 'var(--t4)' }}>Off here</span>}
                             </div>
                           </td>
                         );
                       })}
                       <td style={td}>
-                        <select aria-label="Then ask" disabled={lock} style={{ ...ui.input, padding: '6px 8px', fontSize: 12.5 }} value={o.sub_group_id || ''} onChange={(e) => setOpt(i, { sub_group_id: e.target.value || null })}>
+                        <select aria-label="Then ask" disabled={lock} style={{ ...ui.input, padding: '6px 8px', fontSize:16 }} value={o.sub_group_id || ''} onChange={(e) => setOpt(i, { sub_group_id: e.target.value || null })}>
                           <option value="">Nothing else</option>
                           {otherGroups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
                         </select>
@@ -419,7 +419,7 @@ export default function MsmGroupSheet({ ctx, eff, ix, sites, stage, editable, ca
           {editable && !group?.archived && <Btn small kind="soft" onClick={() => setPicking(true)}>Add to products</Btn>}
         </div>
         {editable && !group?.archived && absentSites.length > 0 && !draft.addTo.length && (
-          <div style={{ ...ui.sub, fontSize: 11.5, marginBottom: 6 }}>Add it to a product sold at {siteList(absentSites)} to bring it there, with its options on.</div>
+          <div style={{ ...ui.sub, fontSize:15, marginBottom: 6 }}>Add it to a product sold at {siteList(absentSites)} to bring it there, with its options on.</div>
         )}
         <div style={ui.sub}>
           {users.length ? `${users.length} product${users.length === 1 ? '' : 's'} ask this question.` : isNew ? 'Pick the products that should ask this question.' : 'No product asks this question yet.'}
@@ -454,7 +454,7 @@ export default function MsmGroupSheet({ ctx, eff, ix, sites, stage, editable, ca
 
 const th = (w) => ({ padding: '8px 8px', fontWeight: 700, width: w, minWidth: w, whiteSpace: 'nowrap', boxSizing: 'border-box' });
 const td = { padding: '7px 8px', verticalAlign: 'top' };
-const arrow = { background: 'none', border: 'none', color: 'var(--t4)', cursor: 'pointer', fontSize: 9, lineHeight: 1, padding: '1px 4px' };
+const arrow = { background: 'none', border: 'none', color: 'var(--t4)', cursor: 'pointer', fontSize:15, lineHeight: 1, padding: '1px 4px' };
 
 function NumBox({ value, min = 0, max = 99, disabled, onChange }) {
   const n = Number(value) || 0;
@@ -462,7 +462,7 @@ function NumBox({ value, min = 0, max = 99, disabled, onChange }) {
   return (
     <div style={{ display: 'inline-flex', alignItems: 'center', border: '1px solid var(--bdr2)', borderRadius: 9, overflow: 'hidden', background: 'var(--bg2)' }}>
       <button type="button" disabled={disabled || n <= min} onClick={() => set(n - 1)} style={numBtn} aria-label="One less">−</button>
-      <input aria-label="Number" inputMode="numeric" disabled={disabled} value={n} onChange={(e) => set(e.target.value)} style={{ width: 44, textAlign: 'center', border: 'none', background: 'transparent', color: 'var(--t1)', fontSize: 14, fontWeight: 750, fontFamily: 'inherit', outline: 'none' }} />
+      <input aria-label="Number" inputMode="numeric" disabled={disabled} value={n} onChange={(e) => set(e.target.value)} style={{ width: 44, textAlign: 'center', border: 'none', background: 'transparent', color: 'var(--t1)', fontSize:17, fontWeight: 750, fontFamily: 'inherit', outline: 'none' }} />
       <button type="button" disabled={disabled || n >= max} onClick={() => set(n + 1)} style={numBtn} aria-label="One more">+</button>
     </div>
   );
@@ -503,9 +503,9 @@ function ExistingProductPicker({ eff, onPick }) {
             {!list.length && <div style={ui.sub}>No products match.</div>}
             {list.map((p) => (
               <button key={p.id} type="button" onClick={() => { onPick(p); close(); }}
-                style={{ display: 'flex', width: '100%', gap: 8, alignItems: 'center', textAlign: 'left', padding: '6px 8px', borderRadius: 8, border: 'none', background: 'transparent', color: 'var(--t1)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 13 }}>
+                style={{ display: 'flex', width: '100%', gap: 8, alignItems: 'center', textAlign: 'left', padding: '6px 8px', borderRadius: 8, border: 'none', background: 'transparent', color: 'var(--t1)', cursor: 'pointer', fontFamily: 'inherit', fontSize:16 }}>
                 <span style={{ flex: 1 }}>{p.menu_name || p.name}</span>
-                <span style={{ ...ui.sub, fontSize: 12 }}>{money(Number(optionPriceFromProduct(p)))}</span>
+                <span style={{ ...ui.sub, fontSize:15 }}>{money(Number(optionPriceFromProduct(p)))}</span>
                 {p.type === 'subitem' && <Pill tone="blue">Sub item</Pill>}
               </button>
             ))}
@@ -548,7 +548,7 @@ function NewSubItem({ ix, taxOptions, onAdd, onClose }) {
       </Field>
       <Field label="Also sold on its own" hint={HELP.soldAlone}>
         <Switch on={soldAlone} onChange={setSoldAlone} />
-        {soldAlone && <div style={{ ...ui.sub, fontSize: 11.5, marginTop: 6 }}>It goes on sale on its own at every site. Turn it off at a site on the Products tab.</div>}
+        {soldAlone && <div style={{ ...ui.sub, fontSize:15, marginTop: 6 }}>It goes on sale on its own at every site. Turn it off at a site on the Products tab.</div>}
       </Field>
       {soldAlone && (
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
@@ -568,7 +568,7 @@ function NewSubItem({ ix, taxOptions, onAdd, onClose }) {
           </Field>
         </div>
       )}
-      <div style={{ ...ui.sub, fontSize: 11.5 }}>When it is picked as an option, the kitchen screen and receipt show the option's name, with its product. Its stock and 86 work at each site as they do today.</div>
+      <div style={{ ...ui.sub, fontSize:15 }}>When it is picked as an option, the kitchen screen and receipt show the option's name, with its product. Its stock and 86 work at each site as they do today.</div>
     </Modal>
   );
 }

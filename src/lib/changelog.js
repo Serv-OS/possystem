@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    v: '5.12.263',
+    date: '9 Dec 2026',
+    items: [
+      'Back Office: the Multi site menu, Production printing and Receipt pages are now in the new look, with bigger text and buttons and the whole screen width.',
+      'The receipt preview on the right of the Receipt page is unchanged: it stays the size of the real paper.',
+    ],
+  },
+  {
     v: '5.12.262',
     date: '9 Dec 2026',
     items: [

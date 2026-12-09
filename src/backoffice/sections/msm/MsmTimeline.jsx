@@ -115,9 +115,9 @@ export default function MsmTimeline({ api, menu, live, sites, sets, canEdit, set
             return (
               <div key={e.set.id} style={{ ...ui.card, display: 'grid', gridTemplateColumns: '150px minmax(0, 1fr)', gap: 16 }}>
                 <div style={{ borderRight: '1px solid var(--bdr)', paddingRight: 14 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--t4)', textTransform: 'uppercase', letterSpacing: '.06em' }}>On the POS by</div>
+                  <div style={{ fontSize:15, fontWeight: 700, color: 'var(--t4)' }}>On the POS by</div>
                   <div style={{ fontSize: 20, fontWeight: 800, letterSpacing: '-.02em', marginTop: 4 }}>{at != null ? clockText(at, tz) : '…'}</div>
-                  <div style={{ fontSize: 13, fontWeight: 650 }}>{at != null ? whenText(at, tz).replace(/ \d\d:\d\d$/, '') : local}</div>
+                  <div style={{ fontSize:17, fontWeight: 650 }}>{at != null ? whenText(at, tz).replace(/ \d\d:\d\d$/, '') : local}</div>
                   <div style={{ ...ui.sub, marginTop: 6 }}>{e.set.status === 'running' ? 'Running now' : (countdownWords(e.firstDue, now) === 'due now' ? 'Starting now' : `Starts ${countdownWords(e.firstDue, now)}`)}</div>
                 </div>
                 <div style={{ minWidth: 0 }}>
@@ -136,7 +136,7 @@ export default function MsmTimeline({ api, menu, live, sites, sets, canEdit, set
                   {(overlapBy.get(e.set.id) || []).map((w) => <div key={w} style={{ marginTop: 8 }}><Notice>{w}</Notice></div>)}
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
                     {e.sites.map((s) => (
-                      <span key={s.location_id} title={siteRowWords(s, tzOf(s.location_id), now)} style={{ fontSize: 11.5, padding: '3px 8px', borderRadius: 8, background: 'var(--bg2)', border: `1px solid ${s.status === 'failed' || s.precheck_ok === false ? 'var(--red-b)' : 'var(--bdr)'}`, color: 'var(--t2)' }}>
+                      <span key={s.location_id} title={siteRowWords(s, tzOf(s.location_id), now)} style={{ fontSize:15, padding: '3px 8px', borderRadius: 8, background: 'var(--bg2)', border: `1px solid ${s.status === 'failed' || s.precheck_ok === false ? 'var(--red-b)' : 'var(--bdr)'}`, color: 'var(--t2)' }}>
                         {siteNames[s.location_id] || 'One site'}: {s.status === 'scheduled' ? clockText(Date.parse(s.due_at), tzOf(s.location_id)) : (s.status === 'done' || s.status === 'nothing') ? 'done' : s.status}
                       </span>
                     ))}
@@ -179,7 +179,7 @@ export default function MsmTimeline({ api, menu, live, sites, sets, canEdit, set
           {undo.plan.skipped.map((w) => <div key={w} style={{ marginBottom: 8 }}><Notice tone="bad">{w}</Notice></div>)}
           <WindowedList items={withBefore(live, undo.plan.changes)} rowHeight={30} height={300} renderRow={(c) => {
             const w = changeWords(c, names);
-            return <div style={{ fontSize: 13, borderBottom: '1px solid var(--bdr)', height: '100%', display: 'flex', alignItems: 'center', gap: 6, overflow: 'hidden', whiteSpace: 'nowrap' }}><strong>{w.subject}</strong><span style={{ color: 'var(--t3)', overflow: 'hidden', textOverflow: 'ellipsis' }}>{w.words}</span></div>;
+            return <div style={{ fontSize:16, borderBottom: '1px solid var(--bdr)', height: '100%', display: 'flex', alignItems: 'center', gap: 6, overflow: 'hidden', whiteSpace: 'nowrap' }}><strong>{w.subject}</strong><span style={{ color: 'var(--t3)', overflow: 'hidden', textOverflow: 'ellipsis' }}>{w.words}</span></div>;
           }} />
         </Modal>
       )}
@@ -241,15 +241,15 @@ function VersionRow({ v, first, api, names, siteNames, tzOf, now, live, canEdit,
     <div style={{ borderTop: first ? 'none' : '1px solid var(--bdr)' }}>
       <div onClick={toggle} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter') toggle(); }} style={{ ...ui.row, padding: '12px 16px', cursor: 'pointer' }}>
         {/* One line, never wrapped in a narrow column (recheck: "Version 12" broke over two lines). */}
-        <span data-testid="msm-version-label" style={{ minWidth: VERSION_W, flexShrink: 0, whiteSpace: 'nowrap', fontSize: 12, fontWeight: 800, color: 'var(--t3)' }}>{v.version_no ? `Version ${v.version_no}` : ''}</span>
+        <span data-testid="msm-version-label" style={{ minWidth: VERSION_W, flexShrink: 0, whiteSpace: 'nowrap', fontSize:15, fontWeight: 800, color: 'var(--t3)' }}>{v.version_no ? `Version ${v.version_no}` : ''}</span>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 13.5, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{v.title || KIND[v.kind] || 'Publish'}</div>
+          <div style={{ fontSize:17, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{v.title || KIND[v.kind] || 'Publish'}</div>
           <div style={ui.sub}>
             {KIND[v.kind] || v.kind}{when ? ` · ${new Date(when).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}{v.created_by_name ? ` · ${v.created_by_name}` : ''}
           </div>
         </div>
         <Pill tone={sum.tone}>{sum.head}</Pill>
-        <span style={{ color: 'var(--t4)', fontSize: 12, width: 14 }}>{open ? '▾' : '▸'}</span>
+        <span style={{ color: 'var(--t4)', fontSize:15, width: 14 }}>{open ? '▾' : '▸'}</span>
       </div>
       {open && (
         <div style={{ padding: `0 16px 16px ${16 + VERSION_W + 8}px`, display: 'grid', gap: 12 }}>
@@ -258,9 +258,9 @@ function VersionRow({ v, first, api, names, siteNames, tzOf, now, live, canEdit,
             <div>
               <span style={ui.label}>Each site</span>
               {v.sites.map((s) => (
-                <div key={s.location_id} style={{ ...ui.row, padding: '5px 0', fontSize: 13 }}>
-                  <button type="button" onClick={() => setSite(s.location_id)} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', fontWeight: 700, color: (site || v.sites[0]?.location_id) === s.location_id ? 'var(--acc)' : 'var(--t1)', fontSize: 13 }}>{siteNames[s.location_id] || 'One site'}</button>
-                  <span style={{ flex: 1, color: s.status === 'failed' ? 'var(--red)' : 'var(--t3)', fontSize: 12.5 }}>{siteRowWords(s, tzOf(s.location_id), now)}</span>
+                <div key={s.location_id} style={{ ...ui.row, padding: '5px 0', fontSize:16 }}>
+                  <button type="button" onClick={() => setSite(s.location_id)} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', fontWeight: 700, color: (site || v.sites[0]?.location_id) === s.location_id ? 'var(--acc)' : 'var(--t1)', fontSize:17 }}>{siteNames[s.location_id] || 'One site'}</button>
+                  <span style={{ flex: 1, color: s.status === 'failed' ? 'var(--red)' : 'var(--t3)', fontSize:16 }}>{siteRowWords(s, tzOf(s.location_id), now)}</span>
                   {canEdit && s.status === 'failed' && <Btn small kind="soft" disabled={busy === `${v.id}|${s.location_id}`} onClick={() => retry(s.location_id)}>Retry {siteNames[s.location_id] || ''}</Btn>}
                 </div>
               ))}
@@ -273,7 +273,7 @@ function VersionRow({ v, first, api, names, siteNames, tzOf, now, live, canEdit,
               {!detail && <div style={ui.sub}>Reading…</div>}
               {detail && detail !== 'error' && (
                 <WindowedList items={lines} rowHeight={28} height={240} empty={<div style={ui.sub}>Nothing was written at this site.</div>}
-                  renderRow={(l) => <div style={{ fontSize: 12.5, color: 'var(--t2)', borderBottom: '1px solid var(--bdr)', height: '100%', display: 'flex', alignItems: 'center' }}>{l}</div>} />
+                  renderRow={(l) => <div style={{ fontSize:16, color: 'var(--t2)', borderBottom: '1px solid var(--bdr)', height: '100%', display: 'flex', alignItems: 'center' }}>{l}</div>} />
               )}
             </div>
           )}
@@ -281,7 +281,7 @@ function VersionRow({ v, first, api, names, siteNames, tzOf, now, live, canEdit,
             <div>
               <span style={ui.label}>In the Multi site menu</span>
               <WindowedList items={central} rowHeight={28} height={200} renderRow={(w) => (
-                <div style={{ fontSize: 12.5, borderBottom: '1px solid var(--bdr)', height: '100%', display: 'flex', alignItems: 'center', gap: 6, overflow: 'hidden', whiteSpace: 'nowrap' }}><strong>{w.subject}</strong><span style={{ color: 'var(--t3)', overflow: 'hidden', textOverflow: 'ellipsis' }}>{w.words}</span></div>
+                <div style={{ fontSize:16, borderBottom: '1px solid var(--bdr)', height: '100%', display: 'flex', alignItems: 'center', gap: 6, overflow: 'hidden', whiteSpace: 'nowrap' }}><strong>{w.subject}</strong><span style={{ color: 'var(--t3)', overflow: 'hidden', textOverflow: 'ellipsis' }}>{w.words}</span></div>
               )} />
             </div>
           )}

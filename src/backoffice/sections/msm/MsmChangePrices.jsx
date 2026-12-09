@@ -196,7 +196,7 @@ export default function MsmChangePrices({ api, menu, live, eff, ix, sites, stage
       sub="Pick what, by how much and where. You see every price before and after. Nothing reaches the POS until you publish."
       footer={(
         <>
-          <div style={{ flex: 1, fontSize: 13.5, fontWeight: 700 }} data-testid="msm-price-summary">
+          <div style={{ flex: 1, fontSize:17, fontWeight: 700 }} data-testid="msm-price-summary">
             {summary ? priceChangeWords(summary) : 'Fill in the change to see every price before and after.'}
           </div>
           <Btn onClick={onClose}>Cancel</Btn>
@@ -226,28 +226,28 @@ export default function MsmChangePrices({ api, menu, live, eff, ix, sites, stage
           {scopeMode === 'categories' && (
             <div style={{ maxHeight: 180, overflowY: 'auto' }}>
               {tree.map((t) => (
-                <label key={t.id} style={{ ...ui.row, padding: `3px 0 3px ${t.depth * 14}px`, fontSize: 13, cursor: 'pointer' }}>
+                <label key={t.id} style={{ ...ui.row, padding: `3px 0 3px ${t.depth * 14}px`, fontSize:16, cursor: 'pointer' }}>
                   <input type="checkbox" checked={categoryIds.includes(t.id)} onChange={() => setCategoryIds((l) => (l.includes(t.id) ? l.filter((x) => x !== t.id) : [...l, t.id]))} />
                   {t.label}
                 </label>
               ))}
-              <div style={{ ...ui.sub, fontSize: 11.5, marginTop: 4 }}>A category includes the categories under it.</div>
+              <div style={{ ...ui.sub, fontSize:15, marginTop: 4 }}>A category includes the categories under it.</div>
             </div>
           )}
           {scopeMode === 'all' && <div style={ui.sub}>Every product in the Multi site menu. Sub items only used as options are left out: their own price is never charged.</div>}
           {scopeMode === 'groups' && (
             <div style={{ maxHeight: 180, overflowY: 'auto' }}>
               {liveGroups.map((g) => (
-                <label key={g.id} style={{ ...ui.row, padding: '3px 0', fontSize: 13, cursor: 'pointer' }}>
+                <label key={g.id} style={{ ...ui.row, padding: '3px 0', fontSize:16, cursor: 'pointer' }}>
                   <input type="checkbox" checked={groupIds.includes(g.id)} onChange={() => setGroupIds((l) => (l.includes(g.id) ? l.filter((x) => x !== g.id) : [...l, g.id]))} />
                   {g.name}
                 </label>
               ))}
-              <div style={{ ...ui.sub, fontSize: 11.5, marginTop: 4 }}>Every option in the groups ticked.</div>
+              <div style={{ ...ui.sub, fontSize:15, marginTop: 4 }}>Every option in the groups ticked.</div>
             </div>
           )}
           {scopeMode !== 'groups' && (
-            <label style={{ ...ui.row, fontSize: 12.5, marginTop: 10, cursor: 'pointer' }}>
+            <label style={{ ...ui.row, fontSize:16, marginTop: 10, cursor: 'pointer' }}>
               <input type="checkbox" checked={includeSizes} onChange={(e) => setIncludeSizes(e.target.checked)} /> Variants follow their product
             </label>
           )}
@@ -272,17 +272,17 @@ export default function MsmChangePrices({ api, menu, live, eff, ix, sites, stage
                 {orderTypes.hidden.length > 0 && <optgroup label="Other order types (no prices set)">{orderTypes.hidden.map((k) => <option key={k} value={k}>{CHANNEL_LABELS[k]} price</option>)}</optgroup>}
               </select>
               {!channel && (
-                <label style={{ ...ui.row, alignItems: 'flex-start', fontSize: 12.5, marginTop: 8, cursor: 'pointer' }}>
+                <label style={{ ...ui.row, alignItems: 'flex-start', fontSize:16, marginTop: 8, cursor: 'pointer' }}>
                   <input type="checkbox" checked={alsoChannels} onChange={(e) => setAlsoChannels(e.target.checked)} style={{ marginTop: 2 }} />
-                  <span>Also change order type prices that are set<span style={{ ...ui.sub, display: 'block', fontSize: 11.5 }}>So an Eat in, Takeaway, Collection or Drive thru price of its own moves by the same amount. Delivery prices are set by each platform's menu.</span></span>
+                  <span>Also change order type prices that are set<span style={{ ...ui.sub, display: 'block', fontSize:15 }}>So an Eat in, Takeaway, Collection or Drive thru price of its own moves by the same amount. Delivery prices are set by each platform's menu.</span></span>
                 </label>
               )}
             </Field>
           )}
           {optionScope && mode === 'amount' && (
-            <label style={{ ...ui.row, alignItems: 'flex-start', fontSize: 12.5, cursor: 'pointer' }}>
+            <label style={{ ...ui.row, alignItems: 'flex-start', fontSize:16, cursor: 'pointer' }}>
               <input type="checkbox" checked={keepFree} onChange={(e) => setKeepFree(e.target.checked)} style={{ marginTop: 2 }} />
-              <span>Leave free options at 0.00<span style={{ ...ui.sub, display: 'block', fontSize: 11.5 }}>{freeToday ? `${freeToday} of these options ${freeToday === 1 ? 'is' : 'are'} free today (0.00).` : 'Options at 0.00 stay free.'}</span></span>
+              <span>Leave free options at 0.00<span style={{ ...ui.sub, display: 'block', fontSize:15 }}>{freeToday ? `${freeToday} of these options ${freeToday === 1 ? 'is' : 'are'} free today (0.00).` : 'Options at 0.00 stay free.'}</span></span>
             </label>
           )}
         </div>
@@ -300,10 +300,10 @@ export default function MsmChangePrices({ api, menu, live, eff, ix, sites, stage
                 return <button key={d} type="button" onClick={() => setEndings((l) => (on ? l.filter((x) => x !== d) : [...l, d].sort()))}
                   style={{ width: 30, height: 30, borderRadius: 8, border: `1px solid ${on ? 'var(--acc)' : 'var(--bdr2)'}`, background: on ? 'var(--acc-d)' : 'transparent', color: on ? 'var(--acc)' : 'var(--t3)', fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>{d}</button>;
               })}
-              <div style={{ ...ui.sub, fontSize: 11.5, width: '100%', marginTop: 4 }}>The last digit of the pence, so 5 and 9 give prices like 2.85 or 2.89.</div>
+              <div style={{ ...ui.sub, fontSize:15, width: '100%', marginTop: 4 }}>The last digit of the pence, so 5 and 9 give prices like 2.85 or 2.89.</div>
             </div>
           )}
-          <div style={{ ...ui.sub, fontSize: 11.5, marginTop: 6 }}>Rounding never goes against the change: a rise never ends lower, a cut never ends higher. An exact price is never rounded.</div>
+          <div style={{ ...ui.sub, fontSize:15, marginTop: 6 }}>Rounding never goes against the change: a rise never ends lower, a cut never ends higher. An exact price is never rounded.</div>
         </div>
 
         {/* 4. Sites */}
@@ -328,7 +328,7 @@ export default function MsmChangePrices({ api, menu, live, eff, ix, sites, stage
                   </div>
                 )}
                 {hints.map((h) => (
-                  <div key={`${h.a}|${h.b}`} style={{ ...ui.sub, fontSize: 11.5, marginTop: 6 }}>
+                  <div key={`${h.a}|${h.b}`} style={{ ...ui.sub, fontSize:15, marginTop: 6 }}>
                     {siteName.get(h.a) || 'A site'} and {siteName.get(h.b) || 'another'} share {h.shared} prices of their own.{' '}
                     <Btn small kind="link" onClick={() => setChosen([h.a, h.b])}>Pick both</Btn>
                   </div>
@@ -341,8 +341,8 @@ export default function MsmChangePrices({ api, menu, live, eff, ix, sites, stage
       {/* 5. Preview */}
       <div style={{ ...ui.row, marginBottom: 8, flexWrap: 'wrap' }}>
         <div style={{ ...ui.h2, flex: 1 }}>5. Preview</div>
-        <label style={{ ...ui.row, fontSize: 12.5, cursor: 'pointer' }}><input type="checkbox" checked={showGp} onChange={(e) => setShowGp(e.target.checked)} /> GP before and after</label>
-        <label style={{ ...ui.row, fontSize: 12.5, cursor: 'pointer' }}><input type="checkbox" checked={showUnchanged} onChange={(e) => setShowUnchanged(e.target.checked)} /> Show prices that stay the same</label>
+        <label style={{ ...ui.row, fontSize:16, cursor: 'pointer' }}><input type="checkbox" checked={showGp} onChange={(e) => setShowGp(e.target.checked)} /> GP before and after</label>
+        <label style={{ ...ui.row, fontSize:16, cursor: 'pointer' }}><input type="checkbox" checked={showUnchanged} onChange={(e) => setShowUnchanged(e.target.checked)} /> Show prices that stay the same</label>
       </div>
       {!result && <Notice tone="info">{scopeEmpty ? (optionScope ? 'Tick at least one option group above.' : scopeMode === 'products' ? 'Add at least one product above.' : 'Tick at least one category above.') : siteMode === 'chosen' && !chosen.length ? 'Tick at least one site in 4. Sites.' : 'Type the change above to see every price before and after.'}</Notice>}
       {result && !groups.length && <Notice>No price changes. {mode === 'set' ? 'Every price is already that.' : 'Try a bigger change or a different rounding.'}</Notice>}
@@ -361,7 +361,7 @@ export default function MsmChangePrices({ api, menu, live, eff, ix, sites, stage
       )}
       {result && groups.length > 0 && (
         <div style={{ border: '1px solid var(--bdr)', borderRadius: 12, overflow: 'hidden' }}>
-          <div style={{ display: 'flex', background: 'var(--bg2)', color: 'var(--t3)', fontSize: 11.5, fontWeight: 700, height: ROW_H, alignItems: 'center' }}>
+          <div style={{ display: 'flex', background: 'var(--bg2)', color: 'var(--t3)', fontSize:15, fontWeight: 700, height: ROW_H, alignItems: 'center' }}>
             <div style={{ ...cellL, flex: 1 }}>Product and site</div>
             <div style={cellR}>Before</div><div style={cellR}>After</div><div style={cellR}>Change</div>
             {showGp && <div style={{ ...cellR, width: 130 }}>GP before → after</div>}
@@ -373,7 +373,7 @@ export default function MsmChangePrices({ api, menu, live, eff, ix, sites, stage
               const og = o ? (eff?.groups || []).find((g) => g.id === o.group_id) : null;
               const pOff = offProducts.has(item.g.pid);
               return (
-                <div style={{ display: 'flex', alignItems: 'center', height: '100%', borderTop: '1px solid var(--bdr)', background: 'var(--bg1)', fontSize: 13, fontWeight: 750 }}>
+                <div style={{ display: 'flex', alignItems: 'center', height: '100%', borderTop: '1px solid var(--bdr)', background: 'var(--bg1)', fontSize:17, fontWeight: 750 }}>
                   <label style={{ ...ui.row, ...cellL, cursor: 'pointer', flex: 1, minWidth: 0 }}>
                     <input type="checkbox" checked={!pOff} onChange={() => setOffProducts((st) => { const n = new Set(st); if (n.has(item.g.pid)) n.delete(item.g.pid); else n.add(item.g.pid); return n; })} />
                     <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p ? (p.menu_name || p.name) : o ? `${o.name} (${og?.name || 'option'})` : 'An item'}</span>
@@ -388,7 +388,7 @@ export default function MsmChangePrices({ api, menu, live, eff, ix, sites, stage
             const canUntick = !!r.locationId && !!r.staged;
             const off = pOff || (r.locationId && offSites.has(k));
             return (
-              <div style={{ display: 'flex', alignItems: 'center', height: '100%', borderTop: '1px solid var(--bdr)', fontSize: 13, opacity: off ? 0.4 : 1 }}>
+              <div style={{ display: 'flex', alignItems: 'center', height: '100%', borderTop: '1px solid var(--bdr)', fontSize:16, opacity: off ? 0.4 : 1 }}>
                 <label style={{ ...ui.row, ...cellL, paddingLeft: 34, cursor: canUntick ? 'pointer' : 'default', flex: 1, minWidth: 0, overflow: 'hidden' }}>
                   {canUntick && <input type="checkbox" checked={!off} disabled={pOff} onChange={() => setOffSites((st) => { const n = new Set(st); if (n.has(k)) n.delete(k); else n.add(k); return n; })} />}
                   <span style={{ whiteSpace: 'nowrap' }}>{r.locationId ? siteName.get(r.locationId) || 'Site' : `Group ${priceLabel(r.channel ?? null).toLowerCase()}`}{r.locationId && r.channel ? ` (${CHANNEL_LABELS[r.channel]})` : ''}</span>
@@ -404,7 +404,7 @@ export default function MsmChangePrices({ api, menu, live, eff, ix, sites, stage
                 <div style={{ ...cellR, color: 'var(--t3)' }}>{r.noPrice ? 'No price' : money(r.before)}</div>
                 <div style={{ ...cellR, fontWeight: 750 }}>{r.noPrice && r.skipped ? 'No price' : money(r.after)}</div>
                 <div style={{ ...cellR, color: r.after > r.before ? 'var(--grn, var(--acc))' : r.after < r.before ? 'var(--red)' : 'var(--t4)' }}>{diffWords(r)}</div>
-                {showGp && <div style={{ ...cellR, width: 130, fontSize: 12 }}>{gpWords(r)}</div>}
+                {showGp && <div style={{ ...cellR, width: 130, fontSize:15 }}>{gpWords(r)}</div>}
               </div>
             );
           }} />

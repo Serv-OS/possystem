@@ -136,7 +136,7 @@ export default function MsmImport({ api, client, orgId, orgName, readSites, onCa
     <div style={{ maxWidth: 1080 }}>
       <div style={{ ...ui.row, marginBottom: 14 }}>
         <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '1.2px', color: 'var(--t4)', textTransform: 'uppercase' }}>Set up the multi site menu</div>
+          <div style={{ fontSize:15, fontWeight: 700, color: 'var(--t4)' }}>Set up the multi site menu</div>
           <h1 style={{ fontSize: 24, fontWeight: 700, letterSpacing: '-.5px', margin: '4px 0 2px' }}>{step === 'sites' ? '1. Your sites' : step === 'review' ? '2. Check the matches' : '3. Make the Multi site menu'}</h1>
           <div style={ui.sub}>Nothing changes at any site while you do this, or when the Multi site menu is made.</div>
         </div>
@@ -161,7 +161,7 @@ export default function MsmImport({ api, client, orgId, orgName, readSites, onCa
               const menus = raw ? venueMenuChoices(raw) : [];
               return (
                 <div key={s.id} style={{ ...ui.row, padding: '8px 0', borderTop: '1px solid var(--bdr)', flexWrap: 'wrap' }}>
-                  <label style={{ ...ui.row, flex: 1, minWidth: 180, fontSize: 13.5, fontWeight: 650, cursor: 'pointer' }}>
+                  <label style={{ ...ui.row, flex: 1, minWidth: 180, fontSize:17, fontWeight: 650, cursor: 'pointer' }}>
                     <input type="checkbox" checked={ticked.includes(s.id)} onChange={() => setTicked((l) => (l.includes(s.id) ? l.filter((x) => x !== s.id) : [...l, s.id]))} />
                     {s.name}
                   </label>
@@ -198,7 +198,7 @@ export default function MsmImport({ api, client, orgId, orgName, readSites, onCa
           ) : built.check.ok ? (
             <>
               <div style={{ fontSize: 18, fontWeight: 800, marginBottom: 6 }}>Safe to make: nothing changes at any site today.</div>
-              <div style={{ fontSize: 14, marginBottom: 16 }} data-testid="msm-import-summary">{importSummaryWords(built.central, built.check)}</div>
+              <div style={{ fontSize:17, marginBottom: 16 }} data-testid="msm-import-summary">{importSummaryWords(built.central, built.check)}</div>
               <div style={{ ...ui.sub, marginBottom: 16 }}>
                 Where a site's price differs from the group's, it is kept as that site's own price. Where a site has its own name, photo, category or VAT for a product, it keeps it, and publishing never changes it there until you say so.
               </div>
@@ -210,7 +210,7 @@ export default function MsmImport({ api, client, orgId, orgName, readSites, onCa
           ) : (
             <>
               <Notice tone="bad">{importSummaryWords(built.central, built.check)}</Notice>
-              <div style={{ margin: '12px 0', fontSize: 13 }}>
+              <div style={{ margin: '12px 0', fontSize:16 }}>
                 {built.check.problems.slice(0, 40).map((p, i) => <div key={i} style={{ padding: '3px 0' }}>{siteName.get(p.location_id) || 'A site'}: {p.words}</div>)}
               </div>
               <div style={ui.sub}>Leave those products out in the review, or settle them in each site's Menu Manager first, then check again.</div>
@@ -291,7 +291,7 @@ function Review({ proposal, choices, setChoices, bucket, setBucket, siteName, si
     <div>
       {confirmDialog}
       <div style={{ ...ui.card, marginBottom: 12 }}>
-        <div style={{ fontSize: 14, fontWeight: 700 }}>{reviewWords(r)}</div>
+        <div style={{ fontSize:17, fontWeight: 700 }}>{reviewWords(r)}</div>
         {offLine && <div style={{ ...ui.sub, marginTop: 4 }}>{offLine}</div>}
         {comboLine && <div data-testid="msm-import-combos-kept" style={{ ...ui.sub, marginTop: 4 }}>{comboLine}</div>}
         <div style={{ ...ui.sub, marginTop: 4 }}>{W.intro}</div>
@@ -392,11 +392,11 @@ function Pick({ words }) {
 }
 
 function Line({ title, sub, lead, picks, sizes, rows, notes, footer, off, children }) {
-  const small = { ...ui.sub, fontSize: 12 };
+  const small = { ...ui.sub, fontSize:15 };
   return (
     <div style={{ ...ui.row, alignItems: 'flex-start', padding: '9px 14px', borderBottom: '1px solid var(--bdr)', opacity: off ? 0.55 : 1 }}>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 13.5, fontWeight: 650 }}>{title}</div>
+        <div style={{ fontSize:17, fontWeight: 650 }}>{title}</div>
         {sub && <div style={small}>{sub}</div>}
         {lead && <div style={{ ...small, marginTop: 2 }}>{lead}</div>}
         {picks && picks.length > 0 && <div style={{ ...small, marginTop: 4, display: 'grid', gap: 2 }}>{picks.map((w, i) => <Pick key={i} words={w} />)}</div>}
