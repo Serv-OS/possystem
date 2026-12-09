@@ -32,7 +32,7 @@ export function RulesLine({ meta, extra = [] }) {
   const lines = [...metaLines(meta), ...(extra || []).filter(Boolean)];
   if (!lines.length) return null;
   return (
-    <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 6, lineHeight: 1.6 }} data-testid="stock-rules-line">
+    <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 6, lineHeight: 1.6 }} data-testid="stock-rules-line">
       {lines.map((l, i) => <span key={i}>{i > 0 && <span style={{ color: 'var(--t4)', margin: '0 6px' }}>{'·'}</span>}{l}</span>)}
     </div>
   );
@@ -79,10 +79,10 @@ export function RagPill({ rag, children, title }) {
 export function CompareDelta({ now, then, kind = 'money', vs = null, noun = 'figures', loaded = true }) {
   if (kind === 'pct') {
     const a = Number(now), b = Number(then);
-    if (!Number.isFinite(a) || !Number.isFinite(b)) return <span style={{ fontSize: 10, color: 'var(--t4)' }}>{loaded ? '' : 'Not loaded'}</span>;
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return <span style={{ fontSize:15, color: 'var(--t4)' }}>{loaded ? '' : 'Not loaded'}</span>;
     const d = a - b;
     const color = d > 0 ? 'var(--grn, #16a34a)' : d < 0 ? 'var(--red)' : 'var(--t4)';
-    return <span title={vs?.label || undefined} style={{ fontSize: 10, fontWeight: 600, color, fontFamily: 'var(--font-mono)' }}>{`${d > 0 ? '+' : ''}${d.toFixed(1)} pts`}</span>;
+    return <span title={vs?.label || undefined} style={{ fontSize:15, fontWeight: 600, color, fontFamily: 'var(--font-mono)' }}>{`${d > 0 ? '+' : ''}${d.toFixed(1)} pts`}</span>;
   }
   const cmp = loaded ? vs : { ...(vs || {}), loaded: false };
   return <CompareChip values={[now, then]} vs={cmp} noun={noun} short />;
@@ -93,7 +93,7 @@ export function LaterTile({ words, title = null }) {
   return (
     <div style={{ ...ui.card, padding: 26, textAlign: 'center' }} data-testid="stock-later-tile">
       {title && <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--t1)', marginBottom: 6 }}>{title}</div>}
-      <div style={{ fontSize: 13, color: 'var(--t3)' }}>{words}</div>
+      <div style={{ fontSize:16, color: 'var(--t3)' }}>{words}</div>
     </div>
   );
 }
@@ -105,7 +105,7 @@ export function NeedsUpdateLine() {
 
 /** A grey waiting line with words (never a spinner with none). */
 export function StockLoading({ words = 'Loading the report' }) {
-  return <div style={{ padding: '26px 4px', fontSize: 13, color: 'var(--t3)' }}>{words}{'…'}</div>;
+  return <div style={{ padding: '26px 4px', fontSize:16, color: 'var(--t3)' }}>{words}{'…'}</div>;
 }
 
 /** The error words of a failed report call: NEEDS_UPDATE for a missing function, else the database's words. */
@@ -129,14 +129,14 @@ const cellStyle = (c) => (NUMERIC.has(c.kind) ? { textAlign: 'right' } : {});
 export function SiteTotalsTable({ meta, totals, columns, layout = 'side', rag = {}, onSite, then = null, thenLoaded = true, compare = null }) {
   const cols = (columns || []).filter((c) => c && c.key && c.key !== 'site' && c.key !== 'currency' && c.key !== 'location_id');
   const blocks = currencyBlocks(layoutRows(totals, layout));
-  if (!blocks.length) return <div style={{ padding: '18px 4px', fontSize: 13, color: 'var(--t3)' }}>Nothing to show for these sites and days.</div>;
+  if (!blocks.length) return <div style={{ padding: '18px 4px', fontSize:16, color: 'var(--t3)' }}>Nothing to show for these sites and days.</div>;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {blocks.map((b) => {
         const rows = [...b.sites, ...(b.company ? [b.company] : [])];
         return (
           <div key={b.currency || 'unknown'}>
-            {blocks.length > 1 && <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--t3)', marginBottom: 6 }}>{b.currency || 'Currency not set'}</div>}
+            {blocks.length > 1 && <div style={{ fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 6 }}>{b.currency || 'Currency not set'}</div>}
             <TableWrap>
               <thead>
                 <tr>
@@ -155,7 +155,7 @@ export function SiteTotalsTable({ meta, totals, columns, layout = 'side', rag = 
                       <Td sticky strong={company}>
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                           {!company && onSite
-                            ? <button type="button" onClick={() => onSite(row.location_id)} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--acc)', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13 }}>{name}</button>
+                            ? <button type="button" onClick={() => onSite(row.location_id)} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--acc)', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', fontSize:17 }}>{name}</button>
                             : <span>{name}</span>}
                           {site?.cost_rule_own && <Tag label="Own cost rule" tone="warn" />}
                           {site?.kind === 'central_kitchen' && <Tag label="Central kitchen" />}
@@ -173,7 +173,7 @@ export function SiteTotalsTable({ meta, totals, columns, layout = 'side', rag = 
                           <Td key={c.key} right={NUMERIC.has(c.kind)}>
                             <div style={{ display: 'flex', flexDirection: 'column', alignItems: NUMERIC.has(c.kind) ? 'flex-end' : 'flex-start', gap: 2, ...cellStyle(c) }}>
                               {colour ? <RagPill rag={colour}>{words}</RagPill> : <span>{words}</span>}
-                              {countedKey && value != null && <span style={{ fontSize: 10, color: 'var(--t4)' }}>{countedWords(row[countedKey])}</span>}
+                              {countedKey && value != null && <span style={{ fontSize:15, color: 'var(--t4)' }}>{countedWords(row[countedKey])}</span>}
                               {then && NUMERIC.has(c.kind) && <CompareDelta now={value} then={prev?.[c.key]} kind={c.kind} vs={compare} loaded={thenLoaded && !!prev} noun={c.noun || 'figures'} />}
                             </div>
                           </Td>
@@ -232,7 +232,7 @@ export function DrillTable({ columns, rows, next, onMore, onRow, sort, onSort, b
           ))}
         </tbody>
       </TableWrap>
-      {capped && <div style={{ padding: '10px 4px', fontSize: 12, color: 'var(--t3)' }}>{CAP_LINE}</div>}
+      {capped && <div style={{ padding: '10px 4px', fontSize:15, color: 'var(--t3)' }}>{CAP_LINE}</div>}
       {!capped && <ShowMore next={next} busy={busy} onMore={onMore} />}
     </div>
   );

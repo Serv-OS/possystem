@@ -74,7 +74,7 @@ export default function AdyenDisputes() {
         <StatTile label="All disputes" value={String(list.length)} />
       </div>
 
-      {error && <div style={{ padding: 10, background: 'var(--red-d)', color: 'var(--red)', borderRadius: 8, fontSize: 12, border: '1px solid var(--red-b)', marginBottom: 14 }}>{error}</div>}
+      {error && <div style={{ padding: 10, background: 'var(--red-d)', color: 'var(--red)', borderRadius: 8, fontSize:15, border: '1px solid var(--red-b)', marginBottom: 14 }}>{error}</div>}
 
       {list.length === 0 ? (
         <EmptyState icon="shield" message="No chargebacks. If a customer disputes a card payment it will appear here with its deadline." />
@@ -84,20 +84,20 @@ export default function AdyenDisputes() {
           <div key={d.dispute_psp_reference} style={{ background: 'var(--bg1)', border: `1px solid ${OPEN(d.status) ? 'var(--amb,#e8a020)' : 'var(--bdr)'}`, borderRadius: 12, padding: 18, marginBottom: 12 }}>
             <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 6 }}>
               <span style={{ fontSize: 18, fontWeight: 800, color: 'var(--t1)' }}>{money((Number(d.amount_minor) || 0) / 100, d.currency || cur)}</span>
-              <span style={{ fontSize: 12, fontWeight: 700, color: statusColor(d.status), textTransform: 'uppercase', letterSpacing: '.04em' }}>{statusLabel(d.status)}</span>
+              <span style={{ fontSize:15, fontWeight: 700, color: statusColor(d.status) }}>{statusLabel(d.status)}</span>
               {OPEN(d.status) && cd && (
-                <span style={{ fontSize: 12, fontWeight: 700, color: cd.urgent ? 'var(--red)' : 'var(--t2)', display: 'inline-flex', alignItems: 'center', gap: 4 }}><Icon name="clock" size={13} />{cd.text}</span>
+                <span style={{ fontSize:15, fontWeight: 700, color: cd.urgent ? 'var(--red)' : 'var(--t2)', display: 'inline-flex', alignItems: 'center', gap: 4 }}><Icon name="clock" size={13} />{cd.text}</span>
               )}
             </div>
-            <div style={{ fontSize: 13, color: 'var(--t2)' }}>
+            <div style={{ fontSize:16, color: 'var(--t2)' }}>
               {d.reason || d.reason_code || 'Card dispute'}
               {d.reason && d.reason_code ? ` · ${d.reason_code}` : ''}
             </div>
-            <div style={{ fontSize: 11, color: 'var(--t4)', marginTop: 6, fontFamily: 'var(--font-mono)' }}>
+            <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 6, fontFamily: 'var(--font-mono)' }}>
               Payment {d.payment_psp_reference || '—'} · Dispute {d.dispute_psp_reference}
             </div>
             {OPEN(d.status) && (
-              <div style={{ fontSize: 11, color: 'var(--t3)', marginTop: 8 }}>
+              <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 8 }}>
                 Responding from here is coming in a later update. For now, contact ServOS support before the deadline and we will respond with you.
               </div>
             )}
@@ -106,8 +106,8 @@ export default function AdyenDisputes() {
       })}
 
       {list.length > 0 && (
-        <div style={{ fontSize: 11, color: 'var(--t4)', marginTop: 6 }}>
-          <button onClick={load} style={{ background: 'none', border: 'none', color: 'var(--acc)', cursor: 'pointer', fontSize: 11, fontWeight: 700, padding: 0 }}>↻ Refresh</button> · Disputes are captured automatically as they arrive from the card networks.
+        <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 6 }}>
+          <button onClick={load} style={{ background: 'none', border: 'none', color: 'var(--acc)', cursor: 'pointer', fontSize:15, fontWeight: 700, padding: 0 }}>↻ Refresh</button> · Disputes are captured automatically as they arrive from the card networks.
         </div>
       )}
     </div>

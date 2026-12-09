@@ -118,7 +118,7 @@ function MenuEngineeringOne({ checks, fmt, fmtN, sites }) {
     downloadCsv(`menu-engineering-${new Date().toISOString().slice(0,10)}.csv`, csv);
   };
 
-  if (other.loading) return <div style={{ textAlign:'center', padding:'48px 0', color:'var(--t4)', fontSize:13 }}>Loading this site's menu…</div>;
+  if (other.loading) return <div style={{ textAlign:'center', padding:'48px 0', color:'var(--t4)', fontSize:16 }}>Loading this site's menu…</div>;
   if (items.length === 0) return <EmptyState icon="target" message="No items sold in this period. Widen the date range."/>;
 
   return (
@@ -141,7 +141,7 @@ function MenuEngineeringOne({ checks, fmt, fmtN, sites }) {
         <QuadrantCard id="dog"    rows={byQuadrant.dog}    fmt={fmt}/>
       </div>
 
-      <div style={{ marginTop:14, padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:11, color:'var(--t4)', lineHeight:1.7 }}>
+      <div style={{ marginTop:14, padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:15, color:'var(--t4)', lineHeight:1.7 }}>
         ⓘ Margin here is the average price per unit (POS prices, before discounts), not GP: no plate cost goes into it. For GP from the plate cost of what was sold, after refunds, use Reports, Stock and GP, Product GP (a company with two or more sites) or Inventory, Reports, Recipe GP. Median splits are computed on the items in this period, so narrow date ranges move the thresholds; use a month or more for decisions.
       </div>
     </div>
@@ -153,17 +153,17 @@ function QuadrantCard({ id, rows, fmt }) {
   return (
     <div style={{ background:'var(--bg1)', border:`1px solid var(--bdr)`, borderRadius:12, overflow:'hidden' }}>
       <div style={{ padding:'10px 14px', background:q.bg, borderBottom:`1px solid ${q.color}55`, display:'flex', alignItems:'baseline', gap:10 }}>
-        <span style={{ fontSize:13, fontWeight:800, color:q.color, letterSpacing:'.02em' }}>{q.label}</span>
-        <span style={{ fontSize:11, color:'var(--t4)' }}>{q.blurb}</span>
-        <span style={{ marginLeft:'auto', fontSize:10, fontWeight:700, color:'var(--t3)', fontFamily:'var(--font-mono)' }}>{rows.length} items</span>
+        <span style={{ fontSize:17, fontWeight:800, color:q.color }}>{q.label}</span>
+        <span style={{ fontSize:15, color:'var(--t4)' }}>{q.blurb}</span>
+        <span style={{ marginLeft:'auto', fontSize:15, fontWeight:700, color:'var(--t3)', fontFamily:'var(--font-mono)' }}>{rows.length} items</span>
       </div>
-      <div style={{ padding:'6px 14px 4px', fontSize:11, color:'var(--t3)', fontStyle:'italic', borderBottom:'1px solid var(--bdr)' }}>
+      <div style={{ padding:'6px 14px 4px', fontSize:15, color:'var(--t3)', fontStyle:'italic', borderBottom:'1px solid var(--bdr)' }}>
         Action — {q.action}
       </div>
       {rows.length === 0 ? (
-        <div style={{ padding:'16px 14px', fontSize:12, color:'var(--t4)', textAlign:'center' }}>No items in this quadrant.</div>
+        <div style={{ padding:'16px 14px', fontSize:15, color:'var(--t4)', textAlign:'center' }}>No items in this quadrant.</div>
       ) : rows.slice(0, 12).map(r => (
-        <div key={r.name} style={{ display:'grid', gridTemplateColumns:'2fr 50px 80px 80px', padding:'8px 14px', borderBottom:'1px solid var(--bdr)', fontSize:12, alignItems:'center', gap:8 }}>
+        <div key={r.name} style={{ display:'grid', gridTemplateColumns:'2fr 50px 80px 80px', padding:'8px 14px', borderBottom:'1px solid var(--bdr)', fontSize:15, alignItems:'center', gap:8 }}>
           <span style={{ color:'var(--t1)', fontWeight:500, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{r.name}</span>
           <span style={{ textAlign:'right', color:'var(--t3)', fontFamily:'var(--font-mono)' }}>{r.qty}×</span>
           <span style={{ textAlign:'right', color:'var(--t2)', fontFamily:'var(--font-mono)' }}>{fmt(r.avgPrice)}</span>
@@ -171,7 +171,7 @@ function QuadrantCard({ id, rows, fmt }) {
         </div>
       ))}
       {rows.length > 12 && (
-        <div style={{ padding:'8px 14px', fontSize:11, color:'var(--t4)', textAlign:'center' }}>
+        <div style={{ padding:'8px 14px', fontSize:15, color:'var(--t4)', textAlign:'center' }}>
           + {rows.length - 12} more — in the CSV export.
         </div>
       )}
@@ -201,7 +201,7 @@ function MatrixChart({ items, popMed, contribMed, fmt }) {
 
   return (
     <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, padding:'16px', overflowX:'auto' }}>
-      <div style={{ fontSize:11, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', marginBottom:10 }}>
+      <div style={{ fontSize:15, fontWeight:700, color:'var(--t4)', marginBottom:10 }}>
         Popularity × contribution — {items.length} items
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} style={{ width:'100%', minWidth:600, height:'auto', display:'block' }}>
@@ -245,7 +245,7 @@ function MatrixChart({ items, popMed, contribMed, fmt }) {
           );
         })}
       </svg>
-      <div style={{ marginTop:8, fontSize:10, color:'var(--t4)', fontFamily:'var(--font-mono)' }}>
+      <div style={{ marginTop:8, fontSize:15, color:'var(--t4)', fontFamily:'var(--font-mono)' }}>
         Median popularity: {popMed.toFixed(1)} units · Median avg price: {fmt(contribMed)} · Dot size ∝ √revenue · Hover a dot for details.
       </div>
     </div>
@@ -298,7 +298,7 @@ function MenuEngineeringSites(props) {
     ]);
   };
 
-  if (loading) return <div style={{ textAlign:'center', padding:'48px 0', color:'var(--t4)', fontSize:13 }}>Loading each site's menu…</div>;
+  if (loading) return <div style={{ textAlign:'center', padding:'48px 0', color:'var(--t4)', fontSize:16 }}>Loading each site's menu…</div>;
   if (parts.every(p => bySite.get(p.id).items.length === 0)) return <EmptyState icon="target" message="No items sold at these sites in this period. Widen the date range."/>;
 
   return (
@@ -339,7 +339,7 @@ function MenuEngineeringSites(props) {
           </>
         );
       }}</Blocks>
-      <div style={{ padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:11, color:'var(--t4)', lineHeight:1.7 }}>
+      <div style={{ padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:15, color:'var(--t4)', lineHeight:1.7 }}>
         ⓘ The group row of "All sites" classifies each product on the group's medians; the site rows classify each site's products on its own medians, as its single site report does, so the counts need not add up. Margin here is the average price per unit, not GP (Stock and GP, Product GP has GP from plate cost). The CSV has every item per site, then the group.
       </div>
     </div>

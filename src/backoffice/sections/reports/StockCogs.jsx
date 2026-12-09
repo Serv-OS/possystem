@@ -74,7 +74,7 @@ export default function StockCogs({ orgId, sites, siteById, range, compare, layo
     <StockReportFrame title={TITLE} sub={SUB} meta={meta} extraLines={notes} onExport={ex.run} exportLabel={ex.atOnce ? 'Export CSV' : 'Export all rows as a file'} onShare={onShare ? share : undefined}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
         <Segmented small value={between} options={MODES} onChange={(v) => { setModePick({ key: rangeKey, value: v }); setSort(null); }} />
-        <span style={{ fontSize: 12, color: 'var(--t4)' }}>Actual cost needs an opening and a closing count; between two counts uses each site's own.</span>
+        <span style={{ fontSize:15, color: 'var(--t4)' }}>Actual cost needs an opening and a closing count; between two counts uses each site's own.</span>
       </div>
       <TabBar tabs={TABS} value={tab} onChange={(t) => { setTab(t); setSort(null); }} />
 
@@ -85,7 +85,7 @@ export default function StockCogs({ orgId, sites, siteById, range, compare, layo
         <>
           {tab === 'comps' ? (
             <>
-              <div style={{ fontSize: 12.5, color: 'var(--t3)', margin: '0 2px 8px' }}>
+              <div style={{ fontSize:16, color: 'var(--t3)', margin: '0 2px 8px' }}>
                 Free loyalty drinks, staff drinks and comps still take stock off but bring in little or no sales. Their cost is shown here on its own line: GP before it, and GP after it.
               </div>
               <SiteTotalsTable meta={meta} totals={shownTotals} columns={COMPS_COLS} layout={layout} then={then?.totals || null} thenLoaded={thenLoaded} compare={compare} />
@@ -96,7 +96,7 @@ export default function StockCogs({ orgId, sites, siteById, range, compare, layo
 
           {tab === 'type' && (
             <div style={{ marginTop: 14 }}>
-              <div style={{ fontSize: 13, fontWeight: 700, margin: '0 2px 8px' }}>Food, drink, other <span style={{ fontWeight: 400, color: 'var(--t4)', fontSize: 12 }}>from each product's sales category; actual cost by type comes with counts by type</span></div>
+              <div style={{ fontSize:17, fontWeight: 700, margin: '0 2px 8px' }}>Food, drink, other <span style={{ fontWeight: 400, color: 'var(--t4)', fontSize:15 }}>from each product's sales category; actual cost by type comes with counts by type</span></div>
               <DrillTable columns={TYPE_COLS} rows={sortLoaded(shownRows, sort, SORT_KEYS)} next={next} onMore={more} busy={moreBusy} capped={capped} sort={sort} onSort={(k) => setSort((s) => toggleSort(s, k))} />
             </div>
           )}
@@ -108,8 +108,8 @@ export default function StockCogs({ orgId, sites, siteById, range, compare, layo
                 return (
                   <div key={g.key} style={{ background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 14, padding: 16 }}>
                     <div style={{ display: 'flex', gap: 10, alignItems: 'baseline', marginBottom: 10 }}>
-                      <b style={{ fontSize: 13 }}>{nameOf(g.key)}</b>
-                      <span style={{ fontSize: 12, color: 'var(--t4)' }}>GP % actual by week from the ledger{target != null ? `, target ${fmtPct(target)}` : ''}</span>
+                      <b style={{ fontSize:16 }}>{nameOf(g.key)}</b>
+                      <span style={{ fontSize:15, color: 'var(--t4)' }}>GP % actual by week from the ledger{target != null ? `, target ${fmtPct(target)}` : ''}</span>
                     </div>
                     {g.rows.map((r) => {
                       const v = r.gp_pct_actual ?? r.gp_pct_theo;

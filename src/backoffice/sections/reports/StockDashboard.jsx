@@ -36,17 +36,17 @@ const cardsGrid = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minm
 // The cards wear _charts StatTile's look (label, mono figure, line under), drawn here because a card
 // also carries a red, amber or green pill and opens the report behind its figure.
 const kpi = { background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 12, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0, textAlign: 'left', fontFamily: 'inherit', color: 'var(--t1)' };
-const kpiLabel = { fontSize: 10, fontWeight: 700, color: 'var(--t4)', textTransform: 'uppercase', letterSpacing: '.08em' };
+const kpiLabel = { fontSize:15, fontWeight: 700, color: 'var(--t4)' };
 const kpiValue = { fontSize: 22, fontWeight: 800, fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums', letterSpacing: '-.02em', lineHeight: 1.1 };
-const kpiLine = { fontSize: 12, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' };
+const kpiLine = { fontSize:15, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' };
 const card = { background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 14, minWidth: 0 };
 const cardHead = { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '12px 16px', borderBottom: '1px solid var(--bdr)' };
 const cardTitle = { margin: 0, fontSize: 15, fontWeight: 700, color: 'var(--t1)' };
-const note = { fontSize: 12.5, color: 'var(--t3)' };
+const note = { fontSize:16, color: 'var(--t3)' };
 const two = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 12, marginBottom: 16 };
 const rgrid = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: 8, padding: 14 };
-const rbtn = { textAlign: 'left', border: '1px solid var(--bdr)', background: 'var(--bg1)', color: 'var(--t1)', borderRadius: 8, padding: '9px 11px', cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, fontWeight: 600 };
-const rsmall = { display: 'block', color: 'var(--t3)', fontSize: 11.5, marginTop: 2, fontWeight: 400, whiteSpace: 'normal' };
+const rbtn = { textAlign: 'left', border: '1px solid var(--bdr)', background: 'var(--bg1)', color: 'var(--t1)', borderRadius: 8, padding: '9px 11px', cursor: 'pointer', fontFamily: 'inherit', fontSize:17, fontWeight: 600 };
+const rsmall = { display: 'block', color: 'var(--t3)', fontSize:15, marginTop: 2, fontWeight: 400, whiteSpace: 'normal' };
 
 /** The company total table colours its cells from the row's rag: { column key: rag metric }. */
 const TOTALS_RAG = Object.freeze({ gp_pct_actual: 'gp_pct', gap_pct: 'gap_pct', waste_pct: 'waste_pct', comps_pct: 'comps_pct', days_on_hand: 'days_on_hand' });
@@ -195,7 +195,7 @@ export default function StockDashboard({
                           {g.sites.map((s) => {
                             const st = fixing[s.location_id];
                             return (
-                              <span key={s.location_id || s.site} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5 }}>
+                              <span key={s.location_id || s.site} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize:16 }}>
                                 <span style={{ color: 'var(--t2)' }}>{s.site}</span>
                                 {st === 'done'
                                   ? <Pill tone="neutral">{`${s.site} catching up`}</Pill>

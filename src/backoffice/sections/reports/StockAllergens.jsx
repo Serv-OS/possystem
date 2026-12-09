@@ -15,7 +15,7 @@ export default function StockAllergens({ onShare }) {
   return (
     <StockReportFrame title={TITLE} sub={SUB} meta={null} onShare={onShare}>
       <LaterTile words={LATER_WORDS.recipes} />
-      <div style={{ fontSize: 12.5, color: 'var(--t3)', marginTop: 10 }}>Allergens per site come from the supplier item each site buys, with the recipes update. Nothing is read here until then.</div>
+      <div style={{ fontSize:16, color: 'var(--t3)', marginTop: 10 }}>Allergens per site come from the supplier item each site buys, with the recipes update. Nothing is read here until then.</div>
     </StockReportFrame>
   );
 }

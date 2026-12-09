@@ -248,8 +248,8 @@ export default function BookingsReport({ fromDay, toDay, locationConfig, range =
   const maxHour = Math.max(1, ...peakHours.map(r => r.n));
   const currencies = Object.keys(report.money);
   const cardSt = { background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, marginBottom:14 };
-  const capSt = { fontSize:11, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em' };
-  const headSt = { display:'grid', padding:'7px 16px', background:'var(--bg3)', borderBottom:'1px solid var(--bdr)', fontSize:10, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.05em', gap:8 };
+  const capSt = { fontSize:15, fontWeight:700, color:'var(--t4)' };
+  const headSt = { display:'grid', padding:'7px 16px', background:'var(--bg3)', borderBottom:'1px solid var(--bdr)', fontSize:15, fontWeight:700, color:'var(--t4)', gap:8 };
   const numSt = { textAlign:'right', fontFamily:'var(--font-mono)', color:'var(--t2)' };
   const moneyLine = (m) => {
     const parts = Object.entries(m || {}).filter(([, v]) => v.total > 0).map(([cur, v]) => moneyMinor(v.total, cur));
@@ -259,7 +259,7 @@ export default function BookingsReport({ fromDay, toDay, locationConfig, range =
   return (
     <div>
       <div style={{ display:'flex', flexWrap:'wrap', justifyContent:'space-between', alignItems:'flex-start', gap:12, marginBottom:12 }}>
-        <div style={{ fontSize:11, color:'var(--t3)', lineHeight:1.6 }}>
+        <div style={{ fontSize:15, color:'var(--t3)', lineHeight:1.6 }}>
           {multi && <><strong style={{ color:'var(--t1)' }}>{readSites.length} sites</strong>, each read over its own days. </>}
           {kpis.unpaidExpired + kpis.awaitingPayment > 0 && <>Rates leave out bookings that never were: {fmtN(kpis.unpaidExpired)} unpaid and expired, {fmtN(kpis.awaitingPayment)} still paying.</>}
         </div>
@@ -285,9 +285,9 @@ export default function BookingsReport({ fromDay, toDay, locationConfig, range =
       <div style={{ ...cardSt, padding:'14px 16px' }}>
         <div style={{ ...capSt, marginBottom:10 }}>Money from bookings</div>
         {!report.moneyKnown ? (
-          <div style={{ fontSize:12, color:'var(--t3)' }}>The booking payments could not be read, so no money is shown. Try again in a moment.</div>
+          <div style={{ fontSize:15, color:'var(--t3)' }}>The booking payments could not be read, so no money is shown. Try again in a moment.</div>
         ) : !currencies.length ? (
-          <div style={{ fontSize:12, color:'var(--t3)' }}>No money was taken with these bookings.{report.cardsSaved ? ` ${fmtN(report.cardsSaved)} card${report.cardsSaved === 1 ? ' was' : 's were'} saved for a hold (nothing taken).` : ''}</div>
+          <div style={{ fontSize:15, color:'var(--t3)' }}>No money was taken with these bookings.{report.cardsSaved ? ` ${fmtN(report.cardsSaved)} card${report.cardsSaved === 1 ? ' was' : 's were'} saved for a hold (nothing taken).` : ''}</div>
         ) : currencies.map((cur) => {
           const m = report.money[cur];
           return (
@@ -311,7 +311,7 @@ export default function BookingsReport({ fromDay, toDay, locationConfig, range =
             <span style={{ textAlign:'right' }}>No-shows</span><span style={{ textAlign:'right' }}>Cancelled</span><span style={{ textAlign:'right' }}>Taken</span>
           </div>
           {report.perSite.map((p) => (
-            <div key={p.site.id} style={{ display:'grid', gridTemplateColumns:'1.4fr 80px 80px 90px 90px 1fr', padding:'9px 16px', borderBottom:'1px solid var(--bdr)', fontSize:12, gap:8, minWidth:620 }}>
+            <div key={p.site.id} style={{ display:'grid', gridTemplateColumns:'1.4fr 80px 80px 90px 90px 1fr', padding:'9px 16px', borderBottom:'1px solid var(--bdr)', fontSize:15, gap:8, minWidth:620 }}>
               <span style={{ fontWeight:700, color:'var(--t1)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{p.site.name}</span>
               <span style={numSt}>{fmtN(p.kpis.bookings)}</span>
               <span style={numSt}>{fmtN(p.kpis.covers)}</span>
@@ -337,7 +337,7 @@ export default function BookingsReport({ fromDay, toDay, locationConfig, range =
           <span style={{ textAlign:'right' }}>Seated</span><span style={{ textAlign:'right' }}>No-shows</span><span style={{ textAlign:'right' }}>Cancelled</span>
         </div>
         {report.byService.map((r, i) => (
-          <div key={r.service} style={{ display:'grid', gridTemplateColumns:'1.4fr 80px 80px 80px 80px 80px', minWidth:520, padding:'9px 16px', borderBottom: i === report.byService.length - 1 ? 'none' : '1px solid var(--bdr)', fontSize:12, gap:8, background: i % 2 === 0 ? 'transparent' : 'var(--bg2)' }}>
+          <div key={r.service} style={{ display:'grid', gridTemplateColumns:'1.4fr 80px 80px 80px 80px 80px', minWidth:520, padding:'9px 16px', borderBottom: i === report.byService.length - 1 ? 'none' : '1px solid var(--bdr)', fontSize:15, gap:8, background: i % 2 === 0 ? 'transparent' : 'var(--bg2)' }}>
             <span style={{ color:'var(--t1)', fontWeight:600 }}>{r.service}</span>
             <span style={numSt}>{fmtN(r.bookings)}</span>
             <span style={{ ...numSt, fontWeight:700, color:'var(--t1)' }}>{fmtN(r.covers)}</span>
@@ -347,7 +347,7 @@ export default function BookingsReport({ fromDay, toDay, locationConfig, range =
           </div>
         ))}
         {!locationConfig?.shifts?.length && !multi && (
-          <div style={{ padding:'8px 16px', fontSize:11, color:'var(--t4)' }}>No service periods are set for this venue, so bookings are grouped as breakfast (before 11:00), lunch (to 16:00) and dinner.</div>
+          <div style={{ padding:'8px 16px', fontSize:15, color:'var(--t4)' }}>No service periods are set for this venue, so bookings are grouped as breakfast (before 11:00), lunch (to 16:00) and dinner.</div>
         )}
       </div>
 
@@ -357,7 +357,7 @@ export default function BookingsReport({ fromDay, toDay, locationConfig, range =
         <div style={{ display:'flex', gap:22, flexWrap:'wrap' }}>
           {report.byStatus.map(s => (
             <div key={s.id}>
-              <div style={{ fontSize:10, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.07em' }}>{s.label}</div>
+              <div style={{ fontSize:15, fontWeight:700, color:'var(--t4)' }}>{s.label}</div>
               <div style={{ fontSize:17, fontWeight:800, color: s.n > 0 ? (STATUS_META[s.id]?.color || 'var(--t2)') : 'var(--t4)', fontFamily:'var(--font-mono)', marginTop:2 }}>{fmtN(s.n)}</div>
             </div>
           ))}
@@ -376,7 +376,7 @@ export default function BookingsReport({ fromDay, toDay, locationConfig, range =
             <span style={{ textAlign:'right' }}>Taken</span>
           </div>
           {report.bySource.map((r, i) => (
-            <div key={r.source} style={{ display:'grid', gridTemplateColumns:'1.3fr 70px 66px 76px 1fr', padding:'9px 16px', borderBottom: i === report.bySource.length - 1 ? 'none' : '1px solid var(--bdr)', fontSize:12, alignItems:'center', gap:8, minWidth:420, background: i % 2 === 0 ? 'transparent' : 'var(--bg2)' }}>
+            <div key={r.source} style={{ display:'grid', gridTemplateColumns:'1.3fr 70px 66px 76px 1fr', padding:'9px 16px', borderBottom: i === report.bySource.length - 1 ? 'none' : '1px solid var(--bdr)', fontSize:15, alignItems:'center', gap:8, minWidth:420, background: i % 2 === 0 ? 'transparent' : 'var(--bg2)' }}>
               <span style={{ color:'var(--t1)', fontWeight:600 }}>{sourceLabel(r.source, r.name)}</span>
               <span style={{ ...numSt, color: r.bookings === maxSourceBookings ? 'var(--acc)' : 'var(--t2)', fontWeight:700 }}>{fmtN(r.bookings)}</span>
               <span style={numSt}>{fmtN(r.covers)}</span>
@@ -389,7 +389,7 @@ export default function BookingsReport({ fromDay, toDay, locationConfig, range =
         <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, padding:'14px 16px' }}>
           <div style={{ ...capSt, marginBottom:12 }}>Peak times</div>
           {peakHours.length === 0 ? (
-            <div style={{ fontSize:11, color:'var(--t4)', fontStyle:'italic' }}>No timed bookings.</div>
+            <div style={{ fontSize:15, color:'var(--t4)', fontStyle:'italic' }}>No timed bookings.</div>
           ) : peakHours.map(r => (
             <BarRow key={r.hour} label={`${String(r.hour).padStart(2, '0')}:00`} value={r.n} max={maxHour}
               format={(v) => `${fmtN(v)} booking${v === 1 ? '' : 's'}`}/>
@@ -413,7 +413,7 @@ export default function BookingsReport({ fromDay, toDay, locationConfig, range =
         {tableRows.map((b, i) => {
           const st = STATUS_META[b.status] || { label: b.status, bg:'var(--bg3)', color:'var(--t3)' };
           return (
-            <div key={`${b.siteId}:${b.id || i}`} style={{ display:'grid', gridTemplateColumns: tableCols(multi), padding:'10px 14px', borderBottom:'1px solid var(--bdr)', fontSize:12, alignItems:'center', gap:8, minWidth: multi ? 880 : 760, background: i % 2 === 0 ? 'transparent' : 'var(--bg2)' }}>
+            <div key={`${b.siteId}:${b.id || i}`} style={{ display:'grid', gridTemplateColumns: tableCols(multi), padding:'10px 14px', borderBottom:'1px solid var(--bdr)', fontSize:15, alignItems:'center', gap:8, minWidth: multi ? 880 : 760, background: i % 2 === 0 ? 'transparent' : 'var(--bg2)' }}>
               {multi && <span style={{ color:'var(--t3)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{b.siteName}</span>}
               <span style={{ color:'var(--t2)', fontFamily:'var(--font-mono)' }}>{fmtDateShort(b.date)}</span>
               <span style={{ color:'var(--t2)', fontFamily:'var(--font-mono)' }}>{b.startTime}</span>
@@ -421,7 +421,7 @@ export default function BookingsReport({ fromDay, toDay, locationConfig, range =
               <span style={{ textAlign:'right', color:'var(--t2)', fontFamily:'var(--font-mono)' }}>{b.covers}</span>
               <span style={{ color:'var(--t3)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{(b.tables || []).map(id => tableLabel(b, id)).join(' + ') || '-'}</span>
               <span>
-                <span style={{ fontSize:10, fontWeight:800, padding:'2px 8px', borderRadius:5, background:st.bg, color:st.color, textTransform:'uppercase', letterSpacing:'.05em', whiteSpace:'nowrap' }}>{st.label}</span>
+                <span style={{ fontSize:15, fontWeight:800, padding:'2px 8px', borderRadius:5, background:st.bg, color:st.color, whiteSpace:'nowrap' }}>{st.label}</span>
               </span>
               <span style={{ color:'var(--t3)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{sourceLabel(b.source, b.source)}</span>
               <span style={{ color: b.packageId ? 'var(--grn)' : 'var(--t4)', fontWeight:700, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{b.packageId ? pkgName(b) : '-'}</span>
@@ -430,7 +430,7 @@ export default function BookingsReport({ fromDay, toDay, locationConfig, range =
         })}
       </div>
       {rows.length > 200 && (
-        <div style={{ marginTop:10, padding:'8px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:11, color:'var(--t4)' }}>
+        <div style={{ marginTop:10, padding:'8px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:15, color:'var(--t4)' }}>
           Showing the 200 most recent of {fmtN(rows.length)} bookings. Export CSV for the full range.
         </div>
       )}
@@ -463,7 +463,7 @@ function DayBars({ days, values, todayKey }) {
         const short = `${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][weekdayOf(k)]} ${dm}`;
         return (
           <div key={k} title={`${short}: ${val} covers`} style={{ flex:1, display:'flex', flexDirection:'column', justifyContent:'flex-end', alignItems:'center', gap:3, minWidth:0 }}>
-            <div style={{ fontSize:9, color:'var(--t4)', fontFamily:'var(--font-mono)', whiteSpace:'nowrap' }}>
+            <div style={{ fontSize:15, color:'var(--t4)', fontFamily:'var(--font-mono)', whiteSpace:'nowrap' }}>
               {!many && val > 0 ? val : ''}
             </div>
             <div style={{
@@ -475,7 +475,7 @@ function DayBars({ days, values, todayKey }) {
               border: isAccent ? '1px solid var(--acc-b)' : '1px solid var(--bdr)',
               boxSizing:'border-box',
             }}/>
-            <div style={{ fontSize:8, color: isAccent ? 'var(--acc)' : 'var(--t4)', fontWeight: isAccent ? 700 : 400, whiteSpace:'nowrap' }}>
+            <div style={{ fontSize:15, color: isAccent ? 'var(--acc)' : 'var(--t4)', fontWeight: isAccent ? 700 : 400, whiteSpace:'nowrap' }}>
               {labelIdx.has(i) ? (days.length <= 7 ? short : dm) : ''}
             </div>
           </div>

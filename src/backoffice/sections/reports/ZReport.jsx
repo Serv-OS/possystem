@@ -139,10 +139,10 @@ export default function ZReport({ checks, periodLabelText, rangeFrom, rangeTo, t
   return (
     <div>
       <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:14, flexWrap:'wrap', gap:10 }}>
-        <div style={{ fontSize:12, color:'var(--t3)' }}>Preview below. Click <strong style={{ color:'var(--t1)' }}>Print / Save PDF</strong> to send to the Sunmi thermal printer or save as a PDF.</div>
+        <div style={{ fontSize:16, color:'var(--t3)' }}>Preview below. Click <strong style={{ color:'var(--t1)' }}>Print / Save PDF</strong> to send to the Sunmi thermal printer or save as a PDF.</div>
         <button onClick={handlePrint} className="z-no-print" style={{
           padding:'9px 18px', borderRadius:8, border:'1px solid var(--acc-b)',
-          background:'var(--acc)', color:'var(--bg0)', fontSize:13, fontWeight:700, cursor:'pointer', fontFamily:'inherit',
+          background:'var(--acc)', color:'var(--bg0)', fontSize:17, fontWeight:700, cursor:'pointer', fontFamily:'inherit', minHeight:48,
           display:'inline-flex', alignItems:'center', gap:8,
         }}>
           <Icon name="print" size={16}/>
@@ -280,7 +280,7 @@ export default function ZReport({ checks, periodLabelText, rangeFrom, rangeTo, t
         </div>
       </div>
 
-      <div style={{ marginTop:14, padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:11, color:'var(--t4)', lineHeight:1.7 }}>
+      <div style={{ marginTop:14, padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:15, color:'var(--t3)', lineHeight:1.7 }}>
         ⓘ Print dialog: pick your Sunmi printer for the thermal 80mm receipt, or "Save as PDF" for archival. Cash drawer variance is hand-written after counting. Future: Z number auto-increments once we add a z_reports audit table.
       </div>
     </div>

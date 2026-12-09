@@ -99,7 +99,6 @@ import StockCountCompliance from './reports/StockCountCompliance';
 import StockMonthEnd from './reports/StockMonthEnd';
 import ExportStatus from './reports/ExportStatus';
 import { money } from '../../lib/currency';
-import { EmojiIcon } from '../../components/ServOSIcons';
 import { stripEmoji } from '../../lib/emojiIcons';
 
 // Money in the signed in site's currency (the Back Office currency). A report showing
@@ -680,7 +679,7 @@ export default function BOReports({ setSection, canOpen, initialView = 'catalog'
   // Catalog view
   if (view === 'catalog') {
     return (
-      <div style={{ flex:1, minHeight:0, display:'flex', overflow:'hidden' }}>
+      <div style={{ flex:1, minHeight:0, display:'flex', overflow:'hidden', padding:'24px 32px 0', boxSizing:'border-box' }}>
         <Catalog onOpen={openReport} counts={catalogCounts} canOpen={canOpen}/>
       </div>
     );
@@ -696,28 +695,30 @@ export default function BOReports({ setSection, canOpen, initialView = 'catalog'
 
   // Detail view (filter row + the selected report)
   return (
-    <div style={{ padding:'20px 24px', maxWidth: isStock ? 1400 : 1100, flex:1, overflow:'auto', minHeight:0, width:'100%', boxSizing:'border-box' }}>
+    <div className="sv-form sv-report" style={{ padding:'24px 32px 40px', flex:1, overflow:'auto', minHeight:0, width:'100%', boxSizing:'border-box' }}>
       {/* Breadcrumb + back */}
       <button onClick={() => setView(backView)} style={{
-        border:'none', background:'transparent', cursor:'pointer', fontFamily:'inherit',
-        color:'var(--t3)', fontSize:12, padding:0, marginBottom:10,
+        border:'1.5px solid var(--bdr2)', background:'var(--bg1)', cursor:'pointer', fontFamily:'inherit',
+        color:'var(--t1)', fontSize:16, fontWeight:600, padding:'0 16px', minHeight:44, borderRadius:12, marginBottom:16,
       }}>{backView === 'stock_home' ? '← Back to the dashboard' : '← Back to reports'}</button>
-      <div style={{ display:'flex', alignItems:'flex-end', justifyContent:'space-between', marginBottom:14, flexWrap:'wrap', gap:12 }}>
-        <div>
-          <div style={{ fontSize:11, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', fontWeight:700, display:'flex', alignItems:'center', gap:6 }}>
-            {categoryForView && <><EmojiIcon value={categoryForView.icon} size={14} /><span>{categoryForView.label}</span><span style={{ color:'var(--t4)' }}>/</span></>}
-            <span>{current?.label || view}</span>
+      <div className="sv-hello" style={{ marginBottom:18 }}>
+        <div style={{ minWidth:0 }}>
+          {/* 5.12.257 (new look): the report's name is the page title; the period sits under it. */}
+          <div className="sv-where" style={{ display:'flex', alignItems:'center', gap:8 }}>
+            <span>Reports</span>
+            {categoryForView && <><span>/</span><span>{categoryForView.label}</span></>}
           </div>
-          <div style={{ fontSize:22, fontWeight:800, color:'var(--t1)', marginTop:2, letterSpacing:'-.01em' }}>
+          <h1 className="sv-h1">{current?.label || view}</h1>
+          <div style={{ fontSize:19, fontWeight:700, color:'var(--t1)', marginTop:6 }}>
             {periodPills.find(p => p.id === period)?.label}
-            <span style={{ color:'var(--t4)', fontWeight:400, fontSize:14, marginLeft:10 }}>{periodWords}</span>
+            <span style={{ color:'var(--t3)', fontWeight:400, fontSize:17, marginLeft:10 }}>{periodWords}</span>
           </div>
           {isStock ? (
-            <div style={{ fontSize:12, color:'var(--t3)', marginTop:4 }} data-testid="stock-shell-line">
+            <div style={{ fontSize:15, color:'var(--t3)', marginTop:4 }} data-testid="stock-shell-line">
               {stockScope ? stockSitesLabel(stockScope) : 'Sites'} · each venue on its own business day{stockCompare ? ` · compared with ${stockCompare.label.replace(/^vs /, '')}` : ''}
             </div>
           ) : (
-            <div style={{ fontSize:12, color:'var(--t3)', marginTop:4, visibility: (viewSites.mode === 'all' && scope?.hasChoice) || daySums || capLine ? 'hidden' : 'visible' }}>
+            <div style={{ fontSize:15, color:'var(--t3)', marginTop:4, visibility: (viewSites.mode === 'all' && scope?.hasChoice) || daySums || capLine ? 'hidden' : 'visible' }}>
               {filtered.length} checks · {moneyTotals && (moneyTotals.length > 1 || moneyTotals.some(t => !t.currency))
                 ? totalsWords(moneyTotals, scope, money)
                 : fmt(totalRevenue)} revenue
@@ -736,13 +737,13 @@ export default function BOReports({ setSection, canOpen, initialView = 'catalog'
 
       {/* Filter row */}
       <div style={{ display:'flex', gap:10, marginBottom:20, flexWrap:'wrap', alignItems:'center' }}>
-        <div style={{ display:'flex', gap:4, background:'var(--bg3)', padding:3, borderRadius:10, flexWrap:'wrap' }}>
+        <div style={{ display:'flex', gap:4, background:'var(--bg3)', padding:4, borderRadius:12, flexWrap:'wrap' }}>
           {periodPills.map(p => (
             <button key={p.id} onClick={() => setPeriod(p.id)} style={{
-              padding:'5px 12px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', border:'none',
+              padding:'0 16px', minHeight:40, borderRadius:9, cursor:'pointer', fontFamily:'inherit', border:'none',
               background: period === p.id ? 'var(--bg1)' : 'transparent',
-              color:      period === p.id ? 'var(--t1)'  : 'var(--t3)',
-              fontSize:12, fontWeight: period === p.id ? 700 : 400,
+              color:      period === p.id ? 'var(--t1)'  : 'var(--t2)',
+              fontSize:16, fontWeight: period === p.id ? 700 : 500,
               boxShadow:  period === p.id ? '0 1px 3px rgba(0,0,0,.15)' : 'none',
             }}>{p.label}</button>
           ))}
@@ -801,14 +802,14 @@ export default function BOReports({ setSection, canOpen, initialView = 'catalog'
       {isStock && exportJob && <ExportStatus api={stockReportsApi} jobId={exportJob.id} label={exportJob.label} report={exportJob.report} from={exportJob.from} to={exportJob.to} onClose={() => setExportJob(null)}/>}
 
       {needsCustomPick ? (
-        <div style={{ textAlign:'center', padding:'48px 0', color:'var(--t4)', fontSize:13 }}>
+        <div style={{ textAlign:'center', padding:'48px 0', color:'var(--t4)', fontSize:16 }}>
           Pick a start and end date to load the custom range.
         </div>
       ) : isStock ? (
         !stock.ready || !locationConfig ? (
-          <div style={{ textAlign:'center', padding:'48px 0', color:'var(--t4)', fontSize:13 }}>Loading…</div>
+          <div style={{ textAlign:'center', padding:'48px 0', color:'var(--t4)', fontSize:16 }}>Loading…</div>
         ) : !stockReady ? (
-          <div style={{ textAlign:'center', padding:'48px 0', color:'var(--t2)', fontSize:14 }}>Stock and GP is for a company with two or more sites. Inventory &gt; Reports has this venue's stock reports.</div>
+          <div style={{ textAlign:'center', padding:'48px 0', color:'var(--t2)', fontSize:17 }}>Stock and GP is for a company with two or more sites. Inventory &gt; Reports has this venue's stock reports.</div>
         ) : stockLater ? (
           <LaterTile words={stockLater} title={current?.label || view}/>
         ) : (
@@ -842,16 +843,16 @@ export default function BOReports({ setSection, canOpen, initialView = 'catalog'
            this line a report painted "0 checks, no sales in this period" as a finished answer,
            then jumped to the real figures. A stale or unfinished read must never read as a
            quiet period (and the overview must never mount without its scope). */
-        <div style={{ textAlign:'center', padding:'48px 0', color:'var(--t4)', fontSize:13 }}>{loadingRange ? loadingText(loadProgress) : 'Loading…'}</div>
+        <div style={{ textAlign:'center', padding:'48px 0', color:'var(--t4)', fontSize:16 }}>{loadingRange ? loadingText(loadProgress) : 'Loading…'}</div>
       ) : capLine ? (
-        <div style={{ textAlign:'center', padding:'48px 0', color:'var(--t2)', fontSize:14 }}>{capLine}</div>
+        <div style={{ textAlign:'center', padding:'48px 0', color:'var(--t2)', fontSize:17 }}>{capLine}</div>
       ) : faultFor(view, loadFault, kdsFault) ? (
-        <div style={{ textAlign:'center', padding:'48px 0', color:'var(--t2)', fontSize:14 }}>
+        <div style={{ textAlign:'center', padding:'48px 0', color:'var(--t2)', fontSize:17 }}>
           {faultFor(view, loadFault, kdsFault) === 'too_long' ? TOO_LONG_TEXT : 'This report could not be loaded. Check the connection and choose the period again.'}
         </div>
       ) : (
         <>
-          {demoNote && <div style={{ fontSize:11, color:'var(--t4)', margin:'0 0 8px' }}>{DEMO_NOTE}</div>}
+          {demoNote && <div style={{ fontSize:15, color:'var(--t4)', margin:'0 0 8px' }}>{DEMO_NOTE}</div>}
           {view === 'summary'    && <SalesSummary checks={filtered} prevChecks={filteredPrev} fmt={fmt} fmtN={fmtN} locationConfig={locationConfig} compare={shownCompare} onOpenReport={openReport} rangeFrom={range.from} rangeTo={range.to} locationId={activeLocId} filters={reportFilters} {...siteProps}/>}
           {view === 'sales_mix'  && <SalesMix     checks={filtered} prevChecks={filteredPrev} fmt={fmt} fmtN={fmtN} locationConfig={locationConfig} compare={shownCompare} range={trendRange} canOpen={canOpen} {...siteProps}/>}
           {view === 'exceptions' && <Exceptions   checks={filtered} fmt={fmt} {...siteProps}/>}
@@ -885,13 +886,13 @@ export default function BOReports({ setSection, canOpen, initialView = 'catalog'
   );
 }
 
-const selectSt = { padding:'6px 10px', borderRadius:8, background:'var(--bg3)', border:'1px solid var(--bdr)', color:'var(--t2)', fontSize:12, cursor:'pointer', fontFamily:'inherit' };
-const inputSt  = { padding:'5px 10px', borderRadius:8, background:'var(--bg3)', border:'1px solid var(--bdr)', color:'var(--t2)', fontSize:12, fontFamily:'inherit' };
+const selectSt = { padding:'0 12px', minHeight:44, borderRadius:12, background:'var(--bg1)', border:'1.5px solid var(--bdr2)', color:'var(--t1)', fontSize:16, cursor:'pointer', fontFamily:'inherit' };
+const inputSt  = { padding:'0 12px', minHeight:44, borderRadius:12, background:'var(--bg1)', border:'1.5px solid var(--bdr2)', color:'var(--t1)', fontSize:16, fontFamily:'inherit', boxSizing:'border-box' };
 
 function LegacyOpen({ openOrders, fmt }) {
   if (openOrders.length === 0) {
     return (
-      <div style={{ textAlign:'center', padding:'48px 0', color:'var(--t4)', fontSize:13 }}>
+      <div style={{ textAlign:'center', padding:'48px 0', color:'var(--t4)', fontSize:16 }}>
         <div style={{ fontSize:36, marginBottom:10 }}>⬚</div>
         No open orders right now
       </div>
@@ -901,18 +902,18 @@ function LegacyOpen({ openOrders, fmt }) {
     <div style={{ display:'flex', flexDirection:'column', gap:8 }}>
       {openOrders.map(o => (
         <div key={o.tableId} style={{ display:'flex', alignItems:'center', gap:16, padding:'12px 16px', background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12 }}>
-          <div style={{ width:40, height:40, borderRadius:10, background:'var(--acc-d)', border:'1px solid var(--acc-b)', display:'flex', alignItems:'center', justifyContent:'center', fontWeight:800, fontSize:13, color:'var(--acc)', flexShrink:0 }}>{o.tableLabel}</div>
+          <div style={{ width:40, height:40, borderRadius:10, background:'var(--acc-d)', border:'1px solid var(--acc-b)', display:'flex', alignItems:'center', justifyContent:'center', fontWeight:800, fontSize:17, color:'var(--acc)', flexShrink:0 }}>{o.tableLabel}</div>
           <div style={{ flex:1 }}>
-            <div style={{ fontSize:13, fontWeight:700, color:'var(--t1)', marginBottom:2 }}>Table {o.tableLabel}</div>
-            <div style={{ fontSize:11, color:'var(--t4)' }}>{o.itemCount} item{o.itemCount !== 1 ? 's' : ''} · {o.covers} cover{o.covers !== 1 ? 's' : ''}</div>
+            <div style={{ fontSize:17, fontWeight:700, color:'var(--t1)', marginBottom:2 }}>Table {o.tableLabel}</div>
+            <div style={{ fontSize:15, color:'var(--t4)' }}>{o.itemCount} item{o.itemCount !== 1 ? 's' : ''} · {o.covers} cover{o.covers !== 1 ? 's' : ''}</div>
           </div>
           <div style={{ textAlign:'right' }}>
             <div style={{ fontSize:15, fontWeight:800, color:'var(--acc)', fontFamily:'var(--font-mono)' }}>{fmt(o.subtotal)}</div>
-            <div style={{ fontSize:10, color:'var(--t4)' }}>not yet paid</div>
+            <div style={{ fontSize:15, color:'var(--t4)' }}>not yet paid</div>
           </div>
         </div>
       ))}
-      <div style={{ marginTop:8, padding:'10px 14px', borderRadius:10, background:'var(--bg3)', border:'1px solid var(--bdr)', fontSize:12, color:'var(--t4)' }}>
+      <div style={{ marginTop:8, padding:'10px 14px', borderRadius:10, background:'var(--bg3)', border:'1px solid var(--bdr)', fontSize:15, color:'var(--t4)' }}>
         ⓘ Open orders are excluded from revenue figures until payment is taken.
       </div>
     </div>

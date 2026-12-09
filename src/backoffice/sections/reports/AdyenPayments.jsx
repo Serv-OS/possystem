@@ -183,16 +183,16 @@ export default function AdyenPayments() {
         </div>
       </div>
       {unrated > 0 && (
-        <div style={{ fontSize: 12, color: 'var(--t3)', marginBottom: 18 }}>Some payments have no fee on record yet.</div>
+        <div style={{ fontSize:15, color: 'var(--t3)', marginBottom: 18 }}>Some payments have no fee on record yet.</div>
       )}
 
-      {error && <div style={{ padding: 10, background: 'var(--red-d)', color: 'var(--red)', borderRadius: 8, fontSize: 12, border: '1px solid var(--red-b)', marginBottom: 14 }}>{error}</div>}
+      {error && <div style={{ padding: 10, background: 'var(--red-d)', color: 'var(--red)', borderRadius: 8, fontSize:15, border: '1px solid var(--red-b)', marginBottom: 14 }}>{error}</div>}
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 10, flexWrap: 'wrap' }}>
-        <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--t1)' }}>Card payments</div>
+        <div style={{ fontSize:17, fontWeight: 700, color: 'var(--t1)' }}>Card payments</div>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
           {isLiveVenue && testCount > 0 && (
-            <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: 'var(--t3)', cursor: 'pointer', userSelect: 'none' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize:15, fontWeight: 600, color: 'var(--t3)', cursor: 'pointer', userSelect: 'none' }}>
               <input
                 type="checkbox"
                 role="switch"
@@ -208,7 +208,7 @@ export default function AdyenPayments() {
             <select
               value={typeFilter}
               onChange={(e) => { setTypeFilter(e.target.value); load(0, e.target.value); }}
-              style={{ padding: '6px 10px', borderRadius: 8, background: 'var(--bg3)', border: '1px solid var(--bdr)', color: 'var(--t2)', fontSize: 12, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer' }}
+              style={{ padding: '6px 10px', borderRadius: 8, background: 'var(--bg3)', border: '1px solid var(--bdr)', color: 'var(--t2)', fontSize:15, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer' }}
             >
               {typeFilters.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
             </select>
@@ -222,7 +222,7 @@ export default function AdyenPayments() {
       ) : (
         <div style={{ border: '1px solid var(--bdr)', borderRadius: 10, overflowX: 'auto' }}>
           <div style={{ minWidth: 900 }}>
-            <div style={{ display: 'grid', gridTemplateColumns: GRID, fontSize: 11, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.04em', padding: '9px 14px', background: 'var(--bg2)' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: GRID, fontSize:15, fontWeight: 700, color: 'var(--t3)', padding: '9px 14px', background: 'var(--bg2)' }}>
               <div>Date</div><div>Card</div><div>Type</div><div>Amount</div><div>Refunded</div><div title="Fees are not given back on refunds">Fee</div><div>You receive</div><div>Status</div><div>Payment ID</div>
             </div>
             {payments.map((p) => {
@@ -231,12 +231,12 @@ export default function AdyenPayments() {
               const fee = minorOrNull(p.fee_minor);
               const receives = minorOrNull(p.receives_minor);
               return (
-                <div key={p.psp_reference} style={{ display: 'grid', gridTemplateColumns: GRID, fontSize: 13, padding: '9px 14px', borderTop: '1px solid var(--bdr)', alignItems: 'center' }}>
+                <div key={p.psp_reference} style={{ display: 'grid', gridTemplateColumns: GRID, fontSize:16, padding: '9px 14px', borderTop: '1px solid var(--bdr)', alignItems: 'center' }}>
                   <div style={{ color: 'var(--t2)' }}>{formatVenueWhen(p.taken_at ?? p.authorised_at ?? p.created_at, tz)}</div>
                   <div style={{ color: 'var(--t2)' }}>{cardLabel(p.card)}</div>
                   <div>
                     {p.rate_category ? (
-                      <span style={{ fontSize: 10.5, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: 'var(--bg3)', border: '1px solid var(--bdr)', color: 'var(--t2)', whiteSpace: 'nowrap' }}>
+                      <span style={{ fontSize:15, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: 'var(--bg3)', border: '1px solid var(--bdr)', color: 'var(--t2)', whiteSpace: 'nowrap' }}>
                         {typeLabel(p)}
                       </span>
                     ) : <span style={{ color: 'var(--t4)' }}>—</span>}
@@ -252,12 +252,12 @@ export default function AdyenPayments() {
                     {receives !== null ? money(receives / 100, pc) : '—'}
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: 12, fontWeight: 700, color: st.color }}>{st.label}</span>
+                    <span style={{ fontSize:15, fontWeight: 700, color: st.color }}>{st.label}</span>
                     {isTestRow(p) && (
-                      <span style={{ fontSize: 10, fontWeight: 700, padding: '1px 6px', borderRadius: 999, background: 'var(--bg3)', border: '1px solid var(--bdr)', color: 'var(--t3)' }}>Test</span>
+                      <span style={{ fontSize:15, fontWeight: 700, padding: '1px 6px', borderRadius: 999, background: 'var(--bg3)', border: '1px solid var(--bdr)', color: 'var(--t3)' }}>Test</span>
                     )}
                   </div>
-                  <div style={{ color: 'var(--t4)', fontSize: 11, fontFamily: 'var(--font-mono)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={p.psp_reference}>{p.psp_reference}</div>
+                  <div style={{ color: 'var(--t4)', fontSize:15, fontFamily: 'var(--font-mono)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={p.psp_reference}>{p.psp_reference}</div>
                 </div>
               );
             })}
@@ -266,14 +266,14 @@ export default function AdyenPayments() {
       )}
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 10, gap: 10, flexWrap: 'wrap' }}>
-        <div style={{ fontSize: 11, color: 'var(--t4)' }}>
+        <div style={{ fontSize:15, color: 'var(--t4)' }}>
           {total} payment{total === 1 ? '' : 's'}{s.capped ? ` (summary counts the most recent ${(Number(s.cap) || 20000).toLocaleString(cur === 'USD' ? 'en-US' : 'en-GB')})` : ''} · {`Times are ${venueZoneLabel(tz)} time`} ·{' '}
-          <button onClick={() => load(page)} style={{ background: 'none', border: 'none', color: 'var(--acc)', cursor: 'pointer', fontSize: 11, fontWeight: 700, padding: 0 }}>↻ Refresh</button>
+          <button onClick={() => load(page)} style={{ background: 'none', border: 'none', color: 'var(--acc)', cursor: 'pointer', fontSize:15, fontWeight: 700, padding: 0 }}>↻ Refresh</button>
         </div>
         {pages > 1 && (
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <button disabled={page === 0 || loading} onClick={() => load(page - 1)} style={pgBtn}>‹ Prev</button>
-            <span style={{ fontSize: 11, color: 'var(--t3)' }}>Page {page + 1} of {pages}</span>
+            <span style={{ fontSize:15, color: 'var(--t3)' }}>Page {page + 1} of {pages}</span>
             <button disabled={page >= pages - 1 || loading} onClick={() => load(page + 1)} style={pgBtn}>Next ›</button>
           </div>
         )}
@@ -282,4 +282,4 @@ export default function AdyenPayments() {
   );
 }
 
-const pgBtn = { padding: '5px 10px', borderRadius: 8, background: 'var(--bg3)', border: '1px solid var(--bdr)', color: 'var(--t2)', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' };
+const pgBtn = { padding: '5px 10px', borderRadius: 8, background: 'var(--bg3)', border: '1px solid var(--bdr)', color: 'var(--t2)', fontSize:15, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' };

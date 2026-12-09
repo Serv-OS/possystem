@@ -226,7 +226,7 @@ export default function CashDrawer({ fromMs, toMs }) {
 function FilterChip({ label, active, onClick }) {
   return (
     <button onClick={onClick} style={{
-      padding:'5px 11px', fontSize:12, borderRadius:6, fontFamily:'inherit', cursor:'pointer', fontWeight:600,
+      padding:'5px 11px', fontSize:15, borderRadius:6, fontFamily:'inherit', cursor:'pointer', fontWeight:600,
       background: active ? 'var(--acc-d)' : 'var(--bg3)',
       border: `1px solid ${active ? 'var(--acc)' : 'var(--bdr)'}`,
       color: active ? 'var(--acc)' : 'var(--t3)',
@@ -253,7 +253,7 @@ function SessionCard({ row }) {
             <span style={{ fontSize:15, fontWeight:800, color:'var(--t1)' }}>{row.drawerName}</span>
             <StatusBadge status={row.status}/>
           </div>
-          <div style={{ fontSize:11, color:'var(--t3)' }}>
+          <div style={{ fontSize:15, color:'var(--t3)' }}>
             {fmtTime(row.cash_in_at)} → {row.cash_out_at ? fmtTime(row.cash_out_at) : 'still open'}
             {' · '}{fmtDur(row.cash_in_at, row.cash_out_at)}
             {row.movements.length ? ` · ${row.movements.length} movements` : ''}
@@ -266,12 +266,12 @@ function SessionCard({ row }) {
                             color: varBalanced ? 'var(--grn)' : variance > 0 ? 'var(--acc)' : 'var(--red)' }}>
                 {varBalanced ? '✓ Balanced' : fmtS(variance)}
               </div>
-              <div style={{ fontSize:11, color:'var(--t4)', fontFamily:'var(--font-mono)', marginTop:2 }}>
+              <div style={{ fontSize:15, color:'var(--t4)', fontFamily:'var(--font-mono)', marginTop:2 }}>
                 {fmt(declared)} vs {fmt(expected)}
               </div>
             </>
           ) : (
-            <div style={{ fontSize:13, color:'var(--t3)', fontFamily:'var(--font-mono)' }}>
+            <div style={{ fontSize:16, color:'var(--t3)', fontFamily:'var(--font-mono)' }}>
               Running: {fmt(expected)}
             </div>
           )}
@@ -293,14 +293,14 @@ function SessionCard({ row }) {
 
           {/* Movement log */}
           {row.movements.length === 0 ? (
-            <div style={{ fontSize:11, color:'var(--t4)', fontStyle:'italic' }}>No movements recorded.</div>
+            <div style={{ fontSize:15, color:'var(--t4)', fontStyle:'italic' }}>No movements recorded.</div>
           ) : (
             <div>
-              <div style={{ fontSize:10, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', marginBottom:6 }}>Movements</div>
+              <div style={{ fontSize:15, fontWeight:700, color:'var(--t4)', marginBottom:6 }}>Movements</div>
               {row.movements.map(m => {
                 const meta = TYPE_META[m.type] || { label: m.type, sign: 0, color: 'var(--t3)' };
                 return (
-                  <div key={m.id} style={{ display:'grid', gridTemplateColumns:'90px 1fr auto', gap:10, padding:'3px 0', fontSize:12, alignItems:'baseline' }}>
+                  <div key={m.id} style={{ display:'grid', gridTemplateColumns:'90px 1fr auto', gap:10, padding:'3px 0', fontSize:15, alignItems:'baseline' }}>
                     <span style={{ color:'var(--t4)', fontFamily:'var(--font-mono)' }}>{zoneOr() ? localeTimeString(new Date(m.timestamp), { hour:'2-digit', minute:'2-digit', timeZone: zoneOr() }) : ''}</span>
                     <span style={{ color: meta.color, fontWeight:600 }}>
                       {meta.label}
@@ -316,7 +316,7 @@ function SessionCard({ row }) {
           )}
 
           {row.notes && (
-            <div style={{ marginTop:12, padding:'8px 10px', background:'var(--bg3)', borderRadius:6, fontSize:12, color:'var(--t3)' }}>
+            <div style={{ marginTop:12, padding:'8px 10px', background:'var(--bg3)', borderRadius:6, fontSize:15, color:'var(--t3)' }}>
               <span style={{ color:'var(--t4)', fontWeight:700 }}>Notes: </span>{row.notes}
             </div>
           )}
@@ -334,7 +334,7 @@ function StatusBadge({ status }) {
   };
   const m = map[status] || map.closed;
   return (
-    <span style={{ fontSize:10, fontWeight:800, padding:'2px 8px', borderRadius:5, background:m.bg, color:m.color, textTransform:'uppercase', letterSpacing:'.07em' }}>
+    <span style={{ fontSize:15, fontWeight:800, padding:'2px 8px', borderRadius:5, background:m.bg, color:m.color }}>
       {m.label}
     </span>
   );
@@ -343,8 +343,8 @@ function StatusBadge({ status }) {
 function MiniStat({ label, value, color = 'var(--t2)' }) {
   return (
     <div>
-      <div style={{ fontSize:10, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.07em' }}>{label}</div>
-      <div style={{ fontSize:13, fontWeight:700, color, fontFamily:'var(--font-mono)', marginTop:2 }}>{value}</div>
+      <div style={{ fontSize:15, fontWeight:700, color:'var(--t4)' }}>{label}</div>
+      <div style={{ fontSize:17, fontWeight:700, color, fontFamily:'var(--font-mono)', marginTop:2 }}>{value}</div>
     </div>
   );
 }

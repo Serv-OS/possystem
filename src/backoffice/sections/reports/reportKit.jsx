@@ -56,7 +56,7 @@ export function Tag({ label, tone = 'neutral' }) {
   const t = tones[tone] || tones.neutral;
   return (
     <span style={{ display:'inline-block', background:t.bg, color:t.fg, border:'1px solid var(--bdr)',
-      borderRadius:7, padding:'2px 8px', fontSize:11, fontWeight:600, whiteSpace:'nowrap' }}>{label}</span>
+      borderRadius:8, padding:'3px 10px', fontSize:15, fontWeight:600, whiteSpace:'nowrap' }}>{label}</span>
   );
 }
 
@@ -80,8 +80,8 @@ export function RankChip({ n }) {
   if (n == null) return <span style={{ color:'var(--t4)' }}>–</span>;
   const top = n === 1;
   return (
-    <span style={{ width:24, height:24, borderRadius:7, display:'inline-flex', alignItems:'center', justifyContent:'center',
-      fontSize:11.5, fontWeight:800, background: top ? 'var(--acc)' : 'var(--bg3)', color: top ? '#0b0c10' : 'var(--t3)' }}>{n}</span>
+    <span style={{ minWidth:30, height:30, borderRadius:8, display:'inline-flex', alignItems:'center', justifyContent:'center',
+      fontSize:15, fontWeight:800, background: top ? 'var(--acc)' : 'var(--bg3)', color: top ? '#0b0c10' : 'var(--t3)' }}>{n}</span>
   );
 }
 
@@ -89,7 +89,7 @@ export function GradedChip({ pct }) {
   if (pct == null) return <span style={{ color:'var(--t4)' }}>—</span>;
   const g = gradeOf(pct);
   return (
-    <span style={{ ...numSt, display:'inline-block', borderRadius:999, padding:'2px 9px', fontSize:11.5, fontWeight:700,
+    <span style={{ ...numSt, display:'inline-block', borderRadius:999, padding:'3px 11px', fontSize:15, fontWeight:700,
       color:GRADE_TEXT[g], background:`color-mix(in srgb, ${GRADE_TEXT[g]} 14%, transparent)` }}>{pct.toFixed(1)}%</span>
   );
 }
@@ -98,15 +98,15 @@ export function GradedChip({ pct }) {
 export function KpiBand({ items }) {
   if (!items?.length) return null;
   return (
-    <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(212px, 1fr))', gap:12, marginBottom:16 }}>
+    <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(230px, 1fr))', gap:14, marginBottom:18 }}>
       {items.map((k,i) => (
-        <div key={i} style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:15, padding:'15px 17px' }}>
-          <div style={{ fontSize:12, color:'var(--t3)', marginBottom:6 }}>{k.label}</div>
-          <div style={{ fontSize:25, fontWeight:600, letterSpacing:'-.5px',
+        <div key={i} style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:16, padding:'18px 20px' }}>
+          <div style={{ fontSize:15, fontWeight:600, color:'var(--t3)', marginBottom:8 }}>{k.label}</div>
+          <div style={{ fontSize:30, fontWeight:800, letterSpacing:'-.5px',
             color: k.tone === 'warn' ? 'var(--amber, #F5A623)' : k.tone === 'bad' ? 'var(--red)' : k.tone === 'good' ? 'var(--grn)' : 'var(--t1)' }}>
             {k.value}
           </div>
-          {k.sub && <div style={{ fontSize:12, color:'var(--t4)', marginTop:3 }}>{k.sub}</div>}
+          {k.sub && <div style={{ fontSize:15, color:'var(--t3)', marginTop:6 }}>{k.sub}</div>}
         </div>
       ))}
     </div>
@@ -116,7 +116,7 @@ export function KpiBand({ items }) {
 export function Callout({ children }) {
   return (
     <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderLeft:'3px solid var(--acc)',
-      borderRadius:12, padding:'12px 15px', marginBottom:16, fontSize:13, lineHeight:1.5, color:'var(--t3)' }}>
+      borderRadius:12, padding:'14px 18px', marginBottom:18, fontSize:16, lineHeight:1.5, color:'var(--t2)' }}>
       {children}
     </div>
   );
@@ -176,14 +176,14 @@ export function SearchField({ value, onChange, placeholder = 'Search…', width 
 
 /** From/To period pill. Only render it on tabs the period genuinely filters. */
 export function PeriodControl({ from, to, setFrom, setTo }) {
-  const d = { border:'none', background:'transparent', color:'var(--t1)', fontFamily:'inherit', fontSize:12.5, outline:'none', cursor:'pointer' };
+  const d = { border:'none', background:'transparent', color:'var(--t1)', fontFamily:'inherit', fontSize:16, outline:'none', cursor:'pointer' };
   return (
     <div style={{ display:'inline-flex', alignItems:'center', gap:8, background:'var(--bg1)', border:'1px solid var(--bdr2)',
-      borderRadius:12, padding:'7px 12px' }}>
-      <span style={{ fontSize:11.5, color:'var(--t4)' }}>From</span>
+      borderRadius:12, padding:'0 14px', minHeight:46 }}>
+      <span style={{ fontSize:15, color:'var(--t3)' }}>From</span>
       <input type="date" value={from} onChange={e=>setFrom(e.target.value)} style={d}/>
       <span style={{ width:1, height:16, background:'var(--bdr)' }}/>
-      <span style={{ fontSize:11.5, color:'var(--t4)' }}>to</span>
+      <span style={{ fontSize:15, color:'var(--t3)' }}>to</span>
       <input type="date" value={to} onChange={e=>setTo(e.target.value)} style={d}/>
     </div>
   );
@@ -241,8 +241,8 @@ export function Tabs({ value, onChange, options }) {
         const on = value === o;
         return (
           <button key={o} onClick={()=>onChange(o)} style={{
-            padding:'9px 14px', fontSize:14.5, cursor:'pointer', background:'transparent', border:'none',
-            color: on ? 'var(--t1)' : 'var(--t3)', fontWeight: on ? 600 : 500, whiteSpace:'nowrap',
+            padding:'0 18px', minHeight:48, fontSize:17, cursor:'pointer', background:'transparent', border:'none',
+            color: on ? 'var(--t1)' : 'var(--t3)', fontWeight: on ? 700 : 600, whiteSpace:'nowrap',
             borderBottom:`2.5px solid ${on ? 'var(--acc)' : 'transparent'}`, marginBottom:-1,
           }}>{o}</button>
         );
@@ -288,7 +288,7 @@ export function ReportTable({ columns, rows, sort, onSort, totals, empty = 'Noth
                 <td colSpan={columns.length} style={{ ...td, background:'var(--bg2)', fontWeight:700, color:'var(--t1)' }}>
                   <span style={{ display:'flex', alignItems:'center', gap:10 }}>
                     <span>{r.label}</span>
-                    {r.meta && <span style={{ fontSize:11.5, fontWeight:500, color:'var(--t4)' }}>{r.meta}</span>}
+                    {r.meta && <span style={{ fontSize:15, fontWeight:500, color:'var(--t3)' }}>{r.meta}</span>}
                     {r.value != null && <span style={{ marginLeft:'auto', ...numSt }}>{r.value}</span>}
                   </span>
                 </td>
@@ -348,7 +348,7 @@ export function sortRows(rows, sort, accessors) {
 export function SubToolbar({ count, children }) {
   return (
     <div style={{ display:'flex', alignItems:'center', gap:10, marginBottom:12, flexWrap:'wrap' }}>
-      {count != null && <span style={{ fontSize:12.5, color:'var(--t3)' }}>{count}</span>}
+      {count != null && <span style={{ fontSize:16, color:'var(--t3)' }}>{count}</span>}
       {children}
     </div>
   );

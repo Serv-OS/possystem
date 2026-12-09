@@ -63,7 +63,8 @@ test('Inventory 5.12.248: the seven pages sit in the new look wrapper, other pag
   for (const s of ['inventory', 'stock-overview', 'stock-counts', 'stock-areas', 'stock-transfers', 'wastage', 'stock-items']) {
     assert.match(app, new RegExp(`section === '${s}'\\s*&& <InventoryLook>`), s);
   }
-  assert.doesNotMatch(app, /section === 'stock-reports' && <InventoryLook>/);
+  // 5.12.258: Inventory > Reports joined the new look with the Reports batch.
+  assert.match(app, /section === 'stock-reports' && <InventoryLook>/);
   const look = read('../backoffice/kit/InventoryLook.jsx');
   assert.match(look, /className="sv bo-workspace"/, 'fills the whole page');
   const msm = read('../backoffice/sections/msm/msmUi.jsx');
@@ -104,7 +105,6 @@ test('Purchasing 5.12.251: all ten pages in the new look, headed Purchasing, no 
   for (const s of ['order-pad', 'due-to-order', 'forecast', 'suppliers', 'purchase-orders', 'stock-deliveries', 'invoices', 'credits', 'price-changes', 'budgets']) {
     assert.match(app, new RegExp(`section === '${s}'\\s*&& <InventoryLook where="Purchasing">`), s);
   }
-  assert.doesNotMatch(app, /section === 'stock-reports' && <InventoryLook/, 'Reports not yet');
   for (const p of ['OrderPad', 'purchasing/InvoicesSite', 'purchasing/PriceChangesSite', 'purchasing/PurchaseOrdersSite', 'stock/suppliers/SuppliersSplit']) {
     const src = read(`../backoffice/sections/${p}.jsx`);
     assert.doesNotMatch(src, /eyebrow="PURCHASING"/, p);

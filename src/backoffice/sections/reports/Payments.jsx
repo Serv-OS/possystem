@@ -85,7 +85,7 @@ function PaymentsOne({ checks, fmt, fmtN, sites, locationConfig, rangeFrom, rang
 
       <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:14 }}>
         <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, padding:'14px 16px' }}>
-          <div style={{ fontSize:11, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', marginBottom:12 }}>Payment methods</div>
+          <div style={{ fontSize:15, fontWeight:700, color:'var(--t4)', marginBottom:12 }}>Payment methods</div>
           {breakdown.rows.map(r => {
             const st  = styleOf(r.method);
             const pct = breakdown.total ? (r.revenue / breakdown.total * 100) : 0;
@@ -102,25 +102,25 @@ function PaymentsOne({ checks, fmt, fmtN, sites, locationConfig, rangeFrom, rang
           })}
           {placeSplit(places, 'card', { always: true }).length > 0 && (
             <div style={{ marginTop:12, paddingTop:10, borderTop:'1px solid var(--bdr)' }}>
-              <div style={{ fontSize:11, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', marginBottom:6 }}>Card, by where it was taken</div>
+              <div style={{ fontSize:15, fontWeight:700, color:'var(--t4)', marginBottom:6 }}>Card, by where it was taken</div>
               {placeSplit(places, 'card', { always: true }).map(part => <Row key={part.place} label={part.label} value={fmt(part.amount)} color="var(--t1)"/>)}
             </div>
           )}
           {breakdown.rewards > 0 && (
-            <div style={{ marginTop:10, fontSize:11, color:'var(--t4)', lineHeight:1.6 }}>{rewardsNote(fmt, breakdown.rewards)}</div>
+            <div style={{ marginTop:10, fontSize:15, color:'var(--t4)', lineHeight:1.6 }}>{rewardsNote(fmt, breakdown.rewards)}</div>
           )}
         </div>
 
         <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, padding:'14px 16px' }}>
-          <div style={{ fontSize:11, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', marginBottom:12 }}>Cash reconciliation</div>
+          <div style={{ fontSize:15, fontWeight:700, color:'var(--t4)', marginBottom:12 }}>Cash reconciliation</div>
           {cashRevenue === 0 ? (
-            <div style={{ fontSize:13, color:'var(--t4)', padding:'10px 0' }}>No cash payments this period.</div>
+            <div style={{ fontSize:16, color:'var(--t4)', padding:'10px 0' }}>No cash payments this period.</div>
           ) : (
             <div style={{ display:'flex', flexDirection:'column', gap:6 }}>
               <Row label="Cash sales"           value={fmt(cashRevenue)}          color="var(--t1)"/>
               <Row label="Cash tips recorded"   value={fmt(cashRow?.tips || 0)}   color="var(--grn)"/>
               <Row label="Checks taking cash"   value={fmtN(cashRow?.count || 0)}/>
-              <div style={{ marginTop:10, padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:11, color:'var(--t4)', lineHeight:1.7 }}>
+              <div style={{ marginTop:10, padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:15, color:'var(--t4)', lineHeight:1.7 }}>
                 <strong style={{ color:'var(--t2)' }}>End of day check:</strong><br/>
                 Expected in drawer = <span style={{ color:'var(--t1)' }}>starting float + {fmt(cashRevenue)}</span><br/>
                 Count the drawer at close and subtract starting float. The remainder should match cash sales above. Any gap is variance.
@@ -135,7 +135,7 @@ function PaymentsOne({ checks, fmt, fmtN, sites, locationConfig, rangeFrom, rang
 
 function Row({ label, value, color = 'var(--t2)' }) {
   return (
-    <div style={{ display:'flex', justifyContent:'space-between', fontSize:13, padding:'4px 0' }}>
+    <div style={{ display:'flex', justifyContent:'space-between', fontSize:16, padding:'4px 0' }}>
       <span style={{ color:'var(--t3)' }}>{label}</span>
       <span style={{ color, fontFamily:'var(--font-mono)', fontWeight:700 }}>{value}</span>
     </div>
@@ -208,8 +208,8 @@ function PaymentsSites(props) {
               <StatTile label="Non-cash"        value={b.fmt(m.total - cash)} sub={share(m.total - cash)} color="#3b82f6"/>
             </div>
             <SiteMatrix block={b} rows={rows} first="Payment method" fmtN={fmtN}/>
-            {rewards > 0 && <div style={{ margin:'0 0 10px', fontSize:11, color:'var(--t4)', lineHeight:1.6 }}>{rewardsNote(b.fmt, rewards)}</div>}
-            <div style={{ marginBottom:14, padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:11, color:'var(--t4)', lineHeight:1.7 }}>
+            {rewards > 0 && <div style={{ margin:'0 0 10px', fontSize:15, color:'var(--t4)', lineHeight:1.6 }}>{rewardsNote(b.fmt, rewards)}</div>}
+            <div style={{ marginBottom:14, padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:15, color:'var(--t4)', lineHeight:1.7 }}>
               Each site has its own drawer. Expected in a drawer = that site's starting float + its cash sales above. Count each drawer by itself.
             </div>
           </>

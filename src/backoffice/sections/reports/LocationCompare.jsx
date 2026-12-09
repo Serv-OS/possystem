@@ -297,7 +297,7 @@ export default function LocationCompare({ range, period, periodLabelText, fmt, f
   };
 
   if (loading) {
-    return <div style={{ padding:'40px 0', textAlign:'center', color:'var(--t4)', fontSize:12 }}>{progress?.total > 1 ? `${loadingText(progress)} (every location you have access to)` : 'Loading every location you have access to…'}</div>;
+    return <div style={{ padding:'40px 0', textAlign:'center', color:'var(--t4)', fontSize:15 }}>{progress?.total > 1 ? `${loadingText(progress)} (every location you have access to)` : 'Loading every location you have access to…'}</div>;
   }
   if (error) {
     return <EmptyState icon="warn" message={isTooManyRows(error) ? TOO_LONG_TEXT : `Could not load locations: ${error.message}`}/>;
@@ -312,7 +312,7 @@ export default function LocationCompare({ range, period, periodLabelText, fmt, f
     return (
       <div>
         <EmptyState icon="mapPin" message={`Only one location accessible: ${locations[0].name}. Compare view kicks in once you have more than one site linked via user_locations.`}/>
-        <div style={{ marginTop:10, padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:11, color:'var(--t4)' }}>
+        <div style={{ marginTop:10, padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:15, color:'var(--t4)' }}>
           ⓘ Add additional sites under Settings → Locations (Wave 7) or directly via the user_locations table in Supabase.
         </div>
       </div>
@@ -325,7 +325,7 @@ export default function LocationCompare({ range, period, periodLabelText, fmt, f
   return (
     <div>
       <div style={{ display:'flex', justifyContent:'space-between', alignItems:'baseline', marginBottom:12 }}>
-        <div style={{ fontSize:11, color:'var(--t3)' }}>
+        <div style={{ fontSize:15, color:'var(--t3)' }}>
           Every site, side by side: <strong style={{ color:'var(--t1)' }}>{locations.length}</strong> locations · {periodLabelText || 'today'}
           <div style={{ color:'var(--t4)', marginTop:2 }}>Each location is read over these business days on its own clock (its time zone and day start). Net sales exclude {mixedTaxWords((locations || []).map(l => l.currency || getActiveCurrencyCode())).tax}, tips and service, after refunds, as in Daily trading.</div>{/* 5.12.57: VAT at UK sites, tax at US ones, tax where they mix */}
           {demoLeft && <div style={{ color:'var(--t4)', marginTop:2 }}>{DEMO_NOTE}</div>}
@@ -336,8 +336,8 @@ export default function LocationCompare({ range, period, periodLabelText, fmt, f
       {groups.map(g => (
         <div key={g.currency || 'none'} style={{ marginBottom: groups.length > 1 ? 26 : 0 }}>
           {groups.length > 1 && (
-            <div style={{ fontSize:13, fontWeight:800, color:'var(--t1)', marginBottom:8 }}>
-              {g.currency || 'Currency not set'} sites <span style={{ fontWeight:400, color:'var(--t4)', fontSize:11 }}>· totals are never added across currencies</span>
+            <div style={{ fontSize:17, fontWeight:800, color:'var(--t1)', marginBottom:8 }}>
+              {g.currency || 'Currency not set'} sites <span style={{ fontWeight:400, color:'var(--t4)', fontSize:15 }}>· totals are never added across currencies</span>
             </div>
           )}
       {/* Portfolio tiles */}
@@ -351,7 +351,7 @@ export default function LocationCompare({ range, period, periodLabelText, fmt, f
       {/* Exception alerts strip */}
       {g.alerts.length > 0 && (
         <div style={{ marginBottom:14 }}>
-          <div style={{ fontSize:11, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', marginBottom:8, display:'flex', alignItems:'center', gap:6 }}>
+          <div style={{ fontSize:15, fontWeight:700, color:'var(--t4)', marginBottom:8, display:'flex', alignItems:'center', gap:6 }}>
             <Icon name="warn" size={13}/> Outlier alerts — {g.alerts.length}
           </div>
           <div style={{ display:'flex', flexWrap:'wrap', gap:8 }}>
@@ -360,11 +360,11 @@ export default function LocationCompare({ range, period, periodLabelText, fmt, f
                 padding:'8px 12px', borderRadius:8,
                 background: a.kind === 'high' ? 'var(--red-d)' : 'var(--acc-d)',
                 border: `1px solid ${a.kind === 'high' ? 'var(--red)' : 'var(--acc-b)'}55`,
-                fontSize:12, color:'var(--t1)',
+                fontSize:15, color:'var(--t1)',
               }}>
                 <strong style={{ color: a.kind === 'high' ? 'var(--red)' : 'var(--acc)' }}>{a.location}</strong>
                 <span style={{ color:'var(--t3)' }}> · {a.template}</span>
-                <span style={{ fontSize:10, color:'var(--t4)', marginLeft:4 }}>
+                <span style={{ fontSize:15, color:'var(--t4)', marginLeft:4 }}>
                   vs median {a.baseline.toFixed(1)}% {a.kind === 'high' ? '(above)' : '(below)'}
                 </span>
               </div>
@@ -375,7 +375,7 @@ export default function LocationCompare({ range, period, periodLabelText, fmt, f
 
       {/* Per-location table */}
       <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, overflow:'auto' }}>
-        <div style={{ display:'grid', gridTemplateColumns:COLS, padding:'9px 14px', background:'var(--bg3)', borderBottom:'1px solid var(--bdr)', fontSize:10, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.05em', gap:6, minWidth:1000 }}>
+        <div style={{ display:'grid', gridTemplateColumns:COLS, padding:'9px 14px', background:'var(--bg3)', borderBottom:'1px solid var(--bdr)', fontSize:15, fontWeight:700, color:'var(--t4)', gap:6, minWidth:1000 }}>
           <span>#</span>
           <span>Location</span>
           <span style={{ textAlign:'right' }}>Checks</span>
@@ -393,11 +393,11 @@ export default function LocationCompare({ range, period, periodLabelText, fmt, f
           const deltaColor = Math.abs(delta) < 10 ? 'var(--t3)' : delta > 0 ? 'var(--grn)' : 'var(--red)';
           const locAlerts = g.alerts.filter(a => a.location === r.name);
           return (
-            <div key={r.locationId} style={{ display:'grid', gridTemplateColumns:COLS, padding:'10px 14px', borderBottom:'1px solid var(--bdr)', fontSize:12, alignItems:'center', gap:6, minWidth:1000, background: i % 2 === 0 ? 'transparent' : 'var(--bg2)' }}>
+            <div key={r.locationId} style={{ display:'grid', gridTemplateColumns:COLS, padding:'10px 14px', borderBottom:'1px solid var(--bdr)', fontSize:15, alignItems:'center', gap:6, minWidth:1000, background: i % 2 === 0 ? 'transparent' : 'var(--bg2)' }}>
               <span style={{ color:'var(--t4)', fontFamily:'var(--font-mono)' }}>{i + 1}</span>
               <div>
                 <div style={{ color:'var(--t1)', fontWeight:600 }}>{r.name}</div>
-                <div style={{ fontSize:10, color:'var(--t4)', marginTop:2 }}>
+                <div style={{ fontSize:15, color:'var(--t4)', marginTop:2 }}>
                   {r.role}
                   {locAlerts.length > 0 && <span style={{ color:'var(--red)', marginLeft:6 }}>· {locAlerts.length} alert{locAlerts.length > 1 ? 's' : ''}</span>}
                 </div>
@@ -421,7 +421,7 @@ export default function LocationCompare({ range, period, periodLabelText, fmt, f
       </div>
 
           {/* The group against its comparison, like for like */}
-          <div style={{ marginTop:10, fontSize:12, color:'var(--t3)', display:'flex', alignItems:'center', gap:8, flexWrap:'wrap' }}>
+          <div style={{ marginTop:10, fontSize:15, color:'var(--t3)', display:'flex', alignItems:'center', gap:8, flexWrap:'wrap' }}>
             <span>All {g.rows.length} sites:</span>
             {!prevNet ? <span style={{ color:'var(--t4)' }}>comparison not loaded yet</span>
               : g.change.pct == null ? <span style={{ color:'var(--t4)' }}>nothing to compare with {g.change.fresh ? `(${g.change.fresh} new)` : ''}</span>
@@ -430,7 +430,7 @@ export default function LocationCompare({ range, period, periodLabelText, fmt, f
         </div>
       ))}
 
-      <div style={{ marginTop:14, padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:11, color:'var(--t4)', lineHeight:1.7 }}>
+      <div style={{ marginTop:14, padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:15, color:'var(--t4)', lineHeight:1.7 }}>
         ⓘ Outlier alerts compare each site against the portfolio MEDIAN, which stays robust when one location has unusual numbers. Alerts only trigger when the metric crosses an absolute floor (e.g. void rate above 2%) so low-volume sites don't generate noise. Medians recompute on every period change.
       </div>
     </div>

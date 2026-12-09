@@ -73,16 +73,16 @@ export default function StockDaysOnHand({ orgId, sites, siteById, range, compare
       {totals && (
         <>
           <SiteTotalsTable meta={meta} totals={shownTotals} columns={TOTALS} layout={layout} rag={RAG} onSite={(id) => { setSite(id); if (tab === 'site') setTab('category'); setSort(null); }} then={then?.totals || null} thenLoaded={thenLoaded} compare={compare} />
-          <div style={{ display: 'grid', gap: 4, fontSize: 12.5, color: 'var(--t3)', margin: '8px 2px' }}>
+          <div style={{ display: 'grid', gap: 4, fontSize:16, color: 'var(--t3)', margin: '8px 2px' }}>
             <div>Days on hand = stock value now over the average daily cost of sales and batch use in the last 28 venue days. 'No use' when nothing was used.</div>
           </div>
 
           {tab !== 'site' && (
             <>
               <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', margin: '12px 0 10px' }}>
-                <b style={{ fontSize: 14 }}>{tab === 'category' ? 'By category' : `No use in ${idle} days`}{site ? ` at ${nameOf(site)}` : ''}</b>
+                <b style={{ fontSize:17 }}>{tab === 'category' ? 'By category' : `No use in ${idle} days`}{site ? ` at ${nameOf(site)}` : ''}</b>
                 {site && <Btn kind="link" small onClick={() => { setSite(null); setSort(null); }}>Every site</Btn>}
-                {tab === 'slow' && <span style={{ fontSize: 12, color: 'var(--t4)' }}>Biggest value tied up first. A Transfer to suggestion names a site in scope that used the item in the last 28 days.</span>}
+                {tab === 'slow' && <span style={{ fontSize:15, color: 'var(--t4)' }}>Biggest value tied up first. A Transfer to suggestion names a site in scope that used the item in the last 28 days.</span>}
               </div>
               <DrillTable columns={tab === 'category' ? CATEGORY_COLS : SLOW_COLS} rows={sortLoaded(shownRows, sort, SORT_KEYS)} next={next} onMore={more} busy={moreBusy} capped={capped} sort={sort} onSort={(k) => setSort((s) => toggleSort(s, k))} />
             </>

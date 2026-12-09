@@ -60,7 +60,7 @@ function ExportBtn({ rows, headers, name }) {
   return (
     <button onClick={() => downloadCsv(`${name}.csv`, toCsv(rows, headers))} disabled={!rows.length}
       style={{ padding:'8px 14px', borderRadius:12, background:'var(--bg1)', border:'1px solid var(--bdr2)', color:'var(--t2)',
-        fontSize:12.5, fontWeight:600, fontFamily:'inherit', cursor: rows.length ? 'pointer' : 'default', opacity: rows.length ? 1 : .5,
+        fontSize:16, fontWeight:600, fontFamily:'inherit', cursor: rows.length ? 'pointer' : 'default', opacity: rows.length ? 1 : .5,
         display:'inline-flex', alignItems:'center', gap:7, flexShrink:0 }}>
       ⭳ Export CSV
     </button>
@@ -189,13 +189,13 @@ export default function StockReports({ siteId = null } = {}) {
 
   return (
     <SiteCurrencyContext.Provider value={cur}>
-    <div style={{ height:'100%', overflowY:'auto', padding:'22px 26px' }}>
-      <div style={{ display:'flex', alignItems:'flex-start', gap:16, flexWrap:'wrap', marginBottom:16 }}>
-        <div style={{ flex:1, minWidth:240 }}>
-          <div style={{ fontSize:11, fontWeight:700, letterSpacing:'1.2px', color:'var(--t4)' }}>INVENTORY</div>
-          <h1 style={{ fontSize:28, fontWeight:700, letterSpacing:'-.7px', margin:'5px 0 4px', color:'var(--t1)' }}>Stock reports</h1>
-          <p style={{ margin:0, fontSize:13.5, color:'var(--t3)' }}>
-            Valuation, recipe margins, movements and variance{RANGED.has(tab) ? ` — ${periodLabel}.` : ' — as of today.'}
+    <div className="sv-form sv-report" style={{ height:'100%', overflowY:'auto', padding:'24px 32px 40px', boxSizing:'border-box' }}>
+      <div className="sv-hello" style={{ marginBottom:18 }}>
+        <div style={{ minWidth:0 }}>
+          <div className="sv-where">Inventory</div>
+          <h1 className="sv-h1">Stock reports</h1>
+          <p className="sv-sub">
+            Valuation, recipe margins, movements and variance{RANGED.has(tab) ? `: ${periodLabel}.` : ', as of today.'}
           </p>
         </div>
         {/* Period is shown only where it genuinely filters (see file header). */}
@@ -204,14 +204,14 @@ export default function StockReports({ siteId = null } = {}) {
 
       <Tabs value={tab} onChange={setTab} options={TABS}/>
 
-      {loading && <div style={{ color:'var(--t3)', fontSize:13 }}>Loading…</div>}
+      {loading && <div style={{ color:'var(--t3)', fontSize:16 }}>Loading…</div>}
       {!loading && tab === 'Valuation'   && <Valuation items={items} supplierName={supplierName}/>}
       {!loading && tab === 'By area'     && <ByArea items={items} byArea={byArea} onRefresh={loadByArea}/>}
       {!loading && tab === 'Recipe GP'   && <RecipeGP recipes={recipes} ctx={ctx} menuItems={menuItems} taxRates={taxRates} plateCosts={plateCosts}/>}
       {!loading && tab === 'Production'  && <ProductionReport itemName={itemName} venueTz={clock.timezone} locId={locId}/>}
-      {!loading && rangeBusy && <div style={{ color:'var(--t3)', fontSize:13 }}>{loadingText(rangeLoad)}</div>}
+      {!loading && rangeBusy && <div style={{ color:'var(--t3)', fontSize:16 }}>{loadingText(rangeLoad)}</div>}
       {!loading && rangeBad && (
-        <div style={{ color:'var(--t2)', fontSize:14, padding:'24px 0' }}>
+        <div style={{ color:'var(--t2)', fontSize:17, padding:'24px 0' }}>
           {faultText(rangeFault)}
         </div>
       )}
@@ -423,7 +423,7 @@ function RecipeGP({ recipes, ctx, menuItems, taxRates = [], plateCosts = null })
   return (
     <div>
       {/* v5.11.99 (Reports align): the basis, so this GP is never read as the period's GP */}
-      <div style={{ fontSize: 11, color: 'var(--t4)', marginBottom: 8 }}>This venue only. GP here is each dish's menu price excluding {tw.tax} less its plate cost at today's costs: what a dish would make, not what was sold. GP over what was really sold, after refunds, is in Reports &gt; Stock and GP &gt; Product GP for a company with two or more sites.</div>
+      <div style={{ fontSize:15, color: 'var(--t4)', marginBottom: 8 }}>This venue only. GP here is each dish's menu price excluding {tw.tax} less its plate cost at today's costs: what a dish would make, not what was sold. GP over what was really sold, after refunds, is in Reports &gt; Stock and GP &gt; Product GP for a company with two or more sites.</div>
       {plateCosts?.error && !plateCosts.needsUpdate && <Callout>Could not read plate costs from the database ({plateCosts.error.message}). Reload to try again.</Callout>}
       <KpiBand items={[
         { label:'Average GP %', value: avg == null ? '—' : `${avg.toFixed(1)}%`, sub:`across ${priced.length} priced dish${priced.length===1?'':'es'}` },
@@ -470,22 +470,22 @@ function ProductionReport({ itemName, venueTz, locId = null }) {
       return planned > 0 ? Math.round((actual / planned) * 1000) / 10 : null;
     })(),
   }), [view]);
-  if (batches == null) return <div style={{ color: 'var(--t3)', fontSize: 13, padding: 20 }}>Loading…</div>;
+  if (batches == null) return <div style={{ color: 'var(--t3)', fontSize:16, padding: 20 }}>Loading…</div>;
   return (
     <div>
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', margin: '4px 0 14px' }}>
         <select value={days} onChange={e => setDays(Number(e.target.value))}
-          style={{ background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '7px 10px', fontSize: 13, cursor: 'pointer' }}>
+          style={{ background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '7px 10px', fontSize:16, cursor: 'pointer' }}>
           <option value={7}>Last 7 days</option><option value={30}>Last 30 days</option><option value={90}>Last 90 days</option>
         </select>
-        <span style={{ fontSize: 12.5, color: 'var(--t3)' }}>
+        <span style={{ fontSize:16, color: 'var(--t3)' }}>
           <b style={{ color: 'var(--t1)' }}>{tot.runs}</b> batch{tot.runs === 1 ? '' : 'es'} ·
           ingredient cost <b style={{ color: 'var(--t1)' }}><Money v={tot.cost}/></b>
           {tot.yieldPct != null && <> · overall yield <b style={{ color: tot.yieldPct >= 97 ? 'var(--grn)' : 'var(--amb,#e8a020)' }}>{tot.yieldPct}%</b> of plan</>}
         </span>
       </div>
       {view.length === 0 ? (
-        <div style={{ color: 'var(--t3)', fontSize: 13, padding: '26px 0' }}>No completed batches in this window. Batches appear here as cooks are recorded (Manager app → Kitchen) or produced in Back Office → Batches.</div>
+        <div style={{ color: 'var(--t3)', fontSize:16, padding: '26px 0' }}>No completed batches in this window. Batches appear here as cooks are recorded (Manager app → Kitchen) or produced in Back Office → Batches.</div>
       ) : (
         <ReportTable
           columns={[
@@ -543,7 +543,7 @@ function ByArea({ items, byArea, onRefresh }) {
   if (!areas.length) return <div style={{ padding: 20, color: 'var(--t3)' }}>This venue has no stock areas yet. Set them up on Inventory, Stock areas (Add the usual six), then give each item its area.</div>;
 
   const columns = [
-    { key: 'name', label: 'Item', render: r => <span style={{ color: 'var(--t1)', fontWeight: 500 }}>{r.name}{r.sku ? <span style={{ color: 'var(--t4)', fontWeight: 400, marginLeft: 6, fontSize: 11 }}>{r.sku}</span> : null}</span> },
+    { key: 'name', label: 'Item', render: r => <span style={{ color: 'var(--t1)', fontWeight: 500 }}>{r.name}{r.sku ? <span style={{ color: 'var(--t4)', fontWeight: 400, marginLeft: 6, fontSize:15 }}>{r.sku}</span> : null}</span> },
     ...areas.map(a => ({ key: `a:${a.id}`, label: a.name, align: 'right', render: r => cell(r.id, r.perArea[a.id] || 0) })),
     ...(grid.showUnassigned ? [{ key: 'unassigned', label: 'Unassigned', align: 'right', render: r => cell(r.id, r.unassigned) }] : []),
     { key: 'total', label: 'Total', align: 'right', render: r => cell(r.id, r.total, { zeroBlank: false }) },
@@ -566,7 +566,7 @@ function ByArea({ items, byArea, onRefresh }) {
       ]}/>
       <SubToolbar count={`${grid.rows.length} item${grid.rows.length === 1 ? '' : 's'}`}>
         <Chips value={areaId} onChange={setAreaId} options={[{ id: 'any', label: 'All areas' }, ...areas.map(a => ({ id: a.id, label: a.name }))]}/>
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--t3)', cursor: 'pointer' }}>
+        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize:15, color: 'var(--t3)', cursor: 'pointer' }}>
           <input type="checkbox" checked={belowOnly} onChange={e => setBelowOnly(e.target.checked)}/> Below zero only
         </label>
         <span style={{ marginLeft: 'auto' }}/>
@@ -803,7 +803,7 @@ function BySupplier({ items, suppliers, recipes, ctx, menuItems, taxRates, check
     { key:'name', label:'Supplier', sortable:true, render:r => (
       <div>
         <div style={{ color:'var(--t1)', fontWeight:500 }}>{r.name}</div>
-        <div style={{ fontSize:11.5, color:'var(--t4)', marginTop:2 }}>
+        <div style={{ fontSize:15, color:'var(--t4)', marginTop:2 }}>
           {r.sells ? 'Sold through dishes' : 'Input · not sold directly'}
         </div>
       </div>) },

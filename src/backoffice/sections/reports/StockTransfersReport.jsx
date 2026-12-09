@@ -96,7 +96,7 @@ export default function StockTransfersReport({ orgId, sites, siteById, range, co
             onSite={(id) => { setSite(id); if (tab === 'site') setTab('list'); setSort(null); }}
             then={then?.totals || null} thenLoaded={thenLoaded} compare={compare} />
           {transitTotal.map((t, i) => (
-            <div key={t.currency || i} style={{ fontSize: 12.5, color: 'var(--t3)', margin: '8px 2px' }}>
+            <div key={t.currency || i} style={{ fontSize:16, color: 'var(--t3)', margin: '8px 2px' }}>
               {money(t.in_transit, t.currency)} of stock is on the road between sites at the end of the period: it has left the sender and is not yet received.
             </div>
           ))}
@@ -104,10 +104,10 @@ export default function StockTransfersReport({ orgId, sites, siteById, range, co
           {tab !== 'site' && (
             <>
               <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', margin: '12px 0 10px' }}>
-                <b style={{ fontSize: 14 }}>{TABS.find((x) => x.id === tab)?.label}{site ? ` at ${nameOf(site)}` : ''}</b>
+                <b style={{ fontSize:17 }}>{TABS.find((x) => x.id === tab)?.label}{site ? ` at ${nameOf(site)}` : ''}</b>
                 {site && <Btn kind="link" small onClick={() => { setSite(null); setSort(null); }}>Every site</Btn>}
-                {tab === 'recharges' && <span style={{ fontSize: 12, color: 'var(--t4)' }}>Only between sites in different legal companies (Xero organisations), at the price the site paid.</span>}
-                {tab === 'kitchen' && <span style={{ fontSize: 12, color: 'var(--t4)' }}>Fill rate is what was sent against what was ordered.</span>}
+                {tab === 'recharges' && <span style={{ fontSize:15, color: 'var(--t4)' }}>Only between sites in different legal companies (Xero organisations), at the price the site paid.</span>}
+                {tab === 'kitchen' && <span style={{ fontSize:15, color: 'var(--t4)' }}>Fill rate is what was sent against what was ordered.</span>}
               </div>
               {tab === 'kitchen' && kitchenSelf.length > 0 && (
                 <div style={{ marginBottom: 14 }}>

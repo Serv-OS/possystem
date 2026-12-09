@@ -67,9 +67,9 @@ export default function StockBatches({ orgId, sites, siteById, range, compare, l
           {tab !== 'site' && (
             <>
               <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', margin: '12px 0 10px' }}>
-                <b style={{ fontSize: 14 }}>{tab === 'recipe' ? 'By recipe' : 'Each batch'}{site ? ` at ${nameOf(site)}` : ''}</b>
+                <b style={{ fontSize:17 }}>{tab === 'recipe' ? 'By recipe' : 'Each batch'}{site ? ` at ${nameOf(site)}` : ''}</b>
                 {site && <Btn kind="link" small onClick={() => { setSite(null); setSort(null); }}>Every site</Btn>}
-                {tab === 'recipe' && <span style={{ fontSize: 12, color: 'var(--t4)' }}>Yield = actual over planned.</span>}
+                {tab === 'recipe' && <span style={{ fontSize:15, color: 'var(--t4)' }}>Yield = actual over planned.</span>}
               </div>
               <DrillTable columns={tab === 'recipe' ? RECIPE_COLS : BATCH_COLS} rows={sortLoaded(shownRows, sort, SORT_KEYS)} next={next} onMore={more} busy={moreBusy} capped={capped} sort={sort} onSort={(k) => setSort((s) => toggleSort(s, k))} />
             </>

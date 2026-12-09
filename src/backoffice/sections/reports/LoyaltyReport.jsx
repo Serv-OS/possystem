@@ -29,11 +29,11 @@ async function readAllRows(makeQuery, page = 1000) {
 
 const S = {
   tile: { padding: '14px 16px', background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 12 },
-  lbl: { fontSize: 10, fontWeight: 700, color: 'var(--t4)', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 6 },
+  lbl: { fontSize:15, fontWeight: 700, color: 'var(--t4)', marginBottom: 6 },
   val: { fontSize: 22, fontWeight: 800, color: 'var(--t1)', fontFamily: 'var(--font-mono)', letterSpacing: '-.02em' },
-  sub: { fontSize: 11, color: 'var(--t4)', marginTop: 2 },
+  sub: { fontSize:15, color: 'var(--t4)', marginTop: 2 },
   card: { padding: 16, background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 12, marginBottom: 14 },
-  hdr: { fontSize: 14, fontWeight: 800, color: 'var(--t1)', marginBottom: 10, letterSpacing: '-.01em' },
+  hdr: { fontSize:19, fontWeight: 800, color: 'var(--t1)', marginBottom: 10 },
 };
 
 const fmt = n => `${money((n || 0))}`;
@@ -117,8 +117,8 @@ export default function LoyaltyReport({ rangeFrom, rangeTo, initialTab }) {
     })();
   }, [rangeFrom, rangeTo]);
 
-  if (loading) return <div style={{ textAlign: 'center', padding: '48px 0', color: 'var(--t4)', fontSize: 13 }}>Loading loyalty data…</div>;
-  if (!data) return <div style={{ textAlign: 'center', padding: '48px 0', color: 'var(--t4)', fontSize: 13 }}>No loyalty data found.</div>;
+  if (loading) return <div style={{ textAlign: 'center', padding: '48px 0', color: 'var(--t4)', fontSize:16 }}>Loading loyalty data…</div>;
+  if (!data) return <div style={{ textAlign: 'center', padding: '48px 0', color: 'var(--t4)', fontSize:16 }}>No loyalty data found.</div>;
 
   const tabs = [
     { id: 'overview', label: 'Overview' },
@@ -133,7 +133,7 @@ export default function LoyaltyReport({ rangeFrom, rangeTo, initialTab }) {
       <div style={{ display: 'flex', gap: 4, marginBottom: 18, borderBottom: '2px solid var(--bdr)' }}>
         {tabs.map(t => (
           <button key={t.id} onClick={() => setTab(t.id)} style={{
-            padding: '8px 14px', fontSize: 12, fontWeight: 700, cursor: 'pointer',
+            padding: '8px 14px', fontSize:15, fontWeight: 700, cursor: 'pointer',
             border: 'none', background: tab === t.id ? 'var(--acc)' : 'transparent',
             color: tab === t.id ? '#0b0c10' : 'var(--t3)',
             borderRadius: '8px 8px 0 0', fontFamily: 'inherit',
@@ -216,12 +216,12 @@ function OverviewTab({ data }) {
               const pct = totalMembers > 0 ? (t.count / totalMembers * 100) : 0;
               return (
                 <div key={t.name} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <div style={{ width: 80, fontSize: 12, fontWeight: 700, color: t.color || 'var(--t2)' }}>{t.icon || ''} {t.name}</div>
+                  <div style={{ width: 80, fontSize:15, fontWeight: 700, color: t.color || 'var(--t2)' }}>{t.icon || ''} {t.name}</div>
                   <div style={{ flex: 1, height: 8, borderRadius: 4, background: 'var(--bg3)', overflow: 'hidden' }}>
                     <div style={{ width: `${pct}%`, height: '100%', borderRadius: 4, background: t.color || 'var(--acc)' }} />
                   </div>
-                  <div style={{ width: 50, textAlign: 'right', fontSize: 12, fontWeight: 700, fontFamily: 'var(--font-mono)', color: 'var(--t1)' }}>{t.count}</div>
-                  <div style={{ width: 40, textAlign: 'right', fontSize: 11, color: 'var(--t4)' }}>{pct.toFixed(0)}%</div>
+                  <div style={{ width: 50, textAlign: 'right', fontSize:15, fontWeight: 700, fontFamily: 'var(--font-mono)', color: 'var(--t1)' }}>{t.count}</div>
+                  <div style={{ width: 40, textAlign: 'right', fontSize:15, color: 'var(--t4)' }}>{pct.toFixed(0)}%</div>
                 </div>
               );
             })}
@@ -231,7 +231,7 @@ function OverviewTab({ data }) {
         <div style={S.card}>
           <div style={S.hdr}>Stamp card programs</div>
           {stampPrograms.length === 0 ? (
-            <div style={{ fontSize: 12, color: 'var(--t4)' }}>No stamp card programs.</div>
+            <div style={{ fontSize:15, color: 'var(--t4)' }}>No stamp card programs.</div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {stampPrograms.map(prog => {
@@ -242,16 +242,16 @@ function OverviewTab({ data }) {
                   <div key={prog.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', background: 'var(--bg2)', borderRadius: 8 }}>
                     <span style={{ display: 'flex' }}><EmojiIcon value={prog.icon} fallback="cup" size={18} /></span>
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--t1)' }}>{prog.name}</div>
-                      <div style={{ fontSize: 11, color: 'var(--t4)' }}>{cards.length} members · {totalStamps} stamps · {completions} completions</div>
+                      <div style={{ fontSize:15, fontWeight: 700, color: 'var(--t1)' }}>{prog.name}</div>
+                      <div style={{ fontSize:15, color: 'var(--t4)' }}>{cards.length} members · {totalStamps} stamps · {completions} completions</div>
                     </div>
-                    {!prog.active && <span style={{ fontSize: 10, color: 'var(--t4)', fontWeight: 600, padding: '1px 6px', borderRadius: 4, background: 'var(--bg3)' }}>Paused</span>}
+                    {!prog.active && <span style={{ fontSize:15, color: 'var(--t4)', fontWeight: 600, padding: '1px 6px', borderRadius: 4, background: 'var(--bg3)' }}>Paused</span>}
                   </div>
                 );
               })}
             </div>
           )}
-          <div style={{ marginTop: 10, fontSize: 13, fontWeight: 800, color: 'var(--acc)' }}>
+          <div style={{ marginTop: 10, fontSize:17, fontWeight: 800, color: 'var(--acc)' }}>
             {totalCompletions} total card{totalCompletions !== 1 ? 's' : ''} completed
           </div>
         </div>
@@ -280,7 +280,7 @@ function MembersTab({ data }) {
       <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
         {[{ id: 'spend', label: 'By spend' }, { id: 'points', label: 'By points' }, { id: 'visits', label: 'By visits' }].map(s => (
           <button key={s.id} onClick={() => setSortBy(s.id)} style={{
-            padding: '5px 12px', borderRadius: 8, fontSize: 11, fontWeight: 700, cursor: 'pointer',
+            padding: '5px 12px', borderRadius: 8, fontSize:15, fontWeight: 700, cursor: 'pointer',
             border: `1px solid ${sortBy === s.id ? 'var(--acc)' : 'var(--bdr)'}`,
             background: sortBy === s.id ? 'var(--acc-d)' : 'var(--bg2)',
             color: sortBy === s.id ? 'var(--acc)' : 'var(--t3)', fontFamily: 'inherit',
@@ -291,7 +291,7 @@ function MembersTab({ data }) {
       <div style={{ background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 10, overflow: 'hidden' }}>
         <div style={{
           display: 'grid', gridTemplateColumns: '30px 2fr 1fr 1fr 1fr 1fr',
-          gap: 6, padding: '10px 14px', fontSize: 10, fontWeight: 800, color: 'var(--t4)',
+          gap: 6, padding: '10px 14px', fontSize:15, fontWeight: 800, color: 'var(--t4)',
           textTransform: 'uppercase', letterSpacing: '.07em', background: 'var(--bg2)', borderBottom: '1px solid var(--bdr)',
         }}>
           <span>#</span><span>Member</span><span style={{ textAlign: 'right' }}>Spend</span>
@@ -304,24 +304,24 @@ function MembersTab({ data }) {
           return (
             <div key={m.customer_id} style={{
               display: 'grid', gridTemplateColumns: '30px 2fr 1fr 1fr 1fr 1fr',
-              gap: 6, padding: '8px 14px', fontSize: 12, alignItems: 'center',
+              gap: 6, padding: '8px 14px', fontSize:15, alignItems: 'center',
               borderBottom: '1px solid var(--bdr)',
               background: i < 3 ? 'rgba(232,116,60,0.04)' : 'transparent',
             }}>
-              <span style={{ fontWeight: 800, color: i < 3 ? 'var(--acc)' : 'var(--t4)', fontSize: 11 }}>{i + 1}</span>
+              <span style={{ fontWeight: 800, color: i < 3 ? 'var(--acc)' : 'var(--t4)', fontSize:15 }}>{i + 1}</span>
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontWeight: 700, color: 'var(--t1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name || 'Unnamed'}</div>
-                <div style={{ fontSize: 10, color: 'var(--t4)' }}>{showPhone(c.phone_raw || c.phone) || c.email || ''}</div>
+                <div style={{ fontSize:15, color: 'var(--t4)' }}>{showPhone(c.phone_raw || c.phone) || c.email || ''}</div>
               </div>
               <div style={{ textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--acc)' }}>{fmt((m.lifetime_spend_minor || 0) / 100)}</div>
               <div style={{ textAlign: 'right', fontFamily: 'var(--font-mono)', color: 'var(--t1)' }}>{(m.points_balance || 0).toLocaleString()}</div>
               <div style={{ textAlign: 'right', fontFamily: 'var(--font-mono)', color: 'var(--t2)' }}>{m.visit_count || 0}</div>
               <div style={{ textAlign: 'right' }}>
                 {tier ? (
-                  <span style={{ fontSize: 10, fontWeight: 600, padding: '1px 6px', borderRadius: 4, background: `${tier.color || 'var(--acc)'}20`, color: tier.color || 'var(--acc)' }}>
+                  <span style={{ fontSize:15, fontWeight: 600, padding: '1px 6px', borderRadius: 4, background: `${tier.color || 'var(--acc)'}20`, color: tier.color || 'var(--acc)' }}>
                     {tier.icon || ''} {tier.name}
                   </span>
-                ) : <span style={{ fontSize: 10, color: 'var(--t4)' }}>—</span>}
+                ) : <span style={{ fontSize:15, color: 'var(--t4)' }}>—</span>}
               </div>
             </div>
           );
@@ -336,7 +336,7 @@ function StampsTab({ data }) {
   const { stampPrograms, stampCards, stampTransactions, custNames } = data;
 
   if (stampPrograms.length === 0) {
-    return <div style={{ textAlign: 'center', padding: '48px 0', color: 'var(--t4)', fontSize: 13 }}>No stamp card programs configured.</div>;
+    return <div style={{ textAlign: 'center', padding: '48px 0', color: 'var(--t4)', fontSize:16 }}>No stamp card programs configured.</div>;
   }
 
   return (
@@ -357,9 +357,9 @@ function StampsTab({ data }) {
               <span style={{ display: 'flex' }}><EmojiIcon value={prog.icon} fallback="cup" size={28} /></span>
               <div>
                 <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--t1)' }}>{prog.name}</div>
-                <div style={{ fontSize: 12, color: 'var(--t4)' }}>{prog.stamps_required} stamps to complete · {prog.reward_description || 'Free item'}</div>
+                <div style={{ fontSize:15, color: 'var(--t4)' }}>{prog.stamps_required} stamps to complete · {prog.reward_description || 'Free item'}</div>
               </div>
-              {!prog.active && <span style={{ padding: '2px 8px', borderRadius: 6, fontSize: 11, fontWeight: 600, background: 'var(--bg3)', color: 'var(--t4)' }}>Paused</span>}
+              {!prog.active && <span style={{ padding: '2px 8px', borderRadius: 6, fontSize:15, fontWeight: 600, background: 'var(--bg3)', color: 'var(--t4)' }}>Paused</span>}
             </div>
 
             {/* Stats row */}
@@ -373,22 +373,22 @@ function StampsTab({ data }) {
             {/* Top stampers */}
             {topCards.length > 0 && (
               <>
-                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 6 }}>Top members</div>
+                <div style={{ fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 6 }}>Top members</div>
                 <div style={{ background: 'var(--bg2)', borderRadius: 8, overflow: 'hidden', border: '1px solid var(--bdr)' }}>
                   {topCards.map(card => {
                     const c = custNames[card.customer_id] || {};
                     const pct = Math.round((card.stamps_collected / prog.stamps_required) * 100);
                     return (
-                      <div key={card.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 12px', borderBottom: '1px solid var(--bdr)', fontSize: 12 }}>
+                      <div key={card.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 12px', borderBottom: '1px solid var(--bdr)', fontSize:15 }}>
                         <div style={{ flex: 1, fontWeight: 600, color: 'var(--t1)' }}>{c.name || 'Unnamed'}</div>
                         <div style={{ width: 80, height: 6, borderRadius: 3, background: 'var(--bg3)', overflow: 'hidden' }}>
                           <div style={{ width: `${pct}%`, height: '100%', borderRadius: 3, background: 'var(--acc)' }} />
                         </div>
-                        <div style={{ width: 60, textAlign: 'right', fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--t2)' }}>
+                        <div style={{ width: 60, textAlign: 'right', fontFamily: 'var(--font-mono)', fontSize:15, color: 'var(--t2)' }}>
                           {card.stamps_collected}/{prog.stamps_required}
                         </div>
                         {card.completed_count > 0 && (
-                          <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--grn,#4caf50)' }}>{card.completed_count}×</span>
+                          <span style={{ fontSize:15, fontWeight: 700, color: 'var(--grn,#4caf50)' }}>{card.completed_count}×</span>
                         )}
                       </div>
                     );
@@ -436,7 +436,7 @@ function TransactionsTab({ data }) {
       <div style={{ display: 'flex', gap: 6, marginBottom: 14 }}>
         {[{ id: 'all', label: 'All points' }, { id: 'earn', label: 'Earned' }, { id: 'redeem', label: 'Redeemed' }, { id: 'stamps', label: 'Stamp activity' }].map(f => (
           <button key={f.id} onClick={() => setFilter(f.id)} style={{
-            padding: '5px 12px', borderRadius: 8, fontSize: 11, fontWeight: 700, cursor: 'pointer',
+            padding: '5px 12px', borderRadius: 8, fontSize:15, fontWeight: 700, cursor: 'pointer',
             border: `1px solid ${filter === f.id ? 'var(--acc)' : 'var(--bdr)'}`,
             background: filter === f.id ? 'var(--acc-d)' : 'var(--bg2)',
             color: filter === f.id ? 'var(--acc)' : 'var(--t3)', fontFamily: 'inherit',
@@ -445,12 +445,12 @@ function TransactionsTab({ data }) {
       </div>
 
       {filtered.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: '40px 0', color: 'var(--t4)', fontSize: 13 }}>No transactions in this period.</div>
+        <div style={{ textAlign: 'center', padding: '40px 0', color: 'var(--t4)', fontSize:16 }}>No transactions in this period.</div>
       ) : (
         <div style={{ background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 10, overflow: 'hidden', maxHeight: 500, overflowY: 'auto' }}>
           <div style={{
             display: 'grid', gridTemplateColumns: '140px 1.5fr 1fr auto',
-            gap: 6, padding: '10px 14px', fontSize: 10, fontWeight: 800, color: 'var(--t4)',
+            gap: 6, padding: '10px 14px', fontSize:15, fontWeight: 800, color: 'var(--t4)',
             textTransform: 'uppercase', letterSpacing: '.07em', background: 'var(--bg2)', borderBottom: '1px solid var(--bdr)',
             position: 'sticky', top: 0,
           }}>
@@ -461,11 +461,11 @@ function TransactionsTab({ data }) {
             return (
               <div key={t.id || i} style={{
                 display: 'grid', gridTemplateColumns: '140px 1.5fr 1fr auto',
-                gap: 6, padding: '8px 14px', fontSize: 12, borderBottom: '1px solid var(--bdr)', alignItems: 'center',
+                gap: 6, padding: '8px 14px', fontSize:15, borderBottom: '1px solid var(--bdr)', alignItems: 'center',
               }}>
-                <span style={{ color: 'var(--t3)', fontSize: 11 }}>{zoneOr() ? localeString(new Date(t.created_at), { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: zoneOr() }) : ''}</span>
+                <span style={{ color: 'var(--t3)', fontSize:15 }}>{zoneOr() ? localeString(new Date(t.created_at), { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: zoneOr() }) : ''}</span>
                 <span style={{ color: 'var(--t1)', fontWeight: 600 }}>{c.name || 'Unnamed'}</span>
-                <span style={{ color: 'var(--t4)', fontSize: 11 }}>{t.source || t.items || t.type || ''}</span>
+                <span style={{ color: 'var(--t4)', fontSize:15 }}>{t.source || t.items || t.type || ''}</span>
                 <span style={{
                   textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 700,
                   color: t._type === 'stamp' ? 'var(--acc)' : (t.points > 0 ? 'var(--grn,#4caf50)' : 'var(--red,#cc5959)'),

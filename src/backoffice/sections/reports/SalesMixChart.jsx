@@ -31,7 +31,7 @@ export function ShareChart({ money, share, names = {}, tones = {}, fmt }) {
         return (
           <g key={p}>
             <line x1={padL} y1={y} x2={padL + chartW} y2={y} stroke="var(--bdr)" strokeDasharray="2 3"/>
-            <text x={padL - 4} y={y + 3} fontSize="9" fill="var(--t4)" textAnchor="end" fontFamily="var(--font-mono)">{p}%</text>
+            <text x={padL - 4} y={y + 3} fontSize="12" fill="var(--t4)" textAnchor="end" fontFamily="var(--font-mono)">{p}%</text>
           </g>
         );
       })}
@@ -57,7 +57,7 @@ export function ShareChart({ money, share, names = {}, tones = {}, fmt }) {
               );
             })}
             {i % every === 0 && (
-              <text x={x + w / 2} y={H - 10} fontSize="9" fill="var(--t4)" textAnchor="middle" fontFamily="var(--font-mono)">{label(k)}</text>
+              <text x={x + w / 2} y={H - 10} fontSize="12" fill="var(--t4)" textAnchor="middle" fontFamily="var(--font-mono)">{label(k)}</text>
             )}
           </g>
         );
@@ -71,7 +71,7 @@ export function ShareLegend({ keys = [], names = {}, tones = {} }) {
   return (
     <div style={{ display:'flex', gap:10, flexWrap:'wrap' }}>
       {keys.map((k) => (
-        <span key={k} style={{ display:'inline-flex', alignItems:'center', gap:4, fontSize:10, color:'var(--t3)', textTransform:'none', letterSpacing:'normal' }}>
+        <span key={k} style={{ display:'inline-flex', alignItems:'center', gap:4, fontSize:15, color:'var(--t3)', textTransform:'none' }}>
           <span style={{ width:10, height:10, borderRadius:2, background: toneVar(tones[k]) }}/>
           {names[k] || k}
         </span>

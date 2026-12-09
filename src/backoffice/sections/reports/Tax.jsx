@@ -93,7 +93,7 @@ function VatNotes({ ledger, loyaltyVat, fmt, hasRates, venue }) {
   const amber = flaggedLines(ledger, venue);
   const mismatch = (ledger.mismatched || []).map((m) => `${m.ref || m.id}: ${m.reason}`);
   return (
-    <div style={{ marginBottom: 14, fontSize: 12, lineHeight: 1.7 }}>
+    <div style={{ marginBottom: 14, fontSize:15, lineHeight: 1.7 }}>
       {hasRates && red.map((l) => <div key={l} style={{ color: 'var(--red)', fontWeight: 700 }}>{l}</div>)}
       {amber.map((l) => <div key={l} style={{ color: 'var(--amber)' }}>{l}</div>)}
       {mismatch.map((l) => <div key={l} style={{ color: 'var(--amber)' }}>{l}</div>)}
@@ -161,7 +161,7 @@ function TaxOne({ checks, fmt, sites, rangeFrom, rangeTo, locationId = null }) {
     downloadCsv(`tax-by-order-type-${new Date().toISOString().slice(0,10)}.csv`, csv);
   };
 
-  if (other.loading) return <div style={{ textAlign:'center', padding:'48px 0', color:'var(--t4)', fontSize:13 }}>Loading this site's tax rates…</div>;
+  if (other.loading) return <div style={{ textAlign:'center', padding:'48px 0', color:'var(--t4)', fontSize:16 }}>Loading this site's tax rates…</div>;
   if (checks.length === 0) return <EmptyState icon="money" message="No checks in this period."/>;
   if (!hasRates && !(other.other && (other.failed || !other.menu?.taxLoaded))) return <EmptyState icon="money" message="No tax rates configured. Set them up under Settings → Tax to see breakdowns here."/>;
 
@@ -171,10 +171,10 @@ function TaxOne({ checks, fmt, sites, rangeFrom, rangeTo, locationId = null }) {
   return (
     <div>
       {other.other && (other.failed || !other.menu?.taxLoaded) && (
-        <div style={{ marginBottom:10, fontSize:11, color:'var(--amber)' }}>{other.site.name}: the tax rates could not be read, so each check shows the tax stored on it with no rate breakdown.</div>
+        <div style={{ marginBottom:10, fontSize:15, color:'var(--amber)' }}>{other.site.name}: the tax rates could not be read, so each check shows the tax stored on it with no rate breakdown.</div>
       )}
       {siteId && lookback.failed.includes(siteId) && (
-        <div style={{ marginBottom:10, fontSize:11, color:'var(--amber)' }}>Refunds made in this period on sales closed before it could not be read, so {tw.tax} refunded may be short.</div>
+        <div style={{ marginBottom:10, fontSize:15, color:'var(--amber)' }}>Refunds made in this period on sales closed before it could not be read, so {tw.tax} refunded may be short.</div>
       )}
       <div style={{ display:'grid', gridTemplateColumns:'repeat(4,1fr)', gap:10, marginBottom:12 }}>
         <StatTile label={`${tw.Tax} on sales`} value={fmt(ledger.salesVat)} color="var(--acc)" sub={`${ledger.count} sales${ledger.noVatCount ? ` · ${ledger.noVatCount} with no ${tw.tax}` : ''}`}/>
@@ -194,10 +194,10 @@ function TaxOne({ checks, fmt, sites, rangeFrom, rangeTo, locationId = null }) {
       {/* Per rate */}
       <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, overflow:'hidden', marginBottom:14 }}>
         <div style={{ padding:'10px 14px', background:'var(--bg3)', borderBottom:'1px solid var(--bdr)', display:'flex', justifyContent:'space-between', alignItems:'center' }}>
-          <span style={{ fontSize:11, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.06em' }}>Tax by rate</span>
+          <span style={{ fontSize:15, fontWeight:700, color:'var(--t4)' }}>Tax by rate</span>
           <ExportBtn onClick={onExportRates}/>
         </div>
-        <div style={{ display:'grid', gridTemplateColumns:'1.5fr 100px 80px 100px 110px 100px 70px', padding:'8px 14px', borderBottom:'1px solid var(--bdr)', fontSize:10, fontWeight:700, color:'var(--t4)', letterSpacing:'.05em', textTransform:'uppercase', gap:8 }}>
+        <div style={{ display:'grid', gridTemplateColumns:'1.5fr 100px 80px 100px 110px 100px 70px', padding:'8px 14px', borderBottom:'1px solid var(--bdr)', fontSize:15, fontWeight:700, color:'var(--t4)', gap:8 }}>
           <span>Rate</span>
           <span>Type</span>
           <span style={{ textAlign:'right' }}>Rate</span>
@@ -207,11 +207,11 @@ function TaxOne({ checks, fmt, sites, rangeFrom, rangeTo, locationId = null }) {
           <span style={{ textAlign:'right' }}>Lines</span>
         </div>
         {analysis.rateRows.length === 0 ? (
-          <div style={{ padding:'18px 14px', fontSize:12, color:'var(--t4)', textAlign:'center' }}>No taxed line items in this period.</div>
+          <div style={{ padding:'18px 14px', fontSize:15, color:'var(--t4)', textAlign:'center' }}>No taxed line items in this period.</div>
         ) : analysis.rateRows.map((r, i) => (
-          <div key={r.rateId} style={{ display:'grid', gridTemplateColumns:'1.5fr 100px 80px 100px 110px 100px 70px', padding:'10px 14px', borderBottom: i === analysis.rateRows.length - 1 ? 'none' : '1px solid var(--bdr)', fontSize:12, alignItems:'center', gap:8 }}>
+          <div key={r.rateId} style={{ display:'grid', gridTemplateColumns:'1.5fr 100px 80px 100px 110px 100px 70px', padding:'10px 14px', borderBottom: i === analysis.rateRows.length - 1 ? 'none' : '1px solid var(--bdr)', fontSize:15, alignItems:'center', gap:8 }}>
             <span style={{ color:'var(--t1)', fontWeight:600 }}>{r.label}</span>
-            <span style={{ color:'var(--t3)', fontSize:11 }}>{r.type === 'inclusive' ? 'Inclusive' : 'Exclusive'}</span>
+            <span style={{ color:'var(--t3)', fontSize:15 }}>{r.type === 'inclusive' ? 'Inclusive' : 'Exclusive'}</span>
             <span style={{ textAlign:'right', color:'var(--t2)', fontFamily:'var(--font-mono)' }}>{(r.rate * 100).toFixed(2)}%</span>
             <span style={{ textAlign:'right', color:'var(--t2)', fontFamily:'var(--font-mono)' }}>{fmt(r.net)}</span>
             <span style={{ textAlign:'right', color:'var(--acc)', fontFamily:'var(--font-mono)', fontWeight:700 }}>{fmt(r.tax)}</span>
@@ -224,10 +224,10 @@ function TaxOne({ checks, fmt, sites, rangeFrom, rangeTo, locationId = null }) {
       {/* Per order type */}
       <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, overflow:'hidden' }}>
         <div style={{ padding:'10px 14px', background:'var(--bg3)', borderBottom:'1px solid var(--bdr)', display:'flex', justifyContent:'space-between', alignItems:'center' }}>
-          <span style={{ fontSize:11, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.06em' }}>Tax by order type</span>
+          <span style={{ fontSize:15, fontWeight:700, color:'var(--t4)' }}>Tax by order type</span>
           <ExportBtn onClick={onExportTypes}/>
         </div>
-        <div style={{ display:'grid', gridTemplateColumns:'1.4fr 80px 110px 110px 110px', padding:'8px 14px', borderBottom:'1px solid var(--bdr)', fontSize:10, fontWeight:700, color:'var(--t4)', letterSpacing:'.05em', textTransform:'uppercase', gap:8 }}>
+        <div style={{ display:'grid', gridTemplateColumns:'1.4fr 80px 110px 110px 110px', padding:'8px 14px', borderBottom:'1px solid var(--bdr)', fontSize:15, fontWeight:700, color:'var(--t4)', gap:8 }}>
           <span>Order type</span>
           <span style={{ textAlign:'right' }}>Checks</span>
           <span style={{ textAlign:'right' }}>Net</span>
@@ -235,7 +235,7 @@ function TaxOne({ checks, fmt, sites, rangeFrom, rangeTo, locationId = null }) {
           <span style={{ textAlign:'right' }}>Gross</span>
         </div>
         {analysis.orderTypeRows.map((r, i) => (
-          <div key={r.orderType} style={{ display:'grid', gridTemplateColumns:'1.4fr 80px 110px 110px 110px', padding:'10px 14px', borderBottom: i === analysis.orderTypeRows.length - 1 ? 'none' : '1px solid var(--bdr)', fontSize:12, alignItems:'center', gap:8 }}>
+          <div key={r.orderType} style={{ display:'grid', gridTemplateColumns:'1.4fr 80px 110px 110px 110px', padding:'10px 14px', borderBottom: i === analysis.orderTypeRows.length - 1 ? 'none' : '1px solid var(--bdr)', fontSize:15, alignItems:'center', gap:8 }}>
             <span style={{ color:'var(--t1)', fontWeight:600 }}>{r.orderType}</span>
             <span style={{ textAlign:'right', color:'var(--t2)', fontFamily:'var(--font-mono)' }}>{r.checks}</span>
             <span style={{ textAlign:'right', color:'var(--t2)', fontFamily:'var(--font-mono)' }}>{fmt(r.net)}</span>
@@ -245,7 +245,7 @@ function TaxOne({ checks, fmt, sites, rangeFrom, rangeTo, locationId = null }) {
         ))}
       </div>
 
-      <div style={{ marginTop:14, padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:11, color:'var(--t4)', lineHeight:1.7 }}>
+      <div style={{ marginTop:14, padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:15, color:'var(--t4)', lineHeight:1.7 }}>
         {`ⓘ ${tw.Tax} on sales is what each sale booked when it was saved (the Back Office item rules, per order type). Refunds come off on the day the refund was made, the same as Daily trading, the Owner app and Xero. The split by rate is the record each sale stored; an older sale with no record is worked out again through the POS's engine. Variance is the ${tw.tax} booked against the item rules as they are today, and names the sales behind it. A sale with no ${tw.tax} recorded is shown in red and counted as 0, never hidden.`}
       </div>
     </div>
@@ -283,7 +283,7 @@ function TaxSites(props) {
     ]);
   };
 
-  if (loading) return <div style={{ textAlign:'center', padding:'48px 0', color:'var(--t4)', fontSize:13 }}>Loading each site's tax rates…</div>;
+  if (loading) return <div style={{ textAlign:'center', padding:'48px 0', color:'var(--t4)', fontSize:16 }}>Loading each site's tax rates…</div>;
   if (parts.every(p => p.rows.length === 0)) return <EmptyState icon="money" message="No checks at these sites in this period."/>;
 
   // 5.12.57: each site's lines in its own tax word; the shared lines in the neutral word when the
@@ -343,7 +343,7 @@ function TaxSites(props) {
               label: (
                 <span>
                   <span style={{ color:'var(--t1)', fontWeight:600 }}>{r.label}</span>
-                  <span style={{ color:'var(--t4)', fontSize:10, marginLeft:6 }}>{(r.rate * 100).toFixed(2)}% · {r.type === 'inclusive' ? 'Inclusive' : 'Exclusive'} · net {b.fmt(r.net)}</span>
+                  <span style={{ color:'var(--t4)', fontSize:15, marginLeft:6 }}>{(r.rate * 100).toFixed(2)}% · {r.type === 'inclusive' ? 'Inclusive' : 'Exclusive'} · net {b.fmt(r.net)}</span>
                 </span>
               ),
             }))}/>
@@ -352,14 +352,14 @@ function TaxSites(props) {
               label: (
                 <span>
                   <span style={{ color:'var(--t1)', fontWeight:600 }}>{r.label}</span>
-                  <span style={{ color:'var(--t4)', fontSize:10, marginLeft:6 }}>{fmtN(r.checks)} check{r.checks === 1 ? '' : 's'} · net {b.fmt(r.net)}</span>
+                  <span style={{ color:'var(--t4)', fontSize:15, marginLeft:6 }}>{fmtN(r.checks)} check{r.checks === 1 ? '' : 's'} · net {b.fmt(r.net)}</span>
                 </span>
               ),
             }))}/>
           </>
         );
       }}</Blocks>
-      <div style={{ padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:11, color:'var(--t4)', lineHeight:1.7 }}>
+      <div style={{ padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:15, color:'var(--t4)', lineHeight:1.7 }}>
         {`ⓘ Each site's checks are read on their own record or their own site's rates, through the same tax engine the POS used; the signed in site's rates are never applied to another site. A rate with the same name, percentage and kind at two sites is one line. ${twAll.Tax} on sales is what each sale booked; refunds come off on the day they were made; a sale with no ${twAll.tax} recorded is named in red. Variance is ${twAll.tax} booked against the item rules, per site.`}
       </div>
     </div>

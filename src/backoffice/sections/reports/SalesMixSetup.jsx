@@ -29,11 +29,11 @@ import {
 } from '../../../lib/salesMixView.js';
 
 const NONE = Object.freeze([]);
-const inp = { background:'var(--bg3)', border:'1.5px solid var(--bdr2)', borderRadius:9, padding:'8px 11px', color:'var(--t1)', fontSize:13, fontFamily:'inherit', outline:'none', width:'100%', boxSizing:'border-box' };
-const th = { fontSize:11, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.06em', textAlign:'left', padding:'8px 10px', borderBottom:'1px solid var(--bdr)' };
-const td = { padding:'10px 10px', borderBottom:'1px solid var(--bdr)', verticalAlign:'top', fontSize:13 };
-const small = { fontSize:11, color:'var(--t4)', marginTop:3, lineHeight:1.4 };
-const secondaryBtn = { padding:'9px 14px', borderRadius:12, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr2)', color:'var(--t2)', fontSize:13, fontWeight:600 };
+const inp = { background:'var(--bg3)', border:'1.5px solid var(--bdr2)', borderRadius:9, padding:'8px 11px', color:'var(--t1)', fontSize:16, fontFamily:'inherit', outline:'none', width:'100%', boxSizing:'border-box' };
+const th = { fontSize:15, fontWeight:700, color:'var(--t4)', textAlign:'left', padding:'8px 10px', borderBottom:'1px solid var(--bdr)' };
+const td = { padding:'10px 10px', borderBottom:'1px solid var(--bdr)', verticalAlign:'top', fontSize:16 };
+const small = { fontSize:15, color:'var(--t4)', marginTop:3, lineHeight:1.4 };
+const secondaryBtn = { padding:'9px 14px', borderRadius:12, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr2)', color:'var(--t2)', fontSize:17, fontWeight:600 };
 
 // `mapping` is not read here: a Xero override is already flagged on each setup row (row.xero).
 // The dialog is MOUNTED only while open (8 Oct 2026, review): Cancel, the cross, the backdrop
@@ -134,20 +134,20 @@ function SetupDialog({ onClose, siteName = '', categories = [], setup, fmt, auto
           <button onClick={close} aria-label="Close" style={{ background:'none', border:'none', color:'var(--t4)', cursor:'pointer', fontSize:20, lineHeight:1 }}>×</button>
         </div>
         {auto && <Callout><b>More than half of item sales have no group yet.</b></Callout>}
-        <div style={{ fontSize:12.5, color:'var(--t3)', lineHeight:1.5 }}>
+        <div style={{ fontSize:16, color:'var(--t3)', lineHeight:1.5 }}>
           Pick a group for each top level category. Sub categories follow their parent. The same groups show in Sales mix, the Business summary, the Z report, the owner app and the Xero invoice.
         </div>
-        <div style={{ fontSize:11.5, color:'var(--t4)', marginTop:6 }}>{siteName ? `${siteName} · ` : ''}Set at this site. Other sites set their own groups.</div>
+        <div style={{ fontSize:15, color:'var(--t4)', marginTop:6 }}>{siteName ? `${siteName} · ` : ''}Set at this site. Other sites set their own groups.</div>
 
         {rows.length === 0 ? (
           <>
-            <div style={{ fontSize:13, color:'var(--t2)', margin:'18px 0' }}>No categories at this site yet. Add them in Menu Manager first.</div>
+            <div style={{ fontSize:16, color:'var(--t2)', margin:'18px 0' }}>No categories at this site yet. Add them in Menu Manager first.</div>
             <div style={{ display:'flex', justifyContent:'flex-end' }}><button onClick={close} style={secondaryBtn}>Cancel</button></div>
           </>
         ) : (
           <>
             {/* Readable text; only the count carries the colour (amber on white is 2:1, too faint for a sentence). */}
-            <div style={{ fontSize:12.5, margin:'14px 0 10px', color:'var(--t2)' }}>
+            <div style={{ fontSize:16, margin:'14px 0 10px', color:'var(--t2)' }}>
               <b style={{ color: status.ok ? 'var(--grn)' : 'var(--amber, #F5A623)' }}>{status.strong}</b>{status.rest}
             </div>
 
@@ -196,7 +196,7 @@ function SetupDialog({ onClose, siteName = '', categories = [], setup, fmt, auto
                               }}
                               onBlur={() => { if (row.id in custom && !bad) commitCustom(row); }}
                             />
-                            <button onClick={() => { if (!bad) commitCustom(row); }} style={{ ...secondaryBtn, padding:'7px 10px', fontSize:12 }}>Done</button>
+                            <button onClick={() => { if (!bad) commitCustom(row); }} style={{ ...secondaryBtn, padding:'7px 10px', fontSize:15 }}>Done</button>
                           </div>
                         ) : (
                           <select value={setupValueFor(value)} onChange={(e) => pick(row, e.target.value)} style={{ ...inp, cursor:'pointer' }} aria-label={`Group for ${row.label}`}>
@@ -219,7 +219,7 @@ function SetupDialog({ onClose, siteName = '', categories = [], setup, fmt, auto
             </table>
 
             <div style={{ display:'flex', alignItems:'center', gap:12, marginTop:14, flexWrap:'wrap' }}>
-              <div style={{ flex:1, minWidth:220, fontSize:11.5, color:'var(--t4)', lineHeight:1.5 }}>
+              <div style={{ flex:1, minWidth:220, fontSize:15, color:'var(--t4)', lineHeight:1.5 }}>
                 Writes the Accounting group of each category, the same field as Menu Manager, Edit category. The POS gets it with the next Push to POS; reports and the owner app use it at once.
               </div>
               <button onClick={close} style={secondaryBtn} disabled={saving}>Cancel</button>

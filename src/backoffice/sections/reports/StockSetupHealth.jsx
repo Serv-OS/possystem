@@ -68,7 +68,7 @@ export default function StockSetupHealth({ orgId, sites, siteById, range, compar
   return (
     <StockReportFrame title={TITLE} sub={SUB} meta={meta} extraLines={notes} onExport={ex.run} exportLabel={ex.atOnce ? 'Export CSV' : 'Export all rows as a file'} onShare={onShare ? share : undefined}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
-        <span style={{ fontSize: 12.5, color: 'var(--t3)' }}>Recipes over target and recipes missing a cost: {LATER_WORDS.recipes.toLowerCase()}.</span>
+        <span style={{ fontSize:16, color: 'var(--t3)' }}>Recipes over target and recipes missing a cost: {LATER_WORDS.recipes.toLowerCase()}.</span>
       </div>
 
       {error && <StockError error={error} />}
@@ -79,7 +79,7 @@ export default function StockSetupHealth({ orgId, sites, siteById, range, compar
           <SiteTotalsTable meta={meta} totals={shownTotals} columns={TOTALS} layout={layout} rag={RAG} onSite={(id) => { setSite(id); setSort(null); }} then={then?.totals || null} thenLoaded={thenLoaded} compare={compare} />
 
           <div style={{ display: 'grid', gap: 8, margin: '12px 0' }}>
-            {outOfStep.length === 0 && <div style={{ fontSize: 12.5, color: 'var(--t3)' }}>Sites out of step: none. Every site row matches its company record.</div>}
+            {outOfStep.length === 0 && <div style={{ fontSize:16, color: 'var(--t3)' }}>Sites out of step: none. Every site row matches its company record.</div>}
             {outOfStep.map((t) => {
               const st = fixing[t.location_id];
               return (
@@ -100,9 +100,9 @@ export default function StockSetupHealth({ orgId, sites, siteById, range, compar
           </div>
 
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', margin: '12px 0 10px' }}>
-            <b style={{ fontSize: 14 }}>{site ? `Detail for ${nameOf(site)}` : 'Detail'}</b>
+            <b style={{ fontSize:17 }}>{site ? `Detail for ${nameOf(site)}` : 'Detail'}</b>
             {site && <Btn kind="link" small onClick={() => { setSite(null); setSort(null); }}>Every site</Btn>}
-            {!site && <span style={{ fontSize: 12, color: 'var(--t4)' }}>Click a site for the products sold with no recipe and the rows out of step.</span>}
+            {!site && <span style={{ fontSize:15, color: 'var(--t4)' }}>Click a site for the products sold with no recipe and the rows out of step.</span>}
           </div>
           {site && (
             <>

@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    v: '5.12.258',
+    date: '9 Dec 2026',
+    items: [
+      'Back Office, Reports: new look on the Reports list, every sales, staff, fiscal, order, kitchen and loyalty report, Stock and GP, Inventory reports and Card payments. Bigger text, bigger buttons and boxes, no labels in capitals, and every report uses the whole screen.',
+      'Each report now opens with its own name as the title, the days it covers under it, and bigger number tiles. Charts are taller with bigger labels. The printed Z report is unchanged.',
+      'The number tiles and small labels inside Inventory, Produce and Purchasing are the same bigger size too.',
+    ],
+  },
+  {
     v: '5.12.257',
     date: '9 Dec 2026',
     items: [

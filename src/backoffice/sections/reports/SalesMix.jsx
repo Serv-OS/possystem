@@ -44,15 +44,15 @@ import {
 
 const NONE = Object.freeze([]);
 const cardSt = { background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, padding:16, marginBottom:14 };
-const capsSt = { fontSize:11, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em' };
-const noteSt = { fontSize:11.5, color:'var(--t4)', lineHeight:1.5 };
-const greySt = { fontSize:11, color:'var(--t4)' };
+const capsSt = { fontSize:15, fontWeight:700, color:'var(--t4)' };
+const noteSt = { fontSize:15, color:'var(--t4)', lineHeight:1.5 };
+const greySt = { fontSize:15, color:'var(--t4)' };
 // A warning sentence in readable text (var(--t2)) with an amber edge: amber text on the light
 // theme's white is 2:1, far too faint for a line a manager must read (8 Oct 2026, review).
-const warnLineSt = { fontSize:11, color:'var(--t2)', borderLeft:'3px solid var(--amber, #F5A623)', paddingLeft:8 };
+const warnLineSt = { fontSize:15, color:'var(--t2)', borderLeft:'3px solid var(--amber, #F5A623)', paddingLeft:8 };
 const NO_MENU_ACCESS = 'Groups are set in Menu. Ask the owner.';
-const linkBtn = { background:'none', border:'none', padding:0, color:'var(--t3)', textDecoration:'underline', cursor:'pointer', fontFamily:'inherit', fontSize:12 };
-const centreSt = { textAlign:'center', padding:'48px 0', color:'var(--t4)', fontSize:13 };
+const linkBtn = { background:'none', border:'none', padding:0, color:'var(--t3)', textDecoration:'underline', cursor:'pointer', fontFamily:'inherit', fontSize:15 };
+const centreSt = { textAlign:'center', padding:'48px 0', color:'var(--t4)', fontSize:16 };
 const numSt = { fontVariantNumeric:'tabular-nums' };
 
 // The panel is remembered as seen per site for the browser session; a browser that refuses
@@ -120,7 +120,7 @@ function SalesMixOne({ checks, prevChecks = NONE, fmt, fmtN, locationConfig, com
 
       <div style={{ display:'flex', gap:8, alignItems:'center', marginBottom:12, flexWrap:'wrap' }}>
         <div>
-          <div style={{ fontSize:12, color:'var(--t3)' }}>Each group's share of item sales.</div>
+          <div style={{ fontSize:15, color:'var(--t3)' }}>Each group's share of item sales.</div>
           {mappingHasOverrides(mapping) && <div style={greySt}>Some groups are set in Xero step 3. Those win.</div>}
           {one.mappingFailed && <div style={greySt}>Xero groups could not be read for {site}. Groups come from the menu categories alone.</div>}
         </div>
@@ -223,7 +223,7 @@ function ChartCard({ series, share, view, fmt }) {
         <ShareLegend keys={keys} names={names} tones={tones}/>
       </div>
       {series.xKeys.length === 0
-        ? <div style={{ textAlign:'center', padding:'32px 0', color:'var(--t4)', fontSize:12 }}>No sales to draw.</div>
+        ? <div style={{ textAlign:'center', padding:'32px 0', color:'var(--t4)', fontSize:15 }}>No sales to draw.</div>
         : <ShareChart money={series} share={share} names={names} tones={tones} fmt={fmt}/>}
     </div>
   );
@@ -232,7 +232,7 @@ function ChartCard({ series, share, view, fmt }) {
 function GroupCell({ r, onToggle }) {
   return (
     <button onClick={onToggle} aria-expanded={r.open} aria-label={`${r.open ? 'Hide' : 'Show'} ${r.name} categories`}
-      style={{ display:'inline-flex', alignItems:'center', gap:8, background:'none', border:'none', padding:0, cursor:'pointer', fontFamily:'inherit', fontSize:13, color:'var(--t1)' }}>
+      style={{ display:'inline-flex', alignItems:'center', gap:8, background:'none', border:'none', padding:0, cursor:'pointer', fontFamily:'inherit', fontSize:16, color:'var(--t1)' }}>
       <span style={{ color:'var(--t4)', width:10, display:'inline-block' }}>{r.open ? '▾' : '▸'}</span>
       <span style={{ width:8, height:8, borderRadius:2, background: toneVar(r.tone), flexShrink:0 }}/>
       <span style={{ fontWeight:700 }}>{r.name}</span>
@@ -286,7 +286,7 @@ function Stack({ money, share, bold }) {
   return (
     <div style={{ display:'flex', flexDirection:'column', alignItems:'flex-end', gap:2 }}>
       <span style={{ ...numSt, fontWeight: bold ? 700 : 500, color:'var(--t1)' }}>{money}</span>
-      <span style={{ fontSize:11, color:'var(--t4)' }}>{share}%</span>
+      <span style={{ fontSize:15, color:'var(--t4)' }}>{share}%</span>
     </div>
   );
 }
@@ -300,7 +300,7 @@ function DaypartCard({ dayparts, view, fmt }) {
     { key:'period', label:'Period', render: (r) => (
       <>
         <div style={{ fontWeight:700, color:'var(--t1)' }}>{r.name}</div>
-        {r.sub && <div style={{ fontSize:11, color:'var(--t4)' }}>{r.sub}</div>}
+        {r.sub && <div style={{ fontSize:15, color:'var(--t4)' }}>{r.sub}</div>}
       </>
     ) },
     ...dayparts.keys.map((k) => ({ key: k, label: names[k] || k, align:'right', render: (r) => <Stack money={fmt(r.groups[k] || 0)} share={r.shares[k] ?? 0}/> })),
