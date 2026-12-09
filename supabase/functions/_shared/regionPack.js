@@ -219,6 +219,22 @@ export function smsFromFor({ venue = null, to = '', ukFrom = '', usFrom = '' } =
 }
 
 /**
+ * 5.12.262: a US venue's text always ends with how to opt out (US carrier rule for a registered
+ * campaign; the words match src/lib/smsConsent.js). A text that already says STOP is left alone,
+ * and so is every text from a venue outside the US.
+ * @param {string} message
+ * @param {object|string|null} venue a venue row or a currency code
+ */
+export const SMS_STOP_WORDS = 'Reply STOP to opt out.';
+export function withStopWords(message, venue) {
+  const text = String(message ?? '');
+  const known = venue && (typeof venue === 'string' ? venue.trim() : (venue.country || venue.currency));
+  if (!text.trim() || !known || regionOf(venue) !== 'US') return text;
+  if (/\bSTOP\b/i.test(text)) return text;
+  return `${text.replace(/\s+$/, '')} ${SMS_STOP_WORDS}`;
+}
+
+/**
  * A date the venue's way: 'DD/MM/YYYY' (UK, Ireland) or 'MM/DD/YYYY' (US), from 'YYYY-MM-DD'.
  * Anything that is not a date reads as an empty string.
  */

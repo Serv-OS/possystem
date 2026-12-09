@@ -41,6 +41,7 @@ import { Icon } from '../../components/ServOSIcons';
 import { displayOrder, isComboPick } from '../../lib/combo';
 import { linesWithoutPicks, comboFieldsOf } from '../../lib/online/comboCart';
 import { activeCountry, activeRegionPack } from '../../lib/regionPack';   // 5.12.57: phone example follows the venue
+import SmsConsentNote from '../../components/SmsConsentNote';   // 5.12.262: US text consent line
 
 // vatGate / onRetryRates (8 Oct 2026): ratesGate's answer from the surface (null when the venue's
 // tax rates are in) and the way to load them again. Payment never opens while it is shut.
@@ -843,6 +844,7 @@ export default function QrCheckout({ cart, theme, location, tableId, tableLabel,
             <Field label="Phone" value={phone} onChange={setPhone} placeholder={activeCountry() === 'US' ? activeRegionPack().phoneFormat : '07700 900000'} type="tel" theme={theme} cardBdr={cardBdr} inputBg={inputBg}/>
             <Field label="Email (optional)" value={email} onChange={setEmail} placeholder="for receipt" type="email" theme={theme} cardBdr={cardBdr} inputBg={inputBg}/>
           </div>
+          <SmsConsentNote venue={activeCountry() === 'US' ? 'USD' : null} venueName={location?.name} about="order" style={{ marginTop: -4, marginBottom: 10 }} />
           <Field label="Notes for the kitchen (optional)" value={notes} onChange={setNotes} placeholder="Allergies, preferences, etc." theme={theme} cardBdr={cardBdr} inputBg={inputBg}/>
 
           {/* v5.5.150: Pay-now / Open-tab choice — only when venue allows

@@ -43,6 +43,7 @@ import { recordDeliverySurcharge } from '../../lib/delivery/quoteService';
 // 5.12.35: the delivery address, its quote and every coverage word have one home
 // (lib/online/deliveryCoverage.js), shared with the menu page's address sheet.
 import { EMPTY_DELIVERY, canCheckAddress, quoteDeliveryAddress, withQuote, typeAddress, typePostcode, pickAddress, deliveryBlockWords, postcodeLabel, addressCountry } from '../../lib/online/deliveryCoverage';
+import SmsConsentNote from '../../components/SmsConsentNote';   // 5.12.262: US text consent line
 import { dispatchDelivery } from '../../lib/delivery/dispatch';
 import { sendEmailReceipt } from '../../lib/sendReceipt';
 // 5.12.34: the slot rule and the Day / Time pick are shared with the menu page's Order timing sheet.
@@ -1932,6 +1933,7 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
             <Field label="Phone" value={phone} onChange={setPhone} placeholder={addressCountry(location) === 'us' ? activeRegionPack().phoneFormat : '07700 900000'} type="tel" required theme={theme} cardBdr={cardBdr} inputBg={inputBg}/>
             <Field label="Email" value={email} onChange={setEmail} placeholder="you@example.com" type="email" required theme={theme} cardBdr={cardBdr} inputBg={inputBg}/>
           </div>
+          <SmsConsentNote venue={location} venueName={location?.name} about="order" style={{ marginTop: -4, marginBottom: 10 }} />
           {/* v5.5.243: Loyalty member detection hint */}
           {loyaltyHint && !loyaltyHintDismissed && !loyalty?.verified && (
             <div style={{

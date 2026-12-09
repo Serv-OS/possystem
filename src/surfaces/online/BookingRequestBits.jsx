@@ -13,6 +13,7 @@
 // Both talk to booking-widget only, like the rest of the booking page.
 
 import { useEffect, useState } from 'react';
+import SmsConsentNote from '../../components/SmsConsentNote';   // 5.12.262: US text consent line
 import { supabase, ensureAuthToken, isMock } from '../../lib/supabase';
 import { Icon } from '../../components/ServOSIcons';
 
@@ -31,7 +32,7 @@ const sayDate = (iso) => {
   try { return new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }); } catch { return iso; }
 };
 
-export function LargePartyRequest({ opsId, venueName, minParty = 13, date, today, maxDate, name: name0 = '', phone: phone0 = '', email: email0 = '', brand, onBrand, styles: S, onClose }) {
+export function LargePartyRequest({ opsId, venueName, smsVenue = null, minParty = 13, date, today, maxDate, name: name0 = '', phone: phone0 = '', email: email0 = '', brand, onBrand, styles: S, onClose }) {
   const [party, setParty] = useState(minParty);
   const [day, setDay] = useState(date || today);
   const [time, setTime] = useState('19:00');
@@ -87,6 +88,7 @@ export function LargePartyRequest({ opsId, venueName, minParty = 13, date, today
       <div style={{ display: 'grid', gap: 8 }}>
         <input style={S.input} placeholder="Full name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
         <input style={S.input} placeholder="Mobile number" type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+        <SmsConsentNote venue={smsVenue} venueName={venueName} about="booking" style={{ marginTop: -3 }} />
         <input style={S.input} placeholder="Email (optional)" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
         <input style={S.input} placeholder="Occasion, allergies, anything else (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
       </div>
