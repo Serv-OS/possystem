@@ -1305,8 +1305,8 @@ export default function BackOfficeApp() {
           {section === 'stock-transfers' && <InventoryLook><StockSiteGate oneSiteId={stockSiteId}>{(id) => <StockTransfers orgCtx={orgCtx} siteId={id} />}</StockSiteGate></InventoryLook>}
           {section === 'wastage'    && <InventoryLook><StockSiteGate oneSiteId={stockSiteId}>{(id) => <Wastage siteId={id} />}</StockSiteGate></InventoryLook>}
           {section === 'stock-items' && <InventoryLook><StockItems orgCtx={orgCtx} siteId={stockSiteId} /></InventoryLook>}
-          {section === 'recipes'    && <Recipes orgCtx={orgCtx} siteId={stockSiteId} />}
-          {section === 'batches'    && <Batches orgCtx={orgCtx} siteId={stockSiteId} />}
+          {section === 'recipes'    && <InventoryLook where="Produce"><Recipes orgCtx={orgCtx} siteId={stockSiteId} /></InventoryLook>}
+          {section === 'batches'    && <InventoryLook where="Produce"><Batches orgCtx={orgCtx} siteId={stockSiteId} /></InventoryLook>}
           {section === 'ops-overview'    && <OpsOverview setSection={setSection} />}
           {section === 'ops-temperature' && <OpsTemperature />}
           {section === 'ops-checklists'  && <OpsChecklists />}
@@ -1330,7 +1330,7 @@ export default function BackOfficeApp() {
           {section === 'stock-deliveries' && <StockDeliveries orgCtx={orgCtx} />}
           {section === 'credits'    && <Credits orgCtx={orgCtx} />}
           {section === 'budgets'    && <Budgets orgCtx={orgCtx} />}
-          {section === 'central-kitchen' && <CentralKitchen orgCtx={orgCtx} />}
+          {section === 'central-kitchen' && <InventoryLook where="Produce"><CentralKitchen orgCtx={orgCtx} /></InventoryLook>}
           </Suspense>
           {section === 'profiles'   && <DeviceProfiles />}
           {section === 'devices'    && <DeviceRegistry />}

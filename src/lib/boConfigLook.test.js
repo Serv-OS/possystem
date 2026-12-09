@@ -64,7 +64,6 @@ test('Inventory 5.12.248: the seven pages sit in the new look wrapper, other pag
     assert.match(app, new RegExp(`section === '${s}'\\s*&& <InventoryLook>`), s);
   }
   assert.doesNotMatch(app, /section === 'stock-reports' && <InventoryLook>/);
-  assert.doesNotMatch(app, /section === 'recipes'\s*&& <InventoryLook>/);
   const look = read('../backoffice/kit/InventoryLook.jsx');
   assert.match(look, /className="sv bo-workspace"/, 'fills the whole page');
   const msm = read('../backoffice/sections/msm/msmUi.jsx');
@@ -81,4 +80,22 @@ test('Floor plan 5.12.248: small tables keep their words inside, and Fit never z
   assert.match(src, /whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis'/);
   assert.match(src, /side >= 70 \? `\$\{table\.maxCovers\} seats` : side >= 44 \? String\(table\.maxCovers\) : null/);
   assert.match(src, /Math\.min\(1\.25, Math\.max\(0\.6,/);
+});
+
+test('Produce 5.12.249: Recipes, Batches and Central kitchen in the new look, headed Produce', () => {
+  const app = read('../backoffice/BackOfficeApp.jsx');
+  for (const s of ['recipes', 'batches', 'central-kitchen']) {
+    assert.match(app, new RegExp(`section === '${s}'\\s*&& <InventoryLook where="Produce">`), s);
+  }
+  assert.doesNotMatch(app, /section === 'suppliers'\s*&& <InventoryLook/, 'Purchasing not yet');
+  const kit = read('../backoffice/sections/stock/stockUi.jsx');
+  assert.match(kit, /<div className="sv-where">\{where\}<\/div>/, 'the section name comes from the wrapper');
+  const rk = read('../backoffice/sections/reports/reportKit.jsx');
+  assert.match(rk, /if \(sv\) \{\s+return \(\s+<div className="sv-hello">/, 'report style header goes new look inside the wrapper only');
+  for (const p of ['RecipesSite', 'BatchesSite']) {
+    const src = read(`../backoffice/sections/produce/${p}.jsx`);
+    assert.doesNotMatch(src, /maxWidth: (780|880|1000)/, `${p} no width cap`);
+    assert.doesNotMatch(src, /eyebrow="PRODUCE"/, `${p} no capitals label`);
+    assert.doesNotMatch(src, /fontSize: ?(1[0-4]|1[0-4]\.5)\b/, `${p} no text under 15`);
+  }
 });

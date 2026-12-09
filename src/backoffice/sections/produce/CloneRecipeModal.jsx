@@ -12,7 +12,7 @@ import { useStockScope } from '../../StockScope';
 import { stockApi } from '../../../lib/stock/stockApi';
 import { checklistGroups } from '../../../lib/stock/itemListRules';
 import { cloneFields, editorLinesOf, toCompanyLines, sitesArg } from '../../../lib/stock/recipeRules';
-import { Btn, Modal, Field, SiteChecklist, Notice, ui } from '../stock/stockUi';
+import { Btn, Modal, Field, SiteChecklist, Notice, uiSv as ui } from '../stock/stockUi';
 
 const NOTE = 'A copy of this recipe with every line. Tick the sites it starts at. Link its POS product on the Sites tab.';
 

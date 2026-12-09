@@ -11,7 +11,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useStore } from '../../../store';
 import { stockApi } from '../../../lib/stock/stockApi';
 import { planRow, planTotals, bySiteWords, fillWords, qtyUnit, tickQty, tickWords } from '../../../lib/stock/kitchenRules';
-import { Btn, TableWrap, Th, Td, ErrorLine, EmptyLine, Popover, ui } from '../stock/stockUi';
+import { Btn, TableWrap, Th, Td, ErrorLine, EmptyLine, Popover, uiSv as ui } from '../stock/stockUi';
 import { timeText } from '../../../lib/venueDates';
 
 // 5.12.57 (batch 8): a tick's time on the kitchen's clock in the venue's words ('14:05', '2:05 PM'),
@@ -104,7 +104,7 @@ export default function KitchenPlan({ kitchenId, day, tz = null }) {
             <div style={{ ...ui.card, marginTop: 12 }}>
               <div style={{ fontWeight: 700, color: 'var(--t1)', marginBottom: 6 }}>Done today</div>
               {list.filter((r) => r.ticks.length).map((r) => (
-                <div key={r.recipeId} style={{ fontSize: 13, color: 'var(--t2)', marginTop: 4 }}>
+                <div key={r.recipeId} style={{ fontSize:16, color: 'var(--t2)', marginTop: 4 }}>
                   <b>{r.name}</b>: {r.ticks.map((t) => (
                     <span key={t.id} style={{ marginRight: 10 }}>
                       {tickWords(t, timeOf)}

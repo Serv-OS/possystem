@@ -26,8 +26,8 @@ import { planBatch, produceBatch, fetchBatches , ensureTodaysPlannedBatches, com
 import { PageHeader, PrimaryBtn, ReportTable, Tag } from '../reports/reportKit';
 import { Money } from '../stock/SiteMoney';
 
-const field = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize: 13, outline: 'none', boxSizing: 'border-box' };
-const lbl = { display: 'block', fontSize: 11, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 5 };
+const field = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize:16, outline: 'none', boxSizing: 'border-box' };
+const lbl = { display: 'block', fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 5 };
 
 // v5.11.89 (multi site stock Drop 1): siteId is the picker's site (always the signed in venue for a one
 // site company). All three reads and every production call name it, so a batch completed with the
@@ -61,7 +61,7 @@ export default function BatchesSite({ siteId = null } = {}) {
     const loc = siteId || getActiveLocationSync() || await getLocationId().catch(() => null);
     const { error } = await completePlannedBatch(completing.id, Number(actualIn), loc);
     if (error) { showToast?.(error.message, 'error'); return; }
-    showToast?.(`Made ${actualIn} ${completing.outputUnit} — stock updated`, 'success');
+    showToast?.(`Made ${actualIn} ${completing.outputUnit}, stock updated`, 'success');
     setCompleting(null); setActualIn(''); loadQueue();
   };
   // "To make" is today's plan and anything ahead. A plan from a past day that was never
@@ -185,11 +185,10 @@ export default function BatchesSite({ siteId = null } = {}) {
   };
 
   return (
-    <div style={{ height: '100%', overflowY: 'auto', background: 'var(--bg0)', padding: '22px 26px' }}>
+    <div style={{ height: '100%', overflowY: 'auto', background: 'var(--bg0)', padding: '28px 32px 48px', boxSizing: 'border-box' }}>
       <PageHeader
-        eyebrow="PRODUCE"
         title="Batches"
-        subtitle="Make a prep/sub-recipe item — consumes the ingredients and adds the made item to stock at production cost."
+        subtitle="Make a prep item. It uses up the ingredients and adds the made item to stock at what it cost to make."
       />
 
       {/* ── THE BATCH QUEUE (v5.5.933) — the schedule builds these; completing one
@@ -197,20 +196,20 @@ export default function BatchesSite({ siteId = null } = {}) {
       <div style={{ border: '1px solid var(--bdr)', borderRadius: 12, padding: '14px 18px', margin: '14px 0', background: 'var(--bg1)' }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 10 }}>
           {[['todo', 'To make'], ['done', 'Done'], ['all', 'All']].map(([t, l]) => (
-            <button key={t} onClick={() => setQueueTab(t)} style={{ padding: '6px 13px', borderRadius: 8, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5, fontWeight: queueTab === t ? 700 : 500,
+            <button key={t} onClick={() => setQueueTab(t)} style={{ padding: '6px 13px', borderRadius: 8, cursor: 'pointer', fontFamily: 'inherit', fontSize:16, fontWeight: queueTab === t ? 700 : 500,
               border: `1px solid ${queueTab === t ? 'var(--acc)' : 'var(--bdr)'}`, background: queueTab === t ? 'var(--acc-d, var(--bg2))' : 'transparent', color: queueTab === t ? 'var(--acc)' : 'var(--t3)' }}>
               {l}{t === 'todo' && toMakeCount > 0 ? ` (${toMakeCount})` : ''}
             </button>
           ))}
           <input value={queueQ} onChange={e => setQueueQ(e.target.value)} placeholder="Search batches…"
-            style={{ marginLeft: 'auto', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 8, padding: '7px 11px', fontSize: 12.5, width: 190 }} />
+            style={{ marginLeft: 'auto', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 8, padding: '7px 11px', fontSize:16, width: 190 }} />
         </div>
-        {queueView.length === 0 && <div style={{ fontSize: 12.5, color: 'var(--t3)', padding: '10px 0' }}>
-          {queueTab === 'todo' ? 'Nothing to make right now — planned batches appear here on their scheduled day.' : 'Nothing here yet.'}</div>}
+        {queueView.length === 0 && <div style={{ fontSize:16, color: 'var(--t3)', padding: '10px 0' }}>
+          {queueTab === 'todo' ? 'Nothing to make right now. Planned batches show here on their day.' : 'Nothing here yet.'}</div>}
         {queueView.slice(0, 40).map(b => (
-          <div key={b.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: '1px solid var(--bdr)', fontSize: 13 }}>
+          <div key={b.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: '1px solid var(--bdr)', fontSize:16 }}>
             <b style={{ color: 'var(--t1)', flex: 1 }}>{b.outputName || itemName(b.outputItemId)}</b>
-            <span style={{ color: 'var(--t3)', fontSize: 12 }}>
+            <span style={{ color: 'var(--t3)', fontSize:15 }}>
               {b.status === 'PLANNED'
                 ? `plan ${b.plannedQty ?? '—'} ${b.outputUnit}${b.dueTime ? ` · by ${String(b.dueTime).slice(0, 5)}` : ''}${b.plannedFor ? ` · ${b.plannedFor === todayYmd ? 'today' : fmtYmd(b.plannedFor, { weekday: true, year: false })}` : ''}`
                 : `made ${b.actualQty ?? '—'} ${b.outputUnit} · ${fmtVenueDateTime(b.producedAt, venueTz, { year: false })}`}
@@ -219,12 +218,12 @@ export default function BatchesSite({ siteId = null } = {}) {
               ? (completing?.id === b.id
                 ? (<span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                     <input autoFocus type="number" min="0" step="any" value={actualIn} onChange={e => setActualIn(e.target.value)} placeholder={String(b.plannedQty ?? '')}
-                      style={{ width: 74, background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--acc)', borderRadius: 7, padding: '6px 8px', fontSize: 13 }} />
-                    <button onClick={doComplete} style={{ padding: '6px 12px', borderRadius: 7, background: 'var(--acc)', border: 0, color: '#0b0c10', fontSize: 12.5, fontWeight: 700, cursor: 'pointer' }}>Done</button>
-                    <button onClick={() => { setCompleting(null); setActualIn(''); }} style={{ padding: '6px 8px', borderRadius: 7, background: 'transparent', border: '1px solid var(--bdr)', color: 'var(--t3)', fontSize: 12.5, cursor: 'pointer' }}>×</button>
+                      style={{ width: 74, background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--acc)', borderRadius: 7, padding: '6px 8px', fontSize:16 }} />
+                    <button onClick={doComplete} style={{ padding: '6px 12px', borderRadius: 7, background: 'var(--acc)', border: 0, color: '#0b0c10', fontSize:17, fontWeight: 700, cursor: 'pointer' }}>Done</button>
+                    <button onClick={() => { setCompleting(null); setActualIn(''); }} style={{ padding: '6px 8px', borderRadius: 7, background: 'transparent', border: '1px solid var(--bdr)', color: 'var(--t3)', fontSize:16, cursor: 'pointer' }}>×</button>
                   </span>)
                 : <button onClick={() => { setCompleting(b); setActualIn(String(b.plannedQty ?? '')); }}
-                    style={{ padding: '6px 14px', borderRadius: 7, background: 'var(--bg2)', border: '1px solid var(--acc)', color: 'var(--acc)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer' }}>Complete…</button>)
+                    style={{ padding: '6px 14px', borderRadius: 7, background: 'var(--bg2)', border: '1px solid var(--acc)', color: 'var(--acc)', fontSize:17, fontWeight: 700, cursor: 'pointer' }}>Complete…</button>)
               : <Tag label="done" tone="good" />}
           </div>
         ))}
@@ -234,12 +233,12 @@ export default function BatchesSite({ siteId = null } = {}) {
           For each made-here item: what today's schedule says to make, PLUS a top-up when
           expected usage (weekday pattern, v5.5.926) up to the next scheduled cook exceeds
           what is on hand + planned. The exact "we make these on Mondays but sales might
-          need more" ask. Suggestions only — producing stays a human decision. */}
+          need more" ask. Suggestions only, producing stays a human decision. */}
       {needed.length > 0 && (
         <div style={{ border: '1px solid var(--acc)', borderRadius: 12, padding: '14px 18px', margin: '14px 0', background: 'var(--bg1)' }}>
-          <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '.06em', color: 'var(--t4)', marginBottom: 10 }}>NEEDED TODAY</div>
+          <div style={{ fontSize:15, fontWeight: 800, color: 'var(--t4)', marginBottom: 10 }}>NEEDED TODAY</div>
           {needed.map(n => (
-            <div key={n.item.id} style={{ display: 'flex', alignItems: 'baseline', gap: 10, padding: '6px 0', borderBottom: '1px solid var(--bdr)', fontSize: 13 }}>
+            <div key={n.item.id} style={{ display: 'flex', alignItems: 'baseline', gap: 10, padding: '6px 0', borderBottom: '1px solid var(--bdr)', fontSize:16 }}>
               <b style={{ color: 'var(--t1)', flex: 1 }}>{n.item.name}</b>
               <span style={{ color: 'var(--t3)' }}>on hand {r1(n.onHand)}</span>
               {n.scheduled > 0 && <span style={{ color: 'var(--t3)' }}>· planned {r1(n.scheduled)}</span>}
@@ -252,22 +251,22 @@ export default function BatchesSite({ siteId = null } = {}) {
       )}
 
       {/* New batch */}
-      <div style={{ background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 12, padding: 18, maxWidth: 880, marginBottom: 26 }}>
-        <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--t1)', marginBottom: 14 }}>New batch</div>
+      <div style={{ background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 12, padding: 18, marginBottom: 26 }}>
+        <div style={{ fontSize:17, fontWeight: 700, color: 'var(--t1)', marginBottom: 14 }}>New batch</div>
         {recipes.length === 0 && !loading && (
-          <div style={{ fontSize: 13, color: 'var(--t3)' }}>No prep recipes yet. Create one in <b>Produce → Recipes</b> (type “Prep / sub-recipe”) that produces a made-here stock item.</div>
+          <div style={{ fontSize:16, color: 'var(--t3)' }}>No prep recipes yet. Create one in <b>Produce → Recipes</b> (type “Prep / sub-recipe”) that produces a made-here stock item.</div>
         )}
         {recipes.length > 0 && (
           <>
             <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr', gap: 14 }}>
               <div><label style={lbl}>Recipe</label>
                 <select value={recipeId} onChange={e => { setRecipeId(e.target.value); setQty(''); }} style={field}>
-                  <option value="">— choose what to make —</option>
+                  <option value="">Choose what to make</option>
                   {/* v5.5.937: ONE name across the whole system — the STOCK ITEM'S. The prep
                       schedule, the queue, history and reports all say "Burger Patty"; this
                       dropdown said "100g Burger Patty → Burger Patty" (the recipe's internal
                       name). Item name first; the recipe name only when it differs, in
-                      brackets, as detail — not as the identity. */}
+                      brackets, as detail, not as the identity. */}
                   {recipes.map(r => {
                     const item = itemName(r.outputItemId);
                     const showRecipe = r.name && item !== '—' && r.name.trim().toLowerCase() !== item.trim().toLowerCase();
@@ -287,10 +286,10 @@ export default function BatchesSite({ siteId = null } = {}) {
                   <Stat label={`Cost / ${recipe.yieldUnit}`} value={currencySymbol() + plan.outputUnitCost.toFixed(4).replace(/0+$/, '').replace(/\.$/, '')} />
                   <Stat label="vs planned yield" value={`${actualQty} / ${recipe.yieldQty} ${recipe.yieldUnit}`} color={actualQty < recipe.yieldQty ? 'var(--red)' : 'var(--t1)'} />
                 </div>
-                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 6 }}>Will consume</div>
+                <div style={{ fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 6 }}>Will consume</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                   {plan.consume.map(c => (
-                    <div key={c.itemId} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, color: 'var(--t2)' }}>
+                    <div key={c.itemId} style={{ display: 'flex', justifyContent: 'space-between', fontSize:16, color: 'var(--t2)' }}>
                       <span>{itemName(c.itemId)}</span>
                       <span>{c.qtyBase.toFixed(3).replace(/0+$/, '').replace(/\.$/, '')} {ctx.itemsById[c.itemId]?.baseUnit} · {money(c.qtyBase * c.unitCost)}</span>
                     </div>
@@ -298,7 +297,7 @@ export default function BatchesSite({ siteId = null } = {}) {
                 </div>
               </div>
             )}
-            {plan?.error && <div style={{ marginTop: 12, fontSize: 12, color: 'var(--red)' }}>{plan.error}</div>}
+            {plan?.error && <div style={{ marginTop: 12, fontSize:15, color: 'var(--red)' }}>{plan.error}</div>}
 
             <div style={{ marginTop: 16 }}>
               <PrimaryBtn onClick={produce} disabled={busy || !recipe || !(actualQty > 0)}>
@@ -310,8 +309,8 @@ export default function BatchesSite({ siteId = null } = {}) {
       </div>
 
       {/* History */}
-      <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--t1)', marginBottom: 10 }}>Batch history</div>
-      <div style={{ maxWidth: 1000 }}>
+      <div style={{ fontSize:17, fontWeight: 700, color: 'var(--t1)', marginBottom: 10 }}>Batch history</div>
+      <div>
         <ReportTable
           columns={batchCols}
           rows={batches}
@@ -323,5 +322,5 @@ export default function BatchesSite({ siteId = null } = {}) {
 }
 
 function Stat({ label, value, color }) {
-  return <div><div style={{ fontSize: 11, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.05em' }}>{label}</div><div style={{ fontSize: 17, fontWeight: 700, color: color || 'var(--t1)' }}>{value}</div></div>;
+  return <div><div style={{ fontSize:15, color: 'var(--t3)' }}>{label}</div><div style={{ fontSize: 17, fontWeight: 700, color: color || 'var(--t1)' }}>{value}</div></div>;
 }

@@ -8,7 +8,7 @@
 import { useEffect, useState } from 'react';
 import { stockApi } from '../../../lib/stock/stockApi';
 import { ordersInStatus, q3 } from '../../../lib/stock/kitchenRules';
-import { Pill, TableWrap, Th, Td, ErrorLine, EmptyLine, ui } from '../stock/stockUi';
+import { Pill, TableWrap, Th, Td, ErrorLine, EmptyLine, uiSv as ui } from '../stock/stockUi';
 
 const TONE = { 'To pick': 'warn', Picking: 'warn', 'In transit': 'blue', Received: 'good', Disputed: 'bad' };
 

@@ -16,7 +16,7 @@ import { queuedNote } from '../../../lib/stock/itemPageRules';
 import {
   editorLinesOf, toCompanyLines, costAtOptions, costSiteOf, missingWords, totalLabel, perYieldLabel, kindToType, sizesMadeWords,
 } from '../../../lib/stock/recipeRules';
-import { Btn, TableWrap, Th, Td, ErrorLine, ui } from '../stock/stockUi';
+import { Btn, TableWrap, Th, Td, ErrorLine, uiSv as ui } from '../stock/stockUi';
 import RecipeLinesEditor, { OrderTypeTag } from './RecipeLinesEditor';
 import RecipeOptionsEditor from './RecipeOptionsEditor';
 import MakeSizesModal from './MakeSizesModal';
@@ -144,7 +144,7 @@ export default function RecipeIngredientsTab({ detail, editable = false, reload,
           {savedLines.length > 0 && (
             <tr>
               <Td strong>{totalLabel(recipe)}</Td>
-              <Td>{total.missing > 0 && costReady ? <span style={{ color: 'var(--red)', fontSize: 12 }}>{total.missing} {total.missing === 1 ? 'line' : 'lines'} not costed</span> : null}</Td>
+              <Td>{total.missing > 0 && costReady ? <span style={{ color: 'var(--red)', fontSize:15 }}>{total.missing} {total.missing === 1 ? 'line' : 'lines'} not costed</span> : null}</Td>
               <Td />
               <Td right num strong>{!costReady ? '…' : total.total != null ? money(total.total, cur) : <span style={grey}>Not costed</span>}</Td>
             </tr>

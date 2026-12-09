@@ -13,7 +13,7 @@ import { supabase } from '../../../lib/supabase';
 import { stockApi } from '../../../lib/stock/stockApi';
 import { createOrdersFromBasket, fnErrorText } from '../../../lib/stock/purchasing';
 import { ingredientBasket, basketWords, q3 } from '../../../lib/stock/kitchenRules';
-import { Btn, Notice, TableWrap, Th, Td, ErrorLine, EmptyLine, ui } from '../stock/stockUi';
+import { Btn, Notice, TableWrap, Th, Td, ErrorLine, EmptyLine, uiSv as ui } from '../stock/stockUi';
 
 const chunk = (list, n = 100) => { const out = []; for (let i = 0; i < list.length; i += n) out.push(list.slice(i, i + n)); return out; };
 
