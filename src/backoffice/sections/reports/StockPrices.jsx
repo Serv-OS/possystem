@@ -98,14 +98,14 @@ export default function StockPrices({ orgId, sites, siteById, range, compare, la
         <>
           <SiteTotalsTable meta={meta} totals={totals} columns={TOTALS} layout={layout} onSite={(id) => { setSite(id); setSort(null); }} then={then?.totals || null} thenLoaded={thenLoaded} compare={compare} />
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', margin: '12px 0 10px' }}>
-            <b style={{ fontSize: 14 }}>
+            <b style={{ fontSize:17 }}>
               {tab === 'item' ? 'Price paid per item' : tab === 'change' ? 'Price changes in the period' : tab === 'coming' ? 'Coming price changes'
                 : tab === 'credits' ? 'Credit requests in the period' : 'Overcharges and credits by supplier'}
               {site ? ` at ${nameOf(site)}` : ''}{item ? `: ${item.name}` : ''}
             </b>
             {site && <Btn kind="link" small onClick={() => { setSite(null); setSort(null); }}>Every site</Btn>}
             {item && <Btn kind="link" small onClick={() => { setItem(null); setSort(null); }}>Every item</Btn>}
-            {tab === 'item' && <span style={{ fontSize: 12, color: 'var(--t4)' }}>Click an item for its price changes. Agreed = the company pack price, or the price here at a site.</span>}
+            {tab === 'item' && <span style={{ fontSize:15, color: 'var(--t4)' }}>Click an item for its price changes. Agreed = the company pack price, or the price here at a site.</span>}
           </div>
           <DrillTable columns={cols} rows={sortLoaded(shownRows, sort, SORT_KEYS)} next={next} onMore={more} busy={moreBusy} capped={capped} onRow={openItem} sort={sort} onSort={(k) => setSort((s) => toggleSort(s, k))} />
         </>

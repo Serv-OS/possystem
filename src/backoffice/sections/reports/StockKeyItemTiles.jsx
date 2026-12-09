@@ -13,9 +13,9 @@ import { tileRows, tileOf, CHOOSE_KEY_ITEMS, KEY_ITEMS_HINT } from '../../../lib
 
 const grid = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12, marginBottom: 16 };
 const tile = { background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 12, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0, textAlign: 'left', fontFamily: 'inherit', color: 'var(--t1)', cursor: 'pointer' };
-const label = { fontSize: 12, color: 'var(--t3)' };
+const label = { fontSize:15, color: 'var(--t3)' };
 const pair = { display: 'flex', gap: 16, alignItems: 'baseline', flexWrap: 'wrap' };
-const small = { fontSize: 12, color: 'var(--t3)', marginRight: 4 };
+const small = { fontSize:15, color: 'var(--t3)', marginRight: 4 };
 const big = { fontSize: 18, fontWeight: 700, fontVariantNumeric: 'tabular-nums', letterSpacing: '-.01em' };
 
 /**
@@ -31,10 +31,10 @@ export default function StockKeyItemTiles({ keyItems, onOpenReport, onOpenTarget
         <div style={{ ...tile, cursor: 'default' }}>
           <span style={label}>Key items</span>
           <span style={{ fontSize: 15, fontWeight: 700 }}>{CHOOSE_KEY_ITEMS}</span>
-          <span style={{ fontSize: 12, color: 'var(--t4)', lineHeight: 1.5 }}>{KEY_ITEMS_HINT}.</span>
+          <span style={{ fontSize:15, color: 'var(--t4)', lineHeight: 1.5 }}>{KEY_ITEMS_HINT}.</span>
           {canEdit
             ? <span><Btn kind="soft" small onClick={onOpenTargets}>Open Targets</Btn></span>
-            : <span style={{ fontSize: 12, color: 'var(--t4)' }}>A Stock control All sites login chooses them in Targets.</span>}
+            : <span style={{ fontSize:15, color: 'var(--t4)' }}>A Stock control All sites login chooses them in Targets.</span>}
         </div>
       </div>
     );
@@ -51,7 +51,7 @@ export default function StockKeyItemTiles({ keyItems, onOpenReport, onOpenTarget
               <span><span style={small}>Recipe</span><b style={big}>{t.recipeText}</b></span>
               <span><span style={small}>Actual</span><b style={big}>{t.actualText}</b></span>
             </span>
-            <span style={{ fontSize: 12 }}>
+            <span style={{ fontSize:15 }}>
               {t.tone ? <Pill tone={t.tone}>{t.pillText}</Pill> : <span style={{ color: 'var(--t4)' }}>{t.pillText}</span>}
             </span>
           </button>

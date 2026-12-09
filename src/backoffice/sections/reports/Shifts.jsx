@@ -162,12 +162,12 @@ function DayBasedShifts({ checks, fmt, fmtN, locationConfig }) {
 
       {/* Business-day shift table */}
       <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, overflow:'hidden' }}>
-        <div style={{ padding:'10px 16px', background:'var(--bg3)', borderBottom:'1px solid var(--bdr)', fontSize:11, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.06em', display:'flex', justifyContent:'space-between', alignItems:'center' }}>
+        <div style={{ padding:'10px 16px', background:'var(--bg3)', borderBottom:'1px solid var(--bdr)', fontSize:15, fontWeight:700, color:'var(--t4)', display:'flex', justifyContent:'space-between', alignItems:'center' }}>
           <span>Business day shifts</span>
-          <span style={{ fontWeight:400, textTransform:'none', color:'var(--t4)', fontSize:11 }}>click a row for per-staff sessions</span>
+          <span style={{ fontWeight:400, textTransform:'none', color:'var(--t4)', fontSize:15 }}>click a row for per-staff sessions</span>
         </div>
 
-        <div style={{ display:'grid', gridTemplateColumns:'26px 1.3fr 80px 80px 80px 70px 70px 110px 90px 100px', padding:'8px 16px', borderBottom:'1px solid var(--bdr)', fontSize:10, fontWeight:700, color:'var(--t4)', letterSpacing:'.05em', textTransform:'uppercase' }}>
+        <div style={{ display:'grid', gridTemplateColumns:'26px 1.3fr 80px 80px 80px 70px 70px 110px 90px 100px', padding:'8px 16px', borderBottom:'1px solid var(--bdr)', fontSize:15, fontWeight:700, color:'var(--t4)' }}>
           <span/>
           <span>Date</span>
           <span style={{ textAlign:'right' }}>First</span>
@@ -188,14 +188,14 @@ function DayBasedShifts({ checks, fmt, fmtN, locationConfig }) {
                 onClick={() => setExpanded(isOpen ? null : r.key)}
                 style={{
                   display:'grid', gridTemplateColumns:'26px 1.3fr 80px 80px 80px 70px 70px 110px 90px 100px',
-                  padding:'11px 16px', borderBottom:'1px solid var(--bdr)', fontSize:12, alignItems:'center',
+                  padding:'11px 16px', borderBottom:'1px solid var(--bdr)', fontSize:15, alignItems:'center',
                   width:'100%', textAlign:'left', background: isOpen ? 'var(--bg3)' : 'transparent',
                   border:'none', cursor:'pointer', fontFamily:'inherit',
                   color:'inherit',
                   transition:'background .15s',
                 }}
               >
-                <span style={{ color:'var(--t4)', fontSize:11, transition:'transform .2s', display:'inline-block', transform: isOpen ? 'rotate(90deg)' : 'none' }}>▶</span>
+                <span style={{ color:'var(--t4)', fontSize:15, transition:'transform .2s', display:'inline-block', transform: isOpen ? 'rotate(90deg)' : 'none' }}>▶</span>
                 <span style={{ color:'var(--t1)', fontWeight:600 }}>{formatDate(r.key)}</span>
                 <span style={{ textAlign:'right', color:'var(--t3)', fontFamily:'var(--font-mono)' }}>{formatTime(r.firstAt, tz)}</span>
                 <span style={{ textAlign:'right', color:'var(--t3)', fontFamily:'var(--font-mono)' }}>{formatTime(r.lastAt, tz)}</span>
@@ -212,14 +212,14 @@ function DayBasedShifts({ checks, fmt, fmtN, locationConfig }) {
               {/* Per-server sessions for the selected day */}
               {isOpen && (
                 <div style={{ background:'var(--bg2)', borderBottom:'1px solid var(--bdr)', padding:'8px 16px 12px 42px' }}>
-                  <div style={{ fontSize:10, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', marginBottom:8 }}>
+                  <div style={{ fontSize:15, fontWeight:700, color:'var(--t4)', marginBottom:8 }}>
                     Server sessions · {serverSessions.length} staff on shift
                   </div>
                   {serverSessions.length === 0 ? (
-                    <div style={{ fontSize:12, color:'var(--t4)', padding:'8px 0' }}>No server activity recorded.</div>
+                    <div style={{ fontSize:15, color:'var(--t4)', padding:'8px 0' }}>No server activity recorded.</div>
                   ) : (
                     <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:8, overflow:'hidden' }}>
-                      <div style={{ display:'grid', gridTemplateColumns:'1.2fr 80px 80px 80px 70px 70px 110px 90px', padding:'7px 12px', borderBottom:'1px solid var(--bdr)', fontSize:10, fontWeight:700, color:'var(--t4)', letterSpacing:'.05em', textTransform:'uppercase' }}>
+                      <div style={{ display:'grid', gridTemplateColumns:'1.2fr 80px 80px 80px 70px 70px 110px 90px', padding:'7px 12px', borderBottom:'1px solid var(--bdr)', fontSize:15, fontWeight:700, color:'var(--t4)' }}>
                         <span>Server</span>
                         <span style={{ textAlign:'right' }}>First</span>
                         <span style={{ textAlign:'right' }}>Last</span>
@@ -230,7 +230,7 @@ function DayBasedShifts({ checks, fmt, fmtN, locationConfig }) {
                         <span style={{ textAlign:'right' }}>Avg check</span>
                       </div>
                       {serverSessions.map(s => (
-                        <div key={s.server} style={{ display:'grid', gridTemplateColumns:'1.2fr 80px 80px 80px 70px 70px 110px 90px', padding:'9px 12px', borderBottom:'1px solid var(--bdr)', fontSize:12, alignItems:'center' }}>
+                        <div key={s.server} style={{ display:'grid', gridTemplateColumns:'1.2fr 80px 80px 80px 70px 70px 110px 90px', padding:'9px 12px', borderBottom:'1px solid var(--bdr)', fontSize:15, alignItems:'center' }}>
                           <span style={{ color:'var(--t1)', fontWeight:600 }}>{s.server}</span>
                           <span style={{ textAlign:'right', color:'var(--t3)', fontFamily:'var(--font-mono)' }}>{formatTime(s.firstAt, tz)}</span>
                           <span style={{ textAlign:'right', color:'var(--t3)', fontFamily:'var(--font-mono)' }}>{formatTime(s.lastAt, tz)}</span>
@@ -250,7 +250,7 @@ function DayBasedShifts({ checks, fmt, fmtN, locationConfig }) {
         })}
       </div>
 
-      <div style={{ marginTop:14, padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:11, color:'var(--t4)', lineHeight:1.7 }}>
+      <div style={{ marginTop:14, padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:15, color:'var(--t4)', lineHeight:1.7 }}>
         ⓘ Shifts are derived from closed-check timestamps — first check of the day = shift start, last check = shift end.
         When clock-in/out capture ships in staff management, this report switches to real session records automatically.
         Labour cost vs sales will follow once staff hourly rates are captured.
@@ -337,7 +337,7 @@ function ServicePeriodShifts({ checks, fmt, fmtN, locationConfig }) {
   if (!groups.length) {
     return (
       <div>
-        <div style={{ fontSize:12, color:'var(--t4)', padding:'8px 12px', background:'var(--bg2)', border:'1px solid var(--bdr)', borderRadius:8, marginBottom:16 }}>
+        <div style={{ fontSize:15, color:'var(--t4)', padding:'8px 12px', background:'var(--bg2)', border:'1px solid var(--bdr)', borderRadius:8, marginBottom:16 }}>
           Service periods configured: {shifts.map(s => `${s.name} (${s.start}\u2013${s.end})`).join(' \u00b7 ')}
         </div>
         <EmptyState icon="clock" message="No checks fell within any configured service period for this range."/>
@@ -356,7 +356,7 @@ function ServicePeriodShifts({ checks, fmt, fmtN, locationConfig }) {
       </div>
 
       <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:12, flexWrap:'wrap', gap:10 }}>
-        <div style={{ fontSize:12, color:'var(--t3)' }}>
+        <div style={{ fontSize:15, color:'var(--t3)' }}>
           {groups.length} service period{groups.length !== 1 ? 's' : ''}
           <span style={{ color:'var(--t4)' }}> \u00b7 </span>
           defined services: {shifts.map(s => s.name).join(' / ')}
@@ -378,9 +378,9 @@ function ServicePeriodShifts({ checks, fmt, fmtN, locationConfig }) {
           <div key={g.key} style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, padding:'14px 16px', marginBottom:10 }}>
             <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:12, flexWrap:'wrap', gap:8 }}>
               <div style={{ display:'flex', alignItems:'center', gap:10, flexWrap:'wrap' }}>
-                <span style={{ fontSize:11, fontWeight:800, padding:'3px 10px', borderRadius:20, background:'var(--acc-d)', color:'var(--acc)', border:'1px solid var(--acc-b)', textTransform:'uppercase', letterSpacing:'.05em' }}>{g.shift.name}</span>
-                <span style={{ fontSize:12, color:'var(--t4)', fontFamily:'var(--font-mono)' }}>{g.shift.start}\u2013{g.shift.end}</span>
-                <span style={{ fontSize:12, color:'var(--t3)' }}>\u00b7 {dayLabel}</span>
+                <span style={{ fontSize:15, fontWeight:800, padding:'3px 10px', borderRadius:20, background:'var(--acc-d)', color:'var(--acc)', border:'1px solid var(--acc-b)' }}>{g.shift.name}</span>
+                <span style={{ fontSize:15, color:'var(--t4)', fontFamily:'var(--font-mono)' }}>{g.shift.start}\u2013{g.shift.end}</span>
+                <span style={{ fontSize:15, color:'var(--t3)' }}>\u00b7 {dayLabel}</span>
               </div>
               <div style={{ fontSize:16, fontWeight:800, color:'var(--acc)', fontFamily:'var(--font-mono)' }}>{fmt(a.revenue)}</div>
             </div>
@@ -392,9 +392,9 @@ function ServicePeriodShifts({ checks, fmt, fmtN, locationConfig }) {
             </div>
             {servers.length > 0 && (
               <div style={{ display:'flex', flexWrap:'wrap', gap:6, alignItems:'center' }}>
-                <span style={{ fontSize:10, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', marginRight:4 }}>On shift</span>
+                <span style={{ fontSize:15, fontWeight:700, color:'var(--t4)', marginRight:4 }}>On shift</span>
                 {servers.map(s => (
-                  <span key={s} style={{ fontSize:11, padding:'3px 10px', borderRadius:20, background:'var(--bg3)', border:'1px solid var(--bdr)', color:'var(--t2)' }}>{s}</span>
+                  <span key={s} style={{ fontSize:15, padding:'3px 10px', borderRadius:20, background:'var(--bg3)', border:'1px solid var(--bdr)', color:'var(--t2)' }}>{s}</span>
                 ))}
               </div>
             )}
@@ -408,8 +408,8 @@ function ServicePeriodShifts({ checks, fmt, fmtN, locationConfig }) {
 function MiniStat({ label, value }) {
   return (
     <div style={{ background:'var(--bg2)', border:'1px solid var(--bdr)', borderRadius:8, padding:'7px 10px' }}>
-      <div style={{ fontSize:9, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', marginBottom:2 }}>{label}</div>
-      <div style={{ fontSize:13, fontWeight:700, color:'var(--t1)', fontFamily:'var(--font-mono)' }}>{value}</div>
+      <div style={{ fontSize:15, fontWeight:700, color:'var(--t4)', marginBottom:2 }}>{label}</div>
+      <div style={{ fontSize:17, fontWeight:700, color:'var(--t1)', fontFamily:'var(--font-mono)' }}>{value}</div>
     </div>
   );
 }
@@ -488,12 +488,12 @@ function ShiftsSites(props) {
             ]}/>
             <div style={titleSt}>Business day shifts</div>
             <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, overflow:'auto', marginBottom:14 }}>
-              <div style={{ display:'grid', gridTemplateColumns:SHIFT_SITE_COLS, padding:'8px 16px', borderBottom:'1px solid var(--bdr)', background:'var(--bg3)', fontSize:10, fontWeight:700, color:'var(--t4)', letterSpacing:'.05em', textTransform:'uppercase', gap:6, minWidth:900 }}>
+              <div style={{ display:'grid', gridTemplateColumns:SHIFT_SITE_COLS, padding:'8px 16px', borderBottom:'1px solid var(--bdr)', background:'var(--bg3)', fontSize:15, fontWeight:700, color:'var(--t4)', gap:6, minWidth:900 }}>
                 <span>Date</span><span>Site</span>
                 {['First', 'Last', 'Duration', 'Checks', 'Covers', 'Revenue', 'Tips', 'Voids'].map(h => <span key={h} style={{ textAlign:'right' }}>{h}</span>)}
               </div>
               {shifts.map(r => (
-                <div key={`${r.part.id}:${r.key}`} style={{ display:'grid', gridTemplateColumns:SHIFT_SITE_COLS, padding:'10px 16px', borderBottom:'1px solid var(--bdr)', fontSize:12, alignItems:'center', gap:6, minWidth:900 }}>
+                <div key={`${r.part.id}:${r.key}`} style={{ display:'grid', gridTemplateColumns:SHIFT_SITE_COLS, padding:'10px 16px', borderBottom:'1px solid var(--bdr)', fontSize:15, alignItems:'center', gap:6, minWidth:900 }}>
                   <span style={{ color:'var(--t1)', fontWeight:600 }}>{formatDate(r.key)}</span>
                   <SiteCell name={r.siteName}/>
                   <span style={{ textAlign:'right', color:'var(--t3)', fontFamily:'var(--font-mono)' }}>{formatTime(r.firstAt, r.part.clock.timeZone)}</span>

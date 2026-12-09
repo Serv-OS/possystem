@@ -143,8 +143,8 @@ function SalesSummaryOne({ checks, prevChecks, fmt, fmtN, locationConfig, compar
       {servicePeriods && servicePeriods.rows.length > 0 && (
         <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, padding:'14px 16px', marginBottom:12 }}>
           <div style={{ display:'flex', alignItems:'baseline', justifyContent:'space-between', marginBottom:10, gap:10, flexWrap:'wrap' }}>
-            <div style={{ fontSize:11, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em' }}>By service period</div>
-            <div style={{ fontSize:11, color:'var(--t4)' }}>Net sales excluding {word} · configured in Location settings</div>
+            <div style={{ fontSize:15, fontWeight:700, color:'var(--t4)' }}>By service period</div>
+            <div style={{ fontSize:15, color:'var(--t4)' }}>Net sales excluding {word} · configured in Location settings</div>
           </div>
           <div style={{ display:'grid', gridTemplateColumns:`repeat(auto-fit, minmax(140px, 1fr))`, gap:10 }}>
             {servicePeriods.rows.map(r => {
@@ -152,17 +152,17 @@ function SalesSummaryOne({ checks, prevChecks, fmt, fmtN, locationConfig, compar
               const avg   = r.count > 0 ? r.net / r.count : 0;
               return (
                 <div key={r.shift.id || r.shift.name} style={{ padding:'12px 14px', background:'var(--bg2)', border:'1px solid var(--bdr)', borderRadius:10 }}>
-                  <div style={{ fontSize:10, fontWeight:700, color:'var(--t3)', textTransform:'uppercase', letterSpacing:'.08em', marginBottom:4 }}>{r.shift.name}</div>
-                  <div style={{ fontSize:10, color:'var(--t4)', marginBottom:6, fontFamily:'var(--font-mono)' }}>{r.shift.start} to {r.shift.end}</div>
+                  <div style={{ fontSize:15, fontWeight:700, color:'var(--t3)', marginBottom:4 }}>{r.shift.name}</div>
+                  <div style={{ fontSize:15, color:'var(--t4)', marginBottom:6, fontFamily:'var(--font-mono)' }}>{r.shift.start} to {r.shift.end}</div>
                   <div style={{ fontSize:17, fontWeight:800, color:'var(--t1)', fontFamily:'var(--font-mono)' }}>{fmt(r.net)}</div>
-                  <div style={{ fontSize:11, color:'var(--t3)', marginTop:3 }}>{r.count} checks · {r.covers} covers</div>
-                  <div style={{ fontSize:11, color:'var(--t4)', marginTop:2 }}>avg {fmt(avg)} · {share.toFixed(0)}%</div>
+                  <div style={{ fontSize:15, color:'var(--t3)', marginTop:3 }}>{r.count} checks · {r.covers} covers</div>
+                  <div style={{ fontSize:15, color:'var(--t4)', marginTop:2 }}>avg {fmt(avg)} · {share.toFixed(0)}%</div>
                 </div>
               );
             })}
           </div>
           {servicePeriods.unclassified.count > 0 && (
-            <div style={{ fontSize:11, color:'var(--t4)', marginTop:10, paddingTop:8, borderTop:'1px solid var(--bdr)' }}>
+            <div style={{ fontSize:15, color:'var(--t4)', marginTop:10, paddingTop:8, borderTop:'1px solid var(--bdr)' }}>
               {servicePeriods.unclassified.count} checks ({fmt(servicePeriods.unclassified.net)}) closed outside configured service periods
             </div>
           )}
@@ -171,20 +171,20 @@ function SalesSummaryOne({ checks, prevChecks, fmt, fmtN, locationConfig, compar
 
       <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(280px, 1fr))', gap:12 }}>
         <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, padding:'14px 16px' }}>
-          <div style={{ fontSize:11, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', marginBottom:12 }}>Revenue breakdown</div>
+          <div style={{ fontSize:15, fontWeight:700, color:'var(--t4)', marginBottom:12 }}>Revenue breakdown</div>
           <Ladder lines={lines} fmt={fmt}/>
-          <div style={{ fontSize:11.5, color:'var(--t3)', padding:'4px 0 2px', lineHeight:1.5 }}>{tenderLine(cur, fmt)}</div>
-          <div style={{ fontSize:11, color:'var(--t4)', paddingTop:6, lineHeight:1.6 }}>
+          <div style={{ fontSize:15, color:'var(--t3)', padding:'4px 0 2px', lineHeight:1.5 }}>{tenderLine(cur, fmt)}</div>
+          <div style={{ fontSize:15, color:'var(--t4)', paddingTop:6, lineHeight:1.6 }}>
             Item sales are the lines on each check (price x qty), not the stored subtotal.
             {lookback.loading && siteId ? ' Checking older sales for refunds made in this period.' : ''}
             {lookback.failed.length ? ' Refunds on sales from before this period could not be read, so they are not taken off here.' : ''}
           </div>
           {/* 8 Oct 2026 (the VAT audit): a sale with goods and no VAT recorded is counted 0 and named, never hidden. */}
-          {cur.vatMissing.length > 0 && <div style={{ fontSize:11, color:'var(--red)', fontWeight:700, paddingTop:6, lineHeight:1.5 }}>{vatMissingLine(cur, currency || getActiveCurrencyCode())}</div>}
-          {notes.map(n => <div key={n} style={{ fontSize:11, color:'var(--amber)', paddingTop:6, lineHeight:1.5 }}>{n}</div>)}
-          {rewardsVatLine(cur, fmt) && <div style={{ fontSize:11, color:'var(--t4)', paddingTop:6, lineHeight:1.5 }}>{rewardsVatLine(cur, fmt)}</div>}
+          {cur.vatMissing.length > 0 && <div style={{ fontSize:15, color:'var(--red)', fontWeight:700, paddingTop:6, lineHeight:1.5 }}>{vatMissingLine(cur, currency || getActiveCurrencyCode())}</div>}
+          {notes.map(n => <div key={n} style={{ fontSize:15, color:'var(--amber)', paddingTop:6, lineHeight:1.5 }}>{n}</div>)}
+          {rewardsVatLine(cur, fmt) && <div style={{ fontSize:15, color:'var(--t4)', paddingTop:6, lineHeight:1.5 }}>{rewardsVatLine(cur, fmt)}</div>}
           {/* 29 Oct 2026 (Drop C): gift cards sold at the till are money in, not sales (their own ladder line). */}
-          {giftSoldLine(cur, fmt) && <div style={{ fontSize:11, color:'var(--t4)', paddingTop:6, lineHeight:1.5 }}>{giftSoldLine(cur, fmt)}</div>}
+          {giftSoldLine(cur, fmt) && <div style={{ fontSize:15, color:'var(--t4)', paddingTop:6, lineHeight:1.5 }}>{giftSoldLine(cur, fmt)}</div>}
         </div>
         <ExceptionsSnapshot cur={cur} fmt={fmt}/>
       </div>
@@ -230,7 +230,7 @@ function LadderRow({ label, value, prominence, tone, border }) {
   const indent     = (label.startsWith('less ') || label.startsWith('plus ')) ? 10 : 0;
   return (
     <div style={{
-      display:'flex', justifyContent:'space-between', fontSize:13,
+      display:'flex', justifyContent:'space-between', fontSize:16,
       padding: border ? '10px 0 6px' : '6px 0',
       borderTop: border ? '1px solid var(--bdr)' : 'none',
       marginTop: border ? 4 : 0,
@@ -251,20 +251,20 @@ function ExceptionsSnapshot({ cur, fmt }) {
   ];
   return (
     <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, padding:'14px 16px' }}>
-      <div style={{ fontSize:11, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', marginBottom:12 }}>Exceptions snapshot</div>
+      <div style={{ fontSize:15, fontWeight:700, color:'var(--t4)', marginBottom:12 }}>Exceptions snapshot</div>
       {items.map(i => (
         <div key={i.label} style={{ display:'flex', alignItems:'center', gap:10, padding:'8px 0' }}>
           <div style={{
             minWidth:72, padding:'5px 8px', background:i.bg, border:`1px solid ${i.color}55`,
-            borderRadius:6, textAlign:'center', fontSize:12, fontWeight:800, color:i.color, fontFamily:'var(--font-mono)',
+            borderRadius:6, textAlign:'center', fontSize:15, fontWeight:800, color:i.color, fontFamily:'var(--font-mono)',
           }}>{fmt(i.value)}</div>
           <div style={{ flex:1, minWidth:0 }}>
-            <div style={{ fontSize:13, color:'var(--t1)', fontWeight:500 }}>{i.label}</div>
-            <div style={{ fontSize:11, color:'var(--t4)' }}>{of(i.value).toFixed(2)}% of item sales</div>
+            <div style={{ fontSize:16, color:'var(--t1)', fontWeight:500 }}>{i.label}</div>
+            <div style={{ fontSize:15, color:'var(--t4)' }}>{of(i.value).toFixed(2)}% of item sales</div>
           </div>
         </div>
       ))}
-      <div style={{ marginTop:10, padding:'9px 12px', background:'var(--bg3)', borderRadius:8, fontSize:11, color:'var(--t4)', lineHeight:1.6 }}>
+      <div style={{ marginTop:10, padding:'9px 12px', background:'var(--bg3)', borderRadius:8, fontSize:15, color:'var(--t4)', lineHeight:1.6 }}>
         ⓘ Open the <strong style={{ color:'var(--t2)' }}>Exceptions</strong> tab to audit every event by server, time and approval.
       </div>
     </div>
@@ -381,12 +381,12 @@ function SalesSummarySites(props) {
             </div>
             <SalesMixStrip block={b} fromSums={fromSums} note={stripNoteFor(all)} onOpen={props.onOpenReport ? () => props.onOpenReport('sales_mix') : null}/>
             <SiteMatrix block={b} rows={rows} first="Revenue breakdown" fmtN={fmtN}/>
-            <div style={{ fontSize:11, color:'var(--t4)', marginTop:6, lineHeight:1.6 }}>
+            <div style={{ fontSize:15, color:'var(--t4)', marginTop:6, lineHeight:1.6 }}>
               {all.estimated
                 ? `Estimated: long periods across sites are added up by the database from stored subtotals, so these lines are the nearest reading. Refunds come off on the day they were made, as in Daily trading. Pick 7 days or fewer for the exact figures.`
                 : `Money collected: ${tenderLine(all, b.fmt)}. Item sales are the lines on each check (price x qty), not the stored subtotal.`}
             </div>
-            {notes.map(n => <div key={n} style={{ fontSize:11, color:'var(--amber)', marginTop:4, lineHeight:1.5 }}>{n}</div>)}
+            {notes.map(n => <div key={n} style={{ fontSize:15, color:'var(--amber)', marginTop:4, lineHeight:1.5 }}>{n}</div>)}
           </>
         );
       }}</Blocks>

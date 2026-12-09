@@ -75,7 +75,7 @@ export default function StockMovement({ orgId, sites, siteById, range, compare, 
     <StockReportFrame title={TITLE} sub={SUB} meta={meta} extraLines={notes} onExport={ex.run} exportLabel={ex.atOnce ? 'Export CSV' : 'Export all rows as a file'} onShare={onShare ? share : undefined}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
         <Segmented small value={between} options={MODES} onChange={(v) => { setModePick({ key: rangeKey, value: v }); setSort(null); }} />
-        <span style={{ fontSize: 12, color: 'var(--t4)' }}>{between ? 'Each site: its latest two full approved counts up to the period end.' : 'Opening and closing from the ledger at the period ends.'}</span>
+        <span style={{ fontSize:15, color: 'var(--t4)' }}>{between ? 'Each site: its latest two full approved counts up to the period end.' : 'Opening and closing from the ledger at the period ends.'}</span>
       </div>
 
       {error && <StockError error={error} />}
@@ -89,10 +89,10 @@ export default function StockMovement({ orgId, sites, siteById, range, compare, 
             {crumbs.map((c, i) => (
               <span key={c.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                 {i > 0 && <span style={{ color: 'var(--t4)' }}>/</span>}
-                {i < crumbs.length - 1 ? <Btn kind="link" small onClick={() => goTo(c.id)}>{c.label}</Btn> : <b style={{ fontSize: 13 }}>{c.label}</b>}
+                {i < crumbs.length - 1 ? <Btn kind="link" small onClick={() => goTo(c.id)}>{c.label}</Btn> : <b style={{ fontSize:16 }}>{c.label}</b>}
               </span>
             ))}
-            <span style={{ fontSize: 12, color: 'var(--t4)' }}>
+            <span style={{ fontSize:15, color: 'var(--t4)' }}>
               {level === 'site' ? 'Click a site for its items' : level === 'item' ? 'Click an item for every movement and its document' : 'Every movement in the window, oldest first'}
             </span>
           </div>

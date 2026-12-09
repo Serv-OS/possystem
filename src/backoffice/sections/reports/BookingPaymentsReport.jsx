@@ -136,7 +136,7 @@ export default function BookingPaymentsReport({ range = null, sites = [], fmtN =
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginBottom: 12, flexWrap: 'wrap' }}>
-        <div style={{ fontSize: 11, color: 'var(--t3)', lineHeight: 1.6, maxWidth: 640 }}>
+        <div style={{ fontSize:15, color: 'var(--t3)', lineHeight: 1.6, maxWidth: 640 }}>
           Every payment taken with a booking in this period, on each site&apos;s own clock. A saved card is not money: its hold amount is shown apart and never added in.
           {multi && <div><strong style={{ color: 'var(--t1)' }}>{readSites.length} sites</strong>; money is never added across currencies.</div>}
         </div>
@@ -147,7 +147,7 @@ export default function BookingPaymentsReport({ range = null, sites = [], fmtN =
         const t = totals[cur];
         return (
           <div key={cur} style={{ marginBottom: 14 }}>
-            {currencies.length > 1 && <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--t1)', marginBottom: 8 }}>{cur}</div>}
+            {currencies.length > 1 && <div style={{ fontSize:17, fontWeight: 800, color: 'var(--t1)', marginBottom: 8 }}>{cur}</div>}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
               <StatTile label="Money taken" value={moneyMinor(t.taken, cur)} sub={`${moneyMinor(t.prepay, cur)} prepaid · ${moneyMinor(t.deposit, cur)} deposits · ${moneyMinor(t.refunded, cur)} refunded`} color="var(--grn)" />
               <StatTile label="No show and late cancel" value={moneyMinor(t.noShow, cur)} sub="charged to saved cards" color={t.noShow > 0 ? 'var(--grn)' : 'var(--t1)'} />
@@ -167,7 +167,7 @@ export default function BookingPaymentsReport({ range = null, sites = [], fmtN =
           <button key={f.id} onClick={() => setStatus(f.id)} style={chip(status === f.id)}>{f.label}</button>
         ))}
         <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Kind"
-          style={{ marginLeft: 'auto', padding: '6px 10px', borderRadius: 8, border: '1px solid var(--bdr)', background: 'var(--bg2)', color: 'var(--t1)', fontFamily: 'inherit', fontSize: 12 }}>
+          style={{ marginLeft: 'auto', padding: '6px 10px', borderRadius: 8, border: '1px solid var(--bdr)', background: 'var(--bg2)', color: 'var(--t1)', fontFamily: 'inherit', fontSize:15 }}>
           {KIND_FILTERS.map((k) => <option key={k} value={k}>{k === 'all' ? 'Every kind' : KIND_NAMES[k]}</option>)}
         </select>
       </div>
@@ -182,7 +182,7 @@ export default function BookingPaymentsReport({ range = null, sites = [], fmtN =
           <div key={`${l.siteId}:${l.id}`} title={l.note || undefined} style={{ ...gridRow(multi), ...rowSt, background: i % 2 ? 'var(--bg2)' : 'transparent' }}>
             {multi && <span style={cut}>{l.siteName}</span>}
             <span style={{ ...mono, color: 'var(--t2)' }}>{l.day.slice(5)} {l.time}</span>
-            <span><span style={{ fontSize: 10, fontWeight: 800, padding: '2px 7px', borderRadius: 5, background: 'var(--bg3)', color: STATUS_COL[l.statusName] || 'var(--t3)', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>{l.statusName}</span></span>
+            <span><span style={{ fontSize:15, fontWeight: 800, padding: '2px 7px', borderRadius: 5, background: 'var(--bg3)', color: STATUS_COL[l.statusName] || 'var(--t3)', whiteSpace: 'nowrap' }}>{l.statusName}</span></span>
             <span style={{ ...cut, color: 'var(--t2)' }}>{l.kindName}</span>
             <span style={{ ...cut, color: 'var(--t1)', fontWeight: 600 }}>{l.guest || '-'}</span>
             <span style={{ ...cut, color: 'var(--t3)' }}>{l.table || '-'}</span>
@@ -195,10 +195,10 @@ export default function BookingPaymentsReport({ range = null, sites = [], fmtN =
             <span style={{ ...mono, textAlign: 'right', color: l.owedBackMinor ? 'var(--red)' : 'var(--t4)', fontWeight: l.owedBackMinor ? 700 : 400 }}>{l.owedBackMinor ? moneyMinor(l.owedBackMinor, l.currency) : '-'}</span>
           </div>
         ))}
-        {!shown.length && <div style={{ padding: 16, fontSize: 12, color: 'var(--t4)' }}>Nothing matches these filters.</div>}
+        {!shown.length && <div style={{ padding: 16, fontSize:15, color: 'var(--t4)' }}>Nothing matches these filters.</div>}
       </div>
       {shown.length > SHOW_ROWS && (
-        <div style={{ marginTop: 10, padding: '8px 12px', background: 'var(--bg3)', border: '1px dashed var(--bdr)', borderRadius: 8, fontSize: 11, color: 'var(--t4)' }}>
+        <div style={{ marginTop: 10, padding: '8px 12px', background: 'var(--bg3)', border: '1px dashed var(--bdr)', borderRadius: 8, fontSize:15, color: 'var(--t4)' }}>
           Showing the {SHOW_ROWS} most recent of {fmtN(shown.length)} payments. Export CSV for all of them.
         </div>
       )}
@@ -237,13 +237,13 @@ function SiteTable({ lines, sites }) {
 
 const mono = { fontFamily: 'var(--font-mono)', whiteSpace: 'nowrap' };
 const cut = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
-const headSt = { padding: '9px 14px', background: 'var(--bg3)', borderBottom: '1px solid var(--bdr)', fontSize: 10, fontWeight: 700, color: 'var(--t4)', textTransform: 'uppercase', letterSpacing: '.05em', gap: 8 };
-const rowSt = { padding: '9px 14px', borderBottom: '1px solid var(--bdr)', fontSize: 12, alignItems: 'center', gap: 8 };
+const headSt = { padding: '9px 14px', background: 'var(--bg3)', borderBottom: '1px solid var(--bdr)', fontSize:15, fontWeight: 700, color: 'var(--t4)', gap: 8 };
+const rowSt = { padding: '9px 14px', borderBottom: '1px solid var(--bdr)', fontSize:15, alignItems: 'center', gap: 8 };
 const gridRow = (multi) => ({
   display: 'grid', minWidth: multi ? 1080 : 960,
   gridTemplateColumns: `${multi ? '110px ' : ''}100px 96px 110px 1.3fr 80px 100px 70px 90px 78px 86px`,
 });
 const chip = (on) => ({
-  padding: '5px 11px', borderRadius: 999, fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
+  padding: '5px 11px', borderRadius: 999, fontSize:15, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
   border: `1px solid ${on ? 'var(--acc-b)' : 'var(--bdr)'}`, background: on ? 'var(--acc-d)' : 'var(--bg2)', color: on ? 'var(--acc)' : 'var(--t2)',
 });

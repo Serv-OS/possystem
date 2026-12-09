@@ -75,7 +75,7 @@ function CountCalendar({ rows, siteIds, from, to, nameOf }) {
                   <Td key={d} right>
                     {s ? (
                       <span title={`${dayWords(d)}: ${list.map((r) => `${r.plan_name || 'Count'} ${STATUS[r.status]?.words || r.status}`).join(', ')}`}
-                        style={{ display: 'inline-block', minWidth: 22, padding: '2px 4px', borderRadius: 6, background: s.bg, color: s.fg, fontSize: 11, fontWeight: 700, textAlign: 'center' }}>
+                        style={{ display: 'inline-block', minWidth: 22, padding: '2px 4px', borderRadius: 6, background: s.bg, color: s.fg, fontSize:15, fontWeight: 700, textAlign: 'center' }}>
                         {s.words.charAt(0)}
                       </span>
                     ) : <span style={{ color: 'var(--t4)' }}>{'·'}</span>}
@@ -86,10 +86,10 @@ function CountCalendar({ rows, siteIds, from, to, nameOf }) {
           ))}
         </tbody>
       </TableWrap>
-      <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 12, color: 'var(--t3)', marginTop: 8 }}>
+      <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize:15, color: 'var(--t3)', marginTop: 8 }}>
         {Object.entries(STATUS).map(([k, s]) => (
           <span key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <span style={{ display: 'inline-block', width: 18, padding: '1px 0', borderRadius: 5, background: s.bg, color: s.fg, fontSize: 11, fontWeight: 700, textAlign: 'center' }}>{s.words.charAt(0)}</span>
+            <span style={{ display: 'inline-block', width: 18, padding: '1px 0', borderRadius: 5, background: s.bg, color: s.fg, fontSize:15, fontWeight: 700, textAlign: 'center' }}>{s.words.charAt(0)}</span>
             {s.words}
           </span>
         ))}
@@ -142,9 +142,9 @@ export default function StockCountCompliance({ orgId, sites, siteById, range, co
           {tab !== 'site' && (
             <>
               <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', margin: '12px 0 10px' }}>
-                <b style={{ fontSize: 14 }}>{TABS.find((x) => x.id === tab)?.label}{site ? ` at ${nameOf(site)}` : ''}</b>
+                <b style={{ fontSize:17 }}>{TABS.find((x) => x.id === tab)?.label}{site ? ` at ${nameOf(site)}` : ''}</b>
                 {site && <Btn kind="link" small onClick={() => { setSite(null); setSort(null); }}>Every site</Btn>}
-                {tab === 'calendar' && <span style={{ fontSize: 12, color: 'var(--t4)' }}>Each site's plan days on its own business day.</span>}
+                {tab === 'calendar' && <span style={{ fontSize:15, color: 'var(--t4)' }}>Each site's plan days on its own business day.</span>}
               </div>
               {tab === 'calendar' && <CountCalendar rows={shownRows} siteIds={calendarSites} from={range.fromDay} to={range.toDay} nameOf={nameOf} />}
               <DrillTable columns={tab === 'calendar' ? CAL_COLS : COUNT_COLS} rows={sortLoaded(shownRows, sort, SORT_KEYS)} next={next} onMore={more} busy={moreBusy} capped={capped}

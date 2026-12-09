@@ -24,7 +24,7 @@ import { SplitHeader, Blocks, SiteMatrix } from './SiteSplit';
 const DOW_LABELS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 
 const tileSt = { padding:'14px 16px', background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12 };
-const lblSt  = { fontSize:10, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', marginBottom:6 };
+const lblSt  = { fontSize:15, fontWeight:700, color:'var(--t4)', marginBottom:6 };
 
 // 5 Oct 2026 (Peter: "make every report we have multi site when sites are connected
 // together"): with more than one site on screen this is the site split at the foot of the
@@ -106,8 +106,8 @@ function DaypartOne({ checks, fmt, locationConfig }) {
       {serviceStats && serviceStats.stats.length > 0 && (
         <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, padding:'16px', marginBottom:14 }}>
           <div style={{ display:'flex', alignItems:'baseline', justifyContent:'space-between', marginBottom:12 }}>
-            <div style={{ fontSize:11, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em' }}>Revenue by service period</div>
-            <div style={{ fontSize:11, color:'var(--t4)' }}>Configured in Location settings</div>
+            <div style={{ fontSize:15, fontWeight:700, color:'var(--t4)' }}>Revenue by service period</div>
+            <div style={{ fontSize:15, color:'var(--t4)' }}>Configured in Location settings</div>
           </div>
           <div style={{ display:'grid', gridTemplateColumns:`repeat(${Math.min(serviceStats.stats.length, 4)},1fr)`, gap:10 }}>
             {serviceStats.stats.map(st => {
@@ -117,14 +117,14 @@ function DaypartOne({ checks, fmt, locationConfig }) {
                 <div key={st.shift.id || st.shift.name} style={tileSt}>
                   <div style={lblSt}>{st.shift.name} · {st.shift.start}–{st.shift.end}</div>
                   <div style={{ fontSize:20, fontWeight:800, color:'var(--t1)', fontFamily:'var(--font-mono)' }}>{fmt(st.revenue)}</div>
-                  <div style={{ fontSize:11, color:'var(--t3)', marginTop:4 }}>{st.count} checks · {st.covers} covers</div>
-                  <div style={{ fontSize:11, color:'var(--t4)', marginTop:2 }}>avg {fmt(avgCheck)} · {share.toFixed(0)}% of total</div>
+                  <div style={{ fontSize:15, color:'var(--t3)', marginTop:4 }}>{st.count} checks · {st.covers} covers</div>
+                  <div style={{ fontSize:15, color:'var(--t4)', marginTop:2 }}>avg {fmt(avgCheck)} · {share.toFixed(0)}% of total</div>
                 </div>
               );
             })}
           </div>
           {serviceStats.unclassified.count > 0 && (
-            <div style={{ fontSize:11, color:'var(--t4)', marginTop:12, paddingTop:10, borderTop:'1px solid var(--bdr)' }}>
+            <div style={{ fontSize:15, color:'var(--t4)', marginTop:12, paddingTop:10, borderTop:'1px solid var(--bdr)' }}>
               {serviceStats.unclassified.count} checks ({fmt(serviceStats.unclassified.revenue)}) closed outside any configured service period.
             </div>
           )}
@@ -132,12 +132,12 @@ function DaypartOne({ checks, fmt, locationConfig }) {
       )}
 
       <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, padding:'16px', marginBottom:14 }}>
-        <div style={{ fontSize:11, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', marginBottom:16 }}>Revenue · hour × day of week</div>
+        <div style={{ fontSize:15, fontWeight:700, color:'var(--t4)', marginBottom:16 }}>Revenue · hour × day of week</div>
         <Heatmap grid={grid} formatCell={v => fmt(v)}/>
       </div>
 
       <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, padding:'16px' }}>
-        <div style={{ fontSize:11, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', marginBottom:16 }}>Revenue by hour (all days combined)</div>
+        <div style={{ fontSize:15, fontWeight:700, color:'var(--t4)', marginBottom:16 }}>Revenue by hour (all days combined)</div>
         <HourBar values={byHour} maxLabel={v => `${fmtSymbol(fmt)}${Math.round(v)}`} nowHour={nowHour}/>
       </div>
     </div>

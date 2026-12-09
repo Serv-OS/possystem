@@ -71,7 +71,7 @@ export default function StockKeyRatios({ orgId, sites, siteById, range, compare,
         <TabBar tabs={TABS} value={tab} onChange={(t) => { setTab(t); setSort(null); }} />
         {ratios.length > 1 && (
           <select value={ratio?.id || ''} onChange={(e) => { const r = ratios.find((x) => x.id === e.target.value); setRatio(r || null); setSort(null); }} aria-label="Key item"
-            style={{ padding: '6px 9px', borderRadius: 8, border: '1px solid var(--bdr2)', background: 'var(--bg2)', color: 'var(--t1)', fontFamily: 'inherit', fontSize: 13 }}>
+            style={{ padding: '6px 9px', borderRadius: 8, border: '1px solid var(--bdr2)', background: 'var(--bg2)', color: 'var(--t1)', fontFamily: 'inherit', fontSize:16 }}>
             <option value="">Every key item</option>
             {ratios.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
           </select>
@@ -92,15 +92,15 @@ export default function StockKeyRatios({ orgId, sites, siteById, range, compare,
           {tab === 'site' && (
             <>
               <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', margin: '4px 0 10px' }}>
-                <b style={{ fontSize: 14 }}>{layout === 'total' ? 'Company total per key item' : 'Per site and key item'}</b>
+                <b style={{ fontSize:17 }}>{layout === 'total' ? 'Company total per key item' : 'Per site and key item'}</b>
                 {ratio && <Btn kind="link" small onClick={() => setRatio(null)}>Every key item</Btn>}
-                <span style={{ fontSize: 12, color: 'var(--t4)' }}>Used = the stock the sales took off; sold = the products the ratio counts. Difference against the recipe amount.</span>
+                <span style={{ fontSize:15, color: 'var(--t4)' }}>Used = the stock the sales took off; sold = the products the ratio counts. Difference against the recipe amount.</span>
               </div>
               <DrillTable columns={SITE_COLS} rows={sortLoaded(shownSite, sort, SORT_KEYS)} next={null} sort={sort} onSort={(k) => setSort((s) => toggleSort(s, k))}
                 onRow={(r) => { if (!ratio && r.ratio_id) setRatio({ id: String(r.ratio_id), name: r.name }); }} />
               {layout !== 'total' && companyRows.length > 0 && (
                 <div style={{ marginTop: 12 }}>
-                  <div style={{ fontSize: 13, fontWeight: 700, margin: '0 2px 8px' }}>Company total</div>
+                  <div style={{ fontSize:17, fontWeight: 700, margin: '0 2px 8px' }}>Company total</div>
                   <DrillTable columns={SITE_COLS.slice(1)} rows={ratio ? companyRows.filter((r) => String(r.ratio_id) === String(ratio.id)) : companyRows} next={null} />
                 </div>
               )}
@@ -112,9 +112,9 @@ export default function StockKeyRatios({ orgId, sites, siteById, range, compare,
           {tab === 'week' && (
             <>
               <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', margin: '4px 0 10px' }}>
-                <b style={{ fontSize: 14 }}>By week{ratio ? `: ${ratioName}` : ''}</b>
+                <b style={{ fontSize:17 }}>By week{ratio ? `: ${ratioName}` : ''}</b>
                 {ratio && <Btn kind="link" small onClick={() => setRatio(null)}>Every key item</Btn>}
-                {!ratio && ratios.length > 1 && <span style={{ fontSize: 12, color: 'var(--t4)' }}>Pick one key item for its trend.</span>}
+                {!ratio && ratios.length > 1 && <span style={{ fontSize:15, color: 'var(--t4)' }}>Pick one key item for its trend.</span>}
               </div>
               {trend.length > 0 && (
                 <div style={{ display: 'grid', gap: 14, marginBottom: 14 }}>
@@ -124,8 +124,8 @@ export default function StockKeyRatios({ orgId, sites, siteById, range, compare,
                     return (
                       <div key={g.key} style={{ background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 14, padding: 16 }}>
                         <div style={{ display: 'flex', gap: 10, alignItems: 'baseline', marginBottom: 10 }}>
-                          <b style={{ fontSize: 13 }}>{nameOf(g.key)}</b>
-                          <span style={{ fontSize: 12, color: 'var(--t4)' }}>actual per sold by week{recipe != null ? `, recipe ${fmtQty(recipe, g.rows[0]?.used_unit, 3)}` : ''}</span>
+                          <b style={{ fontSize:16 }}>{nameOf(g.key)}</b>
+                          <span style={{ fontSize:15, color: 'var(--t4)' }}>actual per sold by week{recipe != null ? `, recipe ${fmtQty(recipe, g.rows[0]?.used_unit, 3)}` : ''}</span>
                         </div>
                         {g.rows.map((r) => (
                           <BarRow key={r.week_start} label={r._week} value={Number(r.per_sold) || 0} max={max || 1} format={() => r._per_sold}

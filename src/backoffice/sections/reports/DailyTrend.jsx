@@ -233,9 +233,9 @@ function Callout({ icon, label, value, sub, good }) {
     }}>
       <Icon name={icon} size={24}/>
       <div style={{ flex:1, minWidth:0 }}>
-        <div style={{ fontSize:10, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em' }}>{label}</div>
+        <div style={{ fontSize:15, fontWeight:700, color:'var(--t4)' }}>{label}</div>
         <div style={{ fontSize:18, fontWeight:800, color: good ? 'var(--grn)' : 'var(--t1)', fontFamily:'var(--font-mono)', marginTop:2 }}>{value}</div>
-        <div style={{ fontSize:11, color:'var(--t4)', marginTop:2 }}>{sub}</div>
+        <div style={{ fontSize:15, color:'var(--t4)', marginTop:2 }}>{sub}</div>
       </div>
     </div>
   );
@@ -261,15 +261,15 @@ function ChartCard({ title, sub, values, prev, rolling, format, days, integer, p
   return (
     <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, padding:'14px 16px' }}>
       <div style={{ marginBottom:6 }}>
-        <div style={{ fontSize:12, fontWeight:800, color:'var(--t1)' }}>{title}</div>
-        <div style={{ fontSize:10, color:'var(--t4)', marginTop:1 }}>{sub}</div>
+        <div style={{ fontSize:15, fontWeight:800, color:'var(--t1)' }}>{title}</div>
+        <div style={{ fontSize:15, color:'var(--t4)', marginTop:1 }}>{sub}</div>
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" style={{ width:'100%', height:180 }}>
         {/* Grid lines + y-axis labels */}
         {ticks.map((t, i) => (
           <g key={i}>
             <line x1={P} x2={W - P} y1={t.y} y2={t.y} stroke="var(--bdr)" strokeWidth="0.5"/>
-            <text x={4} y={t.y + 3} fill="var(--t4)" fontSize="9" fontFamily="var(--font-mono)">
+            <text x={4} y={t.y + 3} fill="var(--t4)" fontSize="12" fontFamily="var(--font-mono)">
               {integer ? Math.round(t.v) : percent ? `${t.v.toFixed(0)}%` : format(t.v).replace(/[£$€]/, '')}
             </text>
           </g>
@@ -293,7 +293,7 @@ function ChartCard({ title, sub, values, prev, rolling, format, days, integer, p
         ))}
         {/* X-axis date labels */}
         {xLabels.map((i) => (
-          <text key={i} x={xFor(i)} y={H - 4} fill="var(--t4)" fontSize="9" textAnchor="middle" fontFamily="var(--font-mono)">
+          <text key={i} x={xFor(i)} y={H - 4} fill="var(--t4)" fontSize="12" textAnchor="middle" fontFamily="var(--font-mono)">
             {fmtDayShort(days[i])}
           </text>
         ))}

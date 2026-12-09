@@ -54,11 +54,11 @@ function flattenEvents(checks) {
 const headerRow = {
   display:'grid', gridTemplateColumns:'70px 80px 1fr 1.4fr 1.2fr 120px', padding:'10px 16px', gap:10,
   background:'var(--bg3)', borderBottom:'1px solid var(--bdr)',
-  fontSize:10, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.06em',
+  fontSize:15, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.06em',
 };
 const dataRow = {
   display:'grid', gridTemplateColumns:'70px 80px 1fr 1.4fr 1.2fr 120px', padding:'10px 16px', gap:10,
-  borderBottom:'1px solid var(--bdr)', fontSize:12, alignItems:'center',
+  borderBottom:'1px solid var(--bdr)', fontSize:15, alignItems:'center',
 };
 
 const TYPE_STYLE = {
@@ -141,7 +141,7 @@ function ExceptionsOne({ checks, fmt }) {
             border:`1px solid ${filter === f ? 'var(--acc-b)' : 'var(--bdr)'}`,
             background: filter === f ? 'var(--acc-d)' : 'var(--bg3)',
             color: filter === f ? 'var(--acc)' : 'var(--t3)',
-            fontSize:12, fontWeight:600, cursor:'pointer', fontFamily:'inherit', textTransform:'capitalize',
+            fontSize:15, fontWeight:600, cursor:'pointer', fontFamily:'inherit', textTransform:'capitalize',
           }}>{f === 'all' ? 'All' : f + 's'}</button>
         ))}
       </div>
@@ -152,22 +152,22 @@ function ExceptionsOne({ checks, fmt }) {
           <span style={{ textAlign:'right' }}>Amount</span>
         </div>
         {displayed.length === 0 ? (
-          <div style={{ padding:32, textAlign:'center', color:'var(--t4)', fontSize:12 }}>No {filter}s in this period.</div>
+          <div style={{ padding:32, textAlign:'center', color:'var(--t4)', fontSize:15 }}>No {filter}s in this period.</div>
         ) : displayed.slice(0, 200).map((e, i) => {
           const st = TYPE_STYLE[e.type];
           return (
             <div key={i} style={{ ...dataRow }}>
-              <span style={{ padding:'3px 7px', background:st.bg, border:`1px solid ${st.color}55`, borderRadius:5, fontSize:10, fontWeight:800, color:st.color, fontFamily:'var(--font-mono)', textAlign:'center', alignSelf:'center' }}>{st.label}</span>
-              <span style={{ color:'var(--t3)', fontFamily:'var(--font-mono)', fontSize:11 }}>{/* 5.12.57 (batch 8): the venue's clock and words, never the laptop's */}{e.ts && zoneOr() ? localeTimeString(new Date(e.ts), { hour:'2-digit', minute:'2-digit', timeZone: zoneOr() }) : '—'}</span>
+              <span style={{ padding:'3px 7px', background:st.bg, border:`1px solid ${st.color}55`, borderRadius:5, fontSize:15, fontWeight:800, color:st.color, fontFamily:'var(--font-mono)', textAlign:'center', alignSelf:'center' }}>{st.label}</span>
+              <span style={{ color:'var(--t3)', fontFamily:'var(--font-mono)', fontSize:15 }}>{/* 5.12.57 (batch 8): the venue's clock and words, never the laptop's */}{e.ts && zoneOr() ? localeTimeString(new Date(e.ts), { hour:'2-digit', minute:'2-digit', timeZone: zoneOr() }) : '—'}</span>
               <span style={{ color:'var(--t2)' }}>{e.ref} · <span style={{ color:'var(--t3)' }}>{e.tableLabel}</span></span>
               <span style={{ color:'var(--t2)' }}>{e.reason || '—'}</span>
-              <span style={{ color:'var(--t3)', fontSize:11 }}>{e.server}{e.approvedBy ? ` · by ${e.approvedBy}` : ''}</span>
+              <span style={{ color:'var(--t3)', fontSize:15 }}>{e.server}{e.approvedBy ? ` · by ${e.approvedBy}` : ''}</span>
               <span style={{ textAlign:'right', fontFamily:'var(--font-mono)', fontWeight:700, color:st.color }}>{fmt(e.amount)}</span>
             </div>
           );
         })}
         {displayed.length > 200 && (
-          <div style={{ padding:'10px 16px', fontSize:11, color:'var(--t4)', textAlign:'center' }}>
+          <div style={{ padding:'10px 16px', fontSize:15, color:'var(--t4)', textAlign:'center' }}>
             Showing first 200 of {displayed.length} — export CSV for the full list.
           </div>
         )}
@@ -175,8 +175,8 @@ function ExceptionsOne({ checks, fmt }) {
 
       {byServer.length > 0 && (
         <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, overflow:'hidden' }}>
-          <div style={{ padding:'10px 16px', background:'var(--bg3)', borderBottom:'1px solid var(--bdr)', fontSize:11, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.06em' }}>By staff member</div>
-          <div style={{ display:'grid', gridTemplateColumns:'1.3fr 1fr 1fr 1fr 1fr', padding:'8px 16px', borderBottom:'1px solid var(--bdr)', fontSize:10, fontWeight:700, color:'var(--t4)', letterSpacing:'.05em', textTransform:'uppercase' }}>
+          <div style={{ padding:'10px 16px', background:'var(--bg3)', borderBottom:'1px solid var(--bdr)', fontSize:15, fontWeight:700, color:'var(--t4)' }}>By staff member</div>
+          <div style={{ display:'grid', gridTemplateColumns:'1.3fr 1fr 1fr 1fr 1fr', padding:'8px 16px', borderBottom:'1px solid var(--bdr)', fontSize:15, fontWeight:700, color:'var(--t4)' }}>
             <span>Staff</span>
             <span style={{ textAlign:'right' }}>Voids</span>
             <span style={{ textAlign:'right' }}>Discounts</span>
@@ -184,11 +184,11 @@ function ExceptionsOne({ checks, fmt }) {
             <span style={{ textAlign:'right' }}>Total</span>
           </div>
           {byServer.map(s => (
-            <div key={s.server} style={{ display:'grid', gridTemplateColumns:'1.3fr 1fr 1fr 1fr 1fr', padding:'10px 16px', borderBottom:'1px solid var(--bdr)', fontSize:12, alignItems:'center' }}>
+            <div key={s.server} style={{ display:'grid', gridTemplateColumns:'1.3fr 1fr 1fr 1fr 1fr', padding:'10px 16px', borderBottom:'1px solid var(--bdr)', fontSize:15, alignItems:'center' }}>
               <span style={{ color:'var(--t1)', fontWeight:600 }}>{s.server}</span>
-              <span style={{ textAlign:'right', color:'var(--red)', fontFamily:'var(--font-mono)', fontWeight:600 }}>{fmt(s.voids)}<span style={{ color:'var(--t4)', marginLeft:6, fontSize:10 }}>×{s.voidCount}</span></span>
-              <span style={{ textAlign:'right', color:'var(--acc)', fontFamily:'var(--font-mono)', fontWeight:600 }}>{fmt(s.discounts)}<span style={{ color:'var(--t4)', marginLeft:6, fontSize:10 }}>×{s.discCount}</span></span>
-              <span style={{ textAlign:'right', color:'#a78bfa', fontFamily:'var(--font-mono)', fontWeight:600 }}>{fmt(s.refunds)}<span style={{ color:'var(--t4)', marginLeft:6, fontSize:10 }}>×{s.refundCount}</span></span>
+              <span style={{ textAlign:'right', color:'var(--red)', fontFamily:'var(--font-mono)', fontWeight:600 }}>{fmt(s.voids)}<span style={{ color:'var(--t4)', marginLeft:6, fontSize:15 }}>×{s.voidCount}</span></span>
+              <span style={{ textAlign:'right', color:'var(--acc)', fontFamily:'var(--font-mono)', fontWeight:600 }}>{fmt(s.discounts)}<span style={{ color:'var(--t4)', marginLeft:6, fontSize:15 }}>×{s.discCount}</span></span>
+              <span style={{ textAlign:'right', color:'#a78bfa', fontFamily:'var(--font-mono)', fontWeight:600 }}>{fmt(s.refunds)}<span style={{ color:'var(--t4)', marginLeft:6, fontSize:15 }}>×{s.refundCount}</span></span>
               <span style={{ textAlign:'right', color:'var(--t1)', fontFamily:'var(--font-mono)', fontWeight:800 }}>{fmt(s.voids + s.discounts + s.refunds)}</span>
             </div>
           ))}
@@ -245,7 +245,7 @@ function ExceptionsSites(props) {
 
   if (all.length === 0) return <EmptyState icon="shield" message="No exceptions at these sites in this period. Clean shift."/>;
 
-  const amount = (v, n, f) => <>{f(v)}<span style={{ color:'var(--t4)', marginLeft:6, fontSize:10 }}>×{n}</span></>;
+  const amount = (v, n, f) => <>{f(v)}<span style={{ color:'var(--t4)', marginLeft:6, fontSize:15 }}>×{n}</span></>;
   return (
     <div>
       <SplitHeader parts={parts} onExport={onExport}/>
@@ -284,7 +284,7 @@ function ExceptionsSites(props) {
             border:`1px solid ${filter === f ? 'var(--acc-b)' : 'var(--bdr)'}`,
             background: filter === f ? 'var(--acc-d)' : 'var(--bg3)',
             color: filter === f ? 'var(--acc)' : 'var(--t3)',
-            fontSize:12, fontWeight:600, cursor:'pointer', fontFamily:'inherit', textTransform:'capitalize',
+            fontSize:15, fontWeight:600, cursor:'pointer', fontFamily:'inherit', textTransform:'capitalize',
           }}>{f === 'all' ? 'All' : f + 's'}</button>
         ))}
       </div>
@@ -294,23 +294,23 @@ function ExceptionsSites(props) {
           <span style={{ textAlign:'right' }}>Amount</span>
         </div>
         {displayed.length === 0 ? (
-          <div style={{ padding:32, textAlign:'center', color:'var(--t4)', fontSize:12 }}>No {filter}s in this period.</div>
+          <div style={{ padding:32, textAlign:'center', color:'var(--t4)', fontSize:15 }}>No {filter}s in this period.</div>
         ) : displayed.slice(0, 200).map((e, i) => {
           const st = TYPE_STYLE[e.type];
           return (
             <div key={i} style={exRow}>
-              <span style={{ padding:'3px 7px', background:st.bg, border:`1px solid ${st.color}55`, borderRadius:5, fontSize:10, fontWeight:800, color:st.color, fontFamily:'var(--font-mono)', textAlign:'center', alignSelf:'center' }}>{st.label}</span>
-              <span style={{ color:'var(--t3)', fontFamily:'var(--font-mono)', fontSize:11 }}>{whenAt(e.ts, e.part.clock.timeZone, e.part.config?.currency)}</span>
+              <span style={{ padding:'3px 7px', background:st.bg, border:`1px solid ${st.color}55`, borderRadius:5, fontSize:15, fontWeight:800, color:st.color, fontFamily:'var(--font-mono)', textAlign:'center', alignSelf:'center' }}>{st.label}</span>
+              <span style={{ color:'var(--t3)', fontFamily:'var(--font-mono)', fontSize:15 }}>{whenAt(e.ts, e.part.clock.timeZone, e.part.config?.currency)}</span>
               <SiteCell name={e.siteName}/>
               <span style={{ color:'var(--t2)' }}>{e.ref} · <span style={{ color:'var(--t3)' }}>{e.tableLabel}</span></span>
               <span style={{ color:'var(--t2)' }}>{e.reason || '—'}</span>
-              <span style={{ color:'var(--t3)', fontSize:11 }}>{e.server}{e.approvedBy ? ` · by ${e.approvedBy}` : ''}</span>
+              <span style={{ color:'var(--t3)', fontSize:15 }}>{e.server}{e.approvedBy ? ` · by ${e.approvedBy}` : ''}</span>
               <span style={{ textAlign:'right', fontFamily:'var(--font-mono)', fontWeight:700, color:st.color }}>{e.part.fmt(e.amount)}</span>
             </div>
           );
         })}
         {displayed.length > 200 && (
-          <div style={{ padding:'10px 16px', fontSize:11, color:'var(--t4)', textAlign:'center' }}>
+          <div style={{ padding:'10px 16px', fontSize:15, color:'var(--t4)', textAlign:'center' }}>
             Showing first 200 of {displayed.length}. Export CSV for the full list.
           </div>
         )}

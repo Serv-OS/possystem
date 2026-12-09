@@ -128,20 +128,20 @@ export default function AdyenStatements() {
   return (
     <div style={{ padding: '4px 0' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16, flexWrap: 'wrap' }}>
-        <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--t1)' }}>Monthly statement</div>
+        <div style={{ fontSize:17, fontWeight: 700, color: 'var(--t1)' }}>Monthly statement</div>
         {monthOptions.length > 0 && (
           <select
             aria-label="Month"
             value={shownMonth}
             disabled={loading}
             onChange={(e) => { if (e.target.value) setMonth(e.target.value); }}
-            style={{ padding: '7px 10px', borderRadius: 8, border: '1px solid var(--bdr)', background: 'var(--bg1)', color: 'var(--t1)', fontSize: 13, fontFamily: 'inherit', cursor: 'pointer' }}
+            style={{ padding: '7px 10px', borderRadius: 8, border: '1px solid var(--bdr)', background: 'var(--bg1)', color: 'var(--t1)', fontSize:16, fontFamily: 'inherit', cursor: 'pointer' }}
           >
             {monthOptions.map((ym) => <option key={ym} value={ym}>{formatMonthLabel(ym)}</option>)}
           </select>
         )}
         {hasPayments && (
-          <button onClick={printStatement} style={{ padding: '7px 14px', borderRadius: 8, background: 'var(--acc)', border: 'none', color: '#fff', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+          <button onClick={printStatement} style={{ padding: '7px 14px', borderRadius: 8, background: 'var(--acc)', border: 'none', color: '#fff', fontSize:17, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
             Print / save as PDF
           </button>
         )}
@@ -158,21 +158,21 @@ export default function AdyenStatements() {
       {!loading && !error && data && !data.mock && hasPayments && (
         <div style={{ background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 12, padding: '22px 24px', maxWidth: 560 }}>
           <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--t1)' }}>{data.venue || 'This venue'}</div>
-          <div style={{ fontSize: 12.5, color: 'var(--t3)', marginBottom: 16 }}>ServOS Payments statement · {formatMonthLabel(shownMonth)}</div>
+          <div style={{ fontSize:16, color: 'var(--t3)', marginBottom: 16 }}>ServOS Payments statement · {formatMonthLabel(shownMonth)}</div>
           {rows.map(([label, value]) => (
-            <div key={label} style={{ display: 'flex', justifyContent: 'space-between', padding: '9px 0', borderBottom: '1px solid var(--bdr)', fontSize: 13.5 }}>
+            <div key={label} style={{ display: 'flex', justifyContent: 'space-between', padding: '9px 0', borderBottom: '1px solid var(--bdr)', fontSize:16 }}>
               <div style={{ color: 'var(--t2)' }}>{label}</div>
               <div style={{ color: 'var(--t1)', fontVariantNumeric: 'tabular-nums' }}>{value}</div>
             </div>
           ))}
-          <div style={{ display: 'flex', justifyContent: 'space-between', padding: '11px 0 2px', fontSize: 14.5, fontWeight: 800 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', padding: '11px 0 2px', fontSize:19, fontWeight: 800 }}>
             <div style={{ color: 'var(--t1)' }}>You receive</div>
             <div style={{ color: data.net_minor == null ? 'var(--t4)' : 'var(--grn)', fontVariantNumeric: 'tabular-nums' }}>{m(data.net_minor)}</div>
           </div>
           {partial && (
-            <div style={{ fontSize: 11.5, color: 'var(--t3)', marginTop: 12, lineHeight: 1.5 }}>{FEE_NOTE}</div>
+            <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 12, lineHeight: 1.5 }}>{FEE_NOTE}</div>
           )}
-          <div style={{ fontSize: 11, color: 'var(--t4)', marginTop: 10 }}>{zoneNote}</div>
+          <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 10 }}>{zoneNote}</div>
         </div>
       )}
     </div>

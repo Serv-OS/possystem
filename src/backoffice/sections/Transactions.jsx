@@ -63,7 +63,7 @@ function StatusBadge({ status }) {
   return (
     <span style={{
       display: 'inline-block', padding: '3px 10px', borderRadius: 6,
-      fontSize: 12, fontWeight: 700, background: s.bg, color: s.color,
+      fontSize:15, fontWeight: 700, background: s.bg, color: s.color,
       border: `1px solid ${s.border}`, whiteSpace: 'nowrap',
     }}>{s.label}</span>
   );
@@ -318,35 +318,35 @@ export default function Transactions({ checks: parentChecks = [], fmt: parentFmt
   // ── Styles ──
   const card = { background: 'var(--bg1, #fff)', borderRadius: 12, border: '1px solid var(--bdr, #e5e7eb)', overflow: 'hidden' };
   const statCard = { ...card, padding: '16px 20px', flex: 1, minWidth: 140 };
-  const thStyle = { padding: '10px 12px', textAlign: 'left', fontSize: 12, fontWeight: 700, color: 'var(--t3, #6b7280)', textTransform: 'uppercase', letterSpacing: '0.04em', borderBottom: '1px solid var(--bdr, #e5e7eb)', whiteSpace: 'nowrap' };
-  const tdStyle = { padding: '12px 12px', fontSize: 14, borderBottom: '1px solid var(--bdr, #e5e7eb)', verticalAlign: 'middle' };
-  const inputStyle = { padding: '8px 12px', border: '1px solid var(--bdr, #e5e7eb)', borderRadius: 8, fontSize: 13, background: 'var(--bg, #fff)', color: 'var(--t1, #111)', fontFamily: 'inherit', outline: 'none' };
+  const thStyle = { padding: '10px 12px', textAlign: 'left', fontSize:15, fontWeight: 700, color: 'var(--t3, #6b7280)', borderBottom: '1px solid var(--bdr, #e5e7eb)', whiteSpace: 'nowrap' };
+  const tdStyle = { padding: '12px 12px', fontSize:17, borderBottom: '1px solid var(--bdr, #e5e7eb)', verticalAlign: 'middle' };
+  const inputStyle = { padding: '8px 12px', border: '1px solid var(--bdr, #e5e7eb)', borderRadius: 8, fontSize:16, background: 'var(--bg, #fff)', color: 'var(--t1, #111)', fontFamily: 'inherit', outline: 'none' };
   const selectStyle = { ...inputStyle, cursor: 'pointer' };
-  const btnPrimary = { padding: '8px 16px', borderRadius: 8, border: 'none', background: 'var(--acc, #E8743C)', color: '#fff', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' };
-  const btnOutline = { padding: '8px 16px', borderRadius: 8, border: '1px solid var(--bdr, #e5e7eb)', background: 'transparent', color: 'var(--t1, #111)', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' };
+  const btnPrimary = { padding: '8px 16px', borderRadius: 8, border: 'none', background: 'var(--acc, #E8743C)', color: '#fff', fontSize:17, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' };
+  const btnOutline = { padding: '8px 16px', borderRadius: 8, border: '1px solid var(--bdr, #e5e7eb)', background: 'transparent', color: 'var(--t1, #111)', fontSize:17, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' };
 
   return (
     <div>
       {/* Summary stats */}
       <div style={{ display: 'flex', gap: 12, marginBottom: 20, flexWrap: 'wrap' }}>
         <div style={statCard}>
-          <div style={{ fontSize: 11, color: 'var(--t4)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 4 }}>Transactions</div>
+          <div style={{ fontSize:15, color: 'var(--t4)', fontWeight: 700, marginBottom: 4 }}>Transactions</div>
           <div style={{ fontSize: 22, fontWeight: 800 }}>{stats.count}</div>
         </div>
         <div style={statCard}>
-          <div style={{ fontSize: 11, color: 'var(--t4)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 4 }}>Revenue</div>
+          <div style={{ fontSize:15, color: 'var(--t4)', fontWeight: 700, marginBottom: 4 }}>Revenue</div>
           <div style={{ fontSize: 22, fontWeight: 800 }}>{moneyStat(stats.total, c => c.total || 0)}</div>
         </div>
         <div style={statCard}>
-          <div style={{ fontSize: 11, color: 'var(--t4)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 4 }}>Tips</div>
+          <div style={{ fontSize:15, color: 'var(--t4)', fontWeight: 700, marginBottom: 4 }}>Tips</div>
           <div style={{ fontSize: 22, fontWeight: 800 }}>{moneyStat(stats.tips, c => c.tip || 0)}</div>
         </div>
         <div style={statCard}>
-          <div style={{ fontSize: 11, color: 'var(--t4)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 4 }}>Service</div>
+          <div style={{ fontSize:15, color: 'var(--t4)', fontWeight: 700, marginBottom: 4 }}>Service</div>
           <div style={{ fontSize: 22, fontWeight: 800 }}>{moneyStat(stats.service, c => c.service || 0)}</div>
         </div>
         <div style={statCard}>
-          <div style={{ fontSize: 11, color: 'var(--t4)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 4 }}>Refunded</div>
+          <div style={{ fontSize:15, color: 'var(--t4)', fontWeight: 700, marginBottom: 4 }}>Refunded</div>
           <div style={{ fontSize: 22, fontWeight: 800, color: stats.refunds > 0 ? '#dc2626' : undefined }}>{moneyStat(stats.refunds, c => (c.refunds || []).reduce((rs, r) => rs + (r.amount || 0), 0))}</div>
         </div>
       </div>
@@ -426,13 +426,13 @@ export default function Transactions({ checks: parentChecks = [], fmt: parentFmt
                     style={{ cursor: 'pointer', background: isExpanded ? 'var(--bg3, #f9fafb)' : 'transparent' }}
                   >
                     <td style={{ ...tdStyle, fontWeight: 700, fontFamily: 'var(--font-mono, ui-monospace, monospace)' }}>{c.ref || c.id?.slice(0, 8)}</td>
-                    {multi && <td style={{ ...tdStyle, fontSize: 12, color: 'var(--t2, #374151)' }}>{c.siteName || '—'}</td>}
+                    {multi && <td style={{ ...tdStyle, fontSize:15, color: 'var(--t2, #374151)' }}>{c.siteName || '—'}</td>}
                     <td style={tdStyle}>{fmtDateTime(c.closedAt, zoneOf(c), curOf(c))}</td>
                     <td style={tdStyle}>{c.server || '—'}</td>
                     <td style={tdStyle}>{custName || '—'}</td>
                     <td style={tdStyle}>
                       <span style={{
-                        fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 4,
+                        fontSize:15, fontWeight: 700, padding: '2px 8px', borderRadius: 4,
                         background: 'var(--bg3, #f3f4f6)', color: 'var(--t2, #374151)',
                       }}>{sourceLabel(c)}</span>
                     </td>
@@ -450,7 +450,7 @@ export default function Transactions({ checks: parentChecks = [], fmt: parentFmt
                         <div style={{ padding: '16px 20px', display: 'flex', gap: 24, flexWrap: 'wrap' }}>
                           {/* Left: Line items */}
                           <div style={{ flex: 2, minWidth: 300 }}>
-                            <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8, color: 'var(--t2, #374151)' }}>Line items</div>
+                            <div style={{ fontSize:17, fontWeight: 700, marginBottom: 8, color: 'var(--t2, #374151)' }}>Line items</div>
                             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                               <thead>
                                 <tr>
@@ -466,13 +466,13 @@ export default function Transactions({ checks: parentChecks = [], fmt: parentFmt
                                   const show = lineShow(item);
                                   return (
                                   <tr key={item.uid || item.id || idx} data-combo-pick={show.pick ? '1' : undefined}>
-                                    <td style={{ padding: '6px 8px', paddingLeft: show.pick ? 22 : 8, fontSize: 13, color: show.pick ? 'var(--t2)' : undefined }}>
+                                    <td style={{ padding: '6px 8px', paddingLeft: show.pick ? 22 : 8, fontSize:16, color: show.pick ? 'var(--t2)' : undefined }}>
                                       {item.name}
-                                      {modsText(item.mods) && <span style={{ color: 'var(--t4)', fontSize: 11, display: 'block' }}>{modsText(item.mods)}</span>}
+                                      {modsText(item.mods) && <span style={{ color: 'var(--t4)', fontSize:15, display: 'block' }}>{modsText(item.mods)}</span>}
                                     </td>
-                                    <td style={{ padding: '6px 8px', fontSize: 13, textAlign: 'center' }}>{item.qty || 1}</td>
-                                    <td style={{ padding: '6px 8px', fontSize: 13, textAlign: 'right', fontFamily: 'var(--font-mono, ui-monospace, monospace)' }}>{show.showAmount ? fmt(item.price) : ''}</td>
-                                    <td style={{ padding: '6px 8px', fontSize: 13, textAlign: 'right', fontFamily: 'var(--font-mono, ui-monospace, monospace)' }}>{show.showAmount ? fmt((item.price || 0) * (item.qty || 1)) : ''}</td>
+                                    <td style={{ padding: '6px 8px', fontSize:16, textAlign: 'center' }}>{item.qty || 1}</td>
+                                    <td style={{ padding: '6px 8px', fontSize:16, textAlign: 'right', fontFamily: 'var(--font-mono, ui-monospace, monospace)' }}>{show.showAmount ? fmt(item.price) : ''}</td>
+                                    <td style={{ padding: '6px 8px', fontSize:16, textAlign: 'right', fontFamily: 'var(--font-mono, ui-monospace, monospace)' }}>{show.showAmount ? fmt((item.price || 0) * (item.qty || 1)) : ''}</td>
                                   </tr>
                                   );
                                 })}
@@ -482,9 +482,9 @@ export default function Transactions({ checks: parentChecks = [], fmt: parentFmt
                             {/* Discounts */}
                             {(c.discounts || []).length > 0 && (
                               <div style={{ marginTop: 12 }}>
-                                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--t4)', marginBottom: 4 }}>Discounts</div>
+                                <div style={{ fontSize:15, fontWeight: 700, color: 'var(--t4)', marginBottom: 4 }}>Discounts</div>
                                 {c.discounts.map((d, i) => (
-                                  <div key={i} style={{ fontSize: 13, color: '#16a34a', padding: '2px 0' }}>
+                                  <div key={i} style={{ fontSize:16, color: '#16a34a', padding: '2px 0' }}>
                                     {d.name || d.label || 'Discount'}: -{fmt(d.amount || d.value || 0)}
                                   </div>
                                 ))}
@@ -493,29 +493,29 @@ export default function Transactions({ checks: parentChecks = [], fmt: parentFmt
 
                             {/* Totals breakdown */}
                             <div style={{ marginTop: 12, borderTop: '1px solid var(--bdr, #e5e7eb)', paddingTop: 10 }}>
-                              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 3 }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize:16, marginBottom: 3 }}>
                                 <span>Subtotal</span><span style={{ fontFamily: 'var(--font-mono, ui-monospace, monospace)' }}>{fmt(c.subtotal)}</span>
                               </div>
                               {c.service > 0 && (
-                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 3, color: 'var(--t2)' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize:16, marginBottom: 3, color: 'var(--t2)' }}>
                                   <span>Service charge</span><span style={{ fontFamily: 'var(--font-mono, ui-monospace, monospace)' }}>{fmt(c.service)}</span>
                                 </div>
                               )}
                               {c.tip > 0 && (
-                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 3, color: 'var(--t2)' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize:16, marginBottom: 3, color: 'var(--t2)' }}>
                                   <span>Tip</span><span style={{ fontFamily: 'var(--font-mono, ui-monospace, monospace)' }}>{fmt(c.tip)}</span>
                                 </div>
                               )}
                               {(c.taxAmount || 0) > 0 && (
-                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 3, color: 'var(--t2)' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize:16, marginBottom: 3, color: 'var(--t2)' }}>
                                   <span>Tax</span><span style={{ fontFamily: 'var(--font-mono, ui-monospace, monospace)' }}>{fmt(c.taxAmount)}</span>
                                 </div>
                               )}
-                              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, fontWeight: 800, marginTop: 4 }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize:19, fontWeight: 800, marginTop: 4 }}>
                                 <span>Total</span><span style={{ fontFamily: 'var(--font-mono, ui-monospace, monospace)' }}>{fmt(c.total)}</span>
                               </div>
                               {totalRefunded > 0 && (
-                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: '#dc2626', fontWeight: 700, marginTop: 4 }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize:17, color: '#dc2626', fontWeight: 700, marginTop: 4 }}>
                                   <span>Refunded</span><span style={{ fontFamily: 'var(--font-mono, ui-monospace, monospace)' }}>-{fmt(totalRefunded)}</span>
                                 </div>
                               )}
@@ -527,24 +527,24 @@ export default function Transactions({ checks: parentChecks = [], fmt: parentFmt
                             {/* Refund history */}
                             {(c.refunds || []).length > 0 && (
                               <div style={{ marginBottom: 16 }}>
-                                <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8, color: 'var(--t2, #374151)' }}>Refund history</div>
+                                <div style={{ fontSize:17, fontWeight: 700, marginBottom: 8, color: 'var(--t2, #374151)' }}>Refund history</div>
                                 {c.refunds.map((r, i) => (
                                   <div key={r.id || i} style={{
                                     padding: '10px 12px', borderRadius: 8, marginBottom: 6,
-                                    background: '#fef2f2', border: '1px solid #fecaca', fontSize: 13,
+                                    background: '#fef2f2', border: '1px solid #fecaca', fontSize:16,
                                   }}>
                                     <div style={{ fontWeight: 700, color: '#dc2626' }}>-{fmt(r.amount)} {r.isFullRefund ? '(Full refund)' : '(Partial)'}</div>
                                     <div style={{ color: '#7f1d1d', marginTop: 2 }}>Reason: {r.reason || '—'}</div>
-                                    <div style={{ color: '#991b1b', fontSize: 11, marginTop: 2 }}>
+                                    <div style={{ color: '#991b1b', fontSize:15, marginTop: 2 }}>
                                       By: {r.manager || '—'} | {r.timestamp ? fmtDateTime(r.timestamp) : '—'}
                                     </div>
                                     {r.items && r.items.length > 0 && (
-                                      <div style={{ marginTop: 4, fontSize: 11, color: '#7f1d1d' }}>
+                                      <div style={{ marginTop: 4, fontSize:15, color: '#7f1d1d' }}>
                                         Items: {r.items.map(ri => `${ri.name} x${ri.refundQty || 1}`).join(', ')}
                                       </div>
                                     )}
                                     {((r.serviceAmount || 0) > 0 || (r.tipAmount || 0) > 0) && (
-                                      <div style={{ marginTop: 2, fontSize: 11, color: '#7f1d1d' }}>
+                                      <div style={{ marginTop: 2, fontSize:15, color: '#7f1d1d' }}>
                                         {(r.serviceAmount || 0) > 0 ? `Service ${fmt(r.serviceAmount)}` : ''}
                                         {(r.serviceAmount || 0) > 0 && (r.tipAmount || 0) > 0 ? ' · ' : ''}
                                         {(r.tipAmount || 0) > 0 ? `Tip ${fmt(r.tipAmount)}` : ''}
@@ -557,16 +557,16 @@ export default function Transactions({ checks: parentChecks = [], fmt: parentFmt
                                       const canRetry = (r.legs || []).some(l => l?.status === 'failed');
                                       return (
                                         <div style={{ marginTop: 6, paddingTop: 6, borderTop: '1px dashed #fecaca' }}>
-                                          <div style={{ fontSize: 11, fontWeight: 700, color: meta.color }}>{hasIcon(meta.icon) ? <Icon name={meta.icon} size={12} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: 4 }} /> : `${meta.icon} `}{meta.label}</div>
+                                          <div style={{ fontSize:15, fontWeight: 700, color: meta.color }}>{hasIcon(meta.icon) ? <Icon name={meta.icon} size={12} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: 4 }} /> : `${meta.icon} `}{meta.label}</div>
                                           {(r.legs || []).map((l, li) => (
-                                            <div key={li} style={{ fontSize: 11, color: '#7f1d1d', marginTop: 2 }}>
+                                            <div key={li} style={{ fontSize:15, color: '#7f1d1d', marginTop: 2 }}>
                                               {l.brand || 'card'}{l.last4 ? ` ····${l.last4}` : ''} {fmt((l.amountMinor || 0) / 100)} · {l.processor} · {l.status}
                                               {l.ref ? ` · ${l.ref}` : ''}{l.error ? ` · ${l.error}` : ''}
                                             </div>
                                           ))}
                                           {canRetry && !lock && (
                                             <button onClick={() => retryReversal(c.id, r.id)} disabled={retrying === r.id}
-                                              style={{ marginTop: 6, padding: '5px 10px', borderRadius: 8, border: 'none', background: '#dc2626', color: '#fff', fontSize: 11, fontWeight: 700, cursor: retrying === r.id ? 'wait' : 'pointer', fontFamily: 'inherit' }}>
+                                              style={{ marginTop: 6, padding: '5px 10px', borderRadius: 8, border: 'none', background: '#dc2626', color: '#fff', fontSize:15, fontWeight: 700, cursor: retrying === r.id ? 'wait' : 'pointer', fontFamily: 'inherit' }}>
                                               {retrying === r.id ? 'Retrying…' : '↻ Retry card reversal'}
                                             </button>
                                           )}
@@ -579,7 +579,7 @@ export default function Transactions({ checks: parentChecks = [], fmt: parentFmt
                             )}
 
                             {/* Additional info */}
-                            <div style={{ marginBottom: 16, fontSize: 13, color: 'var(--t2)', lineHeight: 1.8 }}>
+                            <div style={{ marginBottom: 16, fontSize:16, color: 'var(--t2)', lineHeight: 1.8 }}>
                               {c.tableLabel && <div><strong>Table:</strong> {c.tableLabel}</div>}
                               {c.orderType && <div><strong>Order type:</strong> {c.orderType}</div>}
                               {c.covers > 0 && <div><strong>Covers:</strong> {c.covers}</div>}
@@ -600,13 +600,13 @@ export default function Transactions({ checks: parentChecks = [], fmt: parentFmt
                                 );
                               })()}
                               {c.staffId && <div><strong>Staff ID:</strong> {c.staffId}</div>}
-                              <div><strong>Check ID:</strong> <span style={{ fontFamily: 'var(--font-mono, ui-monospace, monospace)', fontSize: 11 }}>{c.id}</span></div>
+                              <div><strong>Check ID:</strong> <span style={{ fontFamily: 'var(--font-mono, ui-monospace, monospace)', fontSize:15 }}>{c.id}</span></div>
                             </div>
 
                             {/* 5 Oct 2026: another site's sale. Nothing can be done to it from
                                 here; the line says why and where to go. */}
                             {lock && (
-                              <div style={{ padding: '10px 12px', borderRadius: 8, background: 'var(--bg1, #fff)', border: '1px dashed var(--bdr, #e5e7eb)', fontSize: 12, color: 'var(--t3, #6b7280)', lineHeight: 1.6 }}>
+                              <div style={{ padding: '10px 12px', borderRadius: 8, background: 'var(--bg1, #fff)', border: '1px dashed var(--bdr, #e5e7eb)', fontSize:15, color: 'var(--t3, #6b7280)', lineHeight: 1.6 }}>
                                 {lock.text}
                               </div>
                             )}
@@ -618,7 +618,7 @@ export default function Transactions({ checks: parentChecks = [], fmt: parentFmt
                                   padding: '12px 14px', borderRadius: 10,
                                   background: 'var(--bg1, #fff)', border: '1px solid var(--bdr, #e5e7eb)',
                                 }}>
-                                  <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8, color: 'var(--t2)' }}>Email receipt</div>
+                                  <div style={{ fontSize:17, fontWeight: 700, marginBottom: 8, color: 'var(--t2)' }}>Email receipt</div>
                                   <input
                                     value={emailAddr}
                                     onChange={e => { setEmailAddr(e.target.value); setEmailResult(null); }}
@@ -629,7 +629,7 @@ export default function Transactions({ checks: parentChecks = [], fmt: parentFmt
                                   />
                                   {emailResult && (
                                     <div style={{
-                                      fontSize: 12, marginBottom: 8, fontWeight: 600,
+                                      fontSize:15, marginBottom: 8, fontWeight: 600,
                                       color: emailResult.ok ? '#16a34a' : '#dc2626',
                                     }}>
                                       {emailResult.ok ? 'Receipt sent!' : emailResult.error || 'Failed to send'}
@@ -638,13 +638,13 @@ export default function Transactions({ checks: parentChecks = [], fmt: parentFmt
                                   <div style={{ display: 'flex', gap: 8 }}>
                                     <button
                                       onClick={(e) => { e.stopPropagation(); setEmailCheckId(null); setEmailResult(null); }}
-                                      style={{ ...btnOutline, flex: 1, fontSize: 12, padding: '6px 12px' }}
+                                      style={{ ...btnOutline, flex: 1, fontSize:15, padding: '6px 12px' }}
                                     >Cancel</button>
                                     <button
                                       onClick={(e) => { e.stopPropagation(); sendReceipt(c); }}
                                       disabled={emailBusy || !emailAddr.trim()}
                                       style={{
-                                        ...btnPrimary, flex: 1, fontSize: 12, padding: '6px 12px',
+                                        ...btnPrimary, flex: 1, fontSize:15, padding: '6px 12px',
                                         opacity: (emailBusy || !emailAddr.trim()) ? 0.5 : 1,
                                         cursor: (emailBusy || !emailAddr.trim()) ? 'not-allowed' : 'pointer',
                                       }}
@@ -683,7 +683,7 @@ export default function Transactions({ checks: parentChecks = [], fmt: parentFmt
       </div>
 
       {/* Results count */}
-      <div style={{ marginTop: 10, fontSize: 12, color: 'var(--t4, #9ca3af)' }}>
+      <div style={{ marginTop: 10, fontSize:15, color: 'var(--t4, #9ca3af)' }}>
         Showing {filtered.length} of {parentChecks.length} transactions
       </div>
 
@@ -707,7 +707,7 @@ export default function Transactions({ checks: parentChecks = [], fmt: parentFmt
             <h2 style={{ margin: '0 0 4px', fontSize: 20, fontWeight: 800 }}>
               Refund order #{refundTarget.ref || refundTarget.id?.slice(0, 8)}
             </h2>
-            <p style={{ margin: '0 0 20px', fontSize: 14, color: 'var(--t3, #6b7280)' }}>
+            <p style={{ margin: '0 0 20px', fontSize:17, color: 'var(--t3, #6b7280)' }}>
               Original total: {fmt(refundTarget.total)} | Subtotal: {fmt(refundTarget.subtotal)}
               {(refundTarget.refunds || []).length > 0 && ` | Already refunded: ${fmt((refundTarget.refunds || []).reduce((s, r) => s + (r.amount || 0), 0))}`}
             </p>
@@ -737,7 +737,7 @@ export default function Transactions({ checks: parentChecks = [], fmt: parentFmt
             {/* Item selection (for item-level refund) */}
             {refundMode === 'items' && (
               <div style={{ marginBottom: 20 }}>
-                <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8, color: 'var(--t2)' }}>
+                <div style={{ fontSize:17, fontWeight: 700, marginBottom: 8, color: 'var(--t2)' }}>
                   Tap items to add to refund
                 </div>
                 {displayOrder(refundTarget.items || []).map((item, idx) => {
@@ -764,15 +764,15 @@ export default function Transactions({ checks: parentChecks = [], fmt: parentFmt
                         background: selectedQty > 0 ? '#dc2626' : 'var(--bg, #fff)',
                         border: `2px solid ${selectedQty > 0 ? '#dc2626' : '#d1d5db'}`,
                         display: 'grid', placeItems: 'center',
-                        color: '#fff', fontSize: 12, fontWeight: 800, flexShrink: 0,
+                        color: '#fff', fontSize:15, fontWeight: 800, flexShrink: 0,
                       }}>{selectedQty > 0 ? selectedQty : ''}</div>
                       <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontSize: 14, fontWeight: 600 }}>{item.name}</div>
-                        {modsText(item.mods) && <div style={{ fontSize: 11, color: 'var(--t4)' }}>{modsText(item.mods)}</div>}
-                        {isComboParent(item) && <div data-testid="refund-combo-whole" style={{ fontSize: 11, color: 'var(--t4)' }}>{COMBO_WORDS.refundWhole}</div>}
+                        <div style={{ fontSize:17, fontWeight: 600 }}>{item.name}</div>
+                        {modsText(item.mods) && <div style={{ fontSize:15, color: 'var(--t4)' }}>{modsText(item.mods)}</div>}
+                        {isComboParent(item) && <div data-testid="refund-combo-whole" style={{ fontSize:15, color: 'var(--t4)' }}>{COMBO_WORDS.refundWhole}</div>}
                       </div>
-                      <div style={{ fontSize: 13, color: 'var(--t4)', flexShrink: 0 }}>x{maxQty}</div>
-                      <div style={{ fontSize: 14, fontWeight: 700, fontFamily: 'var(--font-mono, ui-monospace, monospace)', flexShrink: 0 }}>{show.showAmount ? fmt(item.price) : ''}</div>
+                      <div style={{ fontSize:16, color: 'var(--t4)', flexShrink: 0 }}>x{maxQty}</div>
+                      <div style={{ fontSize:17, fontWeight: 700, fontFamily: 'var(--font-mono, ui-monospace, monospace)', flexShrink: 0 }}>{show.showAmount ? fmt(item.price) : ''}</div>
                     </div>
                   );
                 })}
@@ -781,7 +781,7 @@ export default function Transactions({ checks: parentChecks = [], fmt: parentFmt
 
             {/* Refund reason */}
             <div style={{ marginBottom: 16 }}>
-              <label style={{ fontSize: 13, fontWeight: 700, color: 'var(--t2)', display: 'block', marginBottom: 6 }}>Reason for refund *</label>
+              <label style={{ fontSize:17, fontWeight: 700, color: 'var(--t2)', display: 'block', marginBottom: 6 }}>Reason for refund *</label>
               <input
                 value={refundReason}
                 onChange={e => setRefundReason(e.target.value)}
@@ -797,7 +797,7 @@ export default function Transactions({ checks: parentChecks = [], fmt: parentFmt
                 part refund; the operator can override either figure. */}
             {bd && (bd.tipRemaining > 0 || bd.serviceRemaining > 0) && (
               <div style={{ marginBottom: 16, padding: '12px 14px', borderRadius: 10, background: 'var(--bg3, #f9fafb)', border: '1px solid var(--bdr, #e5e7eb)' }}>
-                <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8, color: 'var(--t2)' }}>Tip &amp; service to return</div>
+                <div style={{ fontSize:17, fontWeight: 700, marginBottom: 8, color: 'var(--t2)' }}>Tip &amp; service to return</div>
                 {bd.serviceRemaining > 0 && (
                   <MoneyField label="Service charge" hint={refundMode === 'full' ? 'all of it' : `pro-rata ${fmt(bd.proRataService)}`}
                     value={bd.service} max={bd.serviceRemaining} disabled={refundMode === 'full'}
@@ -819,7 +819,7 @@ export default function Transactions({ checks: parentChecks = [], fmt: parentFmt
                 anything already refunded to it. */}
             {legs.length > 1 && (
               <div style={{ marginBottom: 16, padding: '12px 14px', borderRadius: 10, background: 'var(--bg3, #f9fafb)', border: '1px solid var(--bdr, #e5e7eb)' }}>
-                <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8, color: 'var(--t2)' }}>
+                <div style={{ fontSize:17, fontWeight: 700, marginBottom: 8, color: 'var(--t2)' }}>
                   Paid on {legs.length} cards — how much goes back to each?
                 </div>
                 {legs.map((l, i) => {
@@ -828,8 +828,8 @@ export default function Transactions({ checks: parentChecks = [], fmt: parentFmt
                   return (
                     <div key={l.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '5px 0' }}>
                       <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: 13, fontWeight: 600 }}>{l.brand || 'Card'}{l.last4 ? ` ····${l.last4}` : ''}{i === 0 ? ' · POS' : ''}</div>
-                        <div style={{ fontSize: 11, color: 'var(--t4)' }}>
+                        <div style={{ fontSize:17, fontWeight: 600 }}>{l.brand || 'Card'}{l.last4 ? ` ····${l.last4}` : ''}{i === 0 ? ' · POS' : ''}</div>
+                        <div style={{ fontSize:15, color: 'var(--t4)' }}>
                           {l.amountMinor != null ? `paid ${fmt(l.amountMinor / 100)}` : 'amount unknown'} · {l.processor}
                         </div>
                       </div>
@@ -843,7 +843,7 @@ export default function Transactions({ checks: parentChecks = [], fmt: parentFmt
                     </div>
                   );
                 })}
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, fontWeight: 700, marginTop: 8, paddingTop: 8, borderTop: '1px solid var(--bdr, #e5e7eb)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize:15, fontWeight: 700, marginTop: 8, paddingTop: 8, borderTop: '1px solid var(--bdr, #e5e7eb)' }}>
                   <span>Allocated to cards</span>
                   <span style={{ color: pickedMinor === cardShareMinor ? '#16a34a' : '#d97706' }}>
                     {fmt(pickedMinor / 100)} of {fmt(cardShareMinor / 100)}
@@ -859,29 +859,29 @@ export default function Transactions({ checks: parentChecks = [], fmt: parentFmt
               border: `1px solid ${refundAmount > 0 ? '#fca5a5' : 'var(--bdr, #e5e7eb)'}`,
             }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: 14, fontWeight: 700 }}>Refund amount</span>
+                <span style={{ fontSize:17, fontWeight: 700 }}>Refund amount</span>
                 <span style={{ fontSize: 22, fontWeight: 800, color: refundAmount > 0 ? '#dc2626' : 'var(--t4)', fontFamily: 'var(--font-mono, ui-monospace, monospace)' }}>
                   {fmt(refundAmount)}
                 </span>
               </div>
               {bd && (bd.tip > 0 || bd.service > 0 || bd.tax > 0 || bd.discountBack > 0) && (
-                <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 6 }}>
+                <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 6 }}>
                   Items {fmt(bd.itemsAmount)}{bd.discountBack > 0 ? ` (after ${fmt(bd.discountBack)} of discounts)` : ''}{bd.service > 0 ? ` · service ${fmt(bd.service)}` : ''}{bd.tax > 0 ? ` · sales tax ${fmt(bd.tax)}` : ''}{bd.tip > 0 ? ` · tip ${fmt(bd.tip)}` : ''}
                 </div>
               )}
               {legsChecking && (
-                <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 8, lineHeight: 1.5 }}>
+                <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 8, lineHeight: 1.5 }}>
                   Checking which card paid for this sale…
                 </div>
               )}
               {!legsChecking && legsFailed && (
-                <div style={{ fontSize: 12, color: '#dc2626', marginTop: 8, lineHeight: 1.5 }}>
+                <div style={{ fontSize:15, color: '#dc2626', marginTop: 8, lineHeight: 1.5 }}>
                   Could not reach this sale's record to find its card. Nothing is recorded until the card is found.{' '}
-                  <button onClick={retryLegs} style={{ ...btnOutline, padding: '2px 10px', fontSize: 12 }}>Try again</button>
+                  <button onClick={retryLegs} style={{ ...btnOutline, padding: '2px 10px', fontSize:15 }}>Try again</button>
                 </div>
               )}
               {!legsChecking && !legsFailed && legs.length === 0 && (
-                <div style={{ fontSize: 12, color: '#dc2626', marginTop: 8, lineHeight: 1.5 }}>
+                <div style={{ fontSize:15, color: '#dc2626', marginTop: 8, lineHeight: 1.5 }}>
                   No card payment is linked to this check — nothing can be reversed automatically. Return the money in the processor dashboard.
                 </div>
               )}
@@ -889,14 +889,14 @@ export default function Transactions({ checks: parentChecks = [], fmt: parentFmt
 
             {/* Confirm checkbox + buttons */}
             <label
-              style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 20, cursor: 'pointer', fontSize: 14 }}
+              style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 20, cursor: 'pointer', fontSize:17 }}
               onClick={() => setRefundConfirm(v => !v)}
             >
               <span style={{
                 width: 22, height: 22, borderRadius: 6,
                 border: `2px solid ${refundConfirm ? '#dc2626' : '#d1d5db'}`,
                 background: refundConfirm ? '#dc2626' : '#fff',
-                display: 'grid', placeItems: 'center', color: '#fff', fontSize: 13, fontWeight: 800, flexShrink: 0,
+                display: 'grid', placeItems: 'center', color: '#fff', fontSize:16, fontWeight: 800, flexShrink: 0,
               }}>{refundConfirm ? '✓' : ''}</span>
               <span style={{ fontWeight: 600 }}>I confirm this refund of {fmt(refundAmount)}</span>
             </label>
@@ -925,11 +925,11 @@ function MoneyField({ label, hint, value, max, disabled, onChange, onReset, over
   return (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '5px 0' }}>
       <div style={{ minWidth: 0 }}>
-        <div style={{ fontSize: 13, fontWeight: 600 }}>{label}</div>
-        <div style={{ fontSize: 11, color: 'var(--t4)' }}>
+        <div style={{ fontSize:17, fontWeight: 600 }}>{label}</div>
+        <div style={{ fontSize:15, color: 'var(--t4)' }}>
           {hint} · max {fmt(max)}
           {overridden && !disabled && (
-            <button onClick={onReset} style={{ marginLeft: 6, background: 'none', border: 'none', padding: 0, color: 'var(--acc, #E8743C)', cursor: 'pointer', fontSize: 11, fontFamily: 'inherit', textDecoration: 'underline' }}>reset</button>
+            <button onClick={onReset} style={{ marginLeft: 6, background: 'none', border: 'none', padding: 0, color: 'var(--acc, #E8743C)', cursor: 'pointer', fontSize:15, fontFamily: 'inherit', textDecoration: 'underline' }}>reset</button>
           )}
         </div>
       </div>

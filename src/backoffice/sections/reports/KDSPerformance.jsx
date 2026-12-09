@@ -155,18 +155,18 @@ function KDSPerformanceOne({ kdsTickets = [], fmt, fmtN, locationConfig, sites }
       </div>
 
       <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, padding:'16px', marginBottom:14 }}>
-        <div style={{ fontSize:11, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', marginBottom:14 }}>Avg bump time by hour</div>
+        <div style={{ fontSize:15, fontWeight:700, color:'var(--t4)', marginBottom:14 }}>Avg bump time by hour</div>
         <HourBar values={analysis.avgByHour} maxLabel={v => formatMs(v)} nowHour={nowHour}/>
-        <div style={{ marginTop:10, fontSize:11, color:'var(--t4)', textAlign:'center' }}>
+        <div style={{ marginTop:10, fontSize:15, color:'var(--t4)', textAlign:'center' }}>
           Ticket volume by hour: {analysis.countByHour.map((c, h) => c > 0 ? `${h}:00 ${c}` : null).filter(Boolean).slice(0, 8).join(' · ')}{analysis.countByHour.filter(c => c > 0).length > 8 ? ' …' : ''}
         </div>
       </div>
 
       <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, overflow:'hidden' }}>
-        <div style={{ padding:'10px 14px', background:'var(--bg3)', borderBottom:'1px solid var(--bdr)', fontSize:11, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.06em' }}>
+        <div style={{ padding:'10px 14px', background:'var(--bg3)', borderBottom:'1px solid var(--bdr)', fontSize:15, fontWeight:700, color:'var(--t4)' }}>
           By station
         </div>
-        <div style={{ display:'grid', gridTemplateColumns:'1.4fr 80px 100px 100px 100px 1fr', padding:'8px 14px', borderBottom:'1px solid var(--bdr)', fontSize:10, fontWeight:700, color:'var(--t4)', letterSpacing:'.05em', textTransform:'uppercase', gap:8 }}>
+        <div style={{ display:'grid', gridTemplateColumns:'1.4fr 80px 100px 100px 100px 1fr', padding:'8px 14px', borderBottom:'1px solid var(--bdr)', fontSize:15, fontWeight:700, color:'var(--t4)', gap:8 }}>
           <span>Station</span>
           <span style={{ textAlign:'right' }}>Tickets</span>
           <span style={{ textAlign:'right' }}>Avg</span>
@@ -175,7 +175,7 @@ function KDSPerformanceOne({ kdsTickets = [], fmt, fmtN, locationConfig, sites }
           <span>Volume</span>
         </div>
         {analysis.stations.map((s, i) => (
-          <div key={s.centreId || '__none'} style={{ display:'grid', gridTemplateColumns:'1.4fr 80px 100px 100px 100px 1fr', padding:'10px 14px', borderBottom: i === analysis.stations.length - 1 ? 'none' : '1px solid var(--bdr)', fontSize:12, alignItems:'center', gap:8, background: i % 2 === 0 ? 'transparent' : 'var(--bg2)' }}>
+          <div key={s.centreId || '__none'} style={{ display:'grid', gridTemplateColumns:'1.4fr 80px 100px 100px 100px 1fr', padding:'10px 14px', borderBottom: i === analysis.stations.length - 1 ? 'none' : '1px solid var(--bdr)', fontSize:15, alignItems:'center', gap:8, background: i % 2 === 0 ? 'transparent' : 'var(--bg2)' }}>
             <span style={{ color:'var(--t1)', fontWeight:600 }}>{s.label}</span>
             <span style={{ textAlign:'right', color:'var(--t2)', fontFamily:'var(--font-mono)' }}>{s.count}</span>
             <span style={{ textAlign:'right', color:'var(--acc)', fontFamily:'var(--font-mono)', fontWeight:700 }}>{formatMs(s.avgMs)}</span>
@@ -190,7 +190,7 @@ function KDSPerformanceOne({ kdsTickets = [], fmt, fmtN, locationConfig, sites }
         ))}
       </div>
 
-      <div style={{ marginTop:14, padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:11, color:'var(--t4)', lineHeight:1.7 }}>
+      <div style={{ marginTop:14, padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:15, color:'var(--t4)', lineHeight:1.7 }}>
         Bump time is how long a ticket waits from being sent to being bumped. Typical: half of tickets were quicker than this. 9 in 10 by: nine tickets in ten were done within this time, and it shows red over 15 minutes. Open right now is live and ignores the date filter.
       </div>
     </div>
@@ -225,7 +225,7 @@ function KDSPerformanceSites(props) {
     ]);
   };
 
-  if (loading) return <div style={{ textAlign:'center', padding:'48px 0', color:'var(--t4)', fontSize:13 }}>Loading each site's stations…</div>;
+  if (loading) return <div style={{ textAlign:'center', padding:'48px 0', color:'var(--t4)', fontSize:16 }}>Loading each site's stations…</div>;
   if (all.totalCount === 0 && all.openCount === 0) {
     return <EmptyState icon="chef" message="No KDS tickets at these sites in this period. Kitchen display may be off, or the date range has no orders."/>;
   }
@@ -254,15 +254,15 @@ function KDSPerformanceSites(props) {
       <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, padding:'16px', marginBottom:14 }}>
         <div style={{ ...titleSt, marginBottom:14 }}>Avg bump time by hour, all sites (each on its own wall clock)</div>
         <HourBar values={all.avgByHour} maxLabel={v => formatMs(v)}/>
-        <div style={{ marginTop:10, fontSize:11, color:'var(--t4)', textAlign:'center' }}>
+        <div style={{ marginTop:10, fontSize:15, color:'var(--t4)', textAlign:'center' }}>
           Ticket volume by hour: {all.countByHour.map((c, h) => c > 0 ? `${h}:00 ${c}` : null).filter(Boolean).slice(0, 8).join(' · ')}{all.countByHour.filter(c => c > 0).length > 8 ? ' …' : ''}
         </div>
       </div>
       <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, overflow:'auto' }}>
-        <div style={{ padding:'10px 14px', background:'var(--bg3)', borderBottom:'1px solid var(--bdr)', fontSize:11, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.06em' }}>
+        <div style={{ padding:'10px 14px', background:'var(--bg3)', borderBottom:'1px solid var(--bdr)', fontSize:15, fontWeight:700, color:'var(--t4)' }}>
           By station
         </div>
-        <div style={{ display:'grid', gridTemplateColumns:'1.4fr 1fr 80px 100px 100px 100px 1fr', padding:'8px 14px', borderBottom:'1px solid var(--bdr)', fontSize:10, fontWeight:700, color:'var(--t4)', letterSpacing:'.05em', textTransform:'uppercase', gap:8, minWidth:820 }}>
+        <div style={{ display:'grid', gridTemplateColumns:'1.4fr 1fr 80px 100px 100px 100px 1fr', padding:'8px 14px', borderBottom:'1px solid var(--bdr)', fontSize:15, fontWeight:700, color:'var(--t4)', gap:8, minWidth:820 }}>
           <span>Station</span>
           <span>Site</span>
           <span style={{ textAlign:'right' }}>Tickets</span>
@@ -272,7 +272,7 @@ function KDSPerformanceSites(props) {
           <span>Volume</span>
         </div>
         {all.stations.map((s, i) => (
-          <div key={s.key} style={{ display:'grid', gridTemplateColumns:'1.4fr 1fr 80px 100px 100px 100px 1fr', padding:'10px 14px', borderBottom: i === all.stations.length - 1 ? 'none' : '1px solid var(--bdr)', fontSize:12, alignItems:'center', gap:8, minWidth:820, background: i % 2 === 0 ? 'transparent' : 'var(--bg2)' }}>
+          <div key={s.key} style={{ display:'grid', gridTemplateColumns:'1.4fr 1fr 80px 100px 100px 100px 1fr', padding:'10px 14px', borderBottom: i === all.stations.length - 1 ? 'none' : '1px solid var(--bdr)', fontSize:15, alignItems:'center', gap:8, minWidth:820, background: i % 2 === 0 ? 'transparent' : 'var(--bg2)' }}>
             <span style={{ color:'var(--t1)', fontWeight:600 }}>{s.label}</span>
             <SiteCell name={parts.find(p => p.id === s.siteId)?.name || ''}/>
             <span style={{ textAlign:'right', color:'var(--t2)', fontFamily:'var(--font-mono)' }}>{s.count}</span>
@@ -287,7 +287,7 @@ function KDSPerformanceSites(props) {
           </div>
         ))}
       </div>
-      <div style={{ marginTop:14, padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:11, color:'var(--t4)', lineHeight:1.7 }}>
+      <div style={{ marginTop:14, padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:15, color:'var(--t4)', lineHeight:1.7 }}>
         Bump time is how long a ticket waits from being sent to being bumped. Typical: half of tickets were quicker than this. 9 in 10 by: nine tickets in ten were done within this time, and it shows red over 15 minutes. Stations are named from each site's own production centres, as "Site, Station": the same station name at two sites is two stations. Open right now is live and ignores the date filter.
       </div>
     </div>

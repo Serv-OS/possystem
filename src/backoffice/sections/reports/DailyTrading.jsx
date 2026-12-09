@@ -30,31 +30,31 @@ const S = {
   wrap:  { padding: 0 },
   bar:   { display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: 16, padding: 14, border: '1px solid var(--bdr)', borderRadius: 12, background: 'var(--bg1)' },
   fld:   { display: 'flex', flexDirection: 'column', gap: 4 },
-  lab:   { fontSize: 11, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.04em' },
-  inp:   { width: 110, border: '1px solid var(--bdr2)', borderRadius: 8, padding: '7px 10px', fontSize: 13, fontFamily: 'inherit', color: 'var(--t1)', background: 'var(--bg2)', outline: 'none' },
-  btn:   { padding: '8px 14px', borderRadius: 8, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 700, fontFamily: 'inherit', background: 'var(--acc)', color: '#0b0c10' },
+  lab:   { fontSize:15, fontWeight: 700, color: 'var(--t3)' },
+  inp:   { width: 110, border: '1px solid var(--bdr2)', borderRadius: 8, padding: '7px 10px', fontSize:16, fontFamily: 'inherit', color: 'var(--t1)', background: 'var(--bg2)', outline: 'none' },
+  btn:   { padding: '8px 14px', borderRadius: 8, border: 'none', cursor: 'pointer', fontSize:17, fontWeight: 700, fontFamily: 'inherit', background: 'var(--acc)', color: '#0b0c10' },
   kpis:  { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px,1fr))', gap: 10, marginBottom: 16 },
   kpi:   { border: '1px solid var(--bdr)', borderRadius: 12, background: 'var(--bg1)', padding: '12px 14px' },
-  kLab:  { fontSize: 11, color: 'var(--t3)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.04em' },
+  kLab:  { fontSize:15, color: 'var(--t3)', fontWeight: 700 },
   kVal:  { fontSize: 22, fontWeight: 800, color: 'var(--t1)', marginTop: 4 },
   scroll:{ overflowX: 'auto', border: '1px solid var(--bdr)', borderRadius: 12 },
-  table: { width: '100%', borderCollapse: 'collapse', fontSize: 12.5, minWidth: 1040 },
-  th:    { textAlign: 'right', padding: '9px 10px', color: 'var(--t3)', fontWeight: 700, fontSize: 11, textTransform: 'uppercase', letterSpacing: '.03em', borderBottom: '1px solid var(--bdr)', whiteSpace: 'nowrap', background: 'var(--bg2)', position: 'sticky', top: 0 },
+  table: { width: '100%', borderCollapse: 'collapse', fontSize:16, minWidth: 1040 },
+  th:    { textAlign: 'right', padding: '9px 10px', color: 'var(--t3)', fontWeight: 700, fontSize:15, borderBottom: '1px solid var(--bdr)', whiteSpace: 'nowrap', background: 'var(--bg2)', position: 'sticky', top: 0 },
   thL:   { textAlign: 'left' },
   td:    { textAlign: 'right', padding: '8px 10px', color: 'var(--t1)', borderBottom: '1px solid var(--bdr)', whiteSpace: 'nowrap' },
   tdL:   { textAlign: 'left' },
-  fInp:  { width: 84, border: '1px solid var(--bdr2)', borderRadius: 6, padding: '4px 6px', fontSize: 12.5, fontFamily: 'inherit', color: 'var(--t1)', background: 'var(--bg2)', textAlign: 'right', outline: 'none' },
-  ly:    { fontSize: 10, color: 'var(--acc)', cursor: 'pointer', marginLeft: 6, fontWeight: 700 },
+  fInp:  { width: 84, border: '1px solid var(--bdr2)', borderRadius: 6, padding: '4px 6px', fontSize:16, fontFamily: 'inherit', color: 'var(--t1)', background: 'var(--bg2)', textAlign: 'right', outline: 'none' },
+  ly:    { fontSize:15, color: 'var(--acc)', cursor: 'pointer', marginLeft: 6, fontWeight: 700 },
   pos:   { color: 'var(--grn)' }, neg: { color: 'var(--red)' },
-  empty: { textAlign: 'center', padding: '50px 20px', color: 'var(--t3)', fontSize: 14 },
-  note:  { fontSize: 11.5, color: 'var(--t4)', marginTop: 10, lineHeight: 1.5 },
+  empty: { textAlign: 'center', padding: '50px 20px', color: 'var(--t3)', fontSize:17 },
+  note:  { fontSize:15, color: 'var(--t4)', marginTop: 10, lineHeight: 1.5 },
   ladder:{ border: '1px solid var(--bdr)', borderRadius: 12, background: 'var(--bg1)', padding: '14px 18px', marginBottom: 16, maxWidth: 480 },
-  lTitle:{ fontSize: 11, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.04em', marginBottom: 6 },
-  lRow:  { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, padding: '5px 0', fontSize: 13.5, color: 'var(--t1)' },
+  lTitle:{ fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 6 },
+  lRow:  { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, padding: '5px 0', fontSize:16, color: 'var(--t1)' },
   lLess: { color: 'var(--t3)', paddingLeft: 16 },
   lSub:  { borderTop: '1px solid var(--bdr)', fontWeight: 800, marginTop: 2, paddingTop: 7 },
   lFinal:{ borderTop: '2px solid var(--bdr2)', fontWeight: 900, fontSize: 15.5, marginTop: 2, paddingTop: 8 },
-  lHint: { fontSize: 10.5, color: 'var(--t4)', fontWeight: 600, fontStyle: 'italic' },
+  lHint: { fontSize:15, color: 'var(--t4)', fontWeight: 600, fontStyle: 'italic' },
   mono:  { fontVariantNumeric: 'tabular-nums' },
 };
 
@@ -132,7 +132,7 @@ export default function DailyTrading({ fromDay, toDay, fmt }) {
 
   return (
     <div style={S.wrap}>
-      {data.demo_left_out === true && <div style={{ fontSize: 11, color: 'var(--t4)', marginBottom: 8 }}>{DEMO_NOTE}</div>}
+      {data.demo_left_out === true && <div style={{ fontSize:15, color: 'var(--t4)', marginBottom: 8 }}>{DEMO_NOTE}</div>}
       {/* cost settings */}
       <div style={S.bar}>
         <div style={S.fld}><span style={S.lab}>COGS %</span>
@@ -181,17 +181,17 @@ export default function DailyTrading({ fromDay, toDay, fmt }) {
       <div style={S.kpis}>
         <div style={S.kpi}><div style={S.kLab}>Forecast (net)</div><div style={S.kVal}>{money(totals.forecast)}</div></div>
         <div style={S.kpi}><div style={S.kLab}>Net sales</div><div style={S.kVal}>{money(totals.actual_sales)}</div>
-          <div style={{ fontSize: 12, fontWeight: 700, ...sign(totals.actual_sales - totals.forecast) }}>{totals.actual_sales - totals.forecast >= 0 ? '+' : ''}{money(totals.actual_sales - totals.forecast)} vs forecast{vsFc(totals.actual_sales, totals.forecast) != null ? ` (${vsFcText(vsFc(totals.actual_sales, totals.forecast))})` : ''}</div></div>
+          <div style={{ fontSize:15, fontWeight: 700, ...sign(totals.actual_sales - totals.forecast) }}>{totals.actual_sales - totals.forecast >= 0 ? '+' : ''}{money(totals.actual_sales - totals.forecast)} vs forecast{vsFc(totals.actual_sales, totals.forecast) != null ? ` (${vsFcText(vsFc(totals.actual_sales, totals.forecast))})` : ''}</div></div>
         <div style={S.kpi}><div style={S.kLab}>{tw.uk ? 'VAT (to HMRC)' : tw.Sales}</div><div style={S.kVal}>{money(totals.vat)}</div>
-          <div style={{ fontSize: 12, color: 'var(--t3)', fontWeight: 700 }}>takings before refunds {money(totals.gross_sales)}</div></div>
+          <div style={{ fontSize:15, color: 'var(--t3)', fontWeight: 700 }}>takings before refunds {money(totals.gross_sales)}</div></div>
         <div style={S.kpi}><div style={S.kLab}>Labour target</div><div style={S.kVal}>{tgt != null ? `${tgt}%` : '—'}</div>
-          <div style={{ fontSize: 12, color: 'var(--t3)', fontWeight: 700 }}>{tgt != null && totals.forecast > 0 ? `budget ${money(totals.forecast * tgt / 100)} on forecast` : 'set in Workforce settings'}</div></div>
+          <div style={{ fontSize:15, color: 'var(--t3)', fontWeight: 700 }}>{tgt != null && totals.forecast > 0 ? `budget ${money(totals.forecast * tgt / 100)} on forecast` : 'set in Workforce settings'}</div></div>
         <div style={S.kpi}><div style={S.kLab}>Labour (predicted)</div><div style={S.kVal}>{money(labourPred)}</div>
-          <div style={{ fontSize: 12, fontWeight: 700, ...(over(predPct) ? S.neg : predPct != null ? S.pos : { color: 'var(--t3)' }) }}>{predPct != null ? `${predPct}% of forecast` : 'needs a forecast'}</div></div>
+          <div style={{ fontSize:15, fontWeight: 700, ...(over(predPct) ? S.neg : predPct != null ? S.pos : { color: 'var(--t3)' }) }}>{predPct != null ? `${predPct}% of forecast` : 'needs a forecast'}</div></div>
         <div style={S.kpi}><div style={S.kLab}>Labour (actual)</div><div style={S.kVal}>{money(totals.labour_actual)}</div>
-          <div style={{ fontSize: 12, fontWeight: 700, ...(over(totals.labour_pct_actual) ? S.neg : totals.labour_pct_actual != null ? S.pos : { color: 'var(--t3)' }) }}>{totals.labour_pct_actual != null ? `${totals.labour_pct_actual}% of net${tgt != null ? ` (target ${tgt}%)` : ''}` : '—'}</div></div>
+          <div style={{ fontSize:15, fontWeight: 700, ...(over(totals.labour_pct_actual) ? S.neg : totals.labour_pct_actual != null ? S.pos : { color: 'var(--t3)' }) }}>{totals.labour_pct_actual != null ? `${totals.labour_pct_actual}% of net${tgt != null ? ` (target ${tgt}%)` : ''}` : '—'}</div></div>
         <div style={S.kpi}><div style={S.kLab}>Operating profit</div><div style={{ ...S.kVal, ...sign(totals.op_actual) }}>{money(totals.op_actual)}</div>
-          <div style={{ fontSize: 12, color: 'var(--t3)', fontWeight: 700 }}>forecast {money(totals.op_theo)}</div></div>
+          <div style={{ fontSize:15, color: 'var(--t3)', fontWeight: 700 }}>forecast {money(totals.op_theo)}</div></div>
       </div>
 
       {/* daily P&L */}

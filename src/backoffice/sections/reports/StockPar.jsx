@@ -65,10 +65,10 @@ export default function StockPar({ orgId, sites, siteById, range, compare, layou
           <SiteTotalsTable meta={meta} totals={totals} columns={TOTALS} layout={layout} onSite={(id) => { setSite(id); setSort(null); }} then={then?.totals || null} thenLoaded={thenLoaded} compare={compare} />
 
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', margin: '12px 0 10px' }}>
-            <b style={{ fontSize: 14 }}>{TABS.find((x) => x.id === tab)?.label}{site ? ` at ${nameOf(site)}` : ''}</b>
+            <b style={{ fontSize:17 }}>{TABS.find((x) => x.id === tab)?.label}{site ? ` at ${nameOf(site)}` : ''}</b>
             {site && <Btn kind="link" small onClick={() => { setSite(null); setSort(null); }}>Every site</Btn>}
-            {tab === 'below' && <span style={{ fontSize: 12, color: 'var(--t4)' }}>Par is today's weekday par where one is set, else the item's par. Biggest shortfall first.</span>}
-            {tab === 'stockout' && !tooLong && <span style={{ fontSize: 12, color: 'var(--t4)' }}>How many days each item sat at or below zero, from a day by day replay of the ledger.</span>}
+            {tab === 'below' && <span style={{ fontSize:15, color: 'var(--t4)' }}>Par is today's weekday par where one is set, else the item's par. Biggest shortfall first.</span>}
+            {tab === 'stockout' && !tooLong && <span style={{ fontSize:15, color: 'var(--t4)' }}>How many days each item sat at or below zero, from a day by day replay of the ledger.</span>}
           </div>
           {tooLong ? (
             <EmptyLine>Stock outs cover up to {STOCKOUT_DAYS} days. Pick a shorter period.</EmptyLine>

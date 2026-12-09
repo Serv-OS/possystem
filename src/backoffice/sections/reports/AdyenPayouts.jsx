@@ -60,13 +60,13 @@ export function SettlementSetupSteps() {
   ];
   return (
     <div style={{ background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 12, padding: 18, marginTop: 14 }}>
-      <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--t1)', marginBottom: 6 }}>
+      <div style={{ fontSize:17, fontWeight: 700, color: 'var(--t1)', marginBottom: 6 }}>
         One-time setup, about ten minutes
       </div>
-      <ol style={{ margin: 0, paddingLeft: 20, fontSize: 12.5, color: 'var(--t2)', lineHeight: 1.7 }}>
+      <ol style={{ margin: 0, paddingLeft: 20, fontSize:16, color: 'var(--t2)', lineHeight: 1.7 }}>
         {steps.map((s, i) => <li key={i}>{s}</li>)}
       </ol>
-      <p style={{ fontSize: 12, color: 'var(--t3)', margin: '10px 0 0', lineHeight: 1.5 }}>
+      <p style={{ fontSize:15, color: 'var(--t3)', margin: '10px 0 0', lineHeight: 1.5 }}>
         Once that is done, every settlement generates a report automatically and your payouts
         fill themselves, usually the next working day.
       </p>
@@ -74,9 +74,9 @@ export function SettlementSetupSteps() {
   );
 }
 
-const th = { fontSize: 11, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.04em' };
+const th = { fontSize:15, fontWeight: 700, color: 'var(--t3)' };
 const numCell = { fontWeight: 700, color: 'var(--t1)', textAlign: 'right' };
-const unratedNote = { fontSize: 12, color: 'var(--t3)', margin: '0 0 14px' };
+const unratedNote = { fontSize:15, color: 'var(--t3)', margin: '0 0 14px' };
 
 export default function AdyenPayouts() {
   const [payouts, setPayouts] = useState(null);
@@ -150,13 +150,13 @@ export default function AdyenPayouts() {
     };
     return (
       <div style={{ padding: '4px 0' }}>
-        <button onClick={() => setDetail(null)} style={{ background: 'none', border: 'none', color: 'var(--acc)', cursor: 'pointer', fontSize: 12.5, fontWeight: 700, padding: 0, marginBottom: 12, fontFamily: 'inherit' }}>
+        <button onClick={() => setDetail(null)} style={{ background: 'none', border: 'none', color: 'var(--acc)', cursor: 'pointer', fontSize:17, fontWeight: 700, padding: 0, marginBottom: 12, fontFamily: 'inherit' }}>
           ‹ All payouts
         </button>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
           <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--t1)' }}>Payout, {formatCalendarDate(p.payout_date)}</div>
-          {p.batch_number != null && <div style={{ fontSize: 12, color: 'var(--t3)' }}>Batch {p.batch_number}</div>}
-          {p.shared && <span style={{ fontSize: 10.5, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: 'var(--bg3)', color: 'var(--t3)' }}>Your share of a shared payout</span>}
+          {p.batch_number != null && <div style={{ fontSize:15, color: 'var(--t3)' }}>Batch {p.batch_number}</div>}
+          {p.shared && <span style={{ fontSize:15, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: 'var(--bg3)', color: 'var(--t3)' }}>Your share of a shared payout</span>}
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 12, marginBottom: (Number(p.fees_unrated) || 0) > 0 ? 8 : 18 }}>
           <StatTile label="Gross" value={m(p.gross_minor, cur)} />
@@ -169,7 +169,7 @@ export default function AdyenPayouts() {
         </div>
         {(Number(p.fees_unrated) || 0) > 0 && <p style={unratedNote}>Some payments have no fee on record yet.</p>}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-          <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--t1)' }}>
+          <div style={{ fontSize:17, fontWeight: 700, color: 'var(--t1)' }}>
             {lines.length} line{lines.length === 1 ? '' : 's'} in this payout
           </div>
           {lines.length > 0 && <ExportBtn onClick={exportLines} />}
@@ -186,10 +186,10 @@ export default function AdyenPayouts() {
                 <div style={{ textAlign: 'right' }}>You receive</div>
               </div>
               {lines.map((l) => (
-                <div key={l.id} style={{ display: 'grid', gridTemplateColumns: grid, fontSize: 13, padding: '9px 14px', borderTop: '1px solid var(--bdr)', alignItems: 'center' }}>
+                <div key={l.id} style={{ display: 'grid', gridTemplateColumns: grid, fontSize:16, padding: '9px 14px', borderTop: '1px solid var(--bdr)', alignItems: 'center' }}>
                   <div style={{ color: 'var(--t2)', fontWeight: 600 }} title={l.line_type}>{lineTypeLabel(l.line_type)}</div>
-                  <div style={{ color: 'var(--t3)', fontSize: 12 }}>{formatVenueWhen(l.payment?.taken_at ?? l.payment?.created_at, tz)}</div>
-                  <div style={{ color: 'var(--t2)', fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={l.psp_reference || ''}>
+                  <div style={{ color: 'var(--t3)', fontSize:15 }}>{formatVenueWhen(l.payment?.taken_at ?? l.payment?.created_at, tz)}</div>
+                  <div style={{ color: 'var(--t2)', fontSize:15, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={l.psp_reference || ''}>
                     {cardLabel(l.payment?.card) || (l.psp_reference ? `…${String(l.psp_reference).slice(-6)}` : '—')}
                   </div>
                   <div style={{ ...numCell, color: (Number(l.gross_minor) || 0) < 0 ? 'var(--red)' : 'var(--t1)' }}>{m(l.gross_minor, l.currency)}</div>
@@ -200,7 +200,7 @@ export default function AdyenPayouts() {
             </div>
           </div>
         )}
-        <div style={{ fontSize: 11, color: 'var(--t4)', marginTop: 10 }}>{`Times are ${venueZoneLabel(tz)} time`}</div>
+        <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 10 }}>{`Times are ${venueZoneLabel(tz)} time`}</div>
       </div>
     );
   }
@@ -236,9 +236,9 @@ export default function AdyenPayouts() {
 
   return (
     <div style={{ padding: '4px 0' }}>
-      {error && <div style={{ padding: 10, background: 'var(--red-d)', color: 'var(--red)', borderRadius: 8, fontSize: 12, border: '1px solid var(--red-b)', marginBottom: 14 }}>{error}</div>}
+      {error && <div style={{ padding: 10, background: 'var(--red-d)', color: 'var(--red)', borderRadius: 8, fontSize:15, border: '1px solid var(--red-b)', marginBottom: 14 }}>{error}</div>}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-        <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--t1)' }}>Payouts</div>
+        <div style={{ fontSize:17, fontWeight: 700, color: 'var(--t1)' }}>Payouts</div>
         <ExportBtn onClick={exportCsv} />
       </div>
       {anyUnrated && <p style={unratedNote}>Some payments have no fee on record yet.</p>}
@@ -254,7 +254,7 @@ export default function AdyenPayouts() {
           {rows.map((p) => (
             <button key={p.id} onClick={() => openDetail(p)} disabled={detailLoading} style={{
               display: 'grid', gridTemplateColumns: grid, width: '100%',
-              fontSize: 13, padding: '10px 14px', alignItems: 'center',
+              fontSize:16, padding: '10px 14px', alignItems: 'center',
               background: 'transparent', border: 'none', borderTop: '1px solid var(--bdr)', cursor: 'pointer',
               textAlign: 'left', fontFamily: 'inherit', color: 'inherit',
             }}>
@@ -263,18 +263,18 @@ export default function AdyenPayouts() {
               <div style={numCell}>{m(p.gross_minor, p.currency)}</div>
               {showFees && <div style={{ ...numCell, color: hasValue(p.fees_minor) ? 'var(--amb,#e8a020)' : 'var(--t4)' }}>{m(p.fees_minor, p.currency)}</div>}
               <div style={{ ...numCell, color: hasValue(p.receives_minor) ? 'var(--grn)' : 'var(--t4)' }}>{m(p.receives_minor, p.currency)}</div>
-              <div style={{ paddingLeft: 14, fontSize: 12, color: 'var(--t2)' }}>
+              <div style={{ paddingLeft: 14, fontSize:15, color: 'var(--t2)' }}>
                 {payoutStatusLabel(p.status)}
-                {p.shared && <span style={{ marginLeft: 6, fontSize: 10, fontWeight: 700, padding: '1px 6px', borderRadius: 999, background: 'var(--bg3)', color: 'var(--t3)' }}>Shared</span>}
+                {p.shared && <span style={{ marginLeft: 6, fontSize:15, fontWeight: 700, padding: '1px 6px', borderRadius: 999, background: 'var(--bg3)', color: 'var(--t3)' }}>Shared</span>}
               </div>
               <div style={{ textAlign: 'right', color: 'var(--t4)' }}>›</div>
             </button>
           ))}
         </div>
       </div>
-      <div style={{ fontSize: 11, color: 'var(--t4)', marginTop: 10 }}>
+      <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 10 }}>
         {rows.length} payout{rows.length === 1 ? '' : 's'} ·{' '}
-        <button onClick={load} style={{ background: 'none', border: 'none', color: 'var(--acc)', cursor: 'pointer', fontSize: 11, fontWeight: 700, padding: 0 }}>↻ Refresh</button>
+        <button onClick={load} style={{ background: 'none', border: 'none', color: 'var(--acc)', cursor: 'pointer', fontSize:15, fontWeight: 700, padding: 0 }}>↻ Refresh</button>
         {detailLoading && <span style={{ marginLeft: 10 }}>Opening payout…</span>}
       </div>
     </div>

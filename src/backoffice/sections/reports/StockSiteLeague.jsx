@@ -34,7 +34,7 @@ export default function StockSiteLeague({ rows, onSite, onCell, initialSort = nu
     <div style={card} data-testid="stock-site-league">
       <div style={head}>
         <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: 'var(--t1)' }}>Site league</h3>
-        <span style={{ fontSize: 12.5, color: 'var(--t3)' }}>{LEAGUE_NOTE}</span>
+        <span style={{ fontSize:16, color: 'var(--t3)' }}>{LEAGUE_NOTE}</span>
       </div>
       {!list.length ? <EmptyLine>No sites in this scope.</EmptyLine> : (
         <div style={{ padding: 0, borderRadius: '0 0 14px 14px', overflow: 'hidden' }}>
@@ -66,7 +66,7 @@ export default function StockSiteLeague({ rows, onSite, onCell, initialSort = nu
                       return (
                         <Td key={c.key} sticky strong>
                           <button type="button" style={linkBtn} onClick={() => onSite?.(r.location_id, r)} title="Open this site's dashboard">{cell.text}</button>
-                          {r.kitchen === true && <span style={{ ...ui.grey, fontSize: 11.5, marginLeft: 6 }}>Central kitchen</span>}
+                          {r.kitchen === true && <span style={{ ...ui.grey, fontSize:15, marginLeft: 6 }}>Central kitchen</span>}
                         </Td>
                       );
                     }

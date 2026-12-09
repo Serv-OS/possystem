@@ -88,14 +88,14 @@ export default function StockValue({ orgId, sites, siteById, range, compare, lay
   return (
     <StockReportFrame title={TITLE} sub={SUB} meta={meta} extraLines={notes} onExport={ex.run} exportLabel={ex.atOnce ? 'Export CSV' : 'Export all rows as a file'} onShare={onShare ? share : undefined}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--t3)' }}>
+        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize:16, color: 'var(--t3)' }}>
           At the end of
           <input type="date" value={atDay} aria-label="At the end of"
             onChange={(e) => setAtPick({ key: range.toDay, value: e.target.value || null })}
-            style={{ padding: '6px 9px', borderRadius: 8, border: '1px solid var(--bdr2)', background: 'var(--bg2)', color: 'var(--t1)', fontFamily: 'inherit', fontSize: 13 }} />
+            style={{ padding: '6px 9px', borderRadius: 8, border: '1px solid var(--bdr2)', background: 'var(--bg2)', color: 'var(--t1)', fontFamily: 'inherit', fontSize:16 }} />
         </label>
         <Segmented small value={view} options={VIEWS} onChange={(v) => { setView(v); goTo('company'); }} />
-        {view === 'area' && <span style={{ fontSize: 12, color: 'var(--t4)' }}>By area is today only.</span>}
+        {view === 'area' && <span style={{ fontSize:15, color: 'var(--t4)' }}>By area is today only.</span>}
       </div>
 
       {error && <StockError error={error} />}
@@ -104,7 +104,7 @@ export default function StockValue({ orgId, sites, siteById, range, compare, lay
       {totals && (
         <>
           <SiteTotalsTable meta={meta} totals={shownTotals} columns={TOTALS} layout={layout} onSite={openSite} then={then?.totals || null} thenLoaded={thenLoaded} compare={compare} />
-          <div style={{ display: 'grid', gap: 4, fontSize: 12.5, color: 'var(--t3)', margin: '8px 2px 14px' }}>
+          <div style={{ display: 'grid', gap: 4, fontSize:16, color: 'var(--t3)', margin: '8px 2px 14px' }}>
             {nowCompany.map((t, i) => (
               <div key={t.currency || i}>
                 Negative stock {money(t.negative_value || 0, t.currency)} and archived items still holding stock {money(t.archived_holding_value || 0, t.currency)}
@@ -123,10 +123,10 @@ export default function StockValue({ orgId, sites, siteById, range, compare, lay
             {crumbs.map((c, i) => (
               <span key={c.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                 {i > 0 && <span style={{ color: 'var(--t4)' }}>/</span>}
-                {i < crumbs.length - 1 ? <Btn kind="link" small onClick={() => goTo(c.id)}>{c.label}</Btn> : <b style={{ fontSize: 13 }}>{c.label}</b>}
+                {i < crumbs.length - 1 ? <Btn kind="link" small onClick={() => goTo(c.id)}>{c.label}</Btn> : <b style={{ fontSize:16 }}>{c.label}</b>}
               </span>
             ))}
-            <span style={{ fontSize: 12, color: 'var(--t4)' }}>{level === 'site' ? 'Click a site for its categories' : level === 'category' ? 'Click a category for its items' : 'Items by value'}</span>
+            <span style={{ fontSize:15, color: 'var(--t4)' }}>{level === 'site' ? 'Click a site for its categories' : level === 'category' ? 'Click a category for its items' : 'Items by value'}</span>
           </div>
 
           {level === 'site' && view !== 'legal' && siteMatrix && (

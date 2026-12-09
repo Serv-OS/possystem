@@ -87,11 +87,11 @@ export default function StockGap({ orgId, sites, siteById, range, compare, layou
     <StockReportFrame title={TITLE} sub={SUB} meta={meta} extraLines={notes} onExport={ex.run} exportLabel={ex.atOnce ? 'Export CSV' : 'Export all rows as a file'} onShare={onShare ? share : undefined}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
         <Segmented small value={between} options={MODES} onChange={(v) => { setModePick({ key: rangeKey, value: v }); setSort(null); }} />
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--t2)' }}>
+        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize:16, color: 'var(--t2)' }}>
           <Switch small on={keyOnly} onChange={(v) => setKeyOnly(!!v)} ariaLabel="Key items only" /> Key items only
         </label>
         <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Category"
-          style={{ padding: '6px 9px', borderRadius: 8, border: '1px solid var(--bdr2)', background: 'var(--bg2)', color: 'var(--t1)', fontFamily: 'inherit', fontSize: 13 }}>
+          style={{ padding: '6px 9px', borderRadius: 8, border: '1px solid var(--bdr2)', background: 'var(--bg2)', color: 'var(--t1)', fontFamily: 'inherit', fontSize:16 }}>
           <option value="">Every category</option>
           {categories.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
@@ -105,9 +105,9 @@ export default function StockGap({ orgId, sites, siteById, range, compare, layou
           <SiteTotalsTable meta={meta} totals={shownTotals} columns={TOTALS} layout={layout} rag={RAG} onSite={openSite} then={then?.totals || null} thenLoaded={thenLoaded} compare={compare} />
 
           <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', margin: '12px 0 10px' }}>
-            <b style={{ fontSize: 14 }}>{drill.site ? `Items at ${nameOf(drill.site)}` : 'Top items across all sites'}</b>
+            <b style={{ fontSize:17 }}>{drill.site ? `Items at ${nameOf(drill.site)}` : 'Top items across all sites'}</b>
             {crumbs.length > 1 && <Btn kind="link" small onClick={goTo}>Every site</Btn>}
-            <span style={{ fontSize: 12, color: 'var(--t4)' }}>{openMovement ? 'Biggest loss first. Click an item for every movement and its document.' : 'Biggest loss first. An item not in both end counts at a site says so.'}</span>
+            <span style={{ fontSize:15, color: 'var(--t4)' }}>{openMovement ? 'Biggest loss first. Click an item for every movement and its document.' : 'Biggest loss first. An item not in both end counts at a site says so.'}</span>
           </div>
           <DrillTable columns={ITEM_COLS} rows={sortLoaded(shownRows, sort, SORT_KEYS)} next={next} onMore={more} busy={moreBusy} capped={capped} onRow={openMovement} sort={sort} onSort={(k) => setSort((s) => toggleSort(s, k))} />
         </>

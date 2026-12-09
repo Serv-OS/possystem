@@ -44,21 +44,21 @@ const TABS = [
 ];
 
 const S = {
-  page: { padding: '32px 40px', maxWidth: 1080 },
-  h1:   { fontSize: 22, fontWeight: 800, color: 'var(--t1)', margin: 0, marginBottom: 4, letterSpacing: '-.01em' },
-  sub:  { fontSize: 13, color: 'var(--t3)', marginBottom: 20, maxWidth: 720, lineHeight: 1.5 },
-  card: { background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 12, padding: 18, marginBottom: 14 },
-  cardTitle: { fontSize: 13, fontWeight: 700, color: 'var(--t1)', marginBottom: 6 },
-  cardBody:  { fontSize: 12.5, color: 'var(--t3)', lineHeight: 1.55, margin: 0 },
-  tabStrip: { display: 'flex', gap: 4, borderBottom: '1px solid var(--bdr)', marginBottom: 20, flexWrap: 'wrap' },
+  page: { padding: '24px 32px 40px', height: '100%', overflowY: 'auto', boxSizing: 'border-box' },
+  h1:   { fontSize: 30, fontWeight: 800, color: 'var(--t1)', margin: 0, marginBottom: 6, letterSpacing: '-.02em' },
+  sub:  { fontSize:17, color: 'var(--t3)', marginBottom: 20, maxWidth: 760, lineHeight: 1.5 },
+  card: { background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 16, padding: 22, marginBottom: 16 },
+  cardTitle: { fontSize:17, fontWeight: 700, color: 'var(--t1)', marginBottom: 6 },
+  cardBody:  { fontSize:16, color: 'var(--t3)', lineHeight: 1.55, margin: 0 },
+  tabStrip: { display: 'flex', gap: 6, borderBottom: '1px solid var(--bdr)', marginBottom: 20, flexWrap: 'wrap' },
 };
 
 function TabBtn({ active, label, onClick }) {
   return (
     <button onClick={onClick} style={{
-      padding: '9px 14px', border: 'none', borderBottom: `2px solid ${active ? 'var(--acc)' : 'transparent'}`,
-      background: 'transparent', color: active ? 'var(--acc)' : 'var(--t3)',
-      fontSize: 13, fontWeight: active ? 700 : 500, cursor: 'pointer', fontFamily: 'inherit',
+      padding: '0 18px', minHeight: 48, border: 'none', borderBottom: `3px solid ${active ? 'var(--acc)' : 'transparent'}`,
+      background: 'transparent', color: active ? 'var(--t1)' : 'var(--t3)',
+      fontSize:17, fontWeight: active ? 700 : 600, cursor: 'pointer', fontFamily: 'inherit',
       marginBottom: -1, transition: 'color .12s',
     }}>
       {label}
@@ -84,16 +84,16 @@ function BalancesCard({ payout, onCompleteSetup, setupBusy, setupErr }) {
     <div style={{ marginTop: 10 }}>
       <button onClick={onCompleteSetup} disabled={setupBusy} style={{
         padding: '9px 16px', borderRadius: 8, border: 'none', cursor: 'pointer',
-        background: 'var(--acc)', color: '#0b0c10', fontSize: 13, fontWeight: 700, fontFamily: 'inherit',
+        background: 'var(--acc)', color: '#0b0c10', fontSize:16, fontWeight: 700, fontFamily: 'inherit',
         opacity: setupBusy ? 0.6 : 1,
       }}>
         {setupBusy ? 'Opening…' : 'Complete your payout setup'}
       </button>
-      <div style={{ fontSize: 11.5, color: 'var(--t3)', marginTop: 6, lineHeight: 1.5 }}>
+      <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 6, lineHeight: 1.5 }}>
         Opens a secure page from our payment partner where you confirm your business details
         and add the bank account your payouts go to. It takes a few minutes.
       </div>
-      {setupErr && <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 6 }}>{setupErr}</div>}
+      {setupErr && <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 6 }}>{setupErr}</div>}
     </div>
   );
 
@@ -104,7 +104,7 @@ function BalancesCard({ payout, onCompleteSetup, setupBusy, setupErr }) {
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 4 }}>
           {[['Total balance', bal.total_minor], ['Pending', bal.pending_minor]].map(([label, minor]) => (
             <div key={label} style={{ flex: '1 1 180px', maxWidth: 260, border: '1px solid var(--bdr)', borderRadius: 10, padding: '14px 16px', background: 'var(--bg2)' }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.04em', marginBottom: 6 }}>{label}</div>
+              <div style={{ fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 6 }}>{label}</div>
               <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--t1)' }}>{fmtMinor(minor, bal.currency)}</div>
             </div>
           ))}
@@ -151,7 +151,7 @@ function BalancesCard({ payout, onCompleteSetup, setupBusy, setupErr }) {
 function Chip({ on, label }) {
   return (
     <span style={{
-      fontSize: 10.5, fontWeight: 700, padding: '3px 9px', borderRadius: 999,
+      fontSize:15, fontWeight: 700, padding: '3px 9px', borderRadius: 999,
       background: on ? 'var(--grn-d, rgba(21,194,106,.1))' : 'var(--bg2)',
       color: on ? 'var(--grn)' : 'var(--t3)',
       border: on ? 'none' : '1px solid var(--bdr)',
@@ -239,14 +239,14 @@ function SettingsTab({ status }) {
         {data?.ok && hasRate && hasTiered && (
           <>
             <div style={{ border: '1px solid var(--bdr)', borderRadius: 10, background: 'var(--bg2)', maxWidth: 460, overflow: 'hidden' }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.04em', padding: '12px 16px 8px' }}>
+              <div style={{ fontSize:15, fontWeight: 700, color: 'var(--t3)', padding: '12px 16px 8px' }}>
                 What you pay per card payment
               </div>
               {rateRows.map((row, i) => {
                 const t = row.rate;
                 return (
                   <div key={row.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, padding: '10px 16px', borderTop: i === 0 ? 'none' : '1px solid var(--bdr)' }}>
-                    <span style={{ fontSize: 13, color: 'var(--t2)' }}>{row.label}</span>
+                    <span style={{ fontSize:16, color: 'var(--t2)' }}>{row.label}</span>
                     <span style={{ fontSize: 15, fontWeight: 800, color: t ? 'var(--t1)' : 'var(--t4)', whiteSpace: 'nowrap' }}
                       title={t ? undefined : 'No rate agreed for this payment type yet.'}>
                       {t ? rateFmt(t) : '—'}
@@ -265,13 +265,13 @@ function SettingsTab({ status }) {
           <>
             {/* Fallback for an older server deploy that only returns the flat rate. */}
             <div style={{ border: '1px solid var(--bdr)', borderRadius: 10, padding: '14px 16px', background: 'var(--bg2)', maxWidth: 420 }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.04em', marginBottom: 6 }}>
+              <div style={{ fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 6 }}>
                 What you pay per card transaction
               </div>
               <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--t1)' }}>
                 {pctFmt(rates.percent)}% + {Math.round(Number(rates.fixed_pence ?? 0))}p
               </div>
-              <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 6, lineHeight: 1.5 }}>
+              <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 6, lineHeight: 1.5 }}>
                 One simple all-in rate, per card payment.
               </div>
             </div>
@@ -400,12 +400,12 @@ export default function CardPayments() {
   };
 
   if (processor == null) {
-    return <div style={S.page}><div style={{ padding: 24, color: 'var(--t3)', fontSize: 13 }}>Loading…</div></div>;
+    return <div className="sv-form sv-report" style={S.page}><div style={{ padding: 24, color: 'var(--t3)', fontSize:16 }}>Loading…</div></div>;
   }
 
   if (processor !== 'adyen') {
     return (
-      <div style={S.page}>
+      <div className="sv-form sv-report" style={S.page}>
         <h1 style={S.h1}>ServOS Payments</h1>
         <div style={S.sub}>Card payment processing, disputes and payouts in one place.</div>
         <div style={S.card}>
@@ -423,9 +423,12 @@ export default function CardPayments() {
   const active = status?.ok && status?.merchant;
 
   return (
-    <div style={S.page}>
-      <h1 style={S.h1}>ServOS Payments</h1>
-      <div style={S.sub}>Card payment processing for this venue: payments, disputes, payouts and documents.</div>
+    <div className="sv-form sv-report" style={S.page}>
+      <div className="sv-hello" style={{ display:'block', marginBottom:18 }}>
+        <div className="sv-where">Payments</div>
+        <h1 className="sv-h1">ServOS Payments</h1>
+        <p className="sv-sub">Card payment processing for this venue: payments, disputes, payouts and documents.</p>
+      </div>
 
       <div style={S.tabStrip}>
         {TABS.map(t => <TabBtn key={t.id} active={tab === t.id} label={t.label} onClick={() => setTab(t.id)} />)}
@@ -435,11 +438,10 @@ export default function CardPayments() {
         <>
           <div style={S.card}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--t1)' }}>{status?.venue || 'This venue'}</div>
+              <div style={{ fontSize: 19, fontWeight: 800, color: 'var(--t1)' }}>{status?.venue || 'This venue'}</div>
               <span style={{
-                fontSize: 10.5, fontWeight: 700, padding: '3px 9px', borderRadius: 999,
+                fontSize:15, fontWeight: 700, padding: '4px 12px', borderRadius: 999,
                 background: 'var(--grn-d, rgba(21,194,106,.1))', color: 'var(--grn)',
-                textTransform: 'uppercase', letterSpacing: '.05em',
               }}>
                 {active ? 'Processing active' : 'Processing enabled'}
               </span>
