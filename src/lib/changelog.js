@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    v: '5.12.256',
+    date: '9 Dec 2026',
+    items: [
+      'AI assistant: the Back Office assistant now runs on the server, the same assistant as the Owner app and Manager app. In Back Office it can answer across all your sites, and it still adds a product, changes a price or 86s an item only after you press Confirm.',
+      'Owner app and Manager app assistant: it can now answer about the menu, prices and allergens, what is 86\'d or low, orders waiting, who did what and when, the waiting list, and your SOPs.',
+    ],
+  },
+  {
     v: '5.12.255',
     date: '9 Dec 2026',
     items: [

@@ -320,7 +320,7 @@ describe('the phone client (src/lib/askAi.js)', () => {
   test('sends the conversation, the venue and the PIN; reads the reply', async () => {
     let seen;
     const r = await askAi(async (name, opts) => { seen = [name, opts.body]; return { data: { reply: 'Hi.' } }; }, { messages: [{ role: 'user', content: 'q', extra: 1 }], opsLocationId: 'v1', pin: 1234 });
-    assert.deepEqual(r, { ok: true, reply: 'Hi.' });
+    assert.deepEqual(r, { ok: true, reply: 'Hi.', proposals: [] });
     assert.deepEqual(seen, ['ai-assistant', { messages: [{ role: 'user', content: 'q' }], ops_location_id: 'v1', pin: '1234' }]);
   });
   test('the server\'s own words for a refusal (the AI allowance), shown as they are', async () => {
@@ -359,7 +359,7 @@ describe('wiring', () => {
   });
   test('every venue a tool names is checked against the caller\'s allowed list; results stripped by level', () => {
     const picks = fn.match(/pickVenues\(input\?\.venue, caller\.allowed/g) || [];
-    assert.equal(picks.length, 4);   // 5.12.226: get_device_health too
+    assert.equal(picks.length, 5);   // 5.12.226: get_device_health too; 5.12.256: the venue tools share one
     assert.match(fn, /return stripForLevel\(out, caller\.level\)/);
     assert.match(fn, /if \(loc && !ids\.includes\(loc\)\)/);
     assert.match(fn, /ownerVenueIds\(/);
