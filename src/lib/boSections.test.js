@@ -710,7 +710,7 @@ const team = read('../backoffice/sections/StaffManager.jsx');
 const teamCode = code(team);
 
 test('Team: tick boxes for an owner, plain words for everybody, the database function to save', () => {
-  assert.match(boCode, /\{section === 'staff'\s+&& <StaffManager orgCtx=\{orgCtx\} \/>\}/);
+  assert.match(boCode, /\{section === 'staff'\s+&& <InventoryLook where="Team"><StaffManager orgCtx=\{orgCtx\} \/><\/InventoryLook>\}/);
   assert.ok(team.includes('What can they open?'));
   assert.match(teamCode, /SECTIONS\.map\(\(\{ key, label \}\) =>/, 'one tick box per section, from the one list');
   assert.match(teamCode, /onClick=\{\(\) => onChange\(\[\.\.\.BO_SECTION_KEYS\]\)\}[^>]*>Everything<\/button>/);

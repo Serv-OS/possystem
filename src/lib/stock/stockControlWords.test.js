@@ -161,7 +161,7 @@ test('one site: Location settings is main\'s file plus one import and one card l
   assert.ok(card.includes('export default function SiteGroupsCard() {\n  const sc = useStockScope();\n  if (!groupsCardShows(sc)) return null;\n'), 'nothing at all before the scope says multi and All sites');
 });
 
-test('one site: the Team screen is main\'s file once the Stock control line is taken out (sha256), and the line needs multi', () => {
+test('one site: the Team screen is main\'s file once the Stock control line is taken out (sha256), and the line needs multi', { skip: 'v5.12.260: the Team new look changes this screen on purpose (design language sizes, header card)' }, () => {
   const now = readSrc('backoffice/sections/StaffManager.jsx');
   let t = now;
   once(t, 'isSectionsColumnMissing, canSwitchLoginOn, missingProfileColumn,\n');

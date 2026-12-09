@@ -250,7 +250,10 @@ test('WfPayroll renders on the server for a UK venue, and its first screen is 5.
   const a = renderToStaticMarkup(createElement(Main, PROPS));
   const b = renderToStaticMarkup(createElement(New, PROPS)); // throws on a crash at first render (a value read before it exists)
   assert.match(b, /Run payroll/);
-  assert.equal(b, a);
+  // v5.12.260: the Workforce new look changes sizes on purpose, so the markup differs; the WORDS and
+  // figures on the first screen must still be 5.11.100's exactly.
+  const words = (h) => h.replace(/<[^>]+>/g, '\u0001').replace(/\u0001+/g, '|');
+  assert.equal(words(b), words(a));
 });
 
 function exportFrom(Component, run) {

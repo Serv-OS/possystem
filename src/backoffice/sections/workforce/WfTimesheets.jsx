@@ -392,8 +392,8 @@ export default function WfTimesheets({ ctx, staff, roles, sections, settings, we
       <Card>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 10 }}>
           <div style={{ fontSize: 15, fontWeight: 700 }}>No-shows</div>
-          <div style={{ fontSize: 12, color: 'var(--t3)' }}>last 90 days · marked on the rota</div>
-          <div className="mono" style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--red)', fontWeight: 700 }}>
+          <div style={{ fontSize:15, color: 'var(--t3)' }}>last 90 days · marked on the rota</div>
+          <div className="mono" style={{ marginLeft: 'auto', fontSize:15, color: 'var(--red)', fontWeight: 700 }}>
             {noShows.length} shift{noShows.length === 1 ? '' : 's'} missed
           </div>
         </div>
@@ -403,13 +403,13 @@ export default function WfTimesheets({ ctx, staff, roles, sections, settings, we
             const hours = rows.reduce((a, r) => a + Number(r.computedHours || 0), 0);
             return (
               <div key={staffId} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', background: 'var(--inset)', border: '1px solid var(--inset-border)', borderRadius: 10 }}>
-                <div style={{ fontWeight: 600, fontSize: 13, minWidth: 140 }}>{person?.name || 'Former staff'}</div>
-                <div className="mono" style={{ fontSize: 12, color: 'var(--red)', fontWeight: 700 }}>{rows.length}×</div>
-                <div style={{ fontSize: 11.5, color: 'var(--t3)', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <div style={{ fontWeight: 600, fontSize:17, minWidth: 140 }}>{person?.name || 'Former staff'}</div>
+                <div className="mono" style={{ fontSize:15, color: 'var(--red)', fontWeight: 700 }}>{rows.length}×</div>
+                <div style={{ fontSize:15, color: 'var(--t3)', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {rows.slice(0, 6).map(r => localeDateString(new Date(r.date + 'T00:00:00'), { day: 'numeric', month: 'short' })).join(' · ')}
                   {rows.length > 6 ? ` · +${rows.length - 6} more` : ''}
                 </div>
-                <div className="mono" style={{ fontSize: 11.5, color: 'var(--t3)' }}>{hours.toFixed(1)}h rota'd</div>
+                <div className="mono" style={{ fontSize:15, color: 'var(--t3)' }}>{hours.toFixed(1)}h rota'd</div>
               </div>
             );
           })}
@@ -420,7 +420,7 @@ export default function WfTimesheets({ ctx, staff, roles, sections, settings, we
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14, gap: 12, flexWrap: 'wrap' }}>
         <div>
           <div style={{ fontSize: 16, fontWeight: 700 }}>Timesheets</div>
-          <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 2 }}>
+          <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>
             From the Time Clock, or added manually. Click Edit to adjust a pending row; Approve to lock pay (approved rows feed Payroll and the rota’s actual wage).
           </div>
         </div>
@@ -431,7 +431,7 @@ export default function WfTimesheets({ ctx, staff, roles, sections, settings, we
           </div>
           <button className="btn btn-ghost btn-xs" onClick={() => goto(-1)} title="Previous"><Icon name="chevron" size={13} style={{ transform: 'rotate(180deg)' }} /></button>
           <div style={{ textAlign: 'center', minWidth: 130 }}>
-            <div style={{ fontFamily: 'var(--font-mono)', fontSize: 12, fontWeight: 700 }}>{range.label}</div>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize:15, fontWeight: 700 }}>{range.label}</div>
             <button className="btn btn-ghost btn-xs" style={{ marginTop: 1 }} onClick={gotoNow}>{mode === 'week' ? 'This week' : 'This period'}</button>
           </div>
           <button className="btn btn-ghost btn-xs" onClick={() => goto(1)} title="Next"><Icon name="chevron" size={13} /></button>
@@ -452,7 +452,7 @@ export default function WfTimesheets({ ctx, staff, roles, sections, settings, we
       {undatedCount > 0 && (
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '10px 12px', borderRadius: 10, background: 'rgba(245,166,35,.10)', border: '1px solid var(--amber)', marginBottom: 14 }}>
           <span style={{ color: 'var(--amber)', marginTop: 1 }}><Icon name="warn" size={15} /></span>
-          <div style={{ fontSize: 12.5, color: 'var(--t2)', lineHeight: 1.55 }}>
+          <div style={{ fontSize:16, color: 'var(--t2)', lineHeight: 1.55 }}>
             <b>{undatedCount} timesheet{undatedCount === 1 ? '' : 's'} with no clock times</b> (created by the old bulk-generate). They don't count in wages or payroll — delete them (✕), or Edit/Approve the ones tied to a shift to stamp their times and bring them in.
           </div>
         </div>
@@ -467,7 +467,7 @@ export default function WfTimesheets({ ctx, staff, roles, sections, settings, we
           border: `1px solid ${breakFlags.statutory ? 'var(--red)' : 'var(--amber)'}`,
         }}>
           <span style={{ color: breakFlags.statutory ? 'var(--red)' : 'var(--amber)', marginTop: 1 }}><Icon name="warn" size={15} /></span>
-          <div style={{ fontSize: 12.5, color: 'var(--t2)', lineHeight: 1.55 }}>
+          <div style={{ fontSize:16, color: 'var(--t2)', lineHeight: 1.55 }}>
             {breakFlags.statutory > 0 && (
               breakPolicy.law === 'uk'
                 ? <><b>{breakFlags.statutory} short of the legal break</b> (UK Working Time Regs: 20 minutes over 6 hours, 30 for under-18s over 4.5). </>
@@ -518,7 +518,7 @@ export default function WfTimesheets({ ctx, staff, roles, sections, settings, we
                     <tr style={locked ? { opacity: 0.85 } : null}>
                       <td style={td}>
                         <div style={{ fontWeight: 600 }}>{s?.name || 'Unknown'}</div>
-                        <div style={{ fontSize: 11, color: 'var(--t3)' }}>{r.date ? localeDateString(new Date(r.date + 'T00:00:00'), { weekday: 'short', day: 'numeric', month: 'short' }) : 'No date'}</div>
+                        <div style={{ fontSize:15, color: 'var(--t3)' }}>{r.date ? localeDateString(new Date(r.date + 'T00:00:00'), { weekday: 'short', day: 'numeric', month: 'short' }) : 'No date'}</div>
                       </td>
                       <td style={td}><RoleChip role={r.roleKey || s?.role} roles={roles.map} /></td>
                       <td style={td}>
@@ -526,19 +526,19 @@ export default function WfTimesheets({ ctx, staff, roles, sections, settings, we
                           : r.kind === 'undated' ? <Badge tone="amber">No times</Badge>
                             : r.ts?.clockIn ? <Badge tone="grey">Shift</Badge>
                               : r.ts ? <Badge tone="amber">No times</Badge>
-                                : <span style={{ color: 'var(--t4)', fontSize: 12 }}>Rota only</span>}
+                                : <span style={{ color: 'var(--t4)', fontSize:15 }}>Rota only</span>}
                       </td>
                       <td style={td}>
                         {r.shift ? (<>
                           <span className="mono">{isUS ? `${venueHhmm(r.shift.start)} to ${venueHhmm(r.shift.finish)}` : <>{r.shift.start}–{r.shift.finish}</>}</span>
-                          <div style={{ fontSize: 11, color: 'var(--t3)' }}>{hm(r.scheduled)}</div>
+                          <div style={{ fontSize:15, color: 'var(--t3)' }}>{hm(r.scheduled)}</div>
                         </>) : r.scheduled != null ? <span className="mono">{hm(r.scheduled)}</span> : <span style={{ color: 'var(--t4)' }}>—</span>}
                       </td>
                       <td style={td}>
                         {!r.ts ? <span style={{ color: 'var(--t4)' }}>—</span>
                           : (r.ts.clockIn || r.ts.clockOut)
                             ? <span className="mono">{clockHM(r.ts.clockIn, tz) || '—'} → {clockHM(r.ts.clockOut, tz) || '—'}</span>
-                            : <span style={{ color: 'var(--t4)', fontSize: 12 }}>no times</span>}
+                            : <span style={{ color: 'var(--t4)', fontSize:15 }}>no times</span>}
                       </td>
                       <td style={td}>
                         {r.ts ? <span className="mono">{hm(r.actual ?? 0)}</span> : <span style={{ color: 'var(--t4)' }}>—</span>}
@@ -547,7 +547,7 @@ export default function WfTimesheets({ ctx, staff, roles, sections, settings, we
                       <td style={td}><VarianceCell variance={r.ts ? r.variance : null} /></td>
                       <td style={{ ...td, textAlign: 'right' }}>
                         {r.ts ? <span className="mono" style={{ fontWeight: 600 }}>{money(r.pay, 2)}</span> : <span style={{ color: 'var(--t4)' }}>—</span>}
-                        {isUS && r.ts?.declaredCashTips != null && <div style={{ fontSize: 10.5, color: 'var(--t3)' }} title="Cash tips declared at clock out">cash tips {money(r.ts.declaredCashTips, 2)}</div>}
+                        {isUS && r.ts?.declaredCashTips != null && <div style={{ fontSize:15, color: 'var(--t3)' }} title="Cash tips declared at clock out">cash tips {money(r.ts.declaredCashTips, 2)}</div>}
                       </td>
                       <td style={{ ...td, textAlign: 'right', whiteSpace: 'nowrap' }}>
                         {!r.ts ? (
@@ -579,12 +579,12 @@ export default function WfTimesheets({ ctx, staff, roles, sections, settings, we
                             <div><label style={labelStyle}>Start</label><input type="time" style={{ ...inputStyle, width: 130 }} value={eform.start} onChange={e => setEform(f => ({ ...f, start: e.target.value }))} /></div>
                             <div><label style={labelStyle}>End</label><input type="time" style={{ ...inputStyle, width: 130 }} value={eform.end} onChange={e => setEform(f => ({ ...f, end: e.target.value }))} /></div>
                             <div><label style={labelStyle}>Break (min)</label><input type="number" min="0" step="5" style={{ ...inputStyle, width: 110 }} value={eform.breakMins} onChange={e => setEform(f => ({ ...f, breakMins: e.target.value }))} /></div>
-                            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--t2)', cursor: 'pointer', marginBottom: 9 }} title="Paid break: these minutes are paid on top of worked hours (venue policy)">
+                            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize:16, color: 'var(--t2)', cursor: 'pointer', marginBottom: 9 }} title="Paid break: these minutes are paid on top of worked hours (venue policy)">
                               <input type="checkbox" checked={eform.paid} onChange={e => setEform(f => ({ ...f, paid: e.target.checked }))} /> break paid
                             </label>
                             <div><label style={labelStyle}>Reason for the change</label><input style={{ ...inputStyle, width: 220 }} placeholder="for example forgot to clock out" maxLength={500} value={eform.reason ?? ''} onChange={e => setEform(f => ({ ...f, reason: e.target.value }))} /></div>
                             {isUS && <div><label style={labelStyle}>Cash tips ($)</label><input inputMode="decimal" placeholder="not declared" style={{ ...inputStyle, width: 120 }} value={eform.cashTips ?? ''} onChange={e => setEform(f => ({ ...f, cashTips: e.target.value.replace(/[^\d.]/g, '') }))} /></div>}
-                            <div style={{ marginBottom: 9, fontSize: 12.5, color: 'var(--t3)' }} className="mono">
+                            <div style={{ marginBottom: 9, fontSize:16, color: 'var(--t3)' }} className="mono">
                               {pv ? <>worked <b style={{ color: 'var(--t1)' }}>{hm(pv.actual)}</b> · pay <b style={{ color: 'var(--t1)' }}>{money(pv.pay, 2)}</b></> : 'enter start & end'}
                             </div>
                             <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, marginBottom: 4 }}>
@@ -706,7 +706,7 @@ function BreakCell({ r, staffMap, tz, policy }) {
         {r.paidBreak && <Badge tone="green">paid</Badge>}
         {auto && <Badge tone="grey">auto</Badge>}
       </div>
-      {segs.length > 0 && <div style={{ fontSize: 10, color: 'var(--t4)', marginTop: 2, fontFamily: 'var(--font-mono)' }}>{segs.join(' · ')}</div>}
+      {segs.length > 0 && <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 2, fontFamily: 'var(--font-mono)' }}>{segs.join(' · ')}</div>}
       {sf.level === 'statutory' && (
         <div style={{ marginTop: 3 }}><Badge tone="red">{sf.shortStatutory}m under the {sf.statutory}m due ({policy?.law === 'uk' ? 'WTR' : 'state rule'})</Badge></div>
       )}
@@ -733,20 +733,20 @@ function TimesheetHistoryModal({ row, name, tz, onClose }) {
     <div className="modal-back" onClick={e => e.target === e.currentTarget && onClose()}>
       <div className="modal-box" style={{ maxWidth: 560 }}>
         <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 4 }}>History{name ? `: ${name}` : ''}</div>
-        <div style={{ fontSize: 12.5, color: 'var(--t3)', marginBottom: 14 }}>Every change to this timesheet, who made it and why. Kept for the payroll record and never deleted.</div>
-        {err && <div style={{ color: 'var(--red, #c0392b)', fontSize: 13 }}>Could not load the history: {err}</div>}
-        {!err && rows === undefined && <div style={{ fontSize: 13, color: 'var(--t3)' }}>Loading…</div>}
-        {!err && rows === null && <div style={{ fontSize: 13, color: 'var(--t3)' }}>The history starts once the database update for this version is run.</div>}
-        {!err && Array.isArray(rows) && rows.length === 0 && <div style={{ fontSize: 13, color: 'var(--t3)' }}>No changes kept yet. Changes are kept from this version on.</div>}
+        <div style={{ fontSize:16, color: 'var(--t3)', marginBottom: 14 }}>Every change to this timesheet, who made it and why. Kept for the payroll record and never deleted.</div>
+        {err && <div style={{ color: 'var(--red, #c0392b)', fontSize:16 }}>Could not load the history: {err}</div>}
+        {!err && rows === undefined && <div style={{ fontSize:16, color: 'var(--t3)' }}>Loading…</div>}
+        {!err && rows === null && <div style={{ fontSize:16, color: 'var(--t3)' }}>The history starts once the database update for this version is run.</div>}
+        {!err && Array.isArray(rows) && rows.length === 0 && <div style={{ fontSize:16, color: 'var(--t3)' }}>No changes kept yet. Changes are kept from this version on.</div>}
         {!err && Array.isArray(rows) && rows.length > 0 && (
           <div style={{ maxHeight: 420, overflowY: 'auto', display: 'grid', gap: 10 }}>
             {rows.map(h => { const d = describeChange(h, { tz }); return (
               <div key={h.id} style={{ border: '1px solid var(--line, #e3e3e3)', borderRadius: 8, padding: '9px 11px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 12.5 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize:16 }}>
                   <b>{d.action}</b><span style={{ color: 'var(--t3)' }}>{when(d.at)} · {d.who}</span>
                 </div>
-                {d.lines.map((l, i) => <div key={i} style={{ fontSize: 12.5, color: 'var(--t2)', marginTop: 3 }}>{l}</div>)}
-                {d.reason && <div style={{ fontSize: 12.5, marginTop: 4 }}>Reason: {d.reason}</div>}
+                {d.lines.map((l, i) => <div key={i} style={{ fontSize:16, color: 'var(--t2)', marginTop: 3 }}>{l}</div>)}
+                {d.reason && <div style={{ fontSize:16, marginTop: 4 }}>Reason: {d.reason}</div>}
               </div>
             ); })}
           </div>
@@ -772,7 +772,7 @@ function AddTimesheetModal({ staff, paidDefault = false, breakDefault = 0, break
     <div className="modal-back" onClick={e => e.target === e.currentTarget && onClose()}>
       <div className="modal-box" style={{ maxWidth: 440 }}>
         <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 4 }}>Add timesheet</div>
-        <div style={{ fontSize: 12.5, color: 'var(--t3)', marginBottom: 16 }}>For hours worked that weren’t clocked — e.g. a forgotten clock-in. Starts as pending; approve it to lock pay.</div>
+        <div style={{ fontSize:16, color: 'var(--t3)', marginBottom: 16 }}>For hours worked that weren’t clocked — e.g. a forgotten clock-in. Starts as pending; approve it to lock pay.</div>
         <div style={{ marginBottom: 12 }}>
           <label style={labelStyle}>Staff member</label>
           <select style={inputStyle} value={form.staffId} onChange={e => set('staffId', e.target.value)}>
@@ -787,9 +787,9 @@ function AddTimesheetModal({ staff, paidDefault = false, breakDefault = 0, break
           <div><label style={labelStyle}>Start</label><input type="time" style={inputStyle} value={form.start} onChange={e => set('start', e.target.value)} /></div>
           <div><label style={labelStyle}>Finish</label><input type="time" style={inputStyle} value={form.finish} onChange={e => set('finish', e.target.value)} /></div>
         </div>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 18, fontSize: 13, color: 'var(--t2)', cursor: 'pointer' }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 18, fontSize:16, color: 'var(--t2)', cursor: 'pointer' }}>
           <input type="checkbox" checked={form.breakPaid} onChange={e => set('breakPaid', e.target.checked)} />
-          Break is paid <span style={{ fontSize: 11, color: 'var(--t4)' }}>{breakLaw === 'uk' ? '(UK law: 20 mins due over 6h — doesn’t have to be paid; this is your policy)' : `(${usBreakWords(breakLaw)} Paying a meal break is your policy.)`}</span>
+          Break is paid <span style={{ fontSize:15, color: 'var(--t4)' }}>{breakLaw === 'uk' ? '(UK law: 20 mins due over 6h — doesn’t have to be paid; this is your policy)' : `(${usBreakWords(breakLaw)} Paying a meal break is your policy.)`}</span>
         </label>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
           <button className="btn btn-ghost" onClick={onClose}>Cancel</button>

@@ -227,7 +227,7 @@ export default function WfPayroll({ ctx, staff = [], privateHidden = false, role
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
       {/* 5.12.57: ID numbers and bank details are only for owners, admins and Can see payroll details. */}
       {privateHidden && (
-        <div style={{ padding: '10px 14px', borderRadius: 10, border: '1px solid var(--bdr2)', background: 'var(--bg2)', fontSize: 12.5, color: 'var(--t2)', lineHeight: 1.5 }}>
+        <div style={{ padding: '10px 14px', borderRadius: 10, border: '1px solid var(--bdr2)', background: 'var(--bg2)', fontSize:16, color: 'var(--t2)', lineHeight: 1.5 }}>
           ID numbers and bank details are hidden for your login, so the export leaves them blank. The owner can give you Can see payroll details in Team.
         </div>
       )}
@@ -235,13 +235,13 @@ export default function WfPayroll({ ctx, staff = [], privateHidden = false, role
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
           <div>
             <div style={{ fontSize: 15, fontWeight: 700 }}>Run payroll</div>
-            <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 2 }}>Base pay from approved timesheets + tips from {runWord}s, locked to the pay period. Set the period in Workforce settings.</div>
+            <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>Base pay from approved timesheets + tips from {runWord}s, locked to the pay period. Set the period in Workforce settings.</div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <button className="btn btn-ghost btn-xs" onClick={() => gotoPeriod(-1)} disabled={computing} title="Previous period"><Icon name="chevron" size={13} style={{ transform: 'rotate(180deg)' }} /></button>
             <div style={{ textAlign: 'center', minWidth: 175 }}>
-              <div style={{ fontFamily: 'var(--font-mono)', fontSize: 12, fontWeight: 700 }}>{period.label}</div>
-              {period.payDateIso && <div style={{ fontSize: 10.5, color: 'var(--t3)', marginTop: 1 }}>Pay day {fmtDay(period.payDateIso)}</div>}
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize:15, fontWeight: 700 }}>{period.label}</div>
+              {period.payDateIso && <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 1 }}>Pay day {fmtDay(period.payDateIso)}</div>}
               <button className="btn btn-ghost btn-xs" style={{ marginTop: 1 }} onClick={() => { setPeriod(payPeriod(payCfg)); setRun(null); }} disabled={computing}>This period</button>
             </div>
             <button className="btn btn-ghost btn-xs" onClick={() => gotoPeriod(1)} disabled={computing} title="Next period"><Icon name="chevron" size={13} /></button>
@@ -262,7 +262,7 @@ export default function WfPayroll({ ctx, staff = [], privateHidden = false, role
         {run && !closedRecord && run.pendingTimesheets > 0 && (
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '10px 12px', borderRadius: 10, background: 'var(--red-d)', border: '1px solid var(--red-b)', marginBottom: 14 }}>
             <span style={{ color: 'var(--red)', marginTop: 1 }}><Icon name="warn" size={15} /></span>
-            <div style={{ fontSize: 12.5, color: 'var(--t2)', lineHeight: 1.55 }}>
+            <div style={{ fontSize:16, color: 'var(--t2)', lineHeight: 1.55 }}>
               <b>Finish approving timesheets first</b> — {run.pendingTimesheets} timesheet{run.pendingTimesheets === 1 ? ' is' : 's are'} still pending in this period. Approve (or delete) them under Timesheets, run payroll again, then close. Closing is blocked until the period is fully approved.
             </div>
           </div>
@@ -272,7 +272,7 @@ export default function WfPayroll({ ctx, staff = [], privateHidden = false, role
         {run && !closedRecord && run.lateTimesheets?.pending > 0 && (
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '10px 12px', borderRadius: 10, background: 'var(--red-d)', border: '1px solid var(--red-b)', marginBottom: 14 }}>
             <span style={{ color: 'var(--red)', marginTop: 1 }}><Icon name="warn" size={15} /></span>
-            <div style={{ fontSize: 12.5, color: 'var(--t2)', lineHeight: 1.55 }}>
+            <div style={{ fontSize:16, color: 'var(--t2)', lineHeight: 1.55 }}>
               <b>{run.lateTimesheets.pending} late timesheet{run.lateTimesheets.pending === 1 ? ' is' : 's are'} still pending.</b> {run.lateTimesheets.pending === 1 ? 'It was' : 'They were'} added to an earlier pay period after it was closed. Approve them under Timesheets to pay them in this run, or delete them. Closing is blocked until then.
             </div>
           </div>
@@ -280,7 +280,7 @@ export default function WfPayroll({ ctx, staff = [], privateHidden = false, role
         {run && !closedRecord && run.lateTimesheets?.count > 0 && (
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '10px 12px', borderRadius: 10, background: 'rgba(245,166,35,.10)', border: '1px solid var(--amber)', marginBottom: 14 }}>
             <span style={{ color: 'var(--amber)', marginTop: 1 }}><Icon name="warn" size={15} /></span>
-            <div style={{ fontSize: 12.5, color: 'var(--t2)', lineHeight: 1.55 }}>
+            <div style={{ fontSize:16, color: 'var(--t2)', lineHeight: 1.55 }}>
               <b>{run.lateTimesheets.count} late timesheet{run.lateTimesheets.count === 1 ? '' : 's'} ({run.lateTimesheets.hours} hours, {run.lateTimesheets.people} {run.lateTimesheets.people === 1 ? 'person' : 'people'}) are paid in this run.</b> They were added to an earlier pay period after it was closed (the first is on {run.lateTimesheets.oldest}). They are paid at their own rate as regular hours. Overtime, daily overtime, meal break premiums and the tip credit top up are not worked out again for those past days: check them and add anything owed by hand.
             </div>
           </div>
@@ -288,21 +288,21 @@ export default function WfPayroll({ ctx, staff = [], privateHidden = false, role
         {run && missing.length > 0 && (
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '10px 12px', borderRadius: 10, background: 'rgba(245,166,35,.10)', border: '1px solid var(--amber)', marginBottom: 14 }}>
             <span style={{ color: 'var(--amber)', marginTop: 1 }}><Icon name="warn" size={15} /></span>
-            <div style={{ fontSize: 12.5, color: 'var(--t2)', lineHeight: 1.55 }}>
+            <div style={{ fontSize:16, color: 'var(--t2)', lineHeight: 1.55 }}>
               <b>Tips missing for {missing.length} week{missing.length === 1 ? '' : 's'}</b> — no {runWord} yet for {missing.map(w => weekOf(w)).join(', ')}.
               Run them under <b>{poolName}</b>, then run payroll again so tips land in this period.
             </div>
           </div>
         )}
         {run && troncRuns.length > 0 && missing.length === 0 && (
-          <div style={{ fontSize: 11.5, color: 'var(--t3)', marginBottom: 12 }}>
+          <div style={{ fontSize:15, color: 'var(--t3)', marginBottom: 12 }}>
             Pooled tips from {troncRuns.length} {runWord}{troncRuns.length === 1 ? '' : 's'} ({troncRuns.map(r => weekOf(r.week_start)).join(', ')}) — all weeks in this period covered.
           </div>
         )}
         {run && Number(run.unattributedTips) > 0 && (
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '10px 12px', borderRadius: 10, background: 'var(--red-d)', border: '1px solid var(--red-b)', marginBottom: 14 }}>
             <span style={{ color: 'var(--red)', marginTop: 1 }}><Icon name="warn" size={15} /></span>
-            <div style={{ fontSize: 12.5, color: 'var(--t2)', lineHeight: 1.55 }}>
+            <div style={{ fontSize:16, color: 'var(--t2)', lineHeight: 1.55 }}>
               {/* 5.12.57: the Tipping Act is UK law; a US venue reads the FLSA rule. */}
               {pack.country === 'US'
                 ? <><b>{money(run.unattributedTips)} of direct tips couldn't be matched to a staff member</b>: checks with no or unknown server. Tips belong to the staff who earned them (FLSA): link POS users to staff records (Staff, Set as POS user), or add this amount to the tip pool.</>
@@ -311,7 +311,7 @@ export default function WfPayroll({ ctx, staff = [], privateHidden = false, role
           </div>
         )}
         {run && run.policy && (
-          <div style={{ fontSize: 11.5, color: 'var(--t4)', marginBottom: 12 }}>
+          <div style={{ fontSize:15, color: 'var(--t4)', marginBottom: 12 }}>
             Tipping policy: {run.policy.tipMode === 'direct' ? 'card tips go to the seller' : run.policy.tipMode === 'hybrid' ? `seller keeps ${run.policy.directPct}% of their tips, rest pooled` : 'all card tips pooled'}
             {pack.country === 'UK'
               ? <> · allocation by {run.policy.allocator === 'troncmaster' ? 'independent troncmaster — tips are PAYE-taxed but NIC-free (HMRC E24); do not adjust these figures' : 'the business — tips attract employee + employer NICs'} · tips never count toward National Minimum Wage.</>
@@ -364,8 +364,8 @@ export default function WfPayroll({ ctx, staff = [], privateHidden = false, role
                 <tbody>
                   {run.staff.map(r => (
                     <tr key={r.staff_id}>
-                      <td style={td}>{nameOf(r.staff_id)}{r.head_office && <div style={{ fontSize: 10.5, color: 'var(--t3)' }}>Head office</div>}</td>
-                      {!usExport && <td style={{ ...td, fontFamily: 'var(--font-mono)', fontSize: 11.5, color: bankOf(r.staff_id) ? 'var(--t3)' : 'var(--red)' }}>
+                      <td style={td}>{nameOf(r.staff_id)}{r.head_office && <div style={{ fontSize:15, color: 'var(--t3)' }}>Head office</div>}</td>
+                      {!usExport && <td style={{ ...td, fontFamily: 'var(--font-mono)', fontSize:15, color: bankOf(r.staff_id) ? 'var(--t3)' : 'var(--red)' }}>
                         {/* v5.5.973: show the ACCOUNT NAME above the numbers — it is what
                             the payer checks against the bank's payee warning. */}
                         {staffById[r.staff_id]?.bankAccountName && bankOf(r.staff_id) && (
@@ -376,9 +376,9 @@ export default function WfPayroll({ ctx, staff = [], privateHidden = false, role
                       <td style={{ ...td, textAlign: 'right' }} className="mono">
                         {Number(r.hours || 0).toFixed(2)}
                         {/* 5.12.36: the same person's hours at their other sites count toward their 40. */}
-                        {usExport && Number(r.other_site_hours) > 0 && <div style={{ fontSize: 10.5, color: 'var(--t3)' }}>+{Number(r.other_site_hours).toFixed(2)} at other sites</div>}
+                        {usExport && Number(r.other_site_hours) > 0 && <div style={{ fontSize:15, color: 'var(--t3)' }}>+{Number(r.other_site_hours).toFixed(2)} at other sites</div>}
                       </td>
-                      {usExport && <td style={{ ...td, textAlign: 'right' }} className="mono">{Number(r.overtime_hours || 0).toFixed(2)}{Number(r.double_time_hours) > 0 && <div style={{ fontSize: 10.5, color: 'var(--t3)' }}>+{Number(r.double_time_hours).toFixed(2)} double time</div>}</td>}
+                      {usExport && <td style={{ ...td, textAlign: 'right' }} className="mono">{Number(r.overtime_hours || 0).toFixed(2)}{Number(r.double_time_hours) > 0 && <div style={{ fontSize:15, color: 'var(--t3)' }}>+{Number(r.double_time_hours).toFixed(2)} double time</div>}</td>}
                       {usExport && <td style={{ ...td, textAlign: 'right' }} className="mono" title={r.regular_rate != null ? `Blended regular rate ${money(r.regular_rate)} an hour` : undefined}>
                         {r.overtime_premium ? money(r.overtime_premium) : <span style={{ color: 'var(--t4)' }}>—</span>}
                       </td>}
@@ -400,8 +400,8 @@ export default function WfPayroll({ ctx, staff = [], privateHidden = false, role
                       <td style={{ ...td, textAlign: 'right', fontWeight: 700 }} className="mono">{money(r.total)}</td>
                       {withAdj && <td style={{ ...td, textAlign: 'right' }} className="mono" title={(r.adj_lines || []).map((l) => adjLineWords(l, pack.country)).join('\n') || undefined}>
                         {!Number(r.adj_before_tax) && !Number(r.adj_after_tax) ? <span style={{ color: 'var(--t4)' }}>—</span> : <>
-                          {Number(r.adj_before_tax) !== 0 && <div>{signed(r.adj_before_tax)} <span style={{ fontSize: 10.5, color: 'var(--t3)' }}>before tax</span></div>}
-                          {Number(r.adj_after_tax) !== 0 && <div>{signed(r.adj_after_tax)} <span style={{ fontSize: 10.5, color: 'var(--t3)' }}>after tax</span></div>}
+                          {Number(r.adj_before_tax) !== 0 && <div>{signed(r.adj_before_tax)} <span style={{ fontSize:15, color: 'var(--t3)' }}>before tax</span></div>}
+                          {Number(r.adj_after_tax) !== 0 && <div>{signed(r.adj_after_tax)} <span style={{ fontSize:15, color: 'var(--t3)' }}>after tax</span></div>}
                         </>}
                       </td>}
                     </tr>
@@ -425,7 +425,7 @@ export default function WfPayroll({ ctx, staff = [], privateHidden = false, role
                     {withPaidCash && <td style={{ ...td, textAlign: 'right', fontWeight: 700, borderBottom: 'none' }} className="mono">{money(run.totals.tips_on_payroll || 0)}</td>}
                     {withCashTips && <td style={{ ...td, textAlign: 'right', fontWeight: 700, borderBottom: 'none' }} className="mono">{money(run.totals.tips_cash_declared || 0)}</td>}
                     <td style={{ ...td, textAlign: 'right', fontWeight: 700, borderBottom: 'none' }} className="mono">{money(run.totals.total)}</td>
-                    {withAdj && <td style={{ ...td, textAlign: 'right', fontWeight: 700, borderBottom: 'none', fontSize: 12 }} className="mono">
+                    {withAdj && <td style={{ ...td, textAlign: 'right', fontWeight: 700, borderBottom: 'none', fontSize:15 }} className="mono">
                       {Number(run.totals.adj_before_tax) !== 0 && <div>{signed(run.totals.adj_before_tax)} before</div>}
                       {Number(run.totals.adj_after_tax) !== 0 && <div>{signed(run.totals.adj_after_tax)} after</div>}
                     </td>}
@@ -434,14 +434,14 @@ export default function WfPayroll({ ctx, staff = [], privateHidden = false, role
               </table>
             </div>
             {(run.tipFlags || []).map((f) => (
-              <div key={`${f.code}:${f.staffId}`} style={{ fontSize: 12.5, color: 'var(--amber)', marginTop: 10 }}>
+              <div key={`${f.code}:${f.staffId}`} style={{ fontSize:16, color: 'var(--amber)', marginTop: 10 }}>
                 {f.code === 'refund_over_tips'
                   ? `${nameOf(f.staffId)} had ${money(f.amount)} more tips refunded this period (from sales in an earlier period) than tips earned in it. Their tips are 0 here, never taken off their wages: settle the rest by hand if needed.`
                   : `${nameOf(f.staffId)} was given ${money(f.amount)} more in cash tips than their tips for this period. Check the tips paid in cash.`}
               </div>
             ))}
             {withAdj && (
-              <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 10, lineHeight: 1.55 }}>
+              <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 10, lineHeight: 1.55 }}>
                 Adjustments are not in Total. The CSV has them in their own columns. Xero and QuickBooks payroll files carry hours only, so enter adjustments there by hand.
               </div>
             )}
@@ -458,7 +458,7 @@ export default function WfPayroll({ ctx, staff = [], privateHidden = false, role
       {history.length > 0 && (
         <Card>
           <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 4 }}>Payroll history</div>
-          <div style={{ fontSize: 12, color: 'var(--t3)', marginBottom: 12 }}>Closed pay runs — immutable records. Each run marked its period's timesheets as paid and is in the audit log.</div>
+          <div style={{ fontSize:15, color: 'var(--t3)', marginBottom: 12 }}>Closed pay runs — immutable records. Each run marked its period's timesheets as paid and is in the audit log.</div>
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
@@ -476,15 +476,15 @@ export default function WfPayroll({ ctx, staff = [], privateHidden = false, role
               <tbody>
                 {history.map(h => (
                   <tr key={h.id}>
-                    <td style={{ ...td, fontFamily: 'var(--font-mono)', fontSize: 12 }}>{fmtDay(h.periodStart)}{pack.country === 'US' ? ' to ' : ' – '}{fmtDay(h.periodEnd)}</td>
-                    <td style={{ ...td, fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--t3)' }}>{h.payDate ? fmtDay(h.payDate) : '—'}</td>
+                    <td style={{ ...td, fontFamily: 'var(--font-mono)', fontSize:15 }}>{fmtDay(h.periodStart)}{pack.country === 'US' ? ' to ' : ' – '}{fmtDay(h.periodEnd)}</td>
+                    <td style={{ ...td, fontFamily: 'var(--font-mono)', fontSize:15, color: 'var(--t3)' }}>{h.payDate ? fmtDay(h.payDate) : '—'}</td>
                     <td style={{ ...td, textAlign: 'right' }} className="mono">{h.lines.length}</td>
                     {/* 5.12.57: wages are Total minus tips (overtime premium, tip top up, meal premium, holiday,
                         premiums and head office salary included), so Wages + Tips = Total on every row. */}
                     <td style={{ ...td, textAlign: 'right' }} className="mono">{money(wagesOf(h.totals))}</td>
                     <td style={{ ...td, textAlign: 'right' }} className="mono">{money(h.totals.tips ?? ((h.totals.tips_direct || 0) + (h.totals.tips_tronc || 0)))}</td>
                     <td style={{ ...td, textAlign: 'right', fontWeight: 700 }} className="mono">{money(h.totals.total)}</td>
-                    <td style={{ ...td, fontSize: 12, color: 'var(--t3)' }}>{localeDateString(new Date(h.createdAt), { day: 'numeric', month: 'short', year: 'numeric' })}</td>
+                    <td style={{ ...td, fontSize:15, color: 'var(--t3)' }}>{localeDateString(new Date(h.createdAt), { day: 'numeric', month: 'short', year: 'numeric' })}</td>
                     <td style={{ ...td, textAlign: 'right' }}>
                       <button className="btn btn-ghost btn-xs" title="View this run in the period selector" onClick={() => { setPeriod(payPeriod(payCfg, new Date(h.periodStart + 'T00:00:00'))); setRun(null); }}>View</button>
                     </td>
@@ -523,21 +523,21 @@ function AcaCard({ ctx }) {
   return (
     <Card style={{ marginTop: 16 }}>
       <div style={{ fontSize: 15, fontWeight: 700 }}>Health cover hours (ACA)</div>
-      <div style={{ fontSize: 12.5, color: 'var(--t3)', marginTop: 4, marginBottom: 12 }}>
+      <div style={{ fontSize:16, color: 'var(--t3)', marginTop: 4, marginBottom: 12 }}>
         Hours of service each month at <b>every site</b> a person works at. <b>130 hours</b> in a month is full time for health cover.
         Approved timesheets only: paid leave also counts as hours of service, so add it in your payroll provider.
       </div>
-      {err ? <div style={{ fontSize: 13, color: 'var(--red)' }}>{err}</div> : !data ? <div style={{ fontSize: 13, color: 'var(--t3)' }}>Loading…</div> : (
+      {err ? <div style={{ fontSize:16, color: 'var(--red)' }}>{err}</div> : !data ? <div style={{ fontSize:16, color: 'var(--t3)' }}>Loading…</div> : (
         <>
           {co && lastFull && (
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
               <Badge tone={co.large ? 'amber' : 'green'}>{co.large ? 'Large employer: must offer health cover' : 'Under 50: not a large employer'}</Badge>
-              <span style={{ fontSize: 12.5, color: 'var(--t2)' }}>
+              <span style={{ fontSize:16, color: 'var(--t2)' }}>
                 Company, every site: <b>{co.average}</b> full time and equivalents a month over the last 12 months (50 or more is a large employer). {monthWord(lastFull)}: {co.byMonth[lastFull]?.fullTime ?? 0} full time, {co.byMonth[lastFull]?.fte ?? 0} equivalents.
               </span>
             </div>
           )}
-          {data.people.length === 0 ? <div style={{ fontSize: 13, color: 'var(--t3)' }}>No approved hours in the last 12 months.</div> : (
+          {data.people.length === 0 ? <div style={{ fontSize:16, color: 'var(--t3)' }}>No approved hours in the last 12 months.</div> : (
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead><tr>
@@ -548,7 +548,7 @@ function AcaCard({ ctx }) {
                 <tbody>
                   {data.people.map(p => (
                     <tr key={p.staffId}>
-                      <td style={td}>{p.name}{p.linked && <span style={{ fontSize: 10.5, color: 'var(--t3)' }}> · every site</span>}</td>
+                      <td style={td}>{p.name}{p.linked && <span style={{ fontSize:15, color: 'var(--t3)' }}> · every site</span>}</td>
                       {last3.map(m => { const x = p.months.find(y => y.month === m) || { hours: 0 }; return (
                         <td key={m} style={{ ...td, textAlign: 'right', fontWeight: x.fullTime ? 700 : 400, color: x.fullTime ? 'var(--t1)' : 'var(--t3)' }} className="mono"
                           title={x.hours !== x.here ? `${x.here} h here, ${Math.round((x.hours - x.here) * 10) / 10} h at other sites` : undefined}>{x.hours}</td>
@@ -592,13 +592,13 @@ function TipPayoutsModal({ ctx, staff, period, money, onClose, onChanged, showTo
     try { await wf.deleteTipPayout(p.id); await load(); onChanged?.(); }
     catch (e) { showToast?.('Could not delete: ' + e.message, 'error'); }
   }
-  const field = { width: '100%', padding: '7px 9px', borderRadius: 8, border: '1px solid var(--bdr2)', background: 'var(--bg)', color: 'var(--t1)', fontSize: 13 };
+  const field = { width: '100%', padding: '7px 9px', borderRadius: 8, border: '1px solid var(--bdr2)', background: 'var(--bg)', color: 'var(--t1)', fontSize:16 };
   return (
     <div className="modal-back" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal-box" style={{ maxWidth: 560 }}>
         <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 4 }}>Tips paid in cash</div>
-        <div style={{ fontSize: 12.5, color: 'var(--t3)', marginBottom: 14, lineHeight: 1.55 }}>Tips handed to someone in cash from the drawer ({period.label}). Payroll still reports them as tips, but takes them off what it pays, so nobody is paid twice.</div>
-        {list === null && <div style={{ fontSize: 13, color: 'var(--t3)' }}>This needs the database update 20261225a. It works once that is run.</div>}
+        <div style={{ fontSize:16, color: 'var(--t3)', marginBottom: 14, lineHeight: 1.55 }}>Tips handed to someone in cash from the drawer ({period.label}). Payroll still reports them as tips, but takes them off what it pays, so nobody is paid twice.</div>
+        {list === null && <div style={{ fontSize:16, color: 'var(--t3)' }}>This needs the database update 20261225a. It works once that is run.</div>}
         {list !== null && (
           <>
             <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr 0.8fr', gap: 8, marginBottom: 8 }}>
@@ -612,12 +612,12 @@ function TipPayoutsModal({ ctx, staff, period, money, onClose, onChanged, showTo
               <input style={field} placeholder="Note (optional)" maxLength={200} value={form.note} onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))} />
               <button className="btn btn-acc btn-sm" disabled={busy} onClick={add}>Add</button>
             </div>
-            {list === undefined && <div style={{ fontSize: 13, color: 'var(--t3)' }}>Loading…</div>}
-            {Array.isArray(list) && list.length === 0 && <div style={{ fontSize: 13, color: 'var(--t3)' }}>None recorded in this pay period.</div>}
+            {list === undefined && <div style={{ fontSize:16, color: 'var(--t3)' }}>Loading…</div>}
+            {Array.isArray(list) && list.length === 0 && <div style={{ fontSize:16, color: 'var(--t3)' }}>None recorded in this pay period.</div>}
             {Array.isArray(list) && list.length > 0 && (
               <div style={{ maxHeight: 280, overflowY: 'auto' }}>
                 {list.map((p) => (
-                  <div key={p.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '6px 0', borderBottom: '1px solid var(--bdr)', fontSize: 13 }}>
+                  <div key={p.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '6px 0', borderBottom: '1px solid var(--bdr)', fontSize:16 }}>
                     <span style={{ flex: 1 }}>{nameOf(p.staffId)}{p.note ? <span style={{ color: 'var(--t3)' }}> · {p.note}</span> : null}</span>
                     <span className="mono" style={{ color: 'var(--t3)' }}>{p.paidOn}</span>
                     <span className="mono" style={{ fontWeight: 600 }}>{money(p.amount)}</span>

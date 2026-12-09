@@ -130,19 +130,19 @@ function PeoplePicker({ call, picked, setPicked, single = false, exclude = [] })
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" style={inputStyle} />
       </div>
       {!single && (
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8, fontSize: 12.5, color: 'var(--t3)' }}>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8, fontSize:16, color: 'var(--t3)' }}>
           <span>{shown.length} shown · {picked.length} picked</span>
           <button className="btn" onClick={() => setPicked([...new Set([...picked, ...shown.map((p) => p.member_id)])])}>Add everyone shown</button>
           {picked.length > 0 && <button className="btn" onClick={() => setPicked([])}>Clear</button>}
         </div>
       )}
       <div style={{ maxHeight: 300, overflowY: 'auto', border: '1px solid var(--bdr)', borderRadius: 10 }}>
-        {data === null && <div style={{ padding: 12, color: 'var(--t3)', fontSize: 13 }}>Loading…</div>}
+        {data === null && <div style={{ padding: 12, color: 'var(--t3)', fontSize:16 }}>Loading…</div>}
         {shown.map((p) => (
-          <label key={p.member_id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 12px', borderBottom: '1px solid var(--bdr)', cursor: 'pointer', fontSize: 13 }}>
+          <label key={p.member_id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 12px', borderBottom: '1px solid var(--bdr)', cursor: 'pointer', fontSize:16 }}>
             <input type={single ? 'radio' : 'checkbox'} checked={picked.includes(p.member_id)} onChange={() => toggle(p.member_id)} />
             <span style={{ flex: 1, fontWeight: 600 }}>{p.name}</span>
-            <span style={{ color: 'var(--t3)', fontSize: 12 }}>{[p.role_key, venueName(p.location_id)].filter(Boolean).join(' · ') || (p.kind === 'office' ? 'Back Office' : '')}</span>
+            <span style={{ color: 'var(--t3)', fontSize:15 }}>{[p.role_key, venueName(p.location_id)].filter(Boolean).join(' · ') || (p.kind === 'office' ? 'Back Office' : '')}</span>
           </label>
         ))}
       </div>
@@ -167,17 +167,17 @@ function Groups({ call, who, toast }) {
     <Card>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
         <div style={{ fontSize: 15, fontWeight: 700 }}>Groups</div>
-        <label style={{ fontSize: 12.5, color: 'var(--t3)', display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} /> Show closed</label>
+        <label style={{ fontSize:16, color: 'var(--t3)', display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} /> Show closed</label>
         <div style={{ flex: 1 }} />
         <button className="btn btn-acc" onClick={() => setCreating(true)}>New group</button>
       </div>
-      {list.length === 0 && <div style={{ color: 'var(--t3)', fontSize: 13 }}>No groups yet.</div>}
+      {list.length === 0 && <div style={{ color: 'var(--t3)', fontSize:16 }}>No groups yet.</div>}
       {list.map((g) => (
         <button key={g.id} onClick={() => setOpenId(g.id)} style={{ display: 'flex', width: '100%', gap: 10, alignItems: 'center', padding: '10px 6px', borderBottom: '1px solid var(--bdr)', background: 'none', border: 'none', borderBottomStyle: 'solid', cursor: 'pointer', color: 'var(--t1)', fontFamily: 'inherit', textAlign: 'left' }}>
-          <span style={{ flex: 1, fontWeight: 600, fontSize: 13.5 }}>{g.name || KIND[g.kind]}</span>
+          <span style={{ flex: 1, fontWeight: 600, fontSize:17 }}>{g.name || KIND[g.kind]}</span>
           <Badge tone={g.kind === 'announce' ? 'amber' : g.kind === 'venue' ? 'blue' : 'grey'}>{KIND[g.kind]}</Badge>
           {g.archived_at && <Badge tone="grey">Closed</Badge>}
-          <span style={{ fontSize: 12, color: 'var(--t3)', width: 80, textAlign: 'right' }}>{g.members} people</span>
+          <span style={{ fontSize:15, color: 'var(--t3)', width: 80, textAlign: 'right' }}>{g.members} people</span>
         </button>
       ))}
     </Card>
@@ -233,8 +233,8 @@ function NewGroup({ call, who, toast, onDone }) {
       <label style={{ display: 'block', marginBottom: 10 }}><span style={labelStyle}>Description (optional)</span><input value={description} onChange={(e) => setDescription(e.target.value.slice(0, 500))} style={inputStyle} /></label>
       {kind === 'group'
         ? <><div style={labelStyle}>Members</div><PeoplePicker call={call} picked={picked} setPicked={setPicked} /></>
-        : <div style={{ fontSize: 12.5, color: 'var(--t3)' }}>Everyone {kind === 'position' ? 'in that position' : 'working there'} joins automatically, and people join and leave as they start, move or leave.</div>}
-      {err && <div style={{ color: 'var(--red)', fontSize: 12.5, fontWeight: 600, marginTop: 10 }}>{err}</div>}
+        : <div style={{ fontSize:16, color: 'var(--t3)' }}>Everyone {kind === 'position' ? 'in that position' : 'working there'} joins automatically, and people join and leave as they start, move or leave.</div>}
+      {err && <div style={{ color: 'var(--red)', fontSize:17, fontWeight: 600, marginTop: 10 }}>{err}</div>}
       <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
         <button className="btn btn-acc" disabled={!name.trim()} onClick={save}>Make group</button>
         <button className="btn" onClick={() => onDone(null)}>Cancel</button>
@@ -277,13 +277,13 @@ function GroupEditor({ call, group, toast, onBack }) {
         <button className="btn btn-acc" onClick={() => run({ action: 'group.update', name, description, ...(group.kind !== 'announce' ? { post_policy: policy } : {}) }, 'Saved')}>Save</button>
         <button className="btn" onClick={() => run({ action: 'group.archive', archived: !group.archived_at }, group.archived_at ? 'Opened again' : 'Closed').then((ok) => ok && onBack())}>{group.archived_at ? 'Open again' : 'Close group'}</button>
       </div>
-      {err && <div style={{ color: 'var(--red)', fontSize: 12.5, fontWeight: 600, marginBottom: 10 }}>{err}</div>}
+      {err && <div style={{ color: 'var(--red)', fontSize:17, fontWeight: 600, marginBottom: 10 }}>{err}</div>}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
         <div style={labelStyle}>Members {members ? `(${members.length})` : ''}</div>
         <div style={{ flex: 1 }} />
         {manual && <button className="btn" onClick={() => { setAdding((a) => !a); setPicked([]); }}>{adding ? 'Done adding' : 'Add people'}</button>}
       </div>
-      {!manual && <div style={{ fontSize: 12.5, color: 'var(--t3)', marginBottom: 8 }}>This group fills itself. You can choose its admins.</div>}
+      {!manual && <div style={{ fontSize:16, color: 'var(--t3)', marginBottom: 8 }}>This group fills itself. You can choose its admins.</div>}
       {adding && (
         <div style={{ marginBottom: 14 }}>
           <PeoplePicker call={call} picked={picked} setPicked={setPicked} exclude={(members || []).map((m) => m.member_id)} />
@@ -291,7 +291,7 @@ function GroupEditor({ call, group, toast, onBack }) {
         </div>
       )}
       {(members || []).map((m) => (
-        <div key={m.member_id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 4px', borderBottom: '1px solid var(--bdr)', fontSize: 13 }}>
+        <div key={m.member_id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 4px', borderBottom: '1px solid var(--bdr)', fontSize:16 }}>
           <span style={{ flex: 1, fontWeight: 600 }}>{m.name}</span>
           {m.role === 'admin' && <Badge tone="green">Admin</Badge>}
           <button className="btn" onClick={() => run({ action: 'members.admin', member_ids: [m.member_id], admin: m.role !== 'admin' })}>{m.role === 'admin' ? 'Not admin' : 'Make admin'}</button>
@@ -320,7 +320,7 @@ function Settings({ call, who, setWho, toast }) {
       <select value={String(s[key])} onChange={(e) => set(key, options.find((o) => String(o[0]) === e.target.value)[0])} style={inputStyle}>
         {options.map(([v, l]) => <option key={String(v)} value={String(v)}>{l}</option>)}
       </select>
-      {help && <span style={{ display: 'block', fontSize: 12, color: 'var(--t3)', marginTop: 4 }}>{help}</span>}
+      {help && <span style={{ display: 'block', fontSize:15, color: 'var(--t3)', marginTop: 4 }}>{help}</span>}
     </label>
   );
   return (
@@ -333,7 +333,7 @@ function Settings({ call, who, setWho, toast }) {
       {row('Text message backup', 'sms_backup_urgent', [[true, 'Text urgent announcements to anyone the app could not reach'], [false, 'Off']])}
       {row('Quiet when off shift', 'quiet_off_shift', [[false, 'No: every message pings their phone (the default)'], [true, 'Yes, for everyone (urgent announcements and manager mentions still come through)']],
         'Each person can also turn on Quiet when off shift for themselves in the staff app, Me.')}
-      {err && <div style={{ color: 'var(--red)', fontSize: 12.5, fontWeight: 600, marginBottom: 10 }}>{err}</div>}
+      {err && <div style={{ color: 'var(--red)', fontSize:17, fontWeight: 600, marginBottom: 10 }}>{err}</div>}
       <button className="btn btn-acc" onClick={save}>Save settings</button>
       <Notifications call={call} />
     </Card>
@@ -360,24 +360,24 @@ function Notifications({ call }) {
   return (
     <div style={{ marginTop: 22, paddingTop: 16, borderTop: '1px solid var(--bdr)' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
-        <div style={{ fontSize: 14, fontWeight: 800 }}>Notifications</div>
+        <div style={{ fontSize:19, fontWeight: 800 }}>Notifications</div>
         <button className="btn" onClick={() => setTick((n) => n + 1)}>Check again</button>
       </div>
-      {!d && <div style={{ fontSize: 12.5, color: 'var(--t3)' }}>Loading…</div>}
-      {d && !d.ok && <div style={{ fontSize: 12.5, color: 'var(--red)' }}>{d.message || 'Could not load.'}</div>}
+      {!d && <div style={{ fontSize:16, color: 'var(--t3)' }}>Loading…</div>}
+      {d && !d.ok && <div style={{ fontSize:16, color: 'var(--red)' }}>{d.message || 'Could not load.'}</div>}
       {d?.ok && (
         <>
-          <div style={{ fontSize: 13, color: 'var(--t2)', marginBottom: 10, lineHeight: 1.5 }}>
+          <div style={{ fontSize:16, color: 'var(--t2)', marginBottom: 10, lineHeight: 1.5 }}>
             <b>{d.phones}</b> {d.phones === 1 ? 'phone has' : 'phones have'} notifications on, for {d.people} {d.people === 1 ? 'person' : 'people'}
             {d.phones ? ` (${d.iphones} iPhone app, ${d.browsers} Android or browser)` : ''}.
             {!d.phones && ' Ask your team to open Chat in the staff app and press Turn on notifications.'}
           </div>
-          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--t3)', marginBottom: 6 }}>Last 20 pushes</div>
-          {!d.pushes?.length && <div style={{ fontSize: 12.5, color: 'var(--t3)' }}>No pushes yet.</div>}
+          <div style={{ fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 6 }}>Last 20 pushes</div>
+          {!d.pushes?.length && <div style={{ fontSize:16, color: 'var(--t3)' }}>No pushes yet.</div>}
           {d.pushes?.length > 0 && (
             <div style={{ border: '1px solid var(--bdr)', borderRadius: 10, overflow: 'hidden' }}>
               {d.pushes.map((p, i) => (
-                <div key={i} style={{ display: 'grid', gridTemplateColumns: '92px 1fr auto', gap: 10, alignItems: 'center', padding: '7px 10px', borderBottom: i < d.pushes.length - 1 ? '1px solid var(--bdr)' : 'none', fontSize: 12.5 }}>
+                <div key={i} style={{ display: 'grid', gridTemplateColumns: '92px 1fr auto', gap: 10, alignItems: 'center', padding: '7px 10px', borderBottom: i < d.pushes.length - 1 ? '1px solid var(--bdr)' : 'none', fontSize:16 }}>
                   <span style={{ color: 'var(--t3)' }}>{whenText(p.at)}</span>
                   <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name} · {PUSH_KIND[p.kind] || p.kind}</span>
                   <span title={pushWhy(p)} style={{ fontWeight: 700, color: p.ok ? 'var(--grn)' : 'var(--red)' }}>{p.ok ? 'Sent' : 'Failed'}</span>
@@ -385,7 +385,7 @@ function Notifications({ call }) {
               ))}
             </div>
           )}
-          {d.pushes?.some((p) => !p.ok) && <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 6 }}>Point at Failed to see why.</div>}
+          {d.pushes?.some((p) => !p.ok) && <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 6 }}>Point at Failed to see why.</div>}
         </>
       )}
     </div>
@@ -414,8 +414,8 @@ function Words({ call, toast }) {
         <label><span style={labelStyle}>Also block (one per line)</span><textarea value={block} onChange={(e) => setBlock(e.target.value)} style={area} placeholder={'secret menu\ncompetitor name'} /></label>
         <label><span style={labelStyle}>Allow (one per line)</span><textarea value={allow} onChange={(e) => setAllow(e.target.value)} style={area} placeholder={'cock (The Cock, our pub)\nfag (a fag break)'} /></label>
       </div>
-      <div style={{ fontSize: 12, color: 'var(--t3)', margin: '8px 0 12px' }}>Allow switches off a built in word for your company. It can never let a slur through.</div>
-      {err && <div style={{ color: 'var(--red)', fontSize: 12.5, fontWeight: 600, marginBottom: 10 }}>{err}</div>}
+      <div style={{ fontSize:15, color: 'var(--t3)', margin: '8px 0 12px' }}>Allow switches off a built in word for your company. It can never let a slur through.</div>
+      {err && <div style={{ color: 'var(--red)', fontSize:17, fontWeight: 600, marginBottom: 10 }}>{err}</div>}
       <button className="btn btn-acc" onClick={save}>Save word lists</button>
     </Card>
   );
@@ -427,9 +427,9 @@ function Log({ call }) {
   if (rows === null) return <LoadingCard />;
   return (
     <Card>
-      {rows.length === 0 && <div style={{ color: 'var(--t3)', fontSize: 13 }}>Nothing logged yet.</div>}
+      {rows.length === 0 && <div style={{ color: 'var(--t3)', fontSize:16 }}>Nothing logged yet.</div>}
       {rows.map((l) => (
-        <div key={l.id} style={{ display: 'flex', gap: 10, padding: '8px 2px', borderBottom: '1px solid var(--bdr)', fontSize: 13 }}>
+        <div key={l.id} style={{ display: 'flex', gap: 10, padding: '8px 2px', borderBottom: '1px solid var(--bdr)', fontSize:16 }}>
           <span style={{ width: 150, color: 'var(--t3)', flexShrink: 0 }}>{whenText(l.at)}</span>
           <span style={{ flex: 1 }}><b>{l.actor || 'Automatic check'}</b> {l.action}{l.target ? ` · ${l.target}` : ''}{l.reason ? ` · "${l.reason}"` : ''}</span>
         </div>
@@ -461,10 +461,10 @@ function ExportPerson({ call, toast }) {
   };
   return (
     <Card>
-      <div style={{ fontSize: 13, color: 'var(--t2)', marginBottom: 10 }}>Everything one person wrote, deleted messages included (for a subject access request or a disciplinary). The export and your reason go in the log.</div>
+      <div style={{ fontSize:16, color: 'var(--t2)', marginBottom: 10 }}>Everything one person wrote, deleted messages included (for a subject access request or a disciplinary). The export and your reason go in the log.</div>
       <PeoplePicker call={call} picked={picked} setPicked={setPicked} single />
       <label style={{ display: 'block', margin: '10px 0' }}><span style={labelStyle}>Reason (at least 10 letters)</span><input value={reason} onChange={(e) => setReason(e.target.value.slice(0, 500))} style={inputStyle} /></label>
-      {err && <div style={{ color: 'var(--red)', fontSize: 12.5, fontWeight: 600, marginBottom: 10 }}>{err}</div>}
+      {err && <div style={{ color: 'var(--red)', fontSize:17, fontWeight: 600, marginBottom: 10 }}>{err}</div>}
       <button className="btn btn-acc" disabled={!picked.length || reason.trim().length < 10} onClick={go}>Export</button>
     </Card>
   );
@@ -487,7 +487,7 @@ function OpenDm({ call }) {
   return (
     <Card>
       <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 6 }}>Read a private message (owner only)</div>
-      <div style={{ fontSize: 13, color: 'var(--t2)', marginBottom: 10, lineHeight: 1.5 }}>
+      <div style={{ fontSize:16, color: 'var(--t2)', marginBottom: 10, lineHeight: 1.5 }}>
         Direct messages between staff are private. As the owner you can read one between two other people only for a grievance, a safety worry or the law, and only by typing a reason. Your reason is kept in the log for 6 years.
         This is for reading, not sending: to message someone, use the Chats tab.
         The list is empty until people have sent each other direct messages.
@@ -498,13 +498,13 @@ function OpenDm({ call }) {
           {dms.map((d) => <option key={d.id} value={d.id}>{(d.names || []).join(' and ')}</option>)}
         </select></label>
       <label style={{ display: 'block', marginBottom: 10 }}><span style={labelStyle}>Reason (at least 10 letters)</span><input value={reason} onChange={(e) => setReason(e.target.value.slice(0, 500))} style={inputStyle} /></label>
-      {err && <div style={{ color: 'var(--red)', fontSize: 12.5, fontWeight: 600, marginBottom: 10 }}>{err}</div>}
+      {err && <div style={{ color: 'var(--red)', fontSize:17, fontWeight: 600, marginBottom: 10 }}>{err}</div>}
       <button className="btn btn-acc" disabled={!pick || reason.trim().length < 10} onClick={open}>Open</button>
       {msgs && (
         <div style={{ marginTop: 14, borderTop: '1px solid var(--bdr)', paddingTop: 10 }}>
-          {msgs.length === 0 && <div style={{ color: 'var(--t3)', fontSize: 13 }}>No messages.</div>}
+          {msgs.length === 0 && <div style={{ color: 'var(--t3)', fontSize:16 }}>No messages.</div>}
           {msgs.map((m) => (
-            <div key={m.id} style={{ fontSize: 13, padding: '5px 0' }}>
+            <div key={m.id} style={{ fontSize:16, padding: '5px 0' }}>
               <span style={{ color: 'var(--t3)' }}>{whenText(m.created_at)} </span>
               <b>{m.sender_name}: </b>{m.body || m.removed_text || ''}{m.deleted_at ? ' (deleted)' : ''}{m.status === 'hidden' ? ' (hidden)' : ''}
             </div>

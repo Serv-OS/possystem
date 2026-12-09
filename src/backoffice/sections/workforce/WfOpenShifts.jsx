@@ -46,7 +46,7 @@ export function OpenShiftModal({ days, day, shift, roles, sections, templates, s
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
           <div>
             <div style={{ fontSize: 16, fontWeight: 700 }}>{shift ? 'Edit open shift' : 'Add an open shift'}</div>
-            <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 2 }}>Nobody on it yet. Anyone in the position can claim it from the staff app once the rota is published.</div>
+            <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>Nobody on it yet. Anyone in the position can claim it from the staff app once the rota is published.</div>
           </div>
           <button className="btn btn-ghost btn-sm" onClick={onClose}><Icon name="close" size={14} /></button>
         </div>
@@ -68,7 +68,7 @@ export function OpenShiftModal({ days, day, shift, roles, sections, templates, s
             {templates.map(t => (
               <button key={t.id} className="btn btn-ghost btn-xs" onClick={() => applyTpl(t)} style={{ borderRadius: 999, border: '1px solid var(--inset-border)', background: 'var(--inset)' }}>
                 <span style={{ width: 7, height: 7, borderRadius: '50%', background: t.color || 'var(--t3)', flexShrink: 0 }} />
-                {t.name} <span className="mono" style={{ color: 'var(--t4)', fontSize: 10 }}>{venueSpan(t.start, t.finish, undefined, ' to ')}</span>
+                {t.name} <span className="mono" style={{ color: 'var(--t4)', fontSize:15 }}>{venueSpan(t.start, t.finish, undefined, ' to ')}</span>
               </button>
             ))}
           </div>
@@ -84,7 +84,7 @@ export function OpenShiftModal({ days, day, shift, roles, sections, templates, s
             </select>
           </div>
         </div>
-        <div style={{ marginTop: 14, padding: '10px 12px', background: 'var(--inset)', border: '1px solid var(--inset-border)', borderRadius: 10, fontSize: 12, color: 'var(--t2)' }}>
+        <div style={{ marginTop: 14, padding: '10px 12px', background: 'var(--inset)', border: '1px solid var(--inset-border)', borderRadius: 10, fontSize:15, color: 'var(--t2)' }}>
           <Icon name="clock" size={13} /> &nbsp;Paid hours: <b className="mono" style={{ color: 'var(--t1)' }}>{hrs.toFixed(2)}h</b>
         </div>
         <div style={{ display: 'flex', gap: 8, marginTop: 18, justifyContent: shift ? 'space-between' : 'flex-end' }}>
@@ -125,8 +125,8 @@ export function OpenShiftsCard({ openShifts, requests, shiftsById, staffById, ro
     <Card style={{ marginBottom: 14, padding: 14 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
         <div>
-          <div style={{ fontSize: 14, fontWeight: 700 }}>Open shifts and swaps</div>
-          <div style={{ fontSize: 11.5, color: 'var(--t3)', marginTop: 2 }}>
+          <div style={{ fontSize:17, fontWeight: 700 }}>Open shifts and swaps</div>
+          <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>
             {mode === 'instant' ? 'Claims and swaps happen straight away (Workforce settings).' : 'Claims and swaps need a manager to approve them (Workforce settings).'}
           </div>
         </div>
@@ -140,15 +140,15 @@ export function OpenShiftsCard({ openShifts, requests, shiftsById, staffById, ro
         return (
           <div key={sh.id} style={{ marginTop: 12, padding: '10px 12px', borderRadius: 12, background: 'rgba(245,166,35,.06)', border: '1px solid rgba(245,166,35,.30)' }}>
             <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-              <div style={{ fontSize: 13, fontWeight: 700 }}>
+              <div style={{ fontSize:17, fontWeight: 700 }}>
                 <span className="mono">{shiftWords(sh, country)}</span><span style={{ color: 'var(--t3)', fontWeight: 500 }}> · {roleLbl(sh.roleKey)}</span>
               </div>
-              <div style={{ fontSize: 11.5, color: 'var(--t3)' }}>{list.length} {list.length === 1 ? 'person has' : 'people have'} asked. Pick one; the others are told they did not get it.</div>
+              <div style={{ fontSize:15, color: 'var(--t3)' }}>{list.length} {list.length === 1 ? 'person has' : 'people have'} asked. Pick one; the others are told they did not get it.</div>
             </div>
             <div style={{ overflowX: 'auto', marginTop: 8 }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, minWidth: 460 }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize:16, minWidth: 460 }}>
                 <thead>
-                  <tr style={{ color: 'var(--t3)', fontSize: 11, textAlign: 'left' }}>
+                  <tr style={{ color: 'var(--t3)', fontSize:15, textAlign: 'left' }}>
                     <th style={{ padding: '4px 6px', fontWeight: 600 }}>Order</th>
                     <th style={{ padding: '4px 6px', fontWeight: 600 }}>Name</th>
                     <th style={{ padding: '4px 6px', fontWeight: 600 }}>Asked</th>
@@ -185,9 +185,9 @@ export function OpenShiftsCard({ openShifts, requests, shiftsById, staffById, ro
             const busy = deciding === r.id;
             return (
               <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 10, background: 'rgba(245,166,35,.08)', border: '1px solid rgba(245,166,35,.30)', marginBottom: 6, flexWrap: 'wrap' }}>
-                <div style={{ flex: 1, minWidth: 220, fontSize: 12.5, lineHeight: 1.5 }}>
+                <div style={{ flex: 1, minWidth: 220, fontSize:16, lineHeight: 1.5 }}>
                   <b>{nameOf(r.toStaffId)}</b> {r.kind === 'claim' ? 'wants the open shift' : <>wants to take <b>{nameOf(r.fromStaffId)}</b>'s shift</>} <span className="mono">{whenOf(r)}</span>
-                  {r.note && <div style={{ color: 'var(--t3)', fontSize: 11.5 }}>Note: {r.note}</div>}
+                  {r.note && <div style={{ color: 'var(--t3)', fontSize:15 }}>Note: {r.note}</div>}
                 </div>
                 <button className="btn btn-ghost btn-xs" disabled={busy} onClick={() => onDecide(r, 'declined')}>Decline</button>
                 <button className="btn btn-acc btn-xs" disabled={busy} onClick={() => onDecide(r, 'approved')}>{busy ? 'Saving…' : 'Approve'}</button>
@@ -201,7 +201,7 @@ export function OpenShiftsCard({ openShifts, requests, shiftsById, staffById, ro
         <div style={{ marginTop: 12 }}>
           <div style={{ ...labelStyle, marginBottom: 6 }}>Up for someone to take</div>
           {up.map(r => (
-            <div key={r.id} style={{ fontSize: 12.5, padding: '6px 2px', borderTop: '1px solid var(--bdr)' }}>
+            <div key={r.id} style={{ fontSize:16, padding: '6px 2px', borderTop: '1px solid var(--bdr)' }}>
               <b>{nameOf(r.fromStaffId)}</b> cannot do <span className="mono">{whenOf(r)}</span>
               {r.kind === 'offer' ? <> and offered it to <b>{nameOf(r.toStaffId)}</b></> : <>, open to everyone in the position</>}
               {r.note && <span style={{ color: 'var(--t3)' }}> · {r.note}</span>}
@@ -213,7 +213,7 @@ export function OpenShiftsCard({ openShifts, requests, shiftsById, staffById, ro
       <div style={{ marginTop: 12 }}>
         <div style={{ ...labelStyle, marginBottom: 6 }}>Open shifts this week</div>
         {!openShifts.length
-          ? <div style={{ fontSize: 12, color: 'var(--t4)' }}>None. Add one when you need cover and nobody is down for it yet.</div>
+          ? <div style={{ fontSize:15, color: 'var(--t4)' }}>None. Add one when you need cover and nobody is down for it yet.</div>
           : (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {openShifts.map(sh => {

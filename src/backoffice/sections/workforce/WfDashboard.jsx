@@ -108,8 +108,8 @@ export default function WfDashboard({ ctx, staff = [], roles = {}, settings = {}
     <div style={{ display: 'grid', gap: 14 }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
         <div style={{ fontSize: 15, fontWeight: 700 }}>Today at {locName}</div>
-        <div className="mono" style={{ fontSize: 11, color: 'var(--t3)', letterSpacing: '.06em' }}>{dayText(todayIso, { weekday: true })}{clockNow ? ` · ${clockNow}` : ''}</div>
-        {error && <div style={{ fontSize: 12, color: 'var(--amber)' }}>Some rows could not be read: {error}. Showing what was read.</div>}
+        <div className="mono" style={{ fontSize:15, color: 'var(--t3)' }}>{dayText(todayIso, { weekday: true })}{clockNow ? ` · ${clockNow}` : ''}</div>
+        {error && <div style={{ fontSize:15, color: 'var(--amber)' }}>Some rows could not be read: {error}. Showing what was read.</div>}
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 14 }}>
@@ -182,14 +182,14 @@ export default function WfDashboard({ ctx, staff = [], roles = {}, settings = {}
               <span className="mono" style={{ fontSize: 16, fontWeight: 800, minWidth: 28, color: x.n ? 'var(--t1)' : 'var(--t3)' }}>{x.n}</span>
               <span style={{ flex: 1 }}>
                 <div style={{ fontWeight: 600 }}>{x.k}</div>
-                <div style={{ fontSize: 12, color: 'var(--t3)' }}>{x.words}{x.n ? <> · in {x.where}</> : null}</div>
+                <div style={{ fontSize:15, color: 'var(--t3)' }}>{x.words}{x.n ? <> · in {x.where}</> : null}</div>
               </span>
             </Row>
           ))}
         </Card>
 
         <Card>
-          <Head>This week <span className="mono" style={{ fontSize: 10, color: 'var(--t3)', fontWeight: 600, letterSpacing: '.06em' }}>{week.startIso ? weekRangeLabel(week, activeCountry()) : ''}</span></Head>
+          <Head>This week <span className="mono" style={{ fontSize:15, color: 'var(--t3)', fontWeight: 600 }}>{week.startIso ? weekRangeLabel(week, activeCountry()) : ''}</span></Head>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
             <Tile small k="Planned hours" v={hrs(view.week.hours)} sub={view.week.shifts ? plural(view.week.shifts, 'shift') : 'no shifts yet'} col="var(--acc)" />
             <Tile small k="Planned wage cost" v={money(view.week.cost)} sub={view.week.shifts ? 'from the rota' : 'nothing rostered'} col="var(--amber)" />
@@ -208,19 +208,19 @@ function Tile({ k, v, sub, col, small = false }) {
       <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 3, background: col }} />
       <div className="mono" style={{ fontSize: small ? 9.5 : 10, fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--t3)' }}>{k}</div>
       <div className="mono" style={{ fontSize: small ? 20 : 28, fontWeight: 800, letterSpacing: '-.02em', marginTop: small ? 6 : 10, color: col }}>{v}</div>
-      <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: small ? 4 : 6 }}>{sub}</div>
+      <div style={{ fontSize:15, color: 'var(--t3)', marginTop: small ? 4 : 6 }}>{sub}</div>
     </Card>
   );
 }
 function Head({ children }) {
-  return <div className="mono" style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 10, fontWeight: 700, letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--t3)', margin: '0 0 10px' }}>{children}</div>;
+  return <div className="mono" style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize:15, fontWeight: 700, color: 'var(--t3)', margin: '0 0 10px' }}>{children}</div>;
 }
 function Sub({ children }) {
-  return <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--t2)', margin: '2px 0 4px' }}>{children}</div>;
+  return <div style={{ fontSize:15, fontWeight: 700, color: 'var(--t2)', margin: '2px 0 4px' }}>{children}</div>;
 }
 function Muted({ children }) {
-  return <div style={{ fontSize: 13, color: 'var(--t3)', padding: '4px 0' }}>{children}</div>;
+  return <div style={{ fontSize:16, color: 'var(--t3)', padding: '4px 0' }}>{children}</div>;
 }
 function Row({ children }) {
-  return <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: '1px solid var(--bdr)', fontSize: 13 }}>{children}</div>;
+  return <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: '1px solid var(--bdr)', fontSize:16 }}>{children}</div>;
 }

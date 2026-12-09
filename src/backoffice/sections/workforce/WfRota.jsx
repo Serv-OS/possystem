@@ -48,7 +48,7 @@ const TPL_COLOURS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec
 function WarnBox({ warnings }) {
   if (!warnings?.length) return null;
   return (
-    <div style={{ marginTop: 12, padding: '10px 12px', background: 'rgba(245,166,35,.10)', border: '1px solid rgba(245,166,35,.30)', borderRadius: 10, fontSize: 12.5, color: 'var(--amber)', lineHeight: 1.6 }}>
+    <div style={{ marginTop: 12, padding: '10px 12px', background: 'rgba(245,166,35,.10)', border: '1px solid rgba(245,166,35,.30)', borderRadius: 10, fontSize:16, color: 'var(--amber)', lineHeight: 1.6 }}>
       {warnings.map((w, i) => <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}><Icon name="warn" size={14} style={{ marginTop: 3 }}/><span>{w}</span></div>)}
     </div>
   );
@@ -84,7 +84,7 @@ function ShiftModal({ staff, staffOptions, presetSectionId, day, shift, sections
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
           <div>
             <div style={{ fontSize: 16, fontWeight: 700 }}>{shift ? 'Edit shift' : 'Add shift'}</div>
-            <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 2 }}>
+            <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>
               {picking
                 ? <>{sections.find(s => s.id === presetSectionId)?.name || 'Rota'} · {day.label} {day.dom}</>
                 : <>{staff.name} · {day.label} {day.dom}</>}
@@ -108,7 +108,7 @@ function ShiftModal({ staff, staffOptions, presetSectionId, day, shift, sections
                 title={span(t.start, t.finish)}
                 style={{ borderRadius: 999, border: '1px solid var(--inset-border)', background: 'var(--inset)' }}>
                 <span style={{ width: 7, height: 7, borderRadius: '50%', background: t.color || 'var(--t3)', flexShrink: 0 }} />
-                {t.name} <span className="mono" style={{ color: 'var(--t4)', fontSize: 10 }}>{span(t.start, t.finish)}</span>
+                {t.name} <span className="mono" style={{ color: 'var(--t4)', fontSize:15 }}>{span(t.start, t.finish)}</span>
               </button>
             ))}
           </div>
@@ -124,7 +124,7 @@ function ShiftModal({ staff, staffOptions, presetSectionId, day, shift, sections
             </select>
           </div>
         </div>
-        <div style={{ marginTop: 14, padding: '10px 12px', background: 'var(--inset)', border: '1px solid var(--inset-border)', borderRadius: 10, fontSize: 12, color: 'var(--t2)' }}>
+        <div style={{ marginTop: 14, padding: '10px 12px', background: 'var(--inset)', border: '1px solid var(--inset-border)', borderRadius: 10, fontSize:15, color: 'var(--t2)' }}>
           <Icon name="clock" size={13} /> &nbsp;Paid hours: <b className="mono" style={{ color: 'var(--t1)' }}>{hrs.toFixed(2)}h</b>
         </div>
         <WarnBox warnings={warnings} />
@@ -176,13 +176,13 @@ function TemplatesModal({ templates, sections, onSave, onClose, saving, defaultB
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
           <div>
             <div style={{ fontSize: 16, fontWeight: 700 }}>Standard shifts</div>
-            <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 2 }}>Presets you can drop onto the rota in one tap.</div>
+            <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>Presets you can drop onto the rota in one tap.</div>
           </div>
           <button className="btn btn-ghost btn-sm" onClick={onClose}><Icon name="close" size={14} /></button>
         </div>
 
         {list.length === 0 && !form && (
-          <div style={{ margin: '14px 0', padding: '14px 16px', background: 'var(--inset)', border: '1px solid var(--inset-border)', borderRadius: 12, fontSize: 12.5, color: 'var(--t3)', lineHeight: 1.6 }}>
+          <div style={{ margin: '14px 0', padding: '14px 16px', background: 'var(--inset)', border: '1px solid var(--inset-border)', borderRadius: 12, fontSize:16, color: 'var(--t3)', lineHeight: 1.6 }}>
             No standard shifts yet. Create presets like <b>Morning {span('09:00', '17:00')}</b> or <b>Evening {span('17:00', '23:00')}</b> {'\u2014'} they appear as one-tap chips when you add a shift.
           </div>
         )}
@@ -192,9 +192,9 @@ function TemplatesModal({ templates, sections, onSave, onClose, saving, defaultB
             {list.map(t => (
               <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px', background: 'var(--inset)', border: '1px solid var(--inset-border)', borderRadius: 10 }}>
                 <span style={{ width: 9, height: 9, borderRadius: '50%', background: t.color || 'var(--t3)', flexShrink: 0 }} />
-                <span style={{ fontWeight: 600, fontSize: 13, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.name}</span>
-                <span className="mono" style={{ fontSize: 11.5, color: 'var(--t3)' }}>{span(t.start, t.finish)}</span>
-                {t.sectionId && <span style={{ fontSize: 11, color: 'var(--t4)' }}>{sections.find(s => s.id === t.sectionId)?.name || ''}</span>}
+                <span style={{ fontWeight: 600, fontSize:17, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.name}</span>
+                <span className="mono" style={{ fontSize:15, color: 'var(--t3)' }}>{span(t.start, t.finish)}</span>
+                {t.sectionId && <span style={{ fontSize:15, color: 'var(--t4)' }}>{sections.find(s => s.id === t.sectionId)?.name || ''}</span>}
                 <button className="btn btn-ghost btn-xs" onClick={() => setForm({ ...blank, ...t })}><Icon name="edit" size={12} /></button>
                 <button className="btn btn-ghost btn-xs" style={{ color: 'var(--red)' }} onClick={() => setList(prev => prev.filter(x => x.id !== t.id))}><Icon name="close" size={12} /></button>
               </div>
@@ -261,7 +261,7 @@ function CopyShiftModal({ source, staff, wk, shifts, otherShifts = [], timeOff, 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
           <div>
             <div style={{ fontSize: 16, fontWeight: 700 }}>Copy shift</div>
-            <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 2 }} className="mono">{span(source.start, source.finish)}{source.section ? ` · ${source.section}` : ''}</div>
+            <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }} className="mono">{span(source.start, source.finish)}{source.section ? ` · ${source.section}` : ''}</div>
           </div>
           <button className="btn btn-ghost btn-sm" onClick={onClose}><Icon name="close" size={14} /></button>
         </div>
@@ -278,7 +278,7 @@ function CopyShiftModal({ source, staff, wk, shifts, otherShifts = [], timeOff, 
           </div>
         </div>
         {clash && (
-          <div style={{ marginTop: 12, padding: '10px 12px', background: 'var(--red-d)', border: '1px solid var(--red-b)', borderRadius: 10, fontSize: 12.5, color: 'var(--red)' }}>
+          <div style={{ marginTop: 12, padding: '10px 12px', background: 'var(--red-d)', border: '1px solid var(--red-b)', borderRadius: 10, fontSize:16, color: 'var(--red)' }}>
             Clashes with their {span(clash.start, clash.finish)} shift that day {'\u2014'} pick another day or person.
           </div>
         )}
@@ -304,7 +304,7 @@ function CopyWeekModal({ wk, shiftCount, onCopy, onClose, saving }) {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
           <div>
             <div style={{ fontSize: 16, fontWeight: 700 }}>Copy week</div>
-            <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 2 }}>Copy all of <b>{weekRangeLabel(wk, activeCountry())}</b> to another week.</div>
+            <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>Copy all of <b>{weekRangeLabel(wk, activeCountry())}</b> to another week.</div>
           </div>
           <button className="btn btn-ghost btn-sm" onClick={onClose}><Icon name="close" size={14} /></button>
         </div>
@@ -313,10 +313,10 @@ function CopyWeekModal({ wk, shiftCount, onCopy, onClose, saving }) {
           <div style={{ minWidth: 150, textAlign: 'center', fontSize: 15, fontWeight: 700 }}>{weekRangeLabel(target, activeCountry())}</div>
           <button className="btn btn-ghost btn-sm" onClick={() => setTarget(addWeeks(target.startIso, 1))}><Icon name="chevron" size={14} /></button>
         </div>
-        <div style={{ marginTop: 14, padding: '10px 12px', background: 'var(--inset)', border: '1px solid var(--inset-border)', borderRadius: 10, fontSize: 12, color: 'var(--t2)', lineHeight: 1.6 }}>
+        <div style={{ marginTop: 14, padding: '10px 12px', background: 'var(--inset)', border: '1px solid var(--inset-border)', borderRadius: 10, fontSize:15, color: 'var(--t2)', lineHeight: 1.6 }}>
           Copies <b>{shiftCount}</b> shift{shiftCount === 1 ? '' : 's'} as <b>drafts</b> — publish when ready. Shifts that would overlap an existing shift, or belong to someone who has left, are skipped. Holiday or availability clashes are flagged, not blocked.
         </div>
-        {same && <div style={{ marginTop: 10, fontSize: 12, color: 'var(--amber)' }}>Pick a different week.</div>}
+        {same && <div style={{ marginTop: 10, fontSize:15, color: 'var(--amber)' }}>Pick a different week.</div>}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 18 }}>
           <button className="btn btn-ghost btn-sm" onClick={onClose} disabled={saving}>Cancel</button>
           <button className="btn btn-acc btn-sm" disabled={saving || same || !shiftCount} onClick={() => onCopy(target)}>
@@ -1096,11 +1096,11 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
   const weekPlanPct = labourPct(weekPlanWage, weekForecast || weekActualSales);
   const weekActualPct = labourPct(weekActualWage, weekActualSales);
   const tile = { flex: '1 1 170px', border: '1px solid var(--bdr)', borderRadius: 12, background: 'var(--bg1)', padding: '10px 14px' };
-  const tLab = { fontSize: 11, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.04em' };
+  const tLab = { fontSize:15, fontWeight: 700, color: 'var(--t3)' };
   const tVal = { fontSize: 20, fontWeight: 800, color: 'var(--t1)', marginTop: 2 };
-  const tSub = { fontSize: 12, fontWeight: 700, marginTop: 2 };
+  const tSub = { fontSize:15, fontWeight: 700, marginTop: 2 };
   const AiReport = aiReport ? (
-    <div style={{ border: '1px solid var(--bdr)', borderRadius: 12, background: 'var(--bg1)', padding: '10px 14px', margin: '0 0 14px', fontSize: 12.5, color: 'var(--t2)', lineHeight: 1.55 }}>
+    <div style={{ border: '1px solid var(--bdr)', borderRadius: 12, background: 'var(--bg1)', padding: '10px 14px', margin: '0 0 14px', fontSize:16, color: 'var(--t2)', lineHeight: 1.55 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
         <b style={{ color: 'var(--t1)' }}>Last AI build: {aiReport.added} draft shift{aiReport.added === 1 ? '' : 's'} ({aiReport.fromAi} from the AI, {aiReport.filled} added to reach minimum cover)</b>
         <button className="btn btn-ghost btn-xs" onClick={() => setAiReport(null)}>Dismiss</button>
@@ -1181,7 +1181,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
 
   const dayCols = wk.days.map(d => (
     <th key={d.iso} style={{ ...th, textAlign: 'center', color: d.isToday ? 'var(--acc)' : 'var(--t3)', ...(active12h() ? { minWidth: 96 } : {}) }}>
-      {d.label}<br /><span className="mono" style={{ fontSize: 11 }}>{d.dom}</span>
+      {d.label}<br /><span className="mono" style={{ fontSize:15 }}>{d.dom}</span>
     </th>
   ));
 
@@ -1244,7 +1244,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
                           <span style={{ width: 8, height: 8, borderRadius: '50%', background: sec.color || 'var(--t3)', opacity: sec.ghost ? 0.6 : 1 }} />{sec.name}
                         </span>
                         {sec.ghost && (
-                          <div style={{ fontSize: 10, color: 'var(--t4)', marginTop: 3, lineHeight: 1.4, maxWidth: 190 }}>
+                          <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 3, lineHeight: 1.4, maxWidth: 190 }}>
                             These shifts exist on the rota but aren’t in any section. Open one to assign it.
                           </div>
                         )}
@@ -1255,15 +1255,15 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
                         return (
                           <td key={d.iso} style={{ ...td, verticalAlign: 'top', padding: '7px 8px', background: under ? cellTint('var(--red)', 9) : 'transparent' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                              <span className="mono" style={{ fontWeight: 700, fontSize: 12, color: under ? 'var(--red)' : 'var(--t2)' }}>
-                                {on.length}{sec.minCoverage > 0 && <span style={{ fontSize: 10, color: 'var(--t4)' }}>/{sec.minCoverage}</span>}
+                              <span className="mono" style={{ fontWeight: 700, fontSize:15, color: under ? 'var(--red)' : 'var(--t2)' }}>
+                                {on.length}{sec.minCoverage > 0 && <span style={{ fontSize:15, color: 'var(--t4)' }}>/{sec.minCoverage}</span>}
                               </span>
                               {!sec.ghost && (
                                 <button
                                   className="btn btn-ghost btn-xs"
                                   title={`Add someone to ${sec.name} on ${d.label} ${d.dom}`}
                                   onClick={() => setEditing({ staff: null, day: d, shift: null, sectionId: sec.id, staffOptions: staffOptionsFor(d.iso) })}
-                                  style={{ padding: '0 5px', minWidth: 0, lineHeight: 1.5, fontSize: 13, opacity: 0.6 }}
+                                  style={{ padding: '0 5px', minWidth: 0, lineHeight: 1.5, fontSize:16, opacity: 0.6 }}
                                 >+</button>
                               )}
                             </div>
@@ -1280,18 +1280,18 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
                                       display: 'flex', alignItems: 'center', gap: 5, width: '100%', textAlign: 'left',
                                       padding: '3px 5px', borderRadius: 7, cursor: p || !s.staffId ? 'pointer' : 'default',
                                       border: `1px ${draft ? 'dashed' : 'solid'} var(--inset-border)`,
-                                      background: 'var(--inset)', color: 'var(--t1)', font: 'inherit', fontSize: 11,
+                                      background: 'var(--inset)', color: 'var(--t1)', font: 'inherit', fontSize:15,
                                     }}
                                   >
                                     <span style={{
                                       width: 16, height: 16, borderRadius: '50%', flexShrink: 0,
                                       background: sec.color || 'var(--t3)', color: '#fff',
-                                      fontSize: 8, fontWeight: 700, display: 'grid', placeItems: 'center',
+                                      fontSize:15, fontWeight: 700, display: 'grid', placeItems: 'center',
                                     }}>{initials(p?.name)}</span>
                                     <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 600 }}>
                                       {(p?.name || (s.staffId ? 'Unknown' : 'Open')).split(' ')[0]}
                                     </span>
-                                    <span className="mono" style={{ fontSize: 9.5, color: 'var(--t3)', flexShrink: 0 }}>{venueHhmm(s.start)}</span>
+                                    <span className="mono" style={{ fontSize:15, color: 'var(--t3)', flexShrink: 0 }}>{venueHhmm(s.start)}</span>
                                   </button>
                                 );
                               })}
@@ -1307,11 +1307,11 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
                     shifts rendered 3 here and nothing said so. */}
                 <tfoot>
                   <tr>
-                    <td style={{ ...td, fontSize: 11, color: 'var(--t3)' }}>
+                    <td style={{ ...td, fontSize:15, color: 'var(--t3)' }}>
                       {shifts.length} shift{shifts.length === 1 ? '' : 's'} this week
                       {unassignedCount > 0 && <>, <b style={{ color: 'var(--amber)' }}>{unassignedCount} unassigned</b></>}
                     </td>
-                    <td colSpan={wk.days.length} style={{ ...td, fontSize: 11, color: 'var(--t4)' }}>
+                    <td colSpan={wk.days.length} style={{ ...td, fontSize:15, color: 'var(--t4)' }}>
                       Same shifts as “By staff”, arranged by section.
                     </td>
                   </tr>
@@ -1352,7 +1352,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
               <FooterRow label="Headcount" tint="grey" week={weekTot.headcount ? `${weekTot.headcount} ${weekTot.headcount === 1 ? 'person' : 'people'}` : ''}>
                 {wk.days.map(d => (
                   <td key={d.iso} style={{ ...td, textAlign: 'center', borderTop: '1px solid var(--glass-border)' }}>
-                    <span className="mono" style={{ fontSize: 12, color: totalsByIso[d.iso]?.headcount ? 'var(--t1)' : 'var(--t4)' }}>{totalsByIso[d.iso]?.headcount || '–'}</span>
+                    <span className="mono" style={{ fontSize:15, color: totalsByIso[d.iso]?.headcount ? 'var(--t1)' : 'var(--t4)' }}>{totalsByIso[d.iso]?.headcount || '–'}</span>
                   </td>
                 ))}
               </FooterRow>
@@ -1360,7 +1360,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
               <FooterRow label="Scheduled hours" tint="grey" week={weekTot.hours ? hoursWords(weekTot.hours) : ''}>
                 {wk.days.map(d => (
                   <td key={d.iso} style={{ ...td, textAlign: 'center' }}>
-                    <span className="mono" style={{ fontSize: 12, color: totalsByIso[d.iso]?.hours ? 'var(--t1)' : 'var(--t4)' }}>{totalsByIso[d.iso]?.hours ? hoursWords(totalsByIso[d.iso].hours) : '–'}</span>
+                    <span className="mono" style={{ fontSize:15, color: totalsByIso[d.iso]?.hours ? 'var(--t1)' : 'var(--t4)' }}>{totalsByIso[d.iso]?.hours ? hoursWords(totalsByIso[d.iso].hours) : '–'}</span>
                   </td>
                 ))}
               </FooterRow>
@@ -1374,13 +1374,13 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
                       placeholder="–" inputMode="numeric"
                       onBlur={e => { const v = e.target.value.trim(); if (v !== '' && Number(v) !== forecast[d.iso]) saveForecastCell(d.iso, v); }}
                       className="mono"
-                      style={{ width: 64, textAlign: 'center', background: 'transparent', border: '1px solid var(--bdr)', borderRadius: 8, padding: '4px 6px', fontSize: 12, color: 'var(--t1)', outline: 'none' }}
+                      style={{ width: 64, textAlign: 'center', background: 'transparent', border: '1px solid var(--bdr)', borderRadius: 8, padding: '4px 6px', fontSize:15, color: 'var(--t1)', outline: 'none' }}
                     />
-                    {forecastReasons[d.iso]?.reason && <div title={forecastReasons[d.iso].editedByName ? `Edited by ${forecastReasons[d.iso].editedByName}` : undefined} style={{ marginTop: 3, fontSize: 10, color: 'var(--t4)' }}>{forecastReasonWords(forecastReasons[d.iso].reason)}</div>}
+                    {forecastReasons[d.iso]?.reason && <div title={forecastReasons[d.iso].editedByName ? `Edited by ${forecastReasons[d.iso].editedByName}` : undefined} style={{ marginTop: 3, fontSize:15, color: 'var(--t4)' }}>{forecastReasonWords(forecastReasons[d.iso].reason)}</div>}
                     {suggested[d.iso] && Number(forecast[d.iso] || 0) !== suggested[d.iso].amount && (
                       <div title={`Learned from the last ${suggested[d.iso].samples} ${d.label}s. Click to use it; type over it any time.`}
                         onClick={() => saveForecastCell(d.iso, String(suggested[d.iso].amount))}
-                        style={{ marginTop: 3, fontSize: 10, fontWeight: 700, color: 'var(--acc)', cursor: 'pointer' }}>
+                        style={{ marginTop: 3, fontSize:15, fontWeight: 700, color: 'var(--acc)', cursor: 'pointer' }}>
                         AI {money(suggested[d.iso].amount)}
                       </div>
                     )}
@@ -1391,7 +1391,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
               <FooterRow label="Actual sales" tint="grey">
                 {wk.days.map(d => (
                   <td key={d.iso} style={{ ...td, textAlign: 'center' }}>
-                    <span className="mono" style={{ fontSize: 12, color: actual[d.iso] != null ? 'var(--t2)' : 'var(--t4)' }}>{actual[d.iso] != null ? money(actual[d.iso]) : '–'}</span>
+                    <span className="mono" style={{ fontSize:15, color: actual[d.iso] != null ? 'var(--t2)' : 'var(--t4)' }}>{actual[d.iso] != null ? money(actual[d.iso]) : '–'}</span>
                   </td>
                 ))}
               </FooterRow>
@@ -1399,7 +1399,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
               <FooterRow label="Scheduled wage" tint="amber" week={weekTot.wage > 0 ? money(weekTot.wage) : ''}>
                 {wk.days.map(d => (
                   <td key={d.iso} style={{ ...td, textAlign: 'center' }}>
-                    <span className="mono" style={{ fontSize: 12, color: wageByIso[d.iso] > 0 ? 'var(--t1)' : 'var(--t4)' }}>{wageByIso[d.iso] > 0 ? money(wageByIso[d.iso]) : '–'}</span>
+                    <span className="mono" style={{ fontSize:15, color: wageByIso[d.iso] > 0 ? 'var(--t1)' : 'var(--t4)' }}>{wageByIso[d.iso] > 0 ? money(wageByIso[d.iso]) : '–'}</span>
                   </td>
                 ))}
               </FooterRow>
@@ -1407,7 +1407,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
               <FooterRow label="Actual wage" tint="amber" week={Object.values(actualWageByIso).reduce((t, v) => t + (Number(v) || 0), 0) > 0 ? money(Object.values(actualWageByIso).reduce((t, v) => t + (Number(v) || 0), 0)) : ''}>
                 {wk.days.map(d => (
                   <td key={d.iso} style={{ ...td, textAlign: 'center' }}>
-                    <span className="mono" style={{ fontSize: 12, color: actualWageByIso[d.iso] > 0 ? 'var(--t1)' : 'var(--t4)' }}>{actualWageByIso[d.iso] > 0 ? money(actualWageByIso[d.iso]) : '–'}</span>
+                    <span className="mono" style={{ fontSize:15, color: actualWageByIso[d.iso] > 0 ? 'var(--t1)' : 'var(--t4)' }}>{actualWageByIso[d.iso] > 0 ? money(actualWageByIso[d.iso]) : '–'}</span>
                   </td>
                 ))}
               </FooterRow>
@@ -1418,7 +1418,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
                   const wage = wageByIso[d.iso] || 0;
                   return (
                     <td key={d.iso} style={{ ...td, textAlign: 'center' }}>
-                      {budget > 0 ? <span className="mono" style={{ fontSize: 12, color: wage > budget ? 'var(--red)' : 'var(--t1)' }}>{money(budget)}</span> : <span style={{ fontSize: 12, color: 'var(--t4)' }}>–</span>}
+                      {budget > 0 ? <span className="mono" style={{ fontSize:15, color: wage > budget ? 'var(--red)' : 'var(--t1)' }}>{money(budget)}</span> : <span style={{ fontSize:15, color: 'var(--t4)' }}>–</span>}
                     </td>
                   );
                 })}
@@ -1431,7 +1431,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
                   const pct = labourPct(wage, sales); const over = pct > targetPct;
                   return (
                     <td key={d.iso} style={{ ...td, textAlign: 'center' }}>
-                      {sales > 0 && wage > 0 ? <Badge tone={over ? 'red' : 'green'}>{(pct * 100).toFixed(0)}%</Badge> : <span style={{ fontSize: 12, color: 'var(--t4)' }}>–</span>}
+                      {sales > 0 && wage > 0 ? <Badge tone={over ? 'red' : 'green'}>{(pct * 100).toFixed(0)}%</Badge> : <span style={{ fontSize:15, color: 'var(--t4)' }}>–</span>}
                     </td>
                   );
                 })}
@@ -1445,8 +1445,8 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
                   return (
                     <td key={d.iso} style={{ ...td, textAlign: 'center' }}>
                       {sales > 0 && wage > 0 ? <Badge tone={over ? 'red' : 'green'}>{(pct * 100).toFixed(0)}%</Badge>
-                        : wage > 0 ? <span title="There is a wage cost for this day but no sales yet, so there is nothing to work a % from." style={{ fontSize: 11, fontWeight: 700, color: 'var(--red)' }}>no sales</span>
-                        : <span style={{ fontSize: 12, color: 'var(--t4)' }}>–</span>}
+                        : wage > 0 ? <span title="There is a wage cost for this day but no sales yet, so there is nothing to work a % from." style={{ fontSize:15, fontWeight: 700, color: 'var(--red)' }}>no sales</span>
+                        : <span style={{ fontSize:15, color: 'var(--t4)' }}>–</span>}
                     </td>
                   );
                 })}
@@ -1454,7 +1454,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
             </tbody>
           </table>
         </div>
-        <div style={{ marginTop: 10, fontSize: 11, color: 'var(--t4)' }}>
+        <div style={{ marginTop: 10, fontSize:15, color: 'var(--t4)' }}>
           Labour target {(targetPct * 100).toFixed(0)}% · <b>Plan</b> = scheduled wage ÷ forecast (or actual) sales · <b>Actual</b> = timesheet wage ÷ actual POS sales.
         </div>
       </Card>
@@ -1471,7 +1471,7 @@ function RotaGroup({ g, wk, roles, shiftsFor, otherFor, weekLineFor, personWeekF
     <>
       <tr>
         <td colSpan={9} style={{ padding: '10px 10px 4px', borderBottom: '1px solid var(--bdr)' }}>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontFamily: 'var(--font-mono)', fontSize: 10, fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase', color: col }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontFamily: 'var(--font-mono)', fontSize:15, fontWeight: 700, color: col }}>
             <span style={{ width: 8, height: 8, borderRadius: '50%', background: col }} />{g.label}
           </span>
         </td>
@@ -1480,11 +1480,11 @@ function RotaGroup({ g, wk, roles, shiftsFor, otherFor, weekLineFor, personWeekF
         <tr key={s.id}>
           <td style={{ ...td, background: cellTint(col, 4) }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-              <span style={{ width: 28, height: 28, borderRadius: '50%', flexShrink: 0, background: cellTint(col, 18), color: col, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700 }}>{initials(s.name)}</span>
+              <span style={{ minWidth:36, minHeight:36, borderRadius: '50%', flexShrink: 0, background: cellTint(col, 18), color: col, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize:15, fontWeight: 700 }}>{initials(s.name)}</span>
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 600, fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.name}</div>
+                <div style={{ fontWeight: 600, fontSize:17, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.name}</div>
                 <RoleChip role={s.role} roles={roles.map} />
-                {(() => { const line = weekLineFor?.(s); return line ? <div style={{ fontSize: 10, color: /overtime/.test(line) ? 'var(--amber)' : 'var(--t3)', marginTop: 3, whiteSpace: 'normal', lineHeight: 1.3 }}>{line}</div> : null; })()}
+                {(() => { const line = weekLineFor?.(s); return line ? <div style={{ fontSize:15, color: /overtime/.test(line) ? 'var(--amber)' : 'var(--t3)', marginTop: 3, whiteSpace: 'normal', lineHeight: 1.3 }}>{line}</div> : null; })()}
               </div>
             </div>
           </td>
@@ -1497,7 +1497,7 @@ function RotaGroup({ g, wk, roles, shiftsFor, otherFor, weekLineFor, personWeekF
                   {/* 5.12.38: their shift at another of their sites that day, read only. */}
                   {(otherFor?.(s.id, d.iso) || []).map(o => (
                     <div key={o.id} title={`At ${o.site}. Change it on that site's rota.`}
-                      style={{ borderRadius: 9, padding: '4px 4px', border: '1px dashed var(--bdr2)', color: 'var(--t3)', fontSize: 10, lineHeight: 1.25 }}>
+                      style={{ borderRadius: 9, padding: '4px 4px', border: '1px dashed var(--bdr2)', color: 'var(--t3)', fontSize:15, lineHeight: 1.25 }}>
                       <div className="mono" style={{ fontWeight: 700 }}>{cellSpan(o.start, o.finish, '-')}</div>
                       <div>at {o.site}</div>
                     </div>
@@ -1509,15 +1509,15 @@ function RotaGroup({ g, wk, roles, shiftsFor, otherFor, weekLineFor, personWeekF
                       title={`${span(sh.start, sh.finish)} · ${money(sh.computedCost)}${warns.length ? `\n• ${warns.join('\n• ')}` : ''}`}
                       style={{ width: '100%', cursor: 'pointer', textAlign: 'center', borderRadius: 9, padding: '6px 4px', fontFamily: 'inherit', opacity: sh.status === 'no_show' ? 0.75 : 1, background: sh.status === 'published' ? cellTint(col, 16) : sh.status === 'no_show' ? 'rgba(255,90,74,.10)' : 'var(--inset)', border: `1px solid ${sh.status === 'no_show' ? 'rgba(255,90,74,.45)' : warns.length ? 'rgba(245,166,35,.45)' : sh.status === 'published' ? cellTint(col, 32) : 'var(--inset-border)'}` }}
                     >
-                      <div className="mono" style={cellWrap({ fontSize: 11.5, fontWeight: 700, color: 'var(--t1)', textDecoration: sh.status === 'no_show' ? 'line-through' : 'none' })}>{warns.length ? <Icon name="warn" size={11} style={{ display: 'inline-block', verticalAlign: '-1px', marginRight: 3, color: 'var(--amber)' }}/> : ''}{cellSpan(sh.start, sh.finish)}</div>
-                      <div style={{ fontSize: 10, color: sh.status === 'no_show' ? 'var(--red)' : 'var(--t3)', marginTop: 1, fontWeight: sh.status === 'no_show' ? 700 : 400 }}>{sh.status === 'no_show' ? 'NO SHOW' : `${Number(sh.computedHours || 0).toFixed(1)}h${sh.status !== 'published' ? ' · draft' : ''}`}</div>
+                      <div className="mono" style={cellWrap({ fontSize:15, fontWeight: 700, color: 'var(--t1)', textDecoration: sh.status === 'no_show' ? 'line-through' : 'none' })}>{warns.length ? <Icon name="warn" size={11} style={{ display: 'inline-block', verticalAlign: '-1px', marginRight: 3, color: 'var(--amber)' }}/> : ''}{cellSpan(sh.start, sh.finish)}</div>
+                      <div style={{ fontSize:15, color: sh.status === 'no_show' ? 'var(--red)' : 'var(--t3)', marginTop: 1, fontWeight: sh.status === 'no_show' ? 700 : 400 }}>{sh.status === 'no_show' ? 'NO SHOW' : `${Number(sh.computedHours || 0).toFixed(1)}h${sh.status !== 'published' ? ' · draft' : ''}`}</div>
                     </button>
                   ))}
                   {/* add (another) shift — multiple per day = split shifts */}
                   <button onClick={() => onCell(s, d, null)} className="btn btn-ghost btn-xs"
                     title={list.length ? 'Add another shift (split shift)' : 'Add shift'}
                     style={list.length
-                      ? { width: '100%', height: 18, padding: 0, borderRadius: 6, color: 'var(--t4)', fontSize: 10, lineHeight: 1 }
+                      ? { width: '100%', minHeight:26, padding: 0, borderRadius: 6, color: 'var(--t4)', fontSize:15, lineHeight: 1 }
                       : { width: 30, height: 30, padding: 0, borderRadius: 8, color: 'var(--t4)', margin: '0 auto' }}>
                     <Icon name="plus" size={list.length ? 10 : 14} />
                   </button>
@@ -1532,11 +1532,11 @@ function RotaGroup({ g, wk, roles, shiftsFor, otherFor, weekLineFor, personWeekF
               <td style={{ ...td, textAlign: 'center', verticalAlign: 'middle', borderLeft: '1px solid var(--glass-border)', whiteSpace: 'nowrap' }} data-testid="rota-person-week">
                 {w && w.shifts > 0 ? (
                   <>
-                    <div className="mono" style={{ fontSize: 12, fontWeight: 700, color: 'var(--t1)' }}>{hoursWords(w.hours)}</div>
-                    <div style={{ fontSize: 10.5, color: 'var(--t3)', marginTop: 1 }}>{w.shifts} shift{w.shifts === 1 ? '' : 's'}</div>
-                    <div className="mono" style={{ fontSize: 11, color: 'var(--t2)', marginTop: 1 }} title="Projected gross wages: hours times their rate, plus any pay premiums">{money(w.wage)}</div>
+                    <div className="mono" style={{ fontSize:15, fontWeight: 700, color: 'var(--t1)' }}>{hoursWords(w.hours)}</div>
+                    <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 1 }}>{w.shifts} shift{w.shifts === 1 ? '' : 's'}</div>
+                    <div className="mono" style={{ fontSize:15, color: 'var(--t2)', marginTop: 1 }} title="Projected gross wages: hours times their rate, plus any pay premiums">{money(w.wage)}</div>
                   </>
-                ) : <span style={{ fontSize: 12, color: 'var(--t4)' }}>–</span>}
+                ) : <span style={{ fontSize:15, color: 'var(--t4)' }}>–</span>}
               </td>
             );
           })()}
@@ -1551,10 +1551,10 @@ function RotaGroup({ g, wk, roles, shiftsFor, otherFor, weekLineFor, personWeekF
 function FooterRow({ label, tint, week = '', children }) {
   return (
     <tr>
-      <td style={{ ...td, fontFamily: 'var(--font-mono)', fontSize: 10, fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--t3)' }}>{label}</td>
+      <td style={{ ...td, fontFamily: 'var(--font-mono)', fontSize:15, fontWeight: 700, color: 'var(--t3)' }}>{label}</td>
       {children}
       <td style={{ ...td, textAlign: 'center', borderLeft: '1px solid var(--glass-border)' }}>
-        {week ? <span className="mono" style={{ fontSize: 12, fontWeight: 700, color: 'var(--t1)' }}>{week}</span> : null}
+        {week ? <span className="mono" style={{ fontSize:15, fontWeight: 700, color: 'var(--t1)' }}>{week}</span> : null}
       </td>
     </tr>
   );

@@ -36,7 +36,7 @@ const ANCHORED = ['weekly', 'fortnightly', 'fourweekly'];
 // "Run payroll" uses, so what you see here is exactly what payroll runs on.
 function PayPeriodPreview({ payType, payStartDay, payAnchor, payDayDom, payDayOffset, payDayMonthOffset, payDayShift, country }) {
   const fixed = payType !== 'monthly';
-  if (ANCHORED.includes(payType) && !payAnchor) return <div style={{ fontSize: 11.5, color: 'var(--t4)', marginTop: 10 }}>Set the first period start date to see the schedule.</div>;
+  if (ANCHORED.includes(payType) && !payAnchor) return <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 10 }}>Set the first period start date to see the schedule.</div>;
   const cfg = {
     payPeriodType: payType,
     payPeriodStartDay: parseInt(payStartDay, 10) || 1,
@@ -51,7 +51,7 @@ function PayPeriodPreview({ payType, payStartDay, payAnchor, payDayDom, payDayOf
   try { cur = payPeriod(cfg); next = shiftPayPeriod(cfg, cur.startIso, 1); } catch { return null; }
   const fmt = iso => localeDateString(new Date(iso + 'T00:00:00'), { weekday: 'short', day: 'numeric', month: 'short' }, country);   // 5.12.57: the venue's way
   return (
-    <div style={{ fontSize: 11.5, color: 'var(--t3)', marginTop: 10, lineHeight: 1.7 }}>
+    <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 10, lineHeight: 1.7 }}>
       <span style={{ fontWeight: 700, color: 'var(--t2)' }}>Current period:</span> {cur.label} · paid <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700 }}>{fmt(cur.payDateIso)}</span>
       <br /><span style={{ fontWeight: 700, color: 'var(--t2)' }}>Next:</span> {next.label} · paid <span style={{ fontFamily: 'var(--font-mono)' }}>{fmt(next.payDateIso)}</span>
     </div>
@@ -336,7 +336,7 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 15, fontWeight: 700, marginBottom: 4 }}>
           <Icon name="status" size={15} /> Venue
         </div>
-        <div style={{ fontSize: 12.5, color: 'var(--t3)', lineHeight: 1.6, maxWidth: 520, marginBottom: 16 }}>
+        <div style={{ fontSize:16, color: 'var(--t3)', lineHeight: 1.6, maxWidth: 520, marginBottom: 16 }}>
           {pack.country === 'US'
             ? 'The labour target drives the rota’s cost against sales gauge. Paid time off (PTO) is off until you switch it on below: no US law requires it. Currency and sales source affect how takings appear across Workforce.'
             : 'The labour target drives the rota’s cost-vs-sales gauge. Holiday accrues at the statutory UK rate of 12.07% by default. Currency and sales source affect how takings appear across Workforce.'}
@@ -360,7 +360,7 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
             <input style={{ ...inputStyle, fontFamily: 'var(--font-mono)' }} type="number" min="0" max="24" step="0.5" inputMode="decimal"
               value={minRestHours} onChange={e => setMinRestHours(e.target.value)} disabled={savingVenue} />
             {/* 5.12.57: 11 hours is the UK Working Time Regulations daily rest; US law has no federal rule. */}
-            <div style={{ fontSize: 10.5, color: 'var(--t4)', marginTop: 5 }}>{pack.country === 'US' ? 'No federal rule. Some states and cities set a rest between a closing and an opening shift: check yours. 11 hours is the default.' : 'The UK Working Time Regulations give 11 hours of rest a day: 11 is the default.'}</div>
+            <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 5 }}>{pack.country === 'US' ? 'No federal rule. Some states and cities set a rest between a closing and an opening shift: check yours. 11 hours is the default.' : 'The UK Working Time Regulations give 11 hours of rest a day: 11 is the default.'}</div>
           </div>
           {pack.holidayRules === 'uk' ? <div>
             <label style={labelStyle}>Holiday accrual rate %</label>
@@ -372,11 +372,11 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
           </div> : null}
           {pack.country === 'US' ? (
             <div style={{ gridColumn: '1 / -1', display: 'grid', gap: 8 }}>
-              <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer', fontSize: 13, color: 'var(--t1)' }}>
+              <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer', fontSize:16, color: 'var(--t1)' }}>
                 <input type="checkbox" checked={ptoEnabled} onChange={e => setPtoEnabled(e.target.checked)} disabled={savingVenue} style={{ marginTop: 3 }} />
                 <span>
                   <b>Paid time off (PTO)</b>
-                  <span style={{ display: 'block', fontSize: 11.5, color: 'var(--t3)', marginTop: 2 }}>
+                  <span style={{ display: 'block', fontSize:15, color: 'var(--t3)', marginTop: 2 }}>
                     Hourly staff earn PTO from approved timesheets when you run accrual (Time off and availability). Balances, requests and payroll's paid time work as holiday does. Off until you switch it on: no US law requires it.
                   </span>
                 </span>
@@ -387,7 +387,7 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
                     <label style={labelStyle}>1 hour of PTO for every</label>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                       <input style={{ ...inputStyle, width: 90, fontFamily: 'var(--font-mono)' }} inputMode="decimal" value={ptoEvery} onChange={e => setPtoEvery(e.target.value.replace(/[^\d.]/g, ''))} disabled={savingVenue} />
-                      <span style={{ fontSize: 12.5, color: 'var(--t3)' }}>hours worked</span>
+                      <span style={{ fontSize:16, color: 'var(--t3)' }}>hours worked</span>
                     </div>
                   </div>
                   <div>
@@ -404,7 +404,7 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
               <option value="ask">Allow: ask which site</option>
               <option value="refuse">Refuse: a shift is needed</option>
             </select>
-            <div style={{ fontSize: 10.5, color: 'var(--t4)', marginTop: 5 }}>Staff app. Clock in lands at the site of the shift someone is on (from 60 minutes before it starts), at any site they work at. With no shift, Allow asks which site; Refuse stops a clock in here without one.</div>
+            <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 5 }}>Staff app. Clock in lands at the site of the shift someone is on (from 60 minutes before it starts), at any site they work at. With no shift, Allow asks which site; Refuse stops a clock in here without one.</div>
           </div>
           <div>
             <label style={labelStyle}>Head office staff</label>
@@ -412,12 +412,12 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
               <option value="off">Off</option>
               <option value="on">On: tick head office people in Staff</option>
             </select>
-            <div style={{ fontSize: 10.5, color: 'var(--t4)', marginTop: 5 }}>On adds a Head office tick and an annual salary to each person in Staff. A head office person is paid their salary each pay period with no timesheets, cannot clock in, is not on the rota, and is not in this site's labour or labour %. The Owner app shows their cost as its own Head office line, never shared across sites.</div>
+            <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 5 }}>On adds a Head office tick and an annual salary to each person in Staff. A head office person is paid their salary each pay period with no timesheets, cannot clock in, is not on the rota, and is not in this site's labour or labour %. The Owner app shows their cost as its own Head office line, never shared across sites.</div>
           </div>
           <div>
             <label style={labelStyle}>Currency and country</label>
             <div style={{ ...inputStyle, display: 'flex', alignItems: 'center', color: 'var(--t2)' }}>{ALL_CURRENCIES[currency]?.label || currency} · {pack.countryName}</div>
-            <div style={{ fontSize: 10.5, color: 'var(--t4)', marginTop: 5 }}>Follows the venue (Location settings). {pack.country === 'US' ? 'US payroll fields, I-9 and W-4, semi-monthly pay and 40 hour overtime are on.' : 'UK payroll fields, Right to Work and 12.07% holiday are on.'}</div>
+            <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 5 }}>Follows the venue (Location settings). {pack.country === 'US' ? 'US payroll fields, I-9 and W-4, semi-monthly pay and 40 hour overtime are on.' : 'UK payroll fields, Right to Work and 12.07% holiday are on.'}</div>
           </div>
           <div>
             <label style={labelStyle}>Sales source</label>
@@ -429,7 +429,7 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
 
         {/* ── Pay period — type + anchor + pay day; locks "Run payroll" to these dates ── */}
         <div style={{ marginTop: 18, padding: '14px 16px', borderRadius: 12, background: 'var(--inset)', border: '1px solid var(--inset-border)' }}>
-          <div style={{ fontSize: 13.5, fontWeight: 700, marginBottom: 10 }}>Pay period</div>
+          <div style={{ fontSize:17, fontWeight: 700, marginBottom: 10 }}>Pay period</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 14 }}>
             <div>
               <label style={labelStyle}>Frequency</label>
@@ -442,26 +442,26 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
                 <label style={labelStyle}>Starts on day</label>
                 <input style={{ ...inputStyle, fontFamily: 'var(--font-mono)' }} type="number" min="1" max="28" step="1" inputMode="numeric"
                   value={payStartDay} onChange={e => setPayStartDay(e.target.value)} disabled={savingVenue} />
-                <div style={{ fontSize: 10.5, color: 'var(--t4)', marginTop: 5 }}>e.g. 26 → periods run 26th–25th.</div>
+                <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 5 }}>e.g. 26 → periods run 26th–25th.</div>
               </div>
               <div>
                 <label style={labelStyle}>Pay day (day of month)</label>
                 <input style={{ ...inputStyle, fontFamily: 'var(--font-mono)' }} type="number" min="0" max="28" step="1" inputMode="numeric" placeholder="—"
                   value={payDayDom} onChange={e => setPayDayDom(e.target.value)} disabled={savingVenue} />
-                <div style={{ fontSize: 10.5, color: 'var(--t4)', marginTop: 5 }}>0 = last day of the month.</div>
+                <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 5 }}>0 = last day of the month.</div>
               </div>
             </>) : (<>
               {ANCHORED.includes(payType) && <div>
                 <label style={labelStyle}>First period starts</label>
                 <input style={{ ...inputStyle, fontFamily: 'var(--font-mono)' }} type="date"
                   value={payAnchor} onChange={e => setPayAnchor(e.target.value)} disabled={savingVenue} />
-                <div style={{ fontSize: 10.5, color: 'var(--t4)', marginTop: 5 }}>All later periods roll on from this date.</div>
+                <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 5 }}>All later periods roll on from this date.</div>
               </div>}
               <div>
                 <label style={labelStyle}>Paid (days after period ends)</label>
                 <input style={{ ...inputStyle, fontFamily: 'var(--font-mono)' }} type="number" min="0" max="28" step="1" inputMode="numeric" placeholder="0"
                   value={payDayOffset} onChange={e => setPayDayOffset(e.target.value)} disabled={savingVenue} />
-                <div style={{ fontSize: 10.5, color: 'var(--t4)', marginTop: 5 }}>0 = paid on the period’s last day.</div>
+                <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 5 }}>0 = paid on the period’s last day.</div>
               </div>
             </>)}
             {payType === 'monthly' && (
@@ -471,14 +471,14 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
                   <option value="0">The month the period ends</option>
                   <option value="1">The month after it ends</option>
                 </select>
-                <div style={{ fontSize: 10.5, color: 'var(--t4)', marginTop: 5 }}>A 23rd–22nd period ends in the following month, so that is its pay run.</div>
+                <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 5 }}>A 23rd–22nd period ends in the following month, so that is its pay run.</div>
               </div>
             )}
             <div>
               <label style={labelStyle}>{pack.holidayRules === 'uk' ? 'New starter holiday day (hours)' : 'New starter PTO day (hours)'}</label>
               <input style={{ ...inputStyle, fontFamily: 'var(--font-mono)' }} type="number" min="1" max="24" step="0.5" inputMode="decimal"
                 value={holidayDayHours} onChange={e => setHolidayDayHours(e.target.value)} disabled={savingVenue} />
-              <div style={{ fontSize: 10.5, color: 'var(--t4)', marginTop: 5 }}>{pack.holidayRules === 'uk' ? 'What a day of leave is worth before someone has timesheet history. Once they have real worked weeks, their own 52-week average takes over automatically.' : 'What a day of PTO is worth before someone has timesheet history. Once they have real worked weeks, their own average day takes over automatically.'}</div>
+              <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 5 }}>{pack.holidayRules === 'uk' ? 'What a day of leave is worth before someone has timesheet history. Once they have real worked weeks, their own 52-week average takes over automatically.' : 'What a day of PTO is worth before someone has timesheet history. Once they have real worked weeks, their own average day takes over automatically.'}</div>
             </div>
             {pack.overtimeWeeklyHours ? (
               <div>
@@ -486,7 +486,7 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
                 <select style={inputStyle} value={workweekStart} onChange={e => setWorkweekStart(e.target.value)} disabled={savingVenue}>
                   {['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((d, i) => <option key={d} value={String(i)}>{d}</option>)}
                 </select>
-                <div style={{ fontSize: 10.5, color: 'var(--t4)', marginTop: 5 }}>Overtime is hours over {pack.overtimeWeeklyHours} in a work week; a week across two pay periods is counted whole.</div>
+                <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 5 }}>Overtime is hours over {pack.overtimeWeeklyHours} in a work week; a week across two pay periods is counted whole.</div>
               </div>
             ) : null}
             {pack.overtimeWeeklyHours ? (
@@ -494,15 +494,15 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
                 <label style={labelStyle}>Minimum wage, for tipped staff</label>
                 <input style={{ ...inputStyle, fontFamily: 'var(--font-mono)' }} inputMode="decimal" placeholder={`${FEDERAL_MINIMUM_WAGE.toFixed(2)} (federal)`}
                   value={minimumWage} onChange={e => setMinimumWage(e.target.value.replace(/[^\d.]/g, ''))} disabled={savingVenue} />
-                <div style={{ fontSize: 10.5, color: 'var(--t4)', marginTop: 5 }}>Staff paid below it (a tip credit, such as $2.13) get their overtime worked out on it, and Payroll tops them up to it in any week their tips fall short, as the law says. Blank uses the federal ${FEDERAL_MINIMUM_WAGE.toFixed(2)}; set your state's if it is higher.</div>
+                <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 5 }}>Staff paid below it (a tip credit, such as $2.13) get their overtime worked out on it, and Payroll tops them up to it in any week their tips fall short, as the law says. Blank uses the federal ${FEDERAL_MINIMUM_WAGE.toFixed(2)}; set your state's if it is higher.</div>
               </div>
             ) : null}
             {pack.country === 'US' ? (
-              <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer', fontSize: 13, color: 'var(--t1)' }}>
+              <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer', fontSize:16, color: 'var(--t1)' }}>
                 <input type="checkbox" checked={askCashTips} onChange={e => setAskCashTips(e.target.checked)} disabled={savingVenue} style={{ marginTop: 3 }} />
                 <span>
                   <b>Ask for cash tips at clock out</b>
-                  <span style={{ display: 'block', fontSize: 11.5, color: 'var(--t3)', marginTop: 2 }}>
+                  <span style={{ display: 'block', fontSize:15, color: 'var(--t3)', marginTop: 2 }}>
                     The Time Clock and the staff app ask "Cash tips this shift" when someone clocks out. The amount is kept on the timesheet, shown in Payroll and the US export, and counted toward the tip credit top up. US staff must report cash tips to you.
                   </span>
                 </span>
@@ -523,7 +523,7 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
                     );
                   })}
                 </div>
-                <div style={{ fontSize: 10.5, color: 'var(--t4)', marginTop: 5 }}>Ticked positions never earn overtime and their hours do not count toward {pack.overtimeWeeklyHours}. Salaried positions start ticked (most salaried managers are exempt); untick one that is paid overtime. Saving recomputes the last 10 weeks.</div>
+                <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 5 }}>Ticked positions never earn overtime and their hours do not count toward {pack.overtimeWeeklyHours}. Salaried positions start ticked (most salaried managers are exempt); untick one that is paid overtime. Saving recomputes the last 10 weeks.</div>
               </div>
             ) : null}
             <div>
@@ -532,7 +532,7 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
                 <option value="none">Leave it (pay on the date)</option>
                 <option value="prevWorkingDay">Pay on the previous working day</option>
               </select>
-              <div style={{ fontSize: 10.5, color: 'var(--t4)', marginTop: 5 }}>{pack.country === 'US' ? <>Skips weekends and <b>US federal</b> holidays.</> : <>Skips weekends and <b>England &amp; Wales</b> bank holidays. Scotland and Northern Ireland differ.</>}</div>
+              <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 5 }}>{pack.country === 'US' ? <>Skips weekends and <b>US federal</b> holidays.</> : <>Skips weekends and <b>England &amp; Wales</b> bank holidays. Scotland and Northern Ireland differ.</>}</div>
             </div>
           </div>
           <PayPeriodPreview payType={payType} payStartDay={payStartDay} payAnchor={payAnchor} payDayDom={payDayDom} payDayOffset={payDayOffset} payDayMonthOffset={payDayMonthOffset} payDayShift={payDayShift} country={pack.country} />
@@ -541,8 +541,8 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
         {/* ── v5.11.101: open shifts and swaps. Who decides when a member of staff claims an open
               shift, or takes a colleague's ── */}
         <div style={{ marginTop: 18, padding: '14px 16px', borderRadius: 12, background: 'var(--inset)', border: '1px solid var(--inset-border)' }}>
-          <div style={{ fontSize: 13.5, fontWeight: 700, marginBottom: 4 }}>Shift claims and swaps</div>
-          <div style={{ fontSize: 11.5, color: 'var(--t3)', lineHeight: 1.6, marginBottom: 10 }}>
+          <div style={{ fontSize:17, fontWeight: 700, marginBottom: 4 }}>Shift claims and swaps</div>
+          <div style={{ fontSize:15, color: 'var(--t3)', lineHeight: 1.6, marginBottom: 10 }}>
             Staff claim open shifts and say when they cannot do a shift from the staff app. The checks always run: their position, no overlap with their other shifts, not on approved leave, not marked unavailable that day, and the hours cap below. The first claim wins.
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14 }}>
@@ -552,21 +552,21 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
                 <option value="manager">Need manager approval</option>
                 <option value="instant">Happen straight away</option>
               </select>
-              <div style={{ fontSize: 10.5, color: 'var(--t4)', marginTop: 5 }}>With approval, requests wait on the Rota and in the Manager app (Team).</div>
+              <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 5 }}>With approval, requests wait on the Rota and in the Manager app (Team).</div>
             </div>
             <div>
               <label style={labelStyle}>Most hours a week by claiming</label>
               <input style={{ ...inputStyle, fontFamily: 'var(--font-mono)' }} type="number" min="1" max="168" step="0.5" inputMode="decimal" placeholder="No cap"
                 value={swapMaxHours} onChange={e => setSwapMaxHours(e.target.value)} disabled={savingVenue} />
-              <div style={{ fontSize: 10.5, color: 'var(--t4)', marginTop: 5 }}>{pack.country === 'US' ? 'Set 40 to keep claims out of overtime.' : 'For example 48, the working time limit.'}</div>
+              <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 5 }}>{pack.country === 'US' ? 'Set 40 to keep claims out of overtime.' : 'For example 48, the working time limit.'}</div>
             </div>
           </div>
         </div>
 
         {/* ── v5.11.101: pay premiums, applied in payroll and in the rota's planned cost ── */}
         <div style={{ marginTop: 18, padding: '14px 16px', borderRadius: 12, background: 'var(--inset)', border: '1px solid var(--inset-border)' }}>
-          <div style={{ fontSize: 13.5, fontWeight: 700, marginBottom: 4 }}>Pay premiums</div>
-          <div style={{ fontSize: 11.5, color: 'var(--t3)', lineHeight: 1.6, marginBottom: 10 }}>
+          <div style={{ fontSize:17, fontWeight: 700, marginBottom: 4 }}>Pay premiums</div>
+          <div style={{ fontSize:15, color: 'var(--t3)', lineHeight: 1.6, marginBottom: 10 }}>
             Extra pay, as a percent of the hourly rate, for hours worked at these times. Where two apply to the same hour the higher one is paid, never both. Hourly pay only, for positions marked premium eligible. Blank is off.
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 14 }}>
@@ -604,8 +604,8 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
               NIC-free. Either way: 100% pass-through, paid by the end of the
               month after the customer tipped, written policy + 3-year records. ── */}
         <div style={{ marginTop: 18, padding: '14px 16px', borderRadius: 12, background: 'var(--inset)', border: '1px solid var(--inset-border)' }}>
-          <div style={{ fontSize: 13.5, fontWeight: 700, marginBottom: 4 }}>Tipping policy</div>
-          <div style={{ fontSize: 11.5, color: 'var(--t3)', lineHeight: 1.6, marginBottom: 12 }}>
+          <div style={{ fontSize:17, fontWeight: 700, marginBottom: 4 }}>Tipping policy</div>
+          <div style={{ fontSize:15, color: 'var(--t3)', lineHeight: 1.6, marginBottom: 12 }}>
             {currency === 'GBP'
               ? 'How card tips are shared. Service charge is always pooled and distributed via Tronc. UK law: 100% of tips must reach staff (no deductions), paid no later than the end of the month after the customer tipped — keep a written policy.'
               : pack.country === 'US'
@@ -629,7 +629,7 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
                   value={String(100 - (parseInt(directPct, 10) || 0))}
                   onChange={e => setDirectPct(String(Math.min(100, Math.max(0, 100 - (parseInt(e.target.value, 10) || 0)))))}
                   disabled={savingVenue} />
-                <div style={{ fontSize: 10.5, color: 'var(--t4)', marginTop: 5 }}>{pack.country === 'US' ? 'Tip-out: each seller gives this % of their own tips to the pool and keeps the rest.' : 'Each seller gives this % of their own tips to the pool and keeps the rest.'}</div>
+                <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 5 }}>{pack.country === 'US' ? 'Tip-out: each seller gives this % of their own tips to the pool and keeps the rest.' : 'Each seller gives this % of their own tips to the pool and keeps the rest.'}</div>
               </div>
             )}
             {currency === 'GBP' && (<>
@@ -639,13 +639,13 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
                   <option value="employer">The business (NICs due on tips)</option>
                   <option value="troncmaster">Independent troncmaster (NIC-free)</option>
                 </select>
-                <div style={{ fontSize: 10.5, color: 'var(--t4)', marginTop: 5 }}>HMRC E24: tips allocated by an independent troncmaster are free of employee + employer NICs; employer-decided shares are not.</div>
+                <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 5 }}>HMRC E24: tips allocated by an independent troncmaster are free of employee + employer NICs; employer-decided shares are not.</div>
               </div>
               {tipAllocator === 'troncmaster' && (
                 <div>
                   <label style={labelStyle}>Troncmaster name</label>
                   <input style={inputStyle} value={troncmasterName} onChange={e => setTroncmasterName(e.target.value)} disabled={savingVenue} placeholder="e.g. Jane Doe / WMT Troncmaster Ltd" />
-                  <div style={{ fontSize: 10.5, color: 'var(--t4)', marginTop: 5 }}>Must genuinely set the rules independently; HMRC must be told the tronc exists.</div>
+                  <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 5 }}>Must genuinely set the rules independently; HMRC must be told the tronc exists.</div>
                 </div>
               )}
             </>)}
@@ -655,7 +655,7 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
             const keep = tipMode === 'direct' ? 100 : tipMode === 'hybrid' ? Math.min(100, Math.max(0, parseInt(directPct, 10) || 0)) : 0;
             const sym = pack.currencySymbol;
             return (
-              <div style={{ fontSize: 11.5, color: 'var(--t3)', marginTop: 12, lineHeight: 1.7 }}>
+              <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 12, lineHeight: 1.7 }}>
                 <span style={{ fontWeight: 700, color: 'var(--t2)' }}>So with {sym}100 of card tips:</span>{' '}
                 <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700 }}>{sym}{keep}</span> stays with the sellers whose tables tipped it ·{' '}
                 {pack.country === 'US' ? <>
@@ -689,48 +689,48 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
             </>}
             {usBreakState === 'CA' && (
               <div style={{ flexBasis: '100%', display: 'grid', gap: 8 }}>
-                <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer', fontSize: 13, color: 'var(--t1)' }}>
+                <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer', fontSize:16, color: 'var(--t1)' }}>
                   <input type="checkbox" checked={caDailyOt} onChange={e => setCaDailyOt(e.target.checked)} disabled={savingVenue} style={{ marginTop: 3 }} />
-                  <span><b>California daily overtime</b><span style={{ display: 'block', fontSize: 11.5, color: 'var(--t3)', marginTop: 2 }}>Payroll pays time and a half over 8 hours in a day and double time over 12, as well as over 40 in the week (never twice for the same hour).</span></span>
+                  <span><b>California daily overtime</b><span style={{ display: 'block', fontSize:15, color: 'var(--t3)', marginTop: 2 }}>Payroll pays time and a half over 8 hours in a day and double time over 12, as well as over 40 in the week (never twice for the same hour).</span></span>
                 </label>
-                <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer', fontSize: 13, color: 'var(--t1)' }}>
+                <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer', fontSize:16, color: 'var(--t1)' }}>
                   <input type="checkbox" checked={caMealPremium} onChange={e => setCaMealPremium(e.target.checked)} disabled={savingVenue} style={{ marginTop: 3 }} />
-                  <span><b>California meal break premium</b><span style={{ display: 'block', fontSize: 11.5, color: 'var(--t3)', marginTop: 2 }}>When a shift needed a meal break and the clocked break was shorter, Payroll adds one hour of pay at the regular rate for that day.</span></span>
+                  <span><b>California meal break premium</b><span style={{ display: 'block', fontSize:15, color: 'var(--t3)', marginTop: 2 }}>When a shift needed a meal break and the clocked break was shorter, Payroll adds one hour of pay at the regular rate for that day.</span></span>
                 </label>
               </div>
             )}
-            <div style={{ flexBasis: '100%', fontSize: 11.5, color: 'var(--t3)' }}>
+            <div style={{ flexBasis: '100%', fontSize:15, color: 'var(--t3)' }}>
               The common adult rule for the state, simplified: minors, some industries and agreed waivers differ. Check the current law for your state.
             </div>
           </div>
         )}
-        <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginTop: 14, cursor: 'pointer', fontSize: 13, color: 'var(--t1)' }}>
+        <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginTop: 14, cursor: 'pointer', fontSize:16, color: 'var(--t1)' }}>
           <input type="checkbox" checked={paidBreaks} onChange={e => setPaidBreaks(e.target.checked)} disabled={savingVenue} style={{ marginTop: 3 }} />
           <span>
             <b>Breaks are paid</b>
-            <span style={{ display: 'block', fontSize: 11.5, color: 'var(--t3)', marginTop: 2 }}>
+            <span style={{ display: 'block', fontSize:15, color: 'var(--t3)', marginTop: 2 }}>
               When on, break minutes are paid on top of worked hours on new timesheets (changeable per timesheet). {pack.country === 'US' ? usBreakWords(usBreakRule({ usBreaks: { state: usBreakState, mealAfter: usMealAfter, mealMins: usMealMins } })) + ' Timesheets flag a missing meal break either way.' : 'UK law requires a 20-minute rest break when working over 6 hours (30 minutes for under-18s over 4.5 hours) but does not require it to be paid. Timesheets flag missing statutory breaks either way.'}
             </span>
           </span>
         </label>
 
         {/* v5.5.969 — venue break policy: default length + auto-deduct */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12, fontSize: 13, color: 'var(--t1)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12, fontSize:16, color: 'var(--t1)' }}>
           <b>Default break</b>
           <input type="number" min="0" max="120" value={defaultBreakMins}
             onChange={e => setDefaultBreakMins(e.target.value)} disabled={savingVenue}
-            style={{ width: 64, padding: '5px 8px', borderRadius: 8, border: '1px solid var(--bdr2)', background: 'var(--bg2)', color: 'var(--t1)', fontFamily: 'inherit', fontSize: 13 }} />
-          <span style={{ fontSize: 12, color: 'var(--t3)' }}>minutes — used for new rota shifts and manual timesheets</span>
+            style={{ width: 64, padding: '5px 8px', borderRadius: 8, border: '1px solid var(--bdr2)', background: 'var(--bg2)', color: 'var(--t1)', fontFamily: 'inherit', fontSize:16 }} />
+          <span style={{ fontSize:15, color: 'var(--t3)' }}>minutes — used for new rota shifts and manual timesheets</span>
         </div>
-        <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginTop: 10, cursor: 'pointer', fontSize: 13, color: 'var(--t1)' }}>
+        <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginTop: 10, cursor: 'pointer', fontSize:16, color: 'var(--t1)' }}>
           <input type="checkbox" checked={autoBreak} onChange={e => setAutoBreak(e.target.checked)} disabled={savingVenue} style={{ marginTop: 3 }} />
           <span>
             <b>Auto-deduct the default break at clock-out</b>
-            <span style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4, fontSize: 11.5, color: 'var(--t3)' }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4, fontSize:15, color: 'var(--t3)' }}>
               when no break was punched and the shift is over
               <input type="number" min="1" max="13" step="0.5" value={autoBreakHours}
                 onChange={e => setAutoBreakHours(e.target.value)} disabled={savingVenue || !autoBreak}
-                style={{ width: 52, padding: '3px 6px', borderRadius: 6, border: '1px solid var(--bdr2)', background: 'var(--bg2)', color: 'var(--t1)', fontFamily: 'inherit', fontSize: 12 }} />
+                style={{ width: 52, padding: '3px 6px', borderRadius: 6, border: '1px solid var(--bdr2)', background: 'var(--bg2)', color: 'var(--t1)', fontFamily: 'inherit', fontSize:15 }} />
               hours. {pack.country === 'US' ? 'When it deducts, the amount is at least the meal break your state rule asks for (State break rules above); managers can still edit any timesheet.' : "When it deducts, the amount is at least the UK statutory minimum for the worker's age (the under-18 rule needs a date of birth on their record); managers can still edit any timesheet."}
             </span>
           </span>
@@ -752,7 +752,7 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
             <Icon name="plus" size={14} /> Add section
           </button>
         </div>
-        <div style={{ fontSize: 12.5, color: 'var(--t3)', lineHeight: 1.6, maxWidth: 520, marginBottom: 16 }}>
+        <div style={{ fontSize:16, color: 'var(--t3)', lineHeight: 1.6, maxWidth: 520, marginBottom: 16 }}>
           Sections are the service zones you schedule against — Bar, Floor, Kitchen and so on. Minimum coverage warns you on the rota when a section is under-staffed.
         </div>
 
@@ -805,7 +805,7 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 15, fontWeight: 700, marginBottom: 4 }}>
           <Icon name="team" size={15} /> Roles &amp; pay rates
         </div>
-        <div style={{ fontSize: 12.5, color: 'var(--t3)', lineHeight: 1.6, maxWidth: 560 }}>
+        <div style={{ fontSize:16, color: 'var(--t3)', lineHeight: 1.6, maxWidth: 560 }}>
           Your venue has {roleCount} role{roleCount === 1 ? '' : 's'} configured. {pack.country === 'US' ? 'Roles and their hourly rates, salaries and tip pool weighting are managed on the rate card under' : 'Roles and their hourly rates, salaries, tronc weighting and SIA requirements are managed on the rate card under'}{' '}
           <span style={{ color: 'var(--t1)', fontWeight: 600 }}>Pay &amp; rates</span>. {pack.country === 'US' ? 'Changes there flow through to rota costing, timesheets and the tip pool automatically.' : 'Changes there flow through to rota costing, timesheets and tronc automatically.'}
         </div>
@@ -863,11 +863,11 @@ function WfTemplatesCard({ ctx, roles, showToast }) {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 10 }}>
         <div>
           <div style={{ fontSize: 15, fontWeight: 700 }}>Offer letters &amp; contracts</div>
-          <div style={{ fontSize: 12.5, color: 'var(--t3)', marginTop: 2 }}>Reusable templates with merge fields — onboarding fills in each person's details and sends them. Edit the wording to suit your business.</div>
+          <div style={{ fontSize:16, color: 'var(--t3)', marginTop: 2 }}>Reusable templates with merge fields — onboarding fills in each person's details and sends them. Edit the wording to suit your business.</div>
         </div>
         <button className="btn btn-acc btn-sm" onClick={() => setEditing({ kind: 'offer', name: '', body: '', contractType: '' })}><Icon name="plus" size={14} /> New template</button>
       </div>
-      {loading ? <div style={{ color: 'var(--t3)', fontSize: 13, padding: 8 }}>Loading…</div> : (
+      {loading ? <div style={{ color: 'var(--t3)', fontSize:16, padding: 8 }}>Loading…</div> : (
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
           <TemplateList title="Offer letters" list={offers} onEdit={setEditing} onRemove={remove} />
           <TemplateList title="Contracts" list={contracts} onEdit={setEditing} onRemove={remove} />
@@ -881,14 +881,14 @@ function WfTemplatesCard({ ctx, roles, showToast }) {
 function TemplateList({ title, list, onEdit, onRemove }) {
   return (
     <div>
-      <div className="mono" style={{ fontSize: 9.5, fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--t4)', marginBottom: 8 }}>{title}</div>
+      <div className="mono" style={{ fontSize:15, fontWeight: 700, color: 'var(--t4)', marginBottom: 8 }}>{title}</div>
       <div style={{ display: 'grid', gap: 6 }}>
-        {list.length === 0 && <div style={{ fontSize: 12.5, color: 'var(--t4)' }}>None yet.</div>}
+        {list.length === 0 && <div style={{ fontSize:16, color: 'var(--t4)' }}>None yet.</div>}
         {list.map(t => (
           <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '9px 11px', borderRadius: 10, background: 'var(--inset)', border: '1px solid var(--inset-border)' }}>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.name}{t.builtin && <span style={{ marginLeft: 6, fontSize: 10, color: 'var(--t4)', fontFamily: 'var(--font-mono)' }}>BUILT-IN</span>}</div>
-              {t.contractType && <div style={{ fontSize: 10.5, color: 'var(--t4)' }}>For {t.contractType}</div>}
+              <div style={{ fontSize:17, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.name}{t.builtin && <span style={{ marginLeft: 6, fontSize:15, color: 'var(--t4)', fontFamily: 'var(--font-mono)' }}>BUILT-IN</span>}</div>
+              {t.contractType && <div style={{ fontSize:15, color: 'var(--t4)' }}>For {t.contractType}</div>}
             </div>
             <button className="btn btn-ghost btn-xs" onClick={() => onEdit(t.builtin ? { ...t, id: undefined, builtin: false, name: t.name + ' (copy)' } : t)}>{t.builtin ? 'Duplicate' : 'Edit'}</button>
             {!t.builtin && <button className="btn btn-ghost btn-xs" onClick={() => onRemove(t)} title="Delete"><Icon name="close" size={12} /></button>}
@@ -919,12 +919,12 @@ function TemplateEditor({ tpl, onClose, onSave }) {
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
           <div>
             <label style={labelStyle}>Body</label>
-            <textarea style={{ ...inputStyle, height: 300, padding: 12, fontFamily: 'var(--font-mono)', fontSize: 12, lineHeight: 1.6, resize: 'vertical' }} value={f.body} onChange={e => set('body', e.target.value)} placeholder="Type your letter/contract. Use merge fields like {{first_name}}." />
-            <div style={{ fontSize: 10.5, color: 'var(--t4)', marginTop: 6 }}>Merge fields (click to insert): {TOKENS.map(tk => <button key={tk} onClick={() => set('body', f.body + `{{${tk}}}`)} style={{ margin: '2px 3px 0 0', padding: '2px 6px', borderRadius: 6, border: '1px solid var(--inset-border)', background: 'var(--inset)', color: 'var(--t2)', fontFamily: 'var(--font-mono)', fontSize: 10.5, cursor: 'pointer' }}>{`{{${tk}}}`}</button>)}</div>
+            <textarea style={{ ...inputStyle, height: 300, padding: 12, fontFamily: 'var(--font-mono)', fontSize:15, lineHeight: 1.6, resize: 'vertical' }} value={f.body} onChange={e => set('body', e.target.value)} placeholder="Type your letter/contract. Use merge fields like {{first_name}}." />
+            <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 6 }}>Merge fields (click to insert): {TOKENS.map(tk => <button key={tk} onClick={() => set('body', f.body + `{{${tk}}}`)} style={{ margin: '2px 3px 0 0', padding: '2px 6px', borderRadius: 6, border: '1px solid var(--inset-border)', background: 'var(--inset)', color: 'var(--t2)', fontFamily: 'var(--font-mono)', fontSize:15, cursor: 'pointer' }}>{`{{${tk}}}`}</button>)}</div>
           </div>
           <div>
             <label style={labelStyle}>Preview (sample data)</label>
-            <div style={{ height: 300, overflowY: 'auto', padding: 14, borderRadius: 10, background: 'var(--bg3)', border: '1px solid var(--bdr2)', fontSize: 12.5, lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{preview}</div>
+            <div style={{ height: 300, overflowY: 'auto', padding: 14, borderRadius: 10, background: 'var(--bg3)', border: '1px solid var(--bdr2)', fontSize:16, lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{preview}</div>
           </div>
         </div>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 18 }}>
@@ -994,7 +994,7 @@ function SectionModal({ section, onClose, onSave }) {
               type="number" min="0" step="1" inputMode="numeric"
               value={minCoverage} onChange={e => setMinCoverage(e.target.value)}
             />
-            <div style={{ fontSize: 11.5, color: 'var(--t4)', marginTop: 6 }}>People required on the floor for this section during service.</div>
+            <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 6 }}>People required on the floor for this section during service.</div>
           </div>
         </div>
 

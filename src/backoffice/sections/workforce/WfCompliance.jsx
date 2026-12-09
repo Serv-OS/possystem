@@ -33,7 +33,7 @@ function ViewDocLink({ path }) {
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
       <button className="btn btn-ghost btn-xs" disabled={busy} onClick={open}><Icon name="tag" size={13} /> {busy ? '…' : 'View'}</button>
-      {refused && <span style={{ fontSize: 11, color: 'var(--t3)' }}>{HIDDEN_WORDS}</span>}
+      {refused && <span style={{ fontSize:15, color: 'var(--t3)' }}>{HIDDEN_WORDS}</span>}
     </span>
   );
 }
@@ -243,7 +243,7 @@ export default function WfCompliance({ ctx, staff, leavers = [], roles, sections
         <div>
           <div style={{ fontSize: 17, fontWeight: 700 }}>Compliance vault</div>
           {/* 5.12.57: the work document follows the venue (Right to Work in the UK, Form I-9 in the US). */}
-          <div style={{ fontSize: 12.5, color: 'var(--t3)', marginTop: 2 }}>{activeRegionPack().country === 'US' ? `${activeRegionPack().workDocLabel}, W-4, permits and training records: one row per document.` : 'Right to Work, licences and training records — one row per document.'}</div>
+          <div style={{ fontSize:16, color: 'var(--t3)', marginTop: 2 }}>{activeRegionPack().country === 'US' ? `${activeRegionPack().workDocLabel}, W-4, permits and training records: one row per document.` : 'Right to Work, licences and training records — one row per document.'}</div>
         </div>
         <button className="btn btn-acc" onClick={() => setAdding(true)}>
           <Icon name="plus" size={14} /> Add document
@@ -278,13 +278,13 @@ export default function WfCompliance({ ctx, staff, leavers = [], roles, sections
           return (
             <Card key={member.id} style={flagged ? { borderColor: 'var(--red-b)' } : undefined}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-                <span style={{ width: 32, height: 32, borderRadius: 9, background: 'var(--inset)', border: '1px solid var(--inset-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11.5, fontWeight: 700, color: 'var(--t2)' }}>{initials(member.name)}</span>
+                <span style={{ width: 32, height: 32, borderRadius: 9, background: 'var(--inset)', border: '1px solid var(--inset-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize:15, fontWeight: 700, color: 'var(--t2)' }}>{initials(member.name)}</span>
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{member.name}</div>
+                  <div style={{ fontSize:17, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{member.name}</div>
                   <RoleChip role={member.role} roles={rolesMap} />
                 </div>
                 {flagged && (
-                  <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11.5, fontWeight: 700, color: 'var(--red)' }}>
+                  <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6, fontSize:15, fontWeight: 700, color: 'var(--red)' }}>
                     <Icon name="warn" size={14} /> Missing required docs
                   </span>
                 )}
@@ -310,7 +310,7 @@ export default function WfCompliance({ ctx, staff, leavers = [], roles, sections
                     const prevGrp = i > 0 ? (DOC_GROUP[rows[i - 1].type] || 'other') : null;
                     const heading = grp !== prevGrp ? (
                       <tr key={`${d.id}-hdr`}>
-                        <td colSpan={6} style={{ padding: '8px 8px 3px', fontSize: 10, fontWeight: 700, letterSpacing: '.14em', textTransform: 'uppercase', color: 'var(--t4)', borderBottom: '1px solid var(--inset-border)' }}>
+                        <td colSpan={6} style={{ padding: '8px 8px 3px', fontSize:15, fontWeight: 700, color: 'var(--t4)', borderBottom: '1px solid var(--inset-border)' }}>
                           {GROUP_LABEL[grp]}
                         </td>
                       </tr>
@@ -321,13 +321,13 @@ export default function WfCompliance({ ctx, staff, leavers = [], roles, sections
                       <tr>
                         <td style={td}>
                           <span style={{ fontWeight: 600 }}>{DOC_LABEL[d.type] || d.type}</span>
-                          {req && <span style={{ marginLeft: 6, fontSize: 10, fontWeight: 700, color: 'var(--t4)', fontFamily: 'var(--font-mono)' }}>REQ</span>}
+                          {req && <span style={{ marginLeft: 6, fontSize:15, fontWeight: 700, color: 'var(--t4)', fontFamily: 'var(--font-mono)' }}>REQ</span>}
                         </td>
                         <td style={td}>
                           <Badge tone={STATUS_TONE[st]}>{STATUS_LBL[st]}</Badge>
                           {/* 5.12.89: why it was rejected, and when it was last asked for again. */}
-                          {st === 'rejected' && d.reviewNote && <div style={{ fontSize: 11.5, color: 'var(--t3)', marginTop: 4, maxWidth: 260, lineHeight: 1.4 }}>Reason: {d.reviewNote}</div>}
-                          {d.requestedAt && st !== 'pending' && <div style={{ fontSize: 11, color: 'var(--t4)', marginTop: 3 }}>Asked again {fmtDate(String(d.requestedAt).slice(0, 10))}</div>}
+                          {st === 'rejected' && d.reviewNote && <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 4, maxWidth: 260, lineHeight: 1.4 }}>Reason: {d.reviewNote}</div>}
+                          {d.requestedAt && st !== 'pending' && <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 3 }}>Asked again {fmtDate(String(d.requestedAt).slice(0, 10))}</div>}
                         </td>
                         <td style={td} className="mono" >{fmtDate(d.issuedOn)}</td>
                         <td style={td} className="mono">{fmtDate(d.expiry)}</td>
@@ -387,15 +387,15 @@ export default function WfCompliance({ ctx, staff, leavers = [], roles, sections
 function LeaverDocs({ leavers, byStaff, rolesMap }) {
   return (
     <div style={{ display: 'grid', gap: 14 }}>
-      <div style={{ fontSize: 12.5, color: 'var(--t3)', lineHeight: 1.5 }}>These people have left. Their documents are kept for your records and cannot be changed here. Their full record is under Workforce, Staff, Leavers.</div>
+      <div style={{ fontSize:16, color: 'var(--t3)', lineHeight: 1.5 }}>These people have left. Their documents are kept for your records and cannot be changed here. Their full record is under Workforce, Staff, Leavers.</div>
       {leavers.map(member => {
         const rows = [...(byStaff.get(member.id) || [])].sort((a, b) => GROUP_ORDER.indexOf(DOC_GROUP[a.type] || 'other') - GROUP_ORDER.indexOf(DOC_GROUP[b.type] || 'other') || String(a.type).localeCompare(String(b.type)));
         return (
           <Card key={member.id}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-              <span style={{ width: 32, height: 32, borderRadius: 9, background: 'var(--inset)', border: '1px solid var(--inset-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11.5, fontWeight: 700, color: 'var(--t3)' }}>{initials(member.name)}</span>
+              <span style={{ width: 32, height: 32, borderRadius: 9, background: 'var(--inset)', border: '1px solid var(--inset-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize:15, fontWeight: 700, color: 'var(--t3)' }}>{initials(member.name)}</span>
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--t2)' }}>{member.name}</div>
+                <div style={{ fontSize:17, fontWeight: 700, color: 'var(--t2)' }}>{member.name}</div>
                 <RoleChip role={member.role} roles={rolesMap} />
               </div>
               <span style={{ marginLeft: 'auto' }}><Badge tone="grey">{member.leaverDate ? `Left ${fmtDate(String(member.leaverDate).slice(0, 10))}` : 'Left'}</Badge></span>
@@ -439,7 +439,7 @@ function ReviewDocModal({ doc, member, onClose, onSave }) {
     <div className="modal-back" onClick={e => e.target === e.currentTarget && onClose()}>
       <div className="modal-box" style={{ maxWidth: 440 }}>
         <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 4 }}>{pending ? 'Review' : 'Edit'} — {DOC_LABEL[doc.type] || doc.type}</div>
-        <div style={{ fontSize: 12.5, color: 'var(--t3)', marginBottom: 14 }}>
+        <div style={{ fontSize:16, color: 'var(--t3)', marginBottom: 14 }}>
           {member?.name}. {pending ? 'Open the file, check it’s genuine and belongs to them, key the dates off the document, then approve.' : 'Update the dates from the document; saving re-approves it.'}
         </div>
         {doc.fileUrl && <div style={{ marginBottom: 14 }}><ViewDocLink path={doc.fileUrl} /></div>}
@@ -459,7 +459,7 @@ function ReviewDocModal({ doc, member, onClose, onSave }) {
             <textarea autoFocus style={{ ...inputStyle, height: 84, padding: '10px 12px', resize: 'vertical', lineHeight: 1.45 }} maxLength={500}
               value={note} onChange={e => { setNote(e.target.value); setNoteErr(''); }}
               placeholder="e.g. The photo is blurred. Please send a clear photo of the photo page of your passport." />
-            <div style={{ fontSize: 11.5, color: noteErr ? 'var(--red)' : 'var(--t4)', marginTop: 5, lineHeight: 1.45 }}>
+            <div style={{ fontSize:15, color: noteErr ? 'var(--red)' : 'var(--t4)', marginTop: 5, lineHeight: 1.45 }}>
               {noteErr || `${member?.name ? member.name.split(' ')[0] : 'They'} will read this in an email and in their staff app, with a button to upload it again.`}
             </div>
           </div>
@@ -488,10 +488,10 @@ function AttentionBanner({ count }) {
         <Icon name={ok ? 'check' : 'warn'} size={18} />
       </span>
       <div>
-        <div style={{ fontSize: 14, fontWeight: 700, color: ok ? 'var(--grn)' : 'var(--amber)' }}>
+        <div style={{ fontSize:17, fontWeight: 700, color: ok ? 'var(--grn)' : 'var(--amber)' }}>
           {ok ? 'All documents in order' : `${count} document${count === 1 ? ' needs' : 's need'} attention`}
         </div>
-        <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 2 }}>
+        <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>
           {ok ? 'No missing, expired or expiring documents across the team.' : `Expiring within ${EXPIRING_DAYS} days, already expired, or required but not yet held.`}
         </div>
       </div>
@@ -563,10 +563,10 @@ function AddDocModal({ staff, ctx, onClose, onSave }) {
             <button type="button" className="btn btn-ghost" disabled={uploading} onClick={() => fileRef.current?.click()}>
               <Icon name={uploading ? 'clock' : 'plus'} size={14} /> {uploading ? 'Uploading…' : (form.fileUrl ? 'Replace file' : 'Upload file')}
             </button>
-            {form.fileName && <span style={{ fontSize: 12.5, color: 'var(--grn)', display: 'inline-flex', alignItems: 'center', gap: 5 }}><Icon name="check" size={13} /> {form.fileName}</span>}
+            {form.fileName && <span style={{ fontSize:16, color: 'var(--grn)', display: 'inline-flex', alignItems: 'center', gap: 5 }}><Icon name="check" size={13} /> {form.fileName}</span>}
           </div>
-          {upErr && <div style={{ fontSize: 11.5, color: 'var(--red)', marginTop: 6 }}>{upErr}</div>}
-          <div style={{ fontSize: 10.5, color: 'var(--t4)', marginTop: 6 }}>PDF or image, under 10MB. Stored privately — opened via a short-lived signed link.</div>
+          {upErr && <div style={{ fontSize:15, color: 'var(--red)', marginTop: 6 }}>{upErr}</div>}
+          <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 6 }}>PDF or image, under 10MB. Stored privately — opened via a short-lived signed link.</div>
         </div>
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>

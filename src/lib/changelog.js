@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    v: '5.12.260',
+    date: '9 Dec 2026',
+    items: [
+      'Back Office, Team and Workforce: new look on Staff and access and on all fourteen Workforce pages (Dashboard, Rota, Timesheets, Payroll, Time off, Staff, Onboarding, Compliance, Training, Positions and rates, Tips, Announcements, Team chat, Workforce settings). Bigger text, bigger buttons and boxes, no labels in capitals, and every page uses the whole screen.',
+      'Operations, Alert rules and Checklists: the on and off switch is a proper switch again. It had been stretched into a square.',
+    ],
+  },
+  {
     v: '5.12.259',
     date: '9 Dec 2026',
     items: [
