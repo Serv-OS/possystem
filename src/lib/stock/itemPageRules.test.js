@@ -481,3 +481,15 @@ test('supplierHeadWords: the heading names the supplier a site buys from when th
   const page = fs.readFileSync(new URL('../../backoffice/sections/stock/items/ItemPage.jsx', import.meta.url), 'utf8');
   assert.match(page, /supplierHeadWords\(mainSi, detail\.supplier_items\)/);
 });
+
+test('5.12.250: a change row never shows raw code; a site_row only row reads Set up at the site', async () => {
+  const { changeWords, valueWords } = await import('./itemPageRules.js');
+  const id = '6a5ee1c7-f008-4aef-a9fd-3526fd4ce13d';
+  const w = changeWords({ field: '', source: 'company_setup', location_id: 'p1', after: { site_row: id } }, new Map([['p1', { name: 'Provo' }]]));
+  assert.equal(w.what, 'Set up at Provo');
+  assert.equal(w.new, '');
+  const v = valueWords('x', { site_row: id, qty: 2, note: 'hi' });
+  assert.doesNotMatch(v, /[{}"]/);
+  assert.equal(v, 'Qty: 2, Note: hi');
+  assert.equal(valueWords('x', { a: id }), 'Changed');
+});

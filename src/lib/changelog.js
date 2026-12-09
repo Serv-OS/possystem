@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    v: '5.12.250',
+    date: '9 Dec 2026',
+    items: [
+      'Recipes and Stock items, Changes tab: no more code text like {"site_row": ...}. A recipe or item set up at a site now reads "Set up at Provo".',
+      'Recipe Details: the Made item search box is full width again, with Make a new item under it.',
+    ],
+  },
+  {
     v: '5.12.249',
     date: '9 Dec 2026',
     items: [
