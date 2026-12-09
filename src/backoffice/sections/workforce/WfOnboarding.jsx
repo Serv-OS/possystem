@@ -116,12 +116,12 @@ export function PickTemplateModal({ kind, member, role, ctx, title, cta, onClose
     <div className="modal-back" onClick={e => e.target === e.currentTarget && onClose()}>
       <div className="modal-box" style={{ maxWidth: 620, maxHeight: '88vh', overflowY: 'auto' }}>
         <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 4 }}>{title}</div>
-        <div style={{ fontSize: 12.5, color: 'var(--t3)', marginBottom: 14 }}>For {member.name}. Pick a template — their details are merged in automatically. Edit templates in Workforce → Settings.</div>
+        <div style={{ fontSize:16, color: 'var(--t3)', marginBottom: 14 }}>For {member.name}. Pick a template — their details are merged in automatically. Edit templates in Workforce → Settings.</div>
         {/* 5.12.57: with nothing to offer (a US venue has no built in contract) say where to add one. */}
-        {loading ? <div style={{ color: 'var(--t3)', fontSize: 13 }}>Loading templates…</div> : !tpls.length ? <div style={{ color: 'var(--amber)', fontSize: 13, lineHeight: 1.5 }}>{noTemplateWords(kind)}</div> : (<>
+        {loading ? <div style={{ color: 'var(--t3)', fontSize:16 }}>Loading templates…</div> : !tpls.length ? <div style={{ color: 'var(--amber)', fontSize:16, lineHeight: 1.5 }}>{noTemplateWords(kind)}</div> : (<>
           <div style={{ marginBottom: 12 }}><label style={labelStyle}>Template</label><select style={inputStyle} value={selId} onChange={e => setSelId(e.target.value)}>{tpls.map(t => <option key={t.id} value={t.id}>{t.name}{t.builtin ? ' (built-in)' : ''}</option>)}</select></div>
           <label style={labelStyle}>Preview</label>
-          <div style={{ maxHeight: 320, overflowY: 'auto', padding: 14, borderRadius: 10, background: 'var(--bg3)', border: '1px solid var(--bdr2)', fontSize: 13, lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{merged}</div>
+          <div style={{ maxHeight: 320, overflowY: 'auto', padding: 14, borderRadius: 10, background: 'var(--bg3)', border: '1px solid var(--bdr2)', fontSize:16, lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{merged}</div>
         </>)}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 18 }}>
           <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
@@ -224,7 +224,7 @@ export default function WfOnboarding({ ctx, staff = [], leavers = [], roles, sec
         <div>
           <div style={{ fontSize: 17, fontWeight: 700 }}>New starters</div>
           {/* 5.12.57: the work document and the bank step follow the venue (a UK venue reads as before). */}
-          <div style={{ fontSize: 12.5, color: 'var(--t3)', marginTop: 2 }}>{activeRegionPack().country === 'US' ? `Take each new hire from offer to first shift: offer letter, ${activeRegionPack().workDocLabel}, signed contract and POS access.` : 'Take each new hire from offer to first shift: offer letter, Right to Work, signed contract, bank details and POS access.'}</div>
+          <div style={{ fontSize:16, color: 'var(--t3)', marginTop: 2 }}>{activeRegionPack().country === 'US' ? `Take each new hire from offer to first shift: offer letter, ${activeRegionPack().workDocLabel}, signed contract and POS access.` : 'Take each new hire from offer to first shift: offer letter, Right to Work, signed contract, bank details and POS access.'}</div>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           <button className="btn btn-ghost btn-sm" onClick={reload} title="Refresh (e.g. after a candidate signs)"><Icon name="status" size={14} /> Refresh</button>
@@ -267,7 +267,7 @@ function ArchivedCases({ cases, leaverById, rolesMap }) {
   const day = iso => iso ? localeDateString(new Date(String(iso).slice(0, 10) + 'T00:00:00'), { day: '2-digit', month: 'short', year: 'numeric' }) : '';
   return (
     <Card style={{ padding: 0, overflow: 'hidden' }}>
-      <div style={{ padding: '12px 16px', fontSize: 12.5, color: 'var(--t3)', borderBottom: '1px solid var(--bdr)', lineHeight: 1.5 }}>
+      <div style={{ padding: '12px 16px', fontSize:16, color: 'var(--t3)', borderBottom: '1px solid var(--bdr)', lineHeight: 1.5 }}>
         These people have left, so their onboarding is closed. To bring someone back, reinstate them from Workforce, Staff, Leavers: their onboarding returns to the lists above.
       </div>
       {cases.map(c => {
@@ -276,16 +276,16 @@ function ArchivedCases({ cases, leaverById, rolesMap }) {
         const done = steps.filter(st => st.status === 'complete');
         return (
           <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', borderBottom: '1px solid var(--bdr)', flexWrap: 'wrap' }}>
-            <span style={{ width: 32, height: 32, borderRadius: 9, background: 'var(--inset)', border: '1px solid var(--inset-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11.5, fontWeight: 700, color: 'var(--t3)' }}>{initials(m?.name || '')}</span>
+            <span style={{ width: 32, height: 32, borderRadius: 9, background: 'var(--inset)', border: '1px solid var(--inset-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize:15, fontWeight: 700, color: 'var(--t3)' }}>{initials(m?.name || '')}</span>
             <div style={{ flex: 1, minWidth: 180 }}>
-              <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--t2)' }}>{m?.name || 'Former team member'}</div>
-              <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 2 }}>
+              <div style={{ fontSize:17, fontWeight: 700, color: 'var(--t2)' }}>{m?.name || 'Former team member'}</div>
+              <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>
                 {m ? <>{m.leaverDate ? `Left ${day(m.leaverDate)}` : 'Left'}{(m.role || c.roleKey) ? <> · <RoleChip role={m.role || c.roleKey} roles={rolesMap} /></> : null}</> : 'Their staff record is no longer on this site.'}
               </div>
             </div>
-            <div style={{ fontSize: 12, color: 'var(--t3)', textAlign: 'right' }}>
+            <div style={{ fontSize:15, color: 'var(--t3)', textAlign: 'right' }}>
               <Badge tone="grey">{done.length} of {steps.length} steps done</Badge>
-              {done.length > 0 && <div style={{ marginTop: 4, fontSize: 11.5, color: 'var(--t4)' }}>{done.map(st => STEPS.find(x => x.key === st.key)?.label || st.key).join(', ')}</div>}
+              {done.length > 0 && <div style={{ marginTop: 4, fontSize:15, color: 'var(--t4)' }}>{done.map(st => STEPS.find(x => x.key === st.key)?.label || st.key).join(', ')}</div>}
             </div>
           </div>
         );
@@ -305,7 +305,7 @@ function OnboardingCard({ c, member, rolesMap, ctx, showToast, markStep, patchCa
   return (
     <Card style={allDone ? { borderColor: 'var(--grn-b)' } : undefined}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
-        <span style={{ width: 38, height: 38, borderRadius: 10, background: 'var(--inset)', border: '1px solid var(--inset-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 800, color: 'var(--t2)' }}>{initials(member.name)}</span>
+        <span style={{ width: 38, height: 38, borderRadius: 10, background: 'var(--inset)', border: '1px solid var(--inset-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize:17, fontWeight: 800, color: 'var(--t2)' }}>{initials(member.name)}</span>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 15, fontWeight: 700 }}>{member.name || 'Unknown'}</div>
           <RoleChip role={member.role} roles={rolesMap} />
@@ -350,7 +350,7 @@ function OnboardingCard({ c, member, rolesMap, ctx, showToast, markStep, patchCa
         <StepRow done={posDone} label="POS access" hint={posDone ? 'POS user created' : 'Give them a POS login and PIN. Generate picks a PIN for you and can text it to them.'}>
           {posDone ? <Badge tone="green">Done</Badge>
             : onSetPos && member?.id ? <button className="btn btn-acc btn-sm" onClick={() => onSetPos(member)}><Icon name="plus" size={13} /> Set up POS access</button>
-            : <span style={{ fontSize: 12, color: 'var(--t4)' }}>In Staff</span>}
+            : <span style={{ fontSize:15, color: 'var(--t4)' }}>In Staff</span>}
         </StepRow>
       </div>
     </Card>
@@ -362,8 +362,8 @@ function StepRow({ done, label, hint, children }) {
     <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 10px', borderRadius: 10, background: done ? 'var(--grn-d)' : 'var(--inset)', border: `1px solid ${done ? 'var(--grn-b)' : 'var(--inset-border)'}` }}>
       <span style={{ width: 22, height: 22, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: done ? 'var(--grn)' : 'transparent', border: `1.5px solid ${done ? 'var(--grn)' : 'var(--bdr2)'}`, color: '#06130C' }}>{done && <Icon name="check" size={12} stroke={2.5} />}</span>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 13.5, fontWeight: 600 }}>{label}</div>
-        <div style={{ fontSize: 11.5, color: 'var(--t3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{hint}</div>
+        <div style={{ fontSize:17, fontWeight: 600 }}>{label}</div>
+        <div style={{ fontSize:15, color: 'var(--t3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{hint}</div>
       </div>
       <div style={{ flexShrink: 0 }}>{children}</div>
     </div>
@@ -403,8 +403,8 @@ function StaffAppInvite({ member, showToast, onSent }) {
     }}>
       <Icon name="user" size={15} />
       <div style={{ flex: 1, minWidth: 180 }}>
-        <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--t1)' }}>Staff app</div>
-        <div style={{ fontSize: 11.5, color: 'var(--t4)', lineHeight: 1.45 }}>{state.hint}</div>
+        <div style={{ fontSize:17, fontWeight: 700, color: 'var(--t1)' }}>Staff app</div>
+        <div style={{ fontSize:15, color: 'var(--t4)', lineHeight: 1.45 }}>{state.hint}</div>
       </div>
       {state.kind === 'has_app'
         ? <Badge tone="green">Has the app</Badge>
@@ -423,7 +423,7 @@ function OfferAction({ c, member, role, ctx, showToast, markStep, done }) {
   const [busy, setBusy] = useState(false);
   const meta = c.meta || {};
   if (meta.offerAccepted) return <Badge tone="green">Accepted</Badge>;
-  if (!member.email) return <span style={{ fontSize: 11, color: 'var(--t4)' }}>Add email</span>;
+  if (!member.email) return <span style={{ fontSize:15, color: 'var(--t4)' }}>Add email</span>;
 
   const send = async (merged) => {
     const token = meta.signToken || genToken();
@@ -584,7 +584,7 @@ function BankAction({ c, member, ctx, showToast, markStep, done }) {
       <div className="modal-back" onClick={e => e.target === e.currentTarget && setOpen(false)}>
         <div className="modal-box" style={{ maxWidth: 400 }}>
           <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 4 }}>Bank details — {member.name}</div>
-          <div style={{ fontSize: 12.5, color: 'var(--t3)', marginBottom: 16 }}>For payroll. Stored on their staff profile (org-fenced) — you can view or change them there any time.</div>
+          <div style={{ fontSize:16, color: 'var(--t3)', marginBottom: 16 }}>For payroll. Stored on their staff profile (org-fenced) — you can view or change them there any time.</div>
           <div style={{ marginBottom: 12 }}><label style={labelStyle}>Account name</label><input style={inputStyle} value={acctName} onChange={e => setAcctName(e.target.value)} placeholder="Name on the bank account" /></div>
           <div style={{ marginBottom: 12 }}><label style={labelStyle}>Sort code</label><input style={inputStyle} value={sort} onChange={e => setSort(e.target.value)} placeholder="00-00-00" inputMode="numeric" /></div>
           <div style={{ marginBottom: 18 }}><label style={labelStyle}>Account number</label><input style={inputStyle} value={acct} onChange={e => setAcct(e.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="12345678" inputMode="numeric" /></div>
@@ -606,12 +606,12 @@ function PickStaffModal({ candidates, rolesMap, onClose, onPick }) {
     <div className="modal-back" onClick={e => e.target === e.currentTarget && onClose()}>
       <div className="modal-box" style={{ maxWidth: 440 }}>
         <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 4 }}>Start onboarding</div>
-        <div style={{ fontSize: 12.5, color: 'var(--t3)', marginBottom: 16 }}>Pick the new starter to begin their onboarding checklist.</div>
+        <div style={{ fontSize:16, color: 'var(--t3)', marginBottom: 16 }}>Pick the new starter to begin their onboarding checklist.</div>
         <div style={{ display: 'grid', gap: 6, maxHeight: 320, overflowY: 'auto' }}>
           {candidates.map(s => (
             <button key={s.id} onClick={() => onPick(s)} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 10, background: 'var(--inset)', border: '1px solid var(--inset-border)', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
-              <span style={{ width: 30, height: 30, borderRadius: '50%', background: 'var(--bg3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, color: 'var(--t2)' }}>{initials(s.name)}</span>
-              <span style={{ flex: 1, fontSize: 13.5, fontWeight: 600 }}>{s.name}</span>
+              <span style={{ minWidth:38, minHeight:38, borderRadius: '50%', background: 'var(--bg3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize:15, fontWeight: 700, color: 'var(--t2)' }}>{initials(s.name)}</span>
+              <span style={{ flex: 1, fontSize:17, fontWeight: 600 }}>{s.name}</span>
               <RoleChip role={s.role} roles={rolesMap} />
             </button>
           ))}

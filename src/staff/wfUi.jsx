@@ -16,10 +16,10 @@ export const cellTint = (col, a) => `color-mix(in oklch, ${col} ${a}%, transpare
 export const GRP_SECTION = { bar: 'Bar', floor: 'Floor', kitchen: 'Kitchen', door: 'Door', mgmt: 'Management' };
 export const initials = n => (n || '').split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2) || '?';
 
-export const inputStyle = { width: '100%', background: 'var(--bg3)', border: '1.5px solid var(--bdr2)', borderRadius: 10, padding: '10px 12px', height: 42, fontSize: 13, color: 'var(--t1)', fontFamily: 'inherit', outline: 'none' };
-export const labelStyle = { display: 'block', fontFamily: 'var(--font-mono)', fontSize: 9.5, fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--t3)', marginBottom: 6 };
-export const th = { padding: '11px 10px', textAlign: 'left', fontFamily: 'var(--font-mono)', fontSize: 9.5, fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--t3)', borderBottom: '1px solid var(--glass-border)' };
-export const td = { padding: '10px 10px', borderBottom: '1px solid var(--bdr)', verticalAlign: 'middle', fontSize: 13 };
+export const inputStyle = { width: '100%', background: 'var(--bg3)', border: '1.5px solid var(--bdr2)', borderRadius: 10, padding: '10px 12px', height: 46, fontSize:16, color: 'var(--t1)', fontFamily: 'inherit', outline: 'none' };
+export const labelStyle = { display: 'block', fontSize:15, fontWeight: 600, color: 'var(--t3)', marginBottom: 6 };
+export const th = { padding: '12px 12px', textAlign: 'left', fontSize:15, fontWeight: 600, color: 'var(--t3)', borderBottom: '1px solid var(--glass-border)' };
+export const td = { padding: '12px 12px', borderBottom: '1px solid var(--bdr)', verticalAlign: 'middle', fontSize:16 };
 
 export function Card({ children, style }) {
   return <div style={{ background: 'var(--glass-bg)', backdropFilter: 'blur(22px) saturate(150%)', WebkitBackdropFilter: 'blur(22px) saturate(150%)', border: '1px solid var(--glass-border)', boxShadow: 'var(--glass-shadow), var(--glass-hi)', borderRadius: 16, padding: 18, ...style }}>{children}</div>;
@@ -30,7 +30,7 @@ export function RoleChip({ role, roles = {} }) {
   const r = roles[role];
   if (!r) return <span style={{ color: 'var(--t3)' }}>{role || '—'}</span>;
   const col = groupColor(r.grp);
-  return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: col }}><span style={{ width: 7, height: 7, borderRadius: '50%', background: col }} />{r.lbl}</span>;
+  return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize:15, fontWeight: 600, color: col }}><span style={{ width: 7, height: 7, borderRadius: '50%', background: col }} />{r.lbl}</span>;
 }
 
 const BADGE = {
@@ -42,7 +42,7 @@ const BADGE = {
 };
 export function Badge({ tone = 'green', children }) {
   const [bg, bd, fg] = BADGE[tone] || BADGE.green;
-  return <span style={{ display: 'inline-flex', alignItems: 'center', fontSize: 10.5, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: bg, border: `1px solid ${bd}`, color: fg, whiteSpace: 'nowrap' }}>{children}</span>;
+  return <span style={{ display: 'inline-flex', alignItems: 'center', fontSize:15, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: bg, border: `1px solid ${bd}`, color: fg, whiteSpace: 'nowrap' }}>{children}</span>;
 }
 
 export function EmptyState({ icon = 'sparkle', title, body, cta, onCta }) {
@@ -50,7 +50,7 @@ export function EmptyState({ icon = 'sparkle', title, body, cta, onCta }) {
     <Card style={{ textAlign: 'center', padding: 44, maxWidth: 560, margin: '0 auto' }}>
       <div style={{ width: 52, height: 52, borderRadius: 14, margin: '0 auto 14px', background: 'var(--inset)', border: '1px solid var(--inset-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--t3)' }}><Icon name={icon} size={24} /></div>
       <div style={{ fontSize: 17, fontWeight: 700 }}>{title}</div>
-      <div style={{ fontSize: 13, color: 'var(--t3)', marginTop: 8, lineHeight: 1.6 }}>{body}</div>
+      <div style={{ fontSize:16, color: 'var(--t3)', marginTop: 8, lineHeight: 1.6 }}>{body}</div>
       {cta && <button className="btn btn-acc" style={{ marginTop: 16 }} onClick={onCta}>{cta}</button>}
     </Card>
   );

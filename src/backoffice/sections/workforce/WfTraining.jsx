@@ -89,7 +89,7 @@ export default function WfTraining({ ctx, staff, leavers = [], roles, showToast 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14, flexWrap: 'wrap' }}>
         <div>
           <div style={{ fontSize: 17, fontWeight: 700 }}>Training</div>
-          <div style={{ fontSize: 12.5, color: 'var(--t3)', marginTop: 2 }}>Build modules, assign them by position or person. Staff complete them in the staff app.</div>
+          <div style={{ fontSize:16, color: 'var(--t3)', marginTop: 2 }}>Build modules, assign them by position or person. Staff complete them in the staff app.</div>
         </div>
         <button className="btn btn-acc" onClick={() => setEditing('new')}><Icon name="plus" size={14} /> New module</button>
       </div>
@@ -113,8 +113,8 @@ export default function WfTraining({ ctx, staff, leavers = [], roles, showToast 
                       {mod.status === 'draft' && <Badge tone="amber">Draft</Badge>}
                       {mod.autoAssign && <Badge tone="blue">New starters{mod.autoAssignRoles.length ? `: ${mod.autoAssignRoles.map(k => roles?.map?.[k]?.lbl || k).join(', ')}` : ''}</Badge>}
                     </div>
-                    {mod.description && <div style={{ fontSize: 12.5, color: 'var(--t3)', marginTop: 4, lineHeight: 1.5 }}>{mod.description}</div>}
-                    <div style={{ fontSize: 11.5, color: 'var(--t4)', marginTop: 6 }}>
+                    {mod.description && <div style={{ fontSize:16, color: 'var(--t3)', marginTop: 4, lineHeight: 1.5 }}>{mod.description}</div>}
+                    <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 6 }}>
                       {(mod.attachments?.length || 0) > 0 && <>{mod.attachments.length} material{mod.attachments.length === 1 ? '' : 's'} · </>}{mod.content ? 'written content · ' : ''}{mod.tasks.length > 0 && <>{mod.tasks.length} checklist point{mod.tasks.length === 1 ? '' : 's'} · </>}due {mod.dueDays} days after assignment
                       {list.length > 0 && <> · <b style={{ color: 'var(--t2)' }}>{complete}/{list.length} complete</b>{overdue > 0 && <b style={{ color: 'var(--red)' }}> · {overdue} overdue</b>}</>}
                     </div>
@@ -137,7 +137,7 @@ export default function WfTraining({ ctx, staff, leavers = [], roles, showToast 
                         const [lbl, tone] = assignmentState(a);
                         return (
                           <tr key={a.id}>
-                            <td style={td}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 600 }}><span style={{ width: 24, height: 24, borderRadius: 7, background: 'var(--inset)', border: '1px solid var(--inset-border)', display: 'grid', placeItems: 'center', fontSize: 9.5, fontWeight: 700, color: 'var(--t2)' }}>{initials(p?.name)}</span>{p?.name || 'Unknown'}</span></td>
+                            <td style={td}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 600 }}><span style={{ minWidth:32, minHeight:32, borderRadius: 7, background: 'var(--inset)', border: '1px solid var(--inset-border)', display: 'grid', placeItems: 'center', fontSize:15, fontWeight: 700, color: 'var(--t2)' }}>{initials(p?.name)}</span>{p?.name || 'Unknown'}</span></td>
                             <td style={td} className="mono">{(a.tasksDone || []).length}/{mod.tasks.length}</td>
                             <td style={td} className="mono">{fmtDate(a.dueDate)}</td>
                             <td style={td}><Badge tone={tone}>{lbl}</Badge></td>
@@ -160,8 +160,8 @@ export default function WfTraining({ ctx, staff, leavers = [], roles, showToast 
                             const [lbl, tone] = a.status === 'complete' ? ['Complete', 'green'] : ['Not finished', 'grey'];
                             return (
                               <tr key={a.id}>
-                                <td style={{ ...td, color: 'var(--t3)' }}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 600 }}><span style={{ width: 24, height: 24, borderRadius: 7, background: 'var(--inset)', border: '1px solid var(--inset-border)', display: 'grid', placeItems: 'center', fontSize: 9.5, fontWeight: 700, color: 'var(--t4)' }}>{initials(p?.name || '')}</span>{p?.name || 'Former team member'}</span></td>
-                                <td style={{ ...td, color: 'var(--t4)', fontSize: 12 }}>{p?.leaverDate ? `Left ${fmtDate(String(p.leaverDate).slice(0, 10))}` : 'Left'}</td>
+                                <td style={{ ...td, color: 'var(--t3)' }}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 600 }}><span style={{ minWidth:32, minHeight:32, borderRadius: 7, background: 'var(--inset)', border: '1px solid var(--inset-border)', display: 'grid', placeItems: 'center', fontSize:15, fontWeight: 700, color: 'var(--t4)' }}>{initials(p?.name || '')}</span>{p?.name || 'Former team member'}</span></td>
+                                <td style={{ ...td, color: 'var(--t4)', fontSize:15 }}>{p?.leaverDate ? `Left ${fmtDate(String(p.leaverDate).slice(0, 10))}` : 'Left'}</td>
                                 <td style={{ ...td, color: 'var(--t4)' }} className="mono">{(a.tasksDone || []).length}/{mod.tasks.length}</td>
                                 <td style={td}><Badge tone={tone}>{lbl}</Badge></td>
                               </tr>
@@ -232,7 +232,7 @@ function ModuleModal({ module: mod, roleList, roles, ctx, onSave, onClose }) {
     <div className="modal-back" onClick={e => e.target === e.currentTarget && onClose()}>
       <div className="modal-box" style={{ maxWidth: 560, maxHeight: '86vh', overflowY: 'auto' }}>
         <div style={{ fontSize: 17, fontWeight: 700, marginBottom: 4 }}>{mod ? 'Edit module' : 'New training module'}</div>
-        <div style={{ fontSize: 12.5, color: 'var(--t3)', marginBottom: 16 }}>A module is a short course: tasks the person works through in the staff app, with a deadline.</div>
+        <div style={{ fontSize:16, color: 'var(--t3)', marginBottom: 16 }}>A module is a short course: tasks the person works through in the staff app, with a deadline.</div>
 
         <label style={labelStyle}>Module name</label>
         <input style={inputStyle} value={name} onChange={e => setName(e.target.value)} placeholder="e.g. New starter basics" autoFocus />
@@ -252,7 +252,7 @@ function ModuleModal({ module: mod, roleList, roles, ctx, onSave, onClose }) {
           {files.map(f => (
             <div key={f.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 10px', borderRadius: 9, background: 'var(--inset)', border: '1px solid var(--inset-border)' }}>
               <Icon name="tag" size={13} />
-              <span style={{ flex: 1, fontSize: 12.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</span>
+              <span style={{ flex: 1, fontSize:17, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</span>
               <button className="btn btn-ghost btn-xs" style={{ color: 'var(--t4)' }} onClick={() => setFiles(cur => cur.filter(x => x.id !== f.id))}><Icon name="close" size={12} /></button>
             </div>
           ))}
@@ -261,20 +261,20 @@ function ModuleModal({ module: mod, roleList, roles, ctx, onSave, onClose }) {
           <Icon name="plus" size={13} /> {uploading ? 'Uploading…' : 'Add a document, slide deck or video'}
           <input type="file" multiple style={{ display: 'none' }} disabled={uploading} onChange={e => { addFiles(e.target.files); e.target.value = ''; }} />
         </label>
-        {upErr && <div style={{ color: 'var(--red)', fontSize: 12, fontWeight: 600, marginTop: 6 }}>{upErr}</div>}
-        <div style={{ fontSize: 10.5, color: 'var(--t4)', marginTop: 6, lineHeight: 1.5 }}>
+        {upErr && <div style={{ color: 'var(--red)', fontSize:15, fontWeight: 600, marginTop: 6 }}>{upErr}</div>}
+        <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 6, lineHeight: 1.5 }}>
           Staff must OPEN every material before they can confirm the training \u2014 the app tracks it.
         </div>
 
         <label style={{ ...labelStyle, marginTop: 14 }}>Checklist (optional)</label>
-        <div style={{ fontSize: 10.5, color: 'var(--t4)', marginBottom: 6, lineHeight: 1.5 }}>Extra points they tick off as they go. The confirmation at the end is what completes the module.</div>
+        <div style={{ fontSize:15, color: 'var(--t4)', marginBottom: 6, lineHeight: 1.5 }}>Extra points they tick off as they go. The confirmation at the end is what completes the module.</div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {tasks.map((t, i) => (
             <div key={t.id} style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
-              <span className="mono" style={{ fontSize: 11, color: 'var(--t4)', marginTop: 12, width: 18, textAlign: 'right' }}>{i + 1}.</span>
+              <span className="mono" style={{ fontSize:15, color: 'var(--t4)', marginTop: 12, width: 18, textAlign: 'right' }}>{i + 1}.</span>
               <div style={{ flex: 1 }}>
                 <input style={inputStyle} value={t.title} onChange={e => setTask(i, 'title', e.target.value)} placeholder={`Task ${i + 1} — e.g. Read the allergen guide`} />
-                <input style={{ ...inputStyle, marginTop: 5, fontSize: 12 }} value={t.detail || ''} onChange={e => setTask(i, 'detail', e.target.value)} placeholder="Detail (optional) — where to find it, what good looks like" />
+                <input style={{ ...inputStyle, marginTop: 5, fontSize:15 }} value={t.detail || ''} onChange={e => setTask(i, 'detail', e.target.value)} placeholder="Detail (optional) — where to find it, what good looks like" />
               </div>
               <button className="btn btn-ghost btn-xs" style={{ marginTop: 8, color: 'var(--t4)' }} onClick={() => setTasks(ts => ts.filter((_, j) => j !== i))}><Icon name="close" size={12} /></button>
             </div>
@@ -289,11 +289,11 @@ function ModuleModal({ module: mod, roleList, roles, ctx, onSave, onClose }) {
           </div>
         </div>
 
-        <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginTop: 14, cursor: 'pointer', fontSize: 13 }}>
+        <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginTop: 14, cursor: 'pointer', fontSize:16 }}>
           <input type="checkbox" checked={autoAssign} onChange={e => setAutoAssign(e.target.checked)} style={{ marginTop: 3 }} />
           <span>
             <b>Apply to new starters automatically</b>
-            <span style={{ display: 'block', fontSize: 11.5, color: 'var(--t3)', marginTop: 2 }}>Assigned the moment onboarding starts. Leave all positions unticked to apply to everyone.</span>
+            <span style={{ display: 'block', fontSize:15, color: 'var(--t3)', marginTop: 2 }}>Assigned the moment onboarding starts. Leave all positions unticked to apply to everyone.</span>
           </span>
         </label>
         {autoAssign && (
@@ -343,7 +343,7 @@ function AssignModal({ module: mod, staff, roles, already, onAssign, onClose }) 
     <div className="modal-back" onClick={e => e.target === e.currentTarget && onClose()}>
       <div className="modal-box" style={{ maxWidth: 480, maxHeight: '86vh', overflowY: 'auto' }}>
         <div style={{ fontSize: 17, fontWeight: 700, marginBottom: 4 }}>Assign “{mod.name}”</div>
-        <div style={{ fontSize: 12.5, color: 'var(--t3)', marginBottom: 14 }}>Due {mod.dueDays} days from today. It appears in their staff app immediately.</div>
+        <div style={{ fontSize:16, color: 'var(--t3)', marginBottom: 14 }}>Due {mod.dueDays} days from today. It appears in their staff app immediately.</div>
 
         <label style={labelStyle}>Add everyone in a position</label>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 14 }}>
@@ -362,8 +362,8 @@ function AssignModal({ module: mod, staff, roles, already, onAssign, onClose }) 
             return (
               <label key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px', borderRadius: 10, background: on ? 'var(--inset)' : 'transparent', cursor: done ? 'default' : 'pointer', opacity: done ? 0.5 : 1 }}>
                 <input type="checkbox" disabled={done} checked={on || done} onChange={() => toggle(s.id)} />
-                <span style={{ flex: 1, fontSize: 13.5, fontWeight: 600 }}>{s.name}</span>
-                <span style={{ fontSize: 11, color: 'var(--t4)' }}>{roles?.map?.[s.role]?.lbl || s.role}{done ? ' · already assigned' : ''}</span>
+                <span style={{ flex: 1, fontSize:17, fontWeight: 600 }}>{s.name}</span>
+                <span style={{ fontSize:15, color: 'var(--t4)' }}>{roles?.map?.[s.role]?.lbl || s.role}{done ? ' · already assigned' : ''}</span>
               </label>
             );
           })}

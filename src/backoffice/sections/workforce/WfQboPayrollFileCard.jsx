@@ -56,28 +56,28 @@ export default function WfQboPayrollFileCard({ ctx, settings, showToast }) {
   return (
     <Card>
       <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 4 }}>QuickBooks payroll file</div>
-      <div style={{ fontSize: 12.5, color: 'var(--t3)', lineHeight: 1.6, maxWidth: 700, marginBottom: 12 }}>
+      <div style={{ fontSize:16, color: 'var(--t3)', lineHeight: 1.6, maxWidth: 700, marginBottom: 12 }}>
         One file for the employer, from every one of its sites: hours, overtime, Paycheck Tips and Cash Tips. In QuickBooks go to Payroll, Run payroll, Add from file, upload it,
         check it against the check sheet, then press Submit in QuickBooks. Close each site&apos;s payroll above once it is paid.
       </div>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 }}>
         <button className="btn btn-ghost btn-xs" disabled={busy} onClick={() => step(-1)}>Earlier</button>
-        <span className="mono" style={{ fontSize: 13 }}>{period.startIso} to {period.endIso}</span>
+        <span className="mono" style={{ fontSize:16 }}>{period.startIso} to {period.endIso}</span>
         <button className="btn btn-ghost btn-xs" disabled={busy} onClick={() => step(1)}>Later</button>
         <button className="btn btn-acc btn-sm" disabled={busy} onClick={build}>{busy ? 'Building…' : 'Build the file'}</button>
       </div>
-      {msg && <div style={{ fontSize: 12.5, color: 'var(--amber)' }}>{msg}</div>}
+      {msg && <div style={{ fontSize:16, color: 'var(--amber)' }}>{msg}</div>}
       {rep && (
         <>
-          <div style={{ fontSize: 12.5, marginBottom: 8 }}><b>{employer?.legalName}</b>{employer?.taxRef ? ` (EIN ${employer.taxRef})` : ''}</div>
+          <div style={{ fontSize:16, marginBottom: 8 }}><b>{employer?.legalName}</b>{employer?.taxRef ? ` (EIN ${employer.taxRef})` : ''}</div>
           {rep.checks.map((c, i) => (
-            <div key={i} style={{ fontSize: 12.5, marginBottom: 4, color: c.level === 'stop' ? 'var(--red)' : c.level === 'warn' ? 'var(--amber)' : 'var(--t3)' }}>{c.text}</div>
+            <div key={i} style={{ fontSize:16, marginBottom: 4, color: c.level === 'stop' ? 'var(--red)' : c.level === 'warn' ? 'var(--amber)' : 'var(--t3)' }}>{c.text}</div>
           ))}
           {rep.people.length === 0 ? (
-            <div style={{ fontSize: 13, color: 'var(--t3)', marginTop: 6 }}>Nothing to pay in this period.</div>
+            <div style={{ fontSize:16, color: 'var(--t3)', marginTop: 6 }}>Nothing to pay in this period.</div>
           ) : (
             <div style={{ overflowX: 'auto', marginTop: 8 }}>
-              <table style={{ borderCollapse: 'collapse', fontSize: 12.5, minWidth: 620 }}>
+              <table style={{ borderCollapse: 'collapse', fontSize:16, minWidth: 620 }}>
                 <thead>
                   <tr style={{ textAlign: 'right', color: 'var(--t3)' }}>
                     <th style={{ textAlign: 'left', padding: '4px 8px' }}>Employee</th><th style={{ padding: '4px 8px' }}>Regular</th><th style={{ padding: '4px 8px' }}>Overtime</th>
@@ -87,7 +87,7 @@ export default function WfQboPayrollFileCard({ ctx, settings, showToast }) {
                 <tbody>
                   {rep.people.map((p) => (
                     <tr key={p.key} style={{ textAlign: 'right', borderTop: '1px solid var(--bdr)' }}>
-                      <td style={{ textAlign: 'left', padding: '4px 8px' }}>{p.name}{p.sites.length > 1 && <span style={{ color: 'var(--t3)' }}> ({p.sites.join(', ')})</span>}{!p.employeeId && <div style={{ fontSize: 10.5, color: 'var(--t4)' }}>no payroll number</div>}</td>
+                      <td style={{ textAlign: 'left', padding: '4px 8px' }}>{p.name}{p.sites.length > 1 && <span style={{ color: 'var(--t3)' }}> ({p.sites.join(', ')})</span>}{!p.employeeId && <div style={{ fontSize:15, color: 'var(--t4)' }}>no payroll number</div>}</td>
                       <td className="mono" style={{ padding: '4px 8px' }}>{p.regular.toFixed(2)}</td>
                       <td className="mono" style={{ padding: '4px 8px' }}>{p.overtime.toFixed(2)}</td>
                       <td className="mono" style={{ padding: '4px 8px' }}>{money(p.paycheckTips)}</td>

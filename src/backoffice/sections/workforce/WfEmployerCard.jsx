@@ -99,13 +99,13 @@ export default function WfEmployerCard({ ctx, staff, currency, showToast }) {
   return (
     <Card>
       <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 4 }}>Employer for payroll</div>
-      <div style={{ fontSize: 12.5, color: 'var(--t3)', lineHeight: 1.6, maxWidth: 620, marginBottom: 14 }}>
+      <div style={{ fontSize:16, color: 'var(--t3)', lineHeight: 1.6, maxWidth: 620, marginBottom: 14 }}>
         The company that pays this site&apos;s staff. Payroll is sent once per employer: {country === 'US' ? 'one EIN, one QuickBooks company' : 'one PAYE scheme, one Xero organisation'}.
         Sites run by the same company choose the same employer.
       </div>
 
-      {employers === undefined && <div style={{ fontSize: 13, color: 'var(--t3)' }}>Loading…</div>}
-      {employers === null && <div style={{ fontSize: 13, color: 'var(--t3)' }}>This needs the database update 20261224a. It shows here once that is run.</div>}
+      {employers === undefined && <div style={{ fontSize:16, color: 'var(--t3)' }}>Loading…</div>}
+      {employers === null && <div style={{ fontSize:16, color: 'var(--t3)' }}>This needs the database update 20261224a. It shows here once that is run.</div>}
 
       {Array.isArray(employers) && !form && (
         <>
@@ -122,7 +122,7 @@ export default function WfEmployerCard({ ctx, staff, currency, showToast }) {
           </div>
 
           {current && (
-            <div style={{ fontSize: 12.5, color: 'var(--t2)', lineHeight: 1.7, marginBottom: 10 }}>
+            <div style={{ fontSize:16, color: 'var(--t2)', lineHeight: 1.7, marginBottom: 10 }}>
               <div>{tax.label}: <b className="mono">{current.taxRef || 'not added'}</b></div>
               {current.country === 'GB' && <div>Accounts Office reference: <b className="mono">{current.accountsOfficeRef || 'not added'}</b></div>}
               <div>Payroll run by: <b>{current.payrollProvider === 'other' ? (current.providerName || 'another provider') : (PROVIDERS.find((p) => p.key === current.payrollProvider)?.label || 'Not chosen yet')}</b></div>
@@ -131,16 +131,16 @@ export default function WfEmployerCard({ ctx, staff, currency, showToast }) {
           )}
 
           {checks.map((c, i) => (
-            <div key={i} style={{ fontSize: 12.5, marginBottom: 6, color: c.level === 'stop' ? 'var(--red)' : 'var(--amber)' }}>{c.text}</div>
+            <div key={i} style={{ fontSize:16, marginBottom: 6, color: c.level === 'stop' ? 'var(--red)' : 'var(--amber)' }}>{c.text}</div>
           ))}
           {unassigned.length > 0 && (
-            <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 4 }}>Sites with no employer yet: {unassigned.map((s) => s.name).join(', ')}.</div>
+            <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 4 }}>Sites with no employer yet: {unassigned.map((s) => s.name).join(', ')}.</div>
           )}
 
           {current && people.length > 0 && (
             <div style={{ marginTop: 16 }}>
-              <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 4 }}>Payroll numbers at {current.legalName}</div>
-              <div style={{ fontSize: 12, color: 'var(--t3)', marginBottom: 8 }}>The number each person has with this employer&apos;s payroll. Someone who also works for another employer has a different number there.</div>
+              <div style={{ fontSize:17, fontWeight: 700, marginBottom: 4 }}>Payroll numbers at {current.legalName}</div>
+              <div style={{ fontSize:15, color: 'var(--t3)', marginBottom: 8 }}>The number each person has with this employer&apos;s payroll. Someone who also works for another employer has a different number there.</div>
               <div style={{ display: 'grid', gridTemplateColumns: 'minmax(160px, 260px) 180px', gap: '6px 12px', alignItems: 'center' }}>
                 {people.map((s) => { const k = personKey(s); return (
                   <FragmentRow key={k} name={s.name} value={numbers[k] ?? ''} onChange={(v) => setNumbers((n) => ({ ...n, [k]: v.slice(0, 40) }))} />
@@ -188,7 +188,7 @@ export default function WfEmployerCard({ ctx, staff, currency, showToast }) {
 function FragmentRow({ name, value, onChange }) {
   return (
     <>
-      <div style={{ fontSize: 13 }}>{name}</div>
+      <div style={{ fontSize:16 }}>{name}</div>
       <input style={{ ...inputStyle, fontFamily: 'var(--font-mono)', padding: '5px 8px' }} value={value} onChange={(e) => onChange(e.target.value)} placeholder="Payroll number" />
     </>
   );

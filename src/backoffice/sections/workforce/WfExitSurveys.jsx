@@ -41,25 +41,25 @@ export function ExitSurveySettingsCard({ ctx, settings, showToast, onSettingsSav
   return (
     <Card>
       <div style={{ fontSize: 15, fontWeight: 700 }}>Exit surveys</div>
-      <div style={{ fontSize: 12.5, color: 'var(--t3)', marginTop: 2, lineHeight: 1.6, maxWidth: 560 }}>
+      <div style={{ fontSize:16, color: 'var(--t3)', marginTop: 2, lineHeight: 1.6, maxWidth: 560 }}>
         When you archive someone as a leaver, they are sent a 2 minute survey by email and text (and the staff app, if they have it): why they left, a few ratings, and what you could do better. Their answers are emailed to the people below and kept under Staff, Leavers.
       </div>
       <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginTop: 14, cursor: 'pointer' }}>
         <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} style={{ marginTop: 3 }} data-testid="exit-survey-enabled" />
         <span><span style={{ fontWeight: 600 }}>Send an exit survey when someone leaves</span>
-          <span style={{ display: 'block', fontSize: 12, color: 'var(--t3)', marginTop: 2 }}>Off means nothing is sent automatically. You can still send one by hand from Staff, Leavers.</span></span>
+          <span style={{ display: 'block', fontSize:15, color: 'var(--t3)', marginTop: 2 }}>Off means nothing is sent automatically. You can still send one by hand from Staff, Leavers.</span></span>
       </label>
-      <div style={{ marginTop: 14, fontSize: 13, fontWeight: 600 }}>Who gets the answers</div>
-      <div style={{ fontSize: 12.5, color: 'var(--t3)', marginTop: 4 }}>The owner always does.</div>
+      <div style={{ marginTop: 14, fontSize:17, fontWeight: 600 }}>Who gets the answers</div>
+      <div style={{ fontSize:16, color: 'var(--t3)', marginTop: 4 }}>The owner always does.</div>
       <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginTop: 10, cursor: 'pointer' }}>
         <input type="checkbox" checked={managersGet} onChange={(e) => setManagersGet(e.target.checked)} style={{ marginTop: 3 }} />
         <span><span style={{ fontWeight: 600 }}>Site managers too</span>
-          <span style={{ display: 'block', fontSize: 12, color: 'var(--t3)', marginTop: 2 }}>Managers are emailed the answers and can read them in Back Office. Leave this off if leavers may be talking about their manager.</span></span>
+          <span style={{ display: 'block', fontSize:15, color: 'var(--t3)', marginTop: 2 }}>Managers are emailed the answers and can read them in Back Office. Leave this off if leavers may be talking about their manager.</span></span>
       </label>
       <div style={{ marginTop: 12, maxWidth: 520 }}>
         <label style={labelStyle} htmlFor="exit-extra">Also email (for example your head office people team)</label>
         <input id="exit-extra" style={inputStyle} value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="people@yourcompany.co.uk, hr@yourcompany.co.uk" />
-        {bad.length > 0 && <div style={{ fontSize: 12, color: 'var(--red)', marginTop: 4 }}>Not an email address: {bad.join(', ')}</div>}
+        {bad.length > 0 && <div style={{ fontSize:15, color: 'var(--red)', marginTop: 4 }}>Not an email address: {bad.join(', ')}</div>}
       </div>
       <div style={{ marginTop: 14 }}>
         <button className="btn btn-acc" onClick={save} disabled={saving || bad.length > 0}>{saving ? 'Saving…' : 'Save'}</button>
@@ -77,34 +77,34 @@ export function ExitSummaryCard({ data }) {
     <Card style={{ marginBottom: 14 }}>
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
         <div style={{ fontSize: 15, fontWeight: 700 }}>Why people leave</div>
-        <div style={{ fontSize: 12.5, color: 'var(--t3)' }}>{s.answered} of {s.sent} surveys answered ({pct(s.responseRate)})</div>
+        <div style={{ fontSize:16, color: 'var(--t3)' }}>{s.answered} of {s.sent} surveys answered ({pct(s.responseRate)})</div>
       </div>
       {total === 0 ? (
-        <div style={{ fontSize: 13, color: 'var(--t3)', marginTop: 10 }}>No answers yet. They show here as leavers reply.</div>
+        <div style={{ fontSize:16, color: 'var(--t3)', marginTop: 10 }}>No answers yet. They show here as leavers reply.</div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 18, marginTop: 12 }}>
           <div>
-            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--t3)', marginBottom: 8 }}>Main reasons</div>
+            <div style={{ fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 8 }}>Main reasons</div>
             <div style={{ display: 'grid', gap: 7 }}>
               {s.reasons.slice(0, 6).map((r) => (
                 <div key={r.key}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5 }}><span>{r.label}</span><span className="mono">{r.count}</span></div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize:16 }}><span>{r.label}</span><span className="mono">{r.count}</span></div>
                   <div style={{ height: 6, borderRadius: 3, background: 'var(--inset)', marginTop: 3 }}><div style={{ height: 6, borderRadius: 3, width: `${Math.max(4, (r.count / total) * 100)}%`, background: 'var(--acc)' }} /></div>
                 </div>
               ))}
             </div>
           </div>
           <div>
-            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--t3)', marginBottom: 8 }}>Average ratings (out of 5)</div>
+            <div style={{ fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 8 }}>Average ratings (out of 5)</div>
             <div style={{ display: 'grid', gap: 6 }}>
               {EXIT_RATINGS.map((r) => (
-                <div key={r.key} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5 }}>
+                <div key={r.key} style={{ display: 'flex', justifyContent: 'space-between', fontSize:16 }}>
                   <span>{r.label}</span>
                   <span className="mono" style={{ fontWeight: 700, color: s.ratings[r.key] == null ? 'var(--t4)' : s.ratings[r.key] < 3 ? 'var(--red)' : 'var(--t1)' }}>{s.ratings[r.key] == null ? '–' : s.ratings[r.key].toFixed(1)}</span>
                 </div>
               ))}
             </div>
-            <div style={{ fontSize: 12.5, marginTop: 12, color: 'var(--t2)', lineHeight: 1.6 }}>
+            <div style={{ fontSize:16, marginTop: 12, color: 'var(--t2)', lineHeight: 1.6 }}>
               Would work here again: <b>{s.wouldReturn.yes}</b> yes, {s.wouldReturn.maybe} maybe, {s.wouldReturn.no} no<br />
               Would recommend us: <b>{s.recommend.yes}</b> yes, {s.recommend.maybe} maybe, {s.recommend.no} no
             </div>
@@ -124,7 +124,7 @@ export function ExitSurveyCell({ person, survey, canRead, busy, onSend, onOpen }
       {state === 'answered' && <Badge tone="green">Answered</Badge>}
       {state === 'sent' && <Badge tone="blue" >Sent {day(survey.sentAt)}</Badge>}
       {state === 'expired' && <Badge tone="grey">Link expired</Badge>}
-      {state === 'none' && <span style={{ fontSize: 12, color: 'var(--t4)' }}>{noContact ? 'No email or mobile' : 'Not sent'}</span>}
+      {state === 'none' && <span style={{ fontSize:15, color: 'var(--t4)' }}>{noContact ? 'No email or mobile' : 'Not sent'}</span>}
       {state === 'answered' && canRead && <button className="btn btn-ghost btn-xs" onClick={() => onOpen?.(survey)}>Answers</button>}
       {state !== 'answered' && !noContact && (
         <button className="btn btn-ghost btn-xs" disabled={busy} onClick={() => onSend?.(person)}>{busy ? 'Sending…' : state === 'none' ? 'Send survey' : 'Send again'}</button>
@@ -147,12 +147,12 @@ export function ExitAnswersModal({ person, survey, onClose }) {
     <div className="modal-back" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal-box" style={{ maxWidth: 560 }}>
         <div style={{ fontSize: 17, fontWeight: 700 }}>Exit survey: {person?.name || 'leaver'}</div>
-        <div style={{ fontSize: 12.5, color: 'var(--t3)', marginTop: 4 }}>Answered {day(survey?.completedAt)}</div>
+        <div style={{ fontSize:16, color: 'var(--t3)', marginTop: 4 }}>Answered {day(survey?.completedAt)}</div>
         <div style={{ marginTop: 14, display: 'grid', gap: 0 }}>
           {rows.map(([k, v]) => (
             <div key={k} style={{ display: 'grid', gridTemplateColumns: 'minmax(120px, 40%) 1fr', gap: 12, padding: '9px 0', borderBottom: '1px solid var(--bdr)' }}>
-              <div style={{ fontSize: 12.5, color: 'var(--t3)' }}>{k}</div>
-              <div style={{ fontSize: 13.5, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{v}</div>
+              <div style={{ fontSize:16, color: 'var(--t3)' }}>{k}</div>
+              <div style={{ fontSize:16, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{v}</div>
             </div>
           ))}
         </div>

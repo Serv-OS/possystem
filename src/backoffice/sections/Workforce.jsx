@@ -374,19 +374,19 @@ export default function Workforce({ section, orgCtx }) {
   };
 
   return (
-    <div>
-      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16, marginBottom: 20, flexWrap: 'wrap' }}>
-        <div>
-          <div className="mono" style={{ fontSize: 10.5, letterSpacing: '.16em', textTransform: 'uppercase', color: 'var(--acc)' }}>Workforce · {locName}</div>
-          <h1 style={{ fontSize: 24, fontWeight: 700, letterSpacing: '-.02em', marginTop: 6 }}>{title}</h1>
-          <div style={{ fontSize: 13, color: 'var(--t3)', marginTop: 2 }}>{sub}</div>
+    <div className="sv-form sv-report" style={{ height: '100%', overflowY: 'auto', padding: '24px 32px 40px', boxSizing: 'border-box' }}>
+      <div className="sv-hello" style={{ marginBottom: 18 }}>
+        <div style={{ minWidth: 0 }}>
+          <div className="sv-where">Workforce, {locName}</div>
+          <h1 className="sv-h1">{title}</h1>
+          <p className="sv-sub">{sub}</p>
         </div>
-        <div style={{ flex: 1 }} />
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end' }}>
         {searchable && (
-          <div style={{ position: 'relative', width: 230, maxWidth: '100%' }}>
+          <div style={{ position: 'relative', width: 280, maxWidth: '100%' }}>
             <span style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--t3)', display: 'flex' }}><Icon name="search" size={14} /></span>
             <input data-testid="wf-staff-search" type="search" value={staffQuery} onChange={e => setStaffQuery(e.target.value)} placeholder="Search staff" aria-label="Search staff by name, email or mobile"
-              style={{ width: '100%', height: 32, padding: '0 10px 0 30px', borderRadius: 9, border: '1px solid var(--inset-border)', background: 'var(--inset)', color: 'var(--t1)', fontSize: 16, boxSizing: 'border-box' }} />
+              style={{ width: '100%', height: 44, padding: '0 12px 0 34px', borderRadius: 12, border: '1px solid var(--inset-border)', background: 'var(--inset)', color: 'var(--t1)', fontSize: 16, boxSizing: 'border-box' }} />
           </div>
         )}
         {['staff', 'rota', 'timeoff', 'availability', 'onboarding', 'compliance'].includes(key) && (
@@ -395,6 +395,7 @@ export default function Workforce({ section, orgCtx }) {
           </button>
         )}
         {key === 'staff' && <button className="btn btn-acc" onClick={() => setAddOpen(true)}><Icon name="plus" size={15} /> Add staff member</button>}
+        </div>
       </div>
 
       {locationId && regionFor !== locationId && <Card style={{ textAlign: 'center', padding: 44, color: 'var(--t3)' }}>Loading {locName}…</Card>}
@@ -455,18 +456,18 @@ function Card({ children, style }) {
 }
 function RoleChip({ role, roles = {} }) {
   const r = roles[role]; if (!r) return <span style={{ color: 'var(--t3)' }}>{role || '—'}</span>; const col = groupColor(r.grp);
-  return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: col }}><span style={{ width: 7, height: 7, borderRadius: '50%', background: col }} />{r.lbl}</span>;
+  return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize:15, fontWeight: 600, color: col }}><span style={{ width: 7, height: 7, borderRadius: '50%', background: col }} />{r.lbl}</span>;
 }
 const BADGE = { green: ['var(--grn-d)', 'var(--grn-b)', 'var(--grn)'], amber: ['rgba(245,166,35,.13)', 'rgba(245,166,35,.30)', 'var(--amber)'], red: ['var(--red-d)', 'var(--red-b)', 'var(--red)'], blue: ['var(--blu-d)', 'var(--blu-b)', 'var(--blu)'], grey: ['var(--inset)', 'var(--inset-border)', 'var(--t3)'] };
-function Badge({ tone = 'green', children }) { const [bg, bd, fg] = BADGE[tone] || BADGE.green; return <span style={{ display: 'inline-flex', alignItems: 'center', fontSize: 10.5, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: bg, border: `1px solid ${bd}`, color: fg, whiteSpace: 'nowrap' }}>{children}</span>; }
-const th = { padding: '11px 10px', textAlign: 'left', fontFamily: 'var(--font-mono)', fontSize: 9.5, fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--t3)', borderBottom: '1px solid var(--glass-border)' };
-const td = { padding: '10px 10px', borderBottom: '1px solid var(--bdr)', verticalAlign: 'middle', fontSize: 13 };
+function Badge({ tone = 'green', children }) { const [bg, bd, fg] = BADGE[tone] || BADGE.green; return <span style={{ display: 'inline-flex', alignItems: 'center', fontSize:15, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: bg, border: `1px solid ${bd}`, color: fg, whiteSpace: 'nowrap' }}>{children}</span>; }
+const th = { padding: '11px 10px', textAlign: 'left', fontFamily: 'var(--font-mono)', fontSize:15, fontWeight: 700, color: 'var(--t3)', borderBottom: '1px solid var(--glass-border)' };
+const td = { padding: '10px 10px', borderBottom: '1px solid var(--bdr)', verticalAlign: 'middle', fontSize:16 };
 function EmptyState({ icon = 'sparkle', title, body, cta, onCta }) {
   return (
     <Card style={{ textAlign: 'center', padding: 44, maxWidth: 560, margin: '0 auto' }}>
       <div style={{ width: 52, height: 52, borderRadius: 14, margin: '0 auto 14px', background: 'var(--inset)', border: '1px solid var(--inset-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--t3)' }}><Icon name={icon} size={24} /></div>
       <div style={{ fontSize: 17, fontWeight: 700 }}>{title}</div>
-      <div style={{ fontSize: 13, color: 'var(--t3)', marginTop: 8, lineHeight: 1.6 }}>{body}</div>
+      <div style={{ fontSize:16, color: 'var(--t3)', marginTop: 8, lineHeight: 1.6 }}>{body}</div>
       {cta && <button className="btn btn-acc" style={{ marginTop: 16 }} onClick={onCta}>{cta}</button>}
     </Card>
   );
@@ -492,18 +493,18 @@ function WfStaff({ staff, query = '', roles = {}, holidayHours = {}, headOffice 
             const rateLbl = ho ? (s.salaryAnnual ? salaryText(s.salaryAnnual) : 'No salary set') : hasOverride ? rateText(s.rateOverride) : baseRate;
             return (
               <tr key={s.id}>
-                <td style={td}><button onClick={() => onView?.(s)} title="View profile" style={{ display: 'flex', alignItems: 'center', gap: 9, background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}><span style={{ width: 28, height: 28, borderRadius: '50%', background: 'var(--inset)', border: '1px solid var(--inset-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 700, color: 'var(--t3)', flexShrink: 0 }}>{initials(s.name)}</span><b style={{ fontWeight: 600, color: 'var(--t1)', borderBottom: '1px dotted var(--bdr2)' }}>{s.name}</b></button></td>
+                <td style={td}><button onClick={() => onView?.(s)} title="View profile" style={{ display: 'flex', alignItems: 'center', gap: 9, background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}><span style={{ minWidth:36, minHeight:36, borderRadius: '50%', background: 'var(--inset)', border: '1px solid var(--inset-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize:15, fontWeight: 700, color: 'var(--t3)', flexShrink: 0 }}>{initials(s.name)}</span><b style={{ fontWeight: 600, color: 'var(--t1)', borderBottom: '1px dotted var(--bdr2)' }}>{s.name}</b></button></td>
                 <td style={td}><RoleChip role={s.role} roles={roles} /></td>
-                <td style={{ ...td, whiteSpace: 'nowrap' }}><span className="mono" style={{ fontSize: 12, fontWeight: 700 }}>{rateLbl}</span>{ho ? <span style={{ marginLeft: 6 }}><Badge tone="blue">Head office</Badge></span> : hasOverride && <span style={{ marginLeft: 6 }}><Badge tone="blue">override</Badge></span>}</td>
+                <td style={{ ...td, whiteSpace: 'nowrap' }}><span className="mono" style={{ fontSize:15, fontWeight: 700 }}>{rateLbl}</span>{ho ? <span style={{ marginLeft: 6 }}><Badge tone="blue">Head office</Badge></span> : hasOverride && <span style={{ marginLeft: 6 }}><Badge tone="blue">override</Badge></span>}</td>
                 <td style={{ ...td, color: 'var(--t2)' }}>{s.contractType || '—'}</td>
                 <td style={{ ...td, whiteSpace: 'nowrap' }}>
                   {isHourly(s, role)
-                    ? <><span className="mono" style={{ fontSize: 12, fontWeight: 700 }}>{Number(holidayHours[s.id] || 0).toFixed(1)}h</span><span style={{ fontSize: 11, color: 'var(--t4)', marginLeft: 5 }}>accrued</span></>
+                    ? <><span className="mono" style={{ fontSize:15, fontWeight: 700 }}>{Number(holidayHours[s.id] || 0).toFixed(1)}h</span><span style={{ fontSize:15, color: 'var(--t4)', marginLeft: 5 }}>accrued</span></>
                     : ukHoliday(pack) || s.holidayEntitlementDays != null
-                      ? <><span className="mono" style={{ fontSize: 12, fontWeight: 700 }}>{s.holidayEntitlementDays ?? FIXED_HOLIDAY_DAYS}d</span><span style={{ fontSize: 11, color: 'var(--t4)', marginLeft: 5 }}>fixed</span></>
-                      : <span style={{ fontSize: 11, color: 'var(--t4)' }}>By your policy</span>}
+                      ? <><span className="mono" style={{ fontSize:15, fontWeight: 700 }}>{s.holidayEntitlementDays ?? FIXED_HOLIDAY_DAYS}d</span><span style={{ fontSize:15, color: 'var(--t4)', marginLeft: 5 }}>fixed</span></>
+                      : <span style={{ fontSize:15, color: 'var(--t4)' }}>By your policy</span>}
                 </td>
-                <td style={{ ...td, fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--t2)' }}>{s.mobile || '—'}</td>
+                <td style={{ ...td, fontFamily: 'var(--font-mono)', fontSize:15, color: 'var(--t2)' }}>{s.mobile || '—'}</td>
                 <td style={td}>{s.posUserId ? <Badge tone="green">POS user ✓</Badge> : <button className="btn btn-ghost btn-xs" onClick={() => onSetPos(s)}>Set as POS user</button>}</td>
                 <td style={{ ...td, textAlign: 'right', whiteSpace: 'nowrap' }}><button className="btn btn-ghost btn-xs" onClick={() => onEdit(s)}>Edit</button> <button className="btn btn-ghost btn-xs" onClick={() => onRemove(s.id)} title="Remove"><Icon name="close" size={13} /></button></td>
               </tr>
@@ -532,12 +533,12 @@ function WfLeavers({ leavers, query = '', roles = {}, busyId = '', onView, onRei
         <tbody>
           {leavers.map(s => (
             <tr key={s.id}>
-              <td style={td}><button onClick={() => onView?.(s)} title="View their record" style={{ display: 'flex', alignItems: 'center', gap: 9, background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}><span style={{ width: 28, height: 28, borderRadius: '50%', background: 'var(--inset)', border: '1px solid var(--inset-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10.5, fontWeight: 700, color: 'var(--t3)' }}>{initials(s.name)}</span><span style={{ fontWeight: 600, color: 'var(--t2)' }}>{s.name}</span></button></td>
+              <td style={td}><button onClick={() => onView?.(s)} title="View their record" style={{ display: 'flex', alignItems: 'center', gap: 9, background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}><span style={{ minWidth:36, minHeight:36, borderRadius: '50%', background: 'var(--inset)', border: '1px solid var(--inset-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize:15, fontWeight: 700, color: 'var(--t3)' }}>{initials(s.name)}</span><span style={{ fontWeight: 600, color: 'var(--t2)' }}>{s.name}</span></button></td>
               <td style={td}><RoleChip role={s.role} roles={roles} /></td>
-              <td style={{ ...td, fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--t3)' }}>{dayWords(s.startDate) || 'Not set'}</td>
-              <td style={{ ...td, fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--t2)' }}>{dayWords(s.leaverDate) || 'Not set'}</td>
-              <td style={{ ...td, fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--t3)' }}>{s.mobile || 'None'}</td>
-              <td style={td}>{exit?.needsSql ? <span style={{ fontSize: 11.5, color: 'var(--t4)' }}>Needs a database update</span> : <ExitSurveyCell person={s} survey={surveyOf[s.id]} canRead={!!exit?.canRead} busy={exitBusy === s.id} onSend={onSendSurvey} onOpen={(sv) => onOpenSurvey?.(s, sv)} />}</td>
+              <td style={{ ...td, fontFamily: 'var(--font-mono)', fontSize:15, color: 'var(--t3)' }}>{dayWords(s.startDate) || 'Not set'}</td>
+              <td style={{ ...td, fontFamily: 'var(--font-mono)', fontSize:15, color: 'var(--t2)' }}>{dayWords(s.leaverDate) || 'Not set'}</td>
+              <td style={{ ...td, fontFamily: 'var(--font-mono)', fontSize:15, color: 'var(--t3)' }}>{s.mobile || 'None'}</td>
+              <td style={td}>{exit?.needsSql ? <span style={{ fontSize:15, color: 'var(--t4)' }}>Needs a database update</span> : <ExitSurveyCell person={s} survey={surveyOf[s.id]} canRead={!!exit?.canRead} busy={exitBusy === s.id} onSend={onSendSurvey} onOpen={(sv) => onOpenSurvey?.(s, sv)} />}</td>
               <td style={{ ...td, textAlign: 'right', whiteSpace: 'nowrap' }}>
                 <button className="btn btn-ghost btn-xs" onClick={() => onView?.(s)}>View</button>{' '}
                 <button className="btn btn-acc btn-xs" disabled={!!busyId} onClick={() => onReinstate?.(s)}>{busyId === s.id ? 'Reinstating…' : 'Reinstate'}</button>
@@ -562,7 +563,7 @@ function ExistingPersonModal({ found, data, locName, busy, onClose, onAddNew, on
     <div className="modal-back" onClick={e => e.target === e.currentTarget && onClose()}>
       <div className="modal-box" style={{ maxWidth: 500 }}>
         <div style={{ fontSize: 17, fontWeight: 700, marginBottom: 10 }}>{title}</div>
-        <div style={{ fontSize: 13.5, color: 'var(--t2)', lineHeight: 1.6 }}>
+        <div style={{ fontSize:16, color: 'var(--t2)', lineHeight: 1.6 }}>
           {here ? (
             <><b>{here.name}</b> is already on the team at {locName} ({here.why}). Adding {data.name || 'them'} again would make a second record for the same person.</>
           ) : gone ? (
@@ -575,12 +576,12 @@ function ExistingPersonModal({ found, data, locName, busy, onClose, onAddNew, on
           <div style={{ marginTop: 14, padding: '10px 12px', borderRadius: 12, background: 'var(--inset)', border: '1px solid var(--inset-border)' }}>
             <div style={{ ...labelStyle, marginBottom: 8 }}>{here || gone ? 'Also at another site' : 'On the system at'}</div>
             {others.slice(0, 5).map(m => (
-              <div key={m.id} style={{ fontSize: 13, color: 'var(--t1)', lineHeight: 1.7 }}>
+              <div key={m.id} style={{ fontSize:16, color: 'var(--t1)', lineHeight: 1.7 }}>
                 <b>{m.name}</b>, {m.site}: {m.leaver ? `left${m.leftOn ? ` on ${dayWords(m.leftOn)}` : ''}` : 'on the team'} <span style={{ color: 'var(--t4)' }}>({m.why})</span>
               </div>
             ))}
             {!here && !gone && (
-              <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 8, lineHeight: 1.55 }}>
+              <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 8, lineHeight: 1.55 }}>
                 {others.some(m => !m.leaver)
                   ? 'If they work at both sites, open their profile at the other site and use Sites, Also works at. That keeps one person with one PIN. Or add a separate record here.'
                   : 'Adding them here makes a new record at this site. Their holiday balance can be brought over afterwards: Time off, Holiday balances, Adjust.'}
@@ -605,8 +606,8 @@ function ExistingPersonModal({ found, data, locName, busy, onClose, onAddNew, on
   );
 }
 
-const inputStyle = { width: '100%', background: 'var(--bg3)', border: '1.5px solid var(--bdr2)', borderRadius: 10, padding: '10px 12px', height: 42, fontSize: 13, color: 'var(--t1)', fontFamily: 'inherit', outline: 'none' };
-const labelStyle = { display: 'block', fontFamily: 'var(--font-mono)', fontSize: 9.5, fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--t3)', marginBottom: 6 };
+const inputStyle = { width: '100%', background: 'var(--bg3)', border: '1.5px solid var(--bdr2)', borderRadius: 10, padding: '10px 12px', height: 42, fontSize:16, color: 'var(--t1)', fontFamily: 'inherit', outline: 'none' };
+const labelStyle = { display: 'block', fontFamily: 'var(--font-mono)', fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 6 };
 
 function AddStaffModal({ locName, staff: staffProp, draft = null, privateOk = true, roles = {}, sections = [], headOffice = false, onClose, onSave }) {
   const isEdit = !!staffProp;
@@ -655,12 +656,12 @@ function AddStaffModal({ locName, staff: staffProp, draft = null, privateOk = tr
     <div className="modal-back" onClick={e => e.target === e.currentTarget && onClose()}>
       <div className="modal-box" style={{ maxWidth: 480 }}>
         <div style={{ fontSize: 17, fontWeight: 700, marginBottom: 4 }}>{isEdit ? 'Edit staff member' : 'Add staff member'}</div>
-        <div style={{ fontSize: 13, color: 'var(--t3)', marginBottom: 16 }}>{isEdit ? `Editing ${staff.name}'s HR record at ${locName}.` : `HR record for ${locName}. Set them as a POS user afterwards to grant POS access.`}</div>
+        <div style={{ fontSize:16, color: 'var(--t3)', marginBottom: 16 }}>{isEdit ? `Editing ${staff.name}'s HR record at ${locName}.` : `HR record for ${locName}. Set them as a POS user afterwards to grant POS access.`}</div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
           <div style={{ gridColumn: '1 / -1' }}><label style={labelStyle}>Full name</label><input style={inputStyle} value={f.name} onChange={e => set('name', e.target.value)} placeholder="e.g. Jordan Lee" autoFocus /></div>
           <div><label style={labelStyle}>Position</label>
             {roleOpts.length === 0
-              ? <div style={{ ...inputStyle, display: 'flex', alignItems: 'center', height: 'auto', minHeight: 42, color: 'var(--amber)', fontSize: 12 }}>No positions yet. Add one in Workforce, Positions first.</div>
+              ? <div style={{ ...inputStyle, display: 'flex', alignItems: 'center', height: 'auto', minHeight: 42, color: 'var(--amber)', fontSize:15 }}>No positions yet. Add one in Workforce, Positions first.</div>
               : <select style={inputStyle} value={f.role} onChange={e => set('role', e.target.value)}>
                   {!f.role && <option value="">{isEdit && staff.role ? 'Their position was removed: pick one' : 'Pick a position'}</option>}
                   {roleOpts.map(([k, r]) => <option key={k} value={k}>{r.lbl}</option>)}
@@ -670,18 +671,18 @@ function AddStaffModal({ locName, staff: staffProp, draft = null, privateOk = tr
           <div><label style={labelStyle}>Contract</label><select style={inputStyle} value={f.contractType} onChange={e => set('contractType', e.target.value)}><option value="zeroHours">Zero hours</option><option value="partTime">Part time</option><option value="fullTime">Full time</option><option value="salaried">Salaried</option></select></div>
           {headOffice && (
             <div style={{ gridColumn: '1 / -1', padding: '12px 14px', borderRadius: 12, background: 'var(--inset)', border: '1px solid var(--inset-border)' }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13.5, fontWeight: 700, color: 'var(--t1)', cursor: 'pointer' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize:17, fontWeight: 700, color: 'var(--t1)', cursor: 'pointer' }}>
                 <input type="checkbox" checked={ho.on} onChange={e => setHo(p => ({ ...p, on: e.target.checked }))} />
                 Head office
               </label>
-              <div style={{ fontSize: 11.5, color: 'var(--t3)', marginTop: 6, lineHeight: 1.5 }}>
+              <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 6, lineHeight: 1.5 }}>
                 Paid their annual salary each pay period. No clock in, not on the rota, and not in {locName}'s labour. Shown as Head office in the Owner app.
               </div>
               {ho.on && (
                 <div style={{ marginTop: 10 }}>
                   <label style={labelStyle}>Annual salary ({pack.currencySymbol})</label>
                   <input style={inputStyle} value={ho.salary} onChange={e => setHo(p => ({ ...p, salary: e.target.value.replace(/[^0-9.]/g, '') }))} placeholder="e.g. 45000" inputMode="decimal" />
-                  {!ho.salary && <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 6 }}>No salary set: nothing is paid until you add one.</div>}
+                  {!ho.salary && <div style={{ fontSize:15, color: 'var(--amber)', marginTop: 6 }}>No salary set: nothing is paid until you add one.</div>}
                 </div>
               )}
             </div>
@@ -704,7 +705,7 @@ function AddStaffModal({ locName, staff: staffProp, draft = null, privateOk = tr
                   );
                 })}
               </div>
-              <div style={{ fontSize: 10.5, color: 'var(--t4)', marginTop: 6, lineHeight: 1.5 }}>
+              <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 6, lineHeight: 1.5 }}>
                 Used to place their shifts on the rota’s <b>By section</b> view when a shift has no section of its own, and to target them with a section announcement. A shift’s own section always wins.
               </div>
             </div>
@@ -730,21 +731,21 @@ function AddStaffModal({ locName, staff: staffProp, draft = null, privateOk = tr
               </div>
             </div>
             {pcBad
-              ? <div style={{ fontSize: 10.5, color: 'var(--red)', marginTop: 4 }}>That {postcodeWord(pack.country)} does not look right. It should look like {postcodeExample(pack.country)}.</div>
+              ? <div style={{ fontSize:15, color: 'var(--red)', marginTop: 4 }}>That {postcodeWord(pack.country)} does not look right. It should look like {postcodeExample(pack.country)}.</div>
               : String(f.address || '').trim() && !String(f.postcode || '').trim() && postcodeRequired(pack.country)
-                ? <div style={{ fontSize: 10.5, color: 'var(--amber)', marginTop: 4 }}>No postcode yet. Payroll needs it: add it here, or they can add it in the staff app.</div>
+                ? <div style={{ fontSize:15, color: 'var(--amber)', marginTop: 4 }}>No postcode yet. Payroll needs it: add it here, or they can add it in the staff app.</div>
                 : null}
           </div>
           {usFields ? (<>
             <div><label style={labelStyle}>SSN (last 4 only)</label><input style={{ ...inputStyle, fontFamily: 'var(--font-mono)' }} value={f.ssnLast4} onChange={e => set('ssnLast4', e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder={isEdit && !privateOk ? 'Hidden: type 4 digits to replace' : '1234'} inputMode="numeric" />
-              <div style={{ fontSize: 10.5, color: 'var(--t4)', marginTop: 4 }}>Never the whole number.</div></div>
+              <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 4 }}>Never the whole number.</div></div>
             <div><label style={labelStyle}>Payroll employee ID</label><input style={{ ...inputStyle, fontFamily: 'var(--font-mono)' }} value={f.payrollEmployeeId} onChange={e => set('payrollEmployeeId', e.target.value.slice(0, 40))} placeholder="From your payroll provider" />
-              <div style={{ fontSize: 10.5, color: 'var(--t4)', marginTop: 4 }}>Included in the US payroll export.</div></div>
+              <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 4 }}>Included in the US payroll export.</div></div>
           </>) : (
           <div style={{ gridColumn: '1 / -1' }}><label style={labelStyle}>National Insurance number</label><input style={{ ...inputStyle, fontFamily: 'var(--font-mono)', textTransform: 'uppercase' }} value={f.niNumber} onChange={e => set('niNumber', e.target.value.toUpperCase().replace(/[^A-Z0-9 ]/g, '').slice(0, 13))} placeholder={isEdit && !privateOk ? 'Hidden: type a new one to replace it' : 'QQ 12 34 56 C'} />
-            <div style={{ fontSize: 10.5, color: 'var(--t4)', marginTop: 4 }}>Needed by your payroll company — included in the payroll export.</div></div>
+            <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 4 }}>Needed by your payroll company — included in the payroll export.</div></div>
           )}
-          <div style={{ gridColumn: '1 / -1', marginTop: 4 }}><div className="mono" style={{ fontSize: 9.5, fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--acc)' }}>Emergency contact</div></div>
+          <div style={{ gridColumn: '1 / -1', marginTop: 4 }}><div className="mono" style={{ fontSize:15, fontWeight: 700, color: 'var(--acc)' }}>Emergency contact</div></div>
           <div><label style={labelStyle}>Contact name</label><input style={inputStyle} value={f.ecName} onChange={e => set('ecName', e.target.value)} placeholder="e.g. Sam Lee" /></div>
           <div><label style={labelStyle}>Contact phone</label><input style={inputStyle} value={f.ecPhone} onChange={e => set('ecPhone', e.target.value)} placeholder={pack.country === 'US' ? '(801) 555-1234' : '+44 7700 900000'} /></div>
           <div style={{ gridColumn: '1 / -1' }}><label style={labelStyle}>Relationship</label><input style={inputStyle} value={f.ecRelation} onChange={e => set('ecRelation', e.target.value)} placeholder="e.g. Partner, Parent" /></div>
@@ -840,7 +841,7 @@ function StaffDetailModal({ staff: s0, privateOk: privateOk0 = true, roles = {},
     ['Date of birth', (pack.country === 'US' ? dateNumeric(s.dob) : s.dob) || '—'], ['Start date', (pack.country === 'US' ? dateNumeric(s.startDate) : s.startDate) || '—'],
     // 5.12.89 (HR feedback, 23 Nov 2026): an address with no postcode is flagged (payroll needs it).
     ['Address', !s.address ? '—' : addressIncomplete(s.address, pack.country)
-      ? <>{s.address}<div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--amber)', marginTop: 3 }}>Address incomplete: no postcode.{leaver ? '' : ' Edit details to add it, or ask them to add it in the staff app.'}</div></>
+      ? <>{s.address}<div style={{ fontSize:15, fontWeight: 700, color: 'var(--amber)', marginTop: 3 }}>Address incomplete: no postcode.{leaver ? '' : ' Edit details to add it, or ask them to add it in the staff app.'}</div></>
       : s.address],
     ['Emergency contact', s.emergencyContact ? `${s.emergencyContact.name || '—'}${s.emergencyContact.phone ? ` · ${s.emergencyContact.phone}` : ''}${s.emergencyContact.relationship ? ` (${s.emergencyContact.relationship})` : ''}` : '—'],
     // v5.11.101: the payroll fields follow the venue (UK: NI number; US: SSN last 4 and the payroll id).
@@ -862,7 +863,7 @@ function StaffDetailModal({ staff: s0, privateOk: privateOk0 = true, roles = {},
         </div>
         {leaver && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 14px', borderRadius: 12, background: 'var(--inset)', border: '1px solid var(--inset-border)', marginBottom: 16, flexWrap: 'wrap' }}>
-            <div style={{ flex: 1, minWidth: 200, fontSize: 12.5, color: 'var(--t2)', lineHeight: 1.5 }}>
+            <div style={{ flex: 1, minWidth: 200, fontSize:16, color: 'var(--t2)', lineHeight: 1.5 }}>
               <b>{s.name} has left{s.leaverDate ? ` (${dayWords(s.leaverDate)})` : ''}.</b> This record is read only. Reinstate them to bring it back as it was.
             </div>
             <button className="btn btn-acc btn-sm" disabled={reinstating} onClick={() => onReinstate?.(s)}>{reinstating ? 'Reinstating…' : 'Reinstate'}</button>
@@ -871,7 +872,7 @@ function StaffDetailModal({ staff: s0, privateOk: privateOk0 = true, roles = {},
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px 18px', marginBottom: 18 }}>
           {fields.map(([k, v]) => (
-            <div key={k}><div style={labelStyle}>{k}</div><div style={{ fontSize: 13.5, color: 'var(--t1)', marginTop: 2 }}>{v}</div></div>
+            <div key={k}><div style={labelStyle}>{k}</div><div style={{ fontSize:16, color: 'var(--t1)', marginTop: 2 }}>{v}</div></div>
           ))}
         </div>
 
@@ -882,14 +883,14 @@ function StaffDetailModal({ staff: s0, privateOk: privateOk0 = true, roles = {},
           </div>
           <div style={{ padding: '12px 14px', borderRadius: 12, background: 'var(--inset)', border: '1px solid var(--inset-border)' }}>
             <div style={labelStyle}>Onboarding</div>
-            <div style={{ fontSize: 13.5, marginTop: 6 }}>{data.onb ? (data.onb.status === 'complete' ? <Badge tone="green">Complete</Badge> : <Badge tone="amber">In progress</Badge>) : <span style={{ color: 'var(--t4)' }}>Not started</span>}</div>
+            <div style={{ fontSize:16, marginTop: 6 }}>{data.onb ? (data.onb.status === 'complete' ? <Badge tone="green">Complete</Badge> : <Badge tone="amber">In progress</Badge>) : <span style={{ color: 'var(--t4)' }}>Not started</span>}</div>
           </div>
         </div>
 
         {leaver ? null : pack.bankDetails ? <>
           <SectionTitle>Bank details (for payroll)</SectionTitle>
           <BankPanel s={s} ctx={ctx} showToast={showToast} onPatch={onPatch} />
-        </> : <div style={{ fontSize: 12, color: 'var(--t3)', marginBottom: 16 }}>Bank details are held by your payroll provider for a US venue, so they are not kept here.</div>}
+        </> : <div style={{ fontSize:15, color: 'var(--t3)', marginBottom: 16 }}>Bank details are held by your payroll provider for a US venue, so they are not kept here.</div>}
 
         {!leaver && <>
         <SectionTitle>Contract</SectionTitle>
@@ -898,7 +899,7 @@ function StaffDetailModal({ staff: s0, privateOk: privateOk0 = true, roles = {},
 
         <SectionTitle>Staff app</SectionTitle>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 12.5, color: 'var(--t3)' }}>
+          <span style={{ fontSize:16, color: 'var(--t3)' }}>
             {s.email ? 'Email them a link to create (or reset) their staff app login.' : 'Add an email address to invite them to the staff app.'}
           </span>
           <button className="btn btn-ghost btn-sm" disabled={!s.email || inviteBusy}
@@ -928,12 +929,12 @@ function StaffDetailModal({ staff: s0, privateOk: privateOk0 = true, roles = {},
                 return (
                 <Fragment key={d.id}>
                 {grp !== prevGrp && (
-                  <tr><td colSpan={4} style={{ padding: '8px 8px 3px', fontSize: 10, fontWeight: 700, letterSpacing: '.14em', textTransform: 'uppercase', color: 'var(--t4)' }}>{GROUP_LABEL[grp]}</td></tr>
+                  <tr><td colSpan={4} style={{ padding: '8px 8px 3px', fontSize:15, fontWeight: 700, color: 'var(--t4)' }}>{GROUP_LABEL[grp]}</td></tr>
                 )}
                 <tr>
                   <td style={{ ...td, padding: '7px 8px' }}>{DOC_LABEL[d.type] || d.type}</td>
                   <td style={{ ...td, padding: '7px 8px' }}><Badge tone={tone}>{lbl}</Badge></td>
-                  <td style={{ ...td, padding: '7px 8px', fontFamily: 'var(--font-mono)', color: 'var(--t3)', fontSize: 12 }}>{(activeRegionPack().country === 'US' ? dateNumeric(d.expiry) : d.expiry) || '—'}</td>
+                  <td style={{ ...td, padding: '7px 8px', fontFamily: 'var(--font-mono)', color: 'var(--t3)', fontSize:15 }}>{(activeRegionPack().country === 'US' ? dateNumeric(d.expiry) : d.expiry) || '—'}</td>
                   <td style={{ ...td, padding: '7px 8px', textAlign: 'right' }}><DetailDocView path={d.fileUrl} /></td>
                 </tr>
                 </Fragment>
@@ -949,7 +950,7 @@ function StaffDetailModal({ staff: s0, privateOk: privateOk0 = true, roles = {},
             <tbody>
               {data.timesheets.map(t => (
                 <tr key={t.id}>
-                  <td style={{ ...td, padding: '7px 8px', fontFamily: 'var(--font-mono)', fontSize: 12 }}>{t.clockIn ? localeDateString(new Date(t.clockIn), { day: '2-digit', month: 'short' }) : '—'}</td>
+                  <td style={{ ...td, padding: '7px 8px', fontFamily: 'var(--font-mono)', fontSize:15 }}>{t.clockIn ? localeDateString(new Date(t.clockIn), { day: '2-digit', month: 'short' }) : '—'}</td>
                   <td style={{ ...td, padding: '7px 8px', textAlign: 'right', fontFamily: 'var(--font-mono)' }}>{Number(t.actualHours || 0).toFixed(2)}</td>
                   <td style={{ ...td, padding: '7px 8px' }}><Badge tone={t.status === 'approved' ? 'green' : 'grey'}>{t.status}</Badge></td>
                   <td style={{ ...td, padding: '7px 8px', textAlign: 'right', fontFamily: 'var(--font-mono)' }}>{t.payAmount != null ? money(t.payAmount, 2) : '—'}</td>
@@ -1042,45 +1043,45 @@ function SitesPanel({ s, ctx, roles = {}, showToast, onChanged }) {
     <div style={{ marginBottom: 16 }}>
       {linked.length > 0 ? (
         <div style={box}>
-          <div style={{ fontSize: 12.5, color: 'var(--t2)', marginBottom: 6 }}>
+          <div style={{ fontSize:16, color: 'var(--t2)', marginBottom: 6 }}>
             {/* 5.12.57: the 40 hour overtime week is a US rule: a UK site does not mention it. */}
             <b>Also works at</b>. {activeRegionPack().country === 'US' ? 'Their hours at every site count toward one 40 hour week for overtime. ' : ''}Their PIN, card and own details are the same everywhere.
           </div>
           {linked.map(l => (
-            <div key={l.staffId} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, padding: '3px 0' }}>
+            <div key={l.staffId} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize:16, padding: '3px 0' }}>
               <b>{l.site}</b><span style={{ color: 'var(--t3)' }}>{roleName(l.role, l.locationId)}{l.rateHidden ? ' · rate hidden' : l.rate != null ? ` · ${rateText(l.rate)}` : ''}</span>
               {l.leaver && <Badge tone="grey">Leaver</Badge>}
             </div>
           ))}
           {/* 5.12.55: holiday and PTO are earned at every site and taken at the primary location. */}
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 12.5, marginTop: 8 }}>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize:16, marginTop: 8 }}>
             <span style={{ color: 'var(--t2)' }}><b>Primary location</b> for holiday and PTO:</span>
-            <select className="input" style={{ padding: '4px 8px', fontSize: 12.5 }} disabled={!!busy}
+            <select className="input" style={{ padding: '4px 8px', fontSize:16 }} disabled={!!busy}
               value={s.primaryVenueId || ctx.locationId}
               onChange={e => run('primary', () => setPrimaryLocation(s.id, e.target.value), 'Primary location saved')}>
               {[{ locationId: ctx.locationId, site: ctx.locName }, ...linked.filter(l => !l.leaver)].map(o => <option key={o.locationId} value={o.locationId}>{o.site}</option>)}
             </select>
-            <span style={{ color: 'var(--t4)', fontSize: 11.5 }}>Earned at every site into one balance; time off is taken and paid here.</span>
+            <span style={{ color: 'var(--t4)', fontSize:15 }}>Earned at every site into one balance; time off is taken and paid here.</span>
           </div>
           <div style={{ marginTop: 8 }}>
             {!confirmUnlink
               ? <button className="btn btn-ghost btn-xs" disabled={!!busy} onClick={() => setConfirmUnlink(true)}>Unlink from other sites</button>
-              : <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center', fontSize: 12 }}>
+              : <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center', fontSize:15 }}>
                   <span style={{ color: 'var(--t3)' }}>Their hours here will count on their own and their PIN stops sharing.</span>
                   <button className="btn btn-ghost btn-xs" onClick={() => setConfirmUnlink(false)}>Keep</button>
                   <button className="btn btn-acc btn-xs" disabled={!!busy} onClick={() => run('unlink', () => unlinkStaffRecord(s.id), `${s.name} is now at ${ctx.locName} only`)}>{busy === 'unlink' ? 'Unlinking…' : 'Unlink'}</button>
                 </span>}
           </div>
         </div>
-      ) : <div style={{ fontSize: 12.5, color: 'var(--t3)', marginBottom: 8 }}>Works at {ctx.locName} only.</div>}
+      ) : <div style={{ fontSize:16, color: 'var(--t3)', marginBottom: 8 }}>Works at {ctx.locName} only.</div>}
 
       {candidates.map(c => (
         <div key={c.staffId} style={{ ...box, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 13 }}>Looks like the same person at <b>{c.site}</b>: {c.name} ({c.why})</span>
+          <span style={{ fontSize:16 }}>Looks like the same person at <b>{c.site}</b>: {c.name} ({c.why})</span>
           <span style={{ flex: 1 }} />
           {confirmLink !== c.staffId
             ? <button className="btn btn-ghost btn-xs" disabled={!!busy} onClick={() => setConfirmLink(c.staffId)}>Link</button>
-            : <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center', fontSize: 12 }}>
+            : <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center', fontSize:15 }}>
                 <span style={{ color: 'var(--t3)' }}>Their details and POS PIN at {c.site} become this record's.</span>
                 <button className="btn btn-ghost btn-xs" onClick={() => setConfirmLink(null)}>Cancel</button>
                 <button className="btn btn-acc btn-xs" disabled={!!busy} onClick={() => run('link', () => linkStaffRecords(s.id, c.staffId), `${s.name} linked with ${c.site}`)}>{busy === 'link' ? 'Linking…' : 'Link them'}</button>
@@ -1090,7 +1091,7 @@ function SitesPanel({ s, ctx, roles = {}, showToast, onChanged }) {
 
       {canAdd.length > 0 && (
         <div style={box}>
-          <div style={{ fontSize: 12.5, color: 'var(--t2)', marginBottom: 8 }}><b>Also works at</b>: tick every site that applies, with their position and pay rate there.</div>
+          <div style={{ fontSize:16, color: 'var(--t2)', marginBottom: 8 }}><b>Also works at</b>: tick every site that applies, with their position and pay rate there.</div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: pickedIds.length ? 10 : 0 }}>
             {canAdd.map(x => {
               const on = !!picked[x.id];
@@ -1109,7 +1110,7 @@ function SitesPanel({ s, ctx, roles = {}, showToast, onChanged }) {
             <>
               {canAdd.filter(x => picked[x.id]).map(x => (
                 <div key={x.id} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 6 }}>
-                  <b style={{ fontSize: 13, minWidth: 110 }}>{x.name}</b>
+                  <b style={{ fontSize:16, minWidth: 110 }}>{x.name}</b>
                   <select value={picked[x.id].role} onChange={e => setPicked(p => ({ ...p, [x.id]: { ...p[x.id], role: e.target.value } }))}
                     style={{ ...inputStyle, width: 'auto', minWidth: 130, height: 36, padding: '6px 10px' }} aria-label={`Position at ${x.name}`}>
                     {(siteRoles[x.id] || []).length === 0 && <option value={s.role || ''}>{roleName(s.role)}</option>}
@@ -1140,8 +1141,8 @@ function SitesPanel({ s, ctx, roles = {}, showToast, onChanged }) {
   );
 }
 
-function SectionTitle({ children }) { return <div className="mono" style={{ fontSize: 10, fontWeight: 700, letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--t3)', margin: '4px 0 8px' }}>{children}</div>; }
-function Muted({ children }) { return <div style={{ fontSize: 13, color: 'var(--t3)', padding: '6px 0 14px' }}>{children}</div>; }
+function SectionTitle({ children }) { return <div className="mono" style={{ fontSize:15, fontWeight: 700, color: 'var(--t3)', margin: '4px 0 8px' }}>{children}</div>; }
+function Muted({ children }) { return <div style={{ fontSize:16, color: 'var(--t3)', padding: '6px 0 14px' }}>{children}</div>; }
 
 // Payroll bank details — full sort code + account number, editable in place.
 // Older records may only hold the masked copy (full storage landed later);
@@ -1169,17 +1170,17 @@ function BankPanel({ s, ctx, showToast, onPatch }) {
     <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 12, background: 'var(--inset)', border: '1px solid var(--inset-border)', marginBottom: 16 }}>
       <div style={{ flex: 1, minWidth: 0 }}>
         {s.bankAccountName && (s.bankAccount || s.bankMasked) && (
-          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--t1)', marginBottom: 2 }}>{s.bankAccountName}</div>
+          <div style={{ fontSize:17, fontWeight: 700, color: 'var(--t1)', marginBottom: 2 }}>{s.bankAccountName}</div>
         )}
         {s.bankAccount ? (
           <div style={{ fontFamily: 'var(--font-mono)', fontSize: 15, fontWeight: 700 }}>{s.bankSortCode || '——'}&ensp;{s.bankAccount}</div>
         ) : s.bankMasked ? (
           <>
             <div style={{ fontFamily: 'var(--font-mono)', fontSize: 15, fontWeight: 700 }}>{s.bankSortCode || '——'}&ensp;{s.bankMasked}</div>
-            <div style={{ fontSize: 11.5, color: 'var(--amber)', marginTop: 2 }}>Only a masked copy is on file — re-enter the account number once to store it in full for payroll.</div>
+            <div style={{ fontSize:15, color: 'var(--amber)', marginTop: 2 }}>Only a masked copy is on file — re-enter the account number once to store it in full for payroll.</div>
           </>
         ) : (
-          <div style={{ fontSize: 13, color: 'var(--t4)' }}>Not captured yet.</div>
+          <div style={{ fontSize:16, color: 'var(--t4)' }}>Not captured yet.</div>
         )}
       </div>
       <button className="btn btn-ghost btn-xs" onClick={open}>{s.bankMasked || s.bankAccount ? 'Edit' : 'Enter'}</button>
@@ -1187,9 +1188,9 @@ function BankPanel({ s, ctx, showToast, onPatch }) {
         <div className="modal-back" onClick={e => e.target === e.currentTarget && setEditing(false)}>
           <div className="modal-box" style={{ maxWidth: 400 }}>
             <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 4 }}>Bank details — {s.name}</div>
-            <div style={{ fontSize: 12.5, color: 'var(--t3)', marginBottom: 16 }}>For payroll. Stored in full on the staff record (org-fenced) so you can pay them via BACS.</div>
+            <div style={{ fontSize:16, color: 'var(--t3)', marginBottom: 16 }}>For payroll. Stored in full on the staff record (org-fenced) so you can pay them via BACS.</div>
             <div style={{ marginBottom: 12 }}><label style={labelStyle}>Account name</label><input style={inputStyle} value={acctName} onChange={e => setAcctName(e.target.value)} placeholder="Name on the bank account" />
-              <div style={{ fontSize: 11.5, color: 'var(--t3)', marginTop: 4 }}>As it appears at the bank — checked against the payee warning when paying manually. May differ from their own name (joint or parent account).</div>
+              <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 4 }}>As it appears at the bank — checked against the payee warning when paying manually. May differ from their own name (joint or parent account).</div>
             </div>
             <div style={{ marginBottom: 12 }}><label style={labelStyle}>Sort code</label><input style={inputStyle} value={sort} onChange={e => setSort(e.target.value)} placeholder="00-00-00" inputMode="numeric" /></div>
             <div style={{ marginBottom: 18 }}><label style={labelStyle}>Account number</label><input style={inputStyle} value={acct} onChange={e => setAcct(e.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="12345678" inputMode="numeric" /></div>
@@ -1253,16 +1254,16 @@ function ContractPanel({ s, role, onb, loading, ctx, showToast, onCase }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 12, background: 'var(--inset)', border: '1px solid var(--inset-border)', marginBottom: 16, flexWrap: 'wrap' }}>
       <div style={{ flex: 1, minWidth: 160 }}>
-        {loading ? <span style={{ fontSize: 13, color: 'var(--t3)' }}>Loading…</span>
+        {loading ? <span style={{ fontSize:16, color: 'var(--t3)' }}>Loading…</span>
           : meta.signature ? (<>
             <Badge tone="green">Signed</Badge>
-            <div style={{ fontSize: 11.5, color: 'var(--t3)', marginTop: 4 }}>By {meta.signature.name} · {localeDateString(new Date(meta.signature.signedAt))}</div>
+            <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 4 }}>By {meta.signature.name} · {localeDateString(new Date(meta.signature.signedAt))}</div>
           </>)
             : hasContract ? (<>
               <Badge tone="amber">Awaiting signature</Badge>
-              {meta.contractSentAt && <div style={{ fontSize: 11.5, color: 'var(--t3)', marginTop: 4 }}>Link emailed {localeDateString(new Date(meta.contractSentAt))}</div>}
+              {meta.contractSentAt && <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 4 }}>Link emailed {localeDateString(new Date(meta.contractSentAt))}</div>}
             </>)
-              : <span style={{ fontSize: 13, color: 'var(--t4)' }}>No contract issued yet.</span>}
+              : <span style={{ fontSize:16, color: 'var(--t4)' }}>No contract issued yet.</span>}
       </div>
       {!loading && (
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
@@ -1296,7 +1297,7 @@ function PosUserModal({ staff, roles = {}, taken = [], onClose, onSave }) {
     <div className="modal-back" onClick={e => e.target === e.currentTarget && onClose()}>
       <div className="modal-box" style={{ maxWidth: 400 }}>
         <div style={{ fontSize: 17, fontWeight: 700, marginBottom: 4 }}>Set {staff.name} as a POS user</div>
-        <div style={{ fontSize: 13, color: 'var(--t3)', marginBottom: 16 }}>Creates a POS login on the Team page. They'll use this 4-digit PIN to clock in and operate the POS.</div>
+        <div style={{ fontSize:16, color: 'var(--t3)', marginBottom: 16 }}>Creates a POS login on the Team page. They'll use this 4-digit PIN to clock in and operate the POS.</div>
         <div style={{ marginBottom: 12 }}><label style={labelStyle}>POS role</label><select style={inputStyle} value={role} onChange={e => setRole(e.target.value)}>{POS_ROLES.map(r => <option key={r} value={r}>{r}</option>)}</select></div>
         <div style={{ marginBottom: 12 }}>
           <label style={labelStyle}>4-digit PIN</label>
@@ -1304,9 +1305,9 @@ function PosUserModal({ staff, roles = {}, taken = [], onClose, onSave }) {
             <input style={{ ...inputStyle, letterSpacing: 6, fontFamily: 'var(--font-mono)', fontSize: 18, ...(clash ? { borderColor: 'var(--red)' } : {}) }} value={pin} onChange={e => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="0000" inputMode="numeric" />
             <button type="button" className="btn btn-ghost" style={{ flexShrink: 0 }} onClick={() => setPin(generatePin(taken))} title="Pick a PIN nobody else at this site has"><Icon name="sparkle" size={14} /> Generate</button>
           </div>
-          {clash && <div style={{ fontSize: 11.5, color: 'var(--red)', marginTop: 5 }}>Someone at this site already has that PIN. Pick another or press Generate.</div>}
+          {clash && <div style={{ fontSize:15, color: 'var(--red)', marginTop: 5 }}>Someone at this site already has that PIN. Pick another or press Generate.</div>}
         </div>
-        <label style={{ display: 'flex', alignItems: 'flex-start', gap: 9, marginBottom: 16, fontSize: 12.5, color: hasMobile ? 'var(--t2)' : 'var(--t4)', lineHeight: 1.45, cursor: hasMobile ? 'pointer' : 'default' }}>
+        <label style={{ display: 'flex', alignItems: 'flex-start', gap: 9, marginBottom: 16, fontSize:16, color: hasMobile ? 'var(--t2)' : 'var(--t4)', lineHeight: 1.45, cursor: hasMobile ? 'pointer' : 'default' }}>
           <input type="checkbox" checked={sendText && hasMobile} disabled={!hasMobile} onChange={e => setSendText(e.target.checked)} style={{ marginTop: 2 }} />
           <span>{hasMobile ? <>Text the PIN to {staff.name.split(' ')[0]} on <b className="mono">{staff.mobile}</b></> : 'No mobile on their staff record, so the PIN cannot be texted. Tell them yourself.'}</span>
         </label>

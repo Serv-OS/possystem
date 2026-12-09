@@ -48,7 +48,7 @@ const ROLE_DEFAULTS = {
   Host:      ['waitlist'],
 };
 
-const inp = { background:'var(--bg3)', border:'1.5px solid var(--bdr2)', borderRadius:9, padding:'8px 11px', color:'var(--t1)', fontSize:13, fontFamily:'inherit', outline:'none', width:'100%', boxSizing:'border-box' };
+const inp = { background:'var(--bg3)', border:'1.5px solid var(--bdr2)', borderRadius:9, padding:'8px 11px', color:'var(--t1)', fontSize:16, fontFamily:'inherit', outline:'none', width:'100%', boxSizing:'border-box' };
 
 function initials(name) {
   return (name||'').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2) || '?';
@@ -69,7 +69,7 @@ function SectionPicker({ ticks, onChange, disabled = false }) {
   const franchisee = sameSections(ticks, [...FRANCHISEE_SECTIONS]);
   const toggle = (key) => onChange(ticks.includes(key) ? ticks.filter(k => k !== key) : [...ticks, key]);
   const shortcut = (on) => ({
-    padding:'5px 12px', borderRadius:10, cursor: disabled ? 'default' : 'pointer', fontFamily:'inherit', fontSize:12, fontWeight:700,
+    padding:'5px 12px', borderRadius:10, cursor: disabled ? 'default' : 'pointer', fontFamily:'inherit', fontSize:15, fontWeight:700,
     border:`1.5px solid ${on ? 'var(--acc)' : 'var(--bdr2)'}`, background: on ? 'var(--acc-d)' : 'var(--bg3)', color: on ? 'var(--acc)' : 'var(--t2)',
   });
   return (
@@ -78,7 +78,7 @@ function SectionPicker({ ticks, onChange, disabled = false }) {
         <button type="button" disabled={disabled} onClick={() => onChange([...BO_SECTION_KEYS])} style={shortcut(all)}>Everything</button>
         <button type="button" disabled={disabled} onClick={() => onChange([...FRANCHISEE_SECTIONS])} style={shortcut(franchisee)}>Franchisee</button>
       </div>
-      <div style={{ fontSize:11, color:'var(--t3)', marginBottom:8 }}>Franchisee is {describeSections([...FRANCHISEE_SECTIONS])}.</div>
+      <div style={{ fontSize:15, color:'var(--t3)', marginBottom:8 }}>Franchisee is {describeSections([...FRANCHISEE_SECTIONS])}.</div>
       <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:4 }}>
         {SECTIONS.map(({ key, label }) => {
           const has = ticks.includes(key);
@@ -89,7 +89,7 @@ function SectionPicker({ ticks, onChange, disabled = false }) {
               <span style={{ width:16, height:16, borderRadius:4, border:`2px solid ${has ? 'var(--acc)' : 'var(--bdr2)'}`, background: has ? 'var(--acc)' : 'transparent', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}>
                 {has && <span style={{ width:6, height:6, borderRadius:1, background:'#0b0c10' }}/>}
               </span>
-              <span style={{ fontSize:12, fontWeight: has ? 600 : 400, color: has ? 'var(--acc)' : 'var(--t1)' }}>{label}</span>
+              <span style={{ fontSize:15, fontWeight: has ? 600 : 400, color: has ? 'var(--acc)' : 'var(--t1)' }}>{label}</span>
             </button>
           );
         })}
@@ -683,27 +683,27 @@ export default function StaffManager({ orgCtx = null } = {}) {
       <div data-testid="bo-section-access" style={{ borderTop:'1px solid var(--bdr)', paddingTop:10, marginBottom:8 }}>
         <div style={{ display:'flex', alignItems:'flex-start', gap:10 }}>
           <div style={{ flex:1 }}>
-            <div style={{ fontSize:12, fontWeight:700, color:'var(--t1)', marginBottom:2 }}>What can they open?</div>
-            <div style={{ fontSize:12, color: link.sections === undefined && !everything ? 'var(--red)' : 'var(--t2)', fontWeight:600 }}>{words}</div>
-            {why && <div style={{ fontSize:10, color:'var(--t3)', marginTop:3 }}>{why}</div>}
+            <div style={{ fontSize:15, fontWeight:700, color:'var(--t1)', marginBottom:2 }}>What can they open?</div>
+            <div style={{ fontSize:15, color: link.sections === undefined && !everything ? 'var(--red)' : 'var(--t2)', fontWeight:600 }}>{words}</div>
+            {why && <div style={{ fontSize:15, color:'var(--t3)', marginTop:3 }}>{why}</div>}
           </div>
           {editable && !editing && (
             <button onClick={()=>setEditSections({ staffId, ticks: sectionsToTicks(link.sections) })}
-              style={{ padding:'4px 10px', borderRadius:7, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr2)', color:'var(--t2)', fontSize:11, fontWeight:600 }}>Change</button>
+              style={{ padding:'4px 10px', borderRadius:7, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr2)', color:'var(--t2)', fontSize:15, fontWeight:600 }}>Change</button>
           )}
         </div>
         {editing && (
           <div style={{ marginTop:10 }}>
             <SectionPicker ticks={editSections.ticks} disabled={sectionsBusy} onChange={(ticks)=>setEditSections({ staffId, ticks })}/>
             <div style={{ display:'flex', gap:8, marginTop:10 }}>
-              <button onClick={()=>setEditSections(null)} disabled={sectionsBusy} style={{ flex:1, padding:'8px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr2)', color:'var(--t2)', fontSize:12 }}>Cancel</button>
+              <button onClick={()=>setEditSections(null)} disabled={sectionsBusy} style={{ flex:1, padding:'8px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr2)', color:'var(--t2)', fontSize:15 }}>Cancel</button>
               <button onClick={saveSections} disabled={sectionsBusy || editSections.ticks.length === 0}
-                style={{ flex:2, padding:'8px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:13, fontWeight:800, opacity:(sectionsBusy || editSections.ticks.length === 0) ? .5 : 1 }}>
+                style={{ flex:2, padding:'8px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:17, fontWeight:800, opacity:(sectionsBusy || editSections.ticks.length === 0) ? .5 : 1 }}>
                 {sectionsBusy ? 'Saving…' : 'Save'}
               </button>
             </div>
             {editSections.ticks.length === 0 && (
-              <div style={{ fontSize:10, color:'var(--t3)', marginTop:6 }}>Tick at least one. To stop this login, switch its Back Office access off.</div>
+              <div style={{ fontSize:15, color:'var(--t3)', marginTop:6 }}>Tick at least one. To stop this login, switch its Back Office access off.</div>
             )}
           </div>
         )}
@@ -752,13 +752,13 @@ export default function StaffManager({ orgCtx = null } = {}) {
     return (
       <div data-testid="bo-payroll-details" style={{ borderTop:'1px solid var(--bdr)', paddingTop:10, marginBottom:8, display:'flex', alignItems:'flex-start', gap:10 }}>
         <div style={{ flex:1 }}>
-          <div style={{ fontSize:12, fontWeight:700, color:'var(--t1)', marginBottom:2 }}>Can see payroll details</div>
-          <div style={{ fontSize:12, color:'var(--t2)', fontWeight:600 }}>{words}</div>
-          <div style={{ fontSize:10, color:'var(--t3)', marginTop:3 }}>Staff ID numbers (NI number, SSN last 4, tax reference) and bank details, in Workforce and the payroll exports.{!canChange && !ownerLike ? ' Only the owner can change this.' : ''}</div>
+          <div style={{ fontSize:15, fontWeight:700, color:'var(--t1)', marginBottom:2 }}>Can see payroll details</div>
+          <div style={{ fontSize:15, color:'var(--t2)', fontWeight:600 }}>{words}</div>
+          <div style={{ fontSize:15, color:'var(--t3)', marginTop:3 }}>Staff ID numbers (NI number, SSN last 4, tax reference) and bank details, in Workforce and the payroll exports.{!canChange && !ownerLike ? ' Only the owner can change this.' : ''}</div>
         </div>
         {canChange && (
           <button onClick={()=>savePayrollDetails(staffId, link, !link.payrollDetails)} disabled={payrollBusy === staffId}
-            style={{ padding:'4px 10px', borderRadius:7, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr2)', color:'var(--t2)', fontSize:11, fontWeight:600 }}>
+            style={{ padding:'4px 10px', borderRadius:7, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr2)', color:'var(--t2)', fontSize:15, fontWeight:600 }}>
             {payrollBusy === staffId ? 'Saving…' : link.payrollDetails ? 'Turn off' : 'Turn on'}
           </button>
         )}
@@ -776,13 +776,13 @@ export default function StaffManager({ orgCtx = null } = {}) {
       <div data-testid="bo-stock-control" style={{ borderTop:'1px solid var(--bdr)', paddingTop:10, marginBottom:8 }}>
         <div style={{ display:'flex', alignItems:'flex-start', gap:10 }}>
           <div style={{ flex:1 }}>
-            <div style={{ fontSize:12, fontWeight:700, color:'var(--t1)', marginBottom:2 }}>Stock control</div>
-            <div style={{ fontSize:12, color: line.level === null ? 'var(--red)' : 'var(--t2)', fontWeight:600 }}>{line.words}</div>
-            {!change.ok && change.why && <div style={{ fontSize:10, color:'var(--t3)', marginTop:3 }}>{change.why}</div>}
+            <div style={{ fontSize:15, fontWeight:700, color:'var(--t1)', marginBottom:2 }}>Stock control</div>
+            <div style={{ fontSize:15, color: line.level === null ? 'var(--red)' : 'var(--t2)', fontWeight:600 }}>{line.words}</div>
+            {!change.ok && change.why && <div style={{ fontSize:15, color:'var(--t3)', marginTop:3 }}>{change.why}</div>}
           </div>
           {change.ok && !editing && (
             <button onClick={()=>setEditStock({ staffId, level: line.level || 'sites' })}
-              style={{ padding:'4px 10px', borderRadius:7, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr2)', color:'var(--t2)', fontSize:11, fontWeight:600 }}>Change</button>
+              style={{ padding:'4px 10px', borderRadius:7, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr2)', color:'var(--t2)', fontSize:15, fontWeight:600 }}>Change</button>
           )}
         </div>
         {editing && (
@@ -796,17 +796,17 @@ export default function StaffManager({ orgCtx = null } = {}) {
                     <input type="radio" name={`stock-control-${staffId}`} checked={on} disabled={stockBusy}
                       onChange={()=>setEditStock({ staffId, level: c.level })} style={{ marginTop:2 }} />
                     <span style={{ flex:1 }}>
-                      <span style={{ display:'block', fontSize:12, fontWeight:700, color:on?'var(--acc)':'var(--t1)' }}>{c.label}</span>
-                      <span style={{ display:'block', fontSize:11, color:'var(--t3)', marginTop:2, lineHeight:1.4 }}>{c.words}</span>
+                      <span style={{ display:'block', fontSize:15, fontWeight:700, color:on?'var(--acc)':'var(--t1)' }}>{c.label}</span>
+                      <span style={{ display:'block', fontSize:15, color:'var(--t3)', marginTop:2, lineHeight:1.4 }}>{c.words}</span>
                     </span>
                   </label>
                 );
               })}
             </div>
             <div style={{ display:'flex', gap:8, marginTop:10 }}>
-              <button onClick={()=>setEditStock(null)} disabled={stockBusy} style={{ flex:1, padding:'8px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr2)', color:'var(--t2)', fontSize:12 }}>Cancel</button>
+              <button onClick={()=>setEditStock(null)} disabled={stockBusy} style={{ flex:1, padding:'8px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr2)', color:'var(--t2)', fontSize:15 }}>Cancel</button>
               <button onClick={saveStockControl} disabled={stockBusy}
-                style={{ flex:2, padding:'8px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:13, fontWeight:800, opacity:stockBusy ? .5 : 1 }}>
+                style={{ flex:2, padding:'8px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:17, fontWeight:800, opacity:stockBusy ? .5 : 1 }}>
                 {stockBusy ? 'Saving…' : 'Save'}
               </button>
             </div>
@@ -836,14 +836,20 @@ export default function StaffManager({ orgCtx = null } = {}) {
   };
 
   return (
-    <div style={{ display:'flex', height:'100%', overflow:'hidden' }}>
+    <div className="sv-form sv-report" style={{ display:'flex', flexDirection:'column', height:'100%', overflow:'hidden', padding:'24px 32px 0', boxSizing:'border-box' }}>
+      <div className="sv-hello" style={{ display:'block', marginBottom:18, flexShrink:0 }}>
+        <div className="sv-where">Team</div>
+        <h1 className="sv-h1">Staff and access</h1>
+        <p className="sv-sub">Who can sign in to the POS and Back Office, their PIN, and what each person may do.</p>
+      </div>
+    <div style={{ display:'flex', flex:1, minHeight:0, overflow:'hidden', border:'1px solid var(--bdr)', borderRadius:16, background:'var(--bg1)' }}>
 
       {/* ── Staff list ────────────────────────────────────────── */}
-      <div style={{ width:280, borderRight:'1px solid var(--bdr)', display:'flex', flexDirection:'column', overflow:'hidden' }}>
+      <div style={{ width:340, borderRight:'1px solid var(--bdr)', display:'flex', flexDirection:'column', overflow:'hidden' }}>
         <div style={{ padding:'10px 12px', borderBottom:'1px solid var(--bdr)', background:'var(--bg1)', display:'flex', alignItems:'center', gap:8, flexShrink:0 }}>
-          <span style={{ fontSize:13, fontWeight:800, color:'var(--t1)', flex:1 }}>Staff</span>
-          <span style={{ fontSize:11, color:'var(--t4)' }}>{staffMembers.length} members</span>
-          <button onClick={()=>setShowAdd(true)} style={{ padding:'5px 12px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:12, fontWeight:700 }}>+ Add</button>
+          <span style={{ fontSize:17, fontWeight:800, color:'var(--t1)', flex:1 }}>Staff</span>
+          <span style={{ fontSize:15, color:'var(--t4)' }}>{staffMembers.length} members</span>
+          <button onClick={()=>setShowAdd(true)} style={{ padding:'5px 12px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:15, fontWeight:700 }}>+ Add</button>
         </div>
 
         <div style={{ flex:1, overflowY:'auto', padding:'8px' }}>
@@ -855,12 +861,12 @@ export default function StaffManager({ orgCtx = null } = {}) {
                 style={{ display:'flex', alignItems:'center', gap:10, padding:'10px 12px', marginBottom:5, borderRadius:11, cursor:'pointer',
                   border:`1.5px solid ${active?'var(--acc)':'var(--bdr)'}`, background:active?'var(--acc-d)':'var(--bg3)' }}>
                 {/* Avatar */}
-                <div style={{ width:36, height:36, borderRadius:'50%', background:s.color||color, display:'flex', alignItems:'center', justifyContent:'center', fontSize:13, fontWeight:800, color:'#fff', flexShrink:0 }}>
+                <div style={{ width:36, height:36, borderRadius:'50%', background:s.color||color, display:'flex', alignItems:'center', justifyContent:'center', fontSize:17, fontWeight:800, color:'#fff', flexShrink:0 }}>
                   {initials(s.name)}
                 </div>
                 <div style={{ flex:1, minWidth:0 }}>
-                  <div style={{ fontSize:13, fontWeight:700, color:active?'var(--acc)':'var(--t1)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{s.name}</div>
-                  <div style={{ fontSize:11, fontWeight:600, color }}>
+                  <div style={{ fontSize:17, fontWeight:700, color:active?'var(--acc)':'var(--t1)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{s.name}</div>
+                  <div style={{ fontSize:15, fontWeight:600, color }}>
                     {s.role}
                     {s.pin ? ' · PIN set' : <span style={{ color:'var(--red)' }}> · No PIN</span>}
                   </div>
@@ -870,7 +876,7 @@ export default function StaffManager({ orgCtx = null } = {}) {
             );
           })}
           {staffMembers.length === 0 && (
-            <div style={{ textAlign:'center', padding:'32px 8px', color:'var(--t4)', fontSize:11 }}>No staff yet — click + Add to get started</div>
+            <div style={{ textAlign:'center', padding:'32px 8px', color:'var(--t4)', fontSize:15 }}>No staff yet — click + Add to get started</div>
           )}
         </div>
       </div>
@@ -889,17 +895,17 @@ export default function StaffManager({ orgCtx = null } = {}) {
                 onBlur={commitName} onKeyDown={e=>{ if (e.key==='Enter') e.currentTarget.blur(); }}/>
               <div style={{ display:'flex', gap:6, alignItems:'center' }}>
                 {ROLES.map(r=>(
-                  <button key={r} onClick={()=>save(sel.id,{role:r})} style={{ padding:'2px 8px', borderRadius:12, cursor:'pointer', fontFamily:'inherit', fontSize:10, fontWeight:sel.role===r?700:400, border:`1px solid ${sel.role===r?ROLE_COLORS[r]:'var(--bdr)'}`, background:sel.role===r?ROLE_COLORS[r]+'22':'transparent', color:sel.role===r?ROLE_COLORS[r]:'var(--t4)' }}>{r}</button>
+                  <button key={r} onClick={()=>save(sel.id,{role:r})} style={{ padding:'2px 8px', borderRadius:12, cursor:'pointer', fontFamily:'inherit', fontSize:15, fontWeight:sel.role===r?700:400, border:`1px solid ${sel.role===r?ROLE_COLORS[r]:'var(--bdr)'}`, background:sel.role===r?ROLE_COLORS[r]+'22':'transparent', color:sel.role===r?ROLE_COLORS[r]:'var(--t4)' }}>{r}</button>
                 ))}
               </div>
             </div>
             {/* Avatar colour */}
             <div style={{ display:'flex', gap:4 }}>
               {['#3b82f6','#e8a020','#22c55e','#a855f7','#ef4444','#f97316'].map(c=>(
-                <button key={c} onClick={()=>save(sel.id,{color:c})} style={{ width:18,height:18,borderRadius:'50%',background:c,border:'none',cursor:'pointer',outline:(sel.color||'#3b82f6')===c?'2px solid var(--t1)':'none',outlineOffset:2 }}/>
+                <button data-sw key={c} onClick={()=>save(sel.id,{color:c})} style={{ width:18,height:18,borderRadius:'50%',background:c,border:'none',cursor:'pointer',outline:(sel.color||'#3b82f6')===c?'2px solid var(--t1)':'none',outlineOffset:2 }}/>
               ))}
             </div>
-            <button onClick={()=>deleteMember(sel.id)} style={{ padding:'5px 10px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--red-d)', border:'1px solid var(--red-b)', color:'var(--red)', fontSize:11, fontWeight:600 }}>Remove</button>
+            <button onClick={()=>deleteMember(sel.id)} style={{ padding:'5px 10px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--red-d)', border:'1px solid var(--red-b)', color:'var(--red)', fontSize:15, fontWeight:600 }}>Remove</button>
           </div>
 
           <div style={{ flex:1, overflowY:'auto', padding:'16px' }}>
@@ -907,18 +913,18 @@ export default function StaffManager({ orgCtx = null } = {}) {
             <div style={{ marginBottom:20, padding:'12px 14px', background:'var(--bg2)', borderRadius:12, border:'1px solid var(--bdr)' }}>
               <div style={{ display:'flex', alignItems:'center', gap:10, marginBottom:sel.pin?4:0 }}>
                 <div style={{ flex:1 }}>
-                  <div style={{ fontSize:12, fontWeight:700, color:'var(--t1)', marginBottom:2 }}>Login PIN</div>
-                  <div style={{ fontSize:10, color:'var(--t3)' }}>4-digit PIN used at the POS login screen. Required for all staff.</div>
+                  <div style={{ fontSize:15, fontWeight:700, color:'var(--t1)', marginBottom:2 }}>Login PIN</div>
+                  <div style={{ fontSize:15, color:'var(--t3)' }}>4-digit PIN used at the POS login screen. Required for all staff.</div>
                 </div>
                 {sel.pin ? (
                   <div style={{ display:'flex', gap:6, alignItems:'center' }}>
-                    <span style={{ fontSize:12, color:'var(--grn)', fontWeight:700 }}>✓ PIN set</span>
-                    <button onClick={()=>textPin(sel)} disabled={textingPin} title="Text this PIN to the mobile on their Workforce staff record" style={{ padding:'4px 10px', borderRadius:7, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr2)', color:'var(--t2)', fontSize:11, fontWeight:600 }}>{textingPin ? 'Sending…' : 'Text PIN'}</button>
-                    <button onClick={()=>{ setShowPin(sel.id); setPinInput(''); setPinShown(false); }} style={{ padding:'4px 10px', borderRadius:7, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr2)', color:'var(--t2)', fontSize:11, fontWeight:600 }}>Change</button>
-                    <button onClick={()=>save(sel.id,{pin:''})} style={{ padding:'4px 10px', borderRadius:7, cursor:'pointer', fontFamily:'inherit', background:'var(--red-d)', border:'1px solid var(--red-b)', color:'var(--red)', fontSize:11, fontWeight:600 }}>Clear</button>
+                    <span style={{ fontSize:15, color:'var(--grn)', fontWeight:700 }}>✓ PIN set</span>
+                    <button onClick={()=>textPin(sel)} disabled={textingPin} title="Text this PIN to the mobile on their Workforce staff record" style={{ padding:'4px 10px', borderRadius:7, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr2)', color:'var(--t2)', fontSize:15, fontWeight:600 }}>{textingPin ? 'Sending…' : 'Text PIN'}</button>
+                    <button onClick={()=>{ setShowPin(sel.id); setPinInput(''); setPinShown(false); }} style={{ padding:'4px 10px', borderRadius:7, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr2)', color:'var(--t2)', fontSize:15, fontWeight:600 }}>Change</button>
+                    <button onClick={()=>save(sel.id,{pin:''})} style={{ padding:'4px 10px', borderRadius:7, cursor:'pointer', fontFamily:'inherit', background:'var(--red-d)', border:'1px solid var(--red-b)', color:'var(--red)', fontSize:15, fontWeight:600 }}>Clear</button>
                   </div>
                 ) : (
-                  <button onClick={()=>{ setShowPin(sel.id); setPinInput(''); setPinShown(false); }} style={{ padding:'6px 14px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:12, fontWeight:700 }}>Set PIN</button>
+                  <button onClick={()=>{ setShowPin(sel.id); setPinInput(''); setPinShown(false); }} style={{ padding:'6px 14px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:15, fontWeight:700 }}>Set PIN</button>
                 )}
               </div>
               {sel.pin && <div style={{ display:'flex', gap:6 }}>{Array(4).fill(null).map((_,i)=><div key={i} style={{ width:16, height:16, borderRadius:'50%', background:'var(--t3)' }}/>)}</div>}
@@ -932,12 +938,12 @@ export default function StaffManager({ orgCtx = null } = {}) {
                 (manager override aside) — that's the security win. Assign cards here with a USB NFC
                 reader: tap a card and its ID fills the box, then Save. Card works on any till. */}
             <div style={{ marginBottom:20, padding:'12px 14px', background:'var(--bg2)', borderRadius:12, border:'1px solid var(--bdr)' }}>
-              <div style={{ fontSize:12, fontWeight:700, color:'var(--t1)', marginBottom:2 }}>Sign-in method</div>
-              <div style={{ fontSize:10, color:'var(--t3)', marginBottom:10 }}>How this person signs in at the POS. Card = more secure (a shared PIN won’t sign them in).</div>
+              <div style={{ fontSize:15, fontWeight:700, color:'var(--t1)', marginBottom:2 }}>Sign-in method</div>
+              <div style={{ fontSize:15, color:'var(--t3)', marginBottom:10 }}>How this person signs in at the POS. Card = more secure (a shared PIN won’t sign them in).</div>
               <div style={{ display:'flex', gap:8, marginBottom: (sel.authMethod==='card') ? 12 : 0 }}>
                 {['pin','card'].map(m => (
                   <button key={m} onClick={()=>save(sel.id,{auth_method:m})} style={{
-                    flex:1, padding:'8px 0', borderRadius:9, cursor:'pointer', fontFamily:'inherit', fontSize:12, fontWeight:700,
+                    flex:1, padding:'8px 0', borderRadius:9, cursor:'pointer', fontFamily:'inherit', fontSize:15, fontWeight:700,
                     border:`1.5px solid ${(sel.authMethod||'pin')===m ? 'var(--acc)' : 'var(--bdr)'}`,
                     background:(sel.authMethod||'pin')===m ? 'var(--acc-d, rgba(232,160,32,.10))' : 'transparent',
                     color:(sel.authMethod||'pin')===m ? 'var(--acc)' : 'var(--t3)',
@@ -947,18 +953,18 @@ export default function StaffManager({ orgCtx = null } = {}) {
               </div>
               {sel.authMethod==='card' && (
                 <div>
-                  <div style={{ fontSize:11, marginBottom:8, color: sel.nfcCardId ? 'var(--grn)' : 'var(--red)', fontWeight:700 }}>
+                  <div style={{ fontSize:15, marginBottom:8, color: sel.nfcCardId ? 'var(--grn)' : 'var(--red)', fontWeight:700 }}>
                     {sel.nfcCardId ? '✓ Card assigned' : <><Icon name="warn" size={12} style={{ display:'inline-block', verticalAlign:'-2px', marginRight:5 }} />No card yet — assign one below, or they can’t sign in</>}
                   </div>
                   <div style={{ display:'flex', gap:6 }}>
                     <input value={cardEntry} onChange={e=>setCardEntry(e.target.value)} onKeyDown={e=>{ if(e.key==='Enter') saveCardEntry(sel.id); }}
                       placeholder="Tap card on the USB reader, or type the ID"
-                      style={{ flex:1, padding:'8px 10px', borderRadius:8, border:'1px solid var(--bdr2)', background:'var(--bg3)', color:'var(--t1)', fontSize:12, fontFamily:'inherit' }}/>
-                    <button onClick={()=>saveCardEntry(sel.id)} style={{ padding:'8px 12px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:12, fontWeight:700 }}>Save card</button>
-                    {nfcAvailable() && <button onClick={()=>scanCard(sel.id)} disabled={scanningCard} style={{ padding:'8px 10px', borderRadius:8, cursor:scanningCard?'wait':'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr2)', color:'var(--t2)', fontSize:11, fontWeight:600 }}>{scanningCard?'Tap…':'Scan'}</button>}
-                    {sel.nfcCardId && <button onClick={()=>save(sel.id,{nfc_card_id:null})} style={{ padding:'8px 10px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--red-d)', border:'1px solid var(--red-b)', color:'var(--red)', fontSize:11, fontWeight:600 }}>Remove</button>}
+                      style={{ flex:1, padding:'8px 10px', borderRadius:8, border:'1px solid var(--bdr2)', background:'var(--bg3)', color:'var(--t1)', fontSize:15, fontFamily:'inherit' }}/>
+                    <button onClick={()=>saveCardEntry(sel.id)} style={{ padding:'8px 12px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:15, fontWeight:700 }}>Save card</button>
+                    {nfcAvailable() && <button onClick={()=>scanCard(sel.id)} disabled={scanningCard} style={{ padding:'8px 10px', borderRadius:8, cursor:scanningCard?'wait':'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr2)', color:'var(--t2)', fontSize:15, fontWeight:600 }}>{scanningCard?'Tap…':'Scan'}</button>}
+                    {sel.nfcCardId && <button onClick={()=>save(sel.id,{nfc_card_id:null})} style={{ padding:'8px 10px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--red-d)', border:'1px solid var(--red-b)', color:'var(--red)', fontSize:15, fontWeight:600 }}>Remove</button>}
                   </div>
-                  <div style={{ fontSize:10, color:'var(--t4)', marginTop:6 }}>Use a 13.56MHz USB NFC reader on this computer — tap a card, its ID fills the box, then Save.</div>
+                  <div style={{ fontSize:15, color:'var(--t4)', marginTop:6 }}>Use a 13.56MHz USB NFC reader on this computer — tap a card, its ID fills the box, then Save.</div>
                 </div>
               )}
             </div>
@@ -974,12 +980,12 @@ export default function StaffManager({ orgCtx = null } = {}) {
                   return (
                     <div style={{ display:'flex', alignItems:'center', gap:10 }}>
                       <div style={{ flex:1 }}>
-                        <div style={{ fontSize:12, fontWeight:700, color:'var(--t1)', marginBottom:2 }}>Back-office access</div>
-                        <div style={{ fontSize:10, color:'var(--t3)' }}>Give this staff member an email and password to sign in to Back Office.{iSetSections && sectionsInstalled ? ' You choose what they can open.' : ''}</div>
+                        <div style={{ fontSize:15, fontWeight:700, color:'var(--t1)', marginBottom:2 }}>Back-office access</div>
+                        <div style={{ fontSize:15, color:'var(--t3)' }}>Give this staff member an email and password to sign in to Back Office.{iSetSections && sectionsInstalled ? ' You choose what they can open.' : ''}</div>
                       </div>
                       <button
                         onClick={()=>{ setShowGrantBO(sel.id); setGrantForm({ email:'', password:'', confirmPassword:'' }); setGrantTicks([...BO_SECTION_KEYS]); setGrantError(''); }}
-                        style={{ padding:'6px 14px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:12, fontWeight:700 }}
+                        style={{ padding:'6px 14px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:15, fontWeight:700 }}
                       >Grant access</button>
                     </div>
                   );
@@ -988,8 +994,8 @@ export default function StaffManager({ orgCtx = null } = {}) {
                   <>
                     <div style={{ display:'flex', alignItems:'center', gap:10, marginBottom:8 }}>
                       <div style={{ flex:1 }}>
-                        <div style={{ fontSize:12, fontWeight:700, color:'var(--t1)', marginBottom:2 }}>Back-office access</div>
-                        <div style={{ fontSize:10, color:'var(--t3)', fontFamily:'monospace' }}>{link.email}</div>
+                        <div style={{ fontSize:15, fontWeight:700, color:'var(--t1)', marginBottom:2 }}>Back-office access</div>
+                        <div style={{ fontSize:15, color:'var(--t3)', fontFamily:'monospace' }}>{link.email}</div>
                       </div>
                       {/* 8 Oct 2026 (review): a switched off login that this person may not switch
                           on (it opens more than they do) gets plain words, not a dead button. */}
@@ -1001,11 +1007,11 @@ export default function StaffManager({ orgCtx = null } = {}) {
                             background: link.boAccess ? 'rgba(34,197,94,0.18)' : 'rgba(239,68,68,0.16)',
                             border: link.boAccess ? '1px solid rgba(34,197,94,0.4)' : '1px solid rgba(239,68,68,0.4)',
                             color: link.boAccess ? '#86efac' : '#fca5a5',
-                            fontSize:11, fontWeight:700,
+                            fontSize:15, fontWeight:700,
                           }}
                         >{link.boAccess ? '✓ Enabled — click to disable' : '✗ Disabled — click to enable'}</button>
                       ) : (
-                        <div data-testid="bo-switch-on-owner-only" style={{ padding:'6px 14px', borderRadius:8, background:'rgba(239,68,68,0.16)', border:'1px solid rgba(239,68,68,0.4)', color:'#fca5a5', fontSize:11, fontWeight:700, textAlign:'right', lineHeight:1.4 }}>
+                        <div data-testid="bo-switch-on-owner-only" style={{ padding:'6px 14px', borderRadius:8, background:'rgba(239,68,68,0.16)', border:'1px solid rgba(239,68,68,0.4)', color:'#fca5a5', fontSize:15, fontWeight:700, textAlign:'right', lineHeight:1.4 }}>
                           Switched off.<br/>Only the owner can switch this login on.
                         </div>
                       )}
@@ -1016,7 +1022,7 @@ export default function StaffManager({ orgCtx = null } = {}) {
                     <div style={{ display:'flex', gap:6, justifyContent:'flex-end' }}>
                       <button
                         onClick={()=>unlinkBOAccess(sel.id)}
-                        style={{ padding:'4px 10px', borderRadius:7, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr2)', color:'var(--t3)', fontSize:10, fontWeight:600 }}
+                        style={{ padding:'4px 10px', borderRadius:7, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr2)', color:'var(--t3)', fontSize:15, fontWeight:600 }}
                         title="Disconnect this auth user from the staff record. The user account is preserved."
                       >Unlink</button>
                     </div>
@@ -1028,14 +1034,14 @@ export default function StaffManager({ orgCtx = null } = {}) {
             {/* Permissions */}
             <div style={{ marginBottom:12 }}>
               <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:4 }}>
-                <div style={{ fontSize:13, fontWeight:800, color:'var(--t1)' }}>Permissions</div>
-                <button onClick={()=>save(sel.id,{permissions:ROLE_DEFAULTS[sel.role]||[]})} style={{ fontSize:10, padding:'2px 8px', borderRadius:10, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr)', color:'var(--t4)' }}>Reset to {sel.role} defaults</button>
+                <div style={{ fontSize:17, fontWeight:800, color:'var(--t1)' }}>Permissions</div>
+                <button onClick={()=>save(sel.id,{permissions:ROLE_DEFAULTS[sel.role]||[]})} style={{ fontSize:15, padding:'2px 8px', borderRadius:10, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr)', color:'var(--t4)' }}>Reset to {sel.role} defaults</button>
               </div>
-              <div style={{ fontSize:10, color:'var(--t3)', marginBottom:12 }}>Permissions without a tick require manager PIN override at POS.</div>
+              <div style={{ fontSize:15, color:'var(--t3)', marginBottom:12 }}>Permissions without a tick require manager PIN override at POS.</div>
 
               {PERM_GROUPS.map(({ group, perms }) => (
                 <div key={group} style={{ marginBottom:14 }}>
-                  <div style={{ fontSize:10, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', marginBottom:6 }}>{group}</div>
+                  <div style={{ fontSize:15, fontWeight:800, color:'var(--t4)', marginBottom:6 }}>{group}</div>
                   <div style={{ display:'flex', flexDirection:'column', gap:4 }}>
                     {perms.map(({ id, label }) => {
                       const has = (sel.permissions||[]).includes(id);
@@ -1046,8 +1052,8 @@ export default function StaffManager({ orgCtx = null } = {}) {
                           <div style={{ width:18, height:18, borderRadius:4, border:`2px solid ${has?'var(--acc)':'var(--bdr2)'}`, background:has?'var(--acc)':'transparent', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}>
                             {has && <div style={{ width:7, height:7, borderRadius:1, background:'#0b0c10' }}/>}
                           </div>
-                          <span style={{ fontSize:12, fontWeight:has?600:400, color:has?'var(--acc)':'var(--t1)', flex:1 }}>{label}</span>
-                          {has && <span style={{ fontSize:10, color:'var(--acc)', fontWeight:700 }}>Allowed</span>}
+                          <span style={{ fontSize:15, fontWeight:has?600:400, color:has?'var(--acc)':'var(--t1)', flex:1 }}>{label}</span>
+                          {has && <span style={{ fontSize:15, color:'var(--acc)', fontWeight:700 }}>Allowed</span>}
                         </div>
                       );
                     })}
@@ -1060,7 +1066,7 @@ export default function StaffManager({ orgCtx = null } = {}) {
       ) : (
         <div style={{ flex:1, display:'flex', alignItems:'center', justifyContent:'center', flexDirection:'column', gap:8, color:'var(--t4)' }}>
           <div style={{ opacity:.15 }}><Icon name="user" size={32} /></div>
-          <div style={{ fontSize:12, fontWeight:600, color:'var(--t3)' }}>Select a staff member to edit</div>
+          <div style={{ fontSize:15, fontWeight:600, color:'var(--t3)' }}>Select a staff member to edit</div>
         </div>
       )}
 
@@ -1071,36 +1077,36 @@ export default function StaffManager({ orgCtx = null } = {}) {
             <div style={{ fontSize:15, fontWeight:800, color:'var(--t1)', marginBottom:14 }}>Add staff member</div>
             <div style={{ display:'flex', flexDirection:'column', gap:10 }}>
               <div>
-                <label style={{ fontSize:10, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', marginBottom:5, display:'block' }}>Full name</label>
+                <label style={{ fontSize:15, fontWeight:800, color:'var(--t4)', marginBottom:5, display:'block' }}>Full name</label>
                 <input style={inp} value={newForm.name} onChange={e=>setNewForm(f=>({...f,name:e.target.value}))} placeholder="e.g. Jane Smith" autoFocus/>
               </div>
               <div>
-                <label style={{ fontSize:10, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', marginBottom:5, display:'block' }}>Role</label>
+                <label style={{ fontSize:15, fontWeight:800, color:'var(--t4)', marginBottom:5, display:'block' }}>Role</label>
                 <div style={{ display:'flex', gap:5, flexWrap:'wrap' }}>
                   {ROLES.map(r=>(
-                    <button key={r} onClick={()=>setNewForm(f=>({...f,role:r,permissions:ROLE_DEFAULTS[r]||[]}))} style={{ padding:'5px 12px', borderRadius:10, cursor:'pointer', fontFamily:'inherit', fontSize:12, fontWeight:newForm.role===r?700:400, border:`1.5px solid ${newForm.role===r?ROLE_COLORS[r]:'var(--bdr)'}`, background:newForm.role===r?ROLE_COLORS[r]+'22':'var(--bg3)', color:newForm.role===r?ROLE_COLORS[r]:'var(--t2)' }}>{r}</button>
+                    <button key={r} onClick={()=>setNewForm(f=>({...f,role:r,permissions:ROLE_DEFAULTS[r]||[]}))} style={{ padding:'5px 12px', borderRadius:10, cursor:'pointer', fontFamily:'inherit', fontSize:15, fontWeight:newForm.role===r?700:400, border:`1.5px solid ${newForm.role===r?ROLE_COLORS[r]:'var(--bdr)'}`, background:newForm.role===r?ROLE_COLORS[r]+'22':'var(--bg3)', color:newForm.role===r?ROLE_COLORS[r]:'var(--t2)' }}>{r}</button>
                   ))}
                 </div>
               </div>
               <div>
-                <label style={{ fontSize:10, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', marginBottom:5, display:'block' }}>PIN (4 digits)</label>
+                <label style={{ fontSize:15, fontWeight:800, color:'var(--t4)', marginBottom:5, display:'block' }}>PIN (4 digits)</label>
                 <input style={{...inp, borderColor:newForm.pin.length===4&&isPinTaken(newForm.pin,null)?'var(--red)':undefined}} type="password" maxLength={4} inputMode="numeric" value={newForm.pin} onChange={e=>setNewForm(f=>({...f,pin:e.target.value.replace(/\D/g,'').slice(0,4)}))} placeholder="0000"/>
                 {newForm.pin.length===4 && isPinTaken(newForm.pin, null) && (
-                  <div style={{ fontSize:10, color:'var(--red)', fontWeight:600, marginTop:3 }}>PIN already used by {getPinOwner(newForm.pin, null)?.name || 'another staff member'}</div>
+                  <div style={{ fontSize:15, color:'var(--red)', fontWeight:600, marginTop:3 }}>PIN already used by {getPinOwner(newForm.pin, null)?.name || 'another staff member'}</div>
                 )}
               </div>
               <div>
-                <label style={{ fontSize:10, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', marginBottom:5, display:'block' }}>Colour</label>
+                <label style={{ fontSize:15, fontWeight:800, color:'var(--t4)', marginBottom:5, display:'block' }}>Colour</label>
                 <div style={{ display:'flex', gap:4 }}>
                   {['#3b82f6','#e8a020','#22c55e','#a855f7','#ef4444','#f97316','#22d3ee','#ec4899'].map(c=>(
-                    <button key={c} onClick={()=>setNewForm(f=>({...f,color:c}))} style={{ width:24,height:24,borderRadius:'50%',background:c,border:'none',cursor:'pointer',outline:newForm.color===c?'2px solid var(--t1)':'none',outlineOffset:2 }}/>
+                    <button data-sw key={c} onClick={()=>setNewForm(f=>({...f,color:c}))} style={{ width:24,height:24,borderRadius:'50%',background:c,border:'none',cursor:'pointer',outline:newForm.color===c?'2px solid var(--t1)':'none',outlineOffset:2 }}/>
                   ))}
                 </div>
               </div>
             </div>
             <div style={{ display:'flex', gap:8, marginTop:16 }}>
-              <button onClick={()=>setShowAdd(false)} style={{ flex:1, padding:'9px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr2)', color:'var(--t2)', fontSize:13 }}>Cancel</button>
-              <button onClick={addMember} disabled={!newForm.name.trim()||(newForm.pin.length===4&&isPinTaken(newForm.pin,null))} style={{ flex:2, padding:'9px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:14, fontWeight:800, opacity:(newForm.name.trim()&&!(newForm.pin.length===4&&isPinTaken(newForm.pin,null)))?1:.4 }}>Add staff member</button>
+              <button onClick={()=>setShowAdd(false)} style={{ flex:1, padding:'9px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr2)', color:'var(--t2)', fontSize:16 }}>Cancel</button>
+              <button onClick={addMember} disabled={!newForm.name.trim()||(newForm.pin.length===4&&isPinTaken(newForm.pin,null))} style={{ flex:2, padding:'9px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:19, fontWeight:800, opacity:(newForm.name.trim()&&!(newForm.pin.length===4&&isPinTaken(newForm.pin,null)))?1:.4 }}>Add staff member</button>
             </div>
           </div>
         </div>
@@ -1111,30 +1117,30 @@ export default function StaffManager({ orgCtx = null } = {}) {
         <div className="modal-back" onClick={e=>e.target===e.currentTarget&&setShowGrantBO(null)}>
           <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr2)', borderRadius:18, width:'100%', maxWidth:460, maxHeight:'92vh', overflowY:'auto', padding:22, boxShadow:'var(--sh3)' }}>
             <div style={{ fontSize:15, fontWeight:800, color:'var(--t1)', marginBottom:6 }}>Grant back-office access</div>
-            <div style={{ fontSize:11, color:'var(--t3)', marginBottom:14 }}>
+            <div style={{ fontSize:15, color:'var(--t3)', marginBottom:14 }}>
               Make an email and password for {staffMembers.find(s=>s.id===showGrantBO)?.name} to sign in to Back Office.
             </div>
             <div style={{ display:'flex', flexDirection:'column', gap:10 }}>
               <div>
-                <label style={{ fontSize:10, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', marginBottom:5, display:'block' }}>Email *</label>
+                <label style={{ fontSize:15, fontWeight:800, color:'var(--t4)', marginBottom:5, display:'block' }}>Email *</label>
                 <input style={inp} type="email" value={grantForm.email} onChange={e=>setGrantForm(f=>({...f,email:e.target.value}))} placeholder="staff@example.com" autoFocus/>
               </div>
               <div>
-                <label style={{ fontSize:10, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', marginBottom:5, display:'block' }}>Password *</label>
+                <label style={{ fontSize:15, fontWeight:800, color:'var(--t4)', marginBottom:5, display:'block' }}>Password *</label>
                 <input style={inp} type="password" value={grantForm.password} onChange={e=>setGrantForm(f=>({...f,password:e.target.value}))} placeholder={`Min ${MIN_PASSWORD_LENGTH} characters`}/>
               </div>
               <div>
-                <label style={{ fontSize:10, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', marginBottom:5, display:'block' }}>Confirm password *</label>
+                <label style={{ fontSize:15, fontWeight:800, color:'var(--t4)', marginBottom:5, display:'block' }}>Confirm password *</label>
                 <input style={inp} type="password" value={grantForm.confirmPassword} onChange={e=>setGrantForm(f=>({...f,confirmPassword:e.target.value}))} placeholder="Repeat password"/>
               </div>
               {/* 8 Oct 2026: what the new login can open. An owner (or ServOS) chooses; anybody
                   else is told plainly what it will be. A limited person passes on their own list. */}
               <div data-testid="bo-grant-sections">
-                <label style={{ fontSize:10, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', marginBottom:5, display:'block' }}>What can they open?</label>
+                <label style={{ fontSize:15, fontWeight:800, color:'var(--t4)', marginBottom:5, display:'block' }}>What can they open?</label>
                 {iSetSections && sectionsInstalled ? (
                   <SectionPicker ticks={grantTicks} onChange={setGrantTicks} disabled={grantBusy}/>
                 ) : (
-                  <div style={{ fontSize:12, color:'var(--t2)', lineHeight:1.5 }}>
+                  <div style={{ fontSize:15, color:'var(--t2)', lineHeight:1.5 }}>
                     {mySections !== null
                       ? `The same as you: ${describeSections(mySections)}.`
                       : iSetSections
@@ -1144,17 +1150,17 @@ export default function StaffManager({ orgCtx = null } = {}) {
                 )}
               </div>
               {grantError && (
-                <div style={{ padding:'8px 12px', background:'rgba(239,68,68,0.1)', border:'1px solid rgba(239,68,68,0.3)', borderRadius:8, color:'#fca5a5', fontSize:12 }}>
+                <div style={{ padding:'8px 12px', background:'rgba(239,68,68,0.1)', border:'1px solid rgba(239,68,68,0.3)', borderRadius:8, color:'#fca5a5', fontSize:15 }}>
                   {grantError}
                 </div>
               )}
-              <div style={{ fontSize:10, color:'var(--t4)', lineHeight:1.5, padding:'8px 0' }}>
+              <div style={{ fontSize:15, color:'var(--t4)', lineHeight:1.5, padding:'8px 0' }}>
                 The staff member can change this password later. They'll sign in at the same back-office URL you're using now.
               </div>
             </div>
             <div style={{ display:'flex', gap:8, marginTop:16 }}>
-              <button onClick={()=>setShowGrantBO(null)} disabled={grantBusy} style={{ flex:1, padding:'9px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr2)', color:'var(--t2)', fontSize:13 }}>Cancel</button>
-              <button onClick={()=>grantBOAccess(showGrantBO)} disabled={grantBusy} style={{ flex:2, padding:'9px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:14, fontWeight:800, opacity:grantBusy?.6:1 }}>{grantBusy?'Creating…':'Grant access →'}</button>
+              <button onClick={()=>setShowGrantBO(null)} disabled={grantBusy} style={{ flex:1, padding:'9px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr2)', color:'var(--t2)', fontSize:16 }}>Cancel</button>
+              <button onClick={()=>grantBOAccess(showGrantBO)} disabled={grantBusy} style={{ flex:2, padding:'9px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:19, fontWeight:800, opacity:grantBusy?.6:1 }}>{grantBusy?'Creating…':'Grant access →'}</button>
             </div>
           </div>
         </div>
@@ -1165,7 +1171,7 @@ export default function StaffManager({ orgCtx = null } = {}) {
         <div className="modal-back" onClick={e=>e.target===e.currentTarget&&setShowPin(null)}>
           <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr2)', borderRadius:18, width:'100%', maxWidth:320, padding:22, boxShadow:'var(--sh3)' }}>
             <div style={{ fontSize:15, fontWeight:800, color:'var(--t1)', marginBottom:6 }}>Set PIN</div>
-            <div style={{ fontSize:11, color:'var(--t3)', marginBottom:14 }}>Enter a 4-digit PIN for {staffMembers.find(s=>s.id===showPin)?.name}. Each staff member must have a unique PIN.</div>
+            <div style={{ fontSize:15, color:'var(--t3)', marginBottom:14 }}>Enter a 4-digit PIN for {staffMembers.find(s=>s.id===showPin)?.name}. Each staff member must have a unique PIN.</div>
             <div style={{ display:'flex', gap:8, justifyContent:'center', marginBottom:16 }}>
               {Array(4).fill(null).map((_,i)=>(
                 <div key={i} style={{ width:44, height:54, borderRadius:10, border:`2px solid ${i<pinInput.length?(isPinTaken(pinInput,showPin)?'var(--red)':'var(--acc)'):'var(--bdr2)'}`, background:i<pinInput.length?(isPinTaken(pinInput,showPin)?'var(--red-d)':'var(--acc-d)'):'var(--bg3)', display:'flex', alignItems:'center', justifyContent:'center', fontSize:22, fontWeight:800, color:isPinTaken(pinInput,showPin)?'var(--red)':'var(--acc)' }}>
@@ -1175,14 +1181,14 @@ export default function StaffManager({ orgCtx = null } = {}) {
             </div>
             {/* Duplicate PIN warning */}
             {pinInput.length===4 && isPinTaken(pinInput,showPin) && (
-              <div style={{ padding:'6px 12px', background:'var(--red-d)', border:'1px solid var(--red-b)', borderRadius:8, marginBottom:10, fontSize:11, color:'var(--red)', fontWeight:600, textAlign:'center' }}>
+              <div style={{ padding:'6px 12px', background:'var(--red-d)', border:'1px solid var(--red-b)', borderRadius:8, marginBottom:10, fontSize:15, color:'var(--red)', fontWeight:600, textAlign:'center' }}>
                 This PIN is already used by {getPinOwner(pinInput,showPin)?.name || 'another staff member'}
               </div>
             )}
             {/* 5.12.91: pick one for me. Shown as digits so the manager can read it out or text it. */}
             <div style={{ display:'flex', justifyContent:'center', gap:8, marginBottom:12 }}>
-              <button onClick={()=>{ setPinInput(generatePin(takenPins(staffMembers, showPin))); setPinShown(true); setPinError(''); }} style={{ padding:'6px 14px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr2)', color:'var(--t1)', fontSize:12, fontWeight:700 }}>Generate a PIN</button>
-              {pinInput.length>0 && <button onClick={()=>setPinShown(v=>!v)} style={{ padding:'6px 12px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'transparent', border:'1px solid var(--bdr2)', color:'var(--t3)', fontSize:12 }}>{pinShown?'Hide':'Show'}</button>}
+              <button onClick={()=>{ setPinInput(generatePin(takenPins(staffMembers, showPin))); setPinShown(true); setPinError(''); }} style={{ padding:'6px 14px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr2)', color:'var(--t1)', fontSize:15, fontWeight:700 }}>Generate a PIN</button>
+              {pinInput.length>0 && <button onClick={()=>setPinShown(v=>!v)} style={{ padding:'6px 12px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'transparent', border:'1px solid var(--bdr2)', color:'var(--t3)', fontSize:15 }}>{pinShown?'Hide':'Show'}</button>}
             </div>
             {/* Numpad */}
             <div style={{ display:'grid', gridTemplateColumns:'repeat(3,1fr)', gap:8, marginBottom:12 }}>
@@ -1194,12 +1200,13 @@ export default function StaffManager({ orgCtx = null } = {}) {
               ))}
             </div>
             <div style={{ display:'flex', gap:8 }}>
-              <button onClick={()=>{setShowPin(null);setPinInput('');setPinError('');}} style={{ flex:1, padding:'9px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr2)', color:'var(--t2)', fontSize:13 }}>Cancel</button>
-              <button onClick={async ()=>{ if(pinInput.length===4 && !isPinTaken(pinInput,showPin)){ const id=showPin, pin=pinInput; setShowPin(null); setPinInput(''); setPinError(''); if (await save(id,{pin})) showToast('PIN updated','success'); } }} disabled={pinInput.length!==4||isPinTaken(pinInput,showPin)} style={{ flex:2, padding:'9px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', background:isPinTaken(pinInput,showPin)?'var(--red)':'var(--acc)', border:'none', color:'#0b0c10', fontSize:14, fontWeight:800, opacity:(pinInput.length===4&&!isPinTaken(pinInput,showPin))?1:.4 }}>Save PIN</button>
+              <button onClick={()=>{setShowPin(null);setPinInput('');setPinError('');}} style={{ flex:1, padding:'9px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr2)', color:'var(--t2)', fontSize:16 }}>Cancel</button>
+              <button onClick={async ()=>{ if(pinInput.length===4 && !isPinTaken(pinInput,showPin)){ const id=showPin, pin=pinInput; setShowPin(null); setPinInput(''); setPinError(''); if (await save(id,{pin})) showToast('PIN updated','success'); } }} disabled={pinInput.length!==4||isPinTaken(pinInput,showPin)} style={{ flex:2, padding:'9px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', background:isPinTaken(pinInput,showPin)?'var(--red)':'var(--acc)', border:'none', color:'#0b0c10', fontSize:19, fontWeight:800, opacity:(pinInput.length===4&&!isPinTaken(pinInput,showPin))?1:.4 }}>Save PIN</button>
             </div>
           </div>
         </div>
       )}
+    </div>
     </div>
   );
 }

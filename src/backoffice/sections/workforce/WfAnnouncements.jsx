@@ -198,13 +198,13 @@ export default function WfAnnouncements({ ctx, staff, roles, sections, settings,
                 );
               })}
             </div>
-            <div style={{ fontSize: 10.5, color: 'var(--t4)', marginTop: 6, lineHeight: 1.5 }}>
+            <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 6, lineHeight: 1.5 }}>
               In-app = the staff <b>Time Clock</b>: the latest messages (last 14 days) show whenever someone enters their PIN. SMS texts everyone in the audience with a mobile on file.
             </div>
             {/* Reach, resolved live. The SMS toggle used to save the setting and
                 send nothing (fixed v5.5.989); showing the real count keeps the
                 promise on screen honest. */}
-            <div style={{ fontSize: 10.5, marginTop: 6, lineHeight: 1.5, color: smsOn && !textable ? 'var(--warn, #d97706)' : 'var(--t4)' }}>
+            <div style={{ fontSize:15, marginTop: 6, lineHeight: 1.5, color: smsOn && !textable ? 'var(--warn, #d97706)' : 'var(--t4)' }}>
               Goes to <b>{recipients.length}</b> {recipients.length === 1 ? 'person' : 'people'}
               {smsOn && (textable === recipients.length
                 ? <> · all can be texted</>
@@ -231,22 +231,22 @@ export default function WfAnnouncements({ ctx, staff, roles, sections, settings,
         />
       ) : (
         <Card>
-          <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 12, color: 'var(--t2)' }}>Recent</div>
+          <div style={{ fontSize:17, fontWeight: 700, marginBottom: 12, color: 'var(--t2)' }}>Recent</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {feed.map(a => {
               const author = a.authorName || 'Team';
               return (
                 <div key={a.id} style={{ display: 'flex', gap: 12, padding: 14, borderRadius: 12, background: 'var(--inset)', border: '1px solid var(--inset-border)' }}>
-                  <div style={{ flexShrink: 0, width: 36, height: 36, borderRadius: '50%', background: cellTint(groupColor('mgmt'), 16), border: `1px solid ${cellTint(groupColor('mgmt'), 30)}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: 'var(--t1)' }}>
+                  <div style={{ flexShrink: 0, width: 36, height: 36, borderRadius: '50%', background: cellTint(groupColor('mgmt'), 16), border: `1px solid ${cellTint(groupColor('mgmt'), 30)}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize:15, fontWeight: 700, color: 'var(--t1)' }}>
                     {initials(author)}
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <span style={{ fontSize: 13, fontWeight: 700 }}>{author}</span>
-                      <span style={{ fontSize: 11.5, color: 'var(--t3)' }}>{timeAgo(a.sentAt || a.createdAt)}</span>
+                      <span style={{ fontSize:17, fontWeight: 700 }}>{author}</span>
+                      <span style={{ fontSize:15, color: 'var(--t3)' }}>{timeAgo(a.sentAt || a.createdAt)}</span>
                       <Badge tone="grey">{audienceLabel(a.audience, sections, roles)}</Badge>
                     </div>
-                    <div style={{ fontSize: 13.5, color: 'var(--t1)', lineHeight: 1.55, marginTop: 6, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{a.body}</div>
+                    <div style={{ fontSize:16, color: 'var(--t1)', lineHeight: 1.55, marginTop: 6, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{a.body}</div>
                     <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
                       {(a.channels || []).map(ch => {
                         const def = CHANNELS.find(c => c.key === ch);
