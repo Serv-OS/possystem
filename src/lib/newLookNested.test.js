@@ -21,6 +21,7 @@ const WRAPPED = [...new Set([...APP.matchAll(/<InventoryLook[^>]*>(?:<StockSiteG
 const ROOTS = [
   ...WRAPPED.map((n) => IMPORTS[n]).filter(Boolean),
   ...dir('backoffice/sections/workforce'), ...dir('backoffice/sections/operations'), ...dir('backoffice/sections/reports'),
+  'backoffice/sections/msm/MultiSiteMenu.jsx',   // 5.12.263: wrapped through a Suspense, so named here
   ...['HeadOffice', 'MenuManager', 'DiscountManager', 'TaxManager', 'Challenge21', 'FloorPlanBuilder', 'AiManager'].map((f) => `backoffice/sections/${f}.jsx`),
 ];
 
@@ -28,6 +29,8 @@ const ROOTS = [
 const ALLOWED = {
   // Printed from the screen on an 80mm receipt.
   'backoffice/sections/reports/ZReport.jsx': Infinity, 'backoffice/sections/reports/ZReportGroups.jsx': Infinity,
+  // 5.12.263: the receipt preview is drawn at the size of the 80mm paper (9 sizes, all in ReceiptPreview).
+  'backoffice/sections/ReceiptBranding.jsx': 9,
   // Chart axis numbers (the agreed exception).
   'backoffice/sections/reports/_charts.jsx': 6,
   // Shared pieces that only draw big inside a new look page (the old size is the other branch).

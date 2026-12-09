@@ -1292,9 +1292,11 @@ export default function BackOfficeApp() {
           {section?.startsWith('hq-') && <HeadOffice section={section} orgCtx={orgCtx} setSection={setSection} />}
           {section === 'menu'       && <MenuManager setSection={setSection} canOpen={canOpen} />}
           {section === 'multi-site-menu' && (
-            <Suspense fallback={<div style={{ padding:24, color:'var(--t3)', fontSize:13 }}>Loading the Multi site menu…</div>}>
+            <InventoryLook where="Menu">
+            <Suspense fallback={<div style={{ padding:24, color:'var(--t3)', fontSize:16 }}>Loading the Multi site menu…</div>}>
               <MultiSiteMenu access={msmAccess} orgCtx={orgCtx} onAccessLost={() => setMsmAccessTry((n) => n + 1)} />
             </Suspense>
+            </InventoryLook>
           )}
           {section === 'floorplan'  && <FloorPlanBuilder />}
           {section === 'inventory'  && <InventoryLook><Inventory /></InventoryLook>}
@@ -1351,7 +1353,7 @@ export default function BackOfficeApp() {
           {section === 'cardreaders'&& <CardReaders />}
           {section === 'cashdrawers' && <CashDrawers />}
           {section === 'staff'      && <InventoryLook where="Team"><StaffManager orgCtx={orgCtx} /></InventoryLook>}
-          {section === 'printing'   && <PrintRouting />}
+          {section === 'printing'   && <InventoryLook where="Hardware"><PrintRouting /></InventoryLook>}
           {section === 'reports'    && <InventoryLook where="Reports"><BOReports setSection={setSection} canOpen={canOpen} /></InventoryLook>}
           {section === 'stock-gp' && <InventoryLook where="Reports"><BOReports setSection={setSection} canOpen={canOpen} initialView="stock_home" stockLink={stockReportLink} onLinkUsed={() => setStockReportLink(null)} key="stock-gp" /></InventoryLook>}
           {section === 'card-payments' && <InventoryLook where="Payments"><CardPayments /></InventoryLook>}
@@ -1363,7 +1365,7 @@ export default function BackOfficeApp() {
           {section === 'ai'         && <AIAssistantSection />}
           {section === 'network'     && <NetworkStatus />}
           {section === 'location'   && <LocationSettings />}
-          {section === 'receipt' && <ReceiptBranding/>}
+          {section === 'receipt' && <InventoryLook where="Settings"><ReceiptBranding/></InventoryLook>}
           {section === 'tax'        && <TaxManager />}
           {section === 'discounts'  && <DiscountManager />}
           {section === 'challenge21' && <Challenge21 />}

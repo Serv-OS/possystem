@@ -102,7 +102,7 @@ export default function MsmCategories({ ctx, eff, live, sites, stage, editable, 
       {confirmDialog}
       <div style={ui.card}>
         <div style={{ ...ui.h2, marginBottom: 4 }}>Categories</div>
-        <div style={{ fontSize: 13, fontWeight: 650, marginBottom: 4 }}>Every category of the Multi site menu, at every site. Rename, merge or remove one here.</div>
+        <div style={{ fontSize:17, fontWeight: 650, marginBottom: 4 }}>Every category of the Multi site menu, at every site. Rename, merge or remove one here.</div>
         <div style={{ ...ui.sub, marginBottom: 12 }}>A site cannot delete these in its own Back Office. Removing one takes it off every site when you publish, and deletes each site's copy there. To add a category, use Add on the Products tab.</div>
         {twins.length > 0 && (
           <div style={{ marginBottom: 12 }} data-testid="msm-category-twins">
@@ -131,8 +131,8 @@ export default function MsmCategories({ ctx, eff, live, sites, stage, editable, 
                 ) : (
                   <>
                     <div style={{ flex: 1, minWidth: 140 }}>
-                      <div style={{ fontSize: 13.5, fontWeight: 700 }}>{r.depth ? '↳ ' : ''}{c.label}</div>
-                      <div style={{ fontSize: 12, color: 'var(--t3)' }}>
+                      <div style={{ fontSize:17, fontWeight: 700 }}>{r.depth ? '↳ ' : ''}{c.label}</div>
+                      <div style={{ fontSize:15, color: 'var(--t3)' }}>
                         {r.products} product{r.products === 1 ? '' : 's'}{r.kids ? ` · ${r.kids} sub categor${r.kids === 1 ? 'y' : 'ies'}` : ''} · at {r.sites} of {sites.length} site{sites.length === 1 ? '' : 's'}{mw ? ` · on ${mw}` : ''}
                       </div>
                     </div>
@@ -148,7 +148,7 @@ export default function MsmCategories({ ctx, eff, live, sites, stage, editable, 
               </div>
               {isMerging && (
                 <div style={{ ...ui.row, marginTop: 8, flexWrap: 'wrap' }} data-testid="msm-category-merge-pick">
-                  <span style={{ fontSize: 12.5 }}>Move everything in {c.label} into</span>
+                  <span style={{ fontSize:16 }}>Move everything in {c.label} into</span>
                   <select aria-label={`Merge ${c.label} into`} style={{ ...ui.input, width: 'auto', minWidth: 180 }} value={merging.into} onChange={(e) => setMerging({ id: c.id, into: e.target.value })}>
                     <option value="">Pick a category</option>
                     {liveRows.filter((x) => x.category.id !== c.id && !underIt(c.id, x.category.id)).map((x) => (
@@ -170,7 +170,7 @@ export default function MsmCategories({ ctx, eff, live, sites, stage, editable, 
           <div style={{ ...ui.sub, marginBottom: 10 }}>Taken off every site. Bring one back to put it back on the menus when you publish.</div>
           {removed.map((r) => (
             <div key={r.category.id} style={{ ...ui.row, padding: '7px 0', borderTop: '1px solid var(--bdr)' }}>
-              <div style={{ flex: 1, fontSize: 13, color: 'var(--t2)' }}>{r.category.label}</div>
+              <div style={{ flex: 1, fontSize:16, color: 'var(--t2)' }}>{r.category.label}</div>
               {productsInCategory(central, r.category.id).length > 0 && <Pill tone="warn">has products</Pill>}
               {editable && <Btn small kind="link" data-testid="msm-category-bring-back" disabled={busy} onClick={() => bringBack(r.category)}>Bring back</Btn>}
             </div>

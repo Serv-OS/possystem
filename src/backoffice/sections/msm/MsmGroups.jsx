@@ -102,7 +102,7 @@ export default function MsmGroups(props) {
             <div style={{ ...ui.h2, flex: 1, margin: 0 }}>Option groups</div>
             {canEdit && <Btn small kind="primary" disabled={!editable || !round2} title={why || undefined} onClick={() => { setCreating(newId()); onPick(null); }}>New option group</Btn>}
           </div>
-          <div style={{ ...ui.sub, fontSize: 11.5 }}>{HELP.optionGroup}</div>
+          <div style={{ ...ui.sub, fontSize:15 }}>{HELP.optionGroup}</div>
           <input aria-label="Find an option group" style={ui.input} placeholder="Find a group or an option" value={search} onChange={(e) => setSearch(e.target.value)} />
           <select aria-label="Show option groups" style={ui.input} value={filter} onChange={(e) => setFilter(e.target.value)}>
             {FILTERS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
@@ -125,10 +125,10 @@ export default function MsmGroups(props) {
                     border: `1px solid ${on ? 'var(--acc)' : 'transparent'}`, background: on ? 'var(--acc-d)' : 'transparent' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                     {touched.has(g.group.id) && <span aria-hidden="true" style={{ width: 3, height: 16, borderRadius: 2, background: 'var(--amber, #F5A623)', flexShrink: 0 }} />}
-                    <span style={{ fontSize: 13.5, fontWeight: 750, flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{g.group.name}</span>
+                    <span style={{ fontSize:17, fontWeight: 750, flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{g.group.name}</span>
                     {round2 && g.legacy && <Pill tone="warn">Needs refresh</Pill>}
                   </div>
-                  <div style={{ ...ui.sub, fontSize: 11.5 }}>
+                  <div style={{ ...ui.sub, fontSize:15 }}>
                     {g.rule} · {g.options.length} option{g.options.length === 1 ? '' : 's'} · {g.words}
                     {g.differs && <span style={{ color: 'var(--blu)', fontWeight: 650 }}> · not the same at every site</span>}
                     {touched.has(g.group.id) && <span style={{ color: 'var(--amber, #F5A623)', fontWeight: 650 }}> · changed in the draft</span>}
@@ -150,7 +150,7 @@ export default function MsmGroups(props) {
           {!creating && !current?.group && (
             <div style={{ ...ui.card, padding: 26 }}>
               <div style={{ fontSize: 17, fontWeight: 800, marginBottom: 6 }}>Pick an option group</div>
-              <div style={{ ...ui.sub, fontSize: 13, maxWidth: 560 }}>
+              <div style={{ ...ui.sub, fontSize:16, maxWidth: 560 }}>
                 An option group is a question the POS asks, like Milk, Syrups or Choose 3 donuts. Build it once here and it goes to every site that sells a product with it, with each site's own prices where they differ.
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10, marginTop: 14 }}>
@@ -171,8 +171,8 @@ export default function MsmGroups(props) {
 function Tip({ title, words }) {
   return (
     <div style={{ background: 'var(--bg2)', border: '1px solid var(--bdr)', borderRadius: 10, padding: '10px 12px' }}>
-      <div style={{ fontSize: 13, fontWeight: 750 }}>{title}</div>
-      <div style={{ ...ui.sub, fontSize: 12 }}>{words}</div>
+      <div style={{ fontSize:17, fontWeight: 750 }}>{title}</div>
+      <div style={{ ...ui.sub, fontSize:15 }}>{words}</div>
     </div>
   );
 }

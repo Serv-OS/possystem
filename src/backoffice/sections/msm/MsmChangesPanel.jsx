@@ -79,9 +79,9 @@ export default function MsmChangesPanel({ api, eff, sites, working, rows, unstag
       {!rows.length && <Notice tone="info">Your draft is empty. Change a price, turn a product on or off, add a product or change an option group, and it shows here.</Notice>}
       {groups.map((g) => (
         <div key={g.key} style={{ padding: '10px 0', borderBottom: '1px solid var(--bdr)' }}>
-          <div style={{ fontSize: 13.5, fontWeight: 750, marginBottom: 4, display: 'flex', gap: 6, alignItems: 'center' }}>{g.subject}{g.kind === 'group' && <span style={{ ...ui.sub, fontSize: 11, fontWeight: 600 }}>option group</span>}</div>
+          <div style={{ fontSize:17, fontWeight: 750, marginBottom: 4, display: 'flex', gap: 6, alignItems: 'center' }}>{g.subject}{g.kind === 'group' && <span style={{ ...ui.sub, fontSize:15, fontWeight: 600 }}>option group</span>}</div>
           {g.lines.map(({ row, words }) => (
-            <div key={row.id || `${row.target}${row.location_id}`} style={{ ...ui.row, fontSize: 12.5, color: 'var(--t2)', padding: '2px 0' }}>
+            <div key={row.id || `${row.target}${row.location_id}`} style={{ ...ui.row, fontSize:16, color: 'var(--t2)', padding: '2px 0' }}>
               <span style={{ flex: 1 }}>{words}</span>
               {editable && working?.status === 'draft' && row.id && <Btn small kind="link" disabled={busy} onClick={() => undoRow(row)} title="Take this change out of the draft. Nothing at any site changes.">Take out of draft</Btn>}
             </div>

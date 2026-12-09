@@ -77,7 +77,8 @@ test('Back Office shows the tag for a beta route only: the sidebar child row and
 test('the feature itself carries the tag: the page heading eyebrow and the Admin card heading', () => {
   const page = read('../backoffice/sections/msm/MultiSiteMenu.jsx');
   assert.match(page, /import BetaTag from '\.\.\/\.\.\/\.\.\/components\/BetaTag';/);
-  assert.match(page, /textTransform: 'uppercase'[^>]*\}\}>Multi site menu<BetaTag \/><\/div>/, 'the eyebrow');
+  // 5.12.263: the eyebrow is the new look's section line (sv-where), still carrying the tag.
+  assert.match(page, /<div className="sv-where"[^>]*>Multi site menu<BetaTag \/><\/div>/, 'the eyebrow');
   const admin = read('../admin/sections/AdminMultiSiteMenu.jsx');
   assert.match(admin, /import BetaTag from '\.\.\/\.\.\/components\/BetaTag';/);
   assert.match(admin, /\.\.\.st\.h,[^>]*\}\}>Multi site menu<BetaTag \/><\/div>/, 'the card heading');

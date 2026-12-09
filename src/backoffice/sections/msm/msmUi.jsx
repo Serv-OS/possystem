@@ -50,7 +50,7 @@ export function Switch({ on, onChange, disabled, small = false, title, ariaLabel
   const sv = useSvLook();
   const w = sv ? 52 : small ? 26 : 34, h = sv ? 30 : small ? 15 : 19;
   return (
-    <button type="button" role="switch" aria-checked={!!on} title={title} aria-label={ariaLabel} disabled={disabled}
+    <button data-sw type="button" role="switch" aria-checked={!!on} title={title} aria-label={ariaLabel} disabled={disabled}
       onClick={(e) => { e.stopPropagation(); if (!disabled) onChange?.(!on); }}
       style={{ width: w, height: h, borderRadius: h, border: 'none', padding: 2, cursor: disabled ? 'default' : 'pointer', flexShrink: 0,
         background: on ? 'var(--acc)' : 'var(--bg4, var(--bg3))', opacity: disabled ? 0.55 : 1, transition: 'background .15s', display: 'flex', justifyContent: on ? 'flex-end' : 'flex-start' }}>
@@ -128,7 +128,7 @@ export function Sheet({ title, sub, onClose, width = 560, children, footer, dirt
     <div style={{ position: 'fixed', inset: 0, zIndex: 60, display: 'flex', justifyContent: 'flex-end' }}>
       {guard.dialog}
       <div onClick={guard.request} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,.38)' }} />
-      <div role="dialog" aria-label={title} style={{ position: 'relative', width: `min(${width}px, 100vw)`, height: '100%', background: 'var(--bg1)', borderLeft: '1px solid var(--bdr)', boxShadow: 'var(--sh3, var(--sh))', display: 'flex', flexDirection: 'column' }}>
+      <div role="dialog" aria-label={title} style={{ position: 'relative', width: `min(${sv ? Math.round(width * 1.2) : width}px, 100vw)`, height: '100%', background: 'var(--bg1)', borderLeft: '1px solid var(--bdr)', boxShadow: 'var(--sh3, var(--sh))', display: 'flex', flexDirection: 'column' }}>
         <div style={{ padding: '18px 20px 14px', borderBottom: '1px solid var(--bdr)', display: 'flex', alignItems: 'flex-start', gap: 12 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: sv ? 22 : 17, fontWeight: 800, letterSpacing: '-.01em' }}>{title}</div>

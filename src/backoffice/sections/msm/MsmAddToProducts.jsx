@@ -48,7 +48,7 @@ export default function MsmAddToProducts({ ix, groupId, groupName, initial = nul
       sub="Tick the products that should ask this question. A product with variants means every variant."
       footer={(
         <>
-          <div style={{ flex: 1, fontSize: 13, fontWeight: 700 }}>
+          <div style={{ flex: 1, fontSize:17, fontWeight: 700 }}>
             {add.length || off.length
               ? `${add.length ? `Added to ${add.length}` : ''}${add.length && off.length ? ', ' : ''}${off.length ? `taken off ${off.length}` : ''}. ${count} product${count === 1 ? '' : 's'} will ask it.`
               : `${count} product${count === 1 ? '' : 's'} ask it.`}
@@ -65,7 +65,7 @@ export default function MsmAddToProducts({ ix, groupId, groupName, initial = nul
         return (
           <div key={c.category.id} style={{ marginBottom: 10, paddingLeft: c.depth * 14 }}>
             <div style={{ ...ui.row, padding: '6px 0', borderBottom: '1px solid var(--bdr)' }}>
-              <div style={{ flex: 1, fontSize: 13, fontWeight: 800 }}>{c.category.label}</div>
+              <div style={{ flex: 1, fontSize:17, fontWeight: 800 }}>{c.category.label}</div>
               <Btn small kind="link" onClick={() => flip(ids, !all)}>{all ? `Untick all in ${c.category.label}` : `Select all in ${c.category.label}`}</Btn>
             </div>
             {c.products.map((p) => {
@@ -74,13 +74,13 @@ export default function MsmAddToProducts({ ix, groupId, groupName, initial = nul
               const some = !on && pids.some((id) => ticked.has(id));
               return (
                 <div key={p.product.id}>
-                  <label style={{ ...ui.row, padding: '5px 4px', fontSize: 13, cursor: 'pointer' }}>
+                  <label style={{ ...ui.row, padding: '5px 4px', fontSize:16, cursor: 'pointer' }}>
                     <input type="checkbox" checked={on} ref={(el) => { if (el) el.indeterminate = some; }} onChange={() => flip(pids, !on)} />
                     <span style={{ flex: 1 }}>{p.product.menu_name || p.product.name}</span>
                     {p.sizes.length > 0 && <span style={ui.sub}>{p.sizes.length} variant{p.sizes.length === 1 ? '' : 's'}</span>}
                   </label>
                   {p.sizes.map((s) => (
-                    <label key={s.product.id} style={{ ...ui.row, padding: '3px 4px 3px 28px', fontSize: 12.5, cursor: 'pointer', color: 'var(--t2)' }}>
+                    <label key={s.product.id} style={{ ...ui.row, padding: '3px 4px 3px 28px', fontSize:16, cursor: 'pointer', color: 'var(--t2)' }}>
                       <input type="checkbox" checked={ticked.has(s.product.id)} onChange={() => flip([s.product.id], !ticked.has(s.product.id))} />
                       <span>{s.product.menu_name || s.product.name}</span>
                     </label>
