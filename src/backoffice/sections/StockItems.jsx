@@ -22,13 +22,13 @@ import ItemPage from './stock/items/ItemPage';
  */
 function OpenOnArrival({ take, onOpen }) {
   useEffect(() => { const o = take?.('stock-items'); if (o?.itemId) onOpen(o); }, [take, onOpen]);
-  return <div style={{ padding: 16, color: 'var(--t3)', fontSize: 13 }}>Loading…</div>;
+  return <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>Loading…</div>;
 }
 
 export default function StockItems({ orgCtx = null, siteId = null }) {
   const sc = useStockScope();
   const [open, setOpen] = useState(null); // { itemId, tab, siteId }
-  if (!sc.ready) return <div style={{ padding: 16, color: 'var(--t3)', fontSize: 13 }}>Loading…</div>;
+  if (!sc.ready) return <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>Loading…</div>;
   if (!sc.multi) return <StockItemsSplit orgCtx={orgCtx} siteId={siteId} />;
   if (!open && sc.peekOpen?.('stock-items')?.itemId) return <OpenOnArrival take={sc.takeOpen} onOpen={setOpen} />;
   if (open) return <ItemPage itemId={open.itemId} startTab={open.tab || 'sites'} focusSiteId={open.siteId || null} orgCtx={orgCtx} onBack={() => setOpen(null)} onOpenItem={(itemId, opts = {}) => setOpen({ itemId, ...opts })} />;

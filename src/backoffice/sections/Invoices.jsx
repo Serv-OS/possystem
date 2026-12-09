@@ -12,7 +12,7 @@ import InvoicesCompany from './purchasing/InvoicesCompany';
 
 export default function Invoices({ orgCtx = null, siteId = null } = {}) {
   const sc = useStockScope();
-  if (!sc.ready) return <div style={{ padding: 16, color: 'var(--t3)', fontSize: 13 }}>Loading…</div>;
+  if (!sc.ready) return <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>Loading…</div>;
   if (!sc.multi) return <InvoicesSite siteId={siteId} />;
   return <InvoicesCompany orgCtx={orgCtx} />;
 }

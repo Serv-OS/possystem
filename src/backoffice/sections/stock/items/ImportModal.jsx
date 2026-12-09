@@ -212,7 +212,7 @@ export default function ImportModal({ orgId, sites, kind = null, source = null, 
               renderRow={(r) => {
                 const [label, tone] = ACTION[r.action] || ['', 'neutral'];
                 return (
-                  <div style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '0 12px', height: 34, borderBottom: '1px solid var(--bdr)', fontSize: 12.5 }}>
+                  <div style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '0 12px', height: 34, borderBottom: '1px solid var(--bdr)', fontSize:16 }}>
                     <span style={{ width: 64, color: 'var(--t4)', fontVariantNumeric: 'tabular-nums' }}>Row {fileRowOf(r.row_no) ?? r.row_no}</span>
                     {label && <Pill tone={tone}>{label}</Pill>}
                     <span style={{ fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 260 }}>{rowName(r.data)}</span>

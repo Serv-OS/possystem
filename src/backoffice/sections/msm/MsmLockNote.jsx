@@ -11,7 +11,7 @@ import { LOCK_WORDS, lockWord } from '../../../lib/msm/msmLock.js';
 import { Icon } from '../../../components/ServOSIcons';
 
 const box = {
-  padding: '9px 11px', borderRadius: 9, fontSize: 11.5, lineHeight: 1.5, color: 'var(--t2)',
+  padding: '9px 11px', borderRadius: 9, fontSize:15, lineHeight: 1.5, color: 'var(--t2)',
   background: 'var(--blu-d, var(--bg3))', border: '1px solid color-mix(in srgb, var(--blu, #4A8CFF) 35%, transparent)',
 };
 
@@ -43,7 +43,7 @@ export function MsmLockBanner({ kind = 'product', kept = new Set(), onOpen = nul
     </div>
   );
 }
-const linkBtn = { padding: '4px 10px', borderRadius: 7, border: '1px solid var(--bdr2)', background: 'var(--bg1)', color: 'var(--t1)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 11, fontWeight: 700 };
+const linkBtn = { padding: '4px 10px', borderRadius: 7, border: '1px solid var(--bdr2)', background: 'var(--bg1)', color: 'var(--t1)', cursor: 'pointer', fontFamily: 'inherit', fontSize:15, fontWeight: 700 };
 
 /**
  * A field head office owns, read only, with a lock that says why when tapped.
@@ -56,7 +56,7 @@ export function MsmLocked({ on, children, label = null }) {
     <div style={{ position: 'relative' }}>
       <fieldset disabled aria-disabled="true" style={{ border: 'none', padding: 0, margin: 0, minWidth: 0, opacity: 0.62 }}>{children}</fieldset>
       <button type="button" onClick={() => setWhy((v) => !v)} title={LOCK_WORDS.product} aria-label={`${label || 'This field'} is set by head office`}
-        style={{ position: 'absolute', top: -2, right: 0, background: 'none', border: 'none', cursor: 'pointer', fontSize: 11, padding: '0 2px', color: 'var(--t3)' }}><Icon name="lock" size={13} /></button>
+        style={{ position: 'absolute', top: -2, right: 0, background: 'none', border: 'none', cursor: 'pointer', fontSize:15, padding: '0 2px', color: 'var(--t3)' }}><Icon name="lock" size={13} /></button>
       {why && <div style={{ ...box, marginTop: 6 }}>{label ? `${label}: ` : ''}{LOCK_WORDS.product}</div>}
     </div>
   );

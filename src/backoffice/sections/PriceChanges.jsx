@@ -13,7 +13,7 @@ import PriceChangesCompany from './purchasing/PriceChangesCompany';
 
 export default function PriceChanges({ orgCtx = null, siteId = null } = {}) {
   const sc = useStockScope();
-  if (!sc.ready) return <div style={{ padding: 16, color: 'var(--t3)', fontSize: 13 }}>Loading…</div>;
+  if (!sc.ready) return <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>Loading…</div>;
   if (!sc.multi) return <PriceChangesSite siteId={siteId} />;
   return <PriceChangesCompany orgCtx={orgCtx} />;
 }

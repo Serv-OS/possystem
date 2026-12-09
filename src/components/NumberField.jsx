@@ -35,10 +35,10 @@ export default function NumberField({
         onChange={(e) => handle(e.target.value)} onBlur={onBlur}
         style={{
           flex: 1, minWidth: 0, width: '100%', background: 'transparent', border: 0, outline: 'none',
-          color: 'var(--t1)', fontSize: 14, padding: '8px 0', textAlign: 'right', fontFamily: 'inherit',
+          color: 'var(--t1)', fontSize:17, padding: '8px 0', textAlign: 'right', fontFamily: 'inherit',
           fontVariantNumeric: 'tabular-nums', ...inputStyle,
         }} />
-      {unit ? <span style={{ fontSize: 11, color: 'var(--t3)', marginLeft: 6, whiteSpace: 'nowrap', flexShrink: 0 }}>{unit}</span> : null}
+      {unit ? <span style={{ fontSize:15, color: 'var(--t3)', marginLeft: 6, whiteSpace: 'nowrap', flexShrink: 0 }}>{unit}</span> : null}
     </span>
   );
 }

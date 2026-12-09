@@ -81,7 +81,7 @@ test('the router: Loading, then today\'s screen for a one site company, the grid
   const lines = body.split('\n').slice(1, 6).map((l) => l.trim());
   assert.deepEqual(lines, [
     'const sc = useStockScope();',
-    "if (!sc.ready) return <div style={{ padding: 16, color: 'var(--t3)', fontSize: 13 }}>Loading…</div>;",
+    "if (!sc.ready) return <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>Loading…</div>;",
     'if (!sc.multi) return <BatchesSite siteId={siteId} />;',
     'if (!sc.oneSite) return <BatchHowGrid orgCtx={orgCtx} />;',
     'return <BatchSiteTools siteId={sc.oneSite.id} orgCtx={orgCtx}><BatchesSite key={sc.oneSite.id} siteId={sc.oneSite.id} /></BatchSiteTools>;',

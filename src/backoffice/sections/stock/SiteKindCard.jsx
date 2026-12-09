@@ -99,11 +99,11 @@ function SiteKind({ sc, locationId }) {
       <div style={{ ...ui.sub, marginBottom: 12 }}>{sc.siteName(loc) || 'This site'}</div>
       <div role="radiogroup" aria-label="What this site is" style={{ display: 'grid', gap: 8 }}>
         {KINDS.map((k) => (
-          <label key={k.value} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', cursor: 'pointer', fontSize: 14, color: 'var(--t1)' }}>
+          <label key={k.value} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', cursor: 'pointer', fontSize:17, color: 'var(--t1)' }}>
             <input type="radio" name="site-kind" value={k.value} checked={kind === k.value} onChange={() => setKind(k.value)} disabled={busy} />
             <span>
               {k.label}
-              {k.value === 'central_kitchen' && <span style={{ display: 'block', fontSize: 12, color: 'var(--t3)', marginTop: 2 }}>{KITCHEN_NOTE}</span>}
+              {k.value === 'central_kitchen' && <span style={{ display: 'block', fontSize:15, color: 'var(--t3)', marginTop: 2 }}>{KITCHEN_NOTE}</span>}
             </span>
           </label>
         ))}

@@ -26,13 +26,13 @@ import RecipePage from './produce/RecipePage';
  */
 function OpenOnArrival({ take, onOpen }) {
   useEffect(() => { const o = take?.('recipes'); if (o?.recipeId) onOpen(o); }, [take, onOpen]);
-  return <div style={{ padding: 16, color: 'var(--t3)', fontSize: 13 }}>Loading…</div>;
+  return <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>Loading…</div>;
 }
 
 export default function Recipes({ orgCtx = null, siteId = null } = {}) {
   const sc = useStockScope();
   const [open, setOpen] = useState(null); // { recipeId, tab, siteId } ('new' for a new recipe)
-  if (!sc.ready) return <div style={{ padding: 16, color: 'var(--t3)', fontSize: 13 }}>Loading…</div>;
+  if (!sc.ready) return <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>Loading…</div>;
   if (!sc.multi) return <RecipesSite siteId={siteId} />;
   if (!open && sc.peekOpen?.('recipes')?.recipeId) return <OpenOnArrival take={sc.takeOpen} onOpen={setOpen} />;
   if (open) return <RecipePage recipeId={open.recipeId} startTab={open.tab || 'sites'} focusSiteId={open.siteId || null} orgCtx={orgCtx} onBack={() => setOpen(null)} onOpenRecipe={(recipeId, opts = {}) => setOpen({ recipeId, ...opts })} />;

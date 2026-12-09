@@ -266,7 +266,7 @@ export default function MenuImportModal({ menuId, onClose }) {
   // ── Styles shared ──────────────────────────────────────────────────────────
   const input = {
     background:'var(--bg3)', border:'1px solid var(--bdr2)', borderRadius:8,
-    padding:'6px 10px', fontSize:13, color:'var(--t1)', fontFamily:'inherit', outline:'none',
+    padding:'6px 10px', fontSize:16, color:'var(--t1)', fontFamily:'inherit', outline:'none',
   };
 
   // ── Render ─────────────────────────────────────────────────────────────────
@@ -284,7 +284,7 @@ export default function MenuImportModal({ menuId, onClose }) {
         <div style={{ padding:'16px 20px', borderBottom:'1px solid var(--bdr)', display:'flex', alignItems:'center', justifyContent:'space-between' }}>
           <div>
             <h2 style={{ margin:0, fontSize:16, fontWeight:800 }}>↗ Import menu from file</h2>
-            <div style={{ fontSize:11, color:'var(--t4)', marginTop:3 }}>AI will parse your menu — you review before publish</div>
+            <div style={{ fontSize:15, color:'var(--t4)', marginTop:3 }}>AI will parse your menu — you review before publish</div>
           </div>
           <button onClick={onClose} style={{ ...input, height:32, cursor:'pointer', background:'var(--bg2)' }}>Close</button>
         </div>
@@ -292,7 +292,7 @@ export default function MenuImportModal({ menuId, onClose }) {
         {/* Body */}
         <div style={{ padding:20, overflow:'auto', flex:1 }}>
           {error && (
-            <div style={{ padding:12, borderRadius:8, background:'var(--red-d)', color:'var(--red)', fontSize:13, marginBottom:16 }}>
+            <div style={{ padding:12, borderRadius:8, background:'var(--red-d)', color:'var(--red)', fontSize:16, marginBottom:16 }}>
               {error}
             </div>
           )}
@@ -311,8 +311,8 @@ export default function MenuImportModal({ menuId, onClose }) {
               }}>
               <div style={{ marginBottom:12, display:'flex', justifyContent:'center', color:'var(--t3)' }}><Icon name="fileText" size={44} /></div>
               <div style={{ fontSize:15, fontWeight:700, marginBottom:6 }}>Drop your menu here</div>
-              <div style={{ fontSize:12, color:'var(--t4)' }}>or click to browse</div>
-              <div style={{ fontSize:11, color:'var(--t5)', marginTop:14 }}>PDF · Word · Excel · JPG · PNG · max 7MB</div>
+              <div style={{ fontSize:15, color:'var(--t4)' }}>or click to browse</div>
+              <div style={{ fontSize:15, color:'var(--t5)', marginTop:14 }}>PDF · Word · Excel · JPG · PNG · max 7MB</div>
               <input
                 ref={fileInputRef}
                 type="file"
@@ -328,7 +328,7 @@ export default function MenuImportModal({ menuId, onClose }) {
               <div style={{ fontSize:32, marginBottom:14 }}>
                 <span style={{ display:'inline-block', animation:'spin 1s linear infinite' }}><Icon name="settings" size={32} /></span>
               </div>
-              <div style={{ fontSize:14, fontWeight:600 }}>{statusMsg}</div>
+              <div style={{ fontSize:17, fontWeight:600 }}>{statusMsg}</div>
               <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
             </div>
           )}
@@ -337,7 +337,7 @@ export default function MenuImportModal({ menuId, onClose }) {
             <div style={{ padding:40, textAlign:'center' }}>
               <div style={{ fontSize:44, marginBottom:12 }}>✓</div>
               <div style={{ fontSize:15, fontWeight:700, color:'var(--grn)' }}>Menu imported</div>
-              <div style={{ fontSize:12, color:'var(--t4)', marginTop:6 }}>Remember to click "Push to POS" when you're ready</div>
+              <div style={{ fontSize:15, color:'var(--t4)', marginTop:6 }}>Remember to click "Push to POS" when you're ready</div>
             </div>
           )}
 
@@ -353,7 +353,7 @@ export default function MenuImportModal({ menuId, onClose }) {
         {/* Footer — only in review phase */}
         {phase === 'review' && draft && (
           <div style={{ padding:16, borderTop:'1px solid var(--bdr)', display:'flex', gap:10, alignItems:'center', justifyContent:'space-between', background:'var(--bg0)' }}>
-            <div style={{ fontSize:12, color:'var(--t4)' }}>
+            <div style={{ fontSize:15, color:'var(--t4)' }}>
               {draft.categories.length} categories · {draft.items.length} items
               {meta?.tokensIn && <span style={{ marginLeft:12, opacity:0.7 }}>({meta.tokensIn + meta.tokensOut} tokens)</span>}
             </div>
@@ -383,17 +383,17 @@ function ReviewPanel({ draft, meta, updateCat, removeCat, updateItem, removeItem
 
   const inp = {
     background:'var(--bg3)', border:'1px solid var(--bdr2)', borderRadius:6,
-    padding:'4px 8px', fontSize:12, color:'var(--t1)', fontFamily:'inherit', outline:'none',
+    padding:'4px 8px', fontSize:15, color:'var(--t1)', fontFamily:'inherit', outline:'none',
   };
 
   return (
     <div>
       {draft.notes && (
-        <div style={{ padding:10, borderRadius:8, background:'rgba(232,160,32,0.12)', color:'#c88019', fontSize:12, marginBottom:14 }}>
+        <div style={{ padding:10, borderRadius:8, background:'rgba(232,160,32,0.12)', color:'#c88019', fontSize:15, marginBottom:14 }}>
           <strong>AI notes:</strong> {draft.notes}
         </div>
       )}
-      <div style={{ fontSize:11, color:'var(--t4)', marginBottom:14 }}>
+      <div style={{ fontSize:15, color:'var(--t4)', marginBottom:14 }}>
         Review everything below. Edit names, prices, allergens. Delete anything wrong. Low-confidence items are flagged in red: give those extra attention. A row set to Sub item lands as an option (an add on or choice) rather than a product; put it in a modifier group afterwards.
       </div>
 
@@ -404,7 +404,7 @@ function ReviewPanel({ draft, meta, updateCat, removeCat, updateItem, removeItem
             <select
               value={cat.existingId || ''}
               onChange={e=>updateCat(cat.id, { existingId: e.target.value || null })}
-              style={{ ...inp, width:170, fontSize:11 }}
+              style={{ ...inp, width:170, fontSize:15 }}
               title="Merge into an existing category instead of creating a new one"
             >
               <option value="">+ Create new category</option>
@@ -420,7 +420,7 @@ function ReviewPanel({ draft, meta, updateCat, removeCat, updateItem, removeItem
               disabled={!!cat.existingId}
               value={cat.existingId ? (existingRootCats.find(c=>c.id===cat.existingId)?.label || cat.label) : cat.label}
               onChange={e=>updateCat(cat.id, { label: e.target.value })} />
-            <span style={{ fontSize:10, color:'var(--t4)' }}>{byCategory[cat.id]?.length || 0} items</span>
+            <span style={{ fontSize:15, color:'var(--t4)' }}>{byCategory[cat.id]?.length || 0} items</span>
             <button onClick={()=>removeCat(cat.id)}
               style={{ ...inp, cursor:'pointer', color:'var(--red)', background:'transparent' }}>✕</button>
           </div>
@@ -435,7 +435,7 @@ function ReviewPanel({ draft, meta, updateCat, removeCat, updateItem, removeItem
                   <div style={{
                     width:22, height:22, borderRadius:'50%', flexShrink:0, marginTop:4,
                     background: conf.bg, color: conf.color, display:'flex', alignItems:'center', justifyContent:'center',
-                    fontSize:11, fontWeight:800,
+                    fontSize:15, fontWeight:800,
                   }}>{conf.label}</div>
                   <div style={{ flex:1, minWidth:0, display:'flex', flexDirection:'column', gap:6 }}>
                     <div style={{ display:'flex', gap:8 }}>
@@ -445,7 +445,7 @@ function ReviewPanel({ draft, meta, updateCat, removeCat, updateItem, removeItem
                       {!hasVariants && (
                         <select value={item.kind === 'option' ? 'option' : 'product'} onChange={e=>updateItem(item.id, { kind: e.target.value })}
                           title="A sub item is an add on or choice sold only as part of another product"
-                          style={{ ...inp, width:104, fontSize:11, color: item.kind === 'option' ? 'var(--acc)' : 'var(--t1)' }}>
+                          style={{ ...inp, width:104, fontSize:15, color: item.kind === 'option' ? 'var(--acc)' : 'var(--t1)' }}>
                           <option value="product">Product</option>
                           <option value="option">Sub item</option>
                         </select>
@@ -457,7 +457,7 @@ function ReviewPanel({ draft, meta, updateCat, removeCat, updateItem, removeItem
                       <button onClick={()=>removeItem(item.id)} style={{ ...inp, cursor:'pointer', color:'var(--red)', background:'transparent' }}>✕</button>
                     </div>
                     {item.description && (
-                      <input style={{ ...inp, width:'100%', fontSize:11, color:'var(--t3)' }}
+                      <input style={{ ...inp, width:'100%', fontSize:15, color:'var(--t3)' }}
                         value={item.description} onChange={e=>updateItem(item.id, { description: e.target.value })} />
                     )}
                     {hasVariants && (
@@ -483,19 +483,19 @@ function ReviewPanel({ draft, meta, updateCat, removeCat, updateItem, removeItem
                       </div>
                     )}
                     {(item.allergens && item.allergens.length > 0) && (
-                      <div style={{ fontSize:10, color:'var(--t4)' }}>
+                      <div style={{ fontSize:15, color:'var(--t4)' }}>
                         Allergens: {item.allergens.join(', ')}
                       </div>
                     )}
                     {item.notes && (
-                      <div style={{ fontSize:10, color:'#c88019', fontStyle:'italic', display:'flex', alignItems:'center', gap:4 }}><Icon name="warn" size={11} />{item.notes}</div>
+                      <div style={{ fontSize:15, color:'#c88019', fontStyle:'italic', display:'flex', alignItems:'center', gap:4 }}><Icon name="warn" size={11} />{item.notes}</div>
                     )}
                   </div>
                 </div>
               );
             })}
             {(byCategory[cat.id] || []).length === 0 && (
-              <div style={{ padding:12, fontSize:11, color:'var(--t5)', textAlign:'center' }}>No items in this category</div>
+              <div style={{ padding:12, fontSize:15, color:'var(--t5)', textAlign:'center' }}>No items in this category</div>
             )}
           </div>
         </div>
