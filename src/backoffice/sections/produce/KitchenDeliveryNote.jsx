@@ -7,9 +7,9 @@
 
 import { useId } from 'react';
 import { dayWords, q3 } from '../../../lib/stock/kitchenRules';
-import { ui } from '../stock/stockUi';
+import { uiSv as ui } from '../stock/stockUi';
 
-const cell = { padding: '6px 8px', borderBottom: '1px solid var(--bdr)', fontSize: 13, textAlign: 'left' };
+const cell = { padding: '6px 8px', borderBottom: '1px solid var(--bdr)', fontSize:16, textAlign: 'left' };
 
 export default function KitchenDeliveryNote({ note, printing = false }) {
   const id = `delivery-note-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;

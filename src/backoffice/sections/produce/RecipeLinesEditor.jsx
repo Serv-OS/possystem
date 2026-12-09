@@ -17,13 +17,13 @@ import { RECIPE_ORDER_TYPES, ORDER_TYPE_LABELS, lineAppliesToOrderType } from '.
 import { lineUnitOptions, newEditorLine } from '../../../lib/stock/recipeRules';
 import { stockApi } from '../../../lib/stock/stockApi';
 import { money } from '../../../lib/currency';
-import { Btn, Pill, ui } from '../stock/stockUi';
+import { Btn, Pill, uiSv as ui } from '../stock/stockUi';
 
 const field = { ...ui.input };
 const off = (locked) => (locked ? { opacity: 0.55, cursor: 'not-allowed' } : null);
 const otCard = (active) => ({ textAlign: 'left', minWidth: 116, padding: '7px 12px', borderRadius: 9, cursor: 'pointer', fontFamily: 'inherit', background: active ? 'var(--bg2)' : 'var(--bg1)', border: '1px solid ' + (active ? 'var(--acc)' : 'var(--bdr)'), boxShadow: active ? '0 0 0 1px var(--acc) inset' : 'none' });
-const otCardTop = { fontSize: 12, fontWeight: 700, color: 'var(--t1)' };
-const otCardSub = { fontSize: 11, marginTop: 2, color: 'var(--t3)' };
+const otCardTop = { fontSize:15, fontWeight: 700, color: 'var(--t1)' };
+const otCardSub = { fontSize:15, marginTop: 2, color: 'var(--t3)' };
 
 // costing.js reads camelCase lines; the company form holds order_types
 const asCostingLine = (l) => ({ orderTypes: l?.order_types || null });
@@ -72,7 +72,7 @@ export default function RecipeLinesEditor({ lines, onChange, disabled = false, r
               );
             })}
           </div>
-          <div style={{ fontSize: 11, color: 'var(--t3)', marginTop: 7 }}>
+          <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 7 }}>
             {view === 'all'
               ? 'Editing the base recipe: these lines apply to every order type. Pick an order type above to add lines just for it (a disposable cup for takeaway).'
               : view === 'drive-thru'
@@ -85,7 +85,7 @@ export default function RecipeLinesEditor({ lines, onChange, disabled = false, r
       <span style={ui.label}>Ingredients{isDish && view !== 'all' ? ` · ${ORDER_TYPE_LABELS[view]}` : ''}</span>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 10 }}>
         {visible.length === 0 && (
-          <div style={{ fontSize: 12.5, color: 'var(--t3)' }}>
+          <div style={{ fontSize:16, color: 'var(--t3)' }}>
             {list.length === 0 ? 'No ingredients yet. Add stock items below.' : `No lines for ${ORDER_TYPE_LABELS[view] || 'this order type'} yet. Add one below.`}
           </div>
         )}
@@ -96,12 +96,12 @@ export default function RecipeLinesEditor({ lines, onChange, disabled = false, r
             <div key={l.key} style={{ background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 9, padding: '8px 10px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <div style={{ flex: '1 1 160px', minWidth: 0 }}>
-                  <div style={{ fontSize: 13, color: 'var(--t1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.name || 'Stock item'}</div>
-                  <div style={{ fontSize: 11, color: lc?.words ? 'var(--red)' : 'var(--t3)', marginTop: 1 }}>
+                  <div style={{ fontSize:16, color: 'var(--t1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.name || 'Stock item'}</div>
+                  <div style={{ fontSize:15, color: lc?.words ? 'var(--red)' : 'var(--t3)', marginTop: 1 }}>
                     {lc?.words ? lc.words : (l.kind_at_site === 'MADE' ? 'made item' : `base unit ${l.base_unit || 'each'}`)}
                   </div>
                 </div>
-                <span style={{ fontSize: 12, color: 'var(--t3)' }}>uses</span>
+                <span style={{ fontSize:15, color: 'var(--t3)' }}>uses</span>
                 <input type="number" min="0" step="any" value={l.qty ?? ''} disabled={disabled} aria-label={`Amount of ${l.name || 'the item'}`}
                   onChange={(e) => upd(l.key, { qty: e.target.value })} style={{ ...field, width: 76, ...off(disabled) }} />
                 <select value={l.unit || l.base_unit || 'each'} disabled={disabled} aria-label={`Unit of ${l.name || 'the item'}`}
@@ -109,13 +109,13 @@ export default function RecipeLinesEditor({ lines, onChange, disabled = false, r
                   style={{ ...field, width: 150, ...off(disabled) }}>
                   {lineUnitOptions(l).map((o) => <option key={o.token} value={o.token}>{o.label}</option>)}
                 </select>
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11.5, color: 'var(--t3)' }}>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize:15, color: 'var(--t3)' }}>
                   usable
                   <input type="number" min="1" max="100" step="any" value={l.usable_pct ?? 100} disabled={disabled} aria-label={`Usable % of ${l.name || 'the item'}`}
                     onChange={(e) => upd(l.key, { usable_pct: e.target.value })} style={{ ...field, width: 60, ...off(disabled) }} />%
                 </label>
-                <span style={{ fontSize: 13, color: 'var(--t3)' }}>=</span>
-                <span style={{ width: 74, textAlign: 'right', fontSize: 13, fontWeight: 600, color: lc?.words ? 'var(--red)' : 'var(--t1)', fontVariantNumeric: 'tabular-nums' }}>
+                <span style={{ fontSize:16, color: 'var(--t3)' }}>=</span>
+                <span style={{ width: 74, textAlign: 'right', fontSize:17, fontWeight: 600, color: lc?.words ? 'var(--red)' : 'var(--t1)', fontVariantNumeric: 'tabular-nums' }}>
                   {lc && lc.cost != null ? money(lc.cost, currency || undefined) : (lc?.words ? 'none' : '')}
                 </span>
                 <button type="button" onClick={() => remove(l.key)} disabled={disabled} aria-label={`Remove ${l.name || 'the line'}`}
@@ -123,9 +123,9 @@ export default function RecipeLinesEditor({ lines, onChange, disabled = false, r
               </div>
               {isDish && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 7, paddingTop: 7, borderTop: '1px dashed var(--bdr)', flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: 11, color: 'var(--t3)' }}>Applies to</span>
+                  <span style={{ fontSize:15, color: 'var(--t3)' }}>Applies to</span>
                   <AppliesTo value={l.order_types} onChange={(v) => upd(l.key, { order_types: v })} disabled={disabled} />
-                  {!scoped && <span style={{ fontSize: 11, color: 'var(--t4)' }}>shared across every order type</span>}
+                  {!scoped && <span style={{ fontSize:15, color: 'var(--t4)' }}>shared across every order type</span>}
                 </div>
               )}
             </div>
@@ -152,7 +152,7 @@ export function AppliesTo({ value, onChange, disabled = false }) {
     onChange(arr.length === 0 || arr.length === RECIPE_ORDER_TYPES.length ? null : arr);
   };
   const row = (active, onClick, label) => (
-    <button type="button" key={label} onClick={onClick} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '8px 12px', fontSize: 12, fontFamily: 'inherit', background: active ? 'var(--bg3)' : 'transparent', color: 'var(--t1)', border: 0, borderTop: '1px solid var(--bdr)', cursor: 'pointer' }}>{active ? 'Yes  ' : '      '}{label}</button>
+    <button type="button" key={label} onClick={onClick} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '8px 12px', fontSize:15, fontFamily: 'inherit', background: active ? 'var(--bg3)' : 'transparent', color: 'var(--t1)', border: 0, borderTop: '1px solid var(--bdr)', cursor: 'pointer' }}>{active ? 'Yes  ' : '      '}{label}</button>
   );
   return (
     <div style={{ position: 'relative' }}>
@@ -162,7 +162,7 @@ export function AppliesTo({ value, onChange, disabled = false }) {
         <>
           <div onClick={() => setOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 9 }} />
           <div style={{ position: 'absolute', zIndex: 10, top: '100%', left: 0, marginTop: 4, background: 'var(--bg2)', border: '1px solid var(--bdr)', borderRadius: 8, boxShadow: 'var(--sh3, 0 10px 30px rgba(0,0,0,0.3))', overflow: 'hidden', minWidth: 180 }}>
-            <button type="button" onClick={() => { onChange(null); setOpen(false); }} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '8px 12px', fontSize: 12, fontWeight: 600, fontFamily: 'inherit', background: !sel ? 'var(--bg3)' : 'transparent', color: 'var(--t1)', border: 0, cursor: 'pointer' }}>{!sel ? 'Yes  ' : '      '}All order types</button>
+            <button type="button" onClick={() => { onChange(null); setOpen(false); }} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '8px 12px', fontSize:15, fontWeight: 600, fontFamily: 'inherit', background: !sel ? 'var(--bg3)' : 'transparent', color: 'var(--t1)', border: 0, cursor: 'pointer' }}>{!sel ? 'Yes  ' : '      '}All order types</button>
             {RECIPE_ORDER_TYPES.map((t) => row(!!sel?.includes(t), () => toggle(t), ORDER_TYPE_LABELS[t]))}
           </div>
         </>
@@ -210,16 +210,16 @@ export function SearchPick({ label = '', placeholder = 'Search', search, onPick,
       {typing && (busy || shown.length > 0 || allowClear) && (
         <div role="listbox" style={{ position: 'absolute', zIndex: 20, left: 0, right: 0, background: 'var(--bg2)', border: '1px solid var(--bdr)', borderRadius: 8, marginTop: 4, overflow: 'hidden', boxShadow: 'var(--sh3, 0 10px 30px rgba(0,0,0,0.3))', maxHeight: 280, overflowY: 'auto' }}>
           {allowClear && (
-            <div role="option" aria-selected={false} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(null)} style={{ padding: '9px 12px', cursor: 'pointer', fontSize: 13, color: 'var(--t3)' }}>{clearWords}</div>
+            <div role="option" aria-selected={false} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(null)} style={{ padding: '9px 12px', cursor: 'pointer', fontSize:16, color: 'var(--t3)' }}>{clearWords}</div>
           )}
-          {busy && <div style={{ padding: '9px 12px', fontSize: 12.5, color: 'var(--t3)' }}>Searching…</div>}
+          {busy && <div style={{ padding: '9px 12px', fontSize:16, color: 'var(--t3)' }}>Searching…</div>}
           {!busy && shown.map((r) => (
             <div key={r.id} role="option" aria-selected={false} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(r)}
-              style={{ padding: '9px 12px', cursor: 'pointer', fontSize: 13, color: 'var(--t1)', display: 'flex', justifyContent: 'space-between', gap: 10 }}>
-              <span>{r.name}</span>{r.hint && <span style={{ color: 'var(--t3)', fontSize: 11.5 }}>{r.hint}</span>}
+              style={{ padding: '9px 12px', cursor: 'pointer', fontSize:16, color: 'var(--t1)', display: 'flex', justifyContent: 'space-between', gap: 10 }}>
+              <span>{r.name}</span>{r.hint && <span style={{ color: 'var(--t3)', fontSize:15 }}>{r.hint}</span>}
             </div>
           ))}
-          {!busy && !shown.length && !tooShort && q.trim() && <div style={{ padding: '9px 12px', fontSize: 12.5, color: 'var(--t3)' }}>Nothing matches.</div>}
+          {!busy && !shown.length && !tooShort && q.trim() && <div style={{ padding: '9px 12px', fontSize:16, color: 'var(--t3)' }}>Nothing matches.</div>}
         </div>
       )}
     </div>

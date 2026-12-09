@@ -589,7 +589,9 @@ function mainTextOf(rel) {
 
 // v5.12.248: the Inventory pages Peter asked to be in the new look. Their one site text no longer
 // matches main's old text on purpose, so the byte for byte and render proofs skip them.
-const RESKINNED_5_12_248 = new Set(['backoffice/sections/StockCounts.jsx', 'backoffice/sections/StockTransfers.jsx', 'backoffice/sections/StockAreas.jsx', 'backoffice/sections/Wastage.jsx', 'backoffice/sections/StockOverview.jsx', 'backoffice/sections/Inventory.jsx', 'backoffice/sections/stock/items/StockItemsSplit.jsx']);
+const RESKINNED_5_12_248 = new Set(['backoffice/sections/StockCounts.jsx', 'backoffice/sections/StockTransfers.jsx', 'backoffice/sections/StockAreas.jsx', 'backoffice/sections/Wastage.jsx', 'backoffice/sections/StockOverview.jsx', 'backoffice/sections/Inventory.jsx', 'backoffice/sections/stock/items/StockItemsSplit.jsx',
+  // v5.12.249: the Produce new look
+  'backoffice/sections/produce/RecipesSite.jsx', 'backoffice/sections/produce/BatchesSite.jsx']);
 const RENDERED = [
   // [file, the props Back Office (or the till) passes on main]
   ['backoffice/sections/StockCounts.jsx', { orgCtx: null }],

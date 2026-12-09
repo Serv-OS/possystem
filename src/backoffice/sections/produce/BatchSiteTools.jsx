@@ -16,8 +16,8 @@ import { Btn } from '../stock/stockUi';
 import PrepList from './PrepList';
 import BatchLabels from './BatchLabels';
 
-const strip = { display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', padding: '10px 26px 0', background: 'var(--bg0)' };
-const inner = { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', padding: '8px 12px', borderRadius: 10, background: 'var(--bg2)', color: 'var(--t3)', fontSize: 13, width: '100%', boxSizing: 'border-box' };
+const strip = { display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', padding: '16px 32px 0', background: 'var(--bg0)' };
+const inner = { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', padding: '10px 14px', borderRadius: 12, background: 'var(--bg2)', color: 'var(--t3)', fontSize:16, width: '100%', boxSizing: 'border-box' };
 
 export default function BatchSiteTools({ siteId, orgCtx, children }) {
   const sc = useStockScope();

@@ -15,7 +15,7 @@ import { stockApi } from '../../../lib/stock/stockApi';
 import { getLocationConfig } from '../../../lib/locationTime';
 import { fmtVenueDate } from '../../../lib/venueDate';
 import { allergenWords, factsWords, signedOff, PPDS_NOT_CHECKED, costSiteOf } from '../../../lib/stock/recipeRules';
-import { Btn, Pill, TableWrap, Th, Td, ErrorLine, EmptyLine, ui } from '../stock/stockUi';
+import { Btn, Pill, TableWrap, Th, Td, ErrorLine, EmptyLine, uiSv as ui } from '../stock/stockUi';
 import BatchLabels from './BatchLabels';
 import { foodLawWords } from '../../../lib/foodLaw';
 
@@ -115,7 +115,7 @@ export default function RecipeAllergensTab({ detail, editable = false }) {
                   <tr>
                     <Td strong>
                       <div>{siteName}</div>
-                      <div style={{ fontSize: 11.5, color: 'var(--t4)', marginTop: 2 }}>{row.menu_item_name || 'Not linked to a POS product here'}</div>
+                      <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 2 }}>{row.menu_item_name || 'Not linked to a POS product here'}</div>
                     </Td>
                     <Td strong>{allergenWords(row.allergens) || <span style={{ ...grey, fontWeight: 400 }}>None from the ingredients yet</span>}</Td>
                     <Td>{allergenWords(row.may_contain) || <span style={grey}>None</span>}</Td>
@@ -142,8 +142,8 @@ export default function RecipeAllergensTab({ detail, editable = false }) {
                           <div>
                             <div style={ui.label}>From</div>
                             {(row.from || []).length === 0 ? <div style={ui.sub}>No supplier items carry facts for these ingredients yet.</div> : (
-                              <table style={{ borderCollapse: 'collapse', fontSize: 12.5 }}>
-                                <thead><tr>{['Ingredient', 'Supplier', 'Allergens', 'May contain', 'Changed'].map((h) => <th key={h} style={{ textAlign: 'left', padding: '4px 10px 4px 0', color: 'var(--t3)', fontSize: 11, textTransform: 'uppercase', letterSpacing: '.05em' }}>{h}</th>)}</tr></thead>
+                              <table style={{ borderCollapse: 'collapse', fontSize:16 }}>
+                                <thead><tr>{['Ingredient', 'Supplier', 'Allergens', 'May contain', 'Changed'].map((h) => <th key={h} style={{ textAlign: 'left', padding: '4px 10px 4px 0', color: 'var(--t3)', fontSize:15 }}>{h}</th>)}</tr></thead>
                                 <tbody>
                                   {(row.from || []).map((f, i) => (
                                     <tr key={`${f.item_name}|${f.supplier_name}|${i}`}>
@@ -160,7 +160,7 @@ export default function RecipeAllergensTab({ detail, editable = false }) {
                           </div>
                           <div>
                             <div style={ui.label}>Ingredient declaration</div>
-                            <div style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--t1)' }}><Declaration text={row.ingredients_text} /></div>
+                            <div style={{ fontSize:16, lineHeight: 1.5, color: 'var(--t1)' }}><Declaration text={row.ingredients_text} /></div>
                           </div>
                           {(row.diets || []).length > 0 && <div style={ui.sub}>Suitable for: {row.diets.map((d) => String(d).replace(/_/g, ' ')).join(', ')}</div>}
                           {row.nutrition && <Nutrition n={row.nutrition} portionG={row.portion_g} />}
@@ -189,7 +189,7 @@ function Nutrition({ n, portionG }) {
   return (
     <div>
       <div style={ui.label}>Nutrition a portion{portionG != null ? ` (${Math.round(Number(portionG))} g)` : ''}</div>
-      <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 12.5 }}>
+      <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize:16 }}>
         {NUTRITION.map(([k, label]) => (
           <span key={k}><span style={{ color: 'var(--t3)' }}>{label}</span> <b>{n?.[k] != null ? Math.round(Number(n[k]) * 10) / 10 : 'Not yet'}</b></span>
         ))}

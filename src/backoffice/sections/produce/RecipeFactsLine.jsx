@@ -15,7 +15,7 @@ import { useStockScope } from '../../StockScope';
 import { stockApi } from '../../../lib/stock/stockApi';
 import { getLocationConfig } from '../../../lib/locationTime';
 import { factsLineWords, factsWords, signedOff, PPDS_NOT_CHECKED } from '../../../lib/stock/recipeRules';
-import { Btn, Pill, ui } from '../stock/stockUi';
+import { Btn, Pill, uiSv as ui } from '../stock/stockUi';
 import BatchLabels from './BatchLabels';
 
 export default function RecipeFactsLine({ siteId, recipeId, menuItemId = null }) {

@@ -24,12 +24,12 @@ import { toCsv, downloadCsv } from '../reports/_csv';
 import { useStockScope } from '../../StockScope';
 import { headOfficeGpTarget } from '../../../lib/hq/targets';
 import { useHeadOfficeTargets } from './useHeadOfficeTargets';
-import { Btn, Pill, PageHead, TabBar, TableWrap, Th, Td, ShowMore, ErrorLine, EmptyLine, ui } from '../stock/stockUi';
+import { Btn, Pill, PageHead, TabBar, TableWrap, Th, Td, ShowMore, ErrorLine, EmptyLine, uiSv as ui } from '../stock/stockUi';
 import RecipeMissing from './RecipeMissing';
 import SwapIngredientModal from './SwapIngredientModal';
 
 const PAGE = 100;
-const linkBtn = { background: 'none', border: 'none', padding: 0, color: 'var(--t1)', fontWeight: 700, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', fontSize: 13 };
+const linkBtn = { background: 'none', border: 'none', padding: 0, color: 'var(--t1)', fontWeight: 700, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', fontSize:17 };
 const pickStyle = { ...ui.input, width: 'auto', minWidth: 132, padding: '7px 10px' };
 const grey = { color: 'var(--t4)' };
 const HO_HINT = 'From Head office, Targets (COGS %). Open the recipe and set Target GP on Details to give it its own.';

@@ -18,7 +18,7 @@ import { getVenueClock } from '../../../lib/locationTime';
 import { zoneOr } from '../../../lib/venueDates';
 import { buildScheduleCtx } from '../../../lib/scheduleCtx';
 import { dayWords, addDaysYmd } from '../../../lib/stock/kitchenRules';
-import { PageHead, TabBar, Notice, ui } from '../stock/stockUi';
+import { PageHead, TabBar, Notice, uiSv as ui } from '../stock/stockUi';
 import { useCompanyKitchens } from '../stock/SiteKindCard';
 import KitchenPlan from './KitchenPlan';
 import KitchenOrdersIn from './KitchenOrdersIn';

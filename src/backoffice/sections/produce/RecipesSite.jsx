@@ -41,12 +41,12 @@ import { Icon } from '../../../components/ServOSIcons';
 
 const UNIT_OPTS = Object.entries(UNITS).map(([code, u]) => ({ code, ...u }));
 const DIM_ORDER = [DIMENSIONS.COUNT, DIMENSIONS.WEIGHT, DIMENSIONS.VOLUME];
-const field = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize: 13, outline: 'none', boxSizing: 'border-box' };
-const lbl = { display: 'block', fontSize: 11, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 5 };
+const field = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize:16, outline: 'none', boxSizing: 'border-box' };
+const lbl = { display: 'block', fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 5 };
 // Order-type selector card styles (per-order-type recipe editing).
 const otCard = (active) => ({ textAlign: 'left', minWidth: 116, padding: '7px 12px', borderRadius: 9, cursor: 'pointer', background: active ? 'var(--bg2)' : 'var(--bg1)', border: '1px solid ' + (active ? 'var(--acc)' : 'var(--bdr)'), boxShadow: active ? '0 0 0 1px var(--acc) inset' : 'none' });
-const otCardTop = { fontSize: 12, fontWeight: 700, color: 'var(--t1)' };
-const otCardSub = { fontSize: 11, marginTop: 2, color: 'var(--t3)' };
+const otCardTop = { fontSize:15, fontWeight: 700, color: 'var(--t1)' };
+const otCardSub = { fontSize:15, marginTop: 2, color: 'var(--t3)' };
 // 5.12.57: cur is the site's currency (the screen's own site, not the signed in venue's).
 const fmtCost = (v, cur = null) => (v == null || !Number.isFinite(Number(v)) ? '—' : currencySymbol(cur) + Number(v).toFixed(4).replace(/0+$/, '').replace(/\.$/, ''));
 // Standard units in the same dimension as an item's base unit (so a litre item also offers ml/cl/pt).
@@ -189,11 +189,11 @@ export default function RecipesSite({ siteId = null } = {}) {
     // how a dish ends up costed at zero.
     const lineErr = res.stage === 'lines' ? res.error : null;
     reportSave('recipe ingredients', lineErr);
-    if (lineErr) { setSaving(false); showToast?.('Ingredients NOT saved — the recipe is incomplete', 'error'); return; }
+    if (lineErr) { setSaving(false); showToast?.('Ingredients NOT saved, the recipe is incomplete', 'error'); return; }
     if (draft.recipeType === 'MENU' && draft.menuItemId) {
       const linkErr = res.stage === 'link' ? res.error : null;
       reportSave('recipe → menu item link', linkErr);
-      if (linkErr) { setSaving(false); showToast?.('Saved, but NOT linked to the menu product — cost & GP won’t show', 'error'); return; }
+      if (linkErr) { setSaving(false); showToast?.('Saved, but NOT linked to the menu product, cost & GP won’t show', 'error'); return; }
     }
     // v5.11.65: ANY recipe that produces a made item re costs it. Only PREP did, so editing a
     // BATCH recipe (Soup of the Day, Cold Brew) left the item and every dish using it on the old
@@ -218,52 +218,52 @@ export default function RecipesSite({ siteId = null } = {}) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, background: 'var(--bg0)' }}>
-      <div style={{ flexShrink: 0, padding: '20px 22px 0' }}>
-        <PageHeader eyebrow="PRODUCE" title="Recipes" subtitle="Build dish and prep recipes from your stock items — plate cost and GP update live against the menu price." />
+      <div style={{ flexShrink: 0, padding: '28px 32px 0' }}>
+        <PageHeader title="Recipes" subtitle="Build dish and prep recipes from your stock items. Plate cost and GP update live against the menu price." />
         {locked && <div style={{ marginBottom: 14 }}><LockLine entity={draft?.id ? 'recipe' : null} id={draft?.id || null} recordName={draft?.name || ''} /></div>}
       </div>
       {/* Two-pane master/detail. flex:1 + minHeight:0 keeps the header above it while both panes still scroll on their own. */}
-      <div style={{ display: 'grid', gridTemplateColumns: '330px 1fr', flex: 1, minHeight: 0, borderTop: '1px solid var(--bdr)' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '360px 1fr', flex: 1, minHeight: 0, borderTop: '1px solid var(--bdr)' }}>
       <aside style={{ borderRight: '1px solid var(--bdr)', background: 'var(--bg1)', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
         <div style={{ padding: 14 }}>
           <div style={{ display: 'flex', gap: 4, marginBottom: 10 }}>
             {[['dishes', 'Dishes'], ['prep', 'Prep']].map(([id, label]) => (
-              <button key={id} onClick={() => { setMode(id); setDraft(null); setSelectedKey(null); }} style={{ flex: 1, fontSize: 12, fontWeight: 700, padding: '7px 0', borderRadius: 7, cursor: 'pointer', background: mode === id ? 'var(--acc)' : 'var(--bg2)', color: mode === id ? '#0b0c10' : 'var(--t3)', border: '1px solid ' + (mode === id ? 'var(--acc)' : 'var(--bdr)') }}>{label}</button>
+              <button key={id} onClick={() => { setMode(id); setDraft(null); setSelectedKey(null); }} style={{ flex: 1, fontSize:15, fontWeight: 700, minHeight: 44, borderRadius: 10, cursor: 'pointer', background: mode === id ? 'var(--acc)' : 'var(--bg2)', color: mode === id ? '#0b0c10' : 'var(--t3)', border: '1px solid ' + (mode === id ? 'var(--acc)' : 'var(--bdr)') }}>{label}</button>
             ))}
           </div>
           <div style={{ position: 'relative' }}>
             <input value={search} onChange={e => setSearch(e.target.value)} placeholder={mode === 'dishes' ? 'Search menu products…' : 'Search prep recipes…'} style={{ ...field, paddingRight: mode === 'prep' ? 40 : 10 }} />
-            {mode === 'prep' && <button onClick={newPrep} disabled={locked} title="New prep recipe" style={{ position: 'absolute', top: 4, right: 6, width: 28, height: 28, borderRadius: 6, background: 'var(--acc)', color: '#0b0c10', border: 0, fontSize: 18, cursor: 'pointer', ...(locked ? { opacity: 0.55, cursor: 'default' } : {}) }}>+</button>}
+            {mode === 'prep' && <button onClick={newPrep} disabled={locked} title="New prep recipe" style={{ position: 'absolute', top: 4, right: 6, width: 36, height: 36, borderRadius: 6, background: 'var(--acc)', color: '#0b0c10', border: 0, fontSize: 18, cursor: 'pointer', ...(locked ? { opacity: 0.55, cursor: 'default' } : {}) }}>+</button>}
           </div>
         </div>
 
         <div style={{ flex: 1, overflowY: 'auto', minHeight: 0 }}>
-          {loading && <div style={{ padding: 16, color: 'var(--t3)', fontSize: 13 }}>Loading…</div>}
+          {loading && <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>Loading…</div>}
 
-          {!loading && mode === 'dishes' && dishProducts.length === 0 && <div style={{ padding: 16, color: 'var(--t3)', fontSize: 13 }}>No menu products found. Add menu items in Menu manager first.</div>}
+          {!loading && mode === 'dishes' && dishProducts.length === 0 && <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>No menu products found. Add menu items in Menu manager first.</div>}
           {!loading && mode === 'dishes' && dishProducts.map(x => {
             const sel = String(x.m.id) === String(selectedKey);
             const linked = !!x.recipe;
             return (
-              <div key={x.m.id} onClick={() => selectDish(x)} style={{ display: 'flex', alignItems: 'center', gap: 11, padding: '10px 16px', cursor: 'pointer', borderLeft: '3px solid ' + (sel ? 'var(--acc)' : 'transparent'), background: sel ? 'var(--bg2)' : 'transparent' }}>
+              <div key={x.m.id} onClick={() => selectDish(x)} style={{ display: 'flex', alignItems: 'center', gap: 11, padding: '12px 16px', cursor: 'pointer', borderLeft: '3px solid ' + (sel ? 'var(--acc)' : 'transparent'), background: sel ? 'var(--bg2)' : 'transparent' }}>
                 <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ fontSize: 13, color: 'var(--t1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{x.label}</div>
-                  <div style={{ fontSize: 11, marginTop: 2, color: linked ? 'var(--grn)' : 'var(--t4)' }}>{linked ? `✓ recipe · ${x.recipe.lines?.length || 0} ingredient${(x.recipe.lines?.length || 0) === 1 ? '' : 's'}` : 'no recipe yet'}</div>
+                  <div style={{ fontSize:17, color: 'var(--t1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{x.label}</div>
+                  <div style={{ fontSize:15, marginTop: 2, color: linked ? 'var(--grn)' : 'var(--t4)' }}>{linked ? `✓ recipe · ${x.recipe.lines?.length || 0} ingredient${(x.recipe.lines?.length || 0) === 1 ? '' : 's'}` : 'no recipe yet'}</div>
                 </div>
-                {!linked && <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--t4)', border: '1px solid var(--bdr)', borderRadius: 20, padding: '2px 7px' }}>add</span>}
+                {!linked && <span style={{ fontSize:15, fontWeight: 700, color: 'var(--t4)', border: '1px solid var(--bdr)', borderRadius: 20, padding: '2px 7px' }}>add</span>}
               </div>
             );
           })}
 
-          {!loading && mode === 'prep' && prepRecipes.length === 0 && <div style={{ padding: 16, color: 'var(--t3)', fontSize: 13 }}>No prep recipes. Press + to add one (produces a made-here stock item).</div>}
+          {!loading && mode === 'prep' && prepRecipes.length === 0 && <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>No prep recipes. Press + to add one (produces a made-here stock item).</div>}
           {!loading && mode === 'prep' && prepRecipes.map(r => {
             const sel = r.id === selectedKey;
             return (
               <div key={r.id} onClick={() => selectPrep(r)} style={{ display: 'flex', alignItems: 'center', gap: 11, padding: '10px 16px', cursor: 'pointer', borderLeft: '3px solid ' + (sel ? 'var(--acc)' : 'transparent'), background: sel ? 'var(--bg2)' : 'transparent' }}>
-                <div style={{ width: 32, height: 32, borderRadius: 7, background: 'var(--bg3)', display: 'grid', placeItems: 'center', fontSize: 14, flexShrink: 0 }}><Icon name="cookingPot" size={16} /></div>
+                <div style={{ width: 32, height: 32, borderRadius: 7, background: 'var(--bg3)', display: 'grid', placeItems: 'center', fontSize:17, flexShrink: 0 }}><Icon name="cookingPot" size={16} /></div>
                 <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ fontSize: 13, color: 'var(--t1)' }}>{r.name}</div>
-                  <div style={{ fontSize: 11, color: 'var(--t3)', marginTop: 2 }}>→ {itemName(r.outputItemId)}</div>
+                  <div style={{ fontSize:16, color: 'var(--t1)' }}>{r.name}</div>
+                  <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>→ {itemName(r.outputItemId)}</div>
                 </div>
               </div>
             );
@@ -279,17 +279,17 @@ export default function RecipesSite({ siteId = null } = {}) {
         )}
         {draft && (
           <>
-            <div style={{ padding: '16px 22px', borderBottom: '1px solid var(--bdr)', display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
+            <div style={{ padding: '18px 32px', borderBottom: '1px solid var(--bdr)', display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
               <div style={{ flex: 1, minWidth: 200 }}>
-                <h2 style={{ fontSize: 18, fontWeight: 700, letterSpacing: '-.3px', margin: 0, color: 'var(--t1)' }}>{draft.recipeType === 'MENU' ? (menuMeta.label(menuMeta.byId[String(draft.menuItemId)] || {}) || draft.name) : (draft.name || 'New prep recipe')}</h2>
-                <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 3 }}>{draft.recipeType === 'MENU' ? `Dish recipe${menuPrice != null ? ` · sells at ${money(menuPrice)}${menuPriceNet != null && menuPriceNet < menuPrice ? ` (${money(menuPriceNet)} ex VAT)` : ''}` : ''}` : 'Prep / sub-recipe'} · {draft.lines.length} ingredient{draft.lines.length === 1 ? '' : 's'}</div>
+                <h2 style={{ fontSize: 22, fontWeight: 700, letterSpacing: '-.3px', margin: 0, color: 'var(--t1)' }}>{draft.recipeType === 'MENU' ? (menuMeta.label(menuMeta.byId[String(draft.menuItemId)] || {}) || draft.name) : (draft.name || 'New prep recipe')}</h2>
+                <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 3 }}>{draft.recipeType === 'MENU' ? `Dish recipe${menuPrice != null ? ` · sells at ${money(menuPrice)}${menuPriceNet != null && menuPriceNet < menuPrice ? ` (${money(menuPriceNet)} ex VAT)` : ''}` : ''}` : 'Prep / sub-recipe'} · {draft.lines.length} ingredient{draft.lines.length === 1 ? '' : 's'}</div>
               </div>
               <RecipeStats draft={draft} cost={draft.recipeType === 'MENU' ? (costByType[otView === 'all' ? 'dine-in' : otView] || cost) : cost} menuPrice={menuPriceNet} viewType={otView} cur={cur} />
-              {draft.id && <button onClick={archive} disabled={locked} style={{ padding: '8px 14px', borderRadius: 8, cursor: 'pointer', background: 'var(--bg2)', border: '1px solid var(--bdr)', color: 'var(--t2)', fontSize: 13, ...(locked ? { opacity: 0.55, cursor: 'default' } : {}) }}>Remove</button>}
+              {draft.id && <button onClick={archive} disabled={locked} style={{ padding: '8px 14px', borderRadius: 8, cursor: 'pointer', background: 'var(--bg2)', border: '1px solid var(--bdr)', color: 'var(--t2)', fontSize:16, ...(locked ? { opacity: 0.55, cursor: 'default' } : {}) }}>Remove</button>}
             </div>
 
-            <div style={{ flex: 1, overflowY: 'auto', padding: '20px 22px', minHeight: 0 }}>
-              <div style={{ maxWidth: 780 }}>
+            <div style={{ flex: 1, overflowY: 'auto', padding: '24px 32px 48px', minHeight: 0 }}>
+              <div>
                 {draft.recipeType === 'MENU' ? (
                   <div style={{ marginBottom: 14, maxWidth: 200 }}><label style={lbl}>GP target %</label><input type="number" min="0" max="100" value={draft.gpTargetPct ?? ''} onChange={e => upd('gpTargetPct', e.target.value)} disabled={locked} style={locked ? { ...field, opacity: 0.55 } : field} placeholder="e.g. 70" /></div>
                 ) : (
@@ -298,7 +298,7 @@ export default function RecipesSite({ siteId = null } = {}) {
                     <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr', gap: 14, marginBottom: 14 }}>
                       <div><label style={lbl}>Produces (made item)</label>
                         <select value={draft.outputItemId || ''} onChange={e => { const it = madeItems.find(m => m.id === e.target.value); upd('outputItemId', e.target.value || null); if (it) upd('yieldUnit', it.baseUnit); }} disabled={locked} style={locked ? { ...field, opacity: 0.55 } : field}>
-                          <option value="">— choose made-here item —</option>
+                          <option value="">Choose a made here item</option>
                           {madeItems.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
                         </select>
                       </div>
@@ -334,12 +334,12 @@ export default function RecipesSite({ siteId = null } = {}) {
                         );
                       })}
                     </div>
-                    <div style={{ fontSize: 11, color: 'var(--t3)', marginTop: 7 }}>
+                    <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 7 }}>
                       {otView === 'all'
-                        ? 'Editing the base recipe — these items apply to every order type. Pick an order type above to add items just for it (e.g. a disposable cup for takeaway).'
+                        ? 'Editing the base recipe. These items apply to every order type. Pick an order type above to add items just for it (e.g. a disposable cup for takeaway).'
                         : otView === 'drive-thru'
                         ? 'Showing Drive thru: shared base items, plus the Takeaway items (drive thru uses them until an item is tagged Drive thru), plus any added just for Drive thru. New items you add here apply to Drive thru only.'
-                        : `Showing ${ORDER_TYPE_LABELS[otView]}: shared base items plus any added just for ${ORDER_TYPE_LABELS[otView]}. New items you add here apply to ${ORDER_TYPE_LABELS[otView]} only — widen them with the “Applies to” control.`}
+                        : `Showing ${ORDER_TYPE_LABELS[otView]}: shared base items plus any added just for ${ORDER_TYPE_LABELS[otView]}. New items you add here apply to ${ORDER_TYPE_LABELS[otView]} only. Widen them with the “Applies to” control.`}
                     </div>
                   </div>
                 )}
@@ -355,9 +355,9 @@ export default function RecipesSite({ siteId = null } = {}) {
                       .map((l, i) => ({ l, i }))
                       .filter(({ l }) => draft.recipeType !== 'MENU' || otView === 'all' || lineAppliesToOrderType(l, otView, draft.lines));
                     if (visible.length === 0) {
-                      return <div style={{ fontSize: 12, color: 'var(--t3)' }}>{draft.lines.length === 0
-                        ? 'No ingredients yet — add stock items below (e.g. the Heineken keg, used 0.5 pt).'
-                        : `No items for ${ORDER_TYPE_LABELS[otView] || 'this order type'} yet — add one below (e.g. a disposable cup).`}</div>;
+                      return <div style={{ fontSize:15, color: 'var(--t3)' }}>{draft.lines.length === 0
+                        ? 'No ingredients yet. Add stock items below (e.g. the Heineken keg, used 0.5 pt).'
+                        : `No items for ${ORDER_TYPE_LABELS[otView] || 'this order type'} yet. Add one below (e.g. a disposable cup).`}</div>;
                     }
                     return visible.map(({ l, i }) => {
                     const comp = ctx.itemsById[l.componentItemId];
@@ -369,27 +369,27 @@ export default function RecipesSite({ siteId = null } = {}) {
                       <div key={i} style={{ background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 7, padding: '8px 10px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                           <div style={{ flex: 1, minWidth: 0 }}>
-                            <div style={{ fontSize: 13, color: 'var(--t1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{itemName(l.componentItemId)}</div>
-                            <div style={{ fontSize: 11, color: noCost ? 'var(--red)' : 'var(--t3)', marginTop: 1 }}>
-                              {noCost ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><Icon name="warn" size={12} />no price set — add a supplier price on this item</span> : (comp ? `${fmtCost(comp.currentCost, cur)} / ${comp.baseUnit}` : '')}
+                            <div style={{ fontSize:16, color: 'var(--t1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{itemName(l.componentItemId)}</div>
+                            <div style={{ fontSize:15, color: noCost ? 'var(--red)' : 'var(--t3)', marginTop: 1 }}>
+                              {noCost ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><Icon name="warn" size={12} />no price set, add a supplier price on this item</span> : (comp ? `${fmtCost(comp.currentCost, cur)} / ${comp.baseUnit}` : '')}
                             </div>
                           </div>
-                          <span style={{ fontSize: 12, color: 'var(--t3)' }}>uses</span>
+                          <span style={{ fontSize:15, color: 'var(--t3)' }}>uses</span>
                           <input type="number" min="0" step="any" value={l.qty} onChange={e => updLine(i, 'qty', e.target.value)} disabled={locked} placeholder="qty" style={{ ...field, width: 72, ...(locked ? { opacity: 0.55 } : {}) }} />
                           {comp
                             ? <select value={l.unit} onChange={e => updLine(i, 'unit', e.target.value)} disabled={locked} style={{ ...field, width: 128, ...(locked ? { opacity: 0.55 } : {}) }}>
                                 {unitOptions(comp, sameDimGlobals(comp.baseUnit)).map(o => <option key={o.token} value={o.token}>{o.label}</option>)}
                               </select>
                             : <UnitSelect value={l.unit} onChange={v => updLine(i, 'unit', v)} width={92} disabled={locked} />}
-                          <span style={{ fontSize: 13, color: 'var(--t3)' }}>=</span>
-                          <span style={{ width: 74, textAlign: 'right', fontSize: 13, fontWeight: 600, color: convErr ? 'var(--red)' : 'var(--t1)' }}>{convErr ? 'unit?' : lc == null ? '—' : money(lc)}</span>
+                          <span style={{ fontSize:16, color: 'var(--t3)' }}>=</span>
+                          <span style={{ width: 74, textAlign: 'right', fontSize:17, fontWeight: 600, color: convErr ? 'var(--red)' : 'var(--t1)' }}>{convErr ? 'unit?' : lc == null ? '—' : money(lc)}</span>
                           <button onClick={() => rmLine(i)} disabled={locked} style={{ background: 'transparent', border: 0, color: 'var(--t3)', cursor: 'pointer', fontSize: 16, ...(locked ? { opacity: 0.55, cursor: 'default' } : {}) }}>×</button>
                         </div>
                         {draft.recipeType === 'MENU' && (
                           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 7, paddingTop: 7, borderTop: '1px dashed var(--bdr)' }}>
-                            <span style={{ fontSize: 11, color: 'var(--t3)' }}>Applies to</span>
+                            <span style={{ fontSize:15, color: 'var(--t3)' }}>Applies to</span>
                             <AppliesTo value={l.orderTypes} onChange={(v) => updLine(i, 'orderTypes', v)} disabled={locked} />
-                            {!scoped && <span style={{ fontSize: 11, color: 'var(--t4)' }}>shared across every order type</span>}
+                            {!scoped && <span style={{ fontSize:15, color: 'var(--t4)' }}>shared across every order type</span>}
                           </div>
                         )}
                       </div>
@@ -402,7 +402,7 @@ export default function RecipesSite({ siteId = null } = {}) {
 
                 <div style={{ marginTop: 16 }}><label style={lbl}>Method (optional)</label><textarea value={draft.method || ''} onChange={e => upd('method', e.target.value)} disabled={locked} style={{ ...field, minHeight: 64, resize: 'vertical', ...(locked ? { opacity: 0.55 } : {}) }} /></div>
 
-                <button onClick={save} disabled={saving || locked} style={{ marginTop: 16, padding: '10px 22px', borderRadius: 8, background: 'var(--acc)', color: '#0b0c10', border: 0, fontSize: 14, fontWeight: 700, cursor: 'pointer', opacity: saving ? 0.6 : 1, ...(locked ? { opacity: 0.55, cursor: 'default' } : {}) }}>
+                <button onClick={save} disabled={saving || locked} style={{ marginTop: 16, padding: '10px 22px', borderRadius: 8, background: 'var(--acc)', color: '#0b0c10', border: 0, fontSize:17, fontWeight: 700, cursor: 'pointer', opacity: saving ? 0.6 : 1, ...(locked ? { opacity: 0.55, cursor: 'default' } : {}) }}>
                   {saving ? 'Saving…' : draft.id ? 'Save recipe' : 'Create recipe'}
                 </button>
               </div>
@@ -416,13 +416,13 @@ export default function RecipesSite({ siteId = null } = {}) {
 }
 
 function RecipeStats({ draft, cost, menuPrice, viewType, cur = null }) {
-  if (cost?.error) return <div style={{ fontSize: 12, color: 'var(--red)', maxWidth: 220, textAlign: 'right' }}>{cost.error}</div>;
+  if (cost?.error) return <div style={{ fontSize:15, color: 'var(--red)', maxWidth: 220, textAlign: 'right' }}>{cost.error}</div>;
   const plate = draft.recipeType === 'MENU' ? cost?.totalCost : cost?.costPerYieldBase;
   const stat = (label, val, color) => (
-    <div><div style={{ fontSize: 11, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.05em' }}>{label}</div><div style={{ fontSize: 18, fontWeight: 700, color: color || 'var(--t1)' }}>{val}</div></div>
+    <div><div style={{ fontSize:15, color: 'var(--t3)' }}>{label}</div><div style={{ fontSize: 18, fontWeight: 700, color: color || 'var(--t1)' }}>{val}</div></div>
   );
   if (draft.recipeType !== 'MENU') {
-    return <div style={{ display: 'flex', gap: 20, textAlign: 'right' }}>{stat('Cost', plate == null ? '—' : money(plate, cur))}<div style={{ fontSize: 12, color: 'var(--t3)', alignSelf: 'flex-end' }}>per {draft.yieldUnit}</div></div>;
+    return <div style={{ display: 'flex', gap: 20, textAlign: 'right' }}>{stat('Cost', plate == null ? '—' : money(plate, cur))}<div style={{ fontSize:15, color: 'var(--t3)', alignSelf: 'flex-end' }}>per {draft.yieldUnit}</div></div>;
   }
   const price = menuPrice == null ? null : Number(menuPrice);
   const gp = price != null && plate != null ? gpPct(price, plate) : null;
@@ -436,7 +436,7 @@ function RecipeStats({ draft, cost, menuPrice, viewType, cur = null }) {
         {stat('GP', price != null && plate != null ? money(gpAmount(price, plate), cur) : '—')}
         {stat('GP %', gp == null ? '—' : gp.toFixed(1) + '%', below ? 'var(--red)' : 'var(--grn)')}
       </div>
-      <div style={{ fontSize: 10, color: 'var(--t3)', marginTop: 3, textTransform: 'uppercase', letterSpacing: '.04em' }}>
+      <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 3 }}>
         {viewType && viewType !== 'all' ? `for ${ORDER_TYPE_LABELS[viewType] || viewType}` : 'base · all order types'}
       </div>
     </div>
@@ -456,19 +456,19 @@ function AppliesTo({ value, onChange, disabled = false }) {
     onChange(arr.length === 0 || arr.length === RECIPE_ORDER_TYPES.length ? null : arr);
   };
   const row = (active, onClick, label) => (
-    <button onClick={onClick} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '8px 12px', fontSize: 12, background: active ? 'var(--bg3)' : 'transparent', color: 'var(--t1)', border: 0, borderTop: '1px solid var(--bdr)', cursor: 'pointer' }}>{active ? '✓ ' : '   '}{label}</button>
+    <button onClick={onClick} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '8px 12px', fontSize:15, background: active ? 'var(--bg3)' : 'transparent', color: 'var(--t1)', border: 0, borderTop: '1px solid var(--bdr)', cursor: 'pointer' }}>{active ? '✓ ' : '   '}{label}</button>
   );
   return (
     <div style={{ position: 'relative' }}>
       <button onClick={() => { if (!disabled) setOpen(o => !o); }} disabled={disabled} title="Choose which order types this ingredient applies to"
-        style={{ fontSize: 11, fontWeight: 600, padding: '3px 9px', borderRadius: 20, cursor: 'pointer', border: '1px solid ' + (sel ? 'var(--acc)' : 'var(--bdr)'), background: 'var(--bg2)', color: sel ? 'var(--acc)' : 'var(--t2)' }}>
+        style={{ fontSize:15, fontWeight: 600, padding: '3px 9px', borderRadius: 20, cursor: 'pointer', border: '1px solid ' + (sel ? 'var(--acc)' : 'var(--bdr)'), background: 'var(--bg2)', color: sel ? 'var(--acc)' : 'var(--t2)' }}>
         {sel ? <Icon name="tag" size={12} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: 4 }} /> : ''}{summary} ▾
       </button>
       {open && (
         <>
           <div onClick={() => setOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 9 }} />
           <div style={{ position: 'absolute', zIndex: 10, top: '100%', left: 0, marginTop: 4, background: 'var(--bg2)', border: '1px solid var(--bdr)', borderRadius: 8, boxShadow: '0 10px 30px rgba(0,0,0,0.3)', overflow: 'hidden', minWidth: 180 }}>
-            <button onClick={() => { onChange(null); setOpen(false); }} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '8px 12px', fontSize: 12, fontWeight: 600, background: !sel ? 'var(--bg3)' : 'transparent', color: 'var(--t1)', border: 0, cursor: 'pointer' }}>{!sel ? '✓ ' : '   '}All order types</button>
+            <button onClick={() => { onChange(null); setOpen(false); }} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '8px 12px', fontSize:15, fontWeight: 600, background: !sel ? 'var(--bg3)' : 'transparent', color: 'var(--t1)', border: 0, cursor: 'pointer' }}>{!sel ? '✓ ' : '   '}All order types</button>
             {RECIPE_ORDER_TYPES.map(t => row(!!sel?.includes(t), () => toggle(t), ORDER_TYPE_LABELS[t]))}
           </div>
         </>
@@ -490,8 +490,8 @@ function IngredientPicker({ items, onPick, disabled = false, cur = null }) {
       {focused && matches.length > 0 && (
         <div style={{ position: 'absolute', zIndex: 5, left: 0, right: 0, background: 'var(--bg2)', border: '1px solid var(--bdr)', borderRadius: 8, marginTop: 4, overflow: 'hidden', boxShadow: '0 10px 30px rgba(0,0,0,0.3)', maxHeight: 280, overflowY: 'auto' }}>
           {matches.map(i => (
-            <div key={i.id} onClick={() => { onPick(i); setQ(''); }} style={{ padding: '9px 12px', cursor: 'pointer', fontSize: 13, color: 'var(--t1)', display: 'flex', justifyContent: 'space-between' }}>
-              <span>{i.name}</span><span style={{ color: 'var(--t3)', fontSize: 11 }}>{i.kind === 'MADE' ? 'prep · ' : ''}{fmtCost(i.currentCost, cur)}/{i.baseUnit}</span>
+            <div key={i.id} onClick={() => { onPick(i); setQ(''); }} style={{ padding: '9px 12px', cursor: 'pointer', fontSize:16, color: 'var(--t1)', display: 'flex', justifyContent: 'space-between' }}>
+              <span>{i.name}</span><span style={{ color: 'var(--t3)', fontSize:15 }}>{i.kind === 'MADE' ? 'prep · ' : ''}{fmtCost(i.currentCost, cur)}/{i.baseUnit}</span>
             </div>
           ))}
         </div>

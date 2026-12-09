@@ -28,7 +28,7 @@ import { queuedNote } from '../../../lib/stock/itemPageRules';
 import {
   KIND_CHOICES, FOOD_KIND_CHOICES, detailsDraft, detailsPatch, recipeFields, conflictRows, costSiteOf,
 } from '../../../lib/stock/recipeRules';
-import { Btn, Field, ui } from '../stock/stockUi';
+import { Btn, Field, uiSv as ui } from '../stock/stockUi';
 import SavedFirstModal from '../stock/SavedFirstModal';
 import AddItemModal from '../stock/items/AddItemModal';
 import { ItemSearch, SearchPick } from './RecipeLinesEditor';
@@ -76,7 +76,7 @@ export function RecipeDetailsFields({ draft, onChange, locked = false, orgId = n
 
   return (
     <>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0 16px', maxWidth: 980 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0 16px' }}>
         <Field label="Name"><input value={d.name} disabled={locked} onChange={(e) => upd('name', e.target.value)} style={field} aria-label="Name" /></Field>
         <Field label="Kind">
           <select value={d.kind} disabled={locked} onChange={(e) => upd('kind', e.target.value)} style={field} aria-label="Kind">
@@ -133,7 +133,7 @@ export function RecipeDetailsFields({ draft, onChange, locked = false, orgId = n
           <input value={d.photo} disabled={locked} onChange={(e) => upd('photo', e.target.value)} style={field} aria-label="Photo link" placeholder="https://" />
         </Field>
       </div>
-      <Field label="Method" hint="One step per line. Staff see them numbered on the recipe card." style={{ maxWidth: 980 }}>
+      <Field label="Method" hint="One step per line. Staff see them numbered on the recipe card." >
         <textarea value={d.method} disabled={locked} onChange={(e) => upd('method', e.target.value)} style={{ ...field, minHeight: 90, resize: 'vertical' }} aria-label="Method" />
       </Field>
       {addItem && (

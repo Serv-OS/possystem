@@ -927,8 +927,9 @@ test('BackOfficeApp: the stock screens get the picker\'s one site; one site comp
     "{section === 'wastage'    && <InventoryLook><StockSiteGate oneSiteId={stockSiteId}>{(id) => <Wastage siteId={id} />}</StockSiteGate></InventoryLook>}",
     "{section === 'stock-items' && <InventoryLook><StockItems orgCtx={orgCtx} siteId={stockSiteId} /></InventoryLook>}",
     // v5.11.93 (Drop 2): no gate on Recipes and Batches: their routers show the company view on All sites
-    "{section === 'recipes'    && <Recipes orgCtx={orgCtx} siteId={stockSiteId} />}",
-    "{section === 'batches'    && <Batches orgCtx={orgCtx} siteId={stockSiteId} />}",
+    // v5.12.249: inside the Produce new look wrapper.
+    "{section === 'recipes'    && <InventoryLook where=\"Produce\"><Recipes orgCtx={orgCtx} siteId={stockSiteId} /></InventoryLook>}",
+    "{section === 'batches'    && <InventoryLook where=\"Produce\"><Batches orgCtx={orgCtx} siteId={stockSiteId} /></InventoryLook>}",
     "{section === 'suppliers'  && <Suppliers siteId={stockSiteId} />}",
     // v5.11.96 (Drop 3, contract 3.1): the Purchasing routers pick the site view or the company view
     // themselves; Order pad leaves StockSiteGate for the Which site card on All sites (decision 19)
@@ -941,7 +942,7 @@ test('BackOfficeApp: the stock screens get the picker\'s one site; one site comp
     "{section === 'stock-deliveries' && <StockDeliveries orgCtx={orgCtx} />}",
     "{section === 'credits'    && <Credits orgCtx={orgCtx} />}",
     "{section === 'budgets'    && <Budgets orgCtx={orgCtx} />}",
-    "{section === 'central-kitchen' && <CentralKitchen orgCtx={orgCtx} />}",
+    "{section === 'central-kitchen' && <InventoryLook where=\"Produce\"><CentralKitchen orgCtx={orgCtx} /></InventoryLook>}",
   ];
   for (const line of want) assert.ok(shell.includes(line), line);
   assert.ok(shell.includes("{section === 'inventory'  && <InventoryLook><Inventory /></InventoryLook>}"), 'Daily counts stays the signed in venue\'s, unchanged');

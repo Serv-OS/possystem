@@ -24,11 +24,11 @@ import {
   PREP_COLUMNS, PREP_SUB, defaultTickQty, makeWords, prepFromServer, prepRows, prepTitle, r1, rowState, tickWords,
 } from '../../../lib/stock/prepList';
 import { useStockScope } from '../../StockScope';
-import { Btn, Pill, Sheet, Notice, TableWrap, Th, Td, ErrorLine, EmptyLine, ui } from '../stock/stockUi';
+import { Btn, Pill, Sheet, Notice, TableWrap, Th, Td, ErrorLine, EmptyLine, uiSv as ui } from '../stock/stockUi';
 
 const qtyBox = { ...ui.input, width: 74, padding: '5px 8px', textAlign: 'right', fontVariantNumeric: 'tabular-nums' };
-const tickLine = { display: 'flex', gap: 6, alignItems: 'center', fontSize: 12, color: 'var(--t3)', marginTop: 4, whiteSpace: 'nowrap' };
-const undoBtn = { background: 'none', border: 'none', color: 'var(--t3)', cursor: 'pointer', fontSize: 13, fontWeight: 700, fontFamily: 'inherit', padding: '0 4px', lineHeight: 1 };
+const tickLine = { display: 'flex', gap: 6, alignItems: 'center', fontSize:15, color: 'var(--t3)', marginTop: 4, whiteSpace: 'nowrap' };
+const undoBtn = { background: 'none', border: 'none', color: 'var(--t3)', cursor: 'pointer', fontSize:17, fontWeight: 700, fontFamily: 'inherit', padding: '0 4px', lineHeight: 1 };
 
 /** Today's rule in the browser, for a database without stock_prep_list yet (ticks off). */
 async function fallbackRows(siteId) {
@@ -135,7 +135,7 @@ export default function PrepList({ siteId, onClose }) {
                 <tr key={key}>
                   <Td strong>
                     {row.name}
-                    {row.horizon && row.horizon !== 'end of today' && <div style={{ fontSize: 11.5, color: 'var(--t4)', marginTop: 3 }}>up to {row.horizon}</div>}
+                    {row.horizon && row.horizon !== 'end of today' && <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 3 }}>up to {row.horizon}</div>}
                   </Td>
                   <Td num>{r1(row.on_hand)} {row.unit}</Td>
                   <Td num grey={!(row.scheduled > 0)}>{row.scheduled > 0 ? `${r1(row.scheduled)} ${row.unit}` : ''}</Td>
@@ -153,11 +153,11 @@ export default function PrepList({ siteId, onClose }) {
                           value={qty[row.recipe_id] ?? defaultTickQty(row)}
                           onChange={(e) => setQty((q) => ({ ...q, [row.recipe_id]: e.target.value }))}
                           disabled={busy === row.recipe_id} />
-                        <span style={{ fontSize: 12, color: 'var(--t3)' }}>{row.unit}</span>
+                        <span style={{ fontSize:15, color: 'var(--t3)' }}>{row.unit}</span>
                         <Btn small kind="primary" disabled={busy === row.recipe_id} onClick={() => tick(row)}>{busy === row.recipe_id ? 'Saving…' : 'Done'}</Btn>
                       </span>
                     )}
-                    {st === 'open' && !canTick && <span style={{ fontSize: 12, color: 'var(--t4)' }}>{state.fallback ? 'Ticks need the database update' : 'No company recipe yet'}</span>}
+                    {st === 'open' && !canTick && <span style={{ fontSize:15, color: 'var(--t4)' }}>{state.fallback ? 'Ticks need the database update' : 'No company recipe yet'}</span>}
                     {row.ticks.map((t) => (
                       <div key={t.id || `${t.at}-${t.qty}`} style={tickLine}>
                         <span>{tickWords(t, row.unit, tz)}</span>

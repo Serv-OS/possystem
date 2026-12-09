@@ -15,7 +15,7 @@ import { stockApi } from '../../../lib/stock/stockApi';
 import { printLabel } from '../../../lib/labelPrint';
 import { batchLabelDoc, labelCols } from '../../../lib/stock/batchLabel';
 import { pickLines, shortLines, sentAsOrdered, deliveryNote, labelsOf, q3 } from '../../../lib/stock/kitchenRules';
-import { Btn, Notice, TableWrap, Th, Td, ErrorLine, EmptyLine, ui } from '../stock/stockUi';
+import { Btn, Notice, TableWrap, Th, Td, ErrorLine, EmptyLine, uiSv as ui } from '../stock/stockUi';
 import KitchenDeliveryNote from './KitchenDeliveryNote';
 
 export default function KitchenPickSend({ kitchenId, day }) {

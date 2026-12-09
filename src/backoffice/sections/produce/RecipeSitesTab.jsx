@@ -28,12 +28,12 @@ import { siteRowModel, pctWords, tickWords, untickWords, notYetWords, HOW_CHOICE
 import { sellableMenuItems, suggestTillProduct } from '../../../lib/stock/recipeMatch';
 import { headOfficeGpTarget } from '../../../lib/hq/targets';
 import { useHeadOfficeTargets } from './useHeadOfficeTargets';
-import { Btn, Pill, Modal, Notice, TableWrap, Th, SavedTick, useConfirm, ui } from '../stock/stockUi';
+import { Btn, Pill, Modal, Notice, TableWrap, Th, SavedTick, useConfirm, uiSv as ui } from '../stock/stockUi';
 
-const tdStyle = { padding: '9px 10px', borderBottom: '1px solid var(--bdr)', fontSize: 13, verticalAlign: 'top' };
+const tdStyle = { padding: '9px 10px', borderBottom: '1px solid var(--bdr)', fontSize:16, verticalAlign: 'top' };
 const num = { fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', textAlign: 'right' };
 const grey = { color: 'var(--t4)' };
-const selectStyle = { ...ui.input, width: 'auto', maxWidth: 240, padding: '5px 8px', fontSize: 12.5 };
+const selectStyle = { ...ui.input, width: 'auto', maxWidth: 240, padding: '5px 8px', fontSize:16 };
 const STRIP = 'How a recipe reaches a site: tick it here, or add the product to that site in the Multi site menu and its recipe ticks there by itself. Ticking a site also ticks every ingredient it needs there.';
 const HO_HINT = 'From Head office, Targets (COGS %). Set Target GP on the Details tab to give this recipe its own.';
 const NOTE = 'Sale price here comes from the menu (read only). Where GP is under target, Price for target GP shows what the price would need to be.';
@@ -205,7 +205,7 @@ export default function RecipeSitesTab({ detail, editable = false, reload, focus
                   <td style={tdStyle}>{tick}</td>
                   <td style={{ ...tdStyle, minWidth: 150 }}>
                     <div style={{ fontWeight: 700, color: 'var(--t1)' }}>{m.name}</div>
-                    {m.why && <div style={{ fontSize: 11.5, color: 'var(--blu, var(--t3))', marginTop: 2 }}>{m.why}</div>}
+                    {m.why && <div style={{ fontSize:15, color: 'var(--blu, var(--t3))', marginTop: 2 }}>{m.why}</div>}
                     {m.needsCheck && <div style={{ marginTop: 4 }}><Pill tone="warn">Check again</Pill></div>}
                   </td>
                   <td style={tdStyle}>
@@ -221,16 +221,16 @@ export default function RecipeSitesTab({ detail, editable = false, reload, focus
                   <td style={{ ...tdStyle, ...num }}>{m.salePrice != null ? money(m.salePrice, m.currency) : <span style={grey}>No price</span>}</td>
                   <td style={{ ...tdStyle, ...num }}>
                     {costMap == null && costs.key !== costKey ? <span style={grey}>…</span> : m.cost != null ? costWords(m.cost, m.currency) : <span style={grey}>Not costed</span>}
-                    {m.missing.length > 0 && <div style={{ fontSize: 11, color: 'var(--red)' }}>{m.missing.length} line{m.missing.length === 1 ? '' : 's'} not costed</div>}
+                    {m.missing.length > 0 && <div style={{ fontSize:15, color: 'var(--red)' }}>{m.missing.length} line{m.missing.length === 1 ? '' : 's'} not costed</div>}
                   </td>
                   <td style={{ ...tdStyle, ...num }}>
                     {m.gpPct != null ? pctWords(m.gpPct) : <span style={grey}>None</span>}
                     {m.under && <Pill tone="warn" style={{ marginLeft: 6 }}>Under</Pill>}
-                    {m.under && m.priceForTarget != null && <div style={{ fontSize: 11, color: 'var(--t3)', whiteSpace: 'normal' }}>Price for target GP: {money(m.priceForTarget, m.currency)}</div>}
+                    {m.under && m.priceForTarget != null && <div style={{ fontSize:15, color: 'var(--t3)', whiteSpace: 'normal' }}>Price for target GP: {money(m.priceForTarget, m.currency)}</div>}
                   </td>
                   <td style={{ ...tdStyle, ...num }}>
                     {m.target != null ? pctWords(m.target) : <span style={grey}>None</span>}
-                    {m.targetFromHeadOffice && <div style={{ fontSize: 11, ...grey }} title={HO_HINT}>Head office</div>}
+                    {m.targetFromHeadOffice && <div style={{ fontSize:15, ...grey }} title={HO_HINT}>Head office</div>}
                   </td>
                   <td style={{ ...tdStyle, ...num }}>{m.sold7d != null ? Number(m.sold7d).toLocaleString('en-GB') : <span style={grey}>0</span>}</td>
                   {madeRecipe && (
@@ -255,7 +255,7 @@ export default function RecipeSitesTab({ detail, editable = false, reload, focus
       {notYet && (
         <Modal title={notYet.title} onClose={() => setNotYet(null)} width={480}
           footer={<><span style={{ flex: 1 }} /><Btn kind="primary" onClick={() => setNotYet(null)}>OK</Btn></>}>
-          <div style={{ fontSize: 13.5, color: 'var(--t1)', lineHeight: 1.5 }}>{notYet.words}</div>
+          <div style={{ fontSize:16, color: 'var(--t1)', lineHeight: 1.5 }}>{notYet.words}</div>
           <div style={{ ...ui.sub, marginTop: 8 }}>{notYet.note}</div>
         </Modal>
       )}

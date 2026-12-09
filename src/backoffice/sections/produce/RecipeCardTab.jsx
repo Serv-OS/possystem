@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStockScope } from '../../StockScope';
 import { stockApi } from '../../../lib/stock/stockApi';
 import { allergenWords, cardSteps, costSiteOf } from '../../../lib/stock/recipeRules';
-import { Pill, ErrorLine, EmptyLine, ui } from '../stock/stockUi';
+import { Pill, ErrorLine, EmptyLine, uiSv as ui } from '../stock/stockUi';
 
 const NOTE = 'Shown from the item on the POS, on the KDS (tap the item) and on the phone.';
 const selectStyle = { ...ui.input, width: 'auto', minWidth: 160, padding: '6px 10px' };
@@ -66,7 +66,7 @@ export default function RecipeCardTab({ detail, focusSiteId = null }) {
               <div style={{ marginTop: 12 }}>
                 <div style={ui.label}>Build</div>
                 {build.length === 0 ? <div style={ui.sub}>No ingredients on the card yet.</div> : (
-                  <ul style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 3, fontSize: 13.5 }}>
+                  <ul style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 3, fontSize:16 }}>
                     {build.map((b, i) => <li key={`${b.name}|${i}`}><b>{b.qty}{b.unit ? ` ${b.unit}` : ''}</b> {b.name}</li>)}
                   </ul>
                 )}
@@ -76,14 +76,14 @@ export default function RecipeCardTab({ detail, focusSiteId = null }) {
                 <div style={ui.label}>Method</div>
                 {card?.restricted && !steps.length ? <div style={ui.sub}>The method of a restricted recipe is not shown at this site.</div>
                   : steps.length === 0 ? <div style={ui.sub}>No method written yet. Type one on the Details tab, one step per line.</div> : (
-                    <ol style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 4, fontSize: 13.5, lineHeight: 1.5 }}>
+                    <ol style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 4, fontSize:16, lineHeight: 1.5 }}>
                       {steps.map((s, i) => <li key={i}>{s}</li>)}
                     </ol>
                   )}
               </div>
 
               {card && (
-                <div style={{ marginTop: 12, display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 13 }}>
+                <div style={{ marginTop: 12, display: 'flex', gap: 14, flexWrap: 'wrap', fontSize:16 }}>
                   <span><span style={{ color: 'var(--t3)' }}>Allergens</span> <b>{allergenWords(card.allergens) || 'none from the ingredients yet'}</b></span>
                   {(card.may_contain || []).length > 0 && <span><span style={{ color: 'var(--t3)' }}>May contain</span> <b>{allergenWords(card.may_contain)}</b></span>}
                   {card.kcal != null && <span><span style={{ color: 'var(--t3)' }}>Kcal a portion</span> <b>{Math.round(Number(card.kcal))}</b></span>}
