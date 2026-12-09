@@ -404,7 +404,7 @@ export default function MultiSiteMenu({ access, orgCtx, onAccessLost }) {
   const showPicker = sets.filter((x) => x.status === 'draft').length >= 2 || sets.some((x) => x.status !== 'draft');
 
   return (
-    <div className="bo-wide" style={{ ...ui.page, display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, boxSizing: 'border-box' }}>
+    <div className="bo-wide" data-testid="msm-page" style={{ ...ui.page, display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, boxSizing: 'border-box', overflowY: 'auto' }}>
       <Header menu={menu} sites={sites} onGuide={() => setGuide(true)}>
         {showPicker && (
           <WorkingOn sets={sets} working={working} rows={rows} counted={counted} canEdit={canEdit} api={api} menu={menu}

@@ -43,13 +43,19 @@ import { ui, money } from './msmStyle';
 // 5.12.57 (US basics, batch 6): the words name the venue's own tax (VAT at a UK venue, unchanged).
 import { activeTaxText as tt } from '../../../lib/taxWords';
 
-// The product column: up to 300 px, narrower on an iPad so the site prices stay on screen.
-const NAME_W = 300;
-const NAME_MIN = 170;
-const DEF_W = 116;
+// The product column. 5.12.265 (Peter: "the product box is too small ... names seem squashed"): up to
+// 520 px and a third of the grid (it was 300 px and a quarter), narrower on an iPad so the site
+// prices stay on screen. Names run to two lines.
+const NAME_W = 520;
+const NAME_MIN = 220;
+const NAME_SHARE = 0.36;
+const DEF_W = 132;
 const SITE_W = 190;      // the widest a site column gets (5.12.193: grows to fill a wide screen)
 const SITE_MIN = 112;    // 5.12.192: columns shrink to this so every site fits across the page
-const HEAD_H = 46;
+const HEAD_H = 64;      // 5.12.265: room for "Group price / Standard price" without spilling over the rows
+// 5.12.265: the grid is always most of a screen tall, however many notices sit above it; the page
+// scrolls to it and the grid scrolls inside.
+const GRID_MIN_H = 'max(460px, calc(100vh - 300px))';
 
 export default function MsmGrid({ ix, live, eff, sites, staged, ctx, stage, editable, canEdit, working, costs, channel, setChannel, ratesByLoc = {}, profilesByLoc = {}, setNote, onOpenProduct, onAddProduct, onChangePrices, onCsv }) {
   const [search, setSearch] = useState('');
@@ -339,7 +345,7 @@ export default function MsmGrid({ ix, live, eff, sites, staged, ctx, stage, edit
     for (const [ch, n] of counts) if (!best || n > best.n) best = { ch, n };
     return best;
   }, [channel, mode, rows, cols, ix]);
-  const nameW = Math.max(NAME_MIN, Math.min(NAME_W, Math.round(viewW * 0.26)));
+  const nameW = Math.max(NAME_MIN, Math.min(NAME_W, Math.round(viewW * NAME_SHARE)));
   // 5.12.192 (Peter, 2 Dec 2026: "fill the page so you can see the site names across the top"): the
   // site columns share the width there is, between SITE_MIN and SITE_W.
   const siteW = cols.length ? Math.max(SITE_MIN, Math.min(SITE_W, Math.floor((viewW - nameW - DEF_W - 2) / cols.length))) : SITE_W;
@@ -349,7 +355,7 @@ export default function MsmGrid({ ix, live, eff, sites, staged, ctx, stage, edit
   const gpOn = mode === 'gp';
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minHeight: 0, flex: 1 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, flex: '1 0 auto' }}>
       {/* Toolbar, first row: find, add, change prices */}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <input aria-label="Search products" style={{ ...ui.input, width: 220 }} placeholder="Search products" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -459,7 +465,7 @@ export default function MsmGrid({ ix, live, eff, sites, staged, ctx, stage, edit
       {/* The grid */}
       <div ref={scroller} tabIndex={0} role="grid" aria-label="Multi site menu prices" aria-rowcount={rows.length}
         onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)} onKeyDown={onKeyDown} onPaste={onPaste}
-        style={{ position: 'relative', overflow: 'auto', flex: 1, minHeight: 320, border: '1px solid var(--bdr)', borderRadius: 14, background: 'var(--bg1)', outline: 'none' }}>
+        style={{ position: 'relative', overflow: 'auto', flex: '1 1 0px', minHeight: GRID_MIN_H, border: '1px solid var(--bdr)', borderRadius: 14, background: 'var(--bg1)', outline: 'none' }}>
         <div style={{ width: totalW, minWidth: '100%', position: 'relative' }}>
           {/* Header */}
           <div role="row" style={{ position: 'sticky', top: 0, zIndex: 4, display: 'flex', height: HEAD_H, background: 'var(--bg2)', borderBottom: '1px solid var(--bdr2)' }}>
@@ -504,8 +510,8 @@ export default function MsmGrid({ ix, live, eff, sites, staged, ctx, stage, edit
                       </>
                     ) : (
                       <>
-                        <span style={{ fontSize:17, fontWeight: 800, color: r.id === NO_CATEGORY ? 'var(--red)' : 'var(--t1)' }}>{r.label}</span>
-                        <span style={{ fontSize:15, color: 'var(--t4)' }}>{r.count}</span>
+                        <span title={r.label} style={{ fontSize:17, fontWeight: 800, color: r.id === NO_CATEGORY ? 'var(--red)' : 'var(--t1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 60, flex: '0 1 auto' }}>{r.label}</span>
+                        <span style={{ fontSize:15, color: 'var(--t4)', flexShrink: 0 }}>{r.count}</span>
                         {editable && r.id !== NO_CATEGORY && <Btn small kind="link" onClick={() => onChangePrices({ categoryIds: [r.id] })}>Change prices</Btn>}
                         {editable && r.id !== NO_CATEGORY && <Btn small kind="link" data-testid="msm-category-rename" onClick={() => setRenaming({ id: r.id, value: r.label || '' })}>Rename</Btn>}
                       </>
@@ -560,8 +566,8 @@ export default function MsmGrid({ ix, live, eff, sites, staged, ctx, stage, edit
               <div key={p.id} role="row" style={{ display: 'flex', height: ROW_H, borderBottom: '1px solid var(--bdr)', background: selected.has(p.id) ? 'color-mix(in srgb, var(--acc) 7%, var(--bg1))' : 'var(--bg1)' }}>
                 <div style={{ position: 'sticky', left: 0, zIndex: 2, width: nameW, display: 'flex', alignItems: 'center', gap: 8, padding: `0 10px 0 ${12 + r.depth * 18 + (r.size ? 18 : 0)}px`, boxSizing: 'border-box', background: 'inherit', borderRight: '1px solid var(--bdr)' }}>
                   <input type="checkbox" aria-label={`Select ${p.name}`} checked={selected.has(p.id)} onChange={(e) => toggleSel(p.id, !!e.nativeEvent?.shiftKey)} />
-                  <button type="button" onClick={() => onOpenProduct(p.id)} title="Open the product"
-                    style={{ flex: 1, minWidth: 0, textAlign: 'left', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', color: p.archived ? 'var(--t4)' : 'var(--t1)', fontSize:16, fontWeight: r.size ? 500 : 650, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textDecoration: p.archived ? 'line-through' : 'none' }}>
+                  <button data-sw type="button" onClick={() => onOpenProduct(p.id)} title={p.menu_name || p.name}
+                    style={{ flex: 1, minWidth: 0, textAlign: 'left', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', color: p.archived ? 'var(--t4)' : 'var(--t1)', fontSize:17, lineHeight: 1.25, fontWeight: r.size ? 500 : 650, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflowWrap: 'anywhere', textDecoration: p.archived ? 'line-through' : 'none' }}>
                     {r.size ? '↳ ' : ''}{p.menu_name || p.name}
                   </button>
                   {isNew && <Pill tone="warn">New</Pill>}

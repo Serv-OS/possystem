@@ -111,16 +111,16 @@ export default function RecipeLinesEditor({ lines, onChange, disabled = false, r
                 </div>
                 <span style={{ fontSize:15, color: 'var(--t3)' }}>uses</span>
                 <input type="number" min="0" step="any" value={l.qty ?? ''} disabled={disabled} aria-label={`Amount of ${l.name || 'the item'}`}
-                  onChange={(e) => upd(l.key, { qty: e.target.value })} style={{ ...field, width: 76, ...off(disabled) }} />
+                  onChange={(e) => upd(l.key, { qty: e.target.value })} style={{ ...field, width: 110, ...off(disabled) }} />
                 <select value={l.unit || l.base_unit || 'each'} disabled={disabled} aria-label={`Unit of ${l.name || 'the item'}`}
                   onChange={(e) => upd(l.key, { unit: e.target.value, pack_id: e.target.value.startsWith('@') ? e.target.value.slice(1) : null })}
-                  style={{ ...field, width: 150, ...off(disabled) }}>
+                  style={{ ...field, width: 170, ...off(disabled) }}>
                   {lineUnitOptions(l).map((o) => <option key={o.token} value={o.token}>{o.label}</option>)}
                 </select>
                 <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize:15, color: 'var(--t3)' }}>
                   usable
                   <input type="number" min="1" max="100" step="any" value={l.usable_pct ?? 100} disabled={disabled} aria-label={`Usable % of ${l.name || 'the item'}`}
-                    onChange={(e) => upd(l.key, { usable_pct: e.target.value })} style={{ ...field, width: 60, ...off(disabled) }} />%
+                    onChange={(e) => upd(l.key, { usable_pct: e.target.value })} style={{ ...field, width: 100, ...off(disabled) }} />%
                 </label>
                 <span style={{ fontSize:16, color: 'var(--t3)' }}>=</span>
                 <span style={{ width: 74, textAlign: 'right', fontSize:17, fontWeight: 600, color: lc?.words ? 'var(--red)' : 'var(--t1)', fontVariantNumeric: 'tabular-nums' }}>

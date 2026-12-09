@@ -375,7 +375,7 @@ export default function RecipesSite({ siteId = null } = {}) {
                             </div>
                           </div>
                           <span style={{ fontSize:15, color: 'var(--t3)' }}>uses</span>
-                          <input type="number" min="0" step="any" value={l.qty} onChange={e => updLine(i, 'qty', e.target.value)} disabled={locked} placeholder="qty" style={{ ...field, width: 72, ...(locked ? { opacity: 0.55 } : {}) }} />
+                          <input type="number" min="0" step="any" value={l.qty} onChange={e => updLine(i, 'qty', e.target.value)} disabled={locked} placeholder="qty" style={{ ...field, width: 100, ...(locked ? { opacity: 0.55 } : {}) }} />
                           {comp
                             ? <select value={l.unit} onChange={e => updLine(i, 'unit', e.target.value)} disabled={locked} style={{ ...field, width: 128, ...(locked ? { opacity: 0.55 } : {}) }}>
                                 {unitOptions(comp, sameDimGlobals(comp.baseUnit)).map(o => <option key={o.token} value={o.token}>{o.label}</option>)}
