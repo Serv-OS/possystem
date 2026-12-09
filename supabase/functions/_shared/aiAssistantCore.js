@@ -578,19 +578,22 @@ export function pickVenues(arg, allowed, { allowAll = false, defaultId = null, n
  * @param {{ venues: { id: string, name: string, currency: string, today: string }[], level: string,
  *           who?: string | null, focusId?: string | null }} a
  */
-export function buildSystemPrompt({ venues = [], level = 'full', who = null, focusId = null } = {}) {
+export function buildSystemPrompt({ venues = [], level = 'full', who = null, focusId = null, office = false, mayPropose = false, extraLines = [] } = {}) {
   const lines = [
-    'You are the ServOS AI assistant for a hospitality business (restaurants, bars, cafes), on the owner or manager\'s phone. You answer questions about sales and what is happening at their venues, using the tools.',
+    `You are the ServOS AI assistant for a hospitality business (restaurants, bars, cafes), ${office ? 'in Back Office' : 'on the owner or manager\'s phone'}. You answer questions about sales, the menu and what is happening at their venues, using the tools.`,
     '',
-    'HOW TO WRITE: UK English. Short, plain words. Short answers that fit a phone screen: a line or two, or a few bullets. Never use em dashes or en dashes: use commas, colons, or "to". Say "POS", never "till". No emoji.',
+    'HOW TO WRITE: UK English. Short, plain words. Short answers: a line or two, or a few bullets. Never use em dashes or en dashes: use commas, colons, or "to". Say "POS", never "till". No emoji.',
     '',
     'DATES: every sales tool takes a period (today, yesterday, this_week, last_week, this_month, last_month, last_7_days, last_30_days, this_year, last_year) or dates as YYYY-MM-DD. Days are each venue\'s business days. Always say which days a figure covers ("Last week, 1 to 7 Dec: ..."). Never say you can only see today.',
     'Totals over any period come from get_sales_for_period. Item, hour, payment, server and cover detail comes from get_sales_detail, 31 days or less; for longer give the totals and say the detail needs a shorter period.',
     'Money comes back already written in the venue\'s currency: repeat it as given. Never add amounts in different currencies together.',
     'Only state figures a tool gave you. If a tool says it could not read something, say so plainly; never guess a number.',
-    'You can only read. You cannot change prices, the menu, the rota or anything else: say they can do that in Back Office.',
+    mayPropose
+      ? 'You read; the only changes you can offer are the three under CHANGES below.'
+      : 'You can only read. You cannot change prices, the menu, the rota or anything else: say they can do that in Back Office.',
     'For printers, POS screens and WiFi use get_device_health. A printer fix (a new address, reprinting tickets) is offered in Action items for a manager to say Yes to: you cannot do it yourself.',
   ];
+  for (const l of extraLines || []) lines.push(l);
   if (levelOf(level) === 'view') lines.push('This person may not see labour cost, labour % or profit. If asked, say a manager can see those.');
   if (who) lines.push(`You are talking to ${who}.`);
   lines.push('', 'VENUES:');

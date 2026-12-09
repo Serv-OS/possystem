@@ -4,6 +4,16 @@ import { getActiveCurrencyCode } from '../lib/currency';
 import { useStore } from '../store';
 import { aiRequestInit } from '../lib/aiRequest';
 import { Icon } from './ServOSIcons';
+// 5.12.256 (Peter, 9 Dec 2026: "move the back office assistant to the server"): in Back Office
+// (mode 'boh') the model and its tools run on the server (edge function ai-assistant), the same
+// assistant as the Owner app and Manager app. A change it proposes comes back as a proposal: this
+// screen shows Confirm and makes the change through the store, as before. The POS (mode 'foh')
+// still runs its tools here (the open order lives on this screen).
+import { supabase, getLocationId } from '../lib/supabase';
+import { askAi } from '../lib/askAi';
+
+// The server writes plain text, but a model may still write **bold** or "- " bullets.
+const plain = (t) => String(t || '').replace(/\*\*|__/g, '').replace(/^\s*[-*]\s+/gm, '• ').replace(/^#+\s*/gm, '');
 
 const API_ENDPOINT = '/api/ai';
 
@@ -189,6 +199,33 @@ export default function AIChat({ mode = 'foh', initialContext = '', placeholder 
     }
   }, [getStoreState, sendToAPI]);
 
+  // 5.12.256: the proposals still to show (Back Office): one Confirm card at a time.
+  const showNextProposal = useCallback(async (queue, base) => {
+    let msgs = base;
+    const rest = [...queue];
+    while (rest.length) {
+      const p = rest.shift();
+      const { result, pendingAction: pa } = await executeTool(p.name, p.input, getStoreState());
+      if (pa) { setPendingAction({ ...pa, pendingMessages: msgs, queue: rest, server: true }); return; }
+      // The screen could not find the row (or it is 86'd already): its own words, as a reply.
+      const words = result?.error || result?.message || 'That change could not be prepared.';
+      msgs = [...msgs, { role: 'assistant', content: words }];
+      setMessages(msgs);
+    }
+  }, []);
+
+  const sendToServer = useCallback(async (newMessages) => {
+    const invoke = supabase ? (name, opts) => supabase.functions.invoke(name, opts) : null;
+    const opsLocationId = await getLocationId().catch(() => null);
+    const convo = newMessages.filter((m) => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim());
+    const r = await askAi(invoke, { messages: convo, opsLocationId: opsLocationId && opsLocationId !== 'loc-demo' ? opsLocationId : null, surface: 'office' });
+    if (!r.ok) { setError(r.error); setLoading(false); return; }
+    const withReply = [...newMessages, { role: 'assistant', content: plain(r.reply) }];
+    setMessages(withReply);
+    setLoading(false);
+    if (r.proposals.length) await showNextProposal(r.proposals, withReply);
+  }, [showNextProposal]);
+
   const send = useCallback(async (text) => {
     const msg = (text || input).trim();
     if (!msg || loading) return;
@@ -201,6 +238,8 @@ export default function AIChat({ mode = 'foh', initialContext = '', placeholder 
     const newMessages = [...messages, userMsg];
     setMessages(newMessages);
 
+    if (mode === 'boh') { await sendToServer(newMessages); return; }
+
     try {
       const data = await sendToAPI(newMessages);
       await processResponse(data, newMessages);
@@ -208,7 +247,7 @@ export default function AIChat({ mode = 'foh', initialContext = '', placeholder 
       setError(err.message);
       setLoading(false);
     }
-  }, [input, loading, messages, sendToAPI, processResponse]);
+  }, [input, loading, messages, sendToAPI, processResponse, mode, sendToServer]);
 
   const confirmAction = useCallback(async () => {
     if (!pendingAction) return;
@@ -218,6 +257,17 @@ export default function AIChat({ mode = 'foh', initialContext = '', placeholder 
 
     // Execute the action
     const result = await executeConfirmedAction(action, getStoreActions());
+
+    // 5.12.256: a server proposal. The change is made here; what happened is shown as a reply (and
+    // stays in the conversation, so the assistant knows), then the next card if there is one.
+    if (action.server) {
+      const words = result?.ok === false ? `Not done: ${result.error || 'it could not be changed.'}` : `Done: ${result?.message || 'changed.'}`;
+      const after = [...pendingMessages, { role: 'assistant', content: words }];
+      setMessages(after);
+      setLoading(false);
+      if (action.queue?.length) await showNextProposal(action.queue, after);
+      return;
+    }
 
     // Tell the AI what happened
     const toolResult = { role: 'tool_result', tool_use_id: action.tool_use_id, result };
@@ -231,11 +281,18 @@ export default function AIChat({ mode = 'foh', initialContext = '', placeholder 
       setError(err.message);
       setLoading(false);
     }
-  }, [pendingAction, getStoreActions, sendToAPI, processResponse]);
+  }, [pendingAction, getStoreActions, sendToAPI, processResponse, showNextProposal]);
 
   const cancelAction = useCallback(() => {
     if (!pendingAction) return;
     const { pendingMessages } = pendingAction;
+    if (pendingAction.server) {
+      const after = [...pendingMessages, { role: 'assistant', content: 'Cancelled: nothing was changed.' }];
+      setMessages(after);
+      setPendingAction(null);
+      if (pendingAction.queue?.length) showNextProposal(pendingAction.queue, after);
+      return;
+    }
     const toolResult = {
       role: 'tool_result',
       tool_use_id: pendingAction.tool_use_id,
@@ -249,7 +306,7 @@ export default function AIChat({ mode = 'foh', initialContext = '', placeholder 
     sendToAPI(withResult)
       .then(data => processResponse(data, withResult))
       .catch(err => { setError(err.message); setLoading(false); });
-  }, [pendingAction, sendToAPI, processResponse]);
+  }, [pendingAction, sendToAPI, processResponse, showNextProposal]);
 
   const clearChat = () => { setMessages([]); setPendingAction(null); setError(null); };
 
