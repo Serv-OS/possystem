@@ -220,7 +220,12 @@ export function valueWords(field, value, opts = {}) {
   if (field === 'nutrition' && typeof value === 'object') return nutritionWords(value);
   if (typeof value === 'string' && UUID.test(value)) return ID_WORDS[field] || 'Another one';
   if (typeof value === 'number') return trimNum(value);
-  if (typeof value === 'object') return JSON.stringify(value);
+  if (typeof value === 'object') {
+    // 5.12.250: never raw code on screen. Ids say nothing to a person, so they are left out.
+    const parts = Object.entries(value).filter(([, v]) => v != null && v !== '' && !(typeof v === 'string' && UUID.test(v)) && typeof v !== 'object')
+      .map(([k, v]) => `${human(k)}: ${typeof v === 'boolean' ? (v ? 'Yes' : 'No') : typeof v === 'number' ? trimNum(v) : String(v)}`);
+    return parts.length ? parts.join(', ') : 'Changed';
+  }
   return String(value);
 }
 
@@ -734,6 +739,11 @@ export function changeWords(row, siteById, opts = {}) {
   }
   if (field === 'created') return { who, what: withSite('Made', site), old: '', new: '' };
   if (field === 'suggestion') return { who, what: 'Suggested a change', old: '', new: valueWords('suggestion', r.after, opts) };
+  // 5.12.250: a row with no field that only carries the site copy's id ({"site_row": id}) is the
+  // copy being set up at that site (company setup). Never show the raw code.
+  const linkOnly = (v) => v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length > 0
+    && Object.values(v).every((x) => x == null || (typeof x === 'string' && UUID.test(x)));
+  if (!field && (linkOnly(r.after) || linkOnly(r.before))) return { who, what: site ? `Set up at ${site}` : 'Set up', old: '', new: '' };
   const label = itemFieldWords(opts?.currency)[field] || human(field); // 5.12.57: the row's site words
   return { who, what: withSite(label, site), old: valueWords(field, r.before, opts), new: valueWords(field, r.after, opts) };
 }
