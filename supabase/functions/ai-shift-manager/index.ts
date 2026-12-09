@@ -16,7 +16,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { CRON_KEY_HEADER, isServiceRoleBearer } from '../_shared/cronKey.js';
 import { aiCallerTools } from '../_shared/aiCaller.ts';
-import { SHIFT_AGENT, shiftFindings, shiftLevelOf } from '../_shared/shiftManager.js';
+import { SHIFT_AGENT, shiftFindings, shiftLevelOf, sendHomeFinding, rotaGapFindings, swapFindings, SEND_HOME_WINDOW_MS, SEND_HOME_MIN_ON } from '../_shared/shiftManager.js';
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-cron-key' };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
@@ -30,6 +30,17 @@ const { readVenues } = aiCallerTools({ ops, platform, serviceRole: SERVICE_ROLE 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DAY = 86400000;
 const day = (t: number) => new Date(t).toISOString().slice(0, 10);
+// Every row of a read, 1000 at a time (PostgREST answers at most 1000 rows a call), up to 20000.
+async function readAll(build: (from: number, to: number) => any): Promise<any[]> {
+  const rows: any[] = [];
+  for (let from = 0; from < 20000; from += 1000) {
+    const { data, error } = await build(from, from + 999);
+    if (error) { console.error('[ai-shift-manager] read', error.message); return rows; }
+    rows.push(...(data ?? []));
+    if ((data ?? []).length < 1000) break;
+  }
+  return rows;
+}
 const groupBy = (rows: any[]) => { const m: Record<string, any[]> = {}; for (const r of rows ?? []) (m[String(r.location_id)] ||= []).push(r); return m; };
 
 Deno.serve(async (req) => {
@@ -56,7 +67,16 @@ Deno.serve(async (req) => {
         .is('clock_out', null).gte('clock_in', new Date(nowMs - 3 * DAY).toISOString()).limit(5000),
     ]);
     if (shErr || openErr) throw new Error((shErr || openErr)!.message);
-    const candidates = [...new Set([...(sh ?? []), ...(open ?? [])].map((r: any) => String(r.location_id)).filter((x) => UUID.test(x)))];
+    // 5.12.255: swaps waiting for a manager (every run) and the rota for gaps (once an hour, the
+    // first run after the hour: it reads 5 weeks of shifts).
+    const rotaRun = body?.rota === true || new Date(nowMs).getUTCMinutes() < 5;
+    const [swaps, rota] = await Promise.all([
+      readAll((a, b) => ops.from('wf_swap_requests').select('id, location_id, kind, status, shift_id, from_staff_id, to_staff_id, created_at, claimed_at, shift_snapshot')
+        .eq('status', 'pending').not('to_staff_id', 'is', null).order('created_at').range(a, b)),
+      rotaRun ? readAll((a, b) => ops.from('wf_shifts').select('id, location_id, staff_id, shift_date, start_time, finish_time, status')
+        .eq('status', 'published').gte('shift_date', day(nowMs - 29 * DAY)).lte('shift_date', day(nowMs + 9 * DAY)).order('id').range(a, b)) : Promise.resolve([]),
+    ]);
+    const candidates = [...new Set([...(sh ?? []), ...(open ?? []), ...swaps, ...rota].map((r: any) => String(r.location_id)).filter((x) => UUID.test(x)))];
     if (!candidates.length) return json({ ok: true, venues: 0, proposed: 0 });
 
     const [{ data: locs }, { data: offOrgs }, { data: agentRows }] = await Promise.all([
@@ -70,7 +90,7 @@ Deno.serve(async (req) => {
     const ids = (locs ?? []).filter((l: any) => l.is_demo !== true && l.org_id && !off.has(String(l.org_id))).map((l: any) => { orgOf[l.id] = l.org_id; return String(l.id); });
     if (!ids.length) return json({ ok: true, venues: 0, proposed: 0 });
 
-    const staffIds = [...new Set([...(sh ?? []), ...(open ?? [])].map((r: any) => r.staff_id).filter(Boolean))];
+    const staffIds = [...new Set([...(sh ?? []), ...(open ?? []), ...swaps.flatMap((r: any) => [r.to_staff_id, r.from_staff_id])].map((r: any) => (typeof r === 'string' ? r : r?.staff_id)).filter(Boolean))];
     const [{ data: recentTs }, { data: venueStaff }, { data: namedStaff }, { data: timeOff }, { data: recent }, venues] = await Promise.all([
       ops.from('wf_timesheets').select('id, location_id, staff_id, shift_id, clock_in, clock_out, break_taken, breaks, break_open_at')
         .in('location_id', ids).gte('clock_in', new Date(nowMs - 30 * 3600000).toISOString()).limit(5000),
@@ -78,10 +98,13 @@ Deno.serve(async (req) => {
       staffIds.length ? ops.from('wf_staff').select('id, location_id, name, status').in('id', staffIds.slice(0, 1000)) : Promise.resolve({ data: [] }),
       ops.from('wf_time_off').select('location_id, staff_id, start_date, end_date, status').in('location_id', ids).eq('status', 'approved')
         .lte('start_date', day(nowMs + DAY)).gte('end_date', day(nowMs - DAY)).limit(5000),
-      ops.from('ai_actions').select('location_id, target_key').in('location_id', ids).eq('agent', SHIFT_AGENT).gte('created_at', new Date(nowMs - DAY).toISOString()).limit(5000),
+      ops.from('ai_actions').select('location_id, target_key').in('location_id', ids).eq('agent', SHIFT_AGENT).gte('created_at', new Date(nowMs - 8 * DAY).toISOString()).limit(5000),
       readVenues(ids),
     ]);
 
+    const swapBy = groupBy(swaps), rotaBy = groupBy(rota);
+    const swapShiftIds = [...new Set(swaps.map((r: any) => r.shift_id).filter(Boolean))];
+    const swapShifts = swapShiftIds.length ? (await ops.from('wf_shifts').select('id, shift_date, start_time, finish_time').in('id', swapShiftIds.slice(0, 500))).data ?? [] : [];
     const shifts = groupBy(sh ?? []), stsheets = groupBy([...(recentTs ?? []), ...(open ?? []).filter((o: any) => !(recentTs ?? []).some((r: any) => r.id === o.id))]);
     const offBy = groupBy(timeOff ?? []);
     const asked = new Set((recent ?? []).map((r: any) => `${r.location_id}|${r.target_key}`));
@@ -96,6 +119,28 @@ Deno.serve(async (req) => {
         staff: allStaff.filter((s: any) => s.location_id === id || (shifts[id] || []).some((x: any) => x.staff_id === s.id) || (stsheets[id] || []).some((x: any) => x.staff_id === s.id)),
         nowMs, timeZone: tz, uk: cur === 'GBP', us: cur === 'USD',
       });
+      const venueStaff = allStaff.filter((s: any) => s.location_id === id || swapBy[id]?.some((r: any) => r.to_staff_id === s.id || r.from_staff_id === s.id) || (shifts[id] || []).some((x: any) => x.staff_id === s.id) || (stsheets[id] || []).some((x: any) => x.staff_id === s.id));
+      findings.push(...swapFindings({ requests: swapBy[id] || [], shifts: swapShifts, staff: venueStaff, nowMs, timeZone: tz, us: cur === 'USD' }));
+      if (rotaRun) {
+        const today = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date(nowMs));
+        const rows = rotaBy[id] || [];
+        findings.push(...rotaGapFindings({ upcoming: rows.filter((r: any) => r.shift_date > today), history: rows.filter((r: any) => r.shift_date < today), nowMs, timeZone: tz, us: cur === 'USD' }));
+      }
+      // Send home: only where 3 or more are clocked in now (one read of 5 short windows of sales).
+      const onNow = (stsheets[id] || []).filter((t: any) => !t.clock_out && t.clock_in);
+      if (onNow.length >= SEND_HOME_MIN_ON && !asked.has(`${id}|sendhome:${new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date(nowMs))}`)) {
+        const sums = await Promise.all([0, 1, 2, 3, 4].map(async (w) => {
+          const to = nowMs - w * 7 * DAY, from = to - SEND_HOME_WINDOW_MS;
+          const { data, error } = await ops.from('closed_checks').select('total, voided').eq('location_id', id)
+            .gte('closed_at', new Date(from).toISOString()).lt('closed_at', new Date(to).toISOString()).limit(1000);
+          if (error) return null;
+          return (data ?? []).filter((c: any) => c.voided !== true).reduce((t: number, c: any) => t + (Number(c.total) || 0), 0);
+        }));
+        if (sums.every((x) => x != null)) {
+          const f = sendHomeFinding({ shifts: shifts[id] || [], timesheets: stsheets[id] || [], staff: venueStaff, salesNow: sums[0] as number, salesUsual: sums.slice(1) as number[], nowMs, timeZone: tz, us: cur === 'USD' });
+          if (f) findings.push(f);
+        }
+      }
       for (const f of findings) {
         if (asked.has(`${id}|${f.target_key}`)) continue;
         const { error } = await ops.from('ai_actions').insert({

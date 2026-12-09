@@ -121,6 +121,12 @@ async function stillWaiting(item: any): Promise<string | null> {
     if (!ts || ts.location_id !== item.location_id) return 'That timesheet is no longer there. Nothing was done.';
     if (ts.clock_out) return 'Already clocked out. Nothing was done.';
   }
+  // 5.12.255: a swap someone already decided (or the person cancelled) is not run again.
+  if (item.kind === 'swap.decide') {
+    const { data: rq } = await ops.from('wf_swap_requests').select('id, location_id, status').eq('id', id).maybeSingle();
+    if (!rq || rq.location_id !== item.location_id) return 'That swap request is no longer there. Nothing was done.';
+    if (rq.status !== 'pending') return 'Already decided. Nothing was done.';
+  }
   if (item.kind === 'timeoff.decide') {
     const { data: lv } = await ops.from('wf_time_off').select('id, location_id, status').eq('id', id).maybeSingle();
     if (!lv || lv.location_id !== item.location_id) return 'That time off request is no longer there. Nothing was done.';

@@ -252,3 +252,101 @@ export function moneyFindings({ jobs = [], terminals = [], drawers = [], drawerN
   }
   return out;
 }
+
+// ── Coming later, built 9 Dec 2026 (5.12.255): sold out everywhere, quiet day offers ─────────────
+
+export const SOLD_OUT_MIN_SITES = 2;         // 86'd at 2 sites or more
+export const SOLD_OUT_SHARE = 0.5;           // and at half or more of the sites that sell it
+export const QUIET_DAY_RATIO = 0.7;          // tomorrow's weekday runs at 70% or less of a usual day
+export const QUIET_MIN_WEEKS = 3;            // at least 3 of the last 4 same weekdays traded
+export const QUIET_FROM_HOUR = 11;           // asked from 11:00 to 17:59 venue time, the day before
+export const QUIET_TO_HOUR = 18;
+
+/** One key for "the same product" across a company's sites: the Multi site menu link, else the name. */
+export const productKey = (row) => {
+  const m = String(row?.master_id || '').trim();
+  if (m) return `m:${m}`;
+  const n = String(row?.menu_name || row?.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  return n ? `n:${n}` : '';
+};
+
+/**
+ * Products 86'd at several of a company's sites at once: a supply problem, not one kitchen.
+ * One note at every site where it is 86'd, naming the others.
+ * @param sites   { id, name } every site of the company (not demo)
+ * @param items   menu rows of those sites: { id, location_id, name, menu_name, master_id, archived, type }
+ * @param eightySix rows: { location_id, item_id, created_at }
+ * @returns {{ [locationId]: Array<finding> }}
+ */
+export function soldOutFindings({ sites = [], items = [], eightySix = [], nowMs }) {
+  const out = {};
+  const siteName = Object.fromEntries(sites.map((s) => [String(s.id), clean(s.name || 'a site', 40)]));
+  const live = items.filter((i) => i && !i.archived && i.type !== 'spacer' && siteName[String(i.location_id)]);
+  const byId = new Map(live.map((i) => [`${i.location_id}|${i.id}`, i]));
+  const sellers = new Map();   // key -> Set of sites that sell it
+  for (const i of live) {
+    const k = productKey(i);
+    if (!k) continue;
+    (sellers.get(k) || sellers.set(k, new Set()).get(k)).add(String(i.location_id));
+  }
+  const outAt = new Map();     // key -> Map(site -> row)
+  for (const e of eightySix) {
+    const row = byId.get(`${e.location_id}|${e.item_id}`);
+    if (!row) continue;
+    const k = productKey(row);
+    if (!k) continue;
+    (outAt.get(k) || outAt.set(k, new Map()).get(k)).set(String(e.location_id), row);
+  }
+  for (const [k, at] of outAt) {
+    const selling = sellers.get(k)?.size || 0;
+    if (at.size < SOLD_OUT_MIN_SITES || !selling || at.size / selling < SOLD_OUT_SHARE) continue;
+    const anyRow = [...at.values()][0];
+    const name = clean(anyRow.menu_name || anyRow.name || 'An item', 50);
+    const names = [...at.keys()].map((s) => siteName[s]).sort();
+    for (const site of at.keys()) {
+      const others = names.filter((n) => n !== siteName[site]);
+      (out[site] ||= []).push({
+        kind: 'note', target_key: `soldout:${k}`,
+        title: `${name} is sold out at ${at.size} of ${selling} sites`,
+        why: `Also 86'd at ${others.slice(0, 4).join(', ')}${others.length > 4 ? ` and ${others.length - 4} more` : ''}. That looks like a supply problem: check with the supplier, and take it off online menus until it is back.`,
+        payload: { open: 'menu', product_key: k, sites: names, display: names.map((n) => `86'd at ${n}`) },
+        expires_at: new Date(nowMs + 2 * 86400000).toISOString(),
+      });
+    }
+  }
+  return out;
+}
+
+const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/**
+ * Tomorrow looks quiet: its weekday has traded well under a usual day lately. Suggest an offer.
+ * @param days      day sums of the last 28 business days: { business_day, net_sales }
+ * @param bookings  tomorrow's bookings: { booking_date, covers, status }
+ */
+export function quietDayFinding({ days = [], bookings = [], nowMs, timeZone = 'Europe/London' }) {
+  const parts = venueClockParts(timeZone, nowMs);
+  const hour = Math.floor(parts.min / 60);
+  if (hour < QUIET_FROM_HOUR || hour >= QUIET_TO_HOUR) return null;
+  const today = parts.ymd;
+  const tomorrow = addDaysISO(today, 1);
+  const dow = new Date(`${tomorrow}T12:00:00Z`).getUTCDay();
+  const traded = days.filter((d) => d.business_day < today && d.business_day >= addDaysISO(today, -28) && Number(d.net_sales) > 0);
+  if (traded.length < 10) return null;
+  const avg = traded.reduce((s, d) => s + Number(d.net_sales), 0) / traded.length;
+  const same = traded.filter((d) => new Date(`${d.business_day}T12:00:00Z`).getUTCDay() === dow);
+  if (same.length < QUIET_MIN_WEEKS || !(avg > 0)) return null;
+  const sameAvg = same.reduce((s, d) => s + Number(d.net_sales), 0) / same.length;
+  const ratio = sameAvg / avg;
+  if (ratio > QUIET_DAY_RATIO) return null;
+  const covers = bookings.filter((b) => b.booking_date === tomorrow && ['confirmed', 'prepaid', 'seated'].includes(b.status))
+    .reduce((s, b) => s + (Number(b.covers) || 0), 0);
+  const day = WEEKDAY[dow];
+  return {
+    kind: 'note', target_key: `quiet:${tomorrow}`,
+    title: `Tomorrow looks quiet: send a ${day} offer?`,
+    why: `${day}s have run at ${pct(ratio)} of a usual day over the last 4 weeks${covers ? `, and ${covers} covers are booked` : ''}. A short offer to your customers today can fill it. Open Marketing to send one.`,
+    payload: { open: 'marketing', day: tomorrow, ratio: Math.round(ratio * 100) / 100, booked_covers: covers },
+    expires_at: new Date(nowMs + 30 * 3600000).toISOString(),
+  };
+}

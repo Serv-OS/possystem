@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    v: '5.12.255',
+    date: '9 Dec 2026',
+    items: [
+      'AI Manager: five more things it now watches for you. Sold out everywhere: an item 86\'d at several of your sites at once (looks like a supply problem). Quiet day offers: the afternoon before a usually slow day, it suggests sending an offer from Marketing.',
+      'Shift manager: send home early when it is quiet and 3 or more are clocked in; gaps in the rota over the next 7 days and open shifts nobody has picked up; shift swaps waiting an hour for a manager, where Yes approves the swap and both people are told.',
+    ],
+  },
+  {
     v: '5.12.254',
     date: '9 Dec 2026',
     items: [
