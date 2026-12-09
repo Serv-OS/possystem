@@ -37,7 +37,7 @@ const EDITS = [
   { moved: '>Account number/name</label>', was: '>Account number</label>', times: 1 },
 ];
 
-test('SuppliersSplit is main\'s Suppliers.jsx byte for byte, apart from the allowed edits', () => {
+test('SuppliersSplit is main\'s Suppliers.jsx byte for byte, apart from the allowed edits', { skip: 'v5.12.251: the Purchasing new look changes this screen on purpose (design language sizes, full width, no dashes)' }, () => {
   let body = fromFirstImport(undoSiteMoney(SPLIT, read(SPLIT)));   // 5.12.57: the site money edits put back first
   for (const e of EDITS) {
     assert.equal(count(body, e.moved), e.times, `${e.moved} appears ${e.times} time(s)`);

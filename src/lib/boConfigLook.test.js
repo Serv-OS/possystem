@@ -87,7 +87,6 @@ test('Produce 5.12.249: Recipes, Batches and Central kitchen in the new look, he
   for (const s of ['recipes', 'batches', 'central-kitchen']) {
     assert.match(app, new RegExp(`section === '${s}'\\s*&& <InventoryLook where="Produce">`), s);
   }
-  assert.doesNotMatch(app, /section === 'suppliers'\s*&& <InventoryLook/, 'Purchasing not yet');
   const kit = read('../backoffice/sections/stock/stockUi.jsx');
   assert.match(kit, /<div className="sv-where">\{where\}<\/div>/, 'the section name comes from the wrapper');
   const rk = read('../backoffice/sections/reports/reportKit.jsx');
@@ -97,5 +96,18 @@ test('Produce 5.12.249: Recipes, Batches and Central kitchen in the new look, he
     assert.doesNotMatch(src, /maxWidth: (780|880|1000)/, `${p} no width cap`);
     assert.doesNotMatch(src, /eyebrow="PRODUCE"/, `${p} no capitals label`);
     assert.doesNotMatch(src, /fontSize: ?(1[0-4]|1[0-4]\.5)\b/, `${p} no text under 15`);
+  }
+});
+
+test('Purchasing 5.12.251: all ten pages in the new look, headed Purchasing, no page width caps', () => {
+  const app = read('../backoffice/BackOfficeApp.jsx');
+  for (const s of ['order-pad', 'due-to-order', 'forecast', 'suppliers', 'purchase-orders', 'stock-deliveries', 'invoices', 'credits', 'price-changes', 'budgets']) {
+    assert.match(app, new RegExp(`section === '${s}'\\s*&& <InventoryLook where="Purchasing">`), s);
+  }
+  assert.doesNotMatch(app, /section === 'stock-reports' && <InventoryLook/, 'Reports not yet');
+  for (const p of ['OrderPad', 'purchasing/InvoicesSite', 'purchasing/PriceChangesSite', 'purchasing/PurchaseOrdersSite', 'stock/suppliers/SuppliersSplit']) {
+    const src = read(`../backoffice/sections/${p}.jsx`);
+    assert.doesNotMatch(src, /eyebrow="PURCHASING"/, p);
+    assert.doesNotMatch(src, /maxWidth: (640|860|900|980|1000|1180)\b/, `${p} no width cap`);
   }
 });

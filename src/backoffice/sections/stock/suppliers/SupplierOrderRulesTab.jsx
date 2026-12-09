@@ -19,7 +19,7 @@ import {
   WEEK_COLUMNS, dayLabel, dayName, cellModel, ruleFor, withDay, validRules, sameRules, defaultOrderBy, deriveDays, copyTargets, timeText,
 } from '../../../../lib/stock/orderRules';
 import { siteRows } from '../../../../lib/stock/supplierListRules';
-import { Btn, Popover, Notice, ui, TableWrap, Th, Td, ErrorLine, EmptyLine, useConfirm } from '../stockUi';
+import { Btn, Popover, Notice, uiSv as ui, TableWrap, Th, Td, ErrorLine, EmptyLine, useConfirm } from '../stockUi';
 import LockLine from '../LockLine';
 import StandingOrdersPanel from './StandingOrdersPanel';
 import DeliveryExceptionsPanel from './DeliveryExceptionsPanel';
@@ -28,7 +28,7 @@ function CellView({ rules, dow }) {
   const c = cellModel(rules, dow);
   if (!c.delivery) return <span style={{ color: 'var(--t4)' }}>·</span>;
   return (
-    <span style={{ display: 'block', fontSize: 12, lineHeight: 1.3, textAlign: 'left' }}>
+    <span style={{ display: 'block', fontSize:15, lineHeight: 1.3, textAlign: 'left' }}>
       <b style={{ display: 'block', color: 'var(--acc)', fontWeight: 700 }}>✓ Delivery</b>
       {c.orderBy && <span style={{ color: 'var(--t2)', fontWeight: 400 }}>{c.orderBy}</span>}
     </span>
@@ -67,7 +67,7 @@ function RuleEditor({ supplier, row, dow, close, reload }) {
   };
 
   return (
-    <div style={{ display: 'grid', gap: 10, fontSize: 13 }}>
+    <div style={{ display: 'grid', gap: 10, fontSize:16 }}>
       <div style={{ fontWeight: 800 }}>{`${row.site.name}, ${dayName(dow)}`}</div>
       <label style={{ ...ui.row, cursor: 'pointer' }}>
         <input type="checkbox" checked={delivery} onChange={(e) => setDelivery(e.target.checked)} />

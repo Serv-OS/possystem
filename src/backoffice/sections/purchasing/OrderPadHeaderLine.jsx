@@ -12,7 +12,7 @@ const dowOf = (ymd) => new Date(`${ymd}T00:00:00Z`).getUTCDay();
 
 export default function OrderPadHeaderLine({ next, nowMs = null }) {
   if (!next) return null;
-  const line = { fontSize: 13, color: 'var(--t2)', margin: '-6px 0 12px' };
+  const line = { fontSize:16, color: 'var(--t2)', margin: '-6px 0 12px' };
   const arrives = next.arrives ? <> · arrives <b>{next.arrives}</b></> : null;
   if (next.noRules) return <div style={line}>{noRulesWords(next.supplierName)}{arrives}</div>;
   let left = next.minutesLeft;

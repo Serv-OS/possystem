@@ -11,7 +11,7 @@ import { stockApi } from '../../../lib/stock/stockApi';
 import { listSites } from '../../../lib/stock/supplierListRules';
 import { dayWords, moneyWords } from '../../../lib/stock/purchasingRules';
 import { orderStatusPill, approvalPill, sendBackToast, atWords, PILLS } from '../../../lib/stock/purchasingWords';
-import { PageHead, TableWrap, Th, Td, Pill, Btn, Segmented, ShowMore, ErrorLine, EmptyLine, ui } from '../stock/stockUi';
+import { PageHead, TableWrap, Th, Td, Pill, Btn, Segmented, ShowMore, ErrorLine, EmptyLine, uiSv as ui } from '../stock/stockUi';
 import { usePaged, useSiteZones } from './usePaged';
 import { sendOrderEmail } from './orderActions';
 import OrderDetailPane from './OrderDetailPane';
@@ -88,7 +88,7 @@ export default function OrdersCompany({ orgCtx = null }) {
         <>
           {waiting.length > 0 && (
             <>
-              <div style={{ fontSize: 13, fontWeight: 700, margin: '4px 0 8px' }}>Waiting approval</div>
+              <div style={{ fontSize:17, fontWeight: 700, margin: '4px 0 8px' }}>Waiting approval</div>
               <TableWrap minWidth={860}>{head}<tbody>{waiting.map(row)}</tbody></TableWrap>
               <div style={{ height: 16 }} />
             </>

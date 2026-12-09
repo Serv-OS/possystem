@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    v: '5.12.251',
+    date: '9 Dec 2026',
+    items: [
+      'Back Office, Purchasing: new look on Order pad, Due to order, Forecast, Suppliers, Orders, Deliveries, Invoices, Credits, Price changes and Budgets. Bigger text, bigger buttons and boxes, no labels in capitals, and every page uses the whole screen.',
+      'The supplier page tabs, receive, credit and invoice pop ups inside Purchasing have the new sizes too. Reports and the Multi site menu look the same as before.',
+    ],
+  },
+  {
     v: '5.12.250',
     date: '9 Dec 2026',
     items: [

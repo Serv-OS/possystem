@@ -12,7 +12,7 @@ import { createOrdersManyAndSend } from '../../../lib/stock/purchasing';
 import { manyOrdersPlan, padNext, dayWords } from '../../../lib/stock/purchasingRules';
 import { manyOrdersWords, submitToast } from '../../../lib/stock/purchasingWords';
 import { buildScheduleCtx } from '../../../lib/locationTime';
-import { Sheet, Btn, Field, SiteChecklist, TableWrap, Th, Td, ErrorLine, EmptyLine, ui } from '../stock/stockUi';
+import { Sheet, Btn, Field, SiteChecklist, TableWrap, Th, Td, ErrorLine, EmptyLine, uiSv as ui } from '../stock/stockUi';
 
 export default function OrderManySites({ orgCtx = null, onClose }) {
   const sc = useStockScope();
@@ -90,7 +90,7 @@ export default function OrderManySites({ orgCtx = null, onClose }) {
   return (
     <Sheet title="Order for many sites" sub="Pick items and sites, type an amount per site or one for all. Send makes one order per site and supplier." onClose={onClose} width={900} dirty={picks.length > 0}
       footer={<>
-        <span style={{ fontSize: 13, color: 'var(--t2)' }}>{manyOrdersWords(plan.orders.length, supplierCount)}</span>
+        <span style={{ fontSize:16, color: 'var(--t2)' }}>{manyOrdersWords(plan.orders.length, supplierCount)}</span>
         <span style={{ marginLeft: 'auto' }} />
         <Btn onClick={onClose}>Cancel</Btn>
         <Btn kind="primary" disabled={busy || !plan.orders.length} onClick={send}>{busy ? 'Sending…' : 'Send'}</Btn>
@@ -102,7 +102,7 @@ export default function OrderManySites({ orgCtx = null, onClose }) {
         <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search company items" style={ui.input} aria-label="Search company items" />
         {shownFound.length > 0 && (
           <div style={{ border: '1px solid var(--bdr)', borderRadius: 10, marginTop: 6, maxHeight: 220, overflowY: 'auto' }}>
-            {shownFound.map((f) => <button key={f.id} type="button" onClick={() => addItem(f)} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '8px 12px', border: 'none', background: 'transparent', color: 'var(--t1)', fontFamily: 'inherit', fontSize: 13, cursor: 'pointer' }}>{f.name}{f.main?.pack_description ? <span style={{ color: 'var(--t3)' }}> · {f.main.pack_description}</span> : null}</button>)}
+            {shownFound.map((f) => <button key={f.id} type="button" onClick={() => addItem(f)} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '8px 12px', border: 'none', background: 'transparent', color: 'var(--t1)', fontFamily: 'inherit', fontSize:16, cursor: 'pointer' }}>{f.name}{f.main?.pack_description ? <span style={{ color: 'var(--t3)' }}> · {f.main.pack_description}</span> : null}</button>)}
           </div>
         )}
       </Field>

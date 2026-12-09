@@ -10,7 +10,7 @@ import { useStore } from '../../../../store';
 import { useStockScope } from '../../../StockScope';
 import { stockApi } from '../../../../lib/stock/stockApi';
 import { SUPPLIER_TABS, tabOrDefault, supplierSubText } from '../../../../lib/stock/supplierListRules';
-import { Btn, Pill, PageHead, TabBar, ErrorLine, useConfirm, ui } from '../stockUi';
+import { Btn, Pill, PageHead, TabBar, ErrorLine, useConfirm, uiSv as ui } from '../stockUi';
 import SupplierDetailsTab from './SupplierDetailsTab';
 import SupplierSitesTab from './SupplierSitesTab';
 import SupplierOrderRulesTab from './SupplierOrderRulesTab';
@@ -86,7 +86,7 @@ export default function SupplierPage({ supplierId, startTab = 'sites', onBack })
     return (
       <div style={ui.page}>
         {back}
-        <div style={{ padding: '16px 0', color: 'var(--t3)', fontSize: 13 }}>Loading…</div>
+        <div style={{ padding: '16px 0', color: 'var(--t3)', fontSize:16 }}>Loading…</div>
       </div>
     );
   }

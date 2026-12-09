@@ -9,7 +9,7 @@ import { stockApi } from '../../../lib/stock/stockApi';
 import { listSites } from '../../../lib/stock/supplierListRules';
 import { dayWords } from '../../../lib/stock/purchasingRules';
 import { duePill, atWords } from '../../../lib/stock/purchasingWords';
-import { PageHead, TableWrap, Th, Td, Pill, Btn, ShowMore, ErrorLine, EmptyLine, ui } from '../stock/stockUi';
+import { PageHead, TableWrap, Th, Td, Pill, Btn, ShowMore, ErrorLine, EmptyLine, uiSv as ui } from '../stock/stockUi';
 import { usePaged, useSiteZones } from './usePaged';
 
 export default function DueToOrder({ orgCtx = null }) {

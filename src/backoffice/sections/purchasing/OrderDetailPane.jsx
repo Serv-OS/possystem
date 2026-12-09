@@ -12,7 +12,7 @@ import { stockTaxWords } from '../../../lib/stock/stockRegion';
 import { stockApi } from '../../../lib/stock/stockApi';
 import { dayWords, moneyWords } from '../../../lib/stock/purchasingRules';
 import { orderStatusPill, approvalPill, sendBackToast, atWords, PILLS } from '../../../lib/stock/purchasingWords';
-import { Sheet, Btn, Pill, TableWrap, Th, Td, ErrorLine, EmptyLine, useConfirm, ui } from '../stock/stockUi';
+import { Sheet, Btn, Pill, TableWrap, Th, Td, ErrorLine, EmptyLine, useConfirm, uiSv as ui } from '../stock/stockUi';
 import { sendOrderEmail } from './orderActions';
 
 export default function OrderDetailPane({ order, onChanged, onClose = null, tz = null }) {
@@ -101,7 +101,7 @@ export default function OrderDetailPane({ order, onChanged, onClose = null, tz =
           </tbody>
         </TableWrap>
       )}
-      <div style={{ marginTop: 10, fontSize: 13, textAlign: 'right' }}>
+      <div style={{ marginTop: 10, fontSize:16, textAlign: 'right' }}>
         Goods {moneyWords(order.subtotal, symbol)}{Number(order.delivery_fee) > 0 ? ` + delivery ${moneyWords(order.delivery_fee, symbol)}` : ''} = <b>{moneyWords(total, symbol)}</b> {tw.exTax}
       </div>
     </Sheet>

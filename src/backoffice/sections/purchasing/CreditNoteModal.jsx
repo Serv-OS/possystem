@@ -7,7 +7,7 @@ import { useStore } from '../../../store';
 import { stockApi } from '../../../lib/stock/stockApi';
 import { scanInvoice } from '../../../lib/stock/purchasing';
 import { moneyWords } from '../../../lib/stock/purchasingRules';
-import { Modal, Btn, Field, ErrorLine, ui } from '../stock/stockUi';
+import { Modal, Btn, Field, ErrorLine, uiSv as ui } from '../stock/stockUi';
 import { useSiteMoney } from '../stock/useSiteCurrency';
 import { stockTaxWords } from '../../../lib/stock/stockRegion';
 

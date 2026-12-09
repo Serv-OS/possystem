@@ -3,7 +3,7 @@
 // event, Pre order or booking, Promotion, Closure, Other), a note, and optional amounts by hour.
 
 import { useState } from 'react';
-import { Modal, Btn, Field, ui } from '../stock/stockUi';
+import { Modal, Btn, Field, uiSv as ui } from '../stock/stockUi';
 import { FORECAST_REASONS } from '../../../lib/stock/purchasingWords';
 import { dayWords } from '../../../lib/stock/purchasingRules';
 import { stockPlaceholders } from '../../../lib/stock/stockRegion';
@@ -51,7 +51,7 @@ export default function ForecastDayModal({ day, amount = null, suggested = null,
       {showHours && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(92px, 1fr))', gap: 6, marginTop: 8 }}>
           {HOURS.map((h) => (
-            <label key={h} style={{ fontSize: 12, color: 'var(--t3)' }}>{String(h).padStart(2, '0')}:00
+            <label key={h} style={{ fontSize:15, color: 'var(--t3)' }}>{String(h).padStart(2, '0')}:00
               <input inputMode="decimal" value={byHour[h] ?? ''} onChange={(e) => setByHour((m) => ({ ...m, [h]: e.target.value }))} style={{ ...ui.input, padding: '5px 7px' }} aria-label={`Hour ${h}`} />
             </label>
           ))}

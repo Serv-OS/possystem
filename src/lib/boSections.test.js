@@ -930,18 +930,18 @@ test('BackOfficeApp: the stock screens get the picker\'s one site; one site comp
     // v5.12.249: inside the Produce new look wrapper.
     "{section === 'recipes'    && <InventoryLook where=\"Produce\"><Recipes orgCtx={orgCtx} siteId={stockSiteId} /></InventoryLook>}",
     "{section === 'batches'    && <InventoryLook where=\"Produce\"><Batches orgCtx={orgCtx} siteId={stockSiteId} /></InventoryLook>}",
-    "{section === 'suppliers'  && <Suppliers siteId={stockSiteId} />}",
+    "{section === 'suppliers'  && <InventoryLook where=\"Purchasing\"><Suppliers siteId={stockSiteId} /></InventoryLook>}",
     // v5.11.96 (Drop 3, contract 3.1): the Purchasing routers pick the site view or the company view
     // themselves; Order pad leaves StockSiteGate for the Which site card on All sites (decision 19)
-    "{section === 'purchase-orders' && <PurchaseOrders orgCtx={orgCtx} siteId={stockSiteId} />}",
-    "{section === 'price-changes' && <PriceChanges orgCtx={orgCtx} siteId={stockSiteId} />}",
-    "{section === 'invoices'   && <Invoices orgCtx={orgCtx} siteId={stockSiteId} />}",
-    "{section === 'order-pad'  && <OrderPad siteId={stockSiteId} orgCtx={orgCtx} />}",
-    "{section === 'due-to-order' && <DueToOrder orgCtx={orgCtx} />}",
-    "{section === 'forecast'   && <StockSiteGate oneSiteId={stockSiteId}>{(id) => <Forecast orgCtx={orgCtx} siteId={id} />}</StockSiteGate>}",
-    "{section === 'stock-deliveries' && <StockDeliveries orgCtx={orgCtx} />}",
-    "{section === 'credits'    && <Credits orgCtx={orgCtx} />}",
-    "{section === 'budgets'    && <Budgets orgCtx={orgCtx} />}",
+    "{section === 'purchase-orders' && <InventoryLook where=\"Purchasing\"><PurchaseOrders orgCtx={orgCtx} siteId={stockSiteId} /></InventoryLook>}",
+    "{section === 'price-changes' && <InventoryLook where=\"Purchasing\"><PriceChanges orgCtx={orgCtx} siteId={stockSiteId} /></InventoryLook>}",
+    "{section === 'invoices'   && <InventoryLook where=\"Purchasing\"><Invoices orgCtx={orgCtx} siteId={stockSiteId} /></InventoryLook>}",
+    "{section === 'order-pad'  && <InventoryLook where=\"Purchasing\"><OrderPad siteId={stockSiteId} orgCtx={orgCtx} /></InventoryLook>}",
+    "{section === 'due-to-order' && <InventoryLook where=\"Purchasing\"><DueToOrder orgCtx={orgCtx} /></InventoryLook>}",
+    "{section === 'forecast'   && <InventoryLook where=\"Purchasing\"><StockSiteGate oneSiteId={stockSiteId}>{(id) => <Forecast orgCtx={orgCtx} siteId={id} />}</StockSiteGate></InventoryLook>}",
+    "{section === 'stock-deliveries' && <InventoryLook where=\"Purchasing\"><StockDeliveries orgCtx={orgCtx} /></InventoryLook>}",
+    "{section === 'credits'    && <InventoryLook where=\"Purchasing\"><Credits orgCtx={orgCtx} /></InventoryLook>}",
+    "{section === 'budgets'    && <InventoryLook where=\"Purchasing\"><Budgets orgCtx={orgCtx} /></InventoryLook>}",
     "{section === 'central-kitchen' && <InventoryLook where=\"Produce\"><CentralKitchen orgCtx={orgCtx} /></InventoryLook>}",
   ];
   for (const line of want) assert.ok(shell.includes(line), line);

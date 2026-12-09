@@ -13,7 +13,7 @@ import { useStockScope } from '../../../StockScope';
 import { stockApi } from '../../../../lib/stock/stockApi';
 import { getActiveCurrencyCode } from '../../../../lib/currency';
 import { canOrderText, pricesText, howOrdersText, spendText, listSites } from '../../../../lib/stock/supplierListRules';
-import { Btn, Pill, ui, PageHead, TableWrap, Th, Td, ShowMore, ErrorLine, EmptyLine } from '../stockUi';
+import { Btn, Pill, uiSv as ui, PageHead, TableWrap, Th, Td, ShowMore, ErrorLine, EmptyLine } from '../stockUi';
 import AddSupplierModal from './AddSupplierModal';
 
 const ids = (list) => (Array.isArray(list) ? list : []).map((s) => (typeof s === 'string' ? s : s?.id)).filter(Boolean);
@@ -122,7 +122,7 @@ export default function SupplierList({ onOpen }) {
                 return (
                   <tr key={row.id}>
                     <Td strong>
-                      <Btn kind="link" small onClick={() => onOpen?.(row.id, { tab: 'sites' })} style={{ padding: 0, fontSize: 13 }}>{row.name}</Btn>
+                      <Btn kind="link" small onClick={() => onOpen?.(row.id, { tab: 'sites' })} style={{ padding: 0, fontSize:16 }}>{row.name}</Btn>
                       {row.archived_at && <Pill style={{ marginLeft: 6 }}>Archived</Pill>}
                     </Td>
                     <Td>{canOrderText(row, scopeIds, sc.siteName)}</Td>

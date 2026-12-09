@@ -12,7 +12,7 @@ import { useStockScope } from '../../../StockScope';
 import { stockApi } from '../../../../lib/stock/stockApi';
 import { getActiveCurrencyCode } from '../../../../lib/currency';
 import { countText, moneyText, parseMoneyInput } from '../../../../lib/stock/supplierListRules';
-import { Btn, Popover, CellInput, ui, ErrorLine } from '../stockUi';
+import { Btn, Popover, CellInput, uiSv as ui, ErrorLine } from '../stockUi';
 
 export default function SupplierItemSitesPopover({ row, sites, onChanged }) {
   const sc = useStockScope();
@@ -46,8 +46,8 @@ export default function SupplierItemSitesPopover({ row, sites, onChanged }) {
     <Popover label={label} width={420} ariaLabel={`Sites for ${row?.item_name || 'this item'}`}>
       {(close) => (
         <div style={{ display: 'grid', gap: 8 }}>
-          <div style={{ fontSize: 14, fontWeight: 800 }}>{`Sites for ${row?.item_name || 'this item'}`}</div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr auto auto auto', gap: '6px 10px', alignItems: 'center', fontSize: 12.5 }}>
+          <div style={{ fontSize:19, fontWeight: 800 }}>{`Sites for ${row?.item_name || 'this item'}`}</div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr auto auto auto', gap: '6px 10px', alignItems: 'center', fontSize:16 }}>
             <span style={ui.label}>Site</span><span style={ui.label}>Price here</span><span style={ui.label}>On</span><span style={ui.label}>Paused</span>
             {list.map((site) => {
               const here = bySite.get(site.id);
@@ -90,7 +90,7 @@ export default function SupplierItemSitesPopover({ row, sites, onChanged }) {
             })}
           </div>
           {error && <ErrorLine error={new Error(`${sc.siteName(error.siteId) ? `${sc.siteName(error.siteId)}: ` : ''}${error.words}`)} />}
-          <div style={{ ...ui.sub, fontSize: 11.5 }}>Grey price = follows the company price. Type a price to set the price here.</div>
+          <div style={{ ...ui.sub, fontSize:15 }}>Grey price = follows the company price. Type a price to set the price here.</div>
           <div style={{ ...ui.row, justifyContent: 'flex-end' }}><Btn small onClick={close}>Done</Btn></div>
         </div>
       )}

@@ -591,7 +591,11 @@ function mainTextOf(rel) {
 // matches main's old text on purpose, so the byte for byte and render proofs skip them.
 const RESKINNED_5_12_248 = new Set(['backoffice/sections/StockCounts.jsx', 'backoffice/sections/StockTransfers.jsx', 'backoffice/sections/StockAreas.jsx', 'backoffice/sections/Wastage.jsx', 'backoffice/sections/StockOverview.jsx', 'backoffice/sections/Inventory.jsx', 'backoffice/sections/stock/items/StockItemsSplit.jsx',
   // v5.12.249: the Produce new look
-  'backoffice/sections/produce/RecipesSite.jsx', 'backoffice/sections/produce/BatchesSite.jsx']);
+  'backoffice/sections/produce/RecipesSite.jsx', 'backoffice/sections/produce/BatchesSite.jsx',
+  // v5.12.251: the Purchasing new look
+  'backoffice/sections/OrderPad.jsx', 'backoffice/sections/purchasing/InvoicesSite.jsx', 'backoffice/sections/purchasing/PriceChangesSite.jsx', 'backoffice/sections/purchasing/PurchaseOrdersSite.jsx', 'backoffice/sections/stock/suppliers/SuppliersSplit.jsx',
+  // the routers that draw them
+  'backoffice/sections/Invoices.jsx', 'backoffice/sections/PriceChanges.jsx']);
 const RENDERED = [
   // [file, the props Back Office (or the till) passes on main]
   ['backoffice/sections/StockCounts.jsx', { orgCtx: null }],

@@ -2,7 +2,7 @@
 // v5.11.96, contract 3.2 and 4.2, mockup scrOrderPad no site view). An order belongs to one site:
 // one button per site (kitchens left out by the caller); head office also gets Order for many sites.
 
-import { PageHead, Btn, ui } from '../stock/stockUi';
+import { PageHead, Btn, uiSv as ui } from '../stock/stockUi';
 import { PAD_WORDS } from '../../../lib/stock/purchasingWords';
 
 export default function OrderPadWhichSite({ sites = [], onPick, onMany = null }) {
@@ -13,7 +13,7 @@ export default function OrderPadWhichSite({ sites = [], onPick, onMany = null })
         <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 12 }}>{PAD_WORDS.whichSite}</div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {(sites || []).map((s) => <Btn key={s.id} kind="soft" onClick={() => onPick?.(s.id)}>{s.name}</Btn>)}
-          {!(sites || []).length && <span style={{ fontSize: 13, color: 'var(--t3)' }}>No open site to order for.</span>}
+          {!(sites || []).length && <span style={{ fontSize:16, color: 'var(--t3)' }}>No open site to order for.</span>}
         </div>
         {onMany && (
           <div style={{ ...ui.sub, marginTop: 14 }}>

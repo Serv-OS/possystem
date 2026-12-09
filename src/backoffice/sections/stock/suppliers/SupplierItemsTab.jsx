@@ -22,7 +22,7 @@ import {
   moneyText, nextPriceText, spreadText, vatText, unitPriceAt, siteRows, exportPriceRows, fileName,
 } from '../../../../lib/stock/supplierListRules';
 import { toCsv, downloadCsv } from '../../reports/_csv';
-import { Btn, Pill, ui, TableWrap, Th, Td, ShowMore, ErrorLine, EmptyLine } from '../stockUi';
+import { Btn, Pill, uiSv as ui, TableWrap, Th, Td, ShowMore, ErrorLine, EmptyLine } from '../stockUi';
 import ChangePricesModal from '../items/ChangePricesModal';
 import { useSiteTaxWords } from '../useSiteRegion';
 import ImportModal from '../items/ImportModal';
@@ -30,7 +30,7 @@ import PauseModal from '../items/PauseModal';
 import SupplierItemSitesPopover from './SupplierItemSitesPopover';
 
 const EXPORT_MAX = 1000;
-const linkBtn = { background: 'none', border: 'none', padding: 0, color: 'var(--t1)', fontWeight: 700, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', fontSize: 13 };
+const linkBtn = { background: 'none', border: 'none', padding: 0, color: 'var(--t1)', fontWeight: 700, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', fontSize:17 };
 
 export default function SupplierItemsTab({ detail, reload }) {
   const sc = useStockScope();
@@ -181,7 +181,7 @@ export default function SupplierItemsTab({ detail, reload }) {
                       {off ? 'Off here' : (
                         <span style={{ display: 'inline-block', textAlign: 'right' }}>
                           <span>{moneyText(price, cur)}</span>
-                          {perPack && <span style={{ display: 'block', fontSize: 11.5, color: 'var(--t4)' }}>{perPack}</span>}
+                          {perPack && <span style={{ display: 'block', fontSize:15, color: 'var(--t4)' }}>{perPack}</span>}
                         </span>
                       )}
                     </Td>

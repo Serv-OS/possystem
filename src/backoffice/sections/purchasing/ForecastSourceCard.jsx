@@ -7,7 +7,7 @@ import { supabase } from '../../../lib/supabase';
 import { useStore } from '../../../store';
 import { useStockScope } from '../../StockScope';
 import { stockApi } from '../../../lib/stock/stockApi';
-import { Btn, Field, ui } from '../stock/stockUi';
+import { Btn, Field, uiSv as ui } from '../stock/stockUi';
 
 export default function ForecastSourceCard({ siteId, borrowed = null, onSaved }) {
   const sc = useStockScope();
@@ -38,7 +38,7 @@ export default function ForecastSourceCard({ siteId, borrowed = null, onSaved })
   };
   return (
     <div style={{ ...ui.card, padding: 16, borderRadius: 14, marginTop: 16, maxWidth: 560 }}>
-      <div style={{ fontSize: 13, color: 'var(--t2)', marginBottom: 10 }}>A new site borrows a similar site's sales until it has 4 weeks of its own.</div>
+      <div style={{ fontSize:16, color: 'var(--t2)', marginBottom: 10 }}>A new site borrows a similar site's sales until it has 4 weeks of its own.</div>
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
         <Field label="Borrow sales from" style={{ marginBottom: 0 }}>
           <select value={from} onChange={(e) => setFrom(e.target.value)} style={{ ...ui.input, width: 220 }} aria-label="Borrow sales from">

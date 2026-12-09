@@ -49,7 +49,7 @@ import { coverFromRules, nextDelivery, rulesFromDeliveryDays, daysAfter, normDel
 import { basketRules, padSupplierOf, padNext, parForDay, basketFromLines, linesOfBasket, lastOrderTo, scaleOverDays, moneyWords } from '../../lib/stock/purchasingRules'; // d3 multi
 import { historyFromRows, suggestForecast, baselineFor } from '../../../supabase/functions/_shared/salesForecast.js'; // d3 multi
 import { PAD_WORDS, HEADERS_MULTI_OF, standingPillWords, submitToast } from '../../lib/stock/purchasingWords'; // d3 multi
-import { Pill, Notice, Modal, Btn, ui } from './stock/stockUi'; // d3 multi
+import { Pill, Notice, Modal, Btn, uiSv as ui } from './stock/stockUi'; // d3 multi
 import OrderPadWhichSite from './purchasing/OrderPadWhichSite'; // d3 multi
 import OrderPadHeaderLine from './purchasing/OrderPadHeaderLine'; // d3 multi
 import BudgetBar from './purchasing/BudgetBar'; // d3 multi
@@ -66,12 +66,12 @@ const USAGE_DAYS = 28;
 const r2 = (v) => Math.round((Number(v) || 0) * 100) / 100;
 // NET (ex-VAT) pack price — the cost basis. fetchInventoryItems strips inc-VAT prices.
 const spNet = (sp) => (sp && sp.netPackPrice != null) ? Number(sp.netPackPrice) : Number(sp?.packPrice || 0);
-const field = { background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 8, padding: '7px 9px', fontSize: 13, outline: 'none', fontFamily: 'inherit' };
+const field = { background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 8, padding: '7px 9px', fontSize:16, outline: 'none', fontFamily: 'inherit' };
 // Borderless number input for the "Default cover / Safety" pill in the page header.
-const bareNum = { border: 'none', background: 'transparent', color: 'var(--t1)', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 600, outline: 'none', textAlign: 'right', padding: 0 };
-const ghostBtn = { padding: '9px 14px', borderRadius: 12, background: 'var(--bg1)', border: '1px solid var(--bdr2)', color: 'var(--t2)', fontFamily: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer', flexShrink: 0 };
+const bareNum = { border: 'none', background: 'transparent', color: 'var(--t1)', fontFamily: 'inherit', fontSize:17, fontWeight: 600, outline: 'none', textAlign: 'right', padding: 0 };
+const ghostBtn = { padding: '9px 14px', borderRadius: 12, background: 'var(--bg1)', border: '1px solid var(--bdr2)', color: 'var(--t2)', fontFamily: 'inherit', fontSize:17, fontWeight: 600, cursor: 'pointer', flexShrink: 0 };
 const numCell = { fontVariantNumeric: 'tabular-nums' };
-const th = { padding: '11px 14px', borderBottom: '1px solid var(--bdr)', fontWeight: 600, color: 'var(--t3)', textAlign: 'left', fontSize: 11.5, textTransform: 'uppercase', letterSpacing: '.05em', whiteSpace: 'nowrap' };
+const th = { padding: '11px 14px', borderBottom: '1px solid var(--bdr)', fontWeight: 600, color: 'var(--t3)', textAlign: 'left', fontSize:15, whiteSpace: 'nowrap' };
 const td = { padding: '11px 14px', borderBottom: '1px solid var(--bdr)', verticalAlign: 'middle' };
 // 5.12.57: the money heading is in the site's own symbol ('Line $ (ex VAT)' at a US site).
 // 5.12.57 (batch 7): and in the site's tax words ('Line $ (before tax)' at a US site).
@@ -101,7 +101,7 @@ function MultiBasket({ basket, ctx, supName, spNet, itemName, symbol }) { // d3 
         const rules = basketRules({ goods, minOrder: s?.min_order_value, maxOrder: s?.max_order_value, fee: s?.delivery_fee, feeWaivedOverMin: s?.fee_waived_over_min === true, approvalLimit: s?.approval_limit, symbol }); // d3 multi
         const standing = (s?.standing || []).filter((x) => x && x.status !== 'skipped'); // d3 multi
         return ( // d3 multi
-          <div key={sid} style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontSize: 12.5 }}>{/* // d3 multi */}
+          <div key={sid} style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontSize:16 }}>{/* // d3 multi */}
             <b>{supName(sid)}</b> <span style={{ fontVariantNumeric: 'tabular-nums' }}>{moneyWords(goods, symbol)}</span>{/* // d3 multi */}
             <BasketRulesLine rules={rules} />{/* // d3 multi */}
             {standing.flatMap((so) => (so.lines || []).map((l) => <Pill key={`${so.standing_order_id}:${l.inventory_item_id}`} tone="blue">{itemName(l.inventory_item_id)}: {standingPillWords(l.qty_packs)}</Pill>))}{/* // d3 multi */}
@@ -390,20 +390,19 @@ function OrderPadScreen({ siteId = null } = {}) {
 
   return (
     <div style={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column', background: 'var(--bg)' }}>
-      <div style={{ flexShrink: 0, padding: '22px 26px 14px' }}>
+      <div style={{ flexShrink: 0, padding: '28px 32px 14px' }}>
         <PageHeader
-          eyebrow="PURCHASING"
           title={multi ? `Order pad · ${siteName(locId)}` : 'Order pad'}
           subtitle="Suggested quantities cover you to each supplier’s next delivery (plus a safety buffer). Fill from the forecast, tweak, and the basket splits into one order per supplier."
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'var(--bg1)', border: '1px solid var(--bdr2)', borderRadius: 12, padding: '7px 12px' }}>
-            <span style={{ fontSize: 11.5, color: 'var(--t4)' }} title="Used for suppliers with no delivery schedule set">Default cover</span>
+            <span style={{ fontSize:15, color: 'var(--t4)' }} title="Used for suppliers with no delivery schedule set">Default cover</span>
             <input type="number" min="1" value={days} onChange={e => setDays(Number(e.target.value) || 1)} style={{ ...bareNum, width: 34 }} />
-            <span style={{ fontSize: 11.5, color: 'var(--t4)' }}>d</span>
+            <span style={{ fontSize:15, color: 'var(--t4)' }}>d</span>
             <span style={{ width: 1, height: 16, background: 'var(--bdr)' }} />
-            <span style={{ fontSize: 11.5, color: 'var(--t4)' }}>Safety</span>
+            <span style={{ fontSize:15, color: 'var(--t4)' }}>Safety</span>
             <input type="number" min="0" value={safetyDays} onChange={e => setSafetyDays(Number(e.target.value) || 0)} style={{ ...bareNum, width: 30 }} />
-            <span style={{ fontSize: 11.5, color: 'var(--t4)' }}>d</span>
+            <span style={{ fontSize:15, color: 'var(--t4)' }}>d</span>
           </div>
           <PrimaryBtn onClick={fillSuggested}>Fill from forecast</PrimaryBtn>
           <button onClick={clearAll} style={ghostBtn}>Clear</button>
@@ -417,17 +416,17 @@ function OrderPadScreen({ siteId = null } = {}) {
           <span style={{ width: 1, height: 20, background: 'var(--bdr)', flexShrink: 0 }} />
           <Chips value={needOnly ? 'need' : 'all'} onChange={v => setNeedOnly(v === 'need')}
             options={[{ id: 'all', label: 'All items' }, { id: 'need', label: 'Only what needs ordering' }]} />
-          <span style={{ marginLeft: 'auto', fontSize: 12.5, color: 'var(--t3)', ...numCell }}>{filtered.length} of {rows.length} items</span>
+          <span style={{ marginLeft: 'auto', fontSize:16, color: 'var(--t3)', ...numCell }}>{filtered.length} of {rows.length} items</span>
         </div>
 
         {noSupplier > 0 && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, padding: '8px 12px', borderRadius: 10, background: 'var(--red-d)', border: '1px solid var(--red-b)', fontSize: 12, color: 'var(--red)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, padding: '8px 12px', borderRadius: 10, background: 'var(--red-d)', border: '1px solid var(--red-b)', fontSize:15, color: 'var(--red)' }}>
             <Icon name="warn" size={14} />
-            <span>{noSupplier} item{noSupplier === 1 ? '' : 's'} have no supplier — add one on the item’s Suppliers tab to order them.</span>
+            <span>{noSupplier} item{noSupplier === 1 ? '' : 's'} have no supplier. Add one on the item’s Suppliers tab to order them.</span>
           </div>
         )}
         {staleOrders.length > 0 && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, padding: '8px 12px', borderRadius: 10, background: 'color-mix(in srgb, var(--amber, #F5A623) 14%, transparent)', border: '1px solid var(--amber, #F5A623)', fontSize: 12, color: 'var(--amber, #F5A623)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, padding: '8px 12px', borderRadius: 10, background: 'color-mix(in srgb, var(--amber, #F5A623) 14%, transparent)', border: '1px solid var(--amber, #F5A623)', fontSize:15, color: 'var(--amber, #F5A623)' }}>
             <Icon name="warn" size={14} />
             <span>{staleOrders.length} open order{staleOrders.length === 1 ? '' : 's'} more than a week past due ({staleOrders.map(s => `${supName(s.supplierId)}${s.reference ? ` ${s.reference}` : ''}`).join(', ')}) {staleOrders.length === 1 ? 'is' : 'are'} not counted as on order. Receive or cancel {staleOrders.length === 1 ? 'it' : 'them'} in Orders.</span>
           </div>
@@ -435,16 +434,16 @@ function OrderPadScreen({ siteId = null } = {}) {
         {multi && ctxError && <div role="alert" style={{ ...ui.err, marginTop: 10 }}>{ctxError.message || String(ctxError)}</div>}{/* // d3 multi */}
         {multi && <BudgetBar budget={ctx?.budget} basketTotal={basketTotal} symbol={symbol} />}{/* // d3 multi */}
         {multi && hasLimit && <div style={{ marginTop: 10 }}><Notice tone="info"><b>{PAD_WORDS.approvalsNoticeBold}</b>{PAD_WORDS.approvalsNotice}<b>{PAD_WORDS.approvalsNoticeSend}</b>{PAD_WORDS.approvalsNoticeEnd}</Notice></div>}{/* // d3 multi */}
-        {multi && (ctx?.pending_approvals || []).length > 0 && <div style={{ marginTop: 10, fontSize: 12.5, color: 'var(--t2)' }}><Pill tone="warn">Waiting approval</Pill> {ctx.pending_approvals.map((x) => x.reference || 'Order').join(', ')}</div>}{/* // d3 multi */}
+        {multi && (ctx?.pending_approvals || []).length > 0 && <div style={{ marginTop: 10, fontSize:16, color: 'var(--t2)' }}><Pill tone="warn">Waiting approval</Pill> {ctx.pending_approvals.map((x) => x.reference || 'Order').join(', ')}</div>}{/* // d3 multi */}
       </div>
 
       {/* Scroll pane. minHeight:0 keeps this the only scroller so the sticky <thead>
           and the pinned basket footer both survive. The surface card deliberately has
-          NO overflow:hidden — that would kill both the sticky header and the per-row
+          NO overflow:hidden, that would kill both the sticky header and the per-row
           supplier <select>. */}
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 26px 22px' }}>
         <div style={{ background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 16 }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize:16 }}>
             <thead><tr>{HEADERS.map((h, i) => (
               <th key={h} style={{
                 ...th, textAlign: i >= 1 && i <= 5 ? 'right' : 'left',
@@ -470,12 +469,12 @@ function OrderPadScreen({ siteId = null } = {}) {
                 const cell = ri === filtered.length - 1 ? { ...td, borderBottom: 'none' } : td;
                 return (
                   <tr key={r.it.id} style={r.paused ? { color: 'var(--t4)' } : { color: 'var(--t1)' }}>
-                    <td style={{ ...cell, fontWeight: 500 }}>{r.it.name}{low && <span style={{ color: 'var(--red)', fontSize: 10.5, fontWeight: 700, marginLeft: 7, padding: '2px 6px', borderRadius: 6, background: 'var(--red-d)', border: '1px solid var(--red-b)', textTransform: 'uppercase', letterSpacing: '.04em' }}>low</span>}{r.paused && <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--amber, #F5A623)', marginTop: 3 }}>{pauseWords({ siteName: siteName(locId), everywhere: r.paused.everywhere, until: r.paused.until })}</div>}</td>
+                    <td style={{ ...cell, fontWeight: 500 }}>{r.it.name}{low && <span style={{ color: 'var(--red)', fontSize:15, fontWeight: 700, marginLeft: 7, padding: '2px 6px', borderRadius: 6, background: 'var(--red-d)', border: '1px solid var(--red-b)' }}>low</span>}{r.paused && <div style={{ fontSize:15, fontWeight: 600, color: 'var(--amber, #F5A623)', marginTop: 3 }}>{pauseWords({ siteName: siteName(locId), everywhere: r.paused.everywhere, until: r.paused.until })}</div>}</td>
                     <td style={{ ...cell, ...numCell, textAlign: 'right' }}>
                       {oh.qty} <span style={{ color: 'var(--t4)' }}>{oh.label}</span>
                       {/* What is already on open orders. Without this a correct suggested 0 looked broken. */}
                       {r.oo > 0 && (() => { const o = displayInUnits(r.oo, uom); return (
-                        <div style={{ fontSize: 11, color: 'var(--t3)', marginTop: 3, whiteSpace: 'nowrap' }} title="Outstanding on open orders (Orders screen)">+{r2(o.qty)} {o.label} on order</div>
+                        <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 3, whiteSpace: 'nowrap' }} title="Outstanding on open orders (Orders screen)">+{r2(o.qty)} {o.label} on order</div>
                       ); })()}
                     </td>
                     {!multi && ( // d3 multi
@@ -489,7 +488,7 @@ function OrderPadScreen({ siteId = null } = {}) {
                         const busy = r.prof.map((v, d) => ({ d, q: displayInUnits(v, uom).qty }))
                           .filter(x => x.q >= 0.5).sort((a, b) => b.q - a.q).slice(0, 3);
                         if (!busy.length) return null;
-                        return <div style={{ fontSize: 11, color: 'var(--t3)', marginTop: 3, whiteSpace: 'nowrap' }}>
+                        return <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 3, whiteSpace: 'nowrap' }}>
                           busiest {busy.map(x => `${DAY[x.d]} ${r2(x.q)}`).join(' · ')}
                         </div>;
                       })()}
@@ -497,20 +496,20 @@ function OrderPadScreen({ siteId = null } = {}) {
                     )}{/* // d3 multi */}
                     {multi && <td style={{ ...cell, ...numCell, textAlign: 'right', color: 'var(--t3)' }}>{r.avgDaily > 0 || r.prof ? `${r2(displayInUnits(r.avgDaily * fScale, uom).qty)} ${use.label}` : ''}</td>}{/* // d3 multi */}
                     {!multi && ( // d3 multi
-                    <td style={{ ...cell, ...numCell, textAlign: 'right', color: 'var(--t4)', fontSize: 12 }} title={r.sched != null ? `Covers to the supplier’s second delivery (${nextDel.map(d => DAY_LABEL[d] || d).join('/')}) + ${safetyDays}d safety` : `No delivery schedule: default ${days}d + ${safetyDays}d safety`}>
+                    <td style={{ ...cell, ...numCell, textAlign: 'right', color: 'var(--t4)', fontSize:15 }} title={r.sched != null ? `Covers to the supplier’s second delivery (${nextDel.map(d => DAY_LABEL[d] || d).join('/')}) + ${safetyDays}d safety` : `No delivery schedule: default ${days}d + ${safetyDays}d safety`}>
                       {r.effCover}d{r.sched != null ? <Icon name="truck" size={12} style={{ display: 'inline-block', verticalAlign: '-2px', marginLeft: 4 }} /> : ''}
                     </td>
                     )}{/* // d3 multi */}
-                    {multi && <td style={{ ...cell, ...numCell, textAlign: 'right', color: 'var(--t3)', fontSize: 12 }}>{(() => { const pv = parOf(r); if (pv == null) return ''; const d = displayInUnits(pv, uom); return `${r2(d.qty)} ${d.label}`; })()}</td>}{/* // d3 multi */}
+                    {multi && <td style={{ ...cell, ...numCell, textAlign: 'right', color: 'var(--t3)', fontSize:15 }}>{(() => { const pv = parOf(r); if (pv == null) return ''; const d = displayInUnits(pv, uom); return `${r2(d.qty)} ${d.label}`; })()}</td>}{/* // d3 multi */}
                     <td style={{ ...cell, ...numCell, textAlign: 'right', fontWeight: r.suggestedPacks > 0 ? 700 : 400, color: r.suggestedPacks > 0 ? 'var(--acc)' : 'var(--t4)' }}>{r.sp ? r.suggestedPacks : '—'}</td>
                     <td style={{ ...cell, textAlign: 'right' }}>
                       {r.sp
                         ? <input type="number" min="0" value={n} onChange={e => setQty(q => ({ ...q, [r.it.id]: e.target.value }))} disabled={!!r.paused} placeholder="0" style={{ ...field, ...numCell, width: 64, textAlign: 'right' }} />
-                        : <span style={{ fontSize: 11, color: 'var(--red)' }}>no supplier</span>}
+                        : <span style={{ fontSize:15, color: 'var(--red)' }}>no supplier</span>}
                     </td>
                     <td style={{ ...cell, color: 'var(--t3)' }}>
                       {!r.sp ? '—' : r.allSps.length > 1 ? (
-                        <select value={r.sp.id} onChange={e => setSupplierOverride(o => ({ ...o, [r.it.id]: e.target.value }))} style={{ ...field, padding: '5px 7px', fontSize: 12, maxWidth: 200 }}>
+                        <select value={r.sp.id} onChange={e => setSupplierOverride(o => ({ ...o, [r.it.id]: e.target.value }))} style={{ ...field, padding: '5px 7px', fontSize:15, maxWidth: 200 }}>
                           {r.allSps.map(s => <option key={s.id} value={s.id}>{supName(s.supplierId)} · {money(spNet(s))}{s.isPreferred ? ' ★' : ''}</option>)}
                         </select>
                       ) : `${supName(r.sp.supplierId)} · ${r.sp.packDescription || r.perPack + ' ' + (r.sp.innerUnit || r.it.baseUnit)}`}
@@ -520,7 +519,7 @@ function OrderPadScreen({ siteId = null } = {}) {
                 );
               })}
               {filtered.length === 0 && (
-                <tr><td colSpan={HEADERS.length} style={{ ...td, borderBottom: 'none', textAlign: 'center', color: 'var(--t4)', padding: '44px 18px', fontSize: 13 }}>No items match.</td></tr>
+                <tr><td colSpan={HEADERS.length} style={{ ...td, borderBottom: 'none', textAlign: 'center', color: 'var(--t4)', padding: '44px 18px', fontSize:16 }}>No items match.</td></tr>
               )}
             </tbody>
           </table>
@@ -529,23 +528,23 @@ function OrderPadScreen({ siteId = null } = {}) {
 
       {/* Basket bar — pinned: flexShrink:0 keeps it out of the scroll pane. */}
       <div style={{ flexShrink: 0, borderTop: '1px solid var(--bdr)', background: 'var(--bg1)', padding: '13px 26px', display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
-        <div style={{ fontSize: 13, color: basketCount === 0 ? 'var(--t3)' : 'var(--t1)' }}>
+        <div style={{ fontSize:16, color: basketCount === 0 ? 'var(--t3)' : 'var(--t1)' }}>
           {basketCount === 0 ? 'Nothing in the basket yet' : <><b>{basketCount}</b> line{basketCount === 1 ? '' : 's'} · <b>{supplierCount}</b> supplier{supplierCount === 1 ? '' : 's'} · <b style={numCell}>{money(basketTotal)}</b> <span style={{ color: 'var(--t3)' }}>{tw.exTax}{basketVat > 0.005 ? ` · ${tw.Tax} ${money(basketVat)} · pay ${money(basketTotal + basketVat)}` : ''}</span></>}
         </div>
-        {supplierCount > 0 && <div style={{ fontSize: 12, color: 'var(--t3)' }}>{Object.entries(basket).map(([sid, ls]) => `${supName(sid)} (${ls.length})`).join(' · ')}</div>}
+        {supplierCount > 0 && <div style={{ fontSize:15, color: 'var(--t3)' }}>{Object.entries(basket).map(([sid, ls]) => `${supName(sid)} (${ls.length})`).join(' · ')}</div>}
         {multi && <MultiBasket basket={basket} ctx={ctx} supName={supName} spNet={spNet} itemName={itemName} symbol={symbol} />}{/* // d3 multi */}
         {/* --amber is only declared under [data-skin="servos"], so keep reportKit's fallback. */}
         {!multi && (<>{/* // d3 multi */}
-        {minWarnings.length > 0 && <div style={{ fontSize: 12, color: 'var(--amber, #F5A623)', padding: '5px 10px', borderRadius: 9, background: 'color-mix(in srgb, var(--amber, #F5A623) 14%, transparent)' }}><Icon name="warn" size={13} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: 6 }} />below min order: {minWarnings.map(w => `${w.name} ${money(w.val)}/${money(w.min)}`).join(' · ')}</div>}
+        {minWarnings.length > 0 && <div style={{ fontSize:15, color: 'var(--amber, #F5A623)', padding: '5px 10px', borderRadius: 9, background: 'color-mix(in srgb, var(--amber, #F5A623) 14%, transparent)' }}><Icon name="warn" size={13} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: 6 }} />below min order: {minWarnings.map(w => `${w.name} ${money(w.val)}/${money(w.min)}`).join(' · ')}</div>}
         </>)}{/* // d3 multi */}
         {!multi && ( // d3 multi
-        <button onClick={createOrders} disabled={busy || basketCount === 0} style={{ marginLeft: 'auto', padding: '11px 22px', borderRadius: 12, background: basketCount ? 'var(--grn)' : 'var(--bg3)', color: basketCount ? '#0b0c10' : 'var(--t4)', border: 0, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: basketCount ? 'pointer' : 'default', flexShrink: 0 }}>
+        <button onClick={createOrders} disabled={busy || basketCount === 0} style={{ marginLeft: 'auto', padding: '11px 22px', borderRadius: 12, background: basketCount ? 'var(--grn)' : 'var(--bg3)', color: basketCount ? '#0b0c10' : 'var(--t4)', border: 0, fontFamily: 'inherit', fontSize:17, fontWeight: 700, cursor: basketCount ? 'pointer' : 'default', flexShrink: 0 }}>
           {busy ? 'Creating…' : `Create ${supplierCount || ''} order${supplierCount === 1 ? '' : 's'}`}
         </button>
         )}{/* // d3 multi */}
         {multi && <span style={{ marginLeft: 'auto' }} />}{/* // d3 multi */}
         {multi && <SavedListsMenu lists={ctx?.lists || []} onPick={(l) => fillFrom(l.lines)} onSave={() => setListName('')} onRepeat={repeatLast} canSave={basketCount > 0} canRepeat={supplierFilter !== 'all'} />}{/* // d3 multi */}
-        {multi && <Btn kind="primary" onClick={createOrders} disabled={busy || basketCount === 0} style={{ padding: '11px 22px', fontSize: 14 }}>{busy ? 'Sending…' : PAD_WORDS.sendOrder}</Btn>}{/* // d3 multi */}
+        {multi && <Btn kind="primary" onClick={createOrders} disabled={busy || basketCount === 0} style={{ padding: '11px 22px', fontSize:17 }}>{busy ? 'Sending…' : PAD_WORDS.sendOrder}</Btn>}{/* // d3 multi */}
       </div>
       {multi && listName !== null && <Modal title={PAD_WORDS.saveAsList} onClose={() => setListName(null)} width={420} footer={<><Btn onClick={() => setListName(null)}>Cancel</Btn><Btn kind="primary" onClick={saveList}>Save list</Btn></>}><input autoFocus aria-label="List name" value={listName} onChange={(e) => setListName(e.target.value)} placeholder="Monday dry goods" style={ui.input} /></Modal>}{/* // d3 multi */}
     </div>
