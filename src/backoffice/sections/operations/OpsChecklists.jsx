@@ -321,8 +321,8 @@ function TaskPill({ t, editing, onLabel, onEdit, onEndEdit, onCamera, onToggle, 
       </button>
 
       {/* enabled toggle switch (green pill) */}
-      <button onClick={onToggle} title={on ? 'Enabled' : 'Disabled'} style={{ width: 34, height: 19, borderRadius: 10, border: 0, cursor: 'pointer', padding: 0, position: 'relative', flexShrink: 0, background: on ? 'var(--grn)' : 'var(--bg4)', transition: 'background .15s' }}>
-        <span style={{ position: 'absolute', top: 2, left: on ? 17 : 2, width: 15, height: 15, borderRadius: '50%', background: '#fff', transition: 'left .15s', boxShadow: '0 1px 2px rgba(0,0,0,.3)' }} />
+      <button data-sw onClick={onToggle} title={on ? 'Enabled' : 'Disabled'} style={{ width: 46, height: 26, borderRadius: 13, border: 0, cursor: 'pointer', padding: 0, position: 'relative', flexShrink: 0, background: on ? 'var(--grn)' : 'var(--bg4)', transition: 'background .15s' }}>
+        <span style={{ position: 'absolute', top: 2, left: on ? 22 : 2, width: 22, height: 22, borderRadius: '50%', background: '#fff', transition: 'left .15s', boxShadow: '0 1px 2px rgba(0,0,0,.3)' }} />
       </button>
 
       {/* delete — hover only */}

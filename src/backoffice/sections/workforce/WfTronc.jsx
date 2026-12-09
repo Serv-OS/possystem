@@ -117,18 +117,18 @@ export default function WfTronc({ ctx, staff = [], roles, sections, settings, we
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <button className="btn btn-ghost btn-xs" disabled={running} onClick={() => setWk(addWeeks(wk.startIso, -1))} title="Previous week"><Icon name="chevron" size={13} style={{ transform: 'rotate(180deg)' }} /></button>
-                <span style={{ fontFamily: 'var(--font-mono)', fontSize: 12, fontWeight: 700, minWidth: 86, textAlign: 'center' }}>{weekRangeLabel(wk, activeRegionPack().country)}</span>
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize:15, fontWeight: 700, minWidth: 86, textAlign: 'center' }}>{weekRangeLabel(wk, activeRegionPack().country)}</span>
                 <button className="btn btn-ghost btn-xs" disabled={running} onClick={() => setWk(addWeeks(wk.startIso, 1))} title="Next week"><Icon name="chevron" size={13} /></button>
                 <button className="btn btn-ghost btn-xs" disabled={running} onClick={() => setWk(buildWeek(null, startDow))}>This week</button>
               </div>
             </div>
-            <div style={{ fontSize: 12.5, color: 'var(--t3)', marginTop: 6, lineHeight: 1.6, maxWidth: 520 }}>
+            <div style={{ fontSize:16, color: 'var(--t3)', marginTop: 6, lineHeight: 1.6, maxWidth: 520 }}>
               {us
                 ? 'How it works: card tips taken on the POS during the selected week make the pool, pulled in automatically below. The pool is split by published shift hours × each position’s tip pool weight, to the cent, and the payouts feed Payroll for that period. Managers, supervisors and positions with no overtime (exempt) are left out: under federal law (FLSA) they cannot share pooled tips. A service charge is not a tip at a US venue: it is the venue’s money and is paid as wages, so it is not added here. You’d normally run a week once it’s finished.'
                 : "How it works: tips taken on the POS (card tips + service charge) during the selected week make the pool, pulled in automatically below. The pool is split by published-shift hours × role tronc weights, penny-exact, and the payouts feed Payroll for that period. You'd normally run a week once it's finished."}
             </div>
             {/* Real tip pool pulled from the POS for the selected week */}
-            <div style={{ marginTop: 12, display: 'inline-flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '9px 13px', borderRadius: 11, background: 'var(--inset)', border: '1px solid var(--inset-border)', fontSize: 12 }}>
+            <div style={{ marginTop: 12, display: 'inline-flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '9px 13px', borderRadius: 11, background: 'var(--inset)', border: '1px solid var(--inset-border)', fontSize:15 }}>
               {!tipInfo ? (
                 <span style={{ color: 'var(--t3)' }}>Reading tips from the POS…</span>
               ) : tipInfo.suggestedPool > 0 ? (<>
@@ -152,14 +152,14 @@ export default function WfTronc({ ctx, staff = [], roles, sections, settings, we
               )}
             </div>
             {existingRun && (
-              <div style={{ marginTop: 10, fontSize: 12, color: 'var(--amber)', display: 'flex', alignItems: 'center', gap: 6 }}>
+              <div style={{ marginTop: 10, fontSize:15, color: 'var(--amber)', display: 'flex', alignItems: 'center', gap: 6 }}>
                 <Icon name="warn" size={13} /> This week has already been distributed ({money(existingRun.totalPaid, 2)} paid) — runs are immutable. See it below.
               </div>
             )}
             {/* Double-pay guard: pooling more than the till's poolable amount
                 means re-pooling money the policy already sent direct to sellers. */}
             {!existingRun && tipInfo && Number(pool) > tipInfo.suggestedPool + 0.01 && (
-              <div style={{ marginTop: 10, fontSize: 12, color: 'var(--amber)', display: 'flex', alignItems: 'flex-start', gap: 6, maxWidth: 520, lineHeight: 1.5 }}>
+              <div style={{ marginTop: 10, fontSize:15, color: 'var(--amber)', display: 'flex', alignItems: 'flex-start', gap: 6, maxWidth: 520, lineHeight: 1.5 }}>
                 <Icon name="warn" size={13} style={{ marginTop: 2, flexShrink: 0 }} />
                 <span>{money(Number(pool) - tipInfo.suggestedPool, 2)} more than the POS's poolable amount for this week. Only add extra if it's genuinely pooled cash tips: card tips your policy sends direct to sellers would be <b>paid twice</b> if pooled here too.</span>
               </div>
@@ -249,7 +249,7 @@ function RunCard({ run, nameOf, showToast }) {
           <Metric label="Total paid" value={money(run.totalPaid, 2)} />
           <div>
             <div style={labelStyle}>Residual</div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontFamily: 'var(--font-mono)', fontSize: 14, fontWeight: 700, color: balanced ? 'var(--grn)' : 'var(--red)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontFamily: 'var(--font-mono)', fontSize:17, fontWeight: 700, color: balanced ? 'var(--grn)' : 'var(--red)' }}>
               <Icon name={balanced ? 'check' : 'warn'} size={14} /> {money(run.residual || 0, 2)}
             </div>
           </div>
@@ -257,9 +257,9 @@ function RunCard({ run, nameOf, showToast }) {
       </div>
 
       {loadingLines ? (
-        <div style={{ padding: '14px 0', color: 'var(--t3)', fontSize: 13 }}>Loading payouts…</div>
+        <div style={{ padding: '14px 0', color: 'var(--t3)', fontSize:16 }}>Loading payouts…</div>
       ) : normLines.length === 0 ? (
-        <div style={{ padding: '14px 0', color: 'var(--t3)', fontSize: 13 }}>No payout lines recorded for this run.</div>
+        <div style={{ padding: '14px 0', color: 'var(--t3)', fontSize:16 }}>No payout lines recorded for this run.</div>
       ) : (
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
@@ -296,7 +296,7 @@ function Metric({ label, value }) {
   return (
     <div>
       <div style={labelStyle}>{label}</div>
-      <div style={{ fontFamily: 'var(--font-mono)', fontSize: 14, fontWeight: 700, color: 'var(--t1)' }}>{value}</div>
+      <div style={{ fontFamily: 'var(--font-mono)', fontSize:17, fontWeight: 700, color: 'var(--t1)' }}>{value}</div>
     </div>
   );
 }

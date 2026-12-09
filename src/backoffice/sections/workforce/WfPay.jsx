@@ -135,7 +135,7 @@ export default function WfPay({ ctx, staff, roles, sections, settings, week, sho
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
           <div>
             <div style={{ fontSize: 15, fontWeight: 700 }}>Rate card</div>
-            <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 2 }}>{us ? 'Base pay and tip pool weighting per role. Managers, supervisors and exempt positions share no tips (FLSA).' : 'Base pay, tronc weighting and SIA flags per role.'}</div>
+            <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>{us ? 'Base pay and tip pool weighting per role. Managers, supervisors and exempt positions share no tips (FLSA).' : 'Base pay, tronc weighting and SIA flags per role.'}</div>
           </div>
           <button className="btn btn-acc btn-sm" onClick={() => setEditing(blankRole())}>
             <Icon name="plus" size={14} /> Add role
@@ -176,7 +176,7 @@ export default function WfPay({ ctx, staff, roles, sections, settings, week, sho
                         {GRP_SECTION[r.grp] || r.grp}
                       </span>
                     </td>
-                    <td style={{ ...td, color: 'var(--t2)' }}>{(PAY_TYPES.find(p => p.v === r.payType) || {}).lbl || r.payType}{r.payType === 'ageBanded' && <div style={{ fontSize: 10.5, color: 'var(--t4)' }}>Bands not built yet</div>}</td>
+                    <td style={{ ...td, color: 'var(--t2)' }}>{(PAY_TYPES.find(p => p.v === r.payType) || {}).lbl || r.payType}{r.payType === 'ageBanded' && <div style={{ fontSize:15, color: 'var(--t4)' }}>Bands not built yet</div>}</td>
                     <td style={{ ...td, textAlign: 'right' }} className="mono">{rateLabel(r)}</td>
                     <td style={{ ...td, textAlign: 'right' }} className="mono" title={poolOut(r) ? tipPoolExclusionWords(poolOut(r)) : undefined}>{poolOut(r) ? <span style={{ color: 'var(--t4)' }}>No tips</span> : Number(r.troncWeight ?? 1).toFixed(2)}</td>
                     {!us && <td style={td}>{r.requiresSIA ? <Badge tone="amber">SIA</Badge> : <span style={{ color: 'var(--t4)' }}>—</span>}</td>}
@@ -198,7 +198,7 @@ export default function WfPay({ ctx, staff, roles, sections, settings, week, sho
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
           <div>
             <div style={{ fontSize: 15, fontWeight: 700 }}>Scheduled rate changes</div>
-            <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 2 }}>
+            <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>
               {us ? 'Plan minimum wage or pay rises in advance: the new rate applies automatically on the date you set. Future rota weeks already use it.' : 'Plan NMW or pay rises in advance — the new rate applies automatically on the date you set. Future rota weeks already use it.'}
             </div>
           </div>
@@ -212,7 +212,7 @@ export default function WfPay({ ctx, staff, roles, sections, settings, week, sho
             .filter(c => c.status !== 'cancelled')
             .sort((a, b) => (a.effectiveFrom < b.effectiveFrom ? -1 : 1))
             .slice(-20);
-          if (!rows.length) return <div style={{ fontSize: 12.5, color: 'var(--t4)' }}>{us ? 'Nothing scheduled. Example: set your state’s new minimum wage today with an effective date of 1 January. It applies itself.' : 'Nothing scheduled. Example: set the new NMW rate today with an effective date of 1 April — it applies itself.'}</div>;
+          if (!rows.length) return <div style={{ fontSize:16, color: 'var(--t4)' }}>{us ? 'Nothing scheduled. Example: set your state’s new minimum wage today with an effective date of 1 January. It applies itself.' : 'Nothing scheduled. Example: set the new NMW rate today with an effective date of 1 April — it applies itself.'}</div>;
           return rows.map(c => {
             const role = roleMap[c.roleKey];
             const who = c.targetKind === 'role' ? (role?.lbl || c.roleKey) : staffName(c.staffId);
@@ -221,12 +221,12 @@ export default function WfPay({ ctx, staff, roles, sections, settings, week, sho
               : '—';
             const next = c.newSalaryAnnual != null ? `${money(c.newSalaryAnnual)}/yr` : `${money(c.newRate, 2)}/h`;
             return (
-              <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: '1px solid var(--bdr)', fontSize: 13 }}>
+              <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: '1px solid var(--bdr)', fontSize:16 }}>
                 <Badge tone={c.status === 'applied' ? 'green' : 'amber'}>{c.status === 'applied' ? 'Applied' : 'Scheduled'}</Badge>
                 <span style={{ fontWeight: 700, color: 'var(--t1)' }}>{who}</span>
                 <span className="mono" style={{ color: 'var(--t3)' }}>{c.status === 'applied' ? '' : `${current} → `}{next}</span>
                 <span style={{ color: 'var(--t3)' }}>from {c.effectiveFrom}</span>
-                {c.note && <span style={{ color: 'var(--t4)', fontSize: 12 }}>· {c.note}</span>}
+                {c.note && <span style={{ color: 'var(--t4)', fontSize:15 }}>· {c.note}</span>}
                 <span style={{ flex: 1 }} />
                 {c.status === 'scheduled' && (
                   <button className="btn btn-ghost btn-xs" onClick={async () => {
@@ -349,17 +349,17 @@ function RoleEditor({ role, busy, pack = activeRegionPack(), poolOut = () => nul
               <div style={{ flex: 1 }}>
                 <label style={labelStyle}>Base rate ({activeRegionPack().currencySymbol}/h)</label>
                 <input style={inputStyle} type="number" step="0.01" value={draft.rate ?? ''} placeholder="12.50" onChange={e => set({ rate: e.target.value })} />
-                {draft.payType === 'ageBanded' && <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 5, lineHeight: 1.4 }}>{AGE_BANDS_WORDS}</div>}
+                {draft.payType === 'ageBanded' && <div style={{ fontSize:15, color: 'var(--amber)', marginTop: 5, lineHeight: 1.4 }}>{AGE_BANDS_WORDS}</div>}
               </div>
             )}
             {draft.payType === 'salaried' ? (
               <div style={{ flex: 1 }}>
                 <label style={labelStyle}>Hours a week the salary covers</label>
                 <input style={inputStyle} type="number" step="1" min="1" value={draft.contractedWeek ?? ''} placeholder="40" onChange={e => { setWeekRefused(false); set({ contractedWeek: e.target.value }); }} />
-                {weekRefused && <div style={{ fontSize: 11, color: 'var(--red)', marginTop: 5 }}>{SALARY_WEEK_WORDS}</div>}
+                {weekRefused && <div style={{ fontSize:15, color: 'var(--red)', marginTop: 5 }}>{SALARY_WEEK_WORDS}</div>}
               </div>
             ) : (
-              <div style={{ flex: 1, fontSize: 11, color: 'var(--t4)', alignSelf: 'flex-end', paddingBottom: 8 }}>{ZERO_HOURS_WORDS}</div>
+              <div style={{ flex: 1, fontSize:15, color: 'var(--t4)', alignSelf: 'flex-end', paddingBottom: 8 }}>{ZERO_HOURS_WORDS}</div>
             )}
           </div>
 
@@ -369,12 +369,12 @@ function RoleEditor({ role, busy, pack = activeRegionPack(), poolOut = () => nul
               <input style={{ ...inputStyle, ...(weightRefused ? { borderColor: 'var(--red)' } : {}) }} type="number" step="0.25" value={draft.troncWeight ?? ''} placeholder={outReason ? '0' : '1'} onChange={e => set({ troncWeight: e.target.value })} />
             </div>
             {/* 5.12.57: the SIA licence is a UK door supervisor licence: a US venue is not asked. */}
-            {!us && <label style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8, height: 42, cursor: 'pointer', color: 'var(--t1)', fontSize: 13 }}>
+            {!us && <label style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8, height: 42, cursor: 'pointer', color: 'var(--t1)', fontSize:16 }}>
               <input type="checkbox" checked={!!draft.requiresSIA} onChange={e => set({ requiresSIA: e.target.checked })} />
               Requires SIA licence
             </label>}
           </div>
-          {weightRefused && <div style={{ fontSize: 12, color: 'var(--red)', lineHeight: 1.5 }}>{tipPoolExclusionWords(outReason)}</div>}
+          {weightRefused && <div style={{ fontSize:15, color: 'var(--red)', lineHeight: 1.5 }}>{tipPoolExclusionWords(outReason)}</div>}
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 20 }}>
@@ -432,7 +432,7 @@ function ScheduleRateModal({ roles, staff, busy, us = false, onClose, onSave }) 
     <div className="modal-back" onClick={e => e.target === e.currentTarget && onClose()}>
       <div style={{ background: 'var(--bg1)', border: '1px solid var(--bdr2)', borderRadius: 16, width: '100%', maxWidth: 420, padding: 20, boxShadow: 'var(--sh3)' }}>
         <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 4 }}>Schedule a rate change</div>
-        <div style={{ fontSize: 12, color: 'var(--t3)', marginBottom: 14 }}>
+        <div style={{ fontSize:15, color: 'var(--t3)', marginBottom: 14 }}>
           The new amount applies automatically on the date you pick. History and past pay are never touched.
         </div>
 

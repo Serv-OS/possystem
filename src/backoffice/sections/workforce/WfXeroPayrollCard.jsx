@@ -94,21 +94,21 @@ export default function WfXeroPayrollCard({ ctx, showToast }) {
   return (
     <Card>
       <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 4 }}>Send hours to Xero Payroll</div>
-      <div style={{ fontSize: 12.5, color: 'var(--t3)', lineHeight: 1.6, maxWidth: 680, marginBottom: 12 }}>
+      <div style={{ fontSize:16, color: 'var(--t3)', lineHeight: 1.6, maxWidth: 680, marginBottom: 12 }}>
         Sends each person&apos;s approved hours for one Xero pay period, from every site of their employer, as an approved timesheet in Xero.
         You then check and post the pay run in Xero. Tips are not sent (Xero timesheets carry hours only): use the CSV below for them.
       </div>
-      {flash === 'payroll_refused' && <div style={{ fontSize: 12.5, color: 'var(--red)', marginBottom: 10 }}>Xero did not allow the payroll connection. Xero must first give ServOS partner permission for UK payroll, and the person connecting must be a Xero payroll administrator.</div>}
-      {flash === 'connected' && <div style={{ fontSize: 12.5, color: 'var(--green, #15C26A)', marginBottom: 10 }}>Xero connected.</div>}
-      {st === undefined && <div style={{ fontSize: 13, color: 'var(--t3)' }}>Loading…</div>}
-      {st && st.ok === false && <div style={{ fontSize: 13, color: 'var(--red)' }}>{st.error}</div>}
+      {flash === 'payroll_refused' && <div style={{ fontSize:16, color: 'var(--red)', marginBottom: 10 }}>Xero did not allow the payroll connection. Xero must first give ServOS partner permission for UK payroll, and the person connecting must be a Xero payroll administrator.</div>}
+      {flash === 'connected' && <div style={{ fontSize:16, color: 'var(--green, #15C26A)', marginBottom: 10 }}>Xero connected.</div>}
+      {st === undefined && <div style={{ fontSize:16, color: 'var(--t3)' }}>Loading…</div>}
+      {st && st.ok === false && <div style={{ fontSize:16, color: 'var(--red)' }}>{st.error}</div>}
       {st?.ok && (
         <>
-          {(st.gaps || []).map((g, i) => <div key={i} style={{ fontSize: 12.5, color: 'var(--amber)', marginBottom: 6 }}>{g}</div>)}
+          {(st.gaps || []).map((g, i) => <div key={i} style={{ fontSize:16, color: 'var(--amber)', marginBottom: 6 }}>{g}</div>)}
           {st.connected && !st.payrollScopes && (
             <button className="btn btn-acc btn-sm" disabled={busy} onClick={connect} style={{ marginBottom: 10 }}>Connect Xero Payroll</button>
           )}
-          {st.xeroError && <div style={{ fontSize: 12.5, color: 'var(--red)', marginBottom: 8 }}>{st.xeroError}</div>}
+          {st.xeroError && <div style={{ fontSize:16, color: 'var(--red)', marginBottom: 8 }}>{st.xeroError}</div>}
           {st.payrollScopes && !st.xeroError && (
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: 12 }}>
               <div style={{ minWidth: 220 }}>
@@ -140,7 +140,7 @@ export default function WfXeroPayrollCard({ ctx, showToast }) {
           {people && (
             <>
               {suggestedCount > 0 && <button className="btn btn-ghost btn-sm" style={{ marginBottom: 8 }} onClick={acceptSuggestions}>Accept {suggestedCount} suggested match{suggestedCount === 1 ? '' : 'es'}</button>}
-              <div style={{ display: 'grid', gridTemplateColumns: 'minmax(140px,1fr) minmax(200px,1.3fr) 80px minmax(120px,1fr)', gap: '6px 12px', fontSize: 12.5, alignItems: 'center' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'minmax(140px,1fr) minmax(200px,1.3fr) 80px minmax(120px,1fr)', gap: '6px 12px', fontSize:16, alignItems: 'center' }}>
                 <b>ServOS</b><b>Xero employee</b><b style={{ textAlign: 'right' }}>Hours</b><b>Sent</b>
                 {people.map((p) => (
                   <Row key={p.key} p={p} employees={employees} empName={empName} onLink={link} />
@@ -150,7 +150,7 @@ export default function WfXeroPayrollCard({ ctx, showToast }) {
             </>
           )}
           {results && (
-            <div style={{ marginTop: 12, fontSize: 12.5 }}>
+            <div style={{ marginTop: 12, fontSize:16 }}>
               {results.map((r) => <div key={r.key} style={{ color: r.result === 'error' ? 'var(--red)' : 'var(--t2)' }}>{r.name}: {RESULT[r.result] || r.result}{r.hours != null ? ` (${r.hours} h)` : ''}{r.error ? `: ${r.error}` : ''}</div>)}
             </div>
           )}
@@ -163,9 +163,9 @@ export default function WfXeroPayrollCard({ ctx, showToast }) {
 function Row({ p, employees, empName, onLink }) {
   return (
     <>
-      <div>{p.name}{p.pending ? <div style={{ fontSize: 10.5, color: 'var(--amber)' }}>{p.pending} pending, not sent</div> : null}</div>
+      <div>{p.name}{p.pending ? <div style={{ fontSize:15, color: 'var(--amber)' }}>{p.pending} pending, not sent</div> : null}</div>
       <div>
-        <select style={{ ...inputStyle, padding: '4px 6px', fontSize: 12.5 }} value={p.employeeId || ''} onChange={(e) => onLink(p.key, e.target.value)}>
+        <select style={{ ...inputStyle, padding: '4px 6px', fontSize:16 }} value={p.employeeId || ''} onChange={(e) => onLink(p.key, e.target.value)}>
           <option value="">{p.suggested ? `Suggested: ${empName(p.suggested.employeeID)}` : 'Not matched'}</option>
           {employees.map((e) => <option key={e.id} value={e.id}>{e.name}{e.endDate ? ' (left)' : ''}</option>)}
         </select>

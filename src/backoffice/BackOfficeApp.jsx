@@ -1288,7 +1288,7 @@ export default function BackOfficeApp() {
           {section === 'sending-domain' && <SendingDomain />}
           {section === 'xero' && <XeroIntegration />}
           {section === 'quickbooks' && <QuickBooksIntegration />}
-          {section?.startsWith('wf-') && <Workforce section={section} orgCtx={orgCtx} />}
+          {section?.startsWith('wf-') && <InventoryLook where="Workforce"><Workforce section={section} orgCtx={orgCtx} /></InventoryLook>}
           {section?.startsWith('hq-') && <HeadOffice section={section} orgCtx={orgCtx} setSection={setSection} />}
           {section === 'menu'       && <MenuManager setSection={setSection} canOpen={canOpen} />}
           {section === 'multi-site-menu' && (
@@ -1350,7 +1350,7 @@ export default function BackOfficeApp() {
           {section === 'printers'   && <PrinterRegistry />}
           {section === 'cardreaders'&& <CardReaders />}
           {section === 'cashdrawers' && <CashDrawers />}
-          {section === 'staff'      && <StaffManager orgCtx={orgCtx} />}
+          {section === 'staff'      && <InventoryLook where="Team"><StaffManager orgCtx={orgCtx} /></InventoryLook>}
           {section === 'printing'   && <PrintRouting />}
           {section === 'reports'    && <InventoryLook where="Reports"><BOReports setSection={setSection} canOpen={canOpen} /></InventoryLook>}
           {section === 'stock-gp' && <InventoryLook where="Reports"><BOReports setSection={setSection} canOpen={canOpen} initialView="stock_home" stockLink={stockReportLink} onLinkUsed={() => setStockReportLink(null)} key="stock-gp" /></InventoryLook>}

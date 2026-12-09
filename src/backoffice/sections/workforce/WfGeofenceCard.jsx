@@ -161,7 +161,7 @@ export default function WfGeofenceCard({ ctx, geofence, showToast, onSaved }) {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         <div>
           <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--t1)' }}>Clock in from a phone</div>
-          <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 2 }}>
+          <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>
             Staff can only clock in when they are at the venue
           </div>
         </div>
@@ -170,7 +170,7 @@ export default function WfGeofenceCard({ ctx, geofence, showToast, onSaved }) {
           <input type="checkbox" checked={enabled} onChange={e => setEnabled(e.target.checked)} style={{ marginTop: 3 }} />
           <span>
             <span style={{ fontWeight: 600, color: 'var(--t1)' }}>Allow clocking in from the staff app</span>
-            <span style={{ display: 'block', fontSize: 12, color: 'var(--t3)', marginTop: 2 }}>
+            <span style={{ display: 'block', fontSize:15, color: 'var(--t3)', marginTop: 2 }}>
               Off means only a device inside the venue can clock staff in. Staff can always use an
               in-venue device, so nobody is ever unable to start a shift.
             </span>
@@ -196,14 +196,14 @@ export default function WfGeofenceCard({ ctx, geofence, showToast, onSaved }) {
               </button>
             )}
           </div>
-          <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 8 }}>
+          <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 8 }}>
             {canSearch ? <>Search the address or postcode, or stand at the staff entrance and press <b>Use my location</b>. You can drag the pin to adjust.</> : <>Stand at the staff entrance and press <b>Use my location</b>. You can drag the pin to adjust.</>}
           </div>
         </div>
 
         {testResult && (
           <div style={{
-            padding: '10px 12px', borderRadius: 10, fontSize: 13,
+            padding: '10px 12px', borderRadius: 10, fontSize:16,
             background: testResult.inside ? 'var(--grn-d, rgba(21,194,106,.12))' : 'var(--orn-d, rgba(232,160,32,.12))',
             border: `1px solid ${testResult.inside ? 'var(--grn, #15C26A)' : 'var(--orn, #E8A020)'}`,
             color: 'var(--t1)',
@@ -221,7 +221,7 @@ export default function WfGeofenceCard({ ctx, geofence, showToast, onSaved }) {
         ) : (
           <div style={{
             height: 120, borderRadius: 12, border: '1px dashed var(--bdr2)', display: 'flex',
-            alignItems: 'center', justifyContent: 'center', color: 'var(--t3)', fontSize: 13, textAlign: 'center', padding: 16,
+            alignItems: 'center', justifyContent: 'center', color: 'var(--t3)', fontSize:16, textAlign: 'center', padding: 16,
           }}>
             {canSearch ? 'No pin yet. Search the address above, or press Use my location while you are at the venue.' : <>No pin yet. Press <b style={{ margin: '0 4px' }}>Use my location</b> while you are at the venue.</>}
           </div>
@@ -235,9 +235,9 @@ export default function WfGeofenceCard({ ctx, geofence, showToast, onSaved }) {
             <input type="number" min="50" max="2000" value={radius}
               onChange={e => setRadius(Math.min(2000, Math.max(50, Number(e.target.value) || 150)))}
               style={{ ...inputStyle, width: 90 }} />
-            <span style={{ fontSize: 13, color: 'var(--t3)' }}>metres</span>
+            <span style={{ fontSize:16, color: 'var(--t3)' }}>metres</span>
           </div>
-          <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 6 }}>
+          <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 6 }}>
             The green circle is what counts as at work. Check it covers your staff entrance but not
             the pub next door. 150m is a sensible start.
           </div>
@@ -248,7 +248,7 @@ export default function WfGeofenceCard({ ctx, geofence, showToast, onSaved }) {
           <input type="checkbox" checked={posLogin} onChange={e => setPosLogin(e.target.checked)} style={{ marginTop: 3 }} />
           <span>
             <span style={{ fontWeight: 600, color: 'var(--t1)' }}>Offer to start a shift when staff sign in to a POS</span>
-            <span style={{ display: 'block', fontSize: 12, color: 'var(--t3)', marginTop: 2 }}>
+            <span style={{ display: 'block', fontSize:15, color: 'var(--t3)', marginTop: 2 }}>
               The first time someone signs in to the POS each day, it asks &ldquo;Start your shift?&rdquo;.
               It asks rather than clocking silently, so a manager stepping on the POS for a minute
               does not open a shift they never meant to start. No location check is needed: the POS

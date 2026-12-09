@@ -139,8 +139,8 @@ function RuleCard({ type, title, desc, rule, staff, saving, onPatch, onToggleCha
           <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 3 }}>{desc}</div>
         </div>
         {/* active toggle */}
-        <button onClick={() => onPatch(type, 'active', !rule.active)} title={rule.active ? 'Active' : 'Paused'} style={{ width: 38, height: 21, borderRadius: 11, border: 0, cursor: 'pointer', padding: 0, position: 'relative', flexShrink: 0, background: rule.active ? 'var(--grn)' : 'var(--bg4, var(--bg3))', transition: 'background .15s' }}>
-          <span style={{ position: 'absolute', top: 2, left: rule.active ? 19 : 2, width: 17, height: 17, borderRadius: '50%', background: '#fff', transition: 'left .15s', boxShadow: '0 1px 2px rgba(0,0,0,.3)' }} />
+        <button data-sw onClick={() => onPatch(type, 'active', !rule.active)} title={rule.active ? 'Active' : 'Paused'} style={{ width: 46, height: 26, borderRadius: 13, border: 0, cursor: 'pointer', padding: 0, position: 'relative', flexShrink: 0, background: rule.active ? 'var(--grn)' : 'var(--bg4, var(--bg3))', transition: 'background .15s' }}>
+          <span style={{ position: 'absolute', top: 2, left: rule.active ? 22 : 2, width: 22, height: 22, borderRadius: '50%', background: '#fff', transition: 'left .15s', boxShadow: '0 1px 2px rgba(0,0,0,.3)' }} />
         </button>
       </div>
 

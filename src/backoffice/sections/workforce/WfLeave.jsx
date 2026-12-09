@@ -327,15 +327,15 @@ function LeaveSection({ pack, ptoOff = false, leave, staffById, roles, balances,
                                       background: d.leave ? 'var(--grn-d)' : 'var(--inset)',
                                       color: d.leave ? 'var(--grn)' : 'var(--t4)',
                                     }}>
-                                    <span style={{ fontSize: 8.5, fontWeight: 700 }}>{DOW[day.getDay()]}</span>
-                                    <span className="mono" style={{ fontSize: 10.5, fontWeight: 700 }}>{day.getDate()}</span>
+                                    <span style={{ fontSize:15, fontWeight: 700 }}>{DOW[day.getDay()]}</span>
+                                    <span className="mono" style={{ fontSize:15, fontWeight: 700 }}>{day.getDate()}</span>
                                   </button>
                                 );
                               })}
                             </div>
                           )}
                           {isHoliday && (
-                            <div className="mono" style={{ fontSize: 11, color: after < 0 ? 'var(--amber)' : 'var(--t3)' }}>
+                            <div className="mono" style={{ fontSize:15, color: after < 0 ? 'var(--amber)' : 'var(--t3)' }}>
                               {split.length > 1 && <span style={{ fontWeight: 700 }}>{leaveDates.length} of {split.length} days are leave · </span>}
                               {bal.toFixed(1)}h accrued · needs ~{reqHours.toFixed(0)}h
                               {' → '}
@@ -401,7 +401,7 @@ function BalancesSection({ pack, settings, staff, roles, balances, accrual, leav
   return (
     <Card>
       <Toolbar title={`${holidayWord(pack)} balances`} sub={uk ? 'Hourly staff accrue 12.07%; salaried staff get a fixed allowance' : 'Hourly staff earn paid time off from approved timesheets when PTO is on (Workforce settings)'} action={action} />
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 12, color: 'var(--t3)', background: 'var(--inset)', border: '1px solid var(--inset-border)', borderRadius: 10, padding: '8px 12px', marginBottom: 14, lineHeight: 1.6 }}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize:15, color: 'var(--t3)', background: 'var(--inset)', border: '1px solid var(--inset-border)', borderRadius: 10, padding: '8px 12px', marginBottom: 14, lineHeight: 1.6 }}>
         {uk
           ? <><Icon name="warn" size={14} /> <span>UK statutory: <b>hourly / irregular-hours</b> staff accrue 12.07% of approved hours (server-computed); <b>salaried</b> staff get {FIXED_HOLIDAY_DAYS} days/year. For variable-hours staff, “a day” = their average hours per day worked over the statutory <b>52-week reference period</b> (weeks with no work skipped, 104-week max lookback, fewer weeks if they’re newer — the post-Apr 2020 gov.uk method), so a day is worth different hours per person.</span></>
           : <><Icon name="warn" size={14} /> <span>No US federal law requires paid time off. {pto.on ? <>Hourly staff earn <b>1 hour of PTO for every {pto.every} hours</b> worked{pto.yearCap != null ? `, up to ${pto.yearCap} hours a year` : ''}, from approved timesheets.</> : <><b>PTO is switched off</b> (Workforce settings, Paid time off): nothing is earned, and approved time off is unpaid and takes nothing from a balance.</>} Salaried staff get the days your policy sets on their record. Some states and cities require paid sick leave: check yours.</span></>}
@@ -431,7 +431,7 @@ function BalancesSection({ pack, settings, staff, roles, balances, accrual, leav
                 const accruedDays = avg > 0 ? hrs / avg : 0;
                 const remDays = avg > 0 ? net / avg : 0;
                 basis = uk ? <Badge tone="blue">Hourly · 12.07%</Badge> : <Badge tone="blue">{pto.on ? `Hourly · 1 h per ${pto.every} h` : 'Hourly · PTO off'}</Badge>;
-                accruedCol = <span className="mono">{hrs.toFixed(1)}h{avg > 0 ? <span style={{ color: 'var(--t4)' }}> · ≈{accruedDays.toFixed(1)}d</span> : ''}{Math.abs(adj) >= 0.005 && <div style={{ fontSize: 10.5, color: 'var(--t4)', marginTop: 2 }}>incl. {adj > 0 ? '+' : ''}{adj.toFixed(1)}h adjusted</div>}</span>;
+                accruedCol = <span className="mono">{hrs.toFixed(1)}h{avg > 0 ? <span style={{ color: 'var(--t4)' }}> · ≈{accruedDays.toFixed(1)}d</span> : ''}{Math.abs(adj) >= 0.005 && <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 2 }}>incl. {adj > 0 ? '+' : ''}{adj.toFixed(1)}h adjusted</div>}</span>;
                 takenCol = <span className="mono" style={{ color: 'var(--t3)' }}>{taken.toFixed(1)}d</span>;
                 remainingCol = <span className="mono" style={{ fontWeight: 700, color: net < -0.005 ? 'var(--red)' : 'var(--t1)' }}>{net.toFixed(1)}h{avg > 0 ? <span style={{ color: net < -0.005 ? 'var(--red)' : 'var(--t4)', fontWeight: 400 }}> · ≈{remDays.toFixed(1)}d</span> : ''}</span>;
               } else {
@@ -441,7 +441,7 @@ function BalancesSection({ pack, settings, staff, roles, balances, accrual, leav
                 basis = <Badge tone="grey">{allowance == null ? 'Salaried · by your policy' : 'Salaried · fixed'}</Badge>;
                 accruedCol = <span className="mono">{allowance == null ? 'Not set' : `${allowance}d`}</span>;
                 takenCol = <span className="mono" style={{ color: 'var(--t3)' }}>{taken.toFixed(1)}d</span>;
-                remainingCol = allowance == null ? <span style={{ color: 'var(--t4)', fontSize: 12 }}>Not set</span> : <span className="mono" style={{ fontWeight: 700, color: rem <= 0 ? 'var(--red)' : 'var(--t1)' }}>{rem.toFixed(1)}d</span>;
+                remainingCol = allowance == null ? <span style={{ color: 'var(--t4)', fontSize:15 }}>Not set</span> : <span className="mono" style={{ fontWeight: 700, color: rem <= 0 ? 'var(--red)' : 'var(--t1)' }}>{rem.toFixed(1)}d</span>;
               }
               return (
                 <tr key={s.id}>
@@ -453,7 +453,7 @@ function BalancesSection({ pack, settings, staff, roles, balances, accrual, leav
                   <td style={{ ...td, textAlign: 'right', whiteSpace: 'nowrap' }}>
                     {hourly && onAdjust
                       ? <button className="btn btn-ghost btn-xs" onClick={() => onAdjust(s)} title="Correct this balance, or bring hours over from another site">Adjust</button>
-                      : <span style={{ fontSize: 11, color: 'var(--t4)' }}>Set on their record</span>}
+                      : <span style={{ fontSize:15, color: 'var(--t4)' }}>Set on their record</span>}
                   </td>
                 </tr>
               );
@@ -477,18 +477,18 @@ function PartDayOptions({ options, onSave }) {
   const add = () => { const next = cleanOptions([...list, text]); if (next.length !== list.length) setList(next); setText(''); };
   return (
     <div style={{ marginTop: 16, paddingTop: 14, borderTop: '1px solid var(--bdr)' }}>
-      <div style={{ fontSize: 13.5, fontWeight: 700 }}>Part of the day options</div>
-      <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 2, marginBottom: 10, lineHeight: 1.5 }}>
+      <div style={{ fontSize:17, fontWeight: 700 }}>Part of the day options</div>
+      <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2, marginBottom: 10, lineHeight: 1.5 }}>
         What staff can choose when they can only work part of a day. Preferred still means "I would like to work this day". The rota treats Part day as available and shows you the option when you place them.
       </div>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
         {list.map(o => (
-          <span key={o} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, padding: '4px 6px 4px 10px', borderRadius: 999, background: 'var(--inset)', border: '1px solid var(--inset-border)', color: 'var(--t1)' }}>
+          <span key={o} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize:15, fontWeight: 600, padding: '4px 6px 4px 10px', borderRadius: 999, background: 'var(--inset)', border: '1px solid var(--inset-border)', color: 'var(--t1)' }}>
             {o}
             <button onClick={() => setList(l => l.filter(x => x !== o))} title={`Remove ${o}`} style={{ all: 'unset', cursor: 'pointer', display: 'inline-flex', color: 'var(--t4)' }}><Icon name="close" size={11} /></button>
           </span>
         ))}
-        {list.length === 0 && <span style={{ fontSize: 12, color: 'var(--t4)' }}>None. Saving an empty list brings the four standard options back.</span>}
+        {list.length === 0 && <span style={{ fontSize:15, color: 'var(--t4)' }}>None. Saving an empty list brings the four standard options back.</span>}
       </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <input style={{ ...inputStyle, maxWidth: 220, height: 36 }} value={text} maxLength={MAX_OPTION_LENGTH} placeholder="e.g. From 3pm" disabled={list.length >= MAX_PART_DAY_OPTIONS}
@@ -552,10 +552,10 @@ function AdjustBalanceModal({ person, ctx, pack, onClose, onDone }) {
     <div className="modal-back" onClick={e => e.target === e.currentTarget && !busy && onClose()}>
       <div className="modal-box" style={{ maxWidth: 520, maxHeight: '88vh', overflowY: 'auto' }}>
         <div style={{ fontSize: 16, fontWeight: 700 }}>Adjust {word} balance</div>
-        <div style={{ fontSize: 12.5, color: 'var(--t3)', marginTop: 3, marginBottom: 14 }}>
+        <div style={{ fontSize:16, color: 'var(--t3)', marginTop: 3, marginBottom: 14 }}>
           {person.name}{info ? <> · balance now <b className="mono" style={{ color: 'var(--t1)' }}>{Number(info.balance || 0).toFixed(1)}h</b></> : null}
         </div>
-        {loadErr ? <div style={{ fontSize: 13, color: 'var(--red)', marginBottom: 14 }}>{loadErr}</div> : !info ? <div style={{ fontSize: 13, color: 'var(--t3)', marginBottom: 14 }}>Loading…</div> : (<>
+        {loadErr ? <div style={{ fontSize:16, color: 'var(--red)', marginBottom: 14 }}>{loadErr}</div> : !info ? <div style={{ fontSize:16, color: 'var(--t3)', marginBottom: 14 }}>Loading…</div> : (<>
           <div style={{ display: 'flex', gap: 6, marginBottom: 14 }}>{tabBtn('adjust', 'Add or take away')}{tabBtn('move', 'Bring over from another site')}</div>
 
           {mode === 'adjust' ? (
@@ -573,7 +573,7 @@ function AdjustBalanceModal({ person, ctx, pack, onClose, onDone }) {
               </div>
             </div>
           ) : sources.length === 0 ? (
-            <div style={{ fontSize: 13, color: 'var(--t2)', lineHeight: 1.6, marginBottom: 14, padding: '10px 12px', borderRadius: 12, background: 'var(--inset)', border: '1px solid var(--inset-border)' }}>
+            <div style={{ fontSize:16, color: 'var(--t2)', lineHeight: 1.6, marginBottom: 14, padding: '10px 12px', borderRadius: 12, background: 'var(--inset)', border: '1px solid var(--inset-border)' }}>
               No record for {person.name} was found at another site you manage. Records are matched by email, mobile, or name with date of birth, so check those are the same on both records.
               {info.hidden > 0 ? ` ${info.hidden} matching record${info.hidden === 1 ? ' is' : 's are'} at a site you do not have access to: ask an owner.` : ''} You can still use Add or take away with a reason.
             </div>
@@ -584,7 +584,7 @@ function AdjustBalanceModal({ person, ctx, pack, onClose, onDone }) {
                 <select style={inputStyle} value={fromId} onChange={e => { setFromId(e.target.value); setErr(''); }}>
                   {sources.map(x => <option key={x.staff_id} value={x.staff_id}>{x.site}: {Number(x.balance).toFixed(1)}h{x.leaver ? ' (left)' : ''}</option>)}
                 </select>
-                {src && <div style={{ fontSize: 11, color: 'var(--t4)', marginTop: 5 }}>{src.name} at {src.site}, matched by {src.why}.{info.hidden > 0 ? ` ${info.hidden} more at a site you cannot see.` : ''}</div>}
+                {src && <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 5 }}>{src.name} at {src.site}, matched by {src.why}.{info.hidden > 0 ? ` ${info.hidden} more at a site you cannot see.` : ''}</div>}
               </div>
               <div>
                 <label style={labelStyle}>Hours</label>
@@ -598,19 +598,19 @@ function AdjustBalanceModal({ person, ctx, pack, onClose, onDone }) {
             <div style={{ marginBottom: 14 }}>
               <label style={labelStyle}>Reason {mode === 'move' && <span style={{ color: 'var(--t4)', textTransform: 'none', letterSpacing: 0 }}>(optional)</span>}</label>
               <input style={inputStyle} value={note} maxLength={200} onChange={e => { setNote(e.target.value); setErr(''); }} placeholder={mode === 'move' ? 'e.g. Moved site on 1 Nov' : 'e.g. Balance carried over from the old system'} />
-              <div style={{ fontSize: 11, color: 'var(--t4)', marginTop: 5, lineHeight: 1.45 }}>
+              <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 5, lineHeight: 1.45 }}>
                 {mode === 'move' ? 'Hours come off the old site and go onto this one. Both sites keep a line saying where they went.' : 'Saved as its own line with your name and the date. Nothing already on the record is changed.'}
               </div>
             </div>
           )}
-          {err && <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--red)', marginBottom: 12 }}>{err}</div>}
+          {err && <div style={{ fontSize:17, fontWeight: 600, color: 'var(--red)', marginBottom: 12 }}>{err}</div>}
 
           {(info.ledger || []).length > 0 && (
             <div style={{ marginBottom: 14 }}>
               <div style={{ ...labelStyle, marginBottom: 6 }}>Latest lines on the record</div>
               <div style={{ border: '1px solid var(--inset-border)', borderRadius: 12, overflow: 'hidden' }}>
                 {info.ledger.slice(0, 8).map(l => (
-                  <div key={l.id} style={{ display: 'flex', gap: 10, alignItems: 'baseline', padding: '7px 11px', borderBottom: '1px solid var(--bdr)', fontSize: 12 }}>
+                  <div key={l.id} style={{ display: 'flex', gap: 10, alignItems: 'baseline', padding: '7px 11px', borderBottom: '1px solid var(--bdr)', fontSize:15 }}>
                     <span className="mono" style={{ color: 'var(--t4)', width: 62, flexShrink: 0 }}>{fmtDate(String(l.at || '').slice(0, 10))}</span>
                     <span style={{ width: 62, flexShrink: 0, color: 'var(--t3)' }}>{KIND_WORDS[l.kind] || l.kind}</span>
                     <span style={{ flex: 1, minWidth: 0, color: 'var(--t3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={l.note || ''}>{l.note || ''}</span>
@@ -700,7 +700,7 @@ function AvailSection({ staff, roles, avail, leave = [], startDow = 1, todayIso,
                       <Avatar name={s.name} role={s.role} roles={roles} />
                       <div>
                         <span style={{ fontWeight: 600 }}>{s.name}</span>
-                        {(pendingBy[s.id] || []).map(row => <div key={row.id || row.weekStart} style={{ fontSize: 11, color: 'var(--amber, #b7791f)', marginTop: 2 }}>{pendingWords(row)}</div>)}
+                        {(pendingBy[s.id] || []).map(row => <div key={row.id || row.weekStart} style={{ fontSize:15, color: 'var(--amber, #b7791f)', marginTop: 2 }}>{pendingWords(row)}</div>)}
                       </div>
                     </div>
                   </td>
@@ -715,7 +715,7 @@ function AvailSection({ staff, roles, avail, leave = [], startDow = 1, todayIso,
                         </button>
                         {st.key === 'partial' && (
                           <select value={p?.note || ''} onChange={e => setNote(s.id, i, e.target.value)} aria-label={`${s.name}, ${d}: which part of the day`}
-                            style={{ display: 'block', margin: '4px auto 0', maxWidth: 104, fontSize: 10.5, padding: '2px 4px', borderRadius: 6, border: '1px solid var(--bdr2)', background: 'var(--bg3)', color: 'var(--t2)', fontFamily: 'inherit' }}>
+                            style={{ display: 'block', margin: '4px auto 0', maxWidth: 104, fontSize:15, padding: '2px 4px', borderRadius: 6, border: '1px solid var(--bdr2)', background: 'var(--bg3)', color: 'var(--t2)', fontFamily: 'inherit' }}>
                             {(options.includes(p?.note) || !p?.note ? options : [p.note, ...options]).map(o => <option key={o} value={o}>{o}</option>)}
                           </select>
                         )}
@@ -798,7 +798,7 @@ function AvailPeriod({ mode, anchor, setAnchor, startDow, todayIso, staff, roles
                   return (
                     <td key={ymd} title={`${s.name}, ${dayText(ymd, { weekday: true })}: ${c.lbl}${c.asked ? ', asked off' : ''}`} style={{ ...td, textAlign: 'center', ...cellPad, background: ymd === todayIso ? 'var(--inset)' : undefined }}>
                       <Badge tone={c.tone}>{month ? c.short : c.lbl}</Badge>
-                      {c.asked && <div style={{ fontSize: 10, color: 'var(--amber)', marginTop: 2 }}>{month ? 'Asked' : 'Asked off'}</div>}
+                      {c.asked && <div style={{ fontSize:15, color: 'var(--amber)', marginTop: 2 }}>{month ? 'Asked' : 'Asked off'}</div>}
                     </td>
                   );
                 })}
@@ -806,12 +806,12 @@ function AvailPeriod({ mode, anchor, setAnchor, startDow, todayIso, staff, roles
             ))}
           </tbody>
           <tfoot><tr>
-            <td style={{ ...td, position: 'sticky', left: 0, background: 'var(--bg2)', zIndex: 1, fontSize: 12, color: 'var(--t3)' }}>Can work</td>
-            {days.map(ymd => <td key={ymd} style={{ ...td, textAlign: 'center', ...cellPad, fontSize: 12, fontWeight: 700 }}>{availableCount({ avail, leave, staff, ymd })}</td>)}
+            <td style={{ ...td, position: 'sticky', left: 0, background: 'var(--bg2)', zIndex: 1, fontSize:15, color: 'var(--t3)' }}>Can work</td>
+            {days.map(ymd => <td key={ymd} style={{ ...td, textAlign: 'center', ...cellPad, fontSize:15, fontWeight: 700 }}>{availableCount({ avail, leave, staff, ymd })}</td>)}
           </tr></tfoot>
         </table>
       </div>
-      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 12, fontSize: 11.5, color: 'var(--t3)' }}>
+      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 12, fontSize:15, color: 'var(--t3)' }}>
         {[...Object.values(PERIOD_STATES), { tone: 'grey', lbl: 'On leave', short: 'Leave' }].map(x => (
           <span key={x.lbl} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Badge tone={x.tone}>{month ? x.short : x.lbl}</Badge>{month ? x.lbl : null}</span>
         ))}
@@ -845,7 +845,7 @@ function BlockedPeriods({ word, blocks, todayIso, onSave }) {
       {blocks.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 12 }}>
           {blocks.map((b, i) => (
-            <div key={`${b.from}-${b.to}-${i}`} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0', borderBottom: '1px solid var(--bdr)', fontSize: 13, opacity: past(b) ? 0.55 : 1 }}>
+            <div key={`${b.from}-${b.to}-${i}`} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0', borderBottom: '1px solid var(--bdr)', fontSize:16, opacity: past(b) ? 0.55 : 1 }}>
               <span style={{ flex: 1 }}>
                 <b>{b.from === b.to ? dayText(b.from) : `${dayText(b.from)} to ${dayText(b.to)}`}</b>
                 {b.note ? <span style={{ color: 'var(--t3)' }}> · {b.note}</span> : null}
@@ -923,8 +923,8 @@ function RequestModal({ pack, staff, roles, settings, word = 'holiday', onClose,
             <label style={labelStyle}>Note (optional)</label>
             <input style={inputStyle} value={note} placeholder="Reason or cover notes" onChange={e => setNote(e.target.value)} />
           </div>
-          {days > 0 && <div style={{ fontSize: 12, color: 'var(--t3)' }}>{days} day{days === 1 ? '' : 's'} requested.</div>}
-          {block && <div style={{ fontSize: 12.5, color: 'var(--red, #c0392b)', fontWeight: 700 }}>{blockWords(block, word).replace(' Talk to your manager.', '')} The staff app refuses this. You can still file it.</div>}
+          {days > 0 && <div style={{ fontSize:15, color: 'var(--t3)' }}>{days} day{days === 1 ? '' : 's'} requested.</div>}
+          {block && <div style={{ fontSize:17, color: 'var(--red, #c0392b)', fontWeight: 700 }}>{blockWords(block, word).replace(' Talk to your manager.', '')} The staff app refuses this. You can still file it.</div>}
         </div>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 20 }}>
           <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
@@ -943,7 +943,7 @@ function Toolbar({ title, sub, action }) {
     <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
       <div>
         <div style={{ fontSize: 15, fontWeight: 700 }}>{title}</div>
-        {sub && <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 2 }}>{sub}</div>}
+        {sub && <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>{sub}</div>}
       </div>
       {action}
     </div>
@@ -954,7 +954,7 @@ function Avatar({ name, role, roles }) {
   const r = role && roles?.map?.[role];
   const col = r ? groupColor(r.grp) : 'var(--t3)';
   return (
-    <span style={{ width: 30, height: 30, borderRadius: '50%', flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, color: col, background: cellTint(col, 14), border: `1px solid ${cellTint(col, 30)}` }}>
+    <span style={{ minWidth:38, minHeight:38, borderRadius: '50%', flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize:15, fontWeight: 700, color: col, background: cellTint(col, 14), border: `1px solid ${cellTint(col, 30)}` }}>
       {initials(name)}
     </span>
   );
