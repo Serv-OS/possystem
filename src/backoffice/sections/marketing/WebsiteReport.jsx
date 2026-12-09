@@ -18,20 +18,20 @@ import { dateNumeric } from '../../../lib/venueDates';
 
 const S = {
   h1: { fontSize: 22, fontWeight: 800, color: 'var(--t1)', margin: 0, letterSpacing: '-.01em' },
-  sub: { fontSize: 13, color: 'var(--t3)', marginTop: 4, marginBottom: 18 },
-  card: { border: '1px solid var(--bdr)', borderRadius: 14, background: 'var(--bg1)', padding: 18, marginBottom: 16, maxWidth: 920 },
+  sub: { fontSize:16, color: 'var(--t3)', marginTop: 4, marginBottom: 18 },
+  card: { border: '1px solid var(--bdr)', borderRadius: 14, background: 'var(--bg1)', padding: 18, marginBottom: 16 },
   h2: { fontSize: 15.5, fontWeight: 800, color: 'var(--t1)', margin: '0 0 12px' },
-  empty: { textAlign: 'center', padding: '60px 20px', color: 'var(--t3)', fontSize: 14 },
-  kpis: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(150px,1fr))', gap: 10, marginBottom: 16, maxWidth: 920 },
+  empty: { textAlign: 'center', padding: '60px 20px', color: 'var(--t3)', fontSize:17 },
+  kpis: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(150px,1fr))', gap: 10, marginBottom: 16 },
   kpi: { border: '1px solid var(--bdr)', borderRadius: 12, background: 'var(--bg1)', padding: 14 },
   kpiV: { fontSize: 22, fontWeight: 800, color: 'var(--t1)', letterSpacing: '-.01em' },
-  kpiL: { fontSize: 11.5, color: 'var(--t3)', marginTop: 2, fontWeight: 600 },
-  th: { textAlign: 'left', fontSize: 11, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.04em', padding: '6px 8px', borderBottom: '1px solid var(--bdr)' },
-  td: { fontSize: 13, color: 'var(--t1)', padding: '8px', borderBottom: '1px solid var(--bdr2)' },
-  tdr: { fontSize: 13, color: 'var(--t2)', padding: '8px', borderBottom: '1px solid var(--bdr2)', textAlign: 'right', fontFamily: 'var(--font-mono,monospace)' },
+  kpiL: { fontSize:15, color: 'var(--t3)', marginTop: 2, fontWeight: 600 },
+  th: { textAlign: 'left', fontSize:15, fontWeight: 700, color: 'var(--t3)', padding: '6px 8px', borderBottom: '1px solid var(--bdr)' },
+  td: { fontSize:16, color: 'var(--t1)', padding: '8px', borderBottom: '1px solid var(--bdr2)' },
+  tdr: { fontSize:16, color: 'var(--t2)', padding: '8px', borderBottom: '1px solid var(--bdr2)', textAlign: 'right', fontFamily: 'var(--font-mono,monospace)' },
   seg: { display: 'inline-flex', border: '1px solid var(--bdr2)', borderRadius: 8, overflow: 'hidden' },
-  segBtn: (on) => ({ padding: '6px 12px', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', border: 'none', background: on ? 'var(--acc)' : 'transparent', color: on ? '#0b0c10' : 'var(--t2)' }),
-  two: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(300px,1fr))', gap: 16, maxWidth: 920 },
+  segBtn: (on) => ({ padding: '6px 12px', fontSize:17, fontWeight: 700, cursor: 'pointer', border: 'none', background: on ? 'var(--acc)' : 'transparent', color: on ? '#0b0c10' : 'var(--t2)' }),
+  two: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(300px,1fr))', gap: 16 },
 };
 
 function Bars({ days }) {
@@ -53,7 +53,7 @@ function Bars({ days }) {
 }
 
 function Table({ rows, first, keyOf, cols }) {
-  if (!rows.length) return <div style={{ fontSize: 13, color: 'var(--t4)' }}>Nothing in this window.</div>;
+  if (!rows.length) return <div style={{ fontSize:16, color: 'var(--t4)' }}>Nothing in this window.</div>;
   return (
     <table style={{ width: '100%', borderCollapse: 'collapse' }}>
       <thead><tr><th style={S.th}>{first}</th>{cols.map((c) => <th key={c[0]} style={{ ...S.th, textAlign: 'right' }}>{c[0]}</th>)}</tr></thead>
@@ -118,12 +118,12 @@ export default function WebsiteReport() {
   const daysRows = Array.isArray(r.days) ? r.days : [];
 
   return (
-    <div>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', maxWidth: 920 }}>
-        <h1 style={S.h1}>Website report</h1>
+    <div className="sv-form sv-report" style={{ padding: '24px 32px 40px', overflowY: 'auto', height: '100%', boxSizing: 'border-box' }}>
+      <div className="sv-hello">
+        <div><div className="sv-where">Customers</div><h1 className="sv-h1">Website report</h1></div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           {sites.length > 1 && (
-            <select style={{ fontSize: 12.5, padding: '6px 8px', borderRadius: 8, border: '1px solid var(--bdr2)', background: 'var(--bg1)', color: 'var(--t1)', fontFamily: 'inherit' }} value={host} onChange={(e) => pickSite(e.target.value)} aria-label="Which site">
+            <select style={{ fontSize:16, padding: '6px 8px', borderRadius: 8, border: '1px solid var(--bdr2)', background: 'var(--bg1)', color: 'var(--t1)', fontFamily: 'inherit' }} value={host} onChange={(e) => pickSite(e.target.value)} aria-label="Which site">
               <option value="">All sites</option>
               {sites.map((s) => <option key={`${s.host}|${s.location_id || ''}`} value={s.host}>{siteLabel(s)}</option>)}
             </select>
@@ -133,8 +133,8 @@ export default function WebsiteReport() {
       </div>
       <div style={S.sub}>Visits to {host ? `${host}` : (sites.length > 1 ? 'all your websites' : 'your website')} over the last {days} days: which pages, where people came from, and the visits that followed a link in a campaign email.{busy ? ' · refreshing…' : ''}</div>
       <MarketingSitesBar scope={scope} what="visits" note={false} onSite="Shows the website tied to {site}, or every site when none is." />
-      {scope.siteId && !tied && <div style={{ fontSize: 12.5, color: 'var(--t3)', margin: '-8px 0 14px' }}>No website is tied to {scope.siteName}, so every site is shown. Pages belong to a venue in Website builder.</div>}
-      {err && <div style={{ ...S.card, color: 'var(--red)', fontSize: 13 }}>{err}</div>}
+      {scope.siteId && !tied && <div style={{ fontSize:16, color: 'var(--t3)', margin: '-8px 0 14px' }}>No website is tied to {scope.siteName}, so every site is shown. Pages belong to a venue in Website builder.</div>}
+      {err && <div style={{ ...S.card, color: 'var(--red)', fontSize:16 }}>{err}</div>}
 
       <div style={S.kpis}>
         <div style={S.kpi}><div style={S.kpiV}>{r.visits || 0}</div><div style={S.kpiL}>Visits</div></div>
@@ -145,10 +145,10 @@ export default function WebsiteReport() {
 
       <div style={S.card}>
         <h2 style={S.h2}>Visits per day</h2>
-        {daysRows.length === 0 ? <div style={{ fontSize: 13, color: 'var(--t4)' }}>No visits recorded yet. Turn on "Count visits" in Website builder, Overview, and publish the site.</div> : (
+        {daysRows.length === 0 ? <div style={{ fontSize:16, color: 'var(--t4)' }}>No visits recorded yet. Turn on "Count visits" in Website builder, Overview, and publish the site.</div> : (
           <>
             <Bars days={daysRows} />
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--t4)' }}><span>{dateNumeric(daysRows[0].day)}</span><span><span style={{ display: 'inline-block', width: 10, height: 10, background: 'var(--acc)', borderRadius: 2, verticalAlign: 'middle', marginRight: 4 }} />from campaigns</span><span>{dateNumeric(daysRows[daysRows.length - 1].day)}</span></div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize:15, color: 'var(--t4)' }}><span>{dateNumeric(daysRows[0].day)}</span><span><span style={{ display: 'inline-block', width: 10, height: 10, background: 'var(--acc)', borderRadius: 2, verticalAlign: 'middle', marginRight: 4 }} />from campaigns</span><span>{dateNumeric(daysRows[daysRows.length - 1].day)}</span></div>
           </>
         )}
       </div>
@@ -157,16 +157,16 @@ export default function WebsiteReport() {
         {sites.length > 1 && (
           <div style={S.card}><h2 style={S.h2}>By site</h2>
             <Table rows={sites.map((s) => ({ ...s, label: `${siteLabel(s)}${s.location_id ? '' : ' (no venue)'}` }))} first="Site" keyOf={(x) => x.label} cols={[['Visits', 'visits'], ['Visitors', 'visitors'], ['From campaigns', 'from_campaigns']]} />
-            <div style={{ fontSize: 11.5, color: 'var(--t4)', marginTop: 8 }}>Every site of the company over the window, whichever site is picked above.</div>
+            <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 8 }}>Every site of the company over the window, whichever site is picked above.</div>
           </div>
         )}
         <div style={S.card}><h2 style={S.h2}>Top pages</h2><Table rows={r.pages || []} first="Page" keyOf={(x) => x.path} cols={[['Visits', 'visits'], ['Visitors', 'visitors']]} /></div>
         <div style={S.card}><h2 style={S.h2}>Where they came from</h2><Table rows={r.referrers || []} first="Site" keyOf={(x) => x.referrer} cols={[['Visits', 'visits'], ['Visitors', 'visitors']]} /></div>
         <div style={S.card}><h2 style={S.h2}>Campaign links</h2><Table rows={r.campaigns || []} first="Campaign" keyOf={(x) => x.name} cols={[['Visits', 'visits'], ['Visitors', 'visitors']]} />
-          <div style={{ fontSize: 11.5, color: 'var(--t4)', marginTop: 8 }}>A visit counts for a campaign when it followed a tracked link from that campaign's email (or a utm_campaign naming it).</div></div>
+          <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 8 }}>A visit counts for a campaign when it followed a tracked link from that campaign's email (or a utm_campaign naming it).</div></div>
         <div style={S.card}><h2 style={S.h2}>Sources (utm)</h2><Table rows={(r.sources || []).map((x) => ({ ...x, label: x.medium ? `${x.source} / ${x.medium}` : x.source }))} first="Source" keyOf={(x) => x.label} cols={[['Visits', 'visits'], ['Visitors', 'visitors']]} /></div>
       </div>
-      <div style={{ fontSize: 11.5, color: 'var(--t4)', maxWidth: 920 }}>Days are your venue's own days. A visitor is one person for one day (a daily hash; nothing is stored on their device, so no cookie banner). Drafts and the editor are never counted.</div>
+      <div style={{ fontSize:15, color: 'var(--t4)' }}>Days are your venue's own days. A visitor is one person for one day (a daily hash; nothing is stored on their device, so no cookie banner). Drafts and the editor are never counted.</div>
     </div>
   );
 }

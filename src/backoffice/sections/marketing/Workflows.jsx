@@ -23,21 +23,21 @@ import { defaultScope, rowSiteIds } from '../../../lib/marketingSites';
 
 const S = {
   h1: { fontSize: 22, fontWeight: 800, color: 'var(--t1)', margin: 0, letterSpacing: '-.01em' },
-  sub: { fontSize: 13, color: 'var(--t3)', marginTop: 4, marginBottom: 18 },
-  card: { border: '1px solid var(--bdr)', borderRadius: 14, background: 'var(--bg1)', padding: 18, marginBottom: 16, maxWidth: 880 },
+  sub: { fontSize:16, color: 'var(--t3)', marginTop: 4, marginBottom: 18 },
+  card: { border: '1px solid var(--bdr)', borderRadius: 14, background: 'var(--bg1)', padding: 18, marginBottom: 16 },
   h2: { fontSize: 15.5, fontWeight: 800, color: 'var(--t1)', margin: '0 0 12px' },
-  label: { display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--t2)', marginBottom: 6 },
-  input: { width: '100%', boxSizing: 'border-box', border: '1px solid var(--bdr2)', borderRadius: 10, padding: '9px 12px', fontSize: 13.5, fontFamily: 'inherit', color: 'var(--t1)', background: 'var(--bg2)', outline: 'none' },
-  ta: { width: '100%', boxSizing: 'border-box', border: '1px solid var(--bdr2)', borderRadius: 10, padding: '9px 12px', fontSize: 13, fontFamily: 'inherit', color: 'var(--t1)', background: 'var(--bg2)', outline: 'none', minHeight: 56, resize: 'vertical' },
+  label: { display: 'block', fontSize:15, fontWeight: 700, color: 'var(--t2)', marginBottom: 6 },
+  input: { width: '100%', boxSizing: 'border-box', border: '1px solid var(--bdr2)', borderRadius: 10, padding: '9px 12px', fontSize:16, fontFamily: 'inherit', color: 'var(--t1)', background: 'var(--bg2)', outline: 'none' },
+  ta: { width: '100%', boxSizing: 'border-box', border: '1px solid var(--bdr2)', borderRadius: 10, padding: '9px 12px', fontSize:16, fontFamily: 'inherit', color: 'var(--t1)', background: 'var(--bg2)', outline: 'none', minHeight: 56, resize: 'vertical' },
   field: { marginBottom: 12 },
   row3: { display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 },
-  hint: { fontSize: 11.5, color: 'var(--t4)', marginTop: 5, lineHeight: 1.45 },
-  btn: { padding: '8px 16px', borderRadius: 8, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 700, fontFamily: 'inherit', background: 'var(--acc)', color: '#0b0c10' },
-  ghost: { padding: '7px 12px', borderRadius: 8, cursor: 'pointer', fontSize: 12.5, fontWeight: 700, fontFamily: 'inherit', background: 'transparent', color: 'var(--t2)', border: '1px solid var(--bdr2)' },
-  ok: { fontSize: 12.5, color: 'var(--grn)', fontWeight: 700 },
-  err: { fontSize: 12, color: 'var(--red)' },
-  empty: { textAlign: 'center', padding: '60px 20px', color: 'var(--t3)', fontSize: 14 },
-  pill: { display: 'inline-block', padding: '2px 9px', borderRadius: 99, fontSize: 11, fontWeight: 700, background: 'var(--bg2)', border: '1px solid var(--bdr2)', color: 'var(--t2)' },
+  hint: { fontSize:15, color: 'var(--t4)', marginTop: 5, lineHeight: 1.45 },
+  btn: { padding: '8px 16px', borderRadius: 8, border: 'none', cursor: 'pointer', fontSize:17, fontWeight: 700, fontFamily: 'inherit', background: 'var(--acc)', color: '#0b0c10' },
+  ghost: { padding: '7px 12px', borderRadius: 8, cursor: 'pointer', fontSize:17, fontWeight: 700, fontFamily: 'inherit', background: 'transparent', color: 'var(--t2)', border: '1px solid var(--bdr2)' },
+  ok: { fontSize:17, color: 'var(--grn)', fontWeight: 700 },
+  err: { fontSize:15, color: 'var(--red)' },
+  empty: { textAlign: 'center', padding: '60px 20px', color: 'var(--t3)', fontSize:17 },
+  pill: { display: 'inline-block', padding: '2px 9px', borderRadius: 99, fontSize:15, fontWeight: 700, background: 'var(--bg2)', border: '1px solid var(--bdr2)', color: 'var(--t2)' },
   row: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '12px 0', borderTop: '1px solid var(--bdr2)' },
   step: { border: '1px solid var(--bdr2)', borderRadius: 12, background: 'var(--bg2)', padding: 12, marginBottom: 10 },
   stephead: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' },
@@ -134,9 +134,12 @@ export default function Workflows() {
   if (!supabase || !locId) return <div style={S.empty}>Pick a location to manage automations.</div>;
 
   return (
-    <div>
-      <h1 style={S.h1}>Automations</h1>
-      <div style={S.sub}>A sequence of messages sent over time, such as a welcome series or a post-visit follow-up. Customers join on a trigger and move through the steps automatically. Consent &amp; suppression are checked at every send.</div>
+    <div className="sv-form sv-report" style={{ padding: '24px 32px 40px', overflowY: 'auto', height: '100%', boxSizing: 'border-box' }}>
+      <div className="sv-hello" style={{ display: 'block' }}>
+        <div className="sv-where">Customers</div>
+        <h1 className="sv-h1">Automations</h1>
+        <p className="sv-sub">A sequence of messages sent over time, such as a welcome series or a post-visit follow-up. Customers join on a trigger and move through the steps automatically. Consent &amp; suppression are checked at every send.</p>
+      </div>
       <MarketingSitesBar scope={scope} what="automations" />
 
       {/* List */}
@@ -153,8 +156,8 @@ export default function Workflows() {
             return (
               <div key={w.id} style={S.row}>
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--t1)' }}>{w.name} <span style={{ ...S.pill, marginLeft: 6, color: STATUS_COLOR[w.status] || 'var(--t2)' }}>{w.status}</span><SiteBadge scope={scope} ids={rowSiteIds('automation', w)} /></div>
-                  <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 2 }}>On {TRIGGER_WORDS[w.entry_trigger?.type || 'manual'] || w.entry_trigger?.type}{w.entry_trigger?.type === 'form_submitted' ? `: ${forms.find((f) => f.id === w.entry_trigger.form_id)?.name || 'a form'}` : ''} · {(w.steps || []).length} step{(w.steps || []).length === 1 ? '' : 's'}</div>
+                  <div style={{ fontSize:17, fontWeight: 700, color: 'var(--t1)' }}>{w.name} <span style={{ ...S.pill, marginLeft: 6, color: STATUS_COLOR[w.status] || 'var(--t2)' }}>{w.status}</span><SiteBadge scope={scope} ids={rowSiteIds('automation', w)} /></div>
+                  <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>On {TRIGGER_WORDS[w.entry_trigger?.type || 'manual'] || w.entry_trigger?.type}{w.entry_trigger?.type === 'form_submitted' ? `: ${forms.find((f) => f.id === w.entry_trigger.form_id)?.name || 'a form'}` : ''} · {(w.steps || []).length} step{(w.steps || []).length === 1 ? '' : 's'}</div>
                   {rm.summary && <div style={{ ...S.ok, marginTop: 6 }}>Ran: {rm.summary.enrolled} enrolled · {rm.summary.advanced} advanced · {rm.summary.completed} completed{rm.summary.failed ? ` · ${rm.summary.failed} failed` : ''}</div>}
                   {rm.err && <div style={S.err}>{rm.err}</div>}
                 </div>
@@ -201,11 +204,11 @@ export default function Workflows() {
           {tr.type === 'form_submitted' && <div style={{ ...S.hint, marginTop: -4, marginBottom: 8 }}>The person joins the moment they send the form, only when they ticked the marketing box, and only once per form (unless the offer allows more than one code each). A first step with 0 days sends straight away. Add a <b>Send a promo code</b> step below.</div>}
           {(tr.type === 'wifi_connect' || tr.type === 'wifi_not_loyal') && <div style={{ ...S.hint, marginTop: -4, marginBottom: 8 }}>Tip: a “review request” automation = trigger “Connected to WiFi”, step 1 delay ≈ 0.17 days (4h), message asking for a review. Enrols once per guest.</div>}
 
-          <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--t1)', margin: '8px 0' }}>Steps</div>
+          <div style={{ fontSize:17, fontWeight: 800, color: 'var(--t1)', margin: '8px 0' }}>Steps</div>
           {editing.steps.map((st, i) => (
             <div key={st.key} style={S.step}>
               <div style={S.stephead} onClick={() => setExpanded(expanded === i ? -1 : i)}>
-                <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--t1)' }}>
+                <div style={{ fontSize:17, fontWeight: 700, color: 'var(--t1)' }}>
                   {expanded === i ? '▾' : '▸'} Step {i + 1} · {i === 0 ? (Number(st.after_days) ? `${st.after_days}d after joining` : 'immediately') : `+${st.after_days}d`} · {st.channel}{st.offer_id ? ' · offer' : ''}
                 </div>
                 <div style={{ display: 'flex', gap: 4 }} onClick={(e) => e.stopPropagation()}>
@@ -229,7 +232,7 @@ export default function Workflows() {
                   )}
                   {(st.channel === 'sms' || st.channel === 'both') && (
                     <div style={S.field}><label style={S.label}>SMS message</label>
-                      <div style={{ marginBottom: 6 }}>{MERGE_TAGS.map(([t]) => <button key={t} type="button" onClick={() => setStep(i, { sms_body: (st.sms_body || '') + t })} style={{ ...S.ghost, padding: '3px 8px', marginRight: 5, fontFamily: 'var(--font-mono,monospace)', fontSize: 11 }}>{t}</button>)}</div>
+                      <div style={{ marginBottom: 6 }}>{MERGE_TAGS.map(([t]) => <button key={t} type="button" onClick={() => setStep(i, { sms_body: (st.sms_body || '') + t })} style={{ ...S.ghost, padding: '3px 8px', marginRight: 5, fontFamily: 'var(--font-mono,monospace)', fontSize:15 }}>{t}</button>)}</div>
                       <textarea style={S.ta} value={st.sms_body || ''} onChange={(e) => setStep(i, { sms_body: e.target.value })} placeholder="Hi {{first_name}}…" />
                     </div>
                   )}
@@ -258,11 +261,11 @@ export default function Workflows() {
             <h2 style={{ ...S.h2, margin: 0 }}>Enrollments: {enrollView.workflow.name}</h2>
             <button style={S.ghost} onClick={() => setEnrollView(null)}>← Back</button>
           </div>
-          <div style={{ fontSize: 13, color: 'var(--t2)' }}><b>{enrollView.active}</b> active · <b>{enrollView.completed}</b> completed</div>
+          <div style={{ fontSize:16, color: 'var(--t2)' }}><b>{enrollView.active}</b> active · <b>{enrollView.completed}</b> completed</div>
           {(enrollView.sends || []).length > 0 && (
             <div style={{ marginTop: 12 }}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--t2)', marginBottom: 4 }}>Recent step sends</div>
-              {enrollView.sends.slice(0, 25).map((s, i) => <div key={i} style={{ fontSize: 12, color: 'var(--t3)' }}>· {dateNumeric(s.created_at)} — {s.step_key} — {s.channel} — {s.status}{s.promo_code ? ` — ${s.promo_code}` : ''}</div>)}
+              <div style={{ fontSize:15, fontWeight: 700, color: 'var(--t2)', marginBottom: 4 }}>Recent step sends</div>
+              {enrollView.sends.slice(0, 25).map((s, i) => <div key={i} style={{ fontSize:15, color: 'var(--t3)' }}>· {dateNumeric(s.created_at)} — {s.step_key} — {s.channel} — {s.status}{s.promo_code ? ` — ${s.promo_code}` : ''}</div>)}
             </div>
           )}
         </div>
