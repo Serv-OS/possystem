@@ -96,10 +96,12 @@ export function RecipeDetailsFields({ draft, onChange, locked = false, orgId = n
         )}
         {made && (
           <Field label="Made item" hint="The stock item this batch produces. Its cost rolls up from this recipe.">
-            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-              <ItemSearch orgId={orgId} label={d.output_item_name || ''} disabled={locked} placeholder="Search the company stock items"
-                onPick={(it) => onChange?.({ ...d, output_item_id: it?.id || null, output_item_name: it?.name || '', yield_unit: it?.base_unit || d.yield_unit })} />
-              {!locked && <Btn small kind="soft" onClick={() => setAddItem(true)}>Make a new item</Btn>}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'stretch' }}>
+              <div style={{ minWidth: 0 }}>
+                <ItemSearch orgId={orgId} label={d.output_item_name || ''} disabled={locked} placeholder="Search the company stock items"
+                  onPick={(it) => onChange?.({ ...d, output_item_id: it?.id || null, output_item_name: it?.name || '', yield_unit: it?.base_unit || d.yield_unit })} />
+              </div>
+              {!locked && <Btn small kind="soft" onClick={() => setAddItem(true)} style={{ alignSelf: 'flex-start' }}>Make a new item</Btn>}
             </div>
           </Field>
         )}
