@@ -6,7 +6,14 @@
 // the service role, and every venue a tool names is checked against the caller's own list first.
 //
 //   POST { messages: [{ role, content }], ops_location_id?, pin? }   token in Authorization.
-//   200  { reply, tools_used: [names], venue_ids_read: [ids] }
+//   200  { reply, tools_used: [names], venue_ids_read: [ids], proposals?: [{ name, input }] }
+//
+// 5.12.256: the Back Office assistant runs here too (Peter, 9 Dec 2026). Every caller gets the venue
+// tools (_shared/aiVenueTools.js: menu and allergens, 86 and stock, order queue, recent orders,
+// activity, waiting list, SOPs). A Back Office login that sends surface 'office' with the venue it
+// has open may also ASK for three changes (add a product, change a price, 86 an item): this
+// function never makes them, it answers `proposals` and the Back Office screen shows Confirm and
+// makes the change through its own menu code, as the person.
 //   429  { error, code: 'ai_limit' }   the AI allowance said no (its words, shown as they are)
 //
 // WHO MAY ASK (no config.toml: functions deploy with --no-verify-jwt, so the check is here):
@@ -32,6 +39,10 @@ import {
   DETAIL_CHECK_COLS, MAX_DETAIL_DAYS, MAX_DETAIL_ROWS, TOO_MANY_WORDS, ASSISTANT_MODEL, ASSISTANT_MAX_TOKENS,
 } from '../_shared/aiAssistantCore.js';
 import { deviceHealth, STUCK_WINDOW_MS } from '../_shared/deviceDoctor.js';
+import {
+  menuView, stockView, orderQueueView, recentOrdersView, activityView, waitlistView, searchSops,
+  venueTools, proposeTools, proposalFor, venueToolPromptLines, ACTIVITY_MAX_HOURS,
+} from '../_shared/aiVenueTools.js';
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
@@ -120,9 +131,35 @@ async function deviceHealthFor(id: string, timeZone: string) {
   });
 }
 
+// 5.12.256: every row of a venue read, 1000 a page (PostgREST answers at most 1000 rows a call).
+async function allRows(build: (from: number, to: number) => any, cap = 10000): Promise<any[]> {
+  const rows: any[] = [];
+  for (let from = 0; from < cap; from += 1000) {
+    const { data, error } = await build(from, from + 999);
+    if (error) throw new Error(error.message);
+    rows.push(...(data ?? []));
+    if ((data ?? []).length < 1000) break;
+  }
+  return rows;
+}
+const softRows = async (q: any): Promise<any[]> => { const { data, error } = await q; if (error) { console.error('[ai-assistant] read', error.message); return []; } return data ?? []; };
+
+// The menu of one venue with its 86 marks and daily counts. `full`: with prices, allergens and groups.
+async function menuFor(id: string, full: boolean) {
+  const cols = full ? 'id, name, menu_name, description, type, cat, cats, parent_id, pricing, allergens, assigned_modifier_groups, archived' : 'id, name, menu_name, type, parent_id, archived';
+  const [items, categories, groups, eightySix, stock] = await Promise.all([
+    allRows((a, b) => ops.from('menu_items').select(cols).eq('location_id', id).order('id').range(a, b)),
+    full ? softRows(ops.from('menu_categories').select('id, label, parent_id, sort_order, is_special').eq('location_id', id).limit(1000)) : Promise.resolve([]),
+    full ? softRows(ops.from('modifier_groups').select('id, name').eq('location_id', id).limit(1000)) : Promise.resolve([]),
+    softRows(ops.from('eighty_six').select('item_id, created_at').eq('location_id', id).limit(1000)),
+    softRows(ops.from('stock_levels').select('item_id, par, remaining').eq('location_id', id).limit(1000)),
+  ]);
+  return { items, categories, groups, eightySix, stock };
+}
+
 // ── the tools ────────────────────────────────────────────────────────────────────────────────
 
-function toolRunner(caller: Caller, venues: Record<string, Venue>, focusId: string | null, read: Set<string>) {
+function toolRunner(caller: Caller, venues: Record<string, Venue>, focusId: string | null, read: Set<string>, proposals: { name: string; input: unknown }[] | null) {
   const names: Record<string, string> = {};
   for (const v of Object.values(venues)) names[v.id] = v.name;
   const gate = limiter(PARALLEL_READS);
@@ -230,6 +267,65 @@ function toolRunner(caller: Caller, venues: Record<string, Venue>, focusId: stri
           }
         }
 
+        // ── 5.12.256: the venue tools (one venue each, checked against the caller's list first) ──
+        case 'get_menu': case 'get_stock_status': case 'get_order_queue': case 'get_recent_orders':
+        case 'search_activity': case 'get_waitlist': case 'search_sops': {
+          const pick = pickVenues(input?.venue, caller.allowed, { allowAll: false, defaultId: focusId, names });
+          if (!pick.ok) return { error: pick.error };
+          const id = pick.ids[0]; const v = venues[id];
+          const ctx = { clock: v.clock, currency: v.currency, nowMs: Date.now() };
+          read.add(id);
+          try {
+            if (name === 'get_menu') return { venue: v.name, ...menuView(String(input?.view || 'overview'), await menuFor(id, true), { query: input?.query || '', currency: v.currency }) };
+            if (name === 'get_stock_status') return { venue: v.name, ...stockView(await menuFor(id, false), { query: input?.item_name || '', ...ctx }) };
+            if (name === 'get_order_queue') {
+              const rows = await softRows(ops.from('order_queue').select('ref, source, type, status, total, customer, created_at').eq('location_id', id)
+                .gte('created_at', new Date(ctx.nowMs - 12 * 3600000).toISOString()).order('created_at', { ascending: false }).limit(200));
+              return { venue: v.name, ...orderQueueView(rows, ctx) };
+            }
+            if (name === 'get_recent_orders') {
+              const n = Math.max(1, Math.min(Number(input?.limit) || 10, 50));
+              const { data, error } = await ops.from('closed_checks').select('id, total, covers, method, server, tip, closed_at, voided').eq('location_id', id).order('closed_at', { ascending: false }).limit(n);
+              if (error) throw new Error(error.message);
+              const rows = (data ?? []).filter((r: any) => v.demo || !(typeof r.id === 'string' && r.id.startsWith('demo-')));
+              return { venue: v.name, ...recentOrdersView(rows, ctx) };
+            }
+            if (name === 'search_activity') {
+              const hours = Math.min(Math.max(Number(input?.hours_back) || 24, 1), ACTIVITY_MAX_HOURS);
+              let q = ops.from('activity_events').select('kind, severity, title, body, actor_name, created_at').eq('location_id', id)
+                .gte('created_at', new Date(ctx.nowMs - hours * 3600000).toISOString()).order('created_at', { ascending: false }).limit(200);
+              if (typeof input?.kind === 'string' && /^[a-z_.-]{1,40}$/i.test(input.kind)) q = q.eq('kind', input.kind);
+              const { data, error } = await q;
+              if (error) throw new Error(error.message);
+              return { venue: v.name, hours_back: hours, ...activityView(data ?? [], { query: input?.query || '', ...ctx }) };
+            }
+            if (name === 'get_waitlist') {
+              const { data, error } = await ops.from('waitlist_entries').select('party_name, customer, party_size, quoted_wait_min, status, added_at, created_at').eq('location_id', id)
+                .gte('created_at', new Date(ctx.nowMs - 24 * 3600000).toISOString()).order('created_at', { ascending: true }).limit(200);
+              if (error) throw new Error(error.message);
+              return { venue: v.name, ...waitlistView(data ?? [], ctx) };
+            }
+            // search_sops
+            const { data, error } = await ops.from('ops_documents').select('id, title, category, sop_text').eq('location_id', id).eq('is_sop', true).is('archived_at', null)
+              .order('created_at', { ascending: false }).limit(200);
+            if (error) throw new Error(error.message);
+            return { venue: v.name, ...searchSops((data ?? []).map((r: any) => ({ id: r.id, title: r.title, category: r.category, text: r.sop_text || '' })), input?.query || '') };
+          } catch (e) {
+            console.error('[ai-assistant]', name, id, (e as Error)?.message);
+            return { error: 'That could not be read just now. Try again in a moment.' };
+          }
+        }
+
+        // ── 5.12.256: changes are only ever PROPOSED: the Back Office screen asks and makes them ──
+        case 'add_menu_item': case 'update_item_price': case 'eighty_six_item': {
+          if (!proposals || !focusId) return { error: 'Changes can only be made from Back Office. Say they can do this in Back Office.' };
+          if (proposals.length >= 3) return { error: 'Three changes are waiting for a Confirm already. Ask the person to confirm those first.' };
+          const p = proposalFor(name, input || {});
+          if (!p.ok) return { error: p.error };
+          proposals.push(p.proposal);
+          return { venue: venues[focusId].name, ...p.said };
+        }
+
         default:
           return { error: `There is no tool called ${name}.` };
       }
@@ -263,11 +359,17 @@ Deno.serve(async (req) => {
     const venues = await readVenues(caller.allowed);
     const focusId = loc && caller.allowed.includes(loc) ? loc : (caller.allowed.length === 1 ? caller.allowed[0] : null);
     const nowMs = Date.now();
+    // 5.12.256: Back Office says so (surface 'office'); only a Back Office LOGIN with a venue open may propose changes.
+    const office = body?.surface === 'office' && caller.kind === 'office';
+    const mayPropose = office && !!focusId && focusId === loc;
     const system = buildSystemPrompt({
       venues: caller.allowed.map((id) => ({ id, name: venues[id].name, currency: venues[id].currency, today: venueToday(venues[id].clock, nowMs) })),
-      level: caller.level, who: caller.who, focusId,
+      level: caller.level, who: caller.who, focusId, office, mayPropose,
+      extraLines: venueToolPromptLines({ office, mayPropose }),
     });
-    const tools = toolsFor(caller.level);
+    const base = toolsFor(caller.level);
+    const tools = base.length ? [...base, ...venueTools(), ...(mayPropose ? proposeTools() : [])] : base;
+    const proposals: { name: string; input: unknown }[] | null = mayPropose ? [] : null;
 
     // 5.12.222: every call is booked against the AI allowance of the venue asked about (else the first).
     const metered = aiFetch(ops, { feature: 'assistant', locationId: focusId || caller.allowed[0], userId: caller.userId });
@@ -296,11 +398,11 @@ Deno.serve(async (req) => {
 
     const read = new Set<string>();
     const answer = await runAgent({
-      call, runTool: toolRunner(caller, venues, focusId, read), system, tools, messages: msgs.messages,
+      call, runTool: toolRunner(caller, venues, focusId, read, proposals), system, tools, messages: msgs.messages,
       model: ASSISTANT_MODEL, maxTokens: ASSISTANT_MAX_TOKENS,
     });
     if (!answer.ok) return json({ error: answer.error, ...(answer.code ? { code: answer.code } : {}) }, answer.status);
-    return json({ reply: answer.reply, tools_used: answer.tools_used, venue_ids_read: [...read] });
+    return json({ reply: answer.reply, tools_used: answer.tools_used, venue_ids_read: [...read], ...(proposals?.length ? { proposals } : {}) });
   } catch (e) {
     console.error('[ai-assistant]', (e as Error)?.message);
     return json({ error: 'The assistant could not answer just now. Try again in a moment.' }, 500);
