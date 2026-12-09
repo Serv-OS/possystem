@@ -389,7 +389,7 @@ function OrderPadScreen({ siteId = null } = {}) {
   if (loading) return <div style={{ padding: 26, color: 'var(--t3)' }}>Loading…</div>;
 
   return (
-    <div style={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column', background: 'var(--bg)' }}>
+    <div style={{ height: '100%', minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', background: 'var(--bg)' }}>
       <div style={{ flexShrink: 0, padding: '28px 32px 14px' }}>
         <PageHeader
           title={multi ? `Order pad · ${siteName(locId)}` : 'Order pad'}
@@ -437,11 +437,13 @@ function OrderPadScreen({ siteId = null } = {}) {
         {multi && (ctx?.pending_approvals || []).length > 0 && <div style={{ marginTop: 10, fontSize:16, color: 'var(--t2)' }}><Pill tone="warn">Waiting approval</Pill> {ctx.pending_approvals.map((x) => x.reference || 'Order').join(', ')}</div>}{/* // d3 multi */}
       </div>
 
-      {/* Scroll pane. minHeight:0 keeps this the only scroller so the sticky <thead>
+      {/* 5.12.252: the whole page scrolls (Peter: the list was too small under the header), so the
+          list gets the full height as you scroll; the sticky <thead> sticks to the page scroller.
+          Was: Scroll pane. minHeight:0 keeps this the only scroller so the sticky <thead>
           and the pinned basket footer both survive. The surface card deliberately has
           NO overflow:hidden, that would kill both the sticky header and the per-row
           supplier <select>. */}
-      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 26px 22px' }}>
+      <div style={{ flex: '1 0 auto', padding: '0 32px 22px' }}>
         <div style={{ background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 16 }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize:16 }}>
             <thead><tr>{HEADERS.map((h, i) => (
@@ -527,7 +529,7 @@ function OrderPadScreen({ siteId = null } = {}) {
       </div>
 
       {/* Basket bar — pinned: flexShrink:0 keeps it out of the scroll pane. */}
-      <div style={{ flexShrink: 0, borderTop: '1px solid var(--bdr)', background: 'var(--bg1)', padding: '13px 26px', display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
+      <div style={{ flexShrink: 0, position: 'sticky', bottom: 0, zIndex: 3, borderTop: '1px solid var(--bdr)', background: 'var(--bg1)', padding: '13px 32px', display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
         <div style={{ fontSize:16, color: basketCount === 0 ? 'var(--t3)' : 'var(--t1)' }}>
           {basketCount === 0 ? 'Nothing in the basket yet' : <><b>{basketCount}</b> line{basketCount === 1 ? '' : 's'} · <b>{supplierCount}</b> supplier{supplierCount === 1 ? '' : 's'} · <b style={numCell}>{money(basketTotal)}</b> <span style={{ color: 'var(--t3)' }}>{tw.exTax}{basketVat > 0.005 ? ` · ${tw.Tax} ${money(basketVat)} · pay ${money(basketTotal + basketVat)}` : ''}</span></>}
         </div>

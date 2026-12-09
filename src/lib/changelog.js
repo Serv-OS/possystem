@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.252',
+    date: '9 Dec 2026',
+    items: [
+      'Order pad: the whole page scrolls, so the item list gets the full screen as you scroll down. The column names stay at the top and the order bar stays at the bottom.',
+    ],
+  },
+  {
     v: '5.12.251',
     date: '9 Dec 2026',
     items: [
