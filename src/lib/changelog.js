@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    v: '5.12.264',
+    date: '9 Dec 2026',
+    items: [
+      'Recipes: the list that drops down when you search for a product or stock item is now much bigger. It is at least 520 wide, as tall as the screen allows, and it scrolls. Long names show in full instead of being squashed, and it shows up to 50 matches, not 20.',
+      'This covers adding an ingredient, picking the menu product for a recipe, option items and swapping an ingredient.',
+    ],
+  },
+  {
     v: '5.12.263',
     date: '9 Dec 2026',
     items: [
