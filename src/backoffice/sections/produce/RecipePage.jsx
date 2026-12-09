@@ -200,7 +200,7 @@ function NewRecipe({ orgCtx, focusSiteId, onBack, onOpenRecipe }) {
 
   const itemPicker = useMemo(() => ({
     search: async (text) => {
-      const r = await stockApi.itemsPage({ orgId, sites: null, search: text || null, filters: null, after: null, limit: 20 });
+      const r = await stockApi.itemsPage({ orgId, sites: null, search: text || null, filters: null, after: null, limit: 50 });
       return (r.data?.rows || []).map((row) => ({ id: row.id, name: row.name + (row.name_suffix ? ` ${row.name_suffix}` : ''), hint: row.base_unit || '', ...row }));
     },
     detail: (itemId) => stockApi.itemDetail(itemId),
