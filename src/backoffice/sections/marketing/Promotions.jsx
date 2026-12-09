@@ -18,22 +18,22 @@ const atVenue = (ts) => venueStamp(ts);
 
 const S = {
   h1: { fontSize: 22, fontWeight: 800, color: 'var(--t1)', margin: 0, letterSpacing: '-.01em' },
-  sub: { fontSize: 13, color: 'var(--t3)', marginTop: 4, marginBottom: 18 },
-  card: { border: '1px solid var(--bdr)', borderRadius: 14, background: 'var(--bg1)', padding: 18, marginBottom: 16, maxWidth: 760 },
+  sub: { fontSize:16, color: 'var(--t3)', marginTop: 4, marginBottom: 18 },
+  card: { border: '1px solid var(--bdr)', borderRadius: 14, background: 'var(--bg1)', padding: 18, marginBottom: 16 },
   h2: { fontSize: 15.5, fontWeight: 800, color: 'var(--t1)', margin: '0 0 12px' },
-  label: { display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--t2)', marginBottom: 6 },
-  input: { width: '100%', boxSizing: 'border-box', border: '1px solid var(--bdr2)', borderRadius: 10, padding: '9px 12px', fontSize: 13.5, fontFamily: 'inherit', color: 'var(--t1)', background: 'var(--bg2)', outline: 'none' },
+  label: { display: 'block', fontSize:15, fontWeight: 700, color: 'var(--t2)', marginBottom: 6 },
+  input: { width: '100%', boxSizing: 'border-box', border: '1px solid var(--bdr2)', borderRadius: 10, padding: '9px 12px', fontSize:16, fontFamily: 'inherit', color: 'var(--t1)', background: 'var(--bg2)', outline: 'none' },
   field: { marginBottom: 12 },
   row2: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 },
   row3: { display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 },
-  hint: { fontSize: 11.5, color: 'var(--t4)', marginTop: 5, lineHeight: 1.45 },
-  btn: { padding: '8px 16px', borderRadius: 8, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 700, fontFamily: 'inherit', background: 'var(--acc)', color: '#0b0c10' },
-  ghost: { padding: '7px 12px', borderRadius: 8, cursor: 'pointer', fontSize: 12.5, fontWeight: 700, fontFamily: 'inherit', background: 'transparent', color: 'var(--t2)', border: '1px solid var(--bdr2)' },
-  ok: { fontSize: 12.5, color: 'var(--grn)', fontWeight: 700 },
-  err: { fontSize: 12, color: 'var(--red)' },
-  empty: { textAlign: 'center', padding: '60px 20px', color: 'var(--t3)', fontSize: 14 },
-  pill: { display: 'inline-block', padding: '2px 9px', borderRadius: 99, fontSize: 11, fontWeight: 700, background: 'var(--bg2)', border: '1px solid var(--bdr2)', color: 'var(--t2)' },
-  code: { fontFamily: 'var(--font-mono,monospace)', background: 'var(--bg2)', border: '1px solid var(--bdr2)', borderRadius: 6, padding: '2px 8px', fontSize: 13, fontWeight: 700, color: 'var(--t1)' },
+  hint: { fontSize:15, color: 'var(--t4)', marginTop: 5, lineHeight: 1.45 },
+  btn: { padding: '8px 16px', borderRadius: 8, border: 'none', cursor: 'pointer', fontSize:17, fontWeight: 700, fontFamily: 'inherit', background: 'var(--acc)', color: '#0b0c10' },
+  ghost: { padding: '7px 12px', borderRadius: 8, cursor: 'pointer', fontSize:17, fontWeight: 700, fontFamily: 'inherit', background: 'transparent', color: 'var(--t2)', border: '1px solid var(--bdr2)' },
+  ok: { fontSize:17, color: 'var(--grn)', fontWeight: 700 },
+  err: { fontSize:15, color: 'var(--red)' },
+  empty: { textAlign: 'center', padding: '60px 20px', color: 'var(--t3)', fontSize:17 },
+  pill: { display: 'inline-block', padding: '2px 9px', borderRadius: 99, fontSize:15, fontWeight: 700, background: 'var(--bg2)', border: '1px solid var(--bdr2)', color: 'var(--t2)' },
+  code: { fontFamily: 'var(--font-mono,monospace)', background: 'var(--bg2)', border: '1px solid var(--bdr2)', borderRadius: 6, padding: '2px 8px', fontSize:17, fontWeight: 700, color: 'var(--t1)' },
   offerRow: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '12px 0', borderTop: '1px solid var(--bdr2)' },
 };
 
@@ -135,9 +135,12 @@ export default function Promotions() {
   if (!supabase || !locId) return <div style={S.empty}>Pick a location to manage promotions.</div>;
 
   return (
-    <div>
-      <h1 style={S.h1}>Promotions</h1>
-      <div style={S.sub}>Create offers and issue promo codes. Codes are redeemed at the POS and fully attributed back to the campaign and customer.</div>
+    <div className="sv-form sv-report" style={{ padding: '24px 32px 40px', overflowY: 'auto', height: '100%', boxSizing: 'border-box' }}>
+      <div className="sv-hello" style={{ display: 'block' }}>
+        <div className="sv-where">Customers</div>
+        <h1 className="sv-h1">Promotions</h1>
+        <p className="sv-sub">Create offers and issue promo codes. Codes are redeemed at the POS and fully attributed back to the campaign and customer.</p>
+      </div>
       <MarketingSitesBar scope={scope} what="offers" />
 
       {/* Offers */}
@@ -153,8 +156,8 @@ export default function Promotions() {
           return (
             <div key={o.id} style={S.offerRow}>
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--t1)' }}>{o.name} <span style={{ ...S.pill, marginLeft: 6, color: o.active ? 'var(--grn)' : 'var(--t4)' }}>{o.active ? 'Active' : 'Off'}</span><SiteBadge scope={scope} ids={rowSiteIds('offer', o)} /></div>
-                <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 2 }}>{rewardSummary(o)}{o.min_spend ? ` · min ${money(o.min_spend)}` : ''} · issued {o.issued_count || 0} · redeemed {o.redeemed_count || 0}</div>
+                <div style={{ fontSize:17, fontWeight: 700, color: 'var(--t1)' }}>{o.name} <span style={{ ...S.pill, marginLeft: 6, color: o.active ? 'var(--grn)' : 'var(--t4)' }}>{o.active ? 'Active' : 'Off'}</span><SiteBadge scope={scope} ids={rowSiteIds('offer', o)} /></div>
+                <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>{rewardSummary(o)}{o.min_spend ? ` · min ${money(o.min_spend)}` : ''} · issued {o.issued_count || 0} · redeemed {o.redeemed_count || 0}</div>
                 {iss.code && <div style={{ marginTop: 6 }}><span style={S.code}>{iss.code}</span> <span style={S.ok}>✓ issued</span></div>}
                 {iss.err && <div style={S.err}>{iss.err}</div>}
               </div>
@@ -190,7 +193,7 @@ export default function Promotions() {
               <div style={S.field}><label style={S.label}>Code prefix</label><input style={S.input} value={editing.code_prefix} onChange={(e) => setEditing({ ...editing, code_prefix: e.target.value.toUpperCase() })} placeholder="BDAY" maxLength={12} /></div>
               <div style={S.field}><label style={S.label}>Code length</label><input style={S.input} type="number" min={4} max={12} value={editing.code_length} onChange={(e) => setEditing({ ...editing, code_length: e.target.value })} /></div>
             </div>
-            <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 14, fontSize: 13, color: 'var(--t2)' }}>
+            <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 14, fontSize:16, color: 'var(--t2)' }}>
               <input type="checkbox" checked={editing.active} onChange={(e) => setEditing({ ...editing, active: e.target.checked })} style={{ accentColor: 'var(--acc)' }} /> Active (codes can be redeemed)
             </label>
             <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
@@ -213,13 +216,13 @@ export default function Promotions() {
         {lookup?.err && <div style={{ ...S.err, marginTop: 8 }}>{lookup.err}</div>}
         {lookup && lookup.found === false && <div style={{ ...S.hint, marginTop: 8 }}>No code found.</div>}
         {lookup?.found && (
-          <div style={{ marginTop: 12, fontSize: 12.5, color: 'var(--t2)', lineHeight: 1.8 }}>
+          <div style={{ marginTop: 12, fontSize:16, color: 'var(--t2)', lineHeight: 1.8 }}>
             <div><span style={S.code}>{lookup.code.code}</span> <span style={{ ...S.pill, marginLeft: 6, color: lookup.code.status === 'redeemed' ? 'var(--grn)' : lookup.code.status === 'voided' ? 'var(--red)' : 'var(--t2)' }}>{lookup.code.status}</span></div>
             <div>Offer: <b>{lookup.offer?.name || '—'}</b> ({rewardSummary(lookup.offer || {})})</div>
             <div>Uses: {lookup.code.uses_count}/{lookup.code.uses_allowed}{lookup.code.expires_at ? ` · expires ${dateNumeric(lookup.code.expires_at)}` : ''}</div>
             {(lookup.redemptions || []).length > 0 && (
               <div style={{ marginTop: 6 }}>Redemptions:
-                {lookup.redemptions.map((r, i) => <div key={i} style={{ fontSize: 12, color: 'var(--t3)' }}>· {atVenue(r.redeemed_at)} — {money(r.discount_value || 0)} (order {r.order_id || '—'})</div>)}
+                {lookup.redemptions.map((r, i) => <div key={i} style={{ fontSize:15, color: 'var(--t3)' }}>· {atVenue(r.redeemed_at)} — {money(r.discount_value || 0)} (order {r.order_id || '—'})</div>)}
               </div>
             )}
             {lookup.code.status !== 'voided' && <button style={{ ...S.ghost, color: 'var(--red)', marginTop: 10 }} onClick={() => voidCode(lookup.code.code)}>Void code</button>}

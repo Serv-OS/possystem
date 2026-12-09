@@ -462,28 +462,29 @@ export default function Customers() {
     );
   }
   return (
-    <div style={{ display:'flex', flexDirection:'column', height:'100%', overflow:'hidden' }}>
+    <div className="sv-form sv-report" style={{ display:'flex', flexDirection:'column', height:'100%', overflow:'hidden' }}>
       <ViewTabs view={view} setView={setView} />
       <div style={{ display:'flex', flex:1, overflow:'hidden' }}>
       {/* Left: list + filters */}
       <div style={{ width: selected ? 540 : '100%', borderRight: selected ? '1px solid var(--bdr)' : 'none', display:'flex', flexDirection:'column', flexShrink:0, overflow:'hidden' }}>
         {/* Header */}
-        <div style={{ padding: '20px 24px 12px', borderBottom: '1px solid var(--bdr)' }}>
-          <div style={{ display:'flex', alignItems:'baseline', justifyContent:'space-between' }}>
+        <div style={{ padding: '24px 32px 14px', borderBottom: '1px solid var(--bdr)' }}>
+          <div className="sv-hello" style={{ marginBottom: 0 }}>
             <div>
-              <div style={{ fontSize:22, fontWeight:800, color:'var(--t1)' }}>Customers</div>
-              <div style={{ fontSize:13, color:'var(--t3)', marginTop:4 }}>{(totalCount ?? customers.length).toLocaleString('en-GB')} total · {filtered.length.toLocaleString('en-GB')} matching filter{totalCount != null && totalCount > customers.length ? ` (newest ${customers.length.toLocaleString('en-GB')} listed, search finds everyone)` : ''}</div>
+              <div className="sv-where">Customers</div>
+              <h1 className="sv-h1">Customers</h1>
+              <div className="sv-sub">{(totalCount ?? customers.length).toLocaleString('en-GB')} total · {filtered.length.toLocaleString('en-GB')} matching filter{totalCount != null && totalCount > customers.length ? ` (newest ${customers.length.toLocaleString('en-GB')} listed, search finds everyone)` : ''}</div>
             </div>
             <button onClick={exportCSV} disabled={!filtered.length}
-              style={{ padding:'8px 14px', borderRadius:8, border:'1px solid var(--bdr2)', background: filtered.length ? 'var(--bg3)' : 'var(--bg2)', color: filtered.length ? 'var(--t1)' : 'var(--t4)', fontFamily:'inherit', fontWeight:700, fontSize:12, cursor: filtered.length ? 'pointer' : 'not-allowed' }}>
+              style={{ padding:'8px 14px', borderRadius:8, border:'1px solid var(--bdr2)', background: filtered.length ? 'var(--bg3)' : 'var(--bg2)', color: filtered.length ? 'var(--t1)' : 'var(--t4)', fontFamily:'inherit', fontWeight:700, fontSize:15, cursor: filtered.length ? 'pointer' : 'not-allowed' }}>
               Export CSV
             </button>
           </div>
           {/* Search */}
           <input type="text" placeholder="Search by name, phone, email…" value={search} onChange={e => setSearch(e.target.value)}
-            style={{ width:'100%', marginTop:14, padding:'10px 14px', fontSize:14, borderRadius:8, border:'1.5px solid var(--bdr)', background:'var(--bg2)', color:'var(--t1)', fontFamily:'inherit' }}/>
+            style={{ width:'100%', marginTop:14, padding:'10px 14px', fontSize:17, borderRadius:8, border:'1.5px solid var(--bdr)', background:'var(--bg2)', color:'var(--t1)', fontFamily:'inherit' }}/>
           {customerListCaption(customers.length, searching) && (
-            <div style={{ fontSize:11, color:'var(--t4)', marginTop:6 }}>{customerListCaption(customers.length, searching)}</div>
+            <div style={{ fontSize:15, color:'var(--t4)', marginTop:6 }}>{customerListCaption(customers.length, searching)}</div>
           )}
           {/* Filters */}
           <div style={{ display:'flex', gap:12, flexWrap:'wrap', marginTop:12 }}>
@@ -500,19 +501,19 @@ export default function Customers() {
             <div style={{ padding:'60px 20px', textAlign:'center', color:'var(--t4)' }}>Loading customers…</div>
           ) : loadError && customers.length === 0 ? (
             <div style={{ padding:'60px 20px', textAlign:'center', color:'var(--red)' }}>
-              <div style={{ fontSize:14, fontWeight:700 }}>The customer list could not be read</div>
-              <div style={{ fontSize:12, marginTop:4, color:'var(--t3)' }}>{loadError}. Reload the page; if it keeps happening, tell support.</div>
+              <div style={{ fontSize:17, fontWeight:700 }}>The customer list could not be read</div>
+              <div style={{ fontSize:15, marginTop:4, color:'var(--t3)' }}>{loadError}. Reload the page; if it keeps happening, tell support.</div>
             </div>
           ) : filtered.length === 0 ? (
             <div style={{ padding:'60px 20px', textAlign:'center', color:'var(--t4)' }}>
               <div style={{ marginBottom:8, opacity:.35, display:'flex', justifyContent:'center' }}><Icon name="users" size={36} /></div>
-              <div style={{ fontSize:14, fontWeight:700, color:'var(--t3)' }}>{customers.length === 0 ? 'No customers yet' : searching ? 'Searching…' : 'No matches'}</div>
-              <div style={{ fontSize:12, marginTop:4 }}>{customers.length === 0 ? 'Take a takeaway order with a phone number to start the database.' : searching ? 'Asking the database for every customer.' : 'Try a different search or clear the filters.'}</div>
+              <div style={{ fontSize:17, fontWeight:700, color:'var(--t3)' }}>{customers.length === 0 ? 'No customers yet' : searching ? 'Searching…' : 'No matches'}</div>
+              <div style={{ fontSize:15, marginTop:4 }}>{customers.length === 0 ? 'Take a takeaway order with a phone number to start the database.' : searching ? 'Asking the database for every customer.' : 'Try a different search or clear the filters.'}</div>
             </div>
           ) : (
             <div>
               {/* Header row */}
-              <div style={{ display:'grid', gridTemplateColumns:'2.2fr 1.4fr 0.9fr 0.8fr 1fr 1fr', gap:4, padding:'10px 24px', fontSize:10, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', background:'var(--bg2)', borderBottom:'1px solid var(--bdr)', position:'sticky', top:0, zIndex:1 }}>
+              <div style={{ display:'grid', gridTemplateColumns:'2.2fr 1.4fr 0.9fr 0.8fr 1fr 1fr', gap:4, padding:'10px 24px', fontSize:15, fontWeight:800, color:'var(--t4)', background:'var(--bg2)', borderBottom:'1px solid var(--bdr)', position:'sticky', top:0, zIndex:1 }}>
                 <SortHeader col="name" sortBy={sortBy} sortDir={sortDir} onClick={toggleSort}>Customer</SortHeader>
                 <span>Phone</span>
                 <span style={{ textAlign:'center' }}>Loyalty</span>
@@ -526,26 +527,26 @@ export default function Customers() {
                 const tier = loyalty?.tier_id ? tierMap[loyalty.tier_id] : null;
                 return (
                   <div key={c.id} onClick={() => setSelectedId(isSel ? null : c.id)}
-                    style={{ display:'grid', gridTemplateColumns:'2.2fr 1.4fr 0.9fr 0.8fr 1fr 1fr', gap:4, padding:'10px 24px', fontSize:13, alignItems:'center', borderBottom:'1px solid var(--bdr)', cursor:'pointer', background: isSel ? 'var(--acc-d)' : 'transparent' }}>
+                    style={{ display:'grid', gridTemplateColumns:'2.2fr 1.4fr 0.9fr 0.8fr 1fr 1fr', gap:4, padding:'10px 24px', fontSize:16, alignItems:'center', borderBottom:'1px solid var(--bdr)', cursor:'pointer', background: isSel ? 'var(--acc-d)' : 'transparent' }}>
                     <div style={{ minWidth:0 }}>
                       <div style={{ fontWeight:700, color:'var(--t1)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{c.name}</div>
-                      {c.email && <div style={{ fontSize:11, color:'var(--t4)', marginTop:2, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{c.email}</div>}
+                      {c.email && <div style={{ fontSize:15, color:'var(--t4)', marginTop:2, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{c.email}</div>}
                     </div>
-                    <div style={{ color:'var(--t2)', fontFamily:'var(--font-mono)', fontSize:12 }}>{showPhone(c.phone_raw || c.phone) || '—'}</div>
+                    <div style={{ color:'var(--t2)', fontFamily:'var(--font-mono)', fontSize:15 }}>{showPhone(c.phone_raw || c.phone) || '—'}</div>
                     <div style={{ textAlign:'center' }}>
                       {loyalty ? (
-                        <span style={{ fontSize:10, fontWeight:800, padding:'2px 8px', borderRadius:10, background:'rgba(76,175,80,0.12)', color:'var(--grn,#4caf50)', border:'1px solid rgba(76,175,80,0.25)' }}>
+                        <span style={{ fontSize:15, fontWeight:800, padding:'2px 8px', borderRadius:10, background:'rgba(76,175,80,0.12)', color:'var(--grn,#4caf50)', border:'1px solid rgba(76,175,80,0.25)' }}>
                           {tier ? tier.name : 'Member'}
                         </span>
                       ) : (
-                        <span style={{ fontSize:10, fontWeight:600, color:'var(--t4)' }}>—</span>
+                        <span style={{ fontSize:15, fontWeight:600, color:'var(--t4)' }}>—</span>
                       )}
                     </div>
-                    <div style={{ textAlign:'right', color: loyalty ? 'var(--t1)' : 'var(--t4)', fontWeight:700, fontFamily:'var(--font-mono)', fontSize:12 }}>
+                    <div style={{ textAlign:'right', color: loyalty ? 'var(--t1)' : 'var(--t4)', fontWeight:700, fontFamily:'var(--font-mono)', fontSize:15 }}>
                       {loyalty ? (loyalty.points_balance || 0) : '—'}
                     </div>
                     <div style={{ textAlign:'right', color:'var(--acc)', fontWeight:700, fontFamily:'var(--font-mono)' }}>{fmtMoney(c.totalSpend)}</div>
-                    <div style={{ textAlign:'right', color:'var(--t3)', fontSize:12 }}>{fmtRel(c.lastVisit)}</div>
+                    <div style={{ textAlign:'right', color:'var(--t3)', fontSize:15 }}>{fmtRel(c.lastVisit)}</div>
                   </div>
                 );
               })}
@@ -574,9 +575,9 @@ export default function Customers() {
 function Filter({ label, value, onChange, options }) {
   return (
     <div style={{ display:'flex', alignItems:'center', gap:6 }}>
-      <span style={{ fontSize:10, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.07em' }}>{label}</span>
+      <span style={{ fontSize:15, fontWeight:800, color:'var(--t4)' }}>{label}</span>
       <select value={value} onChange={e => onChange(e.target.value)}
-        style={{ padding:'5px 8px', fontSize:12, borderRadius:6, border:'1px solid var(--bdr)', background:'var(--bg3)', color:'var(--t2)', fontFamily:'inherit', cursor:'pointer' }}>
+        style={{ padding:'5px 8px', fontSize:15, borderRadius:6, border:'1px solid var(--bdr)', background:'var(--bg3)', color:'var(--t2)', fontFamily:'inherit', cursor:'pointer' }}>
         {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select>
     </div>
@@ -785,7 +786,7 @@ function DetailPanel({ customer, loyalty, tier, stampCards = [], stampPrograms =
       <div style={{ padding:'18px 22px 14px', borderBottom:'1px solid var(--bdr)', display:'flex', alignItems:'flex-start', justifyContent:'space-between', gap:12, position:'sticky', top:0, background:'var(--bg1)', zIndex:2 }}>
         <div style={{ minWidth:0, flex:1 }}>
           <div style={{ fontSize:18, fontWeight:800, color:'var(--t1)', overflow:'hidden', textOverflow:'ellipsis' }}>{customer.name}</div>
-          <div style={{ fontSize:12, color:'var(--t3)', marginTop:4 }}>
+          <div style={{ fontSize:15, color:'var(--t3)', marginTop:4 }}>
             <span style={{ fontFamily:'var(--font-mono)' }}>{showPhone(customer.phone_raw || customer.phone || '')}</span>
             {customer.email && <span> · {customer.email}</span>}
           </div>
@@ -803,14 +804,14 @@ function DetailPanel({ customer, loyalty, tier, stampCards = [], stampPrograms =
       {/* v5.5.223: Loyalty & gift card stats */}
       <div style={{ padding:'14px 22px', borderBottom:'1px solid var(--bdr)', display:'grid', gridTemplateColumns:'repeat(3, 1fr)', gap:10 }}>
         <div style={{ background:'var(--bg2)', borderRadius:8, padding:'8px 10px' }}>
-          <div style={{ fontSize:10, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.07em' }}>Loyalty</div>
+          <div style={{ fontSize:15, fontWeight:800, color:'var(--t4)' }}>Loyalty</div>
           <div style={{ marginTop:4 }}>
             {loyalty ? (
-              <span style={{ fontSize:12, fontWeight:800, padding:'3px 10px', borderRadius:10, background:'rgba(76,175,80,0.12)', color:'var(--grn,#4caf50)', border:'1px solid rgba(76,175,80,0.25)' }}>
+              <span style={{ fontSize:15, fontWeight:800, padding:'3px 10px', borderRadius:10, background:'rgba(76,175,80,0.12)', color:'var(--grn,#4caf50)', border:'1px solid rgba(76,175,80,0.25)' }}>
                 {tier ? tier.name : 'Member'}
               </span>
             ) : (
-              <span style={{ fontSize:12, fontWeight:600, color:'var(--t4)' }}>Not enrolled</span>
+              <span style={{ fontSize:15, fontWeight:600, color:'var(--t4)' }}>Not enrolled</span>
             )}
           </div>
         </div>
@@ -826,8 +827,8 @@ function DetailPanel({ customer, loyalty, tier, stampCards = [], stampPrograms =
       {/* v5.5.223: Loyalty details (when enrolled) */}
       {loyalty && (
         <div style={{ padding:'14px 22px', borderBottom:'1px solid var(--bdr)' }}>
-          <div style={{ fontSize:10, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', marginBottom:8 }}>Loyalty details</div>
-          <div style={{ display:'flex', flexDirection:'column', gap:6, fontSize:12 }}>
+          <div style={{ fontSize:15, fontWeight:800, color:'var(--t4)', marginBottom:8 }}>Loyalty details</div>
+          <div style={{ display:'flex', flexDirection:'column', gap:6, fontSize:15 }}>
             <Row label="Member code" value={loyalty.member_code || '—'}/>
             {/* 21 Oct 2026: the points rows only when the company runs points. "Loyalty visits" was
                 0 next to Total visits 6 at Coffee Boy: loyalty-earn counts a visit there only when
@@ -849,7 +850,7 @@ function DetailPanel({ customer, loyalty, tier, stampCards = [], stampPrograms =
       {/* v5.5.257: Stamp cards */}
       {stampPrograms.length > 0 && (
         <div style={{ padding:'14px 22px', borderBottom:'1px solid var(--bdr)' }}>
-          <div style={{ fontSize:10, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', marginBottom:8 }}>Stamp cards</div>
+          <div style={{ fontSize:15, fontWeight:800, color:'var(--t4)', marginBottom:8 }}>Stamp cards</div>
           <div style={{ display:'flex', flexDirection:'column', gap:8 }}>
             {stampPrograms.map(prog => {
               const card = stampCards.find(sc => sc.program_id === prog.id);
@@ -864,8 +865,8 @@ function DetailPanel({ customer, loyalty, tier, stampCards = [], stampPrograms =
                 <div key={prog.id} style={{ padding:'10px 12px', background:'var(--bg2)', borderRadius:8, border:'1px solid var(--bdr)' }}>
                   <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:6 }}>
                     <span style={{ display:'inline-flex', color:'var(--t2)' }}><EmojiIcon value={prog.icon} fallback="cup" size={18} /></span>
-                    <span style={{ fontSize:12, fontWeight:700, color:'var(--t1)', flex:1 }}>{prog.name}</span>
-                    <span style={{ fontSize:10, fontWeight:700, color: redeemedLoaded && available > 0 ? 'var(--acc)' : 'var(--t4)', padding:'1px 6px', borderRadius:4, background: redeemedLoaded && available > 0 ? 'var(--acc-d, var(--bg3))' : 'var(--bg3)' }}>
+                    <span style={{ fontSize:15, fontWeight:700, color:'var(--t1)', flex:1 }}>{prog.name}</span>
+                    <span style={{ fontSize:15, fontWeight:700, color: redeemedLoaded && available > 0 ? 'var(--acc)' : 'var(--t4)', padding:'1px 6px', borderRadius:4, background: redeemedLoaded && available > 0 ? 'var(--acc-d, var(--bg3))' : 'var(--bg3)' }}>
                       {redeemedLoaded ? words.ready : (redeemStatus === 'failed' ? 'Rewards could not be checked' : 'Checking rewards…')}
                     </span>
                     {canAdjust && loyalty && adjusting !== prog.id && (
@@ -875,14 +876,14 @@ function DetailPanel({ customer, loyalty, tier, stampCards = [], stampPrograms =
                   <div style={{ height:6, borderRadius:3, background:'var(--bg3)', overflow:'hidden', marginBottom:4 }}>
                     <div style={{ width:`${pct}%`, height:'100%', borderRadius:3, background:'var(--acc)' }}/>
                   </div>
-                  <div style={{ display:'flex', justifyContent:'space-between', fontSize:11, color:'var(--t3)' }}>
+                  <div style={{ display:'flex', justifyContent:'space-between', fontSize:15, color:'var(--t3)' }}>
                     <span style={{ fontWeight:600 }}>{collected}/{prog.stamps_required} stamps</span>
                     {card?.last_stamp_at && <span>Last: {new Date(card.last_stamp_at).toLocaleDateString('en-GB', { day:'2-digit', month:'short' })}</span>}
                   </div>
                   {completed > 0 && redeemedLoaded && (
-                    <div style={{ fontSize:11, color:'var(--t2)', marginTop:3, fontWeight:600 }}>{words.finished} · {words.used} · {words.ready}</div>
+                    <div style={{ fontSize:15, color:'var(--t2)', marginTop:3, fontWeight:600 }}>{words.finished} · {words.used} · {words.ready}</div>
                   )}
-                  {prog.reward_description && <div style={{ fontSize:10, color:'var(--t4)', marginTop:2 }}>Reward: {prog.reward_description}</div>}
+                  {prog.reward_description && <div style={{ fontSize:15, color:'var(--t4)', marginTop:2 }}>Reward: {prog.reward_description}</div>}
                   {adjusting === prog.id && (
                     <StampAdjustForm customer={customer} program={prog} card={card} available={available}
                       onClose={() => setAdjusting(null)}
@@ -893,7 +894,7 @@ function DetailPanel({ customer, loyalty, tier, stampCards = [], stampPrograms =
             })}
           </div>
           {stampPrograms.length > 0 && !loyalty && canAdjust && (
-            <div style={{ fontSize:10, color:'var(--t4)', marginTop:8 }}>Stamps can be adjusted once the customer is a loyalty member (they join on their first order).</div>
+            <div style={{ fontSize:15, color:'var(--t4)', marginTop:8 }}>Stamps can be adjusted once the customer is a loyalty member (they join on their first order).</div>
           )}
         </div>
       )}
@@ -901,14 +902,14 @@ function DetailPanel({ customer, loyalty, tier, stampCards = [], stampPrograms =
       {/* Per-location breakdown */}
       {customer.stats?.length > 0 && (
         <div style={{ padding:'14px 22px', borderBottom:'1px solid var(--bdr)' }}>
-          <div style={{ fontSize:10, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', marginBottom:8 }}>Per location</div>
+          <div style={{ fontSize:15, fontWeight:800, color:'var(--t4)', marginBottom:8 }}>Per location</div>
           <div style={{ display:'flex', flexDirection:'column', gap:6 }}>
             {customer.stats.map(s => (
-              <div key={s.location_id} style={{ display:'grid', gridTemplateColumns:'1.4fr 0.8fr 1fr 1fr', gap:10, padding:'8px 10px', fontSize:12, background:'var(--bg2)', borderRadius:6, alignItems:'center' }}>
+              <div key={s.location_id} style={{ display:'grid', gridTemplateColumns:'1.4fr 0.8fr 1fr 1fr', gap:10, padding:'8px 10px', fontSize:15, background:'var(--bg2)', borderRadius:6, alignItems:'center' }}>
                 <div style={{ color:'var(--t1)', fontWeight:700 }}>{s.locationName}</div>
                 <div style={{ textAlign:'right', color:'var(--t2)', fontFamily:'var(--font-mono)' }}>{s.visit_count} visits</div>
                 <div style={{ textAlign:'right', color:'var(--acc)', fontFamily:'var(--font-mono)', fontWeight:700 }}>{fmtMoney(s.lifetime_revenue)}</div>
-                <div style={{ textAlign:'right', color:'var(--t3)', fontSize:11 }}>{fmtRel(s.last_visit_at)}</div>
+                <div style={{ textAlign:'right', color:'var(--t3)', fontSize:15 }}>{fmtRel(s.last_visit_at)}</div>
               </div>
             ))}
           </div>
@@ -918,7 +919,7 @@ function DetailPanel({ customer, loyalty, tier, stampCards = [], stampPrograms =
       {/* Profile (edit / view) */}
       <div style={{ padding:'14px 22px', borderBottom:'1px solid var(--bdr)' }}>
         <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:10 }}>
-          <div style={{ fontSize:10, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em' }}>Profile</div>
+          <div style={{ fontSize:15, fontWeight:800, color:'var(--t4)' }}>Profile</div>
           {!editing ? (
             <button onClick={() => {
               // 26 Sep 2026: start from the profile as it is NOW (a merge may have just given it a
@@ -941,14 +942,14 @@ function DetailPanel({ customer, loyalty, tier, stampCards = [], stampPrograms =
           )}
         </div>
         {clash && (
-          <div style={{ marginBottom:10, padding:'10px 12px', borderRadius:8, background:'rgba(245,158,11,.12)', border:'1px solid rgba(245,158,11,.4)', fontSize:12, color:'var(--t1)' }}>
+          <div style={{ marginBottom:10, padding:'10px 12px', borderRadius:8, background:'rgba(245,158,11,.12)', border:'1px solid rgba(245,158,11,.4)', fontSize:15, color:'var(--t1)' }}>
             <div style={{ fontWeight:700 }}>{clashText(clash.field, clash.holder)}</div>
             <div style={{ display:'flex', gap:6, marginTop:8, flexWrap:'wrap' }}>
               {clash.holder && canMerge && (
                 <button onClick={() => { setMerge({ other: clash.holder }); setClash(null); }} style={{ ...btnSmall, background:'var(--acc)', color:'#fff', borderColor:'var(--acc)' }}>Merge them</button>
               )}
               {clash.holder && !canMerge && (
-                <span style={{ fontSize:11, color:'var(--t3)', alignSelf:'center' }}>Ask an owner or manager to merge them.</span>
+                <span style={{ fontSize:15, color:'var(--t3)', alignSelf:'center' }}>Ask an owner or manager to merge them.</span>
               )}
               <button onClick={() => setClash(null)} style={btnSmall}>Dismiss</button>
             </div>
@@ -966,7 +967,7 @@ function DetailPanel({ customer, loyalty, tier, stampCards = [], stampPrograms =
                   const on = form.allergens.includes(a);
                   return (
                     <button key={a} type="button" onClick={() => setForm(f => ({ ...f, allergens: on ? f.allergens.filter(x => x !== a) : [...f.allergens, a] }))} style={{
-                      padding:'4px 10px', fontSize:11, borderRadius:6,
+                      padding:'4px 10px', fontSize:15, borderRadius:6,
                       border: on ? '1px solid var(--red,#cc5959)' : '1px solid var(--bdr)',
                       background: on ? 'rgba(235,97,97,.12)' : 'var(--bg2)',
                       color: on ? 'var(--red,#cc5959)' : 'var(--t3)',
@@ -976,13 +977,13 @@ function DetailPanel({ customer, loyalty, tier, stampCards = [], stampPrograms =
                 })}
               </div>
             </Field>
-            <label style={{ display:'flex', alignItems:'center', gap:8, fontSize:12, color:'var(--t2)', cursor:'pointer' }}>
+            <label style={{ display:'flex', alignItems:'center', gap:8, fontSize:15, color:'var(--t2)', cursor:'pointer' }}>
               <input type="checkbox" checked={form.marketing_opt_in} onChange={e => setForm(f => ({ ...f, marketing_opt_in: e.target.checked }))}/>
               Marketing opt-in
             </label>
           </div>
         ) : (
-          <div style={{ display:'flex', flexDirection:'column', gap:6, fontSize:13 }}>
+          <div style={{ display:'flex', flexDirection:'column', gap:6, fontSize:16 }}>
             {customer.notes && <Row label="Notes" value={customer.notes}/>}
             {Array.isArray(customer.allergens) && customer.allergens.length > 0 && (
               <Row label="Allergens" value={customer.allergens.join(', ')}/>
@@ -996,22 +997,22 @@ function DetailPanel({ customer, loyalty, tier, stampCards = [], stampPrograms =
       {/* Gift cards — v5.5.203 */}
       {(giftLoading || giftCards.length > 0) && (
         <div style={{ padding:'14px 22px', borderBottom:'1px solid var(--bdr)' }}>
-          <div style={{ fontSize:10, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', marginBottom:10 }}>Gift cards</div>
+          <div style={{ fontSize:15, fontWeight:800, color:'var(--t4)', marginBottom:10 }}>Gift cards</div>
           {giftLoading ? (
-            <div style={{ fontSize:12, color:'var(--t4)' }}>Loading…</div>
+            <div style={{ fontSize:15, color:'var(--t4)' }}>Loading…</div>
           ) : (
             <div style={{ display:'flex', flexDirection:'column', gap:6 }}>
               {giftCards.map(c => {
                 const statusColors = { active:'var(--grn,#4caf50)', redeemed:'var(--t4)', voided:'var(--red,#cc5959)', expired:'var(--red,#cc5959)' };
                 const sColor = statusColors[c.status] || 'var(--t4)';
                 return (
-                  <div key={c.id} style={{ display:'grid', gridTemplateColumns:'auto 1fr auto auto', gap:10, padding:'8px 10px', fontSize:12, background:'var(--bg2)', borderRadius:6, alignItems:'center' }}>
+                  <div key={c.id} style={{ display:'grid', gridTemplateColumns:'auto 1fr auto auto', gap:10, padding:'8px 10px', fontSize:15, background:'var(--bg2)', borderRadius:6, alignItems:'center' }}>
                     <div style={{ fontFamily:'var(--font-mono)', color:'var(--t2)', fontWeight:700 }}>····{c.code_last4}</div>
                     <div style={{ color:'var(--t3)' }}>
                       {fmtMoney((c.balance_minor || 0) / 100)} / {fmtMoney((c.initial_amount_minor || 0) / 100)}
                     </div>
-                    <div style={{ fontSize:11, color:sColor, fontWeight:700, textTransform:'capitalize' }}>{c.status}</div>
-                    <div style={{ fontSize:11, color:'var(--t4)' }}>{fmtDate(c.issued_at || c.created_at)}</div>
+                    <div style={{ fontSize:15, color:sColor, fontWeight:700, textTransform:'capitalize' }}>{c.status}</div>
+                    <div style={{ fontSize:15, color:'var(--t4)' }}>{fmtDate(c.issued_at || c.created_at)}</div>
                   </div>
                 );
               })}
@@ -1023,8 +1024,8 @@ function DetailPanel({ customer, loyalty, tier, stampCards = [], stampPrograms =
       {/* 5.12.67: links clicked in marketing emails */}
       {clicks.length > 0 && (
         <div style={{ padding:'14px 22px', borderBottom:'1px solid var(--bdr)' }}>
-          <div style={{ fontSize:10, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', marginBottom:8 }}>Links clicked in emails</div>
-          <div style={{ display:'flex', flexDirection:'column', gap:6, fontSize:12 }}>
+          <div style={{ fontSize:15, fontWeight:800, color:'var(--t4)', marginBottom:8 }}>Links clicked in emails</div>
+          <div style={{ display:'flex', flexDirection:'column', gap:6, fontSize:15 }}>
             {clicks.map((c) => (
               <div key={c.id} style={{ display:'flex', justifyContent:'space-between', gap:10 }}>
                 <a href={c.url} target="_blank" rel="noreferrer" style={{ color:'var(--t2)', wordBreak:'break-all', minWidth:0 }}>{c.url}</a>
@@ -1038,24 +1039,24 @@ function DetailPanel({ customer, loyalty, tier, stampCards = [], stampPrograms =
       {/* Order history */}
       <div>
         <div style={{ padding:'14px 22px 8px' }}>
-          <div style={{ fontSize:10, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em' }}>Order history</div>
+          <div style={{ fontSize:15, fontWeight:800, color:'var(--t4)' }}>Order history</div>
         </div>
         {loading ? (
-          <div style={{ padding:'30px 22px', textAlign:'center', color:'var(--t4)', fontSize:12 }}>Loading…</div>
+          <div style={{ padding:'30px 22px', textAlign:'center', color:'var(--t4)', fontSize:15 }}>Loading…</div>
         ) : orders.length === 0 ? (
-          <div style={{ padding:'30px 22px', textAlign:'center', color:'var(--t4)', fontSize:12 }}>No orders recorded yet.</div>
+          <div style={{ padding:'30px 22px', textAlign:'center', color:'var(--t4)', fontSize:15 }}>No orders recorded yet.</div>
         ) : (
           <div style={{ display:'flex', flexDirection:'column' }}>
             {orders.map(o => (
               <div key={o.id} style={{ padding:'10px 22px', borderBottom:'1px solid var(--bdr)' }}>
                 <div style={{ display:'flex', justifyContent:'space-between', alignItems:'baseline', marginBottom:4 }}>
-                  <div style={{ fontSize:12, color:'var(--t3)' }}>
+                  <div style={{ fontSize:15, color:'var(--t3)' }}>
                     {fmtTime(o.ordered_at)} <span style={{ color:'var(--t4)' }}>· {o.channel || 'order'}</span>
                   </div>
-                  <div style={{ fontSize:14, fontWeight:700, color:'var(--acc)', fontFamily:'var(--font-mono)' }}>{fmtMoney(o.total)}</div>
+                  <div style={{ fontSize:17, fontWeight:700, color:'var(--acc)', fontFamily:'var(--font-mono)' }}>{fmtMoney(o.total)}</div>
                 </div>
                 {Array.isArray(o.item_summary) && o.item_summary.length > 0 && (
-                  <div style={{ fontSize:11, color:'var(--t3)', lineHeight:1.5 }}>
+                  <div style={{ fontSize:15, color:'var(--t3)', lineHeight:1.5 }}>
                     {o.item_summary.map((i, k) => (
                       <span key={k}>
                         {k > 0 ? ', ' : ''}{i.qty || 1} × {i.name}
@@ -1134,15 +1135,15 @@ function StampAdjustForm({ customer, program, card, available, onClose, onDone }
     }
   };
 
-  const stepBtn = { ...btnSmall, width:28, padding:'4px 0', textAlign:'center', fontSize:13 };
-  const numStyle = { minWidth:36, textAlign:'center', fontSize:13, fontWeight:800, color:'var(--t1)', fontFamily:'var(--font-mono)' };
+  const stepBtn = { ...btnSmall, width:28, padding:'4px 0', textAlign:'center', fontSize:16 };
+  const numStyle = { minWidth:36, textAlign:'center', fontSize:17, fontWeight:800, color:'var(--t1)', fontFamily:'var(--font-mono)' };
   return (
     <div style={{ marginTop:8, padding:'10px 12px', background:'var(--bg3)', borderRadius:8, border:'1px solid var(--bdr)' }}>
-      <div style={{ fontSize:10, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', marginBottom:8 }}>Adjust {program.name}</div>
-      <div style={{ display:'grid', gridTemplateColumns:'1fr auto', gap:8, alignItems:'center', fontSize:12 }}>
+      <div style={{ fontSize:15, fontWeight:800, color:'var(--t4)', marginBottom:8 }}>Adjust {program.name}</div>
+      <div style={{ display:'grid', gridTemplateColumns:'1fr auto', gap:8, alignItems:'center', fontSize:15 }}>
         <div>
           <div style={{ color:'var(--t2)', fontWeight:600 }}>Stamps</div>
-          <div style={{ color:'var(--t4)', fontSize:10 }}>{collected} of {need} on the card now. {need} stamps complete a card.</div>
+          <div style={{ color:'var(--t4)', fontSize:15 }}>{collected} of {need} on the card now. {need} stamps complete a card.</div>
         </div>
         <div style={{ display:'flex', alignItems:'center', gap:4 }}>
           <button onClick={() => step(setStampsDelta, stampsDelta, -1, -Math.max(collected, 0), STAMP_ADJUST_MAX)} style={stepBtn} disabled={busy}>−</button>
@@ -1151,7 +1152,7 @@ function StampAdjustForm({ customer, program, card, available, onClose, onDone }
         </div>
         <div>
           <div style={{ color:'var(--t2)', fontWeight:600 }}>Rewards (completed cards)</div>
-          <div style={{ color:'var(--t4)', fontSize:10 }}>{rewardsAvailableText(available)} now.</div>
+          <div style={{ color:'var(--t4)', fontSize:15 }}>{rewardsAvailableText(available)} now.</div>
         </div>
         <div style={{ display:'flex', alignItems:'center', gap:4 }}>
           <button onClick={() => step(setRewardsDelta, rewardsDelta, -1, -Math.max(available, 0), STAMP_ADJUST_MAX)} style={stepBtn} disabled={busy}>−</button>
@@ -1160,10 +1161,10 @@ function StampAdjustForm({ customer, program, card, available, onClose, onDone }
         </div>
       </div>
       <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason (required), for example: lost paper card" maxLength={200} disabled={busy}
-        style={{ marginTop:10, width:'100%', boxSizing:'border-box', padding:'7px 10px', fontSize:12, borderRadius:6, border:'1px solid var(--bdr)', background:'var(--bg2)', color:'var(--t1)', fontFamily:'inherit' }}/>
-      {error && <div style={{ marginTop:8, fontSize:12, color:'var(--red, #cc5959)' }}>{error}</div>}
+        style={{ marginTop:10, width:'100%', boxSizing:'border-box', padding:'7px 10px', fontSize:15, borderRadius:6, border:'1px solid var(--bdr)', background:'var(--bg2)', color:'var(--t1)', fontFamily:'inherit' }}/>
+      {error && <div style={{ marginTop:8, fontSize:15, color:'var(--red, #cc5959)' }}>{error}</div>}
       <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:8, marginTop:10 }}>
-        <span style={{ fontSize:11, color: nothing ? 'var(--t4)' : 'var(--t2)' }}>{nothing ? 'No change yet' : preview.join(', ')}</span>
+        <span style={{ fontSize:15, color: nothing ? 'var(--t4)' : 'var(--t2)' }}>{nothing ? 'No change yet' : preview.join(', ')}</span>
         <div style={{ display:'flex', gap:6 }}>
           <button onClick={onClose} style={btnSmall} disabled={busy}>Cancel</button>
           <button onClick={save} disabled={busy || nothing} style={{ ...btnSmall, background:'var(--acc)', color:'#0b0c10', borderColor:'var(--acc)', opacity: (busy || nothing) ? 0.6 : 1 }}>{busy ? 'Saving…' : 'Save'}</button>
@@ -1259,7 +1260,7 @@ function MergePanel({ current, orgId, initialOther = null, onClose, onMerged }) 
         <div style={{ padding:'16px 20px', borderBottom:'1px solid var(--bdr)', display:'flex', alignItems:'center', justifyContent:'space-between', gap:12 }}>
           <div>
             <div style={{ fontSize:16, fontWeight:800, color:'var(--t1)' }}>Merge customers</div>
-            <div style={{ fontSize:12, color:'var(--t3)', marginTop:3 }}>For one person with two profiles. The profile with stamps, points or orders is kept and the other is folded into it.</div>
+            <div style={{ fontSize:15, color:'var(--t3)', marginTop:3 }}>For one person with two profiles. The profile with stamps, points or orders is kept and the other is folded into it.</div>
           </div>
           <button onClick={onClose} style={{ width:28, height:28, padding:0, border:'1px solid var(--bdr)', background:'var(--bg3)', color:'var(--t3)', borderRadius:6, cursor:'pointer', fontSize:16, fontFamily:'inherit', flexShrink:0 }}>×</button>
         </div>
@@ -1270,14 +1271,14 @@ function MergePanel({ current, orgId, initialOther = null, onClose, onMerged }) 
               <input type="text" autoFocus placeholder="Name, phone or email" value={q} onChange={(e) => setQ(e.target.value)} style={inputStyle}/>
             </Field>
             <div style={{ marginTop:10, display:'flex', flexDirection:'column', gap:6 }}>
-              {finding && <div style={{ fontSize:12, color:'var(--t4)' }}>Searching…</div>}
+              {finding && <div style={{ fontSize:15, color:'var(--t4)' }}>Searching…</div>}
               {!finding && q.trim().length >= 2 && found.length === 0 && (
-                <div style={{ fontSize:12, color:'var(--t4)' }}>No other customer matches that.</div>
+                <div style={{ fontSize:15, color:'var(--t4)' }}>No other customer matches that.</div>
               )}
               {found.map((c) => (
                 <button key={c.id} onClick={() => setOther(c)} style={{ textAlign:'left', padding:'9px 12px', borderRadius:8, border:'1px solid var(--bdr)', background:'var(--bg2)', color:'var(--t1)', fontFamily:'inherit', cursor:'pointer' }}>
-                  <div style={{ fontSize:13, fontWeight:700 }}>{(c.name || '').trim() || 'No name'}</div>
-                  <div style={{ fontSize:11, color:'var(--t3)', marginTop:2 }}>
+                  <div style={{ fontSize:17, fontWeight:700 }}>{(c.name || '').trim() || 'No name'}</div>
+                  <div style={{ fontSize:15, color:'var(--t3)', marginTop:2 }}>
                     {[c.phone_raw || c.phone, c.email].filter(Boolean).join(' · ') || 'No phone or email'} · since {fmtDate(c.created_at)}
                   </div>
                 </button>
@@ -1286,7 +1287,7 @@ function MergePanel({ current, orgId, initialOther = null, onClose, onMerged }) 
           </div>
         ) : (
           <div style={{ padding:'16px 20px', display:'flex', flexDirection:'column', gap:12 }}>
-            {busy && !preview && <div style={{ fontSize:12, color:'var(--t4)' }}>Working out what would happen…</div>}
+            {busy && !preview && <div style={{ fontSize:15, color:'var(--t4)' }}>Working out what would happen…</div>}
             {preview && (
               <>
                 <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(240px, 1fr))', gap:10 }}>
@@ -1294,24 +1295,24 @@ function MergePanel({ current, orgId, initialOther = null, onClose, onMerged }) 
                   <MergeProfileBox title="Folded in and removed from the list" profile={preview.source} tone="fold"/>
                 </div>
                 {(preview.summary || []).length > 0 && (
-                  <div style={{ fontSize:12, color:'var(--t2)', display:'flex', flexDirection:'column', gap:4 }}>
+                  <div style={{ fontSize:15, color:'var(--t2)', display:'flex', flexDirection:'column', gap:4 }}>
                     {preview.summary.map((line, i) => <div key={i}>{line}</div>)}
                   </div>
                 )}
-                {moves && <div style={{ fontSize:12, color:'var(--t3)' }}>Moves across as well: {moves}.</div>}
+                {moves && <div style={{ fontSize:15, color:'var(--t3)' }}>Moves across as well: {moves}.</div>}
                 {(preview.refusals || []).map((r, i) => (
-                  <div key={`r${i}`} style={{ padding:'9px 12px', borderRadius:8, background:'rgba(235,97,97,.10)', border:'1px solid rgba(235,97,97,.35)', color:'var(--red,#cc5959)', fontSize:12, fontWeight:600 }}>{r.message}</div>
+                  <div key={`r${i}`} style={{ padding:'9px 12px', borderRadius:8, background:'rgba(235,97,97,.10)', border:'1px solid rgba(235,97,97,.35)', color:'var(--red,#cc5959)', fontSize:15, fontWeight:600 }}>{r.message}</div>
                 ))}
                 {phonesDiffer && (
                   // 21 Oct 2026: a member signs in to the loyalty app with their phone. Keeping the
                   // other number split a member in two: their next sign in made a new,
                   // empty account and their next stamp went there.
-                  <div style={{ fontSize:12, color:'var(--t2)', lineHeight:1.5 }}>
+                  <div style={{ fontSize:15, color:'var(--t2)', lineHeight:1.5 }}>
                     Keep the phone the customer signs in to the loyalty app with. Ask them if you are not sure. The other number can no longer sign in: if they use it, the app starts a new, empty account.
                   </div>
                 )}
                 {phonesDiffer && (
-                  <div style={{ display:'flex', gap:8, flexWrap:'wrap', alignItems:'center', fontSize:12 }}>
+                  <div style={{ display:'flex', gap:8, flexWrap:'wrap', alignItems:'center', fontSize:15 }}>
                     <span style={{ color:'var(--t3)' }}>Keep the phone:</span>
                     {[['target', preview.target?.phone], ['source', preview.source?.phone]].map(([k, ph]) => (
                       <button key={k} onClick={() => setPhoneChoice(k)} style={{ ...btnSmall, background: phoneChoice === k ? 'var(--acc)' : 'var(--bg3)', color: phoneChoice === k ? '#fff' : 'var(--t2)', borderColor: phoneChoice === k ? 'var(--acc)' : 'var(--bdr)' }}>
@@ -1321,11 +1322,11 @@ function MergePanel({ current, orgId, initialOther = null, onClose, onMerged }) 
                   </div>
                 )}
                 {(preview.warnings || []).map((w, i) => (
-                  <div key={`w${i}`} style={{ padding:'8px 12px', borderRadius:8, background:'rgba(245,158,11,.10)', border:'1px solid rgba(245,158,11,.35)', color:'var(--t2)', fontSize:12 }}>{w.message}</div>
+                  <div key={`w${i}`} style={{ padding:'8px 12px', borderRadius:8, background:'rgba(245,158,11,.10)', border:'1px solid rgba(245,158,11,.35)', color:'var(--t2)', fontSize:15 }}>{w.message}</div>
                 ))}
               </>
             )}
-            {error && <div style={{ fontSize:12, color:'var(--red,#cc5959)', fontWeight:600 }}>{error}</div>}
+            {error && <div style={{ fontSize:15, color:'var(--red,#cc5959)', fontWeight:600 }}>{error}</div>}
             <div style={{ display:'flex', justifyContent:'space-between', gap:8, flexWrap:'wrap', marginTop:4 }}>
               <button onClick={pickAgain} disabled={busy} style={btnSmall}>Choose a different profile</button>
               <div style={{ display:'flex', gap:6 }}>
@@ -1348,10 +1349,10 @@ function MergeProfileBox({ title, profile, tone }) {
   const keep = tone === 'keep';
   return (
     <div style={{ padding:'10px 12px', borderRadius:8, background:'var(--bg2)', border: `1px solid ${keep ? 'var(--acc)' : 'var(--bdr)'}` }}>
-      <div style={{ fontSize:10, fontWeight:800, color: keep ? 'var(--acc)' : 'var(--t4)', textTransform:'uppercase', letterSpacing:'.07em', marginBottom:6 }}>{title}</div>
-      <div style={{ fontSize:14, fontWeight:800, color:'var(--t1)' }}>
+      <div style={{ fontSize:15, fontWeight:800, color: keep ? 'var(--acc)' : 'var(--t4)', marginBottom:6 }}>{title}</div>
+      <div style={{ fontSize:19, fontWeight:800, color:'var(--t1)' }}>
         {profile.name}
-        {profile.imported && <span style={{ marginLeft:6, fontSize:10, fontWeight:700, padding:'1px 6px', borderRadius:4, background:'var(--bg3)', color:'var(--t3)' }}>Imported</span>}
+        {profile.imported && <span style={{ marginLeft:6, fontSize:15, fontWeight:700, padding:'1px 6px', borderRadius:4, background:'var(--bg3)', color:'var(--t3)' }}>Imported</span>}
       </div>
       <div style={{ display:'flex', flexDirection:'column', gap:4, marginTop:8 }}>
         <Row label="Phone" value={profile.phone || 'None'}/>
@@ -1381,7 +1382,7 @@ function ViewTabs({ view, setView }) {
             padding:'12px 22px', border:'none', background:'transparent',
             color: view === id ? 'var(--t1)' : 'var(--t4)',
             borderBottom: view === id ? '2px solid var(--acc)' : '2px solid transparent',
-            fontSize:13, fontWeight:700, cursor:'pointer', fontFamily:'inherit',
+            fontSize:16, fontWeight:700, cursor:'pointer', fontFamily:'inherit',
           }}>
           {label}
         </button>
@@ -1411,7 +1412,7 @@ function Insights({ customers, locations, insightsTab, setInsightsTab }) {
               background: insightsTab === id ? 'var(--acc-d)' : 'var(--bg3)',
               border: `1px solid ${insightsTab === id ? 'var(--acc)' : 'var(--bdr)'}`,
               color: insightsTab === id ? 'var(--acc)' : 'var(--t3)',
-              fontSize:12,
+              fontSize:15,
             }}>
             {label}
           </button>
@@ -1462,11 +1463,11 @@ function TopPerLocation({ customers, locations }) {
             .slice(0, 10);
           return (
             <div key={loc.id} style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:10, overflow:'hidden' }}>
-              <div style={{ padding:'10px 14px', background:'var(--bg2)', borderBottom:'1px solid var(--bdr)', fontSize:13, fontWeight:800, color:'var(--t1)' }}>
+              <div style={{ padding:'10px 14px', background:'var(--bg2)', borderBottom:'1px solid var(--bdr)', fontSize:17, fontWeight:800, color:'var(--t1)' }}>
                 {loc.name} <span style={{ color:'var(--t4)', fontWeight:500, marginLeft:6 }}>· {top.length} customers</span>
               </div>
               {top.length === 0 ? (
-                <div style={{ padding:'14px', fontSize:12, color:'var(--t4)' }}>No customers at this location yet.</div>
+                <div style={{ padding:'14px', fontSize:15, color:'var(--t4)' }}>No customers at this location yet.</div>
               ) : (
                 <Leaderboard rows={top.map(r => ({ ...r, totalSpend: r.locSpend, totalVisits: r.locVisits, lastVisit: r.locLastVisit }))} compact/>
               )}
@@ -1510,7 +1511,7 @@ function MultiLocation({ customers }) {
         <EmptyMsg label="No multi-location customers yet"/>
       ) : (
         <>
-          <div style={{ fontSize:13, fontWeight:700, color:'var(--t2)', marginBottom:10 }}>Top multi-location VIPs</div>
+          <div style={{ fontSize:17, fontWeight:700, color:'var(--t2)', marginBottom:10 }}>Top multi-location VIPs</div>
           <Leaderboard rows={multiOnly} showLocations/>
         </>
       )}
@@ -1539,11 +1540,11 @@ function CrossSell({ customers, locations }) {
     <div>
       <H label="Cross-sell candidates" sub={`Regulars at one location who haven't visited another yet. Perfect for "we'd love to see you at ${locations.find(l => l.id === targetLocId)?.name || 'our other site'}" outreach.`}/>
       <div style={{ display:'flex', gap:14, alignItems:'center', marginBottom:14, padding:'12px 14px', background:'var(--bg2)', borderRadius:8 }}>
-        <span style={{ fontSize:12, color:'var(--t3)' }}>Show regulars at</span>
+        <span style={{ fontSize:15, color:'var(--t3)' }}>Show regulars at</span>
         <select value={primaryLocId} onChange={e => setPrimaryLocId(e.target.value)} style={selectStyle}>
           {locations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
         </select>
-        <span style={{ fontSize:12, color:'var(--t3)' }}>who've never visited</span>
+        <span style={{ fontSize:15, color:'var(--t3)' }}>who've never visited</span>
         <select value={targetLocId} onChange={e => setTargetLocId(e.target.value)} style={selectStyle}>
           {locations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
         </select>
@@ -1583,7 +1584,7 @@ function Dormant({ customers }) {
 function Leaderboard({ rows, showLocations, compact }) {
   return (
     <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:10, overflow:'hidden' }}>
-      <div style={{ display:'grid', gridTemplateColumns: compact ? '32px 2fr 0.8fr 1fr 1fr' : '32px 2fr 1fr 0.8fr 1fr 1fr', gap:10, padding:'10px 14px', fontSize:10, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', background:'var(--bg2)', borderBottom:'1px solid var(--bdr)' }}>
+      <div style={{ display:'grid', gridTemplateColumns: compact ? '32px 2fr 0.8fr 1fr 1fr' : '32px 2fr 1fr 0.8fr 1fr 1fr', gap:10, padding:'10px 14px', fontSize:15, fontWeight:800, color:'var(--t4)', background:'var(--bg2)', borderBottom:'1px solid var(--bdr)' }}>
         <span>#</span>
         <span>Customer</span>
         {!compact && <span>Phone</span>}
@@ -1592,22 +1593,22 @@ function Leaderboard({ rows, showLocations, compact }) {
         <span style={{ textAlign:'right' }}>Last visit</span>
       </div>
       {rows.map((c, i) => (
-        <div key={c.id} style={{ display:'grid', gridTemplateColumns: compact ? '32px 2fr 0.8fr 1fr 1fr' : '32px 2fr 1fr 0.8fr 1fr 1fr', gap:10, padding:'9px 14px', fontSize:12, alignItems:'center', borderBottom:'1px solid var(--bdr)' }}>
+        <div key={c.id} style={{ display:'grid', gridTemplateColumns: compact ? '32px 2fr 0.8fr 1fr 1fr' : '32px 2fr 1fr 0.8fr 1fr 1fr', gap:10, padding:'9px 14px', fontSize:15, alignItems:'center', borderBottom:'1px solid var(--bdr)' }}>
           <span style={{ color:'var(--t4)', fontFamily:'var(--font-mono)' }}>{i + 1}</span>
           <div style={{ minWidth:0 }}>
             <div style={{ fontWeight:700, color:'var(--t1)', overflow:'hidden', textOverflow:'ellipsis' }}>{c.name}</div>
             {showLocations && c.stats?.length > 0 && (
               <div style={{ display:'flex', gap:3, marginTop:3, flexWrap:'wrap' }}>
                 {c.stats.filter(s => (s.visit_count || 0) > 0).slice(0, 4).map(s => (
-                  <span key={s.location_id} style={{ fontSize:9, fontWeight:600, padding:'1px 6px', borderRadius:4, background:'var(--bg3)', color:'var(--t3)' }}>{s.locationName}</span>
+                  <span key={s.location_id} style={{ fontSize:15, fontWeight:600, padding:'1px 6px', borderRadius:4, background:'var(--bg3)', color:'var(--t3)' }}>{s.locationName}</span>
                 ))}
               </div>
             )}
           </div>
-          {!compact && <div style={{ color:'var(--t3)', fontFamily:'var(--font-mono)', fontSize:11 }}>{showPhone(c.phone_raw || c.phone) || '—'}</div>}
+          {!compact && <div style={{ color:'var(--t3)', fontFamily:'var(--font-mono)', fontSize:15 }}>{showPhone(c.phone_raw || c.phone) || '—'}</div>}
           <div style={{ textAlign:'right', color:'var(--t1)', fontWeight:700, fontFamily:'var(--font-mono)' }}>{c.totalVisits || 0}</div>
           <div style={{ textAlign:'right', color:'var(--acc)', fontWeight:800, fontFamily:'var(--font-mono)' }}>{money((Number(c.totalSpend) || 0))}</div>
-          <div style={{ textAlign:'right', color:'var(--t3)', fontSize:11 }}>{c.lastVisit ? fmtRel(c.lastVisit) : '—'}</div>
+          <div style={{ textAlign:'right', color:'var(--t3)', fontSize:15 }}>{c.lastVisit ? fmtRel(c.lastVisit) : '—'}</div>
         </div>
       ))}
     </div>
@@ -1618,7 +1619,7 @@ function H({ label, sub }) {
   return (
     <div style={{ marginBottom:14 }}>
       <div style={{ fontSize:18, fontWeight:800, color:'var(--t1)' }}>{label}</div>
-      {sub && <div style={{ fontSize:12, color:'var(--t3)', marginTop:4, lineHeight:1.5 }}>{sub}</div>}
+      {sub && <div style={{ fontSize:15, color:'var(--t3)', marginTop:4, lineHeight:1.5 }}>{sub}</div>}
     </div>
   );
 }
@@ -1626,7 +1627,7 @@ function H({ label, sub }) {
 function Tile({ label, value, color = 'var(--t1)' }) {
   return (
     <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:8, padding:'10px 14px' }}>
-      <div style={{ fontSize:10, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.07em' }}>{label}</div>
+      <div style={{ fontSize:15, fontWeight:800, color:'var(--t4)' }}>{label}</div>
       <div style={{ fontSize:24, fontWeight:800, color, marginTop:4, fontFamily:'var(--font-mono)' }}>{value}</div>
     </div>
   );
@@ -1636,14 +1637,14 @@ function EmptyMsg({ label, sub }) {
   return (
     <div style={{ padding:'40px 20px', textAlign:'center', color:'var(--t4)', background:'var(--bg1)', border:'1px dashed var(--bdr2)', borderRadius:10 }}>
       <div style={{ marginBottom:8, opacity:.3, display:'flex', justifyContent:'center' }}><Icon name="chart" size={36} /></div>
-      <div style={{ fontSize:14, fontWeight:700, color:'var(--t3)' }}>{label}</div>
-      {sub && <div style={{ fontSize:12, marginTop:4, lineHeight:1.5 }}>{sub}</div>}
+      <div style={{ fontSize:17, fontWeight:700, color:'var(--t3)' }}>{label}</div>
+      {sub && <div style={{ fontSize:15, marginTop:4, lineHeight:1.5 }}>{sub}</div>}
     </div>
   );
 }
 
 const selectStyle = {
-  padding:'6px 10px', fontSize:13, borderRadius:6,
+  padding:'6px 10px', fontSize:16, borderRadius:6,
   border:'1px solid var(--bdr2)', background:'var(--bg3)', color:'var(--t1)',
   fontFamily:'inherit', fontWeight:700, cursor:'pointer',
 };
@@ -1651,12 +1652,12 @@ const selectStyle = {
 // ── Tiny helpers ────────────────────────────────────────────────
 
 const inputStyle = {
-  width:'100%', padding:'7px 10px', fontSize:13, borderRadius:6,
+  width:'100%', padding:'7px 10px', fontSize:16, borderRadius:6,
   border:'1px solid var(--bdr)', background:'var(--bg2)', color:'var(--t1)', fontFamily:'inherit',
 };
 
 const btnSmall = {
-  padding:'5px 10px', fontSize:11, fontWeight:700,
+  padding:'5px 10px', fontSize:15, fontWeight:700,
   borderRadius:6, border:'1px solid var(--bdr)',
   background:'var(--bg3)', color:'var(--t2)', cursor:'pointer', fontFamily:'inherit',
 };
@@ -1664,7 +1665,7 @@ const btnSmall = {
 function Stat({ label, value, color = 'var(--t1)' }) {
   return (
     <div style={{ background:'var(--bg2)', borderRadius:8, padding:'8px 10px' }}>
-      <div style={{ fontSize:10, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.07em' }}>{label}</div>
+      <div style={{ fontSize:15, fontWeight:800, color:'var(--t4)' }}>{label}</div>
       <div style={{ fontSize:16, fontWeight:800, color, marginTop:3, fontFamily:'var(--font-mono)' }}>{value}</div>
     </div>
   );
@@ -1673,7 +1674,7 @@ function Stat({ label, value, color = 'var(--t1)' }) {
 function Field({ label, children }) {
   return (
     <div>
-      <div style={{ fontSize:10, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.07em', marginBottom:4 }}>{label}</div>
+      <div style={{ fontSize:15, fontWeight:800, color:'var(--t4)', marginBottom:4 }}>{label}</div>
       {children}
     </div>
   );
@@ -1681,7 +1682,7 @@ function Field({ label, children }) {
 
 function Row({ label, value }) {
   return (
-    <div style={{ display:'grid', gridTemplateColumns:'120px 1fr', gap:10, fontSize:12 }}>
+    <div style={{ display:'grid', gridTemplateColumns:'120px 1fr', gap:10, fontSize:15 }}>
       <span style={{ color:'var(--t4)' }}>{label}</span>
       <span style={{ color:'var(--t2)' }}>{value}</span>
     </div>

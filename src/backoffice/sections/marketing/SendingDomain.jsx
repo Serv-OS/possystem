@@ -10,23 +10,23 @@ import { supabase, getActiveLocationSync } from '../../../lib/supabase';
 
 const S = {
   h1: { fontSize: 22, fontWeight: 800, color: 'var(--t1)', margin: 0, letterSpacing: '-.01em' },
-  sub: { fontSize: 13, color: 'var(--t3)', marginTop: 4, marginBottom: 18, maxWidth: 760, lineHeight: 1.5 },
-  card: { border: '1px solid var(--bdr)', borderRadius: 14, background: 'var(--bg1)', padding: 18, marginBottom: 16, maxWidth: 820 },
+  sub: { fontSize:16, color: 'var(--t3)', marginTop: 4, marginBottom: 18, maxWidth: 760, lineHeight: 1.5 },
+  card: { border: '1px solid var(--bdr)', borderRadius: 14, background: 'var(--bg1)', padding: 18, marginBottom: 16 },
   h2: { fontSize: 15.5, fontWeight: 800, color: 'var(--t1)', margin: '0 0 4px' },
-  label: { display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--t2)', marginBottom: 6 },
-  input: { width: '100%', boxSizing: 'border-box', border: '1px solid var(--bdr2)', borderRadius: 10, padding: '9px 12px', fontSize: 13.5, fontFamily: 'inherit', color: 'var(--t1)', background: 'var(--bg2)', outline: 'none' },
+  label: { display: 'block', fontSize:15, fontWeight: 700, color: 'var(--t2)', marginBottom: 6 },
+  input: { width: '100%', boxSizing: 'border-box', border: '1px solid var(--bdr2)', borderRadius: 10, padding: '9px 12px', fontSize:16, fontFamily: 'inherit', color: 'var(--t1)', background: 'var(--bg2)', outline: 'none' },
   field: { marginBottom: 12 },
   row2: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 },
-  hint: { fontSize: 11.5, color: 'var(--t4)', marginTop: 5, lineHeight: 1.45 },
-  btn: { padding: '8px 16px', borderRadius: 8, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 700, fontFamily: 'inherit', background: 'var(--acc)', color: '#0b0c10' },
-  ghost: { padding: '7px 12px', borderRadius: 8, cursor: 'pointer', fontSize: 12.5, fontWeight: 700, fontFamily: 'inherit', background: 'transparent', color: 'var(--t2)', border: '1px solid var(--bdr2)' },
-  ok: { fontSize: 12.5, color: 'var(--grn)', fontWeight: 700 },
-  err: { fontSize: 12, color: 'var(--red)' },
-  empty: { textAlign: 'center', padding: '60px 20px', color: 'var(--t3)', fontSize: 14 },
-  pill: { display: 'inline-block', padding: '3px 10px', borderRadius: 99, fontSize: 11, fontWeight: 800, marginLeft: 8 },
-  th: { textAlign: 'left', fontSize: 10.5, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.04em', padding: '6px 8px', borderBottom: '1px solid var(--bdr)' },
-  td: { fontSize: 12, color: 'var(--t1)', padding: '7px 8px', borderBottom: '1px solid var(--bdr2)', fontFamily: 'var(--font-mono,monospace)', wordBreak: 'break-all' },
-  copy: { padding: '2px 7px', borderRadius: 6, border: '1px solid var(--bdr2)', background: 'var(--bg2)', color: 'var(--t2)', cursor: 'pointer', fontSize: 11, fontWeight: 700 },
+  hint: { fontSize:15, color: 'var(--t4)', marginTop: 5, lineHeight: 1.45 },
+  btn: { padding: '8px 16px', borderRadius: 8, border: 'none', cursor: 'pointer', fontSize:17, fontWeight: 700, fontFamily: 'inherit', background: 'var(--acc)', color: '#0b0c10' },
+  ghost: { padding: '7px 12px', borderRadius: 8, cursor: 'pointer', fontSize:17, fontWeight: 700, fontFamily: 'inherit', background: 'transparent', color: 'var(--t2)', border: '1px solid var(--bdr2)' },
+  ok: { fontSize:17, color: 'var(--grn)', fontWeight: 700 },
+  err: { fontSize:15, color: 'var(--red)' },
+  empty: { textAlign: 'center', padding: '60px 20px', color: 'var(--t3)', fontSize:17 },
+  pill: { display: 'inline-block', padding: '3px 10px', borderRadius: 99, fontSize:15, fontWeight: 800, marginLeft: 8 },
+  th: { textAlign: 'left', fontSize:15, fontWeight: 700, color: 'var(--t3)', padding: '6px 8px', borderBottom: '1px solid var(--bdr)' },
+  td: { fontSize:15, color: 'var(--t1)', padding: '7px 8px', borderBottom: '1px solid var(--bdr2)', fontFamily: 'var(--font-mono,monospace)', wordBreak: 'break-all' },
+  copy: { padding: '2px 7px', borderRadius: 6, border: '1px solid var(--bdr2)', background: 'var(--bg2)', color: 'var(--t2)', cursor: 'pointer', fontSize:15, fontWeight: 700 },
 };
 const STATUS = {
   verified: ['Verified', 'var(--grn)', 'var(--grn-d, rgba(0,150,0,.12))'],
@@ -87,9 +87,12 @@ export default function SendingDomain() {
   if (!supabase || !locId) return <div style={S.empty}>Pick a location to set up your sending domain.</div>;
 
   return (
-    <div>
-      <h1 style={S.h1}>Email domain</h1>
-      <div style={S.sub}>Send email from your own domain (e.g. <code>hello@mail.yourvenue.com</code>) instead of the shared sender. This improves deliverability and means customers see <i>your</i> brand. You'll add a few DNS records at your domain registrar. Until a domain is verified &amp; active, email keeps sending from the default address.</div>
+    <div className="sv-form sv-report" style={{ padding: '24px 32px 40px', overflowY: 'auto', height: '100%', boxSizing: 'border-box' }}>
+      <div className="sv-hello" style={{ display: 'block' }}>
+        <div className="sv-where">Settings</div>
+        <h1 className="sv-h1">Email domain</h1>
+        <p className="sv-sub">Send email from your own domain (e.g. <code>hello@mail.yourvenue.com</code>) instead of the shared sender. This improves deliverability and means customers see <i>your</i> brand. You'll add a few DNS records at your domain registrar. Until a domain is verified &amp; active, email keeps sending from the default address.</p>
+      </div>
 
       {domains.map((d) => {
         const st = STATUS[d.status] || STATUS.not_started;

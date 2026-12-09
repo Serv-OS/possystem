@@ -23,22 +23,22 @@ const atVenue = (ts) => venueStamp(ts);
 
 const S = {
   h1: { fontSize: 22, fontWeight: 800, color: 'var(--t1)', margin: 0, letterSpacing: '-.01em' },
-  sub: { fontSize: 13, color: 'var(--t3)', marginTop: 4, marginBottom: 18 },
-  card: { border: '1px solid var(--bdr)', borderRadius: 14, background: 'var(--bg1)', padding: 18, marginBottom: 16, maxWidth: 820 },
+  sub: { fontSize:16, color: 'var(--t3)', marginTop: 4, marginBottom: 18 },
+  card: { border: '1px solid var(--bdr)', borderRadius: 14, background: 'var(--bg1)', padding: 18, marginBottom: 16 },
   h2: { fontSize: 15.5, fontWeight: 800, color: 'var(--t1)', margin: '0 0 12px' },
-  label: { display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--t2)', marginBottom: 6 },
-  input: { width: '100%', boxSizing: 'border-box', border: '1px solid var(--bdr2)', borderRadius: 10, padding: '9px 12px', fontSize: 13.5, fontFamily: 'inherit', color: 'var(--t1)', background: 'var(--bg2)', outline: 'none' },
-  ta: { width: '100%', boxSizing: 'border-box', border: '1px solid var(--bdr2)', borderRadius: 10, padding: '9px 12px', fontSize: 13, fontFamily: 'var(--font-mono, monospace)', color: 'var(--t1)', background: 'var(--bg2)', outline: 'none', minHeight: 64, resize: 'vertical' },
+  label: { display: 'block', fontSize:15, fontWeight: 700, color: 'var(--t2)', marginBottom: 6 },
+  input: { width: '100%', boxSizing: 'border-box', border: '1px solid var(--bdr2)', borderRadius: 10, padding: '9px 12px', fontSize:16, fontFamily: 'inherit', color: 'var(--t1)', background: 'var(--bg2)', outline: 'none' },
+  ta: { width: '100%', boxSizing: 'border-box', border: '1px solid var(--bdr2)', borderRadius: 10, padding: '9px 12px', fontSize:16, fontFamily: 'var(--font-mono, monospace)', color: 'var(--t1)', background: 'var(--bg2)', outline: 'none', minHeight: 64, resize: 'vertical' },
   field: { marginBottom: 12 },
   row2: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 },
   row3: { display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 },
-  hint: { fontSize: 11.5, color: 'var(--t4)', marginTop: 5, lineHeight: 1.45 },
-  btn: { padding: '8px 16px', borderRadius: 8, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 700, fontFamily: 'inherit', background: 'var(--acc)', color: '#0b0c10' },
-  ghost: { padding: '7px 12px', borderRadius: 8, cursor: 'pointer', fontSize: 12.5, fontWeight: 700, fontFamily: 'inherit', background: 'transparent', color: 'var(--t2)', border: '1px solid var(--bdr2)' },
-  ok: { fontSize: 12.5, color: 'var(--grn)', fontWeight: 700 },
-  err: { fontSize: 12, color: 'var(--red)' },
-  empty: { textAlign: 'center', padding: '60px 20px', color: 'var(--t3)', fontSize: 14 },
-  pill: { display: 'inline-block', padding: '2px 9px', borderRadius: 99, fontSize: 11, fontWeight: 700, background: 'var(--bg2)', border: '1px solid var(--bdr2)', color: 'var(--t2)' },
+  hint: { fontSize:15, color: 'var(--t4)', marginTop: 5, lineHeight: 1.45 },
+  btn: { padding: '8px 16px', borderRadius: 8, border: 'none', cursor: 'pointer', fontSize:17, fontWeight: 700, fontFamily: 'inherit', background: 'var(--acc)', color: '#0b0c10' },
+  ghost: { padding: '7px 12px', borderRadius: 8, cursor: 'pointer', fontSize:17, fontWeight: 700, fontFamily: 'inherit', background: 'transparent', color: 'var(--t2)', border: '1px solid var(--bdr2)' },
+  ok: { fontSize:17, color: 'var(--grn)', fontWeight: 700 },
+  err: { fontSize:15, color: 'var(--red)' },
+  empty: { textAlign: 'center', padding: '60px 20px', color: 'var(--t3)', fontSize:17 },
+  pill: { display: 'inline-block', padding: '2px 9px', borderRadius: 99, fontSize:15, fontWeight: 700, background: 'var(--bg2)', border: '1px solid var(--bdr2)', color: 'var(--t2)' },
   row: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '12px 0', borderTop: '1px solid var(--bdr2)' },
 };
 
@@ -204,8 +204,8 @@ export default function Campaigns() {
     return (
       <div key={c.id} style={S.row}>
         <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--t1)' }}>{c.name} <span style={{ ...S.pill, marginLeft: 6, color: STATUS_COLOR[c.status] || 'var(--t2)' }}>{ended ? 'ended' : c.status}</span><SiteBadge scope={scope} ids={rowSiteIds('campaign', c)} /></div>
-          <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 2 }}>
+          <div style={{ fontSize:17, fontWeight: 700, color: 'var(--t1)' }}>{c.name} <span style={{ ...S.pill, marginLeft: 6, color: STATUS_COLOR[c.status] || 'var(--t2)' }}>{ended ? 'ended' : c.status}</span><SiteBadge scope={scope} ids={rowSiteIds('campaign', c)} /></div>
+          <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>
             {c.type === 'automation'
               ? `Automation · ${c.trigger?.type || '—'}${c.trigger?.type === 'birthday' ? ` (${c.trigger.days_before ?? 7}d before)` : c.trigger?.type === 'lapsed' ? ` (${c.trigger.days ?? 30}d)` : c.trigger?.type === 'recurring' ? ` (${c.trigger.recurrence || 'weekly'})` : ''}`
               : c.schedule?.send_at ? `Scheduled · ${atVenue(c.schedule.send_at)}` : 'One-off'} · {c.channel}{c.offer_id ? ' · offer ✓' : ''}{c.exclusion_segment_id ? ' · excl ✓' : ''}{c.last_run_at ? ` · last run ${dateNumeric(c.last_run_at)}` : ''}
@@ -232,9 +232,12 @@ export default function Campaigns() {
   if (!supabase || !locId) return <div style={S.empty}>Pick a location to manage campaigns.</div>;
 
   return (
-    <div>
-      <h1 style={S.h1}>Campaigns</h1>
-      <div style={S.sub}>Automations (birthday, win-back) and one-off sends. Attach an offer to give each recipient a unique single-use code. Automations run daily; consent &amp; suppression are always checked at send time.</div>
+    <div className="sv-form sv-report" style={{ padding: '24px 32px 40px', overflowY: 'auto', height: '100%', boxSizing: 'border-box' }}>
+      <div className="sv-hello" style={{ display: 'block' }}>
+        <div className="sv-where">Customers</div>
+        <h1 className="sv-h1">Campaigns</h1>
+        <p className="sv-sub">Automations (birthday, win-back) and one-off sends. Attach an offer to give each recipient a unique single-use code. Automations run daily; consent &amp; suppression are always checked at send time.</p>
+      </div>
       <MarketingSitesBar scope={scope} what="campaigns" />
 
       {/* List */}
@@ -365,7 +368,7 @@ export default function Campaigns() {
               <div style={S.field}>
                 <label style={S.label}>Email subject{(editing.variants?.length || 0) >= 2 ? ' A' : ''}</label>
                 <input style={S.input} value={editing.subject} onChange={(e) => setEditing({ ...editing, subject: e.target.value })} placeholder="Happy birthday {{first_name}}!" />
-                <label style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 8, fontSize: 12, color: 'var(--t2)', cursor: 'pointer', fontWeight: 600 }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 8, fontSize:15, color: 'var(--t2)', cursor: 'pointer', fontWeight: 600 }}>
                   <input type="checkbox" checked={(editing.variants?.length || 0) >= 2}
                     onChange={(e) => setEditing({ ...editing, variants: e.target.checked ? [{ key: 'a', subject: editing.subject || '' }, { key: 'b', subject: '' }] : [] })} />
                   A/B test the subject line
@@ -387,7 +390,7 @@ export default function Campaigns() {
             <div style={S.field}>
               <label style={S.label}>SMS message</label>
               <div style={{ marginBottom: 6 }}>
-                {MERGE_TAGS.map(([tag]) => <button key={tag} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => insertSmsTag(tag)} style={{ padding: '3px 8px', borderRadius: 99, border: '1px solid var(--bdr2)', background: 'var(--bg2)', color: 'var(--t2)', cursor: 'pointer', fontSize: 11, fontWeight: 700, marginRight: 5, fontFamily: 'var(--font-mono, monospace)' }}>{tag}</button>)}
+                {MERGE_TAGS.map(([tag]) => <button key={tag} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => insertSmsTag(tag)} style={{ padding: '3px 8px', borderRadius: 99, border: '1px solid var(--bdr2)', background: 'var(--bg2)', color: 'var(--t2)', cursor: 'pointer', fontSize:15, fontWeight: 700, marginRight: 5, fontFamily: 'var(--font-mono, monospace)' }}>{tag}</button>)}
               </div>
               <textarea ref={smsRef} style={{ ...S.ta, minHeight: 64, fontFamily: 'inherit' }} value={editing.sms_body} onChange={(e) => setEditing({ ...editing, sms_body: e.target.value })} placeholder="Happy birthday {{first_name}}! Your code: {{promo_code}}" />
               <div style={S.hint}>{smsLen} chars · {smsSegments} SMS segment{smsSegments === 1 ? '' : 's'} · a “Reply STOP to opt out” line is appended automatically.</div>
@@ -397,7 +400,7 @@ export default function Campaigns() {
 
           {/* Send test */}
           <div style={{ marginTop: 14, padding: 12, border: '1px solid var(--bdr2)', borderRadius: 10, background: 'var(--bg2)' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--t2)', marginBottom: 8 }}>Send a test (uses sample data; nothing sends to your customers)</div>
+            <div style={{ fontSize:15, fontWeight: 700, color: 'var(--t2)', marginBottom: 8 }}>Send a test (uses sample data; nothing sends to your customers)</div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
               {(editing.channel === 'email' || editing.channel === 'both') && <input style={{ ...S.input, maxWidth: 220 }} value={test.email} onChange={(e) => setTest({ ...test, email: e.target.value })} placeholder="you@example.com" />}
               {(editing.channel === 'sms' || editing.channel === 'both') && <input style={{ ...S.input, maxWidth: 180 }} value={test.phone} onChange={(e) => setTest({ ...test, phone: e.target.value })} placeholder={activeCountry() === 'US' ? '+1801…' : '+447…'} />}
@@ -426,8 +429,8 @@ export default function Campaigns() {
           {(runsView.runs || []).length === 0 && <div style={S.hint}>No runs yet. Use “Run now” or activate the campaign.</div>}
           {(runsView.runs || []).map((r) => (
             <div key={r.id} style={{ ...S.row, paddingTop: 8, paddingBottom: 8 }}>
-              <div style={{ fontSize: 12.5, color: 'var(--t2)' }}>{atVenue(r.run_at)} <span style={{ ...S.pill, marginLeft: 6 }}>{r.status}</span></div>
-              <div style={{ fontSize: 12, color: 'var(--t3)' }}>{r.candidates} matched · {r.sent} sent · {r.skipped} skipped{r.failed ? ` · ${r.failed} failed` : ''}</div>
+              <div style={{ fontSize:16, color: 'var(--t2)' }}>{atVenue(r.run_at)} <span style={{ ...S.pill, marginLeft: 6 }}>{r.status}</span></div>
+              <div style={{ fontSize:15, color: 'var(--t3)' }}>{r.candidates} matched · {r.sent} sent · {r.skipped} skipped{r.failed ? ` · ${r.failed} failed` : ''}</div>
             </div>
           ))}
           {(() => {
@@ -441,15 +444,15 @@ export default function Campaigns() {
             const winnerKey = enough && top && (top.redeemed > 0 || top.clicked > 0 || top.opened > 0) ? top.variant : null;
             return (
               <div style={{ marginTop: 14 }}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--t2)', marginBottom: 6 }}>A/B subject test</div>
+                <div style={{ fontSize:15, fontWeight: 700, color: 'var(--t2)', marginBottom: 6 }}>A/B subject test</div>
                 {ab.sort((a, b) => String(a.variant).localeCompare(String(b.variant))).map((r) => (
                   <div key={r.variant} style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 10, alignItems: 'center', padding: '9px 0', borderTop: '1px solid var(--bdr2)' }}>
                     <div style={{ minWidth: 0 }}>
                       <span style={{ ...S.pill }}>{String(r.variant).toUpperCase()}</span>
                       {winnerKey === r.variant && <span style={{ ...S.pill, marginLeft: 6, color: 'var(--grn)', borderColor: 'var(--grn)' }}>✓ winner</span>}
-                      <div style={{ fontSize: 12, color: 'var(--t2)', marginTop: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={subjOf(r.variant)}>{subjOf(r.variant)}</div>
+                      <div style={{ fontSize:15, color: 'var(--t2)', marginTop: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={subjOf(r.variant)}>{subjOf(r.variant)}</div>
                     </div>
-                    <div style={{ textAlign: 'right', fontSize: 12, color: 'var(--t3)', whiteSpace: 'nowrap' }}>
+                    <div style={{ textAlign: 'right', fontSize:15, color: 'var(--t3)', whiteSpace: 'nowrap' }}>
                       <span style={{ color: 'var(--t1)', fontWeight: 700 }}>{r.sent}</span> sent · {pct(r.opened, r.sent)}% open · {pct(r.clicked, r.sent)}% click{r.redeemed ? <> · <span style={{ color: 'var(--t1)', fontWeight: 700 }}>{r.redeemed}</span> redeemed</> : ''}
                     </div>
                   </div>
@@ -460,9 +463,9 @@ export default function Campaigns() {
           })()}
           {(runsView.sends || []).length > 0 && (
             <div style={{ marginTop: 12 }}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--t2)', marginBottom: 4 }}>Recent sends</div>
+              <div style={{ fontSize:15, fontWeight: 700, color: 'var(--t2)', marginBottom: 4 }}>Recent sends</div>
               {runsView.sends.slice(0, 20).map((s, i) => (
-                <div key={i} style={{ fontSize: 12, color: 'var(--t3)' }}>· {dateNumeric(s.created_at)} — {s.channel} — {s.status}{s.promo_code ? ` — ${s.promo_code}` : ''}</div>
+                <div key={i} style={{ fontSize:15, color: 'var(--t3)' }}>· {dateNumeric(s.created_at)} — {s.channel} — {s.status}{s.promo_code ? ` — ${s.promo_code}` : ''}</div>
               ))}
             </div>
           )}

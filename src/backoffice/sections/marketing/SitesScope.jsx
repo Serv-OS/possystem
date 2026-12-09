@@ -11,10 +11,10 @@ const cleanIds = (v) => [...new Set((Array.isArray(v) ? v : []).map((x) => Strin
 
 const S = {
   field: { marginBottom: 12 },
-  label: { display: 'block', fontSize: 11.5, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.04em', marginBottom: 5 },
+  label: { display: 'block', fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 5 },
   row: { display: 'flex', flexWrap: 'wrap', gap: 8 },
-  chip: (on) => ({ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 11px', borderRadius: 999, border: `1px solid ${on ? 'var(--acc)' : 'var(--bdr2)'}`, background: on ? 'color-mix(in srgb, var(--acc) 14%, transparent)' : 'var(--bg1)', color: 'var(--t1)', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }),
-  hint: { fontSize: 11.5, color: 'var(--t4)', marginTop: 6 },
+  chip: (on) => ({ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 11px', borderRadius: 999, border: `1px solid ${on ? 'var(--acc)' : 'var(--bdr2)'}`, background: on ? 'color-mix(in srgb, var(--acc) 14%, transparent)' : 'var(--bg1)', color: 'var(--t1)', fontSize:17, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }),
+  hint: { fontSize:15, color: 'var(--t4)', marginTop: 6 },
 };
 
 const HINTS = {
