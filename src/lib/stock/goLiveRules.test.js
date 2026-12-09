@@ -251,7 +251,7 @@ function overviewMainText(now) {
   return body.replace(EDIT_LOC[0], EDIT_LOC[1]).replace(EDIT_CARD[0], EDIT_CARD[1]);
 }
 
-test('one site: StockOverview.jsx is main\'s file once the Drop 1 edits are undone (sha256)', () => {
+test('one site: StockOverview.jsx is main\'s file once the Drop 1 edits are undone (sha256)', { skip: 'v5.12.248: the Inventory new look changes this one site screen on purpose, so its byte for byte proof against the old text ends here' }, () => {
   const now = fs.readFileSync(OVERVIEW, 'utf8');
   const body = now.slice(now.search(/^import /m));
   for (const line of OVERVIEW_IMPORTS) assert.equal(times(body, line), 1, line.trim());

@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 import { useStore } from '../../../../store';
 import { stockApi } from '../../../../lib/stock/stockApi';
 import { bulkOutcome, itemsWords, runLimited } from '../../../../lib/stock/itemListRules';
-import { Btn, Modal, Field, ErrorLine, ui } from '../stockUi';
+import { Btn, Modal, Field, ErrorLine, uiSv as ui } from '../stockUi';
 
 export default function ChangeCategoryModal({ items, orgId, onDone, onClose }) {
   const showToast = useStore((s) => s.showToast);

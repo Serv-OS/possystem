@@ -4,7 +4,7 @@
 // (worked out on the pad, never stored as a par). Saved through stock_save_item_site (site facts).
 
 import { useState } from 'react';
-import { Modal, Btn, Field, ui } from '../stockUi';
+import { Modal, Btn, Field, uiSv as ui } from '../stockUi';
 import { parsFromTyped } from '../../../../lib/stock/purchasingRules';
 
 const DAYS = [[1, 'Monday'], [2, 'Tuesday'], [3, 'Wednesday'], [4, 'Thursday'], [5, 'Friday'], [6, 'Saturday'], [0, 'Sunday']];
@@ -30,7 +30,7 @@ export default function ParByWeekdayPopover({ item, site, onSave, onClose }) {
       footer={<><Btn onClick={onClose}>Cancel</Btn><span style={{ marginLeft: 'auto' }} /><Btn kind="primary" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</Btn></>}>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
         {DAYS.map(([d, name]) => (
-          <label key={d} style={{ fontSize: 13, display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'space-between' }}>{name}
+          <label key={d} style={{ fontSize:16, display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'space-between' }}>{name}
             <input inputMode="decimal" value={typed[d]} onChange={(e) => setTyped((t) => ({ ...t, [d]: e.target.value }))} style={{ ...ui.input, width: 90, textAlign: 'right' }} aria-label={`Par on ${name}`} />
           </label>
         ))}

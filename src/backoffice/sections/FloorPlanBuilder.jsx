@@ -213,10 +213,12 @@ export default function FloorPlanBuilder() {
   // positions do not change: the zoom is only how the builder draws them, and drags are divided
   // back by it. The plan area is the room the tables use plus space to add more.
   const planTables = tablesForThisLocation.filter(t => !t.parentId);
-  const planW = Math.max(480, ...planTables.map(t => num(t.x) + num(t.w) + 120));
-  const planH = Math.max(320, ...planTables.map(t => num(t.y) + num(t.h) + 100));
+  // 5.12.249 (Peter: "its like too zoomed in"): a small plan is never blown up. The plan is at least
+  // 800 x 500 and Fit never goes past 1.25 times, so a handful of tables stays table sized.
+  const planW = Math.max(800, ...planTables.map(t => num(t.x) + num(t.w) + 120));
+  const planH = Math.max(500, ...planTables.map(t => num(t.y) + num(t.h) + 100));
   const fitZoom = boardSize.w > 0
-    ? Math.min(2.4, Math.max(0.6, Math.min((boardSize.w - 48) / planW, (boardSize.h - 48) / planH)))
+    ? Math.min(1.25, Math.max(0.6, Math.min((boardSize.w - 48) / planW, (boardSize.h - 48) / planH)))
     : 1;
   const zoom = zoomPick ?? fitZoom;
   zoomRef.current = zoom;
@@ -775,11 +777,23 @@ export default function FloorPlanBuilder() {
                   boxShadow: isSelected ? `0 0 0 4px ${sColor}28, 0 2px 8px rgba(0,0,0,.1)` : '0 1px 3px rgba(0,0,0,.05)',
                   cursor: dragging === table.id ? 'grabbing' : 'grab',
                   display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center',
-                  gap:2, transition:'box-shadow .1s, background .1s', userSelect:'none',
+                  gap:2, transition:'box-shadow .1s, background .1s', userSelect:'none', overflow:'visible', boxSizing:'border-box',
                 }}
               >
-                <div style={{ fontSize: table.w > 80 ? 15 : 12, fontWeight:800, color:sColor, letterSpacing:'-.01em', pointerEvents:'none' }}>{table.label}</div>
-                <div style={{ fontSize:11, color:sColor, opacity:.8, pointerEvents:'none' }}>{table.maxCovers} seats</div>
+                {/* 5.12.249: a small table never spills its words (Peter: "if you make the tables too small this happens").
+                    The words shrink with the table, stay on one line, and the seats drop to a number, then go. */}
+                {(() => {
+                  const side = Math.min(num(table.w) || 60, num(table.h) || 60);
+                  const labelSize = side >= 80 ? 15 : side >= 56 ? 12 : 10;
+                  const seats = side >= 70 ? `${table.maxCovers} seats` : side >= 44 ? String(table.maxCovers) : null;
+                  const line = { maxWidth:'100%', padding:'0 4px', boxSizing:'border-box', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', lineHeight:1.15, textAlign:'center', pointerEvents:'none' };
+                  return (
+                    <>
+                      <div style={{ ...line, fontSize: labelSize, fontWeight:800, color:sColor, letterSpacing:'-.01em' }}>{table.label}</div>
+                      {seats && <div style={{ ...line, fontSize: Math.max(9, labelSize - 2), color:sColor, opacity:.8 }} title={`${table.maxCovers} seats`}>{seats}</div>}
+                    </>
+                  );
+                })()}
                 {isActive && <div style={{ width:6, height:6, borderRadius:'50%', background:sColor, position:'absolute', top:4, right:4 }}/>}
                 {isSelected && <div style={{ position:'absolute', top:-8, right:-8, width:16, height:16, borderRadius:'50%', background:sColor, display:'flex', alignItems:'center', justifyContent:'center', fontSize:9, color:'#fff', fontWeight:800 }}>✓</div>}
               </div>

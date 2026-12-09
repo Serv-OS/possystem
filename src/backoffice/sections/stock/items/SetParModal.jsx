@@ -10,7 +10,7 @@ import { useStore } from '../../../../store';
 import { stockApi } from '../../../../lib/stock/stockApi';
 import { countPackOf } from '../../../../lib/stock/packPrice';
 import { bulkOutcome, itemsWords, parPlan, runLimited } from '../../../../lib/stock/itemListRules';
-import { Btn, Modal, Segmented, SiteChecklist, Field, ui } from '../stockUi';
+import { Btn, Modal, Segmented, SiteChecklist, Field, uiSv as ui } from '../stockUi';
 
 const FIELDS = [['par', 'Par'], ['reorder', 'Reorder at'], ['min', 'Min']];
 const box = { ...ui.input, width: 90 };
@@ -80,7 +80,7 @@ export default function SetParModal({ items, sites, groups = [], onDone, onClose
           </div>
           {sites.map((s) => (
             <div key={s.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(120px, 1fr) repeat(3, 100px)', gap: 8, alignItems: 'center' }}>
-              <span style={{ fontSize: 13, fontWeight: 700 }}>{s.name}</span>
+              <span style={{ fontSize:17, fontWeight: 700 }}>{s.name}</span>
               {FIELDS.map(([k, label]) => (
                 <input key={k} type="number" min="0" step="any" value={per[s.id]?.[k] ?? ''} aria-label={`${label} at ${s.name}`} style={box}
                   onChange={(e) => setPer((p) => ({ ...p, [s.id]: { ...(p[s.id] || {}), [k]: e.target.value } }))} />

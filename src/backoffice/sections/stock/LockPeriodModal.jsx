@@ -11,7 +11,7 @@ import { money } from '../../../lib/currency';
 import { useSiteCurrency } from './useSiteCurrency';
 import { stockApi } from '../../../lib/stock/stockApi';
 import { lockProblem, periodWords, snapshotRows, dayMonWords } from '../../../lib/stock/countPlanRules';
-import { Modal, Btn, Field, Notice, Pill, ui, ErrorLine, EmptyLine } from './stockUi';
+import { Modal, Btn, Field, Notice, Pill, uiSv as ui, ErrorLine, EmptyLine } from './stockUi';
 import { getVenueClock } from '../../../lib/locationTime';
 import { venueToday } from '../../../lib/venueDates';
 
@@ -23,8 +23,8 @@ function Figures({ metrics, cur = null }) {
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 8, marginTop: 8 }}>
       {rows.map((r) => (
         <div key={r.key} style={{ background: 'var(--bg2)', borderRadius: 8, padding: '8px 10px' }}>
-          <div style={{ fontSize: 11, color: 'var(--t3)' }}>{r.label}</div>
-          <div style={{ fontSize: 14, fontWeight: 700 }}>{r.pct ? `${r.value.toFixed(1)}%` : money(r.value, cur)}</div>
+          <div style={{ fontSize:15, color: 'var(--t3)' }}>{r.label}</div>
+          <div style={{ fontSize:17, fontWeight: 700 }}>{r.pct ? `${r.value.toFixed(1)}%` : money(r.value, cur)}</div>
         </div>
       ))}
     </div>
@@ -97,7 +97,7 @@ export default function LockPeriodModal({ siteId, onClose }) {
       )}
       <div style={{ ...ui.label, marginTop: 20 }}>Periods</div>
       <ErrorLine error={error} />
-      {periods === null && <div style={{ fontSize: 13, color: 'var(--t3)' }}>Loading…</div>}
+      {periods === null && <div style={{ fontSize:16, color: 'var(--t3)' }}>Loading…</div>}
       {periods && periods.length === 0 && !error && <EmptyLine>No locked periods at this site.</EmptyLine>}
       {(periods || []).map((p) => {
         const snap = (p.stock_period_snapshots || [])[0];
@@ -107,7 +107,7 @@ export default function LockPeriodModal({ siteId, onClose }) {
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <b>{dayMonWords(p.from_day)} to {dayMonWords(p.to_day)}</b>
               <Pill tone={isLocked ? 'neutral' : 'warn'}>{isLocked ? 'Locked' : 'Unlocked'}</Pill>
-              <span style={{ fontSize: 12.5, color: 'var(--t3)' }}>{periodWords(p)}</span>
+              <span style={{ fontSize:16, color: 'var(--t3)' }}>{periodWords(p)}</span>
               {isLocked && unlocking?.id !== p.id && <Btn small style={{ marginLeft: 'auto' }} onClick={() => setUnlocking({ id: p.id, reason: '' })}>Unlock</Btn>}
             </div>
             {snap?.metrics && <Figures metrics={snap.metrics} cur={cur} />}

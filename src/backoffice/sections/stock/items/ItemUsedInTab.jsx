@@ -9,11 +9,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStockScope } from '../../../StockScope';
 import { stockApi } from '../../../../lib/stock/stockApi';
 import { sitesText } from '../../../../lib/stock/siteScope';
-import { Pill, TableWrap, Th, Td, ShowMore, ErrorLine, EmptyLine, ui } from '../stockUi';
+import { Pill, TableWrap, Th, Td, ShowMore, ErrorLine, EmptyLine, uiSv as ui } from '../stockUi';
 
 const KIND_WORDS = Object.freeze({ batch: 'Batch', prep: 'Prep' });
 const trim = (v) => { const n = Number(v); return Number.isFinite(n) ? String(Math.round(n * 1000) / 1000) : ''; };
-const linkBtn = { background: 'none', border: 'none', padding: 0, color: 'var(--t1)', fontWeight: 700, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', fontSize: 13 };
+const linkBtn = { background: 'none', border: 'none', padding: 0, color: 'var(--t1)', fontWeight: 700, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', fontSize:17 };
 
 export default function ItemUsedInTab({ detail }) {
   const sc = useStockScope();

@@ -10,7 +10,7 @@ import { useStore } from '../../../store';
 import { stockApi } from '../../../lib/stock/stockApi';
 import { moveItem } from '../../../lib/stock/countPlanRules';
 import { useStockScope } from '../../StockScope';
-import { Btn, Field, Sheet, SiteChecklist, ui, ErrorLine, EmptyLine, useConfirm } from './stockUi';
+import { Btn, Field, Sheet, SiteChecklist, uiSv as ui, ErrorLine, EmptyLine, useConfirm } from './stockUi';
 import ShelfOrderEditor from './ShelfOrderEditor';
 
 function ItemSearch({ orgId, onPick, taken }) {
@@ -31,7 +31,7 @@ function ItemSearch({ orgId, onPick, taken }) {
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Add a company item..." style={ui.input} />
       {shown.length > 0 && (
         <div style={{ position: 'absolute', zIndex: 5, left: 0, right: 0, background: 'var(--bg2)', border: '1px solid var(--bdr)', borderRadius: 8, marginTop: 4, maxHeight: 240, overflowY: 'auto' }}>
-          {shown.map((h) => <div key={h.id} onClick={() => { onPick({ id: h.id, name: h.name }); setQ(''); }} style={{ padding: '8px 12px', cursor: 'pointer', fontSize: 13 }}>{h.name}</div>)}
+          {shown.map((h) => <div key={h.id} onClick={() => { onPick({ id: h.id, name: h.name }); setQ(''); }} style={{ padding: '8px 12px', cursor: 'pointer', fontSize:16 }}>{h.name}</div>)}
         </div>
       )}
     </div>
@@ -103,7 +103,7 @@ export default function CountTemplatesPanel({ orgCtx = null }) {
         <Btn kind="primary" onClick={() => open(null)}>New template</Btn>
       </div>
       <ErrorLine error={error} />
-      {list === null && <div style={{ fontSize: 13, color: 'var(--t3)' }}>Loading…</div>}
+      {list === null && <div style={{ fontSize:16, color: 'var(--t3)' }}>Loading…</div>}
       {list && list.length === 0 && !error && <EmptyLine>No count templates yet.</EmptyLine>}
       {(list || []).map((t) => {
         const n = (t.stock_count_template_lines || []).length;
@@ -136,7 +136,7 @@ export default function CountTemplatesPanel({ orgCtx = null }) {
             <ItemSearch orgId={orgId} taken={taken} onPick={(it) => setDraft((d) => ({ ...d, items: [...d.items, it] }))} />
             <div style={{ marginTop: 8, maxHeight: 320, overflowY: 'auto' }}>
               {draft.items.map((x, i) => (
-                <div key={x.id} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '5px 4px', borderBottom: '1px solid var(--bdr)', fontSize: 13 }}>
+                <div key={x.id} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '5px 4px', borderBottom: '1px solid var(--bdr)', fontSize:16 }}>
                   <span style={{ flex: 1 }}>{x.name}</span>
                   <Btn small kind="soft" disabled={i === 0} onClick={() => setDraft((d) => ({ ...d, items: moveItem(d.items, i, i - 1) }))}>Up</Btn>
                   <Btn small kind="soft" disabled={i === draft.items.length - 1} onClick={() => setDraft((d) => ({ ...d, items: moveItem(d.items, i, i + 1) }))}>Down</Btn>

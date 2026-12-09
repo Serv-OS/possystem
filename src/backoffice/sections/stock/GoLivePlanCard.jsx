@@ -18,7 +18,7 @@ import { supabase } from '../../../lib/supabase';
 import { useStockScope } from '../../StockScope';
 import { stockApi } from '../../../lib/stock/stockApi';
 import { planLines, planShows, todayIn, goLiveStepPatch, isoDay } from '../../../lib/stock/goLiveRules';
-import { Btn, Pill, ErrorLine, ui } from './stockUi';
+import { Btn, Pill, ErrorLine, uiSv as ui } from './stockUi';
 
 const card = { background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 14, padding: 18 };
 const rowStyle = { display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px', borderRadius: 10, background: 'var(--bg2)', border: '1px solid var(--bdr)', flexWrap: 'wrap' };
@@ -88,7 +88,7 @@ export default function GoLivePlanCard({ siteId }) {
     <div style={card} data-testid="stock-golive-plan">
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 10 }}>
         <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--t1)' }}>Go live plan for {sc.siteName(siteId) || 'this site'}</div>
-        <div style={{ fontSize: 12, color: 'var(--t3)' }}>{lines.length - left}/{lines.length} done</div>
+        <div style={{ fontSize:15, color: 'var(--t3)' }}>{lines.length - left}/{lines.length} done</div>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {lines.map((l, i) => {
@@ -101,16 +101,16 @@ export default function GoLivePlanCard({ siteId }) {
                 <input type="checkbox" checked={done} disabled={!!busy} aria-label={`${l.label}: done`}
                   onChange={() => save(l, { done: !done })} style={{ width: 18, height: 18, flexShrink: 0, cursor: busy ? 'default' : 'pointer' }} />
               ) : (
-                <div aria-hidden="true" style={{ width: 22, height: 22, borderRadius: '50%', flexShrink: 0, display: 'grid', placeItems: 'center', fontSize: 12, fontWeight: 800,
+                <div aria-hidden="true" style={{ width: 22, height: 22, borderRadius: '50%', flexShrink: 0, display: 'grid', placeItems: 'center', fontSize:15, fontWeight: 800,
                   background: done ? 'var(--grn, #16a34a)' : 'var(--bg4, var(--bg3))', color: done ? '#fff' : 'var(--t3)' }}>{done ? '✓' : i + 1}</div>
               )}
               <div style={{ flex: '1 1 180px', minWidth: 0 }}>
-                <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--t1)' }}>{l.label}</div>
-                <div style={{ fontSize: 11.5, color: l.late ? 'var(--red)' : 'var(--t3)', marginTop: 1 }}>
+                <div style={{ fontSize:17, fontWeight: 600, color: 'var(--t1)' }}>{l.label}</div>
+                <div style={{ fontSize:15, color: l.late ? 'var(--red)' : 'var(--t3)', marginTop: 1 }}>
                   {saving ? 'Saving…' : l.words}
                   {l.auto && !done ? ' · Ticks itself when it happens.' : ''}
                 </div>
-                {l.note && <div style={{ fontSize: 11.5, color: 'var(--t4)', marginTop: 2 }}>{l.note}</div>}
+                {l.note && <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 2 }}>{l.note}</div>}
               </div>
               {l.late && <Pill tone="bad">Late</Pill>}
               {done && !l.late && <Pill tone="good">Done</Pill>}
@@ -118,7 +118,7 @@ export default function GoLivePlanCard({ siteId }) {
                 // The day saves on Save, never per key: a date box sends a new value for every
                 // figure typed into its year, and each would be a save.
                 <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.05em' }} htmlFor={`golive-day-${l.step}`}>Due</label>
+                  <label style={{ fontSize:15, fontWeight: 700, color: 'var(--t3)' }} htmlFor={`golive-day-${l.step}`}>Due</label>
                   <input id={`golive-day-${l.step}`} type="date" value={dayOpen.day} disabled={!!busy}
                     onChange={(e) => setDayOpen({ step: l.step, day: e.target.value })}
                     style={{ ...ui.input, width: 150, padding: '5px 8px' }} />

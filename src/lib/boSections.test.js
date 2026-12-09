@@ -792,7 +792,8 @@ test('it is described as a screen lock wherever the rule lives', () => {
 
 test('Inventory overview and Online ordering: a button to another part the login is not shown is left out', () => {
   // v5.11.89 (Drop 1): plus the picker's one site and a key, so a picker change remounts the screen.
-  assert.match(boCode, /\{section === 'stock-overview' && <StockOverview setSection=\{setSection\} canOpen=\{canOpen\} siteId=\{stockSiteId\} key=\{stockSiteKey\} \/>\}/);
+  // v5.12.248: inside the Inventory new look wrapper.
+  assert.match(boCode, /\{section === 'stock-overview' && <InventoryLook><StockOverview setSection=\{setSection\} canOpen=\{canOpen\} siteId=\{stockSiteId\} key=\{stockSiteKey\} \/><\/InventoryLook>\}/);
   assert.match(boCode, /\{section === 'online'\s+&& <OnlineOrdering setSection=\{setSection\} canOpen=\{canOpen\} \/>\}/);
   const stock = code(read('../backoffice/sections/StockOverview.jsx'));
   assert.match(stock, /export default function StockOverview\(\{ setSection, canOpen = \(\) => true, siteId = null \}\)/);
@@ -918,13 +919,13 @@ test('Multi site menu: the screen reads the gate from the one access object, loa
 test('BackOfficeApp: the stock screens get the picker\'s one site; one site companies get the signed in venue', () => {
   const shell = boCode.slice(boCode.indexOf('<div className="bo-page-shell">'), boCode.indexOf('{showLocationSwitcher &&'));
   const want = [
-    "{section === 'stock-overview' && <StockOverview setSection={setSection} canOpen={canOpen} siteId={stockSiteId} key={stockSiteKey} />}",
+    "{section === 'stock-overview' && <InventoryLook><StockOverview setSection={setSection} canOpen={canOpen} siteId={stockSiteId} key={stockSiteKey} /></InventoryLook>}",
     "{section === 'stock-reports' && <StockSiteGate oneSiteId={stockSiteId}>{(id) => <StockReports siteId={id} />}</StockSiteGate>}",
-    "{section === 'stock-counts' && <StockSiteGate oneSiteId={stockSiteId}>{(id) => <StockCounts orgCtx={orgCtx} siteId={id} />}</StockSiteGate>}",
-    "{section === 'stock-areas' && <StockSiteGate oneSiteId={stockSiteId}>{(id) => <StockAreas orgCtx={orgCtx} siteId={id} />}</StockSiteGate>}",
-    "{section === 'stock-transfers' && <StockSiteGate oneSiteId={stockSiteId}>{(id) => <StockTransfers orgCtx={orgCtx} siteId={id} />}</StockSiteGate>}",
-    "{section === 'wastage'    && <StockSiteGate oneSiteId={stockSiteId}>{(id) => <Wastage siteId={id} />}</StockSiteGate>}",
-    "{section === 'stock-items' && <StockItems orgCtx={orgCtx} siteId={stockSiteId} />}",
+    "{section === 'stock-counts' && <InventoryLook><StockSiteGate oneSiteId={stockSiteId}>{(id) => <StockCounts orgCtx={orgCtx} siteId={id} />}</StockSiteGate></InventoryLook>}",
+    "{section === 'stock-areas' && <InventoryLook><StockSiteGate oneSiteId={stockSiteId}>{(id) => <StockAreas orgCtx={orgCtx} siteId={id} />}</StockSiteGate></InventoryLook>}",
+    "{section === 'stock-transfers' && <InventoryLook><StockSiteGate oneSiteId={stockSiteId}>{(id) => <StockTransfers orgCtx={orgCtx} siteId={id} />}</StockSiteGate></InventoryLook>}",
+    "{section === 'wastage'    && <InventoryLook><StockSiteGate oneSiteId={stockSiteId}>{(id) => <Wastage siteId={id} />}</StockSiteGate></InventoryLook>}",
+    "{section === 'stock-items' && <InventoryLook><StockItems orgCtx={orgCtx} siteId={stockSiteId} /></InventoryLook>}",
     // v5.11.93 (Drop 2): no gate on Recipes and Batches: their routers show the company view on All sites
     "{section === 'recipes'    && <Recipes orgCtx={orgCtx} siteId={stockSiteId} />}",
     "{section === 'batches'    && <Batches orgCtx={orgCtx} siteId={stockSiteId} />}",
@@ -943,7 +944,7 @@ test('BackOfficeApp: the stock screens get the picker\'s one site; one site comp
     "{section === 'central-kitchen' && <CentralKitchen orgCtx={orgCtx} />}",
   ];
   for (const line of want) assert.ok(shell.includes(line), line);
-  assert.ok(shell.includes("{section === 'inventory'  && <Inventory />}"), 'Daily counts stays the signed in venue\'s, unchanged');
+  assert.ok(shell.includes("{section === 'inventory'  && <InventoryLook><Inventory /></InventoryLook>}"), 'Daily counts stays the signed in venue\'s, unchanged');
   assert.doesNotMatch(boCode, /section === 'multi-site-stock'/, 'Menu > Multi site stock never comes back (v5.11.92 adds stock-gp under Reports instead)');
   // the one site: the signed in venue for a one site company and while loading (siteScope.oneSiteOf, tested)
   assert.match(boCode, /const stockOneSite = oneSiteOf\(stockScope, stockChoice, orgCtx\?\.locationId \|\| null\);\s+const stockSiteId = stockOneSite\?\.id \?\? null;\s+const stockSiteKey = stockSiteId \|\| 'all';/);

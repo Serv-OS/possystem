@@ -21,8 +21,8 @@ const choiceStyle = (disabled) => ({
 function Choice({ title, words, onClick, disabled, testId }) {
   return (
     <button type="button" onClick={disabled ? undefined : onClick} disabled={disabled} aria-disabled={disabled} data-testid={testId} style={choiceStyle(disabled)}>
-      <span style={{ display: 'block', fontSize: 13.5, fontWeight: 700, marginBottom: 3 }}>{title}</span>
-      <span style={{ display: 'block', fontSize: 12.5, color: 'var(--t3)', lineHeight: 1.45 }}>{words}</span>
+      <span style={{ display: 'block', fontSize:17, fontWeight: 700, marginBottom: 3 }}>{title}</span>
+      <span style={{ display: 'block', fontSize:16, color: 'var(--t3)', lineHeight: 1.45 }}>{words}</span>
     </button>
   );
 }
@@ -40,7 +40,7 @@ export default function UntickChoiceModal({ itemName, siteName, holds, usedBy = 
         <Choice testId="untick-runout" title="Stop ordering, run out" disabled={busy} onClick={() => onRunOut?.()}
           words={`It can no longer be ordered at ${siteName}. It stays on the counts until it reaches zero, then archives itself. Recipes there keep working until then.`} />
         <Choice testId="untick-remove" title="Remove now" disabled={busy || blocked} onClick={() => onRemoveNow?.()} words={removeWords} />
-        <div style={{ fontSize: 12.5, color: 'var(--t3)' }}>{busy ? 'Saving…' : 'Unticked rows are archived, never deleted.'}</div>
+        <div style={{ fontSize:16, color: 'var(--t3)' }}>{busy ? 'Saving…' : 'Unticked rows are archived, never deleted.'}</div>
       </div>
     </Modal>
   );

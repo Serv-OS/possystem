@@ -33,13 +33,13 @@ export default function BulkBar({ count, multi, onAction, onClear, jobs = [], on
   return (
     <div role="region" aria-label="Ticked items"
       style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', background: 'var(--t1)', color: 'var(--bg1)', borderRadius: 10, padding: '8px 12px' }}>
-      {count > 0 && <span style={{ fontSize: 13, fontWeight: 700, marginRight: 4 }}>{count} ticked</span>}
+      {count > 0 && <span style={{ fontSize:17, fontWeight: 700, marginRight: 4 }}>{count} ticked</span>}
       {count > 0 && bulkActions(multi).map((a) => (
         <Btn key={a.kind} small style={onDark} onClick={() => onAction(a.kind)}>{a.label}</Btn>
       ))}
-      {jobs.length > 0 && progress.line && <span role="status" style={{ fontSize: 12.5, opacity: 0.9 }}>{progress.line}</span>}
+      {jobs.length > 0 && progress.line && <span role="status" style={{ fontSize:16, opacity: 0.9 }}>{progress.line}</span>}
       {progress.failed.map((f) => (
-        <span key={f.id} role="alert" style={{ fontSize: 12.5, display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+        <span key={f.id} role="alert" style={{ fontSize:16, display: 'inline-flex', gap: 6, alignItems: 'center' }}>
           {f.words}
           {onRetry && <Btn small style={onDark} onClick={onRetry}>Try again</Btn>}
         </span>

@@ -1,5 +1,15 @@
 export const CHANGELOG = [
   {
+    v: '5.12.248',
+    date: '8 Dec 2026',
+    items: [
+      'Back Office, Inventory: new look on Overview, Stock items, Stock areas, Transfers, Stock counts, Wastage and Daily counts. Bigger text, bigger buttons and boxes, no labels in capitals, and every page uses the whole screen.',
+      'The pop ups and side panels inside Inventory (add to sites, set par, categories, count plans and the rest) have the new sizes too. Produce, Purchasing, Reports and the Multi site menu look the same as before.',
+      'Floor plan: a small table never spills its words. The name stays on one line, the seats show as a number, then hide on the smallest tables.',
+      'Floor plan: Fit no longer blows a small plan up. A few tables stay table sized.',
+    ],
+  },
+  {
     v: '5.12.247',
     date: '8 Dec 2026',
     items: [

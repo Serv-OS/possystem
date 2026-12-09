@@ -27,7 +27,7 @@ export default function CountDueStrip({ siteId }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 14 }}>
       {rows.map((r) => (
-        <div key={`${r.plan_id}:${r.due_day || ''}`} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 14px', borderRadius: 10, background: 'var(--bg1)', border: '1px solid var(--bdr)', fontSize: 13, color: 'var(--t1)' }}>
+        <div key={`${r.plan_id}:${r.due_day || ''}`} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 14px', borderRadius: 10, background: 'var(--bg1)', border: '1px solid var(--bdr)', fontSize:16, color: 'var(--t1)' }}>
           <Pill tone={r.tone}>{r.pill}</Pill>
           <span>{r.text}</span>
         </div>

@@ -24,7 +24,7 @@ import { stockApi } from '../../../lib/stock/stockApi';
 import { COST_RULES, COST_RULE_WORDS } from '../../../lib/stock/phase0Rules';
 import { settingsOf, ruleAt } from '../../../lib/stock/goLiveRules';
 import { ownsCompany } from '../../../lib/stock/stockControlWords';
-import { Btn, ErrorLine, ui } from './stockUi';
+import { Btn, ErrorLine, uiSv as ui } from './stockUi';
 import LockLine from './LockLine';
 import { companyLimitsForm, companyLimitsPatch } from '../../../lib/stock/countPlanRules';
 import { reasonsToSave, moveReason, WASTE_REASONS } from '../../../lib/stock/wasteReasons';
@@ -69,8 +69,8 @@ function RuleList({ name, value, disabled, onPick }) {
     <label key={r} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '6px 0', cursor: disabled ? 'default' : 'pointer' }}>
       <input type="radio" name={name} checked={value === r} disabled={disabled} onChange={() => onPick(r)} />
       <span>
-        <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--t1)' }}>{COST_RULE_WORDS[r].label}{r === 'price_list' ? ' (the default)' : ''}</span>
-        <span style={{ display: 'block', fontSize: 11.5, color: 'var(--t3)', marginTop: 2 }}>{COST_RULE_WORDS[r].help}</span>
+        <span style={{ fontSize:17, fontWeight: 600, color: 'var(--t1)' }}>{COST_RULE_WORDS[r].label}{r === 'price_list' ? ' (the default)' : ''}</span>
+        <span style={{ display: 'block', fontSize:15, color: 'var(--t3)', marginTop: 2 }}>{COST_RULE_WORDS[r].help}</span>
       </span>
     </label>
   ));
@@ -111,10 +111,10 @@ export default function CompanySettingsCard({ orgId }) {
   return (
     <div style={card} data-testid="stock-company-settings">
       <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--t1)', marginBottom: 10 }}>Company stock settings</div>
-      <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--t1)' }}>Cost here</div>
-      <div style={{ fontSize: 12, color: 'var(--t3)', marginBottom: 4 }}>Applies to every site.</div>
+      <div style={{ fontSize:17, fontWeight: 700, color: 'var(--t1)' }}>Cost here</div>
+      <div style={{ fontSize:15, color: 'var(--t3)', marginBottom: 4 }}>Applies to every site.</div>
       {error && <ErrorLine error={error} />}
-      {!settings && !error && <div style={{ fontSize: 12, color: 'var(--t3)', padding: '6px 0' }}>Loading{'…'}</div>}
+      {!settings && !error && <div style={{ fontSize:15, color: 'var(--t3)', padding: '6px 0' }}>Loading{'…'}</div>}
       {settings && (
         <RuleList name="company-cost-rule" value={settings.companyRule} disabled={!editable || busy}
           onPick={(r) => save(r, null, `${COST_RULE_WORDS[r].label}: saved. Applies to every site. ${AFTER}`)} />
@@ -123,7 +123,7 @@ export default function CompanySettingsCard({ orgId }) {
         <div style={{ marginTop: 10, display: 'grid', gap: 6 }}>
           {own.map((s) => (
             <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: '8px 10px', borderRadius: 8, background: 'var(--bg2)', border: '1px solid var(--bdr)' }}>
-              <span style={{ flex: '1 1 200px', fontSize: 12.5, color: 'var(--t1)' }}>{s.name}: {COST_RULE_WORDS[settings.overrides[s.id]].label}</span>
+              <span style={{ flex: '1 1 200px', fontSize:16, color: 'var(--t1)' }}>{s.name}: {COST_RULE_WORDS[settings.overrides[s.id]].label}</span>
               {owner && <Btn small kind="soft" disabled={busy} onClick={() => save(null, s.id, `${s.name} uses the company rule again.`)}>Use the company rule</Btn>}
             </div>
           ))}
@@ -131,7 +131,7 @@ export default function CompanySettingsCard({ orgId }) {
       )}
       {settings && owner && sites.length > 0 && (
         <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--bdr)' }}>
-          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--t1)', marginBottom: 6 }}>A different rule at one site</div>
+          <div style={{ fontSize:17, fontWeight: 700, color: 'var(--t1)', marginBottom: 6 }}>A different rule at one site</div>
           <select aria-label="Site" value={siteId} onChange={(e) => setSiteId(e.target.value)} style={{ ...ui.input, maxWidth: 320 }}>
             <option value="">Pick a site</option>
             {sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -191,7 +191,7 @@ function Drop3Settings({ orgId, editable }) {
     showToast?.('Saved. The next order, waste, count or invoice follows it.', 'success');
     setReloads((n) => n + 1);
   };
-  const label = { fontSize: 13, fontWeight: 700, color: 'var(--t1)' };
+  const label = { fontSize:17, fontWeight: 700, color: 'var(--t1)' };
   const box = { ...ui.input, width: 110 };
   const off = !editable || busy;
   const shownReasons = reasons.length ? reasons : WASTE_REASONS;
@@ -200,7 +200,7 @@ function Drop3Settings({ orgId, editable }) {
       <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', cursor: off ? 'default' : 'pointer' }}>
         <input type="checkbox" checked={form.sendUnapproved} disabled={off} onChange={(e) => set({ sendUnapproved: e.target.checked })} />
         <span><span style={label}>Send at the order by time when nobody approves</span>
-          <span style={{ display: 'block', fontSize: 11.5, color: 'var(--t3)', marginTop: 2 }}>The order is sent and marked "sent unapproved", so a delivery is never missed.</span></span>
+          <span style={{ display: 'block', fontSize:15, color: 'var(--t3)', marginTop: 2 }}>The order is sent and marked "sent unapproved", so a delivery is never missed.</span></span>
       </label>
       <div>
         <div style={label}>Waste over this value needs a manager PIN</div>
@@ -221,10 +221,10 @@ function Drop3Settings({ orgId, editable }) {
       </div>
       <div>
         <div style={label}>Waste reasons</div>
-        <div style={{ fontSize: 11.5, color: 'var(--t3)', margin: '2px 0 6px' }}>{reasons.length ? 'Every site, the POS and the phone offer these.' : 'Using the standard list. Add a reason to make your own.'}</div>
+        <div style={{ fontSize:15, color: 'var(--t3)', margin: '2px 0 6px' }}>{reasons.length ? 'Every site, the POS and the phone offer these.' : 'Using the standard list. Add a reason to make your own.'}</div>
         <div style={{ display: 'grid', gap: 4 }}>
           {shownReasons.map((r, i) => (
-            <div key={r} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
+            <div key={r} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize:16 }}>
               <span style={{ flex: 1 }}>{r}</span>
               {editable && <Btn small kind="soft" disabled={busy || i === 0} onClick={() => setReasons(moveReason(shownReasons, i, -1))}>Up</Btn>}
               {editable && <Btn small kind="soft" disabled={busy || i === shownReasons.length - 1} onClick={() => setReasons(moveReason(shownReasons, i, 1))}>Down</Btn>}
@@ -260,10 +260,10 @@ export function SiteCostRuleCard({ siteId }) {
     <div style={card} data-testid="stock-cost-rule">
       <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--t1)', marginBottom: 6 }}>Cost here</div>
       {error && <ErrorLine error={error} />}
-      {!settings && !error && <div style={{ fontSize: 12, color: 'var(--t3)', padding: '6px 0' }}>Loading{'…'}</div>}
+      {!settings && !error && <div style={{ fontSize:15, color: 'var(--t3)', padding: '6px 0' }}>Loading{'…'}</div>}
       {at && at.own && (
         <>
-          <div style={{ fontSize: 12, color: 'var(--t3)', marginBottom: 2 }}>{name} uses its own rule.</div>
+          <div style={{ fontSize:15, color: 'var(--t3)', marginBottom: 2 }}>{name} uses its own rule.</div>
           <RuleList name={`site-cost-rule-${siteId}`} value={at.rule} disabled={!owner || busy}
             onPick={(r) => save(r, siteId, `${COST_RULE_WORDS[r].label} at ${name}: saved. ${AFTER}`)} />
           {owner && <Btn small kind="soft" disabled={busy} onClick={() => save(null, siteId, `${name} uses the company rule again.`)}>Use the company rule</Btn>}
@@ -271,7 +271,7 @@ export function SiteCostRuleCard({ siteId }) {
       )}
       {at && !at.own && !different && (
         <>
-          <div style={{ fontSize: 12, color: 'var(--t3)', marginBottom: 2 }}>Applies to every site.</div>
+          <div style={{ fontSize:15, color: 'var(--t3)', marginBottom: 2 }}>Applies to every site.</div>
           <RuleList name="company-cost-rule-here" value={settings.companyRule} disabled={!editable || busy}
             onPick={(r) => save(r, null, `${COST_RULE_WORDS[r].label}: saved. Applies to every site. ${AFTER}`)} />
           {owner && <Btn small kind="link" disabled={busy} onClick={() => setDifferent(true)} style={{ paddingLeft: 0 }}>Use a different rule at this site</Btn>}
@@ -279,7 +279,7 @@ export function SiteCostRuleCard({ siteId }) {
       )}
       {at && !at.own && different && (
         <>
-          <div style={{ fontSize: 12, color: 'var(--t3)', marginBottom: 2 }}>A different rule at {name}:</div>
+          <div style={{ fontSize:15, color: 'var(--t3)', marginBottom: 2 }}>A different rule at {name}:</div>
           <RuleList name={`site-cost-rule-new-${siteId}`} value={null} disabled={busy}
             onPick={async (r) => { if (await save(r, siteId, `${COST_RULE_WORDS[r].label} at ${name}: saved. ${AFTER}`)) setDifferent(false); }} />
           <Btn small kind="ghost" disabled={busy} onClick={() => setDifferent(false)}>Use the company rule</Btn>

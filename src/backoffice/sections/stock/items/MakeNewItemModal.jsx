@@ -17,7 +17,7 @@ import { useStockScope } from '../../../StockScope';
 import { stockApi } from '../../../../lib/stock/stockApi';
 import { checklistGroups, siteList, sortSites } from '../../../../lib/stock/itemListRules';
 import { OLD_PACK_WORDS, allergenWords, factsOf, madeNewItemWords, makeNewItemPlan, newItemName, supplierItemSiteIds } from '../../../../lib/stock/factsRules';
-import { Btn, Modal, SiteChecklist, Field, Notice, ui } from '../stockUi';
+import { Btn, Modal, SiteChecklist, Field, Notice, uiSv as ui } from '../stockUi';
 
 export default function MakeNewItemModal({ detail, supplierItem, onDone, onClose }) {
   const sc = useStockScope();

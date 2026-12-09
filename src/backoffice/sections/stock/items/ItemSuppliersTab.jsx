@@ -28,12 +28,12 @@ import { useSiteTaxWords } from '../useSiteRegion';
 import { useSiteCurrency } from '../useSiteCurrency';
 import UnitOptions from '../UnitOptions';
 import { allergenWords, differRule, factsOf } from '../../../../lib/stock/factsRules';
-import { Btn, Pill, Sheet, Field, Notice, TableWrap, Th, Td, EmptyLine, useConfirm, ui } from '../stockUi';
+import { Btn, Pill, Sheet, Field, Notice, TableWrap, Th, Td, EmptyLine, useConfirm, uiSv as ui } from '../stockUi';
 import WhatIsInIt from './WhatIsInIt';
 import MakeNewItemModal from './MakeNewItemModal';
 
-const small = { fontSize: 11.5, color: 'var(--t4)', marginTop: 3, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' };
-const linkBtn = { background: 'none', border: 'none', padding: 0, color: 'var(--t1)', fontWeight: 700, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', fontSize: 13 };
+const small = { fontSize:15, color: 'var(--t4)', marginTop: 3, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' };
+const linkBtn = { background: 'none', border: 'none', padding: 0, color: 'var(--t1)', fontWeight: 700, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', fontSize:17 };
 const num = (v) => (v == null || v === '' ? null : (Number.isFinite(Number(v)) ? Number(v) : null));
 
 const packWords = (si) => si?.pack_description || `${Number(si?.pack_qty) || 1} x ${Number(si?.inner_qty) || 1} ${si?.inner_unit || ''}`.trim();
@@ -325,14 +325,14 @@ function SupplierPackSheet({ detail, start, homeSiteId, currency, rates, onClose
         </Field>
         {!tw.us && (
         <Field label=" ">
-          <label style={{ ...ui.row, fontSize: 13, color: 'var(--t2)', marginTop: 8 }}>
+          <label style={{ ...ui.row, fontSize:16, color: 'var(--t2)', marginTop: 8 }}>
             <input type="checkbox" checked={row.price_includes_tax} onChange={(e) => upd('price_includes_tax', e.target.checked)} /> The price includes VAT
           </label>
         </Field>
         )}
       </div>
       {!isNew && (
-        <label style={{ ...ui.row, fontSize: 13, color: 'var(--t2)', marginBottom: 12 }}>
+        <label style={{ ...ui.row, fontSize:16, color: 'var(--t2)', marginBottom: 12 }}>
           <input type="checkbox" checked={row.paused} onChange={(e) => upd('paused', e.target.checked)} /> Paused: no site can order it from this supplier for now
         </label>
       )}

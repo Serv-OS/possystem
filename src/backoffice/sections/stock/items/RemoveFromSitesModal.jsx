@@ -11,7 +11,7 @@ import { useState } from 'react';
 import { useStore } from '../../../../store';
 import { stockApi } from '../../../../lib/stock/stockApi';
 import { itemIdsOf } from '../../../../lib/stock/itemListRules';
-import { Btn, Modal, Segmented, Notice, ui } from '../stockUi';
+import { Btn, Modal, Segmented, Notice, uiSv as ui } from '../stockUi';
 
 const CHOICES = [
   { value: '', label: 'Leave' },
@@ -63,7 +63,7 @@ export default function RemoveFromSitesModal({ items, sites, onDone, onClose }) 
       <div style={{ display: 'grid', gap: 6 }}>
         {sites.map((s) => (
           <div key={s.id} style={{ ...ui.row, justifyContent: 'space-between', flexWrap: 'wrap', padding: '6px 0', borderBottom: '1px solid var(--bdr)' }}>
-            <span style={{ fontSize: 13, fontWeight: 700 }}>{s.name}</span>
+            <span style={{ fontSize:17, fontWeight: 700 }}>{s.name}</span>
             <Segmented small value={pick[s.id] || ''} options={CHOICES} onChange={(v) => setPick((p) => ({ ...p, [s.id]: v }))} />
           </div>
         ))}
