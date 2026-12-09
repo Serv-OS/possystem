@@ -595,7 +595,9 @@ const RESKINNED_5_12_248 = new Set(['backoffice/sections/StockCounts.jsx', 'back
   // v5.12.251: the Purchasing new look
   'backoffice/sections/OrderPad.jsx', 'backoffice/sections/purchasing/InvoicesSite.jsx', 'backoffice/sections/purchasing/PriceChangesSite.jsx', 'backoffice/sections/purchasing/PurchaseOrdersSite.jsx', 'backoffice/sections/stock/suppliers/SuppliersSplit.jsx',
   // the routers that draw them
-  'backoffice/sections/Invoices.jsx', 'backoffice/sections/PriceChanges.jsx']);
+  'backoffice/sections/Invoices.jsx', 'backoffice/sections/PriceChanges.jsx',
+  // v5.12.258: the Reports new look
+  'backoffice/sections/StockReports.jsx']);
 const RENDERED = [
   // [file, the props Back Office (or the till) passes on main]
   ['backoffice/sections/StockCounts.jsx', { orgCtx: null }],

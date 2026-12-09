@@ -682,7 +682,7 @@ test('BackOfficeApp: links on Overview and in Reports to a part the login is not
   assert.doesNotMatch(boCode, /onClick=\{\(\) => setSection\('reports'\)\}/);
   // 5.12.239: the new Overview shows an Open Company Admin button, only to a login that may open it.
   assert.match(boCode, /\{canOpen\('admin'\)\s+\? <button type="button" className="ov-b" onClick=\{\(\) => setSection\('admin'\)\}>Open Company Admin<\/button>/);
-  assert.match(boCode, /\{section === 'reports'\s+&& <BOReports setSection=\{setSection\} canOpen=\{canOpen\} \/>\}/);
+  assert.match(boCode, /\{section === 'reports'\s+&& <InventoryLook where="Reports"><BOReports setSection=\{setSection\} canOpen=\{canOpen\} \/><\/InventoryLook>\}/);
   const catalog = code(read('../backoffice/sections/reports/Catalog.jsx'));
   // v5.11.92 (Drop 4a): a tile may also carry a gate (the Stock and GP category: stock-gp), checked
   // with the same canOpen; a gate with no canOpen to ask fails closed. The Inventory reports tile
@@ -700,7 +700,7 @@ test('BackOfficeApp: links on Overview and in Reports to a part the login is not
   assert.match(boCode, /\{section === 'menu'\s+&& <MenuManager setSection=\{setSection\} canOpen=\{canOpen\} \/>\}/);
   // v5.11.92 (Drop 4a): Reports > Stock and GP is the same reports shell, opened on the head office
   // dashboard, handed the share link once (stockLink) and keyed apart from All reports.
-  assert.match(boCode, /\{section === 'stock-gp' && <BOReports setSection=\{setSection\} canOpen=\{canOpen\} initialView="stock_home" stockLink=\{stockReportLink\} onLinkUsed=\{\(\) => setStockReportLink\(null\)\} key="stock-gp" \/>\}/);
+  assert.match(boCode, /\{section === 'stock-gp' && <InventoryLook where="Reports"><BOReports setSection=\{setSection\} canOpen=\{canOpen\} initialView="stock_home" stockLink=\{stockReportLink\} onLinkUsed=\{\(\) => setStockReportLink\(null\)\} key="stock-gp" \/><\/InventoryLook>\}/);
   assert.equal((shell.match(/setSection=\{setSection\}/g) || []).length, 10);   // 16 Nov 2026: Head office moves between its own screens; 5.12.233: AI Manager
 });
 
@@ -920,7 +920,7 @@ test('BackOfficeApp: the stock screens get the picker\'s one site; one site comp
   const shell = boCode.slice(boCode.indexOf('<div className="bo-page-shell">'), boCode.indexOf('{showLocationSwitcher &&'));
   const want = [
     "{section === 'stock-overview' && <InventoryLook><StockOverview setSection={setSection} canOpen={canOpen} siteId={stockSiteId} key={stockSiteKey} /></InventoryLook>}",
-    "{section === 'stock-reports' && <StockSiteGate oneSiteId={stockSiteId}>{(id) => <StockReports siteId={id} />}</StockSiteGate>}",
+    "{section === 'stock-reports' && <InventoryLook><StockSiteGate oneSiteId={stockSiteId}>{(id) => <StockReports siteId={id} />}</StockSiteGate></InventoryLook>}",
     "{section === 'stock-counts' && <InventoryLook><StockSiteGate oneSiteId={stockSiteId}>{(id) => <StockCounts orgCtx={orgCtx} siteId={id} />}</StockSiteGate></InventoryLook>}",
     "{section === 'stock-areas' && <InventoryLook><StockSiteGate oneSiteId={stockSiteId}>{(id) => <StockAreas orgCtx={orgCtx} siteId={id} />}</StockSiteGate></InventoryLook>}",
     "{section === 'stock-transfers' && <InventoryLook><StockSiteGate oneSiteId={stockSiteId}>{(id) => <StockTransfers orgCtx={orgCtx} siteId={id} />}</StockSiteGate></InventoryLook>}",

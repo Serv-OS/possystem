@@ -396,7 +396,7 @@ test('pin: Xero daily sales leave a demo check out; the Back Office reports, the
   assert.match(read('../../supabase/functions/_shared/accountingData.ts'), /const saleNoDemo = leaveOutDemo\(sale\)\.rows, refundNoDemo = leaveOutDemo\(refund\)\.rows;/);
   const bo = read('../backoffice/sections/BOReports.jsx');
   assert.match(bo, /const demoCur {2}= useMemo\(\(\) => leaveOutDemo\(allChecksRaw\), \[allChecksRaw\]\);/);
-  assert.match(bo, /\{demoNote && <div style=\{\{ fontSize:11, color:'var\(--t4\)', margin:'0 0 8px' \}\}>\{DEMO_NOTE\}<\/div>\}/);
+  assert.match(bo, /\{demoNote && <div style=\{\{ fontSize:15, color:'var\(--t4\)', margin:'0 0 8px' \}\}>\{DEMO_NOTE\}<\/div>\}/);
   assert.match(read('../backoffice/sections/reports/_refundLookback.js'), /rows\[ids\[i\]\] = leaveOutDemo\(r\.data\)\.rows/);
   const lc = read('../backoffice/sections/reports/LocationCompare.jsx');
   assert.match(lc, /salesBreakdown\(of\(checks, id\), \{ range: \{ fromMs: toMs\(w\.from\), toMs: toMs\(w\.to\) \}, refundRows: lookback\.rows\[id\] \|\| \[\], currency \}\)\.net/);
