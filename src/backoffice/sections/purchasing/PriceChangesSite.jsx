@@ -30,7 +30,7 @@ import { useStockScope } from '../../StockScope';
 // printed as a raw enum. Deliveries, invoices and catalogue prices only, in words.
 const PRICE_SOURCES = new Set(['PO_RECEIPT', 'INVOICE', 'CATALOG']);
 const SOURCE_LABEL = { PO_RECEIPT: 'Delivery', INVOICE: 'Invoice', CATALOG: 'Catalogue' };
-const field = { background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize: 13, outline: 'none', boxSizing: 'border-box' };
+const field = { background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize:16, outline: 'none', boxSizing: 'border-box' };
 
 // v5.11.89 (multi site stock Drop 1): siteId is the picker's site (the signed in venue for a one site company).
 export default function PriceChangesSite({ siteId = null } = {}) {
@@ -112,12 +112,12 @@ export default function PriceChangesSite({ siteId = null } = {}) {
   [rows, itemById, perPack, onlyRises, q]);
 
   return (
-    <div style={{ padding: '22px 26px', maxWidth: 980 }}>
-      <PageHeader eyebrow="PURCHASING" title="Price changes"
-        subtitle="How each product's cost has moved — biggest movers first. Prices per pack, from every priced delivery and invoice.">
+    <div style={{ padding: '28px 32px 48px' }}>
+      <PageHeader title="Price changes"
+        subtitle="How each product's cost has moved, biggest movers first. Prices per pack, from every priced delivery and invoice.">
         {canOpenReports && locId && (
           <button type="button" onClick={() => openReport({ report: 'stock_prices', sites: { kind: 'sites', ids: [locId] }, period: 'last-week' })}
-            style={{ background: 'transparent', border: 'none', padding: 0, color: 'var(--acc)', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>See the report</button>
+            style={{ background: 'transparent', border: 'none', padding: 0, color: 'var(--acc)', fontSize:17, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>See the report</button>
         )}
       </PageHeader>
       <div style={{ display: 'flex', gap: 10, margin: '14px 0', alignItems: 'center', flexWrap: 'wrap' }}>
@@ -126,23 +126,23 @@ export default function PriceChangesSite({ siteId = null } = {}) {
           <option value={30}>Last 30 days</option><option value={90}>Last 90 days</option>
           <option value={180}>Last 6 months</option><option value={365}>Last year</option>
         </select>
-        <label style={{ fontSize: 12.5, color: 'var(--t2)', display: 'flex', gap: 6, alignItems: 'center', cursor: 'pointer' }}>
+        <label style={{ fontSize:16, color: 'var(--t2)', display: 'flex', gap: 6, alignItems: 'center', cursor: 'pointer' }}>
           <input type="checkbox" checked={onlyRises} onChange={e => setOnlyRises(e.target.checked)} /> Rises only
         </label>
-        <span style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--t3)' }}>{view.length} product{view.length === 1 ? '' : 's'} moved</span>
+        <span style={{ marginLeft: 'auto', fontSize:15, color: 'var(--t3)' }}>{view.length} product{view.length === 1 ? '' : 's'} moved</span>
       </div>
 
-      {rows == null && <div style={{ color: 'var(--t3)', fontSize: 13 }}>Loading…</div>}
+      {rows == null && <div style={{ color: 'var(--t3)', fontSize:16 }}>Loading…</div>}
       {rows != null && fault && (
-        <div style={{ color: 'var(--t2)', fontSize: 14, padding: '30px 0' }}>{faultText(fault)}</div>
+        <div style={{ color: 'var(--t2)', fontSize:17, padding: '30px 0' }}>{faultText(fault)}</div>
       )}
       {rows != null && !fault && view.length === 0 && (
-        <div style={{ color: 'var(--t3)', fontSize: 13, padding: '30px 0' }}>
+        <div style={{ color: 'var(--t3)', fontSize:16, padding: '30px 0' }}>
           No price movements in this window. Costs update when deliveries are accepted with a price, or invoices are posted.
         </div>
       )}
       {view.length > 0 && (
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize:16 }}>
           <thead>
             <tr style={{ textAlign: 'left', color: 'var(--t3)' }}>
               {['Product', 'Was', 'Now', 'Change', 'Updates', 'Last change'].map((h, i) => (
@@ -154,7 +154,7 @@ export default function PriceChangesSite({ siteId = null } = {}) {
             {view.map(r => (
               <tr key={r.itemId}>
                 <td style={{ padding: '8px 10px', borderBottom: '1px solid var(--bdr)', color: 'var(--t1)' }}>
-                  {r.item.name} <span style={{ fontSize: 11, color: 'var(--t4)' }}>/ {r.to.label}</span>
+                  {r.item.name} <span style={{ fontSize:15, color: 'var(--t4)' }}>/ {r.to.label}</span>
                 </td>
                 <td style={{ padding: '8px 10px', borderBottom: '1px solid var(--bdr)', textAlign: 'right', color: 'var(--t3)' }}>{money(r.from.cost)}</td>
                 <td style={{ padding: '8px 10px', borderBottom: '1px solid var(--bdr)', textAlign: 'right', color: 'var(--t1)', fontWeight: 700 }}>{money(r.to.cost)}</td>
@@ -162,7 +162,7 @@ export default function PriceChangesSite({ siteId = null } = {}) {
                   <Tag label={`${r.deltaPct > 0 ? '+' : ''}${Math.round(r.deltaPct * 10) / 10}%`} tone={r.deltaPct > 0 ? 'bad' : 'good'} />
                 </td>
                 <td style={{ padding: '8px 10px', borderBottom: '1px solid var(--bdr)', textAlign: 'right', color: 'var(--t3)' }}>{r.steps}</td>
-                <td style={{ padding: '8px 10px', borderBottom: '1px solid var(--bdr)', color: 'var(--t3)', fontSize: 12 }}>
+                <td style={{ padding: '8px 10px', borderBottom: '1px solid var(--bdr)', color: 'var(--t3)', fontSize:15 }}>
                   {fmtVenueDate(r.last.effective_from, venueTz)} <span style={{ color: 'var(--t4)' }}>· {SOURCE_LABEL[r.last.source] || r.last.source}</span>
                 </td>
               </tr>

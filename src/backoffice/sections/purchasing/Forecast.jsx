@@ -14,7 +14,7 @@ import { getLocationConfig, buildScheduleCtx } from '../../../lib/locationTime';
 import { suggestForecast, historyFromRows } from '../../../../supabase/functions/_shared/salesForecast.js';
 import { dayWords, moneyWords } from '../../../lib/stock/purchasingRules';
 import { forecastReasonWords } from '../../../lib/stock/purchasingWords';
-import { PageHead, TableWrap, Th, Td, Btn, Notice, ErrorLine, EmptyLine, ui } from '../stock/stockUi';
+import { PageHead, TableWrap, Th, Td, Btn, Notice, ErrorLine, EmptyLine, uiSv as ui } from '../stock/stockUi';
 import ForecastDayModal from './ForecastDayModal';
 import ForecastSourceCard from './ForecastSourceCard';
 
@@ -110,7 +110,7 @@ export default function Forecast({ orgCtx = null, siteId }) {
                 <tr key={d}>
                   <Td strong>{dayWords(d)}</Td>
                   <Td num grey>{suggested[d] ? moneyWords(suggested[d].amount, symbol) : ''}</Td>
-                  <Td num><Btn kind="link" small onClick={() => setOpen({ day: d, row })}>{row.amount != null ? moneyWords(row.amount, symbol) : 'Set'}</Btn>{(row.hours || []).length > 0 && <span style={{ fontSize: 11, color: 'var(--t4)', marginLeft: 4 }}>by hour</span>}</Td>
+                  <Td num><Btn kind="link" small onClick={() => setOpen({ day: d, row })}>{row.amount != null ? moneyWords(row.amount, symbol) : 'Set'}</Btn>{(row.hours || []).length > 0 && <span style={{ fontSize:15, color: 'var(--t4)', marginLeft: 4 }}>by hour</span>}</Td>
                   <Td num>{act != null ? moneyWords(act, symbol) : ''}</Td>
                   <Td>{forecastReasonWords(row.reason)}{row.reason_note ? <span style={{ color: 'var(--t3)' }}>: {row.reason_note}</span> : null}</Td>
                   <Td grey>{row.edited_by_name || ''}</Td>

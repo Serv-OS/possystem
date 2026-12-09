@@ -9,7 +9,7 @@ const COLOUR = { amber: 'var(--amber, #F5A623)', red: 'var(--red)', plain: 'var(
 export default function BasketRulesLine({ rules }) {
   if (!rules) return null;
   return (
-    <span style={{ display: 'inline-flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', fontSize: 12 }}>
+    <span style={{ display: 'inline-flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', fontSize:15 }}>
       {(rules.words || []).map((w) => <span key={w.text} style={{ color: COLOUR[w.tone] || COLOUR.plain, fontWeight: w.tone === 'plain' ? 400 : 700 }}>{w.text}</span>)}
       {rules.approval && (rules.needsApproval
         ? <Pill tone="warn">{rules.approval.text}</Pill>

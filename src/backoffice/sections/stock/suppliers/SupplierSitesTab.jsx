@@ -24,7 +24,7 @@ import { getActiveCurrencyCode } from '../../../../lib/currency';
 import {
   siteRows, canEditSiteField, sitesTabNote, followValue, siteValueText, siteCommitValue, ccText, savedWords,
 } from '../../../../lib/stock/supplierListRules';
-import { ui, TableWrap, Th, Td, CellInput, ErrorLine, EmptyLine, useConfirm } from '../stockUi';
+import { uiSv as ui, TableWrap, Th, Td, CellInput, ErrorLine, EmptyLine, useConfirm } from '../stockUi';
 
 const COLS = [
   { key: 'account_number', label: 'Account number/name', kind: 'text', width: 140 },
@@ -134,8 +134,8 @@ export default function SupplierSitesTab({ detail, reload }) {
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                           <CellInput value={c.kind === 'number' ? (f.value ?? null) : (f.value ?? '')} follow={f.follow} width={c.width} kind={c.kind} places={c.kind === 'number' ? 2 : null}
                             ariaLabel={`${c.label} at ${row.site.name}`} onCommit={(v) => commit(row, c.key, v)} />
-                          {f.follow && <span style={{ fontSize: 11.5, color: 'var(--t4)' }}>(company)</span>}
-                          {c.key === 'approval_limit' && (f.value === null || f.value === '') && <span style={{ fontSize: 11.5, color: 'var(--t4)' }}>(none)</span>}
+                          {f.follow && <span style={{ fontSize:15, color: 'var(--t4)' }}>(company)</span>}
+                          {c.key === 'approval_limit' && (f.value === null || f.value === '') && <span style={{ fontSize:15, color: 'var(--t4)' }}>(none)</span>}
                         </span>
                       </Td>
                     );

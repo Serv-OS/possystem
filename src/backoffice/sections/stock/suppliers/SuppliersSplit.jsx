@@ -18,8 +18,8 @@ import { stockPlaceholders } from '../../../../lib/stock/stockRegion';
 import { useSiteCurrency } from '../useSiteCurrency';
 
 const DAYS = [['mon', 'Mon'], ['tue', 'Tue'], ['wed', 'Wed'], ['thu', 'Thu'], ['fri', 'Fri'], ['sat', 'Sat'], ['sun', 'Sun']];
-const field = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize: 13, outline: 'none', boxSizing: 'border-box' };
-const lbl = { display: 'block', fontSize: 11, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 5 };
+const field = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize:16, outline: 'none', boxSizing: 'border-box' };
+const lbl = { display: 'block', fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 5 };
 const blank = () => ({ name: '', contactName: '', email: '', phone: '', accountNumber: '', paymentTermsDays: '', minOrderValue: '', deliveryDays: [], cutoffTime: '', notes: '' });
 
 export default function SuppliersSplit({ siteId = null } = {}) {
@@ -72,8 +72,8 @@ export default function SuppliersSplit({ siteId = null } = {}) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, background: 'var(--bg)' }}>
-      <div style={{ flexShrink: 0, padding: '20px 26px 0' }}>
-        <PageHeader eyebrow="PURCHASING" title="Suppliers" subtitle="Vendors you buy from — contact details, payment terms, delivery days and order cut-offs." />
+      <div style={{ flexShrink: 0, padding: '28px 32px 0' }}>
+        <PageHeader title="Suppliers" subtitle="Who you buy from: contact details, payment terms, delivery days and order cut offs." />
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '300px 1fr', flex: 1, minHeight: 0, borderTop: '1px solid var(--bdr)' }}>
       <aside style={{ borderRight: '1px solid var(--bdr)', background: 'var(--bg1)', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
@@ -84,12 +84,12 @@ export default function SuppliersSplit({ siteId = null } = {}) {
           <button onClick={() => { setDraft(blank()); setSelId(null); }} title="Add supplier" aria-label="Add supplier" style={{ flexShrink: 0, width: 38, height: 38, borderRadius: 11, background: 'var(--acc)', color: '#0b0c10', border: 0, fontSize: 20, fontWeight: 700, lineHeight: 1, cursor: 'pointer' }}>+</button>
         </div>
         <div style={{ flex: 1, overflowY: 'auto' }}>
-          {loading && <div style={{ padding: 16, color: 'var(--t3)', fontSize: 13 }}>Loading…</div>}
-          {!loading && filtered.length === 0 && <div style={{ padding: 16, color: 'var(--t3)', fontSize: 13 }}>No suppliers yet. Press + to add one.</div>}
+          {loading && <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>Loading…</div>}
+          {!loading && filtered.length === 0 && <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>No suppliers yet. Press + to add one.</div>}
           {filtered.map(s => (
             <div key={s.id} onClick={() => { setDraft({ ...s }); setSelId(s.id); }} style={{ padding: '11px 16px', cursor: 'pointer', borderLeft: '3px solid ' + (s.id === selId ? 'var(--acc)' : 'transparent'), background: s.id === selId ? 'var(--bg2)' : 'transparent' }}>
-              <div style={{ fontSize: 13, color: 'var(--t1)' }}>{s.name}</div>
-              <div style={{ fontSize: 11, color: 'var(--t3)', marginTop: 2 }}>{s.contactName || s.email || s.phone || '—'}</div>
+              <div style={{ fontSize:16, color: 'var(--t1)' }}>{s.name}</div>
+              <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>{s.contactName || s.email || s.phone || '—'}</div>
             </div>
           ))}
         </div>
@@ -98,7 +98,7 @@ export default function SuppliersSplit({ siteId = null } = {}) {
       <main style={{ overflowY: 'auto', minHeight: 0 }}>
         {!draft && <div style={{ display: 'grid', placeItems: 'center', height: '100%', color: 'var(--t3)' }}>Select a supplier, or press + to add one.</div>}
         {draft && (
-          <div style={{ padding: '22px 26px', maxWidth: 640 }}>
+          <div style={{ padding: '24px 32px 48px' }}>
             <h2 style={{ fontSize: 19, fontWeight: 700, letterSpacing: '-.3px', margin: '0 0 18px', color: 'var(--t1)' }}>{draft.name || 'New supplier'}</h2>
             <div style={{ marginBottom: 14 }}><label style={lbl}>Name</label><input value={draft.name} onChange={e => upd('name', e.target.value)} style={field} /></div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
@@ -116,14 +116,14 @@ export default function SuppliersSplit({ siteId = null } = {}) {
               <div style={{ display: 'flex', gap: 6 }}>
                 {DAYS.map(([d, l]) => {
                   const on = draft.deliveryDays?.includes(d);
-                  return <button key={d} onClick={() => toggleDay(d)} style={{ flex: 1, padding: '7px 0', fontSize: 12, borderRadius: 6, cursor: 'pointer', background: on ? 'var(--acc-d)' : 'var(--bg2)', color: on ? 'var(--acc)' : 'var(--t3)', border: '1px solid ' + (on ? 'var(--acc-b)' : 'var(--bdr)') }}>{l}</button>;
+                  return <button key={d} onClick={() => toggleDay(d)} style={{ flex: 1, padding: '7px 0', fontSize:15, borderRadius: 6, cursor: 'pointer', background: on ? 'var(--acc-d)' : 'var(--bg2)', color: on ? 'var(--acc)' : 'var(--t3)', border: '1px solid ' + (on ? 'var(--acc-b)' : 'var(--bdr)') }}>{l}</button>;
                 })}
               </div>
             </div>
             <div style={{ marginTop: 14 }}><label style={lbl}>Notes</label><textarea value={draft.notes || ''} onChange={e => upd('notes', e.target.value)} style={{ ...field, minHeight: 56, resize: 'vertical' }} /></div>
             <div style={{ display: 'flex', gap: 10, marginTop: 18 }}>
-              <button onClick={save} disabled={saving} style={{ padding: '10px 22px', borderRadius: 12, background: 'var(--acc)', color: '#0b0c10', border: 0, fontSize: 13, fontWeight: 700, cursor: 'pointer', opacity: saving ? 0.6 : 1 }}>{saving ? 'Saving…' : draft.id ? 'Save changes' : 'Create supplier'}</button>
-              {draft.id && <button onClick={archive} style={{ padding: '10px 16px', borderRadius: 12, background: 'var(--bg2)', border: '1px solid var(--bdr2)', color: 'var(--t2)', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>Archive</button>}
+              <button onClick={save} disabled={saving} style={{ padding: '10px 22px', borderRadius: 12, background: 'var(--acc)', color: '#0b0c10', border: 0, fontSize:17, fontWeight: 700, cursor: 'pointer', opacity: saving ? 0.6 : 1 }}>{saving ? 'Saving…' : draft.id ? 'Save changes' : 'Create supplier'}</button>
+              {draft.id && <button onClick={archive} style={{ padding: '10px 16px', borderRadius: 12, background: 'var(--bg2)', border: '1px solid var(--bdr2)', color: 'var(--t2)', fontSize:17, fontWeight: 600, cursor: 'pointer' }}>Archive</button>}
             </div>
           </div>
         )}

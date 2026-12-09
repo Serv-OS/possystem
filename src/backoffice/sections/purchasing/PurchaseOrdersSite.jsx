@@ -41,9 +41,9 @@ import { useSiteStockContext } from '../../../lib/stock/siteContext';
 import { useSiteMoney } from '../stock/useSiteCurrency';
 import { stockTaxWords, purchaseRateDec } from '../../../lib/stock/stockRegion';
 
-const field = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize: 13, outline: 'none', boxSizing: 'border-box' };
-const lbl = { display: 'block', fontSize: 11, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 5 };
-const tick = { fontSize: 12, color: 'var(--t3)', display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', whiteSpace: 'nowrap' };
+const field = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize:16, outline: 'none', boxSizing: 'border-box' };
+const lbl = { display: 'block', fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 5 };
+const tick = { fontSize:15, color: 'var(--t3)', display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', whiteSpace: 'nowrap' };
 // PO status to reportKit Tag tone. Labels still carry the exact status word.
 const STATUS_TONE = { DRAFT: 'neutral', SENT: 'neutral', PARTIAL: 'warn', RECEIVED: 'good', CANCELLED: 'bad' };
 const NO_LINES_TEXT = "No lines yet. Add quantities to the supplier's items below.";
@@ -334,32 +334,32 @@ export default function PurchaseOrdersSite({ siteId = null } = {}) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, background: 'var(--bg)' }}>
-      <div style={{ padding: '22px 26px 0', flexShrink: 0 }}>
-        <PageHeader eyebrow="PURCHASING" title="Orders" subtitle="Orders sent to suppliers, waiting to be accepted into stock." />
+      <div style={{ padding: '28px 32px 0', flexShrink: 0 }}>
+        <PageHeader title="Orders" subtitle="Orders sent to suppliers, waiting to be accepted into stock." />
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '300px 1fr', flex: 1, minHeight: 0, borderTop: '1px solid var(--bdr)', background: 'var(--bg)' }}>
       <aside style={{ borderRight: '1px solid var(--bdr)', background: 'var(--bg1)', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
         <div style={{ padding: 14 }}>
-          <button onClick={newPO} style={{ width: '100%', padding: '9px 0', borderRadius: 7, background: 'var(--acc)', color: '#0b0c10', border: 0, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>+ New purchase order</button>
+          <button onClick={newPO} style={{ width: '100%', padding: '9px 0', borderRadius: 7, background: 'var(--acc)', color: '#0b0c10', border: 0, fontSize:17, fontWeight: 700, cursor: 'pointer' }}>+ New purchase order</button>
         </div>
         <div style={{ display: 'flex', gap: 6, padding: '0 14px 10px' }}>
           {[['open', 'Awaiting'], ['done', 'Received'], ['all', 'All']].map(([id, label]) => (
-            <button key={id} onClick={() => setTab(id)} style={{ flex: 1, padding: '6px 0', borderRadius: 7, fontSize: 11.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', border: '1px solid ' + (tab === id ? 'var(--acc)' : 'var(--bdr)'), background: tab === id ? 'var(--bg2)' : 'transparent', color: tab === id ? 'var(--t1)' : 'var(--t3)' }}>{label}</button>
+            <button key={id} onClick={() => setTab(id)} style={{ flex: 1, padding: '6px 0', borderRadius: 7, fontSize:15, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', border: '1px solid ' + (tab === id ? 'var(--acc)' : 'var(--bdr)'), background: tab === id ? 'var(--bg2)' : 'transparent', color: tab === id ? 'var(--t1)' : 'var(--t3)' }}>{label}</button>
           ))}
         </div>
         <div style={{ padding: '0 14px 10px' }}>
           <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search supplier / ref…" style={field} />
         </div>
         <div style={{ flex: 1, overflowY: 'auto' }}>
-          {loading && <div style={{ padding: 16, color: 'var(--t3)', fontSize: 13 }}>Loading…</div>}
-          {!loading && visible.length === 0 && <div style={{ padding: 16, color: 'var(--t3)', fontSize: 13 }}>{pos.length === 0 ? 'No orders yet.' : 'No orders in this view.'}</div>}
+          {loading && <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>Loading…</div>}
+          {!loading && visible.length === 0 && <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>{pos.length === 0 ? 'No orders yet.' : 'No orders in this view.'}</div>}
           {visible.map(p => (
             <div key={p.id} onClick={() => openOrder(p)} style={{ padding: '11px 16px', cursor: 'pointer', borderLeft: '3px solid ' + (p.id === selId ? 'var(--acc)' : 'transparent'), background: p.id === selId ? 'var(--bg2)' : 'transparent' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                <span style={{ fontSize: 13, color: 'var(--t1)' }}>{supName(p.supplierId)}</span>
+                <span style={{ fontSize:16, color: 'var(--t1)' }}>{supName(p.supplierId)}</span>
                 <Tag label={p.status} tone={STATUS_TONE[p.status]} />
               </div>
-              <div style={{ fontSize: 11, color: 'var(--t3)', marginTop: 2 }}>{p.reference || ''} · {p.lines.length} line{p.lines.length === 1 ? '' : 's'} · {money(p.subtotal || 0)}{p.expectedDate ? ` · due ${fmtYmd(p.expectedDate, { weekday: true, year: false })}` : ''}</div>
+              <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>{p.reference || ''} · {p.lines.length} line{p.lines.length === 1 ? '' : 's'} · {money(p.subtotal || 0)}{p.expectedDate ? ` · due ${fmtYmd(p.expectedDate, { weekday: true, year: false })}` : ''}</div>
             </div>
           ))}
         </div>
@@ -368,7 +368,7 @@ export default function PurchaseOrdersSite({ siteId = null } = {}) {
       <main style={{ overflowY: 'auto', minHeight: 0 }}>
         {!draft && <div style={{ display: 'grid', placeItems: 'center', height: '100%', color: 'var(--t3)' }}>Select an order, or create one.</div>}
         {draft && (
-          <div style={{ padding: '22px 26px', maxWidth: editable ? 1180 : 900 }}>
+          <div style={{ padding: '24px 32px 48px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 16, flexWrap: 'wrap' }}>
               <h2 style={{ fontSize: 19, fontWeight: 700, letterSpacing: '-.3px', margin: 0, color: 'var(--t1)', flex: 1 }}>{draft.id ? `Order · ${supName(draft.supplierId)}` : 'New purchase order'}</h2>
               {draft.id && <Tag label={draft.status} tone={STATUS_TONE[draft.status]} />}
@@ -384,7 +384,7 @@ export default function PurchaseOrdersSite({ siteId = null } = {}) {
               <div><label style={lbl}>Reference</label><input disabled={!editable} value={draft.reference || ''} onChange={e => upd('reference', e.target.value)} style={field} /></div>
               <div><label style={lbl}>Expected date</label>
                 <input disabled={!dateEditable} type="date" value={draft.expectedDate || ''} onChange={e => changeExpectedDate(e.target.value)} style={field} title={dateEditable && !editable ? 'Saved as soon as you pick a date' : (editable ? "The supplier's next delivery day. Change it if you need another day." : undefined)} />
-                {editable && draft.expectedDate && <div style={{ fontSize: 11, color: 'var(--t3)', marginTop: 4 }}>{fmtYmd(draft.expectedDate, { weekday: true })}</div>}
+                {editable && draft.expectedDate && <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 4 }}>{fmtYmd(draft.expectedDate, { weekday: true })}</div>}
               </div>
             </div>
 
@@ -392,7 +392,7 @@ export default function PurchaseOrdersSite({ siteId = null } = {}) {
               <>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap', marginBottom: 8 }}>
                   <label style={{ ...lbl, marginBottom: 0 }}>{draft.supplierId ? `${supName(draft.supplierId)}'s items` : 'Items'}</label>
-                  <span style={{ fontSize: 12, color: 'var(--t3)' }}>
+                  <span style={{ fontSize:15, color: 'var(--t3)' }}>
                     {lineCount === 0 ? NO_LINES_TEXT : `${lineCount} line${lineCount === 1 ? '' : 's'} on this order. Type a quantity to add an item; clear the box to take it off.`}
                   </span>
                 </div>
@@ -415,10 +415,10 @@ export default function PurchaseOrdersSite({ siteId = null } = {}) {
                       <label style={tick}><input type="checkbox" checked={belowPar} onChange={e => setBelowPar(e.target.checked)} />Below par only</label>
                       <label style={tick}><input type="checkbox" checked={onOrderOnly} onChange={e => setOnOrderOnly(e.target.checked)} />On order only</label>
                       <label style={tick}><input type="checkbox" checked={onThisOrder} onChange={e => setOnThisOrder(e.target.checked)} />On this order only</label>
-                      <span style={{ marginLeft: 'auto', fontSize: 12.5, color: 'var(--t3)', fontVariantNumeric: 'tabular-nums' }}>{countLine(shown.length, rows.length)}</span>
+                      <span style={{ marginLeft: 'auto', fontSize:16, color: 'var(--t3)', fontVariantNumeric: 'tabular-nums' }}>{countLine(shown.length, rows.length)}</span>
                     </div>
                     {rows.length === 0 && (
-                      <div style={{ fontSize: 12.5, color: 'var(--t3)', padding: '14px 0' }}>
+                      <div style={{ fontSize:16, color: 'var(--t3)', padding: '14px 0' }}>
                         {supName(draft.supplierId)} has no items on file. Add this supplier's pack on each item's Suppliers tab (Stock items), or tick "Show all items" below to add an item with its pack and price typed in.
                       </div>
                     )}
@@ -427,7 +427,7 @@ export default function PurchaseOrdersSite({ siteId = null } = {}) {
                     )}
                   </>
                 ) : (
-                  <div style={{ fontSize: 12.5, color: 'var(--t3)', padding: '14px 0' }}>Choose a supplier to see their items.</div>
+                  <div style={{ fontSize:16, color: 'var(--t3)', padding: '14px 0' }}>Choose a supplier to see their items.</div>
                 )}
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginTop: 12 }}>
@@ -441,20 +441,20 @@ export default function PurchaseOrdersSite({ siteId = null } = {}) {
                 </div>
                 {unlisted && (
                   <div style={{ marginTop: 10, border: '1px solid var(--bdr)', borderRadius: 10, padding: 14, background: 'var(--bg1)', maxWidth: 720 }}>
-                    <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--t1)', marginBottom: 4 }}>{unlisted.it.name}</div>
-                    <div style={{ fontSize: 12, color: 'var(--t3)', marginBottom: 10 }}>
+                    <div style={{ fontSize:17, fontWeight: 700, color: 'var(--t1)', marginBottom: 4 }}>{unlisted.it.name}</div>
+                    <div style={{ fontSize:15, color: 'var(--t3)', marginBottom: 10 }}>
                       {supName(draft.supplierId)} has no pack on file for this item, so there is no pack size or price to order it by. Enter the pack and the price of one pack ({tw.exTax}) and it joins the order.
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <span style={{ fontSize: 12, color: 'var(--t3)' }}>Pack of</span>
+                      <span style={{ fontSize:15, color: 'var(--t3)' }}>Pack of</span>
                       <NumberField width={72} value={unlisted.packQty} onChange={v => setUnlisted(u => ({ ...u, packQty: v }))} title="inner units in a pack" />
-                      <span style={{ fontSize: 12, color: 'var(--t3)' }}>x</span>
+                      <span style={{ fontSize:15, color: 'var(--t3)' }}>x</span>
                       <NumberField width={88} value={unlisted.innerQty} onChange={v => setUnlisted(u => ({ ...u, innerQty: v }))} title="how much each inner unit holds" />
                       <input value={unlisted.innerUnit} onChange={e => setUnlisted(u => ({ ...u, innerUnit: e.target.value }))} placeholder={unlisted.it.baseUnit || 'each'} style={{ ...field, width: 80 }} title="the unit (each, kg, l)" />
-                      <span style={{ fontSize: 12, color: 'var(--t3)' }}>at {currencySymbol()}</span>
+                      <span style={{ fontSize:15, color: 'var(--t3)' }}>at {currencySymbol()}</span>
                       <NumberField width={112} unit="a pack" value={unlisted.unitPrice} onChange={v => setUnlisted(u => ({ ...u, unitPrice: v }))} title={`price of one pack, ${tw.exTax}`} />
                       <PrimaryBtn onClick={addUnlisted}>Add to order</PrimaryBtn>
-                      <button onClick={() => setUnlisted(null)} style={{ padding: '9px 14px', borderRadius: 8, background: 'transparent', border: '1px solid var(--bdr)', color: 'var(--t3)', fontSize: 13, cursor: 'pointer' }}>Cancel</button>
+                      <button onClick={() => setUnlisted(null)} style={{ padding: '9px 14px', borderRadius: 8, background: 'transparent', border: '1px solid var(--bdr)', color: 'var(--t3)', fontSize:16, cursor: 'pointer' }}>Cancel</button>
                     </div>
                   </div>
                 )}
@@ -463,17 +463,17 @@ export default function PurchaseOrdersSite({ siteId = null } = {}) {
               <>
                 <label style={lbl}>Lines</label>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 10 }}>
-                  {draft.lines.length === 0 && <div style={{ fontSize: 12, color: 'var(--t3)' }}>No lines on this order.</div>}
+                  {draft.lines.length === 0 && <div style={{ fontSize:15, color: 'var(--t3)' }}>No lines on this order.</div>}
                   {draft.lines.map((l, i) => (
                     <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 7, padding: '8px 10px' }}>
-                      <span style={{ flex: 1, minWidth: 0, fontSize: 13, color: 'var(--t1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{itemName(l.inventoryItemId) || l.description}</span>
+                      <span style={{ flex: 1, minWidth: 0, fontSize:16, color: 'var(--t1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{itemName(l.inventoryItemId) || l.description}</span>
                       {/* v5.11.65: the shared NumberField (wide enough for 125.50, unit inside, no spinner); the pack reads as words, not a formula */}
                       <NumberField disabled width={104} unit="packs" value={l.qtyPacks} onChange={v => updLine(i, 'qtyPacks', v)} title="packs ordered" />
-                      <span style={{ fontSize: 11, color: 'var(--t3)', whiteSpace: 'nowrap' }}>of {l.packQty} x {l.innerQty} {l.innerUnit} at {currencySymbol()}</span>
+                      <span style={{ fontSize:15, color: 'var(--t3)', whiteSpace: 'nowrap' }}>of {l.packQty} x {l.innerQty} {l.innerUnit} at {currencySymbol()}</span>
                       <NumberField disabled width={112} unit="a pack" value={l.unitPrice} onChange={v => updLine(i, 'unitPrice', v)} title={`price per pack, ${tw.exTax}`} />
-                      {lineRateDec(l) > 0 && <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--t4)' }} title={`purchase ${tw.tax}`}>+{Math.round(lineRateDec(l) * 100)}%</span>}
-                      {draft.status === 'RECEIVED' && Number(l.qtyReceived) !== Number(l.qtyPacks) && <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--org, #f59e0b)' }} title="short: the remainder is on the balance order">rec {Number(l.qtyReceived) || 0}</span>}
-                      <span style={{ width: 70, textAlign: 'right', fontSize: 13, color: 'var(--t2)' }}>{money(qtyFor(l) * (Number(l.unitPrice) || 0))}</span>
+                      {lineRateDec(l) > 0 && <span style={{ fontSize:15, fontWeight: 700, color: 'var(--t4)' }} title={`purchase ${tw.tax}`}>+{Math.round(lineRateDec(l) * 100)}%</span>}
+                      {draft.status === 'RECEIVED' && Number(l.qtyReceived) !== Number(l.qtyPacks) && <span style={{ fontSize:15, fontWeight: 700, color: 'var(--org, #f59e0b)' }} title="short: the remainder is on the balance order">rec {Number(l.qtyReceived) || 0}</span>}
+                      <span style={{ width: 70, textAlign: 'right', fontSize:16, color: 'var(--t2)' }}>{money(qtyFor(l) * (Number(l.unitPrice) || 0))}</span>
                       {editable && <button onClick={() => rmLine(i)} style={{ background: 'transparent', border: 0, color: 'var(--t3)', cursor: 'pointer', fontSize: 16 }}>×</button>}
                     </div>
                   ))}
@@ -482,13 +482,13 @@ export default function PurchaseOrdersSite({ siteId = null } = {}) {
             )}
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 18, flexWrap: 'wrap' }}>
-              <div style={{ fontSize: 14, color: 'var(--t1)', marginRight: 'auto' }}>
+              <div style={{ fontSize:17, color: 'var(--t1)', marginRight: 'auto' }}>
                 Subtotal ({tw.exTax}): <b>{money(total)}</b>
                 {vatTotal > 0.005 && <span style={{ color: 'var(--t3)' }}> · {tw.Tax} {money(vatTotal)} · <b style={{ color: 'var(--t1)' }}>pay {money(total + vatTotal)}</b></span>}
               </div>
-              {editable && <button onClick={() => save('DRAFT')} disabled={busy} style={{ padding: '9px 16px', borderRadius: 8, background: 'var(--bg2)', border: '1px solid var(--bdr)', color: 'var(--t1)', fontSize: 13, cursor: 'pointer' }}>Save draft</button>}
+              {editable && <button onClick={() => save('DRAFT')} disabled={busy} style={{ padding: '9px 16px', borderRadius: 8, background: 'var(--bg2)', border: '1px solid var(--bdr)', color: 'var(--t1)', fontSize:16, cursor: 'pointer' }}>Save draft</button>}
               {editable && supplierEmail && <PrimaryBtn onClick={sendToSupplier} disabled={busy || !liveLines}>Send to supplier</PrimaryBtn>}
-              {editable && <button onClick={() => save('SENT')} disabled={busy || !liveLines} style={{ padding: '9px 16px', borderRadius: 8, background: supplierEmail ? 'var(--bg2)' : 'var(--acc)', border: supplierEmail ? '1px solid var(--bdr)' : 0, color: supplierEmail ? 'var(--t1)' : '#0b0c10', fontSize: 13, fontWeight: 700, cursor: 'pointer', opacity: busy || !liveLines ? 0.6 : 1 }} title={supplierEmail ? 'Mark sent without emailing' : 'No supplier email on file: marks the order sent without emailing'}>Mark sent</button>}
+              {editable && <button onClick={() => save('SENT')} disabled={busy || !liveLines} style={{ padding: '9px 16px', borderRadius: 8, background: supplierEmail ? 'var(--bg2)' : 'var(--acc)', border: supplierEmail ? '1px solid var(--bdr)' : 0, color: supplierEmail ? 'var(--t1)' : '#0b0c10', fontSize:17, fontWeight: 700, cursor: 'pointer', opacity: busy || !liveLines ? 0.6 : 1 }} title={supplierEmail ? 'Mark sent without emailing' : 'No supplier email on file: marks the order sent without emailing'}>Mark sent</button>}
               {draft.id && (draft.status === 'SENT' || draft.status === 'PARTIAL') && !receiving && (
                 <button onClick={async () => {
                   setBusy(true);
@@ -498,23 +498,23 @@ export default function PurchaseOrdersSite({ siteId = null } = {}) {
                   if (!e && res?.ok) msg = `Emailed to ${res.to}`;
                   else { try { msg = res?.error || (e?.context ? (await e.context.json())?.error : e?.message) || 'send failed'; } catch { msg = e?.message || 'send failed'; } }
                   showToast?.(msg, (!e && res?.ok) ? 'success' : 'error');
-                }} disabled={busy} style={{ padding: '9px 14px', borderRadius: 8, background: 'var(--bg2)', border: '1px solid var(--bdr)', color: 'var(--t1)', fontSize: 13, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                }} disabled={busy} style={{ padding: '9px 14px', borderRadius: 8, background: 'var(--bg2)', border: '1px solid var(--bdr)', color: 'var(--t1)', fontSize:16, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                   <Icon name="mail" size={15} />Resend to supplier
                 </button>
               )}
               {draft.id && (draft.status === 'SENT' || draft.status === 'PARTIAL') && !receiving && <PrimaryBtn onClick={openReceive} disabled={busy}>Accept delivery…</PrimaryBtn>}
-              {draft.id && draft.status !== 'RECEIVED' && draft.status !== 'CANCELLED' && <button onClick={cancel} style={{ padding: '9px 14px', borderRadius: 8, background: 'transparent', border: '1px solid var(--bdr)', color: 'var(--t3)', fontSize: 13, cursor: 'pointer' }}>Cancel order</button>}
+              {draft.id && draft.status !== 'RECEIVED' && draft.status !== 'CANCELLED' && <button onClick={cancel} style={{ padding: '9px 14px', borderRadius: 8, background: 'transparent', border: '1px solid var(--bdr)', color: 'var(--t3)', fontSize:16, cursor: 'pointer' }}>Cancel order</button>}
             </div>
             {receiving && (
               <div style={{ marginTop: 16, border: '1px solid var(--acc)', borderRadius: 10, padding: 16, background: 'var(--bg1)' }}>
-                <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--t1)', marginBottom: 4 }}>Accept delivery into stock</div>
-                <div style={{ fontSize: 11.5, color: 'var(--t3)', marginBottom: 12 }}>
+                <div style={{ fontSize:17, fontWeight: 800, color: 'var(--t1)', marginBottom: 4 }}>Accept delivery into stock</div>
+                <div style={{ fontSize:15, color: 'var(--t3)', marginBottom: 12 }}>
                   Check off against the delivery note. Correct any quantity that differs and any price that changed.
                   Shorted lines automatically move to a balance order. Each line can only be received once.
                 </div>
                 {areas.length > 0 && (
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-                    <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--t3)' }}>Lands in</span>
+                    <span style={{ fontSize:15, fontWeight: 700, color: 'var(--t3)' }}>Lands in</span>
                     <select value={landArea} onChange={e => setLandArea(e.target.value)} style={{ ...field, width: 'auto', minWidth: 180 }} title="The stock area this delivery goes into. Move it on with a transfer.">
                       {!areas.some(a => a.isReceiving) && <option value="">Each item's own area</option>}
                       {areas.map(a => <option key={a.id} value={a.id}>{a.name}{a.isReceiving ? ' (receiving)' : ''}</option>)}
@@ -527,28 +527,28 @@ export default function PurchaseOrdersSite({ siteId = null } = {}) {
                   const priceChanged = Number(r.unitPrice) !== Number(l.unitPrice);
                   return (
                     <div key={l.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderBottom: '1px solid var(--bdr)' }}>
-                      <span style={{ flex: 1, fontSize: 13, color: 'var(--t1)' }}>{l.description || itemName(l.inventoryItemId)}</span>
-                      <span style={{ fontSize: 11, color: 'var(--t3)', whiteSpace: 'nowrap' }}>ordered {l.qtyPacks}</span>
+                      <span style={{ flex: 1, fontSize:16, color: 'var(--t1)' }}>{l.description || itemName(l.inventoryItemId)}</span>
+                      <span style={{ fontSize:15, color: 'var(--t3)', whiteSpace: 'nowrap' }}>ordered {l.qtyPacks}</span>
                       <NumberField width={104} unit="packs" value={r.qtyPacks ?? ''} onChange={v => setReceiving(x => ({ ...x, [l.id]: { ...x[l.id], qtyPacks: v } }))} tone={short ? 'warn' : undefined} title="packs received" />
-                      <span style={{ fontSize: 11, color: 'var(--t3)', whiteSpace: 'nowrap' }}>at {currencySymbol()}</span>
+                      <span style={{ fontSize:15, color: 'var(--t3)', whiteSpace: 'nowrap' }}>at {currencySymbol()}</span>
                       <NumberField width={112} unit="a pack" value={r.unitPrice ?? ''} onChange={v => setReceiving(x => ({ ...x, [l.id]: { ...x[l.id], unitPrice: v } }))} tone={priceChanged ? 'warn' : undefined} title={`pack price on the delivery note, ${tw.exTax}`} />
-                      {short && <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--org, #f59e0b)' }}>short</span>}
+                      {short && <span style={{ fontSize:15, fontWeight: 700, color: 'var(--org, #f59e0b)' }}>short</span>}
                     </div>
                   );
                 })}
                 <div style={{ display: 'flex', gap: 10, marginTop: 14, alignItems: 'center' }}>
-                  <label style={{ fontSize: 12, color: 'var(--t3)', cursor: 'pointer', border: '1px dashed var(--bdr)', borderRadius: 7, padding: '7px 12px', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <label style={{ fontSize:15, color: 'var(--t3)', cursor: 'pointer', border: '1px dashed var(--bdr)', borderRadius: 7, padding: '7px 12px', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                     <Icon name="paperclip" size={14} />Attach invoice
                     <input type="file" accept="image/*,.pdf" style={{ display: 'none' }} onChange={e => { const f = e.target.files?.[0]; if (f) attachInvoice(f); e.target.value = ''; }} />
                   </label>
                   <div style={{ marginRight: 'auto' }} />
-                  <button onClick={() => setReceiving(null)} style={{ padding: '9px 14px', borderRadius: 8, background: 'transparent', border: '1px solid var(--bdr)', color: 'var(--t3)', fontSize: 13, cursor: 'pointer' }}>Back</button>
+                  <button onClick={() => setReceiving(null)} style={{ padding: '9px 14px', borderRadius: 8, background: 'transparent', border: '1px solid var(--bdr)', color: 'var(--t3)', fontSize:16, cursor: 'pointer' }}>Back</button>
                   <PrimaryBtn onClick={acceptIntoStock} disabled={busy}>Accept into stock</PrimaryBtn>
                 </div>
               </div>
             )}
             {poInvoices.length > 0 && (
-              <div style={{ marginTop: 12, fontSize: 12, color: 'var(--t3)' }}>
+              <div style={{ marginTop: 12, fontSize:15, color: 'var(--t3)' }}>
                 <Icon name="paperclip" size={13} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: 4 }} />{poInvoices.length} invoice{poInvoices.length === 1 ? '' : 's'} attached
                 {draft.status === 'RECEIVED' && (
                   <label style={{ marginLeft: 10, cursor: 'pointer', textDecoration: 'underline' }}>
@@ -558,14 +558,14 @@ export default function PurchaseOrdersSite({ siteId = null } = {}) {
               </div>
             )}
             {draft.status === 'RECEIVED' && poInvoices.length === 0 && (
-              <div style={{ marginTop: 12, fontSize: 12, color: 'var(--t3)' }}>
+              <div style={{ marginTop: 12, fontSize:15, color: 'var(--t3)' }}>
                 <label style={{ cursor: 'pointer', textDecoration: 'underline' }}><Icon name="paperclip" size={13} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: 4 }} />Attach the supplier invoice
                   <input type="file" accept="image/*,.pdf" style={{ display: 'none' }} onChange={e => { const f = e.target.files?.[0]; if (f) attachInvoice(f); e.target.value = ''; }} />
                 </label>
                 {' '}(paperwork only, the stock is already in).
               </div>
             )}
-            {draft.status === 'RECEIVED' && <div style={{ marginTop: 12, fontSize: 12, color: 'var(--grn)' }}>✓ Received into stock, costs updated. See each item's Stock tab for the delivery movement.</div>}
+            {draft.status === 'RECEIVED' && <div style={{ marginTop: 12, fontSize:15, color: 'var(--grn)' }}>✓ Received into stock, costs updated. See each item's Stock tab for the delivery movement.</div>}
           </div>
         )}
       </main>
@@ -581,8 +581,8 @@ export default function PurchaseOrdersSite({ siteId = null } = {}) {
 const ROW_H = 46;
 const OVERSCAN = 8;
 const TABLE_MAX_H = 560;
-const th = { padding: '9px 10px', fontWeight: 600, color: 'var(--t3)', textAlign: 'left', fontSize: 11, textTransform: 'uppercase', letterSpacing: '.05em', whiteSpace: 'nowrap', position: 'sticky', top: 0, zIndex: 2, background: 'var(--bg2)', boxShadow: 'inset 0 -1px 0 var(--bdr)' };
-const td = { padding: '0 10px', height: ROW_H, borderBottom: '1px solid var(--bdr)', verticalAlign: 'middle', whiteSpace: 'nowrap', fontSize: 13, color: 'var(--t1)' };
+const th = { padding: '9px 10px', fontWeight: 600, color: 'var(--t3)', textAlign: 'left', fontSize:15, whiteSpace: 'nowrap', position: 'sticky', top: 0, zIndex: 2, background: 'var(--bg2)', boxShadow: 'inset 0 -1px 0 var(--bdr)' };
+const td = { padding: '0 10px', height: ROW_H, borderBottom: '1px solid var(--bdr)', verticalAlign: 'middle', whiteSpace: 'nowrap', fontSize:16, color: 'var(--t1)' };
 const num = { ...td, textAlign: 'right', fontVariantNumeric: 'tabular-nums' };
 const COLS = [
   ['Item', 'left'], ['Pack', 'left'], ['Price', 'right'], ['On hand', 'right'], ['On order', 'right'], ['Par', 'right'], ['Suggested', 'right'], ['Packs', 'right'], ['Line (ex VAT)', 'right'],
@@ -650,27 +650,27 @@ function ItemRow({ r, last, onQty, onQtyBlur, onPrice, lineRateDec, cur = null }
     <tr style={{ background: r.line ? 'color-mix(in srgb, var(--acc) 7%, transparent)' : 'transparent' }}>
       <td style={{ ...td, ...cell, overflow: 'hidden', textOverflow: 'ellipsis' }} title={r.extra && !it ? `${r.name}: this item was removed from Stock items after the order was drafted. The line keeps the pack and price it was typed with.` : `${r.name}${codes ? ` (${codes})` : ''}${r.category ? ` · ${r.category}` : ''}${r.area ? ` · ${r.area}` : ''}`}>
         <span style={{ fontWeight: 500 }}>{r.name}</span>
-        {codes && <span style={{ color: 'var(--t4)', fontSize: 11, marginLeft: 8 }}>{codes}</span>}
-        {r.extra && <span style={{ marginLeft: 8, fontSize: 10, fontWeight: 700, color: 'var(--amber, #F5A623)' }} title="This supplier has no pack on file for the item; the pack and price are the ones typed on this order">pack typed</span>}
-        {r.belowPar && <span style={{ marginLeft: 8, fontSize: 10, fontWeight: 700, color: 'var(--red)', textTransform: 'uppercase', letterSpacing: '.04em' }}>low</span>}
+        {codes && <span style={{ color: 'var(--t4)', fontSize:15, marginLeft: 8 }}>{codes}</span>}
+        {r.extra && <span style={{ marginLeft: 8, fontSize:15, fontWeight: 700, color: 'var(--amber, #F5A623)' }} title="This supplier has no pack on file for the item; the pack and price are the ones typed on this order">pack typed</span>}
+        {r.belowPar && <span style={{ marginLeft: 8, fontSize:15, fontWeight: 700, color: 'var(--red)' }}>low</span>}
       </td>
-      <td style={{ ...td, ...cell, color: 'var(--t3)', fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis' }} title={r.sp?.packDescription || ''}>{r.packQty} x {fmtQty(r.innerQty)} {r.innerUnit}</td>
+      <td style={{ ...td, ...cell, color: 'var(--t3)', fontSize:15, overflow: 'hidden', textOverflow: 'ellipsis' }} title={r.sp?.packDescription || ''}>{r.packQty} x {fmtQty(r.innerQty)} {r.innerUnit}</td>
       <td style={{ ...num, ...cell }}>
         {r.line
-          ? <NumberField width={88} value={String(r.line.unitPrice ?? '')} onChange={v => onPrice(r, v)} title={`price of one pack, ${tw.exTax}`} inputStyle={{ fontSize: 13, padding: '5px 0' }} />
+          ? <NumberField width={88} value={String(r.line.unitPrice ?? '')} onChange={v => onPrice(r, v)} title={`price of one pack, ${tw.exTax}`} inputStyle={{ fontSize:16, padding: '5px 0' }} />
           : <span title={`net price of one pack, ${tw.exTax}`}>{money(r.netPrice, cur)}</span>}
-        {rate > 0 && <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--t4)', marginLeft: 4 }} title={`purchase ${tw.tax}`}>+{Math.round(rate * 100)}%</span>}
+        {rate > 0 && <span style={{ fontSize:15, fontWeight: 700, color: 'var(--t4)', marginLeft: 4 }} title={`purchase ${tw.tax}`}>+{Math.round(rate * 100)}%</span>}
       </td>
       <td style={{ ...num, ...cell, color: r.belowPar ? 'var(--red)' : 'var(--t1)' }}>{show(r.onHand)}</td>
       <td style={{ ...num, ...cell, color: 'var(--t3)' }} title="Outstanding on open orders">{r.onOrder > 0 ? show(r.onOrder) : ''}</td>
       <td style={{ ...num, ...cell, color: 'var(--t3)' }}>{r.par != null ? show(r.par) : ''}</td>
       <td style={{ ...num, ...cell }}>
         {r.suggestedPacks > 0
-          ? <button onClick={() => onQty(r, String(r.suggestedPacks))} title="Order the suggested packs (the Order pad rule: usage to the next delivery, or top up to par)" style={{ background: 'transparent', border: '1px solid var(--acc)', color: 'var(--acc)', borderRadius: 7, padding: '3px 9px', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{r.suggestedPacks}</button>
+          ? <button onClick={() => onQty(r, String(r.suggestedPacks))} title="Order the suggested packs (the Order pad rule: usage to the next delivery, or top up to par)" style={{ background: 'transparent', border: '1px solid var(--acc)', color: 'var(--acc)', borderRadius: 7, padding: '3px 9px', fontSize:15, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{r.suggestedPacks}</button>
           : <span style={{ color: 'var(--t4)' }}>{r.extra ? '' : '0'}</span>}
       </td>
       <td style={{ ...num, ...cell }}>
-        <NumberField width={100} unit="packs" value={qty} onChange={v => onQty(r, v)} onBlur={() => onQtyBlur(r)} title="packs to order; clear the box to take the item off the order" inputStyle={{ fontSize: 13, padding: '5px 0' }} />
+        <NumberField width={100} unit="packs" value={qty} onChange={v => onQty(r, v)} onBlur={() => onQtyBlur(r)} title="packs to order; clear the box to take the item off the order" inputStyle={{ fontSize:16, padding: '5px 0' }} />
       </td>
       <td style={{ ...num, ...cell, fontWeight: 600 }}>{r.line && Number(r.line.qtyPacks) > 0 ? money(rowLineValue(r), cur) : ''}</td>
     </tr>
@@ -689,7 +689,7 @@ function ItemPicker({ items, onPick }) {
       <input value={q} onChange={e => setQ(e.target.value)} onFocus={() => setFocused(true)} onBlur={() => setTimeout(() => setFocused(false), 150)} placeholder="Add any stock item to the order…" style={field} />
       {focused && matches.length > 0 && (
         <div style={{ position: 'absolute', zIndex: 5, left: 0, right: 0, background: 'var(--bg2)', border: '1px solid var(--bdr)', borderRadius: 8, marginTop: 4, overflow: 'hidden', boxShadow: 'var(--sh2)' }}>
-          {matches.map(i => <div key={i.id} onClick={() => { onPick(i); setQ(''); }} style={{ padding: '9px 12px', cursor: 'pointer', fontSize: 13, color: 'var(--t1)' }}>{i.name}{i.sku ? <span style={{ color: 'var(--t4)', fontSize: 11, marginLeft: 8 }}>{i.sku}</span> : null}</div>)}
+          {matches.map(i => <div key={i.id} onClick={() => { onPick(i); setQ(''); }} style={{ padding: '9px 12px', cursor: 'pointer', fontSize:16, color: 'var(--t1)' }}>{i.name}{i.sku ? <span style={{ color: 'var(--t4)', fontSize:15, marginLeft: 8 }}>{i.sku}</span> : null}</div>)}
         </div>
       )}
     </div>

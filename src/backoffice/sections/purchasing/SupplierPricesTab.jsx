@@ -11,7 +11,7 @@ import { stockApi } from '../../../lib/stock/stockApi';
 import { listSites } from '../../../lib/stock/supplierListRules';
 import { dayWords, moneyWords } from '../../../lib/stock/purchasingRules';
 import { pctWords, priceRose, comingWords, PILLS } from '../../../lib/stock/purchasingWords';
-import { TableWrap, Th, Td, Pill, Btn, ShowMore, ErrorLine, EmptyLine, useConfirm, ui } from '../stock/stockUi';
+import { TableWrap, Th, Td, Pill, Btn, ShowMore, ErrorLine, EmptyLine, useConfirm, uiSv as ui } from '../stock/stockUi';
 import { usePaged } from './usePaged';
 import { priceRowFocused } from '../../../lib/stock/stockAlertLinks';
 
@@ -46,7 +46,7 @@ export default function SupplierPricesTab({ orgCtx = null, focus = null }) {
     <div>
       {dialog}
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12 }}>
-        <label style={{ fontSize: 13, display: 'inline-flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={risesOnly} onChange={(e) => setRisesOnly(e.target.checked)} /> Rises over 5% only</label>
+        <label style={{ fontSize:16, display: 'inline-flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={risesOnly} onChange={(e) => setRisesOnly(e.target.checked)} /> Rises over 5% only</label>
         <select value={source} onChange={(e) => setSource(e.target.value)} style={{ ...ui.input, width: 170 }} aria-label="From">
           <option value="">From anywhere</option>
           {Object.entries(SOURCES).map(([id, label]) => <option key={id} value={id}>{label}</option>)}

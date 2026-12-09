@@ -12,7 +12,7 @@ import { useMemo, useState } from 'react';
 import { useStockScope } from '../../../StockScope';
 import { stockApi } from '../../../../lib/stock/stockApi';
 import { detailsPayload, detailsDraft } from '../../../../lib/stock/supplierListRules';
-import { Btn, Modal, Field, SiteChecklist, ui, ErrorLine } from '../stockUi';
+import { Btn, Modal, Field, SiteChecklist, uiSv as ui, ErrorLine } from '../stockUi';
 
 export default function AddSupplierModal({ local = false, presetSites = [], onSaved, onClose }) {
   const sc = useStockScope();

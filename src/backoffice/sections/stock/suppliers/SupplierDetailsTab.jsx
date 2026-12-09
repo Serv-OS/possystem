@@ -18,7 +18,7 @@ import { useStockScope } from '../../../StockScope';
 import { stockApi } from '../../../../lib/stock/stockApi';
 import { getActiveCurrencyCode } from '../../../../lib/currency';
 import { DETAILS_FIELDS, ORDER_METHODS, detailsDraft, detailsPayload, onTopPlan, savedWords } from '../../../../lib/stock/supplierListRules';
-import { Btn, Field, ui, ErrorLine, useConfirm } from '../stockUi';
+import { Btn, Field, uiSv as ui, ErrorLine, useConfirm } from '../stockUi';
 import LockLine from '../LockLine';
 import SavedFirstModal from '../SavedFirstModal';
 
@@ -142,7 +142,7 @@ export default function SupplierDetailsTab({ detail, editable, reload, onArchive
     <div>
       {confirmDialog}
       {locked && <div style={{ marginBottom: 12 }}><LockLine entity="supplier" id={s.id} recordName={s.name} kind="company" /></div>}
-      <div style={{ ...ui.card, maxWidth: 760 }}>
+      <div style={{ ...ui.card }}>
         {text('name')}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', columnGap: 14 }}>
           {text('email', { placeholder: 'orders@example.com', inputMode: 'email' })}
@@ -154,14 +154,14 @@ export default function SupplierDetailsTab({ detail, editable, reload, onArchive
           {text('delivery_fee', { inputMode: 'decimal' })}
           {'delivery_time' in s && text('delivery_time', { placeholder: 'e.g. 7:00 to 10:00', maxLength: 40 })}
         </div>
-        <label style={{ ...ui.row, fontSize: 13, marginBottom: 12, cursor: locked ? 'default' : 'pointer', opacity: locked ? 0.55 : 1 }}>
+        <label style={{ ...ui.row, fontSize:16, marginBottom: 12, cursor: locked ? 'default' : 'pointer', opacity: locked ? 0.55 : 1 }}>
           <input type="checkbox" checked={s.fee_waived_over_min === true} disabled={locked || busy} onChange={(e) => saveWaiver(e.target.checked)} />
           <span>No delivery fee over the minimum</span>
         </label>
         <Field label={labelOf('order_method')}>
           <div style={{ display: 'grid', gap: 6 }}>
             {ORDER_METHODS.map((m) => (
-              <label key={m.value} style={{ ...ui.row, fontSize: 13, cursor: locked ? 'default' : 'pointer', opacity: locked ? 0.55 : 1 }}>
+              <label key={m.value} style={{ ...ui.row, fontSize:16, cursor: locked ? 'default' : 'pointer', opacity: locked ? 0.55 : 1 }}>
                 <input type="radio" name={`order-method-${s.id}`} checked={form.order_method === m.value} disabled={locked || busy}
                   onChange={() => setForm((f) => ({ ...f, order_method: m.value }))} />
                 <span>{m.label}</span>
@@ -172,7 +172,7 @@ export default function SupplierDetailsTab({ detail, editable, reload, onArchive
         <Field label={labelOf('notes')}>
           <textarea value={form.notes} onChange={set('notes')} disabled={locked || busy} style={{ ...box, minHeight: 56, resize: 'vertical' }} />
         </Field>
-        <label style={{ ...ui.row, fontSize: 13, cursor: locked ? 'default' : 'pointer', opacity: locked ? 0.55 : 1 }}>
+        <label style={{ ...ui.row, fontSize:16, cursor: locked ? 'default' : 'pointer', opacity: locked ? 0.55 : 1 }}>
           <input type="checkbox" checked={form.accepts_price_changes} disabled={locked || busy}
             onChange={(e) => setForm((f) => ({ ...f, accepts_price_changes: e.target.checked }))} />
           <span>Accept price changes from this supplier</span>

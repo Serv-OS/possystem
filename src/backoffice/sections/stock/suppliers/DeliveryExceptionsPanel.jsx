@@ -8,7 +8,7 @@ import { useStore } from '../../../../store';
 import { useStockScope } from '../../../StockScope';
 import { stockApi } from '../../../../lib/stock/stockApi';
 import { dayWords } from '../../../../lib/stock/purchasingRules';
-import { Sheet, Btn, Field, Segmented, TableWrap, Th, Td, ErrorLine, EmptyLine, ui } from '../stockUi';
+import { Sheet, Btn, Field, Segmented, TableWrap, Th, Td, ErrorLine, EmptyLine, uiSv as ui } from '../stockUi';
 
 const KINDS = [{ value: 'no_delivery', label: 'No delivery' }, { value: 'deliver_instead', label: 'Deliver on another day' }];
 
