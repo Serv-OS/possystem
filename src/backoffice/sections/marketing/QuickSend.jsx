@@ -20,20 +20,20 @@ const atVenue = (ts) => venueStamp(ts);
 
 const S = {
   h1: { fontSize: 22, fontWeight: 800, color: 'var(--t1)', margin: 0, letterSpacing: '-.01em' },
-  sub: { fontSize: 13, color: 'var(--t3)', marginTop: 4, marginBottom: 18 },
-  card: { border: '1px solid var(--bdr)', borderRadius: 14, background: 'var(--bg1)', padding: 18, marginBottom: 16, maxWidth: 880 },
-  label: { display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--t2)', marginBottom: 6 },
-  input: { width: '100%', boxSizing: 'border-box', border: '1px solid var(--bdr2)', borderRadius: 10, padding: '9px 12px', fontSize: 13.5, fontFamily: 'inherit', color: 'var(--t1)', background: 'var(--bg2)', outline: 'none' },
-  ta: { width: '100%', boxSizing: 'border-box', border: '1px solid var(--bdr2)', borderRadius: 10, padding: '9px 12px', fontSize: 13, fontFamily: 'inherit', color: 'var(--t1)', background: 'var(--bg2)', outline: 'none', minHeight: 64, resize: 'vertical' },
+  sub: { fontSize:16, color: 'var(--t3)', marginTop: 4, marginBottom: 18 },
+  card: { border: '1px solid var(--bdr)', borderRadius: 14, background: 'var(--bg1)', padding: 18, marginBottom: 16 },
+  label: { display: 'block', fontSize:15, fontWeight: 700, color: 'var(--t2)', marginBottom: 6 },
+  input: { width: '100%', boxSizing: 'border-box', border: '1px solid var(--bdr2)', borderRadius: 10, padding: '9px 12px', fontSize:16, fontFamily: 'inherit', color: 'var(--t1)', background: 'var(--bg2)', outline: 'none' },
+  ta: { width: '100%', boxSizing: 'border-box', border: '1px solid var(--bdr2)', borderRadius: 10, padding: '9px 12px', fontSize:16, fontFamily: 'inherit', color: 'var(--t1)', background: 'var(--bg2)', outline: 'none', minHeight: 64, resize: 'vertical' },
   field: { marginBottom: 12 },
   row3: { display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 },
-  hint: { fontSize: 11.5, color: 'var(--t4)', marginTop: 5, lineHeight: 1.45 },
-  btn: { padding: '10px 18px', borderRadius: 8, border: 'none', cursor: 'pointer', fontSize: 14, fontWeight: 800, fontFamily: 'inherit', background: 'var(--acc)', color: '#0b0c10' },
-  ghost: { padding: '7px 12px', borderRadius: 8, cursor: 'pointer', fontSize: 12.5, fontWeight: 700, fontFamily: 'inherit', background: 'transparent', color: 'var(--t2)', border: '1px solid var(--bdr2)' },
-  ok: { fontSize: 13, color: 'var(--grn)', fontWeight: 700 },
-  err: { fontSize: 12, color: 'var(--red)' },
-  empty: { textAlign: 'center', padding: '60px 20px', color: 'var(--t3)', fontSize: 14 },
-  count: { display: 'inline-block', padding: '4px 12px', borderRadius: 99, fontSize: 13, fontWeight: 800, background: 'var(--bg2)', border: '1px solid var(--bdr2)', color: 'var(--t1)' },
+  hint: { fontSize:15, color: 'var(--t4)', marginTop: 5, lineHeight: 1.45 },
+  btn: { padding: '10px 18px', borderRadius: 8, border: 'none', cursor: 'pointer', fontSize:19, fontWeight: 800, fontFamily: 'inherit', background: 'var(--acc)', color: '#0b0c10' },
+  ghost: { padding: '7px 12px', borderRadius: 8, cursor: 'pointer', fontSize:17, fontWeight: 700, fontFamily: 'inherit', background: 'transparent', color: 'var(--t2)', border: '1px solid var(--bdr2)' },
+  ok: { fontSize:17, color: 'var(--grn)', fontWeight: 700 },
+  err: { fontSize:15, color: 'var(--red)' },
+  empty: { textAlign: 'center', padding: '60px 20px', color: 'var(--t3)', fontSize:17 },
+  count: { display: 'inline-block', padding: '4px 12px', borderRadius: 99, fontSize:17, fontWeight: 800, background: 'var(--bg2)', border: '1px solid var(--bdr2)', color: 'var(--t1)' },
 };
 
 const csvCell = (v) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
@@ -159,8 +159,8 @@ export default function QuickSend() {
   if (send.summary) {
     const sm = send.summary;
     return (
-      <div>
-        <h1 style={S.h1}>Quick send</h1>
+      <div className="sv-form sv-report" style={{ padding: '24px 32px 40px', overflowY: 'auto', height: '100%', boxSizing: 'border-box' }}>
+        <div className="sv-hello" style={{ display: 'block' }}><div className="sv-where">Customers</div><h1 className="sv-h1">Quick send</h1></div>
         <div style={S.card}>
           {(() => {
             const pr = progress;
@@ -170,7 +170,7 @@ export default function QuickSend() {
               <>
                 <div style={{ fontSize: 16, fontWeight: 800, color: stillGoing ? 'var(--t1)' : 'var(--grn)', marginBottom: 6 }}>{stillGoing ? 'Sending…' : '✓ Sent'}</div>
                 {pr && (
-                  <div style={{ fontSize: 13, color: 'var(--t2)', marginBottom: 6 }}>
+                  <div style={{ fontSize:16, color: 'var(--t2)', marginBottom: 6 }}>
                     {pr.done} of {pr.total} done · <b>{pr.sent} sent</b> · {pr.skipped} skipped{pr.failed ? ` · ${pr.failed} failed` : ''}{pr.pending ? ` · ${pr.pending} to go` : ''}
                     {stalled && <button style={{ ...S.ghost, marginLeft: 10 }} disabled={continuing === send.campaign_id} onClick={() => continueBlast(send.campaign_id)}>{continuing === send.campaign_id ? 'Continuing…' : 'Continue sending'}</button>}
                   </div>
@@ -178,7 +178,7 @@ export default function QuickSend() {
               </>
             );
           })()}
-          <div style={{ fontSize: 14, color: 'var(--t1)' }}>{sm.candidates} matched · <b>{sm.sent} sent</b> · {sm.skipped} skipped{sm.failed ? ` · ${sm.failed} failed` : ''}</div>
+          <div style={{ fontSize:17, color: 'var(--t1)' }}>{sm.candidates} matched · <b>{sm.sent} sent</b> · {sm.skipped} skipped{sm.failed ? ` · ${sm.failed} failed` : ''}</div>
           <div style={{ ...S.hint, marginTop: 6 }}>Skipped = no consent, suppressed, or unreachable on the chosen channel. Sandbox mode logs instead of delivering until a provider is configured.</div>
           <div style={{ display: 'flex', gap: 10, marginTop: 16 }}>
             <button style={S.ghost} onClick={downloadCsv}>⬇ Download recipients (CSV)</button>
@@ -190,13 +190,13 @@ export default function QuickSend() {
   }
 
   return (
-    <div>
-      <h1 style={S.h1}>Quick send</h1>
+    <div className="sv-form sv-report" style={{ padding: '24px 32px 40px', overflowY: 'auto', height: '100%', boxSizing: 'border-box' }}>
+      <div className="sv-hello" style={{ display: 'block' }}><div className="sv-where">Customers</div><h1 className="sv-h1">Quick send</h1></div>
       {recent.some((b) => b.progress && b.progress.pending > 0) && (
         <div style={{ ...S.card, borderColor: 'var(--amb-b, #f0c060)' }}>
-          <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 6 }}>A quick send stopped before it finished</div>
+          <div style={{ fontSize:17, fontWeight: 800, marginBottom: 6 }}>A quick send stopped before it finished</div>
           {recent.filter((b) => b.progress && b.progress.pending > 0).map((b) => (
-            <div key={b.id} style={{ display: 'flex', gap: 12, alignItems: 'center', fontSize: 13, marginBottom: 6 }}>
+            <div key={b.id} style={{ display: 'flex', gap: 12, alignItems: 'center', fontSize:16, marginBottom: 6 }}>
               <span><b>{b.name || 'Quick send'}</b> · {atVenue(b.created_at)} · {b.progress.sent} sent · {b.progress.failed} failed · {b.progress.pending} still to go</span>
               <button style={S.btn} disabled={continuing === b.id} onClick={() => continueBlast(b.id)}>{continuing === b.id ? 'Continuing…' : 'Continue sending'}</button>
             </div>
@@ -240,7 +240,7 @@ export default function QuickSend() {
         )}
         {(form.channel === 'sms' || form.channel === 'both') && (
           <div style={S.field}><label style={S.label}>SMS message</label>
-            <div style={{ marginBottom: 6 }}>{MERGE_TAGS.map(([t]) => <button key={t} type="button" onClick={() => setForm((f) => ({ ...f, sms_body: (f.sms_body || '') + t }))} style={{ ...S.ghost, padding: '3px 8px', marginRight: 5, fontFamily: 'var(--font-mono,monospace)', fontSize: 11 }}>{t}</button>)}</div>
+            <div style={{ marginBottom: 6 }}>{MERGE_TAGS.map(([t]) => <button key={t} type="button" onClick={() => setForm((f) => ({ ...f, sms_body: (f.sms_body || '') + t }))} style={{ ...S.ghost, padding: '3px 8px', marginRight: 5, fontFamily: 'var(--font-mono,monospace)', fontSize:15 }}>{t}</button>)}</div>
             <textarea style={S.ta} value={form.sms_body} onChange={(e) => setForm({ ...form, sms_body: e.target.value })} placeholder="Hi {{first_name}}, today only: {{promo_code}}" />
             <div style={S.hint}>{smsLen} chars · {smsSeg} SMS segment{smsSeg === 1 ? '' : 's'} · a “Reply STOP” line is appended automatically.</div>
           </div>

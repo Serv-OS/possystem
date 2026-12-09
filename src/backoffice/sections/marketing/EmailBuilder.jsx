@@ -12,22 +12,22 @@ const s = {
   wrap: { display: 'grid', gridTemplateColumns: '1fr 300px', gap: 14, alignItems: 'start' },
   block: { border: '1px solid var(--bdr2)', borderRadius: 10, background: 'var(--bg2)', padding: 10, marginBottom: 8 },
   bhead: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
-  btype: { fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '.05em', color: 'var(--t3)' },
-  iconbtn: { background: 'transparent', border: '1px solid var(--bdr2)', borderRadius: 6, cursor: 'pointer', color: 'var(--t2)', fontSize: 12, padding: '2px 7px', fontWeight: 700 },
-  input: { width: '100%', boxSizing: 'border-box', border: '1px solid var(--bdr2)', borderRadius: 8, padding: '7px 10px', fontSize: 13, fontFamily: 'inherit', color: 'var(--t1)', background: 'var(--bg1)', outline: 'none' },
-  ta: { width: '100%', boxSizing: 'border-box', border: '1px solid var(--bdr2)', borderRadius: 8, padding: '7px 10px', fontSize: 13, fontFamily: 'inherit', color: 'var(--t1)', background: 'var(--bg1)', outline: 'none', minHeight: 54, resize: 'vertical' },
-  add: { padding: '6px 11px', borderRadius: 8, border: '1px dashed var(--bdr2)', background: 'transparent', color: 'var(--t2)', cursor: 'pointer', fontSize: 12, fontWeight: 700, marginRight: 6, marginBottom: 6 },
-  chip: { padding: '3px 8px', borderRadius: 99, border: '1px solid var(--bdr2)', background: 'var(--bg2)', color: 'var(--t2)', cursor: 'pointer', fontSize: 11, fontWeight: 700, marginRight: 5, marginBottom: 5, fontFamily: 'var(--font-mono, monospace)' },
+  btype: { fontSize:15, fontWeight: 800, color: 'var(--t3)' },
+  iconbtn: { background: 'transparent', border: '1px solid var(--bdr2)', borderRadius: 6, cursor: 'pointer', color: 'var(--t2)', fontSize:15, padding: '2px 7px', fontWeight: 700 },
+  input: { width: '100%', boxSizing: 'border-box', border: '1px solid var(--bdr2)', borderRadius: 8, padding: '7px 10px', fontSize:16, fontFamily: 'inherit', color: 'var(--t1)', background: 'var(--bg1)', outline: 'none' },
+  ta: { width: '100%', boxSizing: 'border-box', border: '1px solid var(--bdr2)', borderRadius: 8, padding: '7px 10px', fontSize:16, fontFamily: 'inherit', color: 'var(--t1)', background: 'var(--bg1)', outline: 'none', minHeight: 54, resize: 'vertical' },
+  add: { padding: '6px 11px', borderRadius: 8, border: '1px dashed var(--bdr2)', background: 'transparent', color: 'var(--t2)', cursor: 'pointer', fontSize:15, fontWeight: 700, marginRight: 6, marginBottom: 6 },
+  chip: { padding: '3px 8px', borderRadius: 99, border: '1px solid var(--bdr2)', background: 'var(--bg2)', color: 'var(--t2)', cursor: 'pointer', fontSize:15, fontWeight: 700, marginRight: 5, marginBottom: 5, fontFamily: 'var(--font-mono, monospace)' },
   styleRow: { display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginTop: 8, paddingTop: 8, borderTop: '1px dashed var(--bdr2)' },
-  ctl: { display: 'flex', gap: 5, alignItems: 'center', fontSize: 11.5, color: 'var(--t3)', fontWeight: 600 },
+  ctl: { display: 'flex', gap: 5, alignItems: 'center', fontSize:15, color: 'var(--t3)', fontWeight: 600 },
   swatch: { width: 28, height: 24, border: '1px solid var(--bdr2)', borderRadius: 6, background: 'var(--bg1)', cursor: 'pointer', padding: 0 },
-  num: { width: 52, boxSizing: 'border-box', border: '1px solid var(--bdr2)', borderRadius: 6, padding: '4px 6px', fontSize: 12, background: 'var(--bg1)', color: 'var(--t1)' },
+  num: { width: 52, boxSizing: 'border-box', border: '1px solid var(--bdr2)', borderRadius: 6, padding: '4px 6px', fontSize:15, background: 'var(--bg1)', color: 'var(--t1)' },
   seg: { display: 'inline-flex', border: '1px solid var(--bdr2)', borderRadius: 6, overflow: 'hidden' },
-  segb: (on) => ({ padding: '3px 8px', fontSize: 11, fontWeight: 700, cursor: 'pointer', border: 'none', background: on ? 'var(--acc)' : 'transparent', color: on ? '#0b0c10' : 'var(--t2)' }),
+  segb: (on) => ({ padding: '3px 8px', fontSize:15, fontWeight: 700, cursor: 'pointer', border: 'none', background: on ? 'var(--acc)' : 'transparent', color: on ? '#0b0c10' : 'var(--t2)' }),
   design: { border: '1px solid var(--bdr2)', borderRadius: 10, background: 'var(--bg2)', padding: 12, marginBottom: 10 },
   previewBox: { border: '1px solid var(--bdr2)', borderRadius: 10, overflow: 'hidden', position: 'sticky', top: 8 },
-  previewHead: { fontSize: 11, fontWeight: 800, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.05em', padding: '8px 10px', background: 'var(--bg2)', borderBottom: '1px solid var(--bdr2)' },
-  upbtn: { padding: '6px 10px', borderRadius: 8, border: '1px solid var(--bdr2)', background: 'var(--bg1)', color: 'var(--t2)', cursor: 'pointer', fontSize: 12, fontWeight: 700 },
+  previewHead: { fontSize:15, fontWeight: 800, color: 'var(--t3)', padding: '8px 10px', background: 'var(--bg2)', borderBottom: '1px solid var(--bdr2)' },
+  upbtn: { padding: '6px 10px', borderRadius: 8, border: '1px solid var(--bdr2)', background: 'var(--bg1)', color: 'var(--t2)', cursor: 'pointer', fontSize:15, fontWeight: 700 },
 };
 
 const ADDABLE = [['heading', 'Heading'], ['text', 'Text'], ['button', 'Button'], ['image', 'Image'], ['divider', 'Divider'], ['spacer', 'Spacer'], ['html', 'Raw HTML']];
@@ -103,7 +103,7 @@ export default function EmailBuilder({ blocks, onChange, locationId }) {
       <div style={{ marginBottom: 8, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <button type="button" style={s.upbtn} onClick={() => setShowDesign((v) => !v)}>{showDesign ? '▾' : '▸'} Design & branding</button>
         {MERGE_TAGS.map(([tag, lbl]) => <button key={tag} type="button" style={s.chip} title={`Insert ${lbl}`} onMouseDown={(e) => e.preventDefault()} onClick={() => insertTag(tag)}>{tag}</button>)}
-        <span style={{ fontSize: 11, color: 'var(--t4)' }}>click to insert at cursor</span>
+        <span style={{ fontSize:15, color: 'var(--t4)' }}>click to insert at cursor</span>
       </div>
 
       {showDesign && (
@@ -118,7 +118,7 @@ export default function EmailBuilder({ blocks, onChange, locationId }) {
             </span>
           </div>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginTop: 10, paddingTop: 10, borderTop: '1px dashed var(--bdr2)' }}>
-            <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--t2)' }}>Header logo</span>
+            <span style={{ fontSize:15, fontWeight: 700, color: 'var(--t2)' }}>Header logo</span>
             <button type="button" style={s.upbtn} onClick={applyBranding}>Use my branding</button>
             <label style={s.upbtn}>{uploading === 'header' ? 'Uploading…' : 'Upload logo'}<input type="file" accept="image/*" style={{ display: 'none' }} onChange={(e) => upload(e.target.files?.[0], (url) => setSettings({ headerLogo: url }), 'header')} /></label>
             {settings.headerLogo && <><img src={settings.headerLogo} alt="" style={{ height: 28, borderRadius: 4 }} /><button type="button" style={{ ...s.iconbtn, color: 'var(--red)' }} onClick={() => setSettings({ headerLogo: '' })}>Remove</button></>}
@@ -129,7 +129,7 @@ export default function EmailBuilder({ blocks, onChange, locationId }) {
 
       <div style={s.wrap}>
         <div style={{ minWidth: 0 }}>
-          {content.length === 0 && <div style={{ fontSize: 12, color: 'var(--t4)', padding: '10px 0' }}>No blocks yet — add one below.</div>}
+          {content.length === 0 && <div style={{ fontSize:15, color: 'var(--t4)', padding: '10px 0' }}>No blocks yet — add one below.</div>}
           {content.map((b, idx) => (
             <div key={idx} style={{ ...s.block, ...(dragIdx === idx ? { opacity: 0.5 } : {}) }}
               draggable onDragStart={() => setDragIdx(idx)} onDragOver={(e) => e.preventDefault()} onDrop={() => drop(idx)}>

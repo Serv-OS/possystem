@@ -24,27 +24,27 @@ import { localeString, zoneOr } from '../../../lib/venueDates';
 
 const S = {
   h1: { fontSize: 22, fontWeight: 800, color: 'var(--t1)', margin: 0, letterSpacing: '-.01em' },
-  sub: { fontSize: 13, color: 'var(--t3)', marginTop: 4, marginBottom: 18, maxWidth: 760 },
-  card: { border: '1px solid var(--bdr)', borderRadius: 14, background: 'var(--bg1)', padding: 18, marginBottom: 16, maxWidth: 1080 },
+  sub: { fontSize:16, color: 'var(--t3)', marginTop: 4, marginBottom: 18, maxWidth: 760 },
+  card: { border: '1px solid var(--bdr)', borderRadius: 14, background: 'var(--bg1)', padding: 18, marginBottom: 16 },
   h2: { fontSize: 15.5, fontWeight: 800, color: 'var(--t1)', margin: '0 0 12px' },
-  label: { display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--t2)', marginBottom: 6 },
-  input: { width: '100%', boxSizing: 'border-box', border: '1px solid var(--bdr2)', borderRadius: 10, padding: '9px 12px', fontSize: 13.5, fontFamily: 'inherit', color: 'var(--t1)', background: 'var(--bg2)', outline: 'none' },
-  ta: { width: '100%', boxSizing: 'border-box', border: '1px solid var(--bdr2)', borderRadius: 10, padding: '9px 12px', fontSize: 13, fontFamily: 'inherit', color: 'var(--t1)', background: 'var(--bg2)', outline: 'none', minHeight: 56, resize: 'vertical' },
+  label: { display: 'block', fontSize:15, fontWeight: 700, color: 'var(--t2)', marginBottom: 6 },
+  input: { width: '100%', boxSizing: 'border-box', border: '1px solid var(--bdr2)', borderRadius: 10, padding: '9px 12px', fontSize:16, fontFamily: 'inherit', color: 'var(--t1)', background: 'var(--bg2)', outline: 'none' },
+  ta: { width: '100%', boxSizing: 'border-box', border: '1px solid var(--bdr2)', borderRadius: 10, padding: '9px 12px', fontSize:16, fontFamily: 'inherit', color: 'var(--t1)', background: 'var(--bg2)', outline: 'none', minHeight: 56, resize: 'vertical' },
   field: { marginBottom: 12 },
-  hint: { fontSize: 11.5, color: 'var(--t4)', marginTop: 5, lineHeight: 1.45 },
-  btn: { padding: '8px 16px', borderRadius: 8, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 700, fontFamily: 'inherit', background: 'var(--acc)', color: '#0b0c10' },
-  ghost: { padding: '7px 12px', borderRadius: 8, cursor: 'pointer', fontSize: 12.5, fontWeight: 700, fontFamily: 'inherit', background: 'transparent', color: 'var(--t2)', border: '1px solid var(--bdr2)' },
-  ok: { fontSize: 12.5, color: 'var(--grn)', fontWeight: 700 },
-  err: { fontSize: 12.5, color: 'var(--red)', fontWeight: 600 },
-  empty: { textAlign: 'center', padding: '60px 20px', color: 'var(--t3)', fontSize: 14 },
-  pill: { display: 'inline-block', padding: '2px 9px', borderRadius: 99, fontSize: 11, fontWeight: 700, background: 'var(--bg2)', border: '1px solid var(--bdr2)', color: 'var(--t2)' },
+  hint: { fontSize:15, color: 'var(--t4)', marginTop: 5, lineHeight: 1.45 },
+  btn: { padding: '8px 16px', borderRadius: 8, border: 'none', cursor: 'pointer', fontSize:17, fontWeight: 700, fontFamily: 'inherit', background: 'var(--acc)', color: '#0b0c10' },
+  ghost: { padding: '7px 12px', borderRadius: 8, cursor: 'pointer', fontSize:17, fontWeight: 700, fontFamily: 'inherit', background: 'transparent', color: 'var(--t2)', border: '1px solid var(--bdr2)' },
+  ok: { fontSize:17, color: 'var(--grn)', fontWeight: 700 },
+  err: { fontSize:17, color: 'var(--red)', fontWeight: 600 },
+  empty: { textAlign: 'center', padding: '60px 20px', color: 'var(--t3)', fontSize:17 },
+  pill: { display: 'inline-block', padding: '2px 9px', borderRadius: 99, fontSize:15, fontWeight: 700, background: 'var(--bg2)', border: '1px solid var(--bdr2)', color: 'var(--t2)' },
   row: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '12px 0', borderTop: '1px solid var(--bdr2)', flexWrap: 'wrap' },
   fieldBox: { border: '1px solid var(--bdr2)', borderRadius: 12, background: 'var(--bg2)', padding: 12, marginBottom: 8 },
   grid2: { display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', gap: 12 },
   split: { display: 'grid', gridTemplateColumns: 'minmax(0,1.15fr) minmax(0,1fr)', gap: 18, alignItems: 'start' },
-  th: { textAlign: 'left', fontSize: 11.5, fontWeight: 700, color: 'var(--t3)', padding: '6px 8px', borderBottom: '1px solid var(--bdr2)', whiteSpace: 'nowrap' },
-  td: { fontSize: 12.5, color: 'var(--t1)', padding: '7px 8px', borderBottom: '1px solid var(--bdr2)', verticalAlign: 'top', maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis' },
-  code: { width: '100%', boxSizing: 'border-box', fontFamily: 'var(--font-mono, monospace)', fontSize: 12, border: '1px solid var(--bdr2)', borderRadius: 10, padding: 10, background: 'var(--bg2)', color: 'var(--t1)', minHeight: 96, resize: 'vertical' },
+  th: { textAlign: 'left', fontSize:15, fontWeight: 700, color: 'var(--t3)', padding: '6px 8px', borderBottom: '1px solid var(--bdr2)', whiteSpace: 'nowrap' },
+  td: { fontSize:16, color: 'var(--t1)', padding: '7px 8px', borderBottom: '1px solid var(--bdr2)', verticalAlign: 'top', maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis' },
+  code: { width: '100%', boxSizing: 'border-box', fontFamily: 'var(--font-mono, monospace)', fontSize:15, border: '1px solid var(--bdr2)', borderRadius: 10, padding: 10, background: 'var(--bg2)', color: 'var(--t1)', minHeight: 96, resize: 'vertical' },
 };
 
 // Venue clock (the venue-clock rule): a submission's time reads in the form's venue timezone.
@@ -151,13 +151,14 @@ export default function Forms() {
   if (!supabase || !locId) return <div style={S.empty}>Pick a location to manage forms.</div>;
 
   return (
-    <div>
+    <div className="sv-form sv-report" style={{ padding: '24px 32px 40px', overflowY: 'auto', height: '100%', boxSizing: 'border-box' }}>
       <style>{FORM_CSS}</style>
-      <h1 style={S.h1}>Forms</h1>
-      <div style={S.sub}>
-        Collect names, emails and phone numbers on your website or any other site. Each person lands in Customers.
+      <div className="sv-hello" style={{ display: 'block' }}>
+        <div className="sv-where">Customers</div>
+        <h1 className="sv-h1">Forms</h1>
+        <p className="sv-sub">Collect names, emails and phone numbers on your website or any other site. Each person lands in Customers.
         To send them a promo code automatically, make an automation with the trigger <b>Form submitted</b> (Customers, Automations).
-        Marketing is only ever sent to people who tick the marketing box.
+        Marketing is only ever sent to people who tick the marketing box.</p>
       </div>
       <MarketingSitesBar scope={scope} what="forms" />
       {notReady && <div style={{ ...S.card, borderColor: 'var(--amber,#d98a00)' }}><div style={S.err}>{notReady}</div></div>}
@@ -175,10 +176,10 @@ export default function Forms() {
           {visible.map((f) => (
             <div key={f.id} style={S.row} data-form-row={f.id}>
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--t1)' }}>
+                <div style={{ fontSize:17, fontWeight: 700, color: 'var(--t1)' }}>
                   {f.name} {f.status === 'archived' && <span style={{ ...S.pill, marginLeft: 6 }}>archived</span>}
                 </div>
-                <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 2 }}>
+                <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>
                   {venueName(f.location_id)} · {(f.fields || []).length} field{(f.fields || []).length === 1 ? '' : 's'} · <b>{f.submissions ?? 0}</b> sent
                 </div>
               </div>
@@ -212,13 +213,13 @@ export default function Forms() {
                 </div>
               </div>
 
-              <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--t1)', margin: '6px 0 8px' }}>Fields <span style={{ color: 'var(--t4)', fontWeight: 600 }}>{editing.fields.length} of {LIMITS.MAX_FIELDS}</span></div>
+              <div style={{ fontSize:17, fontWeight: 800, color: 'var(--t1)', margin: '6px 0 8px' }}>Fields <span style={{ color: 'var(--t4)', fontWeight: 600 }}>{editing.fields.length} of {LIMITS.MAX_FIELDS}</span></div>
               {editing.fields.map((f, i) => (
                 <div key={`${f.id}-${i}`} style={S.fieldBox}>
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                     <span style={S.pill}>{KIND_LABELS[f.kind]}</span>
                     <input aria-label={`Label for field ${i + 1}`} style={{ ...S.input, flex: '1 1 160px', width: 'auto' }} value={f.label} onChange={(e) => setField(i, { label: e.target.value })} />
-                    <label style={{ fontSize: 12.5, color: 'var(--t2)', display: 'flex', gap: 5, alignItems: 'center' }}><input type="checkbox" checked={!!f.required} onChange={(e) => setField(i, { required: e.target.checked })} /> Required</label>
+                    <label style={{ fontSize:16, color: 'var(--t2)', display: 'flex', gap: 5, alignItems: 'center' }}><input type="checkbox" checked={!!f.required} onChange={(e) => setField(i, { required: e.target.checked })} /> Required</label>
                     <button style={{ ...S.ghost, padding: '4px 8px' }} onClick={() => moveField(i, -1)} aria-label="Move up">↑</button>
                     <button style={{ ...S.ghost, padding: '4px 8px' }} onClick={() => moveField(i, 1)} aria-label="Move down">↓</button>
                     <button style={{ ...S.ghost, padding: '4px 8px', color: 'var(--red)' }} onClick={() => rmField(i)} aria-label="Remove field">✕</button>
@@ -230,7 +231,7 @@ export default function Forms() {
                     </div>
                   )}
                   {f.kind === 'text' && (
-                    <label style={{ fontSize: 12.5, color: 'var(--t2)', display: 'flex', gap: 5, alignItems: 'center', marginTop: 8 }}><input type="checkbox" checked={!!f.long} onChange={(e) => setField(i, { long: e.target.checked })} /> A big box (for a message)</label>
+                    <label style={{ fontSize:16, color: 'var(--t2)', display: 'flex', gap: 5, alignItems: 'center', marginTop: 8 }}><input type="checkbox" checked={!!f.long} onChange={(e) => setField(i, { long: e.target.checked })} /> A big box (for a message)</label>
                   )}
                 </div>
               ))}
@@ -241,7 +242,7 @@ export default function Forms() {
               )}
 
               <div style={S.field}>
-                <label style={{ fontSize: 13, color: 'var(--t1)', fontWeight: 700, display: 'flex', gap: 6, alignItems: 'center' }}>
+                <label style={{ fontSize:17, color: 'var(--t1)', fontWeight: 700, display: 'flex', gap: 6, alignItems: 'center' }}>
                   <input type="checkbox" checked={editing.consent_enabled !== false} onChange={(e) => setEditing({ ...editing, consent_enabled: e.target.checked })} /> Show the marketing tick box
                 </label>
                 <textarea aria-label="Marketing tick words" style={{ ...S.ta, marginTop: 6 }} value={editing.consent_text} onChange={(e) => setEditing({ ...editing, consent_text: e.target.value })} disabled={editing.consent_enabled === false} />
@@ -322,9 +323,9 @@ export default function Forms() {
             <h2 style={{ ...S.h2, margin: 0 }}>Put “{embedFor.name}” on a website</h2>
             <button style={S.ghost} onClick={() => setEmbedFor(null)}>← Back</button>
           </div>
-          <div style={{ fontSize: 13, color: 'var(--t2)', fontWeight: 700, marginBottom: 6 }}>Your ServOS website</div>
+          <div style={{ fontSize:17, color: 'var(--t2)', fontWeight: 700, marginBottom: 6 }}>Your ServOS website</div>
           <div style={{ ...S.hint, marginTop: 0, marginBottom: 14 }}>In Channels, Appearance, Website builder: drop the <b>Form</b> block on a page and pick this form.</div>
-          <div style={{ fontSize: 13, color: 'var(--t2)', fontWeight: 700, marginBottom: 6 }}>Any other website</div>
+          <div style={{ fontSize:17, color: 'var(--t2)', fontWeight: 700, marginBottom: 6 }}>Any other website</div>
           <textarea readOnly style={S.code} value={snippet} onFocus={(e) => e.target.select()} aria-label="Embed code" />
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 8, flexWrap: 'wrap' }}>
             <button style={S.btn} onClick={copy}>{copied ? 'Copied' : 'Copy code'}</button>

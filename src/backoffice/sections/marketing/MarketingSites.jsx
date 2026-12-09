@@ -10,12 +10,12 @@ import { useEffect, useRef, useState } from 'react';
 import { SHARED_NOTE } from '../../../lib/marketingSites';
 
 const S = {
-  bar: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', margin: '-6px 0 14px', maxWidth: 920 },
-  btn: { padding: '6px 10px', borderRadius: 8, background: 'var(--bg3)', border: '1px solid var(--bdr)', color: 'var(--t2)', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 6 },
+  bar: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', margin: '-6px 0 14px' },
+  btn: { padding: '6px 10px', borderRadius: 8, background: 'var(--bg3)', border: '1px solid var(--bdr)', color: 'var(--t2)', fontSize:15, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 6 },
   menu: { position: 'absolute', top: 'calc(100% + 4px)', left: 0, zIndex: 30, minWidth: 220, maxHeight: 340, overflow: 'auto', padding: 6, background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 10, boxShadow: '0 8px 24px rgba(0,0,0,.25)' },
-  row: (on) => ({ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 10px', fontSize: 12, color: on ? 'var(--acc)' : 'var(--t1)', fontWeight: on ? 700 : 400, cursor: 'pointer', borderRadius: 6, width: '100%', background: 'transparent', border: 'none', fontFamily: 'inherit', textAlign: 'left' }),
-  note: { fontSize: 12, color: 'var(--t3)', lineHeight: 1.45, flex: '1 1 320px' },
-  pill: { display: 'inline-block', padding: '2px 8px', borderRadius: 99, fontSize: 11, fontWeight: 700, background: 'var(--bg2)', border: '1px solid var(--bdr2)', color: 'var(--t3)', marginLeft: 6, verticalAlign: 'middle' },
+  row: (on) => ({ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 10px', fontSize:15, color: on ? 'var(--acc)' : 'var(--t1)', fontWeight: on ? 700 : 400, cursor: 'pointer', borderRadius: 6, width: '100%', background: 'transparent', border: 'none', fontFamily: 'inherit', textAlign: 'left' }),
+  note: { fontSize:15, color: 'var(--t3)', lineHeight: 1.45, flex: '1 1 320px' },
+  pill: { display: 'inline-block', padding: '2px 8px', borderRadius: 99, fontSize:15, fontWeight: 700, background: 'var(--bg2)', border: '1px solid var(--bdr2)', color: 'var(--t3)', marginLeft: 6, verticalAlign: 'middle' },
 };
 
 /**
@@ -42,7 +42,7 @@ export function MarketingSitesBar({ scope, what = 'things', note = true, onSite 
         <button type="button" style={S.btn} onClick={() => setOpen((o) => !o)} aria-haspopup="true" aria-expanded={open} title={`Which site's ${what} to show`}>
           <span style={{ color: 'var(--t4)' }}>Sites</span>
           <strong style={{ color: 'var(--t1)', fontWeight: 700 }}>{scope.siteName}</strong>
-          <span style={{ color: 'var(--t4)', fontSize: 10 }}>▾</span>
+          <span style={{ color: 'var(--t4)', fontSize:15 }}>▾</span>
         </button>
         {open && (
           <div role="menu" style={S.menu}>
@@ -52,7 +52,7 @@ export function MarketingSitesBar({ scope, what = 'things', note = true, onSite 
             {scope.sites.map((v) => (
               <button key={v.id} type="button" role="menuitemradio" aria-checked={scope.siteId === v.id} style={S.row(scope.siteId === v.id)} onClick={() => pick(v.id)}>{v.name}</button>
             ))}
-            <div style={{ padding: '6px 10px 4px', fontSize: 10, color: 'var(--t4)', lineHeight: 1.5 }}>{menuWords}</div>
+            <div style={{ padding: '6px 10px 4px', fontSize:15, color: 'var(--t4)', lineHeight: 1.5 }}>{menuWords}</div>
           </div>
         )}
       </div>

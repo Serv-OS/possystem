@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    v: '5.12.266',
+    date: '9 Dec 2026',
+    items: [
+      'Back Office: Customers and the marketing pages are now in the new look, with bigger text and buttons and the whole screen width: Customers, Promotions, Segments, Campaigns, Quick send, Forms, Automations, Marketing report, Website report, Marketing compliance and Email domain.',
+      'The email and form previews are unchanged: they show what the customer will see.',
+    ],
+  },
+  {
     v: '5.12.265',
     date: '9 Dec 2026',
     items: [

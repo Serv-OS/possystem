@@ -1276,16 +1276,16 @@ export default function BackOfficeApp() {
           {section === 'billing' && <BoBilling locationId={orgCtx?.locationId || null} />}
           {section === 'reviews'    && <ReviewManager />}
           {section === 'wifi'       && <WifiManager />}
-          {section === 'promotions' && <Promotions />}
-          {section === 'segments' && <Segments />}
-          {section === 'campaigns' && <Campaigns />}
-          {section === 'quicksend' && <QuickSend />}
-          {section === 'workflows' && <Workflows />}
-          {section === 'marketing-forms' && <Suspense fallback={<div style={{ padding:24, color:'var(--t3)', fontSize:13 }}>Loading forms…</div>}><Forms /></Suspense>}
-          {section === 'marketing-reports' && <MarketingReports />}
-          {section === 'website-report' && <WebsiteReport />}
-          {section === 'compliance' && <Compliance />}
-          {section === 'sending-domain' && <SendingDomain />}
+          {section === 'promotions' && <InventoryLook where="Customers"><Promotions /></InventoryLook>}
+          {section === 'segments' && <InventoryLook where="Customers"><Segments /></InventoryLook>}
+          {section === 'campaigns' && <InventoryLook where="Customers"><Campaigns /></InventoryLook>}
+          {section === 'quicksend' && <InventoryLook where="Customers"><QuickSend /></InventoryLook>}
+          {section === 'workflows' && <InventoryLook where="Customers"><Workflows /></InventoryLook>}
+          {section === 'marketing-forms' && <InventoryLook where="Customers"><Suspense fallback={<div style={{ padding:24, color:'var(--t3)', fontSize:16 }}>Loading forms…</div>}><Forms /></Suspense></InventoryLook>}
+          {section === 'marketing-reports' && <InventoryLook where="Customers"><MarketingReports /></InventoryLook>}
+          {section === 'website-report' && <InventoryLook where="Customers"><WebsiteReport /></InventoryLook>}
+          {section === 'compliance' && <InventoryLook where="Customers"><Compliance /></InventoryLook>}
+          {section === 'sending-domain' && <InventoryLook where="Settings"><SendingDomain /></InventoryLook>}
           {section === 'xero' && <XeroIntegration />}
           {section === 'quickbooks' && <QuickBooksIntegration />}
           {section?.startsWith('wf-') && <InventoryLook where="Workforce"><Workforce section={section} orgCtx={orgCtx} /></InventoryLook>}
@@ -1360,7 +1360,7 @@ export default function BackOfficeApp() {
           {section === 'shift'      && <InventoryLook where="Reports"><Shift /></InventoryLook>}
           {section === 'eod'        && <InventoryLook where="Reports"><EODClose /></InventoryLook>}
           {section === 'pettycash'  && <InventoryLook where="Reports"><PettyCash /></InventoryLook>}
-          {section === 'customers'  && <Customers />}
+          {section === 'customers'  && <InventoryLook where="Customers"><Customers /></InventoryLook>}
           {section === 'admin'       && <CompanyAdmin />}
           {section === 'ai'         && <AIAssistantSection />}
           {section === 'network'     && <NetworkStatus />}

@@ -23,19 +23,19 @@ import { currencySymbol } from '../../../lib/currency';
 
 const S = {
   h1: { fontSize: 22, fontWeight: 800, color: 'var(--t1)', margin: 0, letterSpacing: '-.01em' },
-  sub: { fontSize: 13, color: 'var(--t3)', marginTop: 4, marginBottom: 18 },
-  card: { border: '1px solid var(--bdr)', borderRadius: 14, background: 'var(--bg1)', padding: 18, marginBottom: 16, maxWidth: 820 },
+  sub: { fontSize:16, color: 'var(--t3)', marginTop: 4, marginBottom: 18 },
+  card: { border: '1px solid var(--bdr)', borderRadius: 14, background: 'var(--bg1)', padding: 18, marginBottom: 16 },
   h2: { fontSize: 15.5, fontWeight: 800, color: 'var(--t1)', margin: '0 0 12px' },
-  label: { display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--t2)', marginBottom: 6 },
-  input: { width: '100%', boxSizing: 'border-box', border: '1px solid var(--bdr2)', borderRadius: 10, padding: '9px 12px', fontSize: 13.5, fontFamily: 'inherit', color: 'var(--t1)', background: 'var(--bg2)', outline: 'none' },
+  label: { display: 'block', fontSize:15, fontWeight: 700, color: 'var(--t2)', marginBottom: 6 },
+  input: { width: '100%', boxSizing: 'border-box', border: '1px solid var(--bdr2)', borderRadius: 10, padding: '9px 12px', fontSize:16, fontFamily: 'inherit', color: 'var(--t1)', background: 'var(--bg2)', outline: 'none' },
   field: { marginBottom: 12 },
-  hint: { fontSize: 11.5, color: 'var(--t4)', marginTop: 5, lineHeight: 1.45 },
-  btn: { padding: '8px 16px', borderRadius: 8, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 700, fontFamily: 'inherit', background: 'var(--acc)', color: '#0b0c10' },
-  ghost: { padding: '7px 12px', borderRadius: 8, cursor: 'pointer', fontSize: 12.5, fontWeight: 700, fontFamily: 'inherit', background: 'transparent', color: 'var(--t2)', border: '1px solid var(--bdr2)' },
-  ok: { fontSize: 12.5, color: 'var(--grn)', fontWeight: 700 },
-  err: { fontSize: 12, color: 'var(--red)' },
-  empty: { textAlign: 'center', padding: '60px 20px', color: 'var(--t3)', fontSize: 14 },
-  pill: { display: 'inline-block', padding: '2px 9px', borderRadius: 99, fontSize: 11, fontWeight: 700, background: 'var(--bg2)', border: '1px solid var(--bdr2)', color: 'var(--t2)' },
+  hint: { fontSize:15, color: 'var(--t4)', marginTop: 5, lineHeight: 1.45 },
+  btn: { padding: '8px 16px', borderRadius: 8, border: 'none', cursor: 'pointer', fontSize:17, fontWeight: 700, fontFamily: 'inherit', background: 'var(--acc)', color: '#0b0c10' },
+  ghost: { padding: '7px 12px', borderRadius: 8, cursor: 'pointer', fontSize:17, fontWeight: 700, fontFamily: 'inherit', background: 'transparent', color: 'var(--t2)', border: '1px solid var(--bdr2)' },
+  ok: { fontSize:17, color: 'var(--grn)', fontWeight: 700 },
+  err: { fontSize:15, color: 'var(--red)' },
+  empty: { textAlign: 'center', padding: '60px 20px', color: 'var(--t3)', fontSize:17 },
+  pill: { display: 'inline-block', padding: '2px 9px', borderRadius: 99, fontSize:15, fontWeight: 700, background: 'var(--bg2)', border: '1px solid var(--bdr2)', color: 'var(--t2)' },
   row: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '12px 0', borderTop: '1px solid var(--bdr2)' },
   ruleRow: { display: 'grid', gridTemplateColumns: '1.4fr 1fr 1.2fr auto', gap: 8, alignItems: 'center', marginBottom: 8 },
   prebuilt: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(220px,1fr))', gap: 10 },
@@ -151,7 +151,7 @@ function MenuPicker({ kind, picks, onChange, catalogue }) {
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 4 }}>
         {(picks || []).map((p) => (
           <span key={p.label} style={{ ...S.pill, display: 'inline-flex', gap: 5, alignItems: 'center' }}>{p.label}
-            <button type="button" style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--t3)', padding: 0, fontSize: 12 }} onClick={() => onChange(picks.filter((x) => x.label !== p.label))} title="Remove">✕</button>
+            <button type="button" style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--t3)', padding: 0, fontSize:15 }} onClick={() => onChange(picks.filter((x) => x.label !== p.label))} title="Remove">✕</button>
           </span>
         ))}
       </div>
@@ -159,7 +159,7 @@ function MenuPicker({ kind, picks, onChange, catalogue }) {
       {hits.length > 0 && (
         <div style={{ border: '1px solid var(--bdr2)', borderRadius: 8, marginTop: 4, background: 'var(--bg1)', maxHeight: 180, overflowY: 'auto' }}>
           {hits.map((e) => (
-            <button type="button" key={e.label} disabled={chosen.has(e.label)} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '6px 10px', border: 'none', background: 'transparent', cursor: chosen.has(e.label) ? 'default' : 'pointer', color: chosen.has(e.label) ? 'var(--t4)' : 'var(--t1)', fontSize: 12.5, fontFamily: 'inherit' }}
+            <button type="button" key={e.label} disabled={chosen.has(e.label)} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '6px 10px', border: 'none', background: 'transparent', cursor: chosen.has(e.label) ? 'default' : 'pointer', color: chosen.has(e.label) ? 'var(--t4)' : 'var(--t1)', fontSize:16, fontFamily: 'inherit' }}
               onClick={() => { onChange([...(picks || []), { label: e.label, ids: e.ids }]); setQ(''); }}>
               {e.label}{e.venues > 1 ? <span style={{ color: 'var(--t4)' }}> · {e.venues} venues</span> : null}
             </button>
@@ -183,11 +183,11 @@ function RuleRow({ r, onChange, onRemove, catalogue }) {
       <select style={S.input} value={r.op} onChange={(e) => onChange({ ...r, op: e.target.value })}>
         {OPS[t].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select>
-      {t === 'bool' && <span style={{ fontSize: 12, color: 'var(--t4)', paddingTop: 10 }}>—</span>}
+      {t === 'bool' && <span style={{ fontSize:15, color: 'var(--t4)', paddingTop: 10 }}>—</span>}
       {(t === 'item' || t === 'cat') && (
         <div>
           <MenuPicker kind={t} picks={r.picks} onChange={(picks) => onChange({ ...r, picks })} catalogue={catalogue} />
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6, fontSize: 12, color: 'var(--t3)' }}>in the last
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6, fontSize:15, color: 'var(--t3)' }}>in the last
             <input style={{ ...S.input, width: 70, padding: '5px 8px' }} type="number" min={1} max={730} value={r.days} onChange={(e) => onChange({ ...r, days: e.target.value })} /> days, on any channel at any venue
           </div>
         </div>
@@ -196,7 +196,7 @@ function RuleRow({ r, onChange, onRemove, catalogue }) {
         <div>
           <MenuPicker kind={t} picks={r.picks} onChange={(picks) => onChange({ ...r, picks })} catalogue={catalogue} />
           {t === 'venue' && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6, fontSize: 12, color: 'var(--t3)' }}>in the last
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6, fontSize:15, color: 'var(--t3)' }}>in the last
               <input style={{ ...S.input, width: 70, padding: '5px 8px' }} type="number" min={0} max={730} value={r.days} onChange={(e) => onChange({ ...r, days: e.target.value })} /> days <span style={{ color: 'var(--t4)' }}>(0 = any time)</span>
             </div>
           )}
@@ -228,7 +228,7 @@ function GroupEditor({ g, depth, onChange, onRemove, catalogue }) {
   return (
     <div style={{ border: depth > 1 ? '1px dashed var(--bdr2)' : 'none', borderRadius: 10, padding: depth > 1 ? '10px 12px' : 0, marginBottom: 8, background: depth > 1 ? (depth === 2 ? 'var(--bg2)' : 'var(--bg1)') : 'transparent' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '0 0 10px' }}>
-        <span style={{ fontSize: 12.5, color: 'var(--t2)', fontWeight: 700 }}>{depth > 1 ? 'Group: match' : 'Match'}</span>
+        <span style={{ fontSize:17, color: 'var(--t2)', fontWeight: 700 }}>{depth > 1 ? 'Group: match' : 'Match'}</span>
         <select style={{ ...S.input, width: 'auto' }} value={g.match === 'any' ? 'any' : 'all'} onChange={(e) => onChange({ ...g, match: e.target.value })}>
           <option value="all">ALL of these</option>
           <option value="any">ANY of these</option>
@@ -237,7 +237,7 @@ function GroupEditor({ g, depth, onChange, onRemove, catalogue }) {
       </div>
       {rules.map((r, i) => (
         <div key={i}>
-          {i > 0 && <div style={{ fontSize: 10.5, fontWeight: 800, color: 'var(--t4)', letterSpacing: '.06em', margin: '2px 0 8px 4px' }}>{word}</div>}
+          {i > 0 && <div style={{ fontSize:15, fontWeight: 800, color: 'var(--t4)', margin: '2px 0 8px 4px' }}>{word}</div>}
           {isGroup(r)
             ? <GroupEditor g={r} depth={depth + 1} onChange={(v) => setAt(i, v)} onRemove={() => rmAt(i)} catalogue={catalogue} />
             : <RuleRow r={r} onChange={(v) => setAt(i, v)} onRemove={() => rmAt(i)} catalogue={catalogue} />}
@@ -325,9 +325,12 @@ export default function Segments() {
   if (!supabase || !locId) return <div style={S.empty}>Pick a location to manage segments.</div>;
 
   return (
-    <div>
-      <h1 style={S.h1}>Segments</h1>
-      <div style={S.sub}>Build audiences from spend, visits, what people ordered, loyalty points and stamps, and birthdays. Group conditions with AND and OR. Consent and suppression are always re-checked when a message is actually sent.</div>
+    <div className="sv-form sv-report" style={{ padding: '24px 32px 40px', overflowY: 'auto', height: '100%', boxSizing: 'border-box' }}>
+      <div className="sv-hello" style={{ display: 'block' }}>
+        <div className="sv-where">Customers</div>
+        <h1 className="sv-h1">Segments</h1>
+        <p className="sv-sub">Build audiences from spend, visits, what people ordered, loyalty points and stamps, and birthdays. Group conditions with AND and OR. Consent and suppression are always re-checked when a message is actually sent.</p>
+      </div>
       <MarketingSitesBar scope={scope} what="counts" onSite="Counts are of the customers who have visited {site}. Segments themselves are the whole organisation's." />
 
       {/* Prebuilt */}
@@ -337,8 +340,8 @@ export default function Segments() {
           <div style={S.prebuilt}>
             {prebuilt.map((p) => (
               <div key={p.key} style={S.pcard}>
-                <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--t1)', display: 'flex', alignItems: 'center', gap: 6 }}><EmojiIcon value={p.icon} fallback="users" size={15} />{p.name}</div>
-                <div style={{ fontSize: 11.5, color: 'var(--t3)', margin: '4px 0 10px', minHeight: 30 }}>{p.description}</div>
+                <div style={{ fontSize:17, fontWeight: 800, color: 'var(--t1)', display: 'flex', alignItems: 'center', gap: 6 }}><EmojiIcon value={p.icon} fallback="users" size={15} />{p.name}</div>
+                <div style={{ fontSize:15, color: 'var(--t3)', margin: '4px 0 10px', minHeight: 30 }}>{p.description}</div>
                 <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                   <button style={{ ...S.ghost, padding: '5px 10px' }} onClick={() => previewPrebuilt(p)}>Count{pcounts[pkey(p)] !== undefined ? `: ${pcounts[pkey(p)]}` : ''}{scope.siteId && pcounts[pkey(p)] !== undefined ? ` at ${scope.siteName}` : ''}</button>
                   <button style={{ ...S.ghost, padding: '5px 10px' }} onClick={() => editPrebuilt(p)}>Customise</button>
@@ -359,8 +362,8 @@ export default function Segments() {
         {!editing && segments.map((seg) => (
           <div key={seg.id} style={S.row}>
             <div>
-              <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--t1)' }}>{seg.name} {seg.member_count != null && <span style={{ ...S.pill, marginLeft: 6 }}>{seg.member_count} customers</span>}</div>
-              {seg.description && <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 2 }}>{seg.description}</div>}
+              <div style={{ fontSize:17, fontWeight: 700, color: 'var(--t1)' }}>{seg.name} {seg.member_count != null && <span style={{ ...S.pill, marginLeft: 6 }}>{seg.member_count} customers</span>}</div>
+              {seg.description && <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>{seg.description}</div>}
             </div>
             <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
               <button style={S.ghost} onClick={() => { setEditing({ id: seg.id, name: seg.name, description: seg.description || '', match: seg.definition?.match || 'all', rules: (seg.definition?.rules || []).map(toEdit) }); setPreview(null); }}>Edit</button>
@@ -386,9 +389,9 @@ export default function Segments() {
 
             {preview && !preview.busy && !preview.err && (
               <div style={{ marginTop: 14, padding: 12, border: '1px solid var(--bdr2)', borderRadius: 10, background: 'var(--bg2)' }}>
-                <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--t1)' }}>{preview.count} customer{preview.count === 1 ? '' : 's'} match{scope.siteId ? ` at ${scope.siteName}` : ''}</div>
+                <div style={{ fontSize:19, fontWeight: 800, color: 'var(--t1)' }}>{preview.count} customer{preview.count === 1 ? '' : 's'} match{scope.siteId ? ` at ${scope.siteName}` : ''}</div>
                 {(preview.sample || []).length > 0 && (
-                  <div style={{ marginTop: 8, fontSize: 12, color: 'var(--t3)', lineHeight: 1.7 }}>
+                  <div style={{ marginTop: 8, fontSize:15, color: 'var(--t3)', lineHeight: 1.7 }}>
                     {preview.sample.map((c) => <div key={c.id}>· {c.name || [c.first_name, c.last_name].filter(Boolean).join(' ') || '(no name)'} {c.email ? `— ${c.email}` : c.phone ? `— ${c.phone}` : ''}</div>)}
                     {preview.count > preview.sample.length && <div style={{ color: 'var(--t4)' }}>…and {preview.count - preview.sample.length} more</div>}
                   </div>
