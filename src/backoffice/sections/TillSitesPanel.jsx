@@ -56,27 +56,27 @@ export default function TillSitesPanel({ member, orgCtx, showToast }) {
   };
 
   const box = { marginBottom: 20, padding: '12px 14px', background: 'var(--bg2)', borderRadius: 12, border: '1px solid var(--bdr)' };
-  const btn = (accent) => ({ padding: '5px 12px', borderRadius: 8, cursor: 'pointer', fontFamily: 'inherit', fontSize: 11.5, fontWeight: 700,
+  const btn = (accent) => ({ padding: '0 16px', borderRadius: 10, cursor: 'pointer', fontFamily: 'inherit', fontSize:16, fontWeight: 700,
     background: accent ? 'var(--acc)' : 'var(--bg3)', border: accent ? 'none' : '1px solid var(--bdr2)', color: accent ? '#0b0c10' : 'var(--t2)' });
 
   if (!member) return null;
   return (
     <div style={box}>
-      <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--t1)', marginBottom: 2 }}>Sites</div>
-      <div style={{ fontSize: 10, color: 'var(--t3)', marginBottom: 10 }}>
+      <div style={{ fontSize:15, fontWeight: 700, color: 'var(--t1)', marginBottom: 2 }}>Sites</div>
+      <div style={{ fontSize:15, color: 'var(--t3)', marginBottom: 10 }}>
         Where they work. At every site they have the same PIN and card. Their POS role and permissions are set at each site.
       </div>
-      {state.loading ? <div style={{ fontSize: 11.5, color: 'var(--t3)' }}>Loading…</div>
-        : state.sites.length < 2 ? <div style={{ fontSize: 11.5, color: 'var(--t3)' }}>This company has one site.</div> : (
+      {state.loading ? <div style={{ fontSize:15, color: 'var(--t3)' }}>Loading…</div>
+        : state.sites.length < 2 ? <div style={{ fontSize:15, color: 'var(--t3)' }}>This company has one site.</div> : (
           <>
-            <div style={{ fontSize: 12, color: 'var(--t2)', marginBottom: 8 }}>
+            <div style={{ fontSize:15, color: 'var(--t2)', marginBottom: 8 }}>
               <b>{names[me.locationId] || 'This site'}</b>
               {linked.filter((l) => !l.leaver).map((l) => <span key={l.staffId}>, <b>{l.site}</b></span>)}
               {linked.length === 0 && <span style={{ color: 'var(--t3)' }}> only</span>}
             </div>
 
             {candidates.map((c) => (
-              <div key={c.staffId} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 11.5, marginBottom: 8 }}>
+              <div key={c.staffId} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize:15, marginBottom: 8 }}>
                 <span style={{ flex: 1, minWidth: 160 }}>Looks like the same person at <b>{c.site}</b> ({c.name})</span>
                 {confirm !== c.staffId
                   ? <button style={btn(false)} disabled={!!busy} onClick={() => setConfirm(c.staffId)}>Link</button>
@@ -90,7 +90,7 @@ export default function TillSitesPanel({ member, orgCtx, showToast }) {
 
             {canAdd.length > 0 && (
               <div style={{ marginBottom: linked.length ? 10 : 0 }}>
-                <div style={{ fontSize: 11, color: 'var(--t3)', marginBottom: 6 }}>Also works at (tick every site that applies)</div>
+                <div style={{ fontSize:15, color: 'var(--t3)', marginBottom: 6 }}>Also works at (tick every site that applies)</div>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
                   {canAdd.map((s) => {
                     const on = picked.includes(s.id);
@@ -121,7 +121,7 @@ export default function TillSitesPanel({ member, orgCtx, showToast }) {
             {linked.length > 0 && (
               confirm !== 'unlink'
                 ? <button style={btn(false)} disabled={!!busy} onClick={() => setConfirm('unlink')}>Unlink from other sites</button>
-                : <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', fontSize: 11.5 }}>
+                : <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', fontSize:15 }}>
                     <span style={{ color: 'var(--t3)' }}>Their PIN stops being shared and their hours count here only.</span>
                     <button style={btn(false)} onClick={() => setConfirm(null)}>Keep</button>
                     <button style={btn(true)} disabled={!!busy} onClick={() => run('unlink', () => tillDoor('wf_till_unlink', { p_member: member.id }), `${member.name} is now at ${names[me.locationId] || 'this site'} only`)}>{busy === 'unlink' ? 'Unlinking…' : 'Unlink'}</button>

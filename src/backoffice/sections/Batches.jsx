@@ -20,7 +20,7 @@ import BatchSiteTools from './produce/BatchSiteTools';
 
 export default function Batches({ orgCtx = null, siteId = null } = {}) {
   const sc = useStockScope();
-  if (!sc.ready) return <div style={{ padding: 16, color: 'var(--t3)', fontSize: 13 }}>Loading…</div>;
+  if (!sc.ready) return <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>Loading…</div>;
   if (!sc.multi) return <BatchesSite siteId={siteId} />;
   if (!sc.oneSite) return <BatchHowGrid orgCtx={orgCtx} />;
   return <BatchSiteTools siteId={sc.oneSite.id} orgCtx={orgCtx}><BatchesSite key={sc.oneSite.id} siteId={sc.oneSite.id} /></BatchSiteTools>;

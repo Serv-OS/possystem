@@ -21,7 +21,7 @@ import { Btn } from '../msm/msmUi';
 import { ui } from '../msm/msmStyle';
 import { Icon } from '../../../components/ServOSIcons';
 
-const strip = { display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', padding: '10px 14px', borderRadius: 8, background: 'var(--bg2)', color: 'var(--t3)', fontSize: 13, lineHeight: 1.45 };
+const strip = { display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', padding: '10px 14px', borderRadius: 8, background: 'var(--bg2)', color: 'var(--t3)', fontSize:16, lineHeight: 1.45 };
 
 export default function LockLine({ entity = null, id = null, recordName = '', kind = 'company' }) {
   const sc = useStockScope();

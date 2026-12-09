@@ -13,8 +13,8 @@ import { Btn, Modal } from '../msm/msmUi';
 import { ui } from '../msm/msmStyle';
 import { savedFirstWords } from '../../../lib/stock/siteScope';
 
-const th = { textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.05em', borderBottom: '1px solid var(--bdr)' };
-const td = { padding: '8px 10px', fontSize: 13, color: 'var(--t1)', borderBottom: '1px solid var(--bdr)' };
+const th = { textAlign: 'left', padding: '7px 10px', fontSize:15, fontWeight: 700, color: 'var(--t3)', borderBottom: '1px solid var(--bdr)' };
+const td = { padding: '8px 10px', fontSize:16, color: 'var(--t1)', borderBottom: '1px solid var(--bdr)' };
 
 export default function SavedFirstModal({ byName, at, rows, busy = false, onKeepTheirs, onSaveMine, onClose }) {
   const showToast = useStore((s) => s.showToast);
@@ -34,8 +34,8 @@ export default function SavedFirstModal({ byName, at, rows, busy = false, onKeep
           <Btn kind="primary" disabled={busy} onClick={saveMine}>{busy ? 'Saving…' : 'Save mine on top'}</Btn>
         </>
       )}>
-      <div style={{ fontSize: 13.5, color: 'var(--t1)', lineHeight: 1.5 }}>{w.words}</div>
-      <div style={{ ...ui.sub, fontSize: 13, marginTop: 4, marginBottom: 12 }}>Your changes are kept here and nothing was overwritten.</div>
+      <div style={{ fontSize:16, color: 'var(--t1)', lineHeight: 1.5 }}>{w.words}</div>
+      <div style={{ ...ui.sub, fontSize:16, marginTop: 4, marginBottom: 12 }}>Your changes are kept here and nothing was overwritten.</div>
       {list.length > 0 && (
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>

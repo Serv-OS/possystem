@@ -168,7 +168,7 @@ test('the three routers: Loading, then today\'s screen for a one site company be
     assert.deepEqual(body.split('\n').slice(0, 6).map((l) => l.trim()), [
       `export default function ${name}({ orgCtx = null, siteId = null } = {}) {`,
       'const sc = useStockScope();',
-      "if (!sc.ready) return <div style={{ padding: 16, color: 'var(--t3)', fontSize: 13 }}>Loading…</div>;",
+      "if (!sc.ready) return <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>Loading…</div>;",
       `if (!sc.multi) return <${site} siteId={siteId} />;`,
       `return <${company} orgCtx={orgCtx} />;`,
       '}',

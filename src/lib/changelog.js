@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    v: '5.12.261',
+    date: '9 Dec 2026',
+    items: [
+      'Back Office, Team: the Sites box on a staff member (where they work) now has the same bigger text and buttons as the rest of the page.',
+      'Back Office: the pop ups and small boxes that the first pass missed are bigger too: Import a menu, the stock item picker, Add item, Import items, Change prices, Pause an item, the Multi site menu lock note and the site kind card.',
+    ],
+  },
+  {
     v: '5.12.260',
     date: '9 Dec 2026',
     items: [
