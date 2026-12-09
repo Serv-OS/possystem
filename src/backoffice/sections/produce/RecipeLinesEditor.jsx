@@ -12,10 +12,12 @@
 // lineCosts: { [key]: { cost, words } } from stock_recipe_cost, drawn after the '='. Nothing here
 // saves: the tab sends the lines through stockApi.saveRecipe.
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { RECIPE_ORDER_TYPES, ORDER_TYPE_LABELS, lineAppliesToOrderType } from '../../../lib/stock/costing';
 import { lineUnitOptions, newEditorLine } from '../../../lib/stock/recipeRules';
 import { stockApi } from '../../../lib/stock/stockApi';
+import { pickListPlace, PICK_ROWS } from '../../../lib/stock/pickListPlace';
 import { money } from '../../../lib/currency';
 import { Btn, Pill, uiSv as ui } from '../stock/stockUi';
 
@@ -29,6 +31,12 @@ const otCardSub = { fontSize:15, marginTop: 2, color: 'var(--t3)' };
 const asCostingLine = (l) => ({ orderTypes: l?.order_types || null });
 
 const EMPTY = Object.freeze([]);
+// 5.12.264 (Peter, 9 Dec 2026: "the product box is too small, doesn't scroll, some of the names
+// seem squashed ... products are the most important thing"). The list under a search box used to
+// be drawn inside its card, as wide as the box and cut off by the card's edge. It is now drawn
+// over the page: at least 520px wide, as tall as the room allows, opening upwards when the box
+// sits near the bottom of the screen, and it scrolls. Up to 50 matches, not 20. The placing rule is
+// in lib/stock/pickListPlace.js.
 
 // 5.12.57: currency is the costing site's (RecipeIngredientsTab works it out); none is the active venue's.
 export default function RecipeLinesEditor({ lines, onChange, disabled = false, recipeType = 'MENU', orderTypeView = 'all', onOrderTypeView, lineCosts = {}, itemPicker, currency = null }) {
@@ -193,34 +201,50 @@ export function SearchPick({ label = '', placeholder = 'Search', search, onPick,
       try { r = await search(q.trim()); } catch { r = []; }
       if (mine !== seq.current) return;
       const list = Array.isArray(r) ? r : (r?.data?.rows || r?.rows || []);
-      setRows(list.slice(0, 20));
+      setRows(list.slice(0, PICK_ROWS));
       setBusy(false);
     }, 250);
     return () => clearTimeout(t);
   }, [q, typing, search, tooShort]);
   const shown = tooShort ? EMPTY : rows;
   const pick = (row) => { onPick?.(row); setQ(''); setTyping(false); };
+  const boxRef = useRef(null);
+  const [place, setPlace] = useState(null);
+  const open = typing && (busy || shown.length > 0 || allowClear || (!tooShort && !!q.trim()));
+  useLayoutEffect(() => {
+    if (!open) return undefined;
+    const measure = () => { const el = boxRef.current; if (el) setPlace(pickListPlace(el.getBoundingClientRect(), window.innerWidth, window.innerHeight)); };
+    measure();
+    window.addEventListener('resize', measure);
+    window.addEventListener('scroll', measure, true);
+    return () => { window.removeEventListener('resize', measure); window.removeEventListener('scroll', measure, true); };
+  }, [open, shown.length, busy]);
+  const rowStyle = { padding: '12px 14px', minHeight: 48, boxSizing: 'border-box', cursor: 'pointer', fontSize: 17, borderBottom: '1px solid var(--bdr)' };
   return (
-    <div style={{ position: 'relative', width, ...style }}>
+    <div ref={boxRef} style={{ position: 'relative', width, ...style }}>
       <input value={typing ? q : (label || '')} placeholder={placeholder} disabled={disabled} aria-label={placeholder}
         onFocus={() => { setTyping(true); setQ(''); }}
         onBlur={() => setTimeout(() => setTyping(false), 180)}
         onChange={(e) => setQ(e.target.value)}
         style={{ ...field, ...off(disabled) }} />
-      {typing && (busy || shown.length > 0 || allowClear) && (
-        <div role="listbox" style={{ position: 'absolute', zIndex: 20, left: 0, right: 0, background: 'var(--bg2)', border: '1px solid var(--bdr)', borderRadius: 8, marginTop: 4, overflow: 'hidden', boxShadow: 'var(--sh3, 0 10px 30px rgba(0,0,0,0.3))', maxHeight: 280, overflowY: 'auto' }}>
+      {open && place && typeof document !== 'undefined' && createPortal(
+        <div role="listbox" data-pick-list onMouseDown={(e) => e.preventDefault()}
+          style={{ position: 'fixed', zIndex: 4000, ...place, background: 'var(--bg1)', border: '1px solid var(--bdr2, var(--bdr))', borderRadius: 12, boxShadow: 'var(--sh3, 0 14px 40px rgba(0,0,0,0.28))', overflowY: 'auto', overscrollBehavior: 'contain', fontFamily: 'inherit' }}>
           {allowClear && (
-            <div role="option" aria-selected={false} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(null)} style={{ padding: '9px 12px', cursor: 'pointer', fontSize:16, color: 'var(--t3)' }}>{clearWords}</div>
+            <div role="option" aria-selected={false} onClick={() => pick(null)} style={{ ...rowStyle, color: 'var(--t3)' }}>{clearWords}</div>
           )}
-          {busy && <div style={{ padding: '9px 12px', fontSize:16, color: 'var(--t3)' }}>Searching…</div>}
+          {busy && <div style={{ ...rowStyle, cursor: 'default', color: 'var(--t3)' }}>Searching…</div>}
           {!busy && shown.map((r) => (
-            <div key={r.id} role="option" aria-selected={false} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(r)}
-              style={{ padding: '9px 12px', cursor: 'pointer', fontSize:16, color: 'var(--t1)', display: 'flex', justifyContent: 'space-between', gap: 10 }}>
-              <span>{r.name}</span>{r.hint && <span style={{ color: 'var(--t3)', fontSize:15 }}>{r.hint}</span>}
+            <div key={r.id} role="option" aria-selected={false} onClick={() => pick(r)}
+              style={{ ...rowStyle, color: 'var(--t1)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}>
+              <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere', lineHeight: 1.3 }}>{r.name}</span>
+              {r.hint && <span style={{ color: 'var(--t3)', fontSize: 15, flexShrink: 0, whiteSpace: 'nowrap' }}>{r.hint}</span>}
             </div>
           ))}
-          {!busy && !shown.length && !tooShort && q.trim() && <div style={{ padding: '9px 12px', fontSize:16, color: 'var(--t3)' }}>Nothing matches.</div>}
-        </div>
+          {!busy && shown.length >= PICK_ROWS && <div style={{ ...rowStyle, cursor: 'default', color: 'var(--t3)', fontSize: 15, borderBottom: 0 }}>Showing the first {PICK_ROWS}. Type more of the name to narrow it down.</div>}
+          {!busy && !shown.length && !tooShort && q.trim() && <div style={{ ...rowStyle, cursor: 'default', color: 'var(--t3)', borderBottom: 0 }}>Nothing matches.</div>}
+        </div>,
+        document.body,
       )}
     </div>
   );
@@ -231,7 +255,7 @@ export function ItemSearch({ orgId = null, search = null, onPick, disabled = fal
   const run = useMemo(() => {
     if (typeof search === 'function') return search;
     return async (text) => {
-      const r = await stockApi.itemsPage({ orgId, sites: null, search: text || null, filters: null, after: null, limit: 20 });
+      const r = await stockApi.itemsPage({ orgId, sites: null, search: text || null, filters: null, after: null, limit: PICK_ROWS });
       return (r.data?.rows || []).map((row) => ({ id: row.id, name: row.name + (row.name_suffix ? ` ${row.name_suffix}` : ''), hint: row.base_unit || '', row }));
     };
   }, [orgId, search]);
