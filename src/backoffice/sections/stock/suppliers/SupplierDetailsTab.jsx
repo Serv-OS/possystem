@@ -144,7 +144,7 @@ export default function SupplierDetailsTab({ detail, editable, reload, onArchive
       {locked && <div style={{ marginBottom: 12 }}><LockLine entity="supplier" id={s.id} recordName={s.name} kind="company" /></div>}
       <div style={{ ...ui.card }}>
         {text('name')}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', columnGap: 14 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', columnGap: 16 }}>
           {text('email', { placeholder: 'orders@example.com', inputMode: 'email' })}
           {text('phone', { inputMode: 'tel' })}
           {text('contact_name')}

@@ -27,12 +27,12 @@ import {
 import { uiSv as ui, TableWrap, Th, Td, CellInput, ErrorLine, EmptyLine, useConfirm } from '../stockUi';
 
 const COLS = [
-  { key: 'account_number', label: 'Account number/name', kind: 'text', width: 140 },
-  { key: 'email', label: 'Order email', kind: 'text', width: 190 },
-  { key: 'cc_emails', label: 'CC emails', kind: 'text', width: 210 },
-  { key: 'min_order_value', label: 'Min order', kind: 'number', width: 84 },
-  { key: 'delivery_fee', label: 'Delivery fee', kind: 'number', width: 84 },
-  { key: 'approval_limit', label: 'Approval over', kind: 'number', width: 84 },
+  { key: 'account_number', label: 'Account number/name', kind: 'text', width: 230 },
+  { key: 'email', label: 'Order email', kind: 'text', width: 320 },
+  { key: 'cc_emails', label: 'CC emails', kind: 'text', width: 320 },
+  { key: 'min_order_value', label: 'Min order', kind: 'number', width: 110 },
+  { key: 'delivery_fee', label: 'Delivery fee', kind: 'number', width: 110 },
+  { key: 'approval_limit', label: 'Approval over', kind: 'number', width: 110 },
 ];
 
 const companyValueOf = (s, key) => (key === 'email' ? s?.email ?? null : key === 'min_order_value' ? s?.min_order_value ?? null : key === 'delivery_fee' ? s?.delivery_fee ?? null : null);

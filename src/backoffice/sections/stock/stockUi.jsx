@@ -239,7 +239,7 @@ export function CellInput({ value, onCommit, disabled, follow, width = 76, ariaL
       <span style={{ display: 'inline-flex', alignItems: 'center' }}>
         <input
           type="text" inputMode={kind === 'number' ? 'decimal' : 'text'} aria-label={ariaLabel} disabled={disabled || state === 'busy'}
-          value={shown}
+          value={shown} title={kind === 'text' && shown ? String(shown) : undefined}
           onFocus={() => { focusText.current = asText; setDraft(asText); }}
           onChange={(e) => setDraft(e.target.value)}
           onBlur={commit}
