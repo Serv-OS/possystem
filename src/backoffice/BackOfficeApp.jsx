@@ -1307,18 +1307,18 @@ export default function BackOfficeApp() {
           {section === 'stock-items' && <InventoryLook><StockItems orgCtx={orgCtx} siteId={stockSiteId} /></InventoryLook>}
           {section === 'recipes'    && <InventoryLook where="Produce"><Recipes orgCtx={orgCtx} siteId={stockSiteId} /></InventoryLook>}
           {section === 'batches'    && <InventoryLook where="Produce"><Batches orgCtx={orgCtx} siteId={stockSiteId} /></InventoryLook>}
-          {section === 'ops-overview'    && <OpsOverview setSection={setSection} />}
-          {section === 'ops-temperature' && <OpsTemperature />}
-          {section === 'ops-checklists'  && <OpsChecklists />}
-          {section === 'ops-prep'        && <OpsPrepSchedule />}
-          {section === 'ops-maintenance' && <OpsMaintenance />}
-          {section === 'ops-notifications' && <OpsNotifications />}
-          {section === 'ops-compliance'  && <OpsCompliance />}
-          {section === 'ops-devices'     && <OpsDevices />}
-          {section === 'ops-documents'   && <OpsDocuments />}
-          {section === 'ops-forms'       && <OpsForms />}
+          {section === 'ops-overview'    && <InventoryLook where="Operations"><OpsOverview setSection={setSection} /></InventoryLook>}
+          {section === 'ops-temperature' && <InventoryLook where="Operations"><OpsTemperature /></InventoryLook>}
+          {section === 'ops-checklists'  && <InventoryLook where="Operations"><OpsChecklists /></InventoryLook>}
+          {section === 'ops-prep'        && <InventoryLook where="Operations"><OpsPrepSchedule /></InventoryLook>}
+          {section === 'ops-maintenance' && <InventoryLook where="Operations"><OpsMaintenance /></InventoryLook>}
+          {section === 'ops-notifications' && <InventoryLook where="Operations"><OpsNotifications /></InventoryLook>}
+          {section === 'ops-compliance'  && <InventoryLook where="Operations"><OpsCompliance /></InventoryLook>}
+          {section === 'ops-devices'     && <InventoryLook where="Operations"><OpsDevices /></InventoryLook>}
+          {section === 'ops-documents'   && <InventoryLook where="Operations"><OpsDocuments /></InventoryLook>}
+          {section === 'ops-forms'       && <InventoryLook where="Operations"><OpsForms /></InventoryLook>}
           {section === 'waitlist'          && <WaitlistConfig setSection={setSection} />}
-          {section === 'waitlist-insights' && <WaitlistInsights />}
+          {section === 'waitlist-insights' && <InventoryLook where="Reports"><WaitlistInsights /></InventoryLook>}
           {section === 'suppliers'  && <InventoryLook where="Purchasing"><Suppliers siteId={stockSiteId} /></InventoryLook>}
           {section === 'purchase-orders' && <InventoryLook where="Purchasing"><PurchaseOrders orgCtx={orgCtx} siteId={stockSiteId} /></InventoryLook>}
           {section === 'price-changes' && <InventoryLook where="Purchasing"><PriceChanges orgCtx={orgCtx} siteId={stockSiteId} /></InventoryLook>}
@@ -1355,9 +1355,9 @@ export default function BackOfficeApp() {
           {section === 'reports'    && <InventoryLook where="Reports"><BOReports setSection={setSection} canOpen={canOpen} /></InventoryLook>}
           {section === 'stock-gp' && <InventoryLook where="Reports"><BOReports setSection={setSection} canOpen={canOpen} initialView="stock_home" stockLink={stockReportLink} onLinkUsed={() => setStockReportLink(null)} key="stock-gp" /></InventoryLook>}
           {section === 'card-payments' && <InventoryLook where="Payments"><CardPayments /></InventoryLook>}
-          {section === 'shift'      && <Shift />}
-          {section === 'eod'        && <EODClose />}
-          {section === 'pettycash'  && <PettyCash />}
+          {section === 'shift'      && <InventoryLook where="Reports"><Shift /></InventoryLook>}
+          {section === 'eod'        && <InventoryLook where="Reports"><EODClose /></InventoryLook>}
+          {section === 'pettycash'  && <InventoryLook where="Reports"><PettyCash /></InventoryLook>}
           {section === 'customers'  && <Customers />}
           {section === 'admin'       && <CompanyAdmin />}
           {section === 'ai'         && <AIAssistantSection />}

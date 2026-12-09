@@ -12,9 +12,9 @@ import { Icon } from '../../../components/ServOSIcons';
 const AREAS = ['BOH', 'FOH', 'MOD', 'opening', 'closing', 'cleaning', 'delivery', 'other'];
 const DAYS = [['1', 'Mon'], ['2', 'Tue'], ['3', 'Wed'], ['4', 'Thu'], ['5', 'Fri'], ['6', 'Sat'], ['0', 'Sun']];
 const ASSIGNEES = ['Staff', 'MOD', 'Opening duty', 'Closing duty', 'Kitchen', 'Front of house', 'Cleaner'];
-const field = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 8, padding: '8px 10px', fontSize: 13, outline: 'none', boxSizing: 'border-box', fontFamily: 'inherit' };
-const lbl = { display: 'block', fontSize: 11, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 5 };
-const monoLbl = { display: 'block', fontSize: 10.5, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.08em', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' };
+const field = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 8, padding: '8px 10px', fontSize:16, outline: 'none', boxSizing: 'border-box', fontFamily: 'inherit' };
+const lbl = { display: 'block', fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 5 };
+const monoLbl = { display: 'block', fontSize:15, fontWeight: 700, color: 'var(--t3)', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' };
 
 const cap = (s) => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 const freqLine = (l) => `${cap(l.frequency || '')}${l.timeOfDay ? ` · ${l.timeOfDay}` : ''}`;
@@ -66,19 +66,24 @@ export default function OpsChecklists() {
   const subtitle = lastRel ? `Applies to all sites · last edited ${lastRel}` : 'Applies to all sites';
 
   return (
-    <div style={{ height: '100%', overflowY: 'auto', background: 'var(--bg0)', padding: '22px 26px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 2 }}>
-        <h1 style={{ fontSize: 22, fontWeight: 700, margin: 0, color: 'var(--t1)', flex: 1 }}>Checklist templates</h1>
-        <button onClick={() => setEditing('new')} className="btn btn-acc" style={{ padding: '9px 16px', borderRadius: 8, background: 'var(--acc)', color: '#fff', border: 0, fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>+ New template</button>
+    <div className="sv-form sv-report" style={{ height: '100%', overflowY: 'auto', padding: '24px 32px 40px', boxSizing: 'border-box' }}>
+      <div className="sv-hello" style={{ marginBottom: 18 }}>
+        <div style={{ minWidth: 0 }}>
+          <div className="sv-where">Operations</div>
+          <h1 className="sv-h1">Checklist templates</h1>
+          <p className="sv-sub">{subtitle}</p>
+        </div>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end' }}>
+            <button onClick={() => setEditing('new')} className="btn btn-acc" style={{ padding: '9px 16px', borderRadius: 8, background: 'var(--acc)', color: '#fff', border: 0, fontSize:17, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>+ New template</button>
+        </div>
       </div>
-      <div style={{ fontSize: 13, color: 'var(--t3)', marginBottom: 16 }}>{subtitle}</div>
 
       {loading ? <div style={{ color: 'var(--t3)' }}>Loading…</div> : (
         <div style={{ display: 'grid', gridTemplateColumns: '320px 1fr', gap: 16, alignItems: 'start' }}>
           {/* Left: template list */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {lists.length === 0 ? (
-              <div style={{ background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 12, padding: 20, color: 'var(--t3)', fontSize: 13 }}>No templates yet.</div>
+              <div style={{ background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 12, padding: 20, color: 'var(--t3)', fontSize:16 }}>No templates yet.</div>
             ) : lists.map(l => {
               const sel = editing && editing.id === l.id;
               return (
@@ -88,8 +93,8 @@ export default function OpsChecklists() {
                   border: '1px solid var(--bdr)', borderLeft: sel ? '3px solid var(--acc)' : '1px solid var(--bdr)',
                   borderRadius: 12, padding: sel ? '12px 16px 12px 14px' : '12px 16px',
                 }}>
-                  <div style={{ fontSize: 14, fontWeight: 600, color: sel ? 'var(--acc)' : 'var(--t1)' }}>{l.name || 'Untitled template'}</div>
-                  <div style={{ fontSize: 11.5, color: 'var(--t3)', marginTop: 2 }}>{freqLine(l)}</div>
+                  <div style={{ fontSize:17, fontWeight: 600, color: sel ? 'var(--acc)' : 'var(--t1)' }}>{l.name || 'Untitled template'}</div>
+                  <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>{freqLine(l)}</div>
                 </button>
               );
             })}
@@ -101,7 +106,7 @@ export default function OpsChecklists() {
               <Editor key={editing === 'new' ? 'new' : editing.id} locId={locId} units={units} list={editing === 'new' ? null : editing}
                 onClose={() => setEditing(lists.length ? lists[0] : null)} onSaved={reload} showToast={showToast} />
             ) : (
-              <div style={{ background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 16, padding: 40, color: 'var(--t3)', fontSize: 13, textAlign: 'center' }}>
+              <div style={{ background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 16, padding: 40, color: 'var(--t3)', fontSize:16, textAlign: 'center' }}>
                 Select a template, or create a new one.
               </div>
             )}
@@ -203,13 +208,13 @@ function Editor({ locId, units, list, onClose, onSaved, showToast }) {
         ))}
       </div>
 
-      <button onClick={() => setTasks([...tasks, { label: '', taskType: 'check', evidenceRequired: false, tempUnitId: null, active: true }])} style={{ marginTop: 10, background: 'var(--bg2)', border: '1px solid var(--bdr)', borderRadius: 8, padding: '7px 14px', fontSize: 12, color: 'var(--t1)', cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+      <button onClick={() => setTasks([...tasks, { label: '', taskType: 'check', evidenceRequired: false, tempUnitId: null, active: true }])} style={{ marginTop: 10, background: 'var(--bg2)', border: '1px solid var(--bdr)', borderRadius: 8, padding: '7px 14px', fontSize:15, color: 'var(--t1)', cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
         <Icon name="plus" size={13} /> Add task
       </button>
 
       {/* Advanced (Area / Grace / Days / Temp-link) */}
       <div style={{ marginTop: 18, borderTop: '1px solid var(--bdr)', paddingTop: 14 }}>
-        <button onClick={() => setShowAdvanced(s => !s)} style={{ background: 'transparent', border: 0, color: 'var(--t3)', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 6, padding: 0 }}>
+        <button onClick={() => setShowAdvanced(s => !s)} style={{ background: 'transparent', border: 0, color: 'var(--t3)', fontSize:15, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 6, padding: 0 }}>
           <Icon name="chevron" size={13} /> {showAdvanced ? 'Hide advanced' : 'Advanced settings'}
         </button>
 
@@ -221,14 +226,14 @@ function Editor({ locId, units, list, onClose, onSaved, showToast }) {
               <div><label style={lbl}>Grace (min)</label><input type="number" style={field} value={d.graceMinutes ?? 120} onChange={e => up('graceMinutes', Number(e.target.value) || 0)} /></div>
             </div>
             {d.frequency === 'monthly' ? (
-              <div style={{ marginTop: 12 }}><label style={lbl}>Day of month (1–28)</label>
+              <div style={{ marginTop: 12 }}><label style={lbl}>Day of month (1 to 28)</label>
                 <input type="number" min="1" max="28" style={{ ...field, width: 90 }} value={d.dayOfMonth ?? 1}
                   onChange={e => up('dayOfMonth', Math.min(28, Math.max(1, Number(e.target.value) || 1)))} />
-                <span style={{ fontSize: 11, color: 'var(--t4)', marginLeft: 8 }}>e.g. 1 = due on the 1st of every month</span>
+                <span style={{ fontSize:15, color: 'var(--t4)', marginLeft: 8 }}>e.g. 1 = due on the 1st of every month</span>
               </div>
             ) : (
               <div style={{ marginTop: 12 }}><label style={lbl}>{d.frequency === 'weekly' ? 'Days (pick at least one)' : 'Days (blank = every day)'}</label>
-                <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>{DAYS.map(([dv, dl]) => { const on = (d.daysOfWeek || []).includes(Number(dv)); return <button key={dv} onClick={() => toggleDay(dv)} style={{ padding: '5px 10px', borderRadius: 6, fontSize: 11, cursor: 'pointer', fontFamily: 'inherit', border: `1px solid ${on ? 'var(--acc)' : 'var(--bdr)'}`, background: on ? 'var(--acc-d)' : 'var(--bg1)', color: on ? 'var(--acc)' : 'var(--t3)' }}>{dl}</button>; })}</div>
+                <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>{DAYS.map(([dv, dl]) => { const on = (d.daysOfWeek || []).includes(Number(dv)); return <button key={dv} onClick={() => toggleDay(dv)} style={{ padding: '5px 10px', borderRadius: 6, fontSize:15, cursor: 'pointer', fontFamily: 'inherit', border: `1px solid ${on ? 'var(--acc)' : 'var(--bdr)'}`, background: on ? 'var(--acc-d)' : 'var(--bg1)', color: on ? 'var(--acc)' : 'var(--t3)' }}>{dl}</button>; })}</div>
               </div>
             )}
             {/* Per-task temperature reading (v5.5.971 — was an unexplained
@@ -237,20 +242,20 @@ function Editor({ locId, units, list, onClose, onSaved, showToast }) {
                 floor app. Now a linked task opens the probe keypad.) */}
             <div style={{ marginTop: 14 }}>
               <label style={lbl}>Take a temperature on a task</label>
-              <div style={{ fontSize: 11.5, color: 'var(--t3)', marginTop: -4, marginBottom: 8, lineHeight: 1.5 }}>
+              <div style={{ fontSize:15, color: 'var(--t3)', marginTop: -4, marginBottom: 8, lineHeight: 1.5 }}>
                 Pick a unit next to a task and it becomes a real temperature check: staff tap it, the probe keypad opens, and the reading is logged to the temperature record (an out-of-range reading still forces a corrective action). Leave as “none” for a plain tick-box.
               </div>
               {units.length === 0 ? (
-                <div style={{ fontSize: 12, color: 'var(--t4)', padding: '10px 12px', borderRadius: 8, background: 'var(--bg2)', border: '1px dashed var(--bdr2)' }}>
-                  No temperature units set up yet — add your fridges, freezers and probes in <b style={{ color: 'var(--t2)' }}>Operations → Temperature</b>, then link them here.
+                <div style={{ fontSize:15, color: 'var(--t4)', padding: '10px 12px', borderRadius: 8, background: 'var(--bg2)', border: '1px dashed var(--bdr2)' }}>
+                  No temperature units set up yet. Add your fridges, freezers and probes in <b style={{ color: 'var(--t2)' }}>Operations → Temperature</b>, then link them here.
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   {tasks.map((t, i) => (
                     <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span style={{ flex: 1, fontSize: 12, color: 'var(--t2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.label || `Task ${i + 1}`}</span>
+                      <span style={{ flex: 1, fontSize:15, color: 'var(--t2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.label || `Task ${i + 1}`}</span>
                       <select style={{ ...field, width: 180, padding: '4px 6px' }} value={t.tempUnitId || ''} onChange={e => upTask(i, 'tempUnitId', e.target.value || null)}>
-                        <option value="">none — plain tick</option>{units.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
+                        <option value="">none (plain tick)</option>{units.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
                       </select>
                     </div>
                   ))}
@@ -299,15 +304,15 @@ function TaskPill({ t, editing, onLabel, onEdit, onEndEdit, onCamera, onToggle, 
           onBlur={onEndEdit}
           onKeyDown={e => { if (e.key === 'Enter' || e.key === 'Escape') onEndEdit(); }}
           placeholder="Task description"
-          style={{ flex: 1, background: 'transparent', color: 'var(--t1)', border: 0, borderBottom: '1px solid var(--acc-b)', padding: '2px 0', fontSize: 13.5, outline: 'none', fontFamily: 'inherit' }}
+          style={{ flex: 1, background: 'transparent', color: 'var(--t1)', border: 0, borderBottom: '1px solid var(--acc-b)', padding: '2px 0', fontSize:16, outline: 'none', fontFamily: 'inherit' }}
         />
       ) : (
-        <span onClick={onEdit} style={{ flex: 1, fontSize: 13.5, color: t.label ? 'var(--t1)' : 'var(--t3)', cursor: 'text' }}>{t.label || 'Task description'}</span>
+        <span onClick={onEdit} style={{ flex: 1, fontSize:16, color: t.label ? 'var(--t1)' : 'var(--t3)', cursor: 'text' }}>{t.label || 'Task description'}</span>
       )}
 
       {/* TEMP-LINKED badge (teal) */}
       {tempLinked && (
-        <span style={{ fontSize: 9.5, fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', color: 'var(--signal)', background: 'rgba(21,194,106,0.12)', border: '1px solid rgba(21,194,106,0.3)', padding: '3px 7px', borderRadius: 6, whiteSpace: 'nowrap' }}>Temp-linked</span>
+        <span style={{ fontSize:15, fontWeight: 700, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', color: 'var(--signal)', background: 'rgba(21,194,106,0.12)', border: '1px solid rgba(21,194,106,0.3)', padding: '3px 7px', borderRadius: 6, whiteSpace: 'nowrap' }}>Temp-linked</span>
       )}
 
       {/* camera toggle — amber when evidence required, muted otherwise */}
@@ -327,4 +332,4 @@ function TaskPill({ t, editing, onLabel, onEdit, onEndEdit, onCamera, onToggle, 
     </div>
   );
 }
-const arrowBtn = { background: 'transparent', border: 0, color: 'var(--t3)', cursor: 'pointer', fontSize: 9, lineHeight: 1, padding: 1 };
+const arrowBtn = { background: 'transparent', border: 0, color: 'var(--t3)', cursor: 'pointer', fontSize:15, lineHeight: 1, padding: 1 };

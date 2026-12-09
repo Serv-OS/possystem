@@ -215,7 +215,7 @@ export default function EODClose() {
         generatedAt: new Date().toISOString(),
       };
       const res = await finaliseShift?.({ zReport: report });
-      if (res) showToast?.('Day closed — shift finalised', 'success');
+      if (res) showToast?.('Day closed. The shift is finalised', 'success');
     } catch (err) {
       showToast?.('Close day failed: ' + (err?.message || err), 'error');
     } finally {
@@ -260,10 +260,10 @@ export default function EODClose() {
           {openDrawers.map(d => (
             <div key={d.id} style={{ display:'grid', gridTemplateColumns:'1fr auto', gap:12, alignItems:'center', padding:'14px 16px', background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:10 }}>
               <div>
-                <div style={{ fontSize:14, fontWeight:700, color:'var(--t1)' }}>{d.name}</div>
-                <div style={{ fontSize:12, color:'var(--t3)', marginTop:2, fontFamily:'var(--font-mono)' }}>Current float: {fmt(d.currentFloat)}</div>
+                <div style={{ fontSize:17, fontWeight:700, color:'var(--t1)' }}>{d.name}</div>
+                <div style={{ fontSize:15, color:'var(--t3)', marginTop:2, fontFamily:'var(--font-mono)' }}>Current float: {fmt(d.currentFloat)}</div>
               </div>
-              <span style={{ fontSize:10, fontWeight:800, padding:'4px 10px', borderRadius:6, background:'var(--grn-d)', color:'var(--grn)', textTransform:'uppercase', letterSpacing:'.07em' }}>
+              <span style={{ fontSize:15, fontWeight:800, padding:'4px 10px', borderRadius:6, background:'var(--grn-d)', color:'var(--grn)' }}>
                 {d.status || 'open'}
               </span>
             </div>
@@ -320,11 +320,11 @@ export default function EODClose() {
           <SectionTitle title="Payment methods" />
           <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:10, overflow:'hidden', marginBottom:20 }}>
             {paymentMethods.map((pm, i) => (
-              <div key={pm.method} style={{ display:'grid', gridTemplateColumns:'1fr 80px 120px 120px', gap:10, padding:'10px 14px', fontSize:13, borderBottom: i < paymentMethods.length - 1 ? '1px solid var(--bdr)' : 'none' }}>
+              <div key={pm.method} style={{ display:'grid', gridTemplateColumns:'1fr 80px 120px 120px', gap:10, padding:'10px 14px', fontSize:16, borderBottom: i < paymentMethods.length - 1 ? '1px solid var(--bdr)' : 'none' }}>
                 <div style={{ color:'var(--t1)', fontWeight:600 }}>
                   {paymentLabel(pm.method)}
                   {placeSplit(payPlaces, pm.method).map(part => (
-                    <div key={part.place} style={{ fontSize:12, fontWeight:500, color:'var(--t3)', marginTop:3 }}>{part.label}: {fmt(part.amount)}</div>
+                    <div key={part.place} style={{ fontSize:15, fontWeight:500, color:'var(--t3)', marginTop:3 }}>{part.label}: {fmt(part.amount)}</div>
                   ))}
                 </div>
                 <div style={{ textAlign:'right', color:'var(--t4)', fontFamily:'var(--font-mono)' }}>{pm.count}</div>
@@ -334,7 +334,7 @@ export default function EODClose() {
             ))}
           </div>
           {offTillCount > 0 && (
-            <div style={{ fontSize:12, color:'var(--t3)', margin:'-12px 0 20px', lineHeight:1.6 }}>
+            <div style={{ fontSize:15, color:'var(--t3)', margin:'-12px 0 20px', lineHeight:1.6 }}>
               Includes {offTillCount} order{offTillCount === 1 ? '' : 's'} taken away from the POS since the shift opened (online, app, kiosk or QR).
             </div>
           )}
@@ -344,8 +344,8 @@ export default function EODClose() {
       {/* Close button */}
       <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', padding:'14px 16px', background:'var(--bg1)', border:'1.5px solid var(--bdr2)', borderRadius:12, marginTop:20 }}>
         <div>
-          <div style={{ fontSize:13, fontWeight:700, color:'var(--t1)' }}>Ready to close</div>
-          <div style={{ fontSize:11, color:'var(--t3)', marginTop:3 }}>
+          <div style={{ fontSize:17, fontWeight:700, color:'var(--t1)' }}>Ready to close</div>
+          <div style={{ fontSize:15, color:'var(--t3)', marginTop:3 }}>
             Every drawer has been cashed up. Closing now will finalise {totals.checks} checks at {fmt(totals.revenue)}. Any open orders carry over to tomorrow.
           </div>
         </div>
@@ -356,7 +356,7 @@ export default function EODClose() {
             padding:'12px 24px', borderRadius:10, border:'none',
             background: busy ? 'var(--bg3)' : 'var(--red, #cc5959)',
             color: busy ? 'var(--t4)' : '#fff',
-            fontWeight:800, fontSize:14, fontFamily:'inherit',
+            fontWeight:800, fontSize:17, fontFamily:'inherit',
             cursor: busy ? 'not-allowed' : 'pointer',
             whiteSpace:'nowrap',
           }}>
@@ -378,8 +378,8 @@ function DrawerSummaryList({ rows, expandedDrawer, setExpandedDrawer }) {
             <div style={{ display:'grid', gridTemplateColumns:'1.3fr 0.9fr 0.9fr 0.9fr 1.2fr auto', gap:12, padding:'12px 16px', alignItems:'center', cursor:'pointer' }}
                  onClick={() => setExpandedDrawer(open ? null : r.drawer.id)}>
               <div>
-                <div style={{ fontSize:14, fontWeight:700, color:'var(--t1)' }}>{r.drawer.name}</div>
-                <div style={{ fontSize:10, color:'var(--t4)', marginTop:2 }}>
+                <div style={{ fontSize:17, fontWeight:700, color:'var(--t1)' }}>{r.drawer.name}</div>
+                <div style={{ fontSize:15, color:'var(--t4)', marginTop:2 }}>
                   {r.sessionCount} session{r.sessionCount === 1 ? '' : 's'}{' · '}
                   {r.allClosed ? `closed ${fmtTime(r.closedAt)}` : `status: ${r.currentStatus}`}
                 </div>
@@ -390,14 +390,14 @@ function DrawerSummaryList({ rows, expandedDrawer, setExpandedDrawer }) {
               <MiniStat label="Counted" value={r.allClosed ? fmt(r.declaredCash) : '—'} color="var(--t1)" strong />
               {r.allClosed ? (
                 <div style={{ textAlign:'right' }}>
-                  <div style={{ fontSize:13, fontWeight:800, fontFamily:'var(--font-mono)',
+                  <div style={{ fontSize:16, fontWeight:800, fontFamily:'var(--font-mono)',
                                 color: Math.abs(r.variance) < 0.01 ? 'var(--grn)' : r.variance > 0 ? 'var(--acc)' : 'var(--red)' }}>
                     {Math.abs(r.variance) < 0.01 ? '✓ 0.00' : fmtS(r.variance)}
                   </div>
-                  <div style={{ fontSize:10, color:'var(--t4)' }}>variance</div>
+                  <div style={{ fontSize:15, color:'var(--t4)' }}>variance</div>
                 </div>
               ) : (
-                <div style={{ fontSize:11, color:'var(--amb,#e8a020)', textAlign:'right', fontWeight:700 }}>needs cash up</div>
+                <div style={{ fontSize:15, color:'var(--amb,#e8a020)', textAlign:'right', fontWeight:700 }}>needs cash up</div>
               )}
             </div>
 
@@ -406,7 +406,7 @@ function DrawerSummaryList({ rows, expandedDrawer, setExpandedDrawer }) {
                 <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:20 }}>
                   {/* Left: movement totals */}
                   <div>
-                    <div style={{ fontSize:10, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', marginBottom:8 }}>Cash flow</div>
+                    <div style={{ fontSize:15, fontWeight:800, color:'var(--t4)', marginBottom:8 }}>Cash flow</div>
                     <Row label="Opening float"  value={fmt(r.openingFloat)} />
                     <Row label="Cash sales"     value={fmt(r.cashSales)} color="var(--grn)" />
                     {r.drops > 0    && <Row label="Cash drops"    value={`− ${fmt(r.drops)}`} color="var(--amb,#e8a020)" />}
@@ -423,15 +423,15 @@ function DrawerSummaryList({ rows, expandedDrawer, setExpandedDrawer }) {
 
                   {/* Right: denomination breakdown */}
                   <div>
-                    <div style={{ fontSize:10, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', marginBottom:8 }}>Denomination count</div>
+                    <div style={{ fontSize:15, fontWeight:800, color:'var(--t4)', marginBottom:8 }}>Denomination count</div>
                     {Object.keys(r.denomTotals).length === 0 ? (
-                      <div style={{ fontSize:12, color:'var(--t4)', fontStyle:'italic' }}>No denomination breakdown recorded (quick count).</div>
+                      <div style={{ fontSize:15, color:'var(--t4)', fontStyle:'italic' }}>No denomination breakdown recorded (quick count).</div>
                     ) : (
                       countedValues(r.denomTotals).filter(v => r.denomTotals[v] > 0).map(v => {
                         const qty = r.denomTotals[v];
                         const sub = countTotal({ [v]: qty });
                         return (
-                          <div key={v} style={{ display:'grid', gridTemplateColumns:'50px 60px 1fr', gap:10, fontSize:12, padding:'3px 0', alignItems:'baseline' }}>
+                          <div key={v} style={{ display:'grid', gridTemplateColumns:'50px 60px 1fr', gap:10, fontSize:15, padding:'3px 0', alignItems:'baseline' }}>
                             <span style={{ color:'var(--t3)' }}>{denominationLabel(v, getActiveCurrencyCode())}</span>
                             <span style={{ color:'var(--t1)', fontFamily:'var(--font-mono)', fontWeight:700, textAlign:'right' }}>× {qty}</span>
                             <span style={{ color:'var(--t2)', fontFamily:'var(--font-mono)', textAlign:'right' }}>{fmt(sub)}</span>
@@ -443,7 +443,7 @@ function DrawerSummaryList({ rows, expandedDrawer, setExpandedDrawer }) {
                 </div>
 
                 {r.notes && (
-                  <div style={{ marginTop:14, padding:'8px 10px', background:'var(--bg3)', borderRadius:6, fontSize:12, color:'var(--t3)' }}>
+                  <div style={{ marginTop:14, padding:'8px 10px', background:'var(--bg3)', borderRadius:6, fontSize:15, color:'var(--t3)' }}>
                     <span style={{ color:'var(--t4)', fontWeight:700 }}>Notes: </span>{r.notes}
                   </div>
                 )}
@@ -459,20 +459,21 @@ function DrawerSummaryList({ rows, expandedDrawer, setExpandedDrawer }) {
 // ─── helpers ─────────────────────────────────────────────────────
 
 function Page({ children }) {
-  return <div style={{ padding:'22px 28px', maxWidth:1100 }}>{children}</div>;
+  return <div className="sv-form sv-report" style={{ height:'100%', overflowY:'auto', padding:'24px 32px 40px', boxSizing:'border-box' }}>{children}</div>;
 }
 
 function Title({ title, sub }) {
   return (
-    <div style={{ marginBottom:16 }}>
-      <div style={{ fontSize:22, fontWeight:800, color:'var(--t1)' }}>{title}</div>
-      {sub && <div style={{ fontSize:13, color:'var(--t3)', marginTop:4 }}>{sub}</div>}
+    <div className="sv-hello" style={{ display:'block', marginBottom:18 }}>
+      <div className="sv-where">Reports</div>
+      <h1 className="sv-h1">{title}</h1>
+      {sub && <p className="sv-sub">{sub}</p>}
     </div>
   );
 }
 
 function SectionTitle({ title }) {
-  return <div style={{ fontSize:11, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', marginBottom:10, marginTop:6 }}>{title}</div>;
+  return <div style={{ fontSize:15, fontWeight:800, color:'var(--t4)', marginBottom:10, marginTop:6 }}>{title}</div>;
 }
 
 function ShiftHeader({ shift, totals, cashDrawers }) {
@@ -492,10 +493,10 @@ function ShiftHeader({ shift, totals, cashDrawers }) {
 function Card({ label, value, highlight, sub }) {
   return (
     <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:10, padding:'10px 14px' }}>
-      <div style={{ fontSize:10, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.07em' }}>{label}</div>
+      <div style={{ fontSize:15, fontWeight:800, color:'var(--t4)' }}>{label}</div>
       <div style={{ fontSize:18, fontWeight:800, color: highlight || 'var(--t1)', marginTop:4, fontFamily:'var(--font-mono)' }}>{value}</div>
       {/* 8 Oct 2026: a red line under a figure (a sale with no VAT recorded), never a silent 0. */}
-      {sub && <div style={{ fontSize:11, fontWeight:700, color:'var(--red)', marginTop:4, lineHeight:1.4 }}>{sub}</div>}
+      {sub && <div style={{ fontSize:15, fontWeight:700, color:'var(--red)', marginTop:4, lineHeight:1.4 }}>{sub}</div>}
     </div>
   );
 }
@@ -503,15 +504,15 @@ function Card({ label, value, highlight, sub }) {
 function MiniStat({ label, value, color = 'var(--t2)', strong = false }) {
   return (
     <div>
-      <div style={{ fontSize:10, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.07em' }}>{label}</div>
-      <div style={{ fontSize:13, fontWeight: strong ? 800 : 700, color, fontFamily:'var(--font-mono)', marginTop:2 }}>{value}</div>
+      <div style={{ fontSize:15, fontWeight:700, color:'var(--t4)' }}>{label}</div>
+      <div style={{ fontSize:16, fontWeight: strong ? 800 : 700, color, fontFamily:'var(--font-mono)', marginTop:2 }}>{value}</div>
     </div>
   );
 }
 
 function Row({ label, value, color = 'var(--t2)', strong = false }) {
   return (
-    <div style={{ display:'flex', justifyContent:'space-between', padding:'4px 0', fontSize:13 }}>
+    <div style={{ display:'flex', justifyContent:'space-between', padding:'4px 0', fontSize:16 }}>
       <span style={{ color:'var(--t3)' }}>{label}</span>
       <span style={{ color, fontFamily:'var(--font-mono)', fontWeight: strong ? 800 : 600 }}>{value}</span>
     </div>
@@ -520,7 +521,7 @@ function Row({ label, value, color = 'var(--t2)', strong = false }) {
 
 function TotalRow({ label, value, color = 'var(--t1)', strong = false }) {
   return (
-    <div style={{ display:'flex', justifyContent:'space-between', padding:'6px 0', fontSize:14, borderBottom:'1px solid var(--bdr)' }}>
+    <div style={{ display:'flex', justifyContent:'space-between', padding:'6px 0', fontSize:17, borderBottom:'1px solid var(--bdr)' }}>
       <span style={{ color:'var(--t2)', fontWeight: strong ? 700 : 500 }}>{label}</span>
       <span style={{ color, fontFamily:'var(--font-mono)', fontWeight: strong ? 900 : 700, fontSize: strong ? 16 : 14 }}>{value}</span>
     </div>
@@ -531,8 +532,8 @@ function EmptyCard({ icon, title, body }) {
   return (
     <div style={{ background:'var(--bg1)', border:'1px dashed var(--bdr2)', borderRadius:14, padding:'28px 20px', textAlign:'center' }}>
       <div style={{ fontSize:36, marginBottom:8, opacity:.35 }}>{icon}</div>
-      <div style={{ fontSize:14, fontWeight:700, color:'var(--t2)' }}>{title}</div>
-      <div style={{ fontSize:12, color:'var(--t4)', marginTop:4 }}>{body}</div>
+      <div style={{ fontSize:17, fontWeight:700, color:'var(--t2)' }}>{title}</div>
+      <div style={{ fontSize:15, color:'var(--t4)', marginTop:4 }}>{body}</div>
     </div>
   );
 }
@@ -548,8 +549,8 @@ function Alert({ tone = 'info', title, body, children }) {
       <div style={{ display:'flex', alignItems:'flex-start', gap:10 }}>
         <span style={{ fontSize:20 }}>{tone === 'warn' ? <Icon name="warn" size={20} style={{ color: palette.text }} /> : tone === 'danger' ? <Icon name="ban" size={20} style={{ color: palette.text }} /> : 'ⓘ'}</span>
         <div style={{ flex:1 }}>
-          <div style={{ fontSize:14, fontWeight:800, color: palette.text }}>{title}</div>
-          {body && <div style={{ fontSize:12, color:'var(--t3)', marginTop:4, lineHeight:1.5 }}>{body}</div>}
+          <div style={{ fontSize:19, fontWeight:800, color: palette.text }}>{title}</div>
+          {body && <div style={{ fontSize:15, color:'var(--t3)', marginTop:4, lineHeight:1.5 }}>{body}</div>}
           {children}
         </div>
       </div>
