@@ -17,7 +17,7 @@ import { ui as msmUi } from '../msm/msmStyle';
 import { stockApi } from '../../../lib/stock/stockApi';
 import { NEEDS_UPDATE } from '../../../lib/stock/saveRules';
 import { useStockScope } from '../../StockScope';
-import { useSvLook } from '../../kit/svLook';
+import { useSvLook, useSvWhere } from '../../kit/svLook';
 
 // The hook and the styles ride along with the components (contract 3.1): one import for every screen.
 // eslint-disable-next-line react-refresh/only-export-components
@@ -77,13 +77,14 @@ export function SiteChecklist({ sites, value, onChange, groups = [] }) {
 /** The page title (24 px), the sub line under it, the buttons on the right, and a back link. */
 export function PageHead({ title, sub, back, onBack, children }) {
   const sv = useSvLook();
+  const where = useSvWhere();
   if (sv) {
     return (
       <div>
         {back && onBack && <Btn kind="link" small onClick={onBack} style={{ marginBottom: 8, paddingLeft: 0 }}>{back}</Btn>}
         <div className="sv-hello">
           <div style={{ minWidth: 0 }}>
-            <div className="sv-where">Inventory</div>
+            <div className="sv-where">{where}</div>
             <h1 className="sv-h1">{title}</h1>
             {sub && <p className="sv-sub">{sub}</p>}
           </div>

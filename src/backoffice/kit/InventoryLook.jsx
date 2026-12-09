@@ -7,11 +7,12 @@
 import { SV_CSS } from './svKit';
 import { SvLookProvider } from './svLook';
 
-export default function InventoryLook({ children }) {
+// v5.12.249: Produce uses it too, with where="Produce".
+export default function InventoryLook({ where = 'Inventory', children }) {
   return (
-    <div className="sv bo-workspace" data-sv-look="inventory" style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
+    <div className="sv bo-workspace" data-sv-look={where.toLowerCase()} style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
       <style>{SV_CSS}</style>
-      <SvLookProvider>
+      <SvLookProvider where={where}>
         <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>{children}</div>
       </SvLookProvider>
     </div>

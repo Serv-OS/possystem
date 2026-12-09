@@ -31,10 +31,10 @@ import {
 import { useStockScope } from '../../StockScope';
 import { activeCountry } from '../../../lib/regionPack';
 import { foodLawWords } from '../../../lib/foodLaw';
-import { Btn, Modal, Notice, Segmented, Field, ErrorLine, ui } from '../stock/stockUi';
+import { Btn, Modal, Notice, Segmented, Field, ErrorLine, uiSv as ui } from '../stock/stockUi';
 
-const preview = { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 12.5, lineHeight: 1.45, background: 'var(--bg2)', border: '1px dashed var(--bdr2)', borderRadius: 10, padding: '12px 14px', color: 'var(--t1)', whiteSpace: 'pre', overflowX: 'auto' };
-const chip = (on) => ({ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 9px', borderRadius: 20, fontSize: 12, cursor: 'pointer', border: `1px solid ${on ? 'var(--acc)' : 'var(--bdr2)'}`, background: on ? 'var(--acc-d)' : 'var(--bg2)', color: on ? 'var(--acc)' : 'var(--t2)' });
+const preview = { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize:16, lineHeight: 1.45, background: 'var(--bg2)', border: '1px dashed var(--bdr2)', borderRadius: 10, padding: '12px 14px', color: 'var(--t1)', whiteSpace: 'pre', overflowX: 'auto' };
+const chip = (on) => ({ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 9px', borderRadius: 20, fontSize:15, cursor: 'pointer', border: `1px solid ${on ? 'var(--acc)' : 'var(--bdr2)'}`, background: on ? 'var(--acc-d)' : 'var(--bg2)', color: on ? 'var(--acc)' : 'var(--t2)' });
 const two = { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 };
 
 /** 'YYYY-MM-DDTHH:mm' on the device clock, what a datetime-local box holds for an instant. */
@@ -191,7 +191,7 @@ export default function BatchLabels({ siteId, mode = 'batch', batch = null, menu
   return (
     <Modal title="Print labels" sub={`${siteName}. ${LABEL_ROLE_WORDS}`} onClose={onClose} width={820}
       footer={<>
-        <label style={{ ...ui.row, gap: 6, fontSize: 12.5, color: 'var(--t3)' }}>Copies
+        <label style={{ ...ui.row, gap: 6, fontSize:16, color: 'var(--t3)' }}>Copies
           <input type="number" min="1" max="50" value={copies} aria-label="Copies" onChange={(e) => setCopies(Math.min(50, Math.max(1, Math.floor(Number(e.target.value) || 1))))}
             style={{ ...ui.input, width: 70, padding: '6px 8px' }} />
         </label>
@@ -262,7 +262,7 @@ export default function BatchLabels({ siteId, mode = 'batch', batch = null, menu
                 </div>
               )}
               {!ppds.loading && ppds.row && (
-                <div style={{ display: 'grid', gap: 6, fontSize: 13 }}>
+                <div style={{ display: 'grid', gap: 6, fontSize:16 }}>
                   <div><b>{ppdsArgs.name}</b></div>
                   <div style={ui.sub}>Ingredients, in weight order, allergens in bold:</div>
                   <div style={{ lineHeight: 1.5 }}>

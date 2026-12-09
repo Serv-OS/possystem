@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    v: '5.12.249',
+    date: '9 Dec 2026',
+    items: [
+      'Back Office, Produce: new look on Recipes, Batches and Central kitchen. Bigger text, bigger buttons and boxes, no labels in capitals, and every page uses the whole screen.',
+      'The recipe page tabs, the prep list, print labels and the other pop ups inside Produce have the new sizes too. Purchasing, Reports and the Multi site menu look the same as before.',
+    ],
+  },
+  {
     v: '5.12.248',
     date: '8 Dec 2026',
     items: [

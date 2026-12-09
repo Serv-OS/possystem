@@ -18,6 +18,7 @@
 import { useState, useMemo } from 'react';
 import { signedMoney } from '../../../lib/currency';
 import { Icon } from '../../../components/ServOSIcons';
+import { useSvLook, useSvWhere } from '../../kit/svLook';
 
 /* ── Grading (GP% and similar rate metrics) ──────────────────────────────────
    ≥60 good · 40–59.9 mid · <40 bad. Amber for "thin", never red-vs-green alone. */
@@ -191,6 +192,21 @@ export function PeriodControl({ from, to, setFrom, setTo }) {
  * same way instead of each inventing its own H1.
  */
 export function PageHeader({ eyebrow, title, subtitle, children }) {
+  // v5.12.249: inside a new look page (Produce) the header is the design language one.
+  const sv = useSvLook();
+  const where = useSvWhere();
+  if (sv) {
+    return (
+      <div className="sv-hello">
+        <div style={{ minWidth: 0 }}>
+          <div className="sv-where">{where}</div>
+          <h1 className="sv-h1">{title}</h1>
+          {subtitle && <p className="sv-sub">{subtitle}</p>}
+        </div>
+        {children && <div style={{ display:'flex', alignItems:'center', gap:10, flexWrap:'wrap', justifyContent:'flex-end' }}>{children}</div>}
+      </div>
+    );
+  }
   return (
     <div style={{ display:'flex', alignItems:'flex-start', gap:16, flexWrap:'wrap', marginBottom:16 }}>
       <div style={{ flex:1, minWidth:240 }}>
@@ -205,10 +221,11 @@ export function PageHeader({ eyebrow, title, subtitle, children }) {
 
 /** Primary action button, matching the standard's weight and radius. */
 export function PrimaryBtn({ onClick, children, disabled }) {
+  const sv = useSvLook();
   return (
     <button onClick={onClick} disabled={disabled} style={{
-      border:'none', borderRadius:12, padding:'9px 16px', background:'var(--acc)', color:'#0b0c10',
-      fontFamily:'inherit', fontSize:13, fontWeight:700, cursor: disabled ? 'default' : 'pointer',
+      border:'none', borderRadius:12, padding: sv ? '0 20px' : '9px 16px', minHeight: sv ? 48 : undefined, background:'var(--acc)', color:'#0b0c10',
+      fontFamily:'inherit', fontSize: sv ? 17 : 13, fontWeight:700, cursor: disabled ? 'default' : 'pointer',
       opacity: disabled ? .5 : 1, flexShrink:0,
     }}>{children}</button>
   );

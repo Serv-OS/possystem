@@ -18,7 +18,7 @@ import { fnErrorText } from '../../../lib/stock/purchasing';
 import { monthChoices, rechargeState, rechargeToSend, shortDay } from '../../../lib/stock/kitchenRules';
 import { money } from '../../../lib/currency';
 import { useSiteCurrencyOf } from '../stock/useSiteCurrency';
-import { Btn, Pill, TableWrap, Th, Td, ErrorLine, EmptyLine, ui } from '../stock/stockUi';
+import { Btn, Pill, TableWrap, Th, Td, ErrorLine, EmptyLine, uiSv as ui } from '../stock/stockUi';
 
 const todayYmd = () => new Date().toISOString().slice(0, 10);
 

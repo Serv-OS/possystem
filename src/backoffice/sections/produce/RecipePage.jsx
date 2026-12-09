@@ -27,7 +27,7 @@ import { queuedNote } from '../../../lib/stock/itemPageRules';
 import {
   recipeTabs, startTabOf, subLine, archiveWords, detailsDraft, recipeFields, toCompanyLines, sitesArg,
 } from '../../../lib/stock/recipeRules';
-import { Btn, Pill, PageHead, TabBar, CatchingUp, ErrorLine, Field, SiteChecklist, Notice, useConfirm, ui } from '../stock/stockUi';
+import { Btn, Pill, PageHead, TabBar, CatchingUp, ErrorLine, Field, SiteChecklist, Notice, useConfirm, uiSv as ui } from '../stock/stockUi';
 import LockLine from '../stock/LockLine';
 import { Icon } from '../../../components/ServOSIcons';
 import RecipeDetailsTab, { RecipeDetailsFields } from './RecipeDetailsTab';
@@ -84,7 +84,7 @@ export default function RecipePage({ recipeId, startTab = 'sites', focusSiteId =
       <div style={page}>
         <Btn small onClick={onBack}>‹ Recipes</Btn>
         <div style={{ marginTop: 14 }}>
-          {state.loading ? <div style={{ padding: 16, color: 'var(--t3)', fontSize: 13 }}>Loading…</div> : <ErrorLine error={state.error} />}
+          {state.loading ? <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>Loading…</div> : <ErrorLine error={state.error} />}
         </div>
       </div>
     );

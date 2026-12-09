@@ -16,7 +16,7 @@ import { UNITS } from '../../../lib/stock/units';
 import { jobIdsOf, jobsProgress } from '../../../lib/stock/itemListRules';
 import { swapSpec, swapWords, lineWords } from '../../../lib/stock/recipeRules';
 import { useStockScope } from '../../StockScope';
-import { Btn, Modal, Segmented, Field, Notice, TableWrap, Th, Td, ui } from '../stock/stockUi';
+import { Btn, Modal, Segmented, Field, Notice, TableWrap, Th, Td, uiSv as ui } from '../stock/stockUi';
 import { ItemSearch, SearchPick } from './RecipeLinesEditor';
 
 const UNIT_CODES = Object.keys(UNITS);
@@ -142,7 +142,7 @@ export default function SwapIngredientModal({ orgId, fromItem = null, onDone, on
         )}
         {preview && (
           <div style={{ display: 'grid', gap: 8 }}>
-            <div style={{ fontSize: 13, fontWeight: 700 }}>{words}{problems ? ` · ${problems} line${problems === 1 ? '' : 's'} cannot change` : ''}</div>
+            <div style={{ fontSize:17, fontWeight: 700 }}>{words}{problems ? ` · ${problems} line${problems === 1 ? '' : 's'} cannot change` : ''}</div>
             {preview.rows.length === 0 ? <div style={ui.sub}>No recipe uses this ingredient.</div> : (
               <TableWrap minWidth={640}>
                 <thead><tr><Th>Recipe</Th><Th>Before</Th><Th>After</Th><Th right>Sites</Th></tr></thead>

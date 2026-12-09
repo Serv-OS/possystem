@@ -23,10 +23,10 @@ import {
 } from '../../../lib/stock/prepList';
 import { useStockScope } from '../../StockScope';
 import LockLine from '../stock/LockLine';
-import { Btn, Modal, Notice, PageHead, TableWrap, Th, Td, ShowMore, ErrorLine, EmptyLine, ui } from '../stock/stockUi';
+import { Btn, Modal, Notice, PageHead, TableWrap, Th, Td, ShowMore, ErrorLine, EmptyLine, uiSv as ui } from '../stock/stockUi';
 
-const linkBtn = { background: 'none', border: 'none', padding: 0, color: 'var(--t1)', fontWeight: 700, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', fontSize: 13 };
-const small = { fontSize: 11.5, color: 'var(--t4)', marginTop: 3, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' };
+const linkBtn = { background: 'none', border: 'none', padding: 0, color: 'var(--t1)', fontWeight: 700, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', fontSize:17 };
+const small = { fontSize:15, color: 'var(--t4)', marginTop: 3, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' };
 const selectStyle = { ...ui.input, width: 'auto', minWidth: 126, padding: '6px 9px' };
 const EMPTY = 'No batch or prep recipes here yet. Make one under Recipes with the kind Batch or Prep.';
 
@@ -115,7 +115,7 @@ export default function BatchHowGrid({ orgCtx }) {
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 10, flexWrap: 'wrap' }}>
         <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search batch recipes" aria-label="Search batch recipes"
           style={{ ...ui.input, width: 260 }} />
-        {!loading && <span style={{ fontSize: 12.5, color: 'var(--t3)' }}>{page.rows.length} {page.rows.length === 1 ? 'recipe' : 'recipes'}{page.next ? ' shown' : ''}</span>}
+        {!loading && <span style={{ fontSize:16, color: 'var(--t3)' }}>{page.rows.length} {page.rows.length === 1 ? 'recipe' : 'recipes'}{page.next ? ' shown' : ''}</span>}
       </div>
 
       <ErrorLine error={page.error} />
@@ -168,7 +168,7 @@ export default function BatchHowGrid({ orgCtx }) {
       {warn && (
         <Modal title={NOT_YET_TITLE} onClose={() => setWarn(null)} width={520}
           footer={<><span style={{ flex: 1 }} /><Btn kind="primary" onClick={() => setWarn(null)}>OK</Btn></>}>
-          <p style={{ margin: 0, fontSize: 14, color: 'var(--t1)', lineHeight: 1.5 }}>{warn}</p>
+          <p style={{ margin: 0, fontSize:17, color: 'var(--t1)', lineHeight: 1.5 }}>{warn}</p>
           <p style={{ ...ui.sub, margin: '8px 0 0' }}>{NOT_YET_NOTE}</p>
         </Modal>
       )}

@@ -16,7 +16,7 @@ import { stockApi } from '../../../lib/stock/stockApi';
 import { fetchSiteStockContext } from '../../../lib/stock/siteContext';
 import { optionRuleWords, optionSiteWords } from '../../../lib/stock/recipeRules';
 import { menuItemLabel } from '../../../lib/stock/recipeMatch';
-import { Btn, Pill, Popover, Segmented, Field, Notice, useConfirm, ui } from '../stock/stockUi';
+import { Btn, Pill, Popover, Segmented, Field, Notice, useConfirm, uiSv as ui } from '../stock/stockUi';
 import { ItemSearch, SearchPick } from './RecipeLinesEditor';
 
 const BLANK = Object.freeze({ kind: 'replace', option_name: '', option_company_item_id: null, option_item_name: '', option_msm_product_id: null, msm_name: '', replaces_item_id: '', removes_item_id: '' });
@@ -128,7 +128,7 @@ export default function RecipeOptionsEditor({ detail, editable = false, reload }
         {rules.map((rule) => (
           <div key={rule.id} style={{ border: '1px solid var(--bdr)', borderRadius: 10, padding: '10px 12px', background: 'var(--bg2)' }}>
             <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-              <div style={{ flex: '1 1 260px', fontSize: 13, color: 'var(--t1)' }}>{optionRuleWords(rule, names)}</div>
+              <div style={{ flex: '1 1 260px', fontSize:16, color: 'var(--t1)' }}>{optionRuleWords(rule, names)}</div>
               {editable && <Btn small kind="danger" disabled={busy === rule.id} onClick={() => archive(rule)}>Remove</Btn>}
             </div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
@@ -141,7 +141,7 @@ export default function RecipeOptionsEditor({ detail, editable = false, reload }
                   <Popover key={s.location_id} label={<Pill tone="warn">{w.words}</Pill>} kind="link" width={300} ariaLabel={w.words}>
                     {(close) => (
                       <div onMouseEnter={() => loadSubItems(s.location_id)} onFocus={() => loadSubItems(s.location_id)}>
-                        <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 6 }}>Which option on the menu at {s.name || sc.siteName(s.location_id)}?</div>
+                        <div style={{ fontSize:17, fontWeight: 800, marginBottom: 6 }}>Which option on the menu at {s.name || sc.siteName(s.location_id)}?</div>
                         {!list && <Btn small kind="soft" onClick={() => loadSubItems(s.location_id)}>Show the sub items</Btn>}
                         {list === 'loading' && <div style={ui.sub}>Loading…</div>}
                         {Array.isArray(list) && list.length === 0 && <div style={ui.sub}>This site's menu has no sub items.</div>}
@@ -149,7 +149,7 @@ export default function RecipeOptionsEditor({ detail, editable = false, reload }
                           <div style={{ display: 'grid', gap: 2, maxHeight: 240, overflowY: 'auto' }}>
                             {list.map((m) => (
                               <button key={m.id} type="button" disabled={busy === rule.id} onClick={async () => { const r = await linkByHand(rule, s.location_id, m.id); if (r) close(); }}
-                                style={{ textAlign: 'left', background: 'transparent', border: 'none', borderRadius: 8, padding: '7px 8px', cursor: 'pointer', fontFamily: 'inherit', color: 'var(--t1)', fontSize: 13 }}>{m.name}</button>
+                                style={{ textAlign: 'left', background: 'transparent', border: 'none', borderRadius: 8, padding: '7px 8px', cursor: 'pointer', fontFamily: 'inherit', color: 'var(--t1)', fontSize:16 }}>{m.name}</button>
                             ))}
                           </div>
                         )}
@@ -167,7 +167,7 @@ export default function RecipeOptionsEditor({ detail, editable = false, reload }
       {form && editable && (
         <div style={{ marginTop: 12, border: '1px solid var(--bdr)', borderRadius: 10, padding: 12 }}>
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 }}>
-            <span style={{ fontSize: 13 }}>When the customer picks the option, then</span>
+            <span style={{ fontSize:16 }}>When the customer picks the option, then</span>
             <Segmented small value={f.kind} onChange={(v) => upd({ kind: v })} options={[{ value: 'replace', label: 'replace an ingredient' }, { value: 'remove', label: 'remove an ingredient' }]} />
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0 14px' }}>

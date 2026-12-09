@@ -15,7 +15,7 @@ import { siteList, sortSites, pageSites } from '../../../lib/stock/itemListRules
 import { daysHeldWords } from '../../../lib/stock/recipeRules';
 import { suggestWords, linksOf, rowKey } from '../../../lib/stock/recipeMatch';
 import { useStockScope } from '../../StockScope';
-import { Btn, Notice, TableWrap, Th, Td, ShowMore, ErrorLine, EmptyLine, ui } from '../stock/stockUi';
+import { Btn, Notice, TableWrap, Th, Td, ShowMore, ErrorLine, EmptyLine, uiSv as ui } from '../stock/stockUi';
 import { SearchPick } from './RecipeLinesEditor';
 
 const grey = { color: 'var(--t4)' };

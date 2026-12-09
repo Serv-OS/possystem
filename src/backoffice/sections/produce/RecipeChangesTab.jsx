@@ -11,7 +11,7 @@ import { stockApi } from '../../../lib/stock/stockApi';
 import { getLocationConfig } from '../../../lib/locationTime';
 import { whenWords } from '../../../lib/stock/itemPageRules';
 import { recipeChangeWords } from '../../../lib/stock/recipeRules';
-import { TableWrap, Th, Td, ShowMore, ErrorLine, EmptyLine, ui } from '../stock/stockUi';
+import { TableWrap, Th, Td, ShowMore, ErrorLine, EmptyLine, uiSv as ui } from '../stock/stockUi';
 
 const NOTE = 'Who changed what and when. Line changes, site ticks, and price changes that moved the cost.';
 // the ids logged beside their names in the same save are noise on screen
