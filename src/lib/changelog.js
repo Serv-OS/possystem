@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.254',
+    date: '9 Dec 2026',
+    items: [
+      'Adyen US works like the UK: linking a venue now asks Adyen for Apple Pay when the account has none yet, and US settlement reports use the same company report key as the UK.',
+    ],
+  },
+  {
     v: '5.12.253',
     date: '9 Dec 2026',
     items: [
