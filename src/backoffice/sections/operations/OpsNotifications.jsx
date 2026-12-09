@@ -19,13 +19,13 @@ const EVENT_TYPES = [
   ['corrective', 'Corrective action', 'A corrective action was recorded against a breach'],
   // v5.6.12 — the two workforce alert types (20260806h). staff_change is the
   // payroll-fraud tripwire: a bank-detail change from the staff app.
-  ['staff_change', 'Staff bank details changed', 'Someone changed their bank details from the staff app — check it was really them before the next pay run'],
+  ['staff_change', 'Staff bank details changed', 'Someone changed their bank details from the staff app. Check it was really them before the next pay run'],
   ['training_overdue', 'Training overdue', 'An assigned training module passed its deadline'],
 ];
 const SEVERITIES = [['minor', 'Minor'], ['major', 'Major'], ['critical', 'Critical']];
 const ROLE_PRESETS = ['MOD', 'manager', 'admin', 'Kitchen', 'Front of house', 'Cleaner'];
-const field = { background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 8, padding: '7px 10px', fontSize: 13, outline: 'none', fontFamily: 'inherit' };
-const lbl = { fontSize: 10.5, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 7, fontFamily: 'var(--font-mono, ui-monospace), monospace' };
+const field = { background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 8, padding: '7px 10px', fontSize:16, outline: 'none', fontFamily: 'inherit' };
+const lbl = { fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 7, fontFamily: 'var(--font-mono, ui-monospace), monospace' };
 
 const blankRule = (eventType) => ({ id: null, eventType, severityMin: 'major', channels: ['inapp'], recipients: [], escalateAfterMin: 15, active: true });
 const recipKey = (r) => r.role ? `role:${r.role}` : r.userId ? `user:${r.userId}` : r.email ? `email:${r.email}` : r.phone ? `phone:${r.phone}` : JSON.stringify(r);
@@ -77,21 +77,24 @@ export default function OpsNotifications() {
       reportSave('alert rule delete', error);
       // Only blank the card once the row is really gone — otherwise the screen says
       // "in-app only" while the rule keeps sending SMS/email.
-      if (error) { showToast?.('Rule NOT removed — it is still sending', 'error'); return; }
-      showToast?.('Rule removed — in-app only', 'success');
+      if (error) { showToast?.('Rule NOT removed. It is still sending', 'error'); return; }
+      showToast?.('Rule removed. In app alerts only', 'success');
     }
     setDrafts(d => ({ ...d, [type]: blankRule(type) }));
   };
 
   return (
-    <div style={{ height: '100%', overflowY: 'auto', background: 'var(--bg0)', padding: '22px 26px' }}>
-      <h1 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 4px', color: 'var(--t1)' }}>Alert rules</h1>
-      <div style={{ fontSize: 13, color: 'var(--t3)', marginBottom: 18, maxWidth: 640 }}>
-        Who gets notified when something needs attention, and how fast it escalates. In-app alerts always appear in Compliance; these rules add SMS &amp; email and the escalation ladder for unacknowledged alerts.
+    <div className="sv-form sv-report" style={{ height: '100%', overflowY: 'auto', padding: '24px 32px 40px', boxSizing: 'border-box' }}>
+      <div className="sv-hello" style={{ marginBottom: 18 }}>
+        <div style={{ minWidth: 0 }}>
+          <div className="sv-where">Operations</div>
+          <h1 className="sv-h1">Alert rules</h1>
+          <p className="sv-sub">Who gets notified when something needs attention, and how fast it escalates. In-app alerts always appear in Compliance; these rules add SMS &amp; email and the escalation ladder for unacknowledged alerts.</p>
+        </div>
       </div>
 
       {loading ? <div style={{ color: 'var(--t3)' }}>Loading…</div> : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 860 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           {EVENT_TYPES.map(([type, title, desc]) => (
             <RuleCard
               key={type} type={type} title={title} desc={desc} rule={drafts[type]} staff={staff}
@@ -131,9 +134,9 @@ function RuleCard({ type, title, desc, rule, staff, saving, onPatch, onToggleCha
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
             <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--t1)' }}>{title}</span>
-            <span style={{ fontSize: 10, fontWeight: 700, color: configured ? 'var(--grn)' : 'var(--t4)', textTransform: 'uppercase', letterSpacing: '.06em', fontFamily: 'var(--font-mono, ui-monospace), monospace' }}>{configured ? (rule.active ? 'active' : 'paused') : 'in-app only'}</span>
+            <span style={{ fontSize:15, fontWeight: 700, color: configured ? 'var(--grn)' : 'var(--t4)', fontFamily: 'var(--font-mono, ui-monospace), monospace' }}>{configured ? (rule.active ? 'active' : 'paused') : 'in-app only'}</span>
           </div>
-          <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 3 }}>{desc}</div>
+          <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 3 }}>{desc}</div>
         </div>
         {/* active toggle */}
         <button onClick={() => onPatch(type, 'active', !rule.active)} title={rule.active ? 'Active' : 'Paused'} style={{ width: 38, height: 21, borderRadius: 11, border: 0, cursor: 'pointer', padding: 0, position: 'relative', flexShrink: 0, background: rule.active ? 'var(--grn)' : 'var(--bg4, var(--bg3))', transition: 'background .15s' }}>
@@ -163,7 +166,7 @@ function RuleCard({ type, title, desc, rule, staff, saving, onPatch, onToggleCha
           <div style={lbl}>Escalate every</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <input type="number" min="1" style={{ ...field, width: 70 }} value={rule.escalateAfterMin} onChange={e => onPatch(type, 'escalateAfterMin', e.target.value)} />
-            <span style={{ fontSize: 13, color: 'var(--t3)' }}>minutes if unacknowledged</span>
+            <span style={{ fontSize:16, color: 'var(--t3)' }}>minutes if unacknowledged</span>
           </div>
         </div>
       </div>
@@ -177,7 +180,7 @@ function RuleCard({ type, title, desc, rule, staff, saving, onPatch, onToggleCha
             const on = activeRoleSet.has(role);
             return (
               <button key={role} onClick={() => on ? onRemoveRecipient(type, `role:${role}`) : onAddRecipient(type, { role })} style={{
-                padding: '6px 12px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 600,
+                padding: '6px 12px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit', fontSize:16, fontWeight: 600,
                 border: `1px solid ${on ? 'var(--acc)' : 'var(--bdr)'}`, color: on ? 'var(--acc)' : 'var(--t2)', background: on ? 'var(--acc-d, rgba(21,194,106,.12))' : 'var(--bg2)',
               }}>{role}</button>
             );
@@ -199,22 +202,22 @@ function RuleCard({ type, title, desc, rule, staff, saving, onPatch, onToggleCha
         {rule.recipients.filter(r => !r.role).length > 0 && (
           <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
             {rule.recipients.filter(r => !r.role).map(r => (
-              <span key={recipKey(r)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 8px 5px 11px', borderRadius: 999, background: 'var(--bg2)', border: '1px solid var(--bdr)', fontSize: 12.5, color: 'var(--t1)' }}>
+              <span key={recipKey(r)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 8px 5px 11px', borderRadius: 999, background: 'var(--bg2)', border: '1px solid var(--bdr)', fontSize:16, color: 'var(--t1)' }}>
                 {recipLabel(r)}
-                {r.userId && !(r.phone || r.email) && <span title="No phone/email on file — won't receive SMS/email" style={{ color: 'var(--orn)' }}><Icon name="warn" size={12} /></span>}
+                {r.userId && !(r.phone || r.email) && <span title="No phone or email on file, so no SMS or email" style={{ color: 'var(--orn)' }}><Icon name="warn" size={12} /></span>}
                 <button onClick={() => onRemoveRecipient(type, recipKey(r))} aria-label="Remove" style={{ background: 'none', border: 0, color: 'var(--t3)', cursor: 'pointer', display: 'grid', placeItems: 'center', padding: 0 }}><Icon name="close" size={13} /></button>
               </span>
             ))}
           </div>
         )}
         {(sms || email) && rule.recipients.length === 0 && (
-          <div style={{ fontSize: 11.5, color: 'var(--orn)', marginTop: 8 }}>Pick at least one recipient, or SMS/email won't reach anyone.</div>
+          <div style={{ fontSize:15, color: 'var(--orn)', marginTop: 8 }}>Pick at least one recipient, or SMS/email won't reach anyone.</div>
         )}
       </div>
 
       {/* actions */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 16, borderTop: '1px solid var(--bg2)', paddingTop: 14 }}>
-        {configured && <button onClick={() => onTurnOff(type)} style={{ padding: '8px 14px', borderRadius: 8, background: 'transparent', border: '1px solid var(--bdr2)', color: 'var(--t3)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5 }}>Remove rule</button>}
+        {configured && <button onClick={() => onTurnOff(type)} style={{ padding: '8px 14px', borderRadius: 8, background: 'transparent', border: '1px solid var(--bdr2)', color: 'var(--t3)', cursor: 'pointer', fontFamily: 'inherit', fontSize:16 }}>Remove rule</button>}
         <button onClick={() => onSave(type)} disabled={saving} className="btn btn-acc" style={{ marginLeft: 'auto', padding: '9px 20px', borderRadius: 8, background: 'var(--acc)', color: '#fff', border: 0, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', opacity: saving ? 0.6 : 1 }}>{saving ? 'Saving…' : 'Save rule'}</button>
       </div>
     </div>
@@ -224,7 +227,7 @@ function RuleCard({ type, title, desc, rule, staff, saving, onPatch, onToggleCha
 function Chan({ label, on, onClick, locked }) {
   return (
     <button onClick={locked ? undefined : onClick} disabled={locked} style={{
-      padding: '6px 12px', borderRadius: 8, cursor: locked ? 'default' : 'pointer', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 600,
+      padding: '6px 12px', borderRadius: 8, cursor: locked ? 'default' : 'pointer', fontFamily: 'inherit', fontSize:16, fontWeight: 600,
       border: `1px solid ${on ? 'var(--acc)' : 'var(--bdr)'}`, color: on ? (locked ? 'var(--t2)' : 'var(--acc)') : 'var(--t3)',
       background: on ? (locked ? 'var(--bg2)' : 'var(--acc-d, rgba(21,194,106,.12))') : 'var(--bg2)', opacity: locked ? 0.85 : 1,
     }}>{label}{locked ? ' ·' : ''}</button>

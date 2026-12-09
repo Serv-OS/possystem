@@ -23,37 +23,36 @@ import { getLocationConfig } from '../../lib/locationTime';
 import { clockParts, dateNumeric, localeString, venueHhmm, zoneOr } from '../../lib/venueDates';
 import { readAllPagesResult, faultText } from '../../lib/pagedRead';
 
-const FD = 'var(--font-display)';
 const FM = 'var(--font-mono)';
 
 const S = {
-  wrap:  { height: '100%', overflowY: 'auto', padding: '22px 26px' },
-  h1:    { fontSize: 22, fontWeight: 800, color: 'var(--t1)', margin: 0, letterSpacing: '-.01em', fontFamily: FD },
-  sub:   { fontSize: 13, color: 'var(--t3)', marginTop: 4, marginBottom: 18, maxWidth: 720 },
+  wrap:  { height: '100%', overflowY: 'auto', padding: '24px 32px 40px', boxSizing: 'border-box' },
+  h1:    { fontSize: 22, fontWeight: 800, color: 'var(--t1)', margin: 0, letterSpacing: '-.01em' },
+  sub:   { fontSize:16, color: 'var(--t3)', marginTop: 4, marginBottom: 18 },
   bar:   { display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center', marginBottom: 16 },
   seg:   { display: 'inline-flex', border: '1px solid var(--bdr2)', borderRadius: 999, overflow: 'hidden' },
-  segBtn:(on) => ({ padding: '7px 14px', border: 'none', cursor: 'pointer', fontSize: 12.5, fontWeight: 700, fontFamily: 'inherit', background: on ? 'var(--acc)' : 'transparent', color: on ? 'var(--ink, #06130C)' : 'var(--t2)' }),
-  btn:   { padding: '8px 16px', borderRadius: 12, border: '1px solid var(--bdr2)', cursor: 'pointer', fontSize: 13, fontWeight: 700, fontFamily: 'inherit', background: 'var(--bg2)', color: 'var(--t1)' },
-  sel:   { padding: '8px 12px', borderRadius: 12, border: '1px solid var(--bdr2)', background: 'var(--bg2)', color: 'var(--t1)', fontSize: 13, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer' },
-  date:  { padding: '7px 10px', borderRadius: 10, border: '1px solid var(--bdr2)', background: 'var(--bg2)', color: 'var(--t1)', fontSize: 12.5, fontFamily: FM },
+  segBtn:(on) => ({ padding: '7px 14px', border: 'none', cursor: 'pointer', fontSize:17, fontWeight: 700, fontFamily: 'inherit', background: on ? 'var(--acc)' : 'transparent', color: on ? 'var(--ink, #06130C)' : 'var(--t2)' }),
+  btn:   { padding: '8px 16px', borderRadius: 12, border: '1px solid var(--bdr2)', cursor: 'pointer', fontSize:17, fontWeight: 700, fontFamily: 'inherit', background: 'var(--bg2)', color: 'var(--t1)' },
+  sel:   { padding: '8px 12px', borderRadius: 12, border: '1px solid var(--bdr2)', background: 'var(--bg2)', color: 'var(--t1)', fontSize:17, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer' },
+  date:  { padding: '7px 10px', borderRadius: 10, border: '1px solid var(--bdr2)', background: 'var(--bg2)', color: 'var(--t1)', fontSize:16, fontFamily: FM },
   kpis:  { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px,1fr))', gap: 12, marginBottom: 18 },
   kpi:   { border: '1px solid var(--bdr)', borderRadius: 18, background: 'var(--bg1)', backgroundImage: 'var(--glass-bg)', padding: '14px 16px' },
-  kLab:  { fontSize: 10.5, color: 'var(--t3)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '.05em', fontFamily: FM },
-  kVal:  { fontSize: 28, fontWeight: 900, color: 'var(--t1)', marginTop: 6, fontFamily: FD, lineHeight: 1 },
-  kSub:  { fontSize: 11, color: 'var(--t4)', marginTop: 5, fontWeight: 600, fontFamily: FM },
+  kLab:  { fontSize:15, color: 'var(--t3)', fontWeight: 800, fontFamily: FM },
+  kVal:  { fontSize: 28, fontWeight: 900, color: 'var(--t1)', marginTop: 6, lineHeight: 1 },
+  kSub:  { fontSize:15, color: 'var(--t4)', marginTop: 5, fontWeight: 600, fontFamily: FM },
   card:  { border: '1px solid var(--bdr)', borderRadius: 18, background: 'var(--bg1)', backgroundImage: 'var(--glass-bg)', padding: 18, marginBottom: 16 },
-  h2:    { fontSize: 15.5, fontWeight: 800, color: 'var(--t1)', margin: '0 0 14px', fontFamily: FD },
-  empty: { textAlign: 'center', padding: '50px 20px', color: 'var(--t3)', fontSize: 14 },
-  note:  { background: 'var(--bg2)', border: '1px solid var(--bdr2)', borderRadius: 12, padding: '10px 14px', fontSize: 12.5, color: 'var(--t3)', marginBottom: 16 },
-  muted: { fontSize: 13, color: 'var(--t4)' },
+  h2:    { fontSize: 15.5, fontWeight: 800, color: 'var(--t1)', margin: '0 0 14px' },
+  empty: { textAlign: 'center', padding: '50px 20px', color: 'var(--t3)', fontSize:17 },
+  note:  { background: 'var(--bg2)', border: '1px solid var(--bdr2)', borderRadius: 12, padding: '10px 14px', fontSize:16, color: 'var(--t3)', marginBottom: 16 },
+  muted: { fontSize:16, color: 'var(--t4)' },
   // by-hour bars
   hourRow: { display: 'grid', gridTemplateColumns: '54px 1fr 70px', gap: 12, alignItems: 'center', marginBottom: 6 },
-  hourLab: { fontSize: 11.5, color: 'var(--t3)', fontFamily: FM, fontWeight: 700 },
+  hourLab: { fontSize:15, color: 'var(--t3)', fontFamily: FM, fontWeight: 700 },
   track:   { height: 18, background: 'var(--bg2)', borderRadius: 999, overflow: 'hidden', position: 'relative' },
-  hourVal: { fontSize: 12, color: 'var(--t1)', textAlign: 'right', fontFamily: FM, fontWeight: 700 },
+  hourVal: { fontSize:15, color: 'var(--t1)', textAlign: 'right', fontFamily: FM, fontWeight: 700 },
   // learned table
-  table: { width: '100%', borderCollapse: 'collapse', fontSize: 13 },
-  th:    { textAlign: 'right', padding: '8px 10px', color: 'var(--t3)', fontWeight: 800, fontSize: 10.5, textTransform: 'uppercase', letterSpacing: '.04em', borderBottom: '1px solid var(--bdr)', fontFamily: FM },
+  table: { width: '100%', borderCollapse: 'collapse', fontSize:16 },
+  th:    { textAlign: 'right', padding: '8px 10px', color: 'var(--t3)', fontWeight: 800, fontSize:15, borderBottom: '1px solid var(--bdr)', fontFamily: FM },
   thL:   { textAlign: 'left' },
   td:    { textAlign: 'right', padding: '9px 10px', color: 'var(--t1)', borderBottom: '1px solid var(--bdr)' },
   tdL:   { textAlign: 'left' },
@@ -236,9 +235,14 @@ export default function WaitlistInsights() {
   if (loading) return <div style={S.empty}>Loading…</div>;
 
   return (
-    <div style={S.wrap}>
-      <h1 style={S.h1}>Tables Ready · Insights</h1>
-      <div style={S.sub}>Walk-in performance — how many you took, how many you seated, and how close your quotes landed.</div>
+    <div className="sv-form sv-report" style={S.wrap}>
+      <div className="sv-hello" style={{ marginBottom: 18 }}>
+        <div style={{ minWidth: 0 }}>
+          <div className="sv-where">Reports</div>
+          <h1 className="sv-h1">Tables Ready</h1>
+          <p className="sv-sub">Walk ins: how many you took, how many you seated, and how close your quoted waits were.</p>
+        </div>
+      </div>
 
       <div style={S.bar}>
         <select style={S.sel} value={periodId} onChange={(e) => setPeriodId(e.target.value)}>
@@ -253,14 +257,14 @@ export default function WaitlistInsights() {
         )}
         <button style={S.btn} onClick={load}>↻ Refresh</button>
         <button style={S.btn} onClick={exportCsv} disabled={!entries.length}>↓ Export CSV</button>
-        <span style={{ fontSize: 12, color: 'var(--t4)', marginLeft: 'auto', fontFamily: FM }}>{rangeText}</span>
+        <span style={{ fontSize:15, color: 'var(--t4)', marginLeft: 'auto', fontFamily: FM }}>{rangeText}</span>
       </div>
 
       {(isMock || !locId || locId === 'loc-demo') && (
         <div style={S.note}>Connect a real location to see live waitlist insights. (Demo / mock mode shows no data.)</div>
       )}
       {tableMissing && (
-        <div style={S.note}>The waitlist tables aren't set up on this venue yet — insights will populate once the feature is live and parties start joining.</div>
+        <div style={S.note}>The waitlist tables aren't set up at this venue yet. The figures show once parties start joining.</div>
       )}
 
       {fault ? (<div style={S.empty}>{faultText(fault)}</div>) : (<>
@@ -302,7 +306,7 @@ export default function WaitlistInsights() {
             <span style={S.hourVal}>{metric === 'covers' ? `${r.val}` : (r.val ? `${r.val}m` : '—')}</span>
           </div>
         ))}
-        <div style={{ fontSize: 11, color: 'var(--t4)', marginTop: 8, fontFamily: FM }}>
+        <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 8, fontFamily: FM }}>
           {metric === 'covers'
             ? 'Covers = total guests across parties added that hour (summed over the period).'
             : 'Average actual wait for parties seated in that hour (blank = none seated).'}
@@ -315,7 +319,7 @@ export default function WaitlistInsights() {
         {learnedRows.length === 0 ? (
           <div style={S.muted}>
             No learned turn times yet. As tables are seated and closed, the system measures real dwell time per
-            party size and feeds it back into the quote — replacing your seed values in Settings.
+            party size and feeds it back into the quote, in place of the starting values in Settings.
           </div>
         ) : (
           <table style={S.table}>
@@ -331,11 +335,11 @@ export default function WaitlistInsights() {
             <tbody>
               {learnedRows.map((t) => (
                 <tr key={t.id || `${t.party_band}-${t.section_id || 'all'}`}>
-                  <td style={{ ...S.td, ...S.tdL }}><span style={{ fontWeight: 800, color: 'var(--uv)', fontFamily: FD }}>{t.party_band}</span></td>
+                  <td style={{ ...S.td, ...S.tdL }}><span style={{ fontWeight: 800, color: 'var(--uv)' }}>{t.party_band}</span></td>
                   <td style={{ ...S.td, fontFamily: FM, fontWeight: 800, color: 'var(--grn)' }}>{Math.round(Number(t.avg_turn_min))} min</td>
                   <td style={{ ...S.td, fontFamily: FM }}>{t.sample_count ?? 0}</td>
                   <td style={{ ...S.td, ...S.tdL, color: 'var(--t3)' }}>{t.section_id || 'all zones'}</td>
-                  <td style={{ ...S.td, color: 'var(--t4)', fontSize: 12, fontFamily: FM }}>{t.updated_at ? dateNumeric(t.updated_at, undefined, venueTz) : '—'}</td>
+                  <td style={{ ...S.td, color: 'var(--t4)', fontSize:15, fontFamily: FM }}>{t.updated_at ? dateNumeric(t.updated_at, undefined, venueTz) : '—'}</td>
                 </tr>
               ))}
             </tbody>

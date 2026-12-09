@@ -71,4 +71,6 @@ export const SV_CSS = `
 /* 5.12.257: report pages. Their own selects and boxes get the 44px size, and a grid table with no gap of its own gets one, so a bigger column name never runs into the next. */
 .sv-report select,.sv-report input:not([type=checkbox]):not([type=radio]):not([type=range]){min-height:44px;font-size:16px;box-sizing:border-box}
 .sv-report [style*="grid-template-columns"]{column-gap:14px}
+/* 5.12.259: a button with no size of its own (the old .btn classes gave 13px) reads at 16px on these pages. */
+.sv-report button,.sv-report .btn{font-size:16px}
 `;

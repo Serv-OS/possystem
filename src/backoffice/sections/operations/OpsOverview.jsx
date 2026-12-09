@@ -145,9 +145,14 @@ export default function OpsOverview({ setSection }) {
   const ack = async (a) => { await ackAlert(a.id, 'Acknowledged', me?.name); showToast?.('Alert acknowledged', 'success'); reload(); };
 
   return (
-    <div style={{ height: '100%', overflowY: 'auto', background: 'var(--bg0)', padding: '22px 26px' }}>
-      <h1 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 4px', color: 'var(--t1)' }}>Compliance overview</h1>
-      <div style={{ fontSize: 13, color: 'var(--t3)', marginBottom: 16 }}>{(league && league.length > 1 ? `${league.length} sites · ` : '')}{new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</div>
+    <div className="sv-form sv-report" style={{ height: '100%', overflowY: 'auto', padding: '24px 32px 40px', boxSizing: 'border-box' }}>
+      <div className="sv-hello" style={{ marginBottom: 18 }}>
+        <div style={{ minWidth: 0 }}>
+          <div className="sv-where">Operations</div>
+          <h1 className="sv-h1">Compliance overview</h1>
+          <p className="sv-sub">{(league && league.length > 1 ? `${league.length} sites · ` : '')}{new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</p>
+        </div>
+      </div>
 
       {league && league.length > 1 && (() => {
         const g = league.reduce((a, r) => ({ comp: a.comp + r.kpi.compliancePct, done: a.done + r.kpi.checksDone, total: a.total + r.kpi.checksTotal, exc: a.exc + r.kpi.exceptions, maint: a.maint + r.kpi.openMaint, urgent: a.urgent + (r.kpi.urgentMaint || 0) }), { comp: 0, done: 0, total: 0, exc: 0, maint: 0, urgent: 0 });
@@ -166,32 +171,32 @@ export default function OpsOverview({ setSection }) {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 12, marginBottom: 14 }}>
               {gk.map(k => (
                 <div key={k.label} style={{ ...card, borderLeft: `3px solid ${k.col}` }}>
-                  <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.06em', ...mono }}>{k.label}</div>
+                  <div style={{ fontSize:15, fontWeight: 700, color: 'var(--t3)', ...mono }}>{k.label}</div>
                   <div style={{ fontSize: 26, fontWeight: 800, color: k.col, marginTop: 6, ...mono }}>{k.value}</div>
-                  {k.sub != null && <div style={{ fontSize: 11, color: 'var(--t4)', marginTop: 2, ...mono }}>{k.sub}</div>}
+                  {k.sub != null && <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 2, ...mono }}>{k.sub}</div>}
                   <Sparkline data={k.series} color={k.col} />
                 </div>
               ))}
             </div>
             <div style={{ ...card, marginBottom: 22, padding: 0, overflow: 'hidden' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1.6fr 1.4fr 100px 110px 100px 28px', gap: 12, padding: '12px 16px', borderBottom: '1px solid var(--bdr)', fontSize: 10, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.06em', ...mono }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1.6fr 1.4fr 100px 110px 100px 28px', gap: 12, padding: '12px 16px', borderBottom: '1px solid var(--bdr)', fontSize:15, fontWeight: 700, color: 'var(--t3)', ...mono }}>
                 <span>Site</span><span>Compliance</span><span style={{ textAlign: 'right' }}>Today's checks</span><span style={{ textAlign: 'right' }}>Temp exceptions</span><span style={{ textAlign: 'right' }}>Open maint.</span><span />
               </div>
               {sorted.map(r => (
                 <div key={r.id} onClick={() => setSection?.('ops-temperature')} style={{ display: 'grid', gridTemplateColumns: '1.6fr 1.4fr 100px 110px 100px 28px', gap: 12, alignItems: 'center', padding: '11px 16px', borderBottom: '1px solid var(--bg2)', cursor: setSection ? 'pointer' : 'default' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--t1)' }}><span style={{ width: 8, height: 8, borderRadius: 999, background: barCol(r.kpi.compliancePct) }} />{r.name}</div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize:16, color: 'var(--t1)' }}><span style={{ width: 8, height: 8, borderRadius: 999, background: barCol(r.kpi.compliancePct) }} />{r.name}</div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <div style={{ flex: 1, height: 8, borderRadius: 4, background: 'var(--bg3)', overflow: 'hidden' }}><div style={{ height: '100%', width: `${r.kpi.compliancePct}%`, background: barCol(r.kpi.compliancePct) }} /></div>
-                    <span style={{ fontSize: 12.5, fontWeight: 700, color: barCol(r.kpi.compliancePct), ...mono }}>{r.kpi.compliancePct}%</span>
+                    <span style={{ fontSize:17, fontWeight: 700, color: barCol(r.kpi.compliancePct), ...mono }}>{r.kpi.compliancePct}%</span>
                   </div>
-                  <div style={{ textAlign: 'right', fontSize: 13, color: 'var(--t1)', ...mono }} title="today's checks">{r.kpi.checksDone}/{r.kpi.checksTotal}</div>
-                  <div style={{ textAlign: 'right', fontSize: 13, color: r.kpi.exceptions ? 'var(--red)' : 'var(--t3)', ...mono }} title="temp exceptions">{r.kpi.exceptions}</div>
-                  <div style={{ textAlign: 'right', fontSize: 13, color: r.kpi.openMaint ? 'var(--orn)' : 'var(--t3)', ...mono }} title="open maintenance">{r.kpi.openMaint}</div>
+                  <div style={{ textAlign: 'right', fontSize:16, color: 'var(--t1)', ...mono }} title="today's checks">{r.kpi.checksDone}/{r.kpi.checksTotal}</div>
+                  <div style={{ textAlign: 'right', fontSize:16, color: r.kpi.exceptions ? 'var(--red)' : 'var(--t3)', ...mono }} title="temp exceptions">{r.kpi.exceptions}</div>
+                  <div style={{ textAlign: 'right', fontSize:16, color: r.kpi.openMaint ? 'var(--orn)' : 'var(--t3)', ...mono }} title="open maintenance">{r.kpi.openMaint}</div>
                   <div style={{ display: 'flex', justifyContent: 'flex-end', color: 'var(--t3)' }}><Icon name="arrow" size={16} /></div>
                 </div>
               ))}
             </div>
-            <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 8, ...mono }}>This site</div>
+            <div style={{ fontSize:15, fontWeight: 800, color: 'var(--t3)', marginBottom: 8, ...mono }}>This site</div>
           </>
         );
       })()}
@@ -199,9 +204,9 @@ export default function OpsOverview({ setSection }) {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 12, marginBottom: 18 }}>
         {kpis.map(k => (
           <div key={k.label} style={{ ...card, borderLeft: `3px solid ${k.col}` }}>
-            <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.06em', ...mono }}>{k.label}</div>
+            <div style={{ fontSize:15, fontWeight: 700, color: 'var(--t3)', ...mono }}>{k.label}</div>
             <div style={{ fontSize: 26, fontWeight: 800, color: k.col, marginTop: 6, ...mono }}>{k.value}</div>
-            {k.sub != null && <div style={{ fontSize: 11, color: 'var(--t4)', marginTop: 2, ...mono }}>{k.sub}</div>}
+            {k.sub != null && <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 2, ...mono }}>{k.sub}</div>}
             <Sparkline data={k.series} color={k.col} />
           </div>
         ))}
@@ -209,11 +214,11 @@ export default function OpsOverview({ setSection }) {
 
       {openAlerts.length > 0 && (
         <div style={{ ...card, borderLeft: '3px solid var(--red)', marginBottom: 18 }}>
-          <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--red)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 8, ...mono }}>Unacknowledged alerts</div>
+          <div style={{ fontSize:15, fontWeight: 800, color: 'var(--red)', marginBottom: 8, ...mono }}>Unacknowledged alerts</div>
           {openAlerts.map(a => (
             <div key={a.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 0', borderBottom: '1px solid var(--bg2)' }}>
-              <div style={{ flex: 1 }}><div style={{ fontSize: 13, color: 'var(--t1)', fontWeight: 600 }}>{a.title}</div><div style={{ fontSize: 11.5, color: 'var(--t3)' }}>{a.body} · {new Date(a.createdAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</div></div>
-              <button onClick={() => ack(a)} className="btn btn-acc" style={{ padding: '6px 14px', borderRadius: 8, background: 'var(--acc)', color: '#fff', border: 0, fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>Acknowledge</button>
+              <div style={{ flex: 1 }}><div style={{ fontSize:17, color: 'var(--t1)', fontWeight: 600 }}>{a.title}</div><div style={{ fontSize:15, color: 'var(--t3)' }}>{a.body} · {new Date(a.createdAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</div></div>
+              <button onClick={() => ack(a)} className="btn btn-acc" style={{ padding: '6px 14px', borderRadius: 8, background: 'var(--acc)', color: '#fff', border: 0, fontSize:15, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>Acknowledge</button>
             </div>
           ))}
         </div>
@@ -221,22 +226,22 @@ export default function OpsOverview({ setSection }) {
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
         <div style={card}>
-          <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 10, ...mono }}>Units today</div>
-          {st.units.length === 0 && <div style={{ fontSize: 13, color: 'var(--t3)' }}>No units configured. <button onClick={() => setSection?.('ops-temperature')} style={{ background: 'none', border: 0, color: 'var(--acc)', cursor: 'pointer', fontWeight: 700, fontFamily: 'inherit' }}>Add units →</button></div>}
+          <div style={{ fontSize:15, fontWeight: 800, color: 'var(--t3)', marginBottom: 10, ...mono }}>Units today</div>
+          {st.units.length === 0 && <div style={{ fontSize:16, color: 'var(--t3)' }}>No units configured. <button onClick={() => setSection?.('ops-temperature')} style={{ background: 'none', border: 0, color: 'var(--acc)', cursor: 'pointer', fontWeight: 700, fontFamily: 'inherit' }}>Add units →</button></div>}
           {st.units.map(u => { const b = st.byUnit[u.id] || {}; return (
             <div key={u.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderBottom: '1px solid var(--bg2)' }}>
               <span style={{ width: 9, height: 9, borderRadius: 999, background: STATE_COL[b.state] }} />
-              <span style={{ flex: 1, fontSize: 13, color: 'var(--t1)' }}>{u.name}</span>
-              {b.last ? <span style={{ fontSize: 13, fontWeight: 700, color: b.last.inRange ? 'var(--grn)' : 'var(--red)', ...mono }}>{displayTemp(b.last.readingC, u.displayUnit).label}</span> : <span style={{ fontSize: 12, color: 'var(--t4)', ...mono }}>—</span>}
+              <span style={{ flex: 1, fontSize:16, color: 'var(--t1)' }}>{u.name}</span>
+              {b.last ? <span style={{ fontSize:17, fontWeight: 700, color: b.last.inRange ? 'var(--grn)' : 'var(--red)', ...mono }}>{displayTemp(b.last.readingC, u.displayUnit).label}</span> : <span style={{ fontSize:15, color: 'var(--t4)', ...mono }}>—</span>}
             </div>
           ); })}
         </div>
         <div style={card}>
-          <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 10, ...mono }}>Today's corrective actions</div>
-          {st.corr.length === 0 ? <div style={{ fontSize: 13, color: 'var(--grn)' }}>None — all clear.</div> : st.corr.map(c => (
+          <div style={{ fontSize:15, fontWeight: 800, color: 'var(--t3)', marginBottom: 10, ...mono }}>Today's corrective actions</div>
+          {st.corr.length === 0 ? <div style={{ fontSize:16, color: 'var(--grn)' }}>None. All clear.</div> : st.corr.map(c => (
             <div key={c.id} style={{ padding: '7px 0', borderBottom: '1px solid var(--bg2)' }}>
-              <div style={{ fontSize: 13, color: 'var(--t1)' }}>{c.action?.replace(/_/g, ' ')} <span style={{ color: c.severity === 'critical' ? 'var(--red)' : 'var(--orn)', fontSize: 11, fontWeight: 700 }}>· {c.severity}</span></div>
-              <div style={{ fontSize: 11.5, color: 'var(--t3)' }}>{c.operatorName || '—'} · {new Date(c.createdAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}{c.maintenanceRequestId ? ' · maintenance raised' : ''}</div>
+              <div style={{ fontSize:16, color: 'var(--t1)' }}>{c.action?.replace(/_/g, ' ')} <span style={{ color: c.severity === 'critical' ? 'var(--red)' : 'var(--orn)', fontSize:15, fontWeight: 700 }}>· {c.severity}</span></div>
+              <div style={{ fontSize:15, color: 'var(--t3)' }}>{c.operatorName || '—'} · {new Date(c.createdAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}{c.maintenanceRequestId ? ' · maintenance raised' : ''}</div>
             </div>
           ))}
         </div>

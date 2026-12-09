@@ -80,12 +80,12 @@ export default function Shift() {
   };
 
   return (
-    <div style={{ padding: '22px 28px', maxWidth: 1100 }}>
-
-      <div style={{ marginBottom: 16 }}>
-        <div style={{ fontSize:22, fontWeight:800, color:'var(--t1)' }}>Shift</div>
-        <div style={{ fontSize:13, color:'var(--t3)', marginTop:4 }}>
-          Current shift state + history. Shifts open automatically at app mount and auto-close at the business day boundary.
+    <div className="sv-form sv-report" style={{ height: '100%', overflowY: 'auto', padding: '24px 32px 40px', boxSizing: 'border-box' }}>
+      <div className="sv-hello" style={{ marginBottom: 18 }}>
+        <div style={{ minWidth: 0 }}>
+          <div className="sv-where">Reports</div>
+          <h1 className="sv-h1">Shifts</h1>
+          <p className="sv-sub">The shift that is open now, and past shifts. A shift opens by itself when the POS starts and closes at the end of the business day.</p>
         </div>
       </div>
 
@@ -96,9 +96,9 @@ export default function Shift() {
             <div>
               <div style={{ display:'flex', gap:10, alignItems:'center', marginBottom:4 }}>
                 <div style={{ fontSize:16, fontWeight:800, color:'var(--t1)' }}>Current shift</div>
-                <div style={{ fontSize:10, fontWeight:800, padding:'3px 9px', borderRadius:6, background:STATUS_BADGE.open.bg, color:STATUS_BADGE.open.color }}>OPEN</div>
+                <div style={{ fontSize:15, fontWeight:800, padding:'3px 9px', borderRadius:6, background:STATUS_BADGE.open.bg, color:STATUS_BADGE.open.color }}>OPEN</div>
               </div>
-              <div style={{ fontSize:12, color:'var(--t3)' }}>
+              <div style={{ fontSize:15, color:'var(--t3)' }}>
                 Opened {fmtTime(currentShift.openedAt)} · running {fmtDur(currentShift.openedAt)}
               </div>
             </div>
@@ -110,7 +110,7 @@ export default function Shift() {
                 padding:'10px 18px', borderRadius:10, border:'none',
                 background: (canClose && allDrawersIdle) ? 'var(--red)' : 'var(--bg3)',
                 color: (canClose && allDrawersIdle) ? '#fff' : 'var(--t4)',
-                fontWeight:800, fontFamily:'inherit', cursor: (canClose && allDrawersIdle) ? 'pointer' : 'not-allowed', fontSize:13,
+                fontWeight:800, fontFamily:'inherit', cursor: (canClose && allDrawersIdle) ? 'pointer' : 'not-allowed', fontSize:16,
               }}>
               Close shift
             </button>
@@ -126,7 +126,7 @@ export default function Shift() {
                 ['Checks',   String(currentTotals.checks),            'var(--t1)'],
               ].map(([label, value, color]) => (
                 <div key={label} style={{ background:'var(--bg2)', borderRadius:10, padding:'10px 12px' }}>
-                  <div style={{ fontSize:10, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.07em', marginBottom:4 }}>{label}</div>
+                  <div style={{ fontSize:15, fontWeight:800, color:'var(--t4)', marginBottom:4 }}>{label}</div>
                   <div style={{ fontSize:18, fontWeight:900, color, fontFamily:'var(--font-mono)' }}>{value}</div>
                 </div>
               ))}
@@ -134,9 +134,9 @@ export default function Shift() {
           )}
 
           {/* Drawer status grid */}
-          <div style={{ fontSize:11, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', marginBottom:8 }}>Drawer status</div>
+          <div style={{ fontSize:15, fontWeight:800, color:'var(--t4)', marginBottom:8 }}>Drawer status</div>
           {cashDrawers.length === 0 ? (
-            <div style={{ fontSize:12, color:'var(--t4)', padding:'10px 12px', background:'var(--bg2)', borderRadius:8 }}>
+            <div style={{ fontSize:15, color:'var(--t4)', padding:'10px 12px', background:'var(--bg2)', borderRadius:8 }}>
               No drawers configured. Go to Back Office &gt; Devices &gt; Cash drawers to set one up.
             </div>
           ) : (
@@ -147,9 +147,9 @@ export default function Shift() {
                 const color = status === 'idle' ? 'var(--t3)' : status === 'open' ? 'var(--grn)' : 'var(--amb,#e8a020)';
                 return (
                   <div key={d.id} style={{ background:bg, border:`1px solid ${color}`, borderRadius:8, padding:'8px 10px' }}>
-                    <div style={{ fontSize:13, fontWeight:700, color:'var(--t1)' }}>{d.name}</div>
-                    <div style={{ fontSize:10, fontWeight:700, color, textTransform:'uppercase', letterSpacing:'.07em', marginTop:2 }}>{status}</div>
-                    <div style={{ fontSize:11, color:'var(--t3)', marginTop:3, fontFamily:'var(--font-mono)' }}>{money(Number(d.currentFloat || 0))}</div>
+                    <div style={{ fontSize:17, fontWeight:700, color:'var(--t1)' }}>{d.name}</div>
+                    <div style={{ fontSize:15, fontWeight:700, color, marginTop:2 }}>{status}</div>
+                    <div style={{ fontSize:15, color:'var(--t3)', marginTop:3, fontFamily:'var(--font-mono)' }}>{money(Number(d.currentFloat || 0))}</div>
                   </div>
                 );
               })}
@@ -157,7 +157,7 @@ export default function Shift() {
           )}
 
           {!allDrawersIdle && (
-            <div style={{ fontSize:11, color:'var(--amb,#e8a020)', marginTop:12, padding:'8px 10px', background:'rgba(232,160,32,.08)', borderRadius:6, display:'flex', alignItems:'flex-start', gap:6 }}>
+            <div style={{ fontSize:15, color:'var(--amb,#e8a020)', marginTop:12, padding:'8px 10px', background:'rgba(232,160,32,.08)', borderRadius:6, display:'flex', alignItems:'flex-start', gap:6 }}>
               <Icon name="warn" size={13} style={{ marginTop:1 }} />One or more drawers are still open or counting. Close shift is blocked until every drawer is idle. Cash up from EOD Close.
             </div>
           )}
@@ -165,19 +165,19 @@ export default function Shift() {
       ) : (
         <div style={{ background:'var(--bg1)', border:'1px dashed var(--bdr2)', borderRadius:14, padding:'28px 20px', textAlign:'center', marginBottom:20 }}>
           <div style={{ marginBottom:8, opacity:.35, display:'flex', justifyContent:'center' }}><Icon name="clock" size={36} /></div>
-          <div style={{ fontSize:14, fontWeight:700, color:'var(--t3)' }}>No shift is currently open</div>
-          <div style={{ fontSize:12, color:'var(--t4)', marginTop:4 }}>Normally the shift opens automatically at app mount. If you need to start one manually, click below.</div>
+          <div style={{ fontSize:17, fontWeight:700, color:'var(--t3)' }}>No shift is currently open</div>
+          <div style={{ fontSize:15, color:'var(--t4)', marginTop:4 }}>A shift normally opens by itself when the POS starts. To start one by hand, press Open shift.</div>
           <button onClick={handleOpen}
-            style={{ marginTop:14, padding:'10px 20px', borderRadius:10, background:'var(--acc)', border:'none', color:'#fff', fontWeight:700, fontFamily:'inherit', cursor:'pointer', fontSize:13 }}>
+            style={{ marginTop:14, padding:'10px 20px', borderRadius:10, background:'var(--acc)', border:'none', color:'#fff', fontWeight:700, fontFamily:'inherit', cursor:'pointer', fontSize:17 }}>
             Open shift
           </button>
         </div>
       )}
 
       {/* History */}
-      <div style={{ fontSize:14, fontWeight:800, color:'var(--t1)', marginBottom:10 }}>Recent shifts</div>
+      <div style={{ fontSize:19, fontWeight:800, color:'var(--t1)', marginBottom:10 }}>Recent shifts</div>
       {history.length === 0 ? (
-        <div style={{ fontSize:12, color:'var(--t4)', padding:'16px', background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:10 }}>
+        <div style={{ fontSize:15, color:'var(--t4)', padding:'16px', background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:10 }}>
           No past shifts yet.
         </div>
       ) : (
@@ -187,14 +187,14 @@ export default function Shift() {
             return (
               <div key={h.id} style={{ display:'flex', alignItems:'center', gap:14, padding:'10px 14px', borderBottom: i < history.length - 1 ? '1px solid var(--bdr)' : 'none' }}>
                 <div style={{ flex:1, minWidth:0 }}>
-                  <div style={{ fontSize:13, fontWeight:700, color:'var(--t1)' }}>
+                  <div style={{ fontSize:17, fontWeight:700, color:'var(--t1)' }}>
                     {new Date(h.opened_at).toLocaleDateString('en-GB', { weekday:'short', day:'numeric', month:'short' })}
                   </div>
-                  <div style={{ fontSize:11, color:'var(--t3)', marginTop:2 }}>
+                  <div style={{ fontSize:15, color:'var(--t3)', marginTop:2 }}>
                     {fmtTime(h.opened_at)} → {h.closed_at ? fmtTime(h.closed_at) : '—'} · {h.closed_at ? fmtDur(h.opened_at, h.closed_at) : 'still open'}
                   </div>
                 </div>
-                <div style={{ fontSize:10, fontWeight:800, padding:'3px 9px', borderRadius:6, background:badge.bg, color:badge.color, textTransform:'uppercase', letterSpacing:'.07em' }}>{badge.label}</div>
+                <div style={{ fontSize:15, fontWeight:800, padding:'3px 9px', borderRadius:6, background:badge.bg, color:badge.color }}>{badge.label}</div>
               </div>
             );
           })}

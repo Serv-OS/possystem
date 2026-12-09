@@ -22,10 +22,10 @@ import { Icon } from '../../../components/ServOSIcons';
 import OpsDocViewer from '../../../components/OpsDocViewer';
 import { useBoActorName } from './useBoActorName';
 
-const field = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 8, padding: '9px 11px', fontSize: 13.5, outline: 'none', boxSizing: 'border-box', fontFamily: 'inherit' };
-const lbl = { display: 'block', fontSize: 11, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 5 };
+const field = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 8, padding: '9px 11px', fontSize:16, outline: 'none', boxSizing: 'border-box', fontFamily: 'inherit' };
+const lbl = { display: 'block', fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 5 };
 const card = { background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 14, padding: 18 };
-const btn = { padding: '8px 14px', borderRadius: 8, border: '1px solid var(--bdr2)', background: 'var(--bg2)', color: 'var(--t1)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 600 };
+const btn = { padding: '8px 14px', borderRadius: 8, border: '1px solid var(--bdr2)', background: 'var(--bg2)', color: 'var(--t1)', cursor: 'pointer', fontFamily: 'inherit', fontSize:17, fontWeight: 600 };
 const KIND_HUE = { pdf: 'var(--red)', image: 'var(--acc)', word: 'var(--uv, var(--acc))', sheet: 'var(--grn)', slides: 'var(--orn)', text: 'var(--t2)', other: 'var(--t3)' };
 
 async function resolveLoc(current) {
@@ -153,19 +153,22 @@ export default function OpsDocuments() {
   const shown = cat === 'all' ? docs : docs.filter((d) => d.category === cat);
 
   return (
-    <div style={{ height: '100%', overflowY: 'auto', background: 'var(--bg0)', padding: '22px 26px' }}>
+    <div className="sv-form sv-report" style={{ height: '100%', overflowY: 'auto', padding: '24px 32px 40px', boxSizing: 'border-box' }}>
       {viewing && <OpsDocViewer doc={viewing.doc} url={viewing.url} onClose={() => setViewing(null)} />}
-      <h1 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 4px', color: 'var(--t1)' }}>Documents</h1>
-      <div style={{ fontSize: 13, color: 'var(--t3)', marginBottom: 18, maxWidth: 720 }}>
-        Food safety records, certificates and policies for this venue. Staff can open them on the Operations tablet too. Tick a document as an SOP and the AI assistant answers staff from its words.
+      <div className="sv-hello" style={{ marginBottom: 18 }}>
+        <div style={{ minWidth: 0 }}>
+          <div className="sv-where">Operations</div>
+          <h1 className="sv-h1">Documents</h1>
+          <p className="sv-sub">Food safety records, certificates and policies for this venue. Staff can open them on the Operations tablet too. Tick a document as an SOP and the AI assistant answers staff from its words.</p>
+        </div>
       </div>
 
       {absent ? (
-        <div style={{ ...card, maxWidth: 820, color: 'var(--t2)', fontSize: 13.5 }}>{absent}</div>
+        <div style={{ ...card, color: 'var(--t2)', fontSize:16 }}>{absent}</div>
       ) : (
         <>
-          <div style={{ ...card, maxWidth: 820, marginBottom: 18 }}>
-            <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--t1)', marginBottom: 12 }}>Upload a document</div>
+          <div style={{ ...card, marginBottom: 18 }}>
+            <div style={{ fontSize:17, fontWeight: 700, color: 'var(--t1)', marginBottom: 12 }}>Upload a document</div>
             <div style={{ display: 'grid', gridTemplateColumns: '1.1fr 1fr 0.8fr', gap: 12, alignItems: 'end' }}>
               <div>
                 <label style={lbl}>File (any type, up to 20 MB)</label>
@@ -185,11 +188,11 @@ export default function OpsDocuments() {
                 </select>
               </div>
             </div>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12, fontSize: 13, color: 'var(--t1)', cursor: 'pointer' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12, fontSize:16, color: 'var(--t1)', cursor: 'pointer' }}>
               <input type="checkbox" checked={isSop} onChange={(e) => setIsSop(e.target.checked)} /> {SOP_WORDS.box}
             </label>
-            {isSop && <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 4, marginLeft: 24 }}>A PDF, a photo (under 6 MB) or a text file. Staff can then ask the assistant on the POS "what is our SOP for..." and it answers in the SOP's own words.</div>}
-            {formErr && <div style={{ color: 'var(--red)', fontSize: 12.5, marginTop: 10 }}>{formErr}</div>}
+            {isSop && <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 4, marginLeft: 24 }}>A PDF, a photo (under 6 MB) or a text file. Staff can then ask the assistant on the POS "what is our SOP for..." and it answers in the SOP's own words.</div>}
+            {formErr && <div style={{ color: 'var(--red)', fontSize:16, marginTop: 10 }}>{formErr}</div>}
             <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 14 }}>
               <button onClick={upload} disabled={busy} className="btn btn-acc" style={{ padding: '10px 22px', borderRadius: 8, background: 'var(--acc)', color: '#fff', border: 0, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', opacity: busy ? 0.6 : 1 }}>
                 {busy ? (busyWord || 'Uploading...') : 'Upload'}
@@ -197,45 +200,45 @@ export default function OpsDocuments() {
             </div>
           </div>
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', marginBottom: 12, maxWidth: 820 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', marginBottom: 12 }}>
             {[{ key: 'all', label: 'All' }, ...DOC_CATEGORIES].map((c) => {
               const on = cat === c.key;
               const n = c.key === 'all' ? docs.length : (counts[c.key] || 0);
               return (
-                <button key={c.key} onClick={() => setCat(c.key)} style={{ padding: '6px 12px', borderRadius: 999, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit', border: `1px solid ${on ? 'var(--acc)' : 'var(--bdr)'}`, background: on ? 'var(--acc-d)' : 'var(--bg1)', color: on ? 'var(--acc)' : 'var(--t2)', fontWeight: on ? 700 : 500 }}>
+                <button key={c.key} onClick={() => setCat(c.key)} style={{ padding: '6px 12px', borderRadius: 999, fontSize:15, cursor: 'pointer', fontFamily: 'inherit', border: `1px solid ${on ? 'var(--acc)' : 'var(--bdr)'}`, background: on ? 'var(--acc-d)' : 'var(--bg1)', color: on ? 'var(--acc)' : 'var(--t2)', fontWeight: on ? 700 : 500 }}>
                   {c.label} {n > 0 ? `(${n})` : ''}
                 </button>
               );
             })}
-            <label style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--t2)', cursor: 'pointer' }}>
+            <label style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6, fontSize:16, color: 'var(--t2)', cursor: 'pointer' }}>
               <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} /> Show archived
             </label>
           </div>
 
-          {loadErr && <div style={{ color: 'var(--red)', fontSize: 13, marginBottom: 10 }}>{loadErr}</div>}
+          {loadErr && <div style={{ color: 'var(--red)', fontSize:16, marginBottom: 10 }}>{loadErr}</div>}
           {loading ? <div style={{ color: 'var(--t3)' }}>Loading...</div> : shown.length === 0 ? (
-            <div style={{ ...card, maxWidth: 820, color: 'var(--t3)', fontSize: 13 }}>
+            <div style={{ ...card, color: 'var(--t3)', fontSize:16 }}>
               {docs.length === 0 ? 'No documents yet. Upload the first one above.' : 'No documents in this category.'}
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 820 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {shown.map((d) => {
                 const kind = fileKind(d.fileName, d.mimeType);
                 const archived = !!d.archivedAt;
                 return (
                   <div key={d.id} style={{ background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 12, padding: '12px 16px', display: 'flex', alignItems: 'center', gap: 14, opacity: archived ? 0.6 : 1 }}>
-                    <span style={{ width: 54, flexShrink: 0, textAlign: 'center', fontSize: 10, fontWeight: 800, letterSpacing: '.05em', textTransform: 'uppercase', color: KIND_HUE[kind], border: `1px solid ${KIND_HUE[kind]}`, borderRadius: 6, padding: '4px 0' }}>{fileKindWord(kind)}</span>
+                    <span style={{ width: 54, flexShrink: 0, textAlign: 'center', fontSize:15, fontWeight: 800, color: KIND_HUE[kind], border: `1px solid ${KIND_HUE[kind]}`, borderRadius: 6, padding: '4px 0' }}>{fileKindWord(kind)}</span>
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--t1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      <div style={{ fontSize:17, fontWeight: 600, color: 'var(--t1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {d.title}
-                        {d.isSop && <span title="The AI assistant answers staff from this document" style={{ marginLeft: 8, fontSize: 10, fontWeight: 800, letterSpacing: '.05em', color: 'var(--grn)', border: '1px solid var(--grn)', borderRadius: 6, padding: '2px 6px', verticalAlign: 'middle' }}>SOP</span>}
+                        {d.isSop && <span title="The AI assistant answers staff from this document" style={{ marginLeft: 8, fontSize:15, fontWeight: 800, color: 'var(--grn)', border: '1px solid var(--grn)', borderRadius: 6, padding: '2px 6px', verticalAlign: 'middle' }}>SOP</span>}
                       </div>
-                      <div style={{ fontSize: 11.5, color: 'var(--t3)', marginTop: 2 }}>
+                      <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>
                         {docCategoryLabel(d.category)} · {d.fileName} · {formatBytes(d.sizeBytes)} · {formatWhen(d.createdAt, tz)}{d.uploadedByName ? ` · ${d.uploadedByName}` : ''}{d.source === 'tablet' ? ' (tablet)' : ''}
                         {archived ? ` · archived ${formatWhen(d.archivedAt, tz)}${d.archivedByName ? ` by ${d.archivedByName}` : ''}` : ''}
                       </div>
                       {blocked?.id === d.id && (
-                        <a href={blocked.url} target="_blank" rel="noopener noreferrer" style={{ fontSize: 12, color: 'var(--acc)', fontWeight: 700 }}>Your browser blocked the new tab. Tap here to open it.</a>
+                        <a href={blocked.url} target="_blank" rel="noopener noreferrer" style={{ fontSize:15, color: 'var(--acc)', fontWeight: 700 }}>Your browser blocked the new tab. Tap here to open it.</a>
                       )}
                     </div>
                     <button onClick={() => open(d)} style={{ ...btn, background: 'var(--acc-d)', color: 'var(--acc)', borderColor: 'var(--acc-b, var(--bdr2))' }}>Open</button>

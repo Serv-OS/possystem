@@ -11,10 +11,10 @@ import { Icon } from '../../../components/ServOSIcons';
 import { scheduleUnitOptions } from '../../../lib/stock/productionRules';
 import { unitDimension } from '../../../lib/stock/units';
 
-const field = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 8, padding: '8px 10px', fontSize: 13, outline: 'none', boxSizing: 'border-box', fontFamily: 'inherit' };
-const lbl = { display: 'block', fontSize: 11, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 5 };
-const th = { padding: '8px 10px', borderBottom: '1px solid var(--bdr)', fontWeight: 600, color: 'var(--t3)', textAlign: 'left', fontSize: 11, textTransform: 'uppercase', letterSpacing: '.04em' };
-const td = { padding: '9px 10px', borderBottom: '1px solid var(--bg2)', fontSize: 13, color: 'var(--t1)' };
+const field = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 8, padding: '8px 10px', fontSize:16, outline: 'none', boxSizing: 'border-box', fontFamily: 'inherit' };
+const lbl = { display: 'block', fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 5 };
+const th = { padding: '8px 10px', borderBottom: '1px solid var(--bdr)', fontWeight: 600, color: 'var(--t3)', textAlign: 'left', fontSize:15 };
+const td = { padding: '9px 10px', borderBottom: '1px solid var(--bg2)', fontSize:16, color: 'var(--t1)' };
 const DAYS = [[1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat'], [0, 'Sun']];
 const UNITS = ['L', 'kg', 'g', 'ml', 'each', 'portions', 'trays', 'batch'];
 const blank = () => ({ id: null, name: '', qty: '', unit: 'L', dueTime: '', daysOfWeek: [], active: true, outputItemId: '', recipeId: '' });
@@ -63,17 +63,18 @@ export default function OpsPrepSchedule() {
   const toggleDay = (d) => setEditing((e) => ({ ...e, daysOfWeek: e.daysOfWeek.includes(d) ? e.daysOfWeek.filter((x) => x !== d) : [...e.daysOfWeek, d] }));
 
   return (
-    <div>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-        <div>
-          <h2 style={{ margin: 0, fontSize: 20, color: 'var(--t1)' }}>Prep schedule</h2>
-          <div style={{ fontSize: 12.5, color: 'var(--t3)', marginTop: 3 }}>Scheduled batch cooks the kitchen ticks off each day in the Manager app.</div>
+    <div className="sv-form sv-report" style={{ height: '100%', overflowY: 'auto', padding: '24px 32px 40px', boxSizing: 'border-box' }}>
+      <div className="sv-hello" style={{ marginBottom: 18 }}>
+        <div style={{ minWidth: 0 }}>
+          <div className="sv-where">Operations</div>
+          <h1 className="sv-h1">Prep schedule</h1>
+          <p className="sv-sub">Scheduled batch cooks the kitchen ticks off each day in the Manager app.</p>
         </div>
         <button onClick={() => setEditing(blank())} style={{ ...field, width: 'auto', cursor: 'pointer', fontWeight: 700, color: 'var(--acc)', border: '1px solid var(--acc)', display: 'inline-flex', alignItems: 'center', gap: 6 }}><Icon name="plus" size={15} /> Add prep item</button>
       </div>
 
-      {loading ? <div style={{ color: 'var(--t3)', padding: 16, fontSize: 13 }}>Loading…</div> : items.length === 0 ? (
-        <div style={{ border: '1px dashed var(--bdr)', borderRadius: 10, padding: 28, textAlign: 'center', color: 'var(--t3)', fontSize: 13, marginTop: 10 }}>
+      {loading ? <div style={{ color: 'var(--t3)', padding: 16, fontSize:16 }}>Loading…</div> : items.length === 0 ? (
+        <div style={{ border: '1px dashed var(--bdr)', borderRadius: 10, padding: 28, textAlign: 'center', color: 'var(--t3)', fontSize:16, marginTop: 10 }}>
           No prep items yet. Add things you batch-cook on a schedule (stocks, sauces, pickles…).
         </div>
       ) : (
@@ -116,16 +117,16 @@ export default function OpsPrepSchedule() {
               setEditing({ ...editing, outputItemId: it?.id || '', recipeId: rec?.id || '',
                 name: it ? it.name : editing.name, unit: it ? (yieldOk ? rec.yieldUnit : (it.baseUnit || editing.unit)) : editing.unit });
             }} style={{ ...field, marginBottom: 8 }}>
-              <option value="">— not linked to stock (reminder only) —</option>
+              <option value="">Not linked to stock (reminder only)</option>
               {/* v5.5.938: EXACTLY the same label as the Batches dropdown — item name first,
                   recipe name in brackets when it differs. Two screens, one string. */}
               {madeItems.map(m => {
                 const rec = recipesByOutput[m.id];
                 const showRec = rec?.name && rec.name.trim().toLowerCase() !== (m.name || '').trim().toLowerCase();
-                return <option key={m.id} value={m.id}>{m.name}{showRec ? ` (${rec.name})` : ''}{rec ? '' : ' — no recipe yet'}</option>;
+                return <option key={m.id} value={m.id}>{m.name}{showRec ? ` (${rec.name})` : ''}{rec ? '' : ' (no recipe yet)'}</option>;
               })}
             </select>
-            {editing.outputItemId && !editing.recipeId && <div style={{ fontSize: 11, color: 'var(--amb,#e8a020)', marginBottom: 8, display: 'flex', alignItems: 'flex-start', gap: 6 }}><Icon name="warn" size={13} /><span>This item has no batch recipe — add one on the item's Recipe tab, or the cook will log without moving stock.</span></div>}
+            {editing.outputItemId && !editing.recipeId && <div style={{ fontSize:15, color: 'var(--amb,#e8a020)', marginBottom: 8, display: 'flex', alignItems: 'flex-start', gap: 6 }}><Icon name="warn" size={13} /><span>This item has no batch recipe — add one on the item's Recipe tab, or the cook will log without moving stock.</span></div>}
             <input value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} placeholder="e.g. Chicken stock" style={field} autoFocus />
 
             <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
@@ -148,7 +149,7 @@ export default function OpsPrepSchedule() {
                       <select value={editing.unit} onChange={(e) => setEditing({ ...editing, unit: e.target.value })} style={{ ...field, borderColor: stale && stale.value === editing.unit ? 'var(--red, #ef4444)' : undefined }}>
                         {opts.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                       </select>
-                      {stale && stale.value === editing.unit && <div style={{ fontSize: 11, color: 'var(--red, #ef4444)', marginTop: 4 }}>Pick a unit the item is measured in, or batch, or the cook cannot be completed.</div>}
+                      {stale && stale.value === editing.unit && <div style={{ fontSize:15, color: 'var(--red, #ef4444)', marginTop: 4 }}>Pick a unit the item is measured in, or batch, or the cook cannot be completed.</div>}
                     </>
                   );
                 })()}
@@ -163,7 +164,7 @@ export default function OpsPrepSchedule() {
                     const h = e.target.value;
                     setEditing({ ...editing, dueTime: h === '' ? '' : `${h}:${(editing.dueTime || '').slice(3, 5) || '00'}` });
                   }} style={field}>
-                    <option value="">— no due time —</option>
+                    <option value="">No due time</option>
                     {Array.from({ length: 24 }, (_, h) => String(h).padStart(2, '0')).map(h => <option key={h} value={h}>{h}</option>)}
                   </select>
                   <select value={(editing.dueTime || '').slice(3, 5)} disabled={!editing.dueTime}
@@ -181,9 +182,9 @@ export default function OpsPrepSchedule() {
                 return <button key={n} onClick={() => toggleDay(n)} style={{ ...field, width: 'auto', cursor: 'pointer', padding: '7px 12px', fontWeight: 700, color: on ? '#06130C' : 'var(--t2)', background: on ? 'var(--acc)' : 'var(--bg2)', border: `1px solid ${on ? 'var(--acc)' : 'var(--bdr)'}` }}>{l}</button>;
               })}
             </div>
-            <div style={{ fontSize: 11, color: 'var(--t4)', marginTop: 6 }}>No days selected = every day.</div>
+            <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 6 }}>No days selected = every day.</div>
 
-            <label style={{ display: 'flex', alignItems: 'center', gap: 9, marginTop: 16, cursor: 'pointer', fontSize: 13, color: 'var(--t1)' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 9, marginTop: 16, cursor: 'pointer', fontSize:16, color: 'var(--t1)' }}>
               <input type="checkbox" checked={editing.active} onChange={(e) => setEditing({ ...editing, active: e.target.checked })} /> Active (show in the Manager app)
             </label>
 
