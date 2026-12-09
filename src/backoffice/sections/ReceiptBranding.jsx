@@ -177,25 +177,26 @@ export default function ReceiptBranding() {
   }
 
   return (
-    <div style={{ display:'flex', flex:1, overflow:'hidden' }}>
+    <div className="sv-form sv-report" style={{ display:'flex', flex:1, minHeight:0, overflow:'hidden' }}>
 
       {/* Left: form */}
-      <div style={{ flex:1, overflowY:'auto', padding:'20px 24px 32px', minWidth:0 }}>
+      <div style={{ flex:1, overflowY:'auto', padding:'24px 32px 32px', minWidth:0 }}>
 
         {/* Header bar */}
-        <div style={{ display:'flex', alignItems:'flex-start', justifyContent:'space-between', marginBottom:20, gap:16, flexWrap:'wrap' }}>
-          <div>
-            <h2 style={{ fontSize:22, fontWeight:800, margin:0, color:'var(--t1)', letterSpacing:'-.01em' }}>Receipt branding</h2>
-            <div style={{ fontSize:12, color:'var(--t3)', marginTop:4, maxWidth:520 }}>
+        <div className="sv-hello" style={{ display:'flex', alignItems:'flex-start', justifyContent:'space-between', marginBottom:20, gap:16, flexWrap:'wrap' }}>
+          <div style={{ flex:1, minWidth:260 }}>
+            <div className="sv-where">Settings</div>
+            <h1 className="sv-h1">Receipt branding</h1>
+            <p className="sv-sub">
               Logo, business details, and footer QR for customer receipts at this location. Changes apply on the next print. Run the receipt-control migration first (see migrations folder) if save fails with a "column does not exist" error.
-            </div>
+            </p>
           </div>
           <button
             onClick={handleSave}
             disabled={saving || !locationId || !dirty}
             style={{
               padding:'10px 20px', borderRadius:10, cursor: (saving || !dirty) ? 'default' : 'pointer',
-              fontFamily:'inherit', fontSize:13, fontWeight:700, flexShrink:0,
+              fontFamily:'inherit', fontSize:16, fontWeight:700, flexShrink:0,
               background: dirty ? 'var(--grn)' : 'var(--bg3)',
               border:`1px solid ${dirty ? 'var(--grn-b, var(--grn))' : 'var(--bdr)'}`,
               color: dirty ? '#0e0f14' : 'var(--t3)',
@@ -208,7 +209,7 @@ export default function ReceiptBranding() {
 
         {/* Persistent error banner — visible until dismissed or successful retry */}
         {saveError && (
-          <div style={{ marginBottom:16, padding:'12px 14px', borderRadius:10, background:'var(--red-d)', border:'1.5px solid var(--red-b)', color:'var(--red)', fontSize:12, display:'flex', alignItems:'flex-start', gap:10 }}>
+          <div style={{ marginBottom:16, padding:'12px 14px', borderRadius:10, background:'var(--red-d)', border:'1.5px solid var(--red-b)', color:'var(--red)', fontSize:15, display:'flex', alignItems:'flex-start', gap:10 }}>
             <div style={{ flex:1, whiteSpace:'pre-wrap' }}>{saveError}</div>
             <button onClick={() => setSaveError(null)} style={{ background:'transparent', border:'none', color:'var(--red)', cursor:'pointer', fontSize:18, lineHeight:1, padding:'0 4px', flexShrink:0 }} aria-label="Dismiss">×</button>
           </div>
@@ -284,7 +285,7 @@ export default function ReceiptBranding() {
 function Section({ title, children }) {
   return (
     <div style={{ marginBottom:20, padding:'14px 16px 18px', background:'var(--bg2)', border:'1px solid var(--bdr)', borderRadius:12 }}>
-      <div style={{ fontSize:11, fontWeight:700, color:'var(--t3)', textTransform:'uppercase', letterSpacing:'.07em', marginBottom:12 }}>{title}</div>
+      <div style={{ fontSize:15, fontWeight:700, color:'var(--t3)', marginBottom:12 }}>{title}</div>
       <div style={{ display:'flex', flexDirection:'column', gap:12 }}>{children}</div>
     </div>
   );
@@ -293,7 +294,7 @@ function Section({ title, children }) {
 function TextRow({ label, value, onChange, placeholder, hint }) {
   return (
     <label style={{ display:'block' }}>
-      <div style={{ fontSize:12, fontWeight:600, color:'var(--t2)', marginBottom:5 }}>{label}</div>
+      <div style={{ fontSize:15, fontWeight:600, color:'var(--t2)', marginBottom:5 }}>{label}</div>
       <input
         type="text"
         value={value || ''}
@@ -302,10 +303,10 @@ function TextRow({ label, value, onChange, placeholder, hint }) {
         style={{
           width:'100%', height:36, padding:'0 12px', borderRadius:8, boxSizing:'border-box',
           background:'var(--bg3)', border:'1px solid var(--bdr)', color:'var(--t1)',
-          fontSize:13, fontFamily:'inherit', outline:'none',
+          fontSize:16, fontFamily:'inherit', outline:'none',
         }}
       />
-      {hint && <div style={{ fontSize:11, color:'var(--t4)', marginTop:4 }}>{hint}</div>}
+      {hint && <div style={{ fontSize:15, color:'var(--t4)', marginTop:4 }}>{hint}</div>}
     </label>
   );
 }
@@ -313,7 +314,7 @@ function TextRow({ label, value, onChange, placeholder, hint }) {
 function TextAreaRow({ label, value, onChange, placeholder, rows = 3 }) {
   return (
     <label style={{ display:'block' }}>
-      <div style={{ fontSize:12, fontWeight:600, color:'var(--t2)', marginBottom:5 }}>{label}</div>
+      <div style={{ fontSize:15, fontWeight:600, color:'var(--t2)', marginBottom:5 }}>{label}</div>
       <textarea
         value={value || ''}
         onChange={e => onChange(e.target.value)}
@@ -322,7 +323,7 @@ function TextAreaRow({ label, value, onChange, placeholder, rows = 3 }) {
         style={{
           width:'100%', padding:'8px 12px', borderRadius:8, boxSizing:'border-box',
           background:'var(--bg3)', border:'1px solid var(--bdr)', color:'var(--t1)',
-          fontSize:13, fontFamily:'inherit', outline:'none', resize:'vertical', lineHeight:1.4,
+          fontSize:16, fontFamily:'inherit', outline:'none', resize:'vertical', lineHeight:1.4,
         }}
       />
     </label>
@@ -332,7 +333,7 @@ function TextAreaRow({ label, value, onChange, placeholder, rows = 3 }) {
 function NumberRow({ label, value, onChange, min, max, step, hint }) {
   return (
     <label style={{ display:'block' }}>
-      <div style={{ fontSize:12, fontWeight:600, color:'var(--t2)', marginBottom:5 }}>{label}</div>
+      <div style={{ fontSize:15, fontWeight:600, color:'var(--t2)', marginBottom:5 }}>{label}</div>
       <input
         type="number"
         value={value ?? ''}
@@ -341,10 +342,10 @@ function NumberRow({ label, value, onChange, min, max, step, hint }) {
         style={{
           width:120, height:36, padding:'0 12px', borderRadius:8, boxSizing:'border-box',
           background:'var(--bg3)', border:'1px solid var(--bdr)', color:'var(--t1)',
-          fontSize:13, fontFamily:'inherit', outline:'none',
+          fontSize:16, fontFamily:'inherit', outline:'none',
         }}
       />
-      {hint && <div style={{ fontSize:11, color:'var(--t4)', marginTop:4 }}>{hint}</div>}
+      {hint && <div style={{ fontSize:15, color:'var(--t4)', marginTop:4 }}>{hint}</div>}
     </label>
   );
 }
@@ -353,10 +354,10 @@ function ToggleRow({ label, desc, checked, onChange }) {
   return (
     <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:12 }}>
       <div style={{ flex:1, minWidth:0 }}>
-        <div style={{ fontSize:13, fontWeight:600, color:'var(--t1)' }}>{label}</div>
-        {desc && <div style={{ fontSize:11, color:'var(--t3)', marginTop:2 }}>{desc}</div>}
+        <div style={{ fontSize:17, fontWeight:600, color:'var(--t1)' }}>{label}</div>
+        {desc && <div style={{ fontSize:15, color:'var(--t3)', marginTop:2 }}>{desc}</div>}
       </div>
-      <button
+      <button data-sw
         onClick={() => onChange(!checked)}
         style={{
           width:44, height:24, borderRadius:12, border:'none', cursor:'pointer',
@@ -380,7 +381,7 @@ function ModeRow({ mode, onChange }) {
   ];
   return (
     <div>
-      <div style={{ fontSize:12, fontWeight:600, color:'var(--t2)', marginBottom:6 }}>QR mode</div>
+      <div style={{ fontSize:15, fontWeight:600, color:'var(--t2)', marginBottom:6 }}>QR mode</div>
       <div style={{ display:'flex', gap:8 }}>
         {opts.map(o => {
           const on = mode === o.id;
@@ -396,8 +397,8 @@ function ModeRow({ mode, onChange }) {
                 fontFamily:'inherit',
               }}
             >
-              <div style={{ fontSize:12, fontWeight:700 }}>{o.label}</div>
-              <div style={{ fontSize:10, color: on ? 'var(--acc)' : 'var(--t4)', marginTop:2, opacity: on ? 0.8 : 1 }}>{o.desc}</div>
+              <div style={{ fontSize:15, fontWeight:700 }}>{o.label}</div>
+              <div style={{ fontSize:15, color: on ? 'var(--acc)' : 'var(--t4)', marginTop:2, opacity: on ? 0.8 : 1 }}>{o.desc}</div>
             </button>
           );
         })}
@@ -409,7 +410,7 @@ function ModeRow({ mode, onChange }) {
 function LogoRow({ url, uploading, onPick, onRemove }) {
   return (
     <div>
-      <div style={{ fontSize:12, fontWeight:600, color:'var(--t2)', marginBottom:6 }}>Header logo</div>
+      <div style={{ fontSize:15, fontWeight:600, color:'var(--t2)', marginBottom:6 }}>Header logo</div>
       <div style={{ display:'flex', alignItems:'center', gap:12 }}>
         <div style={{
           width:120, height:80, borderRadius:8, background:'#fff', border:'1px solid var(--bdr)',
@@ -418,14 +419,14 @@ function LogoRow({ url, uploading, onPick, onRemove }) {
           {url ? (
             <img src={url} alt="" style={{ maxWidth:'100%', maxHeight:'100%', objectFit:'contain' }}/>
           ) : (
-            <div style={{ fontSize:10, color:'#999' }}>No logo</div>
+            <div style={{ fontSize:15, color:'#999' }}>No logo</div>
           )}
         </div>
         <div style={{ display:'flex', flexDirection:'column', gap:6, flex:1 }}>
           <button onClick={onPick} disabled={uploading} style={{
             padding:'8px 14px', borderRadius:8, cursor: uploading ? 'wait' : 'pointer', fontFamily:'inherit',
             background:'var(--bg3)', border:'1px solid var(--bdr2)', color:'var(--t1)',
-            fontSize:12, fontWeight:600, opacity: uploading ? 0.6 : 1, alignSelf:'flex-start',
+            fontSize:15, fontWeight:600, opacity: uploading ? 0.6 : 1, alignSelf:'flex-start',
           }}>
             {uploading ? 'Uploading…' : url ? 'Replace logo' : 'Upload logo'}
           </button>
@@ -433,10 +434,10 @@ function LogoRow({ url, uploading, onPick, onRemove }) {
             <button onClick={onRemove} style={{
               padding:'6px 14px', borderRadius:8, cursor:'pointer', fontFamily:'inherit',
               background:'transparent', border:'1px solid var(--bdr)', color:'var(--red)',
-              fontSize:11, fontWeight:600, alignSelf:'flex-start',
+              fontSize:15, fontWeight:600, alignSelf:'flex-start',
             }}>Remove</button>
           )}
-          <div style={{ fontSize:10, color:'var(--t4)' }}>PNG, JPG, or WebP. Under 2MB. Black-on-white works best.</div>
+          <div style={{ fontSize:15, color:'var(--t4)' }}>PNG, JPG, or WebP. Under 2MB. Black-on-white works best.</div>
         </div>
       </div>
     </div>
@@ -446,7 +447,7 @@ function LogoRow({ url, uploading, onPick, onRemove }) {
 function QRImageRow({ url, uploading, onPick, onRemove }) {
   return (
     <div>
-      <div style={{ fontSize:12, fontWeight:600, color:'var(--t2)', marginBottom:6 }}>QR image</div>
+      <div style={{ fontSize:15, fontWeight:600, color:'var(--t2)', marginBottom:6 }}>QR image</div>
       <div style={{ display:'flex', alignItems:'center', gap:12 }}>
         <div style={{
           width:80, height:80, borderRadius:8, background:'#fff', border:'1px solid var(--bdr)',
@@ -455,14 +456,14 @@ function QRImageRow({ url, uploading, onPick, onRemove }) {
           {url ? (
             <img src={url} alt="" style={{ maxWidth:'100%', maxHeight:'100%', objectFit:'contain' }}/>
           ) : (
-            <div style={{ fontSize:10, color:'#999' }}>No QR</div>
+            <div style={{ fontSize:15, color:'#999' }}>No QR</div>
           )}
         </div>
         <div style={{ display:'flex', flexDirection:'column', gap:6, flex:1 }}>
           <button onClick={onPick} disabled={uploading} style={{
             padding:'8px 14px', borderRadius:8, cursor: uploading ? 'wait' : 'pointer', fontFamily:'inherit',
             background:'var(--bg3)', border:'1px solid var(--bdr2)', color:'var(--t1)',
-            fontSize:12, fontWeight:600, opacity: uploading ? 0.6 : 1, alignSelf:'flex-start',
+            fontSize:15, fontWeight:600, opacity: uploading ? 0.6 : 1, alignSelf:'flex-start',
           }}>
             {uploading ? 'Uploading…' : url ? 'Replace QR image' : 'Upload QR image'}
           </button>
@@ -470,7 +471,7 @@ function QRImageRow({ url, uploading, onPick, onRemove }) {
             <button onClick={onRemove} style={{
               padding:'6px 14px', borderRadius:8, cursor:'pointer', fontFamily:'inherit',
               background:'transparent', border:'1px solid var(--bdr)', color:'var(--red)',
-              fontSize:11, fontWeight:600, alignSelf:'flex-start',
+              fontSize:15, fontWeight:600, alignSelf:'flex-start',
             }}>Remove</button>
           )}
         </div>
@@ -510,10 +511,9 @@ function ReceiptPreview({ branding }) {
     }}>
       <div style={{
         padding: '14px 20px', borderBottom: '1px solid var(--bdr)',
-        fontSize: 11, fontWeight: 700, color: 'var(--t3)',
-        textTransform: 'uppercase', letterSpacing: '.07em', flexShrink: 0,
+        fontSize: 15, fontWeight: 700, color: 'var(--t3)', flexShrink: 0,
       }}>
-        Preview · 80mm thermal
+        Preview, 80mm receipt
       </div>
 
       <div style={{ flex: 1, overflowY: 'auto', padding: '20px 16px', display: 'flex', justifyContent: 'center' }}>

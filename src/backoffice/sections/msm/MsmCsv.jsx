@@ -83,7 +83,7 @@ export default function MsmCsv({ initial = 'export', menu, live, eff, sites, row
       </div>
       {mode === 'export' && (
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-          <div style={{ ...ui.sub, fontSize: 13 }}>
+          <div style={{ ...ui.sub, fontSize:16 }}>
             One row per product: its ServOS ID, name, category, what it is a variant of and the group price, then each site's own price (blank when it follows the group price) and whether it is on sale there (Yes or No).
             <br /><br />2 Change prices or Yes and No in Excel. Leave the ServOS ID column as it is. 3 Bring the file back here. New rows are ignored: add products in the menu.
           </div>
@@ -96,7 +96,7 @@ export default function MsmCsv({ initial = 'export', menu, live, eff, sites, row
       {mode === 'import' && (
         <div>
           {!editable && <div style={{ marginBottom: 10 }}><Notice>Only editors can bring prices back in. You can still download the file.</Notice></div>}
-          <input type="file" accept=".csv,text/csv" aria-label="Spreadsheet file" onChange={(e) => pick(e.target.files?.[0] || null)} style={{ fontSize: 13, marginBottom: 12 }} />
+          <input type="file" accept=".csv,text/csv" aria-label="Spreadsheet file" onChange={(e) => pick(e.target.files?.[0] || null)} style={{ fontSize:16, marginBottom: 12 }} />
           {readError && <Notice tone="bad">{readError}</Notice>}
           {result && (
             <div style={{ display: 'grid', gap: 12 }}>
@@ -119,7 +119,7 @@ export default function MsmCsv({ initial = 'export', menu, live, eff, sites, row
                 <WindowedList items={lines} rowHeight={30} height={300}
                   empty={<div style={ui.sub}>The file matches the menu: nothing to change.</div>}
                   renderRow={(w) => (
-                    <div style={{ fontSize: 13, borderBottom: '1px solid var(--bdr)', height: '100%', display: 'flex', alignItems: 'center', gap: 6, overflow: 'hidden', whiteSpace: 'nowrap' }}>
+                    <div style={{ fontSize:16, borderBottom: '1px solid var(--bdr)', height: '100%', display: 'flex', alignItems: 'center', gap: 6, overflow: 'hidden', whiteSpace: 'nowrap' }}>
                       <strong>{w.subject}</strong><span style={{ color: 'var(--t3)', overflow: 'hidden', textOverflow: 'ellipsis' }}>{w.words}</span>
                     </div>
                   )} />

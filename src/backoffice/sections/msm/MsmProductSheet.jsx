@@ -500,7 +500,7 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
                       <option value="">Pick a category</option>
                       {tree.map((t) => <option key={t.id} value={t.id}>{'  '.repeat(t.depth)}{t.label}</option>)}
                     </select>
-                    <div style={{ ...ui.sub, fontSize: 11.5, marginBottom: 6 }}>Its tickets go to the same printers and kitchen screens as that category, at every site.</div>
+                    <div style={{ ...ui.sub, fontSize:15, marginBottom: 6 }}>Its tickets go to the same printers and kitchen screens as that category, at every site.</div>
                   </>
                 )}
                 <Btn small kind="link" onClick={() => setNewCat(null)}>Use an existing category</Btn>
@@ -519,10 +519,10 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
               {sizesOf.map((x) => <option key={x.id} value={x.id}>{x.menu_name || x.name}</option>)}
             </select>
           </Field>
-          {!isVariants && addVariantBtn && <div style={{ marginTop: -4, marginBottom: 12 }}>{addVariantBtn}<div style={{ ...ui.sub, fontSize: 11.5, marginTop: 4 }}>A variant is one version with its own price: a size, a flavour or a type. With variants, this product is priced by them.</div></div>}
+          {!isVariants && addVariantBtn && <div style={{ marginTop: -4, marginBottom: 12 }}>{addVariantBtn}<div style={{ ...ui.sub, fontSize:15, marginTop: 4 }}>A variant is one version with its own price: a size, a flavour or a type. With variants, this product is priced by them.</div></div>}
           {isVariants ? (
             <Field label="Price" hint="A product with variants is never charged itself: each variant has its own price.">
-              <div style={{ ...ui.sub, fontSize: 12.5 }}>Priced by its variants: open a variant to change its price.</div>
+              <div style={{ ...ui.sub, fontSize:16 }}>Priced by its variants: open a variant to change its price.</div>
               {sizesOfThis.length > 0 && openProduct && (
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
                   {sizesOfThis.map((x) => <Btn key={x.id} small kind="soft" onClick={() => openProduct(x.id)}>{x.menu_name || x.name}</Btn>)}
@@ -564,7 +564,7 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
               {tree.filter((t) => t.id !== form.category_id).map((t) => {
                 const on = (form.extra_category_ids || []).includes(t.id);
                 return <button key={t.id} type="button" aria-pressed={on} onClick={() => set('extra_category_ids', on ? form.extra_category_ids.filter((x) => x !== t.id) : [...(form.extra_category_ids || []), t.id])}
-                  style={{ padding: '5px 10px', borderRadius: 20, border: `1px solid ${on ? 'var(--grn, #2f8f4e)' : 'var(--bdr2)'}`, background: on ? 'color-mix(in srgb, var(--grn, #2f8f4e) 16%, transparent)' : 'transparent', color: on ? 'var(--t1)' : 'var(--t3)', fontSize: 12, fontWeight: 650, cursor: 'pointer', fontFamily: 'inherit' }}>{t.label}</button>;
+                  style={{ padding: '5px 10px', borderRadius: 20, border: `1px solid ${on ? 'var(--grn, #2f8f4e)' : 'var(--bdr2)'}`, background: on ? 'color-mix(in srgb, var(--grn, #2f8f4e) 16%, transparent)' : 'transparent', color: on ? 'var(--t1)' : 'var(--t3)', fontSize:15, fontWeight: 650, cursor: 'pointer', fontFamily: 'inherit' }}>{t.label}</button>;
               })}
             </div>
           </Field>
@@ -596,7 +596,7 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
             where it is sold (17 Oct verification). */}
         <div style={{ ...ui.row, margin: '6px 0 8px' }}>
           <div style={{ ...ui.h2, flex: 1 }}>{optionOnly ? 'Sites (used as an option)' : 'Sold at'}</div>
-          {!create && <label style={{ ...ui.row, fontSize: 12.5, cursor: 'pointer' }}><input type="checkbox" checked={showGp} onChange={(e) => setShowGp(e.target.checked)} /> Show GP</label>}
+          {!create && <label style={{ ...ui.row, fontSize:16, cursor: 'pointer' }}><input type="checkbox" checked={showGp} onChange={(e) => setShowGp(e.target.checked)} /> Show GP</label>}
         </div>
         {optionOnly ? (
           <div style={{ ...ui.sub, marginBottom: 16 }}>A sub item only used as an option goes to each site where an option needs it, when published. It is never on a menu by itself.</div>
@@ -618,7 +618,7 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
                 <div key={s.id} style={{ padding: '10px 12px', borderTop: i ? '1px solid var(--bdr)' : 'none', opacity: sf.active ? 1 : 0.7 }}>
                   <div style={{ ...ui.row }}>
                     <Switch on={sf.active} disabled={!editable || elsewhere} title={sf.active ? `Sold at ${s.name}: turn off` : `Not sold at ${s.name}: turn on`} onChange={(v) => setSite(s.id, { active: v })} />
-                    <div style={{ flex: 1, fontSize: 13, fontWeight: 650 }}>
+                    <div style={{ flex: 1, fontSize:17, fontWeight: 650 }}>
                       {s.name}
                       {!sf.exists && !create && <span style={{ ...ui.sub, marginLeft: 8 }}>{sf.active ? 'will be sold here' : 'not sold here'}</span>}
                       {sf.exists && !sf.active && <span style={{ ...ui.sub, marginLeft: 8 }}>turned off here</span>}
@@ -636,7 +636,7 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
                         const fb = siteTypeFallback({ ...p, default_price: groupPrice, default_channels: groupChannels() || {} }, { ...(ps || {}), channel_prices: { ...(sf.channels || {}), [k]: null } }, k, pr.ok ? pr.value : null);
                         const r = priceInput(sf.channels?.[k] ?? '');
                         return (
-                          <label key={k} style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, color: 'var(--t2)' }} title={fb.words}>
+                          <label key={k} style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize:15, color: 'var(--t2)' }} title={fb.words}>
                             {PRICE_TYPE_WORDS[k]}
                             <input aria-label={`${PRICE_TYPE_WORDS[k]} price at ${s.name}`} inputMode="decimal" style={{ ...ui.input, width: 76, padding: '4px 7px', textAlign: 'right', fontWeight: sf.channels?.[k] ? 750 : 500, borderColor: r.ok ? 'var(--bdr2)' : 'var(--red)' }}
                               placeholder={fb.value != null ? price2(fb.value) : ''} value={sf.channels?.[k] ?? ''} onChange={(e) => setSite(s.id, { channels: { ...(sf.channels || {}), [k]: e.target.value } })} />
@@ -661,7 +661,7 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
                         </span>
                       ))}
                       {ownTypeKeys.length > 0 && tbt.takeaway && (
-                        <span style={{ ...ui.sub, fontSize: 11.5 }}>{s.name} has its own {ownTypeKeys.map((k) => (k === 'drive-thru' ? 'Drive thru' : 'Collection')).join(' and ')} {tw().tax} on this, so the group Takeaway {tw().tax} will not reach {ownTypeKeys.length === 1 ? 'it' : 'them'} there.</span>
+                        <span style={{ ...ui.sub, fontSize:15 }}>{s.name} has its own {ownTypeKeys.map((k) => (k === 'drive-thru' ? 'Drive thru' : 'Collection')).join(' and ')} {tw().tax} on this, so the group Takeaway {tw().tax} will not reach {ownTypeKeys.length === 1 ? 'it' : 'them'} there.</span>
                       )}
                     </div>
                   )}
@@ -678,7 +678,7 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
               <div style={{ ...ui.h2, flex: 1, margin: 0 }}>Prices by order type</div>
               {orderTypes.hidden.length > 0 && <Btn small kind="link" onClick={() => setAllTypes((x) => !x)}>{allTypes ? 'Show fewer order types' : priceTypes.length ? 'Show every order type' : 'Set a price for an order type'}</Btn>}
             </div>
-            <div style={{ ...ui.sub, fontSize: 11.5, marginBottom: priceTypes.length ? 10 : 0 }}>
+            <div style={{ ...ui.sub, fontSize:15, marginBottom: priceTypes.length ? 10 : 0 }}>
               {priceTypes.length ? 'Blank uses what it falls back to, shown in grey. The POS, kiosk and online all read these.' : 'Every order type charges the Standard price. That is the usual way.'}
             </div>
             {priceTypes.map((k) => {
@@ -686,10 +686,10 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
               const r = priceInput(form.default_channels?.[k] ?? '');
               return (
                 <div key={k} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '6px 0', borderTop: '1px solid var(--bdr)' }}>
-                  <div style={{ width: 120, fontSize: 13, fontWeight: 700 }}>{PRICE_TYPE_WORDS[k]}</div>
+                  <div style={{ width: 120, fontSize:17, fontWeight: 700 }}>{PRICE_TYPE_WORDS[k]}</div>
                   <input aria-label={`Group ${PRICE_TYPE_WORDS[k]} price`} inputMode="decimal" style={{ ...ui.input, width: 110, textAlign: 'right', borderColor: r.ok ? 'var(--bdr2)' : 'var(--red)' }}
                     placeholder={fb.value != null ? price2(fb.value) : ''} value={form.default_channels?.[k] ?? ''} onChange={(e) => set('default_channels', { ...(form.default_channels || {}), [k]: e.target.value })} />
-                  <div style={{ ...ui.sub, fontSize: 11.5, flex: 1 }}>{tt(PRICE_TYPE_HELP[k])}</div>
+                  <div style={{ ...ui.sub, fontSize:15, flex: 1 }}>{tt(PRICE_TYPE_HELP[k])}</div>
                 </div>
               );
             })}
@@ -700,17 +700,17 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
         {!optionOnly && isSizeForm && (
           <div style={{ ...ui.card, boxShadow: 'none', padding: 14, marginBottom: 14 }}>
             <div style={{ ...ui.h2, marginBottom: 4 }}>{tt('VAT by order type')}</div>
-            <div style={{ ...ui.sub, fontSize: 12.5 }}>
+            <div style={{ ...ui.sub, fontSize:16 }}>
               {sizeVatWords({ size: true, product: parentOfForm ? (parentOfForm.menu_name || parentOfForm.name) : 'its product', taxByType: parentOfForm?.tax_by_type || null })}
               {parentOfForm && openProduct && <> <Btn small kind="link" onClick={() => openProduct(parentOfForm.id)}>Open {parentOfForm.menu_name || parentOfForm.name}</Btn></>}
             </div>
-            {ex && <div data-testid="msm-vat-example" style={{ fontSize: 13, fontWeight: 650, marginTop: 6, color: ex.ok ? 'var(--t1)' : 'var(--red)' }}>{ex.words}</div>}
+            {ex && <div data-testid="msm-vat-example" style={{ fontSize:17, fontWeight: 650, marginTop: 6, color: ex.ok ? 'var(--t1)' : 'var(--red)' }}>{ex.words}</div>}
           </div>
         )}
         {!optionOnly && !isSizeForm && (
           <div style={{ ...ui.card, boxShadow: 'none', padding: 14, marginBottom: 14 }}>
             <div style={{ ...ui.h2, marginBottom: 4 }}>{tt('VAT by order type')}</div>
-            <div style={{ ...ui.sub, fontSize: 11.5, marginBottom: 10 }}>Most products use their {tw().tax} for everything. Set one only where it differs, for example cold food taken away.{sizesOfThis.length ? ` ${sizeVatWords({ size: false, sizes: sizesOfThis.length })}` : ''}</div>
+            <div style={{ ...ui.sub, fontSize:15, marginBottom: 10 }}>Most products use their {tw().tax} for everything. Set one only where it differs, for example cold food taken away.{sizesOfThis.length ? ` ${sizeVatWords({ size: false, sizes: sizesOfThis.length })}` : ''}</div>
             {taxTypes.map((k) => {
               const v = tbt[k] || null;
               const miss = v ? missingFor(v) : [];
@@ -718,8 +718,8 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
                 <div key={k} style={{ padding: '6px 0', borderTop: '1px solid var(--bdr)' }}>
                   <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
                     <div style={{ width: 120 }}>
-                      <div style={{ fontSize: 13, fontWeight: 700 }}>{TAX_TYPE_WORDS[k]}</div>
-                      <div style={{ ...ui.sub, fontSize: 11 }}>{TAX_TYPE_HELP[k]}</div>
+                      <div style={{ fontSize:17, fontWeight: 700 }}>{TAX_TYPE_WORDS[k]}</div>
+                      <div style={{ ...ui.sub, fontSize:15 }}>{TAX_TYPE_HELP[k]}</div>
                     </div>
                     <select aria-label={`${TAX_TYPE_WORDS[k]} ${tw().tax}`} style={{ ...ui.input, width: 'auto', minWidth: 240, flex: 1 }} value={v ? rateToChoice(v) : ''}
                       onChange={(e) => { const r = choiceToRate(e.target.value); const next = { ...tbt }; if (r) next[k] = r; else delete next[k]; set('tax_by_type', next); }}>
@@ -745,8 +745,8 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
                     </select>
                   )}
                 </div>
-                <div data-testid="msm-vat-example" style={{ fontSize: 13, fontWeight: 650, color: ex.ok ? 'var(--t1)' : 'var(--red)' }}>{ex.words}</div>
-                <div style={{ ...ui.sub, fontSize: 11 }}>Worked out by the same {tw().tax} rules the POS uses. Collection and Drive thru use Takeaway.</div>
+                <div data-testid="msm-vat-example" style={{ fontSize:17, fontWeight: 650, color: ex.ok ? 'var(--t1)' : 'var(--red)' }}>{ex.words}</div>
+                <div style={{ ...ui.sub, fontSize:15 }}>Worked out by the same {tw().tax} rules the POS uses. Collection and Drive thru use Takeaway.</div>
               </div>
             )}
           </div>
@@ -760,7 +760,7 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
                   const g = (eff.groups || []).find((x) => x.id === gid);
                   const mv = (to) => { const list = [...form.modifier_groups]; const [x] = list.splice(i, 1); list.splice(to, 0, x); set('modifier_groups', list); };
                   return (
-                    <div key={gid} style={{ ...ui.row, padding: '6px 10px', borderTop: i ? '1px solid var(--bdr)' : 'none', fontSize: 13 }}>
+                    <div key={gid} style={{ ...ui.row, padding: '6px 10px', borderTop: i ? '1px solid var(--bdr)' : 'none', fontSize:16 }}>
                       <span style={{ ...ui.sub, width: 18 }}>{i + 1}</span>
                       <span style={{ flex: 1, minWidth: 0, fontWeight: 650, overflowWrap: 'anywhere' }}>{g ? groupLabel(g) : 'An option group'}{g?.archived ? ' (removed)' : ''}</span>
                       {openGroup && g && <Btn small kind="link" onClick={() => openGroup(gid)}>Open</Btn>}
@@ -774,7 +774,7 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
             )}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 6 }}>
               {groups.filter((g) => !picked.includes(g.id)).map((g) => (
-                <label key={g.id} title={groupLabel(g)} style={{ ...ui.row, alignItems: 'flex-start', fontSize: 13, cursor: 'pointer', minWidth: 0 }}>
+                <label key={g.id} title={groupLabel(g)} style={{ ...ui.row, alignItems: 'flex-start', fontSize:16, cursor: 'pointer', minWidth: 0 }}>
                   <input type="checkbox" checked={false} style={{ marginTop: 2 }} onChange={() => set('modifier_groups', [...(form.modifier_groups || []), { groupId: g.id }])} />
                   <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{groupLabel(g)}</span>
                 </label>
@@ -800,7 +800,7 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
                 {SOLD_AS_TYPES.map((k) => {
                   const on = !no.includes(k);
                   return <button key={k} type="button" aria-pressed={on} onClick={() => setForm((f) => ({ ...f, visibility: toggleSoldAs(f.visibility, k, !on) }))}
-                    style={{ padding: '5px 10px', borderRadius: 20, border: `1px solid ${on ? 'var(--grn, #2f8f4e)' : 'var(--bdr2)'}`, background: on ? 'color-mix(in srgb, var(--grn, #2f8f4e) 16%, transparent)' : 'transparent', color: on ? 'var(--t1)' : 'var(--t4)', textDecoration: on ? 'none' : 'line-through', fontSize: 12, fontWeight: 650, cursor: 'pointer', fontFamily: 'inherit' }}>{on ? '✓ ' : ''}{SOLD_AS_WORDS[k]}</button>;
+                    style={{ padding: '5px 10px', borderRadius: 20, border: `1px solid ${on ? 'var(--grn, #2f8f4e)' : 'var(--bdr2)'}`, background: on ? 'color-mix(in srgb, var(--grn, #2f8f4e) 16%, transparent)' : 'transparent', color: on ? 'var(--t1)' : 'var(--t4)', textDecoration: on ? 'none' : 'line-through', fontSize:15, fontWeight: 650, cursor: 'pointer', fontFamily: 'inherit' }}>{on ? '✓ ' : ''}{SOLD_AS_WORDS[k]}</button>;
                 })}
               </div>
               {editable && differ.length > 0 && (
@@ -834,7 +834,7 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
                 {SHOWN_ON_KEYS.map((k) => {
                   const on = !no.includes(k);
                   return <button key={k} type="button" aria-pressed={on} onClick={() => setForm((f) => ({ ...f, visibility: toggleShownOn(f.visibility, k, !on) }))}
-                    style={{ padding: '5px 10px', borderRadius: 20, border: `1px solid ${on ? 'var(--grn, #2f8f4e)' : 'var(--bdr2)'}`, background: on ? 'color-mix(in srgb, var(--grn, #2f8f4e) 16%, transparent)' : 'transparent', color: on ? 'var(--t1)' : 'var(--t4)', textDecoration: on ? 'none' : 'line-through', fontSize: 12, fontWeight: 650, cursor: 'pointer', fontFamily: 'inherit' }}>{on ? '✓ ' : ''}{SHOWN_ON_WORDS[k]}</button>;
+                    style={{ padding: '5px 10px', borderRadius: 20, border: `1px solid ${on ? 'var(--grn, #2f8f4e)' : 'var(--bdr2)'}`, background: on ? 'color-mix(in srgb, var(--grn, #2f8f4e) 16%, transparent)' : 'transparent', color: on ? 'var(--t1)' : 'var(--t4)', textDecoration: on ? 'none' : 'line-through', fontSize:15, fontWeight: 650, cursor: 'pointer', fontFamily: 'inherit' }}>{on ? '✓ ' : ''}{SHOWN_ON_WORDS[k]}</button>;
                 })}
               </div>
               {editable && differ.length > 0 && (
@@ -852,7 +852,7 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
             {DIET_TAGS.map((d) => {
               const on = (form.tags || []).includes(d.id);
               return <button key={d.id} type="button" aria-pressed={on} onClick={() => set('tags', toggleDietTag(form.tags, d.id))}
-                style={{ padding: '5px 10px', borderRadius: 20, border: `1px solid ${on ? 'var(--grn, #2f8f4e)' : 'var(--bdr2)'}`, background: on ? 'color-mix(in srgb, var(--grn, #2f8f4e) 16%, transparent)' : 'transparent', color: on ? 'var(--t1)' : 'var(--t3)', fontSize: 12, fontWeight: 650, cursor: 'pointer', fontFamily: 'inherit' }}>{d.label} <b style={{ opacity: .7 }}>{d.badge}</b></button>;
+                style={{ padding: '5px 10px', borderRadius: 20, border: `1px solid ${on ? 'var(--grn, #2f8f4e)' : 'var(--bdr2)'}`, background: on ? 'color-mix(in srgb, var(--grn, #2f8f4e) 16%, transparent)' : 'transparent', color: on ? 'var(--t1)' : 'var(--t3)', fontSize:15, fontWeight: 650, cursor: 'pointer', fontFamily: 'inherit' }}>{d.label} <b style={{ opacity: .7 }}>{d.badge}</b></button>;
             })}
           </div>
         </Field>
@@ -862,7 +862,7 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
             {ALLERGENS.map((a) => {
               const on = (form.allergens || []).includes(a.id);
               return <button key={a.id} type="button" onClick={() => set('allergens', on ? form.allergens.filter((x) => x !== a.id) : [...(form.allergens || []), a.id])}
-                style={{ padding: '5px 10px', borderRadius: 20, border: `1px solid ${on ? 'var(--amber, #F5A623)' : 'var(--bdr2)'}`, background: on ? 'color-mix(in srgb, var(--amber, #F5A623) 16%, transparent)' : 'transparent', color: on ? 'var(--t1)' : 'var(--t3)', fontSize: 12, fontWeight: 650, cursor: 'pointer', fontFamily: 'inherit' }}>{a.label}</button>;
+                style={{ padding: '5px 10px', borderRadius: 20, border: `1px solid ${on ? 'var(--amber, #F5A623)' : 'var(--bdr2)'}`, background: on ? 'color-mix(in srgb, var(--amber, #F5A623) 16%, transparent)' : 'transparent', color: on ? 'var(--t1)' : 'var(--t3)', fontSize:15, fontWeight: 650, cursor: 'pointer', fontFamily: 'inherit' }}>{a.label}</button>;
             })}
           </div>
         </Field>
@@ -870,7 +870,7 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
             at each site adds (menu_item_stock_facts). One read per site, only once opened. */}
         {p && !create && (
           <details style={{ marginBottom: 14 }} onToggle={(e) => setFactsOpen(e.currentTarget.open)}>
-            <summary style={{ cursor: 'pointer', fontSize: 13, fontWeight: 650 }}>From the recipe at each site</summary>
+            <summary style={{ cursor: 'pointer', fontSize:17, fontWeight: 650 }}>From the recipe at each site</summary>
             <div style={{ ...ui.sub, marginTop: 6 }}>These come from the stock recipe linked at each site and are added to what is ticked above on every channel. They are never removed by themselves.</div>
             {factsOpen && visibleSites.map((s) => {
               const ps = ix.sites.get(`${p.id}|${s.id}`);
@@ -885,7 +885,7 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
           <Field label="Item code" hint="For barcodes and stock."><input style={ui.input} value={form.item_code} onChange={(e) => set('item_code', e.target.value)} /></Field>
         </div>
         {create && problems.length > 0 && <div style={{ ...ui.sub, color: 'var(--t3)' }}>To add it: {problems.join(' ')}</div>}
-        {!create && p && <div style={{ ...ui.sub, fontSize: 11.5, marginTop: 6 }}>Group price now {money(defaultFor(p))}. Changes go into the draft, not to the POS.</div>}
+        {!create && p && <div style={{ ...ui.sub, fontSize:15, marginTop: 6 }}>Group price now {money(defaultFor(p))}. Changes go into the draft, not to the POS.</div>}
       </fieldset>
 
       {editable && dirty && (

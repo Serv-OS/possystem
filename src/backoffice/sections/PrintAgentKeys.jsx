@@ -58,32 +58,32 @@ export default function PrintAgentKeys({ S = {} }) {
     <>
       <div style={S.h2}>Print agent key</div>
       <div style={{ padding:'0 14px 14px' }}>
-        <div style={{ fontSize:12, color:'var(--t3)', lineHeight:1.5, marginBottom:8 }}>
+        <div style={{ fontSize:15, color:'var(--t3)', lineHeight:1.5, marginBottom:8 }}>
           Only for a computer running the print agent. The POS needs nothing here.
         </div>
         <input style={S.input} value={label} placeholder="Name, e.g. Kitchen PC" onChange={(e) => setLabel(e.target.value)} />
         <button onClick={issue} disabled={!loc || busy}
-          style={{ marginTop:8, width:'100%', padding:'8px 10px', borderRadius:8, border:'1px solid var(--bdr)', background:'var(--acc)', color:'#fff', fontWeight:700, fontSize:12, cursor: (!loc || busy) ? 'default' : 'pointer', fontFamily:'inherit' }}>
+          style={{ marginTop:8, width:'100%', padding:'8px 10px', borderRadius:8, border:'1px solid var(--bdr)', background:'var(--acc)', color:'#fff', fontWeight:700, fontSize:15, cursor: (!loc || busy) ? 'default' : 'pointer', fontFamily:'inherit' }}>
           {busy ? 'Issuing…' : 'Issue a print agent key'}
         </button>
         {shown && (
           <div style={{ marginTop:10, padding:10, borderRadius:8, border:'1px solid var(--acc-b, var(--bdr))', background:'var(--acc-d, var(--bg2))' }}>
-            <div style={{ fontSize:11, color:'var(--t3)', marginBottom:4 }}>Shown once. Put it in print-agent.env as PRINT_AGENT_TOKEN.</div>
-            <div style={{ fontFamily:'monospace', fontSize:11, wordBreak:'break-all', color:'var(--t1)' }}>{shown.token}</div>
-            <button onClick={copy} style={{ marginTop:6, padding:'4px 10px', borderRadius:6, border:'1px solid var(--bdr)', background:'var(--bg1)', color:'var(--t1)', fontSize:11, cursor:'pointer', fontFamily:'inherit' }}>Copy</button>
+            <div style={{ fontSize:15, color:'var(--t3)', marginBottom:4 }}>Shown once. Put it in print-agent.env as PRINT_AGENT_TOKEN.</div>
+            <div style={{ fontFamily:'monospace', fontSize:15, wordBreak:'break-all', color:'var(--t1)' }}>{shown.token}</div>
+            <button onClick={copy} style={{ marginTop:6, padding:'4px 10px', borderRadius:6, border:'1px solid var(--bdr)', background:'var(--bg1)', color:'var(--t1)', fontSize:15, cursor:'pointer', fontFamily:'inherit' }}>Copy</button>
           </div>
         )}
         {issued.length > 0 && (
           <div style={{ marginTop:10 }}>
             {issued.map((r) => (
-              <div key={r.id} style={{ display:'flex', alignItems:'center', gap:6, fontSize:12, color:'var(--t2)', padding:'4px 0' }}>
+              <div key={r.id} style={{ display:'flex', alignItems:'center', gap:6, fontSize:15, color:'var(--t2)', padding:'4px 0' }}>
                 <span style={{ flex:1 }}>{r.label}</span>
-                <button onClick={() => revoke(r)} style={{ padding:'2px 8px', borderRadius:6, border:'1px solid var(--bdr)', background:'transparent', color:'#ef4444', fontSize:11, cursor:'pointer', fontFamily:'inherit' }}>Revoke</button>
+                <button onClick={() => revoke(r)} style={{ padding:'2px 8px', borderRadius:6, border:'1px solid var(--bdr)', background:'transparent', color:'#ef4444', fontSize:15, cursor:'pointer', fontFamily:'inherit' }}>Revoke</button>
               </div>
             ))}
           </div>
         )}
-        {msg && <div style={{ marginTop:8, fontSize:12, color:'var(--t3)' }}>{msg}</div>}
+        {msg && <div style={{ marginTop:8, fontSize:15, color:'var(--t3)' }}>{msg}</div>}
       </div>
     </>
   );

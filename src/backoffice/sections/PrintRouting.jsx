@@ -139,21 +139,21 @@ const emptyRouting = () => ({ assignedCategories:[], excludedItems:[], orderType
 
 const S = {
   page: { display:'flex', height:'100%', overflow:'hidden' },
-  left: { width:280, flexShrink:0, borderRight:'1px solid var(--bdr)', display:'flex', flexDirection:'column', overflow:'hidden' },
+  left: { width:340, flexShrink:0, borderRight:'1px solid var(--bdr)', display:'flex', flexDirection:'column', overflow:'hidden' },
   right: { flex:1, overflowY:'auto', padding:28 },
-  h2: { fontSize:13, fontWeight:700, color:'var(--t3)', textTransform:'uppercase', letterSpacing:'.08em', padding:'16px 14px 8px' },
+  h2: { fontSize:17, fontWeight:700, color:'var(--t3)', padding:'16px 14px 8px' },
   centreRow: (active) => ({
     padding:'10px 14px', cursor:'pointer', display:'flex', alignItems:'center', gap:10,
     background: active ? 'var(--acc-d)' : 'transparent',
     borderLeft: active ? '3px solid var(--acc)' : '3px solid transparent',
     transition:'all .12s',
   }),
-  btn: { padding:'8px 16px', borderRadius:8, border:'none', cursor:'pointer', fontSize:13, fontWeight:700, fontFamily:'inherit' },
+  btn: { padding:'8px 16px', borderRadius:8, border:'none', cursor:'pointer', fontSize:17, fontWeight:700, fontFamily:'inherit' },
   btnPrimary: { background:'var(--acc)', color:'#fff' },
   btnGhost: { background:'var(--bg3)', color:'var(--t2)', border:'1px solid var(--bdr)' },
   btnDanger: { background:'#fef2f2', color:'#dc2626', border:'1px solid #fecaca' },
-  input: { width:'100%', padding:'8px 11px', borderRadius:8, border:'1px solid var(--bdr)', background:'var(--bg)', color:'var(--t1)', fontSize:13, fontFamily:'inherit', outline:'none', boxSizing:'border-box' },
-  label: { fontSize:12, fontWeight:600, color:'var(--t3)', marginBottom:4, display:'block' },
+  input: { width:'100%', padding:'8px 11px', borderRadius:8, border:'1px solid var(--bdr)', background:'var(--bg)', color:'var(--t1)', fontSize:16, fontFamily:'inherit', outline:'none', boxSizing:'border-box' },
+  label: { fontSize:15, fontWeight:600, color:'var(--t3)', marginBottom:4, display:'block' },
   card: { background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, padding:20, marginBottom:16 },
   cardTitle: { fontSize:16, fontWeight:700, color:'var(--t1)', marginBottom:14 },
   row: { display:'grid', gridTemplateColumns:'1fr 1fr', gap:12, marginBottom:12 },
@@ -278,7 +278,7 @@ const CR = {
   }),
   name: (on) => ({ fontSize:15, fontWeight:700, color: on ? 'var(--acc)' : 'var(--t1)', cursor:'pointer', overflowWrap:'anywhere' }),
   note: { fontSize:15, color:'var(--t3)' },
-  pill: { fontSize:13, padding:'2px 8px', borderRadius:20, background:'var(--red)', color:'#fff', fontWeight:700, whiteSpace:'nowrap' },
+  pill: { fontSize:17, padding:'2px 8px', borderRadius:20, background:'var(--red)', color:'#fff', fontWeight:700, whiteSpace:'nowrap' },
   chevron: { background:'none', border:'none', cursor:'pointer', color:'var(--acc)', fontSize:15, padding:'4px 8px', fontFamily:'inherit', flexShrink:0 },
   body: { margin:'6px 0 0 22px', display:'flex', flexDirection:'column', gap:6 },
   items: { border:'1px solid var(--bdr)', borderRadius:10, overflow:'hidden', background:'var(--bg)' },
@@ -287,7 +287,7 @@ const CR = {
     borderBottom:'1px solid var(--bdr)', opacity: dim ? 0.6 : 1,
   }),
   itemName: (off) => ({ flex:1, fontSize:15, color: off ? 'var(--t4)' : 'var(--t1)', textDecoration: off ? 'line-through' : 'none', overflowWrap:'anywhere' }),
-  price: { fontSize:14, color:'var(--t3)', fontFamily:'monospace', whiteSpace:'nowrap' },
+  price: { fontSize:17, color:'var(--t3)', fontFamily:'monospace', whiteSpace:'nowrap' },
   sub: { fontSize:15, fontWeight:700, color:'var(--t2)', margin:'4px 0 2px' },
   muted: { fontSize:15, color:'var(--t3)', lineHeight:1.5 },
   notice: { fontSize:15, color:'var(--t1)', background:'var(--acc-d)', border:'1px solid var(--acc-b)', borderRadius:8, padding:'8px 12px', lineHeight:1.5, margin:'6px 0 0' },
@@ -299,14 +299,14 @@ function RouteBox({ state, disabled, onClick, label }) {
   const on = state === 'on' || state === 'some';
   const light = state === 'light';
   return (
-    <button type="button" role="checkbox" aria-label={label} disabled={!!disabled}
+    <button data-sw type="button" role="checkbox" aria-label={label} disabled={!!disabled}
       aria-checked={state === 'some' ? 'mixed' : (on || light) ? 'true' : 'false'}
       onClick={onClick}
       style={{
         width:20, height:20, borderRadius:5, flexShrink:0, padding:0, boxSizing:'border-box',
         border:`2px solid ${on || light ? 'var(--acc)' : 'var(--bdr2)'}`,
         background: on ? 'var(--acc)' : light ? 'var(--acc-d)' : 'transparent',
-        color: on ? '#fff' : 'var(--acc)', fontSize:12, lineHeight:1, fontWeight:800,
+        color: on ? '#fff' : 'var(--acc)', fontSize:15, lineHeight:1, fontWeight:800,
         display:'flex', alignItems:'center', justifyContent:'center',
         cursor: disabled ? 'default' : 'pointer', opacity: disabled ? 0.5 : 1, fontFamily:'inherit',
       }}>
@@ -651,7 +651,7 @@ export default function PrintRouting() {
               {CENTRE_ICONS.map(i => {
                 const on = form.icon === i;
                 return (
-                  <button key={i} type="button" onClick={()=>f('icon',i)} aria-pressed={on}
+                  <button data-sw key={i} type="button" onClick={()=>f('icon',i)} aria-pressed={on}
                     style={{ width:28, height:28, borderRadius:7, cursor:'pointer', padding:0, display:'flex', alignItems:'center', justifyContent:'center',
                       border:`1.5px solid ${on ? 'var(--acc)' : 'var(--bdr)'}`, background: on ? 'var(--acc-d)' : 'var(--bg3)', color: on ? 'var(--acc)' : 'var(--t2)' }}>
                     <EmojiIcon value={i} fallback="print" size={16} />
@@ -669,11 +669,11 @@ export default function PrintRouting() {
         </div>
       </div>
 
-      <div style={{ fontSize:13, fontWeight:700, color:'var(--t2)', marginBottom:10, marginTop:4, display:'flex', alignItems:'center', gap:6 }}><Icon name="print" size={15} />Printer</div>
+      <div style={{ fontSize:17, fontWeight:700, color:'var(--t2)', marginBottom:10, marginTop:4, display:'flex', alignItems:'center', gap:6 }}><Icon name="print" size={15} />Printer</div>
       <div style={{ marginBottom:14 }}>
         <label style={S.label}>Assign printer</label>
         {printers.length === 0 ? (
-          <div style={{ padding:'10px 14px', borderRadius:8, background:'var(--acc-d)', border:'1px solid var(--acc-b)', fontSize:12, color:'var(--acc)' }}>
+          <div style={{ padding:'10px 14px', borderRadius:8, background:'var(--acc-d)', border:'1px solid var(--acc-b)', fontSize:15, color:'var(--acc)' }}>
             No printers added yet — go to <strong>Devices → Printers</strong> to add your Sunmi NT311 first.
           </div>
         ) : (
@@ -690,7 +690,7 @@ export default function PrintRouting() {
 
       {kdsDevices.length > 0 && (
         <>
-          <div style={{ fontSize:13, fontWeight:700, color:'var(--t2)', marginBottom:10, display:'flex', alignItems:'center', gap:6 }}><Icon name="tv" size={15} />KDS screen</div>
+          <div style={{ fontSize:17, fontWeight:700, color:'var(--t2)', marginBottom:10, display:'flex', alignItems:'center', gap:6 }}><Icon name="tv" size={15} />KDS screen</div>
           <div style={{ marginBottom:14 }}>
             <label style={S.label}>Assign a KDS device</label>
             <select style={{ ...S.input, maxWidth:300 }} value={form.kdsDeviceId} onChange={e=>f('kdsDeviceId',e.target.value)}>
@@ -701,15 +701,15 @@ export default function PrintRouting() {
         </>
       )}
 
-      <div style={{ fontSize:13, fontWeight:700, color:'var(--t2)', marginBottom:10, display:'flex', alignItems:'center', gap:6 }}><Icon name="ticket" size={15} />Docket options</div>
+      <div style={{ fontSize:17, fontWeight:700, color:'var(--t2)', marginBottom:10, display:'flex', alignItems:'center', gap:6 }}><Icon name="ticket" size={15} />Docket options</div>
       <div style={{ marginBottom:14, padding:'10px 12px', background:'var(--bg3)', border:'1px solid var(--bdr)', borderRadius:8, display:'flex', alignItems:'center', justifyContent:'space-between', gap:12 }}>
         <div style={{ minWidth:0 }}>
-          <div style={{ fontSize:13, fontWeight:600, color:'var(--t1)' }}>Print allergens on docket</div>
-          <div style={{ fontSize:11, color:'var(--t3)', marginTop:2 }}>
+          <div style={{ fontSize:17, fontWeight:600, color:'var(--t1)' }}>Print allergens on docket</div>
+          <div style={{ fontSize:15, color:'var(--t3)', marginTop:2 }}>
             Off by default. KDS screen always shows allergens regardless of this setting.
           </div>
         </div>
-        <button
+        <button data-sw
           type="button"
           onClick={()=>f('printAllergens', !form.printAllergens)}
           style={{
@@ -727,12 +727,12 @@ export default function PrintRouting() {
 
       <div style={{ marginBottom:14, padding:'10px 12px', background:'var(--bg3)', border:'1px solid var(--bdr)', borderRadius:8, display:'flex', alignItems:'center', justifyContent:'space-between', gap:12 }}>
         <div style={{ minWidth:0 }}>
-          <div style={{ fontSize:13, fontWeight:600, color:'var(--t1)', display:'flex', alignItems:'center', gap:5 }}>One ticket per item <Icon name="cup" size={14} /> (sticker mode)</div>
-          <div style={{ fontSize:11, color:'var(--t3)', marginTop:2 }}>
+          <div style={{ fontSize:17, fontWeight:600, color:'var(--t1)', display:'flex', alignItems:'center', gap:5 }}>One ticket per item <Icon name="cup" size={14} /> (sticker mode)</div>
+          <div style={{ fontSize:15, color:'var(--t3)', marginTop:2 }}>
             Prints a separate sticker for every item, numbered 1 of 3 across the whole order: the channel and order type, the customer's name big, the item and its changes, then the time, date and order number, so the order can be gathered from the stickers. Off by default.
           </div>
         </div>
-        <button
+        <button data-sw
           type="button"
           onClick={()=>f('splitPerItem', !form.splitPerItem)}
           style={{
@@ -756,12 +756,17 @@ export default function PrintRouting() {
   );
 
   return (
-    <div style={S.page}>
+    <div className="sv-form sv-report" style={{ display:'flex', flexDirection:'column', height:'100%', overflow:'hidden', padding:'24px 32px 0', boxSizing:'border-box' }}>
+      <div className="sv-hello" style={{ display:'block', marginBottom:18, flexShrink:0 }}>
+        <div className="sv-where">Hardware</div>
+        <h1 className="sv-h1">Production printing</h1>
+        <p className="sv-sub">Send each category and order type to the right kitchen printer or screen.</p>
+      </div>
+    <div style={{ ...S.page, flex:1, minHeight:0, height:'auto', border:'1px solid var(--bdr)', borderRadius:16, background:'var(--bg1)' }}>
       {/* ── Left: center list ── */}
       <div style={S.left}>
-        <div style={{ padding:'16px 14px 8px', borderBottom:'1px solid var(--bdr)', flexShrink:0 }}>
-          <div style={{ fontSize:16, fontWeight:800, color:'var(--t1)', marginBottom:2 }}>Production printing</div>
-          <div style={{ fontSize:12, color:'var(--t3)' }}>Route categories to production centers</div>
+        <div style={{ padding:'14px 14px 10px', borderBottom:'1px solid var(--bdr)', flexShrink:0 }}>
+          <div style={{ fontSize:17, fontWeight:800, color:'var(--t1)' }}>Production centers</div>
         </div>
 
         <div style={{ flex:1, overflowY:'auto' }}>
@@ -772,7 +777,7 @@ export default function PrintRouting() {
           <div style={{ padding:'0 14px 14px' }}>
             <label style={S.label}>Default receipt printer</label>
             {printers.length === 0 ? (
-              <div style={{ fontSize:12, color:'var(--t3)', lineHeight:1.5 }}>
+              <div style={{ fontSize:15, color:'var(--t3)', lineHeight:1.5 }}>
                 No printers added yet — go to <strong>Devices → Printers</strong> to add one first.
               </div>
             ) : (
@@ -785,7 +790,7 @@ export default function PrintRouting() {
                     </option>
                   ))}
                 </select>
-                <div style={{ fontSize:11, color: venuePrinterId ? 'var(--t3)' : 'var(--red)', marginTop:6, lineHeight:1.5 }}>
+                <div style={{ fontSize:15, color: venuePrinterId ? 'var(--t3)' : 'var(--red)', marginTop:6, lineHeight:1.5 }}>
                   {venuePrinterId
                     ? 'Used for online, delivery and HubRise receipts. POS and handheld receipts use the printer set on each device.'
                     : 'Online, delivery and HubRise receipts have nowhere to print. Pick a printer above.'}
@@ -796,7 +801,7 @@ export default function PrintRouting() {
 
           <div style={S.h2}>Production centers</div>
           {data.centres.length === 0 && (
-            <div style={{ padding:'12px 14px', fontSize:12, color:'var(--t3)' }}>No centers yet — add one below</div>
+            <div style={{ padding:'12px 14px', fontSize:15, color:'var(--t3)' }}>No centers yet — add one below</div>
           )}
           {data.centres.map(c => {
             const kds = kdsForCentre(c.id);
@@ -809,8 +814,8 @@ export default function PrintRouting() {
                 style={S.centreRow(selected===c.id)}>
                 <span style={{ lineHeight:1, display:'inline-flex', flexShrink:0, color:'var(--t2)' }}><EmojiIcon value={c.icon} fallback="print" size={20} /></span>
                 <div style={{ flex:1, minWidth:0 }}>
-                  <div style={{ fontSize:13, fontWeight:700, color:'var(--t1)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{c.name}</div>
-                  <div style={{ fontSize:11, color:'var(--t3)', display:'flex', alignItems:'center', gap:5, flexWrap:'wrap' }}>
+                  <div style={{ fontSize:17, fontWeight:700, color:'var(--t1)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{c.name}</div>
+                  <div style={{ fontSize:15, color:'var(--t3)', display:'flex', alignItems:'center', gap:5, flexWrap:'wrap' }}>
                     {c.printer && <span><Icon name="print" size={12} style={IC_INLINE} />{c.printer.name}</span>}
                     {kds && <span><Icon name="tv" size={12} style={IC_INLINE} />{kds.name}</span>}
                     {catCount > 0 && <span style={{ color:'var(--acc)' }}>{catCount} categor{catCount===1?'y':'ies'}</span>}
@@ -857,43 +862,43 @@ export default function PrintRouting() {
               <span style={{ display:'inline-flex', color:'var(--t2)' }}><EmojiIcon value={activeCentre.icon} fallback="print" size={34} /></span>
               <div style={{ flex:1 }}>
                 <div style={{ fontSize:22, fontWeight:800, color:'var(--t1)' }}>{activeCentre.name}</div>
-                <div style={{ fontSize:12, color:'var(--t3)' }}>
+                <div style={{ fontSize:15, color:'var(--t3)' }}>
                   {CENTRE_TYPES.find(t=>t.id===activeCentre.type)?.label}
                   {activeCentre.printer && <>{' · '}<Icon name="print" size={12} style={IC_INLINE} />{activeCentre.printer.name}</>}
                   {kdsForCentre(activeCentre.id) && <>{' · '}<Icon name="tv" size={12} style={IC_INLINE} />{kdsForCentre(activeCentre.id).name}</>}
                 </div>
               </div>
-              <button onClick={()=>startEdit(activeCentre)} style={{ ...S.btn, ...S.btnGhost, fontSize:12 }}>Edit</button>
-              <button onClick={()=>deleteCentre(activeCentre.id)} style={{ ...S.btn, ...S.btnDanger, fontSize:12 }}>Delete</button>
+              <button onClick={()=>startEdit(activeCentre)} style={{ ...S.btn, ...S.btnGhost, fontSize:15 }}>Edit</button>
+              <button onClick={()=>deleteCentre(activeCentre.id)} style={{ ...S.btn, ...S.btnDanger, fontSize:15 }}>Delete</button>
             </div>
 
             {/* Hardware summary */}
             <div style={{ ...S.card, display:'flex', gap:16 }}>
               <div style={{ flex:1 }}>
-                <div style={{ fontSize:12, fontWeight:700, color:'var(--t3)', textTransform:'uppercase', letterSpacing:'.06em', marginBottom:6, display:'flex', alignItems:'center', gap:5 }}><Icon name="print" size={13} />Printer</div>
+                <div style={{ fontSize:15, fontWeight:700, color:'var(--t3)', marginBottom:6, display:'flex', alignItems:'center', gap:5 }}><Icon name="print" size={13} />Printer</div>
                 {activeCentre.printer ? (
                   <>
-                    <div style={{ fontSize:14, fontWeight:700, color:'var(--t1)' }}>{activeCentre.printer.name}</div>
-                    <div style={{ fontSize:12, color:'var(--t3)' }}>
+                    <div style={{ fontSize:17, fontWeight:700, color:'var(--t1)' }}>{activeCentre.printer.name}</div>
+                    <div style={{ fontSize:15, color:'var(--t3)' }}>
                       {activeCentre.printer.model ? activeCentre.printer.model.replace(/-/g,' ') : 'ESC/POS printer'}
                       {activeCentre.printer.address ? ` · ${activeCentre.printer.address}` : ''}
                       {activeCentre.printer.location ? ` · ${activeCentre.printer.location}` : ''}
                     </div>
                   </>
                 ) : (
-                  <div style={{ fontSize:13, color:'var(--t3)' }}>No printer assigned — <button onClick={()=>startEdit(activeCentre)} style={{ background:'none', border:'none', color:'var(--acc)', cursor:'pointer', fontFamily:'inherit', fontSize:13, padding:0 }}>Assign one</button></div>
+                  <div style={{ fontSize:16, color:'var(--t3)' }}>No printer assigned — <button onClick={()=>startEdit(activeCentre)} style={{ background:'none', border:'none', color:'var(--acc)', cursor:'pointer', fontFamily:'inherit', fontSize:16, padding:0 }}>Assign one</button></div>
                 )}
               </div>
               <div style={{ width:1, background:'var(--bdr)' }}/>
               <div style={{ flex:1 }}>
-                <div style={{ fontSize:12, fontWeight:700, color:'var(--t3)', textTransform:'uppercase', letterSpacing:'.06em', marginBottom:6, display:'flex', alignItems:'center', gap:5 }}><Icon name="tv" size={13} />KDS Screen</div>
+                <div style={{ fontSize:15, fontWeight:700, color:'var(--t3)', marginBottom:6, display:'flex', alignItems:'center', gap:5 }}><Icon name="tv" size={13} />KDS Screen</div>
                 {kdsForCentre(activeCentre.id) ? (
                   <>
-                    <div style={{ fontSize:14, fontWeight:700, color:'var(--t1)' }}>{kdsForCentre(activeCentre.id).name}</div>
-                    <div style={{ fontSize:12, color:'var(--t3)' }}>Kitchen display · {kdsForCentre(activeCentre.id).status || 'active'}</div>
+                    <div style={{ fontSize:17, fontWeight:700, color:'var(--t1)' }}>{kdsForCentre(activeCentre.id).name}</div>
+                    <div style={{ fontSize:15, color:'var(--t3)' }}>Kitchen display · {kdsForCentre(activeCentre.id).status || 'active'}</div>
                   </>
                 ) : (
-                  <div style={{ fontSize:13, color:'var(--t3)' }}>No KDS assigned{kdsDevices.length > 0 ? ' — ' : ''}{kdsDevices.length > 0 && <button onClick={()=>startEdit(activeCentre)} style={{ background:'none', border:'none', color:'var(--acc)', cursor:'pointer', fontFamily:'inherit', fontSize:13, padding:0 }}>Assign one</button>}</div>
+                  <div style={{ fontSize:16, color:'var(--t3)' }}>No KDS assigned{kdsDevices.length > 0 ? ' — ' : ''}{kdsDevices.length > 0 && <button onClick={()=>startEdit(activeCentre)} style={{ background:'none', border:'none', color:'var(--acc)', cursor:'pointer', fontFamily:'inherit', fontSize:16, padding:0 }}>Assign one</button>}</div>
                 )}
               </div>
             </div>
@@ -902,7 +907,7 @@ export default function PrintRouting() {
             <div style={{ ...S.card }}>
               <div style={S.cardTitle}>
                 <Icon name="clipboard" size={15} style={IC_INLINE} />Category routing
-                <span style={{ fontSize:12, fontWeight:400, color:'var(--t3)', marginLeft:8 }}>
+                <span style={{ fontSize:15, fontWeight:400, color:'var(--t3)', marginLeft:8 }}>
                   Select which categories print/display at this center
                 </span>
               </div>
@@ -934,16 +939,17 @@ export default function PrintRouting() {
           <div style={{ textAlign:'center', padding:'80px 40px', color:'var(--t3)' }}>
             <div style={{ marginBottom:16, display:'flex', justifyContent:'center' }}><Icon name="print" size={44} /></div>
             <div style={{ fontSize:18, fontWeight:700, color:'var(--t2)', marginBottom:8 }}>Production printing</div>
-            <div style={{ fontSize:14, lineHeight:1.6, marginBottom:24 }}>
+            <div style={{ fontSize:17, lineHeight:1.6, marginBottom:24 }}>
               Create production centers for your kitchen, bar and expo stations.<br/>
               Assign printers, KDS screens and menu categories to each.
             </div>
-            <button onClick={()=>setShowAdd(true)} style={{ ...S.btn, ...S.btnPrimary, fontSize:14 }}>
+            <button onClick={()=>setShowAdd(true)} style={{ ...S.btn, ...S.btnPrimary, fontSize:17 }}>
               + Add your first production center
             </button>
           </div>
         )}
       </div>
+    </div>
     </div>
   );
 }

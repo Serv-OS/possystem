@@ -99,7 +99,7 @@ export default function MsmDetails({ api, client, menu, live, eff, sites, stage,
           <Field label="Description" hint="For your team. Shown on kiosk and online only if the switch below is on.">
             <textarea style={{ ...ui.input, minHeight: 70, resize: 'vertical' }} value={description} maxLength={600} onChange={(e) => setDescription(e.target.value)} />
           </Field>
-          <label style={{ ...ui.row, fontSize: 13, marginBottom: 4, cursor: 'pointer' }}>
+          <label style={{ ...ui.row, fontSize:16, marginBottom: 4, cursor: 'pointer' }}>
             <Switch on={everywhere} disabled={!editable || saving} onChange={setEverywhere} />
             Use this name and description at every site (kiosk and online menu tabs)
           </label>
@@ -117,7 +117,7 @@ export default function MsmDetails({ api, client, menu, live, eff, sites, stage,
       {groupsNeedRefresh(live) && <RefreshGroups api={api} menu={menu} canEdit={canEdit} rows={rows} setNote={setNote} reload={reload} />}
       <div style={ui.card}>
         <div style={{ ...ui.h2, marginBottom: 4 }}>Sites</div>
-        <div style={{ fontSize: 13, fontWeight: 650, marginBottom: 4 }}>Changes here go into each site's own menu named below. Times, menu prices and which menu a POS or platform uses stay set at each site.</div>
+        <div style={{ fontSize:17, fontWeight: 650, marginBottom: 4 }}>Changes here go into each site's own menu named below. Times, menu prices and which menu a POS or platform uses stay set at each site.</div>
         <div style={{ ...ui.sub, marginBottom: 12 }}>Times and which menu is the default are set at each site and never changed by publishing. A delivery price is set here like any other order type (tick Delivery under Order types). To price one delivery platform differently from another, use that platform's own menu at each site, as you do today.</div>
         {venueMenus === null && <Notice tone="bad">Could not read the sites' own menus.</Notice>}
         {venueMenus === undefined && <div style={{ ...ui.sub, marginBottom: 8 }}>Reading the sites' own menus…</div>}
@@ -133,8 +133,8 @@ export default function MsmDetails({ api, client, menu, live, eff, sites, stage,
             <div key={s.id} style={{ padding: '10px 0', borderTop: '1px solid var(--bdr)' }} data-testid="msm-site-row">
               <div style={{ ...ui.row }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 13.5, fontWeight: 700 }}>{s.name}</div>
-                  <div style={{ fontSize: 12.5, color: 'var(--t2)' }} data-testid="msm-site-main-menu">
+                  <div style={{ fontSize:17, fontWeight: 700 }}>{s.name}</div>
+                  <div style={{ fontSize:16, color: 'var(--t2)' }} data-testid="msm-site-main-menu">
                     {vm ? <>Main menu: <strong>{vm.name || 'its menu'}</strong> · {menuTimesWords(vm)}{vm.is_default ? ' · the default' : ''}</> : main?.missing ? <span style={{ color: 'var(--red)', fontWeight: 700 }}>Main menu: missing</span> : ms?.venue_menu_id ? 'Main menu: its menu' : 'A menu is made on first publish'}
                   </div>
                 </div>
@@ -152,13 +152,13 @@ export default function MsmDetails({ api, client, menu, live, eff, sites, stage,
               )}
               {picking && (
                 <div style={{ marginTop: 8, padding: 10, border: '1px solid var(--bdr2)', borderRadius: 10 }} data-testid="msm-site-main-pick">
-                  <div style={{ fontSize: 12.5, fontWeight: 650, marginBottom: 6 }}>Which of {s.name}'s menus is its main menu?</div>
+                  <div style={{ fontSize:17, fontWeight: 650, marginBottom: 6 }}>Which of {s.name}'s menus is its main menu?</div>
                   {main.choices.length ? (
                     <select aria-label={`Main menu at ${s.name}`} style={{ ...ui.input, marginBottom: 8 }} value={pick.value} onChange={(e) => setPick({ loc: s.id, value: e.target.value })}>
                       {main.choices.map((m) => <option key={m.id} value={m.id}>{m.name || 'Menu'}{m.id === main.id ? ' (now)' : ''}{m.is_default ? ' · the default' : ''}</option>)}
                     </select>
                   ) : <div style={{ ...ui.sub, marginBottom: 8 }}>{s.name} has no menu to pick. Make one in its Back Office (Menu, Items &amp; modifiers), then come back.</div>}
-                  <div style={{ ...ui.sub, fontSize: 11.5, marginBottom: 8 }}>This is saved at once and changes nothing at the site. The next publish puts this Multi site menu's categories back on the menu you pick. After that, {s.name} cannot delete it in its own Back Office.</div>
+                  <div style={{ ...ui.sub, fontSize:15, marginBottom: 8 }}>This is saved at once and changes nothing at the site. The next publish puts this Multi site menu's categories back on the menu you pick. After that, {s.name} cannot delete it in its own Back Office.</div>
                   <div style={{ ...ui.row }}>
                     <Btn small kind="primary" data-testid="msm-site-main-save" disabled={savingMain || !pick.value || pick.value === main.id} onClick={() => saveMain(s, main)}>{savingMain ? 'Saving…' : 'Set as main menu'}</Btn>
                     <Btn small kind="link" disabled={savingMain} onClick={() => setPick(null)}>Cancel</Btn>
@@ -166,7 +166,7 @@ export default function MsmDetails({ api, client, menu, live, eff, sites, stage,
                 </div>
               )}
               {others.length > 0 && (
-                <div style={{ ...ui.sub, fontSize: 12, marginTop: 4, paddingLeft: 10, borderLeft: '2px solid var(--bdr2)' }}>
+                <div style={{ ...ui.sub, fontSize:15, marginTop: 4, paddingLeft: 10, borderLeft: '2px solid var(--bdr2)' }}>
                   Its other menus (not changed here): {others.map((m) => `${m.name || 'Menu'} (${menuTimesWords(m)}${m.is_default ? ', the default' : ''})`).join('; ')}{others.some((m) => foundIds.has(m.id)) ? '. To manage one here, add it under Menus.' : ''}
                 </div>
               )}
@@ -254,16 +254,16 @@ function Menus({ client, live, eff, sites, venueMenus, stage, editable, setNote 
     <div style={ui.card} data-testid="msm-menus">
       {confirmDialog}
       <div style={{ ...ui.h2, marginBottom: 4 }}>Menus</div>
-      <div style={{ fontSize: 13, fontWeight: 650, marginBottom: 4 }}>One list of products. Add another menu only when it sells different products, like Catering.</div>
+      <div style={{ fontSize:17, fontWeight: 650, marginBottom: 4 }}>One list of products. Add another menu only when it sells different products, like Catering.</div>
       <div style={{ ...ui.sub, marginBottom: 12 }}>To hide a category on Online or the Kiosk, do not make a menu: use Shows on, on that category's row on the Products tab.</div>
       {!ready && <Notice tone="warn">More than one menu needs one database update that has not been run yet (SQL 20261214a). Ask ServOS to run it.</Notice>}
       <div style={{ padding: '8px 0', borderTop: '1px solid var(--bdr)' }}>
         <div style={{ ...ui.row }}>
-          <div style={{ flex: 1, fontSize: 13.5, fontWeight: 700 }} data-testid="msm-menu-main-name">{mainMenuWords(eff?.menu)}</div>
+          <div style={{ flex: 1, fontSize:17, fontWeight: 700 }} data-testid="msm-menu-main-name">{mainMenuWords(eff?.menu)}</div>
           <Pill tone="blue">Main menu</Pill>
           <Pill>{countOn('main')} categor{countOn('main') === 1 ? 'y' : 'ies'}</Pill>
         </div>
-        <div style={{ fontSize: 12.5, color: 'var(--t2)' }}>The menu every site already has. Each site's own Back Office cannot delete it.</div>
+        <div style={{ fontSize:16, color: 'var(--t2)' }}>The menu every site already has. Each site's own Back Office cannot delete it.</div>
       </div>
       {list.map((m) => (
         <div key={m.id} style={{ padding: '10px 0', borderTop: '1px solid var(--bdr)' }} data-testid="msm-menu-row">
@@ -277,7 +277,7 @@ function Menus({ client, live, eff, sites, venueMenus, stage, editable, setNote 
               </>
             ) : (
               <>
-                <div style={{ flex: 1, fontSize: 13.5, fontWeight: 700 }}>{m.name}</div>
+                <div style={{ flex: 1, fontSize:17, fontWeight: 700 }}>{m.name}</div>
                 {isSpareOfMain(eff?.menu, m) && <Pill tone="warn">Spare copy</Pill>}
                 <Pill>{countOn(m.id)} categor{countOn(m.id) === 1 ? 'y' : 'ies'}</Pill>
                 {editable && <Btn small kind="link" onClick={() => setRenaming({ id: m.id, value: m.name })}>Rename</Btn>}
@@ -301,11 +301,11 @@ function Menus({ client, live, eff, sites, venueMenus, stage, editable, setNote 
             const own = venueMenus ? [...venueMenus.values()].filter((v) => v.location_id === s.id && v.is_active !== false && v.id !== mainId && !usedElsewhere.has(v.id) && !(at.how === 'made' && v.id === at.id)) : [];
             const value = at.off ? 'off' : at.how === 'matched' ? at.id : '';
             return (
-              <div key={s.id} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '4px 0 0 10px', fontSize: 12.5, color: 'var(--t2)', flexWrap: 'wrap' }}>
+              <div key={s.id} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '4px 0 0 10px', fontSize:16, color: 'var(--t2)', flexWrap: 'wrap' }}>
                 <strong style={{ minWidth: 120 }}>{s.name}</strong>
                 <span style={{ flex: 1, minWidth: 160 }}>{menuAtSiteWords(m, s.id, venueMenus || new Map())}</span>
                 {editable && (
-                  <select aria-label={`${m.name} at ${s.name}`} data-testid="msm-menu-site" style={{ ...ui.input, width: 'auto', minWidth: 170, height: 30, padding: '2px 8px', fontSize: 12.5 }} value={value} onChange={(e) => setSite(m, s.id, e.target.value)}>
+                  <select aria-label={`${m.name} at ${s.name}`} data-testid="msm-menu-site" style={{ ...ui.input, width: 'auto', minWidth: 170, minHeight:38, padding: '2px 8px', fontSize:16 }} value={value} onChange={(e) => setSite(m, s.id, e.target.value)}>
                     <option value="">{at.how === 'made' ? 'Use the one publish made' : 'Make one on publish'}</option>
                     {own.map((v) => <option key={v.id} value={v.id}>Use its own: {v.name || 'Menu'}</option>)}
                     <option value="off">Not at this site</option>
@@ -318,13 +318,13 @@ function Menus({ client, live, eff, sites, venueMenus, stage, editable, setNote 
       ))}
       {ready && found.length > 0 && (
         <div style={{ padding: '10px 0 2px', borderTop: '1px solid var(--bdr)' }} data-testid="msm-menus-found">
-          <div style={{ fontSize: 13.5, fontWeight: 700 }}>Found at your sites</div>
+          <div style={{ fontSize:17, fontWeight: 700 }}>Found at your sites</div>
           <div style={{ ...ui.sub, marginBottom: 6 }}>{found.length === 1 ? 'A menu a site has' : 'Menus your sites have'} that {found.length === 1 ? 'is' : 'are'} not managed here yet. Add {found.length === 1 ? 'it' : 'one'} and publishing puts it on every site.</div>
           {found.map((f) => (
             <div key={f.ids.join('|')} style={{ ...ui.row, padding: '6px 0 6px 10px', flexWrap: 'wrap' }} data-testid="msm-menu-found">
               <div style={{ flex: 1, minWidth: 160 }}>
-                <div style={{ fontSize: 13.5, fontWeight: 700 }}>{f.name}</div>
-                <div style={{ fontSize: 12.5, color: 'var(--t2)' }}>{foundMenuWords(f, siteNames, sites.length)}</div>
+                <div style={{ fontSize:17, fontWeight: 700 }}>{f.name}</div>
+                <div style={{ fontSize:16, color: 'var(--t2)' }}>{foundMenuWords(f, siteNames, sites.length)}</div>
               </div>
               {editable && <Btn small kind="primary" data-testid="msm-menu-found-add" disabled={busy || f.full} title={f.full ? 'The Multi site menu has as many menus as it can hold' : `Manage ${f.name} here and publish it to every site`} onClick={() => add(f.name)}>{busy ? 'Adding…' : 'Add to the Multi site menu'}</Btn>}
             </div>
@@ -369,7 +369,7 @@ function OrderTypes({ api, menu, live, canEdit, setNote, reload }) {
       <div style={{ ...ui.h2, marginBottom: 4 }}>Order types</div>
       <div style={{ ...ui.sub, marginBottom: 10 }}>Only these show on the product sheet. Hidden ones keep their prices. Standard price always shows.{!fromSetting ? ' Not picked yet: the screens show the ones that already have a price.' : ''}</div>
       {TYPE_CHOICES.map((k) => (
-        <label key={k} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '5px 0', fontSize: 13, cursor: canEdit ? 'pointer' : 'default' }}>
+        <label key={k} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '5px 0', fontSize:16, cursor: canEdit ? 'pointer' : 'default' }}>
           <input type="checkbox" checked={now.has(k)} disabled={!canEdit || saving} onChange={() => flip(k)} style={{ marginTop: 2 }} />
           <span><strong>{PRICE_TYPE_WORDS[k]}</strong><span style={{ ...ui.sub, display: 'block' }}>{tt(TYPE_HELP[k])}</span></span>
         </label>

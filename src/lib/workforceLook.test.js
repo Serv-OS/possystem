@@ -51,6 +51,7 @@ test('switches and colour dots are never stretched by the 44px button rule', () 
   assert.equal((team.match(/<button data-sw key=\{c\}/g) || []).length, 2, 'both colour pickers');
   // Any small fixed-height button on a restyled page must carry data-sw.
   const pages = ['Workforce.jsx', 'StaffManager.jsx', 'Shift.jsx', 'EODClose.jsx', 'PettyCash.jsx', 'WaitlistInsights.jsx',
+    'PrintRouting.jsx', 'ReceiptBranding.jsx', 'PrintAgentKeys.jsx',   // 5.12.263
     ...WF.map((f) => `workforce/${f}`),
     ...readdirSync(new URL('../backoffice/sections/operations/', import.meta.url)).filter((f) => f.endsWith('.jsx')).map((f) => `operations/${f}`)];
   for (const p of pages) {

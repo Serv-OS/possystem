@@ -374,7 +374,7 @@ export default function MultiSiteMenu({ access, orgCtx, onAccessLost }) {
         <Header />
         <div style={{ ...ui.card, maxWidth: 640, padding: 26 }}>
           <div style={{ fontSize: 20, fontWeight: 800, letterSpacing: '-.01em', marginBottom: 6 }}>Set up your multi site menu</div>
-          <div style={{ ...ui.sub, fontSize: 13.5, marginBottom: 16 }}>
+          <div style={{ ...ui.sub, fontSize:16, marginBottom: 16 }}>
             One menu for every site: the products, their categories, which sites sell each one and the price at each site.
             We read the menus your sites have today and match them up. Setting up changes nothing at any site: the POS keeps selling exactly as it does now until somebody publishes.
           </div>
@@ -419,13 +419,13 @@ export default function MultiSiteMenu({ access, orgCtx, onAccessLost }) {
       {/* The tabs wrap onto a second line on an iPad, never cut off with no hint (17 Oct verification). */}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, borderBottom: '1px solid var(--bdr)', marginBottom: 10, flexShrink: 0 }}>
         {tabs.filter((t) => !t.settings).map((t) => (
-          <button key={t.id} type="button" onClick={() => { if (t.id !== tab) setNote(null); setTab(t.id); }} style={{ padding: '9px 14px', fontSize: 14, cursor: 'pointer', background: 'transparent', border: 'none', fontFamily: 'inherit', whiteSpace: 'nowrap', flexShrink: 0,
+          <button key={t.id} type="button" onClick={() => { if (t.id !== tab) setNote(null); setTab(t.id); }} style={{ padding: '9px 14px', fontSize:17, cursor: 'pointer', background: 'transparent', border: 'none', fontFamily: 'inherit', whiteSpace: 'nowrap', flexShrink: 0,
             color: tab === t.id ? 'var(--t1)' : 'var(--t3)', fontWeight: tab === t.id ? 700 : 500, borderBottom: `2.5px solid ${tab === t.id ? 'var(--acc)' : 'transparent'}`, marginBottom: -1 }}>{t.label}{t.badge && <Count n={t.badge(shared)} tone={t.badgeTone} />}</button>
         ))}
         <div style={{ flex: 1 }} />
         {busy > 0 && <span style={{ ...ui.sub, alignSelf: 'center', marginRight: 8 }}>Saving…</span>}
         <button type="button" onClick={() => { setNote(null); setTab('details'); }} title="The menu's name and each site's menu"
-          style={{ padding: '9px 12px', fontSize: 13, cursor: 'pointer', background: 'transparent', border: 'none', fontFamily: 'inherit', whiteSpace: 'nowrap', flexShrink: 0,
+          style={{ padding: '9px 12px', fontSize:16, cursor: 'pointer', background: 'transparent', border: 'none', fontFamily: 'inherit', whiteSpace: 'nowrap', flexShrink: 0,
             color: tab === 'details' ? 'var(--t1)' : 'var(--t3)', fontWeight: tab === 'details' ? 700 : 500, borderBottom: `2.5px solid ${tab === 'details' ? 'var(--acc)' : 'transparent'}`, marginBottom: -1, display: 'inline-flex', alignItems: 'center', gap: 6 }}><Icon name="settings" size={14} />Menu details</button>
       </div>
 
@@ -501,8 +501,8 @@ function StatusBar({ status, canEdit, onChanges, onPublish, onBack, draftId = nu
     <div role="status" data-testid="msm-status-bar" data-state={status.state}
       style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '8px 12px', borderRadius: 10, background: t.bg, borderLeft: `4px solid ${t.bar}`, marginBottom: 12, flexShrink: 0 }}>
       <span style={{ width: 8, height: 8, borderRadius: 4, background: t.bar, flexShrink: 0 }} />
-      <span style={{ fontSize: 13, fontWeight: 800, whiteSpace: 'nowrap' }}>{status.title}</span>
-      <span style={{ fontSize: 13, color: 'var(--t2)', flex: '1 1 260px', minWidth: 0 }}>{status.words}</span>
+      <span style={{ fontSize:17, fontWeight: 800, whiteSpace: 'nowrap' }}>{status.title}</span>
+      <span style={{ fontSize:16, color: 'var(--t2)', flex: '1 1 260px', minWidth: 0 }}>{status.words}</span>
       {status.state === 'draft' && (
         <>
           <Btn small kind="soft" onClick={onChanges}>See the changes</Btn>
@@ -526,10 +526,10 @@ function Guide({ onClose }) {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
         {GUIDE_STEPS.map((st) => (
           <div key={st.n} style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-            <span style={{ width: 24, height: 24, borderRadius: 12, background: 'var(--acc)', color: '#0b0c10', fontSize: 12.5, fontWeight: 800, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{st.n}</span>
+            <span style={{ minWidth:32, minHeight:32, borderRadius: 12, background: 'var(--acc)', color: '#0b0c10', fontSize:17, fontWeight: 800, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{st.n}</span>
             <div>
-              <div style={{ fontSize: 13, fontWeight: 750 }}>{st.title}</div>
-              <div style={{ ...ui.sub, fontSize: 12 }}>{st.words}</div>
+              <div style={{ fontSize:17, fontWeight: 750 }}>{st.title}</div>
+              <div style={{ ...ui.sub, fontSize:15 }}>{st.words}</div>
             </div>
           </div>
         ))}
@@ -540,12 +540,12 @@ function Guide({ onClose }) {
 
 function Header({ menu, sites, children, onGuide = null }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14, flexWrap: 'wrap', marginBottom: 14 }}>
+    <div className="sv-hello" style={{ display: 'flex', alignItems: 'flex-start', gap: 14, flexWrap: 'wrap', marginBottom: 14, flexShrink: 0 }}>
       <div style={{ flex: 1, minWidth: 260 }}>
-        <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '1.2px', color: 'var(--t4)', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: 8 }}>Multi site menu<BetaTag /></div>
-        <h1 style={{ fontSize: 26, fontWeight: 700, letterSpacing: '-.6px', margin: '4px 0 2px', color: 'var(--t1)' }}>{menu?.name || 'Multi site menu'}</h1>
+        <div className="sv-where" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>Multi site menu<BetaTag /></div>
+        <h1 className="sv-h1">{menu?.name || 'Multi site menu'}</h1>
         {menu && (
-          <div style={ui.sub}>
+          <div className="sv-sub">
             {sites?.length || 0} site{sites?.length === 1 ? '' : 's'}
             {menu.last_published_at ? ` · last published ${new Date(menu.last_published_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}${menu.last_published_by ? ` by ${menu.last_published_by}` : ''}` : ''}
             {onGuide && <> · <Btn small kind="link" style={{ padding: 0 }} onClick={onGuide}>How this works</Btn></>}

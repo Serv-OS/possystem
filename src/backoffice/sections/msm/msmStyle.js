@@ -8,12 +8,14 @@ import { currencySymbol } from '../../../lib/currency.js';
 export const ui = {
   page: { padding: '22px 26px 40px', maxWidth: 'none', color: 'var(--t1)' },
   card: { background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 14, padding: 18, boxShadow: 'var(--sh)' },
-  h2: { fontSize: 15, fontWeight: 700, color: 'var(--t1)', margin: '0 0 4px' },
-  sub: { fontSize: 12.5, color: 'var(--t3)', lineHeight: 1.5 },
-  label: { fontSize: 11, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 6, display: 'block' },
-  input: { width: '100%', padding: '8px 11px', borderRadius: 9, border: '1px solid var(--bdr2)', background: 'var(--bg2)', color: 'var(--t1)', fontSize: 13, fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' },
+  // 5.12.263: every page that uses these is now in the new look, so the base sizes are the new look's
+  // (15px floor, no capitals labels, 44px boxes). Before, the small sizes leaked into help lines.
+  h2: { fontSize: 17, fontWeight: 700, color: 'var(--t1)', margin: '0 0 4px' },
+  sub: { fontSize: 15, color: 'var(--t3)', lineHeight: 1.5 },
+  label: { fontSize: 15, fontWeight: 600, color: 'var(--t2)', marginBottom: 6, display: 'block' },
+  input: { width: '100%', padding: '8px 12px', minHeight: 44, borderRadius: 10, border: '1px solid var(--bdr2)', background: 'var(--bg2)', color: 'var(--t1)', fontSize: 16, fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' },
   row: { display: 'flex', alignItems: 'center', gap: 8 },
-  err: { fontSize: 12.5, color: 'var(--red)', lineHeight: 1.5 },
+  err: { fontSize: 15, color: 'var(--red)', lineHeight: 1.5 },
 };
 
 // v5.12.213: the Multi site menu shows the SITES' currency, not the last venue this browser opened
