@@ -1,5 +1,19 @@
 export const CHANGELOG = [
   {
+    v: '5.12.253',
+    date: '9 Dec 2026',
+    items: [
+      'Suppliers: the account number and order email boxes are wide enough to read in full, on the Sites tab and on Details. Hover over a box to see the whole text.',
+    ],
+  },
+  {
+    v: '5.12.252',
+    date: '9 Dec 2026',
+    items: [
+      'Order pad: the whole page scrolls, so the item list gets the full screen as you scroll down. The column names stay at the top and the order bar stays at the bottom.',
+    ],
+  },
+  {
     v: '5.12.251',
     date: '9 Dec 2026',
     items: [
