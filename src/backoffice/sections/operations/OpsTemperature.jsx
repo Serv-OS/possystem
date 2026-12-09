@@ -17,10 +17,10 @@ const TYPES = Object.entries(TYPE_DEFAULTS).map(([id, d]) => ({ id, label: d.lab
 const TYPE_WORD = { fridge: 'Chilled', cold_hold: 'Chilled', chill_down: 'Chilled', delivery: 'Chilled', freezer: 'Frozen', hot_hold: 'Hot', cooking: 'Hot' };
 const HOT_TYPES = new Set(['hot_hold', 'cooking']);
 const DAYS = [['1', 'Mon'], ['2', 'Tue'], ['3', 'Wed'], ['4', 'Thu'], ['5', 'Fri'], ['6', 'Sat'], ['0', 'Sun']];
-const field = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 8, padding: '8px 10px', fontSize: 13, outline: 'none', boxSizing: 'border-box', fontFamily: 'inherit' };
-const lbl = { display: 'block', fontSize: 11, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 5 };
-const th = { padding: '8px 10px', borderBottom: '1px solid var(--bdr)', fontWeight: 600, color: 'var(--t3)', textAlign: 'left', fontSize: 11, textTransform: 'uppercase', letterSpacing: '.04em' };
-const td = { padding: '9px 10px', borderBottom: '1px solid var(--bg2)', fontSize: 13, color: 'var(--t1)' };
+const field = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 8, padding: '8px 10px', fontSize:16, outline: 'none', boxSizing: 'border-box', fontFamily: 'inherit' };
+const lbl = { display: 'block', fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 5 };
+const th = { padding: '8px 10px', borderBottom: '1px solid var(--bdr)', fontWeight: 600, color: 'var(--t3)', textAlign: 'left', fontSize:15 };
+const td = { padding: '9px 10px', borderBottom: '1px solid var(--bg2)', fontSize:16, color: 'var(--t1)' };
 
 export default function OpsTemperature() {
   const showToast = useStore(s => s.showToast);
@@ -44,18 +44,23 @@ export default function OpsTemperature() {
   const schedByUnit = useMemo(() => { const m = {}; scheds.forEach(s => { (m[s.tempUnitId] ??= []).push(s); }); return m; }, [scheds]);
 
   return (
-    <div style={{ height: '100%', overflowY: 'auto', background: 'var(--bg0)', padding: '22px 26px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 4 }}>
-        <h1 style={{ fontSize: 22, fontWeight: 700, margin: 0, color: 'var(--t1)', flex: 1 }}>Temperature units</h1>
-        <div className="seg" style={{ display: 'flex', gap: 2, background: 'var(--bg2)', borderRadius: 8, padding: 3 }}>
-          {['C', 'F'].map(x => <button key={x} onClick={() => setDispUnit(x)} style={{ padding: '6px 12px', borderRadius: 6, cursor: 'pointer', fontFamily: 'inherit', fontWeight: 700, fontSize: 13, background: dispUnit === x ? 'var(--bg0)' : 'transparent', color: dispUnit === x ? 'var(--t1)' : 'var(--t2)', border: dispUnit === x ? '1px solid var(--bdr)' : '1px solid transparent' }}>°{x}</button>)}
+    <div className="sv-form sv-report" style={{ height: '100%', overflowY: 'auto', padding: '24px 32px 40px', boxSizing: 'border-box' }}>
+      <div className="sv-hello" style={{ marginBottom: 18 }}>
+        <div style={{ minWidth: 0 }}>
+          <div className="sv-where">Operations</div>
+          <h1 className="sv-h1">Temperature units</h1>
+          <p className="sv-sub">{units.length} monitored, on the group default limits</p>
         </div>
-        <button onClick={() => setEditing('new')} className="btn btn-acc" style={{ padding: '9px 16px', borderRadius: 8, background: 'var(--acc)', color: '#fff', border: 0, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>+ Add unit</button>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end' }}>
+        <div className="seg" style={{ display: 'flex', gap: 2, background: 'var(--bg2)', borderRadius: 8, padding: 3 }}>
+          {['C', 'F'].map(x => <button key={x} onClick={() => setDispUnit(x)} style={{ padding: '6px 12px', borderRadius: 6, cursor: 'pointer', fontFamily: 'inherit', fontWeight: 700, fontSize:17, background: dispUnit === x ? 'var(--bg0)' : 'transparent', color: dispUnit === x ? 'var(--t1)' : 'var(--t2)', border: dispUnit === x ? '1px solid var(--bdr)' : '1px solid transparent' }}>°{x}</button>)}
+        </div>
+        <button onClick={() => setEditing('new')} className="btn btn-acc" style={{ padding: '9px 16px', borderRadius: 8, background: 'var(--acc)', color: '#fff', border: 0, fontSize:17, fontWeight: 700, cursor: 'pointer' }}>+ Add unit</button>
+        </div>
       </div>
-      <div style={{ fontSize: 13, color: 'var(--t3)', marginBottom: 16 }}>{units.length} monitored · group default thresholds</div>
 
       {loading ? <div style={{ color: 'var(--t3)' }}>Loading…</div> : units.length === 0 ? (
-        <div style={{ background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 12, padding: 20, color: 'var(--t3)' }}>No units yet — add your fridges, freezers, hot-holds and a delivery probe.</div>
+        <div style={{ background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 12, padding: 20, color: 'var(--t3)' }}>No units yet. Add your fridges, freezers, hot holds and a delivery probe.</div>
       ) : (
         <div style={{ background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 12, overflow: 'hidden' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
@@ -76,7 +81,7 @@ export default function OpsTemperature() {
                         <span style={{ color: isHot ? 'var(--orn)' : 'var(--blu)', display: 'inline-flex' }}><Icon name={isHot ? 'fire' : 'snow'} size={16} /></span>
                         <div>
                           <div style={{ fontWeight: 600 }}>{u.name}</div>
-                          {u.area && <div style={{ fontSize: 11, color: 'var(--t3)' }}>{u.area}</div>}
+                          {u.area && <div style={{ fontSize:15, color: 'var(--t3)' }}>{u.area}</div>}
                         </div>
                       </div>
                     </td>
@@ -84,9 +89,9 @@ export default function OpsTemperature() {
                     <td style={{ ...td, fontFamily: 'var(--font-mono)' }}>
                       {u.targetMinC == null ? '—' : `${displayTemp(u.targetMinC, dispUnit).value}–${displayTemp(u.targetMaxC, dispUnit).value}°${dispUnit}`}
                     </td>
-                    <td style={{ ...td, color: rows.length ? 'var(--t2)' : 'var(--t4)', fontSize: 12 }}>{sched}</td>
-                    <td style={{ ...td, color: 'var(--t2)', fontSize: 12 }}>
-                      {checklist || <button onClick={() => setEditing(u)} style={{ background: 'transparent', border: 0, color: 'var(--acc)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12, padding: 0, textDecoration: 'underline' }}>+ add schedule</button>}
+                    <td style={{ ...td, color: rows.length ? 'var(--t2)' : 'var(--t4)', fontSize:15 }}>{sched}</td>
+                    <td style={{ ...td, color: 'var(--t2)', fontSize:15 }}>
+                      {checklist || <button onClick={() => setEditing(u)} style={{ background: 'transparent', border: 0, color: 'var(--acc)', cursor: 'pointer', fontFamily: 'inherit', fontSize:15, padding: 0, textDecoration: 'underline' }}>+ add schedule</button>}
                     </td>
                     <td style={{ ...td, textAlign: 'right' }}>
                       <button onClick={() => setEditing(u)} aria-label="Edit unit" title="Edit thresholds & schedule" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg2)', border: '1px solid var(--bdr)', borderRadius: 7, padding: 6, color: 'var(--t1)', cursor: 'pointer', fontFamily: 'inherit', lineHeight: 0 }}><Icon name="edit" size={16} /></button>
@@ -98,7 +103,7 @@ export default function OpsTemperature() {
           </table>
         </div>
       )}
-      <div style={{ fontSize: 11.5, color: 'var(--t4)', marginTop: 12 }}>{foodLawWords(country).tempDefaultsNote}</div>
+      <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 12 }}>{foodLawWords(country).tempDefaultsNote}</div>
 
       {editing && <UnitEditor locId={locId} country={country} unit={editing === 'new' ? null : editing} schedules={editing === 'new' ? [] : (schedByUnit[editing.id] || [])} dispUnit={dispUnit}
         onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} showToast={showToast} />}
@@ -180,7 +185,7 @@ function UnitEditor({ locId, country, unit, schedules, dispUnit, onClose, onSave
         </div>
         <div style={{ marginTop: 12 }}><label style={lbl}>Guidance shown at entry</label><textarea style={{ ...field, minHeight: 50, resize: 'vertical' }} value={d.guidance || ''} onChange={e => up('guidance', e.target.value)} /></div>
 
-        <div style={{ marginTop: 18, marginBottom: 8, fontSize: 12, fontWeight: 700, color: 'var(--t2)' }}>Check schedule</div>
+        <div style={{ marginTop: 18, marginBottom: 8, fontSize:15, fontWeight: 700, color: 'var(--t2)' }}>Check schedule</div>
         {rows.map((r, i) => (
           <div key={i} style={{ background: 'var(--bg2)', border: '1px solid var(--bdr)', borderRadius: 10, padding: 12, marginBottom: 8 }}>
             <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
@@ -190,12 +195,12 @@ function UnitEditor({ locId, country, unit, schedules, dispUnit, onClose, onSave
               <button onClick={() => rmRow(i)} style={{ marginLeft: 'auto', background: 'transparent', border: 0, color: 'var(--red)', cursor: 'pointer', fontSize: 16 }}>×</button>
             </div>
             <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
-              {DAYS.map(([dv, dl]) => { const on = (r.daysOfWeek || []).includes(Number(dv)); return <button key={dv} onClick={() => toggleDay(i, dv)} style={{ padding: '4px 9px', borderRadius: 6, fontSize: 11, cursor: 'pointer', fontFamily: 'inherit', border: `1px solid ${on ? 'var(--acc)' : 'var(--bdr)'}`, background: on ? 'var(--acc-d)' : 'var(--bg1)', color: on ? 'var(--acc)' : 'var(--t3)' }}>{dl}</button>; })}
-              <span style={{ fontSize: 10.5, color: 'var(--t4)', alignSelf: 'center', marginLeft: 4 }}>blank = every day</span>
+              {DAYS.map(([dv, dl]) => { const on = (r.daysOfWeek || []).includes(Number(dv)); return <button key={dv} onClick={() => toggleDay(i, dv)} style={{ padding: '4px 9px', borderRadius: 6, fontSize:15, cursor: 'pointer', fontFamily: 'inherit', border: `1px solid ${on ? 'var(--acc)' : 'var(--bdr)'}`, background: on ? 'var(--acc-d)' : 'var(--bg1)', color: on ? 'var(--acc)' : 'var(--t3)' }}>{dl}</button>; })}
+              <span style={{ fontSize:15, color: 'var(--t4)', alignSelf: 'center', marginLeft: 4 }}>blank = every day</span>
             </div>
           </div>
         ))}
-        <button onClick={addRow} style={{ background: 'var(--bg2)', border: '1px solid var(--bdr)', borderRadius: 8, padding: '7px 14px', fontSize: 12, color: 'var(--t1)', cursor: 'pointer', fontFamily: 'inherit' }}>+ Add a check time</button>
+        <button onClick={addRow} style={{ background: 'var(--bg2)', border: '1px solid var(--bdr)', borderRadius: 8, padding: '7px 14px', fontSize:15, color: 'var(--t1)', cursor: 'pointer', fontFamily: 'inherit' }}>+ Add a check time</button>
 
         <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
           {unit && <button onClick={async () => {

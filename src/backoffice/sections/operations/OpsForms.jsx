@@ -30,12 +30,12 @@ import { downloadCsv } from '../reports/_csv';
 import { Icon } from '../../../components/ServOSIcons';
 import { useBoActorName } from './useBoActorName';
 
-const field = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 8, padding: '8px 10px', fontSize: 13, outline: 'none', boxSizing: 'border-box', fontFamily: 'inherit' };
-const lbl = { display: 'block', fontSize: 11, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 5 };
+const field = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 8, padding: '8px 10px', fontSize:16, outline: 'none', boxSizing: 'border-box', fontFamily: 'inherit' };
+const lbl = { display: 'block', fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 5 };
 const card = { background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 14, padding: 18 };
-const btn = { padding: '8px 14px', borderRadius: 8, border: '1px solid var(--bdr2)', background: 'var(--bg2)', color: 'var(--t1)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 600 };
-const accBtn = { padding: '9px 16px', borderRadius: 8, background: 'var(--acc)', color: '#fff', border: 0, fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' };
-const iconBtn = { background: 'var(--bg2)', border: '1px solid var(--bdr)', borderRadius: 7, padding: '4px 7px', color: 'var(--t2)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 11 };
+const btn = { padding: '8px 14px', borderRadius: 8, border: '1px solid var(--bdr2)', background: 'var(--bg2)', color: 'var(--t1)', cursor: 'pointer', fontFamily: 'inherit', fontSize:17, fontWeight: 600 };
+const accBtn = { padding: '9px 16px', borderRadius: 8, background: 'var(--acc)', color: '#fff', border: 0, fontSize:17, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' };
+const iconBtn = { background: 'var(--bg2)', border: '1px solid var(--bdr)', borderRadius: 7, padding: '4px 7px', color: 'var(--t2)', cursor: 'pointer', fontFamily: 'inherit', fontSize:15 };
 const tabBtn = (on) => ({ ...btn, background: on ? 'var(--acc-d)' : 'var(--bg2)', color: on ? 'var(--acc)' : 'var(--t2)', borderColor: on ? 'var(--acc)' : 'var(--bdr2)' });
 // A filter that is set says so by its own colour: an empty date box in Safari shows today in
 // grey, which reads as a filter that is on when it is not.
@@ -102,17 +102,20 @@ export default function OpsForms() {
   const seeCompleted = (id) => { setFilters((x) => ({ ...x, formId: id || '' })); setView('completed'); };
 
   return (
-    <div style={{ height: '100%', overflowY: 'auto', background: 'var(--bg0)', padding: '22px 26px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 2, flexWrap: 'wrap' }}>
-        <h1 style={{ fontSize: 22, fontWeight: 700, margin: 0, color: 'var(--t1)', flex: 1 }}>Forms</h1>
+    <div className="sv-form sv-report" style={{ height: '100%', overflowY: 'auto', padding: '24px 32px 40px', boxSizing: 'border-box' }}>
+      <div className="sv-hello" style={{ marginBottom: 18 }}>
+        <div style={{ minWidth: 0 }}>
+          <div className="sv-where">Operations</div>
+          <h1 className="sv-h1">Forms</h1>
+          <p className="sv-sub">Give each form a name, for example Accident book. Staff find it by name on the Operations tablet and fill it in. Completed forms can hold personal data, so they are only shown here in Back Office.</p>
+        </div>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end' }}>
         {!absent && <button onClick={() => { setSelId('new'); setView('edit'); }} style={accBtn}>+ New form</button>}
-      </div>
-      <div style={{ fontSize: 13, color: 'var(--t3)', marginBottom: 14, maxWidth: 780, lineHeight: 1.5 }}>
-        Give each form a name, for example Accident book. Staff find it by name on the Operations tablet and fill it in. Completed forms can hold personal data, so they are only shown here in Back Office.
+        </div>
       </div>
 
       {absent ? (
-        <div style={{ ...card, maxWidth: 820, color: 'var(--t2)', fontSize: 13.5 }}>{absent}</div>
+        <div style={{ ...card, color: 'var(--t2)', fontSize:16 }}>{absent}</div>
       ) : loading ? <div style={{ color: 'var(--t3)' }}>Loading...</div> : (
         <>
           <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
@@ -120,7 +123,7 @@ export default function OpsForms() {
               <button key={k} onClick={() => setView(k)} style={tabBtn(shownView === k)}>{l}</button>
             ))}
           </div>
-          {loadErr && <div style={{ color: 'var(--red)', fontSize: 12.5, marginBottom: 10 }}>{loadErr}</div>}
+          {loadErr && <div style={{ color: 'var(--red)', fontSize:16, marginBottom: 10 }}>{loadErr}</div>}
 
           {shownView === 'completed' ? (
             <CompletedForms forms={forms} locId={locId} tz={tz} venueName={venueName} showToast={showToast}
@@ -129,7 +132,7 @@ export default function OpsForms() {
             <div style={{ display: 'grid', gridTemplateColumns: '300px 1fr', gap: 16, alignItems: 'start' }}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {listed.length === 0 ? (
-                  <div style={{ ...card, color: 'var(--t3)', fontSize: 13 }}>No forms yet. Build one with New form and give it a name.</div>
+                  <div style={{ ...card, color: 'var(--t3)', fontSize:16 }}>No forms yet. Build one with New form and give it a name.</div>
                 ) : listed.map((f) => {
                   const on = f.id === selId;
                   return (
@@ -139,14 +142,14 @@ export default function OpsForms() {
                       borderLeft: on ? '3px solid var(--acc)' : '1px solid var(--bdr)', borderRadius: 12, padding: '12px 16px',
                       opacity: f.archivedAt ? 0.6 : 1,
                     }}>
-                      <div style={{ fontSize: 14, fontWeight: 600, color: on ? 'var(--acc)' : 'var(--t1)' }}>{f.name}</div>
-                      <div style={{ fontSize: 11.5, color: 'var(--t3)', marginTop: 2 }}>
+                      <div style={{ fontSize:17, fontWeight: 600, color: on ? 'var(--acc)' : 'var(--t1)' }}>{f.name}</div>
+                      <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>
                         {f.fields.length} question{f.fields.length === 1 ? '' : 's'}{f.archivedAt ? ' · archived' : ''}
                       </div>
                     </button>
                   );
                 })}
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--t2)', cursor: 'pointer', marginTop: 4 }}>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize:16, color: 'var(--t2)', cursor: 'pointer', marginTop: 4 }}>
                   <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} /> Show archived forms
                 </label>
               </div>
@@ -166,7 +169,7 @@ export default function OpsForms() {
                       onSaved={(saved) => reload(saved?.id || sel.id)} onCancel={() => setResetN((n) => n + 1)} onChanged={() => reload(sel.id)} />
                   </>
                 ) : (
-                  <div style={{ ...card, padding: 40, color: 'var(--t3)', fontSize: 13, textAlign: 'center' }}>Select a form, or create a new one.</div>
+                  <div style={{ ...card, padding: 40, color: 'var(--t3)', fontSize:16, textAlign: 'center' }}>Select a form, or create a new one.</div>
                 )}
               </div>
             </div>
@@ -234,11 +237,11 @@ function Builder({ form, locId, byName, showToast, onSaved, onCancel, onChanged 
       <label style={lbl}>Description (optional)</label>
       <textarea value={d.description || ''} onChange={(e) => up('description', e.target.value)} rows={2} maxLength={1000} placeholder="Shown to staff above the questions." style={{ ...field, resize: 'vertical', marginBottom: 16 }} />
       {form?.id && (
-        <div style={{ fontSize: 11.5, color: 'var(--t3)', marginBottom: 12, lineHeight: 1.5 }}>
+        <div style={{ fontSize:15, color: 'var(--t3)', marginBottom: 12, lineHeight: 1.5 }}>
           Changing the questions does not change forms already completed: each keeps the questions it was made with.
         </div>
       )}
-      {errs.errors.length > 0 && <div style={{ color: 'var(--red)', fontSize: 12.5, marginBottom: 10 }}>{errs.errors[0]}</div>}
+      {errs.errors.length > 0 && <div style={{ color: 'var(--red)', fontSize:16, marginBottom: 10 }}>{errs.errors[0]}</div>}
 
       <div style={{ ...lbl, color: 'var(--t2)' }}>Questions · {d.fields.length}</div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -249,7 +252,7 @@ function Builder({ form, locId, byName, showToast, onSaved, onCancel, onChanged 
               <select value={f.type} onChange={(e) => changeType(i, e.target.value)} style={{ ...field, background: 'var(--bg1)', width: 170, flex: '0 0 auto' }}>
                 {FIELD_TYPES.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
               </select>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--t2)', cursor: 'pointer', whiteSpace: 'nowrap' }}>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize:16, color: 'var(--t2)', cursor: 'pointer', whiteSpace: 'nowrap' }}>
                 <input type="checkbox" checked={f.required === true} onChange={(e) => upField(i, { required: e.target.checked })} /> Required
               </label>
               <div style={{ display: 'flex', gap: 4, marginLeft: 'auto' }}>
@@ -258,14 +261,14 @@ function Builder({ form, locId, byName, showToast, onSaved, onCancel, onChanged 
                 <button onClick={() => remove(i)} title="Remove question" style={{ ...iconBtn, color: 'var(--red)' }}><Icon name="close" size={12} /></button>
               </div>
             </div>
-            <input value={f.help || ''} onChange={(e) => upField(i, { help: e.target.value })} placeholder="Help line (optional), shown under the question" maxLength={500} style={{ ...field, background: 'var(--bg1)', fontSize: 12, marginTop: 8 }} />
+            <input value={f.help || ''} onChange={(e) => upField(i, { help: e.target.value })} placeholder="Help line (optional), shown under the question" maxLength={500} style={{ ...field, background: 'var(--bg1)', fontSize:15, marginTop: 8 }} />
             {CHOICE_TYPES.includes(f.type) && (
               <div style={{ marginTop: 8 }}>
-                <div style={{ fontSize: 11, color: 'var(--t3)', marginBottom: 4 }}>Options, one per line ({fieldTypeLabel(f.type).toLowerCase()})</div>
-                <textarea value={(f.options || []).join('\n')} onChange={(e) => upField(i, { options: e.target.value.split('\n') })} rows={Math.min(8, Math.max(3, (f.options || []).length + 1))} style={{ ...field, background: 'var(--bg1)', resize: 'vertical', fontSize: 12.5 }} />
+                <div style={{ fontSize:15, color: 'var(--t3)', marginBottom: 4 }}>Options, one per line ({fieldTypeLabel(f.type).toLowerCase()})</div>
+                <textarea value={(f.options || []).join('\n')} onChange={(e) => upField(i, { options: e.target.value.split('\n') })} rows={Math.min(8, Math.max(3, (f.options || []).length + 1))} style={{ ...field, background: 'var(--bg1)', resize: 'vertical', fontSize:16 }} />
               </div>
             )}
-            {errs.fieldErrors[i] && <div style={{ color: 'var(--red)', fontSize: 12, marginTop: 6 }}>{errs.fieldErrors[i][0]}</div>}
+            {errs.fieldErrors[i] && <div style={{ color: 'var(--red)', fontSize:15, marginTop: 6 }}>{errs.fieldErrors[i][0]}</div>}
           </div>
         ))}
       </div>
@@ -398,28 +401,28 @@ function CompletedForms({ forms, locId, tz, venueName, showToast, filters, setFi
         </div>
         {anyFilter && <button onClick={() => setFilters(NO_FILTERS)} style={btn}>Clear filters</button>}
       </div>
-      {rangeErr && <div style={{ color: 'var(--red)', fontSize: 12.5, marginBottom: 10 }}>{rangeErr}</div>}
+      {rangeErr && <div style={{ color: 'var(--red)', fontSize:16, marginBottom: 10 }}>{rangeErr}</div>}
 
       {!rangeErr && (
         <div style={card}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
-            <div style={{ fontSize: 13, color: 'var(--t2)', flex: 1, minWidth: 260 }}>{summary}</div>
+            <div style={{ fontSize:16, color: 'var(--t2)', flex: 1, minWidth: 260 }}>{summary}</div>
             <button onClick={exportCsv} disabled={!canExport} title={canExport ? 'Download the completed forms shown, as a CSV file' : ''}
               style={{ ...btn, opacity: canExport ? 1 : 0.5, cursor: canExport ? 'pointer' : 'default' }}>Export CSV</button>
           </div>
           {current && res.err && (
-            <div style={{ color: 'var(--red)', fontSize: 12.5, marginBottom: 10, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <div style={{ color: 'var(--red)', fontSize:16, marginBottom: 10, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <span>{res.err}{rows?.length ? ` Only the newest ${rows.length.toLocaleString('en-GB')} are shown, so the list is not complete.` : ''}</span>
               <button onClick={() => setReloadN((n) => n + 1)} style={btn}>Try again</button>
             </div>
           )}
           {current && res.capped && (
-            <div style={{ color: 'var(--t3)', fontSize: 12.5, marginBottom: 10 }}>
+            <div style={{ color: 'var(--t3)', fontSize:16, marginBottom: 10 }}>
               Only the newest {MAX_COMPLETED_ROWS.toLocaleString('en-GB')} are loaded. Narrow the dates to see older ones.
             </div>
           )}
           {current && res.done && !res.err && rows.length === 0 && (
-            <div style={{ color: 'var(--t3)', fontSize: 13, padding: '14px 0', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <div style={{ color: 'var(--t3)', fontSize:16, padding: '14px 0', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               {forms.length === 0 ? (
                 <>
                   <span>No forms yet. Build one under Edit forms and give it a name; staff then fill it in on the Operations tablet.</span>
@@ -431,12 +434,12 @@ function CompletedForms({ forms, locId, tz, venueName, showToast, filters, setFi
             </div>
           )}
           {rows && rows.length > 0 && filtered.length === 0 && (
-            <div style={{ color: 'var(--t3)', fontSize: 13, padding: '14px 0' }}>No completed form matches &quot;{q.trim()}&quot;.</div>
+            <div style={{ color: 'var(--t3)', fontSize:16, padding: '14px 0' }}>No completed form matches &quot;{q.trim()}&quot;.</div>
           )}
           {filtered.length > 0 && (
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize:16 }}>
               <thead>
-                <tr style={{ textAlign: 'left', color: 'var(--t3)', fontSize: 11, textTransform: 'uppercase', letterSpacing: '.05em' }}>
+                <tr style={{ textAlign: 'left', color: 'var(--t3)', fontSize:15 }}>
                   <th style={th}>Submitted</th>
                   {!selForm && <th style={th}>Form</th>}
                   <th style={th}>By</th>
@@ -503,7 +506,7 @@ function SubmissionDetail({ submission, formName, form, tz, venueName, showToast
         <button onClick={onBack} style={btn}>Back</button>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--t1)' }}>{formName}</div>
-          <div style={{ fontSize: 12, color: 'var(--t3)' }}>
+          <div style={{ fontSize:15, color: 'var(--t3)' }}>
             {formatWhen(submission.submittedAt, tz)} · {submission.submittedByName || 'Not signed in'}{submission.source === 'back_office' ? ' · Back Office' : ' · tablet'}
           </div>
         </div>
@@ -515,8 +518,8 @@ function SubmissionDetail({ submission, formName, form, tz, venueName, showToast
           const url = typeof v === 'string' ? urls[v] : null;
           return (
             <div key={f.id} style={{ display: 'grid', gridTemplateColumns: '240px 1fr', gap: 12, padding: '10px 0', borderTop: '1px solid var(--bdr)' }}>
-              <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--t2)' }}>{f.label}</div>
-              <div style={{ fontSize: 13.5, color: 'var(--t1)', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+              <div style={{ fontSize:17, fontWeight: 600, color: 'var(--t2)' }}>{f.label}</div>
+              <div style={{ fontSize:16, color: 'var(--t1)', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
                 {(f.type === 'photo' || f.type === 'signature') && url ? (
                   <a href={url} target="_blank" rel="noopener noreferrer">
                     <img src={url} alt={f.label} style={{ maxWidth: f.type === 'signature' ? 320 : 360, maxHeight: f.type === 'signature' ? 130 : 320, borderRadius: 8, border: '1px solid var(--bdr)', background: '#fff' }} />

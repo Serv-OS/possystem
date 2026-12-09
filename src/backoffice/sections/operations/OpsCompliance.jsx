@@ -144,28 +144,31 @@ export default function OpsCompliance() {
   const today = ymd(new Date());
 
   return (
-    <div style={{ height: '100%', overflowY: 'auto', background: 'var(--bg0)', padding: '22px 26px' }}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14, marginBottom: 18 }}>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <h1 style={{ fontSize: 22, fontWeight: 700, margin: 0, color: 'var(--t1)' }}>Compliance history</h1>
-          <div style={{ fontSize: 12.5, color: 'var(--t3)', marginTop: 3 }}>{[siteName, monthLabel].filter(Boolean).join(' · ')}</div>
+    <div className="sv-form sv-report" style={{ height: '100%', overflowY: 'auto', padding: '24px 32px 40px', boxSizing: 'border-box' }}>
+      <div className="sv-hello" style={{ marginBottom: 18 }}>
+        <div style={{ minWidth: 0 }}>
+          <div className="sv-where">Operations</div>
+          <h1 className="sv-h1">Compliance history</h1>
+          <p className="sv-sub">{[siteName, monthLabel].filter(Boolean).join(', ')}</p>
         </div>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end' }}>
         {/* month nav grouped into a rounded pill */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 2, padding: 3, borderRadius: 999, border: '1px solid var(--bdr)', background: 'var(--bg2)' }}>
           <button onClick={() => setMonth(m => ({ y: m.m === 0 ? m.y - 1 : m.y, m: (m.m + 11) % 12 }))} style={pillBtn} aria-label="Previous month">‹</button>
-          <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--t1)', minWidth: 110, textAlign: 'center', ...mono }}>{monthLabel}</span>
+          <span style={{ fontSize:17, fontWeight: 700, color: 'var(--t1)', minWidth: 110, textAlign: 'center', ...mono }}>{monthLabel}</span>
           <button onClick={() => setMonth(m => ({ y: m.m === 11 ? m.y + 1 : m.y, m: (m.m + 1) % 12 }))} style={pillBtn} aria-label="Next month">›</button>
         </div>
         {/* exports */}
         <button onClick={exportPdf} style={{ ...ghostBtn, borderColor: 'var(--acc-b)', color: 'var(--acc)' }}>Export PDF</button>
         <button onClick={exportCsv} style={ghostBtn}>Export CSV</button>
+        </div>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 360px', gap: 18, alignItems: 'start' }}>
         {/* LEFT — calendar grid */}
         <div style={{ background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 12, padding: 16 }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 6 }}>
-            {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => <div key={i} style={{ textAlign: 'center', fontSize: 11, color: 'var(--t3)', fontWeight: 700, ...mono }}>{d}</div>)}
+            {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => <div key={i} style={{ textAlign: 'center', fontSize:15, color: 'var(--t3)', fontWeight: 700, ...mono }}>{d}</div>)}
             {cells.map((d, i) => {
               if (d == null) return <div key={i} />;
               const key = ymd(new Date(month.y, month.m, d));
@@ -174,13 +177,13 @@ export default function OpsCompliance() {
               const future = key > today;
               return (
                 <button key={i} onClick={() => setSelDay(key)} style={{ aspectRatio: '1', borderRadius: 10, border: `1px solid ${sel ? 'var(--acc)' : 'var(--bdr)'}`, background: sel ? 'var(--acc-d)' : 'var(--bg2)', color: 'var(--t1)', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, padding: 4 }}>
-                  <span style={{ fontSize: 13, fontWeight: 700, color: future ? 'var(--t4)' : 'var(--t1)', ...mono }}>{d}</span>
+                  <span style={{ fontSize:17, fontWeight: 700, color: future ? 'var(--t4)' : 'var(--t1)', ...mono }}>{d}</span>
                   {!future && status !== 'idle' && <span style={{ width: 7, height: 7, borderRadius: 999, background: DAY_COL[status] }} />}
                 </button>
               );
             })}
           </div>
-          <div style={{ display: 'flex', gap: 16, marginTop: 14, fontSize: 11.5, color: 'var(--t3)' }}>
+          <div style={{ display: 'flex', gap: 16, marginTop: 14, fontSize:15, color: 'var(--t3)' }}>
             {[['green', 'Fully compliant'], ['amber', 'Minor exception'], ['coral', 'Failure / breach']].map(([c, l]) => <span key={c} style={{ display: 'flex', alignItems: 'center', gap: 6 }}><span style={{ width: 9, height: 9, borderRadius: 999, background: DAY_COL[c] }} />{l}</span>)}
           </div>
         </div>
@@ -289,7 +292,7 @@ function buildEhoHtml({ siteName, monthLabel, generatedAt, units, readings, corr
 }
 
 const pillBtn = { width: 30, height: 30, borderRadius: 999, border: 0, background: 'transparent', color: 'var(--t1)', cursor: 'pointer', fontSize: 16, fontFamily: 'inherit', display: 'flex', alignItems: 'center', justifyContent: 'center' };
-const ghostBtn = { padding: '9px 14px', borderRadius: 8, background: 'transparent', color: 'var(--t2)', border: '1px solid var(--bdr)', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' };
+const ghostBtn = { padding: '9px 14px', borderRadius: 8, background: 'transparent', color: 'var(--t2)', border: '1px solid var(--bdr)', fontSize:17, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' };
 
 // ── the day timeline ──────────────────────────────────────────────────────────
 // Builds one time-sorted list of event cards from temperature rounds (rolled up per
@@ -390,20 +393,20 @@ function DayDetail({ day, units, readings, corr, runs, maint, checklists, tUnit 
     <div style={{ background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 12, padding: 18 }}>
       <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--t1)' }}>{localeDateString(new Date(day + 'T00:00:00'), { weekday: 'long', day: 'numeric', month: 'long' })}</div>
       {exceptions > 0 && (
-        <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.06em', marginTop: 4, marginBottom: 14, color: allCorrected ? 'var(--orn)' : 'var(--red)', ...mono }}>
+        <div style={{ fontSize:15, fontWeight: 700, marginTop: 4, marginBottom: 14, color: allCorrected ? 'var(--orn)' : 'var(--red)', ...mono }}>
           {`${exceptions} EXCEPTION${plural} · ${allCorrected ? 'CORRECTED' : 'OPEN'}`}
         </div>
       )}
       {exceptions === 0 && <div style={{ height: 14 }} />}
 
       {events.length === 0 ? (
-        <div style={{ fontSize: 13, color: 'var(--t3)' }}>No activity logged.</div>
+        <div style={{ fontSize:16, color: 'var(--t3)' }}>No activity logged.</div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {events.map((e, i) => (
             <div key={i} style={{ background: 'var(--bg2)', borderRadius: 10, borderLeft: `4px solid ${TONE_BORDER[e.tone] || 'var(--bdr2)'}`, padding: 12 }}>
-              <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--t1)' }}>{e.title}</div>
-              <div style={{ fontSize: 11.5, color: 'var(--t3)', marginTop: 3, ...mono }}>{e.sub}</div>
+              <div style={{ fontSize:17, fontWeight: 700, color: 'var(--t1)' }}>{e.title}</div>
+              <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 3, ...mono }}>{e.sub}</div>
               {e.photos && e.photos.length > 0 && (
                 <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
                   {e.photos.map((p, j) => (

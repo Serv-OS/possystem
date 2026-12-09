@@ -9,7 +9,7 @@ import { fetchOpsDevices, opsClaimDevice, renameOpsDevice, removeOpsDevice } fro
 import { reportSave } from '../../../lib/saveHealth';
 import { Icon } from '../../../components/ServOSIcons';
 
-const field = { background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 8, padding: '9px 12px', fontSize: 14, outline: 'none', fontFamily: 'inherit' };
+const field = { background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 8, padding: '9px 12px', fontSize:17, outline: 'none', fontFamily: 'inherit' };
 const relTime = (iso) => {
   if (!iso) return 'never';
   const diff = Date.now() - new Date(iso).getTime();
@@ -47,7 +47,7 @@ export default function OpsDevices() {
     const { error } = await opsClaimDevice(c, loc);
     setClaiming(false);
     reportSave('ops device pairing', error);
-    if (error) { showToast?.(error.message === 'code not found' ? 'That code wasn’t found — check the tablet' : (error.message || 'Could not pair'), 'error'); return; }
+    if (error) { showToast?.(error.message === 'code not found' ? 'That code was not found. Check the tablet' : (error.message || 'Could not pair'), 'error'); return; }
     setCode(''); showToast?.('Tablet paired', 'success'); reload();
   };
   const saveName = async () => {
@@ -64,26 +64,29 @@ export default function OpsDevices() {
     if (!window.confirm(`Unpair “${d.name || 'this tablet'}”? It will return to the pairing screen next time it opens.`)) return;
     const { error } = await removeOpsDevice(d.id, locId);
     reportSave('ops device unpair', error);
-    if (error) { showToast?.(`“${d.name || 'This tablet'}” is STILL paired — unpair failed`, 'error'); return; }
+    if (error) { showToast?.(`“${d.name || 'This tablet'}” is STILL paired. The unpair failed`, 'error'); return; }
     showToast?.('Tablet unpaired', 'success'); reload();
   };
 
   const opsUrl = `${typeof window !== 'undefined' ? window.location.origin : ''}/?mode=manager`;
 
   return (
-    <div style={{ height: '100%', overflowY: 'auto', background: 'var(--bg0)', padding: '22px 26px' }}>
-      <h1 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 4px', color: 'var(--t1)' }}>Devices</h1>
-      <div style={{ fontSize: 13, color: 'var(--t3)', marginBottom: 18, maxWidth: 640 }}>
-        Pair the tablets that run the mobile Operations app (temperature rounds, checklists, deliveries, maintenance).
+    <div className="sv-form sv-report" style={{ height: '100%', overflowY: 'auto', padding: '24px 32px 40px', boxSizing: 'border-box' }}>
+      <div className="sv-hello" style={{ marginBottom: 18 }}>
+        <div style={{ minWidth: 0 }}>
+          <div className="sv-where">Operations</div>
+          <h1 className="sv-h1">Devices</h1>
+          <p className="sv-sub">Pair the tablets that run the mobile Operations app (temperature rounds, checklists, deliveries, maintenance).</p>
+        </div>
       </div>
 
       {/* how-to + pair-by-code */}
-      <div style={{ background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 14, padding: 18, marginBottom: 18, maxWidth: 760 }}>
-        <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--t1)', marginBottom: 10 }}>Pair a tablet</div>
-        <ol style={{ margin: '0 0 14px', paddingLeft: 18, color: 'var(--t2)', fontSize: 13, lineHeight: 1.7 }}>
+      <div style={{ background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 14, padding: 18, marginBottom: 18 }}>
+        <div style={{ fontSize:17, fontWeight: 700, color: 'var(--t1)', marginBottom: 10 }}>Pair a tablet</div>
+        <ol style={{ margin: '0 0 14px', paddingLeft: 18, color: 'var(--t2)', fontSize:16, lineHeight: 1.7 }}>
           <li>On the tablet, open <code style={{ background: 'var(--bg2)', padding: '1px 6px', borderRadius: 5, color: 'var(--t1)' }}>{opsUrl}</code> (or tap <b>Manager</b> on the mode-selector screen). Operations lives inside the Manager app.</li>
           <li>It shows a <b>6-character pairing code</b>. Type that code below and pair.</li>
-          <li>The tablet then asks for a staff PIN — and you’re into the floor app.</li>
+          <li>The tablet then asks for a staff PIN, and you are in.</li>
         </ol>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
           <input
@@ -98,11 +101,11 @@ export default function OpsDevices() {
       </div>
 
       {/* paired list */}
-      <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 10, fontFamily: 'var(--font-mono, ui-monospace), monospace' }}>Paired tablets</div>
+      <div style={{ fontSize:15, fontWeight: 800, color: 'var(--t3)', marginBottom: 10, fontFamily: 'var(--font-mono, ui-monospace), monospace' }}>Paired tablets</div>
       {loading ? <div style={{ color: 'var(--t3)' }}>Loading…</div> : devices.length === 0 ? (
-        <div style={{ background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 12, padding: 20, color: 'var(--t3)', fontSize: 13, maxWidth: 760 }}>No tablets paired yet. Follow the steps above to pair your first one.</div>
+        <div style={{ background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 12, padding: 20, color: 'var(--t3)', fontSize:16 }}>No tablets paired yet. Follow the steps above to pair your first one.</div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 760 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {devices.map(d => {
             const online = isOnline(d.lastSeenAt);
             return (
@@ -112,11 +115,11 @@ export default function OpsDevices() {
                   {renaming?.id === d.id ? (
                     <input autoFocus value={renaming.name} onChange={e => setRenaming(r => ({ ...r, name: e.target.value }))}
                       onKeyDown={e => { if (e.key === 'Enter') saveName(); if (e.key === 'Escape') setRenaming(null); }} onBlur={saveName}
-                      style={{ ...field, padding: '4px 8px', fontSize: 14 }} />
+                      style={{ ...field, padding: '4px 8px', fontSize:17 }} />
                   ) : (
-                    <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--t1)' }}>{d.name || 'Ops tablet'}</div>
+                    <div style={{ fontSize:17, fontWeight: 600, color: 'var(--t1)' }}>{d.name || 'Ops tablet'}</div>
                   )}
-                  <div style={{ fontSize: 11.5, color: 'var(--t3)', marginTop: 2 }}>{online ? 'Online now' : `Last seen ${relTime(d.lastSeenAt)}`}{d.active ? '' : ' · inactive'}</div>
+                  <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>{online ? 'Online now' : `Last seen ${relTime(d.lastSeenAt)}`}{d.active ? '' : ' · inactive'}</div>
                 </div>
                 <button onClick={() => setRenaming({ id: d.id, name: d.name || '' })} title="Rename" style={iconBtn}><Icon name="edit" size={15} /></button>
                 <button onClick={() => remove(d)} title="Unpair" style={{ ...iconBtn, color: 'var(--red)' }}><Icon name="close" size={15} /></button>

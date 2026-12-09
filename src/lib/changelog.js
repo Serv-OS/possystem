@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    v: '5.12.259',
+    date: '9 Dec 2026',
+    items: [
+      'Back Office, Operations: new look on all ten pages (Compliance, Temperature, Checklists, Prep schedule, Maintenance, Alert rules, Calendar, Documents, Forms, Devices). Bigger text, bigger buttons and boxes, the same header card as the rest, and every page uses the whole screen.',
+      'Back Office, Reports: Shifts, Close day, Petty cash and Tables Ready have the new look too.',
+      'Clearer words on these pages, for example "A shift normally opens by itself when the POS starts".',
+    ],
+  },
+  {
     v: '5.12.258',
     date: '9 Dec 2026',
     items: [

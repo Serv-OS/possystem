@@ -35,8 +35,8 @@ test('Back Office: Operations has Documents and Forms, and both render', () => {
   assert.ok(ia, 'the Operations group is in the sidebar');
   assert.match(ia[1], /\['ops-documents','Documents'\]/);
   assert.match(ia[1], /\['ops-forms','Forms'\]/);
-  assert.match(bo, /section === 'ops-documents'\s+&& <OpsDocuments \/>/);
-  assert.match(bo, /section === 'ops-forms'\s+&& <OpsForms \/>/);
+  assert.match(bo, /section === 'ops-documents'\s+&& <InventoryLook where="Operations"><OpsDocuments \/><\/InventoryLook>/);
+  assert.match(bo, /section === 'ops-forms'\s+&& <InventoryLook where="Operations"><OpsForms \/><\/InventoryLook>/);
 });
 
 test('Operations tablet: Home tiles open Documents and Forms (also the Manager app Ops tab)', () => {
