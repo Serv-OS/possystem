@@ -11,7 +11,7 @@ export default function WhichSiteDialog({ label, sites, pickerName, onPick, onCl
   const list = Array.isArray(sites) ? sites : [];
   return (
     <Modal title={`${label}: which site?`} onClose={onClose} width={460}>
-      <div style={{ ...ui.sub, fontSize: 13, marginBottom: 12 }}>
+      <div style={{ ...ui.sub, fontSize:16, marginBottom: 12 }}>
         The picker is on {pickerName || 'All sites'}. This belongs to one site.
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>

@@ -87,7 +87,7 @@ export default function ChangePricesModal({ target, sites, onDone, onClose, sect
               <input type="date" value={fromDay} onChange={(e) => edit(setFromDay)(e.target.value)} aria-label="From a date"
                 style={{ ...ui.input, width: 170, ...(fromDay ? { border: '1px solid var(--acc)' } : {}) }} />
               {/* Safari draws today in grey in an empty date box: the words say whether a day is set. */}
-              <span style={{ fontSize: 12, color: fromDay ? 'var(--t1)' : 'var(--t3)', fontWeight: fromDay ? 700 : 400 }}>
+              <span style={{ fontSize:15, color: fromDay ? 'var(--t1)' : 'var(--t3)', fontWeight: fromDay ? 700 : 400 }}>
                 {dateBoxWords(fromDay, { set: 'From', empty: 'No day picked yet.' })}
               </span>
             </>

@@ -183,7 +183,7 @@ export default function AddItemModal({ orgCtx = null, local = false, presetSites
             return (
               <button key={a.id} type="button" aria-pressed={on}
                 onClick={() => set('allergens', on ? form.allergens.filter((x) => x !== a.id) : [...form.allergens, a.id])}
-                style={{ fontSize: 12, padding: '5px 10px', borderRadius: 6, cursor: 'pointer', fontFamily: 'inherit', background: on ? 'var(--bg3)' : 'var(--bg2)', color: on ? 'var(--t1)' : 'var(--t3)', border: `1px solid ${on ? 'var(--acc)' : 'var(--bdr)'}` }}>
+                style={{ fontSize:15, padding: '5px 10px', borderRadius: 6, cursor: 'pointer', fontFamily: 'inherit', background: on ? 'var(--bg3)' : 'var(--bg2)', color: on ? 'var(--t1)' : 'var(--t3)', border: `1px solid ${on ? 'var(--acc)' : 'var(--bdr)'}` }}>
                 {a.label}
               </button>
             );

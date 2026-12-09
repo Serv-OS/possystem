@@ -10,8 +10,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { filterItems, categoriesOf, visibleRows, RENDER_STEP } from '../lib/stock/areaRules';
 import { displayInUnits } from '../lib/stock/uom';
 
-const fieldStyle = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize: 13, outline: 'none', boxSizing: 'border-box' };
-const chip = (on) => ({ fontSize: 11, padding: '4px 9px', borderRadius: 5, cursor: 'pointer', background: on ? 'var(--bg3)' : 'transparent', color: on ? 'var(--t1)' : 'var(--t3)', border: '1px solid ' + (on ? 'var(--bg3)' : 'var(--bdr2, var(--bdr))') });
+const fieldStyle = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize:16, outline: 'none', boxSizing: 'border-box' };
+const chip = (on) => ({ fontSize:15, padding: '4px 9px', borderRadius: 5, cursor: 'pointer', background: on ? 'var(--bg3)' : 'transparent', color: on ? 'var(--t1)' : 'var(--t3)', border: '1px solid ' + (on ? 'var(--bg3)' : 'var(--bdr2, var(--bdr))') });
 
 /**
  * @param items      stock items (fetchInventoryItems shape: id, name, sku, category, areaId, supplierProducts, onHand, baseUnit, packaging)
@@ -68,26 +68,26 @@ export default function StockItemPicker({ items = [], areas = [], suppliers = []
           </>
         )}
         {categories.length > 0 && (
-          <select value={category} onChange={(e) => changeCategory(e.target.value)} style={{ ...fieldStyle, width: 'auto', padding: '4px 8px', fontSize: 11 }}>
+          <select value={category} onChange={(e) => changeCategory(e.target.value)} style={{ ...fieldStyle, width: 'auto', padding: '4px 8px', fontSize:15 }}>
             <option value="">Any category</option>
             {categories.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
         )}
         {suppliers.length > 0 && !fixed.supplierId && (
-          <select value={supplierId} onChange={(e) => changeSupplier(e.target.value)} style={{ ...fieldStyle, width: 'auto', padding: '4px 8px', fontSize: 11 }}>
+          <select value={supplierId} onChange={(e) => changeSupplier(e.target.value)} style={{ ...fieldStyle, width: 'auto', padding: '4px 8px', fontSize:15 }}>
             <option value="">Any supplier</option>
             {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
         )}
       </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, color: 'var(--t3)' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize:15, color: 'var(--t3)' }}>
         <span>{shown.length.toLocaleString('en-GB')} shown · {sel.size.toLocaleString('en-GB')} ticked</span>
         {shown.length > 0 && (allShownOn
           ? <button onClick={clearShown} style={chip(false)}>Untick all {shown.length.toLocaleString('en-GB')} shown</button>
           : <button onClick={selectShown} style={chip(false)}>Select all {shown.length.toLocaleString('en-GB')} shown</button>)}
       </div>
       <div ref={listRef} style={{ height, overflowY: 'auto', border: '1px solid var(--bdr)', borderRadius: 8, background: 'var(--bg1)' }}>
-        {shown.length === 0 && <div style={{ padding: 14, fontSize: 12.5, color: 'var(--t3)' }}>{emptyText}</div>}
+        {shown.length === 0 && <div style={{ padding: 14, fontSize:16, color: 'var(--t3)' }}>{emptyText}</div>}
         {shown.slice(0, visible).map((it) => {
           const on = sel.has(it.id);
           const oh = displayInUnits(Number(it.onHand || 0), { baseUnit: it.baseUnit, formats: it.packaging || [] });
@@ -96,18 +96,18 @@ export default function StockItemPicker({ items = [], areas = [], suppliers = []
             <label key={it.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px', borderBottom: '1px solid var(--bg2)', cursor: 'pointer', background: on ? 'var(--bg2)' : 'transparent' }}>
               <input type="checkbox" checked={on} onChange={() => toggle(it.id)} />
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 13, color: 'var(--t1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.name}</div>
-                <div style={{ fontSize: 11, color: 'var(--t3)', marginTop: 1 }}>
+                <div style={{ fontSize:16, color: 'var(--t1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.name}</div>
+                <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 1 }}>
                   {[it.sku, it.category, area || (areas.length ? 'No area' : null)].filter(Boolean).join(' · ')}
                 </div>
               </div>
-              <div style={{ fontSize: 12, color: 'var(--t2)', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{oh.qty} {oh.label}</div>
+              <div style={{ fontSize:15, color: 'var(--t2)', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{oh.qty} {oh.label}</div>
               {rowRight ? <div style={{ flexShrink: 0 }}>{rowRight(it)}</div> : null}
             </label>
           );
         })}
         {visible < shown.length && (
-          <div ref={sentinel} style={{ padding: 10, textAlign: 'center', fontSize: 11, color: 'var(--t4)' }}>
+          <div ref={sentinel} style={{ padding: 10, textAlign: 'center', fontSize:15, color: 'var(--t4)' }}>
             Showing {visible.toLocaleString('en-GB')} of {shown.length.toLocaleString('en-GB')} ...
             <button onClick={() => setChunks((c) => c + 1)} style={{ ...chip(false), marginLeft: 8 }}>Show more</button>
           </div>

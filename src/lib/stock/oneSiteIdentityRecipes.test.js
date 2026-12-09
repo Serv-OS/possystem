@@ -95,7 +95,7 @@ test('the router: Loading while the scope loads, then today\'s screen for a one 
   assert.deepEqual(lines, [
     'const sc = useStockScope();',
     "const [open, setOpen] = useState(null); // { recipeId, tab, siteId } ('new' for a new recipe)",
-    "if (!sc.ready) return <div style={{ padding: 16, color: 'var(--t3)', fontSize: 13 }}>Loading…</div>;",
+    "if (!sc.ready) return <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>Loading…</div>;",
     'if (!sc.multi) return <RecipesSite siteId={siteId} />;',
   ], 'no other hook or render runs before the one site branch');
   assert.match(src, /if \(!open && sc\.peekOpen\?\.\('recipes'\)\?\.recipeId\) return <OpenOnArrival take=\{sc\.takeOpen\} onOpen=\{setOpen\} \/>;/);

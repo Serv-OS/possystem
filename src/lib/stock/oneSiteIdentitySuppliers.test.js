@@ -70,7 +70,7 @@ test('the router sends a one site company straight to SuppliersSplit and nothing
   // the body, in order: the scope, not ready, one site, an open supplier, the list
   const body = r.slice(r.indexOf('export default function Suppliers('));
   const lines = ['const sc = useStockScope();',
-    "if (!sc.ready) return <div style={{ padding: 16, color: 'var(--t3)', fontSize: 13 }}>Loading…</div>;",
+    "if (!sc.ready) return <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>Loading…</div>;",
     'if (!sc.multi) return <SuppliersSplit siteId={siteId} />;',
     // integrator (Drop 1): a supplier another screen asked for opens on arrival, multi site only
     "if (!open && sc.peekOpen?.('suppliers')?.id) return <OpenOnArrival take={sc.takeOpen} onOpen={setOpen} />;",

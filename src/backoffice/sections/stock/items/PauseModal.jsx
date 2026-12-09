@@ -27,7 +27,7 @@ function DateBox({ label, value, onChange, min, set, empty }) {
     <Field label={label}>
       <input type="date" value={value} min={min} onChange={(e) => onChange(e.target.value)} aria-label={label}
         style={{ ...dateBox, ...(value ? { border: '1px solid var(--acc)' } : {}) }} />
-      <div style={{ ...ui.row, gap: 6, marginTop: 4, fontSize: 12, color: value ? 'var(--t1)' : 'var(--t3)', fontWeight: value ? 700 : 400 }}>
+      <div style={{ ...ui.row, gap: 6, marginTop: 4, fontSize:15, color: value ? 'var(--t1)' : 'var(--t3)', fontWeight: value ? 700 : 400 }}>
         <span>{dateBoxWords(value, { set, empty })}</span>
         {value && <Btn kind="link" small onClick={() => onChange('')}>Clear</Btn>}
       </div>

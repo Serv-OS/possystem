@@ -12,7 +12,7 @@ import OrdersCompany from './purchasing/OrdersCompany';
 
 export default function PurchaseOrders({ orgCtx = null, siteId = null } = {}) {
   const sc = useStockScope();
-  if (!sc.ready) return <div style={{ padding: 16, color: 'var(--t3)', fontSize: 13 }}>Loading…</div>;
+  if (!sc.ready) return <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>Loading…</div>;
   if (!sc.multi) return <PurchaseOrdersSite siteId={siteId} />;
   return <OrdersCompany orgCtx={orgCtx} />;
 }
