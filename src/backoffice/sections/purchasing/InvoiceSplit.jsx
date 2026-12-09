@@ -11,7 +11,7 @@ import { stockTaxWords } from '../../../lib/stock/stockRegion';
 import { stockApi } from '../../../lib/stock/stockApi';
 import { moneyWords } from '../../../lib/stock/purchasingRules';
 import { splitCheck } from '../../../lib/stock/purchasingWords';
-import { Modal, Btn, TableWrap, Th, Td, ErrorLine, ui } from '../stock/stockUi';
+import { Modal, Btn, TableWrap, Th, Td, ErrorLine, uiSv as ui } from '../stock/stockUi';
 
 export default function InvoiceSplit({ invoice, onDone, onClose }) {
   const sc = useStockScope();
@@ -54,7 +54,7 @@ export default function InvoiceSplit({ invoice, onDone, onClose }) {
   return (
     <Modal title="Split by site" sub={`Invoice ${invoice.invoice_number || ''} from ${invoice.supplier_name || 'the supplier'}: ${moneyWords(invoice.total, symbol)}`} onClose={onClose} width={680}
       footer={<>
-        <span style={{ fontSize: 13, color: check.ok ? 'var(--t2)' : 'var(--red)' }}>{check.ok ? `Adds up to ${moneyWords(check.sum, symbol)}` : check.words}</span>
+        <span style={{ fontSize:16, color: check.ok ? 'var(--t2)' : 'var(--red)' }}>{check.ok ? `Adds up to ${moneyWords(check.sum, symbol)}` : check.words}</span>
         <span style={{ marginLeft: 'auto' }} />
         <Btn onClick={onClose}>Cancel</Btn>
         <Btn kind="primary" disabled={busy || !check.ok} onClick={save}>{busy ? 'Saving…' : 'Save split'}</Btn>

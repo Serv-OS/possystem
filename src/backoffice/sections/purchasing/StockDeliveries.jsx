@@ -10,7 +10,7 @@ import { stockApi } from '../../../lib/stock/stockApi';
 import { listSites } from '../../../lib/stock/supplierListRules';
 import { dayWords } from '../../../lib/stock/purchasingRules';
 import { PILLS, DUE_PILLS } from '../../../lib/stock/purchasingWords';
-import { PageHead, TabBar, TableWrap, Th, Td, Pill, Btn, ShowMore, ErrorLine, EmptyLine, ui } from '../stock/stockUi';
+import { PageHead, TabBar, TableWrap, Th, Td, Pill, Btn, ShowMore, ErrorLine, EmptyLine, uiSv as ui } from '../stock/stockUi';
 import ReceivePanel from './ReceivePanel';
 
 const GROUPS = ['today', 'coming', 'overdue', 'kitchen'];
@@ -75,7 +75,7 @@ export default function StockDeliveries({ orgCtx = null }) {
       {loading ? <EmptyLine>Loading…</EmptyLine> : !list.length ? <EmptyLine>Nothing here.</EmptyLine> : <TableWrap minWidth={820}>{head}<tbody>{list.map((r) => row(r))}</tbody></TableWrap>}
       {!loading && board.rows.kitchen.length > 0 && (
         <div style={{ marginTop: 20 }}>
-          <div style={{ fontSize: 13, fontWeight: 700 }}>From the central kitchen</div>
+          <div style={{ fontSize:17, fontWeight: 700 }}>From the central kitchen</div>
           <div style={{ ...ui.sub, marginBottom: 8 }}>Arrives as a transfer. Receive it in Transfers.</div>
           <TableWrap minWidth={820}>{head}<tbody>{board.rows.kitchen.map((r) => row(r, true))}</tbody></TableWrap>
         </div>

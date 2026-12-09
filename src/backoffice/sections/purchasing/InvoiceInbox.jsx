@@ -9,7 +9,7 @@ import { useStockScope } from '../../StockScope';
 import { stockApi } from '../../../lib/stock/stockApi';
 import { placedWords, inboxLine } from '../../../../supabase/functions/_shared/invoiceInbox.js';
 import { atWords } from '../../../lib/stock/purchasingWords';
-import { Btn, Segmented, TableWrap, Th, Td, ShowMore, ErrorLine, EmptyLine, Notice, ui } from '../stock/stockUi';
+import { Btn, Segmented, TableWrap, Th, Td, ShowMore, ErrorLine, EmptyLine, Notice, uiSv as ui } from '../stock/stockUi';
 import { usePaged, useSiteZones } from './usePaged';
 
 const STATUSES = [{ value: 'waiting', label: 'Waiting' }, { value: 'placed', label: 'Placed' }, { value: 'posted', label: 'Posted' }, { value: 'ignored', label: 'Ignored' }];

@@ -15,7 +15,7 @@ import { pickSupplierProduct } from '../../../lib/stock/costing';
 import { receivePurchaseOrder, savePartReceive, attachInvoiceToPO, KITCHEN_RECEIVE_WORDS } from '../../../lib/stock/purchasing';
 import { moneyWords } from '../../../lib/stock/purchasingRules';
 import { tempCheck, SUBSTITUTE_NOTICE, ACCEPT_MAX_C } from '../../../lib/stock/purchasingWords';
-import { Sheet, Btn, Field, TableWrap, Th, Td, Notice, ErrorLine, EmptyLine, ui } from '../stock/stockUi';
+import { Sheet, Btn, Field, TableWrap, Th, Td, Notice, ErrorLine, EmptyLine, uiSv as ui } from '../stock/stockUi';
 import { useSiteMoney } from '../stock/useSiteCurrency';
 import { stockTaxWords } from '../../../lib/stock/stockRegion';
 
@@ -106,7 +106,7 @@ export default function ReceivePanel({ po, onDone, onClose }) {
   return (
     <Sheet title={`Receive ${po.reference || 'order'}`} sub={`${po.supplier_name || ''} at ${po.site_name || 'this site'}`} onClose={onClose} width={760}
       footer={<>
-        <span style={{ fontSize: 13 }}>Received value <b>{moneyWords(total, symbol)}</b> {tw.exTax}</span>
+        <span style={{ fontSize:16 }}>Received value <b>{moneyWords(total, symbol)}</b> {tw.exTax}</span>
         <span style={{ marginLeft: 'auto' }} />
         <Btn disabled={busy} onClick={saveLater}>Save for later</Btn>
         <Btn kind="primary" disabled={busy || !lines?.length || t.tooWarm} onClick={finish}>{busy ? 'Saving…' : 'Finish'}</Btn>
@@ -119,7 +119,7 @@ export default function ReceivePanel({ po, onDone, onClose }) {
           <tbody>
             {lines.map((l) => (
               <tr key={l.id}>
-                <Td>{l.description}{subs.has(l.id) && <div style={{ fontSize: 11.5, color: 'var(--amber, #F5A623)', marginTop: 3 }}>{SUBSTITUTE_NOTICE}</div>}</Td>
+                <Td>{l.description}{subs.has(l.id) && <div style={{ fontSize:15, color: 'var(--amber, #F5A623)', marginTop: 3 }}>{SUBSTITUTE_NOTICE}</div>}</Td>
                 <Td num grey>{Number(l.qty_packs)}</Td>
                 <Td right><input inputMode="decimal" value={got[l.id]?.qty ?? ''} onChange={(e) => set(l.id, 'qty', e.target.value)} style={{ ...ui.input, width: 70, textAlign: 'right' }} aria-label={`Received, ${l.description}`} /></Td>
                 <Td right><input inputMode="decimal" value={got[l.id]?.price ?? ''} onChange={(e) => set(l.id, 'price', e.target.value)} style={{ ...ui.input, width: 80, textAlign: 'right' }} aria-label={`Price, ${l.description}`} /></Td>
@@ -141,7 +141,7 @@ export default function ReceivePanel({ po, onDone, onClose }) {
         <Field label="Temperature (C)" hint={t.tooWarm ? `Over ${ACCEPT_MAX_C} C: turn it away.` : null} style={{ marginBottom: 0 }}>
           <input inputMode="decimal" value={temp} onChange={(e) => setTemp(e.target.value)} disabled={dry} style={{ ...ui.input, width: 100 }} aria-label="Temperature" />
         </Field>
-        <label style={{ fontSize: 13, display: 'inline-flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={dry} onChange={(e) => setDry(e.target.checked)} /> Dry goods (no temperature)</label>
+        <label style={{ fontSize:16, display: 'inline-flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={dry} onChange={(e) => setDry(e.target.checked)} /> Dry goods (no temperature)</label>
         <Field label="Photo of the note" style={{ marginBottom: 0 }}>
           <input type="file" accept="image/*,application/pdf" onChange={(e) => setPhoto(e.target.files?.[0] || null)} aria-label="Photo of the note" />
         </Field>

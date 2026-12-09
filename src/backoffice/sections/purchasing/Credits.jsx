@@ -16,7 +16,7 @@ import { listSites } from '../../../lib/stock/supplierListRules';
 import { fnErrorText } from '../../../lib/stock/purchasing';
 import { dayWords, moneyWords } from '../../../lib/stock/purchasingRules';
 import { creditPill, creditReasonWords, CREDIT_TABS } from '../../../lib/stock/purchasingWords';
-import { PageHead, TabBar, TableWrap, Th, Td, Pill, Btn, ShowMore, ErrorLine, EmptyLine, useConfirm, ui } from '../stock/stockUi';
+import { PageHead, TabBar, TableWrap, Th, Td, Pill, Btn, ShowMore, ErrorLine, EmptyLine, useConfirm, uiSv as ui } from '../stock/stockUi';
 import { usePaged } from './usePaged';
 import CreditRequestModal from './CreditRequestModal';
 import CreditNoteModal from './CreditNoteModal';
@@ -72,11 +72,11 @@ export default function Credits({ orgCtx = null }) {
     if (!xeroSites[r.location_id]) return null;
     const st = xeroDocs[n.id];
     if (st === 'busy') return <span style={ui.sub}>Sending to Xero</span>;
-    if (st && st.link) return <a href={st.link} target="_blank" rel="noreferrer" style={{ fontSize: 12, fontWeight: 700, color: 'var(--acc)', textDecoration: 'none' }}>In Xero</a>;
-    if (st && !st.link && !st.error) return <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--grn)' }}>In Xero</span>;
+    if (st && st.link) return <a href={st.link} target="_blank" rel="noreferrer" style={{ fontSize:15, fontWeight: 700, color: 'var(--acc)', textDecoration: 'none' }}>In Xero</a>;
+    if (st && !st.link && !st.error) return <span style={{ fontSize:15, fontWeight: 700, color: 'var(--grn)' }}>In Xero</span>;
     return (
       <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
-        {st && st.error ? <span style={{ fontSize: 12, color: 'var(--red, #c0392b)' }} title={st.error}>Failed</span> : null}
+        {st && st.error ? <span style={{ fontSize:15, color: 'var(--red, #c0392b)' }} title={st.error}>Failed</span> : null}
         <Btn small onClick={() => sendNote(r, n)}>{st && st.error ? 'Retry Xero' : 'Send to Xero'}</Btn>
       </span>
     );

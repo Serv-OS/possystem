@@ -10,7 +10,7 @@ import { stockApi } from '../../../lib/stock/stockApi';
 import { fetchSuppliers } from '../../../lib/stock/data';
 import { moneyWords } from '../../../lib/stock/purchasingRules';
 import { CREDIT_REASONS } from '../../../lib/stock/purchasingWords';
-import { Modal, Btn, Field, TableWrap, Th, Td, ErrorLine, ui } from '../stock/stockUi';
+import { Modal, Btn, Field, TableWrap, Th, Td, ErrorLine, uiSv as ui } from '../stock/stockUi';
 
 const blank = () => ({ description: '', qty: '1', unit_price_charged: '', unit_price_agreed: '', inventory_item_id: null });
 const lineAmount = (l) => {
@@ -57,7 +57,7 @@ export default function CreditRequestModal({ request = null, onDone, onClose }) 
   };
   return (
     <Modal title={request?.id ? 'Credit request' : 'New credit request'} onClose={onClose} width={760} dirty
-      footer={<><span style={{ fontSize: 13 }}>Amount <b>{moneyWords(total, symbol)}</b></span><span style={{ marginLeft: 'auto' }} /><Btn onClick={onClose}>Cancel</Btn><Btn kind="primary" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</Btn></>}>
+      footer={<><span style={{ fontSize:16 }}>Amount <b>{moneyWords(total, symbol)}</b></span><span style={{ marginLeft: 'auto' }} /><Btn onClick={onClose}>Cancel</Btn><Btn kind="primary" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</Btn></>}>
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
         <Field label="Site">
           <select value={loc} onChange={(e) => { setLoc(e.target.value); setSupplierId(''); }} disabled={!!request?.id} style={{ ...ui.input, width: 200 }} aria-label="Site">

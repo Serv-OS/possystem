@@ -14,11 +14,11 @@ export default function BudgetBar({ budget, basketTotal = 0, symbol = currencySy
   const used = Math.min(100, total > 0 ? ((Number(budget.spent) || 0) + (Number(basketTotal) || 0)) / total * 100 : 0);
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginTop: 10, padding: '10px 14px', borderRadius: 14, background: 'var(--bg1)', border: '1px solid var(--bdr)' }}>
-      <div style={{ fontSize: 13 }}><b>{w.title}</b> <span style={{ color: 'var(--t3)' }}>{w.rule}</span></div>
+      <div style={{ fontSize:16 }}><b>{w.title}</b> <span style={{ color: 'var(--t3)' }}>{w.rule}</span></div>
       <div style={{ flex: '1 1 120px', height: 6, borderRadius: 4, background: 'var(--bg3)', overflow: 'hidden', minWidth: 80 }}>
         <div style={{ width: `${used}%`, height: '100%', background: w.over ? 'var(--red)' : 'var(--acc)' }} />
       </div>
-      <div style={{ fontSize: 13, fontVariantNumeric: 'tabular-nums' }}>{w.right}</div>
+      <div style={{ fontSize:16, fontVariantNumeric: 'tabular-nums' }}>{w.right}</div>
       {w.over && <Pill tone={PILLS.overBudget.tone}>{PILLS.overBudget.text}</Pill>}
     </div>
   );

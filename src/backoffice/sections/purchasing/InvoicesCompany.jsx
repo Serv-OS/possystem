@@ -14,7 +14,7 @@ import { listSites } from '../../../lib/stock/supplierListRules';
 import { xeroPushBill } from '../../../lib/xero';
 import { dayWords, moneyWords } from '../../../lib/stock/purchasingRules';
 import { matchPill, LOCKED_PILL, MATCH_PILLS } from '../../../lib/stock/purchasingWords';
-import { PageHead, TabBar, TableWrap, Th, Td, Pill, Btn, ShowMore, ErrorLine, EmptyLine, ui } from '../stock/stockUi';
+import { PageHead, TabBar, TableWrap, Th, Td, Pill, Btn, ShowMore, ErrorLine, EmptyLine, uiSv as ui } from '../stock/stockUi';
 import PickASite from '../stock/PickASite';
 import { usePaged } from './usePaged';
 import InvoicesSite from './InvoicesSite';

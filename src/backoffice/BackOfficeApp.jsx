@@ -1319,17 +1319,17 @@ export default function BackOfficeApp() {
           {section === 'ops-forms'       && <OpsForms />}
           {section === 'waitlist'          && <WaitlistConfig setSection={setSection} />}
           {section === 'waitlist-insights' && <WaitlistInsights />}
-          {section === 'suppliers'  && <Suppliers siteId={stockSiteId} />}
-          {section === 'purchase-orders' && <PurchaseOrders orgCtx={orgCtx} siteId={stockSiteId} />}
-          {section === 'price-changes' && <PriceChanges orgCtx={orgCtx} siteId={stockSiteId} />}
-          {section === 'invoices'   && <Invoices orgCtx={orgCtx} siteId={stockSiteId} />}
-          {section === 'order-pad'  && <OrderPad siteId={stockSiteId} orgCtx={orgCtx} />}
+          {section === 'suppliers'  && <InventoryLook where="Purchasing"><Suppliers siteId={stockSiteId} /></InventoryLook>}
+          {section === 'purchase-orders' && <InventoryLook where="Purchasing"><PurchaseOrders orgCtx={orgCtx} siteId={stockSiteId} /></InventoryLook>}
+          {section === 'price-changes' && <InventoryLook where="Purchasing"><PriceChanges orgCtx={orgCtx} siteId={stockSiteId} /></InventoryLook>}
+          {section === 'invoices'   && <InventoryLook where="Purchasing"><Invoices orgCtx={orgCtx} siteId={stockSiteId} /></InventoryLook>}
+          {section === 'order-pad'  && <InventoryLook where="Purchasing"><OrderPad siteId={stockSiteId} orgCtx={orgCtx} /></InventoryLook>}
           <Suspense fallback={<div style={{ padding:24, color:'var(--t3)', fontSize:13 }}>Loading…</div>}>
-          {section === 'due-to-order' && <DueToOrder orgCtx={orgCtx} />}
-          {section === 'forecast'   && <StockSiteGate oneSiteId={stockSiteId}>{(id) => <Forecast orgCtx={orgCtx} siteId={id} />}</StockSiteGate>}
-          {section === 'stock-deliveries' && <StockDeliveries orgCtx={orgCtx} />}
-          {section === 'credits'    && <Credits orgCtx={orgCtx} />}
-          {section === 'budgets'    && <Budgets orgCtx={orgCtx} />}
+          {section === 'due-to-order' && <InventoryLook where="Purchasing"><DueToOrder orgCtx={orgCtx} /></InventoryLook>}
+          {section === 'forecast'   && <InventoryLook where="Purchasing"><StockSiteGate oneSiteId={stockSiteId}>{(id) => <Forecast orgCtx={orgCtx} siteId={id} />}</StockSiteGate></InventoryLook>}
+          {section === 'stock-deliveries' && <InventoryLook where="Purchasing"><StockDeliveries orgCtx={orgCtx} /></InventoryLook>}
+          {section === 'credits'    && <InventoryLook where="Purchasing"><Credits orgCtx={orgCtx} /></InventoryLook>}
+          {section === 'budgets'    && <InventoryLook where="Purchasing"><Budgets orgCtx={orgCtx} /></InventoryLook>}
           {section === 'central-kitchen' && <InventoryLook where="Produce"><CentralKitchen orgCtx={orgCtx} /></InventoryLook>}
           </Suspense>
           {section === 'profiles'   && <DeviceProfiles />}

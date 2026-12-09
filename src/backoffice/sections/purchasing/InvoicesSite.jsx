@@ -33,8 +33,8 @@ import { useSiteStockContext } from '../../../lib/stock/siteContext';
 import { stockTaxWords, purchaseRateDec } from '../../../lib/stock/stockRegion';
 import { knownCode } from '../../../lib/stock/siteMoney';
 
-const field = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize: 13, outline: 'none', boxSizing: 'border-box' };
-const lbl = { display: 'block', fontSize: 11, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 5 };
+const field = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize:16, outline: 'none', boxSizing: 'border-box' };
+const lbl = { display: 'block', fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 5 };
 
 // v5.11.64: a read line is matched by the supplier's product code first, then our SKU, then the
 // name (the old scoring, unchanged). The rule lives in purchasingRules.matchScannedLine and is
@@ -75,7 +75,7 @@ export default function InvoicesSite({ siteId = null } = {}) {
   const [scanning, setScanning] = useState(false);
   const [review, setReview] = useState(null);   // { header, lines }
   const [posting, setPosting] = useState(false);
-  const [pendingFile, setPendingFile] = useState(null);   // the scanned file — stored + attached to the Xero bill
+  const [pendingFile, setPendingFile] = useState(null);   // the scanned file, stored + attached to the Xero bill
   const [xeroOn, setXeroOn] = useState(false);
   const [xeroPush, setXeroPush] = useState({});            // invoiceId -> 'busy' | {link} | {error}
   const [venueTz, setVenueTz] = useState(null);
@@ -216,7 +216,7 @@ export default function InvoicesSite({ siteId = null } = {}) {
     }, review.lines.map(l => ({ ...sent(l), flags: lineInfo(l).flag ? [lineInfo(l).flag] : [] })), locId, { areaId: landArea || null });
     setPosting(false);
     if (error) { showToast?.(error.message, 'error'); return; }
-    showToast?.(text || `Posted invoice — ${matched.length} line${matched.length === 1 ? '' : 's'} received`, 'success');
+    showToast?.(text || `Posted invoice, ${matched.length} line${matched.length === 1 ? '' : 's'} received`, 'success');
     setReview(null); setPendingFile(null); await reload();
   };
 
@@ -242,42 +242,41 @@ export default function InvoicesSite({ siteId = null } = {}) {
         // v5.5.923 — ONLY a POSTED invoice may go to Xero. PO-attached paperwork rows are
         // status REVIEW with a null total; pushing one created an AUTHORISED £0 bill in the
         // venue's accounts AND the sync-log dedupe then blocked the real push forever.
-        if ((inv.status || '').toUpperCase() !== 'POSTED') return <span style={{ color: 'var(--t4)', fontSize: 11.5 }} title="Attached paperwork — post the invoice before sending it to Xero">not posted</span>;
+        if ((inv.status || '').toUpperCase() !== 'POSTED') return <span style={{ color: 'var(--t4)', fontSize:15 }} title="Attached paperwork, post the invoice before sending it to Xero">not posted</span>;
         const st = xeroPush[inv.id];
-        if (st === 'busy') return <span style={{ color: 'var(--t3)', fontSize: 12 }}>Sending…</span>;
-        if (st && st.link) return <a href={st.link} target="_blank" rel="noreferrer" style={{ color: 'var(--acc)', fontWeight: 700, fontSize: 12, textDecoration: 'none' }}>✓ In Xero ↗</a>;
-        if (st && !st.link && !st.error) return <span style={{ color: 'var(--grn)', fontSize: 12, fontWeight: 700 }}>✓ In Xero</span>;
-        return <button onClick={() => pushToXero(inv.id)} style={{ padding: '5px 11px', borderRadius: 9, border: '1px solid var(--bdr2)', background: 'var(--bg2)', color: 'var(--t1)', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>Push to Xero</button>;
+        if (st === 'busy') return <span style={{ color: 'var(--t3)', fontSize:15 }}>Sending…</span>;
+        if (st && st.link) return <a href={st.link} target="_blank" rel="noreferrer" style={{ color: 'var(--acc)', fontWeight: 700, fontSize:15, textDecoration: 'none' }}>✓ In Xero ↗</a>;
+        if (st && !st.link && !st.error) return <span style={{ color: 'var(--grn)', fontSize:15, fontWeight: 700 }}>✓ In Xero</span>;
+        return <button onClick={() => pushToXero(inv.id)} style={{ padding: '5px 11px', borderRadius: 9, border: '1px solid var(--bdr2)', background: 'var(--bg2)', color: 'var(--t1)', fontSize:15, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>Push to Xero</button>;
       },
     }] : []),
     /* eslint-disable-next-line react-hooks/exhaustive-deps */
   ], [supplierNameOf, xeroOn, xeroPush, venueTz, cur]);
 
   return (
-    <div style={{ height: '100%', overflowY: 'auto', background: 'var(--bg0)', padding: '22px 26px' }}>
+    <div style={{ height: '100%', overflowY: 'auto', background: 'var(--bg0)', padding: '28px 32px 48px', boxSizing: 'border-box' }}>
       <PageHeader
-        eyebrow="PURCHASING"
         title="Supplier invoices"
-        subtitle="Snap or upload an invoice / delivery note — it’s read automatically, you check it, then it updates stock and costs."
+        subtitle="Snap or upload an invoice or delivery note. It is read for you, you check it, then it updates stock and costs."
       />
 
       {!review && (
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 10, padding: '11px 18px', borderRadius: 12, background: 'var(--acc)', color: '#0b0c10', fontSize: 13.5, fontWeight: 700, cursor: scanning ? 'default' : 'pointer', opacity: scanning ? 0.6 : 1 }}>
+        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 10, padding: '11px 18px', borderRadius: 12, background: 'var(--acc)', color: '#0b0c10', fontSize:17, fontWeight: 700, cursor: scanning ? 'default' : 'pointer', opacity: scanning ? 0.6 : 1 }}>
           {scanning ? 'Scanning…' : <><Icon name="camera" size={16} />Scan / upload invoice</>}
           <input {...photoInputProps(undefined, 'image/*,application/pdf')} onChange={onFile} disabled={scanning} style={{ display: 'none' }} />
         </label>
       )}
 
       {review && (
-        <div style={{ background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 16, padding: 18, marginBottom: 24, maxWidth: 1000 }}>
+        <div style={{ background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 16, padding: 18, marginBottom: 24 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-            <div style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--t1)', letterSpacing: '-.2px' }}>Review invoice {review.header.ocrConfidence != null && <span style={{ fontSize: 11.5, color: 'var(--t3)', fontWeight: 500 }}>· {review.header.ocrConfidence}% confidence</span>}</div>
-            <button onClick={() => setReview(null)} style={{ background: 'transparent', border: '1px solid var(--bdr)', borderRadius: 9, padding: '5px 11px', color: 'var(--t3)', cursor: 'pointer', fontSize: 12.5, fontWeight: 600, fontFamily: 'inherit' }}>Discard</button>
+            <div style={{ fontSize:17, fontWeight: 700, color: 'var(--t1)' }}>Review invoice {review.header.ocrConfidence != null && <span style={{ fontSize:15, color: 'var(--t3)', fontWeight: 500 }}>· {review.header.ocrConfidence}% confidence</span>}</div>
+            <button onClick={() => setReview(null)} style={{ background: 'transparent', border: '1px solid var(--bdr)', borderRadius: 9, padding: '5px 11px', color: 'var(--t3)', cursor: 'pointer', fontSize:17, fontWeight: 600, fontFamily: 'inherit' }}>Discard</button>
           </div>
           {(() => {
             // 5.12.57: the reader says the invoice is in another currency than this site's
             const read = knownCode(review.header.rawJson?.currency);
-            return read && read !== cur ? <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--amber)', marginBottom: 12 }}><Icon name="warn" size={13} />This invoice reads in {read}, but this site is in {cur}. Check every amount before posting.</div> : null;
+            return read && read !== cur ? <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize:16, color: 'var(--amber)', marginBottom: 12 }}><Icon name="warn" size={13} />This invoice reads in {read}, but this site is in {cur}. Check every amount before posting.</div> : null;
           })()}
           <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: 12, marginBottom: 14 }}>
             <div><label style={lbl}>Supplier {review.header.supplierName ? `(read: ${review.header.supplierName})` : ''}</label>
@@ -293,9 +292,9 @@ export default function InvoicesSite({ siteId = null } = {}) {
           {/* Review grid — rows are addressed by ARRAY INDEX (updLine/rmLine), so this
               table is intentionally never sorted or reordered. Presentation only. */}
           <div style={{ border: '1px solid var(--bdr)', borderRadius: 12, overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize:16 }}>
             <thead><tr style={{ textAlign: 'left' }}>
-              {['On invoice', 'Match to stock item', 'Qty', 'Unit', 'Line total', tw.Tax, tw.keptInCost ? 'New unit cost (tax in)' : 'New unit cost (ex VAT)', ''].map(h => <th key={h} style={{ padding: '10px 10px', background: 'var(--bg2)', borderBottom: '1px solid var(--bdr)', color: 'var(--t3)', fontSize: 11.5, fontWeight: 600, whiteSpace: 'nowrap' }}>{h}</th>)}
+              {['On invoice', 'Match to stock item', 'Qty', 'Unit', 'Line total', tw.Tax, tw.keptInCost ? 'New unit cost (tax in)' : 'New unit cost (ex VAT)', ''].map(h => <th key={h} style={{ padding: '10px 10px', background: 'var(--bg2)', borderBottom: '1px solid var(--bdr)', color: 'var(--t3)', fontSize:15, fontWeight: 600, whiteSpace: 'nowrap' }}>{h}</th>)}
             </tr></thead>
             <tbody>
               {review.lines.map((l, i) => {
@@ -319,7 +318,7 @@ export default function InvoicesSite({ siteId = null } = {}) {
                         {taxRates.filter(r => r.active !== false).map(r => <option key={r.id} value={r.id}>{Math.round(Number(r.rate) * 100)}%</option>)}
                       </select>
                       {lineRateDec(l) > 0 && (
-                        <label title="Tick if the line total above already includes VAT" style={{ display: 'inline-flex', gap: 3, alignItems: 'center', fontSize: 10, color: 'var(--t3)', marginLeft: 5, cursor: 'pointer' }}>
+                        <label title="Tick if the line total above already includes VAT" style={{ display: 'inline-flex', gap: 3, alignItems: 'center', fontSize:15, color: 'var(--t3)', marginLeft: 5, cursor: 'pointer' }}>
                           <input type="checkbox" checked={l.priceIncludesTax === true} onChange={e => updLine(i, 'priceIncludesTax', e.target.checked)} /> inc
                         </label>
                       )}
@@ -327,8 +326,8 @@ export default function InvoicesSite({ siteId = null } = {}) {
                     </td>
                     <td style={{ padding: '7px 10px', borderBottom: '1px solid var(--bdr)', whiteSpace: 'nowrap' }}>
                       {info.newCost == null ? '—' : currencySymbol() + info.newCost.toFixed(4).replace(/0+$/, '').replace(/\.$/, '')}
-                      {info.flag && <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 700, color: info.flag.startsWith('↑') || info.flag === 'NEW' ? 'var(--red)' : info.flag.startsWith('↓') ? 'var(--grn)' : 'var(--t3)' }}>{info.flag === 'NEW' ? 'new item' : info.flag === 'UNIT?' ? 'unit?' : info.flag}</span>}
-                      {info.flag && info.wasCost != null && info.flag !== 'NEW' && info.flag !== 'UNIT?' && <span style={{ marginLeft: 5, fontSize: 10.5, color: 'var(--t4)' }} title="cost before this invoice">was {currencySymbol()}{info.wasCost.toFixed(4).replace(/0+$/, '').replace(/\.$/, '')}</span>}
+                      {info.flag && <span style={{ marginLeft: 6, fontSize:15, fontWeight: 700, color: info.flag.startsWith('↑') || info.flag === 'NEW' ? 'var(--red)' : info.flag.startsWith('↓') ? 'var(--grn)' : 'var(--t3)' }}>{info.flag === 'NEW' ? 'new item' : info.flag === 'UNIT?' ? 'unit?' : info.flag}</span>}
+                      {info.flag && info.wasCost != null && info.flag !== 'NEW' && info.flag !== 'UNIT?' && <span style={{ marginLeft: 5, fontSize:15, color: 'var(--t4)' }} title="cost before this invoice">was {currencySymbol()}{info.wasCost.toFixed(4).replace(/0+$/, '').replace(/\.$/, '')}</span>}
                     </td>
                     <td style={{ padding: '7px 10px', borderBottom: '1px solid var(--bdr)' }}><button onClick={() => rmLine(i)} style={{ background: 'transparent', border: 0, color: 'var(--t3)', cursor: 'pointer', fontSize: 15 }}>×</button></td>
                   </tr>
@@ -346,12 +345,12 @@ export default function InvoicesSite({ siteId = null } = {}) {
             const mismatch = read != null && Math.abs(gross - Number(read)) > 0.01;
             return (
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 16, flexWrap: 'wrap' }}>
-                <div style={{ fontSize: 13, color: 'var(--t1)', marginRight: 'auto' }}>
+                <div style={{ fontSize:16, color: 'var(--t1)', marginRight: 'auto' }}>
                   Subtotal ({tw.exTax}): <b>{money(net)}</b> · {tw.Tax}: <b>{money(vat)}</b>{tw.keptInCost ? ' (stays in the cost)' : ''} · Total: <b>{money(gross)}</b>
-                  {read != null && <span style={{ fontSize: 11, color: mismatch ? 'var(--amber)' : 'var(--t3)', marginLeft: 10 }}>{mismatch ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><Icon name="warn" size={12} />read total {money(read)} — check {tw.tax}/lines</span> : `✓ matches read total`}</span>}
+                  {read != null && <span style={{ fontSize:15, color: mismatch ? 'var(--amber)' : 'var(--t3)', marginLeft: 10 }}>{mismatch ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><Icon name="warn" size={12} />read total {money(read)}, check {tw.tax}/lines</span> : `✓ matches read total`}</span>}
                 </div>
                 {areas.length > 0 && (
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--t3)', fontWeight: 700 }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize:15, color: 'var(--t3)', fontWeight: 700 }}>
                     Lands in
                     <select value={landArea} onChange={e => setLandArea(e.target.value)} style={{ ...field, width: 'auto', minWidth: 170, fontWeight: 400 }} title="The stock area this delivery goes into. Move it on with a transfer.">
                       {!areas.some(a => a.isReceiving) && <option value="">Each item's own area</option>}
@@ -359,7 +358,7 @@ export default function InvoicesSite({ siteId = null } = {}) {
                     </select>
                   </label>
                 )}
-                <button onClick={post} disabled={posting} style={{ padding: '9px 18px', borderRadius: 12, background: 'var(--grn)', color: '#0b0c10', border: 0, fontFamily: 'inherit', fontSize: 13, fontWeight: 700, cursor: posting ? 'default' : 'pointer', opacity: posting ? 0.5 : 1 }}>{posting ? 'Posting…' : 'Post to stock'}</button>
+                <button onClick={post} disabled={posting} style={{ padding: '9px 18px', borderRadius: 12, background: 'var(--grn)', color: '#0b0c10', border: 0, fontFamily: 'inherit', fontSize:17, fontWeight: 700, cursor: posting ? 'default' : 'pointer', opacity: posting ? 0.5 : 1 }}>{posting ? 'Posting…' : 'Post to stock'}</button>
               </div>
             );
           })()}
@@ -367,7 +366,7 @@ export default function InvoicesSite({ siteId = null } = {}) {
       )}
 
       {/* History — read-only, real row ids, so sorting is safe here. */}
-      <div style={{ maxWidth: 860 }}>
+      <div>
         <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--t1)', letterSpacing: '-.3px', margin: '8px 0 8px' }}>Posted invoices</div>
         <SubToolbar count={`${history.length} invoice${history.length === 1 ? '' : 's'}`} />
         <ReportTable

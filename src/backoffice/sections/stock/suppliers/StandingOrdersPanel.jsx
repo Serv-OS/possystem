@@ -13,7 +13,7 @@ import { siteRows } from '../../../../lib/stock/supplierListRules';
 import { nextDelivery, dayWords } from '../../../../lib/stock/purchasingRules';
 import { standingRowWords } from '../../../../lib/stock/purchasingWords';
 import { buildScheduleCtx } from '../../../../lib/locationTime';
-import { Btn, Pill, Field, Modal, ErrorLine, EmptyLine, ui } from '../stockUi';
+import { Btn, Pill, Field, Modal, ErrorLine, EmptyLine, uiSv as ui } from '../stockUi';
 
 const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -61,7 +61,7 @@ function StandingForm({ supplier, rows, initial, onDone, onClose }) {
       <Field label="Delivery days" hint={delivers.length ? null : 'This supplier has no delivery days at this site yet.'}>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           {delivers.map((d) => (
-            <label key={d} style={{ fontSize: 13, display: 'inline-flex', gap: 5, alignItems: 'center' }}>
+            <label key={d} style={{ fontSize:16, display: 'inline-flex', gap: 5, alignItems: 'center' }}>
               <input type="checkbox" checked={dows.includes(d)} onChange={(e) => setDows((ds) => (e.target.checked ? [...ds, d].sort() : ds.filter((x) => x !== d)))} /> {DAY[d]}
             </label>
           ))}
@@ -144,7 +144,7 @@ export default function StandingOrdersPanel({ detail, reload }) {
         <div style={{ display: 'grid', gap: 8 }}>
           {list.map((so) => (
             <div key={so.id} style={{ ...ui.card, padding: '10px 14px', borderRadius: 12, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-              <div style={{ flex: '1 1 320px', fontSize: 13 }}>
+              <div style={{ flex: '1 1 320px', fontSize:16 }}>
                 {so.name ? <b>{so.name}. </b> : null}
                 {standingRowWords({ siteName: sc.siteName(so.location_id), lines: (so.stock_standing_order_lines || []).map((l) => ({ qty_packs: l.qty_packs, name: names[l.inventory_item_id] || 'item' })), dows: so.delivery_dows, held })}
               </div>

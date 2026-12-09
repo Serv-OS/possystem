@@ -123,13 +123,14 @@ export function Callout({ children }) {
 }
 
 export function Chips({ value, onChange, options }) {
+  const sv = useSvLook();
   return (
     <div style={{ display:'flex', gap:6, flexWrap:'wrap' }}>
       {options.map(o => {
         const on = value === o.id;
         return (
           <button key={o.id} onClick={()=>onChange(o.id)} style={{
-            padding:'5px 11px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', fontSize:12,
+            padding: sv ? '0 16px' : '5px 11px', minHeight: sv ? 44 : undefined, borderRadius: sv ? 12 : 9, cursor:'pointer', fontFamily:'inherit', fontSize: sv ? 16 : 12,
             fontWeight: on ? 600 : 500,
             border:`1px solid ${on ? 'transparent' : 'var(--bdr)'}`,
             background: on ? 'var(--acc-d)' : 'var(--bg1)',
@@ -142,13 +143,14 @@ export function Chips({ value, onChange, options }) {
 }
 
 export function SegToggle({ value, onChange, options }) {
+  const sv = useSvLook();
   return (
     <div style={{ display:'flex', background:'var(--bg3)', borderRadius:10, padding:3, flexShrink:0 }}>
       {options.map(o => {
         const on = value === o.id;
         return (
           <button key={o.id} onClick={()=>onChange(o.id)} style={{
-            border:'none', borderRadius:7, padding:'5px 12px', fontSize:12, cursor:'pointer', fontFamily:'inherit',
+            border:'none', borderRadius: sv ? 10 : 7, padding: sv ? '0 16px' : '5px 12px', minHeight: sv ? 40 : undefined, fontSize: sv ? 16 : 12, cursor:'pointer', fontFamily:'inherit',
             background: on ? 'var(--bg1)' : 'transparent', color: on ? 'var(--acc)' : 'var(--t3)',
             fontWeight: on ? 700 : 500, boxShadow: on ? '0 1px 2px rgba(0,0,0,.18)' : 'none',
           }}>{o.label}</button>
@@ -159,12 +161,13 @@ export function SegToggle({ value, onChange, options }) {
 }
 
 export function SearchField({ value, onChange, placeholder = 'Search…', width = 240 }) {
+  const sv = useSvLook();
   return (
     <div style={{ position:'relative', width, flexShrink:0 }}>
       <span style={{ position:'absolute', left:11, top:'50%', transform:'translateY(-50%)', fontSize:12, color:'var(--t4)', pointerEvents:'none', display:'flex' }}><Icon name="search" size={14}/></span>
       <input value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder} aria-label={placeholder}
-        style={{ width:'100%', height:38, borderRadius:11, border:'1.5px solid var(--bdr2)', background:'var(--bg1)',
-          color:'var(--t1)', fontFamily:'inherit', fontSize:13, padding:'0 12px 0 32px', outline:'none' }}
+        style={{ width:'100%', height: sv ? 48 : 38, borderRadius: sv ? 12 : 11, border:'1.5px solid var(--bdr2)', background:'var(--bg1)',
+          color:'var(--t1)', fontFamily:'inherit', fontSize: sv ? 17 : 13, padding:'0 12px 0 32px', outline:'none', boxSizing: sv ? 'border-box' : undefined }}
         onFocus={e=>{ e.target.style.borderColor='var(--acc)'; e.target.style.boxShadow='0 0 0 3px var(--acc-d)'; }}
         onBlur={e=>{ e.target.style.borderColor='var(--bdr2)'; e.target.style.boxShadow='none'; }}/>
     </div>
@@ -255,9 +258,10 @@ export function Tabs({ value, onChange, options }) {
  * totals:  optional [{ colKey, node }] rendered as a totals row
  */
 export function ReportTable({ columns, rows, sort, onSort, totals, empty = 'Nothing to show' }) {
-  const th = { fontSize:11.5, fontWeight:600, color:'var(--t3)', padding:'12px 18px',
+  const sv = useSvLook();
+  const th = { fontSize: sv ? 15 : 11.5, fontWeight:600, color:'var(--t3)', padding:'12px 18px',
     borderBottom:'1px solid var(--bdr)', textAlign:'left', whiteSpace:'nowrap', background:'var(--bg2)' };
-  const td = { padding:'14px 18px', fontSize:13, borderBottom:'1px solid var(--bdr)', color:'var(--t2)' };
+  const td = { padding:'14px 18px', fontSize: sv ? 17 : 13, borderBottom:'1px solid var(--bdr)', color:'var(--t2)' };
 
   return (
     <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:16, overflow:'hidden' }}>

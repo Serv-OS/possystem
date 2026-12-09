@@ -5,7 +5,7 @@
 import { useEffect, useState } from 'react';
 import { useStockScope } from '../../StockScope';
 import { normFocus } from '../../../lib/stock/stockAlertLinks';
-import { PageHead, TabBar, ui } from '../stock/stockUi';
+import { PageHead, TabBar, uiSv as ui } from '../stock/stockUi';
 import PickASite from '../stock/PickASite';
 import SupplierPricesTab from './SupplierPricesTab';
 import PriceChangesSite from './PriceChangesSite';
