@@ -1519,6 +1519,28 @@ async function registerWebOrigins(cfg: AdyenConfig, customDomain: string | null)
 // <slug>.serv-os.app, the addresses a venue still on Adyen test is opened
 // on), so a dev host Adyen refuses can no longer turn a live answer into ok
 // false. `host` is the main one, the key of the kept row.
+// Request a wallet payment method (Apple Pay / Google Pay) on a merchant, 9 Dec 2026. Market
+// from the config's region; the venue's business line (Balance Platform merchants need it) read
+// from its merchant_adyen_accounts row by store id. "Already exists" counts as ok.
+async function requestWalletMethod(cfg: AdyenConfig, merchant: string, storeId: string | null, type: 'applepay' | 'googlepay', extra: Record<string, unknown>): Promise<{ ok: boolean; id: string | null; verificationStatus: string | null; status: number; message: string }> {
+  const us = cfg.region === 'US';
+  let businessLineId: string | null = null;
+  if (storeId) {
+    try {
+      const { data } = await platformAdmin.from('merchant_adyen_accounts').select('business_line_id').eq('store_id', storeId).limit(1).maybeSingle();
+      businessLineId = (data as { business_line_id?: string | null } | null)?.business_line_id || null;
+    } catch { /* optional */ }
+  }
+  const body: Record<string, unknown> = {
+    type, currencies: [us ? 'USD' : 'GBP'], countries: [us ? 'US' : 'GB'], ...extra,
+    ...(storeId ? { storeIds: [storeId] } : {}), ...(businessLineId ? { businessLineId } : {}),
+  };
+  const r = await mgmt<{ id?: unknown; verificationStatus?: unknown }>(cfg, 'POST', `/merchants/${encodeURIComponent(merchant)}/paymentMethodSettings`, body);
+  if (r.ok) return { ok: true, id: r.data?.id ? String(r.data.id) : null, verificationStatus: r.data?.verificationStatus ? String(r.data.verificationStatus) : null, status: r.status, message: 'requested' };
+  if (isDuplicateRefusal(r.status, r.data)) return { ok: true, id: null, verificationStatus: null, status: r.status, message: 'already requested' };
+  return { ok: false, id: null, verificationStatus: null, status: r.status, message: adyenRefusalMessage(r.status, r.data) };
+}
+
 async function registerApplePayDomains(cfg: AdyenConfig, merchant: string, storeId: string | null, storefront: Storefront): Promise<RegistrationAnswer> {
   const sf = { ...storefront, environment: cfg.env };
   const domains = buildStorefrontDomains(sf);
@@ -1558,6 +1580,19 @@ async function registerApplePayDomains(cfg: AdyenConfig, merchant: string, store
   // venue's registration).
   const storeScoped = !pm && hasApplePayEntries(rows);
   const note = applePayStatusNote(pm, merchant, { storeScoped });
+  if (!pm && !storeScoped) {
+    // 9 Dec 2026 (Peter: "we automated the apple pay stuff, stop doing half a job"): a merchant
+    // with no Apple Pay method yet (the US account at its first venue) gets one REQUESTED here,
+    // with Adyen's certificate, scoped to this venue's store and carrying its storefront hosts,
+    // so no one has to open the Customer Area. POST /v3/merchants/{m}/paymentMethodSettings
+    // (Management API, "Payment methods read and write"). A Balance Platform merchant also needs
+    // the venue's business line, read from its account row.
+    const asked = await requestWalletMethod(cfg, merchant, storeId, 'applepay', { applePay: { domains: domains.map((d) => customDomainOrigin(d) || d) } });
+    if (asked.ok) {
+      return done({ ...base, ok: true, paymentMethodId: asked.id, verificationStatus: asked.verificationStatus, added: domains, note: `Apple Pay requested on ${merchant} with Adyen's certificate for ${domains.join(', ')}.${asked.verificationStatus && asked.verificationStatus !== 'valid' ? ` Adyen shows it ${asked.verificationStatus}; it turns on by itself once Adyen approves it.` : ''}` });
+    }
+    return done({ ...base, ok: false, code: scopeMissing(asked.status) ? 'scope_missing' : 'apple_pay_not_requested', status: asked.status, error: `${note} Asking Adyen for it failed: ${asked.message}`, note });
+  }
   if (!pm) return done({ ...base, ok: false, code: storeScoped ? 'apple_pay_store_scoped' : 'apple_pay_not_requested', error: note, note });
   const pmId = String(pm.id ?? '');
   const verificationStatus = pm.verificationStatus === undefined || pm.verificationStatus === null ? null : String(pm.verificationStatus);

@@ -241,7 +241,17 @@ async function ingestReport(name: string, urlOverride: string | null): Promise<R
     return { ok: false, report_name: name, error: 'no download URL recorded for this report' };
   }
   const target = await reportTargetFromUrl(url);
-  const cfg = adyenConfig(target);   // { env, region }: the account's Report credentials
+  let cfg = adyenConfig(target);   // { env, region }: the account's Report credentials
+  // 9 Dec 2026: the Report user's key is COMPANY level (one key covers every merchant account,
+  // 19 Aug) and the UK and US merchants sit in the same FranPOS company, so a live region with
+  // no Report key of its own borrows the other live region's key instead of stalling.
+  if (cfg.live && !hasReportCreds(cfg)) {
+    const donor = ADYEN_REGIONS.map((r) => adyenConfig('live', r)).find((c) => hasReportCreds(c));
+    if (donor) {
+      console.log(`[adyen-report-ingest] ${name}: live ${cfg.region} has no Report key, using the ${donor.region} company Report key`);
+      cfg = { ...cfg, reportApiKey: donor.reportApiKey, reportUser: donor.reportUser, reportPass: donor.reportPass };
+    }
+  }
   if (cfg.live) console.log(`[adyen-report-ingest] ${name}: live ${cfg.region} report (region by ${target.regionSource})`);
   const CREDS_MISSING_MSG = credsMissingMsg(cfg);
   if (!hasReportCreds(cfg)) {
