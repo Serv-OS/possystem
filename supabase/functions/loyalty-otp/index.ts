@@ -665,8 +665,35 @@ Deno.serve(async (req) => {
       : json({ error: 'Please add your country code to your mobile number (for example +44 or +1).', code: 'phone_country_code' }, 400);
   }
 
+  // ── APP REVIEW DEMO SIGN IN (22 Dec 2026) ───────────────────────────
+  // The customer apps sign in by SMS code, and an App Store reviewer has no UK mobile, so they
+  // cannot get in and the app is refused for incomplete access (we lost weeks to this on the
+  // Owner app). ONE customer record may carry a standing code in customers.demo_otp_code
+  // (migration 20261222a). For that number we do not text anything and we accept only that code.
+  //
+  // It is NULL on every real customer, so every real sign in takes the Twilio path below exactly
+  // as before. A read that fails answers null, which also means the Twilio path: a database blip
+  // must never turn into a sign in that accepts any code.
+  const demoCodeForThisPhone = async (): Promise<string | null> => {
+    if (!org?.orgId || !phone) return null;
+    try {
+      const { data } = await readCustomerByPhone(opsAdmin, {
+        orgId: org.orgId, phone, region: phoneRegion, cols: 'id, demo_otp_code',
+      });
+      const code = String((data as any)?.demo_otp_code || '').trim();
+      return /^[0-9]{6}$/.test(code) ? code : null;
+    } catch {
+      return null;
+    }
+  };
+
   // ── ACTION: SEND OTP ────────────────────────────────────────────────
   if (action === 'send') {
+    // The app review number: nothing is texted, and the code it already knows keeps working.
+    if (await demoCodeForThisPhone()) {
+      console.log('[loyalty-otp] send: app review demo number, no text sent');
+      return json({ sent: true });
+    }
     // Twilio Verify generates the code, sends it over a managed/branded route with its own
     // anti-fraud + rate-limiting, and validates it on `verify`. We no longer generate, store, or
     // SMS the code ourselves — this fixes raw-A2P deliverability blocks (e.g. error 30453) and
@@ -782,8 +809,15 @@ Deno.serve(async (req) => {
   if (action === 'verify') {
     const code = String(body.code || '').trim();
     if (!code || code.length < 4) return json({ error: 'Invalid code' }, 400);
-    if (!verifyConfigured()) {
+    // The app review number: only its own standing code opens it, and Twilio is not asked.
+    // Everything after this point (org, customer, loyalty, session token) runs exactly as it
+    // does for a real sign in, so the reviewer sees the real app with real data.
+    const demoCode = await demoCodeForThisPhone();
+    if (!demoCode && !verifyConfigured()) {
       return json({ error: 'Verification is not configured for this venue yet.' }, 500);
+    }
+    if (demoCode && code !== demoCode) {
+      return json({ error: 'Invalid or expired code' }, 401);
     }
 
     // Twilio Verify validates the code. Twilio owns the code's expiry AND the per-verification
@@ -793,9 +827,11 @@ Deno.serve(async (req) => {
     // per-location services (clients don't send location_id on verify) — so try each candidate,
     // newest first, then the shared fallback. A 404 means "no verification on this service" (and
     // consumes no attempts there) → try the next; any other answer came from the right service.
-    const candidates = await listCompanyVerifySids(companyId);
-    candidates.push(''); // '' = shared env service
-    let vr = await checkVerification(phone!, code, candidates[0] || undefined);
+    const candidates = demoCode ? [] : await listCompanyVerifySids(companyId);
+    if (!demoCode) candidates.push(''); // '' = shared env service
+    let vr = demoCode
+      ? { ok: true } as Awaited<ReturnType<typeof checkVerification>>
+      : await checkVerification(phone!, code, candidates[0] || undefined);
     for (let i = 1; i < candidates.length && !vr.ok && vr.httpStatus === 404; i++) {
       vr = await checkVerification(phone!, code, candidates[i] || undefined);
     }

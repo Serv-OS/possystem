@@ -1,5 +1,15 @@
 export const CHANGELOG = [
   {
+    v: '5.12.264',
+    date: '22 Dec 2026',
+    items: [
+      "The customer apps sign in with a mobile number and a code sent by text. An Apple reviewer has no mobile of ours, so they could never get into the Coffee Boy app, and an app Apple cannot open is refused.",
+      "One customer record can now carry a standing code. For that number we send no text and accept only that code. Everybody else signs in by text exactly as before, and the moment the app is approved the code is cleared with one line, no release needed.",
+      "It is off everywhere until somebody sets it by hand, only a six digit code counts, a wrong code is still refused, and if the lookup fails we fall back to the text path rather than letting anyone in.",
+      "RUN IN THE DATABASE: 20261222a_OPS_app_review_demo_signin.sql. Then deploy loyalty-otp.",
+    ],
+  },
+  {
     v: '5.12.263',
     date: '9 Dec 2026',
     items: [
