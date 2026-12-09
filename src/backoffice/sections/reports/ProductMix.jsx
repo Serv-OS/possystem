@@ -190,12 +190,12 @@ function ProductMixOne({ checks, fmt, fmtN, locationConfig, sites }) {
 
   // -------------- Render --------------
 
-  if (other.loading) return <div style={{ textAlign:'center', padding:'48px 0', color:'var(--t4)', fontSize:13 }}>Loading this site's menu…</div>;
+  if (other.loading) return <div style={{ textAlign:'center', padding:'48px 0', color:'var(--t4)', fontSize:16 }}>Loading this site's menu…</div>;
 
   return (
     <div>
-      {other.failed && <div style={{ marginBottom:10, fontSize:11, color:'var(--amber)' }}>{other.site.name}: the menu could not be read, so categories show their ids and the 86 list is not available.</div>}
-      {other.other && !other.failed && sub === 'eighty_six' && <div style={{ marginBottom:10, fontSize:11, color:'var(--t4)' }}>The 86 list is live at the site itself; here dormant items are this site's products with no sales in the period.</div>}
+      {other.failed && <div style={{ marginBottom:10, fontSize:15, color:'var(--amber)' }}>{other.site.name}: the menu could not be read, so categories show their ids and the 86 list is not available.</div>}
+      {other.other && !other.failed && sub === 'eighty_six' && <div style={{ marginBottom:10, fontSize:15, color:'var(--t4)' }}>The 86 list is live at the site itself; here dormant items are this site's products with no sales in the period.</div>}
       {/* Sub-tab bar */}
       <div style={{ display:'flex', gap:6, marginBottom:14, flexWrap:'wrap' }}>
         {SUB_TABS.map(t => (
@@ -204,7 +204,7 @@ function ProductMixOne({ checks, fmt, fmtN, locationConfig, sites }) {
             border:`1px solid ${sub === t.id ? 'var(--acc-b)' : 'var(--bdr)'}`,
             background: sub === t.id ? 'var(--acc-d)' : 'var(--bg3)',
             color: sub === t.id ? 'var(--acc)' : 'var(--t3)',
-            fontSize:12, fontWeight:600, cursor:'pointer', fontFamily:'inherit',
+            fontSize:15, fontWeight:600, cursor:'pointer', fontFamily:'inherit',
             display:'flex', alignItems:'center', gap:6,
           }}>
             <Icon name={t.icon} size={14}/>{t.label}
@@ -236,7 +236,7 @@ function ItemsTable({ rows, totalRev, fmt, catLabel }) {
         <StatTile label="Total item revenue" value={fmt(totalRev)} color="var(--acc)"/>
       </div>
       <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, overflow:'hidden' }}>
-        <div style={{ display:'grid', gridTemplateColumns:'32px 2fr 1fr 70px 90px 90px 1.4fr', padding:'9px 14px', background:'var(--bg3)', borderBottom:'1px solid var(--bdr)', fontSize:10, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.06em' }}>
+        <div style={{ display:'grid', gridTemplateColumns:'32px 2fr 1fr 70px 90px 90px 1.4fr', padding:'9px 14px', background:'var(--bg3)', borderBottom:'1px solid var(--bdr)', fontSize:15, fontWeight:700, color:'var(--t4)' }}>
           <span>#</span><span>Item</span><span>Category</span>
           <span style={{ textAlign:'right' }}>Qty</span>
           <span style={{ textAlign:'right' }}>Revenue</span>
@@ -244,10 +244,10 @@ function ItemsTable({ rows, totalRev, fmt, catLabel }) {
           <span>Time of day (qty)</span>
         </div>
         {rows.slice(0, 100).map((r, i) => (
-          <div key={r.name} style={{ display:'grid', gridTemplateColumns:'32px 2fr 1fr 70px 90px 90px 1.4fr', padding:'9px 14px', borderBottom:'1px solid var(--bdr)', fontSize:12, alignItems:'center', background: i % 2 === 0 ? 'transparent' : 'var(--bg2)' }}>
+          <div key={r.name} style={{ display:'grid', gridTemplateColumns:'32px 2fr 1fr 70px 90px 90px 1.4fr', padding:'9px 14px', borderBottom:'1px solid var(--bdr)', fontSize:15, alignItems:'center', background: i % 2 === 0 ? 'transparent' : 'var(--bg2)' }}>
             <span style={{ color:'var(--t4)', fontFamily:'var(--font-mono)' }}>{i + 1}</span>
             <span style={{ color:'var(--t1)', fontWeight:600 }}>{r.name}</span>
-            <span style={{ color:'var(--t3)', fontSize:11 }}>{r.cat ? (catLabel[r.cat] || '—') : '—'}</span>
+            <span style={{ color:'var(--t3)', fontSize:15 }}>{r.cat ? (catLabel[r.cat] || '—') : '—'}</span>
             <span style={{ textAlign:'right', color:'var(--t2)', fontFamily:'var(--font-mono)' }}>{r.qty}</span>
             <span style={{ textAlign:'right', color:'var(--acc)', fontFamily:'var(--font-mono)', fontWeight:700 }}>{fmt(r.rev)}</span>
             <span style={{ textAlign:'right', color:'var(--t2)', fontFamily:'var(--font-mono)' }}>{r.share.toFixed(1)}%</span>
@@ -255,7 +255,7 @@ function ItemsTable({ rows, totalRev, fmt, catLabel }) {
           </div>
         ))}
         {rows.length > 100 && (
-          <div style={{ padding:'10px 14px', fontSize:11, color:'var(--t4)', textAlign:'center' }}>
+          <div style={{ padding:'10px 14px', fontSize:15, color:'var(--t4)', textAlign:'center' }}>
             Showing top 100 of {rows.length} — export CSV for the full list.
           </div>
         )}
@@ -267,7 +267,7 @@ function ItemsTable({ rows, totalRev, fmt, catLabel }) {
 function TimeOfDay({ item }) {
   // Tiny stacked bar showing qty split across morning/lunch/afternoon/dinner/late
   const total = item.morning + item.lunch + item.afternoon + item.dinner + item.late;
-  if (total === 0) return <span style={{ fontSize:10, color:'var(--t4)' }}>—</span>;
+  if (total === 0) return <span style={{ fontSize:15, color:'var(--t4)' }}>—</span>;
   const segs = [
     { key:'morning',   v:item.morning,   color:'#60a5fa' },
     { key:'lunch',     v:item.lunch,     color:'#22c55e' },
@@ -294,7 +294,7 @@ function CategoriesTable({ rows, totalRev, fmt }) {
         <StatTile label="Category revenue" value={fmt(totalRev)} color="var(--acc)"/>
       </div>
       <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, overflow:'hidden' }}>
-        <div style={{ display:'grid', gridTemplateColumns:'2fr 100px 70px 100px 1fr', padding:'9px 14px', background:'var(--bg3)', borderBottom:'1px solid var(--bdr)', fontSize:10, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.06em' }}>
+        <div style={{ display:'grid', gridTemplateColumns:'2fr 100px 70px 100px 1fr', padding:'9px 14px', background:'var(--bg3)', borderBottom:'1px solid var(--bdr)', fontSize:15, fontWeight:700, color:'var(--t4)' }}>
           <span>Category</span>
           <span style={{ textAlign:'right' }}>Unique items</span>
           <span style={{ textAlign:'right' }}>Qty</span>
@@ -302,7 +302,7 @@ function CategoriesTable({ rows, totalRev, fmt }) {
           <span>Share</span>
         </div>
         {rows.map((r, i) => (
-          <div key={r.cat} style={{ display:'grid', gridTemplateColumns:'2fr 100px 70px 100px 1fr', padding:'10px 14px', borderBottom:'1px solid var(--bdr)', fontSize:12, alignItems:'center', background: i % 2 === 0 ? 'transparent' : 'var(--bg2)' }}>
+          <div key={r.cat} style={{ display:'grid', gridTemplateColumns:'2fr 100px 70px 100px 1fr', padding:'10px 14px', borderBottom:'1px solid var(--bdr)', fontSize:15, alignItems:'center', background: i % 2 === 0 ? 'transparent' : 'var(--bg2)' }}>
             <span style={{ color:'var(--t1)', fontWeight:600 }}>{r.label}</span>
             <span style={{ textAlign:'right', color:'var(--t3)', fontFamily:'var(--font-mono)' }}>{r.itemCount}</span>
             <span style={{ textAlign:'right', color:'var(--t2)', fontFamily:'var(--font-mono)' }}>{r.qty}</span>
@@ -311,7 +311,7 @@ function CategoriesTable({ rows, totalRev, fmt }) {
               <div style={{ flex:1, height:5, background:'var(--bg3)', borderRadius:3, overflow:'hidden' }}>
                 <div style={{ height:'100%', width:`${Math.min(r.share, 100)}%`, background:'var(--acc)' }}/>
               </div>
-              <span style={{ fontSize:11, color:'var(--t4)', fontFamily:'var(--font-mono)', width:38, textAlign:'right' }}>{r.share.toFixed(0)}%</span>
+              <span style={{ fontSize:15, color:'var(--t4)', fontFamily:'var(--font-mono)', width:38, textAlign:'right' }}>{r.share.toFixed(0)}%</span>
             </div>
           </div>
         ))}
@@ -330,14 +330,14 @@ function ModifiersTable({ rows, totalItemCount, fmt, fmtN }) {
         <StatTile label="Modifier revenue"  value={fmt(rows.reduce((s,r)=>s+r.revenue,0))} color="var(--acc)"/>
       </div>
       <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, overflow:'hidden' }}>
-        <div style={{ display:'grid', gridTemplateColumns:'2fr 100px 110px 1fr', padding:'9px 14px', background:'var(--bg3)', borderBottom:'1px solid var(--bdr)', fontSize:10, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.06em' }}>
+        <div style={{ display:'grid', gridTemplateColumns:'2fr 100px 110px 1fr', padding:'9px 14px', background:'var(--bg3)', borderBottom:'1px solid var(--bdr)', fontSize:15, fontWeight:700, color:'var(--t4)' }}>
           <span>Modifier</span>
           <span style={{ textAlign:'right' }}>Times used</span>
           <span style={{ textAlign:'right' }}>Revenue</span>
           <span>Attach rate</span>
         </div>
         {rows.map((r, i) => (
-          <div key={r.name} style={{ display:'grid', gridTemplateColumns:'2fr 100px 110px 1fr', padding:'10px 14px', borderBottom:'1px solid var(--bdr)', fontSize:12, alignItems:'center', background: i % 2 === 0 ? 'transparent' : 'var(--bg2)' }}>
+          <div key={r.name} style={{ display:'grid', gridTemplateColumns:'2fr 100px 110px 1fr', padding:'10px 14px', borderBottom:'1px solid var(--bdr)', fontSize:15, alignItems:'center', background: i % 2 === 0 ? 'transparent' : 'var(--bg2)' }}>
             <span style={{ color:'var(--t1)', fontWeight:600 }}>{r.name}</span>
             <span style={{ textAlign:'right', color:'var(--t2)', fontFamily:'var(--font-mono)' }}>{fmtN(r.qty)}</span>
             <span style={{ textAlign:'right', color:'var(--acc)', fontFamily:'var(--font-mono)', fontWeight:r.revenue > 0 ? 700 : 400 }}>{r.revenue > 0 ? fmt(r.revenue) : '—'}</span>
@@ -345,12 +345,12 @@ function ModifiersTable({ rows, totalItemCount, fmt, fmtN }) {
               <div style={{ flex:1, height:5, background:'var(--bg3)', borderRadius:3, overflow:'hidden' }}>
                 <div style={{ height:'100%', width:`${Math.min(r.attachRate, 100)}%`, background:'#3b82f6' }}/>
               </div>
-              <span style={{ fontSize:11, color:'var(--t4)', fontFamily:'var(--font-mono)', width:46, textAlign:'right' }}>{r.attachRate.toFixed(1)}%</span>
+              <span style={{ fontSize:15, color:'var(--t4)', fontFamily:'var(--font-mono)', width:46, textAlign:'right' }}>{r.attachRate.toFixed(1)}%</span>
             </div>
           </div>
         ))}
       </div>
-      <div style={{ marginTop:12, padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:11, color:'var(--t4)', lineHeight:1.7 }}>
+      <div style={{ marginTop:12, padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:15, color:'var(--t4)', lineHeight:1.7 }}>
         ⓘ Attach rate = modifier uses ÷ {fmtN(totalItemCount)} total items sold. High attach rate = natural upsell territory.
       </div>
     </>
@@ -370,13 +370,13 @@ function EightySixList({ data, fmt, fmtN }) {
 
       {activelyEightySixed.length > 0 && (
         <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, overflow:'hidden', marginBottom:14 }}>
-          <div style={{ padding:'10px 14px', background:'var(--red-d)', borderBottom:'1px solid var(--bdr)', fontSize:11, fontWeight:700, color:'var(--red)', textTransform:'uppercase', letterSpacing:'.06em' }}>
+          <div style={{ padding:'10px 14px', background:'var(--red-d)', borderBottom:'1px solid var(--bdr)', fontSize:15, fontWeight:700, color:'var(--red)' }}>
             Currently 86'd — not orderable right now
           </div>
           {activelyEightySixed.map(r => (
-            <div key={r.id} style={{ display:'grid', gridTemplateColumns:'2fr 1fr', padding:'10px 14px', borderBottom:'1px solid var(--bdr)', fontSize:12, alignItems:'center' }}>
+            <div key={r.id} style={{ display:'grid', gridTemplateColumns:'2fr 1fr', padding:'10px 14px', borderBottom:'1px solid var(--bdr)', fontSize:15, alignItems:'center' }}>
               <span style={{ color:'var(--t1)', fontWeight:600 }}>{r.name}</span>
-              <span style={{ color:'var(--t3)', fontSize:11 }}>{r.catLabel}</span>
+              <span style={{ color:'var(--t3)', fontSize:15 }}>{r.catLabel}</span>
             </div>
           ))}
         </div>
@@ -384,19 +384,19 @@ function EightySixList({ data, fmt, fmtN }) {
 
       {dormant.length > 0 && (
         <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, overflow:'hidden' }}>
-          <div style={{ padding:'10px 14px', background:'var(--bg3)', borderBottom:'1px solid var(--bdr)', fontSize:11, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.06em' }}>
+          <div style={{ padding:'10px 14px', background:'var(--bg3)', borderBottom:'1px solid var(--bdr)', fontSize:15, fontWeight:700, color:'var(--t4)' }}>
             Dormant — on the menu but zero sales this period ({dormant.length > 100 ? 'first 100' : 'all'})
           </div>
           {dormant.map(r => (
-            <div key={r.id} style={{ display:'grid', gridTemplateColumns:'2fr 1fr', padding:'10px 14px', borderBottom:'1px solid var(--bdr)', fontSize:12, alignItems:'center' }}>
+            <div key={r.id} style={{ display:'grid', gridTemplateColumns:'2fr 1fr', padding:'10px 14px', borderBottom:'1px solid var(--bdr)', fontSize:15, alignItems:'center' }}>
               <span style={{ color:'var(--t2)' }}>{r.name}</span>
-              <span style={{ color:'var(--t3)', fontSize:11 }}>{r.catLabel}</span>
+              <span style={{ color:'var(--t3)', fontSize:15 }}>{r.catLabel}</span>
             </div>
           ))}
         </div>
       )}
 
-      <div style={{ marginTop:12, padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:11, color:'var(--t4)', lineHeight:1.7 }}>
+      <div style={{ marginTop:12, padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:15, color:'var(--t4)', lineHeight:1.7 }}>
         ⓘ Dormant items are candidates for removal or repricing. Consider menu engineering (under Sales reports) before cutting.
       </div>
     </>
@@ -465,12 +465,12 @@ function ProductMixSites(props) {
     eighty_six: null,
   };
 
-  if (loading) return <div style={{ textAlign:'center', padding:'48px 0', color:'var(--t4)', fontSize:13 }}>Loading each site's menu…</div>;
+  if (loading) return <div style={{ textAlign:'center', padding:'48px 0', color:'var(--t4)', fontSize:16 }}>Loading each site's menu…</div>;
 
   const nameCell = (label, sub2) => (
     <span>
       <span style={{ color:'var(--t1)', fontWeight:600 }}>{label}</span>
-      {sub2 ? <span style={{ color:'var(--t4)', fontSize:10, marginLeft:6 }}>{sub2}</span> : null}
+      {sub2 ? <span style={{ color:'var(--t4)', fontSize:15, marginLeft:6 }}>{sub2}</span> : null}
     </span>
   );
   const kind = metric === 'qty' ? 'count' : 'money';
@@ -491,7 +491,7 @@ function ProductMixSites(props) {
             border:`1px solid ${sub === t.id ? 'var(--acc-b)' : 'var(--bdr)'}`,
             background: sub === t.id ? 'var(--acc-d)' : 'var(--bg3)',
             color: sub === t.id ? 'var(--acc)' : 'var(--t3)',
-            fontSize:12, fontWeight:600, cursor:'pointer', fontFamily:'inherit',
+            fontSize:15, fontWeight:600, cursor:'pointer', fontFamily:'inherit',
             display:'flex', alignItems:'center', gap:6,
           }}>
             <Icon name={t.icon} size={14}/>{t.label}
@@ -499,14 +499,14 @@ function ProductMixSites(props) {
         ))}
         <div style={{ flex:1 }}/>
         {SITE_TABS.some(t => t.id === sub) && (
-          <select value={metric} onChange={e => setMetric(e.target.value)} style={{ padding:'6px 10px', borderRadius:8, background:'var(--bg3)', border:'1px solid var(--bdr)', color:'var(--t2)', fontSize:12, cursor:'pointer', fontFamily:'inherit' }}>
+          <select value={metric} onChange={e => setMetric(e.target.value)} style={{ padding:'6px 10px', borderRadius:8, background:'var(--bg3)', border:'1px solid var(--bdr)', color:'var(--t2)', fontSize:15, cursor:'pointer', fontFamily:'inherit' }}>
             {MIX_METRICS.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}
           </select>
         )}
       </div>
 
       {sub === 'eighty_six' && (
-        <div style={{ padding:'28px 16px', textAlign:'center', color:'var(--t3)', fontSize:13, background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12 }}>
+        <div style={{ padding:'28px 16px', textAlign:'center', color:'var(--t3)', fontSize:16, background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12 }}>
           The 86 list and dormant items belong to one site's menu. Pick one site to see them.
         </div>
       )}
@@ -534,7 +534,7 @@ function ProductMixSites(props) {
                   key: r.key, label: nameCell(r.label, r.catLabel), kind,
                   total: r[metricPick], bySite: Object.fromEntries(b.parts.map(p => [p.id, r.bySite[p.id]?.[metricPick] || 0])),
                 }))}/>
-                {rows.length > 100 && <div style={{ fontSize:11, color:'var(--t4)', textAlign:'center', marginTop:-6, marginBottom:14 }}>Showing top 100 of {rows.length}. Export CSV for the full list.</div>}
+                {rows.length > 100 && <div style={{ fontSize:15, color:'var(--t4)', textAlign:'center', marginTop:-6, marginBottom:14 }}>Showing top 100 of {rows.length}. Export CSV for the full list.</div>}
               </>
             );
           }
@@ -588,7 +588,7 @@ function ProductMixSites(props) {
         }}</Blocks>
       )}
 
-      <div style={{ marginTop:12, padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:11, color:'var(--t4)', lineHeight:1.7 }}>
+      <div style={{ marginTop:12, padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:15, color:'var(--t4)', lineHeight:1.7 }}>
         ⓘ Each site's sales are read against its own menu. A product shared across sites is one row; a product made at one site is matched to another site's by its name. Share % in the CSV is of that site's own revenue.
       </div>
     </div>

@@ -16,9 +16,9 @@ import { mixView, mixFromChecks, mixRollup, nameAcross } from '../../../../supab
 import { stripModel, toneVar, STRIP_NOTE, SUMS_NOTE } from '../../../lib/salesMixView.js';
 
 const cardSt = { background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, padding:'14px 16px', marginBottom:12 };
-const capsSt = { fontSize:11, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em' };
-const linkBtn = { background:'none', border:'none', padding:0, color:'var(--t3)', textDecoration:'underline', cursor:'pointer', fontFamily:'inherit', fontSize:12 };
-const hintSt = { marginTop:8, fontSize:11.5, color:'var(--t4)' };
+const capsSt = { fontSize:15, fontWeight:700, color:'var(--t4)' };
+const linkBtn = { background:'none', border:'none', padding:0, color:'var(--t3)', textDecoration:'underline', cursor:'pointer', fontFamily:'inherit', fontSize:15 };
+const hintSt = { marginTop:8, fontSize:15, color:'var(--t4)' };
 
 export default function SalesMixStrip(props) {
   if (props.block) return props.fromSums ? <SumsNote/> : <StripBlock {...props}/>;
@@ -38,14 +38,14 @@ function Card({ onOpen, children }) {
 }
 
 function SumsNote() {
-  return <Card onOpen={null}><div style={{ fontSize:12, color:'var(--t4)' }}>{SUMS_NOTE}</div></Card>;
+  return <Card onOpen={null}><div style={{ fontSize:15, color:'var(--t4)' }}>{SUMS_NOTE}</div></Card>;
 }
 
 // The signed in site, or one OTHER ticked site (its own categories, read fresh).
 function StripOne({ checks, fmt, sites, scope, onOpen, note }) {
   const one = useOneSiteMix({ sites, scope });
   const view = useMemo(() => mixView(mixFromChecks(checks, one.resolver), null, one.resolver), [checks, one.resolver]);
-  if (one.menuLoading) return <Card onOpen={onOpen}><div style={{ fontSize:11, color:'var(--t4)' }}>Loading…</div></Card>;
+  if (one.menuLoading) return <Card onOpen={onOpen}><div style={{ fontSize:15, color:'var(--t4)' }}>Loading…</div></Card>;
   const model = stripModel(view, { failed: one.menuFailed });
   if (!model) return null;
   return <Card onOpen={onOpen}><StripBody model={model} fmt={fmt} note={note}/></Card>;
@@ -64,7 +64,7 @@ function StripBlock({ block, onOpen, note }) {
     });
     return mixRollup(views, { nameOf: (key) => nameAcross(resolvers, key) });
   }, [block, pr.resolvers]);
-  if (pr.menusLoading) return <Card onOpen={onOpen}><div style={{ fontSize:11, color:'var(--t4)' }}>Loading…</div></Card>;
+  if (pr.menusLoading) return <Card onOpen={onOpen}><div style={{ fontSize:15, color:'var(--t4)' }}>Loading…</div></Card>;
   const allFailed = block.parts.length > 0 && block.parts.every((p) => pr.menusFailed.includes(p.id));
   const model = stripModel(view, { failed: allFailed });
   if (!model) return null;
@@ -82,7 +82,7 @@ function StripBody({ model, fmt, note }) {
           <div key={s.key} style={{ flex:`${s.share} 0 0`, minWidth: s.share > 0 ? 3 : 0, background: toneVar(s.tone) }}/>
         ))}
       </div>
-      <div style={{ display:'flex', flexWrap:'wrap', gap:'4px 14px', fontSize:12, marginTop:8 }}>
+      <div style={{ display:'flex', flexWrap:'wrap', gap:'4px 14px', fontSize:15, marginTop:8 }}>
         {segments.map((s) => (
           <span key={s.key} style={{ display:'inline-flex', alignItems:'center', gap:6 }}>
             <span style={{ width:8, height:8, borderRadius:2, background: toneVar(s.tone), flexShrink:0 }}/>
@@ -94,7 +94,7 @@ function StripBody({ model, fmt, note }) {
       {hint === 'failed' && <div style={hintSt}>The menu could not be read, so every sale shows as Other sales.</div>}
       {hint === 'all' && <div style={hintSt}>No sales groups set yet. Open Sales mix to set them up.</div>}
       {hint === 'most' && <div style={hintSt}>Most sales have no group yet. Set up groups in Sales mix.</div>}
-      <div style={{ marginTop:6, fontSize:11, color:'var(--t4)' }}>{note || STRIP_NOTE}</div>
+      <div style={{ marginTop:6, fontSize:15, color:'var(--t4)' }}>{note || STRIP_NOTE}</div>
     </>
   );
 }

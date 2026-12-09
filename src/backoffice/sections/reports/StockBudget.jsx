@@ -36,7 +36,7 @@ function BudgetBar({ row }) {
   const width = has ? Math.min(100, Math.round((spent / budget) * 100)) : 0;
   const over = row.over === true || (has && spent > budget);
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '150px 1fr 190px', gap: 10, alignItems: 'center', fontSize: 12.5 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: '150px 1fr 190px', gap: 10, alignItems: 'center', fontSize:16 }}>
       <span style={{ color: 'var(--t2)' }}>{weekWords(row.week_start)}</span>
       <div style={{ height: 10, borderRadius: 6, background: 'var(--bg3)', overflow: 'hidden' }}>
         {has && <div style={{ width: `${width}%`, height: '100%', background: over ? 'var(--red)' : 'var(--acc)' }} />}
@@ -87,7 +87,7 @@ export default function StockBudget({ orgId, sites, siteById, range, compare, la
           {overSites.length > 0 && (
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', margin: '10px 2px' }}>
               <Pill tone="bad">Over budget</Pill>
-              <span style={{ fontSize: 12.5, color: 'var(--t2)' }}>
+              <span style={{ fontSize:16, color: 'var(--t2)' }}>
                 {overSites.map((t) => `${t.site || nameOf(t.location_id)} (${fmtPct(t.pct_used, 0) || 'over'})`).join(', ')}
               </span>
             </div>
@@ -96,14 +96,14 @@ export default function StockBudget({ orgId, sites, siteById, range, compare, la
           {tab === 'week' && (
             <>
               <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', margin: '12px 0 10px' }}>
-                <b style={{ fontSize: 14 }}>By week{site ? ` at ${nameOf(site)}` : ''}</b>
+                <b style={{ fontSize:17 }}>By week{site ? ` at ${nameOf(site)}` : ''}</b>
                 {site && <Btn kind="link" small onClick={() => { setSite(null); setSort(null); }}>Every site</Btn>}
-                <span style={{ fontSize: 12, color: 'var(--t4)' }}>A part week at the edge of the period is pro rata by days.</span>
+                <span style={{ fontSize:15, color: 'var(--t4)' }}>A part week at the edge of the period is pro rata by days.</span>
               </div>
               <div style={{ display: 'grid', gap: 14, marginBottom: 14 }}>
                 {weekGroups.map((g) => (
                   <div key={g.key} style={{ background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 14, padding: 16, display: 'grid', gap: 8 }}>
-                    <b style={{ fontSize: 13 }}>{nameOf(g.key)}</b>
+                    <b style={{ fontSize:16 }}>{nameOf(g.key)}</b>
                     {g.rows.map((r) => <BudgetBar key={r.week_start} row={r} />)}
                   </div>
                 ))}

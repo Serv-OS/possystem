@@ -95,10 +95,10 @@ function JournalBox({ row, orgId, from, to, api, onSent }) {
   };
   const accountList = Array.isArray(preview?.accounts) ? preview.accounts : [];
   const select = (key, label) => (
-    <label style={{ display: 'grid', gap: 4, fontSize: 12.5, color: 'var(--t3)' }}>
+    <label style={{ display: 'grid', gap: 4, fontSize:16, color: 'var(--t3)' }}>
       {label}
       <select value={accounts[key]} onChange={(e) => setAccounts((a) => ({ ...a, [key]: e.target.value }))} aria-label={label}
-        style={{ padding: '6px 9px', borderRadius: 8, border: '1px solid var(--bdr2)', background: 'var(--bg2)', color: 'var(--t1)', fontFamily: 'inherit', fontSize: 13, minWidth: 240 }}>
+        style={{ padding: '6px 9px', borderRadius: 8, border: '1px solid var(--bdr2)', background: 'var(--bg2)', color: 'var(--t1)', fontFamily: 'inherit', fontSize:16, minWidth: 240 }}>
         <option value="">Choose an account</option>
         {accountList.map((a) => <option key={a.code} value={a.code}>{`${a.code} ${a.name}`}</option>)}
       </select>
@@ -108,19 +108,19 @@ function JournalBox({ row, orgId, from, to, api, onSent }) {
   return (
     <div style={{ background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 14, padding: 16, display: 'grid', gap: 10 }} data-testid="stock-journal-box">
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-        <b style={{ fontSize: 14 }}>{row.legal_company || 'Not connected to Xero'}</b>
+        <b style={{ fontSize:17 }}>{row.legal_company || 'Not connected to Xero'}</b>
         <Pill tone={status === 'sent' ? 'good' : status === 'ready' ? 'neutral' : 'warn'}>{status === 'sent' ? 'Draft in Xero' : status === 'ready' ? 'Ready' : 'Not yet'}</Pill>
-        <span style={{ fontSize: 12.5, color: 'var(--t3)' }}>Closing stock journal, {monthWords(from)}: movement {money(serverAmount || 0, cur)}{Array.isArray(row.sites) ? `, ${row.sites.length} ${row.sites.length === 1 ? 'site' : 'sites'}` : ''}</span>
+        <span style={{ fontSize:16, color: 'var(--t3)' }}>Closing stock journal, {monthWords(from)}: movement {money(serverAmount || 0, cur)}{Array.isArray(row.sites) ? `, ${row.sites.length} ${row.sites.length === 1 ? 'site' : 'sites'}` : ''}</span>
       </div>
-      <div style={{ fontSize: 13, color: 'var(--t2)' }}>{(status === j.status && j.words) || JOURNAL_WORDS[status] || ''}</div>
+      <div style={{ fontSize:16, color: 'var(--t2)' }}>{(status === j.status && j.words) || JOURNAL_WORDS[status] || ''}</div>
       {status === 'not_locked' && missing.length > 0 && (
-        <div style={{ fontSize: 12.5, color: 'var(--t3)' }}>Not locked yet: {missing.join(', ')}. Lock it in Inventory, Counts (head office).</div>
+        <div style={{ fontSize:16, color: 'var(--t3)' }}>Not locked yet: {missing.join(', ')}. Lock it in Inventory, Counts (head office).</div>
       )}
       {status === 'needs_reconnect' && (
         <div><Btn small kind="soft" onClick={() => scope?.go?.('xero')}>Open Xero settings to reconnect</Btn></div>
       )}
       {status === 'sent' && (
-        <div style={{ fontSize: 12.5, color: 'var(--t3)' }}>
+        <div style={{ fontSize:16, color: 'var(--t3)' }}>
           {(sent?.xero_journal_id || j.xero_journal_id) ? `Xero draft ${sent?.xero_journal_id || j.xero_journal_id}. ` : ''}
           {j.sent_at && !sent ? `Sent ${whenWords(j.sent_at)}${j.sent_by_name ? ` by ${j.sent_by_name}` : ''}. ` : ''}
           Post it in Xero when your accountant has checked it.
@@ -131,7 +131,7 @@ function JournalBox({ row, orgId, from, to, api, onSent }) {
           {!preview && <div><Btn small kind="soft" disabled={busy === 'preview'} onClick={look}>{busy === 'preview' ? 'Reading Xero…' : 'Preview the journal'}</Btn></div>}
           {preview && preview.status === 'ready' && (
             <div style={{ display: 'grid', gap: 10 }}>
-              <div style={{ fontSize: 12.5, color: 'var(--t3)' }}>{preview.narration || ''}{preview.amount != null ? `: ${money(preview.amount, cur)}` : ''}</div>
+              <div style={{ fontSize:16, color: 'var(--t3)' }}>{preview.narration || ''}{preview.amount != null ? `: ${money(preview.amount, cur)}` : ''}</div>
               <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
                 {select('stockAccount', 'Stock account (balance sheet)')}
                 {select('movementAccount', 'Stock movement account (cost of sales)')}
@@ -141,7 +141,7 @@ function JournalBox({ row, orgId, from, to, api, onSent }) {
           )}
         </>
       )}
-      {error && <div role="alert" style={{ fontSize: 12.5, color: 'var(--red)' }}>{error.message || String(error)}</div>}
+      {error && <div role="alert" style={{ fontSize:16, color: 'var(--red)' }}>{error.message || String(error)}</div>}
       {dialog}
     </div>
   );
@@ -204,10 +204,10 @@ export default function StockMonthEnd({ orgId, sites, siteById, range, compare, 
   return (
     <StockReportFrame title={TITLE} sub={SUB} meta={meta} extraLines={notes} onExport={ex.run} exportLabel={ex.atOnce ? 'Export CSV' : 'Export all rows as a file'} onShare={onShare ? share : undefined}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--t3)' }}>
+        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize:16, color: 'var(--t3)' }}>
           Month
           <select value={month.from} onChange={(e) => { setMonthPick(e.target.value || null); setSort(null); }} aria-label="Month"
-            style={{ padding: '6px 9px', borderRadius: 8, border: '1px solid var(--bdr2)', background: 'var(--bg2)', color: 'var(--t1)', fontFamily: 'inherit', fontSize: 13 }}>
+            style={{ padding: '6px 9px', borderRadius: 8, border: '1px solid var(--bdr2)', background: 'var(--bg2)', color: 'var(--t1)', fontFamily: 'inherit', fontSize:16 }}>
             {options.map((m) => <option key={m.from} value={m.from}>{m.label}</option>)}
           </select>
         </label>
@@ -228,7 +228,7 @@ export default function StockMonthEnd({ orgId, sites, siteById, range, compare, 
             <div style={{ display: 'grid', gap: 12, margin: '14px 0' }}>
               {serverLegal.error && <EmptyLine>{serverLegal.error.message || String(serverLegal.error)}</EmptyLine>}
               {!serverLegal.error && serverLegal.rows && legalRows.length === 0 && <EmptyLine>No legal company in this company.</EmptyLine>}
-              {!serverLegal.error && serverLegal.rows && <div style={{ fontSize: 12.5, color: 'var(--t3)' }}>Each legal company counts every one of its sites, whatever sites are picked above.</div>}
+              {!serverLegal.error && serverLegal.rows && <div style={{ fontSize:16, color: 'var(--t3)' }}>Each legal company counts every one of its sites, whatever sites are picked above.</div>}
               {legalRows.map((r) => (
                 <JournalBox key={r.tenant_id || 'none'} row={r} orgId={orgId} from={month.from} to={month.to} api={api} onSent={() => setTick((n) => n + 1)} />
               ))}

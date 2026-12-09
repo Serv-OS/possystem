@@ -312,24 +312,24 @@ function TipsOne({ checks, fmt, fmtN, locationConfig, sites }) {
       <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, padding:'14px 16px', marginBottom:18 }}>
         <div style={{ display:'flex', justifyContent:'space-between', alignItems:'baseline', marginBottom:10, gap:10, flexWrap:'wrap' }}>
           <div style={{ display:'flex', alignItems:'center', gap:8 }}>
-            <div style={{ fontSize:11, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em' }}>Tip pool calculator</div>
+            <div style={{ fontSize:15, fontWeight:700, color:'var(--t4)' }}>Tip pool calculator</div>
             {venue != null && matchesLive && (
-              <span style={{ fontSize:10, fontWeight:700, padding:'2px 8px', borderRadius:999, background:'var(--grn-d)', border:'1px solid var(--grn-b)', color:'var(--grn)' }}>LIVE POLICY</span>
+              <span style={{ fontSize:15, fontWeight:700, padding:'2px 8px', borderRadius:999, background:'var(--grn-d)', border:'1px solid var(--grn-b)', color:'var(--grn)' }}>LIVE POLICY</span>
             )}
             {otherSite && (
-              <span style={{ fontSize:10, color:'var(--t4)' }}>What-if only: {otherSite.name}'s live policy and staff roles are set at that site.</span>
+              <span style={{ fontSize:15, color:'var(--t4)' }}>What-if only: {otherSite.name}'s live policy and staff roles are set at that site.</span>
             )}
           </div>
-          <div style={{ fontSize:11, color:'var(--t4)' }}>{POOL_MODES.find(m => m.id === mode).blurb}</div>
+          <div style={{ fontSize:15, color:'var(--t4)' }}>{POOL_MODES.find(m => m.id === mode).blurb}</div>
         </div>
 
         {venue != null && !matchesLive && (
           <div style={{ display:'flex', alignItems:'center', gap:10, flexWrap:'wrap', padding:'8px 12px', borderRadius:8, background:'rgba(245,166,35,.10)', border:'1px solid var(--amber)', marginBottom:12 }}>
-            <span style={{ fontSize:12, color:'var(--t2)', flex:1, minWidth:220 }}>
+            <span style={{ fontSize:15, color:'var(--t2)', flex:1, minWidth:220 }}>
               <b>What-if preview</b> — your live policy is “{POOL_MODES.find(m => m.id === livePolicy.mode)?.label}{livePolicy.tipout != null ? ` ${livePolicy.tipout}%` : ''}”, and Payroll keeps using it until you change it.
             </span>
-            <button onClick={() => { setMode(livePolicy.mode); if (livePolicy.tipout != null) setTipoutPct(livePolicy.tipout); }} style={{ padding:'5px 12px', borderRadius:8, border:'1px solid var(--bdr)', background:'var(--bg3)', color:'var(--t2)', fontSize:11.5, fontWeight:600, cursor:'pointer', fontFamily:'inherit' }}>Back to live</button>
-            <button onClick={makeLivePolicy} disabled={savingPolicy} style={{ padding:'5px 12px', borderRadius:8, border:'1px solid var(--acc-b)', background:'var(--acc-d)', color:'var(--acc)', fontSize:11.5, fontWeight:700, cursor:'pointer', fontFamily:'inherit' }}>{savingPolicy ? 'Saving…' : 'Set as live policy'}</button>
+            <button onClick={() => { setMode(livePolicy.mode); if (livePolicy.tipout != null) setTipoutPct(livePolicy.tipout); }} style={{ padding:'5px 12px', borderRadius:8, border:'1px solid var(--bdr)', background:'var(--bg3)', color:'var(--t2)', fontSize:15, fontWeight:600, cursor:'pointer', fontFamily:'inherit' }}>Back to live</button>
+            <button onClick={makeLivePolicy} disabled={savingPolicy} style={{ padding:'5px 12px', borderRadius:8, border:'1px solid var(--acc-b)', background:'var(--acc-d)', color:'var(--acc)', fontSize:15, fontWeight:700, cursor:'pointer', fontFamily:'inherit' }}>{savingPolicy ? 'Saving…' : 'Set as live policy'}</button>
           </div>
         )}
 
@@ -341,7 +341,7 @@ function TipsOne({ checks, fmt, fmtN, locationConfig, sites }) {
               border:`1px solid ${mode === m.id ? 'var(--acc-b)' : 'var(--bdr)'}`,
               background: mode === m.id ? 'var(--acc-d)' : 'var(--bg3)',
               color: mode === m.id ? 'var(--acc)' : 'var(--t3)',
-              fontSize:12, fontWeight:600, cursor:'pointer', fontFamily:'inherit',
+              fontSize:15, fontWeight:600, cursor:'pointer', fontFamily:'inherit',
             }}>{m.label}</button>
           ))}
         </div>
@@ -349,12 +349,12 @@ function TipsOne({ checks, fmt, fmtN, locationConfig, sites }) {
         {mode === 'tipout' && (
           <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr 1fr', gap:14, marginBottom:12 }}>
             <div>
-              <div style={{ fontSize:10, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', marginBottom:6 }}>Contribution rate</div>
+              <div style={{ fontSize:15, fontWeight:700, color:'var(--t4)', marginBottom:6 }}>Contribution rate</div>
               <div style={{ display:'flex', alignItems:'center', gap:8 }}>
                 <input type="range" min="0" max="60" step="0.5" value={tipoutPct} onChange={e => setTipoutPct(parseFloat(e.target.value))} style={{ flex:1 }}/>
-                <span style={{ fontSize:13, fontFamily:'var(--font-mono)', fontWeight:700, color:'var(--acc)', minWidth:46, textAlign:'right' }}>{tipoutPct.toFixed(1)}%</span>
+                <span style={{ fontSize:17, fontFamily:'var(--font-mono)', fontWeight:700, color:'var(--acc)', minWidth:46, textAlign:'right' }}>{tipoutPct.toFixed(1)}%</span>
               </div>
-              <div style={{ fontSize:10, color:'var(--t4)', marginTop:4 }}>of each tipped-out person's tips goes to the pool</div>
+              <div style={{ fontSize:15, color:'var(--t4)', marginTop:4 }}>of each tipped-out person's tips goes to the pool</div>
             </div>
             <RoleCheckboxes label="Who tips out" selected={contributingRoles} roles={allRoles} onToggle={r => toggleRole('contrib', r)}/>
             <RoleCheckboxes label="Who receives" selected={receivingRoles} roles={allRoles} onToggle={r => toggleRole('receive', r)}/>
@@ -370,12 +370,12 @@ function TipsOne({ checks, fmt, fmtN, locationConfig, sites }) {
         {(mode === 'tipout' || mode === 'shared') && (
           <>
             <div style={{ marginBottom:8 }}>
-              <label style={{ display:'inline-flex', alignItems:'center', gap:8, fontSize:12, color:'var(--t2)', cursor:'pointer' }}>
+              <label style={{ display:'inline-flex', alignItems:'center', gap:8, fontSize:15, color:'var(--t2)', cursor:'pointer' }}>
                 <input type="checkbox" checked={byHours} onChange={e => setByHours(e.target.checked)}/>
                 Distribute pool by hours worked {byHours ? '(weighted)' : '(split equally)'}
               </label>
             </div>
-            <div style={{ marginBottom:10, fontSize:11, color:'var(--t4)', lineHeight:1.6 }}>
+            <div style={{ marginBottom:10, fontSize:15, color:'var(--t4)', lineHeight:1.6 }}>
               <Icon name="scale" size={13} style={{ display:'inline-block', verticalAlign:'-2px', marginRight:4 }}/>Managers are excluded by default — under US tip law (FLSA) managers and supervisors generally can't receive pooled tips. Only tick a manager role for a genuinely tip-eligible working supervisor. Anyone left out of the pool keeps the tips they personally collected.
             </div>
           </>
@@ -383,7 +383,7 @@ function TipsOne({ checks, fmt, fmtN, locationConfig, sites }) {
 
         {/* Distribution table */}
         <div style={{ background:'var(--bg2)', border:'1px solid var(--bdr)', borderRadius:8, overflow:'hidden', marginTop:10 }}>
-          <div style={{ display:'grid', gridTemplateColumns:'1.3fr 90px 70px 90px 90px 90px 100px', padding:'8px 12px', background:'var(--bg3)', borderBottom:'1px solid var(--bdr)', fontSize:10, fontWeight:700, color:'var(--t4)', letterSpacing:'.05em', textTransform:'uppercase', gap:8 }}>
+          <div style={{ display:'grid', gridTemplateColumns:'1.3fr 90px 70px 90px 90px 90px 100px', padding:'8px 12px', background:'var(--bg3)', borderBottom:'1px solid var(--bdr)', fontSize:15, fontWeight:700, color:'var(--t4)', gap:8 }}>
             <span>Server</span>
             <span>Role</span>
             <span style={{ textAlign:'right' }}>Hours</span>
@@ -395,9 +395,9 @@ function TipsOne({ checks, fmt, fmtN, locationConfig, sites }) {
           {distribution.rows.map((r, i) => {
             const excluded = mode !== 'none' && !r.inPool;
             return (
-            <div key={r.server} style={{ display:'grid', gridTemplateColumns:'1.3fr 90px 70px 90px 90px 90px 100px', padding:'9px 12px', borderBottom: i === distribution.rows.length - 1 ? 'none' : '1px solid var(--bdr)', fontSize:12, alignItems:'center', gap:8, opacity: excluded ? 0.5 : 1 }}>
+            <div key={r.server} style={{ display:'grid', gridTemplateColumns:'1.3fr 90px 70px 90px 90px 90px 100px', padding:'9px 12px', borderBottom: i === distribution.rows.length - 1 ? 'none' : '1px solid var(--bdr)', fontSize:15, alignItems:'center', gap:8, opacity: excluded ? 0.5 : 1 }}>
               <span style={{ color:'var(--t1)', fontWeight:600 }}>{r.server}</span>
-              <span style={{ color:'var(--t3)', fontSize:11 }}>{r.role}{excluded ? ' · not in pool' : ''}</span>
+              <span style={{ color:'var(--t3)', fontSize:15 }}>{r.role}{excluded ? ' · not in pool' : ''}</span>
               <span style={{ textAlign:'right', color:'var(--t3)', fontFamily:'var(--font-mono)' }}>{formatHours(r.hoursMs)}</span>
               <span style={{ textAlign:'right', color:'var(--t2)', fontFamily:'var(--font-mono)' }}>{fmt(r.gross)}</span>
               <span style={{ textAlign:'right', color: r.contribution > 0 ? 'var(--red)' : 'var(--t4)', fontFamily:'var(--font-mono)' }}>{r.contribution > 0 ? `−${fmt(r.contribution)}` : '—'}</span>
@@ -406,14 +406,14 @@ function TipsOne({ checks, fmt, fmtN, locationConfig, sites }) {
             </div>
           );})}
           {mode !== 'none' && (
-            <div style={{ padding:'8px 12px', background:'var(--bg3)', fontSize:11, color:'var(--t4)', textAlign:'right' }}>
+            <div style={{ padding:'8px 12px', background:'var(--bg3)', fontSize:15, color:'var(--t4)', textAlign:'right' }}>
               Pool total: <strong style={{ color:'var(--t2)', fontFamily:'var(--font-mono)' }}>{fmt(distribution.pool)}</strong>
             </div>
           )}
         </div>
 
         {mode !== 'none' && (
-          <div style={{ marginTop:10, padding:'9px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:11, color:'var(--t4)', lineHeight:1.7 }}>
+          <div style={{ marginTop:10, padding:'9px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:15, color:'var(--t4)', lineHeight:1.7 }}>
             ⓘ Pool math is a preview — export CSV to hand to payroll. Roles come from Staff manager; unrecognised names show "Unknown" and are treated as non-participants. Kiosk, online &amp; QR tips have no single server, so they always flow 100% into the pool.
             <br/><br/><Icon name="globe" size={13} style={{ display:'inline-block', verticalAlign:'-2px', marginRight:4 }}/>For the official <strong style={{ color:'var(--t2)' }}>weekly tronc payout</strong> (UK Tipping Act — split by published-shift hours × role points, reconciled to the penny, recorded and audited), use <strong style={{ color:'var(--t2)' }}>Workforce → Tronc</strong>. It pulls this same pool automatically (card tips + service charge for the week), so this report and the payout always agree.
           </div>
@@ -422,14 +422,14 @@ function TipsOne({ checks, fmt, fmtN, locationConfig, sites }) {
 
       {/* Tips by hour */}
       <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, padding:'16px', marginBottom:14 }}>
-        <div style={{ fontSize:11, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', marginBottom:14 }}>Tips by hour</div>
+        <div style={{ fontSize:15, fontWeight:700, color:'var(--t4)', marginBottom:14 }}>Tips by hour</div>
         <HourBar values={headline.byHour} maxLabel={v => `${fmtSymbol(fmt)}${Math.round(v)}`} nowHour={nowHour}/>
       </div>
 
       {/* Per-server tips table */}
       <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, overflow:'hidden' }}>
-        <div style={{ padding:'10px 14px', background:'var(--bg3)', borderBottom:'1px solid var(--bdr)', fontSize:11, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.06em' }}>Tips by server (before pooling)</div>
-        <div style={{ display:'grid', gridTemplateColumns:'1.3fr 90px 90px 90px 70px 1fr', padding:'8px 14px', borderBottom:'1px solid var(--bdr)', fontSize:10, fontWeight:700, color:'var(--t4)', letterSpacing:'.05em', textTransform:'uppercase', gap:8 }}>
+        <div style={{ padding:'10px 14px', background:'var(--bg3)', borderBottom:'1px solid var(--bdr)', fontSize:15, fontWeight:700, color:'var(--t4)' }}>Tips by server (before pooling)</div>
+        <div style={{ display:'grid', gridTemplateColumns:'1.3fr 90px 90px 90px 70px 1fr', padding:'8px 14px', borderBottom:'1px solid var(--bdr)', fontSize:15, fontWeight:700, color:'var(--t4)', gap:8 }}>
           <span>Server</span>
           <span style={{ textAlign:'right' }}>Card tips</span>
           <span style={{ textAlign:'right' }}>Cash tips</span>
@@ -441,7 +441,7 @@ function TipsOne({ checks, fmt, fmtN, locationConfig, sites }) {
           const tipPct = r.revenue ? (r.tips / r.revenue) * 100 : 0;
           const cashPct = r.tips ? (r.tipsCash / r.tips) * 100 : 0;
           return (
-            <div key={r.server} style={{ display:'grid', gridTemplateColumns:'1.3fr 90px 90px 90px 70px 1fr', padding:'10px 14px', borderBottom:'1px solid var(--bdr)', fontSize:12, alignItems:'center', gap:8, background: i % 2 === 0 ? 'transparent' : 'var(--bg2)' }}>
+            <div key={r.server} style={{ display:'grid', gridTemplateColumns:'1.3fr 90px 90px 90px 70px 1fr', padding:'10px 14px', borderBottom:'1px solid var(--bdr)', fontSize:15, alignItems:'center', gap:8, background: i % 2 === 0 ? 'transparent' : 'var(--bg2)' }}>
               <span style={{ color:'var(--t1)', fontWeight:600 }}>{r.server}</span>
               <span style={{ textAlign:'right', color:'#3b82f6', fontFamily:'var(--font-mono)' }}>{fmt(r.tipsCard)}</span>
               <span style={{ textAlign:'right', color:'var(--grn)', fontFamily:'var(--font-mono)' }}>{fmt(r.tipsCash)}</span>
@@ -458,8 +458,8 @@ function TipsOne({ checks, fmt, fmtN, locationConfig, sites }) {
         {house.tips > 0 && (() => {
           const cashPct = house.tips ? (house.tipsCash / house.tips) * 100 : 0;
           return (
-            <div style={{ display:'grid', gridTemplateColumns:'1.3fr 90px 90px 90px 70px 1fr', padding:'10px 14px', borderTop:'1px solid var(--bdr)', fontSize:12, alignItems:'center', gap:8, background:'var(--bg2)' }}>
-              <span style={{ color:'var(--t2)', fontWeight:600 }}>Kiosk, online &amp; QR <span style={{ fontSize:10, color:'var(--t4)', fontWeight:600 }}>· auto-pooled</span></span>
+            <div style={{ display:'grid', gridTemplateColumns:'1.3fr 90px 90px 90px 70px 1fr', padding:'10px 14px', borderTop:'1px solid var(--bdr)', fontSize:15, alignItems:'center', gap:8, background:'var(--bg2)' }}>
+              <span style={{ color:'var(--t2)', fontWeight:600 }}>Kiosk, online &amp; QR <span style={{ fontSize:15, color:'var(--t4)', fontWeight:600 }}>· auto-pooled</span></span>
               <span style={{ textAlign:'right', color:'#3b82f6', fontFamily:'var(--font-mono)' }}>{fmt(house.tipsCard)}</span>
               <span style={{ textAlign:'right', color:'var(--grn)', fontFamily:'var(--font-mono)' }}>{fmt(house.tipsCash)}</span>
               <span style={{ textAlign:'right', color:'var(--t1)', fontFamily:'var(--font-mono)', fontWeight:700 }}>{fmt(house.tips)}</span>
@@ -479,7 +479,7 @@ function TipsOne({ checks, fmt, fmtN, locationConfig, sites }) {
 function RoleCheckboxes({ label, selected, roles, onToggle }) {
   return (
     <div>
-      <div style={{ fontSize:10, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', marginBottom:6 }}>{label}</div>
+      <div style={{ fontSize:15, fontWeight:700, color:'var(--t4)', marginBottom:6 }}>{label}</div>
       <div style={{ display:'flex', flexWrap:'wrap', gap:4 }}>
         {roles.map(r => (
           <label key={r} style={{
@@ -487,7 +487,7 @@ function RoleCheckboxes({ label, selected, roles, onToggle }) {
             border:`1px solid ${selected.has(r) ? 'var(--acc-b)' : 'var(--bdr)'}`,
             background: selected.has(r) ? 'var(--acc-d)' : 'var(--bg3)',
             color:      selected.has(r) ? 'var(--acc)' : 'var(--t3)',
-            fontSize:11, display:'inline-flex', alignItems:'center', gap:5,
+            fontSize:15, display:'inline-flex', alignItems:'center', gap:5,
           }}>
             <input type="checkbox" checked={selected.has(r)} onChange={() => onToggle(r)} style={{ margin:0 }}/>
             {r}
@@ -570,7 +570,7 @@ function TipsSites(props) {
             </div>
             <div style={titleSt}>Tips by server, everyone (before pooling)</div>
             <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, overflow:'auto', marginBottom:14 }}>
-              <div style={{ display:'grid', gridTemplateColumns:'1.3fr 1.1fr 70px 90px 90px 90px 70px 1fr', padding:'8px 14px', borderBottom:'1px solid var(--bdr)', background:'var(--bg3)', fontSize:10, fontWeight:700, color:'var(--t4)', letterSpacing:'.05em', textTransform:'uppercase', gap:8, minWidth:820 }}>
+              <div style={{ display:'grid', gridTemplateColumns:'1.3fr 1.1fr 70px 90px 90px 90px 70px 1fr', padding:'8px 14px', borderBottom:'1px solid var(--bdr)', background:'var(--bg3)', fontSize:15, fontWeight:700, color:'var(--t4)', gap:8, minWidth:820 }}>
                 <span>Server</span>
                 <span>Site</span>
                 <span style={{ textAlign:'right' }}>Hours</span>
@@ -584,7 +584,7 @@ function TipsSites(props) {
                 const tipPct = r.revenue ? (r.tips / r.revenue) * 100 : 0;
                 const cashPct = r.tips ? (r.tipsCash / r.tips) * 100 : 0;
                 return (
-                  <div key={r.siteKey} style={{ display:'grid', gridTemplateColumns:'1.3fr 1.1fr 70px 90px 90px 90px 70px 1fr', padding:'10px 14px', borderBottom:'1px solid var(--bdr)', fontSize:12, alignItems:'center', gap:8, minWidth:820, background: i % 2 === 0 ? 'transparent' : 'var(--bg2)' }}>
+                  <div key={r.siteKey} style={{ display:'grid', gridTemplateColumns:'1.3fr 1.1fr 70px 90px 90px 90px 70px 1fr', padding:'10px 14px', borderBottom:'1px solid var(--bdr)', fontSize:15, alignItems:'center', gap:8, minWidth:820, background: i % 2 === 0 ? 'transparent' : 'var(--bg2)' }}>
                     <span style={{ color:'var(--t1)', fontWeight:600 }}>{r.server}</span>
                     <SiteCell name={r.siteName}/>
                     <span style={{ textAlign:'right', color:'var(--t3)', fontFamily:'var(--font-mono)' }}>{formatHours(r.hoursMs)}</span>
@@ -600,8 +600,8 @@ function TipsSites(props) {
                 );
               })}
               {houses.map(({ p, h }) => (
-                <div key={p.id} style={{ display:'grid', gridTemplateColumns:'1.3fr 1.1fr 70px 90px 90px 90px 70px 1fr', padding:'10px 14px', borderTop:'1px solid var(--bdr)', fontSize:12, alignItems:'center', gap:8, minWidth:820, background:'var(--bg2)' }}>
-                  <span style={{ color:'var(--t2)', fontWeight:600 }}>Kiosk, online &amp; QR <span style={{ fontSize:10, color:'var(--t4)', fontWeight:600 }}>· auto-pooled</span></span>
+                <div key={p.id} style={{ display:'grid', gridTemplateColumns:'1.3fr 1.1fr 70px 90px 90px 90px 70px 1fr', padding:'10px 14px', borderTop:'1px solid var(--bdr)', fontSize:15, alignItems:'center', gap:8, minWidth:820, background:'var(--bg2)' }}>
+                  <span style={{ color:'var(--t2)', fontWeight:600 }}>Kiosk, online &amp; QR <span style={{ fontSize:15, color:'var(--t4)', fontWeight:600 }}>· auto-pooled</span></span>
                   <SiteCell name={p.name}/>
                   <span style={{ textAlign:'right', color:'var(--t4)', fontFamily:'var(--font-mono)' }}>—</span>
                   <span style={{ textAlign:'right', color:'#3b82f6', fontFamily:'var(--font-mono)' }}>{b.fmt(h.tipsCard)}</span>
@@ -615,10 +615,10 @@ function TipsSites(props) {
           </>
         );
       }}</Blocks>
-      <div style={{ padding:'12px 14px', background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, fontSize:12, color:'var(--t3)', marginBottom:14 }}>
+      <div style={{ padding:'12px 14px', background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, fontSize:15, color:'var(--t3)', marginBottom:14 }}>
         <strong style={{ color:'var(--t1)' }}>Tip pool calculator:</strong> a pool pays out one site's staff from that site's tips, so the calculator works one site at a time. Pick one site in the Sites control to use it.
       </div>
-      <div style={{ padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:11, color:'var(--t4)', lineHeight:1.7 }}>
+      <div style={{ padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:15, color:'var(--t4)', lineHeight:1.7 }}>
         ⓘ One row per person per site: the same name at two sites is two people here. Hours are first check to last check on each site's own business day. Tips are net of any tip refunded.
       </div>
     </div>

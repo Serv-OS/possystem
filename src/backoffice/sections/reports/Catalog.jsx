@@ -236,7 +236,7 @@ function SignalChip({ n, word, tone }) {
       display:'inline-flex', alignItems:'center', gap:6, padding:'2.5px 9px 2.5px 8px', borderRadius:999,
       background: warn ? 'color-mix(in srgb, var(--amber, #F5A623) 15%, transparent)' : 'var(--acc-d)',
       color: warn ? 'var(--amber, #F5A623)' : 'var(--acc)',
-      fontSize:11.5, fontWeight:700, whiteSpace:'nowrap',
+      fontSize:15, fontWeight:700, whiteSpace:'nowrap',
     }}>
       <span style={{ width:6, height:6, borderRadius:'50%', flexShrink:0,
         background: warn ? 'var(--amber, #F5A623)' : 'var(--acc)',
@@ -268,7 +268,7 @@ function RailItem({ active, glyph, label, count, onClick }) {
       display:'flex', alignItems:'center', gap:10, width:'100%',
       padding: active ? '8px 10px 8px 12px' : '8px 10px',
       border:'none', borderRadius:10, cursor:'pointer', textAlign:'left', fontFamily:'inherit',
-      fontSize:13, fontWeight: active ? 700 : 500,
+      fontSize:16, fontWeight: active ? 700 : 500,
       background: active ? 'var(--acc-d)' : (hov ? 'var(--bg3)' : 'transparent'),
       color: active ? 'var(--acc)' : (hov ? 'var(--t1)' : 'var(--t3)'),
       boxShadow: active ? 'inset 3px 0 0 var(--acc)' : 'none',
@@ -277,7 +277,7 @@ function RailItem({ active, glyph, label, count, onClick }) {
       <span style={{ display:'flex', flexShrink:0 }}>{icon(glyph, 17)}</span>
       <span style={{ flex:1, minWidth:0, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{label}</span>
       {count != null && (
-        <span style={{ fontSize:11.5, fontWeight:700, color: active ? 'var(--acc)' : 'var(--t4)' }}>{count}</span>
+        <span style={{ fontSize:15, fontWeight:700, color: active ? 'var(--acc)' : 'var(--t4)' }}>{count}</span>
       )}
     </button>
   );
@@ -298,8 +298,8 @@ function BandChip({ r, tone, onOpen }) {
         color: tone === 'pin' ? 'var(--acc)' : 'var(--t3)',
       }}>{icon(GLYPH_BY_CAT[r.cat], 18)}</span>
       <span style={{ display:'flex', flexDirection:'column', minWidth:0, flex:1 }}>
-        <span style={{ fontSize:13.5, fontWeight:700, color:'var(--t1)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{r.label}</span>
-        <span style={{ fontSize:11.5, color:'var(--t4)' }}>{r.catLabel}</span>
+        <span style={{ fontSize:17, fontWeight:700, color:'var(--t1)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{r.label}</span>
+        <span style={{ fontSize:15, color:'var(--t4)' }}>{r.catLabel}</span>
       </span>
       <span style={{ display:'flex', color:'var(--t4)', flex:'none' }}>{icon('arrow', 17)}</span>
     </button>
@@ -330,18 +330,18 @@ function ReportRow({ r, q, showCat, pinned, counts, onOpen, onTogglePin }) {
       }}>
       <div style={{ display:'flex', flexDirection:'column', minWidth:0, flex:1, gap:3 }}>
         <div style={{ display:'flex', alignItems:'center', gap:9, flexWrap:'wrap' }}>
-          <span style={{ fontSize:14.5, fontWeight:700, color:'var(--t1)', lineHeight:1.2 }}>
+          <span style={{ fontSize:17, fontWeight:700, color:'var(--t1)', lineHeight:1.2 }}>
             <Highlight text={r.label} q={q}/>
           </span>
           {showCat && (
-            <span style={{ fontSize:11, fontWeight:500, color:'var(--t4)', background:'var(--bg3)', borderRadius:6, padding:'2px 7px' }}>
+            <span style={{ fontSize:15, fontWeight:500, color:'var(--t4)', background:'var(--bg3)', borderRadius:6, padding:'2px 7px' }}>
               {r.catLabel}
             </span>
           )}
           <SignalChip n={n} word={r.signalWord} tone={r.tone}/>
         </div>
-        <div style={{ fontSize:12.5, color:'var(--t3)', fontWeight:400, lineHeight:1.4 }}>{r.desc}</div>
-        {later && <div style={{ fontSize:12, color:'var(--t4)', fontWeight:600 }}>{later}</div>}
+        <div style={{ fontSize:16, color:'var(--t3)', fontWeight:400, lineHeight:1.4 }}>{r.desc}</div>
+        {later && <div style={{ fontSize:15, color:'var(--t4)', fontWeight:600 }}>{later}</div>}
       </div>
       <button
         onClick={e => { e.stopPropagation(); onTogglePin(r.id); }}
@@ -469,14 +469,14 @@ export default function Catalog({ onOpen, counts = {}, canOpen }) {
 
       {/* ── Rail ───────────────────────────────────────────────────────── */}
       <aside style={{
-        width:212, flex:'none', overflowY:'auto', paddingRight:14, marginRight:16,
+        width:240, flex:'none', overflowY:'auto', paddingRight:14, marginRight:16,
         borderRight:'1px solid var(--bdr)', display:'flex', flexDirection:'column', gap:2,
       }}>
         <RailItem active={active==='all' && !isSearch}    glyph="grid"  label="All reports" count={ALL.length} onClick={()=>selectRail('all')}/>
         <RailItem active={active==='pinned' && !isSearch} glyph="star"  label="Pinned"      count={pinnedReports.length} onClick={()=>selectRail('pinned')}/>
         <RailItem active={active==='recent' && !isSearch} glyph="clock" label="Recent"      count={recentReports.length || null} onClick={()=>selectRail('recent')}/>
 
-        <div style={{ fontSize:10.5, fontWeight:700, letterSpacing:'.7px', color:'var(--t4)', padding:'18px 10px 7px' }}>CATEGORIES</div>
+        <div style={{ fontSize:15, fontWeight:700, color:'var(--t4)', padding:'18px 10px 7px' }}>Categories</div>
 
         {CATS.map(c => (
           <RailItem key={c.id} active={active===c.id && !isSearch} glyph={c.glyph} label={c.short}
@@ -486,11 +486,13 @@ export default function Catalog({ onOpen, counts = {}, canOpen }) {
 
       {/* ── Main ───────────────────────────────────────────────────────── */}
       <div ref={mainRef} style={{ flex:1, minWidth:0, overflowY:'auto', paddingRight:4 }}>
-        <div style={{ fontSize:11, fontWeight:700, letterSpacing:'1.4px', color:'var(--t4)' }}>REPORTS</div>
-        <h1 style={{ margin:'6px 0 6px', fontSize:30, lineHeight:1.05, fontWeight:800, letterSpacing:'-.8px', color:'var(--t1)' }}>Catalog</h1>
-        <p style={{ margin:0, fontSize:14, color:'var(--t3)', fontWeight:400 }}>
-          {ALL.length} reports across {CATS.length} categories — pick one to set its period, filters and export.
+        <div className="sv-hello" style={{ display:'block' }}>
+        <div className="sv-where">Analytics</div>
+        <h1 className="sv-h1">Reports</h1>
+        <p className="sv-sub">
+          {ALL.length} reports across {CATS.length} categories. Pick one, then choose the days.
         </p>
+        </div>
 
         {/* Sticky search */}
         <div style={{ position:'sticky', top:0, zIndex:20, margin:'20px 0 0', padding:'10px 0 12px', background:'var(--bg, var(--bg1))' }}>
@@ -515,14 +517,14 @@ export default function Catalog({ onOpen, counts = {}, canOpen }) {
                 display:'flex', alignItems:'center', justifyContent:'center',
               }}>{icon('close', 15)}</button>
             ) : (
-              <span style={{ position:'absolute', right:14, top:'50%', transform:'translateY(-50%)', display:'flex', alignItems:'center', gap:5, color:'var(--t4)', fontSize:12, pointerEvents:'none' }}>
-                <kbd style={{ fontFamily:'inherit', fontSize:11, fontWeight:700, color:'var(--t3)', background:'var(--bg3)', border:'1px solid var(--bdr)', borderRadius:6, padding:'2px 7px' }}>/</kbd>
+              <span style={{ position:'absolute', right:14, top:'50%', transform:'translateY(-50%)', display:'flex', alignItems:'center', gap:5, color:'var(--t4)', fontSize:15, pointerEvents:'none' }}>
+                <kbd style={{ fontFamily:'inherit', fontSize:15, fontWeight:700, color:'var(--t3)', background:'var(--bg3)', border:'1px solid var(--bdr)', borderRadius:6, padding:'2px 7px' }}>/</kbd>
                 <span>to search</span>
               </span>
             )}
           </div>
           {isSearch && (
-            <div style={{ marginTop:11, fontSize:13, color:'var(--t3)' }}>
+            <div style={{ marginTop:11, fontSize:16, color:'var(--t3)' }}>
               {resultCount === 1 ? '1 report found' : `${resultCount} reports found`}
             </div>
           )}
@@ -534,7 +536,7 @@ export default function Catalog({ onOpen, counts = {}, canOpen }) {
             <div style={{ marginBottom:30 }}>
               <div style={{ display:'flex', alignItems:'center', gap:9, marginBottom:12, color:'var(--acc)' }}>
                 <StarFilled size={15}/>
-                <span style={{ fontSize:13, fontWeight:700, letterSpacing:'.2px', color:'var(--t2)' }}>Pinned</span>
+                <span style={{ fontSize:17, fontWeight:700, color:'var(--t2)' }}>Pinned</span>
               </div>
               <div style={{ display:'flex', flexWrap:'wrap', gap:11 }}>
                 {pinnedReports.map(r => <BandChip key={r.id} r={r} tone="pin" onOpen={open}/>)}
@@ -547,7 +549,7 @@ export default function Catalog({ onOpen, counts = {}, canOpen }) {
             <div style={{ marginBottom:34 }}>
               <div style={{ display:'flex', alignItems:'center', gap:9, marginBottom:12, color:'var(--t3)' }}>
                 {icon('clock', 15)}
-                <span style={{ fontSize:13, fontWeight:700, letterSpacing:'.2px', color:'var(--t2)' }}>Recently viewed</span>
+                <span style={{ fontSize:17, fontWeight:700, color:'var(--t2)' }}>Recently viewed</span>
               </div>
               <div style={{ display:'flex', flexWrap:'wrap', gap:11 }}>
                 {recentReports.map(r => <BandChip key={r.id} r={r} tone="recent" onOpen={open}/>)}
@@ -568,11 +570,11 @@ export default function Catalog({ onOpen, counts = {}, canOpen }) {
                     <div style={{ display:'flex', flexDirection:'column', gap:2, paddingTop:1 }}>
                       <div style={{ display:'flex', alignItems:'center', gap:9 }}>
                         <h2 style={{ margin:0, fontSize:18, fontWeight:700, letterSpacing:'-.3px', color:'var(--t1)' }}>{sec.name}</h2>
-                        <span style={{ fontSize:12, fontWeight:700, color:'var(--t4)', background:'var(--bg3)', borderRadius:20, padding:'2px 9px' }}>
+                        <span style={{ fontSize:15, fontWeight:700, color:'var(--t4)', background:'var(--bg3)', borderRadius:20, padding:'2px 9px' }}>
                           {sec.reports.length}
                         </span>
                       </div>
-                      {sec.desc && <p style={{ margin:0, fontSize:13, color:'var(--t3)', fontWeight:400 }}>{sec.desc}</p>}
+                      {sec.desc && <p style={{ margin:0, fontSize:16, color:'var(--t3)', fontWeight:400 }}>{sec.desc}</p>}
                     </div>
                   </div>
 
@@ -592,10 +594,10 @@ export default function Catalog({ onOpen, counts = {}, canOpen }) {
                 background:'var(--bg1)', border:'1px solid var(--bdr)', color:'var(--t4)', marginBottom:20,
               }}>{icon(empty.glyph, 26)}</span>
               <div style={{ fontSize:18, fontWeight:700, color:'var(--t1)', marginBottom:6 }}>{empty.title}</div>
-              <p style={{ margin:'0 0 20px', fontSize:14, color:'var(--t3)', fontWeight:400, maxWidth:380, lineHeight:1.5 }}>{empty.desc}</p>
+              <p style={{ margin:'0 0 20px', fontSize:17, color:'var(--t3)', fontWeight:400, maxWidth:380, lineHeight:1.5 }}>{empty.desc}</p>
               <button onClick={empty.act} style={{
                 border:'none', borderRadius:11, padding:'11px 18px', background:'var(--acc)', color:'#fff',
-                fontFamily:'inherit', fontSize:13.5, fontWeight:700, cursor:'pointer',
+                fontFamily:'inherit', fontSize:16, fontWeight:700, cursor:'pointer',
               }}>{empty.label}</button>
             </div>
           )}

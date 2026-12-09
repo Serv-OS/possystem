@@ -15,8 +15,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { sitesLabel } from '../../../lib/reportScope.js';
 
-const btnSt = { padding:'6px 10px', borderRadius:8, background:'var(--bg3)', border:'1px solid var(--bdr)', color:'var(--t2)', fontSize:12, cursor:'pointer', fontFamily:'inherit', display:'inline-flex', alignItems:'center', gap:6 };
-const rowSt = { display:'flex', alignItems:'center', gap:8, padding:'7px 10px', fontSize:12, color:'var(--t1)', cursor:'pointer', borderRadius:6 };
+const btnSt = { padding:'6px 10px', borderRadius:8, background:'var(--bg3)', border:'1px solid var(--bdr)', color:'var(--t2)', fontSize:15, cursor:'pointer', fontFamily:'inherit', display:'inline-flex', alignItems:'center', gap:6 };
+const rowSt = { display:'flex', alignItems:'center', gap:8, padding:'7px 10px', fontSize:15, color:'var(--t1)', cursor:'pointer', borderRadius:6 };
 const groupBtnSt = { ...rowSt, width:'100%', background:'transparent', border:'none', fontFamily:'inherit', textAlign:'left' };
 
 export default function SitesControl({ scope, onToggle, onAll, onOnlyHome, disabled = false, groups = [], onGroup, showClosed = false, onShowClosed, closedSites = [] }) {
@@ -40,7 +40,7 @@ export default function SitesControl({ scope, onToggle, onAll, onOnlyHome, disab
         style={{ ...btnSt, opacity: disabled ? 0.55 : 1, cursor: disabled ? 'default' : 'pointer' }}>
         <span style={{ color:'var(--t4)' }}>Sites</span>
         <strong style={{ color:'var(--t1)', fontWeight:700 }}>{disabled ? `All sites (${scope.sites.length})` : sitesLabel(scope)}</strong>
-        <span style={{ color:'var(--t4)', fontSize:10 }}>▾</span>
+        <span style={{ color:'var(--t4)', fontSize:15 }}>▾</span>
       </button>
       {open && !disabled && (
         <div role="menu" style={{ position:'absolute', top:'calc(100% + 4px)', left:0, zIndex:30, minWidth:240, maxHeight:340, overflow:'auto', padding:6, background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:10, boxShadow:'0 8px 24px rgba(0,0,0,.25)' }}>
@@ -57,7 +57,7 @@ export default function SitesControl({ scope, onToggle, onAll, onOnlyHome, disab
                   <button key={g.id} type="button" role="menuitemradio" aria-checked={on} onClick={() => onGroup?.(g.id)}
                     style={{ ...groupBtnSt, fontWeight: on ? 700 : 400, color: on ? 'var(--acc)' : 'var(--t1)' }}>
                     <span>Group: {g.name}</span>
-                    <span style={{ marginLeft:'auto', fontSize:10, color:'var(--t4)' }}>{g.locationIds.length} site{g.locationIds.length === 1 ? '' : 's'}</span>
+                    <span style={{ marginLeft:'auto', fontSize:15, color:'var(--t4)' }}>{g.locationIds.length} site{g.locationIds.length === 1 ? '' : 's'}</span>
                   </button>
                 );
               })}
@@ -67,18 +67,18 @@ export default function SitesControl({ scope, onToggle, onAll, onOnlyHome, disab
             <label key={s.id} style={rowSt}>
               <input type="checkbox" checked={ticked.has(s.id)} onChange={() => onToggle(s.id)}/>
               <span>{s.name}</span>
-              {s.closed && <span style={{ fontSize:10, color:'var(--t4)' }}>closed</span>}
-              {s.isHome && <span style={{ marginLeft:'auto', fontSize:10, color:'var(--t4)' }}>signed in</span>}
+              {s.closed && <span style={{ fontSize:15, color:'var(--t4)' }}>closed</span>}
+              {s.isHome && <span style={{ marginLeft:'auto', fontSize:15, color:'var(--t4)' }}>signed in</span>}
             </label>
           ))}
           {closedSites.length > 0 && onShowClosed && (
             <label style={{ ...rowSt, borderTop:'1px solid var(--bdr)', borderRadius:0, marginTop:4, color:'var(--t3)' }}>
               <input type="checkbox" checked={!!showClosed} onChange={(e) => onShowClosed(e.target.checked)}/>
               Show closed sites
-              <span style={{ marginLeft:'auto', fontSize:10, color:'var(--t4)' }}>{closedSites.length}</span>
+              <span style={{ marginLeft:'auto', fontSize:15, color:'var(--t4)' }}>{closedSites.length}</span>
             </label>
           )}
-          <div style={{ padding:'6px 10px 4px', fontSize:10, color:'var(--t4)', lineHeight:1.5 }}>
+          <div style={{ padding:'6px 10px 4px', fontSize:15, color:'var(--t4)', lineHeight:1.5 }}>
             Each site is read on its own clock and business day. Refunds and receipts stay with the site you are signed in to.
           </div>
         </div>
@@ -92,11 +92,11 @@ export default function SitesControl({ scope, onToggle, onAll, onOnlyHome, disab
 export function SiteNote({ note, choices = [], value, onPick }) {
   if (!note) return null;
   return (
-    <div style={{ display:'flex', alignItems:'center', gap:10, flexWrap:'wrap', margin:'-8px 0 16px', padding:'8px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:12, color:'var(--t3)' }}>
+    <div style={{ display:'flex', alignItems:'center', gap:10, flexWrap:'wrap', margin:'-8px 0 16px', padding:'8px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:15, color:'var(--t3)' }}>
       <span>{note}</span>
       {choices.length > 1 && (
         <select value={value || ''} onChange={e => onPick(e.target.value)} aria-label="Site to show"
-          style={{ padding:'4px 8px', borderRadius:6, background:'var(--bg1)', border:'1px solid var(--bdr)', color:'var(--t2)', fontSize:12, fontFamily:'inherit', cursor:'pointer' }}>
+          style={{ padding:'4px 8px', borderRadius:6, background:'var(--bg1)', border:'1px solid var(--bdr)', color:'var(--t2)', fontSize:15, fontFamily:'inherit', cursor:'pointer' }}>
           {choices.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
       )}

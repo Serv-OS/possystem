@@ -94,7 +94,7 @@ export default function StockProductGP({ orgId, sites, siteById, range, compare,
       {totals && (
         <>
           <SiteTotalsTable meta={meta} totals={shownTotals} columns={TOTALS} layout={layout} onSite={(id) => { setSite(id); setSort(null); }} then={then?.totals || null} thenLoaded={thenLoaded} compare={compare} />
-          <div style={{ display: 'grid', gap: 4, fontSize: 12.5, color: 'var(--t3)', margin: '8px 2px' }}>
+          <div style={{ display: 'grid', gap: 4, fontSize:16, color: 'var(--t3)', margin: '8px 2px' }}>
             {plateNotes.map((n) => (
               <div key={n.location_id}>
                 {n.day
@@ -105,21 +105,21 @@ export default function StockProductGP({ orgId, sites, siteById, range, compare,
           </div>
 
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', margin: '12px 0 10px' }}>
-            <b style={{ fontSize: 14 }}>
+            <b style={{ fontSize:17 }}>
               {tab === 'gp' ? (site ? `Products at ${nameOf(site)}` : perSite ? 'Products, a GP % column per site' : 'Products, company total') : tab === 'spread' ? 'The same product at each site' : 'Menu engineering'}
             </b>
             {site && <Pill tone="neutral" style={{ cursor: 'pointer' }} title="Back to every site"><span onClick={() => { setSite(null); setSort(null); }}>Every site</span></Pill>}
-            {tab === 'gp' && perSite && !oneCurrency && <span style={{ fontSize: 12, color: 'var(--t4)' }}>Shown per currency: the company cells add sites of one currency only.</span>}
+            {tab === 'gp' && perSite && !oneCurrency && <span style={{ fontSize:15, color: 'var(--t4)' }}>Shown per currency: the company cells add sites of one currency only.</span>}
           </div>
 
           {tab === 'engineering' && summary && (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12, marginBottom: 12 }}>
               {[...CLASSES, 'Unknown'].map((c) => (
                 <div key={c} style={{ background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 10, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <span style={{ fontSize: 12, color: 'var(--t3)', display: 'flex', gap: 6, alignItems: 'center' }}><Pill tone={CLASS_WORDS[c].tone}>{CLASS_WORDS[c].label}</Pill></span>
+                  <span style={{ fontSize:15, color: 'var(--t3)', display: 'flex', gap: 6, alignItems: 'center' }}><Pill tone={CLASS_WORDS[c].tone}>{CLASS_WORDS[c].label}</Pill></span>
                   <span style={{ fontSize: 22, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtInt(summary[c].count)}</span>
-                  <span style={{ fontSize: 12, color: 'var(--t4)' }}>{CLASS_WORDS[c].blurb} {CLASS_WORDS[c].action}</span>
-                  {c !== 'Unknown' && oneCurrency && <span style={{ fontSize: 12, color: 'var(--t3)' }}>GP {money(summary[c].gp, currency)}</span>}
+                  <span style={{ fontSize:15, color: 'var(--t4)' }}>{CLASS_WORDS[c].blurb} {CLASS_WORDS[c].action}</span>
+                  {c !== 'Unknown' && oneCurrency && <span style={{ fontSize:15, color: 'var(--t3)' }}>GP {money(summary[c].gp, currency)}</span>}
                 </div>
               ))}
             </div>

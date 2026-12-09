@@ -106,14 +106,14 @@ function TablesOne({ checks, fmt, fmtN }) {
       </div>
 
       <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, padding:'16px', marginBottom:14 }}>
-        <div style={{ fontSize:11, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', marginBottom:12 }}>Top tables by revenue</div>
+        <div style={{ fontSize:15, fontWeight:700, color:'var(--t4)', marginBottom:12 }}>Top tables by revenue</div>
         {[...rows].sort((a,b) => b.revenue - a.revenue).slice(0, 12).map(r => (
           <BarRow key={r.key} label={r.tableLabel} valueRight={fmt(r.revenue)} pct={(r.revenue / maxRev) * 100} color="var(--acc)"/>
         ))}
       </div>
 
       <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, overflow:'auto' }}>
-        <div style={{ display:'grid', gridTemplateColumns:'40px 1.4fr 70px 70px 110px 90px 90px', padding:'9px 14px', background:'var(--bg3)', borderBottom:'1px solid var(--bdr)', fontSize:10, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.05em', gap:8, minWidth:620 }}>
+        <div style={{ display:'grid', gridTemplateColumns:'40px 1.4fr 70px 70px 110px 90px 90px', padding:'9px 14px', background:'var(--bg3)', borderBottom:'1px solid var(--bdr)', fontSize:15, fontWeight:700, color:'var(--t4)', gap:8, minWidth:620 }}>
           <span>#</span>
           <span>Table</span>
           <SortBtn id="turns"    label="Turns"    sortBy={sortBy} sortDir={sortDir} onClick={handleSort}/>
@@ -123,7 +123,7 @@ function TablesOne({ checks, fmt, fmtN }) {
           <SortBtn id="avgCover" label="Avg cvr"  sortBy={sortBy} sortDir={sortDir} onClick={handleSort}/>
         </div>
         {sorted.map((r, i) => (
-          <div key={r.key} style={{ display:'grid', gridTemplateColumns:'40px 1.4fr 70px 70px 110px 90px 90px', padding:'10px 14px', borderBottom:'1px solid var(--bdr)', fontSize:12, alignItems:'center', gap:8, minWidth:620, background: i % 2 === 0 ? 'transparent' : 'var(--bg2)' }}>
+          <div key={r.key} style={{ display:'grid', gridTemplateColumns:'40px 1.4fr 70px 70px 110px 90px 90px', padding:'10px 14px', borderBottom:'1px solid var(--bdr)', fontSize:15, alignItems:'center', gap:8, minWidth:620, background: i % 2 === 0 ? 'transparent' : 'var(--bg2)' }}>
             <span style={{ color:'var(--t4)', fontFamily:'var(--font-mono)' }}>{i + 1}</span>
             <span style={{ color:'var(--t1)', fontWeight:600 }}>{r.tableLabel}</span>
             <span style={{ textAlign:'right', color:'var(--t2)', fontFamily:'var(--font-mono)' }}>{r.turns}</span>
@@ -135,7 +135,7 @@ function TablesOne({ checks, fmt, fmtN }) {
         ))}
       </div>
 
-      <div style={{ marginTop:14, padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:11, color:'var(--t4)', lineHeight:1.7 }}>
+      <div style={{ marginTop:14, padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:15, color:'var(--t4)', lineHeight:1.7 }}>
         ⓘ Only dine-in checks with a table assignment are included. True turn time (how long a table was occupied) needs a seated_at timestamp on closed_checks — in the schema roadmap.
       </div>
     </div>
@@ -148,7 +148,7 @@ function SortBtn({ id, label, sortBy, sortDir, onClick }) {
   return (
     <button onClick={() => onClick(id)} style={{
       textAlign:'right', background:'transparent', border:'none', padding:0, cursor:'pointer', fontFamily:'inherit',
-      fontSize:10, fontWeight:700, color: active ? 'var(--acc)' : 'var(--t4)', textTransform:'uppercase', letterSpacing:'.05em',
+      fontSize:15, fontWeight:700, color: active ? 'var(--acc)' : 'var(--t4)', textTransform:'uppercase', letterSpacing:'.05em',
     }}>{label} {arrow}</button>
   );
 }
@@ -203,12 +203,12 @@ function TablesSites(props) {
             ]}/>
             <div style={titleSt}>Every table, by revenue</div>
             <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, overflow:'auto', marginBottom:14 }}>
-              <div style={{ display:'grid', gridTemplateColumns:TABLE_SITE_COLS, padding:'9px 14px', background:'var(--bg3)', borderBottom:'1px solid var(--bdr)', fontSize:10, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.05em', gap:8, minWidth:760 }}>
+              <div style={{ display:'grid', gridTemplateColumns:TABLE_SITE_COLS, padding:'9px 14px', background:'var(--bg3)', borderBottom:'1px solid var(--bdr)', fontSize:15, fontWeight:700, color:'var(--t4)', gap:8, minWidth:760 }}>
                 <span>#</span><span>Table</span><span>Site</span>
                 {['Turns', 'Covers', 'Revenue', 'Avg chk', 'Avg cvr'].map(h => <span key={h} style={{ textAlign:'right' }}>{h}</span>)}
               </div>
               {tables.map((r, i) => (
-                <div key={r.siteKey} style={{ display:'grid', gridTemplateColumns:TABLE_SITE_COLS, padding:'10px 14px', borderBottom:'1px solid var(--bdr)', fontSize:12, alignItems:'center', gap:8, minWidth:760, background: i % 2 === 0 ? 'transparent' : 'var(--bg2)' }}>
+                <div key={r.siteKey} style={{ display:'grid', gridTemplateColumns:TABLE_SITE_COLS, padding:'10px 14px', borderBottom:'1px solid var(--bdr)', fontSize:15, alignItems:'center', gap:8, minWidth:760, background: i % 2 === 0 ? 'transparent' : 'var(--bg2)' }}>
                   <span style={{ color:'var(--t4)', fontFamily:'var(--font-mono)' }}>{i + 1}</span>
                   <span style={{ color:'var(--t1)', fontWeight:600 }}>{r.tableLabel}</span>
                   <SiteCell name={r.siteName}/>
@@ -223,7 +223,7 @@ function TablesSites(props) {
           </>
         );
       }}</Blocks>
-      <div style={{ padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:11, color:'var(--t4)', lineHeight:1.7 }}>
+      <div style={{ padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:15, color:'var(--t4)', lineHeight:1.7 }}>
         ⓘ Only dine-in checks with a table are included. A table belongs to its site: the same table number at two sites is two rows.
       </div>
     </div>

@@ -165,7 +165,7 @@ function ServersOne({ checks, prevChecks, fmt, fmtN, locationConfig, compare }) 
       </div>
 
       <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, overflow:'auto' }}>
-        <div style={{ display:'grid', gridTemplateColumns:'40px 1.3fr 80px 80px 70px 70px 100px 80px 80px 70px 70px 70px', padding:'9px 14px', background:'var(--bg3)', borderBottom:'1px solid var(--bdr)', fontSize:10, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.05em', gap:6, minWidth:960 }}>
+        <div style={{ display:'grid', gridTemplateColumns:'40px 1.3fr 80px 80px 70px 70px 100px 80px 80px 70px 70px 70px', padding:'9px 14px', background:'var(--bg3)', borderBottom:'1px solid var(--bdr)', fontSize:15, fontWeight:700, color:'var(--t4)', gap:6, minWidth:960 }}>
           <span>#</span>
           <span>Server</span>
           <SortBtn id="hours"    label="Hours"    sortBy={sortBy} sortDir={sortDir} onClick={handleSort}/>
@@ -182,7 +182,7 @@ function ServersOne({ checks, prevChecks, fmt, fmtN, locationConfig, compare }) 
 
         {sorted.map((r, i) => {
           return (
-            <div key={r.server} style={{ display:'grid', gridTemplateColumns:'40px 1.3fr 80px 80px 70px 70px 100px 80px 80px 70px 70px 70px', padding:'10px 14px', borderBottom:'1px solid var(--bdr)', fontSize:12, alignItems:'center', gap:6, minWidth:960, background: i % 2 === 0 ? 'transparent' : 'var(--bg2)' }}>
+            <div key={r.server} style={{ display:'grid', gridTemplateColumns:'40px 1.3fr 80px 80px 70px 70px 100px 80px 80px 70px 70px 70px', padding:'10px 14px', borderBottom:'1px solid var(--bdr)', fontSize:15, alignItems:'center', gap:6, minWidth:960, background: i % 2 === 0 ? 'transparent' : 'var(--bg2)' }}>
               <span style={{ color:'var(--t4)', fontFamily:'var(--font-mono)' }}>{i + 1}</span>
               <div>
                 <div style={{ color:'var(--t1)', fontWeight:600 }}>{r.server}</div>
@@ -203,7 +203,7 @@ function ServersOne({ checks, prevChecks, fmt, fmtN, locationConfig, compare }) 
         })}
       </div>
 
-      <div style={{ marginTop:14, padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:11, color:'var(--t4)', lineHeight:1.7 }}>
+      <div style={{ marginTop:14, padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:15, color:'var(--t4)', lineHeight:1.7 }}>
         ⓘ Hours are derived from first-check-to-last-check per venue business day, summed across the period. Disc % and Void % are events per 100 check events (voids counted). Values above 5% are highlighted as a soft flag.
       </div>
     </div>
@@ -216,7 +216,7 @@ function SortBtn({ id, label, sortBy, sortDir, onClick }) {
   return (
     <button onClick={() => onClick(id)} style={{
       textAlign:'right', background:'transparent', border:'none', padding:0, cursor:'pointer', fontFamily:'inherit',
-      fontSize:10, fontWeight:700, color: active ? 'var(--acc)' : 'var(--t4)', textTransform:'uppercase', letterSpacing:'.05em',
+      fontSize:15, fontWeight:700, color: active ? 'var(--acc)' : 'var(--t4)', textTransform:'uppercase', letterSpacing:'.05em',
     }}>{label} {arrow}</button>
   );
 }
@@ -287,12 +287,12 @@ function ServersSites(props) {
             ]}/>
             <div style={titleSt}>Everyone, by revenue</div>
             <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, overflow:'auto', marginBottom:14 }}>
-              <div style={{ display:'grid', gridTemplateColumns:SITE_COLS, padding:'9px 14px', background:'var(--bg3)', borderBottom:'1px solid var(--bdr)', fontSize:10, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.05em', gap:6, minWidth:1040 }}>
+              <div style={{ display:'grid', gridTemplateColumns:SITE_COLS, padding:'9px 14px', background:'var(--bg3)', borderBottom:'1px solid var(--bdr)', fontSize:15, fontWeight:700, color:'var(--t4)', gap:6, minWidth:1040 }}>
                 <span>#</span><span>Server</span><span>Site</span>
                 {['Hours', 'Checks', 'Covers', 'Tips', 'Revenue', 'Avg chk', 'Tip %', 'Disc %', 'Void %'].map(h => <span key={h} style={{ textAlign:'right' }}>{h}</span>)}
               </div>
               {people.map((r, i) => (
-                <div key={r.siteKey} style={{ display:'grid', gridTemplateColumns:SITE_COLS, padding:'10px 14px', borderBottom:'1px solid var(--bdr)', fontSize:12, alignItems:'center', gap:6, minWidth:1040, background: i % 2 === 0 ? 'transparent' : 'var(--bg2)' }}>
+                <div key={r.siteKey} style={{ display:'grid', gridTemplateColumns:SITE_COLS, padding:'10px 14px', borderBottom:'1px solid var(--bdr)', fontSize:15, alignItems:'center', gap:6, minWidth:1040, background: i % 2 === 0 ? 'transparent' : 'var(--bg2)' }}>
                   <span style={{ color:'var(--t4)', fontFamily:'var(--font-mono)' }}>{i + 1}</span>
                   <div>
                     <div style={{ color:'var(--t1)', fontWeight:600 }}>{r.server}</div>
@@ -314,7 +314,7 @@ function ServersSites(props) {
           </>
         );
       }}</Blocks>
-      <div style={{ padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:11, color:'var(--t4)', lineHeight:1.7 }}>
+      <div style={{ padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:15, color:'var(--t4)', lineHeight:1.7 }}>
         ⓘ One row per person per site: the same name at two sites is two people here. Hours are first check to last check on each site's own business day.
       </div>
     </div>

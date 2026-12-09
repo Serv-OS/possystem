@@ -343,7 +343,7 @@ function ItemTrendOne({ checks, fmt, fmtN, range, sites }) {
     downloadCsv(`item-trend-${metric}-${range?.fromDay}-to-${range?.toDay}.csv`, toCsv(csvRows, headers));
   };
 
-  if (other.loading) return <div style={{ textAlign:'center', padding:'48px 0', color:'var(--t4)', fontSize:13 }}>Loading this site's menu…</div>;
+  if (other.loading) return <div style={{ textAlign:'center', padding:'48px 0', color:'var(--t4)', fontSize:16 }}>Loading this site's menu…</div>;
   if (!days.length || rows.length === 0) {
     return <EmptyState icon="trendUp" message="No item sales in this range. Try widening the period."/>;
   }
@@ -373,7 +373,7 @@ function ItemTrendOne({ checks, fmt, fmtN, range, sites }) {
           {TOP_N_OPTIONS.map(n => <option key={n} value={n}>{n === 'all' ? 'Show all items' : `Top ${n}`}</option>)}
         </select>
         <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search items…" style={{ ...selectSt, minWidth:160 }}/>
-        <label style={{ display:'flex', alignItems:'center', gap:6, fontSize:12, color:'var(--t3)', cursor:'pointer', userSelect:'none' }}
+        <label style={{ display:'flex', alignItems:'center', gap:6, fontSize:15, color:'var(--t3)', cursor:'pointer', userSelect:'none' }}
           title="When on, items sold inside a modifier group (e.g. Bueno picked as part of Box of 3) are counted under their own row, with a 'X via Box of 3' breakdown.">
           <input type="checkbox" checked={includeMods} onChange={e => setIncludeMods(e.target.checked)}/>
           Include modifier components
@@ -381,7 +381,7 @@ function ItemTrendOne({ checks, fmt, fmtN, range, sites }) {
         <button onClick={() => setShowDebug(s => !s)} style={{
           padding:'6px 10px', borderRadius:8, background: showDebug ? 'var(--acc-d)' : 'var(--bg3)',
           border:`1px solid ${showDebug ? 'var(--acc-b)' : 'var(--bdr)'}`,
-          color: showDebug ? 'var(--acc)' : 'var(--t3)', fontSize:12, cursor:'pointer', fontFamily:'inherit',
+          color: showDebug ? 'var(--acc)' : 'var(--t3)', fontSize:15, cursor:'pointer', fontFamily:'inherit',
           display:'inline-flex', alignItems:'center', gap:6,
         }} title="Diagnostic — shows every mod seen in the period and whether it resolved to a menu item">
           <Icon name="search" size={14}/>Debug mods
@@ -393,21 +393,21 @@ function ItemTrendOne({ checks, fmt, fmtN, range, sites }) {
       {/* Debug: modifier survey */}
       {showDebug && (
         <div style={{ background:'var(--bg2)', border:'1px solid var(--bdr2)', borderRadius:12, padding:'14px 16px', marginBottom:14 }}>
-          <div style={{ fontSize:12, fontWeight:800, color:'var(--t1)', marginBottom:6, display:'flex', alignItems:'center', gap:6 }}>
+          <div style={{ fontSize:15, fontWeight:800, color:'var(--t1)', marginBottom:6, display:'flex', alignItems:'center', gap:6 }}>
             <Icon name="search" size={14}/>Modifier diagnostic — what's actually in your closed_checks
           </div>
-          <div style={{ fontSize:11, color:'var(--t4)', marginBottom:10, lineHeight:1.5 }}>
+          <div style={{ fontSize:15, color:'var(--t4)', marginBottom:10, lineHeight:1.5 }}>
             <b>{modSurvey.parentLinesWithMods}</b> parent line item{modSurvey.parentLinesWithMods === 1 ? '' : 's'} have mods,
             <b> {modSurvey.parentLinesWithoutMods}</b> have none.
             Each row below is one unique mod entry. <b>Resolved</b> = matched a menu item by id, name, or label.
             If your Box of 3 sale is missing here, the parent line itself was added without any mods recorded — meaning the cart-add path didn't preserve the donut picks. If it shows as <b>unresolved</b>, the mod is there but the donut name doesn't match any menu_items row (check spelling / casing).
           </div>
           {modSurvey.entries.length === 0 ? (
-            <div style={{ fontSize:12, color:'var(--red)', padding:'10px 0', display:'flex', alignItems:'flex-start', gap:6 }}>
+            <div style={{ fontSize:15, color:'var(--red)', padding:'10px 0', display:'flex', alignItems:'flex-start', gap:6 }}>
               <Icon name="warn" size={14}/>Zero mod entries in this period. Every closed_check items[] row has empty mods[]. The cart-add path that produced these rows did not store mod selections at all. The Box of 3 component picks were lost at add-time.
             </div>
           ) : (
-            <div style={{ maxHeight:280, overflowY:'auto', fontFamily:'var(--font-mono)', fontSize:11 }}>
+            <div style={{ maxHeight:280, overflowY:'auto', fontFamily:'var(--font-mono)', fontSize:15 }}>
               <table style={{ width:'100%', borderCollapse:'collapse' }}>
                 <thead>
                   <tr style={{ background:'var(--bg3)' }}>
@@ -435,7 +435,7 @@ function ItemTrendOne({ checks, fmt, fmtN, range, sites }) {
                 </tbody>
               </table>
               {modSurvey.entries.length > 50 && (
-                <div style={{ marginTop:6, color:'var(--t4)', fontSize:10 }}>… {modSurvey.entries.length - 50} more entries hidden.</div>
+                <div style={{ marginTop:6, color:'var(--t4)', fontSize:15 }}>… {modSurvey.entries.length - 50} more entries hidden.</div>
               )}
             </div>
           )}
@@ -461,7 +461,7 @@ function ItemTrendOne({ checks, fmt, fmtN, range, sites }) {
       {/* Matrix */}
       <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, overflow:'hidden' }}>
         <div style={{ overflowX:'auto', WebkitOverflowScrolling:'touch' }}>
-          <table style={{ borderCollapse:'collapse', width:'max-content', minWidth:'100%', fontSize:12, fontFamily:'inherit' }}>
+          <table style={{ borderCollapse:'collapse', width:'max-content', minWidth:'100%', fontSize:15, fontFamily:'inherit' }}>
             <thead>
               <tr>
                 <th style={thStickySt}>Item</th>
@@ -489,14 +489,14 @@ function ItemTrendOne({ checks, fmt, fmtN, range, sites }) {
                         .forEach(([parent, q]) => parts.push(`${fmtN(q)} in ${parent}`));
                       if (standalone > 0) parts.push(`${fmtN(standalone)} standalone`);
                       return (
-                        <div style={{ fontSize:10, color:'var(--t4)', marginTop:2, fontStyle:'italic' }}>
+                        <div style={{ fontSize:15, color:'var(--t4)', marginTop:2, fontStyle:'italic' }}>
                           {parts.join(' · ')}
                           {viaParents.length > 3 ? ` · +${viaParents.length - 3} more sources` : ''}
                         </div>
                       );
                     })()}
                   </td>
-                  <td style={{ ...tdSt, color:'var(--t4)', fontSize:11, position:'sticky', left:200, background: idx % 2 ? 'var(--bg)' : 'var(--bg1)', borderRight:'1px solid var(--bdr2)' }}>
+                  <td style={{ ...tdSt, color:'var(--t4)', fontSize:15, position:'sticky', left:200, background: idx % 2 ? 'var(--bg)' : 'var(--bg1)', borderRight:'1px solid var(--bdr2)' }}>
                     {catLabel[r.cat] || '—'}
                   </td>
                   {days.map(d => {
@@ -538,11 +538,11 @@ function ItemTrendOne({ checks, fmt, fmtN, range, sites }) {
       </div>
 
       {topN !== 'all' && rows.length > visibleRows.length && (
-        <div style={{ marginTop:10, fontSize:11, color:'var(--t4)' }}>
+        <div style={{ marginTop:10, fontSize:15, color:'var(--t4)' }}>
           Showing top {visibleRows.length} of {rows.length} items.
           <button onClick={() => setTopN('all')} style={{
             marginLeft:8, background:'transparent', border:'none', color:'var(--acc)',
-            fontFamily:'inherit', fontSize:11, cursor:'pointer', textDecoration:'underline',
+            fontFamily:'inherit', fontSize:15, cursor:'pointer', textDecoration:'underline',
           }}>Show all</button>
         </div>
       )}
@@ -551,14 +551,14 @@ function ItemTrendOne({ checks, fmt, fmtN, range, sites }) {
 }
 
 // ── Cell styles ──────────────────────────────────────────────────────────────
-const selectSt  = { padding:'6px 10px', borderRadius:8, background:'var(--bg3)', border:'1px solid var(--bdr)', color:'var(--t2)', fontSize:12, cursor:'pointer', fontFamily:'inherit' };
-const thSt      = { padding:'10px 12px', textAlign:'right', fontSize:11, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.05em', borderBottom:'1px solid var(--bdr2)', background:'var(--bg2)', whiteSpace:'nowrap' };
+const selectSt  = { padding:'6px 10px', borderRadius:8, background:'var(--bg3)', border:'1px solid var(--bdr)', color:'var(--t2)', fontSize:15, cursor:'pointer', fontFamily:'inherit' };
+const thSt      = { padding:'10px 12px', textAlign:'right', fontSize:15, fontWeight:700, color:'var(--t4)', borderBottom:'1px solid var(--bdr2)', background:'var(--bg2)', whiteSpace:'nowrap' };
 const thStickySt = { ...thSt, textAlign:'left', position:'sticky', left:0, zIndex:3, minWidth:200, borderRight:'1px solid var(--bdr2)' };
 const thDaySt   = { ...thSt, minWidth:54, padding:'10px 6px' };
 const tdSt      = { padding:'8px 12px', whiteSpace:'nowrap' };
 const tdStickySt = { ...tdSt, position:'sticky', left:0, zIndex:1, fontWeight:600, color:'var(--t1)', borderRight:'1px solid var(--bdr2)' };
-const tdDaySt   = { ...tdSt, textAlign:'right', fontFamily:'var(--font-mono)', fontSize:11, color:'var(--t2)', padding:'8px 6px', borderRight:'1px solid var(--bdr)' };
-const dThSt = { padding:'6px 8px', textAlign:'left', fontSize:10, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.05em', borderBottom:'1px solid var(--bdr2)' };
+const tdDaySt   = { ...tdSt, textAlign:'right', fontFamily:'var(--font-mono)', fontSize:15, color:'var(--t2)', padding:'8px 6px', borderRight:'1px solid var(--bdr)' };
+const dThSt = { padding:'6px 8px', textAlign:'left', fontSize:15, fontWeight:700, color:'var(--t4)', borderBottom:'1px solid var(--bdr2)' };
 const dTdSt = { padding:'4px 8px', borderBottom:'1px solid var(--bdr)', whiteSpace:'nowrap', maxWidth:200, overflow:'hidden', textOverflow:'ellipsis' };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -626,7 +626,7 @@ function ItemTrendSites(props) {
     exportSites(`item-trend-${metric}-${range?.fromDay}-to-${range?.toDay}`, rows, headers);
   };
 
-  if (loading) return <div style={{ textAlign:'center', padding:'48px 0', color:'var(--t4)', fontSize:13 }}>Loading each site's menu…</div>;
+  if (loading) return <div style={{ textAlign:'center', padding:'48px 0', color:'var(--t4)', fontSize:16 }}>Loading each site's menu…</div>;
   if (!days.length || parts.every(p => perSite.get(p.id).rows.length === 0)) {
     return <EmptyState icon="trendUp" message="No item sales at these sites in this range. Try widening the period."/>;
   }
@@ -658,7 +658,7 @@ function ItemTrendSites(props) {
           {TOP_N_OPTIONS.map(n => <option key={n} value={n}>{n === 'all' ? 'Show all items' : `Top ${n}`}</option>)}
         </select>
         <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search items…" style={{ ...selectSt, minWidth:160 }}/>
-        <label style={{ display:'flex', alignItems:'center', gap:6, fontSize:12, color:'var(--t3)', cursor:'pointer', userSelect:'none' }}>
+        <label style={{ display:'flex', alignItems:'center', gap:6, fontSize:15, color:'var(--t3)', cursor:'pointer', userSelect:'none' }}>
           <input type="checkbox" checked={includeMods} onChange={e => setIncludeMods(e.target.checked)}/>
           Include modifier components
         </label>
@@ -694,7 +694,7 @@ function ItemTrendSites(props) {
             ]}/>
             <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, overflow:'hidden', marginBottom:14 }}>
               <div style={{ overflowX:'auto', WebkitOverflowScrolling:'touch' }}>
-                <table style={{ borderCollapse:'collapse', width:'max-content', minWidth:'100%', fontSize:12, fontFamily:'inherit' }}>
+                <table style={{ borderCollapse:'collapse', width:'max-content', minWidth:'100%', fontSize:15, fontFamily:'inherit' }}>
                   <thead>
                     <tr>
                       <th style={thStickySt}>Item</th>
@@ -711,18 +711,18 @@ function ItemTrendSites(props) {
                         <tr key={r.key} style={{ background: idx % 2 ? 'var(--bg)' : 'transparent' }}>
                           <td style={{ ...tdStickySt, background: idx % 2 ? 'var(--bg)' : 'var(--bg1)' }}>
                             <div>{r.name}</div>
-                            <div style={{ fontSize:10, color:'var(--t4)', marginTop:2 }}>
+                            <div style={{ fontSize:15, color:'var(--t4)', marginTop:2 }}>
                               {bySite.map(x => `${x.p.short} ${show(b.fmt, x.v)}`).join(' · ')}
                             </div>
                             {viaParents.length > 0 && (
-                              <div style={{ fontSize:10, color:'var(--t4)', marginTop:2, fontStyle:'italic' }}>
+                              <div style={{ fontSize:15, color:'var(--t4)', marginTop:2, fontStyle:'italic' }}>
                                 {viaParents.slice(0, 3).map(([parent, q]) => `${fmtN(q)} in ${parent}`).join(' · ')}
                                 {r.sources[TREND_STANDALONE] > 0 ? ` · ${fmtN(r.sources[TREND_STANDALONE])} standalone` : ''}
                                 {viaParents.length > 3 ? ` · +${viaParents.length - 3} more sources` : ''}
                               </div>
                             )}
                           </td>
-                          <td style={{ ...tdSt, color:'var(--t4)', fontSize:11, position:'sticky', left:200, background: idx % 2 ? 'var(--bg)' : 'var(--bg1)', borderRight:'1px solid var(--bdr2)' }}>{r.catLabel || '—'}</td>
+                          <td style={{ ...tdSt, color:'var(--t4)', fontSize:15, position:'sticky', left:200, background: idx % 2 ? 'var(--bg)' : 'var(--bg1)', borderRight:'1px solid var(--bdr2)' }}>{r.catLabel || '—'}</td>
                           {days.map(d => {
                             const v = cellOf(r, d);
                             const intensity = v > 0 ? Math.min(1, v / cellMax) : 0;
@@ -749,15 +749,15 @@ function ItemTrendSites(props) {
               </div>
             </div>
             {topN !== 'all' && rows.length > visible.length && (
-              <div style={{ marginTop:-6, marginBottom:14, fontSize:11, color:'var(--t4)' }}>
+              <div style={{ marginTop:-6, marginBottom:14, fontSize:15, color:'var(--t4)' }}>
                 Showing top {visible.length} of {rows.length} items.
-                <button onClick={() => setTopN('all')} style={{ marginLeft:8, background:'transparent', border:'none', color:'var(--acc)', fontFamily:'inherit', fontSize:11, cursor:'pointer', textDecoration:'underline' }}>Show all</button>
+                <button onClick={() => setTopN('all')} style={{ marginLeft:8, background:'transparent', border:'none', color:'var(--acc)', fontFamily:'inherit', fontSize:15, cursor:'pointer', textDecoration:'underline' }}>Show all</button>
               </div>
             )}
           </>
         );
       }}</Blocks>
-      <div style={{ padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:11, color:'var(--t4)', lineHeight:1.7 }}>
+      <div style={{ padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:15, color:'var(--t4)', lineHeight:1.7 }}>
         ⓘ Each column is a business day; each site's sales fall on its own business day. A product shared across sites is one row, with the split by site under its name. The CSV has one row per item per site, then the group.
       </div>
     </div>

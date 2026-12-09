@@ -119,14 +119,14 @@ export default function ExportStatus({ api, jobId, label, report, from, to, onCl
       {actError && <ErrorLine error={actError} />}
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
         <Btn kind="link" small onClick={readMine}>{showMine ? 'Hide your exports' : 'Your exports'}</Btn>
-        <span style={{ fontSize: 12, color: 'var(--t4)' }}>{KEPT_LINE}</span>
+        <span style={{ fontSize:15, color: 'var(--t4)' }}>{KEPT_LINE}</span>
       </div>
       {showMine && (
         <div style={{ border: '1px solid var(--bdr)', borderRadius: 10, background: 'var(--bg1)', padding: '6px 10px' }}>
-          {mine == null && <div style={{ fontSize: 13, color: 'var(--t3)', padding: '6px 0' }}>Reading your exports</div>}
-          {mine && mine.length === 0 && <div style={{ fontSize: 13, color: 'var(--t3)', padding: '6px 0' }}>No exports yet.</div>}
+          {mine == null && <div style={{ fontSize:16, color: 'var(--t3)', padding: '6px 0' }}>Reading your exports</div>}
+          {mine && mine.length === 0 && <div style={{ fontSize:16, color: 'var(--t3)', padding: '6px 0' }}>No exports yet.</div>}
           {mine && mine.map((j) => (
-            <div key={j.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '6px 0', borderBottom: '1px solid var(--bdr)', fontSize: 13, flexWrap: 'wrap' }}>
+            <div key={j.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '6px 0', borderBottom: '1px solid var(--bdr)', fontSize:16, flexWrap: 'wrap' }}>
               <span style={{ fontWeight: 700, minWidth: 120 }}>{j.report}</span>
               <Pill tone={j.status === 'done' ? 'good' : j.status === 'failed' ? 'bad' : 'neutral'}>{STATUS_WORDS[j.status] || j.status}</Pill>
               <span style={{ color: 'var(--t3)' }}>{fmtInt(j.rows)} rows</span>

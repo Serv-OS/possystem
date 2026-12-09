@@ -29,9 +29,9 @@ import {
   soldRuleChoice, soldRuleWords, keyRatioProblem, keyRatioSaveRow, keyRatioDraft, searchMenuProducts,
 } from '../../../lib/stock/dashboardRules';
 
-const box = { width: 64, boxSizing: 'border-box', padding: '5px 8px', borderRadius: 7, fontSize: 13, fontFamily: 'inherit', outline: 'none', textAlign: 'right', fontVariantNumeric: 'tabular-nums', background: 'var(--bg2)', border: '1px solid var(--bdr2)', color: 'var(--t1)' };
-const tiny = { fontSize: 11, color: 'var(--t4)', whiteSpace: 'normal', maxWidth: 170, lineHeight: 1.4 };
-const linkBtn = { border: 'none', background: 'transparent', padding: 0, font: 'inherit', fontSize: 11.5, color: 'var(--acc)', cursor: 'pointer', fontWeight: 600 };
+const box = { width: 64, boxSizing: 'border-box', padding: '5px 8px', borderRadius: 7, fontSize:16, fontFamily: 'inherit', outline: 'none', textAlign: 'right', fontVariantNumeric: 'tabular-nums', background: 'var(--bg2)', border: '1px solid var(--bdr2)', color: 'var(--t1)' };
+const tiny = { fontSize:15, color: 'var(--t4)', whiteSpace: 'normal', maxWidth: 170, lineHeight: 1.4 };
+const linkBtn = { border: 'none', background: 'transparent', padding: 0, font: 'inherit', fontSize:15, color: 'var(--acc)', cursor: 'pointer', fontWeight: 600 };
 
 /** The saved rows as the typed draft: strings in the boxes, '' for no row. */
 const draftFrom = (saved, metrics, siteIds) => {
@@ -420,7 +420,7 @@ function KeyItemEditor({ draft, orgId, sites, siteName, api, busy, live, onChang
             {!found.length && <EmptyLine>No item matches that.</EmptyLine>}
             {found.map((it) => (
               <button key={it.id} type="button" onClick={() => pickItem(it)}
-                style={{ display: 'flex', width: '100%', justifyContent: 'space-between', gap: 10, padding: '8px 10px', border: 'none', borderBottom: '1px solid var(--bdr)', background: 'transparent', color: 'var(--t1)', fontFamily: 'inherit', fontSize: 13, cursor: 'pointer', textAlign: 'left' }}>
+                style={{ display: 'flex', width: '100%', justifyContent: 'space-between', gap: 10, padding: '8px 10px', border: 'none', borderBottom: '1px solid var(--bdr)', background: 'transparent', color: 'var(--t1)', fontFamily: 'inherit', fontSize:16, cursor: 'pointer', textAlign: 'left' }}>
                 <span>{it.name}{it.name_suffix ? ` ${it.name_suffix}` : ''}</span>
                 <span style={ui.grey}>{[it.category, it.base_unit].filter(Boolean).join(' · ')}</span>
               </button>
@@ -458,7 +458,7 @@ function KeyItemEditor({ draft, orgId, sites, siteName, api, busy, live, onChang
                 {productsFor?.error && <ErrorLine error={productsFor.error} />}
                 {!products.length && !productsFor?.error && <EmptyLine>No product matches that.</EmptyLine>}
                 {products.map((p) => (
-                  <label key={p.id} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '7px 10px', borderBottom: '1px solid var(--bdr)', fontSize: 13, cursor: 'pointer' }}>
+                  <label key={p.id} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '7px 10px', borderBottom: '1px solid var(--bdr)', fontSize:16, cursor: 'pointer' }}>
                     <input type="checkbox" checked={chosen.includes(p.id)} onChange={() => toggleProduct(p.id)} />
                     <span>{p.name}</span>
                     {(p.site || p.location_id) && <Pill tone="neutral">{p.site || siteName(p.location_id)}</Pill>}

@@ -196,11 +196,11 @@ function OrderTypesOne({ checks, prevChecks, fmt, fmtN, locationConfig, compare 
 
       {/* Stacked bar chart over time */}
       <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, padding:'16px', marginBottom:14 }}>
-        <div style={{ fontSize:11, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', marginBottom:14, display:'flex', justifyContent:'space-between' }}>
+        <div style={{ fontSize:15, fontWeight:700, color:'var(--t4)', marginBottom:14, display:'flex', justifyContent:'space-between' }}>
           <span>Channel mix {isHourly ? 'by hour' : 'by day'}</span>
           <div style={{ display:'flex', gap:10, flexWrap:'wrap' }}>
             {allTypes.map(t => (
-              <span key={t} style={{ display:'inline-flex', alignItems:'center', gap:4, fontSize:10, color:'var(--t3)', textTransform:'none', letterSpacing:'normal' }}>
+              <span key={t} style={{ display:'inline-flex', alignItems:'center', gap:4, fontSize:15, color:'var(--t3)', textTransform:'none' }}>
                 <span style={{ width:10, height:10, borderRadius:2, background: styleFor(t).color }}/>
                 {styleFor(t).label}
               </span>
@@ -209,7 +209,7 @@ function OrderTypesOne({ checks, prevChecks, fmt, fmtN, locationConfig, compare 
         </div>
 
         {xKeys.length === 0 ? (
-          <div style={{ textAlign:'center', padding:'32px 0', color:'var(--t4)', fontSize:12 }}>No time-series data.</div>
+          <div style={{ textAlign:'center', padding:'32px 0', color:'var(--t4)', fontSize:15 }}>No time-series data.</div>
         ) : (
           <StackedBarChart series={series} xKeys={xKeys} xLabels={xKeys.map(k => mixLabel(k, isHourly))} types={allTypes} fmt={fmt}/>
         )}
@@ -217,7 +217,7 @@ function OrderTypesOne({ checks, prevChecks, fmt, fmtN, locationConfig, compare 
 
       {/* Per-channel breakdown table */}
       <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, overflow:'hidden' }}>
-        <div style={{ display:'grid', gridTemplateColumns:'50px 1.3fr 80px 110px 90px 80px 100px', padding:'9px 14px', background:'var(--bg3)', borderBottom:'1px solid var(--bdr)', fontSize:10, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.06em', gap:8 }}>
+        <div style={{ display:'grid', gridTemplateColumns:'50px 1.3fr 80px 110px 90px 80px 100px', padding:'9px 14px', background:'var(--bg3)', borderBottom:'1px solid var(--bdr)', fontSize:15, fontWeight:700, color:'var(--t4)', gap:8 }}>
           <span/>
           <span>Channel</span>
           <span style={{ textAlign:'right' }}>Checks</span>
@@ -229,7 +229,7 @@ function OrderTypesOne({ checks, prevChecks, fmt, fmtN, locationConfig, compare 
         {rows.map(r => {
           const st = styleFor(r.type);
           return (
-            <div key={r.type} style={{ display:'grid', gridTemplateColumns:'50px 1.3fr 80px 110px 90px 80px 100px', padding:'10px 14px', borderBottom:'1px solid var(--bdr)', fontSize:12, alignItems:'center', gap:8 }}>
+            <div key={r.type} style={{ display:'grid', gridTemplateColumns:'50px 1.3fr 80px 110px 90px 80px 100px', padding:'10px 14px', borderBottom:'1px solid var(--bdr)', fontSize:15, alignItems:'center', gap:8 }}>
               <span style={{ fontSize:16, display:'flex', justifyContent:'center' }}>{hasIcon(st.icon) ? <Icon name={st.icon} size={16}/> : st.icon}</span>
               <span style={{ color:'var(--t1)', fontWeight:600 }}>{st.label}</span>
               <span style={{ textAlign:'right', color:'var(--t2)', fontFamily:'var(--font-mono)' }}>{r.checks}</span>
@@ -264,7 +264,7 @@ export function StackedBarChart({ series, xKeys, xLabels, types, fmt, styleFor: 
         return (
           <g key={f}>
             <line x1={padL} y1={y} x2={padL + chartW} y2={y} stroke="var(--bdr)" strokeDasharray="2 3"/>
-            <text x={padL - 4} y={y + 3} fontSize="9" fill="var(--t4)" textAnchor="end" fontFamily="var(--font-mono)">
+            <text x={padL - 4} y={y + 3} fontSize="12" fill="var(--t4)" textAnchor="end" fontFamily="var(--font-mono)">
               {fmtSymbol(fmt)}{Math.round(max * f)}
             </text>
           </g>
@@ -290,7 +290,7 @@ export function StackedBarChart({ series, xKeys, xLabels, types, fmt, styleFor: 
               );
             })}
             {i % Math.max(1, Math.floor(xKeys.length / 10)) === 0 && (
-              <text x={x + w/2} y={H - 10} fontSize="9" fill="var(--t4)" textAnchor="middle" fontFamily="var(--font-mono)">{xLabels[i]}</text>
+              <text x={x + w/2} y={H - 10} fontSize="12" fill="var(--t4)" textAnchor="middle" fontFamily="var(--font-mono)">{xLabels[i]}</text>
             )}
           </g>
         );

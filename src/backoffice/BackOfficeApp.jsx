@@ -1299,7 +1299,7 @@ export default function BackOfficeApp() {
           {section === 'floorplan'  && <FloorPlanBuilder />}
           {section === 'inventory'  && <InventoryLook><Inventory /></InventoryLook>}
           {section === 'stock-overview' && <InventoryLook><StockOverview setSection={setSection} canOpen={canOpen} siteId={stockSiteId} key={stockSiteKey} /></InventoryLook>}
-          {section === 'stock-reports' && <StockSiteGate oneSiteId={stockSiteId}>{(id) => <StockReports siteId={id} />}</StockSiteGate>}
+          {section === 'stock-reports' && <InventoryLook><StockSiteGate oneSiteId={stockSiteId}>{(id) => <StockReports siteId={id} />}</StockSiteGate></InventoryLook>}
           {section === 'stock-counts' && <InventoryLook><StockSiteGate oneSiteId={stockSiteId}>{(id) => <StockCounts orgCtx={orgCtx} siteId={id} />}</StockSiteGate></InventoryLook>}
           {section === 'stock-areas' && <InventoryLook><StockSiteGate oneSiteId={stockSiteId}>{(id) => <StockAreas orgCtx={orgCtx} siteId={id} />}</StockSiteGate></InventoryLook>}
           {section === 'stock-transfers' && <InventoryLook><StockSiteGate oneSiteId={stockSiteId}>{(id) => <StockTransfers orgCtx={orgCtx} siteId={id} />}</StockSiteGate></InventoryLook>}
@@ -1352,9 +1352,9 @@ export default function BackOfficeApp() {
           {section === 'cashdrawers' && <CashDrawers />}
           {section === 'staff'      && <StaffManager orgCtx={orgCtx} />}
           {section === 'printing'   && <PrintRouting />}
-          {section === 'reports'    && <BOReports setSection={setSection} canOpen={canOpen} />}
-          {section === 'stock-gp' && <BOReports setSection={setSection} canOpen={canOpen} initialView="stock_home" stockLink={stockReportLink} onLinkUsed={() => setStockReportLink(null)} key="stock-gp" />}
-          {section === 'card-payments' && <CardPayments />}
+          {section === 'reports'    && <InventoryLook where="Reports"><BOReports setSection={setSection} canOpen={canOpen} /></InventoryLook>}
+          {section === 'stock-gp' && <InventoryLook where="Reports"><BOReports setSection={setSection} canOpen={canOpen} initialView="stock_home" stockLink={stockReportLink} onLinkUsed={() => setStockReportLink(null)} key="stock-gp" /></InventoryLook>}
+          {section === 'card-payments' && <InventoryLook where="Payments"><CardPayments /></InventoryLook>}
           {section === 'shift'      && <Shift />}
           {section === 'eod'        && <EODClose />}
           {section === 'pettycash'  && <PettyCash />}

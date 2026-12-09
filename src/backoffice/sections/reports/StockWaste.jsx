@@ -72,7 +72,7 @@ export default function StockWaste({ orgId, sites, siteById, range, compare, lay
       {totals && (
         <>
           <SiteTotalsTable meta={meta} totals={shownTotals} columns={TOTALS} layout={layout} rag={RAG} onSite={(id) => { setSite(id); if (tab === 'site') setTab('reason'); setSort(null); }} then={then?.totals || null} thenLoaded={thenLoaded} compare={compare} />
-          <div style={{ display: 'grid', gap: 4, fontSize: 12.5, color: 'var(--t3)', margin: '8px 2px' }}>
+          <div style={{ display: 'grid', gap: 4, fontSize:16, color: 'var(--t3)', margin: '8px 2px' }}>
             {nowCompany.map((t, i) => (
               <div key={t.currency || i}>
                 Refunded food {money(t.refund_waste || 0, t.currency)}{t.currency ? ` (${t.currency})` : ''}: booked as waste on the refund day, never put back in stock.
@@ -84,9 +84,9 @@ export default function StockWaste({ orgId, sites, siteById, range, compare, lay
           {tab !== 'site' && (
             <>
               <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', margin: '12px 0 10px' }}>
-                <b style={{ fontSize: 14 }}>{TABS.find((x) => x.id === tab)?.label}{site ? ` at ${nameOf(site)}` : ''}</b>
+                <b style={{ fontSize:17 }}>{TABS.find((x) => x.id === tab)?.label}{site ? ` at ${nameOf(site)}` : ''}</b>
                 {site && <Btn kind="link" small onClick={() => { setSite(null); setSort(null); }}>Every site</Btn>}
-                {tab === 'person' && <span style={{ fontSize: 12, color: 'var(--t4)' }}>Entries with no login are the POS's.</span>}
+                {tab === 'person' && <span style={{ fontSize:15, color: 'var(--t4)' }}>Entries with no login are the POS's.</span>}
               </div>
               <DrillTable columns={LEVEL_COLS[tab]} rows={sortLoaded(shownRows, sort, SORT_KEYS)} next={next} onMore={more} busy={moreBusy} capped={capped} sort={sort} onSort={(k) => setSort((s) => toggleSort(s, k))} />
             </>

@@ -113,10 +113,10 @@ export default function StockPurchases({ orgId, sites, siteById, range, compare,
           {tab !== 'site' && (
             <>
               <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', margin: '12px 0 10px' }}>
-                <b style={{ fontSize: 14 }}>{TABS.find((x) => x.id === tab)?.label}{site ? ` at ${nameOf(site)}` : ''}</b>
+                <b style={{ fontSize:17 }}>{TABS.find((x) => x.id === tab)?.label}{site ? ` at ${nameOf(site)}` : ''}</b>
                 {site && <Btn kind="link" small onClick={() => { setSite(null); setSort(null); }}>Every site</Btn>}
-                {tab === 'supplier' && !oneCurrency && <span style={{ fontSize: 12, color: 'var(--t4)' }}>Shown per currency: the grid adds sites of one currency only, so each row is listed instead.</span>}
-                {tab === 'supplier' && grid && <span style={{ fontSize: 12, color: 'var(--t4)' }}>Received value per site; a company supplier first, else the site's own.</span>}
+                {tab === 'supplier' && !oneCurrency && <span style={{ fontSize:15, color: 'var(--t4)' }}>Shown per currency: the grid adds sites of one currency only, so each row is listed instead.</span>}
+                {tab === 'supplier' && grid && <span style={{ fontSize:15, color: 'var(--t4)' }}>Received value per site; a company supplier first, else the site's own.</span>}
               </div>
               {tab === 'week' && (
                 <div style={{ display: 'grid', gap: 14, marginBottom: 14 }}>
@@ -125,7 +125,7 @@ export default function StockPurchases({ orgId, sites, siteById, range, compare,
                     return (
                       <div key={g.key} style={{ background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 14, padding: 16 }}>
                         <div style={{ display: 'flex', gap: 10, alignItems: 'baseline', marginBottom: 10 }}>
-                          <b style={{ fontSize: 13 }}>{nameOf(g.key)}</b><span style={{ fontSize: 12, color: 'var(--t4)' }}>received by week</span>
+                          <b style={{ fontSize:16 }}>{nameOf(g.key)}</b><span style={{ fontSize:15, color: 'var(--t4)' }}>received by week</span>
                         </div>
                         {g.rows.map((r) => <BarRow key={r.week_start} label={r._week} value={Number(r.received) || 0} max={max} format={(v) => money(v, r.currency)} />)}
                       </div>

@@ -16,8 +16,8 @@ import { titleSt } from './_siteSplit';
 import { groupCompare, groupCompareWords, MIXED_COMPARE_TEXT } from '../../../lib/reportScope.js';
 
 const cardSt = { background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:12, overflow:'auto', marginBottom:14 };
-const headSt = { padding:'9px 14px', background:'var(--bg3)', borderBottom:'1px solid var(--bdr)', fontSize:10, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.05em', gap:8 };
-const rowSt  = { padding:'9px 14px', borderBottom:'1px solid var(--bdr)', fontSize:12, alignItems:'center', gap:8 };
+const headSt = { padding:'9px 14px', background:'var(--bg3)', borderBottom:'1px solid var(--bdr)', fontSize:15, fontWeight:700, color:'var(--t4)', gap:8 };
+const rowSt  = { padding:'9px 14px', borderBottom:'1px solid var(--bdr)', fontSize:15, alignItems:'center', gap:8 };
 const numSt  = { textAlign:'right', fontFamily:'var(--font-mono)', color:'var(--t2)' };
 
 // The line above a split report: how many sites, the clock rule, and the one Export.
@@ -26,7 +26,7 @@ export function SplitHeader({ parts, fromSums = false, chips = true, onExport, c
   const noPercent = chips && fromSums && parts.some(p => p.site?.range?.compare && !p.compare);
   return (
     <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start', gap:12, marginBottom:12 }}>
-      <div style={{ fontSize:11, color:'var(--t3)', lineHeight:1.6 }}>
+      <div style={{ fontSize:15, color:'var(--t3)', lineHeight:1.6 }}>
         <strong style={{ color:'var(--t1)' }}>{parts.length} sites</strong>, each read on its own clock and business day.
         {fromSums && <div style={{ color:'var(--t4)' }}>A long period across several sites: these totals are added up by the database, in whole business days.</div>}
         {noPercent && <div style={{ color:'var(--t4)' }}>No percent is shown: the comparison stops part way through a day, and these totals are whole days.</div>}
@@ -42,8 +42,8 @@ export function Blocks({ blocks, children }) {
   return blocks.map(b => (
     <div key={b.key} style={{ marginBottom: blocks.length > 1 ? 28 : 0 }}>
       {blocks.length > 1 && (
-        <div style={{ fontSize:13, fontWeight:800, color:'var(--t1)', marginBottom:8 }}>
-          {blockTitle(b)} <span style={{ fontWeight:400, color:'var(--t4)', fontSize:11 }}>· totals are never added across currencies</span>
+        <div style={{ fontSize:17, fontWeight:800, color:'var(--t1)', marginBottom:8 }}>
+          {blockTitle(b)} <span style={{ fontWeight:400, color:'var(--t4)', fontSize:15 }}>· totals are never added across currencies</span>
         </div>
       )}
       {children(b)}
@@ -58,7 +58,7 @@ export function Blocks({ blocks, children }) {
 // trading ("vs last Monday by 3am") while the midnight site's Monday is over ("vs the
 // Monday before"); the chip then says the percent alone, with the grey line explaining why.
 export function GroupChange({ block, pairs }) {
-  const grey = { fontSize:10, color:'var(--t4)', fontFamily:'var(--font-mono)' };
+  const grey = { fontSize:15, color:'var(--t4)', fontFamily:'var(--font-mono)' };
   const vs = block.parts.map(p => p.compare);
   if (vs.some(c => !c)) return null;
   if (vs.some(c => c.loaded === false)) return <span style={grey}>Comparison did not load</span>;
@@ -136,5 +136,5 @@ export function SiteMatrix({ block, rows, first = '', fmtN = (n) => (n || 0).toL
 
 // The Site cell of a list that has one row per thing per site.
 export function SiteCell({ name }) {
-  return <span style={{ color:'var(--t3)', fontSize:11, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }} title={name}>{name}</span>;
+  return <span style={{ color:'var(--t3)', fontSize:15, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }} title={name}>{name}</span>;
 }
