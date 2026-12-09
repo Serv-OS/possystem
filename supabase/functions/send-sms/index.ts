@@ -25,6 +25,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { secondStepRefusal } from '../_shared/second-step.ts';
 import { smsFrom, opsVenueCurrency } from '../_shared/smsSender.ts';
+import { withStopWords } from '../_shared/regionPack.js';
 import { toE164 as regionE164 } from '../_shared/regionPack.js';
 
 const ACCOUNT_SID = Deno.env.get('TWILIO_ACCOUNT_SID') ?? '';
@@ -95,7 +96,8 @@ Deno.serve(async (req) => {
   }
 
   // Truncate message to Twilio max (1600 chars)
-  const message = body.message.slice(0, 1600);
+  // 5.12.262: a US venue's text ends with how to opt out (room is kept for it inside the 1600).
+  const message = withStopWords(body.message.slice(0, 1570), venueCurrency);
 
   // 5.12.212: a US venue's texts go out from the US number, every other venue's from the UK one.
   const fromNumber = smsFrom(venueCurrency, phone) || FROM_NUMBER;

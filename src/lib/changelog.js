@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    v: '5.12.262',
+    date: '9 Dec 2026',
+    items: [
+      'US sites: guests now see a short line under the phone box on online ordering, QR ordering, the kiosk, the waitlist page and the booking page. It says who the texts are from, that message and data rates may apply, and how to stop them. US carriers need this before they will deliver texts.',
+      'US sites: every text now ends with "Reply STOP to opt out."',
+      'Nothing changes at sites outside the US.',
+    ],
+  },
+  {
     v: '5.12.261',
     date: '9 Dec 2026',
     items: [
