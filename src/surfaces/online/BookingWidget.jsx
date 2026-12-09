@@ -38,6 +38,7 @@ import OnlineItemSheet from './OnlineItemSheet';
 import ManageBookingPage from './ManageBookingPage';
 import { sheetThemeFrom } from './sheetTheme';
 import { LargePartyRequest, PayLinkPage } from './BookingRequestBits.jsx';
+import SmsConsentNote from '../../components/SmsConsentNote';   // 5.12.262: US text consent line
 import {
   itemHasOptions, itemNeedsSheetReturn, choiceSummary,
   optionGroupIdsFor, sizeChildren, MAX_CHOICE_NOTE,
@@ -1857,7 +1858,7 @@ export default function BookingWidget({ location }) {
               Larger party? Send a request
             </button>
           ) : (
-            <LargePartyRequest opsId={opsId} venueName={cfg?.name || venueName} minParty={maxCovers + 1}
+            <LargePartyRequest opsId={opsId} venueName={cfg?.name || venueName} smsVenue={pageCurrency || location} minParty={maxCovers + 1}
               date={date} today={cfg?.today || todayISO()} maxDate={addDaysISO(maxDaysAhead, cfg?.today)}
               name={name} phone={phone} email={email} brand={brand} onBrand={onBrand} styles={S}
               onClose={() => setAskLarge(false)} />
@@ -2071,6 +2072,7 @@ export default function BookingWidget({ location }) {
           value={name} onChange={(e) => setName(e.target.value)} />
         <input style={S.input} placeholder="Mobile number" type="tel" inputMode="tel" autoComplete="tel"
           value={phone} onChange={(e) => setPhone(e.target.value)} />
+        <SmsConsentNote venue={pageCurrency || location} venueName={cfg?.name || venueName} about="booking" style={{ marginTop: -3 }} />
         <input style={S.input} placeholder="Email (optional)" type="email" inputMode="email" autoComplete="email"
           value={email} onChange={(e) => setEmail(e.target.value)} />
         <input style={S.input} placeholder="Allergies or occasion (optional)"

@@ -18,6 +18,7 @@
 // than throwing, so this surface degrades softly when 20260623v isn't applied yet.
 
 import { useEffect, useMemo, useState } from 'react';
+import SmsConsentNote from '../../components/SmsConsentNote';   // 5.12.262: US text consent line
 import { ensureAuthToken } from '../../lib/supabase';
 import {
   waitlistPublicConfig,
@@ -333,6 +334,7 @@ export default function WaitlistJoinSurface({ location, view = 'join' }) {
           value={form.phone}
           onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
         />
+        <SmsConsentNote venue={location} venueName={location.name} about="waitlist" style={{ marginTop: -4, color: '#1f1f24' }} />
 
         <div>
           <div style={S.fieldLbl}>Party size</div>
