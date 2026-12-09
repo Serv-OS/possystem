@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.256',
+    date: '9 Dec 2026',
+    items: [
+      'Card readers: a reader moved to another site can be added there. When Adyen shows the reader on the new site, ServOS moves it from the old site instead of refusing with a duplicate error.',
+    ],
+  },
+  {
     v: '5.12.255',
     date: '9 Dec 2026',
     items: [
