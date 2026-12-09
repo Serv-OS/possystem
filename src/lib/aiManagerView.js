@@ -65,6 +65,7 @@ export function buttonWords(item) {
     case 'timeoff.decide': return item.decision === 'denied' ? { yes: 'Yes, turn it down', no: 'No, leave it' } : { yes: 'Yes, approve it', no: 'No, leave it' };
     case 'po.raise': return { yes: 'Yes, send the order', no: "No, I'll order" };
     case 'timesheet.clock_out': return { yes: 'Yes, clock them out', no: "No, I'll check" };
+    case 'swap.decide': return { yes: 'Yes, approve the swap', no: "No, I'll decide" };
     case 'printer.update_ip': return { yes: 'Yes, fix the printer', no: 'No, leave it' };
     case 'print.retry': return { yes: 'Yes, reprint', no: 'No, leave it' };
     case 'unifi.fixed_ip': return { yes: 'Yes, lock the address', no: 'No, leave it' };
@@ -80,6 +81,7 @@ export function yesDoes(item) {
     case 'timeoff.decide': return item.decision === 'denied' ? 'Tap Yes and the request is turned down.' : 'Tap Yes and the time off is approved.';
     case 'po.raise': return 'Tap Yes and the order is sent to the supplier.';
     case 'timesheet.clock_out': return 'Tap Yes and they are clocked out now.';
+    case 'swap.decide': return 'Tap Yes and the shift moves to them. Both are told.';
     case 'printer.update_ip': return 'Tap Yes and every POS prints to the new address.';
     case 'print.retry': return 'Tap Yes and the stuck tickets print again.';
     case 'unifi.fixed_ip': return 'Tap Yes and the router keeps the printer on this address for good.';
@@ -95,6 +97,9 @@ export const OPEN_SECTIONS = Object.freeze({
   payments: { section: 'card-payments', label: 'Open card payments' },
   cash: { section: 'cashdrawers', label: 'Open cash drawers' },
   status: { section: 'devices', label: 'Open devices' },
+  menu: { section: 'menu', label: 'Open menu' },            // 5.12.255: sold out everywhere
+  marketing: { section: 'campaigns', label: 'Open marketing' },   // 5.12.255: quiet day offer
+  rota: { section: 'wf-rota', label: 'Open rota' },         // 5.12.255: rota gaps
 });
 
 /** Today's score for the ring: jobs done (24 h) out of done plus waiting. */

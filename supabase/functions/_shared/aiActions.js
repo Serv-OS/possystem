@@ -25,7 +25,7 @@ import { DOCTOR_KINDS, DOCTOR_AGENT, doctorDoneWords } from './deviceDoctor.js';
 // ── kinds ────────────────────────────────────────────────────────────────────────────────────
 
 /** Kinds that WRITE through manager-approve when a person says Yes (the morning brief's). */
-export const MANAGER_APPROVE_KINDS = Object.freeze(['timesheet.approve', 'timeoff.decide', 'po.raise', 'timesheet.clock_out']);   // 5.12.235: clock out (Shift manager)
+export const MANAGER_APPROVE_KINDS = Object.freeze(['timesheet.approve', 'timeoff.decide', 'po.raise', 'timesheet.clock_out', 'swap.decide']);   // 5.12.235: clock out; 5.12.255: swap.decide (Shift manager)
 /**
  * Kinds that WRITE when a person says Yes. 5.12.226: the Device doctor's three (printer.update_ip,
  * print.retry, unifi.fixed_ip) run in _shared/deviceDoctorExec.ts, behind the same fence.
@@ -111,6 +111,8 @@ export function approveBody(item) {
       return UUID.test(String(p.target_id || '')) ? { action: 'timesheet.approve', ops_location_id: loc, target_id: p.target_id } : null;
     case 'timesheet.clock_out':
       return UUID.test(String(p.target_id || '')) ? { action: 'timesheet.clock_out', ops_location_id: loc, target_id: p.target_id } : null;
+    case 'swap.decide':   // 5.12.255: Yes only ever approves; No leaves the request for the manager in Rota
+      return UUID.test(String(p.target_id || '')) ? { action: 'swap.decide', ops_location_id: loc, target_id: p.target_id, decision: 'approved' } : null;
     case 'timeoff.decide':
       if (!UUID.test(String(p.target_id || ''))) return null;
       if (p.decision !== 'approved' && p.decision !== 'denied') return null;
@@ -160,6 +162,7 @@ export function resultWords(item) {
     }
     if (item.kind === 'timesheet.approve') return 'Done: timesheet approved.';
     if (item.kind === 'timesheet.clock_out') return 'Done: clocked out. Fix the time in Timesheets if they left earlier.';
+    if (item.kind === 'swap.decide') return 'Done: shift swap approved. Both people are told.';
     if (item.kind === 'timeoff.decide') return item.payload?.decision === 'denied' ? 'Done: time off declined.' : 'Done: time off approved.';
     if (DOCTOR_KINDS.includes(item.kind)) return doctorDoneWords(item);
     return 'Done.';

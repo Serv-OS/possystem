@@ -130,3 +130,146 @@ export function shiftFindings({ shifts = [], timesheets = [], staff = [], timeOf
   }
   return out;
 }
+
+// ── Coming later, built 9 Dec 2026 (5.12.255): send home early, rota gaps, shift swaps ───────────
+//
+//   4  SEND HOME   open now, sales in the last 2 hours are half or less of the same 2 hours on the
+//                  last 4 same weekdays (at least 2 of them traded), and 3 or more people are clocked
+//                  in. Names the person on the latest shift with 2 hours or more still to go. An info
+//                  item, once a day. Percent only: never a money, pay or labour figure.
+//   5  ROTA GAPS   the next 7 days: a day with no published shift where the same weekday usually has
+//                  2 or more, a day well under its usual (at least 2 fewer and 60% or less), and open
+//                  shifts nobody has picked up. One item per day.
+//   6  SWAPS       a shift swap or claim waiting for a manager for 1 hour or more, before the shift
+//                  starts. Yes approves it through manager-approve (swap.decide, the database judge
+//                  checks every rule again). No leaves it for the manager to decide in Rota.
+
+export const SEND_HOME_WINDOW_MS = 2 * 60 * 60 * 1000;
+export const SEND_HOME_RATIO = 0.5;
+export const SEND_HOME_MIN_ON = 3;
+export const SEND_HOME_MIN_LEFT_MS = 2 * 60 * 60 * 1000;
+export const ROTA_DAYS_AHEAD = 7;
+export const ROTA_GAP_SHARE = 0.6;
+export const SWAP_WAIT_MS = 60 * 60 * 1000;
+
+const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const dayName = (ymd) => WEEKDAY[new Date(`${ymd}T12:00:00Z`).getUTCDay()];
+const dayWords = (ymd) => {
+  try { return new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(`${ymd}T12:00:00Z`)); } catch { return ymd; }
+};
+
+/**
+ * Quiet now with a lot of people on: suggest sending one home.
+ * @param salesNow   net sales in the last 2 hours (number)
+ * @param salesUsual net sales in the same 2 hours on each of the last 4 same weekdays (numbers; 0 = shut)
+ */
+export function sendHomeFinding({ shifts = [], timesheets = [], staff = [], salesNow = 0, salesUsual = [], nowMs, timeZone = 'Europe/London', us = false }) {
+  const traded = salesUsual.filter((x) => Number(x) > 0);
+  if (traded.length < 2) return null;
+  const usual = traded.reduce((s, x) => s + Number(x), 0) / traded.length;
+  if (!(usual > 0) || Number(salesNow) > usual * SEND_HOME_RATIO) return null;
+  const nameOf = Object.fromEntries(staff.map((s) => [s.id, s.name]));
+  const on = timesheets.filter((ts) => !ts.clock_out && ts.clock_in && nameOf[ts.staff_id]);
+  if (on.length < SEND_HOME_MIN_ON) return null;
+  const published = shifts.filter((s) => s.status === 'published');
+  let pick = null;
+  for (const ts of on) {
+    const sh = published.find((s) => s.id === ts.shift_id) || published.find((s) => s.staff_id === ts.staff_id && shiftTimes(s, timeZone).start <= nowMs + CLOCK_EARLY_MS && shiftTimes(s, timeZone).end > nowMs);
+    if (!sh) continue;
+    const { end } = shiftTimes(sh, timeZone);
+    if (!(end - nowMs >= SEND_HOME_MIN_LEFT_MS)) continue;
+    if (!pick || end > pick.end) pick = { ts, end };
+  }
+  if (!pick) return null;
+  const today = venueClockParts(timeZone, nowMs).ymd;
+  const who = first(nameOf[pick.ts.staff_id]);
+  const share = Math.round((Number(salesNow) / usual) * 100);
+  return {
+    kind: 'note', target_key: `sendhome:${today}`,
+    title: `Quiet now: send ${who} home early?`,
+    why: `The last 2 hours took ${share}% of a usual ${dayName(today)}, with ${on.length} people clocked in. ${who} is on until ${timeWords(pick.end, timeZone, us)}. If it stays quiet, let them go early.`,
+    payload: { staff_id: pick.ts.staff_id, timesheet_id: pick.ts.id, share: share / 100, on: on.length },
+    expires_at: new Date(Math.min(pick.end, nowMs + 3 * 3600000)).toISOString(),
+  };
+}
+
+/**
+ * Gaps in the rota over the next 7 days.
+ * @param upcoming   published shifts from tomorrow for 7 days (staff_id may be empty: an open shift)
+ * @param history    published shifts of the last 28 days before today (for the usual count per weekday)
+ * @param openDays   optional Set of weekdays (0-6) the venue opens; empty = every day
+ */
+export function rotaGapFindings({ upcoming = [], history = [], nowMs, timeZone = 'Europe/London', us = false, openDays = null }) {
+  const out = [];
+  const today = venueClockParts(timeZone, nowMs).ymd;
+  const usualBy = {};
+  const histDays = {};
+  for (const s of history) {
+    if (s.status !== 'published' || !s.staff_id || s.shift_date >= today || s.shift_date < addDaysISO(today, -28)) continue;
+    const dow = new Date(`${s.shift_date}T12:00:00Z`).getUTCDay();
+    (histDays[dow] ||= new Set()).add(s.shift_date);
+    usualBy[dow] = (usualBy[dow] || 0) + 1;
+  }
+  for (let i = 1; i <= ROTA_DAYS_AHEAD; i += 1) {
+    const d = addDaysISO(today, i);
+    const dow = new Date(`${d}T12:00:00Z`).getUTCDay();
+    if (openDays && openDays.size && !openDays.has(dow)) continue;
+    const weeks = histDays[dow]?.size || 0;
+    const usual = weeks ? (usualBy[dow] || 0) / weeks : 0;
+    const dayShifts = upcoming.filter((s) => s.status === 'published' && s.shift_date === d);
+    const filled = dayShifts.filter((s) => s.staff_id).length;
+    const open = dayShifts.filter((s) => !s.staff_id);
+    const when = `${dayWords(d)}`;
+    if (weeks >= 2 && usual >= 2 && (filled === 0 || (usual - filled >= 2 && filled / usual <= ROTA_GAP_SHARE))) {
+      const u = Math.round(usual);
+      out.push({
+        kind: 'note', target_key: `rotagap:${d}`,
+        title: filled === 0 ? `Nobody is on the rota for ${when}` : `${when} is short: ${filled} on the rota, usually ${u}`,
+        why: `${dayName(d)}s usually have ${u} shifts.${open.length ? ` ${open.length} open shift${open.length === 1 ? ' is' : 's are'} waiting for someone.` : ''} Add shifts in Rota and publish them, or post open shifts for staff to pick up.`,
+        payload: { open: 'rota', day: d, filled, usual: u, open_shifts: open.length },
+        expires_at: new Date(zonedToEpoch(d, '00:00', timeZone)).toISOString(),
+      });
+      continue;
+    }
+    if (open.length) {
+      const times = open.slice(0, 3).map((s) => `${timeWords(shiftTimes(s, timeZone).start, timeZone, us)}`).join(', ');
+      out.push({
+        kind: 'note', target_key: `openshift:${d}`,
+        title: `${open.length} open shift${open.length === 1 ? '' : 's'} on ${when} with nobody yet`,
+        why: `Starting ${times}${open.length > 3 ? ' and more' : ''}. Nudge the team in Rota or put someone on.`,
+        payload: { open: 'rota', day: d, open_shifts: open.length },
+        expires_at: new Date(zonedToEpoch(d, '00:00', timeZone)).toISOString(),
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * Swaps and claims waiting for a manager.
+ * @param requests wf_swap_requests: { id, kind, status, shift_id, from_staff_id, to_staff_id, created_at, claimed_at, shift_snapshot }
+ */
+export function swapFindings({ requests = [], shifts = [], staff = [], nowMs, timeZone = 'Europe/London', us = false }) {
+  const out = [];
+  const nameOf = Object.fromEntries(staff.map((s) => [s.id, s.name]));
+  for (const r of requests) {
+    if (r.status !== 'pending' || !r.to_staff_id || !nameOf[r.to_staff_id]) continue;
+    const since = ms(r.claimed_at) ?? ms(r.created_at);
+    if (since == null || nowMs - since < SWAP_WAIT_MS) continue;
+    const sh = shifts.find((s) => s.id === r.shift_id) || r.shift_snapshot || null;
+    if (!sh?.shift_date) continue;
+    const { start } = shiftTimes(sh, timeZone);
+    if (!Number.isFinite(start) || start <= nowMs) continue;
+    const to = first(nameOf[r.to_staff_id]);
+    const from = r.from_staff_id && nameOf[r.from_staff_id] ? first(nameOf[r.from_staff_id]) : null;
+    const when = `${dayWords(sh.shift_date)} ${timeWords(start, timeZone, us)}`;
+    out.push({
+      kind: 'swap.decide', target_key: `swap:${r.id}`,
+      title: from ? `Let ${to} take ${from}'s ${when} shift?` : `Give ${to} the open ${when} shift?`,
+      why: `Waiting for a manager since ${timeWords(since, timeZone, us)}. Yes approves it; every rota rule is checked again first. No leaves it for you in Rota.`,
+      payload: { target_id: r.id, shift_id: r.shift_id, to_staff_id: r.to_staff_id, from_staff_id: r.from_staff_id || null },
+      expires_at: new Date(start).toISOString(),
+    });
+  }
+  return out;
+}

@@ -31,6 +31,7 @@ export const IMPACT_MINUTES = Object.freeze({
   'print.retry': 5,
   'unifi.fixed_ip': 10,
   'timesheet.clock_out': 3,
+  'swap.decide': 5,
   brief: 10,
 });
 
@@ -43,6 +44,7 @@ export const KIND_LABELS = Object.freeze({
   'print.retry': 'Stuck tickets reprinted',
   'unifi.fixed_ip': 'Printer address locked in UniFi',
   'timesheet.clock_out': 'Forgotten clock out closed',
+  'swap.decide': 'Shift swap approved',
   note: 'Note',
   brief: 'Morning brief written (instead of pulling the reports)',
 });
@@ -51,7 +53,7 @@ export const AGENT_LABELS = Object.freeze({ morning_brief: 'Morning brief', [DOC
 export const agentLabel = (a) => AGENT_LABELS[a] || String(a || 'Other');
 
 /** The kinds that change something (the approval rate is counted over these only: a note is not approved). */
-export const RATE_KINDS = Object.freeze(['timesheet.approve', 'timeoff.decide', 'po.raise', 'timesheet.clock_out', 'printer.update_ip', 'print.retry', 'unifi.fixed_ip']);
+export const RATE_KINDS = Object.freeze(['timesheet.approve', 'timeoff.decide', 'po.raise', 'timesheet.clock_out', 'swap.decide', 'printer.update_ip', 'print.retry', 'unifi.fixed_ip']);
 
 /** The periods the page offers. this_month is the default. */
 export const IMPACT_PERIODS = Object.freeze(['this_month', 'last_month', 'last_30_days', 'last_90_days', 'this_year']);
