@@ -4824,6 +4824,31 @@ Deno.serve(async (req) => {
           .eq('id', tdExisting.id);
         terminalDeviceId = tdExisting.id;
       } else {
+        // ── 5.12.256: A READER MOVED FROM ANOTHER SITE (Peter, 9 Dec 2026) ──────────────────
+        // He moved a reader from the UK account to the US one in Adyen, then added it here, and
+        // got "duplicate key value violates unique constraint idx_td_serial": ServOS still held
+        // the serial as a paired reader at its old site (under no POIID, or another one), so the
+        // new row was refused. "It should move it when requested."
+        // The rule: ADYEN decides where a reader is. When Adyen itself says this terminal now
+        // sits on THIS venue's store, the old paired row is retired (kept for its history, off
+        // the unique indexes) and the reader is added here. When Adyen does not say so, nothing
+        // is touched: one venue can never take another's reader by typing its serial.
+        const { data: held } = await opsAdmin.from('terminal_devices')
+          .select('id, location_id, label').eq('serial_number', serial).eq('status', 'paired').limit(10);
+        if ((held || []).length) {
+          const chk = await mgmt<{ data?: Record<string, unknown>[] }>(cfg, 'GET', `/terminals?searchQuery=${encodeURIComponent(serial)}&pageSize=20`);
+          const onAdyen = chk.ok ? (chk.data.data || []).find((t) => String(t.id || '') === terminalId) : null;
+          const here = !!onAdyen && String(((onAdyen.assignment || {}) as Record<string, unknown>).storeId || '') === String(maa.store_id || '') && !!maa.store_id;
+          if (!here) {
+            console.warn(`[adyen-terminal-admin] ${terminalId}: serial ${serial} is a paired reader at ${(held || []).map((h) => h.location_id).join(', ')} and Adyen does not show it on this venue's store: not moved`);
+            return json({ ok: false, error: 'This reader is still set up at another site, and Adyen does not show it on this site yet. Move it to this site in Adyen first, then add it again.' }, 200);
+          }
+          const { error: retErr } = await opsAdmin.from('terminal_devices')
+            .update({ status: 'retired', active: false })
+            .in('id', (held || []).map((h) => h.id)).eq('serial_number', serial).eq('status', 'paired');
+          if (retErr) return json({ ok: false, error: `The reader could not be moved from its old site: ${retErr.message}` }, 500);
+          console.log(`[adyen-terminal-admin] ${terminalId}: moved here (${opsLocationId}) from ${(held || []).map((h) => `${h.location_id} "${h.label}"`).join(', ')}; Adyen shows it on store ${maa.store_id}`);
+        }
         const newTip = await seedTipConfig();
         const { data: td, error: tdErr } = await opsAdmin.from('terminal_devices').insert({
           device_uid: crypto.randomUUID(),
