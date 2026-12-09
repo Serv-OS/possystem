@@ -75,3 +75,10 @@ test('Inventory 5.12.248: the seven pages sit in the new look wrapper, other pag
     assert.doesNotMatch(src, /maxWidth: (760|900|1040) \}/, `${p} no width cap`);
   }
 });
+
+test('Floor plan 5.12.248: small tables keep their words inside, and Fit never zooms past 1.25', () => {
+  const src = read('../backoffice/sections/FloorPlanBuilder.jsx');
+  assert.match(src, /whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis'/);
+  assert.match(src, /side >= 70 \? `\$\{table\.maxCovers\} seats` : side >= 44 \? String\(table\.maxCovers\) : null/);
+  assert.match(src, /Math\.min\(1\.25, Math\.max\(0\.6,/);
+});
