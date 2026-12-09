@@ -10,6 +10,8 @@ import { withTimeout, TimeoutError } from './withTimeout.js';
 
 /** A question can take several reads on the server, so it is given longer than a snapshot. */
 export const ASK_AI_TIMEOUT_MS = 45000;
+/** 5.12.256: Back Office questions can chain more reads (menu, then a change): given longer. */
+export const ASK_AI_OFFICE_TIMEOUT_MS = 90000;
 export const ASK_AI_UNREACHABLE = 'Could not reach ServOS. Try again.';
 
 /** The server's own words for a refusal (the AI allowance, a wrong PIN), else the transport's. */
@@ -27,17 +29,21 @@ async function errorWords(error, data) {
  * @param {(name: string, opts: { body: object }) => Promise<{ data?: any, error?: any }>} invoke
  *        supabase.functions.invoke, bound
  * @param {{ messages: { role: 'user' | 'assistant', content: string }[], opsLocationId?: string | null, pin?: string | null }} a
- * @returns {Promise<{ ok: true, reply: string } | { ok: false, error: string }>}
+ *        a.surface 'office' (5.12.256): Back Office. The server may then answer `proposals`, changes
+ *        the screen must show with Confirm and make itself; a phone app never sends it.
+ * @returns {Promise<{ ok: true, reply: string, proposals: { name: string, input: object }[] } | { ok: false, error: string }>}
  */
-export async function askAi(invoke, { messages, opsLocationId = null, pin = null }, ms = ASK_AI_TIMEOUT_MS) {
+export async function askAi(invoke, { messages, opsLocationId = null, pin = null, surface = null }, ms = surface === 'office' ? ASK_AI_OFFICE_TIMEOUT_MS : ASK_AI_TIMEOUT_MS) {
   if (typeof invoke !== 'function') return { ok: false, error: ASK_AI_UNREACHABLE };
   const body = { messages: (messages || []).map((m) => ({ role: m.role, content: m.content })) };
   if (opsLocationId) body.ops_location_id = opsLocationId;
   if (pin) body.pin = String(pin);
+  if (surface === 'office') body.surface = 'office';
   try {
     const { data, error } = await withTimeout(invoke('ai-assistant', { body }), ms, 'AI assistant');
     if (error || !data || data.error) return { ok: false, error: await errorWords(error, data) };
-    return { ok: true, reply: String(data.reply || '') };
+    const proposals = (Array.isArray(data.proposals) ? data.proposals : []).filter((p) => p && typeof p.name === 'string' && p.input && typeof p.input === 'object');
+    return { ok: true, reply: String(data.reply || ''), proposals };
   } catch (e) {
     return { ok: false, error: e instanceof TimeoutError ? ASK_AI_UNREACHABLE : (e?.message || ASK_AI_UNREACHABLE) };
   }
