@@ -44,6 +44,12 @@ export const SV_CSS = `
 .sv h1,.sv h2,.sv h3{margin:0;text-wrap:balance}
 .sv button:focus-visible,.sv a:focus-visible,.sv input:focus-visible,.sv select:focus-visible,.sv textarea:focus-visible{outline:3px solid var(--grn);outline-offset:2px}
 .sv input,.sv select,.sv textarea{font-size:17px}
+/* 5.12.265: Safari draws a plain select at its own small size whatever height it is given (Peter's
+   screenshots, 9 Dec 2026). Every select in the new look is drawn by us: 44px, with its own arrow. */
+.sv select{-webkit-appearance:none!important;appearance:none!important;min-height:44px;box-sizing:border-box;padding-left:12px;padding-right:36px!important;border-radius:10px;cursor:pointer;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")!important;
+  background-repeat:no-repeat!important;background-position:right 12px center!important}
+.sv select[multiple],.sv select[size]:not([size="1"]){background-image:none!important;padding-right:12px!important;min-height:0}
 .sv-hello{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px 24px;align-items:center;padding:24px 28px;border-radius:20px;border:1px solid var(--bdr);
   background:radial-gradient(120% 140% at 0% 0%,var(--grn-d),transparent 60%),var(--bg2);margin-bottom:20px}
 @media (max-width:900px){.sv-hello{grid-template-columns:1fr}}

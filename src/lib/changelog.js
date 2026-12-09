@@ -1,5 +1,15 @@
 export const CHANGELOG = [
   {
+    v: '5.12.265',
+    date: '9 Dec 2026',
+    items: [
+      'Multi site menu: the products grid is now most of the screen tall however many notices sit above it, and the page scrolls. Before, the notices squeezed it into a small box.',
+      'Multi site menu: the product name column is much wider and long names run onto a second line instead of being cut. Rows are taller, and category names no longer break over two lines.',
+      'Back Office: drop down boxes on the new look pages are now the same height as the other boxes in Safari.',
+      'Recipes: the amount and usable % boxes on an ingredient are wider, so 100 is no longer hidden behind the arrows.',
+    ],
+  },
+  {
     v: '5.12.264',
     date: '9 Dec 2026',
     items: [
