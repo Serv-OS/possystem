@@ -12,7 +12,7 @@ import { stockApi } from '../../../lib/stock/stockApi';
 import { requestTransfer } from '../../../lib/stock/transfers';
 import { TRANSFER_REASONS, requestLinesOf } from '../../../lib/stock/transferRules';
 import { useStockScope } from '../../StockScope';
-import { Sheet, Btn, Field, ui } from './stockUi';
+import { Sheet, Btn, Field, uiSv as ui } from './stockUi';
 import TransferListsPicker from './TransferListsPicker';
 
 export default function TransferRequestPanel({ siteId, onDone, onClose }) {
@@ -73,7 +73,7 @@ export default function TransferRequestPanel({ siteId, onDone, onClose }) {
   return (
     <Sheet title="Request from another venue" sub="Ask another site for stock. They send it; it shows here as In transit until you receive it." width={620} onClose={onClose} dirty={dirty && !busy && !refused.length}
       footer={<>
-        <span style={{ marginRight: 'auto', fontSize: 12.5, color: 'var(--t3)' }}>{lines.length} item{lines.length === 1 ? '' : 's'}</span>
+        <span style={{ marginRight: 'auto', fontSize:16, color: 'var(--t3)' }}>{lines.length} item{lines.length === 1 ? '' : 's'}</span>
         <Btn onClick={onClose} disabled={busy}>{refused.length ? 'Close' : 'Cancel'}</Btn>
         {!refused.length && <Btn kind="primary" onClick={send} disabled={busy || !!lineProblem || !fromId}>{busy ? 'Sending...' : 'Send request'}</Btn>}
       </>}>
@@ -105,18 +105,18 @@ export default function TransferRequestPanel({ siteId, onDone, onClose }) {
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search company items..." style={ui.input} />
           {hits.length > 0 && q.trim() && (
             <div style={{ position: 'absolute', zIndex: 5, left: 0, right: 0, background: 'var(--bg2)', border: '1px solid var(--bdr)', borderRadius: 8, marginTop: 4, maxHeight: 240, overflowY: 'auto' }}>
-              {hits.map((h) => <div key={h.id} onClick={() => add(h)} style={{ padding: '8px 12px', cursor: 'pointer', fontSize: 13 }}>{h.name}{h.base_unit ? <span style={{ color: 'var(--t3)' }}> · {h.base_unit}</span> : null}</div>)}
+              {hits.map((h) => <div key={h.id} onClick={() => add(h)} style={{ padding: '8px 12px', cursor: 'pointer', fontSize:16 }}>{h.name}{h.base_unit ? <span style={{ color: 'var(--t3)' }}> · {h.base_unit}</span> : null}</div>)}
             </div>
           )}
         </div>
       </Field>
       {picks.map((p) => (
         <div key={p.companyItemId} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0', borderBottom: '1px solid var(--bdr)' }}>
-          <span style={{ flex: 1, fontSize: 13 }}>{p.name}</span>
+          <span style={{ flex: 1, fontSize:16 }}>{p.name}</span>
           <input type="number" min="0" step="any" inputMode="decimal" value={p.qty} aria-label={`Amount: ${p.name}`}
             onChange={(e) => setPicks((list) => list.map((x) => (x.companyItemId === p.companyItemId ? { ...x, qty: e.target.value } : x)))}
             style={{ ...ui.input, width: 100, textAlign: 'right' }} />
-          <span style={{ fontSize: 12, color: 'var(--t3)', minWidth: 28 }}>{p.unit}</span>
+          <span style={{ fontSize:15, color: 'var(--t3)', minWidth: 28 }}>{p.unit}</span>
           <Btn small kind="link" onClick={() => setPicks((list) => list.filter((x) => x.companyItemId !== p.companyItemId))}>Remove</Btn>
         </div>
       ))}

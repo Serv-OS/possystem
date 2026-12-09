@@ -20,10 +20,10 @@ import { lineValue } from '../../lib/stock/valuation';
 import { reportSave } from '../../lib/saveHealth';
 import StockItemPicker from '../../components/StockItemPicker';
 
-const fieldStyle = { background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize: 13, outline: 'none', boxSizing: 'border-box' };
-const btn = { padding: '8px 14px', borderRadius: 8, cursor: 'pointer', background: 'var(--bg2)', border: '1px solid var(--bdr)', color: 'var(--t1)', fontSize: 13, fontFamily: 'inherit' };
+const fieldStyle = { background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize:16, outline: 'none', boxSizing: 'border-box' };
+const btn = { padding: '8px 14px', borderRadius: 8, cursor: 'pointer', background: 'var(--bg2)', border: '1px solid var(--bdr)', color: 'var(--t1)', fontSize:16, fontFamily: 'inherit' };
 const accBtn = { ...btn, background: 'var(--acc)', color: '#fff', border: 0, fontWeight: 700 };
-const small = { ...btn, padding: '4px 9px', fontSize: 11, color: 'var(--t3)' };
+const small = { ...btn, padding: '4px 9px', fontSize:15, color: 'var(--t3)' };
 const card = { background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 12, padding: 16 };
 
 export const NEEDS_UPDATE_TEXT = 'Stock areas need the 16 Oct database update. Ask ServOS to run it, then open this screen again.';
@@ -156,20 +156,26 @@ export default function StockAreas({ orgCtx = null, siteId = null }) {
   if (loading) return <div style={{ padding: 26, color: 'var(--t3)' }}>Loading...</div>;
   if (ready === false) {
     return (
-      <div style={{ padding: '22px 26px', background: 'var(--bg0)', height: '100%', overflowY: 'auto' }}>
-        <h1 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 8px', color: 'var(--t1)' }}>Stock areas</h1>
-        <div style={{ fontSize: 13, color: 'var(--t3)' }}>{NEEDS_UPDATE_TEXT}</div>
+      <div style={{ height: '100%', overflowY: 'auto', background: 'var(--bg0)', padding: '28px 32px 48px', boxSizing: 'border-box' }}>
+        <div className="sv-hello"><div style={{ minWidth: 0 }}>
+          <div className="sv-where">Inventory</div>
+          <h1 className="sv-h1">Stock areas</h1>
+          <p className="sv-sub">{NEEDS_UPDATE_TEXT}</p>
+        </div></div>
       </div>
     );
   }
 
   return (
-    <div style={{ height: '100%', overflowY: 'auto', background: 'var(--bg0)', padding: '22px 26px' }}>
-      <h1 style={{ fontSize: 22, fontWeight: 700, margin: 0, color: 'var(--t1)' }}>Stock areas</h1>
-      <div style={{ fontSize: 13, color: 'var(--t3)', margin: '4px 0 18px' }}>
+    <div style={{ height: '100%', overflowY: 'auto', background: 'var(--bg0)', padding: '28px 32px 48px', boxSizing: 'border-box' }}>
+      <div className="sv-hello"><div style={{ minWidth: 0 }}>
+      <div className="sv-where">Inventory</div>
+      <h1 className="sv-h1">Stock areas</h1>
+      <div className="sv-sub">
         Where stock lives: cellar, fridges, freezer, dry store, bar. Set them up first, then give each item its area on Stock items. Each area holds its own quantity of every item, counts can be done area by area, and deliveries land in the receiving area.
         {below > 0 && <span style={{ color: 'var(--red, #ef4444)' }}> {below} holding{below === 1 ? ' is' : 's are'} below zero: a transfer or a count puts it right.</span>}
       </div>
+      </div></div>
 
       {/* two columns on a desktop, stacked on a phone: a fixed 320px floor squeezed the list to nothing at 390px */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 18, alignItems: 'start' }}>
@@ -177,7 +183,7 @@ export default function StockAreas({ orgCtx = null, siteId = null }) {
         <div style={card}>
           <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--t1)', marginBottom: 10 }}>Areas</div>
           {areas.length === 0 && (
-            <div style={{ padding: '12px 0 16px', fontSize: 13, color: 'var(--t3)' }}>
+            <div style={{ padding: '12px 0 16px', fontSize:16, color: 'var(--t3)' }}>
               No areas yet. Start with the usual six and rename what does not fit.
               <div style={{ marginTop: 10 }}><button onClick={usualSix} disabled={busy} style={accBtn}>Add the usual six</button></div>
             </div>
@@ -204,10 +210,10 @@ export default function StockAreas({ orgCtx = null, siteId = null }) {
                       </div>
                     ) : (
                       <>
-                        <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--t1)' }}>
-                          {a.name} {a.isReceiving && <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--acc)', padding: '2px 7px', borderRadius: 20, background: 'var(--acc-d, rgba(249,115,22,0.12))', marginLeft: 6 }}>Receiving</span>}
+                        <div style={{ fontSize:17, fontWeight: 600, color: 'var(--t1)' }}>
+                          {a.name} {a.isReceiving && <span style={{ fontSize:15, fontWeight: 700, color: 'var(--acc)', padding: '2px 7px', borderRadius: 20, background: 'var(--acc-d, rgba(249,115,22,0.12))', marginLeft: 6 }}>Receiving</span>}
                         </div>
-                        <div style={{ fontSize: 11, color: 'var(--t3)', marginTop: 2 }}>
+                        <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>
                           {kindLabel(a.kind)} · {u.items} item{u.items === 1 ? '' : 's'} · {u.holdings} holding{u.holdings === 1 ? '' : 's'} · {money(u.value)}
                           {u.below > 0 && <span style={{ color: 'var(--red, #ef4444)' }}> · {u.below} below zero</span>}
                         </div>
@@ -216,7 +222,7 @@ export default function StockAreas({ orgCtx = null, siteId = null }) {
                   </div>
                   {!isEditing && (
                     <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                      <label style={{ display: 'flex', gap: 5, alignItems: 'center', fontSize: 11, color: 'var(--t2)', cursor: 'pointer' }} title={RECEIVING_HELP}>
+                      <label style={{ display: 'flex', gap: 5, alignItems: 'center', fontSize:15, color: 'var(--t2)', cursor: 'pointer' }} title={RECEIVING_HELP}>
                         <input type="checkbox" checked={a.isReceiving} disabled={busy} onChange={() => toggleReceiving(a)} /> Deliveries land here
                       </label>
                       <button onClick={() => setEditing({ id: a.id, name: a.name, kind: a.kind })} style={small}>Rename</button>
@@ -228,14 +234,14 @@ export default function StockAreas({ orgCtx = null, siteId = null }) {
             })}
           </div>
           {areas.some(a => a.isReceiving) ? (
-            <div style={{ fontSize: 11, color: 'var(--t3)', marginTop: 10 }}>{RECEIVING_HELP}</div>
+            <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 10 }}>{RECEIVING_HELP}</div>
           ) : areas.length > 0 && (
-            <div style={{ fontSize: 11, color: 'var(--t3)', marginTop: 10 }}>No receiving area: a delivery lands in each item's own area, which suits a venue with one store room. Tick an area to have every delivery land there instead. {RECEIVING_HELP}</div>
+            <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 10 }}>No receiving area: a delivery lands in each item's own area, which suits a venue with one store room. Tick an area to have every delivery land there instead. {RECEIVING_HELP}</div>
           )}
 
           <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', marginTop: 16, flexWrap: 'wrap' }}>
             <div style={{ flex: 1, minWidth: 160 }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 5 }}>Add an area</div>
+              <div style={{ fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 5 }}>Add an area</div>
               <input value={newName} onChange={e => setNewName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') add(); }} placeholder="e.g. Back bar" style={{ ...fieldStyle, width: '100%' }} />
             </div>
             <select value={newKind} onChange={e => setNewKind(e.target.value)} style={fieldStyle}>
@@ -249,9 +255,9 @@ export default function StockAreas({ orgCtx = null, siteId = null }) {
         {/* ── bulk assign ── */}
         <div style={card}>
           <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--t1)', marginBottom: 4 }}>Bulk assign</div>
-          <div style={{ fontSize: 12, color: 'var(--t3)', marginBottom: 10 }}>Tick items, pick the area they live in, Assign. An item's holding in its old area moves with it unless you untick that below.</div>
+          <div style={{ fontSize:15, color: 'var(--t3)', marginBottom: 10 }}>Tick items, pick the area they live in, Assign. An item's holding in its old area moves with it unless you untick that below.</div>
           {areas.length === 0 ? (
-            <div style={{ fontSize: 12.5, color: 'var(--t3)' }}>Add areas first.</div>
+            <div style={{ fontSize:16, color: 'var(--t3)' }}>Add areas first.</div>
           ) : (
             <>
               <StockItemPicker items={liveItems} areas={areas} suppliers={suppliers} selected={picked} onChange={setPicked} height={320} />
@@ -263,7 +269,7 @@ export default function StockAreas({ orgCtx = null, siteId = null }) {
                 </select>
                 <button onClick={assign} disabled={busy || !picked.length || !assignArea} style={{ ...accBtn, opacity: (busy || !picked.length || !assignArea) ? 0.6 : 1 }}>{busy ? 'Assigning...' : `Assign ${picked.length || ''}`}</button>
               </div>
-              <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 12, color: 'var(--t2)', marginTop: 8, cursor: 'pointer' }}>
+              <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize:15, color: 'var(--t2)', marginTop: 8, cursor: 'pointer' }}>
                 <input type="checkbox" checked={moveHoldings} onChange={e => setMoveHoldings(e.target.checked)} /> Also move each item's stock from its old area (a transfer is recorded)
               </label>
             </>

@@ -19,8 +19,8 @@ import { linkAt } from '../../../../lib/stock/itemListRules';
 import { TableWrap, Th, Td, CellInput } from '../stockUi';
 import { UntickFlow } from './SitesPopover';
 
-const linkBtn = { background: 'none', border: 'none', padding: 0, color: 'var(--t1)', fontWeight: 700, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', fontSize: 13 };
-const small = { fontSize: 11.5, color: 'var(--t4)', marginTop: 3, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' };
+const linkBtn = { background: 'none', border: 'none', padding: 0, color: 'var(--t1)', fontWeight: 700, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', fontSize:17 };
+const small = { fontSize:15, color: 'var(--t4)', marginTop: 3, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' };
 
 /** The company price the box shows in grey while a site follows it (null when not known here). */
 function followedPrice(row, link) {
@@ -72,7 +72,7 @@ export default function SitesGrid({ rows, sites, onOpen, onTick, onPrice, canPri
                           ? <CellInput value={follow ? followedPrice(row, link) : Number(link.price_here)} follow={follow} places={2}
                               onCommit={(v) => onPrice(row, s.id, v)} disabled={!can || saving} width={84}
                               ariaLabel={`Price here at ${s.name}`} />
-                          : <span style={{ color: 'var(--t4)', fontSize: 12.5 }}>Not here</span>}
+                          : <span style={{ color: 'var(--t4)', fontSize:16 }}>Not here</span>}
                       </div>
                       {on && <div style={small}>{saving ? 'Saving…' : packPrice(link.unit_price, pack, cur)}</div>}
                     </Td>

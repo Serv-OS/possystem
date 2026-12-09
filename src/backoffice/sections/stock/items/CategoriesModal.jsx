@@ -11,7 +11,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useStore } from '../../../../store';
 import { stockApi } from '../../../../lib/stock/stockApi';
 import { pctInput, runLimited } from '../../../../lib/stock/itemListRules';
-import { Btn, Modal, TableWrap, Th, Td, CellInput, ErrorLine, EmptyLine, useConfirm, ui } from '../stockUi';
+import { Btn, Modal, TableWrap, Th, Td, CellInput, ErrorLine, EmptyLine, useConfirm, uiSv as ui } from '../stockUi';
 
 export default function CategoriesModal({ orgId, onClose }) {
   const showToast = useStore((s) => s.showToast);
@@ -100,7 +100,7 @@ export default function CategoriesModal({ orgId, onClose }) {
   return (
     <Modal title="Categories" sub="One list for every site. Each category can carry an accounting code and a GP target." onClose={onClose} width={760}
       footer={<>
-        <label style={{ ...ui.row, fontSize: 12.5, color: 'var(--t3)' }}>
+        <label style={{ ...ui.row, fontSize:16, color: 'var(--t3)' }}>
           <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} /> Show archived
         </label>
         <span style={{ flex: 1 }} />

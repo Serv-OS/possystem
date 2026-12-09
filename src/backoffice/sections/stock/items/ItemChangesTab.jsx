@@ -10,7 +10,7 @@ import { useStockScope } from '../../../StockScope';
 import { stockApi } from '../../../../lib/stock/stockApi';
 import { countPackOf } from '../../../../lib/stock/packPrice';
 import { changeWords, whenWords } from '../../../../lib/stock/itemPageRules';
-import { TableWrap, Th, Td, ShowMore, ErrorLine, EmptyLine, ui } from '../stockUi';
+import { TableWrap, Th, Td, ShowMore, ErrorLine, EmptyLine, uiSv as ui } from '../stockUi';
 
 // The free text category is logged beside its id in the same save; the name says it, the id is noise.
 const HIDDEN_FIELDS = new Set(['category_id', 'updated_by', 'row_version', 'updated_at']);

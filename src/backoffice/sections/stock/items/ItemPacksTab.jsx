@@ -5,7 +5,7 @@
 // the COMPANY packs and bridges (UnitsTab.jsx, DimensionTab.jsx). Packs are company wide: the server
 // writes every site's rows, so every site counts in the same packs.
 
-import { ui } from '../stockUi';
+import { uiSv as ui } from '../stockUi';
 import UnitsTab from './UnitsTab';
 import DimensionTab from './DimensionTab';
 

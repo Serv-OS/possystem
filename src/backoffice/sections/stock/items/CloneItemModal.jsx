@@ -15,7 +15,7 @@ import { useStore } from '../../../../store';
 import { useStockScope } from '../../../StockScope';
 import { stockApi } from '../../../../lib/stock/stockApi';
 import { cloneSiteKinds } from '../../../../lib/stock/itemPageRules';
-import { Btn, Modal, Field, SiteChecklist, Notice, ui } from '../stockUi';
+import { Btn, Modal, Field, SiteChecklist, Notice, uiSv as ui } from '../stockUi';
 
 /** Packs in an order where a pack's parent is always saved before it. */
 function parentsFirst(packs) {

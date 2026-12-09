@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { useStore } from '../../../../store';
 import { stockApi } from '../../../../lib/stock/stockApi';
 import { itemIdsOf } from '../../../../lib/stock/itemListRules';
-import { Btn, Modal, SiteChecklist, Notice, ui } from '../stockUi';
+import { Btn, Modal, SiteChecklist, Notice, uiSv as ui } from '../stockUi';
 
 export default function AddToSitesModal({ items, sites, groups = [], onDone, onClose }) {
   const showToast = useStore((s) => s.showToast);

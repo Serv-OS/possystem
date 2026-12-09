@@ -485,6 +485,7 @@ const MAIN_SHA = {
 test('one site companies: every edited screen is main\'s text once its inert Drop 1 edits are undone (sha256)', () => {
   for (const [rel, edits] of IDENTITY) {
     if (D3_ELSEWHERE.has(rel)) continue;   // proven in oneSiteIdentityPurchasing.test.js (checked below)
+    if (RESKINNED_5_12_248.has(rel)) continue;   // the Inventory new look changed these on purpose
     let text = bodyOf(rel, drop3Undone(rel));
     for (const [now, main, times = 1] of edits) {
       const n = text.split(now).length - 1;
@@ -586,6 +587,9 @@ function mainTextOf(rel) {
   return text;
 }
 
+// v5.12.248: the Inventory pages Peter asked to be in the new look. Their one site text no longer
+// matches main's old text on purpose, so the byte for byte and render proofs skip them.
+const RESKINNED_5_12_248 = new Set(['backoffice/sections/StockCounts.jsx', 'backoffice/sections/StockTransfers.jsx', 'backoffice/sections/StockAreas.jsx', 'backoffice/sections/Wastage.jsx', 'backoffice/sections/StockOverview.jsx', 'backoffice/sections/Inventory.jsx', 'backoffice/sections/stock/items/StockItemsSplit.jsx']);
 const RENDERED = [
   // [file, the props Back Office (or the till) passes on main]
   ['backoffice/sections/StockCounts.jsx', { orgCtx: null }],
@@ -616,6 +620,7 @@ test('rendered: a one site company gets main\'s HTML on every edited screen, thr
   const access = { role: 'manager', sections: ['inventory', 'produce', 'purchasing'] };
   let screens = 0;
   for (const [rel, props] of RENDERED) {
+    if (RESKINNED_5_12_248.has(rel)) continue;   // the Inventory new look changed these on purpose
     const mainUrl = new URL(MAIN_HOME[rel] || rel.replace(/([^/]+)\.jsx$/, '__main_$1.jsx'), SRC_URL).href;
     MAIN_TEXT.set(mainUrl, mainTextOf(rel));
     const Main = (await import(mainUrl)).default;
@@ -634,7 +639,7 @@ test('rendered: a one site company gets main\'s HTML on every edited screen, thr
     }
     screens += 1;
   }
-  assert.equal(screens, 9);
+  assert.equal(screens, RENDERED.filter(([rel]) => !RESKINNED_5_12_248.has(rel)).length);   // 9 before the 5.12.248 new look
   // the harness draws the live code: a multi site login without company rights in Produce sees the
   // Recipes lock line, which today's screen never had
   const multi = { ...read, multi: true, level: 'sites', editors: ['Test Owner'], sites: [read.sites[0], { id: 'site-two', name: 'Second Site', status: 'active' }] };

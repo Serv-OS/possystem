@@ -17,13 +17,13 @@ import { reportSave } from '../../../../lib/saveHealth';
 import { unitDimension } from '../../../../lib/stock/units';
 import { bridgesOf, queuedNote } from '../../../../lib/stock/itemPageRules';
 import UnitOptions from '../UnitOptions';
-const fieldStyle = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize: 13, outline: 'none', boxSizing: 'border-box' };
+const fieldStyle = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize:16, outline: 'none', boxSizing: 'border-box' };
 
 // 5.12.57: the units of the item's own site (a US site: US volume units first)
 function UnitSelect({ value, onChange, style, disabled, siteId = null }) {
   return (
     <select value={value || ''} disabled={disabled} onChange={e => onChange(e.target.value)}
-      style={{ background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '7px 8px', fontSize: 13, ...style }}>
+      style={{ background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '7px 8px', fontSize:16, ...style }}>
       <UnitOptions siteId={siteId} />
     </select>
   );
@@ -68,16 +68,16 @@ export default function DimensionTab({ detail, homeSiteId, locked = false, reloa
 
   return (
     <div style={{ maxWidth: 680 }}>
-      <p style={{ fontSize: 13, color: 'var(--t2)', marginTop: 0 }}>
+      <p style={{ fontSize:16, color: 'var(--t2)', marginTop: 0 }}>
         Base unit is <b>{baseUnit}</b> ({dim?.toLowerCase()}). Add a bridge whenever you buy or recipe in a
         <i> different dimension</i>: e.g. buy onions by the each but recipe in grams: <b>1 each = 110 g</b>.
         Same-dimension conversions (kg↔g, L↔ml) are automatic.
       </p>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
-        {bridges.length === 0 && <div style={{ fontSize: 12, color: 'var(--t3)' }}>No bridges yet.</div>}
+        {bridges.length === 0 && <div style={{ fontSize:15, color: 'var(--t3)' }}>No bridges yet.</div>}
         {bridges.map(c => (
           <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 7, padding: '8px 12px' }}>
-            <span style={{ fontSize: 13, color: 'var(--t1)' }}>{c.fromQty} {c.fromUnit} = {c.toQty} {c.toUnit}</span>
+            <span style={{ fontSize:16, color: 'var(--t1)' }}>{c.fromQty} {c.fromUnit} = {c.toQty} {c.toUnit}</span>
             <button disabled={locked} aria-label="Remove this bridge" onClick={() => remove(c)} style={{ marginLeft: 'auto', background: 'transparent', border: 0, color: 'var(--t3)', cursor: locked ? 'not-allowed' : 'pointer', fontSize: 16, opacity: locked ? 0.55 : 1 }}>×</button>
           </div>
         ))}
@@ -88,7 +88,7 @@ export default function DimensionTab({ detail, homeSiteId, locked = false, reloa
         <span style={{ color: 'var(--t3)' }}>=</span>
         <input disabled={locked} type="number" min="0" step="any" value={row.toQty} onChange={e => setRow(r => ({ ...r, toQty: e.target.value }))} style={{ ...fieldStyle, width: 70 }} placeholder="qty" />
         <UnitSelect disabled={locked} siteId={homeSiteId} value={row.toUnit} onChange={v => setRow(r => ({ ...r, toUnit: v }))} />
-        <button onClick={add} disabled={locked || busy} style={{ padding: '8px 16px', borderRadius: 7, background: 'var(--acc)', color: '#fff', border: 0, cursor: locked ? 'not-allowed' : 'pointer', fontSize: 13, fontWeight: 700, opacity: busy ? 0.6 : 1 }}>{busy ? 'Adding…' : 'Add bridge'}</button>
+        <button onClick={add} disabled={locked || busy} style={{ padding: '8px 16px', borderRadius: 7, background: 'var(--acc)', color: '#fff', border: 0, cursor: locked ? 'not-allowed' : 'pointer', fontSize:17, fontWeight: 700, opacity: busy ? 0.6 : 1 }}>{busy ? 'Adding…' : 'Add bridge'}</button>
       </div>
     </div>
   );

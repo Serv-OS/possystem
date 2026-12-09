@@ -17,6 +17,7 @@ import { ui as msmUi } from '../msm/msmStyle';
 import { stockApi } from '../../../lib/stock/stockApi';
 import { NEEDS_UPDATE } from '../../../lib/stock/saveRules';
 import { useStockScope } from '../../StockScope';
+import { useSvLook } from '../../kit/svLook';
 
 // The hook and the styles ride along with the components (contract 3.1): one import for every screen.
 // eslint-disable-next-line react-refresh/only-export-components
@@ -40,6 +41,31 @@ export const ui = {
 };
 
 /**
+ * v5.12.247: the same styles at the design language sizes (17 px text, 15 px floor, no capitals),
+ * for the Inventory pages in the new look. Other pages keep `ui`.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export const uiSv = {
+  ...ui,
+  page: { padding: '28px 32px 48px', background: 'var(--bg0)', color: 'var(--t1)', minHeight: '100%', boxSizing: 'border-box' },
+  card: { ...ui.card, borderRadius: 16, padding: 22 },
+  h2: { fontSize: 20, fontWeight: 700, color: 'var(--t1)', margin: '0 0 6px' },
+  sub: { fontSize: 17, color: 'var(--t2)', lineHeight: 1.5 },
+  label: { fontSize: 15, fontWeight: 600, color: 'var(--t2)', marginBottom: 6, display: 'block' },
+  input: { ...ui.input, minHeight: 48, padding: '10px 14px', borderRadius: 12, fontSize: 17 },
+  row: { display: 'flex', alignItems: 'center', gap: 10 },
+  err: { fontSize: 16, color: 'var(--red)', lineHeight: 1.5 },
+  title: { fontSize: 'clamp(28px,3vw,36px)', fontWeight: 700, color: 'var(--t1)', letterSpacing: '-.02em', margin: 0, lineHeight: 1.15 },
+  pageSub: { fontSize: 17, color: 'var(--t2)', marginTop: 6, lineHeight: 1.5 },
+  th: { ...ui.th, padding: '12px 14px', fontSize: 15, fontWeight: 600, color: 'var(--t2)', textTransform: 'none', letterSpacing: 0 },
+  thHint: { ...ui.thHint, fontSize: 15, color: 'var(--t3)', maxWidth: 260 },
+  td: { ...ui.td, padding: '12px 14px', fontSize: 17 },
+  lockline: { ...ui.lockline, padding: '12px 16px', borderRadius: 12, fontSize: 16 },
+  bulk: { ...ui.bulk, padding: '12px 16px', borderRadius: 14 },
+};
+const look = (sv) => (sv ? uiSv : ui);
+
+/**
  * Tick boxes for sites with All, None and the site groups (the Multi site menu's SiteChecklist).
  * The stock scope's groups carry locationIds; the menu's carry location_ids. Both are read.
  */
@@ -50,6 +76,22 @@ export function SiteChecklist({ sites, value, onChange, groups = [] }) {
 
 /** The page title (24 px), the sub line under it, the buttons on the right, and a back link. */
 export function PageHead({ title, sub, back, onBack, children }) {
+  const sv = useSvLook();
+  if (sv) {
+    return (
+      <div>
+        {back && onBack && <Btn kind="link" small onClick={onBack} style={{ marginBottom: 8, paddingLeft: 0 }}>{back}</Btn>}
+        <div className="sv-hello">
+          <div style={{ minWidth: 0 }}>
+            <div className="sv-where">Inventory</div>
+            <h1 className="sv-h1">{title}</h1>
+            {sub && <p className="sv-sub">{sub}</p>}
+          </div>
+          {children && <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end' }}>{children}</div>}
+        </div>
+      </div>
+    );
+  }
   return (
     <div style={{ marginBottom: 16 }}>
       {back && onBack && <Btn kind="link" small onClick={onBack} style={{ marginBottom: 6, paddingLeft: 0 }}>{back}</Btn>}
@@ -66,7 +108,20 @@ export function PageHead({ title, sub, back, onBack, children }) {
 
 /** Tabs: [{ id, label, count }] or plain labels. */
 export function TabBar({ tabs, value, onChange }) {
+  const sv = useSvLook();
   const list = (tabs || []).map((t) => (typeof t === 'string' ? { id: t, label: t } : t));
+  if (sv) {
+    return (
+      <div role="tablist" className="sv-tabs" style={{ flexWrap: 'nowrap', overflowX: 'auto' }}>
+        {list.map((t) => (
+          <button key={t.id} type="button" role="tab" className="sv-tab" aria-selected={t.id === value} onClick={() => onChange?.(t.id)}
+            style={{ whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center' }}>
+            {t.label}<Count n={t.count} />
+          </button>
+        ))}
+      </div>
+    );
+  }
   return (
     <div role="tablist" style={{ display: 'flex', gap: 2, borderBottom: '1px solid var(--bdr)', marginBottom: 14, overflowX: 'auto' }}>
       {list.map((t) => {
@@ -85,8 +140,9 @@ export function TabBar({ tabs, value, onChange }) {
 
 /** A table that scrolls sideways inside its card, never the page. */
 export function TableWrap({ children, minWidth }) {
+  const sv = useSvLook();
   return (
-    <div style={{ overflowX: 'auto', maxWidth: '100%', border: '1px solid var(--bdr)', borderRadius: 12, background: 'var(--bg1)' }}>
+    <div style={{ overflowX: 'auto', maxWidth: '100%', border: '1px solid var(--bdr)', borderRadius: sv ? 16 : 12, background: 'var(--bg1)' }}>
       <table style={{ width: '100%', borderCollapse: 'separate', borderSpacing: 0, minWidth: minWidth || undefined }}>{children}</table>
     </div>
   );
@@ -94,24 +150,27 @@ export function TableWrap({ children, minWidth }) {
 
 /** A header cell: 11 px upper case, with a one line hint under it in normal case. */
 export function Th({ children, hint, right, sticky }) {
+  const u = look(useSvLook());
   return (
-    <th style={{ ...ui.th, ...(right ? { textAlign: 'right' } : {}), ...(sticky ? { ...ui.sticky, zIndex: 2 } : {}) }}>
+    <th style={{ ...u.th, ...(right ? { textAlign: 'right' } : {}), ...(sticky ? { ...ui.sticky, zIndex: 2 } : {}) }}>
       {children}
-      {hint && <span style={{ ...ui.thHint, ...(right ? { marginLeft: 'auto' } : {}) }}>{hint}</span>}
+      {hint && <span style={{ ...u.thHint, ...(right ? { marginLeft: 'auto' } : {}) }}>{hint}</span>}
     </th>
   );
 }
 
 /** A body cell: 13 px; numbers right aligned with tabular figures; grey for "follows the company". */
 export function Td({ children, right, num, grey, strong, sticky }) {
+  const u = look(useSvLook());
   return (
-    <td style={{ ...ui.td, ...(right || num ? ui.num : {}), ...(grey ? ui.grey : {}), ...(strong ? { fontWeight: 700 } : {}), ...(sticky ? ui.sticky : {}) }}>{children}</td>
+    <td style={{ ...u.td, ...(right || num ? ui.num : {}), ...(grey ? ui.grey : {}), ...(strong ? { fontWeight: 700 } : {}), ...(sticky ? ui.sticky : {}) }}>{children}</td>
   );
 }
 
 /** The small green tick a cell shows for 2 s after a save. */
 export function SavedTick() {
-  return <span aria-label="Saved" title="Saved" style={{ color: 'var(--acc)', fontWeight: 800, fontSize: 12, marginLeft: 4 }}>✓</span>;
+  const sv = useSvLook();
+  return <span aria-label="Saved" title="Saved" style={{ color: 'var(--acc)', fontWeight: 800, fontSize: sv ? 16 : 12, marginLeft: 4 }}>✓</span>;
 }
 
 const toValue = (text, kind) => {
@@ -144,6 +203,7 @@ const cellText = (value, kind, places) => {
  * 2 s). Escape puts the old value back. Grey text when `follow` (it follows the company value).
  */
 export function CellInput({ value, onCommit, disabled, follow, width = 76, ariaLabel, kind = 'number', places = null }) {
+  const sv = useSvLook();
   const [draft, setDraft] = useState(null);   // null = not editing: the value is shown
   const [state, setState] = useState(null);   // null | 'busy' | 'saved' | { error }
   const timer = useRef(null);
@@ -187,7 +247,7 @@ export function CellInput({ value, onCommit, disabled, follow, width = 76, ariaL
             if (e.key === 'Escape') { escaped.current = true; setDraft(null); setState(null); e.currentTarget.blur(); }
           }}
           style={{
-            width, boxSizing: 'border-box', padding: '5px 8px', borderRadius: 7, fontSize: 13, fontFamily: 'inherit', outline: 'none',
+            width: sv ? Math.max(width, 96) : width, boxSizing: 'border-box', padding: sv ? '0 10px' : '5px 8px', minHeight: sv ? 44 : undefined, borderRadius: sv ? 10 : 7, fontSize: sv ? 17 : 13, fontFamily: 'inherit', outline: 'none',
             textAlign: kind === 'number' ? 'right' : 'left', fontVariantNumeric: 'tabular-nums', background: 'var(--bg2)',
             border: `1px solid ${bad ? 'var(--red)' : 'var(--bdr2)'}`, color: follow && draft == null ? 'var(--t4)' : 'var(--t1)',
             opacity: disabled ? 0.55 : 1,
@@ -195,7 +255,7 @@ export function CellInput({ value, onCommit, disabled, follow, width = 76, ariaL
         />
         {state === 'saved' && <SavedTick />}
       </span>
-      {bad && <span style={{ fontSize: 11.5, color: 'var(--red)', maxWidth: 260, textAlign: 'right' }}>{state.error}</span>}
+      {bad && <span style={{ fontSize: sv ? 15 : 11.5, color: 'var(--red)', maxWidth: 260, textAlign: 'right' }}>{state.error}</span>}
     </span>
   );
 }
@@ -212,14 +272,16 @@ export function ShowMore({ next, busy, onMore }) {
 
 /** A red line with the database's words; the NEEDS_UPDATE words when the function is not there. */
 export function ErrorLine({ error }) {
+  const u = look(useSvLook());
   if (!error) return null;
   const words = error.needsUpdate || error.code === 'needs_update' ? NEEDS_UPDATE : (error.message || String(error));
-  return <div role="alert" style={{ ...ui.err, padding: '8px 0' }}>{words}</div>;
+  return <div role="alert" style={{ ...u.err, padding: '8px 0' }}>{words}</div>;
 }
 
 /** A grey line for an empty list. */
 export function EmptyLine({ children }) {
-  return <div style={{ padding: '18px 4px', fontSize: 13, color: 'var(--t3)' }}>{children}</div>;
+  const sv = useSvLook();
+  return <div style={{ padding: sv ? '22px 4px' : '18px 4px', fontSize: sv ? 17 : 13, color: sv ? 'var(--t2)' : 'var(--t3)' }}>{children}</div>;
 }
 
 /**

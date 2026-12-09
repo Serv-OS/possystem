@@ -262,7 +262,7 @@ test('the blue dot: a bigger tap target, and its button wraps inside the panel',
 
 test('a warning beside its button wraps; switches are named with the product and the site', () => {
   const uiSrc = read('msmUi.jsx');
-  assert.match(uiSrc, /display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'flex-start', padding: '5px 0'/);
+  assert.match(uiSrc, /display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'flex-start', padding: sv \? '10px 0' : '5px 0'/);
   assert.match(uiSrc, /<span style=\{\{ flex: '1 1 180px', minWidth: 0 \}\}>\{r\.words\}<\/span>/);
   assert.match(uiSrc, /aria-label=\{ariaLabel\}/);
   assert.match(read('MsmGrid.jsx'), /ariaLabel=\{`\$\{nm\} at \$\{siteName\}: \$\{off \? 'off' : 'on'\}`\}/);

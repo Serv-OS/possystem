@@ -145,16 +145,21 @@ function StockOverviewSite({ setSection, canOpen = () => true, siteId = null, mu
 
   const stat = (label, value, sub, onClick, accent) => (
     <div onClick={onClick} style={{ ...card, flex: 1, minWidth: 150, cursor: onClick ? 'pointer' : 'default' }}>
-      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.05em' }}>{label}</div>
+      <div style={{ fontSize:15, fontWeight: 700, color: 'var(--t3)' }}>{label}</div>
       <div style={{ fontSize: 26, fontWeight: 800, color: accent || 'var(--t1)', marginTop: 4 }}>{value}</div>
-      {sub && <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 2 }}>{sub}</div>}
+      {sub && <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>{sub}</div>}
     </div>
   );
 
   return (
-    <div style={{ height: '100%', overflowY: 'auto', background: 'var(--bg0)', padding: '24px 26px' }}>
-      <h1 style={{ fontSize: 24, fontWeight: 700, margin: '0 0 2px', color: 'var(--t1)' }}>Stock control</h1>
-      <div style={{ fontSize: 13, color: 'var(--t3)', marginBottom: 20 }}>Your live stock value, costs and movements — and a guided setup so it’s right end to end.</div>
+    <div style={{ height: '100%', overflowY: 'auto', background: 'var(--bg0)', padding: '28px 32px 48px', boxSizing: 'border-box' }}>
+      <div className="sv-hello">
+        <div style={{ minWidth: 0 }}>
+          <div className="sv-where">Inventory</div>
+          <h1 className="sv-h1">Stock control</h1>
+          <p className="sv-sub">Your live stock value, costs and movements, and a guided setup so it is right end to end.</p>
+        </div>
+      </div>
 
       {/* Stat row */}
       <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginBottom: 22 }}>
@@ -171,7 +176,7 @@ function StockOverviewSite({ setSection, canOpen = () => true, siteId = null, mu
         <div style={card}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
             <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--t1)' }}>Set up your stock</div>
-            <div style={{ fontSize: 12, color: 'var(--t3)' }}>{doneCount}/{steps.length} done</div>
+            <div style={{ fontSize:15, color: 'var(--t3)' }}>{doneCount}/{steps.length} done</div>
           </div>
           <div style={{ height: 6, background: 'var(--bg3)', borderRadius: 3, overflow: 'hidden', margin: '8px 0 16px' }}>
             <div style={{ width: `${(doneCount / steps.length) * 100}%`, height: '100%', background: 'var(--grn, #16a34a)', transition: 'width .3s' }} />
@@ -179,12 +184,12 @@ function StockOverviewSite({ setSection, canOpen = () => true, siteId = null, mu
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {steps.map(s => (
               <div key={s.n} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px', borderRadius: 10, background: 'var(--bg2)', border: '1px solid var(--bdr)' }}>
-                <div style={{ width: 26, height: 26, borderRadius: '50%', flexShrink: 0, display: 'grid', placeItems: 'center', fontSize: 13, fontWeight: 800, background: s.done ? 'var(--grn, #16a34a)' : 'var(--bg4, var(--bg3))', color: s.done ? '#fff' : 'var(--t3)' }}>{s.done ? '✓' : s.n}</div>
+                <div style={{ minWidth:34, minHeight:34, borderRadius: '50%', flexShrink: 0, display: 'grid', placeItems: 'center', fontSize:17, fontWeight: 800, background: s.done ? 'var(--grn, #16a34a)' : 'var(--bg4, var(--bg3))', color: s.done ? '#fff' : 'var(--t3)' }}>{s.done ? '✓' : s.n}</div>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--t1)' }}>{s.label}</div>
-                  <div style={{ fontSize: 11, color: 'var(--t3)', marginTop: 1 }}>{s.detail}</div>
+                  <div style={{ fontSize:17, fontWeight: 600, color: 'var(--t1)' }}>{s.label}</div>
+                  <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 1 }}>{s.detail}</div>
                 </div>
-                {can(s.to) && <button onClick={() => go(s.to)} style={{ padding: '6px 12px', borderRadius: 7, fontSize: 12, fontWeight: 600, cursor: 'pointer', background: s.done ? 'var(--bg3)' : 'var(--acc)', color: s.done ? 'var(--t2)' : '#fff', border: s.done ? '1px solid var(--bdr)' : 0, flexShrink: 0 }}>{s.cta}</button>}
+                {can(s.to) && <button onClick={() => go(s.to)} style={{ padding: '6px 12px', borderRadius: 7, fontSize:15, fontWeight: 600, cursor: 'pointer', background: s.done ? 'var(--bg3)' : 'var(--acc)', color: s.done ? 'var(--t2)' : '#fff', border: s.done ? '1px solid var(--bdr)' : 0, flexShrink: 0 }}>{s.cta}</button>}
               </div>
             ))}
           </div>
@@ -208,8 +213,8 @@ function StockOverviewSite({ setSection, canOpen = () => true, siteId = null, mu
                       showToast?.(`${COST_RULE_WORDS[r].label}: saved. No cost changed now; the next price save or delivery follows it.`, 'success');
                     }} />
                   <span>
-                    <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--t1)' }}>{COST_RULE_WORDS[r].label}{r === 'price_list' ? ' (the default)' : ''}</span>
-                    <span style={{ display: 'block', fontSize: 11.5, color: 'var(--t3)', marginTop: 2 }}>{COST_RULE_WORDS[r].help}</span>
+                    <span style={{ fontSize:17, fontWeight: 600, color: 'var(--t1)' }}>{COST_RULE_WORDS[r].label}{r === 'price_list' ? ' (the default)' : ''}</span>
+                    <span style={{ display: 'block', fontSize:15, color: 'var(--t3)', marginTop: 2 }}>{COST_RULE_WORDS[r].help}</span>
                   </span>
                 </label>
               ))}
@@ -239,43 +244,43 @@ function StockOverviewSite({ setSection, canOpen = () => true, siteId = null, mu
           {d.health && (
             <div style={{ ...card, borderLeft: `3px solid ${d.health.tone === 'alert' ? 'var(--red, #ef4444)' : d.health.tone === 'warn' ? '#e8a020' : d.health.tone === 'ok' ? 'var(--grn, #16a34a)' : 'var(--bdr)'}` }}>
               <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--t1)' }}>{d.health.title}</div>
-              <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 4 }}>{d.health.sub}</div>
+              <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 4 }}>{d.health.sub}</div>
               {d.health.mode !== 'browser' && d.health.pending === 0 && d.health.held === 0 && d.health.dead === 0 && (
-                <div style={{ fontSize: 11, color: 'var(--t4)', marginTop: 4 }}>Stock screens trail a sale by about 3 seconds, up to a minute.</div>
+                <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 4 }}>Stock screens trail a sale by about 3 seconds, up to a minute.</div>
               )}
               {d.health.needsPerson.length > 0 && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 10 }}>
                   {d.health.needsPerson.slice(0, 5).map(row => (
                     <div key={row.id} style={{ padding: '8px 10px', borderRadius: 8, background: 'var(--bg2)', border: '1px solid var(--bdr)' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                        <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--t1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        <div style={{ fontSize:17, fontWeight: 600, color: 'var(--t1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                           {row.kind === 'sale' ? 'Sale' : row.kind === 'refund' ? 'Refund' : row.kind === 'tomb' ? 'Void' : row.kind} · {row.check_id}
                         </div>
                         <button disabled={releasing === row.id} onClick={() => release(row)}
-                          style={{ padding: '5px 10px', borderRadius: 7, fontSize: 11, fontWeight: 600, cursor: 'pointer', background: 'var(--bg3)', color: 'var(--t1)', border: '1px solid var(--bdr)', flexShrink: 0 }}>
+                          style={{ padding: '5px 10px', borderRadius: 7, fontSize:15, fontWeight: 600, cursor: 'pointer', background: 'var(--bg3)', color: 'var(--t1)', border: '1px solid var(--bdr)', flexShrink: 0 }}>
                           {releasing === row.id ? 'Releasing…' : 'Release'}
                         </button>
                       </div>
-                      <div style={{ fontSize: 11, color: 'var(--t3)', marginTop: 2 }}>{heldReason(row)}</div>
+                      <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>{heldReason(row)}</div>
                     </div>
                   ))}
-                  {d.health.needsPerson.length > 5 && <div style={{ fontSize: 11, color: 'var(--t4)' }}>and {d.health.needsPerson.length - 5} more</div>}
+                  {d.health.needsPerson.length > 5 && <div style={{ fontSize:15, color: 'var(--t4)' }}>and {d.health.needsPerson.length - 5} more</div>}
                 </div>
               )}
-              {releaseMsg && <div style={{ fontSize: 11, color: 'var(--t2)', marginTop: 8 }}>{releaseMsg}</div>}
+              {releaseMsg && <div style={{ fontSize:15, color: 'var(--t2)', marginTop: 8 }}>{releaseMsg}</div>}
             </div>
           )}
 
           <div style={card}>
             <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--t1)', marginBottom: 10 }}>Recent stock movements</div>
-            {d.moves.length === 0 && <div style={{ fontSize: 12, color: 'var(--t3)' }}>No movements yet. Set a count, receive a delivery, or ring up a recipe-linked item to see activity here.</div>}
+            {d.moves.length === 0 && <div style={{ fontSize:15, color: 'var(--t3)' }}>No movements yet. Set a count, receive a delivery, or ring up a recipe-linked item to see activity here.</div>}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               {d.moves.map(m => {
                 const pos = m.qtyBase >= 0;
                 const it = (d.items || []).find(x => x.id === m.inventoryItemId);
                 const disp = it ? displayInUnits(m.qtyBase, { baseUnit: it.baseUnit, formats: it.packaging || [] }) : { qty: Math.round(m.qtyBase * 1000) / 1000, label: '' };
                 return (
-                  <div key={m.id} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 12.5 }}>
+                  <div key={m.id} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize:16 }}>
                     <span style={{ width: 92, color: 'var(--t3)', flexShrink: 0 }}>{movementLabel(m.movementType)}</span>
                     <span style={{ flex: 1, minWidth: 0, color: 'var(--t1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{itemName(m.inventoryItemId)}</span>
                     <span style={{ color: pos ? 'var(--grn, #16a34a)' : 'var(--red, #ef4444)', flexShrink: 0 }}>{pos ? '+' : ''}{disp.qty} {disp.label}</span>
@@ -295,11 +300,11 @@ function Attn({ color, title, sub, items, cta, onClick }) {
   return (
     <div style={{ padding: '10px 12px', borderRadius: 10, background: 'var(--bg2)', border: '1px solid var(--bdr)', borderLeft: `3px solid ${color}`, marginBottom: 8 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--t1)' }}>{title}</div>
-        {onClick && <button onClick={onClick} style={{ padding: '5px 10px', borderRadius: 7, fontSize: 11, fontWeight: 600, cursor: 'pointer', background: 'var(--bg3)', color: 'var(--t1)', border: '1px solid var(--bdr)', flexShrink: 0 }}>{cta}</button>}
+        <div style={{ fontSize:17, fontWeight: 600, color: 'var(--t1)' }}>{title}</div>
+        {onClick && <button onClick={onClick} style={{ padding: '5px 10px', borderRadius: 7, fontSize:15, fontWeight: 600, cursor: 'pointer', background: 'var(--bg3)', color: 'var(--t1)', border: '1px solid var(--bdr)', flexShrink: 0 }}>{cta}</button>}
       </div>
-      <div style={{ fontSize: 11, color: 'var(--t3)', marginTop: 2 }}>{sub}</div>
-      {items.length > 0 && <div style={{ fontSize: 11, color: 'var(--t4)', marginTop: 4 }}>{items.join(' · ')}{items.length >= 4 ? ' …' : ''}</div>}
+      <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>{sub}</div>
+      {items.length > 0 && <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 4 }}>{items.join(' · ')}{items.length >= 4 ? ' …' : ''}</div>}
     </div>
   );
 }

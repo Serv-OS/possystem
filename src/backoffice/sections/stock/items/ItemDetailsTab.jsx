@@ -30,7 +30,7 @@ import { regionOf } from '../../../../lib/regionPack';
 import { useSiteTaxWords } from '../useSiteRegion';
 import { useSiteCurrencyOf } from '../useSiteCurrency';
 import UnitOptions from '../UnitOptions';
-import { Btn, Pill, Field, ui } from '../stockUi';
+import { Btn, Pill, Field, uiSv as ui } from '../stockUi';
 import SavedFirstModal from '../SavedFirstModal';
 import CategoriesModal from './CategoriesModal';
 
@@ -41,7 +41,7 @@ const DETAIL_KEYS = ['name', 'category_id', 'type', 'base_unit', 'sku', 'barcode
 const detailWordsFor = (currency) => { const w = itemFieldWords(currency); return Object.freeze(Object.fromEntries(DETAIL_KEYS.map((k) => [k, w[k]]))); };
 
 const off = (locked) => (locked ? { opacity: 0.55, cursor: 'not-allowed' } : null);
-const tickRow = { display: 'flex', gap: 7, alignItems: 'center', fontSize: 13, color: 'var(--t2)' };
+const tickRow = { display: 'flex', gap: 7, alignItems: 'center', fontSize:16, color: 'var(--t2)' };
 
 export default function ItemDetailsTab({ detail, editable = false, reload, homeSiteId = null, onTab = null }) {
   const sc = useStockScope();
@@ -202,7 +202,7 @@ export default function ItemDetailsTab({ detail, editable = false, reload, homeS
             return (
               <button key={id} type="button" disabled={locked} aria-pressed={on}
                 onClick={() => upd('allergens', on ? draft.allergens.filter((x) => x !== id) : [...(draft.allergens || []), id])}
-                style={{ fontSize: 12, padding: '5px 10px', borderRadius: 6, cursor: locked ? 'not-allowed' : 'pointer', background: on ? 'var(--bg3)' : 'var(--bg2)', color: on ? 'var(--t1)' : 'var(--t3)', border: '1px solid ' + (on ? 'var(--acc)' : 'var(--bdr)'), opacity: locked ? 0.55 : 1, fontFamily: 'inherit' }}>
+                style={{ fontSize:15, padding: '5px 10px', borderRadius: 6, cursor: locked ? 'not-allowed' : 'pointer', background: on ? 'var(--bg3)' : 'var(--bg2)', color: on ? 'var(--t1)' : 'var(--t3)', border: '1px solid ' + (on ? 'var(--acc)' : 'var(--bdr)'), opacity: locked ? 0.55 : 1, fontFamily: 'inherit' }}>
                 {lbl}
               </button>
             );

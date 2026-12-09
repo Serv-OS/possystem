@@ -22,7 +22,7 @@ import { normFocus } from '../../../lib/stock/stockAlertLinks';
 import { stockApi } from '../../../lib/stock/stockApi';
 import { pollJobs } from '../../../lib/stock/companyData';
 import { attentionRows, healthRows, goLiveRows, siteChunks } from '../../../lib/stock/goLiveRules';
-import { PageHead, Btn, ErrorLine, EmptyLine, ui } from './stockUi';
+import { PageHead, Btn, ErrorLine, EmptyLine, uiSv as ui } from './stockUi';
 import CompanySettingsCard from './CompanySettingsCard';
 
 const card = { background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 14, padding: 18 };
@@ -130,8 +130,8 @@ export default function OverviewAllSites({ setSection, canOpen = () => true }) {
             {attention.map((a) => (
               <div key={a.locationId} style={line}>
                 <div style={{ flex: '1 1 200px', minWidth: 0 }}>
-                  <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--t1)' }}>{a.name}</div>
-                  <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 2 }}>{a.words}</div>
+                  <div style={{ fontSize:17, fontWeight: 600, color: 'var(--t1)' }}>{a.name}</div>
+                  <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>{a.words}</div>
                 </div>
                 <Btn small kind="soft" onClick={() => open(a.locationId)}>Open</Btn>
               </div>
@@ -139,8 +139,8 @@ export default function OverviewAllSites({ setSection, canOpen = () => true }) {
             {alerts.map((a) => (
               <div key={`${a.kind}:${a.location_id || ''}:${a.words}`} style={line}>
                 <div style={{ flex: '1 1 200px', minWidth: 0 }}>
-                  <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--t1)' }}>{a.words}</div>
-                  {a.location_id && <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 2 }}>{sc.siteName(a.location_id)}</div>}
+                  <div style={{ fontSize:17, fontWeight: 600, color: 'var(--t1)' }}>{a.words}</div>
+                  {a.location_id && <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>{sc.siteName(a.location_id)}</div>}
                 </div>
                 {sc.canOpen(a.route) && <Btn small kind="soft" onClick={() => follow(a)}>Open</Btn>}
               </div>
@@ -163,9 +163,9 @@ export default function OverviewAllSites({ setSection, canOpen = () => true }) {
                 return (
                   <div key={h.locationId} style={line}>
                     <div style={{ flex: '1 1 200px', minWidth: 0 }}>
-                      <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--t1)' }}>{h.words}</div>
-                      {h.lines.map((l, i) => <div key={i} style={{ fontSize: 11.5, color: 'var(--t4)', marginTop: 2 }}>{l}</div>)}
-                      {words && <div style={{ fontSize: 12, color: failed ? 'var(--red)' : 'var(--t3)', marginTop: 4 }} role="status">{words}</div>}
+                      <div style={{ fontSize:17, fontWeight: 600, color: 'var(--t1)' }}>{h.words}</div>
+                      {h.lines.map((l, i) => <div key={i} style={{ fontSize:15, color: 'var(--t4)', marginTop: 2 }}>{l}</div>)}
+                      {words && <div style={{ fontSize:15, color: failed ? 'var(--red)' : 'var(--t3)', marginTop: 4 }} role="status">{words}</div>}
                     </div>
                     {canFix && !running && f?.status !== 'done' && (
                       <Btn small kind={failed ? 'soft' : 'primary'} disabled={!!f?.busy} onClick={() => fix(h)}>{failed ? 'Try again' : 'Fix'}</Btn>
@@ -182,7 +182,7 @@ export default function OverviewAllSites({ setSection, canOpen = () => true }) {
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {goLive.map((g) => (
                   <div key={g.locationId} style={line}>
-                    <div style={{ flex: '1 1 200px', minWidth: 0, fontSize: 13, color: 'var(--t1)' }}>{g.words}</div>
+                    <div style={{ flex: '1 1 200px', minWidth: 0, fontSize:16, color: 'var(--t1)' }}>{g.words}</div>
                     <Btn small kind="soft" onClick={() => open(g.locationId)}>Open</Btn>
                   </div>
                 ))}

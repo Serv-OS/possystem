@@ -29,7 +29,7 @@ import { useStockScope } from '../../../StockScope';
 import NewSiteBanner from '../NewSiteBanner';
 import {
   Btn, Pill, Segmented, MenuButton, PageHead, TableWrap, Th, Td, ShowMore, ErrorLine, EmptyLine,
-  useConfirm, ui,
+  useConfirm, uiSv as ui,
 } from '../stockUi';
 import SitesGrid from './SitesGrid';
 import SitesPopover from './SitesPopover';
@@ -49,7 +49,7 @@ import CopySiteModal from './CopySiteModal';
 
 const PAGE = 100;
 
-const linkBtn = { background: 'none', border: 'none', padding: 0, color: 'var(--t1)', fontWeight: 700, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', fontSize: 13 };
+const linkBtn = { background: 'none', border: 'none', padding: 0, color: 'var(--t1)', fontWeight: 700, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', fontSize:17 };
 const pickStyle = { ...ui.input, width: 'auto', minWidth: 132, padding: '7px 10px' };
 const grey = { color: 'var(--t4)' };
 const card = { ...ui.card, padding: '4px 16px' };

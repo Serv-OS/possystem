@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useStore } from '../../../store';
 import { stockApi } from '../../../lib/stock/stockApi';
-import { Btn, ui } from './stockUi';
+import { Btn, uiSv as ui } from './stockUi';
 
 export default function TransferListsPicker({ siteId, onPick, onSave }) {
   const showToast = useStore((s) => s.showToast);
