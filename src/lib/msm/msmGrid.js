@@ -19,8 +19,10 @@ import { productMenuKeys } from '../../../supabase/functions/_shared/msmMenus.js
 import { CHANNELS, toPence, fromPence, normName, has, channelFallback, NO_PRICE, noPriceAt, pricedBySizes } from '../../../supabase/functions/_shared/msmModel.js';
 import { isOptionOnlyItem } from '../menuRules.js';
 
-export const ROW_H = 40;
-export const CAT_ROW_H = 40;
+// 5.12.265 (Peter, 9 Dec 2026: "some of the names seem squashed ... products are the most important
+// thing"): rows are 56px so a long product name shows on two lines instead of being cut.
+export const ROW_H = 56;
+export const CAT_ROW_H = 56;
 export const NO_CATEGORY = '__none__';
 
 const listOf = (v) => (Array.isArray(v) ? v : []);
