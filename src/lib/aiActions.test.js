@@ -34,8 +34,8 @@ const officeView = { allowed: [LOC, OTHER], level: 'view', mayApprove: false };
 
 describe('the whitelist', () => {
   test('seven kinds write (four through manager-approve, three Device doctor fixes, 5.12.226; clock out 5.12.235), a note only informs', () => {
-    assert.deepEqual([...WRITE_KINDS], ['timesheet.approve', 'timeoff.decide', 'po.raise', 'timesheet.clock_out', 'printer.update_ip', 'print.retry', 'unifi.fixed_ip']);
-    assert.deepEqual([...ACTION_KINDS], ['timesheet.approve', 'timeoff.decide', 'po.raise', 'timesheet.clock_out', 'printer.update_ip', 'print.retry', 'unifi.fixed_ip', 'note']);
+    assert.deepEqual([...WRITE_KINDS], ['timesheet.approve', 'timeoff.decide', 'po.raise', 'timesheet.clock_out', 'swap.decide', 'printer.update_ip', 'print.retry', 'unifi.fixed_ip']);
+    assert.deepEqual([...ACTION_KINDS], ['timesheet.approve', 'timeoff.decide', 'po.raise', 'timesheet.clock_out', 'swap.decide', 'printer.update_ip', 'print.retry', 'unifi.fixed_ip', 'note']);
     assert.equal(isWriteKind('note'), false);
     assert.equal(isWriteKind('stock.waste'), false);
     assert.equal(isWriteKind('po.receive'), false);

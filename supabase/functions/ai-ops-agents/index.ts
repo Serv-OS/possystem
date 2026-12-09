@@ -17,9 +17,9 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { CRON_KEY_HEADER, isServiceRoleBearer } from '../_shared/cronKey.js';
 import { aiCallerTools } from '../_shared/aiCaller.ts';
-import { venueClockParts } from '../_shared/bookingGuest.js';
+import { venueClockParts, addDaysISO } from '../_shared/bookingGuest.js';
 import {
-  STOCK_AGENT, CUSTOMER_AGENT, MONEY_AGENT, OPS_AGENTS, opsLevelOf,
+  STOCK_AGENT, CUSTOMER_AGENT, MONEY_AGENT, OPS_AGENTS, opsLevelOf, soldOutFindings, quietDayFinding, QUIET_FROM_HOUR, QUIET_TO_HOUR,
   stockFindings, customerFindings, moneyFindings,
 } from '../_shared/opsAgents.js';
 
@@ -34,6 +34,17 @@ const { readVenues } = aiCallerTools({ ops, platform, serviceRole: SERVICE_ROLE 
 
 const DAY = 86400000;
 const iso = (t: number) => new Date(t).toISOString();
+// Every row of a read, 1000 at a time (PostgREST answers at most 1000 rows a call), up to 20000.
+async function readAll(build: (from: number, to: number) => any, what: string): Promise<any[]> {
+  const rows: any[] = [];
+  for (let from = 0; from < 20000; from += 1000) {
+    const { data, error } = await build(from, from + 999);
+    if (error) { console.error('[ai-ops-agents] read', what, error.message); return rows; }
+    rows.push(...(data ?? []));
+    if ((data ?? []).length < 1000) break;
+  }
+  return rows;
+}
 const groupBy = (rows: any[], key = 'location_id') => { const m: Record<string, any[]> = {}; for (const r of rows ?? []) (m[String(r[key])] ||= []).push(r); return m; };
 const safe = async (p: PromiseLike<any>, what: string) => {
   const { data, error } = await p;
@@ -109,6 +120,68 @@ Deno.serve(async (req) => {
       jobs: groupBy(jobs.filter((j: any) => j.training !== true && j.simulated !== true)), terminals: groupBy(terminals), drawers: groupBy(drawers) };
     const asked = new Set(recent.map((r: any) => `${r.location_id}|${r.agent}|${r.target_key}`));
 
+    // ── 5.12.255: sold out everywhere (Stock). 86 marks at every site, then the menu rows they point
+    //    at, then every site's rows for the same product (Multi site menu link, else the name). ──
+    const soldOut: Record<string, any[]> = {};
+    {
+      const marks = await readAll((a, b) => ops.from('eighty_six').select('location_id, item_id, created_at').in('location_id', ids).order('id').range(a, b), '86 marks');
+      const markedIds = [...new Set(marks.map((m: any) => String(m.item_id)))];
+      const markedRows: any[] = [];
+      for (let i = 0; i < markedIds.length; i += 300) {
+        markedRows.push(...await readAll((a, b) => ops.from('menu_items').select('id, location_id, name, menu_name, master_id, archived, type')
+          .in('id', markedIds.slice(i, i + 300)).in('location_id', ids).order('id').range(a, b), 'marked items'));
+      }
+      const masters = [...new Set(markedRows.map((r: any) => r.master_id).filter(Boolean))];
+      const names = [...new Set(markedRows.filter((r: any) => !r.master_id).map((r: any) => r.name).filter(Boolean))];
+      const sellers: any[] = [];
+      for (let i = 0; i < masters.length; i += 200) sellers.push(...await readAll((a, b) => ops.from('menu_items').select('id, location_id, name, menu_name, master_id, archived, type')
+        .in('master_id', masters.slice(i, i + 200)).in('location_id', ids).order('id').range(a, b), 'same products'));
+      for (let i = 0; i < names.length; i += 100) sellers.push(...await readAll((a, b) => ops.from('menu_items').select('id, location_id, name, menu_name, master_id, archived, type')
+        .in('name', names.slice(i, i + 100)).in('location_id', ids).order('id').range(a, b), 'same names'));
+      const items = [...new Map([...markedRows, ...sellers].map((r: any) => [`${r.location_id}|${r.id}`, r])).values()];
+      const byOrg = groupBy(ids.map((id) => ({ id, org: orgOf[id] })), 'org');
+      for (const [org, sites] of Object.entries(byOrg)) {
+        const siteIds = new Set(sites.map((x: any) => x.id));
+        if (siteIds.size < 2) continue;
+        const found = soldOutFindings({
+          sites: sites.map((x: any) => ({ id: x.id, name: (venues as any)[x.id]?.name || 'a site' })),
+          items: items.filter((r: any) => siteIds.has(String(r.location_id))),
+          eightySix: marks.filter((m: any) => siteIds.has(String(m.location_id))), nowMs,
+        });
+        for (const [site, list] of Object.entries(found)) soldOut[site] = list;
+      }
+    }
+
+    // ── 5.12.255: quiet day offers (Customers). Only venues between 11:00 and 18:00 on their own
+    //    clock that were not asked about tomorrow yet; their last 28 business days from the
+    //    database's day sums (report_day_sums), tomorrow's bookings read here. ──
+    const quiet: Record<string, any> = {};
+    {
+      const due = ids.filter((id) => {
+        if (!on(id, CUSTOMER_AGENT)) return false;
+        const tz = (venues as any)[id]?.clock?.timeZone || 'Europe/London';
+        const p = venueClockParts(tz, nowMs);
+        const h = Math.floor(p.min / 60);
+        return h >= QUIET_FROM_HOUR && h < QUIET_TO_HOUR && !recent.some((r: any) => r.location_id === id && r.target_key === `quiet:${addDaysISO(p.ymd, 1)}`);
+      });
+      for (let i = 0; i < due.length; i += 1) {
+        const chunk = due.slice(i, i + 1);
+        const p_clocks = Object.fromEntries(chunk.map((id) => {
+          const c = (venues as any)[id]?.clock || {};
+          return [id, { tz: c.timeZone || 'Europe/London', day_start: String(c.dayStart || '00:00').slice(0, 5) }];
+        }));
+        const { data: sums, error } = await ops.rpc('report_day_sums', { p_location_ids: chunk, p_from: iso(nowMs - 30 * DAY).slice(0, 10), p_to: iso(nowMs).slice(0, 10), p_clocks });
+        if (error) { console.error('[ai-ops-agents] day sums', error.message); continue; }
+        const tomorrowBookings = await safe(ops.from('bookings').select('location_id, booking_date, covers, status').in('location_id', chunk)
+          .gte('booking_date', iso(nowMs).slice(0, 10)).lte('booking_date', iso(nowMs + 2 * DAY).slice(0, 10)).limit(5000), 'tomorrow bookings');
+        const sumsBy = groupBy(sums ?? []), bookBy = groupBy(tomorrowBookings);
+        for (const id of chunk) {
+          const f = quietDayFinding({ days: sumsBy[id] || [], bookings: bookBy[id] || [], nowMs, timeZone: (venues as any)[id]?.clock?.timeZone || 'Europe/London' });
+          if (f) quiet[id] = f;
+        }
+      }
+    }
+
     let proposed = 0;
     for (const id of ids) {
       const v = (venues as any)[id];
@@ -118,6 +191,8 @@ Deno.serve(async (req) => {
       const today = venueClockParts(tz, nowMs).ymd;
       const runs: Array<[string, any[]]> = [];
       if (on(id, STOCK_AGENT)) runs.push([STOCK_AGENT, stockFindings({ lines: g.lines[id] || [], earlier: (g.earlier[id] || []), invoices: inv, waste: g.waste[id] || [], nowMs, currency, today })]);
+      if (on(id, STOCK_AGENT) && soldOut[id]?.length) runs.push([STOCK_AGENT, soldOut[id]]);
+      if (on(id, CUSTOMER_AGENT) && quiet[id]) runs.push([CUSTOMER_AGENT, [quiet[id]]]);
       if (on(id, CUSTOMER_AGENT)) runs.push([CUSTOMER_AGENT, customerFindings({ reviews: g.reviews[id] || [], replies, bookings: g.bookings[id] || [], nowMs, timeZone: tz, us })]);
       if (on(id, MONEY_AGENT)) runs.push([MONEY_AGENT, moneyFindings({ jobs: g.jobs[id] || [], terminals: g.terminals[id] || [], drawers: g.drawers[id] || [], drawerNames, nowMs, timeZone: tz, us })]);
       for (const [agent, findings] of runs) {

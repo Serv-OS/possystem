@@ -6,7 +6,7 @@ import { firstName, helloLine, lanes, waitingWords, buttonWords, yesDoes, agentN
 
 const NOW = Date.parse('2026-12-08T15:00:00Z');
 const ago = (m) => new Date(NOW - m * 60000).toISOString();
-const KINDS = ['timesheet.approve', 'timeoff.decide', 'po.raise', 'timesheet.clock_out', 'printer.update_ip', 'print.retry', 'unifi.fixed_ip'];
+const KINDS = ['timesheet.approve', 'timeoff.decide', 'po.raise', 'timesheet.clock_out', 'swap.decide', 'printer.update_ip', 'print.retry', 'unifi.fixed_ip'];
 
 test('hello by first name, never an email; the count, or All clear', () => {
   assert.equal(firstName('peter roberts'), 'Peter');
