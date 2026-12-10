@@ -186,7 +186,7 @@ async function autoLimitReached(offer: any, customerId: string): Promise<boolean
   return (count ?? 0) >= offer.per_customer_limit;
 }
 
-// 5.12.281 (Peter, 10 Dec 2026: the POS customer scan "still feels slow"; measured 1.4 to 2.9
+// 5.12.282 (Peter, 10 Dec 2026: the POS customer scan "still feels slow"; measured 1.4 to 2.9
 // seconds here). Nearly all of it was waiting on reads made one after another. So:
 //   1. A venue's organisation, Ops id and company never change: remembered for 10 minutes in this
 //      running copy of the function.
@@ -252,7 +252,7 @@ Deno.serve(async (req) => {
   if (action === 'auto') {
     if (!customerId || !UUID.test(customerId) || !locationId) return json({ found: false });
     const t0 = Date.now();
-    // 5.12.281: every READ starts now, alongside the caller check and the authority check (see
+    // 5.12.282: every READ starts now, alongside the caller check and the authority check (see
     // venueFacts above). Reads only: nothing is written and nothing is answered until both pass.
     const venueP = venueFacts(locationId);
     venueP.catch(() => {});

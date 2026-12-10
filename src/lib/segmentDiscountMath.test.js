@@ -59,7 +59,7 @@ test('the order screen asks once per customer, never per item', () => {
   assert.ok(src.includes('}, [who]);'));
 });
 
-test('5.12.281: reads start before the checks, writes only after them', () => {
+test('5.12.282: reads start before the checks, writes only after them', () => {
   const src = fs.readFileSync(new URL('../../supabase/functions/promo-redeem/index.ts', import.meta.url), 'utf8');
   const auto = src.slice(src.indexOf("if (action === 'auto')"), src.indexOf("if (action === 'redeem')"));
   const gate = auto.indexOf('checkLoyaltyAuthority(');
