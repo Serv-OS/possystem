@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    v: '5.12.268',
+    date: '10 Dec 2026',
+    items: [
+      'Workforce: every member of staff now gets an employee number by itself. A new person is given the next number the moment they are added, and anyone without one is given one when you open Workforce. Numbers start at 1001, or carry on from the highest number you already use.',
+      'A number you typed before is kept. You can still type one on the person or in Workforce settings if your payroll already uses a different number.',
+      'QuickBooks payroll (US): the employee number is sent with each new starter. If QuickBooks already has a number for a person, that number is kept and shown in ServOS.',
+    ],
+  },
+  {
     v: '5.12.267',
     date: '9 Dec 2026',
     items: [

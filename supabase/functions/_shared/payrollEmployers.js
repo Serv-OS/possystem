@@ -89,6 +89,43 @@ export function personKey(staff) {
 }
 
 /**
+ * 5.12.268 (Peter, 10 Dec 2026: "i thought we already had employee numbers auto generate"): the next
+ * free payroll numbers at one employer. Carries on from the highest whole number in use (so hand
+ * typed 1, 2, 3 goes on to 4), else starts at 1001. Never hands out a number already in use.
+ *   used: every number in use at the employer (ServOS, and the payroll software where known).
+ */
+export const PAYROLL_NUMBER_START = 1001;
+export function nextPayrollNumbers(used = [], count = 1) {
+  const taken = new Set();
+  let max = 0;
+  for (const u of used || []) {
+    const s = String(u ?? '').trim();
+    if (!/^\d{1,9}$/.test(s)) continue;
+    taken.add(Number(s));
+    if (Number(s) > max) max = Number(s);
+  }
+  const out = [];
+  let n = max ? max + 1 : PAYROLL_NUMBER_START;
+  while (out.length < Math.max(0, count)) { if (!taken.has(n)) out.push(String(n)); n += 1; }
+  return out;
+}
+
+/**
+ * Who gets which new number: people with no number yet, in a fixed order (start date, then name,
+ * then key) so two screens working at once give the same person the same number.
+ *   people: [{ key, name, startDate }]   numbers: { [key]: number in use }   alsoUsed: other numbers
+ * Returns [{ personKey, payrollNumber }].
+ */
+export function payrollNumberPlan(people = [], numbers = {}, alsoUsed = []) {
+  const seen = new Set();
+  const blank = (people || []).filter((p) => p?.key && !String(numbers[p.key] ?? '').trim() && !seen.has(p.key) && seen.add(p.key))
+    .sort((a, b) => String(a.startDate || '9999').localeCompare(String(b.startDate || '9999'))
+      || String(a.name || '').localeCompare(String(b.name || '')) || String(a.key).localeCompare(String(b.key)));
+  const next = nextPayrollNumbers([...Object.values(numbers || {}), ...(alsoUsed || [])], blank.length);
+  return blank.map((p, i) => ({ personKey: p.key, payrollNumber: next[i] }));
+}
+
+/**
  * Checks for one employer and the sites that use it.
  *   sites: [{ id, name, currency, employerId, payPeriodType, payPeriodStartDay, payPeriodAnchor, payDay }]
  * Returns [{ level: 'stop'|'warn', text }] in words.
