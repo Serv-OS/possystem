@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    v: '5.12.278',
+    date: '10 Dec 2026',
+    items: [
+      'Loyalty sign up: pressing "Resend code" no longer loses the details you typed. Before, a resend signed the person in with no name and they had to fill everything in again.',
+      'If the details cannot be saved after the code is accepted, the page asks for them again straight away. An account is never left with no name.',
+    ],
+  },
+  {
     v: '5.12.277',
     date: '10 Dec 2026',
     items: [
