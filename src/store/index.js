@@ -109,6 +109,7 @@ import { CUSTOMER_MERGE_FN } from '../lib/customerMerge.js';
 import { upsertCustomerRow, autoJoinCustomer } from '../lib/customerAutoJoinRun.js';
 import { searchPhonelessMembers, linkOrderCustomer, linkRefused } from '../lib/customerLinkRun.js';
 import { phonelessResults } from '../lib/customerLink.js';
+import { parseCustomerScan, scanWelcome } from '../lib/customerScan.js';
 import { fetchCustomerByPhone, normalisePhone as phoneKeyOfVenue, activePhoneRegion } from '../lib/customerLookup';
 import { phoneVariants } from '../lib/customerAutoJoin.js';
 
@@ -4663,6 +4664,47 @@ export const useStore = create((set, get) => ({
   },
   clearCustomer: () => set({ customer:null, pendingLoyaltyReward:null }),
 
+  // 5.12.275: a customer's QR code read by a scanner (or typed): find them and put them on the
+  // order. Member code as the app shows it, or the wallet pass (lib/customerScan.js). The lookup
+  // is loyalty-member-lookup: staff of the venue or a device bound to it, fenced to the venue's
+  // organisation. Returns the customer row, or null (said in a toast unless quiet).
+  lookupScannedCustomer: async (raw, { quiet = false } = {}) => {
+    const scan = parseCustomerScan(raw);
+    if (!scan) return null;
+    const say = (m, kind) => { if (!quiet) get().showToast?.(m, kind); };
+    try {
+      const locId = getActiveLocationSync() || await getLocationId();
+      if (!locId) { say('This POS is not linked to a site yet', 'error'); return null; }
+      const res = await postLoyaltyWithDeviceLink('loyalty-member-lookup', {
+        location_id: locId, channel: 'pos',
+        ...(scan.memberCode ? { member_code: scan.memberCode } : { customer_id: scan.customerId }),
+      });
+      if (!res) { say('Could not check that code: this POS is not signed in', 'error'); return null; }
+      const j = await res.json().catch(() => ({}));
+      if (res.status === 404 || j.found === false) { say('That code is not a customer here', 'error'); return null; }
+      if (!res.ok || !j.customer_id) { say(`Could not check that code${j?.error ? `: ${j.error}` : ''}`, 'error'); return null; }
+      return {
+        id: j.customer_id, name: j.name || '', phone: j.phone || '', email: j.email || '', allergens: Array.isArray(j.allergens) ? j.allergens : [],
+        _scan: { points_balance: j.points_balance, points_enabled: j.points_enabled, member_code: j.member_code || null },
+      };
+    } catch (e) {
+      say('Could not check that code. Check the internet and scan again', 'error');
+      console.warn('[scanCustomerCode]', e?.message || e);
+      return null;
+    }
+  },
+  scanCustomerCode: async (raw) => {
+    if (!parseCustomerScan(raw)) return false;
+    // Never change who the order belongs to while a payment is being taken.
+    if (get()._signoutBlock > 0) { get().showToast?.('Finish the current payment first', 'info'); return true; }
+    const found = await get().lookupScannedCustomer(raw);
+    if (!found) return true;
+    const { _scan, ...customer } = found;
+    get().setCustomer(customer);
+    get().showToast?.(scanWelcome({ name: customer.name, ..._scan }), 'success');
+    return true;
+  },
+
   // ── Delivery (Uber Direct) — address-based quote + surcharge ───────────────
   // deliveryQuote holds the latest DeliveryQuoteService result for the current
   // walk-in delivery order: { available, customerFeeMinor, trueCostMinor, etaMinutes,
@@ -4735,6 +4777,14 @@ export const useStore = create((set, get) => ({
   searchCustomersLive: async (q, opts = {}) => {
     const phoneless = opts?.phoneless === true;
     if (!q || q.length < 3) return [];
+    // 5.12.275: a customer's code scanned or typed into the search box finds that one person.
+    const scanned = !phoneless ? parseCustomerScan(q) : null;
+    if (scanned && !isMock && supabase) {
+      const found = await get().lookupScannedCustomer(q, { quiet: true });
+      if (!found) return [];
+      const { _scan, ...row } = found;
+      return [row];
+    }
     if (isMock || !supabase) return phoneless ? phonelessResults(get().searchCustomers(q)) : get().searchCustomers(q);
     try {
       const locId = getActiveLocationSync() || await getLocationId();
