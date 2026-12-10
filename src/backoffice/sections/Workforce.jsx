@@ -34,6 +34,8 @@ import WfPayroll from './workforce/WfPayroll';
 import WfXeroPayrollCard from './workforce/WfXeroPayrollCard';
 // 5.12.151: the QuickBooks payroll file (US), one per employer.
 import WfQboPayrollFileCard from './workforce/WfQboPayrollFileCard';
+import WfQboPayrollCard from './workforce/WfQboPayrollCard';   // 5.12.267: staff and hours straight to QuickBooks
+import { qboPayrollAuto } from '../../lib/qbo';
 import { activeCountry as wfActiveCountry } from '../../lib/regionPack';
 import WfTronc from './workforce/WfTronc';
 import WfPay from './workforce/WfPay';
@@ -240,6 +242,11 @@ export default function Workforce({ section, orgCtx }) {
     finally { setReinstating(''); }
   };
 
+  // 5.12.267 (Peter, 9 Dec 2026: "when we on board a new member of staff it sends the record"): after a
+  // person is added, changed or leaves at a US site, the server sends them to QuickBooks when this
+  // site's switch is on (Workforce, Payroll). Never blocks or fails the save.
+  const qboAuto = (staffId) => { if (wfActiveCountry() === 'US') qboPayrollAuto(locationId, staffId); };
+
   const saveMember = async (data, opts = {}) => {
     setAddOpen(false); setEditing(null);
     // 5.12.89 (Peter: "if they are already on that company/locations system, it needs to say so and do
@@ -261,6 +268,7 @@ export default function Workforce({ section, orgCtx }) {
         const saved = await saveStaff(data, locationId, orgCtx?.orgId);
         setStaff(st => st.map(x => x.id === data.id ? { ...saved, days: x.days || {} } : x));
         setPrivTick(t => t + 1);
+        qboAuto(saved?.id || data.id);
       } catch (e) { setStaff(prev); showToast?.(`Couldn't save ${data.name}: ${e.message || 'error'}`, 'error'); }
       return;
     }
@@ -269,6 +277,7 @@ export default function Workforce({ section, orgCtx }) {
     try {
       const saved = await saveStaff(data, locationId, orgCtx?.orgId);
       setStaff(st => st.map(x => x.id === tmpId ? { ...saved, days: {} } : x));
+      qboAuto(saved?.id);
     } catch (e) {
       setStaff(st => st.filter(x => x.id !== tmpId));
       showToast?.(`Couldn't save ${data.name}: ${e.message || 'error'}`, 'error');
@@ -310,6 +319,7 @@ export default function Workforce({ section, orgCtx }) {
     setStaff(st => st.filter(x => x.id !== id)); // optimistic; server does the real work
     try {
       const r = await offboardStaff(id);
+      qboAuto(id);   // 5.12.267: a leaver's release date goes to QuickBooks too
       const bits = [];
       if (r?.posDeactivated) bits.push('POS PIN deactivated');
       if (r?.boVenueRevoked) bits.push(r?.boLoginDisabled ? 'Back Office login disabled' : 'Back Office access to this venue removed');
@@ -422,6 +432,7 @@ export default function Workforce({ section, orgCtx }) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
           <WfPayroll {...sectionProps} />
           {wfActiveCountry() === 'UK' && <WfXeroPayrollCard ctx={ctx} showToast={showToast} />}
+          {wfActiveCountry() === 'US' && <WfQboPayrollCard ctx={ctx} settings={settings} showToast={showToast} />}
           {wfActiveCountry() === 'US' && <WfQboPayrollFileCard ctx={ctx} settings={settings} showToast={showToast} />}
         </div>
       )}
