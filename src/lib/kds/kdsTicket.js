@@ -103,7 +103,7 @@ export function shortRef(ref) {
  *               null for a table or bar tab send, which has no order_queue row.
  */
 export function buildTicketMeta({ channel, orderType, isTable = false, customerName, orderRef, appCode, source, staff, note, newCustomer = false, allergy = null } = {}) {
-  // 5.12.282: the allergies selected on the POS when the order was sent (lib/allergyDeclared.js).
+  // 5.12.283: the allergies selected on the POS when the order was sent (lib/allergyDeclared.js).
   // The key exists only when there are some, so a ticket with none is exactly as it always was.
   const allergyList = cleanAllergy(allergy);
   const ch = clean(channel);
@@ -447,7 +447,7 @@ export function ticketView(row, queueRow = null) {
     staff: meta.staff,
     note: meta.note,
     newCustomer: meta.newCustomer === true,
-    allergy: cleanAllergy(meta.allergy),   // 5.12.282: [] when none
+    allergy: cleanAllergy(meta.allergy),   // 5.12.283: [] when none
     groups: courseGroups(row?.items, row?.firedCourses),
     voids: voidState(row?.items),
   };

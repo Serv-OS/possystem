@@ -454,7 +454,7 @@ export function buildKitchenTicketDoc({ table, server, covers, centreName, items
   // 5 Nov 2026 (Peter): Yes to "New customer?" on the till's Order details pop up, still big.
   if (newCustomer) b.center().line('** NEW CUSTOMER **').left();
 
-  // 5.12.282 (Peter, 10 Dec 2026: "it needs to warn the person making the food there is an allergen
+  // 5.12.283 (Peter, 10 Dec 2026: "it needs to warn the person making the food there is an allergen
   // selected"): the allergies selected on the POS, still big and bold, before any item. The text
   // is double width here, so half the columns fit on a line.
   allergyLines(allergy, Math.max(12, Math.floor(cols / 2))).forEach((l) => b.center().line(l).left());
@@ -568,7 +568,7 @@ export function buildItemStickerDoc({ meta, table, centreName, item, index, tota
   b.bold(true).doubleBoth().text(stickerHeadline(meta, table).slice(0, Math.max(8, Math.floor(cols / 2)))).lf();
   if (reprint) b.line('** REPRINT **');
   if (newCustomer) b.line('** NEW CUSTOMER **');
-  // 5.12.282: the order's allergies on every label (double width here: half the columns a line).
+  // 5.12.283: the order's allergies on every label (double width here: half the columns a line).
   allergyLines(allergy || meta?.allergy, Math.max(12, Math.floor(cols / 2))).forEach((l) => b.line(l));
 
   b.normal().bold(true).doubleHeight();

@@ -3994,7 +3994,7 @@ export const useStore = create((set, get) => ({
       const session = table?.session;
       const pendingItems = session?.items?.filter(isUnsentLine) || [];
       const firedOnSend = computeFiredOnSend(session?.items || []);
-      // 5.12.282: the allergies selected on the POS now, plus any this table was already sent with
+      // 5.12.283: the allergies selected on the POS now, plus any this table was already sent with
       // (a later round still warns the kitchen even if the POS selection was cleared in between).
       const tableAllergy = joinAllergy(session?.allergy, allergyWords(get().allergens, ALLERGEN_DEFS));
       const tableMeta = buildTicketMeta({
@@ -4154,7 +4154,7 @@ export const useStore = create((set, get) => ({
         source: thisDeviceName(), staff: staff?.name,
         note: joinNotes(order.orderNote, customer?.notes),
         newCustomer,
-        allergy: allergyWords(get().allergens, ALLERGEN_DEFS),   // 5.12.282: selected on the POS when sent
+        allergy: allergyWords(get().allergens, ALLERGEN_DEFS),   // 5.12.283: selected on the POS when sent
       });
       const newTickets = createKdsTickets(pendingItems, label, staff?.name || 'Server', walkInCovers, wiFiredOnSend, walkInMeta);
       // v4.6.5 Bug 3: walk-in / takeaway / collection / delivery orders must ALSO route
@@ -9167,7 +9167,7 @@ export const useStore = create((set, get) => ({
           const r = await printService.printItemSticker({
             meta: job.meta || null, table: job.tableLabel || '', centreName: centre?.name || job.printerName || 'Kitchen',
             item: units[i], index: offset + i + 1, total, sentAt: basePrintJob.sentAt, delivery: job.delivery || null,
-            allergy: job.meta?.allergy || null,   // 5.12.282
+            allergy: job.meta?.allergy || null,   // 5.12.283
             reprint: !!job.reprint, newCustomer: job.newCustomer === true,
           }, printerId, { idempotencyKey: `${idempotencyKey}-i${i}` });
           if (!r?.ok) allOk = false; else lastJobId = r.jobId;
@@ -9205,7 +9205,7 @@ export const useStore = create((set, get) => ({
             reprint: !!job.reprint,           // v5.7.72: duplicate docket — banner, never a new order
             itemLabel: job.itemLabel || undefined,   // 30 Sep 2026: "** VOID **" on a void docket
             newCustomer: job.newCustomer === true,   // 5 Nov 2026: "** NEW CUSTOMER **" (Order details pop up)
-            allergy: job.meta?.allergy || null,      // 5.12.282: "ALLERGY: ..." selected on the POS
+            allergy: job.meta?.allergy || null,      // 5.12.283: "ALLERGY: ..." selected on the POS
           }, printerId, { idempotencyKey });
 
       // Any outcome here is "first attempt done". PrintRetrier handles persistent retries.

@@ -22,7 +22,7 @@ import { memo, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'r
 import { identityParts, formatElapsed, statusOf } from '../../lib/kds/kdsTicket';
 import { KDS_NOTE_MAX, cleanKdsNote } from '../../lib/kds/kdsOrderNote';
 import { kdsVisibleNote } from '../../lib/kioskStaffFlags';
-import { allergyLine } from '../../lib/allergyDeclared';   // 5.12.282
+import { allergyLine } from '../../lib/allergyDeclared';   // 5.12.283
 import { NEW_CUSTOMER_LABEL } from '../../lib/tillOrderType';   // 5 Nov 2026: the Order details pop up
 import { scaled, breakableWords, fitFontSize } from '../../lib/kds/kdsFit';
 import { BUMP_NOT_SAVED } from '../../lib/kds/kdsLinkHealth';
@@ -145,7 +145,7 @@ function Badge({ view, font, pad }) {
 
 // 5 Nov 2026 (Peter): Yes to "New customer?" on the till's Order details pop up. Filled, not
 // tinted like the type badge, so it reads at a glance from across the pass.
-// 5.12.282 (Peter, 10 Dec 2026): the allergies selected on the POS for this order. Solid red,
+// 5.12.283 (Peter, 10 Dec 2026): the allergies selected on the POS for this order. Solid red,
 // full width, wraps, above everything else on the card. Nothing shows when there are none.
 function AllergyBanner({ view, font }) {
   const list = Array.isArray(view.allergy) ? view.allergy : [];

@@ -1,11 +1,19 @@
 export const CHANGELOG = [
   {
-    v: '5.12.282',
+    v: '5.12.283',
     date: '10 Dec 2026',
     items: [
       'Allergies now reach the kitchen. When allergens are selected on the POS and the order is sent, the kitchen ticket and every item label print ALLERGY with the list, big and before any item, and the KDS shows a red ALLERGY bar on the order.',
       'A table remembers its allergies: every later round sent for that table carries the warning too.',
       'This covers orders sent from the POS (tables, walk ins and bar tabs). If an allergy is added after an order has gone, send again so the kitchen is told.',
+    ],
+  },
+  {
+    v: '5.12.282',
+    date: '10 Dec 2026',
+    items: [
+      'Putting a customer on a POS order is quicker. The check for their automatic discount now does its reads at the same time, and remembers the venue details and the list of automatic offers for a short while.',
+      'A change to an automatic discount in Back Office can take up to 3 minutes to reach a POS.',
     ],
   },
   {

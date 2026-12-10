@@ -1,4 +1,4 @@
-// src/lib/allergyDeclared.js (5.12.282)
+// src/lib/allergyDeclared.js (5.12.283)
 //
 // THE ALLERGIES SELECTED ON THE POS, TOLD TO THE KITCHEN.
 //
