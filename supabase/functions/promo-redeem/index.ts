@@ -140,12 +140,16 @@ const AUTO_CODE_USES = 1000000;
 // 5.12.276 (Peter, 10 Dec 2026: "it worked but super slowly"): answers the code's row (id and
 // code), and only writes when it has to: the expiry is pushed out once less than half the day is
 // left, never on every ask. Was a read and a write each time the order screen asked.
-async function ensureAutoCode(offer: any, orgId: string, customerId: string): Promise<{ id: string; code: string } | null> {
-  const expires = new Date(Date.now() + AUTO_CODE_HOURS * 3600 * 1000).toISOString();
+async function readAutoCode(offer: any, orgId: string, customerId: string): Promise<any | null> {
   const { data: rows } = await opsAdmin.from('promo_codes').select('id, code, status, uses_allowed, uses_count, expires_at')
     .eq('org_id', orgId).eq('offer_id', offer.id).eq('customer_id', customerId).neq('status', 'voided')
     .order('created_at', { ascending: false }).limit(1);
-  const have = rows?.[0];
+  return rows?.[0] ?? null;
+}
+// `have` is the row readAutoCode found (null = none). Left out, it is read here.
+async function ensureAutoCode(offer: any, orgId: string, customerId: string, have0?: any | null): Promise<{ id: string; code: string } | null> {
+  const expires = new Date(Date.now() + AUTO_CODE_HOURS * 3600 * 1000).toISOString();
+  const have = have0 === undefined ? await readAutoCode(offer, orgId, customerId) : have0;
   if (have) {
     const patch: Record<string, unknown> = {};
     const leftMs = have.expires_at ? new Date(have.expires_at).getTime() - Date.now() : 0;
@@ -182,6 +186,40 @@ async function autoLimitReached(offer: any, customerId: string): Promise<boolean
   return (count ?? 0) >= offer.per_customer_limit;
 }
 
+// 5.12.282 (Peter, 10 Dec 2026: the POS customer scan "still feels slow"; measured 1.4 to 2.9
+// seconds here). Nearly all of it was waiting on reads made one after another. So:
+//   1. A venue's organisation, Ops id and company never change: remembered for 10 minutes in this
+//      running copy of the function.
+//   2. The venue's automatic offers are remembered for 1 minute.
+//   3. Everything that is only a READ (offers, is the customer in the segment, their code, their
+//      use count) starts at once, alongside the caller check and the authority check.
+// The checks are the same as before and nothing is written or answered until they have passed.
+type VenueFacts = { orgId: string; opsId: string | null; companyId: string; at: number };
+const VENUE_TTL_MS = 10 * 60 * 1000;
+const venueCache = new Map<string, VenueFacts>();
+async function venueFacts(locationId: string): Promise<{ orgId: string | null; opsId: string | null; company: string | Response; cached: boolean }> {
+  const hit = venueCache.get(locationId);
+  if (hit && Date.now() - hit.at < VENUE_TTL_MS) return { orgId: hit.orgId, opsId: hit.opsId, company: hit.companyId, cached: true };
+  // With a venue named, the company is a fact of the venue (the caller's id is not used).
+  const [o, company] = await Promise.all([orgAndOpsForLocation(locationId), resolveCompanyForLocation('', locationId)]);
+  if (o.orgId && !(company instanceof Response)) {
+    if (venueCache.size > 500) venueCache.clear();
+    venueCache.set(locationId, { orgId: o.orgId, opsId: o.opsId, companyId: String(company), at: Date.now() });
+  }
+  return { orgId: o.orgId, opsId: o.opsId, company, cached: false };
+}
+const OFFERS_TTL_MS = 60 * 1000;
+const autoOffersCache = new Map<string, { offers: any[]; at: number }>();
+async function autoOffersFor(orgId: string): Promise<any[]> {
+  const hit = autoOffersCache.get(orgId);
+  if (hit && Date.now() - hit.at < OFFERS_TTL_MS) return hit.offers;
+  const { data: offers, error } = await opsAdmin.from('offers').select('*').eq('org_id', orgId).eq('active', true).not('auto_segment_id', 'is', null).limit(50);
+  if (error) return [];   // before migration 20270117a the column is not there: no automatic offers (not remembered)
+  if (autoOffersCache.size > 500) autoOffersCache.clear();
+  autoOffersCache.set(orgId, { offers: offers || [], at: Date.now() });
+  return offers || [];
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
@@ -213,50 +251,76 @@ Deno.serve(async (req) => {
   // session token for their own customer id (always enforced: this is a new call, nothing old relies on it).
   if (action === 'auto') {
     if (!customerId || !UUID.test(customerId) || !locationId) return json({ found: false });
+    const t0 = Date.now();
+    // 5.12.282: every READ starts now, alongside the caller check and the authority check (see
+    // venueFacts above). Reads only: nothing is written and nothing is answered until both pass.
+    const venueP = venueFacts(locationId);
+    venueP.catch(() => {});
+    type Mine = { offer: any; have: any | null; used: boolean };
+    const offersP: Promise<{ orgId: string | null; live: any[]; mine: Mine[] }> = (async () => {
+      const { orgId, opsId } = await venueP;
+      if (!orgId) return { orgId: null, live: [], mine: [] };
+      const offers = await autoOffersFor(orgId);
+      const nowMs = Date.now();
+      const live = (offers as any[]).filter((offer) => {
+        if (offer.valid_from && new Date(offer.valid_from).getTime() > nowMs) return false;
+        if (offer.valid_to && new Date(offer.valid_to).getTime() < nowMs) return false;
+        const venueKeys = (Array.isArray(offer.venue_ids) ? offer.venue_ids : []).map((v: unknown) => String(v).toLowerCase());
+        return !(venueKeys.length && !venueKeys.includes(locationId.toLowerCase()) && !(opsId && venueKeys.includes(opsId.toLowerCase())));
+      });
+      if (!live.length) return { orgId, live, mine: [] };
+      // The customer's own code and use count for an offer (two reads, at the same time).
+      const readHeld = async (offer: any): Promise<Mine> => {
+        const [have, used] = await Promise.all([readAutoCode(offer, orgId, customerId), autoLimitReached(offer, customerId)]);
+        return { offer, have, used };
+      };
+      // With only a few offers, those are read while the segments are checked, not after.
+      const early = live.length <= 6 ? live.map((o) => readHeld(o).catch(() => null)) : null;
+      // Which of those segments is the customer in? Each segment once, all at the same time.
+      const segIds = [...new Set(live.map((o) => String(o.auto_segment_id)))];
+      const segIn = await Promise.all(segIds.map((id) => customerInSegment(opsAdmin, orgId, id, customerId)));
+      const inSeg = new Map(segIds.map((id, i) => [id, segIn[i]]));
+      const mine = await Promise.all(live.map(async (offer, i) => {
+        if (!inSeg.get(String(offer.auto_segment_id))) return null;
+        return (early ? await early[i] : null) ?? await readHeld(offer);
+      }));
+      return { orgId, live, mine: mine.filter(Boolean) as Mine[] };
+    })();
+    offersP.catch(() => {});
+
     const authResult = await authenticateCaller(req);
     if (authResult instanceof Response) return authResult;
     const caller = authResult.user;
-    // 5.12.276 speed: the venue's automatic offers are read WHILE the caller is checked (reads
-    // only). Nothing is written and nothing is answered until the check has passed.
-    const offersP: Promise<{ orgId: string | null; opsId?: string | null; offers: any[] }> = (async () => {
-      const { orgId, opsId } = await orgAndOpsForLocation(locationId);
-      if (!orgId) return { orgId: null, offers: [] };
-      const { data: offers, error: offErr } = await opsAdmin.from('offers').select('*').eq('org_id', orgId).eq('active', true).not('auto_segment_id', 'is', null).limit(50);
-      return { orgId, opsId, offers: offErr ? [] : (offers || []) };   // before migration 20270117a the column is not there: no automatic offers
-    })().catch(() => ({ orgId: null, offers: [] }));
-    const companyResult = await resolveCompanyForLocation(caller.id, locationId);
+    const t1 = Date.now();
+    let venue: Awaited<ReturnType<typeof venueFacts>>;
+    try { venue = await venueP; } catch { return json({ found: false }); }
+    const companyResult = venue.company;
     if (companyResult instanceof Response) return companyResult;
     const gate = await checkLoyaltyAuthority({
       fn: 'promo-redeem-auto', caller, locationId, companyId: String(companyResult), customerId,
       memberToken: body?.member_token, channel: body?.channel, deviceHint: deviceHintOf(body), modeOverride: 'enforce',
     });
     if (!gate.allow) return gate.response!;
+    const t2 = Date.now();
 
-    const { orgId, opsId, offers } = await offersP;
+    let read: { orgId: string | null; live: any[]; mine: Mine[] };
+    try { read = await offersP; } catch { read = { orgId: null, live: [], mine: [] }; }
+    const { orgId, live, mine } = read;
+    const t3 = Date.now();
+    const timing = () => console.info('[promo-redeem] auto', { ms: Date.now() - t0, callerMs: t1 - t0, gateMs: t2 - t1, readsWaitMs: t3 - t2, writeMs: Date.now() - t3, venueCached: venue.cached, live: live.length, mine: mine.length });
     if (!orgId) return json({ found: false });
-    const nowMs = Date.now();
-    const live = (offers as any[]).filter((offer) => {
-      if (offer.valid_from && new Date(offer.valid_from).getTime() > nowMs) return false;
-      if (offer.valid_to && new Date(offer.valid_to).getTime() < nowMs) return false;
-      const venueKeys = (Array.isArray(offer.venue_ids) ? offer.venue_ids : []).map((v: unknown) => String(v).toLowerCase());
-      return !(venueKeys.length && !venueKeys.includes(locationId.toLowerCase()) && !(opsId && venueKeys.includes(opsId.toLowerCase())));
-    });
     // `none`: this venue has no automatic offer at all right now, so the caller need not ask for
     // every customer (it remembers that for a few minutes).
-    if (!live.length) return json({ found: false, none: true, offers: [] });
+    if (!live.length) { timing(); return json({ found: false, none: true, offers: [] }); }
+    if (!mine.length) { timing(); return json({ found: false, offers: [] }); }
 
-    // Which of those segments is the customer in? Each segment once, all at the same time.
-    const segIds = [...new Set(live.map((o) => String(o.auto_segment_id)))];
-    const segIn = await Promise.all(segIds.map((id) => customerInSegment(opsAdmin, orgId, id, customerId)));
-    const inSeg = new Map(segIds.map((id, i) => [id, segIn[i]]));
-    const mine = live.filter((o) => inSeg.get(String(o.auto_segment_id)));
-    if (!mine.length) return json({ found: false, offers: [] });
-
-    // The customer's own code for each (found, or made), and the offer's per person limit.
-    const held = (await Promise.all(mine.map(async (offer) => {
-      const [row, used] = await Promise.all([ensureAutoCode(offer, orgId, customerId), autoLimitReached(offer, customerId)]);
-      return row && !used ? { offer, row } : null;
+    // The customer's own code for each: kept alive, or made (the only writes, after the checks).
+    const held = (await Promise.all(mine.map(async ({ offer, have, used }) => {
+      if (used) return null;
+      const row = await ensureAutoCode(offer, orgId, customerId, have);
+      return row ? { offer, row } : null;
     }))).filter(Boolean) as { offer: any; row: { id: string; code: string } }[];
+    timing();
 
     // The one worth most on THIS basket (the answer every caller has always had) ...
     let best: any = null;
