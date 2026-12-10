@@ -14,8 +14,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { Card, inputStyle } from '../../../staff/wfUi';
 import { payPeriod, payCfgFrom } from '../../../staff/wfWeek';
 import {
-  qboPayrollStatus, qboPayrollSaveSettings, qboPayrollPeople, qboPayrollLink, qboPayrollEmployees,
+  qboPayrollStatus, qboPayrollSaveSettings, qboPayrollPeople, qboPayrollLink, qboPayrollEmployees, qboPayrollPayDone,
 } from '../../../lib/qbo';
+import { payJobWords } from '../../../../supabase/functions/_shared/qboPayrollPlan.js';
 
 const STAFF_RESULT = {
   made: 'Added to QuickBooks', updated: 'Details updated in QuickBooks', left: 'Marked as left in QuickBooks',
@@ -74,7 +75,15 @@ export default function WfQboPayrollCard({ ctx, settings, showToast }) {
     catch (e) { showToast?.(e.message, 'error'); }
     finally { setBusy(''); }
   }
+  async function payDone(p) {
+    if (!window.confirm(`Have you set ${p.name}'s pay in QuickBooks exactly as shown here?\n\n${(p.payTask?.jobs || []).map(payJobWords).join('\n')}\n\nServOS will take them off this list until their pay changes again.`)) return;
+    setBusy('pay');
+    try { const r = await qboPayrollPayDone(loc, p.key); if (r.ok === false || r.error) throw new Error(r.error || 'Could not save.'); await loadPeople(); await load(); }
+    catch (e) { showToast?.('Could not save: ' + e.message, 'error'); }
+    finally { setBusy(''); }
+  }
   const people = data?.people || [];
+  const payTasks = people.filter((p) => p.payTask);
   const employees = data?.employees || [];
   const empName = (id) => employees.find((e) => e.id === id)?.name || 'QuickBooks employee';
   const notIn = people.filter((p) => !p.employeeId && !p.left).length;
@@ -107,6 +116,24 @@ export default function WfQboPayrollCard({ ctx, settings, showToast }) {
                 <button className="btn btn-acc btn-sm" disabled={!!busy} onClick={loadPeople}>{busy === 'load' ? 'Reading QuickBooks…' : data ? 'Refresh' : 'Show staff'}</button>
               </div>
 
+              {!data && st.payTasks > 0 && (
+                <div style={{ fontSize: 16, color: 'var(--amber)', marginBottom: 12 }}>{st.payTasks} {st.payTasks === 1 ? 'person needs' : 'people need'} their pay set or updated in QuickBooks. Press Show staff to see them.</div>
+              )}
+              {data && payTasks.length > 0 && (
+                <div style={{ border: '1.5px solid var(--amber)', borderRadius: 10, padding: 14, marginBottom: 14 }}>
+                  <div style={{ fontSize: 17, fontWeight: 700, marginBottom: 4 }}>To do in QuickBooks ({payTasks.length})</div>
+                  <div style={{ ...sub, marginBottom: 10 }}>QuickBooks gives no software a way to set pay, so it is copied in by hand. Open each person in QuickBooks (Payroll, Employees), set their pay to match, then press Done here.</div>
+                  {payTasks.map((p) => (
+                    <div key={p.key} style={{ borderTop: '1px solid var(--bdr)', padding: '10px 0', fontSize: 16, lineHeight: 1.6 }}>
+                      <b>{p.name}</b>{p.payrollNumber ? <span style={{ color: 'var(--t3)' }}> (employee number {p.payrollNumber})</span> : null}
+                      <div style={{ color: 'var(--amber)' }}>{p.payTask.kind === 'new' ? 'New in QuickBooks: set their pay' : 'Their pay has changed in ServOS: update QuickBooks'}{p.startDate && p.payTask.kind === 'new' ? `. Start date ${p.startDate}` : ''}</div>
+                      {p.payTask.kind === 'changed' && (p.payTask.before || []).map((j, i) => <div key={'b' + i} style={{ color: 'var(--t3)', textDecoration: 'line-through' }}>{payJobWords(j)}</div>)}
+                      {p.payTask.jobs.map((j, i) => <div key={'n' + i} style={{ color: j.kind === 'none' ? 'var(--red)' : 'var(--t1)' }}>{payJobWords(j)}</div>)}
+                      <button className="btn btn-acc btn-sm" style={{ marginTop: 8 }} disabled={!!busy} onClick={() => payDone(p)}>Done in QuickBooks</button>
+                    </div>
+                  ))}
+                </div>
+              )}
               {data && (
                 <>
                   <div style={{ overflowX: 'auto' }}>

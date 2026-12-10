@@ -58,6 +58,7 @@ export const qboPayrollSaveSettings = (locationId, auto) => call('qbo-payroll', 
 export const qboPayrollPeople = (locationId, start, end) => call('qbo-payroll', { action: 'people', locationId, start, end });
 export const qboPayrollLink = (locationId, personKey, employeeId) => call('qbo-payroll', { action: 'link', locationId, personKey, employeeId });
 export const qboPayrollEmployees = (locationId, personKeys = null) => call('qbo-payroll', { action: 'employees', locationId, personKeys });
+export const qboPayrollPayDone = (locationId, personKey) => call('qbo-payroll', { action: 'pay_done', locationId, personKey });
 export const qboPayrollSend = (locationId, start, end, personKeys = null) => call('qbo-payroll', { action: 'send', locationId, start, end, personKeys });
 /** After a person is added, changed or leaves: send them to QuickBooks when the site's switch is on. Never throws. */
 export async function qboPayrollAuto(locationId, staffId) {

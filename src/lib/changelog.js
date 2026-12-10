@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    v: '5.12.275',
+    date: '10 Dec 2026',
+    items: [
+      'QuickBooks payroll (US): a new To do in QuickBooks list. QuickBooks gives no software a way to set pay, so ServOS now lists every new starter whose pay still needs setting there, and everyone whose rate, salary or job has changed in ServOS, with the exact figures to copy. Each stays on the list until you press Done in QuickBooks.',
+      'Approving payroll warns you if anyone is still on that list, so nobody is paid at an old rate without you knowing.',
+      'After approving, the pay run list now shows everyone with the rate ServOS paid at, their regular, overtime and time off hours, and their tips, to check against QuickBooks.',
+    ],
+  },
+  {
     v: '5.12.274',
     date: '10 Dec 2026',
     items: [

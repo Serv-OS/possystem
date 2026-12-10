@@ -164,7 +164,7 @@ export default function WfPayroll({ ctx, staff = [], privateHidden = false, role
       return;
     }
     if (!window.confirm(qbo
-      ? `Approve payroll for ${period.label}?\n\nThis locks every timesheet in the period so it can never be changed, then sends your staff and their hours straight to QuickBooks (${qbo.companyName || 'your company'}). It cannot be undone.`
+      ? `Approve payroll for ${period.label}?\n\nThis locks every timesheet in the period so it can never be changed, then sends your staff and their hours straight to QuickBooks (${qbo.companyName || 'your company'}).${qbo.payTasks > 0 ? `\n\nWARNING: ${qbo.payTasks} ${qbo.payTasks === 1 ? 'person has' : 'people have'} pay that has not been set or updated in QuickBooks yet (see To do in QuickBooks, in the QuickBooks payroll card below). QuickBooks would pay them at its own rate, which may be wrong.` : ''} It cannot be undone.`
       : `Close payroll for ${period.label}?\n\nThis records the run permanently and marks every approved timesheet in the period as PAID. It cannot be undone.`)) return;
     setClosing(true);
     try {
@@ -323,7 +323,7 @@ export default function WfPayroll({ ctx, staff = [], privateHidden = false, role
               const good = ['sent', 'replaced', 'in_step', 'removed'];
               const staffLines = qboSent.staff.filter(r => WORDS[r.result]);
               const rep = qboSent.file?.rep;
-              const tipped = rep ? rep.people.filter(p => p.paycheckTips > 0 || p.cashTips > 0 || p.overtime > 0 || p.ptoHours > 0) : [];
+              const tipped = rep ? rep.people : [];
               return (<>
                 <div style={{ marginTop: 6 }}><b>1. Staff</b></div>
                 {qboSent.staffError
@@ -339,16 +339,17 @@ export default function WfPayroll({ ctx, staff = [], privateHidden = false, role
                     : <div style={{ color: 'var(--t3)' }}>No hours needed sending.</div>}
                 {tipped.length > 0 && (
                   <>
-                    <div style={{ marginTop: 10 }}><b>3. Still to enter on the pay run in QuickBooks</b></div>
-                    <div style={{ color: 'var(--t3)', fontSize: 15 }}>QuickBooks takes hours from ServOS as one figure a day. It gives no software a way to send tips, or the split into overtime and time off, so these figures are entered on the pay run in QuickBooks.</div>
+                    <div style={{ marginTop: 10 }}><b>3. Check and finish on the pay run in QuickBooks</b></div>
+                    <div style={{ color: 'var(--t3)', fontSize: 15 }}>Hours are already in QuickBooks, as one figure a day. QuickBooks gives no software a way to send tips, or the split into overtime and time off, so enter those on the pay run. The rate is what ServOS paid at: it should match the rate QuickBooks shows.</div>
                     <div style={{ overflowX: 'auto', marginTop: 6 }}>
                       <table style={{ borderCollapse: 'collapse', fontSize: 16, minWidth: 560 }}>
                         <thead><tr style={{ textAlign: 'right', color: 'var(--t3)' }}>
-                          <th style={{ textAlign: 'left', padding: '4px 8px' }}>Employee</th><th style={{ padding: '4px 8px' }}>Regular h</th><th style={{ padding: '4px 8px' }}>Overtime h</th><th style={{ padding: '4px 8px' }}>Time off h</th><th style={{ padding: '4px 8px' }}>Paycheck tips</th><th style={{ padding: '4px 8px' }}>Cash tips</th>
+                          <th style={{ textAlign: 'left', padding: '4px 8px' }}>Employee</th><th style={{ padding: '4px 8px' }}>Rate</th><th style={{ padding: '4px 8px' }}>Regular h</th><th style={{ padding: '4px 8px' }}>Overtime h</th><th style={{ padding: '4px 8px' }}>Time off h</th><th style={{ padding: '4px 8px' }}>Paycheck tips</th><th style={{ padding: '4px 8px' }}>Cash tips</th>
                         </tr></thead>
                         <tbody>{tipped.map(p => (
                           <tr key={p.key} style={{ textAlign: 'right', borderTop: '1px solid var(--bdr)' }}>
                             <td style={{ textAlign: 'left', padding: '4px 8px' }}>{p.name}</td>
+                            <td className="mono" style={{ padding: '4px 8px' }}>{p.salary > 0 ? 'salary' : p.blendedRate != null ? money(p.blendedRate) : ''}</td>
                             <td className="mono" style={{ padding: '4px 8px' }}>{p.regular.toFixed(2)}</td>
                             <td className="mono" style={{ padding: '4px 8px' }}>{p.overtime.toFixed(2)}</td>
                             <td className="mono" style={{ padding: '4px 8px' }}>{p.ptoHours.toFixed(2)}</td>

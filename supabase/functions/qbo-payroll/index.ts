@@ -17,6 +17,9 @@
 //                                  matched ones in step (name, address, contact, dates)
 //   auto { staffId }               the same for ONE staff record, only when the site's switch is on
 //                                  (called after a person is added or changed in Workforce)
+//   pay_done { personKey }         5.12.275: someone has copied this person's pay (rate, salary, job) into
+//                                  QuickBooks. Until then they are on the pay to do list (status.payTasks,
+//                                  people[].payTask). Kept in qbo_sync_log kind 'payroll_pay'.
 //   send { start, end, personKeys? } hours for the period: new days sent, changed days replaced,
 //                                  days with no hours now taken out. Only entries ServOS sent.
 //
@@ -28,6 +31,7 @@ import { secondStepRefusal } from '../_shared/second-step.ts';
 import { accessFor, qboApi, qboQueryAll, QboError } from '../_shared/qbo.ts';
 import {
   employeeGaps, employeeBody, employeeInStep, employeeNumberFor, suggestQboMatches, dayHours, timeActivityBody, hoursPlan, qboPayrollGaps,
+  payJobs, payFingerprint, payTask,
 } from '../_shared/qboPayrollPlan.js';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
@@ -109,6 +113,35 @@ async function employerPeople(employerId: string, start: string | null) {
     payrollNumber: idBy[p.key]?.payroll_number || null, employeeId: idBy[p.key]?.qbo_employee_id || null,
   })).sort((a, b) => String(a.name).localeCompare(String(b.name)));
   return { people, records, tz, names };
+}
+
+/**
+ * 5.12.275: for every person of the employer who is in QuickBooks and still working, the pay ServOS
+ * holds and whether it has been confirmed as copied into QuickBooks. Database only.
+ * Returns { [personKey]: { jobs, task } } where task is null or { kind: 'new'|'changed', jobs, before }.
+ */
+async function payList(employerId: string, people: any[], records: any[], names: Record<string, string>) {
+  const locIds = [...new Set(records.map((r: any) => r.location_id))];
+  if (!locIds.length) return {} as Record<string, any>;
+  const [{ data: roles }, { data: staff }, { data: done }] = await Promise.all([
+    sb.from('wf_roles').select('location_id, key, label, base_rate, salary_annual').in('location_id', locIds).limit(5000),
+    sb.from('wf_staff').select('id, location_id, role_key, contract_type, rate_override, salary_annual, status').in('location_id', locIds).limit(5000),
+    sb.from('qbo_sync_log').select('ref_id, detail').eq('kind', 'payroll_pay').like('ref_id', `${employerId}:%`),
+  ]);
+  const rolesByLoc: Record<string, Record<string, any>> = {};
+  (roles || []).forEach((r: any) => { (rolesByLoc[r.location_id] ||= {})[r.key] = r; });
+  const staffById: Record<string, any> = {};
+  (staff || []).forEach((r: any) => { staffById[r.id] = r; });
+  const doneBy: Record<string, any> = {};
+  (done || []).forEach((r: any) => { doneBy[String(r.ref_id).split(':').pop() as string] = r.detail || null; });
+  const out: Record<string, any> = {};
+  for (const p of people) {
+    if (!p.employeeId || !p.active) continue;
+    const mine = (p.recordIds || []).map((id: string) => staffById[id]).filter((r: any) => r && r.status !== 'leaver');
+    const jobs = payJobs(mine, rolesByLoc, names);
+    out[p.key] = { jobs, task: payTask(jobs, doneBy[p.key]) };
+  }
+  return out;
 }
 
 async function writeLog(locationId: string, realmId: string, kind: string, refId: string, fields: Record<string, unknown>) {
@@ -289,8 +322,13 @@ Deno.serve(async (req) => {
     const gaps = qboPayrollGaps({ employer: ctx.employer, link: ctx.link });
 
     if (action === 'status') {
-      const out: any = { ok: true, employer: ctx.employer, connected: !!ctx.link?.connection_id, settings: ctx.settings, gaps, companyName: null, payrollOn: null };
+      const out: any = { ok: true, employer: ctx.employer, connected: !!ctx.link?.connection_id, settings: ctx.settings, gaps, companyName: null, payrollOn: null, payTasks: 0 };
       if (!gaps.length) {
+        try {
+          const ep = await employerPeople(ctx.employer.id, null);
+          const list = await payList(ctx.employer.id, ep.people, ep.records, ep.names);
+          out.payTasks = Object.values(list).filter((x: any) => x.task).length;
+        } catch { /* the count is a help, never a reason for status to fail */ }
         try {
           const { token, conn } = await accessFor(sb, ctx.link.connection_id);
           Object.assign(out, await companyPayroll(conn, token));
@@ -318,6 +356,19 @@ Deno.serve(async (req) => {
         if (clash?.length) return json({ error: 'That QuickBooks employee is already matched to someone else here. If it is the same person working at two sites, link them as one person in Team first; otherwise choose another QuickBooks employee.' }, 400);
       }
       await saveLink(ctx.employer, personKey, body.employeeId ? String(body.employeeId) : null);
+      return json({ ok: true });
+    }
+
+    if (action === 'pay_done') {
+      if (gaps.length) return json({ error: gaps[0] }, 400);
+      const personKey = String(body.personKey || '');
+      if (!personKey) return json({ error: 'personKey required' }, 400);
+      const ep = await employerPeople(ctx.employer.id, null);
+      const p = ep.people.find((x: any) => x.key === personKey);
+      if (!p) return json({ error: 'That person is not at this employer.' }, 400);
+      const list = await payList(ctx.employer.id, [p], ep.records, ep.names);
+      const jobs = list[personKey]?.jobs || [];
+      await writeLog(locationId, ctx.link.realm_id, 'payroll_pay', `${ctx.employer.id}:${personKey}`, { qbo_id: p.employeeId || null, status: 'ok', detail: { fingerprint: payFingerprint(jobs), jobs, at: new Date().toISOString(), by: acc.userId } });
       return json({ ok: true });
     }
 
@@ -402,6 +453,8 @@ Deno.serve(async (req) => {
       });
 
       if (action === 'people') {
+        const pays = await payList(ctx.employer.id, people, records, names);
+        rows.forEach((r: any) => { r.pay = pays[r.key]?.jobs || []; r.payTask = pays[r.key]?.task || null; r.payrollNumber = people.find((x: any) => x.key === r.key)?.payrollNumber || null; r.startDate = people.find((x: any) => x.key === r.key)?.startDate || null; });
         return json({
           ok: true, companyName, payrollOn,
           employees: employees.map((e: any) => ({ id: String(e.Id), name: e.DisplayName || `${e.GivenName || ''} ${e.FamilyName || ''}`.trim(), active: e.Active !== false })),

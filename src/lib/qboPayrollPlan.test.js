@@ -200,3 +200,31 @@ test('address search: suggestions read in full, the state is kept as a code, a U
   // The UK is untouched.
   assert.deepEqual(fromLookup({ line1: '12 High Street', city: 'Leeds', state: 'ENG', postcode: 'LS1 4AP' }, 'UK'), { street: '12 High Street, Leeds', postcode: 'LS1 4AP' });
 });
+
+// 5.12.275: pay to copy into QuickBooks (rates, salary and jobs never change silently).
+test('pay to copy into QuickBooks: a new starter and any change open a task; an unchanged person does not', async () => {
+  const { payJobs, payFingerprint, payTask, payJobWords } = await import('../../supabase/functions/_shared/qboPayrollPlan.js');
+  const roles = { A: { server: { label: 'Server', base_rate: 15, salary_annual: null }, gm: { label: 'General Manager', base_rate: null, salary_annual: 65000 } }, B: { bar: { label: 'Bartender', base_rate: 17.5, salary_annual: null } } };
+  const sites = { A: 'Sandy', B: 'Provo' };
+  const two = payJobs([{ id: 1, location_id: 'B', role_key: 'bar' }, { id: 2, location_id: 'A', role_key: 'server' }], roles, sites);
+  assert.deepEqual(two, [{ site: 'Provo', job: 'Bartender', kind: 'hourly', amount: 17.5 }, { site: 'Sandy', job: 'Server', kind: 'hourly', amount: 15 }]);
+  assert.equal(payJobWords(two[1]), 'Server at Sandy: $15.00 an hour');
+  // The person's own rate beats the job's rate.
+  assert.equal(payJobs([{ location_id: 'A', role_key: 'server', rate_override: 16.25 }], roles, sites)[0].amount, 16.25);
+  // Salary: from the job, or the person's own.
+  assert.deepEqual(payJobs([{ location_id: 'A', role_key: 'gm' }], roles, sites)[0], { site: 'Sandy', job: 'General Manager', kind: 'salary', amount: 65000 });
+  assert.deepEqual(payJobs([{ location_id: 'A', role_key: 'server', contract_type: 'salaried', salary_annual: 52000 }], roles, sites)[0], { site: 'Sandy', job: 'Server', kind: 'salary', amount: 52000 });
+  assert.equal(payJobs([{ location_id: 'A', role_key: 'gone' }], roles, sites)[0].kind, 'none');
+  // Tasks.
+  assert.equal(payTask([], null), null);
+  assert.equal(payTask(two, null).kind, 'new');
+  const kept = { fingerprint: payFingerprint(two), jobs: two };
+  assert.equal(payTask(two, kept), null);
+  const raised = payJobs([{ location_id: 'B', role_key: 'bar' }, { location_id: 'A', role_key: 'server', rate_override: 16 }], roles, sites);
+  const t = payTask(raised, kept);
+  assert.equal(t.kind, 'changed');
+  assert.equal(t.before[1].amount, 15);
+  assert.equal(t.jobs[1].amount, 16);
+  // A new job at another site is a change too.
+  assert.equal(payTask(payJobs([{ location_id: 'A', role_key: 'server' }], roles, sites), kept).kind, 'changed');
+});
