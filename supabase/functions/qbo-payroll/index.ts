@@ -148,12 +148,43 @@ async function settleNumber(ctx: any, p: any, existing: any, book: any) {
 }
 
 /**
+ * 5.12.272: what QuickBooks itself holds, kept on the log row when a person fails (Peter, 10 Dec 2026:
+ * "the employee is not being created in quick books"; QuickBooks answered "Employee not found" for
+ * an employee it had just given us). Read only. Only the plain fields named in SAFE are kept.
+ */
+const SAFE = ['Id', 'SyncToken', 'DisplayName', 'GivenName', 'FamilyName', 'Active', 'EmployeeNumber', 'HiredDate', 'ReleasedDate', 'PrimaryAddr', 'MetaData', 'V4IDPseudonym', 'domain', 'sparse', 'BillableTime', 'Organization'];
+function safeEmployee(e: any) {
+  const out: any = {};
+  for (const k of SAFE) if (e && e[k] !== undefined) out[k] = e[k];
+  out.otherFields = Object.keys(e || {}).filter((k) => !SAFE.includes(k) && !/^[A-Z]{3}$/.test(k));
+  return out;
+}
+async function diagnose(conn: any, token: string, employeeId: string | null, sent: any) {
+  const out: any = { at: new Date().toISOString(), sentFields: sent ? Object.keys(sent) : null };
+  const slim = (e: any) => safeEmployee(e);
+  if (employeeId) {
+    try { out.employee = slim((await qboApi(conn, token, `/employee/${encodeURIComponent(employeeId)}`))?.Employee); }
+    catch (x) { out.employeeReadError = words(x); }
+  }
+  try {
+    const all = await qboQueryAll(conn, token, 'Employee', 'Active IN (true, false)');
+    out.employees = all.slice(0, 50).map((e: any) => ({ Id: e.Id, name: e.DisplayName, active: e.Active, made: e.MetaData?.CreateTime, changed: e.MetaData?.LastUpdatedTime, syncToken: e.SyncToken }));
+  } catch (x) { out.employeesReadError = words(x); }
+  try {
+    const ci = await qboApi(conn, token, `/companyinfo/${encodeURIComponent(conn.realm_id)}`);
+    out.company = (ci?.CompanyInfo?.NameValue || []).filter((n: any) => /payroll|offering|sku|subscription/i.test(String(n?.Name || '')));
+  } catch (x) { out.companyReadError = words(x); }
+  return out;
+}
+
+/**
  * Make or update ONE person's QuickBooks employee. Returns what happened in a word.
  * A person not matched yet is first looked for by name (and date of birth), so somebody already
  * in QuickBooks is never made twice.
  */
 async function syncEmployee(ctx: any, conn: any, token: string, payrollOn: boolean, p: any, employees: any[], taken: Set<string>, userId: string, locationId: string, book: any) {
   const refId = `${ctx.employer.id}:${p.key}`;
+  let sent: any = null;
   try {
     let existing = p.employeeId ? employees.find((e) => String(e.Id) === String(p.employeeId)) : null;
     if (p.employeeId && !existing) return { key: p.key, name: p.name, result: 'match_gone' };
@@ -166,22 +197,26 @@ async function syncEmployee(ctx: any, conn: any, token: string, payrollOn: boole
       const gaps = employeeGaps(p, { payrollOn });
       if (gaps.length) return { key: p.key, name: p.name, result: 'needs', error: gaps.join(' ') };
       await settleNumber(ctx, p, null, book);
-      const made = await qboApi(conn, token, '/employee', { method: 'POST', body: employeeBody(p, { payrollOn }), requestId: `emp-${p.key}`.slice(0, 50) });
+      sent = employeeBody(p, { payrollOn });
+      const made = await qboApi(conn, token, '/employee', { method: 'POST', body: sent, requestId: `emp-${p.key}`.slice(0, 50) });
       const id = made?.Employee?.Id ? String(made.Employee.Id) : null;
       if (!id) throw new Error('QuickBooks did not answer with the new employee.');
       await saveLink(ctx.employer, p.key, id);
       taken.add(id); employees.push(made.Employee); p.employeeId = id;
-      await writeLog(locationId, conn.realm_id, 'payroll_employee', refId, { qbo_id: id, status: 'ok', intuit_tid: made._tid || null, detail: { made: true, by: userId } });
+      await writeLog(locationId, conn.realm_id, 'payroll_employee', refId, { qbo_id: id, status: 'ok', intuit_tid: made._tid || null, detail: { made: true, by: userId, answered: safeEmployee(made.Employee) } });
       return { key: p.key, name: p.name, result: 'made', employeeId: id };
     }
     await settleNumber(ctx, p, existing, book);
     if (employeeInStep(p, existing)) return { key: p.key, name: p.name, result: 'in_step', employeeId: String(existing.Id) };
-    const up = await qboApi(conn, token, '/employee', { method: 'POST', body: employeeBody(p, { payrollOn, existing }) });
+    sent = employeeBody(p, { payrollOn, existing });
+    const up = await qboApi(conn, token, '/employee', { method: 'POST', body: sent });
     await writeLog(locationId, conn.realm_id, 'payroll_employee', refId, { qbo_id: String(existing.Id), status: 'ok', intuit_tid: up._tid || null, detail: { updated: true, left: !!p.leaverDate, by: userId } });
     return { key: p.key, name: p.name, result: p.leaverDate ? 'left' : 'updated', employeeId: String(existing.Id) };
   } catch (e) {
     const w = words(e);
-    await writeLog(locationId, conn.realm_id, 'payroll_employee', refId, { status: 'error', intuit_tid: (e as any)?.tid || null, detail: { error: w, by: userId } });
+    let diag: any = null;
+    try { diag = await diagnose(conn, token, p.employeeId || null, sent); } catch { /* the recorder must never hide the real error */ }
+    await writeLog(locationId, conn.realm_id, 'payroll_employee', refId, { status: 'error', intuit_tid: (e as any)?.tid || null, detail: { error: w, diag, by: userId } });
     return { key: p.key, name: p.name, result: 'error', error: w, stop: (e as any)?.status === 401 || (e as any)?.status === 429 };
   }
 }
