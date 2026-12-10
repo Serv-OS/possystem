@@ -761,6 +761,7 @@ Deno.serve(async (req) => {
     console.log('[loyalty-otp] send', { serviceSid: serviceSid || 'shared', venueName, locationId });
 
     const r = await startVerification(phone!, { channel: 'sms', friendlyName: venueName, serviceSid: serviceSid || undefined });
+    console.info('[loyalty-otp] send result', { ok: r.ok, twilioStatus: (r as any).status || null, httpStatus: (r as any).httpStatus || null, phoneCountry: String(phone).slice(0, 3), phoneLength: String(phone).length, phoneEnd: String(phone).slice(-2), region: phoneRegion || '(none)' });
     if (!r.ok) {
       if (r.code === 'rate_limited') {
         return json({ error: 'A code was just sent. Please wait a moment before requesting another.' }, 429);
@@ -796,8 +797,19 @@ Deno.serve(async (req) => {
     const candidates = await listCompanyVerifySids(companyId);
     candidates.push(''); // '' = shared env service
     let vr = await checkVerification(phone!, code, candidates[0] || undefined);
+    let tried = 1;
     for (let i = 1; i < candidates.length && !vr.ok && vr.httpStatus === 404; i++) {
       vr = await checkVerification(phone!, code, candidates[i] || undefined);
+      tried = i + 1;
+    }
+    // 5.12.275 (Peter, 10 Dec 2026: a new sign up at Mozz got a code and was told it was invalid):
+    // what Twilio answered, so a refused code can be explained. No code and no whole number is logged.
+    if (!vr.ok) {
+      console.info('[loyalty-otp] verify refused', {
+        company: companyId, services: candidates.length, tried, twilioStatus: vr.status || null, httpStatus: vr.httpStatus || null,
+        twilioError: vr.error || null, codeLength: code.length, codeDigitsOnly: /^[0-9]+$/.test(code),
+        phoneCountry: String(phone).slice(0, 3), phoneLength: String(phone).length, phoneEnd: String(phone).slice(-2), region: phoneRegion || '(none)',
+      });
     }
     if (!vr.ok) {
       if (vr.code === 'max_attempts') {
