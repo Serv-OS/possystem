@@ -124,6 +124,20 @@ setDeviceClaimHooks({ waitForClaim: () => whenDeviceClaimed(), reclaim: () => cl
 // link, and on a 403 re-link and try ONCE more. Returns the last Response, or null with no auth
 // token. Only used for calls that are idempotent server side (earn:<check>, refund:<check>), so a
 // retry can never count twice.
+// 5.12.280: which of these production centres print labels (One ticket per item), in the same order.
+// The "2 of 3" on a label counts labels only, never the items on another centre's ordinary ticket.
+function labelCentres(centreIds) {
+  // The same reading as every sender's own getRoutingConfig: the store's copy (pushed from Back
+  // Office), else the copy this device kept.
+  let centres = [];
+  try {
+    const stored = useStore.getState().printRouting;
+    const cfg = stored?.centres?.length ? stored : JSON.parse(localStorage.getItem('rpos-print-routing') || 'null');
+    centres = cfg?.centres || [];
+  } catch { centres = []; }
+  return (centreIds || []).map((id) => !!centres.find((c) => c.id === id)?.splitPerItem);
+}
+
 // 5.12.279: customers scanned at this POS since it was opened (memory only, at most 500).
 const scannedCustomers = new Map();
 const scanKey = (scan) => (scan.memberCode ? `m:${scan.memberCode}` : `c:${scan.customerId}`);
@@ -3992,7 +4006,7 @@ export const useStore = create((set, get) => ({
         const centre = printConfig.centres?.find(c => c.id === centreId);
         return centre?.printer?.name || centre?.name || { pc1:'Hot kitchen', pc2:'Cold section', pc3:'Pizza oven', pc4:'Bar', pc5:'Expo / pass' }[centreId] || 'Kitchen';
       };
-      const stickerRunsHere = stickerRuns(newTickets.map(t => t.items));   // 18 Nov 2026: "2 of 3" across the whole order
+      const stickerRunsHere = stickerRuns(newTickets.map(t => t.items), labelCentres(newTickets.map(t => t.centreId)));   // "2 of 3" across the order's LABELS (5.12.280)
       newTickets.forEach((t, ti) => {
         // v4.6.9: print ALL items — the docket mirrors the KDS, grouping by course
         // with FIRING/HOLD headers (see buildKitchenTicket). A later fireCourse()
@@ -4145,7 +4159,7 @@ export const useStore = create((set, get) => ({
         const centre = printConfig.centres?.find(c => c.id === centreId);
         return centre?.printer?.name || centre?.name || { pc1:'Hot kitchen', pc2:'Cold section', pc3:'Pizza oven', pc4:'Bar', pc5:'Expo / pass' }[centreId] || 'Kitchen';
       };
-      const stickerRunsHere = stickerRuns(newTickets.map(t => t.items));   // 18 Nov 2026: "2 of 3" across the whole order
+      const stickerRunsHere = stickerRuns(newTickets.map(t => t.items), labelCentres(newTickets.map(t => t.centreId)));   // "2 of 3" across the order's LABELS (5.12.280)
       newTickets.forEach((t, ti) => {
         // v4.6.9: print ALL items (see comment at the table branch).
         if (t.items.length) get().routePrintJob({
@@ -5738,7 +5752,7 @@ export const useStore = create((set, get) => ({
       }));
       if (newTickets.length) {
         set(s => ({ kdsTickets: [...s.kdsTickets, ...newTickets] }));
-        const stickerRunsHere = stickerRuns(newTickets.map(t => t.items));   // 18 Nov 2026: "2 of 3" across the whole round
+        const stickerRunsHere = stickerRuns(newTickets.map(t => t.items), labelCentres(newTickets.map(t => t.centreId)));   // "2 of 3" across the round's LABELS (5.12.280)
         newTickets.forEach((t, ti) => {
           insertKDSTicket(t);
           if (t.items.length) state.routePrintJob?.({
@@ -9642,7 +9656,7 @@ export const useStore = create((set, get) => ({
         return c?.printer?.name || c?.name || 'Kitchen';
       };
       // 18 Nov 2026: "2 of 3" across the whole order, one run per centre in the order they print.
-      const runsInOrder = stickerRuns(Object.values(byCentre));
+      const runsInOrder = stickerRuns(Object.values(byCentre), labelCentres(Object.keys(byCentre)));
       const centreRuns = new Map(Object.keys(byCentre).map((id, i) => [id, runsInOrder[i]]));
       Object.entries(byCentre).forEach(([centreId, items]) => {
         if (!items.length) return;
