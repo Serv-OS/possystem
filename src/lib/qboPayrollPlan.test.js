@@ -1,0 +1,124 @@
+// 5.12.267: QuickBooks payroll, direct. The employee record and hours (Peter, 9 Dec 2026: "when we
+// on board a new member of staff it sends the record", "no third parties").
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import {
+  splitName, usAddress, employeeGaps, employeeBody, employeeInStep, suggestQboMatches, dayHours, hoursMinutes, timeActivityBody, hoursPlan, qboPayrollGaps,
+} from '../../supabase/functions/_shared/qboPayrollPlan.js';
+
+const read = (p) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
+const SAM = { key: 'p1', name: 'Sam Rivera', address: '12 Main St\nSandy, UT 84070', email: 'sam@example.com', mobile: '(801) 555-1234', dob: '1998-04-02', startDate: '2027-01-20', payrollNumber: '104' };
+
+test('names: first word is the first name, the rest the last name', () => {
+  assert.deepEqual(splitName('Sam Rivera'), { given: 'Sam', family: 'Rivera' });
+  assert.deepEqual(splitName('  Maria  de la Cruz '), { given: 'Maria', family: 'de la Cruz' });
+  assert.deepEqual(splitName('Cher'), { given: 'Cher', family: '' });
+  assert.deepEqual(splitName(''), { given: '', family: '' });
+});
+
+test('a US address is read into street, city, state and ZIP, or not at all', () => {
+  assert.deepEqual(usAddress('12 Main St, Sandy, UT 84070'), { Line1: '12 Main St', City: 'Sandy', CountrySubDivisionCode: 'UT', PostalCode: '84070' });
+  assert.deepEqual(usAddress('12 Main St\nSandy, UT 84070'), { Line1: '12 Main St', City: 'Sandy', CountrySubDivisionCode: 'UT', PostalCode: '84070' });
+  assert.deepEqual(usAddress('12 Main St\nApt 4\nSalt Lake City ut 84101-1234'), { Line1: '12 Main St', Line2: 'Apt 4', City: 'Salt Lake City', CountrySubDivisionCode: 'UT', PostalCode: '84101-1234' });
+  for (const bad of ['', null, '12 Main St', '12 Main St, Sandy', 'Sandy, UT 84070', '12 Main St, Sandy, Utah', '12 High Street, Leeds, LS1 4AB']) assert.equal(usAddress(bad), null, String(bad));
+});
+
+test('what stops a person being made is said in words', () => {
+  assert.deepEqual(employeeGaps(SAM, { payrollOn: true }), []);
+  assert.match(employeeGaps({ name: 'Cher', address: SAM.address }, { payrollOn: true })[0], /first and a last name/);
+  assert.match(employeeGaps({ name: 'Sam Rivera', address: '12 Main St' }, { payrollOn: true })[0], /city, state and ZIP/);
+  assert.deepEqual(employeeGaps({ name: 'Sam Rivera', address: '12 Main St' }, { payrollOn: false }), [], 'no payroll: the address is not required');
+});
+
+test('the new employee carries what ServOS knows and nothing Intuit refuses', () => {
+  const b = employeeBody(SAM, { payrollOn: true });
+  assert.deepEqual(b, {
+    GivenName: 'Sam', FamilyName: 'Rivera',
+    PrimaryAddr: { Line1: '12 Main St', City: 'Sandy', CountrySubDivisionCode: 'UT', PostalCode: '84070' },
+    PrimaryEmailAddr: { Address: 'sam@example.com' }, Mobile: { FreeFormNumber: '(801) 555-1234' }, PrimaryPhone: { FreeFormNumber: '(801) 555-1234' },
+    BirthDate: '1998-04-02', HiredDate: '2027-01-20', EmployeeNumber: '104',
+  });
+  // Refused or read only when QuickBooks Payroll is on (Intuit's Employee page, 9 Dec 2026), and
+  // the things no app may send.
+  for (const k of ['DisplayName', 'Title', 'Suffix', 'PrintOnCheckName', 'BillRate', 'SSN', 'CostRate']) assert.equal(k in b, false, k);
+});
+
+test('an update is sparse and never blanks what was typed in QuickBooks', () => {
+  const b = employeeBody({ name: 'Sam Rivera', email: '', mobile: null, leaverDate: '2027-06-30' }, { payrollOn: true, existing: { Id: 55, SyncToken: 3 } });
+  assert.deepEqual(b, { Id: '55', SyncToken: '3', sparse: true, GivenName: 'Sam', FamilyName: 'Rivera', ReleasedDate: '2027-06-30' });
+  assert.equal('PrimaryPhone' in employeeBody(SAM, { existing: { Id: 1, SyncToken: 0 } }), false, 'the work phone in QuickBooks is left alone');
+});
+
+test('nothing is sent when QuickBooks already says the same', () => {
+  const inQbo = { Id: '55', SyncToken: '1', GivenName: 'sam', FamilyName: 'RIVERA', PrimaryAddr: { Line1: '12 Main St', City: 'Sandy', CountrySubDivisionCode: 'UT', PostalCode: '84070' },
+    PrimaryEmailAddr: { Address: 'Sam@Example.com' }, Mobile: { FreeFormNumber: '(801) 555-1234' }, BirthDate: '1998-04-02', HiredDate: '2027-01-20', EmployeeNumber: '104' };
+  assert.equal(employeeInStep(SAM, inQbo), true);
+  assert.equal(employeeInStep({ ...SAM, address: '99 New Rd, Provo, UT 84601' }, inQbo), false);
+  assert.equal(employeeInStep({ ...SAM, leaverDate: '2027-06-30' }, inQbo), false);
+  assert.equal(employeeInStep(SAM, null), false);
+});
+
+test('matching: same name (and date of birth when both have one), never one employee twice', () => {
+  const emps = [{ Id: 1, GivenName: 'Sam', FamilyName: 'Rivera', BirthDate: '1998-04-02' }, { Id: 2, GivenName: 'Jo', FamilyName: 'Lee' }, { Id: 3, GivenName: 'Jo', FamilyName: 'Lee' }, { Id: 4, GivenName: 'Ana', FamilyName: 'Diaz', BirthDate: '1990-01-01' }];
+  const m = suggestQboMatches([{ key: 'a', name: 'Sam Rivera', dob: '1998-04-02' }, { key: 'b', name: 'Jo Lee' }, { key: 'c', name: 'Ana Diaz', dob: '1985-05-05' }, { key: 'd', name: 'sam rivera' }], emps);
+  assert.deepEqual(m.a, { employeeId: '1', how: 'name_dob' });
+  assert.equal(m.b, undefined, 'two Jo Lees: no guess');
+  assert.equal(m.c, undefined, 'same name, another date of birth: not them');
+  assert.equal(m.d, undefined, 'Sam is already taken');
+});
+
+test('hours: approved and paid only, per venue day, whole hours and minutes', () => {
+  const sheets = [
+    { clock_in: '2027-01-21T16:00:00Z', actual_hours: 7.75, paid_break_mins: 0, status: 'approved', tz: 'America/Denver' },
+    { clock_in: '2027-01-21T23:30:00Z', actual_hours: 2, paid_break_mins: 15, status: 'paid', tz: 'America/Denver' },
+    { clock_in: '2027-01-22T16:00:00Z', actual_hours: 5, status: 'pending', tz: 'America/Denver' },
+    { clock_in: '2027-02-05T16:00:00Z', actual_hours: 5, status: 'approved', tz: 'America/Denver' },
+  ];
+  const r = dayHours(sheets, { start: '2027-01-18', end: '2027-01-31' });
+  assert.deepEqual(r, { days: [{ date: '2027-01-21', hours: 10 }], hours: 10, pending: 1 });
+  assert.deepEqual(hoursMinutes(7.75), { Hours: 7, Minutes: 45 });
+  assert.deepEqual(hoursMinutes(0.99), { Hours: 0, Minutes: 59 });
+  assert.deepEqual(timeActivityBody({ employeeId: 55, date: '2027-01-21', hours: 7.75, note: 'Hours from ServOS (Mozz - Sandy)' }),
+    { NameOf: 'Employee', EmployeeRef: { value: '55' }, TxnDate: '2027-01-21', Hours: 7, Minutes: 45, BillableStatus: 'NotBillable', Description: 'Hours from ServOS (Mozz - Sandy)' });
+});
+
+test('sending again: unchanged days are left, changed days replaced, emptied days taken out', () => {
+  const sent = { '2027-01-21': { id: 'T1', hours: 8 }, '2027-01-22': { id: 'T2', hours: 6 }, '2027-01-23': { id: 'T3', hours: 4 } };
+  const p = hoursPlan(sent, [{ date: '2027-01-21', hours: 8 }, { date: '2027-01-22', hours: 6.5 }, { date: '2027-01-24', hours: 3 }]);
+  assert.deepEqual(p.keep, [{ date: '2027-01-21', id: 'T1', hours: 8 }]);
+  assert.deepEqual(p.remove, [{ date: '2027-01-22', id: 'T2' }, { date: '2027-01-23', id: 'T3' }]);
+  assert.deepEqual(p.create, [{ date: '2027-01-22', hours: 6.5 }, { date: '2027-01-24', hours: 3 }]);
+  assert.deepEqual(hoursPlan({}, []), { create: [], remove: [], keep: [] });
+  assert.deepEqual(hoursPlan(sent, []).remove.length, 3, 'no approved hours now: everything ServOS sent comes out');
+});
+
+test('the gaps before anything can be sent', () => {
+  assert.match(qboPayrollGaps({ employer: null, link: { connection_id: 'c' } })[0], /employer first/);
+  assert.match(qboPayrollGaps({ employer: { country: 'GB' }, link: { connection_id: 'c' } })[0], /US employers/);
+  assert.match(qboPayrollGaps({ employer: { country: 'US' }, link: null })[0], /not connected to QuickBooks/);
+  assert.deepEqual(qboPayrollGaps({ employer: { country: 'US' }, link: { connection_id: 'c' } }), []);
+});
+
+test('the server only touches what ServOS sent, and a person is never made twice', () => {
+  const fn = read('supabase/functions/qbo-payroll/index.ts');
+  assert.match(fn, /const plan = hoursPlan\(r\.sentDays, r\.days\);/);
+  assert.match(fn, /params: \{ operation: 'delete' \}, body: \{ Id: String\(cur\.Id\), SyncToken:/);
+  assert.match(fn, /suggestQboMatches\(\[p\], employees\.filter\(\(e\) => !taken\.has\(String\(e\.Id\)\)\)\)/, 'looked for by name before being made');
+  assert.match(fn, /requestId: `emp-\$\{p\.key\}`/, "Intuit's repeat guard on the create");
+  assert.match(fn, /if \(gaps\.length \|\| !ctx\.settings\.auto\) return json\(\{ ok: true, skipped:/, 'automatic only when the switch is on');
+  assert.match(fn, /if \(perEmployee\[r\.employeeId\] > 1\)/);
+  assert.doesNotMatch(fn, /SSN|bank_account|ssn_last4/, 'nothing sensitive is read or sent');
+});
+
+test('Workforce sends a new starter, a change and a leaver, at US sites, without blocking the save', () => {
+  const wf = read('src/backoffice/sections/Workforce.jsx');
+  assert.match(wf, /const qboAuto = \(staffId\) => \{ if \(wfActiveCountry\(\) === 'US'\) qboPayrollAuto\(locationId, staffId\); \};/);
+  assert.equal((wf.match(/qboAuto\(/g) || []).length, 3, 'called after add, edit and leaver');
+  assert.match(wf, /wfActiveCountry\(\) === 'US' && <WfQboPayrollCard ctx=\{ctx\} settings=\{settings\} showToast=\{showToast\} \/>/);
+  const lib = read('src/lib/qbo.js');
+  assert.match(lib, /String\(staffId\)\.startsWith\('tmp-'\)\) return null;/);
+  assert.match(lib, /catch \(e\) \{ console\.warn\('\[qbo-payroll\] auto:'/);
+  const card = read('src/backoffice/sections/workforce/WfQboPayrollCard.jsx');
+  assert.match(card, /QuickBooks gives no software a way to send bank details, the W-4, pay rate, tips or the pay run itself/);
+});

@@ -1,5 +1,15 @@
 export const CHANGELOG = [
   {
+    v: '5.12.267',
+    date: '9 Dec 2026',
+    items: [
+      'QuickBooks payroll (US): ServOS now sends your staff straight into QuickBooks. A new card in Workforce, Payroll adds each person as a QuickBooks employee, or matches them to the one already there, and keeps their name, address, contact details, start date and leaving date up to date.',
+      'With the switch on that card turned on, a new starter, a change and a leaver go to QuickBooks by themselves when you save them in Workforce, Staff.',
+      'QuickBooks payroll (US): approved hours for a pay period are sent to QuickBooks with one button, one entry per person per day. Sending again only changes the days that changed.',
+      'QuickBooks gives no software a way to send bank details, the W-4, pay rate, tips or the pay run itself. Those are still entered in QuickBooks, and tips are on the payroll file.',
+    ],
+  },
+  {
     v: '5.12.266',
     date: '9 Dec 2026',
     items: [
