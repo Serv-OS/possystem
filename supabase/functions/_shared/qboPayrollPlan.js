@@ -37,23 +37,55 @@ export function splitName(name) {
  * state and the ZIP: '7640 S Union Park Ave, Midvale, UT 84047'. Returns null when it does not, so
  * the screen can ask for it to be put right (never a guess sent to a payroll record).
  */
+// 5.12.270: the address finder in Workforce, Staff writes the state in full ("San Mateo, California
+// 94404") and may end with the country. Both are read, so an address picked from the finder is
+// never refused.
+const US_STATES = {
+  alabama: 'AL', alaska: 'AK', arizona: 'AZ', arkansas: 'AR', california: 'CA', colorado: 'CO', connecticut: 'CT', delaware: 'DE',
+  'district of columbia': 'DC', florida: 'FL', georgia: 'GA', hawaii: 'HI', idaho: 'ID', illinois: 'IL', indiana: 'IN', iowa: 'IA',
+  kansas: 'KS', kentucky: 'KY', louisiana: 'LA', maine: 'ME', maryland: 'MD', massachusetts: 'MA', michigan: 'MI', minnesota: 'MN',
+  mississippi: 'MS', missouri: 'MO', montana: 'MT', nebraska: 'NE', nevada: 'NV', 'new hampshire': 'NH', 'new jersey': 'NJ',
+  'new mexico': 'NM', 'new york': 'NY', 'north carolina': 'NC', 'north dakota': 'ND', ohio: 'OH', oklahoma: 'OK', oregon: 'OR',
+  pennsylvania: 'PA', 'rhode island': 'RI', 'south carolina': 'SC', 'south dakota': 'SD', tennessee: 'TN', texas: 'TX', utah: 'UT',
+  vermont: 'VT', virginia: 'VA', washington: 'WA', 'west virginia': 'WV', wisconsin: 'WI', wyoming: 'WY',
+};
+const STATE_CODES = new Set(Object.values(US_STATES));
+/** 'California' or 'ca' -> 'CA'; anything that is not a US state -> null. */
+export function usStateCode(text) {
+  const t = String(text ?? '').trim().replace(/\./g, '').replace(/\s+/g, ' ');
+  if (/^[A-Za-z]{2}$/.test(t)) return STATE_CODES.has(t.toUpperCase()) ? t.toUpperCase() : null;
+  return US_STATES[t.toLowerCase()] || null;
+}
+const COUNTRY_TAIL = /^(usa|us|u\.s\.a\.|u\.s\.|united states|united states of america)$/i;
+
 export function usAddress(text) {
   const flat = String(text ?? '').replace(/\r/g, '').split(/\n|,/).map((s) => s.trim()).filter(Boolean);
-  if (!flat.length) return null;
-  const tail = flat[flat.length - 1];
-  let m = /^([A-Za-z]{2})\s+(\d{5}(?:-\d{4})?)$/.exec(tail);
-  let city = null, state = null, zip = null, lines = null;
-  if (m && flat.length >= 3) {
-    state = m[1]; zip = m[2]; city = flat[flat.length - 2]; lines = flat.slice(0, -2);
+  while (flat.length > 1 && COUNTRY_TAIL.test(flat[flat.length - 1])) flat.pop();
+  if (flat.length < 2) return null;
+  // The last part ends with the ZIP. Before it: the state alone, or the city then the state.
+  const m = /^(.*?)\s*(\d{5}(?:-\d{4})?)$/.exec(flat[flat.length - 1]);
+  if (!m) return null;
+  const zip = m[2];
+  const before = m[1].trim();
+  let city = null, state = null, lines = null;
+  if (!before) {
+    // 'Midvale, UT, 84047': the state is its own part.
+    state = usStateCode(flat[flat.length - 2]); city = flat[flat.length - 3]; lines = flat.slice(0, -3);
+  } else if (usStateCode(before)) {
+    state = usStateCode(before); city = flat[flat.length - 2]; lines = flat.slice(0, -2);
   } else {
-    m = /^(.+?)\s+([A-Za-z]{2})\s+(\d{5}(?:-\d{4})?)$/.exec(tail);
-    if (!m || flat.length < 2) return null;
-    city = m[1].trim(); state = m[2]; zip = m[3]; lines = flat.slice(0, -1);
+    // 'Midvale UT 84047' or 'Salt Lake City New York 10001': the longest state name at the end wins.
+    const words = before.split(/\s+/);
+    for (let n = Math.min(3, words.length - 1); n >= 1 && !state; n -= 1) {
+      const code = usStateCode(words.slice(-n).join(' '));
+      if (code) { state = code; city = words.slice(0, -n).join(' '); }
+    }
+    lines = flat.slice(0, -1);
   }
-  if (!lines.length || !city) return null;
+  if (!state || !city || !lines || !lines.length) return null;
   return {
     Line1: clean(lines[0], 500), ...(lines[1] ? { Line2: clean(lines.slice(1).join(', '), 500) } : {}),
-    City: clean(city, 255), CountrySubDivisionCode: state.toUpperCase(), PostalCode: zip,
+    City: clean(city, 255), CountrySubDivisionCode: state, PostalCode: zip,
   };
 }
 

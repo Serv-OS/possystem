@@ -149,3 +149,23 @@ test('QuickBooks employee number: theirs is kept, ours is sent, neither gets the
   // QuickBooks' number is held by someone else in ServOS: ours stands.
   assert.deepEqual(employeeNumberFor({ key: 'p', payrollNumber: '1005' }, { EmployeeNumber: '1001' }, book), { number: '1005', save: false });
 });
+
+
+// 5.12.270: addresses as the Workforce address finder writes them (Peter, 10 Dec 2026: "but added my address already").
+test('usAddress reads a state written in full, a trailing country, and keeps refusing what is not a US address', async () => {
+  const { usAddress, usStateCode } = await import('../../supabase/functions/_shared/qboPayrollPlan.js');
+  const assert = (await import('node:assert/strict')).default;
+  assert.deepEqual(usAddress('12 Main Drive, San Mateo, California 94404'), { Line1: '12 Main Drive', City: 'San Mateo', CountrySubDivisionCode: 'CA', PostalCode: '94404' });
+  assert.deepEqual(usAddress('12 Main St, Sandy, UT 84070'), { Line1: '12 Main St', City: 'Sandy', CountrySubDivisionCode: 'UT', PostalCode: '84070' });
+  assert.deepEqual(usAddress('12 Main St, Sandy, Utah 84070, USA'), { Line1: '12 Main St', City: 'Sandy', CountrySubDivisionCode: 'UT', PostalCode: '84070' });
+  assert.deepEqual(usAddress('12 Main St\nApt 4\nSandy ut 84070-1234'), { Line1: '12 Main St', Line2: 'Apt 4', City: 'Sandy', CountrySubDivisionCode: 'UT', PostalCode: '84070-1234' });
+  assert.deepEqual(usAddress('5 Broadway, New York, New York 10001, United States'), { Line1: '5 Broadway', City: 'New York', CountrySubDivisionCode: 'NY', PostalCode: '10001' });
+  assert.deepEqual(usAddress('5 Broadway, New York New York 10001'), { Line1: '5 Broadway', City: 'New York', CountrySubDivisionCode: 'NY', PostalCode: '10001' });
+  assert.deepEqual(usAddress('9 Elm St, Charleston, West Virginia, 25301'), { Line1: '9 Elm St', City: 'Charleston', CountrySubDivisionCode: 'WV', PostalCode: '25301' });
+  assert.equal(usAddress('12 Main Drive, San Mateo, 94404'), null);          // no state
+  assert.equal(usAddress('12 Main Drive, San Mateo, Narnia 94404'), null);    // not a state
+  assert.equal(usAddress('12 Main Drive, San Mateo, ZZ 94404'), null);        // two letters, not a state
+  assert.equal(usAddress('1 High St, Leeds, LS1 4AB'), null);
+  assert.equal(usStateCode('california'), 'CA');
+  assert.equal(usStateCode('D.C.'), 'DC');
+});

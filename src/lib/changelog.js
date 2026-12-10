@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.270',
+    date: '10 Dec 2026',
+    items: [
+      'QuickBooks payroll (US): a home address picked from the address finder is now accepted. Before, an address with the state written in full (for example "San Mateo, California 94404") was refused and the person was not added to QuickBooks.',
+    ],
+  },
+  {
     v: '5.12.269',
     date: '10 Dec 2026',
     items: [
