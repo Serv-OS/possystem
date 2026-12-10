@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    v: '5.12.274',
+    date: '10 Dec 2026',
+    items: [
+      'QuickBooks payroll (US): approving payroll now sends each person\'s hours straight into QuickBooks. There is no file to upload. The button reads Approve and send to QuickBooks.',
+      'After sending, the box lists what QuickBooks takes from no software and so is still entered on the pay run there: tips, and the split into overtime and time off.',
+      'The QuickBooks payroll file card stays for emergencies only, with a warning not to use it as well as the automatic send.',
+    ],
+  },
+  {
     v: '5.12.273',
     date: '10 Dec 2026',
     items: [

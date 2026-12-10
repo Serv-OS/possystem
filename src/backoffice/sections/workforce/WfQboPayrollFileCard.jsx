@@ -38,7 +38,7 @@ export default function WfQboPayrollFileCard({ ctx, settings, showToast }) {
       <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 4 }}>QuickBooks payroll file</div>
       <div style={{ fontSize:16, color: 'var(--t3)', lineHeight: 1.6, maxWidth: 700, marginBottom: 12 }}>
         One file for the employer, from every one of its sites: hours, overtime, Paycheck Tips and Cash Tips. In QuickBooks go to Payroll, Run payroll, Add from file, upload it,
-        check it against the check sheet, then press Submit in QuickBooks. You get the same file when you approve payroll above. Use this card for an earlier period.
+        check it against the check sheet, then press Submit in QuickBooks. Only use this file if hours were NOT sent to QuickBooks when payroll was approved: uploading it as well would count the hours twice.
       </div>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 }}>
         <button className="btn btn-ghost btn-xs" disabled={busy} onClick={() => step(-1)}>Earlier</button>

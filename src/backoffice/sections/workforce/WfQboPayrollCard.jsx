@@ -83,7 +83,7 @@ export default function WfQboPayrollCard({ ctx, settings, showToast }) {
     <Card>
       <div style={{ fontSize: 17, fontWeight: 700, marginBottom: 4 }}>QuickBooks payroll</div>
       <div style={{ ...sub, maxWidth: 760, marginBottom: 12 }}>
-        Your staff go straight into QuickBooks from here. Hours, overtime and tips go in the payroll file you get when you approve payroll at the top of this page (Run payroll, check it, Approve payroll).
+        Your staff go straight into QuickBooks from here. Their hours go when you approve payroll at the top of this page (Run payroll, check it, Approve and send to QuickBooks).
       </div>
       {st === undefined && <div style={sub}>Loading…</div>}
       {st && st.ok === false && <div style={{ fontSize: 16, color: 'var(--red)' }}>{st.error}</div>}
@@ -126,7 +126,7 @@ export default function WfQboPayrollCard({ ctx, settings, showToast }) {
               <div style={{ ...sub, fontSize: 15, marginTop: 14, maxWidth: 760 }}>
                 QuickBooks takes from ServOS: the person, their address and contact details, date of birth, and start and leaving dates.
                 QuickBooks gives no software a way to send bank details, the W-4, pay rate, tips or the pay run itself: those are entered in QuickBooks.
-                Hours, overtime and tips go in the payroll file, which you upload in QuickBooks Run payroll.
+                Hours go to QuickBooks when you approve payroll. Tips are entered on the pay run in QuickBooks.
               </div>
             </>
           )}
