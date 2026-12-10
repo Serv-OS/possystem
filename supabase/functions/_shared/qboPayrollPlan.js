@@ -19,6 +19,7 @@
 // Server: supabase/functions/qbo-payroll. Tests: src/lib/qboPayrollPlan.test.js.
 
 import { timesheetLines } from './xeroPayrollPlan.js';
+import { nextPayrollNumbers } from './payrollEmployers.js';
 
 const norm = (s) => String(s ?? '').trim().toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const clean = (s, max) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -99,6 +100,23 @@ export function employeeBody(person, { payrollOn = false, existing = null } = {}
   const left = ymd(person?.leaverDate); if (left) body.ReleasedDate = left;
   const num = clean(person?.payrollNumber, 100); if (num) body.EmployeeNumber = num;
   return body;
+}
+
+/**
+ * 5.12.268: the employee number one person should carry, decided before they are sent.
+ *   QuickBooks already has a number for them: that number is kept and copied into ServOS (unless
+ *   somebody else in ServOS holds it). ServOS has one: it is sent. Neither: the next free number.
+ *   book: { servos: { [number]: personKey }, quickbooks: [numbers on QuickBooks employees] }
+ * Returns { number, save } where save means ServOS must keep it.
+ */
+export function employeeNumberFor(person, employee, book = {}) {
+  const servos = book.servos || {};
+  const mine = clean(person?.payrollNumber, 40);
+  const theirs = clean(employee?.EmployeeNumber, 40);
+  if (theirs && theirs !== mine && (!servos[theirs] || servos[theirs] === person?.key)) return { number: theirs, save: true };
+  if (mine) return { number: mine, save: false };
+  const [number] = nextPayrollNumbers([...Object.keys(servos), ...(book.quickbooks || [])], 1);
+  return { number, save: true };
 }
 
 /** True when the QuickBooks record already says what ServOS would send (so nothing is sent). */

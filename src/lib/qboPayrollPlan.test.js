@@ -122,3 +122,30 @@ test('Workforce sends a new starter, a change and a leaver, at US sites, without
   const card = read('src/backoffice/sections/workforce/WfQboPayrollCard.jsx');
   assert.match(card, /QuickBooks gives no software a way to send bank details, the W-4, pay rate, tips or the pay run itself/);
 });
+
+// 5.12.268: employee numbers give themselves.
+import { nextPayrollNumbers, payrollNumberPlan } from '../../supabase/functions/_shared/payrollEmployers.js';
+import { employeeNumberFor } from '../../supabase/functions/_shared/qboPayrollPlan.js';
+
+test('next employee numbers: start at 1001, carry on from the highest, never reuse', () => {
+  assert.deepEqual(nextPayrollNumbers([], 2), ['1001', '1002']);
+  assert.deepEqual(nextPayrollNumbers(['1', '2', '3'], 1), ['4']);
+  assert.deepEqual(nextPayrollNumbers(['A17', '', null, '0007'], 2), ['8', '9']);
+  assert.deepEqual(nextPayrollNumbers(['1001', '1003'], 2), ['1004', '1005']);
+});
+
+test('number plan: only blanks, same order every time, typed numbers are avoided', () => {
+  const people = [{ key: 'b', name: 'Bea', startDate: '2026-02-01' }, { key: 'a', name: 'Al', startDate: '2026-03-01' }, { key: 'c', name: 'Cy' }, { key: 'b', name: 'Bea', startDate: '2026-02-01' }];
+  const plan = payrollNumberPlan(people, { c: '1001' }, ['1002']);
+  assert.deepEqual(plan, [{ personKey: 'b', payrollNumber: '1003' }, { personKey: 'a', payrollNumber: '1004' }]);
+  assert.deepEqual(payrollNumberPlan([...people].reverse(), { c: '1001' }, ['1002']), plan);
+});
+
+test('QuickBooks employee number: theirs is kept, ours is sent, neither gets the next free one', () => {
+  const book = { servos: { '1001': 'x' }, quickbooks: ['1002', '77'] };
+  assert.deepEqual(employeeNumberFor({ key: 'p' }, null, book), { number: '1003', save: true });
+  assert.deepEqual(employeeNumberFor({ key: 'p', payrollNumber: '1005' }, { EmployeeNumber: '' }, book), { number: '1005', save: false });
+  assert.deepEqual(employeeNumberFor({ key: 'p', payrollNumber: '1005' }, { EmployeeNumber: '77' }, book), { number: '77', save: true });
+  // QuickBooks' number is held by someone else in ServOS: ours stands.
+  assert.deepEqual(employeeNumberFor({ key: 'p', payrollNumber: '1005' }, { EmployeeNumber: '1001' }, book), { number: '1005', save: false });
+});

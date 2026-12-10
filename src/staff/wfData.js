@@ -25,6 +25,7 @@ import { ROLES as SEED_ROLES } from './seed';
 import { templatesForVenue } from './docTemplates';
 import { loadSiteRates } from './privateDetails';
 import { pinMessage } from './pinRules';
+import { personKey, payrollNumberPlan } from '../../supabase/functions/_shared/payrollEmployers.js';
 
 const orgCache = {};
 
@@ -1715,6 +1716,74 @@ export async function loadPayrollIds(employerId) {
   const { data, error } = await supabase.from('wf_payroll_ids').select('person_key, payroll_number, xero_employee_id, qbo_employee_id').eq('employer_id', employerId);
   if (error) { if (employersMissing(error)) return new Map(); throw new Error(error.message); }
   return new Map((data || []).map((r) => [r.person_key, { payrollNumber: r.payroll_number || '', xeroEmployeeId: r.xero_employee_id || null, qboEmployeeId: r.qbo_employee_id || null }]));
+}
+/**
+ * 5.12.268: give every current person at this site an employee number, by itself. A number typed on
+ * the person (Payroll employee ID) is kept; anyone with none gets the next free one at the site's
+ * employer. Only ever fills a blank, so a number is never changed here. Returns Map personKey -> number
+ * (empty when the site has no employer yet).
+ */
+export async function ensureSitePayrollNumbers(locationId, orgId, staffList = []) {
+  if (isMock || !supabase || !locationId) return new Map();
+  const { data: vs, error: vErr } = await supabase.from('wf_venue_settings').select('employer_id, org_id').eq('location_id', locationId).maybeSingle();
+  if (vErr) { if (employersMissing(vErr)) return new Map(); throw new Error(vErr.message); }
+  const employerId = vs?.employer_id;
+  if (!employerId) return new Map();
+  const org = vs.org_id || orgId;
+  const ids = await loadPayrollIds(employerId);
+  const current = (staffList || []).filter((x) => x && x.status !== 'leaver' && personKey(x) && !String(x.id).startsWith('tmp-'));
+  const numbers = {};
+  ids.forEach((v, k) => { if (v.payrollNumber) numbers[k] = v.payrollNumber; });
+  const rows = [];
+  for (const x of current) {   // a number already typed on the person is their number
+    const k = personKey(x); const typed = String(x.payrollEmployeeId || '').trim();
+    if (!numbers[k] && typed) { numbers[k] = typed; rows.push({ personKey: k, payrollNumber: typed }); }
+  }
+  const made = payrollNumberPlan(current.map((x) => ({ key: personKey(x), name: x.name, startDate: x.startDate })), numbers,
+    (staffList || []).map((x) => x?.payrollEmployeeId).filter(Boolean));
+  rows.push(...made);
+  if (rows.length) {
+    const now = new Date().toISOString();
+    const fresh = rows.filter((r) => !ids.has(r.personKey)).map((r) => ({ org_id: org, employer_id: employerId, person_key: r.personKey, payroll_number: r.payrollNumber, updated_at: now }));
+    if (fresh.length) {
+      const { error } = await supabase.from('wf_payroll_ids').upsert(fresh, { onConflict: 'employer_id,person_key', ignoreDuplicates: true });
+      if (error) throw new Error(error.message);
+    }
+    for (const r of rows.filter((x) => ids.has(x.personKey))) {
+      const { error } = await supabase.from('wf_payroll_ids').update({ payroll_number: r.payrollNumber, updated_at: now })
+        .eq('employer_id', employerId).eq('person_key', r.personKey).is('payroll_number', null);
+      if (error) throw new Error(error.message);
+    }
+  }
+  const after = rows.length ? await loadPayrollIds(employerId) : ids;
+  const out = new Map();
+  after.forEach((v, k) => { if (v.payrollNumber) out.set(k, v.payrollNumber); });
+  // Show it on the person too (Staff, Payroll employee ID), where that is still blank.
+  for (const x of current) {
+    const n = out.get(personKey(x));
+    if (!n || String(x.payrollEmployeeId || '').trim()) continue;
+    const { error } = await supabase.from('wf_staff').update({ payroll_employee_id: n }).eq('id', x.id).is('payroll_employee_id', null);
+    if (error) console.warn('[wf] employee number on the person:', error.message);
+  }
+  return out;
+}
+/** A number changed by hand on the person (Staff, Payroll employee ID) becomes their number at the site's employer. */
+export async function setSitePayrollNumber(locationId, orgId, staffMember) {
+  const number = String(staffMember?.payrollEmployeeId || '').trim();
+  const key = personKey(staffMember);
+  if (isMock || !supabase || !locationId || !key || !number) return;
+  const { data: vs } = await supabase.from('wf_venue_settings').select('employer_id, org_id').eq('location_id', locationId).maybeSingle();
+  if (vs?.employer_id) await savePayrollNumbers(vs.employer_id, vs.org_id || orgId, [{ personKey: key, payrollNumber: number }]);
+}
+/** A number changed on the employer card shows on the person too. rows: [{ staffId, payrollNumber }]. */
+export async function showPayrollNumbersOnPeople(rows = []) {
+  if (isMock || !supabase) return;
+  for (const r of rows) {
+    const n = String(r.payrollNumber ?? '').trim().slice(0, 40);
+    if (!r.staffId || !n) continue;
+    const { error } = await supabase.from('wf_staff').update({ payroll_employee_id: n }).eq('id', r.staffId);
+    if (error) console.warn('[wf] employee number on the person:', error.message);
+  }
 }
 /** Save payroll numbers at one employer: rows [{ personKey, payrollNumber }]. A blank number is kept blank. */
 export async function savePayrollNumbers(employerId, orgId, rows) {

@@ -15,7 +15,7 @@ import { Icon } from '../../components/ServOSIcons';
 // 5.12.57: no seed numbers on any screen (the dashboard read the seed forecast and rates, so it
 // always said 0 and All clear); positions are the site's own.
 import { isHourly, FIXED_HOLIDAY_DAYS } from '../../staff/labour';
-import { loadStaff, saveStaff, offboardStaff, markPosUser, loadRoles, loadSections, loadSettings, loadDocuments, loadTimesheets, loadOnboarding, loadAccrual, accrualBalances, signedDocUrl, saveStaffBank, saveOnboarding, sendEmail, sendPortalInvite, loadCompanySites, loadCompanyStaffRecords, loadSiteRoles, addStaffSite, linkStaffRecords, unlinkStaffRecord, setPrimaryLocation, loadLeavers, reinstateStaff, loadTimesheetsFor, textTillPin, loadTillPins, sendExitSurvey, loadExitSurveys } from '../../staff/wfData';
+import { ensureSitePayrollNumbers, setSitePayrollNumber, loadStaff, saveStaff, offboardStaff, markPosUser, loadRoles, loadSections, loadSettings, loadDocuments, loadTimesheets, loadOnboarding, loadAccrual, accrualBalances, signedDocUrl, saveStaffBank, saveOnboarding, sendEmail, sendPortalInvite, loadCompanySites, loadCompanyStaffRecords, loadSiteRoles, addStaffSite, linkStaffRecords, unlinkStaffRecord, setPrimaryLocation, loadLeavers, reinstateStaff, loadTimesheetsFor, textTillPin, loadTillPins, sendExitSurvey, loadExitSurveys } from '../../staff/wfData';
 // 5.12.91 (HR feedback batch 2): a till PIN can be generated and texted, and set up from Onboarding.
 import { generatePin, takenPins, pinSentWords } from '../../staff/pinRules';
 // 5.12.89 (HR feedback and Peter, 23 Nov 2026): leavers can be seen and reinstated, adding someone who
@@ -36,6 +36,7 @@ import WfXeroPayrollCard from './workforce/WfXeroPayrollCard';
 import WfQboPayrollFileCard from './workforce/WfQboPayrollFileCard';
 import WfQboPayrollCard from './workforce/WfQboPayrollCard';   // 5.12.267: staff and hours straight to QuickBooks
 import { qboPayrollAuto } from '../../lib/qbo';
+import { personKey as payrollPersonKey } from '../../../supabase/functions/_shared/payrollEmployers.js';
 import { activeCountry as wfActiveCountry } from '../../lib/regionPack';
 import WfTronc from './workforce/WfTronc';
 import WfPay from './workforce/WfPay';
@@ -142,7 +143,7 @@ export default function Workforce({ section, orgCtx }) {
   useEffect(() => {
     let alive = true;
     setLoading(true);
-    loadStaff(locationId).then(rows => { if (alive) { setStaff(rows); setLoading(false); } });
+    loadStaff(locationId).then(rows => { if (alive) { setStaff(rows); setLoading(false); giveNumbers(rows); } });
     setLeavers([]); setStaffTab('current');
     loadLeavers(locationId).then(rows => { if (alive) setLeavers(rows || []); }).catch(() => {});
     Promise.all([loadRoles(locationId, orgCtx?.orgId), loadSections(locationId), loadSettings(locationId)])
@@ -246,6 +247,15 @@ export default function Workforce({ section, orgCtx }) {
   // person is added, changed or leaves at a US site, the server sends them to QuickBooks when this
   // site's switch is on (Workforce, Payroll). Never blocks or fails the save.
   const qboAuto = (staffId) => { if (wfActiveCountry() === 'US') qboPayrollAuto(locationId, staffId); };
+  // 5.12.268 (Peter, 10 Dec 2026: "when you add a new employee they get a number"): everyone at the
+  // site gets an employee number by itself, on opening Workforce and the moment a person is added.
+  // It only fills a blank and never blocks or fails a save.
+  const giveNumbers = async (rows) => {
+    try {
+      const nums = await ensureSitePayrollNumbers(locationId, orgCtx?.orgId, rows);
+      if (nums.size) setStaff(st => st.map(x => (x.payrollEmployeeId || !nums.get(payrollPersonKey(x))) ? x : { ...x, payrollEmployeeId: nums.get(payrollPersonKey(x)) }));
+    } catch (e) { console.warn('[wf] employee numbers:', e?.message || e); }
+  };
 
   const saveMember = async (data, opts = {}) => {
     setAddOpen(false); setEditing(null);
@@ -268,7 +278,12 @@ export default function Workforce({ section, orgCtx }) {
         const saved = await saveStaff(data, locationId, orgCtx?.orgId);
         setStaff(st => st.map(x => x.id === data.id ? { ...saved, days: x.days || {} } : x));
         setPrivTick(t => t + 1);
-        qboAuto(saved?.id || data.id);
+        const before = prev.find(x => x.id === data.id);
+        const typed = String(saved?.payrollEmployeeId || '').trim();
+        const numbered = typed && typed !== String(before?.payrollEmployeeId || '').trim()
+          ? setSitePayrollNumber(locationId, orgCtx?.orgId, saved).catch(e => console.warn('[wf] employee number:', e?.message || e))
+          : giveNumbers([saved]);
+        Promise.resolve(numbered).finally(() => qboAuto(saved?.id || data.id));
       } catch (e) { setStaff(prev); showToast?.(`Couldn't save ${data.name}: ${e.message || 'error'}`, 'error'); }
       return;
     }
@@ -277,7 +292,7 @@ export default function Workforce({ section, orgCtx }) {
     try {
       const saved = await saveStaff(data, locationId, orgCtx?.orgId);
       setStaff(st => st.map(x => x.id === tmpId ? { ...saved, days: {} } : x));
-      qboAuto(saved?.id);
+      giveNumbers([saved]).finally(() => qboAuto(saved?.id));   // the number first, so QuickBooks gets it
     } catch (e) {
       setStaff(st => st.filter(x => x.id !== tmpId));
       showToast?.(`Couldn't save ${data.name}: ${e.message || 'error'}`, 'error');
@@ -750,8 +765,8 @@ function AddStaffModal({ locName, staff: staffProp, draft = null, privateOk = tr
           {usFields ? (<>
             <div><label style={labelStyle}>SSN (last 4 only)</label><input style={{ ...inputStyle, fontFamily: 'var(--font-mono)' }} value={f.ssnLast4} onChange={e => set('ssnLast4', e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder={isEdit && !privateOk ? 'Hidden: type 4 digits to replace' : '1234'} inputMode="numeric" />
               <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 4 }}>Never the whole number.</div></div>
-            <div><label style={labelStyle}>Payroll employee ID</label><input style={{ ...inputStyle, fontFamily: 'var(--font-mono)' }} value={f.payrollEmployeeId} onChange={e => set('payrollEmployeeId', e.target.value.slice(0, 40))} placeholder="From your payroll provider" />
-              <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 4 }}>Included in the US payroll export.</div></div>
+            <div><label style={labelStyle}>Payroll employee ID</label><input style={{ ...inputStyle, fontFamily: 'var(--font-mono)' }} value={f.payrollEmployeeId} onChange={e => set('payrollEmployeeId', e.target.value.slice(0, 40))} placeholder="Given when you save" />
+              <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 4 }}>Leave blank and they get the next number. Type one only if your payroll already uses it.</div></div>
           </>) : (
           <div style={{ gridColumn: '1 / -1' }}><label style={labelStyle}>National Insurance number</label><input style={{ ...inputStyle, fontFamily: 'var(--font-mono)', textTransform: 'uppercase' }} value={f.niNumber} onChange={e => set('niNumber', e.target.value.toUpperCase().replace(/[^A-Z0-9 ]/g, '').slice(0, 13))} placeholder={isEdit && !privateOk ? 'Hidden: type a new one to replace it' : 'QQ 12 34 56 C'} />
             <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 4 }}>Needed by your payroll company — included in the payroll export.</div></div>
