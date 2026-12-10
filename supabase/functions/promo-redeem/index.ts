@@ -27,9 +27,10 @@
 // same key the page's own redeem call sends, so that call answers "already done").
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { computeDiscountForBasket } from '../_shared/promo.ts';
+import { computeDiscountForBasket, genCode } from '../_shared/promo.ts';
+import { customerInSegment } from '../_shared/segmentAudience.ts';
 import { normalisePromoCode, escapeLike, pickPromoRow, offerInOrg } from '../_shared/promoLookup.ts';
-import { authenticateCaller, resolveCompanyForLocation, callerStaffOrDevice, isServiceRoleRequest } from '../_shared/loyalty-utils.ts';
+import { authenticateCaller, resolveCompanyForLocation, callerStaffOrDevice, isServiceRoleRequest, checkLoyaltyAuthority, deviceHintOf } from '../_shared/loyalty-utils.ts';
 import { decideGiftReverseAuthority } from '../_shared/gift-authority.ts';
 import { promoReleaseRequest } from '../_shared/promoRelease.js';
 
@@ -97,6 +98,13 @@ async function evaluate(codeStr: string, locationId: string, customerId: string 
   const nowMs = Date.now();
   if (offer.valid_from && new Date(offer.valid_from).getTime() > nowMs) return { reason: 'not_yet_active' as const, row, offer };
   if (offer.valid_to && new Date(offer.valid_to).getTime() < nowMs) return { reason: 'expired' as const, row, offer };
+  // 5.12.271: an offer given automatically to a SEGMENT. Its codes are personal (made by the
+  // 'auto' action for one member), so the code alone is never enough: the customer must be known,
+  // must be the code's owner, and must still be in the segment right now.
+  if (offer.auto_segment_id) {
+    if (!row.customer_id || !customerId || String(row.customer_id) !== String(customerId)) return { reason: 'customer_required' as const, row, offer };
+    if (!(await customerInSegment(opsAdmin, orgId, String(offer.auto_segment_id), String(customerId)))) return { reason: 'not_in_segment' as const, row, offer };
+  }
   const venues: string[] = Array.isArray(offer.venue_ids) ? offer.venue_ids : [];
   const venueKeys = venues.map((v) => String(v).toLowerCase());
   if (venues.length && locationId && !venueKeys.includes(locationId.toLowerCase()) && !(opsId && venueKeys.includes(opsId.toLowerCase()))) return { reason: 'wrong_venue' as const, row, offer };
@@ -123,6 +131,38 @@ async function evaluate(codeStr: string, locationId: string, customerId: string 
   return { row, offer, discount, effectiveCustomerId };
 }
 
+// 5.12.271: the member's own code for an offer given to a segment. One live code per (offer,
+// customer): found and kept alive, or made. It lasts a day from the last time it was asked for, so
+// a code is never good for long after its owner stops being asked about (the checkout asks every
+// time), and it can be used any number of times (how often is the offer's own per person limit).
+const AUTO_CODE_HOURS = 24;
+const AUTO_CODE_USES = 1000000;
+async function ensureAutoCode(offer: any, orgId: string, customerId: string): Promise<string | null> {
+  const expires = new Date(Date.now() + AUTO_CODE_HOURS * 3600 * 1000).toISOString();
+  const { data: rows } = await opsAdmin.from('promo_codes').select('id, code, status, uses_allowed, uses_count')
+    .eq('org_id', orgId).eq('offer_id', offer.id).eq('customer_id', customerId).neq('status', 'voided')
+    .order('created_at', { ascending: false }).limit(1);
+  const have = rows?.[0];
+  if (have) {
+    const patch: Record<string, unknown> = { expires_at: expires, updated_at: new Date().toISOString() };
+    if (have.status !== 'issued') patch.status = 'issued';
+    if ((have.uses_allowed ?? 0) - (have.uses_count ?? 0) < 1000) patch.uses_allowed = (have.uses_count ?? 0) + AUTO_CODE_USES;
+    const { error } = await opsAdmin.from('promo_codes').update(patch).eq('id', have.id);
+    if (error) { console.error('[promo-redeem] auto code refresh failed:', error.message); return null; }
+    return String(have.code);
+  }
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const code = genCode('AUTO', 10);
+    const { data, error } = await opsAdmin.from('promo_codes').insert({
+      offer_id: offer.id, org_id: orgId, company_id: offer.company_id ?? null, code,
+      customer_id: customerId, uses_allowed: AUTO_CODE_USES, expires_at: expires, status: 'issued',
+    }).select('code').maybeSingle();
+    if (!error && data?.code) return String(data.code);
+    if (error && !/duplicate|unique/i.test(error.message)) { console.error('[promo-redeem] auto code insert failed:', error.message); return null; }
+  }
+  return null;
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
@@ -141,6 +181,56 @@ Deno.serve(async (req) => {
     const ev = await evaluate(body?.code, locationId, customerId, subtotal, basket);
     if ('reason' in ev) return json({ valid: false, reason: ev.reason, min_spend: (ev as any).min_spend, item_id: (ev as any).item_id ?? undefined });
     return json({ valid: true, discount: ev.discount, offer: { id: ev.offer.id, name: ev.offer.name }, code_id: ev.row.id });
+  }
+
+  // ── 5.12.271: auto { location_id, customer_id, basket, member_token?, channel? } ─────────────
+  // "Does this customer have an offer that is given automatically?" Asked by a checkout once it
+  // knows who the customer is. For every active offer tied to a segment the customer is in, the
+  // customer's own code is found (or made) and the offer worked out on this basket; the one worth
+  // most is answered in the same shape as validate, plus the code. Nothing is used up here: the
+  // checkout then holds and redeems that code exactly like a typed one.
+  //   → { found:true, code, code_id, discount, offer:{id,name} }  |  { found:false }
+  // WHO: a device bound to the venue, the venue's staff, or the member themselves by their loyalty
+  // session token for their own customer id (always enforced: this is a new call, nothing old relies on it).
+  if (action === 'auto') {
+    if (!customerId || !UUID.test(customerId) || !locationId) return json({ found: false });
+    const authResult = await authenticateCaller(req);
+    if (authResult instanceof Response) return authResult;
+    const caller = authResult.user;
+    const companyResult = await resolveCompanyForLocation(caller.id, locationId);
+    if (companyResult instanceof Response) return companyResult;
+    const gate = await checkLoyaltyAuthority({
+      fn: 'promo-redeem-auto', caller, locationId, companyId: String(companyResult), customerId,
+      memberToken: body?.member_token, channel: body?.channel, deviceHint: deviceHintOf(body), modeOverride: 'enforce',
+    });
+    if (!gate.allow) return gate.response!;
+
+    const { orgId, opsId } = await orgAndOpsForLocation(locationId);
+    if (!orgId) return json({ found: false });
+    const { data: offers, error: offErr } = await opsAdmin.from('offers').select('*').eq('org_id', orgId).eq('active', true).not('auto_segment_id', 'is', null).limit(50);
+    if (offErr || !offers?.length) return json({ found: false });   // before migration 20270117a the column is not there: no automatic offers
+
+    const nowMs = Date.now();
+    const inSeg = new Map<string, boolean>();
+    let best: any = null;
+    for (const offer of offers as any[]) {
+      if (offer.valid_from && new Date(offer.valid_from).getTime() > nowMs) continue;
+      if (offer.valid_to && new Date(offer.valid_to).getTime() < nowMs) continue;
+      const venueKeys = (Array.isArray(offer.venue_ids) ? offer.venue_ids : []).map((v: unknown) => String(v).toLowerCase());
+      if (venueKeys.length && !venueKeys.includes(locationId.toLowerCase()) && !(opsId && venueKeys.includes(opsId.toLowerCase()))) continue;
+      const segId = String(offer.auto_segment_id);
+      if (!inSeg.has(segId)) inSeg.set(segId, await customerInSegment(opsAdmin, orgId, segId, customerId));
+      if (!inSeg.get(segId)) continue;
+      const code = await ensureAutoCode(offer, orgId, customerId);
+      if (!code) continue;
+      const ev = await evaluate(code, locationId, customerId, subtotal, basket);
+      if ('reason' in ev) continue;
+      const amount = Number((ev.discount as any)?.amount) || 0;
+      if (amount <= 0 && !(ev.discount as any)?.points) continue;
+      if (!best || amount > best.amount) best = { amount, code: ev.row.code, code_id: ev.row.id, discount: ev.discount, offer: { id: ev.offer.id, name: ev.offer.name } };
+    }
+    if (!best) return json({ found: false });
+    return json({ found: true, code: best.code, code_id: best.code_id, discount: best.discount, offer: best.offer });
   }
 
   if (action === 'redeem') {

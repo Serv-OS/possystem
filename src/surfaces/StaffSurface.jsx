@@ -847,6 +847,7 @@ function MeTab({ snap, onSaved, chat }) {
             <div style={{ marginBottom: 12 }}>
               <span style={{ display: 'block', fontSize: 11, fontWeight: 700, color: 'var(--t3)', marginBottom: 5, letterSpacing: '.04em', textTransform: 'uppercase' }}>Home address</span>
               <AddressAutocomplete
+                types="address"
                 value={form.street || ''}
                 country={country === 'US' ? 'us' : country === 'IE' ? 'ie' : 'gb'}
                 placeholder="Start typing your address to search"

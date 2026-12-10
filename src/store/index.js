@@ -7569,7 +7569,9 @@ export const useStore = create((set, get) => ({
       kind: 'promo',
       code: promo.code,
       locationId: locId,
-      customerId: customer?.customerId || customer?.id || null,
+      // 5.12.271: an offer given automatically to a segment is the customer's own code, and the
+      // server only records it for that customer (the id the checkout found them by).
+      customerId: promo.customerId || customer?.customerId || customer?.id || null,
       staffId: staff?.id || null,
       // 19 Oct 2026 (v5.11.78, channel parity): the basket the code was checked on (promoBasis.js:
       // goods after item, check and automatic discounts, before service, delivery, tip and tax,

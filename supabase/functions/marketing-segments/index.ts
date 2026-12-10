@@ -105,6 +105,73 @@ Deno.serve(async (req) => {
     return json({ venues: locs ?? [] });
   }
 
+  // ── 5.12.271: HAND PICKED PEOPLE (segment_members, migration 20270117a) ──────────────────────
+  //   customer_search { q }                 → { customers:[{id, name, phone, email}] } (this org, 10 at most)
+  //   members         { id }                → { members:[{customer_id, name, phone, email, added_at, source}] }
+  //   member_add      { id, customer_id }   → { ok }
+  //   member_remove   { id, customer_id }   → { ok }  (their automatic offer codes for this segment stop working at once)
+  if (action === 'customer_search') {
+    const q = String(body.q ?? '').trim().slice(0, 80);
+    if (q.length < 2) return json({ customers: [] });
+    const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    const digits = q.replace(/[^0-9]/g, '');
+    const cols = 'id, name, first_name, last_name, phone, email';
+    const base = () => opsAdmin.from('customers').select(cols).eq('org_id', org_id).is('deleted_at', null).limit(10);
+    const found = new Map<string, any>();
+    for (const run of [base().ilike('name', like), base().ilike('email', like), ...(digits.length >= 3 ? [base().ilike('phone', `%${digits}%`)] : [])]) {
+      const { data } = await run;
+      for (const c of (data ?? []) as any[]) if (found.size < 10) found.set(c.id, c);
+    }
+    return json({ customers: [...found.values()].map((c) => ({ id: c.id, name: c.name || [c.first_name, c.last_name].filter(Boolean).join(' ') || '(no name)', phone: c.phone || null, email: c.email || null })) });
+  }
+
+  if (action === 'members' || action === 'member_add' || action === 'member_remove') {
+    const id = String(body.id ?? '').trim();
+    if (!id) return json({ error: 'id required' }, 400);
+    const { data: seg } = await opsAdmin.from('segments').select('id').eq('id', id).eq('org_id', org_id).maybeSingle();
+    if (!seg) return json({ error: 'Save the segment first, then add people to it.' }, 404);
+
+    if (action === 'members') {
+      const { data: rows, error } = await opsAdmin.from('segment_members').select('customer_id, added_at, source').eq('org_id', org_id).eq('segment_id', id).order('added_at', { ascending: false }).limit(1000);
+      if (error) return json({ error: /segment_members/.test(error.message) ? 'This needs the database update 20270117a (segment offers).' : error.message }, 500);
+      const ids = (rows ?? []).map((r: any) => r.customer_id);
+      const byId = new Map<string, any>();
+      for (let i = 0; i < ids.length; i += 200) {
+        const { data: cs } = await opsAdmin.from('customers').select('id, name, first_name, last_name, phone, email, deleted_at').in('id', ids.slice(i, i + 200));
+        for (const c of (cs ?? []) as any[]) byId.set(c.id, c);
+      }
+      return json({ members: (rows ?? []).map((r: any) => {
+        const c = byId.get(r.customer_id) || {};
+        return { customer_id: r.customer_id, name: c.name || [c.first_name, c.last_name].filter(Boolean).join(' ') || '(no name)', phone: c.phone || null, email: c.email || null, gone: !byId.has(r.customer_id) || !!c.deleted_at, added_at: r.added_at, source: r.source };
+      }) });
+    }
+
+    const customerId = String(body.customer_id ?? '').trim();
+    if (!customerId) return json({ error: 'customer_id required' }, 400);
+    const token = (req.headers.get('Authorization') ?? '').replace('Bearer ', '').trim();
+    let userId: string | null = null;
+    if (token && token !== SERVICE_ROLE) { try { userId = (await opsAdmin.auth.getUser(token)).data.user?.id ?? null; } catch { /* unknown */ } }
+
+    if (action === 'member_add') {
+      const { data: cust } = await opsAdmin.from('customers').select('id').eq('id', customerId).eq('org_id', org_id).is('deleted_at', null).maybeSingle();
+      if (!cust) return json({ error: 'That customer is not in this organisation.' }, 404);
+      const { error } = await opsAdmin.from('segment_members').upsert({ segment_id: id, customer_id: customerId, org_id, source: 'manual', added_by: userId }, { onConflict: 'segment_id,customer_id', ignoreDuplicates: true });
+      if (error) return json({ error: /segment_members/.test(error.message) ? 'This needs the database update 20270117a (segment offers).' : error.message }, 500);
+      return json({ ok: true });
+    }
+
+    const { error } = await opsAdmin.from('segment_members').delete().eq('org_id', org_id).eq('segment_id', id).eq('customer_id', customerId);
+    if (error) return json({ error: error.message }, 500);
+    // Their own codes for offers given to this segment stop now (the till and the online checks
+    // also ask again each time; this closes the gap for a code already in someone's hands).
+    try {
+      const { data: offs } = await opsAdmin.from('offers').select('id').eq('org_id', org_id).eq('auto_segment_id', id);
+      const offerIds = (offs ?? []).map((o: any) => o.id);
+      if (offerIds.length) await opsAdmin.from('promo_codes').update({ status: 'voided', voided_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('org_id', org_id).eq('customer_id', customerId).in('offer_id', offerIds).neq('status', 'voided');
+    } catch (e) { console.error('[segments] could not stop codes on removal:', (e as Error)?.message || e); }
+    return json({ ok: true });
+  }
+
   if (action === 'list_segments') {
     const { data } = await opsAdmin.from('segments').select('*').eq('org_id', org_id).order('created_at', { ascending: false });
     return json({ segments: data ?? [], prebuilt: PREBUILT });
@@ -126,6 +193,11 @@ Deno.serve(async (req) => {
   if (action === 'delete_segment') {
     const id = String(body.id ?? '').trim();
     if (!id) return json({ error: 'id required' }, 400);
+    // 5.12.271: a segment that gives an offer automatically is not deleted from under it (the
+    // offer would quietly turn into an ordinary one). Before migration 20270117a the read fails
+    // and the delete goes ahead as it always did.
+    const { data: tied } = await opsAdmin.from('offers').select('name').eq('org_id', org_id).eq('auto_segment_id', id).limit(3);
+    if (tied?.length) return json({ error: `This segment gives an offer automatically (${tied.map((o: any) => o.name).join(', ')}). In Promotions, set that offer to "No: people need a code" or pick another segment, then delete this one.` }, 409);
     const { error } = await opsAdmin.from('segments').delete().eq('id', id).eq('org_id', org_id);
     if (error) return json({ error: error.message }, 500);
     return json({ ok: true });

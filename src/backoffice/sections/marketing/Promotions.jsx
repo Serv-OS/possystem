@@ -75,7 +75,9 @@ export default function Promotions() {
 
   const loadOffers = async (id = locId) => {
     const { data } = await supabase.functions.invoke('marketing-admin', { body: { action: 'list_offers', ops_location_id: id } });
-    setOffers(data?.offers || []); setVenues(data?.venues || []);
+    // 5.12.271: a discount for a segment is set up in Discounts, Automatic discounts (it is a
+    // discount rule to the venue, not a promotion), so it is not listed here.
+    setOffers((data?.offers || []).filter((o) => !o.auto_segment_id)); setVenues(data?.venues || []);
   };
 
   useEffect(() => {

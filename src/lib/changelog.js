@@ -1,5 +1,26 @@
 export const CHANGELOG = [
   {
+    v: '5.12.271',
+    date: '10 Dec 2026',
+    items: [
+      'Segments: you can now add people to a segment by hand. In Customers, Segments, add the condition "Hand picked people", then type a name, mobile or email to add someone. A segment can be only hand picked people, or mix them with the other conditions.',
+      'Discounts, Automatic discounts: new "Discounts for a segment". Pick a segment, a percent or amount off, and the whole order or chosen categories. Everyone in the segment gets it with no code, at the POS and the kiosk once they are added to the order, and online once they are signed in.',
+      'One category choice covers that category at every site.',
+      'A segment discount can be used as often as you allow (0 uses per customer means no limit). Taking someone off the segment stops it for them straight away.',
+      'A sale made free by a segment discount earns no loyalty points or stamps. A part discount earns on what was left to pay.',
+    ],
+  },
+  {
+    v: '5.12.270',
+    date: '10 Dec 2026',
+    items: [
+      'Address search: every result now shows the whole address (street, town, state and ZIP code or postcode), so two streets with the same name can be told apart.',
+      'Home address search (Workforce, Staff and the staff app) now finds real addresses only, not businesses or bare street names.',
+      'US home addresses are saved as street, city, two letter state and ZIP code, the way payroll needs them. The staff form shows the street, city, state and ZIP it has read, and says so straight away if one is missing.',
+      'QuickBooks payroll (US): an address with the state written in full (for example "San Mateo, California 94404") is now accepted. Before, the person was refused and not added to QuickBooks.',
+    ],
+  },
+  {
     v: '5.12.269',
     date: '10 Dec 2026',
     items: [

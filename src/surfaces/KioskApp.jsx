@@ -19,6 +19,7 @@
 */
 
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { autoPromo as kioskAutoPromo } from './kiosk/kioskApi';
 import { productImage, resolveDefaultProductImage } from '../lib/productImage';
 import { supabase, platformSupabase, getLocationId, ensureAuthToken } from '../lib/supabase';
 import { useStore } from '../store';
@@ -1141,6 +1142,37 @@ export default function KioskApp({ kioskId, onUnpair }) {
     ? Math.max(0, +(exclusiveTax - (Number(creditedTaxBreakdown.exclusiveTax) || 0)).toFixed(2)) : 0;
   const chargedTaxBreakdown = taxRelief > 0 ? creditedTaxBreakdown : taxBreakdown;
   const grandTotal = Math.max(0, total - loyaltyCredit - giftCardCredit - promoCredit - taxRelief);
+  // 5.12.271 (Peter, 10 Dec 2026): an offer given automatically to a SEGMENT the signed in member
+  // is in. Asked once the member has signed in with their phone code; the answer is the member's
+  // own code, held exactly like a typed one (same checks, same redeem at submit). A typed code is
+  // never replaced. Asked again when the basket's value changes. It sits AFTER the totals and the
+  // credits on purpose: those blocks are the card path (kioskCardPathGuard.test.js) and are untouched;
+  // this only fills the same promoApplied slot a typed code fills.
+  const autoPromoKey = useRef('');
+  const kioskPromoKind = !promoApplied ? 'none' : promoApplied.auto ? 'auto' : 'held';
+  useEffect(() => {
+    const cid = verifiedLoyalty?.customer?.id || null;
+    if (!cid) { autoPromoKey.current = ''; return; }
+    if (!locationId || kioskPromoKind === 'held' || !cart.length) return;
+    const basket = promoBasketValue({ discountedSub: discountedSubtotal });
+    const key = `${cid}|${Math.round(basket * 100)}`;
+    if (autoPromoKey.current === key) return;
+    autoPromoKey.current = key;
+    (async () => {
+      try {
+        const r = await kioskAutoPromo({ locationId, customerId: cid, memberToken: verifiedLoyalty?.token || null, subtotal: basket, lines: promoBasketLines(cart) });
+        if (autoPromoKey.current !== key || !r?.httpOk) return;
+        const j = r.body || {};
+        if (j.found && j.code) {
+          const held = { code: j.code, code_id: j.code_id, offer_id: j.offer?.id || null, label: j.offer?.name || j.discount?.label || 'Your offer', amount: j.discount?.amount || 0, auto: true };
+          setPromoApplied((cur) => (cur && !cur.auto ? cur : held));
+        } else {
+          setPromoApplied((cur) => (cur?.auto ? null : cur));
+        }
+      } catch { /* no automatic offer; the order stands as it is */ }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [verifiedLoyalty?.customer?.id, locationId, discountedSubtotal, kioskPromoKind, cart.length]);
 
   // On 'simulate paid' → write closed_checks + kds_tickets row, set orderNumber, advance.
   const submitOrder = useCallback(async (nameOverride, phoneOverride, cardPayment) => {

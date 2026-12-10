@@ -11,6 +11,7 @@
 //   offer_stats { ops_location_id, offer_id }
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { offerSegmentProblem } from '../_shared/segmentMembers.js';
 import { genCode } from '../_shared/promo.ts';
 import { normalisePromoCode, escapeLike, pickPromoRow, planSaveOffer } from '../_shared/promoLookup.ts';
 import { secondStepRefusal } from '../_shared/second-step.ts';
@@ -77,6 +78,23 @@ Deno.serve(async (req) => {
       if (!sc.ok) return json({ error: sc.error }, sc.status);
       row.venue_ids = sc.ids;
     }
+    // 5.12.271: "Give automatically to a segment". The segment must be this org's, and one an
+    // offer can check safely (a segment with a rule the resolver would ignore would otherwise be
+    // "everybody": _shared/segmentMembers.js). The key is only written when it is being set, or
+    // cleared on an offer that had one, so a save still works before migration 20270117a.
+    if ('auto_segment_id' in incoming) {
+      const segId = incoming.auto_segment_id ? String(incoming.auto_segment_id) : null;
+      if (segId) {
+        const { data: seg } = await opsAdmin.from('segments').select('id, definition, active').eq('id', segId).eq('org_id', org_id).maybeSingle();
+        if (!seg) return json({ error: 'That segment was not found.' }, 400);
+        const problem = offerSegmentProblem(seg.definition);
+        if (problem) return json({ error: `This segment cannot be used for an automatic offer. ${problem}` }, 400);
+        row.auto_segment_id = segId;
+      } else if (incoming.id) {
+        const { data: cur } = await opsAdmin.from('offers').select('*').eq('id', String(incoming.id)).eq('org_id', org_id).maybeSingle();
+        if (cur && (cur as any).auto_segment_id) row.auto_segment_id = null;
+      }
+    }
     // Review round four (5c): never upsert on a caller supplied id (that let an owner take over
     // another company's offer). An id means "update MY offer": it must exist in this org.
     const incomingId = incoming.id ?? null;
@@ -89,7 +107,7 @@ Deno.serve(async (req) => {
       ? opsAdmin.from('offers').update(row).eq('id', plan.id).eq('org_id', org_id)
       : opsAdmin.from('offers').insert(row);
     const { data, error } = await q.select('*').maybeSingle();
-    if (error) return json({ error: error.message }, 500);
+    if (error) return json({ error: /auto_segment_id/.test(error.message) ? 'This needs the database update 20270117a (segment offers).' : error.message }, 500);
     if (!data) return json({ error: 'offer not found' }, 404);
     return json({ ok: true, offer: data });
   }

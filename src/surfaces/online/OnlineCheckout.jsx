@@ -697,6 +697,44 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
     }
   };
 
+  // 5.12.271 (Peter, 10 Dec 2026): an offer given automatically to a SEGMENT the signed in member
+  // is in. The server is asked with the member's own session (nobody can ask for someone else);
+  // its answer is the member's own code, held and placed exactly like a typed one, so the order's
+  // server side checks treat it the same. A typed code is never replaced; taking it off keeps it
+  // off for this order. Asked again when the basket's value changes.
+  const autoPromoOff = useRef(false);
+  const autoPromoKey = useRef('');
+  const promoKind = !promoApplied ? 'none' : promoApplied.auto ? 'auto' : 'held';
+  useEffect(() => {
+    const memberToken = loyalty?.token || null;
+    if (!memberCustomerId || !memberToken || !opsLocationId || autoPromoOff.current || promoKind === 'held') return;
+    const key = `${memberCustomerId}|${discountedSubtotalMinor}|${deliveryFeeMinor}`;
+    if (autoPromoKey.current === key) return;
+    autoPromoKey.current = key;
+    (async () => {
+      try {
+        const token = await getAuthToken();
+        const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/promo-redeem`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'authorization': `Bearer ${token}` },
+          body: JSON.stringify({
+            action: 'auto', location_id: opsLocationId, customer_id: memberCustomerId, member_token: memberToken, channel: 'online',
+            basket: { subtotal: discountedSubtotalMinor / 100, lines: promoBasketLines(linesWithoutPicks(cart), { modsInPrice: false }), delivery_fee: deliveryFeeMinor / 100 },
+          }),
+        });
+        const j = await res.json().catch(() => ({}));
+        if (autoPromoKey.current !== key || autoPromoOff.current) return;
+        if (res.ok && j.found && j.code) {
+          const held = { code: j.code, code_id: j.code_id, offer_id: j.offer?.id || null, label: j.offer?.name || j.discount?.label || 'Your offer', amount: j.discount?.amount || 0, auto: true };
+          setPromoApplied((cur) => (cur && !cur.auto ? cur : held));
+        } else if (res.ok) {
+          setPromoApplied((cur) => (cur?.auto ? null : cur));
+        }
+      } catch { /* no automatic offer; the order stands as it is */ }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [memberCustomerId, loyalty?.token, opsLocationId, discountedSubtotalMinor, deliveryFeeMinor, promoKind]);
+
   // ── Gift card OR promo code lookup — one field handles both ───────────
   const lookupGiftCard = async () => {
     // 5.12.40: the gift card check drops separators; a promo code keeps its hyphen (promoEntry.js).
@@ -1700,7 +1738,7 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
                   Code {promoApplied.code} · −{money(promoAppliedMinor / 100)}
                 </div>
               </div>
-              <button onClick={() => setPromoApplied(null)} style={{
+              <button onClick={() => { if (promoApplied?.auto) autoPromoOff.current = true; setPromoApplied(null); }} style={{
                 background: 'none', border: 'none', color: muted, fontSize: 18, cursor: 'pointer', padding: 4,
               }}>×</button>
             </div>
