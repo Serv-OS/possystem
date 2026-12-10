@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    v: '5.12.275',
+    date: '10 Dec 2026',
+    items: [
+      'POS: scan a customer\'s QR code with a hand scanner and they are put on the order straight away, with their name and points shown. It reads the member code from the customer app and the Apple or Google Wallet pass.',
+      'The same code scanned or typed into the customer search box finds that one customer.',
+      'A code that is not a customer at this venue says so. Nothing changes if a payment is being taken.',
+    ],
+  },
+  {
     v: '5.12.274',
     date: '10 Dec 2026',
     items: [

@@ -1,0 +1,44 @@
+// src/lib/customerScan.test.js (5.12.275): a customer's QR code read by a scanner at the POS.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { parseCustomerScan, scanWelcome } from './customerScan.js';
+
+const read = (p) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
+
+test('every code a customer can show is read', () => {
+  assert.deepEqual(parseCustomerScan('SRV-22A8HG'), { memberCode: 'SRV-22A8HG' });
+  assert.deepEqual(parseCustomerScan('srv-22a8hg'), { memberCode: 'SRV-22A8HG' });
+  assert.deepEqual(parseCustomerScan('  loyalty:SRV-22A8HG '), { memberCode: 'SRV-22A8HG' });
+  assert.deepEqual(parseCustomerScan('LOYALTY:SRV22A8HG'), { memberCode: 'SRV-22A8HG' });
+  assert.deepEqual(parseCustomerScan('loyalty:C8310B2D-49D2-42A1-A8E4-17A34B10BF31'), { customerId: 'c8310b2d-49d2-42a1-a8e4-17a34b10bf31' });
+  // A scanner on the wrong keyboard layout.
+  assert.deepEqual(parseCustomerScan('loyalty;SRV_22A8HG'), { memberCode: 'SRV-22A8HG' });
+});
+
+test('anything else is left alone: staff cards, barcodes, ordinary typing', () => {
+  for (const s of ['', null, undefined, '04A1B2C3D4', '5012345678900', 'Peter', '07931 129015', 'SRV-22A8H', 'SRV-22A8HGX',
+    'c8310b2d-49d2-42a1-a8e4-17a34b10bf31',   // a bare id, no prefix: not taken
+    'loyalty:', 'loyalty:hello', 'x'.repeat(80)]) {
+    assert.equal(parseCustomerScan(s), null, String(s));
+  }
+});
+
+test('the welcome says who, and their points only when points are on', () => {
+  assert.equal(scanWelcome({ name: 'Maria Lopez', points_balance: 120, points_enabled: true }), 'Maria Lopez added to this order. 120 points');
+  assert.equal(scanWelcome({ name: 'Maria Lopez', points_balance: 120, points_enabled: false }), 'Maria Lopez added to this order');
+  assert.equal(scanWelcome({ name: '', points_balance: 0, points_enabled: true }), 'Customer added to this order');
+});
+
+test('the POS wiring: the scan reaches the customer check before the staff card check, and never mid payment', () => {
+  const hook = read('src/lib/useCardScan.js');
+  assert.match(hook, /fire\(normalizeCardId\(raw\), raw\)/, 'the hook hands on the text as scanned');
+  const app = read('src/App.jsx');
+  assert.match(app, /if \(parseCustomerScan\(raw\)\) \{ scanCustomerCode\(raw\); return; \}/);
+  const store = read('src/store/index.js');
+  assert.match(store, /scanCustomerCode: async \(raw\) => \{/);
+  assert.match(store, /_signoutBlock > 0\) \{ get\(\)\.showToast\?\.\('Finish the current payment first'/);
+  assert.match(store, /postLoyaltyWithDeviceLink\('loyalty-member-lookup'/);
+  // Typed or scanned into the customer search box, the code finds the same person.
+  assert.match(store, /const scanned = !phoneless \? parseCustomerScan\(q\) : null;/);
+});
