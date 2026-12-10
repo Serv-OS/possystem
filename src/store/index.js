@@ -127,8 +127,14 @@ setDeviceClaimHooks({ waitForClaim: () => whenDeviceClaimed(), reclaim: () => cl
 // 5.12.280: which of these production centres print labels (One ticket per item), in the same order.
 // The "2 of 3" on a label counts labels only, never the items on another centre's ordinary ticket.
 function labelCentres(centreIds) {
+  // The same reading as every sender's own getRoutingConfig: the store's copy (pushed from Back
+  // Office), else the copy this device kept.
   let centres = [];
-  try { centres = getRoutingConfig()?.centres || []; } catch { centres = []; }
+  try {
+    const stored = useStore.getState().printRouting;
+    const cfg = stored?.centres?.length ? stored : JSON.parse(localStorage.getItem('rpos-print-routing') || 'null');
+    centres = cfg?.centres || [];
+  } catch { centres = []; }
   return (centreIds || []).map((id) => !!centres.find((c) => c.id === id)?.splitPerItem);
 }
 

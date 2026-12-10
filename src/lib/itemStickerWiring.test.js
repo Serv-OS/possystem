@@ -54,3 +54,12 @@ test('no long dashes in the new words', () => {
   assert.ok(start > 0 && end > start);
   assert.ok(!dash.test(doc.slice(start, end)), 'buildItemStickerDoc');
 });
+
+test('5.12.280: labelCentres reads the print settings itself (the store copy, else the device copy)', () => {
+  const src = fs.readFileSync(new URL('../store/index.js', import.meta.url), 'utf8');
+  const fn = src.slice(src.indexOf('function labelCentres(centreIds) {'), src.indexOf('// 5.12.279: customers scanned at this POS'));
+  assert.match(fn, /useStore\.getState\(\)\.printRouting/);
+  assert.match(fn, /localStorage\.getItem\('rpos-print-routing'\)/);
+  assert.doesNotMatch(fn, /getRoutingConfig\(\)/, 'never a function that only exists inside a sender');
+  assert.match(fn, /\?\.splitPerItem\)/);
+});
