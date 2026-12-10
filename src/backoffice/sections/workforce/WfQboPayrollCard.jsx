@@ -22,6 +22,8 @@ const STAFF_RESULT = {
   in_step: 'Already up to date', needs: 'Not added yet', error: 'Failed',
   match_gone: 'Their QuickBooks employee is no longer there. Choose the match again',
   left_never_sent: 'Left before they were ever in QuickBooks: nothing sent',
+  removed: 'NOT in QuickBooks',
+  inactive_in_qbo: 'They are marked inactive in QuickBooks. Make them active there, or choose another match here',
 };
 const sub = { fontSize: 16, color: 'var(--t3)', lineHeight: 1.6 };
 
@@ -157,7 +159,7 @@ function Results({ title, list, words }) {
       <b>{title}</b>
       {!list.length && <div style={{ color: 'var(--t3)' }}>Nothing needed sending.</div>}
       {list.map((r) => (
-        <div key={r.key} style={{ color: r.result === 'error' || r.result === 'needs' ? 'var(--red)' : 'var(--t2)' }}>
+        <div key={r.key} style={{ color: ['error', 'needs', 'removed', 'inactive_in_qbo', 'match_gone'].includes(r.result) ? 'var(--red)' : 'var(--t2)' }}>
           {r.name}: {words[r.result] || r.result}{r.hours != null ? ` (${Number(r.hours).toFixed(2)} h)` : ''}{r.error ? `: ${r.error}` : ''}
         </div>
       ))}

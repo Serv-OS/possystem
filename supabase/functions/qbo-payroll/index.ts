@@ -177,6 +177,34 @@ async function diagnose(conn: any, token: string, employeeId: string | null, sen
   return out;
 }
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/**
+ * 5.12.273: was this QuickBooks employee removed by QuickBooks itself straight after it was made?
+ * Seen at Mozz on 10 Dec 2026: created 09:25:54, "(deleted)" and inactive by 09:25:57. Someone a
+ * manager made inactive later is NOT this (their record changed long after it was made).
+ */
+function removedAtBirth(e: any) {
+  if (!e || e.Active !== false) return false;
+  const made = Date.parse(e?.MetaData?.CreateTime || ''), changed = Date.parse(e?.MetaData?.LastUpdatedTime || '');
+  return Number.isFinite(made) && Number.isFinite(changed) && changed - made < 120000;
+}
+/**
+ * Make an employee, then look again a few seconds later: QuickBooks can answer "made" and then
+ * remove them. kept says whether they are still there and active. check=false skips the second
+ * look (a long list of new starters must not run the function out of time; the next send sees it).
+ */
+async function createAndCheck(conn: any, token: string, body: any, requestId: string, check: boolean) {
+  const made = await qboApi(conn, token, '/employee', { method: 'POST', body, requestId: requestId.slice(0, 50) });
+  const id = made?.Employee?.Id ? String(made.Employee.Id) : null;
+  if (!id) throw new Error('QuickBooks did not answer with the new employee.');
+  if (!check) return { id, employee: made.Employee, tid: made._tid || null, kept: true, checked: false };
+  await sleep(4000);
+  let now: any = null;
+  try { now = (await qboApi(conn, token, `/employee/${encodeURIComponent(id)}`))?.Employee || null; } catch { /* read failed: treated as not kept */ }
+  return { id, employee: now || made.Employee, tid: made._tid || null, kept: !!now && now.Active !== false, checked: true };
+}
+const REMOVED_WORDS = 'QuickBooks accepted them, then removed them from its employee list a few seconds later. ServOS tried twice. Their details in ServOS are fine: this is on the QuickBooks side and ServOS has kept a record of it.';
+
 /**
  * Make or update ONE person's QuickBooks employee. Returns what happened in a word.
  * A person not matched yet is first looked for by name (and date of birth), so somebody already
@@ -185,11 +213,17 @@ async function diagnose(conn: any, token: string, employeeId: string | null, sen
 async function syncEmployee(ctx: any, conn: any, token: string, payrollOn: boolean, p: any, employees: any[], taken: Set<string>, userId: string, locationId: string, book: any) {
   const refId = `${ctx.employer.id}:${p.key}`;
   let sent: any = null;
+  let wasRemoved = false;
   try {
     let existing = p.employeeId ? employees.find((e) => String(e.Id) === String(p.employeeId)) : null;
     if (p.employeeId && !existing) return { key: p.key, name: p.name, result: 'match_gone' };
+    if (existing && existing.Active === false && p.active) {
+      if (!removedAtBirth(existing)) return { key: p.key, name: p.name, result: 'inactive_in_qbo', employeeId: String(existing.Id) };
+      await saveLink(ctx.employer, p.key, null);
+      taken.delete(String(existing.Id)); p.employeeId = null; existing = null; wasRemoved = true;
+    }
     if (!existing) {
-      const s = suggestQboMatches([p], employees.filter((e) => !taken.has(String(e.Id))))[p.key];
+      const s = suggestQboMatches([p], employees.filter((e) => e.Active !== false && !taken.has(String(e.Id))))[p.key];
       if (s) { existing = employees.find((e) => String(e.Id) === s.employeeId); await saveLink(ctx.employer, p.key, s.employeeId); taken.add(s.employeeId); p.employeeId = s.employeeId; }
     }
     if (!existing) {
@@ -198,12 +232,30 @@ async function syncEmployee(ctx: any, conn: any, token: string, payrollOn: boole
       if (gaps.length) return { key: p.key, name: p.name, result: 'needs', error: gaps.join(' ') };
       await settleNumber(ctx, p, null, book);
       sent = employeeBody(p, { payrollOn });
-      const made = await qboApi(conn, token, '/employee', { method: 'POST', body: sent, requestId: `emp-${p.key}`.slice(0, 50) });
-      const id = made?.Employee?.Id ? String(made.Employee.Id) : null;
-      if (!id) throw new Error('QuickBooks did not answer with the new employee.');
+      const check = (book.checksLeft ?? 3) > 0;
+      if (check) book.checksLeft = (book.checksLeft ?? 3) - 1;
+      // Intuit's repeat guard: the same request id answers with the first result, so a double press never
+      // makes two. A try AFTER QuickBooks removed someone must be a new request, or it would answer with the removed one.
+      const guard = { requestId: `emp-${p.key}` };
+      const again = () => `${guard.requestId}-${Date.now().toString(36)}`;
+      let r = await createAndCheck(conn, token, sent, wasRemoved ? again() : guard.requestId, check);
+      const tries: any[] = [{ sentFields: Object.keys(sent), id: r.id, kept: r.kept, checked: r.checked, after: safeEmployee(r.employee) }];
+      if (!r.kept) {
+        // Once more with only what QuickBooks Payroll requires (name and address): which one survives says what it objects to.
+        const least: any = { GivenName: sent.GivenName, FamilyName: sent.FamilyName, ...(sent.PrimaryAddr ? { PrimaryAddr: sent.PrimaryAddr } : {}) };
+        r = await createAndCheck(conn, token, least, again(), true);
+        tries.push({ sentFields: Object.keys(least), id: r.id, kept: r.kept, checked: r.checked, after: safeEmployee(r.employee) });
+      }
+      if (!r.kept) {
+        let diag: any = null;
+        try { diag = await diagnose(conn, token, r.id, null); } catch { /* keep the tries even if this read fails */ }
+        await writeLog(locationId, conn.realm_id, 'payroll_employee', refId, { qbo_id: null, status: 'error', intuit_tid: r.tid, detail: { error: REMOVED_WORDS, removed: true, tries, diag, by: userId } });
+        return { key: p.key, name: p.name, result: 'removed', error: REMOVED_WORDS };
+      }
+      const id = r.id;
       await saveLink(ctx.employer, p.key, id);
-      taken.add(id); employees.push(made.Employee); p.employeeId = id;
-      await writeLog(locationId, conn.realm_id, 'payroll_employee', refId, { qbo_id: id, status: 'ok', intuit_tid: made._tid || null, detail: { made: true, by: userId, answered: safeEmployee(made.Employee) } });
+      taken.add(id); employees.push(r.employee); p.employeeId = id;
+      await writeLog(locationId, conn.realm_id, 'payroll_employee', refId, { qbo_id: id, status: 'ok', intuit_tid: r.tid, detail: { made: true, by: userId, tries } });
       return { key: p.key, name: p.name, result: 'made', employeeId: id };
     }
     await settleNumber(ctx, p, existing, book);
@@ -328,7 +380,7 @@ Deno.serve(async (req) => {
       const { data: logRows } = await sb.from('qbo_sync_log').select('ref_id, status, detail, updated_at').eq('kind', 'payroll_hours').like('ref_id', `${ctx.employer.id}:${start}:%`);
       const logBy: Record<string, any> = {};
       (logRows || []).forEach((r: any) => { logBy[String(r.ref_id).split(':').pop() as string] = r; });
-      const suggestions = suggestQboMatches(people.filter((p: any) => !p.employeeId), employees.filter((e: any) => !taken.has(String(e.Id))));
+      const suggestions = suggestQboMatches(people.filter((p: any) => !p.employeeId), employees.filter((e: any) => e.Active !== false && !taken.has(String(e.Id))));
       const siteNames = [...new Set(Object.values(names))].filter(Boolean).join(', ');
 
       const rows = people.map((p: any) => {
