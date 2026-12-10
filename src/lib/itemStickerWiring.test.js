@@ -25,9 +25,9 @@ test('store: the sticker branch prints one sticker per unit through printItemSti
 
 test('store: the four callers pass the ticket meta and the run', () => {
   const src = read('../store/index.js');
-  assert.equal((src.match(/const stickerRunsHere = stickerRuns\(newTickets\.map\(t => t\.items\)\);/g) || []).length, 3, 'table, walk in and bar round');
+  assert.equal((src.match(/const stickerRunsHere = stickerRuns\(newTickets\.map\(t => t\.items\), labelCentres\(newTickets\.map\(t => t\.centreId\)\)\);/g) || []).length, 3, 'table, walk in and bar round, counting labels only (5.12.280)');
   assert.equal((src.match(/meta: t\.meta, stickerRun: stickerRunsHere\[ti\],/g) || []).length, 3);
-  has(src, "const runsInOrder = stickerRuns(Object.values(byCentre));\n      const centreRuns = new Map(Object.keys(byCentre).map((id, i) => [id, runsInOrder[i]]));", 'channel orders');
+  has(src, "const runsInOrder = stickerRuns(Object.values(byCentre), labelCentres(Object.keys(byCentre)));\n      const centreRuns = new Map(Object.keys(byCentre).map((id, i) => [id, runsInOrder[i]]));", 'channel orders');
   has(src, "meta: _kdsMeta || null, stickerRun: centreRuns.get(centreId),");
 });
 
@@ -53,4 +53,13 @@ test('no long dashes in the new words', () => {
   const end = doc.indexOf('export function buildFireCourseTicketDoc');
   assert.ok(start > 0 && end > start);
   assert.ok(!dash.test(doc.slice(start, end)), 'buildItemStickerDoc');
+});
+
+test('5.12.280: labelCentres reads the print settings itself (the store copy, else the device copy)', () => {
+  const src = fs.readFileSync(new URL('../store/index.js', import.meta.url), 'utf8');
+  const fn = src.slice(src.indexOf('function labelCentres(centreIds) {'), src.indexOf('// 5.12.279: customers scanned at this POS'));
+  assert.match(fn, /useStore\.getState\(\)\.printRouting/);
+  assert.match(fn, /localStorage\.getItem\('rpos-print-routing'\)/);
+  assert.doesNotMatch(fn, /getRoutingConfig\(\)/, 'never a function that only exists inside a sender');
+  assert.match(fn, /\?\.splitPerItem\)/);
 });
