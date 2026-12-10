@@ -247,3 +247,65 @@ export function qboPayrollGaps({ employer, link }) {
   if (!link?.connection_id) out.push('This site is not connected to QuickBooks yet: Settings, QuickBooks (accounting), Connect.');
   return out;
 }
+
+// ── 5.12.281: PAY TO COPY INTO QUICKBOOKS ──────────────────────────────────────────────────────
+// Intuit gives no software a way to set a pay rate, a salary or a job in QuickBooks Payroll
+// (confirmed by Intuit Developer Support, read 10 Dec 2026). So ServOS keeps a list: for each
+// person in QuickBooks, the pay ServOS holds, and whether someone has confirmed that QuickBooks
+// holds the same. A new starter, and any change of rate, salary or job, opens a task until it is
+// ticked "Done in QuickBooks". Peter, 10 Dec 2026: "pay rate updating it doesnt sync which is a
+// huge gap". This closes it as far as Intuit allows: nothing changes silently.
+
+const money2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+
+/**
+ * What one person is paid, one line per job (staff record) at the employer's sites.
+ *   records: the person's active wf_staff rows { id, location_id, role_key, contract_type, rate_override, salary_annual }
+ *   rolesByLoc: { [locationId]: { [roleKey]: { label, base_rate, salary_annual } } }
+ *   siteNames: { [locationId]: name }
+ * Returns [{ site, job, kind: 'hourly'|'salary'|'none', amount }], in a fixed order.
+ */
+export function payJobs(records = [], rolesByLoc = {}, siteNames = {}) {
+  const out = records.map((r) => {
+    const role = (rolesByLoc[r.location_id] || {})[r.role_key] || null;
+    const job = clean(role?.label || r.role_key || 'No job set', 100);
+    const site = clean(siteNames[r.location_id] || '', 100);
+    const ownRate = r.rate_override != null;
+    // Salaried: the contract says so, the person has their own salary, or the job is salary only.
+    const salaried = r.contract_type === 'salaried' || (r.salary_annual != null && !ownRate)
+      || (!ownRate && role?.base_rate == null && role?.salary_annual != null);
+    if (salaried) {
+      const salary = r.salary_annual ?? role?.salary_annual ?? null;
+      return salary != null ? { site, job, kind: 'salary', amount: money2(salary) } : { site, job, kind: 'none', amount: 0 };
+    }
+    const rate = r.rate_override ?? role?.base_rate ?? null;
+    return rate != null ? { site, job, kind: 'hourly', amount: money2(rate) } : { site, job, kind: 'none', amount: 0 };
+  });
+  return out.sort((a, b) => `${a.site}|${a.job}`.localeCompare(`${b.site}|${b.job}`));
+}
+
+/** One line of text that changes whenever the pay to copy changes. */
+export function payFingerprint(jobs = []) {
+  return jobs.map((j) => `${norm(j.site)}|${norm(j.job)}|${j.kind}|${Number(j.amount).toFixed(2)}`).join(';');
+}
+
+/**
+ * Is there something to copy into QuickBooks for this person?
+ *   confirmed: { fingerprint, jobs } as kept when someone last ticked "Done in QuickBooks", or null
+ * Returns null (nothing to do) or { kind: 'new' | 'changed', jobs, before }.
+ */
+export function payTask(jobs = [], confirmed = null) {
+  if (!jobs.length) return null;
+  const now = payFingerprint(jobs);
+  if (!confirmed?.fingerprint) return { kind: 'new', jobs, before: [] };
+  if (confirmed.fingerprint === now) return null;
+  return { kind: 'changed', jobs, before: Array.isArray(confirmed.jobs) ? confirmed.jobs : [] };
+}
+
+/** "Server at Mozz - Sandy: $15.00 an hour". */
+export function payJobWords(j) {
+  const where = j.site ? `${j.job} at ${j.site}` : j.job;
+  if (j.kind === 'salary') return `${where}: $${Number(j.amount).toFixed(2)} a year (salary)`;
+  if (j.kind === 'hourly') return `${where}: $${Number(j.amount).toFixed(2)} an hour`;
+  return `${where}: no pay rate set in ServOS`;
+}

@@ -1,5 +1,16 @@
 export const CHANGELOG = [
   {
+    v: '5.12.281',
+    date: '10 Dec 2026',
+    items: [
+      'QuickBooks payroll (US): approving payroll now sends each person\'s hours straight into QuickBooks. There is no file to upload. The button reads Approve and send to QuickBooks.',
+      'A new To do in QuickBooks list. QuickBooks gives no software a way to set pay, so ServOS lists every new starter whose pay still needs setting there, and everyone whose rate, salary or job has changed in ServOS, with the exact figures to copy. Each stays on the list until you press Done in QuickBooks.',
+      'Approving payroll warns you if anyone is still on that list, so nobody is paid at an old rate without you knowing.',
+      'After approving, a list shows everyone with the rate ServOS paid at, their regular, overtime and time off hours, and their tips, to check against the pay run in QuickBooks. Tips, and the split into overtime and time off, are still entered there.',
+      'The QuickBooks payroll file card stays for emergencies only, with a warning not to use it as well as the automatic send.',
+    ],
+  },
+  {
     v: '5.12.280',
     date: '10 Dec 2026',
     items: [
