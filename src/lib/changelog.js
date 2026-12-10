@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    v: '5.12.277',
+    date: '10 Dec 2026',
+    items: [
+      'POS customer QR scan: the POS now says "Customer code read" the moment it reads the code, then shows who it found. The first scan of a new member can take a few seconds, and before this nothing showed while it worked.',
+      'The scan is much quicker: the server now answers with only who the customer is, their code and their points. Rewards and gift cards are read at checkout, as before.',
+      'A customer scanned onto a table\'s order now stays on that table.',
+    ],
+  },
+  {
     v: '5.12.276',
     date: '10 Dec 2026',
     items: [

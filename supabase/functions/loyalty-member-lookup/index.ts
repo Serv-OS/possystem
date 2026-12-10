@@ -5,6 +5,7 @@
 //
 // POST: {
 //   location_id,
+//   view?: 'identity', -- 5.12.277: only who they are, their code and points (the POS QR scan); nobody is enrolled
 //   member_code?,     -- "SRV-XXXXXX"
 //   phone?,           -- raw phone number
 //   customer_id?,     -- direct customer UUID
@@ -53,7 +54,17 @@ Deno.serve(async (req) => {
   }
 
   // ── Resolve company ────────────────────────────────────────────────────
-  const resolved = await resolveCompanyForLocation(caller.id, location_id);
+  // 5.12.277: the company and the venue's Ops id are read at the same time (they were one after the
+  // other; this function crosses two databases and every wait counts at a POS scan).
+  const [resolved, platLocRes] = await Promise.all([
+    resolveCompanyForLocation(caller.id, location_id),
+    platformAdmin
+      .from('locations')
+      .select('ops_location_id')
+      .or(`ops_location_id.eq.${uuidOr0(location_id)},id.eq.${uuidOr0(location_id)}`)
+      .limit(1)
+      .maybeSingle(),
+  ]);
   if (resolved instanceof Response) return resolved;
   const companyId = resolved;
 
@@ -61,12 +72,7 @@ Deno.serve(async (req) => {
   // Round three: location_id reaches a PostgREST filter, so only a real id gets there.
   // Lockdown step 1: Platform locations has NO org_id column (the old select failed, so this
   // always answered 404). The org is on the Ops row (_shared/orgScope.ts).
-  const { data: locData } = await platformAdmin
-    .from('locations')
-    .select('ops_location_id')
-    .or(`ops_location_id.eq.${uuidOr0(location_id)},id.eq.${uuidOr0(location_id)}`)
-    .limit(1)
-    .maybeSingle();
+  const locData = platLocRes.data;
   const { data: opsLoc } = locData?.ops_location_id
     ? await opsAdmin.from('locations').select('org_id, currency').eq('id', uuidOr0(locData.ops_location_id)).maybeSingle()
     : { data: null as any };
@@ -143,6 +149,25 @@ Deno.serve(async (req) => {
     ]);
     if (!member) return json({ found: false, error: 'Customer not found' }, 404);
     return json(limitedMemberReply(cfg));
+  }
+
+  // ── 5.12.277: WHO IS THIS, and nothing more (view: 'identity') ─────────
+  // A QR scan at the POS only needs to put the customer on the order: who they are, their code
+  // and their points. Rewards, gift cards, visit stats and enrolling them are left to checkout,
+  // which reads them anyway. Asked for by the POS scan (store.lookupScannedCustomer). Same
+  // authority check as the full reply (it has just passed above). Nobody is enrolled here.
+  if ((body as any).view === 'identity') {
+    const [{ data: cfg }, { data: m }] = await Promise.all([
+      platformAdmin.from('loyalty_config').select('enabled, points_enabled, stamps_enabled').eq('company_id', companyId).maybeSingle(),
+      platformAdmin.from('customer_loyalty').select('member_code, points_balance').eq('customer_id', customer.id).eq('company_id', companyId).maybeSingle(),
+    ]);
+    const on = cfg?.enabled ?? false;
+    return json({
+      found: true, view: 'identity',
+      customer_id: customer.id, name: customer.name, phone: customer.phone, email: customer.email, allergens: customer.allergens || [],
+      loyalty_enabled: on, points_enabled: on && cfg?.points_enabled !== false, stamps_enabled: on && cfg?.stamps_enabled !== false,
+      member_code: m?.member_code || null, points_balance: m?.points_balance ?? 0,
+    });
   }
 
   // ── Get or create loyalty membership ───────────────────────────────────
