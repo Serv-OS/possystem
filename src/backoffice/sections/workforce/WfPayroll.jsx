@@ -17,6 +17,8 @@ import { activeCountry, activeRegionPack, venueMoney } from '../../../lib/region
 import { localeDateString } from '../../../lib/venueDates';
 import { Card, EmptyState, Badge, th, td, LoadingCard } from '../../../staff/wfUi';
 import * as wf from '../../../staff/wfData';
+import { qboPayrollStatus, qboPayrollEmployees } from '../../../lib/qbo';
+import { buildEmployerFile, downloadUploadFile, downloadCheckSheet } from './qboPayrollFileBuild';
 import { cleanTipPayout } from '../../../../supabase/functions/_shared/tipLedger.js';
 import { payPeriod, payCfgFrom, shiftPayPeriod } from '../../../staff/wfWeek';
 // 5.12.57: the words that follow the venue's law (Holiday or PTO, Tronc or Tip pool), and a closed
@@ -77,6 +79,44 @@ export default function WfPayroll({ ctx, staff = [], privateHidden = false, role
     .map(w => `Week of ${w.week}: ${Number(w.hours).toFixed(2)}h owed ${money(w.owed)}, paid ${money(w.pay)} + tips ${money(w.tips)}, top up ${money(w.topUp)}`).join('\n') || undefined;
   useEffect(() => { setPeriod(payPeriod(payCfg)); setRun(null); }, [payCfg]);
 
+  // 5.12.269 (Peter, 10 Dec 2026: "run payroll make sure its right approve and send to quickbooks in
+  // servOS and thats when it sends"): at a US site joined to QuickBooks, approving the pay run is
+  // the one step. It locks the timesheets, brings staff up to date in QuickBooks, and builds the
+  // payroll file (hours, overtime, tips) from the locked figures. Intuit gives no software a way
+  // to send tips, so hours and tips travel together in the file, uploaded in QuickBooks Run
+  // payroll. Hours are NOT also sent on their own: they would be counted twice.
+  const [qbo, setQbo] = useState(null);        // the site's QuickBooks payroll link, or null
+  const [qboBusy, setQboBusy] = useState(false);
+  const [qboSent, setQboSent] = useState(null); // { staff, staffError, file: { employer, rep, waiting, msg }, period, error }
+  useEffect(() => {
+    let live = true; setQbo(null); setQboSent(null);
+    if (usExport && ctx.locationId) qboPayrollStatus(ctx.locationId).then((r) => { if (live && r?.ok && !(r.gaps || []).length && !r.qboError) setQbo(r); }).catch(() => {});
+    return () => { live = false; };
+  }, [ctx.locationId, usExport]);
+  useEffect(() => { setQboSent(null); }, [period.startIso]);
+  async function sendToQuickBooks(p = period) {
+    setQboBusy(true); setQboSent(null);
+    try {
+      // Staff first, so everyone in the file is already an employee in QuickBooks. A failure here
+      // does not stop the file: it is shown in the box and the file is still built.
+      let staff = [], staffError = null;
+      try {
+        const st = await qboPayrollEmployees(ctx.locationId);
+        if (st.ok === false) throw new Error(st.error || st.gaps?.[0] || 'QuickBooks did not answer.');
+        staff = st.results || [];
+      } catch (e) { staffError = e.message; }
+      const file = await buildEmployerFile(ctx, p);
+      setQboSent({ staff, staffError, file, period: p });
+      const bad = staff.filter(r => ['error', 'needs', 'match_gone'].includes(r.result)).length;
+      if (staffError) showToast(`Staff did not reach QuickBooks: ${staffError}`, 'error');
+      else if (bad) showToast(`${bad} ${bad === 1 ? 'person needs' : 'people need'} attention in QuickBooks: see the list`, 'error');
+      else showToast('Staff are up to date in QuickBooks. The payroll file is ready.', 'success');
+    } catch (e) {
+      setQboSent({ staff: [], error: e.message });
+      showToast(`Payroll is approved, but the QuickBooks file could not be built: ${e.message}. Press QuickBooks file to try again.`, 'error');
+    } finally { setQboBusy(false); }
+  }
+
   const reloadHistory = async () => {
     try { setHistory(await wf.loadPayrollRuns(ctx.locationId) || []); } catch { /* list stays */ }
   };
@@ -116,13 +156,16 @@ export default function WfPayroll({ ctx, staff = [], privateHidden = false, role
       showToast(`Finish approving timesheets first — ${run.pendingTimesheets} still pending in this period`, 'error');
       return;
     }
-    if (!window.confirm(`Close payroll for ${period.label}?\n\nThis records the run permanently and marks every approved timesheet in the period as PAID. It cannot be undone.`)) return;
+    if (!window.confirm(qbo
+      ? `Approve payroll for ${period.label}?\n\nThis locks every timesheet in the period so it can never be changed, brings your staff up to date in QuickBooks (${qbo.companyName || 'your company'}), and builds the payroll file for you to upload in QuickBooks. It cannot be undone.`
+      : `Close payroll for ${period.label}?\n\nThis records the run permanently and marks every approved timesheet in the period as PAID. It cannot be undone.`)) return;
     setClosing(true);
     try {
       const res = await wf.invokeCompute('payroll.close', { location_id: ctx.locationId, from: period.startIso, to: period.endIso, pay_date: period.payDateIso || null });
       if (res && Array.isArray(res.staff)) setRun(res);
-      showToast(`Payroll closed — ${res?.timesheetsPaid ?? 0} timesheet${(res?.timesheetsPaid ?? 0) === 1 ? '' : 's'} marked paid`, 'success');
+      showToast(`Payroll ${qbo ? 'approved' : 'closed'}: ${res?.timesheetsPaid ?? 0} timesheet${(res?.timesheetsPaid ?? 0) === 1 ? '' : 's'} ${qbo ? 'locked' : 'marked paid'}`, 'success');
       await reloadHistory();
+      if (qbo) await sendToQuickBooks(period);
     } catch (e) {
       showToast(e.message || 'Could not close payroll', 'error');
     } finally { setClosing(false); }
@@ -249,15 +292,55 @@ export default function WfPayroll({ ctx, staff = [], privateHidden = false, role
               <Icon name="status" size={14} /> {computing ? 'Running…' : 'Run payroll'}
             </button>
             {closedRecord ? (
-              <Badge tone="blue"><Icon name="check" size={11} /> Closed {localeDateString(new Date(closedRecord.createdAt))}</Badge>
+              <>
+                <Badge tone="blue"><Icon name="check" size={11} /> {qbo ? 'Approved' : 'Closed'} {localeDateString(new Date(closedRecord.createdAt))}</Badge>
+                {qbo && <button className="btn btn-acc btn-sm" onClick={() => sendToQuickBooks()} disabled={qboBusy || closing}>{qboBusy ? 'Building…' : 'QuickBooks file'}</button>}
+              </>
             ) : run && run.staff.length > 0 ? (
               <button className="btn btn-acc btn-sm" onClick={closePayroll} disabled={closing || computing || run.pendingTimesheets > 0 || run.lateTimesheets?.pending > 0}
                 title={run.pendingTimesheets > 0 ? `Blocked: ${run.pendingTimesheets} pending timesheet(s) — approve them first` : run.lateTimesheets?.pending > 0 ? `Blocked: ${run.lateTimesheets.pending} late pending timesheet(s) from a closed period — approve or delete them first` : 'Record this run permanently and mark the period’s timesheets as paid'}>
-                <Icon name="check" size={14} /> {closing ? 'Closing…' : 'Close payroll'}
+                <Icon name="check" size={14} /> {qbo ? (closing || qboBusy ? 'Approving…' : 'Approve payroll') : (closing ? 'Closing…' : 'Close payroll')}
               </button>
             ) : null}
           </div>
         </div>
+
+        {qbo && (qboBusy || qboSent) && (
+          <div style={{ margin: '12px 0', padding: 14, border: '1.5px solid var(--bdr2)', borderRadius: 10, fontSize: 16, lineHeight: 1.6 }}>
+            <b>QuickBooks ({qbo.companyName || 'your company'})</b>
+            {qboBusy && <div style={{ color: 'var(--t3)' }}>Updating staff and building the payroll file…</div>}
+            {qboSent?.error && <div style={{ color: 'var(--red)' }}>The file could not be built: {qboSent.error}</div>}
+            {qboSent && !qboSent.error && (() => {
+              const WORDS = { error: 'FAILED', needs: 'NOT ADDED to QuickBooks', match_gone: 'their QuickBooks employee is gone: choose the match again in the QuickBooks payroll card below', made: 'added to QuickBooks' };
+              const staffLines = qboSent.staff.filter(r => WORDS[r.result]);
+              const f = qboSent.file || {};
+              const rep = f.rep;
+              return (<>
+                <div style={{ marginTop: 6 }}><b>1. Staff</b></div>
+                {qboSent.staffError
+                  ? <div style={{ color: 'var(--red)' }}>Staff did not reach QuickBooks: {qboSent.staffError}</div>
+                  : staffLines.length
+                    ? staffLines.map(r => <div key={'s' + r.key} style={{ color: r.result === 'made' ? 'var(--t2)' : 'var(--red)' }}>{r.name}: {WORDS[r.result]}{r.error ? `: ${r.error}` : ''}</div>)
+                    : <div style={{ color: 'var(--t2)' }}>Everyone is up to date in QuickBooks.</div>}
+                <div style={{ marginTop: 10 }}><b>2. Payroll file</b> (hours, overtime and tips)</div>
+                {f.msg && <div style={{ color: 'var(--amber)' }}>{f.msg}</div>}
+                {(f.waiting || []).length > 0 && <div style={{ color: 'var(--red)' }}>Not final yet: {f.waiting.join(', ')} {f.waiting.length === 1 ? 'has' : 'have'} not approved this pay period. Approve payroll there too, then press QuickBooks file here.</div>}
+                {rep && rep.checks.map((c, i) => <div key={i} style={{ color: c.level === 'stop' ? 'var(--red)' : c.level === 'warn' ? 'var(--amber)' : 'var(--t3)' }}>{c.text}</div>)}
+                {rep && rep.people.length === 0 && <div style={{ color: 'var(--t3)' }}>Nothing to pay in this period.</div>}
+                {rep && rep.people.length > 0 && (
+                  <>
+                    <div style={{ color: 'var(--t2)' }}>{rep.people.length} {rep.people.length === 1 ? 'person' : 'people'}: {rep.totals.regular.toFixed(2)} regular hours, {rep.totals.overtime.toFixed(2)} overtime hours, {money(rep.totals.paycheckTips)} paycheck tips, {money(rep.totals.cashTips)} cash tips.</div>
+                    <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                      <button className="btn btn-acc btn-sm" disabled={!rep.ready || (f.waiting || []).length > 0} title={rep.ready ? '' : 'Fix the red items first'} onClick={() => downloadUploadFile(rep, f.employer, qboSent.period)}>Download the QuickBooks file</button>
+                      <button className="btn btn-ghost btn-sm" onClick={() => downloadCheckSheet(rep, f.employer, qboSent.period)}>Download the check sheet</button>
+                    </div>
+                    <div style={{ color: 'var(--t3)', fontSize: 15, marginTop: 8 }}>In QuickBooks: Payroll, Run payroll, Add from file. Upload the QuickBooks file, check it against the check sheet, then press Submit. QuickBooks works out the tax, the pay slips and the filing.</div>
+                  </>
+                )}
+              </>);
+            })()}
+          </div>
+        )}
 
         {run && !closedRecord && run.pendingTimesheets > 0 && (
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '10px 12px', borderRadius: 10, background: 'var(--red-d)', border: '1px solid var(--red-b)', marginBottom: 14 }}>

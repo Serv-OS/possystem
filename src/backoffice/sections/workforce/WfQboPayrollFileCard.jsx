@@ -8,16 +8,10 @@
 
 import { useMemo, useState } from 'react';
 import { Card } from '../../../staff/wfUi';
-import * as wf from '../../../staff/wfData';
 import { payPeriod, payCfgFrom, shiftPayPeriod } from '../../../staff/wfWeek';
-import { employerPayroll, uploadCsv, checkSheetCsv } from '../../../../supabase/functions/_shared/qboPayrollFile.js';
+import { buildEmployerFile, downloadUploadFile, downloadCheckSheet } from './qboPayrollFileBuild';
 
 const money = (n) => `$${(Number(n) || 0).toFixed(2)}`;
-const download = (text, name) => {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));
-  a.download = name; a.click(); URL.revokeObjectURL(a.href);
-};
 
 export default function WfQboPayrollFileCard({ ctx, settings, showToast }) {
   const cfg = useMemo(() => payCfgFrom(settings, 'US'), [settings]);
@@ -32,33 +26,19 @@ export default function WfQboPayrollFileCard({ ctx, settings, showToast }) {
   async function build() {
     setBusy(true); setMsg(null); setRep(null);
     try {
-      const [emps, sites] = await Promise.all([wf.loadEmployers(ctx.orgId), wf.loadOrgPayrollSites(ctx.orgId)]);
-      if (emps === null || sites === null) { setMsg('This needs the database update 20261224a (employers).'); return; }
-      const here = sites.find((s) => s.id === ctx.locationId);
-      const emp = (emps || []).find((e) => e.id === here?.employerId);
-      if (!emp) { setMsg('Choose this site\'s employer first: Workforce, Settings, Employer for payroll.'); return; }
-      setEmployer(emp);
-      const mine = sites.filter((s) => s.employerId === emp.id);
-      const [runs, records, ids] = await Promise.all([
-        Promise.all(mine.map((s) => wf.invokeCompute('payroll.period', { location_id: s.id, from: period.startIso, to: period.endIso })
-          .then((run) => ({ locationId: s.id, name: s.name, run }))
-          .catch((e) => ({ locationId: s.id, name: s.name, run: { ok: false, error: e.message } })))),
-        wf.loadCompanyStaffRecords(ctx.orgId, { strict: true }),
-        wf.loadPayrollIds(emp.id),
-      ]);
-      setRep(employerPayroll({ sites: runs, records, ids }));
+      const r = await buildEmployerFile(ctx, period);
+      if (r.msg) { setMsg(r.msg); return; }
+      setEmployer(r.employer); setRep(r.rep);
     } catch (e) { showToast?.('Could not build the file: ' + e.message, 'error'); }
     finally { setBusy(false); }
   }
-
-  const slug = (employer?.legalName || 'employer').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
   return (
     <Card>
       <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 4 }}>QuickBooks payroll file</div>
       <div style={{ fontSize:16, color: 'var(--t3)', lineHeight: 1.6, maxWidth: 700, marginBottom: 12 }}>
         One file for the employer, from every one of its sites: hours, overtime, Paycheck Tips and Cash Tips. In QuickBooks go to Payroll, Run payroll, Add from file, upload it,
-        check it against the check sheet, then press Submit in QuickBooks. Close each site&apos;s payroll above once it is paid.
+        check it against the check sheet, then press Submit in QuickBooks. You get the same file when you approve payroll above. Use this card for an earlier period.
       </div>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 }}>
         <button className="btn btn-ghost btn-xs" disabled={busy} onClick={() => step(-1)}>Earlier</button>
@@ -101,9 +81,9 @@ export default function WfQboPayrollFileCard({ ctx, settings, showToast }) {
           )}
           <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
             <button className="btn btn-acc btn-sm" disabled={!rep.ready} title={rep.ready ? '' : 'Fix the red items first'}
-              onClick={() => download(uploadCsv(rep), `quickbooks-payroll-${slug}-${period.startIso}-to-${period.endIso}.csv`)}>Download the QuickBooks file</button>
+              onClick={() => downloadUploadFile(rep, employer, period)}>Download the QuickBooks file</button>
             <button className="btn btn-ghost btn-sm" disabled={!rep.people.length}
-              onClick={() => download(checkSheetCsv(rep, { employerName: employer?.legalName, from: period.startIso, to: period.endIso }), `payroll-check-sheet-${slug}-${period.startIso}-to-${period.endIso}.csv`)}>Download the check sheet</button>
+              onClick={() => downloadCheckSheet(rep, employer, period)}>Download the check sheet</button>
           </div>
         </>
       )}

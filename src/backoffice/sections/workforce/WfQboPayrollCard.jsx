@@ -5,15 +5,16 @@
 // employer's QuickBooks company, through the connection made in Settings, QuickBooks:
 //   1. Staff: each person is made in QuickBooks (or matched to the employee already there) and
 //      kept in step. With the switch on, a new starter, a change and a leaver go by themselves.
-//   2. Hours: each person's approved hours for a pay period, one entry per day.
+//   2. Hours, overtime and tips are NOT sent from here (5.12.269): they go in the payroll file
+//      built when payroll is approved (WfPayroll.jsx), so nothing is counted twice.
 // What Intuit gives no app a way to send (bank details, W-4, pay rate, tips, the pay run itself)
 // is said on the card, never hidden. Server: supabase/functions/qbo-payroll.
 
 import { useEffect, useMemo, useState } from 'react';
 import { Card, inputStyle } from '../../../staff/wfUi';
-import { payPeriod, payCfgFrom, shiftPayPeriod } from '../../../staff/wfWeek';
+import { payPeriod, payCfgFrom } from '../../../staff/wfWeek';
 import {
-  qboPayrollStatus, qboPayrollSaveSettings, qboPayrollPeople, qboPayrollLink, qboPayrollEmployees, qboPayrollSend,
+  qboPayrollStatus, qboPayrollSaveSettings, qboPayrollPeople, qboPayrollLink, qboPayrollEmployees,
 } from '../../../lib/qbo';
 
 const STAFF_RESULT = {
@@ -22,21 +23,14 @@ const STAFF_RESULT = {
   match_gone: 'Their QuickBooks employee is no longer there. Choose the match again',
   left_never_sent: 'Left before they were ever in QuickBooks: nothing sent',
 };
-const HOURS_RESULT = {
-  sent: 'Sent', replaced: 'Sent again (changed days replaced)', in_step: 'Already up to date', removed: 'No approved hours now: taken out of QuickBooks',
-  not_linked: 'Not sent: not in QuickBooks yet. Add them first', error: 'Failed',
-  shared_employee: 'Not sent: matched to the same QuickBooks employee as someone else. Change the match',
-};
-
 const sub = { fontSize: 16, color: 'var(--t3)', lineHeight: 1.6 };
 
 export default function WfQboPayrollCard({ ctx, settings, showToast }) {
   const cfg = useMemo(() => payCfgFrom(settings, 'US'), [settings]);
-  const [period, setPeriod] = useState(() => shiftPayPeriod(cfg, payPeriod(cfg).startIso, -1));
+  const period = useMemo(() => payPeriod(cfg), [cfg]);
   const [st, setSt] = useState(undefined);
   const [data, setData] = useState(null);
   const [staffResults, setStaffResults] = useState(null);
-  const [hoursResults, setHoursResults] = useState(null);
   const [busy, setBusy] = useState('');
   const loc = ctx?.locationId;
 
@@ -45,8 +39,6 @@ export default function WfQboPayrollCard({ ctx, settings, showToast }) {
     catch (e) { setSt({ ok: false, error: e.message }); }
   }
   useEffect(() => { if (loc) load(); }, [loc]);   // eslint-disable-line react-hooks/exhaustive-deps
-
-  function step(n) { setPeriod((p) => shiftPayPeriod(cfg, p.startIso, n)); setData(null); setStaffResults(null); setHoursResults(null); }
 
   async function loadPeople() {
     setBusy('load');
@@ -80,18 +72,6 @@ export default function WfQboPayrollCard({ ctx, settings, showToast }) {
     catch (e) { showToast?.(e.message, 'error'); }
     finally { setBusy(''); }
   }
-  async function sendHours() {
-    const people = data?.people || [];
-    const ready = people.filter((p) => p.employeeId && (p.hours > 0 || p.sent?.status === 'ok'));
-    if (!ready.length) { showToast?.('Nobody is ready: add people to QuickBooks first, and approve their timesheets.', 'error'); return; }
-    const pending = people.reduce((s, p) => s + (p.pending || 0), 0);
-    if (!window.confirm(`Send hours for ${period.startIso} to ${period.endIso} to QuickBooks for ${ready.length} ${ready.length === 1 ? 'person' : 'people'}?${pending ? `\n\n${pending} timesheet${pending === 1 ? ' is' : 's are'} still pending in ServOS and will NOT be sent. Approve them first if they should be paid.` : ''}`)) return;
-    setBusy('hours'); setHoursResults(null);
-    try { const r = await qboPayrollSend(loc, period.startIso, period.endIso); if (r.ok === false) throw new Error(r.error || r.gaps?.[0] || 'QuickBooks did not answer.'); setHoursResults(r.results || []); await loadPeople(); }
-    catch (e) { showToast?.(e.message, 'error'); }
-    finally { setBusy(''); }
-  }
-
   const people = data?.people || [];
   const employees = data?.employees || [];
   const empName = (id) => employees.find((e) => e.id === id)?.name || 'QuickBooks employee';
@@ -101,7 +81,7 @@ export default function WfQboPayrollCard({ ctx, settings, showToast }) {
     <Card>
       <div style={{ fontSize: 17, fontWeight: 700, marginBottom: 4 }}>QuickBooks payroll</div>
       <div style={{ ...sub, maxWidth: 760, marginBottom: 12 }}>
-        Sends your staff and their approved hours straight into QuickBooks. You then check and submit the pay run in QuickBooks.
+        Your staff go straight into QuickBooks from here. Hours, overtime and tips go in the payroll file you get when you approve payroll at the top of this page (Run payroll, check it, Approve payroll).
       </div>
       {st === undefined && <div style={sub}>Loading…</div>}
       {st && st.ok === false && <div style={{ fontSize: 16, color: 'var(--red)' }}>{st.error}</div>}
@@ -112,7 +92,7 @@ export default function WfQboPayrollCard({ ctx, settings, showToast }) {
           {!(st.gaps || []).length && !st.qboError && (
             <>
               <div style={{ fontSize: 16, color: 'var(--t2)', marginBottom: 10 }}>
-                Company: <b>{st.companyName || 'QuickBooks'}</b>. {st.payrollOn ? 'QuickBooks Payroll is on.' : 'QuickBooks Payroll is not switched on in this company yet: staff and hours can still be sent, ready for when it is.'}
+                Company: <b>{st.companyName || 'QuickBooks'}</b>. {st.payrollOn ? 'QuickBooks Payroll is on.' : 'QuickBooks Payroll is not switched on in this company yet: staff can still be sent, ready for when it is.'}
               </div>
 
               <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 16, marginBottom: 14, cursor: 'pointer', maxWidth: 760 }}>
@@ -121,35 +101,30 @@ export default function WfQboPayrollCard({ ctx, settings, showToast }) {
                   <span style={{ color: 'var(--t3)' }}>When you add or change a person in Workforce, Staff, their QuickBooks employee is made or updated straight away.</span></span>
               </label>
 
-              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12 }}>
-                <button className="btn btn-ghost btn-sm" disabled={!!busy} onClick={() => step(-1)} aria-label="Earlier pay period">‹</button>
-                <div style={{ fontSize: 16, fontWeight: 700 }}>Pay period {period.startIso} to {period.endIso}</div>
-                <button className="btn btn-ghost btn-sm" disabled={!!busy} onClick={() => step(1)} aria-label="Later pay period">›</button>
-                <button className="btn btn-acc btn-sm" disabled={!!busy} onClick={loadPeople}>{busy === 'load' ? 'Reading QuickBooks…' : data ? 'Refresh' : 'Show staff and hours'}</button>
+              <div style={{ marginBottom: 12 }}>
+                <button className="btn btn-acc btn-sm" disabled={!!busy} onClick={loadPeople}>{busy === 'load' ? 'Reading QuickBooks…' : data ? 'Refresh' : 'Show staff'}</button>
               </div>
 
               {data && (
                 <>
                   <div style={{ overflowX: 'auto' }}>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(170px,1.1fr) minmax(240px,1.4fr) 90px minmax(170px,1fr)', gap: '10px 14px', fontSize: 16, alignItems: 'center', minWidth: 720 }}>
-                      <b>ServOS</b><b>QuickBooks employee</b><b style={{ textAlign: 'right' }}>Hours</b><b>Hours sent</b>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(170px,1fr) minmax(240px,1.4fr)', gap: '10px 14px', fontSize: 16, alignItems: 'center', minWidth: 460 }}>
+                      <b>ServOS</b><b>QuickBooks employee</b>
                       {people.map((p) => <Row key={p.key} p={p} employees={employees} empName={empName} onLink={link} />)}
                     </div>
                   </div>
                   {!people.length && <div style={sub}>Nobody works for this employer yet.</div>}
                   <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 14 }}>
                     <button className="btn btn-acc btn-sm" disabled={!!busy} onClick={sendStaff}>{busy === 'staff' ? 'Sending staff…' : notIn ? `Send staff to QuickBooks (${notIn} new)` : 'Update staff in QuickBooks'}</button>
-                    <button className="btn btn-acc btn-sm" disabled={!!busy} onClick={sendHours}>{busy === 'hours' ? 'Sending hours…' : 'Send hours to QuickBooks'}</button>
                   </div>
                 </>
               )}
               {staffResults && <Results title="Staff" list={staffResults} words={STAFF_RESULT} />}
-              {hoursResults && <Results title="Hours" list={hoursResults} words={HOURS_RESULT} />}
 
               <div style={{ ...sub, fontSize: 15, marginTop: 14, maxWidth: 760 }}>
-                QuickBooks takes from ServOS: the person, their address and contact details, date of birth, start and leaving dates, and hours.
+                QuickBooks takes from ServOS: the person, their address and contact details, date of birth, and start and leaving dates.
                 QuickBooks gives no software a way to send bank details, the W-4, pay rate, tips or the pay run itself: those are entered in QuickBooks.
-                Tips and the overtime split are on the QuickBooks payroll file below.
+                Hours, overtime and tips go in the payroll file, which you upload in QuickBooks Run payroll.
               </div>
             </>
           )}
@@ -160,12 +135,10 @@ export default function WfQboPayrollCard({ ctx, settings, showToast }) {
 }
 
 function Row({ p, employees, empName, onLink }) {
-  const sent = p.sent ? (p.sent.status === 'ok' ? `${Number(p.sent.hours || 0).toFixed(2)} h on ${String(p.sent.at || '').slice(0, 10)}` : 'Failed: press Send hours again') : 'Not yet';
   return (
     <>
       <div>
         {p.name}{p.left ? <span style={{ color: 'var(--t3)' }}> (left)</span> : null}
-        {p.pending ? <div style={{ fontSize: 15, color: 'var(--amber)' }}>{p.pending} pending, not sent</div> : null}
       </div>
       <div>
         <select style={{ ...inputStyle, width: '100%' }} value={p.employeeId || ''} onChange={(e) => onLink(p.key, e.target.value)} aria-label={`QuickBooks employee for ${p.name}`}>
@@ -174,8 +147,6 @@ function Row({ p, employees, empName, onLink }) {
         </select>
         {!p.employeeId && (p.needs || []).map((n, i) => <div key={i} style={{ fontSize: 15, color: 'var(--amber)', marginTop: 4 }}>{n}</div>)}
       </div>
-      <div className="mono" style={{ textAlign: 'right' }}>{Number(p.hours || 0).toFixed(2)}</div>
-      <div style={{ color: p.sent?.status === 'error' ? 'var(--red)' : 'var(--t3)' }}>{sent}</div>
     </>
   );
 }
