@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.279',
+    date: '10 Dec 2026',
+    items: [
+      'POS customer QR scan is faster. A customer this POS has already scanned since it was opened goes on the order instantly. The first scan of a customer is quicker too: the server now does its checks at the same time.',
+    ],
+  },
+  {
     v: '5.12.278',
     date: '10 Dec 2026',
     items: [
