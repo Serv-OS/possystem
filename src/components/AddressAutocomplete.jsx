@@ -12,7 +12,7 @@ import { searchAddresses, searchPlaces, retrievePlace, newSessionToken, mapboxTo
  */
 export default function AddressAutocomplete({
   value, onChangeText, onSelect, inputStyle, placeholder = 'Start typing your address…',
-  country = 'gb', proximity, token: tokenProp, disabled, autoFocus,
+  country = 'gb', proximity, token: tokenProp, disabled, autoFocus, types,
 }) {
   const token = tokenProp || mapboxToken();
   const [open, setOpen] = useState(false);
@@ -32,7 +32,7 @@ export default function AddressAutocomplete({
     const t = setTimeout(async () => {
       // Search Box first (finds businesses/POIs + addresses); fall back to geocoding (addresses
       // only) if it returns nothing, so there's no regression where Search Box isn't enabled.
-      let r = await searchPlaces(q, { country, proximity, sessionToken: sessionRef.current });
+      let r = await searchPlaces(q, { country, proximity, sessionToken: sessionRef.current, ...(types ? { types } : {}) });
       if (!live) return;
       if (!r.length) { r = await searchAddresses(q, { country, proximity }); if (!live) return; }
       setSugg(r); setOpen(r.length > 0); setActive(-1);

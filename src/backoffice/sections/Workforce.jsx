@@ -21,6 +21,7 @@ import { generatePin, takenPins, pinSentWords } from '../../staff/pinRules';
 // 5.12.89 (HR feedback and Peter, 23 Nov 2026): leavers can be seen and reinstated, adding someone who
 // is already on the system says so, and an address with no postcode is flagged.
 import { existingMatches, hasMatch, reinstatedWords } from '../../staff/reinstate';
+import { usAddress } from '../../../supabase/functions/_shared/qboPayrollPlan.js';
 import { splitAddress, joinAddress, normalisePostcode, addressIncomplete, fromLookup, postcodeWord, postcodeExample, postcodeRequired } from '../../../supabase/functions/_shared/staffAddress.js';
 import AddressAutocomplete from '../../components/AddressAutocomplete';
 import { buildWeek } from '../../staff/wfWeek';
@@ -746,7 +747,7 @@ function AddStaffModal({ locName, staff: staffProp, draft = null, privateOk = tr
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 130px', gap: 11 }}>
               <div>
                 <label style={labelStyle}>Home address</label>
-                <AddressAutocomplete value={f.address} inputStyle={inputStyle} country={pack.country === 'US' ? 'us' : pack.country === 'IE' ? 'ie' : 'gb'}
+                <AddressAutocomplete value={f.address} inputStyle={inputStyle} types="address" country={pack.country === 'US' ? 'us' : pack.country === 'IE' ? 'ie' : 'gb'}
                   placeholder={pack.country === 'US' ? 'Start typing: street, city, state' : 'Start typing: house, street, town'}
                   onSelect={(found) => { const got = fromLookup(found, pack.country); pickedStreet.current = got.street || null; setF(p => (got.street ? { ...p, address: got.street, postcode: got.postcode } : p)); }}
                   onChangeText={(text) => { const keep = pickedStreet.current; pickedStreet.current = null; set('address', keep || text); }} />
@@ -761,6 +762,13 @@ function AddStaffModal({ locName, staff: staffProp, draft = null, privateOk = tr
               : String(f.address || '').trim() && !String(f.postcode || '').trim() && postcodeRequired(pack.country)
                 ? <div style={{ fontSize:15, color: 'var(--amber)', marginTop: 4 }}>No postcode yet. Payroll needs it: add it here, or they can add it in the staff app.</div>
                 : null}
+            {/* 5.12.270: a US address is read the way payroll will read it, here, not later at send time. */}
+            {pack.country === 'US' && !pcBad && String(f.address || '').trim() ? (() => {
+              const read = usAddress(joinAddress(f.address, f.postcode, 'US'));
+              return read
+                ? <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 4 }}>Street: {read.Line1}{read.Line2 ? `, ${read.Line2}` : ''}. City: {read.City}. State: {read.CountrySubDivisionCode}. ZIP: {read.PostalCode}.</div>
+                : <div style={{ fontSize:15, color: 'var(--amber)', marginTop: 4 }}>Payroll needs the street, city, state and ZIP code. Pick the address from the list, or type it like: 12 Main St, Sandy, UT with 84070 in the ZIP box.</div>;
+            })() : null}
           </div>
           {usFields ? (<>
             <div><label style={labelStyle}>SSN (last 4 only)</label><input style={{ ...inputStyle, fontFamily: 'var(--font-mono)' }} value={f.ssnLast4} onChange={e => set('ssnLast4', e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder={isEdit && !privateOk ? 'Hidden: type 4 digits to replace' : '1234'} inputMode="numeric" />

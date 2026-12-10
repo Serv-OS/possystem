@@ -1,5 +1,15 @@
 export const CHANGELOG = [
   {
+    v: '5.12.270',
+    date: '10 Dec 2026',
+    items: [
+      'Address search: every result now shows the whole address (street, town, state and ZIP code or postcode), so two streets with the same name can be told apart.',
+      'Home address search (Workforce, Staff and the staff app) now finds real addresses only, not businesses or bare street names.',
+      'US home addresses are saved as street, city, two letter state and ZIP code, the way payroll needs them. The staff form shows the street, city, state and ZIP it has read, and says so straight away if one is missing.',
+      'QuickBooks payroll (US): an address with the state written in full (for example "San Mateo, California 94404") is now accepted. Before, the person was refused and not added to QuickBooks.',
+    ],
+  },
+  {
     v: '5.12.269',
     date: '10 Dec 2026',
     items: [
