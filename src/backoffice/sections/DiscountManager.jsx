@@ -11,6 +11,7 @@ import { money, currencySymbol } from '../../lib/currency';
 import { selectOnFocus } from '../../lib/selectOnFocus';
 import { Icon, EmojiIcon } from '../../components/ServOSIcons';
 import { ruleSentence } from '../../lib/discountWords';
+import SegmentDiscounts from './discounts/SegmentDiscounts';
 // v5.11.92 (20261023a): what a preset is for (Staff, Comp, Loyalty), shared with the till and SyncBridge.
 import { DISCOUNT_KIND_LABELS, DISCOUNT_KIND_HELP, DISCOUNT_KIND_NOT_SAVED, cleanDiscountKind } from '../../lib/discountKinds';
 
@@ -894,6 +895,9 @@ export default function DiscountManager() {
               </div>
             )
           ))}
+
+          {/* 5.12.270: a discount everyone in a segment gets, with no code */}
+          {!editingRule && <SegmentDiscounts showToast={showToast} />}
         </>
       )}
     </div>
