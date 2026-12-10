@@ -42,3 +42,19 @@ test('the POS wiring: the scan reaches the customer check before the staff card 
   // Typed or scanned into the customer search box, the code finds the same person.
   assert.match(store, /const scanned = !phoneless \? parseCustomerScan\(q\) : null;/);
 });
+
+test('5.12.277: the scan says it was read at once, and a table keeps the guest', () => {
+  const store = read('src/store/index.js');
+  assert.match(store, /showToast\?\.\('Customer code read\. Finding them…', 'info'\);\n    const found = await get\(\)\.lookupScannedCustomer\(raw\);/);
+  assert.match(store, /\?\.session\) st\.setSessionCustomer\(tblId, customer\);/);
+});
+
+test('5.12.277: the scan asks only who the customer is, and the server answers that without enrolling anybody', () => {
+  assert.match(read('src/store/index.js'), /channel: 'pos', view: 'identity',/);
+  const fn = read('supabase/functions/loyalty-member-lookup/index.ts');
+  const i = fn.indexOf("if ((body as any).view === 'identity') {");
+  const gate = fn.indexOf('if (!gate.allow) {');
+  const enrol = fn.indexOf('await ensureMembership(');
+  assert.ok(gate > 0 && i > gate, 'only after the authority check');
+  assert.ok(enrol > i, 'and before anybody is enrolled');
+});

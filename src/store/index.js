@@ -4676,7 +4676,7 @@ export const useStore = create((set, get) => ({
       const locId = getActiveLocationSync() || await getLocationId();
       if (!locId) { say('This POS is not linked to a site yet', 'error'); return null; }
       const res = await postLoyaltyWithDeviceLink('loyalty-member-lookup', {
-        location_id: locId, channel: 'pos',
+        location_id: locId, channel: 'pos', view: 'identity',   // 5.12.277: who they are and nothing more, so the scan is quick
         ...(scan.memberCode ? { member_code: scan.memberCode } : { customer_id: scan.customerId }),
       });
       if (!res) { say('Could not check that code: this POS is not signed in', 'error'); return null; }
@@ -4697,10 +4697,18 @@ export const useStore = create((set, get) => ({
     if (!parseCustomerScan(raw)) return false;
     // Never change who the order belongs to while a payment is being taken.
     if (get()._signoutBlock > 0) { get().showToast?.('Finish the current payment first', 'info'); return true; }
+    // 5.12.277: say straight away that the scan was read. The first scan of a new member took 5
+    // seconds at Mozz Sandy (it enrols them), with nothing on screen, and looked like nothing happened.
+    get().showToast?.('Customer code read. Finding them…', 'info');
     const found = await get().lookupScannedCustomer(raw);
     if (!found) return true;
     const { _scan, ...customer } = found;
     get().setCustomer(customer);
+    // At a table the guest is kept on the table too, or the POS drops them the next time the
+    // table list refreshes (POSSurface reads the order's customer back from the table).
+    const st = get();
+    const tblId = st.activeTableId;
+    if (tblId && (st.tables || []).find((x) => x.id === tblId)?.session) st.setSessionCustomer(tblId, customer);
     get().showToast?.(scanWelcome({ name: customer.name, ..._scan }), 'success');
     return true;
   },
