@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    v: '5.12.273',
+    date: '10 Dec 2026',
+    items: [
+      'QuickBooks payroll (US): after adding a member of staff to QuickBooks, ServOS now looks again a few seconds later to make sure QuickBooks kept them. If QuickBooks removed them, ServOS says so plainly; it no longer shows them as added.',
+      'A person whose QuickBooks employee was removed is no longer matched to the removed record, so sending staff again starts clean. The "Employee not found" error is gone.',
+      'A person marked inactive in QuickBooks but still working in ServOS is now pointed out, not sent.',
+    ],
+  },
+  {
     v: '5.12.272',
     date: '10 Dec 2026',
     items: [
