@@ -83,7 +83,7 @@ export async function resolveAudience(sb: any, orgId: string, def: any, limit?: 
 export async function customerInSegment(sb: any, orgId: string, segmentId: string, customerId: string): Promise<boolean> {
   try {
     if (!orgId || !segmentId || !customerId) return false;
-    // 5.12.275: the segment and the customer are read at the same time (was one after the other).
+    // 5.12.276: the segment and the customer are read at the same time (was one after the other).
     const [{ data: seg }, { data: cust }] = await Promise.all([
       sb.from('segments').select('id, org_id, active, definition').eq('id', segmentId).eq('org_id', orgId).maybeSingle(),
       sb.from('customers').select('id').eq('id', customerId).eq('org_id', orgId).is('deleted_at', null).maybeSingle(),

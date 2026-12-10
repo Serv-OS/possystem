@@ -137,7 +137,7 @@ async function evaluate(codeStr: string, locationId: string, customerId: string 
 // time), and it can be used any number of times (how often is the offer's own per person limit).
 const AUTO_CODE_HOURS = 24;
 const AUTO_CODE_USES = 1000000;
-// 5.12.275 (Peter, 10 Dec 2026: "it worked but super slowly"): answers the code's row (id and
+// 5.12.276 (Peter, 10 Dec 2026: "it worked but super slowly"): answers the code's row (id and
 // code), and only writes when it has to: the expiry is pushed out once less than half the day is
 // left, never on every ask. Was a read and a write each time the order screen asked.
 async function ensureAutoCode(offer: any, orgId: string, customerId: string): Promise<{ id: string; code: string } | null> {
@@ -216,7 +216,7 @@ Deno.serve(async (req) => {
     const authResult = await authenticateCaller(req);
     if (authResult instanceof Response) return authResult;
     const caller = authResult.user;
-    // 5.12.275 speed: the venue's automatic offers are read WHILE the caller is checked (reads
+    // 5.12.276 speed: the venue's automatic offers are read WHILE the caller is checked (reads
     // only). Nothing is written and nothing is answered until the check has passed.
     const offersP: Promise<{ orgId: string | null; opsId?: string | null; offers: any[] }> = (async () => {
       const { orgId, opsId } = await orgAndOpsForLocation(locationId);

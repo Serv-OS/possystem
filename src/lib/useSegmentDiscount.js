@@ -4,7 +4,7 @@
 // at the end ... like all other discounts"). 5.12.271 asked the server for the customer's segment
 // discount only when the payment screen opened, so staff saw nothing on the order until Pay.
 //
-// 5.12.275 (Peter, same day: "it worked but super slowly ... at scale with lots of these the
+// 5.12.276 (Peter, same day: "it worked but super slowly ... at scale with lots of these the
 // system would not be quick enough"). 5.12.274 asked the server again for every item rung in, and
 // each ask took about 3 seconds. Now:
 //   1. The server is asked ONCE per customer (promo-redeem action `auto`). Its answer lists every

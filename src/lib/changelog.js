@@ -1,11 +1,20 @@
 export const CHANGELOG = [
   {
-    v: '5.12.275',
+    v: '5.12.276',
     date: '10 Dec 2026',
     items: [
       'Discounts for a segment are now fast on the POS. The POS asks once when the customer is added to the order, then works the discount out itself, so the line and the total change the instant an item is added or removed. Before, it asked the server again for every item and each answer took about 3 seconds.',
       'The server answer itself is quicker: it does its checks at the same time, not one after another.',
       'A site with no segment discounts does not ask at all. A change made in Back Office (a new discount, a person added or removed) reaches a POS within 2 minutes; the payment screen always checks again before it charges.',
+    ],
+  },
+  {
+    v: '5.12.275',
+    date: '10 Dec 2026',
+    items: [
+      'POS: scan a customer\'s QR code with a hand scanner and they are put on the order straight away, with their name and points shown. It reads the member code from the customer app and the Apple or Google Wallet pass.',
+      'The same code scanned or typed into the customer search box finds that one customer.',
+      'A code that is not a customer at this venue says so. Nothing changes if a payment is being taken.',
     ],
   },
   {

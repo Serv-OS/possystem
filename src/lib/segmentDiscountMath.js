@@ -1,6 +1,6 @@
 // segmentDiscountMath.js: which of a customer's automatic offers is worth most on a basket.
 //
-// 5.12.275: the order screen works a segment discount out itself as items are rung in, from the
+// 5.12.276: the order screen works a segment discount out itself as items are rung in, from the
 // offers promo-redeem (action `auto`) listed for the customer. This is the SAME choice the server
 // makes in that action (supabase/functions/promo-redeem/index.ts): skip an offer below its minimum
 // spend, skip a free item that is not in the basket, skip one worth nothing, take the biggest.
