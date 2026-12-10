@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.280',
+    date: '10 Dec 2026',
+    items: [
+      'Item labels (One ticket per item): the count on each label now counts that order\'s labels only. An order with ten labels reads 1 of 10 to 10 of 10. Before, items on the kitchen\'s ordinary ticket were counted too, so six labels could read 9 of 14 to 14 of 14.',
+    ],
+  },
+  {
     v: '5.12.279',
     date: '10 Dec 2026',
     items: [

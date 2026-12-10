@@ -25,9 +25,9 @@ test('store: the sticker branch prints one sticker per unit through printItemSti
 
 test('store: the four callers pass the ticket meta and the run', () => {
   const src = read('../store/index.js');
-  assert.equal((src.match(/const stickerRunsHere = stickerRuns\(newTickets\.map\(t => t\.items\)\);/g) || []).length, 3, 'table, walk in and bar round');
+  assert.equal((src.match(/const stickerRunsHere = stickerRuns\(newTickets\.map\(t => t\.items\), labelCentres\(newTickets\.map\(t => t\.centreId\)\)\);/g) || []).length, 3, 'table, walk in and bar round, counting labels only (5.12.280)');
   assert.equal((src.match(/meta: t\.meta, stickerRun: stickerRunsHere\[ti\],/g) || []).length, 3);
-  has(src, "const runsInOrder = stickerRuns(Object.values(byCentre));\n      const centreRuns = new Map(Object.keys(byCentre).map((id, i) => [id, runsInOrder[i]]));", 'channel orders');
+  has(src, "const runsInOrder = stickerRuns(Object.values(byCentre), labelCentres(Object.keys(byCentre)));\n      const centreRuns = new Map(Object.keys(byCentre).map((id, i) => [id, runsInOrder[i]]));", 'channel orders');
   has(src, "meta: _kdsMeta || null, stickerRun: centreRuns.get(centreId),");
 });
 
