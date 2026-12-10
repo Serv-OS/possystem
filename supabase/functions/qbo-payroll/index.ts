@@ -27,7 +27,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { secondStepRefusal } from '../_shared/second-step.ts';
 import { accessFor, qboApi, qboQueryAll, QboError } from '../_shared/qbo.ts';
 import {
-  employeeGaps, employeeBody, employeeInStep, suggestQboMatches, dayHours, timeActivityBody, hoursPlan, qboPayrollGaps,
+  employeeGaps, employeeBody, employeeInStep, employeeNumberFor, suggestQboMatches, dayHours, timeActivityBody, hoursPlan, qboPayrollGaps,
 } from '../_shared/qboPayrollPlan.js';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
@@ -126,12 +126,33 @@ async function saveLink(employer: any, personKey: string, employeeId: string | n
   if (error) throw new Error(`Could not keep the match: ${error.message}`);
 }
 
+/** 5.12.268: every employee number in use, in ServOS (number -> person) and on QuickBooks employees. */
+function numberBook(people: any[], employees: any[]) {
+  const servos: Record<string, string> = {};
+  people.forEach((p: any) => { if (p.payrollNumber) servos[String(p.payrollNumber)] = p.key; });
+  return { servos, quickbooks: employees.map((e: any) => String(e?.EmployeeNumber || '').trim()).filter(Boolean) };
+}
+
+/** Settle one person's employee number before they are sent, and keep it in ServOS when it is new. */
+async function settleNumber(ctx: any, p: any, existing: any, book: any) {
+  const n = employeeNumberFor(p, existing, book);
+  if (!n.number || !n.save) return;
+  const { error } = await sb.from('wf_payroll_ids').upsert({
+    org_id: ctx.employer.orgId, employer_id: ctx.employer.id, person_key: p.key,
+    payroll_number: n.number, updated_at: new Date().toISOString(),
+  }, { onConflict: 'employer_id,person_key' });
+  if (error) throw new Error(`Could not keep the employee number: ${error.message}`);
+  if (p.payrollNumber && book.servos[p.payrollNumber] === p.key) delete book.servos[p.payrollNumber];
+  p.payrollNumber = n.number; book.servos[n.number] = p.key;
+  if (p.recordIds?.length) await sb.from('wf_staff').update({ payroll_employee_id: n.number }).in('id', p.recordIds);
+}
+
 /**
  * Make or update ONE person's QuickBooks employee. Returns what happened in a word.
  * A person not matched yet is first looked for by name (and date of birth), so somebody already
  * in QuickBooks is never made twice.
  */
-async function syncEmployee(ctx: any, conn: any, token: string, payrollOn: boolean, p: any, employees: any[], taken: Set<string>, userId: string, locationId: string) {
+async function syncEmployee(ctx: any, conn: any, token: string, payrollOn: boolean, p: any, employees: any[], taken: Set<string>, userId: string, locationId: string, book: any) {
   const refId = `${ctx.employer.id}:${p.key}`;
   try {
     let existing = p.employeeId ? employees.find((e) => String(e.Id) === String(p.employeeId)) : null;
@@ -144,6 +165,7 @@ async function syncEmployee(ctx: any, conn: any, token: string, payrollOn: boole
       if (!p.active) return { key: p.key, name: p.name, result: 'left_never_sent' };
       const gaps = employeeGaps(p, { payrollOn });
       if (gaps.length) return { key: p.key, name: p.name, result: 'needs', error: gaps.join(' ') };
+      await settleNumber(ctx, p, null, book);
       const made = await qboApi(conn, token, '/employee', { method: 'POST', body: employeeBody(p, { payrollOn }), requestId: `emp-${p.key}`.slice(0, 50) });
       const id = made?.Employee?.Id ? String(made.Employee.Id) : null;
       if (!id) throw new Error('QuickBooks did not answer with the new employee.');
@@ -152,6 +174,7 @@ async function syncEmployee(ctx: any, conn: any, token: string, payrollOn: boole
       await writeLog(locationId, conn.realm_id, 'payroll_employee', refId, { qbo_id: id, status: 'ok', intuit_tid: made._tid || null, detail: { made: true, by: userId } });
       return { key: p.key, name: p.name, result: 'made', employeeId: id };
     }
+    await settleNumber(ctx, p, existing, book);
     if (employeeInStep(p, existing)) return { key: p.key, name: p.name, result: 'in_step', employeeId: String(existing.Id) };
     const up = await qboApi(conn, token, '/employee', { method: 'POST', body: employeeBody(p, { payrollOn, existing }) });
     await writeLog(locationId, conn.realm_id, 'payroll_employee', refId, { qbo_id: String(existing.Id), status: 'ok', intuit_tid: up._tid || null, detail: { updated: true, left: !!p.leaverDate, by: userId } });
@@ -223,7 +246,7 @@ Deno.serve(async (req) => {
       const p = people.find((x: any) => x.key === (rec.person_id || rec.id));
       if (!p) return json({ ok: true, skipped: 'Not found.' });
       const taken = new Set<string>(people.map((x: any) => x.employeeId).filter(Boolean).map(String));
-      return json({ ok: true, result: await syncEmployee(ctx, conn, token, payrollOn, p, employees, taken, acc.userId, locationId) });
+      return json({ ok: true, result: await syncEmployee(ctx, conn, token, payrollOn, p, employees, taken, acc.userId, locationId, numberBook(people, employees)) });
     }
 
     if (action === 'people' || action === 'employees' || action === 'send') {
@@ -240,9 +263,10 @@ Deno.serve(async (req) => {
       if (action === 'employees') {
         const only = Array.isArray(body.personKeys) && body.personKeys.length ? new Set(body.personKeys.map(String)) : null;
         const results: any[] = [];
+        const book = numberBook(people, employees);
         for (const p of people) {
           if (only && !only.has(p.key)) continue;
-          const r = await syncEmployee(ctx, conn, token, payrollOn, p, employees, taken, acc.userId, locationId);
+          const r = await syncEmployee(ctx, conn, token, payrollOn, p, employees, taken, acc.userId, locationId, book);
           results.push(r);
           if ((r as any).stop) break;
         }

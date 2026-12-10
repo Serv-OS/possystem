@@ -87,6 +87,7 @@ export default function WfEmployerCard({ ctx, staff, currency, showToast }) {
         .filter(([k, v]) => (ids.get(k)?.payrollNumber || '') !== String(v || '').trim())
         .map(([personKeyValue, payrollNumber]) => ({ personKey: personKeyValue, payrollNumber }));
       await wf.savePayrollNumbers(current.id, orgId, rows);
+      await wf.showPayrollNumbersOnPeople(rows.flatMap((r) => list.filter((x) => personKey(x) === r.personKey).map((x) => ({ staffId: x.id, payrollNumber: r.payrollNumber }))));
       showToast?.(rows.length ? `Saved ${rows.length} payroll number${rows.length === 1 ? '' : 's'}` : 'Nothing changed', 'success');
       setIds(await wf.loadPayrollIds(current.id));
     } catch (e) { showToast?.('Could not save: ' + e.message, 'error'); }
@@ -140,7 +141,7 @@ export default function WfEmployerCard({ ctx, staff, currency, showToast }) {
           {current && people.length > 0 && (
             <div style={{ marginTop: 16 }}>
               <div style={{ fontSize:17, fontWeight: 700, marginBottom: 4 }}>Payroll numbers at {current.legalName}</div>
-              <div style={{ fontSize:15, color: 'var(--t3)', marginBottom: 8 }}>The number each person has with this employer&apos;s payroll. Someone who also works for another employer has a different number there.</div>
+              <div style={{ fontSize:15, color: 'var(--t3)', marginBottom: 8 }}>Given by themselves when a person is added. Change one only if this employer&apos;s payroll already uses a different number. Someone who also works for another employer has a different number there.</div>
               <div style={{ display: 'grid', gridTemplateColumns: 'minmax(160px, 260px) 180px', gap: '6px 12px', alignItems: 'center' }}>
                 {people.map((s) => { const k = personKey(s); return (
                   <FragmentRow key={k} name={s.name} value={numbers[k] ?? ''} onChange={(v) => setNumbers((n) => ({ ...n, [k]: v.slice(0, 40) }))} />
