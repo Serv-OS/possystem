@@ -12,6 +12,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { buildGiftTheme, fetchGiftBranding, formatAmount } from '../gift/giftHelpers';
 import { firstNameOf } from '../../lib/customerInitials';
+import { pendingSignUp } from '../../lib/portalSignUp';
 import { readProfileReply, customerAfterSave, isSignInAgain } from '../../lib/portalProfileReply';
 import { portalLoyaltyView } from '../../lib/portalLoyaltyView';
 import { Icon, EmojiIcon } from '../../components/ServOSIcons';
@@ -231,7 +232,11 @@ export default function CustomerPortal({ location }) {
         company_id: location.company_id,
         location_id: location.ops_location_id || location.id,
       });
-      setScreen('otp');
+      // 5.12.278: "Resend code" on the sign up code screen calls this too. It used to drop the
+      // person onto the SIGN IN code screen, so the code then signed them in with none of the
+      // details they had just typed (Peter, Mozz, 10 Dec 2026: "added me as unnamed despite me
+      // filling in the form"). A resend now stays on the screen it was pressed on.
+      setScreen((cur) => (cur === 'register_otp' ? 'register_otp' : 'otp'));
     } catch (e) {
       setError(e.message);
     } finally {
@@ -284,8 +289,12 @@ export default function CustomerPortal({ location }) {
         setStampCards(data.stamp_cards || []);
 
         // If this verification came from the registration flow,
-        // save the pre-collected profile data now
-        if (screen === 'register_otp' && regData) {
+        // save the pre-collected profile data now.
+        // 5.12.278: decided by the sign up details themselves (typed for THIS number), not by which
+        // screen is showing, so nothing that changes the screen can lose them again.
+        const signUp = pendingSignUp(regData, phone);
+        if (signUp) {
+          let savedOk = false;
           try {
             const saved = await callPortal({
               action: 'update_profile',
@@ -293,20 +302,22 @@ export default function CustomerPortal({ location }) {
               phone: phone.replace(/\s+/g, ''),
               company_id: location.company_id,
               location_id: location.ops_location_id || location.id,
-              name: regData.name,
-              email: regData.email || null,
-              birthday: regData.birthday || null,
-              marketing_opt_in: regData.marketingOptIn,
+              name: signUp.name,
+              email: signUp.email || null,
+              birthday: signUp.birthday || null,
+              marketing_opt_in: signUp.marketingOptIn,
             });
             const reply = applyProfileReply(saved);
             if (!reply.joined) {
-              setCustomer(c => customerAfterSave(c, { name: regData.name, email: regData.email }, reply));
+              setCustomer(c => customerAfterSave(c, { name: signUp.name, email: signUp.email }, reply));
             }
             setRegData(null);
+            savedOk = true;
           } catch (profileErr) {
             console.warn('[Portal] Profile save after reg:', profileErr?.message);
           }
-          setScreen('dashboard');
+          // The details did not save: ask for them again now, never leave an account with no name.
+          setScreen(savedOk || data.customer?.name ? 'dashboard' : 'register');
         } else if (!data.customer?.name) {
           // Existing sign-in flow: if customer has no name, show
           // the signup form before the dashboard so they complete their profile.
