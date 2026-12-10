@@ -58,3 +58,16 @@ test('the order screen asks once per customer, never per item', () => {
   assert.ok(effect.includes('offersFor(customer)'));
   assert.ok(src.includes('}, [who]);'));
 });
+
+test('5.12.282: reads start before the checks, writes only after them', () => {
+  const src = fs.readFileSync(new URL('../../supabase/functions/promo-redeem/index.ts', import.meta.url), 'utf8');
+  const auto = src.slice(src.indexOf("if (action === 'auto')"), src.indexOf("if (action === 'redeem')"));
+  const gate = auto.indexOf('checkLoyaltyAuthority(');
+  assert.ok(auto.indexOf('venueFacts(locationId)') < auto.indexOf('authenticateCaller(req)'));
+  assert.ok(gate > 0 && auto.indexOf('if (!gate.allow) return gate.response') < auto.indexOf('ensureAutoCode('));
+  assert.ok(auto.indexOf('if (!gate.allow) return gate.response') < auto.indexOf('read = await offersP'));
+  // the part that runs before the checks never writes
+  const before = auto.slice(0, auto.indexOf('authenticateCaller(req)'));
+  assert.ok(!/ensureAutoCode\(|\.insert\(|\.update\(|\.rpc\(/.test(before));
+  assert.ok(/VENUE_TTL_MS = 10 \* 60 \* 1000/.test(src) && /OFFERS_TTL_MS = 60 \* 1000/.test(src));
+});

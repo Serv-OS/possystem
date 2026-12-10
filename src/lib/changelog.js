@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    v: '5.12.282',
+    date: '10 Dec 2026',
+    items: [
+      'Putting a customer on a POS order is quicker. The check for their automatic discount now does its reads at the same time, and remembers the venue details and the list of automatic offers for a short while.',
+      'A change to an automatic discount in Back Office can take up to 3 minutes to reach a POS.',
+    ],
+  },
+  {
     v: '5.12.281',
     date: '10 Dec 2026',
     items: [
