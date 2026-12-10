@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    v: '5.12.274',
+    date: '10 Dec 2026',
+    items: [
+      'Discounts for a segment: the discount now shows on the POS order screen as soon as the customer is added to the order, as an AUTO line like the other automatic discounts. The total, the Pay button and the customer display all show the price after it.',
+      'It updates as items are added or removed. The payment screen opens with the discount already on the bill.',
+    ],
+  },
+  {
     v: '5.12.273',
     date: '10 Dec 2026',
     items: [

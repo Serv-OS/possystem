@@ -868,7 +868,7 @@ async function retireReaderLegs(closedCheckId, legs) {
 // shaped { exclusiveTax, tax } with the given promo / loyalty credits in the tax
 // basis. POSSurface passes getPOSTotals, BarSurface its tab bill. Without it the
 // modal behaves exactly as before (no credit lowers the tax).
-export default function CheckoutModal({ items, subtotal, service, deliveryFee = 0, total: grossTotal, taxFor, tipBasis, orderType, covers, tableId, tabName, customer, onClose, onComplete }) {
+export default function CheckoutModal({ items, subtotal, service, deliveryFee = 0, total: grossTotal, taxFor, tipBasis, orderType, covers, tableId, tabName, customer, autoPromo = null, onClose, onComplete }) {
   const compact = useCompact();
   const { deviceConfig, myDrawer, pendingLoyaltyReward, setPendingLoyaltyReward } = useStore();
   // v5.5.731: while checkout is open, hold the auto-sign-out guard so an idle timeout can't sign the
@@ -939,6 +939,12 @@ export default function CheckoutModal({ items, subtotal, service, deliveryFee = 
   // (lib/orderPlacedFrom.js) starts with that promo held: taken off as a promo tender, VAT left on
   // the goods, as its pay now check books it; alreadyRedeemed, so the store never uses it again.
   const [promoApplied, setPromoApplied] = useState(() => placedPromoFor(useStore.getState().walkInOrder, { tableId, orderType }));   // { code, code_id, offer_id, type, value, amount, label }
+  // 5.12.274: the segment discount the order screen already shows (lib/useSegmentDiscount.js) is held
+  // from the first paint, so the bill opens with it on. The effect further down still asks the
+  // server again and keeps, replaces or removes it.
+  const [seedAuto] = useState(() => (!promoApplied && autoPromo?.auto && autoPromo.code ? autoPromo : null));
+  const seedAutoDone = useRef(false);
+  if (!seedAutoDone.current) { seedAutoDone.current = true; if (seedAuto) setPromoApplied(seedAuto); }
   // loyaltyApplied: { reward_id, reward_name, points_deducted, discount_type, discount_value, idempotency_key }
 
   // Loyalty discount applied to total
@@ -1308,7 +1314,7 @@ export default function CheckoutModal({ items, subtotal, service, deliveryFee = 
   // it is not put back on this bill. Asked again when the basket's value changes. Like a typed
   // code, an answer that lands after Card was pressed is not applied (billLockedNow).
   const autoPromoOff = useRef(false);     // staff took the automatic offer off this bill
-  const autoPromoHeld = useRef(false);    // an automatic offer is on the bill because this effect put it there
+  const autoPromoHeld = useRef(!!seedAuto);    // an automatic offer is on the bill because this effect put it there
   const autoPromoKey = useRef('');
   const promoKind = !promoApplied ? 'none' : promoApplied.auto ? 'auto' : 'held';
   useEffect(() => {
