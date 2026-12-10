@@ -217,7 +217,7 @@ test('7. the wiring: both pages, both checkouts, the status page and catering-re
   const oc = read('../../surfaces/online/OnlineCheckout.jsx');
   assert.match(oc, /course: l\.noKitchen \? 0 : 1,\n\s+\.\.\.comboFieldsOf\(l\),/);
   assert.match(oc, /const items = linesWithoutPicks\(cart\)\.map\(\(l, i\) => \(\{/);
-  // 5.12.270: three callers now (validate, the automatic segment offer, the redeem), the same lines each.
+  // 5.12.271: three callers now (validate, the automatic segment offer, the redeem), the same lines each.
   assert.equal((oc.match(/promoBasketLines\(linesWithoutPicks\(cart\), \{ modsInPrice: false \}\)/g) || []).length, 3);
   assert.ok(!/promoBasketLines\(cart,/.test(oc));
   assert.match(oc, /const cheapest = \[\.\.\.linesWithoutPicks\(cart\)\]\.sort/);

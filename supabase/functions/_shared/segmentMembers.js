@@ -1,4 +1,4 @@
-// supabase/functions/_shared/segmentMembers.js (5.12.270)
+// supabase/functions/_shared/segmentMembers.js (5.12.271)
 //
 // HAND PICKED PEOPLE in a segment (Peter, 10 Dec 2026: "a way to add someone to a list and that
 // then = a discount ... use segments"). A segment rule can say "is on this segment's hand picked

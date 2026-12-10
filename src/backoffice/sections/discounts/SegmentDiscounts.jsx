@@ -1,4 +1,4 @@
-// src/backoffice/sections/discounts/SegmentDiscounts.jsx (5.12.270)
+// src/backoffice/sections/discounts/SegmentDiscounts.jsx (5.12.271)
 //
 // Discounts, Automatic discounts: "Discounts for a segment". Peter, 10 Dec 2026: "a way to add
 // someone to a list and that then = a discount ... people that always get 100% off", tied to a

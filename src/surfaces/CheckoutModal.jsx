@@ -1300,7 +1300,7 @@ export default function CheckoutModal({ items, subtotal, service, deliveryFee = 
   // tipBasis is that figure (POSSurface and BarSurface pass the bill's discounted goods).
   const promoBasis = promoBasketValue({ discountedSub: Number.isFinite(Number(tipBasis)) ? Number(tipBasis) : null, subtotal });
 
-  // 5.12.270 (Peter, 10 Dec 2026: "add someone to a list and that then = a discount"): an offer
+  // 5.12.271 (Peter, 10 Dec 2026: "add someone to a list and that then = a discount"): an offer
   // given automatically to a SEGMENT the customer is in. Once the customer on the order is known
   // (their phone found them), the server is asked; its answer is the customer's own code, held
   // exactly like a typed one (same redeem, same receipt line, same refund path). A typed code or a

@@ -98,7 +98,7 @@ async function evaluate(codeStr: string, locationId: string, customerId: string 
   const nowMs = Date.now();
   if (offer.valid_from && new Date(offer.valid_from).getTime() > nowMs) return { reason: 'not_yet_active' as const, row, offer };
   if (offer.valid_to && new Date(offer.valid_to).getTime() < nowMs) return { reason: 'expired' as const, row, offer };
-  // 5.12.270: an offer given automatically to a SEGMENT. Its codes are personal (made by the
+  // 5.12.271: an offer given automatically to a SEGMENT. Its codes are personal (made by the
   // 'auto' action for one member), so the code alone is never enough: the customer must be known,
   // must be the code's owner, and must still be in the segment right now.
   if (offer.auto_segment_id) {
@@ -131,7 +131,7 @@ async function evaluate(codeStr: string, locationId: string, customerId: string 
   return { row, offer, discount, effectiveCustomerId };
 }
 
-// 5.12.270: the member's own code for an offer given to a segment. One live code per (offer,
+// 5.12.271: the member's own code for an offer given to a segment. One live code per (offer,
 // customer): found and kept alive, or made. It lasts a day from the last time it was asked for, so
 // a code is never good for long after its owner stops being asked about (the checkout asks every
 // time), and it can be used any number of times (how often is the offer's own per person limit).
@@ -183,7 +183,7 @@ Deno.serve(async (req) => {
     return json({ valid: true, discount: ev.discount, offer: { id: ev.offer.id, name: ev.offer.name }, code_id: ev.row.id });
   }
 
-  // ── 5.12.270: auto { location_id, customer_id, basket, member_token?, channel? } ─────────────
+  // ── 5.12.271: auto { location_id, customer_id, basket, member_token?, channel? } ─────────────
   // "Does this customer have an offer that is given automatically?" Asked by a checkout once it
   // knows who the customer is. For every active offer tied to a segment the customer is in, the
   // customer's own code is found (or made) and the offer worked out on this basket; the one worth

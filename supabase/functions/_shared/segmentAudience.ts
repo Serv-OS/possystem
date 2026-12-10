@@ -30,7 +30,7 @@ export async function handPickedIds(sb: any, orgId: string, segmentId: string): 
 /** The definition with its hand picked and loyalty rules decided (customer id lists). Safe on a definition without any. */
 export async function expandAudience(sb: any, orgId: string, def0: any): Promise<any> {
   if (!def0 || typeof def0 !== 'object') return def0;
-  // 5.12.270: "is on this segment's hand picked list" first (no Platform read needed).
+  // 5.12.271: "is on this segment's hand picked list" first (no Platform read needed).
   let def = def0;
   const picked = collectHandPicked(def0);
   if (picked.length) {
@@ -71,7 +71,7 @@ export async function resolveAudience(sb: any, orgId: string, def: any, limit?: 
 }
 
 /**
- * 5.12.270: is this ONE customer in the segment right now? Used at checkout by an offer that is
+ * 5.12.271: is this ONE customer in the segment right now? Used at checkout by an offer that is
  * given automatically to a segment (promo-redeem), so it must never say yes by mistake:
  *   - the segment must be this org's and active, the customer this org's and not deleted;
  *   - a segment that is only its hand picked list is one row read;

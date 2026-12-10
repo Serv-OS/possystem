@@ -697,7 +697,7 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
     }
   };
 
-  // 5.12.270 (Peter, 10 Dec 2026): an offer given automatically to a SEGMENT the signed in member
+  // 5.12.271 (Peter, 10 Dec 2026): an offer given automatically to a SEGMENT the signed in member
   // is in. The server is asked with the member's own session (nobody can ask for someone else);
   // its answer is the member's own code, held and placed exactly like a typed one, so the order's
   // server side checks treat it the same. A typed code is never replaced; taking it off keeps it

@@ -297,12 +297,19 @@ Deno.serve(async (req) => {
       const siteNames = [...new Set(Object.values(names))].filter(Boolean).join(', ');
 
       const rows = people.map((p: any) => {
-        const dh = dayHours(sheets.filter((t) => p.recordIds.includes(t.staff_id)), { start, end });
+        // 5.12.269 (Peter, 10 Dec 2026: "payroll needs to be approved in our system lock the time sheets
+        // and then send"): only hours in an APPROVED pay run go to QuickBooks. Approving payroll marks
+        // its timesheets paid and the database then refuses any change to them, so what is sent can
+        // never differ from what was approved. Approved timesheets not yet in a run wait.
+        const mine = sheets.filter((t) => p.recordIds.includes(t.staff_id));
+        const dh = dayHours(mine.filter((t) => t.status === 'paid'), { start, end });
+        const all = dayHours(mine, { start, end });
+        const waitingHours = Math.max(0, Math.round((all.hours - dh.hours) * 100) / 100);
         const log = logBy[p.key];
         return {
           key: p.key, name: p.name, employeeId: p.employeeId, suggested: suggestions[p.key] || null,
           needs: p.employeeId ? [] : employeeGaps(p, { payrollOn }), left: !p.active,
-          hours: dh.hours, days: dh.days, pending: dh.pending, sentDays: log?.detail?.days || {},
+          hours: dh.hours, days: dh.days, pending: all.pending, waitingHours, sentDays: log?.detail?.days || {},
           sent: log ? { status: log.status, at: log.updated_at, hours: log.detail?.hours ?? null, error: log.detail?.error || null } : null,
         };
       });
@@ -316,6 +323,11 @@ Deno.serve(async (req) => {
       }
 
       // send
+      if (!rows.some((r: any) => r.hours > 0 || Object.keys(r.sentDays || {}).length)) {
+        return json({ ok: false, error: rows.some((r: any) => r.waitingHours > 0 || r.pending > 0)
+          ? 'Payroll for this period is not approved yet. In Workforce, Payroll, press Run payroll, check it, then Approve. The hours go to QuickBooks when you approve.'
+          : 'There are no approved hours in this pay period.' });
+      }
       const only = Array.isArray(body.personKeys) && body.personKeys.length ? new Set(body.personKeys.map(String)) : null;
       const perEmployee: Record<string, number> = {};
       rows.forEach((r: any) => { if (r.employeeId) perEmployee[r.employeeId] = (perEmployee[r.employeeId] || 0) + 1; });

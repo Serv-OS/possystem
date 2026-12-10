@@ -43,7 +43,7 @@ const S = {
 };
 
 const FIELDS = [
-  // 5.12.270: people added by hand (segment_members). The list is this segment's own.
+  // 5.12.271: people added by hand (segment_members). The list is this segment's own.
   { v: 'hand_picked', l: 'Hand picked people', t: 'picked', g: 'Hand picked' },
   // 5.12.57: read when shown, so it names the venue's own money ($ at a US venue).
   { v: 'lifetime_revenue', get l() { return `Total spend (${currencySymbol()})`; }, t: 'num', g: 'Visits and spend' },
@@ -177,7 +177,7 @@ function MenuPicker({ kind, picks, onChange, catalogue }) {
   );
 }
 
-// 5.12.270: the people added to this segment by hand. Search by name, phone or email, pick, done.
+// 5.12.271: the people added to this segment by hand. Search by name, phone or email, pick, done.
 // hp = { segId, saved, ensureSaved(), call(action, extra) } from the page. A new segment is saved
 // the first time somebody is added (the list belongs to a saved segment).
 function HandPicked({ hp }) {
@@ -365,7 +365,7 @@ export default function Segments() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // 5.12.270: a hand picked rule names its own segment, so a new segment gets its id up front.
+  // 5.12.271: a hand picked rule names its own segment, so a new segment gets its id up front.
   const stampPicked = (r, segId) => (isGroup(r) ? { ...r, rules: r.rules.map((x) => stampPicked(x, segId)) } : (r.field === 'hand_picked' ? { ...r, value: { segment: segId } } : r));
   const definitionOf = (e) => ({ match: e.match, rules: e.rules.map(toWire).map((r) => stampPicked(r, e.id)) });
 

@@ -1142,7 +1142,7 @@ export default function KioskApp({ kioskId, onUnpair }) {
     ? Math.max(0, +(exclusiveTax - (Number(creditedTaxBreakdown.exclusiveTax) || 0)).toFixed(2)) : 0;
   const chargedTaxBreakdown = taxRelief > 0 ? creditedTaxBreakdown : taxBreakdown;
   const grandTotal = Math.max(0, total - loyaltyCredit - giftCardCredit - promoCredit - taxRelief);
-  // 5.12.270 (Peter, 10 Dec 2026): an offer given automatically to a SEGMENT the signed in member
+  // 5.12.271 (Peter, 10 Dec 2026): an offer given automatically to a SEGMENT the signed in member
   // is in. Asked once the member has signed in with their phone code; the answer is the member's
   // own code, held exactly like a typed one (same checks, same redeem at submit). A typed code is
   // never replaced. Asked again when the basket's value changes. It sits AFTER the totals and the

@@ -1,4 +1,4 @@
-// src/lib/segmentMembers.test.js (5.12.270): hand picked people in a segment, and the rule that a
+// src/lib/segmentMembers.test.js (5.12.271): hand picked people in a segment, and the rule that a
 // segment may drive an automatic offer only when it can never turn into "everybody".
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

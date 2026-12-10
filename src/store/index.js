@@ -7569,7 +7569,7 @@ export const useStore = create((set, get) => ({
       kind: 'promo',
       code: promo.code,
       locationId: locId,
-      // 5.12.270: an offer given automatically to a segment is the customer's own code, and the
+      // 5.12.271: an offer given automatically to a segment is the customer's own code, and the
       // server only records it for that customer (the id the checkout found them by).
       customerId: promo.customerId || customer?.customerId || customer?.id || null,
       staffId: staff?.id || null,

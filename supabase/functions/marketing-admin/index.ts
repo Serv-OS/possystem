@@ -78,7 +78,7 @@ Deno.serve(async (req) => {
       if (!sc.ok) return json({ error: sc.error }, sc.status);
       row.venue_ids = sc.ids;
     }
-    // 5.12.270: "Give automatically to a segment". The segment must be this org's, and one an
+    // 5.12.271: "Give automatically to a segment". The segment must be this org's, and one an
     // offer can check safely (a segment with a rule the resolver would ignore would otherwise be
     // "everybody": _shared/segmentMembers.js). The key is only written when it is being set, or
     // cleared on an offer that had one, so a save still works before migration 20270117a.

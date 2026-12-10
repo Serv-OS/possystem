@@ -110,11 +110,17 @@ export function addressChangeProblem(next, prev, country = 'UK') {
   return parts.street ? null : 'Add your house number and street as well.';
 }
 
-/** An address the search found ({ line1, city, postcode, full }) as the two boxes. */
+/** An address the search found ({ line1, city, state, postcode, full }) as the two boxes. */
 export function fromLookup(found, country = 'UK') {
   if (!found) return { street: '', postcode: '' };
   const whole = splitAddress(found.full || found.label || '', country);
   const postcode = normalisePostcode(found.postcode, country) || whole.postcode;
+  // 5.12.270: US, with the search's own parts: 'street, city, ST', the way payroll needs it (the
+  // full text says 'California', which QuickBooks Payroll does not take).
+  const st = String(found.state || '').trim().toUpperCase();
+  if (country === 'US' && /^[A-Z]{2}$/.test(st) && String(found.line1 || '').trim() && String(found.city || '').trim()) {
+    return { street: `${String(found.line1).trim()}, ${String(found.city).trim()}, ${st}`, postcode };
+  }
   // US: the search's own full address carries the state ("..., Salt Lake City, Utah 84101"); line 1
   // and city alone would drop it.
   if (country === 'US' && whole.postcode && whole.street) return { street: whole.street, postcode };

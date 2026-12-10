@@ -179,7 +179,7 @@ export async function validatePromo({ code, locationId, customerId = null, subto
 }
 
 /**
- * 5.12.270: the offer given automatically to a segment the signed in member is in (promo-redeem
+ * 5.12.271: the offer given automatically to a segment the signed in member is in (promo-redeem
  * 'auto'). The answer is the member's own code, held like a typed one. { found, code, ... }.
  */
 export async function autoPromo({ locationId, customerId, memberToken = null, subtotal = 0, lines = null }) {

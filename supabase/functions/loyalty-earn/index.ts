@@ -231,7 +231,7 @@ async function adjustStamps(req: Request, caller: any, body: Record<string, unkn
 }
 
 /**
- * 5.12.270: how much of this check was taken off by an offer given automatically to a segment
+ * 5.12.271: how much of this check was taken off by an offer given automatically to a segment
  * (offers.auto_segment_id, migration 20270117a), in minor units. Read two ways so every channel is
  * covered: the redemption recorded against the check (online orders are used up by the server at
  * placing), else the promo line booked on the check itself (the POS and the kiosk book it before
@@ -464,7 +464,7 @@ Deno.serve(async (req) => {
     qualifyingMinor = Math.round(Number(subtotal || 0) * 100);
   }
 
-  // 5.12.270 (Peter, 10 Dec 2026: "100% off shouldn't get loyalty"): an offer given automatically
+  // 5.12.271 (Peter, 10 Dec 2026: "100% off shouldn't get loyalty"): an offer given automatically
   // to a segment (owners, friends and family ...) takes its discount off what earns. A sale it
   // made free earns nothing, points or stamps (the return just below); a part discount earns on
   // what was left to pay. Other promo codes earn exactly as before.

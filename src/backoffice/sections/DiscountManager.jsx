@@ -896,7 +896,7 @@ export default function DiscountManager() {
             )
           ))}
 
-          {/* 5.12.270: a discount everyone in a segment gets, with no code */}
+          {/* 5.12.271: a discount everyone in a segment gets, with no code */}
           {!editingRule && <SegmentDiscounts showToast={showToast} />}
         </>
       )}

@@ -17,6 +17,28 @@ export function mapboxToken() {
   return BUILTIN_MAPBOX_TOKEN.startsWith('pk.') ? BUILTIN_MAPBOX_TOKEN : '';
 }
 
+/** 5.12.270: the state or region as its short code ('CA'), from a Mapbox context region. '' when there is none. */
+export function regionCode(region) {
+  const r = region || {};
+  const code = String(r.region_code || '').trim() || String(r.region_code_full || '').split('-').pop().trim();
+  return /^[A-Za-z]{2,3}$/.test(code) ? code.toUpperCase() : '';
+}
+
+/**
+ * 5.12.270: what a suggestion reads as in the list. An address or street always shows its town,
+ * state and ZIP as well (Peter, 10 Dec 2026: "there are multiple of the same street name"), so two
+ * streets with one name can be told apart. A business shows its name, then where it is.
+ */
+export function suggestionLabel(s) {
+  const name = String(s?.name || '').trim();
+  const full = String(s?.full_address || '').trim();
+  const place = String(s?.place_formatted || '').trim();
+  if (s?.feature_type === 'poi') { const where = place || full || String(s?.address || '').trim(); return where ? `${name} \u2014 ${where}` : name; }
+  if (full) return full;
+  if (name && place) return place.toLowerCase().startsWith(name.toLowerCase()) ? place : `${name}, ${place}`;
+  return name || place || String(s?.address || '').trim();
+}
+
 /** Normalise one Mapbox v6 feature → { id, label, line1, city, postcode, lat, lng }. Pure. */
 export function normalizeMapboxFeature(f) {
   const p = (f && f.properties) || {};
@@ -31,6 +53,7 @@ export function normalizeMapboxFeature(f) {
   const city = (c.place && c.place.name) || (c.locality && c.locality.name) || (c.district && c.district.name) || '';
   const postcode = (c.postcode && c.postcode.name) || '';
   return {
+    state: regionCode(c.region),
     id: (f && (f.id || p.mapbox_id)) || `${lat},${lng}`,
     label: p.full_address || p.place_formatted || [line1, city, postcode].filter(Boolean).join(', '),
     line1, city, postcode,
@@ -72,13 +95,13 @@ export function newSessionToken() {
 }
 
 /** Autocomplete suggestions incl. businesses/POIs. Returns [{ id, label, name, isPoi, needsRetrieve }]. */
-export async function searchPlaces(query, { token, country = 'gb', limit = 7, proximity, sessionToken } = {}) {
+export async function searchPlaces(query, { token, country = 'gb', limit = 7, proximity, sessionToken, types = 'poi,address,street' } = {}) {
   const t = token || mapboxToken();
   const q = String(query || '').trim();
   if (!t || q.length < 3 || !sessionToken) return [];
   const params = new URLSearchParams({
     q, access_token: t, session_token: sessionToken, country,
-    types: 'poi,address,street', limit: String(limit), language: 'en',
+    types, limit: String(limit), language: 'en',
   });
   if (proximity && Number.isFinite(proximity.lat) && Number.isFinite(proximity.lng)) params.set('proximity', `${proximity.lng},${proximity.lat}`);
   try {
@@ -86,10 +109,8 @@ export async function searchPlaces(query, { token, country = 'gb', limit = 7, pr
     if (!res.ok) return [];
     const j = await res.json();
     return (j.suggestions || []).map((s) => {
-      const place = s.place_formatted || s.full_address || s.address || '';
       const isPoi = s.feature_type === 'poi';
-      return { id: s.mapbox_id, name: s.name || '', isPoi, needsRetrieve: true,
-        label: isPoi && place ? `${s.name} — ${place}` : (s.name || place) };
+      return { id: s.mapbox_id, name: s.name || '', isPoi, needsRetrieve: true, label: suggestionLabel(s) };
     }).filter((s) => s.id);
   } catch { return []; }
 }
@@ -120,6 +141,7 @@ export async function retrievePlace(mapboxId, { token, sessionToken } = {}) {
       line1, full: p.full_address || p.place_formatted || '',
       city: ctx.place?.name || ctx.locality?.name || ctx.district?.name || '',
       postcode: ctx.postcode?.name || '',
+      state: regionCode(ctx.region),
       lat: Number.isFinite(lat) ? lat : null,
       lng: Number.isFinite(lng) ? lng : null,
     };

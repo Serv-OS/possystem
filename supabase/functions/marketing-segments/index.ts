@@ -105,7 +105,7 @@ Deno.serve(async (req) => {
     return json({ venues: locs ?? [] });
   }
 
-  // ── 5.12.270: HAND PICKED PEOPLE (segment_members, migration 20270117a) ──────────────────────
+  // ── 5.12.271: HAND PICKED PEOPLE (segment_members, migration 20270117a) ──────────────────────
   //   customer_search { q }                 → { customers:[{id, name, phone, email}] } (this org, 10 at most)
   //   members         { id }                → { members:[{customer_id, name, phone, email, added_at, source}] }
   //   member_add      { id, customer_id }   → { ok }
@@ -193,7 +193,7 @@ Deno.serve(async (req) => {
   if (action === 'delete_segment') {
     const id = String(body.id ?? '').trim();
     if (!id) return json({ error: 'id required' }, 400);
-    // 5.12.270: a segment that gives an offer automatically is not deleted from under it (the
+    // 5.12.271: a segment that gives an offer automatically is not deleted from under it (the
     // offer would quietly turn into an ordinary one). Before migration 20270117a the read fails
     // and the delete goes ahead as it always did.
     const { data: tied } = await opsAdmin.from('offers').select('name').eq('org_id', org_id).eq('auto_segment_id', id).limit(3);
