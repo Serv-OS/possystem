@@ -110,6 +110,7 @@ import { upsertCustomerRow, autoJoinCustomer } from '../lib/customerAutoJoinRun.
 import { searchPhonelessMembers, linkOrderCustomer, linkRefused } from '../lib/customerLinkRun.js';
 import { phonelessResults } from '../lib/customerLink.js';
 import { parseCustomerScan, scanWelcome } from '../lib/customerScan.js';
+import { allergyWords, joinAllergy } from '../lib/allergyDeclared.js';
 import { fetchCustomerByPhone, normalisePhone as phoneKeyOfVenue, activePhoneRegion } from '../lib/customerLookup';
 import { phoneVariants } from '../lib/customerAutoJoin.js';
 
@@ -3993,11 +3994,15 @@ export const useStore = create((set, get) => ({
       const session = table?.session;
       const pendingItems = session?.items?.filter(isUnsentLine) || [];
       const firedOnSend = computeFiredOnSend(session?.items || []);
+      // 5.12.282: the allergies selected on the POS now, plus any this table was already sent with
+      // (a later round still warns the kitchen even if the POS selection was cleared in between).
+      const tableAllergy = joinAllergy(session?.allergy, allergyWords(get().allergens, ALLERGEN_DEFS));
       const tableMeta = buildTicketMeta({
         channel: 'table', isTable: true,
         customerName: session?.customer?.name,
         source: thisDeviceName(), staff: staff?.name,
         note: joinNotes(session?.orderNote, session?.customer?.notes),
+        allergy: tableAllergy,
       });
       const newTickets = createKdsTickets(pendingItems, table?.label || targetTableId, staff?.name || 'Server', session?.covers || 2, firedOnSend, tableMeta);
       // Route print jobs for each ticket (fires to mapped printer per centre)
@@ -4048,7 +4053,7 @@ export const useStore = create((set, get) => ({
             return { ...i, fired: firedCourses.includes(i.course), status: 'sent' };
           });
           const subtotal=items.reduce((s,i)=>s+i.price*i.qty,0);
-          return {...t, status:'occupied', session:{...t.session, items, firedCourses, sentAt:t.session.sentAt||Date.now(), server:staff?.name||t.session.server, subtotal, total:subtotal*1.125, lastUpdated: Date.now() }};
+          return {...t, status:'occupied', session:{...t.session, ...(tableAllergy.length ? { allergy: tableAllergy } : {}), items, firedCourses, sentAt:t.session.sentAt||Date.now(), server:staff?.name||t.session.server, subtotal, total:subtotal*1.125, lastUpdated: Date.now() }};
         }),
         kdsTickets: [...s.kdsTickets, ...newTickets],
       }));
@@ -4149,6 +4154,7 @@ export const useStore = create((set, get) => ({
         source: thisDeviceName(), staff: staff?.name,
         note: joinNotes(order.orderNote, customer?.notes),
         newCustomer,
+        allergy: allergyWords(get().allergens, ALLERGEN_DEFS),   // 5.12.282: selected on the POS when sent
       });
       const newTickets = createKdsTickets(pendingItems, label, staff?.name || 'Server', walkInCovers, wiFiredOnSend, walkInMeta);
       // v4.6.5 Bug 3: walk-in / takeaway / collection / delivery orders must ALSO route
@@ -5734,7 +5740,7 @@ export const useStore = create((set, get) => ({
         sentAt: Date.now(), minutes: 0,
         firedCourses: [0, 1], allCourses: [1],
         // v5.8.66: a bar round is Dine-in by name, the tab name as the headline (Peter).
-        meta: buildTicketMeta({ channel: 'bar', customerName: tab.name || null, source: thisDeviceName(), staff: staffName }),
+        meta: buildTicketMeta({ channel: 'bar', customerName: tab.name || null, source: thisDeviceName(), staff: staffName, allergy: allergyWords(get().allergens, ALLERGEN_DEFS) }),
         items: centreItems.map(i => ({
           qty: i.qty,
           name: tillKitchenName(i),
@@ -9161,6 +9167,7 @@ export const useStore = create((set, get) => ({
           const r = await printService.printItemSticker({
             meta: job.meta || null, table: job.tableLabel || '', centreName: centre?.name || job.printerName || 'Kitchen',
             item: units[i], index: offset + i + 1, total, sentAt: basePrintJob.sentAt, delivery: job.delivery || null,
+            allergy: job.meta?.allergy || null,   // 5.12.282
             reprint: !!job.reprint, newCustomer: job.newCustomer === true,
           }, printerId, { idempotencyKey: `${idempotencyKey}-i${i}` });
           if (!r?.ok) allOk = false; else lastJobId = r.jobId;
@@ -9198,6 +9205,7 @@ export const useStore = create((set, get) => ({
             reprint: !!job.reprint,           // v5.7.72: duplicate docket — banner, never a new order
             itemLabel: job.itemLabel || undefined,   // 30 Sep 2026: "** VOID **" on a void docket
             newCustomer: job.newCustomer === true,   // 5 Nov 2026: "** NEW CUSTOMER **" (Order details pop up)
+            allergy: job.meta?.allergy || null,      // 5.12.282: "ALLERGY: ..." selected on the POS
           }, printerId, { idempotencyKey });
 
       // Any outcome here is "first attempt done". PrintRetrier handles persistent retries.

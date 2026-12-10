@@ -24,6 +24,7 @@
 // with .eq('table_label', table.label). Never change what goes in that column.
 
 import { resolveLocalDateTime } from '../openingHours.js';
+import { cleanAllergy } from '../allergyDeclared.js';
 
 /**
  * Order type colours and labels. Delivery is Peter's fifth type (14 Sep 2026), drive thru
@@ -101,7 +102,10 @@ export function shortRef(ref) {
  *               ready or collected when the last screen bumps (src/lib/kds/kdsAutoStatus.js).
  *               null for a table or bar tab send, which has no order_queue row.
  */
-export function buildTicketMeta({ channel, orderType, isTable = false, customerName, orderRef, appCode, source, staff, note, newCustomer = false } = {}) {
+export function buildTicketMeta({ channel, orderType, isTable = false, customerName, orderRef, appCode, source, staff, note, newCustomer = false, allergy = null } = {}) {
+  // 5.12.282: the allergies selected on the POS when the order was sent (lib/allergyDeclared.js).
+  // The key exists only when there are some, so a ticket with none is exactly as it always was.
+  const allergyList = cleanAllergy(allergy);
   const ch = clean(channel);
   const table = !!isTable || ch === 'table';
   // Tables show no number (Peter, 14 Sep 2026). Bar tabs have no order number either.
@@ -120,6 +124,7 @@ export function buildTicketMeta({ channel, orderType, isTable = false, customerN
     // 5 Nov 2026 (Peter): Yes to "New customer?" on the till's Order details pop up. The card
     // and the docket show NEW CUSTOMER (lib/tillOrderType.js NEW_CUSTOMER_LABEL).
     newCustomer: newCustomer === true,
+    ...(allergyList.length ? { allergy: allergyList } : {}),
   };
 }
 
@@ -442,6 +447,7 @@ export function ticketView(row, queueRow = null) {
     staff: meta.staff,
     note: meta.note,
     newCustomer: meta.newCustomer === true,
+    allergy: cleanAllergy(meta.allergy),   // 5.12.282: [] when none
     groups: courseGroups(row?.items, row?.firedCourses),
     voids: voidState(row?.items),
   };

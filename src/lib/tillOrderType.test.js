@@ -252,7 +252,7 @@ test('store: the pop up answers live on the order; guests are the covers and Yes
   const src = read('../store/index.js');
   has(src, "setWalkInOrderDetails: (answers) => set(s => {\n    const { orderType: _type, ...rest } = cleanOrderDetails(answers);\n    return { walkInOrder: { ...(s.walkInOrder || {}), ...rest } };\n  }),", 'setWalkInOrderDetails');
   has(src, "const walkInCovers = orderCovers(order, orderType) || 1;\n      const newCustomer = orderIsNewCustomer(order);", 'covers and new customer read from the order');
-  has(src, "note: joinNotes(order.orderNote, customer?.notes),\n        newCustomer,\n      });", 'KDS meta carries newCustomer');
+  has(src, "note: joinNotes(order.orderNote, customer?.notes),\n        newCustomer,\n        allergy: allergyWords(get().allergens, ALLERGEN_DEFS),", 'KDS meta carries newCustomer (and, since 5.12.282, the selected allergies)');
   has(src, "createKdsTickets(pendingItems, label, staff?.name || 'Server', walkInCovers, wiFiredOnSend, walkInMeta);", 'tickets carry the covers');
   has(src, "type: 'kitchen',\n          meta: t.meta, stickerRun: stickerRunsHere[ti],\n          newCustomer,\n        });", 'print job carries newCustomer');
   has(src, "newCustomer: job.newCustomer === true,   // 5 Nov 2026", 'docket gets newCustomer');

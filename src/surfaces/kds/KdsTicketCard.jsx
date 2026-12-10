@@ -22,6 +22,7 @@ import { memo, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'r
 import { identityParts, formatElapsed, statusOf } from '../../lib/kds/kdsTicket';
 import { KDS_NOTE_MAX, cleanKdsNote } from '../../lib/kds/kdsOrderNote';
 import { kdsVisibleNote } from '../../lib/kioskStaffFlags';
+import { allergyLine } from '../../lib/allergyDeclared';   // 5.12.282
 import { NEW_CUSTOMER_LABEL } from '../../lib/tillOrderType';   // 5 Nov 2026: the Order details pop up
 import { scaled, breakableWords, fitFontSize } from '../../lib/kds/kdsFit';
 import { BUMP_NOT_SAVED } from '../../lib/kds/kdsLinkHealth';
@@ -144,6 +145,19 @@ function Badge({ view, font, pad }) {
 
 // 5 Nov 2026 (Peter): Yes to "New customer?" on the till's Order details pop up. Filled, not
 // tinted like the type badge, so it reads at a glance from across the pass.
+// 5.12.282 (Peter, 10 Dec 2026): the allergies selected on the POS for this order. Solid red,
+// full width, wraps, above everything else on the card. Nothing shows when there are none.
+function AllergyBanner({ view, font }) {
+  const list = Array.isArray(view.allergy) ? view.allergy : [];
+  if (!list.length) return null;
+  return (
+    <div role="alert" style={{
+      borderRadius: 6, padding: '6px 10px', background: '#D7263D', color: '#FFFFFF',
+      font: `800 ${font}px ${MONO}`, letterSpacing: '.06em', lineHeight: 1.3, overflowWrap: 'anywhere',
+    }}>{allergyLine(list)}</div>
+  );
+}
+
 function NewCustomerBadge({ view, font, pad }) {
   if (!view.newCustomer) return null;
   return (
@@ -412,6 +426,7 @@ export const KdsTicketCard = memo(function KdsTicketCard({ view, mins, settings,
 
       <div onClick={() => onOpen(view.id)} style={{ cursor: 'pointer', padding: `${z.padTop}px ${z.padX}px 0`, display: 'flex', alignItems: 'flex-start', gap: z.headGap }}>
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 7 }}>
+          <AllergyBanner view={view} font={Math.max(13, z.badge + 2)} />
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <Badge view={view} font={z.badge} pad={z.badgePad} />
             <NewCustomerBadge view={view} font={z.badge} pad={z.badgePad} />
@@ -520,6 +535,7 @@ export function KdsTicketModal({ view, mins, settings, mode = 'live', onClose, o
         <div style={{ height: 8, background: accent, flex: 'none' }} />
         <div style={{ padding: '26px 32px 22px', display: 'flex', alignItems: 'flex-start', gap: 24, borderBottom: `1px solid ${C.line}`, flex: 'none' }}>
           <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <AllergyBanner view={view} font={Math.max(16, z.badge + 6)} />
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <Badge view={view} font={z.badge} pad="4px 9px" />
               <NewCustomerBadge view={view} font={z.badge} pad="4px 9px" />

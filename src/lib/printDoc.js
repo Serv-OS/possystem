@@ -22,6 +22,7 @@ import { cardReceiptLines } from './cardReceipt.js';
 import { receiptRewardLines } from './loyaltyMultiRedeem.js';
 import { isTaxExemptLine } from './giftCardLine.js';
 import { stickerHeader, stickerHeadline, stickerOrderNo, stickerCount, sideBySide } from './itemSticker.js';
+import { allergyLines } from './allergyDeclared.js';
 
 /**
  * The reward lines for a check: what the till staged (check.loyaltyRewards, [{ label, amount }]),
@@ -421,7 +422,7 @@ export function docketNameLines(name) {
   return [product.substring(0, DOCKET_NAME_MAX), size.substring(0, DOCKET_NAME_MAX - 2)];
 }
 
-export function buildKitchenTicketDoc({ table, server, covers, centreName, items, sentAt, delivery, itemLabel, reprint, newCustomer }, { cols = 42 } = {}) {
+export function buildKitchenTicketDoc({ table, server, covers, centreName, items, sentAt, delivery, itemLabel, reprint, newCustomer, allergy }, { cols = 42 } = {}) {
   const b = new DocBuilder(cols);
   const time = ticketTime(sentAt);
 
@@ -452,6 +453,11 @@ export function buildKitchenTicketDoc({ table, server, covers, centreName, items
 
   // 5 Nov 2026 (Peter): Yes to "New customer?" on the till's Order details pop up, still big.
   if (newCustomer) b.center().line('** NEW CUSTOMER **').left();
+
+  // 5.12.282 (Peter, 10 Dec 2026: "it needs to warn the person making the food there is an allergen
+  // selected"): the allergies selected on the POS, still big and bold, before any item. The text
+  // is double width here, so half the columns fit on a line.
+  allergyLines(allergy, Math.max(12, Math.floor(cols / 2))).forEach((l) => b.center().line(l).left());
 
   // Coffee-shop "sticker" mode: one ticket per item, numbered ITEM X OF Y.
   if (itemLabel) b.center().bold(true).line(itemLabel).bold(false).left();
@@ -551,7 +557,7 @@ export function buildKitchenTicketDoc({ table, server, covers, centreName, items
  * meta (lib/kds/kdsTicket.js buildTicketMeta); without one the table label stands in for the name.
  * The words come from lib/itemSticker.js.
  */
-export function buildItemStickerDoc({ meta, table, centreName, item, index, total, sentAt, delivery, reprint, newCustomer }, { cols = 42 } = {}) {
+export function buildItemStickerDoc({ meta, table, centreName, item, index, total, sentAt, delivery, reprint, newCustomer, allergy }, { cols = 42 } = {}) {
   const b = new DocBuilder(cols);
   const { time, date } = datePart(new Date(sentAt || Date.now()));
 
@@ -562,6 +568,8 @@ export function buildItemStickerDoc({ meta, table, centreName, item, index, tota
   b.bold(true).doubleBoth().text(stickerHeadline(meta, table).slice(0, Math.max(8, Math.floor(cols / 2)))).lf();
   if (reprint) b.line('** REPRINT **');
   if (newCustomer) b.line('** NEW CUSTOMER **');
+  // 5.12.282: the order's allergies on every label (double width here: half the columns a line).
+  allergyLines(allergy || meta?.allergy, Math.max(12, Math.floor(cols / 2))).forEach((l) => b.line(l));
 
   b.normal().bold(true).doubleHeight();
   const [nameLine, sizeLine] = docketNameLines(item?.kitchenName || item?.name);
