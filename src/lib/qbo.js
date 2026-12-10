@@ -52,4 +52,18 @@ export const qboStockSend = (locationId, month) => call('qbo-bills', { action: '
 // D4 (5.12.144): the sales tax report for filing (reads only).
 export const qboTaxReport = (locationId, from, to) => call('qbo-sales', { action: 'tax_report', locationId, from, to });
 
+// 5.12.267: QuickBooks payroll, direct (supabase/functions/qbo-payroll): the employee record and hours.
+export const qboPayrollStatus = (locationId) => call('qbo-payroll', { action: 'status', locationId });
+export const qboPayrollSaveSettings = (locationId, auto) => call('qbo-payroll', { action: 'save_settings', locationId, auto });
+export const qboPayrollPeople = (locationId, start, end) => call('qbo-payroll', { action: 'people', locationId, start, end });
+export const qboPayrollLink = (locationId, personKey, employeeId) => call('qbo-payroll', { action: 'link', locationId, personKey, employeeId });
+export const qboPayrollEmployees = (locationId, personKeys = null) => call('qbo-payroll', { action: 'employees', locationId, personKeys });
+export const qboPayrollSend = (locationId, start, end, personKeys = null) => call('qbo-payroll', { action: 'send', locationId, start, end, personKeys });
+/** After a person is added, changed or leaves: send them to QuickBooks when the site's switch is on. Never throws. */
+export async function qboPayrollAuto(locationId, staffId) {
+  if (!locationId || !staffId || String(staffId).startsWith('tmp-')) return null;
+  try { return await call('qbo-payroll', { action: 'auto', locationId, staffId }); }
+  catch (e) { console.warn('[qbo-payroll] auto:', e?.message || e); return null; }
+}
+
 export { methodLabel, accountsForRole, TRACK_LOCATIONS_STEPS } from '../../supabase/functions/_shared/qboPlan.js';
