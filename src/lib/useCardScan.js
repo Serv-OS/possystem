@@ -14,16 +14,17 @@ export function useCardScan(onCard, active = true) {
   useEffect(() => { cb.current = onCard; });   // keep latest callback without re-binding listeners
   useEffect(() => {
     if (!active) return undefined;
-    const fire = (id) => { const f = cb.current; if (id && typeof f === 'function') f(id); };
+    // 5.12.275: the text as scanned goes too (second argument), so a customer's QR code can be told from a staff card.
+    const fire = (id, raw) => { const f = cb.current; if (id && typeof f === 'function') f(id, raw ?? id); };
     const stopNfc = onNfcTap((cardId) => fire(cardId));   // native tap (no-op off-device)
 
     let buf = '', timer = null;
-    const flush = () => { const raw = buf; buf = ''; if (timer) { clearTimeout(timer); timer = null; } if (raw.length >= 4) fire(normalizeCardId(raw)); };
+    const flush = () => { const raw = buf; buf = ''; if (timer) { clearTimeout(timer); timer = null; } if (raw.length >= 4) fire(normalizeCardId(raw), raw); };
     const onKey = (e) => {
       const t = e.target;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;  // don't hijack real typing
       if (e.key === 'Enter') { if (buf.length >= 4) flush(); else buf = ''; return; }   // observe only — never swallow Enter
-      if (e.key && e.key.length === 1 && /[0-9A-Za-z:-]/.test(e.key)) { buf += e.key; if (timer) clearTimeout(timer); timer = setTimeout(flush, 200); }
+      if (e.key && e.key.length === 1 && /[0-9A-Za-z:;_-]/.test(e.key)) { buf += e.key; if (timer) clearTimeout(timer); timer = setTimeout(flush, 200); }
     };
     window.addEventListener('keydown', onKey);
     return () => { try { stopNfc(); } catch { /* ignore */ } window.removeEventListener('keydown', onKey); if (timer) clearTimeout(timer); };
