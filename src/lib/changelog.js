@@ -1,5 +1,16 @@
 export const CHANGELOG = [
   {
+    v: '5.12.269',
+    date: '10 Dec 2026',
+    items: [
+      'QuickBooks payroll (US): payroll now goes to QuickBooks in one step, when you approve it. In Workforce, Payroll: Run payroll, check it, then Approve payroll.',
+      'Approving locks the timesheets, brings your staff up to date in QuickBooks, and gives you the payroll file (hours, overtime, paycheck tips and cash tips) to upload in QuickBooks: Payroll, Run payroll, Add from file.',
+      'The separate Send hours button is gone. Hours and tips now travel together in the file, so nothing can be counted twice.',
+      'If another site of the same employer has not approved the period yet, the file says so and waits.',
+      'The QuickBooks payroll card is now for staff only: matching people to QuickBooks employees and adding new ones.',
+    ],
+  },
+  {
     v: '5.12.268',
     date: '10 Dec 2026',
     items: [
