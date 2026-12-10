@@ -1300,6 +1300,47 @@ export default function CheckoutModal({ items, subtotal, service, deliveryFee = 
   // tipBasis is that figure (POSSurface and BarSurface pass the bill's discounted goods).
   const promoBasis = promoBasketValue({ discountedSub: Number.isFinite(Number(tipBasis)) ? Number(tipBasis) : null, subtotal });
 
+  // 5.12.271 (Peter, 10 Dec 2026: "add someone to a list and that then = a discount"): an offer
+  // given automatically to a SEGMENT the customer is in. Once the customer on the order is known
+  // (their phone found them), the server is asked; its answer is the customer's own code, held
+  // exactly like a typed one (same redeem, same receipt line, same refund path). A typed code or a
+  // promo the order brought with it is never replaced. Staff can take it off ("remove"), and then
+  // it is not put back on this bill. Asked again when the basket's value changes. Like a typed
+  // code, an answer that lands after Card was pressed is not applied (billLockedNow).
+  const autoPromoOff = useRef(false);     // staff took the automatic offer off this bill
+  const autoPromoHeld = useRef(false);    // an automatic offer is on the bill because this effect put it there
+  const autoPromoKey = useRef('');
+  const promoKind = !promoApplied ? 'none' : promoApplied.auto ? 'auto' : 'held';
+  useEffect(() => {
+    // It was on and now nothing is: staff pressed remove (this effect clears the flag first when it takes it off itself).
+    if (promoKind === 'none' && autoPromoHeld.current) { autoPromoHeld.current = false; autoPromoOff.current = true; }
+    const cid = loyaltyData?.customerId;
+    if (!cid || !supabase || autoPromoOff.current || promoKind === 'held') return;
+    const key = `${cid}|${Math.round((Number(promoBasis) || 0) * 100)}`;
+    if (autoPromoKey.current === key) return;
+    autoPromoKey.current = key;
+    (async () => {
+      try {
+        const autoLines = promoBasketLines(linesForPromo(items));
+        const fee = Number(deliveryFee) || 0;
+        const { data, error } = await supabase.functions.invoke('promo-redeem', { body: {
+          action: 'auto', location_id: getActiveLocationSync(), customer_id: cid, channel: 'pos',
+          basket: { subtotal: promoBasis, lines: autoLines, delivery_fee: fee },
+        } });
+        if (error || autoPromoKey.current !== key || autoPromoOff.current || billLockedNow()) return;
+        if (data?.found && data.code) {
+          const held = { ...heldPromo(data.code, data, promoBasis, autoLines, fee), label: data.offer?.name || data.discount?.label || data.code, auto: true, customerId: cid };
+          autoPromoHeld.current = true;
+          setPromoApplied((cur) => (cur && !cur.auto ? cur : held));
+        } else {
+          autoPromoHeld.current = false;
+          setPromoApplied((cur) => (cur?.auto ? null : cur));
+        }
+      } catch { /* no automatic offer on this bill; the bill stands as it is */ }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loyaltyData?.customerId, promoBasis, promoKind]);
+
   // Validate a promo code in real time (no write). On success, hold it; the store redeems it
   // atomically (bound to the order) on payment completion. Called from the unified gift/promo box;
   // returns { ok } or { error } so the box can show the message (it never throws).

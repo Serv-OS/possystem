@@ -230,6 +230,49 @@ async function adjustStamps(req: Request, caller: any, body: Record<string, unkn
   return json({ status: 'ok', ledger_id: ins.id, card: cardReply(moved[0], redeemed) });
 }
 
+/**
+ * 5.12.271: how much of this check was taken off by an offer given automatically to a segment
+ * (offers.auto_segment_id, migration 20270117a), in minor units. Read two ways so every channel is
+ * covered: the redemption recorded against the check (online orders are used up by the server at
+ * placing), else the promo line booked on the check itself (the POS and the kiosk book it before
+ * their redeem call lands). Any failure, or a database without the column yet, is 0: earn as before.
+ */
+async function segmentOfferMinor(check: any, locKey: string): Promise<number> {
+  try {
+    const { data: locRow } = await opsAdmin.from('locations').select('org_id').eq('id', locKey).maybeSingle();
+    const orgId = locRow?.org_id;
+    if (!orgId || !check?.id) return 0;
+    const segmentOffers = async (ids: string[]): Promise<Set<string>> => {
+      if (!ids.length) return new Set();
+      const { data, error } = await opsAdmin.from('offers').select('id, auto_segment_id').eq('org_id', orgId).in('id', ids).not('auto_segment_id', 'is', null);
+      if (error) return new Set();
+      return new Set((data || []).map((o: any) => String(o.id)));
+    };
+    const { data: reds } = await opsAdmin.from('promo_redemptions').select('offer_id, discount_value, released_at').eq('org_id', orgId).eq('order_id', String(check.id));
+    const live = (reds || []).filter((r: any) => !r.released_at);
+    if (live.length) {
+      const seg = await segmentOffers([...new Set(live.map((r: any) => String(r.offer_id)))]);
+      return Math.round(live.filter((r: any) => seg.has(String(r.offer_id))).reduce((n: number, r: any) => n + (Number(r.discount_value) || 0), 0) * 100);
+    }
+    const lines: { code: string; amount: number }[] = [];
+    for (const d of Array.isArray(check.discounts) ? check.discounts : []) {
+      if (d && (d.source === 'promo' || d.type === 'promo') && d.code) lines.push({ code: String(d.code).toUpperCase(), amount: Number(d.amount) || 0 });
+    }
+    if (check.promo?.code) lines.push({ code: String(check.promo.code).toUpperCase(), amount: Number(check.promo.discount_value) || 0 });
+    if (!lines.length) return 0;
+    const { data: pcs } = await opsAdmin.from('promo_codes').select('offer_id, code').eq('org_id', orgId).in('code', [...new Set(lines.map((l) => l.code))]);
+    const seg = await segmentOffers([...new Set((pcs || []).map((p: any) => String(p.offer_id)))]);
+    const segCodes = new Set((pcs || []).filter((p: any) => seg.has(String(p.offer_id))).map((p: any) => String(p.code).toUpperCase()));
+    const seen = new Set<string>();
+    let total = 0;
+    for (const l of lines) { if (segCodes.has(l.code) && !seen.has(l.code)) { seen.add(l.code); total += l.amount; } }
+    return Math.round(total * 100);
+  } catch (e) {
+    console.warn('[loyalty-earn] segment offer read failed:', e instanceof Error ? e.message : String(e));
+    return 0;
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
@@ -419,6 +462,15 @@ Deno.serve(async (req) => {
   } else {
     // Fallback: use subtotal (already in currency units, convert to minor)
     qualifyingMinor = Math.round(Number(subtotal || 0) * 100);
+  }
+
+  // 5.12.271 (Peter, 10 Dec 2026: "100% off shouldn't get loyalty"): an offer given automatically
+  // to a segment (owners, friends and family ...) takes its discount off what earns. A sale it
+  // made free earns nothing, points or stamps (the return just below); a part discount earns on
+  // what was left to pay. Other promo codes earn exactly as before.
+  if (source.use === 'check' && check && qualifyingMinor > 0) {
+    const off = await segmentOfferMinor(check as any, locKeys[0]);
+    if (off > 0) qualifyingMinor = Math.max(0, qualifyingMinor - off);
   }
 
   if (qualifyingMinor <= 0) {

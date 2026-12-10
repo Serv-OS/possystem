@@ -1,5 +1,16 @@
 export const CHANGELOG = [
   {
+    v: '5.12.271',
+    date: '10 Dec 2026',
+    items: [
+      'Segments: you can now add people to a segment by hand. In Customers, Segments, add the condition "Hand picked people", then type a name, mobile or email to add someone. A segment can be only hand picked people, or mix them with the other conditions.',
+      'Discounts, Automatic discounts: new "Discounts for a segment". Pick a segment, a percent or amount off, and the whole order or chosen categories. Everyone in the segment gets it with no code, at the POS and the kiosk once they are added to the order, and online once they are signed in.',
+      'One category choice covers that category at every site.',
+      'A segment discount can be used as often as you allow (0 uses per customer means no limit). Taking someone off the segment stops it for them straight away.',
+      'A sale made free by a segment discount earns no loyalty points or stamps. A part discount earns on what was left to pay.',
+    ],
+  },
+  {
     v: '5.12.270',
     date: '10 Dec 2026',
     items: [
