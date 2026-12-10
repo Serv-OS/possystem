@@ -104,7 +104,11 @@ test('the server only touches what ServOS sent, and a person is never made twice
   const fn = read('supabase/functions/qbo-payroll/index.ts');
   assert.match(fn, /const plan = hoursPlan\(r\.sentDays, r\.days\);/);
   assert.match(fn, /params: \{ operation: 'delete' \}, body: \{ Id: String\(cur\.Id\), SyncToken:/);
-  assert.match(fn, /suggestQboMatches\(\[p\], employees\.filter\(\(e\) => !taken\.has\(String\(e\.Id\)\)\)\)/, 'looked for by name before being made');
+  assert.match(fn, /suggestQboMatches\(\[p\], employees\.filter\(\(e\) => e\.Active !== false && !taken\.has\(String\(e\.Id\)\)\)\)/, 'looked for by name (among people still in QuickBooks) before being made');
+  // 5.12.273: QuickBooks can answer "made" and remove the person seconds later. ServOS looks again, and never matches a removed record.
+  assert.match(fn, /function removedAtBirth\(e: any\)/);
+  assert.match(fn, /if \(!r\.kept\) \{[\s\S]*?result: 'removed'/);
+  assert.match(fn, /wasRemoved \? again\(\) : guard\.requestId/, 'a try after a removal is a new request');
   assert.match(fn, /requestId: `emp-\$\{p\.key\}`/, "Intuit's repeat guard on the create");
   assert.match(fn, /if \(gaps\.length \|\| !ctx\.settings\.auto\) return json\(\{ ok: true, skipped:/, 'automatic only when the switch is on');
   assert.match(fn, /if \(perEmployee\[r\.employeeId\] > 1\)/);

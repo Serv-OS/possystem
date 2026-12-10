@@ -107,7 +107,7 @@ export default function WfPayroll({ ctx, staff = [], privateHidden = false, role
       } catch (e) { staffError = e.message; }
       const file = await buildEmployerFile(ctx, p);
       setQboSent({ staff, staffError, file, period: p });
-      const bad = staff.filter(r => ['error', 'needs', 'match_gone'].includes(r.result)).length;
+      const bad = staff.filter(r => ['error', 'needs', 'match_gone', 'removed', 'inactive_in_qbo'].includes(r.result)).length;
       if (staffError) showToast(`Staff did not reach QuickBooks: ${staffError}`, 'error');
       else if (bad) showToast(`${bad} ${bad === 1 ? 'person needs' : 'people need'} attention in QuickBooks: see the list`, 'error');
       else showToast('Staff are up to date in QuickBooks. The payroll file is ready.', 'success');
@@ -311,7 +311,7 @@ export default function WfPayroll({ ctx, staff = [], privateHidden = false, role
             {qboBusy && <div style={{ color: 'var(--t3)' }}>Updating staff and building the payroll file…</div>}
             {qboSent?.error && <div style={{ color: 'var(--red)' }}>The file could not be built: {qboSent.error}</div>}
             {qboSent && !qboSent.error && (() => {
-              const WORDS = { error: 'FAILED', needs: 'NOT ADDED to QuickBooks', match_gone: 'their QuickBooks employee is gone: choose the match again in the QuickBooks payroll card below', made: 'added to QuickBooks' };
+              const WORDS = { removed: 'NOT in QuickBooks', inactive_in_qbo: 'marked inactive in QuickBooks: make them active there, or choose another match in the QuickBooks payroll card below', error: 'FAILED', needs: 'NOT ADDED to QuickBooks', match_gone: 'their QuickBooks employee is gone: choose the match again in the QuickBooks payroll card below', made: 'added to QuickBooks' };
               const staffLines = qboSent.staff.filter(r => WORDS[r.result]);
               const f = qboSent.file || {};
               const rep = f.rep;
