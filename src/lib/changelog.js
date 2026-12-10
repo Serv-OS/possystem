@@ -1,5 +1,17 @@
 export const CHANGELOG = [
   {
+    v: '5.12.270',
+    date: '10 Dec 2026',
+    items: [
+      'Segments: you can now add people to a segment by hand. In Customers, Segments, add the condition "Hand picked people", then type a name, mobile or email to add someone. A segment can be only hand picked people, or mix them with the other conditions.',
+      'Promotions: an offer can now be given automatically to a segment, with no code. Pick the segment under "Give automatically to a segment". Everyone in it gets the offer at the POS and the kiosk once they are added to the order, and online once they are signed in.',
+      'Promotions: an offer can be limited to chosen categories ("Only these categories"). One choice covers that category at every site.',
+      'An automatic segment offer can be used as often as you allow (0 uses per customer means no limit). Taking someone off the segment stops it for them straight away.',
+      'A sale made free by an automatic segment offer earns no loyalty points or stamps. A part discount earns on what was left to pay.',
+      'Needs the database update 20270117a (segment offers). Until it is run nothing changes.',
+    ],
+  },
+  {
     v: '5.12.268',
     date: '10 Dec 2026',
     items: [

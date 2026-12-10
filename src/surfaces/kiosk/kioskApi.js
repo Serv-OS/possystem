@@ -179,6 +179,17 @@ export async function validatePromo({ code, locationId, customerId = null, subto
 }
 
 /**
+ * 5.12.270: the offer given automatically to a segment the signed in member is in (promo-redeem
+ * 'auto'). The answer is the member's own code, held like a typed one. { found, code, ... }.
+ */
+export async function autoPromo({ locationId, customerId, memberToken = null, subtotal = 0, lines = null }) {
+  return postFunction('promo-redeem', {
+    action: 'auto', location_id: locationId, customer_id: customerId, member_token: memberToken || undefined, channel: 'kiosk',
+    basket: { subtotal, ...(Array.isArray(lines) ? { lines } : {}) },
+  });
+}
+
+/**
  * Stage D: the staff only alert when the card screen asks the customer to fetch staff.
  * An urgent activity event, which the tills show and chime (lib/activity.js). Best effort:
  * it never throws and never holds the screen.
@@ -246,7 +257,7 @@ export async function loadMenuTranslations(locationId, lang) {
 // exactly as today's item screen does. The DEV preview passes one with sample data.
 const kioskApi = {
   loadCurrency, loadTables, loadGroupRules, loadTipping, loadAlcoholCategoryIds, loadMenuTranslations,
-  sendOtp, verifyOtp, lookupGift, validatePromo,
+  sendOtp, verifyOtp, lookupGift, validatePromo, autoPromo,
   logStaffAlert, adoptLocation, attributePointsOrder, setAttributionPolicy,
 };
 export default kioskApi;

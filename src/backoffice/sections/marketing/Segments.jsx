@@ -43,6 +43,8 @@ const S = {
 };
 
 const FIELDS = [
+  // 5.12.270: people added by hand (segment_members). The list is this segment's own.
+  { v: 'hand_picked', l: 'Hand picked people', t: 'picked', g: 'Hand picked' },
   // 5.12.57: read when shown, so it names the venue's own money ($ at a US venue).
   { v: 'lifetime_revenue', get l() { return `Total spend (${currencySymbol()})`; }, t: 'num', g: 'Visits and spend' },
   { v: 'visit_count', l: 'Number of visits', t: 'num', g: 'Visits and spend' },
@@ -69,11 +71,12 @@ const FIELDS = [
   { v: 'has_phone', l: 'Has mobile', t: 'bool', g: 'About them' },
   { v: 'is_local', l: 'Local customer', t: 'bool', g: 'About them' },
 ];
-const GROUPS = ['Visits and spend', 'Where they visit', 'What they ordered', 'Loyalty', 'About them'];
+const GROUPS = ['Hand picked', 'Visits and spend', 'Where they visit', 'What they ordered', 'Loyalty', 'About them'];
 const OPS = {
   num: [['gte', '≥'], ['lte', '≤'], ['gt', '>'], ['lt', '<'], ['eq', '='], ['neq', '≠']],
   text: [['eq', 'is'], ['neq', 'is not'], ['contains', 'contains'], ['in', 'is any of']],
   bool: [['is_true', 'yes'], ['is_false', 'no']],
+  picked: [['is_true', 'is on the list'], ['is_false', 'is not on the list']],
   item: [['in', 'ordered'], ['not_in', 'did not order']],
   cat: [['in', 'ordered from'], ['not_in', 'did not order from']],
   venue: [['in', 'visited'], ['not_in', 'did not visit']],
@@ -89,6 +92,7 @@ const toWire = (r) => {
   if (isGroup(r)) return { match: r.match === 'any' ? 'any' : 'all', rules: (r.rules || []).map(toWire) };
   const t = ftype(r.field);
   if (t === 'bool') return { field: r.field, op: r.op };
+  if (t === 'picked') return { field: 'hand_picked', op: r.op === 'is_false' ? 'is_false' : 'is_true', value: { segment: r.segment || null } };
   if (t === 'item' || t === 'cat') {
     const picks = Array.isArray(r.picks) ? r.picks : [];
     const ids = [...new Set(picks.flatMap((p) => p.ids || []))];
@@ -126,6 +130,7 @@ const toEdit = (r) => {
       : (ids.length ? [{ label: `${ids.length} saved`, ids }] : []);
     return { field: r.field, op: r.op === 'not_in' ? 'not_in' : 'in', picks, days: Number(v.days) || 0 };
   }
+  if (t === 'picked') return { field: 'hand_picked', op: r.op === 'is_false' ? 'is_false' : 'is_true', segment: r.value?.segment || null };
   return { field: r.field, op: r.op || (t === 'bool' ? 'is_true' : OPS[t][0][0]), value: Array.isArray(r.value) ? r.value.join(', ') : (r.value ?? '') };
 };
 const blankRule = (field = 'visit_count') => {
@@ -133,6 +138,7 @@ const blankRule = (field = 'visit_count') => {
   if (t === 'item' || t === 'cat') return { field, op: 'in', picks: [], days: 90 };
   if (t === 'venue' || t === 'home') return { field, op: 'in', picks: [], days: 0 };
   if (t === 'bool') return { field, op: 'is_true', value: '' };
+  if (t === 'picked') return { field, op: 'is_true', segment: null };
   return { field, op: OPS[t][0][0], value: t === 'num' ? 1 : '' };
 };
 
@@ -171,12 +177,83 @@ function MenuPicker({ kind, picks, onChange, catalogue }) {
   );
 }
 
+// 5.12.270: the people added to this segment by hand. Search by name, phone or email, pick, done.
+// hp = { segId, saved, ensureSaved(), call(action, extra) } from the page. A new segment is saved
+// the first time somebody is added (the list belongs to a saved segment).
+function HandPicked({ hp }) {
+  const [members, setMembers] = useState(null);
+  const [q, setQ] = useState('');
+  const [hits, setHits] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const load = async () => {
+    if (!hp?.saved) { setMembers([]); return; }
+    try { const d = await hp.call('members', { id: hp.segId }); setMembers(d.members || []); setErr(''); }
+    catch (e) { setMembers([]); setErr(e.message); }
+  };
+  useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [hp?.segId, hp?.saved]);
+  useEffect(() => {
+    const text = q.trim();
+    if (text.length < 2) { setHits([]); return undefined; }
+    let live = true;
+    const t = setTimeout(async () => {
+      try { const d = await hp.call('customer_search', { q: text }); if (live) setHits(d.customers || []); }
+      catch { if (live) setHits([]); }
+    }, 300);
+    return () => { live = false; clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q]);
+  const add = async (c) => {
+    setBusy(true); setErr('');
+    try {
+      if (!(await hp.ensureSaved())) return;
+      await hp.call('member_add', { id: hp.segId, customer_id: c.id });
+      setQ(''); setHits([]);
+      const d = await hp.call('members', { id: hp.segId }); setMembers(d.members || []);
+    } catch (e) { setErr(e.message); } finally { setBusy(false); }
+  };
+  const remove = async (m) => {
+    if (!window.confirm(`Take ${m.name} off this list? Any automatic offer for this segment stops for them straight away.`)) return;
+    setBusy(true); setErr('');
+    try { await hp.call('member_remove', { id: hp.segId, customer_id: m.customer_id }); await load(); }
+    catch (e) { setErr(e.message); } finally { setBusy(false); }
+  };
+  const on = new Set((members || []).map((m) => m.customer_id));
+  return (
+    <div>
+      <input style={S.input} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Type a name, mobile or email to add someone" disabled={busy} />
+      {hits.length > 0 && (
+        <div style={{ border: '1px solid var(--bdr2)', borderRadius: 8, marginTop: 4, background: 'var(--bg1)', maxHeight: 220, overflowY: 'auto' }}>
+          {hits.map((c) => (
+            <button type="button" key={c.id} disabled={busy || on.has(c.id)} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '8px 10px', border: 'none', background: 'transparent', cursor: on.has(c.id) ? 'default' : 'pointer', color: on.has(c.id) ? 'var(--t4)' : 'var(--t1)', fontSize: 16, fontFamily: 'inherit' }} onClick={() => add(c)}>
+              {c.name}<span style={{ color: 'var(--t4)' }}> {[c.phone, c.email].filter(Boolean).join(' · ')}{on.has(c.id) ? ' (already on the list)' : ''}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {q.trim().length >= 2 && !hits.length && <div style={S.hint}>No customer matches "{q.trim()}". Add them in Customers first.</div>}
+      {err && <div style={{ ...S.err, marginTop: 6 }}>{err}</div>}
+      <div style={{ marginTop: 8 }}>
+        {members === null && <div style={S.hint}>Loading the list…</div>}
+        {members && members.length === 0 && <div style={S.hint}>Nobody on the list yet.</div>}
+        {(members || []).map((m) => (
+          <div key={m.customer_id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '6px 0', borderTop: '1px solid var(--bdr2)', fontSize: 16 }}>
+            <span>{m.name}<span style={{ color: 'var(--t4)' }}> {[m.phone, m.email].filter(Boolean).join(' · ')}{m.gone ? ' (customer deleted)' : ''}</span></span>
+            <button type="button" style={{ ...S.ghost, padding: '4px 10px', color: 'var(--red)' }} disabled={busy} onClick={() => remove(m)}>Remove</button>
+          </div>
+        ))}
+        {members && members.length > 0 && <div style={S.hint}>{members.length} {members.length === 1 ? 'person' : 'people'} on the list.</div>}
+      </div>
+    </div>
+  );
+}
+
 // One rule row.
-function RuleRow({ r, onChange, onRemove, catalogue }) {
+function RuleRow({ r, onChange, onRemove, catalogue, hp }) {
   const t = ftype(r.field);
   const changeField = (field) => onChange(blankRule(field));
   return (
-    <div style={{ ...S.ruleRow, gridTemplateColumns: t === 'item' || t === 'cat' || t === 'venue' || t === 'home' ? '1.2fr 1fr 2fr auto' : '1.4fr 1fr 1.2fr auto', alignItems: 'start' }}>
+    <div style={{ ...S.ruleRow, gridTemplateColumns: t === 'item' || t === 'cat' || t === 'venue' || t === 'home' || t === 'picked' ? '1.2fr 1fr 2fr auto' : '1.4fr 1fr 1.2fr auto', alignItems: 'start' }}>
       <select style={S.input} value={r.field} onChange={(e) => changeField(e.target.value)}>
         {GROUPS.map((g) => <optgroup key={g} label={g}>{FIELDS.filter((f) => f.g === g).map((f) => <option key={f.v} value={f.v}>{f.l}</option>)}</optgroup>)}
       </select>
@@ -184,6 +261,7 @@ function RuleRow({ r, onChange, onRemove, catalogue }) {
         {OPS[t].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select>
       {t === 'bool' && <span style={{ fontSize:15, color: 'var(--t4)', paddingTop: 10 }}>—</span>}
+      {t === 'picked' && <HandPicked hp={hp} />}
       {(t === 'item' || t === 'cat') && (
         <div>
           <MenuPicker kind={t} picks={r.picks} onChange={(picks) => onChange({ ...r, picks })} catalogue={catalogue} />
@@ -218,7 +296,7 @@ function RuleRow({ r, onChange, onRemove, catalogue }) {
 }
 
 // A group: match all / any of its rules, which may be rules or groups (to three levels).
-function GroupEditor({ g, depth, onChange, onRemove, catalogue }) {
+function GroupEditor({ g, depth, onChange, onRemove, catalogue, hp }) {
   const rules = g.rules || [];
   const setAt = (i, v) => onChange({ ...g, rules: rules.map((x, j) => (j === i ? v : x)) });
   const rmAt = (i) => onChange({ ...g, rules: rules.filter((_, j) => j !== i) });
@@ -239,8 +317,8 @@ function GroupEditor({ g, depth, onChange, onRemove, catalogue }) {
         <div key={i}>
           {i > 0 && <div style={{ fontSize:15, fontWeight: 800, color: 'var(--t4)', margin: '2px 0 8px 4px' }}>{word}</div>}
           {isGroup(r)
-            ? <GroupEditor g={r} depth={depth + 1} onChange={(v) => setAt(i, v)} onRemove={() => rmAt(i)} catalogue={catalogue} />
-            : <RuleRow r={r} onChange={(v) => setAt(i, v)} onRemove={() => rmAt(i)} catalogue={catalogue} />}
+            ? <GroupEditor g={r} depth={depth + 1} onChange={(v) => setAt(i, v)} onRemove={() => rmAt(i)} catalogue={catalogue} hp={hp} />
+            : <RuleRow r={r} onChange={(v) => setAt(i, v)} onRemove={() => rmAt(i)} catalogue={catalogue} hp={hp} />}
         </div>
       ))}
       <div style={{ display: 'flex', gap: 8, marginTop: 2 }}>
@@ -287,7 +365,9 @@ export default function Segments() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const definitionOf = (e) => ({ match: e.match, rules: e.rules.map(toWire) });
+  // 5.12.270: a hand picked rule names its own segment, so a new segment gets its id up front.
+  const stampPicked = (r, segId) => (isGroup(r) ? { ...r, rules: r.rules.map((x) => stampPicked(x, segId)) } : (r.field === 'hand_picked' ? { ...r, value: { segment: segId } } : r));
+  const definitionOf = (e) => ({ match: e.match, rules: e.rules.map(toWire).map((r) => stampPicked(r, e.id)) });
 
   const doPreview = async (e = editing) => {
     setPreview({ busy: true });
@@ -306,17 +386,19 @@ export default function Segments() {
   // A new site in the control: the open editor's preview is counted again for that site.
   useEffect(() => { if (editing && preview && !preview.busy && !preview.err) doPreview(); /* eslint-disable-line react-hooks/exhaustive-deps */ }, [scope.siteId]);
 
-  const editPrebuilt = (p) => { setPreview(null); setEditing({ name: p.name, description: p.description, match: p.definition.match || 'all', rules: (p.definition.rules || []).map(toEdit), prebuilt_key: p.key }); };
+  const editPrebuilt = (p) => { setPreview(null); setEditing({ id: crypto.randomUUID(), saved: false, name: p.name, description: p.description, match: p.definition.match || 'all', rules: (p.definition.rules || []).map(toEdit), prebuilt_key: p.key }); };
 
-  const saveSeg = async () => {
-    if (!editing?.name?.trim()) { setSave({ err: 'Give the segment a name.' }); return; }
+  const saveSeg = async (stay) => {
+    if (!editing?.name?.trim()) { setSave({ err: 'Give the segment a name first.' }); return false; }
     setSave({ busy: true });
     try {
       const segment = { ...(editing.id ? { id: editing.id } : {}), name: editing.name.trim(), description: editing.description || null, kind: 'dynamic', definition: definitionOf(editing), active: true };
       await call('save_segment', { segment });
+      if (stay === true) { setEditing((e) => (e ? { ...e, saved: true } : e)); setSave({}); load(); return true; }
       setEditing(null); setPreview(null); setSave({ done: true }); setTimeout(() => setSave((s) => (s.done ? {} : s)), 2000);
       await load();
-    } catch (e) { setSave({ err: e.message || 'Save failed' }); }
+    } catch (e) { setSave({ err: e.message || 'Save failed' }); return false; }
+    return true;
   };
 
   const del = async (seg) => { if (!window.confirm(`Delete segment "${seg.name}"?`)) return; try { await call('delete_segment', { id: seg.id }); await load(); } catch (e) { alert(e.message); } };
@@ -356,7 +438,7 @@ export default function Segments() {
       <div style={S.card}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <h2 style={{ ...S.h2, margin: 0 }}>Your segments</h2>
-          {!editing && <button style={S.btn} onClick={() => { setEditing({ ...BLANK, rules: BLANK.rules.map((r) => ({ ...r })) }); setPreview(null); }}>+ New segment</button>}
+          {!editing && <button style={S.btn} onClick={() => { setEditing({ ...BLANK, id: crypto.randomUUID(), saved: false, rules: BLANK.rules.map((r) => ({ ...r })) }); setPreview(null); }}>+ New segment</button>}
         </div>
         {!editing && segments.length === 0 && <div style={{ ...S.hint, padding: '14px 0' }}>No saved segments yet. Customise a prebuilt audience or build one from scratch.</div>}
         {!editing && segments.map((seg) => (
@@ -366,7 +448,7 @@ export default function Segments() {
               {seg.description && <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>{seg.description}</div>}
             </div>
             <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
-              <button style={S.ghost} onClick={() => { setEditing({ id: seg.id, name: seg.name, description: seg.description || '', match: seg.definition?.match || 'all', rules: (seg.definition?.rules || []).map(toEdit) }); setPreview(null); }}>Edit</button>
+              <button style={S.ghost} onClick={() => { setEditing({ id: seg.id, saved: true, name: seg.name, description: seg.description || '', match: seg.definition?.match || 'all', rules: (seg.definition?.rules || []).map(toEdit) }); setPreview(null); }}>Edit</button>
               <button style={{ ...S.ghost, color: 'var(--red)' }} onClick={() => del(seg)}>Delete</button>
             </div>
           </div>
@@ -377,11 +459,12 @@ export default function Segments() {
             <div style={S.field}><label style={S.label}>Segment name</label><input style={S.input} value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} placeholder="Lapsed VIPs" /></div>
             <div style={S.field}><label style={S.label}>Description <span style={{ color: 'var(--t4)', fontWeight: 500 }}>opt.</span></label><input style={S.input} value={editing.description} onChange={(e) => setEditing({ ...editing, description: e.target.value })} /></div>
 
-            <GroupEditor g={{ match: editing.match, rules: editing.rules }} depth={1} onChange={(g) => setEditing((e) => ({ ...e, match: g.match, rules: g.rules }))} catalogue={catalogue} />
+            <GroupEditor g={{ match: editing.match, rules: editing.rules }} depth={1} onChange={(g) => setEditing((e) => ({ ...e, match: g.match, rules: g.rules }))} catalogue={catalogue}
+              hp={{ segId: editing.id, saved: !!editing.saved, call, ensureSaved: async () => (editing.saved ? true : saveSeg(true)) }} />
             <div style={S.hint}>A group is matched the other way round from its parent, so you can say "VIPs who ordered pizza, OR lapsed customers with an email". Up to three levels.</div>
 
             <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginTop: 16, flexWrap: 'wrap' }}>
-              <button style={S.btn} onClick={saveSeg} disabled={save.busy}>{save.busy ? 'Saving…' : (editing.id ? 'Save segment' : 'Create segment')}</button>
+              <button style={S.btn} onClick={() => saveSeg()} disabled={save.busy}>{save.busy ? 'Saving…' : (editing.id ? 'Save segment' : 'Create segment')}</button>
               <button style={S.ghost} onClick={() => doPreview()} disabled={preview?.busy}>{preview?.busy ? 'Counting…' : 'Preview audience'}</button>
               <button style={S.ghost} onClick={() => { setEditing(null); setPreview(null); setSave({}); }}>Cancel</button>
               {save.err && <span style={S.err}>{save.err}</span>}

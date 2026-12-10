@@ -54,7 +54,7 @@ const rewardSummary = (o) => {
     default: return 'Offer';
   }
 };
-const BLANK = { name: '', description: '', reward_type: 'fixed', reward_value: 5, reward_label: '', min_spend: '', valid_from: '', valid_to: '', per_customer_limit: 1, code_prefix: '', code_length: 5, active: true };
+const BLANK = { name: '', description: '', reward_type: 'fixed', reward_value: 5, reward_label: '', min_spend: '', valid_from: '', valid_to: '', per_customer_limit: 1, code_prefix: '', code_length: 5, active: true, auto_segment_id: '', include_category_ids: [] };
 
 export default function Promotions() {
   const [locId, setLocId] = useState(null);
@@ -66,6 +66,10 @@ export default function Promotions() {
   const [lookupCode, setLookupCode] = useState('');
   const [lookup, setLookup] = useState(null);
   const [venues, setVenues] = useState([]);        // 5.12.69: the organisation's sites (list_offers)
+  // 5.12.270: an offer can be given automatically to a segment, and limited to categories.
+  const [segments, setSegments] = useState([]);
+  const [categories, setCategories] = useState(null);   // [{ label, ids }] across every site, by name
+  const [catQ, setCatQ] = useState('');
   // 5.12.69: the Sites control (src/lib/marketingSites.js); an offer's venue_ids are where its codes work.
   const scope = useMarketingSites(locId, venues);
   const visible = scope.filter('offer', offers);
@@ -84,6 +88,11 @@ export default function Promotions() {
         const id = await getActiveLocationSync(); setLocId(id);
         if (!supabase || !id) { setLoading(false); return; }
         await loadOffers(id);
+        // after the page is up: the segments and the menu's categories for the offer form
+        supabase.functions.invoke('marketing-segments', { body: { action: 'list_segments', ops_location_id: id } })
+          .then(({ data }) => setSegments(data?.segments || [])).catch(() => {});
+        supabase.functions.invoke('marketing-segments', { body: { action: 'menu_catalogue', ops_location_id: id } })
+          .then(({ data }) => setCategories(data?.categories || [])).catch(() => setCategories([]));
       } catch {} finally { setLoading(false); }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -100,7 +109,10 @@ export default function Promotions() {
         reward_type: o.reward_type, reward_value: Number(o.reward_value) || 0, reward_label: o.reward_label || null,
         min_spend: o.min_spend === '' ? null : Number(o.min_spend),
         valid_from: o.valid_from || null, valid_to: o.valid_to || null,
-        per_customer_limit: Number(o.per_customer_limit) || 1,
+        // an automatic segment offer may be used any number of times (0 = no limit)
+        per_customer_limit: o.auto_segment_id ? Math.max(0, Math.round(Number(o.per_customer_limit) || 0)) : (Number(o.per_customer_limit) || 1),
+        auto_segment_id: o.auto_segment_id || null,
+        include_category_ids: Array.isArray(o.include_category_ids) ? o.include_category_ids : [],
         code_prefix: (o.code_prefix || '').toUpperCase(), code_length: Number(o.code_length) || 5,
         active: !!o.active,
         venue_ids: Array.isArray(o.venue_ids) ? o.venue_ids : [],   // 5.12.69: where the codes work; [] = every site
@@ -131,6 +143,16 @@ export default function Promotions() {
     try { await call('void_code', { code }); await doLookup(); } catch (e) { setLookup((l) => ({ ...l, err: e.message })); }
   };
 
+  const segName = (id) => (segments.find((x) => x.id === id) || {}).name || 'a segment';
+  // The categories an offer is limited to, by NAME: one choice covers that category at every site
+  // (each site's own id). A saved id that is on no menu now is kept and shown as a count.
+  const catPicks = (ids) => {
+    const set = new Set(ids || []);
+    const named = (categories || []).filter((c) => (c.ids || []).some((i) => set.has(i)));
+    const known = new Set(named.flatMap((c) => c.ids || []));
+    return { named, unknown: [...set].filter((i) => !known.has(i)) };
+  };
+
   if (loading) return <div style={S.empty}>Loading…</div>;
   if (!supabase || !locId) return <div style={S.empty}>Pick a location to manage promotions.</div>;
 
@@ -157,13 +179,14 @@ export default function Promotions() {
             <div key={o.id} style={S.offerRow}>
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize:17, fontWeight: 700, color: 'var(--t1)' }}>{o.name} <span style={{ ...S.pill, marginLeft: 6, color: o.active ? 'var(--grn)' : 'var(--t4)' }}>{o.active ? 'Active' : 'Off'}</span><SiteBadge scope={scope} ids={rowSiteIds('offer', o)} /></div>
+                {o.auto_segment_id && <div style={{ fontSize: 15, color: 'var(--t2)', marginTop: 2 }}>Given automatically to everyone in <b>{segName(o.auto_segment_id)}</b>. No code needed.</div>}
                 <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>{rewardSummary(o)}{o.min_spend ? ` · min ${money(o.min_spend)}` : ''} · issued {o.issued_count || 0} · redeemed {o.redeemed_count || 0}</div>
                 {iss.code && <div style={{ marginTop: 6 }}><span style={S.code}>{iss.code}</span> <span style={S.ok}>✓ issued</span></div>}
                 {iss.err && <div style={S.err}>{iss.err}</div>}
               </div>
               <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
-                <button style={S.ghost} onClick={() => issueCode(o.id)} disabled={iss.busy}>{iss.busy ? 'Issuing…' : 'Issue code'}</button>
-                <button style={S.ghost} onClick={() => setEditing({ ...BLANK, ...o, min_spend: o.min_spend ?? '', valid_from: (o.valid_from || '').slice(0, 10), valid_to: (o.valid_to || '').slice(0, 10) })}>Edit</button>
+                {!o.auto_segment_id && <button style={S.ghost} onClick={() => issueCode(o.id)} disabled={iss.busy}>{iss.busy ? 'Issuing…' : 'Issue code'}</button>}
+                <button style={S.ghost} onClick={() => setEditing({ ...BLANK, ...o, auto_segment_id: o.auto_segment_id || '', include_category_ids: o.include_category_ids || [], min_spend: o.min_spend ?? '', valid_from: (o.valid_from || '').slice(0, 10), valid_to: (o.valid_to || '').slice(0, 10) })}>Edit</button>
               </div>
             </div>
           );
@@ -186,10 +209,55 @@ export default function Promotions() {
               <div style={S.field}><label style={S.label}>Valid from <span style={{ color: 'var(--t4)', fontWeight: 500 }}>opt.</span></label><input style={S.input} type="date" value={editing.valid_from} onChange={(e) => setEditing({ ...editing, valid_from: e.target.value })} /></div>
               <div style={S.field}><label style={S.label}>Valid to <span style={{ color: 'var(--t4)', fontWeight: 500 }}>opt.</span></label><input style={S.input} type="date" value={editing.valid_to} onChange={(e) => setEditing({ ...editing, valid_to: e.target.value })} /></div>
             </div>
+            {/* 5.12.270: limit the offer to categories, by name across every site */}
+            {(editing.reward_type === 'percent' || editing.reward_type === 'fixed') && (() => {
+              const picks = catPicks(editing.include_category_ids);
+              const hits = catQ.trim() ? (categories || []).filter((c) => c.label.toLowerCase().includes(catQ.trim().toLowerCase()) && !picks.named.includes(c)).slice(0, 12) : [];
+              const drop = (ids) => setEditing({ ...editing, include_category_ids: (editing.include_category_ids || []).filter((i) => !ids.includes(i)) });
+              return (
+                <div style={S.field}>
+                  <label style={S.label}>Only these categories <span style={{ color: 'var(--t4)', fontWeight: 500 }}>opt. Leave empty for the whole order.</span></label>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 4 }}>
+                    {picks.named.map((c) => (
+                      <span key={c.label} style={{ ...S.pill, display: 'inline-flex', gap: 5, alignItems: 'center' }}>{c.label}
+                        <button type="button" style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--t3)', padding: 0, fontSize: 15 }} onClick={() => drop(c.ids)} title="Remove">✕</button>
+                      </span>
+                    ))}
+                    {picks.unknown.length > 0 && (
+                      <span style={{ ...S.pill, display: 'inline-flex', gap: 5, alignItems: 'center' }}>{picks.unknown.length} no longer on the menu
+                        <button type="button" style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--t3)', padding: 0, fontSize: 15 }} onClick={() => drop(picks.unknown)} title="Remove">✕</button>
+                      </span>
+                    )}
+                  </div>
+                  <input style={S.input} value={catQ} onChange={(e) => setCatQ(e.target.value)} placeholder={categories ? 'Type a category name' : 'Loading…'} />
+                  {hits.length > 0 && (
+                    <div style={{ border: '1px solid var(--bdr2)', borderRadius: 8, marginTop: 4, background: 'var(--bg1)', maxHeight: 180, overflowY: 'auto' }}>
+                      {hits.map((c) => (
+                        <button type="button" key={c.label} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '6px 10px', border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--t1)', fontSize: 16, fontFamily: 'inherit' }}
+                          onClick={() => { setEditing({ ...editing, include_category_ids: [...new Set([...(editing.include_category_ids || []), ...c.ids])] }); setCatQ(''); }}>
+                          {c.label}{c.venues > 1 ? <span style={{ color: 'var(--t4)' }}> · {c.venues} sites</span> : null}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+            {/* 5.12.270: give the offer automatically to a segment (offers.auto_segment_id) */}
+            <div style={S.field}>
+              <label style={S.label}>Give automatically to a segment <span style={{ color: 'var(--t4)', fontWeight: 500 }}>opt.</span></label>
+              <select style={S.input} value={editing.auto_segment_id || ''} onChange={(e) => setEditing({ ...editing, auto_segment_id: e.target.value, per_customer_limit: e.target.value && !editing.auto_segment_id ? 0 : editing.per_customer_limit })}>
+                <option value="">No: people need a code</option>
+                {segments.map((x) => <option key={x.id} value={x.id}>{x.name}{x.member_count != null ? ` (${x.member_count})` : ''}</option>)}
+              </select>
+              {editing.auto_segment_id
+                ? <div style={S.hint}>Everyone in this segment gets this offer with no code: at the POS and the kiosk when the customer is added to the order, and online when they are signed in. A sale it makes free earns no loyalty points or stamps. To add people by hand, open the segment in Segments and use Hand picked people.</div>
+                : <div style={S.hint}>Make the segment first in Customers, Segments. A segment can be people you pick by hand.</div>}
+            </div>
             {/* 5.12.69: where the codes work (offers.venue_ids, checked by promo-redeem) */}
             <SitesScope venues={venues} value={editing.venue_ids} onChange={(ids) => setEditing({ ...editing, venue_ids: ids })} what="offer" />
             <div style={S.row3}>
-              <div style={S.field}><label style={S.label}>Uses per customer</label><input style={S.input} type="number" value={editing.per_customer_limit} onChange={(e) => setEditing({ ...editing, per_customer_limit: e.target.value })} /></div>
+              <div style={S.field}><label style={S.label}>{editing.auto_segment_id ? 'Uses per customer (0 = no limit)' : 'Uses per customer'}</label><input style={S.input} type="number" value={editing.per_customer_limit} onChange={(e) => setEditing({ ...editing, per_customer_limit: e.target.value })} /></div>
               <div style={S.field}><label style={S.label}>Code prefix</label><input style={S.input} value={editing.code_prefix} onChange={(e) => setEditing({ ...editing, code_prefix: e.target.value.toUpperCase() })} placeholder="BDAY" maxLength={12} /></div>
               <div style={S.field}><label style={S.label}>Code length</label><input style={S.input} type="number" min={4} max={12} value={editing.code_length} onChange={(e) => setEditing({ ...editing, code_length: e.target.value })} /></div>
             </div>
