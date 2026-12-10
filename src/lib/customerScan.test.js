@@ -58,3 +58,17 @@ test('5.12.277: the scan asks only who the customer is, and the server answers t
   assert.ok(gate > 0 && i > gate, 'only after the authority check');
   assert.ok(enrol > i, 'and before anybody is enrolled');
 });
+
+test('5.12.279: a customer already scanned on this POS goes on the order at once; the server is quicker for the rest', () => {
+  const store = read('src/store/index.js');
+  assert.match(store, /const remembered = scannedCustomers\.get\(key\);\n    if \(remembered\) \{\n      put\(remembered\);/);
+  assert.match(store, /if \(scannedCustomers\.size > 500\)/, 'memory only, bounded');
+  assert.doesNotMatch(store, /localStorage\.setItem\([^)]*scannedCustomers/, 'never kept on the device');
+  const fn = read('supabase/functions/loyalty-member-lookup/index.ts');
+  const quick = fn.slice(fn.indexOf("// ── 5.12.279: the quick answer"), fn.indexOf('// ── Resolve company'));
+  assert.match(quick, /await Promise\.all\(\[\n\s+opsAdmin\.from\('customers'\)[\s\S]*checkLoyaltyAuthority\(\{[\s\S]*modeOverride: 'enforce'/, 'the customer, the authority check and the settings are read together');
+  assert.match(quick, /\.eq\('org_id', org\)/, 'the customer read stays fenced to the venue organisation');
+  assert.match(quick, /if \(!gate\.allow\) \{/, 'a caller without authority still gets only the limited reply');
+  assert.ok(quick.indexOf('if (!gate.allow)') < quick.indexOf("found: true, view: 'identity'"));
+  assert.doesNotMatch(quick, /ensureMembership/, 'nobody is enrolled by a scan');
+});

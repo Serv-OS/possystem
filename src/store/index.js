@@ -124,6 +124,15 @@ setDeviceClaimHooks({ waitForClaim: () => whenDeviceClaimed(), reclaim: () => cl
 // link, and on a 403 re-link and try ONCE more. Returns the last Response, or null with no auth
 // token. Only used for calls that are idempotent server side (earn:<check>, refund:<check>), so a
 // retry can never count twice.
+// 5.12.279: customers scanned at this POS since it was opened (memory only, at most 500).
+const scannedCustomers = new Map();
+const scanKey = (scan) => (scan.memberCode ? `m:${scan.memberCode}` : `c:${scan.customerId}`);
+function rememberScanned(key, found) {
+  scannedCustomers.delete(key);
+  scannedCustomers.set(key, found);
+  if (scannedCustomers.size > 500) scannedCustomers.delete(scannedCustomers.keys().next().value);
+}
+
 async function postLoyaltyWithDeviceLink(fn, body) {
   // device_hint names this till or kiosk in the server's authority log (never trusted).
   let hint = null;
@@ -4694,22 +4703,41 @@ export const useStore = create((set, get) => ({
     }
   },
   scanCustomerCode: async (raw) => {
-    if (!parseCustomerScan(raw)) return false;
+    const scan = parseCustomerScan(raw);
+    if (!scan) return false;
     // Never change who the order belongs to while a payment is being taken.
     if (get()._signoutBlock > 0) { get().showToast?.('Finish the current payment first', 'info'); return true; }
-    // 5.12.277: say straight away that the scan was read. The first scan of a new member took 5
-    // seconds at Mozz Sandy (it enrols them), with nothing on screen, and looked like nothing happened.
+    const put = (found, { quiet = false } = {}) => {
+      const { _scan, ...customer } = found;
+      get().setCustomer(customer);
+      // At a table the guest is kept on the table too, or the POS drops them the next time the
+      // table list refreshes (POSSurface reads the order's customer back from the table).
+      const st = get();
+      const tblId = st.activeTableId;
+      if (tblId && (st.tables || []).find((x) => x.id === tblId)?.session) st.setSessionCustomer(tblId, customer);
+      if (!quiet) get().showToast?.(scanWelcome({ name: customer.name, ..._scan }), 'success');
+    };
+    // 5.12.279: a customer this POS has scanned since it was opened goes on the order AT ONCE, from
+    // memory (regulars are scanned again and again). The server is still asked, in the background,
+    // and the order is put right if anything changed. Kept in memory only, never on the device.
+    const key = scanKey(scan);
+    const remembered = scannedCustomers.get(key);
+    if (remembered) {
+      put(remembered);
+      get().lookupScannedCustomer(raw, { quiet: true }).then((fresh) => {
+        if (!fresh) return;
+        rememberScanned(key, fresh);
+        const cur = get().customer;
+        if (cur && String(cur.id) === String(fresh.id) && (cur.name !== fresh.name || cur.phone !== fresh.phone)) put(fresh, { quiet: true });
+      }).catch(() => {});
+      return true;
+    }
+    // First time on this POS: say straight away that the scan was read, then find them.
     get().showToast?.('Customer code read. Finding them…', 'info');
     const found = await get().lookupScannedCustomer(raw);
     if (!found) return true;
-    const { _scan, ...customer } = found;
-    get().setCustomer(customer);
-    // At a table the guest is kept on the table too, or the POS drops them the next time the
-    // table list refreshes (POSSurface reads the order's customer back from the table).
-    const st = get();
-    const tblId = st.activeTableId;
-    if (tblId && (st.tables || []).find((x) => x.id === tblId)?.session) st.setSessionCustomer(tblId, customer);
-    get().showToast?.(scanWelcome({ name: customer.name, ..._scan }), 'success');
+    rememberScanned(key, found);
+    put(found);
     return true;
   },
 
