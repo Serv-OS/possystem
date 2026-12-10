@@ -169,3 +169,30 @@ test('usAddress reads a state written in full, a trailing country, and keeps ref
   assert.equal(usStateCode('california'), 'CA');
   assert.equal(usStateCode('D.C.'), 'DC');
 });
+
+// 5.12.270: the address search shows whole addresses and keeps the state as its code.
+test('address search: suggestions read in full, the state is kept as a code, a US pick is saved the way payroll reads it', async () => {
+  const { suggestionLabel, regionCode, normalizeMapboxFeature } = await import('./address/mapbox.js');
+  const { fromLookup, joinAddress } = await import('../../supabase/functions/_shared/staffAddress.js');
+  const { usAddress } = await import('../../supabase/functions/_shared/qboPayrollPlan.js');
+  // Two streets with one name can be told apart.
+  assert.equal(suggestionLabel({ name: '12 Main Street', place_formatted: 'Sandy, Utah 84070, United States', feature_type: 'address' }), '12 Main Street, Sandy, Utah 84070, United States');
+  assert.equal(suggestionLabel({ name: '12 Main Street', place_formatted: 'Provo, Utah 84601, United States', feature_type: 'address' }), '12 Main Street, Provo, Utah 84601, United States');
+  assert.equal(suggestionLabel({ name: '12 Main Street', full_address: '12 Main Street, Sandy, Utah 84070, United States', place_formatted: 'Sandy, Utah 84070, United States' }), '12 Main Street, Sandy, Utah 84070, United States');
+  assert.equal(suggestionLabel({ name: 'Main Street', feature_type: 'street' }), 'Main Street');
+  assert.match(suggestionLabel({ name: 'Mozz Pizza', place_formatted: 'Sandy, Utah', feature_type: 'poi' }), /^Mozz Pizza . Sandy, Utah$/);
+  assert.equal(regionCode({ region_code: 'ca', name: 'California' }), 'CA');
+  assert.equal(regionCode({ region_code_full: 'US-UT' }), 'UT');
+  assert.equal(regionCode({ name: 'California' }), '');
+  assert.equal(regionCode(null), '');
+  assert.equal(normalizeMapboxFeature({ properties: { context: { address: { name: '12 Main St' }, place: { name: 'Sandy' }, region: { region_code: 'UT' }, postcode: { name: '84070' } } }, geometry: { coordinates: [-111.8, 40.5] } }).state, 'UT');
+  // A US pick with its parts is saved as street, city, ST and the ZIP, and payroll reads it back whole.
+  const got = fromLookup({ line1: '12 Main Drive', city: 'San Mateo', state: 'CA', postcode: '94404', full: '12 Main Drive, San Mateo, California 94404, United States' }, 'US');
+  assert.deepEqual(got, { street: '12 Main Drive, San Mateo, CA', postcode: '94404' });
+  assert.deepEqual(usAddress(joinAddress(got.street, got.postcode, 'US')), { Line1: '12 Main Drive', City: 'San Mateo', CountrySubDivisionCode: 'CA', PostalCode: '94404' });
+  // No state from the search: as before, the search's own full text (payroll still reads 'California').
+  const old = fromLookup({ line1: '12 Main Drive', city: 'San Mateo', postcode: '94404', full: '12 Main Drive, San Mateo, California 94404, United States' }, 'US');
+  assert.equal(usAddress(joinAddress(old.street, old.postcode, 'US')).CountrySubDivisionCode, 'CA');
+  // The UK is untouched.
+  assert.deepEqual(fromLookup({ line1: '12 High Street', city: 'Leeds', state: 'ENG', postcode: 'LS1 4AP' }, 'UK'), { street: '12 High Street, Leeds', postcode: 'LS1 4AP' });
+});
