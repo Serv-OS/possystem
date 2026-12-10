@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.272',
+    date: '10 Dec 2026',
+    items: [
+      'QuickBooks payroll (US): when QuickBooks refuses a member of staff, ServOS now keeps a record of exactly what QuickBooks holds for them, so the cause can be found without guessing. Nothing changes on screen.',
+    ],
+  },
+  {
     v: '5.12.271',
     date: '10 Dec 2026',
     items: [
