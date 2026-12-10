@@ -137,30 +137,49 @@ async function evaluate(codeStr: string, locationId: string, customerId: string 
 // time), and it can be used any number of times (how often is the offer's own per person limit).
 const AUTO_CODE_HOURS = 24;
 const AUTO_CODE_USES = 1000000;
-async function ensureAutoCode(offer: any, orgId: string, customerId: string): Promise<string | null> {
+// 5.12.275 (Peter, 10 Dec 2026: "it worked but super slowly"): answers the code's row (id and
+// code), and only writes when it has to: the expiry is pushed out once less than half the day is
+// left, never on every ask. Was a read and a write each time the order screen asked.
+async function ensureAutoCode(offer: any, orgId: string, customerId: string): Promise<{ id: string; code: string } | null> {
   const expires = new Date(Date.now() + AUTO_CODE_HOURS * 3600 * 1000).toISOString();
-  const { data: rows } = await opsAdmin.from('promo_codes').select('id, code, status, uses_allowed, uses_count')
+  const { data: rows } = await opsAdmin.from('promo_codes').select('id, code, status, uses_allowed, uses_count, expires_at')
     .eq('org_id', orgId).eq('offer_id', offer.id).eq('customer_id', customerId).neq('status', 'voided')
     .order('created_at', { ascending: false }).limit(1);
   const have = rows?.[0];
   if (have) {
-    const patch: Record<string, unknown> = { expires_at: expires, updated_at: new Date().toISOString() };
+    const patch: Record<string, unknown> = {};
+    const leftMs = have.expires_at ? new Date(have.expires_at).getTime() - Date.now() : 0;
+    if (leftMs < (AUTO_CODE_HOURS / 2) * 3600 * 1000) patch.expires_at = expires;
     if (have.status !== 'issued') patch.status = 'issued';
     if ((have.uses_allowed ?? 0) - (have.uses_count ?? 0) < 1000) patch.uses_allowed = (have.uses_count ?? 0) + AUTO_CODE_USES;
-    const { error } = await opsAdmin.from('promo_codes').update(patch).eq('id', have.id);
-    if (error) { console.error('[promo-redeem] auto code refresh failed:', error.message); return null; }
-    return String(have.code);
+    if (Object.keys(patch).length) {
+      if (!patch.expires_at) patch.expires_at = expires;
+      patch.updated_at = new Date().toISOString();
+      const { error } = await opsAdmin.from('promo_codes').update(patch).eq('id', have.id);
+      if (error) { console.error('[promo-redeem] auto code refresh failed:', error.message); return null; }
+    }
+    return { id: String(have.id), code: String(have.code) };
   }
   for (let attempt = 0; attempt < 6; attempt++) {
     const code = genCode('AUTO', 10);
     const { data, error } = await opsAdmin.from('promo_codes').insert({
       offer_id: offer.id, org_id: orgId, company_id: offer.company_id ?? null, code,
       customer_id: customerId, uses_allowed: AUTO_CODE_USES, expires_at: expires, status: 'issued',
-    }).select('code').maybeSingle();
-    if (!error && data?.code) return String(data.code);
+    }).select('id, code').maybeSingle();
+    if (!error && data?.code) return { id: String(data.id), code: String(data.code) };
     if (error && !/duplicate|unique/i.test(error.message)) { console.error('[promo-redeem] auto code insert failed:', error.message); return null; }
   }
   return null;
+}
+
+// Has this customer used the offer as often as it allows? (The same count evaluate makes.)
+async function autoLimitReached(offer: any, customerId: string): Promise<boolean> {
+  if (!((offer.per_customer_limit ?? 0) > 0)) return false;
+  const base = () => opsAdmin.from('promo_redemptions').select('id', { count: 'exact', head: true })
+    .eq('offer_id', offer.id).eq('customer_id', customerId);
+  let { count, error } = await base().is('released_at', null);
+  if (error) ({ count } = await base());
+  return (count ?? 0) >= offer.per_customer_limit;
 }
 
 Deno.serve(async (req) => {
@@ -197,6 +216,14 @@ Deno.serve(async (req) => {
     const authResult = await authenticateCaller(req);
     if (authResult instanceof Response) return authResult;
     const caller = authResult.user;
+    // 5.12.275 speed: the venue's automatic offers are read WHILE the caller is checked (reads
+    // only). Nothing is written and nothing is answered until the check has passed.
+    const offersP: Promise<{ orgId: string | null; opsId?: string | null; offers: any[] }> = (async () => {
+      const { orgId, opsId } = await orgAndOpsForLocation(locationId);
+      if (!orgId) return { orgId: null, offers: [] };
+      const { data: offers, error: offErr } = await opsAdmin.from('offers').select('*').eq('org_id', orgId).eq('active', true).not('auto_segment_id', 'is', null).limit(50);
+      return { orgId, opsId, offers: offErr ? [] : (offers || []) };   // before migration 20270117a the column is not there: no automatic offers
+    })().catch(() => ({ orgId: null, offers: [] }));
     const companyResult = await resolveCompanyForLocation(caller.id, locationId);
     if (companyResult instanceof Response) return companyResult;
     const gate = await checkLoyaltyAuthority({
@@ -205,32 +232,59 @@ Deno.serve(async (req) => {
     });
     if (!gate.allow) return gate.response!;
 
-    const { orgId, opsId } = await orgAndOpsForLocation(locationId);
+    const { orgId, opsId, offers } = await offersP;
     if (!orgId) return json({ found: false });
-    const { data: offers, error: offErr } = await opsAdmin.from('offers').select('*').eq('org_id', orgId).eq('active', true).not('auto_segment_id', 'is', null).limit(50);
-    if (offErr || !offers?.length) return json({ found: false });   // before migration 20270117a the column is not there: no automatic offers
-
     const nowMs = Date.now();
-    const inSeg = new Map<string, boolean>();
-    let best: any = null;
-    for (const offer of offers as any[]) {
-      if (offer.valid_from && new Date(offer.valid_from).getTime() > nowMs) continue;
-      if (offer.valid_to && new Date(offer.valid_to).getTime() < nowMs) continue;
+    const live = (offers as any[]).filter((offer) => {
+      if (offer.valid_from && new Date(offer.valid_from).getTime() > nowMs) return false;
+      if (offer.valid_to && new Date(offer.valid_to).getTime() < nowMs) return false;
       const venueKeys = (Array.isArray(offer.venue_ids) ? offer.venue_ids : []).map((v: unknown) => String(v).toLowerCase());
-      if (venueKeys.length && !venueKeys.includes(locationId.toLowerCase()) && !(opsId && venueKeys.includes(opsId.toLowerCase()))) continue;
-      const segId = String(offer.auto_segment_id);
-      if (!inSeg.has(segId)) inSeg.set(segId, await customerInSegment(opsAdmin, orgId, segId, customerId));
-      if (!inSeg.get(segId)) continue;
-      const code = await ensureAutoCode(offer, orgId, customerId);
-      if (!code) continue;
-      const ev = await evaluate(code, locationId, customerId, subtotal, basket);
-      if ('reason' in ev) continue;
-      const amount = Number((ev.discount as any)?.amount) || 0;
-      if (amount <= 0 && !(ev.discount as any)?.points) continue;
-      if (!best || amount > best.amount) best = { amount, code: ev.row.code, code_id: ev.row.id, discount: ev.discount, offer: { id: ev.offer.id, name: ev.offer.name } };
+      return !(venueKeys.length && !venueKeys.includes(locationId.toLowerCase()) && !(opsId && venueKeys.includes(opsId.toLowerCase())));
+    });
+    // `none`: this venue has no automatic offer at all right now, so the caller need not ask for
+    // every customer (it remembers that for a few minutes).
+    if (!live.length) return json({ found: false, none: true, offers: [] });
+
+    // Which of those segments is the customer in? Each segment once, all at the same time.
+    const segIds = [...new Set(live.map((o) => String(o.auto_segment_id)))];
+    const segIn = await Promise.all(segIds.map((id) => customerInSegment(opsAdmin, orgId, id, customerId)));
+    const inSeg = new Map(segIds.map((id, i) => [id, segIn[i]]));
+    const mine = live.filter((o) => inSeg.get(String(o.auto_segment_id)));
+    if (!mine.length) return json({ found: false, offers: [] });
+
+    // The customer's own code for each (found, or made), and the offer's per person limit.
+    const held = (await Promise.all(mine.map(async (offer) => {
+      const [row, used] = await Promise.all([ensureAutoCode(offer, orgId, customerId), autoLimitReached(offer, customerId)]);
+      return row && !used ? { offer, row } : null;
+    }))).filter(Boolean) as { offer: any; row: { id: string; code: string } }[];
+
+    // The one worth most on THIS basket (the answer every caller has always had) ...
+    let best: any = null;
+    for (const { offer, row } of held) {
+      if (offer.min_spend != null && Number(subtotal) < Number(offer.min_spend)) continue;
+      const discount: any = computeDiscountForBasket(offer, {
+        subtotal: Number(subtotal) || 0,
+        lines: Array.isArray(basket?.lines) ? basket.lines.slice(0, 300) : null,
+        deliveryFee: Number(basket?.delivery_fee ?? basket?.deliveryFee) || 0,
+      });
+      if (discount?.missing) continue;
+      const amount = Number(discount?.amount) || 0;
+      if (amount <= 0 && !discount?.points) continue;
+      if (!best || amount > best.amount) best = { amount, code: row.code, code_id: row.id, discount, offer: { id: offer.id, name: offer.name } };
     }
-    if (!best) return json({ found: false });
-    return json({ found: true, code: best.code, code_id: best.code_id, discount: best.discount, offer: best.offer });
+    // ... and every offer the customer holds, with the few fields the discount is worked out from
+    // (_shared/promoMath.js), so an order screen can show the figure as items are rung in without
+    // asking again for each one. The checkout still validates and redeems the code here.
+    const all = held.map(({ offer, row }) => ({
+      code: row.code, code_id: row.id,
+      offer: {
+        id: offer.id, name: offer.name, reward_type: offer.reward_type, reward_value: offer.reward_value,
+        reward_item_id: offer.reward_item_id ?? null, reward_label: offer.reward_label ?? null, min_spend: offer.min_spend ?? null,
+        include_category_ids: offer.include_category_ids ?? [], exclude_category_ids: offer.exclude_category_ids ?? [],
+      },
+    }));
+    if (!best) return json({ found: false, offers: all });
+    return json({ found: true, code: best.code, code_id: best.code_id, discount: best.discount, offer: best.offer, offers: all });
   }
 
   if (action === 'redeem') {

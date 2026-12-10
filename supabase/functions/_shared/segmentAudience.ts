@@ -83,9 +83,12 @@ export async function resolveAudience(sb: any, orgId: string, def: any, limit?: 
 export async function customerInSegment(sb: any, orgId: string, segmentId: string, customerId: string): Promise<boolean> {
   try {
     if (!orgId || !segmentId || !customerId) return false;
-    const { data: seg } = await sb.from('segments').select('id, org_id, active, definition').eq('id', segmentId).eq('org_id', orgId).maybeSingle();
+    // 5.12.275: the segment and the customer are read at the same time (was one after the other).
+    const [{ data: seg }, { data: cust }] = await Promise.all([
+      sb.from('segments').select('id, org_id, active, definition').eq('id', segmentId).eq('org_id', orgId).maybeSingle(),
+      sb.from('customers').select('id').eq('id', customerId).eq('org_id', orgId).is('deleted_at', null).maybeSingle(),
+    ]);
     if (!seg || seg.active === false) return false;
-    const { data: cust } = await sb.from('customers').select('id').eq('id', customerId).eq('org_id', orgId).is('deleted_at', null).maybeSingle();
     if (!cust) return false;
     const def = seg.definition || { match: 'all', rules: [] };
     // An empty segment, or one with a rule the resolver would ignore, is nobody here, never everybody.
