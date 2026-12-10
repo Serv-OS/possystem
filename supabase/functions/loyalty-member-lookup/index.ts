@@ -33,6 +33,35 @@ import { limitedMemberReply } from '../_shared/memberReply.ts';
 import { phoneRegionFromCurrency } from '../_shared/phoneKey.js';
 import { readCustomerByPhone } from '../_shared/customerPhoneRead.js';
 
+// 5.12.279: THE QUICK ANSWER FOR A POS SCAN.
+// Measured at Mozz Sandy on 5.12.277: 2.5 seconds, nearly all of it waiting on reads made one after
+// another (the Platform database is in Europe, the venue and this function are in the US).
+//   1. The venue's company and organisation never change, so they are remembered for 10 minutes
+//      in this running copy of the function (venueFacts).
+//   2. Once the customer id is known, the customer, the authority check and the loyalty settings
+//      are read AT THE SAME TIME, not one after the other.
+// The checks are the same ones as before: only their order in time changes.
+type VenueFacts = { companyId: string; orgId: string; at: number };
+const VENUE_TTL_MS = 10 * 60 * 1000;
+const venueCache = new Map<string, VenueFacts>();
+async function venueFacts(callerId: string, locationId: string): Promise<{ facts: VenueFacts; cached: boolean } | Response | null> {
+  const hit = venueCache.get(locationId);
+  if (hit && Date.now() - hit.at < VENUE_TTL_MS) return { facts: hit, cached: true };
+  const [resolved, platLocRes] = await Promise.all([
+    resolveCompanyForLocation(callerId, locationId),
+    platformAdmin.from('locations').select('ops_location_id')
+      .or(`ops_location_id.eq.${uuidOr0(locationId)},id.eq.${uuidOr0(locationId)}`).limit(1).maybeSingle(),
+  ]);
+  if (resolved instanceof Response) return resolved;
+  const opsId = platLocRes.data?.ops_location_id;
+  if (!opsId) return null;
+  const { data: opsLoc } = await opsAdmin.from('locations').select('org_id').eq('id', uuidOr0(opsId)).maybeSingle();
+  if (!opsLoc?.org_id) return null;
+  const facts = { companyId: String(resolved), orgId: String(opsLoc.org_id), at: Date.now() };
+  venueCache.set(locationId, facts);
+  return { facts, cached: false };
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
@@ -51,6 +80,48 @@ Deno.serve(async (req) => {
   if (!location_id) return json({ error: 'location_id required' }, 400);
   if (!member_code && !phone && !customer_id) {
     return json({ error: 'member_code, phone, or customer_id required' }, 400);
+  }
+
+  // ── 5.12.279: the quick answer (view 'identity', by member code or customer id) ──
+  if ((body as any).view === 'identity' && (member_code || customer_id)) {
+    const t0 = Date.now();
+    const v = await venueFacts(caller.id, String(location_id));
+    if (v instanceof Response) return v;
+    if (!v) return json({ found: false, error: 'Customer not found' }, 404);
+    const { companyId: coId, orgId: org } = v.facts;
+    const t1 = Date.now();
+    let cid: string | null = customer_id ? String(customer_id) : null;
+    let member: any = null;
+    if (!cid) {
+      const { data } = await platformAdmin.from('customer_loyalty').select('customer_id, member_code, points_balance')
+        .eq('member_code', String(member_code).toUpperCase().trim()).eq('company_id', coId).maybeSingle();
+      member = data; cid = data?.customer_id || null;
+    }
+    if (!cid) return json({ found: false, error: 'Customer not found' }, 404);
+    const t2 = Date.now();
+    const [custRes, gate, cfgRes, memRes] = await Promise.all([
+      opsAdmin.from('customers').select('id, name, phone, email, allergens').eq('id', uuidOr0(cid)).eq('org_id', org).is('deleted_at', null).maybeSingle(),
+      checkLoyaltyAuthority({
+        fn: 'loyalty-member-lookup', caller, locationId: String(location_id), companyId: coId, customerId: String(cid),
+        memberToken: (body as any).member_token, channel: (body as any).channel ?? null, modeOverride: 'enforce', deviceHint: deviceHintOf(body),
+      }),
+      platformAdmin.from('loyalty_config').select('enabled, points_enabled, stamps_enabled').eq('company_id', coId).maybeSingle(),
+      member ? Promise.resolve({ data: member }) : platformAdmin.from('customer_loyalty').select('member_code, points_balance').eq('customer_id', cid).eq('company_id', coId).maybeSingle(),
+    ]);
+    const cust = custRes.data, cfg = cfgRes.data, m = (memRes as any).data;
+    console.info('[loyalty-member-lookup] identity', { ms: Date.now() - t0, venueMs: t1 - t0, venueCached: v.cached, memberMs: t2 - t1, togetherMs: Date.now() - t2, found: !!cust, allowed: gate.allow });
+    if (!cust) return json({ found: false, error: 'Customer not found' }, 404);
+    if (!gate.allow) {
+      if (!m) return json({ found: false, error: 'Customer not found' }, 404);
+      return json(limitedMemberReply(cfg));
+    }
+    const on = cfg?.enabled ?? false;
+    return json({
+      found: true, view: 'identity',
+      customer_id: cust.id, name: cust.name, phone: cust.phone, email: cust.email, allergens: cust.allergens || [],
+      loyalty_enabled: on, points_enabled: on && cfg?.points_enabled !== false, stamps_enabled: on && cfg?.stamps_enabled !== false,
+      member_code: m?.member_code || null, points_balance: m?.points_balance ?? 0,
+    });
   }
 
   // ── Resolve company ────────────────────────────────────────────────────
