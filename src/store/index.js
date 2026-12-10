@@ -109,6 +109,7 @@ import { CUSTOMER_MERGE_FN } from '../lib/customerMerge.js';
 import { upsertCustomerRow, autoJoinCustomer } from '../lib/customerAutoJoinRun.js';
 import { searchPhonelessMembers, linkOrderCustomer, linkRefused } from '../lib/customerLinkRun.js';
 import { phonelessResults } from '../lib/customerLink.js';
+import { parseCustomerScan, scanWelcome } from '../lib/customerScan.js';
 import { fetchCustomerByPhone, normalisePhone as phoneKeyOfVenue, activePhoneRegion } from '../lib/customerLookup';
 import { phoneVariants } from '../lib/customerAutoJoin.js';
 
@@ -123,6 +124,29 @@ setDeviceClaimHooks({ waitForClaim: () => whenDeviceClaimed(), reclaim: () => cl
 // link, and on a 403 re-link and try ONCE more. Returns the last Response, or null with no auth
 // token. Only used for calls that are idempotent server side (earn:<check>, refund:<check>), so a
 // retry can never count twice.
+// 5.12.280: which of these production centres print labels (One ticket per item), in the same order.
+// The "2 of 3" on a label counts labels only, never the items on another centre's ordinary ticket.
+function labelCentres(centreIds) {
+  // The same reading as every sender's own getRoutingConfig: the store's copy (pushed from Back
+  // Office), else the copy this device kept.
+  let centres = [];
+  try {
+    const stored = useStore.getState().printRouting;
+    const cfg = stored?.centres?.length ? stored : JSON.parse(localStorage.getItem('rpos-print-routing') || 'null');
+    centres = cfg?.centres || [];
+  } catch { centres = []; }
+  return (centreIds || []).map((id) => !!centres.find((c) => c.id === id)?.splitPerItem);
+}
+
+// 5.12.279: customers scanned at this POS since it was opened (memory only, at most 500).
+const scannedCustomers = new Map();
+const scanKey = (scan) => (scan.memberCode ? `m:${scan.memberCode}` : `c:${scan.customerId}`);
+function rememberScanned(key, found) {
+  scannedCustomers.delete(key);
+  scannedCustomers.set(key, found);
+  if (scannedCustomers.size > 500) scannedCustomers.delete(scannedCustomers.keys().next().value);
+}
+
 async function postLoyaltyWithDeviceLink(fn, body) {
   // device_hint names this till or kiosk in the server's authority log (never trusted).
   let hint = null;
@@ -3982,7 +4006,7 @@ export const useStore = create((set, get) => ({
         const centre = printConfig.centres?.find(c => c.id === centreId);
         return centre?.printer?.name || centre?.name || { pc1:'Hot kitchen', pc2:'Cold section', pc3:'Pizza oven', pc4:'Bar', pc5:'Expo / pass' }[centreId] || 'Kitchen';
       };
-      const stickerRunsHere = stickerRuns(newTickets.map(t => t.items));   // 18 Nov 2026: "2 of 3" across the whole order
+      const stickerRunsHere = stickerRuns(newTickets.map(t => t.items), labelCentres(newTickets.map(t => t.centreId)));   // "2 of 3" across the order's LABELS (5.12.280)
       newTickets.forEach((t, ti) => {
         // v4.6.9: print ALL items — the docket mirrors the KDS, grouping by course
         // with FIRING/HOLD headers (see buildKitchenTicket). A later fireCourse()
@@ -4135,7 +4159,7 @@ export const useStore = create((set, get) => ({
         const centre = printConfig.centres?.find(c => c.id === centreId);
         return centre?.printer?.name || centre?.name || { pc1:'Hot kitchen', pc2:'Cold section', pc3:'Pizza oven', pc4:'Bar', pc5:'Expo / pass' }[centreId] || 'Kitchen';
       };
-      const stickerRunsHere = stickerRuns(newTickets.map(t => t.items));   // 18 Nov 2026: "2 of 3" across the whole order
+      const stickerRunsHere = stickerRuns(newTickets.map(t => t.items), labelCentres(newTickets.map(t => t.centreId)));   // "2 of 3" across the order's LABELS (5.12.280)
       newTickets.forEach((t, ti) => {
         // v4.6.9: print ALL items (see comment at the table branch).
         if (t.items.length) get().routePrintJob({
@@ -4663,6 +4687,74 @@ export const useStore = create((set, get) => ({
   },
   clearCustomer: () => set({ customer:null, pendingLoyaltyReward:null }),
 
+  // 5.12.275: a customer's QR code read by a scanner (or typed): find them and put them on the
+  // order. Member code as the app shows it, or the wallet pass (lib/customerScan.js). The lookup
+  // is loyalty-member-lookup: staff of the venue or a device bound to it, fenced to the venue's
+  // organisation. Returns the customer row, or null (said in a toast unless quiet).
+  lookupScannedCustomer: async (raw, { quiet = false } = {}) => {
+    const scan = parseCustomerScan(raw);
+    if (!scan) return null;
+    const say = (m, kind) => { if (!quiet) get().showToast?.(m, kind); };
+    try {
+      const locId = getActiveLocationSync() || await getLocationId();
+      if (!locId) { say('This POS is not linked to a site yet', 'error'); return null; }
+      const res = await postLoyaltyWithDeviceLink('loyalty-member-lookup', {
+        location_id: locId, channel: 'pos', view: 'identity',   // 5.12.277: who they are and nothing more, so the scan is quick
+        ...(scan.memberCode ? { member_code: scan.memberCode } : { customer_id: scan.customerId }),
+      });
+      if (!res) { say('Could not check that code: this POS is not signed in', 'error'); return null; }
+      const j = await res.json().catch(() => ({}));
+      if (res.status === 404 || j.found === false) { say('That code is not a customer here', 'error'); return null; }
+      if (!res.ok || !j.customer_id) { say(`Could not check that code${j?.error ? `: ${j.error}` : ''}`, 'error'); return null; }
+      return {
+        id: j.customer_id, name: j.name || '', phone: j.phone || '', email: j.email || '', allergens: Array.isArray(j.allergens) ? j.allergens : [],
+        _scan: { points_balance: j.points_balance, points_enabled: j.points_enabled, member_code: j.member_code || null },
+      };
+    } catch (e) {
+      say('Could not check that code. Check the internet and scan again', 'error');
+      console.warn('[scanCustomerCode]', e?.message || e);
+      return null;
+    }
+  },
+  scanCustomerCode: async (raw) => {
+    const scan = parseCustomerScan(raw);
+    if (!scan) return false;
+    // Never change who the order belongs to while a payment is being taken.
+    if (get()._signoutBlock > 0) { get().showToast?.('Finish the current payment first', 'info'); return true; }
+    const put = (found, { quiet = false } = {}) => {
+      const { _scan, ...customer } = found;
+      get().setCustomer(customer);
+      // At a table the guest is kept on the table too, or the POS drops them the next time the
+      // table list refreshes (POSSurface reads the order's customer back from the table).
+      const st = get();
+      const tblId = st.activeTableId;
+      if (tblId && (st.tables || []).find((x) => x.id === tblId)?.session) st.setSessionCustomer(tblId, customer);
+      if (!quiet) get().showToast?.(scanWelcome({ name: customer.name, ..._scan }), 'success');
+    };
+    // 5.12.279: a customer this POS has scanned since it was opened goes on the order AT ONCE, from
+    // memory (regulars are scanned again and again). The server is still asked, in the background,
+    // and the order is put right if anything changed. Kept in memory only, never on the device.
+    const key = scanKey(scan);
+    const remembered = scannedCustomers.get(key);
+    if (remembered) {
+      put(remembered);
+      get().lookupScannedCustomer(raw, { quiet: true }).then((fresh) => {
+        if (!fresh) return;
+        rememberScanned(key, fresh);
+        const cur = get().customer;
+        if (cur && String(cur.id) === String(fresh.id) && (cur.name !== fresh.name || cur.phone !== fresh.phone)) put(fresh, { quiet: true });
+      }).catch(() => {});
+      return true;
+    }
+    // First time on this POS: say straight away that the scan was read, then find them.
+    get().showToast?.('Customer code read. Finding them…', 'info');
+    const found = await get().lookupScannedCustomer(raw);
+    if (!found) return true;
+    rememberScanned(key, found);
+    put(found);
+    return true;
+  },
+
   // ── Delivery (Uber Direct) — address-based quote + surcharge ───────────────
   // deliveryQuote holds the latest DeliveryQuoteService result for the current
   // walk-in delivery order: { available, customerFeeMinor, trueCostMinor, etaMinutes,
@@ -4735,6 +4827,14 @@ export const useStore = create((set, get) => ({
   searchCustomersLive: async (q, opts = {}) => {
     const phoneless = opts?.phoneless === true;
     if (!q || q.length < 3) return [];
+    // 5.12.275: a customer's code scanned or typed into the search box finds that one person.
+    const scanned = !phoneless ? parseCustomerScan(q) : null;
+    if (scanned && !isMock && supabase) {
+      const found = await get().lookupScannedCustomer(q, { quiet: true });
+      if (!found) return [];
+      const { _scan, ...row } = found;
+      return [row];
+    }
     if (isMock || !supabase) return phoneless ? phonelessResults(get().searchCustomers(q)) : get().searchCustomers(q);
     try {
       const locId = getActiveLocationSync() || await getLocationId();
@@ -5652,7 +5752,7 @@ export const useStore = create((set, get) => ({
       }));
       if (newTickets.length) {
         set(s => ({ kdsTickets: [...s.kdsTickets, ...newTickets] }));
-        const stickerRunsHere = stickerRuns(newTickets.map(t => t.items));   // 18 Nov 2026: "2 of 3" across the whole round
+        const stickerRunsHere = stickerRuns(newTickets.map(t => t.items), labelCentres(newTickets.map(t => t.centreId)));   // "2 of 3" across the round's LABELS (5.12.280)
         newTickets.forEach((t, ti) => {
           insertKDSTicket(t);
           if (t.items.length) state.routePrintJob?.({
@@ -9556,7 +9656,7 @@ export const useStore = create((set, get) => ({
         return c?.printer?.name || c?.name || 'Kitchen';
       };
       // 18 Nov 2026: "2 of 3" across the whole order, one run per centre in the order they print.
-      const runsInOrder = stickerRuns(Object.values(byCentre));
+      const runsInOrder = stickerRuns(Object.values(byCentre), labelCentres(Object.keys(byCentre)));
       const centreRuns = new Map(Object.keys(byCentre).map((id, i) => [id, runsInOrder[i]]));
       Object.entries(byCentre).forEach(([centreId, items]) => {
         if (!items.length) return;

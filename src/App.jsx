@@ -16,6 +16,7 @@ enforceTenantFence();
 
 import { useStore } from './store';
 import { useCardScan } from './lib/useCardScan';
+import { parseCustomerScan } from './lib/customerScan';
 import { resolveSignIn } from './lib/staffAuth';
 import { logSignIn } from './lib/signInAudit';
 import { loadStaffRoster } from './lib/staffRoster';
@@ -1197,13 +1198,16 @@ function CardUserSwitch() {
   const staff = useStore(s => s.staff);
   const login = useStore(s => s.login);
   const showToast = useStore(s => s.showToast);
+  const scanCustomerCode = useStore(s => s.scanCustomerCode);
   const rosterRef = useRef([]);
   useEffect(() => {   // warm the roster on mount (also kept current by the miss-retry below)
     let alive = true;
     loadStaffRoster().then(r => { if (alive && r.length) rosterRef.current = r; }).catch(() => {});
     return () => { alive = false; };
   }, []);
-  const onCard = async (cardId) => {
+  const onCard = async (cardId, raw) => {
+    // 5.12.275: a customer's QR code (member code or wallet pass) puts that customer on the order.
+    if (parseCustomerScan(raw)) { scanCustomerCode(raw); return; }
     let r = resolveSignIn(rosterRef.current, { cardId });
     if (!r.ok) {                                    // maybe a just-enrolled card → re-fetch once + retry
       const fresh = await loadStaffRoster().catch(() => []);

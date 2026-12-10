@@ -248,7 +248,7 @@ export function qboPayrollGaps({ employer, link }) {
   return out;
 }
 
-// ── 5.12.275: PAY TO COPY INTO QUICKBOOKS ──────────────────────────────────────────────────────
+// ── 5.12.281: PAY TO COPY INTO QUICKBOOKS ──────────────────────────────────────────────────────
 // Intuit gives no software a way to set a pay rate, a salary or a job in QuickBooks Payroll
 // (confirmed by Intuit Developer Support, read 10 Dec 2026). So ServOS keeps a list: for each
 // person in QuickBooks, the pay ServOS holds, and whether someone has confirmed that QuickBooks

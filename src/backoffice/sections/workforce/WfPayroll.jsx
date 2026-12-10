@@ -97,7 +97,7 @@ export default function WfPayroll({ ctx, staff = [], privateHidden = false, role
   async function sendToQuickBooks(p = period) {
     setQboBusy(true); setQboSent(null);
     try {
-      // 5.12.274 (Peter, 10 Dec 2026: "stop telling me to upload a file"): staff first, then the locked
+      // 5.12.281 (Peter, 10 Dec 2026: "stop telling me to upload a file"): staff first, then the locked
       // hours go straight into QuickBooks. No file. What QuickBooks takes from no software (tips, the
       // overtime and time off split) is listed in the box for the pay run. Each step reports on its own.
       let staff = [], staffError = null, hours = [], hoursError = null, file = null;

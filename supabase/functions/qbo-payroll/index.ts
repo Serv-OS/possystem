@@ -17,7 +17,7 @@
 //                                  matched ones in step (name, address, contact, dates)
 //   auto { staffId }               the same for ONE staff record, only when the site's switch is on
 //                                  (called after a person is added or changed in Workforce)
-//   pay_done { personKey }         5.12.275: someone has copied this person's pay (rate, salary, job) into
+//   pay_done { personKey }         5.12.281: someone has copied this person's pay (rate, salary, job) into
 //                                  QuickBooks. Until then they are on the pay to do list (status.payTasks,
 //                                  people[].payTask). Kept in qbo_sync_log kind 'payroll_pay'.
 //   send { start, end, personKeys? } hours for the period: new days sent, changed days replaced,
@@ -116,7 +116,7 @@ async function employerPeople(employerId: string, start: string | null) {
 }
 
 /**
- * 5.12.275: for every person of the employer who is in QuickBooks and still working, the pay ServOS
+ * 5.12.281: for every person of the employer who is in QuickBooks and still working, the pay ServOS
  * holds and whether it has been confirmed as copied into QuickBooks. Database only.
  * Returns { [personKey]: { jobs, task } } where task is null or { kind: 'new'|'changed', jobs, before }.
  */

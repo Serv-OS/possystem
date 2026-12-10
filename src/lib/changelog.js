@@ -1,20 +1,70 @@
 export const CHANGELOG = [
   {
+    v: '5.12.281',
+    date: '10 Dec 2026',
+    items: [
+      'QuickBooks payroll (US): approving payroll now sends each person\'s hours straight into QuickBooks. There is no file to upload. The button reads Approve and send to QuickBooks.',
+      'A new To do in QuickBooks list. QuickBooks gives no software a way to set pay, so ServOS lists every new starter whose pay still needs setting there, and everyone whose rate, salary or job has changed in ServOS, with the exact figures to copy. Each stays on the list until you press Done in QuickBooks.',
+      'Approving payroll warns you if anyone is still on that list, so nobody is paid at an old rate without you knowing.',
+      'After approving, a list shows everyone with the rate ServOS paid at, their regular, overtime and time off hours, and their tips, to check against the pay run in QuickBooks. Tips, and the split into overtime and time off, are still entered there.',
+      'The QuickBooks payroll file card stays for emergencies only, with a warning not to use it as well as the automatic send.',
+    ],
+  },
+  {
+    v: '5.12.280',
+    date: '10 Dec 2026',
+    items: [
+      'Item labels (One ticket per item): the count on each label now counts that order\'s labels only. An order with ten labels reads 1 of 10 to 10 of 10. Before, items on the kitchen\'s ordinary ticket were counted too, so six labels could read 9 of 14 to 14 of 14.',
+    ],
+  },
+  {
+    v: '5.12.279',
+    date: '10 Dec 2026',
+    items: [
+      'POS customer QR scan is faster. A customer this POS has already scanned since it was opened goes on the order instantly. The first scan of a customer is quicker too: the server now does its checks at the same time.',
+    ],
+  },
+  {
+    v: '5.12.278',
+    date: '10 Dec 2026',
+    items: [
+      'Loyalty sign up: pressing "Resend code" no longer loses the details you typed. Before, a resend signed the person in with no name and they had to fill everything in again.',
+      'If the details cannot be saved after the code is accepted, the page asks for them again straight away. An account is never left with no name.',
+    ],
+  },
+  {
+    v: '5.12.277',
+    date: '10 Dec 2026',
+    items: [
+      'POS customer QR scan: the POS now says "Customer code read" the moment it reads the code, then shows who it found. The first scan of a new member can take a few seconds, and before this nothing showed while it worked.',
+      'The scan is much quicker: the server now answers with only who the customer is, their code and their points. Rewards and gift cards are read at checkout, as before.',
+      'A customer scanned onto a table\'s order now stays on that table.',
+    ],
+  },
+  {
+    v: '5.12.276',
+    date: '10 Dec 2026',
+    items: [
+      'Discounts for a segment are now fast on the POS. The POS asks once when the customer is added to the order, then works the discount out itself, so the line and the total change the instant an item is added or removed. Before, it asked the server again for every item and each answer took about 3 seconds.',
+      'The server answer itself is quicker: it does its checks at the same time, not one after another.',
+      'A site with no segment discounts does not ask at all. A change made in Back Office (a new discount, a person added or removed) reaches a POS within 2 minutes; the payment screen always checks again before it charges.',
+    ],
+  },
+  {
     v: '5.12.275',
     date: '10 Dec 2026',
     items: [
-      'QuickBooks payroll (US): a new To do in QuickBooks list. QuickBooks gives no software a way to set pay, so ServOS now lists every new starter whose pay still needs setting there, and everyone whose rate, salary or job has changed in ServOS, with the exact figures to copy. Each stays on the list until you press Done in QuickBooks.',
-      'Approving payroll warns you if anyone is still on that list, so nobody is paid at an old rate without you knowing.',
-      'After approving, the pay run list now shows everyone with the rate ServOS paid at, their regular, overtime and time off hours, and their tips, to check against QuickBooks.',
+      'POS: scan a customer\'s QR code with a hand scanner and they are put on the order straight away, with their name and points shown. It reads the member code from the customer app and the Apple or Google Wallet pass.',
+      'The same code scanned or typed into the customer search box finds that one customer.',
+      'A code that is not a customer at this venue says so. Nothing changes if a payment is being taken.',
     ],
   },
   {
     v: '5.12.274',
     date: '10 Dec 2026',
     items: [
-      'QuickBooks payroll (US): approving payroll now sends each person\'s hours straight into QuickBooks. There is no file to upload. The button reads Approve and send to QuickBooks.',
-      'After sending, the box lists what QuickBooks takes from no software and so is still entered on the pay run there: tips, and the split into overtime and time off.',
-      'The QuickBooks payroll file card stays for emergencies only, with a warning not to use it as well as the automatic send.',
+      'Discounts for a segment: the discount now shows on the POS order screen as soon as the customer is added to the order, as an AUTO line like the other automatic discounts. The total, the Pay button and the customer display all show the price after it.',
+      'It updates as items are added or removed. The payment screen opens with the discount already on the bill.',
     ],
   },
   {

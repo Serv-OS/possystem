@@ -21,7 +21,8 @@ import { captureLoyaltyByPhone, fetchCustomerByPhone } from '../lib/customerLook
 import { CATEGORIES, MENU_ITEMS as SEED_MENU_ITEMS, ALLERGENS, QUICK_IDS, CAT_META } from '../data/seed';
 import { daypartOfHour } from '../lib/quickRank';
 import { taxCtxHasConfig } from '../lib/taxCompute';
-import { creditDiscountsFromPayment, shownCheckDiscounts, linesAfterItemDiscounts } from '../lib/taxBasis';
+import { creditDiscountsFromPayment, creditDiscounts, shownCheckDiscounts, linesAfterItemDiscounts } from '../lib/taxBasis';
+import { useSegmentDiscount } from '../lib/useSegmentDiscount';   // 5.12.274: a segment's discount on the order screen
 import GiftActivateModal from '../components/GiftActivateModal';
 import { giftLinesOf, isGiftCardSaleLine, isNoDiscountLine, cleanGiftAmountMinor, GIFT_CARD_PRESETS_MINOR, giftAmountRuleWords } from '../lib/giftCardLine';
 import { moneyMinor } from '../lib/currency';
@@ -540,11 +541,22 @@ export default function POSSurface() {
   // service and delivery in the basis), so it can never disagree with the total.
   // taxCtx stays subscribed so a tax setup change re-renders the till.
   const taxCtx = useStore(s => s.getTaxContext());
-  const { subtotal, service, total, itemCount, checkDiscount, discountedSub, serviceChargeWaived, serviceChargeApplicable, autoDiscounts = [], deliveryFee = 0, deliveryQuote = null, tax: billTax = null } = getPOSTotals();
+  const { subtotal, service, total, itemCount, checkDiscount, discountedSub, serviceChargeWaived, serviceChargeApplicable, autoDiscounts = [], deliveryFee = 0, deliveryQuote = null, tax: plainBillTax = null } = getPOSTotals();
+  // 5.12.274 (Peter, 10 Dec 2026: "the discount needs to add during the order placing process not
+  // at the end ... like all other discounts"): a segment's automatic discount shows on the order as
+  // soon as its customer is on it (lib/useSegmentDiscount.js). Display only, like the booking credit
+  // below: `total` stays the bill before it, because the payment screen applies and redeems it.
+  // segTotals is the same bill with the discount in the taxed amount (what the payment screen charges).
+  const placedPromoOnOrder = !activeTableId && !!walkInOrder?.placedPromo;
+  const segPromo = useSegmentDiscount({ customer, items, discountedSub, subtotal, deliveryFee, off: isTrainingMode() || placedPromoOnOrder });
+  const segAmount = segPromo ? Math.min(Number(segPromo.amount) || 0, Math.max(0, Number(discountedSub) || 0) + (Number(deliveryFee) || 0)) : 0;
+  const segTotals = segAmount > 0 ? getPOSTotals({ creditDiscounts: creditDiscounts({ promo: segAmount }) }) : null;
+  const billTax = segTotals ? (segTotals.tax ?? plainBillTax) : plainBillTax;
+  const dueTotal = segTotals ? Math.max(0, +((Number(segTotals.total) || 0) - segAmount).toFixed(2)) : total;
   // 16 Oct 2026 (bookings audit item 2, Peter): a seated booking's prepay or deposit is a PAYMENT
   // from seating, shown as a line under the total with the balance to pay. Display only: checkout
   // still applies it as the booking_prepaid / booking_deposit tender (lib/bookings/bookingCredit.js).
-  const bookingCredit = bookingCreditFor(activeTableId ? session : null, total);
+  const bookingCredit = bookingCreditFor(activeTableId ? session : null, dueTotal);
   const footerTaxBreakdown = items.length ? billTax : null;
   // v5.5.646: auto-fetch an Uber Direct delivery quote when a delivery order has an
   // address + items, so the surcharge is on the bill BEFORE checkout. Debounced; the
@@ -637,9 +649,9 @@ export default function POSSurface() {
         if (displayUsesScreen(mode)) publishDisplay({ items: [], total: 0, state: 'idle', currency: getActiveCurrencyCode() });
       }
     } else {
-      if (displayUsesScreen(mode)) publishDisplay({ items: displayItems, total: total || 0, state: 'active', currency: getActiveCurrencyCode(), ...(typeof _loyaltyEnabledRef.current === 'boolean' ? { loyaltyEnabled: _loyaltyEnabledRef.current } : {}) });
+      if (displayUsesScreen(mode)) publishDisplay({ items: displayItems, total: dueTotal || 0, state: 'active', currency: getActiveCurrencyCode(), ...(typeof _loyaltyEnabledRef.current === 'boolean' ? { loyaltyEnabled: _loyaltyEnabledRef.current } : {}) });
     }
-  }, [items, total]);
+  }, [items, dueTotal]);
 
   // v5.5.348: customer typed their phone on the dedicated display → capture for
   // loyalty. Look up / enrol by phone, attach to the order, reply to the display.
@@ -1905,6 +1917,16 @@ export default function POSSurface() {
                     <span style={{fontFamily:'var(--font-mono)',flexShrink:0}}>−{money(ad.value)}</span>
                   </div>
                 ))}
+                {/* 5.12.274: the customer's segment discount, shown like the automatic discounts above */}
+                {segAmount>0&&(
+                  <div data-segment-discount style={{display:'flex',justifyContent:'space-between',alignItems:'center',fontSize:12,color:'var(--grn)',marginBottom:3}}>
+                    <span style={{display:'flex',alignItems:'center',gap:5,minWidth:0}}>
+                      <span style={{fontSize:9,fontWeight:800,letterSpacing:'.04em',color:'var(--grn)',border:'1px solid var(--grn-b)',background:'var(--grn-d)',borderRadius:4,padding:'0 4px',flexShrink:0}}>AUTO</span>
+                      <span style={{overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{segPromo.label}</span>
+                    </span>
+                    <span style={{fontFamily:'var(--font-mono)',flexShrink:0}}>−{money(segAmount)}</span>
+                  </div>
+                )}
                 {manualCheckDiscount>0&&<div style={{display:'flex',justifyContent:'space-between',fontSize:12,color:'var(--grn)',marginBottom:3}}>
                   <span>Discount</span><span style={{fontFamily:'var(--font-mono)'}}>−{money(manualCheckDiscount)}</span>
                 </div>}
@@ -1966,7 +1988,7 @@ export default function POSSurface() {
                   <>
                     <div style={{display:'flex',justifyContent:'space-between',fontSize:13,fontWeight:700,color:'var(--t2)',marginTop:8,paddingTop:8,borderTop:'1px solid var(--bdr)'}}>
                       <span>Total</span>
-                      <span style={{fontFamily:'var(--font-mono)'}}>{money(total)}</span>
+                      <span style={{fontFamily:'var(--font-mono)'}}>{money(dueTotal)}</span>
                     </div>
                     <div style={{display:'flex',justifyContent:'space-between',fontSize:13,fontWeight:700,color:'var(--grn)',marginTop:3}}>
                       <span>✓ {bookingCredit.label}{bookingCredit.surplusMinor > 0 && (
@@ -1982,7 +2004,7 @@ export default function POSSurface() {
                 ) : (
                 <div style={{display:'flex',justifyContent:'space-between',fontSize:22,fontWeight:800,marginTop:8,paddingTop:8,borderTop:'1px solid var(--bdr)'}}>
                   <span>Total</span>
-                  <span style={{color:'var(--acc)',fontFamily:'var(--font-mono)',letterSpacing:'-.01em'}}>{money(total)}</span>
+                  <span style={{color:'var(--acc)',fontFamily:'var(--font-mono)',letterSpacing:'-.01em'}}>{money(dueTotal)}</span>
                 </div>
                 )}
               </div>
@@ -2076,7 +2098,7 @@ export default function POSSurface() {
               openCheckout();   // 30 Sep 2026: flag number (when the profile asks), allergen gate, checkout
             }}>
               {items.length>0
-                ? (bookingCredit.hasCredit && bookingCredit.balanceMinor === 0 ? 'Close check' : `Pay ${money(bookingCredit.hasCredit ? bookingCredit.balanceMinor/100 : total)}`)
+                ? (bookingCredit.hasCredit && bookingCredit.balanceMinor === 0 ? 'Close check' : `Pay ${money(bookingCredit.hasCredit ? bookingCredit.balanceMinor/100 : dueTotal)}`)
                 : 'Pay'}
             </button>
           </div>
@@ -2540,7 +2562,7 @@ export default function POSSurface() {
       )}
       {pendingItem&&<AllergenModal item={comboHasSteps(pendingItem) ? { ...pendingItem, allergens: allergensOnAdd(pendingItem) } : pendingItem} activeAllergens={allergens} onConfirm={()=>{const i=pendingItem;clearPendingItem();openFlow(i);}} onCancel={clearPendingItem}/>}
       {modalItem&&modalItem.type==='pizza'&&<ProductModal key={modalItem.id} item={modalItem} activeAllergens={allergens} onConfirm={(item,mods,cfg,opts)=>{const line=addItem(item,mods,cfg,opts);setModalItem(null);if(line)showToast(`${opts.displayName||item.name} added`,'success');}} onCancel={()=>setModalItem(null)}/>}
-      {showCheckout&&<CheckoutModal items={items} subtotal={subtotal} tipBasis={discountedSub} service={service} deliveryFee={deliveryFee} total={total} taxFor={(credits) => getPOSTotals({ creditDiscounts: credits })} orderType={orderType} covers={covers} tableId={activeTableId} seatList={seatList} customer={customer} onClose={()=>setShowCheckout(false)} onComplete={handlePayComplete}/>}
+      {showCheckout&&<CheckoutModal items={items} subtotal={subtotal} tipBasis={discountedSub} service={service} deliveryFee={deliveryFee} total={total} taxFor={(credits) => getPOSTotals({ creditDiscounts: credits })} orderType={orderType} covers={covers} tableId={activeTableId} seatList={seatList} customer={customer} autoPromo={segPromo?.fresh ? segPromo : null} onClose={()=>setShowCheckout(false)} onComplete={handlePayComplete}/>}
       {linkMemberFor&&<LinkMemberModal customer={linkMemberFor} onLinked={applyMemberLink} onClose={()=>setLinkMemberFor(null)}/>}
       {/* 30 Sep 2026: Cancel leaves the order exactly as it was. It used to put the order back on dine in,
           which flipped a takeaway to dine in when staff opened Add customer and changed their mind. The

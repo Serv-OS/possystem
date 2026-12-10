@@ -85,7 +85,8 @@ test('the portal wires it: every save sends its venue, takes the joined session,
   assert.ok(apply.includes('setStampCards(reply.session.stampCards);'));
   // The register flow no longer claims an email the server kept off.
   assert.ok(!src.includes('email: regData.email || c?.email,'));
-  assert.ok(src.includes('setCustomer(c => customerAfterSave(c, { name: regData.name, email: regData.email }, reply));'));
+  // 5.12.278: the sign up details are read through pendingSignUp (lib/portalSignUp.js), named signUp here.
+  assert.ok(src.includes('setCustomer(c => customerAfterSave(c, { name: signUp.name, email: signUp.email }, reply));'));
   // After a join the Profile form starts again from the joined account.
   assert.ok(src.includes("<ProfileTab key={customer?.id || 'me'}"));
   // The error code reaches the screens.

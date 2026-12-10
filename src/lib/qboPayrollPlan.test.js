@@ -201,7 +201,7 @@ test('address search: suggestions read in full, the state is kept as a code, a U
   assert.deepEqual(fromLookup({ line1: '12 High Street', city: 'Leeds', state: 'ENG', postcode: 'LS1 4AP' }, 'UK'), { street: '12 High Street, Leeds', postcode: 'LS1 4AP' });
 });
 
-// 5.12.275: pay to copy into QuickBooks (rates, salary and jobs never change silently).
+// 5.12.281: pay to copy into QuickBooks (rates, salary and jobs never change silently).
 test('pay to copy into QuickBooks: a new starter and any change open a task; an unchanged person does not', async () => {
   const { payJobs, payFingerprint, payTask, payJobWords } = await import('../../supabase/functions/_shared/qboPayrollPlan.js');
   const roles = { A: { server: { label: 'Server', base_rate: 15, salary_annual: null }, gm: { label: 'General Manager', base_rate: null, salary_annual: 65000 } }, B: { bar: { label: 'Bartender', base_rate: 17.5, salary_annual: null } } };
