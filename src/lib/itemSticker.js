@@ -26,9 +26,17 @@ export function stickerUnits(items) {
     .reduce((n, i) => n + Math.max(1, Math.round(Number(i.qty) || 1)), 0);
 }
 
-/** The run for each centre of one order, in order: [{ offset, total }]. The total is the whole order's. */
-export function stickerRuns(groups) {
-  const counts = (Array.isArray(groups) ? groups : []).map(stickerUnits);
+/**
+ * The run for each centre of one order, in order: [{ offset, total }]. The total is the whole order's.
+ * 5.12.280: `labelled` says, per group, whether that centre prints labels (One ticket per item).
+ * Only those are counted. Peter, Mozz Sandy, 10 Dec 2026: an order's 6 labels read "9 of 14" to
+ * "14 of 14" because the 8 items on the kitchen's ordinary ticket were counted too; "if there are
+ * ten items it should print 10 labels, 1 of 10, 2 of 10 and so on". With no `labelled` every group
+ * counts, as before.
+ */
+export function stickerRuns(groups, labelled = null) {
+  const flags = Array.isArray(labelled) ? labelled : null;
+  const counts = (Array.isArray(groups) ? groups : []).map((g, i) => (!flags || flags[i] ? stickerUnits(g) : 0));
   const total = counts.reduce((a, b) => a + b, 0);
   let offset = 0;
   return counts.map(n => { const run = { offset, total }; offset += n; return run; });

@@ -113,3 +113,15 @@ test('no long dashes in the sticker words', async () => {
   const src = fs.readFileSync(path.join(here, 'itemSticker.js'), 'utf8');
   assert.ok(!new RegExp('[\\u2013\\u2014]').test(src));
 });
+
+test('5.12.280: only the label centres are counted, so ten labels read 1 of 10 to 10 of 10', () => {
+  const kitchen = Array.from({ length: 8 }, () => ({ qty: 1 }));
+  const labels = Array.from({ length: 6 }, () => ({ qty: 1 }));
+  // Mozz Sandy, order 80: 8 items on the kitchen's ordinary ticket, 6 labels. Before: 9 of 14 to 14 of 14.
+  const runs = stickerRuns([kitchen, labels], [false, true]);
+  assert.deepEqual(runs[1], { offset: 0, total: 6 });
+  // Two label centres still gather one order: 1 to 3, then 4 to 5.
+  assert.deepEqual(stickerRuns([[{ qty: 3 }], kitchen, [{ qty: 2 }]], [true, false, true]).filter((_, i) => i !== 1), [{ offset: 0, total: 5 }, { offset: 3, total: 5 }]);
+  // No flags given: every group counts, as before.
+  assert.deepEqual(stickerRuns([[{ qty: 1 }], [{ qty: 1 }]]), [{ offset: 0, total: 2 }, { offset: 1, total: 2 }]);
+});
