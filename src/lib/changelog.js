@@ -1,5 +1,15 @@
 export const CHANGELOG = [
   {
+    v: '5.12.286',
+    date: '11 Dec 2026',
+    items: [
+      'A new login now starts with no access at all. Back Office access is only ever something a person gives. Before, every new login was labelled as an owner with Back Office switched on, and only the missing link to a venue kept it out.',
+      'Giving Back Office access to someone who already has a staff app login now sets them up properly as a manager, so the list of what they can open applies to them.',
+      'When the email already has a ServOS login, the screen now says they sign in with their own password, and that the one typed was not used.',
+      'Needs the database file 20270118a to be run. Until then everything works as before.',
+    ],
+  },
+  {
     v: '5.12.285',
     date: '11 Dec 2026',
     items: [
