@@ -43,7 +43,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { secondStepRefusal } from '../_shared/second-step.ts';
-import { isBackOfficeLogin } from '../_shared/boPrincipal.js';
+import { isBackOfficeLogin, NO_ACCESS_PROFILE } from '../_shared/boPrincipal.js';
 import { openOnboardingSteps } from '../_shared/onboardingOpen.js';
 // v5.11.101: open shifts, swaps, availability and the venue's region pack (openShifts.ts).
 import { venueFacts, regionForApp, swapsSnapshot, handleSwapAction } from './openShifts.ts';
@@ -625,6 +625,11 @@ Deno.serve(async (req) => {
         });
         if (!error) {
           userId = created.user.id;
+          // 5.12.286: a staff app login is NOT a Back Office login, and its profile says so from
+          // its first second (no "owner" label, Back Office off). The database does the same once
+          // 20270118a has run; this holds before that, and if that file is ever rolled back.
+          const { error: labelErr } = await admin.from('user_profiles').update({ ...NO_ACCESS_PROFILE }).eq('id', userId);
+          if (labelErr) console.error('[staff-portal] new login label:', labelErr.message);
         } else if (/already|registered|exists/i.test(error.message)) {
           // The email already has a ServOS account (e.g. an owner-operator who
           // is ALSO a Back Office user — one email is one account). The invite

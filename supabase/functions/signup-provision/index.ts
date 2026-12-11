@@ -130,6 +130,8 @@ Deno.serve(async (req) => {
     if (!existingCompany) {
       const { data: saved, error } = await ops.from('user_profiles').upsert({
         id: user.id, email: input.ownerEmail, org_id: orgId, role: 'owner',
+        // 5.12.286: written, never assumed. A new login now starts with Back Office OFF.
+        bo_access: true,
         full_name: input.fullName || input.ownerEmail,
       }, { onConflict: 'id' }).select('id, role, org_id');
       if (error || !saved?.length || saved[0].role !== 'owner' || saved[0].org_id !== orgId) {

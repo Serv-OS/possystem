@@ -553,7 +553,9 @@ export default function StaffManager({ orgCtx = null } = {}) {
       // (An email that ALREADY had a login is left alone: switching that off could lock a
       // person out of a Back Office they already use.)
       let switchedOff = false;
-      if (!limitSaved && !result.alreadyExisted) {
+      // 5.12.286: a login that held NOTHING before this (wasEmpty: a staff app login) was set up
+      // here like a new one, so switching it off takes nothing away from anybody either.
+      if (!limitSaved && (!result.alreadyExisted || result.wasEmpty === true)) {
         const { data: off, error: offErr } = await supabase.from('user_profiles').update({ bo_access: false }).eq('id', newUserId).select('id');
         switchedOff = !offErr && Array.isArray(off) && off.length > 0;
       }
@@ -589,7 +591,11 @@ export default function StaffManager({ orgCtx = null } = {}) {
       setGrantBusy(false);
       if (limitSaved) {
         const opens = isEverythingRole(link.role) || link.sections === undefined ? '' : ` It can open: ${describeSections(link.sections)}.`;
-        showToast(`Back Office login made. ${grantForm.email.trim()} can now sign in.${opens}`, 'success');
+        // An email that already had a ServOS login keeps its own password: the one typed here
+        // was not used, and the person giving access must know that.
+        showToast(result.alreadyExisted
+          ? `Back Office access given. ${grantForm.email.trim()} already had a ServOS login, so they sign in with their own password. The one typed here was not used.${opens}`
+          : `Back Office login made. ${grantForm.email.trim()} can now sign in.${opens}`, 'success', result.alreadyExisted ? 12000 : undefined);
       } else if (switchedOff) {
         showToast(iSetSections
           ? 'The login was made, but its limit was NOT saved, so it is switched off. Set what it can open, then switch it on.'

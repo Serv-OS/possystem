@@ -738,9 +738,11 @@ test('Team: a new login passes its list to create-user, and a limit that did not
   assert.match(teamCode, /const expected = wanted !== undefined \? wanted : mySections;/);
   assert.match(teamCode, /let landed = sectionsFromAnswer\(result\.sections\);\s+let limitSaved = expected === null \|\| withinSections\(landed, expected\);/,
     'an answer without sections (the older function) is never treated as limited');
-  // Not saved: the owner's own route, then the new login is switched off. Never an existing one.
+  // Not saved: the owner's own route, then the new login is switched off. Never an existing one
+  // that holds something. 5.12.286: an existing login that held NOTHING (wasEmpty, a staff app
+  // login set up here like a new one) is switched off too: nobody loses anything.
   assert.match(teamCode, /if \(!limitSaved && iSetSections\) \{[\s\S]{0,260}?supabase\.rpc\('set_bo_sections', \{ p_user: newUserId, p_sections: expected \}\)/);
-  assert.match(teamCode, /if \(!limitSaved && !result\.alreadyExisted\) \{\s+const \{ data: off, error: offErr \} = await supabase\.from\('user_profiles'\)\.update\(\{ bo_access: false \}\)\.eq\('id', newUserId\)\.select\('id'\);/);
+  assert.match(teamCode, /if \(!limitSaved && \(!result\.alreadyExisted \|\| result\.wasEmpty === true\)\) \{\s+const \{ data: off, error: offErr \} = await supabase\.from\('user_profiles'\)\.update\(\{ bo_access: false \}\)\.eq\('id', newUserId\)\.select\('id'\);/);
   assert.ok(team.includes('This login can open EVERYTHING in Back Office.'), 'and it is said plainly when it could not be switched off');
 });
 
