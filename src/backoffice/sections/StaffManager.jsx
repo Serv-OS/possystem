@@ -603,8 +603,39 @@ export default function StaffManager({ orgCtx = null } = {}) {
     }
   };
 
-  // toggleBOAccess: flips user_profiles.bo_access without touching the auth
-  // record. Lets you temporarily revoke without losing the credential.
+  // siteLink (11 Dec 2026): the site link behind the switch. Off removes this venue's
+  // user_locations row, on puts it back; only the create-user function may write that table for a
+  // venue (supabase/functions/_shared/siteLinkRules.js has every rule). Returns { error } or the
+  // function's answer.
+  const siteLink = async (authUserId, on, locationIds) => {
+    const ids = [...new Set((locationIds || []).filter(Boolean))];
+    if (!ids.length) return { error: 'No venue is open.' };
+    let last = null;
+    try {
+      const token = await currentAccessToken(supabase);
+      for (const locationId of ids) {
+        const resp = await fetch('https://tbetcegmszzotrwdtqhi.supabase.co/functions/v1/create-user', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+          body: JSON.stringify({ action: 'site_link', userId: authUserId, locationId, on }),
+        });
+        const result = await resp.json().catch(() => ({ error: 'No answer from the server.' }));
+        // The first venue (the one open here) decides. A second one (the caller's home venue) is
+        // tidying only: being refused there must not read as the switch failing.
+        if (result?.error || !result?.success) {
+          if (!last) return { error: result?.error || 'No answer from the server.' };
+          continue;
+        }
+        last = last || result;
+      }
+    } catch (e) { return { error: e?.message || 'No answer from the server.' }; }
+    return last;
+  };
+
+  // toggleBOAccess: flips user_profiles.bo_access without touching the auth record, AND (11 Dec
+  // 2026) removes or restores the link to this venue. The flag alone only hid the screens: the
+  // database reads the link, so a switched off login still held the venue, and the staff app
+  // refused its password reset as "a Back Office login".
   const toggleBOAccess = async (staffId) => {
     const link = authLinks[staffId];
     if (!link) return;
@@ -617,6 +648,22 @@ export default function StaffManager({ orgCtx = null } = {}) {
     if (next && !canSwitchLoginOn(link.sections, mySections)) {
       showToast('Only the owner can switch this login on.', 'error');
       return;
+    }
+    // The venue this Back Office is open on, and (off only) the caller's own home venue, which is
+    // where Grant access puts a new login's link.
+    const here = orgCtx?.locationId || null;
+    let home = null;
+    if (!isMock) {
+      try {
+        const { data: me } = await supabase.from('user_profiles').select('location_id').eq('id', myId).maybeSingle();
+        home = me?.location_id || null;
+      } catch { home = null; }
+    }
+    // ON: the link goes back FIRST. A login switched on with no link opens a Back Office the
+    // database then refuses every read for.
+    if (next && !isMock) {
+      const back = await siteLink(link.authUserId, true, [here || home]);
+      if (back?.error) { showToast('Could not switch this login on: ' + back.error, 'error'); return; }
     }
     const { error } = await supabase
       .from('user_profiles')
@@ -631,6 +678,11 @@ export default function StaffManager({ orgCtx = null } = {}) {
       return;
     }
     setAuthLinks(prev => ({ ...prev, [staffId]: { ...link, boAccess: next } }));
+    // OFF: the screens are closed; now the link itself goes, so the database closes too.
+    if (!next && !isMock) {
+      const gone = await siteLink(link.authUserId, false, [here, home]);
+      if (gone?.error) { showToast('Access is switched off, but the link to this venue could not be removed: ' + gone.error, 'error'); return; }
+    }
     showToast(next ? '✓ Back-office access enabled' : 'Back-office access disabled', 'success');
   };
 
