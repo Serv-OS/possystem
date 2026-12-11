@@ -53,9 +53,15 @@ export function planSiteLink({ on, isSuper = false, callerId, targetId, callerSi
   const callerRank = isSuper ? 99 : rankOf(callerSiteRole);
   if (!callerRank) return refuse(403, 'Only an owner or manager of this venue can change Back Office access.');
 
+  // An owner of THIS company is an owner whatever their link to this venue says: on 11 Dec 2026
+  // five real owners held only "manager" links, and the database gives an owner every venue of
+  // the company with no link at all (user_accessible_locations).
+  const ownerOfThisCompany = String(target.role || '').toLowerCase() === 'owner' && !!venueOrgId && target.org_id === venueOrgId;
+  const targetRank = Math.max(rankOf(targetSiteRole), ownerOfThisCompany ? SITE_RANK.owner : 0);
+
   if (!on) {
+    if (targetRank > callerRank) return refuse(403, 'Only an owner can switch off an owner.');
     if (!targetSiteRole) return { ok: true, change: 'none' };
-    if (rankOf(targetSiteRole) > callerRank) return refuse(403, 'Only an owner can switch off an owner.');
     return { ok: true, change: 'remove' };
   }
 
@@ -63,7 +69,6 @@ export function planSiteLink({ on, isSuper = false, callerId, targetId, callerSi
     return refuse(403, 'Only the owner can switch this login on.');
   }
   if (targetSiteRole) return { ok: true, change: 'none' };
-  const ownerOfThisCompany = String(target.role || '').toLowerCase() === 'owner' && !!venueOrgId && target.org_id === venueOrgId;
   const role = ownerOfThisCompany && callerRank >= SITE_RANK.owner ? 'owner' : 'manager';
   return { ok: true, change: 'add', role };
 }

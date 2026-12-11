@@ -11,20 +11,26 @@
 // Office login". On 11 Dec all 17 staff app logins were in that state and one person was refused
 // 19 times in 50 minutes.
 //
-// THE RULE. A login is a Back Office login only when it can actually open something there:
-//   - it has a site row (user_locations), or
+// THE RULE. A login is a Back Office login only when the DATABASE gives it something. That is
+// public.user_accessible_locations, read from the live database on 11 Dec 2026, and nothing else:
+//   - it has a site link (a user_locations row), or
 //   - its profile is the ServOS super admin, or
-//   - its profile is tied to a company or a site (org_id / location_id).
-// The empty profile the database makes for a staff app login (no company, no site, no site row)
-// opens nothing, so resetting its password gives nobody anything they did not have.
+//   - its profile is an OWNER of a company (role owner AND a company): the database gives an
+//     owner every venue of their company with no link at all.
+// 5.12.287: it used to say "tied to a company or a site". A manager whose access was switched
+// off keeps the company and site on their profile but has no link, so the database gives them
+// nothing, yet the staff app still refused their password reset as "a Back Office login". The
+// access check (src/lib/access/accessMatrix.test.js) found it. A login the database gives nothing
+// is not a Back Office login, whatever is written on its profile.
 //
 // Pure, so src/lib/boPrincipal.test.js can run it.
 
 export function isBackOfficeLogin(profile, hasSiteRow) {
   if (hasSiteRow) return true;
   if (!profile) return false;
-  if (String(profile.role || '').toLowerCase() === 'super_admin') return true;
-  return !!(profile.org_id || profile.location_id);
+  const role = String(profile.role || '').toLowerCase();
+  if (role === 'super_admin') return true;
+  return role === 'owner' && !!profile.org_id;
 }
 
 // ── A NEW LOGIN STARTS WITH NOTHING (11 Dec 2026, 5.12.286) ─────────────────────────────────────
