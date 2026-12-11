@@ -6,6 +6,9 @@ import { VERSION } from './version';
 import { makeRetryingFetch } from './netRetry';
 import { supabaseBaseUrls, portalAssetUrl } from './wifiPortal';
 import { kitchenTokenSource } from './kds/kdsToken';
+// Read BEFORE any client below is built: supabase-js wipes the reset link's marker from the address
+// once it has read it, and Back Office loads too late to see it (lib/recoveryLanding.js).
+export { RECOVERY_LANDING } from './recoveryLanding';
 
 // One retry for a request that never completed. 20 Sep 2026: a member of staff
 // building a menu kept getting the red "YOUR CHANGES ARE NOT SAVING" bar with
