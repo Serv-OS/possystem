@@ -7,6 +7,8 @@ import { allowedKeys, isEverythingRole, planLoginSections, sameSections, storedS
 import { findAuthUserByEmail } from '../_shared/authUserLookup.js';
 // 11 Dec 2026: the Back Office access switch removes and restores the site link (siteLinkRules.js).
 import { planSiteLink } from '../_shared/siteLinkRules.js';
+// 11 Dec 2026: an EMPTY login (given nothing by anybody) is set up like a new one (boPrincipal.js).
+import { isBackOfficeLogin } from '../_shared/boPrincipal.js';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -185,7 +187,24 @@ Deno.serve(async (req) => {
       }
     }
 
+    // 5.12.286: AN EMPTY LOGIN IS SET UP LIKE A NEW ONE. The email has a login, but nobody has
+    // ever given it anything: no company, no site, no site link (a staff app login). There is
+    // nothing on it to protect, and leaving its profile alone is what went wrong: it kept the
+    // label the database gave it at birth ("owner"), so the manager's limit could not apply to
+    // it. So it takes the SAME path as a brand new login below: the real role (capped at the
+    // caller's own), this venue's company and site, the caller's limit, and the switch on. Its
+    // password is NOT touched. If either read fails we do not know it is empty, and it is treated
+    // as a login that holds something (the careful path).
+    let emptyLogin = false;
     if (alreadyExisted && !isSuper) {
+      const [held, links] = await Promise.all([
+        supabaseAdmin.from('user_profiles').select('role, org_id, location_id').eq('id', userId).maybeSingle(),
+        supabaseAdmin.from('user_locations').select('user_id').eq('user_id', userId).limit(1),
+      ]);
+      emptyLogin = !held.error && !links.error && !isBackOfficeLogin(held.data, !!links.data?.length);
+    }
+
+    if (alreadyExisted && !isSuper && !emptyLogin) {
       // The email already has an account. A venue admin may grant that account
       // access to THIS venue, but never rewrite its profile — and never touch
       // a platform admin's account at all.
@@ -247,6 +266,9 @@ Deno.serve(async (req) => {
       org_id: orgId,
       location_id: locationId || null,
       role: role || 'owner',
+      // 5.12.286: written, never assumed. A new login now starts with Back Office OFF, so the
+      // person giving access is the one who switches it on, here.
+      bo_access: true,
       full_name: fullName || email,
     }, { onConflict: 'id' }).select('id, role');
     if (profileErr || !savedProfile?.length || savedProfile[0].role !== loginRole) {
@@ -291,7 +313,8 @@ Deno.serve(async (req) => {
     // sections = what this login can open NOW (null = everything). sectionsApplied = that is
     // what this call decided. An answer WITHOUT sectionsApplied comes from the older function,
     // which knows nothing about lists: the Team screen treats that as "not limited".
-    return new Response(JSON.stringify({ success: true, userId, id: userId, email, alreadyExisted, sectionsApplied: sameSections(nowSections, wantSections), sections: nowSections, sectionsInstalled }), {
+    // wasEmpty: the email had a login that held nothing, and it was set up here like a new one.
+    return new Response(JSON.stringify({ success: true, userId, id: userId, email, alreadyExisted, wasEmpty: emptyLogin, sectionsApplied: sameSections(nowSections, wantSections), sections: nowSections, sectionsInstalled }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   } catch (err) {
