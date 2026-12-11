@@ -275,6 +275,19 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ error: 'The login was made, but its profile could not be saved, so it has no access yet. Try again.', userId }), { status: 500, headers: corsHeaders });
     }
 
+    // 5.12.287: AN EMPTY LOGIN STARTS CLEAN. It may be a manager whose access was switched off
+    // somewhere else: "can see payroll details" and its stock control level were given for THAT
+    // company by ITS owner, and both rules read the company on the profile, which this call has
+    // just changed. So they go back to nothing and the new company's owner decides. A database
+    // without these columns is fine; any other failure stops BEFORE the venue link.
+    if (emptyLogin) {
+      const { error: cleanErr } = await supabaseAdmin.from('user_profiles').update({ payroll_details: false, stock_control: null }).eq('id', userId);
+      const missing = !!cleanErr && /42703|PGRST204|does not exist|could not find the .* column/i.test(`${(cleanErr as any).code || ''} ${cleanErr.message || ''}`);
+      if (cleanErr && !missing) {
+        return new Response(JSON.stringify({ error: 'The login was found, but its old permissions could not be cleared, so it has no access yet. Try again.', userId }), { status: 500, headers: corsHeaders });
+      }
+    }
+
     // The list, in its own write so a database without the column still makes the login.
     //   a list                         always written;
     //   null on a brand new login      nothing to write (the column starts null);
@@ -282,7 +295,10 @@ Deno.serve(async (req) => {
     //                                  owner, or the caller (ServOS here) asked for everything.
     // Column missing = the database update has not run: carry on and say so in the answer.
     // Any other failure with a list wanted stops before the venue link, as above.
-    const clearOld = alreadyExisted && (isEverythingRole(loginRole) || askedSections !== undefined);
+    //   null on an EMPTY login         written too (5.12.287): it is set up like a new login, so a
+    //                                  limit left over from access it no longer has must not
+    //                                  decide what it opens here.
+    const clearOld = alreadyExisted && (isEverythingRole(loginRole) || askedSections !== undefined || emptyLogin);
     if (sectionsInstalled && (wantSections !== null || clearOld)) {
       const { error: sectionsErr } = await supabaseAdmin.from('user_profiles').update({ bo_sections: wantSections }).eq('id', userId);
       if (sectionsErr && isSectionsColumnMissing(sectionsErr)) {
