@@ -12,6 +12,7 @@ import { broadcastConfigPush } from '../sync/SyncBridge';
 import { supabase, isMock, platformSupabase, getLocationId, setResolvedLocationId, clearResolvedLocationId, RECOVERY_LANDING } from '../lib/supabase';
 import BOLogin from './BOLogin';
 import SecondStepGate from '../components/secondStep/SecondStepGate';
+import { isBackOfficeLogin } from '../../supabase/functions/_shared/boPrincipal.js';
 import SignInSecurity from './sections/SignInSecurity';
 import { isRealLogin, sessionProvesSecondStep } from '../lib/secondStep/rules';
 import { hasWeakPasswordNote } from '../lib/secondStep/client';
@@ -821,7 +822,12 @@ export default function BackOfficeApp() {
 
       setOrgCtx({
         role: profile.role,
-        boAccess: profile.role === 'super_admin' || profile.bo_access !== false,
+        // 5.12.284: a login that can open NOTHING here (no site, no company: the empty profile every
+        // staff app login is given) is refused, whatever its bo_access says. On 11 Dec a member of
+        // staff reset her password at this door and was shown the Back Office menus as an owner
+        // (with no venue's data behind them). 16 staff app logins could do the same.
+        boAccess: profile.role === 'super_admin'
+          || (profile.bo_access !== false && isBackOfficeLogin(profile, !!(accessibleIds && accessibleIds.size))),
         // Which parts of Back Office this login is shown: null = everything, a list = only
         // those. Owners and ServOS staff ignore it (lib/boSections.js allowedKeys).
         boSections: sectionsFromProfileRow(profile, read.sectionsInstalled),

@@ -66,6 +66,10 @@ describe('wiring', () => {
     assert.ok(at > -1);
     assert.ok(at < src.indexOf('createClient('));
   });
+  it('Back Office refuses a login that can open nothing there', () => {
+    const src = read('../backoffice/BackOfficeApp.jsx');
+    assert.ok(src.includes("(profile.bo_access !== false && isBackOfficeLogin(profile, !!(accessibleIds && accessibleIds.size)))"));
+  });
   it('Back Office and Company Admin start on the new password form from that marker', () => {
     assert.ok(read('../backoffice/BackOfficeApp.jsx').includes('useState(() => !isMock && RECOVERY_LANDING)'));
     assert.ok(read('../admin/CompanyAdminApp.jsx').includes('useState(() => !!supabase && RECOVERY_LANDING)'));

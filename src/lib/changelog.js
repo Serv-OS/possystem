@@ -5,6 +5,7 @@ export const CHANGELOG = [
     items: [
       'Staff app: Forgotten password now works. The link it emails was being refused for anyone who already had a login, with a message saying the email was a Back Office login.',
       'Back Office and Company Admin: a password reset link now always opens the Set a new password screen. It could sign the person straight in instead, without ever asking for a new password.',
+      'A staff app login can no longer open Back Office. It was shown the Back Office menus (with no venue information behind them). It now gets the No access screen unless it has been given Back Office access.',
     ],
   },
   {
