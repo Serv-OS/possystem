@@ -1,4 +1,4 @@
-export const VERSION = '5.12.283';
+export const VERSION = '5.12.284';
 
 // Expose for on-screen diagnostics inside the Sunmi APK.
 if (typeof window !== 'undefined') {
