@@ -26,9 +26,19 @@ describe('isBackOfficeLogin', () => {
     assert.equal(isBackOfficeLogin({ role: 'owner', org_id: null, location_id: null }, true), true);
     assert.equal(isBackOfficeLogin(null, true), true);
   });
-  it('a profile tied to a company or a site is a Back Office login', () => {
-    assert.equal(isBackOfficeLogin({ role: 'manager', org_id: 'o1', location_id: null }, false), true);
-    assert.equal(isBackOfficeLogin({ role: 'manager', org_id: null, location_id: 'l1' }, false), true);
+  it('an OWNER of a company is a Back Office login with no link at all (the database gives them every venue)', () => {
+    assert.equal(isBackOfficeLogin({ role: 'owner', org_id: 'o1', location_id: null }, false), true);
+    assert.equal(isBackOfficeLogin({ role: 'Owner', org_id: 'o1', location_id: 'l1' }, false), true);
+  });
+  it('5.12.287: a company or a site on the profile is NOT enough: the database gives a manager with no link nothing', () => {
+    // a manager whose access was switched off keeps both on their profile; the staff app refused
+    // their password reset as "a Back Office login" until the access check found it
+    assert.equal(isBackOfficeLogin({ role: 'manager', org_id: 'o1', location_id: 'l1' }, false), false);
+    assert.equal(isBackOfficeLogin({ role: 'manager', org_id: 'o1', location_id: null }, false), false);
+    assert.equal(isBackOfficeLogin({ role: 'staff', org_id: null, location_id: 'l1' }, false), false);
+    assert.equal(isBackOfficeLogin({ role: 'owner', org_id: null, location_id: 'l1' }, false), false, 'an owner label with no company owns nothing');
+    // with a link they are one again
+    assert.equal(isBackOfficeLogin({ role: 'manager', org_id: 'o1', location_id: 'l1' }, true), true);
   });
   it('the super admin is always a Back Office login', () => {
     assert.equal(isBackOfficeLogin({ role: 'super_admin', org_id: null, location_id: null }, false), true);
@@ -67,8 +77,12 @@ describe('wiring', () => {
     assert.ok(at < src.indexOf('createClient('));
   });
   it('Back Office refuses a login that can open nothing there', () => {
+    // 5.12.287: the rule is lib/boDoor.js, so the access check (access/accessMatrix.test.js) runs it.
     const src = read('../backoffice/BackOfficeApp.jsx');
-    assert.ok(src.includes("(profile.bo_access !== false && isBackOfficeLogin(profile, !!(accessibleIds && accessibleIds.size)))"));
+    assert.ok(src.includes('boAccess: backOfficeDoorOpen(profile, accessibleIds ? accessibleIds.size : 0),'));
+    const door = read('./boDoor.js');
+    assert.ok(door.includes("if (profile.role === 'super_admin') return true;"));
+    assert.ok(door.includes('return profile.bo_access !== false && isBackOfficeLogin(profile, Number(accessibleCount) > 0);'));
   });
   it('Back Office and Company Admin start on the new password form from that marker', () => {
     assert.ok(read('../backoffice/BackOfficeApp.jsx').includes('useState(() => !isMock && RECOVERY_LANDING)'));

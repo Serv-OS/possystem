@@ -1,5 +1,15 @@
 export const CHANGELOG = [
   {
+    v: '5.12.287',
+    date: '11 Dec 2026',
+    items: [
+      'A new access check now runs before every release. It takes every kind of login (a device, staff app only, a manager, a limited manager, an owner, someone switched off, another company, ServOS staff) through every door with the real code, and the release is blocked if any of them opens something it should not, or is refused something it should have.',
+      'It found one more fault, now fixed: a manager whose Back Office access was switched off could not reset their staff app password. Switched off, they are staff again and can.',
+      'A manager can no longer switch off an owner of the company, even where the owner\'s link to that venue says manager.',
+      'When someone who lost their access in one company is given access by another, they start clean: old payroll and stock control rights, and an old limit, do not follow them.',
+    ],
+  },
+  {
     v: '5.12.286',
     date: '11 Dec 2026',
     items: [

@@ -27,6 +27,18 @@ describe('switching off', () => {
     const r = planSiteLink({ ...base, on: false, callerSiteRole: 'manager', targetSiteRole: 'owner' });
     assert.equal(r.ok, false); assert.equal(r.status, 403);
   });
+  it('5.12.287: an owner of THIS company ranks as an owner even where their link says manager', () => {
+    // five real owners held only manager links on 11 Dec 2026, and the database gives an owner
+    // every venue of the company with no link at all
+    const companyOwner = { role: 'owner', org_id: 'org1', sections: null };
+    const r = planSiteLink({ ...base, on: false, callerSiteRole: 'manager', target: companyOwner, targetSiteRole: 'manager' });
+    assert.equal(r.ok, false); assert.equal(r.status, 403);
+    assert.equal(planSiteLink({ ...base, on: false, callerSiteRole: 'manager', target: companyOwner, targetSiteRole: null }).ok, false, 'nor with no link');
+    assert.equal(planSiteLink({ ...base, on: false, callerSiteRole: 'owner', target: companyOwner, targetSiteRole: 'manager' }).change, 'remove', 'an owner may');
+    // an "owner" label from ANOTHER company, or with no company, is just a manager here
+    assert.equal(planSiteLink({ ...base, on: false, callerSiteRole: 'manager', target: { role: 'owner', org_id: 'other', sections: null }, targetSiteRole: 'manager' }).change, 'remove');
+    assert.equal(planSiteLink({ ...base, on: false, callerSiteRole: 'manager', target: staffLogin, targetSiteRole: 'manager' }).change, 'remove');
+  });
   it('an owner removes an owner', () => {
     assert.equal(planSiteLink({ ...base, on: false, callerSiteRole: 'owner', targetSiteRole: 'owner' }).change, 'remove');
   });
