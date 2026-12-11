@@ -37,11 +37,13 @@
 //                                              swap is the classic payroll fraud.
 //
 // TRUST: service_role client, self-fenced (the workforce-clock model). A portal
-// auth user has NO user_profiles/user_locations rows, so every BO RLS policy
+// auth user has no user_locations row and only the EMPTY user_profiles row the
+// database makes for every login (no company, no site), so every BO RLS policy
 // treats them as nobody; the ONLY door to data is this function.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { secondStepRefusal } from '../_shared/second-step.ts';
+import { isBackOfficeLogin } from '../_shared/boPrincipal.js';
 import { openOnboardingSteps } from '../_shared/onboardingOpen.js';
 // v5.11.101: open shifts, swaps, availability and the venue's region pack (openShifts.ts).
 import { venueFacts, regionForApp, swapsSnapshot, handleSwapAction } from './openShifts.ts';
@@ -597,10 +599,13 @@ Deno.serve(async (req) => {
           return 'This invite does not match the account on file — ask your manager to re-send it';
         }
         const [{ data: prof }, { data: locs }] = await Promise.all([
-          admin.from('user_profiles').select('id').eq('id', uid).maybeSingle(),
+          admin.from('user_profiles').select('id, role, org_id, location_id').eq('id', uid).maybeSingle(),
           admin.from('user_locations').select('user_id').eq('user_id', uid).limit(1),
         ]);
-        if (prof || locs?.length) {
+        // 5.12.284: EVERY login has a user_profiles row (the database makes one), so "a row exists"
+        // refused every member of staff who asked for a new password. A Back Office login is one
+        // that can open something there (_shared/boPrincipal.js).
+        if (isBackOfficeLogin(prof, !!locs?.length)) {
           return 'That email is a Back Office login. Sign in with your Back Office password, or reset it there.';
         }
         return null;

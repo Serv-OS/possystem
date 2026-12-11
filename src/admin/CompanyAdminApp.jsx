@@ -1,6 +1,6 @@
 import { useState, useEffect, lazy, Suspense } from 'react';
 import { VERSION } from '../lib/version';
-import { supabase } from '../lib/supabase';
+import { supabase, RECOVERY_LANDING } from '../lib/supabase';
 import BOLogin from '../backoffice/BOLogin';
 import SecondStepGate from '../components/secondStep/SecondStepGate';
 import AdminSecondSteps from './sections/AdminSecondSteps';
@@ -120,7 +120,9 @@ export default function CompanyAdminApp() {
   const [authChecked, setAuthChecked] = useState(!supabase);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
   const [roleChecked, setRoleChecked] = useState(false);
-  const [recovering, setRecovering] = useState(false); // v5.5.343: password-reset link landing
+  // v5.5.343: password-reset link landing. 5.12.284: starts from the address the page opened with
+  // (lib/recoveryLanding.js), not only from an event that fires once.
+  const [recovering, setRecovering] = useState(() => !!supabase && RECOVERY_LANDING);
   const [recoveryStepOk, setRecoveryStepOk] = useState(false);
   // SECOND SIGN IN STEP (docs/SECOND_STEP.md): the admin portal is the most powerful door, so
   // nothing loads (not even the role check) until the sign in is aal2.
@@ -132,7 +134,11 @@ export default function CompanyAdminApp() {
   useEffect(() => {
     if (!supabase) return undefined;
     const accept = (session) => (session && isRealLogin(session) && session.user?.email ? session.user : null);
-    supabase.auth.getSession().then(({ data }) => { setAuthUser(accept(data?.session)); setAuthChecked(true); });
+    supabase.auth.getSession().then(({ data }) => {
+      setAuthUser(accept(data?.session));
+      if (!accept(data?.session)) setRecovering(false); // a reset link that signed nobody in
+      setAuthChecked(true);
+    });
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       // v5.5.343: a password-reset link shows the set-new-password form instead of logging in.
       if (event === 'PASSWORD_RECOVERY') { setRecovering(true); return; }

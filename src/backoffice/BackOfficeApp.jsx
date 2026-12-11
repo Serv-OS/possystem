@@ -9,7 +9,7 @@ import { ChatBell, ChatCount } from './components/ChatBell';
 import { useBoChatInbox, requestChatOpen } from './components/chatBellData';
 import SupportChat from '../components/SupportChat';
 import { broadcastConfigPush } from '../sync/SyncBridge';
-import { supabase, isMock, platformSupabase, getLocationId, setResolvedLocationId, clearResolvedLocationId } from '../lib/supabase';
+import { supabase, isMock, platformSupabase, getLocationId, setResolvedLocationId, clearResolvedLocationId, RECOVERY_LANDING } from '../lib/supabase';
 import BOLogin from './BOLogin';
 import SecondStepGate from '../components/secondStep/SecondStepGate';
 import SignInSecurity from './sections/SignInSecurity';
@@ -448,7 +448,9 @@ export default function BackOfficeApp() {
   useEffect(() => { document.documentElement.setAttribute('data-skin','servos'); return () => document.documentElement.removeAttribute('data-skin'); }, []);
   const [authUser, setAuthUser] = useState(null);
   const [authChecked, setAuthChecked] = useState(isMock);
-  const [recovering, setRecovering] = useState(false); // v5.5.343: password-reset link landing
+  // v5.5.343: password-reset link landing. 5.12.284: starts from the address the page opened with,
+  // because the PASSWORD_RECOVERY event below fires once and this file often loads after it.
+  const [recovering, setRecovering] = useState(() => !isMock && RECOVERY_LANDING);
   // SECOND SIGN IN STEP (docs/SECOND_STEP.md): nothing of the Back Office loads until the
   // SecondStepGate says this sign in did Face ID, fingerprint or an authenticator code (aal2).
   // It closes again if the session ever drops back to password only (a reset by an owner).
@@ -612,6 +614,8 @@ export default function BackOfficeApp() {
       // the gate passes we reload for a clean start on the finished sign in.
       bootedPasswordOnly.current = !!(data?.session && isRealLogin(data.session) && !sessionProvesSecondStep(data.session));
       if (!cleanAnon(u)) setAuthUser(realUser(u));
+      // A reset link that did not sign anybody in has nothing to set a password on.
+      if (!realUser(u)) setRecovering(false);
       setAuthChecked(true);
     });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
