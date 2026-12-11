@@ -856,7 +856,8 @@ test('canSwitchLoginOn: off is anybody\'s, on is only for a person who opens eve
 
 test('Team: switching a login ON is refused, and the button is not drawn, when it opens more than this person', () => {
   // Before the request: the rule, with the plain word. Off goes through as before.
-  assert.match(teamCode, /const next = !link\.boAccess;\s+if \(next && !canSwitchLoginOn\(link\.sections, mySections\)\) \{\s+showToast\('Only the owner can switch this login on\.', 'error'\);\s+return;\s+\}\s+const \{ error \} = await supabase\s+\.from\('user_profiles'\)\s+\.update\(\{ bo_access: next \}\)/);
+  // 11 Dec 2026: the site link is restored between the rule and the flag (siteLinkRules.test.js).
+  assert.match(teamCode, /const next = !link\.boAccess;\s+if \(next && !canSwitchLoginOn\(link\.sections, mySections\)\) \{\s+showToast\('Only the owner can switch this login on\.', 'error'\);\s+return;\s+\}[\s\S]*?const \{ error \} = await supabase\s+\.from\('user_profiles'\)\s+\.update\(\{ bo_access: next \}\)/);
   // The card: the button only when it could work; otherwise plain words, no dead tap.
   assert.match(teamCode, /\{link\.boAccess \|\| canSwitchLoginOn\(link\.sections, mySections\) \? \(\s+<button\s+onClick=\{\(\)=>toggleBOAccess\(sel\.id\)\}/);
   assert.match(teamCode, /\) : \(\s+<div data-testid="bo-switch-on-owner-only"[^\n]*>\s+Switched off\.<br\/>Only the owner can switch this login on\.\s+<\/div>\s+\)\}/);
