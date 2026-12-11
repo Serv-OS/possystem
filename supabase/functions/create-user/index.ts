@@ -5,6 +5,8 @@ import { secondStepRefusal } from '../_shared/second-step.ts';
 import { allowedKeys, isEverythingRole, planLoginSections, sameSections, storedSections, isSectionsColumnMissing } from '../_shared/boSectionRules.js';
 // 30 Oct 2026: one request finds an existing email, however many users there are (was a 4,000 user walk).
 import { findAuthUserByEmail } from '../_shared/authUserLookup.js';
+// 11 Dec 2026: the Back Office access switch removes and restores the site link (siteLinkRules.js).
+import { planSiteLink } from '../_shared/siteLinkRules.js';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -55,7 +57,55 @@ Deno.serve(async (req) => {
     const callerSections = sectionsInstalled ? allowedKeys({ role: profile.role, sections: profile.bo_sections }) : null;
     const callerLimited = callerSections !== null;
 
-    let { email, password, fullName, orgId, locationId, role, sections: askedSections } = await req.json();
+    const body = await req.json();
+    let { email, password, fullName, orgId, locationId, role, sections: askedSections } = body;
+
+    // ── site_link: the access switch on a member of staff (11 Dec 2026) ─────────────────────
+    // Off removes THIS venue's user_locations row, on puts it back. The switch used to flip
+    // user_profiles.bo_access only, which hides the screens; the database reads the row, so a
+    // "disabled" login still held the venue. Every rule is in _shared/siteLinkRules.js. Nothing
+    // here creates a login, sets a password or rewrites a profile.
+    if (body?.action === 'site_link') {
+      const reply = (payload: unknown, status = 200) => new Response(JSON.stringify(payload), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      const targetId = String(body.userId || '');
+      const on = body.on === true;
+      if (!locationId) return reply({ error: 'Pick a location first.' }, 400);
+      const { data: locRow } = await supabaseAdmin.from('locations').select('org_id').eq('id', locationId).maybeSingle();
+      if (!locRow) return reply({ error: 'Unknown location' }, 400);
+      // The target's profile. Its list is read only when the column exists; a read that fails
+      // for any other reason is "could not be found", never "opens everything".
+      const targetRead: any = targetId
+        ? await supabaseAdmin.from('user_profiles').select(sectionsInstalled ? 'role, org_id, bo_sections' : 'role, org_id').eq('id', targetId).maybeSingle()
+        : { data: null };
+      const targetRow = targetRead?.error ? null : targetRead?.data;
+      const [{ data: mine }, { data: theirs }] = await Promise.all([
+        supabaseAdmin.from('user_locations').select('role').eq('user_id', caller.id).eq('location_id', locationId).maybeSingle(),
+        targetId
+          ? supabaseAdmin.from('user_locations').select('role').eq('user_id', targetId).eq('location_id', locationId).maybeSingle()
+          : Promise.resolve({ data: null }),
+      ]);
+      const plan = planSiteLink({
+        on, isSuper, callerId: caller.id, targetId,
+        callerSiteRole: mine?.role || null,
+        callerSections,
+        target: targetRow ? {
+          role: targetRow.role, org_id: targetRow.org_id,
+          sections: sectionsInstalled ? allowedKeys({ role: targetRow.role, sections: targetRow.bo_sections }) : null,
+        } : null,
+        targetSiteRole: theirs?.role || null,
+        venueOrgId: locRow.org_id,
+      });
+      if (!plan.ok) return reply({ error: plan.error }, plan.status);
+      if (plan.change === 'remove') {
+        const { error: delErr } = await supabaseAdmin.from('user_locations').delete().eq('user_id', targetId).eq('location_id', locationId);
+        if (delErr) return reply({ error: 'The site link could not be removed. Try again.' }, 500);
+      } else if (plan.change === 'add') {
+        const { error: addErr } = await supabaseAdmin.from('user_locations')
+          .upsert({ user_id: targetId, location_id: locationId, role: plan.role }, { onConflict: 'user_id,location_id' });
+        if (addErr) return reply({ error: 'The site link could not be put back. Try again.' }, 500);
+      }
+      return reply({ success: true, change: plan.change, linked: on, role: plan.change === 'add' ? plan.role : null });
+    }
 
     // v5.6.7 — a venue OWNER or MANAGER may grant Back Office access to THEIR
     // OWN venue (Peter, 7 Aug: "as an admin of that location I should be able

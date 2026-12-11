@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    v: '5.12.285',
+    date: '11 Dec 2026',
+    items: [
+      'Switching a member of staff\'s Back Office access off now removes their link to the venue as well, so they hold nothing there. It used to hide the screens only.',
+      'Switching it back on puts the link back.',
+      'This also means a member of staff whose Back Office access was switched off can reset their staff app password.',
+    ],
+  },
+  {
     v: '5.12.284',
     date: '11 Dec 2026',
     items: [
