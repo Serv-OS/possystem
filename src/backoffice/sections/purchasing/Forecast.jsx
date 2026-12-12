@@ -4,8 +4,11 @@
 // week start: Suggested, the saved Forecast, Actual for past days, Reason and Edited by. A day opens
 // ForecastDayModal; Use these saves the suggestion for every day with none. Saves go through
 // stock_save_forecast (the rota reads the same rows, so edits show there too).
+// v5.12.288: a year of forecast was one week at a time with no way to jump. Go to date opens the week
+// that holds any day, and Forecast by month lists every month with a forecast (two years on) with
+// its total: a click opens that month's first forecast week.
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../../../store';
 import { useStockScope } from '../../StockScope';
 import { useSiteMoney } from '../stock/useSiteCurrency';
@@ -14,12 +17,13 @@ import { getLocationConfig, buildScheduleCtx } from '../../../lib/locationTime';
 import { suggestForecast, historyFromRows } from '../../../../supabase/functions/_shared/salesForecast.js';
 import { dayWords, moneyWords } from '../../../lib/stock/purchasingRules';
 import { forecastReasonWords } from '../../../lib/stock/purchasingWords';
+import { weekStartOf, monthStartYmd, forecastMonths, addDaysYmd, isYmd } from '../../../lib/stock/forecastNav';
+import { loadForecast } from '../../../staff/wfData';
 import { PageHead, TableWrap, Th, Td, Btn, Notice, ErrorLine, EmptyLine, uiSv as ui } from '../stock/stockUi';
 import ForecastDayModal from './ForecastDayModal';
 import ForecastSourceCard from './ForecastSourceCard';
 
-const addDays = (ymd, n) => { const [y, m, d] = ymd.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
-const dowOf = (ymd) => new Date(`${ymd}T00:00:00Z`).getUTCDay();
+const addDays = addDaysYmd;
 
 export default function Forecast({ orgCtx = null, siteId }) {
   const sc = useStockScope();
@@ -36,6 +40,8 @@ export default function Forecast({ orgCtx = null, siteId }) {
   const [open, setOpen] = useState(null);       // a day row
   const [busy, setBusy] = useState(false);
   const [again, setAgain] = useState(0);
+  const [ahead, setAhead] = useState(null);     // day → amount, this month and two years on
+  const topRef = useRef(null);
 
   useEffect(() => {
     let on = true;
@@ -44,7 +50,7 @@ export default function Forecast({ orgCtx = null, siteId }) {
       const t = buildScheduleCtx(cfg?.timezone || null).ymd;
       const ws = Number.isInteger(Number(st?.data?.settings?.week_start)) ? Number(st.data.settings.week_start) : 1;
       setToday(t); setWeekStartDow(ws);
-      setWeekStart(addDays(t, -((dowOf(t) - ws + 7) % 7)));
+      setWeekStart(weekStartOf(t, ws));
     });
     return () => { on = false; };
   }, [siteId, sc.orgId]);
@@ -59,6 +65,22 @@ export default function Forecast({ orgCtx = null, siteId }) {
     });
     return () => { on = false; };
   }, [siteId, weekStart, again]);
+
+  // The months with a forecast. The same rows the rota reads; one read of at most 25 months.
+  useEffect(() => {
+    if (!today || !siteId) return undefined;
+    let on = true;
+    const from = monthStartYmd(today, 0);
+    loadForecast(siteId, from, addDays(monthStartYmd(today, 25), -1)).then((m) => { if (on) setAhead(m || {}); }).catch(() => { if (on) setAhead({}); });
+    return () => { on = false; };
+  }, [siteId, today, again]);
+  const months = useMemo(() => forecastMonths(ahead), [ahead]);
+  const monthsTotal = useMemo(() => months.reduce((n, m) => n + m.total, 0), [months]);
+  const goTo = (ymd) => {
+    if (!isYmd(ymd)) return;
+    setWeekStart(weekStartOf(ymd, weekStartDow));
+    topRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  };
 
   const days = useMemo(() => (weekStart ? Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)) : []), [weekStart]);
   const suggested = useMemo(() => suggestForecast(historyFromRows(hist?.rows), days), [hist, days]);
@@ -90,10 +112,14 @@ export default function Forecast({ orgCtx = null, siteId }) {
 
   const editor = sc.canEditCompany('purchasing');
   return (
-    <div style={ui.page}>
+    <div style={ui.page} ref={topRef}>
       <PageHead title="Forecast" sub="One number for staff and stock: the same forecast as the AI rota.">
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 15, fontWeight: 600, color: 'var(--t2)' }}>
+          Go to date
+          <input type="date" value={weekStart || ''} disabled={!weekStart} onChange={(e) => goTo(e.target.value)} style={{ ...ui.input, width: 180 }} aria-label="Go to date" />
+        </label>
         <Btn small disabled={!weekStart} onClick={() => setWeekStart(addDays(weekStart, -7))}>Last week</Btn>
-        <Btn small disabled={!weekStart} onClick={() => setWeekStart(addDays(today, -((dowOf(today) - weekStartDow + 7) % 7)))}>This week</Btn>
+        <Btn small disabled={!weekStart} onClick={() => setWeekStart(weekStartOf(today, weekStartDow))}>This week</Btn>
         <Btn small disabled={!weekStart} onClick={() => setWeekStart(addDays(weekStart, 7))}>Next week</Btn>
         <Btn kind="primary" disabled={busy || !weekStart} onClick={useThese}>Use these</Btn>
       </PageHead>
@@ -119,6 +145,28 @@ export default function Forecast({ orgCtx = null, siteId }) {
             })}
           </tbody>
         </TableWrap>
+      )}
+      {months.length > 0 && (
+        <div style={{ marginTop: 24 }}>
+          <h2 style={ui.h2}>Forecast by month</h2>
+          <div style={{ ...ui.sub, marginBottom: 10 }}>Click a month to open its first week.</div>
+          <TableWrap minWidth={520}>
+            <thead><tr><Th>Month</Th><Th right>Days with a forecast</Th><Th right>Forecast</Th></tr></thead>
+            <tbody>
+              {months.map((m) => {
+                const here = weekStart && days.some((d) => d.slice(0, 7) === m.ym);
+                return (
+                  <tr key={m.ym}>
+                    <Td strong={here}><Btn kind="link" small onClick={() => goTo(m.firstDay)} style={{ paddingLeft: 0 }}>{m.label}</Btn></Td>
+                    <Td num>{m.days}</Td>
+                    <Td num strong={here}>{moneyWords(m.total, symbol)}</Td>
+                  </tr>
+                );
+              })}
+              <tr><Td strong>Total</Td><Td num strong>{months.reduce((n, m) => n + m.days, 0)}</Td><Td num strong>{moneyWords(monthsTotal, symbol)}</Td></tr>
+            </tbody>
+          </TableWrap>
+        </div>
       )}
       {hist?.borrowed && <div style={{ ...ui.sub, marginTop: 10 }}>Suggestions use {hist.borrowed.from_name}'s sales times {hist.borrowed.scale} until this site has 4 weeks of its own.</div>}
       {editor && hist && Number(hist.own_days) < 28 && <ForecastSourceCard siteId={siteId} borrowed={hist.borrowed} onSaved={() => setAgain((n) => n + 1)} />}
