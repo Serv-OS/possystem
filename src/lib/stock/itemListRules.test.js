@@ -652,3 +652,30 @@ test('addItemPlan: Purchased or made (Made here makes it a made item at every si
   assert.deepEqual(made.sites, [{ location_id: 'a', on: true }, { location_id: 'b', on: true }]);
   assert.deepEqual(R.addItemPlan({ ...base, kind: 'MADE' }, { local: true, localSiteId: 'a' }).item.site, { kind: 'MADE' });
 });
+
+// v5.12.289: an item a recipe makes reads "Made in house" under Supplier, never "None".
+test('5.12.289: the Supplier column says Made in house for an item a recipe makes', () => {
+  const made = new Set(['dough']);
+  assert.equal(R.supplierWords('Acme Foods', 'dough', made), 'Acme Foods'); // a supplier always wins
+  assert.equal(R.supplierWords('', 'dough', made), 'Made in house');
+  assert.equal(R.supplierWords(null, 'flour', made), '');                    // the screen shows None
+  assert.equal(R.supplierWords(null, 'dough', null), '');
+  assert.equal(R.MADE_IN_HOUSE, 'Made in house');
+});
+
+test('5.12.289: the made item ask goes once per item, 100 ids a call', () => {
+  const rows = Array.from({ length: 230 }, (_, i) => ({ id: `i${i}` }));
+  const asked = new Set(['i0', 'i1']);
+  const chunks = R.madeAskChunks(rows, asked);
+  assert.deepEqual(chunks.map((c) => c.length), [100, 100, 28]);
+  assert.equal(chunks.flat().includes('i0'), false);
+  assert.deepEqual(R.madeAskChunks([{ id: 'i0' }, { id: 'i0' }, null], asked), []);
+  assert.deepEqual(R.madeAskChunks(null, null), []);
+});
+
+test('5.12.289: the list screen uses the made item words in both views', () => {
+  const src = fs.readFileSync(new URL('../../backoffice/sections/stock/items/CompanyItemList.jsx', import.meta.url), 'utf8');
+  assert.match(src, /supplierWords, madeAskChunks/);                 // the import itself
+  assert.equal((src.match(/supplierWords\(/g) || []).length, 2);     // company view and one site view
+  assert.match(src, /stockApi\.madeItems\(ids\)/);
+});
