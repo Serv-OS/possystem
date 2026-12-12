@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { stockFindings, customerFindings, moneyFindings, weekOf, money, opsLevelOf, OPS_AGENTS } from '../../supabase/functions/_shared/opsAgents.js';
+import { stockFindings, customerFindings, moneyFindings, weekOf, money, opsLevelOf, OPS_AGENTS, runOutFinding, makeWords, RUNOUT_FROM_MIN } from '../../supabase/functions/_shared/opsAgents.js';
 import { AGENTS } from '../../supabase/functions/_shared/aiActions.js';
 import { isUrgent } from '../../supabase/functions/_shared/aiNotify.js';
 
@@ -107,4 +107,72 @@ test('wiring: agents, switches, cron, no writes but notes', () => {
   const ui = read('../backoffice/sections/AiManager.jsx');
   for (const k of ['stock_watch', 'customer_care', 'cards_cash']) assert.match(ui, new RegExp(k));
   assert.match(read('../../supabase/functions/ai-actions/index.ts'), /OPS_AGENTS/);
+});
+
+// ── 5.12.296: made items that run out (the stock forecast flow, step 4) ──────────────────────────
+const RO = (o) => ({ recipe_id: 'r', name: 'Pizza Sauce', unit: 'floz_us', batch: 384, runs_out_k: 0, first_ready_k: 0, late: false, make_today: 384, done_today: 0, short_today: 0, short_tomorrow: 0, ...o });
+
+test('run outs: how much to make reads the way a kitchen says it', () => {
+  assert.equal(makeWords(768, 384, 'floz_us'), '2 batches (768 fl oz)');
+  assert.equal(makeWords(144, 144, 'each'), '1 batch (144 each)');
+  assert.equal(makeWords(37, 1, 'each'), '37 each');
+  assert.equal(makeWords(2.5, null, 'l'), '2.5 l');
+  assert.equal(makeWords(1296, 144, 'each'), '9 batches (1,296 each)');
+});
+
+test('run outs: one item that runs out today, with what to make today', () => {
+  const f = runOutFinding({ rows: [RO({})], businessDay: '2026-12-12', nowMs: NOW });
+  assert.equal(f.kind, 'note');
+  assert.equal(f.target_key, 'runout:2026-12-12');
+  assert.equal(f.title, 'Pizza Sauce runs out today');
+  assert.equal(f.why, 'Pizza Sauce runs out today. Make 1 batch (384 fl oz) today. Open the Prep list for the week.');
+  assert.deepEqual(f.payload, { open: 'prep', display: ['Pizza Sauce runs out today. Make 1 batch (384 fl oz) today.'] });
+  assert.equal(f.expires_at, new Date(NOW + 86400000).toISOString());
+  noDash([f]);
+});
+
+test('run outs: ONE note a site a day, the worst first, never one an item', () => {
+  const rows = [
+    RO({ name: 'Ranch', runs_out_k: 1, make_today: 256, batch: 256 }),
+    RO({ name: 'Dough Balls', unit: 'each', batch: 144, runs_out_k: 0, first_ready_k: 2, late: true, make_today: 288, short_today: 47, short_tomorrow: 94 }),
+    RO({ name: 'Pizza Sauce' }),
+    RO({ name: 'Cookie Dough', unit: 'each', batch: 96, runs_out_k: 1, make_today: 0 }),          // made tomorrow in time: not today's job
+    RO({ name: 'Garlic Oil', runs_out_k: 0, make_today: 384, done_today: 384 }),                    // already made today
+  ];
+  const f = runOutFinding({ rows, businessDay: '2026-12-12', nowMs: NOW });
+  assert.equal(f.title, '3 made items run out soon: Dough Balls, Pizza Sauce and 1 more');
+  assert.deepEqual(f.payload.display, [
+    'Dough Balls runs out today and a new batch cannot be ready in time. Make 2 batches (288 each) today.',
+    'Pizza Sauce runs out today. Make 1 batch (384 fl oz) today.',
+    'Ranch runs out tomorrow. Make 1 batch (256 fl oz) today.',
+  ]);
+  assert.match(f.why, /^Dough Balls runs out today and a new batch cannot be ready in time\./);
+  noDash([f]);
+});
+
+test('run outs: nothing to do today is no note; a part made batch asks for the rest; many items stay one short note', () => {
+  assert.equal(runOutFinding({ rows: [], businessDay: '2026-12-12', nowMs: NOW }), null);
+  assert.equal(runOutFinding({ rows: [RO({ make_today: 0 })], businessDay: '2026-12-12', nowMs: NOW }), null);
+  assert.equal(runOutFinding({ rows: [RO({ done_today: 384 })], businessDay: '2026-12-12', nowMs: NOW }), null);
+  assert.equal(runOutFinding({ rows: [RO({ runs_out_k: 3 })], businessDay: '2026-12-12', nowMs: NOW }), null);
+  assert.equal(runOutFinding({ rows: [RO({})], businessDay: null, nowMs: NOW }), null);
+  assert.equal(runOutFinding({ rows: [RO({ make_today: 768, done_today: 384 })], businessDay: '2026-12-12', nowMs: NOW }).payload.display[0], 'Pizza Sauce runs out today. Make 1 batch (384 fl oz) today.');
+  // short tomorrow, nothing can be made today that helps: still told, with no make
+  assert.equal(runOutFinding({ rows: [RO({ runs_out_k: 1, first_ready_k: 3, late: true, make_today: 0, short_tomorrow: 50 })], businessDay: '2026-12-12', nowMs: NOW }).payload.display[0], 'Pizza Sauce runs out tomorrow and a new batch cannot be ready in time.');
+  const many = runOutFinding({ rows: Array.from({ length: 56 }, (_, i) => RO({ name: `Item ${String(i).padStart(2, '0')}` })), businessDay: '2026-12-12', nowMs: NOW });
+  assert.equal(many.title, '56 made items run out soon: Item 00, Item 01 and 54 more');
+  assert.equal(many.payload.display.length, 8);
+  assert.equal(many.why.split(' Make ').length - 1, 3, 'three items in the words, the rest on the Prep list');
+});
+
+test('run outs: the agent asks once an hour from 05:00, never twice a day, and only the server may read the plan', () => {
+  assert.equal(RUNOUT_FROM_MIN, 300);
+  const fn = read('../../supabase/functions/ai-ops-agents/index.ts');
+  assert.match(fn, /if \(new Date\(nowMs\)\.getUTCMinutes\(\) < 15\) \{/);
+  assert.match(fn, /return clock\.min >= RUNOUT_FROM_MIN && !asked\.has\(`\$\{id\}\|\$\{STOCK_AGENT\}\|runout:\$\{clock\.ymd\}`\);/);
+  assert.match(fn, /ops\.rpc\('stock_prep_runouts', \{ p_locs: due\.slice\(i, i \+ 50\) \}\)/);
+  assert.match(fn, /if \(error\) \{ console\.error\('\[ai-ops-agents\] run outs', error\.message\); break; \}/, 'a database without the function logs it and carries on');
+  assert.match(fn, /if \(on\(id, STOCK_AGENT\) && runOut\[id\]\?\.length\) runs\.push\(\[STOCK_AGENT, runOut\[id\]\]\);/);
+  const view = read('./aiManagerView.js');
+  assert.match(view, /prep: \{ section: 'batches', label: 'Open prep list' \}/);
 });

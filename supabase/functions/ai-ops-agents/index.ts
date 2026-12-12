@@ -7,7 +7,8 @@
 //
 // Three agents, every one only writes notes (ai_actions kind 'note') by the rules in
 // _shared/opsAgents.js:
-//   stock_watch    price rises on supplier invoices, waste well above the usual week
+//   stock_watch    price rises on supplier invoices, waste well above the usual week, made items
+//                  that run out today or tomorrow (5.12.296: one note a site a day, from the prep plan)
 //   customer_care  bad reviews with no reply, big bookings today or tomorrow
 //   cards_cash     card payments taken but not on a check, readers failing, cash ups not done
 // It never writes to a stock, review, booking or payment table. No AI call, no cost.
@@ -20,7 +21,7 @@ import { aiCallerTools } from '../_shared/aiCaller.ts';
 import { venueClockParts, addDaysISO } from '../_shared/bookingGuest.js';
 import {
   STOCK_AGENT, CUSTOMER_AGENT, MONEY_AGENT, OPS_AGENTS, opsLevelOf, soldOutFindings, quietDayFinding, QUIET_FROM_HOUR, QUIET_TO_HOUR,
-  stockFindings, customerFindings, moneyFindings,
+  stockFindings, customerFindings, moneyFindings, runOutFinding, RUNOUT_FROM_MIN,
 } from '../_shared/opsAgents.js';
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-cron-key' };
@@ -182,6 +183,27 @@ Deno.serve(async (req) => {
       }
     }
 
+    // ── 5.12.296: made items that run out (Stock). One note a site a day, from the prep plan
+    //    (stock_prep_runouts, 20270124a). Asked once an hour, from 05:00 at the venue, and not again
+    //    once today's note exists. A database without the function logs it and carries on. ──
+    const runOut: Record<string, any[]> = {};
+    if (new Date(nowMs).getUTCMinutes() < 15) {
+      const due = ids.filter((id) => {
+        if (!on(id, STOCK_AGENT)) return false;
+        const clock = venueClockParts((venues as any)[id]?.clock?.timeZone || 'Europe/London', nowMs);
+        return clock.min >= RUNOUT_FROM_MIN && !asked.has(`${id}|${STOCK_AGENT}|runout:${clock.ymd}`);
+      });
+      for (let i = 0; i < due.length; i += 50) {
+        const { data, error } = await ops.rpc('stock_prep_runouts', { p_locs: due.slice(i, i + 50) });
+        if (error) { console.error('[ai-ops-agents] run outs', error.message); break; }
+        for (const [site, ans] of Object.entries((data ?? {}) as Record<string, any>)) {
+          if (ans?.error) { console.error('[ai-ops-agents] run outs', site, ans.error); continue; }
+          const f = runOutFinding({ rows: ans?.rows || [], businessDay: ans?.business_day, nowMs });
+          if (f) runOut[site] = [f];
+        }
+      }
+    }
+
     let proposed = 0;
     for (const id of ids) {
       const v = (venues as any)[id];
@@ -192,6 +214,7 @@ Deno.serve(async (req) => {
       const runs: Array<[string, any[]]> = [];
       if (on(id, STOCK_AGENT)) runs.push([STOCK_AGENT, stockFindings({ lines: g.lines[id] || [], earlier: (g.earlier[id] || []), invoices: inv, waste: g.waste[id] || [], nowMs, currency, today })]);
       if (on(id, STOCK_AGENT) && soldOut[id]?.length) runs.push([STOCK_AGENT, soldOut[id]]);
+      if (on(id, STOCK_AGENT) && runOut[id]?.length) runs.push([STOCK_AGENT, runOut[id]]);
       if (on(id, CUSTOMER_AGENT) && quiet[id]) runs.push([CUSTOMER_AGENT, [quiet[id]]]);
       if (on(id, CUSTOMER_AGENT)) runs.push([CUSTOMER_AGENT, customerFindings({ reviews: g.reviews[id] || [], replies, bookings: g.bookings[id] || [], nowMs, timeZone: tz, us })]);
       if (on(id, MONEY_AGENT)) runs.push([MONEY_AGENT, moneyFindings({ jobs: g.jobs[id] || [], terminals: g.terminals[id] || [], drawers: g.drawers[id] || [], drawerNames, nowMs, timeZone: tz, us })]);

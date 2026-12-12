@@ -1,5 +1,16 @@
 export const CHANGELOG = [
   {
+    v: '5.12.296',
+    date: '12 Dec 2026',
+    items: [
+      'AI Stock agent: a run out warning on the To do list. When a made item will run out today or tomorrow and needs making today, you get one note for the site: what runs out, and how much to make, for example Pizza Sauce runs out today. Make 1 batch (384 fl oz) today.',
+      'One note a site a day, from 5 in the morning, never one for each item. Its Open button goes to Batches, where the Prep list is.',
+      'It also says when a new batch cannot be ready in time, so you can change the plan.',
+      'Turn it on or off with the Stock agent in Back Office, AI Manager, AI agents.',
+      'Needs the database file 20270124a. Until then nothing changes.',
+    ],
+  },
+  {
     v: '5.12.295',
     date: '12 Dec 2026',
     items: [
