@@ -48,6 +48,7 @@ import { outstandingOnOrder } from '../../lib/stock/onOrder';
 import { coverFromRules, nextDelivery, rulesFromDeliveryDays, daysAfter, normDeliveryDays, packContent, packContentInBase, suggestPacks, createOrdersToast, DAY_LABEL } from '../../lib/stock/purchasingRules';
 import { basketRules, padSupplierOf, padNext, parForDay, basketFromLines, linesOfBasket, lastOrderTo, scaleOverDays, moneyWords } from '../../lib/stock/purchasingRules'; // d3 multi
 import { historyFromRows, suggestForecast, baselineFor } from '../../../supabase/functions/_shared/salesForecast.js'; // d3 multi
+import { needByItem } from '../../lib/stock/forecastPlan'; // v5.12.295: the forecast need through the recipes, every company
 import { PAD_WORDS, HEADERS_MULTI_OF, standingPillWords, submitToast } from '../../lib/stock/purchasingWords'; // d3 multi
 import { Pill, Notice, Modal, Btn, uiSv as ui } from './stock/stockUi'; // d3 multi
 import OrderPadWhichSite from './purchasing/OrderPadWhichSite'; // d3 multi
@@ -158,6 +159,7 @@ function OrderPadScreen({ siteId = null } = {}) {
   // v5.7.24 — suggestions key off the VENUE's "today" (project invariant);
   // null until resolved, and buildScheduleCtx(null) is the Europe/London default.
   const [venueTz, setVenueTz] = useState(null);
+  const [planNeed, setPlanNeed] = useState({}); // v5.12.295: item id -> the forecast need per day from today (base units)
   const [ctx, setCtx] = useState(null); // d3 multi: stock_order_pad_context (one read, multi only)
   const [ctxError, setCtxError] = useState(null); // d3 multi
   const [fScale, setFScale] = useState(1); // d3 multi: forecast over the usual days
@@ -180,6 +182,9 @@ function OrderPadScreen({ siteId = null } = {}) {
     // the item's base unit as receiving does, and an order more than a week past its date left
     // out and named: a July order that will never arrive stopped its items being suggested again.
     const cfg = await getLocationConfig(loc).catch(() => null);
+    // v5.12.295: what the sales forecast needs of each item for the next 14 days, through the recipes.
+    // A database without it, or a failed read, leaves the pad on past use exactly as before.
+    stockApi.forecastPlan(loc, null, 14).then((fp) => setPlanNeed(fp.error ? {} : needByItem(fp.data))).catch(() => setPlanNeed({}));
     const byId = Object.fromEntries((its || []).map(i => [i.id, i]));
     const { byItem: oo, stale } = outstandingOnOrder(pos, byId, { todayYmd: buildScheduleCtx(cfg?.timezone).ymd });
     // v5.11.89 (Drop 1): what is paused at this site today. Multi site companies only (a database
@@ -238,9 +243,11 @@ function OrderPadScreen({ siteId = null } = {}) {
     const pz = paused.get(it.id) || null;
     const sug = pz
       ? { needBase: 0, suggestedPacks: 0, covered: false, effCover: (Number(coverDays) || 0) + (Number(safetyDays) || 0), hasShape: false }
-      : suggestPacks({ onHand, onOrder: oo, avgDaily, profile: prof, todayDow, coverDays, safetyDays, par, perPack: sp ? perPack : null, ...multiSug(it, sp) });
-    return { it, allSps, sp, perPack, onHand, avgDaily, prof: sug.hasShape ? prof : null, par, oo, sched, coverDays, effCover: sug.effCover, needBase: sug.needBase, suggestedPacks: sug.suggestedPacks, covered: sug.covered, paused: pz };
-  }); }, [items, usage, weekday, pars, onOrder, days, safetyDays, supplierOverride, supById, venueTz, paused, multiRules, multiSug]);
+      : suggestPacks({ onHand, onOrder: oo, avgDaily, profile: prof, todayDow, coverDays, safetyDays, par, perPack: sp ? perPack : null, needByDay: planNeed[it.id] || null, ...multiSug(it, sp) });
+    // fc: the suggestion came from the sales forecast; then Use a day is the forecast's, never past use x a scale
+    const fc = !!sug.fromForecast;
+    return { it, allSps, sp, perPack, onHand, fc, expected: sug.expectedBase || 0, avgDaily: fc ? sug.forecastPerDay : avgDaily, prof: fc ? null : sug.hasShape ? prof : null, par, oo, sched, coverDays, effCover: sug.effCover, needBase: sug.needBase, suggestedPacks: sug.suggestedPacks, covered: sug.covered, paused: pz };
+  }); }, [items, usage, weekday, pars, onOrder, days, safetyDays, supplierOverride, supById, venueTz, paused, multiRules, multiSug, planNeed]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -290,7 +297,7 @@ function OrderPadScreen({ siteId = null } = {}) {
   const nextFor = useCallback((sid) => (multi ? nextOf(sid) : nextDelivery({ rules: rulesFromDeliveryDays(supById[sid]?.deliveryDays, supById[sid]?.cutoffTime), nowVenue: buildScheduleCtx(venueTz) })), [multi, nextOf, supById, venueTz]); // d3 multi
   const headNext = useMemo(() => { const ids = supplierFilter !== 'all' ? [supplierFilter] : multi ? (ctx?.suppliers || []).map((x) => x.supplier_id) : suppliers.filter((x) => !x.archivedAt).map((x) => x.id); const withNext = ids.map((sid) => ({ sid, nx: nextFor(sid) })).filter((x) => x.nx && x.nx.deliveryYmd).sort((a, b) => String(a.nx.orderByAt).localeCompare(String(b.nx.orderByAt))); if (withNext.length) return { ...withNext[0].nx, supplierName: supName(withNext[0].sid), arrives: arrivesOf(withNext[0].sid) }; return supplierFilter !== 'all' ? { noRules: true, supplierName: supName(supplierFilter), arrives: arrivesOf(supplierFilter) } : null; }, [multi, supplierFilter, ctx, nextFor, supName, suppliers, arrivesOf]); // d3 multi
   const hasLimit = (ctx?.suppliers || []).some((x) => x && x.approval_limit != null); // d3 multi
-  const parOf = (r) => { const x = ctxItems.get(r.it.id); const nx = r.sp ? nextOf(r.sp.supplierId) : null; const dp = parForDay(x?.par_by_weekday, nx?.deliveryDow); if (dp != null) return dp; if (Number(x?.cover_days) > 0 && r.avgDaily > 0) return r.avgDaily * fScale * Number(x.cover_days); return r.par; }; // d3 multi
+  const parOf = (r) => { const x = ctxItems.get(r.it.id); const nx = r.sp ? nextOf(r.sp.supplierId) : null; const dp = parForDay(x?.par_by_weekday, nx?.deliveryDow); if (dp != null) return dp; if (Number(x?.cover_days) > 0 && r.avgDaily > 0) return r.avgDaily * (r.fc ? 1 : fScale) * Number(x.cover_days); return r.par; }; // d3 multi
   const itemName = (id) => (items.find((i) => i.id === id)?.name || 'item'); // d3 multi
   const fillFrom = (lines) => { const b = basketFromLines(lines, items); setQty((q) => ({ ...q, ...b.qty })); setSupplierOverride((o) => ({ ...o, ...b.override })); if (b.missing) showToast?.(`${b.missing} line${b.missing === 1 ? ' is' : 's are'} not on this site's pad and were left out.`, 'info'); }; // d3 multi
   const repeatLast = () => { const o = lastOrderTo(recent, supplierFilter); if (!o) { showToast?.(`No earlier order to ${supName(supplierFilter)} here.`, 'info'); return; } fillFrom(o.lines); }; // d3 multi
@@ -496,14 +503,14 @@ function OrderPadScreen({ siteId = null } = {}) {
                       })()}
                     </td>
                     )}{/* // d3 multi */}
-                    {multi && <td style={{ ...cell, ...numCell, textAlign: 'right', color: 'var(--t3)' }}>{r.avgDaily > 0 || r.prof ? `${r2(displayInUnits(r.avgDaily * fScale, uom).qty)} ${use.label}` : ''}</td>}{/* // d3 multi */}
+                    {multi && <td style={{ ...cell, ...numCell, textAlign: 'right', color: 'var(--t3)' }}>{r.avgDaily > 0 || r.prof ? `${r2(displayInUnits(r.avgDaily * (r.fc ? 1 : fScale), uom).qty)} ${use.label}` : ''}</td>}{/* // d3 multi */}
                     {!multi && ( // d3 multi
                     <td style={{ ...cell, ...numCell, textAlign: 'right', color: 'var(--t4)', fontSize:15 }} title={r.sched != null ? `Covers to the supplier’s second delivery (${nextDel.map(d => DAY_LABEL[d] || d).join('/')}) + ${safetyDays}d safety` : `No delivery schedule: default ${days}d + ${safetyDays}d safety`}>
                       {r.effCover}d{r.sched != null ? <Icon name="truck" size={12} style={{ display: 'inline-block', verticalAlign: '-2px', marginLeft: 4 }} /> : ''}
                     </td>
                     )}{/* // d3 multi */}
                     {multi && <td style={{ ...cell, ...numCell, textAlign: 'right', color: 'var(--t3)', fontSize:15 }}>{(() => { const pv = parOf(r); if (pv == null) return ''; const d = displayInUnits(pv, uom); return `${r2(d.qty)} ${d.label}`; })()}</td>}{/* // d3 multi */}
-                    <td style={{ ...cell, ...numCell, textAlign: 'right', fontWeight: r.suggestedPacks > 0 ? 700 : 400, color: r.suggestedPacks > 0 ? 'var(--acc)' : 'var(--t4)' }}>{r.sp ? r.suggestedPacks : '—'}</td>
+                    <td style={{ ...cell, ...numCell, textAlign: 'right', fontWeight: r.suggestedPacks > 0 ? 700 : 400, color: r.suggestedPacks > 0 ? 'var(--acc)' : 'var(--t4)' }}>{r.sp ? r.suggestedPacks : '—'}{r.sp && r.fc && r.suggestedPacks > 0 && (() => { const nd = displayInUnits(r.expected, uom); return <div style={{ fontSize: 15, fontWeight: 400, color: 'var(--t3)', marginTop: 3, whiteSpace: 'nowrap' }} title="What the sales forecast needs over the days this order covers, through your recipes">needs {r2(nd.qty)} {nd.label} in {r.effCover}d</div>; })()}</td>
                     <td style={{ ...cell, textAlign: 'right' }}>
                       {r.sp
                         ? <input type="number" min="0" value={n} onChange={e => setQty(q => ({ ...q, [r.it.id]: e.target.value }))} disabled={!!r.paused} placeholder="0" style={{ ...field, ...numCell, width: 64, textAlign: 'right' }} />

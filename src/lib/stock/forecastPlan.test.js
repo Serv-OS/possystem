@@ -2,7 +2,8 @@
 // Forecast (v5.12.291). Synthetic names and amounts only. Run: npm test.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planDays, qtyText, menuRows, stockRows, basisWords, planHasEmptyDay, weekWords, findRows, unitWord } from './forecastPlan.js';
+import fs from 'node:fs';
+import { planDays, qtyText, menuRows, stockRows, basisWords, planHasEmptyDay, weekWords, findRows, unitWord, needByItem } from './forecastPlan.js';
 
 const PLAN = {
   days: [{ k: 1, day: '2027-01-16', dow: 6, amount: 5750, source: 'saved' }, { k: 0, day: '2027-01-15', dow: 5, amount: 5470, source: 'saved' }],
@@ -100,4 +101,16 @@ test('a stored unit code reads the way a person says it (5.12.293)', () => {
   const plan = { days: [{ k: 0, day: '2027-01-18', dow: 1, amount: 1, source: 'saved' }], stock: [{ inventory_item_id: 's', name: 'Sauce', unit: 'floz_us', made: true, count_pack: null, direct: { 0: 258 }, total: 258 }] };
   assert.equal(stockRows(plan)[0].unitWord, 'fl oz');
   assert.equal(weekWords(258, stockRows(plan)[0].unitWord), '258 fl oz');
+});
+
+test('the Order pad gets each item\'s need per day in its base unit, made item use included (5.12.295)', () => {
+  const need = needByItem(PLAN);
+  assert.deepEqual(need.i2, [1306, 1372]);          // flour: all of it through the dough
+  assert.deepEqual(need.i3, [660, 0]);              // cheese: 652 on the pizzas + 8 through a made item
+  assert.deepEqual(need.i1, [237, 249]);
+  assert.deepEqual(needByItem({ days: PLAN.days, stock: [{ inventory_item_id: 'z', direct: null, via: null }] }), {});
+  assert.deepEqual(needByItem(null), {});
+  const scr = fs.readFileSync(new URL('../../backoffice/sections/OrderPad.jsx', import.meta.url), 'utf8');
+  assert.match(scr, /stockApi\.forecastPlan\(loc, null, 14\)\.then\(\(fp\) => setPlanNeed\(fp\.error \? \{\} : needByItem\(fp\.data\)\)\)\.catch\(\(\) => setPlanNeed\(\{\}\)\);/);
+  assert.match(scr, /needByDay: planNeed\[it\.id\] \|\| null, \.\.\.multiSug\(it, sp\)/);
 });
