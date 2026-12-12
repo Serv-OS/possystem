@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    v: '5.12.288',
+    date: '11 Dec 2026',
+    items: [
+      'Purchasing > Forecast: a Go to date box opens the week that holds any day. Before, the screen only moved one week at a time, so a forecast months ahead took many clicks to find.',
+      'Purchasing > Forecast: a new Forecast by month list shows every month that has a forecast, with its total and a grand total. Click a month to open its first week.',
+    ],
+  },
+  {
     v: '5.12.287',
     date: '11 Dec 2026',
     items: [
