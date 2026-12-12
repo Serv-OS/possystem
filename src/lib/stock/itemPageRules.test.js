@@ -7,7 +7,7 @@ import {
   untickState, untickWords, recipesWords, holdsText, siteRowModel, priceFactor, priceHereFor,
   toPackQty, toBaseQty, parPatchFor, homeSiteOf, canEditItem, detailsDraft, detailsPatch,
   changeWords, whenWords, lastPaidWords, nextPriceWords, onTopRows, cloneSiteKinds, KIND_CHOICES,
-  factsLine, FACTS_LINE_LINK, factsChangeWords, nutritionWords, supplierHeadWords,
+  factsLine, FACTS_LINE_LINK, factsChangeWords, nutritionWords, supplierHeadWords, parSuggestTyped,
 } from './itemPageRules.js';
 import { savedFirstWords } from './siteScope.js';
 
@@ -518,4 +518,31 @@ test('5.12.290: the By day link knows when a site has a par by day or days of co
   assert.equal(R.hasParByDay({ par_by_weekday: null, cover_days: 3 }), true);
   assert.equal(R.hasParByDay({ par_by_weekday: {}, cover_days: null }), false);
   assert.equal(R.hasParByDay(undefined), false);
+});
+
+// ── v5.12.297: a par by day suggested from the forecast ──────────────────────────────────────────
+test('parSuggestTyped: whole packs, rounded up, in the pack people count in', () => {
+  const answer = { ok: true, from: '2026-12-12', today: '2026-12-12', unit: 'oz', supplier: 'US Foods', delivery_dows: [4, 1], reason: null,
+    par_by_dow: { 0: 800, 1: 1601, 2: 1200, 3: 0, 4: 2400, 5: 2000, 6: 40 } };
+  const out = parSuggestTyped(answer, { name: 'Bag', qty_in_base: 800 });
+  assert.deepEqual(out.typed, { 0: '1', 1: '3', 2: '2', 3: '0', 4: '3', 5: '3', 6: '1' });   // 1,601 oz is 3 bags, 40 oz is still 1 bag
+  assert.equal(out.words, 'Suggested from the sales forecast: enough to reach the next delivery from US Foods (Mon, Thu), plus 1 day. Check it, change it, then Save.');
+  assert.doesNotMatch(out.words, /[\u2013\u2014]/);
+});
+
+test('parSuggestTyped: no count pack: whole ones for an item kept each, one decimal up otherwise', () => {
+  const par = { 0: 5, 1: 10.2, 2: 7.5, 3: 5, 4: 15, 5: 12.5, 6: 10 };
+  assert.deepEqual(parSuggestTyped({ unit: 'each', par_by_dow: par, delivery_dows: [1] }, null).typed, { 0: '5', 1: '11', 2: '8', 3: '5', 4: '15', 5: '13', 6: '10' });
+  assert.deepEqual(parSuggestTyped({ unit: 'l', par_by_dow: par, delivery_dows: [1] }, null).typed, { 0: '5', 1: '10.2', 2: '7.5', 3: '5', 4: '15', 5: '12.5', 6: '10' });
+  assert.equal(parSuggestTyped({ unit: 'l', par_by_dow: { 1: 2.5001 }, delivery_dows: [1] }, null).typed[1], '2.6');
+});
+
+test('parSuggestTyped: a site not open yet says the day it is worked out from; nothing to suggest says why', () => {
+  const later = parSuggestTyped({ from: '2027-01-14', today: '2026-12-12', unit: 'oz', supplier: 'US Foods', delivery_dows: [2, 5], par_by_dow: { 1: 800 } }, { qty_in_base: 800 });
+  assert.match(later.words, /^Suggested from the sales forecast, from 14 Jan: enough to reach the next delivery from US Foods \(Tue, Fri\), plus 1 day\./);
+  assert.equal(parSuggestTyped({ reason: 'no_need' }, null).typed, null);
+  assert.match(parSuggestTyped({ reason: 'no_need' }, null).words, /needs none of this item/);
+  assert.match(parSuggestTyped({ reason: 'no_supplier' }, null).words, /no supplier at this site/);
+  assert.equal(parSuggestTyped({ reason: 'no_delivery_days', supplier: 'Costco' }, null).words, 'No delivery days are set for Costco at this site. Set them on the supplier, then suggest again.');
+  assert.equal(parSuggestTyped(null, null).typed, null);
 });

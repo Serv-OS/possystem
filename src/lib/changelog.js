@@ -1,5 +1,17 @@
 export const CHANGELOG = [
   {
+    v: '5.12.297',
+    date: '12 Dec 2026',
+    items: [
+      'Stock item, Sites tab, Par by day: a new button, Suggest from the forecast. It fills a par for each day of the week from what the sales forecast needs of the item, through your recipes.',
+      'The rule: enough to reach the next delivery from the item\'s supplier, plus 1 day. In whole packs, rounded up.',
+      'It follows what the site really sells, because the forecast\'s item mix is the site\'s own sales. Ask again any week to see it move.',
+      'It only fills the boxes. Nothing is saved until you press Save, and you can change any day first.',
+      'It says why when it cannot suggest: no delivery days on the supplier, no supplier, or no recipe uses the item.',
+      'Needs the database file 20270125a. Until then the button says so and the rest works as before.',
+    ],
+  },
+  {
     v: '5.12.296',
     date: '12 Dec 2026',
     items: [
