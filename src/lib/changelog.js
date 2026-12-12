@@ -1,5 +1,16 @@
 export const CHANGELOG = [
   {
+    v: '5.12.290',
+    date: '11 Dec 2026',
+    items: [
+      'Stock items: a par for each day of the week now saves. Open an item, Sites, and press By day beside the par. Before, the save was refused.',
+      'The par by day is typed in the pack you count in (bags, cases), the same as the par beside it. The link says "By day: set" when an item has one.',
+      'Days of cover saves from the same box.',
+      'The par reports now read the par for the right day of the week.',
+      'Needs the database file 20270119a to be run. Until then everything works as before.',
+    ],
+  },
+  {
     v: '5.12.289',
     date: '11 Dec 2026',
     items: [
