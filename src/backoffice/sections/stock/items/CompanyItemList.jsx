@@ -19,7 +19,7 @@ import { stockApi } from '../../../../lib/stock/stockApi';
 import { pauseWords } from '../../../../lib/stock/pauseRules';
 import { packPrice, countPackOf } from '../../../../lib/stock/packPrice';
 import {
-  BLANK_FILTERS, FILTER_CHIPS, ITEM_TYPES, MAX_ROWS, bulkOutcome, checklistGroups, exportFileName,
+  BLANK_FILTERS, FILTER_CHIPS, ITEM_TYPES, MAX_ROWS, supplierWords, madeAskChunks, bulkOutcome, checklistGroups, exportFileName,
   exportRows, filtersActive, filtersToServer, isLow, itemsWords, jobIdsOf, linkAt, listColumns,
   onHandText, pageSites, priceInput, queuedWords, replaceRows, rowPause, runLimited, runningOut, siteList,
   sortSites, typeLabel,
@@ -103,6 +103,9 @@ export default function CompanyItemList({ orgCtx, onOpen }) {
   const [cats, setCats] = useState([]);
   const [catsTick, setCatsTick] = useState(0);
   const [sups, setSups] = useState([]);
+  // v5.12.289: the items on screen a recipe makes. They read "Made in house" under Supplier.
+  const [made, setMade] = useState(() => new Set());
+  const madeAsked = useRef(new Set());
 
   useEffect(() => { const h = setTimeout(() => setQ(search.trim()), 300); return () => clearTimeout(h); }, [search]);
 
@@ -183,6 +186,22 @@ export default function CompanyItemList({ orgCtx, onOpen }) {
   }, [key, orgId, sitesArg, q, filters]);
 
   /** Read again every row on screen (the pages already loaded, at most 1,000), keeping the place. */
+  // Ask once per item which of the loaded rows a recipe makes (100 ids a call, the rows only).
+  useEffect(() => {
+    const chunks = madeAskChunks(page.rows, madeAsked.current);
+    if (!chunks.length) return undefined;
+    let live = true;
+    chunks.forEach((ids) => {
+      ids.forEach((id) => madeAsked.current.add(id));
+      stockApi.madeItems(ids).then((r) => {
+        if (r.error) { ids.forEach((id) => madeAsked.current.delete(id)); return; }
+        const got = (r.data || []).map((x) => x.output_item_id).filter(Boolean);
+        if (live && got.length) setMade((m) => { const n = new Set(m); got.forEach((id) => n.add(id)); return n; });
+      });
+    });
+    return () => { live = false; };
+  }, [page.rows]);
+
   const refresh = useCallback(async () => {
     const want = Math.min(Math.max(page.rows.length, PAGE), MAX_ROWS);
     const at = key;
@@ -353,7 +372,7 @@ export default function CompanyItemList({ orgCtx, onOpen }) {
     <>
       <Td>{row.category || <span style={grey}>None</span>}</Td>
       <Td>{typeLabel(row.type)}</Td>
-      <Td>{row.main?.supplier_name || <span style={grey}>None</span>}</Td>
+      <Td>{supplierWords(row.main?.supplier_name, row.id, made) || <span style={grey}>None</span>}</Td>
       <Td num>{companyPrice(row)}</Td>
       <Td>
         <SitesPopover row={row} sites={sites}
@@ -371,7 +390,7 @@ export default function CompanyItemList({ orgCtx, onOpen }) {
     return (
       <>
         <Td>{row.category || <span style={grey}>None</span>}</Td>
-        <Td>{link?.supplier_here?.supplier_name || row.main?.supplier_name || <span style={grey}>None</span>}</Td>
+        <Td>{supplierWords(link?.supplier_here?.supplier_name || row.main?.supplier_name, row.id, made) || <span style={grey}>None</span>}</Td>
         <Td right num grey={link?.price_here == null} strong={link?.price_here != null}>{packPrice(link?.unit_price, pack, c)}</Td>
         <Td right num>{packPrice(link?.unit_cost, pack, c)}</Td>
         <Td right num>

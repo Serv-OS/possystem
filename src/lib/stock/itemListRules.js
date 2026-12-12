@@ -168,6 +168,27 @@ export const BLANK_FILTERS = Object.freeze({
   paused: false, runningOut: false, local: false, archived: false,
 });
 
+/** What the Supplier column says for an item a recipe makes and nobody supplies (v5.12.289). */
+export const MADE_IN_HOUSE = 'Made in house';
+
+/**
+ * The Supplier column's words: the supplier's name; with none, 'Made in house' when a recipe makes
+ * the item; else '' (the screen shows a grey None). `madeIds` is a Set of item ids.
+ */
+export function supplierWords(supplierName, itemId, madeIds) {
+  const name = String(supplierName || '').trim();
+  if (name) return name;
+  return madeIds && typeof madeIds.has === 'function' && madeIds.has(itemId) ? MADE_IN_HOUSE : '';
+}
+
+/** The item ids of `rows` not yet in `asked` (a Set), in chunks of `size`, for stockApi.madeItems. */
+export function madeAskChunks(rows, asked, size = 100) {
+  const ids = [...new Set((rows || []).map((r) => r?.id).filter((id) => id && !(asked && asked.has(id))))];
+  const out = [];
+  for (let i = 0; i < ids.length; i += size) out.push(ids.slice(i, i + size));
+  return out;
+}
+
 /** The chips under the search box, in the mockup's order. */
 export const FILTER_CHIPS = Object.freeze([
   { key: 'paused', label: 'Paused' },
