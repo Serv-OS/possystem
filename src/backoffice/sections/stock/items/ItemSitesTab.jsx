@@ -383,7 +383,7 @@ export default function ItemSitesTab({ detail, reload, focusSiteId = null, orgCt
                       <span style={unitWord}>{packWordFor(m[k] ?? 2, m.countPack, item.base_unit)}</span>
                       {k === 'par' && m.canFacts && <Btn small kind="link" onClick={() => setByDay(m)} title={`Par by day of the week, or days of cover, at ${m.name}`}>{hasParByDay((detail?.sites || []).find((x) => x.location_id === m.siteId)) ? 'By day: set' : 'By day'}</Btn>}
                     </div>
-                    {k === 'par' && byDay?.siteId === m.siteId && (() => { const row = (detail?.sites || []).find((x) => x.location_id === m.siteId) || {}; return <ParByWeekdayPopover item={item} site={{ siteId: m.siteId, name: m.name, parByWeekday: row.par_by_weekday || null, coverDays: row.cover_days ?? null, countPack: m.countPack, unit: packWordFor(2, m.countPack, item.base_unit) }} onSave={(patch) => saveSite(m, patch, `Par by day saved for ${m.name}.`, `${m.siteId}|par`)} onClose={() => setByDay(null)} />; })()}
+                    {k === 'par' && byDay?.siteId === m.siteId && (() => { const row = (detail?.sites || []).find((x) => x.location_id === m.siteId) || {}; return <ParByWeekdayPopover item={item} site={{ siteId: m.siteId, name: m.name, parByWeekday: row.par_by_weekday || null, coverDays: row.cover_days ?? null, countPack: m.countPack, unit: packWordFor(2, m.countPack, item.base_unit) }} onSave={(patch) => saveSite(m, patch, `Par by day saved for ${m.name}.`, `${m.siteId}|par`)} onSuggest={() => stockApi.parSuggest(m.siteId, item.id)} onClose={() => setByDay(null)} />; })()}
                   </Fact>
                 ))}
                 <Fact label={LABELS.area}>

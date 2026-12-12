@@ -51,7 +51,7 @@ test('what the pieces do', () => {
 
 test('the screen sends the keys the database now takes', () => {
   const pop = fs.readFileSync(new URL('../../backoffice/sections/stock/items/ParByWeekdayPopover.jsx', import.meta.url), 'utf8');
-  assert.match(pop, /import \{ parByDayTyped, parByDayValue \} from/);
+  assert.match(pop, /import \{ parByDayTyped, parByDayValue, parSuggestTyped \} from/);   // v5.12.297 added the suggestion helper
   assert.match(pop, /onSave\?\.\(\{ par_by_weekday: p\.value, cover_days: c \}\)/);
   const tab = fs.readFileSync(new URL('../../backoffice/sections/stock/items/ItemSitesTab.jsx', import.meta.url), 'utf8');
   assert.match(tab, /hasParByDay, KIND_CHOICES/);
