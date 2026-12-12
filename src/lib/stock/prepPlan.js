@@ -1,0 +1,217 @@
+/**
+ * stock/prepPlan.js: the prep plan for the next 7 days on the Prep list (v5.12.293, the stock
+ * forecast flow steps 4 and 5). Pure shaping of stock_prep_plan's answer and the words the screen
+ * shows; no React, no data calls, so node --test drives every line (prepPlan.test.js).
+ *
+ *   plan = { business_day, today_share, days: [{ k, day, dow, amount, source }], basis,
+ *            rows: [{ recipe_id, site_recipe_id, output_item_id, name, unit, on_hand, batch,
+ *                     lead_days, keeps_days, prep_days, need: [], make: [], suggested: [], short: [],
+ *                     changed: { k: { qty, by_name, at } }, runs_out_k, runs_out, first_ready_k,
+ *                     late, done_qty, ticks }] }
+ *   Every amount is in the made item's base unit. A batch is the recipe's yield in that unit.
+ *
+ * A number is always shown in the unit a person says out loud, with the unit next to it: batches
+ * first ('2 batches'), and how many that is ('288 each') beside it.
+ */
+
+import { unitWord } from './forecastPlan.js';
+
+const num = (v, fallback = 0) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : fallback;
+};
+const list = (v) => (Array.isArray(v) ? v : []);
+
+const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+/** The days of the week in the order a rota shows them, Monday first: [{ dow, label }]. */
+export const WEEK_DAYS = Object.freeze([1, 2, 3, 4, 5, 6, 0].map((dow) => Object.freeze({ dow, label: DAY_SHORT[dow] })));
+
+/** 237, 1.6, 0.4, 1,297: whole where it is whole, one decimal under 100, none over. */
+export function amountText(q) {
+  const v = num(q);
+  const r = Math.abs(v) >= 100 ? Math.round(v) : Math.round(v * 10) / 10;
+  return r.toLocaleString('en-GB', { maximumFractionDigits: 1 });
+}
+
+/** stock_prep_plan's answer with every figure a number: { businessDay, days, rows }. */
+export function planFromServer(data) {
+  const days = list(data?.days).map((d) => ({ k: num(d?.k), day: String(d?.day || '').slice(0, 10), dow: num(d?.dow), amount: num(d?.amount), source: d?.source || 'none' }))
+    .sort((a, b) => a.k - b.k);
+  const n = days.length;
+  const arr = (v) => Array.from({ length: n }, (_, i) => num(list(v)[i]));
+  const rows = list(data?.rows).map((r) => {
+    const changed = {};
+    for (const [k, c] of Object.entries(r?.changed || {})) {
+      if (Number(k) < n) changed[Number(k)] = { qty: num(c?.qty), byName: c?.by_name || '', at: c?.at || null };
+    }
+    const batch = num(r?.batch);
+    return {
+      recipeId: r?.recipe_id ?? null, outputItemId: r?.output_item_id ?? null, name: r?.name || '', unit: unitWord(r?.unit),
+      onHand: num(r?.on_hand), batch: batch > 0 ? batch : null,
+      leadDays: num(r?.lead_days), keepsDays: r?.keeps_days == null ? null : num(r.keeps_days),
+      prepDays: Array.isArray(r?.prep_days) && r.prep_days.length ? r.prep_days.map(Number) : null,
+      need: arr(r?.need), make: arr(r?.make), suggested: arr(r?.suggested), short: arr(r?.short), changed,
+      runsOutK: r?.runs_out_k == null ? null : num(r.runs_out_k), runsOut: r?.runs_out || null,
+      firstReadyK: r?.first_ready_k == null ? null : num(r.first_ready_k), late: !!r?.late,
+      doneQty: num(r?.done_qty),
+      ticks: list(r?.ticks).map((t) => ({ id: t?.id ?? null, qty: num(t?.qty), by_name: t?.by_name || '', at: t?.at || null })),
+    };
+  });
+  return { businessDay: data?.business_day || null, days, rows };
+}
+
+/** True when the item is made in batches bigger than one of its unit (a batch of 144, of 10 l). */
+export const hasBatch = (row) => num(row?.batch) > 1;
+
+/** '288 each', '10 l': the amount in the item's own unit, the unit beside the number. */
+export function unitsWords(qty, row) {
+  return `${amountText(qty)}${row?.unit ? ` ${row.unit}` : ''}`;
+}
+
+/** '2 batches', '1 batch', '2.5 batches'; '' for an item with no batch size. */
+export function batchWords(qty, row) {
+  if (!hasBatch(row)) return '';
+  const b = Math.round((num(qty) / row.batch) * 100) / 100;
+  return `${b.toLocaleString('en-GB', { maximumFractionDigits: 2 })} ${b === 1 ? 'batch' : 'batches'}`;
+}
+
+/**
+ * What to make, the way a kitchen says it: { main, sub }. '2 batches' with '288 each' under it;
+ * just '37 each' for an item with no batch size; { main: '', sub: '' } when there is nothing to make.
+ */
+export function makeParts(qty, row) {
+  if (!(num(qty) > 0)) return { main: '', sub: '' };
+  if (!hasBatch(row)) return { main: unitsWords(qty, row), sub: '' };
+  return { main: batchWords(qty, row), sub: unitsWords(qty, row) };
+}
+
+/** 'today', 'tomorrow', then 'Fri 18 Dec', for a day of the plan by its k. */
+export function dayName(k, days) {
+  if (k === 0) return 'today';
+  if (k === 1) return 'tomorrow';
+  const d = list(days).find((x) => x.k === k);
+  if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d.day)) return `in ${k} days`;
+  return dayHead(d);
+}
+
+/** A column head for a day of the plan: 'Sat 12 Dec'. */
+export function dayHead(d) {
+  if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d.day)) return '';
+  const [y, m, dd] = d.day.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, dd));
+  return `${DAY_SHORT[dt.getUTCDay()]} ${dd} ${dt.toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' })}`;
+}
+
+/** The days the plan still falls short on, as their k: [0, 1, 2]. */
+export const shortDays = (row) => list(row?.short).map((q, k) => (q > 0.0001 ? k : -1)).filter((k) => k >= 0);
+
+/**
+ * The red line under an item, or '' when it is fine:
+ *   'Runs out today. A new batch cannot be ready until Tue 15 Dec.'   (made ahead, started too late)
+ *   'Short on Wed 16 Dec: it does not keep long enough between prep days.'
+ */
+export function warnWords(row, days) {
+  const sd = shortDays(row);
+  if (!sd.length) return '';
+  const first = sd[0];
+  if (row.late || (row.firstReadyK != null && first < row.firstReadyK)) {
+    const out = row.runsOutK == null ? first : row.runsOutK;
+    const ready = row.firstReadyK == null ? '' : ` A new batch cannot be ready until ${dayName(row.firstReadyK, days)}.`;
+    return `Runs out ${dayName(out, days)}.${ready}`;
+  }
+  if (row.keepsDays != null) return `Short ${shortOn(first, days)}: it does not keep long enough between prep days.`;
+  return `Short ${shortOn(first, days)}. Make more on an earlier day.`;
+}
+/** A day inside a sentence: 'today', 'tomorrow', 'on Fri 18 Dec'. */
+export const onDay = (k, days) => (k <= 1 ? dayName(k, days) : `on ${dayName(k, days)}`);
+const shortOn = onDay;
+
+/** 'Lasts until Fri 18 Dec' for what is on hand now, '' when it lasts the whole look ahead or there is none to speak of. */
+export function lastsWords(row, days) {
+  if (row?.runsOutK == null) return '';
+  if (row.runsOutK === 0) return 'Runs out today';
+  return `Runs out ${dayName(row.runsOutK, days)}`;
+}
+
+/** How this site preps the item, in one line: 'Made 2 days ahead. Keeps 3 days. Prep days Mon, Thu.' */
+export function ruleWords(row) {
+  const parts = [];
+  parts.push(row?.leadDays > 0 ? `Made ${row.leadDays} ${row.leadDays === 1 ? 'day' : 'days'} ahead` : 'Made the same day');
+  if (row?.keepsDays != null) parts.push(`Keeps ${row.keepsDays} ${row.keepsDays === 1 ? 'day' : 'days'}`);
+  parts.push(row?.prepDays ? `Prep days ${WEEK_DAYS.filter((d) => row.prepDays.includes(d.dow)).map((d) => d.label).join(', ')}` : 'Any day');
+  return `${parts.join('. ')}.`;
+}
+
+/** For an item made ahead: 'for Fri 18 Dec' (the day a batch made on day k is ready). '' when made the same day. */
+export function readyWords(k, row, days) {
+  if (!(row?.leadDays > 0)) return '';
+  const r = k + row.leadDays;
+  const known = list(days).some((d) => d.k === r);
+  return known ? `for ${dayName(r, days)}` : `for ${row.leadDays} ${row.leadDays === 1 ? 'day' : 'days'} later`;
+}
+
+/** 'Changed by Jane Tester' for a day a person set, '' otherwise. */
+export function changedWords(row, k) {
+  const c = row?.changed?.[k];
+  if (!c) return '';
+  return c.byName ? `Changed by ${c.byName}` : 'Changed by hand';
+}
+
+/**
+ * The amount box of the change sheet: a kitchen types batches when the item has a batch size, else
+ * the item's unit. boxValue gives the text the box starts with; boxToQty turns what was typed back
+ * into the base unit, or null when it is not a number of 0 or more.
+ */
+export function boxValue(qty, row) {
+  const v = hasBatch(row) ? num(qty) / row.batch : num(qty);
+  return String(Math.round(v * 100) / 100);
+}
+export function boxToQty(typed, row) {
+  const t = String(typed ?? '').trim().replace(',', '.');
+  if (t === '' || !/^\d*\.?\d+$/.test(t)) return null;
+  const v = Number(t);
+  if (!Number.isFinite(v) || v < 0) return null;
+  return Math.round((hasBatch(row) ? v * row.batch : v) * 10000) / 10000;
+}
+export const boxUnit = (row) => (hasBatch(row) ? 'batches' : (row?.unit || ''));
+
+/** The plan's rows in the order a kitchen needs them: trouble first, then the most to make today, then by name. */
+export function sortRows(rows) {
+  return [...list(rows)].sort((a, b) => (shortDays(b).length > 0) - (shortDays(a).length > 0)
+    || (b.make[0] || 0) / (b.batch || 1) - (a.make[0] || 0) / (a.batch || 1)
+    || String(a.name).localeCompare(String(b.name), 'en-GB', { numeric: true, sensitivity: 'base' }));
+}
+
+/** The rows whose name holds every word typed, in any order and case; all of them when nothing is typed. */
+export function findRows(rows, typed) {
+  const words = String(typed || '').toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return list(rows);
+  return list(rows).filter((r) => { const n = String(r.name || '').toLowerCase(); return words.every((w) => n.includes(w)); });
+}
+
+/**
+ * Today's line of the plan in the shape the Prep list's Done tick already works with
+ * (lib/stock/prepList.js: remaining, rowState, defaultTickQty, tickWords).
+ */
+export function todayRow(row) {
+  return {
+    recipe_id: row.recipeId, output_item_id: row.outputItemId, name: row.name, unit: row.unit,
+    on_hand: row.onHand, expected: row.need[0] || 0, scheduled: 0, planned: 0, make: row.make[0] || 0,
+    done_qty: row.doneQty, ticks: row.ticks, horizon: null,
+  };
+}
+
+/** The prep days a rule sheet sends: null for any day (none picked, or all seven), else the picked days in order. */
+export function prepDaysToSave(picked) {
+  const set = [...new Set(list(picked).map(Number).filter((d) => d >= 0 && d <= 6))].sort((a, b) => a - b);
+  return set.length === 0 || set.length === 7 ? null : set;
+}
+
+/** Days made ahead from the box: a whole number 0 to 14, or null when it is not one. */
+export function leadDaysToSave(typed) {
+  const t = String(typed ?? '').trim();
+  if (t === '') return 0;
+  if (!/^\d+$/.test(t)) return null;
+  const v = Number(t);
+  return v >= 0 && v <= 14 ? v : null;
+}
