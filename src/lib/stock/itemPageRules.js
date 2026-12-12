@@ -588,6 +588,39 @@ export function parPatchFor(model, changed) {
   return out;
 }
 
+/**
+ * v5.12.290: par by day of the week, shown and typed in the pack people count in (the same pack as
+ * the par beside it), stored in base units under the day numbers 0 (Sunday) to 6. With no count
+ * pack the base unit is typed.
+ */
+export function parByDayTyped(parByWeekday, countPack) {
+  const q = num(countPack?.qty_in_base);
+  const out = {};
+  for (let d = 0; d <= 6; d++) {
+    const v = parByWeekday?.[d] ?? parByWeekday?.[String(d)];
+    const n = v === null || v === undefined || v === '' ? null : Number(v);
+    out[d] = n == null || !Number.isFinite(n) ? '' : String(q != null && q > 0 ? round(n / q, 3) : n);
+  }
+  return out;
+}
+
+/** The typed days back to the stored value: { value: { '1': base, ... } | null } or { error }. */
+export function parByDayValue(typed, countPack) {
+  const q = num(countPack?.qty_in_base);
+  const out = {};
+  for (let d = 0; d <= 6; d++) {
+    const t = String(typed?.[d] ?? typed?.[String(d)] ?? '').trim();
+    if (t === '') continue;
+    const n = Number(t);
+    if (!Number.isFinite(n) || n < 0) return { error: 'Each par is a number, 0 or more.' };
+    out[String(d)] = q != null && q > 0 ? round(n * q, 6) : n;
+  }
+  return { value: Object.keys(out).length ? out : null };
+}
+
+/** True when a site row holds a par by day or days of cover (the By day link then says so). */
+export const hasParByDay = (row) => !!(row && ((row.par_by_weekday && Object.keys(row.par_by_weekday).length > 0) || Number(row.cover_days) > 0));
+
 /** The first site in reach where the item is on (or its local site): where company saves name. */
 export function homeSiteOf(detail, siteIds = [], fallback = null) {
   const ids = new Set(siteIds || []);

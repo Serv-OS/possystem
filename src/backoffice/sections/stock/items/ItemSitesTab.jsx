@@ -30,7 +30,7 @@ import { packPrice, packQtyWords, packWordFor, moneyText } from '../../../../lib
 import { pauseWords } from '../../../../lib/stock/pauseRules';
 import {
   siteRowModel, parPatchFor, pricePatchFor, packPriceWords, untickState, queuedNote,
-  lastPaidWords, siteDraftOf, toPackQty, KIND_CHOICES,
+  lastPaidWords, siteDraftOf, toPackQty, hasParByDay, KIND_CHOICES,
 } from '../../../../lib/stock/itemPageRules';
 import { Btn, Pill, Modal, Sheet, Popover, SiteChecklist, Field, Notice, CellInput, SavedTick, uiSv as ui } from '../stockUi';
 import LockLine from '../LockLine';
@@ -381,9 +381,9 @@ export default function ItemSitesTab({ detail, reload, focusSiteId = null, orgCt
                       <CellInput value={m[k]} width={60} ariaLabel={`${LABELS[k]} at ${m.name}`}
                         disabled={!m.canFacts || busy === `${m.siteId}|${k}`} onCommit={(v) => commitPar(m, k, v)} />
                       <span style={unitWord}>{packWordFor(m[k] ?? 2, m.countPack, item.base_unit)}</span>
-                      {k === 'par' && m.canFacts && <Btn small kind="link" onClick={() => setByDay(m)} title={`Par by day of the week, or days of cover, at ${m.name}`}>By day</Btn>}
+                      {k === 'par' && m.canFacts && <Btn small kind="link" onClick={() => setByDay(m)} title={`Par by day of the week, or days of cover, at ${m.name}`}>{hasParByDay((detail?.sites || []).find((x) => x.location_id === m.siteId)) ? 'By day: set' : 'By day'}</Btn>}
                     </div>
-                    {k === 'par' && byDay?.siteId === m.siteId && (() => { const row = (detail?.sites || []).find((x) => x.location_id === m.siteId) || {}; return <ParByWeekdayPopover item={item} site={{ siteId: m.siteId, name: m.name, parByWeekday: row.par_by_weekday || null, coverDays: row.cover_days ?? null, unit: item.base_unit }} onSave={(patch) => saveSite(m, patch, `Par by day saved for ${m.name}.`, `${m.siteId}|par`)} onClose={() => setByDay(null)} />; })()}
+                    {k === 'par' && byDay?.siteId === m.siteId && (() => { const row = (detail?.sites || []).find((x) => x.location_id === m.siteId) || {}; return <ParByWeekdayPopover item={item} site={{ siteId: m.siteId, name: m.name, parByWeekday: row.par_by_weekday || null, coverDays: row.cover_days ?? null, countPack: m.countPack, unit: packWordFor(2, m.countPack, item.base_unit) }} onSave={(patch) => saveSite(m, patch, `Par by day saved for ${m.name}.`, `${m.siteId}|par`)} onClose={() => setByDay(null)} />; })()}
                   </Fact>
                 ))}
                 <Fact label={LABELS.area}>
