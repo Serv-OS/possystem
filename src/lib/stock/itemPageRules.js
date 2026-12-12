@@ -618,6 +618,42 @@ export function parByDayValue(typed, countPack) {
   return { value: Object.keys(out).length ? out : null };
 }
 
+const DOW_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const DOW_ORDER = [1, 2, 3, 4, 5, 6, 0];
+
+/**
+ * stock_par_suggest's answer as what the Par by day sheet types in (v5.12.297): { typed, words }.
+ * typed is { dow: text } in the pack people count in, rounded UP to whole packs (a par of 2.2 bags
+ * is 3 bags); with no count pack, whole ones for an item kept each, else one decimal up. typed is
+ * null when there is nothing to suggest, and words says why. Nothing is saved until Save.
+ */
+export function parSuggestTyped(answer, countPack) {
+  const reason = answer?.reason || null;
+  const sup = String(answer?.supplier || '').trim();
+  if (reason === 'no_need') return { typed: null, words: 'The sales forecast needs none of this item, so there is nothing to suggest. An item is counted once a recipe uses it.' };
+  if (reason === 'no_supplier') return { typed: null, words: 'This item has no supplier at this site, so there are no delivery days to work a par out from.' };
+  if (reason === 'no_delivery_days') return { typed: null, words: `No delivery days are set for ${sup || 'the supplier'} at this site. Set them on the supplier, then suggest again.` };
+  const par = answer?.par_by_dow;
+  if (!par || typeof par !== 'object') return { typed: null, words: 'Nothing to suggest for this item yet.' };
+  const q = num(countPack?.qty_in_base);
+  const each = ['each', 'ea', 'pc', 'pcs'].includes(String(answer?.unit || '').toLowerCase());
+  const up = (v) => {
+    const n = Number(v) || 0;
+    if (!(n > 0)) return '0';
+    if (q != null && q > 0) return String(Math.max(1, Math.ceil(n / q - 1e-9)));
+    return String(each ? Math.ceil(n - 1e-9) : Math.ceil(n * 10 - 1e-9) / 10);
+  };
+  const typed = {};
+  for (let d = 0; d <= 6; d++) typed[d] = up(par[d] ?? par[String(d)]);
+  const days = (Array.isArray(answer?.delivery_dows) ? answer.delivery_dows : []).map(Number);
+  const dayWords = DOW_ORDER.filter((d) => days.includes(d)).map((d) => DOW_SHORT[d]).join(', ');
+  const later = answer?.from && answer?.today && String(answer.from) > String(answer.today) ? `, from ${fmtYmd(String(answer.from).slice(0, 10), { year: false })}` : '';
+  return {
+    typed,
+    words: `Suggested from the sales forecast${later}: enough to reach the next delivery${sup ? ` from ${sup}` : ''}${dayWords ? ` (${dayWords})` : ''}, plus 1 day. Check it, change it, then Save.`,
+  };
+}
+
 /** True when a site row holds a par by day or days of cover (the By day link then says so). */
 export const hasParByDay = (row) => !!(row && ((row.par_by_weekday && Object.keys(row.par_by_weekday).length > 0) || Number(row.cover_days) > 0));
 
