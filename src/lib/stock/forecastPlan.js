@@ -8,6 +8,17 @@ import { packQtyWords } from './packPrice.js';
 
 const n0 = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 
+/**
+ * A stored unit code the way a person says it: 'floz_us' is 'fl oz', 'pt_uk' is 'pt' (v5.12.293).
+ * A pack name ('Case (6 x 5 LB)') or a plain unit ('each', 'oz') comes back as it is.
+ */
+export function unitWord(u) {
+  const t = String(u || '').trim();
+  if (!/^[a-z]+_(us|uk|imp)$/i.test(t)) return t;
+  const base = t.toLowerCase().replace(/_(us|uk|imp)$/, '');
+  return base === 'floz' ? 'fl oz' : base;
+}
+
 /** The days of the plan in order: [{ k, day, dow, amount, source }]. */
 export function planDays(plan) {
   return [...(plan?.days || [])].map((d) => ({ k: Number(d.k), day: String(d.day).slice(0, 10), dow: Number(d.dow), amount: n0(d.amount), source: d.source || 'none' }))
@@ -56,7 +67,7 @@ export function stockRows(plan, show = 'all') {
     const total = perDay.reduce((a, b) => a + b, 0);
     out.push({
       id: s.inventory_item_id, name: s.name, category: s.category || '', made, how: s.how || null,
-      unitWord: packQtyWords(2, pack, s.unit).replace(/^2\s*/, ''),
+      unitWord: unitWord(packQtyWords(2, pack, s.unit).replace(/^2\s*/, '')),
       perDay, viaPerDay: via, total, viaTotal: via.reduce((a, b) => a + b, 0),
       onHand: s.on_hand == null ? null : n0(s.on_hand) / per,
     });

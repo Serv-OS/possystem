@@ -2,7 +2,7 @@
 // Forecast (v5.12.291). Synthetic names and amounts only. Run: npm test.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planDays, qtyText, menuRows, stockRows, basisWords, planHasEmptyDay, weekWords, findRows } from './forecastPlan.js';
+import { planDays, qtyText, menuRows, stockRows, basisWords, planHasEmptyDay, weekWords, findRows, unitWord } from './forecastPlan.js';
 
 const PLAN = {
   days: [{ k: 1, day: '2027-01-16', dow: 6, amount: 5750, source: 'saved' }, { k: 0, day: '2027-01-15', dow: 5, amount: 5470, source: 'saved' }],
@@ -88,4 +88,16 @@ test('search finds rows by every word typed, in any order and case', () => {
   assert.equal(findRows(rows, '  ').length, 3);
   assert.deepEqual(findRows(rows, 'cheese'), []);
   assert.deepEqual(findRows(null, 'x'), []);
+});
+
+test('a stored unit code reads the way a person says it (5.12.293)', () => {
+  assert.equal(unitWord('floz_us'), 'fl oz');
+  assert.equal(unitWord('pt_uk'), 'pt');
+  assert.equal(unitWord('each'), 'each');
+  assert.equal(unitWord('oz'), 'oz');
+  assert.equal(unitWord('Case (6 x 5 LB)'), 'Case (6 x 5 LB)');
+  assert.equal(unitWord(null), '');
+  const plan = { days: [{ k: 0, day: '2027-01-18', dow: 1, amount: 1, source: 'saved' }], stock: [{ inventory_item_id: 's', name: 'Sauce', unit: 'floz_us', made: true, count_pack: null, direct: { 0: 258 }, total: 258 }] };
+  assert.equal(stockRows(plan)[0].unitWord, 'fl oz');
+  assert.equal(weekWords(258, stockRows(plan)[0].unitWord), '258 fl oz');
 });

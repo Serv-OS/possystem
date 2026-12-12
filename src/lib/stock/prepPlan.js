@@ -14,6 +14,8 @@
  * first ('2 batches'), and how many that is ('288 each') beside it.
  */
 
+import { unitWord } from './forecastPlan.js';
+
 const num = (v, fallback = 0) => {
   const n = Number(v);
   return Number.isFinite(n) ? n : fallback;
@@ -44,7 +46,7 @@ export function planFromServer(data) {
     }
     const batch = num(r?.batch);
     return {
-      recipeId: r?.recipe_id ?? null, outputItemId: r?.output_item_id ?? null, name: r?.name || '', unit: r?.unit || '',
+      recipeId: r?.recipe_id ?? null, outputItemId: r?.output_item_id ?? null, name: r?.name || '', unit: unitWord(r?.unit),
       onHand: num(r?.on_hand), batch: batch > 0 ? batch : null,
       leadDays: num(r?.lead_days), keepsDays: r?.keeps_days == null ? null : num(r.keeps_days),
       prepDays: Array.isArray(r?.prep_days) && r.prep_days.length ? r.prep_days.map(Number) : null,

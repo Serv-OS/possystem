@@ -121,3 +121,10 @@ test('the set up sheet sends clean values', () => {
   assert.equal(leadDaysToSave('14'), 14);
   for (const bad of ['15', '-1', '1.5', 'two']) assert.equal(leadDaysToSave(bad), null, bad);
 });
+
+test('a stored unit code reads the way a person says it', () => {
+  const row = planFromServer({ days: DAYS, rows: [{ name: 'Sauce', unit: 'floz_us', batch: 384, make: [768] }] }).rows[0];
+  assert.equal(row.unit, 'fl oz');
+  assert.deepEqual(makeParts(768, row), { main: '2 batches', sub: '768 fl oz' });
+  assert.equal(boxUnit({ ...row, batch: null }), 'fl oz');
+});

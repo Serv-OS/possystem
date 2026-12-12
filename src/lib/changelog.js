@@ -9,6 +9,7 @@ export const CHANGELOG = [
       'Change any day\'s amount. It sticks, shows who changed it, and the days after are worked out again around it. Back to suggested puts it back.',
       'A red line says when a made item will run out before a new batch can be ready, and which day is short.',
       'It works for any venue: it reads the venue\'s own recipes, yields and made items.',
+      'US fluid ounces now read as fl oz on the prep plan and on Purchasing > Forecast, Stock needed by day.',
       'Needs the database file 20270122a. Until then the Prep list is today\'s list, as before.',
     ],
   },
