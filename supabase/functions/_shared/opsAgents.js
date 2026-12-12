@@ -28,6 +28,8 @@ export const CARD_FAILS = 3;                 // reader errors on one reader in 3
 export const CARD_FAIL_WINDOW_MS = 30 * 60 * 1000;
 export const CASH_UP_AFTER_MS = 16 * 60 * 60 * 1000;
 export const CASH_UP_LOOKBACK_MS = 3 * 24 * 60 * 60 * 1000;
+export const RUNOUT_FROM_MIN = 5 * 60;       // run out notes from 05:00 at the venue, once a day
+export const RUNOUT_LIST = 8;                // at most this many items named in one note
 
 const ms = (v) => { const t = Date.parse(v || ''); return Number.isFinite(t) ? t : null; };
 const first = (name) => String(name || '').trim().split(/\s+/)[0] || '';
@@ -58,6 +60,55 @@ const hhmm = (s, us) => {
 const dateWords = (ymd, timeZone) => {
   try { return new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(`${ymd}T12:00:00Z`)); } catch { return ymd; }
 };
+
+// ── Stock: made items that run out (5.12.296, the stock forecast flow step 4) ──────────────────────
+
+const qtyWords = (q) => { const v = Number(q) || 0; const r = Math.abs(v) >= 100 ? Math.round(v) : Math.round(v * 10) / 10; return r.toLocaleString('en-GB', { maximumFractionDigits: 1 }); };
+const unitWords = (u) => { const t = String(u || '').trim(); if (!/^[a-z]+_(us|uk|imp)$/i.test(t)) return t; const b = t.toLowerCase().replace(/_(us|uk|imp)$/, ''); return b === 'floz' ? 'fl oz' : b; };
+/** How much to make, the way a kitchen says it: '2 batches (288 each)', or '37 each' with no batch size. */
+export function makeWords(qty, batch, unit) {
+  const q = Number(qty) || 0, b = Number(batch) || 0, u = unitWords(unit);
+  const units = `${qtyWords(q)}${u ? ` ${u}` : ''}`;
+  if (!(b > 1)) return units;
+  const n = Math.round((q / b) * 100) / 100;
+  return `${n.toLocaleString('en-GB', { maximumFractionDigits: 2 })} ${n === 1 ? 'batch' : 'batches'} (${units})`;
+}
+
+/**
+ * ONE note a day for a site, never one an item: the made items whose stock on hand runs out today
+ * or tomorrow and that need making TODAY, and the ones a new batch cannot reach in time.
+ * @param rows  stock_prep_runouts' rows for the site: { recipe_id, name, unit, batch, runs_out_k,
+ *              first_ready_k, late, make_today, done_today, short_today, short_tomorrow }
+ * @param businessDay  the venue's business day (the note's key, so it is asked once a day)
+ * Returns the finding, or null when nothing needs a manager today.
+ */
+export function runOutFinding({ rows = [], businessDay, nowMs }) {
+  const when = (k) => (k === 0 ? 'today' : 'tomorrow');
+  const list = [];
+  for (const r of Array.isArray(rows) ? rows : []) {
+    const name = clean(r?.name || 'A made item', 50);
+    const left = Math.max(0, (Number(r?.make_today) || 0) - (Number(r?.done_today) || 0));
+    const short = Number(r?.short_today) > 0 ? 0 : Number(r?.short_tomorrow) > 0 ? 1 : null;
+    const out = r?.runs_out_k == null || !(Number(r.runs_out_k) <= 1) ? null : Number(r.runs_out_k);
+    const cannot = short != null && (r?.late === true || (r?.first_ready_k != null && short < Number(r.first_ready_k)));
+    if (!cannot && !(left > 0 && out != null)) continue;      // made tomorrow in time, or already made: nothing to do today
+    const make = left > 0 ? ` Make ${makeWords(left, r?.batch, r?.unit)} today.` : '';
+    list.push({
+      name, rank: cannot ? 0 : out === 0 ? 1 : 2,
+      words: cannot ? `${name} runs out ${when(out ?? short)} and a new batch cannot be ready in time.${make}` : `${name} runs out ${when(out)}.${make}`,
+    });
+  }
+  if (!list.length || !businessDay) return null;
+  list.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name));
+  const more = list.length > 2 ? ` and ${list.length - 2} more` : '';
+  return {
+    kind: 'note', target_key: `runout:${businessDay}`,
+    title: list.length === 1 ? list[0].words.split('. ')[0].replace(/\.$/, '') : `${list.length} made items run out soon: ${list.slice(0, 2).map((x) => x.name).join(', ')}${more}`,
+    why: `${list.slice(0, 3).map((x) => x.words).join(' ')} Open the Prep list for the week.`,
+    payload: { open: 'prep', display: list.slice(0, RUNOUT_LIST).map((x) => x.words) },
+    expires_at: new Date(nowMs + 86400000).toISOString(),
+  };
+}
 
 // ── Stock ────────────────────────────────────────────────────────────────────────────────────
 
