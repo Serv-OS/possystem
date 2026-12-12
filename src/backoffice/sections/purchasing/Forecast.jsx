@@ -7,6 +7,9 @@
 // v5.12.288: a year of forecast was one week at a time with no way to jump. Go to date opens the week
 // that holds any day, and Forecast by month lists every month with a forecast (two years on) with
 // its total: a click opens that month's first forecast week.
+// v5.12.291 (the stock forecast flow, steps 2 and 3): two more views of the same week. Items by day is
+// the forecast through the site's own item mix; Stock needed by day is those items through its own
+// recipes, with what its made items take. Both come from stock_forecast_plan in one call.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../../../store';
@@ -19,7 +22,8 @@ import { dayWords, moneyWords } from '../../../lib/stock/purchasingRules';
 import { forecastReasonWords } from '../../../lib/stock/purchasingWords';
 import { weekStartOf, monthStartYmd, forecastMonths, addDaysYmd, isYmd } from '../../../lib/stock/forecastNav';
 import { loadForecast } from '../../../staff/wfData';
-import { PageHead, TableWrap, Th, Td, Btn, Notice, ErrorLine, EmptyLine, uiSv as ui } from '../stock/stockUi';
+import { planDays, menuRows, stockRows, basisWords, qtyText } from '../../../lib/stock/forecastPlan';
+import { PageHead, TableWrap, Th, Td, Btn, Notice, ErrorLine, EmptyLine, TabBar, uiSv as ui } from '../stock/stockUi';
 import ForecastDayModal from './ForecastDayModal';
 import ForecastSourceCard from './ForecastSourceCard';
 
@@ -42,6 +46,10 @@ export default function Forecast({ orgCtx = null, siteId }) {
   const [again, setAgain] = useState(0);
   const [ahead, setAhead] = useState(null);     // day → amount, this month and two years on
   const topRef = useRef(null);
+  const [view, setView] = useState('sales');    // sales | items | stock
+  const [plan, setPlan] = useState(null);       // { key, data, error }
+  const [show, setShow] = useState('all');      // stock view: all | made | bought
+  const [allItems, setAllItems] = useState(false);
 
   useEffect(() => {
     let on = true;
@@ -81,6 +89,19 @@ export default function Forecast({ orgCtx = null, siteId }) {
     setWeekStart(weekStartOf(ymd, weekStartDow));
     topRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
   };
+
+  // The plan for the week on screen: asked for only when one of the two new views is open.
+  const planKey = `${siteId}|${weekStart}|${again}`;
+  useEffect(() => {
+    if (view === 'sales' || !weekStart || !siteId) return undefined;
+    let on = true;
+    stockApi.forecastPlan(siteId, weekStart, 7).then((r) => { if (on) setPlan({ key: planKey, data: r.error ? null : r.data, error: r.error || null }); });
+    return () => { on = false; };
+  }, [view, siteId, weekStart, planKey]);
+  const planNow = plan && plan.key === planKey ? plan : null;
+  const pDays = useMemo(() => planDays(planNow?.data), [planNow]);
+  const mRows = useMemo(() => menuRows(planNow?.data), [planNow]);
+  const sRows = useMemo(() => stockRows(planNow?.data, show), [planNow, show]);
 
   const days = useMemo(() => (weekStart ? Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)) : []), [weekStart]);
   const suggested = useMemo(() => suggestForecast(historyFromRows(hist?.rows), days), [hist, days]);
@@ -124,8 +145,63 @@ export default function Forecast({ orgCtx = null, siteId }) {
         <Btn kind="primary" disabled={busy || !weekStart} onClick={useThese}>Use these</Btn>
       </PageHead>
       <div style={{ marginBottom: 14 }}><Notice tone="info">Managers edit a day (or hour) with a reason. Edits show on the rota too. It feeds the Order pad, prep list, central kitchen plan, pars by days of cover and the purchase budget.</Notice></div>
-      <ErrorLine error={error} />
-      {!weekStart ? <EmptyLine>Loading…</EmptyLine> : (
+      <TabBar tabs={[{ id: 'sales', label: 'Sales' }, { id: 'items', label: 'Items by day' }, { id: 'stock', label: 'Stock needed by day' }]} value={view} onChange={setView} />
+      {view !== 'sales' && (
+        <div style={{ marginTop: 14 }}>
+          <ErrorLine error={planNow?.error} />
+          {!planNow ? <EmptyLine>Working it out…</EmptyLine> : planNow.data && (
+            <>
+              <div style={{ ...ui.sub, marginBottom: 10 }}>{basisWords(planNow.data)}</div>
+              {pDays.some((d) => d.source === 'none') && <div style={{ marginBottom: 10 }}><Notice tone="warn">Some days have no sales forecast and no usual sales to go on, so they show nothing. Set them on the Sales view.</Notice></div>}
+              {view === 'items' && (mRows.length === 0 ? <EmptyLine>Nothing to show for this week yet.</EmptyLine> : (
+                <>
+                  <TableWrap minWidth={860}>
+                    <thead><tr><Th>Item</Th>{pDays.map((d) => <Th key={d.k} right hint={d.source === 'none' ? 'No forecast' : moneyWords(d.amount, symbol)}>{dayWords(d.day)}</Th>)}<Th right>Week</Th></tr></thead>
+                    <tbody>
+                      {(allItems ? mRows : mRows.slice(0, 60)).map((r) => (
+                        <tr key={r.id}>
+                          <Td strong>{r.name}{!r.hasRecipe && <span style={{ color: 'var(--t3)', fontWeight: 400 }}> (no recipe)</span>}</Td>
+                          {r.perDay.map((q, i) => <Td key={i} num>{qtyText(q)}</Td>)}
+                          <Td num strong>{qtyText(r.total)}</Td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </TableWrap>
+                  {!allItems && mRows.length > 60 && <div style={{ marginTop: 10 }}><Btn small onClick={() => setAllItems(true)}>Show all {mRows.length} items</Btn></div>}
+                  {(planNow.data.no_recipe || []).length > 0 && <div style={{ ...ui.sub, marginTop: 10 }}>Items with no recipe take no stock in the forecast. Link a recipe to count them.</div>}
+                </>
+              ))}
+              {view === 'stock' && (
+                <>
+                  <div style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
+                    {[['all', 'All'], ['made', 'Made in house'], ['bought', 'Bought']].map(([id, label]) => (
+                      <Btn key={id} small kind={show === id ? 'soft' : 'ghost'} aria-pressed={show === id} onClick={() => setShow(id)}>{label}</Btn>
+                    ))}
+                  </div>
+                  {sRows.length === 0 ? <EmptyLine>Nothing to show. Stock is counted for items that have a recipe.</EmptyLine> : (
+                    <TableWrap minWidth={980}>
+                      <thead><tr><Th>Stock item</Th><Th>Counted in</Th>{pDays.map((d) => <Th key={d.k} right>{dayWords(d.day)}</Th>)}<Th right>Week</Th><Th right hint="Part of the week that goes into made items">For made items</Th></tr></thead>
+                      <tbody>
+                        {sRows.map((r) => (
+                          <tr key={r.id}>
+                            <Td strong>{r.name}{r.made && <span style={{ color: 'var(--t3)', fontWeight: 400 }}> (made in house)</span>}</Td>
+                            <Td grey>{r.unitWord}</Td>
+                            {r.perDay.map((q, i) => <Td key={i} num>{qtyText(q)}</Td>)}
+                            <Td num strong>{qtyText(r.total)}</Td>
+                            <Td num grey>{qtyText(r.viaTotal)}</Td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </TableWrap>
+                  )}
+                </>
+              )}
+            </>
+          )}
+        </div>
+      )}
+      {view === 'sales' && <ErrorLine error={error} />}
+      {view !== 'sales' ? null : !weekStart ? <EmptyLine>Loading…</EmptyLine> : (
         <TableWrap minWidth={720}>
           <thead><tr><Th>Day</Th><Th right>Suggested</Th><Th right>Forecast</Th><Th right>Actual</Th><Th>Reason</Th><Th>Edited by</Th></tr></thead>
           <tbody>
@@ -146,7 +222,7 @@ export default function Forecast({ orgCtx = null, siteId }) {
           </tbody>
         </TableWrap>
       )}
-      {months.length > 0 && (
+      {view === 'sales' && months.length > 0 && (
         <div style={{ marginTop: 24 }}>
           <h2 style={ui.h2}>Forecast by month</h2>
           <div style={{ ...ui.sub, marginBottom: 10 }}>Click a month to open its first week.</div>
@@ -168,8 +244,8 @@ export default function Forecast({ orgCtx = null, siteId }) {
           </TableWrap>
         </div>
       )}
-      {hist?.borrowed && <div style={{ ...ui.sub, marginTop: 10 }}>Suggestions use {hist.borrowed.from_name}'s sales times {hist.borrowed.scale} until this site has 4 weeks of its own.</div>}
-      {editor && hist && Number(hist.own_days) < 28 && <ForecastSourceCard siteId={siteId} borrowed={hist.borrowed} onSaved={() => setAgain((n) => n + 1)} />}
+      {view === 'sales' && hist?.borrowed && <div style={{ ...ui.sub, marginTop: 10 }}>Suggestions use {hist.borrowed.from_name}'s sales times {hist.borrowed.scale} until this site has 4 weeks of its own.</div>}
+      {view === 'sales' && editor && hist && Number(hist.own_days) < 28 && <ForecastSourceCard siteId={siteId} borrowed={hist.borrowed} onSaved={() => setAgain((n) => n + 1)} />}
       {open && <ForecastDayModal day={open.day} amount={open.row.amount ?? null} suggested={suggested[open.day]?.amount ?? null} reason={open.row.reason || null} note={open.row.reason_note || ''} hours={open.row.hours || []} onSave={saveDay} onClose={() => setOpen(null)} siteId={siteId} />}
     </div>
   );
