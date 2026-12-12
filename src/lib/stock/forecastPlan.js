@@ -88,6 +88,22 @@ export function findRows(rows, typed) {
   return (rows || []).filter((r) => { const n = String(r.name || '').toLowerCase(); return words.every((w) => n.includes(w)); });
 }
 
+/**
+ * What the forecast needs of each stock item on each day of the plan, in the item's base unit
+ * (v5.12.295, for the Order pad): { [inventory_item_id]: [day 0, day 1, ...] }, what the items sold
+ * take plus what the made items take. Items the forecast needs none of are left out.
+ */
+export function needByItem(plan) {
+  const days = planDays(plan);
+  const out = {};
+  for (const s of plan?.stock || []) {
+    const at = (obj, k) => n0(obj?.[k] ?? obj?.[String(k)]);
+    const v = days.map((d) => at(s.direct, d.k) + at(s.via, d.k));
+    if (s.inventory_item_id && v.some((x) => x > 0)) out[s.inventory_item_id] = v;
+  }
+  return out;
+}
+
 /** What the forecast is worked out from, in one plain sentence. */
 export function basisWords(plan) {
   const b = plan?.basis || {};

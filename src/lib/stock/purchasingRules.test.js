@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   normDay, normDeliveryDays, coverDaysFromSchedule, nextDeliveryYmd, packContent,
-  suggestPacks, cleanFnError, createOrdersToast,
+  suggestPacks, forecastNeedOver, cleanFnError, createOrdersToast,
   pickSupplierProduct, packsForBase, packContentInBase, unreceivableLines, receiveRefusalText,
   netPackPrice, poTotals, normCode, matchScannedLine,
 } from './purchasingRules.js';
@@ -361,4 +361,55 @@ test('Drop 3: the By day boxes as par_by_weekday', () => {
   assert.deepEqual(parsFromTyped({ 1: 'lots' }), { error: 'Each par is a number, 0 or more.' });
   assert.deepEqual(parsFromTyped({ 1: '-2' }), { error: 'Each par is a number, 0 or more.' });
   assert.deepEqual(parsFromTyped(null), { value: null });
+});
+
+// ── v5.12.295: the Order pad fills from the sales forecast through the recipes ──────────────────
+test('forecastNeedOver: the days after today, a long cover filled at the average day, null when the forecast needs none', () => {
+  const need = [100, 10, 20, 30, 40, 50, 60];                       // today first
+  assert.deepEqual(forecastNeedOver(need, 3), { expected: 60, perDay: 310 / 7 });      // tomorrow + 2 more
+  assert.equal(forecastNeedOver(need, 0).expected, 0);
+  assert.equal(Math.round(forecastNeedOver(need, 8).expected * 1000) / 1000, Math.round((210 + 2 * (310 / 7)) * 1000) / 1000);
+  assert.equal(forecastNeedOver([0, 0, 0], 3), null);
+  assert.equal(forecastNeedOver(null, 3), null);
+  assert.equal(forecastNeedOver([], 3), null);
+  assert.deepEqual(forecastNeedOver(['5', -4, 'x', 7], 2), { expected: 0, perDay: 3 }); // bad figures count as 0
+});
+
+test('suggestPacks: with a forecast need, a new site with no past use gets a suggestion', () => {
+  // flour: the forecast needs 800 oz a day; the order covers 3 days + 1 safety; 2 bags of 800 oz on hand
+  const need = Array.from({ length: 14 }, () => 800);
+  const a = suggestPacks({ onHand: 1600, onOrder: 0, avgDaily: 0, coverDays: 3, safetyDays: 1, perPack: 800, needByDay: need });
+  assert.equal(a.expectedBase, 3200);
+  assert.equal(a.needBase, 1600);
+  assert.equal(a.suggestedPacks, 2);
+  assert.equal(a.fromForecast, true);
+  assert.equal(a.forecastPerDay, 800);
+  // without it, the same item with no past use and no par is left alone, as before
+  const b = suggestPacks({ onHand: 1600, onOrder: 0, avgDaily: 0, coverDays: 3, safetyDays: 1, perPack: 800 });
+  assert.equal(b.suggestedPacks, 0);
+  assert.equal(b.fromForecast, undefined);
+});
+
+test('suggestPacks: the forecast need wins over past use and is never scaled again; on order still comes off', () => {
+  const need = [0, 100, 300, 500, 100, 100, 100, 100];
+  const one = suggestPacks({ onHand: 50, onOrder: 150, avgDaily: 999, profile: [9, 9, 9, 9, 9, 9, 9], coverDays: 3, safetyDays: 0, perPack: 100, needByDay: need });
+  assert.equal(one.expectedBase, 900);               // 100 + 300 + 500, not 999 a day
+  assert.equal(one.needBase, 700);
+  assert.equal(one.suggestedPacks, 7);
+  // the multi site path (a forecast scale and a par by day): not scaled, and the day's par is still a floor
+  const multi = suggestPacks({ onHand: 50, onOrder: 150, avgDaily: 999, coverDays: 3, safetyDays: 0, perPack: 100, needByDay: need, forecastScale: 2, parByWeekday: { 5: 1500 }, deliveryDow: 5 });
+  assert.equal(multi.expectedBase, 900);
+  assert.equal(multi.needBase, 1300);               // the Friday par of 1,500 is the floor: 1,500 - 50 - 150
+  assert.equal(multi.fromForecast, true);
+  const noPar = suggestPacks({ onHand: 50, onOrder: 150, avgDaily: 999, coverDays: 3, safetyDays: 0, perPack: 100, needByDay: need, forecastScale: 2 });
+  assert.equal(noPar.needBase, 700);
+  assert.equal(noPar.forecastUse, 1300 / 8);
+});
+
+test('suggestPacks: an item the forecast needs none of keeps today\'s rule', () => {
+  const before = suggestPacks({ onHand: 30, onOrder: 0, avgDaily: 23.25, coverDays: 7, safetyDays: 1, perPack: 48 });
+  const after = suggestPacks({ onHand: 30, onOrder: 0, avgDaily: 23.25, coverDays: 7, safetyDays: 1, perPack: 48, needByDay: [0, 0, 0] });
+  assert.equal(after.suggestedPacks, before.suggestedPacks);
+  assert.equal(after.expectedBase, before.expectedBase);
+  assert.deepEqual(after, before, 'key for key the answer of before');
 });

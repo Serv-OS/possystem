@@ -100,6 +100,7 @@ export const OPEN_SECTIONS = Object.freeze({
   menu: { section: 'menu', label: 'Open menu' },            // 5.12.255: sold out everywhere
   marketing: { section: 'campaigns', label: 'Open marketing' },   // 5.12.255: quiet day offer
   rota: { section: 'wf-rota', label: 'Open rota' },         // 5.12.255: rota gaps
+  prep: { section: 'batches', label: 'Open prep list' },    // 5.12.296: made items that run out
 });
 
 /** Today's score for the ring: jobs done (24 h) out of done plus waiting. */

@@ -225,7 +225,28 @@ export function poTotals(lines, ratesById = {}) {
 }
 
 /**
+ * The forecast need over a cover period (v5.12.295, the stock forecast flow step 6). needByDay is
+ * what the sales forecast needs of one stock item on each day from today (index 0), in the item's
+ * base unit: stock_forecast_plan's direct need plus what the made items take. The order covers the
+ * days AFTER today, as the usage rule does; a cover longer than the days known is filled at the
+ * average day. Returns { expected, perDay }, or null when the forecast needs none of the item.
+ */
+export function forecastNeedOver(needByDay, effCover) {
+  if (!Array.isArray(needByDay) || !needByDay.length) return null;
+  const v = needByDay.map((x) => (Number(x) > 0 ? Number(x) : 0));
+  const total = v.reduce((t, x) => t + x, 0);
+  if (!(total > 0)) return null;
+  const perDay = total / v.length;
+  let expected = 0;
+  for (let d = 1; d <= (Number(effCover) || 0); d++) expected += d < v.length ? v[d] : perDay;
+  return { expected, perDay };
+}
+
+/**
  * The Order pad suggestion for one item.
+ *   needByDay    (v5.12.295) when the sales forecast needs the item, THAT is the expected use:
+ *                  the forecast through the recipes, day by day. It needs no past use, so a new
+ *                  site gets suggestions from its first day. Without it, the rules below run.
  *   expectedBase = usage over (coverDays + safetyDays) real calendar days, starting tomorrow,
  *                  from the weekday profile when it exists, else the flat daily average
  *   needBase     = expectedBase − onHand − onOrder (floored at 0); with no sales history at all,
@@ -234,24 +255,29 @@ export function poTotals(lines, ratesById = {}) {
  * Returns { expectedBase, needBase, suggestedPacks, covered } where covered is true when the
  * need is already met by stock on hand plus stock on order.
  */
-export function suggestPacks({ onHand = 0, onOrder = 0, avgDaily = 0, profile = null, todayDow = 0, coverDays = 7, safetyDays = 0, par = null, perPack = null, forecastScale, parByWeekday, coverDaysPar, deliveryDow }) {
+export function suggestPacks({ onHand = 0, onOrder = 0, avgDaily = 0, profile = null, todayDow = 0, coverDays = 7, safetyDays = 0, par = null, perPack = null, forecastScale, parByWeekday, coverDaysPar, deliveryDow, needByDay = null }) {
   const scaled = (forecastScale != null && Number(forecastScale) !== 1) || (parByWeekday && typeof parByWeekday === 'object') || coverDaysPar != null;
-  if (scaled) return suggestPacksMulti({ onHand, onOrder, avgDaily, profile, todayDow, coverDays, safetyDays, par, perPack, forecastScale, parByWeekday, coverDaysPar, deliveryDow });
+  if (scaled) return suggestPacksMulti({ onHand, onOrder, avgDaily, profile, todayDow, coverDays, safetyDays, par, perPack, forecastScale, parByWeekday, coverDaysPar, deliveryDow, needByDay });
   const effCover = (Number(coverDays) || 0) + (Number(safetyDays) || 0);
   const hasShape = Array.isArray(profile) && profile.some(v => v > 0);
+  const fc = forecastNeedOver(needByDay, effCover);
   let expectedBase = 0;
-  if (hasShape) {
+  if (fc) {
+    expectedBase = fc.expected;
+  } else if (hasShape) {
     for (let d = 1; d <= effCover; d++) expectedBase += Number(profile[(todayDow + d) % 7]) || 0;
   } else {
     expectedBase = (Number(avgDaily) || 0) * effCover;
   }
   const oh = Number(onHand) || 0, oo = Number(onOrder) || 0;
-  const history = (Number(avgDaily) || 0) > 0 || hasShape;
+  const history = !!fc || (Number(avgDaily) || 0) > 0 || hasShape;
   let needBase = history ? (expectedBase - oh - oo) : (par != null ? (Number(par) - oh - oo) : 0);
   const covered = history || par != null ? needBase <= 0 : false;
   if (!(needBase > 0)) needBase = 0;
   const suggestedPacks = (perPack > 0) ? Math.ceil(needBase / perPack) : 0;
-  return { expectedBase, needBase, suggestedPacks, covered, effCover, hasShape };
+  // with no forecast need the answer is the one before v5.12.295, key for key
+  const out = { expectedBase, needBase, suggestedPacks, covered, effCover, hasShape };
+  return fc ? { ...out, fromForecast: true, forecastPerDay: fc.perDay } : out;
 }
 
 /**
@@ -263,28 +289,33 @@ export function suggestPacks({ onHand = 0, onOrder = 0, avgDaily = 0, profile = 
  *   coverDaysPar   a days of cover setting: par = forecast use per day x the days (never stored)
  * The need is the forecast use over the cover, topped up to that par when a par applies.
  */
-function suggestPacksMulti({ onHand, onOrder, avgDaily, profile, todayDow, coverDays, safetyDays, par, perPack, forecastScale, parByWeekday, coverDaysPar, deliveryDow }) {
+function suggestPacksMulti({ onHand, onOrder, avgDaily, profile, todayDow, coverDays, safetyDays, par, perPack, forecastScale, parByWeekday, coverDaysPar, deliveryDow, needByDay = null }) {
   const scale = Number.isFinite(Number(forecastScale)) && Number(forecastScale) > 0 ? Number(forecastScale) : 1;
   const effCover = (Number(coverDays) || 0) + (Number(safetyDays) || 0);
   const hasShape = Array.isArray(profile) && profile.some(v => v > 0);
+  // v5.12.295: the forecast need through the recipes wins over past use x the forecast scale (the
+  // plan is already the forecast, so it is not scaled again)
+  const fc = forecastNeedOver(needByDay, effCover);
   let expectedBase = 0;
-  if (hasShape) {
+  if (fc) {
+    expectedBase = fc.expected;
+  } else if (hasShape) {
     for (let d = 1; d <= effCover; d++) expectedBase += (Number(profile[(todayDow + d) % 7]) || 0) * scale;
   } else {
     expectedBase = (Number(avgDaily) || 0) * scale * effCover;
   }
-  const perDay = hasShape ? (profile.reduce((s, v) => s + (Number(v) || 0), 0) / 7) * scale : (Number(avgDaily) || 0) * scale;
+  const perDay = fc ? fc.perDay : hasShape ? (profile.reduce((s, v) => s + (Number(v) || 0), 0) / 7) * scale : (Number(avgDaily) || 0) * scale;
   const dayPar = parByWeekday && deliveryDow != null && parByWeekday[deliveryDow] != null && parByWeekday[deliveryDow] !== '' ? Number(parByWeekday[deliveryDow]) : null;
   const coverPar = Number(coverDaysPar) > 0 && perDay > 0 ? perDay * Number(coverDaysPar) : null;
   const parUsed = Number.isFinite(dayPar) ? dayPar : (coverPar != null ? coverPar : (par != null ? Number(par) : null));
   const oh = Number(onHand) || 0, oo = Number(onOrder) || 0;
-  const history = perDay > 0 || hasShape;
+  const history = !!fc || perDay > 0 || hasShape;
   const target = history ? Math.max(expectedBase, Number.isFinite(dayPar) || coverPar != null ? parUsed : 0) : parUsed;
   let needBase = target != null ? target - oh - oo : 0;
   const covered = history || parUsed != null ? needBase <= 0 : false;
   if (!(needBase > 0)) needBase = 0;
   const suggestedPacks = (perPack > 0) ? Math.ceil(needBase / perPack) : 0;
-  return { expectedBase, needBase, suggestedPacks, covered, effCover, hasShape, forecastUse: perDay, parUsed };
+  return { expectedBase, needBase, suggestedPacks, covered, effCover, hasShape, forecastUse: perDay, parUsed, fromForecast: !!fc, forecastPerDay: fc ? fc.perDay : null };
 }
 
 /**
