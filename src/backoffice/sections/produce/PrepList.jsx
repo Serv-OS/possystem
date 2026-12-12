@@ -31,7 +31,7 @@ import {
   PREP_COLUMNS, PREP_SUB, defaultTickQty, makeWords, prepFromServer, prepRows, prepTitle, r1, rowState, tickWords,
 } from '../../../lib/stock/prepList';
 import {
-  WEEK_DAYS, boxToQty, boxUnit, boxValue, changedWords, dayHead, dayName, findRows, hasBatch, lastsWords, leadDaysToSave, makeParts,
+  WEEK_DAYS, boxToQty, boxUnit, boxValue, canChange, changedWords, dayHead, dayName, findRows, hasBatch, isAhead, lastsWords, leadDaysToSave, makeParts,
   onDay, planFromServer, prepDaysToSave, readyWords, ruleWords, sortRows, todayRow, unitsWords, warnWords,
 } from '../../../lib/stock/prepPlan';
 import { fmtVenueTime } from '../../../lib/venueDate';
@@ -74,6 +74,7 @@ export default function PrepList({ siteId, onClose }) {
   const [state, setState] = useState({ loading: true, rows: [], businessDay: null, error: null, fallback: false, plan: null });
   const [view, setView] = useState('today');   // the prep plan: today | week
   const [find, setFind] = useState('');
+  const [from, setFrom] = useState('');        // '' = today; a later day (yyyy-mm-dd) looks ahead (v5.12.294)
   const [edit, setEdit] = useState(null);      // { row, k, typed }: one day's amount being changed
   const [setup, setSetup] = useState(null);    // { row, lead, days }: how the site preps one item
   const [saving, setSaving] = useState(false);
@@ -89,7 +90,9 @@ export default function PrepList({ siteId, onClose }) {
 
   const load = useCallback(async () => {
     // the prep plan first (20270122a); a database without it shows today's list as before
-    const p = await stockApi.prepPlan(siteId, 7);
+    const p = await stockApi.prepPlan(siteId, 7, from || null);
+    // a later first day needs 20270123a: say so, never fall back to today's list for another week
+    if (from && p.error) return { loading: false, rows: [], businessDay: null, error: p.error, fallback: false, plan: null, aheadFailed: true };
     if (!p.error) {
       const plan = planFromServer(p.data);
       return { loading: false, rows: [], businessDay: plan.businessDay, error: null, fallback: false, plan };
@@ -103,7 +106,7 @@ export default function PrepList({ siteId, onClose }) {
     if (!r.needsUpdate) return { loading: false, rows: [], businessDay: null, error: r.error, fallback: false, plan: null };
     const fb = await fallbackRows(siteId);
     return { loading: false, rows: fb.rows, businessDay: fb.ymd, error: fb.error, fallback: true, plan: null };
-  }, [siteId]);
+  }, [siteId, from]);
 
   useEffect(() => {
     let live = true;
@@ -170,18 +173,40 @@ export default function PrepList({ siteId, onClose }) {
   const openSetup = (row) => setSetup({ row, lead: String(row.leadDays || 0), days: row.prepDays || [] });
   const openEdit = (row, k) => setEdit({ row, k, typed: boxValue(row.make[k], row) });
 
+  if (state.aheadFailed) {
+    return (
+      <Sheet title={prepTitle(siteName)} sub={PLAN_SUB} onClose={onClose} width={860}>
+        <ErrorLine error={state.error} />
+        <div style={{ marginTop: 12 }}><Btn kind="primary" onClick={() => setFrom('')}>Back to today</Btn></div>
+      </Sheet>
+    );
+  }
+
   if (plan) {
     const typedQty = edit ? boxToQty(edit.typed, edit.row) : null;
+    const ahead = isAhead(plan);
+    const shown = ahead ? 'week' : view;   // a later week has no Today
     return (
       <Sheet title={prepTitle(siteName)} sub={PLAN_SUB} onClose={onClose} width={1360}>
-        <TabBar tabs={[{ id: 'today', label: 'Today' }, { id: 'week', label: 'Next 7 days' }]} value={view} onChange={setView} />
-        <div style={{ margin: '12px 0', maxWidth: 420 }}>
-          <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Search items made here" aria-label="Search items made here" style={ui.input} />
+        {!ahead && <TabBar tabs={[{ id: 'today', label: 'Today' }, { id: 'week', label: 'Next 7 days' }]} value={view} onChange={setView} />}
+        <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', margin: '12px 0' }}>
+          <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Search items made here" aria-label="Search items made here" style={{ ...ui.input, maxWidth: 420, flex: '1 1 260px' }} />
+          <label style={{ display: 'inline-flex', gap: 8, alignItems: 'center', fontSize: 17, color: 'var(--t2)' }}>
+            Start from
+            <input type="date" value={from || plan.businessDay || ''} min={plan.businessDay || undefined} aria-label="Start the plan from"
+              onChange={(e) => { const v = e.target.value; if (v) setFrom(v === plan.businessDay ? '' : v); }} style={{ ...ui.input, width: 190 }} />
+          </label>
+          {ahead && <Btn small onClick={() => setFrom('')}>Back to today</Btn>}
         </div>
-        {pRows.length === 0 && (
-          <EmptyLine>{find.trim() ? 'No item made here has that name.' : 'Nothing to make in the next 7 days. Items made here show once the sales forecast needs them.'}</EmptyLine>
+        {ahead && (
+          <div style={{ marginBottom: 12 }}>
+            <Notice tone="info">Looking ahead: 7 days from {dayName(0, plan.days)}. It uses what is on hand now. Amounts can be changed once a day is within the next 2 weeks.</Notice>
+          </div>
         )}
-        {pRows.length > 0 && view === 'today' && (
+        {pRows.length === 0 && (
+          <EmptyLine>{find.trim() ? 'No item made here has that name.' : `Nothing to make in ${ahead ? 'those' : 'the next'} 7 days. Items made here show once the sales forecast needs them. To look at a later week, change Start from.`}</EmptyLine>
+        )}
+        {pRows.length > 0 && shown === 'today' && (
           <TableWrap minWidth={820}>
             <thead><tr><Th>Item</Th><Th right>On hand</Th><Th right>Use today</Th><Th right>Make today</Th><Th>Done</Th></tr></thead>
             <tbody>
@@ -233,9 +258,9 @@ export default function PrepList({ siteId, onClose }) {
             </tbody>
           </TableWrap>
         )}
-        {pRows.length > 0 && view === 'week' && (
+        {pRows.length > 0 && shown === 'week' && (
           <TableWrap minWidth={1240}>
-            <thead><tr><Th>Item</Th><Th right>On hand</Th>{plan.days.map((d) => <Th key={d.k} right>{d.k === 0 ? 'Today' : dayHead(d)}</Th>)}</tr></thead>
+            <thead><tr><Th>Item</Th><Th right>On hand</Th>{plan.days.map((d) => <Th key={d.k} right>{d.rel === 0 ? 'Today' : dayHead(d)}</Th>)}</tr></thead>
             <tbody>
               {pRows.map((row) => {
                 const warn = warnWords(row, plan.days);
@@ -250,15 +275,22 @@ export default function PrepList({ siteId, onClose }) {
                     {plan.days.map((d) => {
                       const parts = makeParts(row.make[d.k], row);
                       const changed = changedWords(row, d.k);
+                      const inside = (
+                        <>
+                          {parts.main ? <b>{parts.main}</b> : <span style={{ color: 'var(--t4)' }}>none</span>}
+                          {parts.sub && <div style={{ fontSize: 15, color: 'var(--t3)' }}>{parts.sub}</div>}
+                          {changed && <div style={{ fontSize: 15, color: 'var(--violet, #8B5CF6)' }}>changed</div>}
+                          {row.short[d.k] > 0.0001 && <div style={{ fontSize: 15, color: 'var(--red)', fontWeight: 600 }}>short {unitsWords(row.short[d.k], row)}</div>}
+                        </>
+                      );
                       return (
                         <Td key={d.k} num>
-                          <button type="button" style={{ ...cellBtn, borderColor: changed ? 'var(--violet, #8B5CF6)' : 'var(--bdr)' }} onClick={() => openEdit(row, d.k)}
-                            aria-label={`${row.name}, ${dayName(d.k, plan.days)}: ${parts.main || 'nothing to make'}. Change`} title={changed || 'Change this amount'}>
-                            {parts.main ? <b>{parts.main}</b> : <span style={{ color: 'var(--t4)' }}>none</span>}
-                            {parts.sub && <div style={{ fontSize: 15, color: 'var(--t3)' }}>{parts.sub}</div>}
-                            {changed && <div style={{ fontSize: 15, color: 'var(--violet, #8B5CF6)' }}>changed</div>}
-                            {row.short[d.k] > 0.0001 && <div style={{ fontSize: 15, color: 'var(--red)', fontWeight: 600 }}>short {unitsWords(row.short[d.k], row)}</div>}
-                          </button>
+                          {canChange(d) ? (
+                            <button type="button" style={{ ...cellBtn, borderColor: changed ? 'var(--violet, #8B5CF6)' : 'var(--bdr)' }} onClick={() => openEdit(row, d.k)}
+                              aria-label={`${row.name}, ${dayName(d.k, plan.days)}: ${parts.main || 'nothing to make'}. Change`} title={changed || 'Change this amount'}>
+                              {inside}
+                            </button>
+                          ) : <div style={{ ...cellBtn, cursor: 'default', border: '1px solid transparent' }}>{inside}</div>}
                         </Td>
                       );
                     })}
