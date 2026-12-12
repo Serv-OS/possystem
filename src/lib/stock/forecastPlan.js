@@ -32,9 +32,13 @@ export function menuRows(plan) {
   }));
 }
 
+const isEachUnit = (u) => ['each', 'ea', 'pc', 'pcs', 'piece', 'pieces', 'unit', 'units'].includes(String(u || '').trim().toLowerCase());
+
 /**
- * Stock needed by day, in the pack people count in (bags, cases) when the item has one:
- * [{ id, name, category, made, how, unitWord, perDay, viaPerDay, total, viaTotal, onHand }].
+ * Stock needed by day: [{ id, name, category, made, how, unitWord, perDay, viaPerDay, total, viaTotal, onHand }].
+ * An item kept as single things (dough balls, buns: its unit is each) shows as that many of them,
+ * never as its pack (v5.12.292: 95.4 dozen dough balls read as 95 dough balls). Anything kept by
+ * weight or volume shows in the pack people count in (bags, cases, lb) when it has one.
  * show: 'all', 'made' (made in house) or 'bought'.
  */
 export function stockRows(plan, show = 'all') {
@@ -43,7 +47,7 @@ export function stockRows(plan, show = 'all') {
   for (const s of plan?.stock || []) {
     const made = !!s.made;
     if ((show === 'made' && !made) || (show === 'bought' && made)) continue;
-    const per = Number(s.count_pack?.qty_in_base) > 0 ? Number(s.count_pack.qty_in_base) : 1;
+    const per = !isEachUnit(s.unit) && Number(s.count_pack?.qty_in_base) > 0 ? Number(s.count_pack.qty_in_base) : 1;
     const pack = per !== 1 ? s.count_pack : null;
     const at = (obj, k) => n0(obj?.[k] ?? obj?.[String(k)]) / per;
     const direct = days.map((d) => at(s.direct, d.k));
@@ -58,6 +62,19 @@ export function stockRows(plan, show = 'all') {
     });
   }
   return out;
+}
+
+/** A week figure with what it is counted in: '1,145 each', '394 lb', '0.7 cases'. */
+export function weekWords(total, unitWord) {
+  const q = qtyText(total);
+  return q && unitWord ? `${q} ${unitWord}` : q;
+}
+
+/** The rows whose name holds every word typed, in any order and any case. All of them when nothing is typed. */
+export function findRows(rows, typed) {
+  const words = String(typed || '').toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return rows || [];
+  return (rows || []).filter((r) => { const n = String(r.name || '').toLowerCase(); return words.every((w) => n.includes(w)); });
 }
 
 /** What the forecast is worked out from, in one plain sentence. */

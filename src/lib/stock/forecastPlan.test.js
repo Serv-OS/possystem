@@ -2,7 +2,7 @@
 // Forecast (v5.12.291). Synthetic names and amounts only. Run: npm test.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planDays, qtyText, menuRows, stockRows, basisWords, planHasEmptyDay } from './forecastPlan.js';
+import { planDays, qtyText, menuRows, stockRows, basisWords, planHasEmptyDay, weekWords, findRows } from './forecastPlan.js';
 
 const PLAN = {
   days: [{ k: 1, day: '2027-01-16', dow: 6, amount: 5750, source: 'saved' }, { k: 0, day: '2027-01-15', dow: 5, amount: 5470, source: 'saved' }],
@@ -62,4 +62,30 @@ test('what it is worked out from is said in plain words', () => {
   assert.match(basisWords({ basis: { own_days: 40, seed: true, own_weight: 1 } }), /own sales over the last 8 weeks/);
   assert.match(basisWords({ basis: { own_days: 30, seed: false, own_weight: 1 } }), /own sales over the last 8 weeks/);
   assert.match(basisWords({ basis: { own_days: 0, seed: false, own_weight: 1 } }), /no sales yet and no starting mix/);
+});
+
+test('an item kept as single things shows as that many, never as its pack (5.12.292)', () => {
+  // live, 12 Dec 2026: dough balls counted by the dozen showed 95.4 for a week of 1,145
+  const plan = { days: [{ k: 0, day: '2027-01-18', dow: 1, amount: 3740, source: 'saved' }],
+    stock: [
+      { inventory_item_id: 'd', name: 'Dough ball', unit: 'each', made: true, how: 'batches', on_hand: 24, count_pack: { name: 'Dozen', qty_in_base: 12 }, direct: { 0: 150 }, via: { 0: 11.4 }, total: 161.4 },
+      { inventory_item_id: 'f', name: 'Flour', unit: 'oz', made: false, how: 'bought', on_hand: 800, count_pack: { name: 'LB', qty_in_base: 16 }, direct: null, via: { 0: 889.6 }, total: 889.6 },
+    ] };
+  const [dough, flour] = stockRows(plan);
+  assert.deepEqual(dough.perDay, [161.4]);
+  assert.equal(dough.unitWord, 'each');
+  assert.equal(dough.onHand, 24);
+  assert.equal(weekWords(dough.total, dough.unitWord), '161 each');
+  assert.deepEqual(flour.perDay, [55.6]);
+  assert.equal(weekWords(flour.total, flour.unitWord), '55.6 lb');
+  assert.equal(weekWords(0, 'each'), '');
+});
+
+test('search finds rows by every word typed, in any order and case', () => {
+  const rows = [{ name: 'Dough Balls 275G' }, { name: 'Pizza Dough Ball' }, { name: 'Flour Pizza' }];
+  assert.deepEqual(findRows(rows, 'dough').map((r) => r.name), ['Dough Balls 275G', 'Pizza Dough Ball']);
+  assert.deepEqual(findRows(rows, 'PIZZA dough').map((r) => r.name), ['Pizza Dough Ball']);
+  assert.equal(findRows(rows, '  ').length, 3);
+  assert.deepEqual(findRows(rows, 'cheese'), []);
+  assert.deepEqual(findRows(null, 'x'), []);
 });
