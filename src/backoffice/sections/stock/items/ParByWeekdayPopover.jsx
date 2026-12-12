@@ -2,20 +2,21 @@
 // site (multi site stock Drop 3, v5.11.96, contract 3.2, map G13). A par for a delivery day wins over
 // the usual par on the Order pad; days of cover becomes a par of forecast use per day times the days
 // (worked out on the pad, never stored as a par). Saved through stock_save_item_site (site facts).
+// v5.12.290: typed in the pack people count in (bags, cases), like the par beside it; stored in base units.
 
 import { useState } from 'react';
 import { Modal, Btn, Field, uiSv as ui } from '../stockUi';
-import { parsFromTyped } from '../../../../lib/stock/purchasingRules';
+import { parByDayTyped, parByDayValue } from '../../../../lib/stock/itemPageRules';
 
 const DAYS = [[1, 'Monday'], [2, 'Tuesday'], [3, 'Wednesday'], [4, 'Thursday'], [5, 'Friday'], [6, 'Saturday'], [0, 'Sunday']];
 
 export default function ParByWeekdayPopover({ item, site, onSave, onClose }) {
-  const [typed, setTyped] = useState(() => Object.fromEntries(DAYS.map(([d]) => [d, site?.parByWeekday?.[d] ?? site?.parByWeekday?.[String(d)] ?? ''])));
+  const [typed, setTyped] = useState(() => parByDayTyped(site?.parByWeekday, site?.countPack));
   const [cover, setCover] = useState(site?.coverDays != null ? String(site.coverDays) : '');
   const [err, setErr] = useState(null);
   const [busy, setBusy] = useState(false);
   const save = async () => {
-    const p = parsFromTyped(typed);
+    const p = parByDayValue(typed, site?.countPack);
     if (p.error) { setErr(p.error); return; }
     const c = cover.trim() === '' ? null : Number(cover);
     if (c !== null && !(Number.isFinite(c) && c > 0 && c <= 60)) { setErr('Days of cover is a number from 1 to 60, or empty.'); return; }
@@ -38,7 +39,7 @@ export default function ParByWeekdayPopover({ item, site, onSave, onClose }) {
       <Field label="Or days of cover" hint="The pad works out a par from the forecast use per day times these days." style={{ marginTop: 14 }}>
         <input inputMode="decimal" value={cover} onChange={(e) => setCover(e.target.value)} style={{ ...ui.input, width: 100 }} aria-label="Days of cover" />
       </Field>
-      {site?.unit && <div style={ui.sub}>Pars are in {site.unit}, like the par on the count sheet.</div>}
+      {site?.unit && <div style={ui.sub}>Pars are in {site.unit}, like the par beside it.</div>}
       {err && <div role="alert" style={{ ...ui.err, marginTop: 8 }}>{err}</div>}
     </Modal>
   );

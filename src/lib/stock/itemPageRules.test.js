@@ -493,3 +493,29 @@ test('5.12.250: a change row never shows raw code; a site_row only row reads Set
   assert.equal(v, 'Qty: 2, Note: hi');
   assert.equal(valueWords('x', { a: id }), 'Changed');
 });
+
+// v5.12.290: par by day of the week is typed in the pack people count in and stored in base units.
+import * as R from './itemPageRules.js';
+test('5.12.290: par by day shows in the count pack and saves in base units under day numbers', () => {
+  const bag = { qty_in_base: 800 };                                    // a 50 lb bag, in oz
+  const shown = R.parByDayTyped({ 1: 5600, 5: 6400, 0: 2400 }, bag);
+  assert.deepEqual(shown, { 0: '3', 1: '7', 2: '', 3: '', 4: '', 5: '8', 6: '' });
+  assert.deepEqual(R.parByDayValue(shown, bag), { value: { 0: 2400, 1: 5600, 5: 6400 } });
+  assert.deepEqual(R.parByDayValue({ 1: '2.5' }, bag), { value: { 1: 2000 } });
+  assert.deepEqual(R.parByDayValue({ 1: '', 2: '  ' }, bag), { value: null });       // nothing typed clears it
+  assert.deepEqual(R.parByDayValue({ 1: '-1' }, bag), { error: 'Each par is a number, 0 or more.' });
+  assert.deepEqual(R.parByDayValue({ 1: 'lots' }, bag), { error: 'Each par is a number, 0 or more.' });
+});
+
+test('5.12.290: with no count pack the base unit is typed, and string day keys are read', () => {
+  assert.deepEqual(R.parByDayTyped({ '2': 12 }, null), { 0: '', 1: '', 2: '12', 3: '', 4: '', 5: '', 6: '' });
+  assert.deepEqual(R.parByDayValue({ 2: '12' }, null), { value: { 2: 12 } });
+  assert.deepEqual(R.parByDayTyped(null, { qty_in_base: 800 }), { 0: '', 1: '', 2: '', 3: '', 4: '', 5: '', 6: '' });
+});
+
+test('5.12.290: the By day link knows when a site has a par by day or days of cover', () => {
+  assert.equal(R.hasParByDay({ par_by_weekday: { 5: 6400 } }), true);
+  assert.equal(R.hasParByDay({ par_by_weekday: null, cover_days: 3 }), true);
+  assert.equal(R.hasParByDay({ par_by_weekday: {}, cover_days: null }), false);
+  assert.equal(R.hasParByDay(undefined), false);
+});
