@@ -400,6 +400,8 @@ export function createStockApi(client) {
     // forecast
     salesHistory: (locationId, days = 84) => read('stock_sales_history', { p_loc: locationId, p_days: days }),
     forecastWeek: (locationId, weekStart) => read('stock_forecast_week', { p_loc: locationId, p_week_start: weekStart }),
+    // v5.12.291: the items the forecast means, and the stock they take, for up to 14 days from a day
+    forecastPlan: (locationId, fromDay, days = 7) => read('stock_forecast_plan', { p_loc: locationId, p_from: fromDay || null, p_days: days }),
     saveForecast: (locationId, days, hours = null) => save('stock_save_forecast', { p_loc: locationId, p_days: days || [], p_hours: nil(hours) }),
     saveForecastSource: (locationId, fromId, scale, version = null) =>
       save('stock_save_forecast_source', { p_loc: locationId, p_from: fromId || null, p_scale: nil(scale), p_version: nil(version) }),

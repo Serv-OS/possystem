@@ -1,5 +1,17 @@
 export const CHANGELOG = [
   {
+    v: '5.12.291',
+    date: '11 Dec 2026',
+    items: [
+      'Purchasing > Forecast has two new views. Items by day: what the sales forecast means in items sold, from the site\'s own item mix for each day of the week.',
+      'Stock needed by day: what those items take, through the site\'s own recipes, and what its made items take to make. Shown in the pack you count in.',
+      'A new site with no sales yet works from a starting mix, and its own sales take over as it trades: all its own after 4 weeks.',
+      'It works for any venue: it reads the venue\'s own menu, recipes and made items.',
+      'Not in yet: add ons chosen on an item (extra cheese) are not counted. Items with no recipe take no stock and are marked.',
+      'Needs the database file 20270120a to be run. Until then the two new views say so and the rest works as before.',
+    ],
+  },
+  {
     v: '5.12.290',
     date: '11 Dec 2026',
     items: [
