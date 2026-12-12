@@ -292,6 +292,8 @@ export function createStockApi(client) {
     recipeCard: (locationId, { menuItemId = null, recipeId = null } = {}) =>
       read('stock_recipe_card', { p_loc: locationId, p_menu_item_id: menuItemId || null, p_recipe: recipeId || null }),
     prepList: (locationId, day = null) => read('stock_prep_list', { p_loc: locationId, p_day: day || null }),
+    // v5.12.293: the prep plan for the next 7 days (20270122a), and its two saves
+    prepPlan: (locationId, days = 7) => read('stock_prep_plan', { p_loc: locationId, p_days: days }),
     batchHow: ({ orgId, sites = null, search = null, after = null } = {}) =>
       read('stock_batch_how', { p_org: orgId, p_sites: nil(sites), p_search: search || null, p_after: after || null, p_limit: 100 }),
     menuProducts: (orgId, search = null, after = null) =>
@@ -328,6 +330,8 @@ export function createStockApi(client) {
     makeSizes: (recipeId, sizes, version) => save('stock_make_sizes', { p_recipe: recipeId, p_sizes: sizes || [], p_version: nil(version), p_section: 'produce' }),
     prepTick: (locationId, recipeId, qty, section = 'produce') => save('stock_prep_tick', { p_loc: locationId, p_recipe: recipeId, p_qty: qty, p_section: section }),
     prepUntick: (id) => save('stock_prep_untick', { p_id: id }),
+    prepRuleSave: (locationId, recipeId, leadDays, prepDays, section = 'produce') => save('stock_prep_rule_save', { p_loc: locationId, p_recipe: recipeId, p_lead_days: leadDays, p_prep_days: prepDays, p_section: section }),
+    prepPlanSet: (locationId, recipeId, day, qty, section = 'produce') => save('stock_prep_plan_set', { p_loc: locationId, p_recipe: recipeId, p_day: day, p_qty: qty, p_section: section }),
     factsSignoff: (locationId, menuItemId, section = 'produce') => save('stock_facts_signoff', { p_loc: locationId, p_menu_item_id: menuItemId, p_section: section }),
     // ── the Drop 3 calls (v5.11.96, contract 2.2) ──
     // purchasing
