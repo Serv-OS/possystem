@@ -1,5 +1,18 @@
 export const CHANGELOG = [
   {
+    v: '5.12.293',
+    date: '12 Dec 2026',
+    items: [
+      'Produce > Prep list is now a prep plan. Today: what to make today. Next 7 days: what to make on each day, from the sales forecast through your recipes, less what is on hand.',
+      'It works in whole batches, and says how many that is: 3 batches, 432 each.',
+      'Set up each made item for the site: Days made ahead (made on Wednesday to use on Friday) and Prep days (any day, or the days you pick). It never makes more than the recipe\'s shelf life keeps.',
+      'Change any day\'s amount. It sticks, shows who changed it, and the days after are worked out again around it. Back to suggested puts it back.',
+      'A red line says when a made item will run out before a new batch can be ready, and which day is short.',
+      'It works for any venue: it reads the venue\'s own recipes, yields and made items.',
+      'Needs the database file 20270122a. Until then the Prep list is today\'s list, as before.',
+    ],
+  },
+  {
     v: '5.12.292',
     date: '12 Dec 2026',
     items: [
