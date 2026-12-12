@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    v: '5.12.294',
+    date: '12 Dec 2026',
+    items: [
+      'Produce > Prep list: a Start from date. Pick a later day to see the prep plan for that week, for example the opening week of a site that has not opened yet.',
+      'A later week uses what is on hand now. Amounts can be changed once a day is within the next 2 weeks.',
+      'Needs the database file 20270123a. Until then the plan starts today, as before.',
+    ],
+  },
+  {
     v: '5.12.293',
     date: '12 Dec 2026',
     items: [

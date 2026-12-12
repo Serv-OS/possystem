@@ -3,7 +3,7 @@
  * forecast flow steps 4 and 5). Pure shaping of stock_prep_plan's answer and the words the screen
  * shows; no React, no data calls, so node --test drives every line (prepPlan.test.js).
  *
- *   plan = { business_day, today_share, days: [{ k, day, dow, amount, source }], basis,
+ *   plan = { business_day, from, ahead, today_share, days: [{ k, day, dow, amount, source }], basis,
  *            rows: [{ recipe_id, site_recipe_id, output_item_id, name, unit, on_hand, batch,
  *                     lead_days, keeps_days, prep_days, need: [], make: [], suggested: [], short: [],
  *                     changed: { k: { qty, by_name, at } }, runs_out_k, runs_out, first_ready_k,
@@ -35,7 +35,10 @@ export function amountText(q) {
 
 /** stock_prep_plan's answer with every figure a number: { businessDay, days, rows }. */
 export function planFromServer(data) {
-  const days = list(data?.days).map((d) => ({ k: num(d?.k), day: String(d?.day || '').slice(0, 10), dow: num(d?.dow), amount: num(d?.amount), source: d?.source || 'none' }))
+  // ahead: how many days after today the plan starts (0 = it starts today; v5.12.294). rel is a
+  // day's distance from today, so 'today' and 'tomorrow' are only ever said about those days.
+  const ahead = Math.max(0, Math.round(num(data?.ahead)));
+  const days = list(data?.days).map((d) => ({ k: num(d?.k), rel: num(d?.k) + ahead, day: String(d?.day || '').slice(0, 10), dow: num(d?.dow), amount: num(d?.amount), source: d?.source || 'none' }))
     .sort((a, b) => a.k - b.k);
   const n = days.length;
   const arr = (v) => Array.from({ length: n }, (_, i) => num(list(v)[i]));
@@ -57,7 +60,7 @@ export function planFromServer(data) {
       ticks: list(r?.ticks).map((t) => ({ id: t?.id ?? null, qty: num(t?.qty), by_name: t?.by_name || '', at: t?.at || null })),
     };
   });
-  return { businessDay: data?.business_day || null, days, rows };
+  return { businessDay: data?.business_day || null, from: data?.from || data?.business_day || null, ahead, days, rows };
 }
 
 /** True when the item is made in batches bigger than one of its unit (a batch of 144, of 10 l). */
@@ -85,13 +88,19 @@ export function makeParts(qty, row) {
   return { main: batchWords(qty, row), sub: unitsWords(qty, row) };
 }
 
-/** 'today', 'tomorrow', then 'Fri 18 Dec', for a day of the plan by its k. */
+/**
+ * 'today', 'tomorrow', then 'Fri 18 Dec', for a day of the plan by its k. k may run past the days
+ * shown (a batch ready next week): the date is counted on from the first day.
+ */
 export function dayName(k, days) {
-  if (k === 0) return 'today';
-  if (k === 1) return 'tomorrow';
-  const d = list(days).find((x) => x.k === k);
-  if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d.day)) return `in ${k} days`;
-  return dayHead(d);
+  const first = list(days)[0];
+  if (!first || !/^\d{4}-\d{2}-\d{2}$/.test(first.day)) return k === 0 ? 'today' : k === 1 ? 'tomorrow' : `in ${k} days`;
+  const rel = k - first.k + num(first.rel, first.k);
+  if (rel === 0) return 'today';
+  if (rel === 1) return 'tomorrow';
+  const [y, m, dd] = first.day.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, dd + (k - first.k)));
+  return dayHead({ day: dt.toISOString().slice(0, 10) });
 }
 
 /** A column head for a day of the plan: 'Sat 12 Dec'. */
@@ -123,13 +132,21 @@ export function warnWords(row, days) {
   return `Short ${shortOn(first, days)}. Make more on an earlier day.`;
 }
 /** A day inside a sentence: 'today', 'tomorrow', 'on Fri 18 Dec'. */
-export const onDay = (k, days) => (k <= 1 ? dayName(k, days) : `on ${dayName(k, days)}`);
+export function onDay(k, days) {
+  const name = dayName(k, days);
+  return name === 'today' || name === 'tomorrow' ? name : `on ${name}`;
+}
 const shortOn = onDay;
+
+/** True when the plan looks ahead: it starts on a later day than today. */
+export const isAhead = (plan) => num(plan?.ahead) > 0;
+
+/** True when a person may set an amount for that day: the database takes today and the 13 days after. */
+export const canChange = (d) => num(d?.rel, 99) <= 13;
 
 /** 'Lasts until Fri 18 Dec' for what is on hand now, '' when it lasts the whole look ahead or there is none to speak of. */
 export function lastsWords(row, days) {
   if (row?.runsOutK == null) return '';
-  if (row.runsOutK === 0) return 'Runs out today';
   return `Runs out ${dayName(row.runsOutK, days)}`;
 }
 
@@ -146,8 +163,7 @@ export function ruleWords(row) {
 export function readyWords(k, row, days) {
   if (!(row?.leadDays > 0)) return '';
   const r = k + row.leadDays;
-  const known = list(days).some((d) => d.k === r);
-  return known ? `for ${dayName(r, days)}` : `for ${row.leadDays} ${row.leadDays === 1 ? 'day' : 'days'} later`;
+  return `for ${dayName(r, days)}`;
 }
 
 /** 'Changed by Jane Tester' for a day a person set, '' otherwise. */

@@ -293,7 +293,9 @@ export function createStockApi(client) {
       read('stock_recipe_card', { p_loc: locationId, p_menu_item_id: menuItemId || null, p_recipe: recipeId || null }),
     prepList: (locationId, day = null) => read('stock_prep_list', { p_loc: locationId, p_day: day || null }),
     // v5.12.293: the prep plan for the next 7 days (20270122a), and its two saves
-    prepPlan: (locationId, days = 7) => read('stock_prep_plan', { p_loc: locationId, p_days: days }),
+    // from (v5.12.294, 20270123a): a later first day to look ahead; left out for today so the call
+    // also reaches a database that still has the two argument function
+    prepPlan: (locationId, days = 7, from = null) => read('stock_prep_plan', from ? { p_loc: locationId, p_days: days, p_from: from } : { p_loc: locationId, p_days: days }),
     batchHow: ({ orgId, sites = null, search = null, after = null } = {}) =>
       read('stock_batch_how', { p_org: orgId, p_sites: nil(sites), p_search: search || null, p_after: after || null, p_limit: 100 }),
     menuProducts: (orgId, search = null, after = null) =>
