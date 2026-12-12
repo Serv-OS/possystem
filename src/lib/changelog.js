@@ -1,5 +1,16 @@
 export const CHANGELOG = [
   {
+    v: '5.12.295',
+    date: '12 Dec 2026',
+    items: [
+      'Purchasing > Order pad: Fill from forecast now works from the sales forecast through your recipes. It adds up what each item needs on the days the order covers, less what is on hand and on order, in whole packs.',
+      'A new site gets suggestions from its first day. It no longer needs weeks of past use.',
+      'Each suggested line says why: for example needs 394 lb in 4d.',
+      'An item the forecast needs none of (no recipe uses it) keeps the old rule: past use, or its par.',
+      'No database file to run.',
+    ],
+  },
+  {
     v: '5.12.294',
     date: '12 Dec 2026',
     items: [
