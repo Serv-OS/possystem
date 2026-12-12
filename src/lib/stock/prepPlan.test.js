@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   WEEK_DAYS, amountText, batchWords, boxToQty, boxUnit, boxValue, changedWords, dayHead, dayName, findRows, hasBatch, lastsWords,
-  leadDaysToSave, makeParts, onDay, planFromServer, prepDaysToSave, readyWords, ruleWords, shortDays, sortRows, todayRow, unitsWords, warnWords,
+  canChange, isAhead, leadDaysToSave, makeParts, onDay, planFromServer, prepDaysToSave, readyWords, ruleWords, shortDays, sortRows, todayRow, unitsWords, warnWords,
 } from './prepPlan.js';
 
 const DAYS = ['2026-12-12', '2026-12-13', '2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18']
@@ -34,7 +34,7 @@ test('the answer comes out as numbers, days in order, changes by day', () => {
   assert.equal(SAUCE.prepDays, null);
   assert.equal(SAUCE.keepsDays, null);
   assert.deepEqual(DOUGH.changed[5], { qty: 576, byName: 'Jane Tester', at: '2026-12-12T14:05:00Z' });
-  assert.deepEqual(planFromServer(null), { businessDay: null, days: [], rows: [] });
+  assert.deepEqual(planFromServer(null), { businessDay: null, from: null, ahead: 0, days: [], rows: [] });
   assert.equal(planFromServer({ days: DAYS, rows: [{ name: 'x', need: [1] }] }).rows[0].need.length, 7);
 });
 
@@ -55,7 +55,8 @@ test('days are named the way people say them', () => {
   assert.equal(dayName(0, PLAN.days), 'today');
   assert.equal(dayName(1, PLAN.days), 'tomorrow');
   assert.equal(dayName(4, PLAN.days), 'Wed 16 Dec');
-  assert.equal(dayName(9, PLAN.days), 'in 9 days');
+  assert.equal(dayName(9, PLAN.days), 'Mon 21 Dec');
+  assert.equal(dayName(3, []), 'in 3 days');
   assert.equal(onDay(0, PLAN.days), 'today');
   assert.equal(onDay(4, PLAN.days), 'on Wed 16 Dec');
   assert.equal(dayHead(PLAN.days[6]), 'Fri 18 Dec');
@@ -81,7 +82,7 @@ test('how the site preps an item reads in one line', () => {
   assert.equal(ruleWords(SAUCE), 'Made the same day. Any day.');
   assert.equal(ruleWords(BREAD), 'Made the same day. Keeps 1 day. Any day.');
   assert.equal(readyWords(2, DOUGH, PLAN.days), 'for Wed 16 Dec');
-  assert.equal(readyWords(5, DOUGH, PLAN.days), 'for 2 days later');
+  assert.equal(readyWords(5, DOUGH, PLAN.days), 'for Sat 19 Dec');
   assert.equal(readyWords(2, SAUCE, PLAN.days), '');
   assert.equal(changedWords(DOUGH, 5), 'Changed by Jane Tester');
   assert.equal(changedWords(DOUGH, 2), '');
@@ -127,4 +128,25 @@ test('a stored unit code reads the way a person says it', () => {
   assert.equal(row.unit, 'fl oz');
   assert.deepEqual(makeParts(768, row), { main: '2 batches', sub: '768 fl oz' });
   assert.equal(boxUnit({ ...row, batch: null }), 'fl oz');
+});
+
+test('a later week never says today or tomorrow, and only near days can be changed (5.12.294)', () => {
+  const later = planFromServer({ business_day: '2026-12-12', from: '2027-01-18', ahead: 37,
+    days: ['2027-01-18', '2027-01-19', '2027-01-20'].map((day, k) => ({ k, day, dow: (1 + k) % 7, amount: 3000, source: 'saved' })),
+    rows: [{ recipe_id: 'r', name: 'Dough ball', unit: 'each', on_hand: 0, batch: 144, lead_days: 2, need: [160, 90, 95], make: [144, 144, 288], short: [160, 90, 0], runs_out_k: 0, first_ready_k: 2, late: true }] });
+  assert.equal(isAhead(later), true);
+  assert.equal(isAhead(PLAN), false);
+  assert.deepEqual(later.days.map((d) => d.rel), [37, 38, 39]);
+  assert.equal(dayName(0, later.days), 'Mon 18 Jan');
+  assert.equal(dayName(1, later.days), 'Tue 19 Jan');
+  assert.equal(onDay(0, later.days), 'on Mon 18 Jan');
+  assert.equal(warnWords(later.rows[0], later.days), 'Runs out Mon 18 Jan. A new batch cannot be ready until Wed 20 Jan.');
+  assert.equal(lastsWords(later.rows[0], later.days), 'Runs out Mon 18 Jan');
+  assert.equal(readyWords(0, later.rows[0], later.days), 'for Wed 20 Jan');
+  assert.equal(canChange(later.days[0]), false);
+  assert.equal(canChange(PLAN.days[6]), true);
+  const near = planFromServer({ business_day: '2026-12-12', from: '2026-12-13', ahead: 1, days: [{ k: 0, day: '2026-12-13', dow: 0 }, { k: 1, day: '2026-12-14', dow: 1 }], rows: [] });
+  assert.equal(dayName(0, near.days), 'tomorrow');
+  assert.equal(dayName(1, near.days), 'Mon 14 Dec');
+  assert.equal(canChange(near.days[1]), true);
 });
