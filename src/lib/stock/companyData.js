@@ -177,6 +177,13 @@ export function createStockApi(client) {
     pausedItems: (locationId) => read('stock_paused_items', { p_location: locationId }),
     goLivePlan: (locationId) => read('stock_golive_plan', { p_location: locationId }),
     importCheck: (jobId, after = null) => read('stock_import_check', { p_job: jobId, p_after: after || null, p_limit: 200 }),
+    // v5.12.289: which of these items a recipe makes (a batch or prep recipe's made item). The Stock
+    // items list says "Made in house" for them where there is no supplier. At most 100 ids a call.
+    madeItems: (itemIds) => {
+      const list = [...new Set((itemIds || []).filter(Boolean))].slice(0, MAX_JOB_IDS);
+      if (!list.length) return Promise.resolve({ data: [], error: null, needsUpdate: false, conflict: null, queued: [] });
+      return table(() => from('stock_co_recipes').select('output_item_id').in('output_item_id', list).is('archived_at', null).limit(1000));
+    },
     categories: (orgId, { archived = false } = {}) => table(() => {
       let q = from('stock_co_categories').select('id, name, accounting_code, gp_target_pct, sort_order, archived_at, row_version').eq('org_id', orgId);
       if (!archived) q = q.is('archived_at', null);

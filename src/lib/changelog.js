@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.289',
+    date: '11 Dec 2026',
+    items: [
+      'Stock items: an item that a recipe makes now says Made in house under Supplier. Before it said None, so a made item looked like an item with a supplier missing.',
+    ],
+  },
+  {
     v: '5.12.288',
     date: '11 Dec 2026',
     items: [
