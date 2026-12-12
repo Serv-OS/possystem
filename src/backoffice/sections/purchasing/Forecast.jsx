@@ -22,7 +22,7 @@ import { dayWords, moneyWords } from '../../../lib/stock/purchasingRules';
 import { forecastReasonWords } from '../../../lib/stock/purchasingWords';
 import { weekStartOf, monthStartYmd, forecastMonths, addDaysYmd, isYmd } from '../../../lib/stock/forecastNav';
 import { loadForecast } from '../../../staff/wfData';
-import { planDays, menuRows, stockRows, basisWords, qtyText } from '../../../lib/stock/forecastPlan';
+import { planDays, menuRows, stockRows, basisWords, qtyText, weekWords, findRows } from '../../../lib/stock/forecastPlan';
 import { PageHead, TableWrap, Th, Td, Btn, Notice, ErrorLine, EmptyLine, TabBar, uiSv as ui } from '../stock/stockUi';
 import ForecastDayModal from './ForecastDayModal';
 import ForecastSourceCard from './ForecastSourceCard';
@@ -50,6 +50,7 @@ export default function Forecast({ orgCtx = null, siteId }) {
   const [plan, setPlan] = useState(null);       // { key, data, error }
   const [show, setShow] = useState('all');      // stock view: all | made | bought
   const [allItems, setAllItems] = useState(false);
+  const [find, setFind] = useState('');         // items and stock views: search by name
 
   useEffect(() => {
     let on = true;
@@ -100,8 +101,8 @@ export default function Forecast({ orgCtx = null, siteId }) {
   }, [view, siteId, weekStart, planKey]);
   const planNow = plan && plan.key === planKey ? plan : null;
   const pDays = useMemo(() => planDays(planNow?.data), [planNow]);
-  const mRows = useMemo(() => menuRows(planNow?.data), [planNow]);
-  const sRows = useMemo(() => stockRows(planNow?.data, show), [planNow, show]);
+  const mRows = useMemo(() => findRows(menuRows(planNow?.data), find), [planNow, find]);
+  const sRows = useMemo(() => findRows(stockRows(planNow?.data, show), find), [planNow, show, find]);
 
   const days = useMemo(() => (weekStart ? Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)) : []), [weekStart]);
   const suggested = useMemo(() => suggestForecast(historyFromRows(hist?.rows), days), [hist, days]);
@@ -153,12 +154,15 @@ export default function Forecast({ orgCtx = null, siteId }) {
             <>
               <div style={{ ...ui.sub, marginBottom: 10 }}>{basisWords(planNow.data)}</div>
               {pDays.some((d) => d.source === 'none') && <div style={{ marginBottom: 10 }}><Notice tone="warn">Some days have no sales forecast and no usual sales to go on, so they show nothing. Set them on the Sales view.</Notice></div>}
-              {view === 'items' && (mRows.length === 0 ? <EmptyLine>Nothing to show for this week yet.</EmptyLine> : (
+              <div style={{ marginBottom: 10, maxWidth: 420 }}>
+                <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder={view === 'items' ? 'Search items' : 'Search stock items'} aria-label={view === 'items' ? 'Search items' : 'Search stock items'} style={ui.input} />
+              </div>
+              {view === 'items' && (mRows.length === 0 ? <EmptyLine>{find.trim() ? 'No item has that name.' : 'Nothing to show for this week yet.'}</EmptyLine> : (
                 <>
                   <TableWrap minWidth={860}>
                     <thead><tr><Th>Item</Th>{pDays.map((d) => <Th key={d.k} right hint={d.source === 'none' ? 'No forecast' : moneyWords(d.amount, symbol)}>{dayWords(d.day)}</Th>)}<Th right>Week</Th></tr></thead>
                     <tbody>
-                      {(allItems ? mRows : mRows.slice(0, 60)).map((r) => (
+                      {(allItems || find.trim() ? mRows : mRows.slice(0, 60)).map((r) => (
                         <tr key={r.id}>
                           <Td strong>{r.name}{!r.hasRecipe && <span style={{ color: 'var(--t3)', fontWeight: 400 }}> (no recipe)</span>}</Td>
                           {r.perDay.map((q, i) => <Td key={i} num>{qtyText(q)}</Td>)}
@@ -167,7 +171,7 @@ export default function Forecast({ orgCtx = null, siteId }) {
                       ))}
                     </tbody>
                   </TableWrap>
-                  {!allItems && mRows.length > 60 && <div style={{ marginTop: 10 }}><Btn small onClick={() => setAllItems(true)}>Show all {mRows.length} items</Btn></div>}
+                  {!allItems && !find.trim() && mRows.length > 60 && <div style={{ marginTop: 10 }}><Btn small onClick={() => setAllItems(true)}>Show all {mRows.length} items</Btn></div>}
                   {(planNow.data.no_recipe || []).length > 0 && <div style={{ ...ui.sub, marginTop: 10 }}>Items with no recipe take no stock in the forecast. Link a recipe to count them.</div>}
                 </>
               ))}
@@ -178,7 +182,7 @@ export default function Forecast({ orgCtx = null, siteId }) {
                       <Btn key={id} small kind={show === id ? 'soft' : 'ghost'} aria-pressed={show === id} onClick={() => setShow(id)}>{label}</Btn>
                     ))}
                   </div>
-                  {sRows.length === 0 ? <EmptyLine>Nothing to show. Stock is counted for items that have a recipe.</EmptyLine> : (
+                  {sRows.length === 0 ? <EmptyLine>{find.trim() ? 'No stock item has that name.' : 'Nothing to show. Stock is counted for items that have a recipe.'}</EmptyLine> : (
                     <TableWrap minWidth={980}>
                       <thead><tr><Th>Stock item</Th><Th>Counted in</Th>{pDays.map((d) => <Th key={d.k} right>{dayWords(d.day)}</Th>)}<Th right>Week</Th><Th right hint="Part of the week that goes into made items">For made items</Th></tr></thead>
                       <tbody>
@@ -187,7 +191,7 @@ export default function Forecast({ orgCtx = null, siteId }) {
                             <Td strong>{r.name}{r.made && <span style={{ color: 'var(--t3)', fontWeight: 400 }}> (made in house)</span>}</Td>
                             <Td grey>{r.unitWord}</Td>
                             {r.perDay.map((q, i) => <Td key={i} num>{qtyText(q)}</Td>)}
-                            <Td num strong>{qtyText(r.total)}</Td>
+                            <Td num strong>{weekWords(r.total, r.unitWord)}</Td>
                             <Td num grey>{qtyText(r.viaTotal)}</Td>
                           </tr>
                         ))}

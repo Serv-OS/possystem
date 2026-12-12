@@ -1,5 +1,15 @@
 export const CHANGELOG = [
   {
+    v: '5.12.292',
+    date: '12 Dec 2026',
+    items: [
+      'Purchasing > Forecast, Stock needed by day: an item kept as single things (dough balls, buns) now shows as that many of them. It showed in its pack, so 1,145 dough balls read as 95.4 (dozen).',
+      'The Week figure now says what it is counted in: 1,145 each, 394 lb, 0.7 cases.',
+      'Items by day and Stock needed by day have a search box.',
+      'A day with almost no sales (a test sale before opening) is no longer learned from, and an open price line or a gift card is no longer planned as an item. Needs the database file 20270121a.',
+    ],
+  },
+  {
     v: '5.12.291',
     date: '11 Dec 2026',
     items: [
