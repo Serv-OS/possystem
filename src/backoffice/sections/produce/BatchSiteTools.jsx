@@ -6,8 +6,8 @@
  *
  * The Batch and prep grid's Prep list button leaves an open record on the scope (go('batches',
  * { open: { prepList: true } })) before it asks which site, so the prep list is open when this
- * strip first renders for that site. A one site company never gets the strip (Batches.jsx routes
- * them straight to BatchesSite).
+ * strip first renders for that site. v5.12.299: a one site company gets the strip with the Prep list
+ * button alone.
  */
 
 import { useEffect, useState } from 'react';
@@ -26,7 +26,22 @@ export default function BatchSiteTools({ siteId, orgCtx, children }) {
   const take = sc.takeOpen;
   useEffect(() => { take?.('batches'); }, [take, siteId]);
 
-  if (!sc.multi) return children;
+  // v5.12.299: a one site company gets the strip too, with the Prep list alone (the forecast prep plan
+  // is for every company). Print labels stays with multi site companies, as before.
+  if (!sc.multi) {
+    return (
+      <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--bg0)' }}>
+        <div style={strip}>
+          <div style={inner} data-testid="batch-site-tools">
+            <span style={{ flex: '1 1 200px', minWidth: 0 }}>What to make today and over the next 7 days, from the sales forecast.</span>
+            <Btn small kind="soft" onClick={() => setPrepOpen(true)}>Prep list</Btn>
+          </div>
+        </div>
+        <div style={{ flex: 1, minHeight: 0 }}>{children}</div>
+        {prepOpen && siteId && <PrepList siteId={siteId} onClose={() => setPrepOpen(false)} />}
+      </div>
+    );
+  }
   const siteName = sc.siteName(siteId) || 'this site';
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--bg0)' }}>

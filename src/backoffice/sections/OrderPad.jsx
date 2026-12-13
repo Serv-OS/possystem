@@ -45,7 +45,7 @@ import { fetchParLevels } from '../../lib/stock/counts';
 import { fetchPurchaseOrders, createOrdersFromBasket, setPOStatus, fnErrorText } from '../../lib/stock/purchasing';
 import { pickSupplierProduct } from '../../lib/stock/costing';
 import { outstandingOnOrder } from '../../lib/stock/onOrder';
-import { coverFromRules, nextDelivery, rulesFromDeliveryDays, daysAfter, normDeliveryDays, packContent, packContentInBase, suggestPacks, createOrdersToast, DAY_LABEL } from '../../lib/stock/purchasingRules';
+import { coverFromRules, nextDelivery, rulesFromDeliveryDays, daysAfter, normDeliveryDays, packContent, packContentInBase, suggestPacks, oneSiteParExtras, createOrdersToast, DAY_LABEL } from '../../lib/stock/purchasingRules';
 import { basketRules, padSupplierOf, padNext, parForDay, basketFromLines, linesOfBasket, lastOrderTo, scaleOverDays, moneyWords } from '../../lib/stock/purchasingRules'; // d3 multi
 import { historyFromRows, suggestForecast, baselineFor } from '../../../supabase/functions/_shared/salesForecast.js'; // d3 multi
 import { needByItem } from '../../lib/stock/forecastPlan'; // v5.12.295: the forecast need through the recipes, every company
@@ -160,6 +160,7 @@ function OrderPadScreen({ siteId = null } = {}) {
   // null until resolved, and buildScheduleCtx(null) is the Europe/London default.
   const [venueTz, setVenueTz] = useState(null);
   const [planNeed, setPlanNeed] = useState({}); // v5.12.295: item id -> the forecast need per day from today (base units)
+  const [dayPars, setDayPars] = useState({}); // v5.12.299: one site: item id -> { par_by_weekday, cover_days }
   const [ctx, setCtx] = useState(null); // d3 multi: stock_order_pad_context (one read, multi only)
   const [ctxError, setCtxError] = useState(null); // d3 multi
   const [fScale, setFScale] = useState(1); // d3 multi: forecast over the usual days
@@ -185,6 +186,9 @@ function OrderPadScreen({ siteId = null } = {}) {
     // v5.12.295: what the sales forecast needs of each item for the next 14 days, through the recipes.
     // A database without it, or a failed read, leaves the pad on past use exactly as before.
     stockApi.forecastPlan(loc, null, 14).then((fp) => setPlanNeed(fp.error ? {} : needByItem(fp.data))).catch(() => setPlanNeed({}));
+    // v5.12.299: a one site company's pars by day (set on the item's Stock tab) come from the same read
+    // the multi site pad uses. A failed read, or a database without it, leaves the pad as it was.
+    if (!multi && loc) stockApi.orderPadContext(loc).then((cx) => setDayPars(cx.error ? {} : Object.fromEntries((cx.data?.items || []).map((x) => [x.inventory_item_id, x])))).catch(() => setDayPars({}));
     const byId = Object.fromEntries((its || []).map(i => [i.id, i]));
     const { byItem: oo, stale } = outstandingOnOrder(pos, byId, { todayYmd: buildScheduleCtx(cfg?.timezone).ymd });
     // v5.11.89 (Drop 1): what is paused at this site today. Multi site companies only (a database
@@ -210,6 +214,18 @@ function OrderPadScreen({ siteId = null } = {}) {
   const multiRules = useCallback((sid) => { const sup = multi ? padSupplierOf(ctx, sid) : null; return sup && Array.isArray(sup.rules) && sup.rules.length ? { rules: sup.rules, exceptions: sup.exceptions || [] } : {}; }, [multi, ctx]); // d3 multi
   const nextOf = useCallback((sid) => padNext(padSupplierOf(ctx, sid), buildScheduleCtx(venueTz), ctx?.tz || venueTz), [ctx, venueTz]); // d3 multi
   const multiSug = useCallback((it, sp) => { if (!multi || !sp) return {}; const x = ctxItems.get(it.id); const nx = nextOf(sp.supplierId); return { forecastScale: fScale, deliveryDow: nx ? nx.deliveryDow : undefined, ...(x?.par_by_weekday ? { parByWeekday: x.par_by_weekday } : {}), ...(Number(x?.cover_days) > 0 ? { coverDaysPar: Number(x.cover_days) } : {}) }; }, [multi, ctxItems, nextOf, fScale]); // d3 multi
+
+  // v5.12.299: a one site company's par by day. Only an item with a par for the day its next delivery
+  // lands (tomorrow when the supplier has no delivery days, the pad's own expected date), or with days
+  // of cover, gets anything: every other item keeps exactly the sum it had.
+  const oneSug = useCallback((it, sp) => {
+    if (multi || !sp) return {};
+    const x = dayPars[it.id];
+    if (!x) return {};
+    const now = buildScheduleCtx(venueTz);
+    const nx = nextDelivery({ rules: rulesFromDeliveryDays(supById[sp.supplierId]?.deliveryDays, supById[sp.supplierId]?.cutoffTime), nowVenue: now });
+    return oneSiteParExtras(x, { deliveryDow: nx?.deliveryDow ?? null, todayDow: now.isoDay % 7 });
+  }, [multi, dayPars, supById, venueTz]);
 
   // v5.5.925 — you don't ORDER a made-here item, you MAKE it. A burger patty in a
   // supplier ordering list was the production model leaking into purchasing; its
@@ -243,11 +259,11 @@ function OrderPadScreen({ siteId = null } = {}) {
     const pz = paused.get(it.id) || null;
     const sug = pz
       ? { needBase: 0, suggestedPacks: 0, covered: false, effCover: (Number(coverDays) || 0) + (Number(safetyDays) || 0), hasShape: false }
-      : suggestPacks({ onHand, onOrder: oo, avgDaily, profile: prof, todayDow, coverDays, safetyDays, par, perPack: sp ? perPack : null, needByDay: planNeed[it.id] || null, ...multiSug(it, sp) });
+      : suggestPacks({ onHand, onOrder: oo, avgDaily, profile: prof, todayDow, coverDays, safetyDays, par, perPack: sp ? perPack : null, needByDay: planNeed[it.id] || null, ...multiSug(it, sp), ...oneSug(it, sp) });
     // fc: the suggestion came from the sales forecast; then Use a day is the forecast's, never past use x a scale
     const fc = !!sug.fromForecast;
     return { it, allSps, sp, perPack, onHand, fc, expected: sug.expectedBase || 0, avgDaily: fc ? sug.forecastPerDay : avgDaily, prof: fc ? null : sug.hasShape ? prof : null, par, oo, sched, coverDays, effCover: sug.effCover, needBase: sug.needBase, suggestedPacks: sug.suggestedPacks, covered: sug.covered, paused: pz };
-  }); }, [items, usage, weekday, pars, onOrder, days, safetyDays, supplierOverride, supById, venueTz, paused, multiRules, multiSug, planNeed]);
+  }); }, [items, usage, weekday, pars, onOrder, days, safetyDays, supplierOverride, supById, venueTz, paused, multiRules, multiSug, oneSug, planNeed]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();

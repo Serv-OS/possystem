@@ -35,6 +35,7 @@ import {
   setInventoryOnHand, fetchItemMovements, movementLabel, fetchStockUnits,
 } from '../../../../lib/stock/data';
 import { fetchParLevels, upsertParLevel } from '../../../../lib/stock/counts';
+import OneSiteParByDay from './OneSiteParByDay'; // v5.12.299: par by day for a one site company
 import { areasReady, fetchAreas, fetchAreaHoldings, assignItemArea } from '../../../../lib/stock/areas';
 import { legacyAreaFor, areasBelowZero } from '../../../../lib/stock/areaRules';
 import { reportSave } from '../../../../lib/saveHealth';
@@ -564,6 +565,9 @@ function StockTab({ draft, locId, onChanged, showToast, areas = null, holdings =
     if (error) { setParBase(prevBase); showToast?.('Par / reorder point NOT saved', 'error'); }
   };
   const parUnitLabel = (countOpts.find(o => o.token === countUnit)?.label) || draft.baseUnit;
+  // v5.12.299: how many base units one of the counting unit holds (the Par by day sheet types in it)
+  let parPackQty = null;
+  if (countUnit !== draft.baseUnit) { try { const one = toBase(1, countUnit, uomItem); parPackQty = Number.isFinite(one) && one > 0 ? one : null; } catch { parPackQty = null; } }
 
   const applyCount = async () => {
     if (countBase == null || !(countBase >= 0)) { showToast?.('Enter a count', 'error'); return; }
@@ -631,6 +635,8 @@ function StockTab({ draft, locId, onChanged, showToast, areas = null, holdings =
         <Field label={draft.kind === 'MADE' ? `Make more when below (${parUnitLabel})` : `Reorder at (${parUnitLabel})`}>
           <input type="number" min="0" step="any" value={parEdit.reorderPoint} onChange={e => setParEdit(p => ({ ...p, reorderPoint: e.target.value }))} onBlur={() => savePar(parEdit)} placeholder="min before reorder" style={{ ...fieldStyle, width: 140 }} />
         </Field>
+        {/* v5.12.299: a par for each day of the week, or days of cover, with Suggest from the forecast */}
+        {draft.kind !== 'MADE' && <OneSiteParByDay item={{ id: draft.id, name: draft.name }} locId={locId} packQty={parPackQty} unit={parUnitLabel} showToast={showToast} />}
         {countUnit !== draft.baseUnit && parBase.parLevel !== '' && (
           <div style={{ fontSize:15, color: 'var(--t4)', paddingBottom: 10 }}>
             = {Math.round(Number(parBase.parLevel) * 1000) / 1000} {draft.baseUnit} par

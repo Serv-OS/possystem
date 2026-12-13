@@ -1,5 +1,17 @@
 export const CHANGELOG = [
   {
+    v: '5.12.299',
+    date: '12 Dec 2026',
+    items: [
+      'The sales forecast flow now works for a company with ONE site too. Before, three parts of it only showed for a company with two or more sites.',
+      'Purchasing > Forecast: open to a one site company. Sales by day, Items by day and Stock needed by day.',
+      'Produce > Batches: a Prep list button for a one site company. What to make today and over the next 7 days, with change a day and Set up.',
+      'Stock item, Stock tab: a Par by day button for a one site company, with Suggest from the forecast. A par for each day of the week, or days of cover.',
+      'Order pad, one site: the par for the day the next delivery lands tops the order up. An item with no par by day is worked out exactly as before.',
+      'No database file is needed.',
+    ],
+  },
+  {
     v: '5.12.298',
     date: '12 Dec 2026',
     items: [

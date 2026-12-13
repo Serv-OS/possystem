@@ -63,28 +63,48 @@ test('stockAccessOf: null while loading (ready false, multi false); the scope\'s
   assert.equal(stockAccessOf({ multi: true, kitchens: ['k1'] }).reachesKitchen, false, 'no sites: reaches no kitchen');
 });
 
-test('one site company (and while the scope loads or fails): the filtered sidebar is today\'s, row for row', () => {
+// v5.12.299 (Peter: the forecast flow works for anyone, one site or many): Purchasing > Forecast opens
+// for a one site company once its stock scope has loaded. Everything else is today's, row for row.
+const FORECAST_ROW = ['forecast', 'Forecast'];
+const withForecast = (nav) => nav.map((r) => {
+  if (r.label !== 'Purchasing' || !r.children) return r;
+  const kids = r.children.slice();
+  kids.splice(kids.findIndex((c) => c[0] === 'suppliers'), 0, FORECAST_ROW);
+  return { ...r, children: kids };
+});
+
+test('one site company (and while the scope loads or fails): the filtered sidebar is today\'s plus Forecast, row for row', () => {
   for (const [who, profile] of Object.entries(PEOPLE)) {
     const today = filterNav(NAV_IA, profile);
     for (const [state, stock] of [['loading', STOCK.loading], ['failed', STOCK.failed], ['one site', STOCK.oneSite]]) {
       const withStock = { ...profile, stock };
-      assert.deepEqual(filterNav(NAV_IA, withStock), today, `${who}, ${state}`);
+      const loaded = state !== 'loading';
+      assert.deepEqual(filterNav(NAV_IA, withStock), loaded ? withForecast(today) : today, `${who}, ${state}`);
       assert.equal(firstAllowedRoute(withStock), firstAllowedRoute(profile), `${who}, ${state}: the same landing page`);
-      for (const id of allRoutes) assert.equal(canOpenRoute(id, withStock), canOpenRoute(id, profile), `${who}, ${state}: ${id}`);
+      for (const id of allRoutes) {
+        if (id === 'forecast' && loaded) continue;
+        assert.equal(canOpenRoute(id, withStock), canOpenRoute(id, profile), `${who}, ${state}: ${id}`);
+      }
+      // Forecast: open once the scope has loaded, for a login whose sections reach Purchasing
+      const a = allowedKeys(profile);
+      assert.equal(canOpenRoute('forecast', withStock), loaded && (a === null || a.includes('purchasing')), `${who}, ${state}: forecast`);
       assert.equal(STOCK_REPORTS_ALIAS(STOCK_REPORTS_ROUTE, withStock), STOCK_REPORTS_ROUTE, `${who}, ${state}: Inventory > Reports stays itself`);
     }
   }
-  // the owner's sidebar is NAV_IA less the Multi site menu, the Drop 3 stock routes and Stock and GP;
-  // added by name, less only the stock routes (Stock and GP still hidden)
-  assert.deepEqual(filterNav(NAV_IA, { ...PEOPLE.owner, stock: STOCK.oneSite }), NAV_NO_MSM);
+  // the owner's sidebar is NAV_IA less the Multi site menu, the other Drop 3 stock routes and Stock and
+  // GP; added by name, less only those stock routes (Stock and GP still hidden)
+  const STILL_GATED = STOCK_GATED.filter((id) => id !== 'forecast');
+  assert.deepEqual(filterNav(NAV_IA, { ...PEOPLE.owner, stock: STOCK.oneSite }), without(NAV_IA, [MSM_ROUTE, ...STILL_GATED, STOCK_GP_ROUTE]));
   const named = { ...PEOPLE.owner, multiSiteMenu: { canOpen: true }, stock: STOCK.oneSite };
-  assert.deepEqual(filterNav(NAV_IA, named), NAV_NO_STOCK3, 'added by name: today\'s sidebar, Stock and GP still hidden');
-  for (const id of STOCK_GATED) for (const stock of [STOCK.loading, STOCK.failed, STOCK.oneSite]) assert.equal(canOpenRoute(id, { ...PEOPLE.owner, stock }), false, id);
+  assert.deepEqual(filterNav(NAV_IA, named), without(NAV_IA, [...STILL_GATED, STOCK_GP_ROUTE]), 'added by name: today\'s sidebar plus Forecast, Stock and GP still hidden');
+  for (const id of STILL_GATED) for (const stock of [STOCK.loading, STOCK.failed, STOCK.oneSite]) assert.equal(canOpenRoute(id, { ...PEOPLE.owner, stock }), false, id);
+  assert.equal(canOpenRoute('forecast', { ...PEOPLE.owner, stock: STOCK.loading }), false, 'Forecast waits for the scope');
+  assert.equal(canOpenRoute('forecast', { ...PEOPLE.owner }), false, 'no stock scope at all: no');
   // a multi site company whose scope is not ready yet: still no
   for (const id of STOCK_GATED) assert.equal(canOpenRoute(id, { ...PEOPLE.owner, stock: { ...STOCK.kitchenAll, ready: false } }), false, `${id} while loading`);
-  // Purchasing stays today's five
+  // Purchasing is today's five plus Forecast
   const purchasing = filterNav(NAV_IA, { ...PEOPLE.owner, stock: STOCK.oneSite }).find((r) => r.label === 'Purchasing');
-  assert.deepEqual(purchasing.children, [['order-pad', 'Order pad'], ['suppliers', 'Suppliers'], ['purchase-orders', 'Orders'], ['invoices', 'Invoices'], ['price-changes', 'Price changes']]);
+  assert.deepEqual(purchasing.children, [['order-pad', 'Order pad'], FORECAST_ROW, ['suppliers', 'Suppliers'], ['purchase-orders', 'Orders'], ['invoices', 'Invoices'], ['price-changes', 'Price changes']]);
   // and the labels stay today's
   const produce = filterNav(NAV_IA, { ...PEOPLE.owner, stock: STOCK.oneSite }).find((r) => r.label === 'Produce');
   assert.deepEqual(produce.children, [['recipes', 'Recipes'], ['batches', 'Batches']]);
