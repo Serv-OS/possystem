@@ -618,6 +618,15 @@ export function parByDayValue(typed, countPack) {
   return { value: Object.keys(out).length ? out : null };
 }
 
+/**
+ * v5.12.299: one site's row out of stock_item_detail's answer (its par_by_weekday and cover_days),
+ * {} when the answer holds none for that site. The one site Par by day button reads it.
+ */
+export function siteRowOf(detail, locId) {
+  const rows = Array.isArray(detail?.sites) ? detail.sites : [];
+  return rows.find((x) => x && locId != null && String(x.location_id) === String(locId)) || {};
+}
+
 const DOW_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const DOW_ORDER = [1, 2, 3, 4, 5, 6, 0];
 

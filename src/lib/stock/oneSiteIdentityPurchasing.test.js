@@ -52,7 +52,7 @@ const MARK = '// d3 multi';
 // [newText, oldText]: every changed line of OrderPad.jsx outside the marked lines.
 const RESTORE = [
   // the three the contract names: the import line and the two delivery rule lines
-  ["import { coverFromRules, nextDelivery, rulesFromDeliveryDays, daysAfter, normDeliveryDays, packContent, packContentInBase, suggestPacks, createOrdersToast, DAY_LABEL } from '../../lib/stock/purchasingRules';",
+  ["import { coverFromRules, nextDelivery, rulesFromDeliveryDays, daysAfter, normDeliveryDays, packContent, packContentInBase, suggestPacks, oneSiteParExtras, createOrdersToast, DAY_LABEL } from '../../lib/stock/purchasingRules';",
     "import { coverDaysFromSchedule, nextDeliveryYmd, normDeliveryDays, packContent, packContentInBase, suggestPacks, createOrdersToast, DAY_LABEL } from '../../lib/stock/purchasingRules';"],
   ['    const sched = sp ? coverFromRules({ rules: rulesFromDeliveryDays(supById[sp.supplierId]?.deliveryDays, supById[sp.supplierId]?.cutoffTime), nowVenue: buildScheduleCtx(venueTz), ...multiRules(sp.supplierId) }) : null;',
     '    const sched = sp ? coverDaysFromSchedule(supById[sp.supplierId]?.deliveryDays, todayDow) : null;'],
@@ -92,7 +92,12 @@ test('OrderPad: every multi site piece is marked; the one site words and calls a
   for (const l of marked) assert.doesNotMatch(l, /[\u2013\u2014]/, `no long dash in a new line: ${l.slice(0, 60)}`);
   // nothing unmarked calls a multi only thing
   const unmarked = body.split('\n').filter((l) => !l.includes(MARK)).join('\n');
-  for (const name of ['orderPadContext', 'submitOrder', 'OrderPadWhichSite', 'BudgetBar', 'BasketRulesLine', 'SavedListsMenu', 'OrderManySites', 'padScale', 'sendMulti', 'HEADERS_MULTI_OF']) {
+  // v5.12.299: the one site pad reads its pars by day through orderPadContext too, on ONE unmarked line,
+  // and uses nothing else of the answer
+  assert.equal(count(unmarked, 'orderPadContext'), 1, 'one unmarked read: the one site pars by day');
+  assert.match(unmarked, /if \(!multi && loc\) stockApi\.orderPadContext\(loc\)\.then\(\(cx\) => setDayPars\(/);
+  assert.match(unmarked, /const oneSug = useCallback\(\(it, sp\) => \{\n {4}if \(multi \|\| !sp\) return \{\};/, 'multi site: the one site par by day adds nothing');
+  for (const name of ['submitOrder', 'OrderPadWhichSite', 'BudgetBar', 'BasketRulesLine', 'SavedListsMenu', 'OrderManySites', 'padScale', 'sendMulti', 'HEADERS_MULTI_OF']) {
     assert.ok(!unmarked.includes(name), `${name} is only on marked lines`);
   }
   // the one site path never calls the database's submit or the order pad context

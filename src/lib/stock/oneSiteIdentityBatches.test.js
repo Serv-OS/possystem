@@ -82,7 +82,8 @@ test('the router: Loading, then today\'s screen for a one site company, the grid
   assert.deepEqual(lines, [
     'const sc = useStockScope();',
     "if (!sc.ready) return <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>Loading…</div>;",
-    'if (!sc.multi) return <BatchesSite siteId={siteId} />;',
+    // v5.12.299: today's screen under the strip with the Prep list button (the forecast prep plan is for every company)
+    'if (!sc.multi) return <BatchSiteTools siteId={siteId || sc.oneSite?.id || null} orgCtx={orgCtx}><BatchesSite siteId={siteId} /></BatchSiteTools>;',
     'if (!sc.oneSite) return <BatchHowGrid orgCtx={orgCtx} />;',
     'return <BatchSiteTools siteId={sc.oneSite.id} orgCtx={orgCtx}><BatchesSite key={sc.oneSite.id} siteId={sc.oneSite.id} /></BatchSiteTools>;',
   ], 'exactly the contract\'s router, nothing before the one site branch');
