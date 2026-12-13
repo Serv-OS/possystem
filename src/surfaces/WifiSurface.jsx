@@ -10,6 +10,7 @@
 // Mirrors the Review Manager surface pattern (branded light card, venue online_branding).
 
 import { useEffect, useMemo, useState } from 'react';
+import { venueDisplayName } from '../lib/venueDisplayName';
 import { supabase, viaWifiPortal } from '../lib/supabase';
 import { Icon } from '../components/ServOSIcons';
 
@@ -60,7 +61,7 @@ function ageFrom(dob) {
 
 export default function WifiSurface({ location }) {
   const brand = location.online_branding || {};
-  const venueName = location.name || 'us';
+  const venueName = venueDisplayName(location, 'us');
   const unifi = useMemo(readUnifiParams, []);
 
   const [cfg, setCfg] = useState(null);

@@ -1,6 +1,6 @@
 import { useState, useEffect, lazy, Suspense } from 'react';
 import { VERSION } from '../lib/version';
-import { supabase, RECOVERY_LANDING } from '../lib/supabase';
+import { supabase, platformSupabase, RECOVERY_LANDING } from '../lib/supabase';
 import BOLogin from '../backoffice/BOLogin';
 import SecondStepGate from '../components/secondStep/SecondStepGate';
 import AdminSecondSteps from './sections/AdminSecondSteps';
@@ -23,6 +23,8 @@ import { defaultTimezoneFor } from '../lib/timezones';
 // 5 Nov 2026: Delete organisation: all locations and wipe all data. The screen only asks the
 // org-admin function; the wipe runs on the server (SQL 20261125a Ops, 20261125b Platform).
 import { callOrgAdmin } from '../lib/orgAdmin';
+import { saveLocation } from '../lib/locationAdmin';
+import { namesDiffer, cleanName } from '../lib/venueDisplayName';
 import { ORG_WIPE_TITLE, LOCATION_WIPE_TITLE, nameMatches, wipeSummary, wipeDoneLine } from '../lib/orgWipeRules';
 
 // v5.11.75: loaded only when a company is opened here, so the Multi site menu code never rides in
@@ -284,9 +286,25 @@ function AdminPanel({ authUser }) {
     setLoading(false);
   };
 
+  const [platformNames, setPlatformNames] = useState({});
   const loadLocations = async (orgId) => {
     const { data } = await sbFetch(`locations?select=*,subscriptions(plan,gmv_this_month),location_features(feature,price_per_month)&org_id=eq.${orgId}&order=created_at.asc`);
-    setLocations(Array.isArray(data) ? data : []);
+    const rows = Array.isArray(data) ? data : [];
+    setLocations(rows);
+    // The Platform copy of each venue's name, so a venue showing two names is seen here.
+    try {
+      const ids = rows.map(r => r.id);
+      if (platformSupabase && ids.length) {
+        const [a, b] = await Promise.all([
+          platformSupabase.from('locations').select('id, ops_location_id, name').in('ops_location_id', ids),
+          platformSupabase.from('locations').select('id, ops_location_id, name').in('id', ids),
+        ]);
+        const map = {};
+        for (const r of (b.data || [])) map[r.id] = r.name;
+        for (const r of (a.data || [])) map[r.ops_location_id] = r.name;
+        setPlatformNames(map);
+      } else setPlatformNames({});
+    } catch { setPlatformNames({}); }
   };
 
   const loadUsers = async (orgId) => {
@@ -349,13 +367,25 @@ function AdminPanel({ authUser }) {
   };
 
   // ── Rename org ──────────────────────────────────────────────────────────────
+  // 12 Dec 2026 (Peter: "I have updated the name of a location and a company and it has not changed
+  // on the various places WHY"). The name lives twice: the Ops database (POS, Back Office) and the
+  // Platform database (online ordering, appearance, billing, the venue switcher). This screen wrote
+  // the Ops copy only and ignored every error. Now both copies are written and a failure is said.
   const saveRenameOrg = async () => {
-    if (!editingOrg?.name?.trim()) return;
-    await sbFetch(`organisations?id=eq.${editingOrg.id}`, { method:'PATCH', body:{ name: editingOrg.name.trim() }, prefer:'' });
+    const name = cleanName(editingOrg?.name);
+    if (!name) return;
+    const id = editingOrg.id;
+    const { error: e1 } = await sbFetch(`organisations?id=eq.${id}`, { method:'PATCH', body:{ name }, prefer:'' });
+    if (e1) return err(`The organisation was not renamed: ${e1.message || 'the database refused the change'}`);
     setEditingOrg(null);
     await loadOrgs();
-    if (selectedOrg?.id === editingOrg.id) setSelectedOrg(o => ({ ...o, name: editingOrg.name.trim() }));
-    ok('✓ Organisation renamed');
+    if (selectedOrg?.id === id) setSelectedOrg(o => ({ ...o, name }));
+    try {
+      await callOrgAdmin('sync_org_name', { org_id: id });
+      ok('✓ Organisation renamed everywhere');
+    } catch (e) {
+      err(`Renamed on the POS and in Back Office. The copy customers and billing see did NOT change: ${e.message}`);
+    }
   };
 
   // ── Delete org: all locations and wipe all data ─────────────────────────────
@@ -405,14 +435,28 @@ function AdminPanel({ authUser }) {
 
   // ── Rename location ──────────────────────────────────────────────────────────
   const saveRenameLocation = async () => {
-    if (!editingLoc?.name?.trim()) return;
+    const name = cleanName(editingLoc?.name);
+    if (!name) return;
     const renamedId = editingLoc.id;
-    await sbFetch(`locations?id=eq.${renamedId}`, { method:'PATCH', body:{ name: editingLoc.name.trim() }, prefer:'' });
+    const { error: e1 } = await sbFetch(`locations?id=eq.${renamedId}`, { method:'PATCH', body:{ name }, prefer:'' });
+    if (e1) return err(`The location was not renamed: ${e1.message || 'the database refused the change'}`);
     setEditingLoc(null);
+    // The second copy (online ordering, appearance, billing, the venue switcher), through the same
+    // server function Back Office saves a venue with. It also renames the venue's text service.
+    const second = await saveLocation(renamedId, { name });
     await loadLocations(selectedOrg.id);
-    const service = await ensureOtpService(renamedId);
-    if (service && service.ok === false) err(`✓ Location renamed, but ${service.words} Open Back Office > Messages > Verification code and press Fix.`);
-    else ok(`✓ Location renamed${service?.words ? `. ${service.words}` : ''}`);
+    if (second.error) return err(`Renamed on the POS and in Back Office. The copy customers see did NOT change: ${second.error.message}. Press "Make them match" on the location to try again.`);
+    const service = second.service || await ensureOtpService(renamedId);
+    if (service && service.ok === false) err(`✓ Location renamed everywhere, but ${service.words} Open Back Office > Messages > Verification code and press Fix.`);
+    else ok(`✓ Location renamed everywhere${service?.words ? `. ${service.words}` : ''}`);
+  };
+
+  // The same repair for a venue whose two copies already differ (shown under its name).
+  const matchLocationName = async (loc) => {
+    const second = await saveLocation(loc.id, { name: cleanName(loc.name) });
+    if (second.error) return err(`Could not update the copy customers see: ${second.error.message}`);
+    await loadLocations(selectedOrg.id);
+    ok(`✓ "${loc.name}" now shows the same name everywhere`);
   };
 
   // ── Delete location and wipe all its data (same screen as the organisation) ──
@@ -713,6 +757,12 @@ function AdminPanel({ authUser }) {
                               ) : (
                                 <>
                                   <div style={{ fontSize:15, fontWeight:700, color:'var(--t1)' }}>{loc.name}</div>
+                                  {namesDiffer(loc.name, platformNames[loc.id]) && (
+                                    <span style={{ display:'inline-flex', alignItems:'center', gap:8, fontSize:12, color:'#f5a623' }}>
+                                      Customers and billing still see "{platformNames[loc.id]}"
+                                      <button onClick={() => matchLocationName(loc)} style={{ ...S.btn, ...S.btnPrimary, padding:'3px 10px', fontSize:11 }}>Make them match</button>
+                                    </span>
+                                  )}
                                   <div style={{ display:'flex', gap:8, alignItems:'center' }}>
                                     {/* The venue's permanent public ID. Paste this into the CRM record
                                         when the venue is set up: it is how support knows which site is

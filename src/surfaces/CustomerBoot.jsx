@@ -30,6 +30,7 @@ import CateringSurface from './catering/CateringSurface';
 import WaitlistJoinSurface from './waitlist/WaitlistJoinSurface';
 import BookingWidget from './online/BookingWidget';
 import { counterCollect } from '../lib/counterOrder';
+import { venueDisplayName } from '../lib/venueDisplayName';
 import { Icon } from '../components/ServOSIcons';
 
 export default function CustomerBoot({ slug, mode, tableId }) {
@@ -114,7 +115,7 @@ export default function CustomerBoot({ slug, mode, tableId }) {
 
   // Surface enabled check
   if (mode === 'online' && !loc.online_enabled) {
-    return <CustomerShell><ErrorState icon="ban" title="Online ordering not enabled" body={<>Visit {loc.name} in person, or contact them directly.</>}/></CustomerShell>;
+    return <CustomerShell><ErrorState icon="ban" title="Online ordering not enabled" body={<>Visit {venueDisplayName(loc)} in person, or contact them directly.</>}/></CustomerShell>;
   }
   if (mode === 'qr' && !loc.qr_enabled) {
     return <CustomerShell><ErrorState icon="ban" title="Table-side ordering not available" body={<>Please order with a server.</>}/></CustomerShell>;
@@ -180,7 +181,7 @@ function CustomerShell({ children, location }) {
       {location && (
         <div style={{ marginBottom:24, textAlign:'center' }}>
           {t?.logo && <img src={t.logo} alt="" style={{ height:52, maxWidth:180, objectFit:'contain', marginBottom:10 }}/>}
-          <div style={{ fontSize:24, fontWeight:800 }}>{t?.companyName || location.name}</div>
+          <div style={{ fontSize:24, fontWeight:800 }}>{t?.companyName || venueDisplayName(location)}</div>
           {(t?.showPoweredBy !== false) && (
             <div style={{ fontSize:12, opacity:.55, marginTop:4 }}>
               Powered by Serv OS
@@ -252,7 +253,7 @@ function ClosedScreen({ location, nextOpens, canOrderAhead, onEnter }) {
       WebkitOverflowScrolling:'touch', containerType:'inline-size',
       background:'var(--bg)', color:'var(--ink)', fontFamily: BODY_FONT,
     }}>
-      <MenuHeader theme={mt} name={location.name} pills={[{ label: fmt ? `Closed · opens ${fmt}` : 'Closed' }]}/>
+      <MenuHeader theme={mt} name={venueDisplayName(location)} pills={[{ label: fmt ? `Closed · opens ${fmt}` : 'Closed' }]}/>
       <div style={{ maxWidth:560, margin:'0 auto', padding:'18px 16px 56px' }}>
         <div style={{
           background:'var(--card)', border:'1px solid var(--line)', borderRadius:16,
