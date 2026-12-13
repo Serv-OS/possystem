@@ -10,6 +10,7 @@
 // the venue's brand accent); reuses the venue's online_branding for logo/colour.
 
 import { useEffect, useState } from 'react';
+import { venueDisplayName } from '../lib/venueDisplayName';
 import { supabase } from '../lib/supabase';
 import { Icon } from '../components/ServOSIcons';
 
@@ -38,7 +39,7 @@ export default function ReviewSurface({ location }) {
   const reviewLogo = brand.review_logo_url || null;
   const logo = reviewLogo || brand.logo_url || null;
   const rawLogo = !!reviewLogo;
-  const venueName = location.name || 'us';
+  const venueName = venueDisplayName(location, 'us');
 
   const [cfg, setCfg] = useState(null);
   const [phase, setPhase] = useState('rate');   // rate | sending | happy | unhappy | private_sent

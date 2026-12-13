@@ -1,5 +1,16 @@
 export const CHANGELOG = [
   {
+    v: '5.12.298',
+    date: '12 Dec 2026',
+    items: [
+      'One name everywhere. Renaming a location or an organisation in Company Admin now changes it on the POS, in Back Office AND on online ordering, appearance, billing and the venue switcher. Before, the second copy kept the old name.',
+      'The Display name in Appearance is now what customers see on every page: online ordering, the closed page, QR, catering, bookings, the waitlist, reviews and guest WiFi. Before, only the preview, the website builder and gift cards used it.',
+      'Company Admin says so when a rename did not reach the second copy, instead of always saying renamed.',
+      'A location that holds two different names shows a warning in Company Admin with a Make them match button.',
+      'The organisation rename needs the org-admin function deployed. Until then it says the second copy did not change.',
+    ],
+  },
+  {
     v: '5.12.297',
     date: '12 Dec 2026',
     items: [

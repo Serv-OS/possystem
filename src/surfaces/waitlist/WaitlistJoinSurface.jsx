@@ -18,6 +18,7 @@
 // than throwing, so this surface degrades softly when 20260623v isn't applied yet.
 
 import { useEffect, useMemo, useState } from 'react';
+import { venueDisplayName } from '../../lib/venueDisplayName';
 import SmsConsentNote from '../../components/SmsConsentNote';   // 5.12.262: US text consent line
 import { ensureAuthToken } from '../../lib/supabase';
 import {
@@ -58,7 +59,7 @@ export default function WaitlistJoinSurface({ location, view = 'join' }) {
   // opsId is the OPS location id — the RPC contract keys on location.ops_location_id.
   const opsId = location.ops_location_id || location.id;
   const brand = location.online_branding || {};
-  const venueName = location.name || 'us';
+  const venueName = venueDisplayName(location, 'us');
   // Prefer the canonical Menu-appearance brand colour (brand_color); fall back to the older
   // accent_color/primary_color keys, then the green default. Previously this read only the older
   // keys, so changing the brand colour in Menu appearance had no effect on the waitlist page.

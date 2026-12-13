@@ -13,6 +13,7 @@
 // in BO → Online ordering) with fallback to ops receipt_branding.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { venueDisplayName } from '../../lib/venueDisplayName';
 import { venueServiceRuleCached } from '../../lib/db';   // v5.11.81 round 1: the QR service rule, asked as the menu loads
 import { productImage, resolveDefaultProductImage } from '../../lib/productImage';
 import { supabase, platformSupabase } from '../../lib/supabase';
@@ -967,7 +968,7 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
       )}
       {sheet === 'location' && !isQr && (
         <ChangeLocationSheet theme={theme} cardBdr={cardBdr} muted={muted} narrow={narrow}
-          current={{ name: location.name, address: venueAddress }} venues={siblings} cartCount={cartCount}
+          current={{ name: venueDisplayName(location), address: venueAddress }} venues={siblings} cartCount={cartCount}
           onContinue={goToVenue}
           onClose={() => setSheet(null)} />
       )}
@@ -1016,7 +1017,7 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
       <ScrollShell theme={theme} vars={vars}>
         <ConfirmTableScreen
           theme={theme} cardBdr={theme.isLight ? '#ececef' : '#2a2a30'} muted={theme.isLight ? '#6b6b70' : '#a0a0a8'}
-          locationName={location.name}
+          locationName={venueDisplayName(location)}
           presetLabel={tableLabel || tableId || ''}
           mode={qrTableMode}
           openTabs={tableTabs}
@@ -1191,7 +1192,7 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
   return (
     <ScrollShell theme={theme} vars={vars} extraBottomPad={cart.length > 0 ? 96 : 0} notice={closedNotice}>
       {/* Themeable header (cinematic / framed / compact) */}
-      <MenuHeader theme={mt} name={location.name} pills={
+      <MenuHeader theme={mt} name={venueDisplayName(location)} pills={
         isQr
           // v5.8.6: a QR diner had no wait signal anywhere in the journey. The
           // pill that used to show it was left behind in a dead component.
@@ -1207,7 +1208,7 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
       {!isQr && (
         <OnlineHeaderBlock
           theme={theme} muted={muted} narrow={narrow}
-          name={location.name} address={venueAddress}
+          name={venueDisplayName(location)} address={venueAddress}
           canChangeLocation={siblings.length > 0} onChangeLocation={() => setSheet('location')}
           pillIcon={<EmojiIcon value={orderTypeChip(orderType, { counterLabel: counterName }).icon} size={16} />} pillLabel={pillWords}
           pillOpens={pillOpens} onPill={() => setSheet('type')}
