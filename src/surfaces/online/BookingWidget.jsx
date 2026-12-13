@@ -25,6 +25,7 @@
 // the same fn (booking_pay). Only the card ENCRYPTION talks to Adyen directly.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { venueDisplayName } from '../../lib/venueDisplayName';
 import { createPortal } from 'react-dom';
 import { AdyenCheckout, Dropin, Card, ApplePay, GooglePay } from '@adyen/adyen-web';
 import '@adyen/adyen-web/styles/adyen.css';
@@ -1218,7 +1219,7 @@ function PreorderPage({ token, shell, brand, onBrand, venueName, opsId = null, s
 export default function BookingWidget({ location }) {
   // The fn contract keys on the OPS location id — the platform row carries it.
   const opsId = location.ops_location_id || location.id;
-  const venueName = location.name || 'the venue';
+  const venueName = venueDisplayName(location, 'the venue');
   const mt = readTheme(location.online_branding);
   const vars = deriveVars(mt.brandColor, mt.bodyBg);
   const brand = vars['--brand'];

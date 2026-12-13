@@ -272,5 +272,37 @@ Deno.serve(async (req) => {
     return json({ ok: true, name, locations: 1, ops: ops.data, platform: plat, storage });
   }
 
+  // ── The company name, copied to the Platform database ──────────────────────────────────
+  // 12 Dec 2026 (Peter: "I have updated the name of a location and a company and it has not
+  // changed on the various places"). Company Admin renames the Ops organisation; the Platform
+  // company (online pages, billing, the venue switcher) kept the old name for ever. This copies
+  // the Ops name across. The Platform company is found the way the mirror made it: the same id,
+  // or the company that owns the Platform rows of this organisation's venues. Safe to call twice.
+  if (action === 'sync_org_name') {
+    const orgId = String(body?.org_id ?? '');
+    if (!isUuid(orgId)) return json({ error: 'org_id must be a uuid.' }, 400);
+    if (!platform) return json({ error: 'The Platform database is not connected to this function.', code: 'no_platform' }, 500);
+    const { data: org, error: orgErr } = await admin.from('organisations').select('id, name').eq('id', orgId).maybeSingle();
+    if (orgErr) return json({ error: `Could not read the organisation: ${orgErr.message}` }, 500);
+    if (!org) return json({ error: 'Organisation not found.', code: 'not_found' }, 404);
+    const name = String(org.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
+    if (!name) return json({ error: 'The organisation has no name to copy.' }, 400);
+    const { data: opsLocs, error: locErr } = await admin.from('locations').select('id').eq('org_id', orgId);
+    if (locErr) return json({ error: `Could not read the locations: ${locErr.message}` }, 500);
+    const opsIds = (opsLocs ?? []).map((l: { id: string }) => l.id);
+    const companyIds = new Set<string>();
+    const { data: sameId } = await platform.from('companies').select('id').eq('id', orgId).maybeSingle();
+    if (sameId?.id) companyIds.add(sameId.id);
+    if (opsIds.length) {
+      const { data: rows, error: pErr } = await platform.from('locations').select('company_id').in('ops_location_id', opsIds);
+      if (pErr) return json({ error: `Could not read the Platform locations: ${pErr.message}` }, 500);
+      for (const r of rows ?? []) if (r.company_id) companyIds.add(r.company_id);
+    }
+    if (!companyIds.size) return json({ ok: true, name, companies: 0, note: 'No Platform company yet. It is made with the first location.' });
+    const { data: changed, error: upErr } = await platform.from('companies').update({ name }).in('id', [...companyIds]).select('id');
+    if (upErr) return json({ error: `The Platform database refused the name: ${upErr.message}` }, 500);
+    return json({ ok: true, name, companies: (changed ?? []).length });
+  }
+
   return json({ error: 'unknown action' }, 400);
 });

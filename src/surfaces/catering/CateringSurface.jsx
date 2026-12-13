@@ -7,6 +7,7 @@
 // are read directly (anon, like the online site). Handoff → CateringCheckout for placement.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { venueDisplayName } from '../../lib/venueDisplayName';
 import { supabase, ensureAuthToken } from '../../lib/supabase';
 import { publicRead } from '../../lib/publicOrderClient';
 import { assembleTaxProfiles } from '../../lib/rowMapping';
@@ -448,7 +449,7 @@ export default function CateringSurface({ location }) {
 
   return (
     <div style={{ ...vars, position: 'fixed', inset: 0, overflowY: 'auto', overflowX: 'hidden', WebkitOverflowScrolling: 'touch', containerType: 'inline-size', background: 'var(--bg)', color: 'var(--ink)', fontFamily: BODY_FONT }}>
-      <MenuHeader theme={mt} name={location.name || 'Catering'} pills={[{ label: cfg.banner_message || 'Catering · Pre-order' }]} max={980} />
+      <MenuHeader theme={mt} name={venueDisplayName(location, 'Catering')} pills={[{ label: cfg.banner_message || 'Catering · Pre-order' }]} max={980} />
 
       {/* Sticky category chooser — scrolls to each menu section */}
       {topCats.filter((c) => itemsForCat(c.id).length).length > 1 && (
