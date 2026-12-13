@@ -168,6 +168,10 @@ const stockMulti = (profile) => !!profile && typeof profile === 'object' && prof
 const stockReady = (p) => stockMulti(p) && p.stock?.ready === true;
 const stockReadyMulti = stockReady;
 const sectionsAllowStock = (p) => { const a = allowedKeys(p); return a === null || ['inventory', 'produce', 'purchasing'].some((k) => a.includes(k)); };
+// v5.12.299 (Peter, 12 Dec 2026: "build so it works for anyone, so why exclude"): the sales forecast
+// flow is for EVERY company, one site or many. Purchasing > Forecast opens once the stock scope has
+// loaded, whatever the number of sites. The other Drop 3 screens below keep their multi site gate.
+const stockScopeLoaded = (p) => !!p && typeof p === 'object' && p.stock?.ready === true;
 
 // v5.12.180 (1 Dec 2026): Settings > Billing shows the venue's ServOS invoices and card. Owners and
 // managers only (and ServOS staff); the bo-billing function checks the same on the server.
@@ -181,7 +185,7 @@ const ROUTE_GATES = Object.freeze({
   [STOCK_REPORTS_ROUTE]: (p) => !stockReadyMulti(p),
   'central-kitchen': (p) => stockReady(p) && p.stock.hasKitchen === true && (p.stock.level === 'all' || p.stock.reachesKitchen === true),
   'due-to-order': stockReady,
-  forecast: stockReady,
+  forecast: stockScopeLoaded,
   'stock-deliveries': stockReady,
   credits: stockReady,
   budgets: stockReady,

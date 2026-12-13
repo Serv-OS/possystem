@@ -850,6 +850,22 @@ export function parForDay(parByWeekday, dow) {
 }
 
 /**
+ * v5.12.299: what a ONE SITE company's par by day adds to suggestPacks for one item. row is the item's
+ * { par_by_weekday, cover_days } at the site (stock_order_pad_context's items), deliveryDow the day
+ * its supplier's next delivery lands (0 Sunday .. 6 Saturday); with no delivery days the pad dates the
+ * order for tomorrow, so tomorrow's par is used. An item with no par for that day and no days of
+ * cover answers {}: suggestPacks then gives exactly the sum it gave before.
+ */
+export function oneSiteParExtras(row, { deliveryDow = null, todayDow = 0 } = {}) {
+  if (!row || typeof row !== 'object') return {};
+  const dow = deliveryDow != null && Number.isFinite(Number(deliveryDow)) ? Number(deliveryDow) : ((Number(todayDow) || 0) + 1) % 7;
+  const out = {};
+  if (parForDay(row.par_by_weekday, dow) != null) { out.parByWeekday = row.par_by_weekday; out.deliveryDow = dow; }
+  if (Number(row.cover_days) > 0) out.coverDaysPar = Number(row.cover_days);
+  return out;
+}
+
+/**
  * A saved list or a repeated order into the pad's basket: { qty: { itemId: packs }, override:
  * { itemId: supplierProductId }, missing: n }. items are the pad's site items (with supplierProducts);
  * a line whose item is not on the pad is counted in missing; a pack that is not one of the item's
