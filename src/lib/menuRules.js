@@ -315,3 +315,18 @@ export function itemOptionGroups(item, menuItems, modifierGroupDefs) {
   }
   return out;
 }
+
+/**
+ * The picture an OPTION shows on the kiosk and in online ordering (14 Dec 2026).
+ *
+ * Hot Chick & Twisted Burger added pictures to 14 option only items (Teriyaki, Croutons, Jalapenos
+ * ...) and none showed: an option used to borrow a picture only from a sub item that is ALSO sold
+ * alone. Peter: "yes change the rule". A picture someone uploaded to the item is meant to be seen.
+ * Order: the option's own picture, the item it is linked to, a sold alone sub item of the same
+ * name, any sub item of the same name. Descriptions keep the sold alone rule: this is pictures only.
+ */
+export function optionPicture(opt, { linked = null, soldAloneMatch = null, anyMatch = null } = {}) {
+  const pick = (v) => (typeof v === 'string' && v.trim() ? v : null);
+  return pick(opt?.image) || pick(linked?.image) || pick(soldAloneMatch?.image) || pick(anyMatch?.image) || null;
+}
+

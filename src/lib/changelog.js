@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    v: '5.12.303',
+    date: '14 Dec 2026',
+    items: [
+      'Kiosk and online ordering: an option now shows its item\'s picture whenever the item has one. Before, only items ticked Sold alone lent their picture to an option.',
+      'So a picture added to an option only item, such as a sauce or a topping, now shows on the option.',
+      'A picture set on the option itself still wins. Descriptions keep the old rule.',
+    ],
+  },
+  {
     v: '5.12.302',
     date: '14 Dec 2026',
     items: [
