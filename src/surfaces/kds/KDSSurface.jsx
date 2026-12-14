@@ -69,6 +69,7 @@ import {
 } from '../../lib/kds/kdsItemTicks';
 import { gridColumnWidth, cardScale } from '../../lib/kds/kdsFit';
 import { createBoardEngine } from '../../lib/kds/kdsBoardEngine';
+import { centreFromStatus, CENTRE_CHECK_MS } from '../../lib/kds/kdsCentre';
 import { withReadyLines, passWindowStartIso, passSignature, isPassCentre, PASS_POLL_MS } from '../../lib/kds/kdsPassReady';
 import { bannerWords, savingWords, emptyWords, countBelow, belowWords, traceWords } from '../../lib/kds/kdsLinkHealth';
 import { KdsTicketCard, KdsTicketModal } from './KdsTicketCard';
@@ -213,7 +214,23 @@ export function KDSSurface({ billingNotice = false } = {}) {
     const ch = supabase.channel(`kds-device-${device.id}`)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'devices', filter: `id=eq.${device.id}` }, (payload) => apply(payload.new))
       .subscribe();
-    return () => { alive = false; supabase.removeChannel(ch); };
+    // 14 Dec 2026 (Provo, KDS Test 1): neither of the two above reached a screen that was linked
+    // to its centre AFTER it was paired. public.devices is not in the realtime feed, and the read
+    // of its own row is refused while the pairing code is kept (every demo venue). The server's
+    // own answer for this device, device_status(), says the centre once 20270126a has run. It is
+    // asked on start and every minute, so the screen is right within a minute, with no restart.
+    // Only a clear answer for THIS device changes anything (lib/kds/kdsCentre.js).
+    const askServer = () => {
+      Promise.resolve(supabase.rpc('device_status'))
+        .then(({ data, error }) => {
+          const got = centreFromStatus(data, device.id);
+          if (!error && got.known) apply({ centre_id: got.centreId });
+        })
+        .catch(() => { /* keep what the screen has */ });
+    };
+    askServer();
+    const centreTimer = setInterval(askServer, CENTRE_CHECK_MS);
+    return () => { alive = false; clearInterval(centreTimer); supabase.removeChannel(ch); };
   }, [live, device.id]);
 
   // ── settings (per screen) ───────────────────────────────────────────────────

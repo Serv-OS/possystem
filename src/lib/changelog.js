@@ -8,6 +8,7 @@ export const CHANGELOG = [
       'The order stays on the pass screen until it is bumped there. It was always so: each screen has its own ticket.',
       'Set up: in Print routing, tick every category on the pass center as well as on its kitchen center, then press Push to POS.',
       'Nothing changes on any other kitchen screen.',
+      'Fixed: a kitchen screen that was paired before it was linked to its center kept showing every station, so one order showed several times and a bump there closed other screens\' tickets. It now picks up its center within a minute. Needs the database file 20270126a.',
     ],
   },
   {
