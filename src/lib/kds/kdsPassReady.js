@@ -21,6 +21,20 @@
 
 import { isSameOrder } from './kdsOrderNote.js';
 
+/**
+ * Is this screen a pass? True when its production centre is set as "Expo / Pass" in Print routing.
+ * No switch on the screen (Peter, 14 Dec 2026: "if it works the way we say why do we need a
+ * setting"). It is tied to the centre type and not on for every screen because four live Coffee
+ * Boy sites run two kitchen screens that share categories, and their cards must not change.
+ *   routing  the pushed print routing ({ centres: [{ id, type }] })
+ */
+export const PASS_CENTRE_TYPE = 'expo';
+export function isPassCentre(centreId, routing) {
+  if (!centreId) return false;
+  const centres = Array.isArray(routing?.centres) ? routing.centres : [];
+  return centres.some((c) => c && c.id === centreId && c.type === PASS_CENTRE_TYPE);
+}
+
 /** How often the pass asks what the other screens have finished, and how far back it looks. */
 export const PASS_POLL_MS = 4000;
 export const PASS_WINDOW_SLACK_MS = 2 * 60 * 1000;

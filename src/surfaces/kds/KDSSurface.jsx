@@ -69,7 +69,7 @@ import {
 } from '../../lib/kds/kdsItemTicks';
 import { gridColumnWidth, cardScale } from '../../lib/kds/kdsFit';
 import { createBoardEngine } from '../../lib/kds/kdsBoardEngine';
-import { withReadyLines, passWindowStartIso, passSignature, PASS_POLL_MS } from '../../lib/kds/kdsPassReady';
+import { withReadyLines, passWindowStartIso, passSignature, isPassCentre, PASS_POLL_MS } from '../../lib/kds/kdsPassReady';
 import { bannerWords, savingWords, emptyWords, countBelow, belowWords, traceWords } from '../../lib/kds/kdsLinkHealth';
 import { KdsTicketCard, KdsTicketModal } from './KdsTicketCard';
 import { KdsSettingsSheet, KdsManagerPin } from './KdsSettingsSheet';
@@ -604,12 +604,17 @@ export function KDSSurface({ billingNotice = false } = {}) {
   }, [live, locationId, tickets]);
 
   // 14 Dec 2026, the pass (expediter) screen. Every screen already has its own ticket for an
-  // order and bumps it by itself, so an order stays on the pass until the pass bumps it. With
-  // "Pass screen: bump independently" on, this screen also asks what the OTHER screens have
-  // finished for the orders on its board, and the cards cross those lines out. Read only, and the
-  // mark is put on the card's view, never on the board's rows, so no save can carry it. A failed
-  // read leaves the cross outs as they were. Off (the default) none of this runs.
-  const passOn = live && settings.passCrossOut === true && !!centreId;
+  // order and bumps it by itself, so an order stays on the pass until the pass bumps it. A screen
+  // whose centre is set as "Expo / Pass" in Print routing also asks what the OTHER screens have
+  // finished for the orders on its board, and the cards cross those lines out. No switch: it
+  // follows the centre type. Read only, and the mark is put on the card's view, never on the
+  // board's rows, so no save can carry it. A failed read leaves the cross outs as they were.
+  // On any other screen none of this runs.
+  const storeRouting = useStore(s => s.printRouting);
+  const passOn = useMemo(
+    () => live && isPassCentre(centreId, storeRouting?.centres?.length ? storeRouting : readJson('rpos-print-routing')),
+    [live, centreId, storeRouting],
+  );
   const [passOthers, setPassOthers] = useState([]);
   const passSig = useRef('');
   const passBoardRef = useRef(tickets);

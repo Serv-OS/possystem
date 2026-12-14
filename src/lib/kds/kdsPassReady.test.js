@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readyUidsFor, withReadyLines, passWindowStartIso, passSignature, PASS_POLL_MS } from './kdsPassReady.js';
-import { normaliseKdsSettings, KDS_DEFAULTS } from './kdsSettings.js';
+import { readyUidsFor, withReadyLines, passWindowStartIso, passSignature, isPassCentre, PASS_POLL_MS } from './kdsPassReady.js';
+import { normaliseKdsSettings } from './kdsSettings.js';
 import { ticketView } from './kdsTicket.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
@@ -91,26 +91,31 @@ test('the signature changes when a kitchen screen bumps or ticks, and not otherw
   assert.equal(passSignature(null), '');
 });
 
-test('the setting is off by default and only true switches it on', () => {
-  assert.equal(KDS_DEFAULTS.passCrossOut, false);
-  assert.equal(normaliseKdsSettings(null).passCrossOut, false);
-  assert.equal(normaliseKdsSettings({ passCrossOut: 'yes' }).passCrossOut, false);
-  assert.equal(normaliseKdsSettings({ passCrossOut: true }).passCrossOut, true);
+test('a screen is a pass only when its centre is set as Expo / Pass', () => {
+  const routing = { centres: [{ id: HOT, type: 'kitchen' }, { id: TWISTED, type: 'kitchen' }, { id: PASS, type: 'expo' }, null] };
+  assert.equal(isPassCentre(PASS, routing), true);
+  assert.equal(isPassCentre(HOT, routing), false, 'two kitchen screens sharing categories are never a pass');
+  assert.equal(isPassCentre('pc-unknown', routing), false);
+  assert.equal(isPassCentre(null, routing), false);
+  assert.equal(isPassCentre(PASS, null), false, 'no routing on the screen yet: nothing changes');
 });
-test('wiring: only when the setting is on, other screens only, read only, on the view not the rows', () => {
+test('there is no setting for it', () => {
+  assert.equal('passCrossOut' in normaliseKdsSettings({ passCrossOut: true }), false);
+  assert.equal(read('src/surfaces/kds/KdsSettingsSheet.jsx').includes('passCrossOut'), false);
+});
+test('wiring: only on a pass centre, other screens only, read only, on the view not the rows', () => {
   const src = read('src/surfaces/kds/KDSSurface.jsx');
-  assert.match(src, /import \{ withReadyLines, passWindowStartIso, passSignature, PASS_POLL_MS \} from '..\/..\/lib\/kds\/kdsPassReady';/);
-  assert.match(src, /const passOn = live && settings\.passCrossOut === true && !!centreId;/);
+  assert.match(src, /import \{ withReadyLines, passWindowStartIso, passSignature, isPassCentre, PASS_POLL_MS \} from '..\/..\/lib\/kds\/kdsPassReady';/);
+  assert.match(src, /\(\) => live && isPassCentre\(centreId, storeRouting\?\.centres\?\.length \? storeRouting : readJson\('rpos-print-routing'\)\),/);
   assert.ok(src.includes('if (live) return board.rows;'), 'the board rows are exactly the engine\'s');
   assert.match(src, /ticketView\(passOn \? withReadyLines\(t, passOthers\) : t,/, 'the mark goes on the view');
-  const eff = src.slice(src.indexOf('const passOn ='), src.indexOf('const views = useMemo'));
+  const eff = src.slice(src.indexOf('const passOn = useMemo'), src.indexOf('const views = useMemo'));
   assert.match(eff, /await limitedRead\(/, 'a read with a time limit that is cancelled');
   assert.match(eff, /\.neq\('centre_id', centreId\)/, 'other screens only');
   assert.match(eff, /\.eq\('location_id', locationId\)/, 'this venue only');
   assert.doesNotMatch(eff, /\.update\(|\.insert\(|\.upsert\(|\.delete\(|ticketWrite\(/, 'read only');
   assert.ok(PASS_POLL_MS >= 2000, 'not a busy loop');
 });
-test('wiring: the settings sheet has the switch and the card crosses out a ready line', () => {
-  assert.match(read('src/surfaces/kds/KdsSettingsSheet.jsx'), /label="Pass screen: bump independently"[^>]*on=\{settings\.passCrossOut === true\}/);
+test('wiring: the card crosses out a ready line', () => {
   assert.match(read('src/surfaces/kds/KdsTicketCard.jsx'), /const done = line\.bumped \|\| line\.ready;/);
 });
