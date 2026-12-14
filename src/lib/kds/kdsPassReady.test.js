@@ -116,6 +116,10 @@ test('wiring: only on a pass centre, other screens only, read only, on the view 
   assert.doesNotMatch(eff, /\.update\(|\.insert\(|\.upsert\(|\.delete\(|ticketWrite\(/, 'read only');
   assert.ok(PASS_POLL_MS >= 2000, 'not a busy loop');
 });
-test('wiring: the card crosses out a ready line', () => {
-  assert.match(read('src/surfaces/kds/KdsTicketCard.jsx'), /const done = line\.bumped \|\| line\.ready;/);
+test('wiring: a ready line gets a READY mark and is NOT crossed out (that is the screen\'s own tick)', () => {
+  const card = read('src/surfaces/kds/KdsTicketCard.jsx');
+  assert.match(card, /const done = line\.bumped;\n\s*const ready = line\.ready === true;/);
+  assert.equal(card.includes('line.bumped || line.ready'), false, 'ready never crosses a line out');
+  assert.match(card, /\{ready && \(\s*<span role="status" aria-label="Ready on its kitchen screen"/);
+  assert.match(card, /<Icon name="check"[^>]*\/>READY<\/span>/, 'an icon and a word, never an emoji');
 });

@@ -215,8 +215,12 @@ function TickBox({ ticked, onTick, size, big, disabled = false }) {
 
 // onRecipe (v5.11.93, the pop out only): opens the recipe card of the till product on this line.
 function LineRow({ line, big, z, onTick, canTick, showTick, onRecipe = null }) {
-  // Crossed out when ticked here, or (a pass screen) when its own kitchen screen finished it.
-  const done = line.bumped || line.ready;
+  // Crossed out only when ticked HERE. A line its own kitchen screen has finished (a pass screen,
+  // lib/kds/kdsPassReady.js) is not crossed out: it gets a green READY mark instead, so the pass
+  // can still tick it off itself (Peter, 14 Dec 2026: "it needs some kind of symbol on the other
+  // screens to say that item is ready").
+  const done = line.bumped;
+  const ready = line.ready === true;
   return (
     <div style={{
       display: 'flex', gap: z.lineGap, alignItems: 'flex-start', width: '100%',
@@ -244,6 +248,14 @@ function LineRow({ line, big, z, onTick, canTick, showTick, onRecipe = null }) {
           <div style={{ font: `700 ${z.allergen}px ${MONO}`, letterSpacing: big ? 0 : '.06em', color: C.allergen, overflowWrap: 'anywhere' }}><Icon name="warn" size={z.allergen} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: 4 }} />{line.allergen}</div>
         )}
       </div>
+      {ready && (
+        <span role="status" aria-label="Ready on its kitchen screen" style={{
+          flex: 'none', alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: big ? 6 : 4,
+          padding: big ? '5px 12px' : '2px 8px', borderRadius: 999,
+          background: 'rgba(34,197,94,.16)', border: `1px solid ${C.bump}`, color: C.bump,
+          font: `700 ${big ? 16 : Math.max(11, Math.round(z.mods * 0.85))}px ${MONO}`, letterSpacing: '.06em', whiteSpace: 'nowrap',
+        }}><Icon name="check" size={big ? 16 : Math.max(11, Math.round(z.mods * 0.85))} />READY</span>
+      )}
       {big && onRecipe && line.itemId ? (
         <button type="button" className="kds-ghost" onClick={() => onRecipe(line.itemId)} style={recipeBtn}>Recipe</button>
       ) : null}
