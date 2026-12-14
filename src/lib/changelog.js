@@ -1,5 +1,16 @@
 export const CHANGELOG = [
   {
+    v: '5.12.300',
+    date: '14 Dec 2026',
+    items: [
+      'Kitchen screens: a new setting for an expediter or pass screen, Pass screen: bump independently. Find it on the screen itself under Settings, Bumping.',
+      'With it on, an item is crossed out on the pass screen when its own kitchen screen bumps the order or ticks the item. The expediter sees what is ready at a glance.',
+      'The order stays on the pass screen until it is bumped there. It was always so: each screen has its own ticket.',
+      'Set up: in Print routing, tick every category on the pass center as well as on its kitchen center, then press Push to POS.',
+      'Off by default. Nothing changes on any screen until it is switched on.',
+    ],
+  },
+  {
     v: '5.12.299',
     date: '12 Dec 2026',
     items: [

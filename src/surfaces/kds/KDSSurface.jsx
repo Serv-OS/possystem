@@ -69,6 +69,7 @@ import {
 } from '../../lib/kds/kdsItemTicks';
 import { gridColumnWidth, cardScale } from '../../lib/kds/kdsFit';
 import { createBoardEngine } from '../../lib/kds/kdsBoardEngine';
+import { withReadyLines, passWindowStartIso, passSignature, PASS_POLL_MS } from '../../lib/kds/kdsPassReady';
 import { bannerWords, savingWords, emptyWords, countBelow, belowWords, traceWords } from '../../lib/kds/kdsLinkHealth';
 import { KdsTicketCard, KdsTicketModal } from './KdsTicketCard';
 import { KdsSettingsSheet, KdsManagerPin } from './KdsSettingsSheet';
@@ -602,9 +603,46 @@ export function KDSSurface({ billingNotice = false } = {}) {
     })();
   }, [live, locationId, tickets]);
 
+  // 14 Dec 2026, the pass (expediter) screen. Every screen already has its own ticket for an
+  // order and bumps it by itself, so an order stays on the pass until the pass bumps it. With
+  // "Pass screen: bump independently" on, this screen also asks what the OTHER screens have
+  // finished for the orders on its board, and the cards cross those lines out. Read only, and the
+  // mark is put on the card's view, never on the board's rows, so no save can carry it. A failed
+  // read leaves the cross outs as they were. Off (the default) none of this runs.
+  const passOn = live && settings.passCrossOut === true && !!centreId;
+  const [passOthers, setPassOthers] = useState([]);
+  const passSig = useRef('');
+  const passBoardRef = useRef(tickets);
+  useEffect(() => { passBoardRef.current = tickets; }, [tickets]);
+  const passHasRows = tickets.length > 0;
+  useEffect(() => {
+    if (!passOn) { passSig.current = ''; setPassOthers(prev => (prev.length ? [] : prev)); return undefined; }
+    if (!passHasRows) return undefined;
+    let alive = true;
+    const read = async () => {
+      const since = passWindowStartIso(passBoardRef.current);
+      if (!since) return;
+      try {
+        const { data, error } = await limitedRead(
+          kitchenDb().from('kds_tickets').select('id, centre_id, status, items, table_label, sent_at, meta')
+            .eq('location_id', locationId).neq('centre_id', centreId).gte('sent_at', since).limit(500),
+          8000, 'pass ready read');
+        if (!alive || error || !Array.isArray(data)) return;
+        const others = data.map(mapRow);
+        const sig = passSignature(others);
+        if (sig === passSig.current) return;
+        passSig.current = sig;
+        setPassOthers(others);
+      } catch { /* slow or failed: keep what is on screen and ask again */ }
+    };
+    read();
+    const id = setInterval(read, PASS_POLL_MS);
+    return () => { alive = false; clearInterval(id); };
+  }, [passOn, passHasRows, locationId, centreId]);
+
   const views = useMemo(
-    () => tickets.map(t => ticketView(t, needsTypeLookup(t.meta) ? queueRows[t.meta.orderRef] : null)),
-    [tickets, queueRows],
+    () => tickets.map(t => ticketView(passOn ? withReadyLines(t, passOthers) : t, needsTypeLookup(t.meta) ? queueRows[t.meta.orderRef] : null)),
+    [tickets, queueRows, passOn, passOthers],
   );
 
   // ── filters ─────────────────────────────────────────────────────────────────

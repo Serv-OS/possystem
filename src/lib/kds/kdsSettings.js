@@ -31,6 +31,9 @@ export const KDS_DEFAULTS = Object.freeze({
   // check, leave it there until they click bump"): ticking the last item no longer bumps; a screen
   // can switch the old behaviour back on in its settings.
   autoBumpWhenAllTicked: false,
+  // 14 Dec 2026, the pass (expediter) screen: a line is crossed out here when its own kitchen
+  // screen bumps or ticks it. The order still stays here until it is bumped here. Off by default.
+  passCrossOut: false,
   show: Object.freeze(Object.fromEntries(KDS_TOGGLES.map(([k]) => [k, true]))),
 });
 
@@ -79,6 +82,7 @@ export function normaliseKdsSettings(raw) {
     late,
     show,
     autoBumpWhenAllTicked: src.autoBumpWhenAllTicked === true,
+    passCrossOut: src.passCrossOut === true,
   };
 }
 

@@ -104,6 +104,7 @@ export function KdsSettingsSheet({ settings, onChange, onClose, saveNote }) {
 
           <div style={{ ...monoLabel, padding: '26px 0 6px' }}>BUMPING</div>
           <Toggle label="Bump when every item is ticked" sub="Off: the ticket stays up until someone presses Bump" on={settings.autoBumpWhenAllTicked === true} onToggle={() => set({ autoBumpWhenAllTicked: !(settings.autoBumpWhenAllTicked === true) })} />
+          <Toggle label="Pass screen: bump independently" sub="For an expediter or pass screen. An order stays here until it is bumped here. An item is crossed out when its own kitchen screen bumps it" on={settings.passCrossOut === true} onToggle={() => set({ passCrossOut: !(settings.passCrossOut === true) })} />
 
           <div style={{ ...monoLabel, padding: '26px 0 6px' }}>TIME THRESHOLDS</div>
           <div style={{ font: `400 14px/1.4 ${SANS}`, color: C.meta2, paddingBottom: 4 }}>Minutes since the order fired before the timer changes colour.</div>
