@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    v: '5.12.302',
+    date: '14 Dec 2026',
+    items: [
+      'Pass (expediter) screen: an item finished on its own kitchen screen now shows a green READY mark on the pass screen. It is no longer crossed out there.',
+      'Crossing out stays for the pass screen\'s own ticks, so the expediter can still tick each item off as it leaves.',
+      'READY shows when the kitchen screen bumps the order or ticks that item. It shows on a screen whose center is set as Expo / Pass in Print routing.',
+    ],
+  },
+  {
     v: '5.12.301',
     date: '14 Dec 2026',
     items: [
