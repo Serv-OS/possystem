@@ -57,7 +57,7 @@ import {
 import KioskItemSheet from './kiosk/KioskItemSheet';
 import { isOnceEach } from '../lib/choiceKinds';
 import { groupsShownOn } from '../lib/soldAs';
-import { subitemNameIndex } from '../lib/menuRules';
+import { subitemNameIndex, optionPicture } from '../lib/menuRules';
 
 // ============================================================
 // VALIDATION HELPERS (pure)
@@ -212,8 +212,12 @@ export default function KioskProductModal({ item, allItems = [], brandColor, bra
     const key = String(opt?.name || '').trim().toLowerCase();
     const match = key ? subitemByName.get(key) : null;
     const anyMatch = key ? (match || anySubitemByName.get(key)) : null;
+    // 14 Dec 2026: the picture comes from the option's item whether or not it is sold alone
+    // (lib/menuRules optionPicture). The description below keeps the sold alone rule.
+    const linkId = opt?.itemId || opt?.item_id;
+    const linked = linkId && Array.isArray(allItems) ? allItems.find(r => r && r.id === linkId) : null;
     return {
-      image: opt?.image || match?.image || null,
+      image: optionPicture(opt, { linked, soldAloneMatch: match, anyMatch }),
       description: opt?.description || match?.description || null,
       allergens: (Array.isArray(opt?.allergens) && opt.allergens.length > 0)
         ? opt.allergens

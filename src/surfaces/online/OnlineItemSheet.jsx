@@ -10,7 +10,7 @@ import { money } from '../../lib/currency';
 import { dietaryBadges, DIET_LABELS } from '../../lib/dietary';
 import { compareMenuItems } from '../../lib/menuItemOrder';
 import { orderOptionFlow, flowOrderedMods } from '../../lib/optionFlow';
-import { sizeOrMainOptions, subitemNameIndex } from '../../lib/menuRules';
+import { sizeOrMainOptions, subitemNameIndex, optionPicture } from '../../lib/menuRules';
 // v5.11.81 (channel parity round 2): the venue's menu translations (shown only, the order keeps the
 // English) and the kiosk's allergen rule (a product with an avoided allergen is marked, never hidden).
 import { useMenuText, itemName as tItemName, itemDescription as tItemDescription, groupName as tGroupName, optionName as tOptionName } from '../../lib/menuText';
@@ -126,7 +126,9 @@ export default function OnlineItemSheet({ item, theme, allItems, instGroupDefs =
     const linkId = opt?.itemId || opt?.item_id;
     const linked = (linkId && Array.isArray(allItems) ? allItems.find(r => r && r.id === linkId) : null)
       || (key ? (match || anySubitemByName.get(key)) : null);
-    return { image: opt?.image || match?.image || null, allergens: optionAllergenList(opt, linked) };
+    // 14 Dec 2026: the picture comes from the option's item whether or not it is sold alone
+    // (lib/menuRules optionPicture): `linked` is the item by id, else a sub item of the same name.
+    return { image: optionPicture(opt, { linked, soldAloneMatch: match }), allergens: optionAllergenList(opt, linked) };
   }, [subitemByName, anySubitemByName, allItems]);
 
   const resolveOptItemId = (opt) => {
