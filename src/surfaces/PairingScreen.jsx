@@ -142,7 +142,10 @@ export default function PairingScreen({ onPaired }) {
         profileId: 'kds', profileName: 'Kitchen Display',
         defaultSurface: 'kds',
         centreId: data.centre_id || null,
-        centreName: data.centre_id ? ({pc1:'Hot kitchen',pc2:'Cold section',pc3:'Pizza oven',pc4:'Bar',pc5:'Expo / pass'}[data.centre_id] || data.centre_id) : null,
+        // 14 Dec 2026: only a real name is stored. A venue's own centre used to store its id here
+        // ("pc-1797..."), which the kitchen screen then showed top left. The screen reads the name
+        // from the routing (lib/kds/kdsCentre.js centreLabelFor).
+        centreName: data.centre_id ? ({pc1:'Hot kitchen',pc2:'Cold section',pc3:'Pizza oven',pc4:'Bar',pc5:'Expo / pass'}[data.centre_id] || null) : null,
         enabledOrderTypes: [],
         hiddenFeatures: ['reports','discounts','voids','courses'],
         tableServiceEnabled: false,

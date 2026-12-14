@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    v: '5.12.301',
+    date: '14 Dec 2026',
+    items: [
+      'Kitchen screens: the top left now shows the name of the screen\'s production center, never a long id such as pc-1797. A screen paired after its center was linked used to show the id.',
+      'Print routing: the Assign a KDS device box inside a production center is gone. It saved a value that nothing used. A kitchen screen is linked to its center in one place: Devices, on the screen itself.',
+    ],
+  },
+  {
     v: '5.12.300',
     date: '14 Dec 2026',
     items: [
