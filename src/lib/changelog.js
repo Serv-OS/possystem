@@ -1,5 +1,17 @@
 export const CHANGELOG = [
   {
+    v: '5.12.300',
+    date: '14 Dec 2026',
+    items: [
+      'Kitchen screens: a pass or expediter screen now shows what the kitchen has finished. An item is crossed out on it when its own kitchen screen bumps the order or ticks the item.',
+      'No setting to find. It happens on any screen whose center is set as Expo / Pass in Print routing.',
+      'The order stays on the pass screen until it is bumped there. It was always so: each screen has its own ticket.',
+      'Set up: in Print routing, tick every category on the pass center as well as on its kitchen center, then press Push to POS.',
+      'Nothing changes on any other kitchen screen.',
+      'Fixed: a kitchen screen that was paired before it was linked to its center kept showing every station, so one order showed several times and a bump there closed other screens\' tickets. It now picks up its center within a minute. Needs the database file 20270126a.',
+    ],
+  },
+  {
     v: '5.12.299',
     date: '12 Dec 2026',
     items: [

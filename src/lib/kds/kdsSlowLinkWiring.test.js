@@ -63,8 +63,9 @@ test('K2, K8: every ticket write of the screen carries a cancel signal and goes 
   assert.ok(surf.includes('const guarded = (id, guard) => (guard ? { match: { id, ...guard.match }, notMatch: { ...guard.notMatch } } : null);'), 'always the id, and the guard on top of it');
   assert.ok(surf.includes('writeTicket: ticketWrite,'));
   assert.ok(engine.includes('deps.writeTicket(entry.id, entry.body, entry.label, ctl ? ctl.signal : undefined, entry.guard || null)'), 'the engine hands every status write its guard');
-  // The board's own kds_tickets reads: the list, last bumped, the note's rows, Recall last, History.
-  assert.equal(count(surf, "kitchenDb().from('kds_tickets')"), 5);
+  // The board's own kds_tickets reads: the list, last bumped, the note's rows, Recall last, History,
+  // and (14 Dec 2026) the pass screen's read of what the other screens have finished. A read, never a write.
+  assert.equal(count(surf, "kitchenDb().from('kds_tickets')"), 6);
   assert.equal(/\.from\('kds_tickets'\)\.update\(/.test(surf), false, 'no uncounted ticket write');
 
   const fence = read('../rowWriteFence.js');

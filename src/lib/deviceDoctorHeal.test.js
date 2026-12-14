@@ -272,7 +272,8 @@ describe('wiring', () => {
   });
   test('version and changelog', () => {
     // 5.12.228: the version moves on with each release; 5.12.227 stays in the changelog, under the newer ones.
-    assert.match(read('src/lib/version.js'), /'5\.12\.2(2[7-9]|[3-9]\d)'/);
+    // 14 Dec 2026: 5.12.300 and later count too (the pin stopped at 5.12.299).
+    assert.match(read('src/lib/version.js'), /'5\.12\.(2(2[7-9]|[3-9]\d)|[3-9]\d\d)'/);
     const cl = read('src/lib/changelog.js');
     assert.ok(cl.indexOf("v: '5.12.227'") < cl.indexOf("v: '5.12.226'"));
     const entry = cl.slice(cl.indexOf("v: '5.12.227'"), cl.indexOf("v: '5.12.226'"));

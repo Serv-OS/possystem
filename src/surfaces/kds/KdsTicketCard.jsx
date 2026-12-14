@@ -215,7 +215,8 @@ function TickBox({ ticked, onTick, size, big, disabled = false }) {
 
 // onRecipe (v5.11.93, the pop out only): opens the recipe card of the till product on this line.
 function LineRow({ line, big, z, onTick, canTick, showTick, onRecipe = null }) {
-  const done = line.bumped;
+  // Crossed out when ticked here, or (a pass screen) when its own kitchen screen finished it.
+  const done = line.bumped || line.ready;
   return (
     <div style={{
       display: 'flex', gap: z.lineGap, alignItems: 'flex-start', width: '100%',

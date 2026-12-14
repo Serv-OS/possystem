@@ -443,7 +443,8 @@ describe('wiring', () => {
     assert.match(read('src/surfaces/shared/AiActionItems.jsx'), /<Icon name=/);
   });
   test('version and changelog: no dashes, never "till"', () => {
-    assert.match(read('src/lib/version.js'), /'5\.12\.22[5-9]'|'5\.12\.2[3-9]\d'/);
+    // 14 Dec 2026: 5.12.300 and later count too (the pin stopped at 5.12.299).
+    assert.match(read('src/lib/version.js'), /'5\.12\.22[5-9]'|'5\.12\.2[3-9]\d'|'5\.12\.[3-9]\d\d'/);
     const cl = read('src/lib/changelog.js');
     const entry = cl.slice(cl.indexOf("v: '5.12.225'"), cl.indexOf("v: '5.12.224'"));
     assert.ok(entry.length > 200);
