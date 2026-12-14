@@ -289,6 +289,8 @@ export function ticketLine(item, index) {
     allergen: allergens.length ? allergens.join(' · ') : null,
     course: item?.course ?? 1,
     bumped: !!item?._bumped,
+    // 14 Dec 2026: finished on another screen (the pass screen's cross out, kdsPassReady.js).
+    ready: !!item?._ready,
     voided: !!item?.voided,
   };
 }

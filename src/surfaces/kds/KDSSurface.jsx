@@ -69,6 +69,8 @@ import {
 } from '../../lib/kds/kdsItemTicks';
 import { gridColumnWidth, cardScale } from '../../lib/kds/kdsFit';
 import { createBoardEngine } from '../../lib/kds/kdsBoardEngine';
+import { centreFromStatus, CENTRE_CHECK_MS } from '../../lib/kds/kdsCentre';
+import { withReadyLines, passWindowStartIso, passSignature, isPassCentre, PASS_POLL_MS } from '../../lib/kds/kdsPassReady';
 import { bannerWords, savingWords, emptyWords, countBelow, belowWords, traceWords } from '../../lib/kds/kdsLinkHealth';
 import { KdsTicketCard, KdsTicketModal } from './KdsTicketCard';
 import { KdsSettingsSheet, KdsManagerPin } from './KdsSettingsSheet';
@@ -212,7 +214,23 @@ export function KDSSurface({ billingNotice = false } = {}) {
     const ch = supabase.channel(`kds-device-${device.id}`)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'devices', filter: `id=eq.${device.id}` }, (payload) => apply(payload.new))
       .subscribe();
-    return () => { alive = false; supabase.removeChannel(ch); };
+    // 14 Dec 2026 (Provo, KDS Test 1): neither of the two above reached a screen that was linked
+    // to its centre AFTER it was paired. public.devices is not in the realtime feed, and the read
+    // of its own row is refused while the pairing code is kept (every demo venue). The server's
+    // own answer for this device, device_status(), says the centre once 20270126a has run. It is
+    // asked on start and every minute, so the screen is right within a minute, with no restart.
+    // Only a clear answer for THIS device changes anything (lib/kds/kdsCentre.js).
+    const askServer = () => {
+      Promise.resolve(supabase.rpc('device_status'))
+        .then(({ data, error }) => {
+          const got = centreFromStatus(data, device.id);
+          if (!error && got.known) apply({ centre_id: got.centreId });
+        })
+        .catch(() => { /* keep what the screen has */ });
+    };
+    askServer();
+    const centreTimer = setInterval(askServer, CENTRE_CHECK_MS);
+    return () => { alive = false; clearInterval(centreTimer); supabase.removeChannel(ch); };
   }, [live, device.id]);
 
   // ── settings (per screen) ───────────────────────────────────────────────────
@@ -602,9 +620,51 @@ export function KDSSurface({ billingNotice = false } = {}) {
     })();
   }, [live, locationId, tickets]);
 
+  // 14 Dec 2026, the pass (expediter) screen. Every screen already has its own ticket for an
+  // order and bumps it by itself, so an order stays on the pass until the pass bumps it. A screen
+  // whose centre is set as "Expo / Pass" in Print routing also asks what the OTHER screens have
+  // finished for the orders on its board, and the cards cross those lines out. No switch: it
+  // follows the centre type. Read only, and the mark is put on the card's view, never on the
+  // board's rows, so no save can carry it. A failed read leaves the cross outs as they were.
+  // On any other screen none of this runs.
+  const storeRouting = useStore(s => s.printRouting);
+  const passOn = useMemo(
+    () => live && isPassCentre(centreId, storeRouting?.centres?.length ? storeRouting : readJson('rpos-print-routing')),
+    [live, centreId, storeRouting],
+  );
+  const [passOthers, setPassOthers] = useState([]);
+  const passSig = useRef('');
+  const passBoardRef = useRef(tickets);
+  useEffect(() => { passBoardRef.current = tickets; }, [tickets]);
+  const passHasRows = tickets.length > 0;
+  useEffect(() => {
+    if (!passOn) { passSig.current = ''; setPassOthers(prev => (prev.length ? [] : prev)); return undefined; }
+    if (!passHasRows) return undefined;
+    let alive = true;
+    const read = async () => {
+      const since = passWindowStartIso(passBoardRef.current);
+      if (!since) return;
+      try {
+        const { data, error } = await limitedRead(
+          kitchenDb().from('kds_tickets').select('id, centre_id, status, items, table_label, sent_at, meta')
+            .eq('location_id', locationId).neq('centre_id', centreId).gte('sent_at', since).limit(500),
+          8000, 'pass ready read');
+        if (!alive || error || !Array.isArray(data)) return;
+        const others = data.map(mapRow);
+        const sig = passSignature(others);
+        if (sig === passSig.current) return;
+        passSig.current = sig;
+        setPassOthers(others);
+      } catch { /* slow or failed: keep what is on screen and ask again */ }
+    };
+    read();
+    const id = setInterval(read, PASS_POLL_MS);
+    return () => { alive = false; clearInterval(id); };
+  }, [passOn, passHasRows, locationId, centreId]);
+
   const views = useMemo(
-    () => tickets.map(t => ticketView(t, needsTypeLookup(t.meta) ? queueRows[t.meta.orderRef] : null)),
-    [tickets, queueRows],
+    () => tickets.map(t => ticketView(passOn ? withReadyLines(t, passOthers) : t, needsTypeLookup(t.meta) ? queueRows[t.meta.orderRef] : null)),
+    [tickets, queueRows, passOn, passOthers],
   );
 
   // ── filters ─────────────────────────────────────────────────────────────────
