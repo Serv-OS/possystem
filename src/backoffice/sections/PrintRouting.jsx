@@ -491,7 +491,7 @@ export default function PrintRouting() {
   const [showAdd, setShowAdd] = useState(false);
   const [editCentre, setEditCentre] = useState(null);
   const [kdsDevices, setKdsDevices] = useState([]);
-  const [form, setForm] = useState({ name:'', icon:'🔥', type:'kitchen', printerId:'', kdsDeviceId:'', printAllergens:false });
+  const [form, setForm] = useState({ name:'', icon:'🔥', type:'kitchen', printerId:'', printAllergens:false });
   const [printers, setPrinters] = useState(() => { try { return JSON.parse(localStorage.getItem('rpos-printers')||'[]'); } catch { return []; } });
   const [_loaded, setLoaded] = useState(false);
   // v5.5.835: venue default receipt printer (online / delivery / HubRise receipts)
@@ -586,7 +586,6 @@ export default function PrintRouting() {
       type: form.type,
       printerId: form.printerId || null,
       printer: form.printerId ? printers.find(p => p.id === form.printerId) || null : null,
-      kdsDeviceId: form.kdsDeviceId || null,
       printAllergens: form.printAllergens === true,
       splitPerItem: form.splitPerItem === true,
     };
@@ -594,7 +593,7 @@ export default function PrintRouting() {
     setRouting(r => ({ ...r, [centre.id]: emptyRouting() }));
     setSelected(centre.id);
     setShowAdd(false);
-    setForm({ name:'', icon:'🔥', type:'kitchen', printerId:'', kdsDeviceId:'', printAllergens:false, splitPerItem:false });
+    setForm({ name:'', icon:'🔥', type:'kitchen', printerId:'', printAllergens:false, splitPerItem:false });
   };
 
   const saveCentre = () => {
@@ -602,7 +601,6 @@ export default function PrintRouting() {
       ...c, name:form.name, icon:form.icon, type:form.type,
       printerId: form.printerId || null,
       printer: form.printerId ? printers.find(p => p.id === form.printerId) || null : null,
-      kdsDeviceId: form.kdsDeviceId || null,
       printAllergens: form.printAllergens === true,
       splitPerItem: form.splitPerItem === true,
     } : c) }));
@@ -620,7 +618,6 @@ export default function PrintRouting() {
     setEditCentre(c);
     setForm({ name:c.name, icon:c.icon, type:c.type,
       printerId: c.printerId || '',
-      kdsDeviceId: c.kdsDeviceId||'',
       printAllergens: c.printAllergens === true,
       splitPerItem: c.splitPerItem === true });
     setShowAdd(false);
@@ -688,18 +685,9 @@ export default function PrintRouting() {
         )}
       </div>
 
-      {kdsDevices.length > 0 && (
-        <>
-          <div style={{ fontSize:17, fontWeight:700, color:'var(--t2)', marginBottom:10, display:'flex', alignItems:'center', gap:6 }}><Icon name="tv" size={15} />KDS screen</div>
-          <div style={{ marginBottom:14 }}>
-            <label style={S.label}>Assign a KDS device</label>
-            <select style={{ ...S.input, maxWidth:300 }} value={form.kdsDeviceId} onChange={e=>f('kdsDeviceId',e.target.value)}>
-              <option value="">None</option>
-              {kdsDevices.map(k=><option key={k.id} value={k.id}>{k.name}</option>)}
-            </select>
-          </div>
-        </>
-      )}
+      {/* 14 Dec 2026 (Peter: "remove the place that does nothing"): the "Assign a KDS device" picker
+          that sat here saved a value nothing in the system ever read. A kitchen screen is linked to
+          its center in ONE place: Devices, on the screen itself (devices.centre_id). */}
 
       <div style={{ fontSize:17, fontWeight:700, color:'var(--t2)', marginBottom:10, display:'flex', alignItems:'center', gap:6 }}><Icon name="ticket" size={15} />Docket options</div>
       <div style={{ marginBottom:14, padding:'10px 12px', background:'var(--bg3)', border:'1px solid var(--bdr)', borderRadius:8, display:'flex', alignItems:'center', justifyContent:'space-between', gap:12 }}>
@@ -835,7 +823,7 @@ export default function PrintRouting() {
         </div>
 
         <div style={{ padding:12, borderTop:'1px solid var(--bdr)', flexShrink:0 }}>
-          <button onClick={()=>{ setShowAdd(true); setSelected(null); setEditCentre(null); setForm({name:'',icon:'🔥',type:'kitchen',printerId:'',kdsDeviceId:'',printAllergens:false}); }}
+          <button onClick={()=>{ setShowAdd(true); setSelected(null); setEditCentre(null); setForm({name:'',icon:'🔥',type:'kitchen',printerId:'',printAllergens:false}); }}
             style={{ ...S.btn, ...S.btnPrimary, width:'100%' }}>
             + Add production center
           </button>

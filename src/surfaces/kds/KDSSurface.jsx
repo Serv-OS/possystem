@@ -69,7 +69,7 @@ import {
 } from '../../lib/kds/kdsItemTicks';
 import { gridColumnWidth, cardScale } from '../../lib/kds/kdsFit';
 import { createBoardEngine } from '../../lib/kds/kdsBoardEngine';
-import { centreFromStatus, CENTRE_CHECK_MS } from '../../lib/kds/kdsCentre';
+import { centreFromStatus, centreLabelFor, CENTRE_CHECK_MS } from '../../lib/kds/kdsCentre';
 import { withReadyLines, passWindowStartIso, passSignature, isPassCentre, PASS_POLL_MS } from '../../lib/kds/kdsPassReady';
 import { bannerWords, savingWords, emptyWords, countBelow, belowWords, traceWords } from '../../lib/kds/kdsLinkHealth';
 import { KdsTicketCard, KdsTicketModal } from './KdsTicketCard';
@@ -1052,7 +1052,9 @@ export function KDSSurface({ billingNotice = false } = {}) {
     : null;
 
   // ── render ──────────────────────────────────────────────────────────────────
-  const centreLabel = device.centreName || (centreId ? (stationLabel(centreId) || centreId) : null);
+  // The centre's NAME, never its id (lib/kds/kdsCentre.js centreLabelFor): pairing stored the id
+  // as the name for every centre a venue made itself, and that showed top left.
+  const centreLabel = centreLabelFor(centreId, centreId ? stationLabel(centreId) : null, device.centreName) || null;
   const liveCount = inStation.length;
   const boardMeta = [centreLabel, `${liveCount} ${liveCount === 1 ? 'ticket' : 'tickets'}`, `v${VERSION}`].filter(Boolean).join(' · ');
   // 12 Oct 2026: a bump not saved yet can be recalled too (Recall last brings the newest one back),
@@ -1119,7 +1121,7 @@ export function KDSSurface({ billingNotice = false } = {}) {
           )}
           {stations.length > 1 && !showHistory && stations.map(st => (
             <button key={st} type="button" onClick={() => setStationFilter(st)} style={{ ...pill(activeStation === st, '#E6ECE9'), flex: 'none', whiteSpace: 'nowrap' }}>
-              {st === 'all' ? 'All stations' : (stationLabel(st) || st)}
+              {st === 'all' ? 'All stations' : (centreLabelFor(st, stationLabel(st), null) || 'Station')}
             </button>
           ))}
         </div>

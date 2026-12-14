@@ -32,3 +32,28 @@ export function centreFromStatus(answer, deviceId) {
   const id = answer.centre_id;
   return { known: true, centreId: typeof id === 'string' && id.trim() ? id : null };
 }
+
+/** An id like "pc-1797267860934-9dot" or "pc5": never something to show a person. */
+export function looksLikeCentreId(text) {
+  return typeof text === 'string' && /^pc[-_]?[a-z0-9-]*\d[a-z0-9-]*$/i.test(text.trim());
+}
+
+/**
+ * The words for this screen's centre, top left of the board (14 Dec 2026).
+ * Peter: "why in the top left is there a long number pc-1792 ... it should be the production
+ * centre name". Pairing stored the centre's ID in the name slot for every centre a venue made
+ * itself, and the board showed that before it looked the real name up. Now: the name in the
+ * routing first, then a paired name that is a real name, and never an id. '' when unknown.
+ *   centreId     this screen's centre, or null
+ *   routingName  the centre's name in the routing copy, or null
+ *   pairedName   what pairing stored, or null
+ */
+export function centreLabelFor(centreId, routingName, pairedName) {
+  if (!centreId) return '';
+  const fromRouting = typeof routingName === 'string' ? routingName.trim() : '';
+  if (fromRouting && !looksLikeCentreId(fromRouting)) return fromRouting;
+  const paired = typeof pairedName === 'string' ? pairedName.trim() : '';
+  if (paired && paired !== centreId && !looksLikeCentreId(paired)) return paired;
+  return '';
+}
+
