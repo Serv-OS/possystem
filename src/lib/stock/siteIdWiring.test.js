@@ -109,6 +109,8 @@ const SCREENS = [
   // v5.11.96 (Drop 3, contract 3.2): today's Orders, Invoices and Price changes screens moved whole into purchasing/
   'backoffice/sections/purchasing/PurchaseOrdersSite.jsx', 'backoffice/sections/purchasing/InvoicesSite.jsx', 'backoffice/sections/purchasing/PriceChangesSite.jsx',
   'backoffice/sections/produce/RecipesSite.jsx', 'backoffice/sections/produce/BatchesSite.jsx', 'components/PosWasteModal.jsx',
+  // 14 Dec 2026: the one receive panel (Deliveries and Orders): every call on the order's own site
+  'backoffice/sections/purchasing/ReceivePanel.jsx',
 ];
 
 /** Every call a screen makes to a lib/stock function that takes a location: [{ fn, args, idx, line }]. */

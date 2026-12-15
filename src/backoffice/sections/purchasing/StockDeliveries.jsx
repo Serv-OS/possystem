@@ -4,8 +4,10 @@
 // order arrives as a transfer and is received in Transfers, never here. Receive opens ReceivePanel.
 // Receive with no order and Shop buy post an invoice with a local supplier (Invoices, Scan or upload).
 // 14 Dec 2026 (owner's rule: no feature only for many sites): a one site company opens it too. The same
-// board with no Site column, words for one site, no central kitchen group (one site has no kitchen to
-// send from), and Receive asks where the delivery lands, as Orders > Accept delivery does (pickArea).
+// board with no Site column, words for one site, and no central kitchen group (one site has no kitchen to
+// send from). Receive opens the ONE receive panel, with the same props and rules as Orders > Accept
+// delivery, one site or many (lib/stock/receiveRules.js); Receive with no order and Shop buy are the same
+// two buttons Orders shows (ReceiveNoOrder.jsx).
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useStockScope } from '../../StockScope';
@@ -15,6 +17,7 @@ import { dayWords } from '../../../lib/stock/purchasingRules';
 import { PILLS, DUE_PILLS } from '../../../lib/stock/purchasingWords';
 import { PageHead, TabBar, TableWrap, Th, Td, Pill, Btn, ShowMore, ErrorLine, EmptyLine, uiSv as ui } from '../stock/stockUi';
 import ReceivePanel from './ReceivePanel';
+import ReceiveNoOrder from './ReceiveNoOrder';
 
 const GROUPS = ['today', 'coming', 'overdue', 'kitchen'];
 const empty = () => ({ today: [], coming: [], overdue: [], kitchen: [] });
@@ -51,7 +54,6 @@ export default function StockDeliveries({ orgCtx = null }) {
   };
   const loading = board.key !== key;
   const list = board.rows[tab] || [];
-  const receiveNoOrder = () => sc.go('invoices', { open: { tab: 'scan' } });
   const row = (r, kitchen = false) => (
     <tr key={`${r.po_id}:${r.held ? 'h' : ''}`}>
       {!one && <Td strong>{r.site_name || sc.siteName(r.location_id)}</Td>}
@@ -71,8 +73,7 @@ export default function StockDeliveries({ orgCtx = null }) {
   return (
     <div style={ui.page}>
       <PageHead title="Deliveries" sub={one ? 'What is due today, what is coming and what is late.' : 'What is due at every site today, what is coming and what is late.'}>
-        <Btn onClick={receiveNoOrder}>Receive with no order</Btn>
-        <Btn onClick={receiveNoOrder}>Shop buy</Btn>
+        <ReceiveNoOrder />
       </PageHead>
       <TabBar tabs={[{ id: 'today', label: 'Today', count: board.rows.today.length }, { id: 'coming', label: 'Coming', count: board.rows.coming.length }, { id: 'overdue', label: 'Overdue', count: board.rows.overdue.length }]} value={tab} onChange={setTab} />
       <ErrorLine error={board.error} />
@@ -85,7 +86,7 @@ export default function StockDeliveries({ orgCtx = null }) {
         </div>
       )}
       <ShowMore next={board.next} busy={more} onMore={showMore} />
-      {receiving && <ReceivePanel po={receiving} pickArea={one} onDone={() => { setReceiving(null); setAgain((n) => n + 1); }} onClose={() => setReceiving(null)} />}
+      {receiving && <ReceivePanel po={receiving} onDone={() => { setReceiving(null); setAgain((n) => n + 1); }} onClose={() => setReceiving(null)} />}
     </div>
   );
 }

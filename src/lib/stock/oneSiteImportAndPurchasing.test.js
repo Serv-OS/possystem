@@ -7,8 +7,8 @@
 //      column, each dish recipe is linked to its POS product (or held back in red), and the login
 //      imports only the kinds its sections allow.
 //   2. Purchasing > Due to order, Deliveries, Credits and Budgets open once the scope was read (they read
-//      by company; a failed read keeps them closed, one site or many). Deliveries asks where the delivery
-//      lands, as Orders > Accept delivery does. The Order pad shows the one site's budget.
+//      by company; a failed read keeps them closed, one site or many). Deliveries and Orders receive
+//      through the one receive panel (oneWayToReceive.test.js). The Order pad shows the one site's budget.
 // The pure rules are run; the screens are pinned by their source text (the repo's way for JSX).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -266,22 +266,19 @@ test('Gates: Due to order, Deliveries, Credits and Budgets open for one site onc
   assert.match(read('lib/boSections.js'), /companyKnown: !!scope && !scope\.failed && !!scope\.orgId,/);
 });
 
-test('Deliveries: one site gets the board with no Site column and no kitchen group, and Receive lands where Orders does', () => {
+test('Deliveries: one site gets the board with no Site column and no kitchen group, and Receive opens the one receive panel', () => {
   const board = read('backoffice/sections/purchasing/StockDeliveries.jsx');
   assert.match(board, /const one = !sc\.multi;/);
   assert.match(board, /\{!one && <Td strong>\{r\.site_name \|\| sc\.siteName\(r\.location_id\)\}<\/Td>\}/);
   assert.match(board, /<thead><tr>\{!one && <Th>Site<\/Th>\}/);
   assert.match(board, /\{!one && !loading && board\.rows\.kitchen\.length > 0 && \(/, 'one site has no central kitchen group');
   assert.match(board, /one \? 'What is due today, what is coming and what is late\.' : 'What is due at every site today, what is coming and what is late\.'/);
-  assert.match(board, /<ReceivePanel po=\{receiving\} pickArea=\{one\} /);
+  // the one way to receive (oneWayToReceive.test.js has the whole proof): no per screen switch of rules
+  assert.match(board, /<ReceivePanel po=\{receiving\} onDone=/);
+  assert.doesNotMatch(board, /pickArea/);
   const panel = read('backoffice/sections/purchasing/ReceivePanel.jsx');
-  assert.match(panel, /export default function ReceivePanel\(\{ po, pickArea = false, onDone, onClose \}\)/);
-  assert.match(panel, /receivePurchaseOrder\(po\.po_id, loc, receipts, \{ areaId: pickArea \? \(landArea \|\| null\) : null \}\)/, 'many sites: no area, as before');
-  assert.match(panel, /setLandArea\(list\.find\(\(a\) => a\.isReceiving\)\?\.id \|\| ''\);/, 'the receiving area first, as Orders does');
-  assert.match(panel, /\{pickArea && areas\.length > 0 && \(\n\s+<Field label="Lands in"/);
+  assert.match(panel, /export default function ReceivePanel\(\{ po, onDone, onClose \}\)/);
   assert.match(panel, /stockApi\.saveCreditRequest\(/, 'Not coming on a short line raises a credit request');
-  const orders = read('backoffice/sections/purchasing/PurchaseOrdersSite.jsx');
-  assert.match(orders, /setLandArea\(areas\.find\(a => a\.isReceiving\)\?\.id \|\| ''\);/, 'Orders > Accept delivery starts on the receiving area too');
   for (const src of [board, panel]) assert.doesNotMatch(src.slice(src.indexOf('export default')), /[\u2013\u2014]/);
 });
 

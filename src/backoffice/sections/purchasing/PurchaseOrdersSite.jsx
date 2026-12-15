@@ -17,6 +17,12 @@
  * router (sections/PurchaseOrders.jsx) shows this screen for a one site company, exactly as before.
  * The expected date of a new order is the one delivery rule (nextDelivery), and an order from the
  * central kitchen is received in Transfers, never here.
+ *
+ * 14 Dec 2026 (owner's rule: no feature only for many sites): the ONE way to receive. Accept delivery opens
+ * the same receive panel as Purchasing > Deliveries (purchasing/ReceivePanel.jsx, same props, same rules:
+ * Lands in, the temperature and Dry goods, over 8 C turned away, Save for later, Not coming, Add a line,
+ * the photo of the note, short lines to a balance order). The panel that was here is gone, so the two ways
+ * cannot drift apart again. Receive with no order and Shop buy sit in the header, as on Deliveries.
  */
 
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
@@ -30,8 +36,7 @@ import { fetchParLevels } from '../../../lib/stock/counts';
 import { outstandingOnOrder } from '../../../lib/stock/onOrder';
 import { nextDelivery, rulesFromDeliveryDays } from '../../../lib/stock/purchasingRules';
 import { buildPoItemRows, filterSortPoItems, pinnedLines, categoriesOf, areasOf, countLine, applyQty, dropEmptyLines, unlistedLineCheck, rowLineValue, relineForSupplier } from '../../../lib/stock/poItemList';
-import { fetchPurchaseOrders, savePurchaseOrder, setPOStatus, setPOExpectedDate, receivePurchaseOrder, attachInvoiceToPO, fetchPOInvoices, fnErrorText, supplierIsInternal, KITCHEN_RECEIVE_WORDS } from '../../../lib/stock/purchasing';
-import { areasReady, fetchAreas } from '../../../lib/stock/areas';
+import { fetchPurchaseOrders, savePurchaseOrder, setPOStatus, setPOExpectedDate, attachInvoiceToPO, fetchPOInvoices, fnErrorText } from '../../../lib/stock/purchasing';
 import { reportSave } from '../../../lib/saveHealth';
 import { fmtYmd } from '../../../lib/venueDate';
 import NumberField from '../../../components/NumberField';
@@ -40,6 +45,9 @@ import { PageHeader, PrimaryBtn, Tag, SearchField } from '../reports/reportKit';
 import { useSiteStockContext } from '../../../lib/stock/siteContext';
 import { useSiteMoney } from '../stock/useSiteCurrency';
 import { stockTaxWords, purchaseRateDec } from '../../../lib/stock/stockRegion';
+import { useStockScope } from '../../StockScope';
+import ReceivePanel from './ReceivePanel';
+import ReceiveNoOrder from './ReceiveNoOrder';
 
 const field = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize:16, outline: 'none', boxSizing: 'border-box' };
 const lbl = { display: 'block', fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 5 };
@@ -52,6 +60,7 @@ const NO_LINES_TEXT = "No lines yet. Add quantities to the supplier's items belo
 // company). Another site's order is worked out on THAT site's tax rates (siteContext.js).
 export default function PurchaseOrdersSite({ siteId = null } = {}) {
   const showToast = useStore(s => s.showToast);
+  const sc = useStockScope(); // the site's name on the receive panel
   const { taxRates } = useSiteStockContext(siteId);
   // 5.12.57: this site's money (its own currency, not the signed in venue's), in place of the imports.
   const { money, currencySymbol, code: cur } = useSiteMoney(siteId);
@@ -77,33 +86,26 @@ export default function PurchaseOrdersSite({ siteId = null } = {}) {
   // own tabs. This is the owner's "one constant list" complaint fixed at the root.
   const [tab, setTab] = useState('open');           // 'open' | 'done' | 'all'
   const [q, setQ] = useState('');
-  // v5.5.921: the "accept into stock" panel: per-line received qty + delivery-note price.
-  // null = closed; otherwise { [lineId]: { qtyPacks, unitPrice } } seeded from the order.
+  // 14 Dec 2026: the order being received in the one receive panel (ReceivePanel's po), or null.
+  // The panel reads the lines, the areas (Lands in) and whether it is a kitchen order itself.
   const [receiving, setReceiving] = useState(null);
   const [poInvoices, setPoInvoices] = useState([]);
-  // 16 Oct 2026 (stock areas): the venue's areas and where this delivery lands. '' = the
-  // database decides (the receiving area, else each item's own area). Empty before the migration.
-  const [areas, setAreas] = useState([]);
-  const [landArea, setLandArea] = useState('');
 
   const reload = useCallback(async (keepId) => {
     const loc = locId || getActiveLocationSync() || await getLocationId().catch(() => null);
     if (loc && loc !== locId) setLocId(loc);
     const cfg = await getLocationConfig(loc).catch(() => null);
     setVenueTz(cfg?.timezone || null);
-    // 16 Oct 2026 (stock areas): the venue's areas ride along, so the receive panel can offer
-    // a 'Lands in' dropdown. Before the migration areasOn is false and the list stays empty.
-    const areasOn = await areasReady(loc);
-    const [{ data: p }, { data: s }, { data: it }, { data: par }, { data: rate, error: rateErr }, { data: wk, error: wkErr }, areaRes] = await Promise.all([
+    // 14 Dec 2026: the stock areas (Lands in) are read by the receive panel when it opens.
+    const [{ data: p }, { data: s }, { data: it }, { data: par }, { data: rate, error: rateErr }, { data: wk, error: wkErr }] = await Promise.all([
       fetchPurchaseOrders(loc), fetchSuppliers(loc), fetchInventoryItems(loc), fetchParLevels(loc), fetchUsageRates(28, loc), fetchUsageByWeekday(8, loc),
-      areasOn ? fetchAreas(loc) : Promise.resolve({ data: [] }),
     ]);
     // v5.11.79: usage is read in pages; a page that fails gives no usage rather than part of it, so say so.
     if (rateErr || wkErr) showToast?.('Usage could not be read in full, so suggested quantities may be low. Reload to try again.', 'error');
     // On order the way the Order pad counts it: SENT and PARTIAL orders, in the item's base unit.
     const byId = Object.fromEntries((it || []).map(i => [i.id, i]));
     const { byItem } = outstandingOnOrder(p || [], byId, { todayYmd: buildScheduleCtx(cfg?.timezone).ymd });
-    setPos(p || []); setSuppliers(s || []); setItems(it || []); setPars(par || {}); setUsage(rate || {}); setWeekday(wk); setOnOrder(byItem); setAreas(areaRes.data || []); setLoading(false);
+    setPos(p || []); setSuppliers(s || []); setItems(it || []); setPars(par || {}); setUsage(rate || {}); setWeekday(wk); setOnOrder(byItem); setLoading(false);
     if (keepId) { const f = (p || []).find(x => x.id === keepId); if (f) { setDraft(structuredClone(f)); setSelId(keepId); } }
   }, [locId, showToast]);
   useEffect(() => { reload(); /* eslint-disable-next-line */ }, []);
@@ -226,32 +228,19 @@ export default function PurchaseOrdersSite({ siteId = null } = {}) {
     showToast?.(value ? `Expected date updated to ${fmtYmd(value, { weekday: true })}` : 'Expected date cleared', 'success');
     await reload(draft.id);
   };
+  // 14 Dec 2026: Accept delivery opens the one receive panel (the same as Deliveries > Receive). It seeds
+  // each line with what is still to come (or what was saved for later) and the order's price, so a clean
+  // delivery needs no typing; it finds a central kitchen order itself (Transfers only).
   const openReceive = () => {
-    // Seed with what was ordered: staff correct only what differs, which for a clean
-    // delivery is nothing. Prices pre-filled from the PO so variance is one edit away.
-    const seed = {};
-    (draft.lines || []).forEach(l => { seed[l.id] = { qtyPacks: String(l.qtyPacks), unitPrice: String(l.unitPrice) }; });
-    setLandArea(areas.find(a => a.isReceiving)?.id || '');
-    setReceiving(seed);
+    if (!draft?.id) return;
+    setReceiving({ po_id: draft.id, location_id: locId, reference: draft.reference || '', supplier_name: supName(draft.supplierId), site_name: sc.siteName?.(locId) || '' });
   };
-  const acceptIntoStock = async () => {
-    if (!draft?.id || !receiving) return;
-    const receipts = (draft.lines || []).map(l => ({
-      lineId: l.id,
-      qtyPacks: Number(receiving[l.id]?.qtyPacks ?? l.qtyPacks) || 0,
-      unitPrice: receiving[l.id]?.unitPrice ?? l.unitPrice,
-    }));
-    if (await supplierIsInternal(draft.supplierId)) { showToast?.(KITCHEN_RECEIVE_WORDS, 'error'); return; } // Drop 3: a kitchen order is received in Transfers
-    setBusy(true);
-    const { error, data } = await receivePurchaseOrder(draft.id, locId, receipts, { areaId: landArea || null });
-    setBusy(false);
-    reportSave('goods receipt', error);
-    if (error) { showToast?.(error.message, 'error'); return; }
+  const refreshInvoices = (poId) => { if (poId) fetchPOInvoices(poId, locId).then(({ data }) => setPoInvoices(data)); };
+  const closeReceive = (booked) => {
+    const poId = receiving?.po_id;
     setReceiving(null);
-    showToast?.(data?.shortedCount
-      ? `Received. ${data.shortedCount} shorted line${data.shortedCount === 1 ? '' : 's'} moved to a balance order`
-      : 'Received into stock', 'success');
-    await reload(draft.id);
+    refreshInvoices(poId); // a photo of the note kept from the panel shows here at once
+    if (booked && poId) reload(poId);
   };
   const attachInvoice = async (file) => {
     if (!draft?.id || !file) return;
@@ -335,7 +324,7 @@ export default function PurchaseOrdersSite({ siteId = null } = {}) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, background: 'var(--bg)' }}>
       <div style={{ padding: '28px 32px 0', flexShrink: 0 }}>
-        <PageHeader title="Orders" subtitle="Orders sent to suppliers, waiting to be accepted into stock." />
+        <PageHeader title="Orders" subtitle="Orders sent to suppliers, waiting to be accepted into stock."><ReceiveNoOrder /></PageHeader>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '300px 1fr', flex: 1, minHeight: 0, borderTop: '1px solid var(--bdr)', background: 'var(--bg)' }}>
       <aside style={{ borderRight: '1px solid var(--bdr)', background: 'var(--bg1)', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
@@ -505,48 +494,7 @@ export default function PurchaseOrdersSite({ siteId = null } = {}) {
               {draft.id && (draft.status === 'SENT' || draft.status === 'PARTIAL') && !receiving && <PrimaryBtn onClick={openReceive} disabled={busy}>Accept delivery…</PrimaryBtn>}
               {draft.id && draft.status !== 'RECEIVED' && draft.status !== 'CANCELLED' && <button onClick={cancel} style={{ padding: '9px 14px', borderRadius: 8, background: 'transparent', border: '1px solid var(--bdr)', color: 'var(--t3)', fontSize:16, cursor: 'pointer' }}>Cancel order</button>}
             </div>
-            {receiving && (
-              <div style={{ marginTop: 16, border: '1px solid var(--acc)', borderRadius: 10, padding: 16, background: 'var(--bg1)' }}>
-                <div style={{ fontSize:17, fontWeight: 800, color: 'var(--t1)', marginBottom: 4 }}>Accept delivery into stock</div>
-                <div style={{ fontSize:15, color: 'var(--t3)', marginBottom: 12 }}>
-                  Check off against the delivery note. Correct any quantity that differs and any price that changed.
-                  Shorted lines automatically move to a balance order. Each line can only be received once.
-                </div>
-                {areas.length > 0 && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-                    <span style={{ fontSize:15, fontWeight: 700, color: 'var(--t3)' }}>Lands in</span>
-                    <select value={landArea} onChange={e => setLandArea(e.target.value)} style={{ ...field, width: 'auto', minWidth: 180 }} title="The stock area this delivery goes into. Move it on with a transfer.">
-                      {!areas.some(a => a.isReceiving) && <option value="">Each item's own area</option>}
-                      {areas.map(a => <option key={a.id} value={a.id}>{a.name}{a.isReceiving ? ' (receiving)' : ''}</option>)}
-                    </select>
-                  </div>
-                )}
-                {(draft.lines || []).map(l => {
-                  const r = receiving[l.id] || {};
-                  const short = Number(r.qtyPacks) < Number(l.qtyPacks);
-                  const priceChanged = Number(r.unitPrice) !== Number(l.unitPrice);
-                  return (
-                    <div key={l.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderBottom: '1px solid var(--bdr)' }}>
-                      <span style={{ flex: 1, fontSize:16, color: 'var(--t1)' }}>{l.description || itemName(l.inventoryItemId)}</span>
-                      <span style={{ fontSize:15, color: 'var(--t3)', whiteSpace: 'nowrap' }}>ordered {l.qtyPacks}</span>
-                      <NumberField width={104} unit="packs" value={r.qtyPacks ?? ''} onChange={v => setReceiving(x => ({ ...x, [l.id]: { ...x[l.id], qtyPacks: v } }))} tone={short ? 'warn' : undefined} title="packs received" />
-                      <span style={{ fontSize:15, color: 'var(--t3)', whiteSpace: 'nowrap' }}>at {currencySymbol()}</span>
-                      <NumberField width={112} unit="a pack" value={r.unitPrice ?? ''} onChange={v => setReceiving(x => ({ ...x, [l.id]: { ...x[l.id], unitPrice: v } }))} tone={priceChanged ? 'warn' : undefined} title={`pack price on the delivery note, ${tw.exTax}`} />
-                      {short && <span style={{ fontSize:15, fontWeight: 700, color: 'var(--org, #f59e0b)' }}>short</span>}
-                    </div>
-                  );
-                })}
-                <div style={{ display: 'flex', gap: 10, marginTop: 14, alignItems: 'center' }}>
-                  <label style={{ fontSize:15, color: 'var(--t3)', cursor: 'pointer', border: '1px dashed var(--bdr)', borderRadius: 7, padding: '7px 12px', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                    <Icon name="paperclip" size={14} />Attach invoice
-                    <input type="file" accept="image/*,.pdf" style={{ display: 'none' }} onChange={e => { const f = e.target.files?.[0]; if (f) attachInvoice(f); e.target.value = ''; }} />
-                  </label>
-                  <div style={{ marginRight: 'auto' }} />
-                  <button onClick={() => setReceiving(null)} style={{ padding: '9px 14px', borderRadius: 8, background: 'transparent', border: '1px solid var(--bdr)', color: 'var(--t3)', fontSize:16, cursor: 'pointer' }}>Back</button>
-                  <PrimaryBtn onClick={acceptIntoStock} disabled={busy}>Accept into stock</PrimaryBtn>
-                </div>
-              </div>
-            )}
+            {receiving && <ReceivePanel po={receiving} onDone={() => closeReceive(true)} onClose={() => closeReceive(false)} />}
             {poInvoices.length > 0 && (
               <div style={{ marginTop: 12, fontSize:15, color: 'var(--t3)' }}>
                 <Icon name="paperclip" size={13} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: 4 }} />{poInvoices.length} invoice{poInvoices.length === 1 ? '' : 's'} attached

@@ -165,7 +165,9 @@ test('the moved files change no other path, and their new top comments have no l
     assert.doesNotMatch(head, /[\u2013\u2014]/, `${f.pathname} comment`);
     for (const m of fromFirstImport(t).matchAll(/from '([^']+)'/g)) {
       const p = m[1];
-      assert.ok(p === 'react' || p.startsWith('../../../') || p === '../../StockScope' || /^\.\.\/[A-Za-z]/.test(p), `${f.pathname}: ${p}`);
+      // 14 Dec 2026 (the one way to receive): Orders opens the same receive panel and no order buttons as Deliveries
+      const sibling = f === PO_SITE && (p === './ReceivePanel' || p === './ReceiveNoOrder');
+      assert.ok(sibling || p === 'react' || p.startsWith('../../../') || p === '../../StockScope' || /^\.\.\/[A-Za-z]/.test(p), `${f.pathname}: ${p}`);
     }
   }
 });
@@ -321,6 +323,7 @@ test('rendered: each new multi site Purchasing screen draws its first frame', { 
     ['InvoiceSplit.jsx', { invoice: { id: 'i1', location_id: 'a', total: 100, invoice_number: '12' } }, /Split by site/],
     ['CreditRequestModal.jsx', {}, /New credit request/], ['CreditNoteModal.jsx', { request: { id: 'r1', location_id: 'a', amount: 20 } }, /Add credit note/],
     ['ReceivePanel.jsx', { po: { po_id: 'po1', location_id: 'a', reference: 'PO-1', supplier_name: 'Fresh Co', site_name: 'Site A' } }, /Receive PO-1/],
+    ['ReceiveNoOrder.jsx', {}, /Receive with no order<\/button>.*Shop buy<\/button>/], // 14 Dec 2026: on Deliveries and Orders
     ['OrderDetailPane.jsx', { order }, /Send anyway/],
   ];
   for (const [file, props, want] of screens) {

@@ -288,13 +288,17 @@ test('pin: the Ops tablet accept path and the Back Office panels go through rece
   const ops = code(read('../ops/data.js'));
   assert.match(ops, /receivePurchaseOrder\(poId, locationId\)/, 'the tablet passes no area: receivePurchaseOrder resolves the receiving area itself');
   // v5.11.96 (Drop 3, contract 3.2): today's Orders and Invoices screens moved whole into purchasing/
+  // 14 Dec 2026 (the one way to receive): Orders > Accept delivery opens the receive panel Deliveries uses,
+  // which sends the area picked in Lands in; the receiving area is picked first (receiveRules.landingChoice)
   const po = read('../../backoffice/sections/purchasing/PurchaseOrdersSite.jsx');
-  assert.match(po, /receivePurchaseOrder\(draft\.id, locId, receipts, \{ areaId: landArea \|\| null \}\)/);
-  assert.match(po, /setLandArea\(areas\.find\(a => a\.isReceiving\)\?\.id \|\| ''\)/, 'the Lands in dropdown defaults to the receiving area');
+  assert.match(po, /\{receiving && <ReceivePanel po=\{receiving\} /);
+  const panel = read('../../backoffice/sections/purchasing/ReceivePanel.jsx');
+  assert.match(panel, /receivePurchaseOrder\(po\.po_id, loc, receiptsOf\(lines, got\), \{ areaId: areaIdOf\(landArea\) \}\)/);
+  assert.match(panel, /setLandArea\(landingChoice\(list\)\.initial\);/, 'the Lands in dropdown defaults to the receiving area');
   const inv = read('../../backoffice/sections/purchasing/InvoicesSite.jsx');
   assert.match(inv, /locId, \{ areaId: landArea \|\| null \}\)/);
   // the two older screens carry dashes from before; only the lines this change added are checked
-  for (const f of [po, inv]) for (const line of f.split('\n')) if (/landArea|Lands in/.test(line)) noDashes(line, 'Lands in');
+  for (const f of [po, panel, inv]) for (const line of f.split('\n')) if (/landArea|Lands in/.test(line)) noDashes(line, 'Lands in');
   noDashes(read('../../backoffice/sections/StockTransfers.jsx'), 'StockTransfers.jsx');
 });
 
