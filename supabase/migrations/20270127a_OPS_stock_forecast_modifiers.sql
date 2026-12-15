@@ -32,18 +32,21 @@
 --   stock_forecast_plan_core        CHANGED (its newest body, 20270124a, with only this added):
 --       each add on is counted at the rate it was really picked per item and order type, over the
 --       same trading days the item mix uses, by weekday where the item sold that weekday (else over
---       all of them), times the item's own forecast. An item and order type with no count of its
---       own (a new site's starting mix plans its share as dine in, the site may sell only takeaway)
---       goes at the item's rate over every order type, its take still by its own order type.
---       Its stock goes through stock_explode_lines,
---       the function a real sale uses: an add on that is a menu item is a unit of its own; a line
---       whose add ons meet an option rule of its item keeps its whole set of add ons and goes
---       through the take off as it is, in place of the item's own take for its share, so replace
---       and remove apply as they would at a sale. A removed add on and an instruction count
---       nothing. The add on stock is part of 'direct', so the prep plan, the Order pad, par
---       suggestions and run out notes get it with no change of their own; 'add_ons' per stock
---       item says how much of it came from add ons, the add ons are in 'menu' with add_on true,
---       and basis.add_ons is true. A site with no add on sales gets the same answer as before.
+--       all of them), times the item's own forecast. At a new site each forecast row is two shares:
+--       its own sales share goes at its own order type's rate; its starting mix share (planned as
+--       dine in, it says nothing of how this site's guests pick add ons) always goes at the item's
+--       rate over every order type, and so does an item and order type with no count of its own.
+--       The take of each share still goes by the row's own order type. Its stock goes through
+--       stock_explode_lines, the function a real sale uses: an add on that is a menu item is a
+--       unit of its own; a line whose add ons meet an option rule of its item keeps its whole set
+--       of add ons and goes through the take off as it is, in place of the item's own take for its
+--       share, so replace and remove apply as they would at a sale. A removed add on and an
+--       instruction count nothing. The add on stock is part of 'direct', so the prep plan, the
+--       Order pad, par suggestions and run out notes get it with no change of their own;
+--       'add_ons' per stock item says how much of its need came from add ons, taken straight or
+--       through a made item (Garlic in a garlic sauce made in batches), the add ons are in 'menu'
+--       with add_on true, and basis.add_ons is true. A site with no add on sales gets the same
+--       answer as before.
 -- Nothing a sale runs, the sales day totals and their drain are not changed. stock_explode_lines is
 -- not changed. The add on counts lag a finished day by up to an hour; the forecast never uses today.
 -- ROLLBACK: 20270127a_OPS_stock_forecast_modifiers_ROLLBACK.sql. ASCII only.
@@ -300,6 +303,7 @@ declare
   v_adays integer;
   v_add jsonb;
   v_amenu jsonb;
+  v_addvia jsonb := '[]';
 begin
   select l.org_id into v_org from locations l where l.id = p_loc;
   if v_org is null then
@@ -372,6 +376,8 @@ begin
     select x.k, x.dow, x.amount from jsonb_to_recordset(v_days) as x(k integer, dow integer, amount numeric)
   ), q as (
     select d.k, kx.mid, kx.ot,
+           -- 20270127a: the part of q from the starting mix (0 to 1), for the add on rates
+           case when se.r > 0 and v_w < 1 then round((1 - v_w) * se.r / (v_w * coalesce(orr.r, 0) + (1 - v_w) * se.r), 6) else 0 end as s,
            round((case when se.r is null then coalesce(orr.r, 0)
                        else v_w * coalesce(orr.r, 0) + (1 - v_w) * se.r end) * d.amount / 1000, 3) as q
       from d
@@ -379,7 +385,8 @@ begin
       left join own_rate orr on orr.mid = kx.mid and orr.ot = kx.ot and orr.dow = d.dow
       left join seed se on se.mid = kx.mid and se.ot = kx.ot
   )
-  select coalesce(jsonb_agg(jsonb_build_object('k', q.k, 'mid', q.mid, 'ot', q.ot, 'q', q.q)), '[]'::jsonb)
+  select coalesce(jsonb_agg(jsonb_build_object('k', q.k, 'mid', q.mid, 'ot', q.ot, 'q', q.q)
+                            || case when q.s > 0 then jsonb_build_object('s', q.s) else '{}'::jsonb end), '[]'::jsonb)
     into v_qty from q where q.q > 0;
 
   -- what one of each item takes, through the venue's own recipes (the function a real sale uses)
@@ -405,10 +412,13 @@ begin
 
   -- 20270127a add ons: how often each add on was picked with each item and order type, over the same
   -- trading days (stock_forecast_addon_days): by weekday where the item sold that weekday, else over
-  -- all of them (dw -1). An item and order type with no count of its own (a new site's starting mix
-  -- plans its share as dine in, where the site may sell only takeaway) goes by the item over every
-  -- order type (ro ''), that weekday first, else every counted day; its take still goes through its
-  -- own order type, so the order type rules of a recipe apply. stock_norm_order_type never gives ''.
+  -- all of them (dw -1). At a new site each forecast row is two shares (s in v_qty = the part from
+  -- the starting mix): its own sales share goes by its own order type; its starting mix share is
+  -- planned as dine in but says nothing of how this site's guests pick add ons, so it always goes by
+  -- the item over every order type (ro ''), that weekday first, else every counted day. An own share
+  -- with no count of its own (none yet for that order type) goes the same way. The take of both
+  -- shares still goes through the row's own order type, so the order type rules of a recipe apply.
+  -- stock_norm_order_type never gives ''.
   -- Kinds: p = the item's lines; c = each add on picked as a unit (a menu item on
   -- the menu now, not an instruction, above 0), br when it meets an option rule of the item; r = the
   -- lines whose add ons meet an option rule of their item (the take off's rule match), by the set of
@@ -430,7 +440,7 @@ begin
   ), mn as materialized (
     select mi.id from menu_items mi where mi.location_id = p_loc::text
   ), qk as materialized (
-    select x.k, x.mid, x.ot, x.q from jsonb_to_recordset(v_qty) as x(k integer, mid text, ot text, q numeric)
+    select x.k, x.mid, x.ot, x.q, coalesce(x.s, 0) as s from jsonb_to_recordset(v_qty) as x(k integer, mid text, ot text, q numeric, s numeric)
   ), ad0 as materialized (
     -- the item's lines (p) and its add ons sold as units (u), per weekday of the trading days
     select a.menu_item_id as mid, a.order_type as rot, extract(dow from a.business_day)::integer as dow, a.kind, a.key, sum(a.qty) as qty
@@ -468,9 +478,10 @@ begin
     select 'r', x.mid, x.ot, x.dow, null, x.rsig, sum(x.qty), false
       from rl x group by 2, 3, 4, 6
   ), nf as materialized (
-    -- the items forecast under an order type they have no count of their own for
+    -- the items that need the counts over every order type: those with a starting mix share, and
+    -- those forecast under an order type they have no count of their own for
     select distinct q.mid from qk q
-     where not exists (select 1 from sd where sd.t = 'p' and sd.mid = q.mid and sd.ot = q.ot)
+     where q.s > 0 or not exists (select 1 from sd where sd.t = 'p' and sd.mid = q.mid and sd.ot = q.ot)
   ), st as materialized (
     select sd.t, sd.mid, sd.ot, sd.dw, sd.i, sd.rsig, sd.n, sd.br from sd
     union all
@@ -484,24 +495,33 @@ begin
      where sd.mid in (select nf.mid from nf) group by sd.t, sd.mid, sd.i, sd.rsig
   ), pd as materialized (
     select s.mid, s.ot, s.dw, s.n from st s where s.t = 'p' and s.n > 0
+  ), qs as materialized (
+    -- each forecast row in its two shares: o = from the site's own sales, s = from its starting mix
+    select q.k, q.mid, q.ot, 'o'::text as part, q.q * (1 - q.s) as q from qk q where q.s < 1
+    union all
+    select q.k, q.mid, q.ot, 's', q.q * q.s from qk q where q.s > 0
   ), pk as materialized (
-    -- each forecast row's count (ro: the order type it is from): its own order type that weekday, else
-    -- every counted day; with none of its own, the item over every order type that weekday, else every day
-    select q.k, q.mid, q.ot, q.q,
-           case when coalesce(pw.n, pa.n) is not null then q.ot else '' end as ro,
-           case when pw.n is not null then pw.dw when pa.n is not null then pa.dw when xw.n is not null then xw.dw else xa.dw end as dw,
-           coalesce(pw.n, pa.n, xw.n, xa.n) as p
-      from qk q
-      join jsonb_to_recordset(v_days) as dd(k integer, dow integer) on dd.k = q.k
-      left join pd pw on pw.mid = q.mid and pw.ot = q.ot and pw.dw = dd.dow
-      left join pd pa on pa.mid = q.mid and pa.ot = q.ot and pa.dw = -1
-      left join pd xw on xw.mid = q.mid and xw.ot = '' and xw.dw = dd.dow
-      left join pd xa on xa.mid = q.mid and xa.ot = '' and xa.dw = -1
-     where coalesce(pw.n, pa.n, xw.n, xa.n) is not null
+    -- each share's count (ro: the order type it is from). The own share: its own order type that
+    -- weekday, else every counted day; with none of its own, the item over every order type that
+    -- weekday, else every day. The starting mix share: always the item over every order type.
+    -- Shares that meet the same count are one row.
+    select y.k, y.mid, y.ot, sum(y.q) as q, y.ro, y.dw, y.p
+      from (select q.k, q.mid, q.ot, q.q,
+                   case when coalesce(pw.n, pa.n) is not null then q.ot else '' end as ro,
+                   case when pw.n is not null then pw.dw when pa.n is not null then pa.dw when xw.n is not null then xw.dw else xa.dw end as dw,
+                   coalesce(pw.n, pa.n, xw.n, xa.n) as p
+              from qs q
+              join jsonb_to_recordset(v_days) as dd(k integer, dow integer) on dd.k = q.k
+              left join pd pw on q.part = 'o' and pw.mid = q.mid and pw.ot = q.ot and pw.dw = dd.dow
+              left join pd pa on q.part = 'o' and pa.mid = q.mid and pa.ot = q.ot and pa.dw = -1
+              left join pd xw on xw.mid = q.mid and xw.ot = '' and xw.dw = dd.dow
+              left join pd xa on xa.mid = q.mid and xa.ot = '' and xa.dw = -1
+             where coalesce(pw.n, pa.n, xw.n, xa.n) is not null) y
+     group by y.k, y.mid, y.ot, y.ro, y.dw, y.p
   ), sn as materialized (
-    -- the counts each forecast row goes by; ot = the forecast row's own order type (its take goes
-    -- through that), ro = the order type the count is from (one ro per item and order type, so the
-    -- joins below by item, order type and day still meet one count each)
+    -- the counts each share goes by; ot = the forecast row's own order type (its take goes through
+    -- that), ro = the order type the count is from (one count per item, ro and day, so the joins
+    -- below by item, order type, ro and day meet one count each)
     select s.t, s.mid, r.ot, s.ot as ro, s.dw, s.i, s.rsig, case when s.t = 'r' then md5(s.rsig::text) end as sk, s.n, s.br
       from st s
       join (select distinct pk.mid, pk.ot, pk.ro, pk.dw from pk) r on r.mid = s.mid and r.ro = s.ot and r.dw = s.dw
@@ -527,15 +547,15 @@ begin
     -- the add ons by day, order type and add on: lines of the item x how many go with one; x = those
     -- sold as units of their own (no rule of the item), q = every one picked (the list of items)
     select pk.k, s.ot, s.i, coalesce(sum(pk.q * s.n / pk.p) filter (where not s.br), 0) as x, sum(pk.q * s.n / pk.p) as q, bool_or(s.br) as br
-      from pk join sn s on s.t = 'c' and s.mid = pk.mid and s.ot = pk.ot and s.dw = pk.dw
+      from pk join sn s on s.t = 'c' and s.mid = pk.mid and s.ot = pk.ot and s.ro = pk.ro and s.dw = pk.dw
      group by 1, 2, 3
   ), pc as materialized (
     -- a rule line's take less the item's own, per set of rule add ons, times its lines
-    select y.mid, y.ot, y.dw, y.item, sum(y.c) as c
-      from (select s.mid, s.ot, s.dw, r.item, s.n * r.u as c from sn s join au r on r.uid = s.sk and r.mid = s.mid and r.ot = s.ot where s.t = 'r'
+    select y.mid, y.ot, y.ro, y.dw, y.item, sum(y.c) as c
+      from (select s.mid, s.ot, s.ro, s.dw, r.item, s.n * r.u as c from sn s join au r on r.uid = s.sk and r.mid = s.mid and r.ot = s.ot where s.t = 'r'
             union all
-            select s.mid, s.ot, s.dw, d.item, -(s.n * d.u) from sn s join du d on d.mid = s.mid and d.ot = s.ot where s.t = 'r') y
-     group by 1, 2, 3, 4
+            select s.mid, s.ot, s.ro, s.dw, d.item, -(s.n * d.u) from sn s join du d on d.mid = s.mid and d.ot = s.ot where s.t = 'r') y
+     group by 1, 2, 3, 4, 5
   ), mc as (
     select ax.k, ax.i, sum(ax.q) as q, bool_or(ax.br) as br from ax group by 1, 2
   )
@@ -543,7 +563,7 @@ begin
             from (select y.k, y.item, sum(y.q) as q
                     from (select ax.k, u.item, ax.x * u.u as q from ax join au u on u.uid is null and u.mid = ax.i and u.ot = ax.ot where ax.x <> 0
                           union all
-                          select pk.k, pc.item, pk.q * pc.c / pk.p from pk join pc on pc.mid = pk.mid and pc.ot = pk.ot and pc.dw = pk.dw) y
+                          select pk.k, pc.item, pk.q * pc.c / pk.p from pk join pc on pc.mid = pk.mid and pc.ot = pk.ot and pc.ro = pk.ro and pc.dw = pk.dw) y
                    group by 1, 2) z
            where z.q <> 0),
          -- the add ons in the list of items, each under its own name, marked as an add on. It has a
@@ -604,6 +624,25 @@ begin
             join cl on cl.made = dn.item
            group by 1, 2) z;
 
+  -- 20270127a: the part of that the add ons take, through the same made items (the Garlic in the
+  -- garlic sauce of a garlic dip add on), for 'add_ons' per stock item
+  if v_add <> '[]'::jsonb then
+    with recursive base as (
+      select x.made, x.comp, x.c from jsonb_to_recordset(v_coef) as x(made uuid, comp uuid, c numeric)
+    ), cl(made, comp, c, depth) as (
+      select b.made, b.comp, b.c, 1 from base b
+      union all
+      select cl.made, b.comp, cl.c * b.c, cl.depth + 1 from cl join base b on b.made = cl.comp where cl.depth < 5
+    )
+    select coalesce(jsonb_agg(jsonb_build_object('k', z.k, 'item', z.item, 'q', z.q)), '[]'::jsonb)
+      into v_addvia
+      from (select a.k, cl.comp as item, sum(a.q * cl.c) as q
+              from jsonb_to_recordset(v_add) as a(k integer, item uuid, q numeric)
+              join cl on cl.made = a.item
+             group by 1, 2) z
+     where z.q <> 0;
+  end if;
+
   -- the answer: items sold
   select coalesce(jsonb_agg(jsonb_build_object('menu_item_id', t.mid, 'name', t.name, 'has_recipe', t.has_recipe, 'total', t.total, 'by_day', t.by_day)
                             order by t.total desc, t.name, t.mid), '[]'::jsonb)
@@ -634,7 +673,8 @@ begin
                             from stock_co_packs p where p.item_id = i.company_ref and p.is_count_default and p.archived_at is null
                            order by p.id limit 1),
            'direct', t.direct, 'via', t.via, 'total', t.total)
-           -- 20270127a: how much of 'direct' the add ons take (below 0 where an option swaps this item out)
+           -- 20270127a: how much of the need the add ons take, straight and through made items (below 0
+           -- where an option swaps this item out)
            || case when ad.am is not null then jsonb_build_object('add_ons', ad.am) else '{}'::jsonb end
            order by (coalesce(si.supply_mode, '') in ('batches', 'to_order')) desc, lower(i.name), i.id), '[]'::jsonb)
     into v_stock
@@ -650,7 +690,12 @@ begin
     join inventory_items i on i.id = t.item and i.location_id = p_loc
     left join stock_co_item_sites si on si.site_item_id = i.id and si.location_id = p_loc
     left join (select b.item, jsonb_object_agg(b.k::text, round(b.q, 4)) as am
-                 from jsonb_to_recordset(v_add) as b(k integer, item uuid, q numeric)
+                 from (select y.item, y.k, sum(y.q) as q
+                         from (select a.k, a.item, a.q from jsonb_to_recordset(v_add) as a(k integer, item uuid, q numeric)
+                               union all
+                               select v.k, v.item, v.q from jsonb_to_recordset(v_addvia) as v(k integer, item uuid, q numeric)) y
+                        group by 1, 2
+                       having sum(y.q) <> 0) b
                 group by b.item) ad on ad.item = i.id;
 
   -- items forecast to sell that no recipe takes any stock for (the most sold first; add ons are not listed here)

@@ -45,14 +45,25 @@ counted yet). The box at the top of the migration says the same.
 - D: 150 mixed orders over five order types (dine in, takeaway, drive thru, delivery, 'Eat In'), add ons
   of qty 1 and 2, made to order and batch items: every stock item equals the sum of the sale's own take
   off over the same orders, to 4 places; the prep plan's need for a batch item includes the add ons.
+  From add ons covers what add ons take through a made item: Garlic, which goes into the garlic sauce
+  made in batches, shows 79.2 oz of its 88 oz from add ons (it was blank). At L1, L2 and L8, every stock
+  item on every day: its need less its From add ons part is the need before 20270127a, to 4 places.
 - E: a site with no add on sales, and any site before its add ons are counted: the same answer as before.
 - F: a weekday with no count of its own falls back to every counted day.
-- H: a young site with a starting mix and only takeaway sales of its own (L8). The starting mix plans its
-  share as dine in, and the site has no dine in count, so that share goes at the site's own pick rate over
-  every order type: 35 Margheritas a day (20 takeaway, 15 dine in), 17.5 Extra mozzarella (not 10), 161 oz
-  of Shred mozzarella. Its take still goes through dine in: 4 takeaway lids a day, not 7. Every stock item
-  equals the sale's take of a day of its orders as takeaway plus 0.75 of the same orders as dine in. Once
-  the site has a dine in count of its own, that count wins.
+- H: a young site with a starting mix and only takeaway sales of its own (L8). Each forecast row is two
+  shares: its own sales share goes at its own order type's rate; its starting mix share (planned as dine
+  in) always goes at the site's own rate over every order type. With no dine in sales: 35 Margheritas a
+  day (20 takeaway, 15 dine in), 17.5 Extra mozzarella (not 10), 161 oz of Shred mozzarella. Its take
+  still goes through dine in: 4 takeaway lids a day, not 7. Every stock item equals the sale's take of a
+  day of its orders as takeaway plus 0.75 of the same orders as dine in. A few dine in lines of its own
+  never set the starting mix share's rate: 4 plain ones leave Extra mozzarella at 17.5 a day (the fault
+  gave 10, and 152 oz of Shred mozzarella), 1 with Extra mozzarella leaves it at 17.5 (the fault gave 25).
+  On the weekday of those lines every stock item equals the sale's take of that day's orders: takeaway as
+  takeaway, 0.25 of the dine in ones and 0.75 of all of them as dine in.
+  The 35 Margheritas are the item mix from before 20270127a (20270120a), unchanged here: takeaway, which
+  has no starting mix row, counts its own sales in full, and the dine in starting mix is added at 0.75. A
+  true 25/75 blend would give 20. That is a fault of the item mix, not of add ons, left for a follow up
+  because fixing it changes the numbers at sites with no add ons.
 - G: tables and functions closed to the browser; the hourly job counts late orders, new sites and skips a
   broken one without stopping.
 - R: the rollback gives back the 20270124a body word for word and removes everything new.
