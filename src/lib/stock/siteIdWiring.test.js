@@ -189,7 +189,7 @@ test('each screen takes { siteId = null } and starts from it', () => {
     'backoffice/sections/purchasing/InvoicesSite.jsx': /export default function InvoicesSite\(\{ siteId = null \} = \{\}\)/,
     'backoffice/sections/purchasing/PriceChangesSite.jsx': /export default function PriceChangesSite\(\{ siteId = null \} = \{\}\)/,
     'backoffice/sections/produce/RecipesSite.jsx': /export default function RecipesSite\(\{ siteId = null \} = \{\}\)/,
-    'backoffice/sections/produce/BatchesSite.jsx': /export default function BatchesSite\(\{ siteId = null(?:, loadHow = null, howWho = null)? \} = \{\}\)/,
+    'backoffice/sections/produce/BatchesSite.jsx': /export default function BatchesSite\(\{ siteId = null(?:, loadHow = null, howWho = null(?:, onSetMadeHere = null)?)? \} = \{\}\)/,
   };
   for (const [rel, sig] of Object.entries(starts)) {
     const src = readAbs(path.join(SRC, rel));

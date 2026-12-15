@@ -543,13 +543,18 @@ Deno.serve(async (req) => {
     //    dueDate+dueTime rather than an absolute ms. Isolated: missing tables/failures default to [].
     //    v5.11.64: the Back Office Batches queue (production_batches) is the SAME work item. A planned
     //    batch for today whose schedule is not on today's weekday is still listed, and a batch completed
-    //    in Back Office counts as done here even when no prep_log row was written. ──
+    //    in Back Office counts as done here even when no prep_log row was written.
+    //    Gap C: madeToOrder is true when the cook's made item is Made to order at this site
+    //    (stock_co_item_sites.supply_mode 'to_order'): a sale takes its ingredients, so the Manager
+    //    app logs the cook but no batch (lib/prep.js recordPrep). The app's own session cannot read
+    //    that row (a paired device is not a Back Office login), so it is read here. A failed read
+    //    leaves it false: the cook is recorded exactly as before. ──
     let kitchenBatches: any[] = [];
     try {
       const dow = new Date(today + 'T00:00:00Z').getUTCDay();   // 0=Sun..6=Sat for the venue-local date
       const [{ data: scheds }, { data: pbs }] = await Promise.all([
         sb.from('prep_schedule')
-          .select('id, name, qty, unit, due_time, days_of_week, active, sort_order')
+          .select('id, name, qty, unit, due_time, days_of_week, active, sort_order, recipe_id, output_item_id')
           .eq('location_id', loc).eq('active', true).order('sort_order').limit(500),
         sb.from('production_batches')
           .select('schedule_id, status, actual_qty, produced_at, due_time')
@@ -564,6 +569,25 @@ Deno.serve(async (req) => {
           .select('schedule_id, actual_qty, recorded_at, recorded_by_name').eq('location_id', loc).eq('prep_date', today).order('id'));
         const logBy: Record<string, any> = {};
         for (const l of logs) if (l.schedule_id) logBy[l.schedule_id] = l;
+        // Gap C: the made item of each cook (its own, else its recipe's) and how this site gets it
+        const toOrder = new Set<string>();
+        try {
+          const itemOf: Record<string, string> = {};
+          const noItem = [...new Set(todays.filter((s: any) => !s.output_item_id && s.recipe_id).map((s: any) => String(s.recipe_id)))];
+          for (let i = 0; i < noItem.length; i += 100) {
+            const { data: rs } = await sb.from('recipes').select('id, output_item_id').eq('location_id', loc).in('id', noItem.slice(i, i + 100));
+            for (const r of (rs ?? [])) if (r.output_item_id) itemOf[String(r.id)] = String(r.output_item_id);
+          }
+          for (const s of todays) itemOf[`s:${s.id}`] = s.output_item_id ? String(s.output_item_id) : (s.recipe_id ? itemOf[String(s.recipe_id)] || '' : '');
+          const items = [...new Set(todays.map((s: any) => itemOf[`s:${s.id}`]).filter(Boolean))];
+          const modeOf: Record<string, string> = {};
+          for (let i = 0; i < items.length; i += 100) {
+            const { data: siteRows, error: mErr } = await sb.from('stock_co_item_sites').select('site_item_id, supply_mode').eq('location_id', loc).in('site_item_id', items.slice(i, i + 100));
+            if (mErr) break;
+            for (const m of (siteRows ?? [])) if (m.site_item_id) modeOf[String(m.site_item_id)] = String(m.supply_mode || '');
+          }
+          for (const s of todays) if (modeOf[itemOf[`s:${s.id}`]] === 'to_order') toOrder.add(String(s.id));
+        } catch { /* a failed read: every cook is recorded as before */ }
         kitchenBatches = todays.map((s: any) => {
           const l = logBy[s.id];
           const pb = pbBy[s.id];
@@ -576,6 +600,7 @@ Deno.serve(async (req) => {
             completedAtMs: l ? ms(l.recorded_at) : (doneByBatch ? ms(pb.produced_at) : null),
             actualQty: l?.actual_qty != null ? Number(l.actual_qty) : (doneByBatch && pb.actual_qty != null ? Number(pb.actual_qty) : null),
             assignee: l?.recorded_by_name || (doneByBatch ? 'Back Office' : null),
+            madeToOrder: toOrder.has(String(s.id)),
           };
         });
       }

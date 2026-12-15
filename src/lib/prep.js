@@ -6,6 +6,7 @@
 import { supabase, isMock } from './supabase';
 import { produceBatch, ensureTodaysPlannedBatches, completePlannedBatch } from './stock/production';
 import { isTrainingMode } from './trainingMode';
+import { madeToOrderWords } from './stock/batchHowRules';
 
 const schedFromRow = (r) => ({
   id: r.id,
@@ -57,8 +58,12 @@ export async function deletePrepItem(id, locationId) {
 }
 
 /** Record (or update) today's completion of a scheduled prep cook, from the Manager Kitchen tab.
- *  Training-gated (commit path); one row per schedule item per day (upsert). */
-export async function recordPrep({ scheduleId, name, prepDate, actualQty, unit, operator }, locationId) {
+ *  Training-gated (commit path); one row per schedule item per day (upsert).
+ *  madeToOrder (gap C): the Manager app's snapshot says this cook's made item is Made to order at the
+ *  site. The cook is logged, no batch is planned or written, and produceError says why in the words
+ *  every batch path uses. The app's device session cannot read that itself (lib/stock/batchHowRules.js),
+ *  so without the flag the batch paths' own read decides, as before. */
+export async function recordPrep({ scheduleId, name, prepDate, actualQty, unit, operator, madeToOrder = false }, locationId) {
   if (isMock || !supabase || !locationId) return { ok: false, error: 'offline' };
   if (isTrainingMode()) return { ok: true, training: true };
   const row = {
@@ -79,7 +84,10 @@ export async function recordPrep({ scheduleId, name, prepDate, actualQty, unit, 
     try {
       const { data: sched } = await supabase.from('prep_schedule')
         .select('recipe_id, output_item_id').eq('location_id', locationId).eq('id', scheduleId).maybeSingle();
-      if (sched?.recipe_id && actualQty != null && actualQty !== '' && Number(actualQty) > 0) {
+      if (sched?.recipe_id && actualQty != null && actualQty !== '' && Number(actualQty) > 0 && madeToOrder === true) {
+        // gap C: a sale takes this item's ingredients at this site, so no batch (stock is never taken off twice)
+        produceError = madeToOrderWords(name);
+      } else if (sched?.recipe_id && actualQty != null && actualQty !== '' && Number(actualQty) > 0) {
         // v5.5.933: the schedule MATERIALISES a planned batch each cook-day — complete THAT
         // row rather than minting a parallel one, so the Batches queue and the Manager app
         // are two views of the same work item. ensure… is idempotent (unique per day).

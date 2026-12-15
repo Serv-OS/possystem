@@ -8,7 +8,8 @@
 //   New batch                       produceBatch
 //   Complete... on a planned batch  completePlannedBatch
 //   the daily plan                  ensureTodaysPlannedBatches
-//   the Manager app prep tick       recordPrep (planned batch, and no planned batch)
+//   the Manager app prep tick       recordPrep (planned batch, and no planned batch), and on a paired
+//                                   device, which cannot read the site row, through the snapshot's mark
 //
 // and the other side: Made here, Bought in, no site row at all (a company with one site) and a
 // failed read all still log the batch as before.
@@ -77,6 +78,8 @@ class Query {
     const w = this.w;
     w.reads.push(this.table);
     if (this.table === 'stock_co_item_sites' && w.failSupplyRead) return { data: null, error: { message: 'fetch failed' } };
+    // a paired Manager app device: the read rule of the site rows lets Back Office logins only, so no row, no error
+    if (this.table === 'stock_co_item_sites' && w.device && this.op === 'select') return { data: this.single ? null : [], error: null };
     const all = (w.db[this.table] ||= []);
     const match = (r) => this.filters.every((f) => f(r));
     if (this.op === 'insert' || this.op === 'upsert') {
@@ -100,9 +103,9 @@ class Query {
 }
 
 const SITE = 'site-b';
-function world({ how = 'to_order', siteRow = true, failSupplyRead = false } = {}) {
+function world({ how = 'to_order', siteRow = true, failSupplyRead = false, device = false } = {}) {
   const w = {
-    loc: SITE, seq: 0, moves: [], reads: [], failSupplyRead,
+    loc: SITE, seq: 0, moves: [], reads: [], failSupplyRead, device,
     ctx: { itemsById: { dough: { id: 'dough', name: 'Dough ball', baseUnit: 'each', itemConversions: [] }, flour: { id: 'flour', name: 'Flour', baseUnit: 'g', itemConversions: [] } } },
     db: {
       recipes: [{ id: 'r-dough', location_id: SITE, name: 'Dough recipe', output_item_id: 'dough', yield_qty: 10, yield_unit: 'each', wastage_pct: 0 }],
@@ -218,4 +221,61 @@ test('the guard is read before anything is written, in both writing paths', () =
   const plan = src.slice(src.indexOf('export const ensureTodaysPlannedBatches'), src.indexOf('export const completePlannedBatch'));
   assert.match(plan, /for \(const sc of schedulesToPlan\(today, modes, byRecipe\)\)/);
   assert.doesNotMatch(src.slice(src.search(/^import /m)), /[–—]\s*$/m);
+});
+
+// ── the Manager app on a paired device ───────────────────────────────────────────────────────────
+const TICK = { scheduleId: 'ps1', name: 'Dough ball', prepDate: '2026-12-16', actualQty: 20, unit: 'each', operator: { id: 'u1', name: 'Sam' } };
+
+test('a paired device cannot read how the site gets the item, so the batch paths alone cannot stop it', async () => {
+  const w = world({ device: true });
+  const r = await Prep.recordPrep(TICK, SITE);
+  assert.equal(r.produceError, null, 'the gap the snapshot mark closes: the device read comes back empty');
+  assert.deepEqual(w.moves.map((m) => m.movementType), ['PRODUCTION_CONSUME', 'PRODUCTION_OUTPUT']);
+});
+
+test('the Manager app prep tick with the snapshot\'s mark: the cook is logged, nothing is planned or written, the words say why', async () => {
+  for (const planned of [false, true]) {
+    const w = world({ device: true });
+    if (planned) plannedRow(w);
+    const r = await Prep.recordPrep({ ...TICK, madeToOrder: true }, SITE);
+    assert.equal(r.ok, true);
+    assert.equal(r.produced, null);
+    assert.equal(r.produceError, WORDS);
+    assert.equal(w.db.prep_log.length, 1, 'staff did the cook: the log stays');
+    assert.deepEqual(w.moves, [], 'no stock movement');
+    assert.equal(w.db.production_batches.length, planned ? 1 : 0, 'no plan made, no batch written');
+    if (planned) assert.equal(w.db.production_batches[0].status, 'PLANNED', 'a plan from before stays as it was');
+    assert.ok(!w.reads.includes('stock_co_item_sites'), 'no batch path ran at all: the mark decided');
+  }
+  // a cook with no amount, or no recipe, records exactly as before (no batch was ever tried)
+  const w = world({ device: true });
+  const r = await Prep.recordPrep({ ...TICK, actualQty: '', madeToOrder: true }, SITE);
+  assert.equal(r.produceError, null);
+  assert.equal(w.db.prep_log.length, 1);
+});
+
+test('the mark is only ever true: false, missing or junk records the batch as before', async () => {
+  for (const mark of [false, undefined, 'yes', 1]) {
+    const w = world({ how: 'batches' });
+    const r = await Prep.recordPrep({ ...TICK, madeToOrder: mark }, SITE);
+    assert.equal(r.produceError, null, String(mark));
+    assert.equal(r.produced?.status, 'COMPLETED');
+    assert.deepEqual(w.moves.map((m) => m.movementType), ['PRODUCTION_CONSUME', 'PRODUCTION_OUTPUT']);
+  }
+});
+
+test('the snapshot marks each cook from the site row, and the Manager app hands the mark on and shows it', () => {
+  const snap = fs.readFileSync(new URL('../supabase/functions/manager-snapshot/index.ts', SRC), 'utf8');
+  const block = snap.slice(snap.indexOf('let kitchenBatches: any[] = [];'), snap.indexOf('} catch { kitchenBatches = []; }'));
+  assert.ok(block.length > 500, 'the kitchen batches block');
+  assert.match(block, /\.select\('id, name, qty, unit, due_time, days_of_week, active, sort_order, recipe_id, output_item_id'\)/, 'the cook\'s made item and recipe');
+  assert.match(block, /sb\.from\('recipes'\)\.select\('id, output_item_id'\)\.eq\('location_id', loc\)/, 'a cook with no made item is read through its recipe, at this site');
+  assert.match(block, /sb\.from\('stock_co_item_sites'\)\.select\('site_item_id, supply_mode'\)\.eq\('location_id', loc\)\.in\('site_item_id', /, 'how THIS site gets it');
+  assert.match(block, /=== 'to_order'\) toOrder\.add\(/);
+  assert.match(block, /madeToOrder: toOrder\.has\(String\(s\.id\)\),/);
+  assert.match(block, /\} catch \{ \/\* a failed read: every cook is recorded as before \*\/ \}/, 'a failed read never stops a cook');
+  const app = fs.readFileSync(new URL('surfaces/manager/ManagerKitchen.jsx', SRC), 'utf8');
+  assert.match(app, /recordPrep\(\{ scheduleId: b\.scheduleId, name: b\.name, prepDate: b\.dueDate, actualQty: n, unit: b\.unit, operator, madeToOrder: b\.madeToOrder === true \}, loc\)/);
+  assert.match(app, /b\.madeToOrder === true && state !== 'done' && <div[^\n]*\{TO_ORDER_QUEUE\}<\/div>/, 'the cook sees it before recording');
+  assert.doesNotMatch(block, /\btill\b/i, 'POS, never till');
 });

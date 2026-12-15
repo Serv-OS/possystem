@@ -18,10 +18,11 @@ test('howOf and blockedByHow: only Made to order blocks', () => {
   assert.equal(H.blockedByHow(rec('i1'), { i1: 'something new' }), false, 'a value ServOS does not know never blocks');
 });
 
-test('howNote: one plain line each, none for Made here; a company editor is told where, everyone else who to ask', () => {
+test('howNote: one plain line each, none for Made here; whoever may change it presses Set to Made here, everyone else is told who to ask', () => {
   const t = H.howNote(rec('i1'), modes, 'Pizza sauce', { canChange: true, editors: 'Test Owner' });
   assert.equal(t.tone, 'warn');
-  assert.equal(t.words, 'Pizza sauce is made to order at this site, so a sale takes the ingredients and no stock of it is kept. To log batches here, set it to Made here: pick All sites at the top of this page, or use the Sites tab of its recipe.');
+  assert.equal(t.words, 'Pizza sauce is made to order at this site, so a sale takes the ingredients and no stock of it is kept. To log batches here, press Set to Made here.');
+  assert.doesNotMatch(t.words, /All sites|Sites tab/, 'a one site company has neither: the button is on this screen');
   const site = H.howNote(rec('i1'), modes, 'Pizza sauce', { canChange: false, editors: 'Test Owner or Test Head' });
   assert.equal(site.words, 'Pizza sauce is made to order at this site, so a sale takes the ingredients and no stock of it is kept. To log batches here, ask Test Owner or Test Head to set it to Made here.');
   assert.match(H.howNote(rec('i1'), modes, 'Pizza sauce').words, /ask head office to set it to Made here\.$/, 'not known who: head office');
@@ -75,7 +76,7 @@ test('readSupplyModes: reads the site rows of the made items, in chunks; any tro
 });
 
 const at = (p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
-test('New batch: refuses a made to order recipe, says Bought in, and a one site company is not guarded', () => {
+test('New batch: refuses a made to order recipe, says Bought in, for a company with one site and with many', () => {
   const site = at('../../backoffice/sections/produce/BatchesSite.jsx');
   for (const w of ['loadHow = null', 'howWho = null', 'blockedByHow(recipe, modes)', "howNote(recipe, modes, recipe ? itemName(recipe.outputItemId) : '', howWho || {})", "if (blocked) { showToast?.(", 'disabled={busy || !recipe || !(actualQty > 0) || blocked}',
     "typeof loadHow === 'function'", 'TO_ORDER_TAG', 'TO_ORDER_QUEUE']) assert.ok(site.includes(w), w);
@@ -90,11 +91,16 @@ test('New batch: refuses a made to order recipe, says Bought in, and a one site 
   assert.doesNotMatch(site, /stockApi|supabase\.from\('stock_co/, 'the screen itself reads nothing new');
   const wrap = at('../../backoffice/sections/produce/BatchesSiteHow.jsx');
   assert.match(wrap, /readSupplyModes\(supabase, siteId, itemIds\)/);
-  assert.match(wrap, /sc\.canEditCompany\?\.\('produce'\)/, 'the same right the Batch and prep grid asks for');
-  assert.match(wrap, /<BatchesSite siteId=\{siteId\} loadHow=\{loadHow\} howWho=\{howWho\} \/>/);
+  assert.match(wrap, /sc\.canEditCompany\?\.\('produce'\)/, 'the same right the Batch and prep grid asks for (a one site company: its Produce section)');
+  assert.match(wrap, /setMadeHere\(stockApi, \{ siteId, recipe \}\)/);
+  assert.match(wrap, /<BatchesSite siteId=\{siteId\} loadHow=\{loadHow\} howWho=\{howWho\} onSetMadeHere=\{onSetMadeHere\} \/>/);
   const router = at('../../backoffice/sections/Batches.jsx');
-  assert.match(router, /if \(!sc\.multi\) return <BatchSiteTools[^\n]*<BatchesSite siteId=\{siteId\} \/>/, 'a one site company keeps the plain screen');
+  assert.match(router, /if \(!sc\.multi\) return <BatchSiteTools[^\n]*<BatchesSiteHow siteId=\{siteId\} \/>/, 'a one site company reads How too: never stuck on a made to order item');
   assert.match(router, /<BatchesSiteHow key=\{sc\.oneSite\.id\} siteId=\{sc\.oneSite\.id\} \/>/);
+  assert.doesNotMatch(router, /<BatchesSite /, 'no Batches screen without the How line');
+  // Set to Made here: only beside a made to order item, only for whoever may change it, then read again
+  for (const w of ["const canSetHere = blocked && !!howWho?.canChange && typeof onSetMadeHere === 'function';", '{canSetHere && (', '{settingHere ? \'Saving…\' : SET_HERE_LABEL}',
+    'const r = await onSetMadeHere(loc, recipe);', 'reload(); loadQueue();', "showToast?.(madeHereWords(", 'minHeight: 48']) assert.ok(site.includes(w), w);
   for (const [f, s] of [['wrap', wrap], ['router', router], ['rules', at('./batchHowRules.js')]]) assert.doesNotMatch(s, /[\u2013\u2014]/, f);
 });
 
@@ -102,4 +108,62 @@ test('no SQL: a batch has no database function to guard (three client paths writ
   const prod = at('./production.js');
   assert.match(prod, /from\('production_batches'\)\.insert\(batchRow\(/);
   assert.doesNotMatch(prod, /supabase\.rpc\('(stock_)?(produce|log)_?batch/);
+});
+
+// a stand in for stockApi: recipeDetail takes the site recipe id and answers the company recipe and its version
+function fakeApi({ detail = null, detailError = null, setError = null } = {}) {
+  const calls = [];
+  return {
+    calls,
+    recipeDetail: async (id) => { calls.push(['recipeDetail', id]); return detailError ? { data: null, error: detailError } : { data: detail || { recipe: { id: 'co-r1', row_version: 7 }, row_version: 7 }, error: null }; },
+    batchSetHow: async (...args) => { calls.push(['batchSetHow', ...args]); return setError ? { data: null, error: setError } : { data: { ok: true, how: 'batches' }, error: null }; },
+  };
+}
+
+test('setMadeHere: the company recipe and its version, then Made here at this site (the call the grid makes)', async () => {
+  const a = fakeApi();
+  const r = await H.setMadeHere(a, { siteId: 'site-1', recipe: { id: 'site-r1', name: 'Dough' } });
+  assert.deepEqual(r, { ok: true, error: null });
+  assert.deepEqual(a.calls, [['recipeDetail', 'site-r1'], ['batchSetHow', 'co-r1', 'site-1', 'batches', 7]]);
+  // refused (another login changed the recipe, or no right): the database's words come back, nothing else is tried
+  const refused = fakeApi({ setError: new Error('This screen is out of date. Reload it, then save again.') });
+  const x = await H.setMadeHere(refused, { siteId: 'site-1', recipe: { id: 'site-r1' } });
+  assert.equal(x.ok, false);
+  assert.equal(x.error.message, 'This screen is out of date. Reload it, then save again.');
+  const unread = fakeApi({ detailError: new Error('That record was not found, or this login cannot change it.') });
+  const y = await H.setMadeHere(unread, { siteId: 'site-1', recipe: { id: 'site-r1' } });
+  assert.equal(y.ok, false);
+  assert.deepEqual(unread.calls.map((c) => c[0]), ['recipeDetail'], 'never sets How without the version');
+  for (const bad of [[null, { siteId: 's', recipe: { id: 'r' } }], [fakeApi(), { siteId: null, recipe: { id: 'r' } }], [fakeApi(), { siteId: 's', recipe: null }]]) {
+    const z = await H.setMadeHere(...bad);
+    assert.equal(z.ok, false);
+    assert.equal(z.error.message, 'Could not set it to Made here. Reload the page and try again.');
+  }
+  assert.equal(H.madeHereWords('Dough ball'), 'Dough ball is made here now. You can log a batch.');
+  assert.equal(H.madeHereWords('\u2014'), 'This item is made here now. You can log a batch.');
+  assert.equal(H.SET_HERE_LABEL, 'Set to Made here');
+});
+
+test('the paths that are not batches: the Prep list and central kitchen Done ticks write no batch and move no stock', () => {
+  const prepList = at('../../backoffice/sections/produce/PrepList.jsx');
+  const kitchen = at('../../backoffice/sections/produce/KitchenPlan.jsx');
+  const central = at('../../surfaces/manager/ManagerKitchenCentral.jsx');
+  for (const [f, src] of [['PrepList', prepList], ['KitchenPlan', kitchen], ['ManagerKitchenCentral', central]]) {
+    assert.doesNotMatch(src, /produceBatch|completePlannedBatch|ensureTodaysPlannedBatches|production_batches|postStockMovement|PRODUCTION_OUTPUT/, `${f}: a tick is a record, never a batch`);
+  }
+  assert.match(prepList, /stockApi\.prepTick\(/);
+  assert.match(kitchen, /stockApi\.kitchenTick\(/);
+  // every writer of a batch or a production output in the app is lib/stock/production.js
+  const writers = [];
+  const walk = (dir) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = new URL(e.name + (e.isDirectory() ? '/' : ''), dir);
+      if (e.isDirectory()) { if (e.name !== 'node_modules') walk(p); continue; }
+      if (!/\.(js|jsx|ts)$/.test(e.name) || /\.test\.js$/.test(e.name)) continue;
+      const src = fs.readFileSync(p, 'utf8');
+      if (/from\('production_batches'\)\.(insert|update|upsert)|movementType: 'PRODUCTION_OUTPUT'/.test(src)) writers.push(p.pathname.split('/src/')[1]);
+    }
+  };
+  walk(new URL('../../', import.meta.url));
+  assert.deepEqual(writers, ['lib/stock/production.js']);
 });

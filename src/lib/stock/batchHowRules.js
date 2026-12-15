@@ -7,26 +7,41 @@
  * exist, so a batch logged there would take the ingredients off a second time and add stock that no
  * sale ever takes off. No batch of a made to order item is ever logged at that site.
  *
- * WHERE THE GUARD IS (gap C): a batch is written by three paths, all in lib/stock/production.js:
+ * WHERE THE GUARD IS (gap C): a batch and its PRODUCTION_OUTPUT movement are written by three paths,
+ * all in lib/stock/production.js (no database function and no edge function writes either):
  *   produceBatch            New batch on the Batches screen, and the Manager app tick with no plan
  *   completePlannedBatch    Complete... on a planned batch, and the Manager app tick of a planned cook
  *   ensureTodaysPlannedBatches  the daily plan from the prep schedule
  * The first two refuse a made to order item in words (madeToOrderWords) before anything is written;
- * the third plans no batch for it. The Manager app keeps the cook's log and shows those words
- * ("Logged, but stock was NOT updated: ..."). The screen adds its own line and greys the button, so
- * a kitchen is told before it presses anything.
+ * the third plans no batch for it. The screen adds its own line and greys the button, so a kitchen is
+ * told before it presses anything.
+ *
+ * THE MANAGER APP: a paired device is not a Back Office login, so the database lets it write a batch
+ * but not read how the site gets an item (stock_co_item_sites is read by Back Office logins only). On
+ * a device the read above comes back empty and could not stop anything. So the Manager app's own read,
+ * the manager-snapshot edge function, marks each cook madeToOrder, and recordPrep (lib/prep.js) logs
+ * the cook but no batch for it, with the same words ("Logged, but stock was NOT updated: ...").
+ *
+ * NOT BATCHES: a Done tick on the Prep list (stock_prep_tick) and on the central kitchen's Production
+ * plan (stock_kitchen_tick, also from the Manager app) records who made what and when. Neither writes
+ * a batch or moves a stock number, and the Prep list lists Made here items only.
  *
  * A failed read of how the site gets an item never stops a kitchen logging a batch (the batch goes
  * through as before). The guard reads data only, so it is the same for a company with one site and
- * a company with many: an item is refused only where its site row says Made to order. A one site
- * company's made items are Made here (stock_co__sync_site); it has no row, or a 'batches' row, so it
- * is never refused unless it chose Made to order (a recipe import with How).
+ * a company with many: an item is refused only where its site row says Made to order.
+ *
+ * NEVER STUCK: a one site company gets Made to order only through a recipe import's How column; it has
+ * no Batch and prep grid and no recipe Sites tab. So its Batches screen reads How too (BatchesSiteHow,
+ * for every company), says when an item is made to order, and offers Set to Made here (setMadeHere:
+ * stock_batch_set_how, the call the grid makes) to anyone who may change it.
  */
 
 export const TO_ORDER = 'to_order';
 export const BOUGHT = 'bought';
 /** The code on the error a batch path gives back for a made to order item. */
 export const MADE_TO_ORDER = 'MADE_TO_ORDER';
+/** The button that sets a made to order item back to Made here at this site. */
+export const SET_HERE_LABEL = 'Set to Made here';
 
 const IDS_PER_READ = 100;
 
@@ -92,7 +107,7 @@ export function howNote(recipe, modes, itemName = '', who = {}) {
   const name = cleanName(itemName) || cleanName(recipe?.name) || 'This item';
   if (how === TO_ORDER) {
     const change = who?.canChange
-      ? 'To log batches here, set it to Made here: pick All sites at the top of this page, or use the Sites tab of its recipe.'
+      ? `To log batches here, press ${SET_HERE_LABEL}.`
       : `To log batches here, ask ${cleanName(who?.editors) || 'head office'} to set it to Made here.`;
     return { tone: 'warn', words: `${name} is made to order at this site, so a sale takes the ingredients and no stock of it is kept. ${change}` };
   }
@@ -100,6 +115,34 @@ export function howNote(recipe, modes, itemName = '', who = {}) {
     return { tone: 'info', words: `${name} is bought in at this site. You can still log a batch.` };
   }
   return null;
+}
+
+const SET_HERE_FAILED = 'Could not set it to Made here. Reload the page and try again.';
+
+/**
+ * Sets the made item of a site recipe back to Made here at this site, so batches can be logged:
+ * the recipe's company version from stockApi.recipeDetail (it takes the site recipe's id), then
+ * stockApi.batchSetHow (stock_batch_set_how, the call the Batch and prep grid makes; it needs the
+ * right to change company recipes). Answer { ok, error }: error in the database's words when refused.
+ */
+export async function setMadeHere(api, { siteId, recipe } = {}) {
+  if (!api || typeof api.recipeDetail !== 'function' || typeof api.batchSetHow !== 'function' || !siteId || !recipe?.id) {
+    return { ok: false, error: new Error(SET_HERE_FAILED) };
+  }
+  let d;
+  try { d = await api.recipeDetail(recipe.id); } catch (e) { d = { error: e }; }
+  const company = d?.data?.recipe?.id || null;
+  if (d?.error || !company) return { ok: false, error: d?.error || new Error(SET_HERE_FAILED) };
+  const version = d.data.row_version ?? d.data.recipe.row_version ?? null;
+  let r;
+  try { r = await api.batchSetHow(company, siteId, 'batches', version); } catch (e) { r = { error: e }; }
+  if (r?.error) return { ok: false, error: r.error };
+  return { ok: true, error: null };
+}
+
+/** The toast once it is set: 'Dough ball is made here now. You can log a batch.' */
+export function madeHereWords(itemName = '') {
+  return `${cleanName(itemName) || 'This item'} is made here now. You can log a batch.`;
 }
 
 /** What the recipe list shows beside a made to order recipe. */

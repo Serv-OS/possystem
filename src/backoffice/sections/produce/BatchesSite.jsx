@@ -25,7 +25,7 @@ import { fetchInventoryItems, fetchUsageByWeekday } from '../../../lib/stock/dat
 import { planBatch, produceBatch, fetchBatches , ensureTodaysPlannedBatches, completePlannedBatch } from '../../../lib/stock/production';
 import { PageHeader, PrimaryBtn, ReportTable, Tag } from '../reports/reportKit';
 import { Money } from '../stock/SiteMoney';
-import { blockedByHow, howNote, TO_ORDER_TAG, TO_ORDER_QUEUE } from '../../../lib/stock/batchHowRules';
+import { blockedByHow, howNote, madeHereWords, SET_HERE_LABEL, TO_ORDER_TAG, TO_ORDER_QUEUE } from '../../../lib/stock/batchHowRules';
 
 const field = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize:16, outline: 'none', boxSizing: 'border-box' };
 const lbl = { display: 'block', fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 5 };
@@ -33,11 +33,13 @@ const lbl = { display: 'block', fontSize:15, fontWeight: 700, color: 'var(--t3)'
 // v5.11.89 (multi site stock Drop 1): siteId is the picker's site (always the signed in venue for a one
 // site company). All three reads and every production call name it, so a batch completed with the
 // picker on another site is found and posted THERE (completePlannedBatch read the signed in venue).
-// loadHow (multi site companies only, from BatchesSiteHow.jsx): reads how this site gets each made item, so
-// New batch and the queue say a made to order item cannot be batched here, before anything is pressed.
-// howWho ({ canChange, editors }) says who can change it. Left out, the screen is exactly what it was.
-// Every company is guarded where it counts: lib/stock/production.js refuses the batch itself (gap C).
-export default function BatchesSite({ siteId = null, loadHow = null, howWho = null } = {}) {
+// loadHow (from BatchesSiteHow.jsx, for a company with one site or many): reads how this site gets each made
+// item, so New batch and the queue say a made to order item cannot be batched here, before anything is
+// pressed. howWho ({ canChange, editors }) says who can change it; onSetMadeHere(siteId, recipe) sets it
+// back to Made here (the Set to Made here button, for those who can), so a kitchen is never stuck on a
+// made to order item: a one site company has no other screen for How. Left out, the screen is exactly
+// what it was. Every company is guarded where it counts: lib/stock/production.js refuses the batch (gap C).
+export default function BatchesSite({ siteId = null, loadHow = null, howWho = null, onSetMadeHere = null } = {}) {
   // 5.12.57: this site's money (its own currency, not the signed in venue's), in place of the imports.
   const { money, currencySymbol, code: cur } = useSiteMoney(siteId);
   // v5.5.931 — "needed today" suggestion inputs
@@ -132,6 +134,7 @@ export default function BatchesSite({ siteId = null, loadHow = null, howWho = nu
   const [expiry, setExpiry] = useState('');
   const [busy, setBusy] = useState(false);
   const [modes, setModes] = useState({});   // site item id to bought | batches | to_order
+  const [settingHere, setSettingHere] = useState(false);
 
   const reload = useCallback(async () => {
     const loc = locId || getActiveLocationSync() || await getLocationId().catch(() => null);
@@ -188,6 +191,19 @@ export default function BatchesSite({ siteId = null, loadHow = null, howWho = nu
     { key: 'expiry', label: 'Use-by', render: b => <span style={{ color: 'var(--t3)' }}>{b.expiryAt ? fmtYmd(String(b.expiryAt).slice(0, 10)) : ''}</span> },
     { key: 'status', label: 'Status', render: b => (b.status ? <Tag label={b.status} tone={b.status === 'COMPLETED' ? 'good' : 'neutral'} /> : null) },
   ], [itemName, venueTz, cur, currencySymbol]);
+
+  // a made to order item back to Made here at this site (the button beside the line), then read again
+  const canSetHere = blocked && !!howWho?.canChange && typeof onSetMadeHere === 'function';
+  const setHere = async () => {
+    if (!recipe || !canSetHere || settingHere) return;
+    setSettingHere(true);
+    const loc = locId || getActiveLocationSync() || await getLocationId().catch(() => null);
+    const r = await onSetMadeHere(loc, recipe);
+    setSettingHere(false);
+    if (!r?.ok) { showToast?.(r?.error?.message || 'Could not set it to Made here. Reload the page and try again.', 'error'); return; }
+    showToast?.(madeHereWords(items.find(i => i.id === recipe.outputItemId)?.name || recipe.name), 'success');
+    reload(); loadQueue();
+  };
 
   const produce = async () => {
     if (!recipe) { showToast?.('Pick a recipe', 'error'); return; }
@@ -301,6 +317,12 @@ export default function BatchesSite({ siteId = null, loadHow = null, howWho = nu
 
             {how && (
               <div role="status" style={{ marginTop: 12, fontSize:16, color: how.tone === 'warn' ? 'var(--amb,#e8a020)' : 'var(--t3)' }}>{how.words}</div>
+            )}
+            {canSetHere && (
+              <button type="button" onClick={setHere} disabled={settingHere}
+                style={{ marginTop: 10, minHeight: 48, padding: '10px 18px', borderRadius: 8, background: 'var(--bg2)', border: '1px solid var(--bdr)', color: 'var(--t1)', fontSize: 17, fontWeight: 700, fontFamily: 'inherit', cursor: settingHere ? 'default' : 'pointer' }}>
+                {settingHere ? 'Saving…' : SET_HERE_LABEL}
+              </button>
             )}
 
             {recipe && plan && !plan.error && !blocked && (

@@ -38,7 +38,8 @@ test('Forecast screen: borrowing another site\'s sales needs a second site, so t
 
 test('Batches: a one site company gets today\'s screen under a strip with the Prep list button, and no Print labels', () => {
   const router = read('backoffice/sections/Batches.jsx');
-  assert.match(router, /if \(!sc\.multi\) return <BatchSiteTools siteId=\{siteId \|\| sc\.oneSite\?\.id \|\| null\} orgCtx=\{orgCtx\}><BatchesSite siteId=\{siteId\} \/><\/BatchSiteTools>;/);
+  // gap C: through BatchesSiteHow (the How line and Set to Made here), the same screen under the strip
+  assert.match(router, /if \(!sc\.multi\) return <BatchSiteTools siteId=\{siteId \|\| sc\.oneSite\?\.id \|\| null\} orgCtx=\{orgCtx\}><BatchesSiteHow siteId=\{siteId\} \/><\/BatchSiteTools>;/);
   const tools = read('backoffice/sections/produce/BatchSiteTools.jsx');
   assert.doesNotMatch(tools, /if \(!sc\.multi\) return children;/, 'the one site strip is no longer skipped');
   const one = tools.slice(tools.indexOf('if (!sc.multi) {'), tools.indexOf("const siteName = sc.siteName(siteId) || 'this site';"));

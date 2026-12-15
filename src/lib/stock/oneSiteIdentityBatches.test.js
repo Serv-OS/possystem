@@ -83,12 +83,14 @@ test('the router: Loading, then today\'s screen for a one site company, the grid
     'const sc = useStockScope();',
     "if (!sc.ready) return <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>Loading…</div>;",
     // v5.12.299: today's screen under the strip with the Prep list button (the forecast prep plan is for every company)
-    'if (!sc.multi) return <BatchSiteTools siteId={siteId || sc.oneSite?.id || null} orgCtx={orgCtx}><BatchesSite siteId={siteId} /></BatchSiteTools>;',
+    // gap C: through BatchesSiteHow, so a one site company sees a made to order item and can set it to Made here
+    'if (!sc.multi) return <BatchSiteTools siteId={siteId || sc.oneSite?.id || null} orgCtx={orgCtx}><BatchesSiteHow siteId={siteId} /></BatchSiteTools>;',
     'if (!sc.oneSite) return <BatchHowGrid orgCtx={orgCtx} />;',
     // gap C: a picked site of a multi site company goes through BatchesSiteHow (New batch refuses a made to order item)
     'return <BatchSiteTools siteId={sc.oneSite.id} orgCtx={orgCtx}><BatchesSiteHow key={sc.oneSite.id} siteId={sc.oneSite.id} /></BatchSiteTools>;',
   ], 'exactly the contract\'s router, nothing before the one site branch');
-  assert.match(src, /import BatchesSite from '\.\/produce\/BatchesSite';/);
+  assert.match(src, /import BatchesSiteHow from '\.\/produce\/BatchesSiteHow';/);
+  assert.doesNotMatch(src, /import BatchesSite from/, 'every company goes through BatchesSiteHow');
   assert.equal(count(body, 'return '), 4, 'four answers: loading, one site, the grid, the site tools');
   assert.doesNotMatch(src.slice(src.search(/^import /m)), /StockSiteGate|useState|useEffect/, 'no gate and no state: the scope decides');
   assert.doesNotMatch(src, /[\u2013\u2014]/, 'the router has no long dash');

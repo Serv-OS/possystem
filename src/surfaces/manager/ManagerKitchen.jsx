@@ -27,6 +27,7 @@ import { localToUtcMs } from '../../lib/venueDate';
 import { scanInvoice } from '../../lib/stock/purchasing';
 import { photoInputProps, photoButtonLabel } from '../../lib/cameraCapture';
 import { recordPrep } from '../../lib/prep';
+import { TO_ORDER_QUEUE } from '../../lib/stock/batchHowRules';
 import { managerRaisePO, managerReceivePO } from '../../lib/manager/data';
 import { money } from '../../lib/currency';
 import { taxWords } from '../../lib/taxWords';   // 5.12.57: the snapshot venue's own tax words
@@ -207,7 +208,8 @@ export default function ManagerKitchen({ ctx }) {
     const n = Number(made);
     if (!(n > 0)) { setRecErr(`${b.name}: enter how much was made before recording.`); return; }
     setRecording(b.id); setRecErr('');
-    const r = await recordPrep({ scheduleId: b.scheduleId, name: b.name, prepDate: b.dueDate, actualQty: n, unit: b.unit, operator }, loc);
+    // gap C: the snapshot marks a cook whose made item is Made to order here; the cook is logged, no batch
+    const r = await recordPrep({ scheduleId: b.scheduleId, name: b.name, prepDate: b.dueDate, actualQty: n, unit: b.unit, operator, madeToOrder: b.madeToOrder === true }, loc);
     setRecording(null);
     if (!r?.ok) { setRecErr(r?.error || 'Could not record'); return; }
     // recordPrep logs the cook even when the batch could not move stock; that used to vanish behind the tick
@@ -233,6 +235,7 @@ export default function ManagerKitchen({ ctx }) {
           <div style={{ fontSize: 14, fontWeight: 700 }}>{b.name}{qtyLbl(b) ? <span style={{ color: 'var(--t3)', fontWeight: 600 }}> · {qtyLbl(b)}</span> : null}</div>
           <div style={{ fontSize: 11, color: tone, ...mono }}>{sub}</div>
           {recNote[b.id] && <div style={{ fontSize: 11, color: 'var(--red)', fontWeight: 700, marginTop: 3, lineHeight: 1.4 }}>{recNote[b.id]}</div>}
+          {!recNote[b.id] && b.madeToOrder === true && state !== 'done' && <div style={{ fontSize: 11, color: 'var(--amb,#e8a020)', fontWeight: 700, marginTop: 3, lineHeight: 1.4 }}>{TO_ORDER_QUEUE}</div>}
         </div>
         {state !== 'done' && (
           <>
