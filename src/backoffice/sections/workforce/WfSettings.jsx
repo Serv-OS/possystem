@@ -6,7 +6,8 @@
 //   (3) ROLES   — pointer to the rate card, which lives under Pay & rates.
 // Percentages are shown as whole numbers but stored as 0..1 fractions.
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { readTemplateFile, insertAt } from '../../../staff/templateFile';
 import { Icon } from '../../../components/ServOSIcons';
 import { Card, EmptyState, th, td, inputStyle, labelStyle, LoadingCard } from '../../../staff/wfUi';
 import * as wf from '../../../staff/wfData';
@@ -899,37 +900,75 @@ function TemplateList({ title, list, onEdit, onRemove }) {
   );
 }
 
+// 5.12.307 (Peter, 16 Dec 2026: "this needs to be full screen"): the template editor fills the screen.
+// The body and the preview take all the height, the merge fields sit above the body and go in at the
+// cursor, and a Word or text file can be uploaded into the body.
 function TemplateEditor({ tpl, onClose, onSave }) {
   const [f, setF] = useState({ id: tpl.id, kind: tpl.kind || 'offer', name: tpl.name || '', body: tpl.body || '', contractType: tpl.contractType || '' });
+  const [fileMsg, setFileMsg] = useState(null);
+  const [reading, setReading] = useState(false);
+  const bodyRef = useRef(null);
+  const fileRef = useRef(null);
   const set = (k, v) => setF(p => ({ ...p, [k]: v }));
   const valid = f.name.trim() && f.body.trim();
   // 5.12.58: the sample rate in the venue's own money (it was always pounds).
   // 5.12.57: the sample dates read the venue's way too (July 1, 2026 at a US venue)
   const us = activeRegionPack().country === 'US';
   const preview = wf.mergeTemplate(f.body, { ...SAMPLE_VARS, rate: `${activeRegionPack().currencySymbol}12.50 per hour`, ...(us ? { start_date: 'July 1, 2026', today: 'June 9, 2026' } : {}) });
+  const addToken = (tk) => {
+    const el = bodyRef.current;
+    const { body, caret } = insertAt(f.body, tk, el?.selectionStart, el?.selectionEnd);
+    set('body', body);
+    requestAnimationFrame(() => { if (el) { el.focus(); el.setSelectionRange(caret, caret); } });
+  };
+  const onFile = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (f.body.trim() && !window.confirm(`Replace the text in the box with ${file.name}?`)) return;
+    setReading(true); setFileMsg(null);
+    try {
+      const r = await readTemplateFile(file);
+      if (r.error) setFileMsg({ bad: true, text: r.error });
+      else if (!r.text.trim()) setFileMsg({ bad: true, text: `${file.name} has no text in it.` });
+      else {
+        setF(p => ({ ...p, body: r.text, name: p.name.trim() ? p.name : file.name.replace(/\.(docx|txt|md)$/i, '') }));
+        setFileMsg({ bad: false, text: `Read ${file.name}. Check the wording, then click a merge field to put it where the cursor is.` });
+      }
+    } catch { setFileMsg({ bad: true, text: `Could not read ${file.name}. Try saving it again as a Word (.docx) file.` }); }
+    setReading(false);
+  };
+  const pane = { flex: 1, minHeight: 0, width: '100%', boxSizing: 'border-box', padding: 16, borderRadius: 12, fontSize: 17, lineHeight: 1.6 };
   return (
-    <div className="modal-back" onClick={e => e.target === e.currentTarget && onClose()}>
-      <div className="modal-box" style={{ maxWidth: 760, maxHeight: '88vh', overflowY: 'auto' }}>
-        <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 14 }}>{tpl.id && !tpl.builtin ? 'Edit template' : 'New template'}</div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 12 }}>
-          <div><label style={labelStyle}>Name</label><input style={inputStyle} value={f.name} onChange={e => set('name', e.target.value)} placeholder="e.g. Part-time contract" /></div>
+    <div className="modal-back" style={{ padding: 0 }}>
+      <div role="dialog" aria-modal="true" aria-label={tpl.id && !tpl.builtin ? 'Edit template' : 'New template'}
+        style={{ width: '100vw', height: '100dvh', background: 'var(--bg)', color: 'var(--t1)', display: 'flex', flexDirection: 'column' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 24px', borderBottom: '1px solid var(--bdr)', flexWrap: 'wrap' }}>
+          <div style={{ fontSize: 20, fontWeight: 700, flex: 1, minWidth: 180 }}>{tpl.id && !tpl.builtin ? 'Edit template' : 'New template'}</div>
+          <input ref={fileRef} type="file" accept=".docx,.txt,.md,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" onChange={onFile} style={{ display: 'none' }} />
+          <button className="btn btn-ghost" style={{ minHeight: 48 }} disabled={reading} onClick={() => fileRef.current?.click()}><Icon name="upload" size={16} /> {reading ? 'Reading…' : 'Upload Word or text file'}</button>
+          <button className="btn btn-ghost" style={{ minHeight: 48 }} onClick={onClose}>Cancel</button>
+          <button className="btn btn-acc" style={{ minHeight: 48 }} disabled={!valid} onClick={() => onSave(f)}>Save template</button>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: f.kind === 'contract' ? '2fr 1fr 1.4fr' : '2fr 1fr', gap: 12, padding: '14px 24px 0' }}>
+          <div><label style={labelStyle}>Name</label><input style={inputStyle} value={f.name} onChange={e => set('name', e.target.value)} placeholder="e.g. Part time contract" /></div>
           <div><label style={labelStyle}>Type</label><select style={inputStyle} value={f.kind} onChange={e => set('kind', e.target.value)}><option value="offer">Offer letter</option><option value="contract">Contract</option></select></div>
-          {f.kind === 'contract' && <div style={{ gridColumn: '1 / -1' }}><label style={labelStyle}>Applies to (optional)</label><select style={inputStyle} value={f.contractType} onChange={e => set('contractType', e.target.value)}><option value="">Any contract type</option><option value="zeroHours">Zero hours</option><option value="partTime">Part time</option><option value="fullTime">Full time</option><option value="salaried">Salaried</option></select></div>}
+          {f.kind === 'contract' && <div><label style={labelStyle}>Applies to (optional)</label><select style={inputStyle} value={f.contractType} onChange={e => set('contractType', e.target.value)}><option value="">Any contract type</option><option value="zeroHours">Zero hours</option><option value="partTime">Part time</option><option value="fullTime">Full time</option><option value="salaried">Salaried</option></select></div>}
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
-          <div>
+        {fileMsg && <div style={{ margin: '10px 24px 0', fontSize: 16, fontWeight: 600, color: fileMsg.bad ? 'var(--red)' : 'var(--acc)' }}>{fileMsg.text}</div>}
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, padding: '12px 24px 0' }}>
+          <span style={{ fontSize: 15, color: 'var(--t3)', marginRight: 4 }}>Merge fields (click to put at the cursor):</span>
+          {TOKENS.map(tk => <button key={tk} type="button" onMouseDown={e => e.preventDefault()} onClick={() => addToken(tk)} style={{ minHeight: 36, padding: '4px 10px', borderRadius: 8, border: '1px solid var(--inset-border)', background: 'var(--inset)', color: 'var(--t2)', fontFamily: 'var(--font-mono)', fontSize: 15, cursor: 'pointer' }}>{`{{${tk}}}`}</button>)}
+        </div>
+        <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gridAutoRows: 'minmax(0, 1fr)', gap: 16, padding: '12px 24px 20px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
             <label style={labelStyle}>Body</label>
-            <textarea style={{ ...inputStyle, height: 300, padding: 12, fontFamily: 'var(--font-mono)', fontSize:15, lineHeight: 1.6, resize: 'vertical' }} value={f.body} onChange={e => set('body', e.target.value)} placeholder="Type your letter/contract. Use merge fields like {{first_name}}." />
-            <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 6 }}>Merge fields (click to insert): {TOKENS.map(tk => <button key={tk} onClick={() => set('body', f.body + `{{${tk}}}`)} style={{ margin: '2px 3px 0 0', padding: '2px 6px', borderRadius: 6, border: '1px solid var(--inset-border)', background: 'var(--inset)', color: 'var(--t2)', fontFamily: 'var(--font-mono)', fontSize:15, cursor: 'pointer' }}>{`{{${tk}}}`}</button>)}</div>
+            <textarea ref={bodyRef} style={{ ...inputStyle, ...pane, resize: 'none', fontFamily: 'var(--font-mono)', fontSize: 16 }} value={f.body} onChange={e => set('body', e.target.value)} placeholder="Type or paste your letter or contract, or upload a Word file. Use merge fields like {{first_name}}." />
           </div>
-          <div>
+          <div style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
             <label style={labelStyle}>Preview (sample data)</label>
-            <div style={{ height: 300, overflowY: 'auto', padding: 14, borderRadius: 10, background: 'var(--bg3)', border: '1px solid var(--bdr2)', fontSize:16, lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{preview}</div>
+            <div style={{ ...pane, overflowY: 'auto', background: 'var(--bg3)', border: '1px solid var(--bdr2)', whiteSpace: 'pre-wrap' }}>{preview}</div>
           </div>
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 18 }}>
-          <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
-          <button className="btn btn-acc" disabled={!valid} onClick={() => onSave(f)}>Save template</button>
         </div>
       </div>
     </div>

@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    v: '5.12.307',
+    date: '16 Dec 2026',
+    items: [
+      'Workforce > Settings > Offer letters and contracts: the template editor now fills the whole screen, with the body and the preview using all the height.',
+      'Upload Word or text file: a Word (.docx) or text file goes straight into the body, so a long contract no longer has to be typed. Formatting becomes plain text.',
+      'A merge field now goes where the cursor is, not on the end of the text.',
+    ],
+  },
+  {
     v: '5.12.306',
     date: '16 Dec 2026',
     items: [
