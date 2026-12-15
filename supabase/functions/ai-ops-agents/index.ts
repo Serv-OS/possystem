@@ -21,7 +21,7 @@ import { aiCallerTools } from '../_shared/aiCaller.ts';
 import { venueClockParts, addDaysISO } from '../_shared/bookingGuest.js';
 import {
   STOCK_AGENT, CUSTOMER_AGENT, MONEY_AGENT, OPS_AGENTS, opsLevelOf, soldOutFindings, quietDayFinding, QUIET_FROM_HOUR, QUIET_TO_HOUR,
-  stockFindings, customerFindings, moneyFindings, runOutFinding, RUNOUT_FROM_MIN,
+  stockFindings, customerFindings, moneyFindings, runOutFinding, RUNOUT_FROM_MIN, RUNOUT_BATCH, runOutBatchFault,
 } from '../_shared/opsAgents.js';
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-cron-key' };
@@ -193,9 +193,14 @@ Deno.serve(async (req) => {
         const clock = venueClockParts((venues as any)[id]?.clock?.timeZone || 'Europe/London', nowMs);
         return clock.min >= RUNOUT_FROM_MIN && !asked.has(`${id}|${STOCK_AGENT}|runout:${clock.ymd}`);
       });
-      for (let i = 0; i < due.length; i += 50) {
-        const { data, error } = await ops.rpc('stock_prep_runouts', { p_locs: due.slice(i, i + 50) });
-        if (error) { console.error('[ai-ops-agents] run outs', error.message); break; }
+      for (let i = 0; i < due.length; i += RUNOUT_BATCH) {
+        const { data, error } = await ops.rpc('stock_prep_runouts', { p_locs: due.slice(i, i + RUNOUT_BATCH) });
+        if (error) {
+          console.error('[ai-ops-agents] run outs', error.message);
+          // no such function yet: stop asking; any other fault (a slow call): only these sites miss this hour
+          if (runOutBatchFault(error) === 'stop') break;
+          continue;
+        }
         for (const [site, ans] of Object.entries((data ?? {}) as Record<string, any>)) {
           if (ans?.error) { console.error('[ai-ops-agents] run outs', site, ans.error); continue; }
           const f = runOutFinding({ rows: ans?.rows || [], businessDay: ans?.business_day, nowMs });

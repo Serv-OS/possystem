@@ -12,6 +12,10 @@
 // recipes, with what its made items take. Both come from stock_forecast_plan in one call.
 // v5.12.299: the screen is open to a one site company too. Borrowing another site's sales needs a
 // second site, so that card stays with multi site companies.
+// 20270127a: add ons (extra cheese) are counted. Items by day lists them under their own names with
+// '(add on)' after; Stock needed by day takes their stock and shows the part they add in From add ons
+// (only when a row has some), straight or through a made item (the Garlic in a garlic sauce). Before that
+// SQL runs, the line under the tabs says they are not counted yet.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../../../store';
@@ -24,7 +28,7 @@ import { dayWords, moneyWords } from '../../../lib/stock/purchasingRules';
 import { forecastReasonWords } from '../../../lib/stock/purchasingWords';
 import { weekStartOf, monthStartYmd, forecastMonths, addDaysYmd, isYmd } from '../../../lib/stock/forecastNav';
 import { loadForecast } from '../../../staff/wfData';
-import { planDays, menuRows, stockRows, basisWords, qtyText, weekWords, findRows } from '../../../lib/stock/forecastPlan';
+import { planDays, menuRows, stockRows, basisWords, qtyText, weekWords, findRows, itemNote, addOnWords } from '../../../lib/stock/forecastPlan';
 import { PageHead, TableWrap, Th, Td, Btn, Notice, ErrorLine, EmptyLine, TabBar, uiSv as ui } from '../stock/stockUi';
 import ForecastDayModal from './ForecastDayModal';
 import ForecastSourceCard from './ForecastSourceCard';
@@ -105,6 +109,7 @@ export default function Forecast({ orgCtx = null, siteId }) {
   const pDays = useMemo(() => planDays(planNow?.data), [planNow]);
   const mRows = useMemo(() => findRows(menuRows(planNow?.data), find), [planNow, find]);
   const sRows = useMemo(() => findRows(stockRows(planNow?.data, show), find), [planNow, show, find]);
+  const anyAddOn = sRows.some((r) => r.addOnTotal !== 0);
 
   const days = useMemo(() => (weekStart ? Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)) : []), [weekStart]);
   const suggested = useMemo(() => suggestForecast(historyFromRows(hist?.rows), days), [hist, days]);
@@ -165,8 +170,8 @@ export default function Forecast({ orgCtx = null, siteId }) {
                     <thead><tr><Th>Item</Th>{pDays.map((d) => <Th key={d.k} right hint={d.source === 'none' ? 'No forecast' : moneyWords(d.amount, symbol)}>{dayWords(d.day)}</Th>)}<Th right>Week</Th></tr></thead>
                     <tbody>
                       {(allItems || find.trim() ? mRows : mRows.slice(0, 60)).map((r) => (
-                        <tr key={r.id}>
-                          <Td strong>{r.name}{!r.hasRecipe && <span style={{ color: 'var(--t3)', fontWeight: 400 }}> (no recipe)</span>}</Td>
+                        <tr key={`${r.id}|${r.addOn ? 'add' : 'item'}`}>
+                          <Td strong>{r.name}{itemNote(r) && <span style={{ color: 'var(--t3)', fontWeight: 400 }}> {itemNote(r)}</span>}</Td>
                           {r.perDay.map((q, i) => <Td key={i} num>{qtyText(q)}</Td>)}
                           <Td num strong>{qtyText(r.total)}</Td>
                         </tr>
@@ -186,7 +191,7 @@ export default function Forecast({ orgCtx = null, siteId }) {
                   </div>
                   {sRows.length === 0 ? <EmptyLine>{find.trim() ? 'No stock item has that name.' : 'Nothing to show. Stock is counted for items that have a recipe.'}</EmptyLine> : (
                     <TableWrap minWidth={980}>
-                      <thead><tr><Th>Stock item</Th><Th>Counted in</Th>{pDays.map((d) => <Th key={d.k} right>{dayWords(d.day)}</Th>)}<Th right>Week</Th><Th right hint="Part of the week that goes into made items">For made items</Th></tr></thead>
+                      <thead><tr><Th>Stock item</Th><Th>Counted in</Th>{pDays.map((d) => <Th key={d.k} right>{dayWords(d.day)}</Th>)}<Th right>Week</Th>{anyAddOn && <Th right hint="Part of the week that add ons such as extra cheese take, straight or in made items like a sauce. Less where an option swaps this item for another.">From add ons</Th>}<Th right hint="Part of the week that goes into made items">For made items</Th></tr></thead>
                       <tbody>
                         {sRows.map((r) => (
                           <tr key={r.id}>
@@ -194,6 +199,7 @@ export default function Forecast({ orgCtx = null, siteId }) {
                             <Td grey>{r.unitWord}</Td>
                             {r.perDay.map((q, i) => <Td key={i} num>{qtyText(q)}</Td>)}
                             <Td num strong>{weekWords(r.total, r.unitWord)}</Td>
+                            {anyAddOn && <Td num grey>{addOnWords(r.addOnTotal, r.unitWord)}</Td>}
                             <Td num grey>{qtyText(r.viaTotal)}</Td>
                           </tr>
                         ))}
