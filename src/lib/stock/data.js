@@ -211,6 +211,32 @@ export const setSupplierArchived = async (id, archived, locationId = null, opts 
   return { data: r.error ? null : [{ id }], error: r.error };
 };
 
+/**
+ * 5.12.305: the agreed price terms a ONE site screen shows. They live on the company rows the site
+ * rows point to (company_ref): stock_co_suppliers.accepts_price_changes and
+ * stock_co_supplier_items.agreed_until / allowed_diff_pct (read by stock_reach_orgs). Answers maps
+ * by company id; an empty list or a failed read gives empty maps (the screen then shows no agreed boxes).
+ */
+export const fetchAgreedTerms = async ({ supplierRefs = [], packRefs = [] } = {}) => {
+  const out = { suppliers: {}, packs: {}, error: null };
+  if (isMock || !supabase) return out;
+  const sIds = [...new Set(supplierRefs.filter(Boolean))];
+  const pIds = [...new Set(packRefs.filter(Boolean))];
+  try {
+    if (sIds.length) {
+      const { data, error } = await supabase.from('stock_co_suppliers').select('id, accepts_price_changes').in('id', sIds);
+      if (error) out.error = error;
+      for (const r of data || []) out.suppliers[r.id] = r.accepts_price_changes !== false;
+    }
+    if (pIds.length) {
+      const { data, error } = await supabase.from('stock_co_supplier_items').select('id, agreed_until, allowed_diff_pct').in('id', pIds);
+      if (error) out.error = out.error || error;
+      for (const r of data || []) out.packs[r.id] = { agreed_until: r.agreed_until, allowed_diff_pct: r.allowed_diff_pct };
+    }
+  } catch (e) { out.error = e; }
+  return out;
+};
+
 // ── supplier products (the pack→unit cost source) ─────────────────────────────
 /**
  * Save a supplier pack. v5.11.84 (Drop 0): stock_save_supplier_item writes the pack, the one

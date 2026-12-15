@@ -99,3 +99,14 @@ export function useWasteReasons(siteId, api) {
   }, [siteId, api]);
   return state;
 }
+
+/**
+ * 5.12.305: the reasons the Manager app's waste sheet offers: the company's own list (Stock settings,
+ * sent in the phone snapshot as kitchen.wasteReasons) when it has one, else the standard list, the
+ * same as Back Office Wastage and the POS.
+ */
+export function phoneWasteReasons(snap) {
+  const list = snap?.kitchen?.wasteReasons;
+  const clean = Array.isArray(list) ? list.map((x) => String(x ?? '').trim()).filter(Boolean) : [];
+  return clean.length ? clean : WASTE_REASONS;
+}

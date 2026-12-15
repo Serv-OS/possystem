@@ -210,6 +210,8 @@ export function supplierSaveArgs(s, locationId, opts = {}) {
     contact_name: s.contactName || null,
     phone: s.phone || null,
     payment_terms_days: intOrNull(s.paymentTermsDays),
+    // 5.12.305: the one site Suppliers form has the Accept price changes box too (a company key)
+    ...(typeof s.acceptsPriceChanges === 'boolean' ? { accepts_price_changes: s.acceptsPriceChanges } : {}),
     site: {
       account_number: s.accountNumber || null,
       email: s.email || null,
@@ -237,9 +239,19 @@ export function supplierItemSaveArgs(sp, locationId, opts = {}) {
     pack_price: Number(sp.packPrice) || 0,
     purchase_tax_rate_id: sp.purchaseTaxRateId || null,
     price_includes_tax: sp.priceIncludesTax === true,
+    // 5.12.305: agreed terms from the one site pack sheet (agreedPatch: agreed_until, allowed_diff_pct);
+    // left out, the database keeps what the pack has
+    ...(sp.agreedPatch && typeof sp.agreedPatch === 'object' ? agreedKeys(sp.agreedPatch) : {}),
     site: { is_preferred: sp.isPreferred === true },
   };
   return { p_si: si, p_version: sp.id ? versionOf(sp.rowVersion) : null, p_section: sectionOr(opts, SECTIONS.inventory) };
+}
+
+function agreedKeys(p) {
+  const out = {};
+  if ('agreed_until' in p) out.agreed_until = p.agreed_until || null;
+  if ('allowed_diff_pct' in p) out.allowed_diff_pct = p.allowed_diff_pct === '' || p.allowed_diff_pct == null ? null : Number(p.allowed_diff_pct);
+  return out;
 }
 
 /** stock_save_pack from the Units tab. */

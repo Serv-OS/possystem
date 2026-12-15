@@ -1323,7 +1323,7 @@ function recipeRows(rows, { lookup, problems, rowBase, currency = null, oneSite 
  *   portionsLive (5.12.304): whether the database divides a sale by the portions a recipe makes
  *     (portionsRule.js, read there when not given); see recipeRows
  */
-export function toStageRows(kind, rows, { siteIdByName = null, problems = null, rowBase = 0, currency = null, oneSite = null, otherSites = null, agreedLeftOut = null, portionsLive = portionsRuleLive() } = {}) {
+export function toStageRows(kind, rows, { siteIdByName = null, problems = null, rowBase = 0, currency = null, oneSite = null, otherSites = null, agreedLeftOut: _agreedLeftOut = null, portionsLive = portionsRuleLive() } = {}) {
   const k = fileKind(kind);
   const stageKind = STAGE_KIND[k];
   if (!stageKind) return [];
@@ -1347,15 +1347,9 @@ export function toStageRows(kind, rows, { siteIdByName = null, problems = null, 
       // a later file with no Site column can never be read against the company price the site no longer
       // follows. A new supplier pack is still made at the company price, which the site follows.
       if (k === 'pars' || k === 'supplier_items') data = { ...data, site: one.name };
-      // Agreed until and Allowed difference % belong to a supplier with agreed prices (Accept price changes
-      // unticked), and no one site screen has that box, so every one site supplier accepts price changes and
-      // the database check (20270128b) would refuse the row, pointing at a box the manager cannot find. The
-      // terms are left out and counted (stageFile: siteRows.agreedLeftOut); the price itself goes in.
-      if (k === 'supplier_items' && ('agreed_until' in data || 'allowed_diff_pct' in data)) {
-        const { agreed_until: _u, allowed_diff_pct: _a, ...rest } = data;
-        data = rest;
-        if (agreedLeftOut) agreedLeftOut.n += 1;
-      }
+      // 5.12.305: Agreed until and Allowed difference % go in for a one site company too: its Suppliers
+      // form has the Accept price changes box now, so the database check's words (untick the box first)
+      // point at a box the manager can find. agreedLeftOut stays 0 (kept so callers need no change).
       out.push({ row_no: Math.trunc(Number(rowBase) || 0) + row._row, kind: stageKind, data, sites: null });
       return;
     }

@@ -32,7 +32,7 @@ import { useSiteStockContext } from '../../lib/stock/siteContext';
 import { useStockScope } from '../StockScope';
 import OverviewAllSites from './stock/OverviewAllSites';
 import GoLivePlanCard from './stock/GoLivePlanCard';
-import { SiteCostRuleCard } from './stock/CompanySettingsCard';
+import { SiteCostRuleCard, OneSiteStockSettingsCard } from './stock/CompanySettingsCard';
 
 const card = { background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 14, padding: 18 };
 
@@ -220,6 +220,7 @@ function StockOverviewSite({ setSection, canOpen = () => true, siteId = null, mu
               ))}
             </div>
           )}
+          {!multi && <OneSiteStockSettingsCard />}
           {(noPrice.length > 0 || unlinked.length > 0 || negatives.length > 0 || belowAreas.length > 0 || readyCounts.length > 0) && (
             <div style={card}>
               <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--t1)', marginBottom: 10 }}>Needs attention</div>

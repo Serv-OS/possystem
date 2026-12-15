@@ -58,8 +58,10 @@ test('the moved file imports nothing new: no picker, no stock API, no company sc
   const head = moved.slice(0, moved.search(/^import /m));
   assert.doesNotMatch(head, /[\u2013\u2014]/, 'the rewritten top comment has no long dash');
   const imports = [...moved.matchAll(/^(?:import [^;]*?from|\} from) '([^']+)';$/gm)].map((m) => m[1]);
-  assert.equal(imports.length, 18); // 5.12.57 batch 7: lib/stock/stockRegion (pure words and units)
-  for (const p of imports) assert.ok(p === 'react' || p.startsWith('../../../../'), p);
+  // 5.12.57 batch 7: lib/stock/stockRegion (pure words and units); 5.12.305: agreed prices on the pack
+  // sheet (lib/stock/agreedPriceRules and the shared AgreedTermsFields boxes, the many sites piece)
+  assert.equal(imports.length, 20);
+  for (const p of imports) assert.ok(p === 'react' || p === './AgreedTermsFields' || p.startsWith('../../../../'), p);
   assert.doesNotMatch(moved.slice(head.length), /StockScope|stockApi|itemListRules|siteScope|CompanyItemList|ItemPage/);
 });
 

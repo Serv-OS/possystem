@@ -236,6 +236,10 @@ const ROUTER_TO = '  const menuItems = useSiteMenu(siteId, multi);\n';
 const TODAY_HEAD = 'export default function StockOverview({ setSection, canOpen = () => true }) {\n  const menuItems = useStore(s => s.menuItems) || [];\n';
 const EDIT_LOC = ['useState(siteId || getActiveLocationSync())', 'useState(getActiveLocationSync())'];
 const EDIT_CARD = ['{multi && <GoLivePlanCard siteId={locId} />}\n          {multi ? <SiteCostRuleCard siteId={locId} /> : costRule && (', '{costRule && ('];
+// 5.12.305: a one site company's Overview has its Stock settings card (waste PIN limit, waste reasons);
+// main's text never had it, so the undo takes the line out and the render proof takes its card out
+const EDIT_SETTINGS = ['{!multi && <OneSiteStockSettingsCard />}\n          ', ''];
+const noSettingsCard = (h) => h.replace(/<div style="[^"]*" data-testid="stock-one-site-settings">(?:(?!<div style="[^"]*" data-testid=).)*?Stock settings<\/div>(?:<div style="[^"]*">Only a login that can change Inventory can change these\.<\/div>)?<\/div>/, '');
 const times = (text, part) => text.split(part).length - 1;
 
 /** Today's StockOverview.jsx from its first import line, rebuilt from the new file. */
@@ -248,7 +252,7 @@ function overviewMainText(now) {
   const a = body.indexOf(ROUTER_FROM);
   const b = body.indexOf(ROUTER_TO);
   body = body.slice(0, a) + TODAY_HEAD + body.slice(b + ROUTER_TO.length);
-  return body.replace(EDIT_LOC[0], EDIT_LOC[1]).replace(EDIT_CARD[0], EDIT_CARD[1]);
+  return body.replace(EDIT_LOC[0], EDIT_LOC[1]).replace(EDIT_CARD[0], EDIT_CARD[1]).replace(EDIT_SETTINGS[0], EDIT_SETTINGS[1]);
 }
 
 test('one site: StockOverview.jsx is main\'s file once the Drop 1 edits are undone (sha256)', { skip: 'v5.12.248: the Inventory new look changes this one site screen on purpose, so its byte for byte proof against the old text ends here' }, () => {
@@ -434,10 +438,12 @@ test('rendered with its data loaded: a one site company\'s Overview is main\'s H
       const today = html(Main, { setSection: () => {}, canOpen: () => true });
       for (const words of ['Stock control', 'Set up your stock', 'Need a price', '1 item with no price', '1 item below zero', '1 menu item without a recipe',
         'Recent stock movements', 'Cost here', 'Oat milk', 'Beef patty']) assert.ok(today.includes(words), `${costRule}: today's page shows ${words}`);
-      assert.equal(html(One, { setSection: () => {}, canOpen: () => true, siteId: 'site-home' }), today, `${costRule}: pixel for pixel`);
-      assert.equal(html(One, { setSection: () => {}, canOpen: (s) => s !== 'recipes', siteId: 'site-home' }),
+      const oneHtml = html(One, { setSection: () => {}, canOpen: () => true, siteId: 'site-home' });
+      assert.ok(oneHtml.includes('data-testid="stock-one-site-settings"') && oneHtml.includes('Stock settings'), `${costRule}: 5.12.305 the Stock settings card is there`);
+      assert.equal(noSettingsCard(oneHtml), today, `${costRule}: pixel for pixel, apart from the Stock settings card`);
+      assert.equal(noSettingsCard(html(One, { setSection: () => {}, canOpen: (s) => s !== 'recipes', siteId: 'site-home' })),
         html(Main, { setSection: () => {}, canOpen: (s) => s !== 'recipes' }), `${costRule}: a login not shown Produce, the same buttons left out`);
-      assert.equal(html(One, { setSection: null, siteId: 'site-home' }), html(Main, { setSection: null }), `${costRule}: no route setter, the same`);
+      assert.equal(noSettingsCard(html(One, { setSection: null, siteId: 'site-home' })), html(Main, { setSection: null }), `${costRule}: no route setter, the same`);
     }
     // the same data in a multi site company's one site view (a Their sites manager on their site):
     // today's body, with the company's cost rule card, locked, in place of the site's own

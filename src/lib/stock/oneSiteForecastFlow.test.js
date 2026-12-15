@@ -48,7 +48,7 @@ test('Forecast screen: borrowing another site\'s sales needs a second site, so t
   assert.doesNotMatch(src, /if \(!sc\.multi\) return/, 'nothing sends a one site company away');
 });
 
-test('Batches: a one site company gets today\'s screen under a strip with the Prep list button, and no Print labels', () => {
+test('Batches: a one site company gets today\'s screen under a strip with the Prep list and Print labels buttons', () => {
   const router = read('backoffice/sections/Batches.jsx');
   // gap C: through BatchesSiteHow (the How line and Set to Made here), the same screen under the strip
   assert.match(router, /if \(!sc\.multi\) return <BatchSiteTools siteId=\{siteId \|\| sc\.oneSite\?\.id \|\| null\} orgCtx=\{orgCtx\}><BatchesSiteHow siteId=\{siteId\} \/><\/BatchSiteTools>;/);
@@ -58,7 +58,9 @@ test('Batches: a one site company gets today\'s screen under a strip with the Pr
   assert.ok(one.length > 100, 'the one site branch is there');
   assert.match(one, /<Btn small kind="soft" onClick=\{\(\) => setPrepOpen\(true\)\}>Prep list<\/Btn>/);
   assert.match(one, /\{prepOpen && siteId && <PrepList siteId=\{siteId\} onClose=\{\(\) => setPrepOpen\(false\)\} \/>\}/);
-  assert.doesNotMatch(one, /Print labels|BatchLabels/, 'Print labels stays multi site');
+  // 5.12.305 (Peter, 15 Dec 2026): a one site kitchen prints batch labels too, the same labels screen
+  assert.match(one, /\{siteId && <Btn small kind="soft" onClick=\{\(\) => setLabelsOpen\(true\)\}>Print labels<\/Btn>\}/);
+  assert.match(one, /\{labelsOpen && siteId && <BatchLabels siteId=\{siteId\} madeBy=\{orgCtx\?\.userName \|\| null\} onClose=\{\(\) => setLabelsOpen\(false\)\} \/>\}/);
   assert.doesNotMatch(one, /[–—]/, 'no long dash');
   // the Prep list itself has no multi site condition
   assert.doesNotMatch(read('backoffice/sections/produce/PrepList.jsx'), /sc\.multi/);
