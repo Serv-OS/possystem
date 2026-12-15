@@ -31,7 +31,7 @@ import { secondStepRefusal } from '../_shared/second-step.ts';
 import { pagedRows } from '../_shared/pagedRows.js';
 import { SALES_CHECK_COLS, emptySales, addCheckSales, addRefundSales, refundMadeAt } from '../_shared/snapshotSales.js';
 // v5.11.64: the pack rule, pack content and net pack price are the Order pad's own (one copy).
-import { pickSupplierProduct, packContent, packContentInBase, netPackPrice, nextDelivery, rulesFromDeliveryDays, receiptKey, bookedPacksByLine } from '../_shared/purchasingRules.js';
+import { pickSupplierProduct, packContent, packContentInBase, netPackPrice, nextDelivery, rulesFromDeliveryDays, receiptKey, bookedPacksByLine, bookedPricesByLine, needsBookedPrice, partBookedOrderIds } from '../_shared/purchasingRules.js';
 // v5.11.84: the two reach rules (everything / stock only), and archived rows left out of choices.
 import { officeReachesVenue, stockOfficeReachesVenue, readOfficeReachFacts } from '../_shared/stockOfficeReach.js';
 import { liveOrAll, liveFilter } from '../_shared/stockPhone.js';
@@ -515,14 +515,30 @@ Deno.serve(async (req) => {
         // phone's sheet starts a line booked by its key alone with what was booked and a line counted as none
         // at 0, as the server holds them (manager-approve po.receive). Rare, so read only for such orders;
         // a read that fails leaves the saved figures alone. Isolated.
+        // 16 Dec 2026 (review, round 3): an order booked by its stock keys alone (a Back Office Finish whose
+        // order lines did not save writes no goods in record and no saved figure) is found too: the order's
+        // movements are read by their order (source_id, 100 orders a read; rare, so the answer is small). Such
+        // an order is Not finished (status 'accepted' below): it cannot be turned away and asks no temperature.
+        // And a line booked by its key alone carries bookedPrice, the price it was booked at (the order's cost
+        // history, read only then: bookedPricesByLine), so the locked line shows what the server writes.
         const bookedBy: Record<string, Record<string, number>> = {};
+        const bookedPriceBy: Record<string, Record<string, number>> = {};
+        const partIds = new Set<string>();
         try {
-          const part = (pos ?? []).filter((p: any) => delBy[p.id]?.status === 'accepted' || (linesOf[p.id] || []).some((l: any) => Number(l.qty_received) > 0));
+          const found: any[] = [];
+          for (let i = 0; i < poIds.length; i += 100) {
+            const { data: m, error: mErr } = await sb.from('stock_movements').select('idempotency_key, qty_base').eq('location_id', loc)
+              .in('source_id', poIds.slice(i, i + 100).map(String)).like('idempotency_key', 'po:%');
+            if (mErr) { console.error('[manager-snapshot] booked orders', mErr.message); break; }
+            found.push(...(m || []));
+          }
+          for (const id of partBookedOrderIds((pos ?? []).map((p: any) => ({ id: p.id, lines: linesOf[p.id] || [] })), found)) partIds.add(id);
+          const part = (pos ?? []).filter((p: any) => delBy[p.id]?.status === 'accepted' || partIds.has(String(p.id)));
           if (part.length) {
             const keys = part.flatMap((p: any) => (linesOf[p.id] || []).map((l: any) => receiptKey(p.id, l.id)));
             const mv: any[] = [];
             for (let i = 0; i < keys.length; i += 40) {   // 40 keys a read: never one address too long
-              const { data: m, error: mErr } = await sb.from('stock_movements').select('idempotency_key, qty_base').eq('location_id', loc).in('idempotency_key', keys.slice(i, i + 40));
+              const { data: m, error: mErr } = await sb.from('stock_movements').select('idempotency_key, qty_base, unit_cost').eq('location_id', loc).in('idempotency_key', keys.slice(i, i + 40));
               if (mErr) throw mErr;
               mv.push(...(m || []));
             }
@@ -540,6 +556,14 @@ Deno.serve(async (req) => {
                   itemMeta[l.inventory_item_id]?.baseUnit || null, convOf[l.inventory_item_id] || []);
               }
               bookedBy[p.id] = bookedPacksByLine(p.id, ls, { movements: mv, perPackOf });
+              if (Object.values(bookedBy[p.id]).some((n) => Number(n) > 0)) partIds.add(String(p.id));
+              if (needsBookedPrice(p.id, ls, mv)) {
+                let costRows: any[] | null = null;
+                const { data: ch, error: chErr } = await sb.from('item_cost_history').select('inventory_item_id, supplier_product_id, pack_price')
+                  .eq('location_id', loc).eq('source_doc_id', p.id).eq('source', 'PO_RECEIPT');
+                if (chErr) console.error('[manager-snapshot] booked price', chErr.message); else costRows = ch || [];
+                bookedPriceBy[p.id] = bookedPricesByLine(p.id, ls, { movements: mv, costRows, perPackOf });
+              }
             }
           }
         } catch (e) { console.error('[manager-snapshot] booked packs', String((e as Error)?.message || e)); }
@@ -551,7 +575,9 @@ Deno.serve(async (req) => {
             supplierId: p.supplier_id || null,
             supplier: p.supplier_id ? (supName[p.supplier_id] || null) : null,
             lines: ls.length, expectedDate: p.expected_date || null, orderedAt: p.ordered_at || null,
-            status: d?.status || 'pending',   // pending | accepted | rejected
+            // pending | accepted | rejected; an order part booked into stock is 'accepted' (Not finished) with or
+            // without a goods in record: its goods are in, so it cannot be turned away
+            status: d?.status === 'accepted' || partIds.has(String(p.id)) ? 'accepted' : (d?.status || 'pending'),
             value: r2(Number(p.subtotal) || 0), tax: r2(Number(p.tax) || 0),
             delivery: d ? {
               status: d.status, temperatureC: d.temperature_c == null ? null : Number(d.temperature_c), inRange: d.in_range ?? null,
@@ -564,6 +590,8 @@ Deno.serve(async (req) => {
               unitPrice: Number(l.unit_price) || 0, qtyReceived: Number(l.qty_received) || 0,
               // the packs in stock from an earlier try (saved, or by its stock key), on an order part booked only
               ...(bookedBy[p.id] ? { bookedPacks: Number(bookedBy[p.id][l.id]) || 0 } : {}),
+              // the price a line booked by its stock key alone was booked at (its order line did not save)
+              ...(bookedPriceBy[p.id]?.[l.id] != null ? { bookedPrice: Number(bookedPriceBy[p.id][l.id]) } : {}),
               lineValue: r2((Number(l.qty_packs) || 0) * (Number(l.unit_price) || 0)),
               supplierSku: l.inventory_item_id && p.supplier_id ? (skuByItemSup[l.inventory_item_id + ':' + p.supplier_id] || null) : null,
               itemSku: itemMeta[l.inventory_item_id]?.sku || null,

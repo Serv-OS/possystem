@@ -40,6 +40,11 @@
 // where it started at everything still to come and Finish booked it in full; Add a line is off too. A line
 // booked by its stock movement starts at the price it was booked at. An order received already or
 // cancelled (a stale Deliveries or Orders row) says so in place of its lines, and Finish is off.
+//
+// Review fixes (16 Dec 2026, round 3): on an order part booked already no temperature is asked again (the
+// goods are in stock and cannot be turned away; a warm reading used to grey out Finish and say "turn it
+// away"). A stale row of an order received already says its stock is in (orderClosedPanelWords), never
+// "Nothing was booked", which read as if the earlier receive had booked nothing.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../../../store';
@@ -55,7 +60,7 @@ import { SUBSTITUTE_NOTICE } from '../../../lib/stock/purchasingWords';
 import {
   receiveSeed, landingChoice, areaIdOf, receiveBlock, lineMarks, receiptsOf, receivedWords, receivedTone, receiveTempRule, receiveTempCheck, tooWarmHint,
   askedByLine, notComingLeft, notComingOf, RECEIVE_INTRO, LANDS_IN_HINT, BOOKED_LINE_WORDS, HELD_LINE_WORDS, BOOKED_ORDER_WORDS, RETRY_LOCKED_WORDS,
-  canReceiveStatus, orderClosedWords,
+  canReceiveStatus, orderClosedPanelWords, BOOKED_NO_TEMP_WORDS,
 } from '../../../lib/stock/receiveRules';
 import NumberField from '../../../components/NumberField';
 import { Sheet, Btn, Field, TableWrap, Th, Td, Notice, ErrorLine, EmptyLine, uiSv as ui } from '../stock/stockUi';
@@ -148,6 +153,11 @@ export default function ReceivePanel({ po, onDone, onClose }) {
   const fixed = (id) => !!retry || !!got[id]?.booked;
   const anyBooked = (lines || []).some((l) => got[l.id]?.booked);
   const closed = status != null && !canReceiveStatus(status);   // received already or cancelled: nothing to receive
+  // 16 Dec 2026 (review, round 3): part of the delivery is in stock already (a booked line, or a Finish that
+  // booked the stock but did not finish the order): no temperature is asked again. The goods cannot be
+  // turned away now, so a warm reading could only grey out Finish (BOOKED_NO_TEMP_WORDS).
+  const noTemp = anyBooked || !!retry;
+  const warmStop = t.tooWarm && !noTemp;
 
   const saveLater = async () => {
     setBusy(true);
@@ -158,7 +168,7 @@ export default function ReceivePanel({ po, onDone, onClose }) {
     onDone?.();
   };
   const finish = async () => {
-    const block = receiveBlock({ internal, temp, dry, currency: code, lines, got });
+    const block = receiveBlock({ internal, temp, dry, currency: code, lines, got, booked: noTemp });
     if (block?.code === 'kitchen') { showToast?.(KITCHEN_RECEIVE_WORDS, 'error'); return; }
     if (block) { setError(new Error(block.words)); return; }
     setBusy(true); setError(null);
@@ -221,14 +231,14 @@ export default function ReceivePanel({ po, onDone, onClose }) {
         <span style={{ fontSize:16 }}>Received value <b>{moneyWords(total, symbol)}</b> {tw.exTax}</span>
         <span style={{ marginLeft: 'auto' }} />
         <Btn disabled={busy || !!retry || anyBooked || closed} onClick={saveLater}>Save for later</Btn>
-        <Btn kind="primary" disabled={busy || !lines?.length || t.tooWarm || closed} onClick={finish}>{busy ? 'Saving…' : 'Finish'}</Btn>
+        <Btn kind="primary" disabled={busy || !lines?.length || warmStop || closed} onClick={finish}>{busy ? 'Saving…' : 'Finish'}</Btn>
       </>}>
       {internal && <div style={{ marginBottom: 12 }}><Notice tone="warn">{KITCHEN_RECEIVE_WORDS}</Notice></div>}
       <div style={{ ...ui.sub, marginBottom: 12 }}>{RECEIVE_INTRO}</div>
       <ErrorLine error={error} />
       {retry && <div style={{ marginBottom: 12 }}><Notice tone="warn">{RETRY_LOCKED_WORDS}</Notice></div>}
       {!retry && anyBooked && !closed && <div style={{ marginBottom: 12 }}><Notice tone="warn">{BOOKED_ORDER_WORDS}</Notice></div>}
-      {closed ? <Notice tone="warn">{orderClosedWords(status)}</Notice> : lines === null ? <EmptyLine>Loading…</EmptyLine> : (
+      {closed ? <Notice tone="warn">{orderClosedPanelWords(status)}</Notice> : lines === null ? <EmptyLine>Loading…</EmptyLine> : (
         <TableWrap minWidth={680}>
           <thead><tr><Th>Item</Th><Th right>Ordered</Th><Th right>Received (packs)</Th><Th right>Price a pack</Th><Th> </Th></tr></thead>
           <tbody>
@@ -275,10 +285,14 @@ export default function ReceivePanel({ po, onDone, onClose }) {
             </select>
           </Field>
         )}
-        <Field label={tempRule.label} hint={t.tooWarm ? tooWarmHint(code) : null} style={{ marginBottom: 0 }}>
-          <NumberField allowNegative width={100} unit={tempRule.unit} placeholder="" value={temp} onChange={setTemp} disabled={dry} ariaLabel="Temperature" />
-        </Field>
-        <label style={{ fontSize:16, display: 'inline-flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={dry} onChange={(e) => setDry(e.target.checked)} /> Dry goods (no temperature)</label>
+        {noTemp ? <div style={{ ...ui.sub, maxWidth: 360 }}>{BOOKED_NO_TEMP_WORDS}</div> : (
+          <>
+            <Field label={tempRule.label} hint={t.tooWarm ? tooWarmHint(code) : null} style={{ marginBottom: 0 }}>
+              <NumberField allowNegative width={100} unit={tempRule.unit} placeholder="" value={temp} onChange={setTemp} disabled={dry} ariaLabel="Temperature" />
+            </Field>
+            <label style={{ fontSize:16, display: 'inline-flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={dry} onChange={(e) => setDry(e.target.checked)} /> Dry goods (no temperature)</label>
+          </>
+        )}
         <Field label="Photo of the note" hint={photos ? `${photos} photo${photos === 1 ? '' : 's'} kept on this order.` : 'Kept on the order as soon as you pick it. Paperwork only.'} style={{ marginBottom: 0 }}>
           <input type="file" accept="image/*,application/pdf" disabled={busy} onChange={(e) => { const f = e.target.files?.[0] || null; e.target.value = ''; keepPhoto(f); }} aria-label="Photo of the note" />
         </Field>

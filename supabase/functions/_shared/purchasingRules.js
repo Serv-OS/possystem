@@ -563,37 +563,117 @@ export function needsBookedPrice(poId, lines, movements) {
  * A line whose order line saved keeps the price saved with it and is left out; so is a line with no price
  * found (it then keeps the price sent now, else the order's: lineReceipt).
  *   movements  stock_movements rows { idempotency_key, unit_cost } for this order's keys
- *   costRows   item_cost_history rows { inventory_item_id, pack_price } this order wrote (source PO_RECEIPT,
- *              source_doc_id the order), or null when they were not read
+ *   costRows   item_cost_history rows { inventory_item_id, supplier_product_id, pack_price } this order wrote
+ *              (source PO_RECEIPT, source_doc_id the order), or null when they were not read
  *   perPackOf  { [lineId]: base units in one pack }
- * The cost history keeps the price a pack as it was sent (4 places), so it comes first when it holds one
- * price for that item on this order. Else the movement's cost a base unit times the base units in a pack,
- * to 2 places (the movement keeps 5 places a base unit, which for a pack counted in grams can be a penny
- * out). A try that sent no price books the stock at the item's cost: that cost is what it was booked at.
+ * The cost history keeps the price a pack as it was sent (4 places), so it comes first: the rows of the
+ * line's item and supplier pack (all the item's rows when none name that pack). One price there is the
+ * price. 16 Dec 2026 (review, round 3): with several (the same item on two lines of the order at two prices),
+ * or none (a cost history read that failed), the movement's cost a base unit times the base units in a pack
+ * only picks the price: the one of those prices, or the order's own, it matches within what the movement's
+ * rounding can move it. It used to be written itself, rounded to 2 places, which for a pack counted in grams
+ * was pence out on a line nobody can change. Only when nothing matches (a price never typed anywhere) is the
+ * movement's figure kept, to 2 places. A try that sent no price books the stock at the item's cost: that
+ * cost is what it was booked at.
  * Answer { [lineId]: price a pack }.
  */
 export function bookedPricesByLine(poId, lines, { movements = null, costRows = null, perPackOf = {} } = {}) {
   const byKey = new Map();
   for (const m of Array.isArray(movements) ? movements : []) if (m && m.idempotency_key) byKey.set(String(m.idempotency_key), m);
-  const histBy = new Map();
+  const hist = [];
   for (const c of Array.isArray(costRows) ? costRows : []) {
     if (!c || !c.inventory_item_id || c.pack_price == null || c.pack_price === '') continue;
     const p = Number(c.pack_price);
     if (!(Number.isFinite(p) && p >= 0)) continue;
-    const k = String(c.inventory_item_id);
-    if (!histBy.has(k)) histBy.set(k, new Set());
-    histBy.get(k).add(p);
+    hist.push({ item: String(c.inventory_item_id), sp: c.supplier_product_id == null ? null : String(c.supplier_product_id), price: p });
   }
   const out = {};
   for (const l of lines || []) {
     if (!l || l.id == null || (Number(l.qty_received ?? l.qtyReceived) || 0) > 0) continue;
     const m = byKey.get(receiptKey(poId, l.id));
     if (!m) continue;
-    const hist = histBy.get(String(l.inventory_item_id ?? l.inventoryItemId ?? ''));
-    if (hist && hist.size === 1) { out[l.id] = [...hist][0]; continue; }
+    const item = String(l.inventory_item_id ?? l.inventoryItemId ?? '');
+    const sp = l.supplier_product_id ?? l.supplierProductId ?? null;
+    const ofItem = hist.filter((h) => h.item === item);
+    const ofPack = sp != null ? ofItem.filter((h) => h.sp === String(sp)) : [];
+    const prices = [...new Set((ofPack.length ? ofPack : ofItem).map((h) => h.price))];
+    if (prices.length === 1) { out[l.id] = prices[0]; continue; }
     const cost = Number(m.unit_cost);
     const perPack = Number(perPackOf?.[l.id]);
-    if (cost > 0 && perPack > 0) out[l.id] = Math.round(cost * perPack * 100) / 100;
+    if (!(cost > 0 && perPack > 0)) continue;
+    const est = cost * perPack;
+    // the movement keeps its cost a base unit to 5 places or more: a pack of perPack base units can be out
+    // by half a unit in the 5th place for each, plus the 4 places of a price a pack
+    const tol = 0.000005 * perPack + 0.0001;
+    const orderPrice = Number(l.unit_price ?? l.unitPrice);
+    const pool = [...prices, ...(Number.isFinite(orderPrice) && orderPrice > 0 ? [orderPrice] : [])];
+    let best = null;
+    for (const p of pool) if (Math.abs(p - est) <= tol && (best == null || Math.abs(p - est) < Math.abs(best - est))) best = p;
+    out[l.id] = best != null ? best : Math.round(est * 100) / 100;
+  }
+  return out;
+}
+
+// -- 16 Dec 2026 (review, round 3): Not coming and a part booked order on every receive path --
+
+/**
+ * The packs already asked as not coming on this order, by order line: { [lineId]: packs }. requests are the
+ * order's not_coming credit requests ({ lines } or, as the database embeds them,
+ * { stock_credit_request_lines }); each credit line counts against the order line of the same stock item and
+ * description, else of the same stock item, else of the same description. A request line that matches no order line is left out. One copy for the
+ * receive panel, receivePurchaseOrder and the Manager app's server (manager-approve po.receive), so the
+ * phone leaves those packs off the balance order exactly as Back Office does.
+ */
+export function askedByLine(lines, requests) {
+  const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+  const list = (Array.isArray(lines) ? lines : []).filter((l) => l && l.id != null);
+  const out = {};
+  for (const req of Array.isArray(requests) ? requests : []) {
+    if (!req || (req.reason && req.reason !== 'not_coming')) continue;
+    for (const c of req.lines || req.stock_credit_request_lines || []) {
+      const qty = num(c?.qty);
+      if (!(qty > 0)) continue;
+      const sameName = (l) => String(l.description || '').trim().toLowerCase() === String(c.description || '').trim().toLowerCase();
+      const sameItem = (l) => c.inventory_item_id && String(l.inventory_item_id) === String(c.inventory_item_id);
+      // the same item can be on two lines (two packs or names): the line with that item AND name comes first
+      const hit = list.find((l) => sameItem(l) && sameName(l)) || list.find(sameItem) || list.find(sameName);
+      if (hit) out[hit.id] = (out[hit.id] || 0) + qty;
+    }
+  }
+  return out;
+}
+
+/**
+ * The packs a line still waits for on a balance order: ordered, less what came, less what the supplier
+ * said is not coming (a credit request). Never below 0. Every receive path uses it for every line.
+ */
+export const balancePacks = (ordered, accepted, notComing = 0) => {
+  const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+  return Math.max(0, num(ordered) - Math.max(0, num(accepted)) - Math.max(0, num(notComing)));
+};
+
+/**
+ * The open orders part booked into stock by an earlier receive that did not finish, as a Set of order ids.
+ *   orders     [{ id, lines: [{ qty_received | qtyReceived }] }]: a line with packs received on an open order
+ *   movements  stock_movements rows { idempotency_key, qty_base } read for these orders (by source_id or
+ *              by key): any movement under po:<order>:<line> above 0 means that order has stock in
+ * Such an order cannot be turned away (its goods are in), so every screen shows it as Not finished and
+ * Receive or Accept finishes it, whether the try that booked it left a goods in record (the Ops tablet, the
+ * phone) or not (a Back Office Finish writes none).
+ */
+export function partBookedOrderIds(orders, movements = null) {
+  const out = new Set();
+  const ids = new Set();
+  for (const o of Array.isArray(orders) ? orders : []) {
+    if (!o || o.id == null) continue;
+    ids.add(String(o.id));
+    if ((o.lines || []).some((l) => (Number(l?.qty_received ?? l?.qtyReceived) || 0) > 0)) out.add(String(o.id));
+  }
+  for (const m of Array.isArray(movements) ? movements : []) {
+    const key = String(m?.idempotency_key || '');
+    if (!key.startsWith('po:') || !((Number(m?.qty_base) || 0) > 0)) continue;
+    const id = key.slice(3, key.lastIndexOf(':'));
+    if (ids.has(id)) out.add(id);
   }
   return out;
 }

@@ -59,7 +59,7 @@ import { writeWfAudit } from '../_shared/wfAudit.js';
 // v5.11.64: ONE copy of the purchasing rules with the Order pad (pack choice, pack content, net
 // price, order totals, next delivery day) and ONE unit conversion engine with Back Office receiving.
 // v5.11.96 (Drop 3): the order by rule (nextDelivery over the supplier's rules), never nextDeliveryYmd.
-import { nextDelivery, rulesFromDeliveryDays, packContent, packsForBase, netPackPrice, poTotals, unreceivableLines, receiveRefusalText, poReceiptLines, receiveNotUpdatedWords, balanceNotMadeWords, receiptKey, bookedPacksByLine, lineReceipt, keptBookedWords, keptHeldWords, partlyBooked, needsBookedPrice, bookedPricesByLine } from '../_shared/purchasingRules.js';
+import { nextDelivery, rulesFromDeliveryDays, packContent, packsForBase, netPackPrice, poTotals, unreceivableLines, receiveRefusalText, poReceiptLines, receiveNotUpdatedWords, balanceNotMadeWords, receiptKey, bookedPacksByLine, lineReceipt, keptBookedWords, keptHeldWords, partlyBooked, needsBookedPrice, bookedPricesByLine, askedByLine, balancePacks } from '../_shared/purchasingRules.js';
 // 14 Dec 2026 (round 3): the ONE goods in temperature rule, shared with the phone and Back Office
 // receiving: F and 45 F at a US venue, C and 8 C everywhere else.
 import { deliveryReading, tooWarmWords, rejectionReason } from '../_shared/deliveryTempRule.js';
@@ -656,6 +656,11 @@ Deno.serve(async (req) => {
     //    names a line sent above 0). A line booked by its movement whose order line did not save is written
     //    at the price it was booked at (bookedPricesByLine: the order's cost history, else the movement's
     //    cost), not the order's.
+    // 16 Dec 2026 (review, round 3): the packs asked as not coming on this order (a Back Office credit request)
+    //    are left off the balance order, as Back Office and the Ops tablet leave them (askedByLine,
+    //    balancePacks; not_coming_count in the answer). An order part booked by any earlier try, with or
+    //    without a goods in record, cannot be turned away (BOOKED_NOT_REJECTED). The cost history is read
+    //    with its supplier pack, so a line booked by its key alone gets the exact price it was booked at.
     if (action === 'po.receive') {
       const { data: po } = await sb.from('purchase_orders').select('*').eq('id', target_id).eq('location_id', loc).maybeSingle();
       if (!po) return json({ error: 'order not found for this location' }, 404);
@@ -741,10 +746,14 @@ Deno.serve(async (req) => {
       }
       const booked = bookedPacksByLine(po.id, lines, { movements, perPackOf });
       const partly = partlyBooked(booked);
+      // 16 Dec 2026 (review, round 3): an order part booked by a try that left no accepted goods in record (a
+      // Back Office Finish writes none) has its goods in stock too: it cannot be turned away. It used to be
+      // recorded as rejected, and the phone said nothing was booked.
+      if (partly && !accept) return json({ error: BOOKED_NOT_REJECTED }, 409);
       // the price a line booked by its movement alone was booked at (the order's cost history, read only then)
       let costRows: any[] | null = null;
       if (movements && needsBookedPrice(po.id, lines, movements)) {
-        const { data: ch, error: chErr } = await sb.from('item_cost_history').select('inventory_item_id, pack_price')
+        const { data: ch, error: chErr } = await sb.from('item_cost_history').select('inventory_item_id, supplier_product_id, pack_price')
           .eq('location_id', loc).eq('source_doc_id', po.id).eq('source', 'PO_RECEIPT');
         if (chErr) console.error('[po.receive] booked price read', chErr.message); else costRows = ch || [];
       }
@@ -819,6 +828,17 @@ Deno.serve(async (req) => {
         }
       }
 
+      // 16 Dec 2026 (review, round 3): the packs asked as not coming on this order (Back Office, Not coming: a
+      // credit request raised at once, before Finish) stay off the balance order, as receivePurchaseOrder
+      // leaves them off (_shared/purchasingRules.askedByLine, balancePacks). The phone put them back on order
+      // in full. A read that fails: none asked (the balance order is then as before).
+      let askedNow: Record<string, number> = {};
+      {
+        const { data: cr, error: crErr } = await sb.from('stock_credit_requests').select('reason, stock_credit_request_lines(inventory_item_id, description, qty)')
+          .eq('location_id', loc).eq('po_id', po.id).eq('reason', 'not_coming').limit(100);
+        if (crErr) console.error('[po.receive] not coming read', crErr.message); else askedNow = askedByLine(lines, cr || []);
+      }
+      let notComingCount = 0;
       let subtotal = 0, tax = 0;
       const shorted: any[] = [];
       const notSaved: string[] = [];   // order lines whose received packs did not save (the stock is booked)
@@ -834,10 +854,13 @@ Deno.serve(async (req) => {
         subtotal += net; tax += lineTax;
         const { data: lineRows, error: lineErr } = await sb.from('po_lines').update({ qty_received: accepted, unit_price: price, line_tax: lineTax }).eq('location_id', loc).eq('id', l.id).select('id');
         if (lineErr || !lineRows?.length) { console.error('[po.receive] order line', l.id, lineErr?.message || 'no row'); notSaved.push(l.description || 'a line'); }
-        if (accepted < ordered) {
+        const gone = Math.min(Math.max(0, ordered - accepted), Math.max(0, Number(askedNow[l.id]) || 0));
+        if (gone > 0) notComingCount++;
+        const toCome = balancePacks(ordered, accepted, gone);
+        if (toCome > 0) {
           shorted.push({
             location_id: loc, inventory_item_id: l.inventory_item_id, supplier_product_id: l.supplier_product_id || null,
-            description: l.description, qty_packs: ordered - accepted, pack_qty: l.pack_qty, inner_qty: l.inner_qty, inner_unit: l.inner_unit,
+            description: l.description, qty_packs: toCome, pack_qty: l.pack_qty, inner_qty: l.inner_qty, inner_unit: l.inner_unit,
             unit_price: price, qty_received: 0, purchase_tax_rate_id: l.purchase_tax_rate_id || null, sort_order: shorted.length,
           });
         }
@@ -899,10 +922,11 @@ Deno.serve(async (req) => {
       const { error: accErr } = await sb.from('deliveries').update({ status: 'accepted', in_range: inRange, received_at: nowIso() }).eq('id', del.id);
       if (accErr) console.error('[po.receive] delivery accept', accErr.message);
       const auditErr = await audit(loc, orgId, op, 'po.receive', 'purchase_orders', po.id, { status: po.status },
-        { status: 'RECEIVED', lines: lines.length, received, shorted: shorted.length, balance_reference: balance?.reference || null,
+        { status: 'RECEIVED', lines: lines.length, received, shorted: shorted.length, not_coming: notComingCount, balance_reference: balance?.reference || null,
           temperature_c: tempC, in_range: inRange, delivery_id: del.id, invoice_id: invoiceId, scanned: !!body.scan, subtotal: r2(subtotal), tax: r2(tax), by: op.name ?? op.id });
       if (auditErr) return auditFailed('The receive', { received: true, balance_reference: balance?.reference || null });
       return json({ ok: true, received, shorted: shorted.length, balance_reference: balance?.reference || null, invoice_id: invoiceId, delivery_id: del.id, ...(balanceError ? { balance_error: balanceError } : {}),
+        ...(notComingCount ? { not_coming_count: notComingCount } : {}),
         ...(keptBooked.length || keptHeld.length ? { kept_booked: keptBooked, kept_held: keptHeld, kept_words: [keptBookedWords(keptBooked), keptHeldWords(keptHeld)].filter(Boolean).join(' ') } : {}) });
     }
 

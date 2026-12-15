@@ -251,6 +251,9 @@ export function typedBase(v) {
  * it at 0 whatever is sent (manager-approve po.receive, purchasingRules.lineReceipt partly). On an order
  * part booked, the snapshot sends each line's bookedPacks (its saved figure, else its stock movement read by
  * key), so a line whose order line did not save starts with the packs booked then, never at 0.
+ * Round 3 (16 Dec 2026): such a line (booked by its key, qtyReceived 0) also starts at the price it was
+ * booked at (the snapshot's bookedPrice: purchasingRules.bookedPricesByLine), as the server writes it. It
+ * showed the order's price, locked, and Receive then said a price was kept that nobody had changed.
  */
 export function phoneReceiveSeed(lines) {
   const out = {};
@@ -259,12 +262,29 @@ export function phoneReceiveSeed(lines) {
   const partly = list.some((l) => gotOf(l) > 0);
   for (const l of list) {
     const got = gotOf(l);
-    if (got > 0) out[l.id] = { qtyPacks: got, unitPrice: l.unitPrice, booked: true };
+    const atBooked = !((Number(l.qtyReceived) || 0) > 0) && l.bookedPrice != null && l.bookedPrice !== '' && Number.isFinite(Number(l.bookedPrice)) ? Number(l.bookedPrice) : null;
+    if (got > 0) out[l.id] = { qtyPacks: got, unitPrice: atBooked ?? l.unitPrice, booked: true };
     else if (partly) out[l.id] = { qtyPacks: 0, unitPrice: l.unitPrice, booked: true, held: true };
     else out[l.id] = { qtyPacks: Math.max(0, (Number(l.qtyPacks) || 0) - got), unitPrice: l.unitPrice };
   }
   return out;
 }
+
+/**
+ * 16 Dec 2026 (review, round 3): is this incoming order part booked into stock already (a receive that did
+ * not finish, on any screen)? Its goods cannot be turned away, so the sheet asks no temperature and Receive
+ * finishes it (the server refuses a reject of it). d: the snapshot's delivery ({ status, orderLines }); sent:
+ * the receipts of a try in this session whose stock was booked.
+ */
+export function phoneNotFinished(d, sent = null) {
+  if (!d) return false;
+  if (sent) return true;
+  if (d.status === 'accepted') return true;
+  return (d.orderLines || []).some((l) => (Number(l?.bookedPacks ?? l?.qtyReceived) || 0) > 0);
+}
+
+/** The words over the temperature on such an order: no reading is asked again. */
+export const NOT_FINISHED_NO_TEMP_WORDS = 'No temperature is needed: part of this delivery is in stock already, so it cannot be turned away.';
 
 /** The words under a line counted as none by the try that booked the rest (phoneReceiveSeed held). */
 export const HELD_LINE_WORDS = 'Counted as none when the rest was booked into stock. It cannot change.';

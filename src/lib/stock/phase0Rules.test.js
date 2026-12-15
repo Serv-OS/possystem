@@ -17,7 +17,7 @@ import {
   recipeGapWords,
 } from './phase0Rules.js';
 import { poReceiptLines, packLabel, findDuplicateInvoice, duplicateInvoiceText, receivedOrdersOverlapping, receiptKey, bookedPacksByLine, lineReceipt, keptBookedWords,
-  keptHeldWords, partlyBooked, needsBookedPrice, bookedPricesByLine } from './purchasingRules.js';
+  keptHeldWords, partlyBooked, needsBookedPrice, bookedPricesByLine, askedByLine, balancePacks, partBookedOrderIds } from './purchasingRules.js';
 import { movingAverageCost, costAfterReceipt } from '../../../supabase/functions/_shared/stockCosting.js';
 import { officeReachesVenue } from '../../../supabase/functions/_shared/stockOfficeReach.js';
 import { sentInReceiverUnits, shortOf, receivePlan, receiveLineUpdates } from './transferRules.js';
@@ -262,7 +262,7 @@ test('receives and invoices are one database call each; no browser cost writer i
   // 15 Dec 2026 (review, round 2): the cost history is only ever READ here, for the price a line booked by
   // its stock key was booked at (bookedOn); never written
   assert.equal((src.match(/from\('item_cost_history'\)/g) || []).length, 1);
-  assert.match(src, /from\('item_cost_history'\)\.select\('inventory_item_id, pack_price'\)\s*\.eq\('location_id', locationId\)\.eq\('source_doc_id', poId\)\.eq\('source', 'PO_RECEIPT'\);/);
+  assert.match(src, /from\('item_cost_history'\)\.select\('inventory_item_id, supplier_product_id, pack_price'\)\s*\.eq\('location_id', locationId\)\.eq\('source_doc_id', poId\)\.eq\('source', 'PO_RECEIPT'\);/);
   const inv = src.slice(src.indexOf('export const postInvoice'));
   assert.match(inv, /supabase\.rpc\('stock_post_invoice', \{/);
   assert.match(inv, /po_id: header\.poId \|\| null/, 'an invoice can be kept as the paperwork of a received order');
@@ -549,9 +549,52 @@ test('bookedPricesByLine: the cost history price a pack first, else the movement
   assert.deepEqual(bookedPricesByLine('po-1', lines, { movements, perPackOf, costRows: [{ inventory_item_id: 'flour', pack_price: 11.01 }] }), { b: 11.01, c: 5 },
     'the cost history keeps 11.01 exactly (the movement alone says 11.04); salt from its movement, 4.99998 to 5');
   assert.deepEqual(bookedPricesByLine('po-1', lines, { movements, perPackOf, costRows: null }), { b: 11.04, c: 5 }, 'no cost history read: the movement alone');
-  assert.deepEqual(bookedPricesByLine('po-1', lines, { movements, perPackOf, costRows: [{ inventory_item_id: 'flour', pack_price: 11.01 }, { inventory_item_id: 'flour', pack_price: 12 }] }).b, 11.04,
-    'two prices for the item on this order: the movement decides');
+  // 16 Dec 2026 (round 3): two prices for the item on this order: the movement only picks the one it matches
+  // (11.04 is within what its rounding moves it of 11.01), never its own figure pence out
+  assert.deepEqual(bookedPricesByLine('po-1', lines, { movements, perPackOf, costRows: [{ inventory_item_id: 'flour', pack_price: 11.01 }, { inventory_item_id: 'flour', pack_price: 12 }] }).b, 11.01,
+    'two prices for the item on this order: the movement picks the one it matches');
   assert.deepEqual(bookedPricesByLine('po-1', lines, { movements: null }), {}, 'no stock read: nothing');
+});
+
+test('bookedPricesByLine (round 3): the same item on two lines at two prices, packs in grams, keeps each line\'s exact price', () => {
+  // two 25 kg flour packs counted in grams, sent at 21.37 and 22.91; both order lines did not save. The movement
+  // keeps the cost a gram to 5 places, so on its own it says 21.25 and 23 (12p under, 9p over), on a locked line
+  const lines = [
+    { id: 'a', inventory_item_id: 'flour', supplier_product_id: 'sp-1', qty_received: 0, unit_price: 21 },
+    { id: 'b', inventory_item_id: 'flour', supplier_product_id: 'sp-2', qty_received: 0, unit_price: 22 },
+  ];
+  const cost5 = (p) => Math.round((p / 25000) * 1e5) / 1e5;
+  const movements = [
+    { idempotency_key: 'po:po-1:a', qty_base: 25000, unit_cost: cost5(21.37) },
+    { idempotency_key: 'po:po-1:b', qty_base: 25000, unit_cost: cost5(22.91) },
+  ];
+  const perPackOf = { a: 25000, b: 25000 };
+  const costRows = [
+    { inventory_item_id: 'flour', supplier_product_id: 'sp-1', pack_price: 21.37 },
+    { inventory_item_id: 'flour', supplier_product_id: 'sp-2', pack_price: 22.91 },
+  ];
+  assert.deepEqual(bookedPricesByLine('po-1', lines, { movements, perPackOf, costRows }), { a: 21.37, b: 22.91 }, 'matched on the item and its supplier pack');
+  // the same pack on both lines (or an older cost history row with no pack): the movement picks the price it matches
+  const noPack = costRows.map((c) => ({ ...c, supplier_product_id: null }));
+  assert.deepEqual(bookedPricesByLine('po-1', lines, { movements, perPackOf, costRows: noPack }), { a: 21.37, b: 22.91 });
+  // no cost history read: the order's own price when the movement matches it, else the movement to 2 places
+  const atOrder = [{ ...lines[0], unit_price: 21.37 }, { ...lines[1], unit_price: 20 }];
+  assert.deepEqual(bookedPricesByLine('po-1', atOrder, { movements, perPackOf, costRows: null }), { a: 21.37, b: 23 });
+});
+
+test('askedByLine, balancePacks and partBookedOrderIds: one copy for Back Office, the Ops tablet and the Manager app server', () => {
+  const lines = [{ id: 'l1', inventory_item_id: 'rye', description: 'Rye flour' }, { id: 'l2', inventory_item_id: 'milk', description: 'Milk' }];
+  assert.deepEqual(askedByLine(lines, [
+    { reason: 'not_coming', stock_credit_request_lines: [{ inventory_item_id: 'rye', description: 'Rye flour', qty: 3 }, { description: 'milk', qty: 1 }] },
+    { reason: 'damaged', stock_credit_request_lines: [{ inventory_item_id: 'rye', qty: 9 }] },
+  ]), { l1: 3, l2: 1 }, 'by item, else by name; another reason is not counted');
+  assert.equal(balancePacks(3, 0, 3), 0);
+  assert.equal(balancePacks(6, 2, 1), 3);
+  assert.equal(balancePacks(2, 3, 0), 0);
+  const orders = [{ id: 'po-a', lines: [{ qty_received: 0 }] }, { id: 'po-b', lines: [{ qtyReceived: 2 }] }, { id: 'po-c', lines: [] }];
+  assert.deepEqual([...partBookedOrderIds(orders)].sort(), ['po-b'], 'a saved figure');
+  assert.deepEqual([...partBookedOrderIds(orders, [{ idempotency_key: 'po:po-a:l1', qty_base: 500 }, { idempotency_key: 'po:po-z:l1', qty_base: 1 }, { idempotency_key: 'po:po-c:l9', qty_base: 0 }])].sort(), ['po-a', 'po-b'],
+    'a stock key of a listed order above 0; another order\'s key is left out');
 });
 
 test('keptBookedWords and keptHeldWords: plain words, nothing when nothing was kept', () => {

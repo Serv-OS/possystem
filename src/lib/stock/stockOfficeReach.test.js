@@ -173,7 +173,7 @@ test('manager-approve: the old receive fallback is gone; archived packs and brid
   assert.doesNotMatch(src, /costAfterReceipt|post_stock_movement|from\('item_cost_history'\)\.(insert|update|upsert|delete)|current_cost: newAvg|oneCall/, 'no browser style cost writer on the phone path');
   // 15 Dec 2026 (review, round 2): the cost history is only READ, for the price a line booked by its key was booked at
   assert.equal((src.match(/from\('item_cost_history'\)/g) || []).length, 1);
-  assert.match(src, /from\('item_cost_history'\)\.select\('inventory_item_id, pack_price'\)\s*\.eq\('location_id', loc\)\.eq\('source_doc_id', po\.id\)\.eq\('source', 'PO_RECEIPT'\);/);
+  assert.match(src, /from\('item_cost_history'\)\.select\('inventory_item_id, supplier_product_id, pack_price'\)\s*\.eq\('location_id', loc\)\.eq\('source_doc_id', po\.id\)\.eq\('source', 'PO_RECEIPT'\);/);
   assert.match(src, /sb\.rpc\('stock_receive', \{/);
   assert.match(src, /if \(missing\) return json\(\{ error: 'could not book the order into stock: this needs a database update\. Nothing was received\. Ask ServOS to run it\.', done: false \}, 503\);/);
   const raise = src.slice(src.indexOf("if (action === 'po.raise') {"), src.indexOf("if (action === 'po.receive') {"));

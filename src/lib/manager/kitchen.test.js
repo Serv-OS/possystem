@@ -1,7 +1,7 @@
 /** kitchen.test.js — Manager Kitchen below-par + batch status. Run: `node --test` */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { belowPar, bySupplier, batchStatus, groupBatches, roundQty, qtyText, orderPacksFor, orderValue, phoneReceiveSeed, recvFromReceipts, batchSubWords, HELD_LINE_WORDS } from './kitchen.js';
+import { belowPar, bySupplier, batchStatus, groupBatches, roundQty, qtyText, orderPacksFor, orderValue, phoneReceiveSeed, recvFromReceipts, batchSubWords, HELD_LINE_WORDS, phoneNotFinished, NOT_FINISHED_NO_TEMP_WORDS } from './kitchen.js';
 
 const NOW = 1_800_000_000_000;
 const min = (n) => NOW - n * 60000;
@@ -193,6 +193,10 @@ test('phoneReceiveSeed: a line with packs in on an open order starts with them, 
   assert.deepEqual(phoneReceiveSeed([{ id: 'x', qtyPacks: 2, qtyReceived: 0, bookedPacks: 2, unitPrice: 9 }, { id: 'y', qtyPacks: 1, qtyReceived: 0, bookedPacks: 0, unitPrice: 3 }]), {
     x: { qtyPacks: 2, unitPrice: 9, booked: true }, y: { qtyPacks: 0, unitPrice: 3, booked: true, held: true },
   });
+  // round 3: a line booked by its key alone starts at the price it was booked at (the snapshot's bookedPrice),
+  // as the server writes it; a line whose order line saved keeps its own price whatever is sent
+  assert.deepEqual(phoneReceiveSeed([{ id: 'x', qtyPacks: 4, qtyReceived: 0, bookedPacks: 4, bookedPrice: 7.75, unitPrice: 7.5 }]).x, { qtyPacks: 4, unitPrice: 7.75, booked: true });
+  assert.deepEqual(phoneReceiveSeed([{ id: 'x', qtyPacks: 4, qtyReceived: 4, bookedPacks: 4, bookedPrice: 7.75, unitPrice: 7.5 }]).x, { qtyPacks: 4, unitPrice: 7.5, booked: true });
   assert.deepEqual(phoneReceiveSeed(null), {});
   // Receive again after the stock was booked: the sheet shows exactly the receipts sent then
   assert.deepEqual(recvFromReceipts([{ line_id: 'b', qty_packs: 1, unit_price: 8 }], lines.slice(1, 2)).b, { qtyPacks: 1, unitPrice: 8 });
@@ -211,4 +215,14 @@ test('batchSubWords: done, overdue and due as before; a made to order cook says 
   // every made to order cook groups as toOrder, so the row is drawn with no time line
   const g = groupBatches([{ id: 'm', madeToOrder: true, dueAtMs: 0, dueTime: '10:00' }], 1000);
   assert.deepEqual(g.toOrder.map((x) => batchSubWords(x, x.status)), ['']);
+});
+
+test('phoneNotFinished: an order part booked already (any screen) asks no temperature and cannot be turned away', () => {
+  assert.equal(phoneNotFinished(null), false);
+  assert.equal(phoneNotFinished({ status: 'pending', orderLines: [{ qtyReceived: 0 }] }), false, 'nothing booked: the reading is asked');
+  assert.equal(phoneNotFinished({ status: 'accepted', orderLines: [] }), true, 'a goods in record of a try that did not finish');
+  assert.equal(phoneNotFinished({ status: 'pending', orderLines: [{ qtyReceived: 0, bookedPacks: 2 }] }), true, 'booked by its stock key (a Back Office Finish)');
+  assert.equal(phoneNotFinished({ status: 'pending', orderLines: [{ qtyReceived: 1 }] }), true);
+  assert.equal(phoneNotFinished({ status: 'pending', orderLines: [] }, [{ line_id: 'a', qty_packs: 1 }]), true, 'a try in this session whose stock was booked');
+  assert.doesNotMatch(NOT_FINISHED_NO_TEMP_WORDS, /[\u2013\u2014]|\btill\b/i);
 });

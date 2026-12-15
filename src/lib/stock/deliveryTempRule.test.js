@@ -97,7 +97,8 @@ test('the Manager app phone types and checks the temperature with this rule, and
   assert.match(k, /const tRule = deliveryTempRule\(cur\);/);
   assert.match(k, /const \{ known: tempKnown, tooWarm \} = deliveryTempCheck\(temp, dryGoods, cur\);/);
   assert.match(k, /Delivery temperature \(\{tRule\.unit\}\)/);
-  assert.match(k, /temperature: dryGoods \? null : tempNum, temperatureUnit: tRule\.unit, temperatureC: dryGoods \? null : readingToC\(tempNum, tRule\.unit\)/);
+  // 16 Dec 2026 (round 3): an order part booked already sends no reading (nf: no temperature is asked)
+  assert.match(k, /temperature: dryGoods \|\| nf \? null : tempNum, temperatureUnit: tRule\.unit, temperatureC: dryGoods \|\| nf \? null : readingToC\(tempNum, tRule\.unit\)/);
   assert.match(k, /Temperature check: \{readingIn\(d\.delivery\.temperatureC, cur\)\} \{tRule\.unit\}/, 'the last check is shown in the venue\'s unit');
   const code = k.split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');   // the code, not its history notes
   assert.doesNotMatch(code, /ACCEPT_MAX_C|Delivery temperature \(C\)|over 8 C|Over 8 C|\} C\{d\.delivery/, 'no fixed C or 8 left on the phone');

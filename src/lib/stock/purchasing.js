@@ -26,7 +26,7 @@ import { convert } from './conversion.js';
 import { fetchTaxRateMap } from './data.js';
 import { fetchReceivingArea } from './areas.js';
 import { purchaseNet } from '../tax.js';
-import { cleanFnError, poTotals, unreceivableLines, receiveRefusalText, poReceiptLines, packLabel, receiveNotUpdatedWords, receiptKey, bookedPacksByLine, lineReceipt, partlyBooked, needsBookedPrice, bookedPricesByLine } from './purchasingRules.js';
+import { cleanFnError, poTotals, unreceivableLines, receiveRefusalText, poReceiptLines, packLabel, receiveNotUpdatedWords, receiptKey, bookedPacksByLine, lineReceipt, partlyBooked, needsBookedPrice, bookedPricesByLine, partBookedOrderIds } from './purchasingRules.js';
 import { isMissingFunctionError, invoiceOutcome } from './phase0Rules.js';
 import { readAllPagesResult } from '../pagedRead.js';
 import { NEEDS_UPDATE } from './saveRules.js';
@@ -362,7 +362,7 @@ const bookedOn = async (poId, locationId, lines, perPackOf) => {
   let costRows = null;
   if (movements && needsBookedPrice(poId, lines, movements)) {
     try {
-      const { data, error } = await supabase.from('item_cost_history').select('inventory_item_id, pack_price')
+      const { data, error } = await supabase.from('item_cost_history').select('inventory_item_id, supplier_product_id, pack_price')
         .eq('location_id', locationId).eq('source_doc_id', poId).eq('source', 'PO_RECEIPT');
       if (!error) costRows = data || [];
     } catch { /* the movement's cost alone */ }
@@ -387,6 +387,44 @@ export const bookedOnOrder = async (poId, locationId, lines) => {
     const { perPackOf } = unreceivableLines(lines, map);
     return await bookedOn(poId, locationId, lines, perPackOf);
   } catch { return { packs: bookedPacksByLine(poId, lines), prices: {} }; }
+};
+/**
+ * 16 Dec 2026 (review, round 3): is this open order part booked into stock by an earlier receive that did
+ * not finish? Its goods are in, so it cannot be turned away (checkDelivery refuses a reject of it, as the
+ * Manager app does). A Back Office Finish writes no goods in record, so the stock keys decide, not the
+ * record. A read that fails: the saved figures alone (bookedOnOrder).
+ */
+export const orderPartBooked = async (poId, locationId) => {
+  if (isMock || !supabase || !poId) return false;
+  try {
+    const { data: lines, error } = await supabase.from('po_lines').select('*').eq('location_id', locationId).eq('po_id', poId);
+    if (error || !lines?.length) return false;
+    const { packs } = await bookedOnOrder(poId, locationId, lines);
+    return partlyBooked(packs);
+  } catch { return false; }
+};
+
+/**
+ * 16 Dec 2026 (review, round 3): the open orders of a list that are part booked into stock (a line with
+ * packs received, or a stock movement under one of its keys po:<order>:<line>), as a Set of ids, so the Ops
+ * tablet lists them as Not finished whether or not the try that booked them left a goods in record. The
+ * movements are read by their order (source_id), 100 orders a read; a read that fails leaves the saved
+ * figures alone.
+ */
+export const partBookedOpenOrders = async (locationId, orders) => {
+  const list = (Array.isArray(orders) ? orders : []).filter((o) => o && o.id != null);
+  if (isMock || !supabase || !list.length) return partBookedOrderIds(list);
+  const movements = [];
+  try {
+    const ids = list.map((o) => String(o.id));
+    for (let i = 0; i < ids.length; i += 100) {
+      const { data, error } = await supabase.from('stock_movements').select('idempotency_key, qty_base')
+        .eq('location_id', locationId).in('source_id', ids.slice(i, i + 100)).like('idempotency_key', 'po:%');
+      if (error) break;
+      movements.push(...(data || []));
+    }
+  } catch { /* the saved figures alone */ }
+  return partBookedOrderIds(list, movements);
 };
 // A balance order whose lines did not save: the SENT order savePurchaseOrder made first (this supplier,
 // this reference) that has no lines, deleted. Only an order with no lines is ever taken away, so a balance

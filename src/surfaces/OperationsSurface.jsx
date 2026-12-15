@@ -15,9 +15,10 @@ import {
   opsHeartbeat, opsRegisterDevice, opsPinLogin,
   fetchTempUnits, fetchSchedules, fetchReadings, submitReading,
   fetchExpectedDeliveries, checkDelivery, fetchAlerts, createMaintenance, fetchMaintenance, ackAlert,
-  NOT_FINISHED_ACCEPT_WORDS, NOT_FINISHED_FOOTER,
+  NOT_FINISHED_ACCEPT_WORDS, NOT_FINISHED_FOOTER, NOT_FINISHED_NO_READING_FOOTER,
 } from '../lib/ops/data';
 import { fetchTodayChecklists, openRun, completeTask, signOffRun, uploadChecklistPhoto } from '../lib/ops/checklists';
+import { receivedWords, receivedTone } from '../lib/stock/receiveRules';
 import {
   displayTemp, toStoredC, breach, typeDefault, hhmmToMin, windowStatus, summarize, defaultTempUnit, fToC,
 } from '../lib/ops/temp';
@@ -531,16 +532,18 @@ function Deliveries({ loc, operator, onBack }) {
       {rows == null && <div style={{ color: 'var(--t3)', padding: 12, ...mono }}>Loading…</div>}
       {rows && rows.length === 0 && <div className="sv-glass" style={{ padding: 18, color: 'var(--t3)', textAlign: 'center' }}>No deliveries due today.</div>}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, ...L.s.rows }}>
-        {(rows || []).map(({ po, delivery }) => (
-          <button key={po.id} onClick={() => setActive({ po, delivery })} className="sv-tile" style={{ '--h': 48, display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 14, cursor: 'pointer', color: 'var(--t1)', textAlign: 'left', fontFamily: 'inherit' }}>
+        {(rows || []).map(({ po, delivery, partBooked }) => (
+          <button key={po.id} onClick={() => setActive({ po, delivery, partBooked })} className="sv-tile" style={{ '--h': 48, display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 14, cursor: 'pointer', color: 'var(--t1)', textAlign: 'left', fontFamily: 'inherit' }}>
             <div style={{ width: 38, height: 38, borderRadius: 10, display: 'grid', placeItems: 'center', background: 'oklch(0.8 0.12 48 / 0.18)', color: 'oklch(0.85 0.14 48)' }}><Icon name="inventory" size={20} /></div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 14, fontWeight: 700 }}>{po.reference || `PO ${String(po.id).slice(0, 6)}`}</div>
               <div style={{ fontSize: 11, color: 'var(--t3)', ...mono }}>{po.lines?.length || 0} lines{po.expectedDate ? ` · due ${fmtYmd(po.expectedDate, { weekday: true, year: false })}` : ''}</div>
             </div>
             {/* 15 Dec 2026 (review): the list holds open orders only, so an accepted check here is booked into stock
-                with the order not finished (it said Accepted, as if it were done): Accept again finishes it */}
-            {delivery?.status === 'accepted' ? <Pill state="due">Not finished: press Accept</Pill> : delivery?.status === 'rejected' ? <Pill state="over">Rejected</Pill> : <Pill state="due">Check</Pill>}
+                with the order not finished (it said Accepted, as if it were done): Accept again finishes it.
+                16 Dec 2026 (round 3): so is an order part booked with no accepted record (a Back Office Finish
+                writes none): partBooked */}
+            {delivery?.status === 'accepted' || partBooked ? <Pill state="due">Not finished: press Accept</Pill> : delivery?.status === 'rejected' ? <Pill state="over">Rejected</Pill> : <Pill state="due">Check</Pill>}
           </button>
         ))}
       </div>
@@ -557,6 +560,12 @@ function DeliveryCheck({ loc, operator, row, onDone }) {
   // save: Accept again finishes that record (checkDelivery deliveryId), and it can no longer be rejected.
   // The list shows open orders only, so an accepted record on one is that try (came back to the screen).
   const [bookedId, setBookedId] = useState(row.delivery?.status === 'accepted' ? row.delivery.id : null);
+  // 16 Dec 2026 (review, round 3): an order part booked by a try that left no goods in record (a Back Office
+  // Finish) is not finished either: no temperature, Reject off, Accept finishes it (fetchExpectedDeliveries)
+  const notFinished = !!bookedId || !!row.partBooked;
+  // what Accept did, when it must be read before the screen closes (a balance order that did not save)
+  const [doneWords, setDoneWords] = useState(null);
+  const showToast = useStore(s => s.showToast);
   // 5.12.57: a US venue types °F: chilled at 41°F or below, reject above 45°F (the Food Code lets
   // some foods in at 45°F, so 41 to 45 asks for a check). The reading is still stored in °C.
   const country = useVenueCountry(loc);
@@ -568,16 +577,16 @@ function DeliveryCheck({ loc, operator, row, onDone }) {
   // 15 Dec 2026 (review): a check whose stock is booked (bookedId) finishes that record: the reading of the
   // first check is kept and shown, no temperature is asked again (checkDelivery never stores a second one),
   // there is no advice to reject, and the words say why Reject is off.
-  const keptC = row.delivery?.status === 'accepted' ? (row.delivery.temperatureC ?? null) : tempC;
+  const keptC = row.delivery?.status === 'accepted' ? (row.delivery.temperatureC ?? null) : notFinished ? null : tempC;
   const kept = keptC != null ? displayTemp(keptC, dUnit).label : null;
-  const overTemp = !bookedId && tempC != null && tempC > rejectAboveC;
-  const checkBand = !bookedId && us && tempC != null && !overTemp && tempC > fToC(41);
+  const overTemp = !notFinished && tempC != null && tempC > rejectAboveC;
+  const checkBand = !notFinished && us && tempC != null && !overTemp && tempC > fToC(41);
   const decide = async (accept) => {
-    if (!bookedId && tempC == null) { setErr('Enter the delivery temperature'); return; }
+    if (!notFinished && tempC == null) { setErr('Enter the delivery temperature'); return; }
     setBusy(true); setErr('');
     const { data, error } = await checkDelivery({
       poId: po.id, supplierId: po.supplierId, deliveryUnitId: null,   // no probe unit needed; gate by threshold
-      temperatureC: bookedId ? keptC : tempC, accept, operatorId: operator?.id, operatorName: operator?.name,
+      temperatureC: notFinished ? keptC : tempC, accept, operatorId: operator?.id, operatorName: operator?.name,
       corrective: accept ? null : { action: 'rejected_delivery', description: 'Delivery over temperature' },
       rejectionReason: accept ? null : (us ? 'Over 45°F on arrival' : `Over ${ACCEPT_MAX}°C on arrival`),
       deliveryId: bookedId,
@@ -586,12 +595,30 @@ function DeliveryCheck({ loc, operator, row, onDone }) {
     reportSave('delivery check', error);
     if (data?.stockBooked && data.deliveryId) setBookedId(data.deliveryId);   // the words say: Accept again now
     if (error) { setErr(error.message || 'Could not record'); return; }
+    // 16 Dec 2026 (review, round 3): a balance order that did not save is said, and the screen stays until it
+    // is read (it closed with no word, so the short goods were never ordered); the rest is said in a toast
+    if (accept && data) {
+      const words = receivedWords(data);
+      if (receivedTone(data) === 'warning') { showToast?.(words, 'warning', 12000); setDoneWords(words); return; }
+      if (data.keptBooked || data.keptHeld || Number(data.notComingCount) > 0 || Number(data.shortedCount) > 0) showToast?.(words, 'success');
+    }
     onDone();
   };
+  if (doneWords) {
+    return (
+      <div style={L.s.capKeypad}>
+        <Header title={po.reference || 'Delivery'} sub="Goods-in check" onBack={onDone} />
+        <div className="sv-glass" style={{ padding: 18, marginBottom: 14, textAlign: 'center' }}>
+          <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--orn)', lineHeight: 1.45 }}>{doneWords}</div>
+        </div>
+        <button onClick={onDone} className="btn btn-acc" style={{ width: '100%', padding: 14, fontWeight: 800, borderRadius: 14 }}>Done</button>
+      </div>
+    );
+  }
   return (
     <div style={L.s.capKeypad}>
       <Header title={po.reference || 'Delivery'} sub="Goods-in check" onBack={onDone} />
-      {bookedId ? (
+      {notFinished ? (
         <div className="sv-glass" style={{ padding: 18, marginBottom: 14, textAlign: 'center' }}>
           <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--orn)', lineHeight: 1.45 }}>{NOT_FINISHED_ACCEPT_WORDS}</div>
           {kept && <div style={{ fontSize: 13, color: 'var(--t3)', marginTop: 8, ...mono }}>Checked at {kept}</div>}
@@ -613,10 +640,10 @@ function DeliveryCheck({ loc, operator, row, onDone }) {
       )}
       {err && <div style={{ color: 'var(--red)', fontSize: 13, marginTop: 10 }}>{err}</div>}
       <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
-        <button onClick={() => decide(false)} disabled={busy || !!bookedId} className="btn btn-red" style={{ flex: 1, padding: 14, fontWeight: 800, borderRadius: 14, opacity: bookedId ? 0.5 : 1 }}>Reject</button>
-        <button onClick={() => decide(true)} disabled={busy || (!bookedId && tempC == null)} className="btn btn-acc" style={{ flex: 1, padding: 14, fontWeight: 800, borderRadius: 14, opacity: !bookedId && tempC == null ? 0.5 : 1 }}>{busy ? '…' : 'Accept → stock'}</button>
+        <button onClick={() => decide(false)} disabled={busy || notFinished} className="btn btn-red" style={{ flex: 1, padding: 14, fontWeight: 800, borderRadius: 14, opacity: notFinished ? 0.5 : 1 }}>Reject</button>
+        <button onClick={() => decide(true)} disabled={busy || (!notFinished && tempC == null)} className="btn btn-acc" style={{ flex: 1, padding: 14, fontWeight: 800, borderRadius: 14, opacity: !notFinished && tempC == null ? 0.5 : 1 }}>{busy ? '…' : 'Accept → stock'}</button>
       </div>
-      <div style={{ fontSize: 11, color: 'var(--t3)', textAlign: 'center', marginTop: 8, ...mono }}>{bookedId ? NOT_FINISHED_FOOTER : 'Accept receives the PO into stock. Reject posts no stock.'}</div>
+      <div style={{ fontSize: 11, color: 'var(--t3)', textAlign: 'center', marginTop: 8, ...mono }}>{notFinished ? (kept ? NOT_FINISHED_FOOTER : NOT_FINISHED_NO_READING_FOOTER) : 'Accept receives the PO into stock. Reject posts no stock.'}</div>
     </div>
   );
 }

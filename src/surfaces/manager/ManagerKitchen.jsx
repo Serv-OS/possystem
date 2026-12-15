@@ -36,7 +36,7 @@
 // Production plan and Pick and send. A central kitchen order arrives as a transfer, so it is never
 // received here as a delivery.
 import { useState } from 'react';
-import { belowPar, bySupplier, groupBatches, qtyText, orderPacksFor, orderValue, orderByLine, raiseWords, approvalsLine, phoneReceiveSeed, recvFromReceipts, batchSubWords, HELD_LINE_WORDS } from '../../lib/manager/kitchen';
+import { belowPar, bySupplier, groupBatches, qtyText, orderPacksFor, orderValue, orderByLine, raiseWords, approvalsLine, phoneReceiveSeed, recvFromReceipts, batchSubWords, HELD_LINE_WORDS, phoneNotFinished, NOT_FINISHED_NO_TEMP_WORDS } from '../../lib/manager/kitchen';
 import { nextDelivery, rulesFromDeliveryDays, matchScannedLine } from '../../lib/stock/purchasingRules';
 import { localToUtcMs } from '../../lib/venueDate';
 import { scanInvoice } from '../../lib/stock/purchasing';
@@ -195,7 +195,10 @@ export default function ManagerKitchen({ ctx }) {
   const overWords = `over ${tRule.max} ${tRule.unit}`;   // 'over 45 F' at a US venue, the C limit elsewhere
 
   const submitReceive = async (d) => {
-    const accept = !tooWarm;
+    // 16 Dec 2026 (review, round 3): an order part booked already asks no temperature and cannot be turned
+    // away (the server refuses it): Receive finishes it, whatever was typed before
+    const nf = phoneNotFinished(d, sent[d.id]);
+    const accept = nf || !tooWarm;
     // Receive again after the stock was booked: exactly the receipts of that try, never the sheet as changed since
     const receipts = sent[d.id] || (d.orderLines || []).map((l) => ({ line_id: l.id, qty_packs: Number(recv[l.id]?.qtyPacks) || 0, unit_price: recv[l.id]?.unitPrice === '' || recv[l.id]?.unitPrice == null ? null : Number(recv[l.id].unitPrice) }));
     if (accept && !receipts.some((r) => r.qty_packs > 0)) { setRecvErr(`Nothing marked as arrived. Set a quantity, or set the temperature ${overWords} to reject the delivery.`); return; }
@@ -203,7 +206,7 @@ export default function ManagerKitchen({ ctx }) {
     const scanBody = scan ? { invoice_number: scan.header.invoiceNumber, invoice_date: scan.header.invoiceDate, total: scan.header.total, raw: scan.header.raw, image_base64: scanFile?.b64 || null, media_type: scanFile?.type || null } : null;
     const args = {
       poId: d.id, accept, receipts, scan: scanBody, deliveryId: booked[d.id] || null,
-      temperature: dryGoods ? null : tempNum, temperatureUnit: tRule.unit, temperatureC: dryGoods ? null : readingToC(tempNum, tRule.unit),
+      temperature: dryGoods || nf ? null : tempNum, temperatureUnit: tRule.unit, temperatureC: dryGoods || nf ? null : readingToC(tempNum, tRule.unit),
     };
     let r = await managerReceivePO(loc, poPin, args);
     // a large photo can be refused by the function body limit: the receive is the thing that matters,
@@ -219,7 +222,7 @@ export default function ManagerKitchen({ ctx }) {
       setSent((m) => { const next = { ...m }; delete next[d.id]; return next; });
       const msg = r.rejected
         ? `Delivery from ${d.supplier || 'the supplier'} rejected (${overWords}). Nothing booked into stock; the order stays open.`
-        : `Received ${r.received} line${r.received === 1 ? '' : 's'}: stock and costs updated${r.shorted && r.balance_reference ? `, balance order ${r.balance_reference} raised for ${r.shorted} short line${r.shorted === 1 ? '' : 's'}` : ''}${r.invoice_id ? ', note kept on the order' : ''}.${r.balance_error ? ` ${r.balance_error}` : ''}${r.kept_words ? ` ${r.kept_words}` : ''}`;
+        : `Received ${r.received} line${r.received === 1 ? '' : 's'}: stock and costs updated${r.shorted && r.balance_reference ? `, balance order ${r.balance_reference} raised for ${r.shorted} short line${r.shorted === 1 ? '' : 's'}` : ''}${r.invoice_id ? ', note kept on the order' : ''}.${r.balance_error ? ` ${r.balance_error}` : ''}${r.not_coming_count ? ' The packs not coming are on a credit request, not on order.' : ''}${r.kept_words ? ` ${r.kept_words}` : ''}`;
       setRecvDone((m) => ({ ...m, [d.id]: msg })); setDelOpen(null); refreshSnap?.();
     } else if (r?.stock_booked) setRecvErr(r.error || 'The stock is booked but the order is not updated. Press Receive again now.');   // never read as a PIN refusal (a line may be called Spinach)
     else if (isPinErr(r?.error)) { setPoPin(''); setPoEntry(''); setRecvErr(r?.error || 'PIN not recognised'); }
@@ -490,6 +493,9 @@ export default function ManagerKitchen({ ctx }) {
                   const [pillLabel, pillCol] = DEL_PILL[key] || DEL_PILL.pending;
                   const when = d.expectedDate ? (d.expectedDate === today ? 'due today' : (key === 'overdue' ? `was due ${shortDate(d.expectedDate, snap)}` : shortDate(d.expectedDate, snap))) : 'no date set';
                   const open = delOpen?.id === d.id;
+                  const nf = phoneNotFinished(d, sent[d.id]);   // part booked already: no temperature, no turning away
+                  const needTemp = !nf && !tempKnown;
+                  const warm = !nf && tooWarm;
                   return (
                     <div key={d.id} style={{ display: 'contents' }}>
                     <button onClick={() => (d.internal ? setSheet('transfers') : open ? setDelOpen(null) : openDelivery(d))} className="sv-glass"
@@ -569,6 +575,7 @@ export default function ManagerKitchen({ ctx }) {
                           {d.delivery && d.delivery.temperatureC != null ? (
                             <div style={{ fontSize: 12, color: 'var(--t2)', ...mono }}>Temperature check: {readingIn(d.delivery.temperatureC, cur)} {tRule.unit}{d.delivery.checkedByName ? ` by ${d.delivery.checkedByName}` : ''}{d.delivery.status === 'rejected' ? ' · rejected' : ''}</div>
                           ) : null}
+                          {nf ? <div style={{ fontSize: 12, color: 'var(--t2)', marginTop: 4, lineHeight: 1.4 }}>{NOT_FINISHED_NO_TEMP_WORDS}</div> : (<>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                             <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--t2)' }}>Delivery temperature ({tRule.unit})</span>
                             {numInput(temp, (v) => { setTemp(v); if (v !== '') setDryGoods(false); }, 72, { opacity: dryGoods ? 0.4 : 1 })}
@@ -577,15 +584,16 @@ export default function ManagerKitchen({ ctx }) {
                             </label>
                           </div>
                           {tooWarm && <div style={{ fontSize: 12, color: 'var(--red)', fontWeight: 700, marginTop: 6 }}>Over {tRule.max} {tRule.unit}: this delivery will be rejected and nothing booked into stock.</div>}
+                          </>)}
                         </div>
 
                         {pinBox(setRecvErr)}
                         {recvErr && <div style={{ fontSize: 12, color: 'var(--red)', marginTop: 8, lineHeight: 1.4 }}>{recvErr}</div>}
                         <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
                           <button onClick={() => setDelOpen(null)} className="sv-glass" style={{ flex: 1, padding: '12px 0', borderRadius: 12, border: '1px solid var(--bdr)', cursor: 'pointer', color: 'var(--t2)', fontWeight: 800, fontSize: 13, fontFamily: 'inherit' }}>Close</button>
-                          <button onClick={() => submitReceive(d)} disabled={recvBusy || !poPin || !tempKnown || !(d.orderLines || []).length} className="sv-glass"
-                            style={{ flex: 2, padding: '12px 0', borderRadius: 12, border: `1px solid ${tooWarm ? 'var(--red-b)' : 'var(--grn-b)'}`, cursor: recvBusy || !poPin || !tempKnown ? 'default' : 'pointer', color: !poPin || !tempKnown ? 'var(--t4)' : tooWarm ? 'var(--red)' : 'var(--grn)', fontWeight: 800, fontSize: 13, fontFamily: 'inherit' }}>
-                            {recvBusy ? 'Saving…' : tooWarm ? `Reject delivery (${overWords})` : !tempKnown ? 'Enter the temperature first' : `Receive ${(d.orderLines || []).filter((l) => (Number(recv[l.id]?.qtyPacks) || 0) > 0).length} line${(d.orderLines || []).filter((l) => (Number(recv[l.id]?.qtyPacks) || 0) > 0).length === 1 ? '' : 's'}`}
+                          <button onClick={() => submitReceive(d)} disabled={recvBusy || !poPin || needTemp || !(d.orderLines || []).length} className="sv-glass"
+                            style={{ flex: 2, padding: '12px 0', borderRadius: 12, border: `1px solid ${warm ? 'var(--red-b)' : 'var(--grn-b)'}`, cursor: recvBusy || !poPin || needTemp ? 'default' : 'pointer', color: !poPin || needTemp ? 'var(--t4)' : warm ? 'var(--red)' : 'var(--grn)', fontWeight: 800, fontSize: 13, fontFamily: 'inherit' }}>
+                            {recvBusy ? 'Saving…' : warm ? `Reject delivery (${overWords})` : needTemp ? 'Enter the temperature first' : `Receive ${(d.orderLines || []).filter((l) => (Number(recv[l.id]?.qtyPacks) || 0) > 0).length} line${(d.orderLines || []).filter((l) => (Number(recv[l.id]?.qtyPacks) || 0) > 0).length === 1 ? '' : 's'}`}
                           </button>
                         </div>
                       </div>

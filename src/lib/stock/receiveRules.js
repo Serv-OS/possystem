@@ -35,7 +35,7 @@
  *     stale Deliveries or Orders row made a second balance order.
  */
 import { ACCEPT_MAX_C, ACCEPT_MAX_F, deliveryTempRule, deliveryTempCheck, tooWarmHint as hintOf, tooWarmWords } from './deliveryTempRule.js';
-import { balanceNotMadeWords, keptBookedWords, keptHeldWords } from './purchasingRules.js';
+import { balanceNotMadeWords, keptBookedWords, keptHeldWords, askedByLine, balancePacks } from './purchasingRules.js';
 
 /** A US site turns a chilled delivery away above this many F (receiveTempRule). */
 export { ACCEPT_MAX_F };
@@ -57,6 +57,7 @@ export const RECEIVE_RULES = Object.freeze([
   Object.freeze({ id: 'balance_order', words: 'A short line moves to a balance order. Each line is received once.' }),
   Object.freeze({ id: 'booked_once', words: 'A line booked into stock by an earlier Finish keeps that figure and price and is locked. A line counted as none then stays at 0 and is locked. After a Finish that booked the stock but did not finish the order, every figure is locked and Finish again sends the same.' }),
   Object.freeze({ id: 'closed_order', words: 'An order received already or cancelled cannot be received again. The panel says so and Finish is off.' }),
+  Object.freeze({ id: 'booked_no_temp', words: 'An order part booked already asks for no temperature: its goods are in stock and cannot be turned away.' }),
   Object.freeze({ id: 'numbers', words: 'Packs and prices are numbers of 0 or more. A comma is read as a point.' }),
   Object.freeze({ id: 'no_order', words: 'Receive with no order and Shop buy go to Invoices, Scan or upload.' }),
 ]);
@@ -150,6 +151,28 @@ export function orderClosedWords(status) {
   return 'This order cannot be received now. Nothing was booked.';
 }
 
+/**
+ * The notice on a receive panel opened on an order that is not open to receive (a stale Deliveries or
+ * Orders row). 16 Dec 2026 (review, round 3): nothing was tried, so it never says "Nothing was booked" (read
+ * as "the earlier receive booked nothing", a manager could book the goods again another way). That ending
+ * stays on the refusal of a Finish (orderClosedWords).
+ *   'This order was received already. Its stock is in. There is nothing more to receive.'
+ */
+export function orderClosedPanelWords(status) {
+  const s = String(status || '').toUpperCase();
+  if (s === 'RECEIVED') return 'This order was received already. Its stock is in. There is nothing more to receive.';
+  if (s === 'CANCELLED') return 'This order was cancelled. There is nothing to receive.';
+  if (s === 'DRAFT') return 'This order has not been sent yet. There is nothing to receive until it is sent.';
+  return 'This order cannot be received now. There is nothing to receive.';
+}
+
+/**
+ * 16 Dec 2026 (review, round 3): on an order part booked already, no temperature is asked again. The goods
+ * are in stock, so they cannot be turned away (the Ops tablet and the phone refuse a reject the same way),
+ * and a warm reading typed now could only grey out Finish. Shown in place of the temperature box.
+ */
+export const BOOKED_NO_TEMP_WORDS = 'No temperature is needed: part of this delivery is in stock already, so it cannot be turned away. The first check is kept.';
+
 /** The notice when Finish booked the stock but did not finish the order: every box is locked until it does. */
 export const RETRY_LOCKED_WORDS = 'The figures are locked: Finish again sends exactly what was booked.';
 
@@ -194,12 +217,15 @@ export function badNumberWords(lines, got) {
  *   bad_number  a packs or price box that is not a number of 0 or more (badNumberWords);
  *   no_temp     no temperature typed and Dry goods not ticked;
  *   too_warm    over 8 C (over 45 F at a US site): turn the delivery away, nothing is booked.
- * currency is the site's (receiveTempRule); lines and got are the panel's lines and boxes.
+ * currency is the site's (receiveTempRule); lines and got are the panel's lines and boxes. booked: part of
+ * the order is booked already (16 Dec 2026, round 3): no temperature is asked, so neither no_temp nor
+ * too_warm can stop Finish.
  */
-export function receiveBlock({ internal = false, temp = '', dry = false, currency = null, lines = null, got = null } = {}) {
+export function receiveBlock({ internal = false, temp = '', dry = false, currency = null, lines = null, got = null, booked = false } = {}) {
   if (internal) return { code: 'kitchen', words: '' };
   const bad = badNumberWords(lines, got);
   if (bad) return { code: 'bad_number', words: bad };
+  if (booked) return null;   // part booked already: no temperature is asked again (BOOKED_NO_TEMP_WORDS)
   const t = receiveTempCheck(temp, dry, currency);
   if (!t.known) return { code: 'no_temp', words: 'Type the temperature, or tick Dry goods.' };
   if (t.tooWarm) return { code: 'too_warm', words: tooWarmWords(currency) };
@@ -220,38 +246,18 @@ export function lineMarks(line, entry) {
 }
 
 /**
- * The packs already asked as not coming on this order, by order line: { [lineId]: packs }. requests are the
- * order's not_coming credit requests ({ lines } or, as the database embeds them,
- * { stock_credit_request_lines }); each credit line counts against the order line of the same stock item,
- * else of the same description. A request line that matches no order line is left out.
+ * The packs already asked as not coming on this order, by order line (askedByLine), and the packs a line
+ * still waits for on a balance order (balancePacks). 16 Dec 2026 (review, round 3): the body lives in
+ * purchasingRules.js (supabase/functions/_shared) so the Manager app's server leaves Not coming packs off
+ * the balance order exactly as Back Office and the Ops tablet do.
  */
-export function askedByLine(lines, requests) {
-  const list = (Array.isArray(lines) ? lines : []).filter((l) => l && l.id != null);
-  const out = {};
-  for (const req of Array.isArray(requests) ? requests : []) {
-    if (!req || (req.reason && req.reason !== 'not_coming')) continue;
-    for (const c of req.lines || req.stock_credit_request_lines || []) {
-      const qty = asNum(c?.qty);
-      if (!(qty > 0)) continue;
-      const hit = (c.inventory_item_id && list.find((l) => String(l.inventory_item_id) === String(c.inventory_item_id)))
-        || list.find((l) => String(l.description || '').trim().toLowerCase() === String(c.description || '').trim().toLowerCase());
-      if (hit) out[hit.id] = (out[hit.id] || 0) + qty;
-    }
-  }
-  return out;
-}
+export { askedByLine, balancePacks };
 
 /** The packs of a short line that may still be asked as not coming: short, less what was asked already. */
 export const notComingLeft = (line, entry, asked = 0) => Math.max(0, lineMarks(line, entry).short - Math.max(0, asNum(asked)));
 
 /** The packs of a short line that are not coming (asked as a credit): never more than it is short. */
 export const notComingOf = (line, entry, asked = 0) => Math.min(lineMarks(line, entry).short, Math.max(0, asNum(asked)));
-
-/**
- * The packs a line still waits for on a balance order: ordered, less what came, less what the supplier
- * said is not coming (a credit request). Never below 0. receivePurchaseOrder uses it for every line.
- */
-export const balancePacks = (ordered, accepted, notComing = 0) => Math.max(0, asNum(ordered) - Math.max(0, asNum(accepted)) - Math.max(0, asNum(notComing)));
 
 /**
  * What receivePurchaseOrder is given: one receipt a line, the packs that came and the price (a blank price

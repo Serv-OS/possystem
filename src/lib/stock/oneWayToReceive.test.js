@@ -25,8 +25,9 @@ import {
   receiveSeed, landingChoice, areaIdOf, receiveBlock, lineMarks, receiptsOf, receivedWords,
   receiveTempRule, receiveTempCheck, tooWarmHint, badNumberWords, receiptProblem,
   askedByLine, notComingLeft, notComingOf, balancePacks, BOOKED_LINE_WORDS, BOOKED_ORDER_WORDS, RETRY_LOCKED_WORDS,
-  HELD_LINE_WORDS, OPEN_TO_RECEIVE, canReceiveStatus, orderClosedWords,
+  HELD_LINE_WORDS, OPEN_TO_RECEIVE, canReceiveStatus, orderClosedWords, orderClosedPanelWords, BOOKED_NO_TEMP_WORDS,
 } from './receiveRules.js';
+import * as shared from './purchasingRules.js';
 import { ACCEPT_MAX_C } from './purchasingWords.js';
 import { US_TYPE_DEFAULTS, TYPE_DEFAULTS, fToC } from '../ops/temp.js';
 
@@ -109,6 +110,30 @@ test('an order received already or cancelled is not open to receive, and the wor
   assert.equal(orderClosedWords('CANCELLED'), 'This order was cancelled. Nothing was booked.');
   assert.equal(orderClosedWords('DRAFT'), 'This order has not been sent yet. Nothing was booked.');
   assert.equal(orderClosedWords('ODD'), 'This order cannot be received now. Nothing was booked.');
+  // 16 Dec 2026 (round 3): the panel only opened on a stale row tried nothing, so it never says "Nothing was
+  // booked" (read as if the earlier receive booked nothing); that ending is the refused Finish's only
+  assert.equal(orderClosedPanelWords('RECEIVED'), 'This order was received already. Its stock is in. There is nothing more to receive.');
+  assert.equal(orderClosedPanelWords('cancelled'), 'This order was cancelled. There is nothing to receive.');
+  assert.equal(orderClosedPanelWords('DRAFT'), 'This order has not been sent yet. There is nothing to receive until it is sent.');
+  assert.equal(orderClosedPanelWords(null), 'This order cannot be received now. There is nothing to receive.');
+  for (const st of ['RECEIVED', 'CANCELLED', 'DRAFT', 'X']) assert.doesNotMatch(orderClosedPanelWords(st), /Nothing was booked/);
+});
+
+test('an order part booked already asks no temperature: Finish is never stopped by a missing or warm reading', () => {
+  const lines = [{ id: 'a', description: 'Milk' }];
+  const got = { a: { qty: '2', price: '4' } };
+  assert.equal(receiveBlock({ temp: '', lines, got }).code, 'no_temp', 'not booked: the reading is asked, as before');
+  assert.equal(receiveBlock({ temp: '9', currency: 'GBP', lines, got }).code, 'too_warm');
+  assert.equal(receiveBlock({ temp: '', lines, got, booked: true }), null, 'booked: no reading needed');
+  assert.equal(receiveBlock({ temp: '50', currency: 'USD', lines, got, booked: true }), null, 'booked: a warm reading can no longer turn it away');
+  assert.equal(receiveBlock({ temp: '', lines, got: { a: { qty: 'x' } }, booked: true }).code, 'bad_number', 'a box that is not a number still stops it');
+  assert.equal(receiveBlock({ internal: true, booked: true }).code, 'kitchen');
+  assert.match(BOOKED_NO_TEMP_WORDS, /^No temperature is needed/);
+});
+
+test('askedByLine and balancePacks are one copy, shared with the Manager app server', () => {
+  assert.equal(askedByLine, shared.askedByLine);
+  assert.equal(balancePacks, shared.balancePacks);
 });
 
 test('landingChoice: the receiving area first; "Each item\'s own area" only when there is none; no areas, no choice', () => {
@@ -273,10 +298,10 @@ test('receiptsOf and receivedWords: one receipt a line; the toast says what move
 
 test('the rules in words: plain, no dash, never "till"', () => {
   assert.deepEqual(RECEIVE_RULES.map((r) => r.id), [
-    'count_and_price', 'marks', 'lands_in', 'temperature', 'save_for_later', 'not_coming', 'add_a_line', 'photo', 'kitchen', 'balance_order', 'booked_once', 'closed_order', 'numbers', 'no_order',
+    'count_and_price', 'marks', 'lands_in', 'temperature', 'save_for_later', 'not_coming', 'add_a_line', 'photo', 'kitchen', 'balance_order', 'booked_once', 'closed_order', 'booked_no_temp', 'numbers', 'no_order',
   ]);
   for (const w of [...RECEIVE_RULES.map((r) => r.words), RECEIVE_INTRO, LANDS_IN_HINT, OWN_AREA_WORDS, BOOKED_LINE_WORDS, HELD_LINE_WORDS, BOOKED_ORDER_WORDS, RETRY_LOCKED_WORDS,
-    ...['RECEIVED', 'CANCELLED', 'DRAFT', 'X'].map(orderClosedWords), receivedWords({ shortedCount: 1, keptBooked: ['Milk'], keptHeld: ['Flour'] }), receivedWords({ shortedCount: 2, notComingCount: 1 }), receiveBlock({ temp: '9' }).words,
+    ...['RECEIVED', 'CANCELLED', 'DRAFT', 'X'].map(orderClosedWords), ...['RECEIVED', 'CANCELLED', 'DRAFT', 'X'].map(orderClosedPanelWords), BOOKED_NO_TEMP_WORDS, receivedWords({ shortedCount: 1, keptBooked: ['Milk'], keptHeld: ['Flour'] }), receivedWords({ shortedCount: 2, notComingCount: 1 }), receiveBlock({ temp: '9' }).words,
     receiveBlock({ temp: '50', currency: 'USD' }).words, tooWarmHint('USD'), badNumberWords([{ id: 'a', description: 'Milk' }], { a: { qty: 'x' } }), receiptProblem([{ unitPrice: 'x' }])]) {
     assert.doesNotMatch(w, /[\u2013\u2014]|\btill\b/i, w);
   }
@@ -333,7 +358,7 @@ const PINS = {
   count_and_price: [/setGot\(receiveSeed\(r\.data, booked\.packs, booked\.prices\)\);/, /ariaLabel=\{`Received packs, \$\{l\.description\}`\}/, /ariaLabel=\{`Price a pack \$\{tw\.exTax\}, \$\{l\.description\}`\}/, /receiptsOf\(lines, got, asked\)/],
   marks: [/const marks = \(l\) => lineMarks\(l, got\[l\.id\]\);/, /\{packsWords\(m\.short\)\} short/, /m\.priceChanged && <div[^>]*>Was \{moneyWords\(l\.unit_price, symbol\)\}/],
   lands_in: [/<Field label="Lands in" hint=\{LANDS_IN_HINT\}/, /setLandArea\(landingChoice\(list\)\.initial\);/, /\{ areaId: areaIdOf\(landArea\) \}/, /const ready = await areasReady\(loc\)/],
-  temperature: [/const block = receiveBlock\(\{ internal, temp, dry, currency: code, lines, got \}\);/, /const tempRule = receiveTempRule\(code\);/, /if \(block\) \{ setError\(new Error\(block\.words\)\); return; \}/, /Dry goods \(no temperature\)/, /disabled=\{busy \|\| !lines\?\.length \|\| t\.tooWarm( \|\| closed)?\}/],
+  temperature: [/const block = receiveBlock\(\{ internal, temp, dry, currency: code, lines, got, booked: noTemp \}\);/, /const tempRule = receiveTempRule\(code\);/, /if \(block\) \{ setError\(new Error\(block\.words\)\); return; \}/, /Dry goods \(no temperature\)/, /const warmStop = t\.tooWarm && !noTemp;/, /disabled=\{busy \|\| !lines\?\.length \|\| warmStop( \|\| closed)?\}/],
   save_for_later: [/await savePartReceive\(po\.po_id, /, /Saved for later\. Nothing is in stock until you press Finish\./],
   not_coming: [/stockApi\.saveCreditRequest\(\{ location_id: loc, supplier_id: supplierId, po_id: po\.po_id, reason: 'not_coming'/, />Not coming<\/Btn>/, /setAsked\(askedByLine\(r\.data, cr\.data\)\);/, /Credit asked for \{packsWords\(gone\)\}/],
   add_a_line: [/<Btn small disabled=\{!!retry \|\| anyBooked \|\| closed\} onClick=\{openAdd\}>Add a line<\/Btn>/, /\{SUBSTITUTE_NOTICE\}/, /i\.kind !== 'MADE'/],
@@ -344,7 +369,8 @@ const PINS = {
     /disabled=\{fixed\(l\.id\)\}/, /const receipts = retry \|\| receiptsOf\(lines, got, asked\);/, /if \(e\) \{ if \(e\.stockBooked\) setRetry\(receipts\); setError\(e\); return; \}/,
     /\{got\[l\.id\]\?\.held \? HELD_LINE_WORDS : BOOKED_LINE_WORDS\}/, /\{RETRY_LOCKED_WORDS\}/, /\{BOOKED_ORDER_WORDS\}/, /<Btn disabled=\{busy \|\| !!retry \|\| anyBooked \|\| closed\} onClick=\{saveLater\}>Save for later<\/Btn>/],
   closed_order: [/\.select\('supplier_id, status'\)/, /setStatus\(head\.data\?\.status \|\| null\);/, /const closed = status != null && !canReceiveStatus\(status\);/,
-    /\{closed \? <Notice tone="warn">\{orderClosedWords\(status\)\}<\/Notice> :/, /disabled=\{busy \|\| !lines\?\.length \|\| t\.tooWarm \|\| closed\}/],
+    /\{closed \? <Notice tone="warn">\{orderClosedPanelWords\(status\)\}<\/Notice> :/, /disabled=\{busy \|\| !lines\?\.length \|\| warmStop \|\| closed\}/],
+  booked_no_temp: [/const noTemp = anyBooked \|\| !!retry;/, /\{noTemp \? <div[^>]*>\{BOOKED_NO_TEMP_WORDS\}<\/div> : \(/],
   numbers: [/<NumberField width=\{104\} unit="packs"/, /<NumberField width=\{112\} unit="a pack"/, /<NumberField allowNegative width=\{100\}/],
 };
 const SCREEN_PINS = {
