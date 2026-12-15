@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import { canOpenRoute, stockAccessOf, filterNav, NAV_IA } from '../boSections.js';
 import { oneSiteScope, scopeAnswer, canEditCompany } from './siteScope.js';
 import { parseCsv, detectSource, mapFile, stageFile } from './importMappers.js';
-import { importKindsFor, leftOutWords, linkDishes, blockerWords, replaceWords, otherSitesWords, IMPORT_KIND_SECTION } from './importOneSite.js';
+import { importKindsFor, leftOutWords, linkDishes, blockerWords, replaceWords, otherSitesWords, siteRowsWords, recipesName, IMPORT_KIND_SECTION } from './importOneSite.js';
 
 const read = (p) => fs.readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
 const owner = { role: 'owner', sections: null };
@@ -30,7 +30,7 @@ const SITE = { id: '11111111-1111-4111-8111-111111111111', name: 'Joes Pizza' };
 const stage = (csv, { source = null, oneSite = SITE } = {}) => {
   const table = parseCsv(csv);
   const src = source || detectSource(table[0]);
-  const mapped = mapFile(table, { source: src, oneSite: !!oneSite });
+  const mapped = mapFile(table, { source: src, oneSite: oneSite || false });
   return { mapped, ...stageFile(mapped, { siteIdByName: [SITE], oneSite }) };
 };
 
@@ -111,7 +111,7 @@ test('Import file: a Nory Location that is not the venue\'s ServOS name still pu
   for (const x of r.rows) assert.equal(x.sites, null, `${x.kind} ${x.data.name || x.data.item}: sites null, so the job's one site applies (an empty list put it nowhere)`);
   assert.deepEqual(r.problems.filter((p) => /no site called/.test(p.words)), [], 'no "no site called" line: the name means this site');
   assert.deepEqual(r.otherSites, ['Joes Pizza Leeds']);
-  assert.equal(otherSitesWords(r.otherSites, SITE.name), 'The file names a site called "Joes Pizza Leeds". This company has one site, so every row is for Joes Pizza.');
+  assert.equal(otherSitesWords(r.otherSites, SITE.name), 'The file names a site called "Joes Pizza Leeds". This company has one site, so everything imported goes to Joes Pizza.');
 });
 
 test('Import file: a MarketMan Buyer name, a plain CSV Site and a Sites cell all mean the one site', () => {
@@ -123,11 +123,34 @@ test('Import file: a MarketMan Buyer name, a plain CSV Site and a Sites cell all
   const csv = stage('Name,Unit,Site,Sites\nFlour,kg,Kitchen,North; South\nSalt,kg,joes pizza,All\n');
   for (const x of csv.rows) assert.equal(x.sites, null);
   assert.deepEqual(csv.otherSites.sort(), ['Kitchen', 'North', 'South'], 'the venue\'s own name (any case) and All are not another site');
-  assert.match(otherSitesWords(csv.otherSites, SITE.name), /^The file names 3 sites: "Kitchen", "North" and "South"\. This company has one site, so every row is for Joes Pizza\.$/);
-  // a price row that names a site is the price at the one site; a price row with none stays the company price
+  assert.match(otherSitesWords(csv.otherSites, SITE.name), /^The file names 3 sites: "Kitchen", "North" and "South"\. This company has one site, so everything imported goes to Joes Pizza\.$/);
+  // review fix: EVERY price row is the price at the one site, whether the file names a site or not, so a
+  // file with a Site column and a later file without one land the same way (before, the first locked the
+  // site's own price and the second only changed the company price, which the site no longer followed)
   const prices = stage('Supplier,Item,Pack size,Price,Site\nBrakes,Flour,1 x 16kg,9,Leeds\nBrakes,Salt,1 x 1kg,2,\n');
   const si = prices.rows.filter((x) => x.kind === 'supplier_item');
-  assert.deepEqual(si.map((x) => [x.data.item, x.data.site, x.sites]), [['Flour', 'Joes Pizza', null], ['Salt', null, null]]);
+  assert.deepEqual(si.map((x) => [x.data.item, x.data.site, x.sites]), [['Flour', 'Joes Pizza', null], ['Salt', 'Joes Pizza', null]]);
+});
+
+test('Import file: one site prices always land at the site, so a second price list with no Site column still changes what the venue pays', () => {
+  const siteOf = (csv, source = null) => stage(csv, { source }).rows.filter((x) => x.kind === 'supplier_item').map((x) => [x.data.item, x.data.pack_price, x.data.site]);
+  // the first file names a site (a Location column), the second is a plain price list: the same site both times
+  assert.deepEqual(siteOf('Supplier,Item,Pack size,Price,Location\nBrakes,Flour,1 x 16kg,8,Main St\n'), [['Flour', 8, 'Joes Pizza']]);
+  assert.deepEqual(siteOf('Supplier,Item,Pack size,Price\nBrakes,Flour,1 x 16kg,10\n'), [['Flour', 10, 'Joes Pizza']]);
+  // Nory and MarketMan price lists too (their first row was the company price before)
+  assert.deepEqual(siteOf('Name,Unit,Supplier,Price,Pack size,Location\nFlour,kg,Brakes,10,1 x 16kg,Joes Pizza Leeds\n', 'nory'), [['Flour', 10, 'Joes Pizza']]);
+  assert.deepEqual(siteOf('Item Name,UOM,Vendor Name,Price,Buyer Name\nFlour,kg,Sysco,9,Main St\n', 'marketman'), [['Flour', 9, 'Joes Pizza']]);
+  // why it matters: the database writes a price that names a site as that site's own price (as an invoice
+  // price at a one site company does), and a price that names none only as the company price, which a site
+  // with its own price no longer follows (20261208a stock_co__import_apply, 20261024a stock_co__following)
+  const sql = fs.readFileSync(new URL('../../../supabase/migrations/20261208a_OPS_stock_import_unit_bridges.sql', import.meta.url), 'utf8');
+  const apply = sql.slice(sql.indexOf("elsif r.kind = 'supplier_item' then"));
+  assert.match(apply.slice(0, 6000), /elsif v_loc is not null then\n\s+perform public\.stock_co__price_apply\(v_j\.org_id, jsonb_build_array\(jsonb_build_object\('supplier_item_id', v_id, 'item_id', v_item,\n\s+'location_id', v_loc,/);
+  assert.match(apply.slice(0, 6000), /elsif r\.action = 'change' then\n\s+perform public\.stock_co__price_apply\(v_j\.org_id, jsonb_build_array\(jsonb_build_object\('supplier_item_id', v_id, 'item_id', v_item,\n\s+'location_id', null,/);
+  // a many sites company is untouched: a price with no site stays the company price
+  const t = parseCsv('Supplier,Item,Pack size,Price\nBrakes,Flour,1 x 16kg,10\n');
+  const many = stageFile(mapFile(t, { source: 'csv' }), { siteIdByName: [SITE] }).rows.filter((x) => x.kind === 'supplier_item');
+  assert.equal(many[0].data.site, null);
 });
 
 test('Import file: pars need only Item and Par level at one site, and always name the site as ServOS has it', () => {
@@ -137,13 +160,47 @@ test('Import file: pars need only Item and Par level at one site, and always nam
     assert.deepEqual(r.rows.map((x) => [x.kind, x.data.item, x.data.site, x.data.par_level, x.sites]), [['par', 'Flour', 'Joes Pizza', 10, null]], csv);
     assert.deepEqual(r.problems, []);
   }
-  // two sites in the file for one item: one par (the first), and both names said once
+  // two sites in the file for one item, neither the venue: the first site's par, both names said once,
+  // and a line says whose par it is
   const two = stage('Item,Site,Par level\nFlour,Leeds,10\nFlour,York,12\n');
   assert.deepEqual(two.rows.map((x) => [x.data.item, x.data.site, x.data.par_level]), [['Flour', 'Joes Pizza', 10]]);
   assert.deepEqual(two.otherSites, ['Leeds', 'York']);
+  assert.deepEqual(siteRowsWords(two.siteRows, SITE.name), ['1 par has no row for Joes Pizza, so the row of the first site the file names is used: "Leeds". 1 row for another site is left out. Check it after the import.']);
   // items with a par column: the items and their pars, in that order (items stage first)
   const both = stage('Name,Unit,Par\nFlour,kg,10\n');
   assert.deepEqual(both.rows.map((x) => [x.kind, x.data.name || x.data.item, x.data.site ?? null]), [['item', 'Flour', null], ['par', 'Flour', 'Joes Pizza']]);
+});
+
+test('Import file: a file with many locations gives the venue its OWN pars and prices, wherever its rows are', () => {
+  // the venue's rows come second: they are used, never the first location's
+  const pars = stage('Item,Site,Par level\nMozzarella,Leeds,40\nMozzarella,Joes Pizza,12\nFlour,Leeds,30\nFlour,joes pizza,8\n');
+  assert.deepEqual(pars.rows.map((x) => [x.data.item, x.data.site, x.data.par_level]), [['Mozzarella', 'Joes Pizza', 12], ['Flour', 'Joes Pizza', 8]]);
+  assert.deepEqual(pars.siteRows, { leftOut: 2, borrowedLeftOut: 0, borrowed: { pars: 0, prices: 0 }, from: [] });
+  assert.deepEqual(siteRowsWords(pars.siteRows, SITE.name), ['Where the file has a row for Joes Pizza, that row is used. 2 rows for other sites are left out.']);
+  // plain CSV and Nory price lists alike
+  const csvPrice = stage('Supplier,Item,Pack price,Site\nBrakes,Mozzarella,50,Leeds\nBrakes,Mozzarella,42,Joes Pizza\n');
+  assert.deepEqual(csvPrice.rows.filter((x) => x.kind === 'supplier_item').map((x) => [x.data.item, x.data.pack_price, x.data.site]), [['Mozzarella', 42, 'Joes Pizza']]);
+  const noryPrice = stage('Name,Unit,Supplier,Price,Pack size,Location\nMilk,l,Brakes,5,1 x 1l,Leeds\nMilk,l,Brakes,6.5,1 x 1l,Joes Pizza\n', { source: 'nory' });
+  assert.deepEqual(noryPrice.rows.filter((x) => x.kind === 'supplier_item').map((x) => [x.data.item, x.data.pack_price, x.data.site]), [['Milk', 6.5, 'Joes Pizza']]);
+  const mmPars = stage('Item Name,Buyer Name,Par Level\nMilk,Leeds,10\nMilk,Joes Pizza,20\n', { source: 'marketman' });
+  assert.deepEqual(mmPars.rows.filter((x) => x.kind === 'par').map((x) => [x.data.item, x.data.par_level]), [['Milk', 20]]);
+  // a row that names no site is the venue's too
+  const blank = stage('Item,Site,Par level\nFlour,Leeds,10\nFlour,,7\n');
+  assert.deepEqual(blank.rows.map((x) => x.data.par_level), [7]);
+  // the venue's rows win over another site's even for a field they leave empty: never mixed
+  const mixed = stage('Item,Site,Par level,Reorder point\nFlour,Leeds,10,4\nFlour,Joes Pizza,8,\n');
+  assert.deepEqual(mixed.rows.map((x) => [x.data.par_level, x.data.reorder_point]), [[8, null]]);
+  // no row for the venue: the FIRST site's rows (never another site's filling in), and it is said
+  const borrowed = stage('Supplier,Item,Pack price,Site\nBrakes,Milk,5,Leeds\nBrakes,Milk,6.5,York\nBrakes,Eggs,2,York\n');
+  assert.deepEqual(borrowed.rows.filter((x) => x.kind === 'supplier_item').map((x) => [x.data.item, x.data.pack_price]), [['Milk', 5], ['Eggs', 2]]);
+  assert.deepEqual(siteRowsWords(borrowed.siteRows, SITE.name), ['2 prices have no row for Joes Pizza, so the row of the first site the file names is used: "Leeds" and "York". 1 row for another site is left out. Check them after the import.']);
+  // a file for this site alone says nothing
+  assert.deepEqual(siteRowsWords(stage('Item,Par level\nFlour,10\n').siteRows, SITE.name), []);
+  for (const w of [...siteRowsWords(pars.siteRows, SITE.name), ...siteRowsWords(borrowed.siteRows, SITE.name)]) assert.doesNotMatch(w, /[\u2013\u2014]|\btill\b/i);
+  // the check screen shows it
+  const modal = read('backoffice/sections/stock/items/ImportModal.jsx');
+  assert.match(modal, /setSiteRows\(\{ lines: siteRowsWords\(read\.siteRows, oneSite\.name\), borrowed: /);
+  assert.match(modal, /<Notice tone=\{siteRows\.borrowed \? 'warn' : 'info'\}>\{siteRows\.lines\.map/);
 });
 
 test('Import file: a many sites company reads exactly as before (sites by name, pars need a Site, a wrong name is said)', () => {
@@ -162,7 +219,7 @@ test('Import file: a many sites company reads exactly as before (sites by name, 
 
 test('Import modal: a one site file is read for its site and every row goes up for it', () => {
   const modal = read('backoffice/sections/stock/items/ImportModal.jsx');
-  assert.match(modal, /const mapped = mapFile\(table, \{ source: src, kinds: wanted, oneSite: !!oneSite \}\);/);
+  assert.match(modal, /const mapped = mapFile\(table, \{ source: src, kinds: wanted, oneSite: oneSite \|\| false \}\);/, 'the site itself, so its own rows can win');
   assert.match(modal, /stageFile\(kept, \{ siteIdByName: sc\.sites, currency: unitPicks\.code, oneSite \}\)/);
   assert.match(modal, /setOtherSites\(otherSitesWords\(read\.otherSites, oneSite\.name\)\);/);
   assert.match(modal, /Pars need only Item and Par level\./);
@@ -188,14 +245,58 @@ test('Import dishes: each dish links to one POS product (its POS item, else its 
   assert.equal(d.linked, 1, 'one dish linked by its own name');
   assert.deepEqual(d.blockers.map((b) => [b.row, b.name]), [[3, 'Coke'], [4, 'Pizza'], [6, 'Garlic bread'], [8, 'Hawaiian']], 'file rows, in order');
   const words = Object.fromEntries(d.blockers.map((b) => [b.name, blockerWords(b)]));
-  assert.equal(words.Coke, 'Row 3: Coke: 2 POS products are called Coke. Rename one of them on the POS, or put the product\'s id in the POS item column.');
-  assert.equal(words.Pizza, 'Row 4: Pizza: Pizza is sold in sizes on the POS. Make a recipe for each size and put the size\'s name in the POS item column.');
+  assert.equal(words.Coke, 'Row 3: Coke: 2 POS products are called Coke. Rename one of them on the POS, then choose the file again.');
+  assert.equal(words.Pizza, 'Row 4: Pizza: Pizza is sold in sizes on the POS. Make a recipe for each size, named as Produce > Recipes shows it, like Pizza Small.');
   assert.match(words['Garlic bread'], /^Row 6: Garlic bread: no POS product has this name\. Add a POS item column/, 'an archived product is not a match');
   assert.match(words.Hawaiian, /^Row 8: Hawaiian: no POS product is called Hawaii\. Correct the POS item, or leave it empty/);
   for (const w of Object.values(words)) assert.doesNotMatch(w, /[\u2013\u2014]|\btill\b/i);
+  for (const w of Object.values(words)) assert.doesNotMatch(w, /product's id/, 'never a product id: no screen shows one');
   // other rows pass untouched
   const items = stage('Name,Unit\nFlour,kg\n').rows;
   assert.deepEqual(linkDishes(items, PRODUCTS), { rows: items, blockers: [], linked: 0, replaces: [] });
+});
+
+// Two pizzas, each with sizes made by '+ Add size' (children with their own short names), as a pizza or
+// coffee venue has them. Produce > Recipes shows them as 'Margherita Small', 'Margherita Large' ...
+const SIZED = [
+  { id: 'mar', name: 'Margherita' }, { id: 'mar-s', name: 'Small', parentId: 'mar' }, { id: 'mar-l', name: 'Large', parentId: 'mar' },
+  { id: 'pep', name: 'Pepperoni' }, { id: 'pep-s', name: 'Small', parentId: 'pep' }, { id: 'pep-l', name: 'Large', parentId: 'pep' },
+  { id: 'lat', name: 'Latte' }, { id: 'lat-r', name: 'Latte Regular', parentId: 'lat' },
+];
+
+test('Import dishes: a size is found by the name Produce > Recipes shows (Margherita Large), even when two pizzas share size names', () => {
+  // the same rule as the Recipes screen (RecipesSite menuMeta.label)
+  const byId = new Map(SIZED.map((m) => [m.id, m]));
+  assert.deepEqual(SIZED.filter((m) => m.parentId).map((m) => recipesName(m, byId)), ['Margherita Small', 'Margherita Large', 'Pepperoni Small', 'Pepperoni Large', 'Latte Regular']);
+  const recipesSite = read('backoffice/sections/produce/RecipesSite.jsx');
+  assert.match(recipesSite, /return n\.toLowerCase\(\)\.startsWith\(\(p\.name \|\| ''\)\.toLowerCase\(\)\) \? n : `\$\{p\.name\} \$\{n\}`\.trim\(\);/, 'Recipes still names a size this way');
+  const r = stage('Recipe,Ingredient,Qty,Unit,POS item\nMargherita Large,Flour,0.3,kg,\nPepperoni Small,Flour,0.2,kg,\nBig one,Flour,0.3,kg,Pepperoni Large\nLatte Regular,Milk,0.2,l,\n');
+  const d = linkDishes(r.rows, SIZED);
+  assert.deepEqual(d.blockers, [], 'every size links');
+  assert.deepEqual(d.rows.map((x) => [x.data.name, x.data.till_product]), [['Margherita Large', 'mar-l'], ['Pepperoni Small', 'pep-s'], ['Big one', 'pep-l'], ['Latte Regular', 'lat-r']]);
+  assert.equal(d.linked, 3);
+  // a product that already has a recipe of another name is said by the name Recipes shows
+  const rep = linkDishes(r.rows, SIZED, { current: { 'mar-l': 'Old margherita' } }).replaces;
+  assert.deepEqual(rep.map(replaceWords), ['Row 2: Margherita Large replaces Old margherita as the recipe of the POS product Margherita Large.']);
+});
+
+test('Import dishes: the words for a sized dish lead to a name that works, never round in a circle', () => {
+  const r = stage('Recipe,Ingredient,Qty,Unit,POS item\nMargherita,Flour,0.3,kg,\nX,Flour,0.3,kg,Large\nLarge,Flour,0.3,kg,\n');
+  const d = linkDishes(r.rows, SIZED);
+  const words = d.blockers.map(blockerWords);
+  assert.deepEqual(words, [
+    'Row 2: Margherita: Margherita is sold in sizes on the POS. Make a recipe for each size, named as Produce > Recipes shows it, like Margherita Small.',
+    'Row 3: X: 2 POS products are called Large: Margherita Large and Pepperoni Large. Put the name Produce > Recipes shows, like Margherita Large, in the POS item column.',
+    'Row 4: Large: 2 POS products are called Large: Margherita Large and Pepperoni Large. Put the name Produce > Recipes shows, like Margherita Large, in the POS item column.',
+  ]);
+  // and doing what the words say links it
+  const fixed = stage('Recipe,Ingredient,Qty,Unit,POS item\nMargherita Small,Flour,0.3,kg,\nX,Flour,0.3,kg,Margherita Large\n');
+  const ok = linkDishes(fixed.rows, SIZED);
+  assert.deepEqual(ok.blockers, []);
+  assert.deepEqual(ok.rows.map((x) => x.data.till_product), ['mar-s', 'mar-l']);
+  // a size whose own name is used alone still links when it is the only one called that
+  assert.equal(linkDishes(stage('Recipe,Ingredient,Qty,Unit,POS item\nX,Flour,1,kg,Large\n').rows, SIZED.slice(0, 3)).rows[0].data.till_product, 'mar-l');
+  for (const w of words) { assert.doesNotMatch(w, /[\u2013\u2014]|\btill\b/i); assert.doesNotMatch(w, /product's id/); }
 });
 
 test('Import dishes: a dish that takes a POS product from a recipe of another name is said, never silent', () => {

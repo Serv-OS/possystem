@@ -13,8 +13,11 @@
 //   a site) is now linked by the database on import, at each site of the row that has that product.
 //   14 Dec 2026 (oneSite, a ONE SITE company's Import): mapFile and stageFile take the company's one
 //   site. Every row is staged for it whatever site name the file carries (sites null: the job's one
-//   site), a par names it by its ServOS name and needs no Site column, and the names that differ are
-//   handed back (otherSites) for one plain line. A many sites company reads exactly as before.
+//   site), a par and a price name it by its ServOS name (a par needs no Site column), and the names that
+//   differ are handed back (otherSites) for one plain line. Review fix (same day): a par or price row that
+//   names the venue wins over another site's row for the same item, an item with no row for the venue
+//   takes the first site's rows, and stageFile's siteRows says which. A many sites company reads exactly
+//   as before.
 //   Nothing here writes or decides: the database checks every staged row (new, change, same, skip
 //   or problem) and the check screen shows its answer. These rules only read the file, match its
 //   headings to our fields, turn text into values ('1.38', '6 x 1L', 'Mon-Fri', '2pm') and say in
@@ -521,8 +524,14 @@ const priceKey = (r) => { const m = moneyOf(r.pack_price ?? r.price_with_vat); r
 // company price; another site's row is kept as that site's own price only when its price differs.
 // In a ServOS file a Site on a price row always means the price at that site.
 // oneSite (14 Dec 2026): a one site company has one site, so the site a row names does not split it: one
-// par per item, one price per supplier item (the first row's, later rows fill what it left empty).
+// par per item, one price per supplier item. Which rows give it (review fix, 14 Dec 2026): the venue's
+// own rows (a row that names the venue by its ServOS name or id, or names no site), and the rows of
+// other sites are left out (leftOut counts them). Only when no row names the venue are the rows of the
+// first site the file names used (borrowed: its name, once an item), and the check screen says so. Later
+// rows of the site used fill what its first row left empty, never a row of another site.
+// oneSite may be true (no name known: a row with no site is the venue's) or the site { id, name }.
 function dedupe(kind, rows, { perSite = false, oneSite = false } = {}) {
+  if (oneSite && (kind === 'pars' || kind === 'supplier_items')) return dedupeOneSite(kind, rows, { perSite, oneSite });
   const siteOf = (r) => ((perSite && kind === 'supplier_items') || oneSite ? '' : low(r.site));
   const keyOf = {
     items: (r) => `${low(r.name)}|${unitOf(r.base_unit) || low(r.base_unit)}|${low(r.sku)}`,
@@ -564,12 +573,67 @@ function dedupe(kind, rows, { perSite = false, oneSite = false } = {}) {
   return { rows: [...byKey.values(), ...ownPrices.values()].sort((a, b) => a._row - b._row), merged };
 }
 
+// The one site fold of pars and prices (dedupe, oneSite): rows grouped by what they are (never by site),
+// then each group gives one row from the venue's own rows, else from the first site the file names.
+function dedupeOneSite(kind, rows, { perSite = false, oneSite = true } = {}) {
+  const ownName = oneSite && typeof oneSite === 'object' ? low(oneSite.name) : '';
+  const ownId = oneSite && typeof oneSite === 'object' && oneSite.id != null ? String(oneSite.id).trim() : '';
+  const isOwn = (r) => {
+    const t = String(r.site ?? '').trim();
+    return !t || (!!ownName && low(t) === ownName) || (!!ownId && t === ownId) || /^all( sites)?$/i.test(t);
+  };
+  const keyOf = kind === 'pars'
+    ? (r) => `${low(r.item)}|${low(r.item_sku)}`
+    : (r) => (r.supplier_sku
+      ? `${low(r.supplier)}|sku|${low(r.supplier_sku)}`
+      : `${low(r.supplier)}|${low(r.item)}|${low(r.item_sku)}|${low(r.pack_size)}|${low(r.pack_qty)}|${low(r.inner_qty)}|${low(r.inner_unit)}`);
+  const groups = new Map();
+  for (const r of rows) {
+    const k = keyOf(r);
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(r);
+  }
+  const out = [];
+  const borrowed = [];
+  let merged = 0;
+  let leftOut = 0;          // rows of other sites left out because the venue has its own row
+  let borrowedLeftOut = 0;  // rows of other sites left out where the first site's rows were used
+  for (const group of groups.values()) {
+    const mine = group.filter(isOwn);
+    let use = mine;
+    if (!mine.length) {
+      const first = String(group[0].site ?? '').trim();
+      use = group.filter((r) => low(r.site) === low(first));
+      borrowed.push(first);
+      borrowedLeftOut += group.length - use.length;
+    } else leftOut += group.length - use.length;
+    merged += use.length - 1;
+    // every site name the group carries, so the check screen can name the sites the file calls another
+    const names = [];
+    for (const r of group) { const t = String(r.site ?? '').trim(); if (t && !names.some((x) => low(x) === low(t))) names.push(t); }
+    const row = { ...use[0], _sites: names };
+    if (perSite && kind === 'supplier_items') delete row.site;
+    for (const r of use.slice(1)) {
+      for (const [f, v] of Object.entries(r)) {
+        if (f === '_row' || f === 'site') continue;
+        if (row[f] === undefined || row[f] === '') row[f] = v;
+      }
+    }
+    out.push(row);
+  }
+  return { rows: out.sort((a, b) => a._row - b._row), merged, leftOut, borrowedLeftOut, borrowed };
+}
+
 /**
  * The rows of one kind from a parsed table (first row = headings), by one source's heading list.
  * Answer { rows, missing, unknown, merged }: rows are objects of our fields (text as typed, plus
  * `_row`, the line in the file); missing: required fields with no column (a list inside means "one
  * of these"); unknown: headings this kind did not use; merged: repeated rows folded into the first.
- * oneSite (14 Dec 2026): a one site company (pars need no site; a site never splits a row: dedupe).
+ * oneSite (14 Dec 2026): a one site company (pars need no site; a site never splits a row: dedupe). It may
+ * be the site { id, name }: then a par or price row that names the venue wins over another site's row, and
+ * the answer also has leftOut (rows of other sites left out because the venue has its own row),
+ * borrowed (one site name an item whose rows were all another site's: the first site the file names for
+ * it) and borrowedLeftOut (the rows of the other sites of those items, left out).
  */
 export function rowsFor(source, kind, table, { oneSite = false } = {}) {
   const k = fileKind(kind);
@@ -592,8 +656,8 @@ export function rowsFor(source, kind, table, { oneSite = false } = {}) {
   });
   // recipe lines are never folded: every ingredient line stays (toStageRows groups them by recipe)
   if (k === 'recipes') return { rows: raw, missing, unknown, merged: 0 };
-  const { rows, merged } = dedupe(k, raw, { perSite: source === 'nory' || source === 'marketman', oneSite });
-  return { rows, missing, unknown, merged };
+  const { rows, merged, leftOut = 0, borrowedLeftOut = 0, borrowed = [] } = dedupe(k, raw, { perSite: source === 'nory' || source === 'marketman', oneSite });
+  return { rows, missing, unknown, merged, leftOut, borrowedLeftOut, borrowed };
 }
 
 /** A ServOS CSV of one kind ('items', 'suppliers', 'supplier_items', 'pars', 'recipes'). */
@@ -608,7 +672,9 @@ export function mapMarketMan(kind, table) { return rowsFor('marketman', kind, ta
  * Answer { source, kinds: { [kind]: { rows, missing, merged } }, order: [kind], unknown: [heading] },
  * unknown being the headings no kind used.
  * oneSite (14 Dec 2026): the file is for a ONE SITE company: pars need no Site column, and the site a row
- * names never splits it (stageFile's oneSite then puts every row at that one site).
+ * names never splits it (stageFile's oneSite then puts every row at that one site). Give the site
+ * { id, name } (true still works): a par or price row that names the venue then wins over the rows of
+ * other sites (dedupe), and kinds.pars / kinds.supplier_items say leftOut and borrowed.
  */
 export function mapFile(table, { source = null, kinds = null, oneSite = false } = {}) {
   const header = Array.isArray(table) && table.length ? table[0] : [];
@@ -618,7 +684,7 @@ export function mapFile(table, { source = null, kinds = null, oneSite = false } 
   const usedBy = new Set();
   for (const k of order) {
     const r = rowsFor(src, k, table, { oneSite });
-    out[k] = { rows: r.rows, missing: r.missing, merged: r.merged };
+    out[k] = { rows: r.rows, missing: r.missing, merged: r.merged, leftOut: r.leftOut || 0, borrowedLeftOut: r.borrowedLeftOut || 0, borrowed: r.borrowed || [] };
     const head = header.map(headKey);
     for (const i of Object.values(columnsFor(k, head, aliasesOf(src)))) usedBy.add(i);
   }
@@ -1158,8 +1224,8 @@ function recipeRows(rows, { lookup, problems, rowBase, currency = null, oneSite 
  *
  * oneSite (14 Dec 2026): a ONE SITE company's own site { id, name }. It has no Sites choice, so every
  * row is for that site whatever site the file names (a Nory Location or a MarketMan Buyer name is often
- * not the venue's ServOS name): sites is null on every row (the job's one site applies), a par names the
- * site by its ServOS name, a price that names a site is the price there, and no row says 'no site
+ * not the venue's ServOS name): sites is null on every row (the job's one site applies), a par and a
+ * price name the site by its ServOS name (a price is always the price there), and no row says 'no site
  * called'. The names that differ go into otherSites (a Set) for one line on the check screen.
  */
 export function toStageRows(kind, rows, { siteIdByName = null, problems = null, rowBase = 0, currency = null, oneSite = null, otherSites = null } = {}) {
@@ -1181,8 +1247,11 @@ export function toStageRows(kind, rows, { siteIdByName = null, problems = null, 
     if (one) {
       // one site company: every row is for its one site, whatever the file calls it
       noteOtherSites([row.sites, row._sites, row.site, data.site], one, otherSites);
-      if (k === 'pars') data = { ...data, site: one.name };
-      else if (k === 'supplier_items') data = { ...data, site: data.site ? one.name : null };
+      // a par and a price are both the one site's own: every price row names the site (review fix, 14 Dec
+      // 2026), so each import lands at the site the same way an invoice price does (its price there), and
+      // a later file with no Site column can never be read against the company price the site no longer
+      // follows. A new supplier pack is still made at the company price, which the site follows.
+      if (k === 'pars' || k === 'supplier_items') data = { ...data, site: one.name };
       out.push({ row_no: Math.trunc(Number(rowBase) || 0) + row._row, kind: stageKind, data, sites: null });
       return;
     }
@@ -1202,21 +1271,31 @@ export function toStageRows(kind, rows, { siteIdByName = null, problems = null, 
 
 /**
  * A whole file's staged rows (mapFile's answer), every kind in its block: items, then suppliers,
- * supplier items, pars, recipes. Answer { rows, problems, counts: { item: n, ... }, otherSites }.
+ * supplier items, pars, recipes. Answer { rows, problems, counts: { item: n, ... }, otherSites, siteRows }.
  * oneSite (14 Dec 2026): a one site company's own site { id, name } (toStageRows): every row is staged
- * for it; otherSites lists the site names in the file that are not its ServOS name (empty otherwise).
+ * for it; otherSites lists the site names in the file that are not its ServOS name (empty otherwise);
+ * siteRows says which site's pars and prices were used (importOneSite.siteRowsWords):
+ * { leftOut, borrowedLeftOut, borrowed: { pars: n, prices: n }, from: [site names] } (dedupe's counts).
  */
 export function stageFile(mapped, { siteIdByName = null, currency = null, oneSite = null } = {}) {
   const problems = [];
   const rows = [];
   const counts = {};
   const others = new Set();
+  const siteRows = { leftOut: 0, borrowedLeftOut: 0, borrowed: { pars: 0, prices: 0 }, from: [] };
   for (const k of ['items', 'suppliers', 'supplier_items', 'pars', 'recipes', 'bridges']) {
     const part = mapped?.kinds?.[k];
     if (!part || !part.rows?.length) continue;
     const staged = toStageRows(k, part.rows, { siteIdByName, problems, rowBase: KIND_BLOCK[STAGE_KIND[k]], currency, oneSite, otherSites: others });
     counts[STAGE_KIND[k]] = staged.length;
     rows.push(...staged);
+    if (oneSite && (k === 'pars' || k === 'supplier_items')) {
+      siteRows.leftOut += Number(part.leftOut) || 0;
+      siteRows.borrowedLeftOut += Number(part.borrowedLeftOut) || 0;
+      const b = Array.isArray(part.borrowed) ? part.borrowed : [];
+      siteRows.borrowed[k === 'pars' ? 'pars' : 'prices'] += b.length;
+      for (const n of b) if (n && !siteRows.from.some((x) => low(x) === low(n))) siteRows.from.push(n);
+    }
   }
-  return { rows, problems, counts, otherSites: [...others] };
+  return { rows, problems, counts, otherSites: [...others], siteRows };
 }

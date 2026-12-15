@@ -25,6 +25,9 @@
  * site (sites holds exactly one), the file is read for that site (importMappers oneSite):
  *  - every row goes to the one site, whatever site the file names (a Nory Location or a MarketMan Buyer
  *    name is often not the venue's ServOS name); one line says so when the file names another site;
+ *  - a par or price row that names the venue by its ServOS name wins over the rows of other sites, and an
+ *    item with no row for the venue takes the first site's row; a line says which (siteRowsWords). Every
+ *    price row is the price at the one site, as an invoice price is;
  *  - pars need only Item and Par level (no Site column);
  *  - each dish recipe is linked to its POS product before it goes up (importOneSite.linkDishes): the one
  *    its POS item names, else the one with its own name. A dish with no single match is shown in red and
@@ -44,7 +47,7 @@ import { parseCsv, detectSource, mapFile, stageFile, chunk, missingWords, unused
 import {
   importCountWords, importKey, importKindsWords, importProblems, importProgressWords, stageWithSupplier, IMPORT_WAITING,
 } from '../../../../lib/stock/itemListRules';
-import { leftOutWords, linkDishes, blockerWords, replaceWords, otherSitesWords } from '../../../../lib/stock/importOneSite';
+import { leftOutWords, linkDishes, blockerWords, replaceWords, otherSitesWords, siteRowsWords } from '../../../../lib/stock/importOneSite';
 import { useSiteStockContext } from '../../../../lib/stock/siteContext';
 import { fetchRecipes } from '../../../../lib/stock/recipes';
 import { useStockScope } from '../../../StockScope';
@@ -77,6 +80,7 @@ export default function ImportModal({ orgId, sites, kind = null, source = null, 
   const [readProblems, setReadProblems] = useState([]);
   const [leftOut, setLeftOut] = useState('');        // one site: the kinds this login may not import, in words
   const [otherSites, setOtherSites] = useState('');  // one site: the file names another site, in words
+  const [siteRows, setSiteRows] = useState({ lines: [], borrowed: false }); // one site: whose pars and prices were used
   const [blockers, setBlockers] = useState([]);      // one site: dish recipes with no single POS product
   const [linked, setLinked] = useState(0);           // one site: dishes linked by their own name
   const [replaces, setReplaces] = useState([]);      // one site: dishes that take a product from its recipe now
@@ -125,7 +129,7 @@ export default function ImportModal({ orgId, sites, kind = null, source = null, 
 
   const start = async () => {
     if (!file) { setError(new Error('Choose the file first.')); return; }
-    setBusy(true); setError(null); setNote(''); setFound(''); setLeftOut(''); setOtherSites(''); setBlockers([]); setLinked(0); setReplaces([]);
+    setBusy(true); setError(null); setNote(''); setFound(''); setLeftOut(''); setOtherSites(''); setSiteRows({ lines: [], borrowed: false }); setBlockers([]); setLinked(0); setReplaces([]);
     let text = '';
     try { text = await file.text(); } catch { fail('That file could not be read. Save it as CSV and try again.'); return; }
     const table = parseCsv(text);
@@ -136,7 +140,7 @@ export default function ImportModal({ orgId, sites, kind = null, source = null, 
       if (src === 'csv') setNote('This file does not look like a Nory or MarketMan export, so it is read as a plain CSV.');
     }
     const wanted = kind ? [importKey(kind)].filter(Boolean) : null;
-    const mapped = mapFile(table, { source: src, kinds: wanted, oneSite: !!oneSite });
+    const mapped = mapFile(table, { source: src, kinds: wanted, oneSite: oneSite || false });
     let order = (mapped.order || []).filter((k) => mapped.kinds?.[k]);
     // 14 Dec 2026 (one site): only the kinds this login may change; the rest of the file is left out, in words
     const dropped = allowKinds ? order.filter((k) => !allowKinds.includes(k)) : [];
@@ -156,6 +160,7 @@ export default function ImportModal({ orgId, sites, kind = null, source = null, 
     if (oneSite) {
       // one site: every row is for its one site (say so when the file names another), and each dish is linked
       setOtherSites(otherSitesWords(read.otherSites, oneSite.name));
+      setSiteRows({ lines: siteRowsWords(read.siteRows, oneSite.name), borrowed: (Number(read.siteRows?.borrowed?.pars) || 0) + (Number(read.siteRows?.borrowed?.prices) || 0) > 0 });
       // the recipe each POS product has now, so a dish that takes a product's place is said (only when the
       // file has recipes; a failed read stops here rather than replace a recipe without saying so)
       let current = null;
@@ -259,6 +264,9 @@ export default function ImportModal({ orgId, sites, kind = null, source = null, 
           )}
           {leftOut && <div style={{ ...ui.sub, marginBottom: 4 }}>{leftOut}</div>}
           {otherSites && <div style={{ ...ui.sub, marginBottom: 4 }}>{otherSites}</div>}
+          {siteRows.lines.length > 0 && step === 'check' && (
+            <div style={{ marginBottom: 6 }}><Notice tone={siteRows.borrowed ? 'warn' : 'info'}>{siteRows.lines.map((w, i) => <div key={i}>{w}</div>)}</Notice></div>
+          )}
           {unknown.length > 0 && <div style={{ ...ui.sub, marginBottom: 4 }}>{unusedWords(unknown)}</div>}
           {readProblems.length > 0 && (
             <div style={{ ...ui.sub, marginBottom: 4 }}>
