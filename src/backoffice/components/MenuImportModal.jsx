@@ -16,6 +16,7 @@ import { selectOnFocus } from '../../lib/selectOnFocus';
 import { aiRequestInit } from '../../lib/aiRequest';
 import { Icon } from '../../components/ServOSIcons';
 import { planImportItems, importNameWords, importNeedsAction } from '../../lib/menuImportPlan';
+import { money } from '../../lib/currency';
 
 const ACCEPTED_MIME = [
   'application/pdf',
@@ -251,6 +252,8 @@ export default function MenuImportModal({ menuId, onClose }) {
         } else if (step.make === 'both') {
           // On sale AND an option: one sub item, sold alone, in the product's category at the
           // product's price, shown on the POS, kiosk and online like the product would have been.
+          // When the file gives the option its own price, the words name both prices
+          // (plan.optionPrices), because a modifier group starts the option at this price.
           if (!addMenuItem({
             id: genItemId(),
             name: it.name,
@@ -281,7 +284,7 @@ export default function MenuImportModal({ menuId, onClose }) {
       }
 
       markBOChange?.();
-      const nameWords = importNameWords(plan);
+      const nameWords = importNameWords(plan, { money });
       const needsAction = importNeedsAction(plan);
       showToast((subItems
         ? `Imported ${draft.categories.length} categories, ${made - subItems} products and ${subItems} sub items. Put the sub items in modifier groups on the Modifier groups tab.`
