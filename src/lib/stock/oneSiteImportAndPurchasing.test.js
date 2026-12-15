@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { canOpenRoute, stockAccessOf, filterNav, NAV_IA } from '../boSections.js';
 import { oneSiteScope, scopeAnswer, canEditCompany } from './siteScope.js';
-import { parseCsv, detectSource, mapFile, stageFile } from './importMappers.js';
+import { parseCsv, detectSource, mapFile, stageFile, agreedRowCount } from './importMappers.js';
 import { importKindsFor, leftOutWords, linkDishes, blockerWords, replaceWords, otherSitesWords, siteRowsWords, recipesName, IMPORT_KIND_SECTION } from './importOneSite.js';
 
 const read = (p) => fs.readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
@@ -83,7 +83,7 @@ test('Import: the Sites choice is hidden for one site, shown as before everywher
 
 test('Import: the list reads again when an import finishes or the pop up closes; the open draft is not replaced', () => {
   const one = read('backoffice/sections/stock/items/OneSiteStockItems.jsx');
-  assert.match(one, /onFinished=\{\(job\) => \{ setTick\(\(t\) => t \+ 1\);/);
+  assert.match(one, /onFinished=\{\(job\) => \{ if \(!firstFinish\(bgImport\.queueId\)\) return; setTick\(\(t\) => t \+ 1\);/);
   assert.match(one, /refreshTick=\{tick\}/);
   assert.match(one, /onClose=\{\(\) => \{ setSource\(null\); setTick\(\(t\) => t \+ 1\); \}\}/);
   const split = read('backoffice/sections/stock/items/StockItemsSplit.jsx');
@@ -91,10 +91,21 @@ test('Import: the list reads again when an import finishes or the pop up closes;
   assert.match(split, /if \(!\(refreshTick > 0\)\) return undefined; const h = setTimeout\(\(\) => reload\(\), 0\);/, 'reload() with no id: the open draft stays');
 });
 
-test('Import: toasts go through the store\'s showToast', () => {
+test('Import: toasts go through the store\'s showToast, and say "with notes" when rows were refused', () => {
   const src = read('backoffice/sections/stock/items/OneSiteStockItems.jsx');
   assert.match(src, /useStore\(\(s\) => s\.showToast\)/);
-  assert.match(src, /Import finished\. The list is up to date\./);
+  assert.match(src, /if \(job\?\.status === 'done'\) \{ const t = importFinishedToast\(job\); toast\(t\.words, t\.tone\); \}/, 'the same finished toast as the many sites list');
+  assert.doesNotMatch(src, /toast\('Import finished\. The list is up to date\.'\)/, 'never "up to date" in green when rows were refused');
+});
+
+test('Import: the one site strip is kept while Back Office is open and carries the job id and the agreed rows', () => {
+  const src = read('backoffice/sections/stock/items/OneSiteStockItems.jsx');
+  assert.match(src, /const \{ bgImport, startBgImport, endBgImport, firstFinish \} = useKeptImport\('items'\);/);
+  assert.doesNotMatch(src, /const \[bgImport, setBgImport\] = useState/, 'never held only by the page: leaving the section loses the notes');
+  assert.match(src, /<ImportRunningStrip key=\{bgImport\.queueId\} queueId=\{bgImport\.queueId\} jobId=\{bgImport\.jobId\} fileName=\{bgImport\.fileName\} agreedRows=\{bgImport\.agreedRows\}/,
+    'the job id reads every refused row past 50; the agreed rows say whether the terms were saved');
+  assert.match(src, /onStarted=\{startBgImport\}/);
+  assert.match(src, /onDismiss=\{endBgImport\}/);
 });
 
 test('Import: the database lets a one site company import (stock_co__guard holds a login back only in a multi site company)', () => {
@@ -175,7 +186,7 @@ test('Import file: a file with many locations gives the venue its OWN pars and p
   // the venue's rows come second: they are used, never the first location's
   const pars = stage('Item,Site,Par level\nMozzarella,Leeds,40\nMozzarella,Joes Pizza,12\nFlour,Leeds,30\nFlour,joes pizza,8\n');
   assert.deepEqual(pars.rows.map((x) => [x.data.item, x.data.site, x.data.par_level]), [['Mozzarella', 'Joes Pizza', 12], ['Flour', 'Joes Pizza', 8]]);
-  assert.deepEqual(pars.siteRows, { leftOut: 2, borrowedLeftOut: 0, borrowed: { pars: 0, prices: 0 }, from: [] });
+  assert.deepEqual(pars.siteRows, { leftOut: 2, borrowedLeftOut: 0, borrowed: { pars: 0, prices: 0 }, from: [], agreedLeftOut: 0 });
   assert.deepEqual(siteRowsWords(pars.siteRows, SITE.name), ['Where the file has a row for Joes Pizza, that row is used. 2 rows for other sites are left out.']);
   // plain CSV and Nory price lists alike
   const csvPrice = stage('Supplier,Item,Pack price,Site\nBrakes,Mozzarella,50,Leeds\nBrakes,Mozzarella,42,Joes Pizza\n');
@@ -201,6 +212,34 @@ test('Import file: a file with many locations gives the venue its OWN pars and p
   const modal = read('backoffice/sections/stock/items/ImportModal.jsx');
   assert.match(modal, /setSiteRows\(\{ lines: siteRowsWords\(read\.siteRows, oneSite\.name\), borrowed: /);
   assert.match(modal, /<Notice tone=\{siteRows\.borrowed \? 'warn' : 'info'\}>\{siteRows\.lines\.map/);
+});
+
+test('Import file: a one site price list with agreed terms keeps its prices and leaves the terms out, in words; the hint is not shown', () => {
+  // no one site screen has the Accept price changes box, so every one site supplier accepts price changes and
+  // the database check (20270128b) would refuse a row with terms, pointing at a box the manager cannot find
+  const r = stage('Supplier,Item,Pack price,Agreed until,Allowed difference %\nBrakes,Flour,12.50,31/03/2027,5\nBrakes,Milk,4,,\nBrakes,Eggs,2,,3\n');
+  const prices = r.rows.filter((x) => x.kind === 'supplier_item');
+  assert.deepEqual(prices.map((x) => [x.data.item, x.data.pack_price, x.data.site]), [['Flour', 12.5, 'Joes Pizza'], ['Milk', 4, 'Joes Pizza'], ['Eggs', 2, 'Joes Pizza']], 'every price goes in');
+  for (const x of prices) {
+    assert.equal('agreed_until' in x.data, false, `${x.data.item}: no Agreed until staged`);
+    assert.equal('allowed_diff_pct' in x.data, false, `${x.data.item}: no Allowed difference % staged`);
+  }
+  assert.equal(agreedRowCount(r.rows), 0, 'the check step promises nothing about agreed terms');
+  assert.equal(r.siteRows.agreedLeftOut, 2);
+  assert.deepEqual(siteRowsWords(r.siteRows, SITE.name), ['A company with one site has no supplier with agreed prices, so Agreed until and Allowed difference % are left out for 2 packs. The prices go in as usual.']);
+  assert.deepEqual(siteRowsWords({ agreedLeftOut: 1 }, SITE.name), ['A company with one site has no supplier with agreed prices, so Agreed until and Allowed difference % are left out for 1 pack. The prices go in as usual.']);
+  for (const w of siteRowsWords(r.siteRows, SITE.name)) assert.doesNotMatch(w, /[\u2013\u2014]|\btill\b/i);
+  // a many sites company keeps the terms exactly as before
+  const many = parseCsv('Supplier,Item,Pack price,Agreed until,Allowed difference %\nBrakes,Flour,12.50,31/03/2027,5\n');
+  const m = stageFile(mapFile(many, { source: 'csv' }), { siteIdByName: [SITE, { id: '22222222-2222-4222-8222-222222222222', name: 'York' }] });
+  const si = m.rows.find((x) => x.kind === 'supplier_item');
+  assert.equal(si.data.agreed_until, '2027-03-31');
+  assert.equal(si.data.allowed_diff_pct, 5);
+  assert.equal(agreedRowCount(m.rows), 1);
+  // the pop up never points a one site company at the Accept price changes box
+  const modal = read('backoffice/sections/stock/items/ImportModal.jsx');
+  assert.match(modal, /const takesPrices = !oneSite && \(!kind \|\| importKey\(kind\) === 'supplier_items'\);/);
+  assert.match(modal, /\{takesPrices && <div style=\{\{ \.\.\.ui\.sub, marginTop: 6 \}\}>\{AGREED_HINT\}<\/div>\}/);
 });
 
 test('Import file: a many sites company reads exactly as before (sites by name, pars need a Site, a wrong name is said)', () => {

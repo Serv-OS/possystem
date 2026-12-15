@@ -15,6 +15,11 @@
  *    (Produce). This login imports only the kinds its sections allow (allowKinds, importOneSite.js); the
  *    rest of the file is left out, in words. The Import button itself needs Inventory.
  *  - When an import finishes the list is read again (refreshTick on StockItemsSplit).
+ *  - The import running in the background is kept while Back Office is open (useKeptImport('items'), the
+ *    same as the many sites list), with its job id and the number of rows that carry agreed price terms.
+ *    So the strip comes back after the manager opens another section, reads every refused row from the
+ *    job (not only the first 50 the queue keeps), says whether the agreed terms were saved, and the
+ *    finished toast says "with notes" when rows were refused (importFinishedToast), once.
  *
  * The database checks the same things for this company as for any other (stock_import_stage and
  * stock_import_commit call stock_co__guard with need 'company', which holds a login back only in a multi
@@ -25,12 +30,13 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useStore } from '../../../../store';
 import { useStockScope } from '../../../StockScope';
-import { siteList } from '../../../../lib/stock/itemListRules';
+import { siteList, importFinishedToast } from '../../../../lib/stock/itemListRules';
 import { importKindsFor } from '../../../../lib/stock/importOneSite';
 import { MenuButton } from '../stockUi';
 import StockItemsSplit from './StockItemsSplit';
 import ImportModal from './ImportModal';
 import ImportRunningStrip from './ImportRunningStrip';
+import { useKeptImport } from './useKeptImport';
 
 const IMPORT_ITEMS = (open) => [
   { label: 'Import CSV', hint: 'Items, suppliers, prices or pars from a spreadsheet.', onClick: () => open('csv') },
@@ -41,7 +47,8 @@ export default function OneSiteStockItems({ orgCtx = null, siteId = null }) {
   const sc = useStockScope();
   const showToast = useStore((s) => s.showToast);
   const [source, setSource] = useState(null);       // 'csv' | 'nory_marketman' | null (modal closed)
-  const [bgImport, setBgImport] = useState(null);   // { queueId, fileName } while an import runs
+  // the import running in the background, kept while Back Office is open: { queueId, jobId, fileName, agreedRows }
+  const { bgImport, startBgImport, endBgImport, firstFinish } = useKeptImport('items');
   const [tick, setTick] = useState(0);              // bumped when an import ends: the list reads again
 
   const orgId = sc.orgId || null;
@@ -51,7 +58,6 @@ export default function OneSiteStockItems({ orgCtx = null, siteId = null }) {
   const allowKinds = useMemo(() => importKindsFor((section) => !!sc.canEditCompany?.(section)), [sc]);
   const sites = useMemo(() => siteList(sc.scopeSites, sc.siteName), [sc.scopeSites, sc.siteName]);
   const toast = useCallback((words, type = 'success') => { try { showToast?.(words, type); } catch { /* a toast never breaks a save */ } }, [showToast]);
-  const startBg = useCallback((v) => setBgImport(v && v.queueId != null ? { queueId: v.queueId, fileName: v.fileName || '' } : null), []);
   const openImport = useCallback((s) => setSource(s), []);
 
   const canImport = editor && !!orgId && sites.length > 0;
@@ -64,15 +70,15 @@ export default function OneSiteStockItems({ orgCtx = null, siteId = null }) {
       </div>
       {bgImport && (
         <div style={{ padding: '10px 16px 0' }}>
-          <ImportRunningStrip key={bgImport.queueId} queueId={bgImport.queueId} fileName={bgImport.fileName}
-            onFinished={(job) => { setTick((t) => t + 1); if (job?.status === 'done') toast('Import finished. The list is up to date.'); }}
-            onDismiss={() => setBgImport(null)} />
+          <ImportRunningStrip key={bgImport.queueId} queueId={bgImport.queueId} jobId={bgImport.jobId} fileName={bgImport.fileName} agreedRows={bgImport.agreedRows}
+            onFinished={(job) => { if (!firstFinish(bgImport.queueId)) return; setTick((t) => t + 1); if (job?.status === 'done') { const t = importFinishedToast(job); toast(t.words, t.tone); } }}
+            onDismiss={endBgImport} />
         </div>
       )}
       <div style={{ flex: 1, minHeight: 0 }}>
         <StockItemsSplit orgCtx={orgCtx} siteId={siteId} refreshTick={tick} />
       </div>
-      {source && <ImportModal orgId={orgId} sites={sites} source={source} hideSites allowKinds={allowKinds} onStarted={startBg} onClose={() => { setSource(null); setTick((t) => t + 1); }} />}
+      {source && <ImportModal orgId={orgId} sites={sites} source={source} hideSites allowKinds={allowKinds} onStarted={startBgImport} onClose={() => { setSource(null); setTick((t) => t + 1); }} />}
     </div>
   );
 }

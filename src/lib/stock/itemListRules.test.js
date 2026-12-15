@@ -625,6 +625,11 @@ test('the modals: the contract words and the calls', () => {
     assert.doesNotMatch(list, /const \[bgImport, setBgImport\] = useState/, `${f}: never held only by the page`);
     assert.match(list, /onFinished=\{\(job\) => \{ if \(!firstFinish\(bgImport\.queueId\)\) return; refresh\(\);/, `${f}: the list is read again the moment the import finishes, the toast once`);
   }
+  // the one site Stock items page (OneSiteStockItems) follows its import the same way: kept, with the job id and agreed rows
+  const oneSite = has('OneSiteStockItems.jsx', ['<ImportRunningStrip key={bgImport.queueId} queueId={bgImport.queueId} jobId={bgImport.jobId} fileName={bgImport.fileName} agreedRows={bgImport.agreedRows}', 'onStarted={startBgImport}',
+    "const { bgImport, startBgImport, endBgImport, firstFinish } = useKeptImport('items');", 'onDismiss={endBgImport}', 'const t = importFinishedToast(job); toast(t.words, t.tone);']);
+  assert.doesNotMatch(oneSite, /const \[bgImport, setBgImport\] = useState/, 'OneSiteStockItems.jsx: never held only by the page');
+  assert.match(oneSite, /onFinished=\{\(job\) => \{ if \(!firstFinish\(bgImport\.queueId\)\) return; setTick\(\(t\) => t \+ 1\);/, 'OneSiteStockItems.jsx: the list is read again when the import finishes, the toast once');
   const strip = has('ImportRunningStrip.jsx', ['pollJobs(stockApi, [queueId]', 'importStripWords(job, fileName, notes && !notes.loading ? fullCounts(notes) : null)', "label: 'OK'", 'useImportNotes(job, jobId, { needCounts: agreedRows > 0 })', '<ImportNotesPanel notes={notes} fileName={fileName} />', 'agreedImportWords(agreedRows, notes.counts)']);
   assert.doesNotMatch(strip, /job\?\.status === 'done' \? noteRows/, 'a stopped import shows its notes too');
   assert.ok(imp.indexOf('stockApi.importStage(') < imp.indexOf('stockApi.importCheck(') || imp.indexOf('readCheck(id)') > imp.indexOf('stockApi.importStage('), 'stage, then the check screen');

@@ -192,6 +192,9 @@ const countWords = (n, one, many) => `${n} ${n === 1 ? one : many}`;
  *   - an item with no row for the venue takes the first site the file names for it:
  *     '1 par and 2 prices have no row for Joes Pizza, so the row of the first site the file names is
  *     used: "Leeds". 3 rows for other sites are left out. Check them after the import.'
+ *   - price rows with agreed price terms (Agreed until, Allowed difference %) keep their price, not the terms:
+ *     'A company with one site has no supplier with agreed prices, so Agreed until and Allowed
+ *     difference % are left out for 2 packs. The prices go in as usual.'
  * Answer [lines] (empty when every row was the venue's, or named no site).
  */
 export function siteRowsWords(siteRows, siteName) {
@@ -209,5 +212,9 @@ export function siteRowsWords(siteRows, siteName) {
     const more = Number(siteRows?.borrowedLeftOut) || 0;
     out.push(`${what} ${pars + prices === 1 ? 'has' : 'have'} no row for ${here}, so the row of the first site the file names is used${named}.${more ? ` ${rowsWords(more)}` : ''} Check ${pars + prices === 1 ? 'it' : 'them'} after the import.`);
   }
+  // agreed price terms: a one site company has no supplier with agreed prices (no one site screen has the
+  // Accept price changes box), so the file's terms are left out and the prices go in (importMappers toStageRows)
+  const agreed = Number(siteRows?.agreedLeftOut) || 0;
+  if (agreed > 0) out.push(`A company with one site has no supplier with agreed prices, so Agreed until and Allowed difference % are left out for ${countWords(agreed, 'pack', 'packs')}. The prices go in as usual.`);
   return out;
 }

@@ -1292,7 +1292,7 @@ function recipeRows(rows, { lookup, problems, rowBase, currency = null, oneSite 
  * price name the site by its ServOS name (a price is always the price there), and no row says 'no site
  * called'. The names that differ go into otherSites (a Set) for one line on the check screen.
  */
-export function toStageRows(kind, rows, { siteIdByName = null, problems = null, rowBase = 0, currency = null, oneSite = null, otherSites = null } = {}) {
+export function toStageRows(kind, rows, { siteIdByName = null, problems = null, rowBase = 0, currency = null, oneSite = null, otherSites = null, agreedLeftOut = null } = {}) {
   const k = fileKind(kind);
   const stageKind = STAGE_KIND[k];
   if (!stageKind) return [];
@@ -1316,6 +1316,15 @@ export function toStageRows(kind, rows, { siteIdByName = null, problems = null, 
       // a later file with no Site column can never be read against the company price the site no longer
       // follows. A new supplier pack is still made at the company price, which the site follows.
       if (k === 'pars' || k === 'supplier_items') data = { ...data, site: one.name };
+      // Agreed until and Allowed difference % belong to a supplier with agreed prices (Accept price changes
+      // unticked), and no one site screen has that box, so every one site supplier accepts price changes and
+      // the database check (20270128b) would refuse the row, pointing at a box the manager cannot find. The
+      // terms are left out and counted (stageFile: siteRows.agreedLeftOut); the price itself goes in.
+      if (k === 'supplier_items' && ('agreed_until' in data || 'allowed_diff_pct' in data)) {
+        const { agreed_until: _u, allowed_diff_pct: _a, ...rest } = data;
+        data = rest;
+        if (agreedLeftOut) agreedLeftOut.n += 1;
+      }
       out.push({ row_no: Math.trunc(Number(rowBase) || 0) + row._row, kind: stageKind, data, sites: null });
       return;
     }
@@ -1346,11 +1355,12 @@ export function stageFile(mapped, { siteIdByName = null, currency = null, oneSit
   const rows = [];
   const counts = {};
   const others = new Set();
-  const siteRows = { leftOut: 0, borrowedLeftOut: 0, borrowed: { pars: 0, prices: 0 }, from: [] };
+  const siteRows = { leftOut: 0, borrowedLeftOut: 0, borrowed: { pars: 0, prices: 0 }, from: [], agreedLeftOut: 0 };
+  const agreed = { n: 0 };   // one site: price rows whose agreed terms were left out (toStageRows)
   for (const k of ['items', 'suppliers', 'supplier_items', 'pars', 'recipes', 'bridges']) {
     const part = mapped?.kinds?.[k];
     if (!part || !part.rows?.length) continue;
-    const staged = toStageRows(k, part.rows, { siteIdByName, problems, rowBase: KIND_BLOCK[STAGE_KIND[k]], currency, oneSite, otherSites: others });
+    const staged = toStageRows(k, part.rows, { siteIdByName, problems, rowBase: KIND_BLOCK[STAGE_KIND[k]], currency, oneSite, otherSites: others, agreedLeftOut: agreed });
     counts[STAGE_KIND[k]] = staged.length;
     rows.push(...staged);
     if (oneSite && (k === 'pars' || k === 'supplier_items')) {
@@ -1361,5 +1371,6 @@ export function stageFile(mapped, { siteIdByName = null, currency = null, oneSit
       for (const n of b) if (n && !siteRows.from.some((x) => low(x) === low(n))) siteRows.from.push(n);
     }
   }
+  siteRows.agreedLeftOut = agreed.n;
   return { rows, problems, counts, otherSites: [...others], siteRows };
 }

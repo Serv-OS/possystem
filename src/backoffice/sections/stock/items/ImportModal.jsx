@@ -235,8 +235,10 @@ export default function ImportModal({ orgId, sites, kind = null, source = null, 
   // The file's own count of recipes, for the line under the headline while the database counts actions.
   const recipesInFile = Number(fileCounts?.recipe) || 0;
   const title = supplier ? `Import price list for ${supplier.name}` : 'Import';
-  // the agreed price hint only where a price list can be imported (any file, or a price list)
-  const takesPrices = !kind || importKey(kind) === 'supplier_items';
+  // the agreed price hint only where a price list can be imported (any file, or a price list), and never
+  // for a one site company: no one site screen has the Accept price changes box the hint points to, so the
+  // file's agreed terms are left out there and the check step says so (siteRowsWords)
+  const takesPrices = !oneSite && (!kind || importKey(kind) === 'supplier_items');
   const done = job?.status === 'done';
   const failed = job?.status === 'failed';
   // the notes of the finished import: every refused row (read from the job when the queue row kept 50)
