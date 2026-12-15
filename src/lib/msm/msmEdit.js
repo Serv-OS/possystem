@@ -416,8 +416,13 @@ export function productUpdate(ctx, productId, fields) {
   // A new name (not only a new case), or a product that comes into the name rule (a variant made a
   // product of its own): never the name of another product on at one of its sites. A product that
   // already shared its name stays editable until someone renames it.
+  // 15 Dec 2026 review: a sub item that is only an option and is on at no site yet (made by "Add
+  // option > New sub item" in this draft) goes to every site its group is on at publish. Its own
+  // sites are none, so the check reads every product, as newProductChanges does for it. Without
+  // this a rename was staged with no words and publish then held every site with the group.
   if (centralNameKey(merged) !== centralNameKey(p) || (!inCentralNameRule(p) && inCentralNameRule(merged))) {
-    const clash = centralNameClash(ctx.eff, merged);
+    const noSitesYet = merged.type === 'subitem' && merged.sold_alone !== true && onSitesOf(ctx.eff, merged.id).length === 0;
+    const clash = centralNameClash(ctx.eff, merged, noSitesYet ? { anySite: true } : {});
     if (clash) return { words: centralNameWords(clash) };
   }
   return { change: { target: 'product', entity_id: productId, location_id: null, op: 'update', after, before } };

@@ -158,6 +158,33 @@ test('Option groups: a new sub item with a taken name is refused in words, befor
   assert.equal(newSubItemNameWords(central, { name: '  ' }), '');
 });
 
+// 15 Dec 2026 review: renaming that new option only sub item in the same draft (its product sheet)
+// read only its own sites, which are none until publish, so "Cola" was staged with no words and
+// publish then blocked every site with the group.
+for (const us of [false, true]) {
+  test(`Option groups: renaming a new option only sub item to a taken name is refused on the sheet (${us ? 'US' : 'UK'})`, () => {
+    const { central, P } = setup({ us });
+    const milk = central.groups.find((g) => g.name === 'Milk');
+    const draft = groupForm(central, milk.id);
+    draft.options = [...draft.options, newOptionForm(central, { id: 'o-new', name: 'Hazelnut', price: '0.50', newSub: { productId: 'p-new', soldAlone: false, productPrice: 0.5, categoryId: null, tax: { name: 'VAT', percent: 20 } } })];
+    const saved = groupSaveChanges({ live: central, eff: central }, draft, groupEdit);
+    assert.equal(saved.words, '');
+    const eff = applyChanges(central, saved.changes).central;
+    assert.ok(eff.products.some((p) => p.id === 'p-new'), 'the new sub item is staged');
+    const ctx2 = { live: central, eff };
+    const cola = productUpdate(ctx2, 'p-new', { name: 'Cola', menu_name: 'Cola' });
+    assert.equal(cola.change, undefined, 'not staged');
+    assert.match(cola.words, /^"Cola" is already the name of a product in the Multi site menu\./);
+    assert.match(productUpdate(ctx2, 'p-new', { name: 'Oat milk', menu_name: 'Oat milk' }).words, /^"Oat milk" is already the name of a sub item/);
+    // A free name is still staged, and publish has nothing to refuse.
+    const ok = productUpdate(ctx2, 'p-new', { name: 'Hazelnut syrup', menu_name: 'Hazelnut syrup' });
+    assert.ok(ok.change, 'a free name is staged');
+    for (const loc of [A, B, C]) assert.deepEqual(taken(plan(central, [...saved.changes, ok.change], loc, venues()[loc])), [], `no name block at ${loc}`);
+    // A product on at sites is still checked only where it is on (Cola is on at A, B and C).
+    assert.equal(productUpdate({ live: central, eff: central }, P('Latte').id, { name: 'Mocha', menu_name: 'Mocha' }).change, undefined);
+  });
+}
+
 test('sizes are left out in the Multi site menu too', () => {
   const { ctx, P } = setup();
   assert.equal(centralNameClash(ctx.eff, { ...P('Large latte'), parent_product_id: P('Latte').id, name: 'Cola' }), null);
