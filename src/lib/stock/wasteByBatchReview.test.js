@@ -16,6 +16,9 @@
 //   F. The phone waste list works when only the batch sizes (or the unit bridges) did not load.
 //   G. The Wastage log never says the same amount twice ('2 kg', not '2 kg, 2 kg off stock').
 //   H. With no count pack set, every screen picks the same first pack, whatever order it read them in.
+// Round 3 (wasteByBatchReview3.test.js) changed three things these tests pin: End of day lines start on
+// the base unit (lineToken), so the A tests pick Batch or the pack by hand; with none on hand only a
+// figure that reads like a base unit one is held; and the held button uses holdStep.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -42,7 +45,7 @@ const ROWS = [
   { inventory_item_id: 'mozz', name: 'Mozzarella', unit: 'lb', on_hand: 12, made_today: 0, delivered_today: 10 },
 ];
 const ITEMS = { sauce: SAUCE, mozz: MOZZ };
-// the screen's line Unit with nothing picked or fixed: the best choice (Batch, the pack)
+// the screen's line Unit: the one picked or fixed, else the base unit (round 3: End of day asks in the base unit)
 const defaultUnitFor = (fixed = {}) => (id) => {
   const item = ITEMS[id];
   return { item, token: lineToken(wasteUnitChoices(item, { currency: 'USD' }), fixed[id], item.baseUnit) };
@@ -50,10 +53,11 @@ const defaultUnitFor = (fixed = {}) => (id) => {
 const boLineOf = (lines) => (id) => { const l = lines.find((x) => x.inventoryItemId === id); return l ? { token: l.unitToken, qtyBase: l.qtyBase } : null; };
 
 // ── A. End of day: a figure typed in the base unit never books a batch per figure without a second press ──
-test('A. End of day: 200 typed against 768 fl oz made, with Batch preselected, is held; it can never book 76,800 fl oz unasked', () => {
-  const unitFor = defaultUnitFor();
-  assert.equal(unitFor('sauce').token, BATCH_TOKEN, 'Batch is still picked first (Peter: waste 1 x whatever the batch is)');
-  assert.equal(unitFor('mozz').token, '@bag', 'the pack people count in is still picked first');
+test('A. End of day: 200 typed against 768 fl oz made, with Batch picked, is held; it can never book 76,800 fl oz unasked', () => {
+  const unitFor = defaultUnitFor({ sauce: BATCH_TOKEN, mozz: '@bag' });
+  assert.equal(unitFor('sauce').token, BATCH_TOKEN, 'Batch picked from the list (Peter: waste 1 x whatever the batch is)');
+  assert.equal(unitFor('mozz').token, '@bag', 'the pack picked from the list');
+  assert.equal(wasteUnitChoices(SAUCE, { currency: 'USD' })[0].token, BATCH_TOKEN, 'Batch is still at the top of the list');
   const lines = closeDownWasteLines(ROWS, { sauce: '200', mozz: '3' }, unitFor);
   assert.deepEqual(lines.map((l) => [l.inventoryItemId, l.qtyBase]), [['sauce', 76800], ['mozz', 15]]);
   const hold = closeDownHold(ROWS, boLineOf(lines));
@@ -73,7 +77,7 @@ test('A. End of day: 200 typed against 768 fl oz made, with Batch preselected, i
 });
 
 test('A. End of day: what is really left books at once; a line in the base unit books exactly as before, never held', () => {
-  const unitFor = defaultUnitFor();
+  const unitFor = defaultUnitFor({ sauce: BATCH_TOKEN, mozz: '@bag' });
   // half a tub and one bag left: well within what is there
   const ok = closeDownWasteLines(ROWS, { sauce: '0.5', mozz: '1' }, unitFor);
   assert.deepEqual(ok.map((l) => l.qtyBase), [192, 5]);
@@ -89,7 +93,9 @@ test('A. End of day: what is really left books at once; a line in the base unit 
   const behind = { ...ROWS[0], on_hand: 0 };
   assert.equal(closeDownOverWords(behind, BATCH_TOKEN, 384), null, '1 batch of the 2 made today');
   assert.equal(closeDownOverWords(behind, BATCH_TOKEN, 1152), '1,152 fl oz off stock is more than the 768 fl oz made or delivered today. Check the Unit.');
-  assert.equal(closeDownOverWords({ ...behind, made_today: 0 }, BATCH_TOKEN, 384), '384 fl oz off stock, but none is on hand or came in today. Check the Unit.');
+  // round 3: with none there, 1 batch books at once; only a figure that reads like a base unit one is held
+  assert.equal(closeDownOverWords({ ...behind, made_today: 0 }, BATCH_TOKEN, 384, 1), null);
+  assert.equal(closeDownOverWords({ ...behind, made_today: 0 }, BATCH_TOKEN, 1152, 3), '1,152 fl oz off stock. None is on hand or came in today, so check the figure.');
   // a held key changes with the figures, so pressing once never confirms another figure
   const k1 = closeDownHold(ROWS, boLineOf(closeDownWasteLines(ROWS, { sauce: '200' }, unitFor))).key;
   const k2 = closeDownHold(ROWS, boLineOf(closeDownWasteLines(ROWS, { sauce: '300' }, unitFor))).key;
@@ -115,16 +121,16 @@ test('A. End of day: the figures beside the box are said in the box\'s Unit, wit
 test('A. End of day screens: Book as waste books held lines only on a second press', () => {
   const bo = read('src/backoffice/sections/stock/FreshCloseDown.jsx');
   const boBook = between(bo, 'const book = async', 'const dirty =');
-  const holdAt = boBook.indexOf('if (hold.over.length && armed !== hold.key) {');
+  const holdAt = boBook.indexOf('const step = holdStep(armed, hold.over.length ? hold.key : null);');
   assert.ok(holdAt > 0, 'the hold is checked in book');
   assert.ok(holdAt < boBook.indexOf('await logCloseDownWaste('), 'before anything is booked');
-  assert.match(boBook, /setArmed\(hold\.key\);[\s\S]*return;/);
+  assert.match(boBook, /setArmed\(\{ key: hold\.key, at: Date\.now\(\) \}\);[\s\S]*return;/);
   assert.match(bo, /const hold = useMemo\(\(\) => closeDownHold\(rows, /);
   assert.match(bo, /confirming \? 'Book anyway' : 'Book as waste'/);
   assert.match(bo, /\{over && <div role="alert"[^\n]*\{over\.words\}<\/div>\}/, 'a held line says why, in red, on the line');
   const phone = read('src/surfaces/manager/ManagerCloseDown.jsx');
   const phoneBook = between(phone, 'const book = async', "if (!pin) return");
-  const pHold = phoneBook.indexOf('if (hold.over.length && armed !== hold.key) { setArmed(hold.key);');
+  const pHold = phoneBook.indexOf("if (step === 'arm') { setArmed({ key: hold.key, at: Date.now() });");
   assert.ok(pHold > 0 && pHold < phoneBook.indexOf("await managerApprove(loc, pin, 'waste.closedown'"));
   assert.match(phone, /confirming \? 'Book anyway' : 'Book as waste'/);
   assert.match(phone, /\{over && <div role="alert"[^\n]*\{over\.words\}<\/div>\}/);
@@ -133,32 +139,35 @@ test('A. End of day screens: Book as waste books held lines only on a second pre
 test('A. Wastage, the POS Stock item path and the phone waste sheet hold a waste over on hand in another unit', () => {
   assert.equal(wasteOverWords({ name: 'Tomato sauce', qtyBase: 76800, onHand: 900, token: BATCH_TOKEN, baseUnit: 'floz_us' }),
     'That is 76,800 fl oz of Tomato sauce, more than the 900 fl oz on hand. Check the Unit.');
-  assert.equal(wasteOverWords({ name: 'Tomato sauce', qtyBase: 384, onHand: 0, token: BATCH_TOKEN, baseUnit: 'floz_us' }),
-    'That is 384 fl oz of Tomato sauce, but none is on hand. Check the Unit.');
+  // round 3: with none on hand, 1 Batch logs at once; 3 or more batches is held, and the words do not blame the Unit
+  assert.equal(wasteOverWords({ name: 'Tomato sauce', qty: 1, qtyBase: 384, onHand: 0, token: BATCH_TOKEN, baseUnit: 'floz_us' }), null);
+  assert.equal(wasteOverWords({ name: 'Tomato sauce', qty: 200, qtyBase: 76800, onHand: 0, token: BATCH_TOKEN, baseUnit: 'floz_us' }),
+    'That is 76,800 fl oz of Tomato sauce. On hand shows none, so check the figure.');
   assert.equal(wasteOverWords({ name: 'Tomato sauce', qtyBase: 384, onHand: 900, token: BATCH_TOKEN, baseUnit: 'floz_us' }), null, '1 tub of 2.34: logged at once');
   assert.equal(wasteOverWords({ name: 'Tomato sauce', qtyBase: 5000, onHand: 900, token: 'floz_us', baseUnit: 'floz_us' }), null, 'the base unit: exactly as today');
   assert.equal(wasteOverWords({ name: 'Tomato sauce', qtyBase: 76800, onHand: null, token: BATCH_TOKEN, baseUnit: 'floz_us' }), null, 'on hand not known (an older server): as today');
   assert.equal(wasteOverWords({ name: 'Mozzarella', qtyBase: 15, onHand: 12, token: '@bag', baseUnit: 'lb' }), 'That is 15 lb of Mozzarella, more than the 12 lb on hand. Check the Unit.');
 
   const bo = read('src/backoffice/sections/Wastage.jsx');
-  assert.match(bo, /over: wasteOverWords\(\{ name: row\.item\.name, qtyBase: base, onHand: row\.item\.onHand, token: unitNow, baseUnit: row\.item\.baseUnit \}\)/);
+  assert.match(bo, /over: wasteOverWords\(\{ name: row\.item\.name, qty: Number\(row\.qty\), qtyBase: base, onHand: row\.item\.onHand, token: unitNow, baseUnit: row\.item\.baseUnit \}\)/);
   const boSubmit = between(bo, 'const submit = async', 'return (');
-  assert.ok(boSubmit.indexOf('if (armKey && armed !== armKey) { setArmed(armKey);') > 0);
-  assert.ok(boSubmit.indexOf('if (armKey && armed !== armKey)') < boSubmit.indexOf('await logWaste('));
+  assert.ok(boSubmit.indexOf("if (step === 'arm') { setArmed({ key: armKey, at: Date.now() });") > 0);
+  assert.ok(boSubmit.indexOf('const step = holdStep(armed, armKey);') < boSubmit.indexOf('await logWaste('));
   assert.match(bo, /\{confirming \? 'Log anyway' : 'Log waste'\}/);
 
   const pos = read('src/components/PosWasteModal.jsx');
-  assert.match(pos, /over: wasteOverWords\(\{ name: stockItem\.name, qtyBase: base, onHand: stockItem\.onHand, token: stockToken, baseUnit: stockItem\.baseUnit \}\)/);
+  assert.match(pos, /over: wasteOverWords\(\{ name: stockItem\.name, qty: Number\(stockQty\), qtyBase: base, onHand: stockItem\.onHand, token: stockToken, baseUnit: stockItem\.baseUnit \}\)/);
   const posSubmit = between(pos, 'const submitStock = async', 'const submit = async');
-  assert.ok(posSubmit.indexOf('if (stockArmKey && stockArmed !== stockArmKey)') > 0);
-  assert.ok(posSubmit.indexOf('if (stockArmKey && stockArmed !== stockArmKey)') < posSubmit.indexOf('await logWaste('));
+  assert.ok(posSubmit.indexOf('const step = holdStep(stockArmed, stockArmKey);') > 0);
+  assert.ok(posSubmit.indexOf('const step = holdStep(stockArmed, stockArmKey);') < posSubmit.indexOf('await logWaste('));
   assert.match(pos, /stockConfirming \? 'Record anyway'/);
   assert.match(read('src/lib/stock/waste.js'), /select\('id, name, kind, base_unit, current_cost, on_hand'/, 'the POS list reads on hand');
 
   const phone = read('src/surfaces/manager/ManagerStock.jsx');
-  assert.match(phone, /wasteOverWords\(\{ name: wasteItem\.name, qtyBase: wasteBase, onHand: wasteItem\.on_hand, token: wasteToken, baseUnit: wasteItem\.base_unit \}\)/);
+  assert.match(phone, /wasteOverWords\(\{ name: wasteItem\.name, qty: Number\(waste\.qty\), qtyBase: wasteBase, onHand: wasteItem\.on_hand, token: wasteToken, baseUnit: wasteItem\.base_unit \}\)/);
   const phoneLog = between(phone, 'const logWaste = async', "if (!pin) {");
-  assert.ok(phoneLog.indexOf('if (wasteArmKey && wasteArmed !== wasteArmKey)') < phoneLog.indexOf("await call('stock.waste'"));
+  const phoneStep = phoneLog.indexOf('const step = holdStep(wasteArmed, wasteArmKey);');
+  assert.ok(phoneStep > 0 && phoneStep < phoneLog.indexOf("await call('stock.waste'"));
   assert.match(phone, /wasteConfirming \? 'Log anyway' : 'Log waste'/);
 });
 
@@ -178,7 +187,7 @@ test('B. End of day: a figure typed before Wastage read its items keeps the Unit
   assert.deepEqual(lines.map((l) => [l.unitToken, l.qtyBase]), [['floz_us', 100]], '100 fl oz, never 38,400');
   // a fixed Unit the list no longer holds falls back to the base unit, never to a bigger one
   assert.equal(lineToken(afterChoices, '@gone', 'floz_us'), 'floz_us');
-  assert.equal(lineToken(afterChoices, null, 'floz_us'), BATCH_TOKEN, 'nothing typed yet: the best choice');
+  assert.equal(lineToken(afterChoices, null, 'floz_us'), 'floz_us', 'nothing typed or picked yet: the base unit (round 3)');
 
   const bo = read('src/backoffice/sections/stock/FreshCloseDown.jsx');
   assert.match(bo, /onChange=\{\(e\) => typeLeft\(id, e\.target\.value\)\}/);

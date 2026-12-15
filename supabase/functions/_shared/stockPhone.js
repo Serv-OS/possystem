@@ -18,6 +18,8 @@
 //                                           (what its batch or prep recipe makes): waste by batch.
 //                                           A failed bridge or batch read leaves those out and says
 //                                           so on the item (bridges_unread, batch_unread)
+//   closeDownWithUnits(rows, units)         the End of day rows with what unitsFor read; when that read
+//                                           failed, each row says units_unread (the phone says so)
 //   waste(sb, loc, body, who)               a stock item waste through stock_record_waste
 //
 // Counted time: the phone sends when each figure was typed. A figure saved late (a dropped signal)
@@ -306,6 +308,19 @@ export async function unitsFor(sb, loc, itemIds, { kinds = null, packRows = null
     if (byItem[id] && String(byItem[id].kind || '').toUpperCase() !== 'PURCHASED') byItem[id].batch = { yield_qty: y.yieldQty, yield_unit: y.yieldUnit };
   }
   return { byItem };
+}
+
+/**
+ * The End of day list rows (stock_fresh_closedown_list) with each item's packs, unit bridges and batch
+ * from unitsFor, for the phone's Unit choice. Review fix (14 Dec 2026): when unitsFor failed (the pack
+ * or item read), each row goes as the list sent it AND says units_unread: true, so the phone says Batch
+ * and the packs did not load, never a short Unit list with no words. The rows still book in the base
+ * unit, as they always have.
+ */
+export function closeDownWithUnits(rows, units) {
+  const list = Array.isArray(rows) ? rows : [];
+  if (!units || units.error) return list.map((r) => ({ ...r, units_unread: true }));
+  return list.map((r) => ({ ...r, ...(units.byItem?.[r.inventory_item_id] || {}) }));
 }
 
 /** Every live tracked item of the venue, 500 a page (for waste: no count is opened). */

@@ -7,9 +7,10 @@
 // company's limit the database asks for a manager PIN and the same call is sent again with it.
 //
 // Waste by batch (14 Dec 2026): each line has the item's own Unit choice (lib/stock/wasteUnits.js),
-// 'Batch (384 fl oz)' first for an item made in house, so half a tub left is typed 0.5 Batch, not
-// 192 fl oz. The amount is turned into the base unit here, before logCloseDownWaste, and the line
-// says what that is. A line typed in the base unit books exactly what it booked before.
+// 'Batch (384 fl oz)' at the top of the list for an item made in house, so half a tub left can be
+// typed 0.5 Batch, not 192 fl oz. The amount is turned into the base unit here, before
+// logCloseDownWaste, and the line says what that is. A line typed in the base unit books exactly what
+// it booked before.
 // Wastage hands in unitItemOf (the item's packs, unit bridges and batch) and the site's currency; a
 // line whose item it does not know asks in the base unit, as before. Every company opens it, one
 // site or many.
@@ -23,6 +24,14 @@
 //     came in today) is said in red on the line, and Book as waste books it only when pressed again
 //     (lib/stock/wasteUnits.js closeDownHold). A line in the base unit is never held.
 //   * When the batch sizes did not load, the sheet says so (Batch is then not in the Unit lists).
+// Review fixes, round 3 (14 Dec 2026):
+//   * Every line starts on the base unit, the unit the sheet always asked in (wasteUnits.lineToken).
+//     A cook typing what is left the way they always did ('5' dough balls, '2' lb) books exactly that,
+//     never 5 batches or 2 bags. Batch and the packs are at the top of the Unit list, one tap away.
+//   * With nothing on hand or in today, a line is held only when its figure reads like a base unit one,
+//     and the words do not blame the Unit (wasteUnits.closeDownOverWords).
+//   * Book anyway books only on a press at least 1.5 seconds after the one that held it
+//     (wasteUnits.holdStep): a double click never books a held line.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useStore } from '../../../store';
@@ -30,7 +39,7 @@ import { stockApi } from '../../../lib/stock/stockApi';
 import { logCloseDownWaste } from '../../../lib/stock/waste';
 import ManagerPinPrompt from '../../../components/ManagerPinPrompt';
 import { Sheet, Btn, uiSv as ui, TableWrap, Th, Td, ErrorLine, EmptyLine } from './stockUi';
-import { wasteUnitChoices, lineToken, amountWords, amountInUnit, spokenUnit, closeDownWasteLines, closeDownHold } from '../../../lib/stock/wasteUnits';
+import { wasteUnitChoices, lineToken, amountWords, amountInUnit, spokenUnit, closeDownWasteLines, closeDownHold, holdStep, armedFor } from '../../../lib/stock/wasteUnits';
 
 const r3 = (v) => Math.round((Number(v) || 0) * 1000) / 1000;
 
@@ -42,7 +51,7 @@ export default function FreshCloseDown({ siteId, onDone, onClose, unitItemOf = n
   const [unitOf, setUnitOf] = useState({});    // inventory_item_id -> the Unit picked (a wasteUnits token)
   const [busy, setBusy] = useState(false);
   const [pinAsk, setPinAsk] = useState(null);
-  const [armed, setArmed] = useState(null);     // the held lines' key the person pressed Book on once
+  const [armed, setArmed] = useState(null);     // { key, at }: the held lines the person pressed Book on once, and when
 
   useEffect(() => {
     let live = true;
@@ -63,16 +72,16 @@ export default function FreshCloseDown({ siteId, onDone, onClose, unitItemOf = n
     }
     return out;
   }, [rows, unitItemOf, currency]);
-  // the Unit of a line: the one picked or fixed when a figure was typed; else the best choice. A fixed
-  // Unit the list no longer holds falls back to the base unit, never to a bigger unit.
+  // the Unit of a line: the one picked or fixed when a figure was typed; else the base unit (the unit
+  // the sheet always asked in). A fixed Unit the list no longer holds falls back to the base unit.
   const tokenOf = useCallback((id) => lineToken(choicesBy[id]?.choices || [], unitOf[id], choicesBy[id]?.item?.baseUnit), [choicesBy, unitOf]);
   const lines = useMemo(() => closeDownWasteLines(rows, left, (id) => ({ item: choicesBy[id]?.item, token: tokenOf(id) })), [rows, left, choicesBy, tokenOf]);
   // lines that take off more than is there, in a unit other than the base unit: held for a second press
   const hold = useMemo(() => closeDownHold(rows, (id) => {
     const l = lines.find((x) => x.inventoryItemId === id);
-    return l ? { token: l.unitToken, qtyBase: l.qtyBase } : null;
+    return l ? { token: l.unitToken, qtyBase: l.qtyBase, qty: l.qty } : null;
   }), [rows, lines]);
-  const confirming = hold.over.length > 0 && armed === hold.key;
+  const confirming = hold.over.length > 0 && armedFor(armed, hold.key);
   // a figure typed fixes the line's Unit as it shows now (a late read of the items never changes it)
   const typeLeft = (id, text) => {
     setLeft((m) => ({ ...m, [id]: text }));
@@ -82,11 +91,13 @@ export default function FreshCloseDown({ siteId, onDone, onClose, unitItemOf = n
 
   const book = async (pin = null) => {
     if (!lines.length) { showToast?.('Type what is left on at least one line.', 'error'); return; }
-    if (hold.over.length && armed !== hold.key) {
-      setArmed(hold.key);
-      showToast?.(`${hold.over.length === 1 ? '1 line takes' : `${hold.over.length} lines take`} off more than is there. Check the Unit, then press Book anyway.`, 'error');
+    const step = holdStep(armed, hold.over.length ? hold.key : null);
+    if (step === 'arm') {
+      setArmed({ key: hold.key, at: Date.now() });
+      showToast?.(`${hold.over.length === 1 ? '1 line takes' : `${hold.over.length} lines take`} off more than is there. Check the red lines, then press Book anyway.`, 'error');
       return;
     }
+    if (step === 'wait') return;   // a double click: the second press never books a held line
     setBusy(true);
     const res = await logCloseDownWaste({ lines, pin }, siteId);
     setBusy(false);

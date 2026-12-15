@@ -14,6 +14,16 @@
  * End of day opens once the items and batch sizes are read (so a line's Unit never changes under a
  * typed figure), and is told when the batch sizes did not load; the log never says the same amount
  * twice ('2 kg', not '2 kg, 2 kg off stock').
+ * Review fixes, round 3 (14 Dec 2026):
+ *   - With none on hand, only a figure that reads like a base unit one is held, and the words do not
+ *     blame the Unit (wasteUnits.wasteOverWords): 1 Batch at a site that does not book its batches
+ *     logs at once.
+ *   - Log anyway books only on a press at least 1.5 seconds after the one that held it
+ *     (wasteUnits.holdStep): a double click never books a held waste.
+ *   - Picking another item, or clearing it, clears the Qty: a figure typed for one item is never
+ *     carried to the next in a much bigger Unit.
+ *   - A Unit the list no longer holds (a batch size that did not load on a reload) falls back to the
+ *     base unit, never to a pack (wasteUnits.lineToken, the End of day rule).
  */
 
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
@@ -23,7 +33,7 @@ import { getLocationConfig } from '../../lib/locationTime';
 import { useSiteMoney } from './stock/useSiteCurrency';
 import { fmtVenueDateTime, daysAgoYmd, venueRangeIso } from '../../lib/venueDate';
 // waste by batch: the item's own Unit choices (batch, packs, base unit, same kind units, unit bridges)
-import { wasteUnitChoices, bestWasteToken, wasteChoiceOf, wasteQtyBase, unitItemFromStock, amountWords, wasteQtyWords, wasteOverWords } from '../../lib/stock/wasteUnits';
+import { wasteUnitChoices, bestWasteToken, lineToken, wasteQtyBase, unitItemFromStock, amountWords, wasteQtyWords, wasteOverWords, holdStep, armedFor } from '../../lib/stock/wasteUnits';
 import { fetchInventoryItems } from '../../lib/stock/data';
 import PosWasteModal from '../../components/PosWasteModal';
 import { logWaste, fetchWaste, fetchWasteLedger, fetchBatchYields, WASTE_REASONS } from '../../lib/stock/waste';
@@ -113,7 +123,9 @@ export default function Wastage({ siteId = null } = {}) {
   const unitItemOf = useCallback((id) => (itemsById[id] ? unitItemFromStock(itemsById[id], batchYields) : null), [itemsById, batchYields]);
   const choicesOf = useCallback((it) => wasteUnitChoices(unitItemFromStock(it, batchYields), { currency: siteCurrency }), [batchYields, siteCurrency]);
   const choices = useMemo(() => (row.item ? choicesOf(row.item) : []), [row.item, choicesOf]);
-  const unitNow = wasteChoiceOf(choices, row.unit) ? row.unit : (bestWasteToken(choices) || row.unit);
+  // the Unit picked; one the list no longer holds (a reload whose batch read failed) falls back to the
+  // base unit, never to a pack (the End of day rule)
+  const unitNow = row.item ? lineToken(choices, row.unit, row.item.baseUnit) : row.unit;
   const off = useMemo(() => {
     if (!row.item || !(Number(row.qty) > 0)) return null;
     try {
@@ -121,20 +133,23 @@ export default function Wastage({ siteId = null } = {}) {
       return {
         base, words: amountWords(base, row.item.baseUnit), cost: row.item.currentCost == null ? null : Math.round(base * row.item.currentCost * 100) / 100,
         // review fix: more than is on hand, in a unit other than the base unit, is held for a second press
-        over: wasteOverWords({ name: row.item.name, qtyBase: base, onHand: row.item.onHand, token: unitNow, baseUnit: row.item.baseUnit }),
+        over: wasteOverWords({ name: row.item.name, qty: Number(row.qty), qtyBase: base, onHand: row.item.onHand, token: unitNow, baseUnit: row.item.baseUnit }),
       };
     } catch { return null; }
   }, [row.item, row.qty, unitNow, batchYields]);
-  const [armed, setArmed] = useState(null);   // the waste the person pressed Log waste on once while it was held
+  const [armed, setArmed] = useState(null);   // { key, at }: the held waste the person pressed Log waste on once, and when
   const armKey = row.item && off?.over ? `${row.item.id}|${unitNow}|${off.base}` : null;
-  const confirming = !!armKey && armed === armKey;
+  const confirming = armedFor(armed, armKey);
   // the log's quantity: as typed, then what came off stock when that reads differently
   const qtyCell = (w) => wasteQtyWords(w, w.inventoryItemId ? itemsById[w.inventoryItemId]?.baseUnit : null);
-  const pick = (it) => { setRow(r => ({ ...r, item: it, unit: bestWasteToken(choicesOf(it)) || it.baseUnit })); setQ(''); setArmed(null); };
+  // review fix: a new item starts with an empty Qty, so a figure typed for the last item is never read in this one's Unit
+  const pick = (it) => { setRow(r => ({ ...r, item: it, qty: '', unit: bestWasteToken(choicesOf(it)) || it.baseUnit })); setQ(''); setArmed(null); };
   const submit = async () => {
     if (!row.item) { showToast?.('Pick an item', 'error'); return; }
     if (!(Number(row.qty) > 0)) { showToast?.('Enter a quantity', 'error'); return; }
-    if (armKey && armed !== armKey) { setArmed(armKey); showToast?.(`${off.over} Press Log anyway to log it.`, 'error'); return; }
+    const step = holdStep(armed, armKey);
+    if (step === 'arm') { setArmed({ key: armKey, at: Date.now() }); showToast?.(`${off.over} Press Log anyway to log it.`, 'error'); return; }
+    if (step === 'wait') return;   // a double click: the second press never books a held waste
     setBusy(true);
     const { error, training, pin: pinState } = await logWaste({ inventoryItemId: row.item.id, qty: row.qty, unit: unitNow, reason: reasonNow, note: row.note, pin: pinNow.current }, locId);
     setBusy(false);
@@ -195,7 +210,7 @@ export default function Wastage({ siteId = null } = {}) {
           )
         ) : (
           <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10, flexWrap: 'wrap' }}>
-            <div style={{ minWidth: 160 }}><label style={lbl}>Item</label><div style={{ ...field, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>{row.item.name}<button onClick={() => setRow(r => ({ ...r, item: null }))} style={{ background: 'transparent', border: 0, color: 'var(--t3)', cursor: 'pointer' }}>×</button></div></div>
+            <div style={{ minWidth: 160 }}><label style={lbl}>Item</label><div style={{ ...field, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>{row.item.name}<button onClick={() => { setRow(r => ({ ...r, item: null, qty: '' })); setArmed(null); }} style={{ background: 'transparent', border: 0, color: 'var(--t3)', cursor: 'pointer' }}>×</button></div></div>
             <div><label style={lbl}>Qty</label><input type="number" min="0" step="any" value={row.qty} onChange={e => setRow(r => ({ ...r, qty: e.target.value }))} style={{ ...field, width: 90 }} /></div>
             <div><label style={lbl}>Unit</label>
               {/* waste by batch: the item's own units, best first; each says what 1 of it is ('Batch (384 fl oz)', 'Bag (5 lb)') */}

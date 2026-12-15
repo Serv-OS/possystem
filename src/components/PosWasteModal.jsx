@@ -41,13 +41,18 @@
  * Review fix (14 Dec 2026): a stock item waste in a unit other than the base unit that takes off more
  * than is on hand is said in red, and Record waste records it only when pressed again
  * (wasteUnits.wasteOverWords), so 200 typed as fl oz on a Batch is never 200 tubs by mistake.
+ * Review fixes, round 3 (14 Dec 2026): with none on hand only a figure that reads like a base unit one
+ * is held, and the words do not blame the Unit; Record anyway records only on a press at least 1.5
+ * seconds after the one that held it (wasteUnits.holdStep), so a double tap never records a held
+ * waste; the logged message says the amount once when it reads the same ('Waste logged: 2 kg of
+ * Flour.'); a failed stock item read says only that it did not load, never 'No stock items found.'.
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getActiveLocationSync } from '../lib/supabase';
 import { money, getActiveCurrencyCode } from '../lib/currency';
 import { logMenuItemWaste, fetchWasteLinks, previewMenuWaste, WASTE_REASONS, logWaste, fetchWasteStockItems } from '../lib/stock/waste';
-import { wasteUnitChoices, bestWasteToken, wasteChoiceOf, wasteQtyBase, wasteUnitLabel, wasteOverWords, amountWords, spokenUnit, unitWord } from '../lib/stock/wasteUnits';
+import { wasteUnitChoices, bestWasteToken, wasteChoiceOf, wasteQtyBase, wasteUnitLabel, wasteOverWords, wasteLoggedWords, holdStep, armedFor, amountWords, spokenUnit } from '../lib/stock/wasteUnits';
 import { listWasteProducts, wasteTag, stockPresence } from '../lib/stock/menuWaste';
 import { wasteTagText } from '../lib/stock/phase0Rules';
 import { useSiteStockContext } from '../lib/stock/siteContext';
@@ -97,7 +102,7 @@ export default function PosWasteModal({ open, onClose, locationId, showToast, st
   const [stockItem, setStockItem] = useState(null);
   const [stockQty, setStockQty] = useState('1');
   const [stockUnit, setStockUnit] = useState(null);
-  const [stockArmed, setStockArmed] = useState(null);   // the held waste Record was pressed on once
+  const [stockArmed, setStockArmed] = useState(null);   // { key, at }: the held waste Record was pressed on once, and when
 
   // Load which products have a recipe, and whether the venue runs stock, once when the modal opens.
   useEffect(() => {
@@ -180,12 +185,12 @@ export default function PosWasteModal({ open, onClose, locationId, showToast, st
       const base = wasteQtyBase(Number(stockQty), stockToken, stockItem.unitItem);
       return {
         base, words: amountWords(base, stockItem.baseUnit), cost: stockItem.currentCost == null ? null : Math.round(base * stockItem.currentCost * 100) / 100,
-        over: wasteOverWords({ name: stockItem.name, qtyBase: base, onHand: stockItem.onHand, token: stockToken, baseUnit: stockItem.baseUnit }),
+        over: wasteOverWords({ name: stockItem.name, qty: Number(stockQty), qtyBase: base, onHand: stockItem.onHand, token: stockToken, baseUnit: stockItem.baseUnit }),
       };
     } catch { return null; }
   }, [stockItem, stockQty, stockToken]);
   const stockArmKey = stockItem && stockOff?.over ? `${stockItem.id}|${stockToken}|${stockOff.base}` : null;
-  const stockConfirming = !!stockArmKey && stockArmed === stockArmKey;
+  const stockConfirming = armedFor(stockArmed, stockArmKey);
   const pickStock = (i) => { setStockItem(i); setStockQ(''); setStockQty('1'); setStockUnit(null); setStockArmed(null); };
 
   const submitStock = async () => {
@@ -194,7 +199,9 @@ export default function PosWasteModal({ open, onClose, locationId, showToast, st
     if (!(n > 0)) { showToast?.('Enter how much', 'error'); return; }
     if (stockFailed) { showToast?.('Stock items did not load, close and try again', 'error'); return; }
     if (!stockOff) { showToast?.(`That unit does not work for ${stockItem.name}. Pick one of the units in the list.`, 'error'); return; }
-    if (stockArmKey && stockArmed !== stockArmKey) { setStockArmed(stockArmKey); showToast?.(`${stockOff.over} Press Record anyway to record it.`, 'error'); return; }
+    const step = holdStep(stockArmed, stockArmKey);
+    if (step === 'arm') { setStockArmed({ key: stockArmKey, at: Date.now() }); showToast?.(`${stockOff.over} Press Record anyway to record it.`, 'error'); return; }
+    if (step === 'wait') return;   // a double tap: the second tap never records a held waste
     const unitWords = wasteUnitLabel(stockToken, stockItem.unitItem);
     setBusy(true);
     try {
@@ -214,7 +221,8 @@ export default function PosWasteModal({ open, onClose, locationId, showToast, st
         return;
       }
       if (training) { showToast?.('Training mode: waste not recorded', 'info'); onClose?.(); return; }
-      showToast?.(`Waste logged: ${n} ${unitWord(spokenUnit(unitWords), n)} of ${stockItem.name}. ${stockOff.words} came off stock.`, 'success');
+      // review fix: the amount once when it reads the same ('2 kg of Flour'), the Wastage log's rule
+      showToast?.(`Waste logged: ${wasteLoggedWords({ qty: n, unit: unitWords, qtyBase: stockOff.base }, stockItem.baseUnit, stockItem.name)}.`, 'success');
       onClose?.();
     } catch (e) { setBusy(false); showToast?.(e?.message || 'Could not log waste', 'error'); }
   };
@@ -280,7 +288,8 @@ export default function PosWasteModal({ open, onClose, locationId, showToast, st
           <>
             <div style={{ fontSize: 12, color: 'var(--t3)', marginBottom: 18 }}>Thrown away a stock item, like a tub of sauce made here? Pick it, how much and the unit. 1 Batch is what one batch of it makes.</div>
             {stockFailed && <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--red,#cc5959)', marginTop: -10, marginBottom: 14 }}>Stock items did not load, close and try again</div>}
-            {!stockItem ? (
+            {/* review fix: a failed read shows only the red line above, never a search box or words that say there are no stock items */}
+            {stockFailed && !stockItem ? null : !stockItem ? (
               <div>
                 <label style={lbl}>Stock item</label>
                 <input autoFocus value={stockQ} onChange={(e) => setStockQ(e.target.value)} placeholder={stockList ? 'Search the stock items…' : 'Loading stock items…'} style={field} />

@@ -910,10 +910,11 @@ Deno.serve(async (req) => {
           if (!res.error) res = { data: { day, rows: Array.isArray(res.data) ? res.data : (res.data?.rows || []) } };
           // Waste by batch (14 Dec 2026): each line's packs, unit bridges and batch ride along, so the
           // phone offers 'Batch (384 fl oz)' and the packs as Back Office does. If that read fails the
-          // lines go as before and the phone asks in the base unit, as it always has.
+          // lines go as before, each marked units_unread, and the phone asks in the base unit and says
+          // why (review fix: never a short Unit list with no words).
           if (!res.error && res.data.rows.length) {
             const units = await stockPhone.unitsFor(sb, loc, res.data.rows.map((r: any) => r.inventory_item_id));
-            if (!units.error) res = { data: { day, rows: res.data.rows.map((r: any) => ({ ...r, ...(units.byItem[r.inventory_item_id] || {}) })) } };
+            res = { data: { day, rows: stockPhone.closeDownWithUnits(res.data.rows, units) } };
           }
         } else {
           let approver: any = null;

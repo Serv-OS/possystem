@@ -8,19 +8,24 @@
 // it and passes only the PIN holder on. Any staff PIN opens the sheet.
 // Waste by batch (14 Dec 2026): each line carries the item's packs, unit bridges and batch
 // (manager-approve adds them to the list), so each line has the item's own Unit choice, 'Batch (384 fl oz)'
-// first for an item made in house (lib/stock/wasteUnits.js, the Back Office rules). A list without them
-// (a server before this) asks in the base unit, as before.
+// at the top for an item made in house (lib/stock/wasteUnits.js, the Back Office rules). A list without
+// them (a server before this) asks in the base unit, as before.
 // Review fixes (14 Dec 2026), the same as Back Office: 'Made or delivered today' and 'on hand' are said
 // in the Unit the line is set to, with the unit beside every number ('2 batches, 768 fl oz'); a line's
 // Unit is fixed when a figure is typed on it; a line in a unit other than the base unit that takes off
 // more than is there is said in red and booked only when Book as waste is pressed again
 // (wasteUnits.closeDownHold); when the batch sizes did not load the sheet says so.
+// Review fixes, round 3 (14 Dec 2026), the same as Back Office: every line starts on the base unit, the
+// unit the sheet always asked in (wasteUnits.lineToken), so '5' typed is 5 dough balls, never 5
+// batches; Book anyway books only on a press at least 1.5 seconds after the one that held it
+// (wasteUnits.holdStep), so a double tap never books a held line; when the packs or units did not load
+// (manager-approve marks each row units_unread) the sheet says so, never a short Unit list with no words.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { managerApprove } from '../../lib/manager/data';
-import { closeDownLines } from '../../lib/manager/kitchen';
+import { closeDownLines, typedBase } from '../../lib/manager/kitchen';
 import { pinAsked } from '../../lib/manager/stockPhone';
-import { wasteUnitChoices, lineToken, unitItemFromPhone, amountWords, amountInUnit, closeDownHold } from '../../lib/stock/wasteUnits';
+import { wasteUnitChoices, lineToken, unitItemFromPhone, amountWords, amountInUnit, closeDownHold, holdStep, armedFor } from '../../lib/stock/wasteUnits';
 import { SheetFrame, PinGate, box, btn, card } from './ManagerTransfers';
 import { mono } from './ui';
 
@@ -36,7 +41,7 @@ export default function ManagerCloseDown({ ctx, onClose }) {
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
-  const [armed, setArmed] = useState(null);        // the held lines' key the person pressed Book on once
+  const [armed, setArmed] = useState(null);        // { key, at }: the held lines the person pressed Book on once, and when
 
   useEffect(() => {
     if (!pin || rows) return undefined;
@@ -58,8 +63,8 @@ export default function ManagerCloseDown({ ctx, onClose }) {
     }
     return out;
   }, [rows, currency]);
-  // the Unit picked or fixed when a figure was typed; else the best. A fixed Unit the list no longer
-  // holds falls back to the base unit, never to a bigger unit.
+  // the Unit picked or fixed when a figure was typed; else the base unit (the unit the sheet always
+  // asked in). A fixed Unit the list no longer holds falls back to the base unit.
   const unitFor = useCallback((id) => {
     const c = choicesBy[id];
     return c ? { item: c.item, token: lineToken(c.choices, unitOf[id], c.item?.baseUnit) } : null;
@@ -68,9 +73,9 @@ export default function ManagerCloseDown({ ctx, onClose }) {
   const hold = useMemo(() => closeDownHold(rows, (id) => {
     const r = (rows || []).find((x) => x.inventory_item_id === id);
     const l = r ? closeDownLines([r], typed, unitFor)[0] : null;
-    return l ? { token: unitFor(id)?.token || r.unit, qtyBase: l.qty_base } : null;
+    return l ? { token: unitFor(id)?.token || r.unit, qtyBase: l.qty_base, qty: typedBase(typed[id]) } : null;
   }), [rows, typed, unitFor]);
-  const confirming = hold.over.length > 0 && armed === hold.key;
+  const confirming = hold.over.length > 0 && armedFor(armed, hold.key);
   const typeLeft = (id, text) => {
     setTyped((m) => ({ ...m, [id]: text }));
     const now = unitFor(id)?.token;
@@ -80,7 +85,9 @@ export default function ManagerCloseDown({ ctx, onClose }) {
   const book = async (withPin = null) => {
     const lines = closeDownLines(rows, typed, unitFor);
     if (!lines.length) { setErr('Type what is left on at least one line.'); return; }
-    if (hold.over.length && armed !== hold.key) { setArmed(hold.key); setErr(''); return; }   // the red lines now say: press Book anyway
+    const step = holdStep(armed, hold.over.length ? hold.key : null);
+    if (step === 'arm') { setArmed({ key: hold.key, at: Date.now() }); setErr(''); return; }   // the red lines now say: press Book anyway
+    if (step === 'wait') return;   // a double tap: the second tap never books a held line
     setBusy(true); setErr(''); setMsg('');
     const r = await managerApprove(loc, pin, 'waste.closedown', null, { lines, ...(withPin ? { manager_pin: withPin } : {}) });
     setBusy(false);
@@ -99,6 +106,8 @@ export default function ManagerCloseDown({ ctx, onClose }) {
       {!rows && !err && <div style={{ color: 'var(--t3)', marginTop: 12, ...mono }}>Loading…</div>}
       {rows && rows.length === 0 && <div className="sv-glass" style={{ ...card, color: 'var(--t3)', fontSize: 13 }}>No short life items today.</div>}
       {(rows || []).some((r) => r.batch_unread) && <div style={{ marginTop: 10, color: 'var(--orn)', fontSize: 12 }}>Batch sizes did not load, so Batch is not in the Unit lists. Close this and open it again to try again.</div>}
+      {/* review fix: the packs or units did not load (manager-approve marks the rows): said, never a short Unit list with no words */}
+      {!(rows || []).some((r) => r.batch_unread) && (rows || []).some((r) => r.units_unread || r.bridges_unread) && <div style={{ marginTop: 10, color: 'var(--orn)', fontSize: 12 }}>{(rows || []).some((r) => r.units_unread) ? 'The packs and batch sizes did not load, so Batch and the packs are not in the Unit lists.' : 'Some units did not load, so the Unit lists are short.'} Close this and open it again to try again.</div>}
       {(rows || []).map((r) => {
         const id = r.inventory_item_id;
         const choices = choicesBy[id]?.choices || [];

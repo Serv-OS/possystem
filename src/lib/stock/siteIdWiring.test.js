@@ -484,8 +484,11 @@ const MAIN_SHA = {
   // once the venue's stock reads answer (never on the first render), so the render proof below still holds.
   // Review fix (14 Dec 2026): the Stock item path holds a waste over on hand in another unit for a
   // second press (Record anyway); the menu path is unchanged. Waste by batch's own pin was 8195be8d.
+  // Review round 3 (14 Dec 2026), the Stock item path only: a double tap never records a held waste,
+  // with none on hand only a base unit looking figure is held, the logged message says the amount
+  // once, a failed read never says 'No stock items found.'. The round 2 pin was 4c79b437.
   // 5.12.195's pin (the waste refusal says POS, not till) was 9dce8fbd; before it e5969f61.
-  'components/PosWasteModal.jsx': '4c79b437a12c652e731f86c61a009d6da8450ebe1abe9d95c6693442c96eff45',
+  'components/PosWasteModal.jsx': 'd588e9e254f24021b9759282c75b36bf8e0d70664ea8d54eb39084794688de13',
 };
 
 test('one site companies: every edited screen is main\'s text once its inert Drop 1 edits are undone (sha256)', () => {

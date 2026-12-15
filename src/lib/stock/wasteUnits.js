@@ -30,12 +30,21 @@
 //     off more than is there (on hand; at End of day, on hand or what came in today) gives words that
 //     the screen shows, and the screen books it only when the person presses again. A quantity in the
 //     base unit is never held: it books exactly as it always did.
+//   * With none there (on hand 0 or below: sales take a made item's on hand down wherever the batches
+//     made are not booked), on hand cannot tell a right figure from a wrong one. Only a figure that
+//     reads like one typed in the base unit is held then: more than 2 of a unit bigger than the base
+//     unit ('200' with Batch picked). 1 Batch, or 500 g of a kg item, logs at once. The words never
+//     blame a Unit that may be right: 'On hand shows none, so check the figure.'
+//   * The press that books a held waste must come at least 1.5 seconds after the press that held it
+//     (holdStep): a double tap or a double click never books it.
+//   * End of day asks in the base unit, as it always has (lineToken): a figure typed the way the sheet
+//     always asked is never read as batches or packs. Batch and the packs are at the top of the list.
 //
 //   BATCH_TOKEN                                 the token of the Batch choice ('#batch')
 //   wasteUnitChoices(item, { currency })        [{ token, kind, label, oneBase, oneWords }] best first
 //   packsInOrder(item)                          its packs, the one people count in first (same on every screen)
 //   bestWasteToken(choices)                     the first choice's token (null for none)
-//   lineToken(choices, fixed, baseUnit)         an End of day line's Unit: fixed once a figure is typed
+//   lineToken(choices, fixed, baseUnit)         a Unit picked, kept while the list holds it; else the base unit
 //   wasteQtyBase(qty, token, item)              base units for qty of the token; throws when it cannot
 //   wasteUnitLabel(token, item)                 the unit words stored on the waste row
 //   batchBase(item)                             one batch in base units, or null (bought or no yield)
@@ -44,10 +53,13 @@
 //   spokenUnit(code)                            'fl oz' for floz_us, 'qt' for qt_us; a code as it is
 //   unitWord(word, n)                           the word for n of it: 'cups' for 2, 'cup' for 1; 'kg' stays
 //   wasteQtyWords(row, baseUnit)                a waste log quantity: '2 kg', '1 Batch (384 fl oz), 384 fl oz off stock'
-//   wasteOverWords({ name, qtyBase, onHand, token, baseUnit })  words when a waste takes off more than is on hand
+//   wasteLoggedWords(row, baseUnit, name)       the logged message: '2 kg of Flour', '1 Batch (384 fl oz) of Tomato sauce, 384 fl oz off stock'
+//   wasteOverWords({ name, qty, qtyBase, onHand, token, baseUnit })  words when a waste takes off more than is on hand
 //   closeDownWasteLines(rows, typed, unitFor)   the End of day lines to book, each turned into base units
-//   closeDownOverWords(row, token, qtyBase)     words when an End of day line takes off more than is there
+//   closeDownOverWords(row, token, qtyBase, qty) words when an End of day line takes off more than is there
 //   closeDownHold(rows, lineOf)                 the End of day lines held for a second press, and their key
+//   holdStep(armed, key, now)                   a held waste's button: 'arm' | 'wait' (a double tap) | 'go'
+//   armedFor(armed, key)                        the held waste now is the one pressed on once
 //   unitItemFromStock(item, batchByItem)        a Back Office stock item (data.js shape) as a unit item
 //   unitItemFromPhone(row)                      a Manager app item row (stock.items) as a unit item
 //   batchYieldByItem(recipeRows)                which recipe is the item's batch (shared with Deno)
@@ -305,22 +317,57 @@ export function amountInUnit(qtyBase, token, item) {
  * '1 Batch (384 fl oz), 384 fl oz off stock', '0.5 kg, 500 g off stock'. No base unit known: as typed.
  */
 export function wasteQtyWords(row, baseUnit) {
+  const { typed, off } = wasteQtyParts(row, baseUnit);
+  return off ? `${typed}, ${off} off stock` : typed;
+}
+
+/** The amount as typed, and what came off stock only when that reads differently (else off is null). */
+function wasteQtyParts(row, baseUnit) {
   const typed = withUnit(row?.qty, spokenUnit(row?.unit)).trim();
-  if (!baseUnit || row?.qtyBase == null || !Number.isFinite(Number(row.qtyBase)) || normUnit(row?.unit) === normUnit(baseUnit)) return typed;
+  if (!baseUnit || row?.qtyBase == null || !Number.isFinite(Number(row.qtyBase)) || normUnit(row?.unit) === normUnit(baseUnit)) return { typed, off: null };
   const off = amountWords(row.qtyBase, baseUnit);
-  if (off.toLowerCase() === typed.toLowerCase()) return typed;
-  return `${typed}, ${off} off stock`;
+  return { typed, off: off.toLowerCase() === typed.toLowerCase() ? null : off };
+}
+
+/**
+ * The message once a waste is logged (the POS Stock item path and the Manager app waste sheet), the
+ * same rule as the Wastage log: the amount once when it reads the same ('2 kg of Flour', never '2 kg
+ * of Flour. 2 kg came off stock.'), else what came off stock too ('1 Batch (384 fl oz) of Tomato
+ * sauce, 384 fl oz off stock'). row: { qty, unit (the stored unit words), qtyBase }.
+ */
+export function wasteLoggedWords(row, baseUnit, name) {
+  const { typed, off } = wasteQtyParts(row, baseUnit);
+  const what = `${typed} of ${name || 'this item'}`;
+  return off ? `${what}, ${off} off stock` : what;
 }
 
 const isBaseToken = (token, baseUnit) => !token || normUnit(token) === normUnit(baseUnit);
+
+/** With none there, more than this many of a unit bigger than the base unit is held (it reads like a base unit figure). */
+export const NONE_THERE_MOST = 2;
+
+/**
+ * With none there, is this figure one that reads like it was typed in the base unit? Only more than
+ * NONE_THERE_MOST of a unit bigger than the base unit ('200' with Batch picked) is. 1 Batch, 2 Bags or
+ * 500 g of a kg item is not. qty: the figure as typed in the picked unit (not known: held, as before).
+ */
+function readsLikeBaseFigure(qty, qtyBase) {
+  const n = Number(qty);
+  if (!(n > 0)) return true;
+  return n > NONE_THERE_MOST + 1e-9 && Number(qtyBase) / n > 1 + 1e-9;
+}
 
 /**
  * Back Office Wastage, the POS Stock item path and the Manager app waste sheet: the words when a
  * waste in a unit other than the base unit takes off more than is on hand ('That is 76,800 fl oz of
  * Tomato sauce, more than the 900 fl oz on hand. Check the Unit.'), else null. The screen then logs
  * only when the person presses again. In the base unit, or with on hand not known: null (as today).
+ * On hand 0 or below cannot tell a right figure from a wrong one (sales take a made item below 0
+ * wherever the batches made are not booked): only a figure that reads like a base unit one is held
+ * then, and the words do not blame the Unit ('That is 1,152 fl oz of Tomato sauce. On hand shows none,
+ * so check the figure.'). qty: the figure as typed in the picked unit.
  */
-export function wasteOverWords({ name, qtyBase, onHand, token, baseUnit }) {
+export function wasteOverWords({ name, qty = null, qtyBase, onHand, token, baseUnit }) {
   if (isBaseToken(token, baseUnit) || onHand == null || onHand === '') return null;
   const q = Number(qtyBase);
   const oh = Number(onHand);
@@ -328,16 +375,19 @@ export function wasteOverWords({ name, qtyBase, onHand, token, baseUnit }) {
   const most = Math.max(oh, 0);
   if (q <= most + 1e-9) return null;
   const what = `That is ${amountWords(q, baseUnit)} of ${name || 'this item'}`;
-  return most > 0 ? `${what}, more than the ${amountWords(most, baseUnit)} on hand. Check the Unit.` : `${what}, but none is on hand. Check the Unit.`;
+  if (most > 0) return `${what}, more than the ${amountWords(most, baseUnit)} on hand. Check the Unit.`;
+  return readsLikeBaseFigure(qty, q) ? `${what}. On hand shows none, so check the figure.` : null;
 }
 
 /**
  * End of day: the words when a line in a unit other than the base unit takes off more than is there,
  * else null. "There" is the most of on hand and what was made or delivered today (either can be
  * behind). row: a stock_fresh_closedown_list row ({ name, unit: the base unit, on_hand, made_today,
- * delivered_today }). A line in the base unit is never held: it books as it always did.
+ * delivered_today }). A line in the base unit is never held: it books as it always did. With none
+ * there, the same rule as wasteOverWords: only a figure that reads like a base unit one is held, and
+ * the words do not blame the Unit. qty: the figure as typed in the line's Unit.
  */
-export function closeDownOverWords(row, token, qtyBase) {
+export function closeDownOverWords(row, token, qtyBase, qty = null) {
   const base = row?.unit;
   const q = Number(qtyBase);
   if (isBaseToken(token, base) || !(q > 0)) return null;
@@ -345,14 +395,14 @@ export function closeDownOverWords(row, token, qtyBase) {
   const came = (Number(row?.made_today) || 0) + (Number(row?.delivered_today) || 0);
   const most = Math.max(oh, came, 0);
   if (q <= most + 1e-9) return null;
-  if (most <= 0) return `${amountWords(q, base)} off stock, but none is on hand or came in today. Check the Unit.`;
+  if (most <= 0) return readsLikeBaseFigure(qty, q) ? `${amountWords(q, base)} off stock. None is on hand or came in today, so check the figure.` : null;
   return `${amountWords(q, base)} off stock is more than the ${amountWords(most, base)} ${oh >= came ? 'on hand' : 'made or delivered today'}. Check the Unit.`;
 }
 
 /**
  * The End of day lines held for a second press: { over: [{ id, name, words }], key }. lineOf(id) ->
- * { token, qtyBase } | null (the line as it would book). key changes whenever a held line changes,
- * so a press that confirmed one set of figures never books another.
+ * { token, qtyBase, qty } | null (the line as it would book; qty is the figure typed). key changes
+ * whenever a held line changes, so a press that confirmed one set of figures never books another.
  */
 export function closeDownHold(rows, lineOf) {
   const over = [];
@@ -360,11 +410,30 @@ export function closeDownHold(rows, lineOf) {
     const id = r?.inventory_item_id;
     const l = id && lineOf ? lineOf(id) : null;
     if (!l) continue;
-    const words = closeDownOverWords(r, l.token, l.qtyBase);
+    const words = closeDownOverWords(r, l.token, l.qtyBase, l.qty);
     if (words) over.push({ id, name: r.name, words, key: `${id}:${l.token}:${l.qtyBase}` });
   }
   return { over, key: over.map((o) => o.key).join('|') };
 }
+
+/** How long after the press that held a waste a press must come to book it (a double tap is quicker). */
+export const CONFIRM_GAP_MS = 1500;
+
+/**
+ * A held waste's button, on every screen (Wastage, the POS Stock item path, the phone waste sheet and
+ * both End of day sheets). armed: { key, at } for the press that held it (null: none); key: the held
+ * waste now (null: nothing is held). 'go': book it. 'arm': hold it (save { key, at: now } and say
+ * why). 'wait': a press too soon after the one that held it, a double tap or a double click: nothing
+ * happens, so a held waste is only booked by a press the person meant.
+ */
+export function holdStep(armed, key, now = Date.now()) {
+  if (!key) return 'go';
+  if (!armed || armed.key !== key) return 'arm';
+  return now - Number(armed.at || 0) < CONFIRM_GAP_MS ? 'wait' : 'go';
+}
+
+/** The held waste now is the one the person pressed on once (the button then says 'Log anyway'). */
+export const armedFor = (armed, key) => !!key && !!armed && armed.key === key;
 
 /** The choice picked first. */
 export const bestWasteToken = (choices) => (Array.isArray(choices) && choices[0] ? choices[0].token : null);
@@ -373,15 +442,18 @@ export const bestWasteToken = (choices) => (Array.isArray(choices) && choices[0]
 export const wasteChoiceOf = (choices, token) => (Array.isArray(choices) ? choices.find((c) => c.token === token) || null : null);
 
 /**
- * The Unit of an End of day line. fixed: the Unit the person picked, or the one the line showed when a
- * figure was first typed on it (the screens fix it then). A fixed Unit stays, so a list that grows
- * later (Wastage reading its items and batch sizes after the sheet opened) never turns 100 fl oz into
- * 100 batches. A fixed Unit the list no longer holds falls back to the base unit, never to a bigger
- * one. Nothing fixed: the best choice.
+ * The Unit of an End of day line (and of the Wastage form once an item is picked). fixed: the Unit the
+ * person picked, or the one the line showed when a figure was first typed on it (the screens fix it
+ * then). A fixed Unit stays, so a list that grows later (Wastage reading its items and batch sizes
+ * after the sheet opened) never turns 100 fl oz into 100 batches. A fixed Unit the list no longer holds
+ * falls back to the base unit, never to a bigger one.
+ * Nothing fixed: the base unit (review fix, 14 Dec 2026). End of day always asked what is left in the
+ * base unit, and the figures beside the box are in it, so a figure typed the way the sheet always
+ * asked ('5' dough balls, '2' lb) is never read as 5 batches or 2 bags. Batch and the packs are at the
+ * top of the list, one tap away.
  */
 export function lineToken(choices, fixed, baseUnit) {
-  if (!fixed) return bestWasteToken(choices);
-  if (wasteChoiceOf(choices, fixed)) return fixed;
+  if (fixed && wasteChoiceOf(choices, fixed)) return fixed;
   return wasteChoiceOf(choices, baseUnit) ? baseUnit : bestWasteToken(choices);
 }
 
