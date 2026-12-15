@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { planDays, qtyText, menuRows, stockRows, basisWords, planHasEmptyDay, weekWords, findRows, unitWord, needByItem } from './forecastPlan.js';
+import { planDays, qtyText, menuRows, stockRows, basisWords, planHasEmptyDay, weekWords, findRows, unitWord, needByItem, itemNote, addOnWords } from './forecastPlan.js';
 
 const PLAN = {
   days: [{ k: 1, day: '2027-01-16', dow: 6, amount: 5750, source: 'saved' }, { k: 0, day: '2027-01-15', dow: 5, amount: 5470, source: 'saved' }],
@@ -38,7 +38,7 @@ test('amounts read plainly', () => {
 
 test('items by day line up with the days, missing days are 0', () => {
   const rows = menuRows(PLAN);
-  assert.deepEqual(rows[0], { id: 'm1', name: 'House pizza', hasRecipe: true, perDay: [237, 249], total: 486 });
+  assert.deepEqual(rows[0], { id: 'm1', name: 'House pizza', hasRecipe: true, addOn: false, perDay: [237, 249], total: 486 });
   assert.deepEqual(rows[1].perDay, [0, 90.4]);
   assert.equal(rows[1].hasRecipe, false);
 });
@@ -113,4 +113,64 @@ test('the Order pad gets each item\'s need per day in its base unit, made item u
   const scr = fs.readFileSync(new URL('../../backoffice/sections/OrderPad.jsx', import.meta.url), 'utf8');
   assert.match(scr, /stockApi\.forecastPlan\(loc, null, 14\)\.then\(\(fp\) => setPlanNeed\(fp\.error \? \{\} : needByItem\(fp\.data\)\)\)\.catch\(\(\) => setPlanNeed\(\{\}\)\);/);
   assert.match(scr, /needByDay: planNeed\[it\.id\] \|\| null, \.\.\.multiSug\(it, sp\)/);
+});
+
+// 20270127a: the forecast counts add ons. Synthetic: Margherita 100 on a Friday, 30 with Extra mozzarella
+// (2 oz Shred mozzarella each), so 60 oz more mozzarella; Vegan cheese swaps the mozzarella out on 20.
+const ADD = {
+  days: [{ k: 0, day: '2026-12-18', dow: 5, amount: 1000, source: 'saved' }],
+  basis: { own_days: 40, window_days: 56, seed: false, own_weight: 1, add_ons: true, add_on_days: 38 },
+  menu: [
+    { menu_item_id: 'm-marg', name: 'Margherita', has_recipe: true, total: 100, by_day: { 0: 100 } },
+    { menu_item_id: 'm-xmozz', name: 'Extra mozzarella', has_recipe: true, add_on: true, total: 30, by_day: { 0: 30 } },
+    { menu_item_id: 'm-xmozz', name: 'Extra mozzarella', has_recipe: true, total: 4, by_day: { 0: 4 } },
+    { menu_item_id: 'm-nap', name: 'Extra napkins', has_recipe: false, add_on: true, total: 12, by_day: { 0: 12 } },
+  ],
+  stock: [
+    { inventory_item_id: 's1', name: 'Shred mozzarella', unit: 'oz', made: false, count_pack: null, direct: { 0: 380 }, via: null, add_ons: { 0: -20 }, total: 380 },
+    { inventory_item_id: 's2', name: 'Vegan cheese', unit: 'oz', made: false, count_pack: null, direct: { 0: 80 }, via: null, add_ons: { 0: 80 }, total: 80 },
+    { inventory_item_id: 's3', name: 'Dough ball', unit: 'each', made: true, count_pack: null, direct: { 0: 100 }, via: null, total: 100 },
+  ],
+  no_recipe: [],
+};
+
+test('add ons are rows of their own in Items by day, marked so a person can tell (20270127a)', () => {
+  const rows = menuRows(ADD);
+  assert.deepEqual(rows.map((r) => [r.id, r.addOn, r.total]), [['m-marg', false, 100], ['m-xmozz', true, 30], ['m-xmozz', false, 4], ['m-nap', true, 12]]);
+  assert.equal(itemNote(rows[0]), '');
+  assert.equal(itemNote(rows[1]), '(add on)');
+  assert.equal(itemNote(rows[2]), '');
+  assert.equal(itemNote(rows[3]), '(add on, no recipe)');
+  assert.equal(itemNote({ hasRecipe: false, addOn: false }), '(no recipe)');
+  assert.equal(itemNote(null), '');
+  assert.deepEqual(findRows(rows, 'mozz').map((r) => r.addOn), [true, false], 'search finds the add on and the item');
+});
+
+test('stock needed carries the add ons in its figures, and says how much they take (20270127a)', () => {
+  const [mozz, vegan, dough] = stockRows(ADD);
+  assert.deepEqual(mozz.perDay, [380]);
+  assert.deepEqual(mozz.addOnPerDay, [-20]);
+  assert.equal(mozz.addOnTotal, -20);
+  assert.equal(vegan.addOnTotal, 80);
+  assert.equal(dough.addOnTotal, 0, 'no add ons: 0');
+  assert.deepEqual(needByItem(ADD), { s1: [380], s2: [80], s3: [100] }, 'the Order pad gets the add ons through direct, no change of its own');
+  assert.equal(addOnWords(60, 'oz'), '60 oz');
+  assert.equal(addOnWords(-80, 'oz'), '80 oz less');
+  assert.equal(addOnWords(0, 'oz'), '');
+  assert.equal(addOnWords(-1.25, 'bags'), '1.3 bags less');
+  // before the SQL runs the answer has no add_ons at all: every row is 0, so the column stays hidden
+  assert.ok(stockRows(PLAN).every((r) => r.addOnTotal === 0 && r.addOnPerDay.every((v) => v === 0)));
+});
+
+test('what it is worked out from says how add ons are counted, and when they are not yet (20270127a)', () => {
+  assert.match(basisWords(ADD), /^Worked out from this site's own sales over the last 8 weeks, by day of the week\. Add ons such as extra cheese are counted at the rate each was picked with its item\.$/);
+  assert.match(basisWords({ basis: { ...ADD.basis, add_on_days: 0 } }), /show here once past sales are counted\. That runs every hour for sites with recipes\.$/);
+  // the database update not run yet: the old answer has add_ons false
+  assert.match(basisWords({ basis: { own_days: 30, seed: false, own_weight: 1, add_ons: false } }), /Add ons such as extra cheese are not counted in these numbers yet\.$/);
+  assert.match(basisWords({ basis: { own_days: 14, seed: true, own_weight: 0.5, add_ons: true, add_on_days: 14 } }), /^A new site: 50% from its own sales so far.*counted at the rate each was picked/);
+  // no sales of its own: nothing about add ons (trading brings them)
+  assert.doesNotMatch(basisWords({ basis: { own_days: 0, seed: true, own_weight: 0, add_ons: true, add_on_days: 0 } }), /add ons/i);
+  for (const w of [basisWords(ADD), basisWords({ basis: { own_days: 3 } }), itemNote({ addOn: true }), addOnWords(-3, 'each')]) {
+    assert.equal(/[\u2013\u2014]|\btill\b/i.test(w), false, `plain words: ${w}`);
+  }
 });
