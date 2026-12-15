@@ -255,6 +255,9 @@ test('wiring: every screen that wastes a stock item uses the item\'s own Unit li
   const fn = read('supabase/functions/manager-approve/index.ts');
   assert.match(fn, /await stockPhone\.unitsFor\(sb, loc, res\.data\.rows\.map\(\(r: any\) => r\.inventory_item_id\)\)/, 'the phone close down list carries the units');
 
+  // Reports > Waste, By item: the quantity off stock in spoken units ('384 fl oz', never 'floz_us')
+  assert.match(read('src/backoffice/sections/reports/StockWaste.jsx'), /_qty: r\.unit \? `\$\{r\.qty \?\? ''\} \$\{spokenUnit\(r\.unit\)\}` : r\.qty,/);
+
   const w = read('src/lib/stock/waste.js');
   assert.doesNotMatch(w, /Can't convert/, 'the old refusal with a dash is gone');
   for (const line of w.split('\n').filter((l) => /new Error\(/.test(l))) assert.doesNotMatch(line, /[–—]/, line.trim());
