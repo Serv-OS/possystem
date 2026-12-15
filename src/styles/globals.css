@@ -170,6 +170,14 @@ button { font-family: inherit; }
 .input::placeholder { color: var(--t4); }
 
 /* ── Modals ── */
+/* 5.12.306 (Peter, 16 Dec 2026: the contract template box showed squashed inside its card).
+   A frosted glass card (backdrop-filter) traps any position:fixed pop up inside it: the pop up
+   then covers the card, not the screen. While a card holds an open pop up it drops its own blur,
+   so the pop up covers the whole screen again. Hidden behind the dark backdrop, the look is the same. */
+:is([style*="backdrop-filter"], .sv-glass):has(.modal-back, [style*="position: fixed"]) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
 .modal-back {
   position: fixed; inset: 0; background: rgba(0,0,0,.82);
   backdrop-filter: blur(4px);

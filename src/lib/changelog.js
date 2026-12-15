@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.306',
+    date: '16 Dec 2026',
+    items: [
+      'Back Office: a pop up opened from inside a card (the contract and offer letter template editor, and others on the Workforce pages) showed squashed inside that card. It now covers the whole screen.',
+    ],
+  },
+  {
     v: '5.12.305',
     date: '15 Dec 2026',
     items: [
