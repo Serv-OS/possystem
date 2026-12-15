@@ -126,11 +126,16 @@ test('every marked line is real code for a multi site company or a server answer
   }
 });
 
-test('Wastage: the PIN prompt and End of day are behind the answer and the multi flag', () => {
+test('Wastage: the PIN prompt is behind the answer; End of day is for every company (waste by batch)', () => {
   const src = fs.readFileSync(at('Wastage.jsx'), 'utf8');
   assert.match(src, /\{pinAsk && <ManagerPinPrompt /, 'the prompt shows only once the database asked');
   assert.match(src, /if \(pinState\) \{ setPinAsk\(/);
-  assert.match(src, /\{sc\.multi && <button onClick=\{\(\) => setCloseDown\(true\)\}/);
+  // Waste by batch (14 Dec 2026): the End of day fresh close down was multi site only, so a one site
+  // venue could not book what is left at close in one go. Peter's rule: every feature works for one site
+  // and many sites, so the button is there for every company (the database read never needed multi).
+  assert.match(src, /\n {10}<button onClick=\{\(\) => setCloseDown\(true\)\}[^\n]*>End of day<\/button>/);
+  assert.doesNotMatch(src, /sc\.multi && <button onClick=\{\(\) => setCloseDown\(true\)\}/, 'never behind the multi flag again');
+  assert.match(src, /<FreshCloseDown siteId=\{locId\} unitItemOf=\{unitItemOf\} currency=\{siteCurrency\}/, 'each line gets the item\'s own Unit choice');
   assert.match(src, /useWasteReasons\(sc\.multi \? locId : null, stockApi\)/, 'a one site company makes no reasons read');
 });
 

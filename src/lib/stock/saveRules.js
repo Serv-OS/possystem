@@ -66,6 +66,17 @@ export function saveRefusal(data) {
   return err;
 }
 
+/**
+ * 5.12.304: true when the database answered 'That record was not found, or this login cannot change
+ * it.' (42501). For a saved site recipe the most common cause is a recipe with no company record yet:
+ * stock_recipe_join_company (20270129c) gives it one. A login that does not reach the recipe gets the
+ * same words here, and the join then refuses it in its own words, so nothing is written for it.
+ */
+export function isNotFoundRefusal(error) {
+  if (!error || typeof error !== 'object') return false;
+  return String(error.code || '') === '42501' && /record was not found/i.test(String(error.message || ''));
+}
+
 // ── row mappers (moved from data.js) ─────────────────────────────────────────────────────────────
 export const itemFromRow = (r) => ({
   id: r.id, locationId: r.location_id, orgId: r.org_id, name: r.name, kind: r.kind,
@@ -306,12 +317,18 @@ export function recipeSaveArgs(draft, locationId, opts = {}) {
     method: draft.method || null,
     photo: draft.photo || null,
     ...(type === 'MENU' && draft.menuItemId ? { menu_item_id: String(draft.menuItemId), portion: Number(draft.portion) || 1 } : {}),
+    // 5.12.304 (owner's rule, 14 Dec 2026): a one site kitchen sets Shelf life (days) on a batch or prep
+    // recipe. Sent ONLY when the screen holds a value (undefined = not read, so a save never clears it);
+    // a blank box is null (no limit). The save function keeps every field that is not sent.
+    ...(type !== 'MENU' && draft.shelfLifeDays !== undefined
+      ? { shelf_life_days: draft.shelfLifeDays === null || String(draft.shelfLifeDays).trim() === '' ? null : Number(draft.shelfLifeDays) }
+      : {}),
   };
   const lines = keptRecipeLines(draft.lines).map((l, i) => ({
     site_component_item_id: l.componentItemId,
     qty: Number(l.qty),
     unit: l.unit,
-    usable_pct: l.usablePct == null ? 100 : Number(l.usablePct),
+    usable_pct: l.usablePct == null || String(l.usablePct).trim() === '' ? 100 : Number(l.usablePct),
     sort_order: i,
     note: l.note || null,
     // null = applies to all order types (the shared base); an array scopes it to those types.

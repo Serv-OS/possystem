@@ -24,7 +24,9 @@ test('the AI schema and prompt know an option', () => {
 test('the review screen offers Product / Sub item, and publishing an option lands a sub item', () => {
   const modal = read('../backoffice/components/MenuImportModal.jsx');
   assert.match(modal, /<select value=\{item\.kind === 'option' \? 'option' : 'product'\} onChange=\{e=>updateItem\(item\.id, \{ kind: e\.target\.value \}\)\}/);
-  assert.match(modal, /\} else if \(it\.kind === 'option'\) \{[\s\S]*?type: 'subitem',\s+soldAlone: false,\s+subGroup: draft\.categories\.find\(c => c\.id === it\.categoryId\)\?\.label \|\| '',/, 'an option is a sub item, only an option, tagged with its section');
+  // 15 Dec 2026 (lib/menuImportPlan.js): the importer runs a plan; an option row is a step 'option'.
+  assert.match(modal, /\} else if \(step\.make === 'option'\) \{[\s\S]*?type: 'subitem',\s+soldAlone: false,\s+subGroup: sectionOf\(it\),/, 'an option is a sub item, only an option, tagged with its section');
+  assert.match(modal, /const sectionOf = \(row\) => draft\.categories\.find\(c => c\.id === row\.categoryId\)\?\.label \|\| '';/);
   assert.ok(modal.includes("type: 'simple',\n            cat: realCat,"), 'a product is still simple');
   assert.ok(modal.includes('products and ${subItems} sub items. Put the sub items in modifier groups'), 'the toast says what landed and what to do next');
   for (const [name, text] of [['menu-import.js', read('../../api/ai/menu-import.js')], ['MenuImportModal.jsx', modal]]) {

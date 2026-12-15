@@ -341,7 +341,9 @@ test('detailsDraft, recipeFields, detailsPatch: the form, the save keys and only
   assert.ok(!('kind' in fields), 'the save function reads recipe_type, never kind');
   assert.equal(recipeFields({ ...draft, name: '  ' }).error, 'Give the recipe a name.');
   assert.equal(recipeFields({ ...draft, kind: 'batch', output_item_id: null }).error, 'Choose the made item this batch produces.');
-  assert.equal(recipeFields({ ...draft, yield_qty: '0' }).error, 'Yield is a number above 0.');
+  // 5.12.304: a dish's Yield is the portions it makes; a batch or prep keeps the word Yield
+  assert.equal(recipeFields({ ...draft, yield_qty: '0' }).error, 'Portions is a number above 0.');
+  assert.equal(recipeFields({ ...draft, kind: 'batch', output_item_id: ITEM_OAT, yield_qty: '0' }).error, 'Yield is a number above 0.');
   assert.equal(recipeFields({ ...draft, gp_target_pct: '120' }).error, 'Target GP is a number from 0 to 100.');
   assert.equal(recipeFields({ ...draft, shelf_life_days: '2.5' }).error, 'Shelf life is a whole number of days.');
   assert.equal(recipeFields({ ...draft, food_kind: 'meal_deal', meal_food_pct: '60' }).fields.meal_food_pct, 60);
@@ -422,7 +424,9 @@ test('the Head office target stands in on the Recipes screens when a recipe has 
   const read = (f) => fsm.readFileSync(new URL(`../../backoffice/sections/produce/${f}`, import.meta.url), 'utf8');
   assert.match(read('RecipeList.jsx'), /const hoTarget = hoRows \? headOfficeGpTarget\(hoRows, oneId\) : null;/);
   assert.match(read('RecipeList.jsx'), /<Td right num>\{targetCell\(row\)\}<\/Td>/);
-  assert.match(read('RecipeSitesTab.jsx'), /siteRowModel\(s, detail, map, hoRows \? headOfficeGpTarget\(hoRows, s\.id\) : null\)/);
+  // 5.12.304: and the database's portions rule (usePortionsRule), so the plate follows what a sale takes
+  assert.match(read('RecipeSitesTab.jsx'), /siteRowModel\(s, detail, map, hoRows \? headOfficeGpTarget\(hoRows, s\.id\) : null, yieldLive\)/);
+  assert.match(read('RecipeSitesTab.jsx'), /const yieldLive = usePortionsRule\(\);/);
   assert.match(read('RecipeDetailsTab.jsx'), /Leave empty to use the Head office target/);
   assert.match(read('useHeadOfficeTargets.js'), /fetchTargets\(orgId\)/);
 });

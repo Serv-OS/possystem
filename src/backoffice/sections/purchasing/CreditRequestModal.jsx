@@ -42,7 +42,7 @@ export default function CreditRequestModal({ request = null, onDone, onClose }) 
   const total = useMemo(() => lines.reduce((s, l) => s + lineAmount(l), 0), [lines]);
   const setLine = (i, k, v) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, [k]: v } : l)));
   const save = async () => {
-    if (!loc || !supplierId) { setError(new Error('Pick the site and the supplier.')); return; }
+    if (!loc || !supplierId) { setError(new Error(sc.multi ? 'Pick the site and the supplier.' : 'Pick the supplier.')); return; }
     const good = lines.filter((l) => l.description.trim() && Number(l.qty) > 0);
     if (!good.length) { setError(new Error('Add at least one line with a description and a quantity.')); return; }
     setBusy(true); setError(null);
@@ -59,12 +59,12 @@ export default function CreditRequestModal({ request = null, onDone, onClose }) 
     <Modal title={request?.id ? 'Credit request' : 'New credit request'} onClose={onClose} width={760} dirty
       footer={<><span style={{ fontSize:16 }}>Amount <b>{moneyWords(total, symbol)}</b></span><span style={{ marginLeft: 'auto' }} /><Btn onClick={onClose}>Cancel</Btn><Btn kind="primary" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</Btn></>}>
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-        <Field label="Site">
+        {sc.multi && <Field label="Site">
           <select value={loc} onChange={(e) => { setLoc(e.target.value); setSupplierId(''); }} disabled={!!request?.id} style={{ ...ui.input, width: 200 }} aria-label="Site">
             <option value="">Pick a site</option>
             {(sc.sites || []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
-        </Field>
+        </Field>}{/* one site company: its one site is already chosen */}
         <Field label="Supplier">
           <select value={supplierId} onChange={(e) => setSupplierId(e.target.value)} disabled={!!request?.id} style={{ ...ui.input, width: 220 }} aria-label="Supplier">
             <option value="">Pick a supplier</option>

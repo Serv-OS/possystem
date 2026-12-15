@@ -2,6 +2,8 @@
 // 4.2, mockup INFO budgets). A weekly purchase budget per site: the company default and one row per
 // site (% of forecast or Fixed, the figure, this week's forecast, spent, left). Company editors edit;
 // everyone else reads. Standing orders still go out when a site is over budget (decision 8).
+// 14 Dec 2026 (owner's rule: no feature only for many sites): a one site company opens it too. It has one
+// row, its own budget (no Company default row: with one site that would be the same thing twice).
 
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../../../store';
@@ -40,6 +42,7 @@ export default function Budgets({ orgCtx = null }) {
   const [again, setAgain] = useState(0);
   const sites = useMemo(() => listSites({ isAll: sc.isAll, scopeSites: sc.scopeSites }) || (sc.sites || []).map((s) => s.id), [sc.isAll, sc.scopeSites, sc.sites]);
   const editor = sc.canEditCompany('purchasing');
+  const one = !sc.multi; // one site company: its one row, no Company default
   useEffect(() => {
     let on = true;
     stockApi.budgetBoard(sc.orgId, sites.slice(0, 50)).then((r) => { if (on) { setBoard(r.error ? null : r.data); setError(r.error || null); } });
@@ -63,17 +66,17 @@ export default function Budgets({ orgCtx = null }) {
   };
   return (
     <div style={ui.page}>
-      <PageHead title="Budgets" sub="A weekly purchase budget per site." />
+      <PageHead title="Budgets" sub={one ? 'A weekly purchase budget for this site.' : 'A weekly purchase budget per site.'} />
       <ErrorLine error={error} />
       {!board && !error ? <EmptyLine>Loading…</EmptyLine> : board && (
         <TableWrap minWidth={900}>
           <thead><tr><Th>Site</Th><Th>Rule</Th><Th right>Budget</Th><Th right>Forecast</Th><Th right>Spent</Th><Th right>Left</Th></tr></thead>
           <tbody>
-            <tr>
+            {!one && <tr>
               <Td strong>Company default</Td>
               <Td><RuleEditor key={`co:${company?.rule}:${company?.pct}:${company?.amount}`} row={company ? { ...company, budget_row: true } : null} disabled={!editor} onSave={(x) => save(null, x, company?.row_version)} /></Td>
               <Td num grey> </Td><Td num grey> </Td><Td num grey> </Td><Td num grey> </Td>
-            </tr>
+            </tr>}
             {rows.map((b) => (
               <tr key={b.location_id}>
                 <Td strong>{sc.siteName(b.location_id) || b.site_name || ''}{b.over && <> <Pill tone={PILLS.overBudget.tone}>{PILLS.overBudget.text}</Pill></>}</Td>

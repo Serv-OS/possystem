@@ -26,8 +26,20 @@ test('Forecast: a one site company opens it once the scope has loaded; the buyer
   assert.equal(canOpenRoute('forecast', { role: 'manager', sections: ['produce'], stock: ONE }), false, 'Forecast is a Purchasing screen');
   const purchasing = filterNav(NAV_IA, { ...owner, stock: ONE }).find((r) => r.label === 'Purchasing');
   assert.ok(purchasing.children.some((c) => c[0] === 'forecast' && c[1] === 'Forecast'), 'Forecast is in the one site sidebar');
-  // the other multi site screens keep their gate
-  for (const id of ['due-to-order', 'stock-deliveries', 'credits', 'budgets', 'central-kitchen']) assert.equal(canOpenRoute(id, { ...owner, stock: ONE }), false, id);
+  // 14 Dec 2026 (owner's rule: no feature only for many sites): Due to order, Deliveries, Credits and Budgets
+  // open too, once the scope was READ (they read by company); a failed read keeps them closed, Forecast not
+  const READ = stockAccessOf({ ...oneSiteScope('a', { failed: false }), orgId: 'org-1', level: 'all' });
+  const FAILED = stockAccessOf(oneSiteScope('a'));
+  assert.equal(canOpenRoute('forecast', { ...owner, stock: FAILED }), true, 'Forecast reads by site: a failed read still opens it');
+  for (const id of ['due-to-order', 'stock-deliveries', 'credits', 'budgets']) {
+    assert.equal(canOpenRoute(id, { ...owner, stock: READ }), true, id);
+    assert.equal(canOpenRoute(id, { ...owner, stock: FAILED }), false, `${id}: a failed read names no company`);
+    assert.equal(canOpenRoute(id, { ...owner, stock: stockAccessOf(null) }), false, `${id} while loading`);
+    assert.equal(canOpenRoute(id, owner), false, `${id} with no scope`);
+    assert.equal(canOpenRoute(id, { role: 'manager', sections: ['produce'], stock: READ }), false, `${id} is a Purchasing screen`);
+  }
+  // Central kitchen keeps its multi site gate (one site has no kitchen to send from)
+  assert.equal(canOpenRoute('central-kitchen', { ...owner, stock: READ }), false, 'central-kitchen');
 });
 
 test('Forecast screen: borrowing another site\'s sales needs a second site, so that card is multi site only', () => {
@@ -38,7 +50,8 @@ test('Forecast screen: borrowing another site\'s sales needs a second site, so t
 
 test('Batches: a one site company gets today\'s screen under a strip with the Prep list button, and no Print labels', () => {
   const router = read('backoffice/sections/Batches.jsx');
-  assert.match(router, /if \(!sc\.multi\) return <BatchSiteTools siteId=\{siteId \|\| sc\.oneSite\?\.id \|\| null\} orgCtx=\{orgCtx\}><BatchesSite siteId=\{siteId\} \/><\/BatchSiteTools>;/);
+  // gap C: through BatchesSiteHow (the How line and Set to Made here), the same screen under the strip
+  assert.match(router, /if \(!sc\.multi\) return <BatchSiteTools siteId=\{siteId \|\| sc\.oneSite\?\.id \|\| null\} orgCtx=\{orgCtx\}><BatchesSiteHow siteId=\{siteId\} \/><\/BatchSiteTools>;/);
   const tools = read('backoffice/sections/produce/BatchSiteTools.jsx');
   assert.doesNotMatch(tools, /if \(!sc\.multi\) return children;/, 'the one site strip is no longer skipped');
   const one = tools.slice(tools.indexOf('if (!sc.multi) {'), tools.indexOf("const siteName = sc.siteName(siteId) || 'this site';"));
@@ -112,8 +125,8 @@ test('one site Order pad: the delivery day\'s par tops the order up; an item wit
 
 test('one site Order pad: reads its pars by day, and a multi site company is untouched by the one site rule', () => {
   const pad = read('backoffice/sections/OrderPad.jsx');
-  assert.match(pad, /if \(!multi && loc\) stockApi\.orderPadContext\(loc\)\.then\(\(cx\) => setDayPars\(cx\.error \? \{\} : Object\.fromEntries/);
-  assert.match(pad, /\.catch\(\(\) => setDayPars\(\{\}\)\);/, 'a failed read leaves the pad as it was');
+  assert.match(pad, /if \(!multi && loc\) stockApi\.orderPadContext\(loc\)\.then\(\(cx\) => \{ setDayPars\(cx\.error \? \{\} : Object\.fromEntries/);
+  assert.match(pad, /\.catch\(\(\) => \{ setDayPars\(\{\}\); setOneBudget\(null\); \}\);/, 'a failed read leaves the pad as it was');
   assert.match(pad, /if \(multi \|\| !sp\) return \{\};/);
   assert.match(pad, /return oneSiteParExtras\(x, \{ deliveryDow: nx\?\.deliveryDow \?\? null, todayDow: now\.isoDay % 7 \}\);/);
   assert.match(pad, /\.\.\.multiSug\(it, sp\), \.\.\.oneSug\(it, sp\) \}\);/);

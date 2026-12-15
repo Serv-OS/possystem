@@ -1,5 +1,18 @@
 export const CHANGELOG = [
   {
+    v: '5.12.304',
+    date: '15 Dec 2026',
+    items: [
+      'Waste: an item made in house opens on Batch, so typing 1 wastes one whole batch. The button says what comes off stock, for example Log 1 Batch, 384 fl oz. More than you have in stock needs a second press.',
+      'Recipes: a dish\'s Yield is the portions it makes. A sale takes each line divided by the portions, and the plate cost is the recipe total divided by them. Yield 1 works exactly as before.',
+      'One site companies get the full recipe tools: Shelf life, Usable %, Options, Make sizes, Clone, Swap an ingredient, Recipe missing, the recipe card and Sells as.',
+      'One site companies can import stock items and use Purchasing: Due to order, Credits, Budgets and Deliveries. Receiving is one screen everywhere, and checks the temperature in F at US venues (45 F) and C at UK venues (8 C), on the Manager app too.',
+      'Suppliers with agreed prices: set Agreed until and Allowed difference % on any pack price, in bulk or from a price list file. After an import every row that did not go in can be seen, copied and downloaded.',
+      'Forecast: add ons with a recipe now count in the forecast, prep plan and run out alerts. A new site uses the order type mix of its items.',
+      'Menu: no two live items at a site can share a name, sub items included. Every option finds its own item by its link, so its picture, allergens and 86 are always its own. Back Office Menu lists any names that are already shared, with a button to open each.',
+    ],
+  },
+  {
     v: '5.12.303',
     date: '14 Dec 2026',
     items: [

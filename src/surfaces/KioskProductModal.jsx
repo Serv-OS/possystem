@@ -57,7 +57,7 @@ import {
 import KioskItemSheet from './kiosk/KioskItemSheet';
 import { isOnceEach } from '../lib/choiceKinds';
 import { groupsShownOn } from '../lib/soldAs';
-import { subitemNameIndex, optionPicture } from '../lib/menuRules';
+import { optionPicture, optionItemLookup, resolveOptionItem, optionDescription } from '../lib/menuRules';
 
 // ============================================================
 // VALIDATION HELPERS (pure)
@@ -202,46 +202,40 @@ export default function KioskProductModal({ item, allItems = [], brandColor, bra
   // Precedence: explicit fields on the modifier option win over inherited
   // sub-item fields, matching POS behavior in InlineItemFlow.
   // ============================================================
-  // Pictures and descriptions come only from sold alone sub items. Allergens, 86 and stock
+  // Descriptions come only from sold alone sub items (pictures from any, 14 Dec). Allergens, 86 and stock
   // come from EVERY sub item: since v5.8.95 a new option only sub item is saved as not sold
   // alone, and its allergens must still reach the customer (lib/menuRules subitemNameIndex).
-  const subitemByName = useMemo(() => subitemNameIndex(allItems, { soldAloneOnly: true }), [allItems]);
-  const anySubitemByName = useMemo(() => subitemNameIndex(allItems), [allItems]);
+  // 15 Dec 2026: ONE lookup for every option (lib/menuRules resolveOptionItem): the item the option
+  // is LINKED to first, a sub item of the same name only when it has no link. The pictures, the
+  // descriptions, the allergens, the 86 and the stock all read it, so two items with one name can
+  // never swap. (Hot Chick & Twisted Burger: two "Hot Chick Miso Mayo" sub items.)
+  const optionLookup = useMemo(() => optionItemLookup(allItems), [allItems]);
 
   const resolveOpt = (opt) => {
-    const key = String(opt?.name || '').trim().toLowerCase();
-    const match = key ? subitemByName.get(key) : null;
-    const anyMatch = key ? (match || anySubitemByName.get(key)) : null;
+    const r = resolveOptionItem(opt, optionLookup);
     // 14 Dec 2026: the picture comes from the option's item whether or not it is sold alone
-    // (lib/menuRules optionPicture). The description below keeps the sold alone rule.
-    const linkId = opt?.itemId || opt?.item_id;
-    const linked = linkId && Array.isArray(allItems) ? allItems.find(r => r && r.id === linkId) : null;
+    // (lib/menuRules optionPicture). The description keeps the sold alone rule (optionDescription).
     return {
-      image: optionPicture(opt, { linked, soldAloneMatch: match, anyMatch }),
-      description: opt?.description || match?.description || null,
+      image: optionPicture(opt, r),
+      description: optionDescription(opt, r),
       allergens: (Array.isArray(opt?.allergens) && opt.allergens.length > 0)
         ? opt.allergens
-        : (Array.isArray(anyMatch?.allergens) ? anyMatch.allergens : []),
+        : (Array.isArray(r.item?.allergens) ? r.item.allergens : []),
     };
   };
 
   // v5.5.289: Resolve the effective itemId for a modifier option.
   // Options that were linked via the back-office UI have opt.itemId.
   // Options without it can still be matched to a menu item by name
-  // (via subitemByName) — this is critical for 86/stock enforcement:
+  // (lib/menuRules resolveOptionItem) — this is critical for 86/stock enforcement:
   // without it, an 86'd item is still orderable through its modifier group.
-  const resolveOptItemId = (opt) => {
-    if (opt?.itemId || opt?.item_id) return opt.itemId || opt.item_id;
-    const key = String(opt?.name || '').trim().toLowerCase();
-    const match = key ? (subitemByName.get(key) || anySubitemByName.get(key)) : null;
-    return match?.id || null;
-  };
+  const resolveOptItemId = (opt) => resolveOptionItem(opt, optionLookup).id;
 
   // v5.6.69 — the line qty multiplies every picked option too ("Box of 3" ×3 =
   // 3 donuts). The stepper cap must honour the TIGHTEST picked option's stock,
   // not just the main item's (the old hole: pick 1 donut with 1 left, then
   // qty→3 walked straight past the per-tap cap). Lives BELOW resolveOptItemId /
-  // subitemByName — both are consts this memo closes over at render time.
+  // optionLookup — both are consts this memo closes over at render time.
   const modMaxQty = useMemo(() => {
     const picksById = {};
     for (const g of groups) {
@@ -260,7 +254,7 @@ export default function KioskProductModal({ item, allItems = [], brandColor, bra
     }
     return cap;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [groups, selections, dailyCounts, cartItemUsage, subitemByName]);
+  }, [groups, selections, dailyCounts, cartItemUsage, optionLookup]);
   const lineMaxQty = Math.min(maxQty, modMaxQty);
 
   // Load the Size group and every modifier group row the item and its offered sizes use (ONE
@@ -574,11 +568,13 @@ export default function KioskProductModal({ item, allItems = [], brandColor, bra
     // v5.5.289: Enrich mods that lack itemId via name-matching.
     // Without this, stock decrement in KioskApp/OnlineCheckout skips
     // modifier options whose item link is only implicit (name match).
+    // 15 Dec 2026: a linked option already carries its link (buildModsArray), so only an option
+    // with no link is matched by name, by the same rule the 86 and stock checks above use
+    // (lib/menuRules resolveOptionItem).
     for (const m of mods) {
       if (!m.itemId && m.label) {
-        const key = String(m.label).trim().toLowerCase();
-        const match = subitemByName.get(key);
-        if (match?.id) m.itemId = match.id;
+        const id = resolveOptionItem({ name: m.label }, optionLookup).id;
+        if (id) m.itemId = id;
       }
     }
     // v5.6.69 — FINAL stock gate at commit. The per-tap caps cover the common

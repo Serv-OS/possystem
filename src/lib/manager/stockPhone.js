@@ -108,6 +108,20 @@ export function qtyWords(base, item) {
   return `${Math.round(Number(base) * 1000) / 1000} ${unit}`.trim();
 }
 
+/**
+ * Waste by batch, review fix (14 Dec 2026): the waste list once a waste of one item is logged. That
+ * item's on hand goes down by what came off stock, so the next waste of it in the same visit is
+ * checked against what is left (the over on hand hold), never the on hand from when the list opened.
+ * An on hand not known stays not known; the other items are untouched.
+ */
+export function afterWaste(items, itemId, qtyBase) {
+  const off = Number(qtyBase);
+  return (Array.isArray(items) ? items : []).map((i) => {
+    if (!i || i.id !== itemId || i.on_hand == null || i.on_hand === '' || !Number.isFinite(Number(i.on_hand)) || !Number.isFinite(off)) return i;
+    return { ...i, on_hand: Math.round((Number(i.on_hand) - off) * 10000) / 10000 };
+  });
+}
+
 /** The words for a manager-approve answer that says the stock actions are not on the server yet. */
 export function phoneStockNotReady(error) {
   return /unknown action/i.test(String(error || ''));

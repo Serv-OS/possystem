@@ -1,7 +1,7 @@
 /** kitchen.test.js — Manager Kitchen below-par + batch status. Run: `node --test` */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { belowPar, bySupplier, batchStatus, groupBatches, roundQty, qtyText, orderPacksFor, orderValue } from './kitchen.js';
+import { belowPar, bySupplier, batchStatus, groupBatches, roundQty, qtyText, orderPacksFor, orderValue, phoneReceiveSeed, recvFromReceipts, batchSubWords, HELD_LINE_WORDS, phoneNotFinished, NOT_FINISHED_NO_TEMP_WORDS } from './kitchen.js';
 
 const NOW = 1_800_000_000_000;
 const min = (n) => NOW - n * 60000;
@@ -39,6 +39,22 @@ test('groupBatches: counts + notRecorded', () => {
   assert.equal(g.counts.overdue, 1);
   assert.equal(g.counts.due, 1);
   assert.equal(g.notRecorded, 2);
+});
+test('groupBatches: a made to order cook (gap C) is listed on its own, never due, overdue or counted done', () => {
+  assert.equal(batchStatus({ completedAtMs: null, dueAtMs: min(10), madeToOrder: true }, NOW), 'toOrder', 'past its time: still not overdue');
+  assert.equal(batchStatus({ completedAtMs: min(5), dueAtMs: min(10), madeToOrder: true }, NOW), 'done');
+  const g = groupBatches([
+    { id: 'a', dueAtMs: min(60), completedAtMs: min(50) },
+    { id: 'b', dueAtMs: min(20), completedAtMs: null },
+    { id: 'dough', dueAtMs: min(30), completedAtMs: null, madeToOrder: true },
+    { id: 'dough2', dueAtMs: min(40), completedAtMs: min(35), madeToOrder: true },
+  ], NOW);
+  assert.deepEqual(g.counts, { done: 1, overdue: 1, due: 0, toOrder: 2 }, '"1/2 done": the made to order cooks are not in it');
+  assert.equal(g.notRecorded, 1);
+  assert.deepEqual(g.toOrder.map((b) => [b.id, b.status]), [['dough2', 'done'], ['dough', 'toOrder']]);
+  assert.ok(!g.overdue.some((b) => b.madeToOrder), 'never red overdue');
+  const none = groupBatches([], NOW);
+  assert.deepEqual(none.counts, { done: 0, overdue: 0, due: 0, toOrder: 0 });
 });
 test('qtyText: whole numbers for counted units, two decimals for weight and volume, unit appended', () => {
   assert.equal(qtyText(70.44800000000001, 'l'), '70.45 l');
@@ -153,4 +169,60 @@ test('Drop 3: forecast edits need a reason when the figure changes (the database
   assert.equal(forecastDays(saved, { '2026-10-22': { amount: '1200' } }).error, 'Pick a reason for Thu 22 Oct.');
   assert.deepEqual(forecastDays(saved, { '2026-10-23': { amount: '900', reason: 'local_event', note: 'Fair' } }), { days: [{ day: '2026-10-23', amount: 900, reason: 'local_event', reason_note: 'Fair' }], error: null });
   assert.equal(forecastDays(saved, { '2026-10-23': { amount: 'x' } }).error, 'Type a figure for Fri 23 Oct.');
+});
+
+// 15 Dec 2026 (review): the phone's Receive sheet never starts a booked line at 0
+test('phoneReceiveSeed: a line with packs in on an open order starts with them, booked; a line with none then is held at 0', () => {
+  const lines = [
+    { id: 'a', qtyPacks: 3, qtyReceived: 3, unitPrice: 4 },
+    { id: 'b', qtyPacks: 2, qtyReceived: 0, unitPrice: 9 },
+    { id: 'c', qtyPacks: 4, qtyReceived: 1, unitPrice: 1 },
+  ];
+  // round 2: one try booked a and c in one stock call, so b was counted as none then: 0, locked (it started
+  // at the 2 still to come, and Receive booked them)
+  assert.deepEqual(phoneReceiveSeed(lines), {
+    a: { qtyPacks: 3, unitPrice: 4, booked: true },
+    b: { qtyPacks: 0, unitPrice: 9, booked: true, held: true },
+    c: { qtyPacks: 1, unitPrice: 1, booked: true },
+  });
+  // nothing booked on the order: every line starts with what is still to come, as before
+  assert.deepEqual(phoneReceiveSeed([{ id: 'x', qtyPacks: 2, qtyReceived: 0, unitPrice: 9 }, { id: 'y', qtyPacks: 1, qtyReceived: 0, unitPrice: 3 }]), {
+    x: { qtyPacks: 2, unitPrice: 9 }, y: { qtyPacks: 1, unitPrice: 3 },
+  });
+  // the snapshot's bookedPacks (an order part booked): a line whose order line did not save is booked by its key
+  assert.deepEqual(phoneReceiveSeed([{ id: 'x', qtyPacks: 2, qtyReceived: 0, bookedPacks: 2, unitPrice: 9 }, { id: 'y', qtyPacks: 1, qtyReceived: 0, bookedPacks: 0, unitPrice: 3 }]), {
+    x: { qtyPacks: 2, unitPrice: 9, booked: true }, y: { qtyPacks: 0, unitPrice: 3, booked: true, held: true },
+  });
+  // round 3: a line booked by its key alone starts at the price it was booked at (the snapshot's bookedPrice),
+  // as the server writes it; a line whose order line saved keeps its own price whatever is sent
+  assert.deepEqual(phoneReceiveSeed([{ id: 'x', qtyPacks: 4, qtyReceived: 0, bookedPacks: 4, bookedPrice: 7.75, unitPrice: 7.5 }]).x, { qtyPacks: 4, unitPrice: 7.75, booked: true });
+  assert.deepEqual(phoneReceiveSeed([{ id: 'x', qtyPacks: 4, qtyReceived: 4, bookedPacks: 4, bookedPrice: 7.75, unitPrice: 7.5 }]).x, { qtyPacks: 4, unitPrice: 7.5, booked: true });
+  assert.deepEqual(phoneReceiveSeed(null), {});
+  // Receive again after the stock was booked: the sheet shows exactly the receipts sent then
+  assert.deepEqual(recvFromReceipts([{ line_id: 'b', qty_packs: 1, unit_price: 8 }], lines.slice(1, 2)).b, { qtyPacks: 1, unitPrice: 8 });
+  assert.deepEqual(recvFromReceipts([{ line_id: 'a', qty_packs: 3, unit_price: 4 }], lines).a, { qtyPacks: 3, unitPrice: 4, booked: true });
+  assert.doesNotMatch(HELD_LINE_WORDS, /[\u2013\u2014]|\btill\b/i);
+});
+
+// 15 Dec 2026 (review): a made to order cook is never due, so its row has no time line
+test('batchSubWords: done, overdue and due as before; a made to order cook says no time at all', () => {
+  const b = { dueTime: '10:00', assignee: 'Sam' };
+  assert.equal(batchSubWords(b, 'done', '09:40'), '✓ logged 09:40 · Sam');
+  assert.equal(batchSubWords(b, 'overdue'), 'overdue · due 10:00');
+  assert.equal(batchSubWords(b, 'due'), 'due 10:00');
+  assert.equal(batchSubWords({}, 'due'), 'today');
+  assert.equal(batchSubWords(b, 'toOrder'), '', 'never "due 10:00" over "Made to order here: no batch"');
+  // every made to order cook groups as toOrder, so the row is drawn with no time line
+  const g = groupBatches([{ id: 'm', madeToOrder: true, dueAtMs: 0, dueTime: '10:00' }], 1000);
+  assert.deepEqual(g.toOrder.map((x) => batchSubWords(x, x.status)), ['']);
+});
+
+test('phoneNotFinished: an order part booked already (any screen) asks no temperature and cannot be turned away', () => {
+  assert.equal(phoneNotFinished(null), false);
+  assert.equal(phoneNotFinished({ status: 'pending', orderLines: [{ qtyReceived: 0 }] }), false, 'nothing booked: the reading is asked');
+  assert.equal(phoneNotFinished({ status: 'accepted', orderLines: [] }), true, 'a goods in record of a try that did not finish');
+  assert.equal(phoneNotFinished({ status: 'pending', orderLines: [{ qtyReceived: 0, bookedPacks: 2 }] }), true, 'booked by its stock key (a Back Office Finish)');
+  assert.equal(phoneNotFinished({ status: 'pending', orderLines: [{ qtyReceived: 1 }] }), true);
+  assert.equal(phoneNotFinished({ status: 'pending', orderLines: [] }, [{ line_id: 'a', qty_packs: 1 }]), true, 'a try in this session whose stock was booked');
+  assert.doesNotMatch(NOT_FINISHED_NO_TEMP_WORDS, /[\u2013\u2014]|\btill\b/i);
 });

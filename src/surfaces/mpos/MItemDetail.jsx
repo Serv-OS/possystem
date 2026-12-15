@@ -17,7 +17,7 @@ import { Sx, money } from './MShellStyles';
 import { Icon } from '../../components/ServOSIcons';
 import { flowOrderedMods } from '../../lib/optionFlow';
 import { resolveItemPrice, planCartLine } from '../../lib/menuPricing';
-import { subitemNameIndex } from '../../lib/menuRules';
+import { optionItemLookup, resolveOptionItem } from '../../lib/menuRules';
 import { isOnceEach } from '../../lib/choiceKinds';
 import { groupsShownOn } from '../../lib/soldAs';
 
@@ -66,12 +66,10 @@ export default function MItemDetail({ item, onClose, onAdded }) {
   // name — is 86'd. Without this, 86'd items (e.g. Bueno) stayed selectable in
   // modifier groups (Box of 3).
   // 86 applies to every sub item, sold alone or not (lib/menuRules subitemNameIndex).
-  const subitemByName = useMemo(() => subitemNameIndex(menuItems), [menuItems]);
-  const resolveOptItemId = (opt) => {
-    if (opt?.itemId || opt?.item_id) return opt.itemId || opt.item_id;
-    const key = String(opt?.name || opt?.label || '').trim().toLowerCase();
-    return (key ? subitemByName.get(key)?.id : null) || null;
-  };
+  // 15 Dec 2026: the link first, the name only when the option has no link (lib/menuRules
+  // resolveOptionItem, the rule the till, kiosk and online use).
+  const optionLookup = useMemo(() => optionItemLookup(menuItems), [menuItems]);
+  const resolveOptItemId = (opt) => resolveOptionItem(opt, optionLookup).id;
   const optIs86 = (opt) => {
     const id = resolveOptItemId(opt);
     return !!id && eightySixIds.includes(id);

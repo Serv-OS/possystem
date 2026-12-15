@@ -258,6 +258,20 @@ export function groupsNeedRefresh(central) {
  *   lines     one per written value: { table, id, column, before, after, productId?, categoryId?, groupId? }
  *   problems  raw facts for msmHealth.js: { code, level, words, productId?, categoryId?, groupId? }
  */
+// 15 Dec 2026: the name rule (src/lib/menuRules.js rule 12, inline so this file stays import free;
+// msmPlanNames.test.js pins the two agree). Venue rows, snake_case.
+export const itemNameKey = (r) => String((r && (r.menu_name || r.name)) || '').trim().toLowerCase();
+export const inItemNameRule = (r) => !!r && r.archived !== true && !r.parent_id && (r.type || 'simple') !== 'spacer';
+// A column write that gives a row a new name (not only a new case or spaces), or brings it into
+// the rule: an archived row back on, a size made a product, a spacer made an item.
+function entersNameRule(row, column, value) {
+  if (column === 'name' || column === 'menu_name') return itemNameKey({ ...row, [column]: value }) !== itemNameKey(row);
+  if (column === 'archived') return row.archived === true && value !== true;
+  if (column === 'parent_id') return !!row.parent_id && !value;
+  if (column === 'type') return (row.type || 'simple') === 'spacer' && value !== 'spacer';
+  return false;
+}
+
 export function planSite({ central, touched, locationId: loc, orgId = null, venue, healMenus = false }) {
   const T0 = touched instanceof Map || (touched && touched.products instanceof Map) ? touched : touchedFromChanges(touched);
   const T = { groups: new Map(), groupSites: new Map(), options: new Map(), optionSites: new Map(), ...T0 };
@@ -303,6 +317,7 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
   const groupUpd = new Map();               // venue group id -> { id, set, options: [ops] }
   const insertedItems = new Set();
   const writtenItems = new Set();
+  const nameTouched = new Set();            // 15 Dec 2026: rows this plan renames or brings into the name rule (step 9)
   const writtenGroups = new Set();
   const newCategories = [];
   const adoptedCategories = [];             // 5.12.102: group categories mapped to the site's own (declared here: finish() can run early)
@@ -322,6 +337,7 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
     u.set[column] = value;
     map.set(row.id, u);
     lines.push({ table, id: row.id, column, before: clone(row[column]), after: clone(value), ...meta });
+    if (table === 'items' && entersNameRule(row, column, value)) nameTouched.add(row.id);
     row[column] = clone(value);
     if (table === 'items') writtenItems.add(row.id);
     return true;
@@ -1604,6 +1620,47 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
     const fresh = W.menus.insert.find((r) => r.id === venueMenuId);
     if (fresh) { fresh.is_default = true; if (mainRow) mainRow.is_default = true; }
     else if (mainRow && mainRow.is_active !== false) setCol('menus', mainRow, 'is_default', true, { defaultGuard: true });
+  }
+
+  // ── 9. One name, one item at a site (15 Dec 2026; src/lib/menuRules.js rule 12) ──
+  // No two live items at a site share a name: products and sub items alike (sizes, spacers and
+  // archived items are left out). Hot Chick & Twisted Burger had two sub items both called "Hot
+  // Chick Miso Mayo", and an option showed the other one's picture. A publish may not MAKE such a
+  // pair: a row it adds here (a product, or a sub item an option needs), renames, brings back or
+  // turns into an item, whose name another live item here already has (one of the site's own, or
+  // another Multi site menu product). Two items that shared a name before this publish are left as
+  // they are (Back Office lists them for the site to rename). Blocks with words; nothing is written.
+  // RELEASE: the Review and publish screen runs this in the browser as soon as the web app deploys,
+  // but a scheduled or server run only has it once msm-publish is redeployed (edge functions are
+  // deployed by hand, from the merged commit; then scripts/check-deploys.mjs).
+  {
+    const byKey = new Map();
+    for (const r of applied.items) {
+      if (!inItemNameRule(r)) continue;
+      const k = itemNameKey(r);
+      if (!k) continue;
+      if (!byKey.has(k)) byKey.set(k, []);
+      byKey.get(k).push(r);
+    }
+    const productOf = (id) => { for (const x of psBy.values()) if (x.venue_item_id === id) return productById.get(x.product_id) || null; return null; };
+    const said = new Set();
+    for (const id of [...insertedItems, ...nameTouched]) {
+      const r = vItemById.get(id);
+      if (!inItemNameRule(r)) continue;
+      const k = itemNameKey(r);
+      const same = byKey.get(k) || [];
+      if (same.length < 2 || said.has(k)) continue;
+      said.add(k);
+      const other = same.find((x) => x.id !== id);
+      const p = productOf(id);
+      const otherP = productOf(other.id);
+      const shown = String(r.menu_name || r.name || '').trim();
+      const mine = p ? pname(p) : shown;
+      const words = otherP
+        ? `Two products in the Multi site menu would both be called "${shown}" at this site. Two items at one site cannot share a name. Rename one of them in the Multi site menu, then publish again. Nothing was changed.`
+        : `This site already has its own "${String(other.menu_name || other.name || '').trim()}" (not in the Multi site menu), and this publish would add "${mine}" with the same name. Two items at one site cannot share a name. Bring the site's own one in from the Sites tab and link it, or rename one of them, then publish again. Nothing was changed.`;
+      problem('name_taken', 'block', words, { productId: p ? p.id : null, venueItemId: id, otherVenueItemId: other.id });
+    }
   }
 
   return finish(false);

@@ -13,7 +13,7 @@
 
 import { useMemo, useState } from 'react';
 import { kitchenClient, supabase } from '../../lib/supabase';
-import { useRecipeCard, buildRows, cardSteps, cardKcalWords, useByWords, portionHeading, RECIPE_CARD_REFUSED } from '../../lib/recipeCard';
+import { useRecipeCard, buildRows, cardSteps, cardKcalWords, useByWords, portionHeading, cardPortionWords, RECIPE_CARD_REFUSED } from '../../lib/recipeCard';
 // useByFrom is a plain date helper, not a hook: renamed here so the hooks lint does not read it as one.
 import { ppdsLabelDoc, useByFrom as labelUseByDate, labelCols } from '../../lib/stock/batchLabel.js';
 import { printLabel } from '../../lib/labelPrint.js';
@@ -67,7 +67,7 @@ export default function KdsRecipeCard({ locationId, menuItemId, onClose, onPrint
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={monoLabel}>RECIPE CARD</div>
           <div style={{ font: `800 34px/1.1 ${SANS}`, color: '#fff', marginTop: 6, overflowWrap: 'anywhere' }}>{card?.name || (loading ? 'Loading' : 'Recipe card')}</div>
-          {card?.portion_words && <div style={{ ...muted, marginTop: 4 }}>{card.portion_words}</div>}
+          {cardPortionWords(card) && <div style={{ ...muted, marginTop: 4 }}>{cardPortionWords(card)}</div>}
         </div>
         <button type="button" className="kds-ghost" onClick={onClose} style={ghostBtn(false)}>Close</button>
       </div>

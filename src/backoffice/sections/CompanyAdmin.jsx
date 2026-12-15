@@ -185,6 +185,9 @@ export default function CompanyAdmin() {
     // venue also offers to pull anything that did not arrive.
     pullSharedProductsTo(loc.id).then((r) => {
       if (r?.total) console.info(`[CompanyAdmin] ${r.ok.length}/${r.total} shared products copied to the new venue`);
+      // One name, one item at a site: a product the new venue already has by name is not copied.
+      // The venue's Items list offers to pull it, and Pull says why in words.
+      if (r?.nameTaken?.length) console.info('[CompanyAdmin] held back by a name already at the new venue:', r.nameTaken.slice(0, 5).join(' '));
       if (r?.failed?.length) reportSave('shared products for the new venue', new Error(r.failed.slice(0, 3).map((f) => `${f.item.menuName || f.item.name}: ${f.error}`).join('; ')));
     }).catch((e) => reportSave('shared products for the new venue', e));
     setTab('org-detail');

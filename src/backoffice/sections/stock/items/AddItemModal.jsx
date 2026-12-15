@@ -10,6 +10,9 @@
  * Three saves, in order: stock_save_item (with the sites, or local), stock_save_pack (the pack
  * people use as the count and buy default), stock_save_supplier_item when a supplier was picked.
  * When a later one fails the item stays saved and the words say what did not.
+ *
+ * A picked supplier with agreed prices (Accept price changes unticked) also shows Agreed until and
+ * Allowed difference % (agreedPriceRules.js), checked before anything saves and sent with its pack.
  */
 
 import { useEffect, useMemo, useState } from 'react';
@@ -22,6 +25,9 @@ import { useStockScope } from '../../../StockScope';
 import { Btn, Modal, SiteChecklist, Field, ui } from '../stockUi';
 import UnitOptions from '../UnitOptions';
 import { useSiteTaxWords } from '../useSiteRegion';
+import { agreedPatch } from '../../../../lib/stock/agreedPriceRules';
+import AgreedTermsFields from './AgreedTermsFields';
+import { useVenueToday } from '../useVenueToday';
 
 // 5.12.57: the units of the site the item is for (a US site: US volume units first)
 function UnitPick({ value, onChange, label, siteId = null }) {
@@ -35,6 +41,7 @@ function UnitPick({ value, onChange, label, siteId = null }) {
 const BLANK = {
   name: '', kind: 'PURCHASED', categoryId: '', type: '', baseUnit: 'each', packName: '', packSize: '',
   supplierId: '', supplierProductName: '', packQty: '1', innerQty: '', innerUnit: 'each', price: '', allergens: [],
+  agreed_until: '', allowed_diff_pct: '',
 };
 const twoCol = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '0 16px' };
 
@@ -72,14 +79,21 @@ export default function AddItemModal({ orgCtx = null, local = false, presetSites
         after = r.data?.next || null;
         if (!after) break;
       }
-      if (live) setSups(all.map((s) => ({ id: s.id, name: s.name })));
+      if (live) setSups(all.map((s) => ({ id: s.id, name: s.name, agreed: s.accepts_price_changes === false })));
     })();
     return () => { live = false; };
   }, [orgId, localSiteId]);
 
+  // agreed prices: the two boxes show for a picked supplier whose Accept price changes box is unticked
+  const agreedHere = !!form.supplierId && sups.some((x) => x.id === form.supplierId && x.agreed);
+  const today = useVenueToday(unitSite);
+
   const save = async () => {
     const plan = addItemPlan(form, { local, siteIds: chosen, localSiteId });
     if (plan.error) { setError(plan.error); return; }
+    const agreed = agreedPatch(form, agreedHere && !!plan.si);
+    if (agreed.problem) { setError(agreed.problem); return; }
+    if (plan.si) Object.assign(plan.si, agreed.patch);
     // Drop 2 (contract 3.4): with a supplier picked, the allergen chips go on the supplier pack (what
     // is in it comes from what you buy); the database rolls them up to the item. With no supplier they
     // stay on the item as before.
@@ -173,6 +187,7 @@ export default function AddItemModal({ orgCtx = null, local = false, presetSites
           <Field label="Price" hint={`What the supplier charges for that pack, before ${tw.tax}.`}>
             <input type="number" min="0" step="any" value={form.price} onChange={(e) => set('price', e.target.value)} aria-label="Price" style={{ ...ui.input, width: 140 }} />
           </Field>
+          {agreedHere && <AgreedTermsFields value={form} onChange={set} today={today} />}
         </>
       )}
 

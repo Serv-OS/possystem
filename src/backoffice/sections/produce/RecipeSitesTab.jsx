@@ -28,6 +28,7 @@ import { siteRowModel, pctWords, tickWords, untickWords, notYetWords, HOW_CHOICE
 import { sellableMenuItems, suggestTillProduct } from '../../../lib/stock/recipeMatch';
 import { headOfficeGpTarget } from '../../../lib/hq/targets';
 import { useHeadOfficeTargets } from './useHeadOfficeTargets';
+import usePortionsRule from './usePortionsRule';
 import { Btn, Pill, Modal, Notice, TableWrap, Th, SavedTick, useConfirm, uiSv as ui } from '../stock/stockUi';
 
 const tdStyle = { padding: '9px 10px', borderBottom: '1px solid var(--bdr)', fontSize:16, verticalAlign: 'top' };
@@ -45,6 +46,7 @@ export default function RecipeSitesTab({ detail, editable = false, reload, focus
   const madeRecipe = (recipe.kind || 'dish') !== 'dish';
   const sites = useMemo(() => [...(sc.sites || []), ...(sc.showClosed ? (sc.closedSites || []) : [])], [sc.sites, sc.closedSites, sc.showClosed]);
   const hoRows = useHeadOfficeTargets(sc.orgId);
+  const yieldLive = usePortionsRule();
   const [costs, setCosts] = useState({ key: null, map: null, error: null });
   const [menus, setMenus] = useState({});   // siteId -> 'loading' | [{ id, name, price }]
   const [busy, setBusy] = useState(null);
@@ -87,8 +89,9 @@ export default function RecipeSitesTab({ detail, editable = false, reload, focus
   const models = useMemo(() => {
     const map = costs.key === costKey ? costs.map : null;
     // 5.12.204: a recipe with no Target GP of its own is judged against the Head office target at each site
-    return sites.map((s) => siteRowModel(s, detail, map, hoRows ? headOfficeGpTarget(hoRows, s.id) : null));
-  }, [sites, detail, costs, costKey, hoRows]);
+    // 5.12.304: yieldLive, whether this database divides a sale by the portions (the plate follows it)
+    return sites.map((s) => siteRowModel(s, detail, map, hoRows ? headOfficeGpTarget(hoRows, s.id) : null, yieldLive));
+  }, [sites, detail, costs, costKey, hoRows, yieldLive]);
 
   const loadMenu = useCallback(async (siteId) => {
     if (!siteId || menus[siteId]) return;
@@ -217,6 +220,7 @@ export default function RecipeSitesTab({ detail, editable = false, reload, focus
                       {menu === 'loading' && <option value="" disabled>Loading…</option>}
                     </select>
                     {savedKey === `${m.siteId}|product` && <SavedTick />}
+                    {m.wholeBatchSale && <div style={{ fontSize: 15, color: 'var(--amber, #F5A623)', whiteSpace: 'normal', marginTop: 4, maxWidth: 280 }}>{m.wholeBatchSale}</div>}
                   </td>
                   <td style={{ ...tdStyle, ...num }}>{m.salePrice != null ? money(m.salePrice, m.currency) : <span style={grey}>No price</span>}</td>
                   <td style={{ ...tdStyle, ...num }}>

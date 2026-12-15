@@ -4,7 +4,7 @@ import { ALLERGENS } from '../data/seed';
 import { money } from '../lib/currency';
 import { orderOptionFlow, flowOrderedMods } from '../lib/optionFlow';
 import { resolveItemPrice } from '../lib/menuPricing';
-import { sizeOrMainOptions, modifierGroupRequired, instructionGroupMin } from '../lib/menuRules';
+import { sizeOrMainOptions, modifierGroupRequired, instructionGroupMin, optionPicture, resolveOptionItem } from '../lib/menuRules';
 import { Icon } from './ServOSIcons';
 import { isOnceEach } from '../lib/choiceKinds';
 import { groupsShownOn } from '../lib/soldAs';
@@ -20,16 +20,11 @@ import { stockGivenBack } from '../lib/comboLines';
 // v5.5.189: resolve the menu item ID for a modifier option.
 // Options created from sub-items after v5.5.189 carry an explicit `itemId`.
 // For older options or manually-created ones, fall back to name matching.
+// 15 Dec 2026: the one rule every screen uses (lib/menuRules resolveOptionItem): the link
+// (itemId, or item_id) first, a sub item of the same name only when the option has no link.
 function resolveOptItemId(opt, menuItems) {
   if (!opt || !menuItems) return null;
-  if (opt.itemId) return opt.itemId;
-  const name = (opt.name || opt.label || '').toLowerCase();
-  if (!name) return null;
-  const match = menuItems.find(i =>
-    i.type === 'subitem' && !i.archived &&
-    (i.menuName || i.name || '').toLowerCase() === name
-  );
-  return match?.id || null;
+  return resolveOptionItem(opt, menuItems).id;
 }
 
 // v5.7.27 — edit mode: the SAME flow reconfigures an EXISTING order line
@@ -530,17 +525,18 @@ function VariantStep({ item, variantChildren, onPick, priceOf = null, priceWords
 
 // ── Modifier step: sequential groups ─────────────────────────────────────────
 function ModifierStep({ modGroups, instGroups, flowOrder = null, allModDefs, menuItems, optionRows = menuItems, eightySixIds = [], dailyCounts = {}, selections, instSelections, qty, notes, missingRequired = [], onToggleSingle, onAddMulti, onRemoveMulti, onQtyChange, onToggleInst, onQty, onNotes }) {
-  // Resolve image for a modifier option: option's own image > matching sub-item image
+  // Resolve image for a modifier option (lib/menuRules optionPicture, the kiosk's rule): the
+  // option's own image, else the item it is LINKED to (itemId), else a sub item of the same name
+  // (lib/menuRules resolveOptionItem: the name only when the option has no link).
+  // 15 Dec 2026: this used the name only, so two sub items with the same name showed the wrong
+  // one's picture. It reads optionRows (the store's every row), as 86 and stock do: the
+  // `menuItems` prop is the POS's product list, which leaves out every sub item that is only an
+  // option, so the link found nothing there and the picture came from a sold alone item of the
+  // same name, or was missing (15 Dec 2026 review).
   const resolveOptImage = (opt) => {
     if (opt.image) return opt.image;
-    if (!menuItems) return null;
-    const name = opt.name || opt.label || '';
-    const match = menuItems.find(i =>
-      i.type === 'subitem' &&
-      !i.archived &&
-      (i.menuName || i.name || '').toLowerCase() === name.toLowerCase()
-    );
-    return match?.image || null;
+    if (!optionRows) return null;
+    return optionPicture(opt, resolveOptionItem(opt, optionRows));
   };
   const hasContent = modGroups.length > 0 || instGroups.length > 0;
   if (!hasContent) {

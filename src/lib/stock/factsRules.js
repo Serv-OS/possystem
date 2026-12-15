@@ -22,6 +22,7 @@
 import { ALLERGENS } from '../../data/seed.js';
 import { UK_ALLERGENS, normaliseAllergenId, orderIds } from '../kioskAllergens.js';
 import { fmtVenueDate } from '../venueDate.js';
+import { agreedCopy } from './agreedPriceRules.js';
 
 // ── allergens ─────────────────────────────────────────────────────────────────
 
@@ -274,7 +275,7 @@ const copyNum = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? n
  * Make it a new item (contract 3.4, decision 7): { item, sites, si, error }.
  *   item   the new company item: the same base unit, category and type as this one
  *   sites  [{ location_id, on: true }] from the ticked sites (the supplier item's sites pre ticked)
- *   si     a copy of the supplier item with its facts, for saveSupplierItem under the new item
+ *   si     a copy of the supplier item with its facts and agreed terms, for saveSupplierItem under the new item
  * Nothing moves between items: the old supplier item is archived by the caller, never deleted.
  */
 export function makeNewItemPlan(detail, si, { name = null, siteIds = [] } = {}) {
@@ -307,6 +308,8 @@ export function makeNewItemPlan(detail, si, { name = null, siteIds = [] } = {}) 
     diets: f.diets,
     ingredients_text: f.ingredients_text || null,
     nutrition: f.nutrition,
+    // agreed prices: the pack keeps its Agreed until and Allowed difference under the new item
+    ...agreedCopy(s),
   };
   return { item: newItem, sites: ticked.map((id) => ({ location_id: id, on: true })), si: copy, error: null };
 }

@@ -5,6 +5,8 @@
 // 5.12.73 (7 Nov 2026): each credit note shows its Xero mark (In Xero, Failed, Sending) from the sync
 // log and a Send to Xero button at a connected site; the 15 minute job sends new ones by itself when
 // the site's switch is on (Back Office, Xero, Connection).
+// 14 Dec 2026 (owner's rule: no feature only for many sites): a one site company opens it too, with no
+// Site column (one site) and no Site choice in a new request.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useStore } from '../../../store';
@@ -37,6 +39,7 @@ export default function Credits({ orgCtx = null }) {
   const fetchPage = useCallback((after) => stockApi.creditsPage({ orgId: sc.orgId, sites, status: tab, after }), [sc.orgId, sites, tab]);
   const p = usePaged(fetchPage, `${sc.orgId}|${sites ? sites.join(',') : 'all'}|${tab}`);
   const editor = sc.canEditCompany('purchasing');
+  const one = !sc.multi; // one site company: no Site column
   // 5.12.73: the Xero mark of every credit note on the page, per site (a site may not be connected).
   const [xeroDocs, setXeroDocs] = useState({});       // noteId -> 'busy' | { link } | { error }
   const [xeroSites, setXeroSites] = useState({});     // locationId -> connected
@@ -108,15 +111,15 @@ export default function Credits({ orgCtx = null }) {
       <ErrorLine error={p.error} />
       {p.loading ? <EmptyLine>Loading…</EmptyLine> : !p.rows.length && !p.error ? <EmptyLine>Nothing here.</EmptyLine> : (
         <TableWrap minWidth={900}>
-          <thead><tr><Th>Site</Th><Th>Supplier</Th><Th>Reason</Th><Th right>Asked</Th><Th right>Credited</Th><Th>Emailed</Th><Th>Status</Th><Th> </Th></tr></thead>
+          <thead><tr>{!one && <Th>Site</Th>}<Th>Supplier</Th><Th>Reason</Th><Th right>Asked</Th><Th right>Credited</Th><Th>Emailed</Th><Th>Status</Th><Th> </Th></tr></thead>
           <tbody>
             {p.rows.map((r) => {
               const pl = creditPill(r.status);
               const credited = (r.notes || []).reduce((s, n) => s + (Number(n.amount) || 0), 0);
               return (
                 <tr key={r.id}>
-                  <Td strong>{r.site_name || sc.siteName(r.location_id)}</Td>
-                  <Td>{r.supplier_name || ''}</Td>
+                  {!one && <Td strong>{r.site_name || sc.siteName(r.location_id)}</Td>}
+                  <Td strong={one}>{r.supplier_name || ''}</Td>
                   <Td>{creditReasonWords(r.reason)}{(r.lines || []).length ? <div style={ui.sub}>{r.lines.length} line{r.lines.length === 1 ? '' : 's'}</div> : null}</Td>
                   <Td num>{moneyWords(r.amount, symbolOf(r.location_id))}</Td>
                   <Td num grey>

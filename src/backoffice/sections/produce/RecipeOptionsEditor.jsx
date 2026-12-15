@@ -21,7 +21,8 @@ import { ItemSearch, SearchPick } from './RecipeLinesEditor';
 
 const BLANK = Object.freeze({ kind: 'replace', option_name: '', option_company_item_id: null, option_item_name: '', option_msm_product_id: null, msm_name: '', replaces_item_id: '', removes_item_id: '' });
 
-export default function RecipeOptionsEditor({ detail, editable = false, reload }) {
+// oneSite: a one site company has no Multi site menu, so the Menu product box is left out (5.12.304).
+export default function RecipeOptionsEditor({ detail, editable = false, reload, oneSite = false }) {
   const sc = useStockScope();
   const showToast = useStore((s) => s.showToast);
   const say = (words, tone = 'success') => { try { showToast?.(words, tone); } catch { /* no toast, no harm */ } };
@@ -195,10 +196,12 @@ export default function RecipeOptionsEditor({ detail, editable = false, reload }
             <Field label="Option name" hint="As the customer sees it on the POS ('Oat milk', 'No cheese'). Each site's own option is found by this name when nothing else matches.">
               <input value={f.option_name} onChange={(e) => upd({ option_name: e.target.value })} style={ui.input} aria-label="Option name" />
             </Field>
-            <Field label="Menu product (optional)" hint="The option product in the Multi site menu, so every site's own option is found at once.">
-              <SearchPick label={f.msm_name} placeholder="Search the Multi site menu" search={searchMenuProducts} allowClear clearWords="No menu product"
-                onPick={(r) => upd({ option_msm_product_id: r?.id || null, msm_name: r?.name || '', option_name: f.option_name || r?.name || '' })} />
-            </Field>
+            {!oneSite && (
+              <Field label="Menu product (optional)" hint="The option product in the Multi site menu, so every site's own option is found at once.">
+                <SearchPick label={f.msm_name} placeholder="Search the Multi site menu" search={searchMenuProducts} allowClear clearWords="No menu product"
+                  onPick={(r) => upd({ option_msm_product_id: r?.id || null, msm_name: r?.name || '', option_name: f.option_name || r?.name || '' })} />
+              </Field>
+            )}
           </div>
           {problem && <div style={{ marginBottom: 8 }}><Notice tone="bad">{problem}</Notice></div>}
           <div style={{ ...ui.row, justifyContent: 'flex-end' }}>

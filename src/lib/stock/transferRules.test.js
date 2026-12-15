@@ -272,7 +272,8 @@ test('pin: deliveries land in the chosen area, else the receiving area (purchasi
   const src = code(read('./purchasing.js'));
   assert.match(src, /import \{ fetchReceivingArea \} from '\.\/areas\.js';/);
   assert.match(src, /async function landingArea\(locationId, chosen\) \{\s+if \(chosen\) return chosen;\s+const \{ data \} = await fetchReceivingArea\(locationId\);\s+return data \|\| null;/);
-  assert.match(src, /export const receivePurchaseOrder = async \(poId, locationId = null, receipts = null, \{ areaId = null \} = \{\}\)/);
+  // round 3 (14 Dec 2026): again names the button that tries again, for the words when the order did not save
+  assert.match(src, /export const receivePurchaseOrder = async \(poId, locationId = null, receipts = null, \{ areaId = null, again = 'Finish' \} = \{\}\)/);
   assert.match(src, /export const postInvoice = async \(header, lines, locationId = null, \{ areaId = null \} = \{\}\)/);
   // v5.11.84 (multi site stock Drop 0): both receive paths are the one database call only (the old
   // browser applyReceipt is gone), and each passes the landing area to it.
@@ -286,15 +287,21 @@ test('pin: deliveries land in the chosen area, else the receiving area (purchasi
 
 test('pin: the Ops tablet accept path and the Back Office panels go through receivePurchaseOrder / postInvoice with the landing area', () => {
   const ops = code(read('../ops/data.js'));
-  assert.match(ops, /receivePurchaseOrder\(poId, locationId\)/, 'the tablet passes no area: receivePurchaseOrder resolves the receiving area itself');
+  assert.match(ops, /receivePurchaseOrder\(poId, locationId, null, \{ again: 'Accept' \}\)/, 'the tablet passes no area: receivePurchaseOrder resolves the receiving area itself');
   // v5.11.96 (Drop 3, contract 3.2): today's Orders and Invoices screens moved whole into purchasing/
+  // 14 Dec 2026 (the one way to receive): Orders > Accept delivery opens the receive panel Deliveries uses,
+  // which sends the area picked in Lands in; the receiving area is picked first (receiveRules.landingChoice)
   const po = read('../../backoffice/sections/purchasing/PurchaseOrdersSite.jsx');
-  assert.match(po, /receivePurchaseOrder\(draft\.id, locId, receipts, \{ areaId: landArea \|\| null \}\)/);
-  assert.match(po, /setLandArea\(areas\.find\(a => a\.isReceiving\)\?\.id \|\| ''\)/, 'the Lands in dropdown defaults to the receiving area');
+  assert.match(po, /\{receiving && <ReceivePanel po=\{receiving\} /);
+  const panel = read('../../backoffice/sections/purchasing/ReceivePanel.jsx');
+  // 15 Dec 2026 (review): the receipts are the panel's figures, or the first try's once the stock was booked
+  assert.match(panel, /const receipts = retry \|\| receiptsOf\(lines, got, asked\);/);
+  assert.match(panel, /receivePurchaseOrder\(po\.po_id, loc, receipts, \{ areaId: areaIdOf\(landArea\) \}\)/);
+  assert.match(panel, /setLandArea\(landingChoice\(list\)\.initial\);/, 'the Lands in dropdown defaults to the receiving area');
   const inv = read('../../backoffice/sections/purchasing/InvoicesSite.jsx');
   assert.match(inv, /locId, \{ areaId: landArea \|\| null \}\)/);
   // the two older screens carry dashes from before; only the lines this change added are checked
-  for (const f of [po, inv]) for (const line of f.split('\n')) if (/landArea|Lands in/.test(line)) noDashes(line, 'Lands in');
+  for (const f of [po, panel, inv]) for (const line of f.split('\n')) if (/landArea|Lands in/.test(line)) noDashes(line, 'Lands in');
   noDashes(read('../../backoffice/sections/StockTransfers.jsx'), 'StockTransfers.jsx');
 });
 
