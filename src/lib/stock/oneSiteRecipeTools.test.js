@@ -14,7 +14,9 @@ import {
   cloneSites, cloneRequest, cloneDoneWords, portionsShown, portionsInput, costingDraft, siteLineCost,
   keepOpen, holdsUnsavedChanges, SWAP_WAITS, allPortionsLabel, sizesNoteWords, sizesDoneWords, cloneProblemWords,
   cloneMadeItemWords, madeItemSharedWords, sellsAsHint, NO_FREE_PRODUCTS, afterRecipesRead, RECIPE_CLOSED_NOT_READ, RECIPES_NOT_READ,
+  savedFirstWords, COST_UNREADABLE, yieldUnitForMade,
 } from './oneSiteRecipeTools.js';
+import { runRecipeSave } from './companyData.js';
 import { setPortionsRuleLive } from './portionsRule.js';
 
 // The rule as it is once 20270129a has run (the screens ask the database: portionsRule.js). Before it,
@@ -83,6 +85,25 @@ test('Usable %: a line sends its usable_pct; blank is 100; 0 and over 100 are re
   assert.equal(unusablePctLine({ lines: [{ qty: 1, usablePct: '90' }, { qty: 2, usablePct: '0' }] }).index, 1);
   assert.equal(unusablePctLine({ lines: [{ qty: 0, usablePct: '0' }] }), null, 'a line with no amount is not saved, so it is not checked');
   assert.equal(withUsableDefaults({ lines: [{ usablePct: '' }, { usablePct: 70 }] }).lines[0].usablePct, 100);
+});
+
+test('Usable % of 0 or a minus number: the header shows plain words, never the engine error with an item id (review)', () => {
+  // A person types 0 (or 00 on the way to 0.5, or -5): the live cost reads it as 100, the line shows a dash,
+  // and Save stops with plain words. Before the fix computeRecipe threw 'usablePct must be > 0 (line "<id>")'
+  // and the header printed it where Plate cost and GP go.
+  const ctx = { itemsById: { beef: { id: 'beef', kind: 'PURCHASED', baseUnit: 'g', currentCost: 0.01, itemConversions: [] } }, recipesByOutputItem: {} };
+  for (const v of ['0', '00', '-5', 0]) {
+    const d = { recipeType: 'MENU', yieldQty: 1, yieldUnit: 'each', wastagePct: 0, lines: [{ componentItemId: 'beef', qty: 100, unit: 'g', usablePct: v }] };
+    assert.equal(withUsableDefaults(d).lines[0].usablePct, 100, `${v} reads as 100 for the live cost`);
+    const r = computeRecipe(costingDraft(d, true), { baseUnit: 'each' }, ctx, new Set(), 'dine-in');
+    assert.equal(r.plateCost.toFixed(2), '1.00', `${v}: the plate still costs`);
+    assert.equal(unusablePctLine(d).error, 'Usable % is a number above 0, up to 100.', `${v}: Save stops with words`);
+  }
+  assert.equal(withUsableDefaults({ lines: [{ usablePct: '80' }] }).lines[0].usablePct, '80', 'a real value is kept');
+  // the header never prints the engine's own text
+  assert.equal(COST_UNREADABLE, 'The cost cannot be worked out yet. Check the amount and unit of each line, and the Yield.');
+  assert.match(SITE_FILE, /if \(cost\?\.error\) return <div[^>]*>\{COST_UNREADABLE\}<\/div>;/);
+  assert.doesNotMatch(SITE_FILE, /\{cost\.error\}/);
 });
 
 test('Usable %: the plate cost counts it, and the screen has the box on every line', () => {
@@ -187,6 +208,11 @@ test('Clone: a copy with every line, on the one site, sold as a POS product with
   // a batch copy never names a POS product
   const batch = { recipe: { id: CO, name: 'Sauce', kind: 'batch', output_item_id: ITEM, yield_qty: 5, yield_unit: 'l' }, lines: dishDetail().lines };
   assert.equal(cloneRequest(batch, 'Sauce 2', LOC, 'mi-9').sites[0].menu_item_id, null);
+  // review: a batch or prep copy starts with no made item (as Make sizes makes its copies), so the
+  // original made item keeps its own cost and what its sales take until the chef picks another
+  assert.equal(cloneRequest(batch, 'Sauce 2', LOC).recipe.output_item_id, null);
+  assert.equal(cloneRequest(batch, 'Sauce 2', LOC).recipe.recipe_type, 'BATCH');
+  assert.equal(batch.recipe.output_item_id, ITEM, 'the recipe copied keeps its made item');
   assert.equal(cloneRequest(dishDetail(), 'x', null), null, 'no site, no copy');
   const c = fakeClient();
   await createStockApi(c).saveRecipe(req);
@@ -244,17 +270,27 @@ test('Clone and Make sizes make a dish with no POS product: the screen lists it 
   assert.match(SITE_FILE, /upd\('menuItemId', e\.target\.value\)/);
 });
 
-test('Clone of a prep or batch: the box and the toast say the copy makes the same made item (review)', () => {
-  // The prep plan asks for the whole need of a made item for each recipe that makes it, so a copy left
-  // making Bolognese asks for Bolognese twice. A dish copy is unchanged.
+test('Clone of a prep or batch: the copy starts with no made item, and the box and the toast say so (review)', () => {
+  // The database costs a made item, and makes it to order, from the newest saved recipe that makes it
+  // (_stock_explode_made, stock_co__made_cost), so a copy that kept the made item would set the original
+  // item's cost and what its sales take once saved. The copy waits under Prep for its own made item.
   assert.equal(cloneDoneWords('Bolognese (copy)', '', { kind: 'batch', madeName: 'Bolognese' }),
-    'Bolognese (copy) saved under Prep. It makes Bolognese too: pick another made item for it, or the prep plan asks for Bolognese twice.');
-  assert.match(cloneDoneWords('Dough 2', '', { kind: 'prep', madeName: 'Pizza dough' }), /^Dough 2 saved under Prep\. It makes Pizza dough too/);
+    'Bolognese (copy) saved under Prep with no made item yet. Open it, pick the made item it produces and save it.');
+  assert.match(cloneDoneWords('Dough 2', '', { kind: 'prep', madeName: 'Pizza dough' }), /^Dough 2 saved under Prep with no made item yet\./);
   assert.doesNotMatch(cloneDoneWords('Sauce 2', '', { kind: 'batch' }), /with no POS product/, 'a batch is never sold as a POS product');
-  assert.match(cloneDoneWords('Sauce 2', '', { kind: 'batch' }), /It makes the same made item too/);
   assert.equal(cloneDoneWords('Margherita (copy)', 'Margherita 12 inch', { kind: 'dish', madeName: 'x' }), 'Margherita (copy) saved. It sells as Margherita 12 inch.');
-  assert.equal(cloneMadeItemWords('Bolognese'), 'The copy makes Bolognese too. Once it is saved, pick another made item for it under Prep, or the prep plan asks for Bolognese twice.');
-  assert.match(cloneMadeItemWords(''), /^The copy makes the same made item too\./);
+  assert.equal(cloneMadeItemWords('Bolognese'), 'The copy starts with no made item, so Bolognese keeps its own cost and prep plan. Once the copy is saved, open it under Prep and pick the made item it produces.');
+  assert.match(cloneMadeItemWords(''), /^The copy starts with no made item, so the item this recipe makes keeps its own cost/);
+  // the copy is listed under Prep asking for its made item, and its Save waits for one
+  assert.match(SITE_FILE, /'No made item yet: open it and pick one'/);
+  assert.match(SITE_FILE, /if \(draft\.recipeType !== 'MENU' && !draft\.outputItemId\) \{ showToast/);
+  // picking the made item keeps the copy's own yield unit when it is the same measure (10 l of Bolognese
+  // kept in ml stays 10 l); a new prep at 1 each takes the item's unit, as before
+  assert.equal(yieldUnitForMade('l', 'ml'), 'l');
+  assert.equal(yieldUnitForMade('kg', 'g'), 'kg');
+  assert.equal(yieldUnitForMade('each', 'g'), 'g');
+  assert.equal(yieldUnitForMade('', 'ml'), 'ml');
+  assert.match(SITE_FILE, /if \(it\) setDraft\(d => \(\{ \.\.\.d, yieldUnit: yieldUnitForMade\(d\.yieldUnit, it\.baseUnit\) \}\)\);/);
   // the modal: the warning shows for a prep or batch only, and the toast is a warning for one
   assert.match(CLONE_FILE, /\{!isDish && <Notice tone="warn">\{cloneMadeItemWords\(madeName\)\}<\/Notice>\}/);
   assert.match(CLONE_FILE, /say\(cloneDoneWords\(name\.trim\(\), soldAs, \{ kind, madeName \}\), isDish \? 'success' : 'warning'\)/);
@@ -272,9 +308,9 @@ test('a prep or batch whose made item another recipe here makes too says so unde
     { id: 'e', name: 'Spag bol', recipeType: 'MENU', outputItemId: 'bol' },
   ];
   assert.equal(madeItemSharedWords(recipes[1], recipes, name),
-    'Another recipe here, Bolognese, makes Bolognese too, so the prep plan asks for Bolognese twice. Pick another made item, or remove the recipe you do not use.');
+    'Another recipe here, Bolognese, makes Bolognese too, so the prep plan asks for Bolognese twice, and its cost and what its sales take follow whichever of them was saved last. Pick another made item, or remove the recipe you do not use.');
   assert.equal(madeItemSharedWords(recipes[2], recipes, name), null, 'the only recipe making dough');
-  assert.equal(madeItemSharedWords({ id: null, recipeType: 'BATCH', outputItemId: 'bol' }, recipes, name)?.startsWith('2 other recipes here make Bolognese too, so the prep plan asks for Bolognese 3 times.'), true, 'a new recipe');
+  assert.equal(madeItemSharedWords({ id: null, recipeType: 'BATCH', outputItemId: 'bol' }, recipes, name)?.startsWith('2 other recipes here make Bolognese too, so the prep plan asks for Bolognese 3 times,'), true, 'a new recipe');
   assert.equal(madeItemSharedWords(recipes[4], recipes, name), null, 'a dish makes no item');
   assert.equal(madeItemSharedWords({ id: 'z', recipeType: 'PREP', outputItemId: null }, recipes, name), null, 'no made item yet');
   assert.equal(madeItemSharedWords(null, recipes, name), null);
@@ -310,14 +346,45 @@ test('a read of the recipes that failed keeps the lists, makes saving wait, and 
   assert.match(body, /if \(after\.closeDraft\) \{ setDraft\(null\); setSelectedKey\(null\); \}/);
   assert.match(body, /showToast\?\.\(after\.toast, 'error'\);/);
   assert.match(SITE_FILE, /if \(locked \|\| readFailed\) return;/, 'Save waits');
-  assert.match(SITE_FILE, /disabled=\{saving \|\| locked \|\| readFailed\}/);
+  assert.match(SITE_FILE, /disabled=\{saving \|\| frozen\}/);
+  // review: every box of the open recipe waits too (frozen), so Try again, which puts the saved recipe on
+  // screen, never throws away what was typed while the read was failing
+  assert.equal(RECIPES_NOT_READ, 'The recipes could not be read, so changes wait. Check the connection, then press Try again.');
+  assert.match(SITE_FILE, /const frozen = locked \|\| readFailed;/);
+  const editor = SITE_FILE.slice(SITE_FILE.indexOf('aria-label="Sells as"') - 200, SITE_FILE.indexOf('<OneSiteRecipeTools draft='));
+  for (const box of ['aria-label="Sells as"', 'aria-label="Portions this recipe makes"', "upd('gpTargetPct'", "upd('name'", "upd('outputItemId'", "upd('yieldQty'", "upd('wastagePct'", "upd('shelfLifeDays'",
+    "updLine(i, 'qty'", "updLine(i, 'unit'", "updLine(i, 'usablePct'", 'rmLine(i)', "updLine(i, 'orderTypes'", 'onPick={addLine}', "upd('method'"]) {
+    const at = editor.indexOf(box);
+    assert.ok(at > -1, box);
+    const tag = editor.slice(editor.lastIndexOf('<', at), at + 400);
+    assert.match(tag.slice(tag.indexOf('disabled=')), /^disabled=\{frozen/, `${box} is read only while the read failed`);
+  }
+  assert.doesNotMatch(editor, /disabled=\{locked/, 'no box in the editor is gated by locked alone');
   assert.match(SITE_FILE, /\{readFailed && <div[^>]*><Notice tone="bad" actions=\{\[\{ label: 'Try again', onClick: \(\) => reload\(keepOpen\(draft\)\) \}\]\}>\{RECIPES_NOT_READ\}<\/Notice><\/div>\}/);
+});
+
+test('a Save refused as saved first reads the saved recipe again, so the next Save works (review)', async () => {
+  // The kitchen tablet had the Latte open at version 7; a Swap on the office PC moved it to 8 (20270129d).
+  // The tablet's Save is refused. Before the fix the screen kept the old copy, so every Save failed again.
+  const refused = { message: 'Owner saved this first at 14:17. Reload to see the change, then save again.' };
+  assert.equal(savedFirstWords(refused),
+    'Owner saved this first at 14:17. Your changes were not saved. The recipe now shows what is saved: make your change again, then save.');
+  assert.match(savedFirstWords(null), /^Someone saved this recipe first\. /);
+  // the save path answers the conflict
+  const client = { rpc: async () => ({ data: { ok: false, conflict: { by: 'Owner', at: '14:17' }, error: refused.message }, error: null }) };
+  const res = await runRecipeSave({ client }, { id: 'r1', recipeType: 'MENU', name: 'Latte', menuItemId: 'm1', rowVersion: 7, yieldQty: 1, yieldUnit: 'each', lines: [] }, LOC, { section: 'produce' });
+  assert.equal(res.stage, 'recipe');
+  assert.ok(res.conflict, 'the conflict comes back');
+  assert.equal(res.error.code, 'conflict');
+  // the screen: on a conflict it says so and reads the saved recipe again, keeping it open
+  const save = SITE_FILE.slice(SITE_FILE.indexOf('const save = async'), SITE_FILE.indexOf('const openSwap'));
+  assert.match(save, /if \(res\.conflict \|\| error\.code === 'conflict'\) \{ showToast\?\.\(savedFirstWords\(error\), 'error'\); await reload\(keepOpen\(draft\)\); return; \}/);
 });
 
 // ── 6. Swap an ingredient ───────────────────────────────────────────────────────────────────────
 
 test('Swap an ingredient: the company dialog, from the Recipes header, through stock_swap_ingredient', async () => {
-  assert.match(SITE_FILE, /<Btn kind="soft" onClick=\{openSwap\}>Swap an ingredient<\/Btn>/);
+  assert.match(SITE_FILE, /<Btn kind="soft" onClick=\{openSwap\} disabled=\{swapJoining\}>\{swapJoining \? 'Getting recipes ready…' : 'Swap an ingredient'\}<\/Btn>/);
   // 5.12.304: the scope's company, else the site's own (recipeToolsOrg: oneSiteCompanyRecord.test.js)
   assert.match(SITE_FILE, /<SwapIngredientModal orgId=\{orgId\}/);
   const spec = swapSpec({ mode: 'swap', fromItemId: ITEM, toItemId: '22222222-0000-4000-8000-000000000002', scope: 'all', recipes: [], amountHow: 'qty', qty: '', unit: '', factor: '', recipeIds: [] });

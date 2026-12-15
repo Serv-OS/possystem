@@ -9,11 +9,14 @@
  *
  *   shelfLifeInput(text)         the Shelf life (days) box of a batch or prep recipe
  *   usablePctInput(v)            the Usable % box of a line
- *   withUsableDefaults(draft)    a draft with blank Usable % read as 100, for costing only
+ *   withUsableDefaults(draft)    a draft with a blank (or not above 0) Usable % read as 100, for costing only
  *   unusablePctLine(draft)       the first line whose Usable % cannot be saved, or null
  *   toolsFor(draft, detail)      which tools show for a saved recipe
  *   detailKeyOf(draft)           the id the company read of the open recipe asks for (the site recipe's own)
  *   readRecipeTools(api, key)    the company read of a saved recipe, joined to its company when it has none
+ *   joinRefusalWords(error)      the database's own words when the join refused; '' for a passing failure
+ *   joinBeforeSwap(api, recipes) join every recipe with no company record before Swap an ingredient opens
+ *   swapJoinWords(answer)        the words in the Swap dialog for a recipe Swap cannot change yet
  *   toolsWaitWords(state, why)   the words under a saved recipe while its tools are not shown
  *   oneSiteToolsCompany(...)     the company Recipe missing and Swap work in, and whether the company tools show
  *   draftIsSaved(draft, saved)   true when the draft says what the saved recipe says
@@ -27,14 +30,17 @@
  *   siteLineCost(line, comp, ctx) the '= cost' beside a line: over its Usable %, as the plate adds it
  *   allPortionsLabel(portions)   the stat beside Plate cost when a dish makes more than 1 portion
  *   keepOpen(draft)              what a reload keeps open after a tool changes saved recipes
- *   afterRecipesRead(...)        what the screen does when its read of the recipes failed (closes, saving waits)
+ *   afterRecipesRead(...)        what the screen does when its read of the recipes failed (closes, changes wait)
+ *   savedFirstWords(error)       the toast when a Save was refused because someone saved the recipe first
+ *   COST_UNREADABLE              the words where Plate cost shows when the cost cannot be worked out
  *   holdsUnsavedChanges(...)     true when the open recipe holds changes that are not saved
  *   SWAP_WAITS                   the words when Swap waits for a save
  *   sizesNoteWords(kind)         the words of the one site Make sizes box
  *   sizesDoneWords(n, kind)      the toast after Make sizes on one site
  *   cloneProblemWords(detail, name) why a recipe cannot be copied as it is, in words
- *   cloneMadeItemWords(madeName) the Clone box of a prep or batch: the copy makes the same made item
+ *   cloneMadeItemWords(madeName) the Clone box of a prep or batch: the copy starts with no made item
  *   madeItemSharedWords(...)     the line under a prep's made item when another recipe here makes it too
+ *   yieldUnitForMade(unit, base) the yield unit a prep keeps when its made item is picked
  *   sellsAsHint(count)           the words under a Sells as picker (the POS products with no recipe)
  */
 
@@ -42,6 +48,7 @@ import { cloneFields, editorLinesOf, toCompanyLines, recipeFields, detailsDraft,
 import { recipePortions, componentUnitCost } from './costing.js';
 import { portionsRuleLive } from './portionsRule.js';
 import { toBase } from './uom.js';
+import { unitDimension } from './units.js';
 import { isNotFoundRefusal } from './saveRules.js';
 import { scopeFromRpc, oneSiteScope } from './siteScope.js';
 
@@ -65,11 +72,20 @@ export function usablePctInput(v) {
   return { value: n, error: null };
 }
 
-/** A draft whose blank Usable % read as 100, so the live cost never throws while a person types. */
+/**
+ * A draft whose blank Usable % read as 100, so the live cost never throws while a person types.
+ * 5.12.304 (review): a Usable % that is not above 0 (0, 00 on the way to 0.5, a minus number) reads as 100
+ * here too. This is the live cost only: the line itself shows a dash (siteLineCost) and Save stops with plain
+ * words (unusablePctLine), so the header never shows the costing engine's own error in their place.
+ */
 export function withUsableDefaults(draft) {
   if (!draft) return draft;
-  return { ...draft, lines: (draft.lines || []).map((l) => (l && text(l.usablePct) === '' ? { ...l, usablePct: 100 } : l)) };
+  const usable = (v) => text(v) !== '' && Number(text(v)) > 0;
+  return { ...draft, lines: (draft.lines || []).map((l) => (l && !usable(l.usablePct) ? { ...l, usablePct: 100 } : l)) };
 }
+
+/** The words where Plate cost shows when the cost cannot be worked out (never the costing engine's own text). */
+export const COST_UNREADABLE = 'The cost cannot be worked out yet. Check the amount and unit of each line, and the Yield.';
 
 /**
  * 5.12.304 (the owner's rule, 14 Dec 2026): a dish's Yield is how many portions it makes, and a sale of 1
@@ -160,6 +176,43 @@ export function detailKeyOf(draft) {
 }
 
 /**
+ * The codes the join (stock_recipe_join_company, 20270129c) and the guards it runs raise for a refusal of
+ * their own: 42501 (not found, not allowed, not signed in), 55000 (no company, could not be joined) and 22023
+ * (a bad section). Any other code (a statement or lock timeout 57014 or 55P03, a deadlock 40P01, a PostgREST
+ * pool or login error PGRST003 or PGRST303) is a passing failure: its text is the database's, not words for
+ * a person, and the join is asked again on the next read.
+ */
+export const JOIN_REFUSAL_CODES = Object.freeze(['42501', '55000', '22023']);
+
+/** The database's own words when the join refused; '' for a passing failure (asked again next time). */
+export function joinRefusalWords(error) {
+  return JOIN_REFUSAL_CODES.includes(String(error?.code ?? '')) ? text(error?.message) : '';
+}
+
+/**
+ * One join of a site recipe to its company, asked at most once while the screen is open (joins: site recipe
+ * id to the join's answer, a promise). A read that comes while the join is on its way waits for that join.
+ * Only the join's own refusal is kept: a passing failure is dropped from joins, so the next read asks again.
+ * Answer { ok, made, why, fresh }: why null (passing failure), 'update' (before 20270129c) or the refusal's
+ * words; fresh true when this call asked the database.
+ */
+async function joinOnce(api, key, joins) {
+  let ask = joins ? joins.get(key) : null;
+  let fresh = false;
+  if (!ask) {
+    fresh = true;
+    ask = Promise.resolve().then(() => api.joinRecipeToCompany(key, 'produce')).catch((e) => ({ data: null, error: e }));
+    if (joins) joins.set(key, ask);
+  }
+  const j = await ask;
+  if (!j?.error) return { ok: true, made: j?.data?.made === true, why: null, fresh };
+  if (j.needsUpdate) return { ok: false, made: false, why: 'update', fresh };
+  const said = joinRefusalWords(j.error);
+  if (!said && joins && joins.get(key) === ask) joins.delete(key);
+  return { ok: false, made: false, why: said || null, fresh };
+}
+
+/**
  * The company read of a saved recipe, with its one join to its company (5.12.304). api: stockApi
  * (recipeDetail and joinRecipeToCompany, each answering { data, error, needsUpdate } and never
  * throwing). key: detailKeyOf(draft). joins: a Map the screen keeps for its visit, site recipe id to
@@ -170,8 +223,9 @@ export function detailKeyOf(draft) {
  * Answer: { data, failed, why, joined }:
  *   read fine                    { data: the read, failed: false }
  *   'not found', joined, read    the read after the join (its company record now exists)
- *   the join refused             { failed: true, why: the database's words }
- *   the join never answered      { failed: true, why: null } (asked again on the next read)
+ *   the join refused             { failed: true, why: the database's words } (kept: never asked twice)
+ *   the join failed in passing   { failed: true, why: null } (a timeout, a lock, the network: the plain
+ *                                TOOLS_UNAVAILABLE words, never the database's text; asked again next read)
  *   no join on this database     { failed: true, why: 'update' } (before 20270129c)
  *   any other failed read        { failed: true, why: null }
  */
@@ -179,25 +233,55 @@ export async function readRecipeTools(api, key, { joins = null } = {}) {
   let r = await api.recipeDetail(key);
   let joined = false;
   if (r?.error && isNotFoundRefusal(r.error)) {
-    let ask = joins ? joins.get(key) : null;
-    if (!ask) {
-      joined = true;
-      ask = Promise.resolve().then(() => api.joinRecipeToCompany(key, 'produce')).catch((e) => ({ data: null, error: e }));
-      if (joins) joins.set(key, ask);
-    }
-    const j = await ask;
-    if (j?.error) {
-      if (j.needsUpdate) return { data: null, failed: true, why: 'update', joined };
-      // the database's own words (a refusal comes with its code); a join that never reached the database
-      // (the network) says nothing of its own, and is asked again on the next read
-      const said = j.error.code ? text(j.error.message) : '';
-      if (!said && joins && joins.get(key) === ask) joins.delete(key);
-      return { data: null, failed: true, why: said || null, joined };
-    }
+    const j = await joinOnce(api, key, joins);
+    joined = j.fresh;
+    if (!j.ok) return { data: null, failed: true, why: j.why, joined };
     r = await api.recipeDetail(key);
   }
   if (r?.error || !r?.data?.recipe) return { data: null, failed: true, why: null, joined };
   return { data: r.data, failed: false, why: null, joined };
+}
+
+/**
+ * 5.12.304 (review): Swap an ingredient works on company records only (stock_swap_ingredient reads the
+ * company recipes and their lines), so a site recipe with no company record yet (companyRef null: the three
+ * cases 20270129c names) would be skipped by a swap, and keep taking the old ingredient off stock. Before the
+ * Swap dialog opens, each live site recipe with no company record is joined to its company, through the same
+ * joins map the tools' read uses (a recipe is joined at most once while the screen is open). A recipe whose
+ * record exists but whose site row was never stamped is answered with it, and nothing is written.
+ * recipes: the screen's fetchRecipes rows. at: how many joins run at once.
+ * Answer { made: how many records were made, left: [{ name, why }] the recipes Swap cannot change yet }.
+ */
+export async function joinBeforeSwap(api, recipes, { joins = null, at = 6 } = {}) {
+  const todo = (recipes || []).filter((r) => r && r.id && !r.companyRef && !r.archivedAt);
+  let made = 0;
+  const left = [];
+  for (let i = 0; i < todo.length; i += at) {
+    const part = todo.slice(i, i + at);
+    const answers = await Promise.all(part.map((r) => joinOnce(api, String(r.id), joins)));
+    answers.forEach((a, k) => {
+      if (a.ok) { if (a.made) made += 1; } else left.push({ name: text(part[k].name) || 'A recipe with no name', why: a.why });
+    });
+  }
+  return { made, left };
+}
+
+/**
+ * The words at the top of the Swap dialog when some recipes could not be joined to their company, so Swap
+ * cannot change them yet (joinBeforeSwap's left). null when every recipe is ready. At most 5 names.
+ *   before 20270129c   'Swap cannot change these recipes until a database update runs: Latte, Mocha. Ask ServOS to run it.'
+ *   a refusal          'Swap cannot change these recipes yet: Latte. ' then the database's own words
+ *   a passing failure  'Swap cannot change these recipes yet: Latte. Check the connection, then press Swap an
+ *                      ingredient again.'
+ */
+export function swapJoinWords(answer) {
+  const left = answer?.left || [];
+  if (!left.length) return null;
+  const names = left.map((x) => text(x?.name) || 'A recipe with no name');
+  const shown = names.length > 5 ? `${names.slice(0, 5).join(', ')} and ${names.length - 5} more` : names.join(', ');
+  if (left.some((x) => x?.why === 'update')) return `Swap cannot change these recipes until a database update runs: ${shown}. Ask ServOS to run it.`;
+  const said = left.map((x) => text(x?.why)).find((w) => w);
+  return `Swap cannot change these recipes yet: ${shown}. ${said || 'Check the connection, then press Swap an ingredient again.'}`;
 }
 
 /** The words of a recipe whose company record a join could not make, after the database's own words. */
@@ -275,8 +359,12 @@ export function keepOpen(draft) {
 
 /** The toast when the recipes could not be read again after a change: the open recipe is closed. */
 export const RECIPE_CLOSED_NOT_READ = 'The recipes could not be read again, so the open recipe is closed. Check the connection, then press Try again.';
-/** The line while the screen's last read of the recipes failed: saving waits. */
-export const RECIPES_NOT_READ = 'The recipes could not be read, so saving waits. Check the connection, then press Try again.';
+/**
+ * The line while the screen's last read of the recipes failed. 5.12.304 (review): changes wait as well as
+ * saving (every box of the open recipe is read only), so nothing typed is lost when Try again puts the
+ * saved recipe on screen.
+ */
+export const RECIPES_NOT_READ = 'The recipes could not be read, so changes wait. Check the connection, then press Try again.';
 
 /**
  * What the screen does after it read the recipes (5.12.304 review). failed: the read of the recipes failed
@@ -284,9 +372,10 @@ export const RECIPES_NOT_READ = 'The recipes could not be read, so saving waits.
  * when a tool or a Save just changed saved recipes.
  *   the read worked   nothing more: the lists are the database's
  *   the read failed   the lists stay as they were (never an empty list, which would show every dish as
- *                     having no recipe), saving waits until a read works, and when a tool just changed
- *                     saved recipes the open recipe is closed: it may hold lines older than the database,
- *                     and a Save of those would put a swapped ingredient back.
+ *                     having no recipe), changes and saving wait until a read works (saveWaits: every box
+ *                     of the open recipe is read only, so Try again never throws away what was typed), and
+ *                     when a tool just changed saved recipes the open recipe is closed: it may hold lines
+ *                     older than the database, and a Save of those would put a swapped ingredient back.
  * Answer: { closeDraft, saveWaits, toast }.
  */
 export function afterRecipesRead({ keep = undefined, failed = false } = {}) {
@@ -301,6 +390,17 @@ export function afterRecipesRead({ keep = undefined, failed = false } = {}) {
 export function holdsUnsavedChanges(draft, saved, savedShelf = null) {
   if (!draft?.id) return false;
   return !draftIsSaved(draft, saved, savedShelf);
+}
+
+/**
+ * The toast when a Save was refused because someone saved the recipe first (stock_save_recipe checks the
+ * site recipe's version; a Swap on another screen moves it, 20270129d). The screen then reads the saved
+ * recipe again, so the next Save sends its new version instead of being refused the same way.
+ * error: the refusal ('Sam saved this first at 14:17. Reload to see the change, then save again.').
+ */
+export function savedFirstWords(error) {
+  const said = text(error?.message).replace(/\s*Reload to see the change, then save again\.?$/i, '').trim();
+  return `${said || 'Someone saved this recipe first.'} Your changes were not saved. The recipe now shows what is saved: make your change again, then save.`;
 }
 
 /** The words when Swap an ingredient waits: it changes saved recipes, and the open one holds changes. */
@@ -365,50 +465,53 @@ export function cloneSites(siteId, menuItemId = null) {
  * What Clone sends to stock_save_recipe (through stockApi.saveRecipe): the copy's fields, every saved
  * line in the company form, and the one site switched on (with the POS product for a dish). null when
  * the recipe cannot be copied as it is.
+ * 5.12.304 (review): a copy of a prep or batch starts with no made item, as Make sizes makes its copies
+ * (stock_co__make_size). The database costs a made item, and makes it to order, from the newest saved
+ * recipe that makes it, so a copy that kept the made item would set the original item's cost and what its
+ * sales take as soon as it was saved. The copy waits under Prep until the chef picks the item it makes.
  */
 export function cloneRequest(detail, name, siteId, menuItemId = null) {
   const fields = cloneFields(detail, name);
   if (!fields || !siteId) return null;
   const dish = (detail?.recipe?.kind || 'dish') === 'dish';
-  return { recipe: { ...fields, location_id: siteId }, lines: toCompanyLines(editorLinesOf(detail?.lines)), sites: cloneSites(siteId, dish ? menuItemId : null), version: null, section: 'produce' };
+  const recipe = dish ? { ...fields, location_id: siteId } : { ...fields, output_item_id: null, location_id: siteId };
+  return { recipe, lines: toCompanyLines(editorLinesOf(detail?.lines)), sites: cloneSites(siteId, dish ? menuItemId : null), version: null, section: 'produce' };
 }
 
 /**
  * The Clone toast, by the kind of recipe copied (5.12.304 review).
  *   a dish     where the copy is: sold as the POS product picked, else under Recipes with no POS product yet
- *   a prep or batch   the copy is under Prep, and it makes the same made item as the recipe it copies, so
- *              the prep plan (which asks for the whole need of a made item for each recipe that makes it)
- *              would ask for that item twice until the copy makes another one
- * opts: { kind: 'dish' | 'prep' | 'batch', madeName: the made item's name }.
+ *   a prep or batch   the copy is under Prep with no made item yet (cloneRequest): it waits there until the
+ *              chef picks the made item it produces and saves it
+ * opts: { kind: 'dish' | 'prep' | 'batch', madeName: the made item of the recipe copied (not used: the copy
+ * makes none yet) }.
  */
-export function cloneDoneWords(name, soldAs, { kind = 'dish', madeName = '' } = {}) {
-  if ((kind || 'dish') !== 'dish') {
-    const m = text(madeName) || 'the same made item';
-    return `${name} saved under Prep. It makes ${m} too: pick another made item for it, or the prep plan asks for ${text(madeName) || 'it'} twice.`;
-  }
+export function cloneDoneWords(name, soldAs, { kind = 'dish' } = {}) {
+  if ((kind || 'dish') !== 'dish') return `${name} saved under Prep with no made item yet. Open it, pick the made item it produces and save it.`;
   return soldAs ? `${name} saved. It sells as ${soldAs}.` : `${name} saved. It waits under Recipes with no POS product yet.`;
 }
 
 /**
- * The words in the Clone box of a prep or batch, before the copy is made: it makes the same made item.
- * 'The copy makes Bolognese too. Once it is saved, pick another made item for it under Prep, or the
- * prep plan asks for Bolognese twice.'
+ * The words in the Clone box of a prep or batch, before the copy is made: the copy starts with no made item,
+ * so the item the recipe makes keeps its own cost and prep plan.
+ * 'The copy starts with no made item, so Bolognese keeps its own cost and prep plan. Once the copy is saved,
+ * open it under Prep and pick the made item it produces.'
  */
 export function cloneMadeItemWords(madeName = '') {
-  const m = text(madeName);
-  return m
-    ? `The copy makes ${m} too. Once it is saved, pick another made item for it under Prep, or the prep plan asks for ${m} twice.`
-    : 'The copy makes the same made item too. Once it is saved, pick another made item for it under Prep, or the prep plan asks for it twice.';
+  const m = text(madeName) || 'the item this recipe makes';
+  return `The copy starts with no made item, so ${m} keeps its own cost and prep plan. Once the copy is saved, open it under Prep and pick the made item it produces.`;
 }
 
 /**
  * The line under a prep or batch's made item when other live recipes at this site make the same item
- * (a copy, or a pick by hand): the prep plan asks for the whole need of a made item for each recipe that
- * makes it, so it would ask for it twice. null when no other recipe makes it.
+ * (a pick by hand): the prep plan asks for the whole need of a made item for each recipe that makes it, so
+ * it would ask for it twice; and the database costs the item, and makes it to order, from whichever of them
+ * was saved last. null when no other recipe makes it.
  * draft: the open recipe (outputItemId, id); recipes: the site's recipes (fetchRecipes rows);
  * itemName(id): the made item's name.
- * 'Another recipe here, Bolognese, makes Bolognese too, so the prep plan asks for Bolognese twice. Pick
- * another made item, or remove the recipe you do not use.'
+ * 'Another recipe here, Bolognese, makes Bolognese too, so the prep plan asks for Bolognese twice, and its
+ * cost and what its sales take follow whichever of them was saved last. Pick another made item, or remove
+ * the recipe you do not use.'
  */
 export function madeItemSharedWords(draft, recipes, itemName = () => '') {
   if (!draft || (draft.recipeType || 'MENU') === 'MENU' || !draft.outputItemId) return null;
@@ -420,7 +523,18 @@ export function madeItemSharedWords(draft, recipes, itemName = () => '') {
     ? `Another recipe here, ${text(others[0].name) || 'with no name'}, makes ${made} too`
     : `${others.length} other recipes here make ${made} too`;
   const times = others.length === 1 ? 'twice' : `${others.length + 1} times`;
-  return `${who}, so the prep plan asks for ${made} ${times}. Pick another made item, or remove the recipe you do not use.`;
+  return `${who}, so the prep plan asks for ${made} ${times}, and its cost and what its sales take follow whichever of them was saved last. Pick another made item, or remove the recipe you do not use.`;
+}
+
+/**
+ * The yield unit a prep or batch keeps when its made item is picked (5.12.304 review). Its own unit when that
+ * is the same kind of measure as the made item's base unit (a 10 l batch that makes Bolognese kept in ml
+ * stays 10 l: a copy picks its made item after it is saved); else the made item's base unit (a new prep at
+ * 1 each that makes dough kept in g: g), as the picker always did.
+ */
+export function yieldUnitForMade(current, baseUnit) {
+  const dim = unitDimension(current);
+  return dim && dim === unitDimension(baseUnit) ? text(current) : baseUnit;
 }
 
 /** The words when no POS product is free to pick (every one has a recipe). */

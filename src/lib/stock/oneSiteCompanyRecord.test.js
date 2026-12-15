@@ -19,6 +19,7 @@ import { createStockApi, runRecipeSave } from './companyData.js';
 import { isNotFoundRefusal, NEEDS_UPDATE } from './saveRules.js';
 import {
   toolsFor, detailKeyOf, readRecipeTools, toolsWaitWords, oneSiteToolsCompany, TOOLS_UNAVAILABLE, TOOLS_NEED_UPDATE,
+  joinRefusalWords, JOIN_REFUSAL_CODES, joinBeforeSwap, swapJoinWords,
 } from './oneSiteRecipeTools.js';
 import { oneSiteScope, scopeAnswer } from './siteScope.js';
 
@@ -245,6 +246,77 @@ test('tools: when the join cannot make the record, the screen says why in the da
   assert.deepEqual(down.calls, [['read', SITE_RECIPE]]);
 });
 
+test('tools: a join that failed in passing (a timeout, a lock, a deadlock, the pool, a login) is asked again, in plain words (review)', async () => {
+  // These carry a code, but they are not the join refusing: before the fix their Postgres text was shown
+  // as the reason and the failure was kept for the whole visit, so the tools and Shelf life stayed off.
+  for (const error of [
+    { code: '57014', message: 'canceling statement due to statement timeout' },
+    { code: '55P03', message: 'canceling statement due to lock timeout' },
+    { code: '40P01', message: 'deadlock detected' },
+    { code: 'PGRST003', message: 'Timed out acquiring connection from connection pool.' },
+    { code: 'PGRST303', message: 'JWT expired' },
+  ]) {
+    assert.equal(joinRefusalWords(error), '', `${error.code} is a passing failure`);
+    const joins = new Map();
+    let n = 0;
+    const api = fakeApi({ reads: [READ_NOT_FOUND, READ_NOT_FOUND, READ_OK], join: () => (n++ === 0 ? { data: null, error } : { data: { ok: true, made: true }, error: null }) });
+    const r1 = await readRecipeTools(api, SITE_RECIPE, { joins });
+    assert.equal(r1.failed, true); assert.equal(r1.why, null, `${error.code}: never the database's text`);
+    assert.equal(toolsWaitWords('error', r1.why), TOOLS_UNAVAILABLE);
+    assert.equal(joins.has(SITE_RECIPE), false, `${error.code}: not kept`);
+    const r2 = await readRecipeTools(api, SITE_RECIPE, { joins });
+    assert.equal(r2.failed, false, `${error.code}: the next read joins and the tools show`);
+    assert.equal(api.calls.filter((x) => x[0] === 'join').length, 2);
+  }
+  // the join's own refusals are kept, with their words
+  assert.deepEqual([...JOIN_REFUSAL_CODES], ['42501', '55000', '22023']);
+  for (const code of JOIN_REFUSAL_CODES) assert.equal(joinRefusalWords({ code, message: ' Words. ' }), 'Words.');
+  assert.equal(joinRefusalWords(null), '');
+});
+
+test('Swap: each recipe here with no company record is joined first, and one that cannot be is named (review)', async () => {
+  // Swap reads company records only (stock_co__swap_plan, stock_swap_ingredient), so a recipe with none
+  // would keep the old ingredient while the count said the recipes changed.
+  const recipes = [
+    { id: 'r-latte', name: 'Latte', companyRef: CO },
+    { id: 'r-mocha', name: 'Mocha', companyRef: null },
+    { id: 'r-flat', name: 'Flat white', companyRef: null },
+    { id: 'r-old', name: 'Old cup', companyRef: null, archivedAt: '2026-12-01' },
+  ];
+  const joins = new Map();
+  const calls = [];
+  const api = { joinRecipeToCompany: async (key, section) => { calls.push([key, section]); return key === 'r-flat'
+    ? { data: null, error: { code: '55000', message: 'That recipe could not be joined to its company.' } }
+    : { data: { ok: true, made: true }, error: null }; } };
+  const ans = await joinBeforeSwap(api, recipes, { joins });
+  assert.deepEqual(calls, [['r-mocha', 'produce'], ['r-flat', 'produce']], 'only live recipes with no company record');
+  assert.equal(ans.made, 1);
+  assert.deepEqual(ans.left, [{ name: 'Flat white', why: 'That recipe could not be joined to its company.' }]);
+  assert.equal(swapJoinWords(ans), 'Swap cannot change these recipes yet: Flat white. That recipe could not be joined to its company.');
+  // the same joins as the tools: a second Swap asks again only for what failed in passing
+  await joinBeforeSwap(api, recipes, { joins });
+  assert.equal(calls.length, 2, 'a made join and a refusal are kept');
+  // every recipe ready: no words
+  assert.equal(swapJoinWords({ made: 0, left: [] }), null);
+  // before 20270129c, and a passing failure
+  assert.equal(swapJoinWords({ left: [{ name: 'Mocha', why: 'update' }] }), 'Swap cannot change these recipes until a database update runs: Mocha. Ask ServOS to run it.');
+  assert.equal(swapJoinWords({ left: [{ name: 'Mocha', why: null }] }), 'Swap cannot change these recipes yet: Mocha. Check the connection, then press Swap an ingredient again.');
+  const many = { left: ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((name) => ({ name, why: null })) };
+  assert.match(swapJoinWords(many), /^Swap cannot change these recipes yet: A, B, C, D, E and 2 more\./);
+  for (const w of [swapJoinWords(many), swapJoinWords({ left: [{ name: 'Mocha', why: 'update' }] })]) {
+    assert.doesNotMatch(w, /[–—]/); assert.doesNotMatch(w, /\btill\b/i);
+  }
+  // the screen: joins before the dialog opens, reloads when it made records, and shows the words in it
+  const open = SITE_FILE.slice(SITE_FILE.indexOf('const openSwap = async'), SITE_FILE.indexOf('const archive = async'));
+  assert.match(open, /if \(holdsUnsavedChanges\(/, 'unsaved changes still wait first');
+  assert.match(open, /const ans = await joinBeforeSwap\(stockApi, recipes, \{ joins: joins\.current \}\);/);
+  assert.match(open, /notice = swapJoinWords\(ans\);/);
+  assert.match(open, /if \(ans\.made > 0\) await reload\(keepOpen\(draft\)\);/);
+  assert.ok(open.indexOf('joinBeforeSwap') < open.indexOf('setSwapOpen(true)'), 'joined before the dialog opens');
+  assert.match(SITE_FILE, /<SwapIngredientModal orgId=\{orgId\} notice=\{swapNotice\}/);
+  assert.match(read('backoffice/sections/produce/SwapIngredientModal.jsx'), /\{notice && <Notice tone="warn">\{notice\}<\/Notice>\}/);
+});
+
 test('tools: the words a person reads while the tools are not shown', () => {
   assert.equal(toolsWaitWords('loading'), 'Loading the recipe tools…');
   assert.equal(toolsWaitWords('error'), TOOLS_UNAVAILABLE);
@@ -324,7 +396,7 @@ test('company tools: the check is one read of stock_site_scope for this site, an
 });
 
 test('company id: Swap, the Recipe missing tab and its list all use it; many sites keep the scope\'s (source)', async () => {
-  assert.match(SITE_FILE, /\{orgId && !locked && <Btn kind="soft" onClick=\{openSwap\}>Swap an ingredient<\/Btn>\}/);
+  assert.match(SITE_FILE, /\{orgId && !locked && <Btn kind="soft" onClick=\{openSwap\} disabled=\{swapJoining\}>/);
   assert.match(SITE_FILE, /<SwapIngredientModal orgId=\{orgId\}/);
   assert.match(SITE_FILE, /\.\.\.\(orgId \? \[\['missing', 'Recipe missing'\]\] : \[\]\)/);
   assert.match(SITE_FILE, /\{mode === 'missing' && orgId && \(/);
