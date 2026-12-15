@@ -78,7 +78,7 @@ import { DIET_TAGS } from '../../lib/dietary';
 import { isLegacyMirror } from '../../lib/taxCompute';
 import { productsWithoutOwnRate } from '../../lib/venueTaxRates';
 import { planBulkTax, bulkTaxWords, isSharedCopy, taxRefreshed } from '../../lib/bulkTax';
-import { isOptionOnlyItem, moveMainProductOptions, resolveSoldAlone, optionPicture, resolveOptionItem, inNameRule, nameTakenWords } from '../../lib/menuRules';
+import { isOptionOnlyItem, moveMainProductOptions, resolveSoldAlone, optionPicture, resolveOptionItem, inNameRule, nameTakenWords, duplicateNameGroups, duplicateNameWords } from '../../lib/menuRules';
 import { categoryVisibleInMenu, categoriesOnNoMenu } from '../../lib/menuMembership';
 // Price boxes select their whole value on the first click or Tab, so typing
 // replaces the number instead of landing next to the 0.
@@ -533,11 +533,56 @@ function PickNumBox({ value, min, max, onCommit, style, placeholder = 'N' }) {
 // only for people who may open it (null otherwise).
 const MsmOpenCtx = createContext(null);
 
+// ── Items that share a name (15 Dec 2026; lib/menuRules.js rule 12) ───────────
+// Peter: "but i thought we couldnt have duplicate products in the first place". New ones cannot
+// be made any more, but a site can already have some (Hot Chick & Twisted Burger's two "Hot Chick
+// Miso Mayo" sub items). This notice lists each name with a button to open every item that has
+// it, on the Items tab, so the venue renames one. It only reads: it never changes anything.
+const SAME_NAME_SHOWN = 5;
+function SameNameNotice({ groups, onOpen }) {
+  const [all, setAll] = useState(false);
+  const managed = msmManagedState().ids;
+  const anyManaged = groups.some((g) => g.items.some((x) => managed.has(x.id)));
+  const shown = all ? groups : groups.slice(0, SAME_NAME_SHOWN);
+  const btn = { minHeight:48, padding:'0 16px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', fontSize:17, fontWeight:700, background:'var(--bg1)', border:'1px solid color-mix(in srgb, var(--amber, #F5A623) 45%, transparent)', color:'var(--t1)' };
+  return (
+    <div role="status" data-testid="same-name-notice" style={{ padding:'10px 16px', background:'color-mix(in srgb, var(--amber, #F5A623) 12%, var(--bg1))', borderBottom:'1px solid color-mix(in srgb, var(--amber, #F5A623) 45%, transparent)', fontSize:17, color:'var(--t1)', flexShrink:0, maxHeight:'40vh', overflowY:'auto' }}>
+      <div style={{ display:'flex', alignItems:'flex-start', gap:8 }}>
+        <Icon name="warn" size={18} style={{ flexShrink:0, marginTop:3, color:'var(--amber, #F5A623)' }} />
+        <div>
+          {duplicateNameWords(groups)}
+          {anyManaged && ' An item your Multi site menu manages is renamed there.'}
+        </div>
+      </div>
+      {shown.map((g) => (
+        <div key={g.name.toLowerCase()} style={{ display:'flex', alignItems:'center', gap:8, flexWrap:'wrap', marginTop:8, paddingLeft:26 }}>
+          <span style={{ fontWeight:700 }}>“{g.name}”</span>
+          {g.items.map((x, i) => {
+            const sameKind = g.items.filter((y) => y.kind === x.kind).length > 1;
+            const label = `Open ${x.kind}${sameKind ? ` ${g.items.filter((y, j) => y.kind === x.kind && j <= i).length}` : ''}`;
+            return <button key={x.id} type="button" style={btn} onClick={() => onOpen(x.id)}>{label}</button>;
+          })}
+        </div>
+      ))}
+      {groups.length > SAME_NAME_SHOWN && (
+        <button type="button" onClick={() => setAll((v) => !v)} style={{ ...btn, marginTop:8, marginLeft:26, background:'none', border:'none', color:'var(--acc)', textDecoration:'underline', padding:0 }}>
+          {all ? 'Show fewer' : `Show all ${groups.length} names`}
+        </button>
+      )}
+    </div>
+  );
+}
+
 export default function MenuManager({ setSection = null, canOpen = null } = {}) {
   const [tab, setTab] = useState('menu');
   const openMsm = setSection && typeof canOpen === 'function' && canOpen('multi-site-menu') ? () => setSection('multi-site-menu') : null;
   const [importOpen, setImportOpen] = useState(false);
-  const { menus } = useStore();
+  const { menus, menuItems } = useStore();
+  // 15 Dec 2026: names more than one live item has here, and the item the notice asked to open
+  // (n counts the Opens, so the same item can be opened again).
+  const sameNames = useMemo(() => duplicateNameGroups(menuItems), [menuItems]);
+  const [openItem, setOpenItem] = useState(null);
+  const openFromNotice = useCallback((id) => { setTab('items'); setOpenItem((o) => ({ id, n: (o?.n || 0) + 1 })); }, []);
   const defaultMenuId = menus?.[0]?.id;
   // 17 Oct 2026 (Multi site menu, design 1.8): how many of this venue's products head office
   // manages. 0 (no banner) for every company that is not switched on.
@@ -551,9 +596,10 @@ export default function MenuManager({ setSection = null, canOpen = null } = {}) 
           {openMsm && <> <button type="button" onClick={openMsm} style={{ background:'none', border:'none', padding:0, color:'var(--acc)', cursor:'pointer', fontFamily:'inherit', fontSize:17, fontWeight:700, textDecoration:'underline' }}>Open the Multi site menu</button></>}
         </div>
       )}
+      {sameNames.length > 0 && <SameNameNotice groups={sameNames} onOpen={openFromNotice} />}
       <nav style={{ display:'flex', borderBottom:'1px solid var(--bdr)', background:'var(--bg1)', flexShrink:0, alignItems:'center' }}>
         {[['menu','utensils','Menus'],['quick','bolt','Quick Screen'],['items','clipboard','Items'],['modifiers',null,'⊕ Modifier groups'],['instructions','note','Instruction groups']].map(([id,icon,label])=>(
-          <button key={id} onClick={()=>setTab(id)} style={{ padding:'0 22px', height:56, cursor:'pointer', fontFamily:'inherit', border:'none', borderBottom:`3px solid ${tab===id?'var(--acc)':'transparent'}`, background:'transparent', color:tab===id?'var(--t1)':'var(--t3)', fontSize:17, fontWeight:tab===id?800:600, display:'inline-flex', alignItems:'center', gap:8 }}>{icon && <Icon name={icon} size={18} />}
+          <button key={id} onClick={()=>{ setTab(id); setOpenItem((o) => (o?.id ? { id: null, n: o.n } : o)); }} style={{ padding:'0 22px', height:56, cursor:'pointer', fontFamily:'inherit', border:'none', borderBottom:`3px solid ${tab===id?'var(--acc)':'transparent'}`, background:'transparent', color:tab===id?'var(--t1)':'var(--t3)', fontSize:17, fontWeight:tab===id?800:600, display:'inline-flex', alignItems:'center', gap:8 }}>{icon && <Icon name={icon} size={18} />}
             {label}
           </button>
         ))}
@@ -569,7 +615,7 @@ export default function MenuManager({ setSection = null, canOpen = null } = {}) 
       <div style={{ flex:1, overflow:'hidden' }}>
         {tab==='menu'         && <MenuTab />}
         {tab==='quick'        && <QuickScreenManager />}
-        {tab==='items'        && <ItemsLibrary />}
+        {tab==='items'        && <ItemsLibrary key={openItem?.n || 0} openItem={openItem} />}
         {tab==='modifiers'    && <ModifiersTab />}
         {tab==='instructions' && <InstructionsTab />}
       </div>
@@ -1898,7 +1944,7 @@ function CatGlyph({ cat, size = 20 }) {
   );
 }
 
-function ItemsLibrary() {
+function ItemsLibrary({ openItem = null } = {}) {
   const { menuItems, menuCategories, addMenuItem, updateMenuItem, archiveMenuItem,
           eightySixIds, toggle86, markBOChange, showToast, taxRates, taxProfiles, venueDefaultTaxProfileId, menuLoading } = useStore();
 
@@ -1944,7 +1990,9 @@ function ItemsLibrary() {
   const [search,     setSearch]     = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
   const [catFilter,  setCatFilter]  = useState('all');
-  const [selItemId,  setSelItemId]  = useState(null);
+  // 15 Dec 2026: an item opened from the "used by more than one item" notice opens in the editor
+  // on the right. Each Open mounts this tab afresh (MenuManager keys it), so no filter hides it.
+  const [selItemId,  setSelItemId]  = useState(() => openItem?.id || null);
   const [showArchived, setShowArchived] = useState(false);
   // v5.9.64: archived rows live in the database, not in the boot load. Load them when
   // the view opens (and once for the badge), merging without touching live rows.

@@ -481,3 +481,30 @@ export function importKeptWords(names) {
   const shown = list.length > 5 ? `${list.slice(0, 5).join(', ')} and ${list.length - 5} more` : list.join(', ');
   return `${list.length === 1 ? '1 item was' : `${list.length} items were`} already on the menu, so the one already there was kept and not added again: ${shown}.`;
 }
+
+/**
+ * The names more than one live item at this site has (rule 12), for Back Office's notice. Only
+ * reads: nothing is ever changed for the venue. Each group: { name, items: [{ id, name, kind }] }
+ * where kind is 'product' or 'sub item'. Groups in name order, items in menu order.
+ */
+export function duplicateNameGroups(items) {
+  const byKey = new Map();
+  for (const row of (Array.isArray(items) ? items : [])) {
+    if (!inNameRule(row)) continue;
+    const shown = itemDisplayName(row).trim();
+    const key = nameKey(shown);
+    if (!key) continue;
+    if (!byKey.has(key)) byKey.set(key, []);
+    byKey.get(key).push({ id: row.id, name: shown, kind: row.type === 'subitem' ? 'sub item' : 'product' });
+  }
+  return [...byKey.values()].filter((g) => g.length > 1)
+    .map((g) => ({ name: g[0].name, items: g }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** The notice's opening words ('' when no name is shared). */
+export function duplicateNameWords(groups) {
+  const n = Array.isArray(groups) ? groups.length : 0;
+  if (!n) return '';
+  return `${n === 1 ? '1 name is' : `${n} names are`} used by more than one item at this site. Two items with one name get mixed up (an option can show the other one's picture). Open them and rename one. Nothing changes until you do.`;
+}
