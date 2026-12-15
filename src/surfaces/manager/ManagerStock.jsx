@@ -37,6 +37,8 @@
 //         which the on hand hold cannot see when on hand covers it. Batch is at the top of the list.
 //       - A tap on Log anyway inside the 1.5 second gap says why nothing was logged (holdWaitWords).
 //       - The logged message says the amount once for 1 Batch or 1 pack ('1 Batch (384 fl oz) of ...').
+//     Review fix, round 5 (15 Dec 2026): typing How much or picking a Unit clears the words at the top, so
+//     'Not logged yet ... press Log anyway' never stays up once the figure changed and Log anyway has gone.
 //   * v5.11.96 (multi site stock Drop 3): waste over the venue's set value asks for a manager PIN (the
 //     database asks; manager-approve proves the PIN and passes only the PIN holder on). A count over
 //     the second approval value shows 'Waiting for a second approval': the second approval is given in
@@ -318,9 +320,9 @@ export default function ManagerStock({ ctx, onClose }) {
             <div className="sv-glass" style={{ padding: 14, marginTop: 12, display: 'grid', gap: 10 }}>
               <div style={{ fontSize: 15, fontWeight: 800 }}>{wasteItem.name}</div>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                <input type="number" inputMode="decimal" min="0" step="any" value={waste.qty} onChange={(e) => setWaste((w) => ({ ...w, qty: e.target.value }))} placeholder="How much" style={{ ...box, width: 120, ...mono }} />
+                <input type="number" inputMode="decimal" min="0" step="any" value={waste.qty} onChange={(e) => { setErr(''); setWaste((w) => ({ ...w, qty: e.target.value })); }} placeholder="How much" style={{ ...box, width: 120, ...mono }} />
                 {wasteChoices.length > 1
-                  ? <select aria-label="Unit" value={wasteToken || ''} onChange={(e) => setWaste((w) => ({ ...w, unit: e.target.value }))} style={{ ...box, width: 'auto' }}>{wasteChoices.map((c) => <option key={c.token} value={c.token}>{c.label}</option>)}</select>
+                  ? <select aria-label="Unit" value={wasteToken || ''} onChange={(e) => { setErr(''); setWaste((w) => ({ ...w, unit: e.target.value })); }} style={{ ...box, width: 'auto' }}>{wasteChoices.map((c) => <option key={c.token} value={c.token}>{c.label}</option>)}</select>
                   : <span style={{ color: 'var(--t3)' }}>{wasteChoices[0]?.label || spokenUnit(wasteItem.base_unit)}</span>}
               </div>
               {wasteBase != null && <div style={{ fontSize: 13, color: 'var(--t2)' }}>Takes {amountWords(wasteBase, wasteItem.base_unit)} off stock.</div>}

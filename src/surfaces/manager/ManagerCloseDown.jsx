@@ -24,12 +24,17 @@
 // are said in the base unit itself ('2,500 g', never '2.5 kg'; wasteUnits.amountInUnit), so '1' typed is
 // never meant as 1 kg; a tap on Book anyway inside the 1.5 second gap says why nothing was booked
 // (holdWaitWords), never a dead button.
+// Review fixes, round 5 (15 Dec 2026): the words just above Book anyway are the Back Office words
+// (wasteUnits.closeDownHeldWords: check the red lines), never 'Check the Unit' under a line that says
+// 'check the figure'. A tap inside the 1.5 second gap says why nothing was booked in that same place, by
+// the button the thumb is on, never at the top of a long sheet. Typing a figure or picking a Unit clears
+// the words at the top, so they never name a Book anyway button that has gone.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { managerApprove } from '../../lib/manager/data';
 import { closeDownLines, typedBase } from '../../lib/manager/kitchen';
 import { pinAsked } from '../../lib/manager/stockPhone';
-import { wasteUnitChoices, lineToken, unitItemFromPhone, amountWords, amountInUnit, closeDownHold, holdStep, holdWaitWords, armedFor } from '../../lib/stock/wasteUnits';
+import { wasteUnitChoices, lineToken, unitItemFromPhone, amountWords, amountInUnit, closeDownHold, holdStep, holdWaitWords, closeDownHeldWords, armedFor } from '../../lib/stock/wasteUnits';
 import { SheetFrame, PinGate, box, btn, card } from './ManagerTransfers';
 import { mono } from './ui';
 
@@ -46,6 +51,7 @@ export default function ManagerCloseDown({ ctx, onClose }) {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [armed, setArmed] = useState(null);        // { key, at }: the held lines the person pressed Book on once, and when
+  const [waitKey, setWaitKey] = useState(null);    // the held lines a tap inside the 1.5 second gap was on: said by the button
 
   useEffect(() => {
     if (!pin || rows) return undefined;
@@ -80,19 +86,22 @@ export default function ManagerCloseDown({ ctx, onClose }) {
     return l ? { token: unitFor(id)?.token || r.unit, qtyBase: l.qty_base, qty: typedBase(typed[id]) } : null;
   }), [rows, typed, unitFor]);
   const confirming = hold.over.length > 0 && armedFor(armed, hold.key);
+  // a new figure or Unit: the words at the top and by the button were about the old one, so they go
   const typeLeft = (id, text) => {
+    setErr(''); setWaitKey(null);
     setTyped((m) => ({ ...m, [id]: text }));
     const now = unitFor(id)?.token;
     if (now) setUnitOf((m) => (m[id] ? m : { ...m, [id]: now }));
   };
+  const pickUnit = (id, token) => { setErr(''); setWaitKey(null); setUnitOf((m) => ({ ...m, [id]: token })); };
 
   const book = async (withPin = null) => {
     const lines = closeDownLines(rows, typed, unitFor);
     if (!lines.length) { setErr('Type what is left on at least one line.'); return; }
     const step = holdStep(armed, hold.over.length ? hold.key : null);
-    if (step === 'arm') { setArmed({ key: hold.key, at: Date.now() }); setErr(''); return; }   // the red lines now say: press Book anyway
-    if (step === 'wait') { setErr(holdWaitWords('book')); return; }   // a double tap never books a held line, and says why
-    setBusy(true); setErr(''); setMsg('');
+    if (step === 'arm') { setArmed({ key: hold.key, at: Date.now() }); setErr(''); setWaitKey(null); return; }   // the red lines now say: press Book anyway
+    if (step === 'wait') { setWaitKey(hold.key); return; }   // a double tap never books a held line, and says why by the button
+    setBusy(true); setErr(''); setMsg(''); setWaitKey(null);
     const r = await managerApprove(loc, pin, 'waste.closedown', null, { lines, ...(withPin ? { manager_pin: withPin } : {}) });
     setBusy(false);
     const asked = pinAsked(r);
@@ -134,7 +143,7 @@ export default function ManagerCloseDown({ ctx, onClose }) {
             <input type="number" inputMode="decimal" min="0" step="any" aria-label={`${r.name} left`} placeholder="Left" value={typed[id] ?? ''}
               onChange={(e) => typeLeft(id, e.target.value)} style={{ ...box, width: 90, textAlign: 'right' }} />
             {choices.length > 1 && (
-              <select aria-label={`${r.name} unit`} value={u?.token || ''} onChange={(e) => setUnitOf((m) => ({ ...m, [id]: e.target.value }))} style={{ ...box, width: 'auto' }}>
+              <select aria-label={`${r.name} unit`} value={u?.token || ''} onChange={(e) => pickUnit(id, e.target.value)} style={{ ...box, width: 'auto' }}>
                 {choices.map((c) => <option key={c.token} value={c.token}>{c.label}</option>)}
               </select>
             )}
@@ -154,8 +163,9 @@ export default function ManagerCloseDown({ ctx, onClose }) {
           )}
         </div>
       )}
+      {/* just above the button the thumb is on: the held lines, or why a tap inside the gap booked nothing */}
       {rows && rows.length > 0 && confirming && (
-        <div role="alert" style={{ marginTop: 12, color: 'var(--red)', fontWeight: 700, fontSize: 13 }}>{hold.over.length === 1 ? '1 line takes' : `${hold.over.length} lines take`} off more than is there. Check the Unit, or press Book anyway.</div>
+        <div role="alert" style={{ marginTop: 12, color: 'var(--red)', fontWeight: 700, fontSize: 13 }}>{waitKey === hold.key ? holdWaitWords('book') : closeDownHeldWords(hold.over.length)}</div>
       )}
       {rows && rows.length > 0 && (
         <button type="button" disabled={busy} onClick={() => book()} className="sv-glass" style={{ ...btn('var(--red)', !busy), width: '100%', marginTop: 12 }}>{busy ? 'Booking…' : confirming ? 'Book anyway' : 'Book as waste'}</button>

@@ -186,6 +186,9 @@ export const wasteUnitRefusal = (itemName, isBatch = false) => (isBatch
  * unit: a token from lib/stock/wasteUnits.js wasteUnitChoices: the base unit code (stored exactly as
  * before), another unit code, a pack ('@<id>', stored as 'Bag (5 lb)'), a unit bridge's unit, or
  * BATCH_TOKEN (stored as 'Batch (384 fl oz)', qty_base = qty x one batch).
+ * Answer on success: { data, error: null, qtyBase, unit }: qtyBase and unit are what was booked, worked
+ * out from the item as read here. A screen's message says these (review fix, round 5), so it is true
+ * even when a batch size or pack changed in Back Office after the screen read its list.
  */
 export const logWaste = async ({ inventoryItemId, qty, unit, reason, note, source = 'backoffice', pin = null }, locationId = null) => {
   if (isMock || !supabase) return { data: null, error: null };
@@ -232,16 +235,17 @@ export const logWaste = async ({ inventoryItemId, qty, unit, reason, note, sourc
   try { qtyBase = wasteQtyBase(Number(qty), token, itemCtx); }
   catch { return { data: null, error: new Error(wasteUnitRefusal(item.name, byBatch)) }; }
   if (!(qtyBase > 0)) return { data: null, error: new Error(wasteUnitRefusal(item.name, byBatch)) };
+  const unitWords = wasteUnitLabel(token, itemCtx);
 
   // v5.11.79: the waste row and its WASTE movement in ONE database call (stock_record_waste,
   // 20261019b), so a refused movement can never leave a waste row with no stock taken off.
   const { data: res, error: rpcErr } = await supabase.rpc('stock_record_waste', {
     p_location_id: locationId,
     p_event: { id: newUuid(), kind: 'item', inventory_item_id: inventoryItemId, item_name: item.name, qty: Number(qty),
-      unit: wasteUnitLabel(token, itemCtx), qty_base: qtyBase, reason: reason || null, note: note || null, source, ...(pin ? { pin: String(pin) } : {}) },
+      unit: unitWords, qty_base: qtyBase, reason: reason || null, note: note || null, source, ...(pin ? { pin: String(pin) } : {}) },
     p_lines: [{ item_id: inventoryItemId, qty_base: qtyBase }],
   });
-  if (!rpcErr) return pinRefusal(res) || { data: res && res.id ? { id: res.id } : res, error: null, qtyBase };
+  if (!rpcErr) return pinRefusal(res) || { data: res && res.id ? { id: res.id } : res, error: null, qtyBase, unit: unitWords };
   if (isMissingFunctionError(rpcErr)) return { data: null, error: new Error(`Waste not recorded. ${NEEDS_UPDATE}`) };
   return { data: null, error: rpcErr };
 };
@@ -270,10 +274,16 @@ export const fetchBatchYields = async (locationId = null) => {
  * Waste by batch (14 Dec 2026): the stock items the POS waste pop up offers, each with what its Unit
  * choices need (lib/stock/wasteUnits.js unit item: packs, unit bridges, batch), its cost per base
  * unit and what is on hand (the pop up holds a waste that takes off more, in a unit other than the
- * base unit, for a second press). Live items only, in name order. Five paged reads; { data: [{ id,
- * name, baseUnit, currentCost, onHand, unitItem }], error }. A failed read is an error, never "no
- * stock items". Each pack carries its count and purchase default, so the pop up picks the same first
- * pack as Back Office and the phone (wasteUnits.packsInOrder), whatever order the packs were read in.
+ * base unit, for a second press). Live items only, in name order. Four paged reads; { data: [{ id,
+ * name, baseUnit, currentCost, onHand, unitItem, batchUnread?, bridgesUnread? }], error, batchError,
+ * bridgesError }. A failed items or packs read is an error, never "no stock items". Each pack carries
+ * its count and purchase default, so the pop up picks the same first pack as Back Office and the phone
+ * (wasteUnits.packsInOrder), whatever order the packs were read in.
+ * Review fix, round 5 (15 Dec 2026), the phone's rule (_shared/stockPhone.js unitsFor): a failed batch
+ * size or unit bridge read never stops the list, so one failed recipe read never stops staff wasting a
+ * bought item. It is never read as "no batch" or "no bridges" either: batchError or bridgesError is
+ * true, each item made in house says batchUnread (a bought item has no batch to miss), every item says
+ * bridgesUnread, and the pop up says the Unit list is short.
  */
 export const fetchWasteStockItems = async (locationId = null) => {
   if (isMock || !supabase) return { data: [], error: null };
@@ -287,24 +297,33 @@ export const fetchWasteStockItems = async (locationId = null) => {
   const [items, convs, packs, batches] = await Promise.all([
     readAllPagesResult('stock items', (first) => supabase.from('inventory_items').select('id, name, kind, base_unit, current_cost, on_hand', first ? { count: 'exact' } : undefined)
       .eq('location_id', locationId).is('archived_at', null).order('name').order('id')),
-    livePaged('unit bridges', 'inventory_item_conversions', 'id, inventory_item_id, from_qty, from_unit, to_qty, to_unit'),
+    // a read that threw is a failed read, the same as one that answered with an error
+    livePaged('unit bridges', 'inventory_item_conversions', 'id, inventory_item_id, from_qty, from_unit, to_qty, to_unit').catch((e) => ({ data: null, error: e })),
     livePaged('packaging units', 'item_packaging_formats', 'id, inventory_item_id, name, qty_in_base, is_count_default, is_purchase_default'),
-    fetchBatchYields(locationId),
+    fetchBatchYields(locationId).catch((e) => ({ data: {}, error: e })),
   ]);
-  const error = items?.error || convs?.error || packs?.error || batches?.error || null;
+  // only the items or the packs failing fails the list (the packs decide the pack people count in)
+  const error = items?.error || packs?.error || null;
   if (error) return { data: [], error };
+  const batchError = !!batches?.error;
+  const bridgesError = !!convs?.error;
   const convBy = {};
-  for (const c of convs.data || []) (convBy[c.inventory_item_id] ??= []).push({ fromQty: Number(c.from_qty), fromUnit: c.from_unit, toQty: Number(c.to_qty), toUnit: c.to_unit });
+  for (const c of (bridgesError ? [] : convs?.data) || []) (convBy[c.inventory_item_id] ??= []).push({ fromQty: Number(c.from_qty), fromUnit: c.from_unit, toQty: Number(c.to_qty), toUnit: c.to_unit });
   const packBy = {};
   for (const p of packs.data || []) (packBy[p.inventory_item_id] ??= []).push({ id: p.id, name: p.name, qtyInBase: Number(p.qty_in_base), isCountDefault: p.is_count_default === true, isPurchaseDefault: p.is_purchase_default === true });
+  const batchBy = batchError ? {} : (batches?.data || {});
   return {
     data: (items.data || []).map((r) => ({
       id: r.id, name: r.name, baseUnit: r.base_unit,
       currentCost: r.current_cost == null ? null : Number(r.current_cost),
       onHand: r.on_hand == null ? null : Number(r.on_hand),
-      unitItem: { baseUnit: r.base_unit, kind: r.kind || null, formats: packBy[r.id] || [], itemConversions: convBy[r.id] || [], batch: batches.data[r.id] || null },
+      unitItem: { baseUnit: r.base_unit, kind: r.kind || null, formats: packBy[r.id] || [], itemConversions: convBy[r.id] || [], batch: batchBy[r.id] || null },
+      ...(batchError && String(r.kind || '').toUpperCase() !== 'PURCHASED' ? { batchUnread: true } : {}),
+      ...(bridgesError ? { bridgesUnread: true } : {}),
     })),
     error: null,
+    batchError,
+    bridgesError,
   };
 };
 

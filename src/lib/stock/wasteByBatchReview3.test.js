@@ -305,7 +305,8 @@ test('7. holdStep: two presses in a row without a pause never book a held waste;
     assert.ok(at < part.indexOf(write), `${f}: before anything is written`);
     assert.match(part, /if \(step === 'arm'\) \{ ?\n?\s*set\w*Armed\(\{ key: [\w.]+, at: Date\.now\(\) \}\);/, `${f}: arming saves when`);
     // round 4: a double tap books nothing, and says why (never a dead button)
-    assert.match(part, /if \(step === 'wait'\) \{ (showToast\?\.|setErr)\(holdWaitWords\('(log|record|book)'\)(, 'info')?\); return; \}/, `${f}: a double tap does nothing but say why`);
+    // round 5: the phone End of day keeps which held lines it was, and says the words by its button
+    assert.match(part, /if \(step === 'wait'\) \{ ((showToast\?\.|setErr)\(holdWaitWords\('(log|record|book)'\)(, 'info')?\)|setWaitKey\(hold\.key\)); return; \}/, `${f}: a double tap does nothing but say why`);
     assert.match(src, /armedFor\(/, `${f}: the button says 'anyway' only for the waste held`);
   }
 });

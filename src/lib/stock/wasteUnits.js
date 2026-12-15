@@ -48,6 +48,9 @@
 //   * A logged message says an amount once: '1 Batch (384 fl oz) of Tomato sauce', never '..., 384 fl oz
 //     off stock' as well. The amount off stock is said only when it adds something ('0.5 Batch (384 fl
 //     oz), 192 fl oz off stock').
+//   * A pack in a logged message or the Wastage log is said with ' x ', the End of day way: '1 x Bag (5 lb)',
+//     '1 x 5 lb Bag' (never '1 5 lb Bag', which reads as 15 lb), '2 x Case (6 x 5 LB), 60 lb off stock'
+//     (one weight per waste; review fix, round 5).
 //
 //   BATCH_TOKEN                                 the token of the Batch choice ('#batch')
 //   wasteUnitChoices(item, { currency })        [{ token, kind, label, oneBase, oneWords }] best first
@@ -63,7 +66,8 @@
 //   amountInUnit(qtyBase, token, item)          a base amount in the box's unit: '2 batches, 768 fl oz', '2,500 g'
 //   spokenUnit(code)                            'fl oz' for floz_us, 'qt' for qt_us; a code as it is
 //   unitWord(word, n)                           the word for n of it: 'cups' for 2, 'cup' for 1; 'kg' stays
-//   wasteQtyWords(row, baseUnit)                a waste log quantity: '2 kg', '1 Batch (384 fl oz)', '0.5 kg, 500 g off stock'
+//   wasteQtyWords(row, baseUnit)                a waste log quantity: '2 kg', '1 Batch (384 fl oz)', '0.5 kg, 500 g off stock',
+//                                               '2 x Bag (5 lb), 10 lb off stock'
 //   wasteLoggedWords(row, baseUnit, name)       the logged message: '2 kg of Flour', '1 Batch (384 fl oz) of Tomato sauce'
 //   wasteOverWords({ name, qty, qtyBase, onHand, token, baseUnit })  words when a waste takes off more than is on hand
 //   closeDownWasteLines(rows, typed, unitFor)   the End of day lines to book, each turned into base units
@@ -71,6 +75,7 @@
 //   closeDownHold(rows, lineOf)                 the End of day lines held for a second press, and their key
 //   holdStep(armed, key, now)                   a held waste's button: 'arm' | 'wait' (a double tap) | 'go'
 //   holdWaitWords(verb)                         what a press in the 'wait' gap says: 'Not logged yet. ...'
+//   closeDownHeldWords(count)                   End of day once lines are held: '1 line takes off more ... Check the red lines, ...'
 //   armedFor(armed, key)                        the held waste now is the one pressed on once
 //   unitItemFromStock(item, batchByItem)        a Back Office stock item (data.js shape) as a unit item
 //   unitItemFromPhone(row)                      a Manager app item row (stock.items) as a unit item
@@ -356,17 +361,44 @@ function saysSize(words, size) {
 }
 
 /**
+ * Are these stored unit words a pack's ('Bag (5 lb)', '5 lb Bag', 'Case (6 x 5 LB), 30 lb', a pack name
+ * the phone stored before waste by batch)? Not a unit code, not a unit said as it is ('fl oz'), not one
+ * plain word ('slice', 'Bag': '2 slices') and not the Batch words ('Batch (384 fl oz)').
+ */
+function isPackWords(words) {
+  const w = String(words ?? '').trim();
+  if (!w || w === BATCH_WORD || w.startsWith(`${BATCH_WORD} (`)) return false;
+  if (ALL_UNITS[normUnit(w)] || SAME_FOR_MANY.has(w.toLowerCase())) return false;
+  return !/^[a-z]+$/i.test(w);
+}
+
+// packLabel's size after a name that ends in a bracket: 'Case (6 x 5 LB), 30 lb' is 'Case (6 x 5 LB)' and '30 lb'
+const PACK_SIZE_TAIL = /^(.+\)), (-?[\d.,]+ [^(),]+)$/;
+
+/**
  * The amount as typed, and what came off stock only when it adds something (else off is null): not
  * when it reads the same ('2 kg' for 2 kg typed as kg of a g item), and not for 1 Batch or 1 pack, whose
- * words already say the size ('1 Batch (384 fl oz)', '1 Tub (64 fl oz)'). Review fix, round 4.
+ * words already say the size ('1 Batch (384 fl oz)', '1 x Tub (64 fl oz)'). Review fix, round 4.
+ * Review fix, round 5 (15 Dec 2026): a pack is said with ' x ', the End of day way ('2 x Bag, 10 lb'), so
+ * a figure never runs into a pack name that starts with its size ('1 x 5 lb Bag', never '1 5 lb Bag',
+ * which reads as 15 lb). When what came off stock is said, a pack's own size after its name goes
+ * ('2 x Case (6 x 5 LB), 60 lb off stock', never '2 Case (6 x 5 LB), 30 lb, 60 lb off stock'), so one
+ * waste never shows two weights. Unit codes and Batch read as before ('0.5 kg, 500 g off stock').
  */
 function wasteQtyParts(row, baseUnit) {
-  const typed = withUnit(row?.qty, spokenUnit(row?.unit)).trim();
-  if (!baseUnit || row?.qtyBase == null || !Number.isFinite(Number(row.qtyBase)) || normUnit(row?.unit) === normUnit(baseUnit)) return { typed, off: null };
+  const unit = String(row?.unit ?? '').trim();
+  const pack = isPackWords(unit);
+  const say = (words) => {
+    const n = numWords(row?.qty);
+    return (pack ? (n ? `${n} x ${words}` : words) : withUnit(row?.qty, spokenUnit(words))).trim();
+  };
+  const typed = say(unit);
+  if (!baseUnit || row?.qtyBase == null || !Number.isFinite(Number(row.qtyBase)) || normUnit(unit) === normUnit(baseUnit)) return { typed, off: null };
   const off = amountWords(row.qtyBase, baseUnit);
   if (off.toLowerCase() === typed.toLowerCase()) return { typed, off: null };
-  if (Number(row?.qty) === 1 && saysSize(row?.unit, off)) return { typed, off: null };
-  return { typed, off };
+  if (Number(row?.qty) === 1 && saysSize(unit, off)) return { typed, off: null };
+  const tail = pack ? unit.match(PACK_SIZE_TAIL) : null;
+  return { typed: tail ? say(tail[1]) : typed, off };
 }
 
 /**
@@ -482,6 +514,17 @@ export function holdWaitWords(verb = 'log') {
   if (verb === 'book') return 'Not booked yet. Check the red lines, then press Book anyway to book them.';
   if (verb === 'record') return 'Not recorded yet. Check the figure, then press Record anyway to record it.';
   return 'Not logged yet. Check the figure, then press Log anyway to log it.';
+}
+
+/**
+ * What an End of day sheet says once Book as waste held its lines: Back Office's toast and the phone's
+ * line just above Book anyway. It points at the red lines, whose own words say what to check (the Unit
+ * when there is stock, the figure when none is there), never at the Unit for every line (review fix,
+ * round 5: the phone said 'Check the Unit' under a line that said 'check the figure').
+ */
+export function closeDownHeldWords(count) {
+  const n = Number(count) || 0;
+  return `${n === 1 ? '1 line takes' : `${numWords(n)} lines take`} off more than is there. Check the red lines, then press Book anyway.`;
 }
 
 /** The held waste now is the one the person pressed on once (the button then says 'Log anyway'). */

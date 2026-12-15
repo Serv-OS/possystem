@@ -143,19 +143,19 @@ test('2. the logged message and the Wastage log say the amount once for 1 Batch 
 
   // the POS toast and the phone message
   assert.equal(wasteLoggedWords({ qty: 1, unit: batchWords, qtyBase: 384 }, 'floz_us', 'Tomato sauce'), '1 Batch (384 fl oz) of Tomato sauce');
-  assert.equal(wasteLoggedWords({ qty: 1, unit: tubWords, qtyBase: 64 }, 'floz_us', 'Tomato sauce'), '1 Tub (64 fl oz) of Tomato sauce');
-  assert.equal(wasteLoggedWords({ qty: 1, unit: bagWords, qtyBase: 80 }, 'oz', 'Mozzarella'), '1 Bag (5 lb) of Mozzarella');
+  assert.equal(wasteLoggedWords({ qty: 1, unit: tubWords, qtyBase: 64 }, 'floz_us', 'Tomato sauce'), '1 x Tub (64 fl oz) of Tomato sauce', 'a pack is said with x (round 5)');
+  assert.equal(wasteLoggedWords({ qty: 1, unit: bagWords, qtyBase: 80 }, 'oz', 'Mozzarella'), '1 x Bag (5 lb) of Mozzarella');
   assert.equal(wasteLoggedWords({ qty: 1, unit: doughWords, qtyBase: 5000 }, 'g', 'Dough'), '1 Batch (5 kg) of Dough', 'a UK site the same');
-  assert.equal(wasteLoggedWords({ qty: 1, unit: caseWords, qtyBase: 12000 }, 'ml', 'Cola'), '1 Case (6 x 2 l), 12 l of Cola');
+  assert.equal(wasteLoggedWords({ qty: 1, unit: caseWords, qtyBase: 12000 }, 'ml', 'Cola'), '1 x Case (6 x 2 l), 12 l of Cola');
   // the Wastage log
   assert.equal(wasteQtyWords({ qty: 1, unit: batchWords, qtyBase: 384 }, 'floz_us'), '1 Batch (384 fl oz)');
-  assert.equal(wasteQtyWords({ qty: '1', unit: tubWords, qtyBase: '64' }, 'floz_us'), '1 Tub (64 fl oz)', 'figures read back from the database as text');
+  assert.equal(wasteQtyWords({ qty: '1', unit: tubWords, qtyBase: '64' }, 'floz_us'), '1 x Tub (64 fl oz)', 'figures read back from the database as text');
   // the amount off stock is still said when it adds something
   assert.equal(wasteLoggedWords({ qty: 0.5, unit: batchWords, qtyBase: 192 }, 'floz_us', 'Tomato sauce'), '0.5 Batch (384 fl oz) of Tomato sauce, 192 fl oz off stock');
-  assert.equal(wasteQtyWords({ qty: 2, unit: 'Bag (5 lb)', qtyBase: 10 }, 'lb'), '2 Bag (5 lb), 10 lb off stock');
+  assert.equal(wasteQtyWords({ qty: 2, unit: 'Bag (5 lb)', qtyBase: 10 }, 'lb'), '2 x Bag (5 lb), 10 lb off stock');
   assert.equal(wasteQtyWords({ qty: 1, unit: 'dozen', qtyBase: 12 }, 'each'), '1 dozen, 12 each off stock');
   // a size that only looks alike is never taken for it ('11 kg' does not say '1 kg'); a batch that changed size says the real amount
-  assert.equal(wasteQtyWords({ qty: 1, unit: 'Box (11 kg)', qtyBase: 1 }, 'kg'), '1 Box (11 kg), 1 kg off stock');
+  assert.equal(wasteQtyWords({ qty: 1, unit: 'Box (11 kg)', qtyBase: 1 }, 'kg'), '1 x Box (11 kg), 1 kg off stock');
   assert.equal(wasteQtyWords({ qty: 1, unit: 'Batch (384 fl oz)', qtyBase: 400 }, 'floz_us'), '1 Batch (384 fl oz), 400 fl oz off stock');
   // never the same amount twice
   for (const [row, base] of [[{ qty: 1, unit: batchWords, qtyBase: 384 }, 'floz_us'], [{ qty: 1, unit: tubWords, qtyBase: 64 }, 'floz_us'], [{ qty: 1, unit: bagWords, qtyBase: 80 }, 'oz'], [{ qty: 1, unit: doughWords, qtyBase: 5000 }, 'g']]) {
@@ -165,7 +165,8 @@ test('2. the logged message and the Wastage log say the amount once for 1 Batch 
     noDash(w);
   }
   // the screens use the one rule
-  assert.match(read('src/components/PosWasteModal.jsx'), /wasteLoggedWords\(\{ qty: n, unit: unitWords, qtyBase: stockOff\.base \}/);
+  // round 5: the POS says what logWaste booked, the list's copy only when it did not say
+  assert.match(read('src/components/PosWasteModal.jsx'), /wasteLoggedWords\(\{ qty: n, unit: bookedUnit \|\| unitWords, qtyBase: booked \?\? stockOff\.base \}/);
   assert.match(read('src/surfaces/manager/ManagerStock.jsx'), /wasteLoggedWords\(\{ qty: Number\(waste\.qty\), unit: unitWords, qtyBase: base \}/);
   assert.match(read('src/backoffice/sections/Wastage.jsx'), /const qtyCell = \(w\) => wasteQtyWords\(w, /);
 });
@@ -246,7 +247,8 @@ test('4. a press inside the 1.5 second gap books nothing and says why, on all fi
     ['src/components/PosWasteModal.jsx', 'const submitStock = async', 'const submit = async', "if (step === 'wait') { showToast?.(holdWaitWords('record'), 'info'); return; }", 'await logWaste('],
     ['src/surfaces/manager/ManagerStock.jsx', 'const logWaste = async', 'if (!pin) {', "if (step === 'wait') { setErr(holdWaitWords('log')); return; }", "await call('stock.waste'"],
     ['src/backoffice/sections/stock/FreshCloseDown.jsx', 'const book = async', 'const dirty =', "if (step === 'wait') { showToast?.(holdWaitWords('book'), 'info'); return; }", 'await logCloseDownWaste('],
-    ['src/surfaces/manager/ManagerCloseDown.jsx', 'const book = async', 'if (!pin) return', "if (step === 'wait') { setErr(holdWaitWords('book')); return; }", "await managerApprove(loc, pin, 'waste.closedown'"],
+    // round 5: the phone End of day says it by the button (wasteByBatchReview5.test.js pins where)
+    ['src/surfaces/manager/ManagerCloseDown.jsx', 'const book = async', 'if (!pin) return', "if (step === 'wait') { setWaitKey(hold.key); return; }", "await managerApprove(loc, pin, 'waste.closedown'"],
   ];
   for (const [f, from, to, wait, write] of screens) {
     const part = between(read(f), from, to);

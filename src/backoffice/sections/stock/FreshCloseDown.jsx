@@ -38,6 +38,8 @@
 //   * A press on Book anyway inside the 1.5 second gap says why nothing was booked (holdWaitWords).
 //   * When Wastage could not read the stock items (itemsError) the sheet says Batch AND the packs are not
 //     in the Unit lists; when only the batch sizes did not load (batchError), that Batch is not.
+// Review fix, round 5 (15 Dec 2026): the words once lines are held are wasteUnits.closeDownHeldWords, the
+// phone's words too (they point at the red lines, never at the Unit for every line). The same words as before.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useStore } from '../../../store';
@@ -45,7 +47,7 @@ import { stockApi } from '../../../lib/stock/stockApi';
 import { logCloseDownWaste } from '../../../lib/stock/waste';
 import ManagerPinPrompt from '../../../components/ManagerPinPrompt';
 import { Sheet, Btn, uiSv as ui, TableWrap, Th, Td, ErrorLine, EmptyLine } from './stockUi';
-import { wasteUnitChoices, lineToken, amountWords, amountInUnit, spokenUnit, closeDownWasteLines, closeDownHold, holdStep, holdWaitWords, armedFor } from '../../../lib/stock/wasteUnits';
+import { wasteUnitChoices, lineToken, amountWords, amountInUnit, spokenUnit, closeDownWasteLines, closeDownHold, holdStep, holdWaitWords, closeDownHeldWords, armedFor } from '../../../lib/stock/wasteUnits';
 
 const r3 = (v) => Math.round((Number(v) || 0) * 1000) / 1000;
 
@@ -100,7 +102,7 @@ export default function FreshCloseDown({ siteId, onDone, onClose, unitItemOf = n
     const step = holdStep(armed, hold.over.length ? hold.key : null);
     if (step === 'arm') {
       setArmed({ key: hold.key, at: Date.now() });
-      showToast?.(`${hold.over.length === 1 ? '1 line takes' : `${hold.over.length} lines take`} off more than is there. Check the red lines, then press Book anyway.`, 'error');
+      showToast?.(closeDownHeldWords(hold.over.length), 'error');   // the phone says the same words by its button
       return;
     }
     if (step === 'wait') { showToast?.(holdWaitWords('book'), 'info'); return; }   // a double click never books a held line, and says why

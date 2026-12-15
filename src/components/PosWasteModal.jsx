@@ -51,6 +51,10 @@
  * case and '5' typed for dough balls is never 5 batches; Batch and the packs are at the top of the Unit
  * list, one tap away. A tap on Record anyway inside the 1.5 second gap says why nothing was recorded
  * (holdWaitWords). 'Waste logged: 1 Batch (384 fl oz) of Tomato sauce.' says the amount once.
+ * Review fixes, round 5 (15 Dec 2026), the Stock item path only: a failed batch size or unit bridge read
+ * no longer stops the list (fetchWasteStockItems, the phone's rule); the item still wastes and the pop up
+ * says Batch or some units are not in the Unit list. The logged message says what logWaste booked (its
+ * qtyBase and unit words), never the list's copy.
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -212,7 +216,7 @@ export default function PosWasteModal({ open, onClose, locationId, showToast, st
     setBusy(true);
     try {
       // the Back Office writer: it reads the item again and posts the waste in one database call
-      const { error, training, pin: pinState } = await logWaste({
+      const { error, training, pin: pinState, qtyBase: booked, unit: bookedUnit } = await logWaste({
         inventoryItemId: stockItem.id, qty: n, unit: stockToken, reason: reasonNow, note: note.trim() || null, source: 'pos', pin: pinNow.current,
       }, loc);
       setBusy(false);
@@ -227,8 +231,10 @@ export default function PosWasteModal({ open, onClose, locationId, showToast, st
         return;
       }
       if (training) { showToast?.('Training mode: waste not recorded', 'info'); onClose?.(); return; }
-      // review fix: the amount once when it reads the same ('2 kg of Flour'), the Wastage log's rule
-      showToast?.(`Waste logged: ${wasteLoggedWords({ qty: n, unit: unitWords, qtyBase: stockOff.base }, stockItem.baseUnit, stockItem.name)}.`, 'success');
+      // review fix: the amount once when it reads the same ('2 kg of Flour'), the Wastage log's rule.
+      // Round 5: the amount and unit words logWaste booked (it reads the item again), never the list's copy,
+      // which a batch size or pack changed in Back Office while the pop up was open makes wrong
+      showToast?.(`Waste logged: ${wasteLoggedWords({ qty: n, unit: bookedUnit || unitWords, qtyBase: booked ?? stockOff.base }, stockItem.baseUnit, stockItem.name)}.`, 'success');
       onClose?.();
     } catch (e) { setBusy(false); showToast?.(e?.message || 'Could not log waste', 'error'); }
   };
@@ -330,6 +336,10 @@ export default function PosWasteModal({ open, onClose, locationId, showToast, st
                     </select>
                   </div>
                 </div>
+                {/* review fix, round 5: the batch sizes or unit bridges did not load: the item still wastes, and the short Unit list is said */}
+                {(stockItem.batchUnread || stockItem.bridgesUnread) && (
+                  <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--amber, #e8a020)', marginTop: -6, marginBottom: 14 }}>{stockItem.batchUnread ? 'Batch sizes did not load, so Batch is not in the Unit list.' : 'Some units did not load, so the Unit list is short.'} Close this and open it again to try again.</div>
+                )}
                 <div style={{ marginBottom: 14 }}>
                   <label style={lbl}>Reason</label>
                   <select value={reasonNow} onChange={(e) => setReason(e.target.value)} style={{ ...field }}>
