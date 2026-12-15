@@ -214,21 +214,20 @@ test('Import file: a file with many locations gives the venue its OWN pars and p
   assert.match(modal, /<Notice tone=\{siteRows\.borrowed \? 'warn' : 'info'\}>\{siteRows\.lines\.map/);
 });
 
-test('Import file: a one site price list with agreed terms keeps its prices and leaves the terms out, in words; the hint is not shown', () => {
-  // no one site screen has the Accept price changes box, so every one site supplier accepts price changes and
-  // the database check (20270128b) would refuse a row with terms, pointing at a box the manager cannot find
+test('Import file: a one site price list with agreed terms keeps its prices AND its terms (5.12.305); the hint shows', () => {
+  // the one site Suppliers form has the Accept price changes box now, so the terms go in as they do for a
+  // many sites company and the database check (20270128b) decides, pointing at a box the manager can find
   const r = stage('Supplier,Item,Pack price,Agreed until,Allowed difference %\nBrakes,Flour,12.50,31/03/2027,5\nBrakes,Milk,4,,\nBrakes,Eggs,2,,3\n');
   const prices = r.rows.filter((x) => x.kind === 'supplier_item');
   assert.deepEqual(prices.map((x) => [x.data.item, x.data.pack_price, x.data.site]), [['Flour', 12.5, 'Joes Pizza'], ['Milk', 4, 'Joes Pizza'], ['Eggs', 2, 'Joes Pizza']], 'every price goes in');
-  for (const x of prices) {
-    assert.equal('agreed_until' in x.data, false, `${x.data.item}: no Agreed until staged`);
-    assert.equal('allowed_diff_pct' in x.data, false, `${x.data.item}: no Allowed difference % staged`);
-  }
-  assert.equal(agreedRowCount(r.rows), 0, 'the check step promises nothing about agreed terms');
-  assert.equal(r.siteRows.agreedLeftOut, 2);
-  assert.deepEqual(siteRowsWords(r.siteRows, SITE.name), ['A company with one site has no supplier with agreed prices, so Agreed until and Allowed difference % are left out for 2 packs. The prices go in as usual.']);
-  assert.deepEqual(siteRowsWords({ agreedLeftOut: 1 }, SITE.name), ['A company with one site has no supplier with agreed prices, so Agreed until and Allowed difference % are left out for 1 pack. The prices go in as usual.']);
-  for (const w of siteRowsWords(r.siteRows, SITE.name)) assert.doesNotMatch(w, /[\u2013\u2014]|\btill\b/i);
+  const flour = prices.find((x) => x.data.item === 'Flour');
+  assert.equal(flour.data.agreed_until, '2027-03-31');
+  assert.equal(flour.data.allowed_diff_pct, 5);
+  assert.equal(prices.find((x) => x.data.item === 'Eggs').data.allowed_diff_pct, 3);
+  assert.equal(agreedRowCount(r.rows), 2, 'the check step counts the agreed rows, as for many sites');
+  assert.equal(r.siteRows.agreedLeftOut, 0, 'nothing is left out');
+  assert.deepEqual(siteRowsWords(r.siteRows, SITE.name), [], 'no left out words');
+  assert.deepEqual(siteRowsWords({ agreedLeftOut: 1 }, SITE.name), [], 'the old words are gone');
   // a many sites company keeps the terms exactly as before
   const many = parseCsv('Supplier,Item,Pack price,Agreed until,Allowed difference %\nBrakes,Flour,12.50,31/03/2027,5\n');
   const m = stageFile(mapFile(many, { source: 'csv' }), { siteIdByName: [SITE, { id: '22222222-2222-4222-8222-222222222222', name: 'York' }] });
@@ -236,9 +235,9 @@ test('Import file: a one site price list with agreed terms keeps its prices and 
   assert.equal(si.data.agreed_until, '2027-03-31');
   assert.equal(si.data.allowed_diff_pct, 5);
   assert.equal(agreedRowCount(m.rows), 1);
-  // the pop up never points a one site company at the Accept price changes box
+  // the pop up shows the agreed hint to every company
   const modal = read('backoffice/sections/stock/items/ImportModal.jsx');
-  assert.match(modal, /const takesPrices = !oneSite && \(!kind \|\| importKey\(kind\) === 'supplier_items'\);/);
+  assert.match(modal, /const takesPrices = !kind \|\| importKey\(kind\) === 'supplier_items';/);
   assert.match(modal, /\{takesPrices && <div style=\{\{ \.\.\.ui\.sub, marginTop: 6 \}\}>\{AGREED_HINT\}<\/div>\}/);
 });
 

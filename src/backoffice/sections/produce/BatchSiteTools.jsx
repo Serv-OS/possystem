@@ -27,7 +27,8 @@ export default function BatchSiteTools({ siteId, orgCtx, children }) {
   useEffect(() => { take?.('batches'); }, [take, siteId]);
 
   // v5.12.299: a one site company gets the strip too, with the Prep list alone (the forecast prep plan
-  // is for every company). Print labels stays with multi site companies, as before.
+  // is for every company). 5.12.305: Print labels too (Peter, 15 Dec 2026: a one site kitchen labels
+  // its tubs the same way).
   if (!sc.multi) {
     return (
       <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--bg0)' }}>
@@ -35,10 +36,12 @@ export default function BatchSiteTools({ siteId, orgCtx, children }) {
           <div style={inner} data-testid="batch-site-tools">
             <span style={{ flex: '1 1 200px', minWidth: 0 }}>What to make today and over the next 7 days, from the sales forecast.</span>
             <Btn small kind="soft" onClick={() => setPrepOpen(true)}>Prep list</Btn>
+            {siteId && <Btn small kind="soft" onClick={() => setLabelsOpen(true)}>Print labels</Btn>}
           </div>
         </div>
         <div style={{ flex: 1, minHeight: 0 }}>{children}</div>
         {prepOpen && siteId && <PrepList siteId={siteId} onClose={() => setPrepOpen(false)} />}
+        {labelsOpen && siteId && <BatchLabels siteId={siteId} madeBy={orgCtx?.userName || null} onClose={() => setLabelsOpen(false)} />}
       </div>
     );
   }

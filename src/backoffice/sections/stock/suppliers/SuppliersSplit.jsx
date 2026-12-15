@@ -11,7 +11,7 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useStore } from '../../../../store';
 import { getActiveLocationSync, getLocationId } from '../../../../lib/supabase';
 import { money, currencySymbol } from '../../../../lib/currency';
-import { fetchSuppliers, upsertSupplier, setSupplierArchived } from '../../../../lib/stock/data';
+import { fetchSuppliers, upsertSupplier, setSupplierArchived, fetchAgreedTerms } from '../../../../lib/stock/data';
 import { reportSave } from '../../../../lib/saveHealth';
 import { PageHeader, SearchField } from '../../reports/reportKit';
 import { stockPlaceholders } from '../../../../lib/stock/stockRegion';
@@ -32,6 +32,21 @@ export default function SuppliersSplit({ siteId = null } = {}) {
   const [draft, setDraft] = useState(null);
   const [selId, setSelId] = useState(null);
   const [saving, setSaving] = useState(false);
+  // 5.12.305: Accept price changes (agreed prices) for a one site company too. The value lives on the
+  // company row the supplier points to (companyRef); read once per open supplier. null: not read yet.
+  const [accepts, setAccepts] = useState({ ref: null, value: null });
+  const draftRef = draft?.companyRef || null;
+  useEffect(() => {
+    if (!draftRef) return undefined;
+    let live = true;
+    fetchAgreedTerms({ supplierRefs: [draftRef] }).then((r) => {
+      if (live) setAccepts({ ref: draftRef, value: draftRef in r.suppliers ? r.suppliers[draftRef] : null });
+    });
+    return () => { live = false; };
+  }, [draftRef]);
+  const acceptsShown = typeof draft?.acceptsPriceChanges === 'boolean' ? draft.acceptsPriceChanges
+    : !draft?.id ? true
+    : accepts.ref === draftRef && accepts.value !== null ? accepts.value : null;
 
   const reload = useCallback(async (keepId) => {
     const loc = locId || getActiveLocationSync() || await getLocationId().catch(() => null);
@@ -59,6 +74,8 @@ export default function SuppliersSplit({ siteId = null } = {}) {
     reportSave('supplier', error);
     if (error) { showToast?.(error.message, 'error'); return; }
     showToast?.('Saved', 'success');
+    const ref = data?.companyRef || draft.companyRef || null;
+    if (ref && typeof draft.acceptsPriceChanges === 'boolean') setAccepts({ ref, value: draft.acceptsPriceChanges });
     await reload(data?.id || selId);
   };
   const archive = async () => {
@@ -121,6 +138,11 @@ export default function SuppliersSplit({ siteId = null } = {}) {
               </div>
             </div>
             <div style={{ marginTop: 14 }}><label style={lbl}>Notes</label><textarea value={draft.notes || ''} onChange={e => upd('notes', e.target.value)} style={{ ...field, minHeight: 56, resize: 'vertical' }} /></div>
+            <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 14, fontSize: 16, color: 'var(--t1)', cursor: acceptsShown === null ? 'default' : 'pointer' }}>
+              <input type="checkbox" checked={acceptsShown !== false} disabled={acceptsShown === null} onChange={e => upd('acceptsPriceChanges', e.target.checked)} />
+              <span>Accept price changes from this supplier</span>
+            </label>
+            <div style={{ fontSize: 15, color: 'var(--t3)', marginTop: 4 }}>Unticked means agreed prices: each item carries an Agreed until date and an Allowed difference %. An invoice above it raises a credit request.</div>
             <div style={{ display: 'flex', gap: 10, marginTop: 18 }}>
               <button onClick={save} disabled={saving} style={{ padding: '10px 22px', borderRadius: 12, background: 'var(--acc)', color: '#0b0c10', border: 0, fontSize:17, fontWeight: 700, cursor: 'pointer', opacity: saving ? 0.6 : 1 }}>{saving ? 'Saving…' : draft.id ? 'Save changes' : 'Create supplier'}</button>
               {draft.id && <button onClick={archive} style={{ padding: '10px 16px', borderRadius: 12, background: 'var(--bg2)', border: '1px solid var(--bdr2)', color: 'var(--t2)', fontSize:17, fontWeight: 600, cursor: 'pointer' }}>Archive</button>}

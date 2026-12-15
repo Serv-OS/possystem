@@ -800,6 +800,18 @@ Deno.serve(async (req) => {
       if (!cdErr) kitchenClosedown = (Array.isArray(cd) ? cd : ((cd as any)?.rows || [])).length;
     } catch { kitchenClosedown = null; }
 
+    // 5.12.305: the company's own waste reasons (Stock settings), so the phone's waste sheet offers what
+    // Back Office and the POS offer. null: none set, the phone uses the standard list as they do.
+    let kitchenWasteReasons: string[] | null = null;
+    try {
+      const { data: lo } = await sb.from('locations').select('org_id').eq('id', loc).maybeSingle();
+      if (lo?.org_id) {
+        const { data: cs, error: csErr } = await sb.from('stock_co_settings').select('waste_reasons').eq('org_id', lo.org_id).maybeSingle();
+        const list = !csErr && Array.isArray(cs?.waste_reasons) ? cs.waste_reasons.map((x: unknown) => String(x ?? '').trim()).filter(Boolean) : [];
+        if (list.length) kitchenWasteReasons = [...new Set(list)].slice(0, 40) as string[];
+      }
+    } catch { kitchenWasteReasons = null; }
+
     let kitchenOrdersIn: any = null;
     try {
       const { data: kind, error: kindErr } = await sb.from('stock_co_site_settings').select('site_kind').eq('location_id', loc).maybeSingle();
@@ -830,7 +842,7 @@ Deno.serve(async (req) => {
       floor: full ? floor : null,
       team: full ? { punches, shifts: teamShifts, labourLive, pendingTimesheets, pendingTimeOff, pendingSwaps, breakPolicy } : null,
       kitchen: { items: kitchenItems, deliveries: kitchenDeliveries.map((d: any) => (internalSup.has(String(d.supplierId)) ? { ...d, internal: true } : d)), batches: kitchenBatches, trackedItems, recipes: kitchenRecipes,
-        orderBy: kitchenOrderBy, approvals: kitchenApprovals, transfers: kitchenTransfers, closedown: kitchenClosedown, ordersIn: kitchenOrdersIn },
+        orderBy: kitchenOrderBy, approvals: kitchenApprovals, transfers: kitchenTransfers, closedown: kitchenClosedown, ordersIn: kitchenOrdersIn, wasteReasons: kitchenWasteReasons },
       stock: { alerts: stockAlerts },
       ops: full ? ops : null,
       generated_at: new Date().toISOString(),

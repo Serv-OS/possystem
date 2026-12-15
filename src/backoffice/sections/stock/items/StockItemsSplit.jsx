@@ -22,14 +22,16 @@ import { ALLERGENS } from '../../../../data/seed';
 import { getActiveLocationSync, getLocationId } from '../../../../lib/supabase';
 import { getLocationConfig } from '../../../../lib/locationTime';
 import { money, currencySymbol, signedMoney, getActiveCurrencyCode } from '../../../../lib/currency';
-import { fmtVenueDateTime } from '../../../../lib/venueDate';
+import { fmtVenueDateTime, ymdInZone } from '../../../../lib/venueDate';
+import { agreedDraft, agreedPatch, agreedWords, agreedEnded } from '../../../../lib/stock/agreedPriceRules';
+import AgreedTermsFields from './AgreedTermsFields';
 import { formatRateLabel, purchaseNet } from '../../../../lib/tax';
 import { UNITS, US_UNITS, ALL_UNITS, unitDimension } from '../../../../lib/stock/units';
 import { unitPickList, purchaseRateDec, purchaseTaxHint, stockPlaceholders, stockTaxWords, isUsSite, US_UNITS_PENDING } from '../../../../lib/stock/stockRegion';
 import {
   fetchInventoryItems, upsertInventoryItem, setInventoryItemArchived,
   fetchSuppliers, upsertSupplier,
-  upsertSupplierProduct, deleteSupplierProduct,
+  upsertSupplierProduct, deleteSupplierProduct, fetchAgreedTerms,
   upsertItemConversion, deleteItemConversion,
   upsertPackagingFormat, deletePackagingFormat, setUnitDefault,
   setInventoryOnHand, fetchItemMovements, movementLabel, fetchStockUnits,
@@ -846,6 +848,21 @@ function SuppliersTab({ draft, suppliers, locId, onChanged, showToast }) {
   const taxRates = useStore(s => s.taxRates) || [];
   const ratesById = useMemo(() => { const m = {}; taxRates.forEach(r => { m[r.id] = r; }); return m; }, [taxRates]);
   const tw = venueWords();
+  // 5.12.305: agreed prices for a one site company. A supplier whose Accept price changes box is
+  // unticked shows the agreed terms on each of its packs, read from the company rows (companyRef).
+  const [terms, setTerms] = useState({ key: null, suppliers: {}, packs: {} });
+  const [termsTick, setTermsTick] = useState(0);
+  const termsKey = `${suppliers.map(s => s.companyRef || '').join(',')}|${(draft.supplierProducts || []).map(sp => sp.companyRef || '').join(',')}|${termsTick}`;
+  useEffect(() => {
+    let live = true;
+    fetchAgreedTerms({ supplierRefs: suppliers.map(s => s.companyRef), packRefs: (draft.supplierProducts || []).map(sp => sp.companyRef) })
+      .then((r) => { if (live) setTerms({ key: termsKey, suppliers: r.suppliers, packs: r.packs }); });
+    return () => { live = false; };
+  }, [termsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const agreedSup = (supplierId) => { const ref = suppliers.find(s => s.id === supplierId)?.companyRef; return !!ref && terms.suppliers[ref] === false; };
+  const [venueTz, setVenueTz] = useState(null);
+  useEffect(() => { let live = true; getLocationConfig(locId).then(c => { if (live) setVenueTz(c?.timezone || null); }).catch(() => {}); return () => { live = false; }; }, [locId]);
+  const today = venueTz ? ymdInZone(new Date(), venueTz) : null;
   if (!draft.id) return <NeedSaveFirst />;
   // Effective purchase VAT for a row: its override → the item default → none.
   const rateObjFor = (r) => ratesById[(r && r.purchaseTaxRateId) || draft.purchaseTaxRateId] || null;
@@ -866,7 +883,7 @@ function SuppliersTab({ draft, suppliers, locId, onChanged, showToast }) {
   const unitBad = (r) => contentBase(r) == null;
 
   const startAdd = () => {
-    setRow({ inventoryItemId: draft.id, supplierId: suppliers[0]?.id || '', supplierSku: '', buyQty: 1, buyUnit: defaultBuyToken, packPrice: '', priceIncludesTax: false, purchaseTaxRateId: '', isPreferred: (draft.supplierProducts || []).length === 0 });
+    setRow({ inventoryItemId: draft.id, supplierId: suppliers[0]?.id || '', supplierSku: '', buyQty: 1, buyUnit: defaultBuyToken, packPrice: '', priceIncludesTax: false, purchaseTaxRateId: '', isPreferred: (draft.supplierProducts || []).length === 0, agreed: { agreed_until: '', allowed_diff_pct: '' } });
     setAdding(true);
   };
   const saveRow = async () => {
@@ -874,12 +891,18 @@ function SuppliersTab({ draft, suppliers, locId, onChanged, showToast }) {
     if (!(Number(row.packPrice) >= 0)) { showToast?.('Enter a price', 'error'); return; }
     const content = contentBase(row);
     if (!(content > 0)) { showToast?.('Pick a valid buy unit', 'error'); return; }
+    // the terms are sent only when they are known: a new pack, a pack whose terms were read, or boxes
+    // the manager typed in. A pack opened before its terms loaded never clears them by saving.
+    const termsKnown = !row.id || row.agreedLoaded === true || row.agreedTouched === true;
+    const agreed = agreedPatch(row.agreed, agreedSup(row.supplierId) && termsKnown);
+    if (agreed.problem) { showToast?.(agreed.problem, 'error'); return; }
     const sp = {
       id: row.id, inventoryItemId: draft.id, supplierId: row.supplierId, supplierSku: row.supplierSku || '',
       packQty: 1, innerQty: content, innerUnit: draft.baseUnit, packPrice: Number(row.packPrice),
       packDescription: `${Number(row.buyQty) > 1 ? Number(row.buyQty) + ' ' : ''}${unitLabel(row.buyUnit, uomItem)}`,
       purchaseTaxRateId: row.purchaseTaxRateId || null, priceIncludesTax: row.priceIncludesTax === true,
       isPreferred: row.isPreferred, rowVersion: row.rowVersion ?? null,
+      ...(Object.keys(agreed.patch).length ? { agreedPatch: agreed.patch } : {}),
     };
     const { error, partial } = await upsertSupplierProduct(sp, locId, INV);
     reportSave('supplier pack', error);
@@ -887,7 +910,7 @@ function SuppliersTab({ draft, suppliers, locId, onChanged, showToast }) {
     // The pack saved; only its cost recompute didn't. Close the form regardless — leaving
     // it open invites a re-save, and a new pack carries no id, so that inserts a duplicate.
     if (partial) showToast?.(partial, 'warning');
-    setAdding(false); setRow(null); onChanged();
+    setAdding(false); setRow(null); setTermsTick(n => n + 1); onChanged();
   };
   const editRow = (sp) => {
     // Show it back in a friendly unit: a pack whose size divides the stored content evenly, else the base unit.
@@ -897,7 +920,7 @@ function SuppliersTab({ draft, suppliers, locId, onChanged, showToast }) {
         buyUnit = formatToken(f.id); buyQty = Math.round((sp.innerQty / f.qtyInBase) * 1000) / 1000; break;
       }
     }
-    setRow({ id: sp.id, inventoryItemId: draft.id, supplierId: sp.supplierId, supplierSku: sp.supplierSku || '', buyQty, buyUnit, packPrice: sp.packPrice, priceIncludesTax: sp.priceIncludesTax === true, purchaseTaxRateId: sp.purchaseTaxRateId || '', isPreferred: sp.isPreferred, rowVersion: sp.rowVersion ?? null });
+    setRow({ id: sp.id, inventoryItemId: draft.id, supplierId: sp.supplierId, supplierSku: sp.supplierSku || '', buyQty, buyUnit, packPrice: sp.packPrice, priceIncludesTax: sp.priceIncludesTax === true, purchaseTaxRateId: sp.purchaseTaxRateId || '', isPreferred: sp.isPreferred, rowVersion: sp.rowVersion ?? null, agreed: agreedDraft(terms.packs[sp.companyRef] || {}), agreedLoaded: !!sp.companyRef && sp.companyRef in terms.packs });
     setAdding(true);
   };
   const removeRow = async (sp) => {
@@ -946,6 +969,9 @@ function SuppliersTab({ draft, suppliers, locId, onChanged, showToast }) {
               <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>
 {sp.packDescription || `${sp.innerQty} ${sp.innerUnit}`} for {money(sp.packPrice)}{sp.priceIncludesTax ? ` ${tw.incTax}` : ''} → <b style={{ color: 'var(--t1)' }}>{fmtUnitCost(sp.baseUnitCost)}/{draft.baseUnit}</b>{sp.vatRate > 0 ? <span style={{ color: 'var(--t4)' }}> {tw.exTax}</span> : null}
               </div>
+              {agreedSup(sp.supplierId) && terms.packs[sp.companyRef] && (
+                <div style={{ fontSize:15, marginTop: 2, color: agreedEnded(terms.packs[sp.companyRef], today) ? 'var(--amb,#e8a020)' : 'var(--t3)' }}>Agreed price: {agreedWords(terms.packs[sp.companyRef], { today })}</div>
+              )}
             </div>
             {sp.isPreferred
               ? <span style={{ fontSize:15, fontWeight: 700, color: 'var(--acc)', padding: '3px 8px', borderRadius: 20, background: 'var(--acc-d, rgba(249,115,22,0.12))' }}>Preferred</span>
@@ -993,6 +1019,9 @@ function SuppliersTab({ draft, suppliers, locId, onChanged, showToast }) {
                 : <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 8 }}>No purchase VAT set for this item. Set it on the <b>General</b> tab to handle inc-VAT prices.</div>
             )}
           </Field>
+          {agreedSup(row.supplierId) && (
+            <AgreedTermsFields value={row.agreed} today={today} onChange={(k, v) => setRow(r => ({ ...r, agreedTouched: true, agreed: { ...(r.agreed || {}), [k]: v } }))} />
+          )}
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 4, flexWrap: 'wrap' }}>
             <div style={{ fontSize:17, color: 'var(--t1)' }}>
               Works out at: <b>{unitBad(row) ? '—' : fmtUnitCost(preview(row))}</b> /{draft.baseUnit} <span style={{ color: 'var(--t4)', fontSize:15 }}>{tw.keptInCost ? 'tax in' : 'ex VAT'}</span>
