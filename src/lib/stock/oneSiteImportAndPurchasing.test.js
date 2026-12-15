@@ -259,7 +259,7 @@ test('Import file: a many sites company reads exactly as before (sites by name, 
 test('Import modal: a one site file is read for its site and every row goes up for it', () => {
   const modal = read('backoffice/sections/stock/items/ImportModal.jsx');
   assert.match(modal, /const mapped = mapFile\(table, \{ source: src, kinds: wanted, oneSite: oneSite \|\| false \}\);/, 'the site itself, so its own rows can win');
-  assert.match(modal, /stageFile\(kept, \{ siteIdByName: sc\.sites, currency: unitPicks\.code, oneSite \}\)/);
+  assert.match(modal, /stageFile\(kept, \{ siteIdByName: sc\.sites, currency: unitPicks\.code, oneSite, portionsLive \}\)/);
   assert.match(modal, /setOtherSites\(otherSitesWords\(read\.otherSites, oneSite\.name\)\);/);
   assert.match(modal, /Pars need only Item and Par level\./);
   assert.doesNotMatch(modal.slice(modal.indexOf('export default')), /[\u2013\u2014]|\btill\b/i);
