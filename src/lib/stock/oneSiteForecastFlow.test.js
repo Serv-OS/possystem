@@ -26,8 +26,15 @@ test('Forecast: a one site company opens it once the scope has loaded; the buyer
   assert.equal(canOpenRoute('forecast', { role: 'manager', sections: ['produce'], stock: ONE }), false, 'Forecast is a Purchasing screen');
   const purchasing = filterNav(NAV_IA, { ...owner, stock: ONE }).find((r) => r.label === 'Purchasing');
   assert.ok(purchasing.children.some((c) => c[0] === 'forecast' && c[1] === 'Forecast'), 'Forecast is in the one site sidebar');
-  // the other multi site screens keep their gate
-  for (const id of ['due-to-order', 'stock-deliveries', 'credits', 'budgets', 'central-kitchen']) assert.equal(canOpenRoute(id, { ...owner, stock: ONE }), false, id);
+  // 14 Dec 2026 (owner's rule: no feature only for many sites): Due to order, Credits and Budgets open the same way
+  for (const id of ['due-to-order', 'credits', 'budgets']) {
+    assert.equal(canOpenRoute(id, { ...owner, stock: ONE }), true, id);
+    assert.equal(canOpenRoute(id, { ...owner, stock: stockAccessOf(null) }), false, `${id} while loading`);
+    assert.equal(canOpenRoute(id, owner), false, `${id} with no scope`);
+    assert.equal(canOpenRoute(id, { role: 'manager', sections: ['produce'], stock: ONE }), false, `${id} is a Purchasing screen`);
+  }
+  // Deliveries (a second way to receive an order) and Central kitchen keep their multi site gate
+  for (const id of ['stock-deliveries', 'central-kitchen']) assert.equal(canOpenRoute(id, { ...owner, stock: ONE }), false, id);
 });
 
 test('Forecast screen: borrowing another site\'s sales needs a second site, so that card is multi site only', () => {

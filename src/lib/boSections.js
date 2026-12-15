@@ -170,7 +170,10 @@ const stockReadyMulti = stockReady;
 const sectionsAllowStock = (p) => { const a = allowedKeys(p); return a === null || ['inventory', 'produce', 'purchasing'].some((k) => a.includes(k)); };
 // v5.12.299 (Peter, 12 Dec 2026: "build so it works for anyone, so why exclude"): the sales forecast
 // flow is for EVERY company, one site or many. Purchasing > Forecast opens once the stock scope has
-// loaded, whatever the number of sites. The other Drop 3 screens below keep their multi site gate.
+// loaded, whatever the number of sites.
+// 14 Dec 2026 (owner's rule: no feature only for many sites): Due to order, Credits and Budgets open the
+// same way. Deliveries and Central kitchen keep the multi site gate: Deliveries would be a second way to
+// receive an order beside Orders > Accept delivery, with different rules (temperature, landing area).
 const stockScopeLoaded = (p) => !!p && typeof p === 'object' && p.stock?.ready === true;
 
 // v5.12.180 (1 Dec 2026): Settings > Billing shows the venue's ServOS invoices and card. Owners and
@@ -184,11 +187,11 @@ const ROUTE_GATES = Object.freeze({
   [STOCK_GP_ROUTE]: (p) => stockReadyMulti(p) && sectionsAllowStock(p),
   [STOCK_REPORTS_ROUTE]: (p) => !stockReadyMulti(p),
   'central-kitchen': (p) => stockReady(p) && p.stock.hasKitchen === true && (p.stock.level === 'all' || p.stock.reachesKitchen === true),
-  'due-to-order': stockReady,
+  'due-to-order': stockScopeLoaded, // 14 Dec 2026 (owner's rule: no feature only for many sites)
   forecast: stockScopeLoaded,
   'stock-deliveries': stockReady,
-  credits: stockReady,
-  budgets: stockReady,
+  credits: stockScopeLoaded,
+  budgets: stockScopeLoaded,
 });
 
 /**
