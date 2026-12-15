@@ -9,6 +9,11 @@
  * units that convert for the item are listed. The line under the form says what comes off stock, and
  * the log says it beside every stock item row logged in another unit. The End of day fresh close down
  * is open to every company (it was multi site only), with the same Unit choice on each line.
+ * Review fixes (14 Dec 2026): a waste in a unit other than the base unit that takes off more than is
+ * on hand is said in red and logged only when Log waste is pressed again (wasteUnits.wasteOverWords);
+ * End of day opens once the items and batch sizes are read (so a line's Unit never changes under a
+ * typed figure), and is told when the batch sizes did not load; the log never says the same amount
+ * twice ('2 kg', not '2 kg, 2 kg off stock').
  */
 
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
@@ -18,7 +23,7 @@ import { getLocationConfig } from '../../lib/locationTime';
 import { useSiteMoney } from './stock/useSiteCurrency';
 import { fmtVenueDateTime, daysAgoYmd, venueRangeIso } from '../../lib/venueDate';
 // waste by batch: the item's own Unit choices (batch, packs, base unit, same kind units, unit bridges)
-import { wasteUnitChoices, bestWasteToken, wasteChoiceOf, wasteQtyBase, unitItemFromStock, amountWords, numWords, spokenUnit } from '../../lib/stock/wasteUnits';
+import { wasteUnitChoices, bestWasteToken, wasteChoiceOf, wasteQtyBase, unitItemFromStock, amountWords, wasteQtyWords, wasteOverWords } from '../../lib/stock/wasteUnits';
 import { fetchInventoryItems } from '../../lib/stock/data';
 import PosWasteModal from '../../components/PosWasteModal';
 import { logWaste, fetchWaste, fetchWasteLedger, fetchBatchYields, WASTE_REASONS } from '../../lib/stock/waste';
@@ -74,7 +79,15 @@ export default function Wastage({ siteId = null } = {}) {
     const cfg = await getLocationConfig(loc).catch(() => null);
     const tz = cfg?.timezone || null; setVenueTz(tz);
     const since = venueRangeIso(daysAgoYmd(30, tz), daysAgoYmd(0, tz), tz, cfg?.businessDayStart)?.fromIso || new Date(Date.now() - 30 * 86400000).toISOString();
-    const [its, { data: w }, mv, by] = await Promise.all([fetchInventoryItems(loc), fetchWaste(since, null, loc), fetchWasteLedger(since, null, loc), fetchBatchYields(loc)]);
+    let got;
+    try {
+      got = await Promise.all([fetchInventoryItems(loc), fetchWaste(since, null, loc), fetchWasteLedger(since, null, loc), fetchBatchYields(loc)]);
+    } catch {
+      // a read that threw is a failed read: End of day opens (base units), never stays shut on Loading
+      setItemsError(true); setBatchError(true); setLoading(false);
+      return;
+    }
+    const [its, { data: w } = {}, mv, by] = got;
     setItems(its?.data || []); setItemsError(!!its?.error); setLog(w || []); setLedger(mv?.error ? null : (mv?.data || [])); setLoading(false);
     setBatchYields(by?.data || {}); setBatchError(!!by?.error);
   }, [locId]);
@@ -105,20 +118,23 @@ export default function Wastage({ siteId = null } = {}) {
     if (!row.item || !(Number(row.qty) > 0)) return null;
     try {
       const base = wasteQtyBase(Number(row.qty), unitNow, unitItemFromStock(row.item, batchYields));
-      return { words: amountWords(base, row.item.baseUnit), cost: row.item.currentCost == null ? null : Math.round(base * row.item.currentCost * 100) / 100 };
+      return {
+        base, words: amountWords(base, row.item.baseUnit), cost: row.item.currentCost == null ? null : Math.round(base * row.item.currentCost * 100) / 100,
+        // review fix: more than is on hand, in a unit other than the base unit, is held for a second press
+        over: wasteOverWords({ name: row.item.name, qtyBase: base, onHand: row.item.onHand, token: unitNow, baseUnit: row.item.baseUnit }),
+      };
     } catch { return null; }
   }, [row.item, row.qty, unitNow, batchYields]);
-  // the log's quantity: as typed, then what came off stock when it was logged in another unit
-  const qtyCell = (w) => {
-    const typed = `${numWords(w.qty)} ${spokenUnit(w.unit)}`.trim();
-    const base = w.inventoryItemId ? itemsById[w.inventoryItemId]?.baseUnit : null;
-    if (!base || w.qtyBase == null || String(w.unit || '').trim().toLowerCase() === String(base).trim().toLowerCase()) return typed;
-    return `${typed}, ${amountWords(w.qtyBase, base)} off stock`;
-  };
-  const pick = (it) => { setRow(r => ({ ...r, item: it, unit: bestWasteToken(choicesOf(it)) || it.baseUnit })); setQ(''); };
+  const [armed, setArmed] = useState(null);   // the waste the person pressed Log waste on once while it was held
+  const armKey = row.item && off?.over ? `${row.item.id}|${unitNow}|${off.base}` : null;
+  const confirming = !!armKey && armed === armKey;
+  // the log's quantity: as typed, then what came off stock when that reads differently
+  const qtyCell = (w) => wasteQtyWords(w, w.inventoryItemId ? itemsById[w.inventoryItemId]?.baseUnit : null);
+  const pick = (it) => { setRow(r => ({ ...r, item: it, unit: bestWasteToken(choicesOf(it)) || it.baseUnit })); setQ(''); setArmed(null); };
   const submit = async () => {
     if (!row.item) { showToast?.('Pick an item', 'error'); return; }
     if (!(Number(row.qty) > 0)) { showToast?.('Enter a quantity', 'error'); return; }
+    if (armKey && armed !== armKey) { setArmed(armKey); showToast?.(`${off.over} Press Log anyway to log it.`, 'error'); return; }
     setBusy(true);
     const { error, training, pin: pinState } = await logWaste({ inventoryItemId: row.item.id, qty: row.qty, unit: unitNow, reason: reasonNow, note: row.note, pin: pinNow.current }, locId);
     setBusy(false);
@@ -128,7 +144,7 @@ export default function Wastage({ siteId = null } = {}) {
     if (error) { showToast?.(error.message, 'error'); return; }
     // 26 Sep 2026: on a Training Mode device logWaste writes nothing; never say "Waste logged".
     showToast?.(training ? 'Training mode: waste not recorded' : 'Waste logged', training ? 'info' : 'success');
-    setRow({ item: null, qty: '', unit: 'each', reason: startReason(reasons), note: '' });
+    setRow({ item: null, qty: '', unit: 'each', reason: startReason(reasons), note: '' }); setArmed(null);
     await reload();
   };
 
@@ -157,7 +173,8 @@ export default function Wastage({ siteId = null } = {}) {
             Waste a menu item…
           </button>
           {/* waste by batch: the End of day fresh close down is for every company, one site or many (it was multi site only) */}
-          <button onClick={() => setCloseDown(true)} style={{ marginLeft: 8, padding: '7px 13px', borderRadius: 8, background: 'var(--bg2)', border: '1px solid var(--bdr)', color: 'var(--t1)', fontSize:17, fontWeight: 600, cursor: 'pointer' }}>End of day</button>
+          {/* review fix: shut until the items and batch sizes are read, so a line's Unit never changes under a typed figure */}
+          <button onClick={() => setCloseDown(true)} disabled={loading} title={loading ? 'Loading the stock items' : undefined} style={{ marginLeft: 8, padding: '7px 13px', borderRadius: 8, background: 'var(--bg2)', border: '1px solid var(--bdr)', color: 'var(--t1)', fontSize:17, fontWeight: 600, cursor: loading ? 'default' : 'pointer', opacity: loading ? 0.5 : 1 }}>End of day</button>
         </div>
         {!row.item ? (
           // 26 Sep 2026, Peter: "should be able to waste without stock". With no stock items
@@ -192,10 +209,11 @@ export default function Wastage({ siteId = null } = {}) {
               </select>
             </div>
             <div style={{ flex: 1, minWidth: 140 }}><label style={lbl}>Note</label><input value={row.note} onChange={e => setRow(r => ({ ...r, note: e.target.value }))} style={field} placeholder="optional" /></div>
-            <button onClick={submit} disabled={busy} style={{ padding: '9px 18px', borderRadius: 8, background: 'var(--acc)', color: '#fff', border: 0, fontSize:17, fontWeight: 700, cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>Log waste</button>
+            <button onClick={submit} disabled={busy} style={{ padding: '9px 18px', borderRadius: 8, background: confirming ? 'var(--red, #ef4444)' : 'var(--acc)', color: '#fff', border: 0, fontSize:17, fontWeight: 700, cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>{confirming ? 'Log anyway' : 'Log waste'}</button>
           </div>
         )}
         {row.item && off && <div style={{ fontSize:16, color: 'var(--t2)', marginTop: 10 }}>Takes {off.words} of {row.item.name} off stock{off.cost != null ? `, ${money(off.cost)} at cost` : ''}.</div>}
+        {row.item && off?.over && <div role="alert" style={{ fontSize:16, color: 'var(--red, #ef4444)', fontWeight: 700, marginTop: 6 }}>{off.over}{confirming ? ' Press Log anyway to log it.' : ''}</div>}
         {row.item && row.item.kind !== 'PURCHASED' && batchError && <div style={{ fontSize:16, color: 'var(--amber, #e8a020)', marginTop: 8 }}>Batch sizes did not load, so Batch is not in the Unit list. Open Wastage again to try again.</div>}
       </div>
 
@@ -225,7 +243,8 @@ export default function Wastage({ siteId = null } = {}) {
       )}
       <PosWasteModal open={showProductWaste} onClose={() => { setShowProductWaste(false); reload(); }} locationId={locId} showToast={showToast} stockItems={false} />
       {pinAsk && <ManagerPinPrompt words={pinAsk.words} error={pinAsk.error} busy={busy} onCancel={() => setPinAsk(null)} onPin={(pin) => { pinNow.current = pin; submit(); }} />}{/* d3 multi */}
-      {closeDown && <FreshCloseDown siteId={locId} unitItemOf={unitItemOf} currency={siteCurrency} onClose={() => setCloseDown(false)} onDone={() => { setCloseDown(false); reload(); }} />}{/* d3 multi */}
+      {/* review fix: the sheet is told when the batch sizes (or the items) did not load, so Batch is not in its Unit lists */}
+      {closeDown && <FreshCloseDown siteId={locId} unitItemOf={unitItemOf} currency={siteCurrency} batchError={batchError || itemsError} onClose={() => setCloseDown(false)} onDone={() => { setCloseDown(false); reload(); }} />}{/* d3 multi */}
     </div>
   );
 }

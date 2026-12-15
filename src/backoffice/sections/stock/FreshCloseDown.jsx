@@ -13,6 +13,16 @@
 // Wastage hands in unitItemOf (the item's packs, unit bridges and batch) and the site's currency; a
 // line whose item it does not know asks in the base unit, as before. Every company opens it, one
 // site or many.
+// Review fixes (14 Dec 2026), so a figure typed the way it always was can never book hundreds of
+// times too much:
+//   * 'Made or delivered today' and 'On hand' are said in the Unit the line is set to ('2 batches,
+//     768 fl oz'), so the figures beside the box are in the box's unit.
+//   * A line's Unit is fixed the moment a figure is typed on it: Wastage reading its items late never
+//     turns 100 fl oz into 100 batches. (Wastage also keeps End of day shut until it has read them.)
+//   * A line in a unit other than the base unit that takes off more than is there (on hand, or what
+//     came in today) is said in red on the line, and Book as waste books it only when pressed again
+//     (lib/stock/wasteUnits.js closeDownHold). A line in the base unit is never held.
+//   * When the batch sizes did not load, the sheet says so (Batch is then not in the Unit lists).
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useStore } from '../../../store';
@@ -20,11 +30,11 @@ import { stockApi } from '../../../lib/stock/stockApi';
 import { logCloseDownWaste } from '../../../lib/stock/waste';
 import ManagerPinPrompt from '../../../components/ManagerPinPrompt';
 import { Sheet, Btn, uiSv as ui, TableWrap, Th, Td, ErrorLine, EmptyLine } from './stockUi';
-import { wasteUnitChoices, bestWasteToken, wasteChoiceOf, amountWords, spokenUnit, closeDownWasteLines } from '../../../lib/stock/wasteUnits';
+import { wasteUnitChoices, lineToken, amountWords, amountInUnit, spokenUnit, closeDownWasteLines, closeDownHold } from '../../../lib/stock/wasteUnits';
 
 const r3 = (v) => Math.round((Number(v) || 0) * 1000) / 1000;
 
-export default function FreshCloseDown({ siteId, onDone, onClose, unitItemOf = null, currency = null }) {
+export default function FreshCloseDown({ siteId, onDone, onClose, unitItemOf = null, currency = null, batchError = false }) {
   const showToast = useStore((s) => s.showToast);
   const [rows, setRows] = useState(null);
   const [error, setError] = useState(null);
@@ -32,6 +42,7 @@ export default function FreshCloseDown({ siteId, onDone, onClose, unitItemOf = n
   const [unitOf, setUnitOf] = useState({});    // inventory_item_id -> the Unit picked (a wasteUnits token)
   const [busy, setBusy] = useState(false);
   const [pinAsk, setPinAsk] = useState(null);
+  const [armed, setArmed] = useState(null);     // the held lines' key the person pressed Book on once
 
   useEffect(() => {
     let live = true;
@@ -52,14 +63,30 @@ export default function FreshCloseDown({ siteId, onDone, onClose, unitItemOf = n
     }
     return out;
   }, [rows, unitItemOf, currency]);
-  const tokenOf = useCallback((id) => {
-    const c = choicesBy[id]?.choices || [];
-    return wasteChoiceOf(c, unitOf[id]) ? unitOf[id] : bestWasteToken(c);
-  }, [choicesBy, unitOf]);
+  // the Unit of a line: the one picked or fixed when a figure was typed; else the best choice. A fixed
+  // Unit the list no longer holds falls back to the base unit, never to a bigger unit.
+  const tokenOf = useCallback((id) => lineToken(choicesBy[id]?.choices || [], unitOf[id], choicesBy[id]?.item?.baseUnit), [choicesBy, unitOf]);
   const lines = useMemo(() => closeDownWasteLines(rows, left, (id) => ({ item: choicesBy[id]?.item, token: tokenOf(id) })), [rows, left, choicesBy, tokenOf]);
+  // lines that take off more than is there, in a unit other than the base unit: held for a second press
+  const hold = useMemo(() => closeDownHold(rows, (id) => {
+    const l = lines.find((x) => x.inventoryItemId === id);
+    return l ? { token: l.unitToken, qtyBase: l.qtyBase } : null;
+  }), [rows, lines]);
+  const confirming = hold.over.length > 0 && armed === hold.key;
+  // a figure typed fixes the line's Unit as it shows now (a late read of the items never changes it)
+  const typeLeft = (id, text) => {
+    setLeft((m) => ({ ...m, [id]: text }));
+    const now = tokenOf(id);
+    if (now) setUnitOf((m) => (m[id] ? m : { ...m, [id]: now }));
+  };
 
   const book = async (pin = null) => {
     if (!lines.length) { showToast?.('Type what is left on at least one line.', 'error'); return; }
+    if (hold.over.length && armed !== hold.key) {
+      setArmed(hold.key);
+      showToast?.(`${hold.over.length === 1 ? '1 line takes' : `${hold.over.length} lines take`} off more than is there. Check the Unit, then press Book anyway.`, 'error');
+      return;
+    }
     setBusy(true);
     const res = await logCloseDownWaste({ lines, pin }, siteId);
     setBusy(false);
@@ -75,30 +102,37 @@ export default function FreshCloseDown({ siteId, onDone, onClose, unitItemOf = n
   return (
     <Sheet title="End of day fresh close down" sub='Type what is left. It is booked as waste in one go, with the reason "end of day".' width={640} onClose={onClose} dirty={dirty && !busy}
       footer={<>
-        <span style={{ fontSize:16, color: 'var(--t3)', marginRight: 'auto' }}>{lines.length} of {(rows || []).length} lines to book</span>
+        <span style={{ fontSize:16, color: confirming ? 'var(--red)' : 'var(--t3)', marginRight: 'auto' }}>
+          {confirming ? `${hold.over.length === 1 ? '1 line takes' : `${hold.over.length} lines take`} off more than is there. Book anyway?` : `${lines.length} of ${(rows || []).length} lines to book`}
+        </span>
         <Btn onClick={onClose} disabled={busy}>Cancel</Btn>
-        <Btn kind="primary" onClick={() => book(null)} disabled={busy || !lines.length}>{busy ? 'Booking...' : 'Book as waste'}</Btn>
+        <Btn kind="primary" onClick={() => book(null)} disabled={busy || !lines.length}>{busy ? 'Booking...' : confirming ? 'Book anyway' : 'Book as waste'}</Btn>
       </>}>
       <ErrorLine error={error} />
+      {batchError && <div style={{ fontSize:16, color: 'var(--amber, #e8a020)', marginBottom: 10 }}>Batch sizes did not load, so Batch is not in the Unit lists. Close this and open Wastage again to try again.</div>}
       {rows === null && <div style={{ fontSize:16, color: 'var(--t3)' }}>Loading…</div>}
       {rows && rows.length === 0 && !error && <EmptyLine>No short life items made or delivered here today.</EmptyLine>}
       {rows && rows.length > 0 && (
-        <TableWrap minWidth={480}>
-          <thead><tr><Th>Item</Th><Th right>Made or delivered today</Th><Th right>Left</Th><Th>Unit</Th></tr></thead>
+        <TableWrap minWidth={560}>
+          <thead><tr><Th>Item</Th><Th right>Made or delivered today</Th><Th right>On hand</Th><Th right>Left</Th><Th>Unit</Th></tr></thead>
           <tbody>
             {rows.map((r) => {
               const id = r.inventory_item_id;
               const came = r3((Number(r.made_today) || 0) + (Number(r.delivered_today) || 0));
               const choices = choicesBy[id]?.choices || [];
+              const item = choicesBy[id]?.item;
               const token = tokenOf(id);
               const line = lines.find((l) => l.inventoryItemId === id);
+              const over = hold.over.find((o) => o.id === id);
               return (
                 <tr key={id}>
                   <Td strong>{r.name}</Td>
-                  <Td right num grey={!came}>{came ? amountWords(came, r.unit) : 'none'}</Td>
+                  {/* review fix: the figures beside the box are in the box's Unit ('2 batches, 768 fl oz') */}
+                  <Td right num grey={!came}>{came ? amountInUnit(came, token, item) : 'none'}</Td>
+                  <Td right num>{amountInUnit(r3(r.on_hand), token, item)}</Td>
                   <Td right>
                     <input type="number" min="0" step="any" inputMode="decimal" aria-label={`Left: ${r.name}`} value={left[id] ?? ''}
-                      onChange={(e) => setLeft((m) => ({ ...m, [id]: e.target.value }))}
+                      onChange={(e) => typeLeft(id, e.target.value)}
                       style={{ ...ui.input, width: 90, textAlign: 'right' }} />
                   </Td>
                   <Td>
@@ -107,7 +141,8 @@ export default function FreshCloseDown({ siteId, onDone, onClose, unitItemOf = n
                         {choices.map((c) => <option key={c.token} value={c.token}>{c.label}</option>)}
                       </select>
                     ) : <span style={{ fontSize:15, color: 'var(--t3)' }}>{spokenUnit(r.unit)}</span>}
-                    {line && line.unitToken !== r.unit && <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 4 }}>{amountWords(line.qtyBase, r.unit)} off stock</div>}
+                    {line && line.unitToken !== r.unit && !over && <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 4 }}>{amountWords(line.qtyBase, r.unit)} off stock</div>}
+                    {over && <div role="alert" style={{ fontSize:15, color: 'var(--red)', fontWeight: 700, marginTop: 4, maxWidth: 260 }}>{over.words}</div>}
                   </Td>
                 </tr>
               );

@@ -10,12 +10,17 @@
 // (manager-approve adds them to the list), so each line has the item's own Unit choice, 'Batch (384 fl oz)'
 // first for an item made in house (lib/stock/wasteUnits.js, the Back Office rules). A list without them
 // (a server before this) asks in the base unit, as before.
+// Review fixes (14 Dec 2026), the same as Back Office: 'Made or delivered today' and 'on hand' are said
+// in the Unit the line is set to, with the unit beside every number ('2 batches, 768 fl oz'); a line's
+// Unit is fixed when a figure is typed on it; a line in a unit other than the base unit that takes off
+// more than is there is said in red and booked only when Book as waste is pressed again
+// (wasteUnits.closeDownHold); when the batch sizes did not load the sheet says so.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { managerApprove } from '../../lib/manager/data';
 import { closeDownLines } from '../../lib/manager/kitchen';
 import { pinAsked } from '../../lib/manager/stockPhone';
-import { wasteUnitChoices, bestWasteToken, wasteChoiceOf, unitItemFromPhone, amountWords, spokenUnit } from '../../lib/stock/wasteUnits';
+import { wasteUnitChoices, lineToken, unitItemFromPhone, amountWords, amountInUnit, closeDownHold } from '../../lib/stock/wasteUnits';
 import { SheetFrame, PinGate, box, btn, card } from './ManagerTransfers';
 import { mono } from './ui';
 
@@ -31,6 +36,7 @@ export default function ManagerCloseDown({ ctx, onClose }) {
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [armed, setArmed] = useState(null);        // the held lines' key the person pressed Book on once
 
   useEffect(() => {
     if (!pin || rows) return undefined;
@@ -52,21 +58,35 @@ export default function ManagerCloseDown({ ctx, onClose }) {
     }
     return out;
   }, [rows, currency]);
+  // the Unit picked or fixed when a figure was typed; else the best. A fixed Unit the list no longer
+  // holds falls back to the base unit, never to a bigger unit.
   const unitFor = useCallback((id) => {
     const c = choicesBy[id];
-    if (!c) return null;
-    return { item: c.item, token: wasteChoiceOf(c.choices, unitOf[id]) ? unitOf[id] : bestWasteToken(c.choices) };
+    return c ? { item: c.item, token: lineToken(c.choices, unitOf[id], c.item?.baseUnit) } : null;
   }, [choicesBy, unitOf]);
+  // lines that take off more than is there, in a unit other than the base unit: held for a second press
+  const hold = useMemo(() => closeDownHold(rows, (id) => {
+    const r = (rows || []).find((x) => x.inventory_item_id === id);
+    const l = r ? closeDownLines([r], typed, unitFor)[0] : null;
+    return l ? { token: unitFor(id)?.token || r.unit, qtyBase: l.qty_base } : null;
+  }), [rows, typed, unitFor]);
+  const confirming = hold.over.length > 0 && armed === hold.key;
+  const typeLeft = (id, text) => {
+    setTyped((m) => ({ ...m, [id]: text }));
+    const now = unitFor(id)?.token;
+    if (now) setUnitOf((m) => (m[id] ? m : { ...m, [id]: now }));
+  };
 
   const book = async (withPin = null) => {
     const lines = closeDownLines(rows, typed, unitFor);
     if (!lines.length) { setErr('Type what is left on at least one line.'); return; }
+    if (hold.over.length && armed !== hold.key) { setArmed(hold.key); setErr(''); return; }   // the red lines now say: press Book anyway
     setBusy(true); setErr(''); setMsg('');
     const r = await managerApprove(loc, pin, 'waste.closedown', null, { lines, ...(withPin ? { manager_pin: withPin } : {}) });
     setBusy(false);
     const asked = pinAsked(r);
     if (asked) { setAsk({ kind: asked, words: r.error }); setManagerPin(''); return; }
-    if (r?.ok) { setMsg(`Booked ${lines.length} item${lines.length === 1 ? '' : 's'} as waste.`); setAsk(null); setTyped({}); setUnitOf({}); setRows(null); refreshSnap?.(); }
+    if (r?.ok) { setMsg(`Booked ${lines.length} item${lines.length === 1 ? '' : 's'} as waste.`); setAsk(null); setTyped({}); setUnitOf({}); setArmed(null); setRows(null); refreshSnap?.(); }
     else setErr(r?.error || 'Could not book the close down');
   };
 
@@ -78,22 +98,28 @@ export default function ManagerCloseDown({ ctx, onClose }) {
       {err && <div role="alert" style={{ marginTop: 10, color: 'var(--red)', fontWeight: 700, fontSize: 13 }}>{err}</div>}
       {!rows && !err && <div style={{ color: 'var(--t3)', marginTop: 12, ...mono }}>Loading…</div>}
       {rows && rows.length === 0 && <div className="sv-glass" style={{ ...card, color: 'var(--t3)', fontSize: 13 }}>No short life items today.</div>}
+      {(rows || []).some((r) => r.batch_unread) && <div style={{ marginTop: 10, color: 'var(--orn)', fontSize: 12 }}>Batch sizes did not load, so Batch is not in the Unit lists. Close this and open it again to try again.</div>}
       {(rows || []).map((r) => {
         const id = r.inventory_item_id;
         const choices = choicesBy[id]?.choices || [];
         const u = unitFor(id);
         const line = closeDownLines([r], typed, unitFor)[0] || null;
+        const over = hold.over.find((o) => o.id === id);
+        // review fix: every figure has its unit, in the Unit the line is set to ('2 batches, 768 fl oz')
+        const came = (Number(r.made_today) || 0) + (Number(r.delivered_today) || 0);
+        const item = u?.item || { baseUnit: r.unit };
         return (
           <div key={id} className="sv-glass" style={{ ...card, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 13, fontWeight: 700 }}>{r.name}</div>
               <div style={{ fontSize: 11, color: 'var(--t3)', ...mono }}>
-                Made or delivered today {(Number(r.made_today) || 0) + (Number(r.delivered_today) || 0)} {spokenUnit(r.unit)} · on hand {Number(r.on_hand) || 0}
+                Made or delivered today {amountInUnit(came, u?.token, item)} · {amountInUnit(Number(r.on_hand) || 0, u?.token, item)} on hand
               </div>
-              {line && u && u.token !== u.item?.baseUnit && <div style={{ fontSize: 11, color: 'var(--t2)' }}>Takes {amountWords(line.qty_base, r.unit)} off stock</div>}
+              {line && u && u.token !== u.item?.baseUnit && !over && <div style={{ fontSize: 11, color: 'var(--t2)' }}>Takes {amountWords(line.qty_base, r.unit)} off stock</div>}
+              {over && <div role="alert" style={{ fontSize: 12, color: 'var(--red)', fontWeight: 700 }}>{over.words}</div>}
             </div>
             <input type="number" inputMode="decimal" min="0" step="any" aria-label={`${r.name} left`} placeholder="Left" value={typed[id] ?? ''}
-              onChange={(e) => setTyped((m) => ({ ...m, [id]: e.target.value }))} style={{ ...box, width: 90, textAlign: 'right' }} />
+              onChange={(e) => typeLeft(id, e.target.value)} style={{ ...box, width: 90, textAlign: 'right' }} />
             {choices.length > 1 && (
               <select aria-label={`${r.name} unit`} value={u?.token || ''} onChange={(e) => setUnitOf((m) => ({ ...m, [id]: e.target.value }))} style={{ ...box, width: 'auto' }}>
                 {choices.map((c) => <option key={c.token} value={c.token}>{c.label}</option>)}
@@ -115,8 +141,11 @@ export default function ManagerCloseDown({ ctx, onClose }) {
           )}
         </div>
       )}
+      {rows && rows.length > 0 && confirming && (
+        <div role="alert" style={{ marginTop: 12, color: 'var(--red)', fontWeight: 700, fontSize: 13 }}>{hold.over.length === 1 ? '1 line takes' : `${hold.over.length} lines take`} off more than is there. Check the Unit, or press Book anyway.</div>
+      )}
       {rows && rows.length > 0 && (
-        <button type="button" disabled={busy} onClick={() => book()} className="sv-glass" style={{ ...btn('var(--red)', !busy), width: '100%', marginTop: 12 }}>{busy ? 'Booking…' : 'Book as waste'}</button>
+        <button type="button" disabled={busy} onClick={() => book()} className="sv-glass" style={{ ...btn('var(--red)', !busy), width: '100%', marginTop: 12 }}>{busy ? 'Booking…' : confirming ? 'Book anyway' : 'Book as waste'}</button>
       )}
     </SheetFrame>
   );
