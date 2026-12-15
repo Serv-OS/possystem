@@ -22,7 +22,7 @@ import {
   BLANK_FILTERS, FILTER_CHIPS, ITEM_TYPES, MAX_ROWS, supplierWords, madeAskChunks, bulkOutcome, checklistGroups, exportFileName,
   exportRows, filtersActive, filtersToServer, isLow, itemsWords, jobIdsOf, linkAt, listColumns,
   onHandText, pageSites, priceInput, queuedWords, replaceRows, rowPause, runLimited, runningOut, siteList,
-  sortSites, typeLabel,
+  sortSites, typeLabel, importFinishedToast,
 } from '../../../../lib/stock/itemListRules';
 import { toCsv, downloadCsv } from '../../reports/_csv';
 import { useStockScope } from '../../../StockScope';
@@ -345,7 +345,7 @@ export default function CompanyItemList({ orgCtx, onOpen }) {
   // 5.12.203: the import running in the background (kept by the page while it is open: these screens
   // use no browser storage, so a reload forgets the strip; the import itself still finishes)
   const [bgImport, setBgImport] = useState(null);
-  const startBgImport = useCallback((v) => setBgImport(v && v.queueId != null ? { queueId: v.queueId, fileName: v.fileName || '' } : null), []);
+  const startBgImport = useCallback((v) => setBgImport(v && v.queueId != null ? { queueId: v.queueId, jobId: v.jobId || null, fileName: v.fileName || '' } : null), []);
   const sub = oneId
     ? `What ${oneName} stocks, at its own price, cost and par.`
     : 'One company list. The Sites column shows where each item is stocked. Click it to change.';
@@ -461,8 +461,8 @@ export default function CompanyItemList({ orgCtx, onOpen }) {
       </div>
 
       {bgImport && (
-        <ImportRunningStrip key={bgImport.queueId} queueId={bgImport.queueId} fileName={bgImport.fileName}
-          onFinished={(job) => { refresh(); if (job?.status === 'done') toast('Import finished. The list is up to date.'); }}
+        <ImportRunningStrip key={bgImport.queueId} queueId={bgImport.queueId} jobId={bgImport.jobId} fileName={bgImport.fileName}
+          onFinished={(job) => { refresh(); if (job?.status === 'done') { const t = importFinishedToast(job); toast(t.words, t.tone); } }}
           onDismiss={() => setBgImport(null)} />
       )}
 

@@ -6,6 +6,8 @@
  *                     "Off here").
  *   Change prices     ChangePricesModal: the ticked rows, or every item of this supplier.
  *   Import price list ImportModal for supplier items (an import is a company change in Inventory).
+ *                     Once started, the strip above the list follows it, as on Stock items: finished,
+ *                     how many rows went in, and every note (ImportRunningStrip, See all notes).
  *   Pause at sites    PauseModal for the items of the ticked rows (section Purchasing).
  *   Export            the rows, up to 1,000, as a CSV file.
  *
@@ -27,6 +29,8 @@ import { Btn, Pill, uiSv as ui, TableWrap, Th, Td, ShowMore, ErrorLine, EmptyLin
 import ChangePricesModal from '../items/ChangePricesModal';
 import { useSiteTaxWords } from '../useSiteRegion';
 import ImportModal from '../items/ImportModal';
+import ImportRunningStrip from '../items/ImportRunningStrip';
+import { importFinishedToast } from '../../../../lib/stock/itemListRules';
 import PauseModal from '../items/PauseModal';
 import SupplierItemSitesPopover from './SupplierItemSitesPopover';
 
@@ -45,6 +49,9 @@ export default function SupplierItemsTab({ detail, reload }) {
   const [ticked, setTicked] = useState(() => new Set());
   const [modal, setModal] = useState(null); // 'prices' | 'import' | 'pause'
   const [exporting, setExporting] = useState(false);
+  // the price list import running behind the tab (the strip): { queueId, jobId, fileName }
+  const [bgImport, setBgImport] = useState(null);
+  const startBgImport = useCallback((v) => setBgImport(v && v.queueId != null ? { queueId: v.queueId, jobId: v.jobId || null, fileName: v.fileName || '' } : null), []);
 
   const editor = sc.canEditCompany('purchasing');
   const canImport = editor && sc.canEditCompany('inventory');
@@ -133,6 +140,12 @@ export default function SupplierItemsTab({ detail, reload }) {
         <Btn small onClick={exportCsv} disabled={exporting || !rows.length}>{exporting ? 'Exporting…' : 'Export'}</Btn>
       </div>
 
+      {bgImport && (
+        <ImportRunningStrip key={bgImport.queueId} queueId={bgImport.queueId} jobId={bgImport.jobId} fileName={bgImport.fileName}
+          onFinished={(job) => { refresh(); reload?.(); if (job?.status === 'done') { const t = importFinishedToast(job, 'above the items'); showToast?.(t.words, t.tone); } }}
+          onDismiss={() => setBgImport(null)} />
+      )}
+
       {error && !rows.length ? <div style={ui.card}><ErrorLine error={error} /></div>
       : loading ? <div style={ui.card}><EmptyLine>Loading…</EmptyLine></div>
       : !rows.length ? <div style={ui.card}><EmptyLine>{emptyWords}</EmptyLine></div>
@@ -213,7 +226,7 @@ export default function SupplierItemsTab({ detail, reload }) {
           sites={orderSites} orgId={sc.orgId} section="purchasing" onDone={done} onClose={() => setModal(null)} />
       )}
       {modal === 'import' && (
-        <ImportModal orgId={sc.orgId} sites={orderSites} kind="supplier_item" supplier={{ id: s.id, name: s.name }} onClose={() => { setModal(null); refresh(); }} />
+        <ImportModal orgId={sc.orgId} sites={orderSites} kind="supplier_item" supplier={{ id: s.id, name: s.name }} onStarted={startBgImport} onClose={() => { setModal(null); refresh(); }} />
       )}
       {modal === 'pause' && (
         <PauseModal

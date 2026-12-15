@@ -10,20 +10,26 @@
  * rows so far, then finished (the list is read again by the page) or what went wrong. It follows
  * the same queue row the pop up follows (pollJobs). The page holds the job while it is open (no
  * browser storage on these screens). The words are importStripWords (itemListRules.js, tested).
+ *
+ * Used on Stock items and on a supplier's Items tab (Import price list). A finished import with notes
+ * offers See all notes: every refused row with its row number and part of the file, every note about
+ * one site with the site's name, to copy or download (ImportNotesPanel). A refused row is never
+ * counted as imported.
  */
 import { useEffect, useRef, useState } from 'react';
 import { stockApi } from '../../../../lib/stock/stockApi';
 import { pollJobs } from '../../../../lib/stock/companyData';
 import { importStripWords } from '../../../../lib/stock/itemListRules';
-import { noteRows, notesCountWords, noteLine, notesText, notesCsvRows, notesFileName, NOTE_HEADERS } from '../../../../lib/stock/importNotes';
-import { toCsv, downloadCsv } from '../../reports/_csv';
-import { useStore } from '../../../../store';
-import { Notice, Btn, uiSv as ui } from '../stockUi';
+import { fullCounts } from '../../../../lib/stock/importNotes';
+import { useImportNotes } from './useImportNotes';
+import ImportNotesPanel from './ImportNotesPanel';
+import { Notice } from '../stockUi';
 
-export default function ImportRunningStrip({ queueId, fileName = '', onFinished = null, onDismiss = null }) {
+// jobId (the import job, from ImportModal's onStarted): at 50 notes the panel reads the job's own rows,
+// so every refused row is listed and counted. The notes show for a finished or a stopped import.
+export default function ImportRunningStrip({ queueId, jobId = null, fileName = '', onFinished = null, onDismiss = null }) {
   const [job, setJob] = useState(null);
   const [open, setOpen] = useState(false);
-  const showToast = useStore((st) => st.showToast);
   const told = useRef(null);
 
   useEffect(() => {
@@ -38,17 +44,12 @@ export default function ImportRunningStrip({ queueId, fileName = '', onFinished 
     if (job.status === 'done' || job.status === 'failed') { told.current = queueId; onFinished?.(job); }
   }, [job, queueId, onFinished]);
 
+  const notes = useImportNotes(job, jobId);
   if (queueId == null) return null;
-  const w = importStripWords(job, fileName);
-  // a finished import with notes: the whole list, to read, copy or download and fix the file
-  const notes = job?.status === 'done' ? noteRows(job) : [];
-  const say = (words, tone = 'success') => { try { showToast?.(words, tone); } catch { /* no toast, no harm */ } };
-  const copy = async () => {
-    try { await navigator.clipboard.writeText(notesText(job, fileName)); say('Notes copied.'); } catch { say('Could not copy. Use Download instead.', 'error'); }
-  };
-  const download = () => { downloadCsv(notesFileName(fileName), toCsv(notesCsvRows(job), NOTE_HEADERS)); };
+  const w = importStripWords(job, fileName, notes && !notes.loading ? fullCounts(notes) : null);
+  const has = !!notes?.notes?.length;
   const actions = !w.finished ? null : [
-    ...(notes.length ? [{ label: open ? 'Hide the notes' : 'See all notes', onClick: () => setOpen((v) => !v) }] : []),
+    ...(has ? [{ label: open ? 'Hide the notes' : 'See all notes', onClick: () => setOpen((v) => !v) }] : []),
     { label: 'OK', onClick: () => onDismiss?.() },
   ];
   return (
@@ -56,19 +57,7 @@ export default function ImportRunningStrip({ queueId, fileName = '', onFinished 
       <Notice tone={w.tone} actions={actions}>
         <b>{w.head}</b> {w.words}
       </Notice>
-      {notes.length > 0 && open && (
-        <div style={{ ...ui.card, marginTop: 8 }}>
-          <div style={{ ...ui.row, flexWrap: 'wrap', marginBottom: 8 }}>
-            <span style={ui.sub}>{notesCountWords(job)} Fix these rows in your file, then import it again.</span>
-            <span style={{ flex: 1 }} />
-            <Btn small onClick={copy}>Copy</Btn>
-            <Btn small onClick={download}>Download CSV</Btn>
-          </div>
-          <ul style={{ margin: 0, padding: 0, listStyle: 'none', fontSize: 16, color: 'var(--t2)', maxHeight: 320, overflowY: 'auto' }}>
-            {notes.map((n, i) => <li key={i} style={{ marginBottom: 4 }}>{noteLine(n)}</li>)}
-          </ul>
-        </div>
-      )}
+      {has && open && <ImportNotesPanel notes={notes} fileName={fileName} />}
     </div>
   );
 }

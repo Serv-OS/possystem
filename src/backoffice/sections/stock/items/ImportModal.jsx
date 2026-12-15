@@ -14,7 +14,10 @@
  *     A row with no POS item is not linked: Recipe missing offers that with one click.
  *     5.12.206 (20270101a): a Prep or Batch recipe row may carry How (Made here, Made to order, Bought in),
  *     set at each of its sites, so a dish that uses the made item is costed with no click on each recipe.
- *  4. Import: the save queue does it (stock_import_commit); '<done> of <total> rows done'.
+ *  4. Import: the save queue does it (stock_import_commit); '<done> of <total> rows done'. Once it is
+ *     done the line says how many rows went in, never 'Every row is imported' when the import refused
+ *     some, and every note follows (ImportNotesPanel: row, part of the file, site; Copy, Download CSV).
+ *     The page behind shows the same in its strip (onStarted hands it the queue row and the job).
  * Nothing is written to a site until Import, and nothing writes an on hand, a cost or the ledger
  * except through the normal cost step.
  *
@@ -31,8 +34,11 @@ import { stockApi } from '../../../../lib/stock/stockApi';
 import { pollJobs } from '../../../../lib/stock/companyData';
 import { parseCsv, detectSource, mapFile, stageFile, chunk, missingWords, unusedWords, fileRowOf } from '../../../../lib/stock/importMappers';
 import {
-  importCountWords, importKey, importKindsWords, importProblems, importProgressWords, stageWithSupplier, IMPORT_WAITING,
+  importCountWords, importDoneWords, importKey, importKindsWords, importProblems, importProgressWords, stageWithSupplier, IMPORT_WAITING,
 } from '../../../../lib/stock/itemListRules';
+import { fullCounts } from '../../../../lib/stock/importNotes';
+import { useImportNotes } from './useImportNotes';
+import ImportNotesPanel from './ImportNotesPanel';
 import { useStockScope } from '../../../StockScope';
 import { useUnitPicks } from '../useSiteRegion';
 import { Btn, Modal, Segmented, SiteChecklist, Field, Notice, Pill, WindowedList, ErrorLine, ui } from '../stockUi';
@@ -154,7 +160,7 @@ export default function ImportModal({ orgId, sites, kind = null, source = null, 
     committed.current = true;
     setQueueId(r.data?.queue_id ?? null);
     // 5.12.203: the page behind keeps showing this import after the pop up is closed
-    try { if (r.data?.queue_id != null) onStarted?.({ queueId: r.data.queue_id, fileName: file?.name || '' }); } catch { /* the page's own problem */ }
+    try { if (r.data?.queue_id != null) onStarted?.({ queueId: r.data.queue_id, jobId, fileName: file?.name || '' }); } catch { /* the page's own problem */ }
     setStep('running');
     try { showToast?.('Import started. It runs in the background.', 'info'); } catch { /* no toast, no harm */ }
   };
@@ -166,6 +172,9 @@ export default function ImportModal({ orgId, sites, kind = null, source = null, 
   const title = supplier ? `Import price list for ${supplier.name}` : 'Import';
   const done = job?.status === 'done';
   const failed = job?.status === 'failed';
+  // the notes of the finished import: every refused row (read from the job when the queue row kept 50)
+  const notes = useImportNotes(job, jobId);
+  const doneLine = done ? importDoneWords(job, notes && !notes.loading ? fullCounts(notes) : null) : null;
 
   let footer;
   if (step === 'pick') footer = <><span style={{ flex: 1 }} /><Btn onClick={onClose}>Cancel</Btn><Btn kind="primary" disabled={busy || !file} onClick={start}>{busy ? 'Reading…' : 'Check the file'}</Btn></>;
@@ -230,8 +239,9 @@ export default function ImportModal({ orgId, sites, kind = null, source = null, 
           {step === 'running' && (
             failed
               ? <Notice tone="bad">The import did not finish: {String(job.last_error || 'it stopped').replace(/\.\s*$/, '')}.</Notice>
-              : <Notice tone={done ? 'good' : 'info'}>{done ? 'Done. Every row is imported.' : (importProgressWords(job) || IMPORT_WAITING)}</Notice>
+              : <Notice tone={done ? doneLine.tone : 'info'}>{done ? doneLine.words : (importProgressWords(job) || IMPORT_WAITING)}</Notice>
           )}
+          {step === 'running' && (done || failed) && <ImportNotesPanel notes={notes} fileName={file?.name || ''} />}
           {step === 'running' && !done && !failed && <div style={{ ...ui.sub, marginTop: 6 }}>Not finished yet. You can close this: the import keeps going, and the page says when it has finished.</div>}
         </>
       )}
