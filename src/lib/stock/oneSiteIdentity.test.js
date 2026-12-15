@@ -72,11 +72,11 @@ test('the router: Loading while the scope loads, then today\'s screen for a one 
     'const sc = useStockScope();',
     'const [open, setOpen] = useState(null); // { itemId, tab, siteId }',
     "if (!sc.ready) return <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>Loading…</div>;",
-    'if (!sc.multi) return <StockItemsSplit orgCtx={orgCtx} siteId={siteId} />;',
+    'if (!sc.multi) return <OneSiteStockItems orgCtx={orgCtx} siteId={siteId} />;', // 14 Dec 2026: Import for a one site company (OneSiteStockItems wraps StockItemsSplit)
   ], 'no other hook or render runs before the one site branch');
   assert.match(src, /if \(open\) return <ItemPage itemId=\{open\.itemId\} startTab=\{open\.tab \|\| 'sites'\} focusSiteId=\{open\.siteId \|\| null\} orgCtx=\{orgCtx\} onBack=\{\(\) => setOpen\(null\)\} onOpenItem=\{\(itemId, opts = \{\}\) => setOpen\(\{ itemId, \.\.\.opts \}\)\} \/>;/);
   assert.match(src, /return <CompanyItemList orgCtx=\{orgCtx\} onOpen=\{\(itemId, opts = \{\}\) => setOpen\(\{ itemId, \.\.\.opts \}\)\} \/>;/);
-  assert.match(src, /import StockItemsSplit from '\.\/stock\/items\/StockItemsSplit';/);
+  assert.match(src, /import OneSiteStockItems from '\.\/stock\/items\/OneSiteStockItems';/);
 });
 
 // ── the render proof ──────────────────────────────────────────────────────────

@@ -55,7 +55,7 @@ test('the screen asks once for the week and shows both views', () => {
   const api = fs.readFileSync(new URL('./companyData.js', import.meta.url), 'utf8');
   assert.match(api, /forecastPlan: \(locationId, fromDay, days = 7\) => read\('stock_forecast_plan', \{ p_loc: locationId, p_from: fromDay \|\| null, p_days: days \}\)/);
   const scr = fs.readFileSync(new URL('../../backoffice/sections/purchasing/Forecast.jsx', import.meta.url), 'utf8');
-  assert.match(scr, /import \{ planDays, menuRows, stockRows, basisWords, qtyText, weekWords, findRows \} from/);
+  assert.match(scr, /import \{ planDays, menuRows, stockRows, basisWords, qtyText, weekWords, findRows(, itemNote, addOnWords)? \} from/);
   assert.match(scr, /stockApi\.forecastPlan\(siteId, weekStart, 7\)/);
   assert.match(scr, /label: 'Items by day'/);
   assert.match(scr, /label: 'Stock needed by day'/);

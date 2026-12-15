@@ -32,7 +32,11 @@ const sliceWindow = (st, cap) => {
 // has none, and an update moves updated_at on and answers with the rows as they are after it (the
 // way the database does with .select()). defaults: { table: { column: value } } for the columns the
 // database would fill in on an insert (stamp only).
-export function fakeClient(tables = {}, { cap = 1000, rpcs = {}, fail = {}, stamp = false, defaults = {} } = {}) {
+// notNull (opt in): { table: [column, ...] } for NOT NULL columns with no default. An insert or an
+// upsert whose row leaves one out (or sends null) is refused with 23502, as Postgres does: it checks
+// the row it would INSERT before it looks for the existing one, so an upsert of a row that is there
+// still fails when the payload has no name (15 Dec 2026: the share keepName path did exactly that).
+export function fakeClient(tables = {}, { cap = 1000, rpcs = {}, fail = {}, stamp = false, defaults = {}, notNull = {} } = {}) {
   const calls = [];
   let seq = 0;
   let clock = Date.parse('2026-10-17T09:00:00Z');
@@ -99,6 +103,13 @@ export function fakeClient(tables = {}, { cap = 1000, rpcs = {}, fail = {}, stam
       calls.push({ table, op: st.op });
       if (fail[table]) return { data: null, error: { message: fail[table] } };
       const rows = db[table] || (db[table] = []);
+      if ((st.op === 'insert' || st.op === 'upsert') && notNull[table]) {
+        const fills = stamp && st.op === 'insert' ? (defaults[table] || {}) : {};
+        for (const r of st.payload) {
+          const missing = notNull[table].find((k) => (r[k] ?? fills[k] ?? null) === null);
+          if (missing) return { data: null, error: { code: '23502', message: `null value in column "${missing}" of relation "${table}" violates not-null constraint` } };
+        }
+      }
       if (st.op === 'insert') {
         if (stamp) {
           const made = st.payload.map((r) => { const t = tick(); return { id: newId(), created_at: t, updated_at: t, ...(defaults[table] || {}), ...r }; });

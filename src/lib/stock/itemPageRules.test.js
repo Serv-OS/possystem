@@ -401,9 +401,9 @@ test('one site companies keep today\'s screen: the item page is only reached in 
   const mineRe = /from '\.\/stock\/items\/(ItemPage|ItemDetailsTab|ItemPacksTab|UnitsTab|DimensionTab|ItemSuppliersTab|ItemSitesTab|StockTab|ItemUsedInTab|ItemChangesTab|CloneItemModal)'/;
   if (/useStockScope\(\)/.test(router)) {
     // the Drop 1 router: the one site screen is returned before the item page can render
-    const oneSite = router.indexOf('if (!sc.multi) return <StockItemsSplit');
+    const oneSite = router.indexOf('if (!sc.multi) return <OneSiteStockItems'); // 14 Dec 2026: OneSiteStockItems wraps StockItemsSplit (Import)
     const page = router.indexOf('<ItemPage');
-    assert.ok(oneSite > 0, 'the router returns StockItemsSplit when the company is not multi site');
+    assert.ok(oneSite > 0, 'the router returns the one site screen when the company is not multi site');
     assert.ok(page < 0 || oneSite < page, 'nothing of the item page renders before the one site return');
   } else {
     // still today's file (the router lands with web-items): it must not import any item page file

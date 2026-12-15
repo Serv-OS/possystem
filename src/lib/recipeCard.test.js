@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
   readRecipeCard, isMissingRecipeCardFn, cardSteps, buildLineWords, buildRows, cardKcalWords, useByWords,
-  portionHeading, searchRecipes, RECIPE_CARD_FN, RECIPE_CARD_REFUSED,
+  portionHeading, cardPortionWords, searchRecipes, RECIPE_CARD_FN, RECIPE_CARD_REFUSED,
 } from './recipeCard.js';
 
 const CARD = {
@@ -100,6 +100,38 @@ test('the build rows and the words around the card', () => {
   assert.equal(portionHeading(CARD), 'Ingredients (12 oz)');
   assert.equal(portionHeading({}), 'Ingredients (1 portion)');
   assert.equal(portionHeading(null), 'Ingredients (1 portion)');
+});
+
+test('a dish that makes more than 1 portion: the card says the lines are for all of them (5.12.304, 20270129b)', () => {
+  // review: the Lasagne (Yield 4) showed 'Ingredients (4 each)' above the whole recipe's 1 kg of pasta
+  const lasagne = { ...CARD, name: 'Lasagne', portion_words: 'Makes 4 portions' };
+  assert.equal(cardPortionWords(lasagne), 'Makes 4 portions');
+  assert.equal(portionHeading(lasagne), 'Ingredients (makes 4 portions)');
+  const weighed = { ...CARD, portion_words: 'Makes 4 portions, 350 g a portion' };
+  assert.equal(portionHeading(weighed), 'Ingredients (makes 4 portions, 350 g a portion)');
+  // a database before 20270129b answers '4 each' for that dish: read the same way
+  assert.equal(cardPortionWords({ ...CARD, portion_words: '4 each' }), 'Makes 4 portions');
+  assert.equal(portionHeading({ ...CARD, portion_words: '2.5 each' }), 'Ingredients (makes 2.5 portions)');
+  // everything else reads exactly as before
+  assert.equal(cardPortionWords({ ...CARD, portion_words: '1 each' }), '1 each');
+  assert.equal(cardPortionWords({ ...CARD, portion_words: '1 plate' }), '1 plate');
+  assert.equal(cardPortionWords(CARD), '12 oz');
+  assert.equal(cardPortionWords({ ...CARD, kind: 'batch', portion_words: '20 each' }), '20 each', 'a batch card is the batch');
+  assert.equal(cardPortionWords({}), '');
+  assert.equal(cardPortionWords(null), '');
+  // every card on screen uses these words: the KDS, the Manager app, the POS item info, the Recipe card tab
+  const at = (p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
+  const kds = at('../surfaces/kds/KdsRecipeCard.jsx');
+  assert.match(kds, /\{cardPortionWords\(card\) && <div style=\{\{ \.\.\.muted, marginTop: 4 \}\}>\{cardPortionWords\(card\)\}<\/div>\}/);
+  assert.match(kds, /portionHeading\(card\)\.toUpperCase\(\)/);
+  const mgr = at('../surfaces/manager/ManagerRecipeCard.jsx');
+  assert.match(mgr, /sub=\{cardPortionWords\(card\) \|\| 'Recipe card'\}/);
+  assert.match(mgr, /\{portionHeading\(card\)\}/);
+  assert.match(at('../components/ItemInfoModal.jsx'), /\{portionHeading\(recipe\)\}/);
+  assert.match(at('../backoffice/sections/produce/RecipeCardTab.jsx'), /\{cardPortionWords\(card\) \? ` · \$\{cardPortionWords\(card\)\}` : ''\}/);
+  for (const f of ['../surfaces/kds/KdsRecipeCard.jsx', '../surfaces/manager/ManagerRecipeCard.jsx', '../backoffice/sections/produce/RecipeCardTab.jsx']) {
+    assert.doesNotMatch(at(f), /card(\?)?\.portion_words/, `${f}: the raw words are never shown`);
+  }
 });
 
 test('searchRecipes: case blind contains, name order, capped, bad rows left out', () => {

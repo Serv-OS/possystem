@@ -26,8 +26,10 @@ import { stockApi } from '../../../lib/stock/stockApi';
 import { UNITS, DIMENSIONS } from '../../../lib/stock/units';
 import { queuedNote } from '../../../lib/stock/itemPageRules';
 import {
-  KIND_CHOICES, FOOD_KIND_CHOICES, detailsDraft, detailsPatch, recipeFields, conflictRows, costSiteOf,
+  KIND_CHOICES, FOOD_KIND_CHOICES, detailsDraft, detailsPatch, recipeFields, conflictRows, costSiteOf, withKind,
 } from '../../../lib/stock/recipeRules';
+import { PORTIONS_WAIT_WORDS } from '../../../lib/stock/portionsRule';
+import usePortionsRule from './usePortionsRule';
 import { Btn, Field, uiSv as ui } from '../stock/stockUi';
 import SavedFirstModal from '../stock/SavedFirstModal';
 import AddItemModal from '../stock/items/AddItemModal';
@@ -65,6 +67,9 @@ export function RecipeDetailsFields({ draft, onChange, locked = false, orgId = n
   const upd = (k, v) => onChange?.({ ...d, [k]: v });
   const field = { ...ui.input, ...off(locked) };
   const made = d.kind !== 'dish';
+  // 5.12.304: the Portions box waits, read only, until the database divides a sale by it (20270129a)
+  const yieldLive = usePortionsRule();
+  const portionsLocked = locked || !yieldLive;
   // 5.12.204: an empty Target GP means the Head office target (the company band) is used
   const hoRows = useHeadOfficeTargets(orgId);
   const hoTarget = hoRows ? headOfficeGpTarget(hoRows, null) : null;
@@ -79,7 +84,7 @@ export function RecipeDetailsFields({ draft, onChange, locked = false, orgId = n
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0 16px' }}>
         <Field label="Name"><input value={d.name} disabled={locked} onChange={(e) => upd('name', e.target.value)} style={field} aria-label="Name" /></Field>
         <Field label="Kind">
-          <select value={d.kind} disabled={locked} onChange={(e) => upd('kind', e.target.value)} style={field} aria-label="Kind">
+          <select value={d.kind} disabled={locked} onChange={(e) => onChange?.(withKind(d, e.target.value, yieldLive))} style={field} aria-label="Kind">
             {KIND_CHOICES.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
           </select>
         </Field>
@@ -105,12 +110,23 @@ export function RecipeDetailsFields({ draft, onChange, locked = false, orgId = n
             </div>
           </Field>
         )}
-        <Field label="Yield" hint={made ? 'How much one batch makes (10 l, 20 each).' : 'A dish is 1 plate unless it makes more.'}>
-          <div style={{ display: 'flex', gap: 6 }}>
-            <input type="number" min="0" step="any" value={d.yield_qty} disabled={locked} onChange={(e) => upd('yield_qty', e.target.value)} style={{ ...field, width: 90 }} aria-label="Yield" />
-            <UnitSelect value={d.yield_unit} onChange={(v) => upd('yield_unit', v)} disabled={locked} style={{ width: 'auto', flex: 1 }} />
-          </div>
-        </Field>
+        {/* 5.12.304 (the owner's rule, 14 Dec 2026): a recipe's Yield is how many portions it makes. A dish's is
+            always a count, so a sale of 1 takes each amount divided by it; a batch or prep keeps its unit. */}
+        {made ? (
+          <Field label="Yield" hint="How much one batch makes (10 l, 20 each).">
+            <div style={{ display: 'flex', gap: 6 }}>
+              <input type="number" min="0" step="any" value={d.yield_qty} disabled={locked} onChange={(e) => upd('yield_qty', e.target.value)} style={{ ...field, width: 90 }} aria-label="Yield" />
+              <UnitSelect value={d.yield_unit} onChange={(v) => upd('yield_unit', v)} disabled={locked} style={{ width: 'auto', flex: 1 }} />
+            </div>
+          </Field>
+        ) : (
+          <Field label="Portions this recipe makes" hint={yieldLive ? 'A sale takes 1 portion: each ingredient amount divided by this number.' : PORTIONS_WAIT_WORDS}>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <input type="number" min="0" step="any" value={d.yield_qty} disabled={portionsLocked} onChange={(e) => onChange?.({ ...d, yield_qty: e.target.value, yield_unit: 'each' })} style={{ ...ui.input, ...off(portionsLocked), width: 90 }} aria-label="Portions this recipe makes" />
+              <span style={ui.sub}>{Number(d.yield_qty) === 1 ? 'portion' : 'portions'}</span>
+            </div>
+          </Field>
+        )}
         <Field label="Portion weight (g)" hint="One portion as served. Kcal a portion comes from this.">
           <input type="number" min="0" step="any" value={d.portion_weight_g} disabled={locked} onChange={(e) => upd('portion_weight_g', e.target.value)} style={field} aria-label="Portion weight (g)" />
         </Field>

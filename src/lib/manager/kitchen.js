@@ -10,6 +10,7 @@
 // batch:     { id, name, dueAtMs, completedAtMs|null, plannedQty, actualQty?, assignee }
 
 import { packsForBase } from '../stock/purchasingRules.js';
+import { wasteQtyBase } from '../stock/wasteUnits.js';
 
 /** Items needing a reorder: 86'd, or on-hand below par. Enriched + sorted (86 first, then biggest gap). */
 export function belowPar(items) {
@@ -83,21 +84,55 @@ export function bySupplier(items) {
   return out;
 }
 
-/** Batch status → 'done' | 'overdue' | 'due'. Done wins; then overdue if past due + not recorded. */
+/**
+ * Batch status → 'done' | 'overdue' | 'due' | 'toOrder'. Done wins; a cook whose made item is Made to
+ * order at this site (the snapshot's madeToOrder, gap C) has no batch to make, so it is never due or
+ * overdue ('toOrder'); else overdue if past due + not recorded.
+ */
 export function batchStatus(b, nowMs = Date.now()) {
   if (!b) return 'due';
   if (b.completedAtMs != null) return 'done';
+  if (b.madeToOrder === true) return 'toOrder';
   if (b.dueAtMs != null && b.dueAtMs < nowMs) return 'overdue';
   return 'due';
 }
 
-/** Group today's batches by status, each with `status`; counts + the not-yet-recorded total. */
+/**
+ * The grey line under a batch cook on the phone's Kitchen tab. loggedAt: the time a done cook was logged.
+ *   done     '✓ logged 09:40 · Sam'
+ *   overdue  'overdue · due 10:00'
+ *   due      'due 10:00', else 'today'
+ *   toOrder  '' (a made to order cook: no batch to make, so it is never due; 15 Dec 2026, review: it said
+ *            'due 10:00' over 'Made to order here: no batch')
+ */
+export function batchSubWords(b, state, loggedAt = '') {
+  if (state === 'done') return `✓ logged ${loggedAt}${b?.assignee ? ` · ${b.assignee}` : ''}`;
+  if (state === 'overdue') return `overdue${b?.dueTime ? ` · due ${b.dueTime}` : ''}`;
+  if (state === 'toOrder') return '';
+  return b?.dueTime ? `due ${b.dueTime}` : 'today';
+}
+
+/**
+ * Group today's batches by status, each with `status`; counts + the not-yet-recorded total.
+ * Gap C: every made to order cook (recorded or not) goes in toOrder, a quiet list of its own. It is
+ * left out of done, overdue, due and notRecorded, so "x/y done" and the red overdue count only ever
+ * count cooks with a batch to make.
+ */
 export function groupBatches(batches, nowMs = Date.now()) {
-  const out = { done: [], overdue: [], due: [] };
-  (batches || []).forEach((b) => { const s = batchStatus(b, nowMs); out[s].push({ ...b, status: s }); });
-  out.overdue.sort((a, b) => (a.dueAtMs || 0) - (b.dueAtMs || 0));
-  out.due.sort((a, b) => (a.dueAtMs || 0) - (b.dueAtMs || 0));
-  return { ...out, counts: { done: out.done.length, overdue: out.overdue.length, due: out.due.length }, notRecorded: out.overdue.length + out.due.length };
+  const out = { done: [], overdue: [], due: [], toOrder: [] };
+  (batches || []).forEach((b) => {
+    const s = batchStatus(b, nowMs);
+    (b?.madeToOrder === true ? out.toOrder : out[s]).push({ ...b, status: s });
+  });
+  const byDue = (a, b) => (a.dueAtMs || 0) - (b.dueAtMs || 0);
+  out.overdue.sort(byDue);
+  out.due.sort(byDue);
+  out.toOrder.sort(byDue);
+  return {
+    ...out,
+    counts: { done: out.done.length, overdue: out.overdue.length, due: out.due.length, toOrder: out.toOrder.length },
+    notRecorded: out.overdue.length + out.due.length,
+  };
 }
 
 // -- v5.11.96 (multi site stock Drop 3, contract 3.4 and 4.5): the phone's order by line, approvals,
@@ -203,6 +238,68 @@ export function typedBase(v) {
   return Number.isFinite(n) && n >= 0 ? Math.round(n * 10000) / 10000 : null;
 }
 
+/**
+ * 15 Dec 2026 (review): what the phone's Receive sheet starts with for an incoming order's lines (the
+ * snapshot's orderLines: { id, qtyPacks, qtyReceived, unitPrice }). A line with packs received on this
+ * still open order was booked into stock by an earlier try whose order did not finish (nothing else sets
+ * an open order part received): it starts with the packs booked then and booked: true, so the sheet locks
+ * it and the server keeps that figure (manager-approve po.receive). Before, it started at what is still to
+ * come (0), and Receive wrote 0 received over it and put its packs on a balance order. Every other line
+ * starts with what is still to come. Answer { [lineId]: { qtyPacks, unitPrice, booked?, held? } }.
+ * Round 2 (15 Dec 2026): one try books every line counted above 0 in one stock call, so once a line of the
+ * order has packs in, a line with none was counted as none by that try: it starts at 0, locked (booked and
+ * held: true), where it started at everything still to come and Receive booked it in full. The server holds
+ * it at 0 whatever is sent (manager-approve po.receive, purchasingRules.lineReceipt partly). On an order
+ * part booked, the snapshot sends each line's bookedPacks (its saved figure, else its stock movement read by
+ * key), so a line whose order line did not save starts with the packs booked then, never at 0.
+ * Round 3 (16 Dec 2026): such a line (booked by its key, qtyReceived 0) also starts at the price it was
+ * booked at (the snapshot's bookedPrice: purchasingRules.bookedPricesByLine), as the server writes it. It
+ * showed the order's price, locked, and Receive then said a price was kept that nobody had changed.
+ */
+export function phoneReceiveSeed(lines) {
+  const out = {};
+  const list = (Array.isArray(lines) ? lines : []).filter((l) => l && l.id != null);
+  const gotOf = (l) => (l.bookedPacks != null ? Number(l.bookedPacks) || 0 : Number(l.qtyReceived) || 0);
+  const partly = list.some((l) => gotOf(l) > 0);
+  for (const l of list) {
+    const got = gotOf(l);
+    const atBooked = !((Number(l.qtyReceived) || 0) > 0) && l.bookedPrice != null && l.bookedPrice !== '' && Number.isFinite(Number(l.bookedPrice)) ? Number(l.bookedPrice) : null;
+    if (got > 0) out[l.id] = { qtyPacks: got, unitPrice: atBooked ?? l.unitPrice, booked: true };
+    else if (partly) out[l.id] = { qtyPacks: 0, unitPrice: l.unitPrice, booked: true, held: true };
+    else out[l.id] = { qtyPacks: Math.max(0, (Number(l.qtyPacks) || 0) - got), unitPrice: l.unitPrice };
+  }
+  return out;
+}
+
+/**
+ * 16 Dec 2026 (review, round 3): is this incoming order part booked into stock already (a receive that did
+ * not finish, on any screen)? Its goods cannot be turned away, so the sheet asks no temperature and Receive
+ * finishes it (the server refuses a reject of it). d: the snapshot's delivery ({ status, orderLines }); sent:
+ * the receipts of a try in this session whose stock was booked.
+ */
+export function phoneNotFinished(d, sent = null) {
+  if (!d) return false;
+  if (sent) return true;
+  if (d.status === 'accepted') return true;
+  return (d.orderLines || []).some((l) => (Number(l?.bookedPacks ?? l?.qtyReceived) || 0) > 0);
+}
+
+/** The words over the temperature on such an order: no reading is asked again. */
+export const NOT_FINISHED_NO_TEMP_WORDS = 'No temperature is needed: part of this delivery is in stock already, so it cannot be turned away.';
+
+/** The words under a line counted as none by the try that booked the rest (phoneReceiveSeed held). */
+export const HELD_LINE_WORDS = 'Counted as none when the rest was booked into stock. It cannot change.';
+
+/** The phone's sheet for the receipts of a try whose stock was booked (Receive again sends exactly these). */
+export function recvFromReceipts(receipts, lines) {
+  const out = phoneReceiveSeed(lines);
+  for (const r of Array.isArray(receipts) ? receipts : []) {
+    if (!r || r.line_id == null) continue;
+    out[r.line_id] = { ...(out[r.line_id] || {}), qtyPacks: Number(r.qty_packs) || 0, unitPrice: r.unit_price ?? out[r.line_id]?.unitPrice ?? null };
+  }
+  return out;
+}
+
 /** transfer.receive lines: what arrived per line (as sent unless typed). */
 export function receiveLines(transfer, typed = {}) {
   return (transfer?.lines || []).map((l) => {
@@ -221,12 +318,22 @@ export function pickedLines(picked, idKey = 'inventory_item_id') {
   return out;
 }
 
-/** The fresh close down: what is left per item, as waste lines ([{ inventory_item_id, qty_base }] above 0). */
-export function closeDownLines(rows, typed = {}) {
+/**
+ * The fresh close down: what is left per item, as waste lines ([{ inventory_item_id, qty_base }] above 0).
+ * Waste by batch (14 Dec 2026): unitFor(id) -> { item, token } is the Unit picked on the line (a
+ * lib/stock/wasteUnits.js unit item and token). A figure in the base unit (or with no unitFor) is sent
+ * exactly as before; '0.5' of 'Batch (384 fl oz)' is sent as 192. A unit that does not convert sends nothing.
+ */
+export function closeDownLines(rows, typed = {}, unitFor = null) {
   const out = [];
   for (const r of (Array.isArray(rows) ? rows : [])) {
     const q = typedBase(typed[r.inventory_item_id]);
-    if (q != null && q > 0) out.push({ inventory_item_id: r.inventory_item_id, qty_base: q });
+    if (q == null || !(q > 0)) continue;
+    const u = unitFor ? unitFor(r.inventory_item_id) : null;
+    if (!u || !u.item || !u.token || u.token === u.item.baseUnit) { out.push({ inventory_item_id: r.inventory_item_id, qty_base: q }); continue; }
+    let base = null;
+    try { base = Math.round(wasteQtyBase(q, u.token, u.item) * 10000) / 10000; } catch { base = null; }
+    if (base != null && base > 0) out.push({ inventory_item_id: r.inventory_item_id, qty_base: base });
   }
   return out;
 }

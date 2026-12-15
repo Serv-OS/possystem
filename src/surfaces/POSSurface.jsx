@@ -38,7 +38,7 @@ import ComboOrderBlock from '../components/ComboOrderBlock';
 import { comboHasSteps, comboSteps, comboUnsellable, comboIsFixed, comboMissing, startingPicks, orderBlocks, comboLinesOf, comboLinesTotal, isComboLine, isComboPick, unitsUsed, selfPickAllergens, entryAsIs } from '../lib/combo';
 import { pickFlowSetup, stepForLine, comboPosContext } from '../lib/comboLines';
 import { answersWithNote } from '../lib/optionAnswers';
-import { isOptionOnlyItem, optionOnlyCategoryIds } from '../lib/menuRules';
+import { isOptionOnlyItem, optionOnlyCategoryIds, resolveOptionItem } from '../lib/menuRules';
 import { isSoldAs, notSoldAsWords, linesNotSoldAs, switchBlockedWords, soldAsKey, SOLD_AS_WORDS } from '../lib/soldAs';
 import CheckoutModal from './CheckoutModal';
 import CustomerModal from '../components/CustomerModal';
@@ -869,11 +869,11 @@ export default function POSSurface() {
       const opts = def.options || [];
       if (opts.length === 0) continue;
       const availableOpts = opts.filter(opt => {
-        const optItemId = opt.itemId || (() => {
-          const name = (opt.name || '').toLowerCase();
-          if (!name) return null;
-          return (MENU_ITEMS || []).find(i => i.type === 'subitem' && !i.archived && (i.menuName || i.name || '').toLowerCase() === name)?.id;
-        })();
+        // 15 Dec 2026: the option's link first, its name only when it has no link (lib/menuRules
+        // resolveOptionItem), looked up in the store's every row as the option step does
+        // (InlineItemFlow optionRows). MENU_ITEMS leaves out sub items that are only options, so an
+        // option with no link whose sub item was 86'd was counted as still on sale.
+        const optItemId = resolveOptionItem(opt, rawItems || []).id;
         return !optItemId || !eightySixIds.includes(optItemId);
       });
       if (availableOpts.length === 0) {

@@ -153,6 +153,9 @@ const CASES = [
   [(a) => a.swapIngredient({ mode: 'swap', from_item_id: IT, to_item_id: 'e2' }), 'stock_swap_ingredient', { p_spec: { mode: 'swap', from_item_id: IT, to_item_id: 'e2' }, p_preview: true, p_section: 'produce' }],
   [(a) => a.swapIngredient({ mode: 'amount', from_item_id: IT, factor: 1.2 }, { preview: false }), 'stock_swap_ingredient', { p_spec: { mode: 'amount', from_item_id: IT, factor: 1.2 }, p_preview: false, p_section: 'produce' }],
   [(a) => a.makeSizes(RC, [{ name: 'Large', factor: 1.4 }], 3), 'stock_make_sizes', { p_recipe: RC, p_sizes: [{ name: 'Large', factor: 1.4 }], p_version: 3, p_section: 'produce' }],
+  // 5.12.304 (20270129c): a site recipe with no company record joined to its company; produce unless named
+  [(a) => a.joinRecipeToCompany(RC), 'stock_recipe_join_company', { p_site_recipe: RC, p_section: 'produce' }],
+  [(a) => a.joinRecipeToCompany(RC, 'inventory'), 'stock_recipe_join_company', { p_site_recipe: RC, p_section: 'inventory' }],
   [(a) => a.prepTick(L1, RC, 2), 'stock_prep_tick', { p_loc: L1, p_recipe: RC, p_qty: 2, p_section: 'produce' }],
   [(a) => a.prepTick(L1, RC, 1.5, 'inventory'), 'stock_prep_tick', { p_loc: L1, p_recipe: RC, p_qty: 1.5, p_section: 'inventory' }],
   [(a) => a.prepUntick('t1'), 'stock_prep_untick', { p_id: 't1' }],

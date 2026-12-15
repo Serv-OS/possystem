@@ -195,7 +195,8 @@ export const SITE_MONEY_EDITS = Object.freeze({
       "  const HEADERS = multi ? HEADERS_MULTI_OF(supplierFilter !== 'all' ? nextOf(supplierFilter)?.deliveryDow ?? null : null) : HEADERS_ONE; // d3 multi\n"],
     ["    for (const [sid, ls] of groups) { const sup = padSupplierOf(ctx, sid); const goods = ls.reduce((t, { r, n }) => t + n * spNet(r.sp), 0); if (basketRules({ goods, maxOrder: sup?.max_order_value, symbol }).overMax) { showToast?.(`Over the maximum ${moneyWords(sup.max_order_value, symbol)} for ${supName(sid)}. Split the order or ask head office.`, 'error'); return; } } // d3 multi\n",
       "    for (const [sid, ls] of groups) { const sup = padSupplierOf(ctx, sid); const goods = ls.reduce((t, { r, n }) => t + n * spNet(r.sp), 0); if (basketRules({ goods, maxOrder: sup?.max_order_value }).overMax) { showToast?.(`Over the maximum ${moneyWords(sup.max_order_value)} for ${supName(sid)}. Split the order or ask head office.`, 'error'); return; } } // d3 multi\n"],
-    ["        {multi && \u003cBudgetBar budget={ctx?.budget} basketTotal={basketTotal} symbol={symbol} />}{/* // d3 multi */}\n",
+    // 14 Dec 2026: the budget bar shows for a one site company too (its budget from the one site read)
+    ["        \u003cBudgetBar budget={multi ? ctx?.budget : oneBudget} basketTotal={basketTotal} symbol={symbol} />{/* 14 Dec 2026: one site and many sites */}\n",
       "        {multi && \u003cBudgetBar budget={ctx?.budget} basketTotal={basketTotal} />}{/* // d3 multi */}\n"],
     ["        {multi && \u003cMultiBasket basket={basket} ctx={ctx} supName={supName} spNet={spNet} itemName={itemName} symbol={symbol} />}{/* // d3 multi */}\n",
       "        {multi && \u003cMultiBasket basket={basket} ctx={ctx} supName={supName} spNet={spNet} itemName={itemName} />}{/* // d3 multi */}\n"],

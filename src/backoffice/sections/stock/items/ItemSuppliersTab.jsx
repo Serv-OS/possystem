@@ -28,6 +28,9 @@ import { useSiteTaxWords } from '../useSiteRegion';
 import { useSiteCurrency } from '../useSiteCurrency';
 import UnitOptions from '../UnitOptions';
 import { allergenWords, differRule, factsOf } from '../../../../lib/stock/factsRules';
+import { agreedDraft, agreedPatch, agreedWords, agreedEnded, agreedFromRead } from '../../../../lib/stock/agreedPriceRules';
+import { ymdInZone } from '../../../../lib/venueDate';
+import AgreedTermsFields from './AgreedTermsFields';
 import { Btn, Pill, Sheet, Field, Notice, TableWrap, Th, Td, EmptyLine, useConfirm, uiSv as ui } from '../stockUi';
 import WhatIsInIt from './WhatIsInIt';
 import MakeNewItemModal from './MakeNewItemModal';
@@ -41,6 +44,7 @@ const packWords = (si) => si?.pack_description || `${Number(si?.pack_qty) || 1} 
 const blankRow = (baseUnit) => ({
   id: null, supplier_id: '', newSupplier: '', supplier_product_name: '', supplier_sku: '', inner_qty: '1', inner_unit: baseUnit || 'each',
   pack_qty: '1', pack_description: '', pack_price: '', purchase_vat_rate: null, price_includes_tax: false, paused: false, rowVersion: null,
+  agreed_until: '', allowed_diff_pct: '',
 });
 
 export default function ItemSuppliersTab({ detail, editable = false, reload, homeSiteId = null, tz = null }) {
@@ -66,7 +70,23 @@ export default function ItemSuppliersTab({ detail, editable = false, reload, hom
   const rule = differRule(detail?.facts, item.name);
   const ruleSi = rule ? (rows.find((s) => s.id === rule.supplierItemId) || rows.find((s) => s.supplier_name === rule.supplierB) || null) : null;
   const toggleFacts = (id) => setOpenFacts((set) => { const next = new Set(set); if (next.has(id)) next.delete(id); else next.add(id); return next; });
-  const cols = 9 + (editable ? 1 : 0);
+  // which of this item's suppliers have agreed prices (the box on the supplier is unticked): the detail
+  // of an item does not carry it, so each supplier is read once. Three answers: true (agreed), false
+  // (accepts price changes) and null (not known: a supplier linked only at sites this login cannot
+  // reach, or a failed read). Not known shows nothing, never "Accepts price changes".
+  const supplierKey = [...new Set(rows.map((s) => s.supplier_id).filter(Boolean))].sort().join(',');
+  const [agreedBy, setAgreedBy] = useState({});
+  useEffect(() => {
+    let live = true;
+    const ids = supplierKey ? supplierKey.split(',') : [];
+    Promise.all(ids.map((id) => stockApi.supplierDetail(id).then((r) => [id, agreedFromRead(r)]).catch(() => [id, null])))
+      .then((pairs) => { if (live) setAgreedBy(Object.fromEntries(pairs)); });
+    return () => { live = false; };
+  }, [supplierKey]);
+  const anyAgreed = rows.some((s) => agreedBy[s.supplier_id] === true);
+  // the venue's day, so an agreement whose day has passed says it has ended
+  const today = ymdInZone(new Date(), tz);
+  const cols = 9 + (editable ? 1 : 0) + (anyAgreed ? 1 : 0);
 
   const makeMain = async (si) => {
     setBusy(true);
@@ -114,6 +134,7 @@ export default function ItemSuppliersTab({ detail, editable = false, reload, hom
               <Th>Pack</Th>
               <Th right>Company price</Th>
               <Th>Next price</Th>
+              {anyAgreed && <Th>Agreed price</Th>}
               <Th>Main</Th>
               <Th>What is in it</Th>
               <Th>Status</Th>
@@ -142,6 +163,13 @@ export default function ItemSuppliersTab({ detail, editable = false, reload, hom
                       {each && <div style={small}>{moneyText(si.pack_price, si.currency)} for {packWords(si)}{si.price_includes_tax ? ` ${tw.taxIn}` : ''}</div>}
                     </Td>
                     <Td grey={!si.next_price}>{nextPriceWords(si.next_price, si.currency, countPack, factorOf(si))}</Td>
+                    {anyAgreed && (
+                      <Td grey={agreedBy[si.supplier_id] !== true}>
+                        {agreedBy[si.supplier_id] === true
+                          ? <span style={agreedEnded(si, today) ? { color: 'var(--amb,#e8a020)' } : undefined}>{agreedWords(si, { today })}</span>
+                          : agreedBy[si.supplier_id] === false ? 'Accepts price changes' : ''}
+                      </Td>
+                    )}
                     <Td>
                       {main ? <span aria-label="Main supplier" style={{ color: 'var(--acc)', fontWeight: 800 }}>✓</span>
                         : (editable ? <Btn small kind="link" disabled={busy} onClick={() => makeMain(si)}>Make main</Btn> : null)}
@@ -183,7 +211,7 @@ export default function ItemSuppliersTab({ detail, editable = false, reload, hom
         </div>
       )}
       {editing && (
-        <SupplierPackSheet detail={detail} start={editing} homeSiteId={homeSiteId} currency={currencyHere}
+        <SupplierPackSheet detail={detail} start={editing} homeSiteId={homeSiteId} currency={currencyHere} agreedBy={agreedBy} today={today}
           rates={ratesHere} onClose={() => setEditing(null)}
           onSaved={(words, tone) => { setEditing(null); say(words, tone); reload?.(); }} />
       )}
@@ -202,11 +230,12 @@ function rowOf(si) {
     supplier_sku: si.sku || '', inner_qty: String(si.inner_qty ?? 1), inner_unit: si.inner_unit || 'each', pack_qty: String(si.pack_qty ?? 1),
     pack_description: si.pack_description || '', pack_price: si.pack_price == null ? '' : String(si.pack_price), purchase_vat_rate: num(si.purchase_vat_rate),
     price_includes_tax: si.price_includes_tax === true, paused: si.paused === true, rowVersion: si.row_version ?? null,
+    ...agreedDraft(si),
   };
 }
 
 /** The supplier pack editor: a supplier from the company list (or a new one), the pack and its price. */
-function SupplierPackSheet({ detail, start, homeSiteId, currency, rates, onClose, onSaved }) {
+function SupplierPackSheet({ detail, start, homeSiteId, currency, rates, agreedBy = {}, today = null, onClose, onSaved }) {
   const sc = useStockScope();
   const item = detail?.item || {};
   const companyEditor = !!sc.canEditCompany('inventory');
@@ -221,6 +250,20 @@ function SupplierPackSheet({ detail, start, homeSiteId, currency, rates, onClose
   const tw = useSiteTaxWords(homeSiteId);
   const vatList = purchaseTaxChoices(rates, row.purchase_vat_rate ?? item.purchase_vat_rate, tw.code);
   const dirty = JSON.stringify(row) !== JSON.stringify(start);
+  // agreed prices: the boxes show only for a supplier whose Accept price changes box is unticked. An
+  // existing pack whose supplier was not known on the list is read once more here; if it still cannot
+  // be read the sheet says so (the boxes stay hidden and nothing stored is touched).
+  const pickedSupplier = isNew ? list.rows.find((x) => x.id === row.supplier_id) : null;
+  const listed = isNew ? null : agreedBy[row.supplier_id];
+  const [again, setAgain] = useState({ id: null, agreed: null });
+  useEffect(() => {
+    if (isNew || listed === true || listed === false || !row.supplier_id) return undefined;
+    let live = true;
+    stockApi.supplierDetail(row.supplier_id).then((r) => agreedFromRead(r)).catch(() => null)
+      .then((agreed) => { if (live) setAgain({ id: row.supplier_id, agreed }); });
+    return () => { live = false; };
+  }, [isNew, listed, row.supplier_id]);
+  const agreedHere = isNew ? pickedSupplier?.accepts_price_changes === false : (listed === true || (again.id === row.supplier_id && again.agreed === true));
 
   useEffect(() => {
     if (!isNew || !orgId) return undefined;
@@ -237,6 +280,8 @@ function SupplierPackSheet({ detail, start, homeSiteId, currency, rates, onClose
 
   const save = async () => {
     setProblem(null);
+    const agreed = agreedPatch(row, agreedHere);
+    if (agreed.problem) { setProblem(agreed.problem); return; }
     const packQty = Number(row.pack_qty);
     const innerQty = Number(row.inner_qty);
     const price = Number(row.pack_price);
@@ -268,6 +313,7 @@ function SupplierPackSheet({ detail, start, homeSiteId, currency, rates, onClose
       purchase_vat_rate: row.purchase_vat_rate ?? null,
       price_includes_tax: row.price_includes_tax === true,
       ...(row.id ? { paused: row.paused === true } : {}),
+      ...agreed.patch,
       ...(isNew && currency ? { currency } : {}),
     };
     const r = await stockApi.saveSupplierItem(si, row.id ? row.rowVersion : null, 'inventory');
@@ -335,6 +381,10 @@ function SupplierPackSheet({ detail, start, homeSiteId, currency, rates, onClose
         <label style={{ ...ui.row, fontSize:16, color: 'var(--t2)', marginBottom: 12 }}>
           <input type="checkbox" checked={row.paused} onChange={(e) => upd('paused', e.target.checked)} /> Paused: no site can order it from this supplier for now
         </label>
+      )}
+      {agreedHere && <AgreedTermsFields value={row} onChange={upd} today={today} />}
+      {!isNew && listed !== true && listed !== false && again.id === row.supplier_id && again.agreed === null && (
+        <div style={{ ...ui.sub, marginBottom: 8 }}>Could not read whether this supplier has agreed prices, so Agreed until and Allowed difference are not shown. Close this and open it again.</div>
       )}
       <div style={ui.sub}>The price here is the company price. A site with its own price keeps it (the Sites tab).</div>
       {problem && <div style={{ marginTop: 10 }}><Notice tone="bad">{problem}</Notice></div>}

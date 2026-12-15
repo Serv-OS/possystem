@@ -6,6 +6,12 @@
  *   • PRODUCTION_OUTPUT  (positive) for the made item, valued at consumed-cost ÷
  *     actual output, so the made item is replenished at real production cost.
  * Idempotent per (batch, item) so a retried completion never double-posts.
+ *
+ * Gap C: an item a site makes to order (stock_co_item_sites.supply_mode 'to_order') is never logged
+ * as a batch there. produceBatch and completePlannedBatch refuse it in words (code MADE_TO_ORDER)
+ * before anything is written, and ensureTodaysPlannedBatches plans no batch for it (on a paired
+ * Manager app device, which cannot read the site row, through the skipScheduleIds the snapshot marks).
+ * The rules and the words are in batchHowRules.js. A failed read of the site row never stops a batch.
  */
 
 import { supabase, isMock, getLocationId, getActiveLocationSync } from '../supabase';
@@ -16,8 +22,17 @@ import { batchRow, resolveBatchOutput } from './productionRules.js';
 import { componentUnitCost } from './costing.js';
 import { buildCostingCtx } from './recipes.js';
 import { postStockMovement } from './data.js';
+import { readSupplyModes, schedulesToPlan, madeToOrderError, TO_ORDER } from './batchHowRules.js';
 
 const nowIso = () => new Date().toISOString();
+
+// Gap C (batchHowRules.js): true when this made item is Made to order at this site. A failed read is
+// false: it never stops a kitchen logging a batch.
+async function madeToOrderHere(locationId, itemId) {
+  if (!itemId) return false;
+  const modes = await readSupplyModes(supabase, locationId, [itemId]);
+  return modes[String(itemId)] === TO_ORDER;
+}
 async function ensureLoc(locationId) {
   if (!locationId || locationId === 'loc-demo') locationId = getActiveLocationSync();
   if (!locationId || locationId === 'loc-demo') locationId = await getLocationId().catch(() => null);
@@ -105,8 +120,11 @@ export const previewBatch = async (recipeId, actualQty, outputUnit, locationId =
  * Idempotent by construction: a unique index on (location, schedule, day) means racing
  * callers — the Batches screen, the Manager app, tomorrow's reload — cannot double-plan.
  * Never throws: planning failing must not take down the screen that called it.
+ * skipScheduleIds (gap C): schedule rows to leave out, whatever the read of how the site gets the
+ * item says. The Manager app passes the cooks its snapshot marks made to order: a paired device
+ * cannot read the site rows itself, so without them it would plan a batch nobody can complete.
  */
-export const ensureTodaysPlannedBatches = async (locationId = null) => {
+export const ensureTodaysPlannedBatches = async (locationId = null, { skipScheduleIds = [] } = {}) => {
   if (isMock || !supabase) return { data: 0, error: null };
   locationId = await ensureLoc(locationId);
   if (!locationId) return { data: 0, error: null };
@@ -118,10 +136,24 @@ export const ensureTodaysPlannedBatches = async (locationId = null) => {
   const { data: scheds } = await supabase.from('prep_schedule')
     .select('id, name, qty, unit, due_time, days_of_week, recipe_id, output_item_id')
     .eq('location_id', locationId).eq('active', true).not('recipe_id', 'is', null);
-  let created = 0;
-  for (const sc of (scheds || [])) {
+  const today = (scheds || []).filter((sc) => {
     const days = Array.isArray(sc.days_of_week) && sc.days_of_week.length ? sc.days_of_week : [0,1,2,3,4,5,6];
-    if (!days.includes(dow)) continue;
+    return days.includes(dow);
+  });
+  // Gap C: no batch is planned for an item this site makes to order (a sale takes its ingredients).
+  // A schedule row with no made item of its own is read through its recipe.
+  let byRecipe = {};
+  const noItem = [...new Set(today.filter((sc) => !sc.output_item_id && sc.recipe_id).map((sc) => sc.recipe_id))];
+  if (noItem.length) {
+    try {
+      const { data: recs } = await supabase.from('recipes').select('id, output_item_id').eq('location_id', locationId).in('id', noItem);
+      byRecipe = Object.fromEntries((recs || []).filter((r) => r.output_item_id).map((r) => [r.id, r.output_item_id]));
+    } catch { byRecipe = {}; }
+  }
+  const items = [...today.map((sc) => sc.output_item_id), ...Object.values(byRecipe)].filter(Boolean);
+  const modes = items.length ? await readSupplyModes(supabase, locationId, items) : {};
+  let created = 0;
+  for (const sc of schedulesToPlan(today, modes, byRecipe, skipScheduleIds)) {
     const { error } = await supabase.from('production_batches').insert({
       location_id: locationId, schedule_id: sc.id, planned_for: ymd, due_time: sc.due_time || null,
       recipe_id: sc.recipe_id, output_item_id: sc.output_item_id || null, output_name: sc.name,
@@ -153,6 +185,10 @@ export const completePlannedBatch = async (batchId, actualQty, locationId = null
     buildCostingCtx(locationId),
   ]);
   if (!rec?.output_item_id) return { data: null, error: new Error('Recipe has no output stock item') };
+  // Gap C: a made to order item is never logged as a batch here (nothing is written; the plan stays)
+  if (await madeToOrderHere(locationId, rec.output_item_id)) {
+    return { data: null, error: madeToOrderError(ctx.itemsById?.[rec.output_item_id]?.name || b.output_name || rec.name) };
+  }
   const recipe = { outputItemId: rec.output_item_id, yieldQty: Number(rec.yield_qty), yieldUnit: rec.yield_unit, wastagePct: Number(rec.wastage_pct) || 0 };
   const mappedLines = (lines || []).map(l => ({ componentItemId: l.component_item_id, qty: Number(l.qty), unit: l.unit, usablePct: l.usable_pct == null ? 100 : Number(l.usable_pct) }));
   // v5.11.65: the schedule's unit is READ, never guessed (productionRules.resolveBatchOutput,
@@ -214,6 +250,10 @@ export const produceBatch = async ({ recipeId, actualQty, outputUnit, lotCode, e
   ]);
   if (!rec) return { data: null, error: new Error('Recipe not found') };
   if (!rec.output_item_id) return { data: null, error: new Error('This recipe has no output stock item') };
+  // Gap C: a made to order item is never logged as a batch here (refused before the batch row is made)
+  if (await madeToOrderHere(locationId, rec.output_item_id)) {
+    return { data: null, error: madeToOrderError(ctx.itemsById?.[rec.output_item_id]?.name || rec.name) };
+  }
   const outUnit = outputUnit || rec.yield_unit;
   const recipe = { outputItemId: rec.output_item_id, yieldQty: Number(rec.yield_qty), yieldUnit: rec.yield_unit, wastagePct: Number(rec.wastage_pct) || 0 };
   const mappedLines = (lines || []).map(l => ({ componentItemId: l.component_item_id, qty: Number(l.qty), unit: l.unit, usablePct: l.usable_pct == null ? 100 : Number(l.usable_pct) }));

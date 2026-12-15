@@ -7,6 +7,9 @@
 // item cannot take ('Give the amount in a unit <item> uses.'). Apply changes each recipe through
 // the recipe writer (the facts and today's costs refreshed); over 200 recipes the rest are queued
 // and this dialog follows the jobs until they are done.
+// 5.12.304 (review): notice, when given, shows at the top in amber: the one site screen names the recipes
+// a swap cannot change yet (no company record, joinBeforeSwap), so the count after Apply is never read as
+// every recipe.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../../../store';
@@ -22,7 +25,7 @@ import { ItemSearch, SearchPick } from './RecipeLinesEditor';
 const UNIT_CODES = Object.keys(UNITS);
 const BLANK = Object.freeze({ mode: 'swap', fromItemId: null, fromName: '', fromUnit: '', toItemId: null, toName: '', scope: 'all', recipes: [], amountHow: 'qty', qty: '', unit: '', factor: '' });
 
-export default function SwapIngredientModal({ orgId, fromItem = null, onDone, onClose }) {
+export default function SwapIngredientModal({ orgId, fromItem = null, notice = null, onDone, onClose }) {
   const sc = useStockScope();
   const showToast = useStore((s) => s.showToast);
   const say = (words, tone = 'success') => { try { showToast?.(words, tone); } catch { /* no toast, no harm */ } };
@@ -89,6 +92,7 @@ export default function SwapIngredientModal({ orgId, fromItem = null, onDone, on
         </>
       )}>
       <div style={{ display: 'grid', gap: 10 }}>
+        {notice && <Notice tone="warn">{notice}</Notice>}
         <Segmented value={form.mode} onChange={(v) => upd({ mode: v })} options={[{ value: 'swap', label: 'Swap' }, { value: 'amount', label: 'Change amount' }]} />
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '0 14px' }}>
           <Field label="From" hint="The ingredient as the recipes use it now.">

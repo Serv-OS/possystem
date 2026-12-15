@@ -12,6 +12,7 @@ import { TabBar, Btn, EmptyLine } from '../stock/stockUi';
 import { useExportFlow } from './ExportStatus';
 import { col, withSites, siteNameOf, toggleSort, sortLoaded, notesOf, dayWords, initialPick, initialSite, LATER_WORDS } from '../../../lib/stock/reportView.js';
 import { money } from '../../../lib/currency';
+import { spokenUnit } from '../../../lib/stock/wasteUnits';
 
 const TITLE = 'Waste';
 const SUB = 'Logged waste per site, as money and as a share of sales and of purchases. By reason, category, item, person and day.';
@@ -51,7 +52,8 @@ export default function StockWaste({ orgId, sites, siteById, range, compare, lay
   const shownTotals = (totals || []).map((t) => ({ ...t, _closedown: t.closedown_waste == null ? LATER_WORDS.purchasing : money(t.closedown_waste, t.currency) }));
   const shownRows = withSites(rows, meta, siteById).map((r) => ({
     ...r,
-    _qty: r.unit ? `${r.qty ?? ''} ${r.unit}` : r.qty,
+    // waste by batch: the quantity in the words people say ('384 fl oz', never 'floz_us')
+    _qty: r.unit ? `${r.qty ?? ''} ${spokenUnit(r.unit)}` : r.qty,
     // The day level names each row by its business day ('YYYY-MM-DD' in day and in name).
     _day: dayWords(r.day || (level === 'day' ? r.name : null)),
     _day_key: r.day || (level === 'day' ? r.name : null),

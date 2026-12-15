@@ -75,9 +75,24 @@ export function useByWords(card) {
   return `Use within ${n} day${n === 1 ? '' : 's'}`;
 }
 
-/** 'Ingredients (1 plate)' style heading from the card's portion words. */
-export function portionHeading(card) {
+/**
+ * The card's portion words, as the screens show them beside the name: '1 plate', '350 g', '10 l', and
+ * for a dish that makes more than 1 portion 'Makes 4 portions' (5.12.304, 20270129b): the lines below
+ * are then the amounts for all 4, so the words say so. A database before 20270129b answers '4 each' for
+ * that dish: it is read the same way. '' when the card has none.
+ */
+export function cardPortionWords(card) {
   const words = String(card?.portion_words ?? '').trim();
+  if (!words || /^makes /i.test(words) || (card?.kind && card.kind !== 'dish')) return words;
+  const m = /^(\d+(?:\.\d+)?) each$/i.exec(words);
+  const n = m ? Number(m[1]) : null;
+  return n != null && n !== 1 && n > 0 ? `Makes ${n} portions` : words;
+}
+
+/** 'Ingredients (1 plate)' style heading from the card's portion words; 'Ingredients (makes 4 portions)'. */
+export function portionHeading(card) {
+  const words = cardPortionWords(card);
+  if (/^makes /i.test(words)) return `Ingredients (makes ${words.slice(6)})`;
   return `Ingredients (${words || '1 portion'})`;
 }
 

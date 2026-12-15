@@ -92,12 +92,16 @@ test('OrderPad: every multi site piece is marked; the one site words and calls a
   for (const l of marked) assert.doesNotMatch(l, /[\u2013\u2014]/, `no long dash in a new line: ${l.slice(0, 60)}`);
   // nothing unmarked calls a multi only thing
   const unmarked = body.split('\n').filter((l) => !l.includes(MARK)).join('\n');
-  // v5.12.299: the one site pad reads its pars by day through orderPadContext too, on ONE unmarked line,
-  // and uses nothing else of the answer
-  assert.equal(count(unmarked, 'orderPadContext'), 1, 'one unmarked read: the one site pars by day');
-  assert.match(unmarked, /if \(!multi && loc\) stockApi\.orderPadContext\(loc\)\.then\(\(cx\) => setDayPars\(/);
+  // v5.12.299: the one site pad reads its pars by day through orderPadContext too, on ONE unmarked line.
+  // 14 Dec 2026 (owner's rule: no feature only for many sites): the same read gives the one site its
+  // budget, so a budget set on Purchasing > Budgets shows in the budget bar as it does for many sites.
+  assert.equal(count(unmarked, 'orderPadContext'), 1, 'one unmarked read: the one site pars by day and budget');
+  assert.match(unmarked, /if \(!multi && loc\) stockApi\.orderPadContext\(loc\)\.then\(\(cx\) => \{ setDayPars\(/);
+  assert.match(unmarked, /setOneBudget\(cx\.error \? null : \(cx\.data\?\.budget \|\| null\)\);/, 'one site: the budget of the same read');
+  assert.match(unmarked, /<BudgetBar budget=\{multi \? ctx\?\.budget : oneBudget\} basketTotal=\{basketTotal\} symbol=\{symbol\} \/>/, 'the budget bar: one site and many sites');
+  assert.equal(count(body, '<BudgetBar '), 1, 'one budget bar');
   assert.match(unmarked, /const oneSug = useCallback\(\(it, sp\) => \{\n {4}if \(multi \|\| !sp\) return \{\};/, 'multi site: the one site par by day adds nothing');
-  for (const name of ['submitOrder', 'OrderPadWhichSite', 'BudgetBar', 'BasketRulesLine', 'SavedListsMenu', 'OrderManySites', 'padScale', 'sendMulti', 'HEADERS_MULTI_OF']) {
+  for (const name of ['submitOrder', 'OrderPadWhichSite', 'BasketRulesLine', 'SavedListsMenu', 'OrderManySites', 'padScale', 'sendMulti', 'HEADERS_MULTI_OF']) {
     assert.ok(!unmarked.includes(name), `${name} is only on marked lines`);
   }
   // the one site path never calls the database's submit or the order pad context
@@ -161,7 +165,9 @@ test('the moved files change no other path, and their new top comments have no l
     assert.doesNotMatch(head, /[\u2013\u2014]/, `${f.pathname} comment`);
     for (const m of fromFirstImport(t).matchAll(/from '([^']+)'/g)) {
       const p = m[1];
-      assert.ok(p === 'react' || p.startsWith('../../../') || p === '../../StockScope' || /^\.\.\/[A-Za-z]/.test(p), `${f.pathname}: ${p}`);
+      // 14 Dec 2026 (the one way to receive): Orders opens the same receive panel and no order buttons as Deliveries
+      const sibling = f === PO_SITE && (p === './ReceivePanel' || p === './ReceiveNoOrder');
+      assert.ok(sibling || p === 'react' || p.startsWith('../../../') || p === '../../StockScope' || /^\.\.\/[A-Za-z]/.test(p), `${f.pathname}: ${p}`);
     }
   }
 });
@@ -317,6 +323,7 @@ test('rendered: each new multi site Purchasing screen draws its first frame', { 
     ['InvoiceSplit.jsx', { invoice: { id: 'i1', location_id: 'a', total: 100, invoice_number: '12' } }, /Split by site/],
     ['CreditRequestModal.jsx', {}, /New credit request/], ['CreditNoteModal.jsx', { request: { id: 'r1', location_id: 'a', amount: 20 } }, /Add credit note/],
     ['ReceivePanel.jsx', { po: { po_id: 'po1', location_id: 'a', reference: 'PO-1', supplier_name: 'Fresh Co', site_name: 'Site A' } }, /Receive PO-1/],
+    ['ReceiveNoOrder.jsx', {}, /Receive with no order<\/button>.*Shop buy<\/button>/], // 14 Dec 2026: on Deliveries and Orders
     ['OrderDetailPane.jsx', { order }, /Send anyway/],
   ];
   for (const [file, props, want] of screens) {

@@ -72,14 +72,19 @@ export async function managerRaisePO(opsLocationId, pin, { supplierId = null, su
  *  under the same idempotency key, so a line can never be posted twice. receipts:
  *  [{ line_id, qty_packs, unit_price? }] (a line left out is shorted and goes on a balance order);
  *  scan: { invoice_number, invoice_date, total, image_base64, media_type, raw } or null.
+ *  14 Dec 2026 (round 3): the temperature goes up as typed with its unit (temperature, temperatureUnit:
+ *  F at a US venue, deliveryTempRule) and in C (temperatureC, what the goods in record keeps and what an
+ *  older server reads). deliveryId: the goods in record of a receive whose stock was booked but whose order
+ *  could not be updated ({ ok: false, stock_booked: true, delivery_id }), so trying again finishes it.
  *  Returns { ok, received, shorted, balance_reference, invoice_id } or { ok: true, rejected: true }. */
-export async function managerReceivePO(opsLocationId, pin, { poId, accept = true, temperatureC = null, rejectionReason = null, receipts = [], scan = null } = {}) {
+export async function managerReceivePO(opsLocationId, pin, { poId, accept = true, temperature = null, temperatureUnit = null, temperatureC = null, rejectionReason = null, receipts = [], scan = null, deliveryId = null } = {}) {
   if (!supabase || !opsLocationId) return { ok: false, error: 'offline' };
   if (!poId) return { ok: false, error: 'No order to receive' };
   const { data, error } = await supabase.functions.invoke('manager-approve', {
     body: {
       action: 'po.receive', ops_location_id: opsLocationId, pin: String(pin || ''), target_id: poId,
-      accept, temperature_c: temperatureC, rejection_reason: rejectionReason, receipts, scan,
+      accept, temperature, temperature_unit: temperatureUnit, temperature_c: temperatureC, rejection_reason: rejectionReason, receipts, scan,
+      delivery_id: deliveryId,
     },
   });
   if (error) return { ok: false, error: await approveErrorMessage(error) };

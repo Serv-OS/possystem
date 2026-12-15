@@ -158,14 +158,20 @@ export function soldAlonePatchForTypeChange(current, patch) {
  *                        a sub item that is only an option is not curated for customers)
  *   soldAloneOnly false  every sub item (allergens, 86 and stock: these must apply to an
  *                        option whatever its Sold alone switch says)
+ *   shownOnly true       only the name the POS button shows (menu name, else name). Rule 11
+ *                        asks this first, so a kitchen or receipt name never beats another
+ *                        sub item's own name (15 Dec 2026 review).
  * Archived rows are skipped. Reads camelCase and snake_case shapes.
  */
-export function subitemNameIndex(items, { soldAloneOnly = false } = {}) {
+export function subitemNameIndex(items, { soldAloneOnly = false, shownOnly = false } = {}) {
   const map = new Map();
   for (const it of (items || [])) {
     if (!it || it.archived || it.type !== 'subitem') continue;
     if (soldAloneOnly && !resolveSoldAlone(it)) continue;
-    for (const raw of [it.name, it.menuName, it.menu_name, it.receiptName, it.receipt_name, it.kitchenName, it.kitchen_name]) {
+    const names = shownOnly
+      ? [it.menuName || it.menu_name || it.name]
+      : [it.name, it.menuName, it.menu_name, it.receiptName, it.receipt_name, it.kitchenName, it.kitchen_name];
+    for (const raw of names) {
       if (!raw) continue;
       const key = String(raw).trim().toLowerCase();
       if (key && !map.has(key)) map.set(key, it);
@@ -288,8 +294,7 @@ export function namesPatchForRename(current, patch) {
  */
 export function itemOptionGroups(item, menuItems, modifierGroupDefs) {
   const defs = new Map((modifierGroupDefs || []).filter(Boolean).map(d => [d.id, d]));
-  const rows = new Map((menuItems || []).filter(Boolean).map(r => [r.id, r]));
-  const byName = subitemNameIndex(menuItems);
+  const lookup = optionItemLookup(menuItems);
   const owners = [item, ...(menuItems || []).filter(r => r && !r.archived && (r.parentId || r.parent_id) === item?.id)].filter(Boolean);
   const queue = owners.flatMap(o => (o.assignedModifierGroups || o.assigned_modifier_groups || []).map(assignmentGroupId)).filter(Boolean);
   const seen = new Set();
@@ -304,10 +309,9 @@ export function itemOptionGroups(item, menuItems, modifierGroupDefs) {
     for (const o of (def.options || [])) {
       if (!o) continue;
       if (o.subGroupId) queue.push(o.subGroupId);
-      // Linked by id, else the sub item of the same name (the lookup every screen uses to grey
-      // an 86'd option, subitemNameIndex above), so what is 86'd here is what they read.
-      const linkId = o.itemId || o.item_id;
-      const row = (linkId ? rows.get(linkId) : null) || byName.get(String(o.name || o.label || '').trim().toLowerCase()) || null;
+      // Linked by id, else the sub item of the same name (rule 11 resolveOptionItem, the lookup
+      // every screen uses to grey an 86'd option), so what is 86'd here is what they read.
+      const row = resolveOptionItem(o, lookup).item;
       if (!row || row.archived || options.some(x => x.itemId === row.id)) continue;
       options.push({ itemId: row.id, name: o.name || row.menuName || row.name || 'Option' });
     }
@@ -330,3 +334,290 @@ export function optionPicture(opt, { linked = null, soldAloneMatch = null, anyMa
   return pick(opt?.image) || pick(linked?.image) || pick(soldAloneMatch?.image) || pick(anyMatch?.image) || null;
 }
 
+/**
+ * The menu item an option is linked to, by its itemId (or item_id). Null when it has no link.
+ *
+ * 15 Dec 2026, Hot Chick & Twisted Burger: two sub items were both called "Hot Chick Miso Mayo",
+ * each with its own picture. The Back Office option list and the POS option step found the
+ * picture by NAME, so the option showed the other item's picture even though it was linked to the
+ * right one. Renaming the other item "fixed" it, which made the link look wrong when it was not.
+ * Every screen now finds the option's item by its link first, as the kiosk and online already do.
+ */
+export function optionLinkedItem(opt, items) {
+  const linkId = opt?.itemId || opt?.item_id;
+  if (!linkId || !Array.isArray(items)) return null;
+  return items.find((r) => r && r.id === linkId) || null;
+}
+
+/**
+ * Rule 11. THE ITEM BEHIND AN OPTION (15 Dec 2026). Every screen and server path that turns a
+ * modifier option into a menu item asks this, so they all agree.
+ *
+ *   1. The item the option is LINKED to (itemId, or item_id on a raw row), when that row is in
+ *      the list. A link always wins: a name is never used for an option that finds its item.
+ *   2. Only when the option has no link, or its link finds no row in the list (a row deleted by
+ *      hand, or a list that leaves some rows out): a sub item of the same name (rule 8). First a
+ *      sub item whose POS button shows that name (a sold alone one first, else any), and only
+ *      then one whose other name (kitchen, receipt, its name under a different button name)
+ *      matches (a sold alone one first, else any).
+ *
+ * Why the button name first (15 Dec 2026 review): "Extra Cheese" with the kitchen name "Cheese"
+ * sat next to a sub item called "Cheese". An option "Cheese" with no link took Extra Cheese's
+ * stock, 86 and picture on the POS, because every name was checked at once and the first row
+ * won. The POS used to match the button name only; now every screen does that first.
+ *
+ * WHY: Hot Chick & Twisted Burger had two sub items both called "Hot Chick Miso Mayo", each with
+ * its own picture. An option linked to the second showed the first one's picture in Back Office
+ * and on the POS, because those screens found the item by name. The same name lookup also chose
+ * the allergens, the 86 and the stock count, so the wrong item's allergens could reach a guest.
+ *
+ * Returns { linkId, linked, soldAloneMatch, anyMatch, item, id }:
+ *   linked          the linked row (null when the option has no link, or it finds no row)
+ *   soldAloneMatch  the name match when it is sold alone, else null (only when nothing is linked)
+ *   anyMatch        the sub item the name finds, as in step 2 (only when nothing is linked)
+ *   item            the row to read pictures, allergens and descriptions from (linked, else anyMatch)
+ *   id              the id to check 86 and stock against: the link (even when its row is not in
+ *                   the list, as every screen has always done), else the name match's id
+ * `itemsOrLookup` is the item list (store or raw rows) or optionItemLookup(list).
+ */
+const lookupCache = new WeakMap();
+export function optionItemLookup(items) {
+  const list = Array.isArray(items) ? items : [];
+  // Built once per list (lists are replaced, never edited in place, when the menu changes).
+  const hit = Array.isArray(items) ? lookupCache.get(items) : null;
+  if (hit && hit.size === list.length) return hit.lookup;
+  const byId = new Map();
+  for (const r of list) if (r && r.id != null && !byId.has(r.id)) byId.set(r.id, r);
+  const lookup = {
+    byId,
+    shownSoldAlone: subitemNameIndex(list, { soldAloneOnly: true, shownOnly: true }),
+    shownAny: subitemNameIndex(list, { shownOnly: true }),
+    soldAlone: subitemNameIndex(list, { soldAloneOnly: true }),
+    any: subitemNameIndex(list),
+  };
+  if (Array.isArray(items)) lookupCache.set(items, { size: list.length, lookup });
+  return lookup;
+}
+
+export function resolveOptionItem(opt, itemsOrLookup) {
+  const lk = itemsOrLookup && itemsOrLookup.byId instanceof Map ? itemsOrLookup : optionItemLookup(itemsOrLookup);
+  const linkId = (opt && (opt.itemId || opt.item_id)) || null;
+  const linked = linkId != null ? (lk.byId.get(linkId) || null) : null;
+  if (linked) return { linkId, linked, soldAloneMatch: null, anyMatch: null, item: linked, id: linked.id };
+  const key = String((opt && (opt.name || opt.label)) || '').trim().toLowerCase();
+  // The button name first (sold alone, then any), then the other names (sold alone, then any).
+  const anyMatch = key
+    ? (lk.shownSoldAlone.get(key) || lk.shownAny.get(key) || lk.soldAlone.get(key) || lk.any.get(key) || null)
+    : null;
+  // soldAloneMatch is the row the name found, when that row is sold alone (never a different row,
+  // so another sub item's kitchen or receipt name never lends its picture or words).
+  const soldAloneMatch = anyMatch && resolveSoldAlone(anyMatch) ? anyMatch : null;
+  return { linkId, linked: null, soldAloneMatch, anyMatch, item: anyMatch, id: linkId || (anyMatch ? anyMatch.id : null) };
+}
+
+/**
+ * An option's description for a guest (kiosk). Its own, else the item behind it when that item is
+ * a sub item that is also sold alone (the sold alone rule: an option only sub item is not written
+ * for customers). A linked item that is not sold alone gives none: the name is never used then,
+ * so another item of the same name can never lend its words.
+ *   resolved  resolveOptionItem(opt, items)
+ */
+export function optionDescription(opt, resolved) {
+  if (opt?.description) return opt.description;
+  const r = resolved || {};
+  if (r.linked) {
+    const row = r.linked;
+    return row.type === 'subitem' && resolveSoldAlone(row) && row.description ? row.description : null;
+  }
+  return r.soldAloneMatch?.description || null;
+}
+
+
+/**
+ * Rule 12. ONE NAME, ONE ITEM AT A SITE (15 Dec 2026).
+ *
+ * No two live items at one site share a name: products AND sub items share one name space.
+ * Left out: sizes (a parent id: Small and Large repeat under different products), spacers and
+ * archived items. Names are compared on the name the POS button shows (menu name, else name),
+ * trimmed, in any case. This widens the v5.5.797 product rule (store findDuplicateProductName),
+ * which left sub items out, so two sub items (or a sub item and a product) could share a name.
+ *
+ * WHY: Hot Chick & Twisted Burger had two sub items both called "Hot Chick Miso Mayo". An option
+ * linked to one showed the other one's picture (fixed by rule 11), and nobody could tell the two
+ * apart in Back Office. Items that already share a name are never changed by the code: Back
+ * Office lists them (duplicateNameGroups) so the venue renames one.
+ * Reads the store shape and raw rows.
+ */
+export const itemDisplayName = (row) => String(row?.menuName || row?.menu_name || row?.name || '');
+const nameKey = (v) => String(v == null ? '' : v).trim().toLowerCase();
+
+/** True when the item takes part in the name rule: live, not a size, not a spacer. */
+export function inNameRule(row) {
+  if (!row || row.archived === true) return false;
+  if (field(row, 'parentId', 'parent_id')) return false;
+  return (row.type || 'simple') !== 'spacer';
+}
+
+/** The live item (in the rule) that already has this name, or null. excludeId: the item itself. */
+export function findNameClash(items, name, { excludeId = null } = {}) {
+  const key = nameKey(name);
+  if (!key) return null;
+  for (const row of (Array.isArray(items) ? items : [])) {
+    if (!row || (excludeId != null && row.id === excludeId) || !inNameRule(row)) continue;
+    if (nameKey(itemDisplayName(row)) === key) return row;
+  }
+  return null;
+}
+
+/**
+ * The name an edit must be checked for, or null when the rule has nothing to say. Only when the
+ * item ends up in the rule AND its name changes, or it was not in the rule before (a size made a
+ * product, a spacer made an item, an archived item brought back). An item that already shares its
+ * name stays editable (price, picture, type between product and sub item) until someone renames it.
+ *   current  the item as it is now; patch  the edit about to be applied
+ */
+export function nameToCheckForEdit(current, patch) {
+  if (!current || !patch || typeof patch !== 'object') return null;
+  const has = (k) => Object.prototype.hasOwnProperty.call(patch, k) && patch[k] !== undefined;
+  const menu = has('menuName') ? patch.menuName : has('menu_name') ? patch.menu_name : (current.menuName ?? current.menu_name);
+  const next = menu || (has('name') ? patch.name : current.name) || '';
+  const after = {
+    type: has('type') ? patch.type : current.type,
+    parentId: has('parentId') ? patch.parentId : has('parent_id') ? patch.parent_id : field(current, 'parentId', 'parent_id'),
+    archived: has('archived') ? patch.archived : current.archived,
+  };
+  if (!inNameRule(after) || !nameKey(next)) return null;
+  if (!inNameRule(current) || nameKey(next) !== nameKey(itemDisplayName(current))) return String(next).trim();
+  return null;
+}
+
+/**
+ * Plain words for a name that is taken at this site. When the item that has it is a sub item that
+ * is only an option (hidden from the POS, kiosk and online), the venue usually wants THAT item on
+ * sale, so the words name the Sold alone switch first and a new name second (15 Dec 2026 review:
+ * "choose a different one" alone sent them to make "Fries 2" beside the Fries they already had).
+ */
+export function nameTakenWords(name, clash) {
+  const shown = itemDisplayName(clash).trim() || String(name || '').trim();
+  if (clash && isOptionOnlyItem(clash)) {
+    return `"${shown}" is already a sub item at this site, used only as an option. Two items cannot share a name. To sell it on its own, open it and switch Sold alone on. Or choose a different name.`;
+  }
+  const kind = clash?.type === 'subitem' ? 'sub item' : 'product';
+  return `"${shown}" is already the name of a ${kind} at this site. Two items cannot share a name, so choose a different one.`;
+}
+
+/**
+ * Plain words for Unarchive when a live item already has the archived item's name. Nothing is
+ * being named on that screen, so these say what stays as it is and what to do next.
+ */
+export function unarchiveNameWords(name, clash) {
+  const shown = itemDisplayName(clash).trim() || String(name || '').trim();
+  const kind = clash?.type === 'subitem' ? 'sub item' : 'product';
+  return `"${shown}" is already the name of a live ${kind} at this site, so this one stays archived. Two items cannot share a name. Rename one of them, then unarchive it.`;
+}
+
+const countWords = (n, one, many) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
+const nameList = (list) => (list.length > 5 ? `${list.slice(0, 5).join(', ')} and ${list.length - 5} more` : list.join(', '));
+
+/** The importer's words for items it did not make because the name is already on the menu here. */
+export function importKeptWords(names) {
+  const list = (Array.isArray(names) ? names : []).filter(Boolean);
+  if (!list.length) return '';
+  const one = list.length === 1;
+  return `${countWords(list.length, 'item was', 'items were')} already on the menu, so ${one ? 'the one already there was' : 'the ones already there were'} kept and not added again: ${nameList(list)}.`;
+}
+
+/**
+ * The names more than one live item at this site has (rule 12), for Back Office's notice. Only
+ * reads: nothing is ever changed for the venue. Each group: { name, items: [{ id, name, kind }] }
+ * where kind is 'product' or 'sub item'. Groups in name order, items in menu order.
+ */
+export function duplicateNameGroups(items) {
+  const byKey = new Map();
+  for (const row of (Array.isArray(items) ? items : [])) {
+    if (!inNameRule(row)) continue;
+    const shown = itemDisplayName(row).trim();
+    const key = nameKey(shown);
+    if (!key) continue;
+    if (!byKey.has(key)) byKey.set(key, []);
+    byKey.get(key).push({ id: row.id, name: shown, kind: row.type === 'subitem' ? 'sub item' : 'product' });
+  }
+  return [...byKey.values()].filter((g) => g.length > 1)
+    .map((g) => ({ name: g[0].name, items: g }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** The notice's opening words ('' when no name is shared). */
+export function duplicateNameWords(groups) {
+  const n = Array.isArray(groups) ? groups.length : 0;
+  if (!n) return '';
+  return `${n === 1 ? '1 name is' : `${n} names are`} used by more than one item at this site. Two items with one name get mixed up (an option can show the other one's picture). Open them and rename one. Nothing changes until you do.`;
+}
+
+/**
+ * Rule 12 for a Shared or Global copy written at ANOTHER site (15 Dec 2026 review). The old
+ * sharing engine (lib/db.js setMenuItemScope, its modifier group copy, propagateScopedEdit, and
+ * pullSharedProductsTo when a site is added) writes rows straight to the other site's menu. It
+ * never looked at the names there, so sharing Latte to Leeds, which had its own Latte, made a
+ * second Latte at Leeds, and a rename at the owning site put a taken name on Leeds' copy.
+ *
+ *   peerRows   the other site's items (live ones are enough; archived are left out anyway)
+ *   name       the name the copy will show there (menu name, else name)
+ *   type       the copy's type (a spacer is left out of the rule)
+ *   ownIds     ids that are this product's own copy there (never a clash with itself)
+ *   masterId   this product's master id (any row there that is a copy of it is its own)
+ *   existing   the copy row there now, or null when none yet: { name, menu_name, archived }
+ *   restoring  true when this write brings an archived copy back (a re-send, or Global unarchive)
+ * Returns null when the write may go ahead as it is, else { clash, action }:
+ *   'skip'          no copy there yet: none is made
+ *   'keepName'      a live copy would be renamed onto a taken name: it keeps the name it has
+ *   'keepArchived'  an archived copy would come back beside a live item of that name: it stays archived
+ * A copy that already shares its name there is left as it is (the code never changes what the
+ * venue has; Back Office lists the pair).
+ */
+export function shareCopyNameCheck(peerRows, { name, type = 'simple', ownIds = [], masterId = null, existing = null, restoring = false } = {}) {
+  if (!inNameRule({ type, archived: false })) return null;
+  const own = new Set((Array.isArray(ownIds) ? ownIds : []).filter(Boolean));
+  const others = (Array.isArray(peerRows) ? peerRows : []).filter((r) => r && !own.has(r.id)
+    && !(masterId && field(r, 'masterId', 'master_id') === masterId));
+  const clash = findNameClash(others, name);
+  if (!clash) return null;
+  if (!existing) return { clash, action: 'skip' };
+  if (existing.archived === true) return restoring ? { clash, action: 'keepArchived' } : null;
+  if (nameKey(itemDisplayName(existing)) !== nameKey(name)) return { clash, action: 'keepName' };
+  return null;
+}
+
+/**
+ * Plain words for shareCopyNameCheck. venue: the other site's name. subItemLinked: a sub item copy
+ * that was not made (skip) or stays archived (keepArchived), whose option there now uses the
+ * site's own item of that name.
+ */
+export function shareNameWords({ venue, name, check, existing = null, subItemLinked = false }) {
+  const at = String(venue || 'the other site').trim();
+  const shown = String(name || '').trim();
+  const other = itemDisplayName(check?.clash).trim() || shown;
+  const kind = check?.clash?.type === 'subitem' ? 'sub item' : 'product';
+  const rule = 'Two items at one site cannot share a name.';
+  if (check?.action === 'skip') {
+    return subItemLinked
+      ? `"${shown}" was not copied to ${at} as a new sub item: ${at} already has its own ${kind} called "${other}", so the option there uses that one. ${rule} To keep them apart, rename one of them, then share again.`
+      : `"${shown}" was not copied to ${at}: ${at} already has its own ${kind} called "${other}". ${rule} Rename one of them, then share again.`;
+  }
+  if (check?.action === 'keepName') {
+    const was = itemDisplayName(existing).trim();
+    return `The copy at ${at} kept its name${was ? ` "${was}"` : ''}: ${at} already has its own ${kind} called "${other}". ${rule} Rename one of them, then save again.`;
+  }
+  if (check?.action === 'keepArchived') {
+    return `The copy of "${shown}" at ${at} stays archived: ${at} already has a live ${kind} called "${other}"${subItemLinked ? ', so the option there uses that one' : ''}. ${rule} Rename one of them, then share again.`;
+  }
+  return '';
+}
+
+/** One toast's worth of shareNameWords: the first two, then how many more ('' when none). */
+export function shareNameTakenSummary(list) {
+  const words = [...new Set((Array.isArray(list) ? list : []).filter(Boolean))];
+  if (!words.length) return '';
+  const more = words.length - 2;
+  return words.slice(0, 2).join(' ') + (more > 0 ? ` ${more} more ${more === 1 ? 'copy was' : 'copies were'} held back the same way.` : '');
+}

@@ -264,6 +264,8 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
         continue;
       }
       const a = siteActiveChange(ctxSites, p.id, s.id, sf.active);
+      // 15 Dec 2026: a turn on can be refused in words (two items of one name at a site).
+      if (a.words) return bad(`${s.name}: ${a.words}`);
       if (a.change) changes.push(a.change, ...(a.extra || []));
       const pc = sitePriceChange(ctxSites, p.id, s.id, pr.value, null);
       if (pc.words) return bad(`${s.name}: ${pc.words}`);

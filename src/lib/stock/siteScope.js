@@ -53,6 +53,19 @@ const siteOf = (s) => ({
 });
 
 /**
+ * Is this company a multi site company? The rule stock_co__guard, stock_co__multi and stock_site_scope
+ * all use: 2 or more open sites now, OR it has ever had 2 (stock_co_settings.multi_since, set once and
+ * never cleared). 14 Dec 2026: a company that had two sites and now has one open site is still multi
+ * site, on the screens as in the database, so a login is never offered a change the guard then refuses
+ * ("Not allowed: this is set by head office."). Read from the database's answer: multi, open_count and
+ * multi_since; any one of them is enough.
+ */
+export function isMultiCompany(data) {
+  if (!data || typeof data !== 'object') return false;
+  return data.multi === true || (Number(data.open_count) || 0) >= 2 || !!data.multi_since;
+}
+
+/**
  * stock_site_scope's answer in camelCase (Drop 0 contract 3.6). Anything that is not a usable
  * answer (not an object, no site at all) is a one site scope that failed: fail to today's screens.
  */
@@ -69,7 +82,7 @@ export function scopeFromRpc(data, homeId) {
     homeSite: asId(data.home_site) || asId(homeId),
     openCount: Number(data.open_count) || 0,
     multiSince: data.multi_since || null,
-    multi: data.multi === true,
+    multi: isMultiCompany(data), // the guard's rule (14 Dec 2026): a once multi site company stays multi site
     level,
     sections: Array.isArray(data.sections) ? data.sections.map(String) : null,
     sites,

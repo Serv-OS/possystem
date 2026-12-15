@@ -45,9 +45,10 @@ import { matchGroups, matchItems, attachableItems, itemsCarrying, attachPatches,
 import { PIZZA_SIZES, PIZZA_BASES, PIZZA_CRUSTS, PIZZA_TOPPINGS } from '../../data/seed';
 import { allergenOptionsFor, foodLawWords } from '../../lib/foodLaw';
 import { supabase, isMock, getLocationId } from '../../lib/supabase';
-import { uploadProductImage, deleteProductImage, saveQuickScreenIds, readQuickScreenIds, setMenuItemScope, linkCategoryToMenu, unlinkCategoryFromMenu, fetchMenuCategoryLinks, listSharedMastersMissingAt, pullSharedProductsTo, masterTaxRatesForCopies } from '../../lib/db';
+import { uploadProductImage, deleteProductImage, saveQuickScreenIds, readQuickScreenIds, setMenuItemScope, linkCategoryToMenu, unlinkCategoryFromMenu, fetchMenuCategoryLinks, readSharedMastersMissingAt, pullSharedProductsTo, masterTaxRatesForCopies } from '../../lib/db';
 import { reportSave } from '../../lib/saveHealth';
 import { bulkScopeTargets, runBulkScope, bulkScopeWords, bulkScopeConfirmWords, bulkScopeResendWords } from '../../lib/bulkScope';
+import { heldByNameWords } from '../../lib/bulkScope';   // 15 Dec 2026: shared products a name holds back here
 import { rankQuickPicks, DAYPARTS } from '../../lib/quickRank';
 import { getLocationConfig } from '../../lib/locationTime';
 // v4.7.8: per-menu pricing tier UI (item-level)
@@ -78,7 +79,7 @@ import { DIET_TAGS } from '../../lib/dietary';
 import { isLegacyMirror } from '../../lib/taxCompute';
 import { productsWithoutOwnRate } from '../../lib/venueTaxRates';
 import { planBulkTax, bulkTaxWords, isSharedCopy, taxRefreshed } from '../../lib/bulkTax';
-import { isOptionOnlyItem, moveMainProductOptions, resolveSoldAlone } from '../../lib/menuRules';
+import { isOptionOnlyItem, moveMainProductOptions, resolveSoldAlone, optionPicture, resolveOptionItem, inNameRule, nameTakenWords, unarchiveNameWords, duplicateNameGroups, duplicateNameWords, shareNameTakenSummary } from '../../lib/menuRules';
 import { categoryVisibleInMenu, categoriesOnNoMenu } from '../../lib/menuMembership';
 // Price boxes select their whole value on the first click or Tab, so typing
 // replaces the number instead of landing next to the 0.
@@ -143,9 +144,11 @@ async function cloneItem(item, menuItems, addMenuItem, updateMenuItem, markBOCha
   // DUPLICATE-NAME GUARD (v5.5.797) — refuse a clone name that matches a live
   // top-level product (trimmed, case-insensitive). Native alert: store toasts
   // don't render in ?mode=office, and this flow already uses window.prompt.
+  // 15 Dec 2026 (lib/menuRules.js rule 12): any live item, sub items too, so a cloned sub item
+  // never shares a name either. A cloned size is not cloned on its own (its product is).
   const dup = findDuplicateProductName(menuItems, name);
   if (dup) {
-    window.alert(`A product called "${dup.menuName || dup.name}" already exists, choose a different name.`);
+    window.alert(nameTakenWords(name, dup));
     return;
   }
 
@@ -181,7 +184,7 @@ async function cloneItem(item, menuItems, addMenuItem, updateMenuItem, markBOCha
   });
   // Store-level backstop (stale list race) — same rule, same message
   if (!newItem) {
-    window.alert(`A product called "${name}" already exists, choose a different name.`);
+    window.alert(nameTakenWords(name, findDuplicateProductName(useStore.getState().menuItems, name)));
     return;
   }
 
@@ -531,11 +534,56 @@ function PickNumBox({ value, min, max, onCommit, style, placeholder = 'N' }) {
 // only for people who may open it (null otherwise).
 const MsmOpenCtx = createContext(null);
 
+// ── Items that share a name (15 Dec 2026; lib/menuRules.js rule 12) ───────────
+// Peter: "but i thought we couldnt have duplicate products in the first place". New ones cannot
+// be made any more, but a site can already have some (Hot Chick & Twisted Burger's two "Hot Chick
+// Miso Mayo" sub items). This notice lists each name with a button to open every item that has
+// it, on the Items tab, so the venue renames one. It only reads: it never changes anything.
+const SAME_NAME_SHOWN = 5;
+function SameNameNotice({ groups, onOpen }) {
+  const [all, setAll] = useState(false);
+  const managed = msmManagedState().ids;
+  const anyManaged = groups.some((g) => g.items.some((x) => managed.has(x.id)));
+  const shown = all ? groups : groups.slice(0, SAME_NAME_SHOWN);
+  const btn = { minHeight:48, padding:'0 16px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', fontSize:17, fontWeight:700, background:'var(--bg1)', border:'1px solid color-mix(in srgb, var(--amber, #F5A623) 45%, transparent)', color:'var(--t1)' };
+  return (
+    <div role="status" data-testid="same-name-notice" style={{ padding:'10px 16px', background:'color-mix(in srgb, var(--amber, #F5A623) 12%, var(--bg1))', borderBottom:'1px solid color-mix(in srgb, var(--amber, #F5A623) 45%, transparent)', fontSize:17, color:'var(--t1)', flexShrink:0, maxHeight:'40vh', overflowY:'auto' }}>
+      <div style={{ display:'flex', alignItems:'flex-start', gap:8 }}>
+        <Icon name="warn" size={18} style={{ flexShrink:0, marginTop:3, color:'var(--amber, #F5A623)' }} />
+        <div>
+          {duplicateNameWords(groups)}
+          {anyManaged && ' An item your Multi site menu manages is renamed there.'}
+        </div>
+      </div>
+      {shown.map((g) => (
+        <div key={g.name.toLowerCase()} style={{ display:'flex', alignItems:'center', gap:8, flexWrap:'wrap', marginTop:8, paddingLeft:26 }}>
+          <span style={{ fontWeight:700 }}>“{g.name}”</span>
+          {g.items.map((x, i) => {
+            const sameKind = g.items.filter((y) => y.kind === x.kind).length > 1;
+            const label = `Open ${x.kind}${sameKind ? ` ${g.items.filter((y, j) => y.kind === x.kind && j <= i).length}` : ''}`;
+            return <button key={x.id} type="button" style={btn} onClick={() => onOpen(x.id)}>{label}</button>;
+          })}
+        </div>
+      ))}
+      {groups.length > SAME_NAME_SHOWN && (
+        <button type="button" onClick={() => setAll((v) => !v)} style={{ ...btn, marginTop:8, marginLeft:26, background:'none', border:'none', color:'var(--acc)', textDecoration:'underline', padding:0 }}>
+          {all ? 'Show fewer' : `Show all ${groups.length} names`}
+        </button>
+      )}
+    </div>
+  );
+}
+
 export default function MenuManager({ setSection = null, canOpen = null } = {}) {
   const [tab, setTab] = useState('menu');
   const openMsm = setSection && typeof canOpen === 'function' && canOpen('multi-site-menu') ? () => setSection('multi-site-menu') : null;
   const [importOpen, setImportOpen] = useState(false);
-  const { menus } = useStore();
+  const { menus, menuItems } = useStore();
+  // 15 Dec 2026: names more than one live item has here, and the item the notice asked to open
+  // (n counts the Opens, so the same item can be opened again).
+  const sameNames = useMemo(() => duplicateNameGroups(menuItems), [menuItems]);
+  const [openItem, setOpenItem] = useState(null);
+  const openFromNotice = useCallback((id) => { setTab('items'); setOpenItem((o) => ({ id, n: (o?.n || 0) + 1 })); }, []);
   const defaultMenuId = menus?.[0]?.id;
   // 17 Oct 2026 (Multi site menu, design 1.8): how many of this venue's products head office
   // manages. 0 (no banner) for every company that is not switched on.
@@ -549,9 +597,10 @@ export default function MenuManager({ setSection = null, canOpen = null } = {}) 
           {openMsm && <> <button type="button" onClick={openMsm} style={{ background:'none', border:'none', padding:0, color:'var(--acc)', cursor:'pointer', fontFamily:'inherit', fontSize:17, fontWeight:700, textDecoration:'underline' }}>Open the Multi site menu</button></>}
         </div>
       )}
+      {sameNames.length > 0 && <SameNameNotice groups={sameNames} onOpen={openFromNotice} />}
       <nav style={{ display:'flex', borderBottom:'1px solid var(--bdr)', background:'var(--bg1)', flexShrink:0, alignItems:'center' }}>
         {[['menu','utensils','Menus'],['quick','bolt','Quick Screen'],['items','clipboard','Items'],['modifiers',null,'⊕ Modifier groups'],['instructions','note','Instruction groups']].map(([id,icon,label])=>(
-          <button key={id} onClick={()=>setTab(id)} style={{ padding:'0 22px', height:56, cursor:'pointer', fontFamily:'inherit', border:'none', borderBottom:`3px solid ${tab===id?'var(--acc)':'transparent'}`, background:'transparent', color:tab===id?'var(--t1)':'var(--t3)', fontSize:17, fontWeight:tab===id?800:600, display:'inline-flex', alignItems:'center', gap:8 }}>{icon && <Icon name={icon} size={18} />}
+          <button key={id} onClick={()=>{ setTab(id); setOpenItem((o) => (o?.id ? { id: null, n: o.n } : o)); }} style={{ padding:'0 22px', height:56, cursor:'pointer', fontFamily:'inherit', border:'none', borderBottom:`3px solid ${tab===id?'var(--acc)':'transparent'}`, background:'transparent', color:tab===id?'var(--t1)':'var(--t3)', fontSize:17, fontWeight:tab===id?800:600, display:'inline-flex', alignItems:'center', gap:8 }}>{icon && <Icon name={icon} size={18} />}
             {label}
           </button>
         ))}
@@ -567,7 +616,7 @@ export default function MenuManager({ setSection = null, canOpen = null } = {}) 
       <div style={{ flex:1, overflow:'hidden' }}>
         {tab==='menu'         && <MenuTab />}
         {tab==='quick'        && <QuickScreenManager />}
-        {tab==='items'        && <ItemsLibrary />}
+        {tab==='items'        && <ItemsLibrary key={openItem?.n || 0} openItem={openItem} />}
         {tab==='modifiers'    && <ModifiersTab />}
         {tab==='instructions' && <InstructionsTab />}
       </div>
@@ -882,7 +931,7 @@ function MenuTab() {
       type, cat:selCatId||undefined, allergens:[],
       pricing:{base:0,dineIn:null,takeaway:null,collection:null,delivery:null,driveThru:null},
       assignedModifierGroups:[], assignedInstructionGroups:[], cats:[], });
-    if (!created) { window.alert(`A product called "${freshName}" already exists, rename it before adding another.`); return; }
+    if (!created) { window.alert(nameTakenWords(freshName, findDuplicateProductName(useStore.getState().menuItems, freshName))); return; }
     markBOChange();
     setTimeout(()=>{ const id=useStore.getState().menuItems.slice(-1)[0]?.id; if(id) setSelItemId(id); },30);
   };
@@ -1863,7 +1912,8 @@ function useRecipeCosts() {
           (recRes?.data || []).forEach(r => {
             if (r.recipeType !== 'MENU' || !r.menuItemId) return;
             const c = costRecipeWith(r, ctx);
-            if (c && !c.error && Number.isFinite(c.totalCost)) map.set(String(r.menuItemId), c.totalCost);
+            // 5.12.304: the plate is 1 portion (the recipe total over the portions it makes)
+            if (c && !c.error && Number.isFinite(c.plateCost)) map.set(String(r.menuItemId), c.plateCost);
           });
           return { data: map, error: null };
         };
@@ -1896,7 +1946,7 @@ function CatGlyph({ cat, size = 20 }) {
   );
 }
 
-function ItemsLibrary() {
+function ItemsLibrary({ openItem = null } = {}) {
   const { menuItems, menuCategories, addMenuItem, updateMenuItem, archiveMenuItem,
           eightySixIds, toggle86, markBOChange, showToast, taxRates, taxProfiles, venueDefaultTaxProfileId, menuLoading } = useStore();
 
@@ -1915,12 +1965,17 @@ function ItemsLibrary() {
   const [bulkResend, setBulkResend] = useState(false);       // v5.9.57 — re-send products already at that level
   // v5.9.58: shared products from the organisation's OTHER venues that have no copy here yet.
   const [missingShared, setMissingShared] = useState(null);   // null = not asked yet
+  // 15 Dec 2026 (rule 12): shared products this venue has its own item of the same name for. A
+  // share never copies them here, so they are not offered for Pull; one plain line says why.
+  const [heldShared, setHeldShared] = useState([]);
   const [pullRun, setPullRun] = useState(null);
   useEffect(() => {
     let alive = true;
     const loc = tabVenue();
-    if (!loc) { setMissingShared([]); return undefined; }
-    listSharedMastersMissingAt(loc).then((m) => { if (alive) setMissingShared(m); }).catch(() => { if (alive) setMissingShared([]); });
+    if (!loc) { setMissingShared([]); setHeldShared([]); return undefined; }
+    readSharedMastersMissingAt(loc)
+      .then((r) => { if (alive) { setMissingShared(r.missing); setHeldShared(r.held); } })
+      .catch(() => { if (alive) { setMissingShared([]); setHeldShared([]); } });
     return () => { alive = false; };
   }, [menuItems.length]);
   const bulkScopeStop = useRef(false);
@@ -1942,7 +1997,9 @@ function ItemsLibrary() {
   const [search,     setSearch]     = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
   const [catFilter,  setCatFilter]  = useState('all');
-  const [selItemId,  setSelItemId]  = useState(null);
+  // 15 Dec 2026: an item opened from the "used by more than one item" notice opens in the editor
+  // on the right. Each Open mounts this tab afresh (MenuManager keys it), so no filter hides it.
+  const [selItemId,  setSelItemId]  = useState(() => openItem?.id || null);
   const [showArchived, setShowArchived] = useState(false);
   // v5.9.64: archived rows live in the database, not in the boot load. Load them when
   // the view opens (and once for the badge), merging without touching live rows.
@@ -2009,7 +2066,7 @@ function ItemsLibrary() {
     const created = addMenuItem({ name:freshName, menuName:freshName, receiptName:freshName, kitchenName:freshName,
       type:'simple', cat:defCat, allergens:[], pricing:{base:0},
       assignedModifierGroups:[], assignedInstructionGroups:[], cats:[], sortOrder:999 });
-    if (!created) { window.alert(`A product called "${freshName}" already exists, rename it before adding another.`); return; }
+    if (!created) { window.alert(nameTakenWords(freshName, findDuplicateProductName(useStore.getState().menuItems, freshName))); return; }
     markBOChange();
     setTimeout(()=>{ const last=useStore.getState().menuItems.slice(-1)[0]; if(last) setSelItemId(last.id); }, 30);
   };
@@ -2284,13 +2341,18 @@ function ItemsLibrary() {
                 const result = await pullSharedProductsTo(loc, { onProgress: (p) => setPullRun({ done: p.done, total: p.total }) });
                 setPullRun(null);
                 useStore.getState().markBOChange?.();
-                useStore.getState().showToast?.(bulkScopeWords(result, 'shared'), result.failed.length ? 'error' : 'success');
+                useStore.getState().showToast?.(bulkScopeWords(result, 'shared'), result.failed.length ? 'error' : (result.nameTaken?.length ? 'warning' : 'success'), result.nameTaken?.length ? 9000 : undefined);
                 setMissingShared([]);
               }} style={{ padding:'6px 14px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:15, fontWeight:800 }}>
                 Pull them into this venue
               </button>
             )}
             <span style={{ fontSize:15, color:'var(--t4) ' }}>{missingShared.slice(0,4).map(m=>m.menu_name||m.name).join(', ')}{missingShared.length>4?'…':''}</span>
+          </div>
+        )}
+        {heldShared.length > 0 && (
+          <div style={{ padding:'8px 12px', borderBottom:'1px solid var(--bdr)', fontSize:15, color:'var(--t3)', flexShrink:0 }}>
+            {heldByNameWords(heldShared)}
           </div>
         )}
 
@@ -2322,7 +2384,7 @@ function ItemsLibrary() {
             for (const f of result.failed) reportSave('bulk item scope', new Error(`${f.item.menuName || f.item.name}: ${f.error}`));
             setBulkScopeRun(null);
             useStore.getState().markBOChange?.();
-            useStore.getState().showToast?.(bulkScopeWords(result, bulkScope), result.failed.length ? 'error' : 'success');
+            useStore.getState().showToast?.(bulkScopeWords(result, bulkScope), result.failed.length ? 'error' : (result.nameTaken?.length ? 'warning' : 'success'), result.nameTaken?.length ? 9000 : undefined);
           };
           return (
             <div style={{ padding:'8px 12px', borderBottom:'1px solid var(--bdr)', background:'color-mix(in srgb, var(--acc) 6%, transparent)', display:'flex', alignItems:'center', gap:10, flexWrap:'wrap', flexShrink:0 }}>
@@ -2457,9 +2519,17 @@ function ItemsLibrary() {
                     </div>
                     <button onClick={e=>{
                       e.stopPropagation();
-                      updateMenuItem(item.id, { archived:false });
+                      // 15 Dec 2026 (lib/menuRules.js rule 12): an item brought back may not share a
+                      // live item's name. Said here, long enough to read (9 seconds), and nothing is
+                      // changed. The store checks again against its own list: when it refuses, it
+                      // says so itself and "restored" is never shown.
+                      const clash = inNameRule({ ...item, archived:false }) ? findDuplicateProductName(menuItems, item.menuName || item.name, item.id) : null;
+                      if (clash) { showToast(unarchiveNameWords(item.menuName || item.name, clash), 'error', 9000); return; }
+                      Promise.resolve(updateMenuItem(item.id, { archived:false })).then(r => {
+                        if (r && r.outcome === 'blocked') return;
+                        showToast(`${item.menuName||item.name} restored`, 'success');
+                      }).catch(() => {});
                       markBOChange();
-                      showToast(`${item.menuName||item.name} restored`, 'success');
                       setSelItemId(null);
                     }} style={{ padding:'5px 12px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--grn-d)', border:'1px solid var(--grn-b)', color:'var(--grn)', fontSize:15, fontWeight:700, flexShrink:0 }}>
                       Unarchive
@@ -2906,9 +2976,11 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
   // exempt — sizes legitimately repeat names across parents. Committing also
   // means the v5.5.796 modifier-group rename cascade fires once per rename,
   // not once per keystroke.
+  // 15 Dec 2026 (lib/menuRules.js rule 12): sub items are guarded too. Products and sub items
+  // share one name space at a site; sizes and spacers are still left out.
   const [nameDraft, setNameDraft] = useState(null);
   useEffect(() => { setNameDraft(null); }, [item.id]);
-  const nameGuarded = !item.parentId && !['subitem','spacer'].includes(item.type || 'simple');
+  const nameGuarded = !item.parentId && (item.type || 'simple') !== 'spacer';
   const nameDup = (nameDraft != null && nameGuarded) ? findDuplicateProductName(menuItems, nameDraft, item.id) : null;
   const commitName = () => {
     if (nameDraft == null) return;
@@ -3129,7 +3201,7 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
                   placeholder="Name shown on POS button"/>
                 {nameDup && (
                   <div style={{ fontSize:15, color:'var(--red)', marginTop:4, fontWeight:600 }}>
-                    A product called “{nameDup.menuName || nameDup.name}” already exists
+                    {nameTakenWords(nameDraft, nameDup)}
                   </div>
                 )}
               </div>
@@ -3340,6 +3412,8 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
                           // Words, not uuids: "Location 2: tax rate 'VAT 20%'".
                           showToast(`No equivalent at ${result.unmapped.slice(0, 4).map((u) => u.replace('|', ': ')).join('; ')}${result.unmapped.length > 4 ? '…' : ''}`, 'info');
                         }
+                        // One name, one item at a site (lib/menuRules.js shareCopyNameCheck): a copy a taken name stopped.
+                        if (Array.isArray(result.nameTaken) && result.nameTaken.length) showToast(shareNameTakenSummary(result.nameTaken), 'warning', 9000);
                         markBOChange();
                       } catch (e) {
                         reportSave('item scope', e);
@@ -4398,14 +4472,13 @@ function ModifiersTab() {
                 style={{ marginBottom:8, padding:'8px 10px', borderRadius:10, border:`1px solid ${overOIdx===oi?'var(--acc)':'var(--bdr)'}`, background:'var(--bg2)', opacity:dragOIdx===oi?.4:1 }}>
                 <div style={{ display:'grid', gridTemplateColumns:'14px 36px 1fr 90px auto', gap:6, alignItems:'center' }}>
                   <span style={{ fontSize:15, color:'var(--t4)', cursor:'grab' }}>⠿</span>
-                  {/* Option image — shows inherited image from matching sub-item (set on the item itself) */}
+                  {/* Option image: the picture the kiosk shows (lib/menuRules optionPicture). The option's
+                      own picture, else the item it is LINKED to (itemId), else a sub item of the same
+                      name only when it has no link (resolveOptionItem). 15 Dec 2026: this used the name
+                      only, so two sub items with the same name showed the wrong one's picture. */}
                   <div style={{ width:36, height:36, borderRadius:7, overflow:'hidden', border:'1px solid var(--bdr)', background:'var(--bg3)', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0, position:'relative' }}>
                     {(() => {
-                      const itemMatch = (menuItems||[]).find(i =>
-                        i.type === 'subitem' && !i.archived &&
-                        (i.menuName || i.name || '').toLowerCase() === (opt.name||'').toLowerCase()
-                      );
-                      const img = opt.image || itemMatch?.image;
+                      const img = optionPicture(opt, resolveOptionItem(opt, menuItems || []));
                       return img
                         ? <img src={img} style={{ width:'100%', height:'100%', objectFit:'cover' }} alt="" />
                         : <span style={{ opacity:.3, display:'flex' }}><Icon name="image" size={12} /></span>;

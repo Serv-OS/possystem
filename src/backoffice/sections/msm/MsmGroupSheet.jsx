@@ -20,7 +20,7 @@ import { useMemo, useState } from 'react';
 import * as edit from '../../../lib/msm/msmGroupEdit';
 import {
   groupForm, newGroupForm, newOptionForm, groupSaveChanges, addGroupWithSites, copyGroupWithSites, keptRuleLines, formSentence,
-  optionsOf, optionPriceWords, groupSiteIds, groupPendingSiteIds, optionPriceFromProduct,
+  optionsOf, optionPriceWords, groupSiteIds, groupPendingSiteIds, optionPriceFromProduct, newSubItemNameWords,
 } from '../../../lib/msm/msmGroupView';
 import { applyChanges } from '../../../../supabase/functions/_shared/msmDiff.js';
 import { summarise, siteList } from '../../../lib/msm/msmSummary';
@@ -517,7 +517,7 @@ function ExistingProductPicker({ eff, onPick }) {
 }
 
 // "New sub item": a product picked as an option, made with its option in one step (design 1.5).
-function NewSubItem({ ix, taxOptions, onAdd, onClose }) {
+function NewSubItem({ eff, ix, taxOptions, onAdd, onClose }) {
   const tree = useMemo(() => categoryTree(ix), [ix]);
   const [name, setName] = useState('');
   const [price, setPrice] = useState('0.00');
@@ -527,7 +527,10 @@ function NewSubItem({ ix, taxOptions, onAdd, onClose }) {
   const [tax, setTax] = useState(taxOptions[0]?.value || '');
   const p = priceInput(price);
   const op = priceInput(own);
+  // One name, one item at a site (menuRules rule 12): said here, before it is added to the draft.
+  const nameWords = useMemo(() => newSubItemNameWords(eff, { name, soldAlone }), [eff, name, soldAlone]);
   const problem = !name.trim() ? 'Give it a name, like Galaxy donut.'
+    : nameWords ? nameWords
     : !p.ok || p.value == null ? 'Give the option a price (0.00 for free).'
       : soldAlone && (!op.ok || op.value == null) ? 'Give it a price for when it is sold on its own.'
         : soldAlone && !cat ? 'Pick the category it is sold in.' : '';
