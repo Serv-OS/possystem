@@ -6,7 +6,12 @@
  *                     "Off here").
  *   Change prices     ChangePricesModal: the ticked rows, or every item of this supplier.
  *   Import price list ImportModal for supplier items (an import is a company change in Inventory).
+ *                     Once started, the strip above the list follows it, as on Stock items: finished,
+ *                     how many rows went in, and every note (ImportRunningStrip, See all notes).
  *   Pause at sites    PauseModal for the items of the ticked rows (section Purchasing).
+ *   Set agreed terms  a supplier with agreed prices: Agreed until and Allowed difference % for the
+ *                     ticked rows in one go (SetAgreedTermsModal). The Agreed price column says until
+ *                     when, how far over, and when an agreement has ended.
  *   Export            the rows, up to 1,000, as a CSV file.
  *
  * VAT is shown by its rate, so "VAT 20%" at one site and "Standard Rate 20%" at another are the same.
@@ -21,11 +26,17 @@ import { packPrice, countPackOf } from '../../../../lib/stock/packPrice';
 import {
   moneyText, nextPriceText, spreadText, vatText, unitPriceAt, siteRows, exportPriceRows, fileName,
 } from '../../../../lib/stock/supplierListRules';
+import { hasAgreedPrices, agreedWords, agreedEnded } from '../../../../lib/stock/agreedPriceRules';
+import SetAgreedTermsModal from './SetAgreedTermsModal';
+import { useVenueToday } from '../useVenueToday';
 import { toCsv, downloadCsv } from '../../reports/_csv';
 import { Btn, Pill, uiSv as ui, TableWrap, Th, Td, ShowMore, ErrorLine, EmptyLine } from '../stockUi';
 import ChangePricesModal from '../items/ChangePricesModal';
 import { useSiteTaxWords } from '../useSiteRegion';
 import ImportModal from '../items/ImportModal';
+import ImportRunningStrip from '../items/ImportRunningStrip';
+import { useKeptImport } from '../items/useKeptImport';
+import { importFinishedToast } from '../../../../lib/stock/itemListRules';
 import PauseModal from '../items/PauseModal';
 import SupplierItemSitesPopover from './SupplierItemSitesPopover';
 
@@ -42,14 +53,22 @@ export default function SupplierItemsTab({ detail, reload }) {
   const [more, setMore] = useState(false);
   const [again, setAgain] = useState(0); // read the first page again (after a change)
   const [ticked, setTicked] = useState(() => new Set());
-  const [modal, setModal] = useState(null); // 'prices' | 'import' | 'pause'
+  const [modal, setModal] = useState(null); // 'prices' | 'import' | 'pause' | 'agreed'
   const [exporting, setExporting] = useState(false);
+  // the price list import running behind the tab (the strip): { queueId, jobId, fileName, agreedRows }.
+  // Kept while Back Office is open, for this supplier (useKeptImport): another tab, an item or another
+  // section and back shows the strip and every note again, until OK.
+  const { bgImport, startBgImport, endBgImport, firstFinish } = useKeptImport(s.id ? `supplier:${s.id}` : '');
 
   const editor = sc.canEditCompany('purchasing');
   const canImport = editor && sc.canEditCompany('inventory');
   // the sites of the login's list that can order from this supplier: the price choices and the Sites cell
   const orderSites = useMemo(() => siteRows(sc.sites || [], detail?.sites || []).filter((r) => r.on).map((r) => r.site), [sc.sites, detail]);
   const canPause = editor || orderSites.some((x) => sc.canEditSite(x.id, 'site_price'));
+  // a supplier with agreed prices (Accept price changes unticked): each row says until when and how far over
+  const agreed = hasAgreedPrices(s);
+  // the company home's day, so an agreement whose day has passed says it has ended
+  const today = useVenueToday(sc.homeSite || orderSites[0]?.id || null);
   const site = priceFor === 'company' ? null : orderSites.find((x) => x.id === priceFor) || null;
   // 5.12.57: the tax words of the site shown (the company list: the signed in venue's company home)
   const tw = useSiteTaxWords(site ? site.id : (sc.homeSite || null));
@@ -127,8 +146,15 @@ export default function SupplierItemsTab({ detail, reload }) {
         {editor && <Btn small onClick={() => setModal('prices')}>{tickedRows.length ? `Change prices (${tickedRows.length})` : 'Change prices'}</Btn>}
         {canImport && <Btn small onClick={() => setModal('import')}>Import price list</Btn>}
         {canPause && <Btn small onClick={() => setModal('pause')} disabled={!tickedRows.length} title={tickedRows.length ? undefined : 'Tick items first'}>Pause at sites</Btn>}
+        {editor && agreed && <Btn small onClick={() => setModal('agreed')} disabled={!tickedRows.length} title={tickedRows.length ? undefined : 'Tick items first'}>{tickedRows.length ? `Set agreed terms (${tickedRows.length})` : 'Set agreed terms'}</Btn>}
         <Btn small onClick={exportCsv} disabled={exporting || !rows.length}>{exporting ? 'Exporting…' : 'Export'}</Btn>
       </div>
+
+      {bgImport && (
+        <ImportRunningStrip key={bgImport.queueId} queueId={bgImport.queueId} jobId={bgImport.jobId} fileName={bgImport.fileName} agreedRows={bgImport.agreedRows}
+          onFinished={(job) => { if (!firstFinish(bgImport.queueId)) return; refresh(); reload?.(); if (job?.status === 'done') { const t = importFinishedToast(job, 'above the items'); showToast?.(t.words, t.tone); } }}
+          onDismiss={endBgImport} />
+      )}
 
       {error && !rows.length ? <div style={ui.card}><ErrorLine error={error} /></div>
       : loading ? <div style={ui.card}><EmptyLine>Loading…</EmptyLine></div>
@@ -150,6 +176,7 @@ export default function SupplierItemsTab({ detail, reload }) {
                 <Th>Pack</Th>
                 <Th right>{site ? `Price at ${site.name}` : 'Company price'}</Th>
                 <Th>Next price</Th>
+                {agreed && <Th>Agreed price</Th>}
                 <Th>{tw.Tax}</Th>
                 <Th>Sites</Th>
                 <Th>Price spread</Th>
@@ -186,6 +213,7 @@ export default function SupplierItemsTab({ detail, reload }) {
                       )}
                     </Td>
                     <Td grey={!(siteNext || row.next_price)}>{nextPriceText(siteNext || row.next_price, cur)}</Td>
+                    {agreed && <Td><span style={agreedEnded(row, today) ? { color: 'var(--amb,#e8a020)' } : undefined}>{agreedWords(row, { venue: cur, today })}</span></Td>}
                     <Td>{vatText(row.purchase_vat_rate)}</Td>
                     <Td>
                       <SupplierItemSitesPopover row={row} sites={orderSites} onChanged={refresh} />
@@ -208,7 +236,11 @@ export default function SupplierItemsTab({ detail, reload }) {
           sites={orderSites} orgId={sc.orgId} section="purchasing" onDone={done} onClose={() => setModal(null)} />
       )}
       {modal === 'import' && (
-        <ImportModal orgId={sc.orgId} sites={orderSites} kind="supplier_item" supplier={{ id: s.id, name: s.name }} onClose={() => { setModal(null); refresh(); }} />
+        <ImportModal orgId={sc.orgId} sites={orderSites} kind="supplier_item" supplier={{ id: s.id, name: s.name }} onStarted={startBgImport} onClose={() => { setModal(null); refresh(); }} />
+      )}
+      {modal === 'agreed' && (
+        <SetAgreedTermsModal rows={tickedRows} supplierName={s.name} siteIds={orderSites.map((x) => x.id)} today={today} venue={currencyOf({})}
+          onDone={(t) => { try { showToast?.(t.words, t.tone); } catch { /* no toast, no harm */ } done(); }} onClose={() => setModal(null)} />
       )}
       {modal === 'pause' && (
         <PauseModal

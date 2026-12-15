@@ -31,7 +31,7 @@ import { secondStepRefusal } from '../_shared/second-step.ts';
 import { pagedRows } from '../_shared/pagedRows.js';
 import { SALES_CHECK_COLS, emptySales, addCheckSales, addRefundSales, refundMadeAt } from '../_shared/snapshotSales.js';
 // v5.11.64: the pack rule, pack content and net pack price are the Order pad's own (one copy).
-import { pickSupplierProduct, packContent, packContentInBase, netPackPrice, nextDelivery, rulesFromDeliveryDays } from '../_shared/purchasingRules.js';
+import { pickSupplierProduct, packContent, packContentInBase, netPackPrice, nextDelivery, rulesFromDeliveryDays, receiptKey, bookedPacksByLine, bookedPricesByLine, needsBookedPrice, partBookedOrderIds } from '../_shared/purchasingRules.js';
 // v5.11.84: the two reach rules (everything / stock only), and archived rows left out of choices.
 import { officeReachesVenue, stockOfficeReachesVenue, readOfficeReachFacts } from '../_shared/stockOfficeReach.js';
 import { liveOrAll, liveFilter } from '../_shared/stockPhone.js';
@@ -509,6 +509,64 @@ Deno.serve(async (req) => {
           for (const k of skus) if (k.supplier_sku && k.supplier_id) skuByItemSup[k.inventory_item_id + ':' + k.supplier_id] ??= k.supplier_sku;
           for (const it of its) itemMeta[it.id] = { sku: it.sku || null, baseUnit: it.base_unit || null };
         }
+        // 15 Dec 2026 (review, round 2): an order part booked by an earlier try (a line with packs in, or an
+        // accepted goods in record on the still open order): the packs each line has in stock, by its stock
+        // key po:<order>:<line> as well as its saved figure (_shared/purchasingRules.bookedPacksByLine), so the
+        // phone's sheet starts a line booked by its key alone with what was booked and a line counted as none
+        // at 0, as the server holds them (manager-approve po.receive). Rare, so read only for such orders;
+        // a read that fails leaves the saved figures alone. Isolated.
+        // 16 Dec 2026 (review, round 3): an order booked by its stock keys alone (a Back Office Finish whose
+        // order lines did not save writes no goods in record and no saved figure) is found too: the order's
+        // movements are read by their order (source_id, 100 orders a read; rare, so the answer is small). Such
+        // an order is Not finished (status 'accepted' below): it cannot be turned away and asks no temperature.
+        // And a line booked by its key alone carries bookedPrice, the price it was booked at (the order's cost
+        // history, read only then: bookedPricesByLine), so the locked line shows what the server writes.
+        const bookedBy: Record<string, Record<string, number>> = {};
+        const bookedPriceBy: Record<string, Record<string, number>> = {};
+        const partIds = new Set<string>();
+        try {
+          const found: any[] = [];
+          for (let i = 0; i < poIds.length; i += 100) {
+            const { data: m, error: mErr } = await sb.from('stock_movements').select('idempotency_key, qty_base').eq('location_id', loc)
+              .in('source_id', poIds.slice(i, i + 100).map(String)).like('idempotency_key', 'po:%');
+            if (mErr) { console.error('[manager-snapshot] booked orders', mErr.message); break; }
+            found.push(...(m || []));
+          }
+          for (const id of partBookedOrderIds((pos ?? []).map((p: any) => ({ id: p.id, lines: linesOf[p.id] || [] })), found)) partIds.add(id);
+          const part = (pos ?? []).filter((p: any) => delBy[p.id]?.status === 'accepted' || partIds.has(String(p.id)));
+          if (part.length) {
+            const keys = part.flatMap((p: any) => (linesOf[p.id] || []).map((l: any) => receiptKey(p.id, l.id)));
+            const mv: any[] = [];
+            for (let i = 0; i < keys.length; i += 40) {   // 40 keys a read: never one address too long
+              const { data: m, error: mErr } = await sb.from('stock_movements').select('idempotency_key, qty_base, unit_cost').eq('location_id', loc).in('idempotency_key', keys.slice(i, i + 40));
+              if (mErr) throw mErr;
+              mv.push(...(m || []));
+            }
+            const partItems = [...new Set(part.flatMap((p: any) => (linesOf[p.id] || []).map((l: any) => l.inventory_item_id)).filter(Boolean))] as string[];
+            let convs: any[] = [];
+            if (partItems.length) convs = await liveOrAll((live: boolean) => pagedRows('order line conversions', () => liveFilter(sb.from('inventory_item_conversions').select('inventory_item_id, from_qty, from_unit, to_qty, to_unit')
+              .eq('location_id', loc).in('inventory_item_id', partItems), live).order('id')));
+            const convOf: Record<string, any[]> = {};
+            for (const c of convs || []) (convOf[c.inventory_item_id] ??= []).push({ fromQty: Number(c.from_qty), fromUnit: c.from_unit, toQty: Number(c.to_qty), toUnit: c.to_unit });
+            for (const p of part) {
+              const ls = linesOf[p.id] || [];
+              const perPackOf: Record<string, number | null> = {};
+              for (const l of ls) {
+                perPackOf[l.id] = packContentInBase({ packQty: Number(l.pack_qty) || 1, innerQty: Number(l.inner_qty) || 1, innerUnit: l.inner_unit || null },
+                  itemMeta[l.inventory_item_id]?.baseUnit || null, convOf[l.inventory_item_id] || []);
+              }
+              bookedBy[p.id] = bookedPacksByLine(p.id, ls, { movements: mv, perPackOf });
+              if (Object.values(bookedBy[p.id]).some((n) => Number(n) > 0)) partIds.add(String(p.id));
+              if (needsBookedPrice(p.id, ls, mv)) {
+                let costRows: any[] | null = null;
+                const { data: ch, error: chErr } = await sb.from('item_cost_history').select('inventory_item_id, supplier_product_id, pack_price')
+                  .eq('location_id', loc).eq('source_doc_id', p.id).eq('source', 'PO_RECEIPT');
+                if (chErr) console.error('[manager-snapshot] booked price', chErr.message); else costRows = ch || [];
+                bookedPriceBy[p.id] = bookedPricesByLine(p.id, ls, { movements: mv, costRows, perPackOf });
+              }
+            }
+          }
+        } catch (e) { console.error('[manager-snapshot] booked packs', String((e as Error)?.message || e)); }
         kitchenDeliveries = (pos ?? []).map((p: any) => {
           const d = delBy[p.id] || null;
           const ls = linesOf[p.id] || [];
@@ -517,7 +575,9 @@ Deno.serve(async (req) => {
             supplierId: p.supplier_id || null,
             supplier: p.supplier_id ? (supName[p.supplier_id] || null) : null,
             lines: ls.length, expectedDate: p.expected_date || null, orderedAt: p.ordered_at || null,
-            status: d?.status || 'pending',   // pending | accepted | rejected
+            // pending | accepted | rejected; an order part booked into stock is 'accepted' (Not finished) with or
+            // without a goods in record: its goods are in, so it cannot be turned away
+            status: d?.status === 'accepted' || partIds.has(String(p.id)) ? 'accepted' : (d?.status || 'pending'),
             value: r2(Number(p.subtotal) || 0), tax: r2(Number(p.tax) || 0),
             delivery: d ? {
               status: d.status, temperatureC: d.temperature_c == null ? null : Number(d.temperature_c), inRange: d.in_range ?? null,
@@ -528,6 +588,10 @@ Deno.serve(async (req) => {
               description: l.description || null,
               qtyPacks: Number(l.qty_packs) || 0, packQty: Number(l.pack_qty) || 1, innerQty: Number(l.inner_qty) || 1, innerUnit: l.inner_unit || 'each',
               unitPrice: Number(l.unit_price) || 0, qtyReceived: Number(l.qty_received) || 0,
+              // the packs in stock from an earlier try (saved, or by its stock key), on an order part booked only
+              ...(bookedBy[p.id] ? { bookedPacks: Number(bookedBy[p.id][l.id]) || 0 } : {}),
+              // the price a line booked by its stock key alone was booked at (its order line did not save)
+              ...(bookedPriceBy[p.id]?.[l.id] != null ? { bookedPrice: Number(bookedPriceBy[p.id][l.id]) } : {}),
               lineValue: r2((Number(l.qty_packs) || 0) * (Number(l.unit_price) || 0)),
               supplierSku: l.inventory_item_id && p.supplier_id ? (skuByItemSup[l.inventory_item_id + ':' + p.supplier_id] || null) : null,
               itemSku: itemMeta[l.inventory_item_id]?.sku || null,
@@ -543,13 +607,18 @@ Deno.serve(async (req) => {
     //    dueDate+dueTime rather than an absolute ms. Isolated: missing tables/failures default to [].
     //    v5.11.64: the Back Office Batches queue (production_batches) is the SAME work item. A planned
     //    batch for today whose schedule is not on today's weekday is still listed, and a batch completed
-    //    in Back Office counts as done here even when no prep_log row was written. ──
+    //    in Back Office counts as done here even when no prep_log row was written.
+    //    Gap C: madeToOrder is true when the cook's made item is Made to order at this site
+    //    (stock_co_item_sites.supply_mode 'to_order'): a sale takes its ingredients, so the Manager
+    //    app logs the cook but no batch (lib/prep.js recordPrep). The app's own session cannot read
+    //    that row (a paired device is not a Back Office login), so it is read here. A failed read
+    //    leaves it false: the cook is recorded exactly as before. ──
     let kitchenBatches: any[] = [];
     try {
       const dow = new Date(today + 'T00:00:00Z').getUTCDay();   // 0=Sun..6=Sat for the venue-local date
       const [{ data: scheds }, { data: pbs }] = await Promise.all([
         sb.from('prep_schedule')
-          .select('id, name, qty, unit, due_time, days_of_week, active, sort_order')
+          .select('id, name, qty, unit, due_time, days_of_week, active, sort_order, recipe_id, output_item_id')
           .eq('location_id', loc).eq('active', true).order('sort_order').limit(500),
         sb.from('production_batches')
           .select('schedule_id, status, actual_qty, produced_at, due_time')
@@ -564,6 +633,25 @@ Deno.serve(async (req) => {
           .select('schedule_id, actual_qty, recorded_at, recorded_by_name').eq('location_id', loc).eq('prep_date', today).order('id'));
         const logBy: Record<string, any> = {};
         for (const l of logs) if (l.schedule_id) logBy[l.schedule_id] = l;
+        // Gap C: the made item of each cook (its own, else its recipe's) and how this site gets it
+        const toOrder = new Set<string>();
+        try {
+          const itemOf: Record<string, string> = {};
+          const noItem = [...new Set(todays.filter((s: any) => !s.output_item_id && s.recipe_id).map((s: any) => String(s.recipe_id)))];
+          for (let i = 0; i < noItem.length; i += 100) {
+            const { data: rs } = await sb.from('recipes').select('id, output_item_id').eq('location_id', loc).in('id', noItem.slice(i, i + 100));
+            for (const r of (rs ?? [])) if (r.output_item_id) itemOf[String(r.id)] = String(r.output_item_id);
+          }
+          for (const s of todays) itemOf[`s:${s.id}`] = s.output_item_id ? String(s.output_item_id) : (s.recipe_id ? itemOf[String(s.recipe_id)] || '' : '');
+          const items = [...new Set(todays.map((s: any) => itemOf[`s:${s.id}`]).filter(Boolean))];
+          const modeOf: Record<string, string> = {};
+          for (let i = 0; i < items.length; i += 100) {
+            const { data: siteRows, error: mErr } = await sb.from('stock_co_item_sites').select('site_item_id, supply_mode').eq('location_id', loc).in('site_item_id', items.slice(i, i + 100));
+            if (mErr) break;
+            for (const m of (siteRows ?? [])) if (m.site_item_id) modeOf[String(m.site_item_id)] = String(m.supply_mode || '');
+          }
+          for (const s of todays) if (modeOf[itemOf[`s:${s.id}`]] === 'to_order') toOrder.add(String(s.id));
+        } catch { /* a failed read: every cook is recorded as before */ }
         kitchenBatches = todays.map((s: any) => {
           const l = logBy[s.id];
           const pb = pbBy[s.id];
@@ -576,6 +664,7 @@ Deno.serve(async (req) => {
             completedAtMs: l ? ms(l.recorded_at) : (doneByBatch ? ms(pb.produced_at) : null),
             actualQty: l?.actual_qty != null ? Number(l.actual_qty) : (doneByBatch && pb.actual_qty != null ? Number(pb.actual_qty) : null),
             assignee: l?.recorded_by_name || (doneByBatch ? 'Back Office' : null),
+            madeToOrder: toOrder.has(String(s.id)),
           };
         });
       }

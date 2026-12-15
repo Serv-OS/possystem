@@ -43,7 +43,8 @@ const MULTI_KITCHEN = { ...MULTI, kitchens: ['k'], sites: [{ id: 'a' }, { id: 'k
 const STOCK = {
   loading: stockAccessOf(null),
   failed: stockAccessOf(oneSiteScope('a')),
-  oneSite: stockAccessOf({ ...oneSiteScope('a', { failed: false }), level: 'all' }),
+  // a one site scope READ from the database names its company (orgId); a failed read does not
+  oneSite: stockAccessOf({ ...oneSiteScope('a', { failed: false }), orgId: 'o', level: 'all' }),
   multi: stockAccessOf(MULTI),
   kitchenAll: stockAccessOf(MULTI_KITCHEN),
   kitchenSiteHere: stockAccessOf({ ...MULTI_KITCHEN, level: 'sites' }),
@@ -53,58 +54,75 @@ const STOCK = {
 const allowsStock = (p) => { const a = allowedKeys(p); return a === null || ['inventory', 'produce', 'purchasing'].some((k) => a.includes(k)); };
 
 test('stockAccessOf: null while loading (ready false, multi false); the scope\'s facts once read', () => {
-  assert.deepEqual(STOCK.loading, { ready: false, multi: false, level: 'sites', hasKitchen: false, reachesKitchen: false, sections: null });
+  assert.deepEqual(STOCK.loading, { ready: false, companyKnown: false, multi: false, level: 'sites', hasKitchen: false, reachesKitchen: false, sections: null });
   assert.equal(STOCK.failed.ready, true); assert.equal(STOCK.failed.multi, false);
-  assert.deepEqual(stockAccessOf({ multi: true, level: 'sites_full', kitchens: ['k1'], sites: [{ id: 'k1' }], sections: ['inventory'] }),
-    { ready: true, multi: true, level: 'sites_full', hasKitchen: true, reachesKitchen: true, sections: ['inventory'] });
+  // 14 Dec 2026: a failed or timed out read is ready (today's one site screens) but names no company
+  assert.equal(STOCK.failed.companyKnown, false, 'failed read: no company');
+  assert.equal(STOCK.oneSite.companyKnown, true, 'a one site scope read from the database: its company is known');
+  assert.equal(stockAccessOf({ ...oneSiteScope('a', { failed: false }) }).companyKnown, false, 'no orgId (demo mode): no company');
+  assert.deepEqual(stockAccessOf({ orgId: 'o', multi: true, level: 'sites_full', kitchens: ['k1'], sites: [{ id: 'k1' }], sections: ['inventory'] }),
+    { ready: true, companyKnown: true, multi: true, level: 'sites_full', hasKitchen: true, reachesKitchen: true, sections: ['inventory'] });
   // Drop 3: reachesKitchen is a kitchen among the login's own sites, not any kitchen in the company
-  assert.deepEqual(stockAccessOf({ multi: true, level: 'sites', kitchens: ['k1'], sites: [{ id: 'a' }], sections: null }),
-    { ready: true, multi: true, level: 'sites', hasKitchen: true, reachesKitchen: false, sections: null });
+  assert.deepEqual(stockAccessOf({ orgId: 'o', multi: true, level: 'sites', kitchens: ['k1'], sites: [{ id: 'a' }], sections: null }),
+    { ready: true, companyKnown: true, multi: true, level: 'sites', hasKitchen: true, reachesKitchen: false, sections: null });
   assert.equal(stockAccessOf({ multi: true, kitchens: ['k1'] }).reachesKitchen, false, 'no sites: reaches no kitchen');
 });
 
 // v5.12.299 (Peter: the forecast flow works for anyone, one site or many): Purchasing > Forecast opens
 // for a one site company once its stock scope has loaded. Everything else is today's, row for row.
 const FORECAST_ROW = ['forecast', 'Forecast'];
-const withForecast = (nav) => nav.map((r) => {
+// 14 Dec 2026 (owner's rule: no feature only for many sites): Due to order, Deliveries, Credits and Budgets
+// open for a one site company too. They read by company, so they need the scope READ (companyKnown): a
+// failed or timed out read keeps them closed, as before, and Forecast (it reads by site) still opens.
+const COMPANY_OPEN = ['due-to-order', 'stock-deliveries', 'credits', 'budgets'];
+const ONE_SITE_OPEN = ['forecast', ...COMPANY_OPEN];
+const withOpen = (nav, ids) => nav.map((r) => {
   if (r.label !== 'Purchasing' || !r.children) return r;
-  const kids = r.children.slice();
-  kids.splice(kids.findIndex((c) => c[0] === 'suppliers'), 0, FORECAST_ROW);
-  return { ...r, children: kids };
+  const have = new Set(r.children.map((c) => c[0]));
+  const order = NAV_IA.find((x) => x.label === 'Purchasing').children;
+  return { ...r, children: order.filter((c) => have.has(c[0]) || ids.includes(c[0])) };
 });
 
-test('one site company (and while the scope loads or fails): the filtered sidebar is today\'s plus Forecast, row for row', () => {
+test('one site company (and while the scope loads or fails): the filtered sidebar is today\'s plus Forecast, Due to order, Deliveries, Credits and Budgets, row for row', () => {
   for (const [who, profile] of Object.entries(PEOPLE)) {
     const today = filterNav(NAV_IA, profile);
     for (const [state, stock] of [['loading', STOCK.loading], ['failed', STOCK.failed], ['one site', STOCK.oneSite]]) {
       const withStock = { ...profile, stock };
       const loaded = state !== 'loading';
-      assert.deepEqual(filterNav(NAV_IA, withStock), loaded ? withForecast(today) : today, `${who}, ${state}`);
+      const known = state === 'one site';   // a failed read names no company: the company screens stay closed
+      const opens = known ? ONE_SITE_OPEN : loaded ? ['forecast'] : [];
+      assert.deepEqual(filterNav(NAV_IA, withStock), withOpen(today, opens), `${who}, ${state}`);
       assert.equal(firstAllowedRoute(withStock), firstAllowedRoute(profile), `${who}, ${state}: the same landing page`);
       for (const id of allRoutes) {
-        if (id === 'forecast' && loaded) continue;
+        if (opens.includes(id)) continue;
         assert.equal(canOpenRoute(id, withStock), canOpenRoute(id, profile), `${who}, ${state}: ${id}`);
       }
-      // Forecast: open once the scope has loaded, for a login whose sections reach Purchasing
+      // Forecast once the scope has loaded; the company screens once it was read; each for a login whose
+      // sections reach Purchasing
       const a = allowedKeys(profile);
-      assert.equal(canOpenRoute('forecast', withStock), loaded && (a === null || a.includes('purchasing')), `${who}, ${state}: forecast`);
+      const buyer = a === null || a.includes('purchasing');
+      assert.equal(canOpenRoute('forecast', withStock), loaded && buyer, `${who}, ${state}: forecast`);
+      for (const id of COMPANY_OPEN) assert.equal(canOpenRoute(id, withStock), known && buyer, `${who}, ${state}: ${id}`);
       assert.equal(STOCK_REPORTS_ALIAS(STOCK_REPORTS_ROUTE, withStock), STOCK_REPORTS_ROUTE, `${who}, ${state}: Inventory > Reports stays itself`);
     }
   }
   // the owner's sidebar is NAV_IA less the Multi site menu, the other Drop 3 stock routes and Stock and
   // GP; added by name, less only those stock routes (Stock and GP still hidden)
-  const STILL_GATED = STOCK_GATED.filter((id) => id !== 'forecast');
+  const STILL_GATED = STOCK_GATED.filter((id) => !ONE_SITE_OPEN.includes(id));
   assert.deepEqual(filterNav(NAV_IA, { ...PEOPLE.owner, stock: STOCK.oneSite }), without(NAV_IA, [MSM_ROUTE, ...STILL_GATED, STOCK_GP_ROUTE]));
   const named = { ...PEOPLE.owner, multiSiteMenu: { canOpen: true }, stock: STOCK.oneSite };
   assert.deepEqual(filterNav(NAV_IA, named), without(NAV_IA, [...STILL_GATED, STOCK_GP_ROUTE]), 'added by name: today\'s sidebar plus Forecast, Stock and GP still hidden');
   for (const id of STILL_GATED) for (const stock of [STOCK.loading, STOCK.failed, STOCK.oneSite]) assert.equal(canOpenRoute(id, { ...PEOPLE.owner, stock }), false, id);
+  // a failed read (timeout, error): the company screens stay closed for one site AND many sites (the fallback is one site)
+  for (const id of COMPANY_OPEN) assert.equal(canOpenRoute(id, { ...PEOPLE.owner, stock: STOCK.failed }), false, `${id}: failed read`);
   assert.equal(canOpenRoute('forecast', { ...PEOPLE.owner, stock: STOCK.loading }), false, 'Forecast waits for the scope');
   assert.equal(canOpenRoute('forecast', { ...PEOPLE.owner }), false, 'no stock scope at all: no');
   // a multi site company whose scope is not ready yet: still no
   for (const id of STOCK_GATED) assert.equal(canOpenRoute(id, { ...PEOPLE.owner, stock: { ...STOCK.kitchenAll, ready: false } }), false, `${id} while loading`);
-  // Purchasing is today's five plus Forecast
+  // Purchasing is today's five plus Forecast, Due to order, Deliveries, Credits and Budgets: every Purchasing screen
   const purchasing = filterNav(NAV_IA, { ...PEOPLE.owner, stock: STOCK.oneSite }).find((r) => r.label === 'Purchasing');
-  assert.deepEqual(purchasing.children, [['order-pad', 'Order pad'], FORECAST_ROW, ['suppliers', 'Suppliers'], ['purchase-orders', 'Orders'], ['invoices', 'Invoices'], ['price-changes', 'Price changes']]);
+  assert.deepEqual(purchasing.children, [['order-pad', 'Order pad'], ['due-to-order', 'Due to order'], FORECAST_ROW, ['suppliers', 'Suppliers'], ['purchase-orders', 'Orders'], ['stock-deliveries', 'Deliveries'], ['invoices', 'Invoices'], ['credits', 'Credits'], ['price-changes', 'Price changes'], ['budgets', 'Budgets']]);
+  assert.deepEqual(purchasing.children, NAV_IA.find((r) => r.label === 'Purchasing').children, 'a one site owner sees every Purchasing screen a many sites owner sees');
   // and the labels stay today's
   const produce = filterNav(NAV_IA, { ...PEOPLE.owner, stock: STOCK.oneSite }).find((r) => r.label === 'Produce');
   assert.deepEqual(produce.children, [['recipes', 'Recipes'], ['batches', 'Batches']]);

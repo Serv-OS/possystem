@@ -1,8 +1,9 @@
 /**
  * Inventory > Stock items (multi site stock Drop 1): which screen a company sees.
  *
- *  - One site company (the scope says not multi): today's screen, unchanged, in
- *    stock/items/StockItemsSplit.jsx (the list on the left, the tabbed editor on the right).
+ *  - One site company (the scope says not multi): today's screen, in stock/items/StockItemsSplit.jsx
+ *    (the list on the left, the tabbed editor on the right), with Import on top for a login that may
+ *    change stock items (stock/items/OneSiteStockItems.jsx).
  *  - Multi site company: the company list (stock/items/CompanyItemList.jsx: All sites, a group,
  *    or one site) and, once an item is opened, its page (stock/items/ItemPage.jsx).
  *
@@ -12,7 +13,7 @@
 
 import { useEffect, useState } from 'react';
 import { useStockScope } from '../StockScope';
-import StockItemsSplit from './stock/items/StockItemsSplit';
+import OneSiteStockItems from './stock/items/OneSiteStockItems';
 import CompanyItemList from './stock/items/CompanyItemList';
 import ItemPage from './stock/items/ItemPage';
 
@@ -29,7 +30,7 @@ export default function StockItems({ orgCtx = null, siteId = null }) {
   const sc = useStockScope();
   const [open, setOpen] = useState(null); // { itemId, tab, siteId }
   if (!sc.ready) return <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>Loading…</div>;
-  if (!sc.multi) return <StockItemsSplit orgCtx={orgCtx} siteId={siteId} />;
+  if (!sc.multi) return <OneSiteStockItems orgCtx={orgCtx} siteId={siteId} />;
   if (!open && sc.peekOpen?.('stock-items')?.itemId) return <OpenOnArrival take={sc.takeOpen} onOpen={setOpen} />;
   if (open) return <ItemPage itemId={open.itemId} startTab={open.tab || 'sites'} focusSiteId={open.siteId || null} orgCtx={orgCtx} onBack={() => setOpen(null)} onOpenItem={(itemId, opts = {}) => setOpen({ itemId, ...opts })} />;
   return <CompanyItemList orgCtx={orgCtx} onOpen={(itemId, opts = {}) => setOpen({ itemId, ...opts })} />;

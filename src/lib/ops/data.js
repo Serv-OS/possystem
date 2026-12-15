@@ -9,7 +9,7 @@
  */
 
 import { supabase, isMock, getLocationId, getActiveLocationSync } from '../supabase';
-import { fetchPurchaseOrders, receivePurchaseOrder, checkReceivable } from '../stock/purchasing.js';
+import { fetchPurchaseOrders, receivePurchaseOrder, checkReceivable, orderPartBooked, partBookedOpenOrders } from '../stock/purchasing.js';
 import { isTrainingMode } from '../trainingMode';
 import { logActivity } from '../activity';
 
@@ -421,7 +421,11 @@ export const fetchOpsRecipients = async (locationId = null) => {
 };
 
 // ── Deliveries gate (ties into stock ordering) ───────────────────────────────
-/** Open POs awaiting goods-in (SENT/PARTIAL), with any existing delivery record. */
+/** Open POs awaiting goods-in (SENT/PARTIAL), with any existing delivery record.
+ *  16 Dec 2026 (review, round 3): partBooked: true on an order part booked into stock by an earlier receive
+ *  that did not finish (partBookedOpenOrders: a line with packs in, or a stock key). A Back Office Finish
+ *  writes no goods in record, so such an order used to show Check and could be rejected with its stock in;
+ *  now it shows Not finished, as an accepted record does. */
 export const fetchExpectedDeliveries = async (locationId = null) => {
   if (isMock || !supabase) return { data: [], error: null };
   locationId = await ensureLoc(locationId);
@@ -432,18 +436,45 @@ export const fetchExpectedDeliveries = async (locationId = null) => {
   ]);
   const delByPo = {}; (dels || []).forEach((d) => { if (d.po_id && !delByPo[d.po_id]) delByPo[d.po_id] = deliveryFromRow(d); });
   const open = (pos || []).filter((p) => ['SENT', 'PARTIAL'].includes(p.status));
-  return { data: open.map((po) => ({ po, delivery: delByPo[po.id] || null })), error: null };
+  const part = await partBookedOpenOrders(locationId, open);
+  return { data: open.map((po) => ({ po, delivery: delByPo[po.id] || null, partBooked: part.has(String(po.id)) })), error: null };
 };
 
+/** The words when a goods in check whose stock is booked is turned away (checkDelivery). */
+export const BOOKED_NOT_REJECTED = 'This delivery is already booked into stock, so it cannot be turned away now. Press Accept again to finish it.';
+
+/**
+ * 15 Dec 2026 (review): the words on the Ops tablet's check screen for a goods in record whose stock is
+ * booked while its order is not finished (the list says "Not finished: press Accept"). No temperature is
+ * asked again (the first check's reading is kept), Reject is off, and Accept finishes the order with the
+ * figures booked then (receivePurchaseOrder: a line counted as none stays at 0, short lines go on a
+ * balance order).
+ */
+export const NOT_FINISHED_ACCEPT_WORDS = 'This delivery is booked into stock, but the order is not finished. It cannot be turned away now. Press Accept to finish it: nothing is booked twice, and short lines go on a balance order.';
+
+/** The line under the buttons of that screen. */
+export const NOT_FINISHED_FOOTER = 'Accept finishes the order. No temperature is needed: the first check is kept.';
+
+/** The same line for an order part booked by a try that kept no reading (a Back Office Finish keeps none). */
+export const NOT_FINISHED_NO_READING_FOOTER = 'Accept finishes the order. No temperature is needed: part of it is in stock already.';
+
 /** Record a delivery temperature, log the reading (breach handled by submitReading),
- *  and set the delivery to accepted/rejected. On accept, receive the PO into stock. */
-export const checkDelivery = async ({ poId, supplierId, deliveryUnitId, temperatureC, accept, operatorId, operatorName, corrective, rejectionReason }, locationId = null) => {
+ *  and set the delivery to accepted/rejected. On accept, receive the PO into stock.
+ *  14 Dec 2026 (round 3): a receive whose stock is booked but whose order lines or order did not save
+ *  (receivePurchaseOrder's stockBooked error) still marks this goods in record accepted (the goods are in)
+ *  and answers { data: { deliveryId, status: 'accepted', stockBooked: true }, error } with words that say
+ *  what was booked and what was not. Accept again (with that deliveryId, or after the screen was left, the
+ *  accepted record on the still open order) finishes the same record and tries the receive again (no stock
+ *  is booked twice), never a second goods in check. A record whose stock is booked cannot be turned away. */
+export const checkDelivery = async ({ poId, supplierId, deliveryUnitId, temperatureC, accept, operatorId, operatorName, corrective, rejectionReason, deliveryId = null }, locationId = null) => {
   if (isMock || !supabase) return { data: null, error: null };
   // TRAINING MODE: never record a delivery, log its reading, or receive a PO into
   // live stock. This path mutates real stock levels and can raise breach alerts.
   if (isTrainingMode()) return { data: null, error: null };
   locationId = await ensureLoc(locationId);
   if (!locationId) return { data: null, error: new Error('No locationId') };
+  if (deliveryId && !accept) return { data: null, error: new Error(BOOKED_NOT_REJECTED) };
+  // (an accepted record on this open order, found below, is refused the same way)
 
   // v5.11.65: ask whether the order CAN be received before anything is written. The full receive
   // now refuses a line whose item is missing or whose unit will not convert; refusing after the
@@ -453,36 +484,67 @@ export const checkDelivery = async ({ poId, supplierId, deliveryUnitId, temperat
     if (cErr) return { data: null, error: cErr };
   }
 
-  // delivery record first (so the reading can link to it)
-  const { data: del, error: dErr } = await supabase.from('deliveries').insert({
-    location_id: locationId, po_id: poId || null, supplier_id: supplierId || null,
-    temperature_c: temperatureC == null ? null : Number(temperatureC), checked_by: operatorId || null,
-    checked_by_name: operatorName || null, checked_at: nowIso(), status: 'pending',
-  }).select().maybeSingle();
-  if (dErr || !del) return { data: null, error: dErr || new Error('Could not start delivery') };
-
-  // temperature reading against the delivery probe unit (breach → corrective/alert in the RPC)
+  // round 3: Accept again on a check whose stock was booked finishes that same goods in record. The
+  // screen sends its id; after the screen was left, the accepted record on this order (still open, as
+  // fetchExpectedDeliveries lists only open orders) is that try: only a receive whose order did not save
+  // leaves one, and its stock keys book nothing twice.
+  let del = null;
   let readingRes = { data: { inRange: true } };
-  if (deliveryUnitId && temperatureC != null) {
-    readingRes = await submitReading({
-      unitId: deliveryUnitId, readingC: temperatureC, source: 'delivery', operatorId, operatorName,
-      corrective, deliveryId: del.id,
-    }, locationId);
-    if (readingRes.error) return { data: null, error: readingRes.error };
+  if (poId) {
+    let prior = null;
+    if (deliveryId) ({ data: prior } = await supabase.from('deliveries').select('*').eq('location_id', locationId).eq('id', deliveryId).maybeSingle());
+    if (!(prior && prior.status === 'accepted' && String(prior.po_id) === String(poId))) {
+      const { data: open } = await supabase.from('deliveries').select('*').eq('location_id', locationId).eq('po_id', poId).eq('status', 'accepted')
+        .order('created_at', { ascending: false }).limit(1);
+      prior = open?.[0] || null;
+    }
+    if (prior && prior.status === 'accepted' && String(prior.po_id) === String(poId)) {
+      del = prior;
+      readingRes = { data: { inRange: prior.in_range ?? true } };
+    }
+  }
+  if (del && !accept) return { data: null, error: new Error(BOOKED_NOT_REJECTED) };
+  // 16 Dec 2026 (review, round 3): an order part booked by a try that left no goods in record (a Back Office
+  // Finish whose order lines or order did not save) has its goods in stock too: refused the same way, before
+  // anything is written, where it used to be recorded as turned away with its stock booked
+  if (!del && !accept && poId && await orderPartBooked(poId, locationId)) return { data: null, error: new Error(BOOKED_NOT_REJECTED) };
+
+  if (!del) {
+    // delivery record first (so the reading can link to it)
+    const { data: made, error: dErr } = await supabase.from('deliveries').insert({
+      location_id: locationId, po_id: poId || null, supplier_id: supplierId || null,
+      temperature_c: temperatureC == null ? null : Number(temperatureC), checked_by: operatorId || null,
+      checked_by_name: operatorName || null, checked_at: nowIso(), status: 'pending',
+    }).select().maybeSingle();
+    if (dErr || !made) return { data: null, error: dErr || new Error('Could not start delivery') };
+    del = made;
+
+    // temperature reading against the delivery probe unit (breach → corrective/alert in the RPC)
+    if (deliveryUnitId && temperatureC != null) {
+      readingRes = await submitReading({
+        unitId: deliveryUnitId, readingC: temperatureC, source: 'delivery', operatorId, operatorName,
+        corrective, deliveryId: del.id,
+      }, locationId);
+      if (readingRes.error) return { data: null, error: readingRes.error };
+    }
   }
 
   // The closing update is the goods-in record itself — a delivery stuck on 'pending'
   // is a missing HACCP entry, and its error used to be discarded. Retrying is safe:
   // receivePurchaseOrder dedupes server-side on the `po:<po>:<line>` idempotency key.
   if (accept) {
-    const { error: rErr } = await receivePurchaseOrder(poId, locationId);   // existing stock receive
-    if (rErr) return { data: null, error: rErr };
+    const { error: rErr, data: rData } = await receivePurchaseOrder(poId, locationId, null, { again: 'Accept' });   // existing stock receive
+    if (rErr && !rErr.stockBooked) return { data: null, error: rErr };
     const { data: acc, error: aErr } = await supabase.from('deliveries')
       .update({ status: 'accepted', in_range: readingRes.data?.inRange ?? true, received_at: nowIso() })
       .eq('id', del.id).select('id');
     const accErr = aErr || zeroRows('Delivery accept', acc);
     if (accErr) return { data: null, error: new Error(`Stock WAS received, but the delivery was not recorded as accepted: ${accErr.message || accErr}`) };
-    return { data: { deliveryId: del.id, status: 'accepted' }, error: null };
+    // the stock is booked, the order is not updated yet: the words say so; Accept again finishes this record
+    if (rErr) return { data: { deliveryId: del.id, status: 'accepted', stockBooked: true }, error: rErr };
+    // 16 Dec 2026 (review, round 3): what the receive did (a balance order that did not save, the short lines,
+    // the packs not coming, a figure kept) goes back to the screen, which says it (receivedWords); it was dropped
+    return { data: { ...(rData || {}), deliveryId: del.id, status: 'accepted' }, error: null };
   }
   // reject: no stock movement is ever posted
   const { data: rej, error: jErr } = await supabase.from('deliveries')

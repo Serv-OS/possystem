@@ -184,7 +184,8 @@ test('Make it a new item: the name, the pre ticked sites, the plan and its words
 test('the module is pure and plain: no React, no database, no long dashes, never that word', () => {
   const src = fs.readFileSync(new URL('./factsRules.js', import.meta.url), 'utf8');
   const imports = [...src.matchAll(/^import .* from '([^']+)';$/gm)].map((m) => m[1]);
-  assert.deepEqual(imports, ['../../data/seed.js', '../kioskAllergens.js', '../venueDate.js']);
+  // agreedPriceRules.js (pure): Make it a new item copies the pack's agreed terms
+  assert.deepEqual(imports, ['../../data/seed.js', '../kioskAllergens.js', '../venueDate.js', './agreedPriceRules.js']);
   assert.doesNotMatch(src, new RegExp('[\\u2013\\u2014]'));
   assert.doesNotMatch(src, /from 'react'|supabase|stockApi|\.rpc\(|window\./);
   assert.doesNotMatch(src, new RegExp(['s', 'tripe'].join(''), 'i'));

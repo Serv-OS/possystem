@@ -194,6 +194,43 @@ export function receiveRefusalText(bad) {
   return `Cannot receive: ${names}. The stock item is missing or its pack unit cannot be converted to the item's unit. Add a unit conversion on the item's Units tab (Stock items), or cancel this order and reorder it. Order lines cannot be edited once sent.`;
 }
 
+// 14 Dec 2026 (round 3): after the stock of a delivery is booked (stock_receive, one call for every line),
+// the order lines, then the order, then a balance order for the short lines are written. Those writes were
+// not checked: a line that did not save left the stock booked and the order saying it never came, without
+// a word. Every receive (Back Office ReceivePanel and the Ops tablet through purchasing.js
+// receivePurchaseOrder, the Manager app through manager-approve po.receive) now checks each one and says,
+// in these words, what was booked and what was not. A line or the order that did not save stops the
+// receive before the order is closed or a balance order is made, so trying again is safe: the stock is
+// keyed po:<order>:<line> and is never booked twice.
+const namesWords = (names) => {
+  const list = [...new Set((names || []).map((n) => String(n ?? '').trim() || 'a line'))];
+  const shown = list.length > 3 ? [...list.slice(0, 3), `${list.length - 3} more`] : list;
+  return shown.length <= 1 ? (shown[0] || 'a line') : `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}`;
+};
+
+/**
+ * The stock is booked, the order is not: what to say. lines: the descriptions of the order lines that did
+ * not save (empty when every line saved and the order itself did not close). again: the button that tries
+ * again on that screen ('Finish' in Back Office, 'Accept' on the Ops tablet, 'Receive' on the phone).
+ *   'The stock is booked for every line. The order could not be updated for Milk and Flour, so it still
+ *    shows as open and no balance order was made. Press Finish again now: the stock is not booked twice.'
+ */
+export function receiveNotUpdatedWords({ lines = [], again = 'Finish' } = {}) {
+  const what = (lines || []).length
+    ? `The stock is booked for every line. The order could not be updated for ${namesWords(lines)}, so it still shows as open`
+    : 'The stock is booked and every line is updated, but the order could not be marked as received, so it still shows as open';
+  return `${what} and no balance order was made. Press ${again} again now: the stock is not booked twice.`;
+}
+
+/**
+ * The delivery is received, but its balance order did not save: the short packs are not on order.
+ *   'The balance order for 2 short lines could not be made, so they are not on order. Order them on the Order pad.'
+ */
+export function balanceNotMadeWords(count) {
+  const n = Math.max(1, Math.trunc(Number(count) || 0));
+  return `The balance order for ${n} short line${n === 1 ? '' : 's'} could not be made, so ${n === 1 ? 'it is' : 'they are'} not on order. Order ${n === 1 ? 'it' : 'them'} on the Order pad.`;
+}
+
 /**
  * The NET (ex VAT) price of one pack, the cost basis every order line carries. A pack price
  * entered inc VAT is stripped by the purchase rate; the same maths as src/lib/tax.js purchaseNet.
@@ -458,6 +495,240 @@ export function poReceiptLines(poId, lines, { byLine = null, perPackOf = {} } = 
     });
   }
   return out;
+}
+
+// ── 15 Dec 2026 (review): receive again after a try whose stock was booked ────────────────────────
+// A receive books the stock of every line in one call, then writes each order line, then closes the
+// order. When a write after the stock call fails, the order stays open and the screen says "press again".
+// Pressing again on a screen opened afresh (a page reload, another device) used to seed each box with
+// what is still to come (ordered less received), so a line that had saved showed 0, and Finish wrote 0
+// received over it and put its packs on a balance order, while the goods were in stock. The stock key
+// po:<order>:<line> is booked once (stock_receive skips a key it has), so a line already booked can no
+// longer change: every path (Back Office, the Ops tablet, the Manager app) now keeps what was booked for
+// it, whatever a box says, and works out the short packs from that figure.
+
+/** The stock key of one order line, as poReceiptLines sends it. */
+export const receiptKey = (poId, lineId) => `po:${poId}:${lineId}`;
+
+/**
+ * The packs each line of an OPEN order already has in stock, by line id; a line not booked is left out.
+ *   movements  stock_movements rows { idempotency_key, qty_base } read for this order's keys
+ *              (receiptKey), or null when they could not be read
+ *   perPackOf  { [lineId]: base units in one pack } (unreceivableLines)
+ * The order line's own qty_received comes first: on an open order only a try whose stock was booked
+ * writes it (nothing sets an order part received; a central kitchen order closes with its transfer), and
+ * it is the figure that try counted. A line whose order line did not save is found by its movement (its
+ * base quantity back in packs). With neither, the line is not booked and may be received now.
+ */
+export function bookedPacksByLine(poId, lines, { movements = null, perPackOf = {} } = {}) {
+  const byKey = new Map();
+  for (const m of Array.isArray(movements) ? movements : []) {
+    if (m && m.idempotency_key) byKey.set(String(m.idempotency_key), Number(m.qty_base) || 0);
+  }
+  const out = {};
+  for (const l of lines || []) {
+    if (!l || l.id == null) continue;
+    const saved = Number(l.qty_received ?? l.qtyReceived) || 0;
+    if (saved > 0) { out[l.id] = saved; continue; }
+    const key = receiptKey(poId, l.id);
+    const perPack = Number(perPackOf?.[l.id]);
+    if (byKey.has(key) && perPack > 0) out[l.id] = Math.round((byKey.get(key) / perPack) * 1000) / 1000;
+  }
+  return out;
+}
+
+// 15 Dec 2026 (review, round 2): one try books the stock of every line counted above 0 in ONE all or
+// nothing call (stock_receive). So once any line of an open order is booked, every line that is not booked
+// was counted as none by that try (a line counted 0 gets no movement and is saved as 0 received, exactly
+// like a line nobody counted). Such a line used to come back at everything still to come on a screen opened
+// afresh, and on the Ops tablet's full receive, and was booked in full: goods the supplier never sent. Now
+// every path holds it at 0 (lineReceipt, partly) and puts its packs on the balance order. A line added to
+// the order after that try is held at 0 too: its packs stay on order, never booked unseen.
+
+/** Did an earlier try book part of this open order? booked: bookedPacksByLine's answer. */
+export const partlyBooked = (booked) => Object.values(booked || {}).some((p) => Number(p) > 0);
+
+/**
+ * Does any line need the price it was booked at read (a line booked by its stock movement whose order line
+ * did not save)? Only then is the order's cost history read (bookedPricesByLine).
+ */
+export function needsBookedPrice(poId, lines, movements) {
+  const keys = new Set((Array.isArray(movements) ? movements : []).filter((m) => m && m.idempotency_key).map((m) => String(m.idempotency_key)));
+  return (lines || []).some((l) => l && l.id != null && !((Number(l.qty_received ?? l.qtyReceived) || 0) > 0) && keys.has(receiptKey(poId, l.id)));
+}
+
+/**
+ * The price a pack each line was booked at, for a line booked by its stock movement whose order line did
+ * not save: its unit_price is still the order's, while the stock was booked at the price that try sent.
+ * A line whose order line saved keeps the price saved with it and is left out; so is a line with no price
+ * found (it then keeps the price sent now, else the order's: lineReceipt).
+ *   movements  stock_movements rows { idempotency_key, unit_cost } for this order's keys
+ *   costRows   item_cost_history rows { inventory_item_id, supplier_product_id, pack_price } this order wrote
+ *              (source PO_RECEIPT, source_doc_id the order), or null when they were not read
+ *   perPackOf  { [lineId]: base units in one pack }
+ * The cost history keeps the price a pack as it was sent (4 places), so it comes first: the rows of the
+ * line's item and supplier pack (all the item's rows when none name that pack). One price there is the
+ * price. 16 Dec 2026 (review, round 3): with several (the same item on two lines of the order at two prices),
+ * or none (a cost history read that failed), the movement's cost a base unit times the base units in a pack
+ * only picks the price: the one of those prices, or the order's own, it matches within what the movement's
+ * rounding can move it. It used to be written itself, rounded to 2 places, which for a pack counted in grams
+ * was pence out on a line nobody can change. Only when nothing matches (a price never typed anywhere) is the
+ * movement's figure kept, to 2 places. A try that sent no price books the stock at the item's cost: that
+ * cost is what it was booked at.
+ * Answer { [lineId]: price a pack }.
+ */
+export function bookedPricesByLine(poId, lines, { movements = null, costRows = null, perPackOf = {} } = {}) {
+  const byKey = new Map();
+  for (const m of Array.isArray(movements) ? movements : []) if (m && m.idempotency_key) byKey.set(String(m.idempotency_key), m);
+  const hist = [];
+  for (const c of Array.isArray(costRows) ? costRows : []) {
+    if (!c || !c.inventory_item_id || c.pack_price == null || c.pack_price === '') continue;
+    const p = Number(c.pack_price);
+    if (!(Number.isFinite(p) && p >= 0)) continue;
+    hist.push({ item: String(c.inventory_item_id), sp: c.supplier_product_id == null ? null : String(c.supplier_product_id), price: p });
+  }
+  const out = {};
+  for (const l of lines || []) {
+    if (!l || l.id == null || (Number(l.qty_received ?? l.qtyReceived) || 0) > 0) continue;
+    const m = byKey.get(receiptKey(poId, l.id));
+    if (!m) continue;
+    const item = String(l.inventory_item_id ?? l.inventoryItemId ?? '');
+    const sp = l.supplier_product_id ?? l.supplierProductId ?? null;
+    const ofItem = hist.filter((h) => h.item === item);
+    const ofPack = sp != null ? ofItem.filter((h) => h.sp === String(sp)) : [];
+    const prices = [...new Set((ofPack.length ? ofPack : ofItem).map((h) => h.price))];
+    if (prices.length === 1) { out[l.id] = prices[0]; continue; }
+    const cost = Number(m.unit_cost);
+    const perPack = Number(perPackOf?.[l.id]);
+    if (!(cost > 0 && perPack > 0)) continue;
+    const est = cost * perPack;
+    // the movement keeps its cost a base unit to 5 places or more: a pack of perPack base units can be out
+    // by half a unit in the 5th place for each, plus the 4 places of a price a pack
+    const tol = 0.000005 * perPack + 0.0001;
+    const orderPrice = Number(l.unit_price ?? l.unitPrice);
+    const pool = [...prices, ...(Number.isFinite(orderPrice) && orderPrice > 0 ? [orderPrice] : [])];
+    let best = null;
+    for (const p of pool) if (Math.abs(p - est) <= tol && (best == null || Math.abs(p - est) < Math.abs(best - est))) best = p;
+    out[l.id] = best != null ? best : Math.round(est * 100) / 100;
+  }
+  return out;
+}
+
+// -- 16 Dec 2026 (review, round 3): Not coming and a part booked order on every receive path --
+
+/**
+ * The packs already asked as not coming on this order, by order line: { [lineId]: packs }. requests are the
+ * order's not_coming credit requests ({ lines } or, as the database embeds them,
+ * { stock_credit_request_lines }); each credit line counts against the order line of the same stock item and
+ * description, else of the same stock item, else of the same description. A request line that matches no order line is left out. One copy for the
+ * receive panel, receivePurchaseOrder and the Manager app's server (manager-approve po.receive), so the
+ * phone leaves those packs off the balance order exactly as Back Office does.
+ */
+export function askedByLine(lines, requests) {
+  const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+  const list = (Array.isArray(lines) ? lines : []).filter((l) => l && l.id != null);
+  const out = {};
+  for (const req of Array.isArray(requests) ? requests : []) {
+    if (!req || (req.reason && req.reason !== 'not_coming')) continue;
+    for (const c of req.lines || req.stock_credit_request_lines || []) {
+      const qty = num(c?.qty);
+      if (!(qty > 0)) continue;
+      const sameName = (l) => String(l.description || '').trim().toLowerCase() === String(c.description || '').trim().toLowerCase();
+      const sameItem = (l) => c.inventory_item_id && String(l.inventory_item_id) === String(c.inventory_item_id);
+      // the same item can be on two lines (two packs or names): the line with that item AND name comes first
+      const hit = list.find((l) => sameItem(l) && sameName(l)) || list.find(sameItem) || list.find(sameName);
+      if (hit) out[hit.id] = (out[hit.id] || 0) + qty;
+    }
+  }
+  return out;
+}
+
+/**
+ * The packs a line still waits for on a balance order: ordered, less what came, less what the supplier
+ * said is not coming (a credit request). Never below 0. Every receive path uses it for every line.
+ */
+export const balancePacks = (ordered, accepted, notComing = 0) => {
+  const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+  return Math.max(0, num(ordered) - Math.max(0, num(accepted)) - Math.max(0, num(notComing)));
+};
+
+/**
+ * The open orders part booked into stock by an earlier receive that did not finish, as a Set of order ids.
+ *   orders     [{ id, lines: [{ qty_received | qtyReceived }] }]: a line with packs received on an open order
+ *   movements  stock_movements rows { idempotency_key, qty_base } read for these orders (by source_id or
+ *              by key): any movement under po:<order>:<line> above 0 means that order has stock in
+ * Such an order cannot be turned away (its goods are in), so every screen shows it as Not finished and
+ * Receive or Accept finishes it, whether the try that booked it left a goods in record (the Ops tablet, the
+ * phone) or not (a Back Office Finish writes none).
+ */
+export function partBookedOrderIds(orders, movements = null) {
+  const out = new Set();
+  const ids = new Set();
+  for (const o of Array.isArray(orders) ? orders : []) {
+    if (!o || o.id == null) continue;
+    ids.add(String(o.id));
+    if ((o.lines || []).some((l) => (Number(l?.qty_received ?? l?.qtyReceived) || 0) > 0)) out.add(String(o.id));
+  }
+  for (const m of Array.isArray(movements) ? movements : []) {
+    const key = String(m?.idempotency_key || '');
+    if (!key.startsWith('po:') || !((Number(m?.qty_base) || 0) > 0)) continue;
+    const id = key.slice(3, key.lastIndexOf(':'));
+    if (ids.has(id)) out.add(id);
+  }
+  return out;
+}
+
+/**
+ * What one order line is received as now, on every path. booked: the packs bookedPacksByLine found for
+ * it (undefined when none); receipt: the screen's { qtyPacks, unitPrice } for it, or null for a full
+ * receive (the Ops tablet: everything still to come at the order's price).
+ *   - a booked line keeps what was booked, whatever the screen sends: the price saved with it (its order
+ *     line, when that saved), else the price it was booked at (bookedPrice: bookedPricesByLine), else the
+ *     price sent now, else the order's;
+ *   - partly (partlyBooked: an earlier try booked part of the order): a line not booked was counted as
+ *     none by that try, so it is held at 0 (held: true) and its packs go on the balance order;
+ *   - otherwise a line by line receive takes exactly what was counted, a full one what is still to come.
+ * Answer { accepted, price, booked } (booked: true for a held line too: nothing of it goes to the stock
+ * call, and the figure cannot change), with held: true on a held line.
+ */
+export function lineReceipt(line, receipt, booked, { byLine = true, bookedPrice = null, partly = false } = {}) {
+  const ordered = Number(line?.qty_packs) || 0;
+  const saved = Number(line?.qty_received) || 0;
+  const orderPrice = Number(line?.unit_price) || 0;
+  const sentPrice = receipt && receipt.unitPrice != null && receipt.unitPrice !== '' ? Number(receipt.unitPrice) : null;
+  const atBooked = bookedPrice != null && bookedPrice !== '' && Number.isFinite(Number(bookedPrice)) ? Number(bookedPrice) : null;
+  if (booked != null && Number(booked) > 0) {
+    return { accepted: Number(booked), price: saved > 0 ? orderPrice : (atBooked ?? sentPrice ?? orderPrice), booked: true };
+  }
+  if (partly) return { accepted: 0, price: sentPrice ?? orderPrice, booked: true, held: true };
+  if (!byLine) return { accepted: Math.max(0, ordered - saved), price: orderPrice, booked: false };
+  return { accepted: Math.max(0, Number(receipt?.qtyPacks ?? 0) || 0), price: sentPrice ?? orderPrice, booked: false };
+}
+
+/**
+ * The lines that were already booked and whose figure now sent differs (the receive kept the booked
+ * figure): what to add to the receive's words, or ''.
+ *   'Milk was already booked into stock, so it keeps the packs and price booked then.'
+ */
+export function keptBookedWords(names) {
+  const list = [...new Set((names || []).map((n) => String(n ?? '').trim() || 'a line'))];
+  if (!list.length) return '';
+  return list.length === 1
+    ? `${namesWords(list)} was already booked into stock, so it keeps the packs and price booked then.`
+    : `${namesWords(list)} were already booked into stock, so they keep the packs and price booked then.`;
+}
+
+/**
+ * The lines held at 0 (counted as none by the try that booked the rest) for which a figure above 0 was
+ * sent now: what to add to the receive's words, or ''.
+ *   'Flour was counted as none when the rest was booked into stock, so it stays at 0 packs.'
+ */
+export function keptHeldWords(names) {
+  const list = [...new Set((names || []).map((n) => String(n ?? '').trim() || 'a line'))];
+  if (!list.length) return '';
+  return list.length === 1
+    ? `${namesWords(list)} was counted as none when the rest was booked into stock, so it stays at 0 packs.`
+    : `${namesWords(list)} were counted as none when the rest was booked into stock, so they stay at 0 packs.`;
 }
 
 const normInvNo = (s) => String(s ?? '').trim().toLowerCase();

@@ -53,7 +53,7 @@ import { PAD_WORDS, HEADERS_MULTI_OF, standingPillWords, submitToast } from '../
 import { Pill, Notice, Modal, Btn, uiSv as ui } from './stock/stockUi'; // d3 multi
 import OrderPadWhichSite from './purchasing/OrderPadWhichSite'; // d3 multi
 import OrderPadHeaderLine from './purchasing/OrderPadHeaderLine'; // d3 multi
-import BudgetBar from './purchasing/BudgetBar'; // d3 multi
+import BudgetBar from './purchasing/BudgetBar'; // 14 Dec 2026: every company (a one site company sets its budget on Budgets too)
 import BasketRulesLine from './purchasing/BasketRulesLine'; // d3 multi
 import SavedListsMenu from './purchasing/SavedListsMenu'; // d3 multi
 import OrderManySites from './purchasing/OrderManySites'; // d3 multi
@@ -161,6 +161,7 @@ function OrderPadScreen({ siteId = null } = {}) {
   const [venueTz, setVenueTz] = useState(null);
   const [planNeed, setPlanNeed] = useState({}); // v5.12.295: item id -> the forecast need per day from today (base units)
   const [dayPars, setDayPars] = useState({}); // v5.12.299: one site: item id -> { par_by_weekday, cover_days }
+  const [oneBudget, setOneBudget] = useState(null); // 14 Dec 2026: one site: this week's budget (Purchasing > Budgets), from the same read
   const [ctx, setCtx] = useState(null); // d3 multi: stock_order_pad_context (one read, multi only)
   const [ctxError, setCtxError] = useState(null); // d3 multi
   const [fScale, setFScale] = useState(1); // d3 multi: forecast over the usual days
@@ -188,7 +189,9 @@ function OrderPadScreen({ siteId = null } = {}) {
     stockApi.forecastPlan(loc, null, 14).then((fp) => setPlanNeed(fp.error ? {} : needByItem(fp.data))).catch(() => setPlanNeed({}));
     // v5.12.299: a one site company's pars by day (set on the item's Stock tab) come from the same read
     // the multi site pad uses. A failed read, or a database without it, leaves the pad as it was.
-    if (!multi && loc) stockApi.orderPadContext(loc).then((cx) => setDayPars(cx.error ? {} : Object.fromEntries((cx.data?.items || []).map((x) => [x.inventory_item_id, x])))).catch(() => setDayPars({}));
+    // 14 Dec 2026: the same read carries this week's budget (Purchasing > Budgets), shown in the budget bar
+    // as a multi site pad shows it. No budget set: no bar.
+    if (!multi && loc) stockApi.orderPadContext(loc).then((cx) => { setDayPars(cx.error ? {} : Object.fromEntries((cx.data?.items || []).map((x) => [x.inventory_item_id, x]))); setOneBudget(cx.error ? null : (cx.data?.budget || null)); }).catch(() => { setDayPars({}); setOneBudget(null); });
     const byId = Object.fromEntries((its || []).map(i => [i.id, i]));
     const { byItem: oo, stale } = outstandingOnOrder(pos, byId, { todayYmd: buildScheduleCtx(cfg?.timezone).ymd });
     // v5.11.89 (Drop 1): what is paused at this site today. Multi site companies only (a database
@@ -455,7 +458,7 @@ function OrderPadScreen({ siteId = null } = {}) {
           </div>
         )}
         {multi && ctxError && <div role="alert" style={{ ...ui.err, marginTop: 10 }}>{ctxError.message || String(ctxError)}</div>}{/* // d3 multi */}
-        {multi && <BudgetBar budget={ctx?.budget} basketTotal={basketTotal} symbol={symbol} />}{/* // d3 multi */}
+        <BudgetBar budget={multi ? ctx?.budget : oneBudget} basketTotal={basketTotal} symbol={symbol} />{/* 14 Dec 2026: one site and many sites */}
         {multi && hasLimit && <div style={{ marginTop: 10 }}><Notice tone="info"><b>{PAD_WORDS.approvalsNoticeBold}</b>{PAD_WORDS.approvalsNotice}<b>{PAD_WORDS.approvalsNoticeSend}</b>{PAD_WORDS.approvalsNoticeEnd}</Notice></div>}{/* // d3 multi */}
         {multi && (ctx?.pending_approvals || []).length > 0 && <div style={{ marginTop: 10, fontSize:16, color: 'var(--t2)' }}><Pill tone="warn">Waiting approval</Pill> {ctx.pending_approvals.map((x) => x.reference || 'Order').join(', ')}</div>}{/* // d3 multi */}
       </div>
