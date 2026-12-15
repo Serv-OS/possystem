@@ -4,7 +4,7 @@ import { ALLERGENS } from '../data/seed';
 import { money } from '../lib/currency';
 import { orderOptionFlow, flowOrderedMods } from '../lib/optionFlow';
 import { resolveItemPrice } from '../lib/menuPricing';
-import { sizeOrMainOptions, modifierGroupRequired, instructionGroupMin } from '../lib/menuRules';
+import { sizeOrMainOptions, modifierGroupRequired, instructionGroupMin, optionPicture, optionLinkedItem } from '../lib/menuRules';
 import { Icon } from './ServOSIcons';
 import { isOnceEach } from '../lib/choiceKinds';
 import { groupsShownOn } from '../lib/soldAs';
@@ -530,7 +530,10 @@ function VariantStep({ item, variantChildren, onPick, priceOf = null, priceWords
 
 // ── Modifier step: sequential groups ─────────────────────────────────────────
 function ModifierStep({ modGroups, instGroups, flowOrder = null, allModDefs, menuItems, optionRows = menuItems, eightySixIds = [], dailyCounts = {}, selections, instSelections, qty, notes, missingRequired = [], onToggleSingle, onAddMulti, onRemoveMulti, onQtyChange, onToggleInst, onQty, onNotes }) {
-  // Resolve image for a modifier option: option's own image > matching sub-item image
+  // Resolve image for a modifier option (lib/menuRules optionPicture, the kiosk's rule): the
+  // option's own image, else the item it is LINKED to (itemId), else a sub item of the same name.
+  // 15 Dec 2026: this used the name only, so two sub items with the same name showed the wrong
+  // one's picture.
   const resolveOptImage = (opt) => {
     if (opt.image) return opt.image;
     if (!menuItems) return null;
@@ -540,7 +543,7 @@ function ModifierStep({ modGroups, instGroups, flowOrder = null, allModDefs, men
       !i.archived &&
       (i.menuName || i.name || '').toLowerCase() === name.toLowerCase()
     );
-    return match?.image || null;
+    return optionPicture(opt, { linked: optionLinkedItem(opt, menuItems), anyMatch: match });
   };
   const hasContent = modGroups.length > 0 || instGroups.length > 0;
   if (!hasContent) {

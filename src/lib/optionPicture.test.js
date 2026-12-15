@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { optionPicture } from './menuRules.js';
+import { optionPicture, optionLinkedItem } from './menuRules.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -41,4 +41,34 @@ test('wiring: the kiosk and online ordering both use the one rule', () => {
   assert.match(online, /image: optionPicture\(opt, \{ linked, soldAloneMatch: match \}\)/);
   assert.equal(online.includes('image: opt?.image || match?.image || null'), false);
   for (const src of [kiosk, online]) assert.match(src, /import \{[^}]*\boptionPicture\b[^}]*\} from '[./]+lib\/menuRules(\.js)?';/);
+});
+
+// 15 Dec 2026, Hot Chick & Twisted Burger: two sub items both called "Hot Chick Miso Mayo", each
+// with its own picture. The option is linked to the SECOND one. The Back Office option list and the
+// POS option step found the picture by name, so they showed the first one's picture.
+const mayoA = { id: 'm-a', type: 'subitem', name: 'Hot Chick Miso Mayo', image: 'https://img/a.png' };
+const mayoB = { id: 'm-b', type: 'subitem', name: 'Hot Chick Miso Mayo', image: 'https://img/b.png' };
+const mayoOption = { id: 'opt-m', name: 'Hot Chick Miso Mayo', price: 0, itemId: 'm-b' };
+
+test('optionLinkedItem finds the item by its link, never by name', () => {
+  assert.equal(optionLinkedItem(mayoOption, [mayoA, mayoB]), mayoB);
+  assert.equal(optionLinkedItem({ ...mayoOption, itemId: undefined, item_id: 'm-a' }, [mayoA, mayoB]), mayoA);
+  assert.equal(optionLinkedItem({ name: 'Hot Chick Miso Mayo' }, [mayoA, mayoB]), null, 'no link: no linked item');
+  assert.equal(optionLinkedItem(mayoOption, null), null);
+  assert.equal(optionLinkedItem(null, [mayoA]), null);
+});
+test('two items with the same name: the option shows the picture of the one it is linked to', () => {
+  const byName = [mayoA, mayoB].find((i) => i.name === mayoOption.name);
+  assert.equal(byName, mayoA, 'the name finds the first one');
+  assert.equal(optionPicture(mayoOption, { linked: optionLinkedItem(mayoOption, [mayoA, mayoB]), anyMatch: byName }), 'https://img/b.png');
+});
+test('wiring: the Back Office option list and the POS option step use the link first', () => {
+  const bo = read('src/backoffice/sections/MenuManager.jsx');
+  assert.match(bo, /const linked = optionLinkedItem\(opt, menuItems\);/);
+  assert.match(bo, /const img = optionPicture\(opt, \{ linked, anyMatch: itemMatch \}\);/);
+  assert.equal(bo.includes('const img = opt.image || itemMatch?.image;'), false, 'the name only picture is gone');
+  const pos = read('src/components/InlineItemFlow.jsx');
+  assert.match(pos, /return optionPicture\(opt, \{ linked: optionLinkedItem\(opt, menuItems\), anyMatch: match \}\);/);
+  assert.equal(pos.includes('return match?.image || null;'), false, 'the name only picture is gone');
+  for (const src of [bo, pos]) assert.match(src, /import \{[^}]*\boptionLinkedItem\b[^}]*\} from '[./]+lib\/menuRules(\.js)?';/);
 });

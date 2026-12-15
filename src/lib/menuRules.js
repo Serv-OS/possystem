@@ -330,3 +330,18 @@ export function optionPicture(opt, { linked = null, soldAloneMatch = null, anyMa
   return pick(opt?.image) || pick(linked?.image) || pick(soldAloneMatch?.image) || pick(anyMatch?.image) || null;
 }
 
+/**
+ * The menu item an option is linked to, by its itemId (or item_id). Null when it has no link.
+ *
+ * 15 Dec 2026, Hot Chick & Twisted Burger: two sub items were both called "Hot Chick Miso Mayo",
+ * each with its own picture. The Back Office option list and the POS option step found the
+ * picture by NAME, so the option showed the other item's picture even though it was linked to the
+ * right one. Renaming the other item "fixed" it, which made the link look wrong when it was not.
+ * Every screen now finds the option's item by its link first, as the kiosk and online already do.
+ */
+export function optionLinkedItem(opt, items) {
+  const linkId = opt?.itemId || opt?.item_id;
+  if (!linkId || !Array.isArray(items)) return null;
+  return items.find((r) => r && r.id === linkId) || null;
+}
+
