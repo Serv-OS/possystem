@@ -222,3 +222,37 @@ test('import: a Nory dish keeps its Portions as its Yield, and every amount as t
   assert.ok(!r.data.yield_unit, 'no unit: the database saves each');
   assert.deepEqual(r.data.lines.map((l) => [l.item, l.qty, l.unit]), [['Pasta sheets', 1, 'kg'], ['Bolognese', 2, 'l'], ['Mozzarella', 500, 'g'], ['Takeaway box', 4, 'each']]);
 });
+
+test('the Sites tab: a batch sold here with a count yield prices for target on the plate, as its GP is', () => {
+  // the proof that found it (rig, after 20270129a): RX Cookie batch, Yield 20 each, 1 kg flour at 0.002 a g, so the
+  // batch costs 2.00 and a cookie 0.10. Target GP 95. Sold as Cookie at 1.20 with VAT in (1.00 net). The daily row
+  // keeps the batch cost (2.0000) and GP on the plate (90%); stock_recipe_detail's price_for_target is on the batch:
+  // 2.00 / 0.05 x 1.2 = 48.00. The right price is on the plate: 0.10 / 0.05 x 1.2 = 2.40.
+  const site = { id: 'S1', name: 'Provo', currency: 'GBP' };
+  const row = { location_id: 'S1', on: true, menu_item_id: 'm-cookie', sale_price: 1.2, sale_price_net: 1, cost: 2, gp_pct: 90, price_for_target: 48 };
+  const cookie = { recipe: { id: 'c', kind: 'batch', yield_qty: 20, yield_unit: 'each', gp_target_pct: 95 }, sites: [row] };
+  const live = new Map([['S1', { total: 2, plate: 0.1, portions: 20, missing: [] }]]);
+  for (const costs of [live, null]) {
+    const m = siteRowModel(site, cookie, costs);
+    assert.ok(near(m.cost, 0.1), 'cost here: 1 cookie');
+    assert.ok(near(m.gpPct, 90), 'GP on 1 cookie');
+    assert.equal(m.under, true);
+    assert.equal(m.priceForTarget, 2.4, `price for target on 1 cookie, with VAT: 2.40, never the batch's 48.00 (${costs ? 'live' : 'daily row'})`);
+  }
+  // a Head office target is worked out the same way
+  const ho = siteRowModel(site, { recipe: { ...cookie.recipe, gp_target_pct: null }, sites: [row] }, live, 95);
+  assert.equal(ho.priceForTarget, 2.4);
+  // 2 dozen is 24 cookies: 2.00 / 24 / 0.05 x 1.2 = 2.00
+  const dz = siteRowModel(site, { recipe: { ...cookie.recipe, yield_qty: 2, yield_unit: 'dozen' }, sites: [row] }, new Map([['S1', { total: 2, missing: [] }]]));
+  assert.equal(dz.priceForTarget, 2);
+  // a dish: its daily row is the plate, so the database's figure stays, as before
+  const dish = siteRowModel(site, { recipe: { id: 'd', kind: 'dish', yield_qty: 4, yield_unit: 'each', gp_target_pct: 95 }, sites: [{ ...row, cost: 0.5, gp_pct: 50, price_for_target: 12 }] },
+    new Map([['S1', { total: 2, plate: 0.5, missing: [] }]]));
+  assert.equal(dish.priceForTarget, 12);
+  // a batch of 1 portion (a 10 l batch sold whole): the daily row is the plate, so the database's figure stays, as today
+  const whole = siteRowModel(site, { recipe: { id: 'b', kind: 'batch', yield_qty: 10, yield_unit: 'l', gp_target_pct: 95 }, sites: [{ ...row, cost: 2, price_for_target: 48 }] },
+    new Map([['S1', { total: 2, missing: [] }]]));
+  assert.equal(whole.priceForTarget, 48);
+  const one = siteRowModel(site, { recipe: { id: 'b', kind: 'batch', yield_qty: 1, yield_unit: 'each', gp_target_pct: 95 }, sites: [{ ...row, cost: 2, price_for_target: 48 }] });
+  assert.equal(one.priceForTarget, 48, 'Yield 1: the figure of today');
+});

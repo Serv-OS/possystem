@@ -586,6 +586,8 @@ export function siteRowModel(site, detail, costs = null, headOfficeTarget = null
   // stock_recipe_cost answers it as plate (worked out here from total on a database before 20270129a);
   // a dish's daily cost row is already the plate, a batch's is the batch, so its plate is worked out.
   const dish = (recipe.kind || 'dish') === 'dish';
+  // the daily cost row (and the database's price for target on it) is the plate: a dish, or 1 portion
+  const dailyIsPlate = dish || recipePortions(recipe.yield_qty, recipe.yield_unit) === 1;
   const total = live && live.total != null ? num(live.total) : null;
   const livePlate = live && live.total != null ? (num(live.plate) ?? perPortion(total, recipe.yield_qty, recipe.yield_unit)) : null;
   const plate = live && live.total != null ? livePlate
@@ -618,8 +620,11 @@ export function siteRowModel(site, detail, costs = null, headOfficeTarget = null
     under,
     // the recipe's own target: the database's figure (the site's VAT on), as before. A Head office target is
     // not in the database's figure, so it is worked out here the same way (net price, then gross over net).
+    // 5.12.304: the database's figure is on the daily cost row, which is the plate only for a dish or a
+    // recipe of 1 portion. A batch or prep a POS product sells here with a count yield (20 cookies) has
+    // its whole batch cost there, so its price for target is worked out here on the plate, like GP.
     priceForTarget: !under ? null
-      : own != null ? (num(row?.price_for_target) ?? priceForTargetGp(plate, target))
+      : own != null && dailyIsPlate ? (num(row?.price_for_target) ?? priceForTargetGp(plate, target))
         : priceWithVat(priceForTargetGp(plate, target), num(row?.sale_price), net),
     plate,
     wholeBatchSale: !dish && row?.menu_item_id ? wholeBatchSaleWords(recipe) : null,
