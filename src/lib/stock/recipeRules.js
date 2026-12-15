@@ -759,16 +759,13 @@ const PCT = (label) => (v) => {
  * cooking_yield_pct, wastage_pct, shelf_life_days, gp_target_pct, msm_product_id, photo, method.
  * Answer { fields, error }: error is the plain words when a field cannot be saved as typed.
  */
-export function recipeFields(draft, { raw = false } = {}) {
+export function recipeFields(draft) {
   const d = draft || {};
   const name = text(d.name);
   if (!name) return { fields: null, error: 'Give the recipe a name.' };
   const kind = KIND_WORDS[d.kind] ? d.kind : 'dish';
   if (kind !== 'dish' && !d.output_item_id) return { fields: null, error: 'Choose the made item this batch produces.' };
-  // 5.12.304: a dish is always 1 plate. A sale takes the lines once for each one sold and never reads
-  // a dish's yield, so a Yield above 1 would take too much stock. (raw reads the stored yield as it is,
-  // so the Details Save can see that an old dish says 4 and correct it.)
-  const yieldQty = kind === 'dish' && !raw ? 1 : num(d.yield_qty);
+  const yieldQty = num(d.yield_qty);
   if (yieldQty == null || yieldQty <= 0) return { fields: null, error: 'Yield is a number above 0.' };
   for (const [k, label] of [['meal_food_pct', 'Food %'], ['cooking_yield_pct', 'Cooking yield'], ['wastage_pct', 'Wastage'], ['gp_target_pct', 'Target GP']]) {
     const e = PCT(label)(d[k]);
@@ -789,7 +786,7 @@ export function recipeFields(draft, { raw = false } = {}) {
     meal_food_pct: d.food_kind === 'meal_deal' ? num(d.meal_food_pct) : null,
     output_item_id: kind === 'dish' ? null : d.output_item_id,
     yield_qty: yieldQty,
-    yield_unit: kind === 'dish' && !raw ? 'each' : (text(d.yield_unit) || 'each'),
+    yield_unit: text(d.yield_unit) || 'each',
     portion_weight_g: pw,
     cooking_yield_pct: num(d.cooking_yield_pct),
     wastage_pct: num(d.wastage_pct) ?? 0,
@@ -817,7 +814,7 @@ const sameField = (a, b) => {
 export function detailsPatch(draft, recipe) {
   const { fields, error } = recipeFields(draft);
   if (error) return { patch: null, error };
-  const before = recipeFields({ ...detailsDraft(recipe), name: recipe?.name || '(none)' }, { raw: true }).fields || {};
+  const before = recipeFields({ ...detailsDraft(recipe), name: recipe?.name || '(none)' }).fields || {};
   const patch = {};
   for (const k of Object.keys(fields)) {
     if (k === 'output_item_id' && fields.recipe_type === 'MENU' && before.output_item_id == null) continue;
