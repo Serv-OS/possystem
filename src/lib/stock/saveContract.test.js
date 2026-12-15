@@ -117,7 +117,13 @@ test('contract: upsertSupplier saves and reads back every Suppliers form field (
   const blankFields = Object.keys(new Function(`return ${screen.match(/const blank = \(\) => (\(\{[^\n]*\}\));/)[1]}`)());
   assert.deepEqual(blankFields.sort(), ['accountNumber', 'contactName', 'cutoffTime', 'deliveryDays', 'email', 'minOrderValue', 'name', 'notes', 'paymentTermsDays', 'phone']);
   const edited = [...screen.matchAll(/upd\('(\w+)'/g)].map((m) => m[1]);
-  for (const f of edited) assert.ok(blankFields.includes(f), `the form edits ${f}`);
+  // 5.12.305: Accept price changes is a company key, read from the company row (fetchAgreedTerms), so it
+  // is not in blank() or the site row; it is sent only once the box is touched (proven below)
+  for (const f of edited) if (f !== 'acceptsPriceChanges') assert.ok(blankFields.includes(f), `the form edits ${f}`);
+  assert.ok(edited.includes('acceptsPriceChanges'), 'the one site form has the Accept price changes box');
+  assert.equal('accepts_price_changes' in supplierSaveArgs({ name: 'X' }, LOC).p_supplier, false, 'untouched: not sent, the company row keeps its value');
+  assert.equal(supplierSaveArgs({ name: 'X', acceptsPriceChanges: false }, LOC).p_supplier.accepts_price_changes, false, 'unticked: agreed prices');
+  assert.equal(supplierSaveArgs({ name: 'X', acceptsPriceChanges: true }, LOC).p_supplier.accepts_price_changes, true);
   assert.match(screen, /const toggleDay = /, 'and the delivery days');
   const form = {
     id: 's1', rowVersion: 1, name: 'Dairy Co', contactName: 'Order desk', email: 'orders@example.test', phone: '0100 000000',

@@ -1,5 +1,15 @@
 export const CHANGELOG = [
   {
+    v: '5.12.305',
+    date: '15 Dec 2026',
+    items: [
+      'One site companies can print batch labels: Produce > Batches > Print labels, the same labels as many sites.',
+      'One site companies can set a value above which waste needs a manager PIN, and their own waste reasons, on Inventory > Overview > Stock settings.',
+      'One site companies can use agreed prices: untick Accept price changes on a supplier, then set Agreed until and Allowed difference % on each pack. An invoice above the agreed price raises a credit request. A price list file can carry the terms too.',
+      'The Manager app offers the company\'s own waste reasons, the same as Back Office and the POS.',
+    ],
+  },
+  {
     v: '5.12.304',
     date: '15 Dec 2026',
     items: [
