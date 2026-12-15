@@ -92,12 +92,16 @@ test('OrderPad: every multi site piece is marked; the one site words and calls a
   for (const l of marked) assert.doesNotMatch(l, /[\u2013\u2014]/, `no long dash in a new line: ${l.slice(0, 60)}`);
   // nothing unmarked calls a multi only thing
   const unmarked = body.split('\n').filter((l) => !l.includes(MARK)).join('\n');
-  // v5.12.299: the one site pad reads its pars by day through orderPadContext too, on ONE unmarked line,
-  // and uses nothing else of the answer
-  assert.equal(count(unmarked, 'orderPadContext'), 1, 'one unmarked read: the one site pars by day');
-  assert.match(unmarked, /if \(!multi && loc\) stockApi\.orderPadContext\(loc\)\.then\(\(cx\) => setDayPars\(/);
+  // v5.12.299: the one site pad reads its pars by day through orderPadContext too, on ONE unmarked line.
+  // 14 Dec 2026 (owner's rule: no feature only for many sites): the same read gives the one site its
+  // budget, so a budget set on Purchasing > Budgets shows in the budget bar as it does for many sites.
+  assert.equal(count(unmarked, 'orderPadContext'), 1, 'one unmarked read: the one site pars by day and budget');
+  assert.match(unmarked, /if \(!multi && loc\) stockApi\.orderPadContext\(loc\)\.then\(\(cx\) => \{ setDayPars\(/);
+  assert.match(unmarked, /setOneBudget\(cx\.error \? null : \(cx\.data\?\.budget \|\| null\)\);/, 'one site: the budget of the same read');
+  assert.match(unmarked, /<BudgetBar budget=\{multi \? ctx\?\.budget : oneBudget\} basketTotal=\{basketTotal\} symbol=\{symbol\} \/>/, 'the budget bar: one site and many sites');
+  assert.equal(count(body, '<BudgetBar '), 1, 'one budget bar');
   assert.match(unmarked, /const oneSug = useCallback\(\(it, sp\) => \{\n {4}if \(multi \|\| !sp\) return \{\};/, 'multi site: the one site par by day adds nothing');
-  for (const name of ['submitOrder', 'OrderPadWhichSite', 'BudgetBar', 'BasketRulesLine', 'SavedListsMenu', 'OrderManySites', 'padScale', 'sendMulti', 'HEADERS_MULTI_OF']) {
+  for (const name of ['submitOrder', 'OrderPadWhichSite', 'BasketRulesLine', 'SavedListsMenu', 'OrderManySites', 'padScale', 'sendMulti', 'HEADERS_MULTI_OF']) {
     assert.ok(!unmarked.includes(name), `${name} is only on marked lines`);
   }
   // the one site path never calls the database's submit or the order pad context

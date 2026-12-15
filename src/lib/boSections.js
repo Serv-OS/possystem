@@ -164,6 +164,8 @@ export const STOCK_REPORTS_ROUTE = 'stock-reports';
 // Multi site stock Drop 3 (v5.11.96, map 2.2): the new Purchasing screens and Central kitchen open
 // only for a company with 2 or more open sites once the stock scope has loaded (Peter: one site
 // companies keep exactly today's screens). While the scope loads every one of these answers no.
+// Since then (v5.12.299, 14 Dec 2026, below) every one of them but Central kitchen opens for a one site
+// company too.
 const stockMulti = (profile) => !!profile && typeof profile === 'object' && profile.stock?.multi === true;
 const stockReady = (p) => stockMulti(p) && p.stock?.ready === true;
 const stockReadyMulti = stockReady;
@@ -171,10 +173,14 @@ const sectionsAllowStock = (p) => { const a = allowedKeys(p); return a === null 
 // v5.12.299 (Peter, 12 Dec 2026: "build so it works for anyone, so why exclude"): the sales forecast
 // flow is for EVERY company, one site or many. Purchasing > Forecast opens once the stock scope has
 // loaded, whatever the number of sites.
-// 14 Dec 2026 (owner's rule: no feature only for many sites): Due to order, Credits and Budgets open the
-// same way. Deliveries and Central kitchen keep the multi site gate: Deliveries would be a second way to
-// receive an order beside Orders > Accept delivery, with different rules (temperature, landing area).
 const stockScopeLoaded = (p) => !!p && typeof p === 'object' && p.stock?.ready === true;
+// 14 Dec 2026 (owner's rule: no feature only for many sites): Due to order, Deliveries, Credits and Budgets
+// open for a one site company too. They read by company (sc.orgId), so a one site company needs its scope
+// READ from the database (companyKnown). A failed or timed out read falls back to the one site answer with
+// no company: these four then stay closed, as they were before, for one site and many sites alike (the
+// fallback says multi false). A multi site company keeps exactly its old gate. Central kitchen stays multi
+// site: one site has no kitchen of its own to send from.
+const stockCompanyScreen = (p) => stockReady(p) || (stockScopeLoaded(p) && p.stock?.companyKnown === true);
 
 // v5.12.180 (1 Dec 2026): Settings > Billing shows the venue's ServOS invoices and card. Owners and
 // managers only (and ServOS staff); the bo-billing function checks the same on the server.
@@ -187,11 +193,11 @@ const ROUTE_GATES = Object.freeze({
   [STOCK_GP_ROUTE]: (p) => stockReadyMulti(p) && sectionsAllowStock(p),
   [STOCK_REPORTS_ROUTE]: (p) => !stockReadyMulti(p),
   'central-kitchen': (p) => stockReady(p) && p.stock.hasKitchen === true && (p.stock.level === 'all' || p.stock.reachesKitchen === true),
-  'due-to-order': stockScopeLoaded, // 14 Dec 2026 (owner's rule: no feature only for many sites)
+  'due-to-order': stockCompanyScreen, // 14 Dec 2026 (owner's rule: no feature only for many sites)
   forecast: stockScopeLoaded,
-  'stock-deliveries': stockReady,
-  credits: stockScopeLoaded,
-  budgets: stockScopeLoaded,
+  'stock-deliveries': stockCompanyScreen,
+  credits: stockCompanyScreen,
+  budgets: stockCompanyScreen,
 });
 
 /**
@@ -283,10 +289,13 @@ export function routeLabel(routeId, fallback, profile) {
 /**
  * profile.stock (map 2.2) from the stock site scope (src/lib/stock/siteScope.js): null while it
  * loads, so ready is false and multi is false, and nothing a one site company has today changes.
+ * companyKnown (14 Dec 2026): the scope was read from the database and names the company. A failed
+ * or timed out read (oneSiteScope, failed true, orgId null) is ready but not companyKnown.
  */
 export function stockAccessOf(scope) {
   return {
     ready: !!scope,
+    companyKnown: !!scope && !scope.failed && !!scope.orgId,
     multi: !!scope?.multi,
     level: scope?.level || 'sites',
     hasKitchen: (scope?.kitchens || []).length > 0,

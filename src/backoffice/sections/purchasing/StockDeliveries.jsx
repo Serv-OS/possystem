@@ -3,6 +3,9 @@
 // (stock_deliveries_board), held standing orders, and the group From the central kitchen: a kitchen
 // order arrives as a transfer and is received in Transfers, never here. Receive opens ReceivePanel.
 // Receive with no order and Shop buy post an invoice with a local supplier (Invoices, Scan or upload).
+// 14 Dec 2026 (owner's rule: no feature only for many sites): a one site company opens it too. The same
+// board with no Site column, words for one site, no central kitchen group (one site has no kitchen to
+// send from), and Receive asks where the delivery lands, as Orders > Accept delivery does (pickArea).
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useStockScope } from '../../StockScope';
@@ -20,6 +23,7 @@ export default function StockDeliveries({ orgCtx = null }) {
   const sc = useStockScope();
   void orgCtx; // the contract's prop; the board needs only the scope
   const sites = useMemo(() => listSites({ isAll: sc.isAll, scopeSites: sc.scopeSites }), [sc.isAll, sc.scopeSites]);
+  const one = !sc.multi; // one site company: no Site column, no kitchen group
   const key = `${sc.orgId}|${sites ? sites.join(',') : 'all'}`;
   const [tab, setTab] = useState('today');
   const [board, setBoard] = useState({ key: null, rows: empty(), next: null, error: null });
@@ -50,8 +54,8 @@ export default function StockDeliveries({ orgCtx = null }) {
   const receiveNoOrder = () => sc.go('invoices', { open: { tab: 'scan' } });
   const row = (r, kitchen = false) => (
     <tr key={`${r.po_id}:${r.held ? 'h' : ''}`}>
-      <Td strong>{r.site_name || sc.siteName(r.location_id)}</Td>
-      <Td>{r.supplier_name}{kitchen && <> <Pill tone={PILLS.ourKitchen.tone}>{PILLS.ourKitchen.text}</Pill></>}</Td>
+      {!one && <Td strong>{r.site_name || sc.siteName(r.location_id)}</Td>}
+      <Td strong={one}>{r.supplier_name}{kitchen && <> <Pill tone={PILLS.ourKitchen.tone}>{PILLS.ourKitchen.text}</Pill></>}</Td>
       <Td grey>{r.reference || ''}</Td>
       <Td>{dayWords(String(r.expected_date || '').slice(0, 10))}</Td>
       <Td num>{r.lines ?? ''}</Td>
@@ -63,17 +67,17 @@ export default function StockDeliveries({ orgCtx = null }) {
       </Td>
     </tr>
   );
-  const head = <thead><tr><Th>Site</Th><Th>Supplier</Th><Th>Reference</Th><Th>Expected</Th><Th right>Lines</Th><Th> </Th><Th> </Th></tr></thead>;
+  const head = <thead><tr>{!one && <Th>Site</Th>}<Th>Supplier</Th><Th>Reference</Th><Th>Expected</Th><Th right>Lines</Th><Th> </Th><Th> </Th></tr></thead>;
   return (
     <div style={ui.page}>
-      <PageHead title="Deliveries" sub="What is due at every site today, what is coming and what is late.">
+      <PageHead title="Deliveries" sub={one ? 'What is due today, what is coming and what is late.' : 'What is due at every site today, what is coming and what is late.'}>
         <Btn onClick={receiveNoOrder}>Receive with no order</Btn>
         <Btn onClick={receiveNoOrder}>Shop buy</Btn>
       </PageHead>
       <TabBar tabs={[{ id: 'today', label: 'Today', count: board.rows.today.length }, { id: 'coming', label: 'Coming', count: board.rows.coming.length }, { id: 'overdue', label: 'Overdue', count: board.rows.overdue.length }]} value={tab} onChange={setTab} />
       <ErrorLine error={board.error} />
       {loading ? <EmptyLine>Loading…</EmptyLine> : !list.length ? <EmptyLine>Nothing here.</EmptyLine> : <TableWrap minWidth={820}>{head}<tbody>{list.map((r) => row(r))}</tbody></TableWrap>}
-      {!loading && board.rows.kitchen.length > 0 && (
+      {!one && !loading && board.rows.kitchen.length > 0 && (
         <div style={{ marginTop: 20 }}>
           <div style={{ fontSize:17, fontWeight: 700 }}>From the central kitchen</div>
           <div style={{ ...ui.sub, marginBottom: 8 }}>Arrives as a transfer. Receive it in Transfers.</div>
@@ -81,7 +85,7 @@ export default function StockDeliveries({ orgCtx = null }) {
         </div>
       )}
       <ShowMore next={board.next} busy={more} onMore={showMore} />
-      {receiving && <ReceivePanel po={receiving} onDone={() => { setReceiving(null); setAgain((n) => n + 1); }} onClose={() => setReceiving(null)} />}
+      {receiving && <ReceivePanel po={receiving} pickArea={one} onDone={() => { setReceiving(null); setAgain((n) => n + 1); }} onClose={() => setReceiving(null)} />}
     </div>
   );
 }

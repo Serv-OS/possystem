@@ -5,6 +5,10 @@
 // books it (receivePurchaseOrder: stock, cost and a balance order for short lines). "Add a line" for a
 // missed or substitute product (with the allergen notice); "Not coming" on a short line raises a
 // credit request. Everything acts on the order's own site.
+// 14 Dec 2026 (owner's rule: no feature only for many sites): a one site company opens Deliveries too.
+// Its panel offers the same 'Lands in' choice as Orders > Accept delivery (pickArea), so both ways to
+// receive put the delivery in the same area. Many sites: no choice, as before (the receiving area, else
+// each item's own area).
 
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../../../store';
@@ -13,6 +17,7 @@ import { stockApi } from '../../../lib/stock/stockApi';
 import { fetchInventoryItems } from '../../../lib/stock/data';
 import { pickSupplierProduct } from '../../../lib/stock/costing';
 import { receivePurchaseOrder, savePartReceive, attachInvoiceToPO, KITCHEN_RECEIVE_WORDS } from '../../../lib/stock/purchasing';
+import { areasReady, fetchAreas } from '../../../lib/stock/areas';
 import { moneyWords } from '../../../lib/stock/purchasingRules';
 import { tempCheck, SUBSTITUTE_NOTICE, ACCEPT_MAX_C } from '../../../lib/stock/purchasingWords';
 import { Sheet, Btn, Field, TableWrap, Th, Td, Notice, ErrorLine, EmptyLine, uiSv as ui } from '../stock/stockUi';
@@ -21,7 +26,7 @@ import { stockTaxWords } from '../../../lib/stock/stockRegion';
 
 const LINE_COLS = 'id, inventory_item_id, supplier_product_id, description, qty_packs, pack_qty, inner_qty, inner_unit, unit_price, qty_received, sort_order';
 
-export default function ReceivePanel({ po, onDone, onClose }) {
+export default function ReceivePanel({ po, pickArea = false, onDone, onClose }) {
   const showToast = useStore((s) => s.showToast);
   const loc = po?.location_id;
   // 5.12.57: the order's own site currency, not the signed in venue's.
@@ -38,6 +43,24 @@ export default function ReceivePanel({ po, onDone, onClose }) {
   const [subs, setSubs] = useState(new Set()); // line ids added here as substitutes
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const [areas, setAreas] = useState([]);      // pickArea: the site's stock areas
+  const [landArea, setLandArea] = useState(''); // pickArea: where it lands; '' = each item's own area
+
+  // pickArea (one site company): the site's areas, the receiving area chosen first, as Orders does.
+  // Before the areas migration, or when the read fails, there is no choice and the database decides.
+  useEffect(() => {
+    if (!pickArea || !loc) return undefined;
+    let on = true;
+    (async () => {
+      const ready = await areasReady(loc).catch(() => false);
+      const r = ready ? await fetchAreas(loc) : { data: [] };
+      if (!on) return;
+      const list = r?.data || [];
+      setAreas(list);
+      setLandArea(list.find((a) => a.isReceiving)?.id || '');
+    })();
+    return () => { on = false; };
+  }, [pickArea, loc]);
 
   useEffect(() => {
     let on = true;
@@ -73,7 +96,7 @@ export default function ReceivePanel({ po, onDone, onClose }) {
     if (t.tooWarm) { setError(new Error(`Over ${ACCEPT_MAX_C} C: turn the delivery away. Nothing is booked.`)); return; }
     setBusy(true); setError(null);
     const receipts = (lines || []).map((l) => ({ lineId: l.id, qtyPacks: Number(got[l.id]?.qty) || 0, unitPrice: got[l.id]?.price === '' ? null : Number(got[l.id]?.price) }));
-    const { error: e, data } = await receivePurchaseOrder(po.po_id, loc, receipts);
+    const { error: e, data } = await receivePurchaseOrder(po.po_id, loc, receipts, { areaId: pickArea ? (landArea || null) : null });
     if (e) { setBusy(false); setError(e); return; }
     if (photo) await attachInvoiceToPO(po.po_id, photo, { supplierId }, loc);
     setBusy(false);
@@ -138,6 +161,14 @@ export default function ReceivePanel({ po, onDone, onClose }) {
         ) : <Btn small onClick={openAdd}>Add a line</Btn>}
       </div>
       <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'flex-end', marginTop: 16 }}>
+        {pickArea && areas.length > 0 && (
+          <Field label="Lands in" hint="The stock area this delivery goes into. Move it on with a transfer." style={{ marginBottom: 0 }}>
+            <select value={landArea} onChange={(e) => setLandArea(e.target.value)} style={{ ...ui.input, width: 200 }} aria-label="Lands in">
+              {!areas.some((a) => a.isReceiving) && <option value="">Each item's own area</option>}
+              {areas.map((a) => <option key={a.id} value={a.id}>{a.name}{a.isReceiving ? ' (receiving)' : ''}</option>)}
+            </select>
+          </Field>
+        )}
         <Field label="Temperature (C)" hint={t.tooWarm ? `Over ${ACCEPT_MAX_C} C: turn it away.` : null} style={{ marginBottom: 0 }}>
           <input inputMode="decimal" value={temp} onChange={(e) => setTemp(e.target.value)} disabled={dry} style={{ ...ui.input, width: 100 }} aria-label="Temperature" />
         </Field>
