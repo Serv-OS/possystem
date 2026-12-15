@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { stockFindings, customerFindings, moneyFindings, weekOf, money, opsLevelOf, OPS_AGENTS, runOutFinding, makeWords, RUNOUT_FROM_MIN } from '../../supabase/functions/_shared/opsAgents.js';
+import { stockFindings, customerFindings, moneyFindings, weekOf, money, opsLevelOf, OPS_AGENTS, runOutFinding, makeWords, RUNOUT_FROM_MIN, RUNOUT_BATCH, runOutBatchFault } from '../../supabase/functions/_shared/opsAgents.js';
 import { AGENTS } from '../../supabase/functions/_shared/aiActions.js';
 import { isUrgent } from '../../supabase/functions/_shared/aiNotify.js';
 
@@ -170,9 +170,31 @@ test('run outs: the agent asks once an hour from 05:00, never twice a day, and o
   const fn = read('../../supabase/functions/ai-ops-agents/index.ts');
   assert.match(fn, /if \(new Date\(nowMs\)\.getUTCMinutes\(\) < 15\) \{/);
   assert.match(fn, /return clock\.min >= RUNOUT_FROM_MIN && !asked\.has\(`\$\{id\}\|\$\{STOCK_AGENT\}\|runout:\$\{clock\.ymd\}`\);/);
-  assert.match(fn, /ops\.rpc\('stock_prep_runouts', \{ p_locs: due\.slice\(i, i \+ 50\) \}\)/);
-  assert.match(fn, /if \(error\) \{ console\.error\('\[ai-ops-agents\] run outs', error\.message\); break; \}/, 'a database without the function logs it and carries on');
+  assert.match(fn, /for \(let i = 0; i < due\.length; i \+= RUNOUT_BATCH\) \{\n\s+const \{ data, error \} = await ops\.rpc\('stock_prep_runouts', \{ p_locs: due\.slice\(i, i \+ RUNOUT_BATCH\) \}\);/);
+  assert.match(fn, /if \(error\) \{\n\s+console\.error\('\[ai-ops-agents\] run outs', error\.message\);\n\s+\/\/ [^\n]*\n\s+if \(runOutBatchFault\(error\) === 'stop'\) break;\n\s+continue;\n\s+\}/, 'a database without the function logs it and carries on; a slow call skips only its own sites');
   assert.match(fn, /if \(on\(id, STOCK_AGENT\) && runOut\[id\]\?\.length\) runs\.push\(\[STOCK_AGENT, runOut\[id\]\]\);/);
   const view = read('./aiManagerView.js');
   assert.match(view, /prep: \{ section: 'batches', label: 'Open prep list' \}/);
+});
+
+test('run outs: a call that fails stops the asking only when the database has no such function (20270127a)', () => {
+  // each prep plan counts add ons now, so a call is slower: few sites a call, and one slow call never stops the rest
+  assert.equal(RUNOUT_BATCH, 10);
+  assert.equal(runOutBatchFault({ code: 'PGRST202', message: 'Could not find the function public.stock_prep_runouts(p_locs) in the schema cache' }), 'stop');
+  assert.equal(runOutBatchFault({ code: '42883', message: 'function public.stock_prep_runouts(uuid[]) does not exist' }), 'stop');
+  assert.equal(runOutBatchFault({ code: '57014', message: 'canceling statement due to statement timeout' }), 'next', 'a slow call: the next batch still runs');
+  assert.equal(runOutBatchFault({ message: 'fetch failed' }), 'next');
+  assert.equal(runOutBatchFault(null), 'next');
+  // the loop as the agent runs it: batch 2 of 3 times out, batches 1 and 3 still give their notes
+  const due = Array.from({ length: 25 }, (_, i) => `s${i}`);
+  const asked = [], got = [];
+  for (let i = 0; i < due.length; i += RUNOUT_BATCH) {
+    const chunk = due.slice(i, i + RUNOUT_BATCH);
+    asked.push(chunk.length);
+    const error = i === RUNOUT_BATCH ? { code: '57014' } : null;
+    if (error) { if (runOutBatchFault(error) === 'stop') break; continue; }
+    got.push(...chunk);
+  }
+  assert.deepEqual(asked, [10, 10, 5]);
+  assert.deepEqual(got, [...due.slice(0, 10), ...due.slice(20)]);
 });

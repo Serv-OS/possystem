@@ -30,6 +30,19 @@ export const CASH_UP_AFTER_MS = 16 * 60 * 60 * 1000;
 export const CASH_UP_LOOKBACK_MS = 3 * 24 * 60 * 60 * 1000;
 export const RUNOUT_FROM_MIN = 5 * 60;       // run out notes from 05:00 at the venue, once a day
 export const RUNOUT_LIST = 8;                // at most this many items named in one note
+// Sites per stock_prep_runouts call. 20270127a: each prep plan now counts add ons, so a call of many
+// busy sites takes longer (a rig of 50 busy sites: 17 s at worst); 10 keeps one call short.
+export const RUNOUT_BATCH = 10;
+
+/**
+ * One stock_prep_runouts call failed: 'stop' when the database has no such function yet (PostgREST
+ * PGRST202, Postgres 42883), so it is not asked again for every batch; 'next' for any other fault (a
+ * slow call cut off by a time limit), so only that call's sites miss their note this hour.
+ */
+export function runOutBatchFault(error) {
+  const code = String(error?.code ?? '');
+  return code === 'PGRST202' || code === '42883' ? 'stop' : 'next';
+}
 
 const ms = (v) => { const t = Date.parse(v || ''); return Number.isFinite(t) ? t : null; };
 const first = (name) => String(name || '').trim().split(/\s+/)[0] || '';
