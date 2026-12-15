@@ -110,6 +110,29 @@ test('Set agreed terms: one save per ticked pack, only the two fields, its versi
   assert.equal(R.agreedBulkWords(1, [{ name: 'Eggs', message: 'x' }]).tone, 'error');
 });
 
+test('Set agreed terms (many packs): an empty box keeps each pack\'s own value; Clear empties it; nothing to do is said', () => {
+  // renewing only the date on 40 packs: each pack keeps its own Allowed difference %
+  assert.deepEqual(R.agreedBulkPatch({ agreed_until: '2027-03-31', allowed_diff_pct: '' }), { patch: { agreed_until: '2027-03-31' }, problem: null });
+  assert.deepEqual(R.agreedBulkPatch({ agreed_until: '', allowed_diff_pct: '2.5' }), { patch: { allowed_diff_pct: 2.5 }, problem: null }, 'and the other way: an ended agreement never restarts');
+  assert.deepEqual(R.agreedBulkPatch({ agreed_until: '2027-03-31', allowed_diff_pct: '0' }), { patch: { agreed_until: '2027-03-31', allowed_diff_pct: 0 }, problem: null }, '0 is a value');
+  assert.deepEqual(R.agreedBulkPatch({ clear_until: true, clear_pct: true }), { patch: { agreed_until: null, allowed_diff_pct: null }, problem: null }, 'Clear sends null: no end date, 0% allowed');
+  assert.deepEqual(R.agreedBulkPatch({ agreed_until: '2027-03-31', clear_pct: true }), { patch: { agreed_until: '2027-03-31', allowed_diff_pct: null }, problem: null });
+  assert.deepEqual(R.agreedBulkPatch({ agreed_until: '2027-03-31', clear_until: true }), { patch: { agreed_until: null }, problem: null }, 'Clear wins over a box it emptied');
+  const none = R.agreedBulkPatch({ agreed_until: '', allowed_diff_pct: '' });
+  assert.equal(none.patch, null);
+  assert.equal(none.problem, 'Fill in Agreed until or Allowed difference %, or tick Clear, first.');
+  assert.equal(R.agreedBulkPatch({ allowed_diff_pct: '101' }).problem, 'Allowed difference must be a number from 0 to 100.');
+  assert.match(R.agreedBulkPatch({ agreed_until: '31/03/2027' }).problem, /Agreed until/);
+  // what is sent: only the filled key, so stock_save_supplier_item (jsonb_populate_record over the old row) keeps the other
+  const saves = R.agreedBulkSaves([{ supplier_item_id: 'a', item_name: 'Milk', row_version: 4, sites: [] }], R.agreedBulkPatch({ agreed_until: '2027-03-31' }).patch, []);
+  assert.deepEqual(saves[0].si, { id: 'a', agreed_until: '2027-03-31' });
+  assert.ok(!('allowed_diff_pct' in saves[0].si), 'an empty box sends nothing, so nothing stored is touched');
+  assert.equal(R.agreedBulkHelp(40, 'Brakes'), '40 ticked items from Brakes. A box you fill is set on every ticked item. An empty box keeps each item\'s own value. Tick Clear to empty it on every ticked item.');
+  assert.match(R.agreedBulkHelp(1), /^1 ticked item\. /);
+  // the one pack sheet keeps its own rule: there, an empty box is the value (no end date, 0 allowed)
+  assert.deepEqual(R.agreedPatch({ agreed_until: '', allowed_diff_pct: '' }, true).patch, { agreed_until: null, allowed_diff_pct: null });
+});
+
 const dir = new URL('../../backoffice/sections/stock/', import.meta.url);
 const read = (f) => fs.readFileSync(new URL(f, dir), 'utf8');
 
@@ -123,7 +146,8 @@ test('every place a pack price is set offers the terms for an agreed supplier, a
   assert.ok(it.indexOf('agreedPatch(row, agreedHere)') < it.indexOf('stockApi.saveSupplierItem(si'), 'checked before anything is saved');
   assert.ok(it.indexOf('agreedPatch(row, agreedHere)') < it.indexOf('stockApi.saveSupplier({'), 'a bad percent never leaves a half saved supplier');
   const fields = read('items/AgreedTermsFields.jsx');
-  for (const w of ['label="Agreed until"', 'label="Allowed difference %"', 'agreedUntilHint(v.agreed_until, { venue, today })']) assert.ok(fields.includes(w), w);
+  for (const w of ['label="Agreed until"', 'label="Allowed difference %"', 'agreedUntilHint(v.agreed_until, { venue, today })',
+    "'Empty: each ticked item keeps its own date.'", "'Empty: each ticked item keeps its own.'", "'Empty: 0.'", 'Clear it on every ticked item', "clear('clear_until', 'agreed_until', e.target.checked)", "clear('clear_pct', 'allowed_diff_pct', e.target.checked)"]) assert.ok(fields.includes(w), w);
   const add = read('items/AddItemModal.jsx');
   for (const w of ['agreed: s.accepts_price_changes === false', '{agreedHere && <AgreedTermsFields value={form} onChange={set} today={today} />}', 'agreedPatch(form, agreedHere && !!plan.si)', 'Object.assign(plan.si, agreed.patch)']) assert.ok(add.includes(w), w);
   assert.ok(add.indexOf('agreedPatch(form,') < add.indexOf('stockApi.saveItem('), '+ Add item: checked before the item saves');
@@ -132,8 +156,10 @@ test('every place a pack price is set offers the terms for an agreed supplier, a
   const sup = read('suppliers/SupplierItemsTab.jsx');
   for (const w of ['hasAgreedPrices(s)', '{agreed && <Th>Agreed price</Th>}', 'agreedWords(row, { venue: cur, today })', "{editor && agreed && <Btn small onClick={() => setModal('agreed')}", '<SetAgreedTermsModal rows={tickedRows}']) assert.ok(sup.includes(w), w);
   const bulk = read('suppliers/SetAgreedTermsModal.jsx');
-  for (const w of ['agreedPatch(draft, true)', 'agreedBulkSaves(rows, agreed.patch, siteIds)', "stockApi.saveSupplierItem(s.si, s.version, 'purchasing')", 'agreedBulkWords(saves.length, failed)']) assert.ok(bulk.includes(w), w);
-  assert.ok(bulk.indexOf('agreedPatch(draft, true)') < bulk.indexOf('stockApi.saveSupplierItem('), 'a bad percent saves nothing');
+  for (const w of ['agreedBulkPatch(draft)', 'agreedBulkSaves(rows, agreed.patch, siteIds)', "stockApi.saveSupplierItem(s.si, s.version, 'purchasing')", 'agreedBulkWords(saves.length, failed)',
+    '<AgreedTermsFields value={draft} onChange={upd} today={today} venue={venue} bulk />', '{agreedBulkHelp(n, supplierName)}']) assert.ok(bulk.includes(w), w);
+  assert.ok(bulk.indexOf('agreedBulkPatch(draft)') < bulk.indexOf('stockApi.saveSupplierItem('), 'a bad percent saves nothing');
+  assert.doesNotMatch(bulk, /agreedPatch\(draft, true\)|Both boxes are set on every ticked item/, 'never both keys from empty boxes (that wiped each pack\'s own value)');
   const imp = read('items/ImportModal.jsx');
   // 20270128b: a price list carries them too (importMappers), and the pop up says what became of them
   assert.ok(imp.includes('A price list may also carry Agreed until and Allowed difference %, for a supplier with agreed prices (Accept price changes unticked). An empty cell leaves the pack as it is.'));

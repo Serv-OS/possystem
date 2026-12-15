@@ -10,7 +10,8 @@
  * percent from 0 to 100; an empty value clears it).
  *
  * Where they are set: the pack sheet on an item's Suppliers tab, + Add item, and Set agreed terms for
- * the ticked rows of the supplier's Items tab. Clone item and Make it a new item copy them with the
+ * the ticked rows of the supplier's Items tab (agreedBulkPatch: an empty box there keeps each pack's
+ * own value, Clear empties it). Clone item and Make it a new item copy them with the
  * pack. The boxes show ONLY for a supplier with agreed prices. 20270128b: a supplier price list import
  * may carry them too (columns Agreed until and Allowed difference %, importMappers.js), with the same
  * rules, checked by the database (stock_co__import_check_row); agreedImportWords says what became of them.
@@ -62,6 +63,38 @@ export function agreedPatch(draft, applies) {
     if (!Number.isFinite(pct) || pct < 0 || pct > 100) return { patch: null, problem: 'Allowed difference must be a number from 0 to 100.' };
   }
   return { patch: { agreed_until: until || null, allowed_diff_pct: pct }, problem: null };
+}
+
+/**
+ * Set agreed terms on many packs at once (a supplier's Items tab): { patch, problem }. Only a box that
+ * is filled is sent, so an empty box keeps each pack's own value, the rule of every bulk edit (Set par,
+ * a site's own values, the price list import). A buyer renewing the date on 40 packs keeps each pack's
+ * own Allowed difference %. clear_until and clear_pct (the two Clear ticks) send null instead, which
+ * empties that value on every ticked pack (no end date, 0% allowed). Nothing filled and nothing to
+ * clear is a problem in words, so Save never sends a change that changes nothing.
+ */
+export function agreedBulkPatch(draft) {
+  const clearUntil = draft?.clear_until === true;
+  const clearPct = draft?.clear_pct === true;
+  const checked = agreedPatch({
+    agreed_until: clearUntil ? '' : draft?.agreed_until,
+    allowed_diff_pct: clearPct ? '' : draft?.allowed_diff_pct,
+  }, true);
+  if (checked.problem) return checked;
+  const patch = {};
+  if (clearUntil) patch.agreed_until = null;
+  else if (checked.patch.agreed_until) patch.agreed_until = checked.patch.agreed_until;
+  if (clearPct) patch.allowed_diff_pct = null;
+  else if (checked.patch.allowed_diff_pct !== null) patch.allowed_diff_pct = checked.patch.allowed_diff_pct;
+  if (!Object.keys(patch).length) return { patch: null, problem: 'Fill in Agreed until or Allowed difference %, or tick Clear, first.' };
+  return { patch, problem: null };
+}
+
+/** The line over the boxes of Set agreed terms: what a filled box, an empty box and Clear do. */
+export function agreedBulkHelp(count, supplierName = '') {
+  const k = Number(count) || 0;
+  const who = String(supplierName || '').trim();
+  return `${k === 1 ? '1 ticked item' : `${k.toLocaleString('en-GB')} ticked items`}${who ? ` from ${who}` : ''}. A box you fill is set on every ticked item. An empty box keeps each item's own value. Tick Clear to empty it on every ticked item.`;
 }
 
 /**
@@ -136,11 +169,16 @@ export function agreedBulkWords(total, failed = []) {
   return { words: `Saved on ${total - failed.length} of ${items(total)}. ${failed.length === 1 ? '1 did' : `${failed.length} did`} not save. ${why}`, tone: 'warning' };
 }
 
-/** The line on the check screen of an import whose file carries agreed price terms ('' when none). */
+/**
+ * The line on the check screen of an import whose file carries agreed price terms ('' when none).
+ * It promises nothing the database may not do yet: until 20270128b has run, the terms are not read
+ * from a file, and the check screen cannot tell (only the finished job says, agreedImportWords). So it
+ * says who they are for and that the finished import says whether they were saved.
+ */
 export function agreedFileWords(rows) {
   const k = Number(rows) || 0;
   if (k <= 0) return '';
-  return `${k === 1 ? '1 price row carries' : `${k.toLocaleString('en-GB')} price rows carry`} Agreed until or Allowed difference %. They are saved on the pack, for a supplier with agreed prices only.`;
+  return `${k === 1 ? '1 price row carries' : `${k.toLocaleString('en-GB')} price rows carry`} Agreed until or Allowed difference %, for a supplier with agreed prices only. When the import has finished, it says whether they were saved.`;
 }
 
 /**

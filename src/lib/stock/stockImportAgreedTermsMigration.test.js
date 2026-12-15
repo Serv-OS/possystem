@@ -6,8 +6,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { liveImportBodies, migration, piece, swap, timesIn } from '../fixtures/importFunctionsLive.js';
-import { parseCsv, mapFile, stageFile, dateOf, agreedRowCount, fieldWordsFor } from './importMappers.js';
+import { parseCsv, mapFile, stageFile, dateOf, agreedRowCount, fieldWordsFor, unusedWords, AGREED_ALIASES } from './importMappers.js';
 import { agreedImportWords, agreedFileWords, agreedPatch } from './agreedPriceRules.js';
+import { importCountWords } from './itemListRules.js';
 
 const UP = migration('20270128b_OPS_stock_import_agreed_terms.sql');
 const DOWN = migration('20270128b_OPS_stock_import_agreed_terms_ROLLBACK.sql');
@@ -61,6 +62,10 @@ test('the check: the pack sheet\'s rules, in words', () => {
   assert.match(ck, /begin\n\s+perform btrim\(p_data ->> 'agreed_until'\)::date;\n\s+exception when others then\n\s+return jsonb_build_object\('action', 'problem', 'problem', 'Agreed until is not a real date\. Check the day and the month\.'\);/);
   assert.match(ck, /and not coalesce\(\(select not m\.accepts_price_changes from stock_co_suppliers m where m\.id = v_sup\), false\) then/, 'a supplier that accepts price changes, or one new in the file, has no agreed prices');
   assert.ok(ck.includes("' accepts price changes, so it has no agreed prices. Untick Accept price changes on the supplier first, or leave Agreed until and Allowed difference empty.'"));
+  // a supplier new in this file (v_sup is null) is not on the list yet, so it cannot be unticked: its own words say the order
+  const fresh = ck.indexOf('if v_sup is null then');
+  assert.ok(fresh > ck.indexOf('and not coalesce((select not m.accepts_price_changes') && fresh < ck.indexOf("' accepts price changes, so it has no agreed prices."), 'checked first, inside the refusal');
+  assert.ok(ck.includes("' is new in this file, so it has no agreed prices yet. Import the file with Agreed until and Allowed difference empty first. Then untick Accept price changes on the supplier and import the terms.'"));
   const act = piece(UP, 'v_act_new');
   assert.match(act, /when case when nullif\(btrim\(coalesce\(p_data ->> 'agreed_until', ''\)\), ''\) is null then false\n\s+else btrim\(p_data ->> 'agreed_until'\)::date is distinct from v_x\.agreed_until end then 'change'/);
   assert.match(act, /when case when nullif\(btrim\(coalesce\(p_data ->> 'allowed_diff_pct', ''\)\), ''\) is null then false\n\s+else btrim\(p_data ->> 'allowed_diff_pct'\)::numeric is distinct from v_x\.allowed_diff_pct end then 'change'/);
@@ -104,11 +109,39 @@ test('the file: Agreed until and Allowed difference % on a price list, read the 
   ]);
   assert.equal(agreedRowCount(uk.rows), 2);
   // a US venue: a day of numbers is month first, and the example says so
-  const us = stageFile(mapFile(csvOf(['Supplier,Item,Price,Unit of the pack,Agreed until,Tolerance %', 'Sysco,Flour,10,lb,03/31/2027,1.5', 'Sysco,Salt,1,lb,31/03/2027,'])), { currency: 'USD' });
+  const us = stageFile(mapFile(csvOf(['Supplier,Item,Price,Unit of the pack,Agreed until,Allowed diff %', 'Sysco,Flour,10,lb,03/31/2027,1.5', 'Sysco,Salt,1,lb,31/03/2027,'])), { currency: 'USD' });
   assert.deepEqual(priceRows(us).map((r) => [r.data.agreed_until, r.data.allowed_diff_pct]), [['2027-03-31', 1.5], [undefined, undefined]]);
   assert.match(us.problems[0].words, /is not a date such as 03\/31\/2027\./);
   assert.equal(fieldWordsFor('USD').agreed_until, 'Agreed until');
   assert.equal(fieldWordsFor('GBP').allowed_diff_pct, 'Allowed difference %');
+});
+
+test('only headings that can mean nothing else: a file\'s own Tolerance or Agreed to column is not used, as before', () => {
+  assert.deepEqual([...AGREED_ALIASES.agreed_until], ['agreed until', 'agreed price until', 'price agreed until']);
+  assert.deepEqual([...AGREED_ALIASES.allowed_diff_pct], ['allowed difference %', 'allowed difference', 'allowed diff %', 'allowed diff']);
+  for (const [source, head] of [['csv', 'Supplier,Item,Pack size,Price'], ['csv', 'Supplier,Item,Price,Unit of the pack']]) {
+    for (const extra of ['Tolerance', 'Tolerance %', 'Price tolerance', 'Agreed to', 'Fixed until', 'Price fixed until', 'Agreement ends']) {
+      const m = mapFile(csvOf([`${head},${extra}`, `Brakes,Milk,${head.includes('Pack size') ? '6 x 1l,' : ''}7.20${head.includes('Unit') ? ',l' : ''},5`]), { source });
+      const st = stageFile(m, { currency: 'GBP' });
+      const row = priceRows(st)[0];
+      assert.ok(row, `${extra}: the price row is read`);
+      assert.ok(!('allowed_diff_pct' in row.data) && !('agreed_until' in row.data), `${extra}: never read as agreed terms (a normal supplier's price list would be blocked)`);
+      assert.equal(agreedRowCount(st.rows), 0);
+      assert.match(unusedWords(m.unknown), new RegExp(extra), `${extra}: listed as not used, as on live`);
+    }
+  }
+  // the pack sheet's own words are read, whatever their case
+  const ok = stageFile(mapFile(csvOf(['Supplier,Item,Price,Unit of the pack,AGREED UNTIL,allowed difference', 'Brakes,Flour,10,kg,31/03/2027,2'])), { currency: 'GBP' });
+  assert.deepEqual([priceRows(ok)[0].data.agreed_until, priceRows(ok)[0].data.allowed_diff_pct], ['2027-03-31', 2]);
+});
+
+test('the check screen headline: a file with agreed terms says "changes to prices or agreed terms", never "price changes" when no price changed', () => {
+  // 20270128b counts a row whose terms changed and price did not as a 'change', and stock_import_stage counts it in price_changes
+  const counts = { new_items: 0, price_changes: 200, problem: 0 };
+  assert.equal(importCountWords(counts, { agreedTerms: true }), '0 new items, 200 changes to prices or agreed terms, 0 problems');
+  assert.equal(importCountWords({ ...counts, price_changes: 1 }, { agreedTerms: true }), '0 new items, 1 change to prices or agreed terms, 0 problems');
+  assert.equal(importCountWords(counts), '0 new items, 200 price changes, 0 problems', 'a file with no terms reads exactly as before');
+  assert.equal(importCountWords(counts, { agreedTerms: false }), '0 new items, 200 price changes, 0 problems');
 });
 
 test('dateOf: a real day or nothing, never a guess', () => {
@@ -124,7 +157,8 @@ test('dateOf: a real day or nothing, never a guess', () => {
 
 test('what the import says about the terms: read, or the database needs its update', () => {
   assert.equal(agreedFileWords(0), '');
-  assert.equal(agreedFileWords(1), '1 price row carries Agreed until or Allowed difference %. They are saved on the pack, for a supplier with agreed prices only.');
+  assert.equal(agreedFileWords(1), '1 price row carries Agreed until or Allowed difference %, for a supplier with agreed prices only. When the import has finished, it says whether they were saved.');
+  assert.doesNotMatch(agreedFileWords(5), /are saved|will be saved/, 'never promised before the import: until 20270128b runs the database does not read them');
   assert.match(agreedFileWords(1200), /^1,200 price rows carry/);
   assert.equal(agreedImportWords(0, { agreed_terms: 3 }), null, 'no terms in the file: nothing to say');
   assert.equal(agreedImportWords(3, null), null, 'counts not read: nothing claimed');

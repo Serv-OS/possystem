@@ -21,8 +21,11 @@
  *     20270128a: with the job's own total of every note, the count is exact ("the first 50 of 73").
  *  20270128b: a supplier price row may carry Agreed until and Allowed difference % (the pack sheet's two
  *     boxes, for a supplier with agreed prices only: the database refuses them for any other, in words).
- *     The check screen says how many rows carry them; once done, the import says they were read, or that
- *     the database needs its update first (agreedImportWords, from the job's counts).
+ *     The check screen says how many rows carry them, and its headline says '<n> changes to prices or
+ *     agreed terms' (a row whose terms changed and price did not is a Change too). It never promises
+ *     they are saved: before 20270128b runs the database does not read them, and only the finished job
+ *     can tell. Once done, the import says they were read, or that the database needs its update first
+ *     (agreedImportWords, from the job's counts).
  * Nothing is written to a site until Import, and nothing writes an on hand, a cost or the ledger
  * except through the normal cost step.
  *
@@ -180,6 +183,8 @@ export default function ImportModal({ orgId, sites, kind = null, source = null, 
   // The file's own count of recipes, for the line under the headline while the database counts actions.
   const recipesInFile = Number(fileCounts?.recipe) || 0;
   const title = supplier ? `Import price list for ${supplier.name}` : 'Import';
+  // the agreed price hint only where a price list can be imported (any file, or a price list)
+  const takesPrices = !kind || importKey(kind) === 'supplier_items';
   const done = job?.status === 'done';
   const failed = job?.status === 'failed';
   // the notes of the finished import: every refused row (read from the job when the queue row kept 50)
@@ -208,7 +213,7 @@ export default function ImportModal({ orgId, sites, kind = null, source = null, 
             <input type="file" accept=".csv,text/csv" onChange={(e) => { setFile(e.target.files?.[0] || null); setError(null); }} aria-label="File" />
           </Field>
           <div style={ui.sub}>Nothing changes until you press Import on the next screen. A recipe with a POS item in the file is linked to that product. The others are not linked: Recipe missing offers that. A Prep or Batch recipe with a How in the file (Made here, Made to order, Bought in) is set that way at its sites.</div>
-          <div style={{ ...ui.sub, marginTop: 6 }}>{AGREED_HINT}</div>
+          {takesPrices && <div style={{ ...ui.sub, marginTop: 6 }}>{AGREED_HINT}</div>}
         </>
       )}
 
@@ -216,7 +221,7 @@ export default function ImportModal({ orgId, sites, kind = null, source = null, 
 
       {(step === 'check' || step === 'running') && (
         <>
-          <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 6 }}>{importCountWords(counts)}</div>
+          <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 6 }}>{importCountWords(counts, { agreedTerms: agreedRows > 0 })}</div>
           {found && <div style={{ ...ui.sub, marginBottom: 4 }}>This file has: {found}.</div>}
           {recipesInFile > 0 && <div style={{ ...ui.sub, marginBottom: 4 }}>{recipesInFile === 1 ? '1 recipe' : `${recipesInFile} recipes`} in the file. Each recipe's lines are checked against your stock items by name or SKU. A recipe with a POS item is linked to that product at each site that has it.</div>}
           {unknown.length > 0 && <div style={{ ...ui.sub, marginBottom: 4 }}>{unusedWords(unknown)}</div>}

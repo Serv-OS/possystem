@@ -181,11 +181,15 @@ export function unusedWords(unknown) {
 
 // -- headings each source uses (first match wins) ---------------------------------------------
 
-// 20270128b: the agreed price terms of a supplier pack, in the pack sheet's words first. Every source
-// reads them the same way: no system exports them, so they are columns a person adds to the file.
-const AGREED_ALIASES = Object.freeze({
-  agreed_until: ['agreed until', 'agreed price until', 'price agreed until', 'agreed to', 'agreement ends', 'price fixed until', 'fixed until'],
-  allowed_diff_pct: ['allowed difference %', 'allowed difference', 'allowed diff %', 'allowed diff', 'price tolerance %', 'price tolerance', 'tolerance %', 'tolerance'],
+// 20270128b: the agreed price terms of a supplier pack, in the pack sheet's words. Every source reads
+// them the same way: no system exports them, so they are columns a person adds to the file. Only
+// headings that can mean nothing else: a file's own 'Tolerance' or 'Agreed to' column may be about
+// something else, and read as these it would stop a price list for a normal supplier importing at all
+// (the database refuses the terms for a supplier that accepts price changes). Such a column is listed
+// as not used, as it always was.
+export const AGREED_ALIASES = Object.freeze({
+  agreed_until: Object.freeze(['agreed until', 'agreed price until', 'price agreed until']),
+  allowed_diff_pct: Object.freeze(['allowed difference %', 'allowed difference', 'allowed diff %', 'allowed diff']),
 });
 
 const CSV_ALIASES = {

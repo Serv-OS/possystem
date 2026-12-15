@@ -17,8 +17,10 @@
 --                               the screen turns the file's own way of writing a date into that) and
 --                               allowed_diff_pct (a number from 0 to 100), with the pack sheet's rules:
 --                               any other value, or either one for a supplier that accepts price
---                               changes (a supplier new in the file does), is a problem on the check
---                               screen, in words. A row whose terms differ from the pack's is a Change.
+--                               changes, is a problem on the check screen, in words. A supplier new in
+--                               the file is made with Accept price changes ticked, so its words say to
+--                               import it first, untick the box, then import the terms. A row whose
+--                               terms differ from the pack's is a Change.
 --   stock_co__import_apply      the row's terms are written on the company pack (an empty cell leaves
 --                               the pack's value as it is, as every other import column does), with the
 --                               change log the pack sheet writes (source import). Each step adds how
@@ -52,7 +54,8 @@ $q$;
     end if;
     -- 20270128b: Agreed until and Allowed difference % (the pack sheet's two boxes): a real date, a number
     -- from 0 to 100, and only for a supplier with agreed prices (Accept price changes unticked). A supplier
-    -- new in this file accepts price changes, so it has none yet. An empty cell leaves the pack as it is.
+    -- new in this file is made with Accept price changes ticked, so it has none yet: its words say to
+    -- import it first, then untick the box, then import the terms. An empty cell leaves the pack as it is.
     if nullif(btrim(coalesce(p_data ->> 'allowed_diff_pct', '')), '') is not null then
       if case when btrim(p_data ->> 'allowed_diff_pct') !~ '^[0-9]+(\.[0-9]+)?$' then true
               else btrim(p_data ->> 'allowed_diff_pct')::numeric > 100 end then
@@ -72,6 +75,10 @@ $q$;
     if (nullif(btrim(coalesce(p_data ->> 'agreed_until', '')), '') is not null
         or nullif(btrim(coalesce(p_data ->> 'allowed_diff_pct', '')), '') is not null)
        and not coalesce((select not m.accepts_price_changes from stock_co_suppliers m where m.id = v_sup), false) then
+      if v_sup is null then
+        return jsonb_build_object('action', 'problem', 'problem',
+          left(btrim(p_data ->> 'supplier'), 80) || ' is new in this file, so it has no agreed prices yet. Import the file with Agreed until and Allowed difference empty first. Then untick Accept price changes on the supplier and import the terms.');
+      end if;
       return jsonb_build_object('action', 'problem', 'problem',
         left(btrim(p_data ->> 'supplier'), 80) || ' accepts price changes, so it has no agreed prices. Untick Accept price changes on the supplier first, or leave Agreed until and Allowed difference empty.');
     end if;
