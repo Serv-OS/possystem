@@ -17,8 +17,10 @@
  *  - When an import finishes the list is read again (refreshTick on StockItemsSplit).
  *
  * The database checks the same things for this company as for any other (stock_import_stage and
- * stock_import_commit call stock_co__guard with need 'company', which only holds a login back in a
- * company with two or more open sites).
+ * stock_import_commit call stock_co__guard with need 'company', which holds a login back only in a multi
+ * site company: two or more open sites now, or ever (multi_since)). A company that once had two sites and
+ * now has one open site is multi site on the screens too (siteScope.isMultiCompany): it gets the many
+ * sites Stock items list, never this screen, so the screen never offers what the guard would refuse.
  */
 import { useCallback, useMemo, useState } from 'react';
 import { useStore } from '../../../../store';
