@@ -24,6 +24,15 @@
  *     carried to the next in a much bigger Unit.
  *   - A Unit the list no longer holds (a batch size that did not load on a reload) falls back to the
  *     base unit, never to a pack (wasteUnits.lineToken, the End of day rule).
+ * Review fixes, round 4 (14 Dec 2026):
+ *   - A picked item starts on its base unit, the unit this form always asked in (wasteUnits.lineToken,
+ *     the End of day rule): '5' typed for dough balls the way it always was books 5, never 5 batches
+ *     (120 each), which the on hand hold cannot see when on hand covers it. Batch and the packs are at
+ *     the top of the Unit list, one tap away.
+ *   - A press on Log anyway inside the 1.5 second gap says why nothing was logged (holdWaitWords).
+ *   - End of day is told apart when the stock items did not load (itemsError: no Batch and no packs)
+ *     and when only the batch sizes did not load (batchError: no Batch).
+ *   - The log says the amount once for 1 Batch or 1 pack ('1 Batch (384 fl oz)').
  */
 
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
@@ -33,7 +42,7 @@ import { getLocationConfig } from '../../lib/locationTime';
 import { useSiteMoney } from './stock/useSiteCurrency';
 import { fmtVenueDateTime, daysAgoYmd, venueRangeIso } from '../../lib/venueDate';
 // waste by batch: the item's own Unit choices (batch, packs, base unit, same kind units, unit bridges)
-import { wasteUnitChoices, bestWasteToken, lineToken, wasteQtyBase, unitItemFromStock, amountWords, wasteQtyWords, wasteOverWords, holdStep, armedFor } from '../../lib/stock/wasteUnits';
+import { wasteUnitChoices, lineToken, wasteQtyBase, unitItemFromStock, amountWords, wasteQtyWords, wasteOverWords, holdStep, holdWaitWords, armedFor } from '../../lib/stock/wasteUnits';
 import { fetchInventoryItems } from '../../lib/stock/data';
 import PosWasteModal from '../../components/PosWasteModal';
 import { logWaste, fetchWaste, fetchWasteLedger, fetchBatchYields, WASTE_REASONS } from '../../lib/stock/waste';
@@ -142,14 +151,15 @@ export default function Wastage({ siteId = null } = {}) {
   const confirming = armedFor(armed, armKey);
   // the log's quantity: as typed, then what came off stock when that reads differently
   const qtyCell = (w) => wasteQtyWords(w, w.inventoryItemId ? itemsById[w.inventoryItemId]?.baseUnit : null);
-  // review fix: a new item starts with an empty Qty, so a figure typed for the last item is never read in this one's Unit
-  const pick = (it) => { setRow(r => ({ ...r, item: it, qty: '', unit: bestWasteToken(choicesOf(it)) || it.baseUnit })); setQ(''); setArmed(null); };
+  // review fix: a new item starts with an empty Qty, so a figure typed for the last item is never read in this one's Unit.
+  // Round 4: and on its base unit, the unit this form always asked in (Batch and the packs are at the top of the list)
+  const pick = (it) => { setRow(r => ({ ...r, item: it, qty: '', unit: lineToken(choicesOf(it), null, it.baseUnit) || it.baseUnit })); setQ(''); setArmed(null); };
   const submit = async () => {
     if (!row.item) { showToast?.('Pick an item', 'error'); return; }
     if (!(Number(row.qty) > 0)) { showToast?.('Enter a quantity', 'error'); return; }
     const step = holdStep(armed, armKey);
     if (step === 'arm') { setArmed({ key: armKey, at: Date.now() }); showToast?.(`${off.over} Press Log anyway to log it.`, 'error'); return; }
-    if (step === 'wait') return;   // a double click: the second press never books a held waste
+    if (step === 'wait') { showToast?.(holdWaitWords('log'), 'info'); return; }   // a double click never books a held waste, and says why
     setBusy(true);
     const { error, training, pin: pinState } = await logWaste({ inventoryItemId: row.item.id, qty: row.qty, unit: unitNow, reason: reasonNow, note: row.note, pin: pinNow.current }, locId);
     setBusy(false);
@@ -258,8 +268,8 @@ export default function Wastage({ siteId = null } = {}) {
       )}
       <PosWasteModal open={showProductWaste} onClose={() => { setShowProductWaste(false); reload(); }} locationId={locId} showToast={showToast} stockItems={false} />
       {pinAsk && <ManagerPinPrompt words={pinAsk.words} error={pinAsk.error} busy={busy} onCancel={() => setPinAsk(null)} onPin={(pin) => { pinNow.current = pin; submit(); }} />}{/* d3 multi */}
-      {/* review fix: the sheet is told when the batch sizes (or the items) did not load, so Batch is not in its Unit lists */}
-      {closeDown && <FreshCloseDown siteId={locId} unitItemOf={unitItemOf} currency={siteCurrency} batchError={batchError || itemsError} onClose={() => setCloseDown(false)} onDone={() => { setCloseDown(false); reload(); }} />}{/* d3 multi */}
+      {/* review fix: the sheet is told when the items did not load (no Batch, no packs) or only the batch sizes (no Batch) */}
+      {closeDown && <FreshCloseDown siteId={locId} unitItemOf={unitItemOf} currency={siteCurrency} batchError={batchError} itemsError={itemsError} onClose={() => setCloseDown(false)} onDone={() => { setCloseDown(false); reload(); }} />}{/* d3 multi */}
     </div>
   );
 }

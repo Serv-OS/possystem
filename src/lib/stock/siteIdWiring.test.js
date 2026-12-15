@@ -487,8 +487,11 @@ const MAIN_SHA = {
   // Review round 3 (14 Dec 2026), the Stock item path only: a double tap never records a held waste,
   // with none on hand only a base unit looking figure is held, the logged message says the amount
   // once, a failed read never says 'No stock items found.'. The round 2 pin was 4c79b437.
+  // Review round 4 (14 Dec 2026), the Stock item path only: the Unit starts on the item's base unit
+  // (never a whole batch or case on one tap), a tap inside the 1.5 second gap says why nothing was
+  // recorded. The round 3 pin was d588e9e2.
   // 5.12.195's pin (the waste refusal says POS, not till) was 9dce8fbd; before it e5969f61.
-  'components/PosWasteModal.jsx': 'd588e9e254f24021b9759282c75b36bf8e0d70664ea8d54eb39084794688de13',
+  'components/PosWasteModal.jsx': '68342abec9acbae0b1dc3c1bc31d74d04f23f9427993cedee577da45c5545db9',
 };
 
 test('one site companies: every edited screen is main\'s text once its inert Drop 1 edits are undone (sha256)', () => {

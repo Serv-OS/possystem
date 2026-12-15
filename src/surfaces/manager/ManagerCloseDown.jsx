@@ -20,12 +20,16 @@
 // batches; Book anyway books only on a press at least 1.5 seconds after the one that held it
 // (wasteUnits.holdStep), so a double tap never books a held line; when the packs or units did not load
 // (manager-approve marks each row units_unread) the sheet says so, never a short Unit list with no words.
+// Review fixes, round 4 (14 Dec 2026), the same as Back Office: on the base unit the figures beside the box
+// are said in the base unit itself ('2,500 g', never '2.5 kg'; wasteUnits.amountInUnit), so '1' typed is
+// never meant as 1 kg; a tap on Book anyway inside the 1.5 second gap says why nothing was booked
+// (holdWaitWords), never a dead button.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { managerApprove } from '../../lib/manager/data';
 import { closeDownLines, typedBase } from '../../lib/manager/kitchen';
 import { pinAsked } from '../../lib/manager/stockPhone';
-import { wasteUnitChoices, lineToken, unitItemFromPhone, amountWords, amountInUnit, closeDownHold, holdStep, armedFor } from '../../lib/stock/wasteUnits';
+import { wasteUnitChoices, lineToken, unitItemFromPhone, amountWords, amountInUnit, closeDownHold, holdStep, holdWaitWords, armedFor } from '../../lib/stock/wasteUnits';
 import { SheetFrame, PinGate, box, btn, card } from './ManagerTransfers';
 import { mono } from './ui';
 
@@ -87,7 +91,7 @@ export default function ManagerCloseDown({ ctx, onClose }) {
     if (!lines.length) { setErr('Type what is left on at least one line.'); return; }
     const step = holdStep(armed, hold.over.length ? hold.key : null);
     if (step === 'arm') { setArmed({ key: hold.key, at: Date.now() }); setErr(''); return; }   // the red lines now say: press Book anyway
-    if (step === 'wait') return;   // a double tap: the second tap never books a held line
+    if (step === 'wait') { setErr(holdWaitWords('book')); return; }   // a double tap never books a held line, and says why
     setBusy(true); setErr(''); setMsg('');
     const r = await managerApprove(loc, pin, 'waste.closedown', null, { lines, ...(withPin ? { manager_pin: withPin } : {}) });
     setBusy(false);

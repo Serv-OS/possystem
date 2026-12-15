@@ -15,10 +15,15 @@
 //     before), and its unit bridges with every unit of the bridged kind ("each (110 g)", and for a
 //     lemon kept in each with 1 each = 100 g: "g (100 g each)", "kg (10 each)", "lb (4.54 each)").
 //     Each choice is proved by working out what 1 of it is; a unit that cannot convert is never offered.
-//   * The best choice comes first: Batch for an item made in house, the pack people count in for a
-//     bought item, else the base unit. The pack people count in is the count default pack, else the
-//     purchase default, else the smallest pack (then by name): the same pack on every screen, whatever
-//     order a screen read the packs in.
+//   * The best choice comes first in the list: Batch for an item made in house, the pack people count
+//     in for a bought item, else the base unit. The pack people count in is the count default pack,
+//     else the purchase default, else the smallest pack (then by name): the same pack on every screen,
+//     whatever order a screen read the packs in.
+//   * The Unit a screen STARTS on is the one people have always typed waste in (lineToken; review fix,
+//     round 4): the base unit on Back Office Wastage, End of day and the POS Stock item path, and on the
+//     phone waste sheet the count pack when the item has one (phoneCountToken), as the phone always
+//     opened. So a figure typed the way it always was ('5' dough balls, '2' lb) books exactly that,
+//     never 5 batches or 2 bags. Batch and the packs are at the top of the list, one tap away.
 //   * A pack, a batch and a bridge say what 1 of it is, in spoken units with the unit beside the
 //     number: "Batch (384 fl oz)", "Bag (5 lb)", "each (110 g)". A weight or volume reached through a
 //     bridge that is smaller than the base unit says it the way people do: "g (250 g each)", never
@@ -36,29 +41,36 @@
 //     unit ('200' with Batch picked). 1 Batch, or 500 g of a kg item, logs at once. The words never
 //     blame a Unit that may be right: 'On hand shows none, so check the figure.'
 //   * The press that books a held waste must come at least 1.5 seconds after the press that held it
-//     (holdStep): a double tap or a double click never books it.
-//   * End of day asks in the base unit, as it always has (lineToken): a figure typed the way the sheet
-//     always asked is never read as batches or packs. Batch and the packs are at the top of the list.
+//     (holdStep): a double tap or a double click never books it. A press inside that gap says why
+//     nothing happened (holdWaitWords), never a dead button.
+//   * The figures beside an End of day box are in the box's Unit. On the base unit they are said in the
+//     base unit itself ('2,500 g', never '2.5 kg'), so '1' typed beside them is never read as 1 kg.
+//   * A logged message says an amount once: '1 Batch (384 fl oz) of Tomato sauce', never '..., 384 fl oz
+//     off stock' as well. The amount off stock is said only when it adds something ('0.5 Batch (384 fl
+//     oz), 192 fl oz off stock').
 //
 //   BATCH_TOKEN                                 the token of the Batch choice ('#batch')
 //   wasteUnitChoices(item, { currency })        [{ token, kind, label, oneBase, oneWords }] best first
 //   packsInOrder(item)                          its packs, the one people count in first (same on every screen)
 //   bestWasteToken(choices)                     the first choice's token (null for none)
-//   lineToken(choices, fixed, baseUnit)         a Unit picked, kept while the list holds it; else the base unit
+//   lineToken(choices, fixed, baseUnit)         the Unit a line or form is on: the one picked, kept while the list
+//                                               holds it; else the base unit (where every screen starts)
+//   phoneCountToken(row)                        the phone waste sheet's start: its count pack token (null: none)
 //   wasteQtyBase(qty, token, item)              base units for qty of the token; throws when it cannot
 //   wasteUnitLabel(token, item)                 the unit words stored on the waste row
 //   batchBase(item)                             one batch in base units, or null (bought or no yield)
 //   amountWords(qtyBase, baseUnit)              '384 fl oz', '2.27 kg', '5 lb', '24 each', '20 portions'
-//   amountInUnit(qtyBase, token, item)          a base amount in a picked unit: '2 batches, 768 fl oz'
+//   amountInUnit(qtyBase, token, item)          a base amount in the box's unit: '2 batches, 768 fl oz', '2,500 g'
 //   spokenUnit(code)                            'fl oz' for floz_us, 'qt' for qt_us; a code as it is
 //   unitWord(word, n)                           the word for n of it: 'cups' for 2, 'cup' for 1; 'kg' stays
-//   wasteQtyWords(row, baseUnit)                a waste log quantity: '2 kg', '1 Batch (384 fl oz), 384 fl oz off stock'
-//   wasteLoggedWords(row, baseUnit, name)       the logged message: '2 kg of Flour', '1 Batch (384 fl oz) of Tomato sauce, 384 fl oz off stock'
+//   wasteQtyWords(row, baseUnit)                a waste log quantity: '2 kg', '1 Batch (384 fl oz)', '0.5 kg, 500 g off stock'
+//   wasteLoggedWords(row, baseUnit, name)       the logged message: '2 kg of Flour', '1 Batch (384 fl oz) of Tomato sauce'
 //   wasteOverWords({ name, qty, qtyBase, onHand, token, baseUnit })  words when a waste takes off more than is on hand
 //   closeDownWasteLines(rows, typed, unitFor)   the End of day lines to book, each turned into base units
 //   closeDownOverWords(row, token, qtyBase, qty) words when an End of day line takes off more than is there
 //   closeDownHold(rows, lineOf)                 the End of day lines held for a second press, and their key
 //   holdStep(armed, key, now)                   a held waste's button: 'arm' | 'wait' (a double tap) | 'go'
+//   holdWaitWords(verb)                         what a press in the 'wait' gap says: 'Not logged yet. ...'
 //   armedFor(armed, key)                        the held waste now is the one pressed on once
 //   unitItemFromStock(item, batchByItem)        a Back Office stock item (data.js shape) as a unit item
 //   unitItemFromPhone(row)                      a Manager app item row (stock.items) as a unit item
@@ -290,50 +302,79 @@ export function wasteUnitChoices(item, { currency = null } = {}) {
 }
 
 /**
- * A base amount said in a picked unit, then in the base unit when that reads differently:
- * '2 batches, 768 fl oz', '2 x Bag, 10 lb', '0.77 kg, 768 g', '768 fl oz' (the base unit itself).
- * What the End of day lines show beside a Unit that is not the base unit.
+ * A base amount said in the Unit an End of day box is set to, then in the base unit when that reads
+ * differently: '2 batches, 768 fl oz', '2 x Bag, 10 lb', '0.77 kg, 768 g'. What the End of day lines
+ * show beside the box ('Made or delivered today', 'On hand').
+ * On the base unit (or none) it is said in the base unit itself, never scaled: '2,500 g' beside a box
+ * set to g, never '2.5 kg'; '160 oz', never '10 lb'; '4,000 ml', never '4 l' (review fix, round 4,
+ * 14 Dec 2026). A cook who reads '2.5 kg' beside a g box and types 1 meaning 1 kg books 1 g.
  */
 export function amountInUnit(qtyBase, token, item) {
   const base = item?.baseUnit;
+  const n = Number(qtyBase);
+  const inBase = Number.isFinite(n) ? withUnit(n, spokenUnit(base)) : '';
+  if (!token || normUnit(token) === normUnit(base)) return inBase;
   const baseWords = amountWords(qtyBase, base);
-  if (!token || normUnit(token) === normUnit(base)) return baseWords;
   let one;
-  try { one = wasteQtyBase(1, token, item); } catch { return baseWords; }
-  if (!(one > 0)) return baseWords;
-  const n = Number(qtyBase) / one;
+  try { one = wasteQtyBase(1, token, item); } catch { return inBase; }
+  if (!(one > 0)) return inBase;
+  const per = Number(qtyBase) / one;
   let head;
-  if (token === BATCH_TOKEN) head = withUnit(n, 'batch');
+  if (token === BATCH_TOKEN) head = withUnit(per, 'batch');
   else if (isFormatToken(token)) {
     const f = livePacks(item).find((x) => String(x.id) === tokenToFormatId(token));
-    head = `${numWords(n)} x ${String(f?.name || '').trim()}`;
-  } else head = withUnit(n, spokenUnit(token));
+    head = `${numWords(per)} x ${String(f?.name || '').trim()}`;
+  } else head = withUnit(per, spokenUnit(token));
   return head === baseWords ? head : `${head}, ${baseWords}`;
 }
 
 /**
- * The waste log's quantity: as typed, then what came off stock when it reads differently.
+ * The waste log's quantity: as typed, then what came off stock only when that adds something.
  * row: { qty, unit (the stored unit words), qtyBase }. '2 kg' (never '2 kg, 2 kg off stock'),
- * '1 Batch (384 fl oz), 384 fl oz off stock', '0.5 kg, 500 g off stock'. No base unit known: as typed.
+ * '1 Batch (384 fl oz)' (never '1 Batch (384 fl oz), 384 fl oz off stock'), '0.5 kg, 500 g off stock',
+ * '0.5 Batch (384 fl oz), 192 fl oz off stock'. No base unit known: as typed.
  */
 export function wasteQtyWords(row, baseUnit) {
   const { typed, off } = wasteQtyParts(row, baseUnit);
   return off ? `${typed}, ${off} off stock` : typed;
 }
 
-/** The amount as typed, and what came off stock only when that reads differently (else off is null). */
+/**
+ * Do these unit words say this size as a whole amount ('Batch (384 fl oz)' says '384 fl oz';
+ * 'Case (6 x 2 l), 12 l' says '12 l'; 'Box (11 kg)' does not say '1 kg')?
+ */
+function saysSize(words, size) {
+  const w = String(words ?? '').toLowerCase();
+  const s = String(size ?? '').toLowerCase().trim();
+  if (!s) return false;
+  for (let at = w.indexOf(s); at >= 0; at = w.indexOf(s, at + 1)) {
+    const before = at === 0 ? '' : w[at - 1];
+    const after = w[at + s.length] ?? '';
+    if ((!before || /[\s(,]/.test(before)) && (!after || /[\s),]/.test(after))) return true;
+  }
+  return false;
+}
+
+/**
+ * The amount as typed, and what came off stock only when it adds something (else off is null): not
+ * when it reads the same ('2 kg' for 2 kg typed as kg of a g item), and not for 1 Batch or 1 pack, whose
+ * words already say the size ('1 Batch (384 fl oz)', '1 Tub (64 fl oz)'). Review fix, round 4.
+ */
 function wasteQtyParts(row, baseUnit) {
   const typed = withUnit(row?.qty, spokenUnit(row?.unit)).trim();
   if (!baseUnit || row?.qtyBase == null || !Number.isFinite(Number(row.qtyBase)) || normUnit(row?.unit) === normUnit(baseUnit)) return { typed, off: null };
   const off = amountWords(row.qtyBase, baseUnit);
-  return { typed, off: off.toLowerCase() === typed.toLowerCase() ? null : off };
+  if (off.toLowerCase() === typed.toLowerCase()) return { typed, off: null };
+  if (Number(row?.qty) === 1 && saysSize(row?.unit, off)) return { typed, off: null };
+  return { typed, off };
 }
 
 /**
  * The message once a waste is logged (the POS Stock item path and the Manager app waste sheet), the
- * same rule as the Wastage log: the amount once when it reads the same ('2 kg of Flour', never '2 kg
- * of Flour. 2 kg came off stock.'), else what came off stock too ('1 Batch (384 fl oz) of Tomato
- * sauce, 384 fl oz off stock'). row: { qty, unit (the stored unit words), qtyBase }.
+ * same rule as the Wastage log: the amount once ('2 kg of Flour', never '2 kg of Flour. 2 kg came off
+ * stock.'; '1 Batch (384 fl oz) of Tomato sauce', never '..., 384 fl oz off stock'), else what came
+ * off stock too ('0.5 Batch (384 fl oz) of Tomato sauce, 192 fl oz off stock').
+ * row: { qty, unit (the stored unit words), qtyBase }.
  */
 export function wasteLoggedWords(row, baseUnit, name) {
   const { typed, off } = wasteQtyParts(row, baseUnit);
@@ -432,6 +473,17 @@ export function holdStep(armed, key, now = Date.now()) {
   return now - Number(armed.at || 0) < CONFIRM_GAP_MS ? 'wait' : 'go';
 }
 
+/**
+ * What a press in the 'wait' gap says (review fix, round 4): nothing is booked, and why, so a quick
+ * press never feels like a dead button. verb: 'log' (Wastage, the phone waste sheet), 'record' (the
+ * POS Stock item path) or 'book' (both End of day sheets).
+ */
+export function holdWaitWords(verb = 'log') {
+  if (verb === 'book') return 'Not booked yet. Check the red lines, then press Book anyway to book them.';
+  if (verb === 'record') return 'Not recorded yet. Check the figure, then press Record anyway to record it.';
+  return 'Not logged yet. Check the figure, then press Log anyway to log it.';
+}
+
 /** The held waste now is the one the person pressed on once (the button then says 'Log anyway'). */
 export const armedFor = (armed, key) => !!key && !!armed && armed.key === key;
 
@@ -442,19 +494,37 @@ export const bestWasteToken = (choices) => (Array.isArray(choices) && choices[0]
 export const wasteChoiceOf = (choices, token) => (Array.isArray(choices) ? choices.find((c) => c.token === token) || null : null);
 
 /**
- * The Unit of an End of day line (and of the Wastage form once an item is picked). fixed: the Unit the
- * person picked, or the one the line showed when a figure was first typed on it (the screens fix it
- * then). A fixed Unit stays, so a list that grows later (Wastage reading its items and batch sizes
- * after the sheet opened) never turns 100 fl oz into 100 batches. A fixed Unit the list no longer holds
- * falls back to the base unit, never to a bigger one.
- * Nothing fixed: the base unit (review fix, 14 Dec 2026). End of day always asked what is left in the
- * base unit, and the figures beside the box are in it, so a figure typed the way the sheet always
- * asked ('5' dough balls, '2' lb) is never read as 5 batches or 2 bags. Batch and the packs are at the
- * top of the list, one tap away.
+ * The Unit of an End of day line, the Wastage form, the POS Stock item path and the phone waste sheet.
+ * fixed: the Unit the person picked, or the one the line showed when a figure was first typed on it
+ * (End of day fixes it then), or the one a screen starts on (the phone: its count pack). A fixed Unit
+ * stays, so a list that grows later (Wastage reading its items and batch sizes after the sheet opened)
+ * never turns 100 fl oz into 100 batches. A fixed Unit the list no longer holds falls back to the base
+ * unit, never to a bigger one.
+ * Nothing fixed: the base unit (review fixes, 14 Dec 2026: End of day in round 3, Wastage and the POS
+ * in round 4). Every screen always asked in the base unit (the phone in its count pack), so a figure
+ * typed the way it always was ('5' dough balls, '2' lb) is never read as 5 batches or 2 bags, which
+ * the on hand hold cannot see when on hand covers it. Batch and the packs are at the top of the list,
+ * one tap away.
  */
 export function lineToken(choices, fixed, baseUnit) {
   if (fixed && wasteChoiceOf(choices, fixed)) return fixed;
   return wasteChoiceOf(choices, baseUnit) ? baseUnit : bestWasteToken(choices);
+}
+
+/**
+ * The Unit the phone waste sheet starts on (review fix, round 4): the item's count pack, the pack the
+ * phone always opened a waste on (count_pack: the count default, else the first pack read), as a token
+ * of the item's list; null when it has none, so the sheet starts on the base unit as it always did.
+ * row: a Manager app item row (stock.items). A server before waste by batch sends count_pack only:
+ * '@count', the token unitItemFromPhone gives it.
+ */
+export function phoneCountToken(row) {
+  const cp = row?.count_pack;
+  if (!cp || !(Number(cp.qty) > 0)) return null;
+  if (!Array.isArray(row.packs)) return '@count';
+  const name = String(cp.name || '').trim();
+  const hit = row.packs.find((p) => p && p.id != null && String(p.name || '').trim() === name && Number(p.qty ?? p.qty_in_base) === Number(cp.qty));
+  return hit ? `@${hit.id}` : null;
 }
 
 /**

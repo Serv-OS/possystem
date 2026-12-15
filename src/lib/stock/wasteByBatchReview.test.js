@@ -14,7 +14,8 @@
 //      and a count word is plural when the number is not 1 ('Batch (20 portions)').
 //   E. The phone End of day line: every figure has its unit, no raw float sum.
 //   F. The phone waste list works when only the batch sizes (or the unit bridges) did not load.
-//   G. The Wastage log never says the same amount twice ('2 kg', not '2 kg, 2 kg off stock').
+//   G. The Wastage log never says the same amount twice ('2 kg', not '2 kg, 2 kg off stock'; round 4:
+//      '1 Batch (384 fl oz)', not '1 Batch (384 fl oz), 384 fl oz off stock').
 //   H. With no count pack set, every screen picks the same first pack, whatever order it read them in.
 // Round 3 (wasteByBatchReview3.test.js) changed three things these tests pin: End of day lines start on
 // the base unit (lineToken), so the A tests pick Batch or the pack by hand; with none on hand only a
@@ -201,12 +202,13 @@ test('B. End of day: a figure typed before Wastage read its items keeps the Unit
 test('B. Wastage keeps End of day shut until it has read the items, and tells the sheet when batch sizes did not load', () => {
   const bo = read('src/backoffice/sections/Wastage.jsx');
   assert.match(bo, /<button onClick=\{\(\) => setCloseDown\(true\)\} disabled=\{loading\}[^\n]*>End of day<\/button>/);
-  assert.match(bo, /<FreshCloseDown siteId=\{locId\} unitItemOf=\{unitItemOf\} currency=\{siteCurrency\} batchError=\{batchError \|\| itemsError\}/);
+  // review round 4: the two failures are told apart (the items not loading takes the packs out too)
+  assert.match(bo, /<FreshCloseDown siteId=\{locId\} unitItemOf=\{unitItemOf\} currency=\{siteCurrency\} batchError=\{batchError\} itemsError=\{itemsError\}/);
   // a read that throws must not leave End of day shut for ever
   assert.match(bo, /\} catch \{\n[^\n]*\n\s+setItemsError\(true\); setBatchError\(true\); setLoading\(false\);/);
   const sheet = read('src/backoffice/sections/stock/FreshCloseDown.jsx');
-  assert.match(sheet, /export default function FreshCloseDown\(\{[^}]*batchError = false \}\)/);
-  assert.match(sheet, /\{batchError && <div[^\n]*>Batch sizes did not load, so Batch is not in the Unit lists\. Close this and open Wastage again to try again\.<\/div>\}/);
+  assert.match(sheet, /export default function FreshCloseDown\(\{[^}]*batchError = false, itemsError = false \}\)/);
+  assert.match(sheet, /: batchError && <div[^\n]*>Batch sizes did not load, so Batch is not in the Unit lists\. Close this and open Wastage again to try again\.<\/div>\}/);
 });
 
 // ── C. every unit that converts, as Wastage offered before ─────────────────────────────────────────
@@ -365,7 +367,9 @@ test('G. the Wastage log never says the same amount twice', () => {
   assert.equal(wasteQtyWords({ qty: 0.5, unit: 'kg', qtyBase: 500 }, 'g'), '0.5 kg, 500 g off stock');
   assert.equal(wasteQtyWords({ qty: 1, unit: 'qt_us', qtyBase: 32 }, 'floz_us'), '1 qt, 32 fl oz off stock');
   assert.equal(wasteQtyWords({ qty: 2, unit: 'dozen', qtyBase: 24 }, 'each'), '2 dozen, 24 each off stock');
-  assert.equal(wasteQtyWords({ qty: 1, unit: 'Batch (384 fl oz)', qtyBase: 384 }, 'floz_us'), '1 Batch (384 fl oz), 384 fl oz off stock');
+  // review round 4: 1 Batch already says its size, so it is not said again
+  assert.equal(wasteQtyWords({ qty: 1, unit: 'Batch (384 fl oz)', qtyBase: 384 }, 'floz_us'), '1 Batch (384 fl oz)');
+  assert.equal(wasteQtyWords({ qty: 0.5, unit: 'Batch (384 fl oz)', qtyBase: 192 }, 'floz_us'), '0.5 Batch (384 fl oz), 192 fl oz off stock');
   assert.equal(wasteQtyWords({ qty: 500, unit: 'g', qtyBase: 500 }, 'g'), '500 g', 'the base unit: as typed');
   assert.equal(wasteQtyWords({ qty: 4, unit: 'g', qtyBase: null }, null), '4 g', 'no item known: as typed');
   assert.match(read('src/backoffice/sections/Wastage.jsx'), /const qtyCell = \(w\) => wasteQtyWords\(w, /);

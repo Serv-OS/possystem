@@ -229,7 +229,8 @@ test('wiring: every screen that wastes a stock item uses the item\'s own Unit li
   const bo = read('src/backoffice/sections/Wastage.jsx');
   assert.doesNotMatch(bo, /<UnitOptions/, 'Back Office no longer offers every unit of the site');
   assert.match(bo, /\{choices\.map\(c => <option key=\{c\.token\} value=\{c\.token\}>\{c\.label\}<\/option>\)\}/);
-  assert.match(bo, /const pick = \(it\) => \{ setRow\(r => \(\{ \.\.\.r, item: it, qty: '', unit: bestWasteToken\(choicesOf\(it\)\) \|\| it\.baseUnit \}\)\);/, 'the best choice is picked first (and the Qty starts empty)');
+  // review round 4: the list is best first, but a picked item starts on its base unit (the unit Wastage always asked in)
+  assert.match(bo, /const pick = \(it\) => \{ setRow\(r => \(\{ \.\.\.r, item: it, qty: '', unit: lineToken\(choicesOf\(it\), null, it\.baseUnit\) \|\| it\.baseUnit \}\)\);/, 'the base unit is picked first (and the Qty starts empty)');
   assert.match(bo, /await logWaste\(\{ inventoryItemId: row\.item\.id, qty: row\.qty, unit: unitNow,/);
   assert.match(bo, /fetchBatchYields\(loc\)/);
   assert.match(bo, /<td style=\{\{ padding: '6px 8px', borderBottom: '1px solid var\(--bg2\)' \}\}>\{qtyCell\(w\)\}<\/td>/, 'the log says what came off stock');

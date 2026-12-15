@@ -204,7 +204,9 @@ test('4. the POS and phone logged messages say the amount once when it reads the
   assert.equal(wasteLoggedWords({ qty: 3, unit: 'each', qtyBase: 3 }, 'each', 'Lemons'), '3 each of Lemons');
   assert.equal(wasteLoggedWords({ qty: 2, unit: 'lb', qtyBase: 32 }, 'oz', 'Mozzarella'), '2 lb of Mozzarella');
   // when the amount off stock reads differently it is said once, after the name
-  assert.equal(wasteLoggedWords({ qty: 1, unit: 'Batch (384 fl oz)', qtyBase: 384 }, 'floz_us', 'Tomato sauce'), '1 Batch (384 fl oz) of Tomato sauce, 384 fl oz off stock');
+  // round 4: 1 Batch already says its size, so the size is not said again
+  assert.equal(wasteLoggedWords({ qty: 1, unit: 'Batch (384 fl oz)', qtyBase: 384 }, 'floz_us', 'Tomato sauce'), '1 Batch (384 fl oz) of Tomato sauce');
+  assert.equal(wasteLoggedWords({ qty: 2, unit: 'Batch (384 fl oz)', qtyBase: 768 }, 'floz_us', 'Tomato sauce'), '2 Batch (384 fl oz) of Tomato sauce, 768 fl oz off stock');
   assert.equal(wasteLoggedWords({ qty: 0.5, unit: 'kg', qtyBase: 500 }, 'g', 'Flour'), '0.5 kg of Flour, 500 g off stock');
   // the log keeps its own words
   assert.equal(wasteQtyWords({ qty: 2, unit: 'kg', qtyBase: 2000 }, 'g'), '2 kg');
@@ -302,7 +304,8 @@ test('7. holdStep: two presses in a row without a pause never book a held waste;
     assert.ok(at >= 0, `${f}: the hold uses holdStep`);
     assert.ok(at < part.indexOf(write), `${f}: before anything is written`);
     assert.match(part, /if \(step === 'arm'\) \{ ?\n?\s*set\w*Armed\(\{ key: [\w.]+, at: Date\.now\(\) \}\);/, `${f}: arming saves when`);
-    assert.match(part, /if \(step === 'wait'\) return;/, `${f}: a double tap does nothing`);
+    // round 4: a double tap books nothing, and says why (never a dead button)
+    assert.match(part, /if \(step === 'wait'\) \{ (showToast\?\.|setErr)\(holdWaitWords\('(log|record|book)'\)(, 'info')?\); return; \}/, `${f}: a double tap does nothing but say why`);
     assert.match(src, /armedFor\(/, `${f}: the button says 'anyway' only for the waste held`);
   }
 });
@@ -313,8 +316,9 @@ test('8. picking or clearing an item clears the figure, on Wastage and the phone
   assert.match(bo, /const pick = \(it\) => \{ setRow\(r => \(\{ \.\.\.r, item: it, qty: '', unit: /);
   assert.match(bo, /<button onClick=\{\(\) => \{ setRow\(r => \(\{ \.\.\.r, item: null, qty: '' \}\)\); setArmed\(null\); \}\}/);
   const phone = read('src/surfaces/manager/ManagerStock.jsx');
-  assert.match(phone, /onClick=\{\(\) => \{ setWasteItem\(i\); setWaste\(\(w\) => \(\{ \.\.\.w, qty: '', unit: null \}\)\); setWasteArmed\(null\); \}\}/);
-  assert.match(phone, /onClick=\{\(\) => \{ setWasteItem\(null\); setWastePin\(null\); setWaste\(\(w\) => \(\{ \.\.\.w, qty: '', unit: null \}\)\); setWasteArmed\(null\); \}\}[^\n]*>Cancel<\/button>/);
+  // round 4: and clear any words left from the last waste ('Not logged yet. ...')
+  assert.match(phone, /onClick=\{\(\) => \{ setWasteItem\(i\); setWaste\(\(w\) => \(\{ \.\.\.w, qty: '', unit: null \}\)\); setWasteArmed\(null\); setErr\(''\); \}\}/);
+  assert.match(phone, /onClick=\{\(\) => \{ setWasteItem\(null\); setWastePin\(null\); setWaste\(\(w\) => \(\{ \.\.\.w, qty: '', unit: null \}\)\); setWasteArmed\(null\); setErr\(''\); \}\}[^\n]*>Cancel<\/button>/);
   assert.match(read('src/components/PosWasteModal.jsx'), /const pickStock = \(i\) => \{ setStockItem\(i\); setStockQ\(''\); setStockQty\('1'\);/);
   // why it matters: '5' carried from Mozzarella (lb) to Tomato sauce would read as 5 batches
   assert.equal(wasteQtyBase(5, bestWasteToken(wasteUnitChoices(SAUCE, { currency: 'USD' })), SAUCE), 1920);

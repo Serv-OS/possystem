@@ -33,8 +33,8 @@
  * Waste by batch (14 Dec 2026, Peter: "waste 1 x whatever the batch is"): at a venue that runs stock
  * the pop up has a second path, Stock item, beside Menu item. Staff pick the stock item (a tub of
  * sauce made here), how much and the Unit: the item's own list from lib/stock/wasteUnits.js, Batch
- * first for an item made in house ('Batch (384 fl oz)'), the pack people count in first for a bought
- * one. It records through logWaste (lib/stock/waste.js), the Back Office Wastage writer, which works
+ * first in the list for an item made in house ('Batch (384 fl oz)'), the pack people count in first
+ * for a bought one. It records through logWaste (lib/stock/waste.js), the Back Office Wastage writer, which works
  * the amount out again from the database and posts the waste in one database call: the Training
  * Mode gate and the manager PIN answer work as for menu waste. The menu path is unchanged. Back
  * Office Wastage opens this pop up with stockItems={false}: its own form wastes stock items.
@@ -46,13 +46,18 @@
  * seconds after the one that held it (wasteUnits.holdStep), so a double tap never records a held
  * waste; the logged message says the amount once when it reads the same ('Waste logged: 2 kg of
  * Flour.'); a failed stock item read says only that it did not load, never 'No stock items found.'.
+ * Review fixes, round 4 (14 Dec 2026), the Stock item path only: the Unit starts on the item's base unit
+ * (wasteUnits.lineToken, the rule of every waste screen), so one tap never records a whole batch or
+ * case and '5' typed for dough balls is never 5 batches; Batch and the packs are at the top of the Unit
+ * list, one tap away. A tap on Record anyway inside the 1.5 second gap says why nothing was recorded
+ * (holdWaitWords). 'Waste logged: 1 Batch (384 fl oz) of Tomato sauce.' says the amount once.
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getActiveLocationSync } from '../lib/supabase';
 import { money, getActiveCurrencyCode } from '../lib/currency';
 import { logMenuItemWaste, fetchWasteLinks, previewMenuWaste, WASTE_REASONS, logWaste, fetchWasteStockItems } from '../lib/stock/waste';
-import { wasteUnitChoices, bestWasteToken, wasteChoiceOf, wasteQtyBase, wasteUnitLabel, wasteOverWords, wasteLoggedWords, holdStep, armedFor, amountWords, spokenUnit } from '../lib/stock/wasteUnits';
+import { wasteUnitChoices, lineToken, wasteQtyBase, wasteUnitLabel, wasteOverWords, wasteLoggedWords, holdStep, holdWaitWords, armedFor, amountWords, spokenUnit } from '../lib/stock/wasteUnits';
 import { listWasteProducts, wasteTag, stockPresence } from '../lib/stock/menuWaste';
 import { wasteTagText } from '../lib/stock/phase0Rules';
 import { useSiteStockContext } from '../lib/stock/siteContext';
@@ -178,7 +183,8 @@ export default function PosWasteModal({ open, onClose, locationId, showToast, st
     return (s ? list.filter((i) => String(i.name || '').toLowerCase().includes(s)) : list).slice(0, 100);
   }, [stockQ, stockList]);
   const stockChoices = useMemo(() => (stockItem ? wasteUnitChoices(stockItem.unitItem, { currency: getActiveCurrencyCode() }) : []), [stockItem]);
-  const stockToken = wasteChoiceOf(stockChoices, stockUnit) ? stockUnit : bestWasteToken(stockChoices);
+  // the Unit picked, else the item's base unit (round 4: every waste screen starts there; Batch and the packs top the list)
+  const stockToken = lineToken(stockChoices, stockUnit, stockItem?.unitItem?.baseUnit);
   const stockOff = useMemo(() => {
     if (!stockItem || !(Number(stockQty) > 0)) return null;
     try {
@@ -201,7 +207,7 @@ export default function PosWasteModal({ open, onClose, locationId, showToast, st
     if (!stockOff) { showToast?.(`That unit does not work for ${stockItem.name}. Pick one of the units in the list.`, 'error'); return; }
     const step = holdStep(stockArmed, stockArmKey);
     if (step === 'arm') { setStockArmed({ key: stockArmKey, at: Date.now() }); showToast?.(`${stockOff.over} Press Record anyway to record it.`, 'error'); return; }
-    if (step === 'wait') return;   // a double tap: the second tap never records a held waste
+    if (step === 'wait') { showToast?.(holdWaitWords('record'), 'info'); return; }   // a double tap never records a held waste, and says why
     const unitWords = wasteUnitLabel(stockToken, stockItem.unitItem);
     setBusy(true);
     try {

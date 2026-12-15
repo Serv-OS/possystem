@@ -32,6 +32,12 @@
 //     and the words do not blame the Unit (wasteUnits.closeDownOverWords).
 //   * Book anyway books only on a press at least 1.5 seconds after the one that held it
 //     (wasteUnits.holdStep): a double click never books a held line.
+// Review fixes, round 4 (14 Dec 2026):
+//   * On the base unit the figures beside the box are said in the base unit itself ('2,500 g' beside a
+//     box set to g, never '2.5 kg'; wasteUnits.amountInUnit), so '1' typed there is never meant as 1 kg.
+//   * A press on Book anyway inside the 1.5 second gap says why nothing was booked (holdWaitWords).
+//   * When Wastage could not read the stock items (itemsError) the sheet says Batch AND the packs are not
+//     in the Unit lists; when only the batch sizes did not load (batchError), that Batch is not.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useStore } from '../../../store';
@@ -39,11 +45,11 @@ import { stockApi } from '../../../lib/stock/stockApi';
 import { logCloseDownWaste } from '../../../lib/stock/waste';
 import ManagerPinPrompt from '../../../components/ManagerPinPrompt';
 import { Sheet, Btn, uiSv as ui, TableWrap, Th, Td, ErrorLine, EmptyLine } from './stockUi';
-import { wasteUnitChoices, lineToken, amountWords, amountInUnit, spokenUnit, closeDownWasteLines, closeDownHold, holdStep, armedFor } from '../../../lib/stock/wasteUnits';
+import { wasteUnitChoices, lineToken, amountWords, amountInUnit, spokenUnit, closeDownWasteLines, closeDownHold, holdStep, holdWaitWords, armedFor } from '../../../lib/stock/wasteUnits';
 
 const r3 = (v) => Math.round((Number(v) || 0) * 1000) / 1000;
 
-export default function FreshCloseDown({ siteId, onDone, onClose, unitItemOf = null, currency = null, batchError = false }) {
+export default function FreshCloseDown({ siteId, onDone, onClose, unitItemOf = null, currency = null, batchError = false, itemsError = false }) {
   const showToast = useStore((s) => s.showToast);
   const [rows, setRows] = useState(null);
   const [error, setError] = useState(null);
@@ -97,7 +103,7 @@ export default function FreshCloseDown({ siteId, onDone, onClose, unitItemOf = n
       showToast?.(`${hold.over.length === 1 ? '1 line takes' : `${hold.over.length} lines take`} off more than is there. Check the red lines, then press Book anyway.`, 'error');
       return;
     }
-    if (step === 'wait') return;   // a double click: the second press never books a held line
+    if (step === 'wait') { showToast?.(holdWaitWords('book'), 'info'); return; }   // a double click never books a held line, and says why
     setBusy(true);
     const res = await logCloseDownWaste({ lines, pin }, siteId);
     setBusy(false);
@@ -120,7 +126,9 @@ export default function FreshCloseDown({ siteId, onDone, onClose, unitItemOf = n
         <Btn kind="primary" onClick={() => book(null)} disabled={busy || !lines.length}>{busy ? 'Booking...' : confirming ? 'Book anyway' : 'Book as waste'}</Btn>
       </>}>
       <ErrorLine error={error} />
-      {batchError && <div style={{ fontSize:16, color: 'var(--amber, #e8a020)', marginBottom: 10 }}>Batch sizes did not load, so Batch is not in the Unit lists. Close this and open Wastage again to try again.</div>}
+      {/* review fix, round 4: the stock items not loading takes the packs out too, so the words say so */}
+      {itemsError ? <div style={{ fontSize:16, color: 'var(--amber, #e8a020)', marginBottom: 10 }}>The stock items did not load, so Batch and the packs are not in the Unit lists. Close this and open Wastage again to try again.</div>
+        : batchError && <div style={{ fontSize:16, color: 'var(--amber, #e8a020)', marginBottom: 10 }}>Batch sizes did not load, so Batch is not in the Unit lists. Close this and open Wastage again to try again.</div>}
       {rows === null && <div style={{ fontSize:16, color: 'var(--t3)' }}>Loading…</div>}
       {rows && rows.length === 0 && !error && <EmptyLine>No short life items made or delivered here today.</EmptyLine>}
       {rows && rows.length > 0 && (
