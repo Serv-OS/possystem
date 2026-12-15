@@ -1476,6 +1476,42 @@ const peerLiveItems = async (peerLocId) => {
   _peerLive.set(peerLocId, { at: Date.now(), rows });
   return rows;
 };
+/**
+ * Rule 12 at the other site: shareCopyNameCheck on that site's live names. A refusal (skip,
+ * keepName, keepArchived) is only ever given on names read in the last 5 seconds: when the
+ * minute's copy is older, it is read again first. So a venue that renames its own item in another
+ * tab (or in the Multi site menu) and presses Share again is not refused on the old names
+ * (15 Dec 2026 review). A share with no clash reads nothing more than before.
+ * Answers { check } (null when the name is free), or { failed: true } when the names could not be read.
+ */
+const PEER_NAMES_FRESH_MS = 5_000;
+const peerNameCheck = async (peerLocId, args) => {
+  let rows = await peerLiveItems(peerLocId);
+  if (!rows) return { failed: true, check: null };
+  let check = shareCopyNameCheck(rows, args);
+  const hit = _peerLive.get(peerLocId);
+  if (check && hit && Date.now() - hit.at > PEER_NAMES_FRESH_MS) {
+    _peerLive.delete(peerLocId);
+    rows = await peerLiveItems(peerLocId);
+    if (!rows) return { failed: true, check: null };
+    check = shareCopyNameCheck(rows, args);
+  }
+  return { failed: false, check };
+};
+/**
+ * keepName on a write that UPSERTS a copy: the copy keeps the names it has. They are written back
+ * as they are, never left out: menu_items.name is NOT NULL with no default, and Postgres checks
+ * that on the row it would insert BEFORE it looks for the existing one, so an upsert without a
+ * name is refused (23502) even for a row that is there. Leaving them out failed every later
+ * re-send to that site and unlinked its options (15 Dec 2026 review). `existing` is the copy as
+ * read just before (its probe selects every SHARE_NAME_COLUMNS column).
+ */
+const keepCopyNames = (row, existing) => {
+  for (const k of SHARE_NAME_COLUMNS) {
+    if (existing && existing[k] !== undefined) row[k] = existing[k];
+    else delete row[k];
+  }
+};
 const notePeerWrite = (peerLocId, row) => {
   const hit = _peerLive.get(peerLocId);
   if (!hit || !row?.id) return;
@@ -1675,7 +1711,7 @@ const shareModifierGroupsToLocation = async (groupIds, sourceLocId, peerLocId, o
     let subIds;
     try { subIds = await peerIdMapsFor(sourceLocId, peerLocId); }
     catch (e) { console.warn('[shareModifierGroups] venue setup unreadable, sub-item skipped', peerItemId, e?.message || e); return null; }
-    const { data: existingSub, error: probeErr } = await supabase.from('menu_items').select('id, cat, name, menu_name, archived').eq('id', peerItemId).maybeSingle();
+    const { data: existingSub, error: probeErr } = await supabase.from('menu_items').select('id, cat, name, menu_name, receipt_name, kitchen_name, archived').eq('id', peerItemId).maybeSingle();
     if (probeErr) { console.warn('[shareModifierGroups] could not check the peer sub-item, skipped', peerItemId, probeErr); return null; }
     const subScope = scope || 'shared';
     // An EDIT refreshes what follows an edit; a share/re-send writes what a
@@ -1716,15 +1752,14 @@ const shareModifierGroupsToLocation = async (groupIds, sourceLocId, peerLocId, o
     // anyway). An existing copy keeps its name, or stays archived, rather than take a taken name.
     const subName = itemDisplayName(SHARE_NAME_COLUMNS.some((k) => peerSub[k] !== undefined) ? peerSub : (existingSub || si)).trim();
     if (inNameRule({ type: peerSub.type })) {
-      const peerRows = await peerLiveItems(peerLocId);
-      if (!peerRows) { unmappedSub.push(`sub item ${si.name} (the names there could not be checked, try again)`); seenItems.delete(peerItemId); return null; }
-      const check = shareCopyNameCheck(peerRows, { name: subName, type: peerSub.type, ownIds: [peerItemId], masterId: subMasterId,
+      const { failed, check } = await peerNameCheck(peerLocId, { name: subName, type: peerSub.type, ownIds: [peerItemId], masterId: subMasterId,
         existing: existingSub, restoring: !!existingSub?.archived && peerSub.archived === false });
+      if (failed) { unmappedSub.push(`sub item ${si.name} (the names there could not be checked, try again)`); seenItems.delete(peerItemId); return null; }
       if (check) {
         const linked = check.action === 'skip';
         nameTaken.push(shareNameWords({ venue: await venueNameOf(peerLocId), name: subName, check, existing: existingSub, subItemLinked: linked }));
         if (linked) { linkedInstead.set(peerItemId, check.clash.id); return check.clash.id; }
-        if (check.action === 'keepName') for (const k of SHARE_NAME_COLUMNS) delete peerSub[k];
+        if (check.action === 'keepName') keepCopyNames(peerSub, existingSub);
         if (check.action === 'keepArchived') delete peerSub.archived;
       }
     }
@@ -2066,7 +2101,7 @@ export const setMenuItemScope = async (item, newScope, _depth = 0) => {
       // written here, on a deliberate share, never on an edit. A probe that
       // FAILS skips the peer: treating it as "new" clobbered overrides.
       // (15 Dec 2026: read before the groups are copied, so a copy the name rule stops copies nothing.)
-      const { data: existingPeer, error: probeErr } = await supabase.from('menu_items').select('id, cat, name, menu_name, archived').eq('id', peerId).maybeSingle();
+      const { data: existingPeer, error: probeErr } = await supabase.from('menu_items').select('id, cat, name, menu_name, receipt_name, kitchen_name, archived').eq('id', peerId).maybeSingle();
       if (probeErr) { console.warn('[setMenuItemScope] could not check the peer row, skipped', peerLocId, probeErr); skippedPeers++; continue; }
       const allowed = new Set(resendFields(newScope, { exists: !!existingPeer, lockPricing: !!(item.lockPricing ?? item.lock_pricing) }));
       // Rule 12 at the peer (lib/menuRules.js shareCopyNameCheck, 15 Dec 2026 review): never a
@@ -2076,10 +2111,10 @@ export const setMenuItemScope = async (item, newScope, _depth = 0) => {
       const copyName = itemDisplayName(baseRow).trim();
       let nameCheck = null;
       if (inNameRule({ type: baseRow.type })) {
-        const peerRows = await peerLiveItems(peerLocId);
-        if (!peerRows) { skippedPeers++; continue; }
         const restoring = !!existingPeer?.archived && allowed.has('archived') && carryResendOnly(item).archived === false;
-        nameCheck = shareCopyNameCheck(peerRows, { name: copyName, type: baseRow.type, ownIds: [peerId], masterId, existing: existingPeer, restoring });
+        const named = await peerNameCheck(peerLocId, { name: copyName, type: baseRow.type, ownIds: [peerId], masterId, existing: existingPeer, restoring });
+        if (named.failed) { skippedPeers++; continue; }
+        nameCheck = named.check;
         if (nameCheck) nameTaken.push(shareNameWords({ venue: await venueNameOf(peerLocId), name: copyName, check: nameCheck, existing: existingPeer }));
         if (nameCheck?.action === 'skip') continue;
       }
@@ -2127,7 +2162,7 @@ export const setMenuItemScope = async (item, newScope, _depth = 0) => {
         master_id: masterId,
         updated_at: new Date().toISOString(),
       };
-      if (nameCheck?.action === 'keepName') for (const k of SHARE_NAME_COLUMNS) delete peerRow[k];
+      if (nameCheck?.action === 'keepName') keepCopyNames(peerRow, existingPeer);
       if (nameCheck?.action === 'keepArchived') delete peerRow.archived;
       for (const u of [...remapped.unmapped, ...pm.unmapped]) unmappedAll.push(`${peerLocId}|${ids.nameOf(u)}`);
       for (const u of (modIdMap.unmapped || [])) unmappedAll.push(`${peerLocId}|${u}`);
@@ -2354,10 +2389,10 @@ export const propagateScopedEdit = async (fullItem, changedKeys = null) => {
     const renaming = writesName && sib.archived !== true
       && itemDisplayName(patch).trim().toLowerCase() !== itemDisplayName(sib).trim().toLowerCase();
     if (copyInNameRule && (renaming || restoring)) {
-      const peerRows = await peerLiveItems(sib.location_id);
-      if (!peerRows) { failed.push({ id: sib.id, venue, error: 'the item names there could not be checked, so nothing was changed. Save it again in a minute' }); continue; }
       const nextName = itemDisplayName(writesName ? patch : sib).trim();
-      const check = shareCopyNameCheck(peerRows, { name: nextName, type: fieldOf(fullItem, 'type') ?? 'simple', ownIds: [sib.id], masterId, existing: sib, restoring });
+      const named = await peerNameCheck(sib.location_id, { name: nextName, type: fieldOf(fullItem, 'type') ?? 'simple', ownIds: [sib.id], masterId, existing: sib, restoring });
+      if (named.failed) { failed.push({ id: sib.id, venue, error: 'the item names there could not be checked, so nothing was changed. Save it again in a minute' }); continue; }
+      const { check } = named;
       if (check) {
         nameTaken.push(shareNameWords({ venue, name: nextName, check, existing: sib }));
         if (check.action === 'keepName') for (const k of SHARE_NAME_COLUMNS) delete patch[k];

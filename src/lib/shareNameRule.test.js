@@ -6,7 +6,9 @@
 // York; a rename at the owning site put a taken name on York's copy.
 //
 // Driven end to end through the REAL db.js, with lib/supabase.js replaced by a stub (as
-// msm/msmShareGate.test.js does); the database is msm/fakeClient.js, which keeps the 1,000 row cap.
+// msm/msmShareGate.test.js does); the database is msm/fakeClient.js, which keeps the 1,000 row cap
+// and here also refuses a menu_items row with no name (NOT NULL, no default), as live does: an
+// upsert that leaves the name out fails even for a row that is already there.
 // A company with one site never reaches these paths (no other site); a company with three is used.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -38,6 +40,7 @@ function world(menuItems, modifierGroups = []) {
     menu_items: menuItems, modifier_groups: modifierGroups,
     menu_categories: [], menus: [], tax_rates: [], tax_profiles: [], print_centres: [], print_routing: [],
   }, {
+    notNull: { menu_items: ['name'] },
     // No Multi site menu here (before 20261017c, or a company not switched on): the engine as before.
     rpcs: { msm_managed_at: () => ({ data: null, error: { code: 'PGRST202', message: 'Could not find the function' } }) },
   });
@@ -128,6 +131,83 @@ test('a rename at the owning site never puts a taken name on a copy; the copy ke
   const r2 = await db.propagateScopedEdit(c.db.menu_items.find((x) => x.id === 'm-mocha'), ['description']);
   assert.equal(r2.ok, true);
   assert.equal(c.db.menu_items.find((x) => x.id === `m-mocha_${sfx(YORK)}`).description, 'Now with cocoa');
+});
+
+test('a copy that kept its name still gets every re-send: a new size, a description, Sharing again', async () => {
+  // Leeds renamed Mocha to Flat white; York has its own Flat white, so York's copy kept "Mocha".
+  const c = world([
+    item('m-mocha', LEEDS, 'Flat white', { scope: 'shared', org_id: ORG, master_id: 'm-mocha', description: 'v2' }),
+    item('m-mocha-l', LEEDS, 'Large', { parent_id: 'm-mocha', scope: 'shared', org_id: ORG, master_id: 'm-mocha-l', pricing: { base: 4 } }),
+    item(`m-mocha_${sfx(YORK)}`, YORK, 'Mocha', { scope: 'shared', org_id: ORG, master_id: 'm-mocha', receipt_name: 'MOCHA', kitchen_name: 'Moc' }),
+    item(`m-mocha_${sfx(HULL)}`, HULL, 'Mocha', { scope: 'shared', org_id: ORG, master_id: 'm-mocha' }),
+    item('york-fw', YORK, 'Flat white'),
+  ]);
+  fresh(c);
+  const r = await db.setMenuItemScope(c.db.menu_items.find((x) => x.id === 'm-mocha'), 'shared');
+  assert.equal(r.ok, true);
+  assert.equal(r.skippedPeers, 0, 'York is reached, not "run it again"');
+  assert.equal(r.createdCount, 2, 'York and Hull');
+  const york = c.db.menu_items.find((x) => x.id === `m-mocha_${sfx(YORK)}`);
+  assert.deepEqual([york.name, york.menu_name, york.receipt_name, york.kitchen_name], ['Mocha', 'Mocha', 'MOCHA', 'Moc'], 'every name York\'s copy had, kept');
+  assert.equal(york.description, 'v2', 'the rest of the re-send reached York');
+  const yorkLarge = c.db.menu_items.find((x) => x.id === `m-mocha-l_${sfx(YORK)}`);
+  assert.ok(yorkLarge, 'the new size reached York');
+  assert.equal(yorkLarge.parent_id, `m-mocha_${sfx(YORK)}`);
+  assert.equal(c.db.menu_items.find((x) => x.id === `m-mocha_${sfx(HULL)}`).name, 'Flat white', 'Hull follows the rename');
+  assert.deepEqual(pairsAt(c, YORK), []);
+  assert.deepEqual(r.nameTaken, ['The copy at York kept its name "Mocha": York already has its own product called "Flat white". Two items at one site cannot share a name. Rename one of them, then save again.']);
+  // And again: the same answer every time, never a failure.
+  db.clearShareMemos();
+  const again = await db.setMenuItemScope(c.db.menu_items.find((x) => x.id === 'm-mocha'), 'shared');
+  assert.equal(again.skippedPeers, 0);
+  assert.equal(c.db.menu_items.find((x) => x.id === `m-mocha_${sfx(YORK)}`).name, 'Mocha');
+});
+
+test('a group edit that renames a sub item onto a name York has: York\'s option keeps its link to York\'s copy', async () => {
+  // Leeds renamed its sauce to "Hot Chick Miso Mayo". York's copy is still "Garlic Mayo" (egg), and
+  // York has its own "Hot Chick Miso Mayo" (sesame, its own picture). Found by name, York's option
+  // would show the sesame item's picture, allergens and 86: the fault this branch fixes.
+  const c = world([
+    item('m-burger', LEEDS, 'Burger', { scope: 'shared', org_id: ORG, master_id: 'm-burger', assigned_modifier_groups: [{ groupId: 'g-sauce' }] }),
+    item('m-mayo', LEEDS, 'Hot Chick Miso Mayo', { type: 'subitem', sold_alone: false, pricing: { base: 0.5 }, scope: 'shared', org_id: ORG, master_id: 'm-mayo' }),
+    item(`m-mayo_${sfx(YORK)}`, YORK, 'Garlic Mayo', { type: 'subitem', sold_alone: false, allergens: ['egg'], scope: 'shared', org_id: ORG, master_id: 'm-mayo' }),
+    item('york-hcmm', YORK, 'Hot Chick Miso Mayo', { type: 'subitem', sold_alone: false, allergens: ['sesame'], image: 'york-hcmm.jpg' }),
+  ], [
+    { id: 'g-sauce', location_id: LEEDS, name: 'Sauce', min: 0, max: 1, selection_type: 'single', sort_order: 0, options: [{ id: 'o-mayo', name: 'Hot Chick Miso Mayo', price: 0.5, itemId: 'm-mayo' }] },
+    { id: `g-sauce_${sfx(YORK)}`, location_id: YORK, name: 'Sauce', min: 0, max: 1, selection_type: 'single', sort_order: 0, options: [{ id: 'o-mayo', name: 'Garlic Mayo', price: 0.5, itemId: `m-mayo_${sfx(YORK)}` }] },
+  ]);
+  fresh(c);
+  const r = await db.propagateModifierGroupEdit(c.db.modifier_groups.find((g) => g.id === 'g-sauce'));
+  assert.equal(r.ok, true);
+  const yorkCopy = c.db.menu_items.find((x) => x.id === `m-mayo_${sfx(YORK)}`);
+  assert.equal(yorkCopy.name, 'Garlic Mayo', 'York\'s copy kept its name');
+  assert.deepEqual(yorkCopy.allergens, [], 'and still got the edit');
+  const yorkOpt = c.db.modifier_groups.find((g) => g.id === `g-sauce_${sfx(YORK)}`).options[0];
+  assert.equal(yorkOpt.itemId, `m-mayo_${sfx(YORK)}`, 'linked to York\'s copy, never left to be found by name');
+  const yorkOwn = c.db.menu_items.find((x) => x.id === 'york-hcmm');
+  assert.deepEqual([yorkOwn.name, yorkOwn.allergens, yorkOwn.image], ['Hot Chick Miso Mayo', ['sesame'], 'york-hcmm.jpg'], 'York\'s own item untouched');
+  assert.deepEqual(pairsAt(c, YORK), []);
+  assert.deepEqual(r.nameTaken.length, 1);
+  assert.match(r.nameTaken[0], /^The copy at York kept its name "Garlic Mayo"/);
+});
+
+test('a refusal is never given on old names: York renames its own item in another tab, Share again works', async () => {
+  const c = world([item('m-latte', LEEDS, 'Latte'), item('york-latte', YORK, 'Latte')]);
+  fresh(c);
+  const first = await db.setMenuItemScope(c.db.menu_items.find((x) => x.id === 'm-latte'), 'shared');
+  assert.equal(first.nameTaken.length, 1, 'refused at York');
+  // Within the minute the names are kept: someone at York renames its Latte (another tab, or the
+  // Multi site menu), which this tab never sees.
+  const york = c.db.menu_items.find((x) => x.id === 'york-latte');
+  york.name = 'York Latte'; york.menu_name = 'York Latte';
+  const realNow = Date.now;
+  Date.now = () => realNow() + 10_000;
+  try {
+    const again = await db.setMenuItemScope(c.db.menu_items.find((x) => x.id === 'm-latte'), 'shared');
+    assert.deepEqual(again.nameTaken, [], 'not refused on the old names');
+    assert.ok(c.db.menu_items.some((x) => x.id === `m-latte_${sfx(YORK)}`), 'York gets its copy');
+  } finally { Date.now = realNow; }
+  assert.deepEqual(pairsAt(c, YORK), []);
 });
 
 test('Global: an unarchive never brings a copy back beside a live item of its name', async () => {
