@@ -494,6 +494,14 @@ test('importDoneWords: the pop up never says every row is imported when some wer
     { tone: 'warn', words: 'Done, with 1 note. 2 of 3 rows imported. 1 row did not go in.' });
   assert.deepEqual(R.importDoneWords({ status: 'done', progress: { done: 4, refused: [{ row_no: 5000002, location_id: 's', error: 'x' }] } }),
     { tone: 'warn', words: 'Done, with 1 note. 4 rows imported.' });
+  // the pop up shows the notes right below its line and has no See all notes button: it never points at one
+  const fifty = { status: 'done', progress: { done: 1200, total: 1200, refused: Array.from({ length: 50 }, (_, i) => ({ row_no: i + 2, error: 'Bad unit.' })) } };
+  for (const full of [null, { refusedRows: 50, siteNotes: 0, rowsExact: false }, { refusedRows: 50, siteNotes: 0, rowsExact: false, total: 73 }]) {
+    const w = R.importDoneWords(fifty, full);
+    assert.match(w.words, /1,200 rows read, and some did not go in\. The notes are listed below\.$/, 'while loading, after a failed read, or past the pages read');
+    assert.doesNotMatch(w.words, /See all notes/);
+  }
+  assert.match(R.importStripWords(fifty, 'x.csv').words, /See all notes for each one\./, 'the strip keeps it: it has that button');
   assert.deepEqual(R.importFinishedToast({ status: 'done', progress: { done: 3 } }), { words: 'Import finished. The list is up to date.', tone: 'success' });
   assert.deepEqual(R.importFinishedToast({ status: 'done', progress: { refused: [{ row_no: 2 }] } }, 'above the items'), { words: 'Import finished, with notes. See them in the strip above the items.', tone: 'warning' });
 });
@@ -610,9 +618,12 @@ test('the modals: the contract words and the calls', () => {
   assert.match(imp, /importDoneWords\(job, notes && !notes\.loading \? fullCounts\(notes\) : null\)/);
   assert.match(imp, /\{step === 'running' && \(done \|\| failed\) && <ImportNotesPanel notes=\{notes\} fileName=\{file\?\.name \|\| ''\} \/>\}/);
   assert.doesNotMatch(imp, /done \? 'Done\. Every row is imported\.'/);
-  for (const f of ['CompanyItemList.jsx', '../suppliers/SupplierItemsTab.jsx']) {
-    const list = has(f, ['<ImportRunningStrip key={bgImport.queueId} queueId={bgImport.queueId} jobId={bgImport.jobId} fileName={bgImport.fileName} agreedRows={bgImport.agreedRows}', 'onStarted={startBgImport}', 'jobId: v.jobId || null', 'agreedRows: Number(v.agreedRows) || 0']);
-    assert.match(list, /onFinished=\{\(job\) => \{ refresh\(\);/, `${f}: the list is read again the moment the import finishes`);
+  for (const [f, place] of [['CompanyItemList.jsx', "useKeptImport('items')"], ['../suppliers/SupplierItemsTab.jsx', 'useKeptImport(s.id ? `supplier:${s.id}` : \'\')']]) {
+    const list = has(f, ['<ImportRunningStrip key={bgImport.queueId} queueId={bgImport.queueId} jobId={bgImport.jobId} fileName={bgImport.fileName} agreedRows={bgImport.agreedRows}', 'onStarted={startBgImport}',
+      `const { bgImport, startBgImport, endBgImport, firstFinish } = ${place};`, 'onDismiss={endBgImport}']);
+    // the import is kept outside the page (lib/stock/importTracker.js): opening an item or another tab never loses it
+    assert.doesNotMatch(list, /const \[bgImport, setBgImport\] = useState/, `${f}: never held only by the page`);
+    assert.match(list, /onFinished=\{\(job\) => \{ if \(!firstFinish\(bgImport\.queueId\)\) return; refresh\(\);/, `${f}: the list is read again the moment the import finishes, the toast once`);
   }
   const strip = has('ImportRunningStrip.jsx', ['pollJobs(stockApi, [queueId]', 'importStripWords(job, fileName, notes && !notes.loading ? fullCounts(notes) : null)', "label: 'OK'", 'useImportNotes(job, jobId, { needCounts: agreedRows > 0 })', '<ImportNotesPanel notes={notes} fileName={fileName} />', 'agreedImportWords(agreedRows, notes.counts)']);
   assert.doesNotMatch(strip, /job\?\.status === 'done' \? noteRows/, 'a stopped import shows its notes too');

@@ -130,8 +130,13 @@ test('the panel, the strip and the pop up: one list of notes, to read, copy and 
   const panel = src('ImportNotesPanel.jsx');
   for (const w of ['>Copy<', '>Download CSV<', 'downloadCsv(notesFileName(fileName), toCsv(notesCsvRows(notes, { siteName }), NOTE_HEADERS))',
     'navigator.clipboard.writeText(notesText(notes, fileName, { siteName }))', 'noteRows(notes, { siteName })', 'const siteName = sc.siteName;', 'notesCountWords(notes)',
-    'const reading = !!notes.loading && !notes.rowsExact;', 'disabled={reading}']) assert.ok(panel.includes(w), w);
+    'const { reading, cut, canRetry } = notesReadState(notes);', 'disabled={reading}', '{canRetry && <Btn small onClick={notes.retry}>Try again</Btn>}',
+    "{cut ? ' Could not read the full list, so these are the first ones only.' : ''}"]) assert.ok(panel.includes(w), w);
   const hook = src('useImportNotes.js');
+  // a failed full read can be read again: the attempt is part of the read's key, so Try again reads once more
+  assert.match(hook, /const key = kept && jobId && \(!kept\.rowsExact \|\| needCounts\) \? `\$\{jobId\}\|\$\{job\.status\}\|\$\{needCounts \? 1 : 0\}\|\$\{attempt\}` : null;/);
+  assert.match(hook, /const retry = useCallback\(\(\) => setAttempt\(\(a\) => a \+ 1\), \[\]\);/);
+  assert.match(hook, /return read\.key === key && read\.state \? \{ \.\.\.read\.state, retry \} : \{ \.\.\.kept, loading: true \};/);
   assert.match(hook, /readEveryNote\(stockApi, jobId, job, \{ needCounts \}\)/);
   assert.match(hook, /\(!kept\.rowsExact \|\| needCounts\)/, 'read at 50 notes, or for the counts of a file with agreed terms');
   assert.match(hook, /job\.status === 'done' \|\| job\.status === 'failed'/, 'a stopped import shows its notes too');
@@ -141,6 +146,25 @@ test('the panel, the strip and the pop up: one list of notes, to read, copy and 
     assert.doesNotMatch(s, /[–—]/, `${f}: no long dash`);
     assert.doesNotMatch(s, /\btill\b/i, `${f}: POS, never till`);
   }
+});
+
+test('notesReadState: Try again only when the full read failed and only the first notes are in hand', async () => {
+  const retry = () => {};
+  const kept = job(Array.from({ length: 50 }, (_, i) => ({ row_no: i + 2, error: 'Bad unit.' })));
+  const failed = await N.readEveryNote(api([{ row_no: 2, kind: 'item', action: 'change', problem: 'Bad unit.' }], { failOn: 1 }), 'job-1', kept);
+  assert.equal(failed.rowsExact, false);
+  assert.ok(failed.error);
+  assert.deepEqual(N.notesReadState({ ...failed, retry }), { reading: false, cut: true, canRetry: true }, 'the pop up and the strip offer Try again');
+  assert.deepEqual(N.notesReadState(failed), { reading: false, cut: true, canRetry: false }, 'no retry handed in: no button');
+  assert.deepEqual(N.notesReadState({ ...N.keptNotes(kept), loading: true }), { reading: true, cut: false, canRetry: false }, 'while reading: Copy and Download wait');
+  // under 50 notes every one is in hand: a failed counts read (agreed terms) is never "the first ones only"
+  const small = { notes: [{ row_no: 3, error: 'Bad unit.' }], rowsExact: true, error: new Error('fetch failed'), retry };
+  assert.deepEqual(N.notesReadState(small), { reading: false, cut: false, canRetry: false });
+  assert.deepEqual(N.notesReadState({ notes: [], rowsExact: true, loading: true }), { reading: false, cut: false, canRetry: false });
+  assert.deepEqual(N.notesReadState(null), { reading: false, cut: false, canRetry: false });
+  // the read that follows Try again: the whole list, nothing cut
+  const again = await N.readEveryNote(api([{ row_no: 2, kind: 'item', action: 'change', problem: 'Bad unit.' }]), 'job-1', kept);
+  assert.deepEqual(N.notesReadState({ ...again, retry }), { reading: false, cut: false, canRetry: false });
 });
 
 // ── 20270128a: the job's own count of every note ──────────────────────────────────────────────────

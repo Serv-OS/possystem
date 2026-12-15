@@ -45,6 +45,7 @@ import CategoriesModal from './CategoriesModal';
 import AddItemModal from './AddItemModal';
 import ImportModal from './ImportModal';
 import ImportRunningStrip from './ImportRunningStrip';
+import { useKeptImport } from './useKeptImport';
 import CopySiteModal from './CopySiteModal';
 
 const PAGE = 100;
@@ -342,10 +343,10 @@ export default function CompanyItemList({ orgCtx, onOpen }) {
   const setF = (k, v) => { setFilt((f) => ({ ...f, [k]: v })); setTicked(new Set()); };
 
   const closeModal = () => setModal(null);
-  // 5.12.203: the import running in the background (kept by the page while it is open: these screens
-  // use no browser storage, so a reload forgets the strip; the import itself still finishes)
-  const [bgImport, setBgImport] = useState(null);
-  const startBgImport = useCallback((v) => setBgImport(v && v.queueId != null ? { queueId: v.queueId, jobId: v.jobId || null, fileName: v.fileName || '', agreedRows: Number(v.agreedRows) || 0 } : null), []);
+  // 5.12.203: the import running in the background. Kept while Back Office is open (useKeptImport), so
+  // opening an item or another section and coming back shows the strip and every note again, until OK.
+  // These screens use no browser storage, so a reload forgets the strip; the import itself still finishes.
+  const { bgImport, startBgImport, endBgImport, firstFinish } = useKeptImport('items');
   const sub = oneId
     ? `What ${oneName} stocks, at its own price, cost and par.`
     : 'One company list. The Sites column shows where each item is stocked. Click it to change.';
@@ -462,8 +463,8 @@ export default function CompanyItemList({ orgCtx, onOpen }) {
 
       {bgImport && (
         <ImportRunningStrip key={bgImport.queueId} queueId={bgImport.queueId} jobId={bgImport.jobId} fileName={bgImport.fileName} agreedRows={bgImport.agreedRows}
-          onFinished={(job) => { refresh(); if (job?.status === 'done') { const t = importFinishedToast(job); toast(t.words, t.tone); } }}
-          onDismiss={() => setBgImport(null)} />
+          onFinished={(job) => { if (!firstFinish(bgImport.queueId)) return; refresh(); if (job?.status === 'done') { const t = importFinishedToast(job); toast(t.words, t.tone); } }}
+          onDismiss={endBgImport} />
       )}
 
       {editor && (ticked.size > 0 || jobs.length > 0) && (

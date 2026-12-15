@@ -120,6 +120,19 @@ export function fullCounts(state) {
   return { refusedRows: rows, siteNotes: sites, rowsExact: state.rowsExact !== false };
 }
 
+/**
+ * Where the panel is with the full list: { reading, cut, canRetry }. reading: the full list is on its
+ * way (50 kept), so Copy and Download wait for it. cut: it could not be read, so the first notes are
+ * shown and the panel says so; canRetry: Try again can read it again (state.retry from useImportNotes).
+ * Under 50 notes the list in hand is every note, so it is never cut, whatever else was read.
+ */
+export function notesReadState(state) {
+  const whole = !state || state.rowsExact !== false;
+  const reading = !!state?.loading && !whole;
+  const cut = !!state?.error && !state?.loading && !whole;
+  return { reading, cut, canRetry: cut && typeof state?.retry === 'function' };
+}
+
 const listOf = (source) => (Array.isArray(source) ? source : Array.isArray(source?.notes) ? source.notes : keptOf(source));
 
 /**

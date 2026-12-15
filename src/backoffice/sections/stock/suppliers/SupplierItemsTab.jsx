@@ -35,6 +35,7 @@ import ChangePricesModal from '../items/ChangePricesModal';
 import { useSiteTaxWords } from '../useSiteRegion';
 import ImportModal from '../items/ImportModal';
 import ImportRunningStrip from '../items/ImportRunningStrip';
+import { useKeptImport } from '../items/useKeptImport';
 import { importFinishedToast } from '../../../../lib/stock/itemListRules';
 import PauseModal from '../items/PauseModal';
 import SupplierItemSitesPopover from './SupplierItemSitesPopover';
@@ -54,9 +55,10 @@ export default function SupplierItemsTab({ detail, reload }) {
   const [ticked, setTicked] = useState(() => new Set());
   const [modal, setModal] = useState(null); // 'prices' | 'import' | 'pause' | 'agreed'
   const [exporting, setExporting] = useState(false);
-  // the price list import running behind the tab (the strip): { queueId, jobId, fileName, agreedRows }
-  const [bgImport, setBgImport] = useState(null);
-  const startBgImport = useCallback((v) => setBgImport(v && v.queueId != null ? { queueId: v.queueId, jobId: v.jobId || null, fileName: v.fileName || '', agreedRows: Number(v.agreedRows) || 0 } : null), []);
+  // the price list import running behind the tab (the strip): { queueId, jobId, fileName, agreedRows }.
+  // Kept while Back Office is open, for this supplier (useKeptImport): another tab, an item or another
+  // section and back shows the strip and every note again, until OK.
+  const { bgImport, startBgImport, endBgImport, firstFinish } = useKeptImport(s.id ? `supplier:${s.id}` : '');
 
   const editor = sc.canEditCompany('purchasing');
   const canImport = editor && sc.canEditCompany('inventory');
@@ -150,8 +152,8 @@ export default function SupplierItemsTab({ detail, reload }) {
 
       {bgImport && (
         <ImportRunningStrip key={bgImport.queueId} queueId={bgImport.queueId} jobId={bgImport.jobId} fileName={bgImport.fileName} agreedRows={bgImport.agreedRows}
-          onFinished={(job) => { refresh(); reload?.(); if (job?.status === 'done') { const t = importFinishedToast(job, 'above the items'); showToast?.(t.words, t.tone); } }}
-          onDismiss={() => setBgImport(null)} />
+          onFinished={(job) => { if (!firstFinish(bgImport.queueId)) return; refresh(); reload?.(); if (job?.status === 'done') { const t = importFinishedToast(job, 'above the items'); showToast?.(t.words, t.tone); } }}
+          onDismiss={endBgImport} />
       )}
 
       {error && !rows.length ? <div style={ui.card}><ErrorLine error={error} /></div>
