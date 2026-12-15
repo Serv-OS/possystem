@@ -9,6 +9,12 @@
 //     same figures twice. Approve is ONE call with a manager PIN (manager-approve
 //     stock.count_approve, approve_stock_count in the database). Any staff PIN opens the sheet.
 //   * Waste: pick an item, the amount, a reason, PIN. Stock comes off at once.
+//   * Waste by batch (14 Dec 2026): the Unit is the item's own list (lib/stock/wasteUnits.js, the same
+//     rules as Back Office): 'Batch (384 fl oz)' first for an item made in house, the count pack first
+//     for a bought one, then the base unit, the units of the same kind said at this venue and the
+//     item's unit bridges. stock.items sends every pack, the unit bridges and the batch; a server
+//     before this sends the count pack only, and the phone then offers that pack and the base unit
+//     as before. qty_base is worked out here and the line says what comes off stock.
 //   * v5.11.96 (multi site stock Drop 3): waste over the venue's set value asks for a manager PIN (the
 //     database asks; manager-approve proves the PIN and passes only the PIN holder on). A count over
 //     the second approval value shows 'Waiting for a second approval': the second approval is given in
@@ -19,6 +25,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { managerApprove } from '../../lib/manager/data';
 import { queueEntry, pendingEntries, flushEntries, findByCode, toBaseQty, qtyWords, phoneStockNotReady, pinAsked } from '../../lib/manager/stockPhone';
+import { wasteUnitChoices, bestWasteToken, wasteChoiceOf, wasteQtyBase, wasteUnitLabel, unitItemFromPhone, amountWords, spokenUnit } from '../../lib/stock/wasteUnits';
 import { Header, SectionTitle, mono } from './ui';
 import { useLayout } from './useLayout';
 
@@ -29,6 +36,8 @@ const newId = () => (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUI
 
 export default function ManagerStock({ ctx, onClose }) {
   const { loc } = ctx;
+  // the venue's currency says which units people say there (lb and oz in the US); none: the item's unit says
+  const currency = ctx?.snap?.currency || ctx?.snap?.money?.currency || null;
   const L = useLayout();
   const [pin, setPin] = useState('');
   const [pinEntry, setPinEntry] = useState('');
@@ -44,7 +53,7 @@ export default function ManagerStock({ ctx, onClose }) {
   const [pending, setPending] = useState(0);
   const [approvePin, setApprovePin] = useState('');
   const [wasteItem, setWasteItem] = useState(null);
-  const [waste, setWaste] = useState({ qty: '', inPacks: true, reason: REASONS[0], note: '' });
+  const [waste, setWaste] = useState({ qty: '', unit: null, reason: REASONS[0], note: '' });
   const [wastePin, setWastePin] = useState(null);     // v5.11.96: { kind, words } when the database asks for a manager PIN
   const [wasteMgr, setWasteMgr] = useState('');
   const [waiting, setWaiting] = useState('');        // v5.11.96: 'Waiting for a second approval. Over £500.'
@@ -149,19 +158,29 @@ export default function ManagerStock({ ctx, onClose }) {
     setCount(null); setItems([]); setApprovePin(''); setAreas(null);
   };
 
+  // waste by batch: the picked item's Unit choices, best first, and what the typed amount takes off stock
+  const wasteUnit = useMemo(() => (wasteItem ? unitItemFromPhone(wasteItem) : null), [wasteItem]);
+  const wasteChoices = useMemo(() => wasteUnitChoices(wasteUnit, { currency }), [wasteUnit, currency]);
+  const wasteToken = wasteChoiceOf(wasteChoices, waste.unit) ? waste.unit : bestWasteToken(wasteChoices);
+  const wasteBase = useMemo(() => {
+    if (!wasteUnit || String(waste.qty ?? '').trim() === '' || !(Number(waste.qty) > 0)) return null;
+    try { return Math.round(wasteQtyBase(Number(waste.qty), wasteToken, wasteUnit) * 10000) / 10000; } catch { return null; }
+  }, [wasteUnit, waste.qty, wasteToken]);
+
   const logWaste = async (managerPin = null) => {
-    const base = toBaseQty(waste.qty, wasteItem, waste.inPacks);
+    const base = wasteBase;
     if (!base) { setErr('Type how much was wasted'); return; }
     setBusy(true);
-    const r = await call('stock.waste', wasteItem.id, { id: waste.id || newId(), qty: Number(waste.qty), unit: waste.inPacks && wasteItem.count_pack ? wasteItem.count_pack.name : wasteItem.base_unit, qty_base: base, reason: waste.reason, note: waste.note || null, ...(managerPin ? { manager_pin: managerPin } : {}) });
+    const unitWords = wasteUnitLabel(wasteToken, wasteUnit);
+    const r = await call('stock.waste', wasteItem.id, { id: waste.id || newId(), qty: Number(waste.qty), unit: unitWords, qty_base: base, reason: waste.reason, note: waste.note || null, ...(managerPin ? { manager_pin: managerPin } : {}) });
     setBusy(false);
     // v5.11.96 (Drop 3, J5): over the set value the database asks for a manager PIN
     const asked = pinAsked(r);
     if (asked) { setWastePin({ kind: asked, words: r.error }); setWasteMgr(''); return; }
     if (!r?.ok) { setErr(r?.error || 'Not recorded'); return; }
     setWastePin(null);
-    setMsg(`${qtyWords(base, wasteItem)} of ${wasteItem.name} logged as waste.`);
-    setWasteItem(null); setWaste({ qty: '', inPacks: true, reason: REASONS[0], note: '' });
+    setMsg(`${waste.qty} ${spokenUnit(unitWords)} of ${wasteItem.name} logged as waste. ${amountWords(base, wasteItem.base_unit)} came off stock.`);
+    setWasteItem(null); setWaste({ qty: '', unit: null, reason: REASONS[0], note: '' });
   };
 
   if (!pin) {
@@ -247,7 +266,7 @@ export default function ManagerStock({ ctx, onClose }) {
                 <CameraScan onCode={onCode} />
               </div>
               <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>
-                {(search.trim() ? shown : []).slice(0, 30).map((i) => <button key={i.id} onClick={() => setWasteItem(i)} className="sv-glass" style={{ ...btn(), textAlign: 'left' }}>{i.name} <span style={{ color: 'var(--t3)', fontWeight: 500 }}>{i.base_unit}</span></button>)}
+                {(search.trim() ? shown : []).slice(0, 30).map((i) => <button key={i.id} onClick={() => { setWasteItem(i); setWaste((w) => ({ ...w, unit: null })); }} className="sv-glass" style={{ ...btn(), textAlign: 'left' }}>{i.name} <span style={{ color: 'var(--t3)', fontWeight: 500 }}>{spokenUnit(i.base_unit)}</span></button>)}
                 {busy && <div style={{ color: 'var(--t3)', ...mono }}>Loading…</div>}
                 <button onClick={() => { setMode(null); setSearch(''); }} style={btn('var(--t3)')}>Back</button>
               </div>
@@ -258,10 +277,11 @@ export default function ManagerStock({ ctx, onClose }) {
               <div style={{ fontSize: 15, fontWeight: 800 }}>{wasteItem.name}</div>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                 <input type="number" inputMode="decimal" min="0" step="any" value={waste.qty} onChange={(e) => setWaste((w) => ({ ...w, qty: e.target.value }))} placeholder="How much" style={{ ...box, width: 120, ...mono }} />
-                {wasteItem.count_pack
-                  ? <select value={waste.inPacks ? 'pack' : 'base'} onChange={(e) => setWaste((w) => ({ ...w, inPacks: e.target.value === 'pack' }))} style={{ ...box, width: 'auto' }}><option value="pack">{wasteItem.count_pack.name}</option><option value="base">{wasteItem.base_unit}</option></select>
-                  : <span style={{ color: 'var(--t3)' }}>{wasteItem.base_unit}</span>}
+                {wasteChoices.length > 1
+                  ? <select aria-label="Unit" value={wasteToken || ''} onChange={(e) => setWaste((w) => ({ ...w, unit: e.target.value }))} style={{ ...box, width: 'auto' }}>{wasteChoices.map((c) => <option key={c.token} value={c.token}>{c.label}</option>)}</select>
+                  : <span style={{ color: 'var(--t3)' }}>{wasteChoices[0]?.label || spokenUnit(wasteItem.base_unit)}</span>}
               </div>
+              {wasteBase != null && <div style={{ fontSize: 13, color: 'var(--t2)' }}>Takes {amountWords(wasteBase, wasteItem.base_unit)} off stock.</div>}
               <select value={waste.reason} onChange={(e) => setWaste((w) => ({ ...w, reason: e.target.value }))} style={box}>{REASONS.map((r) => <option key={r}>{r}</option>)}</select>
               <input value={waste.note} onChange={(e) => setWaste((w) => ({ ...w, note: e.target.value }))} placeholder="Note (optional)" style={box} />
               {wastePin && (

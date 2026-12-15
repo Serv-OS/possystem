@@ -908,6 +908,13 @@ Deno.serve(async (req) => {
         if (body.list) {
           res = await rpc('stock_fresh_closedown_list', { p_loc: loc, p_day: day, p_actor: actor });
           if (!res.error) res = { data: { day, rows: Array.isArray(res.data) ? res.data : (res.data?.rows || []) } };
+          // Waste by batch (14 Dec 2026): each line's packs, unit bridges and batch ride along, so the
+          // phone offers 'Batch (384 fl oz)' and the packs as Back Office does. If that read fails the
+          // lines go as before and the phone asks in the base unit, as it always has.
+          if (!res.error && res.data.rows.length) {
+            const units = await stockPhone.unitsFor(sb, loc, res.data.rows.map((r: any) => r.inventory_item_id));
+            if (!units.error) res = { data: { day, rows: res.data.rows.map((r: any) => ({ ...r, ...(units.byItem[r.inventory_item_id] || {}) })) } };
+          }
         } else {
           let approver: any = null;
           if (body.manager_pin) {

@@ -12,7 +12,10 @@
 //   save(sb, loc, countId, entries)         entries saved as you go: each with the time it was counted
 //   approve(sb, loc, countId, who, pinner)  the areas marked complete, the opening costs, then ONE
 //                                           database call; the PIN holder is stored on the count
-//   items(sb, loc, offset)                  every live item, 500 a page (waste needs no count)
+//   items(sb, loc, offset)                  every live item, 500 a page (waste needs no count), with
+//                                           what its waste Unit choices need (unitsFor)
+//   unitsFor(sb, loc, ids, opts)            per item: every live pack, its unit bridges and its batch
+//                                           (what its batch or prep recipe makes): waste by batch
 //   waste(sb, loc, body, who)               a stock item waste through stock_record_waste
 //
 // Counted time: the phone sends when each figure was typed. A figure saved late (a dropped signal)
@@ -36,6 +39,8 @@
 //     before it the reads fall back to every pack, as today).
 //   * The opening costs come from stock_opening_costs (20261021a); the approver's PIN holder is
 //     written to stock_counts.approved_by_staff_id and approved_by_staff_name.
+
+import { batchYieldByItem, BATCH_RECIPE_TYPES } from './stockBatchYield.js';
 
 export const PAGE = 500;
 export const MAX_ENTRIES = 200;
@@ -245,19 +250,73 @@ export async function sheet(sb, loc, countId, offset = 0) {
   };
 }
 
+/**
+ * Waste by batch (14 Dec 2026): what the phone's waste Unit choices need for each item, worked out on
+ * the phone by src/lib/stock/wasteUnits.js (the browser's one copy of the rules):
+ *   packs:   [{ id, name, qty, is_count_default }]   every live pack
+ *   bridges: [{ from_qty, from_unit, to_qty, to_unit }]  its live unit bridges
+ *   batch:   { yield_qty, yield_unit } | null        what ONE batch makes (a made item's batch or prep
+ *                                                     recipe, _shared/stockBatchYield.js), null for a bought item
+ * kinds: { [itemId]: 'MADE' | 'PURCHASED' } when the caller read them; otherwise they are read here.
+ * packRows: the item_packaging_formats rows when the caller read them (items() does, for count_pack).
+ * Ids go 100 a request and every read is paged past the row cap. A failed read is an error, never
+ * "no packs" or "no batch". Answer: { byItem: { [id]: { kind, packs, bridges, batch } } } or { error }.
+ */
+export async function unitsFor(sb, loc, itemIds, { kinds = null, packRows = null } = {}) {
+  const ids = [...new Set((itemIds || []).filter(isUuid))];
+  if (!ids.length) return { byItem: {} };
+  const [packRes, bridgeRes, recipeRes, kindRes] = await Promise.all([
+    packRows ? Promise.resolve({ data: packRows, error: null }) : readPacks(sb, loc, ids),
+    liveOrAll((live) => readIn(ids, (part) => liveFilter(sb.from('inventory_item_conversions')
+      .select('id, inventory_item_id, from_qty, from_unit, to_qty, to_unit').eq('location_id', loc).in('inventory_item_id', part), live).order('id'))),
+    liveOrAll((live) => readIn(ids, (part) => liveFilter(sb.from('recipes')
+      .select('id, output_item_id, yield_qty, yield_unit, recipe_type, updated_at').eq('location_id', loc).in('output_item_id', part)
+      .in('recipe_type', BATCH_RECIPE_TYPES), live).order('id'))),
+    kinds ? Promise.resolve({ data: null, error: null })
+      : readIn(ids, (part) => sb.from('inventory_items').select('id, kind').eq('location_id', loc).in('id', part).order('id')),
+  ]);
+  if (packRes.error) return { error: 'could not read the packs' };
+  if (bridgeRes.error) return { error: 'could not read the unit bridges' };
+  if (recipeRes.error) return { error: 'could not read the batch sizes' };
+  if (kindRes.error) return { error: 'could not read the items' };
+  const kindOf = kinds || Object.fromEntries((kindRes.data || []).map((r) => [r.id, r.kind || null]));
+  const batchBy = batchYieldByItem(recipeRes.data || []);
+  const byItem = {};
+  for (const id of ids) byItem[id] = { kind: kindOf[id] || null, packs: [], bridges: [], batch: null };
+  for (const p of packRes.data || []) {
+    if (!byItem[p.inventory_item_id]) continue;
+    byItem[p.inventory_item_id].packs.push({ id: p.id, name: p.name, qty: Number(p.qty_in_base), is_count_default: p.is_count_default === true });
+  }
+  for (const b of bridgeRes.data || []) {
+    if (!byItem[b.inventory_item_id]) continue;
+    byItem[b.inventory_item_id].bridges.push({ from_qty: Number(b.from_qty), from_unit: b.from_unit, to_qty: Number(b.to_qty), to_unit: b.to_unit });
+  }
+  for (const [id, y] of Object.entries(batchBy)) {
+    if (byItem[id] && String(byItem[id].kind || '').toUpperCase() !== 'PURCHASED') byItem[id].batch = { yield_qty: y.yieldQty, yield_unit: y.yieldUnit };
+  }
+  return { byItem };
+}
+
 /** Every live tracked item of the venue, 500 a page (for waste: no count is opened). */
 export async function items(sb, loc, offset = 0) {
   // v5.11.96 (Drop 3): company_ref rides along (a transfer request names the company item)
   const read = (cols) => sb.from('inventory_items').select(cols).eq('location_id', loc)
     .is('archived_at', null).eq('is_tracked', true).order('name').order('id').range(offset, offset + PAGE - 1);
-  let { data, error } = await read('id, name, base_unit, sku, barcode, company_ref');
-  if (error && isMissingNewColumn(error)) ({ data, error } = await read('id, name, base_unit, sku, barcode'));
+  let { data, error } = await read('id, name, base_unit, kind, sku, barcode, company_ref');
+  if (error && isMissingNewColumn(error)) ({ data, error } = await read('id, name, base_unit, kind, sku, barcode'));
   if (error) return { error: 'could not read the items' };
   const ids = (data || []).map((i) => i.id);
   const { data: packs, error: pErr } = await readPacks(sb, loc, ids);
   if (pErr) return { error: 'could not read the packs' };
   const packBy = packsByItem(packs);
-  return { more: (data || []).length === PAGE, items: (data || []).map((i) => ({ id: i.id, name: i.name, base_unit: i.base_unit, sku: i.sku, barcode: i.barcode, company_ref: i.company_ref || null, count_pack: packBy[i.id] || null })) };
+  // waste by batch: every pack, the unit bridges and the batch, for the Unit choice
+  const units = await unitsFor(sb, loc, ids, { kinds: Object.fromEntries((data || []).map((i) => [i.id, i.kind || null])), packRows: packs || [] });
+  if (units.error) return { error: units.error };
+  return {
+    more: (data || []).length === PAGE,
+    items: (data || []).map((i) => ({ id: i.id, name: i.name, base_unit: i.base_unit, sku: i.sku, barcode: i.barcode, company_ref: i.company_ref || null, count_pack: packBy[i.id] || null,
+      kind: i.kind || null, packs: units.byItem[i.id]?.packs || [], bridges: units.byItem[i.id]?.bridges || [], batch: units.byItem[i.id]?.batch || null })),
+  };
 }
 
 const isUniqueClash = (error) => !!error && (String(error.code || '') === '23505' || /duplicate key value/i.test(String(error.message || '')));
