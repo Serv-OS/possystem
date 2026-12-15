@@ -1,7 +1,7 @@
 /** kitchen.test.js — Manager Kitchen below-par + batch status. Run: `node --test` */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { belowPar, bySupplier, batchStatus, groupBatches, roundQty, qtyText, orderPacksFor, orderValue, phoneReceiveSeed, recvFromReceipts } from './kitchen.js';
+import { belowPar, bySupplier, batchStatus, groupBatches, roundQty, qtyText, orderPacksFor, orderValue, phoneReceiveSeed, recvFromReceipts, batchSubWords, HELD_LINE_WORDS } from './kitchen.js';
 
 const NOW = 1_800_000_000_000;
 const min = (n) => NOW - n * 60000;
@@ -172,19 +172,43 @@ test('Drop 3: forecast edits need a reason when the figure changes (the database
 });
 
 // 15 Dec 2026 (review): the phone's Receive sheet never starts a booked line at 0
-test('phoneReceiveSeed: a line with packs in on an open order starts with them, booked; others with what is still to come', () => {
+test('phoneReceiveSeed: a line with packs in on an open order starts with them, booked; a line with none then is held at 0', () => {
   const lines = [
     { id: 'a', qtyPacks: 3, qtyReceived: 3, unitPrice: 4 },
     { id: 'b', qtyPacks: 2, qtyReceived: 0, unitPrice: 9 },
     { id: 'c', qtyPacks: 4, qtyReceived: 1, unitPrice: 1 },
   ];
+  // round 2: one try booked a and c in one stock call, so b was counted as none then: 0, locked (it started
+  // at the 2 still to come, and Receive booked them)
   assert.deepEqual(phoneReceiveSeed(lines), {
     a: { qtyPacks: 3, unitPrice: 4, booked: true },
-    b: { qtyPacks: 2, unitPrice: 9 },
+    b: { qtyPacks: 0, unitPrice: 9, booked: true, held: true },
     c: { qtyPacks: 1, unitPrice: 1, booked: true },
+  });
+  // nothing booked on the order: every line starts with what is still to come, as before
+  assert.deepEqual(phoneReceiveSeed([{ id: 'x', qtyPacks: 2, qtyReceived: 0, unitPrice: 9 }, { id: 'y', qtyPacks: 1, qtyReceived: 0, unitPrice: 3 }]), {
+    x: { qtyPacks: 2, unitPrice: 9 }, y: { qtyPacks: 1, unitPrice: 3 },
+  });
+  // the snapshot's bookedPacks (an order part booked): a line whose order line did not save is booked by its key
+  assert.deepEqual(phoneReceiveSeed([{ id: 'x', qtyPacks: 2, qtyReceived: 0, bookedPacks: 2, unitPrice: 9 }, { id: 'y', qtyPacks: 1, qtyReceived: 0, bookedPacks: 0, unitPrice: 3 }]), {
+    x: { qtyPacks: 2, unitPrice: 9, booked: true }, y: { qtyPacks: 0, unitPrice: 3, booked: true, held: true },
   });
   assert.deepEqual(phoneReceiveSeed(null), {});
   // Receive again after the stock was booked: the sheet shows exactly the receipts sent then
-  assert.deepEqual(recvFromReceipts([{ line_id: 'b', qty_packs: 1, unit_price: 8 }], lines).b, { qtyPacks: 1, unitPrice: 8 });
+  assert.deepEqual(recvFromReceipts([{ line_id: 'b', qty_packs: 1, unit_price: 8 }], lines.slice(1, 2)).b, { qtyPacks: 1, unitPrice: 8 });
   assert.deepEqual(recvFromReceipts([{ line_id: 'a', qty_packs: 3, unit_price: 4 }], lines).a, { qtyPacks: 3, unitPrice: 4, booked: true });
+  assert.doesNotMatch(HELD_LINE_WORDS, /[\u2013\u2014]|\btill\b/i);
+});
+
+// 15 Dec 2026 (review): a made to order cook is never due, so its row has no time line
+test('batchSubWords: done, overdue and due as before; a made to order cook says no time at all', () => {
+  const b = { dueTime: '10:00', assignee: 'Sam' };
+  assert.equal(batchSubWords(b, 'done', '09:40'), '✓ logged 09:40 · Sam');
+  assert.equal(batchSubWords(b, 'overdue'), 'overdue · due 10:00');
+  assert.equal(batchSubWords(b, 'due'), 'due 10:00');
+  assert.equal(batchSubWords({}, 'due'), 'today');
+  assert.equal(batchSubWords(b, 'toOrder'), '', 'never "due 10:00" over "Made to order here: no batch"');
+  // every made to order cook groups as toOrder, so the row is drawn with no time line
+  const g = groupBatches([{ id: 'm', madeToOrder: true, dueAtMs: 0, dueTime: '10:00' }], 1000);
+  assert.deepEqual(g.toOrder.map((x) => batchSubWords(x, x.status)), ['']);
 });

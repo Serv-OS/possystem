@@ -15,6 +15,7 @@ import {
   opsHeartbeat, opsRegisterDevice, opsPinLogin,
   fetchTempUnits, fetchSchedules, fetchReadings, submitReading,
   fetchExpectedDeliveries, checkDelivery, fetchAlerts, createMaintenance, fetchMaintenance, ackAlert,
+  NOT_FINISHED_ACCEPT_WORDS, NOT_FINISHED_FOOTER,
 } from '../lib/ops/data';
 import { fetchTodayChecklists, openRun, completeTask, signOffRun, uploadChecklistPhoto } from '../lib/ops/checklists';
 import {
@@ -564,14 +565,19 @@ function DeliveryCheck({ loc, operator, row, onDone }) {
   const tempC = toStoredC(raw, dUnit);
   const ACCEPT_MAX = 8;   // chilled delivery threshold (FSA)
   const rejectAboveC = us ? fToC(45) : ACCEPT_MAX;
-  const overTemp = tempC != null && tempC > rejectAboveC;
-  const checkBand = us && tempC != null && !overTemp && tempC > fToC(41);
+  // 15 Dec 2026 (review): a check whose stock is booked (bookedId) finishes that record: the reading of the
+  // first check is kept and shown, no temperature is asked again (checkDelivery never stores a second one),
+  // there is no advice to reject, and the words say why Reject is off.
+  const keptC = row.delivery?.status === 'accepted' ? (row.delivery.temperatureC ?? null) : tempC;
+  const kept = keptC != null ? displayTemp(keptC, dUnit).label : null;
+  const overTemp = !bookedId && tempC != null && tempC > rejectAboveC;
+  const checkBand = !bookedId && us && tempC != null && !overTemp && tempC > fToC(41);
   const decide = async (accept) => {
-    if (tempC == null) { setErr('Enter the delivery temperature'); return; }
+    if (!bookedId && tempC == null) { setErr('Enter the delivery temperature'); return; }
     setBusy(true); setErr('');
     const { data, error } = await checkDelivery({
       poId: po.id, supplierId: po.supplierId, deliveryUnitId: null,   // no probe unit needed; gate by threshold
-      temperatureC: tempC, accept, operatorId: operator?.id, operatorName: operator?.name,
+      temperatureC: bookedId ? keptC : tempC, accept, operatorId: operator?.id, operatorName: operator?.name,
       corrective: accept ? null : { action: 'rejected_delivery', description: 'Delivery over temperature' },
       rejectionReason: accept ? null : (us ? 'Over 45°F on arrival' : `Over ${ACCEPT_MAX}°C on arrival`),
       deliveryId: bookedId,
@@ -585,23 +591,32 @@ function DeliveryCheck({ loc, operator, row, onDone }) {
   return (
     <div style={L.s.capKeypad}>
       <Header title={po.reference || 'Delivery'} sub="Goods-in check" onBack={onDone} />
-      <div className="sv-glass" style={{ padding: 18, marginBottom: 14, textAlign: 'center' }}>
-        <div style={{ fontSize: 44, fontWeight: 800, color: overTemp ? 'var(--red)' : checkBand ? 'var(--orn)' : tempC != null ? 'var(--grn)' : 'var(--t2)', ...mono }}>{raw ? `${raw}°${dUnit}` : <span style={{ color: 'var(--t4)' }}>—</span>}</div>
-        <div style={{ fontSize: 12, color: 'var(--t3)', ...mono }}>{us ? 'accept chilled at 41°F or below, reject above 45°F' : `accept chilled ≤ ${ACCEPT_MAX}°C`}</div>
-      </div>
-      {tempC != null && <div style={{ textAlign: 'center', fontSize: 13, fontWeight: 700, color: overTemp ? 'var(--red)' : checkBand ? 'var(--orn)' : 'var(--grn)', marginBottom: 12 }}>{overTemp ? 'Recommend REJECT — over temperature' : checkBand ? 'Above 41°F: accept only foods the Food Code allows at 45°F' : 'OK to accept'}</div>}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 10 }}>
-        {['1', '2', '3', '4', '5', '6', '7', '8', '9', '-', '0', '.'].map(k => (
-          <button key={k} onClick={() => setRaw(r => (k === '.' && r.includes('.') ? r : k === '-' ? (r.startsWith('-') ? r.slice(1) : '-' + r) : (r + k)).slice(0, 6))}
-            className="sv-glass" style={{ height: 52, fontSize: 20, fontWeight: 700, cursor: 'pointer', color: 'var(--t1)', border: '1px solid var(--bdr)', ...mono }}>{k}</button>
-        ))}
-      </div>
+      {bookedId ? (
+        <div className="sv-glass" style={{ padding: 18, marginBottom: 14, textAlign: 'center' }}>
+          <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--orn)', lineHeight: 1.45 }}>{NOT_FINISHED_ACCEPT_WORDS}</div>
+          {kept && <div style={{ fontSize: 13, color: 'var(--t3)', marginTop: 8, ...mono }}>Checked at {kept}</div>}
+        </div>
+      ) : (
+        <>
+          <div className="sv-glass" style={{ padding: 18, marginBottom: 14, textAlign: 'center' }}>
+            <div style={{ fontSize: 44, fontWeight: 800, color: overTemp ? 'var(--red)' : checkBand ? 'var(--orn)' : tempC != null ? 'var(--grn)' : 'var(--t2)', ...mono }}>{raw ? `${raw}°${dUnit}` : <span style={{ color: 'var(--t4)' }}>—</span>}</div>
+            <div style={{ fontSize: 12, color: 'var(--t3)', ...mono }}>{us ? 'accept chilled at 41°F or below, reject above 45°F' : `accept chilled ≤ ${ACCEPT_MAX}°C`}</div>
+          </div>
+          {tempC != null && <div style={{ textAlign: 'center', fontSize: 13, fontWeight: 700, color: overTemp ? 'var(--red)' : checkBand ? 'var(--orn)' : 'var(--grn)', marginBottom: 12 }}>{overTemp ? 'Recommend REJECT: over temperature' : checkBand ? 'Above 41°F: accept only foods the Food Code allows at 45°F' : 'OK to accept'}</div>}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 10 }}>
+            {['1', '2', '3', '4', '5', '6', '7', '8', '9', '-', '0', '.'].map(k => (
+              <button key={k} onClick={() => setRaw(r => (k === '.' && r.includes('.') ? r : k === '-' ? (r.startsWith('-') ? r.slice(1) : '-' + r) : (r + k)).slice(0, 6))}
+                className="sv-glass" style={{ height: 52, fontSize: 20, fontWeight: 700, cursor: 'pointer', color: 'var(--t1)', border: '1px solid var(--bdr)', ...mono }}>{k}</button>
+            ))}
+          </div>
+        </>
+      )}
       {err && <div style={{ color: 'var(--red)', fontSize: 13, marginTop: 10 }}>{err}</div>}
       <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
         <button onClick={() => decide(false)} disabled={busy || !!bookedId} className="btn btn-red" style={{ flex: 1, padding: 14, fontWeight: 800, borderRadius: 14, opacity: bookedId ? 0.5 : 1 }}>Reject</button>
-        <button onClick={() => decide(true)} disabled={busy || tempC == null} className="btn btn-acc" style={{ flex: 1, padding: 14, fontWeight: 800, borderRadius: 14, opacity: tempC == null ? 0.5 : 1 }}>{busy ? '…' : 'Accept → stock'}</button>
+        <button onClick={() => decide(true)} disabled={busy || (!bookedId && tempC == null)} className="btn btn-acc" style={{ flex: 1, padding: 14, fontWeight: 800, borderRadius: 14, opacity: !bookedId && tempC == null ? 0.5 : 1 }}>{busy ? '…' : 'Accept → stock'}</button>
       </div>
-      <div style={{ fontSize: 11, color: 'var(--t3)', textAlign: 'center', marginTop: 8, ...mono }}>Accept receives the PO into stock. Reject posts no stock.</div>
+      <div style={{ fontSize: 11, color: 'var(--t3)', textAlign: 'center', marginTop: 8, ...mono }}>{bookedId ? NOT_FINISHED_FOOTER : 'Accept receives the PO into stock. Reject posts no stock.'}</div>
     </div>
   );
 }

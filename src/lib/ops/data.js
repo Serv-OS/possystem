@@ -438,6 +438,18 @@ export const fetchExpectedDeliveries = async (locationId = null) => {
 /** The words when a goods in check whose stock is booked is turned away (checkDelivery). */
 export const BOOKED_NOT_REJECTED = 'This delivery is already booked into stock, so it cannot be turned away now. Press Accept again to finish it.';
 
+/**
+ * 15 Dec 2026 (review): the words on the Ops tablet's check screen for a goods in record whose stock is
+ * booked while its order is not finished (the list says "Not finished: press Accept"). No temperature is
+ * asked again (the first check's reading is kept), Reject is off, and Accept finishes the order with the
+ * figures booked then (receivePurchaseOrder: a line counted as none stays at 0, short lines go on a
+ * balance order).
+ */
+export const NOT_FINISHED_ACCEPT_WORDS = 'This delivery is booked into stock, but the order is not finished. It cannot be turned away now. Press Accept to finish it: nothing is booked twice, and short lines go on a balance order.';
+
+/** The line under the buttons of that screen. */
+export const NOT_FINISHED_FOOTER = 'Accept finishes the order. No temperature is needed: the first check is kept.';
+
 /** Record a delivery temperature, log the reading (breach handled by submitReading),
  *  and set the delivery to accepted/rejected. On accept, receive the PO into stock.
  *  14 Dec 2026 (round 3): a receive whose stock is booked but whose order lines or order did not save

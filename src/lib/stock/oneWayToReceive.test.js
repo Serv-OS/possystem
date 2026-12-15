@@ -25,6 +25,7 @@ import {
   receiveSeed, landingChoice, areaIdOf, receiveBlock, lineMarks, receiptsOf, receivedWords,
   receiveTempRule, receiveTempCheck, tooWarmHint, badNumberWords, receiptProblem,
   askedByLine, notComingLeft, notComingOf, balancePacks, BOOKED_LINE_WORDS, BOOKED_ORDER_WORDS, RETRY_LOCKED_WORDS,
+  HELD_LINE_WORDS, OPEN_TO_RECEIVE, canReceiveStatus, orderClosedWords,
 } from './receiveRules.js';
 import { ACCEPT_MAX_C } from './purchasingWords.js';
 import { US_TYPE_DEFAULTS, TYPE_DEFAULTS, fToC } from '../ops/temp.js';
@@ -68,9 +69,18 @@ function tagProps(src, tag) {
 // ── the rules, run ────────────────────────────────────────────────────────────────────────────────
 
 test('receiveSeed: what was saved for later, else what is still to come; the order\'s price; a booked line keeps what was booked', () => {
+  // nothing booked on the order: what was saved for later, else what is still to come, at the order's price
+  assert.deepEqual(receiveSeed([
+    { id: 'a', qty_packs: 4, qty_received: 0, unit_price: 12.5 },
+    { id: 'c', qty_packs: 5, qty_received: 0, qty_draft: 3, unit_price: 1 },
+    { id: 'e', qty_packs: 2, qty_received: 0, qty_draft: 0, unit_price: 0 },
+  ]), { a: { qty: '4', price: '12.5' }, c: { qty: '3', price: '1' }, e: { qty: '0', price: '0' } });
   // 15 Dec 2026 (review): packs received on an open order were booked into stock by an earlier Finish that
   // did not finish (nothing else sets an open order part received): the line starts with them, locked. It
   // used to start at what is still to come (b: 4, d: 0), and Finish wrote that over the booked figure.
+  // Round 2: that Finish booked every line counted above 0 in one stock call, so a line not booked was
+  // counted as none then (a, c, e): 0, locked, held. They used to start at everything still to come (a: 4)
+  // or what was saved for later (c: 3), and Finish booked goods that never came.
   assert.deepEqual(receiveSeed([
     { id: 'a', qty_packs: 4, qty_received: 0, unit_price: 12.5 },
     { id: 'b', qty_packs: 6, qty_received: 2, unit_price: 3 },
@@ -79,14 +89,26 @@ test('receiveSeed: what was saved for later, else what is still to come; the ord
     { id: 'e', qty_packs: 2, qty_received: 0, qty_draft: 0, unit_price: 0 },
     { id: 'f', qty_packs: 2, qty_received: 2, qty_draft: 1, unit_price: 4 },
   ]), {
-    a: { qty: '4', price: '12.5' }, b: { qty: '2', price: '3', booked: true }, c: { qty: '3', price: '1' }, d: { qty: '3', price: '', booked: true }, e: { qty: '0', price: '0' },
-    f: { qty: '2', price: '4', booked: true },
+    a: { qty: '0', price: '12.5', booked: true, held: true }, b: { qty: '2', price: '3', booked: true }, c: { qty: '0', price: '1', booked: true, held: true },
+    d: { qty: '3', price: '', booked: true }, e: { qty: '0', price: '0', booked: true, held: true }, f: { qty: '2', price: '4', booked: true },
   });
-  // the stock read (bookedOnOrder) finds a line whose order line did not save: it is booked too
-  assert.deepEqual(receiveSeed([{ id: 'a', qty_packs: 4, qty_received: 0, unit_price: 12.5 }, { id: 'b', qty_packs: 2, qty_received: 0, unit_price: 1 }], { a: 3 }),
-    { a: { qty: '3', price: '12.5', booked: true }, b: { qty: '2', price: '1' } });
+  // the stock read (bookedOnOrder) finds a line whose order line did not save: it is booked too, at the price
+  // it was booked at (prices); the other line was counted as none then
+  assert.deepEqual(receiveSeed([{ id: 'a', qty_packs: 4, qty_received: 0, unit_price: 12.5 }, { id: 'b', qty_packs: 2, qty_received: 0, unit_price: 1 }], { a: 3 }, { a: 13 }),
+    { a: { qty: '3', price: '13', booked: true }, b: { qty: '0', price: '1', booked: true, held: true } });
+  // a saved line keeps its saved price whatever the stock read says
+  assert.deepEqual(receiveSeed([{ id: 'a', qty_packs: 4, qty_received: 4, unit_price: 12.5 }], { a: 4 }, { a: 13 }), { a: { qty: '4', price: '12.5', booked: true } });
   assert.deepEqual(receiveSeed(null), {});
   assert.deepEqual(receiveSeed([null, { qty_packs: 1 }]), {}, 'a row with no id is left out');
+});
+
+test('an order received already or cancelled is not open to receive, and the words say so', () => {
+  assert.deepEqual([...OPEN_TO_RECEIVE], ['SENT', 'PARTIAL']);
+  assert.deepEqual(['SENT', 'PARTIAL', 'sent', 'RECEIVED', 'CANCELLED', 'DRAFT', null].map(canReceiveStatus), [true, true, true, false, false, false, false]);
+  assert.equal(orderClosedWords('RECEIVED'), 'This order was received already. Nothing was booked.');
+  assert.equal(orderClosedWords('CANCELLED'), 'This order was cancelled. Nothing was booked.');
+  assert.equal(orderClosedWords('DRAFT'), 'This order has not been sent yet. Nothing was booked.');
+  assert.equal(orderClosedWords('ODD'), 'This order cannot be received now. Nothing was booked.');
 });
 
 test('landingChoice: the receiving area first; "Each item\'s own area" only when there is none; no areas, no choice', () => {
@@ -251,9 +273,10 @@ test('receiptsOf and receivedWords: one receipt a line; the toast says what move
 
 test('the rules in words: plain, no dash, never "till"', () => {
   assert.deepEqual(RECEIVE_RULES.map((r) => r.id), [
-    'count_and_price', 'marks', 'lands_in', 'temperature', 'save_for_later', 'not_coming', 'add_a_line', 'photo', 'kitchen', 'balance_order', 'booked_once', 'numbers', 'no_order',
+    'count_and_price', 'marks', 'lands_in', 'temperature', 'save_for_later', 'not_coming', 'add_a_line', 'photo', 'kitchen', 'balance_order', 'booked_once', 'closed_order', 'numbers', 'no_order',
   ]);
-  for (const w of [...RECEIVE_RULES.map((r) => r.words), RECEIVE_INTRO, LANDS_IN_HINT, OWN_AREA_WORDS, BOOKED_LINE_WORDS, BOOKED_ORDER_WORDS, RETRY_LOCKED_WORDS, receivedWords({ shortedCount: 2, notComingCount: 1 }), receiveBlock({ temp: '9' }).words,
+  for (const w of [...RECEIVE_RULES.map((r) => r.words), RECEIVE_INTRO, LANDS_IN_HINT, OWN_AREA_WORDS, BOOKED_LINE_WORDS, HELD_LINE_WORDS, BOOKED_ORDER_WORDS, RETRY_LOCKED_WORDS,
+    ...['RECEIVED', 'CANCELLED', 'DRAFT', 'X'].map(orderClosedWords), receivedWords({ shortedCount: 1, keptBooked: ['Milk'], keptHeld: ['Flour'] }), receivedWords({ shortedCount: 2, notComingCount: 1 }), receiveBlock({ temp: '9' }).words,
     receiveBlock({ temp: '50', currency: 'USD' }).words, tooWarmHint('USD'), badNumberWords([{ id: 'a', description: 'Milk' }], { a: { qty: 'x' } }), receiptProblem([{ unitPrice: 'x' }])]) {
     assert.doesNotMatch(w, /[\u2013\u2014]|\btill\b/i, w);
   }
@@ -307,19 +330,21 @@ test('Orders has no receive of its own any more: Accept delivery opens the panel
 // One pin a rule: where the panel (or, for no_order, both screens) does it. A rule added to RECEIVE_RULES
 // with no pin here fails, and so does a pin that no longer matches.
 const PINS = {
-  count_and_price: [/setGot\(receiveSeed\(r\.data, booked\)\);/, /ariaLabel=\{`Received packs, \$\{l\.description\}`\}/, /ariaLabel=\{`Price a pack \$\{tw\.exTax\}, \$\{l\.description\}`\}/, /receiptsOf\(lines, got, asked\)/],
+  count_and_price: [/setGot\(receiveSeed\(r\.data, booked\.packs, booked\.prices\)\);/, /ariaLabel=\{`Received packs, \$\{l\.description\}`\}/, /ariaLabel=\{`Price a pack \$\{tw\.exTax\}, \$\{l\.description\}`\}/, /receiptsOf\(lines, got, asked\)/],
   marks: [/const marks = \(l\) => lineMarks\(l, got\[l\.id\]\);/, /\{packsWords\(m\.short\)\} short/, /m\.priceChanged && <div[^>]*>Was \{moneyWords\(l\.unit_price, symbol\)\}/],
   lands_in: [/<Field label="Lands in" hint=\{LANDS_IN_HINT\}/, /setLandArea\(landingChoice\(list\)\.initial\);/, /\{ areaId: areaIdOf\(landArea\) \}/, /const ready = await areasReady\(loc\)/],
-  temperature: [/const block = receiveBlock\(\{ internal, temp, dry, currency: code, lines, got \}\);/, /const tempRule = receiveTempRule\(code\);/, /if \(block\) \{ setError\(new Error\(block\.words\)\); return; \}/, /Dry goods \(no temperature\)/, /disabled=\{busy \|\| !lines\?\.length \|\| t\.tooWarm\}/],
+  temperature: [/const block = receiveBlock\(\{ internal, temp, dry, currency: code, lines, got \}\);/, /const tempRule = receiveTempRule\(code\);/, /if \(block\) \{ setError\(new Error\(block\.words\)\); return; \}/, /Dry goods \(no temperature\)/, /disabled=\{busy \|\| !lines\?\.length \|\| t\.tooWarm( \|\| closed)?\}/],
   save_for_later: [/await savePartReceive\(po\.po_id, /, /Saved for later\. Nothing is in stock until you press Finish\./],
   not_coming: [/stockApi\.saveCreditRequest\(\{ location_id: loc, supplier_id: supplierId, po_id: po\.po_id, reason: 'not_coming'/, />Not coming<\/Btn>/, /setAsked\(askedByLine\(r\.data, cr\.data\)\);/, /Credit asked for \{packsWords\(gone\)\}/],
-  add_a_line: [/<Btn small disabled=\{!!retry\} onClick=\{openAdd\}>Add a line<\/Btn>/, /\{SUBSTITUTE_NOTICE\}/, /i\.kind !== 'MADE'/],
+  add_a_line: [/<Btn small disabled=\{!!retry \|\| anyBooked \|\| closed\} onClick=\{openAdd\}>Add a line<\/Btn>/, /\{SUBSTITUTE_NOTICE\}/, /i\.kind !== 'MADE'/],
   photo: [/await attachInvoiceToPO\(po\.po_id, file, \{ supplierId \}, loc\);/, /reportSave\('purchase invoice', e\);/, /keepPhoto\(f\);/, /Photo of the note kept on the order\./],
   kitchen: [/if \(block\?\.code === 'kitchen'\) \{ showToast\?\.\(KITCHEN_RECEIVE_WORDS, 'error'\); return; \}/, /\{internal && <div[^>]*><Notice tone="warn">\{KITCHEN_RECEIVE_WORDS\}<\/Notice>/],
   balance_order: [/showToast\?\.\(receivedWords\(data\), receivedTone\(data\), receivedTone\(data\) === 'warning' \? 12000 : undefined\);/, /\{RECEIVE_INTRO\}/, /reportSave\('goods receipt', e\);/],
-  booked_once: [/const booked = r\.error \? \{\} : await bookedOnOrder\(po\.po_id, loc, r\.data \|\| \[\]\);/, /const fixed = \(id\) => !!retry \|\| !!got\[id\]\?\.booked;/,
+  booked_once: [/const booked = r\.error \? \{ packs: \{\}, prices: \{\} \} : await bookedOnOrder\(po\.po_id, loc, r\.data \|\| \[\]\);/, /const fixed = \(id\) => !!retry \|\| !!got\[id\]\?\.booked;/,
     /disabled=\{fixed\(l\.id\)\}/, /const receipts = retry \|\| receiptsOf\(lines, got, asked\);/, /if \(e\) \{ if \(e\.stockBooked\) setRetry\(receipts\); setError\(e\); return; \}/,
-    /\{BOOKED_LINE_WORDS\}/, /\{RETRY_LOCKED_WORDS\}/, /\{BOOKED_ORDER_WORDS\}/, /<Btn disabled=\{busy \|\| !!retry \|\| anyBooked\} onClick=\{saveLater\}>Save for later<\/Btn>/],
+    /\{got\[l\.id\]\?\.held \? HELD_LINE_WORDS : BOOKED_LINE_WORDS\}/, /\{RETRY_LOCKED_WORDS\}/, /\{BOOKED_ORDER_WORDS\}/, /<Btn disabled=\{busy \|\| !!retry \|\| anyBooked \|\| closed\} onClick=\{saveLater\}>Save for later<\/Btn>/],
+  closed_order: [/\.select\('supplier_id, status'\)/, /setStatus\(head\.data\?\.status \|\| null\);/, /const closed = status != null && !canReceiveStatus\(status\);/,
+    /\{closed \? <Notice tone="warn">\{orderClosedWords\(status\)\}<\/Notice> :/, /disabled=\{busy \|\| !lines\?\.length \|\| t\.tooWarm \|\| closed\}/],
   numbers: [/<NumberField width=\{104\} unit="packs"/, /<NumberField width=\{112\} unit="a pack"/, /<NumberField allowNegative width=\{100\}/],
 };
 const SCREEN_PINS = {

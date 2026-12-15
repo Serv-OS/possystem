@@ -97,6 +97,21 @@ export function batchStatus(b, nowMs = Date.now()) {
 }
 
 /**
+ * The grey line under a batch cook on the phone's Kitchen tab. loggedAt: the time a done cook was logged.
+ *   done     '✓ logged 09:40 · Sam'
+ *   overdue  'overdue · due 10:00'
+ *   due      'due 10:00', else 'today'
+ *   toOrder  '' (a made to order cook: no batch to make, so it is never due; 15 Dec 2026, review: it said
+ *            'due 10:00' over 'Made to order here: no batch')
+ */
+export function batchSubWords(b, state, loggedAt = '') {
+  if (state === 'done') return `✓ logged ${loggedAt}${b?.assignee ? ` · ${b.assignee}` : ''}`;
+  if (state === 'overdue') return `overdue${b?.dueTime ? ` · due ${b.dueTime}` : ''}`;
+  if (state === 'toOrder') return '';
+  return b?.dueTime ? `due ${b.dueTime}` : 'today';
+}
+
+/**
  * Group today's batches by status, each with `status`; counts + the not-yet-recorded total.
  * Gap C: every made to order cook (recorded or not) goes in toOrder, a quiet list of its own. It is
  * left out of done, overdue, due and notRecorded, so "x/y done" and the red overdue count only ever
@@ -229,18 +244,30 @@ export function typedBase(v) {
  * an open order part received): it starts with the packs booked then and booked: true, so the sheet locks
  * it and the server keeps that figure (manager-approve po.receive). Before, it started at what is still to
  * come (0), and Receive wrote 0 received over it and put its packs on a balance order. Every other line
- * starts with what is still to come. Answer { [lineId]: { qtyPacks, unitPrice, booked? } }.
+ * starts with what is still to come. Answer { [lineId]: { qtyPacks, unitPrice, booked?, held? } }.
+ * Round 2 (15 Dec 2026): one try books every line counted above 0 in one stock call, so once a line of the
+ * order has packs in, a line with none was counted as none by that try: it starts at 0, locked (booked and
+ * held: true), where it started at everything still to come and Receive booked it in full. The server holds
+ * it at 0 whatever is sent (manager-approve po.receive, purchasingRules.lineReceipt partly). On an order
+ * part booked, the snapshot sends each line's bookedPacks (its saved figure, else its stock movement read by
+ * key), so a line whose order line did not save starts with the packs booked then, never at 0.
  */
 export function phoneReceiveSeed(lines) {
   const out = {};
-  for (const l of Array.isArray(lines) ? lines : []) {
-    if (!l || l.id == null) continue;
-    const got = Number(l.qtyReceived) || 0;
+  const list = (Array.isArray(lines) ? lines : []).filter((l) => l && l.id != null);
+  const gotOf = (l) => (l.bookedPacks != null ? Number(l.bookedPacks) || 0 : Number(l.qtyReceived) || 0);
+  const partly = list.some((l) => gotOf(l) > 0);
+  for (const l of list) {
+    const got = gotOf(l);
     if (got > 0) out[l.id] = { qtyPacks: got, unitPrice: l.unitPrice, booked: true };
+    else if (partly) out[l.id] = { qtyPacks: 0, unitPrice: l.unitPrice, booked: true, held: true };
     else out[l.id] = { qtyPacks: Math.max(0, (Number(l.qtyPacks) || 0) - got), unitPrice: l.unitPrice };
   }
   return out;
 }
+
+/** The words under a line counted as none by the try that booked the rest (phoneReceiveSeed held). */
+export const HELD_LINE_WORDS = 'Counted as none when the rest was booked into stock. It cannot change.';
 
 /** The phone's sheet for the receipts of a try whose stock was booked (Receive again sends exactly these). */
 export function recvFromReceipts(receipts, lines) {

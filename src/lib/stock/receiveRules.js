@@ -24,9 +24,18 @@
  *   booked then and is locked (receiveSeed, BOOKED_LINE_WORDS); after a Finish that booked the stock but
  *   did not finish the order, every box is locked and Finish again sends exactly the same figures
  *   (RETRY_LOCKED_WORDS). receivePurchaseOrder keeps a booked line's figure whatever it is sent.
+ * Review fixes (15 Dec 2026, round 2):
+ *   - once part of an open order is booked, a line that is not booked was counted as none by that try (one
+ *     stock call books every line counted above 0). It starts at 0 and is locked (held: HELD_LINE_WORDS),
+ *     where it used to start at everything still to come and be booked in full on Finish.
+ *   - a line booked by its stock movement whose order line did not save starts with the price it was
+ *     booked at (purchasing.bookedOnOrder prices), not the order's.
+ *   - an order received already or cancelled cannot be received again (canReceiveStatus,
+ *     orderClosedWords): the panel says so and Finish is off, and receivePurchaseOrder refuses it, where a
+ *     stale Deliveries or Orders row made a second balance order.
  */
 import { ACCEPT_MAX_C, ACCEPT_MAX_F, deliveryTempRule, deliveryTempCheck, tooWarmHint as hintOf, tooWarmWords } from './deliveryTempRule.js';
-import { balanceNotMadeWords, keptBookedWords } from './purchasingRules.js';
+import { balanceNotMadeWords, keptBookedWords, keptHeldWords } from './purchasingRules.js';
 
 /** A US site turns a chilled delivery away above this many F (receiveTempRule). */
 export { ACCEPT_MAX_F };
@@ -46,7 +55,8 @@ export const RECEIVE_RULES = Object.freeze([
   Object.freeze({ id: 'photo', words: 'A photo of the note is kept on the order as soon as it is picked. It is paperwork only.' }),
   Object.freeze({ id: 'kitchen', words: 'An order from the central kitchen is received in Transfers, never here.' }),
   Object.freeze({ id: 'balance_order', words: 'A short line moves to a balance order. Each line is received once.' }),
-  Object.freeze({ id: 'booked_once', words: 'A line booked into stock by an earlier Finish keeps that figure and is locked. After a Finish that booked the stock but did not finish the order, every figure is locked and Finish again sends the same.' }),
+  Object.freeze({ id: 'booked_once', words: 'A line booked into stock by an earlier Finish keeps that figure and price and is locked. A line counted as none then stays at 0 and is locked. After a Finish that booked the stock but did not finish the order, every figure is locked and Finish again sends the same.' }),
+  Object.freeze({ id: 'closed_order', words: 'An order received already or cancelled cannot be received again. The panel says so and Finish is off.' }),
   Object.freeze({ id: 'numbers', words: 'Packs and prices are numbers of 0 or more. A comma is read as a point.' }),
   Object.freeze({ id: 'no_order', words: 'Receive with no order and Shop buy go to Invoices, Scan or upload.' }),
 ]);
@@ -86,17 +96,29 @@ export const tooWarmHint = hintOf;
  * booked: { [lineId]: packs } (purchasing.bookedOnOrder, which also finds a line whose order line did not
  * save); without it, a line's own qty_received above 0 is that figure (on an open order only a try whose
  * stock was booked writes it). Before, such a line started at 0 and Finish wrote 0 received over it.
+ * Round 2: prices { [lineId]: price } (bookedOnOrder) is the price a line booked by its stock movement was
+ * booked at (its order line did not save, so its own price is still the order's). Once any line is booked,
+ * every other line was counted as none by that try: it starts at 0, booked: true and held: true (locked,
+ * HELD_LINE_WORDS), never at everything still to come.
  * Answer { [lineId]: { qty: '4', price: '12.5' } } (strings: they are typed into boxes), with booked: true
- * on a booked line.
+ * on a booked or held line and held: true on a held line.
  */
-export function receiveSeed(lines, booked = null) {
+export function receiveSeed(lines, booked = null, prices = null) {
   const out = {};
-  for (const l of Array.isArray(lines) ? lines : []) {
-    if (!l || l.id == null) continue;
-    const had = booked && Number(booked[l.id]) > 0 ? Number(booked[l.id]) : asNum(l.qty_received) > 0 ? asNum(l.qty_received) : null;
-    if (had != null) { out[l.id] = { qty: String(had), price: String(l.unit_price ?? ''), booked: true }; continue; }
+  const list = (Array.isArray(lines) ? lines : []).filter((l) => l && l.id != null);
+  const hadOf = (l) => (booked && Number(booked[l.id]) > 0 ? Number(booked[l.id]) : asNum(l.qty_received) > 0 ? asNum(l.qty_received) : null);
+  const partly = list.some((l) => hadOf(l) != null);
+  for (const l of list) {
+    const had = hadOf(l);
+    const price = String(l.unit_price ?? '');
+    if (had != null) {
+      const at = asNum(l.qty_received) > 0 || prices?.[l.id] == null || prices[l.id] === '' ? price : String(prices[l.id]);
+      out[l.id] = { qty: String(had), price: at, booked: true };
+      continue;
+    }
+    if (partly) { out[l.id] = { qty: '0', price, booked: true, held: true }; continue; }
     const qty = l.qty_draft != null ? asNum(l.qty_draft) : Math.max(0, asNum(l.qty_packs) - asNum(l.qty_received));
-    out[l.id] = { qty: String(qty), price: String(l.unit_price ?? '') };
+    out[l.id] = { qty: String(qty), price };
   }
   return out;
 }
@@ -104,8 +126,29 @@ export function receiveSeed(lines, booked = null) {
 /** The words under a line already booked into stock: its boxes are locked. */
 export const BOOKED_LINE_WORDS = 'Already booked into stock. It cannot change.';
 
-/** The notice over the lines when part of the delivery is booked already (a Finish that did not finish). */
-export const BOOKED_ORDER_WORDS = 'Part of this delivery is already booked into stock from an earlier Finish. Those lines are locked. Press Finish to finish the order: nothing is booked twice.';
+/** The words under a line counted as none by the try that booked the rest: it stays at 0, locked. */
+export const HELD_LINE_WORDS = 'Counted as none when the rest was booked into stock. It cannot change.';
+
+/** The notice over the lines when part of the delivery is booked already (a receive that did not finish). */
+export const BOOKED_ORDER_WORDS = 'Part of this delivery is already booked into stock by an earlier receive that did not finish. Every line keeps the figure of that receive and is locked. Press Finish to finish the order: nothing is booked twice, and short lines go on a balance order.';
+
+/** The order statuses a delivery can be received against. */
+export const OPEN_TO_RECEIVE = Object.freeze(['SENT', 'PARTIAL']);
+
+/** Can a delivery be received against an order of this status? */
+export const canReceiveStatus = (status) => OPEN_TO_RECEIVE.includes(String(status || '').toUpperCase());
+
+/**
+ * The words when an order is not open to receive (receivePurchaseOrder refuses it, the panel shows it):
+ *   'This order was received already. Nothing was booked.'
+ */
+export function orderClosedWords(status) {
+  const s = String(status || '').toUpperCase();
+  if (s === 'RECEIVED') return 'This order was received already. Nothing was booked.';
+  if (s === 'CANCELLED') return 'This order was cancelled. Nothing was booked.';
+  if (s === 'DRAFT') return 'This order has not been sent yet. Nothing was booked.';
+  return 'This order cannot be received now. Nothing was booked.';
+}
 
 /** The notice when Finish booked the stock but did not finish the order: every box is locked until it does. */
 export const RETRY_LOCKED_WORDS = 'The figures are locked: Finish again sends exactly what was booked.';
@@ -257,8 +300,9 @@ export function receivedWords(data) {
   const base = failed ? `Received into stock. ${balanceNotMadeWords(failed)}`
     : n ? `Received. ${n} short line${n === 1 ? '' : 's'} moved to a balance order.` : 'Received into stock.';
   const withGone = gone ? `${base} The packs not coming are on a credit request, not on order.` : base;
-  // 15 Dec 2026 (review): a line booked by an earlier try keeps the packs booked then (receivePurchaseOrder)
-  const kept = keptBookedWords(data?.keptBooked);
+  // 15 Dec 2026 (review): a line booked by an earlier try keeps the packs booked then, and a line counted as
+  // none by that try stays at 0 (receivePurchaseOrder)
+  const kept = [keptBookedWords(data?.keptBooked), keptHeldWords(data?.keptHeld)].filter(Boolean).join(' ');
   return kept ? `${withGone} ${kept}` : withGone;
 }
 

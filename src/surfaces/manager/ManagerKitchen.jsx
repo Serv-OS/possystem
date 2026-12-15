@@ -25,7 +25,9 @@
 // (sent), so the order can never disagree with the stock. A sheet opened afresh starts a line already
 // booked (packs received on the still open order) with the packs booked then, locked (phoneReceiveSeed),
 // where it used to start at 0 and be written as 0 received with its packs on a balance order. Such an
-// order shows Not finished, never Arrived.
+// order shows Not finished, never Arrived. Round 2: a line with no packs in on such an order was counted
+// as none by that try, so it starts at 0, locked (HELD_LINE_WORDS), never at everything still to come. A
+// made to order cook shows no time line (batchSubWords): it is never due.
 //
 // v5.11.96 (multi site stock Drop 3, contract 3.4): the order sheet shows the order by line and the
 // server's answer (sent, sent for approval, gone to the central kitchen); the expected day is the next
@@ -34,7 +36,7 @@
 // Production plan and Pick and send. A central kitchen order arrives as a transfer, so it is never
 // received here as a delivery.
 import { useState } from 'react';
-import { belowPar, bySupplier, groupBatches, qtyText, orderPacksFor, orderValue, orderByLine, raiseWords, approvalsLine, phoneReceiveSeed, recvFromReceipts } from '../../lib/manager/kitchen';
+import { belowPar, bySupplier, groupBatches, qtyText, orderPacksFor, orderValue, orderByLine, raiseWords, approvalsLine, phoneReceiveSeed, recvFromReceipts, batchSubWords, HELD_LINE_WORDS } from '../../lib/manager/kitchen';
 import { nextDelivery, rulesFromDeliveryDays, matchScannedLine } from '../../lib/stock/purchasingRules';
 import { localToUtcMs } from '../../lib/venueDate';
 import { scanInvoice } from '../../lib/stock/purchasing';
@@ -263,11 +265,8 @@ export default function ManagerKitchen({ ctx }) {
     const busy = recording === b.id;
     const tone = state === 'overdue' ? 'var(--red)' : state === 'done' ? 'var(--grn)' : 'var(--t3)';   // 'toOrder' is quiet: no batch to make
     const note = recNote[b.id];
-    const sub = state === 'done'
-      ? `✓ logged ${timeOf(b.completedAtMs, snap)}${b.assignee ? ` · ${b.assignee}` : ''}`
-      : state === 'overdue'
-      ? `overdue${b.dueTime ? ` · due ${b.dueTime}` : ''}`
-      : (b.dueTime ? `due ${b.dueTime}` : 'today');
+    // a made to order cook ('toOrder') has no time line: it is never due (batchSubWords)
+    const sub = batchSubWords(b, state, state === 'done' ? timeOf(b.completedAtMs, snap) : '');
     return (
       <div key={b.id} className="sv-glass" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 14, border: state === 'overdue' ? '1px solid var(--red-b)' : '1px solid var(--bdr)' }}>
         {state === 'done'
@@ -275,7 +274,7 @@ export default function ManagerKitchen({ ctx }) {
           : <Icon name="fire" size={16} style={{ color: tone, flexShrink: 0 }} />}
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 14, fontWeight: 700 }}>{b.name}{qtyLbl(b) ? <span style={{ color: 'var(--t3)', fontWeight: 600 }}> · {qtyLbl(b)}</span> : null}</div>
-          <div style={{ fontSize: 11, color: tone, ...mono }}>{sub}</div>
+          {sub ? <div style={{ fontSize: 11, color: tone, ...mono }}>{sub}</div> : null}
           {note && <div style={{ fontSize: 11, color: note.tone === 'warn' ? 'var(--amb,#e8a020)' : 'var(--red)', fontWeight: 700, marginTop: 3, lineHeight: 1.4 }}>{note.words}</div>}
           {!note && b.madeToOrder === true && state !== 'done' && <div style={{ fontSize: 11, color: 'var(--amb,#e8a020)', fontWeight: 700, marginTop: 3, lineHeight: 1.4 }}>{TO_ORDER_QUEUE}</div>}
         </div>
@@ -532,7 +531,7 @@ export default function ManagerKitchen({ ctx }) {
                                     <div style={{ fontSize: 11, color: 'var(--t3)', ...mono }}>
                                       {packText(l)} · ordered {outstanding}{l.qtyReceived ? ` (of ${l.qtyPacks}, ${l.qtyReceived} in)` : ''} · {money(l.unitPrice)} a pack
                                     </div>
-                                    {rv.booked && <div style={{ fontSize: 11, color: 'var(--t3)', fontWeight: 700, ...mono }}>{BOOKED_LINE_WORDS}</div>}
+                                    {rv.booked && <div style={{ fontSize: 11, color: 'var(--t3)', fontWeight: 700, ...mono }}>{rv.held ? HELD_LINE_WORDS : BOOKED_LINE_WORDS}</div>}
                                     {differs && <div style={{ fontSize: 11, color: 'var(--orn)', fontWeight: 700, ...mono }}>
                                       note says {m.readQty}{Math.abs(m.diffQty) > 0.001 ? ` (${m.diffQty > 0 ? '+' : ''}${m.diffQty})` : ''}{Math.abs(m.diffPrice) > 0.004 ? ` · price ${money(m.readPrice)} (${m.diffPrice > 0 ? '+' : ''}${money(m.diffPrice)})` : ''}
                                     </div>}

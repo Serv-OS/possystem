@@ -351,6 +351,10 @@ test('the snapshot marks each cook from the site row, and the Manager app hands 
   assert.doesNotMatch(app, /`Logged, but stock was NOT updated: \$\{r\.produceError\}`/, 'the red words come from prepTickNote, which never gives them for a made to order cook');
   // made to order cooks are listed on their own, never due or overdue
   assert.match(app, /\{grp\.toOrder\.map\(\(b\) => batchRow\(b, b\.status\)\)\}/);
+  // 15 Dec 2026 (review): its row has no time line (batchSubWords gives '' for toOrder): never "due 10:00"
+  assert.match(app, /const sub = batchSubWords\(b, state, state === 'done' \? timeOf\(b\.completedAtMs, snap\) : ''\);/);
+  assert.match(app, /\{sub \? <div style=\{\{ fontSize: 11, color: tone, \.\.\.mono \}\}>\{sub\}<\/div> : null\}/);
+  assert.doesNotMatch(app, /: \(b\.dueTime \? `due \$\{b\.dueTime\}` : 'today'\)/, 'the old fall through that said due on a made to order cook');
   assert.match(app, /const batchTotal = grp\.counts\.done \+ grp\.counts\.overdue \+ grp\.counts\.due;/);
   assert.doesNotMatch(block, /\btill\b/i, 'POS, never till');
 });

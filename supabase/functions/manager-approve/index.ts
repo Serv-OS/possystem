@@ -59,7 +59,7 @@ import { writeWfAudit } from '../_shared/wfAudit.js';
 // v5.11.64: ONE copy of the purchasing rules with the Order pad (pack choice, pack content, net
 // price, order totals, next delivery day) and ONE unit conversion engine with Back Office receiving.
 // v5.11.96 (Drop 3): the order by rule (nextDelivery over the supplier's rules), never nextDeliveryYmd.
-import { nextDelivery, rulesFromDeliveryDays, packContent, packsForBase, netPackPrice, poTotals, unreceivableLines, receiveRefusalText, poReceiptLines, receiveNotUpdatedWords, balanceNotMadeWords, receiptKey, bookedPacksByLine, lineReceipt, keptBookedWords } from '../_shared/purchasingRules.js';
+import { nextDelivery, rulesFromDeliveryDays, packContent, packsForBase, netPackPrice, poTotals, unreceivableLines, receiveRefusalText, poReceiptLines, receiveNotUpdatedWords, balanceNotMadeWords, receiptKey, bookedPacksByLine, lineReceipt, keptBookedWords, keptHeldWords, partlyBooked, needsBookedPrice, bookedPricesByLine } from '../_shared/purchasingRules.js';
 // 14 Dec 2026 (round 3): the ONE goods in temperature rule, shared with the phone and Back Office
 // receiving: F and 45 F at a US venue, C and 8 C everywhere else.
 import { deliveryReading, tooWarmWords, rejectionReason } from '../_shared/deliveryTempRule.js';
@@ -650,6 +650,12 @@ Deno.serve(async (req) => {
     //    movement under po:<order>:<line>); a booked line is not sent to the stock call again, is written
     //    with the packs booked then (lineReceipt) and is short only by what that figure leaves. A line whose
     //    figure now sent differs is named in the answer (kept_booked, kept_words).
+    // 15 Dec 2026 (review, round 2): one try books every line counted above 0 in one stock call, so once any
+    //    line of this open order is booked, a line not booked was counted as none by that try: it is held at
+    //    0 whatever the phone sends (lineReceipt, partly) and its packs go on the balance order (kept_held
+    //    names a line sent above 0). A line booked by its movement whose order line did not save is written
+    //    at the price it was booked at (bookedPricesByLine: the order's cost history, else the movement's
+    //    cost), not the order's.
     if (action === 'po.receive') {
       const { data: po } = await sb.from('purchase_orders').select('*').eq('id', target_id).eq('location_id', loc).maybeSingle();
       if (!po) return json({ error: 'order not found for this location' }, 404);
@@ -727,13 +733,22 @@ Deno.serve(async (req) => {
         const read: any[] = [];
         let readOk = true;
         for (let i = 0; i < keys.length; i += 40) {   // 40 keys a read: a long order never makes one address too long
-          const { data: mv, error: mvErr } = await sb.from('stock_movements').select('idempotency_key, qty_base').eq('location_id', loc).in('idempotency_key', keys.slice(i, i + 40));
+          const { data: mv, error: mvErr } = await sb.from('stock_movements').select('idempotency_key, qty_base, unit_cost').eq('location_id', loc).in('idempotency_key', keys.slice(i, i + 40));
           if (mvErr) { console.error('[po.receive] booked read', mvErr.message); readOk = false; break; }
           read.push(...(mv || []));
         }
         if (readOk) movements = read;
       }
       const booked = bookedPacksByLine(po.id, lines, { movements, perPackOf });
+      const partly = partlyBooked(booked);
+      // the price a line booked by its movement alone was booked at (the order's cost history, read only then)
+      let costRows: any[] | null = null;
+      if (movements && needsBookedPrice(po.id, lines, movements)) {
+        const { data: ch, error: chErr } = await sb.from('item_cost_history').select('inventory_item_id, pack_price')
+          .eq('location_id', loc).eq('source_doc_id', po.id).eq('source', 'PO_RECEIPT');
+        if (chErr) console.error('[po.receive] booked price read', chErr.message); else costRows = ch || [];
+      }
+      const bookedPrices = bookedPricesByLine(po.id, lines, { movements, costRows, perPackOf });
       for (const l of lines) {
         const r = byLine[String(l.id)];
         if (r && r.qty_packs != null && r.qty_packs !== '' && !(Number(r.qty_packs) >= 0)) return json({ error: `${l.description || 'a line'}: the quantity received must be a number` }, 400);
@@ -771,15 +786,17 @@ Deno.serve(async (req) => {
       // what each line is received as now: a booked line keeps the packs booked then (lineReceipt)
       const figures: Record<string, any> = {};
       const keptBooked: string[] = [];
+      const keptHeld: string[] = [];
       for (const l of lines) {
         const r = byLine[String(l.id)];
         const sent = r ? { qtyPacks: r.qty_packs ?? 0, unitPrice: r.unit_price } : null;
-        const f = lineReceipt(l, sent, booked[l.id], { byLine: true });
+        const f = lineReceipt(l, sent, booked[l.id], { byLine: true, bookedPrice: bookedPrices[l.id], partly });
         figures[l.id] = f;
         if (f.booked && sent) {
           const sentQty = Math.max(0, Number(sent.qtyPacks) || 0);
           const sentPrice = sent.unitPrice != null && sent.unitPrice !== '' ? Number(sent.unitPrice) : null;
-          if (Math.abs(sentQty - f.accepted) > 0.0005 || (sentPrice != null && Math.abs(sentPrice - f.price) > 0.00005)) keptBooked.push(l.description || 'a line');
+          if (f.held) { if (sentQty > 0.0005) keptHeld.push(l.description || 'a line'); }
+          else if (Math.abs(sentQty - f.accepted) > 0.0005 || (sentPrice != null && Math.abs(sentPrice - f.price) > 0.00005)) keptBooked.push(l.description || 'a line');
         }
       }
       {
@@ -886,7 +903,7 @@ Deno.serve(async (req) => {
           temperature_c: tempC, in_range: inRange, delivery_id: del.id, invoice_id: invoiceId, scanned: !!body.scan, subtotal: r2(subtotal), tax: r2(tax), by: op.name ?? op.id });
       if (auditErr) return auditFailed('The receive', { received: true, balance_reference: balance?.reference || null });
       return json({ ok: true, received, shorted: shorted.length, balance_reference: balance?.reference || null, invoice_id: invoiceId, delivery_id: del.id, ...(balanceError ? { balance_error: balanceError } : {}),
-        ...(keptBooked.length ? { kept_booked: keptBooked, kept_words: keptBookedWords(keptBooked) } : {}) });
+        ...(keptBooked.length || keptHeld.length ? { kept_booked: keptBooked, kept_held: keptHeld, kept_words: [keptBookedWords(keptBooked), keptHeldWords(keptHeld)].filter(Boolean).join(' ') } : {}) });
     }
 
     // -- v5.11.84 stock on the phone (multi site stock Drop 0, plan 4.23, re landed from Phase 1b) --

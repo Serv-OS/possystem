@@ -31,7 +31,7 @@ import { secondStepRefusal } from '../_shared/second-step.ts';
 import { pagedRows } from '../_shared/pagedRows.js';
 import { SALES_CHECK_COLS, emptySales, addCheckSales, addRefundSales, refundMadeAt } from '../_shared/snapshotSales.js';
 // v5.11.64: the pack rule, pack content and net pack price are the Order pad's own (one copy).
-import { pickSupplierProduct, packContent, packContentInBase, netPackPrice, nextDelivery, rulesFromDeliveryDays } from '../_shared/purchasingRules.js';
+import { pickSupplierProduct, packContent, packContentInBase, netPackPrice, nextDelivery, rulesFromDeliveryDays, receiptKey, bookedPacksByLine } from '../_shared/purchasingRules.js';
 // v5.11.84: the two reach rules (everything / stock only), and archived rows left out of choices.
 import { officeReachesVenue, stockOfficeReachesVenue, readOfficeReachFacts } from '../_shared/stockOfficeReach.js';
 import { liveOrAll, liveFilter } from '../_shared/stockPhone.js';
@@ -509,6 +509,40 @@ Deno.serve(async (req) => {
           for (const k of skus) if (k.supplier_sku && k.supplier_id) skuByItemSup[k.inventory_item_id + ':' + k.supplier_id] ??= k.supplier_sku;
           for (const it of its) itemMeta[it.id] = { sku: it.sku || null, baseUnit: it.base_unit || null };
         }
+        // 15 Dec 2026 (review, round 2): an order part booked by an earlier try (a line with packs in, or an
+        // accepted goods in record on the still open order): the packs each line has in stock, by its stock
+        // key po:<order>:<line> as well as its saved figure (_shared/purchasingRules.bookedPacksByLine), so the
+        // phone's sheet starts a line booked by its key alone with what was booked and a line counted as none
+        // at 0, as the server holds them (manager-approve po.receive). Rare, so read only for such orders;
+        // a read that fails leaves the saved figures alone. Isolated.
+        const bookedBy: Record<string, Record<string, number>> = {};
+        try {
+          const part = (pos ?? []).filter((p: any) => delBy[p.id]?.status === 'accepted' || (linesOf[p.id] || []).some((l: any) => Number(l.qty_received) > 0));
+          if (part.length) {
+            const keys = part.flatMap((p: any) => (linesOf[p.id] || []).map((l: any) => receiptKey(p.id, l.id)));
+            const mv: any[] = [];
+            for (let i = 0; i < keys.length; i += 40) {   // 40 keys a read: never one address too long
+              const { data: m, error: mErr } = await sb.from('stock_movements').select('idempotency_key, qty_base').eq('location_id', loc).in('idempotency_key', keys.slice(i, i + 40));
+              if (mErr) throw mErr;
+              mv.push(...(m || []));
+            }
+            const partItems = [...new Set(part.flatMap((p: any) => (linesOf[p.id] || []).map((l: any) => l.inventory_item_id)).filter(Boolean))] as string[];
+            let convs: any[] = [];
+            if (partItems.length) convs = await liveOrAll((live: boolean) => pagedRows('order line conversions', () => liveFilter(sb.from('inventory_item_conversions').select('inventory_item_id, from_qty, from_unit, to_qty, to_unit')
+              .eq('location_id', loc).in('inventory_item_id', partItems), live).order('id')));
+            const convOf: Record<string, any[]> = {};
+            for (const c of convs || []) (convOf[c.inventory_item_id] ??= []).push({ fromQty: Number(c.from_qty), fromUnit: c.from_unit, toQty: Number(c.to_qty), toUnit: c.to_unit });
+            for (const p of part) {
+              const ls = linesOf[p.id] || [];
+              const perPackOf: Record<string, number | null> = {};
+              for (const l of ls) {
+                perPackOf[l.id] = packContentInBase({ packQty: Number(l.pack_qty) || 1, innerQty: Number(l.inner_qty) || 1, innerUnit: l.inner_unit || null },
+                  itemMeta[l.inventory_item_id]?.baseUnit || null, convOf[l.inventory_item_id] || []);
+              }
+              bookedBy[p.id] = bookedPacksByLine(p.id, ls, { movements: mv, perPackOf });
+            }
+          }
+        } catch (e) { console.error('[manager-snapshot] booked packs', String((e as Error)?.message || e)); }
         kitchenDeliveries = (pos ?? []).map((p: any) => {
           const d = delBy[p.id] || null;
           const ls = linesOf[p.id] || [];
@@ -528,6 +562,8 @@ Deno.serve(async (req) => {
               description: l.description || null,
               qtyPacks: Number(l.qty_packs) || 0, packQty: Number(l.pack_qty) || 1, innerQty: Number(l.inner_qty) || 1, innerUnit: l.inner_unit || 'each',
               unitPrice: Number(l.unit_price) || 0, qtyReceived: Number(l.qty_received) || 0,
+              // the packs in stock from an earlier try (saved, or by its stock key), on an order part booked only
+              ...(bookedBy[p.id] ? { bookedPacks: Number(bookedBy[p.id][l.id]) || 0 } : {}),
               lineValue: r2((Number(l.qty_packs) || 0) * (Number(l.unit_price) || 0)),
               supplierSku: l.inventory_item_id && p.supplier_id ? (skuByItemSup[l.inventory_item_id + ':' + p.supplier_id] || null) : null,
               itemSku: itemMeta[l.inventory_item_id]?.sku || null,

@@ -26,11 +26,11 @@ import { convert } from './conversion.js';
 import { fetchTaxRateMap } from './data.js';
 import { fetchReceivingArea } from './areas.js';
 import { purchaseNet } from '../tax.js';
-import { cleanFnError, poTotals, unreceivableLines, receiveRefusalText, poReceiptLines, packLabel, receiveNotUpdatedWords, receiptKey, bookedPacksByLine, lineReceipt } from './purchasingRules.js';
+import { cleanFnError, poTotals, unreceivableLines, receiveRefusalText, poReceiptLines, packLabel, receiveNotUpdatedWords, receiptKey, bookedPacksByLine, lineReceipt, partlyBooked, needsBookedPrice, bookedPricesByLine } from './purchasingRules.js';
 import { isMissingFunctionError, invoiceOutcome } from './phase0Rules.js';
 import { readAllPagesResult } from '../pagedRead.js';
 import { NEEDS_UPDATE } from './saveRules.js';
-import { receiptProblem, balancePacks } from './receiveRules.js';
+import { receiptProblem, balancePacks, askedByLine, canReceiveStatus, orderClosedWords } from './receiveRules.js';
 import { liveOrAll } from './companyData.js';
 
 const nowIso = () => new Date().toISOString();
@@ -221,7 +221,12 @@ export const checkReceivable = async (poId, locationId = null) => {
   if (isMock || !supabase) return { error: null };
   locationId = await ensureLoc(locationId);
   if (!locationId) return { error: new Error('No locationId') };
-  const { data: lines } = await supabase.from('po_lines').select('*').eq('location_id', locationId).eq('po_id', poId);
+  // 15 Dec 2026 (review): an order received already (a stale list) is refused before a goods in record is made
+  const [{ data: lines }, { data: head }] = await Promise.all([
+    supabase.from('po_lines').select('*').eq('location_id', locationId).eq('po_id', poId),
+    supabase.from('purchase_orders').select('status').eq('location_id', locationId).eq('id', poId).maybeSingle(),
+  ]);
+  if (head && !canReceiveStatus(head.status)) return { error: new Error(orderClosedWords(head.status)) };
   if (!lines?.length) return { error: new Error('No lines') };
   const map = await itemMap(locationId, lines.map(l => l.inventory_item_id));
   const { bad } = unreceivableLines(lines, map);
@@ -320,38 +325,68 @@ export const createOrdersManyAndSend = async (api, orgId, orders) => {
 // the stock call again and is written with the packs booked then (purchasingRules.lineReceipt), and its
 // short packs are worked out from that figure. A line whose figure now sent differs is named in
 // data.keptBooked (receiveRules.receivedWords says it kept the booked packs).
+//
+// 15 Dec 2026 (review, round 2):
+//   - a line counted as none by the try that booked the rest (one stock call books every line counted above
+//     0, so once any line is booked every other line was counted 0 then) is held at 0 on every path
+//     (lineReceipt, partly): it used to come back at everything still to come and be booked in full, goods
+//     the supplier never sent. A line held at 0 for which a figure above 0 is sent is named in
+//     data.keptHeld.
+//   - the Ops tablet's full receive of an order part booked by an earlier try (Back Office, the phone or the
+//     tablet itself) finishes that try: the packs booked then, the held lines at 0, every short line on a
+//     balance order less the packs asked as not coming (the order's credit requests), the order total from
+//     what came. It used to book every line not booked in full and make no balance order.
+//   - a line booked by its stock movement whose order line did not save is written at the price it was
+//     booked at (bookedPricesByLine: the order's cost history, else the movement's cost), not the order's.
+//   - an order that is not SENT or PARTIAL (received already, cancelled) is refused before anything is
+//     written (orderClosedWords), as the Manager app refuses it: a stale screen made a second balance order.
 const bookedNotUpdated = (words) => Object.assign(new Error(words), { stockBooked: true });
 
 // The packs each line of this open order already has in stock (purchasingRules.bookedPacksByLine): the
 // order lines' saved qty_received, else their stock movements read by key. A read that fails leaves the
 // saved qty_received alone to go by (never a reason to stop a receive).
 // The keys go 40 at a time (a long order would make one address too long to send).
+// Round 2: also the price a line booked by its movement alone was booked at (bookedPricesByLine): the
+// order's cost history is read only when such a line exists. Answer { packs, prices }.
 const bookedOn = async (poId, locationId, lines, perPackOf) => {
   const keys = (lines || []).filter((l) => l && l.id != null).map((l) => receiptKey(poId, l.id));
   let movements = [];
   try {
     for (let i = 0; i < keys.length; i += 40) {
-      const { data, error } = await supabase.from('stock_movements').select('idempotency_key, qty_base')
+      const { data, error } = await supabase.from('stock_movements').select('idempotency_key, qty_base, unit_cost')
         .eq('location_id', locationId).in('idempotency_key', keys.slice(i, i + 40));
       if (error) { movements = null; break; }
       movements.push(...(data || []));
     }
   } catch { movements = null; /* the saved figures alone */ }
-  return bookedPacksByLine(poId, lines, { movements, perPackOf });
+  let costRows = null;
+  if (movements && needsBookedPrice(poId, lines, movements)) {
+    try {
+      const { data, error } = await supabase.from('item_cost_history').select('inventory_item_id, pack_price')
+        .eq('location_id', locationId).eq('source_doc_id', poId).eq('source', 'PO_RECEIPT');
+      if (!error) costRows = data || [];
+    } catch { /* the movement's cost alone */ }
+  }
+  return {
+    packs: bookedPacksByLine(poId, lines, { movements, perPackOf }),
+    prices: bookedPricesByLine(poId, lines, { movements, costRows, perPackOf }),
+  };
 };
 
 /**
- * The packs each line of an open order already has in stock, for a receive screen opened afresh (the
- * receive panel seeds and locks those lines with it: receiveRules.receiveSeed). lines: po_lines rows.
- * Answer { [lineId]: packs }; {} when nothing is booked or nothing could be read.
+ * What each line of an open order already has in stock, for a receive screen opened afresh (the receive
+ * panel seeds and locks the lines with it: receiveRules.receiveSeed). lines: po_lines rows.
+ * Answer { packs: { [lineId]: packs }, prices: { [lineId]: price a pack } } (prices: a line booked by its
+ * stock movement whose order line did not save, at the price it was booked at); both {} when nothing is
+ * booked or nothing could be read.
  */
 export const bookedOnOrder = async (poId, locationId, lines) => {
-  if (isMock || !supabase || !poId || !Array.isArray(lines) || !lines.length) return {};
+  if (isMock || !supabase || !poId || !Array.isArray(lines) || !lines.length) return { packs: {}, prices: {} };
   try {
     const map = await itemMap(locationId, lines.map((l) => l.inventory_item_id));
     const { perPackOf } = unreceivableLines(lines, map);
     return await bookedOn(poId, locationId, lines, perPackOf);
-  } catch { return bookedPacksByLine(poId, lines); }
+  } catch { return { packs: bookedPacksByLine(poId, lines), prices: {} }; }
 };
 // A balance order whose lines did not save: the SENT order savePurchaseOrder made first (this supplier,
 // this reference) that has no lines, deleted. Only an order with no lines is ever taken away, so a balance
@@ -385,6 +420,9 @@ export const receivePurchaseOrder = async (poId, locationId = null, receipts = n
     supabase.from('purchase_orders').select('*').eq('location_id', locationId).eq('id', poId).maybeSingle(),
   ]);
   if (!lines?.length) return { error: new Error('No lines') };
+  // 15 Dec 2026 (review): an order received already or cancelled is never received again (a stale screen
+  // made a second balance order); the Manager app refuses it the same way
+  if (poRow && !canReceiveStatus(poRow.status)) return { error: new Error(orderClosedWords(poRow.status)) };
   // v5.11.96 (Drop 3): a central kitchen order is received only through its transfer.
   if (poRow?.supplier_id && await supplierIsInternal(poRow.supplier_id)) return { error: new Error(KITCHEN_RECEIVE_WORDS) };
   const byLine = receipts ? Object.fromEntries(receipts.map(r => [String(r.lineId), r])) : null;
@@ -404,18 +442,34 @@ export const receivePurchaseOrder = async (poId, locationId = null, receipts = n
   // 15 Dec 2026 (review): what each line is received as now. A line already booked by an earlier try keeps
   // the packs booked then (and is not sent to the stock call again); every other line takes what was
   // counted (line by line) or everything still to come (a full receive).
-  const booked = await bookedOn(poId, locationId, lines, perPackOf);
+  // Round 2: once part of the order is booked, a line not booked was counted as none by that try and is
+  // held at 0 (partly); a full receive of such an order finishes that try (finishing).
+  const { packs: booked, prices: bookedPrices } = await bookedOn(poId, locationId, lines, perPackOf);
+  const partly = partlyBooked(booked);
+  const finishing = !byLine && partly;
   const figures = {};
   const keptBooked = [];
+  const keptHeld = [];
   for (const l of lines) {
     const r = byLine ? byLine[String(l.id)] : null;
-    const f = lineReceipt(l, r, booked[l.id], { byLine: !!byLine });
+    const f = lineReceipt(l, r, booked[l.id], { byLine: !!byLine, bookedPrice: bookedPrices[l.id], partly });
     figures[l.id] = f;
     if (f.booked && r) {
       const sentQty = Math.max(0, Number(r.qtyPacks ?? 0) || 0);
       const sentPrice = r.unitPrice != null && r.unitPrice !== '' ? Number(r.unitPrice) : null;
-      if (Math.abs(sentQty - f.accepted) > 0.0005 || (sentPrice != null && Math.abs(sentPrice - f.price) > 0.00005)) keptBooked.push(l.description || 'a line');
+      if (f.held) { if (sentQty > 0.0005) keptHeld.push(l.description || 'a line'); }
+      else if (Math.abs(sentQty - f.accepted) > 0.0005 || (sentPrice != null && Math.abs(sentPrice - f.price) > 0.00005)) keptBooked.push(l.description || 'a line');
     }
+  }
+  // finishing an earlier try on the Ops tablet: the packs asked as not coming on this order stay off the
+  // balance order, as the receive panel leaves them off (a failed read: none asked)
+  let askedNow = {};
+  if (finishing) {
+    try {
+      const { data: cr, error: crErr } = await supabase.from('stock_credit_requests').select('reason, stock_credit_request_lines(inventory_item_id, description, qty)')
+        .eq('location_id', locationId).eq('po_id', poId).eq('reason', 'not_coming').limit(100);
+      if (!crErr) askedNow = askedByLine(lines, cr || []);
+    } catch { askedNow = {}; }
   }
   // v5.11.79: every line's stock and cost in ONE database call, before any order line is touched
   // (all or nothing; a retry posts nothing twice: the keys stay po:<order>:<line>).
@@ -437,7 +491,7 @@ export const receivePurchaseOrder = async (poId, locationId = null, receipts = n
     }
     // nothing to bring in (every line shorted): only the order lines change
   }
-  const ratesById = receipts ? await fetchTaxRateMap(locationId) : null;
+  const ratesById = (receipts || finishing) ? await fetchTaxRateMap(locationId) : null;
   const shorted = [];
   const notSaved = [];   // order lines whose received packs did not save (the stock of every line is booked)
   // one order line written, and checked: an error, or no row written (a fence), is a line not saved
@@ -454,20 +508,21 @@ export const receivePurchaseOrder = async (poId, locationId = null, receipts = n
     const r = byLine ? byLine[String(l.id)] : null;
     const ordered = Number(l.qty_packs);
     // Full receive: everything outstanding. Line receive: exactly what staff counted in. A line booked by
-    // an earlier try: the packs booked then, at the price saved with them (lineReceipt).
+    // an earlier try: the packs booked then, at the price saved with them (lineReceipt); a line counted as
+    // none by that try: 0. A full receive that finishes an earlier try writes each line as a line receive.
     const { accepted, price, booked: wasBooked } = figures[l.id];
     let baseContentPerPack;
     try { baseContentPerPack = convert(Number(l.pack_qty) * Number(l.inner_qty), l.inner_unit, item.baseUnit, { itemConversions: item.conversions }); }
     catch { continue; }
     if (!(baseContentPerPack > 0)) continue;
-    if (byLine) {
+    if (byLine || finishing) {
       const rate = Number(ratesById[l.purchase_tax_rate_id] || 0);
       const netLine = accepted * price;
       const lineTax = Math.round(netLine * rate * 100) / 100;
       acceptedSubtotal += netLine; acceptedTax += lineTax;
       await writeLine(l, { qty_received: accepted, unit_price: price, line_tax: lineTax });
       // what is short waits on a balance order, less the packs the supplier said are not coming
-      const gone = Math.min(Math.max(0, ordered - accepted), Math.max(0, Number(r?.notComingPacks) || 0));
+      const gone = Math.min(Math.max(0, ordered - accepted), Math.max(0, Number(byLine ? r?.notComingPacks : askedNow[l.id]) || 0));
       if (gone > 0) notComingCount++;
       const toCome = balancePacks(ordered, accepted, gone);
       if (toCome > 0) {
@@ -479,14 +534,14 @@ export const receivePurchaseOrder = async (poId, locationId = null, receipts = n
         });
       }
     } else {
-      // a full receive: every line in full, except a line booked by an earlier try (its packs booked then)
+      // a full receive of an order nothing of which is booked yet: every line in full
       await writeLine(l, { qty_received: wasBooked ? accepted : ordered });
     }
   }
   // a line that did not save: the order stays open and no balance order is made, so trying again is safe
   if (notSaved.length) return { error: bookedNotUpdated(receiveNotUpdatedWords({ lines: notSaved, again })), data: { stockBooked: true, notSaved } };
   const patch = { status: 'RECEIVED', received_at: nowIso(), updated_at: nowIso() };
-  if (byLine) { patch.subtotal = Math.round(acceptedSubtotal * 100) / 100; patch.tax = Math.round(acceptedTax * 100) / 100; }
+  if (byLine || finishing) { patch.subtotal = Math.round(acceptedSubtotal * 100) / 100; patch.tax = Math.round(acceptedTax * 100) / 100; }
   {
     const { data: closed, error: poErr } = await supabase.from('purchase_orders').update(patch).eq('location_id', locationId).eq('id', poId).select('id');
     if (poErr || !closed?.length) return { error: bookedNotUpdated(receiveNotUpdatedWords({ lines: [], again })), data: { stockBooked: true, notSaved: [] } };
@@ -513,7 +568,7 @@ export const receivePurchaseOrder = async (poId, locationId = null, receipts = n
       await dropEmptyBalance(locationId, { supplierId: poRow.supplier_id, reference, id: bal?.id || null });
     }
   }
-  return { error: null, data: { balancePoId, shortedCount: shorted.length, notComingCount, ...(balanceFailed ? { balanceFailed } : {}), ...(keptBooked.length ? { keptBooked } : {}) } };
+  return { error: null, data: { balancePoId, shortedCount: shorted.length, notComingCount, ...(balanceFailed ? { balanceFailed } : {}), ...(keptBooked.length ? { keptBooked } : {}), ...(keptHeld.length ? { keptHeld } : {}) } };
 };
 
 /**

@@ -537,23 +537,90 @@ export function bookedPacksByLine(poId, lines, { movements = null, perPackOf = {
   return out;
 }
 
+// 15 Dec 2026 (review, round 2): one try books the stock of every line counted above 0 in ONE all or
+// nothing call (stock_receive). So once any line of an open order is booked, every line that is not booked
+// was counted as none by that try (a line counted 0 gets no movement and is saved as 0 received, exactly
+// like a line nobody counted). Such a line used to come back at everything still to come on a screen opened
+// afresh, and on the Ops tablet's full receive, and was booked in full: goods the supplier never sent. Now
+// every path holds it at 0 (lineReceipt, partly) and puts its packs on the balance order. A line added to
+// the order after that try is held at 0 too: its packs stay on order, never booked unseen.
+
+/** Did an earlier try book part of this open order? booked: bookedPacksByLine's answer. */
+export const partlyBooked = (booked) => Object.values(booked || {}).some((p) => Number(p) > 0);
+
+/**
+ * Does any line need the price it was booked at read (a line booked by its stock movement whose order line
+ * did not save)? Only then is the order's cost history read (bookedPricesByLine).
+ */
+export function needsBookedPrice(poId, lines, movements) {
+  const keys = new Set((Array.isArray(movements) ? movements : []).filter((m) => m && m.idempotency_key).map((m) => String(m.idempotency_key)));
+  return (lines || []).some((l) => l && l.id != null && !((Number(l.qty_received ?? l.qtyReceived) || 0) > 0) && keys.has(receiptKey(poId, l.id)));
+}
+
+/**
+ * The price a pack each line was booked at, for a line booked by its stock movement whose order line did
+ * not save: its unit_price is still the order's, while the stock was booked at the price that try sent.
+ * A line whose order line saved keeps the price saved with it and is left out; so is a line with no price
+ * found (it then keeps the price sent now, else the order's: lineReceipt).
+ *   movements  stock_movements rows { idempotency_key, unit_cost } for this order's keys
+ *   costRows   item_cost_history rows { inventory_item_id, pack_price } this order wrote (source PO_RECEIPT,
+ *              source_doc_id the order), or null when they were not read
+ *   perPackOf  { [lineId]: base units in one pack }
+ * The cost history keeps the price a pack as it was sent (4 places), so it comes first when it holds one
+ * price for that item on this order. Else the movement's cost a base unit times the base units in a pack,
+ * to 2 places (the movement keeps 5 places a base unit, which for a pack counted in grams can be a penny
+ * out). A try that sent no price books the stock at the item's cost: that cost is what it was booked at.
+ * Answer { [lineId]: price a pack }.
+ */
+export function bookedPricesByLine(poId, lines, { movements = null, costRows = null, perPackOf = {} } = {}) {
+  const byKey = new Map();
+  for (const m of Array.isArray(movements) ? movements : []) if (m && m.idempotency_key) byKey.set(String(m.idempotency_key), m);
+  const histBy = new Map();
+  for (const c of Array.isArray(costRows) ? costRows : []) {
+    if (!c || !c.inventory_item_id || c.pack_price == null || c.pack_price === '') continue;
+    const p = Number(c.pack_price);
+    if (!(Number.isFinite(p) && p >= 0)) continue;
+    const k = String(c.inventory_item_id);
+    if (!histBy.has(k)) histBy.set(k, new Set());
+    histBy.get(k).add(p);
+  }
+  const out = {};
+  for (const l of lines || []) {
+    if (!l || l.id == null || (Number(l.qty_received ?? l.qtyReceived) || 0) > 0) continue;
+    const m = byKey.get(receiptKey(poId, l.id));
+    if (!m) continue;
+    const hist = histBy.get(String(l.inventory_item_id ?? l.inventoryItemId ?? ''));
+    if (hist && hist.size === 1) { out[l.id] = [...hist][0]; continue; }
+    const cost = Number(m.unit_cost);
+    const perPack = Number(perPackOf?.[l.id]);
+    if (cost > 0 && perPack > 0) out[l.id] = Math.round(cost * perPack * 100) / 100;
+  }
+  return out;
+}
+
 /**
  * What one order line is received as now, on every path. booked: the packs bookedPacksByLine found for
  * it (undefined when none); receipt: the screen's { qtyPacks, unitPrice } for it, or null for a full
  * receive (the Ops tablet: everything still to come at the order's price).
  *   - a booked line keeps what was booked, whatever the screen sends: the price saved with it (its order
- *     line, when that saved), else the price sent now, else the order's;
+ *     line, when that saved), else the price it was booked at (bookedPrice: bookedPricesByLine), else the
+ *     price sent now, else the order's;
+ *   - partly (partlyBooked: an earlier try booked part of the order): a line not booked was counted as
+ *     none by that try, so it is held at 0 (held: true) and its packs go on the balance order;
  *   - otherwise a line by line receive takes exactly what was counted, a full one what is still to come.
- * Answer { accepted, price, booked }.
+ * Answer { accepted, price, booked } (booked: true for a held line too: nothing of it goes to the stock
+ * call, and the figure cannot change), with held: true on a held line.
  */
-export function lineReceipt(line, receipt, booked, { byLine = true } = {}) {
+export function lineReceipt(line, receipt, booked, { byLine = true, bookedPrice = null, partly = false } = {}) {
   const ordered = Number(line?.qty_packs) || 0;
   const saved = Number(line?.qty_received) || 0;
   const orderPrice = Number(line?.unit_price) || 0;
   const sentPrice = receipt && receipt.unitPrice != null && receipt.unitPrice !== '' ? Number(receipt.unitPrice) : null;
+  const atBooked = bookedPrice != null && bookedPrice !== '' && Number.isFinite(Number(bookedPrice)) ? Number(bookedPrice) : null;
   if (booked != null && Number(booked) > 0) {
-    return { accepted: Number(booked), price: saved > 0 ? orderPrice : (sentPrice ?? orderPrice), booked: true };
+    return { accepted: Number(booked), price: saved > 0 ? orderPrice : (atBooked ?? sentPrice ?? orderPrice), booked: true };
   }
+  if (partly) return { accepted: 0, price: sentPrice ?? orderPrice, booked: true, held: true };
   if (!byLine) return { accepted: Math.max(0, ordered - saved), price: orderPrice, booked: false };
   return { accepted: Math.max(0, Number(receipt?.qtyPacks ?? 0) || 0), price: sentPrice ?? orderPrice, booked: false };
 }
@@ -561,14 +628,27 @@ export function lineReceipt(line, receipt, booked, { byLine = true } = {}) {
 /**
  * The lines that were already booked and whose figure now sent differs (the receive kept the booked
  * figure): what to add to the receive's words, or ''.
- *   'Milk was already booked into stock, so it keeps the packs booked then.'
+ *   'Milk was already booked into stock, so it keeps the packs and price booked then.'
  */
 export function keptBookedWords(names) {
   const list = [...new Set((names || []).map((n) => String(n ?? '').trim() || 'a line'))];
   if (!list.length) return '';
   return list.length === 1
-    ? `${namesWords(list)} was already booked into stock, so it keeps the packs booked then.`
-    : `${namesWords(list)} were already booked into stock, so they keep the packs booked then.`;
+    ? `${namesWords(list)} was already booked into stock, so it keeps the packs and price booked then.`
+    : `${namesWords(list)} were already booked into stock, so they keep the packs and price booked then.`;
+}
+
+/**
+ * The lines held at 0 (counted as none by the try that booked the rest) for which a figure above 0 was
+ * sent now: what to add to the receive's words, or ''.
+ *   'Flour was counted as none when the rest was booked into stock, so it stays at 0 packs.'
+ */
+export function keptHeldWords(names) {
+  const list = [...new Set((names || []).map((n) => String(n ?? '').trim() || 'a line'))];
+  if (!list.length) return '';
+  return list.length === 1
+    ? `${namesWords(list)} was counted as none when the rest was booked into stock, so it stays at 0 packs.`
+    : `${namesWords(list)} were counted as none when the rest was booked into stock, so they stay at 0 packs.`;
 }
 
 const normInvNo = (s) => String(s ?? '').trim().toLowerCase();
