@@ -21,6 +21,7 @@ import { packPrice, countPackOf } from '../../../../lib/stock/packPrice';
 import {
   moneyText, nextPriceText, spreadText, vatText, unitPriceAt, siteRows, exportPriceRows, fileName,
 } from '../../../../lib/stock/supplierListRules';
+import { hasAgreedPrices, agreedWords } from '../../../../lib/stock/agreedPriceRules';
 import { toCsv, downloadCsv } from '../../reports/_csv';
 import { Btn, Pill, uiSv as ui, TableWrap, Th, Td, ShowMore, ErrorLine, EmptyLine } from '../stockUi';
 import ChangePricesModal from '../items/ChangePricesModal';
@@ -50,6 +51,8 @@ export default function SupplierItemsTab({ detail, reload }) {
   // the sites of the login's list that can order from this supplier: the price choices and the Sites cell
   const orderSites = useMemo(() => siteRows(sc.sites || [], detail?.sites || []).filter((r) => r.on).map((r) => r.site), [sc.sites, detail]);
   const canPause = editor || orderSites.some((x) => sc.canEditSite(x.id, 'site_price'));
+  // a supplier with agreed prices (Accept price changes unticked): each row says until when and how far over
+  const agreed = hasAgreedPrices(s);
   const site = priceFor === 'company' ? null : orderSites.find((x) => x.id === priceFor) || null;
   // 5.12.57: the tax words of the site shown (the company list: the signed in venue's company home)
   const tw = useSiteTaxWords(site ? site.id : (sc.homeSite || null));
@@ -150,6 +153,7 @@ export default function SupplierItemsTab({ detail, reload }) {
                 <Th>Pack</Th>
                 <Th right>{site ? `Price at ${site.name}` : 'Company price'}</Th>
                 <Th>Next price</Th>
+                {agreed && <Th>Agreed price</Th>}
                 <Th>{tw.Tax}</Th>
                 <Th>Sites</Th>
                 <Th>Price spread</Th>
@@ -186,6 +190,7 @@ export default function SupplierItemsTab({ detail, reload }) {
                       )}
                     </Td>
                     <Td grey={!(siteNext || row.next_price)}>{nextPriceText(siteNext || row.next_price, cur)}</Td>
+                    {agreed && <Td>{agreedWords(row)}</Td>}
                     <Td>{vatText(row.purchase_vat_rate)}</Td>
                     <Td>
                       <SupplierItemSitesPopover row={row} sites={orderSites} onChanged={refresh} />
