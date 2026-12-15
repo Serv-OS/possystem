@@ -1,0 +1,283 @@
+// src/lib/stock/wasteByBatchReview4.test.js
+//
+// Waste by batch, review round 4 (14 Dec 2026). One test per confirmed finding, so each would be
+// caught again:
+//   1. Back Office Wastage, the POS Stock item path and the phone waste sheet start the Unit where
+//      people have always typed waste (the base unit; the phone: its count pack, as it always opened),
+//      so a figure typed the old way is never read as batches or packs (which the on hand hold misses
+//      when on hand covers it). Batch and the packs stay at the top of the list, one tap away.
+//      (Findings 1 and 4 are this one fault: 1 names Wastage, the phone and the POS, 4 names Wastage.)
+//   2. The logged message and the Wastage log say the amount once for 1 Batch or 1 pack.
+//   3. End of day says the figures beside a box on the base unit in the base unit itself ('2,500 g'
+//      beside a g box, never '2.5 kg'), on Back Office and the phone.
+//   4. A press inside the 1.5 second gap after a hold says why nothing was booked, on all five screens.
+//   5. End of day tells 'the stock items did not load' (no Batch, no packs) apart from 'the batch sizes
+//      did not load' (no Batch).
+// Every case is the same at a one site company and a many site one, UK and US: the rules are pure and
+// take the site's currency, and the screens are the same for both.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {
+  BATCH_TOKEN, CONFIRM_GAP_MS, wasteUnitChoices, bestWasteToken, lineToken, phoneCountToken, wasteQtyBase, wasteUnitLabel, amountInUnit,
+  spokenUnit, wasteLoggedWords, wasteQtyWords, wasteOverWords, closeDownWasteLines, holdStep, holdWaitWords, unitItemFromPhone, unitItemFromStock,
+} from './wasteUnits.js';
+import { closeDownLines } from '../manager/kitchen.js';
+import { toBaseQty } from '../manager/stockPhone.js';
+
+const ROOT = new URL('../../../', import.meta.url);
+const read = (rel) => fs.readFileSync(new URL(rel, ROOT), 'utf8');
+const between = (src, from, to) => { const a = src.indexOf(from); const b = src.indexOf(to, a + from.length); assert.ok(a >= 0 && b > a, `${from} ... ${to}`); return src.slice(a, b); };
+const noDash = (w) => assert.doesNotMatch(w, /[–—]|\btill\b/i, w);
+
+// the items of the finding (one site or many, UK or US: the same rules)
+const DOUGH = { baseUnit: 'each', kind: 'MADE', formats: [], itemConversions: [], batch: { yieldQty: 24, yieldUnit: 'each' } };
+const MOZZ = { baseUnit: 'lb', kind: 'PURCHASED', formats: [{ id: 'bag', name: 'Bag', qtyInBase: 5, isCountDefault: true }], itemConversions: [], batch: null };
+const FLOUR = { baseUnit: 'kg', kind: 'PURCHASED', formats: [{ id: 'sack', name: 'Sack', qtyInBase: 16, isCountDefault: true }], itemConversions: [], batch: null };
+const SAUCE = { baseUnit: 'floz_us', kind: 'MADE', formats: [], itemConversions: [], batch: { yieldQty: 384, yieldUnit: 'floz_us' } };
+const COKE = { baseUnit: 'each', kind: 'PURCHASED', formats: [{ id: 'case', name: 'Case', qtyInBase: 24, isPurchaseDefault: true }], itemConversions: [], batch: null };
+const CHEESE = { baseUnit: 'g', kind: 'PURCHASED', formats: [{ id: 'block', name: 'Block', qtyInBase: 2500 }], itemConversions: [], batch: null };
+
+// ── 1. every waste screen starts where people always typed ─────────────────────────────────────────
+for (const currency of ['GBP', 'USD']) {
+  test(`1. (${currency}) Wastage and the POS start on the base unit: a figure typed the old way books exactly that`, () => {
+    // [item, on hand, typed, what it books now, what it booked when Batch or the pack was picked first]
+    const cases = [
+      ['Dough ball', DOUGH, 150, 5, 5, 120],
+      ['Mozzarella', MOZZ, 50, 2, 2, 10],
+      ['Flour', FLOUR, 80, 3, 3, 48],
+      ['Tomato sauce', SAUCE, 900, 2, 2, 768],
+      ['Coke', COKE, 96, 1, 1, 24],          // the POS prefills 1: one tap is 1 each, never a whole case
+      ['Cheese', CHEESE, 9000, 2, 2, 5000],   // a UK block of 2.5 kg
+    ];
+    for (const [name, item, onHand, typed, books, wasBooked] of cases) {
+      const choices = wasteUnitChoices(item, { currency });
+      // the screens' rule: nothing picked yet is the base unit
+      const start = lineToken(choices, null, item.baseUnit);
+      assert.equal(start, item.baseUnit, `${name}: starts on ${item.baseUnit}`);
+      assert.equal(wasteQtyBase(typed, start, item), books, `${name}: '${typed}' books ${books} ${item.baseUnit}`);
+      // why it matters: the best choice books many times more, and the hold cannot see it while on hand covers it
+      const best = bestWasteToken(choices);
+      assert.notEqual(best, item.baseUnit, `${name}: Batch or the pack is still first in the list, one tap away`);
+      assert.equal(wasteQtyBase(typed, best, item), wasBooked);
+      assert.equal(wasteOverWords({ name, qty: typed, qtyBase: wasBooked, onHand, token: best, baseUnit: item.baseUnit }), null, `${name}: the hold misses ${wasBooked}`);
+    }
+    // the worked example, one tap away: Batch (384 fl oz) is first in the list; 1 takes 384 fl oz, 0.5 takes 192
+    const sauce = wasteUnitChoices(SAUCE, { currency });
+    assert.equal(sauce[0].label, 'Batch (384 fl oz)');
+    assert.equal(wasteQtyBase(1, lineToken(sauce, BATCH_TOKEN, 'floz_us'), SAUCE), 384);
+    assert.equal(wasteQtyBase(0.5, lineToken(sauce, BATCH_TOKEN, 'floz_us'), SAUCE), 192);
+    assert.equal(wasteUnitChoices(MOZZ, { currency })[0].label, 'Bag (5 lb)');
+  });
+}
+
+test('1. the phone waste sheet starts where it always did: the count pack, else the base unit', () => {
+  const rows = [
+    // a made item with a count pack: live opened on Tub, never Batch ('2' = 128 fl oz, never 768)
+    { base_unit: 'floz_us', kind: 'MADE', on_hand: 900, count_pack: { name: 'Tub', qty: 64 }, packs: [{ id: 'tub', name: 'Tub', qty: 64, is_count_default: true }], batch: { yield_qty: 384, yield_unit: 'floz_us' } },
+    // a made item with no pack: live opened on the base unit
+    { base_unit: 'floz_us', kind: 'MADE', on_hand: 900, count_pack: null, packs: [], batch: { yield_qty: 384, yield_unit: 'floz_us' } },
+    // a bought item: the count pack, as before
+    { base_unit: 'lb', kind: 'PURCHASED', on_hand: 50, count_pack: { name: 'Bag', qty: 5 }, packs: [{ id: 'case', name: 'Case', qty: 30, is_purchase_default: true }, { id: 'bag', name: 'Bag', qty: 5, is_count_default: true }], batch: null },
+    // no count default: live counted in the first pack read, and so does the start
+    { base_unit: 'ml', kind: 'PURCHASED', on_hand: 9000, count_pack: { name: 'Bottle', qty: 2000 }, packs: [{ id: 'b1', name: 'Bottle', qty: 2000 }, { id: 'c1', name: 'Case (6 x 2 l)', qty: 12000, is_purchase_default: true }], batch: null },
+    // a server before waste by batch: count_pack only
+    { base_unit: 'ml', count_pack: { name: 'Case', qty: 6000 } },
+  ];
+  const starts = [];
+  for (const currency of ['GBP', 'USD']) {
+    for (const row of rows) {
+      const u = unitItemFromPhone(row);
+      const token = lineToken(wasteUnitChoices(u, { currency }), phoneCountToken(row), u.baseUnit);
+      if (currency === 'USD') starts.push(token);
+      // whatever is typed books exactly what the phone booked before waste by batch (inPacks: true)
+      for (const typed of ['1', '2', '0.5', '3.25']) {
+        assert.equal(Math.round(wasteQtyBase(typed, token, u) * 10000) / 10000, toBaseQty(typed, row, true), `${currency} ${row.base_unit} '${typed}'`);
+      }
+    }
+  }
+  assert.deepEqual(starts, ['@tub', 'floz_us', '@bag', '@b1', '@count']);
+  // a count pack the list does not hold (renamed since): the base unit, never Batch
+  const odd = { base_unit: 'floz_us', kind: 'MADE', count_pack: { name: 'Pail', qty: 99 }, packs: [{ id: 'tub', name: 'Tub', qty: 64 }], batch: { yield_qty: 384, yield_unit: 'floz_us' } };
+  assert.equal(phoneCountToken(odd), null);
+  assert.equal(lineToken(wasteUnitChoices(unitItemFromPhone(odd), { currency: 'USD' }), phoneCountToken(odd), 'floz_us'), 'floz_us');
+  assert.equal(phoneCountToken(null), null);
+  assert.equal(phoneCountToken({ count_pack: { name: 'Bag', qty: 0 } }), null);
+  // a Unit the person picked wins over the start
+  const made = unitItemFromPhone(rows[0]);
+  const picked = BATCH_TOKEN;   // waste.unit once Batch is picked
+  assert.equal(lineToken(wasteUnitChoices(made, { currency: 'USD' }), picked || phoneCountToken(rows[0]), 'floz_us'), BATCH_TOKEN);
+});
+
+test('1. the screens: Wastage, the POS and the phone never start on the best choice', () => {
+  const bo = read('src/backoffice/sections/Wastage.jsx');
+  assert.match(bo, /const pick = \(it\) => \{ setRow\(r => \(\{ \.\.\.r, item: it, qty: '', unit: lineToken\(choicesOf\(it\), null, it\.baseUnit\) \|\| it\.baseUnit \}\)\);/);
+  assert.match(bo, /const unitNow = row\.item \? lineToken\(choices, row\.unit, row\.item\.baseUnit\) : row\.unit;/);
+  const pos = read('src/components/PosWasteModal.jsx');
+  assert.match(pos, /const stockToken = lineToken\(stockChoices, stockUnit, stockItem\?\.unitItem\?\.baseUnit\);/);
+  assert.match(pos, /const pickStock = \(i\) => \{ setStockItem\(i\); setStockQ\(''\); setStockQty\('1'\); setStockUnit\(null\);/, 'a new pick starts on the base unit again');
+  const phone = read('src/surfaces/manager/ManagerStock.jsx');
+  assert.match(phone, /const wasteToken = lineToken\(wasteChoices, waste\.unit \|\| phoneCountToken\(wasteItem\), wasteUnit\?\.baseUnit\);/);
+  for (const f of ['src/backoffice/sections/Wastage.jsx', 'src/components/PosWasteModal.jsx', 'src/surfaces/manager/ManagerStock.jsx', 'src/backoffice/sections/stock/FreshCloseDown.jsx', 'src/surfaces/manager/ManagerCloseDown.jsx']) {
+    assert.doesNotMatch(read(f), /bestWasteToken/, `${f}: never starts on Batch or a pack`);
+  }
+  // Back Office reads the same items the same way (data.js shape)
+  const bought = unitItemFromStock({ id: 'm', baseUnit: 'lb', kind: 'PURCHASED', packaging: [{ id: 'bag', name: 'Bag', qtyInBase: 5, isCountDefault: true }] });
+  assert.equal(lineToken(wasteUnitChoices(bought, { currency: 'USD' }), null, bought.baseUnit), 'lb');
+});
+
+// ── 2. the amount once ──────────────────────────────────────────────────────────────────────────────
+test('2. the logged message and the Wastage log say the amount once for 1 Batch or 1 pack', () => {
+  // the unit words as logWaste stores them (wasteUnitLabel)
+  const sauce = { ...SAUCE, formats: [{ id: 'tub', name: 'Tub', qtyInBase: 64 }] };
+  const batchWords = wasteUnitLabel(BATCH_TOKEN, sauce);
+  const tubWords = wasteUnitLabel('@tub', sauce);
+  assert.equal(batchWords, 'Batch (384 fl oz)');
+  assert.equal(tubWords, 'Tub (64 fl oz)');
+  const mozzOz = { baseUnit: 'oz', kind: 'PURCHASED', formats: [{ id: 'bag', name: 'Bag', qtyInBase: 80 }] };
+  const bagWords = wasteUnitLabel('@bag', mozzOz);
+  const doughUk = { baseUnit: 'g', kind: 'MADE', formats: [], batch: { yieldQty: 5000, yieldUnit: 'g' } };
+  const doughWords = wasteUnitLabel(BATCH_TOKEN, doughUk);
+  const caseWords = wasteUnitLabel('@c', { baseUnit: 'ml', formats: [{ id: 'c', name: 'Case (6 x 2 l)', qtyInBase: 12000 }] });
+  assert.equal(caseWords, 'Case (6 x 2 l), 12 l');
+
+  // the POS toast and the phone message
+  assert.equal(wasteLoggedWords({ qty: 1, unit: batchWords, qtyBase: 384 }, 'floz_us', 'Tomato sauce'), '1 Batch (384 fl oz) of Tomato sauce');
+  assert.equal(wasteLoggedWords({ qty: 1, unit: tubWords, qtyBase: 64 }, 'floz_us', 'Tomato sauce'), '1 Tub (64 fl oz) of Tomato sauce');
+  assert.equal(wasteLoggedWords({ qty: 1, unit: bagWords, qtyBase: 80 }, 'oz', 'Mozzarella'), '1 Bag (5 lb) of Mozzarella');
+  assert.equal(wasteLoggedWords({ qty: 1, unit: doughWords, qtyBase: 5000 }, 'g', 'Dough'), '1 Batch (5 kg) of Dough', 'a UK site the same');
+  assert.equal(wasteLoggedWords({ qty: 1, unit: caseWords, qtyBase: 12000 }, 'ml', 'Cola'), '1 Case (6 x 2 l), 12 l of Cola');
+  // the Wastage log
+  assert.equal(wasteQtyWords({ qty: 1, unit: batchWords, qtyBase: 384 }, 'floz_us'), '1 Batch (384 fl oz)');
+  assert.equal(wasteQtyWords({ qty: '1', unit: tubWords, qtyBase: '64' }, 'floz_us'), '1 Tub (64 fl oz)', 'figures read back from the database as text');
+  // the amount off stock is still said when it adds something
+  assert.equal(wasteLoggedWords({ qty: 0.5, unit: batchWords, qtyBase: 192 }, 'floz_us', 'Tomato sauce'), '0.5 Batch (384 fl oz) of Tomato sauce, 192 fl oz off stock');
+  assert.equal(wasteQtyWords({ qty: 2, unit: 'Bag (5 lb)', qtyBase: 10 }, 'lb'), '2 Bag (5 lb), 10 lb off stock');
+  assert.equal(wasteQtyWords({ qty: 1, unit: 'dozen', qtyBase: 12 }, 'each'), '1 dozen, 12 each off stock');
+  // a size that only looks alike is never taken for it ('11 kg' does not say '1 kg'); a batch that changed size says the real amount
+  assert.equal(wasteQtyWords({ qty: 1, unit: 'Box (11 kg)', qtyBase: 1 }, 'kg'), '1 Box (11 kg), 1 kg off stock');
+  assert.equal(wasteQtyWords({ qty: 1, unit: 'Batch (384 fl oz)', qtyBase: 400 }, 'floz_us'), '1 Batch (384 fl oz), 400 fl oz off stock');
+  // never the same amount twice
+  for (const [row, base] of [[{ qty: 1, unit: batchWords, qtyBase: 384 }, 'floz_us'], [{ qty: 1, unit: tubWords, qtyBase: 64 }, 'floz_us'], [{ qty: 1, unit: bagWords, qtyBase: 80 }, 'oz'], [{ qty: 1, unit: doughWords, qtyBase: 5000 }, 'g']]) {
+    const w = wasteLoggedWords(row, base, 'X');
+    const size = row.unit.match(/\(([^)]+)\)/)[1];
+    assert.equal(w.split(size).length - 1, 1, `${w}: '${size}' once`);
+    noDash(w);
+  }
+  // the screens use the one rule
+  assert.match(read('src/components/PosWasteModal.jsx'), /wasteLoggedWords\(\{ qty: n, unit: unitWords, qtyBase: stockOff\.base \}/);
+  assert.match(read('src/surfaces/manager/ManagerStock.jsx'), /wasteLoggedWords\(\{ qty: Number\(waste\.qty\), unit: unitWords, qtyBase: base \}/);
+  assert.match(read('src/backoffice/sections/Wastage.jsx'), /const qtyCell = \(w\) => wasteQtyWords\(w, /);
+});
+
+// ── 3. End of day figures on the base unit ──────────────────────────────────────────────────────────
+test('3. End of day: on the base unit the figures beside the box are in the base unit, never scaled to kg, l or lb', () => {
+  const cheese = { baseUnit: 'g', formats: [], itemConversions: [], batch: null };
+  const mozzOz = unitItemFromPhone({ base_unit: 'oz', kind: 'PURCHASED', packs: [{ id: 'bag', name: 'Bag', qty: 80, is_count_default: true }] });
+  const sauceMl = { baseUnit: 'ml', kind: 'MADE', formats: [], itemConversions: [], batch: { yieldQty: 4000, yieldUnit: 'ml' } };
+  assert.equal(amountInUnit(2500, 'g', cheese), '2,500 g', 'never 2.5 kg beside a g box');
+  assert.equal(amountInUnit(160, 'oz', mozzOz), '160 oz', 'never 10 lb beside an oz box');
+  assert.equal(amountInUnit(4000, 'ml', sauceMl), '4,000 ml', 'never 4 l beside an ml box');
+  assert.equal(amountInUnit(2500, null, cheese), '2,500 g', 'no Unit known: the base unit');
+  assert.equal(amountInUnit(800, 'g', cheese), '800 g');
+  assert.equal(amountInUnit(0, 'g', cheese), '0 g');
+  assert.equal(amountInUnit(1.1 + 2.2, 'kg', { baseUnit: 'kg' }), '3.3 kg');
+  // a Unit picked from the list says both, the box's Unit first
+  assert.equal(amountInUnit(8000, BATCH_TOKEN, sauceMl), '2 batches, 8 l');
+  assert.equal(amountInUnit(160, '@bag', mozzOz), '2 x Bag, 10 lb');
+
+  // both sheets: every line starts on its base unit and the figure beside it is in that unit; '1' books 1 of it
+  const rows = [
+    { inventory_item_id: 'cheese', name: 'Cheese', unit: 'g', on_hand: 2500, made_today: 0, delivered_today: 5000 },
+    { inventory_item_id: 'mozz', name: 'Mozzarella', unit: 'oz', on_hand: 160, made_today: 0, delivered_today: 80 },
+    { inventory_item_id: 'sauce', name: 'Sauce', unit: 'ml', on_hand: 4000, made_today: 8000, delivered_today: 0 },
+  ];
+  const items = { cheese, mozz: mozzOz, sauce: sauceMl };
+  for (const currency of ['GBP', 'USD']) {
+    const unitFor = (id) => ({ item: items[id], token: lineToken(wasteUnitChoices(items[id], { currency }), null, items[id].baseUnit) });
+    for (const r of rows) {
+      const { item, token } = unitFor(r.inventory_item_id);
+      assert.equal(token, r.unit, `${currency} ${r.name}: the box is on ${r.unit}`);
+      const came = r.made_today + r.delivered_today;
+      for (const shown of [amountInUnit(r.on_hand, token, item), amountInUnit(came, token, item)]) {
+        assert.ok(shown.endsWith(` ${spokenUnit(token)}`), `${currency} ${r.name}: '${shown}' is in the box's unit`);
+        assert.equal(Number(shown.split(' ')[0].replace(/,/g, '')) > 0, true);
+      }
+    }
+    // a cook types 1 beside '2,500 g': 1 g, said as 1 g everywhere, so nothing reads it as 1 kg
+    const typed = { cheese: '1', mozz: '1', sauce: '1' };
+    assert.deepEqual(closeDownWasteLines(rows, typed, unitFor).map((l) => [l.unitToken, l.qtyBase]), [['g', 1], ['oz', 1], ['ml', 1]]);
+    assert.deepEqual(closeDownLines(rows, typed, unitFor).map((l) => l.qty_base), [1, 1, 1]);
+  }
+  // the phone row as manager-approve sends it (the base unit in base_unit or unit)
+  const phoneItem = unitItemFromPhone({ unit: 'g', packs: [], bridges: [], batch: null });
+  assert.equal(amountInUnit(2500, lineToken(wasteUnitChoices(phoneItem, { currency: 'GBP' }), null, phoneItem.baseUnit), phoneItem), '2,500 g');
+  // the sheets say the figures through amountInUnit with the line's Unit
+  assert.match(read('src/backoffice/sections/stock/FreshCloseDown.jsx'), /<Td right num>\{amountInUnit\(r3\(r\.on_hand\), token, item\)\}<\/Td>/);
+  assert.match(read('src/surfaces/manager/ManagerCloseDown.jsx'), /\{amountInUnit\(Number\(r\.on_hand\) \|\| 0, u\?\.token, item\)\} on hand/);
+});
+
+// ── 4. a press inside the gap says why ──────────────────────────────────────────────────────────────
+test('4. a press inside the 1.5 second gap books nothing and says why, on all five screens', () => {
+  assert.equal(holdWaitWords('log'), 'Not logged yet. Check the figure, then press Log anyway to log it.');
+  assert.equal(holdWaitWords('record'), 'Not recorded yet. Check the figure, then press Record anyway to record it.');
+  assert.equal(holdWaitWords('book'), 'Not booked yet. Check the red lines, then press Book anyway to book them.');
+  assert.equal(holdWaitWords(), holdWaitWords('log'));
+  for (const v of ['log', 'record', 'book']) noDash(holdWaitWords(v));
+  // the screens' press handler: arm, a press too soon says the words, a later press books
+  let armed = null;
+  const said = [];
+  const booked = [];
+  const press = (key, now) => {
+    const step = holdStep(armed, key, now);
+    if (step === 'arm') { armed = { key, at: now }; return; }
+    if (step === 'wait') { said.push(holdWaitWords('log')); return; }
+    booked.push(key);
+  };
+  press('k', 0);
+  press('k', 1000);
+  assert.deepEqual(booked, [], 'nothing booked inside the gap');
+  assert.deepEqual(said, [holdWaitWords('log')], 'and it says why');
+  press('k', CONFIRM_GAP_MS);
+  assert.deepEqual(booked, ['k']);
+  // every screen: the 'wait' step says the words, with its own button's verb, and returns before anything is written
+  const screens = [
+    ['src/backoffice/sections/Wastage.jsx', 'const submit = async', 'return (', "if (step === 'wait') { showToast?.(holdWaitWords('log'), 'info'); return; }", 'await logWaste('],
+    ['src/components/PosWasteModal.jsx', 'const submitStock = async', 'const submit = async', "if (step === 'wait') { showToast?.(holdWaitWords('record'), 'info'); return; }", 'await logWaste('],
+    ['src/surfaces/manager/ManagerStock.jsx', 'const logWaste = async', 'if (!pin) {', "if (step === 'wait') { setErr(holdWaitWords('log')); return; }", "await call('stock.waste'"],
+    ['src/backoffice/sections/stock/FreshCloseDown.jsx', 'const book = async', 'const dirty =', "if (step === 'wait') { showToast?.(holdWaitWords('book'), 'info'); return; }", 'await logCloseDownWaste('],
+    ['src/surfaces/manager/ManagerCloseDown.jsx', 'const book = async', 'if (!pin) return', "if (step === 'wait') { setErr(holdWaitWords('book')); return; }", "await managerApprove(loc, pin, 'waste.closedown'"],
+  ];
+  for (const [f, from, to, wait, write] of screens) {
+    const part = between(read(f), from, to);
+    const at = part.indexOf(wait);
+    assert.ok(at > 0, `${f}: the 'wait' press says why`);
+    assert.ok(at < part.indexOf(write), `${f}: before anything is written`);
+  }
+  // the phone: the words never stay on screen after the waste is logged, or for the next item
+  const phone = between(read('src/surfaces/manager/ManagerStock.jsx'), 'const logWaste = async', 'if (!pin) {');
+  assert.ok(phone.indexOf("setErr('');\n    setBusy(true);") > phone.indexOf("if (step === 'wait')"), 'cleared when it books');
+  assert.match(phone, /if \(step === 'arm'\) \{ setWasteArmed\(\{ key: wasteArmKey, at: Date\.now\(\) \}\); setErr\(''\); return; \}/);
+});
+
+// ── 5. End of day: the items not loading is not the batch sizes not loading ─────────────────────────
+test('5. End of day says the stock items did not load (no Batch, no packs), apart from the batch sizes (no Batch)', () => {
+  // why: with no items read every line falls back to the base unit alone, so the packs are gone too
+  const loaded = unitItemFromStock({ id: 'd', baseUnit: 'lb', kind: 'MADE', packaging: [{ id: 'bag', name: 'Bag', qtyInBase: 5 }] }, { d: { yieldQty: 40, yieldUnit: 'lb' } });
+  assert.deepEqual(wasteUnitChoices(loaded, { currency: 'USD' }).slice(0, 2).map((c) => c.label), ['Batch (40 lb)', 'Bag (5 lb)']);
+  const notRead = { baseUnit: 'lb', formats: [], itemConversions: [], batch: null };   // FreshCloseDown's fallback
+  assert.ok(!wasteUnitChoices(notRead, { currency: 'USD' }).some((c) => c.kind === 'pack' || c.kind === 'batch'), 'no Batch and no packs');
+  // Wastage tells the sheet which read failed; a read that threw sets both, and the items words win
+  const bo = read('src/backoffice/sections/Wastage.jsx');
+  assert.match(bo, /<FreshCloseDown siteId=\{locId\} unitItemOf=\{unitItemOf\} currency=\{siteCurrency\} batchError=\{batchError\} itemsError=\{itemsError\}/);
+  assert.doesNotMatch(bo, /batchError=\{batchError \|\| itemsError\}/);
+  const sheet = read('src/backoffice/sections/stock/FreshCloseDown.jsx');
+  assert.match(sheet, /export default function FreshCloseDown\(\{[^}]*itemsError = false \}\)/);
+  const items = sheet.indexOf('{itemsError ? <div');
+  const batch = sheet.indexOf(': batchError && <div');
+  assert.ok(items > 0 && batch > items, 'the items words first, the batch words only when the items loaded');
+  const words = 'The stock items did not load, so Batch and the packs are not in the Unit lists. Close this and open Wastage again to try again.';
+  assert.ok(sheet.includes(`>${words}</div>`));
+  noDash(words);
+  assert.ok(sheet.includes('>Batch sizes did not load, so Batch is not in the Unit lists. Close this and open Wastage again to try again.</div>'));
+});
