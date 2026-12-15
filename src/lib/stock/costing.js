@@ -18,6 +18,7 @@
 
 import { convert } from './conversion.js';
 import { toBase } from './uom.js';
+import { ALL_UNITS, DIMENSIONS, normUnit } from './units.js';
 import { pickSupplierProduct } from './purchasingRules.js';
 
 /**
@@ -154,12 +155,56 @@ export function componentUnitCost(itemId, ctx, stack = new Set()) {
 }
 
 /**
+ * How many portions (or units) a recipe makes: the number one sale divides every recipe line by,
+ * and the number the cost per plate is the recipe total over (the owner's rule, 14 Dec 2026:
+ * "yield has no relevance to waste, you waste portions not a yield"). Waste is Wastage % and
+ * Usable %, never this.
+ *   - a yield in 'each', or with no unit, is that many portions (Lasagne, Yield 4: 4 portions)
+ *   - a yield in another count unit is that many each (2 dozen: 24)
+ *   - a yield in weight or volume (4 kg, 10 l) is not a count of portions, so it divides by 1:
+ *     a sale takes every line in full, as before 5.12.304 (the screen asks for a count on a dish)
+ *   - no yield, 0 or below: 1
+ * MIRRORED in SQL: public.stock_recipe_portions (20270129a_OPS_stock_recipe_yield.sql). Change both together.
+ * @returns {number} the portions, always above 0
+ */
+export function recipePortions(yieldQty, yieldUnit) {
+  const q = yieldQty == null || yieldQty === '' ? 1 : Number(yieldQty);
+  if (!Number.isFinite(q) || !(q > 0)) return 1;
+  const u = normUnit(yieldUnit) || 'each';
+  if (u === 'each') return q;
+  const def = ALL_UNITS[u];
+  if (def && def.dimension === DIMENSIONS.COUNT && def.toCanonical > 0) return q * def.toCanonical;
+  return 1;
+}
+
+/** True when a yield unit is a count (each, dozen, or none): only then does a yield divide a sale. */
+export function isCountYieldUnit(yieldUnit) {
+  const u = normUnit(yieldUnit) || 'each';
+  return u === 'each' || ALL_UNITS[u]?.dimension === DIMENSIONS.COUNT;
+}
+
+/**
+ * The cost of one plate (what one sale takes) from a recipe total: the total over the portions the
+ * recipe makes, and the total itself for 1 portion (so a Yield 1 recipe shows exactly what it did).
+ * null in, null out. The SQL twin is the plate of stock_recipe_cost and stock_plate_costs.
+ */
+export function perPortion(total, yieldQty, yieldUnit) {
+  if (total == null || total === '') return null;
+  const t = Number(total);
+  if (!Number.isFinite(t)) return null;
+  const p = recipePortions(yieldQty, yieldUnit);
+  return p === 1 ? t : t / p;
+}
+
+/**
  * Compute a recipe's total cost and per-yield-unit cost.
+ * plateCost (5.12.304) is the cost of what one sale takes: totalCost over recipePortions (a dish
+ * with Yield 4 portions costs a quarter of its lines a plate). With 1 portion it is totalCost itself.
  * @param {object} recipe   { yieldQty, yieldUnit, wastagePct?, lines:[...] }
  * @param {object} outputItem the item the recipe produces ({ baseUnit, itemConversions? })
  * @param {CostingCtx} ctx
  * @param {Set<string>} [stack]
- * @returns {{ totalCost:number, yieldBase:number, costPerYieldBase:number }}
+ * @returns {{ totalCost:number, yieldBase:number, costPerYieldBase:number, portions:number, plateCost:number }}
  */
 export function computeRecipe(recipe, outputItem, ctx, stack = new Set(), orderType = null) {
   if (!ctx.memo) ctx.memo = new Map();
@@ -183,17 +228,18 @@ export function computeRecipe(recipe, outputItem, ctx, stack = new Set(), orderT
   const yieldUnit = recipe.yieldUnit || outputItem.baseUnit;
   const yieldBase = toBase(Number(recipe.yieldQty ?? 1), yieldUnit, outputItem);
   if (!(yieldBase > 0)) throw new Error('computeRecipe: recipe yield must convert to a positive base quantity');
-  return { totalCost: total, yieldBase, costPerYieldBase: total / yieldBase };
+  const portions = recipePortions(recipe.yieldQty, recipe.yieldUnit);
+  return { totalCost: total, yieldBase, costPerYieldBase: total / yieldBase, portions, plateCost: portions === 1 ? total : total / portions };
 }
 
 /**
  * Cost a top-level recipe (a MENU plate or a PREP/BATCH sub-recipe).
- * For a plate, `totalCost` is the plate cost used for GP. Output item is resolved
+ * For a plate, `plateCost` (totalCost over the portions it makes) is the cost GP is on. Output item is resolved
  * from recipe.outputItemId, or recipe.output, or a synthetic 'each' yield.
  *
  * @param {object} recipe
  * @param {CostingCtx} ctx
- * @returns {{ totalCost:number, yieldBase:number, costPerYieldBase:number }}
+ * @returns {{ totalCost:number, yieldBase:number, costPerYieldBase:number, portions:number, plateCost:number }}
  */
 export function recipeCost(recipe, ctx, orderType = null) {
   if (!ctx.memo) ctx.memo = new Map();
@@ -239,11 +285,13 @@ export function gpPct(netPrice, cost) {
  * Mirrors `computeRecipe` exactly (order-type scoping, usablePct, wastagePct,
  * nested preps, cycle guard) so the parts always reconcile to the whole:
  *   sum(values of byItem) === recipeCost(...).totalCost
+ * The parts are of the whole recipe; `plate` (5.12.304) is `total` over the portions it makes, the
+ * cost of one sale, so a dish's GP is on the plate and each supplier's share stays cost / total.
  *
  * @param {object} recipe
  * @param {CostingCtx} ctx
  * @param {string|null} [orderType]
- * @returns {{ byItem: Record<string, number>, total: number }} £ per purchased item
+ * @returns {{ byItem: Record<string, number>, total: number, portions: number, plate: number }} £ per purchased item
  */
 export function costBreakdownByPurchasedItem(recipe, ctx, orderType = null) {
   if (!ctx.memo) ctx.memo = new Map();
@@ -255,7 +303,8 @@ export function costBreakdownByPurchasedItem(recipe, ctx, orderType = null) {
   const byItem = {};
   const stack = new Set(recipe.outputItemId ? [recipe.outputItemId] : []);
   const total = walk(recipe, outputItem, ctx, orderType, 1, byItem, stack);
-  return { byItem, total };
+  const portions = recipePortions(recipe.yieldQty, recipe.yieldUnit);
+  return { byItem, total, portions, plate: portions === 1 ? total : total / portions };
 }
 
 /** Accumulate `scale`-weighted line costs into `out`, exploding MADE components. */

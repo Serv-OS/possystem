@@ -1863,7 +1863,8 @@ function useRecipeCosts() {
           (recRes?.data || []).forEach(r => {
             if (r.recipeType !== 'MENU' || !r.menuItemId) return;
             const c = costRecipeWith(r, ctx);
-            if (c && !c.error && Number.isFinite(c.totalCost)) map.set(String(r.menuItemId), c.totalCost);
+            // 5.12.304: the plate is 1 portion (the recipe total over the portions it makes)
+            if (c && !c.error && Number.isFinite(c.plateCost)) map.set(String(r.menuItemId), c.plateCost);
           });
           return { data: map, error: null };
         };

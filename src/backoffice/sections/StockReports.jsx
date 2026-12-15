@@ -330,7 +330,8 @@ function Valuation({ items, supplierName }) {
 // database's (stock_plate_costs, the same figure the drainer and the recipe screens use). Today's
 // maths run only before the migration (needsUpdate). A read that failed shows no cost, never a wrong one.
 const plateCostOf = (pc, r, ctx) => {
-  if (!pc || pc.needsUpdate) { const c = costRecipeWith(r, ctx); return c?.error ? null : c.totalCost; }
+  // 5.12.304: the plate is 1 portion (the recipe total over the portions it makes), as stock_plate_costs answers
+  if (!pc || pc.needsUpdate) { const c = costRecipeWith(r, ctx); return c?.error ? null : c.plateCost; }
   if (!pc.data || !r.menuItemId) return null;
   return pc.data.get(String(r.menuItemId)) ?? null;
 };
@@ -766,7 +767,8 @@ function BySupplier({ items, suppliers, recipes, ctx, menuItems, taxRates, check
       try { bd = costBreakdownByPurchasedItem(r, ctx); } catch { return; }
       if (!bd || !(bd.total > 0)) return;
       const revenue = price * units;
-      const dishGp = (price - bd.total) * units;
+      // 5.12.304: one sale takes 1 portion, so GP is on the plate; each supplier's share is of the whole recipe
+      const dishGp = (price - bd.plate) * units;
       Object.entries(bd.byItem).forEach(([itemId, cost]) => {
         const share = cost / bd.total;
         const sid = supOfItem[itemId] || null;

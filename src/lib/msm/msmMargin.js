@@ -217,7 +217,8 @@ export function plateCosts(links, recipes, ctx) {
     const r = get(l.recipe_id);
     if (!r) continue;
     try {
-      const c = recipeCost(r, ctx).totalCost * (Number(l.portion) > 0 ? Number(l.portion) : 1);
+      // 5.12.304: 1 portion of the recipe (its total over the portions it makes), times the link's portion
+      const c = recipeCost(r, ctx).plateCost * (Number(l.portion) > 0 ? Number(l.portion) : 1);
       if (Number.isFinite(c)) out.set(l.menu_item_id, c);
     } catch { /* not costable: "No recipe" */ }
   }
