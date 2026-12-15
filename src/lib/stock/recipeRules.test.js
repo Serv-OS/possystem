@@ -341,7 +341,9 @@ test('detailsDraft, recipeFields, detailsPatch: the form, the save keys and only
   assert.ok(!('kind' in fields), 'the save function reads recipe_type, never kind');
   assert.equal(recipeFields({ ...draft, name: '  ' }).error, 'Give the recipe a name.');
   assert.equal(recipeFields({ ...draft, kind: 'batch', output_item_id: null }).error, 'Choose the made item this batch produces.');
-  assert.equal(recipeFields({ ...draft, yield_qty: '0' }).error, 'Yield is a number above 0.');
+  // 5.12.304: a dish is always 1 plate (a sale never reads a dish's yield), so only a batch or prep checks it
+  assert.equal(recipeFields({ ...draft, kind: 'batch', output_item_id: ITEM_OAT, yield_qty: '0' }).error, 'Yield is a number above 0.');
+  assert.equal(recipeFields({ ...draft, yield_qty: '0' }).error, null, 'a dish ignores a typed yield');
   assert.equal(recipeFields({ ...draft, gp_target_pct: '120' }).error, 'Target GP is a number from 0 to 100.');
   assert.equal(recipeFields({ ...draft, shelf_life_days: '2.5' }).error, 'Shelf life is a whole number of days.');
   assert.equal(recipeFields({ ...draft, food_kind: 'meal_deal', meal_food_pct: '60' }).fields.meal_food_pct, 60);

@@ -105,12 +105,16 @@ export function RecipeDetailsFields({ draft, onChange, locked = false, orgId = n
             </div>
           </Field>
         )}
-        <Field label="Yield" hint={made ? 'How much one batch makes (10 l, 20 each).' : 'A dish is 1 plate unless it makes more.'}>
-          <div style={{ display: 'flex', gap: 6 }}>
-            <input type="number" min="0" step="any" value={d.yield_qty} disabled={locked} onChange={(e) => upd('yield_qty', e.target.value)} style={{ ...field, width: 90 }} aria-label="Yield" />
-            <UnitSelect value={d.yield_unit} onChange={(v) => upd('yield_unit', v)} disabled={locked} style={{ width: 'auto', flex: 1 }} />
-          </div>
-        </Field>
+        {/* 5.12.304: a dish has no Yield. A sale takes the lines once for each one sold and never reads a
+            dish's yield, so a box here would promise a stock take the sale does not make. */}
+        {made && (
+          <Field label="Yield" hint="How much one batch makes (10 l, 20 each).">
+            <div style={{ display: 'flex', gap: 6 }}>
+              <input type="number" min="0" step="any" value={d.yield_qty} disabled={locked} onChange={(e) => upd('yield_qty', e.target.value)} style={{ ...field, width: 90 }} aria-label="Yield" />
+              <UnitSelect value={d.yield_unit} onChange={(v) => upd('yield_unit', v)} disabled={locked} style={{ width: 'auto', flex: 1 }} />
+            </div>
+          </Field>
+        )}
         <Field label="Portion weight (g)" hint="One portion as served. Kcal a portion comes from this.">
           <input type="number" min="0" step="any" value={d.portion_weight_g} disabled={locked} onChange={(e) => upd('portion_weight_g', e.target.value)} style={field} aria-label="Portion weight (g)" />
         </Field>
