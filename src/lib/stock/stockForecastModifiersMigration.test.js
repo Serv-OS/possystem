@@ -134,6 +134,15 @@ test('an item and order type with no add on count of its own goes by the item ov
   assert.match(NORM, /select case when p is null or btrim\(p\) = '' then 'dine-in'/);
 });
 
+test('the run order is in the box Peter reads first: the new Forecast screen live, then this SQL', () => {
+  const box = UP.slice(0, UP.indexOf('-- WHY:'));
+  assert.match(box, /ORDER: run this AFTER the release with the new Forecast screen is {7}#\n-- # {2}live, and 5 minutes after it \(open Back Office tabs take up to 5/);
+  assert.match(box, /The old screen would list add ons as if they {8}#\n-- # {2}were items sold\. The new screen is safe before this runs: it says/);
+  const order = box.split('\n').slice(box.split('\n').findIndex((l) => l.includes('ORDER:'))).filter((l) => l.startsWith('-- #  ')).slice(0, 5);
+  assert.equal(order.length, 5);
+  for (const line of order) assert.equal(line.length, 79, `the box stays square: ${line}`);
+});
+
 test('the hourly job: its own, at minute 17, one site at a time, the fill bounded', () => {
   assert.match(UP, /for j in select c\.jobid from cron\.job c where c\.jobname = 'stock-forecast-addons' loop\n\s+perform cron\.unschedule\(j\.jobid\);/);
   assert.match(UP, /perform cron\.schedule\('stock-forecast-addons', '17 \* \* \* \*', 'call public\.stock_forecast_addons_run\(\);'\);/);

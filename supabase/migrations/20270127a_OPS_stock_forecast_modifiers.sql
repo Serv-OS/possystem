@@ -5,6 +5,12 @@
 -- #  Peter runs this by hand. Adds two tables, three functions, one hourly   #
 -- #  job, and changes the forecast body. Nothing a sale runs changes.        #
 -- #  Safe to run twice, safe during service.                                 #
+-- #                                                                          #
+-- #  ORDER: run this AFTER the release with the new Forecast screen is       #
+-- #  live, and 5 minutes after it (open Back Office tabs take up to 5        #
+-- #  minutes to update). The old screen would list add ons as if they        #
+-- #  were items sold. The new screen is safe before this runs: it says       #
+-- #  add ons are not counted yet.                                            #
 -- ############################################################################
 --
 -- WHY: the stock forecast did not count add ons. Extra cheese is taken off stock when it sells (the

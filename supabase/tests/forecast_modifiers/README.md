@@ -13,6 +13,10 @@ node --test src/lib/stock/stockForecastModifiersMigration.test.js   # the CI tex
 
 Exit code 0 only when every case holds.
 
+Run order on live: the release with the new Forecast screen first, then 20270127a 5 minutes later. The old
+screen lists add ons as if they were items sold; the new one is safe on the old SQL (it says add ons are not
+counted yet). The box at the top of the migration says the same.
+
 ## How it is built
 
 1. `schema.sql`: the Ops tables the forecast, the sale take off and the add on count read, with the
