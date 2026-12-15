@@ -21,6 +21,7 @@
 import { groupOptionRows } from '../../../supabase/functions/_shared/msmPlan.js';
 import { normName, money2 } from '../../../supabase/functions/_shared/msmModel.js';
 import { isOptionOnlyItem } from '../menuRules.js';
+import { centralNameClash, centralNameWords } from './msmEdit.js';
 import { ONCE_EACH } from '../choiceKinds.js';
 import { ruleSentence } from './msmWords.js';
 
@@ -261,6 +262,25 @@ export function optionPriceFromProduct(product) {
 }
 
 /**
+ * One name, one item at a site (src/lib/menuRules.js rule 12) for "Add option > New sub item".
+ * The same check the Products tab's New product makes (msmEdit newProductChanges): a sub item that
+ * is also sold on its own may not share a name with a live product at any site; one that is only
+ * an option may not share one with any live product (it goes wherever the group needs it).
+ * 15 Dec 2026 review: this path had no check, so the name was only caught at Review and publish,
+ * where every site with the group was blocked and the rest of the draft waited.
+ *   eff     the Multi site menu as it is with the draft
+ *   newSub  { productId, name, soldAlone }
+ * Returns the words that stop it, or ''.
+ */
+export function newSubItemNameWords(eff, { productId = null, name = '', soldAlone = false } = {}) {
+  const nm = String(name || '').trim();
+  if (!nm) return '';
+  const p = { id: productId, name: nm, menu_name: nm, type: 'subitem', parent_product_id: null };
+  const clash = centralNameClash(eff, p, soldAlone ? { sites: listSites(eff) } : { anySite: true });
+  return clash ? centralNameWords(clash) : '';
+}
+
+/**
  * The changes the form stages, in an order the database accepts (a group before its options, a
  * sub item before the option that points at it, an option before its site rows).
  *   ctx      { eff } (and live, unused here)
@@ -289,6 +309,16 @@ export function groupSaveChanges(ctx, draft, edit) {
       const keptSite = v < 0 && osNow && osNow.price != null && sameCents(v, osNow.price);
       if (!(Number.isFinite(v) && (v >= 0 || keptSite))) return { changes: [], words: `A site price for "${o.name}" is not a price of 0.00 or more.` };
     }
+  }
+  // New sub items: their names, against the Multi site menu and against each other.
+  const newSubNames = new Set();
+  for (const o of listOf(draft.options)) {
+    if (!o.isNew || !o.newSub) continue;
+    const words = newSubItemNameWords(ctx?.eff, { productId: o.newSub.productId, name: o.name, soldAlone: !!o.newSub.soldAlone });
+    if (words) return { changes: [], words };
+    const key = String(o.name).trim().toLowerCase();
+    if (newSubNames.has(key)) return { changes: [], words: `Two new sub items are both called "${String(o.name).trim()}". Two items at one site cannot share a name, so choose a different one.` };
+    newSubNames.add(key);
   }
   const activeCount = listOf(draft.options).length;
   if (rule.min > 0 && !activeCount) return { changes: [], words: 'Customers must choose, so the group needs at least one option.' };

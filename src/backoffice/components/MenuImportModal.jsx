@@ -15,6 +15,8 @@ import { useStore } from '../../store';
 import { selectOnFocus } from '../../lib/selectOnFocus';
 import { aiRequestInit } from '../../lib/aiRequest';
 import { Icon } from '../../components/ServOSIcons';
+import { planImportItems, importNameWords, importNeedsAction } from '../../lib/menuImportPlan';
+import { money } from '../../lib/currency';
 
 const ACCEPTED_MIME = [
   'application/pdf',
@@ -188,16 +190,25 @@ export default function MenuImportModal({ menuId, onClose }) {
       }
 
       // 2) Create items with pre-assigned IDs
+      // 15 Dec 2026 (lib/menuRules.js rule 12, one name one item at a site; lib/menuImportPlan.js):
+      // products are made first, then options, so a "Choose your side: Fries" read before the
+      // Sides product "Fries 3.50" never takes the product's place. A name that is both is made
+      // once, as a sub item that is sold alone (on sale, and it can go in a modifier group). A name
+      // already on this site's menu is never made again: the item there is left as it is, and the
+      // end of the import says which, in words, and what to do when it is not on sale.
+      const rows = (draft.items || []).filter(it => catIdMap[it.categoryId]); // category removed during review: skipped
+      const plan = planImportItems(rows, useStore.getState().menuItems);
+      const pricingOf = (price) => ({ base: Number(price) || 0, dineIn:null, takeaway:null, collection:null, delivery:null, driveThru:null });
+      const sectionOf = (row) => draft.categories.find(c => c.id === row.categoryId)?.label || '';
       let subItems = 0;
-      for (const it of draft.items) {
+      let made = 0;
+      for (const step of plan.steps) {
+        const it = step.row;
         const realCat = catIdMap[it.categoryId];
-        if (!realCat) continue; // category was removed during review
-        const hasVariants = Array.isArray(it.variants) && it.variants.length > 0;
-
-        if (hasVariants) {
+        if (step.make === 'variants') {
           // Parent item marked as variants; children are the actual priced skus
           const parentId = genItemId();
-          addMenuItem({
+          if (!addMenuItem({
             id: parentId,
             name: it.name,
             menuName: it.name,
@@ -205,8 +216,9 @@ export default function MenuImportModal({ menuId, onClose }) {
             type: 'variants',
             cat: realCat,
             allergens: it.allergens || [],
-            pricing: { base: 0, dineIn:null, takeaway:null, collection:null, delivery:null, driveThru:null },
-          });
+            pricing: pricingOf(0),
+          })) continue;
+          made += 1;
           for (const v of it.variants) {
             addMenuItem({
               id: genItemId(),
@@ -216,29 +228,48 @@ export default function MenuImportModal({ menuId, onClose }) {
               parentId,
               cat: realCat,
               allergens: it.allergens || [],
-              pricing: { base: Number(v.price) || 0, dineIn:null, takeaway:null, collection:null, delivery:null, driveThru:null },
+              pricing: pricingOf(v.price),
             });
           }
-        } else if (it.kind === 'option') {
+        } else if (step.make === 'option') {
           // 5.12.27 (Peter, 2 Nov 2026: "on the importer is there a way we can make an item a sub
           // item"): an add on or choice lands as a Sub item, not sold alone (only an option, never a
-          // product on the till), tagged with its menu section so the Items > Sub items view groups
+          // product on the POS), tagged with its menu section so the Items > Sub items view groups
           // it. The owner then puts it in a modifier group, as for any sub item.
-          subItems += 1;
-          addMenuItem({
+          if (!addMenuItem({
             id: genItemId(),
             name: it.name,
             menuName: it.name,
             description: it.description || '',
             type: 'subitem',
             soldAlone: false,
-            subGroup: draft.categories.find(c => c.id === it.categoryId)?.label || '',
+            subGroup: sectionOf(it),
             cat: realCat,
             allergens: it.allergens || [],
-            pricing: { base: Number(it.price) || 0, dineIn:null, takeaway:null, collection:null, delivery:null, driveThru:null },
-          });
+            pricing: pricingOf(it.price),
+          })) continue;
+          made += 1; subItems += 1;
+        } else if (step.make === 'both') {
+          // On sale AND an option: one sub item, sold alone, in the product's category at the
+          // product's price, shown on the POS, kiosk and online like the product would have been.
+          // When the file gives the option its own price, the words name both prices
+          // (plan.optionPrices), because a modifier group starts the option at this price.
+          if (!addMenuItem({
+            id: genItemId(),
+            name: it.name,
+            menuName: it.name,
+            description: it.description || step.optionRow?.description || '',
+            type: 'subitem',
+            soldAlone: true,
+            subGroup: sectionOf(step.optionRow || it),
+            cat: realCat,
+            visibility: { pos:true, kiosk:true, online:true, onlineDelivery:true },
+            allergens: (it.allergens && it.allergens.length) ? it.allergens : (step.optionRow?.allergens || []),
+            pricing: pricingOf(it.price),
+          })) continue;
+          made += 1; subItems += 1;
         } else {
-          addMenuItem({
+          if (!addMenuItem({
             id: genItemId(),
             name: it.name,
             menuName: it.name,
@@ -246,15 +277,18 @@ export default function MenuImportModal({ menuId, onClose }) {
             type: 'simple',
             cat: realCat,
             allergens: it.allergens || [],
-            pricing: { base: Number(it.price) || 0, dineIn:null, takeaway:null, collection:null, delivery:null, driveThru:null },
-          });
+            pricing: pricingOf(it.price),
+          })) continue;
+          made += 1;
         }
       }
 
       markBOChange?.();
-      showToast(subItems
-        ? `Imported ${draft.categories.length} categories, ${draft.items.length - subItems} products and ${subItems} sub items. Put the sub items in modifier groups on the Modifier groups tab.`
-        : `Imported ${draft.categories.length} categories and ${draft.items.length} items`, 'success');
+      const nameWords = importNameWords(plan, { money });
+      const needsAction = importNeedsAction(plan);
+      showToast((subItems
+        ? `Imported ${draft.categories.length} categories, ${made - subItems} products and ${subItems} sub items. Put the sub items in modifier groups on the Modifier groups tab.`
+        : `Imported ${draft.categories.length} categories and ${made} items.`) + (nameWords ? ` ${nameWords}` : ''), needsAction ? 'warning' : 'success', nameWords ? 9000 : undefined);
       setPhase('done');
       setTimeout(onClose, 1500);
     } catch (err) {

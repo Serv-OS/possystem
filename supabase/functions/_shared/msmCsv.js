@@ -121,6 +121,16 @@ export function readCsvChanges(text, central, sites) {
     byNameCat.set(k, byNameCat.has(k) ? null : p);     // null = two products share it
   }
   const ps = new Map(listOf(central?.productSites).map((r) => [`${r.product_id}|${r.location_id}`, r]));
+  // Another live product (sizes and spacers left out) with p's name that is on at this site, or null.
+  const inNameRule = (x) => !!x && !x.parent_product_id && (x.type || 'simple') !== 'spacer';
+  // The rule's own key (trimmed, any case), as msmEdit centralNameClash and msmPlan step 9 use.
+  const ruleKey = (x) => String((x && (x.menu_name || x.name)) || '').trim().toLowerCase();
+  const sameNameOnAt = (p, loc) => {
+    const key = ruleKey(p);
+    if (!key || !inNameRule(p)) return null;
+    return products.find((o) => o.id !== p.id && inNameRule(o) && ruleKey(o) === key
+      && ps.has(`${o.id}|${loc}`) && ps.get(`${o.id}|${loc}`).active !== false) || null;
+  };
   const seen = new Set();
   let matched = 0;
   for (let n = 1; n < rows.length; n++) {
@@ -163,6 +173,13 @@ export function readCsvChanges(text, central, sites) {
       if (sc.active >= 0 && String(r[sc.active] ?? '').trim() !== '') {
         const a = yesNo(r[sc.active]);
         if (a === null) { errors.push({ line, words: `${sc.s.name} active for "${p.name}" must be Yes or No.` }); continue; }
+        // One name, one item at a site (src/lib/menuRules.js rule 12, 15 Dec 2026): a product turned
+        // on where another live product of its name is already on is refused here, in words, as the
+        // grid's turn on is (msmEdit siteActiveOne). Publish checks it again (msmPlan step 9).
+        if (a && row.active === false) {
+          const other = sameNameOnAt(p, sc.s.location_id);
+          if (other) { errors.push({ line, words: `"${p.menu_name || p.name}" cannot be turned on at ${sc.s.name}: "${other.menu_name || other.name}" is already on there. Two items at one site cannot share a name, so rename one of them first.` }); continue; }
+        }
         if (a !== (row.active !== false)) { after.active = a; before.active = row.active !== false; }
       }
       if (Object.keys(after).length) changes.push({ target: 'product_site', entity_id: p.id, location_id: sc.s.location_id, op: 'update', after, before });

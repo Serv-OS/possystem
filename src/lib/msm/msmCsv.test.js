@@ -79,3 +79,24 @@ test('import: a file made with the round 2 column names imports the same as an o
   const r = readCsvChanges('ServOS ID (do not change),Group price,Site Two price\np1,2.90,3.10\n', central, sites);
   assert.deepEqual(r.changes.map((c) => [c.target, c.after]), [['product', { default_price: 2.9 }], ['product_site', { price: 3.1 }]]);
 });
+
+// One name, one item at a site (src/lib/menuRules.js rule 12, 15 Dec 2026 review): "active Yes" in
+// the file may not turn a product on where another live product of its name is already on.
+test('import: a turn on onto a name already on at that site is refused in words', () => {
+  const c = {
+    categories: [{ id: 'hot', label: 'Hot drinks' }],
+    products: [
+      { id: 'q1', name: 'Mocha', category_id: 'hot', default_price: 3 },
+      { id: 'q2', name: 'mocha ', category_id: 'hot', default_price: 3 },
+    ],
+    productSites: [
+      { product_id: 'q1', location_id: 's1', price: null, active: true },
+      { product_id: 'q2', location_id: 's1', price: null, active: false },
+      { product_id: 'q2', location_id: 's2', price: null, active: false },
+    ],
+  };
+  const r = readCsvChanges('ServOS ID (do not change),Product,Site One active,Site Two active\nq2,mocha,Yes,Yes\n', c, sites);
+  assert.equal(r.errors.length, 1);
+  assert.equal(r.errors[0].words, '"mocha " cannot be turned on at Site One: "Mocha" is already on there. Two items at one site cannot share a name, so rename one of them first.');
+  assert.deepEqual(r.changes.map((x) => x.location_id), ['s2'], 'Site Two has no Mocha: it is turned on there');
+});

@@ -10,7 +10,7 @@ import { money } from '../../lib/currency';
 import { dietaryBadges, DIET_LABELS } from '../../lib/dietary';
 import { compareMenuItems } from '../../lib/menuItemOrder';
 import { orderOptionFlow, flowOrderedMods } from '../../lib/optionFlow';
-import { sizeOrMainOptions, subitemNameIndex, optionPicture } from '../../lib/menuRules';
+import { sizeOrMainOptions, optionPicture, optionItemLookup, resolveOptionItem } from '../../lib/menuRules';
 // v5.11.81 (channel parity round 2): the venue's menu translations (shown only, the order keeps the
 // English) and the kiosk's allergen rule (a product with an avoided allergen is marked, never hidden).
 import { useMenuText, itemName as tItemName, itemDescription as tItemDescription, groupName as tGroupName, optionName as tOptionName } from '../../lib/menuText';
@@ -105,37 +105,30 @@ export default function OnlineItemSheet({ item, theme, allItems, instGroupDefs =
   // or name-match against sold-alone sub-items) — ported from the kiosk. Needed
   // so an 86'd item can't be ordered online via a modifier group, and so the
   // modifier's stock actually decrements (decrementOnlineStock keys on itemId).
-  const subitemByName = useMemo(() => subitemNameIndex(allItems, { soldAloneOnly: true }), [allItems]);
   // 86 and stock apply to every sub item, not only sold alone ones (lib/menuRules subitemNameIndex).
-  const anySubitemByName = useMemo(() => subitemNameIndex(allItems), [allItems]);
+  // 15 Dec 2026: one lookup (lib/menuRules resolveOptionItem): the item the option is LINKED to
+  // first, a sub item of the same name only when it has no link, for the picture, the allergens,
+  // the 86 and the stock alike. Two items can share a name (Hot Chick Miso Mayo).
+  const optionLookup = useMemo(() => optionItemLookup(allItems), [allItems]);
   // v5.7.81: modifier options inherit the picture of the sold-alone sub-item of
   // the same name, so "Box of 3" shows the actual donuts. The kiosk has done
   // this since v5.5.30; online never did, so the same menu looked rich on the
   // kiosk and like a plain list on a phone.
   //
-  // It reuses `subitemByName` below, which already indexes exactly the right
-  // rows for the 86 lookup: sold-alone only (pure-modifier sub-items are not
-  // curated for customers and must not leak their media), keyed on every name
-  // alias, in both camelCase and snake_case. Defined after it, so the map is in
-  // scope. An explicit image on the option always wins.
+  // It reuses `optionLookup` above (lib/menuRules resolveOptionItem): the linked
+  // item first, then a sold-alone sub-item of the same name, then any, keyed on
+  // every name alias, in both camelCase and snake_case. An explicit image on the
+  // option always wins.
   const resolveOptMedia = useCallback((opt) => {
-    const key = String(opt?.name || opt?.label || '').trim().toLowerCase();
-    const match = key ? subitemByName.get(key) : null;
+    const r = resolveOptionItem(opt, optionLookup);
     // v5.11.108: the option's allergens for its chip row (the kiosk's rule: its own list, else
     // the menu item it is linked to, else any sub item of the same name). Display only.
-    const linkId = opt?.itemId || opt?.item_id;
-    const linked = (linkId && Array.isArray(allItems) ? allItems.find(r => r && r.id === linkId) : null)
-      || (key ? (match || anySubitemByName.get(key)) : null);
     // 14 Dec 2026: the picture comes from the option's item whether or not it is sold alone
-    // (lib/menuRules optionPicture): `linked` is the item by id, else a sub item of the same name.
-    return { image: optionPicture(opt, { linked, soldAloneMatch: match }), allergens: optionAllergenList(opt, linked) };
-  }, [subitemByName, anySubitemByName, allItems]);
+    // (lib/menuRules optionPicture). 15 Dec 2026: a linked option never borrows a picture by name.
+    return { image: optionPicture(opt, r), allergens: optionAllergenList(opt, r.item) };
+  }, [optionLookup]);
 
-  const resolveOptItemId = (opt) => {
-    if (opt?.itemId || opt?.item_id) return opt.itemId || opt.item_id;
-    const key = String(opt?.name || opt?.label || '').trim().toLowerCase();
-    return (key ? (subitemByName.get(key) || anySubitemByName.get(key))?.id : null) || null;
-  };
+  const resolveOptItemId = (opt) => resolveOptionItem(opt, optionLookup).id;
   const optIs86 = (opt) => {
     const id = resolveOptItemId(opt);
     return !!id && eightySixIds.includes(id);
@@ -345,7 +338,7 @@ export default function OnlineItemSheet({ item, theme, allItems, instGroupDefs =
     });
     return sel.some(optIs86);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selections, subPicks, qtyPicks, eightySixIds, subitemByName, modGroups, allModGroups]);
+  }, [selections, subPicks, qtyPicks, eightySixIds, optionLookup, modGroups, allModGroups]);
 
   // v5.5.872: QUANTITY-aware stock cap. 86 only blocks at remaining<=0; without a qty cap a
   // customer could order MORE than the POS has (e.g. 3 of a donut with 2 in stock), directly OR
@@ -387,7 +380,7 @@ export default function OnlineItemSheet({ item, theme, allItems, instGroupDefs =
     });
     return m;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [effectiveItem.id, qty, selections, subPicks, qtyPicks, allModGroups, modGroups, subitemByName]);
+  }, [effectiveItem.id, qty, selections, subPicks, qtyPicks, allModGroups, modGroups, optionLookup]);
   // Stock-tracked items the sheet+cart would oversell. avail = remaining − already-in-cart.
   const stockShort = useMemo(() => {
     const bad = [];
@@ -526,11 +519,11 @@ export default function OnlineItemSheet({ item, theme, allItems, instGroupDefs =
       if (opt) pickedOpts.push(opt);
     }
   }
-  const rowById = (id) => (id != null && Array.isArray(allItems) ? allItems.find(r => r && r.id === id) : null) || null;
+  // 15 Dec 2026: the same item the chip row reads (resolveOptMedia): the linked one, else the name's.
   const shownIds = shownAllergenIds({
     item,
     size: selectedVariant && selectedVariant.id !== item.id ? selectedVariant : null,
-    optionLists: pickedOpts.map(o => optionAllergenList(o, rowById(resolveOptItemId(o)))),
+    optionLists: pickedOpts.map(o => optionAllergenList(o, resolveOptionItem(o, optionLookup).item)),
   });
   const chipPalette = allergenPaletteFromTheme(theme);
   const avoidWords = allergenChipLabels(avoidHits).map(r => r.label).join(', ');

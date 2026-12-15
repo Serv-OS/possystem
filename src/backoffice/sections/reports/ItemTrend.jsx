@@ -97,6 +97,10 @@ function ItemTrendOne({ checks, fmt, fmtN, range, sites }) {
     return map;
   }, [menuItems]);
   const lookupModItem = (m) => {
+    // 0) 15 Dec 2026: the link the POS stamped on the pick (itemId), so a pick counts against the
+    //    item it was linked to, never another item of the same name (lib/reportSiteMenu lookupModItem).
+    const link = m?.itemId ?? m?.item_id;
+    if (link != null && menuById[link]) return menuById[link];
     // 1) Direct id match
     if (m?.id && menuById[m.id]) return menuById[m.id];
     // 2) Composite "opt-NNN-m-MMM" mod ids (the modifier group's own option

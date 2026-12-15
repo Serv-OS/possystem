@@ -242,7 +242,7 @@ import { alcoholCategorySet, orderHasAlcohol, kioskTicketLabels, kioskTableForTi
 // 30 Sep 2026 (Peter, Coffee Boy): the till's default order type and the dine in flag number.
 // 5 Nov 2026: the Order details pop up (guests, order type, new customer) rides the same file.
 import { defaultOrderTypeFor, orderFlag, flagTableLabel, flagTicketLabel, cleanFlagNumber, orderCovers, orderIsNewCustomer, cleanOrderDetails } from '../lib/tillOrderType';
-import { resolveSoldAlone, soldAlonePatchForTypeChange, namesPatchForRename } from '../lib/menuRules';
+import { resolveSoldAlone, soldAlonePatchForTypeChange, namesPatchForRename, resolveOptionItem, findNameClash, inNameRule, nameToCheckForEdit, nameTakenWords, shareNameTakenSummary } from '../lib/menuRules';
 import { voidOccupationKey } from '../lib/rowWriteFence';
 // 30 Sep 2026: the void rules (who can be voided, the records a void writes, how a kitchen
 // ticket learns about it) live in lib/voidRules.js so tables, walk ins and the order screens
@@ -901,20 +901,13 @@ const _savedBO = (() => {
 // ── Duplicate product-name rule (v5.5.797) ───────────────────────────────────
 // Within one location, live TOP-LEVEL products must have unique display names,
 // compared case-insensitively on the trimmed name. Exempt: variants (parentId
-// set — sizes legitimately repeat "Small"/"Large" across parents), sub-items,
-// spacers, and archived items. Returns the conflicting item, or null.
+// set — sizes legitimately repeat "Small"/"Large" across parents), spacers, and
+// archived items. Returns the conflicting item, or null.
 // The store menuItems list is already scoped to the active location.
-export const findDuplicateProductName = (items, name, excludeId = null) => {
-  const key = String(name || '').trim().toLowerCase();
-  if (!key) return null;
-  return (items || []).find(i =>
-    i.id !== excludeId &&
-    !i.parentId &&
-    !i.archived &&
-    !['subitem', 'spacer'].includes(i.type || 'simple') &&
-    String(i.menuName || i.name || '').trim().toLowerCase() === key
-  ) || null;
-};
+// 15 Dec 2026: SUB ITEMS are in the rule too (lib/menuRules.js rule 12, findNameClash): products
+// and sub items share one name space at a site. Two sub items called "Hot Chick Miso Mayo" made
+// an option show the other one's picture, and nobody could tell them apart.
+export const findDuplicateProductName = (items, name, excludeId = null) => findNameClash(items, name, { excludeId });
 
 // ── Kitchen print routing: which production centre(s) does an item belong to? ──
 // v5.5.974: these three were declared with `const` INSIDE sendToKitchen, but
@@ -1082,6 +1075,8 @@ const _scopedPropagator = createScopedPropagator({
       const words = r.unmapped.slice(0, 4).map((u) => u.replace('|', ': ')).join('; ');
       useStore.getState().showToast?.(`${name}: no equivalent at ${words}${r.unmapped.length > 4 ? '…' : ''}`, 'info');
     }
+    // One name, one item at a site (lib/menuRules.js shareCopyNameCheck): a copy that kept its name.
+    if (r && Array.isArray(r.nameTaken) && r.nameTaken.length) useStore.getState().showToast?.(shareNameTakenSummary(r.nameTaken), 'warning', 9000);
   },
   onError: (e) => reportSave('shared product edit', e),
 });
@@ -1153,6 +1148,7 @@ function scheduleGroupPropagation(group) {
         state.dirty = false;
         const r = await propagateModifierGroupEdit(state.latest);
         if (r && r.ok === false) reportSave('shared modifier group', r.error);
+        if (r && Array.isArray(r.nameTaken) && r.nameTaken.length) useStore.getState().showToast?.(shareNameTakenSummary(r.nameTaken), 'warning', 9000);
       } while (state.dirty);
     } catch (e) { reportSave('shared modifier group', e); }
     finally { _groupBusy.delete(group.id); }
@@ -2250,24 +2246,19 @@ export const useStore = create((set, get) => ({
       // the choke-point backstop so no caller can persist a duplicate. Only
       // fires when the display name actually CHANGES — pre-existing
       // duplicates stay editable (price etc.) until someone renames them.
+      // 15 Dec 2026 (lib/menuRules.js rule 12): sub items too, and also when an item comes INTO the
+      // rule (a size made a product, a spacer made an item, an archived item brought back), which
+      // nameToCheckForEdit decides. A type change between product and sub item is never refused.
+      // The refusal is said in words (showToast below), never only in the console.
       {
         const cur = s.menuItems.find(i => i.id === id);
-        if (cur) {
-          const pick = (camel, snake, fallback) =>
-            (camel in patch) ? patch[camel] : (snake in patch) ? patch[snake] : fallback;
-          const nextDisplay = pick('menuName', 'menu_name', cur.menuName) || ('name' in patch ? patch.name : cur.name) || '';
-          const norm = v => String(v || '').trim().toLowerCase();
-          const resParent = 'parentId' in patch ? patch.parentId : cur.parentId;
-          const resType   = ('type' in patch ? patch.type : cur.type) || 'simple';
-          if (norm(nextDisplay) && norm(nextDisplay) !== norm(cur.menuName || cur.name)
-              && !resParent && !['subitem','spacer'].includes(resType)
-              && !cur.archived && !patch.archived) {
-            const dup = findDuplicateProductName(s.menuItems, nextDisplay, id);
-            if (dup) {
-              console.warn(`[store] updateMenuItem blocked: a product called "${nextDisplay}" already exists (${dup.id})`);
-              blocked = true;
-              return {};
-            }
+        const nextDisplay = cur ? nameToCheckForEdit(cur, patch) : null;
+        if (nextDisplay) {
+          const dup = findNameClash(s.menuItems, nextDisplay, { excludeId: id });
+          if (dup) {
+            console.warn(`[store] updateMenuItem blocked: an item called "${nextDisplay}" already exists (${dup.id})`);
+            blocked = nameTakenWords(nextDisplay, dup);
+            return {};
           }
         }
       }
@@ -2366,6 +2357,9 @@ export const useStore = create((set, get) => ({
       //   3. No itemId at all — the resolveOptItemId name-match fallback.
       //      Rename those whose name matches the OLD item name (same
       //      trim+lowercase normalisation) so the 86 fallback keeps working.
+      //      15 Dec 2026: not when that name finds ANOTHER item (lib/menuRules
+      //      resolveOptionItem, read before the rename): two items can share a
+      //      name, and an unlinked option belongs to the one every screen finds.
       const nameChanged = (
         ('menuName' in patch && patch.menuName !== undefined) ||
         ('name'     in patch && patch.name     !== undefined) ||
@@ -2388,10 +2382,12 @@ export const useStore = create((set, get) => ({
           let groupChanged = false;
           const newOptions = g.options.map(o => {
             const optItemId = o.itemId || o.item_id || null;
+            const byOldName = !optItemId && oldKey && String(o.name || '').trim().toLowerCase() === oldKey;
+            const nameFindsOther = byOldName && (() => { const r = resolveOptionItem(o, s.menuItems).item; return !!r && r.id !== id; })();
             const matchesId = optItemId === id
               || o.id === id
               || (typeof o.id === 'string' && o.id.endsWith(idTail))
-              || (!optItemId && oldKey && String(o.name || '').trim().toLowerCase() === oldKey);
+              || (byOldName && !nameFindsOther);
             if (!matchesId) return o;
             if (o.name === newName) return o;
             groupChanged = true;
@@ -2412,7 +2408,11 @@ export const useStore = create((set, get) => ({
       }
       return { menuItems: items };
     });
-    if (blocked) return Promise.resolve({ ok: false, outcome: 'blocked' });
+    if (blocked) {
+      // A refusal is a long sentence: it stays up long enough to read (MENU_TOAST_MS).
+      if (!opts.quiet) useStore.getState().showToast?.(blocked, 'error', MENU_TOAST_MS);
+      return Promise.resolve({ ok: false, outcome: 'blocked', words: blocked });
+    }
     const rowOf = (list, iid) => (list || []).find(i => i.id === iid);
     const editRow = (w) => {
       const p = menuWriters.items.edit(w.id, w.patch, rowOf(before, w.id), rowOf(after, w.id), { quiet: !!(opts.quiet || w.derived) });
@@ -2461,10 +2461,14 @@ export const useStore = create((set, get) => ({
     // DUPLICATE-NAME GUARD (v5.5.797) — a live top-level product may not share
     // a (trimmed, case-insensitive) name with another. Refuse + return null;
     // callers surface the visible error (store toasts don't render in BO).
-    if (!item.parentId && !['subitem','spacer'].includes(item.type || 'simple') && !item.archived) {
-      const dup = findDuplicateProductName(useStore.getState().menuItems, item.menuName || item.name);
+    // 15 Dec 2026 (lib/menuRules.js rule 12): a sub item too (products and sub items share one
+    // name space; sizes, spacers and archived items are left out). Every caller says the refusal
+    // in its own words (nameTakenWords): Menu manager, the importer, the AI assistant.
+    if (inNameRule(item)) {
+      const wanted = item.menuName || item.name || 'New item';
+      const dup = findNameClash(useStore.getState().menuItems, wanted);
       if (dup) {
-        console.warn(`[store] addMenuItem blocked: a product called "${item.menuName || item.name}" already exists (${dup.id})`);
+        console.warn(`[store] addMenuItem blocked: an item called "${wanted}" already exists (${dup.id})`);
         return null;
       }
     }
@@ -2525,7 +2529,10 @@ export const useStore = create((set, get) => ({
       if (parent && ['shared', 'global'].includes(parent.scope || 'local') && isMasterRow(parent)) {
         created.then((c) => {
           if (!c?.ok) return;
-          return setMenuItemScope(parent, parent.scope).then((r) => { if (r && r.ok === false) reportSave('shared product size', r.error); });
+          return setMenuItemScope(parent, parent.scope).then((r) => {
+            if (r && r.ok === false) reportSave('shared product size', r.error);
+            if (r && Array.isArray(r.nameTaken) && r.nameTaken.length) useStore.getState().showToast?.(shareNameTakenSummary(r.nameTaken), 'warning', 9000);
+          });
         }).catch((e) => reportSave('shared product size', e));
       }
     }

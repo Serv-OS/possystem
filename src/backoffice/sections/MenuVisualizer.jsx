@@ -5,6 +5,7 @@ import { siteCategoryAddWords, siteCategoryDeleteWords } from '../../lib/categor
 // 5.12.57: price boxes show the venue's own symbol, never a typed pound.
 import { money, currencySymbol } from '../../lib/currency';
 import { compareMenuItems } from '../../lib/menuItemOrder.js';
+import { findNameClash, nameTakenWords } from '../../lib/menuRules';
 import { Icon, EmojiIcon } from '../../components/ServOSIcons';
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -140,8 +141,13 @@ export default function MenuVisualizer() {
   };
 
   const quickAddItem = (catId) => {
-    addMenuItem({ name:'New item', menuName:'New item', receiptName:'New item', kitchenName:'New item',
+    // 15 Dec 2026 (lib/menuRules.js rule 12): a free name, "New item 2" and on, as Menu manager does.
+    const list = useStore.getState().menuItems;
+    let fresh = 'New item', n = 2;
+    while (findNameClash(list, fresh)) fresh = `New item ${n++}`;
+    const made = addMenuItem({ name:fresh, menuName:fresh, receiptName:fresh, kitchenName:fresh,
       type:'simple', cat:catId, allergens:[], pricing:{base:0}, assignedModifierGroups:[], assignedInstructionGroups:[], cats:[], sortOrder:itemsForCat(catId).length });
+    if (!made) { useStore.getState().showToast?.(nameTakenWords(fresh, findNameClash(useStore.getState().menuItems, fresh)), 'error'); return; }
     markBOChange();
     setTimeout(()=>{
       const last = useStore.getState().menuItems.slice(-1)[0];

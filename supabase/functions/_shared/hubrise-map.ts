@@ -217,8 +217,12 @@ export function buildCatalog(opts: {
     const nm = displayName(it).trim().toLowerCase();
     if (nm && !itemIdByName.has(nm)) itemIdByName.set(nm, String(it.id));
   }
+  // 15 Dec 2026: the link is read in both shapes (itemId, or item_id on a raw row), so a linked
+  // option never falls back to its name (two items can share one; src/lib/menuRules
+  // resolveOptionItem is the same rule on every screen).
   const resolveOptionRef = (o: any): string => {
-    if (o.itemId) return String(o.itemId);
+    const link = o.itemId || o.item_id;
+    if (link) return String(link);
     const m = itemIdByName.get(String(o.name || '').trim().toLowerCase());
     return m || String(o.id);
   };

@@ -100,7 +100,8 @@ test('a new venue is missing every organisation master that has no copy there ye
 
 test('the Items list offers to pull missing shared products, and creating a venue pulls them', () => {
   const src = read('../backoffice/sections/MenuManager.jsx');
-  assert.match(src, /listSharedMastersMissingAt\(/, 'the Items list asks what is missing here');
+  assert.match(src, /readSharedMastersMissingAt\(/, 'the Items list asks what is missing here');
+  assert.match(src, /heldByNameWords\(heldShared\)/, 'and says in words which ones a name holds back');
   assert.match(src, /not here yet/, 'and says so in words');
   const admin = read('../backoffice/sections/CompanyAdmin.jsx');
   assert.match(admin, /pullSharedProductsTo\(loc\.id\)/, 'a new venue gets every shared product at once');
