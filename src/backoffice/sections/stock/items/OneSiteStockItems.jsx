@@ -9,8 +9,11 @@
  *    sc.canEditCompany('inventory') for a one site company), once the scope has said which
  *    company this is (sc.orgId). A login that may not, or a scope that failed to load, gets
  *    StockItemsSplit alone, exactly as before.
- *  - The Sites choice in the modal is hidden: the one site is the only site, so every new item
- *    starts there (hideSites).
+ *  - The Sites choice in the modal is hidden: the one site is the only site, so every row of the file
+ *    is for it, whatever site name the file carries (hideSites; ImportModal says how it reads the file).
+ *  - A file holds what other screens change too: suppliers and prices (Purchasing) and recipes
+ *    (Produce). This login imports only the kinds its sections allow (allowKinds, importOneSite.js); the
+ *    rest of the file is left out, in words. The Import button itself needs Inventory.
  *  - When an import finishes the list is read again (refreshTick on StockItemsSplit).
  *
  * The database checks the same things for this company as for any other (stock_import_stage and
@@ -21,6 +24,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { useStore } from '../../../../store';
 import { useStockScope } from '../../../StockScope';
 import { siteList } from '../../../../lib/stock/itemListRules';
+import { importKindsFor } from '../../../../lib/stock/importOneSite';
 import { MenuButton } from '../stockUi';
 import StockItemsSplit from './StockItemsSplit';
 import ImportModal from './ImportModal';
@@ -40,6 +44,9 @@ export default function OneSiteStockItems({ orgCtx = null, siteId = null }) {
 
   const orgId = sc.orgId || null;
   const editor = !!sc.canEditCompany?.('inventory');
+  // the kinds of row this login may import: items, pars and unit bridges (Inventory), suppliers and prices
+  // (Purchasing), recipes (Produce), as each kind's own screen asks
+  const allowKinds = useMemo(() => importKindsFor((section) => !!sc.canEditCompany?.(section)), [sc]);
   const sites = useMemo(() => siteList(sc.scopeSites, sc.siteName), [sc.scopeSites, sc.siteName]);
   const toast = useCallback((words, type = 'success') => { try { showToast?.(words, type); } catch { /* a toast never breaks a save */ } }, [showToast]);
   const startBg = useCallback((v) => setBgImport(v && v.queueId != null ? { queueId: v.queueId, fileName: v.fileName || '' } : null), []);
@@ -63,7 +70,7 @@ export default function OneSiteStockItems({ orgCtx = null, siteId = null }) {
       <div style={{ flex: 1, minHeight: 0 }}>
         <StockItemsSplit orgCtx={orgCtx} siteId={siteId} refreshTick={tick} />
       </div>
-      {source && <ImportModal orgId={orgId} sites={sites} source={source} hideSites onStarted={startBg} onClose={() => { setSource(null); setTick((t) => t + 1); }} />}
+      {source && <ImportModal orgId={orgId} sites={sites} source={source} hideSites allowKinds={allowKinds} onStarted={startBg} onClose={() => { setSource(null); setTick((t) => t + 1); }} />}
     </div>
   );
 }

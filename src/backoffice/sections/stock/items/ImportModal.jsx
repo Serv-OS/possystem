@@ -21,7 +21,16 @@
  * 5.12.100: a file of unit bridges too ('30 oz of this item = 40 fl oz'): one bridge a line, checked and
  * imported like the rest; the item's cost at each site follows.
  *
- * hideSites (14 Dec 2026): a one site company has no Sites choice to make; new items start at its one site.
+ * hideSites (14 Dec 2026, OneSiteStockItems): a ONE SITE company has no Sites choice to make. With its one
+ * site (sites holds exactly one), the file is read for that site (importMappers oneSite):
+ *  - every row goes to the one site, whatever site the file names (a Nory Location or a MarketMan Buyer
+ *    name is often not the venue's ServOS name); one line says so when the file names another site;
+ *  - pars need only Item and Par level (no Site column);
+ *  - each dish recipe is linked to its POS product before it goes up (importOneSite.linkDishes): the one
+ *    its POS item names, else the one with its own name. A dish with no single match is shown in red and
+ *    Import waits, because an unlinked dish would not show on the one site Recipes screen.
+ * allowKinds (14 Dec 2026, one site): the kinds this login may import (importOneSite.importKindsFor); the
+ * rest of the file is left out, in words. Null: every kind (the many sites list and the supplier tab).
  *
  * Used by Stock items (Import) and a supplier's Items tab ('Import price list': kind
  * 'supplier_item', and that supplier for every row that names none).
@@ -35,6 +44,9 @@ import { parseCsv, detectSource, mapFile, stageFile, chunk, missingWords, unused
 import {
   importCountWords, importKey, importKindsWords, importProblems, importProgressWords, stageWithSupplier, IMPORT_WAITING,
 } from '../../../../lib/stock/itemListRules';
+import { leftOutWords, linkDishes, blockerWords, replaceWords, otherSitesWords } from '../../../../lib/stock/importOneSite';
+import { useSiteStockContext } from '../../../../lib/stock/siteContext';
+import { fetchRecipes } from '../../../../lib/stock/recipes';
 import { useStockScope } from '../../../StockScope';
 import { useUnitPicks } from '../useSiteRegion';
 import { Btn, Modal, Segmented, SiteChecklist, Field, Notice, Pill, WindowedList, ErrorLine, ui } from '../stockUi';
@@ -46,8 +58,12 @@ const ACTION = {
 const SOURCES = [{ value: 'csv', label: 'Import CSV' }, { value: 'nory_marketman', label: 'Import from Nory or MarketMan' }];
 const rowName = (d) => d?.name || d?.item || d?.supplier_product_name || d?.supplier || '';
 
-export default function ImportModal({ orgId, sites, kind = null, source = null, supplier = null, hideSites = false, onClose, onStarted = null }) {
+export default function ImportModal({ orgId, sites, kind = null, source = null, supplier = null, hideSites = false, allowKinds = null, onClose, onStarted = null }) {
   const sc = useStockScope();
+  // 14 Dec 2026: a one site company's own site (hideSites with exactly one site), else null (Sites choice shown)
+  const oneSite = hideSites && (sites || []).length === 1 ? sites[0] : null;
+  // its POS products, to link each dish recipe (the store's menu for the signed in venue: no read)
+  const { menuItems: posProducts } = useSiteStockContext(oneSite?.id || null);
   // 5.12.57: the company's own venue decides how units and tax read (a US venue: US gallons, 'tax')
   const unitPicks = useUnitPicks(sc.homeSite || null);
   const showToast = useStore((s) => s.showToast);
@@ -59,6 +75,11 @@ export default function ImportModal({ orgId, sites, kind = null, source = null, 
   const [found, setFound] = useState('');
   const [unknown, setUnknown] = useState([]);
   const [readProblems, setReadProblems] = useState([]);
+  const [leftOut, setLeftOut] = useState('');        // one site: the kinds this login may not import, in words
+  const [otherSites, setOtherSites] = useState('');  // one site: the file names another site, in words
+  const [blockers, setBlockers] = useState([]);      // one site: dish recipes with no single POS product
+  const [linked, setLinked] = useState(0);           // one site: dishes linked by their own name
+  const [replaces, setReplaces] = useState([]);      // one site: dishes that take a product from its recipe now
   const [fileCounts, setFileCounts] = useState({});
   const [staged, setStaged] = useState({ done: 0, total: 0 });
   const [jobId, setJobId] = useState(null);
@@ -104,7 +125,7 @@ export default function ImportModal({ orgId, sites, kind = null, source = null, 
 
   const start = async () => {
     if (!file) { setError(new Error('Choose the file first.')); return; }
-    setBusy(true); setError(null); setNote(''); setFound('');
+    setBusy(true); setError(null); setNote(''); setFound(''); setLeftOut(''); setOtherSites(''); setBlockers([]); setLinked(0); setReplaces([]);
     let text = '';
     try { text = await file.text(); } catch { fail('That file could not be read. Save it as CSV and try again.'); return; }
     const table = parseCsv(text);
@@ -115,17 +136,41 @@ export default function ImportModal({ orgId, sites, kind = null, source = null, 
       if (src === 'csv') setNote('This file does not look like a Nory or MarketMan export, so it is read as a plain CSV.');
     }
     const wanted = kind ? [importKey(kind)].filter(Boolean) : null;
-    const mapped = mapFile(table, { source: src, kinds: wanted });
-    const order = (mapped.order || []).filter((k) => mapped.kinds?.[k]);
+    const mapped = mapFile(table, { source: src, kinds: wanted, oneSite: !!oneSite });
+    let order = (mapped.order || []).filter((k) => mapped.kinds?.[k]);
+    // 14 Dec 2026 (one site): only the kinds this login may change; the rest of the file is left out, in words
+    const dropped = allowKinds ? order.filter((k) => !allowKinds.includes(k)) : [];
+    order = order.filter((k) => !dropped.includes(k));
+    const leftOutLine = leftOutWords(dropped);
     const missing = order.flatMap((k) => mapped.kinds[k].missing || []);
-    if (!order.length) { fail('Nothing in this file can be imported. It needs at least a Name column.'); return; }
+    if (!order.length) { fail(leftOutLine ? `${leftOutLine} Nothing else in this file can be imported.` : 'Nothing in this file can be imported. It needs at least a Name column.'); return; }
     if (wanted && missing.length) { fail(missingWords(missing, unitPicks.code)); return; }
     setFound(importKindsWords(order));
     setUnknown(mapped.unknown || []);
-    const read = stageFile(mapped, { siteIdByName: sc.sites, currency: unitPicks.code });
+    setLeftOut(leftOutLine);
+    const kept = { ...mapped, order, kinds: Object.fromEntries(order.map((k) => [k, mapped.kinds[k]])) };
+    const read = stageFile(kept, { siteIdByName: sc.sites, currency: unitPicks.code, oneSite });
     setReadProblems(read.problems || []);
     setFileCounts(read.counts || {});
-    const rows = stageWithSupplier(read.rows, supplier);
+    let fileRows = read.rows;
+    if (oneSite) {
+      // one site: every row is for its one site (say so when the file names another), and each dish is linked
+      setOtherSites(otherSitesWords(read.otherSites, oneSite.name));
+      // the recipe each POS product has now, so a dish that takes a product's place is said (only when the
+      // file has recipes; a failed read stops here rather than replace a recipe without saying so)
+      let current = null;
+      if (fileRows.some((r) => r.kind === 'recipe')) {
+        const rr = await fetchRecipes(oneSite.id);
+        if (rr.error) { fail('The recipes of this site could not be read, so the dishes in the file cannot be checked. Try again.'); return; }
+        current = new Map((rr.data || []).filter((x) => x.menuItemId).map((x) => [String(x.menuItemId), x.name]));
+      }
+      const dishes = linkDishes(fileRows, posProducts, { current });
+      fileRows = dishes.rows;
+      setBlockers(dishes.blockers);
+      setLinked(dishes.linked);
+      setReplaces(dishes.replaces);
+    }
+    const rows = stageWithSupplier(fileRows, supplier);
     if (!rows.length) { fail('No rows to import were found in that file.'); return; }
     setStep('staging');
     setStaged({ done: 0, total: rows.length });
@@ -172,7 +217,7 @@ export default function ImportModal({ orgId, sites, kind = null, source = null, 
   let footer;
   if (step === 'pick') footer = <><span style={{ flex: 1 }} /><Btn onClick={onClose}>Cancel</Btn><Btn kind="primary" disabled={busy || !file} onClick={start}>{busy ? 'Reading…' : 'Check the file'}</Btn></>;
   else if (step === 'staging') footer = <><span style={ui.sub}>Checking: {staged.done.toLocaleString('en-GB')} of {staged.total.toLocaleString('en-GB')} rows</span><span style={{ flex: 1 }} /></>;
-  else if (step === 'check') footer = <><span style={{ flex: 1 }} /><Btn onClick={onClose}>Cancel</Btn><Btn kind="primary" disabled={busy || problems > 0 || !chosen.length} onClick={commit}>{busy ? 'Starting…' : 'Import'}</Btn></>;
+  else if (step === 'check') footer = <><span style={{ flex: 1 }} /><Btn onClick={onClose}>Cancel</Btn><Btn kind="primary" disabled={busy || problems > 0 || blockers.length > 0 || !chosen.length} onClick={commit}>{busy ? 'Starting…' : 'Import'}</Btn></>;
   else footer = <><span style={{ flex: 1 }} /><Btn kind={done ? 'primary' : 'ghost'} onClick={onClose}>Close</Btn></>;
 
   return (
@@ -185,11 +230,13 @@ export default function ImportModal({ orgId, sites, kind = null, source = null, 
         <>
           {!source && <div style={{ marginBottom: 12 }}><Segmented value={from} onChange={setFrom} options={SOURCES} /></div>}
           <Field label="File" hint={from === 'csv'
-            ? 'A CSV file with headings in the first row: stock items, suppliers, supplier items and prices, pars, recipes (one ingredient a line), or unit bridges (Item, This much, Unit, Equals, Equal unit).'
+            ? `A CSV file with headings in the first row: stock items, suppliers, supplier items and prices, pars, recipes (one ingredient a line), or unit bridges (Item, This much, Unit, Equals, Equal unit).${oneSite ? ' Pars need only Item and Par level.' : ''}`
             : 'The export file from Nory or MarketMan, saved as CSV.'}>
             <input type="file" accept=".csv,text/csv" onChange={(e) => { setFile(e.target.files?.[0] || null); setError(null); }} aria-label="File" />
           </Field>
-          <div style={ui.sub}>Nothing changes until you press Import on the next screen. A recipe with a POS item in the file is linked to that product. The others are not linked: Recipe missing offers that. A Prep or Batch recipe with a How in the file (Made here, Made to order, Bought in) is set that way at its sites.</div>
+          {oneSite
+            ? <div style={ui.sub}>Nothing changes until you press Import on the next screen. Each dish recipe is linked to its POS product: the one in its POS item column, or else the one with the same name. A dish with no matching POS product is shown on the next screen, so you can put it right first. A Prep or Batch recipe with a How in the file (Made here, Made to order, Bought in) is set that way.</div>
+            : <div style={ui.sub}>Nothing changes until you press Import on the next screen. A recipe with a POS item in the file is linked to that product. The others are not linked: Recipe missing offers that. A Prep or Batch recipe with a How in the file (Made here, Made to order, Bought in) is set that way at its sites.</div>}
         </>
       )}
 
@@ -199,7 +246,19 @@ export default function ImportModal({ orgId, sites, kind = null, source = null, 
         <>
           <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 6 }}>{importCountWords(counts)}</div>
           {found && <div style={{ ...ui.sub, marginBottom: 4 }}>This file has: {found}.</div>}
-          {recipesInFile > 0 && <div style={{ ...ui.sub, marginBottom: 4 }}>{recipesInFile === 1 ? '1 recipe' : `${recipesInFile} recipes`} in the file. Each recipe's lines are checked against your stock items by name or SKU. A recipe with a POS item is linked to that product at each site that has it.</div>}
+          {recipesInFile > 0 && <div style={{ ...ui.sub, marginBottom: 4 }}>{recipesInFile === 1 ? '1 recipe' : `${recipesInFile} recipes`} in the file. Each recipe's lines are checked against your stock items by name or SKU. {oneSite ? 'Each dish is linked to its POS product.' : 'A recipe with a POS item is linked to that product at each site that has it.'}</div>}
+          {linked > 0 && <div style={{ ...ui.sub, marginBottom: 4 }}>{linked === 1 ? '1 dish is' : `${linked} dishes are`} linked to the POS product with the same name.</div>}
+          {replaces.length > 0 && step === 'check' && (
+            <div style={{ marginBottom: 6 }}>
+              <Notice tone="warn">
+                <div>{replaces.length === 1 ? '1 dish takes the place of the recipe its POS product has now' : `${replaces.length} dishes take the place of the recipe their POS product has now`}. Cancel if that is not what you want.</div>
+                {replaces.slice(0, 5).map((x, i) => <div key={i}>{replaceWords(x)}</div>)}
+                {replaces.length > 5 && <div>And {replaces.length - 5} more.</div>}
+              </Notice>
+            </div>
+          )}
+          {leftOut && <div style={{ ...ui.sub, marginBottom: 4 }}>{leftOut}</div>}
+          {otherSites && <div style={{ ...ui.sub, marginBottom: 4 }}>{otherSites}</div>}
           {unknown.length > 0 && <div style={{ ...ui.sub, marginBottom: 4 }}>{unusedWords(unknown)}</div>}
           {readProblems.length > 0 && (
             <div style={{ ...ui.sub, marginBottom: 4 }}>
@@ -207,7 +266,14 @@ export default function ImportModal({ orgId, sites, kind = null, source = null, 
               {readProblems.length > 5 && <div>And {readProblems.length - 5} more values that could not be read (left empty).</div>}
             </div>
           )}
-          {problems > 0 && step === 'check' && <div style={{ ...ui.err, marginBottom: 6 }}>Put the problems right in the file, then choose it again.</div>}
+          {blockers.length > 0 && step === 'check' && (
+            <div style={{ ...ui.err, marginBottom: 6 }}>
+              <div>{blockers.length === 1 ? '1 dish has' : `${blockers.length} dishes have`} no POS product to link to, so {blockers.length === 1 ? 'it' : 'they'} would not show on Recipes or take stock off when sold:</div>
+              {blockers.slice(0, 5).map((b, i) => <div key={i}>{blockerWords(b)}</div>)}
+              {blockers.length > 5 && <div>And {blockers.length - 5} more {blockers.length - 5 === 1 ? 'dish' : 'dishes'} like this.</div>}
+            </div>
+          )}
+          {(problems > 0 || blockers.length > 0) && step === 'check' && <div style={{ ...ui.err, marginBottom: 6 }}>Put the problems right in the file, then choose it again.</div>}
           <div style={{ border: '1px solid var(--bdr)', borderRadius: 12, overflow: 'hidden', margin: '8px 0 10px' }}>
             <WindowedList items={checkRows} rowHeight={34} height={300}
               empty={<div style={{ padding: 12, ...ui.sub }}>No rows.</div>}
@@ -224,7 +290,7 @@ export default function ImportModal({ orgId, sites, kind = null, source = null, 
               }} />
           </div>
           {checkNext && step === 'check' && <Btn small onClick={() => readCheck(jobId, checkNext)}>Show more</Btn>}
-          {step === 'check' && !hideSites && (
+          {step === 'check' && !oneSite && (
             <Field label="Sites" hint="New items start at the ticked sites, on hand 0. A row that names its own sites keeps them.">
               <SiteChecklist sites={sites || []} value={chosen} onChange={setChosen} groups={groups} />
             </Field>
