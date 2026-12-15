@@ -296,6 +296,49 @@ select rig.res('H11 a weekday with no Margherita of its own: 15 from its startin
 select rig.res('H12 an item the starting mix never had goes at the site''s own figure from its first sale, as before: 100 Cola on that weekday',
   rig.mq(p, 'm-cola', false, 4) = 100 and rig.mq(w, 'm-cola', false, 4) = 100, rig.mrow(p, 'm-cola', false)::text) from p8d;
 rollback;
+begin;
+-- a site 3 days in: only its last 3 days of sales are kept (own weight 3/28), and every plan day has a saved
+-- forecast of 200. The plan's first 4 days fall on weekdays it has not traded yet (days 0 to 3 of 7). There
+-- its own share is not known yet, not 0, so it reads its own sales over every trading day: 20 Margheritas
+-- every day, as its own sales and its starting mix both say. Before, those 4 days planned 17.86 (25/28 of
+-- the starting mix and nothing of its own).
+delete from closed_checks where location_id = :L8::text and (id like 'l8-4-%' or id like 'l8-5-%' or id like 'l8-6-%' or id like 'l8-7-%');
+select rig.sales_days(:L8);
+select stock_forecast_addons_rebuild(:L8, stock_co__today(:L8) - 7, stock_co__today(:L8) - 1);
+insert into wf_sales_forecast (location_id, org_id, forecast_date, amount)
+select :L8, rig.org(), stock_co__today(:L8) + k, 200 from generate_series(0, 6) k
+on conflict (location_id, forecast_date) do update set amount = excluded.amount;
+create temp table p8e on commit drop as select stock_forecast_plan_core(:L8, null, 7) as p, stock_forecast_plan_core_was(:L8, null, 7) as w,
+                                               rig.take(:L8, stock_co__today(:L8) - 1, stock_co__today(:L8) - 1) as t1;
+select rig.res('H13 3 days in, with 200 saved every day: 20 Margheritas and 10 Extra mozzarella every day, the 4 weekdays not traded yet included (before: 17.86 there); every stock item, every day = the sale''s take of a day of its orders',
+  (p -> 'basis' ->> 'own_days')::integer = 3 and (p -> 'basis' ->> 'own_weight')::numeric = 0.107
+  and (select bool_and(rig.mq(p, 'm-marg', false, k) = 20 and rig.mq(p, 'm-xmozz', true, k) = 10 and rig.take_gap(p, k, t1) is null) from generate_series(0, 6) k)
+  and (select bool_and(rig.mq(w, 'm-marg', false, k) = 17.86) from generate_series(0, 3) k)
+  and (select count(*) from jsonb_object_keys(t1)) = 7,
+  rig.mrow(p, 'm-marg', false)::text || ' | ' || coalesce(rig.take_gap(p, 0, t1), '')) from p8e;
+rollback;
+begin;
+-- the same 3 days in, with the 4 plain Margheritas of each day sold as 20 Cola instead (the same 200 of net a
+-- day): its own sales say 80 Margheritas per 1,000 and its starting mix 100, so 19.57 a day
+-- (3/28 x 80 + 25/28 x 100, x 0.2), and an item the starting mix never had goes at its own figure, 20 Cola.
+-- Every day plans the same, the weekdays not traded yet included. Before, Cola was 0 there.
+delete from closed_checks where location_id = :L8::text and (id like 'l8-4-%' or id like 'l8-5-%' or id like 'l8-6-%' or id like 'l8-7-%');
+update closed_checks set items = jsonb_build_array(rig.line('m-cola', 5, 2))
+ where location_id = :L8::text and id in (select 'l8-' || k || '-' || i from generate_series(1, 3) k, generate_series(17, 20) i);
+select rig.sales_days(:L8);
+select stock_forecast_addons_rebuild(:L8, stock_co__today(:L8) - 7, stock_co__today(:L8) - 1);
+insert into wf_sales_forecast (location_id, org_id, forecast_date, amount)
+select :L8, rig.org(), stock_co__today(:L8) + k, 200 from generate_series(0, 6) k
+on conflict (location_id, forecast_date) do update set amount = excluded.amount;
+create temp table p8f on commit drop as select stock_forecast_plan_core(:L8, null, 7) as p, stock_forecast_plan_core_was(:L8, null, 7) as w;
+select rig.res('H14 3 days in, an item the starting mix never had: 20 Cola every day (before: 0 on the 4 weekdays not traded yet); 19.57 Margheritas every day; every stock item the same every day',
+  (select bool_and(rig.mq(p, 'm-cola', false, k) = 20 and rig.mq(p, 'm-marg', false, k) = 19.57) from generate_series(0, 6) k)
+  and (select bool_and(rig.mq(w, 'm-cola', false, k) = 0) from generate_series(0, 3) k)
+  and (select bool_and(n = 1) from (select count(distinct coalesce(s -> 'direct' ->> k::text, '0')) as n
+                                     from jsonb_array_elements(p -> 'stock') s cross join generate_series(0, 6) k group by s ->> 'name') z)
+  and jsonb_array_length(p -> 'stock') > 5,
+  rig.mrow(p, 'm-cola', false)::text || ' | ' || rig.mrow(p, 'm-marg', false)::text || ' | day 0: ' || rig.sdesc(p, 0) || ' | day 6: ' || rig.sdesc(p, 6)) from p8f;
+rollback;
 
 -- ---------------------------------------------------------------------------------------------
 -- N. Checks with no order type (L9). The sales day totals keep them as 'unknown'; a sale takes them with no

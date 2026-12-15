@@ -1,6 +1,6 @@
 // node --test: the text of 20270127a_OPS_stock_forecast_modifiers.sql and its rollback (the stock forecast
 // counts add ons). The behaviour was proved on a local PostgreSQL 17 with the live function bodies cut word
-// for word from the migrations (supabase/tests/forecast_modifiers/run.mjs, 62 cases, 14 Dec 2026): the
+// for word from the migrations (supabase/tests/forecast_modifiers/run.mjs, 64 cases, 14 Dec 2026): the
 // worked example (Margherita 100 on Fridays, 30 with Extra mozzarella: 30 Extra mozzarella and 60 oz more
 // Shred mozzarella on the next Friday); a removed add on and an instruction count nothing; the replace
 // rule swaps the ingredient and its option takes nothing of its own; remove wins over replace on one line;
@@ -8,9 +8,10 @@
 // the add ons; a site with no add ons answers word for word as before; a young site blends an item over
 // every order type as the screen says (20 Margheritas a day where its own sales and its starting mix both
 // say 20, not 35), spread over its own order types, and every stock item is the sale's take of the same
-// orders; a check with no order type is planned as dine in, as the sale takes it (the plates only dine in
-// takes); every stock item's From add ons part covers what add ons take through made items too (the need
-// less it is the need before, to 4 places); the job, the refusals, the rollback.
+// orders, on the weekdays it has not traded yet too (20 there 3 days in, not 17.86); a check with no
+// order type is planned as dine in, as the sale takes it (the plates only dine in takes); every stock
+// item's From add ons part covers what add ons take through made items too (the need less it is the need
+// before, to 4 places); the job, the refusals, the rollback.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -58,9 +59,12 @@ test('the forecast body is the 20270124a body with the add ons added and the two
   const changed = new Set([
     // a check with no order type: read as a sale takes it (dine in), not as 'unknown'
     '    select s.menu_item_id as mid, public.stock_norm_order_type(s.order_type) as ot,',
-    // a new site's blend: per item over every order type, then spread over its own order types
+    // a new site's blend: per item over every order type, then spread over its own order types; on a weekday
+    // it has not traded yet, its own rates read over every trading day (rd -1), not as 0
     '    select o.mid, o.ot from own_rate o union select s.mid, s.ot from seed s',
+    '    select x.k, x.dow, x.amount from jsonb_to_recordset(v_days) as x(k integer, dow integer, amount numeric)',
     '                       else v_w * coalesce(orr.r, 0) + (1 - v_w) * se.r end) * d.amount / 1000, 3) as q',
+    '      left join own_rate orr on orr.mid = kx.mid and orr.ot = kx.ot and orr.dow = d.dow',
     '      left join seed se on se.mid = kx.mid and se.ot = kx.ot',
     // the add ons
     "           'direct', t.direct, 'via', t.via, 'total', t.total)",
@@ -77,7 +81,7 @@ test('the forecast body is the 20270124a body with the add ons added and the two
     if (at < 0 || changed.has(line)) { skipped.push(line); continue; }
     j = at + 1;
   }
-  assert.deepEqual(skipped, [...changed], 'only the nine lines named above differ from the old body');
+  assert.deepEqual(skipped, [...changed], 'only the eleven lines named above differ from the old body');
   assert.match(CORE, /'direct', t\.direct, 'via', t\.via, 'total', t\.total\)\n\s+-- 20270127a: how much of the need the add ons take, straight and through made items \(below 0\n\s+-- where an option swaps this item out\)\n\s+\|\| case when ad\.am is not null then jsonb_build_object\('add_ons', ad\.am\) else '\{\}'::jsonb end/);
   // each forecast row is as it was: one figure per day, item and order type, nothing beside it
   assert.match(CORE, /select coalesce\(jsonb_agg\(jsonb_build_object\('k', q\.k, 'mid', q\.mid, 'ot', q\.ot, 'q', q\.q\)\), '\[\]'::jsonb\)\n\s+into v_qty from q where q\.q > 0;/);
@@ -140,7 +144,13 @@ test('a young site: an item is blended over every order type, as the screen says
   // v_w x its own rate + (1 - v_w) x the starting mix, the second spread as it sells that weekday, else over
   // every trading day, else as dine in; an item the starting mix never had at its own rate in full, as before
   assert.match(CORE, /round\(\(case when se\.r is null then coalesce\(orr\.r, 0\)\n\s+else v_w \* coalesce\(orr\.r, 0\)\n\s+\+ \(1 - v_w\) \* se\.r \* case when od\.r > 0 then coalesce\(orr\.r, 0\) \/ od\.r else coalesce\(om\.f, 1\) end end\) \* d\.amount \/ 1000, 3\) as q/);
-  assert.match(CORE, /left join seed se on se\.mid = kx\.mid\n\s+left join own_day od on od\.mid = kx\.mid and od\.dow = d\.dow\n\s+left join own_mix om on om\.mid = kx\.mid and om\.ot = kx\.ot\n/);
+  assert.match(CORE, /left join own_rate orr on orr\.mid = kx\.mid and orr\.ot = kx\.ot and orr\.dow = d\.rd\n\s+left join seed se on se\.mid = kx\.mid\n\s+left join own_day od on od\.mid = kx\.mid and od\.dow = d\.rd\n\s+left join own_mix om on om\.mid = kx\.mid and om\.ot = kx\.ot\n/);
+  // a weekday a new site with a starting mix has not traded yet: its own share is not known there yet, not 0,
+  // so its own rates are read over every trading day (rd -1; 17.86 Margheritas 3 days in where both said 20).
+  // Only while a site with a starting mix is new: a site with no starting mix, and a weekday traded, as before.
+  assert.match(CORE, /select o\.mid, o\.ot, o\.dow, o\.q \/ sd\.net \* 1000 as r from own o join sdow sd on sd\.dow = o\.dow\n\s+union all\n(\s+--[^\n]*\n)*\s+select o\.mid, o\.ot, -1, sum\(o\.q\) \/ \(select sum\(sd\.net\) from sdow sd\) \* 1000 from own o where v_seed and v_w < 1 group by 1, 2\n/);
+  assert.match(CORE, /case when v_seed and v_w < 1 and not exists \(select 1 from sdow sd where sd\.dow = x\.dow\) then -1 else x\.dow end as rd\n/);
+  assert.equal(/\b(orr|od)\.dow = d\.dow\b/.test(CORE), false, 'the item rates are read by rd, never by the plan day\'s own weekday alone');
   // no row is split in two any more: both shares go at the rate of the row's own order type
   assert.equal(/\bq\.s\b|\bq\.part\b|'s', q\.s/.test(CORE), false, 'no starting mix share of its own');
   // a forecast row's count: its own order type that weekday, else every counted day, else the item over every

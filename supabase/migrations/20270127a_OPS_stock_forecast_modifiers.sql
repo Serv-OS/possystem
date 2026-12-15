@@ -42,8 +42,10 @@
 --         as the screen says (N% from its own sales so far, the rest from its starting mix), then
 --         spread over the order types it sells in here (that weekday, else every trading day,
 --         else dine in). Its add ons then go at the rate of each order type, like its own sales.
---         Only items with a starting mix row at a site still within its first 4 weeks move; an
---         item the starting mix never had and a site with no starting mix are not changed.
+--         A weekday the site has not traded yet goes by its own sales over every trading day, not
+--         by 0: 3 days in, such a weekday planned 17.86 Margheritas where both said 20, and nothing
+--         of an item the starting mix never had. Only a site with a starting mix still within its
+--         first 4 weeks moves; a site with no starting mix is not changed.
 --       - a check with no order type. The sales day totals keep it as 'unknown', and the forecast
 --         planned it as 'unknown' (only recipe lines with no order type), where a sale takes it as
 --         dine in (stock_norm_order_type of null). Now it is planned as dine in too.
@@ -369,6 +371,11 @@ begin
   -- its own yet). Before, the starting mix was added as dine in on top of the site's own rate in full for
   -- every other order type (35 a day where both said 20). An item the starting mix never had still goes
   -- at the site's own figure from its first sale, and a site with no starting mix is not changed.
+  -- 20270127a: while a site with a starting mix is new, a weekday it has not traded yet reads its own
+  -- rates over every trading day (dow -1). Its own share there is not known yet, not 0: before, that
+  -- weekday planned (1 - v_w) of the starting mix and nothing of its own (17.86 where both said 20), and
+  -- an item the starting mix never had planned nothing. A weekday it traded is read as before, an item
+  -- it did not sell that weekday included (its own share really is 0 there).
   with sdow as (
     select extract(dow from s.business_day)::integer as dow, sum(s.net) as net from sales_day_sums s
      where s.location_id = p_loc and s.business_day = any(v_good)
@@ -386,12 +393,15 @@ begin
      group by 1, 2, 3 having sum(s.qty) > 0
   ), own_rate as (
     select o.mid, o.ot, o.dow, o.q / sd.net * 1000 as r from own o join sdow sd on sd.dow = o.dow
+    union all
+    -- 20270127a: while a site with a starting mix is new, its own rate over every trading day (dow -1)
+    select o.mid, o.ot, -1, sum(o.q) / (select sum(sd.net) from sdow sd) * 1000 from own o where v_seed and v_w < 1 group by 1, 2
   ), seed as (
     select s.menu_item_id as mid, 'dine-in'::text as ot, s.per_1000 as r from stock_forecast_seed s
      where s.location_id = p_loc
        and exists (select 1 from menu_items mi where mi.id = s.menu_item_id and mi.location_id = p_loc::text)
   ), own_day as (
-    -- 20270127a: an item's own rate that weekday over every order type
+    -- 20270127a: an item's own rate that weekday (or over every trading day: -1) over every order type
     select o.mid, o.dow, sum(o.r) as r from own_rate o group by 1, 2
   ), own_mix as (
     -- 20270127a: an item's own order type mix over every trading day (its parts add up to 1)
@@ -400,7 +410,11 @@ begin
     -- 20270127a: the starting mix's dine in row only for an item with no sales of its own yet
     select o.mid, o.ot from own_rate o union select s.mid, s.ot from seed s where not exists (select 1 from own o where o.mid = s.mid)
   ), d as (
-    select x.k, x.dow, x.amount from jsonb_to_recordset(v_days) as x(k integer, dow integer, amount numeric)
+    -- 20270127a: rd = the weekday its own rates are read from: -1 (every trading day) for a weekday a new
+    -- site with a starting mix has not traded yet, else its own weekday
+    select x.k, x.dow, x.amount,
+           case when v_seed and v_w < 1 and not exists (select 1 from sdow sd where sd.dow = x.dow) then -1 else x.dow end as rd
+      from jsonb_to_recordset(v_days) as x(k integer, dow integer, amount numeric)
   ), q as (
     select d.k, kx.mid, kx.ot,
            round((case when se.r is null then coalesce(orr.r, 0)
@@ -408,9 +422,9 @@ begin
                             + (1 - v_w) * se.r * case when od.r > 0 then coalesce(orr.r, 0) / od.r else coalesce(om.f, 1) end end) * d.amount / 1000, 3) as q
       from d
      cross join keys kx
-      left join own_rate orr on orr.mid = kx.mid and orr.ot = kx.ot and orr.dow = d.dow
+      left join own_rate orr on orr.mid = kx.mid and orr.ot = kx.ot and orr.dow = d.rd
       left join seed se on se.mid = kx.mid
-      left join own_day od on od.mid = kx.mid and od.dow = d.dow
+      left join own_day od on od.mid = kx.mid and od.dow = d.rd
       left join own_mix om on om.mid = kx.mid and om.ot = kx.ot
   )
   select coalesce(jsonb_agg(jsonb_build_object('k', q.k, 'mid', q.mid, 'ot', q.ot, 'q', q.q)), '[]'::jsonb)

@@ -68,7 +68,11 @@ counted yet). The box at the top of the migration says the same.
   take of yesterday's orders, each under its own order type. A weekday with no Margherita of its own: 15
   from the starting mix, spread as it sold over every trading day (14.5 takeaway, 0.5 dine in), every stock
   item 0.125 times the sale's take of all its orders. An item the starting mix never had (Cola) goes at the
-  site's own figure from its first sale, as before.
+  site's own figure from its first sale, as before. 3 days in, with 200 saved every day, the 4 weekdays it
+  has not traded yet read its own sales over every trading day (its own share there is not known yet, not
+  0): 20 Margheritas and 10 Extra mozzarella every day (before: 17.86 there), every stock item, every day,
+  the sale's take of a day of its orders. With 4 Margheritas a day sold as 20 Cola instead: 20 Cola every
+  day (before: 0 on those 4 weekdays), 19.57 Margheritas every day, every day planned the same.
 - N: checks with no order type (L9). The sales day totals keep them as 'unknown'; a sale takes them with
   no order type, as dine in, and so does the forecast now (before, it planned them as 'unknown', with only
   the recipe lines that have no order type). Last Tuesday: 30 with none, 10 with a blank one, 10 dine in,
