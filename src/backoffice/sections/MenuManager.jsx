@@ -78,7 +78,7 @@ import { DIET_TAGS } from '../../lib/dietary';
 import { isLegacyMirror } from '../../lib/taxCompute';
 import { productsWithoutOwnRate } from '../../lib/venueTaxRates';
 import { planBulkTax, bulkTaxWords, isSharedCopy, taxRefreshed } from '../../lib/bulkTax';
-import { isOptionOnlyItem, moveMainProductOptions, resolveSoldAlone, optionPicture, optionLinkedItem } from '../../lib/menuRules';
+import { isOptionOnlyItem, moveMainProductOptions, resolveSoldAlone, optionPicture, resolveOptionItem } from '../../lib/menuRules';
 import { categoryVisibleInMenu, categoriesOnNoMenu } from '../../lib/menuMembership';
 // Price boxes select their whole value on the first click or Tab, so typing
 // replaces the number instead of landing next to the 0.
@@ -4400,16 +4400,11 @@ function ModifiersTab() {
                   <span style={{ fontSize:15, color:'var(--t4)', cursor:'grab' }}>⠿</span>
                   {/* Option image: the picture the kiosk shows (lib/menuRules optionPicture). The option's
                       own picture, else the item it is LINKED to (itemId), else a sub item of the same
-                      name. 15 Dec 2026: this used the name only, so two sub items with the same name
-                      showed the wrong one's picture. */}
+                      name only when it has no link (resolveOptionItem). 15 Dec 2026: this used the name
+                      only, so two sub items with the same name showed the wrong one's picture. */}
                   <div style={{ width:36, height:36, borderRadius:7, overflow:'hidden', border:'1px solid var(--bdr)', background:'var(--bg3)', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0, position:'relative' }}>
                     {(() => {
-                      const linked = optionLinkedItem(opt, menuItems);
-                      const itemMatch = (menuItems||[]).find(i =>
-                        i.type === 'subitem' && !i.archived &&
-                        (i.menuName || i.name || '').toLowerCase() === (opt.name||'').toLowerCase()
-                      );
-                      const img = optionPicture(opt, { linked, anyMatch: itemMatch });
+                      const img = optionPicture(opt, resolveOptionItem(opt, menuItems || []));
                       return img
                         ? <img src={img} style={{ width:'100%', height:'100%', objectFit:'cover' }} alt="" />
                         : <span style={{ opacity:.3, display:'flex' }}><Icon name="image" size={12} /></span>;

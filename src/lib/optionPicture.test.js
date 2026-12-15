@@ -33,12 +33,14 @@ test('nothing anywhere gives null, never an empty string', () => {
   assert.equal(optionPicture({}, {}), null);
 });
 test('wiring: the kiosk and online ordering both use the one rule', () => {
+  // 15 Dec 2026: both hand optionPicture what menuRules resolveOptionItem found (the link first).
   const kiosk = read('src/surfaces/KioskProductModal.jsx');
-  assert.match(kiosk, /image: optionPicture\(opt, \{ linked, soldAloneMatch: match, anyMatch \}\),/);
+  assert.match(kiosk, /const r = resolveOptionItem\(opt, optionLookup\);/);
+  assert.match(kiosk, /image: optionPicture\(opt, r\),/);
   assert.equal(kiosk.includes('image: opt?.image || match?.image || null'), false, 'the sold alone only picture rule is gone');
-  assert.match(kiosk, /description: opt\?\.description \|\| match\?\.description \|\| null,/, 'descriptions keep the sold alone rule');
+  assert.match(kiosk, /description: optionDescription\(opt, r\),/, 'descriptions keep the sold alone rule (optionDescription)');
   const online = read('src/surfaces/online/OnlineItemSheet.jsx');
-  assert.match(online, /image: optionPicture\(opt, \{ linked, soldAloneMatch: match \}\)/);
+  assert.match(online, /image: optionPicture\(opt, r\), allergens: optionAllergenList\(opt, r\.item\)/);
   assert.equal(online.includes('image: opt?.image || match?.image || null'), false);
   for (const src of [kiosk, online]) assert.match(src, /import \{[^}]*\boptionPicture\b[^}]*\} from '[./]+lib\/menuRules(\.js)?';/);
 });
@@ -63,12 +65,12 @@ test('two items with the same name: the option shows the picture of the one it i
   assert.equal(optionPicture(mayoOption, { linked: optionLinkedItem(mayoOption, [mayoA, mayoB]), anyMatch: byName }), 'https://img/b.png');
 });
 test('wiring: the Back Office option list and the POS option step use the link first', () => {
+  // 15 Dec 2026: both now hand optionPicture what menuRules resolveOptionItem found.
   const bo = read('src/backoffice/sections/MenuManager.jsx');
-  assert.match(bo, /const linked = optionLinkedItem\(opt, menuItems\);/);
-  assert.match(bo, /const img = optionPicture\(opt, \{ linked, anyMatch: itemMatch \}\);/);
+  assert.match(bo, /const img = optionPicture\(opt, resolveOptionItem\(opt, menuItems \|\| \[\]\)\);/);
   assert.equal(bo.includes('const img = opt.image || itemMatch?.image;'), false, 'the name only picture is gone');
   const pos = read('src/components/InlineItemFlow.jsx');
-  assert.match(pos, /return optionPicture\(opt, \{ linked: optionLinkedItem\(opt, menuItems\), anyMatch: match \}\);/);
+  assert.match(pos, /return optionPicture\(opt, resolveOptionItem\(opt, menuItems\)\);/);
   assert.equal(pos.includes('return match?.image || null;'), false, 'the name only picture is gone');
-  for (const src of [bo, pos]) assert.match(src, /import \{[^}]*\boptionLinkedItem\b[^}]*\} from '[./]+lib\/menuRules(\.js)?';/);
+  for (const src of [bo, pos]) assert.match(src, /import \{[^}]*\bresolveOptionItem\b[^}]*\} from '[./]+lib\/menuRules(\.js)?';/);
 });

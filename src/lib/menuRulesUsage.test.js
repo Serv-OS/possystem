@@ -200,13 +200,16 @@ test('sharing a product to another venue carries Sold alone, and option lookups 
   const db = read('./db.js');
   assert.ok(db.includes('sold_alone: resolveSoldAlone(item),'), 'setMenuItemScope base row carries sold_alone');
   assert.ok(db.includes('sold_alone: resolveSoldAlone(v),'), 'setMenuItemScope variant row carries sold_alone');
+  // 15 Dec 2026: the screens no longer build their own name maps. They all ask menuRules
+  // resolveOptionItem (the link first, then a sold alone sub item of the name, then ANY sub item
+  // of the name), so allergens, 86 and stock still see every sub item (optionItem.test.js).
   const kiosk = read('../surfaces/KioskProductModal.jsx');
-  assert.ok(kiosk.includes('subitemNameIndex(allItems, { soldAloneOnly: true })') && kiosk.includes('subitemNameIndex(allItems)'), 'kiosk: pictures from sold alone, allergens and 86 from all');
-  assert.ok(kiosk.includes('anySubitemByName.get(key)'), 'kiosk allergen and item id lookups fall back to every sub item');
+  assert.ok(kiosk.includes('optionItemLookup(allItems)') && kiosk.includes('resolveOptionItem(opt, optionLookup)'), 'kiosk: one lookup for pictures, allergens and 86');
+  assert.ok(!kiosk.includes('subitemNameIndex('), 'kiosk keeps no name map of its own');
   const online = read('../surfaces/online/OnlineItemSheet.jsx');
-  assert.ok(online.includes('(subitemByName.get(key) || anySubitemByName.get(key))?.id'), 'online 86 and stock see every sub item');
+  assert.ok(online.includes('const resolveOptItemId = (opt) => resolveOptionItem(opt, optionLookup).id;'), 'online 86 and stock see every sub item');
   const mpos = read('../surfaces/mpos/MItemDetail.jsx');
-  assert.ok(mpos.includes('subitemNameIndex(menuItems)') && !mpos.includes('soldAloneOnly'), 'MPOS 86 sees every sub item');
+  assert.ok(mpos.includes('optionItemLookup(menuItems)') && !mpos.includes('soldAloneOnly'), 'MPOS 86 sees every sub item');
 });
 
 test('rule 10: the store applies namesPatchForRename to every item edit, before the multi site locks', () => {

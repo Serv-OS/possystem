@@ -68,7 +68,8 @@ test('the online and QR card shows the allergen FIELD under the description, not
 test('the product sheet shows item + size + picked options, under the description, in theme colours', () => {
   const sheet = read('../surfaces/online/OnlineItemSheet.jsx');
   assert.match(sheet, /const shownIds = shownAllergenIds\(\{/);
-  assert.match(sheet, /optionLists: pickedOpts\.map\(o => optionAllergenList\(o, rowById\(resolveOptItemId\(o\)\)\)\)/);
+  // 15 Dec 2026: the item the chip row reads (menuRules resolveOptionItem: the link first).
+  assert.match(sheet, /optionLists: pickedOpts\.map\(o => optionAllergenList\(o, resolveOptionItem\(o, optionLookup\)\.item\)\)/);
   assert.match(sheet, /<AllergenChips ids=\{shownIds\} size="detail" active=\{avoidAllergens\} palette=\{chipPalette\}\/>/);
   const body = between(sheet, '{tItemDescription(item) && (\n            <div style={{ fontSize: 14', '{/* Variant picker');
   assert.ok(body.indexOf('<AllergenChips') > body.indexOf('{tItemDescription(item)}'), 'under the description');
@@ -76,7 +77,7 @@ test('the product sheet shows item + size + picked options, under the descriptio
   const variantRow = between(sheet, 'function VariantRow(', '\n}\n');
   assert.match(variantRow, /<AllergenChips ids=\{variant\.allergens\} size="card"/);
   // Each option row shows its own allergens (as the kiosk does), by the kiosk's rule.
-  assert.match(sheet, /allergens: optionAllergenList\(opt, linked\)/);
+  assert.match(sheet, /allergens: optionAllergenList\(opt, r\.item\)/);
   assert.match(between(sheet, 'function OptionRow(', '\n}\n'), /<AllergenChips ids=\{allergens \?\? media\?\.allergens\} size="card"/);
   assert.match(between(sheet, 'function QtyOptionRow(', '\n}\n'), /<AllergenChips ids=\{media\?\.allergens\} size="card"/);
   assert.match(sheet, /allergens=\{resolveOptMedia\(sopt\)\.allergens\}/);

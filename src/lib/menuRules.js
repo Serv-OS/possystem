@@ -288,8 +288,7 @@ export function namesPatchForRename(current, patch) {
  */
 export function itemOptionGroups(item, menuItems, modifierGroupDefs) {
   const defs = new Map((modifierGroupDefs || []).filter(Boolean).map(d => [d.id, d]));
-  const rows = new Map((menuItems || []).filter(Boolean).map(r => [r.id, r]));
-  const byName = subitemNameIndex(menuItems);
+  const lookup = optionItemLookup(menuItems);
   const owners = [item, ...(menuItems || []).filter(r => r && !r.archived && (r.parentId || r.parent_id) === item?.id)].filter(Boolean);
   const queue = owners.flatMap(o => (o.assignedModifierGroups || o.assigned_modifier_groups || []).map(assignmentGroupId)).filter(Boolean);
   const seen = new Set();
@@ -304,10 +303,9 @@ export function itemOptionGroups(item, menuItems, modifierGroupDefs) {
     for (const o of (def.options || [])) {
       if (!o) continue;
       if (o.subGroupId) queue.push(o.subGroupId);
-      // Linked by id, else the sub item of the same name (the lookup every screen uses to grey
-      // an 86'd option, subitemNameIndex above), so what is 86'd here is what they read.
-      const linkId = o.itemId || o.item_id;
-      const row = (linkId ? rows.get(linkId) : null) || byName.get(String(o.name || o.label || '').trim().toLowerCase()) || null;
+      // Linked by id, else the sub item of the same name (rule 11 resolveOptionItem, the lookup
+      // every screen uses to grey an 86'd option), so what is 86'd here is what they read.
+      const row = resolveOptionItem(o, lookup).item;
       if (!row || row.archived || options.some(x => x.itemId === row.id)) continue;
       options.push({ itemId: row.id, name: o.name || row.menuName || row.name || 'Option' });
     }
@@ -343,5 +341,70 @@ export function optionLinkedItem(opt, items) {
   const linkId = opt?.itemId || opt?.item_id;
   if (!linkId || !Array.isArray(items)) return null;
   return items.find((r) => r && r.id === linkId) || null;
+}
+
+/**
+ * Rule 11. THE ITEM BEHIND AN OPTION (15 Dec 2026). Every screen and server path that turns a
+ * modifier option into a menu item asks this, so they all agree.
+ *
+ *   1. The item the option is LINKED to (itemId, or item_id on a raw row), when that row is in
+ *      the list. A link always wins: a name is never used for an option that finds its item.
+ *   2. Only when the option has no link, or its link finds no row in the list (a row deleted by
+ *      hand, or a list that leaves some rows out): a sub item of the same name (rule 8), a sold
+ *      alone one first, else any live sub item of that name.
+ *
+ * WHY: Hot Chick & Twisted Burger had two sub items both called "Hot Chick Miso Mayo", each with
+ * its own picture. An option linked to the second showed the first one's picture in Back Office
+ * and on the POS, because those screens found the item by name. The same name lookup also chose
+ * the allergens, the 86 and the stock count, so the wrong item's allergens could reach a guest.
+ *
+ * Returns { linkId, linked, soldAloneMatch, anyMatch, item, id }:
+ *   linked          the linked row (null when the option has no link, or it finds no row)
+ *   soldAloneMatch  a sold alone sub item of the same name (only when nothing is linked)
+ *   anyMatch        that one, else any sub item of the same name (only when nothing is linked)
+ *   item            the row to read pictures, allergens and descriptions from (linked, else anyMatch)
+ *   id              the id to check 86 and stock against: the link (even when its row is not in
+ *                   the list, as every screen has always done), else the name match's id
+ * `itemsOrLookup` is the item list (store or raw rows) or optionItemLookup(list).
+ */
+const lookupCache = new WeakMap();
+export function optionItemLookup(items) {
+  const list = Array.isArray(items) ? items : [];
+  // Built once per list (lists are replaced, never edited in place, when the menu changes).
+  const hit = Array.isArray(items) ? lookupCache.get(items) : null;
+  if (hit && hit.size === list.length) return hit.lookup;
+  const byId = new Map();
+  for (const r of list) if (r && r.id != null && !byId.has(r.id)) byId.set(r.id, r);
+  const lookup = { byId, soldAlone: subitemNameIndex(list, { soldAloneOnly: true }), any: subitemNameIndex(list) };
+  if (Array.isArray(items)) lookupCache.set(items, { size: list.length, lookup });
+  return lookup;
+}
+
+export function resolveOptionItem(opt, itemsOrLookup) {
+  const lk = itemsOrLookup && itemsOrLookup.byId instanceof Map ? itemsOrLookup : optionItemLookup(itemsOrLookup);
+  const linkId = (opt && (opt.itemId || opt.item_id)) || null;
+  const linked = linkId != null ? (lk.byId.get(linkId) || null) : null;
+  if (linked) return { linkId, linked, soldAloneMatch: null, anyMatch: null, item: linked, id: linked.id };
+  const key = String((opt && (opt.name || opt.label)) || '').trim().toLowerCase();
+  const soldAloneMatch = key ? (lk.soldAlone.get(key) || null) : null;
+  const anyMatch = key ? (soldAloneMatch || lk.any.get(key) || null) : null;
+  return { linkId, linked: null, soldAloneMatch, anyMatch, item: anyMatch, id: linkId || (anyMatch ? anyMatch.id : null) };
+}
+
+/**
+ * An option's description for a guest (kiosk). Its own, else the item behind it when that item is
+ * a sub item that is also sold alone (the sold alone rule: an option only sub item is not written
+ * for customers). A linked item that is not sold alone gives none: the name is never used then,
+ * so another item of the same name can never lend its words.
+ *   resolved  resolveOptionItem(opt, items)
+ */
+export function optionDescription(opt, resolved) {
+  if (opt?.description) return opt.description;
+  const r = resolved || {};
+  if (r.linked) {
+    const row = r.linked;
+    return row.type === 'subitem' && resolveSoldAlone(row) && row.description ? row.description : null;
+  }
+  return r.soldAloneMatch?.description || null;
 }
 

@@ -148,10 +148,15 @@ export function categoryFamily(catId, siteMenu) {
 /**
  * A modifier option's menu item at its site: the same four looks ItemTrend has always made
  * (id, the m-… tail of a composite option id, name, then label without a "×N" suffix).
+ * 15 Dec 2026: the link the POS stamped on the pick (itemId, or item_id) comes first, so a
+ * pick is counted against the item it was linked to, never another item of the same name
+ * (lib/menuRules resolveOptionItem: the name only when there is no link).
  */
 export function lookupModItem(mod, siteMenu) {
   if (!mod || !siteMenu) return null;
   const byId = siteMenu.byItemId, byName = siteMenu.byName;
+  const link = mod.itemId ?? mod.item_id;
+  if (link != null && byId.get(String(link))) return byId.get(String(link));
   if (mod.id != null && byId.get(String(mod.id))) return byId.get(String(mod.id));
   if (mod.id != null) {
     const match = String(mod.id).match(/(?:^|[-_])m-([a-zA-Z0-9-]+)$/);

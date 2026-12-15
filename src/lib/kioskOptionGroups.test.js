@@ -355,8 +355,11 @@ test('the selection helpers are the word for word copy from KioskProductModal at
   const i = src.indexOf('// Walks all selected occurrences');
   const j = src.indexOf('\n}\n', src.indexOf('export function summarizeForDisplay(')) + 2;
   const block = src.slice(i, j).replace(/^export function /gm, 'function ');
-  assert.equal(block.length, 5424);
-  assert.equal(crypto.createHash('sha256').update(block).digest('hex'), '5573676cea75256430672016e1f9ec0f376b7189c8887b7f5e6de71847c9455a');
+  // 15 Dec 2026 (the one change on purpose since v5.8.68): buildModsArray carries each pick's item
+  // link (itemId or item_id), a nested pick's too, so the basket never finds the item by name
+  // (two items can share one). Proven in optionItem.test.js. Was 5424 / 5573676c...
+  assert.equal(block.length, 5864);
+  assert.equal(crypto.createHash('sha256').update(block).digest('hex'), '6870d60ff4562b4f4b6eba39cf4e7b09c7cc8818ffd7c23227f378d1cfc4678d');
   const imports = src.match(/^import .*$/gm) || [];
   assert.deepEqual(imports, ["import { sizeOrMainOptions, instructionGroupMin } from './menuRules.js';"], 'only the shared menu rules may be imported');
   const modal = fs.readFileSync(new URL('../surfaces/KioskProductModal.jsx', import.meta.url), 'utf8');

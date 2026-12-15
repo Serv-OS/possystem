@@ -242,7 +242,7 @@ import { alcoholCategorySet, orderHasAlcohol, kioskTicketLabels, kioskTableForTi
 // 30 Sep 2026 (Peter, Coffee Boy): the till's default order type and the dine in flag number.
 // 5 Nov 2026: the Order details pop up (guests, order type, new customer) rides the same file.
 import { defaultOrderTypeFor, orderFlag, flagTableLabel, flagTicketLabel, cleanFlagNumber, orderCovers, orderIsNewCustomer, cleanOrderDetails } from '../lib/tillOrderType';
-import { resolveSoldAlone, soldAlonePatchForTypeChange, namesPatchForRename } from '../lib/menuRules';
+import { resolveSoldAlone, soldAlonePatchForTypeChange, namesPatchForRename, resolveOptionItem } from '../lib/menuRules';
 import { voidOccupationKey } from '../lib/rowWriteFence';
 // 30 Sep 2026: the void rules (who can be voided, the records a void writes, how a kitchen
 // ticket learns about it) live in lib/voidRules.js so tables, walk ins and the order screens
@@ -2366,6 +2366,9 @@ export const useStore = create((set, get) => ({
       //   3. No itemId at all — the resolveOptItemId name-match fallback.
       //      Rename those whose name matches the OLD item name (same
       //      trim+lowercase normalisation) so the 86 fallback keeps working.
+      //      15 Dec 2026: not when that name finds ANOTHER item (lib/menuRules
+      //      resolveOptionItem, read before the rename): two items can share a
+      //      name, and an unlinked option belongs to the one every screen finds.
       const nameChanged = (
         ('menuName' in patch && patch.menuName !== undefined) ||
         ('name'     in patch && patch.name     !== undefined) ||
@@ -2388,10 +2391,12 @@ export const useStore = create((set, get) => ({
           let groupChanged = false;
           const newOptions = g.options.map(o => {
             const optItemId = o.itemId || o.item_id || null;
+            const byOldName = !optItemId && oldKey && String(o.name || '').trim().toLowerCase() === oldKey;
+            const nameFindsOther = byOldName && (() => { const r = resolveOptionItem(o, s.menuItems).item; return !!r && r.id !== id; })();
             const matchesId = optItemId === id
               || o.id === id
               || (typeof o.id === 'string' && o.id.endsWith(idTail))
-              || (!optItemId && oldKey && String(o.name || '').trim().toLowerCase() === oldKey);
+              || (byOldName && !nameFindsOther);
             if (!matchesId) return o;
             if (o.name === newName) return o;
             groupChanged = true;

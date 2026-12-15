@@ -364,11 +364,15 @@ export function buildModsArray(groups, selections, nestedSelections, subGroupsCa
     for (const optId of picked) {
       const opt = (g.options || []).find(o => o.id === optId);
       if (!opt) continue;
+      // 15 Dec 2026: the option's link travels with the pick (itemId, or item_id on a raw row), a
+      // nested pick's too, so the basket's stock and 86 never fall back to its name (two items
+      // can share one; lib/menuRules resolveOptionItem). An option with no link is unchanged.
+      const link = opt.itemId || opt.item_id;
       mods.push({
         label: opt.name,
         price: typeof opt.price === 'number' ? opt.price : 0,
         groupLabel: g.name,
-        ...(opt.itemId ? { itemId: opt.itemId } : {}),
+        ...(link ? { itemId: link } : {}),
         ...(isInstrGroup ? { _instruction: true } : {}),
       });
       // If this option has nested config, emit the nested picks tagged with parent
@@ -382,10 +386,12 @@ export function buildModsArray(groups, selections, nestedSelections, subGroupsCa
           for (const subOptId of subSel) {
             const subOpt = (sub.options || []).find(o => o.id === subOptId);
             if (!subOpt) continue;
+            const subLink = subOpt.itemId || subOpt.item_id;
             mods.push({
               label: subOpt.name,
               price: typeof subOpt.price === 'number' ? subOpt.price : 0,
               groupLabel: opt.name + ' → ' + sub.name,
+              ...(subLink ? { itemId: subLink } : {}),
             });
           }
         }
