@@ -46,7 +46,8 @@
  * seconds after the one that held it (wasteUnits.holdStep), so a double tap never records a held
  * waste; the logged message says the amount once when it reads the same ('Waste logged: 2 kg of
  * Flour.'); a failed stock item read says only that it did not load, never 'No stock items found.'.
- * Review fixes, round 4 (14 Dec 2026), the Stock item path only: the Unit starts on the item's base unit
+ * Review fixes, round 4 (14 Dec 2026), the Stock item path only (for a made item replaced on 15 Dec 2026,
+ * see below): the Unit starts on the item's base unit
  * (wasteUnits.lineToken, the rule of every waste screen), so one tap never records a whole batch or
  * case and '5' typed for dough balls is never 5 batches; Batch and the packs are at the top of the Unit
  * list, one tap away. A tap on Record anyway inside the 1.5 second gap says why nothing was recorded
@@ -55,13 +56,18 @@
  * no longer stops the list (fetchWasteStockItems, the phone's rule); the item still wastes and the pop up
  * says Batch or some units are not in the Unit list. The logged message says what logWaste booked (its
  * qtyBase and unit words), never the list's copy.
+ * Peter's decision (15 Dec 2026, "A is better they might not know what the batch size is"), the Stock
+ * item path only: an item made in house opens on 'Batch (384 fl oz)' again (How much starts at 1, so one
+ * tub), a bought item on its base unit as before (wasteUnits.lineToken and startToken). The button
+ * always says what comes off stock: 'Record 1 Batch, 384 fl oz · £12.00' (held: 'Record anyway: ...';
+ * wasteUnits.wasteButtonWords), and more than is on hand still needs a second press.
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getActiveLocationSync } from '../lib/supabase';
 import { money, getActiveCurrencyCode } from '../lib/currency';
 import { logMenuItemWaste, fetchWasteLinks, previewMenuWaste, WASTE_REASONS, logWaste, fetchWasteStockItems } from '../lib/stock/waste';
-import { wasteUnitChoices, lineToken, wasteQtyBase, wasteUnitLabel, wasteOverWords, wasteLoggedWords, holdStep, holdWaitWords, armedFor, amountWords, spokenUnit } from '../lib/stock/wasteUnits';
+import { wasteUnitChoices, lineToken, wasteButtonWords, wasteQtyBase, wasteUnitLabel, wasteOverWords, wasteLoggedWords, holdStep, holdWaitWords, armedFor, amountWords, spokenUnit } from '../lib/stock/wasteUnits';
 import { listWasteProducts, wasteTag, stockPresence } from '../lib/stock/menuWaste';
 import { wasteTagText } from '../lib/stock/phase0Rules';
 import { useSiteStockContext } from '../lib/stock/siteContext';
@@ -187,7 +193,7 @@ export default function PosWasteModal({ open, onClose, locationId, showToast, st
     return (s ? list.filter((i) => String(i.name || '').toLowerCase().includes(s)) : list).slice(0, 100);
   }, [stockQ, stockList]);
   const stockChoices = useMemo(() => (stockItem ? wasteUnitChoices(stockItem.unitItem, { currency: getActiveCurrencyCode() }) : []), [stockItem]);
-  // the Unit picked, else the item's base unit (round 4: every waste screen starts there; Batch and the packs top the list)
+  // the Unit picked, else where the item opens: Batch for an item made in house, the base unit for a bought one (15 Dec 2026)
   const stockToken = lineToken(stockChoices, stockUnit, stockItem?.unitItem?.baseUnit);
   const stockOff = useMemo(() => {
     if (!stockItem || !(Number(stockQty) > 0)) return null;
@@ -361,7 +367,8 @@ export default function PosWasteModal({ open, onClose, locationId, showToast, st
                   <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="anything useful" style={field} />
                 </div>
                 <button onClick={submitStock} disabled={busy || stockFailed} style={{ width: '100%', padding: '14px', borderRadius: 12, border: 'none', background: 'var(--red,#cc5959)', color: '#fff', fontFamily: 'inherit', fontWeight: 800, fontSize: 15, cursor: busy || stockFailed ? 'default' : 'pointer', opacity: busy || stockFailed ? 0.6 : 1 }}>
-                  {busy ? 'Logging…' : stockConfirming ? 'Record anyway' : stockOff && stockOff.cost != null ? `Record waste, ${money(stockOff.cost)}` : 'Record waste'}
+                  {/* 15 Dec 2026: what comes off stock, 'Record 1 Batch, 384 fl oz · £12.00' (held: 'Record anyway: ...') */}
+                  {busy ? 'Logging…' : `${wasteButtonWords({ verb: 'record', qty: stockQty, token: stockToken, item: stockItem.unitItem, confirming: stockConfirming })}${!stockConfirming && stockOff && stockOff.cost != null ? ` · ${money(stockOff.cost)}` : ''}`}
                 </button>
               </>
             )}

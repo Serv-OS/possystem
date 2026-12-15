@@ -4,8 +4,9 @@
 // caught again:
 //   1. With on hand 0 or below, the hold no longer stops every Batch or pack waste: only a figure that
 //      reads like one typed in the base unit is held, and the words do not blame the Unit.
-//   2. End of day starts every line on the base unit, the unit the sheet always asked in: '5' typed on
-//      a dough line books 5 each, '2' on a Bag line books 2 lb (Back Office and the phone).
+//   2. End of day started every line on the base unit. Since Peter's decision of 15 Dec 2026 a made
+//      item's line opens on Batch and a bought item's on its base unit; the base unit picked books
+//      exactly as before, and Book says what comes off stock (Back Office and the phone).
 //   3. The phone waste list is its own (stock.items), never a paused count's sheet rows.
 //   4. The POS and phone logged messages say the amount once when it reads the same.
 //   5. A failed POS stock item read never also says 'No stock items found.'.
@@ -22,6 +23,7 @@ import fs from 'node:fs';
 import {
   BATCH_TOKEN, CONFIRM_GAP_MS, NONE_THERE_MOST, wasteUnitChoices, bestWasteToken, lineToken, wasteQtyBase, closeDownWasteLines,
   closeDownHold, closeDownOverWords, wasteOverWords, wasteLoggedWords, wasteQtyWords, unitItemFromPhone, holdStep, armedFor,
+  closeDownButtonWords,
 } from './wasteUnits.js';
 import { closeDownLines } from '../manager/kitchen.js';
 import { afterWaste } from '../manager/stockPhone.js';
@@ -76,7 +78,10 @@ test('1. on hand 0 or below: 1 Batch or 1 pack logs at once; only a figure that 
   assert.match(read('src/surfaces/manager/ManagerCloseDown.jsx'), /qtyBase: l\.qty_base, qty: typedBase\(typed\[id\]\) \}/);
 });
 
-// ── 2. End of day asks in the base unit ─────────────────────────────────────────────────────────────
+// ── 2. End of day: where a line opens ───────────────────────────────────────────────────────────────
+// Round 3 started every line on the base unit. Peter's decision (15 Dec 2026, "A is better they might
+// not know what the batch size is"): a line of an item made in house opens on Batch, a bought item's on
+// its base unit as before. Batch first is made safe by Book saying what comes off stock and by the hold.
 const ROWS = [
   { inventory_item_id: 'sauce', name: 'Tomato sauce', unit: 'floz_us', on_hand: 100, made_today: 768, delivered_today: 0 },
   { inventory_item_id: 'mozz', name: 'Fresh mozzarella', unit: 'lb', on_hand: 12, made_today: 0, delivered_today: 50 },
@@ -86,49 +91,57 @@ const ROWS = [
 const ITEMS = { sauce: SAUCE, mozz: MOZZ, dough: DOUGH, slaw: COLESLAW };
 
 for (const currency of ['USD', 'GBP']) {
-  test(`2. End of day (${currency}): every line starts on the base unit, so a figure typed the way the sheet always asked books exactly that`, () => {
-    // the screens' rule: the Unit picked or fixed, else lineToken with nothing fixed
+  test(`2. End of day (${currency}): a made item's line opens on Batch, a bought item's on its base unit; the base unit picked books exactly as before`, () => {
+    // the screens' rule: the Unit picked or fixed, else lineToken with nothing fixed (startToken)
     const unitFor = (picked = {}) => (id) => {
       const item = ITEMS[id];
       return { item, token: lineToken(wasteUnitChoices(item, { currency }), picked[id], item.baseUnit) };
     };
     const start = unitFor();
-    assert.deepEqual(ROWS.map((r) => start(r.inventory_item_id).token), ['floz_us', 'lb', 'each', 'g'], 'every line starts on its base unit');
-    // Batch and the packs are still at the top of the list, one tap away
-    assert.equal(bestWasteToken(wasteUnitChoices(SAUCE, { currency })), BATCH_TOKEN);
-    assert.equal(bestWasteToken(wasteUnitChoices(MOZZ, { currency })), '@bag');
-    const typed = { sauce: '2', mozz: '2', dough: '5', slaw: '400' };
-    // Back Office
+    assert.deepEqual(ROWS.map((r) => start(r.inventory_item_id).token), [BATCH_TOKEN, 'lb', BATCH_TOKEN, BATCH_TOKEN], 'made in house: Batch; bought: the base unit, as before');
+    const typed = { sauce: '1', mozz: '2', dough: '0.5', slaw: '400' };
+    // Back Office: 1 tub of sauce, 2 lb, half a batch of dough; '400' on a Batch of slaw is 2,000,000 g
     const bo = closeDownWasteLines(ROWS, typed, start);
-    assert.deepEqual(bo.map((l) => [l.inventoryItemId, l.unitToken, l.qtyBase]), [['sauce', 'floz_us', 2], ['mozz', 'lb', 2], ['dough', 'each', 5], ['slaw', 'g', 400]],
-      '2 fl oz, 2 lb, 5 dough balls and 400 g: never 768 fl oz, 10 lb, 120 each or 2,000,000 g');
-    assert.deepEqual(closeDownHold(ROWS, (id) => { const l = bo.find((x) => x.inventoryItemId === id); return l && { token: l.unitToken, qtyBase: l.qtyBase, qty: l.qty }; }).over, []);
+    assert.deepEqual(bo.map((l) => [l.inventoryItemId, l.unitToken, l.qtyBase]), [['sauce', BATCH_TOKEN, 384], ['mozz', 'lb', 2], ['dough', BATCH_TOKEN, 12], ['slaw', BATCH_TOKEN, 2000000]]);
+    // ... which is held for a second press, with words that say what it is; the rest book at once
+    const hold = closeDownHold(ROWS, (id) => { const l = bo.find((x) => x.inventoryItemId === id); return l && { token: l.unitToken, qtyBase: l.qtyBase, qty: l.qty }; });
+    assert.deepEqual(hold.over.map((o) => [o.id, o.words]), [['slaw', '2,000 kg off stock is more than the 10 kg made or delivered today. Check the Unit.']]);
     // the phone sends the same
-    assert.deepEqual(closeDownLines(ROWS, typed, start), [
+    assert.deepEqual(closeDownLines(ROWS, typed, start).map((l) => [l.inventory_item_id, l.qty_base]), [['sauce', 384], ['mozz', 2], ['dough', 12], ['slaw', 2000000]]);
+    // Book says what comes off stock: one line by name, more by how many (each line says its own)
+    const one = closeDownWasteLines(ROWS, { sauce: '1' }, start);
+    assert.equal(closeDownButtonWords(one.map((l) => ({ qty: l.qty, token: l.unitToken, item: ITEMS[l.inventoryItemId], name: l.name }))), 'Book 1 Batch, 384 fl oz of Tomato sauce');
+    assert.equal(closeDownButtonWords(bo.map((l) => ({ qty: l.qty, token: l.unitToken, item: ITEMS[l.inventoryItemId], name: l.name })), true), 'Book anyway: 4 lines');
+    // the base unit picked from the list books exactly what the sheet booked before waste by batch
+    const base = unitFor({ sauce: 'floz_us', dough: 'each', slaw: 'g' });
+    const old = { sauce: '2', mozz: '2', dough: '5', slaw: '400' };
+    assert.deepEqual(closeDownWasteLines(ROWS, old, base).map((l) => [l.unitToken, l.qtyBase]), [['floz_us', 2], ['lb', 2], ['each', 5], ['g', 400]]);
+    assert.deepEqual(closeDownLines(ROWS, old, base), [
       { inventory_item_id: 'sauce', qty_base: 2 }, { inventory_item_id: 'mozz', qty_base: 2 },
       { inventory_item_id: 'dough', qty_base: 5 }, { inventory_item_id: 'slaw', qty_base: 400 },
     ]);
-    // a Unit picked from the list books in it: half a batch of sauce, 1 bag
-    const picked = unitFor({ sauce: BATCH_TOKEN, mozz: '@bag' });
-    assert.deepEqual(closeDownWasteLines(ROWS, { sauce: '0.5', mozz: '1' }, picked).map((l) => l.qtyBase), [192, 5]);
-    assert.deepEqual(closeDownLines(ROWS, { sauce: '0.5', mozz: '1' }, picked).map((l) => l.qty_base), [192, 5]);
+    assert.equal(closeDownButtonWords(closeDownWasteLines(ROWS, { dough: '5' }, base).map((l) => ({ qty: l.qty, token: l.unitToken, item: ITEMS[l.inventoryItemId], name: l.name }))), 'Book 5 each of Pizza dough ball');
   });
 }
 
 test('2. End of day screens take the line Unit from lineToken, never the best choice', () => {
   const bo = read('src/backoffice/sections/stock/FreshCloseDown.jsx');
   assert.match(bo, /const tokenOf = useCallback\(\(id\) => lineToken\(choicesBy\[id\]\?\.choices \|\| \[\], unitOf\[id\], choicesBy\[id\]\?\.item\?\.baseUnit\)/);
-  assert.doesNotMatch(bo, /bestWasteToken/, 'Back Office End of day never starts a line on Batch or a pack');
+  assert.doesNotMatch(bo, /bestWasteToken/, 'Back Office End of day never starts a bought item on a pack');
   const phone = read('src/surfaces/manager/ManagerCloseDown.jsx');
   assert.match(phone, /token: lineToken\(c\.choices, unitOf\[id\], c\.item\?\.baseUnit\)/);
-  assert.doesNotMatch(phone, /bestWasteToken/, 'the phone End of day never starts a line on Batch or a pack');
-  // lineToken: nothing fixed is the base unit; a fixed Unit in the list stays; one that left falls back to the base unit
+  assert.doesNotMatch(phone, /bestWasteToken/, 'the phone End of day never starts a bought item on a pack');
+  // lineToken: nothing fixed is where the item opens (Batch for made in house); a fixed Unit in the list
+  // stays; one that left falls back to the base unit, never to Batch
   const choices = wasteUnitChoices(SAUCE, { currency: 'USD' });
-  assert.equal(lineToken(choices, null, 'floz_us'), 'floz_us');
-  assert.equal(lineToken(choices, '', 'floz_us'), 'floz_us');
+  assert.equal(lineToken(choices, null, 'floz_us'), BATCH_TOKEN);
+  assert.equal(lineToken(choices, '', 'floz_us'), BATCH_TOKEN);
+  assert.equal(lineToken(choices, 'floz_us', 'floz_us'), 'floz_us', 'the base unit picked stays');
   assert.equal(lineToken(choices, BATCH_TOKEN, 'floz_us'), BATCH_TOKEN);
   assert.equal(lineToken(choices, '@gone', 'floz_us'), 'floz_us');
   assert.equal(lineToken([], null, 'floz_us'), null, 'no list: nothing (the line then books in the base unit)');
+  // a bought item with a pack opens on its base unit, never the pack
+  assert.equal(lineToken(wasteUnitChoices(MOZZ, { currency: 'USD' }), null, 'lb'), 'lb');
 });
 
 // ── 3. the phone waste list is its own ──────────────────────────────────────────────────────────────
@@ -240,7 +253,7 @@ test('6. the phone End of day says when the packs or units did not load, never a
     const out = closeDownWithUnits(rows, units);
     assert.ok(out.every((r) => r.units_unread === true), 'every row says its units did not load');
     assert.deepEqual(out.map((r) => r.made_today), [768, 0], 'the rows still list');
-    // the lines still book in the base unit
+    // the lines still book in the base unit (no batch size read, so no Batch to open on)
     const item = unitItemFromPhone(out[0]);
     assert.equal(lineToken(wasteUnitChoices(item, { currency: 'USD' }), null, item.baseUnit), 'floz_us');
   }

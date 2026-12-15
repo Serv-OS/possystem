@@ -493,8 +493,10 @@ const MAIN_SHA = {
   // Review round 5 (15 Dec 2026), the Stock item path only: a failed batch size or unit bridge read keeps
   // the list and says the Unit list is short; the logged message says what logWaste booked. The round 4
   // pin was 68342abe.
+  // Peter's decision (15 Dec 2026), the Stock item path only: an item made in house opens on Batch again,
+  // and Record says what comes off stock ('Record 1 Batch, 384 fl oz'). The round 5 pin was 051c3268.
   // 5.12.195's pin (the waste refusal says POS, not till) was 9dce8fbd; before it e5969f61.
-  'components/PosWasteModal.jsx': '051c3268e0aef197f16cfcdcddfda6fb65e62d741cbf1ea3a35a42cde2cd7424',
+  'components/PosWasteModal.jsx': 'ee4733f6a2b5feb06e3df4fe519d6b470d6a4b63c6c8372cc23aa50e75985911',
 };
 
 test('one site companies: every edited screen is main\'s text once its inert Drop 1 edits are undone (sha256)', () => {

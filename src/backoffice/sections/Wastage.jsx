@@ -25,7 +25,7 @@
  *   - A Unit the list no longer holds (a batch size that did not load on a reload) falls back to the
  *     base unit, never to a pack (wasteUnits.lineToken, the End of day rule).
  * Review fixes, round 4 (14 Dec 2026):
- *   - A picked item starts on its base unit, the unit this form always asked in (wasteUnits.lineToken,
+ *   - A picked item starts on its base unit (for a made item, replaced on 15 Dec 2026: see below), the unit this form always asked in (wasteUnits.lineToken,
  *     the End of day rule): '5' typed for dough balls the way it always was books 5, never 5 batches
  *     (120 each), which the on hand hold cannot see when on hand covers it. Batch and the packs are at
  *     the top of the Unit list, one tap away.
@@ -33,6 +33,11 @@
  *   - End of day is told apart when the stock items did not load (itemsError: no Batch and no packs)
  *     and when only the batch sizes did not load (batchError: no Batch).
  *   - The log says the amount once for 1 Batch or 1 pack ('1 Batch (384 fl oz)').
+ * Peter's decision (15 Dec 2026, "A is better they might not know what the batch size is"): a picked
+ * item made in house opens on 'Batch (384 fl oz)' again, so 1 typed wastes one whole tub; a bought item
+ * opens on its base unit, as before (wasteUnits.startToken). Log waste always says what comes off stock
+ * ('Log 1 Batch, 384 fl oz', 'Log 2 kg'; held: 'Log anyway: 200 Batches, 76,800 fl oz';
+ * wasteUnits.wasteButtonWords), and more than is on hand still needs a second press.
  */
 
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
@@ -42,7 +47,7 @@ import { getLocationConfig } from '../../lib/locationTime';
 import { useSiteMoney } from './stock/useSiteCurrency';
 import { fmtVenueDateTime, daysAgoYmd, venueRangeIso } from '../../lib/venueDate';
 // waste by batch: the item's own Unit choices (batch, packs, base unit, same kind units, unit bridges)
-import { wasteUnitChoices, lineToken, wasteQtyBase, unitItemFromStock, amountWords, wasteQtyWords, wasteOverWords, holdStep, holdWaitWords, armedFor } from '../../lib/stock/wasteUnits';
+import { wasteUnitChoices, lineToken, startToken, wasteButtonWords, wasteQtyBase, unitItemFromStock, amountWords, wasteQtyWords, wasteOverWords, holdStep, holdWaitWords, armedFor } from '../../lib/stock/wasteUnits';
 import { fetchInventoryItems } from '../../lib/stock/data';
 import PosWasteModal from '../../components/PosWasteModal';
 import { logWaste, fetchWaste, fetchWasteLedger, fetchBatchYields, WASTE_REASONS } from '../../lib/stock/waste';
@@ -152,8 +157,11 @@ export default function Wastage({ siteId = null } = {}) {
   // the log's quantity: as typed, then what came off stock when that reads differently
   const qtyCell = (w) => wasteQtyWords(w, w.inventoryItemId ? itemsById[w.inventoryItemId]?.baseUnit : null);
   // review fix: a new item starts with an empty Qty, so a figure typed for the last item is never read in this one's Unit.
-  // Round 4: and on its base unit, the unit this form always asked in (Batch and the packs are at the top of the list)
-  const pick = (it) => { setRow(r => ({ ...r, item: it, qty: '', unit: lineToken(choicesOf(it), null, it.baseUnit) || it.baseUnit })); setQ(''); setArmed(null); };
+  // 15 Dec 2026 (Peter): an item made in house opens on Batch, a bought one on its base unit (startToken); the Unit
+  // is then fixed, and Log waste says what comes off stock
+  const pick = (it) => { setRow(r => ({ ...r, item: it, qty: '', unit: startToken(choicesOf(it), it.baseUnit) || it.baseUnit })); setQ(''); setArmed(null); };
+  // the main button says what comes off stock: 'Log 1 Batch, 384 fl oz' (held: 'Log anyway: ...'); no figure: 'Log waste'
+  const buttonWords = row.item ? wasteButtonWords({ verb: 'log', qty: row.qty, token: unitNow, item: unitItemFromStock(row.item, batchYields), confirming }) : 'Log waste';
   const submit = async () => {
     if (!row.item) { showToast?.('Pick an item', 'error'); return; }
     if (!(Number(row.qty) > 0)) { showToast?.('Enter a quantity', 'error'); return; }
@@ -234,7 +242,7 @@ export default function Wastage({ siteId = null } = {}) {
               </select>
             </div>
             <div style={{ flex: 1, minWidth: 140 }}><label style={lbl}>Note</label><input value={row.note} onChange={e => setRow(r => ({ ...r, note: e.target.value }))} style={field} placeholder="optional" /></div>
-            <button onClick={submit} disabled={busy} style={{ padding: '9px 18px', borderRadius: 8, background: confirming ? 'var(--red, #ef4444)' : 'var(--acc)', color: '#fff', border: 0, fontSize:17, fontWeight: 700, cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>{confirming ? 'Log anyway' : 'Log waste'}</button>
+            <button onClick={submit} disabled={busy} style={{ padding: '9px 18px', borderRadius: 8, background: confirming ? 'var(--red, #ef4444)' : 'var(--acc)', color: '#fff', border: 0, fontSize:17, fontWeight: 700, cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>{buttonWords}</button>
           </div>
         )}
         {row.item && off && <div style={{ fontSize:16, color: 'var(--t2)', marginTop: 10 }}>Takes {off.words} of {row.item.name} off stock{off.cost != null ? `, ${money(off.cost)} at cost` : ''}.</div>}

@@ -25,7 +25,8 @@
 //     (lib/stock/wasteUnits.js closeDownHold). A line in the base unit is never held.
 //   * When the batch sizes did not load, the sheet says so (Batch is then not in the Unit lists).
 // Review fixes, round 3 (14 Dec 2026):
-//   * Every line starts on the base unit, the unit the sheet always asked in (wasteUnits.lineToken).
+//   * Every line starts on the base unit, the unit the sheet always asked in (wasteUnits.lineToken; for a
+//     made item replaced on 15 Dec 2026, see below).
 //     A cook typing what is left the way they always did ('5' dough balls, '2' lb) books exactly that,
 //     never 5 batches or 2 bags. Batch and the packs are at the top of the Unit list, one tap away.
 //   * With nothing on hand or in today, a line is held only when its figure reads like a base unit one,
@@ -40,6 +41,12 @@
 //     in the Unit lists; when only the batch sizes did not load (batchError), that Batch is not.
 // Review fix, round 5 (15 Dec 2026): the words once lines are held are wasteUnits.closeDownHeldWords, the
 // phone's words too (they point at the red lines, never at the Unit for every line). The same words as before.
+// Peter's decision (15 Dec 2026, "A is better they might not know what the batch size is"): a line of an
+// item made in house opens on 'Batch (384 fl oz)' again, a bought item's on its base unit as before
+// (wasteUnits.lineToken, nothing fixed: startToken). A line's Unit is still fixed once a figure is typed.
+// Book as waste says what comes off stock ('Book 1 Batch, 384 fl oz of Tomato sauce'; more lines: 'Book
+// 3 lines as waste', each line saying its own amount; wasteUnits.closeDownButtonWords), and a line that
+// takes off more than is there still needs a second press.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useStore } from '../../../store';
@@ -47,7 +54,7 @@ import { stockApi } from '../../../lib/stock/stockApi';
 import { logCloseDownWaste } from '../../../lib/stock/waste';
 import ManagerPinPrompt from '../../../components/ManagerPinPrompt';
 import { Sheet, Btn, uiSv as ui, TableWrap, Th, Td, ErrorLine, EmptyLine } from './stockUi';
-import { wasteUnitChoices, lineToken, amountWords, amountInUnit, spokenUnit, closeDownWasteLines, closeDownHold, holdStep, holdWaitWords, closeDownHeldWords, armedFor } from '../../../lib/stock/wasteUnits';
+import { wasteUnitChoices, lineToken, closeDownButtonWords, amountWords, amountInUnit, spokenUnit, closeDownWasteLines, closeDownHold, holdStep, holdWaitWords, closeDownHeldWords, armedFor } from '../../../lib/stock/wasteUnits';
 
 const r3 = (v) => Math.round((Number(v) || 0) * 1000) / 1000;
 
@@ -80,8 +87,9 @@ export default function FreshCloseDown({ siteId, onDone, onClose, unitItemOf = n
     }
     return out;
   }, [rows, unitItemOf, currency]);
-  // the Unit of a line: the one picked or fixed when a figure was typed; else the base unit (the unit
-  // the sheet always asked in). A fixed Unit the list no longer holds falls back to the base unit.
+  // the Unit of a line: the one picked or fixed when a figure was typed; else where the item opens (Batch
+  // for an item made in house, the base unit for a bought one). A fixed Unit the list no longer holds
+  // falls back to the base unit.
   const tokenOf = useCallback((id) => lineToken(choicesBy[id]?.choices || [], unitOf[id], choicesBy[id]?.item?.baseUnit), [choicesBy, unitOf]);
   const lines = useMemo(() => closeDownWasteLines(rows, left, (id) => ({ item: choicesBy[id]?.item, token: tokenOf(id) })), [rows, left, choicesBy, tokenOf]);
   // lines that take off more than is there, in a unit other than the base unit: held for a second press
@@ -90,6 +98,8 @@ export default function FreshCloseDown({ siteId, onDone, onClose, unitItemOf = n
     return l ? { token: l.unitToken, qtyBase: l.qtyBase, qty: l.qty } : null;
   }), [rows, lines]);
   const confirming = hold.over.length > 0 && armedFor(armed, hold.key);
+  // Book as waste says what comes off stock: 'Book 1 Batch, 384 fl oz of Tomato sauce', 'Book 3 lines as waste'
+  const buttonWords = closeDownButtonWords(lines.map((l) => ({ qty: l.qty, token: l.unitToken, item: choicesBy[l.inventoryItemId]?.item, name: l.name })), confirming);
   // a figure typed fixes the line's Unit as it shows now (a late read of the items never changes it)
   const typeLeft = (id, text) => {
     setLeft((m) => ({ ...m, [id]: text }));
@@ -125,7 +135,7 @@ export default function FreshCloseDown({ siteId, onDone, onClose, unitItemOf = n
           {confirming ? `${hold.over.length === 1 ? '1 line takes' : `${hold.over.length} lines take`} off more than is there. Book anyway?` : `${lines.length} of ${(rows || []).length} lines to book`}
         </span>
         <Btn onClick={onClose} disabled={busy}>Cancel</Btn>
-        <Btn kind="primary" onClick={() => book(null)} disabled={busy || !lines.length}>{busy ? 'Booking...' : confirming ? 'Book anyway' : 'Book as waste'}</Btn>
+        <Btn kind="primary" onClick={() => book(null)} disabled={busy || !lines.length}>{busy ? 'Booking...' : buttonWords}</Btn>
       </>}>
       <ErrorLine error={error} />
       {/* review fix, round 4: the stock items not loading takes the packs out too, so the words say so */}

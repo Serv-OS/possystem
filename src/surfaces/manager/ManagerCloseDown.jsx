@@ -15,7 +15,8 @@
 // Unit is fixed when a figure is typed on it; a line in a unit other than the base unit that takes off
 // more than is there is said in red and booked only when Book as waste is pressed again
 // (wasteUnits.closeDownHold); when the batch sizes did not load the sheet says so.
-// Review fixes, round 3 (14 Dec 2026), the same as Back Office: every line starts on the base unit, the
+// Review fixes, round 3 (14 Dec 2026), the same as Back Office (the start for a made item replaced on 15
+// Dec 2026, see below): every line starts on the base unit, the
 // unit the sheet always asked in (wasteUnits.lineToken), so '5' typed is 5 dough balls, never 5
 // batches; Book anyway books only on a press at least 1.5 seconds after the one that held it
 // (wasteUnits.holdStep), so a double tap never books a held line; when the packs or units did not load
@@ -29,12 +30,18 @@
 // 'check the figure'. A tap inside the 1.5 second gap says why nothing was booked in that same place, by
 // the button the thumb is on, never at the top of a long sheet. Typing a figure or picking a Unit clears
 // the words at the top, so they never name a Book anyway button that has gone.
+// Peter's decision (15 Dec 2026, "A is better they might not know what the batch size is"), the same as
+// Back Office: a line of an item made in house opens on 'Batch (384 fl oz)' again, a bought item's on its
+// base unit as before (wasteUnits.lineToken, nothing fixed: startToken); a line's Unit is still fixed once
+// a figure is typed. Book as waste says what comes off stock ('Book 1 Batch, 384 fl oz of Tomato sauce';
+// more lines: 'Book 3 lines as waste'; wasteUnits.closeDownButtonWords), and a line that takes off more
+// than is there still needs a second tap.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { managerApprove } from '../../lib/manager/data';
 import { closeDownLines, typedBase } from '../../lib/manager/kitchen';
 import { pinAsked } from '../../lib/manager/stockPhone';
-import { wasteUnitChoices, lineToken, unitItemFromPhone, amountWords, amountInUnit, closeDownHold, holdStep, holdWaitWords, closeDownHeldWords, armedFor } from '../../lib/stock/wasteUnits';
+import { wasteUnitChoices, lineToken, closeDownButtonWords, unitItemFromPhone, amountWords, amountInUnit, closeDownHold, holdStep, holdWaitWords, closeDownHeldWords, armedFor } from '../../lib/stock/wasteUnits';
 import { SheetFrame, PinGate, box, btn, card } from './ManagerTransfers';
 import { mono } from './ui';
 
@@ -73,8 +80,8 @@ export default function ManagerCloseDown({ ctx, onClose }) {
     }
     return out;
   }, [rows, currency]);
-  // the Unit picked or fixed when a figure was typed; else the base unit (the unit the sheet always
-  // asked in). A fixed Unit the list no longer holds falls back to the base unit.
+  // the Unit picked or fixed when a figure was typed; else where the item opens (Batch for an item made
+  // in house, the base unit for a bought one). A fixed Unit the list no longer holds falls back to the base unit.
   const unitFor = useCallback((id) => {
     const c = choicesBy[id];
     return c ? { item: c.item, token: lineToken(c.choices, unitOf[id], c.item?.baseUnit) } : null;
@@ -86,6 +93,13 @@ export default function ManagerCloseDown({ ctx, onClose }) {
     return l ? { token: unitFor(id)?.token || r.unit, qtyBase: l.qty_base, qty: typedBase(typed[id]) } : null;
   }), [rows, typed, unitFor]);
   const confirming = hold.over.length > 0 && armedFor(armed, hold.key);
+  // Book as waste says what comes off stock: 'Book 1 Batch, 384 fl oz of Tomato sauce', 'Book 3 lines as waste'
+  const booking = closeDownLines(rows, typed, unitFor);
+  const buttonWords = closeDownButtonWords(booking.map((l) => {
+    const r = (rows || []).find((x) => x.inventory_item_id === l.inventory_item_id);
+    const u = unitFor(l.inventory_item_id);
+    return { qty: typedBase(typed[l.inventory_item_id]), token: u?.token || r?.unit, item: u?.item || { baseUnit: r?.unit }, name: r?.name };
+  }), confirming);
   // a new figure or Unit: the words at the top and by the button were about the old one, so they go
   const typeLeft = (id, text) => {
     setErr(''); setWaitKey(null);
@@ -168,7 +182,7 @@ export default function ManagerCloseDown({ ctx, onClose }) {
         <div role="alert" style={{ marginTop: 12, color: 'var(--red)', fontWeight: 700, fontSize: 13 }}>{waitKey === hold.key ? holdWaitWords('book') : closeDownHeldWords(hold.over.length)}</div>
       )}
       {rows && rows.length > 0 && (
-        <button type="button" disabled={busy} onClick={() => book()} className="sv-glass" style={{ ...btn('var(--red)', !busy), width: '100%', marginTop: 12 }}>{busy ? 'Booking…' : confirming ? 'Book anyway' : 'Book as waste'}</button>
+        <button type="button" disabled={busy} onClick={() => book()} className="sv-glass" style={{ ...btn('var(--red)', !busy), width: '100%', marginTop: 12 }}>{busy ? 'Booking…' : buttonWords}</button>
       )}
     </SheetFrame>
   );

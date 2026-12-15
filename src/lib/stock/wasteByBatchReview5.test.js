@@ -115,7 +115,7 @@ test('1. POS Stock item list: a failed batch size read keeps every item; a bough
     // the made item still wastes in its own units, never by a Batch it could not read
     const sauceChoices = wasteUnitChoices(sauce.unitItem, { currency: 'USD' });
     assert.ok(!sauceChoices.some((c) => c.token === BATCH_TOKEN), 'no Batch in the list');
-    assert.equal(lineToken(sauceChoices, null, 'floz_us'), 'floz_us');
+    assert.equal(lineToken(sauceChoices, null, 'floz_us'), 'floz_us', 'no Batch read: it opens on its base unit, never a guess');
     // the bought item is untouched: Bag (5 lb) first, its slice bridge still there
     const mozzChoices = wasteUnitChoices(mozz.unitItem, { currency: 'USD' });
     assert.equal(mozzChoices[0].label, 'Bag (5 lb)');
@@ -171,7 +171,7 @@ test('1. the POS pop up says the short Unit list under the Unit, and dead ends o
   // under the Unit, before Record
   const unitAt = pos.indexOf('<label style={lbl}>Unit</label>');
   const at = pos.indexOf('{(stockItem.batchUnread || stockItem.bridgesUnread) && (');
-  assert.ok(unitAt > 0 && at > unitAt && at < pos.indexOf("stockConfirming ? 'Record anyway'"));
+  assert.ok(unitAt > 0 && at > unitAt && at < pos.indexOf("wasteButtonWords({ verb: 'record'"));
   // the same words as the phone waste sheet
   assert.match(read('src/surfaces/manager/ManagerStock.jsx'), /'Batch sizes did not load, so Batch is not in the Unit list\.' : 'Some units did not load, so the Unit list is short\.'/);
 });
@@ -315,7 +315,7 @@ test('5. phone End of day: a tap inside the gap says why just above Book anyway,
   const errAt = phone.indexOf('{err && <div role="alert"');
   const linesAt = phone.indexOf('{(rows || []).map((r) => {');
   const waitAt = phone.indexOf("{waitKey === hold.key ? holdWaitWords('book') : closeDownHeldWords(hold.over.length)}");
-  const buttonAt = phone.indexOf("confirming ? 'Book anyway' : 'Book as waste'");
+  const buttonAt = phone.indexOf("{busy ? 'Booking…' : buttonWords}");
   assert.ok(errAt > 0 && errAt < linesAt, 'the top box is above the lines');
   assert.ok(waitAt > linesAt && waitAt > phone.indexOf('{ask && (') && waitAt < buttonAt, 'the wait words are by the button');
   assert.match(phone, /\{rows && rows\.length > 0 && confirming && \(\n\s+<div role="alert"[^\n]*\{waitKey === hold\.key \? holdWaitWords\('book'\)/, 'only while the lines are held');
