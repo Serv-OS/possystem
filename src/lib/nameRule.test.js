@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { findNameClash, inNameRule, nameToCheckForEdit, nameTakenWords, itemDisplayName, importKeptWords } from './menuRules.js';
+import { findNameClash, inNameRule, nameToCheckForEdit, nameTakenWords, unarchiveNameWords, itemDisplayName, importKeptWords } from './menuRules.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const read = (rel) => readFileSync(path.join(here, rel), 'utf8');
@@ -55,10 +55,28 @@ test('an edit is checked only when the name changes or the item comes into the r
 });
 
 test('the words are plain and name the item that has the name', () => {
-  const w = nameTakenWords('hot chick miso mayo', sauceA);
+  const sold = { ...sauceA, soldAlone: true };
+  const w = nameTakenWords('hot chick miso mayo', sold);
   assert.equal(w, '"Hot Chick Miso Mayo" is already the name of a sub item at this site. Two items cannot share a name, so choose a different one.');
   assert.match(nameTakenWords('Hot Chick', burger), /a product at this site/);
   assert.doesNotMatch(w + nameTakenWords('x', null), /[–—]|\btill\b/i, 'no dashes, never "till"');
+});
+
+// 15 Dec 2026 review: "choose a different one" alone sent a venue that already had Fries as an
+// option only sub item to make "Fries 2" as a separate product. The words now name the Sold alone
+// switch first, and a new name second.
+test('a name held by a sub item that is only an option: the words say how to sell THAT one', () => {
+  const w = nameTakenWords('Hot Chick Miso Mayo', sauceA);
+  assert.equal(w, '"Hot Chick Miso Mayo" is already a sub item at this site, used only as an option. Two items cannot share a name. To sell it on its own, open it and switch Sold alone on. Or choose a different name.');
+  assert.match(nameTakenWords('Fries', { name: 'Fries', type: 'subitem', sold_alone: false }), /switch Sold alone on/, 'raw rows too');
+  assert.doesNotMatch(w, /[–—]|\btill\b/i);
+});
+
+test('Unarchive has its own words: nothing is being named there', () => {
+  const w = unarchiveNameWords('Fries', burger);
+  assert.equal(w, '"Hot Chick" is already the name of a live product at this site, so this one stays archived. Two items cannot share a name. Rename one of them, then unarchive it.');
+  assert.doesNotMatch(w, /choose a different one/);
+  assert.match(unarchiveNameWords('x', sauceA), /a live sub item at this site/);
 });
 
 test('"New item 2" auto naming still works when a SUB ITEM is called "New item"', () => {
@@ -79,7 +97,7 @@ test('the store: one rule for adds and edits, sub items included, an edit refusa
   const upd = store.slice(store.indexOf('updateMenuItem: (id, patch, opts = {}) => {'), store.indexOf('addMenuItem: item => {'));
   assert.match(upd, /const nextDisplay = cur \? nameToCheckForEdit\(cur, patch\) : null;/);
   assert.match(upd, /blocked = nameTakenWords\(nextDisplay, dup\);/);
-  assert.match(upd, /if \(!opts\.quiet\) useStore\.getState\(\)\.showToast\?\.\(blocked, 'error'\);/, 'never only in the console');
+  assert.match(upd, /if \(!opts\.quiet\) useStore\.getState\(\)\.showToast\?\.\(blocked, 'error', MENU_TOAST_MS\);/, 'never only in the console, and long enough to read');
   assert.match(upd, /return Promise\.resolve\(\{ ok: false, outcome: 'blocked', words: blocked \}\);/);
 });
 
@@ -90,23 +108,27 @@ test('Back Office Menu: the name box, clone, + Item and Unarchive all use the ru
   assert.match(mm, /window\.alert\(nameTakenWords\(name, dup\)\);/, 'clone');
   assert.equal((mm.match(/if \(!created\) \{ window\.alert\(nameTakenWords\(freshName,/g) || []).length, 2, '+ Item, both tabs');
   const unarchive = mm.slice(mm.indexOf("const clash = inNameRule({ ...item, archived:false })"), mm.indexOf("restored`, 'success')"));
-  assert.match(unarchive, /if \(clash\) \{ showToast\(`\$\{nameTakenWords\(item\.menuName \|\| item\.name, clash\)\} Rename one of them first\.`, 'error'\); return; \}/,
-    'a refused restore never says "restored"');
+  assert.match(unarchive, /if \(clash\) \{ showToast\(unarchiveNameWords\(item\.menuName \|\| item\.name, clash\), 'error', 9000\); return; \}/,
+    'a refused restore never says "restored", and stays up long enough to read');
+  // The store's own refusal (its list may be newer than the screen's) never gets "restored" on top.
+  assert.match(mm, /if \(r && r\.outcome === 'blocked'\) return;\s+showToast\(`\$\{item\.menuName\|\|item\.name\} restored`, 'success'\);/);
 });
 
 test('the importer keeps an item whose name is already on the menu, and says so', () => {
+  // The importer itself is proved in menuImportPlan.test.js (products before options, both orders).
   const src = read('../backoffice/components/MenuImportModal.jsx');
-  assert.match(src, /const already = findNameClash\(useStore\.getState\(\)\.menuItems, it\.name\);/);
+  assert.match(src, /const plan = planImportItems\(rows, useStore\.getState\(\)\.menuItems\);/);
   assert.match(src, /Imported \$\{draft\.categories\.length\} categories and \$\{made\} items\./, 'the count is what was made');
-  assert.match(src, /const keptWords = importKeptWords\(kept\);/);
   const words = importKeptWords;
   assert.equal(words([]), '');
   assert.equal(words(['Hot Chick Miso Mayo']), '1 item was already on the menu, so the one already there was kept and not added again: Hot Chick Miso Mayo.');
-  assert.match(words(['a', 'b', 'c', 'd', 'e', 'f', 'g']), /^7 items were .*: a, b, c, d, e and 2 more\.$/);
+  assert.equal(words(['Fries', 'Cola']), '2 items were already on the menu, so the ones already there were kept and not added again: Fries, Cola.');
+  assert.match(words(['a', 'b', 'c', 'd', 'e', 'f', 'g']), /^7 items were already on the menu, so the ones already there were kept and not added again: a, b, c, d, e and 2 more\.$/);
 });
 
 test('the AI assistant says a refused add in plain words', () => {
   const ai = read('aiTools.js');
+  assert.match(ai, /const clash = findNameClash\(list, payload\.name\);\s+if \(clash\) return \{ ok: false, error: nameTakenWords\(payload\.name, clash\) \};/, 'the same words as Back Office Menu');
   assert.match(ai, /if \(!created\) return \{ ok: false, error: `"\$\{payload\.name\}" is already the name of an item at this site\. Two items cannot share a name, so choose a different one\.` \};/);
 });
 

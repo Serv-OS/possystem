@@ -78,7 +78,7 @@ import { DIET_TAGS } from '../../lib/dietary';
 import { isLegacyMirror } from '../../lib/taxCompute';
 import { productsWithoutOwnRate } from '../../lib/venueTaxRates';
 import { planBulkTax, bulkTaxWords, isSharedCopy, taxRefreshed } from '../../lib/bulkTax';
-import { isOptionOnlyItem, moveMainProductOptions, resolveSoldAlone, optionPicture, resolveOptionItem, inNameRule, nameTakenWords, duplicateNameGroups, duplicateNameWords } from '../../lib/menuRules';
+import { isOptionOnlyItem, moveMainProductOptions, resolveSoldAlone, optionPicture, resolveOptionItem, inNameRule, nameTakenWords, unarchiveNameWords, duplicateNameGroups, duplicateNameWords } from '../../lib/menuRules';
 import { categoryVisibleInMenu, categoriesOnNoMenu } from '../../lib/menuMembership';
 // Price boxes select their whole value on the first click or Tab, so typing
 // replaces the number instead of landing next to the 0.
@@ -2508,12 +2508,16 @@ function ItemsLibrary({ openItem = null } = {}) {
                     <button onClick={e=>{
                       e.stopPropagation();
                       // 15 Dec 2026 (lib/menuRules.js rule 12): an item brought back may not share a
-                      // live item's name. Said here, and nothing is changed.
+                      // live item's name. Said here, long enough to read (9 seconds), and nothing is
+                      // changed. The store checks again against its own list: when it refuses, it
+                      // says so itself and "restored" is never shown.
                       const clash = inNameRule({ ...item, archived:false }) ? findDuplicateProductName(menuItems, item.menuName || item.name, item.id) : null;
-                      if (clash) { showToast(`${nameTakenWords(item.menuName || item.name, clash)} Rename one of them first.`, 'error'); return; }
-                      updateMenuItem(item.id, { archived:false });
+                      if (clash) { showToast(unarchiveNameWords(item.menuName || item.name, clash), 'error', 9000); return; }
+                      Promise.resolve(updateMenuItem(item.id, { archived:false })).then(r => {
+                        if (r && r.outcome === 'blocked') return;
+                        showToast(`${item.menuName||item.name} restored`, 'success');
+                      }).catch(() => {});
                       markBOChange();
-                      showToast(`${item.menuName||item.name} restored`, 'success');
                       setSelItemId(null);
                     }} style={{ padding:'5px 12px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--grn-d)', border:'1px solid var(--grn-b)', color:'var(--grn)', fontSize:15, fontWeight:700, flexShrink:0 }}>
                       Unarchive

@@ -158,14 +158,20 @@ export function soldAlonePatchForTypeChange(current, patch) {
  *                        a sub item that is only an option is not curated for customers)
  *   soldAloneOnly false  every sub item (allergens, 86 and stock: these must apply to an
  *                        option whatever its Sold alone switch says)
+ *   shownOnly true       only the name the POS button shows (menu name, else name). Rule 11
+ *                        asks this first, so a kitchen or receipt name never beats another
+ *                        sub item's own name (15 Dec 2026 review).
  * Archived rows are skipped. Reads camelCase and snake_case shapes.
  */
-export function subitemNameIndex(items, { soldAloneOnly = false } = {}) {
+export function subitemNameIndex(items, { soldAloneOnly = false, shownOnly = false } = {}) {
   const map = new Map();
   for (const it of (items || [])) {
     if (!it || it.archived || it.type !== 'subitem') continue;
     if (soldAloneOnly && !resolveSoldAlone(it)) continue;
-    for (const raw of [it.name, it.menuName, it.menu_name, it.receiptName, it.receipt_name, it.kitchenName, it.kitchen_name]) {
+    const names = shownOnly
+      ? [it.menuName || it.menu_name || it.name]
+      : [it.name, it.menuName, it.menu_name, it.receiptName, it.receipt_name, it.kitchenName, it.kitchen_name];
+    for (const raw of names) {
       if (!raw) continue;
       const key = String(raw).trim().toLowerCase();
       if (key && !map.has(key)) map.set(key, it);
@@ -350,8 +356,15 @@ export function optionLinkedItem(opt, items) {
  *   1. The item the option is LINKED to (itemId, or item_id on a raw row), when that row is in
  *      the list. A link always wins: a name is never used for an option that finds its item.
  *   2. Only when the option has no link, or its link finds no row in the list (a row deleted by
- *      hand, or a list that leaves some rows out): a sub item of the same name (rule 8), a sold
- *      alone one first, else any live sub item of that name.
+ *      hand, or a list that leaves some rows out): a sub item of the same name (rule 8). First a
+ *      sub item whose POS button shows that name (a sold alone one first, else any), and only
+ *      then one whose other name (kitchen, receipt, its name under a different button name)
+ *      matches (a sold alone one first, else any).
+ *
+ * Why the button name first (15 Dec 2026 review): "Extra Cheese" with the kitchen name "Cheese"
+ * sat next to a sub item called "Cheese". An option "Cheese" with no link took Extra Cheese's
+ * stock, 86 and picture on the POS, because every name was checked at once and the first row
+ * won. The POS used to match the button name only; now every screen does that first.
  *
  * WHY: Hot Chick & Twisted Burger had two sub items both called "Hot Chick Miso Mayo", each with
  * its own picture. An option linked to the second showed the first one's picture in Back Office
@@ -360,8 +373,8 @@ export function optionLinkedItem(opt, items) {
  *
  * Returns { linkId, linked, soldAloneMatch, anyMatch, item, id }:
  *   linked          the linked row (null when the option has no link, or it finds no row)
- *   soldAloneMatch  a sold alone sub item of the same name (only when nothing is linked)
- *   anyMatch        that one, else any sub item of the same name (only when nothing is linked)
+ *   soldAloneMatch  the name match when it is sold alone, else null (only when nothing is linked)
+ *   anyMatch        the sub item the name finds, as in step 2 (only when nothing is linked)
  *   item            the row to read pictures, allergens and descriptions from (linked, else anyMatch)
  *   id              the id to check 86 and stock against: the link (even when its row is not in
  *                   the list, as every screen has always done), else the name match's id
@@ -375,7 +388,13 @@ export function optionItemLookup(items) {
   if (hit && hit.size === list.length) return hit.lookup;
   const byId = new Map();
   for (const r of list) if (r && r.id != null && !byId.has(r.id)) byId.set(r.id, r);
-  const lookup = { byId, soldAlone: subitemNameIndex(list, { soldAloneOnly: true }), any: subitemNameIndex(list) };
+  const lookup = {
+    byId,
+    shownSoldAlone: subitemNameIndex(list, { soldAloneOnly: true, shownOnly: true }),
+    shownAny: subitemNameIndex(list, { shownOnly: true }),
+    soldAlone: subitemNameIndex(list, { soldAloneOnly: true }),
+    any: subitemNameIndex(list),
+  };
   if (Array.isArray(items)) lookupCache.set(items, { size: list.length, lookup });
   return lookup;
 }
@@ -386,8 +405,13 @@ export function resolveOptionItem(opt, itemsOrLookup) {
   const linked = linkId != null ? (lk.byId.get(linkId) || null) : null;
   if (linked) return { linkId, linked, soldAloneMatch: null, anyMatch: null, item: linked, id: linked.id };
   const key = String((opt && (opt.name || opt.label)) || '').trim().toLowerCase();
-  const soldAloneMatch = key ? (lk.soldAlone.get(key) || null) : null;
-  const anyMatch = key ? (soldAloneMatch || lk.any.get(key) || null) : null;
+  // The button name first (sold alone, then any), then the other names (sold alone, then any).
+  const anyMatch = key
+    ? (lk.shownSoldAlone.get(key) || lk.shownAny.get(key) || lk.soldAlone.get(key) || lk.any.get(key) || null)
+    : null;
+  // soldAloneMatch is the row the name found, when that row is sold alone (never a different row,
+  // so another sub item's kitchen or receipt name never lends its picture or words).
+  const soldAloneMatch = anyMatch && resolveSoldAlone(anyMatch) ? anyMatch : null;
   return { linkId, linked: null, soldAloneMatch, anyMatch, item: anyMatch, id: linkId || (anyMatch ? anyMatch.id : null) };
 }
 
@@ -467,19 +491,40 @@ export function nameToCheckForEdit(current, patch) {
   return null;
 }
 
-/** Plain words for a name that is taken at this site. */
+/**
+ * Plain words for a name that is taken at this site. When the item that has it is a sub item that
+ * is only an option (hidden from the POS, kiosk and online), the venue usually wants THAT item on
+ * sale, so the words name the Sold alone switch first and a new name second (15 Dec 2026 review:
+ * "choose a different one" alone sent them to make "Fries 2" beside the Fries they already had).
+ */
 export function nameTakenWords(name, clash) {
   const shown = itemDisplayName(clash).trim() || String(name || '').trim();
+  if (clash && isOptionOnlyItem(clash)) {
+    return `"${shown}" is already a sub item at this site, used only as an option. Two items cannot share a name. To sell it on its own, open it and switch Sold alone on. Or choose a different name.`;
+  }
   const kind = clash?.type === 'subitem' ? 'sub item' : 'product';
   return `"${shown}" is already the name of a ${kind} at this site. Two items cannot share a name, so choose a different one.`;
 }
+
+/**
+ * Plain words for Unarchive when a live item already has the archived item's name. Nothing is
+ * being named on that screen, so these say what stays as it is and what to do next.
+ */
+export function unarchiveNameWords(name, clash) {
+  const shown = itemDisplayName(clash).trim() || String(name || '').trim();
+  const kind = clash?.type === 'subitem' ? 'sub item' : 'product';
+  return `"${shown}" is already the name of a live ${kind} at this site, so this one stays archived. Two items cannot share a name. Rename one of them, then unarchive it.`;
+}
+
+const countWords = (n, one, many) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
+const nameList = (list) => (list.length > 5 ? `${list.slice(0, 5).join(', ')} and ${list.length - 5} more` : list.join(', '));
 
 /** The importer's words for items it did not make because the name is already on the menu here. */
 export function importKeptWords(names) {
   const list = (Array.isArray(names) ? names : []).filter(Boolean);
   if (!list.length) return '';
-  const shown = list.length > 5 ? `${list.slice(0, 5).join(', ')} and ${list.length - 5} more` : list.join(', ');
-  return `${list.length === 1 ? '1 item was' : `${list.length} items were`} already on the menu, so the one already there was kept and not added again: ${shown}.`;
+  const one = list.length === 1;
+  return `${countWords(list.length, 'item was', 'items were')} already on the menu, so ${one ? 'the one already there was' : 'the ones already there were'} kept and not added again: ${nameList(list)}.`;
 }
 
 /**

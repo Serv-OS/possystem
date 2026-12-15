@@ -2406,7 +2406,8 @@ export const useStore = create((set, get) => ({
       return { menuItems: items };
     });
     if (blocked) {
-      if (!opts.quiet) useStore.getState().showToast?.(blocked, 'error');
+      // A refusal is a long sentence: it stays up long enough to read (MENU_TOAST_MS).
+      if (!opts.quiet) useStore.getState().showToast?.(blocked, 'error', MENU_TOAST_MS);
       return Promise.resolve({ ok: false, outcome: 'blocked', words: blocked });
     }
     const rowOf = (list, iid) => (list || []).find(i => i.id === iid);

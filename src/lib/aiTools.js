@@ -12,6 +12,7 @@ import { venueDayStart, venueHour, hourLabel } from './aiClock.js';
 import { fetchSops } from './ops/documents';
 import { searchSops, SOP_WORDS } from './ops/sopRules';
 import { comboPosOnly, comboNotHereWords } from './combo.js';
+import { findNameClash, nameTakenWords } from './menuRules.js';
 import { resolvePeriod, comparePeriod, chunkDays, sumTrading, periodBreakdown, pctChange, asksForPeriod, normCheck } from './aiPeriod.js';
 import { getLocationConfig } from './locationTime';
 import { fetchClosedChecksRange } from './db';
@@ -950,10 +951,15 @@ export async function executeConfirmedAction(action, storeActions = {}) {
         allergens:  [],
         archived:   false,
       };
-      const created = await addMenuItem(newItem);
       // v5.5.797: duplicate-name guard — the store refuses a live top-level
       // product whose name matches an existing one (returns null).
-      // 15 Dec 2026 (lib/menuRules.js rule 12): a sub item's name counts too. The assistant says it.
+      // 15 Dec 2026 (lib/menuRules.js rule 12): a sub item's name counts too. The assistant says it
+      // in the same words as Back Office Menu (nameTakenWords): when the name belongs to a sub item
+      // that is only an option, they say how to put THAT one on sale instead of making a second.
+      const list = typeof storeActions.getMenuItems === 'function' ? storeActions.getMenuItems() : [];
+      const clash = findNameClash(list, payload.name);
+      if (clash) return { ok: false, error: nameTakenWords(payload.name, clash) };
+      const created = await addMenuItem(newItem);
       if (!created) return { ok: false, error: `"${payload.name}" is already the name of an item at this site. Two items cannot share a name, so choose a different one.` };
       return { ok: true, message: `"${payload.name}" added to the menu at ${money(Number(payload.price))}` };
     }
