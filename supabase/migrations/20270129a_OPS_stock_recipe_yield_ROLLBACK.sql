@@ -3,7 +3,8 @@
 -- and stock_co__cost_rows as 20261025a), today's cost rows of any recipe of more than 1 portion are
 -- worked out again the old way, and stock_recipe_portions goes. A sale then takes every recipe line
 -- once for each one sold, whatever the Yield says, as before 20270129a. OPS DB ONLY. No table.
--- Safe to run twice. One paste is one transaction. ASCII only.
+-- Safe to run twice. One paste is one transaction. ASCII only. Run 20270129b's rollback first if
+-- 20270129b ran (its recipe card reads the portions): this file stops, changing nothing, until it has.
 
 do $guard$
 begin
@@ -32,6 +33,15 @@ begin
    where p.oid is null or md5(p.prosrc) not in (e.was, e.now);
   if v_bad is not null then
     raise exception 'A stock function changed since 20270129a. Ask Claude for a new rollback. Changed: %. Nothing was changed.', v_bad;
+  end if;
+  -- stock_recipe_portions goes at the end: no other function may still call it (20270129b's recipe card
+  -- does, so its rollback runs first)
+  select string_agg(p.oid::regprocedure::text, ', ' order by p.proname) into v_bad
+    from pg_proc p
+   where p.pronamespace = 'public'::regnamespace and p.prosrc like '%stock_recipe_portions(%'
+     and p.proname not in ('stock_explode_lines', 'stock_recipe_cost', 'stock_plate_costs', 'stock_co__cost_rows', 'stock_recipe_portions');
+  if v_bad is not null then
+    raise exception 'Run 20270129b_OPS_stock_recipe_card_portions_ROLLBACK.sql first: % still reads the portions. Nothing was changed.', v_bad;
   end if;
 end
 $bodies$;
