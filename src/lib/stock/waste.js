@@ -6,11 +6,17 @@
  * v5.11.84 (multi site stock Drop 0): both writers are the one database call (stock_record_waste)
  * only. The old browser paths never ran once 20261019b was in; a database without the call is told
  * it needs the update and nothing is written.
+ *
+ * Waste by batch (14 Dec 2026): a stock item can be wasted by the batch ('Batch (384 fl oz)', what its
+ * batch or prep recipe makes) and by any of its packs, as well as in units. The Unit choices and the
+ * maths are lib/stock/wasteUnits.js; logWaste reads the item, its packs, its unit bridges and (for a
+ * batch only) its recipe fresh from the database and works qty_base out from those, never from what a
+ * screen sends. stock_record_waste stores and costs that qty_base as before (no database change).
  */
 
 import { supabase, isMock, getLocationId, getActiveLocationSync } from '../supabase';
 import { isTrainingMode } from '../trainingMode';
-import { toBase, unitLabel } from './uom.js';
+import { BATCH_TOKEN, BATCH_RECIPE_TYPES, batchYieldByItem, wasteQtyBase, wasteUnitLabel } from './wasteUnits.js';
 import { usableIngredientLines } from './menuWaste.js';
 import { isMissingFunctionError, newUuid } from './phase0Rules.js';
 import { readAllPagesResult } from '../pagedRead.js';
@@ -61,6 +67,8 @@ export const fetchWaste = async (fromIso, toIso, locationId = null) => {
       saleValue: r.sale_value == null ? null : Number(r.sale_value), source: r.source, occurredAt: r.occurred_at,
       // v5.11.79 (20261019b): the product wasted and whether nothing came off stock (null before the migration)
       menuItemId: r.menu_item_id ?? null, noRecipe: r.no_recipe === true,
+      // waste by batch: what came off stock in the item's base unit ('1 Batch (384 fl oz)' took 384 fl oz)
+      qtyBase: r.qty_base == null ? null : Number(r.qty_base),
     })),
     error,
   };
@@ -164,7 +172,21 @@ export const logMenuItemWaste = async ({ menuItemId = null, productName, qty, sa
   return { data: null, error: rpcErr };
 };
 
-/** Log waste of an inventory item: writes waste_events + posts a WASTE movement. */
+/**
+ * The words a person reads when the unit does not work for the item (no dash, two short sentences).
+ * With the Unit list built by lib/stock/wasteUnits.js only units that convert are offered, so this is
+ * the last guard, never the normal path.
+ */
+export const wasteUnitRefusal = (itemName, isBatch = false) => (isBatch
+  ? `${itemName || 'This item'} has no batch recipe with a size. Pick another unit.`
+  : `That unit does not work for ${itemName || 'this item'}. Pick one of the units in the list.`);
+
+/**
+ * Log waste of an inventory item: writes waste_events + posts a WASTE movement.
+ * unit: a token from lib/stock/wasteUnits.js wasteUnitChoices: the base unit code (stored exactly as
+ * before), another unit code, a pack ('@<id>', stored as 'Bag (5 lb)'), a unit bridge's unit, or
+ * BATCH_TOKEN (stored as 'Batch (384 fl oz)', qty_base = qty x one batch).
+ */
 export const logWaste = async ({ inventoryItemId, qty, unit, reason, note, source = 'backoffice', pin = null }, locationId = null) => {
   if (isMock || !supabase) return { data: null, error: null };
   // 26 Sep 2026: same Training Mode gate as logMenuItemWaste (a waste row + a WASTE movement
@@ -179,34 +201,107 @@ export const logWaste = async ({ inventoryItemId, qty, unit, reason, note, sourc
     const q = supabase.from(table).select(cols).eq('location_id', locationId).eq('inventory_item_id', inventoryItemId);
     return on ? q.is('archived_at', null) : q;
   });
-  const [{ data: item }, { data: convs }, { data: packs }] = await Promise.all([
-    supabase.from('inventory_items').select('name, base_unit, current_cost').eq('location_id', locationId).eq('id', inventoryItemId).maybeSingle(),
+  // waste by batch: the recipe is read only for a batch, so every other waste makes today's reads
+  const byBatch = unit === BATCH_TOKEN;
+  const recipeRead = byBatch
+    ? liveOrAll((on) => {
+      const q = supabase.from('recipes').select('id, output_item_id, yield_qty, yield_unit, recipe_type, updated_at')
+        .eq('location_id', locationId).eq('output_item_id', inventoryItemId).in('recipe_type', BATCH_RECIPE_TYPES);
+      return on ? q.is('archived_at', null) : q;
+    })
+    : Promise.resolve({ data: [], error: null });
+  const [{ data: item }, { data: convs }, { data: packs }, recipes] = await Promise.all([
+    supabase.from('inventory_items').select('name, base_unit, current_cost, kind').eq('location_id', locationId).eq('id', inventoryItemId).maybeSingle(),
     live('inventory_item_conversions', '*'),
     live('item_packaging_formats', 'id, name, qty_in_base'),
+    recipeRead,
   ]);
   if (!item) return { data: null, error: new Error('Item not found') };
-  // shape an item ctx the uom resolver understands: friendly packs + unit bridges.
+  // a failed recipe read is said, never read as "no batch"
+  if (recipes?.error) return { data: null, error: new Error(`Could not read the batch size of ${item.name}. Try again.`) };
+  // shape an item ctx the uom resolver understands: friendly packs + unit bridges (+ the batch).
   const itemCtx = {
     baseUnit: item.base_unit,
+    kind: item.kind || null,
     itemConversions: (convs || []).map(c => ({ fromQty: Number(c.from_qty), fromUnit: c.from_unit, toQty: Number(c.to_qty), toUnit: c.to_unit })),
     formats: (packs || []).map(p => ({ id: p.id, name: p.name, qtyInBase: Number(p.qty_in_base) })),
+    batch: byBatch ? (batchYieldByItem(recipes?.data || [])[inventoryItemId] || null) : null,
   };
   const token = unit || item.base_unit;
   let qtyBase;
-  try { qtyBase = toBase(Number(qty), token, itemCtx); }
-  catch { return { data: null, error: new Error(`Can't convert ${unitLabel(token, itemCtx)} to ${item.base_unit} — add a unit bridge on the item`) }; }
+  try { qtyBase = wasteQtyBase(Number(qty), token, itemCtx); }
+  catch { return { data: null, error: new Error(wasteUnitRefusal(item.name, byBatch)) }; }
+  if (!(qtyBase > 0)) return { data: null, error: new Error(wasteUnitRefusal(item.name, byBatch)) };
 
   // v5.11.79: the waste row and its WASTE movement in ONE database call (stock_record_waste,
   // 20261019b), so a refused movement can never leave a waste row with no stock taken off.
   const { data: res, error: rpcErr } = await supabase.rpc('stock_record_waste', {
     p_location_id: locationId,
     p_event: { id: newUuid(), kind: 'item', inventory_item_id: inventoryItemId, item_name: item.name, qty: Number(qty),
-      unit: unitLabel(token, itemCtx), qty_base: qtyBase, reason: reason || null, note: note || null, source, ...(pin ? { pin: String(pin) } : {}) },
+      unit: wasteUnitLabel(token, itemCtx), qty_base: qtyBase, reason: reason || null, note: note || null, source, ...(pin ? { pin: String(pin) } : {}) },
     p_lines: [{ item_id: inventoryItemId, qty_base: qtyBase }],
   });
-  if (!rpcErr) return pinRefusal(res) || { data: res && res.id ? { id: res.id } : res, error: null };
+  if (!rpcErr) return pinRefusal(res) || { data: res && res.id ? { id: res.id } : res, error: null, qtyBase };
   if (isMissingFunctionError(rpcErr)) return { data: null, error: new Error(`Waste not recorded. ${NEEDS_UPDATE}`) };
   return { data: null, error: rpcErr };
+};
+
+/**
+ * Waste by batch (14 Dec 2026): how much ONE batch of each made in house item at a site is, from its
+ * live batch or prep recipe (rule: _shared/stockBatchYield.js). { data: { [itemId]: { yieldQty,
+ * yieldUnit, recipeId } }, error }. Paged past the 1,000 row cap; a failed read is an error, never
+ * "no batches".
+ */
+export const fetchBatchYields = async (locationId = null) => {
+  if (isMock || !supabase) return { data: {}, error: null };
+  locationId = await ensureLoc(locationId);
+  if (!locationId) return { data: {}, error: null };
+  const r = await liveOrAll((on) => readAllPagesResult('batch recipes', (first) => {
+    let q = supabase.from('recipes').select('id, output_item_id, yield_qty, yield_unit, recipe_type, updated_at', first ? { count: 'exact' } : undefined)
+      .eq('location_id', locationId).in('recipe_type', BATCH_RECIPE_TYPES);
+    if (on) q = q.is('archived_at', null);
+    return q.order('id');
+  }));
+  if (r?.error) return { data: {}, error: r.error };
+  return { data: batchYieldByItem(r?.data || []), error: null };
+};
+
+/**
+ * Waste by batch (14 Dec 2026): the stock items the POS waste pop up offers, each with what its Unit
+ * choices need (lib/stock/wasteUnits.js unit item: packs, unit bridges, batch) and its cost per base
+ * unit. Live items only, in name order. Five paged reads; { data: [{ id, name, baseUnit, currentCost,
+ * unitItem }], error }. A failed read is an error, never "no stock items".
+ */
+export const fetchWasteStockItems = async (locationId = null) => {
+  if (isMock || !supabase) return { data: [], error: null };
+  locationId = await ensureLoc(locationId);
+  if (!locationId) return { data: [], error: new Error('No locationId') };
+  const livePaged = (what, table, cols) => liveOrAll((on) => readAllPagesResult(what, (first) => {
+    let q = supabase.from(table).select(cols, first ? { count: 'exact' } : undefined).eq('location_id', locationId);
+    if (on) q = q.is('archived_at', null);
+    return q.order('id');
+  }));
+  const [items, convs, packs, batches] = await Promise.all([
+    readAllPagesResult('stock items', (first) => supabase.from('inventory_items').select('id, name, kind, base_unit, current_cost', first ? { count: 'exact' } : undefined)
+      .eq('location_id', locationId).is('archived_at', null).order('name').order('id')),
+    livePaged('unit bridges', 'inventory_item_conversions', 'id, inventory_item_id, from_qty, from_unit, to_qty, to_unit'),
+    livePaged('packaging units', 'item_packaging_formats', 'id, inventory_item_id, name, qty_in_base, is_count_default'),
+    fetchBatchYields(locationId),
+  ]);
+  const error = items?.error || convs?.error || packs?.error || batches?.error || null;
+  if (error) return { data: [], error };
+  const convBy = {};
+  for (const c of convs.data || []) (convBy[c.inventory_item_id] ??= []).push({ fromQty: Number(c.from_qty), fromUnit: c.from_unit, toQty: Number(c.to_qty), toUnit: c.to_unit });
+  const packBy = {};
+  for (const p of packs.data || []) (packBy[p.inventory_item_id] ??= []).push({ id: p.id, name: p.name, qtyInBase: Number(p.qty_in_base), isCountDefault: p.is_count_default === true });
+  return {
+    data: (items.data || []).map((r) => ({
+      id: r.id, name: r.name, baseUnit: r.base_unit,
+      currentCost: r.current_cost == null ? null : Number(r.current_cost),
+      unitItem: { baseUnit: r.base_unit, kind: r.kind || null, formats: packBy[r.id] || [], itemConversions: convBy[r.id] || [], batch: batches.data[r.id] || null },
+    })),
+    error: null,
+  };
 };
 
 /**
