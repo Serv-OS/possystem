@@ -495,7 +495,26 @@ const MAIN_SHA = {
   'backoffice/sections/produce/RecipesSite.jsx': '390e3c9bbbf43791a46773a79cb0bfeea3ca9c33907b72030e6e42f62e2f1374',   // from the first import line (the moved file's comment is new)
   // v5.11.92: the drainer release changed this modal for every company (dish waste always goes
   // through stock_record_waste, no browser fallback), so the pin is that text, not 5.11.84's.
-  'components/PosWasteModal.jsx': '9dce8fbd16849820f2a03de9bae24da511a87d64dda589a195952c9e62b53a11',   // 5.12.195: the waste refusal says POS, not till; was e5969f61
+  // Waste by batch (14 Dec 2026): the pop up gains the Stock item path (a tub of a prep item wasted as 1
+  // Batch) for EVERY company that runs stock, one site or many, so the pin is that text. It shows only
+  // once the venue's stock reads answer (never on the first render), so the render proof below still holds.
+  // Review fix (14 Dec 2026): the Stock item path holds a waste over on hand in another unit for a
+  // second press (Record anyway); the menu path is unchanged. Waste by batch's own pin was 8195be8d.
+  // Review round 3 (14 Dec 2026), the Stock item path only: a double tap never records a held waste,
+  // with none on hand only a base unit looking figure is held, the logged message says the amount
+  // once, a failed read never says 'No stock items found.'. The round 2 pin was 4c79b437.
+  // Review round 4 (14 Dec 2026), the Stock item path only: the Unit starts on the item's base unit
+  // (never a whole batch or case on one tap), a tap inside the 1.5 second gap says why nothing was
+  // recorded. The round 3 pin was d588e9e2.
+  // Review round 5 (15 Dec 2026), the Stock item path only: a failed batch size or unit bridge read keeps
+  // the list and says the Unit list is short; the logged message says what logWaste booked. The round 4
+  // pin was 68342abe.
+  // Peter's decision (15 Dec 2026), the Stock item path only: an item made in house opens on Batch again,
+  // and Record says what comes off stock ('Record 1 Batch, 384 fl oz'). The round 5 pin was 051c3268.
+  // Review round 6 (15 Dec 2026), the Stock item path only: Record and the logged message say a unit by
+  // the name the Unit list shows ('2 pints (UK)' at a US site). The pin before it was ee4733f6.
+  // 5.12.195's pin (the waste refusal says POS, not till) was 9dce8fbd; before it e5969f61.
+  'components/PosWasteModal.jsx': 'd4b132a158e72995f9084b0fbef41476c381bf2615a8afb490be28457e46b2e6',
 };
 
 test('one site companies: every edited screen is main\'s text once its inert Drop 1 edits are undone (sha256)', () => {

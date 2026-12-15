@@ -12,7 +12,14 @@
 //   save(sb, loc, countId, entries)         entries saved as you go: each with the time it was counted
 //   approve(sb, loc, countId, who, pinner)  the areas marked complete, the opening costs, then ONE
 //                                           database call; the PIN holder is stored on the count
-//   items(sb, loc, offset)                  every live item, 500 a page (waste needs no count)
+//   items(sb, loc, offset)                  every live item, 500 a page (waste needs no count), with
+//                                           what its waste Unit choices need (unitsFor) and on hand
+//   unitsFor(sb, loc, ids, opts)            per item: every live pack, its unit bridges and its batch
+//                                           (what its batch or prep recipe makes): waste by batch.
+//                                           A failed bridge or batch read leaves those out and says
+//                                           so on the item (bridges_unread, batch_unread)
+//   closeDownWithUnits(rows, units)         the End of day rows with what unitsFor read; when that read
+//                                           failed, each row says units_unread (the phone says so)
 //   waste(sb, loc, body, who)               a stock item waste through stock_record_waste
 //
 // Counted time: the phone sends when each figure was typed. A figure saved late (a dropped signal)
@@ -36,6 +43,8 @@
 //     before it the reads fall back to every pack, as today).
 //   * The opening costs come from stock_opening_costs (20261021a); the approver's PIN holder is
 //     written to stock_counts.approved_by_staff_id and approved_by_staff_name.
+
+import { batchYieldByItem, BATCH_RECIPE_TYPES } from './stockBatchYield.js';
 
 export const PAGE = 500;
 export const MAX_ENTRIES = 200;
@@ -155,7 +164,7 @@ function packsByItem(packs) {
 function readPacks(sb, loc, itemIds) {
   if (!itemIds.length) return Promise.resolve({ data: [], error: null });
   return liveOrAll((live) => readIn(itemIds, (part) => liveFilter(sb.from('item_packaging_formats')
-    .select('id, inventory_item_id, name, qty_in_base, is_count_default').eq('location_id', loc).in('inventory_item_id', part), live).order('id')));
+    .select('id, inventory_item_id, name, qty_in_base, is_count_default, is_purchase_default').eq('location_id', loc).in('inventory_item_id', part), live).order('id')));
 }
 
 const byNameThenId = (a, b) => (String(a.name || '').localeCompare(String(b.name || '')) || String(a.id).localeCompare(String(b.id)));
@@ -245,19 +254,102 @@ export async function sheet(sb, loc, countId, offset = 0) {
   };
 }
 
+/**
+ * Waste by batch (14 Dec 2026): what the phone's waste Unit choices need for each item, worked out on
+ * the phone by src/lib/stock/wasteUnits.js (the browser's one copy of the rules):
+ *   packs:   [{ id, name, qty, is_count_default, is_purchase_default }]   every live pack
+ *   bridges: [{ from_qty, from_unit, to_qty, to_unit }]  its live unit bridges
+ *   batch:   { yield_qty, yield_unit } | null        what ONE batch makes (a made item's batch or prep
+ *                                                     recipe, _shared/stockBatchYield.js), null for a bought item
+ * kinds: { [itemId]: 'MADE' | 'PURCHASED' } when the caller read them; otherwise they are read here.
+ * packRows: the item_packaging_formats rows when the caller read them (items() does, for count_pack).
+ * Ids go 100 a request and every read is paged past the row cap. A failed pack or item read is an
+ * error, never "no packs". A failed unit bridge or batch read is never "no bridges" or "no batch"
+ * either, but it does not stop the list (review fix: one failed recipe read must not stop a manager
+ * wasting a bought item): each item then says bridges_unread or batch_unread (a bought item has no
+ * batch to miss), the phone says the batch sizes did not load, and the rest of the list works.
+ * Answer: { byItem: { [id]: { kind, packs, bridges, batch, bridges_unread?, batch_unread? } } } or { error }.
+ */
+export async function unitsFor(sb, loc, itemIds, { kinds = null, packRows = null } = {}) {
+  const ids = [...new Set((itemIds || []).filter(isUuid))];
+  if (!ids.length) return { byItem: {} };
+  const [packRes, bridgeRes, recipeRes, kindRes] = await Promise.all([
+    packRows ? Promise.resolve({ data: packRows, error: null }) : readPacks(sb, loc, ids),
+    liveOrAll((live) => readIn(ids, (part) => liveFilter(sb.from('inventory_item_conversions')
+      .select('id, inventory_item_id, from_qty, from_unit, to_qty, to_unit').eq('location_id', loc).in('inventory_item_id', part), live).order('id'))),
+    liveOrAll((live) => readIn(ids, (part) => liveFilter(sb.from('recipes')
+      .select('id, output_item_id, yield_qty, yield_unit, recipe_type, updated_at').eq('location_id', loc).in('output_item_id', part)
+      .in('recipe_type', BATCH_RECIPE_TYPES), live).order('id'))),
+    kinds ? Promise.resolve({ data: null, error: null })
+      : readIn(ids, (part) => sb.from('inventory_items').select('id, kind').eq('location_id', loc).in('id', part).order('id')),
+  ]);
+  if (packRes.error) return { error: 'could not read the packs' };
+  if (kindRes.error) return { error: 'could not read the items' };
+  const bridgesUnread = !!bridgeRes.error;
+  const batchUnread = !!recipeRes.error;
+  const kindOf = kinds || Object.fromEntries((kindRes.data || []).map((r) => [r.id, r.kind || null]));
+  const batchBy = batchUnread ? {} : batchYieldByItem(recipeRes.data || []);
+  const byItem = {};
+  for (const id of ids) {
+    const kind = kindOf[id] || null;
+    byItem[id] = { kind, packs: [], bridges: [], batch: null };
+    if (bridgesUnread) byItem[id].bridges_unread = true;
+    if (batchUnread && String(kind || '').toUpperCase() !== 'PURCHASED') byItem[id].batch_unread = true;
+  }
+  for (const p of packRes.data || []) {
+    if (!byItem[p.inventory_item_id]) continue;
+    byItem[p.inventory_item_id].packs.push({ id: p.id, name: p.name, qty: Number(p.qty_in_base), is_count_default: p.is_count_default === true, is_purchase_default: p.is_purchase_default === true });
+  }
+  for (const b of bridgesUnread ? [] : bridgeRes.data || []) {
+    if (!byItem[b.inventory_item_id]) continue;
+    byItem[b.inventory_item_id].bridges.push({ from_qty: Number(b.from_qty), from_unit: b.from_unit, to_qty: Number(b.to_qty), to_unit: b.to_unit });
+  }
+  for (const [id, y] of Object.entries(batchBy)) {
+    if (byItem[id] && String(byItem[id].kind || '').toUpperCase() !== 'PURCHASED') byItem[id].batch = { yield_qty: y.yieldQty, yield_unit: y.yieldUnit };
+  }
+  return { byItem };
+}
+
+/**
+ * The End of day list rows (stock_fresh_closedown_list) with each item's packs, unit bridges and batch
+ * from unitsFor, for the phone's Unit choice. Review fix (14 Dec 2026): when unitsFor failed (the pack
+ * or item read), each row goes as the list sent it AND says units_unread: true, so the phone says Batch
+ * and the packs did not load, never a short Unit list with no words. The rows still book in the base
+ * unit, as they always have.
+ */
+export function closeDownWithUnits(rows, units) {
+  const list = Array.isArray(rows) ? rows : [];
+  if (!units || units.error) return list.map((r) => ({ ...r, units_unread: true }));
+  return list.map((r) => ({ ...r, ...(units.byItem?.[r.inventory_item_id] || {}) }));
+}
+
 /** Every live tracked item of the venue, 500 a page (for waste: no count is opened). */
 export async function items(sb, loc, offset = 0) {
   // v5.11.96 (Drop 3): company_ref rides along (a transfer request names the company item)
   const read = (cols) => sb.from('inventory_items').select(cols).eq('location_id', loc)
     .is('archived_at', null).eq('is_tracked', true).order('name').order('id').range(offset, offset + PAGE - 1);
-  let { data, error } = await read('id, name, base_unit, sku, barcode, company_ref');
-  if (error && isMissingNewColumn(error)) ({ data, error } = await read('id, name, base_unit, sku, barcode'));
+  // on_hand: the waste sheet holds a waste over it (in a unit other than the base unit) for a second press
+  let { data, error } = await read('id, name, base_unit, kind, on_hand, sku, barcode, company_ref');
+  if (error && isMissingNewColumn(error)) ({ data, error } = await read('id, name, base_unit, kind, on_hand, sku, barcode'));
   if (error) return { error: 'could not read the items' };
   const ids = (data || []).map((i) => i.id);
   const { data: packs, error: pErr } = await readPacks(sb, loc, ids);
   if (pErr) return { error: 'could not read the packs' };
   const packBy = packsByItem(packs);
-  return { more: (data || []).length === PAGE, items: (data || []).map((i) => ({ id: i.id, name: i.name, base_unit: i.base_unit, sku: i.sku, barcode: i.barcode, company_ref: i.company_ref || null, count_pack: packBy[i.id] || null })) };
+  // waste by batch: every pack, the unit bridges and the batch, for the Unit choice. A failed bridge or
+  // batch read only leaves those out (said on the item); the items always list.
+  const units = await unitsFor(sb, loc, ids, { kinds: Object.fromEntries((data || []).map((i) => [i.id, i.kind || null])), packRows: packs || [] });
+  const unitsOf = (id) => {
+    if (units.error) return { units_unread: true };   // the phone then offers the count pack and the base unit, as before
+    const u = units.byItem[id] || {};
+    return { packs: u.packs || [], bridges: u.bridges || [], batch: u.batch || null,
+      ...(u.bridges_unread ? { bridges_unread: true } : {}), ...(u.batch_unread ? { batch_unread: true } : {}) };
+  };
+  return {
+    more: (data || []).length === PAGE,
+    items: (data || []).map((i) => ({ id: i.id, name: i.name, base_unit: i.base_unit, sku: i.sku, barcode: i.barcode, company_ref: i.company_ref || null, count_pack: packBy[i.id] || null,
+      kind: i.kind || null, on_hand: i.on_hand == null ? null : Number(i.on_hand), ...unitsOf(i.id) })),
+  };
 }
 
 const isUniqueClash = (error) => !!error && (String(error.code || '') === '23505' || /duplicate key value/i.test(String(error.message || '')));

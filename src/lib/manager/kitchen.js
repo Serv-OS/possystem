@@ -10,6 +10,7 @@
 // batch:     { id, name, dueAtMs, completedAtMs|null, plannedQty, actualQty?, assignee }
 
 import { packsForBase } from '../stock/purchasingRules.js';
+import { wasteQtyBase } from '../stock/wasteUnits.js';
 
 /** Items needing a reorder: 86'd, or on-hand below par. Enriched + sorted (86 first, then biggest gap). */
 export function belowPar(items) {
@@ -317,12 +318,22 @@ export function pickedLines(picked, idKey = 'inventory_item_id') {
   return out;
 }
 
-/** The fresh close down: what is left per item, as waste lines ([{ inventory_item_id, qty_base }] above 0). */
-export function closeDownLines(rows, typed = {}) {
+/**
+ * The fresh close down: what is left per item, as waste lines ([{ inventory_item_id, qty_base }] above 0).
+ * Waste by batch (14 Dec 2026): unitFor(id) -> { item, token } is the Unit picked on the line (a
+ * lib/stock/wasteUnits.js unit item and token). A figure in the base unit (or with no unitFor) is sent
+ * exactly as before; '0.5' of 'Batch (384 fl oz)' is sent as 192. A unit that does not convert sends nothing.
+ */
+export function closeDownLines(rows, typed = {}, unitFor = null) {
   const out = [];
   for (const r of (Array.isArray(rows) ? rows : [])) {
     const q = typedBase(typed[r.inventory_item_id]);
-    if (q != null && q > 0) out.push({ inventory_item_id: r.inventory_item_id, qty_base: q });
+    if (q == null || !(q > 0)) continue;
+    const u = unitFor ? unitFor(r.inventory_item_id) : null;
+    if (!u || !u.item || !u.token || u.token === u.item.baseUnit) { out.push({ inventory_item_id: r.inventory_item_id, qty_base: q }); continue; }
+    let base = null;
+    try { base = Math.round(wasteQtyBase(q, u.token, u.item) * 10000) / 10000; } catch { base = null; }
+    if (base != null && base > 0) out.push({ inventory_item_id: r.inventory_item_id, qty_base: base });
   }
   return out;
 }
