@@ -5,21 +5,31 @@
 // left typed per line, and ONE stock_record_waste call books every line as waste with the reason
 // 'End of day'. Nothing moves until Book as waste is pressed and the database answers. Over the
 // company's limit the database asks for a manager PIN and the same call is sent again with it.
+//
+// Waste by batch (14 Dec 2026): each line has the item's own Unit choice (lib/stock/wasteUnits.js),
+// 'Batch (384 fl oz)' first for an item made in house, so half a tub left is typed 0.5 Batch, not
+// 192 fl oz. The amount is turned into the base unit here, before logCloseDownWaste, and the line
+// says what that is. A line typed in the base unit books exactly what it booked before.
+// Wastage hands in unitItemOf (the item's packs, unit bridges and batch) and the site's currency; a
+// line whose item it does not know asks in the base unit, as before. Every company opens it, one
+// site or many.
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useStore } from '../../../store';
 import { stockApi } from '../../../lib/stock/stockApi';
 import { logCloseDownWaste } from '../../../lib/stock/waste';
 import ManagerPinPrompt from '../../../components/ManagerPinPrompt';
 import { Sheet, Btn, uiSv as ui, TableWrap, Th, Td, ErrorLine, EmptyLine } from './stockUi';
+import { wasteUnitChoices, bestWasteToken, wasteChoiceOf, amountWords, spokenUnit, closeDownWasteLines } from '../../../lib/stock/wasteUnits';
 
 const r3 = (v) => Math.round((Number(v) || 0) * 1000) / 1000;
 
-export default function FreshCloseDown({ siteId, onDone, onClose }) {
+export default function FreshCloseDown({ siteId, onDone, onClose, unitItemOf = null, currency = null }) {
   const showToast = useStore((s) => s.showToast);
   const [rows, setRows] = useState(null);
   const [error, setError] = useState(null);
   const [left, setLeft] = useState({});        // inventory_item_id -> typed text
+  const [unitOf, setUnitOf] = useState({});    // inventory_item_id -> the Unit picked (a wasteUnits token)
   const [busy, setBusy] = useState(false);
   const [pinAsk, setPinAsk] = useState(null);
 
@@ -33,9 +43,20 @@ export default function FreshCloseDown({ siteId, onDone, onClose }) {
     return () => { live = false; };
   }, [siteId]);
 
-  const lines = useMemo(() => (rows || []).map((r) => ({
-    inventoryItemId: r.inventory_item_id, name: r.name, unit: r.unit, qtyBase: Number(left[r.inventory_item_id]) || 0,
-  })).filter((l) => l.qtyBase > 0), [rows, left]);
+  // waste by batch: each line's Unit choices (the item's own; the base unit alone when it is not known)
+  const choicesBy = useMemo(() => {
+    const out = {};
+    for (const r of rows || []) {
+      const item = (unitItemOf && unitItemOf(r.inventory_item_id)) || { baseUnit: r.unit || 'each', formats: [], itemConversions: [], batch: null };
+      out[r.inventory_item_id] = { item, choices: wasteUnitChoices(item, { currency }) };
+    }
+    return out;
+  }, [rows, unitItemOf, currency]);
+  const tokenOf = useCallback((id) => {
+    const c = choicesBy[id]?.choices || [];
+    return wasteChoiceOf(c, unitOf[id]) ? unitOf[id] : bestWasteToken(c);
+  }, [choicesBy, unitOf]);
+  const lines = useMemo(() => closeDownWasteLines(rows, left, (id) => ({ item: choicesBy[id]?.item, token: tokenOf(id) })), [rows, left, choicesBy, tokenOf]);
 
   const book = async (pin = null) => {
     if (!lines.length) { showToast?.('Type what is left on at least one line.', 'error'); return; }
@@ -63,21 +84,30 @@ export default function FreshCloseDown({ siteId, onDone, onClose }) {
       {rows && rows.length === 0 && !error && <EmptyLine>No short life items made or delivered here today.</EmptyLine>}
       {rows && rows.length > 0 && (
         <TableWrap minWidth={480}>
-          <thead><tr><Th>Item</Th><Th right>Made or delivered today</Th><Th right>Left</Th></tr></thead>
+          <thead><tr><Th>Item</Th><Th right>Made or delivered today</Th><Th right>Left</Th><Th>Unit</Th></tr></thead>
           <tbody>
             {rows.map((r) => {
+              const id = r.inventory_item_id;
               const came = r3((Number(r.made_today) || 0) + (Number(r.delivered_today) || 0));
+              const choices = choicesBy[id]?.choices || [];
+              const token = tokenOf(id);
+              const line = lines.find((l) => l.inventoryItemId === id);
               return (
-                <tr key={r.inventory_item_id}>
+                <tr key={id}>
                   <Td strong>{r.name}</Td>
-                  <Td right num grey={!came}>{came ? `${came} ${r.unit || ''}`.trim() : 'none'}</Td>
+                  <Td right num grey={!came}>{came ? amountWords(came, r.unit) : 'none'}</Td>
                   <Td right>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                      <input type="number" min="0" step="any" inputMode="decimal" aria-label={`Left: ${r.name}`} value={left[r.inventory_item_id] ?? ''}
-                        onChange={(e) => setLeft((m) => ({ ...m, [r.inventory_item_id]: e.target.value }))}
-                        style={{ ...ui.input, width: 90, textAlign: 'right' }} />
-                      <span style={{ fontSize:15, color: 'var(--t3)', minWidth: 28 }}>{r.unit || ''}</span>
-                    </span>
+                    <input type="number" min="0" step="any" inputMode="decimal" aria-label={`Left: ${r.name}`} value={left[id] ?? ''}
+                      onChange={(e) => setLeft((m) => ({ ...m, [id]: e.target.value }))}
+                      style={{ ...ui.input, width: 90, textAlign: 'right' }} />
+                  </Td>
+                  <Td>
+                    {choices.length > 1 ? (
+                      <select aria-label={`Unit: ${r.name}`} value={token || ''} onChange={(e) => setUnitOf((m) => ({ ...m, [id]: e.target.value }))} style={{ ...ui.input, width: 'auto' }}>
+                        {choices.map((c) => <option key={c.token} value={c.token}>{c.label}</option>)}
+                      </select>
+                    ) : <span style={{ fontSize:15, color: 'var(--t3)' }}>{spokenUnit(r.unit)}</span>}
+                    {line && line.unitToken !== r.unit && <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 4 }}>{amountWords(line.qtyBase, r.unit)} off stock</div>}
                   </Td>
                 </tr>
               );
