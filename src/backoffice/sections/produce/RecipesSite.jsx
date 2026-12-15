@@ -29,8 +29,8 @@ import { getActiveLocationSync, getLocationId } from '../../../lib/supabase';
 import { money, currencySymbol } from '../../../lib/currency';
 import { useSiteMoney } from '../stock/useSiteCurrency';
 import { UNITS, DIMENSIONS } from '../../../lib/stock/units';
-import { componentUnitCost, foodCostPct, gpAmount, gpPct, RECIPE_ORDER_TYPES, ORDER_TYPE_LABELS, lineAppliesToOrderType } from '../../../lib/stock/costing';
-import { toBase, unitOptions } from '../../../lib/stock/uom';
+import { foodCostPct, gpAmount, gpPct, RECIPE_ORDER_TYPES, ORDER_TYPE_LABELS, lineAppliesToOrderType } from '../../../lib/stock/costing';
+import { unitOptions } from '../../../lib/stock/uom';
 import { fetchInventoryItems } from '../../../lib/stock/data';
 import {
   fetchRecipes, saveRecipeWithLines, setRecipeArchived, buildCostingCtx, costRecipeWith,
@@ -47,7 +47,7 @@ import RecipeMissing from './RecipeMissing';
 import SwapIngredientModal from './SwapIngredientModal';
 import { stockApi } from '../../../lib/stock/stockApi';
 import { Btn } from '../stock/stockUi';
-import { shelfLifeInput, costingDraft, unusablePctLine, draftIsSaved, unlinkedDishes, linkableProducts, portionsShown, portionsInput } from '../../../lib/stock/oneSiteRecipeTools';
+import { shelfLifeInput, costingDraft, unusablePctLine, draftIsSaved, unlinkedDishes, linkableProducts, portionsShown, portionsInput, siteLineCost } from '../../../lib/stock/oneSiteRecipeTools';
 import { Icon } from '../../../components/ServOSIcons';
 
 const UNIT_OPTS = Object.entries(UNITS).map(([code, u]) => ({ code, ...u }));
@@ -461,7 +461,8 @@ export default function RecipesSite({ siteId = null } = {}) {
                     const comp = ctx.itemsById[l.componentItemId];
                     const noCost = comp && (comp.currentCost == null || !(comp.currentCost > 0)) && comp.kind !== 'MADE';
                     let lc = null, convErr = false;
-                    if (comp) { try { lc = toBase(Number(l.qty), l.unit, comp) * componentUnitCost(l.componentItemId, ctx); } catch { convErr = true; } }
+                    // 5.12.304: over the line's Usable %, the same sum the plate cost adds (siteLineCost)
+                    if (comp) { try { lc = siteLineCost(l, comp, ctx); } catch { convErr = true; } }
                     const scoped = draft.recipeType === 'MENU' && Array.isArray(l.orderTypes) && l.orderTypes.length;
                     return (
                       <div key={i} style={{ background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 7, padding: '8px 10px' }}>

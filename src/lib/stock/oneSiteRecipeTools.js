@@ -19,10 +19,12 @@
  *   portionsShown(draft)         the Portions box of a dish (its Yield as the portions a sale divides by)
  *   portionsInput(v)             what the Portions box may save
  *   costingDraft(draft)          a draft fit to cost while a person types (blank Usable % 100, blank portions 1)
+ *   siteLineCost(line, comp, ctx) the '= cost' beside a line: over its Usable %, as the plate adds it
  */
 
 import { cloneFields, editorLinesOf, toCompanyLines } from './recipeRules.js';
-import { recipePortions } from './costing.js';
+import { recipePortions, componentUnitCost } from './costing.js';
+import { toBase } from './uom.js';
 
 const text = (v) => (v == null ? '' : String(v).trim());
 
@@ -74,6 +76,19 @@ export function costingDraft(draft) {
   const d = withUsableDefaults(draft);
   if (!d || (d.recipeType || 'MENU') !== 'MENU' || !portionsInput(d.yieldQty).error) return d;
   return { ...d, yieldQty: 1, yieldUnit: 'each' };
+}
+
+/**
+ * The '= cost' beside a line of the one site recipe screen: its amount in the item's base unit over its
+ * Usable % (blank is 100), times the item's unit cost. It is the very sum computeRecipe adds into the
+ * plate, so the lines add up to the recipe total (1 kg of pasta at 4.00 a kg, 80% usable: 5.00).
+ * null when the Usable % is not above 0 (unusablePctLine says why). Throws, as computeRecipe does, when
+ * the unit cannot be read or the item has no cost (the screen shows 'unit?').
+ */
+export function siteLineCost(line, comp, ctx) {
+  const usable = text(line?.usablePct) === '' ? 100 : Number(line.usablePct);
+  if (!(usable > 0)) return null;
+  return (toBase(Number(line.qty), line.unit, comp) / (usable / 100)) * componentUnitCost(line.componentItemId, ctx);
 }
 
 /** The first line (with an amount) whose Usable % cannot be saved: { index, error }, or null. */

@@ -7,11 +7,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { recipeSaveArgs } from './saveRules.js';
 import { createStockApi } from './companyData.js';
-import { recipeCost } from './costing.js';
+import { recipeCost, computeRecipe } from './costing.js';
 import { recipeFields, detailsDraft, detailsPatch, swapSpec } from './recipeRules.js';
 import {
   shelfLifeInput, usablePctInput, withUsableDefaults, unusablePctLine, toolsFor, draftIsSaved, unlinkedDishes, linkableProducts,
-  cloneSites, cloneRequest, cloneDoneWords, portionsShown, portionsInput, costingDraft,
+  cloneSites, cloneRequest, cloneDoneWords, portionsShown, portionsInput, costingDraft, siteLineCost,
 } from './oneSiteRecipeTools.js';
 
 const SRC = new URL('../../', import.meta.url);
@@ -85,6 +85,38 @@ test('Usable %: the plate cost counts it, and the screen has the box on every li
   assert.match(SITE_FILE, /updLine\(i, 'usablePct', e\.target\.value\)/);
   assert.match(SITE_FILE, /unusablePctLine\(draft\)/, 'refused in words before the save');
   assert.match(SITE_FILE, /costRecipeWith\(costDraft, ctx\)/, 'a blank box never breaks the live cost');
+});
+
+test('Usable %: the cost beside each line counts it too, so the lines add up to the plate', () => {
+  // the proof that found it: pasta at 0.004 a g, 1 kg, Usable % 80 showed 4.00 beside the line and 5.00 in the plate
+  const ctx = () => ({
+    itemsById: {
+      pasta: { id: 'pasta', kind: 'PURCHASED', baseUnit: 'g', currentCost: 0.004, itemConversions: [] },
+      mozz: { id: 'mozz', kind: 'PURCHASED', baseUnit: 'g', currentCost: 0.012, itemConversions: [] },
+      box: { id: 'box', kind: 'PURCHASED', baseUnit: 'each', currentCost: 0.25, itemConversions: [] },
+    },
+  });
+  const c = ctx();
+  const pasta = { componentItemId: 'pasta', qty: 1, unit: 'kg', usablePct: 80 };
+  assert.equal(Math.round(siteLineCost(pasta, c.itemsById.pasta, c) * 100) / 100, 5, '1 kg at 80% usable is 1.25 kg bought: 5.00');
+  assert.equal(siteLineCost({ ...pasta, usablePct: 100 }, c.itemsById.pasta, c), 4);
+  assert.equal(siteLineCost({ ...pasta, usablePct: '' }, c.itemsById.pasta, c), 4, 'blank is 100, as the plate reads it');
+  assert.equal(siteLineCost({ ...pasta, usablePct: null }, c.itemsById.pasta, c), 4);
+  assert.equal(siteLineCost({ ...pasta, usablePct: undefined }, c.itemsById.pasta, c), 4);
+  for (const bad of [0, '0', -5, 'x']) assert.equal(siteLineCost({ ...pasta, usablePct: bad }, c.itemsById.pasta, c), null, `${bad}: no cost (the save says why)`);
+  assert.throws(() => siteLineCost({ ...pasta, unit: 'l' }, c.itemsById.pasta, c), 'a unit that cannot be read throws, as the plate does (unit?)');
+  // the lines add up to the recipe total the plate is worked out from, to the last digit, whatever the Usable %
+  const draft = { yieldQty: 4, yieldUnit: 'each', wastagePct: 0, lines: [
+    pasta, { componentItemId: 'mozz', qty: 500, unit: 'g', usablePct: '' }, { componentItemId: 'box', qty: 4, unit: 'each', usablePct: 33.3 },
+  ] };
+  const costDraft = costingDraft({ ...draft, recipeType: 'MENU' });
+  const sum = draft.lines.reduce((a, l) => a + siteLineCost(l, ctx().itemsById[l.componentItemId], c), 0);
+  const plate = computeRecipe(costDraft, { baseUnit: 'each', itemConversions: [] }, ctx(), new Set());
+  assert.ok(Math.abs(sum - plate.totalCost) < 1e-12, `lines ${sum} = recipe ${plate.totalCost}`);
+  assert.ok(Math.abs(sum / 4 - plate.plateCost) < 1e-12, 'and over the 4 portions, the plate');
+  // the screen shows that figure beside each line
+  assert.match(SITE_FILE, /lc = siteLineCost\(l, comp, ctx\);/);
+  assert.doesNotMatch(SITE_FILE, /toBase\(Number\(l\.qty\), l\.unit, comp\) \* componentUnitCost/, 'not the old figure that left out the Usable %');
 });
 
 // ── 3. Options and option rules ─────────────────────────────────────────────────────────────────
