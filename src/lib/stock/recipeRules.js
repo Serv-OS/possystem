@@ -16,6 +16,7 @@
  *   filtersToServer, exportRows             the list
  *   detailsDraft, detailsPatch, recipeFields  the Details tab and create mode
  *   dishPortions, plateLabel, wholeBatchSaleWords, withKind  a recipe's Yield as portions (5.12.304, below)
+ *   costViewWords, totalLabel                the cost rows' words, by the order type shown
  *
  * 5.12.304 (the owner's rule, 14 Dec 2026): a recipe's Yield is how many portions it makes. A sale of
  * 1 takes every line divided by it, and the plate cost (and GP) is the total divided by it
@@ -30,7 +31,7 @@ import { money } from '../currency.js';
 import { conflictRows as itemConflictRows, changeWords as itemChangeWords, valueWords } from './itemPageRules.js';
 import { sitesText } from './siteScope.js';
 import { fmtVenueDate } from '../venueDate.js';
-import { recipePortions, salePortions, isCountYieldUnit, perPortion } from './costing.js';
+import { recipePortions, salePortions, isCountYieldUnit, perPortion, ORDER_TYPE_LABELS } from './costing.js';
 import { portionsRuleLive } from './portionsRule.js';
 
 const num = (v) => (v == null || v === '' ? null : (Number.isFinite(Number(v)) ? Number(v) : null));
@@ -275,17 +276,30 @@ export function yieldWords(recipe, outputName = '') {
 }
 
 /**
- * 'Cost (eat in)' for a dish of 1 portion; 'Cost of all 4 portions (eat in)' for a dish that makes 4
- * (5.12.304: the plate is then its own row, plateLabel); 'Batch cost' for a batch or prep.
+ * The order type a dish's cost rows are for, in words: 'eat in' for the base recipe ('all', costed as eat
+ * in) and for Dine-in; otherwise the order type's own name, lower case ('takeaway', 'drive thru').
+ * 5.12.304 (review): the rows follow the order type picked on the Ingredients tab, as the figures do.
  */
-export function totalLabel(recipe) {
+export function costViewWords(view = 'all') {
+  const v = (text(view) || '').toLowerCase();
+  if (!v || v === 'all' || v === 'dine-in') return 'eat in';
+  return (ORDER_TYPE_LABELS[v] || v).toLowerCase();
+}
+
+/**
+ * 'Cost (eat in)' for a dish of 1 portion; 'Cost of all 4 portions (eat in)' for a dish that makes 4
+ * (5.12.304: the plate is then its own row, plateLabel); 'Batch cost' for a batch or prep. view: the
+ * order type the Ingredients tab shows ('all', 'takeaway', ...), so the words say what the figure counts.
+ */
+export function totalLabel(recipe, view = 'all') {
   if ((recipe?.kind || 'dish') !== 'dish') return 'Batch cost';
   const p = dishPortions(recipe);
-  return p === 1 ? 'Cost (eat in)' : `Cost of all ${round(p, 3)} portions (eat in)`;
+  const ot = costViewWords(view);
+  return p === 1 ? `Cost (${ot})` : `Cost of all ${round(p, 3)} portions (${ot})`;
 }
 
 /** 5.12.304: the row under a dish of more than 1 portion: the cost of 1 portion, what one sale takes. */
-export const plateLabel = () => 'Cost of 1 portion (eat in)';
+export const plateLabel = (view = 'all') => `Cost of 1 portion (${costViewWords(view)})`;
 
 /**
  * 5.12.304: how many portions a dish makes, as its Details tab shows it: a yield in a count (each,
@@ -297,23 +311,25 @@ export function dishPortions(recipe) {
 }
 
 /**
- * 5.12.304: the words under a batch or prep that a POS product sells when its yield is a weight or
- * volume (10 l): a sale then takes the whole batch, as before, so it is said, never silent. null when
- * the yield is a count (a sale takes 1 of it) or the batch makes exactly 1.
- * On a database that does not divide a sale by the portions yet (portionsRule.js), a sale takes the
- * whole batch whatever its yield, a count too, so that is said instead.
+ * 5.12.304: the words under a batch or prep that a POS product sells when a sale takes the whole batch,
+ * so it is said, never silent. null when a sale takes 1 portion of it, or the batch makes exactly 1.
+ *   a count yield (each, dozen, no unit): after the database update (20270129a, portionsRule.js) a sale
+ *     takes 1 of it, so the words show only before it: 'Each sale takes the whole batch (20 each) until a
+ *     database update runs.'
+ *   a weight or volume yield (10 l): 1 portion before the update and after it (the database's rule), so a
+ *     sale takes the whole batch either way, and the words say how to sell 1 of many, before the update
+ *     too (5.12.304 review: they never promise that the update changes it).
  */
 export function wholeBatchSaleWords(recipe, live = portionsRuleLive()) {
   const r = recipe || {};
   if ((r.kind || 'dish') === 'dish') return null;
   const q = num(r.yield_qty);
-  const count = isCountYieldUnit(r.yield_unit);
-  if (!live) {
-    if (q == null || q === 1 || (count && recipePortions(q, r.yield_unit) === 1)) return null;
+  if (isCountYieldUnit(r.yield_unit)) {
+    if (live || recipePortions(q, r.yield_unit) === 1) return null;
     return `Each sale takes the whole batch (${round(q, 3)} ${text(r.yield_unit) || 'each'}) until a database update runs.`;
   }
-  if (count || q === 1) return null;
-  return `Each sale takes the whole batch (${q == null ? 1 : round(q, 3)} ${text(r.yield_unit)}). To sell 1 of many, give the batch a count yield, such as 20 each.`;
+  if (q == null || q === 1) return null;
+  return `Each sale takes the whole batch (${round(q, 3)} ${text(r.yield_unit)}). To sell 1 of many, give the batch a count yield, such as 20 each.`;
 }
 
 /** 'Cost per L' for a batch or prep (its yield unit, or the made item's base unit). */

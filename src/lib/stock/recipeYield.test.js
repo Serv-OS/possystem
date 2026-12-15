@@ -7,10 +7,12 @@
 // local PostgreSQL in supabase/tests/recipe_yield/.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { ALL_UNITS, DIMENSIONS } from './units.js';
 import { recipePortions, isCountYieldUnit, perPortion, recipeCost, computeRecipe, costBreakdownByPurchasedItem, gpPct } from './costing.js';
 import {
   detailsDraft, detailsPatch, recipeFields, cloneFields, dishPortions, totalLabel, plateLabel, yieldWords, wholeBatchSaleWords, siteRowModel,
+  costViewWords,
 } from './recipeRules.js';
 import { plateCosts } from '../msm/msmMargin.js';
 import { mapFile, mapNory, mapMarketMan, csvRowsFor, parseCsv, toStageRows, stageFile, missingWords } from './importMappers.js';
@@ -174,6 +176,34 @@ test('the Ingredients tab words, the yield words and the whole batch warning', (
   for (const w of [totalLabel({ kind: 'dish', yield_qty: 4 }), plateLabel(), wholeBatchSaleWords({ kind: 'prep', yield_qty: 2, yield_unit: 'kg' })]) {
     assert.doesNotMatch(w, /[\u2013\u2014]|\btill\b/i);
   }
+});
+
+test('review: the cost rows name the order type the Ingredients tab shows, as their figures count its lines', () => {
+  // Lasagne makes 4. Takeaway adds a box line, so the takeaway figures are not the eat in figures: the
+  // words follow the order type picked, never a fixed '(eat in)'.
+  const lasagne = { kind: 'dish', yield_qty: 4, yield_unit: 'each' };
+  assert.equal(costViewWords('all'), 'eat in', 'the base recipe is costed as eat in');
+  assert.equal(costViewWords('dine-in'), 'eat in');
+  assert.equal(costViewWords(), 'eat in');
+  assert.equal(costViewWords(null), 'eat in');
+  assert.equal(costViewWords('takeaway'), 'takeaway');
+  assert.equal(costViewWords('collection'), 'collection');
+  assert.equal(costViewWords('delivery'), 'delivery');
+  assert.equal(costViewWords('drive-thru'), 'drive thru');
+  assert.equal(totalLabel(lasagne, 'takeaway'), 'Cost of all 4 portions (takeaway)');
+  assert.equal(plateLabel('takeaway'), 'Cost of 1 portion (takeaway)');
+  assert.equal(totalLabel(lasagne, 'delivery'), 'Cost of all 4 portions (delivery)');
+  assert.equal(totalLabel({ kind: 'dish', yield_qty: 1, yield_unit: 'each' }, 'takeaway'), 'Cost (takeaway)', 'Yield 1 too');
+  assert.equal(totalLabel(lasagne, 'dine-in'), 'Cost of all 4 portions (eat in)');
+  assert.equal(totalLabel({ kind: 'batch', yield_qty: 10, yield_unit: 'l' }, 'takeaway'), 'Batch cost', 'a batch has no order type');
+  for (const v of ['all', 'dine-in', 'takeaway', 'collection', 'delivery', 'drive-thru']) {
+    assert.doesNotMatch(totalLabel(lasagne, v) + plateLabel(v), /[\u2013\u2014]|\btill\b|-/i, v);
+  }
+  // the tab passes the order type it shows to both rows
+  const tab = fs.readFileSync(new URL('../../backoffice/sections/produce/RecipeIngredientsTab.jsx', import.meta.url), 'utf8');
+  assert.match(tab, /\{totalLabel\(recipe, isDish \? view : 'all'\)\}/);
+  assert.match(tab, /\{plateLabel\(view\)\}/);
+  assert.doesNotMatch(tab, /plateLabel\(\)|totalLabel\(recipe\)\}/);
 });
 
 test('the Sites tab: cost here and GP are on the plate, from the database or worked out the same way', () => {

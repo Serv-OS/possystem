@@ -54,6 +54,7 @@ export default function RecipeIngredientsTab({ detail, editable = false, reload,
   const orgId = recipe.org_id || sc.orgId || null;
   const isDish = (recipe.kind || 'dish') === 'dish';
   // 5.12.304: a dish of more than 1 portion shows the whole recipe and, under it, the cost of 1 portion.
+  // Both rows name the order type picked below (view), as their figures count its lines (review).
   // salePortions: what a sale divides by on this database (1 until 20270129a has run, usePortionsRule).
   const yieldLive = usePortionsRule();
   const portions = isDish ? salePortions(recipe.yield_qty, recipe.yield_unit, yieldLive) : 1;
@@ -153,7 +154,7 @@ export default function RecipeIngredientsTab({ detail, editable = false, reload,
           })}
           {savedLines.length > 0 && (
             <tr>
-              <Td strong>{totalLabel(recipe)}</Td>
+              <Td strong>{totalLabel(recipe, isDish ? view : 'all')}</Td>
               <Td>{total.missing > 0 && costReady ? <span style={{ color: 'var(--red)', fontSize:15 }}>{total.missing} {total.missing === 1 ? 'line' : 'lines'} not costed</span> : null}</Td>
               <Td />
               <Td right num strong>{!costReady ? '…' : total.total != null ? money(total.total, cur) : <span style={grey}>Not costed</span>}</Td>
@@ -161,7 +162,7 @@ export default function RecipeIngredientsTab({ detail, editable = false, reload,
           )}
           {savedLines.length > 0 && isDish && portions !== 1 && (
             <tr>
-              <Td strong>{plateLabel()}</Td>
+              <Td strong>{plateLabel(view)}</Td>
               <Td /><Td />
               <Td right num strong>{!costReady ? '…' : total.plate != null ? money(total.plate, cur) : <span style={grey}>Not costed</span>}</Td>
             </tr>

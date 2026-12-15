@@ -124,10 +124,37 @@ test('the old rule on the Sites tab: a batch sold here takes the whole batch, an
   const now = siteRowModel(site, detail(20, 'each'), costs, null, true);
   assert.equal(now.plate, 1, 'once the database divides: 1 cookie');
   assert.equal(now.wholeBatchSale, null);
-  assert.equal(wholeBatchSaleWords({ kind: 'batch', yield_qty: 10, yield_unit: 'l' }, false), 'Each sale takes the whole batch (10 l) until a database update runs.');
   assert.equal(wholeBatchSaleWords({ kind: 'batch', yield_qty: 1, yield_unit: 'each' }, false), null, 'a batch of 1 takes 1 either way');
   assert.equal(wholeBatchSaleWords({ kind: 'dish', yield_qty: 4, yield_unit: 'each' }, false), null);
   assert.match(wholeBatchSaleWords({ kind: 'batch', yield_qty: 10, yield_unit: 'l' }, true), /^Each sale takes the whole batch \(10 l\)\. To sell 1 of many/);
+});
+
+test('review: a weight or volume batch is told the truth before the update too (the update never divides it)', () => {
+  // A soup batch of 10 l sold on the POS: 1 portion before 20270129a AND after it (stock_recipe_portions,
+  // costing.js recipePortions), so a sale takes the whole 10 l either way. The words never promise that the
+  // update changes it: they are the after update words, before it too.
+  const after = 'Each sale takes the whole batch (10 l). To sell 1 of many, give the batch a count yield, such as 20 each.';
+  assert.equal(recipePortions(10, 'l'), 1);
+  assert.equal(wholeBatchSaleWords({ kind: 'batch', yield_qty: 10, yield_unit: 'l' }, false), after, 'before the update');
+  assert.equal(wholeBatchSaleWords({ kind: 'batch', yield_qty: 10, yield_unit: 'l' }, true), after, 'after the update: the same words');
+  for (const live of [false, true]) {
+    assert.doesNotMatch(wholeBatchSaleWords({ kind: 'prep', yield_qty: 2, yield_unit: 'kg' }, live), /until a database update runs/, 'a prep of 2 kg');
+    assert.match(wholeBatchSaleWords({ kind: 'prep', yield_qty: 2, yield_unit: 'kg' }, live), /^Each sale takes the whole batch \(2 kg\)\. To sell 1 of many/);
+    assert.equal(wholeBatchSaleWords({ kind: 'batch', yield_qty: 1, yield_unit: 'kg' }, live), null, 'a batch of exactly 1 kg: 1 is 1');
+    assert.equal(wholeBatchSaleWords({ kind: 'batch', yield_qty: null, yield_unit: 'l' }, live), null, 'no yield: nothing to say');
+  }
+  // a count yield is the one the update changes: the words say so before it, and nothing after it
+  for (const [q, u] of [[20, 'each'], [2, 'dozen'], [1, 'dozen'], [20, '']]) {
+    assert.ok(recipePortions(q, u) > 1, `${q} ${u} is more than 1 portion`);
+    assert.match(wholeBatchSaleWords({ kind: 'batch', yield_qty: q, yield_unit: u }, false), /until a database update runs\.$/, `${q} ${u} before`);
+    assert.equal(wholeBatchSaleWords({ kind: 'batch', yield_qty: q, yield_unit: u }, true), null, `${q} ${u} after`);
+  }
+  // the Sites tab row of the soup, sold on the POS, says the same before and after
+  const detail = { recipe: { id: 'r', kind: 'batch', yield_qty: 10, yield_unit: 'l', gp_target_pct: null },
+    sites: [{ location_id: 'a', on: true, menu_item_id: 'mi', sale_price: 12, sale_price_net: 10, cost: 20 }] };
+  const costs = new Map([['a', { total: 20, per_yield: 2, missing: [] }]]);
+  assert.equal(siteRowModel({ id: 'a', name: 'Site A' }, detail, costs, null, false).wholeBatchSale, after);
+  assert.equal(siteRowModel({ id: 'a', name: 'Site A' }, detail, costs, null, true).wholeBatchSale, after);
 });
 
 test('the old rule on the one site screen: the dish costs as 1 portion, the box shows what is saved', () => {
