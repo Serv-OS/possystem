@@ -16,7 +16,7 @@ import { registerHooks } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { fakeClient } from './msm/fakeClient.js';
 import { shareCopyNameCheck, shareNameWords, shareNameTakenSummary, duplicateNameGroups } from './menuRules.js';
-import { bulkScopeWords } from './bulkScope.js';
+import { bulkScopeWords, heldByNameWords } from './bulkScope.js';
 
 globalThis.window = globalThis.window || new EventTarget();
 globalThis.localStorage = globalThis.localStorage || { getItem: () => null, setItem: () => {}, removeItem: () => {} };
@@ -97,17 +97,38 @@ test('share: no copy is made where the site already has its own item of that nam
   assert.deepEqual(r.nameTaken, ['"Latte" was not copied to York: York already has its own product called "latte". Two items at one site cannot share a name. Rename one of them, then share again.']);
 });
 
-test('pull (and the pull when a site is added): the same rule, and the words reach the toast', async () => {
-  const c = world([item('m-latte', LEEDS, 'Latte', { scope: 'shared', org_id: ORG, master_id: 'm-latte' }), item('york-latte', YORK, 'Latte')]);
+test('pull (and the pull when a site is added): a product held back by a name is not offered, and the banner clears', async () => {
+  // York keeps its own Latte. Leeds shares Latte and Cola. Before: Latte was "not here yet" for good,
+  // every Pull was refused again, and the toast said "rescoped everywhere" and "was not copied" at once.
+  const c = world([
+    item('m-latte', LEEDS, 'Latte', { scope: 'shared', org_id: ORG, master_id: 'm-latte' }),
+    item('m-cola', LEEDS, 'Cola', { scope: 'shared', org_id: ORG, master_id: 'm-cola' }),
+    item('york-latte', YORK, 'Latte'),
+  ]);
   fresh(c);
+  const before = await db.readSharedMastersMissingAt(YORK);
+  assert.deepEqual(before.missing.map((m) => m.id), ['m-cola'], 'only Cola is offered for Pull');
+  assert.deepEqual(before.held.map((h) => [h.master.id, h.clash.id]), [['m-latte', 'york-latte']]);
+  assert.equal(heldByNameWords(before.held), '"Latte" is shared from another venue, but this venue already has its own item called "Latte", so it was not copied here. Two items at one site cannot share a name. Rename one of them to get both.');
+  assert.deepEqual((await db.listSharedMastersMissingAt(YORK)).map((m) => m.id), ['m-cola']);
   const r = await db.pullSharedProductsTo(YORK);
-  assert.equal(r.total, 1);
-  assert.equal(c.db.menu_items.some((x) => x.id === `m-latte_${sfx(YORK)}`), false);
+  assert.equal(r.total, 1, 'Cola only');
+  assert.ok(c.db.menu_items.some((x) => x.id === `m-cola_${sfx(YORK)}`), 'Cola arrives');
+  assert.equal(c.db.menu_items.some((x) => x.id === `m-latte_${sfx(YORK)}`), false, 'no second Latte at York');
   assert.deepEqual(pairsAt(c, YORK), []);
-  assert.equal(r.nameTaken.length, 1);
-  const words = bulkScopeWords(r, 'shared');
-  assert.match(words, /\. "Latte" was not copied to York: York already has its own product called "Latte"\. Two items at one site cannot share a name\. Rename one of them, then share again\.$/);
-  assert.doesNotMatch(words, /\.\./);
+  assert.doesNotMatch(bulkScopeWords(r, 'shared'), /not copied/, 'no refusal in the toast');
+  const after = await db.readSharedMastersMissingAt(YORK);
+  assert.deepEqual(after.missing, [], 'the "not here yet" banner does not come back');
+  assert.equal(after.held.length, 1, 'the plain line stays until one of them is renamed');
+  // York renames its own: Latte is offered again, and a Pull brings it in.
+  const york = c.db.menu_items.find((x) => x.id === 'york-latte');
+  york.name = 'York Latte'; york.menu_name = 'York Latte';
+  const renamed = await db.readSharedMastersMissingAt(YORK);
+  assert.deepEqual(renamed.missing.map((m) => m.id), ['m-latte']);
+  assert.deepEqual(renamed.held, []);
+  const many = heldByNameWords([{ master: { name: 'Latte' }, clash: { name: 'Latte' } }, { master: { name: 'Tea' }, clash: { name: 'tea' } }]);
+  assert.equal(many, '2 shared products from your other venues were not copied here, because this venue already has its own item of the same name: Latte, Tea. Two items at one site cannot share a name. Rename one of each pair to get both.');
+  assert.doesNotMatch(many + heldByNameWords(before.held), /[\u2013\u2014]|\btill\b/i);
 });
 
 test('a rename at the owning site never puts a taken name on a copy; the copy keeps its name, the others follow', async () => {
@@ -245,6 +266,94 @@ test('a sub item in a shared product\'s group: no second one at York; the option
   assert.deepEqual(pairsAt(c, YORK), []);
   assert.deepEqual(r.nameTaken, ['"Hot Chick Miso Mayo" was not copied to York as a new sub item: York already has its own sub item called "Hot Chick Miso Mayo", so the option there uses that one. Two items at one site cannot share a name. To keep them apart, rename one of them, then share again.']);
   assert.ok(!r.unmapped.some((u) => /sub-item/.test(u)), 'not reported as missing as well');
+});
+
+// A sub item world: Leeds Burger with a Sauce group whose option links to Leeds' Hot Chick Miso
+// Mayo. York has its own sub item of that name. over: extra rows at York.
+const sauceWorld = (yorkRows = []) => world([
+  item('m-burger', LEEDS, 'Burger', { assigned_modifier_groups: [{ groupId: 'g-sauce' }] }),
+  item('m-mayo', LEEDS, 'Hot Chick Miso Mayo', { type: 'subitem', sold_alone: false, pricing: { base: 0.5 } }),
+  item('york-mayo', YORK, 'Hot Chick Miso Mayo', { type: 'subitem', sold_alone: false, pricing: { base: 0.6 } }),
+  ...yorkRows,
+], [
+  { id: 'g-sauce', location_id: LEEDS, name: 'Sauce', min: 0, max: 1, selection_type: 'single', sort_order: 0, options: [{ id: 'o-mayo', name: 'Hot Chick Miso Mayo', price: 0.5, itemId: 'm-mayo' }] },
+]);
+const yorkOption = (c) => c.db.modifier_groups.find((g) => g.id === `g-sauce_${sfx(YORK)}`).options[0];
+
+test('a sub item copy kept archived at York: the option there uses York\'s own live item, never the archived copy', async () => {
+  // Before: the option kept the archived copy's id. Screens found no row for it and took York's
+  // picture by name, but the 86 check and the stock line used the archived copy, so York's own
+  // Mayo could be 86'd and the option still sold.
+  const c = sauceWorld([
+    item(`m-mayo_${sfx(YORK)}`, YORK, 'Hot Chick Miso Mayo', { type: 'subitem', sold_alone: false, archived: true, scope: 'shared', org_id: ORG, master_id: 'm-mayo' }),
+  ]);
+  fresh(c);
+  const r = await db.setMenuItemScope(c.db.menu_items.find((x) => x.id === 'm-burger'), 'shared');
+  assert.equal(r.ok, true);
+  assert.equal(yorkOption(c).itemId, 'york-mayo', 'linked to York\'s own live item');
+  assert.equal(c.db.menu_items.find((x) => x.id === `m-mayo_${sfx(YORK)}`).archived, true, 'the copy stays archived');
+  assert.deepEqual(pairsAt(c, YORK), []);
+  assert.deepEqual(r.nameTaken, ['The copy of "Hot Chick Miso Mayo" at York stays archived: York already has a live sub item called "Hot Chick Miso Mayo", so the option there uses that one. Two items at one site cannot share a name. Rename one of them, then share again.']);
+});
+
+test('a group save after a name held a sub item back: no warning again, the change still reaches York', async () => {
+  const c = sauceWorld();
+  fresh(c);
+  const r = await db.setMenuItemScope(c.db.menu_items.find((x) => x.id === 'm-burger'), 'shared');
+  assert.equal(r.nameTaken.length, 1, 'said once, on the share');
+  for (const price of [0.6, 0.7, 0.8]) {
+    const g = c.db.modifier_groups.find((x) => x.id === 'g-sauce');
+    g.options = [{ ...g.options[0], price }];
+    const e = await db.propagateModifierGroupEdit(g);
+    assert.equal(e.ok, true);
+    assert.deepEqual(e.nameTaken, [], 'nothing new happened, so nothing is said');
+    assert.equal(yorkOption(c).price, price, 'the price reached York');
+    assert.equal(yorkOption(c).itemId, 'york-mayo', 'still linked to York\'s own');
+  }
+});
+
+test('a kept name is said once: a description edit and a re-send do not say it again', async () => {
+  const c = world([
+    item('m-mocha', LEEDS, 'Flat white', { scope: 'shared', org_id: ORG, master_id: 'm-mocha' }),
+    item(`m-mocha_${sfx(YORK)}`, YORK, 'Mocha', { scope: 'shared', org_id: ORG, master_id: 'm-mocha' }),
+    item('york-fw', YORK, 'Flat white'),
+  ]);
+  fresh(c);
+  const first = await db.propagateScopedEdit(c.db.menu_items.find((x) => x.id === 'm-mocha'), ['menuName', 'name']);
+  assert.equal(first.nameTaken.length, 1);
+  c.db.menu_items.find((x) => x.id === 'm-mocha').description = 'Now with cocoa';
+  const edit = await db.propagateScopedEdit(c.db.menu_items.find((x) => x.id === 'm-mocha'), ['description']);
+  assert.deepEqual(edit.nameTaken, []);
+  assert.equal(c.db.menu_items.find((x) => x.id === `m-mocha_${sfx(YORK)}`).description, 'Now with cocoa', 'the edit still reached York');
+  const resend = await db.setMenuItemScope(c.db.menu_items.find((x) => x.id === 'm-mocha'), 'shared');
+  assert.deepEqual(resend.nameTaken, []);
+  assert.equal(c.db.menu_items.find((x) => x.id === `m-mocha_${sfx(YORK)}`).name, 'Mocha', 'still kept');
+  // A new rename onto another taken name is new, and is said.
+  c.db.menu_items.push(item('york-cort', YORK, 'Cortado'));
+  db.clearShareMemos();
+  const m = c.db.menu_items.find((x) => x.id === 'm-mocha'); m.name = 'Cortado'; m.menu_name = 'Cortado';
+  const again = await db.propagateScopedEdit(m, ['menuName', 'name']);
+  assert.equal(again.nameTaken.length, 1);
+  assert.match(again.nameTaken[0], /"Cortado"/);
+});
+
+test('a sub item refused at York, York renames its own, Share again within the minute: the copy is made and linked', async () => {
+  const c = sauceWorld();
+  fresh(c);
+  const first = await db.setMenuItemScope(c.db.menu_items.find((x) => x.id === 'm-burger'), 'shared');
+  assert.equal(first.nameTaken.length, 1, 'refused at York');
+  assert.equal(yorkOption(c).itemId, 'york-mayo');
+  const own = c.db.menu_items.find((x) => x.id === 'york-mayo');
+  own.name = 'BYO Mayo'; own.menu_name = 'BYO Mayo';
+  const realNow = Date.now;
+  Date.now = () => realNow() + 10_000;
+  try {
+    const again = await db.setMenuItemScope(c.db.menu_items.find((x) => x.id === 'm-burger'), 'shared');
+    assert.deepEqual(again.nameTaken, [], 'not refused on the old names');
+    assert.ok(c.db.menu_items.some((x) => x.id === `m-mayo_${sfx(YORK)}`), 'York gets the sub item');
+    assert.equal(yorkOption(c).itemId, `m-mayo_${sfx(YORK)}`, 'and its option links to it, not to BYO Mayo');
+  } finally { Date.now = realNow; }
+  assert.deepEqual(pairsAt(c, YORK), []);
 });
 
 test('no clash: the share is exactly as before (every site gets its copy, no words)', async () => {

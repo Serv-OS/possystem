@@ -13,7 +13,7 @@ import { normaliseCheckStatus } from './voidRules.js';
 import { readAllPagesResult, progressSum, isTooManyRows, rowBudget, pinnedEnd, CHECK_MAX_PAGES, CHECK_ROWS_ON_SCREEN, TICKET_MAX_PAGES } from './pagedRead.js';
 import { kitchenTicketQueueItem, isDuplicateTicketError } from './kds/kdsTicketReplay';
 import { carryVerbatim, carryResendOnly, nameColumnsFor, remapPricingMenus, remapForPeer, propagatedFields, resendFields, isMasterRow, peerSuffixOf, RESEND_ONLY_FIELDS, fieldOf } from './shareCopy';
-import { missingMasters, runBulkScope } from './bulkScope';
+import { missingMasters, splitHeldByName, runBulkScope } from './bulkScope';
 import { copiesNeedingMasterRate } from './venueTaxRates';
 import { saveCopyTaxRates } from './bulkTax';
 import { readAllRows } from './venueMenuRead';
@@ -1448,14 +1448,33 @@ const _peerIdMapsUncached = async (sourceLocId, peerLocId) => {
 /** Short memos so a bulk re-send does not repeat the same work per product. */
 const _memo60 = new Map();
 const _peerLive = new Map();   // peerLiveItems below
-const memo60 = async (key, fn) => {
+// keepFor(value): how long this answer may be reused, in milliseconds (a minute when not given).
+// A group copy that held something back by name is kept for 5 seconds only (setMenuItemScope).
+const memo60 = async (key, fn, keepFor = null) => {
   const hit = _memo60.get(key);
-  if (hit && Date.now() - hit.at < 60_000) return hit.value;
+  if (hit && Date.now() - hit.at < hit.keep) return hit.value;
   const value = await fn();
-  _memo60.set(key, { at: Date.now(), value });
+  _memo60.set(key, { at: Date.now(), value, keep: keepFor ? keepFor(value) : 60_000 });
   return value;
 };
-export const clearShareMemos = () => { _memo60.clear(); _peerIdMapsMemo.clear(); _peerLive.clear(); };
+export const clearShareMemos = () => { _memo60.clear(); _peerIdMapsMemo.clear(); _peerLive.clear(); _toldNames.clear(); };
+
+/**
+ * Rule 12 words that are only worth saying once (15 Dec 2026 review): a copy that KEPT its name, or
+ * STAYED archived, is held back the same way on every later save and re-send while the clash stands.
+ * Saying it again after every price change taught staff to ignore warnings. So each one (this copy,
+ * this answer, this name, this clashing item) is said once in this Back Office tab. A new name, or
+ * a different clash, is new and is said. A copy that was not made at all ('skip') is always said on
+ * a share; an option that was linked to the site's own item is said until the link is in place
+ * (shareModifierGroupsToLocation).
+ */
+const _toldNames = new Set();
+const firstTelling = (copyId, check, name) => {
+  const key = `${copyId}|${check?.action}|${String(name || '').trim().toLowerCase()}|${check?.clash?.id}`;
+  if (_toldNames.has(key)) return false;
+  _toldNames.add(key);
+  return true;
+};
 
 /**
  * Rule 12 at the other site (lib/menuRules.js shareCopyNameCheck, 15 Dec 2026 review): the live
@@ -1640,6 +1659,10 @@ const shareModifierGroupsToLocation = async (groupIds, sourceLocId, peerLocId, o
   // A sub item copy that was not made because the peer has its own item of that name: the
   // option there is linked to that item (peer copy id -> the peer's own item id).
   const linkedInstead = new Map();
+  idMap.linkedInstead = linkedInstead;
+  // True when a name at the peer held anything back (words said or not): setMenuItemScope keeps
+  // such an answer for 5 seconds only, so a rename there and Share again is never refused on it.
+  idMap.heldBack = false;
   // 17 Oct 2026 (Multi site menu, round 2, design review blocker 1): the TARGET side gate. Before
   // anything is written at the peer, the database says (afresh) which option groups and sub items
   // head office manages THERE; every one is skipped, so a share, a re-send or an edit at the owning
@@ -1681,7 +1704,8 @@ const shareModifierGroupsToLocation = async (groupIds, sourceLocId, peerLocId, o
   };
 
   // Copy a sold-alone sub-item (menu_items row) to the peer. Returns peer item id.
-  const copySubItem = async (itemId) => {
+  // priorLinks(): the item ids the peer's copy of the group links to now (read once, when needed).
+  const copySubItem = async (itemId, priorLinks = async () => new Set()) => {
     if (!itemId) return null;
     const { data: si, error: siErr } = await supabase.from('menu_items').select('*')
       .eq('id', itemId).eq('location_id', sourceLocId).maybeSingle();
@@ -1749,18 +1773,24 @@ const shareModifierGroupsToLocation = async (groupIds, sourceLocId, peerLocId, o
     // Rule 12 at the peer (lib/menuRules.js shareCopyNameCheck, 15 Dec 2026 review): the copy never
     // makes a second item of one name there. No copy yet and the name is taken: none is made, and
     // the option there is linked to the peer's own item of that name (what it would find by name
-    // anyway). An existing copy keeps its name, or stays archived, rather than take a taken name.
+    // anyway). An ARCHIVED copy that would come back beside a live item of its name stays archived,
+    // is not written, and the option is linked to the live item the same way: left on the archived
+    // copy, the option took the live item's picture by name but its 86 and stock went to a row no
+    // screen loads. A live copy keeps its name rather than take a taken name.
+    // The words are said when something is new: an option not yet linked to the site's own item,
+    // or a kept name not yet told in this tab (firstTelling). A group save repeats none of them.
     const subName = itemDisplayName(SHARE_NAME_COLUMNS.some((k) => peerSub[k] !== undefined) ? peerSub : (existingSub || si)).trim();
     if (inNameRule({ type: peerSub.type })) {
       const { failed, check } = await peerNameCheck(peerLocId, { name: subName, type: peerSub.type, ownIds: [peerItemId], masterId: subMasterId,
         existing: existingSub, restoring: !!existingSub?.archived && peerSub.archived === false });
       if (failed) { unmappedSub.push(`sub item ${si.name} (the names there could not be checked, try again)`); seenItems.delete(peerItemId); return null; }
       if (check) {
-        const linked = check.action === 'skip';
-        nameTaken.push(shareNameWords({ venue: await venueNameOf(peerLocId), name: subName, check, existing: existingSub, subItemLinked: linked }));
+        idMap.heldBack = true;
+        const linked = check.action === 'skip' || check.action === 'keepArchived';
+        const isNew = linked ? !(await priorLinks()).has(check.clash.id) : firstTelling(peerItemId, check, subName);
+        if (isNew) nameTaken.push(shareNameWords({ venue: await venueNameOf(peerLocId), name: subName, check, existing: existingSub, subItemLinked: linked }));
         if (linked) { linkedInstead.set(peerItemId, check.clash.id); return check.clash.id; }
         if (check.action === 'keepName') keepCopyNames(peerSub, existingSub);
-        if (check.action === 'keepArchived') delete peerSub.archived;
       }
     }
     let { error: upErr } = await supabase.from('menu_items').upsert(peerSub, { onConflict: 'id' });
@@ -1795,6 +1825,15 @@ const shareModifierGroupsToLocation = async (groupIds, sourceLocId, peerLocId, o
       unmappedSub.push(`option group ${g.name || peerGid} (head office manages it there in the Multi site menu, so it was left as published)`);
       return;
     }
+    // What the peer's copy of this group links to now, read only when a name check needs it: an
+    // option already linked to the site's own item is not news, so its words are not said again.
+    let priorSet = null;
+    const priorLinks = async () => {
+      if (priorSet) return priorSet;
+      const { data: prior } = await supabase.from('modifier_groups').select('options').eq('id', peerGid).eq('location_id', peerLocId).maybeSingle();
+      priorSet = new Set((Array.isArray(prior?.options) ? prior.options : []).map((o) => o?.itemId).filter(Boolean));
+      return priorSet;
+    };
     const peerOptions = [];
     for (const opt of (Array.isArray(g.options) ? g.options : [])) {
       const peerOpt = { ...opt };
@@ -1803,7 +1842,7 @@ const shareModifierGroupsToLocation = async (groupIds, sourceLocId, peerLocId, o
         peerOpt.subGroupId = idMap.get(opt.subGroupId) || `${opt.subGroupId}_${peerSuffix}`;
       }
       if (opt?.itemId) {
-        const peerItemId = await copySubItem(opt.itemId);
+        const peerItemId = await copySubItem(opt.itemId, priorLinks);
         // Never the SOURCE venue's id at the peer: with no copy, the option stands
         // on its own (name and price still travel) and the miss is reported.
         if (peerItemId) peerOpt.itemId = peerItemId; else { delete peerOpt.itemId; unmappedSub.push(`sub-item ${opt.name || opt.itemId}`); }
@@ -2115,13 +2154,20 @@ export const setMenuItemScope = async (item, newScope, _depth = 0) => {
         const named = await peerNameCheck(peerLocId, { name: copyName, type: baseRow.type, ownIds: [peerId], masterId, existing: existingPeer, restoring });
         if (named.failed) { skippedPeers++; continue; }
         nameCheck = named.check;
-        if (nameCheck) nameTaken.push(shareNameWords({ venue: await venueNameOf(peerLocId), name: copyName, check: nameCheck, existing: existingPeer }));
+        // A copy not made is said on every share; a kept name or a copy kept archived once (firstTelling).
+        if (nameCheck && (nameCheck.action === 'skip' || firstTelling(peerId, nameCheck, copyName))) {
+          nameTaken.push(shareNameWords({ venue: await venueNameOf(peerLocId), name: copyName, check: nameCheck, existing: existingPeer }));
+        }
         if (nameCheck?.action === 'skip') continue;
       }
       // v5.5.877 (Bug 3): copy the modifier groups to THIS peer and get a
       // source→peer group-id map, then repoint assigned_modifier_groups so the
       // peer item references groups that actually exist at the peer location.
-      const modIdMap = await memo60(`groups:${allGroupIds.join(',')}|${peerLocId}|${newScope}|resend`, () => shareModifierGroupsToLocation(allGroupIds, sourceLocId, peerLocId, org_id, newScope, 'resend', managedRead));
+      // A group copy a name held back is reused for 5 seconds only (one bulk run), never for the
+      // minute: the venue renames its own item, presses Share again and must not get the old answer.
+      const modIdMap = await memo60(`groups:${allGroupIds.join(',')}|${peerLocId}|${newScope}|resend`,
+        () => shareModifierGroupsToLocation(allGroupIds, sourceLocId, peerLocId, org_id, newScope, 'resend', managedRead),
+        (m) => (m?.heldBack ? PEER_NAMES_FRESH_MS : 60_000));
       const rewriteAssigned = (assigned) => (Array.isArray(assigned) ? assigned : []).map(ag => {
         const gid = typeof ag === 'string' ? ag : ag?.groupId;
         if (!gid) return ag;
@@ -2394,7 +2440,7 @@ export const propagateScopedEdit = async (fullItem, changedKeys = null) => {
       if (named.failed) { failed.push({ id: sib.id, venue, error: 'the item names there could not be checked, so nothing was changed. Save it again in a minute' }); continue; }
       const { check } = named;
       if (check) {
-        nameTaken.push(shareNameWords({ venue, name: nextName, check, existing: sib }));
+        if (firstTelling(sib.id, check, nextName)) nameTaken.push(shareNameWords({ venue, name: nextName, check, existing: sib }));
         if (check.action === 'keepName') for (const k of SHARE_NAME_COLUMNS) delete patch[k];
         if (check.action === 'keepArchived') delete patch.archived;
       }
@@ -2422,16 +2468,24 @@ export const propagateScopedEdit = async (fullItem, changedKeys = null) => {
  * that has no copy here yet is re-sent by its owner. Categories and modifier
  * groups come with it, exactly as a share does. Sequential, like the bulk strip.
  */
-export const listSharedMastersMissingAt = async (locationId) => {
-  if (isMock || !supabase || !locationId) return [];
+/**
+ * 15 Dec 2026 review (rule 12): a master this venue already has its own live item of the same
+ * name for is never copied here (setMenuItemScope skips it), so it would be listed as "not here
+ * yet" for good and every Pull refused again. Those are split out as `held` (with the item here
+ * that has the name), for one plain line; `missing` is what a Pull can really bring in.
+ * Returns { missing, held: [{ master, clash }] }.
+ */
+export const readSharedMastersMissingAt = async (locationId) => {
+  const none = { missing: [], held: [] };
+  if (isMock || !supabase || !locationId) return none;
   const { data: here } = await supabase.from('locations').select('org_id').eq('id', locationId).maybeSingle();
-  if (!here?.org_id) return [];
+  if (!here?.org_id) return none;
   const { data: peers } = await supabase.from('locations').select('id').eq('org_id', here.org_id).neq('id', locationId);
   const peerIds = (peers || []).map((l) => l.id);
-  if (!peerIds.length) return [];
+  if (!peerIds.length) return none;
   const { data: masters, error } = await supabase.from('menu_items').select('*')
     .in('location_id', peerIds).in('scope', ['shared', 'global']).is('parent_id', null).eq('archived', false).limit(2000);
-  if (error) { console.warn('[listSharedMastersMissingAt]', error); return []; }
+  if (error) { console.warn('[listSharedMastersMissingAt]', error); return none; }
   const suffix = peerSuffixOf(locationId);
   const wantIds = (masters || []).map((m) => `${m.master_id || m.id}_${suffix}`);
   const present = [];
@@ -2439,8 +2493,17 @@ export const listSharedMastersMissingAt = async (locationId) => {
     const { data } = await supabase.from('menu_items').select('id').in('id', wantIds.slice(i, i + 200));
     for (const r of data || []) present.push(r.id);
   }
-  return missingMasters(masters, present, locationId);
+  const missing = missingMasters(masters, present, locationId);
+  if (!missing.length) return none;
+  const { rows: here2 } = await readAllRows(() => supabase.from('menu_items')
+    .select('id, name, menu_name, type, parent_id, archived, master_id')
+    .eq('location_id', locationId).eq('archived', false).order('id'));
+  // Names unreadable: every one is offered, as before (the share still checks each name itself).
+  if (!here2) return { missing, held: [] };
+  return splitHeldByName(missing, here2, locationId);
 };
+/** The masters a Pull can bring in here (readSharedMastersMissingAt's `missing`). */
+export const listSharedMastersMissingAt = async (locationId) => (await readSharedMastersMissingAt(locationId)).missing;
 
 export const pullSharedProductsTo = async (locationId, { onProgress, shouldStop } = {}) => {
   const targets = await listSharedMastersMissingAt(locationId);

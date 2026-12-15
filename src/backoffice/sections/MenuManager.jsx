@@ -45,9 +45,10 @@ import { matchGroups, matchItems, attachableItems, itemsCarrying, attachPatches,
 import { PIZZA_SIZES, PIZZA_BASES, PIZZA_CRUSTS, PIZZA_TOPPINGS } from '../../data/seed';
 import { allergenOptionsFor, foodLawWords } from '../../lib/foodLaw';
 import { supabase, isMock, getLocationId } from '../../lib/supabase';
-import { uploadProductImage, deleteProductImage, saveQuickScreenIds, readQuickScreenIds, setMenuItemScope, linkCategoryToMenu, unlinkCategoryFromMenu, fetchMenuCategoryLinks, listSharedMastersMissingAt, pullSharedProductsTo, masterTaxRatesForCopies } from '../../lib/db';
+import { uploadProductImage, deleteProductImage, saveQuickScreenIds, readQuickScreenIds, setMenuItemScope, linkCategoryToMenu, unlinkCategoryFromMenu, fetchMenuCategoryLinks, readSharedMastersMissingAt, pullSharedProductsTo, masterTaxRatesForCopies } from '../../lib/db';
 import { reportSave } from '../../lib/saveHealth';
 import { bulkScopeTargets, runBulkScope, bulkScopeWords, bulkScopeConfirmWords, bulkScopeResendWords } from '../../lib/bulkScope';
+import { heldByNameWords } from '../../lib/bulkScope';   // 15 Dec 2026: shared products a name holds back here
 import { rankQuickPicks, DAYPARTS } from '../../lib/quickRank';
 import { getLocationConfig } from '../../lib/locationTime';
 // v4.7.8: per-menu pricing tier UI (item-level)
@@ -1963,12 +1964,17 @@ function ItemsLibrary({ openItem = null } = {}) {
   const [bulkResend, setBulkResend] = useState(false);       // v5.9.57 — re-send products already at that level
   // v5.9.58: shared products from the organisation's OTHER venues that have no copy here yet.
   const [missingShared, setMissingShared] = useState(null);   // null = not asked yet
+  // 15 Dec 2026 (rule 12): shared products this venue has its own item of the same name for. A
+  // share never copies them here, so they are not offered for Pull; one plain line says why.
+  const [heldShared, setHeldShared] = useState([]);
   const [pullRun, setPullRun] = useState(null);
   useEffect(() => {
     let alive = true;
     const loc = tabVenue();
-    if (!loc) { setMissingShared([]); return undefined; }
-    listSharedMastersMissingAt(loc).then((m) => { if (alive) setMissingShared(m); }).catch(() => { if (alive) setMissingShared([]); });
+    if (!loc) { setMissingShared([]); setHeldShared([]); return undefined; }
+    readSharedMastersMissingAt(loc)
+      .then((r) => { if (alive) { setMissingShared(r.missing); setHeldShared(r.held); } })
+      .catch(() => { if (alive) { setMissingShared([]); setHeldShared([]); } });
     return () => { alive = false; };
   }, [menuItems.length]);
   const bulkScopeStop = useRef(false);
@@ -2341,6 +2347,11 @@ function ItemsLibrary({ openItem = null } = {}) {
               </button>
             )}
             <span style={{ fontSize:15, color:'var(--t4) ' }}>{missingShared.slice(0,4).map(m=>m.menu_name||m.name).join(', ')}{missingShared.length>4?'…':''}</span>
+          </div>
+        )}
+        {heldShared.length > 0 && (
+          <div style={{ padding:'8px 12px', borderBottom:'1px solid var(--bdr)', fontSize:15, color:'var(--t3)', flexShrink:0 }}>
+            {heldByNameWords(heldShared)}
           </div>
         )}
 

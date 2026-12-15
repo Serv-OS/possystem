@@ -590,7 +590,8 @@ export function shareCopyNameCheck(peerRows, { name, type = 'simple', ownIds = [
 
 /**
  * Plain words for shareCopyNameCheck. venue: the other site's name. subItemLinked: a sub item copy
- * that was not made, whose option there now uses the site's own item of that name.
+ * that was not made (skip) or stays archived (keepArchived), whose option there now uses the
+ * site's own item of that name.
  */
 export function shareNameWords({ venue, name, check, existing = null, subItemLinked = false }) {
   const at = String(venue || 'the other site').trim();
@@ -608,7 +609,7 @@ export function shareNameWords({ venue, name, check, existing = null, subItemLin
     return `The copy at ${at} kept its name${was ? ` "${was}"` : ''}: ${at} already has its own ${kind} called "${other}". ${rule} Rename one of them, then save again.`;
   }
   if (check?.action === 'keepArchived') {
-    return `The copy of "${shown}" at ${at} stays archived: ${at} already has a live ${kind} called "${other}". ${rule} Rename one of them, then share again.`;
+    return `The copy of "${shown}" at ${at} stays archived: ${at} already has a live ${kind} called "${other}"${subItemLinked ? ', so the option there uses that one' : ''}. ${rule} Rename one of them, then share again.`;
   }
   return '';
 }

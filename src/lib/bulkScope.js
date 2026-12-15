@@ -18,7 +18,7 @@
  * child or a sub-item, which inherit), never archived, and only those that are
  * not already at the target scope.
  */
-import { isOptionOnlyItem, shareNameTakenSummary } from './menuRules.js';
+import { isOptionOnlyItem, shareNameTakenSummary, shareCopyNameCheck, itemDisplayName } from './menuRules.js';
 
 export function bulkScopeTargets(items, scope, { includeSame = false } = {}) {
   return (items || []).filter((i) => i && !i.archived && !i.parentId && !isOptionOnlyItem(i)   // v5.9.75: a sold-alone sub item is a product
@@ -112,4 +112,42 @@ export function missingMasters(masters, presentIds, venueId) {
     && (!m.master_id || m.master_id === m.id)
     && String(m.location_id) !== String(venueId)
     && !present.has(`${m.id}_${suffix}`));
+}
+
+/**
+ * Rule 12 (lib/menuRules.js shareCopyNameCheck, 15 Dec 2026 review): of the masters missing at a
+ * venue, the ones the venue already has its own live item of that name for. A share never copies
+ * those there ('skip'), so they were listed as "not here yet" for good and every Pull was refused
+ * again. The same check the share makes, on the same names, so the two never disagree.
+ *   masters    missingMasters' answer
+ *   venueRows  the venue's live items (id, name, menu_name, type, parent_id, archived, master_id)
+ * Returns { missing, held: [{ master, clash }] }: missing is what a Pull can bring in.
+ */
+export function splitHeldByName(masters, venueRows, venueId) {
+  const suffix = String(venueId || '').slice(-8);
+  const missing = [];
+  const held = [];
+  for (const m of masters || []) {
+    if (!m) continue;
+    const masterId = m.master_id || m.id;
+    const check = shareCopyNameCheck(venueRows, { name: itemDisplayName(m).trim(), type: m.type || 'simple', ownIds: [`${masterId}_${suffix}`], masterId });
+    if (check?.action === 'skip') held.push({ master: m, clash: check.clash });
+    else missing.push(m);
+  }
+  return { missing, held };
+}
+
+/** One plain line for splitHeldByName's held list ('' when there are none). */
+export function heldByNameWords(held) {
+  const list = (Array.isArray(held) ? held : []).filter((h) => h && h.master);
+  if (!list.length) return '';
+  const rule = 'Two items at one site cannot share a name.';
+  if (list.length === 1) {
+    const name = itemDisplayName(list[0].master).trim();
+    const own = itemDisplayName(list[0].clash).trim() || name;
+    return `"${name}" is shared from another venue, but this venue already has its own item called "${own}", so it was not copied here. ${rule} Rename one of them to get both.`;
+  }
+  const names = list.map((h) => itemDisplayName(h.master).trim());
+  const shown = names.length > 5 ? `${names.slice(0, 5).join(', ')} and ${names.length - 5} more` : names.join(', ');
+  return `${list.length} shared products from your other venues were not copied here, because this venue already has its own item of the same name: ${shown}. ${rule} Rename one of each pair to get both.`;
 }
