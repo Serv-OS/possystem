@@ -25,6 +25,7 @@ import { fetchInventoryItems, fetchUsageByWeekday } from '../../../lib/stock/dat
 import { planBatch, produceBatch, fetchBatches , ensureTodaysPlannedBatches, completePlannedBatch } from '../../../lib/stock/production';
 import { PageHeader, PrimaryBtn, ReportTable, Tag } from '../reports/reportKit';
 import { Money } from '../stock/SiteMoney';
+import { blockedByHow, howNote, TO_ORDER_TAG } from '../../../lib/stock/batchHowRules';
 
 const field = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize:16, outline: 'none', boxSizing: 'border-box' };
 const lbl = { display: 'block', fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 5 };
@@ -32,7 +33,9 @@ const lbl = { display: 'block', fontSize:15, fontWeight: 700, color: 'var(--t3)'
 // v5.11.89 (multi site stock Drop 1): siteId is the picker's site (always the signed in venue for a one
 // site company). All three reads and every production call name it, so a batch completed with the
 // picker on another site is found and posted THERE (completePlannedBatch read the signed in venue).
-export default function BatchesSite({ siteId = null } = {}) {
+// loadHow (multi site companies only, from BatchesSiteHow.jsx): reads how this site gets each made item, so
+// New batch can refuse a made to order item. Left out, the screen is exactly what it was.
+export default function BatchesSite({ siteId = null, loadHow = null } = {}) {
   // 5.12.57: this site's money (its own currency, not the signed in venue's), in place of the imports.
   const { money, currencySymbol, code: cur } = useSiteMoney(siteId);
   // v5.5.931 — "needed today" suggestion inputs
@@ -126,6 +129,7 @@ export default function BatchesSite({ siteId = null } = {}) {
   const [lot, setLot] = useState('');
   const [expiry, setExpiry] = useState('');
   const [busy, setBusy] = useState(false);
+  const [modes, setModes] = useState({});   // site item id to bought | batches | to_order
 
   const reload = useCallback(async () => {
     const loc = locId || getActiveLocationSync() || await getLocationId().catch(() => null);
@@ -133,15 +137,24 @@ export default function BatchesSite({ siteId = null } = {}) {
     const [{ data: recs }, { data: its }, c, { data: bs }] = await Promise.all([
       fetchRecipes(loc), fetchInventoryItems(loc), buildCostingCtx(loc), fetchBatches(loc),
     ]);
-    setRecipes((recs || []).filter(r => r.recipeType !== 'MENU' && r.outputItemId));
+    const made = (recs || []).filter(r => r.recipeType !== 'MENU' && r.outputItemId);
+    setRecipes(made);
+    if (typeof loadHow === 'function') {
+      let m = {};
+      try { m = (await loadHow(loc, made.map(r => r.outputItemId))) || {}; } catch { m = {}; }
+      setModes(m);
+    }
     setItems(its || []); setCtx(c); setBatches(bs || []); setLoading(false);
-  }, [locId]);
+  }, [locId, loadHow]);
   // eslint-disable-next-line react-hooks/set-state-in-effect, react-hooks/exhaustive-deps
   useEffect(() => { reload(); }, []);
 
   const itemName = useCallback((id) => items.find(i => i.id === id)?.name || '—', [items]);
   const recipe = useMemo(() => recipes.find(r => r.id === recipeId) || null, [recipes, recipeId]);
   const actualQty = qty === '' ? (recipe?.yieldQty ?? 0) : Number(qty);
+  // made to order at this site: no batch can be logged (a sale takes the ingredients); bought in: allowed, one line
+  const blocked = blockedByHow(recipe, modes);
+  const how = howNote(recipe, modes, recipe ? itemName(recipe.outputItemId) : '');
 
   const plan = useMemo(() => {
     if (!recipe) return null;
@@ -174,6 +187,7 @@ export default function BatchesSite({ siteId = null } = {}) {
 
   const produce = async () => {
     if (!recipe) { showToast?.('Pick a recipe', 'error'); return; }
+    if (blocked) { showToast?.(how?.words || 'This item is made to order here, so a batch cannot be logged.', 'error'); return; }
     if (!(actualQty > 0)) { showToast?.('Enter an output quantity', 'error'); return; }
     setBusy(true);
     const { error } = await produceBatch({ recipeId: recipe.id, actualQty, outputUnit: recipe.yieldUnit, lotCode: lot, expiryAt: expiry || null }, locId);
@@ -270,7 +284,7 @@ export default function BatchesSite({ siteId = null } = {}) {
                   {recipes.map(r => {
                     const item = itemName(r.outputItemId);
                     const showRecipe = r.name && item !== '—' && r.name.trim().toLowerCase() !== item.trim().toLowerCase();
-                    return <option key={r.id} value={r.id}>{item !== '—' ? item : r.name}{showRecipe && item !== '—' ? ` (${r.name})` : ''}</option>;
+                    return <option key={r.id} value={r.id}>{item !== '—' ? item : r.name}{showRecipe && item !== '—' ? ` (${r.name})` : ''}{blockedByHow(r, modes) ? TO_ORDER_TAG : ''}</option>;
                   })}
                 </select>
               </div>
@@ -279,7 +293,11 @@ export default function BatchesSite({ siteId = null } = {}) {
               <div><label style={lbl}>Use-by</label><input type="date" value={expiry} onChange={e => setExpiry(e.target.value)} style={field} /></div>
             </div>
 
-            {recipe && plan && !plan.error && (
+            {how && (
+              <div role="status" style={{ marginTop: 12, fontSize:16, color: how.tone === 'warn' ? 'var(--amb,#e8a020)' : 'var(--t3)' }}>{how.words}</div>
+            )}
+
+            {recipe && plan && !plan.error && !blocked && (
               <div style={{ marginTop: 16, background: 'var(--bg2)', border: '1px solid var(--bdr)', borderRadius: 9, padding: 14 }}>
                 <div style={{ display: 'flex', gap: 26, marginBottom: 10, flexWrap: 'wrap' }}>
                   <Stat label="Batch cost" value={money(plan.totalCost)} />
@@ -300,7 +318,7 @@ export default function BatchesSite({ siteId = null } = {}) {
             {plan?.error && <div style={{ marginTop: 12, fontSize:15, color: 'var(--red)' }}>{plan.error}</div>}
 
             <div style={{ marginTop: 16 }}>
-              <PrimaryBtn onClick={produce} disabled={busy || !recipe || !(actualQty > 0)}>
+              <PrimaryBtn onClick={produce} disabled={busy || !recipe || !(actualQty > 0) || blocked}>
                 {busy ? 'Producing…' : 'Produce batch'}
               </PrimaryBtn>
             </div>

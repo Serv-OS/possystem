@@ -8,13 +8,15 @@
  *   All sites or a group  BatchHowGrid: batch and prep recipes by site, one choice per site
  *                         (Bought in, Made in batches here, Made to order here)
  *   one site picked       BatchesSite for that site inside BatchSiteTools (Prep list, Print labels),
- *                         keyed on the site so its mount loads run again on a picker change
+ *                         keyed on the site so its mount loads run again on a picker change. It goes
+ *                         through BatchesSiteHow, which lets New batch refuse a made to order item.
  *
  * No StockSiteGate: on All sites the router shows the company view.
  */
 
 import { useStockScope } from '../StockScope';
 import BatchesSite from './produce/BatchesSite';
+import BatchesSiteHow from './produce/BatchesSiteHow';
 import BatchHowGrid from './produce/BatchHowGrid';
 import BatchSiteTools from './produce/BatchSiteTools';
 
@@ -23,5 +25,5 @@ export default function Batches({ orgCtx = null, siteId = null } = {}) {
   if (!sc.ready) return <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>Loading…</div>;
   if (!sc.multi) return <BatchSiteTools siteId={siteId || sc.oneSite?.id || null} orgCtx={orgCtx}><BatchesSite siteId={siteId} /></BatchSiteTools>;
   if (!sc.oneSite) return <BatchHowGrid orgCtx={orgCtx} />;
-  return <BatchSiteTools siteId={sc.oneSite.id} orgCtx={orgCtx}><BatchesSite key={sc.oneSite.id} siteId={sc.oneSite.id} /></BatchSiteTools>;
+  return <BatchSiteTools siteId={sc.oneSite.id} orgCtx={orgCtx}><BatchesSiteHow key={sc.oneSite.id} siteId={sc.oneSite.id} /></BatchSiteTools>;
 }
