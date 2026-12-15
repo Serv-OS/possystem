@@ -2,7 +2,8 @@
 --
 -- ############################################################################
 -- #  OPS DB ONLY   project ref  tbetcegmszzotrwdtqhi                          #
--- #  Peter runs this by hand, AFTER 20270129a. Changes ONE function. No      #
+-- #  Peter runs this by hand, AFTER 20270129a (step 5 of the release order   #
+-- #  in 20270129a: 5.12.304 live first). Changes ONE function. No            #
 -- #  table. Safe to run twice, safe during service. One paste is one         #
 -- #  transaction.                                                            #
 -- ############################################################################

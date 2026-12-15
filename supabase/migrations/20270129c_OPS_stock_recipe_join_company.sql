@@ -5,6 +5,7 @@
 -- #  Peter runs this by hand. ADDS ONE function. Changes no other function,  #
 -- #  no table and no row. Safe to run twice, safe during service. One paste  #
 -- #  is one transaction. It does not need 20270129a or 20270129b.            #
+-- #  Run it any time after 5.12.304 is live (release order in 20270129a).    #
 -- ############################################################################
 --
 -- WHY (5.12.304, the owner's rule, 14 Dec 2026: no feature only for many sites): a one site company's

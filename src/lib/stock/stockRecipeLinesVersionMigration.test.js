@@ -133,3 +133,9 @@ test('the files are plain ASCII with no long dashes, and the rig proof runs the 
   assert.match(rig, /20270129d_OPS_stock_recipe_lines_version_ROLLBACK\.sql/);
   assert.match(rig, /device A's older Save is refused/);
 });
+
+test('the file says it runs before 5.12.304 goes live, so the one site Swap is never undone by an older Save (review)', () => {
+  assert.match(UP, /RUN IT BEFORE 5\.12\.304 GOES LIVE \(step 1 of the release order below\)/);
+  assert.match(UP, /1\. Run 20270129d\. It writes no row and changes nothing on live/);
+  assert.match(UP, /-- HOW IT RUNS\n-- {3}Before 5\.12\.304 is merged \(step 1 above\)\./);
+});

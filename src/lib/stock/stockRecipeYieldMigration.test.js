@@ -270,3 +270,53 @@ test('both files are plain ASCII, Ops only, one paste each, and say what they do
   assert.match(UP, /ROLLBACK: 20270129a_OPS_stock_recipe_yield_ROLLBACK\.sql/);
   assert.match(UP, /NOTHING ON LIVE CHANGES WHEN THIS RUNS/);
 });
+
+test('the release order is in the file: 5.12.304 live before 20270129a, 20270129d before the deploy (review)', () => {
+  // The 5.12.303 screens show the whole recipe as the plate and their import saves 'Qty per portion' as the
+  // whole line, so the file must not run before 5.12.304 is live; and the one site Swap needs 20270129d.
+  const C = mig('20270129c_OPS_stock_recipe_join_company.sql');
+  const D = mig('20270129d_OPS_stock_recipe_lines_version.sql');
+  const B = mig('20270129b_OPS_stock_recipe_card_portions.sql');
+  for (const [name, sql] of [['20270129a', UP], ['20270129d', D]]) {
+    const order = sql.slice(sql.indexOf('-- RELEASE ORDER'), sql.indexOf('-- HOW IT RUNS'));
+    assert.ok(order.length > 0, `${name}: the release order`);
+    const steps = ['1. Run 20270129d', '2. Merge and deploy 5.12.304', '3. Reload the Back Office and check it shows 5.12.304', '4. Run 20270129a', '5. Run 20270129b'];
+    let at = -1;
+    for (const step of steps) { const i = order.indexOf(step); assert.ok(i > at, `${name}: ${step}, in order`); at = i; }
+    assert.match(order, /20270129c can run at any time after step 2/);
+  }
+  assert.match(UP, /-- HOW IT RUNS\n-- {3}Only once 5\.12\.304 is live \(step 4 above\)\./);
+  assert.match(D, /RUN IT BEFORE 5\.12\.304 GOES LIVE/);
+  assert.match(B, /AFTER 20270129a \(step 5 of the release order/);
+  assert.match(C, /Run it any time after 5\.12\.304 is live/);
+});
+
+test('the rollback check row counts and names the dishes of more than 1 portion it makes take every line in full (review)', () => {
+  // After the rollback a dish saved as 4 portions (its lines the amounts for all 4) takes every line on each
+  // sale. The forward file counts those POS links (pos_links_not_1_portion); the rollback must too.
+  const check = DOWN.slice(DOWN.indexOf('-- THE CHECK ROW'));
+  assert.match(check, /\(select count\(\*\) from _yield_rollback_links\)::integer as pos_links_not_1_portion,/);
+  assert.match(check, /as not_1_portion_dishes;/);
+  assert.match(check, /limit 20/);
+  // counted before any body changes and before stock_recipe_portions goes, with the rule written out
+  const links = DOWN.indexOf('create temp table _yield_rollback_links on commit drop as');
+  assert.ok(links > 0 && links < DOWN.indexOf('create or replace function public.stock_explode_lines('));
+  assert.ok(links < DOWN.indexOf('drop function if exists public.stock_recipe_portions'));
+  const rule = DOWN.slice(links, DOWN.indexOf(';', links));
+  assert.match(rule, /from menu_item_recipes m\s+join recipes r on r\.id = m\.recipe_id and r\.archived_at is null/);
+  assert.doesNotMatch(rule, /stock_recipe_portions\(/, 'a second run with the function gone still reads');
+  // the written out rule is the browser's for every yield the screens save
+  const portionsOf = (qty, unit) => {
+    const u = String(unit ?? '').trim().toLowerCase();
+    if (!(qty > 0)) return 1;
+    if (u === '' || u === 'each') return qty;
+    if (u === 'dozen') return qty * 12;
+    return 1;
+  };
+  for (const [q, u] of [[4, 'each'], [1, 'each'], [2, 'dozen'], [10, 'l'], [4, 'kg'], [0, 'each'], [null, null], [3, ''], [1, 'EACH ']]) {
+    assert.equal(portionsOf(q, u) !== 1, recipePortions(q, u) !== 1, `${q} ${u}`);
+  }
+  // the header says what to do first
+  assert.match(DOWN, /BEFORE YOU RUN IT/);
+  assert.match(DOWN, /set each one back to 1 portion with the amounts for 1 plate/);
+});

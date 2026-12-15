@@ -5,6 +5,7 @@
 -- #  Peter runs this by hand. Changes ONE function. No table, no row.        #
 -- #  Safe to run twice, safe during service. One paste is one transaction.   #
 -- #  It does not need 20270129a, 20270129b or 20270129c.                     #
+-- #  RUN IT BEFORE 5.12.304 GOES LIVE (step 1 of the release order below).   #
 -- ############################################################################
 --
 -- WHY (5.12.304, review of the one site recipe tools): a one site company's Recipes screen now has Swap an
@@ -36,8 +37,20 @@
 -- only the lines of a site recipe moves that site recipe's version, so a screen holding the recipe from
 -- before is told someone saved first instead of writing old lines back.
 --
+-- RELEASE ORDER (5.12.304; the same in 20270129a, b, c and d):
+--   1. Run 20270129d. It writes no row and changes nothing on live, and the one site Swap an ingredient
+--      that 5.12.304 brings needs it: without it a Save from a second screen can undo a swap.
+--   2. Merge and deploy 5.12.304.
+--   3. Reload the Back Office and check it shows 5.12.304.
+--   4. Run 20270129a. Not before step 3: the 5.12.303 screens show the whole recipe as the plate, and
+--      their import saves 'Qty per portion' as the whole line, so a dish of 4 portions saved on them
+--      after this file would take a quarter of its stock on each sale.
+--   5. Run 20270129b (it reads the function 20270129a adds).
+--   20270129c can run at any time after step 2 (until it runs, the one site screen says a recipe with no
+--   company record needs a database update).
+--
 -- HOW IT RUNS
---   Paste the whole file into the SQL editor and run it once. If the body is not the text this file was
+--   Before 5.12.304 is merged (step 1 above). Paste the whole file into the SQL editor and run it once. If the body is not the text this file was
 --   written against: 'A stock function changed since this file was written. Ask Claude for a new file.'
 --   and nothing changes. The check row is the last thing shown. Paste it back.
 -- ROLLBACK: 20270129d_OPS_stock_recipe_lines_version_ROLLBACK.sql (the 20261021a body word for word).

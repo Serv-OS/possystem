@@ -12,7 +12,7 @@ zsh supabase/tests/recipe_yield/run.sh <dir> <port>
 node --test src/lib/stock/stockRecipeYieldMigration.test.js src/lib/stock/recipeYield.test.js
 ```
 
-Exit code 0 only when every check holds. Last run (14 Dec 2026): `PASS: 74/74 checks`.
+Exit code 0 only when every check holds. Last run (15 Dec 2026): `PASS: 76/76 checks`.
 
 ## What it does
 
@@ -47,11 +47,13 @@ The checks, in order:
    because a function with a search path is never inlined (about 2 microseconds a recipe line). The
    first version of the file called it 8 times for the same basket.
 5. the plate: stock_recipe_cost 17.40 for the recipe, 4.35 a plate (4.60 to go); the browser's costing.js
-   gives the same to the cent; stock_plate_costs 4.35; the daily row 4.35 and GP 56.5% on 10.00 net
+   gives the same to the cent (with the screens' portions rule on, as once stock_recipe_portions answers);
+   stock_plate_costs 4.35; the daily row 4.35 and GP 56.5% on 10.00 net
 6. the forecast: 20 Lasagne a day need 5 kg pasta, 10 l Bolognese, 2.5 kg mozzarella (3 kg beef through
    the batch); the prep plan makes 1 batch of 10 l a day; neither function changed
 7. Yield 1 is today: every other figure written down is the same text before and after the file
-8. the rollback: the live md5 back, every figure as before the file (the Lasagne too), a second
-   rollback, then the file again
+8. the rollback: its check row names the dish of more than 1 portion that now takes every line in full
+   (`t|t|1|RY Lasagne (Location 2)`), the live md5 back, every figure as before the file (the Lasagne
+   too), a second rollback, then the file again
 9. a real sale through the drainer: the stock movements (250 g a Lasagne, 1 box to go) and the
    theoretical cost (4.35 a plate in stock_sale_takes and sales_day_sums.theo_cost; 17.40 for Yield 1)

@@ -49,9 +49,21 @@
 -- dishes, all 1 each). For 1 portion every changed expression is the old one, word for word, so the
 -- answers are the same to the last digit. The check row shows pos_links_not_1_portion: 0 on live.
 --
+-- RELEASE ORDER (5.12.304; the same in 20270129a, b, c and d):
+--   1. Run 20270129d. It writes no row and changes nothing on live, and the one site Swap an ingredient
+--      that 5.12.304 brings needs it: without it a Save from a second screen can undo a swap.
+--   2. Merge and deploy 5.12.304.
+--   3. Reload the Back Office and check it shows 5.12.304.
+--   4. Run 20270129a. Not before step 3: the 5.12.303 screens show the whole recipe as the plate, and
+--      their import saves 'Qty per portion' as the whole line, so a dish of 4 portions saved on them
+--      after this file would take a quarter of its stock on each sale.
+--   5. Run 20270129b (it reads the function 20270129a adds).
+--   20270129c can run at any time after step 2 (until it runs, the one site screen says a recipe with no
+--   company record needs a database update).
+--
 -- HOW IT RUNS
---   Paste the whole file into the SQL editor and run it once. If a body is not the text this file was
---   written against: 'A stock function changed since this file was written. Ask Claude for a new
+--   Only once 5.12.304 is live (step 4 above). Paste the whole file into the SQL editor and run it
+--   once. If a body is not the text this file was written against: 'A stock function changed since this file was written. Ask Claude for a new
 --   file.' and nothing changes. The check row is the last thing shown. Paste it back.
 -- ROLLBACK: 20270129a_OPS_stock_recipe_yield_ROLLBACK.sql (the four old bodies word for word, then the
 -- new function goes). ASCII only.

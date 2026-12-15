@@ -145,6 +145,8 @@ ok "$(cost 'RY Lasagne' "'takeaway'")" '18.4000|4.6000|4' 'stock_recipe_cost to 
 ok "$(cost 'RY Lasagne one' null)" '17.4000|17.4000|1' 'Yield 1: the plate is the total'
 JS=$(cd $REPO && node --input-type=module -e "
 import { computeRecipe } from './src/lib/stock/costing.js';
+import { setPortionsRuleLive } from './src/lib/stock/portionsRule.js';
+setPortionsRuleLive(true);   // the screens' rule once stock_recipe_portions answers (20270129a has run here)
 const it = (id, kind, baseUnit, currentCost) => ({ id, kind, baseUnit, currentCost, itemConversions: [] });
 const ctx = { itemsById: { p: it('p', 'PURCHASED', 'g', 0.004), m: it('m', 'PURCHASED', 'g', 0.012), x: it('x', 'PURCHASED', 'each', 0.25), b: it('b', 'PURCHASED', 'g', 0.009), t: it('t', 'PURCHASED', 'g', 0.002), o: it('o', 'MADE', 'ml', null) },
   recipesByOutputItem: { o: { outputItemId: 'o', yieldQty: 10, yieldUnit: 'l', lines: [{ componentItemId: 'b', qty: 3, unit: 'kg' }, { componentItemId: 't', qty: 5, unit: 'kg' }] } } };
@@ -191,7 +193,7 @@ ok "$(same before after prep "not like 'RY %'")" 0 "every other prep plan row: t
 
 echo "\n8. The rollback, then the file again"
 rb=$($P -d $DB -1 -f $RB 2>&1 | tail -1)
-ok "$rb" 't|t' 'the rollback check row: the bodies back, the helper gone'
+ok "$rb" 't|t|1|RY Lasagne (Location 2)' 'the rollback check row: the bodies back, the helper gone, and the one dish of 4 portions named (it now takes every line in full)'
 ok "$(md5of 'stock_explode_lines(uuid,jsonb,text,text)')" 437f972860fe2da0f55bb9c98d2e4dca 'stock_explode_lines: the live md5 again'
 ok "$(md5of 'stock_recipe_cost(uuid,uuid[],text)')" d2ad20dabdac0a050c726f6ac8edca51 'stock_recipe_cost: the live md5 again'
 ok "$(md5of 'stock_plate_costs(uuid,text,integer)')" 807163794582a7ea0c59e903ffeb1bce 'stock_plate_costs: the 20261025a md5 again'
@@ -199,7 +201,7 @@ ok "$(md5of 'stock_co__cost_rows(uuid[],uuid[],date)')" 1c3d20f27439425cd1b730e7
 ok "$(q "select proacl::text from pg_proc where oid = 'public.stock_plate_costs(uuid,text,integer)'::regprocedure")" '{postgres=X/postgres,authenticated=X/postgres}' 'grants as before'
 q "select ry_snap_pg('back')" >/dev/null; as "select ry_snap_login('back')" >/dev/null
 for k in explode basket refund daily cost plate forecast prep; do ok "$(same before back $k)" 0 "after the rollback, every $k figure is the one before the file (the Lasagne too)"; done
-ok "$($P -d $DB -1 -f $RB 2>&1 | tail -1)" 't|t' 'a second rollback runs and says the same'
+ok "$($P -d $DB -1 -f $RB 2>&1 | tail -1)" 't|t|1|RY Lasagne (Location 2)' 'a second rollback runs and says the same'
 ok "$($P -d $DB -1 -f $MIG 2>&1 | tail -1)" "$row" 'the file again after the rollback'
 
 echo "\n9. A real sale through the drainer: the stock taken and the theoretical cost"

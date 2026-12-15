@@ -5,6 +5,17 @@
 -- once for each one sold, whatever the Yield says, as before 20270129a. OPS DB ONLY. No table.
 -- Safe to run twice. One paste is one transaction. ASCII only. Run 20270129b's rollback first if
 -- 20270129b ran (its recipe card reads the portions): this file stops, changing nothing, until it has.
+--
+-- BEFORE YOU RUN IT (5.12.304 review): a dish saved as 4 portions holds the amounts for all 4 in its
+-- lines. After this rollback each sale of it takes every line in full, 4 times the stock, and its plate
+-- cost is the whole recipe. So first list them (the same count as 20270129a's pos_links_not_1_portion):
+--   select l.name as site, m.menu_item_id, r.name as recipe, r.yield_qty, r.yield_unit
+--     from menu_item_recipes m join recipes r on r.id = m.recipe_id and r.archived_at is null
+--     join locations l on l.id = r.location_id
+--    where public.stock_recipe_portions(r.yield_qty, r.yield_unit) <> 1 order by 1, 3;
+-- and set each one back to 1 portion with the amounts for 1 plate. The check row counts what is left:
+-- pos_links_not_1_portion and the first 20 of them by name (not_1_portion_dishes). 0 and empty means no
+-- dish takes more after the rollback. Open Back Office tabs follow within 5 minutes (portionsRule.js).
 
 do $guard$
 begin
@@ -53,6 +64,16 @@ select c.id from stock_co_recipes c
  where c.archived_at is null and c.yield_qty > 0
    and ((lower(btrim(coalesce(c.yield_unit, ''))) in ('', 'each') and c.yield_qty <> 1)
         or (lower(btrim(coalesce(c.yield_unit, ''))) = 'dozen' and c.yield_qty * 12 <> 1));
+
+-- The POS links whose recipe makes more than 1 portion, counted before anything changes (the rule
+-- written out, so a second run with stock_recipe_portions gone still reads). Shown in the check row.
+create temp table _yield_rollback_links on commit drop as
+select l.name as site, r.name as recipe from menu_item_recipes m
+  join recipes r on r.id = m.recipe_id and r.archived_at is null
+  left join locations l on l.id = r.location_id
+ where r.yield_qty > 0
+   and ((lower(btrim(coalesce(r.yield_unit, ''))) in ('', 'each') and r.yield_qty <> 1)
+        or (lower(btrim(coalesce(r.yield_unit, ''))) = 'dozen' and r.yield_qty * 12 <> 1));
 
 -- stock_explode_lines: the 20261023a text, word for word (md5 437f972860fe2da0f55bb9c98d2e4dca).
 create or replace function public.stock_explode_lines(p_loc uuid, p_lines jsonb, p_order_type text, p_qty_key text default 'qty')
@@ -356,10 +377,14 @@ drop function if exists public.stock_recipe_portions(numeric, text);
 
 notify pgrst, 'reload schema';
 
--- THE CHECK ROW: bodies_back t, portions_gone t.
+-- THE CHECK ROW: bodies_back t, portions_gone t, pos_links_not_1_portion 0 and not_1_portion_dishes empty.
+-- A count above 0 names the dishes that now take every line in full on each sale (see BEFORE YOU RUN IT).
 select (select count(*) from pg_proc p
          where (p.oid = to_regprocedure('public.stock_explode_lines(uuid,jsonb,text,text)') and md5(p.prosrc) = '437f972860fe2da0f55bb9c98d2e4dca')
             or (p.oid = to_regprocedure('public.stock_recipe_cost(uuid,uuid[],text)') and md5(p.prosrc) = 'd2ad20dabdac0a050c726f6ac8edca51')
             or (p.oid = to_regprocedure('public.stock_plate_costs(uuid,text,integer)') and md5(p.prosrc) = '807163794582a7ea0c59e903ffeb1bce')
             or (p.oid = to_regprocedure('public.stock_co__cost_rows(uuid[],uuid[],date)') and md5(p.prosrc) = '1c3d20f27439425cd1b730e7a7a10fd4')) = 4 as bodies_back,
-       to_regprocedure('public.stock_recipe_portions(numeric,text)') is null as portions_gone;
+       to_regprocedure('public.stock_recipe_portions(numeric,text)') is null as portions_gone,
+       (select count(*) from _yield_rollback_links)::integer as pos_links_not_1_portion,
+       coalesce((select string_agg(x.recipe || ' (' || coalesce(x.site, 'no site') || ')', ', ' order by x.site, x.recipe)
+                   from (select * from _yield_rollback_links order by site, recipe limit 20) x), '') as not_1_portion_dishes;
