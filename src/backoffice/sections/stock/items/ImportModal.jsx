@@ -21,6 +21,8 @@
  * 5.12.100: a file of unit bridges too ('30 oz of this item = 40 fl oz'): one bridge a line, checked and
  * imported like the rest; the item's cost at each site follows.
  *
+ * hideSites (14 Dec 2026): a one site company has no Sites choice to make; new items start at its one site.
+ *
  * Used by Stock items (Import) and a supplier's Items tab ('Import price list': kind
  * 'supplier_item', and that supplier for every row that names none).
  */
@@ -44,7 +46,7 @@ const ACTION = {
 const SOURCES = [{ value: 'csv', label: 'Import CSV' }, { value: 'nory_marketman', label: 'Import from Nory or MarketMan' }];
 const rowName = (d) => d?.name || d?.item || d?.supplier_product_name || d?.supplier || '';
 
-export default function ImportModal({ orgId, sites, kind = null, source = null, supplier = null, onClose, onStarted = null }) {
+export default function ImportModal({ orgId, sites, kind = null, source = null, supplier = null, hideSites = false, onClose, onStarted = null }) {
   const sc = useStockScope();
   // 5.12.57: the company's own venue decides how units and tax read (a US venue: US gallons, 'tax')
   const unitPicks = useUnitPicks(sc.homeSite || null);
@@ -222,7 +224,7 @@ export default function ImportModal({ orgId, sites, kind = null, source = null, 
               }} />
           </div>
           {checkNext && step === 'check' && <Btn small onClick={() => readCheck(jobId, checkNext)}>Show more</Btn>}
-          {step === 'check' && (
+          {step === 'check' && !hideSites && (
             <Field label="Sites" hint="New items start at the ticked sites, on hand 0. A row that names its own sites keeps them.">
               <SiteChecklist sites={sites || []} value={chosen} onChange={setChosen} groups={groups} />
             </Field>

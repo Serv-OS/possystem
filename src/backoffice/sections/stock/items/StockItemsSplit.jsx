@@ -121,7 +121,7 @@ function Field({ label, children }) {
 const INV = Object.freeze({ section: 'inventory' });
 const versionIn = (rows, id) => (rows || []).find(r => r.id === id)?.rowVersion ?? null;
 
-export default function StockItemsSplit({ orgCtx = null, siteId = null }) {
+export default function StockItemsSplit({ orgCtx = null, siteId = null, refreshTick = 0 }) {
   const showToast = useStore(s => s.showToast);
   const [locId, setLocId] = useState(siteId || getActiveLocationSync());
   const [items, setItems] = useState([]);
@@ -163,6 +163,8 @@ export default function StockItemsSplit({ orgCtx = null, siteId = null }) {
   }, [locId]);
 
   useEffect(() => { reload(); /* eslint-disable-next-line */ }, []);
+  // 14 Dec 2026: an import that finishes (OneSiteStockItems) asks for the list again; the open draft is left alone
+  useEffect(() => { if (!(refreshTick > 0)) return undefined; const h = setTimeout(() => reload(), 0); return () => clearTimeout(h); }, [refreshTick]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();

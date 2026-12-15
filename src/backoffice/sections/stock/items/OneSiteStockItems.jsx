@@ -1,0 +1,69 @@
+/**
+ * OneSiteStockItems (14 Dec 2026, owner's rule: no feature only for many sites).
+ *
+ * The Stock items screen of a ONE SITE company: today's StockItemsSplit, with Import on top.
+ * It is the same Import a many site company has (CompanyItemList): Import CSV, Import from Nory
+ * or MarketMan, the same check step (ImportModal) and the same running strip (ImportRunningStrip).
+ *
+ *  - Who sees it: a login that may change stock items (the Inventory section rule, which is
+ *    sc.canEditCompany('inventory') for a one site company), once the scope has said which
+ *    company this is (sc.orgId). A login that may not, or a scope that failed to load, gets
+ *    StockItemsSplit alone, exactly as before.
+ *  - The Sites choice in the modal is hidden: the one site is the only site, so every new item
+ *    starts there (hideSites).
+ *  - When an import finishes the list is read again (refreshTick on StockItemsSplit).
+ *
+ * The database checks the same things for this company as for any other (stock_import_stage and
+ * stock_import_commit call stock_co__guard with need 'company', which only holds a login back in a
+ * company with two or more open sites).
+ */
+import { useCallback, useMemo, useState } from 'react';
+import { useStore } from '../../../../store';
+import { useStockScope } from '../../../StockScope';
+import { siteList } from '../../../../lib/stock/itemListRules';
+import { MenuButton } from '../stockUi';
+import StockItemsSplit from './StockItemsSplit';
+import ImportModal from './ImportModal';
+import ImportRunningStrip from './ImportRunningStrip';
+
+const IMPORT_ITEMS = (open) => [
+  { label: 'Import CSV', hint: 'Items, suppliers, prices or pars from a spreadsheet.', onClick: () => open('csv') },
+  { label: 'Import from Nory or MarketMan', hint: 'The export file from either system.', onClick: () => open('nory_marketman') },
+];
+
+export default function OneSiteStockItems({ orgCtx = null, siteId = null }) {
+  const sc = useStockScope();
+  const showToast = useStore((s) => s.showToast);
+  const [source, setSource] = useState(null);       // 'csv' | 'nory_marketman' | null (modal closed)
+  const [bgImport, setBgImport] = useState(null);   // { queueId, fileName } while an import runs
+  const [tick, setTick] = useState(0);              // bumped when an import ends: the list reads again
+
+  const orgId = sc.orgId || null;
+  const editor = !!sc.canEditCompany?.('inventory');
+  const sites = useMemo(() => siteList(sc.scopeSites, sc.siteName), [sc.scopeSites, sc.siteName]);
+  const toast = useCallback((words, type = 'success') => { try { showToast?.(words, type); } catch { /* a toast never breaks a save */ } }, [showToast]);
+  const startBg = useCallback((v) => setBgImport(v && v.queueId != null ? { queueId: v.queueId, fileName: v.fileName || '' } : null), []);
+  const openImport = useCallback((s) => setSource(s), []);
+
+  const canImport = editor && !!orgId && sites.length > 0;
+  if (!canImport) return <StockItemsSplit orgCtx={orgCtx} siteId={siteId} />;
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 8, padding: '10px 16px', borderBottom: '1px solid var(--bdr)', background: 'var(--bg1)' }}>
+        <MenuButton label="Import" items={IMPORT_ITEMS(openImport)} small={false} />
+      </div>
+      {bgImport && (
+        <div style={{ padding: '10px 16px 0' }}>
+          <ImportRunningStrip key={bgImport.queueId} queueId={bgImport.queueId} fileName={bgImport.fileName}
+            onFinished={(job) => { setTick((t) => t + 1); if (job?.status === 'done') toast('Import finished. The list is up to date.'); }}
+            onDismiss={() => setBgImport(null)} />
+        </div>
+      )}
+      <div style={{ flex: 1, minHeight: 0 }}>
+        <StockItemsSplit orgCtx={orgCtx} siteId={siteId} refreshTick={tick} />
+      </div>
+      {source && <ImportModal orgId={orgId} sites={sites} source={source} hideSites onStarted={startBg} onClose={() => { setSource(null); setTick((t) => t + 1); }} />}
+    </div>
+  );
+}
