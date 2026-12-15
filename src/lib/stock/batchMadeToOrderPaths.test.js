@@ -1,0 +1,221 @@
+// src/lib/stock/batchMadeToOrderPaths.test.js
+//
+// Gap C, every path: a made to order item is never logged as a batch at a site. The real
+// lib/stock/production.js and lib/prep.js run here against an in memory database; only the
+// database client, the venue clock, the costing context, the item cost and the stock ledger
+// writer are stand ins (the ledger writer records each movement it is handed).
+//
+//   New batch                       produceBatch
+//   Complete... on a planned batch  completePlannedBatch
+//   the daily plan                  ensureTodaysPlannedBatches
+//   the Manager app prep tick       recordPrep (planned batch, and no planned batch)
+//
+// and the other side: Made here, Bought in, no site row at all (a company with one site) and a
+// failed read all still log the batch as before.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { registerHooks } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const SRC = new URL('../../', import.meta.url);
+const STUBS = {
+  'lib/supabase': `export const isMock = false;
+export const supabase = { from: (t) => globalThis.__gapc.from(t) };
+export const getLocationId = async () => globalThis.__gapc.loc;
+export const getActiveLocationSync = () => globalThis.__gapc.loc;`,
+  'lib/locationTime': `export const getLocationConfig = async () => ({ timezone: 'Europe/London' });
+export const buildScheduleCtx = () => ({ isoDay: 3, ymd: '2026-12-16' });`,
+  'lib/stock/costing.js': 'export const componentUnitCost = () => 0.002;',
+  'lib/stock/recipes.js': 'export const buildCostingCtx = async () => globalThis.__gapc.ctx;',
+  'lib/stock/data.js': `export const postStockMovement = async (m, loc) => { globalThis.__gapc.moves.push({ ...m, loc }); return { error: null }; };`,
+  'lib/trainingMode': 'export const isTrainingMode = () => false;',
+};
+const stubKey = (href) => {
+  const rel = href.slice(SRC.href.length);
+  for (const k of Object.keys(STUBS)) if (rel === k || rel === `${k}.js` || rel === k.replace(/\.js$/, '')) return k;
+  return null;
+};
+const isFile = (u) => { try { return fs.statSync(fileURLToPath(u)).isFile(); } catch { return false; } };
+
+registerHooks({
+  resolve(specifier, context, next) {
+    const parent = context.parentURL || '';
+    if ((specifier.startsWith('./') || specifier.startsWith('../')) && parent.startsWith(SRC.href)) {
+      const base = new URL(specifier, parent);
+      const k = stubKey(base.href);
+      if (k) return { url: `gapc-stub:${k}`, shortCircuit: true };
+      for (const ext of ['', '.js']) {
+        const u = new URL(base.href + ext);
+        if (isFile(u)) return { url: u.href, shortCircuit: true };
+      }
+    }
+    return next(specifier, context);
+  },
+  load(url, context, next) {
+    if (url.startsWith('gapc-stub:')) return { format: 'module', source: STUBS[url.slice('gapc-stub:'.length)], shortCircuit: true };
+    return next(url, context);
+  },
+});
+
+// ── an in memory PostgREST, just what these paths ask of it ──────────────────────────────────────
+class Query {
+  constructor(w, table) { this.w = w; this.table = table; this.filters = []; this.op = 'select'; this.single = false; this.ret = false; }
+  select() { if (this.op !== 'select') this.ret = true; return this; }
+  eq(c, v) { this.filters.push((r) => String(r[c]) === String(v)); return this; }
+  neq(c, v) { this.filters.push((r) => String(r[c]) !== String(v)); return this; }
+  in(c, vs) { const set = new Set((vs || []).map(String)); this.filters.push((r) => set.has(String(r[c]))); return this; }
+  not(c, op, v) { assert.equal(op, 'is'); this.filters.push((r) => (v === null ? r[c] != null : r[c] !== v)); return this; }
+  order() { return this; }
+  limit() { return this; }
+  maybeSingle() { this.single = true; return this; }
+  insert(row) { this.op = 'insert'; this.rows = Array.isArray(row) ? row : [row]; return this; }
+  update(patch) { this.op = 'update'; this.patch = patch; return this; }
+  upsert(row) { this.op = 'upsert'; this.rows = Array.isArray(row) ? row : [row]; return this; }
+  then(ok, bad) { return Promise.resolve().then(() => this.run()).then(ok, bad); }
+  run() {
+    const w = this.w;
+    w.reads.push(this.table);
+    if (this.table === 'stock_co_item_sites' && w.failSupplyRead) return { data: null, error: { message: 'fetch failed' } };
+    const all = (w.db[this.table] ||= []);
+    const match = (r) => this.filters.every((f) => f(r));
+    if (this.op === 'insert' || this.op === 'upsert') {
+      const made = this.rows.map((r) => ({ id: r.id || `${this.table}-${++w.seq}`, ...r }));
+      if (this.table === 'production_batches') {
+        for (const r of made) {
+          if (r.schedule_id && all.some((x) => x.schedule_id === r.schedule_id && x.planned_for === r.planned_for)) return { data: null, error: { code: '23505', message: 'duplicate' } };
+        }
+      }
+      all.push(...made);
+      return { data: this.single ? made[0] : made, error: null };
+    }
+    if (this.op === 'update') {
+      const hit = all.filter(match);
+      for (const r of hit) Object.assign(r, this.patch);
+      return { data: this.single ? hit[0] || null : hit, error: null };
+    }
+    const hit = all.filter(match).map((r) => ({ ...r }));
+    return { data: this.single ? hit[0] || null : hit, error: null };
+  }
+}
+
+const SITE = 'site-b';
+function world({ how = 'to_order', siteRow = true, failSupplyRead = false } = {}) {
+  const w = {
+    loc: SITE, seq: 0, moves: [], reads: [], failSupplyRead,
+    ctx: { itemsById: { dough: { id: 'dough', name: 'Dough ball', baseUnit: 'each', itemConversions: [] }, flour: { id: 'flour', name: 'Flour', baseUnit: 'g', itemConversions: [] } } },
+    db: {
+      recipes: [{ id: 'r-dough', location_id: SITE, name: 'Dough recipe', output_item_id: 'dough', yield_qty: 10, yield_unit: 'each', wastage_pct: 0 }],
+      recipe_lines: [{ id: 'l1', location_id: SITE, recipe_id: 'r-dough', component_item_id: 'flour', qty: 1000, unit: 'g', usable_pct: null, sort_order: 1 }],
+      stock_co_item_sites: siteRow ? [{ location_id: SITE, site_item_id: 'dough', supply_mode: how }] : [],
+      prep_schedule: [{ id: 'ps1', location_id: SITE, name: 'Dough ball', qty: 20, unit: 'each', due_time: '10:00', days_of_week: null, active: true, recipe_id: 'r-dough', output_item_id: 'dough' }],
+      production_batches: [],
+      prep_log: [],
+    },
+  };
+  w.from = (t) => new Query(w, t);
+  globalThis.__gapc = w;
+  return w;
+}
+
+const P = await import(new URL('lib/stock/production.js', SRC).href);
+const Prep = await import(new URL('lib/prep.js', SRC).href);
+const H = await import(new URL('lib/stock/batchHowRules.js', SRC).href);
+const WORDS = 'Dough ball is made to order at this site, so a sale takes its ingredients. No batch is logged, so stock is not taken off twice.';
+const plannedRow = (w) => { w.db.production_batches.push({ id: 'b1', location_id: SITE, schedule_id: 'ps1', planned_for: '2026-12-16', recipe_id: 'r-dough', output_item_id: 'dough', output_name: 'Dough ball', planned_qty: 20, output_unit: 'each', status: 'PLANNED' }); };
+
+test('New batch (produceBatch): a made to order item is refused in words, nothing is written', async () => {
+  const w = world();
+  const r = await P.produceBatch({ recipeId: 'r-dough', actualQty: 10, outputUnit: 'each' }, SITE);
+  assert.equal(r.data, null);
+  assert.equal(r.error?.code, H.MADE_TO_ORDER);
+  assert.equal(r.error?.message, WORDS);
+  assert.deepEqual(w.moves, [], 'no stock movement');
+  assert.deepEqual(w.db.production_batches, [], 'no batch row');
+});
+
+test('Complete... (completePlannedBatch): a planned batch of a made to order item is refused, it stays planned', async () => {
+  const w = world();
+  plannedRow(w);
+  const r = await P.completePlannedBatch('b1', 20, SITE);
+  assert.equal(r.error?.code, H.MADE_TO_ORDER);
+  assert.equal(r.error?.message, WORDS);
+  assert.deepEqual(w.moves, []);
+  assert.equal(w.db.production_batches[0].status, 'PLANNED');
+  assert.deepEqual(w.db.prep_log, [], 'no cook is logged from Back Office either');
+});
+
+test('the daily plan (ensureTodaysPlannedBatches): no batch is planned for a made to order item', async () => {
+  const w = world();
+  w.db.prep_schedule.push({ id: 'ps2', location_id: SITE, name: 'Pizza sauce', qty: 5, unit: 'l', due_time: null, days_of_week: [3], active: true, recipe_id: 'r-sauce', output_item_id: 'sauce' });
+  w.db.stock_co_item_sites.push({ location_id: SITE, site_item_id: 'sauce', supply_mode: 'batches' });
+  const r = await P.ensureTodaysPlannedBatches(SITE);
+  assert.equal(r.data, 1);
+  assert.deepEqual(w.db.production_batches.map((b) => b.schedule_id), ['ps2'], 'the Made here item is planned, the made to order one is not');
+});
+
+test('the daily plan: a schedule row with no made item of its own is read through its recipe', async () => {
+  const w = world();
+  w.db.prep_schedule[0].output_item_id = null;
+  const r = await P.ensureTodaysPlannedBatches(SITE);
+  assert.equal(r.data, 0);
+  assert.deepEqual(w.db.production_batches, []);
+});
+
+test('the Manager app prep tick (recordPrep): the cook is logged, no batch, and the words say why', async () => {
+  const w = world();
+  const r = await Prep.recordPrep({ scheduleId: 'ps1', name: 'Dough ball', prepDate: '2026-12-16', actualQty: 20, unit: 'each', operator: { id: 'u1', name: 'Sam' } }, SITE);
+  assert.equal(r.ok, true);
+  assert.equal(r.produced, null);
+  assert.equal(r.produceError, WORDS);
+  assert.equal(w.db.prep_log.length, 1, 'staff did the cook: the log stays');
+  assert.deepEqual(w.moves, []);
+  assert.deepEqual(w.db.production_batches, [], 'no plan was made and no batch was written');
+});
+
+test('the Manager app prep tick of a batch planned before the switch: refused too, the plan stays', async () => {
+  const w = world();
+  plannedRow(w);
+  const r = await Prep.recordPrep({ scheduleId: 'ps1', name: 'Dough ball', prepDate: '2026-12-16', actualQty: 20, unit: 'each' }, SITE);
+  assert.equal(r.ok, true);
+  assert.equal(r.produceError, WORDS);
+  assert.deepEqual(w.moves, []);
+  assert.equal(w.db.production_batches[0].status, 'PLANNED');
+});
+
+for (const [label, opts] of [
+  ['Made here', { how: 'batches' }],
+  ['Bought in', { how: 'bought' }],
+  ['no site row (a company with one site)', { siteRow: false }],
+  ['the read of the site row failed', { failSupplyRead: true }],
+]) {
+  test(`${label}: every path logs the batch as before`, async () => {
+    let w = world(opts);
+    const a = await P.produceBatch({ recipeId: 'r-dough', actualQty: 10, outputUnit: 'each' }, SITE);
+    assert.equal(a.error, null);
+    assert.deepEqual(w.moves.map((m) => [m.movementType, m.inventoryItemId, Math.round(m.qtyBase)]), [['PRODUCTION_CONSUME', 'flour', -1000], ['PRODUCTION_OUTPUT', 'dough', 10]]);
+
+    w = world(opts);
+    assert.equal((await P.ensureTodaysPlannedBatches(SITE)).data, 1, 'planned');
+    const b = await P.completePlannedBatch(w.db.production_batches[0].id, 20, SITE);
+    assert.equal(b.error, null);
+    assert.equal(w.db.production_batches[0].status, 'COMPLETED');
+    assert.deepEqual(w.moves.map((m) => m.movementType), ['PRODUCTION_CONSUME', 'PRODUCTION_OUTPUT']);
+
+    w = world(opts);
+    const c = await Prep.recordPrep({ scheduleId: 'ps1', name: 'Dough ball', prepDate: '2026-12-16', actualQty: 20, unit: 'each' }, SITE);
+    assert.equal(c.produceError, null);
+    assert.equal(c.produced?.status, 'COMPLETED');
+  });
+}
+
+test('the guard is read before anything is written, in both writing paths', () => {
+  const src = fs.readFileSync(new URL('lib/stock/production.js', SRC), 'utf8');
+  const produce = src.slice(src.indexOf('export const produceBatch'));
+  assert.ok(produce.indexOf('madeToOrderHere(') > 0 && produce.indexOf('madeToOrderHere(') < produce.indexOf(".from('production_batches').insert("), 'produceBatch: before the batch row');
+  const complete = src.slice(src.indexOf('export const completePlannedBatch'), src.indexOf('export const produceBatch'));
+  assert.ok(complete.indexOf('madeToOrderHere(') > 0 && complete.indexOf('madeToOrderHere(') < complete.indexOf('postStockMovement('), 'completePlannedBatch: before the ledger');
+  const plan = src.slice(src.indexOf('export const ensureTodaysPlannedBatches'), src.indexOf('export const completePlannedBatch'));
+  assert.match(plan, /for \(const sc of schedulesToPlan\(today, modes, byRecipe\)\)/);
+  assert.doesNotMatch(src.slice(src.search(/^import /m)), /[–—]\s*$/m);
+});

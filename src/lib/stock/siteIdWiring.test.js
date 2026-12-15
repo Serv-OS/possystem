@@ -189,7 +189,7 @@ test('each screen takes { siteId = null } and starts from it', () => {
     'backoffice/sections/purchasing/InvoicesSite.jsx': /export default function InvoicesSite\(\{ siteId = null \} = \{\}\)/,
     'backoffice/sections/purchasing/PriceChangesSite.jsx': /export default function PriceChangesSite\(\{ siteId = null \} = \{\}\)/,
     'backoffice/sections/produce/RecipesSite.jsx': /export default function RecipesSite\(\{ siteId = null \} = \{\}\)/,
-    'backoffice/sections/produce/BatchesSite.jsx': /export default function BatchesSite\(\{ siteId = null(?:, loadHow = null)? \} = \{\}\)/,
+    'backoffice/sections/produce/BatchesSite.jsx': /export default function BatchesSite\(\{ siteId = null(?:, loadHow = null, howWho = null)? \} = \{\}\)/,
   };
   for (const [rel, sig] of Object.entries(starts)) {
     const src = readAbs(path.join(SRC, rel));
@@ -301,17 +301,20 @@ const IDENTITY = [
   ]],
   // v5.11.93 (Drop 2): today's Batches.jsx lives in produce/BatchesSite.jsx; the move edits are undone first
   ['backoffice/sections/produce/BatchesSite.jsx', [
-    // gap C: the made to order guard of New batch is undone first (it is a prop of the multi site screen only)
-    ['import { blockedByHow, howNote, TO_ORDER_TAG } from \'../../../lib/stock/batchHowRules\';\n', ''],
-    ['// loadHow (multi site companies only, from BatchesSiteHow.jsx): reads how this site gets each made item, so\n// New batch can refuse a made to order item. Left out, the screen is exactly what it was.\nexport default function BatchesSite({ siteId = null, loadHow = null } = {}) {', 'export default function BatchesSite({ siteId = null } = {}) {'],
+    // gap C: the made to order lines of New batch and the queue are undone first (props of the multi site
+    // screen only; the batch itself is refused in lib/stock/production.js). BatchesSite is in
+    // RESKINNED_5_12_248, so these are kept for the record and not checked byte for byte.
+    ['import { blockedByHow, howNote, TO_ORDER_TAG, TO_ORDER_QUEUE } from \'../../../lib/stock/batchHowRules\';\n', ''],
+    ['// loadHow (multi site companies only, from BatchesSiteHow.jsx): reads how this site gets each made item, so\n// New batch and the queue say a made to order item cannot be batched here, before anything is pressed.\n// howWho ({ canChange, editors }) says who can change it. Left out, the screen is exactly what it was.\n// Every company is guarded where it counts: lib/stock/production.js refuses the batch itself (gap C).\nexport default function BatchesSite({ siteId = null, loadHow = null, howWho = null } = {}) {', 'export default function BatchesSite({ siteId = null } = {}) {'],
     ['  const [modes, setModes] = useState({});   // site item id to bought | batches | to_order\n', ''],
-    ['    const made = (recs || []).filter(r => r.recipeType !== \'MENU\' && r.outputItemId);\n    setRecipes(made);\n    if (typeof loadHow === \'function\') {\n      let m = {};\n      try { m = (await loadHow(loc, made.map(r => r.outputItemId))) || {}; } catch { m = {}; }\n      setModes(m);\n    }\n', '    setRecipes((recs || []).filter(r => r.recipeType !== \'MENU\' && r.outputItemId));\n'],
+    ['    const made = (recs || []).filter(r => r.recipeType !== \'MENU\' && r.outputItemId);\n    // how this site gets each made item is read BEFORE the recipes show, so New batch is never live\n    // for a made to order item while the read is still on its way\n    let m = null;\n    if (typeof loadHow === \'function\') {\n      try { m = (await loadHow(loc, made.map(r => r.outputItemId))) || {}; } catch { m = {}; }\n    }\n    setRecipes(made);\n    if (m) setModes(m);\n', '    setRecipes((recs || []).filter(r => r.recipeType !== \'MENU\' && r.outputItemId));\n'],
     ['  }, [locId, loadHow]);', '  }, [locId]);'],
-    ['  // made to order at this site: no batch can be logged (a sale takes the ingredients); bought in: allowed, one line\n  const blocked = blockedByHow(recipe, modes);\n  const how = howNote(recipe, modes, recipe ? itemName(recipe.outputItemId) : \'\');\n', ''],
+    ['  // made to order at this site: no batch can be logged (a sale takes the ingredients); bought in: allowed, one line\n  const blocked = blockedByHow(recipe, modes);\n  const how = howNote(recipe, modes, recipe ? itemName(recipe.outputItemId) : \'\', howWho || {});\n', ''],
     ['    if (blocked) { showToast?.(how?.words || \'This item is made to order here, so a batch cannot be logged.\', \'error\'); return; }\n', ''],
     ['{blockedByHow(r, modes) ? TO_ORDER_TAG : \'\'}</option>', '</option>'],
     ['            {how && (\n              <div role="status" style={{ marginTop: 12, fontSize:16, color: how.tone === \'warn\' ? \'var(--amb,#e8a020)\' : \'var(--t3)\' }}>{how.words}</div>\n            )}\n\n            {recipe && plan && !plan.error && !blocked && (', '            {recipe && plan && !plan.error && ('],
     [' || blocked}>', '}>'],
+    ['            {b.status === \'PLANNED\' && blockedByHow({ outputItemId: b.outputItemId }, modes)\n              ? <span style={{ color: \'var(--amb,#e8a020)\', fontSize:15 }}>{TO_ORDER_QUEUE}</span>\n              : b.status === \'PLANNED\'\n', '            {b.status === \'PLANNED\'\n'],
     ['export default function BatchesSite({ siteId = null } = {}) {', 'export default function Batches({ siteId = null } = {}) {'],
     ['from \'../reports/reportKit\'', 'from \'./reports/reportKit\''],
     ['from \'../../../', 'from \'../../', 9],

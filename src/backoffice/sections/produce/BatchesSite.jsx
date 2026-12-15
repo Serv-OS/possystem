@@ -25,7 +25,7 @@ import { fetchInventoryItems, fetchUsageByWeekday } from '../../../lib/stock/dat
 import { planBatch, produceBatch, fetchBatches , ensureTodaysPlannedBatches, completePlannedBatch } from '../../../lib/stock/production';
 import { PageHeader, PrimaryBtn, ReportTable, Tag } from '../reports/reportKit';
 import { Money } from '../stock/SiteMoney';
-import { blockedByHow, howNote, TO_ORDER_TAG } from '../../../lib/stock/batchHowRules';
+import { blockedByHow, howNote, TO_ORDER_TAG, TO_ORDER_QUEUE } from '../../../lib/stock/batchHowRules';
 
 const field = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize:16, outline: 'none', boxSizing: 'border-box' };
 const lbl = { display: 'block', fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 5 };
@@ -34,8 +34,10 @@ const lbl = { display: 'block', fontSize:15, fontWeight: 700, color: 'var(--t3)'
 // site company). All three reads and every production call name it, so a batch completed with the
 // picker on another site is found and posted THERE (completePlannedBatch read the signed in venue).
 // loadHow (multi site companies only, from BatchesSiteHow.jsx): reads how this site gets each made item, so
-// New batch can refuse a made to order item. Left out, the screen is exactly what it was.
-export default function BatchesSite({ siteId = null, loadHow = null } = {}) {
+// New batch and the queue say a made to order item cannot be batched here, before anything is pressed.
+// howWho ({ canChange, editors }) says who can change it. Left out, the screen is exactly what it was.
+// Every company is guarded where it counts: lib/stock/production.js refuses the batch itself (gap C).
+export default function BatchesSite({ siteId = null, loadHow = null, howWho = null } = {}) {
   // 5.12.57: this site's money (its own currency, not the signed in venue's), in place of the imports.
   const { money, currencySymbol, code: cur } = useSiteMoney(siteId);
   // v5.5.931 — "needed today" suggestion inputs
@@ -138,12 +140,14 @@ export default function BatchesSite({ siteId = null, loadHow = null } = {}) {
       fetchRecipes(loc), fetchInventoryItems(loc), buildCostingCtx(loc), fetchBatches(loc),
     ]);
     const made = (recs || []).filter(r => r.recipeType !== 'MENU' && r.outputItemId);
-    setRecipes(made);
+    // how this site gets each made item is read BEFORE the recipes show, so New batch is never live
+    // for a made to order item while the read is still on its way
+    let m = null;
     if (typeof loadHow === 'function') {
-      let m = {};
       try { m = (await loadHow(loc, made.map(r => r.outputItemId))) || {}; } catch { m = {}; }
-      setModes(m);
     }
+    setRecipes(made);
+    if (m) setModes(m);
     setItems(its || []); setCtx(c); setBatches(bs || []); setLoading(false);
   }, [locId, loadHow]);
   // eslint-disable-next-line react-hooks/set-state-in-effect, react-hooks/exhaustive-deps
@@ -154,7 +158,7 @@ export default function BatchesSite({ siteId = null, loadHow = null } = {}) {
   const actualQty = qty === '' ? (recipe?.yieldQty ?? 0) : Number(qty);
   // made to order at this site: no batch can be logged (a sale takes the ingredients); bought in: allowed, one line
   const blocked = blockedByHow(recipe, modes);
-  const how = howNote(recipe, modes, recipe ? itemName(recipe.outputItemId) : '');
+  const how = howNote(recipe, modes, recipe ? itemName(recipe.outputItemId) : '', howWho || {});
 
   const plan = useMemo(() => {
     if (!recipe) return null;
@@ -228,7 +232,9 @@ export default function BatchesSite({ siteId = null, loadHow = null } = {}) {
                 ? `plan ${b.plannedQty ?? '—'} ${b.outputUnit}${b.dueTime ? ` · by ${String(b.dueTime).slice(0, 5)}` : ''}${b.plannedFor ? ` · ${b.plannedFor === todayYmd ? 'today' : fmtYmd(b.plannedFor, { weekday: true, year: false })}` : ''}`
                 : `made ${b.actualQty ?? '—'} ${b.outputUnit} · ${fmtVenueDateTime(b.producedAt, venueTz, { year: false })}`}
             </span>
-            {b.status === 'PLANNED'
+            {b.status === 'PLANNED' && blockedByHow({ outputItemId: b.outputItemId }, modes)
+              ? <span style={{ color: 'var(--amb,#e8a020)', fontSize:15 }}>{TO_ORDER_QUEUE}</span>
+              : b.status === 'PLANNED'
               ? (completing?.id === b.id
                 ? (<span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                     <input autoFocus type="number" min="0" step="any" value={actualIn} onChange={e => setActualIn(e.target.value)} placeholder={String(b.plannedQty ?? '')}
