@@ -165,12 +165,13 @@ test('the daily plan: a schedule row with no made item of its own is read throug
   assert.deepEqual(w.db.production_batches, []);
 });
 
-test('the Manager app prep tick (recordPrep): the cook is logged, no batch, and the words say why', async () => {
+test('the Manager app prep tick (recordPrep): the cook is logged, no batch, and it is the expected outcome, never a failure', async () => {
   const w = world();
   const r = await Prep.recordPrep({ scheduleId: 'ps1', name: 'Dough ball', prepDate: '2026-12-16', actualQty: 20, unit: 'each', operator: { id: 'u1', name: 'Sam' } }, SITE);
   assert.equal(r.ok, true);
   assert.equal(r.produced, null);
-  assert.equal(r.produceError, WORDS);
+  assert.equal(r.madeToOrder, true, 'the batch path refused it with MADE_TO_ORDER: said as made to order');
+  assert.equal(r.produceError, null, 'never the red "stock was NOT updated" line');
   assert.equal(w.db.prep_log.length, 1, 'staff did the cook: the log stays');
   assert.deepEqual(w.moves, []);
   assert.deepEqual(w.db.production_batches, [], 'no plan was made and no batch was written');
@@ -181,9 +182,21 @@ test('the Manager app prep tick of a batch planned before the switch: refused to
   plannedRow(w);
   const r = await Prep.recordPrep({ scheduleId: 'ps1', name: 'Dough ball', prepDate: '2026-12-16', actualQty: 20, unit: 'each' }, SITE);
   assert.equal(r.ok, true);
-  assert.equal(r.produceError, WORDS);
+  assert.equal(r.madeToOrder, true);
+  assert.equal(r.produceError, null);
   assert.deepEqual(w.moves, []);
   assert.equal(w.db.production_batches[0].status, 'PLANNED');
+});
+
+test('a batch that really fails is still a failure (red), never said as made to order', async () => {
+  const w = world({ how: 'batches' });
+  w.db.recipes[0].output_item_id = null;   // the recipe lost its made item: produceBatch refuses in its own words
+  w.db.prep_schedule[0].output_item_id = null;
+  const r = await Prep.recordPrep({ scheduleId: 'ps1', name: 'Dough ball', prepDate: '2026-12-16', actualQty: 20, unit: 'each' }, SITE);
+  assert.equal(r.ok, true);
+  assert.equal(r.madeToOrder, false);
+  assert.equal(r.produceError, 'Recipe has no output stock item');
+  assert.deepEqual(H.prepTickNote(r, 'Dough ball'), { tone: 'bad', words: 'Logged, but stock was NOT updated: Recipe has no output stock item' });
 });
 
 for (const [label, opts] of [
@@ -219,7 +232,7 @@ test('the guard is read before anything is written, in both writing paths', () =
   const complete = src.slice(src.indexOf('export const completePlannedBatch'), src.indexOf('export const produceBatch'));
   assert.ok(complete.indexOf('madeToOrderHere(') > 0 && complete.indexOf('madeToOrderHere(') < complete.indexOf('postStockMovement('), 'completePlannedBatch: before the ledger');
   const plan = src.slice(src.indexOf('export const ensureTodaysPlannedBatches'), src.indexOf('export const completePlannedBatch'));
-  assert.match(plan, /for \(const sc of schedulesToPlan\(today, modes, byRecipe\)\)/);
+  assert.match(plan, /for \(const sc of schedulesToPlan\(today, modes, byRecipe, skipScheduleIds\)\)/);
   assert.doesNotMatch(src.slice(src.search(/^import /m)), /[–—]\s*$/m);
 });
 
@@ -233,14 +246,16 @@ test('a paired device cannot read how the site gets the item, so the batch paths
   assert.deepEqual(w.moves.map((m) => m.movementType), ['PRODUCTION_CONSUME', 'PRODUCTION_OUTPUT']);
 });
 
-test('the Manager app prep tick with the snapshot\'s mark: the cook is logged, nothing is planned or written, the words say why', async () => {
+test('the Manager app prep tick with the snapshot\'s mark: the cook is logged, nothing is planned or written, said as made to order', async () => {
   for (const planned of [false, true]) {
     const w = world({ device: true });
     if (planned) plannedRow(w);
     const r = await Prep.recordPrep({ ...TICK, madeToOrder: true }, SITE);
     assert.equal(r.ok, true);
     assert.equal(r.produced, null);
-    assert.equal(r.produceError, WORDS);
+    assert.equal(r.madeToOrder, true);
+    assert.equal(r.produceError, null, 'the expected outcome: no red failure line');
+    assert.deepEqual(H.prepTickNote(r, 'Dough ball'), { tone: 'warn', words: H.madeToOrderLoggedWords('Dough ball') });
     assert.equal(w.db.prep_log.length, 1, 'staff did the cook: the log stays');
     assert.deepEqual(w.moves, [], 'no stock movement');
     assert.equal(w.db.production_batches.length, planned ? 1 : 0, 'no plan made, no batch written');
@@ -251,7 +266,59 @@ test('the Manager app prep tick with the snapshot\'s mark: the cook is logged, n
   const w = world({ device: true });
   const r = await Prep.recordPrep({ ...TICK, actualQty: '', madeToOrder: true }, SITE);
   assert.equal(r.produceError, null);
+  assert.equal(r.madeToOrder, false, 'no batch was ever tried');
+  assert.equal(H.prepTickNote(r, 'Dough ball'), null);
   assert.equal(w.db.prep_log.length, 1);
+});
+
+// ── the To make count and the device's daily plan ────────────────────────────────────────────────
+// the second cook of the day: Pizza sauce, Made here, scheduled beside the made to order Dough ball
+const withSauce = (w) => {
+  w.db.recipes.push({ id: 'r-sauce', location_id: SITE, name: 'Sauce recipe', output_item_id: 'sauce', yield_qty: 5, yield_unit: 'l', wastage_pct: 0 });
+  w.db.recipe_lines.push({ id: 'l2', location_id: SITE, recipe_id: 'r-sauce', component_item_id: 'flour', qty: 100, unit: 'g', usable_pct: null, sort_order: 1 });
+  w.db.prep_schedule.push({ id: 'ps2', location_id: SITE, name: 'Pizza sauce', qty: 5, unit: 'l', due_time: '11:00', days_of_week: null, active: true, recipe_id: 'r-sauce', output_item_id: 'sauce' });
+  w.db.stock_co_item_sites.push({ location_id: SITE, site_item_id: 'sauce', supply_mode: 'batches' });
+  w.ctx.itemsById.sauce = { id: 'sauce', name: 'Pizza sauce', baseUnit: 'l', itemConversions: [] };
+  return w;
+};
+const SAUCE = { scheduleId: 'ps2', name: 'Pizza sauce', prepDate: '2026-12-16', actualQty: 5, unit: 'l', operator: { id: 'u1', name: 'Sam' } };
+// the Back Office queue as BatchesSite reads it (fetchBatches), and its recipes (fetchRecipes: id, outputItemId)
+const queueOf = (w) => w.db.production_batches.map((b) => ({ id: b.id, status: b.status, plannedFor: b.planned_for, outputItemId: b.output_item_id || null, recipeId: b.recipe_id, outputName: b.output_name }));
+const recipesOf = (w) => w.db.recipes.map((r) => ({ id: r.id, outputItemId: r.output_item_id }));
+const BO_MODES = { dough: 'to_order', sauce: 'batches' };
+
+test('the Manager app ticks another cook on a paired device: the made to order cook is never planned (skipScheduleIds)', async () => {
+  const w = withSauce(world({ device: true }));
+  const r = await Prep.recordPrep({ ...SAUCE, skipScheduleIds: ['ps1'] }, SITE);
+  assert.equal(r.produceError, null);
+  assert.equal(r.produced?.status, 'COMPLETED', 'the sauce cook is batched as before');
+  assert.deepEqual(w.db.production_batches.map((b) => `${b.schedule_id}:${b.status}`), ['ps2:COMPLETED'], 'no Dough ball plan on the device');
+  const queue = queueOf(w);
+  assert.equal(queue.filter((b) => H.isToMake(b, '2026-12-16', BO_MODES, recipesOf(w))).length, 0, 'Back Office: To make is 0, nothing is left to make');
+});
+
+test('To make never counts a plan that can never be completed here (a device plan from before, or one with no item of its own)', async () => {
+  for (const ownItem of [true, false]) {
+    const w = withSauce(world({ device: true }));
+    if (!ownItem) w.db.prep_schedule[0].output_item_id = null;
+    // an app that does not send the skip list (or a plan made before the item was switched): the device plans every cook
+    await Prep.recordPrep(SAUCE, SITE);
+    const dough = w.db.production_batches.find((b) => b.schedule_id === 'ps1');
+    assert.equal(dough?.status, 'PLANNED', 'the device planned the made to order cook');
+    assert.equal(dough.output_item_id || null, ownItem ? 'dough' : null);
+    const queue = queueOf(w);
+    const recipes = recipesOf(w);
+    const row = queue.find((b) => b.id === dough.id);
+    assert.equal(H.queueItemOf(row, recipes), 'dough', 'read through the recipe when the plan has no item of its own');
+    assert.equal(H.queueBlocked(row, BO_MODES, recipes), true, 'the queue shows the words in place of Complete');
+    assert.equal(queue.filter((b) => H.isToMake(b, '2026-12-16', BO_MODES, recipes)).length, 0, 'To make (0): the plan stays under All only');
+    // and Back Office's own Complete... (a login that reads the site row) would be refused, so it is never offered
+    w.device = false;
+    const done = await P.completePlannedBatch(dough.id, 20, SITE);
+    assert.equal(done.error?.code, H.MADE_TO_ORDER);
+    assert.equal(w.db.production_batches.find((b) => b.id === dough.id).status, 'PLANNED');
+    assert.equal(done.data, null);
+  }
 });
 
 test('the mark is only ever true: false, missing or junk records the batch as before', async () => {
@@ -275,7 +342,15 @@ test('the snapshot marks each cook from the site row, and the Manager app hands 
   assert.match(block, /madeToOrder: toOrder\.has\(String\(s\.id\)\),/);
   assert.match(block, /\} catch \{ \/\* a failed read: every cook is recorded as before \*\/ \}/, 'a failed read never stops a cook');
   const app = fs.readFileSync(new URL('surfaces/manager/ManagerKitchen.jsx', SRC), 'utf8');
-  assert.match(app, /recordPrep\(\{ scheduleId: b\.scheduleId, name: b\.name, prepDate: b\.dueDate, actualQty: n, unit: b\.unit, operator, madeToOrder: b\.madeToOrder === true \}, loc\)/);
+  assert.match(app, /recordPrep\(\{ scheduleId: b\.scheduleId, name: b\.name, prepDate: b\.dueDate, actualQty: n, unit: b\.unit, operator, madeToOrder: b\.madeToOrder === true, skipScheduleIds: toOrderIds \}, loc\)/);
+  assert.match(app, /const toOrderIds = batches\.filter\(\(x\) => x\.madeToOrder === true && x\.scheduleId\)\.map\(\(x\) => x\.scheduleId\);/, 'every marked cook is left out of the device\'s daily plan');
   assert.match(app, /b\.madeToOrder === true && state !== 'done' && <div[^\n]*\{TO_ORDER_QUEUE\}<\/div>/, 'the cook sees it before recording');
+  // after Record: amber for a made to order cook, red only for a batch that failed
+  assert.match(app, /const note = prepTickNote\(r, b\.name\);/);
+  assert.match(app, /color: note\.tone === 'warn' \? 'var\(--amb,#e8a020\)' : 'var\(--red\)'/);
+  assert.doesNotMatch(app, /`Logged, but stock was NOT updated: \$\{r\.produceError\}`/, 'the red words come from prepTickNote, which never gives them for a made to order cook');
+  // made to order cooks are listed on their own, never due or overdue
+  assert.match(app, /\{grp\.toOrder\.map\(\(b\) => batchRow\(b, b\.status\)\)\}/);
+  assert.match(app, /const batchTotal = grp\.counts\.done \+ grp\.counts\.overdue \+ grp\.counts\.due;/);
   assert.doesNotMatch(block, /\btill\b/i, 'POS, never till');
 });

@@ -43,6 +43,50 @@ test('howNote and the batch words never start with a long dash: a missing item n
   assert.equal(e.message, 'Dough ball is made to order at this site, so a sale takes its ingredients. No batch is logged, so stock is not taken off twice.');
 });
 
+test('schedulesToPlan: the ids the caller knows are made to order (the snapshot marks) are left out whatever the read says', () => {
+  const scheds = [{ id: 's1', output_item_id: 'i1', recipe_id: 'r1' }, { id: 's2', output_item_id: 'i3', recipe_id: 'r3' }];
+  assert.deepEqual(H.schedulesToPlan(scheds, {}, {}, ['s1']).map((s) => s.id), ['s2'], 'a paired device reads nothing: the mark alone leaves it out');
+  assert.deepEqual(H.schedulesToPlan(scheds, {}, {}, []).map((s) => s.id), ['s1', 's2']);
+  assert.deepEqual(H.schedulesToPlan(scheds, {}, {}, null).map((s) => s.id), ['s1', 's2']);
+  assert.deepEqual(H.schedulesToPlan(scheds, modes, {}, ['s2']).map((s) => s.id), [], 'both: the read and the mark');
+});
+
+test('the Batches queue: To make counts only plans that can be completed here; Needed today leaves made to order items out', () => {
+  const recipes = [{ id: 'r1', outputItemId: 'i1' }, { id: 'r3', outputItemId: 'i3' }];
+  const plan = (o) => ({ status: 'PLANNED', plannedFor: '2026-12-16', ...o });
+  assert.equal(H.queueItemOf({ outputItemId: 'i3', recipeId: 'r1' }, recipes), 'i3', 'its own item first');
+  assert.equal(H.queueItemOf({ outputItemId: null, recipeId: 'r1' }, recipes), 'i1', 'else its recipe\'s');
+  assert.equal(H.queueItemOf({ outputItemId: null, recipeId: 'gone' }, recipes), null);
+  assert.equal(H.queueBlocked(plan({ outputItemId: null, recipeId: 'r1' }), modes, recipes), true, 'a plan with no item of its own is still seen');
+  const today = '2026-12-16';
+  assert.equal(H.isToMake(plan({ outputItemId: 'i3' }), today, modes, recipes), true, 'Made here: to make');
+  assert.equal(H.isToMake(plan({ outputItemId: 'i2' }), today, modes, recipes), true, 'Bought in: still allowed');
+  assert.equal(H.isToMake(plan({ outputItemId: 'i1' }), today, modes, recipes), false, 'made to order: never counted');
+  assert.equal(H.isToMake(plan({ outputItemId: null, recipeId: 'r1' }), today, modes, recipes), false);
+  assert.equal(H.isToMake(plan({ outputItemId: 'i3', plannedFor: '2026-12-15' }), today, modes, recipes), false, 'a past day stays under All');
+  assert.equal(H.isToMake(plan({ outputItemId: 'i3', plannedFor: '2026-12-17' }), today, modes, recipes), true, 'a day ahead');
+  assert.equal(H.isToMake(plan({ outputItemId: 'i3', plannedFor: null }), today, modes, recipes), true);
+  assert.equal(H.isToMake({ status: 'COMPLETED', outputItemId: 'i3' }, today, modes, recipes), false);
+  assert.equal(H.isToMake(plan({ outputItemId: 'i1' }), today, {}, recipes), true, 'How not read (a failed read): counted as before');
+  const rows = [{ item: { id: 'i1' }, topUp: 40 }, { item: { id: 'i3' }, topUp: 2 }, { item: { id: 'x' }, topUp: 1 }];
+  assert.deepEqual(H.neededHere(rows, modes).map((n) => n.item.id), ['i3', 'x'], 'no "make 40" for an item New batch refuses');
+  assert.deepEqual(H.neededHere(rows, {}).map((n) => n.item.id), ['i1', 'i3', 'x']);
+  assert.deepEqual(H.neededHere(null, modes), []);
+});
+
+test('the Manager app after Record: a made to order cook is said in amber with what to do; only a real failure is red', () => {
+  const amber = H.prepTickNote({ ok: true, produced: null, produceError: null, madeToOrder: true }, 'Dough ball');
+  assert.deepEqual(amber, { tone: 'warn', words: 'Logged. Dough ball is made to order here, so no batch is needed: a sale takes its ingredients. Not cooked ahead any more? Take it off the Prep schedule in Back Office.' });
+  assert.doesNotMatch(amber.words, /NOT updated/);
+  assert.deepEqual(H.prepTickNote({ ok: true, produceError: 'Recipe has no output stock item', madeToOrder: false }, 'Soup'),
+    { tone: 'bad', words: 'Logged, but stock was NOT updated: Recipe has no output stock item' });
+  assert.equal(H.prepTickNote({ ok: true, produced: { id: 'b' }, produceError: null, madeToOrder: false }, 'Soup'), null, 'a batch logged: nothing to say');
+  assert.equal(H.prepTickNote({ ok: false, error: 'offline' }, 'Soup'), null, 'not recorded: the error line says it');
+  assert.equal(H.prepTickNote(null), null);
+  assert.match(H.madeToOrderLoggedWords('\u2014'), /^Logged\. This item is made to order here/);
+  for (const w of [amber.words, H.madeToOrderLoggedWords('')]) { assert.doesNotMatch(w, /[\u2013\u2014]/); assert.doesNotMatch(w, /\btill\b/i); }
+});
+
 test('schedulesToPlan: every cook but a made to order one; an item not known is planned', () => {
   const scheds = [
     { id: 's1', output_item_id: 'i1', recipe_id: 'r1' },
@@ -86,8 +130,16 @@ test('New batch: refuses a made to order recipe, says Bought in, for a company w
   assert.ok(reload.indexOf('await loadHow(') > 0 && reload.indexOf('await loadHow(') < reload.indexOf('setRecipes(made);'), 'modes are read before the recipes show');
   assert.ok(reload.indexOf('setRecipes(made);') < reload.indexOf('if (m) setModes(m);'));
   assert.doesNotMatch(reload.slice(reload.indexOf('setRecipes(made);')), /await /, 'nothing waits between the recipes and the modes');
-  // a planned batch of a made to order item shows the words in place of Complete
-  assert.match(site, /b\.status === 'PLANNED' && blockedByHow\(\{ outputItemId: b\.outputItemId \}, modes\)\n\s+\? <span[^\n]*\{TO_ORDER_QUEUE\}<\/span>/);
+  // a planned batch of a made to order item shows the words in place of Complete (its item read through
+  // the recipe when the plan has none), is never counted in To make, and Needed today leaves it out
+  assert.match(site, /b\.status === 'PLANNED' && queueBlocked\(b, modes, recipes\)\n\s+\? <span[^\n]*\{TO_ORDER_QUEUE\}<\/span>/);
+  assert.match(site, /const isToMake = \(b\) => toMakeHere\(b, todayYmd, modes, recipes\);\n\s+const toMakeCount = queue\.filter\(isToMake\)\.length;/);
+  assert.ok(site.indexOf('const isToMake = (b) =>') > site.indexOf('const [modes, setModes] = useState(') && site.indexOf('const isToMake = (b) =>') > site.indexOf('const [recipes, setRecipes] = useState('),
+    'To make sits below the state it reads (no use before define)');
+  assert.match(site, /const neededShown = useMemo\(\(\) => neededHere\(needed, modes\), \[needed, modes\]\);/);
+  assert.match(site, /\{neededShown\.length > 0 && \(/);
+  assert.match(site, /\{neededShown\.map\(n => \(/);
+  assert.doesNotMatch(site, /\{needed\.map\(/, 'Needed today is never drawn from the unfiltered list');
   assert.doesNotMatch(site, /stockApi|supabase\.from\('stock_co/, 'the screen itself reads nothing new');
   const wrap = at('../../backoffice/sections/produce/BatchesSiteHow.jsx');
   assert.match(wrap, /readSupplyModes\(supabase, siteId, itemIds\)/);

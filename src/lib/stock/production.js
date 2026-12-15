@@ -9,8 +9,9 @@
  *
  * Gap C: an item a site makes to order (stock_co_item_sites.supply_mode 'to_order') is never logged
  * as a batch there. produceBatch and completePlannedBatch refuse it in words (code MADE_TO_ORDER)
- * before anything is written, and ensureTodaysPlannedBatches plans no batch for it. The rules and
- * the words are in batchHowRules.js. A failed read of the site row never stops a batch.
+ * before anything is written, and ensureTodaysPlannedBatches plans no batch for it (on a paired
+ * Manager app device, which cannot read the site row, through the skipScheduleIds the snapshot marks).
+ * The rules and the words are in batchHowRules.js. A failed read of the site row never stops a batch.
  */
 
 import { supabase, isMock, getLocationId, getActiveLocationSync } from '../supabase';
@@ -119,8 +120,11 @@ export const previewBatch = async (recipeId, actualQty, outputUnit, locationId =
  * Idempotent by construction: a unique index on (location, schedule, day) means racing
  * callers — the Batches screen, the Manager app, tomorrow's reload — cannot double-plan.
  * Never throws: planning failing must not take down the screen that called it.
+ * skipScheduleIds (gap C): schedule rows to leave out, whatever the read of how the site gets the
+ * item says. The Manager app passes the cooks its snapshot marks made to order: a paired device
+ * cannot read the site rows itself, so without them it would plan a batch nobody can complete.
  */
-export const ensureTodaysPlannedBatches = async (locationId = null) => {
+export const ensureTodaysPlannedBatches = async (locationId = null, { skipScheduleIds = [] } = {}) => {
   if (isMock || !supabase) return { data: 0, error: null };
   locationId = await ensureLoc(locationId);
   if (!locationId) return { data: 0, error: null };
@@ -149,7 +153,7 @@ export const ensureTodaysPlannedBatches = async (locationId = null) => {
   const items = [...today.map((sc) => sc.output_item_id), ...Object.values(byRecipe)].filter(Boolean);
   const modes = items.length ? await readSupplyModes(supabase, locationId, items) : {};
   let created = 0;
-  for (const sc of schedulesToPlan(today, modes, byRecipe)) {
+  for (const sc of schedulesToPlan(today, modes, byRecipe, skipScheduleIds)) {
     const { error } = await supabase.from('production_batches').insert({
       location_id: locationId, schedule_id: sc.id, planned_for: ymd, due_time: sc.due_time || null,
       recipe_id: sc.recipe_id, output_item_id: sc.output_item_id || null, output_name: sc.name,

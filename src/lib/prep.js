@@ -6,7 +6,7 @@
 import { supabase, isMock } from './supabase';
 import { produceBatch, ensureTodaysPlannedBatches, completePlannedBatch } from './stock/production';
 import { isTrainingMode } from './trainingMode';
-import { madeToOrderWords } from './stock/batchHowRules';
+import { MADE_TO_ORDER } from './stock/batchHowRules';
 
 const schedFromRow = (r) => ({
   id: r.id,
@@ -59,11 +59,16 @@ export async function deletePrepItem(id, locationId) {
 
 /** Record (or update) today's completion of a scheduled prep cook, from the Manager Kitchen tab.
  *  Training-gated (commit path); one row per schedule item per day (upsert).
+ *  Answer { ok, produced, produceError, madeToOrder }.
  *  madeToOrder (gap C): the Manager app's snapshot says this cook's made item is Made to order at the
- *  site. The cook is logged, no batch is planned or written, and produceError says why in the words
- *  every batch path uses. The app's device session cannot read that itself (lib/stock/batchHowRules.js),
- *  so without the flag the batch paths' own read decides, as before. */
-export async function recordPrep({ scheduleId, name, prepDate, actualQty, unit, operator, madeToOrder = false }, locationId) {
+ *  site. The cook is logged and no batch is planned or written. That is the expected outcome, not a
+ *  failure: the answer says madeToOrder true and produceError stays null (the app says it in amber,
+ *  batchHowRules.prepTickNote). A batch path that refuses the item itself (code MADE_TO_ORDER, a Back
+ *  Office login that can read the site row) gives the same answer. The app's device session cannot read
+ *  that row (lib/stock/batchHowRules.js), so without the flag the batch paths' own read decides.
+ *  skipScheduleIds: every cook the snapshot marks made to order, so ticking any other cook never plans
+ *  a batch for them on a device (ensureTodaysPlannedBatches). */
+export async function recordPrep({ scheduleId, name, prepDate, actualQty, unit, operator, madeToOrder = false, skipScheduleIds = [] }, locationId) {
   if (isMock || !supabase || !locationId) return { ok: false, error: 'offline' };
   if (isTrainingMode()) return { ok: true, training: true };
   const row = {
@@ -79,34 +84,40 @@ export async function recordPrep({ scheduleId, name, prepDate, actualQty, unit, 
   // "done today" for the Manager app; the batch is the stock truth. Best-effort by
   // design: a batch failure must never un-record the cook (staff DID make the food) —
   // it reports back so the caller can surface "logged, but stock not updated".
-  let produced = null, produceError = null;
+  let produced = null, produceError = null, toOrder = false;
+  // gap C: a batch path that refuses a made to order item is the expected outcome, never a failure
+  const took = (batch, bErr) => {
+    if (bErr?.code === MADE_TO_ORDER) toOrder = true;
+    else if (bErr) produceError = bErr.message;
+    else produced = batch;
+  };
   if (scheduleId) {
     try {
       const { data: sched } = await supabase.from('prep_schedule')
         .select('recipe_id, output_item_id').eq('location_id', locationId).eq('id', scheduleId).maybeSingle();
       if (sched?.recipe_id && actualQty != null && actualQty !== '' && Number(actualQty) > 0 && madeToOrder === true) {
         // gap C: a sale takes this item's ingredients at this site, so no batch (stock is never taken off twice)
-        produceError = madeToOrderWords(name);
+        toOrder = true;
       } else if (sched?.recipe_id && actualQty != null && actualQty !== '' && Number(actualQty) > 0) {
         // v5.5.933: the schedule MATERIALISES a planned batch each cook-day — complete THAT
         // row rather than minting a parallel one, so the Batches queue and the Manager app
         // are two views of the same work item. ensure… is idempotent (unique per day).
-        await ensureTodaysPlannedBatches(locationId);
+        await ensureTodaysPlannedBatches(locationId, { skipScheduleIds });
         const { data: planned } = await supabase.from('production_batches').select('id')
           .eq('location_id', locationId).eq('schedule_id', scheduleId)
           .eq('planned_for', prepDate).neq('status', 'CANCELLED').maybeSingle();
         if (planned?.id) {
           const { data: batch, error: bErr } = await completePlannedBatch(planned.id, Number(actualQty), locationId);
-          if (bErr) produceError = bErr.message; else produced = batch;
+          took(batch, bErr);
         } else {
           const { data: batch, error: bErr } = await produceBatch({
             recipeId: sched.recipe_id, actualQty: Number(actualQty), outputUnit: unit || undefined,
             notes: `Scheduled cook — ${name || 'prep'}`,
           }, locationId);
-          if (bErr) produceError = bErr.message; else produced = batch;
+          took(batch, bErr);
         }
       }
     } catch (e) { produceError = e?.message || 'batch production failed'; }
   }
-  return { ok: true, produced, produceError };
+  return { ok: true, produced, produceError, madeToOrder: toOrder };
 }

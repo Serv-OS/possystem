@@ -25,7 +25,7 @@ import { fetchInventoryItems, fetchUsageByWeekday } from '../../../lib/stock/dat
 import { planBatch, produceBatch, fetchBatches , ensureTodaysPlannedBatches, completePlannedBatch } from '../../../lib/stock/production';
 import { PageHeader, PrimaryBtn, ReportTable, Tag } from '../reports/reportKit';
 import { Money } from '../stock/SiteMoney';
-import { blockedByHow, howNote, madeHereWords, SET_HERE_LABEL, TO_ORDER_TAG, TO_ORDER_QUEUE } from '../../../lib/stock/batchHowRules';
+import { blockedByHow, howNote, madeHereWords, SET_HERE_LABEL, TO_ORDER_TAG, TO_ORDER_QUEUE, isToMake as toMakeHere, queueBlocked, neededHere } from '../../../lib/stock/batchHowRules';
 
 const field = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize:16, outline: 'none', boxSizing: 'border-box' };
 const lbl = { display: 'block', fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 5 };
@@ -71,14 +71,6 @@ export default function BatchesSite({ siteId = null, loadHow = null, howWho = nu
     showToast?.(`Made ${actualIn} ${completing.outputUnit}, stock updated`, 'success');
     setCompleting(null); setActualIn(''); loadQueue();
   };
-  // "To make" is today's plan and anything ahead. A plan from a past day that was never
-  // completed is not today's work (a 9 Sep plan was sitting beside today's on 15 Oct); it
-  // stays under All until it is completed or cancelled.
-  const isToMake = (b) => b.status === 'PLANNED' && (!b.plannedFor || b.plannedFor >= todayYmd);
-  const toMakeCount = queue.filter(isToMake).length;
-  const queueView = queue
-    .filter(b => queueTab === 'all' ? true : queueTab === 'todo' ? isToMake(b) : b.status === 'COMPLETED')
-    .filter(b => !queueQ.trim() || (b.outputName || '').toLowerCase().includes(queueQ.trim().toLowerCase()));
 
   const r1 = (v) => Math.round(Number(v) * 10) / 10;
   useEffect(() => {
@@ -162,6 +154,20 @@ export default function BatchesSite({ siteId = null, loadHow = null, howWho = nu
   // made to order at this site: no batch can be logged (a sale takes the ingredients); bought in: allowed, one line
   const blocked = blockedByHow(recipe, modes);
   const how = howNote(recipe, modes, recipe ? itemName(recipe.outputItemId) : '', howWho || {});
+  // gap C: Needed today never suggests making an item no batch can be logged for here
+  const neededShown = useMemo(() => neededHere(needed, modes), [needed, modes]);
+
+  // "To make" is today's plan and anything ahead. A plan from a past day that was never
+  // completed is not today's work (a 9 Sep plan was sitting beside today's on 15 Oct); it
+  // stays under All until it is completed or cancelled. Gap C: a plan of an item made to order
+  // at this site can never be completed here, so it is not counted either; it stays under All
+  // with its words (batchHowRules.isToMake, which reads the item through the recipe when the
+  // plan has none of its own). It sits here, below the recipes and modes it reads.
+  const isToMake = (b) => toMakeHere(b, todayYmd, modes, recipes);
+  const toMakeCount = queue.filter(isToMake).length;
+  const queueView = queue
+    .filter(b => queueTab === 'all' ? true : queueTab === 'todo' ? isToMake(b) : b.status === 'COMPLETED')
+    .filter(b => !queueQ.trim() || (b.outputName || '').toLowerCase().includes(queueQ.trim().toLowerCase()));
 
   const plan = useMemo(() => {
     if (!recipe) return null;
@@ -248,7 +254,7 @@ export default function BatchesSite({ siteId = null, loadHow = null, howWho = nu
                 ? `plan ${b.plannedQty ?? '—'} ${b.outputUnit}${b.dueTime ? ` · by ${String(b.dueTime).slice(0, 5)}` : ''}${b.plannedFor ? ` · ${b.plannedFor === todayYmd ? 'today' : fmtYmd(b.plannedFor, { weekday: true, year: false })}` : ''}`
                 : `made ${b.actualQty ?? '—'} ${b.outputUnit} · ${fmtVenueDateTime(b.producedAt, venueTz, { year: false })}`}
             </span>
-            {b.status === 'PLANNED' && blockedByHow({ outputItemId: b.outputItemId }, modes)
+            {b.status === 'PLANNED' && queueBlocked(b, modes, recipes)
               ? <span style={{ color: 'var(--amb,#e8a020)', fontSize:15 }}>{TO_ORDER_QUEUE}</span>
               : b.status === 'PLANNED'
               ? (completing?.id === b.id
@@ -270,10 +276,10 @@ export default function BatchesSite({ siteId = null, loadHow = null, howWho = nu
           expected usage (weekday pattern, v5.5.926) up to the next scheduled cook exceeds
           what is on hand + planned. The exact "we make these on Mondays but sales might
           need more" ask. Suggestions only, producing stays a human decision. */}
-      {needed.length > 0 && (
+      {neededShown.length > 0 && (
         <div style={{ border: '1px solid var(--acc)', borderRadius: 12, padding: '14px 18px', margin: '14px 0', background: 'var(--bg1)' }}>
           <div style={{ fontSize:15, fontWeight: 800, color: 'var(--t4)', marginBottom: 10 }}>NEEDED TODAY</div>
-          {needed.map(n => (
+          {neededShown.map(n => (
             <div key={n.item.id} style={{ display: 'flex', alignItems: 'baseline', gap: 10, padding: '6px 0', borderBottom: '1px solid var(--bdr)', fontSize:16 }}>
               <b style={{ color: 'var(--t1)', flex: 1 }}>{n.item.name}</b>
               <span style={{ color: 'var(--t3)' }}>on hand {r1(n.onHand)}</span>

@@ -14,13 +14,19 @@
  *   ensureTodaysPlannedBatches  the daily plan from the prep schedule
  * The first two refuse a made to order item in words (madeToOrderWords) before anything is written;
  * the third plans no batch for it. The screen adds its own line and greys the button, so a kitchen is
- * told before it presses anything.
+ * told before it presses anything. A planned batch made before an item was switched to Made to order
+ * stays under All, says "Made to order here: no batch" in place of Complete, and is never counted in
+ * To make (isToMake); Needed today leaves the item out (neededHere).
  *
  * THE MANAGER APP: a paired device is not a Back Office login, so the database lets it write a batch
  * but not read how the site gets an item (stock_co_item_sites is read by Back Office logins only). On
  * a device the read above comes back empty and could not stop anything. So the Manager app's own read,
- * the manager-snapshot edge function, marks each cook madeToOrder, and recordPrep (lib/prep.js) logs
- * the cook but no batch for it, with the same words ("Logged, but stock was NOT updated: ...").
+ * the manager-snapshot edge function, marks each cook madeToOrder. recordPrep (lib/prep.js) logs a
+ * marked cook but no batch for it, and hands the daily plan every marked cook to leave out
+ * (skipScheduleIds), so a tick of any other cook on a device never plans one either. The app lists the
+ * marked cooks on their own, never due or overdue (lib/manager/kitchen.js groupBatches), and after
+ * Record says in amber that the cook is logged and no batch is needed (prepTickNote). The red
+ * "Logged, but stock was NOT updated" line is kept for a batch that really failed.
  *
  * NOT BATCHES: a Done tick on the Prep list (stock_prep_tick) and on the central kitchen's Production
  * plan (stock_kitchen_tick, also from the Manager app) records who made what and when. Neither writes
@@ -95,6 +101,24 @@ export function madeToOrderError(itemName = '') {
   return e;
 }
 
+/** The Manager app line once a made to order cook is recorded: the expected outcome, said in amber. */
+export function madeToOrderLoggedWords(itemName = '') {
+  const name = cleanName(itemName) || 'This item';
+  return `Logged. ${name} is made to order here, so no batch is needed: a sale takes its ingredients. Not cooked ahead any more? Take it off the Prep schedule in Back Office.`;
+}
+
+/**
+ * What the Manager app says under a cook once Record is pressed (recordPrep's answer r): { tone, words },
+ * or null when there is nothing to say. A made to order cook is the expected outcome ('warn', amber);
+ * a batch that really failed is 'bad' (red), so the kitchen can tell the two apart.
+ */
+export function prepTickNote(r, itemName = '') {
+  if (!r || r.ok !== true) return null;
+  if (r.madeToOrder === true) return { tone: 'warn', words: madeToOrderLoggedWords(itemName) };
+  if (r.produceError) return { tone: 'bad', words: `Logged, but stock was NOT updated: ${String(r.produceError)}` };
+  return null;
+}
+
 /**
  * The one line under the recipe box: { tone, words } or null when there is nothing to say.
  * who: { canChange, editors } from the stock scope (BatchesSiteHow). Only a company editor can change
@@ -155,8 +179,46 @@ export function scheduleItems(scheds, byRecipe = {}) {
   return (scheds || []).map((s) => (s?.output_item_id ? String(s.output_item_id) : (s?.recipe_id && byRecipe[s.recipe_id] ? String(byRecipe[s.recipe_id]) : null)));
 }
 
-/** The schedule rows to plan a batch for today: every row whose made item is not Made to order here. */
-export function schedulesToPlan(scheds, modes, byRecipe = {}) {
+/**
+ * The schedule rows to plan a batch for today: every row whose made item is not Made to order here.
+ * skipIds: schedule ids the caller already knows are made to order (the Manager app's snapshot marks,
+ * which a paired device cannot read for itself); they are left out whatever the read said.
+ */
+export function schedulesToPlan(scheds, modes, byRecipe = {}, skipIds = []) {
   const items = scheduleItems(scheds, byRecipe);
-  return (scheds || []).filter((s, i) => !(items[i] && modes && modes[items[i]] === TO_ORDER));
+  const skip = new Set((skipIds || []).filter(Boolean).map(String));
+  return (scheds || []).filter((s, i) => !skip.has(String(s?.id)) && !(items[i] && modes && modes[items[i]] === TO_ORDER));
+}
+
+// -- the Batches queue and Needed today (BatchesSite) -------------------------------------------
+
+/**
+ * The made item of a batch in the queue: its own output item, else its recipe's (a batch planned from
+ * a schedule row with no item of its own has none). recipes: [{ id, outputItemId }].
+ */
+export function queueItemOf(batch, recipes = []) {
+  if (batch?.outputItemId) return String(batch.outputItemId);
+  const rid = batch?.recipeId ? String(batch.recipeId) : '';
+  const r = rid ? (recipes || []).find((x) => x && String(x.id) === rid) : null;
+  return r?.outputItemId ? String(r.outputItemId) : null;
+}
+
+/** True when a batch in the queue cannot be completed here: its made item is Made to order at this site. */
+export const queueBlocked = (batch, modes, recipes = []) => blockedByHow({ outputItemId: queueItemOf(batch, recipes) }, modes);
+
+/**
+ * "To make": a planned batch for today or a day ahead (a plan from a past day is not today's work: it
+ * stays under All) whose made item can be made here. A made to order plan can never be completed here
+ * (completePlannedBatch refuses it), so it is never counted as work to do; it stays under All with its
+ * words. todayYmd is the venue's day.
+ */
+export function isToMake(batch, todayYmd, modes = {}, recipes = []) {
+  if (!batch || batch.status !== 'PLANNED') return false;
+  if (batch.plannedFor && todayYmd && batch.plannedFor < todayYmd) return false;
+  return !queueBlocked(batch, modes, recipes);
+}
+
+/** The Needed today rows without the items made to order here: no batch can be logged for them. */
+export function neededHere(rows, modes = {}) {
+  return (rows || []).filter((n) => !(n?.item?.id && modes && modes[String(n.item.id)] === TO_ORDER));
 }

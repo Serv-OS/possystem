@@ -83,21 +83,40 @@ export function bySupplier(items) {
   return out;
 }
 
-/** Batch status → 'done' | 'overdue' | 'due'. Done wins; then overdue if past due + not recorded. */
+/**
+ * Batch status → 'done' | 'overdue' | 'due' | 'toOrder'. Done wins; a cook whose made item is Made to
+ * order at this site (the snapshot's madeToOrder, gap C) has no batch to make, so it is never due or
+ * overdue ('toOrder'); else overdue if past due + not recorded.
+ */
 export function batchStatus(b, nowMs = Date.now()) {
   if (!b) return 'due';
   if (b.completedAtMs != null) return 'done';
+  if (b.madeToOrder === true) return 'toOrder';
   if (b.dueAtMs != null && b.dueAtMs < nowMs) return 'overdue';
   return 'due';
 }
 
-/** Group today's batches by status, each with `status`; counts + the not-yet-recorded total. */
+/**
+ * Group today's batches by status, each with `status`; counts + the not-yet-recorded total.
+ * Gap C: every made to order cook (recorded or not) goes in toOrder, a quiet list of its own. It is
+ * left out of done, overdue, due and notRecorded, so "x/y done" and the red overdue count only ever
+ * count cooks with a batch to make.
+ */
 export function groupBatches(batches, nowMs = Date.now()) {
-  const out = { done: [], overdue: [], due: [] };
-  (batches || []).forEach((b) => { const s = batchStatus(b, nowMs); out[s].push({ ...b, status: s }); });
-  out.overdue.sort((a, b) => (a.dueAtMs || 0) - (b.dueAtMs || 0));
-  out.due.sort((a, b) => (a.dueAtMs || 0) - (b.dueAtMs || 0));
-  return { ...out, counts: { done: out.done.length, overdue: out.overdue.length, due: out.due.length }, notRecorded: out.overdue.length + out.due.length };
+  const out = { done: [], overdue: [], due: [], toOrder: [] };
+  (batches || []).forEach((b) => {
+    const s = batchStatus(b, nowMs);
+    (b?.madeToOrder === true ? out.toOrder : out[s]).push({ ...b, status: s });
+  });
+  const byDue = (a, b) => (a.dueAtMs || 0) - (b.dueAtMs || 0);
+  out.overdue.sort(byDue);
+  out.due.sort(byDue);
+  out.toOrder.sort(byDue);
+  return {
+    ...out,
+    counts: { done: out.done.length, overdue: out.overdue.length, due: out.due.length, toOrder: out.toOrder.length },
+    notRecorded: out.overdue.length + out.due.length,
+  };
 }
 
 // -- v5.11.96 (multi site stock Drop 3, contract 3.4 and 4.5): the phone's order by line, approvals,
