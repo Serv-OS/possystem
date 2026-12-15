@@ -30,17 +30,19 @@ test('the worked example: Tomato sauce made here, its prep recipe makes 384 fl o
   assert.equal(wasteQtyBase(0.1, BATCH_TOKEN, SAUCE), 38.4, 'no float noise reaches the database');
   assert.equal(wasteUnitLabel(BATCH_TOKEN, SAUCE), 'Batch (384 fl oz)', 'the waste row says 1 Batch (384 fl oz)');
   assert.equal(amountWords(wasteQtyBase(1, BATCH_TOKEN, SAUCE), SAUCE.baseUnit), '384 fl oz');
-  assert.deepEqual(choices.map((c) => c.kind), ['batch', 'base', 'unit', 'unit', 'unit', 'unit']);
+  assert.deepEqual(choices.slice(0, 6).map((c) => c.label), ['Batch (384 fl oz)', 'fl oz', 'cup', 'pt', 'qt', 'gal'], 'Batch, then the units said at a US site');
+  assert.deepEqual(choices.map((c) => c.kind), ['batch', 'base', ...Array(choices.length - 2).fill('unit')], 'then every other volume unit the site lists, as Wastage offered before');
 });
 
 test('the worked example: Mozzarella in 5 lb bags offers Bag (5 lb), lb, oz; 2 Bags take 10 lb off', () => {
-  assert.deepEqual(labels(MOZZ, 'USD'), ['Bag (5 lb)', 'lb', 'oz']);
+  assert.deepEqual(labels(MOZZ, 'USD').slice(0, 3), ['Bag (5 lb)', 'lb', 'oz'], 'the pack, then the units said at a US site');
+  assert.deepEqual(labels(MOZZ, 'USD').slice(3), ['mg', 'g', 'kg'], 'then the other weights the site lists (Wastage offered them before)');
   assert.equal(bestWasteToken(wasteUnitChoices(MOZZ, { currency: 'USD' })), '@bag', 'the pack people count in comes first');
   assert.equal(wasteQtyBase(2, '@bag', MOZZ), 10);
   assert.equal(wasteUnitLabel('@bag', MOZZ), 'Bag (5 lb)');
   // the same cheese kept in ounces reads the same to a person
   const inOz = { ...MOZZ, baseUnit: 'oz', formats: [{ id: 'bag', name: 'Bag', qtyInBase: 80, isCountDefault: true }] };
-  assert.deepEqual(labels(inOz, 'USD'), ['Bag (5 lb)', 'oz', 'lb']);
+  assert.deepEqual(labels(inOz, 'USD'), ['Bag (5 lb)', 'oz', 'lb', 'mg', 'g', 'kg']);
   assert.equal(wasteQtyBase(2, '@bag', inOz), 160);
   assert.equal(wasteQtyBase(1, 'lb', inOz), 16);
 });
@@ -85,20 +87,22 @@ test('never a unit that cannot convert: every choice converts, and no site unit 
       }
     }
   }
-  // the Back Office list used to offer each and l for an item kept in grams
+  // the Back Office list used to offer each and l for an item kept in grams: now only the weights
   const flour = { baseUnit: 'g', formats: [], itemConversions: [], batch: null };
-  assert.deepEqual(wasteUnitChoices(flour, { currency: 'GBP' }).map((c) => c.token), ['g', 'kg']);
+  assert.deepEqual(wasteUnitChoices(flour, { currency: 'GBP' }).map((c) => c.token), ['g', 'kg', 'mg', 'oz', 'lb']);
   assert.throws(() => wasteQtyBase(1, 'l', flour), 'a unit that cannot convert is refused, never guessed');
   assert.throws(() => wasteQtyBase(1, BATCH_TOKEN, flour), 'no batch recipe, no batch');
 });
 
 test('the best choice: Batch for made in house, the count pack for bought, else the first pack, else the base unit', () => {
   const made = { baseUnit: 'ml', kind: 'MADE', formats: [{ id: 't', name: 'Tub', qtyInBase: 4000, isCountDefault: true }], itemConversions: [], batch: { yieldQty: 10, yieldUnit: 'l' } };
-  assert.deepEqual(labels(made, 'GBP'), ['Batch (10 l)', 'Tub (4 l)', 'ml', 'l', 'pt']);
+  assert.deepEqual(labels(made, 'GBP'), ['Batch (10 l)', 'Tub (4 l)', 'ml', 'l', 'pt', 'cl', 'fl oz', 'gal']);
   const bought = { baseUnit: 'ml', kind: 'PURCHASED', formats: [{ id: 'k', name: 'Keg', qtyInBase: 50000 }, { id: 'b', name: 'Bottle', qtyInBase: 700, isCountDefault: true }], itemConversions: [], batch: null };
   assert.equal(bestWasteToken(wasteUnitChoices(bought, { currency: 'GBP' })), '@b', 'the count default pack, not the biggest');
   const noDefault = { ...bought, formats: bought.formats.map((f) => ({ ...f, isCountDefault: false })) };
-  assert.equal(bestWasteToken(wasteUnitChoices(noDefault, { currency: 'GBP' })), '@k', 'no count default: the first pack (the phone counts in that one too)');
+  assert.equal(bestWasteToken(wasteUnitChoices(noDefault, { currency: 'GBP' })), '@b', 'no count default: the smallest pack, whatever order the packs were read in');
+  const buyDefault = { ...noDefault, formats: noDefault.formats.map((f) => ({ ...f, isPurchaseDefault: f.id === 'k' })) };
+  assert.equal(bestWasteToken(wasteUnitChoices(buyDefault, { currency: 'GBP' })), '@k', 'no count default: the purchase default before the smallest');
   assert.equal(bestWasteToken(wasteUnitChoices({ baseUnit: 'kg', formats: [], itemConversions: [] }, { currency: 'GBP' })), 'kg');
   // a bought item never offers a batch, even with an old prep recipe; a made item without a recipe has none
   assert.equal(batchBase({ ...made, kind: 'PURCHASED' }), null);
@@ -116,15 +120,16 @@ test('the best choice: Batch for made in house, the count pack for bought, else 
 test('every choice says what 1 of it is, in spoken units with the unit beside the number, and no dash', () => {
   const item = { baseUnit: 'g', kind: 'MADE', formats: [{ id: 'c', name: 'Case (6 x 2 kg)', qtyInBase: 12000, isCountDefault: true }, { id: 's', name: 'Sack', qtyInBase: 2268 }],
     itemConversions: [{ fromQty: 1, fromUnit: 'each', toQty: 110, toUnit: 'g' }], batch: { yieldQty: 4, yieldUnit: 'kg' } };
-  assert.deepEqual(labels(item, 'GBP'), ['Batch (4 kg)', 'Case (6 x 2 kg), 12 kg', 'Sack (2.27 kg)', 'g', 'kg', 'each (110 g)']);
+  assert.deepEqual(labels(item, 'GBP'), ['Batch (4 kg)', 'Case (6 x 2 kg), 12 kg', 'Sack (2.27 kg)', 'g', 'kg', 'mg', 'oz', 'lb', 'each (110 g)', 'dozen (1.32 kg)']);
   for (const c of wasteUnitChoices(item, { currency: 'GBP' })) {
     assert.doesNotMatch(c.label, /[–—]/);
     if (c.kind !== 'base' && c.kind !== 'unit') assert.match(c.label, /\d/, `${c.label} says its size`);
   }
   assert.equal(labels({ baseUnit: 'each', formats: [{ id: 'x', name: 'Box of 12', qtyInBase: 12 }] }, 'GBP')[0], 'Box of 12 (12 each)');
   assert.equal(labels({ baseUnit: 'lb', formats: [{ id: 'x', name: 'Bag (5 lb)', qtyInBase: 5 }] }, 'USD')[0], 'Bag (5 lb)', 'a name that says its size is not said twice');
-  // a UK and a US pint in one list say which is which
-  assert.deepEqual(labels({ baseUnit: 'pt', formats: [] }, 'USD'), ['pint (UK)', 'fl oz', 'cup', 'pint (US)', 'qt', 'gal']);
+  // a UK and a US pint in one list say which is which: the site's own keeps its short name
+  assert.deepEqual(labels({ baseUnit: 'pt', formats: [] }, 'USD'), ['pint (UK)', 'fl oz', 'cup', 'pt', 'qt', 'gal', 'ml', 'cl', 'l', 'fl oz (UK)', 'gallon (UK)']);
+  assert.deepEqual(labels({ baseUnit: 'floz_us', formats: [] }, 'GBP'), ['fl oz (US)', 'ml', 'l', 'pt', 'cl', 'fl oz', 'gal']);
   assert.equal(spokenUnit('floz_us'), 'fl oz');
   assert.equal(spokenUnit('gal_us'), 'gal');
   assert.equal(spokenUnit('kg'), 'kg');
@@ -139,14 +144,14 @@ test('every choice says what 1 of it is, in spoken units with the unit beside th
   assert.equal(numWords(0.0625), '0.063');
 });
 
-test('the units of the same kind are the ones said at the site: lb and oz in the US, g and kg in the UK', () => {
+test('the units of the same kind said at the site come first: lb and oz in the US, g and kg in the UK', () => {
   assert.equal(wasteRegion('USD', 'g'), 'US');
   assert.equal(wasteRegion('GBP', 'floz_us'), 'UK', 'the site decides, not the item');
   assert.equal(wasteRegion(null, 'floz_us'), 'US', 'no currency known: a US unit says US');
   assert.equal(wasteRegion(null, 'ml'), 'UK');
-  assert.deepEqual(labels({ baseUnit: 'g', formats: [] }, 'USD'), ['g', 'oz', 'lb']);
-  assert.deepEqual(labels({ baseUnit: 'g', formats: [] }, 'GBP'), ['g', 'kg']);
-  assert.deepEqual(labels({ baseUnit: 'ml', formats: [] }, 'USD'), ['ml', 'fl oz', 'cup', 'pt', 'qt', 'gal']);
+  assert.deepEqual(labels({ baseUnit: 'g', formats: [] }, 'USD'), ['g', 'oz', 'lb', 'mg', 'kg']);
+  assert.deepEqual(labels({ baseUnit: 'g', formats: [] }, 'GBP'), ['g', 'kg', 'mg', 'oz', 'lb']);
+  assert.deepEqual(labels({ baseUnit: 'ml', formats: [] }, 'USD'), ['ml', 'fl oz', 'cup', 'pt', 'qt', 'gal', 'cl', 'l', 'fl oz (UK)', 'pint (UK)', 'gallon (UK)']);
   assert.equal(wasteQtyBase(1, 'gal_us', { baseUnit: 'floz_us' }), 128);
 });
 

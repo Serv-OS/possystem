@@ -157,7 +157,7 @@ test('fetchBatchYields and the POS stock list: the newest live batch or prep rec
   const sauce = s.data.find((i) => i.id === SAUCE_ID);
   const mozz = s.data.find((i) => i.id === MOZZ_ID);
   assert.equal(wasteUnitChoices(sauce.unitItem, { currency: 'USD' })[0].label, 'Batch (384 fl oz)');
-  assert.deepEqual(wasteUnitChoices(mozz.unitItem, { currency: 'USD' }).map((c) => c.label), ['Bag (5 lb)', 'lb', 'oz']);
+  assert.deepEqual(wasteUnitChoices(mozz.unitItem, { currency: 'USD' }).map((c) => c.label).slice(0, 3), ['Bag (5 lb)', 'lb', 'oz']);
   assert.equal(sauce.currentCost, 0.05);
 });
 
@@ -216,7 +216,7 @@ test('Manager app: stock.items sends every pack, the unit bridges and the batch;
   const choices = wasteUnitChoices(sauce, { currency: 'USD' });
   assert.equal(choices[0].label, 'Batch (384 fl oz)');
   assert.equal(wasteQtyBase(1, bestWasteToken(choices), sauce), 384);
-  assert.deepEqual(wasteUnitChoices(unitItemFromPhone(by.Mozzarella), { currency: 'USD' }).map((c) => c.label), ['Bag (5 lb)', 'Case (30 lb)', 'lb', 'oz', 'each (0.5 lb)']);
+  assert.deepEqual(wasteUnitChoices(unitItemFromPhone(by.Mozzarella), { currency: 'USD' }).map((c) => c.label), ['Bag (5 lb)', 'Case (30 lb)', 'lb', 'oz', 'mg', 'g', 'kg', 'each (0.5 lb)', 'dozen (6 lb)']);
   // the close down list gets the same per line (manager-approve waste.closedown list)
   const u = await unitsFor(sb, L, [SAUCE, MOZZ]);
   assert.equal(u.byItem[SAUCE].kind, 'MADE', 'kinds are read when the caller has none');

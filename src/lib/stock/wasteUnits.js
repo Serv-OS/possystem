@@ -10,54 +10,107 @@
 // The rules:
 //   * The list holds ONLY units that work for the picked item: a batch (made in house items: what one
 //     batch or prep recipe makes, the recipe yield in the item's own unit), its packs ("Bag (5 lb)"),
-//     its base unit, the units of the same kind people say at that site (lb and oz at a US site, kg and
-//     g at a UK one), and its unit bridges ("each (110 g)"). Each choice is proved by working out what
-//     1 of it is; a unit that cannot convert for the item is never offered.
+//     its base unit, every unit of the same kind the site's unit pickers list (the ones people say
+//     there first: lb and oz at a US site, kg and g at a UK one; then the rest, as Wastage offered
+//     before), and its unit bridges with every unit of the bridged kind ("each (110 g)", and for a
+//     lemon kept in each with 1 each = 100 g: "g (100 g each)", "kg (10 each)", "lb (4.54 each)").
+//     Each choice is proved by working out what 1 of it is; a unit that cannot convert is never offered.
 //   * The best choice comes first: Batch for an item made in house, the pack people count in for a
-//     bought item (the count default pack, else its first pack), else the base unit.
+//     bought item, else the base unit. The pack people count in is the count default pack, else the
+//     purchase default, else the smallest pack (then by name): the same pack on every screen, whatever
+//     order a screen read the packs in.
 //   * A pack, a batch and a bridge say what 1 of it is, in spoken units with the unit beside the
-//     number: "Batch (384 fl oz)", "Bag (5 lb)", "each (110 g)". A plain unit (lb, oz, fl oz) is its
-//     own size.
+//     number: "Batch (384 fl oz)", "Bag (5 lb)", "each (110 g)". A weight or volume reached through a
+//     bridge that is smaller than the base unit says it the way people do: "g (250 g each)", never
+//     "g (0.004 each)". A plain unit (lb, oz, fl oz) is its own size.
 //   * 1 Batch takes exactly one batch's yield off stock, 0.5 Batch half of it. Every other unit goes
 //     through uom.toBase exactly as before, so a quantity typed in the base unit is stored exactly as
 //     it was (qty, unit code and qty_base unchanged).
+//   * Too much is held, never booked by mistake: a waste in a unit other than the base unit that takes
+//     off more than is there (on hand; at End of day, on hand or what came in today) gives words that
+//     the screen shows, and the screen books it only when the person presses again. A quantity in the
+//     base unit is never held: it books exactly as it always did.
 //
 //   BATCH_TOKEN                                 the token of the Batch choice ('#batch')
 //   wasteUnitChoices(item, { currency })        [{ token, kind, label, oneBase, oneWords }] best first
+//   packsInOrder(item)                          its packs, the one people count in first (same on every screen)
 //   bestWasteToken(choices)                     the first choice's token (null for none)
+//   lineToken(choices, fixed, baseUnit)         an End of day line's Unit: fixed once a figure is typed
 //   wasteQtyBase(qty, token, item)              base units for qty of the token; throws when it cannot
 //   wasteUnitLabel(token, item)                 the unit words stored on the waste row
 //   batchBase(item)                             one batch in base units, or null (bought or no yield)
-//   amountWords(qtyBase, baseUnit)              '384 fl oz', '2.27 kg', '5 lb', '24 each'
+//   amountWords(qtyBase, baseUnit)              '384 fl oz', '2.27 kg', '5 lb', '24 each', '20 portions'
+//   amountInUnit(qtyBase, token, item)          a base amount in a picked unit: '2 batches, 768 fl oz'
 //   spokenUnit(code)                            'fl oz' for floz_us, 'qt' for qt_us; a code as it is
+//   unitWord(word, n)                           the word for n of it: 'cups' for 2, 'cup' for 1; 'kg' stays
+//   wasteQtyWords(row, baseUnit)                a waste log quantity: '2 kg', '1 Batch (384 fl oz), 384 fl oz off stock'
+//   wasteOverWords({ name, qtyBase, onHand, token, baseUnit })  words when a waste takes off more than is on hand
 //   closeDownWasteLines(rows, typed, unitFor)   the End of day lines to book, each turned into base units
+//   closeDownOverWords(row, token, qtyBase)     words when an End of day line takes off more than is there
+//   closeDownHold(rows, lineOf)                 the End of day lines held for a second press, and their key
 //   unitItemFromStock(item, batchByItem)        a Back Office stock item (data.js shape) as a unit item
 //   unitItemFromPhone(row)                      a Manager app item row (stock.items) as a unit item
 //   batchYieldByItem(recipeRows)                which recipe is the item's batch (shared with Deno)
 //
-// A unit item: { baseUnit, kind, formats: [{ id, name, qtyInBase, isCountDefault }],
+// A unit item: { baseUnit, kind, formats: [{ id, name, qtyInBase, isCountDefault, isPurchaseDefault }],
 //                itemConversions: [{ fromQty, fromUnit, toQty, toUnit }], batch: { yieldQty, yieldUnit } | null }
 // (uom.js reads the same shape, so toBase works on it directly).
 //
 // PURE: no browser imports, so node --test drives it (wasteUnits.test.js).
 
 import { toBase, isFormatToken, tokenToFormatId } from './uom.js';
-import { ALL_UNITS, US_UNITS, normUnit, unitDimension } from './units.js';
-import { isUsSite } from './stockRegion.js';
+import { ALL_UNITS, UNITS, US_UNITS, normUnit, unitDimension } from './units.js';
+import { isUsSite, unitPickList } from './stockRegion.js';
 export { batchYieldByItem, BATCH_RECIPE_TYPES } from '../../../supabase/functions/_shared/stockBatchYield.js';
 
 export const BATCH_TOKEN = '#batch';
 export const BATCH_WORD = 'Batch';
 
-// The units of the same kind people say out loud, per country. The base unit is always offered too.
+// The units of the same kind people say out loud, per country: offered first, after the base unit.
 const SAME_KIND = Object.freeze({
   UK: { COUNT: ['each', 'dozen'], WEIGHT: ['g', 'kg'], VOLUME: ['ml', 'l', 'pt'] },
   US: { COUNT: ['each', 'dozen'], WEIGHT: ['oz', 'lb'], VOLUME: ['floz_us', 'cup_us', 'pt_us', 'qt_us', 'gal_us'] },
 });
 
+// Then every other unit of that kind the site's unit pickers list (stockRegion.js unitPickList), in
+// their order: what Back Office Wastage offered before waste by batch (mg, oz and lb at a UK site;
+// mg, g, kg and the UK pint at a US one). A unit that does not convert for the item is still left out.
+const ALL_CODES = new Set(Object.keys(ALL_UNITS));
+const siteUnits = (region, dim) => unitPickList(region === 'US' ? 'USD' : 'GBP', ALL_CODES).list.filter((u) => u.dimension === dim).map((u) => u.code);
+// The site's own country's unit, when a UK and a US unit share a spoken name ('fl oz', 'pt', 'gal').
+const ofRegion = (code, region) => !!(region === 'US' ? US_UNITS : UNITS)[normUnit(code)];
+
 // A stored unit code the way a person says it. A pack name or a plain code comes back as it is.
 const SPOKEN = Object.freeze({ floz_us: 'fl oz', floz: 'fl oz', cup_us: 'cup', pt_us: 'pt', qt_us: 'qt', gal_us: 'gal' });
 export const spokenUnit = (code) => SPOKEN[normUnit(code)] || String(code ?? '').trim();
+
+// Words that read the same for one or many: unit codes and short forms, and each and dozen.
+const SAME_FOR_MANY = new Set([...Object.keys(ALL_UNITS), ...Object.values(SPOKEN), 'ea', 'pc', 'pcs', 'ct', 'pk', 'doz', 'tsp', 'tbsp', 'tbs', 'gm', 'gms', 'ltr', 'lt']);
+SAME_FOR_MANY.delete('cup');
+
+/**
+ * The word for n of a unit: '2 cups', '20 portions', '2 batches'; a unit code or short form stays as it
+ * is ('2 kg', '3 fl oz', '24 each', '2 dozen'), and so do a pack name and anything that is not one
+ * plain word ('Bag (5 lb)').
+ */
+export function unitWord(word, n) {
+  const w = String(word ?? '').trim();
+  const v = Number(n);
+  if (!w || !Number.isFinite(v) || Math.abs(v) === 1 || !/^[a-z]+$/i.test(w) || w.length < 3 || SAME_FOR_MANY.has(w.toLowerCase())) return w;
+  const lw = w.toLowerCase();
+  if (lw === 'loaf') return `${w.slice(0, -1)}ves`;
+  if (/(ss|x|z|ch|sh)$/.test(lw)) return `${w}es`;
+  if (/s$/.test(lw)) return w;
+  if (/[^aeiou]y$/.test(lw)) return `${w.slice(0, -1)}ies`;
+  return `${w}s`;
+}
+
+/** A number and its unit as people say it: '2 cups', '1 cup', '0.5 kg'. */
+const withUnit = (n, word) => {
+  const shown = numWords(n);
+  const w = unitWord(word, shown === '1' || shown === '-1' ? 1 : 2);
+  return w ? `${shown} ${w}` : shown;
+};
 
 /** 'US' for a USD site; with no currency known, a US base unit says US; else 'UK'. */
 export function wasteRegion(currency, baseUnit) {
@@ -87,8 +140,7 @@ export function amountWords(qtyBase, baseUnit) {
   if (b === 'g' && Math.abs(n) >= 1000) return `${numWords(n / 1000)} kg`;
   if (b === 'ml' && Math.abs(n) >= 1000) return `${numWords(n / 1000)} l`;
   if (b === 'oz' && Math.abs(n) >= 16) return `${numWords(n / 16)} lb`;
-  const word = spokenUnit(baseUnit);
-  return word ? `${numWords(n)} ${word}` : numWords(n);
+  return withUnit(n, spokenUnit(baseUnit));
 }
 
 /** One batch of a made in house item in its base unit, or null (a bought item, no recipe, a yield that cannot convert). */
@@ -138,6 +190,35 @@ export function wasteUnitLabel(token, item) {
 }
 
 /**
+ * The packs in the order every screen lists them: the one people count in first (the count default,
+ * else the purchase default, else the smallest), then the rest biggest first. Ties go by name, then
+ * id, so a screen that read the packs in another order still lists (and picks) the same pack.
+ */
+export function packsInOrder(item) {
+  const bySize = (a, b) => (Number(a.qtyInBase) - Number(b.qtyInBase))
+    || String(a.name || '').localeCompare(String(b.name || '')) || String(a.id).localeCompare(String(b.id));
+  const small = [...livePacks(item)].sort(bySize);
+  const counted = small.find((f) => f.isCountDefault) || small.find((f) => f.isPurchaseDefault) || small[0] || null;
+  const rest = small.filter((f) => f !== counted).sort((a, b) => (Number(b.qtyInBase) - Number(a.qtyInBase)) || bySize(a, b));
+  return counted ? [counted, ...rest] : rest;
+}
+
+/** A unit reached through a bridge: what 1 of it is, said the way people say it. */
+function bridgeSize(t, one, base) {
+  const dim = unitDimension(t);
+  // a weight or volume smaller than the base unit: how much of it makes one ('g (250 g each)'),
+  // never a tiny fraction ('g (0.004 each)')
+  if ((dim === 'WEIGHT' || dim === 'VOLUME') && one < 1) {
+    const per = withUnit(1 / one, spokenUnit(t));
+    return normUnit(base) === 'each' ? `${per} each` : `${per} per ${unitWord(spokenUnit(base), 1)}`;
+  }
+  return amountWords(one, base);
+}
+
+/** 'fl oz (UK)' with a size: 'fl oz (UK), 30 g'; a plain name: 'each (110 g)'. */
+const sized = (name, size) => (/\)$/.test(name) ? `${name}, ${size}` : `${name} (${size})`);
+
+/**
  * The Unit choices for one item, best first: [{ token, kind, label, oneBase, oneWords }].
  * kind: 'batch' | 'pack' | 'base' | 'unit' | 'bridge'. Only choices that convert are in it.
  */
@@ -145,45 +226,144 @@ export function wasteUnitChoices(item, { currency = null } = {}) {
   if (!item || !item.baseUnit) return [];
   const base = String(item.baseUnit);
   const baseKey = normUnit(base);
+  const region = wasteRegion(currency, base);
   const out = [];
   const keys = new Set();
-  const push = (token, kind, labelOf) => {
+  // name: what the unit is called; size(one): what 1 of it is, or '' for a plain unit
+  const push = (token, kind, name, size = () => '') => {
     const key = token === BATCH_TOKEN || isFormatToken(token) ? token : normUnit(token);
     if (!key || keys.has(key)) return;
     let one;
     try { one = wasteQtyBase(1, token, item); } catch { return; }
     if (!Number.isFinite(one) || one <= 0) return;
     keys.add(key);
-    out.push({ token, kind, label: labelOf(one), oneBase: one, oneWords: amountWords(one, base) });
+    out.push({ token, kind, name, size: size(one), oneBase: one, oneWords: amountWords(one, base) });
   };
 
   // 1. a whole batch of a made in house item
-  if (batchBase(item)) push(BATCH_TOKEN, 'batch', (one) => `${BATCH_WORD} (${amountWords(one, base)})`);
+  if (batchBase(item)) push(BATCH_TOKEN, 'batch', BATCH_WORD, (one) => amountWords(one, base));
   // 2. its packs: the one people count in first, then the biggest
-  const packs = livePacks(item);
-  const counted = packs.find((f) => f.isCountDefault) || packs[0] || null;
-  const rest = packs.filter((f) => f !== counted).sort((a, b) => Number(b.qtyInBase) - Number(a.qtyInBase));
-  for (const f of [counted, ...rest].filter(Boolean)) push(`@${f.id}`, 'pack', (one) => packLabel(f.name, amountWords(one, base)));
+  for (const f of packsInOrder(item)) push(`@${f.id}`, 'pack', String(f.name || '').trim(), (one) => amountWords(one, base));
   // 3. the base unit, exactly as typed today
-  push(base, 'base', () => spokenUnit(base));
-  // 4. the units of the same kind people say at this site
+  push(base, 'base', spokenUnit(base));
+  // 4. every unit of the same kind: the ones said at this site first, then the rest the site lists
   const dim = unitDimension(base);
-  if (dim) for (const code of SAME_KIND[wasteRegion(currency, base)][dim] || []) push(code, 'unit', () => spokenUnit(code));
-  // 5. the item's unit bridges ('each (110 g)')
+  if (dim) for (const code of [...SAME_KIND[region][dim], ...siteUnits(region, dim)]) push(code, 'unit', spokenUnit(code));
+  // 5. the item's unit bridges, and every unit of the kind a bridge leads to ('each (110 g)', 'kg (10 each)')
   for (const c of item.itemConversions || []) {
     for (const u of [c?.fromUnit, c?.toUnit]) {
       const t = String(u ?? '').trim();
       if (!t || normUnit(t) === baseKey) continue;
-      push(t, 'bridge', (one) => `${spokenUnit(t)} (${amountWords(one, base)})`);
+      const bdim = unitDimension(t);
+      const own = [...SAME_KIND[region][bdim] || [], ...(bdim ? siteUnits(region, bdim) : [])];
+      // a unit of another country that reads like one of this site's is left out here ('fl oz (UK)' at a US site)
+      const spokenHere = new Set(own.filter((x) => ofRegion(x, region)).map((x) => spokenUnit(x)));
+      const others = own.filter((x) => ofRegion(x, region) || !spokenHere.has(spokenUnit(x)));
+      for (const code of [t, ...(bdim && bdim !== dim ? others : [])]) push(code, 'bridge', spokenUnit(code), (one) => bridgeSize(code, one, base));
     }
   }
-  // two choices that read the same (a UK and a US pint) say which is which
-  const seen = {};
-  for (const c of out) seen[c.label] = (seen[c.label] || 0) + 1;
-  for (const c of out) {
-    if (seen[c.label] > 1 && c.kind !== 'batch' && c.kind !== 'pack') c.label = ALL_UNITS[normUnit(c.token)]?.label || c.label;
+  // two plain units that read the same (a UK and a US pint): the site's own keeps its short name, the
+  // other says which it is ('pint (UK)'); with neither the site's own, both say
+  const byName = {};
+  for (const c of out) if (c.kind !== 'batch' && c.kind !== 'pack') (byName[c.name] ??= []).push(c);
+  for (const list of Object.values(byName)) {
+    if (list.length < 2) continue;
+    const keep = list.filter((c) => ofRegion(c.token, region));
+    for (const c of list) if (keep.length !== 1 || c !== keep[0]) c.name = ALL_UNITS[normUnit(c.token)]?.label || c.name;
   }
-  return out;
+  return out.map(({ name, size, ...c }) => ({
+    ...c,
+    label: c.kind === 'pack' ? packLabel(name, size) : size ? sized(name, size) : name,
+  }));
+}
+
+/**
+ * A base amount said in a picked unit, then in the base unit when that reads differently:
+ * '2 batches, 768 fl oz', '2 x Bag, 10 lb', '0.77 kg, 768 g', '768 fl oz' (the base unit itself).
+ * What the End of day lines show beside a Unit that is not the base unit.
+ */
+export function amountInUnit(qtyBase, token, item) {
+  const base = item?.baseUnit;
+  const baseWords = amountWords(qtyBase, base);
+  if (!token || normUnit(token) === normUnit(base)) return baseWords;
+  let one;
+  try { one = wasteQtyBase(1, token, item); } catch { return baseWords; }
+  if (!(one > 0)) return baseWords;
+  const n = Number(qtyBase) / one;
+  let head;
+  if (token === BATCH_TOKEN) head = withUnit(n, 'batch');
+  else if (isFormatToken(token)) {
+    const f = livePacks(item).find((x) => String(x.id) === tokenToFormatId(token));
+    head = `${numWords(n)} x ${String(f?.name || '').trim()}`;
+  } else head = withUnit(n, spokenUnit(token));
+  return head === baseWords ? head : `${head}, ${baseWords}`;
+}
+
+/**
+ * The waste log's quantity: as typed, then what came off stock when it reads differently.
+ * row: { qty, unit (the stored unit words), qtyBase }. '2 kg' (never '2 kg, 2 kg off stock'),
+ * '1 Batch (384 fl oz), 384 fl oz off stock', '0.5 kg, 500 g off stock'. No base unit known: as typed.
+ */
+export function wasteQtyWords(row, baseUnit) {
+  const typed = withUnit(row?.qty, spokenUnit(row?.unit)).trim();
+  if (!baseUnit || row?.qtyBase == null || !Number.isFinite(Number(row.qtyBase)) || normUnit(row?.unit) === normUnit(baseUnit)) return typed;
+  const off = amountWords(row.qtyBase, baseUnit);
+  if (off.toLowerCase() === typed.toLowerCase()) return typed;
+  return `${typed}, ${off} off stock`;
+}
+
+const isBaseToken = (token, baseUnit) => !token || normUnit(token) === normUnit(baseUnit);
+
+/**
+ * Back Office Wastage, the POS Stock item path and the Manager app waste sheet: the words when a
+ * waste in a unit other than the base unit takes off more than is on hand ('That is 76,800 fl oz of
+ * Tomato sauce, more than the 900 fl oz on hand. Check the Unit.'), else null. The screen then logs
+ * only when the person presses again. In the base unit, or with on hand not known: null (as today).
+ */
+export function wasteOverWords({ name, qtyBase, onHand, token, baseUnit }) {
+  if (isBaseToken(token, baseUnit) || onHand == null || onHand === '') return null;
+  const q = Number(qtyBase);
+  const oh = Number(onHand);
+  if (!(q > 0) || !Number.isFinite(oh)) return null;
+  const most = Math.max(oh, 0);
+  if (q <= most + 1e-9) return null;
+  const what = `That is ${amountWords(q, baseUnit)} of ${name || 'this item'}`;
+  return most > 0 ? `${what}, more than the ${amountWords(most, baseUnit)} on hand. Check the Unit.` : `${what}, but none is on hand. Check the Unit.`;
+}
+
+/**
+ * End of day: the words when a line in a unit other than the base unit takes off more than is there,
+ * else null. "There" is the most of on hand and what was made or delivered today (either can be
+ * behind). row: a stock_fresh_closedown_list row ({ name, unit: the base unit, on_hand, made_today,
+ * delivered_today }). A line in the base unit is never held: it books as it always did.
+ */
+export function closeDownOverWords(row, token, qtyBase) {
+  const base = row?.unit;
+  const q = Number(qtyBase);
+  if (isBaseToken(token, base) || !(q > 0)) return null;
+  const oh = Number(row?.on_hand) || 0;
+  const came = (Number(row?.made_today) || 0) + (Number(row?.delivered_today) || 0);
+  const most = Math.max(oh, came, 0);
+  if (q <= most + 1e-9) return null;
+  if (most <= 0) return `${amountWords(q, base)} off stock, but none is on hand or came in today. Check the Unit.`;
+  return `${amountWords(q, base)} off stock is more than the ${amountWords(most, base)} ${oh >= came ? 'on hand' : 'made or delivered today'}. Check the Unit.`;
+}
+
+/**
+ * The End of day lines held for a second press: { over: [{ id, name, words }], key }. lineOf(id) ->
+ * { token, qtyBase } | null (the line as it would book). key changes whenever a held line changes,
+ * so a press that confirmed one set of figures never books another.
+ */
+export function closeDownHold(rows, lineOf) {
+  const over = [];
+  for (const r of Array.isArray(rows) ? rows : []) {
+    const id = r?.inventory_item_id;
+    const l = id && lineOf ? lineOf(id) : null;
+    if (!l) continue;
+    const words = closeDownOverWords(r, l.token, l.qtyBase);
+    if (words) over.push({ id, name: r.name, words, key: `${id}:${l.token}:${l.qtyBase}` });
+  }
+  return { over, key: over.map((o) => o.key).join('|') };
 }
 
 /** The choice picked first. */
@@ -191,6 +371,19 @@ export const bestWasteToken = (choices) => (Array.isArray(choices) && choices[0]
 
 /** The choice of a token in a list (null when the list does not hold it). */
 export const wasteChoiceOf = (choices, token) => (Array.isArray(choices) ? choices.find((c) => c.token === token) || null : null);
+
+/**
+ * The Unit of an End of day line. fixed: the Unit the person picked, or the one the line showed when a
+ * figure was first typed on it (the screens fix it then). A fixed Unit stays, so a list that grows
+ * later (Wastage reading its items and batch sizes after the sheet opened) never turns 100 fl oz into
+ * 100 batches. A fixed Unit the list no longer holds falls back to the base unit, never to a bigger
+ * one. Nothing fixed: the best choice.
+ */
+export function lineToken(choices, fixed, baseUnit) {
+  if (!fixed) return bestWasteToken(choices);
+  if (wasteChoiceOf(choices, fixed)) return fixed;
+  return wasteChoiceOf(choices, baseUnit) ? baseUnit : bestWasteToken(choices);
+}
 
 /**
  * The End of day fresh close down lines to book (Back Office and the Manager app):
@@ -223,7 +416,7 @@ export function unitItemFromStock(it, batchByItem = {}) {
   return {
     baseUnit: it.baseUnit || 'each',
     kind: it.kind || null,
-    formats: (it.packaging || it.formats || []).filter((p) => p && !p.archivedAt).map((p) => ({ id: p.id, name: p.name, qtyInBase: Number(p.qtyInBase), isCountDefault: p.isCountDefault === true })),
+    formats: (it.packaging || it.formats || []).filter((p) => p && !p.archivedAt).map((p) => ({ id: p.id, name: p.name, qtyInBase: Number(p.qtyInBase), isCountDefault: p.isCountDefault === true, isPurchaseDefault: p.isPurchaseDefault === true })),
     itemConversions: (it.conversions || it.itemConversions || []).filter((c) => c && !c.archivedAt).map((c) => ({ fromQty: Number(c.fromQty), fromUnit: c.fromUnit, toQty: Number(c.toQty), toUnit: c.toUnit })),
     batch: (batchByItem && batchByItem[it.id]) || null,
   };
@@ -237,7 +430,7 @@ export function unitItemFromStock(it, batchByItem = {}) {
 export function unitItemFromPhone(row) {
   if (!row) return null;
   const packs = Array.isArray(row.packs)
-    ? row.packs.map((p) => ({ id: p.id, name: p.name, qtyInBase: Number(p.qty ?? p.qty_in_base), isCountDefault: p.is_count_default === true }))
+    ? row.packs.map((p) => ({ id: p.id, name: p.name, qtyInBase: Number(p.qty ?? p.qty_in_base), isCountDefault: p.is_count_default === true, isPurchaseDefault: p.is_purchase_default === true }))
     : row.count_pack && Number(row.count_pack.qty) > 0
       ? [{ id: 'count', name: row.count_pack.name, qtyInBase: Number(row.count_pack.qty), isCountDefault: true }]
       : [];
