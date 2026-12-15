@@ -4,17 +4,21 @@
 // The same copy the company page makes (stock_save_recipe with { recipe, lines, sites }), with the
 // Sites ticks left out: the copy is on at the one site. A dish copy may be sold as a POS product that
 // has no recipe yet; left empty it waits under "Recipes with no POS product yet" on the Recipes screen.
+// A prep or batch copy is under Prep and makes the same made item as the recipe it copies: the box and
+// the toast say so, because the prep plan would ask for that item twice until the copy makes another.
 
 import { useState } from 'react';
 import { useStore } from '../../../store';
 import { stockApi } from '../../../lib/stock/stockApi';
-import { cloneRequest, cloneDoneWords, cloneProblemWords } from '../../../lib/stock/oneSiteRecipeTools';
+import { cloneRequest, cloneDoneWords, cloneProblemWords, cloneMadeItemWords, sellsAsHint } from '../../../lib/stock/oneSiteRecipeTools';
 import { Btn, Modal, Field, Notice, uiSv as ui } from '../stock/stockUi';
 
-export default function OneSiteCloneModal({ detail, siteId, products = [], onDone, onClose }) {
+// madeName: the name of the made item the recipe produces (a prep or batch), as the screen shows it.
+export default function OneSiteCloneModal({ detail, siteId, products = [], madeName = '', onDone, onClose }) {
   const showToast = useStore((s) => s.showToast);
   const recipe = detail?.recipe || {};
-  const isDish = (recipe.kind || 'dish') === 'dish';
+  const kind = recipe.kind || 'dish';
+  const isDish = kind === 'dish';
   const [name, setName] = useState(`${recipe.name || 'Recipe'} (copy)`);
   const [menuId, setMenuId] = useState('');
   const [busy, setBusy] = useState(false);
@@ -35,7 +39,7 @@ export default function OneSiteCloneModal({ detail, siteId, products = [], onDon
     const refused = (r.data?.sites || []).filter((s) => s.refused);
     const soldAs = menuId ? (products.find((p) => p.id === menuId)?.label || '') : '';
     if (refused.length) say(`${name.trim()} saved, but not switched on: ${refused[0].refused}`, 'warning');
-    else say(cloneDoneWords(name.trim(), soldAs));
+    else say(cloneDoneWords(name.trim(), soldAs, { kind, madeName }), isDish ? 'success' : 'warning');
     onDone?.(r.data.id);
   };
 
@@ -46,13 +50,14 @@ export default function OneSiteCloneModal({ detail, siteId, products = [], onDon
         <input value={name} onChange={(e) => setName(e.target.value)} style={ui.input} aria-label="Name" />
       </Field>
       {isDish && (
-        <Field label="Sells as" hint="A POS product with no recipe yet. You can leave this empty and pick it later.">
+        <Field label="Sells as" hint={sellsAsHint(products.length, { clone: true })}>
           <select value={menuId} onChange={(e) => setMenuId(e.target.value)} style={ui.input} aria-label="Sells as">
             <option value="">Not yet</option>
             {products.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
           </select>
         </Field>
       )}
+      {!isDish && <Notice tone="warn">{cloneMadeItemWords(madeName)}</Notice>}
       {problem && <Notice tone="bad">{problem}</Notice>}
     </Modal>
   );

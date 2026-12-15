@@ -294,9 +294,10 @@ export function createStockApi(client) {
     recipesPage: ({ orgId, sites = null, search = null, filters = null, after = null, limit = 100 } = {}) =>
       read('stock_recipes_page', { p_org: orgId, p_sites: nil(sites), p_search: search || null, p_filters: filters || null, p_after: after || null, p_limit: limit }),
     recipeDetail: (recipeId) => read('stock_recipe_detail', { p_recipe: recipeId }),
-    // 5.12.304: the company of one site (locations.org_id), for a screen whose stock scope was not read
-    // (the scope's 6 s limit, an error): the one site Recipes screen's Recipe missing and Swap need it
-    siteCompany: (locationId) => table(() => from('locations').select('id, org_id').eq('id', locationId).maybeSingle()),
+    // 5.12.304 (review): the stock scope of one site asked again (stock_site_scope), by a screen whose scope
+    // was not read (the scope's 6 s limit, an error): the one site Recipes screen shows its company tools
+    // only when this says a one site company (oneSiteRecipeTools.js oneSiteToolsCompany)
+    siteScope: (locationId) => read('stock_site_scope', { p_location_id: locationId }),
     recipeCost: (recipeId, sites = null, orderType = null) =>
       read('stock_recipe_cost', { p_recipe: recipeId, p_sites: nil(sites), p_order_type: orderType || null }),
     // one page of a site's plate costs (1,000 links a call, keyset on menu_item_id); plateCostsRead.js pages it

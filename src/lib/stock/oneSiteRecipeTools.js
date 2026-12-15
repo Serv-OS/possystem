@@ -15,7 +15,7 @@
  *   detailKeyOf(draft)           the id the company read of the open recipe asks for (the site recipe's own)
  *   readRecipeTools(api, key)    the company read of a saved recipe, joined to its company when it has none
  *   toolsWaitWords(state, why)   the words under a saved recipe while its tools are not shown
- *   recipeToolsOrg(...)          the company Recipe missing and Swap work in (the scope's, else the site's)
+ *   oneSiteToolsCompany(...)     the company Recipe missing and Swap work in, and whether the company tools show
  *   draftIsSaved(draft, saved)   true when the draft says what the saved recipe says
  *   linkableProducts(...)        the POS products a copy of a dish may be sold as
  *   cloneSites(siteId, menuId)   the one site list a Clone sends
@@ -27,11 +27,15 @@
  *   siteLineCost(line, comp, ctx) the '= cost' beside a line: over its Usable %, as the plate adds it
  *   allPortionsLabel(portions)   the stat beside Plate cost when a dish makes more than 1 portion
  *   keepOpen(draft)              what a reload keeps open after a tool changes saved recipes
+ *   afterRecipesRead(...)        what the screen does when its read of the recipes failed (closes, saving waits)
  *   holdsUnsavedChanges(...)     true when the open recipe holds changes that are not saved
  *   SWAP_WAITS                   the words when Swap waits for a save
  *   sizesNoteWords(kind)         the words of the one site Make sizes box
  *   sizesDoneWords(n, kind)      the toast after Make sizes on one site
  *   cloneProblemWords(detail, name) why a recipe cannot be copied as it is, in words
+ *   cloneMadeItemWords(madeName) the Clone box of a prep or batch: the copy makes the same made item
+ *   madeItemSharedWords(...)     the line under a prep's made item when another recipe here makes it too
+ *   sellsAsHint(count)           the words under a Sells as picker (the POS products with no recipe)
  */
 
 import { cloneFields, editorLinesOf, toCompanyLines, recipeFields, detailsDraft, sizesMadeWords } from './recipeRules.js';
@@ -39,6 +43,7 @@ import { recipePortions, componentUnitCost } from './costing.js';
 import { portionsRuleLive } from './portionsRule.js';
 import { toBase } from './uom.js';
 import { isNotFoundRefusal } from './saveRules.js';
+import { scopeFromRpc, oneSiteScope } from './siteScope.js';
 
 const text = (v) => (v == null ? '' : String(v).trim());
 
@@ -214,13 +219,25 @@ export function toolsWaitWords(state, why = null) {
 }
 
 /**
- * The company Recipe missing and Swap an ingredient work in. The stock scope's company first (the one
- * the signed in venue belongs to); when the scope could not be read (its 6 s limit, an error) the scope
- * falls back to one site with no company, so the site's own company (locations.org_id) is used, then the
- * open recipe's (its company read). null only when none of them is known: the tools wait for it.
+ * The company the one site screen's company tools work in (Recipe missing, Swap an ingredient), and
+ * whether the company tools show at all (Options, Make sizes, Clone, the card, the changes, Shelf life).
+ * scope: the stock scope (useStockScope). check: stock_site_scope asked again by this screen for its own
+ * site (stockApi.siteScope: { data, error }), only when the scope was not read; null while it is on its way.
+ *   the scope was read             its company (null for a venue in no company); the tools show
+ *   not read, check on its way     no company yet; the tools wait ('checking')
+ *   not read, check says one site  that company; the tools show
+ *   not read, check says many sites, or the check failed too: no company and no tools ('none'). A scope
+ *       that was not read falls back to the one site screen, never to a wider view (siteScopeLoad.js), and
+ *       a site manager at a many site company would only meet 'Not allowed: this is set by head office.'
+ *       Reloading the page reads the scope again; a many site company then gets the company recipe page.
+ * Answer: { orgId, tools: 'ready' | 'checking' | 'none' }.
  */
-export function recipeToolsOrg({ scopeOrg = null, siteOrg = null, detailOrg = null } = {}) {
-  return text(scopeOrg) || text(siteOrg) || text(detailOrg) || null;
+export function oneSiteToolsCompany({ scope = null, check = null, siteId = null } = {}) {
+  if (scope && !scope.failed) return { orgId: text(scope.orgId) || null, tools: 'ready' };
+  if (!check) return { orgId: null, tools: 'checking' };
+  const read = check.error ? oneSiteScope(siteId) : scopeFromRpc(check.data, siteId);
+  if (!read.failed && read.multi === false && text(read.orgId)) return { orgId: text(read.orgId), tools: 'ready' };
+  return { orgId: null, tools: 'none' };
 }
 
 const lineKey = (l) => [l.componentItemId, Number(l.qty) || 0, l.unit || '', text(l.usablePct) === '' ? 100 : Number(l.usablePct),
@@ -254,6 +271,27 @@ export function keepOpen(draft) {
   if (!draft) return undefined;
   if ((draft.recipeType || 'MENU') === 'MENU' && draft.menuItemId) return { menuItemId: String(draft.menuItemId) };
   return draft.id ? { recipeId: draft.id } : undefined;
+}
+
+/** The toast when the recipes could not be read again after a change: the open recipe is closed. */
+export const RECIPE_CLOSED_NOT_READ = 'The recipes could not be read again, so the open recipe is closed. Check the connection, then press Try again.';
+/** The line while the screen's last read of the recipes failed: saving waits. */
+export const RECIPES_NOT_READ = 'The recipes could not be read, so saving waits. Check the connection, then press Try again.';
+
+/**
+ * What the screen does after it read the recipes (5.12.304 review). failed: the read of the recipes failed
+ * (fetchRecipes answers { data: [], error }). keep: what the reload was asked to keep open (keepOpen), given
+ * when a tool or a Save just changed saved recipes.
+ *   the read worked   nothing more: the lists are the database's
+ *   the read failed   the lists stay as they were (never an empty list, which would show every dish as
+ *                     having no recipe), saving waits until a read works, and when a tool just changed
+ *                     saved recipes the open recipe is closed: it may hold lines older than the database,
+ *                     and a Save of those would put a swapped ingredient back.
+ * Answer: { closeDraft, saveWaits, toast }.
+ */
+export function afterRecipesRead({ keep = undefined, failed = false } = {}) {
+  if (!failed) return { closeDraft: false, saveWaits: false, toast: null };
+  return { closeDraft: !!keep, saveWaits: true, toast: keep ? RECIPE_CLOSED_NOT_READ : RECIPES_NOT_READ };
 }
 
 /**
@@ -335,7 +373,73 @@ export function cloneRequest(detail, name, siteId, menuItemId = null) {
   return { recipe: { ...fields, location_id: siteId }, lines: toCompanyLines(editorLinesOf(detail?.lines)), sites: cloneSites(siteId, dish ? menuItemId : null), version: null, section: 'produce' };
 }
 
-/** The Clone toast: a copy that is sold as nothing yet says where to find it. */
-export function cloneDoneWords(name, soldAs) {
+/**
+ * The Clone toast, by the kind of recipe copied (5.12.304 review).
+ *   a dish     where the copy is: sold as the POS product picked, else under Recipes with no POS product yet
+ *   a prep or batch   the copy is under Prep, and it makes the same made item as the recipe it copies, so
+ *              the prep plan (which asks for the whole need of a made item for each recipe that makes it)
+ *              would ask for that item twice until the copy makes another one
+ * opts: { kind: 'dish' | 'prep' | 'batch', madeName: the made item's name }.
+ */
+export function cloneDoneWords(name, soldAs, { kind = 'dish', madeName = '' } = {}) {
+  if ((kind || 'dish') !== 'dish') {
+    const m = text(madeName) || 'the same made item';
+    return `${name} saved under Prep. It makes ${m} too: pick another made item for it, or the prep plan asks for ${text(madeName) || 'it'} twice.`;
+  }
   return soldAs ? `${name} saved. It sells as ${soldAs}.` : `${name} saved. It waits under Recipes with no POS product yet.`;
+}
+
+/**
+ * The words in the Clone box of a prep or batch, before the copy is made: it makes the same made item.
+ * 'The copy makes Bolognese too. Once it is saved, pick another made item for it under Prep, or the
+ * prep plan asks for Bolognese twice.'
+ */
+export function cloneMadeItemWords(madeName = '') {
+  const m = text(madeName);
+  return m
+    ? `The copy makes ${m} too. Once it is saved, pick another made item for it under Prep, or the prep plan asks for ${m} twice.`
+    : 'The copy makes the same made item too. Once it is saved, pick another made item for it under Prep, or the prep plan asks for it twice.';
+}
+
+/**
+ * The line under a prep or batch's made item when other live recipes at this site make the same item
+ * (a copy, or a pick by hand): the prep plan asks for the whole need of a made item for each recipe that
+ * makes it, so it would ask for it twice. null when no other recipe makes it.
+ * draft: the open recipe (outputItemId, id); recipes: the site's recipes (fetchRecipes rows);
+ * itemName(id): the made item's name.
+ * 'Another recipe here, Bolognese, makes Bolognese too, so the prep plan asks for Bolognese twice. Pick
+ * another made item, or remove the recipe you do not use.'
+ */
+export function madeItemSharedWords(draft, recipes, itemName = () => '') {
+  if (!draft || (draft.recipeType || 'MENU') === 'MENU' || !draft.outputItemId) return null;
+  const others = (recipes || []).filter((r) => r && r.id !== draft.id && !r.archivedAt && (r.recipeType || 'MENU') !== 'MENU'
+    && String(r.outputItemId || '') === String(draft.outputItemId));
+  if (!others.length) return null;
+  const made = text(itemName(draft.outputItemId)) || 'this item';
+  const who = others.length === 1
+    ? `Another recipe here, ${text(others[0].name) || 'with no name'}, makes ${made} too`
+    : `${others.length} other recipes here make ${made} too`;
+  const times = others.length === 1 ? 'twice' : `${others.length + 1} times`;
+  return `${who}, so the prep plan asks for ${made} ${times}. Pick another made item, or remove the recipe you do not use.`;
+}
+
+/** The words when no POS product is free to pick (every one has a recipe). */
+export const NO_FREE_PRODUCTS = 'Every POS product has a recipe. Add the product in Menu manager first, then pick it here.';
+
+/**
+ * The words under a Sells as picker (the POS products with no recipe yet, linkableProducts). count: how
+ * many it lists. clone: the Clone box, where the picker may be left empty.
+ *   none listed   why the list is empty and what to do (add the product in Menu manager first)
+ *   some listed   which products are listed, so a manager looking for a new size knows where to add it
+ */
+export function sellsAsHint(count, { clone = false } = {}) {
+  const some = Number(count) > 0;
+  if (clone) {
+    return some
+      ? 'A POS product with no recipe yet. You can leave this empty and pick it later.'
+      : 'Every POS product has a recipe, so the copy waits under Recipes with no POS product yet. Add the product in Menu manager first, then pick it there.';
+  }
+  return some
+    ? 'Only POS products with no recipe yet are listed. A new product, such as a Large size, is added in Menu manager first.'
+    : NO_FREE_PRODUCTS;
 }

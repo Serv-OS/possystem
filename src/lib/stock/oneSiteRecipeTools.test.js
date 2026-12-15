@@ -13,6 +13,7 @@ import {
   shelfLifeInput, usablePctInput, withUsableDefaults, unusablePctLine, toolsFor, draftIsSaved, unlinkedDishes, linkableProducts,
   cloneSites, cloneRequest, cloneDoneWords, portionsShown, portionsInput, costingDraft, siteLineCost,
   keepOpen, holdsUnsavedChanges, SWAP_WAITS, allPortionsLabel, sizesNoteWords, sizesDoneWords, cloneProblemWords,
+  cloneMadeItemWords, madeItemSharedWords, sellsAsHint, NO_FREE_PRODUCTS, afterRecipesRead, RECIPE_CLOSED_NOT_READ, RECIPES_NOT_READ,
 } from './oneSiteRecipeTools.js';
 import { setPortionsRuleLive } from './portionsRule.js';
 
@@ -206,7 +207,9 @@ test('Clone: one reload opens the copy, and the newest reload always wins', () =
   // the reload counts itself and an older answer never lands over a newer one
   assert.match(SITE_FILE, /const reloadSeq = useRef\(0\);/);
   assert.match(SITE_FILE, /const seq = \+\+reloadSeq\.current;/);
-  const body = SITE_FILE.slice(SITE_FILE.indexOf('const reload = useCallback'), SITE_FILE.indexOf('}, [locId]);'));
+  const end = SITE_FILE.indexOf('}, [locId, showToast]);');
+  assert.ok(end > 0, 'the reload ends where the test looks');
+  const body = SITE_FILE.slice(SITE_FILE.indexOf('const reload = useCallback'), end);
   assert.ok(body.indexOf('if (seq !== reloadSeq.current) return;') > body.indexOf('await Promise.all('), 'checked after the reads come back');
   assert.ok(body.indexOf('if (seq !== reloadSeq.current) return;') < body.indexOf('setRecipes('), 'and before anything is set');
 });
@@ -239,6 +242,76 @@ test('Clone and Make sizes make a dish with no POS product: the screen lists it 
   assert.match(SITE_FILE, /Recipes with no POS product yet/);
   assert.match(SITE_FILE, /aria-label="Sells as"/);
   assert.match(SITE_FILE, /upd\('menuItemId', e\.target\.value\)/);
+});
+
+test('Clone of a prep or batch: the box and the toast say the copy makes the same made item (review)', () => {
+  // The prep plan asks for the whole need of a made item for each recipe that makes it, so a copy left
+  // making Bolognese asks for Bolognese twice. A dish copy is unchanged.
+  assert.equal(cloneDoneWords('Bolognese (copy)', '', { kind: 'batch', madeName: 'Bolognese' }),
+    'Bolognese (copy) saved under Prep. It makes Bolognese too: pick another made item for it, or the prep plan asks for Bolognese twice.');
+  assert.match(cloneDoneWords('Dough 2', '', { kind: 'prep', madeName: 'Pizza dough' }), /^Dough 2 saved under Prep\. It makes Pizza dough too/);
+  assert.doesNotMatch(cloneDoneWords('Sauce 2', '', { kind: 'batch' }), /with no POS product/, 'a batch is never sold as a POS product');
+  assert.match(cloneDoneWords('Sauce 2', '', { kind: 'batch' }), /It makes the same made item too/);
+  assert.equal(cloneDoneWords('Margherita (copy)', 'Margherita 12 inch', { kind: 'dish', madeName: 'x' }), 'Margherita (copy) saved. It sells as Margherita 12 inch.');
+  assert.equal(cloneMadeItemWords('Bolognese'), 'The copy makes Bolognese too. Once it is saved, pick another made item for it under Prep, or the prep plan asks for Bolognese twice.');
+  assert.match(cloneMadeItemWords(''), /^The copy makes the same made item too\./);
+  // the modal: the warning shows for a prep or batch only, and the toast is a warning for one
+  assert.match(CLONE_FILE, /\{!isDish && <Notice tone="warn">\{cloneMadeItemWords\(madeName\)\}<\/Notice>\}/);
+  assert.match(CLONE_FILE, /say\(cloneDoneWords\(name\.trim\(\), soldAs, \{ kind, madeName \}\), isDish \? 'success' : 'warning'\)/);
+  assert.match(TOOLS_FILE, /<OneSiteCloneModal detail=\{detail\} siteId=\{siteId\} products=\{products\} madeName=\{madeName\}/);
+  assert.match(SITE_FILE, /madeName=\{draft\.recipeType !== 'MENU' && draft\.outputItemId \? madeNameOf\(draft\.outputItemId\) : ''\}/);
+});
+
+test('a prep or batch whose made item another recipe here makes too says so under the made item (review)', () => {
+  const name = (id) => ({ bol: 'Bolognese', dough: 'Pizza dough' }[id] || '');
+  const recipes = [
+    { id: 'a', name: 'Bolognese', recipeType: 'BATCH', outputItemId: 'bol' },
+    { id: 'b', name: 'Bolognese (copy)', recipeType: 'BATCH', outputItemId: 'bol' },
+    { id: 'c', name: 'Dough', recipeType: 'PREP', outputItemId: 'dough' },
+    { id: 'd', name: 'Old Bolognese', recipeType: 'BATCH', outputItemId: 'bol', archivedAt: '2026-12-01' },
+    { id: 'e', name: 'Spag bol', recipeType: 'MENU', outputItemId: 'bol' },
+  ];
+  assert.equal(madeItemSharedWords(recipes[1], recipes, name),
+    'Another recipe here, Bolognese, makes Bolognese too, so the prep plan asks for Bolognese twice. Pick another made item, or remove the recipe you do not use.');
+  assert.equal(madeItemSharedWords(recipes[2], recipes, name), null, 'the only recipe making dough');
+  assert.equal(madeItemSharedWords({ id: null, recipeType: 'BATCH', outputItemId: 'bol' }, recipes, name)?.startsWith('2 other recipes here make Bolognese too, so the prep plan asks for Bolognese 3 times.'), true, 'a new recipe');
+  assert.equal(madeItemSharedWords(recipes[4], recipes, name), null, 'a dish makes no item');
+  assert.equal(madeItemSharedWords({ id: 'z', recipeType: 'PREP', outputItemId: null }, recipes, name), null, 'no made item yet');
+  assert.equal(madeItemSharedWords(null, recipes, name), null);
+  assert.match(madeItemSharedWords(recipes[1], recipes, () => ''), /makes this item too/, 'a name not read yet');
+  assert.match(SITE_FILE, /const sharedMade = useMemo\(\(\) => madeItemSharedWords\(draft, recipes, madeNameOf\), \[draft, recipes, madeNameOf\]\);/);
+  assert.match(SITE_FILE, /\{sharedMade && <div[^>]*>\{sharedMade\}<\/div>\}/);
+});
+
+test('Sells as: the picker says which products it lists, and why it is empty (review)', () => {
+  assert.equal(sellsAsHint(0), NO_FREE_PRODUCTS);
+  assert.equal(NO_FREE_PRODUCTS, 'Every POS product has a recipe. Add the product in Menu manager first, then pick it here.');
+  assert.match(sellsAsHint(3), /^Only POS products with no recipe yet are listed\. A new product, such as a Large size, is added in Menu manager first\.$/);
+  assert.equal(sellsAsHint(2, { clone: true }), 'A POS product with no recipe yet. You can leave this empty and pick it later.');
+  assert.match(sellsAsHint(0, { clone: true }), /^Every POS product has a recipe, so the copy waits under Recipes with no POS product yet\./);
+  assert.match(SITE_FILE, /\{sellsAsHint\(freeProducts\.length\)\}/);
+  assert.match(CLONE_FILE, /<Field label="Sells as" hint=\{sellsAsHint\(products\.length, \{ clone: true \}\)\}>/);
+});
+
+test('a read of the recipes that failed keeps the lists, makes saving wait, and closes a recipe a tool changed (review)', () => {
+  // Swap on this device, then the reload fails: the open recipe still holds the old lines. A Save of it
+  // would put the old ingredient back, so it is closed; and an empty list never replaces the real one.
+  assert.deepEqual(afterRecipesRead({ keep: { companyRef: 'x' }, failed: false }), { closeDraft: false, saveWaits: false, toast: null });
+  assert.deepEqual(afterRecipesRead({ failed: false }), { closeDraft: false, saveWaits: false, toast: null });
+  assert.deepEqual(afterRecipesRead({ keep: { siteId: 'r1' }, failed: true }), { closeDraft: true, saveWaits: true, toast: RECIPE_CLOSED_NOT_READ });
+  assert.deepEqual(afterRecipesRead({ keep: undefined, failed: true }), { closeDraft: false, saveWaits: true, toast: RECIPES_NOT_READ }, 'the first read: nothing open');
+  assert.equal(RECIPE_CLOSED_NOT_READ, 'The recipes could not be read again, so the open recipe is closed. Check the connection, then press Try again.');
+  // the screen
+  const end = SITE_FILE.indexOf('}, [locId, showToast]);');
+  const body = SITE_FILE.slice(SITE_FILE.indexOf('const reload = useCallback'), end);
+  assert.match(body, /const \[\{ data: recs, error: recsError \}, \{ data: its \}, c\] = await Promise\.all\(/);
+  assert.match(body, /const after = afterRecipesRead\(\{ keep, failed: !!recsError \}\);/);
+  assert.ok(body.indexOf('if (recsError) {') < body.indexOf('setRecipes('), 'a failed read returns before the lists are set');
+  assert.match(body, /if \(after\.closeDraft\) \{ setDraft\(null\); setSelectedKey\(null\); \}/);
+  assert.match(body, /showToast\?\.\(after\.toast, 'error'\);/);
+  assert.match(SITE_FILE, /if \(locked \|\| readFailed\) return;/, 'Save waits');
+  assert.match(SITE_FILE, /disabled=\{saving \|\| locked \|\| readFailed\}/);
+  assert.match(SITE_FILE, /\{readFailed && <div[^>]*><Notice tone="bad" actions=\{\[\{ label: 'Try again', onClick: \(\) => reload\(keepOpen\(draft\)\) \}\]\}>\{RECIPES_NOT_READ\}<\/Notice><\/div>\}/);
 });
 
 // ── 6. Swap an ingredient ───────────────────────────────────────────────────────────────────────

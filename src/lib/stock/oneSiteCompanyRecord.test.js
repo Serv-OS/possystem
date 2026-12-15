@@ -6,8 +6,10 @@
 //      company with no stock that day, or one the orphan trigger could not join) is joined to its company
 //      when the screen opens it or a save asks for it (stock_recipe_join_company, 20270129c), and its
 //      tools then show;
-//   3. Recipe missing and Swap work when the stock scope has no company id (its 6 s limit, an error):
-//      the site's own company is read instead.
+//   3. when the stock scope was not read (its 6 s limit, an error) the screen asks stock_site_scope again
+//      for its site, and Recipe missing, Swap and the company tools show only when that says a one site
+//      company (5.12.304 review: a failed scope never gives a wider view, and a site manager at a many site
+//      company would only be refused).
 // The database is never touched: a stand in client records what would be sent.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,8 +18,9 @@ import crypto from 'node:crypto';
 import { createStockApi, runRecipeSave } from './companyData.js';
 import { isNotFoundRefusal, NEEDS_UPDATE } from './saveRules.js';
 import {
-  toolsFor, detailKeyOf, readRecipeTools, toolsWaitWords, recipeToolsOrg, TOOLS_UNAVAILABLE, TOOLS_NEED_UPDATE,
+  toolsFor, detailKeyOf, readRecipeTools, toolsWaitWords, oneSiteToolsCompany, TOOLS_UNAVAILABLE, TOOLS_NEED_UPDATE,
 } from './oneSiteRecipeTools.js';
+import { oneSiteScope, scopeAnswer } from './siteScope.js';
 
 const SRC = new URL('../../', import.meta.url);
 const read = (p) => fs.readFileSync(new URL(p, SRC), 'utf8');
@@ -253,43 +256,71 @@ test('tools: the words a person reads while the tools are not shown', () => {
 });
 
 test('the screen: the tools read by the site recipe id, through readRecipeTools, and say why (source)', () => {
-  assert.match(SITE_FILE, /const detailKey = detailKeyOf\(draft\);/);
+  assert.match(SITE_FILE, /const detailKey = toolsOn \? detailKeyOf\(draft\) : null;/);
   assert.match(SITE_FILE, /readRecipeTools\(stockApi, detailKey, \{ joins: joins\.current \}\)/);
   assert.match(SITE_FILE, /const joins = useRef\(new Map\(\)\);/, 'one join per recipe for the visit');
   assert.doesNotMatch(SITE_FILE, /draft\?\.companyRef \|\| null/, 'the read no longer waits for company_ref');
   assert.doesNotMatch(SITE_FILE, /stockApi\.recipeDetail\(companyId\)/);
   assert.match(SITE_FILE, /\}, \[detailKey, detailTick\]\);/, 'read again after every reload (detailTick)');
-  assert.match(SITE_FILE, /state=\{detailState\} why=\{mine\?\.why \?\? null\}/);
+  assert.match(SITE_FILE, /state=\{toolsState\} why=\{toolsOn \? \(mine\?\.why \?\? null\) : null\}/);
   assert.match(TOOLS_FILE, /\{toolsWaitWords\(state === 'loading' \? 'loading' : 'error', why\)\}/);
   assert.doesNotMatch(TOOLS_FILE, /'The recipe tools are not available for this recipe right now\. Reload the page to try again\.'/, 'the words live in one place');
   // the screen keeps its signature (siteIdWiring.test.js pins it)
   assert.match(SITE_FILE, /export default function RecipesSite\(\{ siteId = null \} = \{\}\)/);
 });
 
-// ── 3. Recipe missing and Swap with no company id in the scope ──────────────────────────────────
+// ── 3. Recipe missing, Swap and the company tools when the scope was not read ────────────────────
 
-test('company id: the scope\'s first, else the site\'s own company, else the open recipe\'s', () => {
-  assert.equal(recipeToolsOrg({ scopeOrg: ORG, siteOrg: 'other', detailOrg: 'third' }), ORG, 'the scope always wins');
-  assert.equal(recipeToolsOrg({ scopeOrg: null, siteOrg: ORG, detailOrg: 'third' }), ORG, 'the scope was not read');
-  assert.equal(recipeToolsOrg({ scopeOrg: '', siteOrg: null, detailOrg: ORG }), ORG);
-  assert.equal(recipeToolsOrg({}), null, 'a venue in no company: the tools wait');
-  assert.equal(recipeToolsOrg(), null);
+/** stock_site_scope's answer for this site: a company of one open site, or of two. */
+const scopeRow = (multi) => ({ data: { org_id: ORG, home_site: LOC, open_count: multi ? 2 : 1, multi, level: 'sites',
+  sites: [{ id: LOC, name: 'Here', status: 'active' }, ...(multi ? [{ id: 'other-site', name: 'There', status: 'active' }] : [])] }, error: null });
+const readScope = (multi, level = 'all') => scopeAnswer({ scope: { ...scopeRow(multi).data, orgId: ORG, homeSite: LOC, multi, level, sites: scopeRow(multi).data.sites, ready: true, failed: false } });
+const failedScope = scopeAnswer({ scope: oneSiteScope(LOC) });
+
+test('company tools: the scope that was read decides, and its company is used', () => {
+  assert.deepEqual(oneSiteToolsCompany({ scope: readScope(false), check: null, siteId: LOC }), { orgId: ORG, tools: 'ready' }, 'a one site company');
+  assert.deepEqual(oneSiteToolsCompany({ scope: { ...readScope(false), orgId: null }, siteId: LOC }), { orgId: null, tools: 'ready' },
+    'a venue in no company: the tools say why (the join answers in words), Recipe missing and Swap wait');
+  // the check is never used while the scope was read, whatever it says
+  assert.deepEqual(oneSiteToolsCompany({ scope: readScope(false), check: scopeRow(true), siteId: LOC }), { orgId: ORG, tools: 'ready' });
 });
 
-test('company id: the site\'s company is one read of locations.org_id, and only when the scope has none', async () => {
-  const c = fakeClient({}, { locations: { data: { id: LOC, org_id: ORG }, error: null } });
-  const r = await createStockApi(c).siteCompany(LOC);
+test('company tools: a scope that was not read is checked again, and only a one site company gets them (review)', () => {
+  assert.equal(failedScope.failed, true); assert.equal(failedScope.multi, false); assert.equal(failedScope.orgId, null);
+  assert.deepEqual(oneSiteToolsCompany({ scope: failedScope, check: null, siteId: LOC }), { orgId: null, tools: 'checking' }, 'the check is on its way: the tools wait');
+  assert.deepEqual(oneSiteToolsCompany({ scope: failedScope, check: scopeRow(false), siteId: LOC }), { orgId: ORG, tools: 'ready' }, 'one site: the tools show in its company');
+  // the review case: a MANY site company whose scope was not read lands on this screen (Recipes.jsx sends any
+  // multi false scope here). Its company tools would only meet 'Not allowed: this is set by head office.'
+  assert.deepEqual(oneSiteToolsCompany({ scope: failedScope, check: scopeRow(true), siteId: LOC }), { orgId: null, tools: 'none' }, 'many sites: no company tools');
+  assert.deepEqual(oneSiteToolsCompany({ scope: failedScope, check: { data: null, error: { message: 'timeout' } }, siteId: LOC }), { orgId: null, tools: 'none' }, 'the check failed too');
+  assert.deepEqual(oneSiteToolsCompany({ scope: failedScope, check: MISSING_FN('stock_site_scope') && { data: null, error: MISSING_FN('stock_site_scope') }, siteId: LOC }), { orgId: null, tools: 'none' });
+  assert.deepEqual(oneSiteToolsCompany({ scope: failedScope, check: { data: { junk: true }, error: null }, siteId: LOC }), { orgId: null, tools: 'none' }, 'an answer that is not a scope');
+  assert.deepEqual(oneSiteToolsCompany({ scope: failedScope, check: { data: { ...scopeRow(false).data, org_id: null }, error: null }, siteId: LOC }), { orgId: null, tools: 'none' }, 'one site in no company');
+  assert.deepEqual(oneSiteToolsCompany(), { orgId: null, tools: 'checking' });
+});
+
+test('company tools: the check is one read of stock_site_scope for this site, and nothing reads locations.org_id', async () => {
+  const c = fakeClient({ stock_site_scope: scopeRow(false) });
+  const r = await createStockApi(c).siteScope(LOC);
   assert.equal(r.error, null); assert.equal(r.data.org_id, ORG);
-  assert.equal(c.queries[0].table, 'locations');
-  assert.deepEqual(c.queries[0].steps, [['select', 'id, org_id'], ['eq', 'id', LOC], ['maybeSingle']]);
-  assert.equal(c.calls.length, 0, 'no save function is asked');
-  // with no database, an answer and no throw
-  const none = await createStockApi(null).siteCompany(LOC);
-  assert.ok(none.error); assert.equal(none.data, null);
-  // the screen: read only when the scope has no company id, kept per site
-  assert.match(SITE_FILE, /if \(sc\.orgId \|\| !locId\) return undefined;/);
-  assert.match(SITE_FILE, /stockApi\.siteCompany\(locId\)\.then\(\(r\) => \{ if \(live\) setSiteOrg\(\{ loc: locId, org: r\.data\?\.org_id \|\| null \}\); \}\);/);
-  assert.match(SITE_FILE, /const orgId = recipeToolsOrg\(\{ scopeOrg: sc\.orgId, siteOrg: siteOrg\.loc === locId \? siteOrg\.org : null, detailOrg: detail\?\.recipe\?\.org_id \}\);/);
+  assert.deepEqual(c.calls, [{ fn: 'stock_site_scope', args: { p_location_id: LOC } }]);
+  assert.equal(c.queries.length, 0, 'no table read');
+  const none = await createStockApi(fakeClient()).siteScope(LOC);
+  assert.ok(none.error, 'a database without it: an answer with an error, never a throw');
+  assert.equal(typeof createStockApi(c).siteCompany, 'undefined', 'the site\'s company alone cannot tell one site from many: gone');
+  // the screen: asked only when the scope was not read, kept per site, and it gates every company tool
+  assert.match(SITE_FILE, /if \(!sc\.failed \|\| !locId\) return undefined;/);
+  assert.match(SITE_FILE, /stockApi\.siteScope\(locId\)\.then\(\(r\) => \{ if \(live\) setScopeCheck\(\{ loc: locId, answer: r \}\); \}\);/);
+  assert.match(SITE_FILE, /const company = oneSiteToolsCompany\(\{ scope: sc, check: scopeCheck\.loc === locId \? scopeCheck\.answer : null, siteId: locId \}\);/);
+  assert.match(SITE_FILE, /const orgId = company\.orgId;/);
+  assert.match(SITE_FILE, /const toolsOn = company\.tools === 'ready';/);
+  assert.match(SITE_FILE, /const detailKey = toolsOn \? detailKeyOf\(draft\) : null;/, 'no company read, and so no join, unless the tools show');
+  assert.match(SITE_FILE, /const toolsState = toolsOn \? detailState : company\.tools === 'checking' \? 'loading' : 'error';/);
+  assert.match(SITE_FILE, /state=\{toolsState\} why=\{toolsOn \? \(mine\?\.why \?\? null\) : null\}/);
+  assert.doesNotMatch(SITE_FILE, /siteCompany|recipeToolsOrg|detail\?\.recipe\?\.org_id/, 'never the open recipe\'s company, never locations.org_id');
+  // what a person sees under a saved recipe while the tools do not show
+  assert.equal(toolsWaitWords('loading'), 'Loading the recipe tools…');
+  assert.equal(toolsWaitWords('error', null), TOOLS_UNAVAILABLE);
 });
 
 test('company id: Swap, the Recipe missing tab and its list all use it; many sites keep the scope\'s (source)', async () => {

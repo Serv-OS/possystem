@@ -22,7 +22,8 @@ import RecipeChangesTab from './RecipeChangesTab';
 
 // state: 'loading' | 'error' | 'ready' (RecipesSite's company read); why: what stopped it ('update' when the
 // database has no join yet, the database's words when the join refused, null when the read failed).
-export default function OneSiteRecipeTools({ draft, detail, state = 'ready', why = null, siteId, locked = false, isSaved = true, products = [], onChanged, onDetailChanged, onOpenRecipe }) {
+// madeName: the name of the made item a prep or batch produces (the Clone box says the copy makes it too).
+export default function OneSiteRecipeTools({ draft, detail, state = 'ready', why = null, siteId, locked = false, isSaved = true, products = [], madeName = '', onChanged, onDetailChanged, onOpenRecipe }) {
   const showToast = useStore((s) => s.showToast);
   const [panel, setPanel] = useState(null);   // 'options' | 'card' | 'changes' | null
   const [modal, setModal] = useState(null);   // 'sizes' | 'clone' | null
@@ -55,7 +56,7 @@ export default function OneSiteRecipeTools({ draft, detail, state = 'ready', why
           onDone={(res) => { setModal(null); const kind = detail.recipe.kind || 'dish'; say(sizesDoneWords((res?.recipes || []).length, kind), kind === 'dish' ? 'success' : 'warning'); onChanged?.(); }} />
       )}
       {modal === 'clone' && (
-        <OneSiteCloneModal detail={detail} siteId={siteId} products={products} onClose={() => setModal(null)}
+        <OneSiteCloneModal detail={detail} siteId={siteId} products={products} madeName={madeName} onClose={() => setModal(null)}
           onDone={(companyRef) => { setModal(null); onOpenRecipe?.(companyRef); }} />
       )}
     </div>
