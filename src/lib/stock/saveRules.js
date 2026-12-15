@@ -66,6 +66,17 @@ export function saveRefusal(data) {
   return err;
 }
 
+/**
+ * 5.12.304: true when the database answered 'That record was not found, or this login cannot change
+ * it.' (42501). For a saved site recipe the most common cause is a recipe with no company record yet:
+ * stock_recipe_join_company (20270129c) gives it one. A login that does not reach the recipe gets the
+ * same words here, and the join then refuses it in its own words, so nothing is written for it.
+ */
+export function isNotFoundRefusal(error) {
+  if (!error || typeof error !== 'object') return false;
+  return String(error.code || '') === '42501' && /record was not found/i.test(String(error.message || ''));
+}
+
 // ── row mappers (moved from data.js) ─────────────────────────────────────────────────────────────
 export const itemFromRow = (r) => ({
   id: r.id, locationId: r.location_id, orgId: r.org_id, name: r.name, kind: r.kind,

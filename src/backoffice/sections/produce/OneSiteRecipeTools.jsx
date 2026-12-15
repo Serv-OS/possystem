@@ -12,7 +12,7 @@
 
 import { useState } from 'react';
 import { useStore } from '../../../store';
-import { toolsFor, sizesDoneWords } from '../../../lib/stock/oneSiteRecipeTools';
+import { toolsFor, sizesDoneWords, toolsWaitWords } from '../../../lib/stock/oneSiteRecipeTools';
 import { Btn, uiSv as ui } from '../stock/stockUi';
 import RecipeOptionsEditor from './RecipeOptionsEditor';
 import MakeSizesModal from './MakeSizesModal';
@@ -20,7 +20,9 @@ import OneSiteCloneModal from './OneSiteCloneModal';
 import RecipeCardTab from './RecipeCardTab';
 import RecipeChangesTab from './RecipeChangesTab';
 
-export default function OneSiteRecipeTools({ draft, detail, state = 'ready', siteId, locked = false, isSaved = true, products = [], onChanged, onDetailChanged, onOpenRecipe }) {
+// state: 'loading' | 'error' | 'ready' (RecipesSite's company read); why: what stopped it ('update' when the
+// database has no join yet, the database's words when the join refused, null when the read failed).
+export default function OneSiteRecipeTools({ draft, detail, state = 'ready', why = null, siteId, locked = false, isSaved = true, products = [], onChanged, onDetailChanged, onOpenRecipe }) {
   const showToast = useStore((s) => s.showToast);
   const [panel, setPanel] = useState(null);   // 'options' | 'card' | 'changes' | null
   const [modal, setModal] = useState(null);   // 'sizes' | 'clone' | null
@@ -28,7 +30,7 @@ export default function OneSiteRecipeTools({ draft, detail, state = 'ready', sit
   const tools = toolsFor(draft, detail);
   if (!draft?.id) return null;
   if (!tools.saved) {
-    return <div style={{ ...ui.sub, marginTop: 16 }}>{state === 'loading' ? 'Loading the recipe tools…' : 'The recipe tools are not available for this recipe right now. Reload the page to try again.'}</div>;
+    return <div style={{ ...ui.sub, marginTop: 16 }} data-testid="onesite-recipe-tools-wait">{toolsWaitWords(state === 'loading' ? 'loading' : 'error', why)}</div>;
   }
   const waits = !isSaved;
   const toggle = (p) => setPanel((cur) => (cur === p ? null : p));

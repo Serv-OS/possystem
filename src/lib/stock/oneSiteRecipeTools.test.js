@@ -134,7 +134,10 @@ test('Options: shown under a saved dish only, through the company editor and sto
   assert.equal(toolsFor({ id: 's1', companyRef: CO, recipeType: 'MENU' }, detail).options, true);
   assert.equal(toolsFor({ id: 's1', companyRef: CO, recipeType: 'PREP' }, detail).options, false);
   assert.equal(toolsFor({ id: 's1', companyRef: CO, recipeType: 'MENU' }, null).saved, false, 'no company read, no tools');
-  assert.equal(toolsFor({ id: 's1', companyRef: null, recipeType: 'MENU' }, detail).saved, false, 'a recipe with no company record has none');
+  assert.equal(toolsFor({ id: 's1', recipeType: 'MENU' }, null).saved, false, 'a recipe with no company record has none');
+  // 5.12.304: the company read decides, not the site row's company_ref (read by the site recipe id; a
+  // recipe with no record is joined first: oneSiteCompanyRecord.test.js)
+  assert.equal(toolsFor({ id: 's1', companyRef: null, recipeType: 'MENU' }, detail).saved, true, 'a company_ref never stamped');
   // a saved option rule refreshes only the company read: the recipe on screen (and any change to it that
   // is not saved) stays as it is (review: a reload of the screen put the saved row over unsaved edits)
   assert.match(TOOLS_FILE, /<RecipeOptionsEditor detail=\{detail\} editable=\{!locked\} reload=\{onDetailChanged\} oneSite \/>/);
@@ -242,7 +245,8 @@ test('Clone and Make sizes make a dish with no POS product: the screen lists it 
 
 test('Swap an ingredient: the company dialog, from the Recipes header, through stock_swap_ingredient', async () => {
   assert.match(SITE_FILE, /<Btn kind="soft" onClick=\{openSwap\}>Swap an ingredient<\/Btn>/);
-  assert.match(SITE_FILE, /<SwapIngredientModal orgId=\{sc\.orgId\}/);
+  // 5.12.304: the scope's company, else the site's own (recipeToolsOrg: oneSiteCompanyRecord.test.js)
+  assert.match(SITE_FILE, /<SwapIngredientModal orgId=\{orgId\}/);
   const spec = swapSpec({ mode: 'swap', fromItemId: ITEM, toItemId: '22222222-0000-4000-8000-000000000002', scope: 'all', recipes: [], amountHow: 'qty', qty: '', unit: '', factor: '', recipeIds: [] });
   assert.equal(spec.error, null);
   const c = fakeClient();
@@ -282,11 +286,12 @@ test('Swap an ingredient: the open recipe is read again after the swap, and Swap
 
 test('Recipe missing: a third mode on the one site screen, the company list through stock_recipe_missing', async () => {
   assert.match(SITE_FILE, /\['missing', 'Recipe missing'\]/);
-  assert.match(SITE_FILE, /<RecipeMissing \/>/);
+  assert.match(SITE_FILE, /<RecipeMissing orgId=\{orgId\} \/>/);
   // review: with no company read the list showed Loading for ever. The tab shows only with a company,
   // and the list says it could not be read when it has none
-  assert.match(SITE_FILE, /\.\.\.\(sc\.orgId \? \[\['missing', 'Recipe missing'\]\] : \[\]\)/);
-  assert.match(SITE_FILE, /\{mode === 'missing' && sc\.orgId && \(/);
+  // 5.12.304: "a company" is the scope's, else the site's own when the scope could not be read
+  assert.match(SITE_FILE, /\.\.\.\(orgId \? \[\['missing', 'Recipe missing'\]\] : \[\]\)/);
+  assert.match(SITE_FILE, /\{mode === 'missing' && orgId && \(/);
   assert.match(MISSING_FILE, /\{!orgId \? <div style=\{card\}><EmptyLine>\{NO_COMPANY_WORDS\}<\/EmptyLine><\/div> : loading \?/);
   assert.match(MISSING_FILE, /export const NO_COMPANY_WORDS = 'This list could not be read\. Reload the page to try again\.';/);
   assert.match(SITE_FILE, /mode === 'missing' && id !== 'missing'\) reload\(\)/, 'back on Dishes the list is read again, so a new link shows');

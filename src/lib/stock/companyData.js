@@ -32,7 +32,7 @@
  */
 
 import { isMissingFunctionError } from './phase0Rules.js';
-import { saveRefusal, isMissingColumnError, recipeSaveArgs, recipeSaveOutcome, NEEDS_UPDATE } from './saveRules.js';
+import { saveRefusal, isMissingColumnError, isNotFoundRefusal, recipeSaveArgs, recipeSaveOutcome, NEEDS_UPDATE } from './saveRules.js';
 
 export const PAGE_ROWS = 1000;
 
@@ -106,10 +106,22 @@ export async function liveOrAll(run) {
  *                  NEEDS_UPDATE)
  *   costOk false   the made item's cost was not rolled up (null: no made item)
  * The one call saves all of it or none of it, so it never answers 'lines' or 'link'.
+ *
+ * 5.12.304: a saved recipe the database cannot find ('That record was not found', 42501) is most
+ * often one with no company record yet (made while its venue was in no company, made before the
+ * company records at a company that held no stock that day, or one the orphan rule could not join).
+ * It is joined to its company once (stock_recipe_join_company, 20270129c) and, only when that made
+ * the record, saved once more. A new recipe, any other refusal, a login the join refuses and a
+ * database without the join (before 20270129c) all answer the first refusal, exactly as before.
  */
 export async function runRecipeSave(deps, draft, locationId, opts = {}) {
   const { client } = deps || {};
-  const r = await callSave(client, 'stock_save_recipe', recipeSaveArgs(draft, locationId, opts));
+  const args = recipeSaveArgs(draft, locationId, opts);
+  let r = await callSave(client, 'stock_save_recipe', args);
+  if (r.error && draft?.id && isNotFoundRefusal(r.error)) {
+    const joined = await callSave(client, 'stock_recipe_join_company', { p_site_recipe: draft.id, p_section: args.p_section });
+    if (!joined.error && joined.data?.made === true) r = await callSave(client, 'stock_save_recipe', args);
+  }
   if (r.error) return { data: null, error: r.error, stage: 'recipe', costOk: null, conflict: r.conflict, via: 'rpc' };
   const out = recipeSaveOutcome(r.data, draft);
   return { data: out, error: null, stage: null, costOk: draft.outputItemId ? out.costOk !== false : null, conflict: null, via: 'rpc' };
@@ -282,6 +294,9 @@ export function createStockApi(client) {
     recipesPage: ({ orgId, sites = null, search = null, filters = null, after = null, limit = 100 } = {}) =>
       read('stock_recipes_page', { p_org: orgId, p_sites: nil(sites), p_search: search || null, p_filters: filters || null, p_after: after || null, p_limit: limit }),
     recipeDetail: (recipeId) => read('stock_recipe_detail', { p_recipe: recipeId }),
+    // 5.12.304: the company of one site (locations.org_id), for a screen whose stock scope was not read
+    // (the scope's 6 s limit, an error): the one site Recipes screen's Recipe missing and Swap need it
+    siteCompany: (locationId) => table(() => from('locations').select('id, org_id').eq('id', locationId).maybeSingle()),
     recipeCost: (recipeId, sites = null, orderType = null) =>
       read('stock_recipe_cost', { p_recipe: recipeId, p_sites: nil(sites), p_order_type: orderType || null }),
     // one page of a site's plate costs (1,000 links a call, keyset on menu_item_id); plateCostsRead.js pages it
@@ -330,6 +345,10 @@ export function createStockApi(client) {
       save('stock_archive_option_rule', { p_id: id, p_version: nil(version), p_archived: archived !== false, p_section: 'produce' }),
     swapIngredient: (spec, { preview = true } = {}) => save('stock_swap_ingredient', { p_spec: spec, p_preview: preview !== false, p_section: 'produce' }),
     makeSizes: (recipeId, sizes, version) => save('stock_make_sizes', { p_recipe: recipeId, p_sizes: sizes || [], p_version: nil(version), p_section: 'produce' }),
+    // 5.12.304 (20270129c): a site recipe with no company record gets one (the orphan rule's own record);
+    // one that has it is answered with it and nothing is written. { ok, id, site_recipe_id, made }
+    joinRecipeToCompany: (siteRecipeId, section = 'produce') =>
+      save('stock_recipe_join_company', { p_site_recipe: siteRecipeId, p_section: section || 'produce' }),
     prepTick: (locationId, recipeId, qty, section = 'produce') => save('stock_prep_tick', { p_loc: locationId, p_recipe: recipeId, p_qty: qty, p_section: section }),
     prepUntick: (id) => save('stock_prep_untick', { p_id: id }),
     prepRuleSave: (locationId, recipeId, leadDays, prepDays, section = 'produce') => save('stock_prep_rule_save', { p_loc: locationId, p_recipe: recipeId, p_lead_days: leadDays, p_prep_days: prepDays, p_section: section }),

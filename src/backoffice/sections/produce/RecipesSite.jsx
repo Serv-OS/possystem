@@ -11,6 +11,10 @@
  * After a tool changes saved recipes (Swap, Make sizes, Clone, Save) the screen reloads the open recipe from the
  * database (keepOpen), so a Save never writes back lines older than the database. The newest reload wins.
  * The Portions box waits, read only, until the database divides a sale by it (usePortionsRule, 20270129a).
+ * The tools read the recipe's company record by the site recipe's own id; a saved recipe with none yet is
+ * joined to its company once (stock_recipe_join_company, 20270129c), and its Save does the same
+ * (runRecipeSave). Recipe missing and Swap work in the scope's company, else this site's own company
+ * when the scope could not be read (recipeToolsOrg). oneSiteCompanyRecord.test.js proves both.
  *
  * Two modes:
  *   Dishes: a list of your till menu products (search), each badged "recipe" or "no recipe". Click a
@@ -52,7 +56,7 @@ import { stockApi } from '../../../lib/stock/stockApi';
 import { Btn } from '../stock/stockUi';
 import {
   shelfLifeInput, costingDraft, unusablePctLine, draftIsSaved, unlinkedDishes, linkableProducts, portionsShown, portionsInput, siteLineCost,
-  keepOpen, holdsUnsavedChanges, SWAP_WAITS, allPortionsLabel,
+  keepOpen, holdsUnsavedChanges, SWAP_WAITS, allPortionsLabel, detailKeyOf, readRecipeTools, recipeToolsOrg,
 } from '../../../lib/stock/oneSiteRecipeTools';
 import { PORTIONS_WAIT_WORDS } from '../../../lib/stock/portionsRule';
 import usePortionsRule from './usePortionsRule';
@@ -108,26 +112,40 @@ export default function RecipesSite({ siteId = null } = {}) {
   // Which order type the dish editor is showing/editing. 'all' = the shared base recipe (every
   // line); a specific type = base lines + that type's own lines (e.g. its takeaway cup). MENU only.
   const [otView, setOtView] = useState('all');
-  // 5.12.304: the company read of the open recipe (its tools and Shelf life), and the Swap dialog
-  const [loaded, setLoaded] = useState({ id: null, data: null, failed: false });
+  // 5.12.304: the company read of the open recipe (its tools and Shelf life), and the Swap dialog.
+  // The read asks by the site recipe's own id (detailKeyOf): the database finds its company record
+  // through its link at this site. A saved recipe with no company record yet (made while the venue was
+  // in no company, or before the company records at a company with no stock that day) is joined to its
+  // company once (stock_recipe_join_company, 20270129c) and read again; until then the tools say why.
+  const [loaded, setLoaded] = useState({ id: null, data: null, failed: false, why: null });
   const [detailTick, setDetailTick] = useState(0);
   const [swapOpen, setSwapOpen] = useState(false);
-  const companyId = draft?.companyRef || null;
-  const mine = companyId && loaded.id === companyId ? loaded : null;
+  const joins = useRef(new Map());   // site recipe id -> its one join's answer (readRecipeTools)
+  const detailKey = detailKeyOf(draft);
+  const mine = detailKey && loaded.id === detailKey ? loaded : null;
   const detail = mine && !mine.failed ? mine.data : null;
-  const detailState = !companyId ? 'idle' : !mine ? 'loading' : mine.failed ? 'error' : 'ready';
+  const detailState = !detailKey ? 'idle' : !mine ? 'loading' : mine.failed ? 'error' : 'ready';
   // the Shelf life the company record holds (text; null until it is read), and what the box shows
-  const detailShelf = detail?.recipe?.id === companyId && detailState === 'ready' ? String(detail.recipe.shelf_life_days ?? '') : null;
+  const detailShelf = detail?.recipe && detailState === 'ready' ? String(detail.recipe.shelf_life_days ?? '') : null;
   const shelfShown = draft && draft.recipeType !== 'MENU' ? (draft.shelfLifeDays !== undefined ? draft.shelfLifeDays : (draft.id ? detailShelf : '')) : null;
   useEffect(() => {
-    if (!companyId) return undefined;
+    if (!detailKey) return undefined;
     let live = true;
-    stockApi.recipeDetail(companyId).then((r) => {
-      if (!live) return;
-      setLoaded(r.error || !r.data?.recipe ? { id: companyId, data: null, failed: true } : { id: companyId, data: r.data, failed: false });
-    });
+    readRecipeTools(stockApi, detailKey, { joins: joins.current })
+      .then((res) => { if (live) setLoaded({ id: detailKey, data: res.data, failed: res.failed, why: res.why }); });
     return () => { live = false; };
-  }, [companyId, detailTick]);
+  }, [detailKey, detailTick]);
+  // 5.12.304: the company Recipe missing and Swap work in. The scope's company, else (the scope was not
+  // read: its 6 s limit or an error leaves a one site scope with no company) this site's own company,
+  // else the open recipe's. Read once per site, only when the scope has none.
+  const [siteOrg, setSiteOrg] = useState({ loc: null, org: null });
+  useEffect(() => {
+    if (sc.orgId || !locId) return undefined;
+    let live = true;
+    stockApi.siteCompany(locId).then((r) => { if (live) setSiteOrg({ loc: locId, org: r.data?.org_id || null }); });
+    return () => { live = false; };
+  }, [sc.orgId, locId]);
+  const orgId = recipeToolsOrg({ scopeOrg: sc.orgId, siteOrg: siteOrg.loc === locId ? siteOrg.org : null, detailOrg: detail?.recipe?.org_id });
 
   // 5.12.304: the newest reload wins. Two reloads at once (a tool's own, then the one that opens a copy)
   // answer in any order; an older answer never lands over a newer one.
@@ -298,7 +316,7 @@ export default function RecipesSite({ siteId = null } = {}) {
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, background: 'var(--bg0)' }}>
       <div style={{ flexShrink: 0, padding: '28px 32px 0' }}>
         <PageHeader title="Recipes" subtitle="Build dish and prep recipes from your stock items. Plate cost and GP update live against the menu price.">
-          {sc.orgId && !locked && <Btn kind="soft" onClick={openSwap}>Swap an ingredient</Btn>}
+          {orgId && !locked && <Btn kind="soft" onClick={openSwap}>Swap an ingredient</Btn>}
         </PageHeader>
         {locked && <div style={{ marginBottom: 14 }}><LockLine entity={draft?.id ? 'recipe' : null} id={draft?.id || null} recordName={draft?.name || ''} /></div>}
       </div>
@@ -308,7 +326,7 @@ export default function RecipesSite({ siteId = null } = {}) {
         <div style={{ padding: 14 }}>
           <div style={{ display: 'flex', gap: 4, marginBottom: 10 }}>
             {/* 5.12.304: Recipe missing reads the company list, so it shows only once the company is known */}
-            {[['dishes', 'Dishes'], ['prep', 'Prep'], ...(sc.orgId ? [['missing', 'Recipe missing']] : [])].map(([id, label]) => (
+            {[['dishes', 'Dishes'], ['prep', 'Prep'], ...(orgId ? [['missing', 'Recipe missing']] : [])].map(([id, label]) => (
               <button key={id} onClick={() => { if (mode === 'missing' && id !== 'missing') reload(); setMode(id); setDraft(null); setSelectedKey(null); }} style={{ flex: 1, fontSize:15, fontWeight: 700, minHeight: 44, borderRadius: 10, cursor: 'pointer', background: mode === id ? 'var(--acc)' : 'var(--bg2)', color: mode === id ? '#0b0c10' : 'var(--t3)', border: '1px solid ' + (mode === id ? 'var(--acc)' : 'var(--bdr)') }}>{label}</button>
             ))}
           </div>
@@ -367,8 +385,8 @@ export default function RecipesSite({ siteId = null } = {}) {
       </aside>
 
       <main style={{ display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden' }}>
-        {mode === 'missing' && sc.orgId && (
-          <div style={{ flex: 1, overflowY: 'auto', padding: '24px 32px 48px', minHeight: 0 }}><RecipeMissing /></div>
+        {mode === 'missing' && orgId && (
+          <div style={{ flex: 1, overflowY: 'auto', padding: '24px 32px 48px', minHeight: 0 }}><RecipeMissing orgId={orgId} /></div>
         )}
         {mode !== 'missing' && !draft && (
           <div style={{ display: 'grid', placeItems: 'center', height: '100%', color: 'var(--t3)', textAlign: 'center', padding: 24 }}>
@@ -529,7 +547,7 @@ export default function RecipesSite({ siteId = null } = {}) {
                 <button onClick={save} disabled={saving || locked} style={{ marginTop: 16, padding: '10px 22px', borderRadius: 8, background: 'var(--acc)', color: '#0b0c10', border: 0, fontSize:17, fontWeight: 700, cursor: 'pointer', opacity: saving ? 0.6 : 1, ...(locked ? { opacity: 0.55, cursor: 'default' } : {}) }}>
                   {saving ? 'Saving…' : draft.id ? 'Save recipe' : 'Create recipe'}
                 </button>
-                <OneSiteRecipeTools draft={draft} detail={detail} state={detailState} siteId={locId} locked={locked}
+                <OneSiteRecipeTools draft={draft} detail={detail} state={detailState} why={mine?.why ?? null} siteId={locId} locked={locked}
                   isSaved={draftIsSaved(draft, recipes.find(x => x.id === draft.id), detailShelf)} products={freeProducts}
                   onChanged={() => reload(keepOpen(draft))}
                   onDetailChanged={() => setDetailTick(t => t + 1)}
@@ -540,7 +558,7 @@ export default function RecipesSite({ siteId = null } = {}) {
         )}
       </main>
       </div>
-      {swapOpen && <SwapIngredientModal orgId={sc.orgId} onClose={() => setSwapOpen(false)} onDone={() => { setSwapOpen(false); reload(keepOpen(draft)); }} />}
+      {swapOpen && <SwapIngredientModal orgId={orgId} onClose={() => setSwapOpen(false)} onDone={() => { setSwapOpen(false); reload(keepOpen(draft)); }} />}
     </div>
   );
 }

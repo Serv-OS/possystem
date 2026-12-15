@@ -12,6 +12,10 @@
  *   withUsableDefaults(draft)    a draft with blank Usable % read as 100, for costing only
  *   unusablePctLine(draft)       the first line whose Usable % cannot be saved, or null
  *   toolsFor(draft, detail)      which tools show for a saved recipe
+ *   detailKeyOf(draft)           the id the company read of the open recipe asks for (the site recipe's own)
+ *   readRecipeTools(api, key)    the company read of a saved recipe, joined to its company when it has none
+ *   toolsWaitWords(state, why)   the words under a saved recipe while its tools are not shown
+ *   recipeToolsOrg(...)          the company Recipe missing and Swap work in (the scope's, else the site's)
  *   draftIsSaved(draft, saved)   true when the draft says what the saved recipe says
  *   linkableProducts(...)        the POS products a copy of a dish may be sold as
  *   cloneSites(siteId, menuId)   the one site list a Clone sends
@@ -34,6 +38,7 @@ import { cloneFields, editorLinesOf, toCompanyLines, recipeFields, detailsDraft,
 import { recipePortions, componentUnitCost } from './costing.js';
 import { portionsRuleLive } from './portionsRule.js';
 import { toBase } from './uom.js';
+import { isNotFoundRefusal } from './saveRules.js';
 
 const text = (v) => (v == null ? '' : String(v).trim());
 
@@ -130,11 +135,92 @@ export function unusablePctLine(draft) {
  *   sizes    Make sizes, clone  any saved recipe
  *   card, changes  any saved recipe
  *   shelf    the Shelf life box (a batch or prep recipe only)
+ * 5.12.304: the company read is what counts, not the site row's company_ref: the read is asked by the
+ * site recipe's own id and finds the company record through its link at the site (detailKeyOf), as
+ * every company save does. A site row whose company_ref was never stamped still gets its tools.
  */
 export function toolsFor(draft, detail) {
-  const saved = !!draft?.id && !!draft?.companyRef && !!detail?.recipe?.id;
+  const saved = !!draft?.id && !!detail?.recipe?.id;
   const dish = (draft?.recipeType || 'MENU') === 'MENU';
   return { saved, options: saved && dish, sizes: saved, clone: saved, card: saved, changes: saved, shelf: !dish };
+}
+
+/**
+ * The id the company read of the open recipe asks for: the site recipe's own id (stock_recipe_detail and
+ * stock_recipe_join_company take a site recipe id and find its company record through its link row, the
+ * one rule every company save keeps). null for a recipe that is not saved yet.
+ */
+export function detailKeyOf(draft) {
+  return draft?.id ? String(draft.id) : null;
+}
+
+/**
+ * The company read of a saved recipe, with its one join to its company (5.12.304). api: stockApi
+ * (recipeDetail and joinRecipeToCompany, each answering { data, error, needsUpdate } and never
+ * throwing). key: detailKeyOf(draft). joins: a Map the screen keeps for its visit, site recipe id to
+ * the join's answer (a promise): a recipe is joined at most once, and a read that comes while its join
+ * is on its way waits for that join instead of asking a second time.
+ * Only 'That record was not found' (a recipe with no company record yet) asks for the join; a read that
+ * failed for any other reason never does.
+ * Answer: { data, failed, why, joined }:
+ *   read fine                    { data: the read, failed: false }
+ *   'not found', joined, read    the read after the join (its company record now exists)
+ *   the join refused             { failed: true, why: the database's words }
+ *   the join never answered      { failed: true, why: null } (asked again on the next read)
+ *   no join on this database     { failed: true, why: 'update' } (before 20270129c)
+ *   any other failed read        { failed: true, why: null }
+ */
+export async function readRecipeTools(api, key, { joins = null } = {}) {
+  let r = await api.recipeDetail(key);
+  let joined = false;
+  if (r?.error && isNotFoundRefusal(r.error)) {
+    let ask = joins ? joins.get(key) : null;
+    if (!ask) {
+      joined = true;
+      ask = Promise.resolve().then(() => api.joinRecipeToCompany(key, 'produce')).catch((e) => ({ data: null, error: e }));
+      if (joins) joins.set(key, ask);
+    }
+    const j = await ask;
+    if (j?.error) {
+      if (j.needsUpdate) return { data: null, failed: true, why: 'update', joined };
+      // the database's own words (a refusal comes with its code); a join that never reached the database
+      // (the network) says nothing of its own, and is asked again on the next read
+      const said = j.error.code ? text(j.error.message) : '';
+      if (!said && joins && joins.get(key) === ask) joins.delete(key);
+      return { data: null, failed: true, why: said || null, joined };
+    }
+    r = await api.recipeDetail(key);
+  }
+  if (r?.error || !r?.data?.recipe) return { data: null, failed: true, why: null, joined };
+  return { data: r.data, failed: false, why: null, joined };
+}
+
+/** The words of a recipe whose company record a join could not make, after the database's own words. */
+export const TOOLS_UNAVAILABLE = 'The recipe tools are not available for this recipe right now. Reload the page to try again.';
+/** The words while the database has no join yet (before 20270129c) for a recipe with no company record. */
+export const TOOLS_NEED_UPDATE = 'This recipe needs a database update before its recipe tools show. Ask ServOS to run it.';
+
+/**
+ * The words under a saved recipe while its tools are not shown. state: 'loading' (the read, or the join,
+ * is on its way) | 'error'. why: null (the read failed: try again) | 'update' (the database has no join
+ * yet) | the database's own words when the join refused (such as 'Not allowed: this screen cannot change
+ * recipes.' or 'This site is in no company yet ...').
+ */
+export function toolsWaitWords(state, why = null) {
+  if (state === 'loading') return 'Loading the recipe tools…';
+  if (why === 'update') return TOOLS_NEED_UPDATE;
+  const said = text(why);
+  return said ? `The recipe tools are not available for this recipe. ${said}` : TOOLS_UNAVAILABLE;
+}
+
+/**
+ * The company Recipe missing and Swap an ingredient work in. The stock scope's company first (the one
+ * the signed in venue belongs to); when the scope could not be read (its 6 s limit, an error) the scope
+ * falls back to one site with no company, so the site's own company (locations.org_id) is used, then the
+ * open recipe's (its company read). null only when none of them is known: the tools wait for it.
+ */
+export function recipeToolsOrg({ scopeOrg = null, siteOrg = null, detailOrg = null } = {}) {
+  return text(scopeOrg) || text(siteOrg) || text(detailOrg) || null;
 }
 
 const lineKey = (l) => [l.componentItemId, Number(l.qty) || 0, l.unit || '', text(l.usablePct) === '' ? 100 : Number(l.usablePct),

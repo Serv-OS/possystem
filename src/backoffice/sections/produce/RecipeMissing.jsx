@@ -26,11 +26,13 @@ export const NO_COMPANY_WORDS = 'This list could not be read. Reload the page to
 
 // Rendered as <RecipeMissing orgCtx={orgCtx} /> (contract 3.2). The database stamps the login's name
 // on each link itself (why_on 'Linked under Recipe missing by <name>'), so nothing is read from orgCtx.
-export default function RecipeMissing({ onOpen = null } = {}) {
+// 5.12.304: orgId is the company when the scope has none (the one site Recipes screen passes its site's
+// company when the scope could not be read); the scope's company always comes first.
+export default function RecipeMissing({ onOpen = null, orgId: companyOrg = null } = {}) {
   const sc = useStockScope();
   const showToast = useStore((s) => s.showToast);
   const say = useCallback((words, tone = 'success') => { try { showToast?.(words, tone); } catch { /* no toast, no harm */ } }, [showToast]);
-  const orgId = sc.orgId;
+  const orgId = sc.orgId || companyOrg || null;
   const oneId = sc.oneSite?.id || null;
   const editor = !!sc.canEditCompany('produce');
   const sites = useMemo(() => sortSites(siteList(sc.scopeSites, sc.siteName)), [sc.scopeSites, sc.siteName]);
