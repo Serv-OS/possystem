@@ -306,12 +306,18 @@ export function recipeSaveArgs(draft, locationId, opts = {}) {
     method: draft.method || null,
     photo: draft.photo || null,
     ...(type === 'MENU' && draft.menuItemId ? { menu_item_id: String(draft.menuItemId), portion: Number(draft.portion) || 1 } : {}),
+    // 5.12.304 (owner's rule, 14 Dec 2026): a one site kitchen sets Shelf life (days) on a batch or prep
+    // recipe. Sent ONLY when the screen holds a value (undefined = not read, so a save never clears it);
+    // a blank box is null (no limit). The save function keeps every field that is not sent.
+    ...(type !== 'MENU' && draft.shelfLifeDays !== undefined
+      ? { shelf_life_days: draft.shelfLifeDays === null || String(draft.shelfLifeDays).trim() === '' ? null : Number(draft.shelfLifeDays) }
+      : {}),
   };
   const lines = keptRecipeLines(draft.lines).map((l, i) => ({
     site_component_item_id: l.componentItemId,
     qty: Number(l.qty),
     unit: l.unit,
-    usable_pct: l.usablePct == null ? 100 : Number(l.usablePct),
+    usable_pct: l.usablePct == null || String(l.usablePct).trim() === '' ? 100 : Number(l.usablePct),
     sort_order: i,
     note: l.note || null,
     // null = applies to all order types (the shared base); an array scopes it to those types.

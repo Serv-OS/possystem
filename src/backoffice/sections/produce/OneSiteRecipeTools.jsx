@@ -1,0 +1,59 @@
+// src/backoffice/sections/produce/OneSiteRecipeTools.jsx
+//
+// 5.12.304 (owner's rule, 14 Dec 2026: no feature only for many sites): the tools a saved recipe has on
+// the company recipe page, for a one site company, under the recipe on the Recipes screen:
+//   Options (a dish: oat milk replaces whole milk), Make sizes, Clone, Recipe card, Changes.
+// Each is the company component, fed by the company read of this recipe (stock_recipe_detail), so a
+// one site recipe and a many site recipe are edited by the same code. Make sizes and Clone copy the
+// SAVED lines, so they wait while the screen holds changes that are not saved.
+
+import { useState } from 'react';
+import { useStore } from '../../../store';
+import { sizesMadeWords } from '../../../lib/stock/recipeRules';
+import { toolsFor } from '../../../lib/stock/oneSiteRecipeTools';
+import { Btn, uiSv as ui } from '../stock/stockUi';
+import RecipeOptionsEditor from './RecipeOptionsEditor';
+import MakeSizesModal from './MakeSizesModal';
+import OneSiteCloneModal from './OneSiteCloneModal';
+import RecipeCardTab from './RecipeCardTab';
+import RecipeChangesTab from './RecipeChangesTab';
+
+export default function OneSiteRecipeTools({ draft, detail, state = 'ready', siteId, locked = false, isSaved = true, products = [], onChanged, onOpenRecipe }) {
+  const showToast = useStore((s) => s.showToast);
+  const [panel, setPanel] = useState(null);   // 'options' | 'card' | 'changes' | null
+  const [modal, setModal] = useState(null);   // 'sizes' | 'clone' | null
+  const say = (words, tone = 'success') => { try { showToast?.(words, tone); } catch { /* no toast, no harm */ } };
+  const tools = toolsFor(draft, detail);
+  if (!draft?.id) return null;
+  if (!tools.saved) {
+    return <div style={{ ...ui.sub, marginTop: 16 }}>{state === 'loading' ? 'Loading the recipe tools…' : 'The recipe tools are not available for this recipe right now. Reload the page to try again.'}</div>;
+  }
+  const waits = !isSaved;
+  const toggle = (p) => setPanel((cur) => (cur === p ? null : p));
+  return (
+    <div style={{ marginTop: 22, paddingTop: 16, borderTop: '1px solid var(--bdr)' }} data-testid="onesite-recipe-tools">
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        {tools.options && <Btn kind={panel === 'options' ? 'primary' : 'soft'} onClick={() => toggle('options')}>Options</Btn>}
+        <Btn kind={panel === 'card' ? 'primary' : 'soft'} onClick={() => toggle('card')}>Recipe card</Btn>
+        <Btn kind={panel === 'changes' ? 'primary' : 'soft'} onClick={() => toggle('changes')}>Changes</Btn>
+        <span style={{ flex: 1 }} />
+        {!locked && <Btn kind="soft" disabled={waits || !(detail?.lines || []).length} onClick={() => setModal('sizes')}>Make sizes</Btn>}
+        {!locked && <Btn kind="soft" disabled={waits} onClick={() => setModal('clone')}>Clone</Btn>}
+      </div>
+      {waits && !locked && <div style={{ ...ui.sub, marginTop: 6 }}>Save the recipe first. Make sizes and Clone copy what is saved.</div>}
+      <div style={{ marginTop: 12 }}>
+        {panel === 'options' && tools.options && <RecipeOptionsEditor detail={detail} editable={!locked} reload={onChanged} oneSite />}
+        {panel === 'card' && <RecipeCardTab detail={detail} focusSiteId={siteId} />}
+        {panel === 'changes' && <RecipeChangesTab recipeId={detail.recipe.id} />}
+      </div>
+      {modal === 'sizes' && (
+        <MakeSizesModal detail={detail} onClose={() => setModal(null)}
+          onDone={(res) => { setModal(null); say(`${sizesMadeWords((res?.recipes || []).length)}${tools.options ? ' Each waits under Recipes with no POS product yet.' : ''}`); onChanged?.(); }} />
+      )}
+      {modal === 'clone' && (
+        <OneSiteCloneModal detail={detail} siteId={siteId} products={products} onClose={() => setModal(null)}
+          onDone={(siteRecipeKey) => { setModal(null); onChanged?.(); onOpenRecipe?.(siteRecipeKey); }} />
+      )}
+    </div>
+  );
+}

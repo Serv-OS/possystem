@@ -5,6 +5,9 @@
  *   one site company      RecipesSite: today's screen, field for field and word for word, plus the
  *                         read only allergen line and the Checked button under the ingredient lines
  *                         (src/lib/stock/oneSiteIdentityRecipes.test.js proves the rest is main's text)
+ *                         5.12.304 (owner's rule, 14 Dec 2026: no feature only for many sites): and the
+ *                         company recipe tools under a saved recipe, Recipe missing, Swap an ingredient,
+ *                         Shelf life and Usable % (OneSiteRecipeTools, oneSiteRecipeTools.test.js)
  *   a recipe open         RecipePage (Details, Ingredients, Sites, Allergens and nutrition, Card,
  *                         Changes); 'new' is a new recipe
  *   otherwise             RecipeList: All recipes and Recipe missing for the sites in the picker

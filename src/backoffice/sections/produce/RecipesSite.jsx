@@ -4,6 +4,11 @@
  * Birmingham is the check) sees exactly this screen; Recipes.jsx is now the router that sends it here
  * and sends a multi site company to the company recipe screens.
  *
+ * 5.12.304 (owner's rule, 14 Dec 2026: no feature only for many sites): a third mode, Recipe missing, a
+ * Shelf life (days) box on a prep or batch recipe, a Usable % box on every line, and under a saved recipe the
+ * company recipe tools (OneSiteRecipeTools: Options, Make sizes, Clone, Recipe card, Changes) plus Swap an
+ * ingredient in the header. Dish recipes with no POS product yet (a copy, a size) are listed under the dishes.
+ *
  * Two modes:
  *   Dishes: a list of your till menu products (search), each badged "recipe" or "no recipe". Click a
  *     product to build or edit its recipe; cost and GP show live against its menu price.
@@ -37,6 +42,12 @@ import { useSiteStockContext } from '../../../lib/stock/siteContext';
 import { useStockScope } from '../../StockScope';
 import LockLine from '../stock/LockLine';
 import RecipeFactsLine from './RecipeFactsLine';
+import OneSiteRecipeTools from './OneSiteRecipeTools';
+import RecipeMissing from './RecipeMissing';
+import SwapIngredientModal from './SwapIngredientModal';
+import { stockApi } from '../../../lib/stock/stockApi';
+import { Btn } from '../stock/stockUi';
+import { shelfLifeInput, withUsableDefaults, unusablePctLine, draftIsSaved, unlinkedDishes, linkableProducts } from '../../../lib/stock/oneSiteRecipeTools';
 import { Icon } from '../../../components/ServOSIcons';
 
 const UNIT_OPTS = Object.entries(UNITS).map(([code, u]) => ({ code, ...u }));
@@ -89,14 +100,40 @@ export default function RecipesSite({ siteId = null } = {}) {
   // Which order type the dish editor is showing/editing. 'all' = the shared base recipe (every
   // line); a specific type = base lines + that type's own lines (e.g. its takeaway cup). MENU only.
   const [otView, setOtView] = useState('all');
+  // 5.12.304: the company read of the open recipe (its tools and Shelf life), and the Swap dialog
+  const [loaded, setLoaded] = useState({ id: null, data: null, failed: false });
+  const [detailTick, setDetailTick] = useState(0);
+  const [swapOpen, setSwapOpen] = useState(false);
+  const companyId = draft?.companyRef || null;
+  const mine = companyId && loaded.id === companyId ? loaded : null;
+  const detail = mine && !mine.failed ? mine.data : null;
+  const detailState = !companyId ? 'idle' : !mine ? 'loading' : mine.failed ? 'error' : 'ready';
+  // the Shelf life the company record holds (text; null until it is read), and what the box shows
+  const detailShelf = detail?.recipe?.id === companyId && detailState === 'ready' ? String(detail.recipe.shelf_life_days ?? '') : null;
+  const shelfShown = draft && draft.recipeType !== 'MENU' ? (draft.shelfLifeDays !== undefined ? draft.shelfLifeDays : (draft.id ? detailShelf : '')) : null;
+  useEffect(() => {
+    if (!companyId) return undefined;
+    let live = true;
+    stockApi.recipeDetail(companyId).then((r) => {
+      if (!live) return;
+      setLoaded(r.error || !r.data?.recipe ? { id: companyId, data: null, failed: true } : { id: companyId, data: r.data, failed: false });
+    });
+    return () => { live = false; };
+  }, [companyId, detailTick]);
 
   const reload = useCallback(async (keep) => {
     const loc = locId || getActiveLocationSync() || await getLocationId().catch(() => null);
     if (loc && loc !== locId) setLocId(loc);
     const [{ data: recs }, { data: its }, c] = await Promise.all([fetchRecipes(loc), fetchInventoryItems(loc), buildCostingCtx(loc)]);
     setRecipes(recs || []); setItems(its || []); setCtx(c); setLoading(false);
-    if (keep?.menuItemId) { const r = (recs || []).find(x => String(x.menuItemId) === String(keep.menuItemId)); if (r) { setDraft(structuredClone(r)); } }
+    if (keep?.menuItemId) { const r = (recs || []).find(x => String(x.menuItemId) === String(keep.menuItemId)); if (r) { setDraft(structuredClone(r)); setSelectedKey(String(keep.menuItemId)); } }
     else if (keep?.recipeId) { const r = (recs || []).find(x => x.id === keep.recipeId); if (r) { setDraft(structuredClone(r)); setSelectedKey(keep.recipeId); } }
+    else if (keep?.companyRef) {
+      // 5.12.304: a copy made by Clone (the company id comes back): open it
+      const r = (recs || []).find(x => x.companyRef === keep.companyRef);
+      if (r) { setMode(r.recipeType === 'MENU' ? 'dishes' : 'prep'); setDraft(structuredClone(r)); setSelectedKey(r.menuItemId ? String(r.menuItemId) : r.id); }
+    }
+    setDetailTick(t => t + 1);
   }, [locId]);
   useEffect(() => { reload(); /* eslint-disable-next-line */ }, []);
 
@@ -127,17 +164,29 @@ export default function RecipesSite({ siteId = null } = {}) {
     return recipes.filter(r => r.recipeType !== 'MENU').filter(r => !q || (r.name || '').toLowerCase().includes(q));
   }, [recipes, search]);
 
+  // 5.12.304: dish recipes with no POS product yet (a copy or a size starts here), and the POS products
+  // that have no recipe (the ones a copy or an unlinked recipe may be sold as)
+  const unlinked = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return unlinkedDishes(recipes).filter(r => !q || (r.name || '').toLowerCase().includes(q));
+  }, [recipes, search]);
+  const freeProducts = useMemo(() => linkableProducts(menuItems
+    .filter(m => !m.archived && !menuMeta.parents.has(String(m.id)))
+    .map(m => ({ m, label: menuMeta.label(m), recipe: recipeByMenuId[String(m.id)] || null }))
+    .sort((a, b) => a.label.localeCompare(b.label))), [menuItems, menuMeta, recipeByMenuId]);
   const madeItems = useMemo(() => items.filter(i => i.kind === 'MADE' && !i.archivedAt), [items]);
   const itemName = useCallback((id) => items.find(i => i.id === id)?.name || '—', [items]);
 
-  const cost = useMemo(() => (draft ? costRecipeWith(draft, ctx) : null), [draft, ctx]);
+  // 5.12.304: a blank Usable % reads as 100 while a person types, so the live cost never throws
+  const costDraft = useMemo(() => withUsableDefaults(draft), [draft]);
+  const cost = useMemo(() => (costDraft ? costRecipeWith(costDraft, ctx) : null), [costDraft, ctx]);
   // Per-order-type cost for a dish (so the bar can show GP for each type and the metrics follow the
   // selected view). Lines tagged for other types are excluded; untagged lines count for all.
   const costByType = useMemo(() => {
     const out = {};
-    if (draft && draft.recipeType === 'MENU') for (const ot of RECIPE_ORDER_TYPES) out[ot] = costRecipeWith(draft, ctx, ot);
+    if (costDraft && costDraft.recipeType === 'MENU') for (const ot of RECIPE_ORDER_TYPES) out[ot] = costRecipeWith(costDraft, ctx, ot);
     return out;
-  }, [draft, ctx]);
+  }, [costDraft, ctx]);
   // ex-VAT net of a menu item's selling price — GP must be on the net, not the
   // VAT-inclusive shelf price. Variants inherit their parent's tax rate.
   const netSellPrice = useCallback((mi) => {
@@ -162,8 +211,9 @@ export default function RecipesSite({ siteId = null } = {}) {
     setDraft(x.recipe ? structuredClone(x.recipe)
       : { recipeType: 'MENU', menuItemId: String(x.m.id), name: x.label, portion: 1, yieldQty: 1, yieldUnit: 'each', wastagePct: 0, gpTargetPct: '', method: '', lines: [] });
   };
+  const selectUnlinked = (r) => { setOtView('all'); setSelectedKey(r.id); setDraft(structuredClone(r)); };
   const selectPrep = (r) => { setOtView('all'); setSelectedKey(r.id); setDraft(structuredClone(r)); };
-  const newPrep = () => { setOtView('all'); setSelectedKey(null); setDraft({ recipeType: 'PREP', name: '', outputItemId: null, yieldQty: 1, yieldUnit: 'each', wastagePct: 0, method: '', lines: [] }); };
+  const newPrep = () => { setOtView('all'); setSelectedKey(null); setDraft({ recipeType: 'PREP', name: '', outputItemId: null, yieldQty: 1, yieldUnit: 'each', wastagePct: 0, shelfLifeDays: '', method: '', lines: [] }); };
 
   const upd = (k, v) => setDraft(d => ({ ...d, [k]: v }));
   // New lines added while viewing a specific order type are scoped to that type (e.g. add the cup
@@ -176,6 +226,10 @@ export default function RecipesSite({ siteId = null } = {}) {
     if (locked) return;
     if (draft.recipeType === 'PREP' && !draft.outputItemId) { showToast?.('Choose the made-here item this prep produces', 'error'); return; }
     if (!draft.name?.trim()) upd('name', draft.recipeType === 'MENU' ? 'Dish' : 'Prep');
+    // 5.12.304: Shelf life (days) and Usable % are checked here, in words, before anything is sent
+    if (draft.recipeType !== 'MENU' && draft.shelfLifeDays !== undefined) { const sl = shelfLifeInput(draft.shelfLifeDays); if (sl.error) { showToast?.(sl.error, 'error'); return; } }
+    const badUsable = unusablePctLine(draft);
+    if (badUsable) { showToast?.(`${badUsable.error} Check the ${itemName(draft.lines[badUsable.index]?.componentItemId)} line.`, 'error'); return; }
     setSaving(true);
     // v5.11.84 (multi site stock Drop 0, plan 4.5): the recipe, its lines and the menu product link
     // in ONE call (saveRecipeWithLines, stock_save_recipe), which also re costs a made item. It saves
@@ -204,7 +258,7 @@ export default function RecipesSite({ siteId = null } = {}) {
       if (!rc?.ok) costNote = '. The item cost was NOT recalculated: check every ingredient has a price and a unit it understands';
     }
     setSaving(false); showToast?.(`Recipe saved${costNote}`, costNote ? 'warning' : 'success');
-    await reload(draft.recipeType === 'MENU' ? { menuItemId: draft.menuItemId } : { recipeId: rid });
+    await reload(draft.recipeType === 'MENU' && draft.menuItemId ? { menuItemId: draft.menuItemId } : { recipeId: rid });
   };
   const archive = async () => {
     if (!draft?.id || locked) return;
@@ -219,7 +273,9 @@ export default function RecipesSite({ siteId = null } = {}) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, background: 'var(--bg0)' }}>
       <div style={{ flexShrink: 0, padding: '28px 32px 0' }}>
-        <PageHeader title="Recipes" subtitle="Build dish and prep recipes from your stock items. Plate cost and GP update live against the menu price." />
+        <PageHeader title="Recipes" subtitle="Build dish and prep recipes from your stock items. Plate cost and GP update live against the menu price.">
+          {sc.orgId && !locked && <Btn kind="soft" onClick={() => setSwapOpen(true)}>Swap an ingredient</Btn>}
+        </PageHeader>
         {locked && <div style={{ marginBottom: 14 }}><LockLine entity={draft?.id ? 'recipe' : null} id={draft?.id || null} recordName={draft?.name || ''} /></div>}
       </div>
       {/* Two-pane master/detail. flex:1 + minHeight:0 keeps the header above it while both panes still scroll on their own. */}
@@ -227,18 +283,18 @@ export default function RecipesSite({ siteId = null } = {}) {
       <aside style={{ borderRight: '1px solid var(--bdr)', background: 'var(--bg1)', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
         <div style={{ padding: 14 }}>
           <div style={{ display: 'flex', gap: 4, marginBottom: 10 }}>
-            {[['dishes', 'Dishes'], ['prep', 'Prep']].map(([id, label]) => (
-              <button key={id} onClick={() => { setMode(id); setDraft(null); setSelectedKey(null); }} style={{ flex: 1, fontSize:15, fontWeight: 700, minHeight: 44, borderRadius: 10, cursor: 'pointer', background: mode === id ? 'var(--acc)' : 'var(--bg2)', color: mode === id ? '#0b0c10' : 'var(--t3)', border: '1px solid ' + (mode === id ? 'var(--acc)' : 'var(--bdr)') }}>{label}</button>
+            {[['dishes', 'Dishes'], ['prep', 'Prep'], ['missing', 'Recipe missing']].map(([id, label]) => (
+              <button key={id} onClick={() => { if (mode === 'missing' && id !== 'missing') reload(); setMode(id); setDraft(null); setSelectedKey(null); }} style={{ flex: 1, fontSize:15, fontWeight: 700, minHeight: 44, borderRadius: 10, cursor: 'pointer', background: mode === id ? 'var(--acc)' : 'var(--bg2)', color: mode === id ? '#0b0c10' : 'var(--t3)', border: '1px solid ' + (mode === id ? 'var(--acc)' : 'var(--bdr)') }}>{label}</button>
             ))}
           </div>
-          <div style={{ position: 'relative' }}>
+          {mode !== 'missing' && <div style={{ position: 'relative' }}>
             <input value={search} onChange={e => setSearch(e.target.value)} placeholder={mode === 'dishes' ? 'Search menu products…' : 'Search prep recipes…'} style={{ ...field, paddingRight: mode === 'prep' ? 40 : 10 }} />
             {mode === 'prep' && <button onClick={newPrep} disabled={locked} title="New prep recipe" style={{ position: 'absolute', top: 4, right: 6, width: 36, height: 36, borderRadius: 6, background: 'var(--acc)', color: '#0b0c10', border: 0, fontSize: 18, cursor: 'pointer', ...(locked ? { opacity: 0.55, cursor: 'default' } : {}) }}>+</button>}
-          </div>
+          </div>}
         </div>
 
         <div style={{ flex: 1, overflowY: 'auto', minHeight: 0 }}>
-          {loading && <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>Loading…</div>}
+          {loading && mode !== 'missing' && <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>Loading…</div>}
 
           {!loading && mode === 'dishes' && dishProducts.length === 0 && <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>No menu products found. Add menu items in Menu manager first.</div>}
           {!loading && mode === 'dishes' && dishProducts.map(x => {
@@ -254,6 +310,20 @@ export default function RecipesSite({ siteId = null } = {}) {
               </div>
             );
           })}
+
+          {!loading && mode === 'dishes' && unlinked.length > 0 && (
+            <>
+              <div style={{ padding: '14px 16px 6px', fontSize: 15, fontWeight: 700, color: 'var(--t3)' }}>Recipes with no POS product yet</div>
+              {unlinked.map(r => (
+                <div key={r.id} onClick={() => selectUnlinked(r)} style={{ display: 'flex', alignItems: 'center', gap: 11, padding: '12px 16px', cursor: 'pointer', borderLeft: '3px solid ' + (r.id === selectedKey ? 'var(--acc)' : 'transparent'), background: r.id === selectedKey ? 'var(--bg2)' : 'transparent' }}>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ fontSize:17, color: 'var(--t1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.name}</div>
+                    <div style={{ fontSize:15, marginTop: 2, color: 'var(--t3)' }}>{`${r.lines?.length || 0} ingredient${(r.lines?.length || 0) === 1 ? '' : 's'} · not sold as anything yet`}</div>
+                  </div>
+                </div>
+              ))}
+            </>
+          )}
 
           {!loading && mode === 'prep' && prepRecipes.length === 0 && <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>No prep recipes. Press + to add one (produces a made-here stock item).</div>}
           {!loading && mode === 'prep' && prepRecipes.map(r => {
@@ -272,12 +342,15 @@ export default function RecipesSite({ siteId = null } = {}) {
       </aside>
 
       <main style={{ display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden' }}>
-        {!draft && (
+        {mode === 'missing' && (
+          <div style={{ flex: 1, overflowY: 'auto', padding: '24px 32px 48px', minHeight: 0 }}><RecipeMissing /></div>
+        )}
+        {mode !== 'missing' && !draft && (
           <div style={{ display: 'grid', placeItems: 'center', height: '100%', color: 'var(--t3)', textAlign: 'center', padding: 24 }}>
             <div><Icon name="book" size={38} style={{ margin: '0 auto 10px' }} /><div style={{ fontSize: 15, color: 'var(--t2)' }}>{mode === 'dishes' ? 'Pick a menu product on the left to build its recipe.' : 'Pick a prep recipe, or press + to add one.'}</div></div>
           </div>
         )}
-        {draft && (
+        {mode !== 'missing' && draft && (
           <>
             <div style={{ padding: '18px 32px', borderBottom: '1px solid var(--bdr)', display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
               <div style={{ flex: 1, minWidth: 200 }}>
@@ -291,7 +364,17 @@ export default function RecipesSite({ siteId = null } = {}) {
             <div style={{ flex: 1, overflowY: 'auto', padding: '24px 32px 48px', minHeight: 0 }}>
               <div>
                 {draft.recipeType === 'MENU' ? (
+                  <>
+                  {!draft.menuItemId && (
+                    <div style={{ marginBottom: 14, maxWidth: 360 }}><label style={lbl}>Sells as</label>
+                      <select value="" onChange={e => { if (e.target.value) upd('menuItemId', e.target.value); }} disabled={locked} style={locked ? { ...field, opacity: 0.55 } : field} aria-label="Sells as">
+                        <option value="">Pick the POS product it sells as</option>
+                        {freeProducts.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
+                      </select>
+                    </div>
+                  )}
                   <div style={{ marginBottom: 14, maxWidth: 200 }}><label style={lbl}>GP target %</label><input type="number" min="0" max="100" value={draft.gpTargetPct ?? ''} onChange={e => upd('gpTargetPct', e.target.value)} disabled={locked} style={locked ? { ...field, opacity: 0.55 } : field} placeholder="e.g. 70" /></div>
+                  </>
                 ) : (
                   <>
                     <div style={{ marginBottom: 14 }}><label style={lbl}>Recipe name</label><input value={draft.name} onChange={e => upd('name', e.target.value)} disabled={locked} style={locked ? { ...field, opacity: 0.55 } : field} placeholder="e.g. Pizza dough" /></div>
@@ -305,6 +388,11 @@ export default function RecipesSite({ siteId = null } = {}) {
                       <div><label style={lbl}>Yield qty</label><input type="number" min="0" step="any" value={draft.yieldQty} onChange={e => upd('yieldQty', e.target.value)} disabled={locked} style={locked ? { ...field, opacity: 0.55 } : field} /></div>
                       <div><label style={lbl}>Yield unit</label><UnitSelect value={draft.yieldUnit} onChange={v => upd('yieldUnit', v)} width="100%" disabled={locked} /></div>
                       <div><label style={lbl}>Wastage %</label><input type="number" min="0" max="100" value={draft.wastagePct} onChange={e => upd('wastagePct', e.target.value)} disabled={locked} style={locked ? { ...field, opacity: 0.55 } : field} /></div>
+                    </div>
+                    {/* 5.12.304: the prep plan caps how far ahead a batch is made by this */}
+                    <div style={{ marginBottom: 14, maxWidth: 240 }}><label style={lbl}>Shelf life (days)</label>
+                      <input type="number" min="0" step="1" aria-label="Shelf life (days)" value={shelfShown ?? ''} disabled={locked || shelfShown == null} onChange={e => upd('shelfLifeDays', e.target.value)} style={locked || shelfShown == null ? { ...field, opacity: 0.55 } : field} placeholder={shelfShown == null ? (detailState === 'loading' ? 'Reading…' : 'Not available now') : 'No limit'} />
+                      <div style={{ fontSize: 15, color: 'var(--t3)', marginTop: 4 }}>The prep plan never makes this further ahead than its shelf life.</div>
                     </div>
                   </>
                 )}
@@ -381,6 +469,8 @@ export default function RecipesSite({ siteId = null } = {}) {
                                 {unitOptions(comp, sameDimGlobals(comp.baseUnit)).map(o => <option key={o.token} value={o.token}>{o.label}</option>)}
                               </select>
                             : <UnitSelect value={l.unit} onChange={v => updLine(i, 'unit', v)} width={92} disabled={locked} />}
+                          <input type="number" min="1" max="100" step="any" aria-label="Usable %" title="Usable %: how much of the amount is left after trim" value={l.usablePct ?? 100} onChange={e => updLine(i, 'usablePct', e.target.value)} disabled={locked} style={{ ...field, width: 64, ...(locked ? { opacity: 0.55 } : {}) }} />
+                          <span style={{ fontSize:15, color: 'var(--t3)' }}>% usable</span>
                           <span style={{ fontSize:16, color: 'var(--t3)' }}>=</span>
                           <span style={{ width: 74, textAlign: 'right', fontSize:17, fontWeight: 600, color: convErr ? 'var(--red)' : 'var(--t1)' }}>{convErr ? 'unit?' : lc == null ? '—' : money(lc)}</span>
                           <button onClick={() => rmLine(i)} disabled={locked} style={{ background: 'transparent', border: 0, color: 'var(--t3)', cursor: 'pointer', fontSize: 16, ...(locked ? { opacity: 0.55, cursor: 'default' } : {}) }}>×</button>
@@ -405,12 +495,17 @@ export default function RecipesSite({ siteId = null } = {}) {
                 <button onClick={save} disabled={saving || locked} style={{ marginTop: 16, padding: '10px 22px', borderRadius: 8, background: 'var(--acc)', color: '#0b0c10', border: 0, fontSize:17, fontWeight: 700, cursor: 'pointer', opacity: saving ? 0.6 : 1, ...(locked ? { opacity: 0.55, cursor: 'default' } : {}) }}>
                   {saving ? 'Saving…' : draft.id ? 'Save recipe' : 'Create recipe'}
                 </button>
+                <OneSiteRecipeTools draft={draft} detail={detail} state={detailState} siteId={locId} locked={locked}
+                  isSaved={draftIsSaved(draft, recipes.find(x => x.id === draft.id), detailShelf)} products={freeProducts}
+                  onChanged={() => reload(draft.recipeType === 'MENU' && draft.menuItemId ? { menuItemId: draft.menuItemId } : { recipeId: draft.id })}
+                  onOpenRecipe={(companyRef) => reload({ companyRef })} />
               </div>
             </div>
           </>
         )}
       </main>
       </div>
+      {swapOpen && <SwapIngredientModal orgId={sc.orgId} onClose={() => setSwapOpen(false)} onDone={() => { setSwapOpen(false); reload(); }} />}
     </div>
   );
 }
