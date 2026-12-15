@@ -105,12 +105,23 @@ export function RecipeDetailsFields({ draft, onChange, locked = false, orgId = n
             </div>
           </Field>
         )}
-        <Field label="Yield" hint={made ? 'How much one batch makes (10 l, 20 each).' : 'A dish is 1 plate unless it makes more.'}>
-          <div style={{ display: 'flex', gap: 6 }}>
-            <input type="number" min="0" step="any" value={d.yield_qty} disabled={locked} onChange={(e) => upd('yield_qty', e.target.value)} style={{ ...field, width: 90 }} aria-label="Yield" />
-            <UnitSelect value={d.yield_unit} onChange={(v) => upd('yield_unit', v)} disabled={locked} style={{ width: 'auto', flex: 1 }} />
-          </div>
-        </Field>
+        {/* 5.12.304 (the owner's rule, 14 Dec 2026): a recipe's Yield is how many portions it makes. A dish's is
+            always a count, so a sale of 1 takes each amount divided by it; a batch or prep keeps its unit. */}
+        {made ? (
+          <Field label="Yield" hint="How much one batch makes (10 l, 20 each).">
+            <div style={{ display: 'flex', gap: 6 }}>
+              <input type="number" min="0" step="any" value={d.yield_qty} disabled={locked} onChange={(e) => upd('yield_qty', e.target.value)} style={{ ...field, width: 90 }} aria-label="Yield" />
+              <UnitSelect value={d.yield_unit} onChange={(v) => upd('yield_unit', v)} disabled={locked} style={{ width: 'auto', flex: 1 }} />
+            </div>
+          </Field>
+        ) : (
+          <Field label="Portions this recipe makes" hint="A sale takes 1 portion: each ingredient amount divided by this number.">
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <input type="number" min="0" step="any" value={d.yield_qty} disabled={locked} onChange={(e) => onChange?.({ ...d, yield_qty: e.target.value, yield_unit: 'each' })} style={{ ...field, width: 90 }} aria-label="Portions this recipe makes" />
+              <span style={ui.sub}>{Number(d.yield_qty) === 1 ? 'portion' : 'portions'}</span>
+            </div>
+          </Field>
+        )}
         <Field label="Portion weight (g)" hint="One portion as served. Kcal a portion comes from this.">
           <input type="number" min="0" step="any" value={d.portion_weight_g} disabled={locked} onChange={(e) => upd('portion_weight_g', e.target.value)} style={field} aria-label="Portion weight (g)" />
         </Field>

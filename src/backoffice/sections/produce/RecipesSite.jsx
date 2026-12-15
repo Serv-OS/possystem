@@ -47,7 +47,7 @@ import RecipeMissing from './RecipeMissing';
 import SwapIngredientModal from './SwapIngredientModal';
 import { stockApi } from '../../../lib/stock/stockApi';
 import { Btn } from '../stock/stockUi';
-import { shelfLifeInput, withUsableDefaults, unusablePctLine, draftIsSaved, unlinkedDishes, linkableProducts } from '../../../lib/stock/oneSiteRecipeTools';
+import { shelfLifeInput, costingDraft, unusablePctLine, draftIsSaved, unlinkedDishes, linkableProducts, portionsShown, portionsInput } from '../../../lib/stock/oneSiteRecipeTools';
 import { Icon } from '../../../components/ServOSIcons';
 
 const UNIT_OPTS = Object.entries(UNITS).map(([code, u]) => ({ code, ...u }));
@@ -177,8 +177,9 @@ export default function RecipesSite({ siteId = null } = {}) {
   const madeItems = useMemo(() => items.filter(i => i.kind === 'MADE' && !i.archivedAt), [items]);
   const itemName = useCallback((id) => items.find(i => i.id === id)?.name || '—', [items]);
 
-  // 5.12.304: a blank Usable % reads as 100 while a person types, so the live cost never throws
-  const costDraft = useMemo(() => withUsableDefaults(draft), [draft]);
+  // 5.12.304: a blank Usable % reads as 100 and a blank Portions box as 1 while a person types, so the
+  // live cost never throws. Plate cost and GP are on 1 portion: the recipe total over the portions.
+  const costDraft = useMemo(() => costingDraft(draft), [draft]);
   const cost = useMemo(() => (costDraft ? costRecipeWith(costDraft, ctx) : null), [costDraft, ctx]);
   // Per-order-type cost for a dish (so the bar can show GP for each type and the metrics follow the
   // selected view). Lines tagged for other types are excluded; untagged lines count for all.
@@ -228,6 +229,7 @@ export default function RecipesSite({ siteId = null } = {}) {
     if (!draft.name?.trim()) upd('name', draft.recipeType === 'MENU' ? 'Dish' : 'Prep');
     // 5.12.304: Shelf life (days) and Usable % are checked here, in words, before anything is sent
     if (draft.recipeType !== 'MENU' && draft.shelfLifeDays !== undefined) { const sl = shelfLifeInput(draft.shelfLifeDays); if (sl.error) { showToast?.(sl.error, 'error'); return; } }
+    if (draft.recipeType === 'MENU') { const pr = portionsInput(portionsShown(draft)); if (pr.error) { showToast?.(pr.error, 'error'); return; } }
     const badUsable = unusablePctLine(draft);
     if (badUsable) { showToast?.(`${badUsable.error} Check the ${itemName(draft.lines[badUsable.index]?.componentItemId)} line.`, 'error'); return; }
     setSaving(true);
@@ -373,6 +375,14 @@ export default function RecipesSite({ siteId = null } = {}) {
                       </select>
                     </div>
                   )}
+                  {/* 5.12.304 (the owner's rule, 14 Dec 2026): a recipe's Yield is how many portions it makes */}
+                  <div style={{ marginBottom: 14, maxWidth: 420 }}><label style={lbl}>Portions this recipe makes</label>
+                    <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                      <input type="number" min="0" step="any" aria-label="Portions this recipe makes" value={portionsShown(draft)} onChange={e => setDraft(d => ({ ...d, yieldQty: e.target.value, yieldUnit: 'each' }))} disabled={locked} style={{ ...field, maxWidth: 200, ...(locked ? { opacity: 0.55 } : {}) }} />
+                      <span style={{ fontSize: 15, color: 'var(--t3)' }}>{Number(portionsShown(draft)) === 1 ? 'portion' : 'portions'}</span>
+                    </div>
+                    <div style={{ fontSize: 15, color: 'var(--t3)', marginTop: 4 }}>A sale takes 1 portion: each amount below divided by this number.</div>
+                  </div>
                   <div style={{ marginBottom: 14, maxWidth: 200 }}><label style={lbl}>GP target %</label><input type="number" min="0" max="100" value={draft.gpTargetPct ?? ''} onChange={e => upd('gpTargetPct', e.target.value)} disabled={locked} style={locked ? { ...field, opacity: 0.55 } : field} placeholder="e.g. 70" /></div>
                   </>
                 ) : (
@@ -407,7 +417,7 @@ export default function RecipesSite({ siteId = null } = {}) {
                       </button>
                       {RECIPE_ORDER_TYPES.map(ot => {
                         const c = costByType[ot];
-                        const plate = c && !c.error ? c.totalCost : null;
+                        const plate = c && !c.error ? c.plateCost : null;
                         const gp = (plate != null && menuPriceNet != null) ? gpPct(menuPriceNet, plate) : null;
                         const tgt = draft.gpTargetPct === '' || draft.gpTargetPct == null ? null : Number(draft.gpTargetPct);
                         const below = gp != null && tgt != null && gp < tgt;
@@ -512,7 +522,8 @@ export default function RecipesSite({ siteId = null } = {}) {
 
 function RecipeStats({ draft, cost, menuPrice, viewType, cur = null }) {
   if (cost?.error) return <div style={{ fontSize:15, color: 'var(--red)', maxWidth: 220, textAlign: 'right' }}>{cost.error}</div>;
-  const plate = draft.recipeType === 'MENU' ? cost?.totalCost : cost?.costPerYieldBase;
+  // 5.12.304: a dish's plate is 1 portion (the recipe total over the portions it makes)
+  const plate = draft.recipeType === 'MENU' ? cost?.plateCost : cost?.costPerYieldBase;
   const stat = (label, val, color) => (
     <div><div style={{ fontSize:15, color: 'var(--t3)' }}>{label}</div><div style={{ fontSize: 18, fontWeight: 700, color: color || 'var(--t1)' }}>{val}</div></div>
   );
@@ -532,7 +543,7 @@ function RecipeStats({ draft, cost, menuPrice, viewType, cur = null }) {
         {stat('GP %', gp == null ? '—' : gp.toFixed(1) + '%', below ? 'var(--red)' : 'var(--grn)')}
       </div>
       <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 3 }}>
-        {viewType && viewType !== 'all' ? `for ${ORDER_TYPE_LABELS[viewType] || viewType}` : 'base · all order types'}
+        {cost?.portions != null && cost.portions !== 1 ? `1 of ${Math.round(cost.portions * 1000) / 1000} portions · ` : ''}{viewType && viewType !== 'all' ? `for ${ORDER_TYPE_LABELS[viewType] || viewType}` : 'base · all order types'}
       </div>
     </div>
   );

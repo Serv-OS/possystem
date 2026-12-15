@@ -15,6 +15,12 @@
  *   toCompanyLines, lineUnitOptions         the lines editor in the company form
  *   filtersToServer, exportRows             the list
  *   detailsDraft, detailsPatch, recipeFields  the Details tab and create mode
+ *   dishPortions, plateLabel, wholeBatchSaleWords  a recipe's Yield as portions (5.12.304, below)
+ *
+ * 5.12.304 (the owner's rule, 14 Dec 2026): a recipe's Yield is how many portions it makes. A sale of
+ * 1 takes every line divided by it, and the plate cost (and GP) is the total divided by it
+ * (costing.js recipePortions, the SQL stock_recipe_portions). A dish's Yield is always a count of
+ * portions: the Details tab shows "Portions this recipe makes" and saves it as each.
  */
 
 import { ALLERGENS } from '../../data/seed.js';
@@ -24,6 +30,7 @@ import { money } from '../currency.js';
 import { conflictRows as itemConflictRows, changeWords as itemChangeWords, valueWords } from './itemPageRules.js';
 import { sitesText } from './siteScope.js';
 import { fmtVenueDate } from '../venueDate.js';
+import { recipePortions, isCountYieldUnit, perPortion } from './costing.js';
 
 const num = (v) => (v == null || v === '' ? null : (Number.isFinite(Number(v)) ? Number(v) : null));
 const round = (v, places = 3) => { const f = 10 ** places; return Math.round(Number(v) * f) / f; };
@@ -254,20 +261,51 @@ export function sitesCell({ onIds, scopeIds, siteById, localId = null } = {}) {
   return w === 'None here' ? 'None yet' : w;
 }
 
-/** The yield in words: '10 L', '20 patties', '1 plate' for a dish with no yield. */
+/** The yield in words: '10 L', '20 patties', '1 plate' for a dish of 1 portion, '4 portions' for more. */
 export function yieldWords(recipe, outputName = '') {
   const r = recipe || {};
   const q = num(r.yield_qty);
   const unit = text(r.yield_unit);
   if (r.kind === 'dish' && (q == null || q === 1) && (!unit || unit === 'each')) return '1 plate';
+  if (r.kind === 'dish') { const p = dishPortions(r); return p === 1 ? '1 plate' : `${round(p, 3)} portions`; }
   if (q == null) return outputName || '';
   const u = unit === 'each' ? (outputName || 'each') : (unit || 'each');
   return `${round(q, 3)} ${u}`;
 }
 
-/** 'Cost (eat in)' for a dish; 'Batch cost' for a batch or prep. */
+/**
+ * 'Cost (eat in)' for a dish of 1 portion; 'Cost of all 4 portions (eat in)' for a dish that makes 4
+ * (5.12.304: the plate is then its own row, plateLabel); 'Batch cost' for a batch or prep.
+ */
 export function totalLabel(recipe) {
-  return (recipe?.kind || 'dish') === 'dish' ? 'Cost (eat in)' : 'Batch cost';
+  if ((recipe?.kind || 'dish') !== 'dish') return 'Batch cost';
+  const p = dishPortions(recipe);
+  return p === 1 ? 'Cost (eat in)' : `Cost of all ${round(p, 3)} portions (eat in)`;
+}
+
+/** 5.12.304: the row under a dish of more than 1 portion: the cost of 1 portion, what one sale takes. */
+export const plateLabel = () => 'Cost of 1 portion (eat in)';
+
+/**
+ * 5.12.304: how many portions a dish makes, as its Details tab shows it: a yield in a count (each,
+ * dozen, no unit) is that many each; a weight or volume (an old dish saved as 4 kg) is 1, because that
+ * is what a sale divides by (costing.js recipePortions). Always above 0.
+ */
+export function dishPortions(recipe) {
+  return recipePortions(recipe?.yield_qty, recipe?.yield_unit);
+}
+
+/**
+ * 5.12.304: the words under a batch or prep that a POS product sells when its yield is a weight or
+ * volume (10 l): a sale then takes the whole batch, as before, so it is said, never silent. null when
+ * the yield is a count (a sale takes 1 of it) or the batch makes exactly 1.
+ */
+export function wholeBatchSaleWords(recipe) {
+  const r = recipe || {};
+  if ((r.kind || 'dish') === 'dish' || isCountYieldUnit(r.yield_unit)) return null;
+  const q = num(r.yield_qty);
+  if (q === 1) return null;
+  return `Each sale takes the whole batch (${q == null ? 1 : round(q, 3)} ${text(r.yield_unit)}). To sell 1 of many, give the batch a count yield, such as 20 each.`;
 }
 
 /** 'Cost per L' for a batch or prep (its yield unit, or the made item's base unit). */
@@ -544,9 +582,19 @@ export function siteRowModel(site, detail, costs = null, headOfficeTarget = null
   const id = site?.id ?? site?.location_id ?? null;
   const row = (detail?.sites || []).find((s) => s && s.location_id === id) || null;
   const live = costs && typeof costs.get === 'function' ? costs.get(id) : (costs ? costs[id] : null);
-  const cost = live && live.total != null ? num(live.total) : num(row?.cost);
+  // 5.12.304: GP is on the plate, the recipe total over the portions it makes (what one sale takes):
+  // stock_recipe_cost answers it as plate (worked out here from total on a database before 20270129a);
+  // a dish's daily cost row is already the plate, a batch's is the batch, so its plate is worked out.
+  const dish = (recipe.kind || 'dish') === 'dish';
+  const total = live && live.total != null ? num(live.total) : null;
+  const livePlate = live && live.total != null ? (num(live.plate) ?? perPortion(total, recipe.yield_qty, recipe.yield_unit)) : null;
+  const plate = live && live.total != null ? livePlate
+    : dish ? num(row?.cost) : perPortion(num(row?.cost), recipe.yield_qty, recipe.yield_unit);
+  // Cost here: what one sale takes for a dish, or a batch a POS product sells here; else the batch cost
+  const sold = dish || !!row?.menu_item_id;
+  const cost = sold ? plate : (live && live.total != null ? total : num(row?.cost));
   const net = num(row?.sale_price_net);
-  const gp = cost != null && net != null && net > 0 ? ((net - cost) / net) * 100 : num(row?.gp_pct);
+  const gp = plate != null && net != null && net > 0 ? ((net - plate) / net) * 100 : num(row?.gp_pct);
   // 5.12.204: a recipe with no Target GP of its own is judged against the Head office target for this site
   const own = num(recipe.gp_target_pct);
   const target = own ?? num(headOfficeTarget);
@@ -571,8 +619,10 @@ export function siteRowModel(site, detail, costs = null, headOfficeTarget = null
     // the recipe's own target: the database's figure (the site's VAT on), as before. A Head office target is
     // not in the database's figure, so it is worked out here the same way (net price, then gross over net).
     priceForTarget: !under ? null
-      : own != null ? (num(row?.price_for_target) ?? priceForTargetGp(cost, target))
-        : priceWithVat(priceForTargetGp(cost, target), num(row?.sale_price), net),
+      : own != null ? (num(row?.price_for_target) ?? priceForTargetGp(plate, target))
+        : priceWithVat(priceForTargetGp(plate, target), num(row?.sale_price), net),
+    plate,
+    wholeBatchSale: !dish && row?.menu_item_id ? wholeBatchSaleWords(recipe) : null,
     sold7d: num(row?.sold_7d),
     sales7dNet: num(row?.sales_7d_net),
     how: row?.how || null,
@@ -726,6 +776,7 @@ const strOrEmpty = (v) => (v == null ? '' : String(v));
 /** The Details form from a company recipe row (or nothing: a new recipe). */
 export function detailsDraft(recipe) {
   const r = recipe || {};
+  const dish = (KIND_WORDS[r.kind] ? r.kind : 'dish') === 'dish';
   return {
     name: r.name || '',
     kind: KIND_WORDS[r.kind] ? r.kind : 'dish',
@@ -733,8 +784,9 @@ export function detailsDraft(recipe) {
     meal_food_pct: strOrEmpty(r.meal_food_pct),
     output_item_id: r.output_item_id || null,
     output_item_name: r.output_item_name || '',
-    yield_qty: r.yield_qty == null ? '1' : String(r.yield_qty),
-    yield_unit: r.yield_unit || 'each',
+    // 5.12.304: a dish shows the portions it makes (what a sale divides by), always as each
+    yield_qty: dish ? String(round(dishPortions(r), 4)) : (r.yield_qty == null ? '1' : String(r.yield_qty)),
+    yield_unit: dish ? 'each' : (r.yield_unit || 'each'),
     portion_weight_g: strOrEmpty(r.portion_weight_g),
     cooking_yield_pct: strOrEmpty(r.cooking_yield_pct),
     wastage_pct: r.wastage_pct == null ? '0' : String(r.wastage_pct),
@@ -766,7 +818,8 @@ export function recipeFields(draft) {
   const kind = KIND_WORDS[d.kind] ? d.kind : 'dish';
   if (kind !== 'dish' && !d.output_item_id) return { fields: null, error: 'Choose the made item this batch produces.' };
   const yieldQty = num(d.yield_qty);
-  if (yieldQty == null || yieldQty <= 0) return { fields: null, error: 'Yield is a number above 0.' };
+  // 5.12.304: a dish's Yield is the portions it makes, a count; a batch or prep keeps its own unit
+  if (yieldQty == null || yieldQty <= 0) return { fields: null, error: kind === 'dish' ? 'Portions is a number above 0.' : 'Yield is a number above 0.' };
   for (const [k, label] of [['meal_food_pct', 'Food %'], ['cooking_yield_pct', 'Cooking yield'], ['wastage_pct', 'Wastage'], ['gp_target_pct', 'Target GP']]) {
     const e = PCT(label)(d[k]);
     if (e) return { fields: null, error: e };
@@ -786,7 +839,7 @@ export function recipeFields(draft) {
     meal_food_pct: d.food_kind === 'meal_deal' ? num(d.meal_food_pct) : null,
     output_item_id: kind === 'dish' ? null : d.output_item_id,
     yield_qty: yieldQty,
-    yield_unit: text(d.yield_unit) || 'each',
+    yield_unit: kind === 'dish' ? 'each' : (text(d.yield_unit) || 'each'),
     portion_weight_g: pw,
     cooking_yield_pct: num(d.cooking_yield_pct),
     wastage_pct: num(d.wastage_pct) ?? 0,
@@ -822,6 +875,9 @@ export function detailsPatch(draft, recipe) {
   }
   // a kind change always travels with the made item, so the server reads both together
   if (patch.recipe_type && fields.recipe_type !== 'MENU' && !('output_item_id' in patch)) patch.output_item_id = fields.output_item_id;
+  // 5.12.304: new portions on a dish saved in another unit (2 dozen, 4 kg) go with each, so the number
+  // typed is the number a sale divides by
+  if (fields.recipe_type === 'MENU' && 'yield_qty' in patch && !('yield_unit' in patch) && (text(recipe?.yield_unit) || 'each').toLowerCase() !== 'each') patch.yield_unit = 'each';
   return { patch, error: null };
 }
 

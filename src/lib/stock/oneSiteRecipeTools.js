@@ -16,9 +16,13 @@
  *   linkableProducts(...)        the POS products a copy of a dish may be sold as
  *   cloneSites(siteId, menuId)   the one site list a Clone sends
  *   unlinkedDishes(recipes)      dish recipes with no POS product (copies and sizes start here)
+ *   portionsShown(draft)         the Portions box of a dish (its Yield as the portions a sale divides by)
+ *   portionsInput(v)             what the Portions box may save
+ *   costingDraft(draft)          a draft fit to cost while a person types (blank Usable % 100, blank portions 1)
  */
 
 import { cloneFields, editorLinesOf, toCompanyLines } from './recipeRules.js';
+import { recipePortions } from './costing.js';
 
 const text = (v) => (v == null ? '' : String(v).trim());
 
@@ -44,6 +48,32 @@ export function usablePctInput(v) {
 export function withUsableDefaults(draft) {
   if (!draft) return draft;
   return { ...draft, lines: (draft.lines || []).map((l) => (l && text(l.usablePct) === '' ? { ...l, usablePct: 100 } : l)) };
+}
+
+/**
+ * 5.12.304 (the owner's rule, 14 Dec 2026): a dish's Yield is how many portions it makes, and a sale of 1
+ * takes each amount divided by it. The Portions box shows the typed value while the yield is in each (or
+ * no unit); an old dish saved in another unit shows the portions a sale divides by (2 dozen: 24, 4 kg: 1).
+ */
+export function portionsShown(draft) {
+  const u = text(draft?.yieldUnit).toLowerCase();
+  if (u === '' || u === 'each') return draft?.yieldQty == null ? '1' : String(draft.yieldQty);
+  return String(recipePortions(draft?.yieldQty, draft?.yieldUnit));
+}
+
+/** The Portions box: a number above 0 (blank is not a number of portions). */
+export function portionsInput(v) {
+  const t = text(v);
+  const n = t === '' ? NaN : Number(t);
+  if (!Number.isFinite(n) || n <= 0) return { value: null, error: 'Portions is a number above 0.' };
+  return { value: n, error: null };
+}
+
+/** A draft fit to cost while a person types: blank Usable % read as 100, and a dish's blank or 0 portions as 1. */
+export function costingDraft(draft) {
+  const d = withUsableDefaults(draft);
+  if (!d || (d.recipeType || 'MENU') !== 'MENU' || !portionsInput(d.yieldQty).error) return d;
+  return { ...d, yieldQty: 1, yieldUnit: 'each' };
 }
 
 /** The first line (with an amount) whose Usable % cannot be saved: { index, error }, or null. */

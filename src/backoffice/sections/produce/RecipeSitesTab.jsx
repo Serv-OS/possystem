@@ -217,6 +217,7 @@ export default function RecipeSitesTab({ detail, editable = false, reload, focus
                       {menu === 'loading' && <option value="" disabled>Loading…</option>}
                     </select>
                     {savedKey === `${m.siteId}|product` && <SavedTick />}
+                    {m.wholeBatchSale && <div style={{ fontSize: 15, color: 'var(--amber, #F5A623)', whiteSpace: 'normal', marginTop: 4, maxWidth: 280 }}>{m.wholeBatchSale}</div>}
                   </td>
                   <td style={{ ...tdStyle, ...num }}>{m.salePrice != null ? money(m.salePrice, m.currency) : <span style={grey}>No price</span>}</td>
                   <td style={{ ...tdStyle, ...num }}>

@@ -15,7 +15,9 @@ import { money } from '../../../lib/currency';
 import { queuedNote } from '../../../lib/stock/itemPageRules';
 import {
   editorLinesOf, toCompanyLines, costAtOptions, costSiteOf, missingWords, totalLabel, perYieldLabel, kindToType, sizesMadeWords,
+  dishPortions, plateLabel,
 } from '../../../lib/stock/recipeRules';
+import { perPortion } from '../../../lib/stock/costing';
 import { Btn, TableWrap, Th, Td, ErrorLine, uiSv as ui } from '../stock/stockUi';
 import RecipeLinesEditor, { OrderTypeTag } from './RecipeLinesEditor';
 import RecipeOptionsEditor from './RecipeOptionsEditor';
@@ -50,6 +52,8 @@ export default function RecipeIngredientsTab({ detail, editable = false, reload,
   const recipe = useMemo(() => detail?.recipe || {}, [detail]);
   const orgId = recipe.org_id || sc.orgId || null;
   const isDish = (recipe.kind || 'dish') === 'dish';
+  // 5.12.304: a dish of more than 1 portion shows the whole recipe and, under it, the cost of 1 portion
+  const portions = isDish ? dishPortions(recipe) : 1;
   const options = useMemo(() => costAtOptions(detail, sc.siteName), [detail, sc.siteName]);
   const at = options.some((o) => o.value === costAt) ? costAt : 'avg';
   const costSite = costSiteOf(detail, sc.homeSite);
@@ -78,17 +82,19 @@ export default function RecipeIngredientsTab({ detail, editable = false, reload,
   const costReady = cost.key === costKey;
   const lineCosts = useMemo(() => (costReady ? lineCostsOf(cost.data, sc.siteName) : {}), [costReady, cost.data, sc.siteName]);
   const total = useMemo(() => {
-    if (!costReady || !cost.data) return { total: null, perYield: null, missing: 0 };
+    if (!costReady || !cost.data) return { total: null, perYield: null, plate: null, missing: 0 };
     const rows = cost.data.rows || [];
+    // the plate: the database's (stock_recipe_cost, 20270129a), else the total over the portions here
+    const plateOf = (t, p) => (t == null ? null : (p ?? perPortion(t, recipe.yield_qty, recipe.yield_unit)));
     if (at !== 'avg') {
       const row = rows[0];
-      return { total: row?.total ?? null, perYield: row?.per_yield ?? null, missing: (row?.missing || []).length };
+      return { total: row?.total ?? null, perYield: row?.per_yield ?? null, plate: plateOf(row?.total ?? null, row?.plate), missing: (row?.missing || []).length };
     }
     const ok = rows.filter((r) => r.total != null);
     const avg = cost.data.avg ?? (ok.length ? ok.reduce((a, r) => a + Number(r.total), 0) / ok.length : null);
     const per = ok.length ? ok.reduce((a, r) => a + Number(r.per_yield || 0), 0) / ok.length : null;
-    return { total: avg, perYield: per, missing: rows.length - ok.length };
-  }, [costReady, cost.data, at]);
+    return { total: avg, perYield: per, plate: plateOf(avg, cost.data.avg_plate), missing: rows.length - ok.length };
+  }, [costReady, cost.data, at, recipe.yield_qty, recipe.yield_unit]);
 
   const dirty = useMemo(() => JSON.stringify(toCompanyLines(lines)) !== JSON.stringify(toCompanyLines(editorLinesOf(detail?.lines))), [lines, detail]);
   const itemPicker = useMemo(() => ({
@@ -147,6 +153,13 @@ export default function RecipeIngredientsTab({ detail, editable = false, reload,
               <Td>{total.missing > 0 && costReady ? <span style={{ color: 'var(--red)', fontSize:15 }}>{total.missing} {total.missing === 1 ? 'line' : 'lines'} not costed</span> : null}</Td>
               <Td />
               <Td right num strong>{!costReady ? '…' : total.total != null ? money(total.total, cur) : <span style={grey}>Not costed</span>}</Td>
+            </tr>
+          )}
+          {savedLines.length > 0 && isDish && portions !== 1 && (
+            <tr>
+              <Td strong>{plateLabel()}</Td>
+              <Td /><Td />
+              <Td right num strong>{!costReady ? '…' : total.plate != null ? money(total.plate, cur) : <span style={grey}>Not costed</span>}</Td>
             </tr>
           )}
           {savedLines.length > 0 && !isDish && (

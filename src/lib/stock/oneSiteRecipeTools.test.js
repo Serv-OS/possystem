@@ -11,7 +11,7 @@ import { recipeCost } from './costing.js';
 import { recipeFields, detailsDraft, detailsPatch, swapSpec } from './recipeRules.js';
 import {
   shelfLifeInput, usablePctInput, withUsableDefaults, unusablePctLine, toolsFor, draftIsSaved, unlinkedDishes, linkableProducts,
-  cloneSites, cloneRequest, cloneDoneWords,
+  cloneSites, cloneRequest, cloneDoneWords, portionsShown, portionsInput, costingDraft,
 } from './oneSiteRecipeTools.js';
 
 const SRC = new URL('../../', import.meta.url);
@@ -224,34 +224,66 @@ test('draftIsSaved: Make sizes and Clone wait while the screen holds changes tha
   assert.equal(draftIsSaved(null, saved), false);
 });
 
-// ── 3 (owner's brief). A dish has no Yield ──────────────────────────────────────────────────────
+// ── 3 (the owner's rule, 14 Dec 2026). A recipe's Yield is how many portions it makes ──────────────
 
-test('Dish Yield: a dish is always 1 plate, so cost (the lines once) and stock off (the lines once) agree', () => {
-  const dish = { ...detailsDraft({ id: CO, name: 'Burger', kind: 'dish' }), yield_qty: '4', yield_unit: 'kg' };
+test('Dish Yield: a dish keeps its Yield as portions, and the plate cost is the lines over the portions', () => {
+  const dish = { ...detailsDraft({ id: CO, name: 'Lasagne', kind: 'dish' }), yield_qty: '4' };
   const f = recipeFields(dish).fields;
-  assert.equal(f.yield_qty, 1);
-  assert.equal(f.yield_unit, 'each');
-  // the plate cost never reads the yield; the sale never reads it either (it takes the lines once)
+  assert.equal(f.yield_qty, 4);
+  assert.equal(f.yield_unit, 'each', 'a dish yield is always a count');
   const ctx = { itemsById: { beef: { id: 'beef', kind: 'PURCHASED', baseUnit: 'g', currentCost: 0.01, itemConversions: [] } } };
-  const lines = [{ componentItemId: 'beef', qty: 150, unit: 'g', usablePct: 100 }];
-  const one = recipeCost({ yieldQty: 1, yieldUnit: 'each', wastagePct: 0, lines }, ctx).totalCost;
-  const four = recipeCost({ yieldQty: 4, yieldUnit: 'each', wastagePct: 0, lines }, ctx).totalCost;
-  assert.equal(one, four, 'plate cost is the lines once, whatever a Yield says');
-  // an old dish that says 4 is corrected by its next Details save; a batch keeps its yield as typed
-  const old = { id: CO, name: 'Burger', kind: 'dish', yield_qty: 4, yield_unit: 'each' };
-  assert.deepEqual(detailsPatch(detailsDraft(old), old).patch, { yield_qty: 1 });
+  const lines = [{ componentItemId: 'beef', qty: 600, unit: 'g', usablePct: 100 }];
+  const one = recipeCost({ yieldQty: 1, yieldUnit: 'each', wastagePct: 0, lines }, ctx);
+  const four = recipeCost({ yieldQty: 4, yieldUnit: 'each', wastagePct: 0, lines }, ctx);
+  assert.equal(one.totalCost, 6);
+  assert.equal(one.plateCost, 6, 'Yield 1: the plate is the lines once, as before');
+  assert.equal(four.totalCost, 6, 'the whole recipe costs the same');
+  assert.equal(four.plateCost, 1.5, 'Yield 4: the plate is a quarter of the lines');
+  // a dish that says 4 keeps 4 on its next Details save; a batch keeps its yield as typed
+  const old = { id: CO, name: 'Lasagne', kind: 'dish', yield_qty: 4, yield_unit: 'each' };
+  assert.deepEqual(detailsPatch(detailsDraft(old), old).patch, {});
+  assert.deepEqual(detailsPatch({ ...detailsDraft(old), yield_qty: '6' }, old).patch, { yield_qty: 6 });
+  assert.equal(recipeFields({ ...detailsDraft(old), yield_qty: '0' }).error, 'Portions is a number above 0.');
   const batch = { id: CO, name: 'Sauce', kind: 'batch', output_item_id: ITEM, yield_qty: 10, yield_unit: 'l' };
   assert.deepEqual(detailsPatch(detailsDraft(batch), batch).patch, {});
   assert.equal(recipeFields({ ...detailsDraft(batch) }).fields.yield_qty, 10);
+  assert.equal(recipeFields({ ...detailsDraft(batch) }).fields.yield_unit, 'l');
 });
 
-test('Dish Yield: the Details tab shows the Yield box for a batch or prep only', () => {
-  const at = DETAILS_FILE.indexOf('aria-label="Yield"');
-  assert.ok(at > 0);
-  assert.match(DETAILS_FILE.slice(DETAILS_FILE.lastIndexOf('\n', DETAILS_FILE.lastIndexOf('{made && (', at)), at), /\{made && \(\s+<Field label="Yield"/);
+test('Dish Yield: the one site Portions box shows what a sale divides by and refuses nothing silly', () => {
+  assert.equal(portionsShown({ recipeType: 'MENU', yieldQty: 4, yieldUnit: 'each' }), '4');
+  assert.equal(portionsShown({ recipeType: 'MENU', yieldQty: '', yieldUnit: 'each' }), '', 'a box being typed in stays as typed');
+  assert.equal(portionsShown({ recipeType: 'MENU', yieldQty: 2, yieldUnit: 'dozen' }), '24', 'an old 2 dozen is 24 portions');
+  assert.equal(portionsShown({ recipeType: 'MENU', yieldQty: 4, yieldUnit: 'kg' }), '1', 'an old 4 kg is 1 portion: the sale takes the lines once');
+  assert.equal(portionsShown({ recipeType: 'MENU' }), '1');
+  assert.deepEqual(portionsInput('4'), { value: 4, error: null });
+  for (const bad of ['', '0', '-2', 'x', null]) assert.equal(portionsInput(bad).error, 'Portions is a number above 0.', String(bad));
+  // while a person types, a blank box costs as 1 portion; a typed 4 costs a quarter
+  assert.equal(costingDraft({ recipeType: 'MENU', yieldQty: '', yieldUnit: 'each', lines: [] }).yieldQty, 1);
+  assert.equal(costingDraft({ recipeType: 'MENU', yieldQty: '4', yieldUnit: 'each', lines: [] }).yieldQty, '4');
+  assert.equal(costingDraft({ recipeType: 'PREP', yieldQty: '', yieldUnit: 'kg', lines: [] }).yieldQty, '', 'a prep is costed as typed');
+  assert.equal(costingDraft({ recipeType: 'MENU', yieldQty: 2, lines: [{ componentItemId: ITEM, qty: 1, usablePct: '' }] }).lines[0].usablePct, 100);
+  // the one site save: the Yield goes as typed, in each
+  const args = recipeSaveArgs({ recipeType: 'MENU', name: 'Lasagne', menuItemId: 'm1', yieldQty: '4', yieldUnit: 'each', lines: [] }, LOC).p_recipe;
+  assert.equal(args.yield_qty, 4);
+  assert.equal(args.yield_unit, 'each');
+});
+
+test('Dish Yield: the Details tab and the one site dish form both ask for the portions a recipe makes', () => {
+  assert.match(DETAILS_FILE, /<Field label="Portions this recipe makes" hint="A sale takes 1 portion: each ingredient amount divided by this number\.">/);
+  assert.match(DETAILS_FILE, /onChange=\{\(e\) => onChange\?\.\(\{ \.\.\.d, yield_qty: e\.target\.value, yield_unit: 'each' \}\)\}/, 'typing portions saves a count');
+  assert.match(DETAILS_FILE, /\{made \? \(\s+<Field label="Yield" hint="How much one batch makes \(10 l, 20 each\)\.">/, 'a batch or prep keeps its Yield and unit');
   assert.doesNotMatch(DETAILS_FILE, /A dish is 1 plate unless it makes more/);
-  // the one site dish form never had a Yield box
+  assert.match(SITE_FILE, /<label style=\{lbl\}>Portions this recipe makes<\/label>/);
+  assert.match(SITE_FILE, /A sale takes 1 portion: each amount below divided by this number\./);
+  assert.match(SITE_FILE, /value=\{portionsShown\(draft\)\} onChange=\{e => setDraft\(d => \(\{ \.\.\.d, yieldQty: e\.target\.value, yieldUnit: 'each' \}\)\)\}/);
+  assert.match(SITE_FILE, /portionsInput\(portionsShown\(draft\)\)/, 'refused in words before the save');
+  assert.ok(SITE_FILE.indexOf('Portions this recipe makes</label>') < SITE_FILE.indexOf('>Recipe name</label>'), 'the box is in the dish branch');
   assert.equal((SITE_FILE.match(/Yield qty/g) || []).length, 1, 'one Yield qty box, in the prep branch');
+  // the plate cost and GP read the plate (1 portion), never the whole recipe
+  assert.match(SITE_FILE, /const plate = draft\.recipeType === 'MENU' \? cost\?\.plateCost : cost\?\.costPerYieldBase;/);
+  assert.match(SITE_FILE, /const plate = c && !c\.error \? c\.plateCost : null;/);
+  assert.doesNotMatch(SITE_FILE, /\.totalCost\b/);
 });
 
 // ── no long dashes in anything a person reads, no "till" ────────────────────────────────────────
