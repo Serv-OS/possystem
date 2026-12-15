@@ -1,6 +1,7 @@
 // src/lib/fixtures/importFunctionsLive.js
 //
-// For the tests of the import migrations that patch the live functions in place (20270128a, 20270128b).
+// For the tests of the import migrations that patch the live functions in place (20270128a, 20270128b,
+// 20270128c).
 // The import functions on the database are 20261208a's full text with the pieces 20261230a and
 // 20270101a swapped in (each of those files does pg_get_functiondef, then replace, then execute, and
 // pg_get_functiondef gives back the body exactly as it went in). This rebuilds that text the same way
