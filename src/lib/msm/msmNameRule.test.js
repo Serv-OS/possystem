@@ -11,6 +11,8 @@ import { planSite, touchedFromChanges, itemNameKey, inItemNameRule } from '../..
 import { applyChanges } from '../../../supabase/functions/_shared/msmDiff.js';
 import { proposeImport, buildCentral } from '../../../supabase/functions/_shared/msmImport.js';
 import { siteActiveChange, productUpdate, newProductChanges, restoreProductChange, activeMany, centralNameClash } from './msmEdit.js';
+import { groupForm, newOptionForm, groupSaveChanges, newSubItemNameWords } from './msmGroupView.js';
+import * as groupEdit from './msmGroupEdit.js';
 import { inNameRule, itemDisplayName } from '../menuRules.js';
 import { A, B, C, ORG, importSites, idGen, venues } from './msmFixture.js';
 
@@ -119,6 +121,42 @@ for (const us of [false, true]) {
     assert.match(restoreProductChange({ live: central, eff }, P('Mocha').id).words, /^"Mocha" is already the name of a product/);
   });
 }
+
+// 15 Dec 2026 review: "Add option > New sub item" in a group made a product with no name check, so
+// the clash was only caught at Review and publish, where every site with the group was blocked.
+test('Option groups: a new sub item with a taken name is refused in words, before anything is staged', () => {
+  const { ctx, central, P } = setup();
+  const milk = central.groups.find((g) => g.name === 'Milk');
+  const saveWith = (name, soldAlone) => {
+    const draft = groupForm(central, milk.id);
+    const cat = P('Latte').category_id;
+    draft.options = [...draft.options, newOptionForm(central, { id: 'o-new', name, price: '0.50', newSub: { productId: 'p-new', soldAlone, productPrice: 0.5, categoryId: soldAlone ? cat : null, tax: null } })];
+    return groupSaveChanges(ctx, draft, groupEdit);
+  };
+  // Option only, the name of a sub item already there: use that one.
+  const r1 = saveWith('oat milk', false);
+  assert.deepEqual(r1.changes, []);
+  assert.match(r1.words, /^"Oat milk" is already the name of a sub item in the Multi site menu\..*use the sub item that is already there\.$/);
+  // Sold on its own too, the name of a product on at a site.
+  const r2 = saveWith('Cola', true);
+  assert.deepEqual(r2.changes, []);
+  assert.match(r2.words, /^"Cola" is already the name of a product at a site this one is sold at\./);
+  // A free name is staged, and publish has nothing to refuse.
+  const ok = saveWith('Hazelnut syrup', false);
+  assert.equal(ok.words, '');
+  assert.ok(ok.changes.some((c) => c.target === 'product' && c.op === 'create' && c.after.name === 'Hazelnut syrup'));
+  for (const loc of [A, B, C]) assert.deepEqual(taken(plan(central, ok.changes, loc, venues()[loc])), [], `no name block at ${loc}`);
+  // Two new sub items of one name in the same save.
+  const draft = groupForm(central, milk.id);
+  draft.options = [...draft.options,
+    newOptionForm(central, { id: 'o1', name: 'Soya', price: '0', newSub: { productId: 'n1', soldAlone: false } }),
+    newOptionForm(central, { id: 'o2', name: 'soya ', price: '0', newSub: { productId: 'n2', soldAlone: false } })];
+  assert.match(groupSaveChanges(ctx, draft, groupEdit).words, /^Two new sub items are both called "soya"\./);
+  // The modal's own line says the same, so Add is greyed before the draft.
+  assert.match(newSubItemNameWords(central, { name: 'Oat milk', soldAlone: false }), /^"Oat milk" is already the name/);
+  assert.equal(newSubItemNameWords(central, { name: 'Hazelnut syrup' }), '');
+  assert.equal(newSubItemNameWords(central, { name: '  ' }), '');
+});
 
 test('sizes are left out in the Multi site menu too', () => {
   const { ctx, P } = setup();

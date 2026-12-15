@@ -1630,6 +1630,9 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
   // turns into an item, whose name another live item here already has (one of the site's own, or
   // another Multi site menu product). Two items that shared a name before this publish are left as
   // they are (Back Office lists them for the site to rename). Blocks with words; nothing is written.
+  // RELEASE: the Review and publish screen runs this in the browser as soon as the web app deploys,
+  // but a scheduled or server run only has it once msm-publish is redeployed (edge functions are
+  // deployed by hand, from the merged commit; then scripts/check-deploys.mjs).
   {
     const byKey = new Map();
     for (const r of applied.items) {
