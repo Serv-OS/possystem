@@ -189,9 +189,19 @@ test('what it is worked out from says how add ons are counted, and when they are
   // the database update not run yet: the old answer has add_ons false
   assert.match(basisWords({ basis: { own_days: 30, seed: false, own_weight: 1, add_ons: false } }), /Add ons such as extra cheese are not counted in these numbers yet\.$/);
   assert.match(basisWords({ basis: { own_days: 14, seed: true, own_weight: 0.5, add_ons: true, add_on_days: 14 } }), /^A new site: 50% from its own sales so far.*counted at the rate each was picked/);
-  // no sales of its own: nothing about add ons (trading brings them)
-  assert.doesNotMatch(basisWords({ basis: { own_days: 0, seed: true, own_weight: 0, add_ons: true, add_on_days: 0 } }), /add ons/i);
-  for (const w of [basisWords(ADD), basisWords({ basis: { own_days: 3 } }), itemNote({ addOn: true }), addOnWords(-3, 'each')]) {
+  // a new site on its starting mix alone (Mozz Sandy before it opens): the SQL plans no add ons (they are
+  // learned from its own sales), and the screen says so; before the SQL runs, the same as every other site
+  const seedOnly = basisWords({ basis: { own_days: 0, seed: true, own_weight: 0, add_ons: true, add_on_days: 0 } });
+  assert.equal(seedOnly, 'A new site: the items come from its starting mix. Its own sales take over as it trades. Add ons such as extra cheese are not in these numbers until the site has sales of its own.');
+  assert.match(basisWords({ basis: { own_days: 0, seed: true, own_weight: 0, add_ons: false } }), /starting mix\..*Add ons such as extra cheese are not counted in these numbers yet\.$/);
+  // no sales and no starting mix: no items at all, so nothing about add ons
+  assert.doesNotMatch(basisWords({ basis: { own_days: 0, seed: false, own_weight: 1, add_ons: true, add_on_days: 0 } }), /add ons/i);
+  // every way the line can read says something about add ons once there are items to plan
+  for (const basis of [{ own_days: 0, seed: true }, { own_days: 0, seed: true, add_ons: true }, { own_days: 7, seed: true, own_weight: 0.25, add_ons: true, add_on_days: 0 },
+    { own_days: 7, seed: true, own_weight: 0.25, add_ons: true, add_on_days: 7 }, { own_days: 30, seed: false, own_weight: 1 }, { own_days: 30, seed: false, own_weight: 1, add_ons: true, add_on_days: 0 }]) {
+    assert.match(basisWords({ basis }), /Add ons such as extra cheese/, JSON.stringify(basis));
+  }
+  for (const w of [basisWords(ADD), basisWords({ basis: { own_days: 3 } }), seedOnly, itemNote({ addOn: true }), addOnWords(-3, 'each')]) {
     assert.equal(/[\u2013\u2014]|\btill\b/i.test(w), false, `plain words: ${w}`);
   }
 });

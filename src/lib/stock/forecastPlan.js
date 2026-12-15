@@ -131,16 +131,17 @@ export function needByItem(plan) {
 }
 
 /**
- * What the forecast is worked out from, in plain sentences. A site with sales of its own also hears about
- * add ons: counted, not counted yet (the hourly count has not reached it), or not in these numbers at all
- * (the database update that counts them has not been run).
+ * What the forecast is worked out from, in plain sentences. A site with items to plan also hears about
+ * add ons: counted, not counted yet (the hourly count has not reached it), not in these numbers until it
+ * has sales of its own (a new site on its starting mix alone: add ons are learned from its own sales), or
+ * not in these numbers at all (the database update that counts them has not been run).
  */
 export function basisWords(plan) {
   const b = plan?.basis || {};
   const own = Number(b.own_days) || 0;
   const pct = Math.round((Number(b.own_weight) || 0) * 100);
   if (!b.seed && own === 0) return 'This site has no sales yet and no starting mix, so there is nothing to work the items out from.';
-  if (b.seed && own === 0) return 'A new site: the items come from its starting mix. Its own sales take over as it trades.';
+  if (b.seed && own === 0) return `A new site: the items come from its starting mix. Its own sales take over as it trades. ${addOnBasis(b)}`;
   const main = b.seed && pct < 100
     ? `A new site: ${pct}% from its own sales so far, the rest from its starting mix. All its own after 4 weeks of trading.`
     : 'Worked out from this site\'s own sales over the last 8 weeks, by day of the week.';
@@ -149,6 +150,8 @@ export function basisWords(plan) {
 
 function addOnBasis(b) {
   if (b.add_ons !== true) return 'Add ons such as extra cheese are not counted in these numbers yet.';
+  // the starting mix holds items only: a site with no sales of its own has no add ons to count yet
+  if (!(Number(b.own_days) > 0)) return 'Add ons such as extra cheese are not in these numbers until the site has sales of its own.';
   if (!(Number(b.add_on_days) > 0)) return 'Add ons such as extra cheese show here once past sales are counted. That runs every hour for sites with recipes.';
   return 'Add ons such as extra cheese are counted at the rate each was picked with its item.';
 }
