@@ -8,6 +8,10 @@
 //   - a short line with nothing asked still moves to a balance order (born SENT), as before;
 //   - a packs or price that is not a number is refused before anything is written (no stock, no order
 //     line, no order total, no balance order), where '2,5' used to book 0 packs and '£5.20' no price.
+// Round 3 (14 Dec 2026): every write after the stock is booked is checked (an order line, the order, the
+// balance order), on the Back Office panel's path and the Ops tablet's (ops/data.js checkDelivery). The
+// fake database can refuse a write (db.fail) and, as supabase-js does, hands back the rows an update
+// wrote when .select() follows it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -73,12 +77,19 @@ class Q {
     const hit = (r) => this.f.every((fn) => fn(r));
     this.db.log.push({ table: this.table, op: this.op, payload: this.payload });
     if (this.op === 'select') { const rows = t.filter(hit); return { data: this.one ? (rows[0] ?? null) : rows, error: null }; }
+    // a write the test refuses: db.fail['table:op'](rows, payload) answers 'error', 'zero' (no row written, as
+    // a fence does) or nothing (the write goes ahead)
+    const refuse = this.db.fail?.[`${this.table}:${this.op}`]?.(this.op === 'insert' ? [] : t.filter(hit), this.payload);
+    if (refuse === 'error') return { data: null, error: { message: 'canceling statement due to lock timeout' } };
+    if (refuse === 'zero') return { data: this.picked ? [] : null, error: null };
     if (this.op === 'update') {
       // JSON on the wire, as supabase-js sends it: NaN becomes null, and a NOT NULL column refuses it
       const p = JSON.parse(JSON.stringify(this.payload));
       if (this.table === 'po_lines' && 'unit_price' in p && p.unit_price === null) return { data: null, error: { message: 'null value in column "unit_price"' } };
-      t.filter(hit).forEach((r) => Object.assign(r, p));
-      return { data: null, error: null };
+      const rows = t.filter(hit);
+      rows.forEach((r) => Object.assign(r, p));
+      // .select() after .update(): the rows written, as supabase-js hands them back
+      return { data: this.picked ? rows.map((r) => ({ ...r })) : null, error: null };
     }
     if (this.op === 'delete') { this.db.tables[this.table] = t.filter((r) => !hit(r)); return { data: null, error: null }; }
     const rows = (Array.isArray(this.payload) ? this.payload : [this.payload]).map((r) => ({ id: r.id || `${this.table}-${++seq}`, created_at: 'now', ...JSON.parse(JSON.stringify(r)) }));
@@ -86,8 +97,8 @@ class Q {
     return { data: this.one ? rows[0] : rows, error: null };
   }
 }
-function fakeDb(tables) {
-  const db = { tables, log: [], rpcs: [] };
+function fakeDb(tables, fail = {}) {
+  const db = { tables, log: [], rpcs: [], fail };
   db.from = (t) => new Q(db, t);
   db.rpc = async (name, args) => { db.rpcs.push({ name, args }); return name === 'stock_receive' ? { data: { ok: true }, error: null } : { data: null, error: { message: `Could not find the function ${name}`, code: 'PGRST202' } }; };
   return db;
@@ -181,4 +192,125 @@ test('the Ops tablet\'s full receive (no receipts) is unchanged', async () => {
   assert.deepEqual(r.data, { balancePoId: null, shortedCount: 0, notComingCount: 0 });
   assert.deepEqual(db.tables.po_lines.map((l) => [l.description, l.qty_received]), [['Milk', 3], ['Flour', 2]]);
   assert.equal(db.rpcs.length, 1);
+});
+
+// ── round 3: every write after the stock is booked is checked ──────────────────────────────────────
+const { checkDelivery, BOOKED_NOT_REJECTED } = await import('../ops/data.js');
+const { receivedTone } = await import('./receiveRules.js');
+const keysOf = (call) => (call?.args?.p_lines || []).map((l) => l.key);
+const flourLine = (rows) => (rows.some((r) => r.id === 'l-flour') ? 'error' : null);
+
+test('an order line that does not save: the stock is booked, the order stays open with no balance order, and the words say so', async () => {
+  const fail = { 'po_lines:update': flourLine };
+  const db = (globalThis.__fakeDb = fakeDb(order(), fail));
+  const lines = db.tables.po_lines.map((l) => ({ ...l }));
+  const got = { 'l-milk': { qty: '3', price: '4' }, 'l-flour': { qty: '1', price: '9' } };   // 1 of 2 flour came
+  const r = await receivePurchaseOrder('po-1', 'loc-1', receiptsOf(lines, got));
+  assert.equal(r.error?.stockBooked, true, 'the caller can tell the stock is booked');
+  assert.equal(r.error.message, 'The stock is booked for every line. The order could not be updated for Flour, so it still shows as open and no balance order was made. Press Finish again now: the stock is not booked twice.');
+  assert.deepEqual(r.data, { stockBooked: true, notSaved: ['Flour'] });
+  assert.equal(db.rpcs.filter((x) => x.name === 'stock_receive').length, 1, 'the stock of every line went in one call');
+  assert.equal(db.tables.purchase_orders.find((p) => p.id === 'po-1').status, 'SENT', 'the order is not closed');
+  assert.equal(db.tables.purchase_orders.length, 1, 'no balance order (a second try would make a second one)');
+  // Finish again with the same figures: the same stock keys (the database books each key once), every line, the order, one balance order
+  delete fail['po_lines:update'];
+  const again = await receivePurchaseOrder('po-1', 'loc-1', receiptsOf(lines, got));
+  assert.equal(again.error, null);
+  const calls = db.rpcs.filter((x) => x.name === 'stock_receive');
+  assert.equal(calls.length, 2);
+  assert.deepEqual(keysOf(calls[1]), keysOf(calls[0]), 'the same po:<order>:<line> keys: nothing is booked twice');
+  assert.deepEqual(db.tables.po_lines.filter((l) => l.po_id === 'po-1').map((l) => [l.description, l.qty_received]), [['Milk', 3], ['Flour', 1]]);
+  assert.equal(db.tables.purchase_orders.find((p) => p.id === 'po-1').status, 'RECEIVED');
+  assert.equal(db.tables.purchase_orders.filter((p) => p.reference === 'PO-1 balance').length, 1, 'one balance order for the flour still to come');
+});
+
+test('a line written to no row (a fence) is a line not saved too; many lines are named once each', async () => {
+  const db = (globalThis.__fakeDb = fakeDb(order(), { 'po_lines:update': () => 'zero' }));
+  const lines = db.tables.po_lines.map((l) => ({ ...l }));
+  const r = await receivePurchaseOrder('po-1', 'loc-1', receiptsOf(lines, { 'l-milk': { qty: '3', price: '4' }, 'l-flour': { qty: '2', price: '9' } }));
+  assert.equal(r.error?.stockBooked, true);
+  assert.match(r.error.message, /The order could not be updated for Milk and Flour, so it still shows as open/);
+  assert.equal(db.tables.purchase_orders[0].status, 'SENT');
+});
+
+test('the order that does not close: the stock and every line are in, the words say the order still shows as open', async () => {
+  const fail = { 'purchase_orders:update': () => 'error' };
+  const db = (globalThis.__fakeDb = fakeDb(order(), fail));
+  const lines = db.tables.po_lines.map((l) => ({ ...l }));
+  const got = { 'l-milk': { qty: '3', price: '4' }, 'l-flour': { qty: '1', price: '9' } };
+  const r = await receivePurchaseOrder('po-1', 'loc-1', receiptsOf(lines, got));
+  assert.equal(r.error?.stockBooked, true);
+  assert.equal(r.error.message, 'The stock is booked and every line is updated, but the order could not be marked as received, so it still shows as open and no balance order was made. Press Finish again now: the stock is not booked twice.');
+  assert.equal(db.tables.purchase_orders.length, 1, 'no balance order yet');
+  delete fail['purchase_orders:update'];
+  const again = await receivePurchaseOrder('po-1', 'loc-1', receiptsOf(lines, got));
+  assert.equal(again.error, null);
+  assert.equal(db.tables.purchase_orders.filter((p) => p.reference === 'PO-1 balance').length, 1);
+});
+
+test('a balance order that does not save: the delivery is received, and the toast says the short lines are not on order', async () => {
+  const db = (globalThis.__fakeDb = fakeDb(order(), { 'po_lines:insert': () => 'error' }));
+  const lines = db.tables.po_lines.map((l) => ({ ...l }));
+  const r = await receivePurchaseOrder('po-1', 'loc-1', receiptsOf(lines, { 'l-milk': { qty: '3', price: '4' }, 'l-flour': { qty: '1', price: '9' } }));
+  assert.equal(r.error, null, 'the stock and the order are right: the receive is done');
+  assert.equal(r.data.balanceFailed, 1);
+  assert.equal(db.tables.purchase_orders.find((p) => p.id === 'po-1').status, 'RECEIVED');
+  assert.equal(receivedWords(r.data), 'Received into stock. The balance order for 1 short line could not be made, so it is not on order. Order it on the Order pad.');
+  assert.equal(receivedTone(r.data), 'warning');
+  assert.equal(receivedTone({ shortedCount: 1 }), 'success');
+  for (const w of [receivedWords(r.data), r.error?.message || '']) { assert.doesNotMatch(w, /[–—]/); assert.doesNotMatch(w, /\btill\b/i); }
+});
+
+test('the Ops tablet: Accept whose order did not save keeps ONE goods in record, accepted; Accept again finishes it; it cannot be rejected', async () => {
+  const fail = { 'po_lines:update': flourLine };
+  const db = (globalThis.__fakeDb = fakeDb({ ...order(), deliveries: [] }, fail));
+  const first = await checkDelivery({ poId: 'po-1', supplierId: 'sup-1', temperatureC: 4, accept: true, operatorName: 'Sam' }, 'loc-1');
+  assert.equal(first.error?.stockBooked, true);
+  assert.equal(first.error.message, 'The stock is booked for every line. The order could not be updated for Flour, so it still shows as open and no balance order was made. Press Accept again now: the stock is not booked twice.');
+  assert.equal(first.data.stockBooked, true);
+  assert.equal(db.tables.deliveries.length, 1);
+  assert.equal(db.tables.deliveries[0].status, 'accepted', 'the goods are in: the goods in record is never left pending');
+  assert.equal(first.data.deliveryId, db.tables.deliveries[0].id);
+  // turning it away now is refused: the stock is in
+  const reject = await checkDelivery({ poId: 'po-1', supplierId: 'sup-1', temperatureC: 4, accept: false, deliveryId: first.data.deliveryId }, 'loc-1');
+  assert.equal(reject.error?.message, BOOKED_NOT_REJECTED);
+  assert.equal(db.tables.deliveries[0].status, 'accepted');
+  // the screen was left and opened again (no id): turning it away is still refused, nothing new is written
+  const rejectLater = await checkDelivery({ poId: 'po-1', supplierId: 'sup-1', temperatureC: 9, accept: false }, 'loc-1');
+  assert.equal(rejectLater.error?.message, BOOKED_NOT_REJECTED);
+  assert.deepEqual([db.tables.deliveries.length, db.tables.deliveries[0].status], [1, 'accepted']);
+  // Accept again: the same record, the same stock keys, the order closed
+  delete fail['po_lines:update'];
+  const again = await checkDelivery({ poId: 'po-1', supplierId: 'sup-1', temperatureC: 4, accept: true, deliveryId: first.data.deliveryId }, 'loc-1');
+  assert.equal(again.error, null);
+  assert.equal(db.tables.deliveries.length, 1, 'never a second goods in check');
+  const calls = db.rpcs.filter((x) => x.name === 'stock_receive');
+  assert.deepEqual(keysOf(calls[calls.length - 1]).filter((k) => k.endsWith('l-flour')), ['po:po-1:l-flour'], 'only the line not marked yet is sent again, under its own key');
+  assert.equal(db.tables.purchase_orders.find((p) => p.id === 'po-1').status, 'RECEIVED');
+  assert.deepEqual(db.tables.po_lines.map((l) => [l.description, l.qty_received]), [['Milk', 3], ['Flour', 2]]);
+  // a delivery id of another order is never taken over: a new record is made
+  const db2 = (globalThis.__fakeDb = fakeDb({ ...order(), deliveries: [{ id: 'del-x', location_id: 'loc-1', po_id: 'po-other', status: 'accepted' }] }));
+  const other = await checkDelivery({ poId: 'po-1', supplierId: 'sup-1', temperatureC: 4, accept: true, deliveryId: 'del-x' }, 'loc-1');
+  assert.equal(other.error, null);
+  assert.equal(db2.tables.deliveries.length, 2);
+  assert.equal(db2.tables.deliveries.find((d) => d.id === 'del-x').po_id, 'po-other');
+});
+
+test('the Ops tablet: Accept again after the screen was left (no id) finishes the accepted record of the open order', async () => {
+  const fail = { 'purchase_orders:update': () => 'zero' };
+  const db = (globalThis.__fakeDb = fakeDb({ ...order(), deliveries: [] }, fail));
+  const first = await checkDelivery({ poId: 'po-1', supplierId: 'sup-1', temperatureC: 4, accept: true }, 'loc-1');
+  assert.equal(first.error?.stockBooked, true);
+  assert.match(first.error.message, /could not be marked as received.*Press Accept again now/);
+  delete fail['purchase_orders:update'];
+  const again = await checkDelivery({ poId: 'po-1', supplierId: 'sup-1', temperatureC: 5, accept: true }, 'loc-1');
+  assert.equal(again.error, null);
+  assert.equal(again.data.deliveryId, first.data.deliveryId);
+  assert.equal(db.tables.deliveries.length, 1, 'never a second goods in check');
+  assert.equal(db.tables.purchase_orders.find((p) => p.id === 'po-1').status, 'RECEIVED');
+  // the screen opens that row with Reject off (an accepted record on an open order)
+  const ops = (await import('node:fs')).readFileSync(new URL('../../surfaces/OperationsSurface.jsx', import.meta.url), 'utf8');
+  assert.match(ops, /const \[bookedId, setBookedId\] = useState\(row\.delivery\?\.status === 'accepted' \? row\.delivery\.id : null\);/);
+  assert.match(ops, /disabled=\{busy \|\| !!bookedId\}/);
+  assert.match(ops, /deliveryId: bookedId,/);
 });

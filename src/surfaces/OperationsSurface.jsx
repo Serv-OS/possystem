@@ -549,6 +549,10 @@ function DeliveryCheck({ loc, operator, row, onDone }) {
   const [raw, setRaw] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  // 14 Dec 2026 (round 3): the goods in record of an Accept whose stock is booked but whose order did not
+  // save: Accept again finishes that record (checkDelivery deliveryId), and it can no longer be rejected.
+  // The list shows open orders only, so an accepted record on one is that try (came back to the screen).
+  const [bookedId, setBookedId] = useState(row.delivery?.status === 'accepted' ? row.delivery.id : null);
   // 5.12.57: a US venue types °F: chilled at 41°F or below, reject above 45°F (the Food Code lets
   // some foods in at 45°F, so 41 to 45 asks for a check). The reading is still stored in °C.
   const country = useVenueCountry(loc);
@@ -562,14 +566,16 @@ function DeliveryCheck({ loc, operator, row, onDone }) {
   const decide = async (accept) => {
     if (tempC == null) { setErr('Enter the delivery temperature'); return; }
     setBusy(true); setErr('');
-    const { error } = await checkDelivery({
+    const { data, error } = await checkDelivery({
       poId: po.id, supplierId: po.supplierId, deliveryUnitId: null,   // no probe unit needed; gate by threshold
       temperatureC: tempC, accept, operatorId: operator?.id, operatorName: operator?.name,
       corrective: accept ? null : { action: 'rejected_delivery', description: 'Delivery over temperature' },
       rejectionReason: accept ? null : (us ? 'Over 45°F on arrival' : `Over ${ACCEPT_MAX}°C on arrival`),
+      deliveryId: bookedId,
     }, loc);
     setBusy(false);
     reportSave('delivery check', error);
+    if (data?.stockBooked && data.deliveryId) setBookedId(data.deliveryId);   // the words say: Accept again now
     if (error) { setErr(error.message || 'Could not record'); return; }
     onDone();
   };
@@ -589,7 +595,7 @@ function DeliveryCheck({ loc, operator, row, onDone }) {
       </div>
       {err && <div style={{ color: 'var(--red)', fontSize: 13, marginTop: 10 }}>{err}</div>}
       <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
-        <button onClick={() => decide(false)} disabled={busy} className="btn btn-red" style={{ flex: 1, padding: 14, fontWeight: 800, borderRadius: 14 }}>Reject</button>
+        <button onClick={() => decide(false)} disabled={busy || !!bookedId} className="btn btn-red" style={{ flex: 1, padding: 14, fontWeight: 800, borderRadius: 14, opacity: bookedId ? 0.5 : 1 }}>Reject</button>
         <button onClick={() => decide(true)} disabled={busy || tempC == null} className="btn btn-acc" style={{ flex: 1, padding: 14, fontWeight: 800, borderRadius: 14, opacity: tempC == null ? 0.5 : 1 }}>{busy ? '…' : 'Accept → stock'}</button>
       </div>
       <div style={{ fontSize: 11, color: 'var(--t3)', textAlign: 'center', marginTop: 8, ...mono }}>Accept receives the PO into stock. Reject posts no stock.</div>

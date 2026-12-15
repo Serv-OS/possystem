@@ -8,6 +8,7 @@
  * Pill tones are the stockUi Pill tones: good, neutral, warn, bad, blue.
  */
 import { dayWords, moneyWords, hmWords } from './purchasingRules.js';
+import { ACCEPT_MAX_C } from './deliveryTempRule.js';
 import { zoneOrActive } from './venueZone.js';
 import { currencySymbol } from '../currency.js';
 
@@ -161,8 +162,12 @@ export function splitCheck(splits, total, symbol = currencySymbol()) {
   return { ok, sum, words: ok ? '' : `The splits add up to ${moneyWords(sum, symbol)}, the invoice is ${moneyWords(t, symbol)}.` };
 }
 
-/** The goods in temperature rule (the phone's): over 8 C is turned away. */
-export const ACCEPT_MAX_C = 8;
+/**
+ * The goods in temperature rule in C: over 8 C is turned away. 14 Dec 2026: the figure is the one in
+ * deliveryTempRule.js (shared with the Manager app and its server); a venue's own rule, F at a US venue,
+ * is deliveryTempRule(currency).
+ */
+export { ACCEPT_MAX_C };
 export function tempCheck(tempC, dryGoods = false) {
   if (dryGoods) return { known: true, tooWarm: false };
   const n = tempC === '' || tempC === null || tempC === undefined ? null : Number(tempC);

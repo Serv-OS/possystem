@@ -21,11 +21,11 @@
  *     the panel opens) take the button away, and Finish leaves them off the balance order (balancePacks),
  *     so goods the supplier said are not coming never count as on order.
  */
-import { tempCheck, ACCEPT_MAX_C } from './purchasingWords.js';
-import { isUsSite } from './stockRegion.js';
+import { ACCEPT_MAX_C, ACCEPT_MAX_F, deliveryTempRule, deliveryTempCheck, tooWarmHint as hintOf, tooWarmWords } from './deliveryTempRule.js';
+import { balanceNotMadeWords } from './purchasingRules.js';
 
 /** A US site turns a chilled delivery away above this many F (receiveTempRule). */
-export const ACCEPT_MAX_F = 45;
+export { ACCEPT_MAX_F };
 
 /**
  * Every rule the receive panel applies, whichever screen opened it. The test pins each one in the panel
@@ -57,30 +57,21 @@ const asNum = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; }
 const blank = (v) => v === '' || v === undefined || v === null || String(v).trim() === '';
 
 /**
- * The temperature rule of a delivery to one site, by the site's currency (a USD site is a US site,
- * stockRegion.isUsSite). A US site reads and types F: a chilled delivery is turned away above 45 F, as
- * the Food Code delivery rule says (ops/temp.js US_TYPE_DEFAULTS.delivery: '41°F, reject above 45°F').
- * Every other site types C and turns it away over 8 C (ACCEPT_MAX_C, the phone's rule), exactly as before.
- * The reading is a gate only (nothing stores it), so it is checked in the unit typed.
+ * The temperature rule of a delivery to one site, by the site's currency (a USD site is a US site). A US
+ * site reads and types F: a chilled delivery is turned away above 45 F, as the Food Code delivery rule says
+ * (ops/temp.js US_TYPE_DEFAULTS.delivery: '41°F, reject above 45°F'). Every other site types C and turns it
+ * away over 8 C, exactly as before. The reading is a gate only here (the panel stores nothing), so it is
+ * checked in the unit typed.
+ * 14 Dec 2026 (round 3): the rule is deliveryTempRule.js, ONE file shared with the Manager app phone and
+ * its server (manager-approve po.receive), so the phone can never check another way.
  */
-export function receiveTempRule(currency) {
-  return isUsSite(currency)
-    ? Object.freeze({ unit: 'F', max: ACCEPT_MAX_F, label: 'Temperature (F)' })
-    : Object.freeze({ unit: 'C', max: ACCEPT_MAX_C, label: 'Temperature (C)' });
-}
+export const receiveTempRule = deliveryTempRule;
 
 /** The reading against the site's rule: { known, tooWarm } (Dry goods needs no reading). */
-export function receiveTempCheck(temp, dry = false, currency = null) {
-  const rule = receiveTempRule(currency);
-  if (rule.unit === 'C') return tempCheck(temp, dry);
-  if (dry) return { known: true, tooWarm: false };
-  const n = blank(temp) ? null : Number(temp);
-  const known = n !== null && Number.isFinite(n);
-  return { known, tooWarm: known && n > rule.max };
-}
+export const receiveTempCheck = deliveryTempCheck;
 
 /** The words under the temperature box when it is too warm: 'Over 8 C: turn it away.' ('Over 45 F' at a US site). */
-export const tooWarmHint = (currency) => { const r = receiveTempRule(currency); return `Over ${r.max} ${r.unit}: turn it away.`; };
+export const tooWarmHint = hintOf;
 
 /**
  * What the panel starts with for each line (po_lines rows): what was saved for later (qty_draft), else
@@ -144,10 +135,9 @@ export function receiveBlock({ internal = false, temp = '', dry = false, currenc
   if (internal) return { code: 'kitchen', words: '' };
   const bad = badNumberWords(lines, got);
   if (bad) return { code: 'bad_number', words: bad };
-  const rule = receiveTempRule(currency);
   const t = receiveTempCheck(temp, dry, currency);
   if (!t.known) return { code: 'no_temp', words: 'Type the temperature, or tick Dry goods.' };
-  if (t.tooWarm) return { code: 'too_warm', words: `Over ${rule.max} ${rule.unit}: turn the delivery away. Nothing is booked.` };
+  if (t.tooWarm) return { code: 'too_warm', words: tooWarmWords(currency) };
   return null;
 }
 
@@ -233,10 +223,19 @@ export function receiptProblem(receipts) {
   return null;
 }
 
-/** The toast once a delivery is booked (receivePurchaseOrder's answer). */
+/**
+ * The toast once a delivery is booked (receivePurchaseOrder's answer). 14 Dec 2026 (round 3): a balance
+ * order that did not save (data.balanceFailed short lines) is said, never 'moved to a balance order'; the
+ * panel shows it as a warning (receivedTone).
+ */
 export function receivedWords(data) {
   const n = Number(data?.shortedCount) || 0;
   const gone = Number(data?.notComingCount) || 0;
-  const base = n ? `Received. ${n} short line${n === 1 ? '' : 's'} moved to a balance order.` : 'Received into stock.';
+  const failed = Number(data?.balanceFailed) || 0;
+  const base = failed ? `Received into stock. ${balanceNotMadeWords(failed)}`
+    : n ? `Received. ${n} short line${n === 1 ? '' : 's'} moved to a balance order.` : 'Received into stock.';
   return gone ? `${base} The packs not coming are on a credit request, not on order.` : base;
 }
+
+/** The toast's tone: 'warning' when short lines are not on order (no balance order), else 'success'. */
+export const receivedTone = (data) => (Number(data?.balanceFailed) > 0 ? 'warning' : 'success');

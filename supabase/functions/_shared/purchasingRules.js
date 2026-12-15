@@ -194,6 +194,43 @@ export function receiveRefusalText(bad) {
   return `Cannot receive: ${names}. The stock item is missing or its pack unit cannot be converted to the item's unit. Add a unit conversion on the item's Units tab (Stock items), or cancel this order and reorder it. Order lines cannot be edited once sent.`;
 }
 
+// 14 Dec 2026 (round 3): after the stock of a delivery is booked (stock_receive, one call for every line),
+// the order lines, then the order, then a balance order for the short lines are written. Those writes were
+// not checked: a line that did not save left the stock booked and the order saying it never came, without
+// a word. Every receive (Back Office ReceivePanel and the Ops tablet through purchasing.js
+// receivePurchaseOrder, the Manager app through manager-approve po.receive) now checks each one and says,
+// in these words, what was booked and what was not. A line or the order that did not save stops the
+// receive before the order is closed or a balance order is made, so trying again is safe: the stock is
+// keyed po:<order>:<line> and is never booked twice.
+const namesWords = (names) => {
+  const list = [...new Set((names || []).map((n) => String(n ?? '').trim() || 'a line'))];
+  const shown = list.length > 3 ? [...list.slice(0, 3), `${list.length - 3} more`] : list;
+  return shown.length <= 1 ? (shown[0] || 'a line') : `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}`;
+};
+
+/**
+ * The stock is booked, the order is not: what to say. lines: the descriptions of the order lines that did
+ * not save (empty when every line saved and the order itself did not close). again: the button that tries
+ * again on that screen ('Finish' in Back Office, 'Accept' on the Ops tablet, 'Receive' on the phone).
+ *   'The stock is booked for every line. The order could not be updated for Milk and Flour, so it still
+ *    shows as open and no balance order was made. Press Finish again now: the stock is not booked twice.'
+ */
+export function receiveNotUpdatedWords({ lines = [], again = 'Finish' } = {}) {
+  const what = (lines || []).length
+    ? `The stock is booked for every line. The order could not be updated for ${namesWords(lines)}, so it still shows as open`
+    : 'The stock is booked and every line is updated, but the order could not be marked as received, so it still shows as open';
+  return `${what} and no balance order was made. Press ${again} again now: the stock is not booked twice.`;
+}
+
+/**
+ * The delivery is received, but its balance order did not save: the short packs are not on order.
+ *   'The balance order for 2 short lines could not be made, so they are not on order. Order them on the Order pad.'
+ */
+export function balanceNotMadeWords(count) {
+  const n = Math.max(1, Math.trunc(Number(count) || 0));
+  return `The balance order for ${n} short line${n === 1 ? '' : 's'} could not be made, so ${n === 1 ? 'it is' : 'they are'} not on order. Order ${n === 1 ? 'it' : 'them'} on the Order pad.`;
+}
+
 /**
  * The NET (ex VAT) price of one pack, the cost basis every order line carries. A pack price
  * entered inc VAT is stripped by the purchase rate; the same maths as src/lib/tax.js purchaseNet.

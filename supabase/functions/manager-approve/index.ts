@@ -59,7 +59,10 @@ import { writeWfAudit } from '../_shared/wfAudit.js';
 // v5.11.64: ONE copy of the purchasing rules with the Order pad (pack choice, pack content, net
 // price, order totals, next delivery day) and ONE unit conversion engine with Back Office receiving.
 // v5.11.96 (Drop 3): the order by rule (nextDelivery over the supplier's rules), never nextDeliveryYmd.
-import { nextDelivery, rulesFromDeliveryDays, packContent, packsForBase, netPackPrice, poTotals, unreceivableLines, receiveRefusalText, poReceiptLines } from '../_shared/purchasingRules.js';
+import { nextDelivery, rulesFromDeliveryDays, packContent, packsForBase, netPackPrice, poTotals, unreceivableLines, receiveRefusalText, poReceiptLines, receiveNotUpdatedWords, balanceNotMadeWords } from '../_shared/purchasingRules.js';
+// 14 Dec 2026 (round 3): the ONE goods in temperature rule, shared with the phone and Back Office
+// receiving: F and 45 F at a US venue, C and 8 C everywhere else.
+import { deliveryReading, tooWarmWords, rejectionReason } from '../_shared/deliveryTempRule.js';
 // v5.11.84: the two reach rules (everything / stock only) and the facts they read.
 import { officeReachesVenue, stockOfficeReachesVenue, readOfficeReachFacts } from '../_shared/stockOfficeReach.js';
 // v5.11.84: counting and waste on the phone (multi site stock Drop 0), one copy of the steps; liveOrAll
@@ -118,8 +121,10 @@ function pauseWordsOf(p: { siteName?: string; everywhere?: boolean; until?: stri
 }
 // pause words: end
 const isMissingFn = (e: any) => !!e && /PGRST202|42883|could not find the function|function .* does not exist/i.test(`${e.code || ''} ${e.message || ''}`);
-// A chilled delivery over this is rejected: the same threshold as the Ops Deliveries screen (ACCEPT_MAX).
-const DELIVERY_ACCEPT_MAX_C = 8;
+// 14 Dec 2026 (round 3): the delivery temperature limit is no longer a fixed 8 C here; po.receive reads the
+// venue's own rule from _shared/deliveryTempRule.js (45 F at a US venue).
+// The words when a receive whose stock is booked is turned away on a second try.
+const BOOKED_NOT_REJECTED = 'This delivery is already booked into stock, so it cannot be turned away now. Press Receive again to finish it.';
 
 // The bearer of the request, read once: the service role, a signed in user, or nobody.
 type Caller = { token: string; service: boolean; user: any | null };
@@ -624,6 +629,20 @@ Deno.serve(async (req) => {
     //    body: { accept?: boolean (default true), temperature_c?: number|null, rejection_reason?,
     //            receipts: [{ line_id, qty_packs, unit_price? }],
     //            scan?: { invoice_number?, invoice_date?, total?, image_base64?, media_type?, raw? } }
+    // 14 Dec 2026 (round 3):
+    //  * TEMPERATURE: the venue's own rule (_shared/deliveryTempRule.js, the Back Office panel's): a US
+    //    venue reads F and turns a delivery away above 45 F, every other venue C over 8 C, as before. The
+    //    phone sends the figure as typed with its unit (temperature, temperature_unit) and in C
+    //    (temperature_c, all an older phone sends); the record keeps C. An accept that is too warm by the
+    //    venue's rule is refused before anything is written, so no phone can book a warm delivery.
+    //  * EVERY WRITE AFTER THE STOCK IS CHECKED: an order line or the order that does not save stops the
+    //    receive before the order closes or a balance order is made, and answers { ok: false,
+    //    stock_booked: true, delivery_id, error } (200, so the phone keeps the record id) with words that
+    //    say what was booked and what was not (receiveNotUpdatedWords). The goods in record is marked
+    //    accepted (the goods are in). Receive again (delivery_id, or the accepted record on the still open
+    //    order) finishes that record, the stock is not booked twice (the keys po:<order>:<line>), and it
+    //    can no longer be turned away. A balance
+    //    order that does not save is said in the answer (balance_error); the delivery stays received.
     if (action === 'po.receive') {
       const { data: po } = await sb.from('purchase_orders').select('*').eq('id', target_id).eq('location_id', loc).maybeSingle();
       if (!po) return json({ error: 'order not found for this location' }, 404);
@@ -638,13 +657,36 @@ Deno.serve(async (req) => {
       }
       const { data: lines } = await sb.from('po_lines').select('*').eq('location_id', loc).eq('po_id', po.id).order('sort_order').order('id');
       if (!lines?.length) return json({ error: 'the order has no lines' }, 400);
-      const { data: locRow } = await sb.from('locations').select('org_id').eq('id', loc).maybeSingle();
+      const { data: locRow } = await sb.from('locations').select('org_id, currency').eq('id', loc).maybeSingle();
       const orgId = locRow?.org_id || null;
       if (!orgId) return json({ error: 'could not receive the order' }, 400);
       const accept = body.accept !== false;
-      const tempC = body.temperature_c == null || body.temperature_c === '' ? null : Number(body.temperature_c);
-      if (tempC != null && !Number.isFinite(tempC)) return json({ error: 'the delivery temperature must be a number' }, 400);
-      const inRange = tempC == null ? true : tempC <= DELIVERY_ACCEPT_MAX_C;
+      // the venue's currency, read as manager-snapshot reads it (the phone's rule comes from that answer)
+      let currency = locRow?.currency || null;
+      if (!currency) {
+        const { data: vs } = await sb.from('wf_venue_settings').select('currency').eq('location_id', loc).maybeSingle();
+        currency = vs?.currency || null;
+      }
+      const reading = deliveryReading(body, currency);
+      if (!reading.ok) return json({ error: 'the delivery temperature must be a number' }, 400);
+      const tempC = reading.tempC;
+      const inRange = !reading.tooWarm;
+      if (accept && reading.tooWarm) return json({ error: tooWarmWords(currency) }, 400);
+      // Receive again after the stock was booked: the goods in record of that try, if it is this order's.
+      // The phone sends its id; a phone whose sheet was closed (or another phone) does not, so an accepted
+      // record on this order, which is still open, is that try too: only a receive whose order did not
+      // save leaves one (nothing sets an order part received), and its stock keys book nothing twice.
+      let resumed: any = null;
+      if (body.delivery_id) {
+        const { data: prior } = await sb.from('deliveries').select('id, status, po_id').eq('id', String(body.delivery_id)).eq('location_id', loc).maybeSingle();
+        if (prior && prior.status === 'accepted' && String(prior.po_id) === String(po.id)) resumed = prior;
+      }
+      if (!resumed) {
+        const { data: open } = await sb.from('deliveries').select('id, status, po_id').eq('location_id', loc).eq('po_id', po.id).eq('status', 'accepted')
+          .order('created_at', { ascending: false }).limit(1);
+        if (open?.[0]) resumed = open[0];
+      }
+      if (resumed && !accept) return json({ error: BOOKED_NOT_REJECTED }, 409);
 
       // Receipts: [{ line_id, qty_packs, unit_price }]; a line not named receives 0 (shorted), exactly
       // receivePurchaseOrder's line by line mode. Read and checked BEFORE anything is written.
@@ -677,16 +719,21 @@ Deno.serve(async (req) => {
         if (r && r.unit_price != null && r.unit_price !== '' && !(Number(r.unit_price) >= 0)) return json({ error: `${l.description || 'a line'}: the price must be a number` }, 400);
       }
 
-      // Goods in record first, the same shape src/lib/ops/data.js checkDelivery writes.
-      const { data: del, error: delErr } = await sb.from('deliveries').insert({
-        location_id: loc, org_id: orgId, po_id: po.id, supplier_id: po.supplier_id || null,
-        temperature_c: tempC, checked_by: null, checked_by_name: op.name || null, checked_at: nowIso(), status: 'pending',
-      }).select('id').single();
-      if (delErr || !del) { console.error('[po.receive] delivery insert', delErr?.message); return json({ error: 'could not start the goods in record' }, 400); }
+      // Goods in record first, the same shape src/lib/ops/data.js checkDelivery writes (or the one of the
+      // try whose stock was booked, finished now).
+      let del: any = resumed;
+      if (!del) {
+        const { data: made, error: delErr } = await sb.from('deliveries').insert({
+          location_id: loc, org_id: orgId, po_id: po.id, supplier_id: po.supplier_id || null,
+          temperature_c: tempC, checked_by: null, checked_by_name: op.name || null, checked_at: nowIso(), status: 'pending',
+        }).select('id').single();
+        if (delErr || !made) { console.error('[po.receive] delivery insert', delErr?.message); return json({ error: 'could not start the goods in record' }, 400); }
+        del = made;
+      }
 
       if (!accept) {
         // reject: no stock movement is ever posted; the order stays open for the supplier to put right
-        const { error: rjErr } = await sb.from('deliveries').update({ status: 'rejected', in_range: inRange, rejection_reason: body.rejection_reason || `Over ${DELIVERY_ACCEPT_MAX_C} C on arrival` }).eq('id', del.id);
+        const { error: rjErr } = await sb.from('deliveries').update({ status: 'rejected', in_range: inRange, rejection_reason: body.rejection_reason || rejectionReason(currency) }).eq('id', del.id);
         if (rjErr) return json({ error: 'could not record the rejection' }, 400);
         const auditErr = await audit(loc, orgId, op, 'po.reject_delivery', 'purchase_orders', po.id, { status: po.status }, { delivery_id: del.id, temperature_c: tempC, by: op.name ?? op.id });
         if (auditErr) return auditFailed('The rejection', { rejected: true });
@@ -721,6 +768,7 @@ Deno.serve(async (req) => {
 
       let subtotal = 0, tax = 0;
       const shorted: any[] = [];
+      const notSaved: string[] = [];   // order lines whose received packs did not save (the stock is booked)
       let received = 0;
       for (const l of lines) {
         const r = byLine[String(l.id)];
@@ -732,7 +780,8 @@ Deno.serve(async (req) => {
         const net = accepted * price;
         const lineTax = Math.round(net * rate * 100) / 100;
         subtotal += net; tax += lineTax;
-        await sb.from('po_lines').update({ qty_received: accepted, unit_price: price, line_tax: lineTax }).eq('location_id', loc).eq('id', l.id);
+        const { data: lineRows, error: lineErr } = await sb.from('po_lines').update({ qty_received: accepted, unit_price: price, line_tax: lineTax }).eq('location_id', loc).eq('id', l.id).select('id');
+        if (lineErr || !lineRows?.length) { console.error('[po.receive] order line', l.id, lineErr?.message || 'no row'); notSaved.push(l.description || 'a line'); }
         if (accepted < ordered) {
           shorted.push({
             location_id: loc, inventory_item_id: l.inventory_item_id, supplier_product_id: l.supplier_product_id || null,
@@ -741,9 +790,18 @@ Deno.serve(async (req) => {
           });
         }
       }
-      await sb.from('purchase_orders').update({ status: 'RECEIVED', received_at: nowIso(), updated_at: nowIso(), subtotal: r2(subtotal), tax: r2(tax) }).eq('location_id', loc).eq('id', po.id);
+      // round 3: the stock is booked but the order is not updated: say so, keep the record for Receive again
+      const bookedNotUpdated = async (names: string[]) => {
+        const { error: bkErr } = await sb.from('deliveries').update({ status: 'accepted', in_range: inRange, received_at: nowIso() }).eq('id', del.id);
+        if (bkErr) console.error('[po.receive] delivery accept', bkErr.message);
+        return json({ ok: false, stock_booked: true, delivery_id: del.id, error: receiveNotUpdatedWords({ lines: names, again: 'Receive' }) }, 200);
+      };
+      if (notSaved.length) return await bookedNotUpdated(notSaved);
+      const { data: closed, error: closeErr } = await sb.from('purchase_orders').update({ status: 'RECEIVED', received_at: nowIso(), updated_at: nowIso(), subtotal: r2(subtotal), tax: r2(tax) }).eq('location_id', loc).eq('id', po.id).select('id');
+      if (closeErr || !closed?.length) { console.error('[po.receive] order close', closeErr?.message || 'no row'); return await bookedNotUpdated([]); }
       // Balance order for whatever the supplier shorted: born SENT so it counts as on order (purchasing.js lines 280 to 289).
       let balance: any = null;
+      let balanceError: string | null = null;
       if (shorted.length) {
         const balLines = shorted.map((l) => ({ qtyPacks: l.qty_packs, unitPrice: l.unit_price, purchaseTaxRateId: l.purchase_tax_rate_id }));
         const bt = poTotals(balLines, ratesById);
@@ -753,9 +811,14 @@ Deno.serve(async (req) => {
           notes: `Balance of shorted lines from ${po.reference || po.id}`, subtotal: r2(bt.subtotal), tax: bt.tax,
         }).select('id, reference').single();
         if (bal) {
-          await sb.from('po_lines').insert(shorted.map((l, i) => ({ ...l, po_id: bal.id, line_tax: bt.lineTaxes[i] })));
-          balance = bal;
+          const { error: balLineErr } = await sb.from('po_lines').insert(shorted.map((l, i) => ({ ...l, po_id: bal.id, line_tax: bt.lineTaxes[i] })));
+          if (balLineErr) {
+            // a balance order with no lines would count nothing as on order: take it away and say so
+            console.error('[po.receive] balance lines', balLineErr.message);
+            await sb.from('purchase_orders').delete().eq('location_id', loc).eq('id', bal.id);
+          } else balance = bal;
         }
+        if (!balance) balanceError = balanceNotMadeWords(shorted.length);
       }
       // Paperwork: the scanned note lives on the order, status REVIEW, never a second stock post.
       let invoiceId: string | null = null;
@@ -787,7 +850,7 @@ Deno.serve(async (req) => {
         { status: 'RECEIVED', lines: lines.length, received, shorted: shorted.length, balance_reference: balance?.reference || null,
           temperature_c: tempC, in_range: inRange, delivery_id: del.id, invoice_id: invoiceId, scanned: !!body.scan, subtotal: r2(subtotal), tax: r2(tax), by: op.name ?? op.id });
       if (auditErr) return auditFailed('The receive', { received: true, balance_reference: balance?.reference || null });
-      return json({ ok: true, received, shorted: shorted.length, balance_reference: balance?.reference || null, invoice_id: invoiceId, delivery_id: del.id });
+      return json({ ok: true, received, shorted: shorted.length, balance_reference: balance?.reference || null, invoice_id: invoiceId, delivery_id: del.id, ...(balanceError ? { balance_error: balanceError } : {}) });
     }
 
     // -- v5.11.84 stock on the phone (multi site stock Drop 0, plan 4.23, re landed from Phase 1b) --

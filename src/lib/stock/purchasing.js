@@ -26,7 +26,7 @@ import { convert } from './conversion.js';
 import { fetchTaxRateMap } from './data.js';
 import { fetchReceivingArea } from './areas.js';
 import { purchaseNet } from '../tax.js';
-import { cleanFnError, poTotals, unreceivableLines, receiveRefusalText, poReceiptLines, packLabel } from './purchasingRules.js';
+import { cleanFnError, poTotals, unreceivableLines, receiveRefusalText, poReceiptLines, packLabel, receiveNotUpdatedWords } from './purchasingRules.js';
 import { isMissingFunctionError, invoiceOutcome } from './phase0Rules.js';
 import { readAllPagesResult } from '../pagedRead.js';
 import { NEEDS_UPDATE } from './saveRules.js';
@@ -300,7 +300,19 @@ export const createOrdersManyAndSend = async (api, orgId, orders) => {
 // coming, a credit request): they are left off the balance order (receiveRules.balancePacks), so goods the
 // supplier said are not coming never count as on order. A receipt whose packs, price or not coming packs is
 // not a number of 0 or more is refused before anything is written (receiveRules.receiptProblem).
-export const receivePurchaseOrder = async (poId, locationId = null, receipts = null, { areaId = null } = {}) => {
+//
+// 14 Dec 2026 (round 3): every write after the stock is booked is checked, on both paths (Back Office's
+// ReceivePanel, line by line, and the Ops tablet's full receive through ops/data.js checkDelivery):
+//   - an order line that does not save (an error, or no row written) stops the receive before the order
+//     is closed or a balance order is made. The answer is an error with stockBooked: true and words that
+//     say the stock is booked, which lines did not save, and to try again now (receiveNotUpdatedWords);
+//     trying again books no stock twice (the keys po:<order>:<line>) and writes the same lines again;
+//   - the order itself not closing (RECEIVED) is the same, with its own words;
+//   - a balance order that does not save leaves the delivery received: data.balanceFailed is the number
+//     of short lines not on order, and receiveRules.receivedWords says so.
+// again: the button that tries again on the calling screen ('Finish', 'Accept'), for the words.
+const bookedNotUpdated = (words) => Object.assign(new Error(words), { stockBooked: true });
+export const receivePurchaseOrder = async (poId, locationId = null, receipts = null, { areaId = null, again = 'Finish' } = {}) => {
   if (isMock || !supabase) return { error: null };
   {
     const bad = receipts ? receiptProblem(receipts) : null;
@@ -359,6 +371,13 @@ export const receivePurchaseOrder = async (poId, locationId = null, receipts = n
   }
   const ratesById = receipts ? await fetchTaxRateMap(locationId) : null;
   const shorted = [];
+  const notSaved = [];   // order lines whose received packs did not save (the stock of every line is booked)
+  // one order line written, and checked: an error, or no row written (a fence), is a line not saved
+  const writeLine = async (l, patch) => {
+    const { data: rows, error: lineErr } = await supabase.from('po_lines').update(patch)
+      .eq('location_id', locationId).eq('id', l.id).select('id');
+    if (lineErr || !rows?.length) notSaved.push(l.description || 'a line');
+  };
   let notComingCount = 0;
   let acceptedSubtotal = 0, acceptedTax = 0;
   for (const l of lines) {
@@ -378,8 +397,7 @@ export const receivePurchaseOrder = async (poId, locationId = null, receipts = n
       const netLine = accepted * price;
       const lineTax = Math.round(netLine * rate * 100) / 100;
       acceptedSubtotal += netLine; acceptedTax += lineTax;
-      await supabase.from('po_lines').update({ qty_received: accepted, unit_price: price, line_tax: lineTax })
-        .eq('location_id', locationId).eq('id', l.id);
+      await writeLine(l, { qty_received: accepted, unit_price: price, line_tax: lineTax });
       // what is short waits on a balance order, less the packs the supplier said are not coming
       const gone = Math.min(Math.max(0, ordered - accepted), Math.max(0, Number(r?.notComingPacks) || 0));
       if (gone > 0) notComingCount++;
@@ -393,23 +411,31 @@ export const receivePurchaseOrder = async (poId, locationId = null, receipts = n
         });
       }
     } else {
-      await supabase.from('po_lines').update({ qty_received: ordered }).eq('location_id', locationId).eq('id', l.id);
+      await writeLine(l, { qty_received: ordered });
     }
   }
+  // a line that did not save: the order stays open and no balance order is made, so trying again is safe
+  if (notSaved.length) return { error: bookedNotUpdated(receiveNotUpdatedWords({ lines: notSaved, again })), data: { stockBooked: true, notSaved } };
   const patch = { status: 'RECEIVED', received_at: nowIso(), updated_at: nowIso() };
   if (byLine) { patch.subtotal = Math.round(acceptedSubtotal * 100) / 100; patch.tax = Math.round(acceptedTax * 100) / 100; }
-  await supabase.from('purchase_orders').update(patch).eq('location_id', locationId).eq('id', poId);
+  {
+    const { data: closed, error: poErr } = await supabase.from('purchase_orders').update(patch).eq('location_id', locationId).eq('id', poId).select('id');
+    if (poErr || !closed?.length) return { error: bookedNotUpdated(receiveNotUpdatedWords({ lines: [], again })), data: { stockBooked: true, notSaved: [] } };
+  }
   // Balance PO for whatever the supplier shorted — born SENT so it counts as on-order.
   let balancePoId = null;
-  if (shorted.length && poRow) {
-    const { data: bal } = await savePurchaseOrder({
+  let balanceFailed = 0;
+  if (shorted.length && !poRow) balanceFailed = shorted.length;   // the order could not be read: no supplier to order from
+  else if (shorted.length) {
+    const { data: bal, error: balErr } = await savePurchaseOrder({
       supplierId: poRow.supplier_id, status: 'SENT',
       reference: `${poRow.reference || 'PO'} balance`, expectedDate: null,
       notes: `Balance of shorted lines from ${poRow.reference || poId}`,
     }, shorted, locationId);
     balancePoId = bal?.id || null;
+    if (balErr || !balancePoId) balanceFailed = shorted.length;
   }
-  return { error: null, data: { balancePoId, shortedCount: shorted.length, notComingCount } };
+  return { error: null, data: { balancePoId, shortedCount: shorted.length, notComingCount, ...(balanceFailed ? { balanceFailed } : {}) } };
 };
 
 /**

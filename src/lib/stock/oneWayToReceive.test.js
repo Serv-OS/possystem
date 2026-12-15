@@ -308,7 +308,7 @@ const PINS = {
   add_a_line: [/<Btn small onClick=\{openAdd\}>Add a line<\/Btn>/, /\{SUBSTITUTE_NOTICE\}/, /i\.kind !== 'MADE'/],
   photo: [/await attachInvoiceToPO\(po\.po_id, file, \{ supplierId \}, loc\);/, /reportSave\('purchase invoice', e\);/, /keepPhoto\(f\);/, /Photo of the note kept on the order\./],
   kitchen: [/if \(block\?\.code === 'kitchen'\) \{ showToast\?\.\(KITCHEN_RECEIVE_WORDS, 'error'\); return; \}/, /\{internal && <div[^>]*><Notice tone="warn">\{KITCHEN_RECEIVE_WORDS\}<\/Notice>/],
-  balance_order: [/showToast\?\.\(receivedWords\(data\), 'success'\);/, /\{RECEIVE_INTRO\}/, /reportSave\('goods receipt', e\);/],
+  balance_order: [/showToast\?\.\(receivedWords\(data\), receivedTone\(data\), receivedTone\(data\) === 'warning' \? 12000 : undefined\);/, /\{RECEIVE_INTRO\}/, /reportSave\('goods receipt', e\);/],
   numbers: [/<NumberField width=\{104\} unit="packs"/, /<NumberField width=\{112\} unit="a pack"/, /<NumberField allowNegative width=\{100\}/],
 };
 const SCREEN_PINS = {

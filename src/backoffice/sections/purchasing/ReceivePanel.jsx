@@ -22,6 +22,12 @@
 //   - Not coming is asked once a line: the packs already asked on this order are read when the panel
 //     opens, the line then says "Credit asked" in place of the button, and Finish leaves those packs off
 //     the balance order (receivePurchaseOrder, notComingPacks).
+//
+// Round 3 (14 Dec 2026): the temperature rule is lib/stock/deliveryTempRule.js, the one file the Manager
+// app phone and its server use too. A Finish whose stock is booked but whose order lines or order did not
+// save says so in the panel (receivePurchaseOrder, stockBooked) and the panel stays open with the same
+// figures, so Finish again finishes it with no stock booked twice. A balance order that did not save is
+// a warning toast that says the short lines are not on order (receivedWords, receivedTone).
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../../../store';
@@ -35,7 +41,7 @@ import { areasReady, fetchAreas } from '../../../lib/stock/areas';
 import { moneyWords } from '../../../lib/stock/purchasingRules';
 import { SUBSTITUTE_NOTICE } from '../../../lib/stock/purchasingWords';
 import {
-  receiveSeed, landingChoice, areaIdOf, receiveBlock, lineMarks, receiptsOf, receivedWords, receiveTempRule, receiveTempCheck, tooWarmHint,
+  receiveSeed, landingChoice, areaIdOf, receiveBlock, lineMarks, receiptsOf, receivedWords, receivedTone, receiveTempRule, receiveTempCheck, tooWarmHint,
   askedByLine, notComingLeft, notComingOf, RECEIVE_INTRO, LANDS_IN_HINT,
 } from '../../../lib/stock/receiveRules';
 import NumberField from '../../../components/NumberField';
@@ -134,8 +140,9 @@ export default function ReceivePanel({ po, onDone, onClose }) {
     const { error: e, data } = await receivePurchaseOrder(po.po_id, loc, receiptsOf(lines, got, asked), { areaId: areaIdOf(landArea) });
     reportSave('goods receipt', e);
     setBusy(false);
+    // the stock booked but the order not updated (e.stockBooked): the panel stays open with the same figures
     if (e) { setError(e); return; }
-    showToast?.(receivedWords(data), 'success');
+    showToast?.(receivedWords(data), receivedTone(data), receivedTone(data) === 'warning' ? 12000 : undefined);
     onDone?.();
   };
   // The photo of the note is kept on the order as soon as it is picked (paperwork only, never stock), so
