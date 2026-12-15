@@ -665,15 +665,21 @@ const recipeCount = (c, flat, action) => (isNum(c?.[flat]) ? Number(c[flat]) : c
  * problems figure also takes a flat { problem: n }. Drop 2: when the server counts recipes
  * (new_recipes, changed_recipes, or the per kind recipe counts) the line goes on
  * ', <n> new recipes, <n> changed recipes'; a file with no recipes keeps the Drop 1 line.
+ * agreedTerms (20270128b: the file's price rows carry Agreed until or Allowed difference %): the
+ * database counts a row whose terms changed and price did not as a price change, so the line says
+ * '<n> changes to prices or agreed terms', never '<n> price changes' when no price changed.
  */
-export function importCountWords(counts) {
+export function importCountWords(counts, { agreedTerms = false } = {}) {
   // stock_import_stage answers { rows, new, change, same, skip, problem, new_items, price_changes }
   // (integrator, Drop 1): its own totals win; the per kind shapes stay readable.
   const c = counts || {};
   const newItems = isNum(c.new_items) ? Number(c.new_items) : countOf(counts, 'item', 'new');
   const priceChanges = isNum(c.price_changes) ? Number(c.price_changes) : countOf(counts, 'supplier_item', 'change') + countOf(counts, 'supplier_item', 'new');
   const problems = allOf(counts, 'problem');
-  let words = `${plural(newItems, 'new item')}, ${plural(priceChanges, 'price change')}, ${plural(problems, 'problem')}`;
+  const changes = agreedTerms
+    ? plural(priceChanges, 'change to prices or agreed terms', 'changes to prices or agreed terms')
+    : plural(priceChanges, 'price change');
+  let words = `${plural(newItems, 'new item')}, ${changes}, ${plural(problems, 'problem')}`;
   if (hasRecipeCount(c, 'new_recipes', 'new') || hasRecipeCount(c, 'changed_recipes', 'change')) {
     words += `, ${plural(recipeCount(c, 'new_recipes', 'new'), 'new recipe')}, ${plural(recipeCount(c, 'changed_recipes', 'change'), 'changed recipe')}`;
   }
@@ -725,29 +731,92 @@ export function importProgressWords(job) {
 /** What an import says before the save queue picks it up (it starts within a minute). */
 export const IMPORT_WAITING = 'Waiting to start. It starts within a minute.';
 
+/** How many notes the database keeps on one import's queue row (stock_co__d1_step keeps the first 50). */
+export const IMPORT_NOTES_KEPT = 50;
+
+/**
+ * How a finished import went: { read, refusedRows, siteNotes, rowsExact, sitesExact }.
+ *   read        rows the import went through (progress.done: every row it tried, refused ones too)
+ *   refusedRows rows that did not go in at all (a note with no site)
+ *   siteNotes   notes about one site: the row went in, one site's part did not (a note with location_id)
+ * The queue row keeps the first 50 notes only. When it holds 50, the counts from it are a floor
+ * (rowsExact and sitesExact false) until the full list is read: full is { refusedRows, siteNotes,
+ * rowsExact, sitesExact?, total? } from importNotes.fullCounts, where every refused row is counted
+ * from the job's own rows. Notes about one site live only on the queue row, so with 50 kept they stay
+ * a floor, unless the job keeps its own total of every note (20270128a): then full.total is that
+ * total (added to the answer as total) and the number of notes is exact.
+ */
+export function importOutcome(job, full = null) {
+  const p = job?.progress || {};
+  const read = isNum(p.done) ? Number(p.done) : null;
+  const kept = Array.isArray(p.refused) ? p.refused : [];
+  const keptSites = kept.filter((n) => n && n.location_id).length;
+  const capped = kept.length >= IMPORT_NOTES_KEPT;
+  if (full && isNum(full.refusedRows)) {
+    const total = isNum(full.total) ? Number(full.total) : null;
+    return {
+      read, refusedRows: Number(full.refusedRows), siteNotes: isNum(full.siteNotes) ? Number(full.siteNotes) : keptSites,
+      rowsExact: full.rowsExact !== false, sitesExact: full.sitesExact === true || !capped, ...(total !== null ? { total } : {}),
+    };
+  }
+  return { read, refusedRows: kept.length - keptSites, siteNotes: keptSites, rowsExact: !capped, sitesExact: !capped };
+}
+
+const n = (v) => Number(v).toLocaleString('en-GB');
+// The parts of a finished import's words: how many notes, and how many rows went in. notesBelow: the
+// words sit right above the notes list (the import pop up), which has no See all notes button.
+function doneParts(job, full, { notesBelow = false } = {}) {
+  const o = importOutcome(job, full);
+  const notes = isNum(o.total) ? o.total : o.refusedRows + o.siteNotes;
+  const exact = isNum(o.total) || (o.rowsExact && o.sitesExact);
+  const count = !notes ? '' : exact ? (notes === 1 ? '1 note' : `${n(notes)} notes`) : `${n(notes)} or more notes`;
+  let rows;
+  if (o.read == null) rows = o.refusedRows ? '' : 'Every row is imported.';
+  else if (!o.rowsExact) rows = `${n(o.read)} ${o.read === 1 ? 'row' : 'rows'} read, and some did not go in. ${notesBelow ? 'The notes are listed below.' : 'See all notes for each one.'}`;
+  else if (o.refusedRows) rows = `${n(Math.max(0, o.read - o.refusedRows))} of ${n(o.read)} rows imported. ${o.refusedRows === 1 ? '1 row did' : `${n(o.refusedRows)} rows did`} not go in.`;
+  else rows = `${n(o.read)} ${o.read === 1 ? 'row' : 'rows'} imported.`;
+  const first = String((Array.isArray(job?.progress?.refused) ? job.progress.refused : [])[0]?.error || '').replace(/\.\s*$/, '');
+  return { notes, count, rows, first };
+}
+
 /**
  * 5.12.203: the strip Stock items shows while an import runs in the background, from one queue row
  * (null = not read yet): { tone, head, words, finished }. A finished job says how many rows went in
- * and, when the import could not write some, how many and the first reason.
+ * and, when the import could not write some, how many notes and the first one. A refused row is never
+ * counted as imported, and a count the database cut at 50 says "or more" (full: see importOutcome).
  */
-export function importStripWords(job, fileName = '') {
+export function importStripWords(job, fileName = '', full = null) {
   const file = String(fileName || '').trim();
   const of = file ? ` of ${file}` : '';
   if (!job || job.status === 'waiting') return { tone: 'info', head: `Import${of}: not started yet.`, words: IMPORT_WAITING, finished: false };
-  const p = job.progress || {};
-  const done = isNum(p.done) ? Number(p.done) : null;
-  const refused = Array.isArray(p.refused) ? p.refused : [];
   if (job.status === 'failed') {
     return { tone: 'bad', head: `Import${of}: it did not finish.`, words: `${String(job.last_error || 'It stopped').replace(/\.\s*$/, '')}. Nothing more will be imported from this file: check the file and import it again.`, finished: true };
   }
   if (job.status === 'done') {
-    const rows = done != null ? `${done.toLocaleString('en-GB')} ${done === 1 ? 'row' : 'rows'} imported.` : 'Every row is imported.';
-    if (refused.length) {
-      const first = String(refused[0]?.error || '').replace(/\.\s*$/, '');
-      return { tone: 'warn', head: `Import${of}: finished, with ${refused.length === 1 ? '1 note' : `${refused.length} notes`}.`,
-        words: `${rows} ${first ? `First note: ${first}.` : ''}`.trim(), finished: true };
+    const d = doneParts(job, full);
+    if (d.notes) {
+      return { tone: 'warn', head: `Import${of}: finished, with ${d.count}.`, words: `${d.rows} ${d.first ? `First note: ${d.first}.` : ''}`.trim(), finished: true };
     }
-    return { tone: 'good', head: `Import${of}: finished.`, words: `${rows} The list below is up to date.`, finished: true };
+    return { tone: 'good', head: `Import${of}: finished.`, words: `${d.rows} The list below is up to date.`, finished: true };
   }
   return { tone: 'info', head: `Import${of}: running in the background.`, words: `${importProgressWords(job)}. You can carry on working.`, finished: false };
+}
+
+/** The toast when an import finishes behind the page: { words, tone }. With notes it points at the strip. */
+export function importFinishedToast(job, where = 'above the list') {
+  const kept = Array.isArray(job?.progress?.refused) ? job.progress.refused : [];
+  if (!kept.length) return { words: 'Import finished. The list is up to date.', tone: 'success' };
+  return { words: `Import finished, with notes. See them in the strip ${where}.`, tone: 'warning' };
+}
+
+/**
+ * The import pop up's line once its job is done: { tone, words }. 'Done. Every row is imported.' only
+ * when nothing was refused; else how many notes and how many rows went in. The notes list follows it
+ * in the pop up (ImportNotesPanel), so it points there ("The notes are listed below."), never at the
+ * strip's See all notes button, which the pop up does not have.
+ */
+export function importDoneWords(job, full = null) {
+  const d = doneParts(job, full, { notesBelow: true });
+  if (!d.notes) return { tone: 'good', words: 'Done. Every row is imported.' };
+  return { tone: 'warn', words: `Done, with ${d.count}. ${d.rows}`.trim() };
 }

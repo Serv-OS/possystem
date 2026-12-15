@@ -27,6 +27,7 @@ import { localToUtcMs } from '../../lib/venueDate';
 import { scanInvoice } from '../../lib/stock/purchasing';
 import { photoInputProps, photoButtonLabel } from '../../lib/cameraCapture';
 import { recordPrep } from '../../lib/prep';
+import { TO_ORDER_QUEUE, prepTickNote } from '../../lib/stock/batchHowRules';
 import { managerRaisePO, managerReceivePO } from '../../lib/manager/data';
 import { money } from '../../lib/currency';
 import { taxWords } from '../../lib/taxWords';   // 5.12.57: the snapshot venue's own tax words
@@ -74,7 +75,7 @@ export default function ManagerKitchen({ ctx }) {
   const [recording, setRecording] = useState(null);
   const [recErr, setRecErr] = useState('');
   const [recQty, setRecQty] = useState({});      // batchId -> what was actually made (v5.11.65; the planned figure used to be logged as made)
-  const [recNote, setRecNote] = useState({});    // batchId -> 'logged, but stock not updated' in red, once hidden behind a green tick
+  const [recNote, setRecNote] = useState({});    // batchId -> { tone, words }: 'bad' a batch that failed (red, once hidden behind a green tick), 'warn' a made to order cook (amber)
   // Raise PO (per supplier) — secure write path: manager-approve po.raise (device fence + PIN + audit).
   const [poFor, setPoFor] = useState(null);      // supplier group whose order sheet is open
   const [poQty, setPoQty] = useState({});        // itemId -> PACKS (0 = removed from this order)
@@ -199,7 +200,11 @@ export default function ManagerKitchen({ ctx }) {
   // viewed from California turned overdue at 10:00 Pacific, eight hours late.
   const batches = (snap?.kitchen?.batches || []).map((b) => ({ ...b, dueAtMs: b.dueTime ? localToUtcMs(b.dueDate, b.dueTime, snap?.tz) : null }));
   const grp = groupBatches(batches);
+  // gap C: a made to order cook is listed on its own and never counted as due, overdue or done
   const batchTotal = grp.counts.done + grp.counts.overdue + grp.counts.due;
+  const batchListed = batchTotal + grp.counts.toOrder;
+  // every cook the snapshot marks made to order: the daily plan leaves them out on this device too
+  const toOrderIds = batches.filter((x) => x.madeToOrder === true && x.scheduleId).map((x) => x.scheduleId);
 
   const doRecord = async (b) => {
     // what was ACTUALLY made (defaults to the plan); a 38 of 40 batch is not a 100% yield
@@ -207,18 +212,22 @@ export default function ManagerKitchen({ ctx }) {
     const n = Number(made);
     if (!(n > 0)) { setRecErr(`${b.name}: enter how much was made before recording.`); return; }
     setRecording(b.id); setRecErr('');
-    const r = await recordPrep({ scheduleId: b.scheduleId, name: b.name, prepDate: b.dueDate, actualQty: n, unit: b.unit, operator }, loc);
+    // gap C: the snapshot marks a cook whose made item is Made to order here; the cook is logged, no batch
+    const r = await recordPrep({ scheduleId: b.scheduleId, name: b.name, prepDate: b.dueDate, actualQty: n, unit: b.unit, operator, madeToOrder: b.madeToOrder === true, skipScheduleIds: toOrderIds }, loc);
     setRecording(null);
     if (!r?.ok) { setRecErr(r?.error || 'Could not record'); return; }
-    // recordPrep logs the cook even when the batch could not move stock; that used to vanish behind the tick
-    if (r.produceError) setRecNote((m) => ({ ...m, [b.id]: `Logged, but stock was NOT updated: ${r.produceError}` }));
+    // recordPrep logs the cook even when the batch could not move stock; that used to vanish behind the tick.
+    // A made to order cook is said in amber (no batch was needed), a real batch failure in red.
+    const note = prepTickNote(r, b.name);
+    if (note) setRecNote((m) => ({ ...m, [b.id]: note }));
     else setRecNote((m) => { const next = { ...m }; delete next[b.id]; return next; });
     refreshSnap?.();
   };
 
   const batchRow = (b, state) => {
     const busy = recording === b.id;
-    const tone = state === 'overdue' ? 'var(--red)' : state === 'done' ? 'var(--grn)' : 'var(--t3)';
+    const tone = state === 'overdue' ? 'var(--red)' : state === 'done' ? 'var(--grn)' : 'var(--t3)';   // 'toOrder' is quiet: no batch to make
+    const note = recNote[b.id];
     const sub = state === 'done'
       ? `✓ logged ${timeOf(b.completedAtMs, snap)}${b.assignee ? ` · ${b.assignee}` : ''}`
       : state === 'overdue'
@@ -232,7 +241,8 @@ export default function ManagerKitchen({ ctx }) {
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 14, fontWeight: 700 }}>{b.name}{qtyLbl(b) ? <span style={{ color: 'var(--t3)', fontWeight: 600 }}> · {qtyLbl(b)}</span> : null}</div>
           <div style={{ fontSize: 11, color: tone, ...mono }}>{sub}</div>
-          {recNote[b.id] && <div style={{ fontSize: 11, color: 'var(--red)', fontWeight: 700, marginTop: 3, lineHeight: 1.4 }}>{recNote[b.id]}</div>}
+          {note && <div style={{ fontSize: 11, color: note.tone === 'warn' ? 'var(--amb,#e8a020)' : 'var(--red)', fontWeight: 700, marginTop: 3, lineHeight: 1.4 }}>{note.words}</div>}
+          {!note && b.madeToOrder === true && state !== 'done' && <div style={{ fontSize: 11, color: 'var(--amb,#e8a020)', fontWeight: 700, marginTop: 3, lineHeight: 1.4 }}>{TO_ORDER_QUEUE}</div>}
         </div>
         {state !== 'done' && (
           <>
@@ -550,19 +560,21 @@ export default function ManagerKitchen({ ctx }) {
             </>
           )}
 
-          {batchTotal > 0 && (
+          {batchListed > 0 && (
             <>
-              <SectionTitle right={`${grp.counts.done}/${batchTotal} done`}>Batch cooks · today</SectionTitle>
+              <SectionTitle right={batchTotal > 0 ? `${grp.counts.done}/${batchTotal} done` : undefined}>Batch cooks · today</SectionTitle>
               {recErr && <div className="sv-glass" style={{ padding: '10px 14px', marginBottom: 8, color: 'var(--red)', fontSize: 12.5, border: '1px solid var(--red-b)' }}>{recErr}</div>}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {grp.overdue.map((b) => batchRow(b, 'overdue'))}
                 {grp.due.map((b) => batchRow(b, 'due'))}
                 {grp.done.map((b) => batchRow(b, 'done'))}
+                {grp.toOrder.length > 0 && <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--t3)', marginTop: 4 }}>Made to order here: no batch to make</div>}
+                {grp.toOrder.map((b) => batchRow(b, b.status))}
               </div>
             </>
           )}
 
-          {batchTotal === 0 && (
+          {batchListed === 0 && (
             <div className="sv-glass" style={{ padding: 16, marginTop: 16 }}>
               <div style={{ fontSize: 13, fontWeight: 800 }}>Batch cooks</div>
               <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 4, lineHeight: 1.5 }}>

@@ -14,7 +14,18 @@
  *     A row with no POS item is not linked: Recipe missing offers that with one click.
  *     5.12.206 (20270101a): a Prep or Batch recipe row may carry How (Made here, Made to order, Bought in),
  *     set at each of its sites, so a dish that uses the made item is costed with no click on each recipe.
- *  4. Import: the save queue does it (stock_import_commit); '<done> of <total> rows done'.
+ *  4. Import: the save queue does it (stock_import_commit); '<done> of <total> rows done'. Once it is
+ *     done the line says how many rows went in, never 'Every row is imported' when the import refused
+ *     some, and every note follows (ImportNotesPanel: row, part of the file, site; Copy, Download CSV).
+ *     The page behind shows the same in its strip (onStarted hands it the queue row and the job).
+ *     20270128a: with the job's own total of every note, the count is exact ("the first 50 of 73").
+ *  20270128b: a supplier price row may carry Agreed until and Allowed difference % (the pack sheet's two
+ *     boxes, for a supplier with agreed prices only: the database refuses them for any other, in words).
+ *     The check screen says how many rows carry them, and its headline says '<n> changes to prices or
+ *     agreed terms' (a row whose terms changed and price did not is a Change too). It never promises
+ *     they are saved: before 20270128b runs the database does not read them, and only the finished job
+ *     can tell. Once done, the import says they were read, or that the database needs its update first
+ *     (agreedImportWords, from the job's counts).
  * Nothing is written to a site until Import, and nothing writes an on hand, a cost or the ledger
  * except through the normal cost step.
  *
@@ -43,13 +54,17 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../../../../store';
 import { stockApi } from '../../../../lib/stock/stockApi';
 import { pollJobs } from '../../../../lib/stock/companyData';
-import { parseCsv, detectSource, mapFile, stageFile, chunk, missingWords, unusedWords, fileRowOf } from '../../../../lib/stock/importMappers';
+import { parseCsv, detectSource, mapFile, stageFile, chunk, missingWords, unusedWords, fileRowOf, agreedRowCount } from '../../../../lib/stock/importMappers';
 import {
-  importCountWords, importKey, importKindsWords, importProblems, importProgressWords, stageWithSupplier, IMPORT_WAITING,
+  importCountWords, importDoneWords, importKey, importKindsWords, importProblems, importProgressWords, stageWithSupplier, IMPORT_WAITING,
 } from '../../../../lib/stock/itemListRules';
 import { leftOutWords, linkDishes, blockerWords, replaceWords, otherSitesWords, siteRowsWords } from '../../../../lib/stock/importOneSite';
 import { useSiteStockContext } from '../../../../lib/stock/siteContext';
 import { fetchRecipes } from '../../../../lib/stock/recipes';
+import { fullCounts } from '../../../../lib/stock/importNotes';
+import { agreedFileWords, agreedImportWords } from '../../../../lib/stock/agreedPriceRules';
+import { useImportNotes } from './useImportNotes';
+import ImportNotesPanel from './ImportNotesPanel';
 import { useStockScope } from '../../../StockScope';
 import { useUnitPicks } from '../useSiteRegion';
 import { Btn, Modal, Segmented, SiteChecklist, Field, Notice, Pill, WindowedList, ErrorLine, ui } from '../stockUi';
@@ -60,6 +75,8 @@ const ACTION = {
 };
 const SOURCES = [{ value: 'csv', label: 'Import CSV' }, { value: 'nory_marketman', label: 'Import from Nory or MarketMan' }];
 const rowName = (d) => d?.name || d?.item || d?.supplier_product_name || d?.supplier || '';
+// 20270128b: a price list may carry the agreed price terms of a supplier with agreed prices.
+const AGREED_HINT = 'A price list may also carry Agreed until and Allowed difference %, for a supplier with agreed prices (Accept price changes unticked). An empty cell leaves the pack as it is.';
 
 export default function ImportModal({ orgId, sites, kind = null, source = null, supplier = null, hideSites = false, allowKinds = null, onClose, onStarted = null }) {
   const sc = useStockScope();
@@ -85,6 +102,7 @@ export default function ImportModal({ orgId, sites, kind = null, source = null, 
   const [linked, setLinked] = useState(0);           // one site: dishes linked by their own name
   const [replaces, setReplaces] = useState([]);      // one site: dishes that take a product from its recipe now
   const [fileCounts, setFileCounts] = useState({});
+  const [agreedRows, setAgreedRows] = useState(0);
   const [staged, setStaged] = useState({ done: 0, total: 0 });
   const [jobId, setJobId] = useState(null);
   const [check, setCheck] = useState(null);
@@ -177,6 +195,7 @@ export default function ImportModal({ orgId, sites, kind = null, source = null, 
     }
     const rows = stageWithSupplier(fileRows, supplier);
     if (!rows.length) { fail('No rows to import were found in that file.'); return; }
+    setAgreedRows(agreedRowCount(rows));
     setStep('staging');
     setStaged({ done: 0, total: rows.length });
     let id = null;
@@ -206,7 +225,7 @@ export default function ImportModal({ orgId, sites, kind = null, source = null, 
     committed.current = true;
     setQueueId(r.data?.queue_id ?? null);
     // 5.12.203: the page behind keeps showing this import after the pop up is closed
-    try { if (r.data?.queue_id != null) onStarted?.({ queueId: r.data.queue_id, fileName: file?.name || '' }); } catch { /* the page's own problem */ }
+    try { if (r.data?.queue_id != null) onStarted?.({ queueId: r.data.queue_id, jobId, fileName: file?.name || '', agreedRows }); } catch { /* the page's own problem */ }
     setStep('running');
     try { showToast?.('Import started. It runs in the background.', 'info'); } catch { /* no toast, no harm */ }
   };
@@ -216,8 +235,14 @@ export default function ImportModal({ orgId, sites, kind = null, source = null, 
   // The file's own count of recipes, for the line under the headline while the database counts actions.
   const recipesInFile = Number(fileCounts?.recipe) || 0;
   const title = supplier ? `Import price list for ${supplier.name}` : 'Import';
+  // the agreed price hint only where a price list can be imported (any file, or a price list)
+  const takesPrices = !kind || importKey(kind) === 'supplier_items';
   const done = job?.status === 'done';
   const failed = job?.status === 'failed';
+  // the notes of the finished import: every refused row (read from the job when the queue row kept 50)
+  const notes = useImportNotes(job, jobId, { needCounts: agreedRows > 0 });
+  const doneLine = done ? importDoneWords(job, notes && !notes.loading ? fullCounts(notes) : null) : null;
+  const agreedLine = done && notes && !notes.loading ? agreedImportWords(agreedRows, notes.counts) : null;
 
   let footer;
   if (step === 'pick') footer = <><span style={{ flex: 1 }} /><Btn onClick={onClose}>Cancel</Btn><Btn kind="primary" disabled={busy || !file} onClick={start}>{busy ? 'Reading…' : 'Check the file'}</Btn></>;
@@ -242,6 +267,7 @@ export default function ImportModal({ orgId, sites, kind = null, source = null, 
           {oneSite
             ? <div style={ui.sub}>Nothing changes until you press Import on the next screen. Each dish recipe is linked to its POS product: the one in its POS item column, or else the one with the same name. A dish with no matching POS product is shown on the next screen, so you can put it right first. A Prep or Batch recipe with a How in the file (Made here, Made to order, Bought in) is set that way.</div>
             : <div style={ui.sub}>Nothing changes until you press Import on the next screen. A recipe with a POS item in the file is linked to that product. The others are not linked: Recipe missing offers that. A Prep or Batch recipe with a How in the file (Made here, Made to order, Bought in) is set that way at its sites.</div>}
+          {takesPrices && <div style={{ ...ui.sub, marginTop: 6 }}>{AGREED_HINT}</div>}
         </>
       )}
 
@@ -249,7 +275,7 @@ export default function ImportModal({ orgId, sites, kind = null, source = null, 
 
       {(step === 'check' || step === 'running') && (
         <>
-          <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 6 }}>{importCountWords(counts)}</div>
+          <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 6 }}>{importCountWords(counts, { agreedTerms: agreedRows > 0 })}</div>
           {found && <div style={{ ...ui.sub, marginBottom: 4 }}>This file has: {found}.</div>}
           {recipesInFile > 0 && <div style={{ ...ui.sub, marginBottom: 4 }}>{recipesInFile === 1 ? '1 recipe' : `${recipesInFile} recipes`} in the file. Each recipe's lines are checked against your stock items by name or SKU. {oneSite ? 'Each dish is linked to its POS product.' : 'A recipe with a POS item is linked to that product at each site that has it.'}</div>}
           {linked > 0 && <div style={{ ...ui.sub, marginBottom: 4 }}>{linked === 1 ? '1 dish is' : `${linked} dishes are`} linked to the POS product with the same name.</div>}
@@ -268,6 +294,7 @@ export default function ImportModal({ orgId, sites, kind = null, source = null, 
             <div style={{ marginBottom: 6 }}><Notice tone={siteRows.borrowed ? 'warn' : 'info'}>{siteRows.lines.map((w, i) => <div key={i}>{w}</div>)}</Notice></div>
           )}
           {unknown.length > 0 && <div style={{ ...ui.sub, marginBottom: 4 }}>{unusedWords(unknown)}</div>}
+          {agreedRows > 0 && <div style={{ ...ui.sub, marginBottom: 4 }}>{agreedFileWords(agreedRows)}</div>}
           {readProblems.length > 0 && (
             <div style={{ ...ui.sub, marginBottom: 4 }}>
               {readProblems.slice(0, 5).map((p, i) => <div key={i}>{p.words}</div>)}
@@ -306,8 +333,10 @@ export default function ImportModal({ orgId, sites, kind = null, source = null, 
           {step === 'running' && (
             failed
               ? <Notice tone="bad">The import did not finish: {String(job.last_error || 'it stopped').replace(/\.\s*$/, '')}.</Notice>
-              : <Notice tone={done ? 'good' : 'info'}>{done ? 'Done. Every row is imported.' : (importProgressWords(job) || IMPORT_WAITING)}</Notice>
+              : <Notice tone={done ? doneLine.tone : 'info'}>{done ? doneLine.words : (importProgressWords(job) || IMPORT_WAITING)}</Notice>
           )}
+          {step === 'running' && agreedLine && <div style={{ marginTop: 8 }}><Notice tone={agreedLine.tone}>{agreedLine.words}</Notice></div>}
+          {step === 'running' && (done || failed) && <ImportNotesPanel notes={notes} fileName={file?.name || ''} />}
           {step === 'running' && !done && !failed && <div style={{ ...ui.sub, marginTop: 6 }}>Not finished yet. You can close this: the import keeps going, and the page says when it has finished.</div>}
         </>
       )}

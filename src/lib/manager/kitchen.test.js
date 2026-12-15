@@ -40,6 +40,22 @@ test('groupBatches: counts + notRecorded', () => {
   assert.equal(g.counts.due, 1);
   assert.equal(g.notRecorded, 2);
 });
+test('groupBatches: a made to order cook (gap C) is listed on its own, never due, overdue or counted done', () => {
+  assert.equal(batchStatus({ completedAtMs: null, dueAtMs: min(10), madeToOrder: true }, NOW), 'toOrder', 'past its time: still not overdue');
+  assert.equal(batchStatus({ completedAtMs: min(5), dueAtMs: min(10), madeToOrder: true }, NOW), 'done');
+  const g = groupBatches([
+    { id: 'a', dueAtMs: min(60), completedAtMs: min(50) },
+    { id: 'b', dueAtMs: min(20), completedAtMs: null },
+    { id: 'dough', dueAtMs: min(30), completedAtMs: null, madeToOrder: true },
+    { id: 'dough2', dueAtMs: min(40), completedAtMs: min(35), madeToOrder: true },
+  ], NOW);
+  assert.deepEqual(g.counts, { done: 1, overdue: 1, due: 0, toOrder: 2 }, '"1/2 done": the made to order cooks are not in it');
+  assert.equal(g.notRecorded, 1);
+  assert.deepEqual(g.toOrder.map((b) => [b.id, b.status]), [['dough2', 'done'], ['dough', 'toOrder']]);
+  assert.ok(!g.overdue.some((b) => b.madeToOrder), 'never red overdue');
+  const none = groupBatches([], NOW);
+  assert.deepEqual(none.counts, { done: 0, overdue: 0, due: 0, toOrder: 0 });
+});
 test('qtyText: whole numbers for counted units, two decimals for weight and volume, unit appended', () => {
   assert.equal(qtyText(70.44800000000001, 'l'), '70.45 l');
   assert.equal(qtyText(39.4, 'kg'), '39.4 kg');
