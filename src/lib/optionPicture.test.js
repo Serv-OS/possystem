@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { optionPicture, optionLinkedItem } from './menuRules.js';
+import { optionPicture, optionLinkedItem, resolveOptionItem, isOptionOnlyItem } from './menuRules.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -70,7 +70,26 @@ test('wiring: the Back Office option list and the POS option step use the link f
   assert.match(bo, /const img = optionPicture\(opt, resolveOptionItem\(opt, menuItems \|\| \[\]\)\);/);
   assert.equal(bo.includes('const img = opt.image || itemMatch?.image;'), false, 'the name only picture is gone');
   const pos = read('src/components/InlineItemFlow.jsx');
-  assert.match(pos, /return optionPicture\(opt, resolveOptionItem\(opt, menuItems\)\);/);
+  // The POS option step reads the store's every row (optionRows), never the POS product list.
+  assert.match(pos, /return optionPicture\(opt, resolveOptionItem\(opt, optionRows\)\);/);
+  const step = pos.slice(pos.indexOf('const resolveOptImage = (opt) => {'), pos.indexOf('const hasContent ='));
+  assert.equal(/resolveOptionItem\(opt, menuItems\)/.test(step), false, 'never the POS product list');
   assert.equal(pos.includes('return match?.image || null;'), false, 'the name only picture is gone');
   for (const src of [bo, pos]) assert.match(src, /import \{[^}]*\bresolveOptionItem\b[^}]*\} from '[./]+lib\/menuRules(\.js)?';/);
+});
+
+// 15 Dec 2026 review: the POS hands its option step MENU_ITEMS, the product list, which leaves out
+// every sub item that is only an option (POSSurface: .filter(i => !isOptionOnlyItem(i))). The
+// picture was looked up there, so the link found nothing and the name found the sold alone one.
+test('POS: an option linked to an option only sub item shows THAT item\'s picture, not a sold alone twin', () => {
+  const soldA = { ...mayoA, soldAlone: true };
+  const onlyB = { ...mayoB, soldAlone: false };
+  const teri = { id: 'm-teri', type: 'subitem', name: 'Teriyaki', soldAlone: false, image: 'https://img/teri.png' };
+  const storeRows = [soldA, onlyB, teri];
+  const posProducts = storeRows.filter((i) => !isOptionOnlyItem(i)); // what POSSurface passes as menuItems
+  assert.equal(optionPicture(mayoOption, resolveOptionItem(mayoOption, posProducts)), 'https://img/a.png', 'the product list finds the wrong one');
+  assert.equal(optionPicture(mayoOption, resolveOptionItem(mayoOption, storeRows)), 'https://img/b.png', 'the store rows find the linked one');
+  const teriOpt = { name: 'Teriyaki', itemId: 'm-teri' };
+  assert.equal(optionPicture(teriOpt, resolveOptionItem(teriOpt, posProducts)), null, 'the product list finds nothing');
+  assert.equal(optionPicture(teriOpt, resolveOptionItem(teriOpt, storeRows)), 'https://img/teri.png');
 });

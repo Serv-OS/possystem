@@ -870,8 +870,10 @@ export default function POSSurface() {
       if (opts.length === 0) continue;
       const availableOpts = opts.filter(opt => {
         // 15 Dec 2026: the option's link first, its name only when it has no link (lib/menuRules
-        // resolveOptionItem, the rule the option step itself uses).
-        const optItemId = resolveOptionItem(opt, MENU_ITEMS || []).id;
+        // resolveOptionItem), looked up in the store's every row as the option step does
+        // (InlineItemFlow optionRows). MENU_ITEMS leaves out sub items that are only options, so an
+        // option with no link whose sub item was 86'd was counted as still on sale.
+        const optItemId = resolveOptionItem(opt, rawItems || []).id;
         return !optItemId || !eightySixIds.includes(optItemId);
       });
       if (availableOpts.length === 0) {

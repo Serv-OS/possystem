@@ -138,7 +138,8 @@ test('wiring: every screen that turns an option into an item asks the one rule',
   const pos = read('src/components/InlineItemFlow.jsx');
   assert.match(pos, /return resolveOptionItem\(opt, menuItems\)\.id;/, 'POS and bar option step: 86 and stock');
   const till = read('src/surfaces/POSSurface.jsx');
-  assert.match(till, /const optItemId = resolveOptionItem\(opt, MENU_ITEMS \|\| \[\]\)\.id;/, 'POS: a required group with every option 86\'d');
+  assert.match(till, /const optItemId = resolveOptionItem\(opt, rawItems \|\| \[\]\)\.id;/, 'POS: a required group with every option 86\'d, read from the store\'s every row');
+  assert.equal(till.includes('resolveOptionItem(opt, MENU_ITEMS'), false, 'never the product list, which has no option only sub items');
   assert.equal(till.includes("(i.menuName || i.name || '').toLowerCase() === name)?.id"), false);
   const kiosk = read('src/surfaces/KioskProductModal.jsx');
   assert.match(kiosk, /const resolveOptItemId = \(opt\) => resolveOptionItem\(opt, optionLookup\)\.id;/);
@@ -157,4 +158,42 @@ test('wiring: every screen that turns an option into an item asks the one rule',
   for (const [rel, src] of [['kiosk', kiosk], ['online', online], ['mpos', mpos]]) {
     assert.equal(src.includes('subitemNameIndex('), false, `${rel} builds no name map of its own`);
   }
+});
+
+// 15 Dec 2026 review: the POS's required group check read MENU_ITEMS, which has no option only sub
+// items. An option with no link whose sub item was 86'd counted as still on sale, so the product
+// could be tapped and every choice was grey. It now reads the store's rows, as the option step does.
+test('POS required group: an unlinked option whose option only sub item is 86\'d counts as 86\'d', () => {
+  const pickles = { id: 'm-p', type: 'subitem', name: 'Pickles', soldAlone: false };
+  const onions = { id: 'm-o', type: 'subitem', name: 'Onions', soldAlone: false };
+  const rawItems = [burger, pickles, onions];
+  const eightySixIds = ['m-p', 'm-o'];
+  const opts = [{ name: 'Pickles' }, { name: 'Onions' }];
+  const onSale = (list) => opts.filter((o) => { const id = resolveOptionItem(o, list).id; return !id || !eightySixIds.includes(id); });
+  assert.equal(onSale(rawItems.filter((i) => !(i.type === 'subitem' && !i.soldAlone))).length, 2, 'the product list misses them');
+  assert.equal(onSale(rawItems).length, 0, 'the store rows see both 86\'d');
+});
+
+// 15 Dec 2026 review: the name lookup keyed every alias at once (kitchen and receipt names too),
+// first row winning, sold alone first. "Extra Cheese" with the kitchen name "Cheese" beat the sub
+// item called "Cheese". The POS used to match the button name only; now every screen asks the
+// button name first, and the other names only when no button shows that name.
+test('an unlinked option finds the sub item whose button shows its name before a kitchen or receipt name', () => {
+  const extra = { id: 'm-extra', type: 'subitem', name: 'Extra Cheese', menuName: 'Extra Cheese', kitchenName: 'Cheese', soldAlone: false, image: 'https://img/extra.png' };
+  const cheese = { id: 'm-cheese', type: 'subitem', name: 'Cheese', menuName: 'Cheese', soldAlone: false, image: 'https://img/cheese.png' };
+  for (const list of [[extra, cheese], [cheese, extra]]) {
+    const r = resolveOptionItem({ name: 'Cheese' }, list);
+    assert.equal(r.id, 'm-cheese', 'row order does not matter');
+    assert.equal(optionPicture({ name: 'Cheese' }, r), 'https://img/cheese.png');
+  }
+  // A sold alone item's receipt name never beats an option only item's own button name.
+  const mayo = { id: 'm-a', type: 'subitem', name: 'Mayo', soldAlone: false };
+  const garlic = { id: 'm-b', type: 'subitem', name: 'Garlic Mayo', receiptName: 'Mayo', soldAlone: true };
+  assert.equal(resolveOptionItem({ name: 'Mayo' }, [mayo, garlic]).id, 'm-a');
+  // Among button names a sold alone one still comes first, as before.
+  const mayoSold = { ...mayo, id: 'm-c', soldAlone: true };
+  assert.equal(resolveOptionItem({ name: 'Mayo' }, [mayo, mayoSold]).id, 'm-c');
+  // With no button name to match, the other names still find an item (older options).
+  assert.equal(resolveOptionItem({ name: 'Cheese' }, [extra]).id, 'm-extra');
+  assert.equal(resolveOptionItem({ name: 'Cheese' }, [extra]).soldAloneMatch, null, 'not sold alone: no sold alone match');
 });

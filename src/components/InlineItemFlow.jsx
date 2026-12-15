@@ -529,11 +529,14 @@ function ModifierStep({ modGroups, instGroups, flowOrder = null, allModDefs, men
   // option's own image, else the item it is LINKED to (itemId), else a sub item of the same name
   // (lib/menuRules resolveOptionItem: the name only when the option has no link).
   // 15 Dec 2026: this used the name only, so two sub items with the same name showed the wrong
-  // one's picture.
+  // one's picture. It reads optionRows (the store's every row), as 86 and stock do: the
+  // `menuItems` prop is the POS's product list, which leaves out every sub item that is only an
+  // option, so the link found nothing there and the picture came from a sold alone item of the
+  // same name, or was missing (15 Dec 2026 review).
   const resolveOptImage = (opt) => {
     if (opt.image) return opt.image;
-    if (!menuItems) return null;
-    return optionPicture(opt, resolveOptionItem(opt, menuItems));
+    if (!optionRows) return null;
+    return optionPicture(opt, resolveOptionItem(opt, optionRows));
   };
   const hasContent = modGroups.length > 0 || instGroups.length > 0;
   if (!hasContent) {
