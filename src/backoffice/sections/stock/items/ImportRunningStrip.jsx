@@ -15,10 +15,15 @@ import { useEffect, useRef, useState } from 'react';
 import { stockApi } from '../../../../lib/stock/stockApi';
 import { pollJobs } from '../../../../lib/stock/companyData';
 import { importStripWords } from '../../../../lib/stock/itemListRules';
-import { Notice } from '../stockUi';
+import { noteRows, notesCountWords, noteLine, notesText, notesCsvRows, notesFileName, NOTE_HEADERS } from '../../../../lib/stock/importNotes';
+import { toCsv, downloadCsv } from '../../reports/_csv';
+import { useStore } from '../../../../store';
+import { Notice, Btn, uiSv as ui } from '../stockUi';
 
 export default function ImportRunningStrip({ queueId, fileName = '', onFinished = null, onDismiss = null }) {
   const [job, setJob] = useState(null);
+  const [open, setOpen] = useState(false);
+  const showToast = useStore((st) => st.showToast);
   const told = useRef(null);
 
   useEffect(() => {
@@ -35,11 +40,35 @@ export default function ImportRunningStrip({ queueId, fileName = '', onFinished 
 
   if (queueId == null) return null;
   const w = importStripWords(job, fileName);
+  // a finished import with notes: the whole list, to read, copy or download and fix the file
+  const notes = job?.status === 'done' ? noteRows(job) : [];
+  const say = (words, tone = 'success') => { try { showToast?.(words, tone); } catch { /* no toast, no harm */ } };
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(notesText(job, fileName)); say('Notes copied.'); } catch { say('Could not copy. Use Download instead.', 'error'); }
+  };
+  const download = () => { downloadCsv(notesFileName(fileName), toCsv(notesCsvRows(job), NOTE_HEADERS)); };
+  const actions = !w.finished ? null : [
+    ...(notes.length ? [{ label: open ? 'Hide the notes' : 'See all notes', onClick: () => setOpen((v) => !v) }] : []),
+    { label: 'OK', onClick: () => onDismiss?.() },
+  ];
   return (
     <div style={{ marginBottom: 12 }} aria-live="polite">
-      <Notice tone={w.tone} actions={w.finished ? [{ label: 'OK', onClick: () => onDismiss?.() }] : null}>
+      <Notice tone={w.tone} actions={actions}>
         <b>{w.head}</b> {w.words}
       </Notice>
+      {notes.length > 0 && open && (
+        <div style={{ ...ui.card, marginTop: 8 }}>
+          <div style={{ ...ui.row, flexWrap: 'wrap', marginBottom: 8 }}>
+            <span style={ui.sub}>{notesCountWords(job)} Fix these rows in your file, then import it again.</span>
+            <span style={{ flex: 1 }} />
+            <Btn small onClick={copy}>Copy</Btn>
+            <Btn small onClick={download}>Download CSV</Btn>
+          </div>
+          <ul style={{ margin: 0, padding: 0, listStyle: 'none', fontSize: 16, color: 'var(--t2)', maxHeight: 320, overflowY: 'auto' }}>
+            {notes.map((n, i) => <li key={i} style={{ marginBottom: 4 }}>{noteLine(n)}</li>)}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }
