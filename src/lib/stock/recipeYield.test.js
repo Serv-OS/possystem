@@ -167,7 +167,7 @@ test('the Ingredients tab words, the yield words and the whole batch warning', (
   assert.equal(wholeBatchSaleWords({ kind: 'batch', yield_qty: 1, yield_unit: 'kg' }), null, 'a batch of exactly 1');
   assert.equal(wholeBatchSaleWords({ kind: 'dish', yield_qty: 4, yield_unit: 'kg' }), null);
   for (const w of [totalLabel({ kind: 'dish', yield_qty: 4 }), plateLabel(), wholeBatchSaleWords({ kind: 'prep', yield_qty: 2, yield_unit: 'kg' })]) {
-    assert.doesNotMatch(w, /[–—]|\btill\b/i);
+    assert.doesNotMatch(w, /[\u2013\u2014]|\btill\b/i);
   }
 });
 
