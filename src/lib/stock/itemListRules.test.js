@@ -604,17 +604,17 @@ test('the modals: the contract words and the calls', () => {
   assert.doesNotMatch(imp, /Recipes come in with the recipe update|importRecipeRows|skipped/, 'Drop 2: recipes import for real');
   assert.match(imp, /const STAGE_ROWS = 2000;/);
   // 5.12.203: the pop up tells the page the import started, and the page shows it until it has finished
-  assert.match(imp, /onStarted\?\.\(\{ queueId: r\.data\.queue_id, jobId, fileName: file\?\.name \|\| '' \}\)/, 'the pop up hands the queue job and the import job to the page');
+  assert.match(imp, /onStarted\?\.\(\{ queueId: r\.data\.queue_id, jobId, fileName: file\?\.name \|\| '', agreedRows \}\)/, 'the pop up hands the queue job, the import job and its agreed price rows to the page');
   assert.match(imp, /importProgressWords\(job\) \|\| IMPORT_WAITING/, 'waiting is said in the waiting words');
   // the done line comes from the job's notes, and the notes follow it (never 'Every row is imported' with refused rows)
   assert.match(imp, /importDoneWords\(job, notes && !notes\.loading \? fullCounts\(notes\) : null\)/);
   assert.match(imp, /\{step === 'running' && \(done \|\| failed\) && <ImportNotesPanel notes=\{notes\} fileName=\{file\?\.name \|\| ''\} \/>\}/);
   assert.doesNotMatch(imp, /done \? 'Done\. Every row is imported\.'/);
   for (const f of ['CompanyItemList.jsx', '../suppliers/SupplierItemsTab.jsx']) {
-    const list = has(f, ['<ImportRunningStrip key={bgImport.queueId} queueId={bgImport.queueId} jobId={bgImport.jobId} fileName={bgImport.fileName}', 'onStarted={startBgImport}', 'jobId: v.jobId || null']);
+    const list = has(f, ['<ImportRunningStrip key={bgImport.queueId} queueId={bgImport.queueId} jobId={bgImport.jobId} fileName={bgImport.fileName} agreedRows={bgImport.agreedRows}', 'onStarted={startBgImport}', 'jobId: v.jobId || null', 'agreedRows: Number(v.agreedRows) || 0']);
     assert.match(list, /onFinished=\{\(job\) => \{ refresh\(\);/, `${f}: the list is read again the moment the import finishes`);
   }
-  const strip = has('ImportRunningStrip.jsx', ['pollJobs(stockApi, [queueId]', 'importStripWords(job, fileName, notes && !notes.loading ? fullCounts(notes) : null)', "label: 'OK'", 'useImportNotes(job, jobId)', '<ImportNotesPanel notes={notes} fileName={fileName} />']);
+  const strip = has('ImportRunningStrip.jsx', ['pollJobs(stockApi, [queueId]', 'importStripWords(job, fileName, notes && !notes.loading ? fullCounts(notes) : null)', "label: 'OK'", 'useImportNotes(job, jobId, { needCounts: agreedRows > 0 })', '<ImportNotesPanel notes={notes} fileName={fileName} />', 'agreedImportWords(agreedRows, notes.counts)']);
   assert.doesNotMatch(strip, /job\?\.status === 'done' \? noteRows/, 'a stopped import shows its notes too');
   assert.ok(imp.indexOf('stockApi.importStage(') < imp.indexOf('stockApi.importCheck(') || imp.indexOf('readCheck(id)') > imp.indexOf('stockApi.importStage('), 'stage, then the check screen');
   assert.ok(imp.indexOf('const commit = async') > imp.indexOf('const start = async'), 'Import only from the check screen');
@@ -712,4 +712,19 @@ test('5.12.289: the list screen uses the made item words in both views', () => {
   assert.match(src, /supplierWords, madeAskChunks/);                 // the import itself
   assert.equal((src.match(/supplierWords\(/g) || []).length, 2);     // company view and one site view
   assert.match(src, /stockApi\.madeItems\(ids\)/);
+});
+
+test('20270128a: with the job\'s total the finished words count every note exactly', () => {
+  const fifty = { status: 'done', progress: { done: 1200, total: 1200, refused: Array.from({ length: 50 }, (_, i) => ({ row_no: i + 2, error: 'Bad unit.' })) } };
+  const firstOnly = R.importStripWords(fifty, 'stock.csv', { refusedRows: 50, siteNotes: 0, rowsExact: false, total: 73 });
+  assert.equal(firstOnly.head, 'Import of stock.csv: finished, with 73 notes.', 'never "50 or more" once the total is known');
+  assert.match(firstOnly.words, /^1,200 rows read, and some did not go in\. See all notes for each one\./);
+  const every = R.importStripWords(fifty, 'stock.csv', { refusedRows: 300, siteNotes: 10, rowsExact: true, sitesExact: true, total: 310 });
+  assert.equal(every.head, 'Import of stock.csv: finished, with 310 notes.');
+  assert.match(every.words, /^900 of 1,200 rows imported\. 300 rows did not go in\./);
+  assert.deepEqual(R.importDoneWords(fifty, { refusedRows: 50, siteNotes: 0, rowsExact: false, total: 73 }).words.slice(0, 20), 'Done, with 73 notes.');
+  assert.deepEqual(R.importOutcome(fifty, { refusedRows: 300, siteNotes: 10, rowsExact: true, sitesExact: true, total: 310 }),
+    { read: 1200, refusedRows: 300, siteNotes: 10, rowsExact: true, sitesExact: true, total: 310 });
+  // no total (the database before 20270128a): exactly the old words
+  assert.equal(R.importStripWords(fifty, 'stock.csv').head, 'Import of stock.csv: finished, with 50 or more notes.');
 });

@@ -135,7 +135,10 @@ test('every place a pack price is set offers the terms for an agreed supplier, a
   for (const w of ['agreedPatch(draft, true)', 'agreedBulkSaves(rows, agreed.patch, siteIds)', "stockApi.saveSupplierItem(s.si, s.version, 'purchasing')", 'agreedBulkWords(saves.length, failed)']) assert.ok(bulk.includes(w), w);
   assert.ok(bulk.indexOf('agreedPatch(draft, true)') < bulk.indexOf('stockApi.saveSupplierItem('), 'a bad percent saves nothing');
   const imp = read('items/ImportModal.jsx');
-  assert.ok(imp.includes("Agreed until and Allowed difference % are not read from a file. For a supplier with agreed prices, tick its items on the supplier\\'s Items tab and press Set agreed terms."));
+  // 20270128b: a price list carries them too (importMappers), and the pop up says what became of them
+  assert.ok(imp.includes('A price list may also carry Agreed until and Allowed difference %, for a supplier with agreed prices (Accept price changes unticked). An empty cell leaves the pack as it is.'));
+  for (const w of ['setAgreedRows(agreedRowCount(rows));', 'useImportNotes(job, jobId, { needCounts: agreedRows > 0 })', 'agreedImportWords(agreedRows, notes.counts)', '{agreedFileWords(agreedRows)}']) assert.ok(imp.includes(w), w);
+  assert.doesNotMatch(imp, /are not read from a file/, 'the old words are gone');
   for (const [f, src] of [['ItemSuppliersTab.jsx', it], ['SupplierItemsTab.jsx', sup], ['AgreedTermsFields.jsx', fields], ['SetAgreedTermsModal.jsx', bulk], ['AddItemModal.jsx', add]]) {
     assert.doesNotMatch(src, /[–—]/, `${f}: no em or en dash`);
     assert.doesNotMatch(src, /\btill\b/i, `${f}: POS, never till`);

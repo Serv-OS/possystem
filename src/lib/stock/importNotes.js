@@ -13,6 +13,12 @@
  * So when the queue row holds 50 notes, readEveryNote reads the job's rows: every refused row is
  * listed with an exact count, and the notes about one site are the ones kept ("there may be more").
  * Under 50 the queue row has them all and nothing more is read.
+ *   the job's total  20270128a: stock_co__import_apply also counts EVERY note, past the 50 kept, on
+ *                   the import job (counts.refused_total), which stock_import_check hands back with the
+ *                   rows. With it the words are exact: "Showing the first 50 of 73 notes", or, when
+ *                   every refused row was read, "Showing 65 of 73 notes ... The 8 not shown are about
+ *                   single sites". Before that file runs (or for a job that began before it) there is
+ *                   no total and the words say "there may be more", as they always did.
  *
  * A file of more than one kind numbers its rows in blocks (importMappers.KIND_BLOCK), so the line in
  * the file is row_no modulo 1,000,000 and the block says which part of the file it came from, in the
@@ -34,6 +40,18 @@ export const PART_WORDS = Object.freeze(Object.fromEntries(
 const isNum = (v) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
 const keptOf = (job) => (Array.isArray(job?.progress?.refused) ? job.progress.refused : []);
 const many = (k) => (k === 1 ? '1 note' : `${Number(k).toLocaleString('en-GB')} notes`);
+const num = (k) => Number(k).toLocaleString('en-GB');
+
+/**
+ * The job's own count of every note (counts.refused_total, 20270128a), from stock_import_check's job:
+ * a whole number, or null when the database does not keep one for this job.
+ */
+export function totalOf(jobRow) {
+  const v = jobRow?.counts?.refused_total;
+  return isNum(v) && Number(v) >= 0 ? Math.trunc(Number(v)) : null;
+}
+// A total that cannot be right (fewer than the notes in hand) is no total.
+const fair = (total, shown) => (total !== null && total !== undefined && Number(total) >= shown ? Number(total) : null);
 
 /**
  * The notes of a job from its queue row alone: { notes, rowsExact, sitesExact }. Under 50 they are
@@ -46,21 +64,36 @@ export function keptNotes(job) {
 }
 
 /**
- * Every note of a finished (or stopped) import: { notes, rowsExact, sitesExact, error }.
+ * Every note of a finished (or stopped) import: { notes, rowsExact, sitesExact, total, counts, error }.
  * api is stockApi (importCheck). Only when the queue row holds 50 notes are the job's rows read: a
  * row with a problem that was not skipped is a row the import refused (the Import button stays off
  * while the check finds a problem, so no other row carries one after Import). maxPages of 200 rows;
  * past it, or on a failed read, the kept notes stand and the words say there may be more.
+ * total: the job's count of every note (totalOf), null when it keeps none. counts: the job's counts
+ * as the database holds them (null when not read). needCounts (the file carried agreed price terms):
+ * under 50 notes one page is still read, for the counts only.
  */
-export async function readEveryNote(api, jobId, job, { maxPages = 300 } = {}) {
+export async function readEveryNote(api, jobId, job, { maxPages = 300, needCounts = false } = {}) {
   const kept = keptNotes(job);
-  if (kept.rowsExact || !jobId || typeof api?.importCheck !== 'function') return { ...kept, error: null };
+  const can = !!jobId && typeof api?.importCheck === 'function';
+  if (!can || (kept.rowsExact && !needCounts)) return { ...kept, total: null, counts: null, error: null };
+  if (kept.rowsExact) {
+    let r;
+    try { r = await api.importCheck(jobId, null); } catch (e) { r = { error: e }; }
+    if (r?.error) return { ...kept, total: null, counts: null, error: r.error };
+    const jobRow = r?.data?.job || null;
+    return { ...kept, total: fair(totalOf(jobRow), kept.notes.length), counts: jobRow?.counts || null, error: null };
+  }
   const rows = [];
   let after = null;
+  let jobRow = null;
   for (let page = 0; page < maxPages; page++) {
     let r;
     try { r = await api.importCheck(jobId, after); } catch (e) { r = { error: e }; }
-    if (r?.error) return { ...kept, error: r.error };
+    if (r?.error) {
+      return { ...kept, total: jobRow ? fair(totalOf(jobRow), kept.notes.length) : null, counts: jobRow?.counts || null, error: r.error };
+    }
+    if (!jobRow && r?.data?.job) jobRow = r.data.job;
     for (const x of r?.data?.rows || []) {
       if (x && x.problem && x.action !== 'skip' && x.action !== 'problem') rows.push({ row_no: x.row_no, error: x.problem });
     }
@@ -69,14 +102,22 @@ export async function readEveryNote(api, jobId, job, { maxPages = 300 } = {}) {
   }
   const sites = kept.notes.filter((x) => x && x.location_id);
   const notes = [...rows, ...sites].sort((a, b) => (Number(a.row_no) || 0) - (Number(b.row_no) || 0));
-  return { notes, rowsExact: !after, sitesExact: false, error: null };
+  return { notes, rowsExact: !after, sitesExact: false, total: fair(totalOf(jobRow), notes.length), counts: jobRow?.counts || null, error: null };
 }
 
-/** The counts importStripWords and importDoneWords take (itemListRules.importOutcome full). */
+/**
+ * The counts importStripWords and importDoneWords take (itemListRules.importOutcome full). With the
+ * job's total and every refused row read, the notes about single sites are the rest of the total, so
+ * both are exact; with the total alone, the number of notes is exact and the rows are not.
+ */
 export function fullCounts(state) {
   if (!state || !Array.isArray(state.notes)) return null;
   const sites = state.notes.filter((x) => x && x.location_id).length;
-  return { refusedRows: state.notes.length - sites, siteNotes: sites, rowsExact: state.rowsExact !== false };
+  const rows = state.notes.length - sites;
+  const total = fair(state.total, state.notes.length);
+  if (total !== null && state.rowsExact !== false) return { refusedRows: rows, siteNotes: total - rows, rowsExact: true, sitesExact: true, total };
+  if (total !== null) return { refusedRows: rows, siteNotes: sites, rowsExact: false, total };
+  return { refusedRows: rows, siteNotes: sites, rowsExact: state.rowsExact !== false };
 }
 
 const listOf = (source) => (Array.isArray(source) ? source : Array.isArray(source?.notes) ? source.notes : keptOf(source));
@@ -98,11 +139,20 @@ export function noteRows(source, { siteName = null } = {}) {
   });
 }
 
-/** One line over the list: how many there are, and when there may be more than shown. */
+/**
+ * One line over the list: how many there are, and when there may be more than shown. With the job's
+ * total (20270128a) the number is exact: "Showing the first 50 of 73 notes."
+ */
 export function notesCountWords(source) {
   const s = Array.isArray(source?.notes) ? source : keptNotes(source);
   const k = s.notes.length;
   if (!k) return '';
+  const total = fair(s.total, k);
+  if (total !== null) {
+    if (total === k) return `${many(k)}.`;
+    if (s.rowsExact) return `Showing ${num(k)} of ${many(total)}. Every row that did not go in is here. The ${num(total - k)} not shown ${total - k === 1 ? 'is about a single site' : 'are about single sites'}.`;
+    return `Showing the first ${num(k)} of ${many(total)}.`;
+  }
   if (!s.rowsExact) return `Showing the first ${many(k)}. There may be more.`;
   if (!s.sitesExact) return `${many(k)}. Every row that did not go in is here. There may be more notes about single sites.`;
   return `${many(k)}.`;

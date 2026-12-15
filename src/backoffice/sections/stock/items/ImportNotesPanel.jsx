@@ -15,6 +15,8 @@ export default function ImportNotesPanel({ notes, fileName = '' }) {
   const siteName = sc.siteName;
   if (!notes || !notes.notes?.length) return null;
   const rows = noteRows(notes, { siteName });
+  // the full list is on its way (50 kept): under 50 the list in hand is every note, whatever else is read
+  const reading = !!notes.loading && !notes.rowsExact;
   const say = (words, tone = 'success') => { try { showToast?.(words, tone); } catch { /* no toast, no harm */ } };
   const copy = async () => {
     try { await navigator.clipboard.writeText(notesText(notes, fileName, { siteName })); say('Notes copied.'); } catch { say('Could not copy. Use Download instead.', 'error'); }
@@ -24,12 +26,12 @@ export default function ImportNotesPanel({ notes, fileName = '' }) {
     <div style={{ ...ui.card, marginTop: 8 }}>
       <div style={{ ...ui.row, flexWrap: 'wrap', marginBottom: 8 }}>
         <span style={ui.sub}>
-          {notes.loading ? 'Reading every row that did not go in…' : notesCountWords(notes)} Fix these rows in your file, then import it again.
+          {reading ? 'Reading every row that did not go in…' : notesCountWords(notes)} Fix these rows in your file, then import it again.
           {notes.error ? ' Could not read the full list, so these are the first ones only.' : ''}
         </span>
         <span style={{ flex: 1 }} />
-        <Btn small onClick={copy} disabled={!!notes.loading}>Copy</Btn>
-        <Btn small onClick={download} disabled={!!notes.loading}>Download CSV</Btn>
+        <Btn small onClick={copy} disabled={reading}>Copy</Btn>
+        <Btn small onClick={download} disabled={reading}>Download CSV</Btn>
       </div>
       <ul style={{ margin: 0, padding: 0, listStyle: 'none', fontSize: 16, color: 'var(--t2)', maxHeight: 320, overflowY: 'auto' }}>
         {rows.map((r, i) => <li key={i} style={{ marginBottom: 4 }}>{noteLine(r)}</li>)}

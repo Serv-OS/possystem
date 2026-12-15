@@ -11,7 +11,9 @@
  *
  * Where they are set: the pack sheet on an item's Suppliers tab, + Add item, and Set agreed terms for
  * the ticked rows of the supplier's Items tab. Clone item and Make it a new item copy them with the
- * pack. The boxes show ONLY for a supplier with agreed prices.
+ * pack. The boxes show ONLY for a supplier with agreed prices. 20270128b: a supplier price list import
+ * may carry them too (columns Agreed until and Allowed difference %, importMappers.js), with the same
+ * rules, checked by the database (stock_co__import_check_row); agreedImportWords says what became of them.
  *
  * Dates read the venue's way (venueDate.fmtYmd): '31 Mar 2027' at a UK venue, 'Mar 31, 2027' at a
  * US one, the same as the Next price cell beside it.
@@ -132,4 +134,29 @@ export function agreedBulkWords(total, failed = []) {
   const why = `${first.name}: ${String(first.message || 'it did not save').replace(/\.\s*$/, '')}.`;
   if (failed.length === total) return { words: `Nothing saved. ${why}`, tone: 'error' };
   return { words: `Saved on ${total - failed.length} of ${items(total)}. ${failed.length === 1 ? '1 did' : `${failed.length} did`} not save. ${why}`, tone: 'warning' };
+}
+
+/** The line on the check screen of an import whose file carries agreed price terms ('' when none). */
+export function agreedFileWords(rows) {
+  const k = Number(rows) || 0;
+  if (k <= 0) return '';
+  return `${k === 1 ? '1 price row carries' : `${k.toLocaleString('en-GB')} price rows carry`} Agreed until or Allowed difference %. They are saved on the pack, for a supplier with agreed prices only.`;
+}
+
+/**
+ * What a finished import says about the agreed price terms of its file (20270128b): { tone, words },
+ * or null when the file carried none or the job's counts were not read. rows: the file's price rows
+ * with terms (importMappers.agreedRowCount). counts: the import job's counts (stock_import_check).
+ * counts.agreed_terms is how many of those rows the database read; a job without it ran on a database
+ * that does not read them yet, so they were left out and the words say how to set them.
+ */
+export function agreedImportWords(rows, counts) {
+  const k = Number(rows) || 0;
+  if (k <= 0 || !counts || typeof counts !== 'object') return null;
+  const read = counts.agreed_terms === null || counts.agreed_terms === undefined || counts.agreed_terms === '' ? NaN : Number(counts.agreed_terms);
+  if (!Number.isFinite(read)) {
+    return { tone: 'warn', words: 'Agreed until and Allowed difference % were not saved from this file: the database needs an update for them first. Until then, set them on the supplier\'s Items tab with Set agreed terms.' };
+  }
+  const packs = read === 1 ? '1 pack' : `${read.toLocaleString('en-GB')} packs`;
+  return { tone: 'good', words: `Agreed until and Allowed difference % read for ${packs}.` };
 }

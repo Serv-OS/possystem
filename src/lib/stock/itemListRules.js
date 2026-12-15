@@ -735,8 +735,10 @@ export const IMPORT_NOTES_KEPT = 50;
  *   siteNotes   notes about one site: the row went in, one site's part did not (a note with location_id)
  * The queue row keeps the first 50 notes only. When it holds 50, the counts from it are a floor
  * (rowsExact and sitesExact false) until the full list is read: full is { refusedRows, siteNotes,
- * rowsExact } from importNotes.readEveryNote, where every refused row is counted from the job's own
- * rows. Notes about one site live only on the queue row, so with 50 kept they stay a floor.
+ * rowsExact, sitesExact?, total? } from importNotes.fullCounts, where every refused row is counted
+ * from the job's own rows. Notes about one site live only on the queue row, so with 50 kept they stay
+ * a floor, unless the job keeps its own total of every note (20270128a): then full.total is that
+ * total (added to the answer as total) and the number of notes is exact.
  */
 export function importOutcome(job, full = null) {
   const p = job?.progress || {};
@@ -745,7 +747,11 @@ export function importOutcome(job, full = null) {
   const keptSites = kept.filter((n) => n && n.location_id).length;
   const capped = kept.length >= IMPORT_NOTES_KEPT;
   if (full && isNum(full.refusedRows)) {
-    return { read, refusedRows: Number(full.refusedRows), siteNotes: isNum(full.siteNotes) ? Number(full.siteNotes) : keptSites, rowsExact: full.rowsExact !== false, sitesExact: !capped };
+    const total = isNum(full.total) ? Number(full.total) : null;
+    return {
+      read, refusedRows: Number(full.refusedRows), siteNotes: isNum(full.siteNotes) ? Number(full.siteNotes) : keptSites,
+      rowsExact: full.rowsExact !== false, sitesExact: full.sitesExact === true || !capped, ...(total !== null ? { total } : {}),
+    };
   }
   return { read, refusedRows: kept.length - keptSites, siteNotes: keptSites, rowsExact: !capped, sitesExact: !capped };
 }
@@ -754,8 +760,8 @@ const n = (v) => Number(v).toLocaleString('en-GB');
 // The parts of a finished import's words: how many notes, and how many rows went in.
 function doneParts(job, full) {
   const o = importOutcome(job, full);
-  const notes = o.refusedRows + o.siteNotes;
-  const exact = o.rowsExact && o.sitesExact;
+  const notes = isNum(o.total) ? o.total : o.refusedRows + o.siteNotes;
+  const exact = isNum(o.total) || (o.rowsExact && o.sitesExact);
   const count = !notes ? '' : exact ? (notes === 1 ? '1 note' : `${n(notes)} notes`) : `${n(notes)} or more notes`;
   let rows;
   if (o.read == null) rows = o.refusedRows ? '' : 'Every row is imported.';

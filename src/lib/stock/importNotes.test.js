@@ -129,14 +129,101 @@ const src = (f) => fs.readFileSync(new URL(f, ITEMS), 'utf8');
 test('the panel, the strip and the pop up: one list of notes, to read, copy and download', () => {
   const panel = src('ImportNotesPanel.jsx');
   for (const w of ['>Copy<', '>Download CSV<', 'downloadCsv(notesFileName(fileName), toCsv(notesCsvRows(notes, { siteName }), NOTE_HEADERS))',
-    'navigator.clipboard.writeText(notesText(notes, fileName, { siteName }))', 'noteRows(notes, { siteName })', 'const siteName = sc.siteName;', 'notesCountWords(notes)']) assert.ok(panel.includes(w), w);
+    'navigator.clipboard.writeText(notesText(notes, fileName, { siteName }))', 'noteRows(notes, { siteName })', 'const siteName = sc.siteName;', 'notesCountWords(notes)',
+    'const reading = !!notes.loading && !notes.rowsExact;', 'disabled={reading}']) assert.ok(panel.includes(w), w);
   const hook = src('useImportNotes.js');
-  assert.match(hook, /readEveryNote\(stockApi, jobId, job\)/);
+  assert.match(hook, /readEveryNote\(stockApi, jobId, job, \{ needCounts \}\)/);
+  assert.match(hook, /\(!kept\.rowsExact \|\| needCounts\)/, 'read at 50 notes, or for the counts of a file with agreed terms');
   assert.match(hook, /job\.status === 'done' \|\| job\.status === 'failed'/, 'a stopped import shows its notes too');
   const strip = src('ImportRunningStrip.jsx');
-  for (const w of ["'See all notes'", "'Hide the notes'", 'has && open', 'useImportNotes(job, jobId)']) assert.ok(strip.includes(w), w);
+  for (const w of ["'See all notes'", "'Hide the notes'", 'has && open', 'useImportNotes(job, jobId, { needCounts: agreedRows > 0 })']) assert.ok(strip.includes(w), w);
   for (const [f, s] of [['panel', panel], ['hook', hook], ['strip', strip], ['modal', src('ImportModal.jsx')], ['rules', fs.readFileSync(new URL('./importNotes.js', import.meta.url), 'utf8')]]) {
     assert.doesNotMatch(s, /[–—]/, `${f}: no long dash`);
     assert.doesNotMatch(s, /\btill\b/i, `${f}: POS, never till`);
   }
+});
+
+// ── 20270128a: the job's own count of every note ──────────────────────────────────────────────────
+// a stand in for stockApi.importCheck that also hands back the job's counts, as stock_import_check does
+function apiWithJob(rows, counts, opts = {}) {
+  const inner = api(rows, opts);
+  return {
+    calls: inner.calls,
+    importCheck: async (jobId, after = null) => {
+      const r = await inner.importCheck(jobId, after);
+      if (r.error) return r;
+      return { ...r, data: { ...r.data, job: { id: jobId, counts } } };
+    },
+  };
+}
+const fiftyKept = (n = 50, siteNotes = 0) => [
+  ...Array.from({ length: n - siteNotes }, (_, i) => ({ row_no: 1000002 + i, error: `Row problem ${i}.` })),
+  ...Array.from({ length: siteNotes }, (_, i) => ({ row_no: 5000002 + i, location_id: 'site-p', error: 'Tick the recipe on at this site first.' })),
+];
+
+test('totalOf: the job\'s count of every note, or null when the database keeps none', () => {
+  assert.equal(N.totalOf({ counts: { refused_total: 73 } }), 73);
+  assert.equal(N.totalOf({ counts: { refused_total: '73' } }), 73);
+  assert.equal(N.totalOf({ counts: { refused_total: 0 } }), 0);
+  assert.equal(N.totalOf({ counts: { refused: 50 } }), null, 'before 20270128a: no total');
+  assert.equal(N.totalOf({ counts: { refused_total: -1 } }), null);
+  assert.equal(N.totalOf(null), null);
+});
+
+test('with the job\'s total: "Showing the first 50 of 73 notes" when only the kept 50 are in hand', async () => {
+  const big = job(fiftyKept(50, 0), { done: 1200 });
+  // the full read fails after its first page: the kept 50 stand, the total came with that page
+  const a = apiWithJob(Array.from({ length: 400 }, (_, i) => ({ row_no: 1000002 + i, kind: 'item', action: 'new', problem: i < 73 ? `Row problem ${i}.` : null })), { refused_total: 73 }, { failOn: 2 });
+  const s = await N.readEveryNote(a, 'job-9', big);
+  assert.equal(s.notes.length, 50);
+  assert.equal(s.rowsExact, false);
+  assert.equal(s.total, 73);
+  assert.equal(N.notesCountWords(s), 'Showing the first 50 of 73 notes.');
+  assert.match(N.notesText(s, 'stock.csv'), /^Notes from the import of stock\.csv\nShowing the first 50 of 73 notes\.\n/);
+  assert.deepEqual(N.fullCounts(s), { refusedRows: 50, siteNotes: 0, rowsExact: false, total: 73 });
+});
+
+test('with the job\'s total and every refused row read: exact, and the notes not shown are about single sites', async () => {
+  const staged = Array.from({ length: 1000 }, (_, i) => ({ row_no: 4000002 + i, kind: 'par', action: 'change', problem: i < 300 ? `Item ${i} is not on at Provo. Tick it there first.` : null }));
+  const kept = [...staged.slice(0, 49).map((r) => ({ row_no: r.row_no, error: r.problem })), { row_no: 5000009, location_id: 'site-p', error: 'Tick the recipe on at this site first.' }];
+  const s = await N.readEveryNote(apiWithJob(staged, { refused_total: 310 }), 'job-3', job(kept, { done: 1000 }));
+  assert.equal(s.notes.length, 301);
+  assert.equal(s.total, 310);
+  assert.equal(N.notesCountWords(s), 'Showing 301 of 310 notes. Every row that did not go in is here. The 9 not shown are about single sites.');
+  assert.deepEqual(N.fullCounts(s), { refusedRows: 300, siteNotes: 10, rowsExact: true, sitesExact: true, total: 310 });
+  // every note in hand: a plain, exact count
+  const all = await N.readEveryNote(apiWithJob(staged, { refused_total: 301 }), 'job-3', job(kept, { done: 1000 }));
+  assert.equal(N.notesCountWords(all), '301 notes.');
+  const one = await N.readEveryNote(apiWithJob(staged, { refused_total: 302 }), 'job-3', job(kept, { done: 1000 }));
+  assert.equal(N.notesCountWords(one), 'Showing 301 of 302 notes. Every row that did not go in is here. The 1 not shown is about a single site.');
+});
+
+test('no total, or one that cannot be right: the words are the old honest ones (the screen before the SQL runs)', async () => {
+  const staged = Array.from({ length: 60 }, (_, i) => ({ row_no: 1000002 + i, kind: 'item', action: 'new', problem: `Row problem ${i}.` }));
+  const kept = fiftyKept(50, 1);
+  const before = await N.readEveryNote(apiWithJob(staged, { refused: 50 }), 'job-4', job(kept));
+  assert.equal(before.total, null, 'a job counted before 20270128a has no total');
+  assert.equal(N.notesCountWords(before), '61 notes. Every row that did not go in is here. There may be more notes about single sites.');
+  const short = await N.readEveryNote(apiWithJob(staged, { refused_total: 12 }), 'job-4', job(kept));
+  assert.equal(short.total, null, 'a total below the notes in hand is no total');
+  const failed = await N.readEveryNote(apiWithJob(staged, { refused_total: 99 }, { failOn: 1 }), 'job-4', job(kept));
+  assert.equal(failed.total, null);
+  assert.equal(N.notesCountWords(failed), 'Showing the first 50 notes. There may be more.');
+});
+
+test('needCounts: under 50 notes one page is read for the job\'s counts only; without it nothing is read', async () => {
+  const small = job([{ row_no: 3000002, error: 'No price.' }]);
+  const a = apiWithJob([{ row_no: 3000002, kind: 'supplier_item', action: 'new', problem: 'No price.' }], { agreed_terms: 4, refused_total: 1 });
+  const s = await N.readEveryNote(a, 'job-5', small, { needCounts: true });
+  assert.equal(a.calls.length, 1);
+  assert.deepEqual(s.counts, { agreed_terms: 4, refused_total: 1 });
+  assert.deepEqual(s.notes, small.progress.refused, 'the notes are the kept ones, every one of them');
+  assert.equal(N.notesCountWords(s), '1 note.');
+  const b = apiWithJob([], {});
+  const t = await N.readEveryNote(b, 'job-5', small);
+  assert.equal(b.calls.length, 0);
+  assert.equal(t.counts, null);
+  const c = await N.readEveryNote(apiWithJob([], {}, { failOn: 1 }), 'job-5', small, { needCounts: true });
+  assert.equal(c.counts, null, 'a failed read: no counts, nothing claimed');
+  assert.ok(c.error);
 });

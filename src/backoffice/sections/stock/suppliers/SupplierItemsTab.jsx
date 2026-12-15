@@ -54,9 +54,9 @@ export default function SupplierItemsTab({ detail, reload }) {
   const [ticked, setTicked] = useState(() => new Set());
   const [modal, setModal] = useState(null); // 'prices' | 'import' | 'pause' | 'agreed'
   const [exporting, setExporting] = useState(false);
-  // the price list import running behind the tab (the strip): { queueId, jobId, fileName }
+  // the price list import running behind the tab (the strip): { queueId, jobId, fileName, agreedRows }
   const [bgImport, setBgImport] = useState(null);
-  const startBgImport = useCallback((v) => setBgImport(v && v.queueId != null ? { queueId: v.queueId, jobId: v.jobId || null, fileName: v.fileName || '' } : null), []);
+  const startBgImport = useCallback((v) => setBgImport(v && v.queueId != null ? { queueId: v.queueId, jobId: v.jobId || null, fileName: v.fileName || '', agreedRows: Number(v.agreedRows) || 0 } : null), []);
 
   const editor = sc.canEditCompany('purchasing');
   const canImport = editor && sc.canEditCompany('inventory');
@@ -149,7 +149,7 @@ export default function SupplierItemsTab({ detail, reload }) {
       </div>
 
       {bgImport && (
-        <ImportRunningStrip key={bgImport.queueId} queueId={bgImport.queueId} jobId={bgImport.jobId} fileName={bgImport.fileName}
+        <ImportRunningStrip key={bgImport.queueId} queueId={bgImport.queueId} jobId={bgImport.jobId} fileName={bgImport.fileName} agreedRows={bgImport.agreedRows}
           onFinished={(job) => { refresh(); reload?.(); if (job?.status === 'done') { const t = importFinishedToast(job, 'above the items'); showToast?.(t.words, t.tone); } }}
           onDismiss={() => setBgImport(null)} />
       )}

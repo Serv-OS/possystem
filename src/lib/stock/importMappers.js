@@ -11,6 +11,9 @@
 //   that much of another" (30 oz = 40 fl oz), one bridge a line: Item, This much, Unit, Equals, Equal unit.
 //   5.12.200 (migration 20261230a): a recipe's POS item (till_product: the product's name, or its id at
 //   a site) is now linked by the database on import, at each site of the row that has that product.
+//   20270128b: a supplier price row may carry Agreed until (a date, read the venue's way and sent as
+//   YYYY-MM-DD) and Allowed difference % (0 to 100), the pack sheet's two boxes for a supplier with
+//   agreed prices. The database refuses them for any other supplier, in words on the check screen.
 //   Nothing here writes or decides: the database checks every staged row (new, change, same, skip
 //   or problem) and the check screen shows its answer. These rules only read the file, match its
 //   headings to our fields, turn text into values ('1.38', '6 x 1L', 'Mon-Fri', '2pm') and say in
@@ -120,7 +123,7 @@ export function parseRatePercent(text) {
 export const CSV_COLUMNS = Object.freeze({
   items: Object.freeze({ required: ['name'], fields: ['name', 'category', 'base_unit', 'type', 'sku', 'barcode', 'purchase_vat', 'allergens', 'shelf_life_days', 'count_pack', 'count_pack_size', 'sites', 'site'] }),
   suppliers: Object.freeze({ required: ['name'], fields: ['name', 'email', 'phone', 'contact_name', 'payment_terms_days', 'account_number', 'min_order_value', 'delivery_days', 'cutoff_time', 'sites', 'site'] }),
-  supplier_items: Object.freeze({ required: ['supplier', 'item'], oneOf: ['pack_price', 'price_with_vat'], fields: ['supplier', 'item', 'item_sku', 'supplier_sku', 'supplier_product_name', 'pack_description', 'pack_size', 'pack_qty', 'inner_qty', 'inner_unit', 'base_unit', 'pack_price', 'price_with_vat', 'currency', 'purchase_vat', 'includes_vat', 'site', 'sites'] }),
+  supplier_items: Object.freeze({ required: ['supplier', 'item'], oneOf: ['pack_price', 'price_with_vat'], fields: ['supplier', 'item', 'item_sku', 'supplier_sku', 'supplier_product_name', 'pack_description', 'pack_size', 'pack_qty', 'inner_qty', 'inner_unit', 'base_unit', 'pack_price', 'price_with_vat', 'currency', 'purchase_vat', 'includes_vat', 'site', 'sites', 'agreed_until', 'allowed_diff_pct'] }),
   pars: Object.freeze({ required: ['item', 'site'], oneOf: ['par_level', 'reorder_point', 'min_level'], fields: ['item', 'item_sku', 'site', 'par_level', 'reorder_point', 'min_level'] }),
   recipes: Object.freeze({ required: ['name', 'ingredient', 'qty', 'unit'], fields: ['name', 'kind', 'type', 'ingredient', 'item_sku', 'qty', 'unit', 'usable_pct', 'order_types', 'yield_qty', 'yield_unit', 'made_item', 'sites', 'till_product', 'how'] }),
   // 5.12.100: a unit bridge of an item: this much of one unit = that much of another (weight, volume or count)
@@ -148,6 +151,7 @@ export const FIELD_WORDS = Object.freeze({
   kind: 'Kind', ingredient: 'Ingredient', qty: 'Amount', unit: 'Unit', usable_pct: 'Usable %', order_types: 'Order types',
   yield_qty: 'Yield', yield_unit: 'Yield unit', made_item: 'Made item', till_product: 'POS product',
   how: 'How',
+  agreed_until: 'Agreed until', allowed_diff_pct: 'Allowed difference %',
   from_qty: 'This much', from_unit: 'Unit', to_qty: 'Equals', to_unit: 'Equal unit',
 });
 
@@ -176,6 +180,13 @@ export function unusedWords(unknown) {
 }
 
 // -- headings each source uses (first match wins) ---------------------------------------------
+
+// 20270128b: the agreed price terms of a supplier pack, in the pack sheet's words first. Every source
+// reads them the same way: no system exports them, so they are columns a person adds to the file.
+const AGREED_ALIASES = Object.freeze({
+  agreed_until: ['agreed until', 'agreed price until', 'price agreed until', 'agreed to', 'agreement ends', 'price fixed until', 'fixed until'],
+  allowed_diff_pct: ['allowed difference %', 'allowed difference', 'allowed diff %', 'allowed diff', 'price tolerance %', 'price tolerance', 'tolerance %', 'tolerance'],
+});
 
 const CSV_ALIASES = {
   items: {
@@ -225,6 +236,7 @@ const CSV_ALIASES = {
     includes_vat: ['price includes vat', 'includes vat', 'inc vat'],
     site: ['site', 'location', 'at site'],
     sites: ['sites'],
+    ...AGREED_ALIASES,
   },
   pars: {
     item: ['item', 'item name', 'stock item', 'name'],
@@ -302,6 +314,7 @@ const NORY_ALIASES = {
     pack_price: ['price', 'pack price', 'price per pack', 'cost'],
     purchase_vat: ['vat', 'vat rate', 'tax'],
     site: ['location', 'site'],
+    ...AGREED_ALIASES,
   },
   pars: {
     item: ['item name', 'name', 'item'],
@@ -373,6 +386,7 @@ const MARKETMAN_ALIASES = {
     price_with_vat: ['price with vat'],
     purchase_vat: ['tax value', 'tax rate', 'vat', 'tax'],
     site: ['buyer name', 'buyer', 'location name', 'location'],
+    ...AGREED_ALIASES,
   },
   pars: {
     item: ['item name', 'inventory item name', 'inventory item', 'name'],
@@ -851,6 +865,38 @@ export function pctOf(text) {
   return v;
 }
 
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const monthOf = (w) => { const i = MONTHS.indexOf(String(w || '').slice(0, 3).toLowerCase()); return i < 0 ? null : i + 1; };
+const pad2 = (v) => String(v).padStart(2, '0');
+// 'YYYY-MM-DD' when the day is on the calendar (no 31 Feb, no month 13), else undefined
+function realDay(y, m, d) {
+  const yy = Number(y) < 100 ? 2000 + Number(y) : Number(y);
+  if (!Number.isInteger(yy) || !Number.isInteger(m) || !Number.isInteger(d) || yy < 2000 || yy > 2199) return undefined;
+  const t = new Date(Date.UTC(yy, m - 1, d));
+  if (t.getUTCFullYear() !== yy || t.getUTCMonth() !== m - 1 || t.getUTCDate() !== d) return undefined;
+  return `${yy}-${pad2(m)}-${pad2(d)}`;
+}
+
+/**
+ * 20270128b: a date as typed to 'YYYY-MM-DD'; null for empty; undefined when it is not a real day.
+ * '2027-03-31', '31 Mar 2027', 'Mar 31, 2027', 'March 31 2027' read the same everywhere. A day of
+ * numbers only reads the venue's way: '31/03/2027' (day first) at a UK venue, '03/31/2027' (month
+ * first) at a US one (currency USD), the way a spreadsheet there writes it. Years from 2000.
+ */
+export function dateOf(text, currency = null) {
+  const t = String(text ?? '').trim().replace(/\s+/g, ' ');
+  if (!t) return null;
+  let m = t.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
+  if (m) return realDay(m[1], Number(m[2]), Number(m[3]));
+  m = t.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2}|\d{4})$/);
+  if (m) return isUsSite(currency) ? realDay(m[3], Number(m[1]), Number(m[2])) : realDay(m[3], Number(m[2]), Number(m[1]));
+  m = t.match(/^(\d{1,2})(?:st|nd|rd|th)? ([a-z]+)\.?,? (\d{4})$/i);
+  if (m && monthOf(m[2])) return realDay(m[3], monthOf(m[2]), Number(m[1]));
+  m = t.match(/^([a-z]+)\.? (\d{1,2})(?:st|nd|rd|th)?,? (\d{4})$/i);
+  if (m && monthOf(m[1])) return realDay(m[3], monthOf(m[1]), Number(m[2]));
+  return undefined;
+}
+
 /** Order types as typed ('Takeaway; Delivery', 'dine-in, takeaway') to lower case words, once each; [] for empty. */
 export function orderTypesOf(text) {
   const out = [];
@@ -992,13 +1038,27 @@ function supplierItemData(r, problems, cur = null) {
   const currency = own && /^[A-Za-z]{3}$/.test(own) ? own.toUpperCase() : price.currency;
   if (own && !/^[A-Za-z]{3}$/.test(own)) say(problems, r._row, kind, `"${own}" is not a currency such as ${isUsSite(cur) ? 'USD' : 'GBP'}. Left empty.`);
   const described = str(r.pack_description) || str(r.pack_size) || `${packQty} x ${innerQty}${unit ? ` ${unit}` : ''}`;
+  // 20270128b: the agreed price terms, only when the file gives them (an empty cell leaves the pack as it is)
+  const until = dateOf(r.agreed_until, cur);
+  if (until === undefined) say(problems, r._row, kind, `"${r.agreed_until}" is not a date such as ${isUsSite(cur) ? '03/31/2027' : '31/03/2027'}. Agreed until is left empty.`);
+  const allowed = pctOf(r.allowed_diff_pct);
+  if (Number.isNaN(allowed)) say(problems, r._row, kind, `"${r.allowed_diff_pct}" is not a number from 0 to 100. Allowed difference is left empty.`);
   return {
     supplier: str(r.supplier), item: str(r.item), item_sku: str(r.item_sku), supplier_sku: str(r.supplier_sku),
     supplier_product_name: str(r.supplier_product_name), pack_description: described,
     pack_qty: packQty, inner_qty: innerQty, inner_unit: unit,
     pack_price: Number.isFinite(price.amount) ? price.amount : null, currency: currency || null,
     purchase_vat_rate: Number.isNaN(vat) ? null : vat, price_includes_tax: inc === true, site: str(r.site),
+    ...(until ? { agreed_until: until } : {}),
+    ...(allowed !== null && !Number.isNaN(allowed) ? { allowed_diff_pct: allowed } : {}),
   };
+}
+
+/** 20270128b: how many staged supplier price rows carry agreed price terms (the import says what became of them). */
+export function agreedRowCount(rows) {
+  return (rows || []).filter((r) => r && r.kind === 'supplier_item' && r.data
+    && ((r.data.agreed_until !== undefined && r.data.agreed_until !== null && r.data.agreed_until !== '')
+      || (r.data.allowed_diff_pct !== undefined && r.data.allowed_diff_pct !== null && r.data.allowed_diff_pct !== ''))).length;
 }
 
 function parData(r, problems) {
