@@ -626,3 +626,69 @@ test('manager-approve po.receive: Receive again from a sheet opened afresh (no r
   assert.equal(db.tables.deliveries.length, 1);
   assert.equal(db.tables.purchase_orders.find((p) => p.id === RPO).status, 'RECEIVED');
 });
+
+// -- 15 Dec 2026 (review): Receive again from a sheet opened afresh keeps what was booked. The stand in
+// stock_receive books each key once into stock_movements, as the database does. --
+const RLINE2 = '70000000-0000-4000-8000-0000000000b7';
+function bookingDb(fail) {
+  const t = receiveTables('GBP');
+  t.po_lines.push({ id: RLINE2, po_id: RPO, location_id: L1, inventory_item_id: ITEM, description: 'Rye flour', qty_packs: 3, qty_received: 0, pack_qty: 1, inner_qty: 500, inner_unit: 'g', unit_price: 1, sort_order: 1 });
+  t.stock_movements = [];
+  return makeDb({
+    tables: t, users: USERS, fail,
+    rpc: {
+      stock_receive: (args) => {
+        for (const l of args.p_lines || []) {
+          if (t.stock_movements.some((m) => m.idempotency_key === l.key)) continue;
+          t.stock_movements.push({ location_id: args.p_location_id, idempotency_key: l.key, qty_base: l.qty_base, inventory_item_id: l.item_id });
+        }
+        return { data: { ok: true }, error: null };
+      },
+    },
+  });
+}
+// the phone's sheet as it opens afresh from the snapshot's lines (src/lib/manager/kitchen.js phoneReceiveSeed)
+const { phoneReceiveSeed } = await import('../manager/kitchen.js');
+const sheetOf = (db) => phoneReceiveSeed(db.tables.po_lines.filter((l) => l.po_id === RPO).map((l) => ({ id: l.id, qtyPacks: l.qty_packs, qtyReceived: l.qty_received, unitPrice: l.unit_price })));
+const sheetReceipts = (recv) => Object.entries(recv).map(([id, v]) => ({ line_id: id, qty_packs: Number(v.qtyPacks) || 0, unit_price: v.unitPrice }));
+
+test('manager-approve po.receive: a sheet opened afresh after a line did not save keeps the line that came; no balance order for goods in stock', async () => {
+  const fail = { 'po_lines:update': (rows) => (rows.some((r) => r.id === RLINE2) ? 'error' : null) };
+  const db = bookingDb(fail);
+  dbs[ENV.SUPABASE_URL] = db;
+  const body = (receipts, extra = {}) => ({ action: 'po.receive', ops_location_id: L1, target_id: RPO, pin: '2222', temperature_c: 4, receipts, ...extra });
+  const first = await answer(await post(approveFn, body([{ line_id: RLINE, qty_packs: 2, unit_price: 2 }, { line_id: RLINE2, qty_packs: 3, unit_price: 1 }]), { token: 'tok-dev' }));
+  assert.deepEqual([first.body.ok, first.body.stock_booked], [false, true]);
+  delete fail['po_lines:update'];
+  // the sheet is opened afresh: Flour (saved) starts at its 2 packs booked, locked; it used to start at 0
+  const recv = sheetOf(db);
+  assert.deepEqual(recv[RLINE], { qtyPacks: 2, unitPrice: 2, booked: true });
+  assert.deepEqual(recv[RLINE2], { qtyPacks: 3, unitPrice: 1 }, 'Rye flour did not save: what is still to come (the server finds its key)');
+  const again = await answer(await post(approveFn, body(sheetReceipts(recv)), { token: 'tok-dev' }));
+  assert.equal(again.body.ok, true, JSON.stringify(again.body));
+  assert.deepEqual(db.tables.po_lines.filter((l) => l.po_id === RPO).map((l) => [l.description, l.qty_received]), [['Flour', 2], ['Rye flour', 3]]);
+  assert.equal(db.tables.purchase_orders.find((p) => p.id === RPO).status, 'RECEIVED');
+  assert.equal(db.tables.purchase_orders.filter((p) => p.reference === 'PO-9 balance').length, 0, 'nothing short');
+  assert.equal(stockCalls(db).length, 1, 'nothing booked twice: every key was booked by the first try');
+  assert.equal(again.body.kept_booked, undefined, 'the figures sent were the booked ones');
+});
+
+test('manager-approve po.receive: a figure changed after the stock was booked never changes the line; the answer says so', async () => {
+  const fail = { 'purchase_orders:update': () => 'error' };
+  const db = bookingDb(fail);
+  dbs[ENV.SUPABASE_URL] = db;
+  const body = (receipts) => ({ action: 'po.receive', ops_location_id: L1, target_id: RPO, pin: '2222', temperature_c: 4, receipts });
+  const first = await answer(await post(approveFn, body([{ line_id: RLINE, qty_packs: 2, unit_price: 2 }, { line_id: RLINE2, qty_packs: 1, unit_price: 1 }]), { token: 'tok-dev' }));
+  assert.deepEqual([first.body.ok, first.body.stock_booked], [false, true]);
+  delete fail['purchase_orders:update'];
+  // an older phone (or a typed change) sends 0 for Flour and 3 for Rye flour
+  const again = await answer(await post(approveFn, body([{ line_id: RLINE, qty_packs: 0, unit_price: 2 }, { line_id: RLINE2, qty_packs: 3, unit_price: 1 }]), { token: 'tok-dev' }));
+  assert.equal(again.body.ok, true, JSON.stringify(again.body));
+  assert.deepEqual(db.tables.po_lines.filter((l) => l.po_id === RPO).map((l) => [l.description, l.qty_received]), [['Flour', 2], ['Rye flour', 1]], 'what was booked');
+  const bal = db.tables.purchase_orders.filter((p) => p.reference === 'PO-9 balance');
+  assert.equal(bal.length, 1);
+  assert.deepEqual(db.tables.po_lines.filter((l) => l.po_id === bal[0].id).map((l) => [l.description, l.qty_packs]), [['Rye flour', 2]], 'only what is really still to come');
+  assert.deepEqual(again.body.kept_booked, ['Flour', 'Rye flour']);
+  assert.equal(again.body.kept_words, 'Flour and Rye flour were already booked into stock, so they keep the packs booked then.');
+  assert.equal(stockCalls(db).length, 1);
+});

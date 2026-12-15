@@ -12,6 +12,11 @@
 // balance order), on the Back Office panel's path and the Ops tablet's (ops/data.js checkDelivery). The
 // fake database can refuse a write (db.fail) and, as supabase-js does, hands back the rows an update
 // wrote when .select() follows it.
+// 15 Dec 2026 (review): the fake stock_receive books each key po:<order>:<line> once into stock_movements, as
+// the database does (a key it has is skipped), so a receive tried again, on the same screen or a screen
+// opened afresh (receiveSeed over the order lines as the panel reads them, bookedOnOrder), is proven to keep
+// what was booked: a line that came is never written as 0 received or put on a balance order, a changed
+// figure never changes a booked line, and a balance order whose lines do not save leaves no empty order.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -100,9 +105,23 @@ class Q {
 function fakeDb(tables, fail = {}) {
   const db = { tables, log: [], rpcs: [], fail };
   db.from = (t) => new Q(db, t);
-  db.rpc = async (name, args) => { db.rpcs.push({ name, args }); return name === 'stock_receive' ? { data: { ok: true }, error: null } : { data: null, error: { message: `Could not find the function ${name}`, code: 'PGRST202' } }; };
+  db.rpc = async (name, args) => {
+    db.rpcs.push({ name, args });
+    if (name !== 'stock_receive') return { data: null, error: { message: `Could not find the function ${name}`, code: 'PGRST202' } };
+    // each key is booked once (stock_movements.idempotency_key is unique; _stock_receive_lines skips a key it has)
+    const mv = (db.tables.stock_movements ??= []);
+    const out = [];
+    for (const l of args.p_lines || []) {
+      if (mv.some((m) => m.location_id === args.p_location_id && m.idempotency_key === l.key)) { out.push({ key: l.key, duplicate: true }); continue; }
+      mv.push({ id: `mv-${++seq}`, location_id: args.p_location_id, idempotency_key: l.key, inventory_item_id: l.item_id, qty_base: l.qty_base, movement_type: 'PURCHASE_RECEIPT' });
+      out.push({ key: l.key, duplicate: false });
+    }
+    return { data: { ok: true, lines: out }, error: null };
+  };
   return db;
 }
+// what is in stock: base units by item, from the movements booked
+const onHand = (db) => (db.tables.stock_movements || []).reduce((m, x) => ({ ...m, [x.inventory_item_id]: (m[x.inventory_item_id] || 0) + x.qty_base }), {});
 const order = () => ({
   purchase_orders: [{ id: 'po-1', location_id: 'loc-1', supplier_id: 'sup-1', reference: 'PO-1', status: 'SENT' }],
   po_lines: [
@@ -116,8 +135,8 @@ const order = () => ({
   suppliers: [{ id: 'sup-1', company_ref: null }],
 });
 
-const { receivePurchaseOrder } = await import('./purchasing.js');
-const { receiptsOf, askedByLine, receivedWords } = await import('./receiveRules.js');
+const { receivePurchaseOrder, bookedOnOrder } = await import('./purchasing.js');
+const { receiptsOf, askedByLine, receivedWords, receiveSeed } = await import('./receiveRules.js');
 const { outstandingOnOrder } = await import('./onOrder.js');
 
 test('Not coming: the packs asked as a credit are left off the balance order; nothing else is', async () => {
@@ -212,13 +231,15 @@ test('an order line that does not save: the stock is booked, the order stays ope
   assert.equal(db.rpcs.filter((x) => x.name === 'stock_receive').length, 1, 'the stock of every line went in one call');
   assert.equal(db.tables.purchase_orders.find((p) => p.id === 'po-1').status, 'SENT', 'the order is not closed');
   assert.equal(db.tables.purchase_orders.length, 1, 'no balance order (a second try would make a second one)');
-  // Finish again with the same figures: the same stock keys (the database books each key once), every line, the order, one balance order
+  // Finish again with the same figures: every line is booked already (Milk saved, Flour found by its stock key), so
+  // nothing goes to the stock call again; every line, the order, one balance order
   delete fail['po_lines:update'];
   const again = await receivePurchaseOrder('po-1', 'loc-1', receiptsOf(lines, got));
   assert.equal(again.error, null);
   const calls = db.rpcs.filter((x) => x.name === 'stock_receive');
-  assert.equal(calls.length, 2);
-  assert.deepEqual(keysOf(calls[1]), keysOf(calls[0]), 'the same po:<order>:<line> keys: nothing is booked twice');
+  assert.equal(calls.length, 1, 'nothing is booked twice: no second stock call');
+  assert.deepEqual(keysOf(calls[0]), ['po:po-1:l-milk', 'po:po-1:l-flour']);
+  assert.deepEqual(onHand(db), { milk: 3, flour: 16 });
   assert.deepEqual(db.tables.po_lines.filter((l) => l.po_id === 'po-1').map((l) => [l.description, l.qty_received]), [['Milk', 3], ['Flour', 1]]);
   assert.equal(db.tables.purchase_orders.find((p) => p.id === 'po-1').status, 'RECEIVED');
   assert.equal(db.tables.purchase_orders.filter((p) => p.reference === 'PO-1 balance').length, 1, 'one balance order for the flour still to come');
@@ -285,7 +306,8 @@ test('the Ops tablet: Accept whose order did not save keeps ONE goods in record,
   assert.equal(again.error, null);
   assert.equal(db.tables.deliveries.length, 1, 'never a second goods in check');
   const calls = db.rpcs.filter((x) => x.name === 'stock_receive');
-  assert.deepEqual(keysOf(calls[calls.length - 1]).filter((k) => k.endsWith('l-flour')), ['po:po-1:l-flour'], 'only the line not marked yet is sent again, under its own key');
+  assert.equal(calls.length, 1, 'both keys were booked by the first Accept: nothing is sent again');
+  assert.deepEqual(onHand(db), { milk: 3, flour: 32 });
   assert.equal(db.tables.purchase_orders.find((p) => p.id === 'po-1').status, 'RECEIVED');
   assert.deepEqual(db.tables.po_lines.map((l) => [l.description, l.qty_received]), [['Milk', 3], ['Flour', 2]]);
   // a delivery id of another order is never taken over: a new record is made
@@ -313,4 +335,130 @@ test('the Ops tablet: Accept again after the screen was left (no id) finishes th
   assert.match(ops, /const \[bookedId, setBookedId\] = useState\(row\.delivery\?\.status === 'accepted' \? row\.delivery\.id : null\);/);
   assert.match(ops, /disabled=\{busy \|\| !!bookedId\}/);
   assert.match(ops, /deliveryId: bookedId,/);
+});
+
+// ── 15 Dec 2026 (review): Finish again from a screen opened afresh keeps what was booked ───────────
+// The panel opened again reads the order lines (qty_draft never set by Finish) and what each line has in
+// stock, and seeds its boxes exactly as ReceivePanel does: receiveSeed(lines, await bookedOnOrder(...)).
+const reopen = async (db) => {
+  const rows = db.tables.po_lines.filter((l) => l.po_id === 'po-1').map((l) => ({ ...l }));
+  return { rows, got: receiveSeed(rows, await bookedOnOrder('po-1', 'loc-1', rows)) };
+};
+const lineFigures = (db) => db.tables.po_lines.filter((l) => l.po_id === 'po-1').map((l) => [l.description, l.qty_received]);
+const onOrderNow = (db) => outstandingOnOrder(db.tables.purchase_orders.map((p) => ({
+  id: p.id, status: p.status, createdAt: '2026-12-15',
+  lines: db.tables.po_lines.filter((l) => l.po_id === p.id).map((l) => ({ inventoryItemId: l.inventory_item_id, qtyPacks: l.qty_packs, qtyReceived: l.qty_received, packQty: l.pack_qty, innerQty: l.inner_qty, innerUnit: l.inner_unit })),
+})), { milk: { baseUnit: 'l' }, flour: { baseUnit: 'kg' } }).byItem;
+
+test('reopened after a line did not save: the line that saved keeps its packs, no balance order for goods in stock', async () => {
+  const fail = { 'po_lines:update': flourLine };
+  const db = (globalThis.__fakeDb = fakeDb(order(), fail));
+  const lines = db.tables.po_lines.map((l) => ({ ...l }));
+  const first = await receivePurchaseOrder('po-1', 'loc-1', receiptsOf(lines, { 'l-milk': { qty: '3', price: '4' }, 'l-flour': { qty: '2', price: '9' } }));
+  assert.equal(first.error?.stockBooked, true);
+  delete fail['po_lines:update'];
+  // the panel is closed and opened again: Milk saved, Flour is found by its stock key; both start booked, locked
+  const { rows, got } = await reopen(db);
+  assert.deepEqual(got, { 'l-milk': { qty: '3', price: '4', booked: true }, 'l-flour': { qty: '2', price: '9', booked: true } }, 'never 0 for a line that came');
+  const r = await receivePurchaseOrder('po-1', 'loc-1', receiptsOf(rows, got));
+  assert.equal(r.error, null);
+  assert.deepEqual(lineFigures(db), [['Milk', 3], ['Flour', 2]]);
+  const po = db.tables.purchase_orders.find((p) => p.id === 'po-1');
+  assert.deepEqual([po.status, po.subtotal], ['RECEIVED', 30], 'the order total is what came');
+  assert.equal(db.tables.purchase_orders.length, 1, 'no balance order: nothing is short');
+  assert.deepEqual(onHand(db), { milk: 3, flour: 32 }, 'booked once');
+  assert.deepEqual(onOrderNow(db), {}, 'nothing counts as on order');
+  assert.equal(receivedWords(r.data), 'Received into stock.');
+});
+
+test('reopened after the order did not close: both lines keep their packs; the order total is right', async () => {
+  const fail = { 'purchase_orders:update': () => 'error' };
+  const db = (globalThis.__fakeDb = fakeDb(order(), fail));
+  const lines = db.tables.po_lines.map((l) => ({ ...l }));
+  const first = await receivePurchaseOrder('po-1', 'loc-1', receiptsOf(lines, { 'l-milk': { qty: '3', price: '4' }, 'l-flour': { qty: '1', price: '9' } }));
+  assert.equal(first.error?.stockBooked, true);
+  delete fail['purchase_orders:update'];
+  const { rows, got } = await reopen(db);
+  assert.deepEqual([got['l-milk'], got['l-flour']], [{ qty: '3', price: '4', booked: true }, { qty: '1', price: '9', booked: true }]);
+  const r = await receivePurchaseOrder('po-1', 'loc-1', receiptsOf(rows, got));
+  assert.equal(r.error, null);
+  assert.deepEqual(lineFigures(db), [['Milk', 3], ['Flour', 1]]);
+  assert.equal(db.tables.purchase_orders.find((p) => p.id === 'po-1').subtotal, 21);
+  const bal = db.tables.purchase_orders.filter((p) => p.reference === 'PO-1 balance');
+  assert.equal(bal.length, 1, 'one balance order, for the flour still to come only');
+  assert.deepEqual(db.tables.po_lines.filter((l) => l.po_id === bal[0].id).map((l) => [l.description, l.qty_packs]), [['Flour', 1]]);
+  assert.deepEqual(onHand(db), { milk: 3, flour: 16 });
+  assert.deepEqual(onOrderNow(db), { flour: 16 });
+});
+
+test('the Ops tablet Accept booked the stock, then Back Office finishes it: nothing comes back as 0 received', async () => {
+  const fail = { 'po_lines:update': flourLine };
+  const db = (globalThis.__fakeDb = fakeDb({ ...order(), deliveries: [] }, fail));
+  const first = await checkDelivery({ poId: 'po-1', supplierId: 'sup-1', temperatureC: 4, accept: true, operatorName: 'Sam' }, 'loc-1');
+  assert.equal(first.error?.stockBooked, true);
+  delete fail['po_lines:update'];
+  const { rows, got } = await reopen(db);
+  assert.deepEqual([got['l-milk'].qty, got['l-flour'].qty, got['l-milk'].booked, got['l-flour'].booked], ['3', '2', true, true]);
+  const r = await receivePurchaseOrder('po-1', 'loc-1', receiptsOf(rows, got));
+  assert.equal(r.error, null);
+  assert.deepEqual(lineFigures(db), [['Milk', 3], ['Flour', 2]]);
+  assert.equal(db.tables.purchase_orders.length, 1, 'no balance order');
+  assert.deepEqual(onHand(db), { milk: 3, flour: 32 });
+});
+
+test('a changed figure never changes a booked line: the order keeps what the stock holds, and the words say so', async () => {
+  const fail = { 'po_lines:update': (rows) => (rows.some((r) => r.id === 'l-milk') ? 'error' : null) };
+  const db = (globalThis.__fakeDb = fakeDb(order(), fail));
+  const lines = db.tables.po_lines.map((l) => ({ ...l }));
+  const first = await receivePurchaseOrder('po-1', 'loc-1', receiptsOf(lines, { 'l-milk': { qty: '3', price: '4' }, 'l-flour': { qty: '2', price: '9' } }));
+  assert.equal(first.error?.stockBooked, true);
+  delete fail['po_lines:update'];
+  // a screen that could not read the stock (or an older one) shows Milk as still to come; 2 is typed, and 0 for Flour
+  const r = await receivePurchaseOrder('po-1', 'loc-1', receiptsOf(lines, { 'l-milk': { qty: '2', price: '5' }, 'l-flour': { qty: '0', price: '9' } }));
+  assert.equal(r.error, null);
+  assert.deepEqual(lineFigures(db), [['Milk', 3], ['Flour', 2]], 'Milk: the 3 packs booked (found by its key); Flour: its saved 2');
+  assert.equal(db.tables.po_lines.find((l) => l.id === 'l-milk').unit_price, 5, 'a line whose order line never saved takes the price sent now');
+  assert.equal(db.tables.purchase_orders.length, 1, 'no balance order for goods in stock');
+  assert.deepEqual(onHand(db), { milk: 3, flour: 32 });
+  assert.deepEqual(r.data.keptBooked, ['Milk', 'Flour']);
+  assert.equal(receivedWords(r.data), 'Received into stock. Milk and Flour were already booked into stock, so they keep the packs booked then.');
+  assert.doesNotMatch(receivedWords(r.data), /[–—]|\btill\b/i);
+});
+
+test('a balance order whose lines do not save leaves no empty SENT order behind (the budget never counts it)', async () => {
+  const db = (globalThis.__fakeDb = fakeDb(order(), { 'po_lines:insert': () => 'error' }));
+  const lines = db.tables.po_lines.map((l) => ({ ...l }));
+  const r = await receivePurchaseOrder('po-1', 'loc-1', receiptsOf(lines, { 'l-milk': { qty: '3', price: '4' }, 'l-flour': { qty: '1', price: '9' } }));
+  assert.equal(r.error, null);
+  assert.deepEqual([r.data.balanceFailed, r.data.balancePoId], [1, null]);
+  assert.deepEqual(db.tables.purchase_orders.map((p) => [p.reference, p.status]), [['PO-1', 'RECEIVED']], 'only the received order: no SENT balance order with no lines');
+  // the spend the budget counts (SENT, PARTIAL, RECEIVED subtotals) is what came, nothing more
+  assert.equal(db.tables.purchase_orders.filter((p) => ['SENT', 'PARTIAL', 'RECEIVED'].includes(p.status)).reduce((s, p) => s + (Number(p.subtotal) || 0), 0), 21);
+  assert.equal(receivedWords(r.data), 'Received into stock. The balance order for 1 short line could not be made, so it is not on order. Order it on the Order pad.');
+  // an earlier balance order with the same reference that has lines is never taken away
+  const db2 = (globalThis.__fakeDb = fakeDb({ ...order(), purchase_orders: [...order().purchase_orders, { id: 'po-old', location_id: 'loc-1', supplier_id: 'sup-1', reference: 'PO-1 balance', status: 'SENT' }],
+    po_lines: [...order().po_lines, { id: 'l-old', location_id: 'loc-1', po_id: 'po-old', inventory_item_id: 'milk', description: 'Milk', qty_packs: 1, pack_qty: 1, inner_qty: 1, inner_unit: 'l', unit_price: 4, qty_received: 0 }] },
+  { 'po_lines:insert': () => 'error' }));
+  const lines2 = db2.tables.po_lines.filter((l) => l.po_id === 'po-1').map((l) => ({ ...l }));
+  await receivePurchaseOrder('po-1', 'loc-1', receiptsOf(lines2, { 'l-milk': { qty: '3', price: '4' }, 'l-flour': { qty: '1', price: '9' } }));
+  assert.deepEqual(db2.tables.purchase_orders.filter((p) => p.reference === 'PO-1 balance').map((p) => p.id), ['po-old']);
+});
+
+test('the receive panel and the phone keep the booked figures (source)', () => {
+  const panel = fs.readFileSync(new URL('../../backoffice/sections/purchasing/ReceivePanel.jsx', import.meta.url), 'utf8');
+  assert.match(panel, /const receipts = retry \|\| receiptsOf\(lines, got, asked\);/, 'Finish again sends exactly the receipts of the try whose stock was booked');
+  assert.match(panel, /if \(e\) \{ if \(e\.stockBooked\) setRetry\(receipts\); setError\(e\); return; \}/);
+  assert.equal((panel.match(/disabled=\{fixed\(l\.id\)\}/g) || []).length, 2, 'the packs and the price box are locked');
+  assert.match(panel, /const booked = r\.error \? \{\} : await bookedOnOrder\(po\.po_id, loc, r\.data \|\| \[\]\);/);
+  const phone = fs.readFileSync(new URL('../../surfaces/manager/ManagerKitchen.jsx', import.meta.url), 'utf8');
+  assert.match(phone, /setRecv\(sent\[d\.id\] \? recvFromReceipts\(sent\[d\.id\], d\.orderLines\) : phoneReceiveSeed\(d\.orderLines\)\);/);
+  assert.match(phone, /const receipts = sent\[d\.id\] \|\| \(d\.orderLines \|\| \[\]\)\.map/);
+  assert.match(phone, /setSent\(\(m\) => \(\{ \.\.\.m, \[d\.id\]: receipts \}\)\);/);
+  assert.match(phone, /\{stepBtn\(\(\) => stepRecv\(l, -1\), '−', locked\)\}/);
+  assert.match(phone, /\{numInput\(rv\.qtyPacks, \(v\) => setRecvLine\(l\.id, 'qtyPacks', v\), 56, \{\}, locked\)\}/);
+  assert.match(phone, /accepted: \['Not finished', 'var\(--orn\)'\]/, 'an open order whose stock is booked never says Arrived');
+  assert.doesNotMatch(phone, /outstandingOf\(l\), unitPrice: l\.unitPrice/, 'never seeded with what is still to come for a booked line');
+  const ops = fs.readFileSync(new URL('../../surfaces/OperationsSurface.jsx', import.meta.url), 'utf8');
+  assert.match(ops, /<Pill state="due">Not finished: press Accept<\/Pill>/);
+  assert.match(ops, /d\.delivery\.status === 'pending' \|\| d\.delivery\.status === 'accepted'\)\.length/, 'the home badge counts it');
 });

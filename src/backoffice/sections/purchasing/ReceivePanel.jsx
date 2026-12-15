@@ -28,6 +28,12 @@
 // save says so in the panel (receivePurchaseOrder, stockBooked) and the panel stays open with the same
 // figures, so Finish again finishes it with no stock booked twice. A balance order that did not save is
 // a warning toast that says the short lines are not on order (receivedWords, receivedTone).
+//
+// Review fixes (15 Dec 2026): after a Finish that booked the stock but did not finish the order, every box,
+// Not coming, Add a line and Save for later are locked and Finish again sends exactly the receipts of that
+// try (retry), so the order can never disagree with the stock. A panel opened afresh on such an order reads
+// what each line already has in stock (bookedOnOrder) and starts those lines with it, locked, where they
+// used to start at 0 and be written as 0 received with their packs on a balance order.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../../../store';
@@ -36,13 +42,13 @@ import { reportSave } from '../../../lib/saveHealth';
 import { stockApi } from '../../../lib/stock/stockApi';
 import { fetchInventoryItems } from '../../../lib/stock/data';
 import { pickSupplierProduct } from '../../../lib/stock/costing';
-import { receivePurchaseOrder, savePartReceive, attachInvoiceToPO, supplierIsInternal, KITCHEN_RECEIVE_WORDS } from '../../../lib/stock/purchasing';
+import { receivePurchaseOrder, savePartReceive, attachInvoiceToPO, supplierIsInternal, bookedOnOrder, KITCHEN_RECEIVE_WORDS } from '../../../lib/stock/purchasing';
 import { areasReady, fetchAreas } from '../../../lib/stock/areas';
 import { moneyWords } from '../../../lib/stock/purchasingRules';
 import { SUBSTITUTE_NOTICE } from '../../../lib/stock/purchasingWords';
 import {
   receiveSeed, landingChoice, areaIdOf, receiveBlock, lineMarks, receiptsOf, receivedWords, receivedTone, receiveTempRule, receiveTempCheck, tooWarmHint,
-  askedByLine, notComingLeft, notComingOf, RECEIVE_INTRO, LANDS_IN_HINT,
+  askedByLine, notComingLeft, notComingOf, RECEIVE_INTRO, LANDS_IN_HINT, BOOKED_LINE_WORDS, BOOKED_ORDER_WORDS, RETRY_LOCKED_WORDS,
 } from '../../../lib/stock/receiveRules';
 import NumberField from '../../../components/NumberField';
 import { Sheet, Btn, Field, TableWrap, Th, Td, Notice, ErrorLine, EmptyLine, uiSv as ui } from '../stock/stockUi';
@@ -78,6 +84,7 @@ export default function ReceivePanel({ po, onDone, onClose }) {
   const [asked, setAsked] = useState({});      // line id -> packs already asked as not coming (a credit request)
   const raising = useRef(new Set());           // lines whose Not coming is being saved (a second tap does nothing)
   const [landArea, setLandArea] = useState(''); // where it lands; '' = each item's own area
+  const [retry, setRetry] = useState(null);     // the receipts of a Finish that booked the stock but did not finish: Finish again sends these
 
   // Lands in: the site's areas, the receiving area picked first, for every company. Before the areas
   // migration, or when the read fails, there is no choice and the database decides, as before.
@@ -105,8 +112,12 @@ export default function ReceivePanel({ po, onDone, onClose }) {
       if (!on) return;
       const sid = head.data?.supplier_id || null;
       setSupplierId(sid);
+      // a line booked by an earlier Finish starts with the packs booked then, locked (a failed read: the
+      // lines' own qty_received still marks the ones that saved)
+      const booked = r.error ? {} : await bookedOnOrder(po.po_id, loc, r.data || []);
+      if (!on) return;
       setLines(r.data || []); setError(r.error || null);
-      setGot(receiveSeed(r.data));
+      setGot(receiveSeed(r.data, booked));
       // a screen that did not say whether this is a central kitchen order: ask once
       if (po.internal == null && sid) supplierIsInternal(sid).then((k) => { if (on && k) setInternal(true); }).catch(() => {});
       // the packs already asked as not coming on this order (the panel opened again, after Save for later):
@@ -123,6 +134,9 @@ export default function ReceivePanel({ po, onDone, onClose }) {
   const marks = (l) => lineMarks(l, got[l.id]);
   const total = useMemo(() => (lines || []).reduce((s, l) => s + (Number(got[l.id]?.qty) || 0) * (Number(got[l.id]?.price) || 0), 0), [lines, got]);
   const set = (id, k, v) => setGot((g) => ({ ...g, [id]: { ...g[id], [k]: v } }));
+  // a box that cannot change: every box once a Finish booked the stock (retry), and a line booked before
+  const fixed = (id) => !!retry || !!got[id]?.booked;
+  const anyBooked = (lines || []).some((l) => got[l.id]?.booked);
 
   const saveLater = async () => {
     setBusy(true);
@@ -137,11 +151,14 @@ export default function ReceivePanel({ po, onDone, onClose }) {
     if (block?.code === 'kitchen') { showToast?.(KITCHEN_RECEIVE_WORDS, 'error'); return; }
     if (block) { setError(new Error(block.words)); return; }
     setBusy(true); setError(null);
-    const { error: e, data } = await receivePurchaseOrder(po.po_id, loc, receiptsOf(lines, got, asked), { areaId: areaIdOf(landArea) });
+    // Finish again after the stock was booked: exactly the receipts of that try, never the boxes as changed since
+    const receipts = retry || receiptsOf(lines, got, asked);
+    const { error: e, data } = await receivePurchaseOrder(po.po_id, loc, receipts, { areaId: areaIdOf(landArea) });
     reportSave('goods receipt', e);
     setBusy(false);
-    // the stock booked but the order not updated (e.stockBooked): the panel stays open with the same figures
-    if (e) { setError(e); return; }
+    // the stock booked but the order not updated (e.stockBooked): the panel stays open with the same
+    // figures, locked, and Finish again sends them
+    if (e) { if (e.stockBooked) setRetry(receipts); setError(e); return; }
     showToast?.(receivedWords(data), receivedTone(data), receivedTone(data) === 'warning' ? 12000 : undefined);
     onDone?.();
   };
@@ -192,30 +209,33 @@ export default function ReceivePanel({ po, onDone, onClose }) {
       footer={<>
         <span style={{ fontSize:16 }}>Received value <b>{moneyWords(total, symbol)}</b> {tw.exTax}</span>
         <span style={{ marginLeft: 'auto' }} />
-        <Btn disabled={busy} onClick={saveLater}>Save for later</Btn>
+        <Btn disabled={busy || !!retry || anyBooked} onClick={saveLater}>Save for later</Btn>
         <Btn kind="primary" disabled={busy || !lines?.length || t.tooWarm} onClick={finish}>{busy ? 'Saving…' : 'Finish'}</Btn>
       </>}>
       {internal && <div style={{ marginBottom: 12 }}><Notice tone="warn">{KITCHEN_RECEIVE_WORDS}</Notice></div>}
       <div style={{ ...ui.sub, marginBottom: 12 }}>{RECEIVE_INTRO}</div>
       <ErrorLine error={error} />
+      {retry && <div style={{ marginBottom: 12 }}><Notice tone="warn">{RETRY_LOCKED_WORDS}</Notice></div>}
+      {!retry && anyBooked && <div style={{ marginBottom: 12 }}><Notice tone="warn">{BOOKED_ORDER_WORDS}</Notice></div>}
       {lines === null ? <EmptyLine>Loading…</EmptyLine> : (
         <TableWrap minWidth={680}>
           <thead><tr><Th>Item</Th><Th right>Ordered</Th><Th right>Received (packs)</Th><Th right>Price a pack</Th><Th> </Th></tr></thead>
           <tbody>
             {lines.map((l) => {
               const m = marks(l);
-              const left = subs.has(l.id) ? 0 : notComingLeft(l, got[l.id], asked[l.id]);
+              const left = subs.has(l.id) || retry ? 0 : notComingLeft(l, got[l.id], asked[l.id]);
               const gone = notComingOf(l, got[l.id], asked[l.id]);
               return (
                 <tr key={l.id}>
                   <Td>{l.description}{subs.has(l.id) && <div style={{ fontSize:15, color: WARN, marginTop: 3 }}>{SUBSTITUTE_NOTICE}</div>}</Td>
                   <Td num grey>{packsWords(Number(l.qty_packs))}</Td>
                   <Td right>
-                    <NumberField width={104} unit="packs" value={got[l.id]?.qty ?? ''} onChange={(v) => set(l.id, 'qty', v)} tone={m.short > 0 && !subs.has(l.id) ? 'warn' : undefined} ariaLabel={`Received packs, ${l.description}`} title="Packs received" />
+                    <NumberField width={104} unit="packs" value={got[l.id]?.qty ?? ''} onChange={(v) => set(l.id, 'qty', v)} disabled={fixed(l.id)} tone={m.short > 0 && !subs.has(l.id) ? 'warn' : undefined} ariaLabel={`Received packs, ${l.description}`} title="Packs received" />
                     {m.short > 0 && !subs.has(l.id) && <div style={{ fontSize:15, color: WARN, marginTop: 3 }}>{packsWords(m.short)} short</div>}
+                    {got[l.id]?.booked && <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 3 }}>{BOOKED_LINE_WORDS}</div>}
                   </Td>
                   <Td right>
-                    <NumberField width={112} unit="a pack" value={got[l.id]?.price ?? ''} onChange={(v) => set(l.id, 'price', v)} tone={m.priceChanged ? 'warn' : undefined} ariaLabel={`Price a pack ${tw.exTax}, ${l.description}`} title={`The pack price on the delivery note, ${tw.exTax}`} />
+                    <NumberField width={112} unit="a pack" value={got[l.id]?.price ?? ''} onChange={(v) => set(l.id, 'price', v)} disabled={fixed(l.id)} tone={m.priceChanged ? 'warn' : undefined} ariaLabel={`Price a pack ${tw.exTax}, ${l.description}`} title={`The pack price on the delivery note, ${tw.exTax}`} />
                     {m.priceChanged && <div style={{ fontSize:15, color: WARN, marginTop: 3 }}>Was {moneyWords(l.unit_price, symbol)}</div>}
                   </Td>
                   <Td right>
@@ -234,7 +254,7 @@ export default function ReceivePanel({ po, onDone, onClose }) {
             <option value="" disabled>Pick the product that came</option>
             {(items || []).map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
           </select>
-        ) : <Btn small onClick={openAdd}>Add a line</Btn>}
+        ) : <Btn small disabled={!!retry} onClick={openAdd}>Add a line</Btn>}
       </div>
       <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'flex-end', marginTop: 16 }}>
         {land.show && (

@@ -497,6 +497,80 @@ export function poReceiptLines(poId, lines, { byLine = null, perPackOf = {} } = 
   return out;
 }
 
+// ── 15 Dec 2026 (review): receive again after a try whose stock was booked ────────────────────────
+// A receive books the stock of every line in one call, then writes each order line, then closes the
+// order. When a write after the stock call fails, the order stays open and the screen says "press again".
+// Pressing again on a screen opened afresh (a page reload, another device) used to seed each box with
+// what is still to come (ordered less received), so a line that had saved showed 0, and Finish wrote 0
+// received over it and put its packs on a balance order, while the goods were in stock. The stock key
+// po:<order>:<line> is booked once (stock_receive skips a key it has), so a line already booked can no
+// longer change: every path (Back Office, the Ops tablet, the Manager app) now keeps what was booked for
+// it, whatever a box says, and works out the short packs from that figure.
+
+/** The stock key of one order line, as poReceiptLines sends it. */
+export const receiptKey = (poId, lineId) => `po:${poId}:${lineId}`;
+
+/**
+ * The packs each line of an OPEN order already has in stock, by line id; a line not booked is left out.
+ *   movements  stock_movements rows { idempotency_key, qty_base } read for this order's keys
+ *              (receiptKey), or null when they could not be read
+ *   perPackOf  { [lineId]: base units in one pack } (unreceivableLines)
+ * The order line's own qty_received comes first: on an open order only a try whose stock was booked
+ * writes it (nothing sets an order part received; a central kitchen order closes with its transfer), and
+ * it is the figure that try counted. A line whose order line did not save is found by its movement (its
+ * base quantity back in packs). With neither, the line is not booked and may be received now.
+ */
+export function bookedPacksByLine(poId, lines, { movements = null, perPackOf = {} } = {}) {
+  const byKey = new Map();
+  for (const m of Array.isArray(movements) ? movements : []) {
+    if (m && m.idempotency_key) byKey.set(String(m.idempotency_key), Number(m.qty_base) || 0);
+  }
+  const out = {};
+  for (const l of lines || []) {
+    if (!l || l.id == null) continue;
+    const saved = Number(l.qty_received ?? l.qtyReceived) || 0;
+    if (saved > 0) { out[l.id] = saved; continue; }
+    const key = receiptKey(poId, l.id);
+    const perPack = Number(perPackOf?.[l.id]);
+    if (byKey.has(key) && perPack > 0) out[l.id] = Math.round((byKey.get(key) / perPack) * 1000) / 1000;
+  }
+  return out;
+}
+
+/**
+ * What one order line is received as now, on every path. booked: the packs bookedPacksByLine found for
+ * it (undefined when none); receipt: the screen's { qtyPacks, unitPrice } for it, or null for a full
+ * receive (the Ops tablet: everything still to come at the order's price).
+ *   - a booked line keeps what was booked, whatever the screen sends: the price saved with it (its order
+ *     line, when that saved), else the price sent now, else the order's;
+ *   - otherwise a line by line receive takes exactly what was counted, a full one what is still to come.
+ * Answer { accepted, price, booked }.
+ */
+export function lineReceipt(line, receipt, booked, { byLine = true } = {}) {
+  const ordered = Number(line?.qty_packs) || 0;
+  const saved = Number(line?.qty_received) || 0;
+  const orderPrice = Number(line?.unit_price) || 0;
+  const sentPrice = receipt && receipt.unitPrice != null && receipt.unitPrice !== '' ? Number(receipt.unitPrice) : null;
+  if (booked != null && Number(booked) > 0) {
+    return { accepted: Number(booked), price: saved > 0 ? orderPrice : (sentPrice ?? orderPrice), booked: true };
+  }
+  if (!byLine) return { accepted: Math.max(0, ordered - saved), price: orderPrice, booked: false };
+  return { accepted: Math.max(0, Number(receipt?.qtyPacks ?? 0) || 0), price: sentPrice ?? orderPrice, booked: false };
+}
+
+/**
+ * The lines that were already booked and whose figure now sent differs (the receive kept the booked
+ * figure): what to add to the receive's words, or ''.
+ *   'Milk was already booked into stock, so it keeps the packs booked then.'
+ */
+export function keptBookedWords(names) {
+  const list = [...new Set((names || []).map((n) => String(n ?? '').trim() || 'a line'))];
+  if (!list.length) return '';
+  return list.length === 1
+    ? `${namesWords(list)} was already booked into stock, so it keeps the packs booked then.`
+    : `${namesWords(list)} were already booked into stock, so they keep the packs booked then.`;
+}
+
 const normInvNo = (s) => String(s ?? '').trim().toLowerCase();
 
 /**

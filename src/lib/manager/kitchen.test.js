@@ -1,7 +1,7 @@
 /** kitchen.test.js — Manager Kitchen below-par + batch status. Run: `node --test` */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { belowPar, bySupplier, batchStatus, groupBatches, roundQty, qtyText, orderPacksFor, orderValue } from './kitchen.js';
+import { belowPar, bySupplier, batchStatus, groupBatches, roundQty, qtyText, orderPacksFor, orderValue, phoneReceiveSeed, recvFromReceipts } from './kitchen.js';
 
 const NOW = 1_800_000_000_000;
 const min = (n) => NOW - n * 60000;
@@ -169,4 +169,22 @@ test('Drop 3: forecast edits need a reason when the figure changes (the database
   assert.equal(forecastDays(saved, { '2026-10-22': { amount: '1200' } }).error, 'Pick a reason for Thu 22 Oct.');
   assert.deepEqual(forecastDays(saved, { '2026-10-23': { amount: '900', reason: 'local_event', note: 'Fair' } }), { days: [{ day: '2026-10-23', amount: 900, reason: 'local_event', reason_note: 'Fair' }], error: null });
   assert.equal(forecastDays(saved, { '2026-10-23': { amount: 'x' } }).error, 'Type a figure for Fri 23 Oct.');
+});
+
+// 15 Dec 2026 (review): the phone's Receive sheet never starts a booked line at 0
+test('phoneReceiveSeed: a line with packs in on an open order starts with them, booked; others with what is still to come', () => {
+  const lines = [
+    { id: 'a', qtyPacks: 3, qtyReceived: 3, unitPrice: 4 },
+    { id: 'b', qtyPacks: 2, qtyReceived: 0, unitPrice: 9 },
+    { id: 'c', qtyPacks: 4, qtyReceived: 1, unitPrice: 1 },
+  ];
+  assert.deepEqual(phoneReceiveSeed(lines), {
+    a: { qtyPacks: 3, unitPrice: 4, booked: true },
+    b: { qtyPacks: 2, unitPrice: 9 },
+    c: { qtyPacks: 1, unitPrice: 1, booked: true },
+  });
+  assert.deepEqual(phoneReceiveSeed(null), {});
+  // Receive again after the stock was booked: the sheet shows exactly the receipts sent then
+  assert.deepEqual(recvFromReceipts([{ line_id: 'b', qty_packs: 1, unit_price: 8 }], lines).b, { qtyPacks: 1, unitPrice: 8 });
+  assert.deepEqual(recvFromReceipts([{ line_id: 'a', qty_packs: 3, unit_price: 4 }], lines).a, { qtyPacks: 3, unitPrice: 4, booked: true });
 });

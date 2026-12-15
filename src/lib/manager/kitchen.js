@@ -222,6 +222,36 @@ export function typedBase(v) {
   return Number.isFinite(n) && n >= 0 ? Math.round(n * 10000) / 10000 : null;
 }
 
+/**
+ * 15 Dec 2026 (review): what the phone's Receive sheet starts with for an incoming order's lines (the
+ * snapshot's orderLines: { id, qtyPacks, qtyReceived, unitPrice }). A line with packs received on this
+ * still open order was booked into stock by an earlier try whose order did not finish (nothing else sets
+ * an open order part received): it starts with the packs booked then and booked: true, so the sheet locks
+ * it and the server keeps that figure (manager-approve po.receive). Before, it started at what is still to
+ * come (0), and Receive wrote 0 received over it and put its packs on a balance order. Every other line
+ * starts with what is still to come. Answer { [lineId]: { qtyPacks, unitPrice, booked? } }.
+ */
+export function phoneReceiveSeed(lines) {
+  const out = {};
+  for (const l of Array.isArray(lines) ? lines : []) {
+    if (!l || l.id == null) continue;
+    const got = Number(l.qtyReceived) || 0;
+    if (got > 0) out[l.id] = { qtyPacks: got, unitPrice: l.unitPrice, booked: true };
+    else out[l.id] = { qtyPacks: Math.max(0, (Number(l.qtyPacks) || 0) - got), unitPrice: l.unitPrice };
+  }
+  return out;
+}
+
+/** The phone's sheet for the receipts of a try whose stock was booked (Receive again sends exactly these). */
+export function recvFromReceipts(receipts, lines) {
+  const out = phoneReceiveSeed(lines);
+  for (const r of Array.isArray(receipts) ? receipts : []) {
+    if (!r || r.line_id == null) continue;
+    out[r.line_id] = { ...(out[r.line_id] || {}), qtyPacks: Number(r.qty_packs) || 0, unitPrice: r.unit_price ?? out[r.line_id]?.unitPrice ?? null };
+  }
+  return out;
+}
+
 /** transfer.receive lines: what arrived per line (as sent unless typed). */
 export function receiveLines(transfer, typed = {}) {
   return (transfer?.lines || []).map((l) => {

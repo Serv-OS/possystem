@@ -294,7 +294,9 @@ test('pin: the Ops tablet accept path and the Back Office panels go through rece
   const po = read('../../backoffice/sections/purchasing/PurchaseOrdersSite.jsx');
   assert.match(po, /\{receiving && <ReceivePanel po=\{receiving\} /);
   const panel = read('../../backoffice/sections/purchasing/ReceivePanel.jsx');
-  assert.match(panel, /receivePurchaseOrder\(po\.po_id, loc, receiptsOf\(lines, got, asked\), \{ areaId: areaIdOf\(landArea\) \}\)/);
+  // 15 Dec 2026 (review): the receipts are the panel's figures, or the first try's once the stock was booked
+  assert.match(panel, /const receipts = retry \|\| receiptsOf\(lines, got, asked\);/);
+  assert.match(panel, /receivePurchaseOrder\(po\.po_id, loc, receipts, \{ areaId: areaIdOf\(landArea\) \}\)/);
   assert.match(panel, /setLandArea\(landingChoice\(list\)\.initial\);/, 'the Lands in dropdown defaults to the receiving area');
   const inv = read('../../backoffice/sections/purchasing/InvoicesSite.jsx');
   assert.match(inv, /locId, \{ areaId: landArea \|\| null \}\)/);

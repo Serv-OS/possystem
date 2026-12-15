@@ -291,7 +291,8 @@ function Home({ loc, operator, onOpen, onBell }) {
   const [clTasks, setClTasks] = useState({ done: 0, total: 0 });
   useEffect(() => {
     if (onBell) fetchAlerts(loc, true).then(({ data }) => setOpenAlerts((data || []).length));   // bell badge (embedded only)
-    fetchExpectedDeliveries(loc).then(({ data }) => setDeliveryCount((data || []).filter(d => !d.delivery || d.delivery.status === 'pending').length));
+    // 15 Dec 2026 (review): an accepted check on an open order is booked but not finished: it still needs Accept
+    fetchExpectedDeliveries(loc).then(({ data }) => setDeliveryCount((data || []).filter(d => !d.delivery || d.delivery.status === 'pending' || d.delivery.status === 'accepted').length));
     fetchMaintenance(loc).then(({ data }) => setOpenMaint((data || []).filter(m => !['resolved', 'cancelled'].includes(m.status)).length));
     fetchTodayChecklists(loc).then(({ data }) => {
       const list = data || [];
@@ -536,7 +537,9 @@ function Deliveries({ loc, operator, onBack }) {
               <div style={{ fontSize: 14, fontWeight: 700 }}>{po.reference || `PO ${String(po.id).slice(0, 6)}`}</div>
               <div style={{ fontSize: 11, color: 'var(--t3)', ...mono }}>{po.lines?.length || 0} lines{po.expectedDate ? ` · due ${fmtYmd(po.expectedDate, { weekday: true, year: false })}` : ''}</div>
             </div>
-            {delivery?.status === 'accepted' ? <Pill state="done">Accepted</Pill> : delivery?.status === 'rejected' ? <Pill state="over">Rejected</Pill> : <Pill state="due">Check</Pill>}
+            {/* 15 Dec 2026 (review): the list holds open orders only, so an accepted check here is booked into stock
+                with the order not finished (it said Accepted, as if it were done): Accept again finishes it */}
+            {delivery?.status === 'accepted' ? <Pill state="due">Not finished: press Accept</Pill> : delivery?.status === 'rejected' ? <Pill state="over">Rejected</Pill> : <Pill state="due">Check</Pill>}
           </button>
         ))}
       </div>

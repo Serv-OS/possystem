@@ -20,9 +20,13 @@
  *   - Not coming is asked once a line: the packs already asked on this order (askedByLine, read again when
  *     the panel opens) take the button away, and Finish leaves them off the balance order (balancePacks),
  *     so goods the supplier said are not coming never count as on order.
+ * Review fixes (15 Dec 2026): a line already booked into stock by an earlier Finish starts with the packs
+ *   booked then and is locked (receiveSeed, BOOKED_LINE_WORDS); after a Finish that booked the stock but
+ *   did not finish the order, every box is locked and Finish again sends exactly the same figures
+ *   (RETRY_LOCKED_WORDS). receivePurchaseOrder keeps a booked line's figure whatever it is sent.
  */
 import { ACCEPT_MAX_C, ACCEPT_MAX_F, deliveryTempRule, deliveryTempCheck, tooWarmHint as hintOf, tooWarmWords } from './deliveryTempRule.js';
-import { balanceNotMadeWords } from './purchasingRules.js';
+import { balanceNotMadeWords, keptBookedWords } from './purchasingRules.js';
 
 /** A US site turns a chilled delivery away above this many F (receiveTempRule). */
 export { ACCEPT_MAX_F };
@@ -42,6 +46,7 @@ export const RECEIVE_RULES = Object.freeze([
   Object.freeze({ id: 'photo', words: 'A photo of the note is kept on the order as soon as it is picked. It is paperwork only.' }),
   Object.freeze({ id: 'kitchen', words: 'An order from the central kitchen is received in Transfers, never here.' }),
   Object.freeze({ id: 'balance_order', words: 'A short line moves to a balance order. Each line is received once.' }),
+  Object.freeze({ id: 'booked_once', words: 'A line booked into stock by an earlier Finish keeps that figure and is locked. After a Finish that booked the stock but did not finish the order, every figure is locked and Finish again sends the same.' }),
   Object.freeze({ id: 'numbers', words: 'Packs and prices are numbers of 0 or more. A comma is read as a point.' }),
   Object.freeze({ id: 'no_order', words: 'Receive with no order and Shop buy go to Invoices, Scan or upload.' }),
 ]);
@@ -74,19 +79,36 @@ export const receiveTempCheck = deliveryTempCheck;
 export const tooWarmHint = hintOf;
 
 /**
- * What the panel starts with for each line (po_lines rows): what was saved for later (qty_draft), else
- * what is still to come (ordered less received), never below 0; the price is the order's.
- * Answer { [lineId]: { qty: '4', price: '12.5' } } (strings: they are typed into boxes).
+ * What the panel starts with for each line (po_lines rows of an open order): what was saved for later
+ * (qty_draft), else what is still to come (ordered less received), never below 0; the price is the order's.
+ * 15 Dec 2026 (review): a line already booked into stock by an earlier try (a Finish whose order lines or
+ * order did not save) starts with the packs booked then and is marked booked: true, so the panel locks it.
+ * booked: { [lineId]: packs } (purchasing.bookedOnOrder, which also finds a line whose order line did not
+ * save); without it, a line's own qty_received above 0 is that figure (on an open order only a try whose
+ * stock was booked writes it). Before, such a line started at 0 and Finish wrote 0 received over it.
+ * Answer { [lineId]: { qty: '4', price: '12.5' } } (strings: they are typed into boxes), with booked: true
+ * on a booked line.
  */
-export function receiveSeed(lines) {
+export function receiveSeed(lines, booked = null) {
   const out = {};
   for (const l of Array.isArray(lines) ? lines : []) {
     if (!l || l.id == null) continue;
+    const had = booked && Number(booked[l.id]) > 0 ? Number(booked[l.id]) : asNum(l.qty_received) > 0 ? asNum(l.qty_received) : null;
+    if (had != null) { out[l.id] = { qty: String(had), price: String(l.unit_price ?? ''), booked: true }; continue; }
     const qty = l.qty_draft != null ? asNum(l.qty_draft) : Math.max(0, asNum(l.qty_packs) - asNum(l.qty_received));
     out[l.id] = { qty: String(qty), price: String(l.unit_price ?? '') };
   }
   return out;
 }
+
+/** The words under a line already booked into stock: its boxes are locked. */
+export const BOOKED_LINE_WORDS = 'Already booked into stock. It cannot change.';
+
+/** The notice over the lines when part of the delivery is booked already (a Finish that did not finish). */
+export const BOOKED_ORDER_WORDS = 'Part of this delivery is already booked into stock from an earlier Finish. Those lines are locked. Press Finish to finish the order: nothing is booked twice.';
+
+/** The notice when Finish booked the stock but did not finish the order: every box is locked until it does. */
+export const RETRY_LOCKED_WORDS = 'The figures are locked: Finish again sends exactly what was booked.';
 
 /**
  * The Lands in choice for a site's areas ({ id, name, isReceiving }): the options in order, and the one
@@ -234,7 +256,10 @@ export function receivedWords(data) {
   const failed = Number(data?.balanceFailed) || 0;
   const base = failed ? `Received into stock. ${balanceNotMadeWords(failed)}`
     : n ? `Received. ${n} short line${n === 1 ? '' : 's'} moved to a balance order.` : 'Received into stock.';
-  return gone ? `${base} The packs not coming are on a credit request, not on order.` : base;
+  const withGone = gone ? `${base} The packs not coming are on a credit request, not on order.` : base;
+  // 15 Dec 2026 (review): a line booked by an earlier try keeps the packs booked then (receivePurchaseOrder)
+  const kept = keptBookedWords(data?.keptBooked);
+  return kept ? `${withGone} ${kept}` : withGone;
 }
 
 /** The toast's tone: 'warning' when short lines are not on order (no balance order), else 'success'. */

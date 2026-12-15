@@ -16,7 +16,7 @@ import {
   wasteStockTag, wasteTagText, NO_RECIPE_WORDS, openingCostOf, openingCosts, approvalOutcome, invoiceOutcome,
   recipeGapWords,
 } from './phase0Rules.js';
-import { poReceiptLines, packLabel, findDuplicateInvoice, duplicateInvoiceText, receivedOrdersOverlapping } from './purchasingRules.js';
+import { poReceiptLines, packLabel, findDuplicateInvoice, duplicateInvoiceText, receivedOrdersOverlapping, receiptKey, bookedPacksByLine, lineReceipt, keptBookedWords } from './purchasingRules.js';
 import { movingAverageCost, costAfterReceipt } from '../../../supabase/functions/_shared/stockCosting.js';
 import { officeReachesVenue } from '../../../supabase/functions/_shared/stockOfficeReach.js';
 import { sentInReceiverUnits, shortOf, receivePlan, receiveLineUpdates } from './transferRules.js';
@@ -477,4 +477,41 @@ test('a sale is dated at its own time, never ahead of the clock (11.5 item 2); t
   assert.equal(saleTimeOf({ closed_at: '2026-10-19T11:30:00Z' }, now), '2026-10-19T11:30:00.000Z');
   assert.equal(saleTimeOf({ closedAt: now + 3600000 }, now), null, 'a till clock an hour ahead is left to the database');
   assert.equal(saleTimeOf({}, now), null);
+});
+
+// 15 Dec 2026 (review): receive again after a try whose stock was booked keeps what was booked
+test('bookedPacksByLine: the saved packs first, else the stock movement under the line\'s key, in packs', () => {
+  const lines = [
+    { id: 'a', qty_packs: 3, qty_received: 3 },   // saved by the earlier try
+    { id: 'b', qty_packs: 2, qty_received: 0 },   // its order line did not save; its key is booked
+    { id: 'c', qty_packs: 4, qty_received: 0 },   // not booked
+    { id: 'd', qty_packs: 1, qty_received: 0 },   // booked, but its pack cannot be read
+  ];
+  const movements = [
+    { idempotency_key: receiptKey('po-1', 'b'), qty_base: 16 },
+    { idempotency_key: receiptKey('po-1', 'd'), qty_base: 5 },
+    { idempotency_key: 'revalue:po:po-1:b', qty_base: 0 },
+  ];
+  assert.equal(receiptKey('po-1', 'b'), 'po:po-1:b', 'the key poReceiptLines sends');
+  assert.deepEqual(bookedPacksByLine('po-1', lines, { movements, perPackOf: { a: 1, b: 16, c: 2 } }), { a: 3, b: 1 });
+  assert.deepEqual(bookedPacksByLine('po-1', lines, { movements: null }), { a: 3 }, 'no stock read: the saved figure alone');
+  assert.deepEqual(bookedPacksByLine('po-1', [{ id: 'x', qtyPacks: 2, qtyReceived: 2 }]), { x: 2 }, 'the phone\'s line shape too');
+  assert.deepEqual(bookedPacksByLine('po-1', [{ id: 'e', qty_received: 0 }], { movements: [{ idempotency_key: 'po:po-1:e', qty_base: 1 }], perPackOf: { e: 3 } }), { e: 0.333 });
+});
+
+test('lineReceipt: a booked line keeps the packs booked then at the price saved with them; others as before', () => {
+  const line = { qty_packs: 5, qty_received: 0, unit_price: 4 };
+  assert.deepEqual(lineReceipt(line, { qtyPacks: 3, unitPrice: 5 }, undefined), { accepted: 3, price: 5, booked: false }, 'counted, at the note\'s price');
+  assert.deepEqual(lineReceipt(line, { qtyPacks: 3, unitPrice: '' }, undefined), { accepted: 3, price: 4, booked: false }, 'a blank price keeps the order\'s');
+  assert.deepEqual(lineReceipt(line, null, undefined, { byLine: false }), { accepted: 5, price: 4, booked: false }, 'a full receive: everything still to come');
+  assert.deepEqual(lineReceipt({ qty_packs: 5, qty_received: 5, unit_price: 4.5 }, { qtyPacks: 0, unitPrice: 9 }, 5), { accepted: 5, price: 4.5, booked: true }, 'saved: its figure and price, whatever is sent');
+  assert.deepEqual(lineReceipt(line, { qtyPacks: 2, unitPrice: 6 }, 4), { accepted: 4, price: 6, booked: true }, 'found by its key: the packs booked, the price sent now');
+  assert.deepEqual(lineReceipt(line, null, 4, { byLine: false }), { accepted: 4, price: 4, booked: true }, 'a full receive after a line by line try: the packs booked, not everything');
+});
+
+test('keptBookedWords: plain words, nothing when nothing was kept', () => {
+  assert.equal(keptBookedWords([]), '');
+  assert.equal(keptBookedWords(['Milk']), 'Milk was already booked into stock, so it keeps the packs booked then.');
+  assert.equal(keptBookedWords(['Milk', 'Flour']), 'Milk and Flour were already booked into stock, so they keep the packs booked then.');
+  for (const w of [keptBookedWords(['Milk']), keptBookedWords(['A', 'B', 'C', 'D', 'E'])]) assert.doesNotMatch(w, /[\u2013\u2014]|\btill\b/i);
 });

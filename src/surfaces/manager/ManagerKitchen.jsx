@@ -21,6 +21,12 @@
 // A receive whose stock is booked but whose order could not be updated says so, and Receive again
 // finishes the same goods in record (deliveryId), never a second one.
 //
+// 15 Dec 2026 (review): after such a try the sheet is locked and Receive again sends exactly its receipts
+// (sent), so the order can never disagree with the stock. A sheet opened afresh starts a line already
+// booked (packs received on the still open order) with the packs booked then, locked (phoneReceiveSeed),
+// where it used to start at 0 and be written as 0 received with its packs on a balance order. Such an
+// order shows Not finished, never Arrived.
+//
 // v5.11.96 (multi site stock Drop 3, contract 3.4): the order sheet shows the order by line and the
 // server's answer (sent, sent for approval, gone to the central kitchen); the expected day is the next
 // delivery by the order by rule (nextDelivery: after the cut off it is the following delivery). New
@@ -28,7 +34,7 @@
 // Production plan and Pick and send. A central kitchen order arrives as a transfer, so it is never
 // received here as a delivery.
 import { useState } from 'react';
-import { belowPar, bySupplier, groupBatches, qtyText, orderPacksFor, orderValue, orderByLine, raiseWords, approvalsLine } from '../../lib/manager/kitchen';
+import { belowPar, bySupplier, groupBatches, qtyText, orderPacksFor, orderValue, orderByLine, raiseWords, approvalsLine, phoneReceiveSeed, recvFromReceipts } from '../../lib/manager/kitchen';
 import { nextDelivery, rulesFromDeliveryDays, matchScannedLine } from '../../lib/stock/purchasingRules';
 import { localToUtcMs } from '../../lib/venueDate';
 import { scanInvoice } from '../../lib/stock/purchasing';
@@ -54,7 +60,12 @@ import ManagerCloseDown from './ManagerCloseDown';
 import ManagerForecastEdit from './ManagerForecastEdit';
 import ManagerKitchenCentral from './ManagerKitchenCentral';
 
-const DEL_PILL = { pending: ['Expected', 'var(--orn)'], overdue: ['Overdue', 'var(--red)'], accepted: ['Arrived', 'var(--grn)'], rejected: ['Rejected', 'var(--red)'] };
+// accepted: the snapshot lists open orders only, so an accepted goods in record on one is a receive whose stock
+// is booked but whose order did not finish (15 Dec 2026, review: it said Arrived, as if it were done)
+const DEL_PILL = { pending: ['Expected', 'var(--orn)'], overdue: ['Overdue', 'var(--red)'], accepted: ['Not finished', 'var(--orn)'], rejected: ['Rejected', 'var(--red)'] };
+const BOOKED_LINE_WORDS = 'Already booked into stock. It cannot change.';
+const RECEIVE_LOCKED_WORDS = 'The figures are locked: Receive again sends exactly what was booked.';
+const NOT_FINISHED_WORDS = 'This delivery is booked into stock, but the order is not finished. Press Receive to finish it: nothing is booked twice.';
 // 5.12.57 (batch 8): dates and times in the snapshot venue's words (a US venue 'Tue, Nov 03' and
 // '2:05 PM') and on its clock (snap.tz), never the phone's; no zone yet reads '' for a time.
 const snapCur = (snap) => snap?.currency || snap?.money?.currency;
@@ -104,6 +115,7 @@ export default function ManagerKitchen({ ctx }) {
   const [recvBusy, setRecvBusy] = useState(false);
   const [recvDone, setRecvDone] = useState({});  // poId -> message (received this session)
   const [booked, setBooked] = useState({});      // poId -> goods in record id: stock booked, the order not updated yet (Receive again finishes it)
+  const [sent, setSent] = useState({});          // poId -> the receipts of that try: Receive again sends exactly these (the sheet is locked)
   const [stockOpen, setStockOpen] = useState(false);
   const [sheet, setSheet] = useState(null);       // v5.11.96: 'transfers' | 'shop' | 'closedown' | 'forecast' | 'orders' | 'plan' | 'pick'
 
@@ -134,14 +146,17 @@ export default function ManagerKitchen({ ctx }) {
 
   // ── Receive ──────────────────────────────────────────────────────────────────
   const outstandingOf = (l) => Math.max(0, (Number(l.qtyPacks) || 0) - (Number(l.qtyReceived) || 0));
+  // a line booked by an earlier try starts with the packs booked then, locked; after a try whose stock was
+  // booked in this session, the sheet starts with exactly its receipts
   const openDelivery = (d) => {
     setDelOpen(d); setRecvErr('');
-    setRecv(Object.fromEntries((d.orderLines || []).map((l) => [l.id, { qtyPacks: outstandingOf(l), unitPrice: l.unitPrice }])));
+    setRecv(sent[d.id] ? recvFromReceipts(sent[d.id], d.orderLines) : phoneReceiveSeed(d.orderLines));
     setScan(null); setScanFile(null); setTemp(''); setDryGoods(false);
   };
+  const lineLocked = (d, l) => !!sent[d.id] || !!recv[l.id]?.booked;
   const setRecvLine = (id, k, v) => setRecv((m) => ({ ...m, [id]: { ...(m[id] || {}), [k]: v } }));
   const stepRecv = (l, d) => setRecv((m) => ({ ...m, [l.id]: { ...(m[l.id] || {}), qtyPacks: Math.max(0, (Number(m[l.id]?.qtyPacks) || 0) + d) } }));
-  const asOrdered = (d) => { setRecv(Object.fromEntries((d.orderLines || []).map((l) => [l.id, { qtyPacks: outstandingOf(l), unitPrice: l.unitPrice }]))); setScan(null); };
+  const asOrdered = (d) => { if (sent[d.id]) return; setRecv(phoneReceiveSeed(d.orderLines)); setScan(null); };
 
   const onScanFile = async (e, d) => {
     const f = e.target.files?.[0];
@@ -160,6 +175,7 @@ export default function ManagerKitchen({ ctx }) {
       for (const rl of (data.lines || [])) {
         const { match } = matchScannedLine(rl, cands.filter((c) => !matched[c.key]));
         if (!match) { unmatched.push(rl); continue; }
+        if (next[match.key]?.booked) { matched[match.key] = { readQty: Number(rl.qty) || 0, readPrice: null, diffQty: 0, diffPrice: 0 }; continue; }   // booked already: it keeps its figure
         const line = d.orderLines.find((l) => l.id === match.key);
         const readQty = Number(rl.qty) || 0;
         const readPrice = rl.unit_price != null && Number.isFinite(Number(rl.unit_price)) ? Number(rl.unit_price) : null;
@@ -178,7 +194,8 @@ export default function ManagerKitchen({ ctx }) {
 
   const submitReceive = async (d) => {
     const accept = !tooWarm;
-    const receipts = (d.orderLines || []).map((l) => ({ line_id: l.id, qty_packs: Number(recv[l.id]?.qtyPacks) || 0, unit_price: recv[l.id]?.unitPrice === '' || recv[l.id]?.unitPrice == null ? null : Number(recv[l.id].unitPrice) }));
+    // Receive again after the stock was booked: exactly the receipts of that try, never the sheet as changed since
+    const receipts = sent[d.id] || (d.orderLines || []).map((l) => ({ line_id: l.id, qty_packs: Number(recv[l.id]?.qtyPacks) || 0, unit_price: recv[l.id]?.unitPrice === '' || recv[l.id]?.unitPrice == null ? null : Number(recv[l.id].unitPrice) }));
     if (accept && !receipts.some((r) => r.qty_packs > 0)) { setRecvErr(`Nothing marked as arrived. Set a quantity, or set the temperature ${overWords} to reject the delivery.`); return; }
     setRecvBusy(true); setRecvErr('');
     const scanBody = scan ? { invoice_number: scan.header.invoiceNumber, invoice_date: scan.header.invoiceDate, total: scan.header.total, raw: scan.header.raw, image_base64: scanFile?.b64 || null, media_type: scanFile?.type || null } : null;
@@ -194,12 +211,13 @@ export default function ManagerKitchen({ ctx }) {
     }
     setRecvBusy(false);
     // the stock is booked but the order could not be updated: keep its goods in record for Receive again
-    if (r?.stock_booked && r?.delivery_id) setBooked((m) => ({ ...m, [d.id]: r.delivery_id }));
+    if (r?.stock_booked && r?.delivery_id) { setBooked((m) => ({ ...m, [d.id]: r.delivery_id })); setSent((m) => ({ ...m, [d.id]: receipts })); }
     if (r?.ok) {
       setBooked((m) => { const next = { ...m }; delete next[d.id]; return next; });
+      setSent((m) => { const next = { ...m }; delete next[d.id]; return next; });
       const msg = r.rejected
         ? `Delivery from ${d.supplier || 'the supplier'} rejected (${overWords}). Nothing booked into stock; the order stays open.`
-        : `Received ${r.received} line${r.received === 1 ? '' : 's'}: stock and costs updated${r.shorted && r.balance_reference ? `, balance order ${r.balance_reference} raised for ${r.shorted} short line${r.shorted === 1 ? '' : 's'}` : ''}${r.invoice_id ? ', note kept on the order' : ''}.${r.balance_error ? ` ${r.balance_error}` : ''}`;
+        : `Received ${r.received} line${r.received === 1 ? '' : 's'}: stock and costs updated${r.shorted && r.balance_reference ? `, balance order ${r.balance_reference} raised for ${r.shorted} short line${r.shorted === 1 ? '' : 's'}` : ''}${r.invoice_id ? ', note kept on the order' : ''}.${r.balance_error ? ` ${r.balance_error}` : ''}${r.kept_words ? ` ${r.kept_words}` : ''}`;
       setRecvDone((m) => ({ ...m, [d.id]: msg })); setDelOpen(null); refreshSnap?.();
     } else if (r?.stock_booked) setRecvErr(r.error || 'The stock is booked but the order is not updated. Press Receive again now.');   // never read as a PIN refusal (a line may be called Spinach)
     else if (isPinErr(r?.error)) { setPoPin(''); setPoEntry(''); setRecvErr(r?.error || 'PIN not recognised'); }
@@ -289,9 +307,9 @@ export default function ManagerKitchen({ ctx }) {
   const stepBtn = (onClick, label, disabled) => (
     <button onClick={onClick} disabled={disabled} className="sv-glass" style={{ width: 32, height: 32, borderRadius: 10, border: '1px solid var(--bdr)', cursor: disabled ? 'default' : 'pointer', color: disabled ? 'var(--t4)' : 'var(--t2)', fontSize: 16, fontWeight: 800, fontFamily: 'inherit', ...L.s.hit }}>{label}</button>
   );
-  const numInput = (value, onChange, width = 72, extra = {}) => (
-    <input type="number" inputMode="decimal" min="0" step="any" value={value ?? ''} onChange={(e) => onChange(e.target.value)}
-      style={{ width, padding: '8px 9px', borderRadius: 10, border: '1px solid var(--bdr)', background: 'var(--inset, transparent)', color: 'var(--t1)', fontSize: 14, fontWeight: 700, textAlign: 'right', fontFamily: 'var(--font-mono)', outline: 'none', ...extra }} />
+  const numInput = (value, onChange, width = 72, extra = {}, disabled = false) => (
+    <input type="number" inputMode="decimal" min="0" step="any" value={value ?? ''} onChange={(e) => onChange(e.target.value)} disabled={disabled}
+      style={{ width, padding: '8px 9px', borderRadius: 10, border: '1px solid var(--bdr)', background: 'var(--inset, transparent)', color: 'var(--t1)', fontSize: 14, fontWeight: 700, textAlign: 'right', fontFamily: 'var(--font-mono)', outline: 'none', opacity: disabled ? 0.6 : 1, ...extra }} />
   );
 
   if (stockOpen) return <ManagerStock ctx={ctx} onClose={() => setStockOpen(false)} />;
@@ -494,6 +512,8 @@ export default function ManagerKitchen({ ctx }) {
                           {key === 'overdue' ? `Overdue since ${shortDate(d.expectedDate, snap)}` : d.expectedDate ? `Expected ${shortDate(d.expectedDate, snap)}` : 'No expected date set'}{d.value ? ` · ordered ${money(d.value)} ${exTax}` : ''}
                         </div>
 
+                        {sent[d.id] ? <div style={{ fontSize: 12, color: 'var(--orn)', fontWeight: 700, marginTop: 8, lineHeight: 1.4 }}>{RECEIVE_LOCKED_WORDS}</div>
+                          : d.status === 'accepted' ? <div style={{ fontSize: 12, color: 'var(--orn)', fontWeight: 700, marginTop: 8, lineHeight: 1.4 }}>{NOT_FINISHED_WORDS}</div> : null}
                         {(!d.orderLines || d.orderLines.length === 0) && (
                           <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 10, lineHeight: 1.5 }}>The order lines did not come through. Update the app, or receive this order in Back Office, Orders.</div>
                         )}
@@ -503,6 +523,7 @@ export default function ManagerKitchen({ ctx }) {
                             const m = scan?.matched?.[l.id];
                             const differs = m && (Math.abs(m.diffQty) > 0.001 || Math.abs(m.diffPrice) > 0.004);
                             const outstanding = outstandingOf(l);
+                            const locked = lineLocked(d, l);
                             return (
                               <div key={l.id} style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: differs ? '8px 10px' : 0, borderRadius: 10, background: differs ? 'color-mix(in srgb, var(--orn) 14%, transparent)' : 'transparent' }}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -511,17 +532,18 @@ export default function ManagerKitchen({ ctx }) {
                                     <div style={{ fontSize: 11, color: 'var(--t3)', ...mono }}>
                                       {packText(l)} · ordered {outstanding}{l.qtyReceived ? ` (of ${l.qtyPacks}, ${l.qtyReceived} in)` : ''} · {money(l.unitPrice)} a pack
                                     </div>
+                                    {rv.booked && <div style={{ fontSize: 11, color: 'var(--t3)', fontWeight: 700, ...mono }}>{BOOKED_LINE_WORDS}</div>}
                                     {differs && <div style={{ fontSize: 11, color: 'var(--orn)', fontWeight: 700, ...mono }}>
                                       note says {m.readQty}{Math.abs(m.diffQty) > 0.001 ? ` (${m.diffQty > 0 ? '+' : ''}${m.diffQty})` : ''}{Math.abs(m.diffPrice) > 0.004 ? ` · price ${money(m.readPrice)} (${m.diffPrice > 0 ? '+' : ''}${money(m.diffPrice)})` : ''}
                                     </div>}
                                   </div>
-                                  {stepBtn(() => stepRecv(l, -1), '−', false)}
-                                  {numInput(rv.qtyPacks, (v) => setRecvLine(l.id, 'qtyPacks', v), 56)}
-                                  {stepBtn(() => stepRecv(l, 1), '+', false)}
+                                  {stepBtn(() => stepRecv(l, -1), '−', locked)}
+                                  {numInput(rv.qtyPacks, (v) => setRecvLine(l.id, 'qtyPacks', v), 56, {}, locked)}
+                                  {stepBtn(() => stepRecv(l, 1), '+', locked)}
                                 </div>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'flex-end' }}>
                                   <span style={{ fontSize: 11, color: 'var(--t3)', ...mono }}>price a pack</span>
-                                  {numInput(rv.unitPrice, (v) => setRecvLine(l.id, 'unitPrice', v), 84)}
+                                  {numInput(rv.unitPrice, (v) => setRecvLine(l.id, 'unitPrice', v), 84, {}, locked)}
                                   <span style={{ width: 72, textAlign: 'right', fontSize: 12.5, fontWeight: 700, ...mono }}>{money((Number(rv.qtyPacks) || 0) * (Number(rv.unitPrice) || 0))}</span>
                                 </div>
                               </div>
@@ -535,10 +557,10 @@ export default function ManagerKitchen({ ctx }) {
                         )}
 
                         <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
-                          <button onClick={() => asOrdered(d)} className="sv-glass" style={{ padding: '10px 14px', borderRadius: 11, border: '1px solid var(--bdr)', cursor: 'pointer', color: 'var(--t2)', fontWeight: 800, fontSize: 12.5, fontFamily: 'inherit' }}>✓ All as ordered</button>
-                          <label className="sv-glass" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '10px 14px', borderRadius: 11, border: '1px solid var(--bdr)', cursor: scanBusy ? 'default' : 'pointer', color: 'var(--t1)', fontWeight: 800, fontSize: 12.5, opacity: scanBusy ? 0.6 : 1 }}>
+                          <button onClick={() => asOrdered(d)} disabled={!!sent[d.id]} className="sv-glass" style={{ padding: '10px 14px', borderRadius: 11, border: '1px solid var(--bdr)', cursor: sent[d.id] ? 'default' : 'pointer', color: 'var(--t2)', fontWeight: 800, fontSize: 12.5, fontFamily: 'inherit', opacity: sent[d.id] ? 0.6 : 1 }}>✓ All as ordered</button>
+                          <label className="sv-glass" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '10px 14px', borderRadius: 11, border: '1px solid var(--bdr)', cursor: scanBusy || sent[d.id] ? 'default' : 'pointer', color: 'var(--t1)', fontWeight: 800, fontSize: 12.5, opacity: scanBusy || sent[d.id] ? 0.6 : 1 }}>
                             <Icon name="camera" size={14} /> {scanBusy ? 'Reading the note…' : `${photoButtonLabel()} of the delivery note`}
-                            <input {...photoInputProps(undefined, 'image/*,application/pdf')} onChange={(e) => onScanFile(e, d)} disabled={scanBusy} style={{ display: 'none' }} />
+                            <input {...photoInputProps(undefined, 'image/*,application/pdf')} onChange={(e) => onScanFile(e, d)} disabled={scanBusy || !!sent[d.id]} style={{ display: 'none' }} />
                           </label>
                         </div>
                         {scan && <div style={{ fontSize: 11, color: 'var(--t3)', marginTop: 6, ...mono }}>Note read{scan.header.invoiceNumber ? ` · no. ${scan.header.invoiceNumber}` : ''}{scan.header.total != null ? ` · total ${money(scan.header.total)}` : ''} · {Object.keys(scan.matched).length} of {(d.orderLines || []).length} lines matched. Amber lines differ from the order.</div>}
