@@ -15,6 +15,7 @@ import { useStore } from '../../../../store';
 import { useStockScope } from '../../../StockScope';
 import { stockApi } from '../../../../lib/stock/stockApi';
 import { cloneSiteKinds } from '../../../../lib/stock/itemPageRules';
+import { agreedCopy } from '../../../../lib/stock/agreedPriceRules';
 import { Btn, Modal, Field, SiteChecklist, Notice, uiSv as ui } from '../stockUi';
 
 /** Packs in an order where a pack's parent is always saved before it. */
@@ -104,6 +105,8 @@ export default function CloneItemModal({ detail, sites, onDone, onClose }) {
         pack_qty: Number(si.pack_qty) || 1, inner_qty: Number(si.inner_qty) || 1, inner_unit: si.inner_unit,
         pack_price: Number(si.pack_price) || 0, currency: si.currency, purchase_vat_rate: si.purchase_vat_rate ?? null,
         price_includes_tax: si.price_includes_tax === true,
+        // agreed prices: the copy keeps the pack's Agreed until and Allowed difference
+        ...agreedCopy(si),
       }, null, 'inventory');
       if (r.error) { failed.push(`Its suppliers did not save: ${r.error.message}`); break; }
       siIds[si.id] = r.data?.id || null;

@@ -49,6 +49,8 @@ const ACTION = {
 };
 const SOURCES = [{ value: 'csv', label: 'Import CSV' }, { value: 'nory_marketman', label: 'Import from Nory or MarketMan' }];
 const rowName = (d) => d?.name || d?.item || d?.supplier_product_name || d?.supplier || '';
+// A file does not carry agreed price terms: they are set for many items at once on the supplier's Items tab.
+const AGREED_HINT = 'Agreed until and Allowed difference % are not read from a file. For a supplier with agreed prices, tick its items on the supplier\'s Items tab and press Set agreed terms.';
 
 export default function ImportModal({ orgId, sites, kind = null, source = null, supplier = null, onClose, onStarted = null }) {
   const sc = useStockScope();
@@ -197,6 +199,7 @@ export default function ImportModal({ orgId, sites, kind = null, source = null, 
             <input type="file" accept=".csv,text/csv" onChange={(e) => { setFile(e.target.files?.[0] || null); setError(null); }} aria-label="File" />
           </Field>
           <div style={ui.sub}>Nothing changes until you press Import on the next screen. A recipe with a POS item in the file is linked to that product. The others are not linked: Recipe missing offers that. A Prep or Batch recipe with a How in the file (Made here, Made to order, Bought in) is set that way at its sites.</div>
+          <div style={{ ...ui.sub, marginTop: 6 }}>{AGREED_HINT}</div>
         </>
       )}
 
