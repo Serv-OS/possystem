@@ -479,7 +479,11 @@ const MAIN_SHA = {
   'backoffice/sections/produce/RecipesSite.jsx': '390e3c9bbbf43791a46773a79cb0bfeea3ca9c33907b72030e6e42f62e2f1374',   // from the first import line (the moved file's comment is new)
   // v5.11.92: the drainer release changed this modal for every company (dish waste always goes
   // through stock_record_waste, no browser fallback), so the pin is that text, not 5.11.84's.
-  'components/PosWasteModal.jsx': '9dce8fbd16849820f2a03de9bae24da511a87d64dda589a195952c9e62b53a11',   // 5.12.195: the waste refusal says POS, not till; was e5969f61
+  // Waste by batch (14 Dec 2026): the pop up gains the Stock item path (a tub of a prep item wasted as 1
+  // Batch) for EVERY company that runs stock, one site or many, so the pin is that text. It shows only
+  // once the venue's stock reads answer (never on the first render), so the render proof below still holds.
+  // 5.12.195's pin (the waste refusal says POS, not till) was 9dce8fbd; before it e5969f61.
+  'components/PosWasteModal.jsx': '8195be8dd952461e011abc85f8118195e4925c56b4a33b9e7ef83b1453691b5b',
 };
 
 test('one site companies: every edited screen is main\'s text once its inert Drop 1 edits are undone (sha256)', () => {

@@ -29,12 +29,22 @@
  * through the database (stock_record_waste), the one stock rule every channel uses. If that call is
  * missing the screen says "Stock data did not load, close and try again" and Record is disabled,
  * exactly as for any failed read; the till never works the stock out from its own recipe copy.
+ *
+ * Waste by batch (14 Dec 2026, Peter: "waste 1 x whatever the batch is"): at a venue that runs stock
+ * the pop up has a second path, Stock item, beside Menu item. Staff pick the stock item (a tub of
+ * sauce made here), how much and the Unit: the item's own list from lib/stock/wasteUnits.js, Batch
+ * first for an item made in house ('Batch (384 fl oz)'), the pack people count in first for a bought
+ * one. It records through logWaste (lib/stock/waste.js), the Back Office Wastage writer, which works
+ * the amount out again from the database and posts the waste in one database call: the Training
+ * Mode gate and the manager PIN answer work as for menu waste. The menu path is unchanged. Back
+ * Office Wastage opens this pop up with stockItems={false}: its own form wastes stock items.
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getActiveLocationSync } from '../lib/supabase';
-import { money } from '../lib/currency';
-import { logMenuItemWaste, fetchWasteLinks, previewMenuWaste, WASTE_REASONS } from '../lib/stock/waste';
+import { money, getActiveCurrencyCode } from '../lib/currency';
+import { logMenuItemWaste, fetchWasteLinks, previewMenuWaste, WASTE_REASONS, logWaste, fetchWasteStockItems } from '../lib/stock/waste';
+import { wasteUnitChoices, bestWasteToken, wasteChoiceOf, wasteQtyBase, wasteUnitLabel, amountWords, spokenUnit } from '../lib/stock/wasteUnits';
 import { listWasteProducts, wasteTag, stockPresence } from '../lib/stock/menuWaste';
 import { wasteTagText } from '../lib/stock/phase0Rules';
 import { useSiteStockContext } from '../lib/stock/siteContext';
@@ -55,7 +65,7 @@ const qtyWords = (q) => `${Math.round(Number(q) * 100) / 100}`;
 // picker's site); the till passes its own paired venue, which is also what it resolved before, so
 // nothing changes at the till. A site that is not the signed in venue lists ITS products
 // (siteContext.js), never the store's.
-export default function PosWasteModal({ open, onClose, locationId, showToast }) {
+export default function PosWasteModal({ open, onClose, locationId, showToast, stockItems = true }) {
   const loc = locationId || getActiveLocationSync() || null;
   const { menuItems } = useSiteStockContext(loc);
   // v5.11.79: which products have a recipe (menu item id -> true), from the links only.
@@ -76,13 +86,23 @@ export default function PosWasteModal({ open, onClose, locationId, showToast }) 
   const reasonNow = reasons.includes(reason) ? reason : startReason(reasons, DEFAULT_REASON);
   const pinNow = useRef(null);
   const [pinAsk, setPinAsk] = useState(null);
+  // waste by batch: the Stock item path (mode 'stock'), its list (null until read) and the one picked
+  const [mode, setMode] = useState('menu');
+  const [stockList, setStockList] = useState(null);
+  const [stockFailed, setStockFailed] = useState(false);
+  const [stockQ, setStockQ] = useState('');
+  const [stockItem, setStockItem] = useState(null);
+  const [stockQty, setStockQty] = useState('1');
+  const [stockUnit, setStockUnit] = useState(null);
 
   // Load which products have a recipe, and whether the venue runs stock, once when the modal opens.
   useEffect(() => {
     if (!open) return;
     let live = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoading(true); setLoadFailed(false); setQ(''); setProduct(null); setQty(1); setReason(DEFAULT_REASON); setNote('');
     setPreview(null);
+    setMode('menu'); setStockList(null); setStockFailed(false); setStockQ(''); setStockItem(null); setStockQty('1'); setStockUnit(null);
     // 26 Sep 2026 (waste without stock review): "not loaded" = links null, so hasStock stays false,
     // the header keeps the old copy, the failure line shows and Record is disabled.
     const failed = () => { setLinks(null); setLiveStockCount(0); setLoadFailed(true); setLoading(false); };
@@ -134,7 +154,64 @@ export default function PosWasteModal({ open, onClose, locationId, showToast }) 
   // v5.11.79: why nothing comes off stock (never a refusal; rule in lib/stock/menuWaste.js).
   const tag = product && shown ? wasteTag({ hasStock, linked: product.linked, rows: shown.rows }) : null;
 
+  // waste by batch: the Stock item path. The list is read the first time Stock item is tapped.
+  const openStock = () => {
+    setMode('stock');
+    if (stockList) return;
+    fetchWasteStockItems(loc).then((r) => {
+      if (r?.error) { setStockList([]); setStockFailed(true); return; }
+      setStockList(r?.data || []); setStockFailed(false);
+    }).catch(() => { setStockList([]); setStockFailed(true); });
+  };
+  const stockMatches = useMemo(() => {
+    const s = stockQ.trim().toLowerCase();
+    const list = stockList || [];
+    return (s ? list.filter((i) => String(i.name || '').toLowerCase().includes(s)) : list).slice(0, 100);
+  }, [stockQ, stockList]);
+  const stockChoices = useMemo(() => (stockItem ? wasteUnitChoices(stockItem.unitItem, { currency: getActiveCurrencyCode() }) : []), [stockItem]);
+  const stockToken = wasteChoiceOf(stockChoices, stockUnit) ? stockUnit : bestWasteToken(stockChoices);
+  const stockOff = useMemo(() => {
+    if (!stockItem || !(Number(stockQty) > 0)) return null;
+    try {
+      const base = wasteQtyBase(Number(stockQty), stockToken, stockItem.unitItem);
+      return { base, words: amountWords(base, stockItem.baseUnit), cost: stockItem.currentCost == null ? null : Math.round(base * stockItem.currentCost * 100) / 100 };
+    } catch { return null; }
+  }, [stockItem, stockQty, stockToken]);
+  const pickStock = (i) => { setStockItem(i); setStockQ(''); setStockQty('1'); setStockUnit(null); };
+
+  const submitStock = async () => {
+    if (!stockItem) { showToast?.('Pick a stock item', 'error'); return; }
+    const n = Number(stockQty);
+    if (!(n > 0)) { showToast?.('Enter how much', 'error'); return; }
+    if (stockFailed) { showToast?.('Stock items did not load, close and try again', 'error'); return; }
+    if (!stockOff) { showToast?.(`That unit does not work for ${stockItem.name}. Pick one of the units in the list.`, 'error'); return; }
+    const unitWords = wasteUnitLabel(stockToken, stockItem.unitItem);
+    setBusy(true);
+    try {
+      // the Back Office writer: it reads the item again and posts the waste in one database call
+      const { error, training, pin: pinState } = await logWaste({
+        inventoryItemId: stockItem.id, qty: n, unit: stockToken, reason: reasonNow, note: note.trim() || null, source: 'pos', pin: pinNow.current,
+      }, loc);
+      setBusy(false);
+      pinNow.current = null;
+      if (pinState) { setPinAsk({ words: error?.message || '', error: pinState === 'needed' ? null : error?.message || null }); return; }
+      setPinAsk(null);
+      if (error) {
+        const msg = /row-level security|42501/i.test(`${error.code || ''} ${error.message || ''}`)
+          ? 'This POS is not allowed to record waste. Re-pair the device or record it in Back Office, Wastage.'
+          : (error.message || 'Could not log waste');
+        showToast?.(msg, 'error');
+        return;
+      }
+      if (training) { showToast?.('Training mode: waste not recorded', 'info'); onClose?.(); return; }
+      showToast?.(`Waste logged: ${n} ${spokenUnit(unitWords)} of ${stockItem.name}. ${stockOff.words} came off stock.`, 'success');
+      onClose?.();
+    } catch (e) { setBusy(false); showToast?.(e?.message || 'Could not log waste', 'error'); }
+  };
+
   const submit = async () => {
+    // waste by batch: the PIN prompt below sends again through here, for either path
+    if (mode === 'stock') { await submitStock(); return; }
     if (!product) { showToast?.('Pick an item', 'error'); return; }
     const n = Number(qty);
     if (!(n > 0)) { showToast?.('Enter a quantity', 'error'); return; }
@@ -180,6 +257,81 @@ export default function PosWasteModal({ open, onClose, locationId, showToast }) 
           <div style={{ fontSize: 17, fontWeight: 800, color: 'var(--t1)' }}>Record waste</div>
           <button onClick={() => onClose?.()} style={{ background: 'transparent', border: 'none', fontSize: 24, color: 'var(--t4)', cursor: 'pointer', padding: 4 }}>×</button>
         </div>
+        {/* waste by batch: at a venue that runs stock, Menu item or Stock item (a tub of sauce made here) */}
+        {stockItems && links && liveStockCount > 0 && (
+          <div style={{ display: 'flex', gap: 8, margin: '6px 0 14px' }}>
+            {[['menu', 'Menu item'], ['stock', 'Stock item']].map(([m, label]) => (
+              <button key={m} type="button" aria-pressed={mode === m} onClick={() => (m === 'stock' ? openStock() : setMode('menu'))}
+                style={{ flex: 1, minHeight: 44, borderRadius: 10, border: `1.5px solid ${mode === m ? 'var(--acc)' : 'var(--bdr2)'}`, background: 'var(--bg2)', color: mode === m ? 'var(--acc)' : 'var(--t2)', fontFamily: 'inherit', fontWeight: 800, fontSize: 14, cursor: 'pointer' }}>{label}</button>
+            ))}
+          </div>
+        )}
+        {mode === 'stock' && (
+          <>
+            <div style={{ fontSize: 12, color: 'var(--t3)', marginBottom: 18 }}>Thrown away a stock item, like a tub of sauce made here? Pick it, how much and the unit. 1 Batch is what one batch of it makes.</div>
+            {stockFailed && <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--red,#cc5959)', marginTop: -10, marginBottom: 14 }}>Stock items did not load, close and try again</div>}
+            {!stockItem ? (
+              <div>
+                <label style={lbl}>Stock item</label>
+                <input autoFocus value={stockQ} onChange={(e) => setStockQ(e.target.value)} placeholder={stockList ? 'Search the stock items…' : 'Loading stock items…'} style={field} />
+                <div style={{ marginTop: 8, maxHeight: '48vh', overflowY: 'auto', border: '1px solid var(--bdr)', borderRadius: 10 }}>
+                  {!stockList ? (
+                    <div style={{ padding: '16px', fontSize: 13, color: 'var(--t4)' }}>Loading stock items…</div>
+                  ) : stockMatches.length === 0 ? (
+                    <div style={{ padding: '16px', fontSize: 13, color: 'var(--t4)' }}>{stockQ.trim() ? 'No matching stock item.' : 'No stock items found.'}</div>
+                  ) : stockMatches.map((i) => (
+                    <div key={i.id} onClick={() => pickStock(i)} style={{ padding: '12px 14px', cursor: 'pointer', fontSize: 14, color: 'var(--t1)', borderBottom: '1px solid var(--bdr)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                      <span>{i.name}</span>
+                      <span style={{ fontSize: 12.5, color: 'var(--t3)', flexShrink: 0 }}>{spokenUnit(i.baseUnit)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <>
+                <div style={{ ...field, display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                  <span style={{ fontWeight: 700 }}>{stockItem.name}</span>
+                  <button onClick={() => setStockItem(null)} style={{ background: 'transparent', border: 0, color: 'var(--acc)', cursor: 'pointer', fontWeight: 700, fontSize: 13 }}>change</button>
+                </div>
+                <div style={{ display: 'flex', gap: 10, marginTop: 10, marginBottom: 14, flexWrap: 'wrap' }}>
+                  <div style={{ flex: '0 0 110px' }}>
+                    <label style={lbl}>How much</label>
+                    <input type="number" min="0" step="any" inputMode="decimal" value={stockQty} onChange={(e) => setStockQty(e.target.value)} style={{ ...field, fontWeight: 800, fontFamily: 'var(--font-mono)' }} />
+                  </div>
+                  <div style={{ flex: '1 1 180px' }}>
+                    <label style={lbl}>Unit</label>
+                    <select value={stockToken || ''} onChange={(e) => setStockUnit(e.target.value)} style={field}>
+                      {stockChoices.map((c) => <option key={c.token} value={c.token}>{c.label}</option>)}
+                    </select>
+                  </div>
+                </div>
+                <div style={{ marginBottom: 14 }}>
+                  <label style={lbl}>Reason</label>
+                  <select value={reasonNow} onChange={(e) => setReason(e.target.value)} style={{ ...field }}>
+                    {reasons.map((r) => <option key={r} value={r}>{r}</option>)}
+                  </select>
+                </div>
+                {stockOff && (
+                  <div style={{ background: 'var(--bg2)', border: '1px solid var(--bdr)', borderRadius: 10, padding: '10px 12px', marginBottom: 14 }}>
+                    <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--t4)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 6 }}>Comes off stock</div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 13.5, color: 'var(--t2)' }}>
+                      <span>{stockOff.words} · {stockItem.name}</span>
+                      <span style={{ color: 'var(--t1)', fontVariantNumeric: 'tabular-nums' }}>{stockOff.cost == null ? 'no cost yet' : money(stockOff.cost)}</span>
+                    </div>
+                  </div>
+                )}
+                <div style={{ marginBottom: 18 }}>
+                  <label style={lbl}>Note (optional)</label>
+                  <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="anything useful" style={field} />
+                </div>
+                <button onClick={submitStock} disabled={busy || stockFailed} style={{ width: '100%', padding: '14px', borderRadius: 12, border: 'none', background: 'var(--red,#cc5959)', color: '#fff', fontFamily: 'inherit', fontWeight: 800, fontSize: 15, cursor: busy || stockFailed ? 'default' : 'pointer', opacity: busy || stockFailed ? 0.6 : 1 }}>
+                  {busy ? 'Logging…' : stockOff && stockOff.cost != null ? `Record waste, ${money(stockOff.cost)}` : 'Record waste'}
+                </button>
+              </>
+            )}
+          </>
+        )}
+        {mode === 'menu' && (<>
         {/* 26 Sep 2026: "No stock is set up here" is only said once every stock read succeeded
             and came back empty; while loading or after a failed load it is the old copy. */}
         <div style={{ fontSize: 12, color: 'var(--t3)', marginBottom: 18 }}>
@@ -196,6 +348,9 @@ export default function PosWasteModal({ open, onClose, locationId, showToast }) 
           <div style={{ fontSize: 12, color: 'var(--amb,#e8a020)', lineHeight: 1.45, marginTop: -10, marginBottom: 14 }}>{'Stock items exist but no recipes are linked yet, so menu waste is recorded with the lost sale and no stock taken off. Link recipes in Back Office > Recipes.'}</div>
         )}
 
+        </>)}
+
+        {mode === 'menu' && (<>
         {!product ? (
           <div>
             <label style={lbl}>Menu item</label>
@@ -273,6 +428,7 @@ export default function PosWasteModal({ open, onClose, locationId, showToast }) 
             </button>
           </>
         )}
+        </>)}
         {pinAsk && <ManagerPinPrompt words={pinAsk.words} error={pinAsk.error} busy={busy} onCancel={() => setPinAsk(null)} onPin={(pin) => { pinNow.current = pin; submit(); }} />}
       </div>
     </div>
