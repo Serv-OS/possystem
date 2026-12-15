@@ -13,7 +13,7 @@ import {
   detailsDraft, detailsPatch, recipeFields, cloneFields, dishPortions, totalLabel, plateLabel, yieldWords, wholeBatchSaleWords, siteRowModel,
 } from './recipeRules.js';
 import { plateCosts } from '../msm/msmMargin.js';
-import { mapNory, parseCsv, toStageRows } from './importMappers.js';
+import { mapFile, mapNory, mapMarketMan, csvRowsFor, parseCsv, toStageRows, stageFile, missingWords } from './importMappers.js';
 
 const near = (a, b, eps = 1e-9) => Math.abs(Number(a) - Number(b)) < eps;
 
@@ -255,4 +255,65 @@ test('the Sites tab: a batch sold here with a count yield prices for target on t
   assert.equal(whole.priceForTarget, 48);
   const one = siteRowModel(site, { recipe: { id: 'b', kind: 'batch', yield_qty: 1, yield_unit: 'each', gp_target_pct: 95 }, sites: [{ ...row, cost: 2, price_for_target: 48 }] });
   assert.equal(one.priceForTarget, 48, 'Yield 1: the figure of today');
+});
+
+test('import: a ServOS file with Qty per portion and Portions saves each amount times the portions, so a sale takes the amount typed', () => {
+  // the proof that found it: this file staged 250 g with Yield 4, so a sale took 62.5 g and the plate cost a quarter of the truth
+  const csv = [
+    'Recipe,Kind,Ingredient,Qty per portion,Unit,Portions',
+    'Lasagne,Dish,Pasta sheets,250,g,4',
+    'Lasagne,Dish,Bolognese,0.5,l,4',
+    'Lasagne,Dish,Mozzarella,125,g,4',
+    'Lasagne,Dish,Takeaway box,1,each,4',
+  ].join('\n');
+  const mapped = mapFile(parseCsv(csv));
+  assert.equal(mapped.source, 'csv');
+  assert.deepEqual(mapped.order, ['recipes']);
+  assert.deepEqual(mapped.unknown, [], 'every column is read');
+  assert.deepEqual(mapped.kinds.recipes.missing, []);
+  const { rows: [r], problems } = stageFile(mapped);
+  assert.deepEqual(problems, []);
+  assert.equal(r.data.kind, 'dish');
+  assert.equal(r.data.yield_qty, 4, 'Portions is the Yield');
+  assert.deepEqual(r.data.lines.map((l) => [l.item, l.qty, l.unit]), [['Pasta sheets', 1000, 'g'], ['Bolognese', 2, 'l'], ['Mozzarella', 500, 'g'], ['Takeaway box', 4, 'each']],
+    'the worked example: the recipe as the owner writes it');
+  // what a sale of 1 takes (every line over the portions the recipe makes): the amount typed per portion
+  const p = recipePortions(r.data.yield_qty, r.data.yield_unit);
+  assert.equal(p, 4);
+  assert.deepEqual(r.data.lines.map((l) => l.qty / p), [250, 0.5, 125, 1]);
+  // and the plate costs what 1 portion costs
+  const ctx = lasagneCtx();
+  const ids = { 'Pasta sheets': 'pasta', Bolognese: 'bolo', Mozzarella: 'mozz', 'Takeaway box': 'box' };
+  const recipe = { yieldQty: r.data.yield_qty, yieldUnit: r.data.yield_unit || 'each', wastagePct: 0,
+    lines: r.data.lines.map((l) => ({ componentItemId: ids[l.item], qty: l.qty, unit: l.unit, orderTypes: l.item === 'Takeaway box' ? ['takeaway'] : null })) };
+  assert.ok(near(recipeCost(recipe, ctx, 'dine-in').plateCost, 4.35), 'the plate: 4.35, as the worked example');
+});
+
+test('import: Qty per portion in every shape a file comes in', () => {
+  const lines = (csv, map = mapFile) => {
+    const m = map === mapFile ? mapFile(parseCsv(csv)).kinds.recipes : map('recipes', parseCsv(csv));
+    return toStageRows('recipes', m.rows, {}).map((r) => [r.data.yield_qty, r.data.lines.map((l) => l.qty)]);
+  };
+  // no Portions column: the recipe makes 1, so the amount is the line as typed
+  assert.deepEqual(lines('Recipe,Ingredient,Qty per portion,Unit\nToast,Bread,2,each'), [[null, [2]]]);
+  // a Qty column is the whole recipe's amount and is kept as typed, beside a per portion column or not
+  assert.deepEqual(lines('Recipe,Ingredient,Qty,Unit,Portions\nLasagne,Pasta sheets,1000,g,4'), [[4, [1000]]]);
+  assert.deepEqual(lines('Recipe,Ingredient,Qty,Qty per portion,Unit,Portions\nLasagne,Pasta sheets,1000,250,g,4\nLasagne,Mozzarella,,125,g,4'), [[4, [1000, 500]]],
+    'Qty wins on a row that has it; a row with only the per portion amount is multiplied');
+  // a yield in dozens is that many each: 2 dozen is 24 portions
+  assert.deepEqual(lines('Recipe,Ingredient,Quantity per portion,Unit,Yield,Yield unit\nCookies,Flour,50,g,2,dozen'), [[2, [1200]]]);
+  // a yield in weight or volume is 1 portion (a sale takes every line once), so nothing is multiplied
+  assert.deepEqual(lines('Recipe,Kind,Ingredient,Amount per portion,Unit,Yield,Yield unit\nStock,Batch,Bones,2,kg,10,l'), [[10, [2]]]);
+  // decimals stay tidy: 0.1 a portion of 3 is 0.3, not 0.30000000000000004
+  assert.deepEqual(lines('Recipe,Ingredient,Qty per portion,Unit,Portions\nSoup,Salt,0.1,g,3'), [[3, [0.3]]]);
+  // Nory and MarketMan files with the same column read it the same way
+  assert.deepEqual(lines('Recipe name,Ingredient,Qty per portion,UOM,Portions\nLasagne,Pasta sheets,250,g,4', mapNory), [[4, [1000]]]);
+  assert.deepEqual(lines('Menu item,Ingredient,Qty per portion,UOM,Portions\nLasagne,Pasta sheets,250,g,4', mapMarketMan), [[4, [1000]]]);
+  // a per portion amount that cannot be read says so in words, and is left empty
+  const said = [];
+  const bad = toStageRows('recipes', csvRowsFor('recipes', parseCsv('Recipe,Ingredient,Qty per portion,Unit,Portions\nSoup,Salt,lots,g,3')).rows, { problems: said });
+  assert.equal(bad[0].data.lines[0].qty, null);
+  assert.deepEqual(said.map((x) => x.words), ['Row 2: "lots" is not an amount. Left empty.']);
+  // a file with no amount column at all names both it could have used
+  assert.equal(missingWords(csvRowsFor('recipes', parseCsv('Recipe,Ingredient,Unit\nSoup,Onion,kg')).missing), 'These columns are missing: Amount or Amount per portion.');
 });

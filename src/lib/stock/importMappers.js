@@ -30,6 +30,7 @@
 import { normDay } from './purchasingRules.js';
 import { normaliseAllergenId, isUkAllergen } from '../kioskAllergens.js';
 import { globalFactor, isKnownUnit, normUnit } from './units.js';
+import { recipePortions } from './costing.js';
 import { isUsSite, stockTaxWords } from './stockRegion.js';
 
 // -- reading the file --------------------------------------------------------------------------
@@ -114,7 +115,7 @@ export function parseRatePercent(text) {
  * without them. `oneOf`: at least one of these too.
  * 'site' on items and suppliers is a location column (rows per site): the sites it names are where
  * the item is stocked, or where the supplier can deliver. A recipe file has one ingredient a line:
- * name, ingredient, qty and unit are needed; kind (dish, batch, prep), type (food, drink, meal deal),
+ * name, ingredient, an amount (qty, or qty per portion) and unit are needed; kind (dish, batch, prep), type (food, drink, meal deal),
  * yield, made item, sites and till product ride on any line of the recipe (the first value wins).
  */
 export const CSV_COLUMNS = Object.freeze({
@@ -122,7 +123,9 @@ export const CSV_COLUMNS = Object.freeze({
   suppliers: Object.freeze({ required: ['name'], fields: ['name', 'email', 'phone', 'contact_name', 'payment_terms_days', 'account_number', 'min_order_value', 'delivery_days', 'cutoff_time', 'sites', 'site'] }),
   supplier_items: Object.freeze({ required: ['supplier', 'item'], oneOf: ['pack_price', 'price_with_vat'], fields: ['supplier', 'item', 'item_sku', 'supplier_sku', 'supplier_product_name', 'pack_description', 'pack_size', 'pack_qty', 'inner_qty', 'inner_unit', 'base_unit', 'pack_price', 'price_with_vat', 'currency', 'purchase_vat', 'includes_vat', 'site', 'sites'] }),
   pars: Object.freeze({ required: ['item', 'site'], oneOf: ['par_level', 'reorder_point', 'min_level'], fields: ['item', 'item_sku', 'site', 'par_level', 'reorder_point', 'min_level'] }),
-  recipes: Object.freeze({ required: ['name', 'ingredient', 'qty', 'unit'], fields: ['name', 'kind', 'type', 'ingredient', 'item_sku', 'qty', 'unit', 'usable_pct', 'order_types', 'yield_qty', 'yield_unit', 'made_item', 'sites', 'till_product', 'how'] }),
+  // 5.12.304: the amount of a line is Qty (for the whole recipe) or Qty per portion (for 1 portion: saved
+  // times the portions the recipe makes, see recipeLine)
+  recipes: Object.freeze({ required: ['name', 'ingredient', 'unit'], oneOf: ['qty', 'qty_per_portion'], fields: ['name', 'kind', 'type', 'ingredient', 'item_sku', 'qty', 'qty_per_portion', 'unit', 'usable_pct', 'order_types', 'yield_qty', 'yield_unit', 'made_item', 'sites', 'till_product', 'how'] }),
   // 5.12.100: a unit bridge of an item: this much of one unit = that much of another (weight, volume or count)
   bridges: Object.freeze({ required: ['from_qty', 'from_unit', 'to_qty', 'to_unit'], oneOf: ['item', 'item_sku'], fields: ['item', 'item_sku', 'from_qty', 'from_unit', 'to_qty', 'to_unit'] }),
 });
@@ -145,7 +148,7 @@ export const FIELD_WORDS = Object.freeze({
   pack_qty: 'Packs per case', inner_qty: 'Each pack holds', inner_unit: 'Unit of the pack', pack_price: 'Price',
   price_with_vat: 'Price with VAT', currency: 'Currency', includes_vat: 'Price includes VAT', par_level: 'Par',
   reorder_point: 'Reorder at', min_level: 'Min',
-  kind: 'Kind', ingredient: 'Ingredient', qty: 'Amount', unit: 'Unit', usable_pct: 'Usable %', order_types: 'Order types',
+  kind: 'Kind', ingredient: 'Ingredient', qty: 'Amount', qty_per_portion: 'Amount per portion', unit: 'Unit', usable_pct: 'Usable %', order_types: 'Order types',
   yield_qty: 'Yield', yield_unit: 'Yield unit', made_item: 'Made item', till_product: 'POS product',
   how: 'How',
   from_qty: 'This much', from_unit: 'Unit', to_qty: 'Equals', to_unit: 'Equal unit',
@@ -240,7 +243,10 @@ const CSV_ALIASES = {
     type: ['type', 'food or drink', 'food type'],
     ingredient: ['ingredient', 'ingredient name', 'item', 'stock item', 'component'],
     item_sku: ['item sku', 'ingredient sku', 'sku', 'item code'],
-    qty: ['qty', 'quantity', 'amount', 'qty per portion'],
+    qty: ['qty', 'quantity', 'amount'],
+    // 5.12.304: an amount for 1 portion is not the line's amount when the recipe makes more than 1 (a sale
+    // takes each line over the portions), so it has a field of its own
+    qty_per_portion: ['qty per portion', 'quantity per portion', 'amount per portion', 'qty per serving', 'quantity per serving'],
     unit: ['unit', 'uom', 'unit of measure', 'measure'],
     usable_pct: ['usable %', 'usable pct', 'usable percent', 'usable'],
     order_types: ['order types', 'order type', 'applies to', 'channels'],
@@ -1028,11 +1034,18 @@ function bridgeData(r, problems, cur = null) {
 
 // One recipe line from one file row: { item, item_sku, qty, unit, usable_pct, order_types }, or null
 // when the row has no ingredient (a row that only carries the recipe's own fields).
-function recipeLine(r, problems, cur = null) {
+// 5.12.304 (the owner's rule, 14 Dec 2026): a sale of 1 takes every line over the portions the recipe
+// makes. An amount typed for 1 portion (a 'Qty per portion' column, read when the row has no Qty) is
+// saved times those portions, so the recipe over its portions is the amount typed: 250 g a portion of a
+// 4 portion Lasagne is a 1 kg line, and a sale takes 250 g. portions: recipePortions of the recipe's yield.
+function recipeLine(r, problems, cur = null, portions = 1) {
   if (!str(r.ingredient)) return null;
-  const qty = numberOf(r.qty);
-  if (qty === null) say(problems, r._row, 'recipe', `${r.ingredient} has no amount. Left empty.`);
-  else if (!Number.isFinite(qty) || qty < 0) say(problems, r._row, 'recipe', `"${r.qty}" is not an amount. Left empty.`);
+  const perPortion = str(r.qty) == null && str(r.qty_per_portion) != null;
+  const typed = perPortion ? r.qty_per_portion : r.qty;
+  const n = numberOf(typed);
+  if (n === null) say(problems, r._row, 'recipe', `${r.ingredient} has no amount. Left empty.`);
+  else if (!Number.isFinite(n) || n < 0) say(problems, r._row, 'recipe', `"${typed}" is not an amount. Left empty.`);
+  const qty = n != null && Number.isFinite(n) && n >= 0 && perPortion && portions !== 1 ? Number((n * portions).toPrecision(12)) : n;
   // a unit ServOS knows becomes its code; anything else goes as typed, so the database can say
   // 'a unit ServOS does not know' or match it to a pack name
   const u = unitOf(r.unit, cur);
@@ -1088,7 +1101,8 @@ function recipeRows(rows, { lookup, problems, rowBase, currency = null }) {
   const out = [];
   for (const group of groups.values()) {
     const head = recipeHead(group, problems, currency);
-    const lines = group.map((r) => recipeLine(r, problems, currency)).filter(Boolean);
+    const portions = recipePortions(head.yield_qty, head.yield_unit);
+    const lines = group.map((r) => recipeLine(r, problems, currency, portions)).filter(Boolean);
     if (!lines.length) say(problems, group[0]._row, 'recipe', `${head.name} has no ingredient lines.`);
     const names = [...new Set(group.flatMap((r) => String(r.sites ?? '').split(/[;|]+/)).map((x) => x.trim()).filter(Boolean))];
     const s = names.length ? sitesOf(names, lookup) : { ids: null, unknown: [] };

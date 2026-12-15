@@ -133,8 +133,11 @@ test('the kinds and their fields: items, suppliers, supplier items, pars and (Dr
   assert.deepEqual([...IMPORT_KINDS], ['items', 'suppliers', 'supplier_items', 'pars', 'recipes', 'bridges']);
   assert.deepEqual({ ...STAGE_KIND }, { items: 'item', suppliers: 'supplier', supplier_items: 'supplier_item', pars: 'par', recipes: 'recipe', bridges: 'bridge' });
   assert.equal(CSV_COLUMNS.recipes.skip, undefined, 'recipes are no longer skipped');
-  assert.deepEqual([...CSV_COLUMNS.recipes.required], ['name', 'ingredient', 'qty', 'unit']);
-  assert.deepEqual([...CSV_COLUMNS.recipes.fields], ['name', 'kind', 'type', 'ingredient', 'item_sku', 'qty', 'unit', 'usable_pct', 'order_types', 'yield_qty', 'yield_unit', 'made_item', 'sites', 'till_product', 'how']);
+  // 5.12.304: the amount is Qty (the whole recipe) or Qty per portion (saved times the portions the recipe makes)
+  assert.deepEqual([...CSV_COLUMNS.recipes.required], ['name', 'ingredient', 'unit']);
+  assert.deepEqual([...CSV_COLUMNS.recipes.oneOf], ['qty', 'qty_per_portion']);
+  assert.deepEqual([...CSV_COLUMNS.recipes.fields], ['name', 'kind', 'type', 'ingredient', 'item_sku', 'qty', 'qty_per_portion', 'unit', 'usable_pct', 'order_types', 'yield_qty', 'yield_unit', 'made_item', 'sites', 'till_product', 'how']);
+  assert.ok(!ALIASES.csv.recipes.qty.includes('qty per portion'), 'an amount for 1 portion is never read as the whole recipe\'s amount');
   for (const src of ['csv', 'nory', 'marketman']) for (const f of ['name', 'ingredient', 'qty', 'unit', 'yield_qty']) assert.ok(ALIASES[src].recipes[f]?.length, `${src} recipes ${f}`);
   assert.ok(ALIASES.nory.recipes.qty.includes('quantity') && ALIASES.nory.recipes.unit.includes('uom') && ALIASES.nory.recipes.yield_qty.includes('portions'));
   assert.ok(ALIASES.marketman.recipes.name.includes('recipe name') && ALIASES.marketman.recipes.ingredient.includes('ingredient'));
