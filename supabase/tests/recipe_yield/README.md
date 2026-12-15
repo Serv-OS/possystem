@@ -8,10 +8,11 @@ Local, throwaway PostgreSQL 17 only. Nothing here connects to Supabase or any re
 STOCKN_KEEP=1 STOCKN_STOP_AT=40 node supabase/tests/stock_native/run.mjs --drop3 --quick
 # the last line prints:  kept: psql -h <dir> -p <port> -U postgres -d n_prop0
 zsh supabase/tests/recipe_yield/run.sh <dir> <port>
+# RY_DB=<name> zsh supabase/tests/recipe_yield/run.sh <dir> <port>   runs on a copy named <name> (default ry_t)
 node --test src/lib/stock/stockRecipeYieldMigration.test.js src/lib/stock/recipeYield.test.js
 ```
 
-Exit code 0 only when every check holds. Last run (14 Dec 2026): `PASS: 73/73 checks`.
+Exit code 0 only when every check holds. Last run (14 Dec 2026): `PASS: 74/74 checks`.
 
 ## What it does
 
@@ -41,7 +42,10 @@ The checks, in order:
 2. the worked example is saved (site recipes and POS links)
 3. the file as the SQL editor runs it: the check row, grants and security definer as live, a second paste
 4. a sale: 250 g pasta, 0.5 l Bolognese, 125 g mozzarella eaten in; plus 1 box to go; 3 sold; made to
-   order (0.05 of the batch: 150 g beef, 250 g tomatoes); a half portion link (0.5 of all of it)
+   order (0.05 of the batch: 150 g beef, 250 g tomatoes); a half portion link (0.5 of all of it); and a
+   sale calls stock_recipe_portions 0 times (track_functions): the rule is written out in the sale,
+   because a function with a search path is never inlined (about 2 microseconds a recipe line). The
+   first version of the file called it 8 times for the same basket.
 5. the plate: stock_recipe_cost 17.40 for the recipe, 4.35 a plate (4.60 to go); the browser's costing.js
    gives the same to the cent; stock_plate_costs 4.35; the daily row 4.35 and GP 56.5% on 10.00 net
 6. the forecast: 20 Lasagne a day need 5 kg pasta, 10 l Bolognese, 2.5 kg mozzarella (3 kg beef through

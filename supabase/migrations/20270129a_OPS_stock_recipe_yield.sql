@@ -26,7 +26,9 @@
 --       The browser twin is src/lib/stock/costing.js recipePortions. Owner only.
 --   stock_explode_lines   the one stock rule every sale, refund, void, dish waste, the forecast and
 --       the prep plan use. Each recipe line is divided by the portions its recipe makes, only when
---       that is not 1. Made to order then divides by the batch yield as before.
+--       that is not 1. Made to order then divides by the batch yield as before. The portions rule is
+--       written out in it word for word (no call to stock_recipe_portions): a function with a search
+--       path cannot be inlined, and a sale reads it once for every recipe line.
 --   stock_recipe_cost     each site row adds portions and plate (total over portions); avg_plate.
 --   stock_plate_costs     the plate cost of a POS link is the total over the portions, times the link's
 --       portion (a half portion link stays a half).
@@ -74,7 +76,7 @@ declare
 begin
   select string_agg(e.sig, ', ' order by e.sig) into v_bad
     from (values
-      ('public.stock_explode_lines(uuid,jsonb,text,text)', '437f972860fe2da0f55bb9c98d2e4dca', '1f085ddba03e03a7830f6d36b1452949'),
+      ('public.stock_explode_lines(uuid,jsonb,text,text)', '437f972860fe2da0f55bb9c98d2e4dca', '8f324f9048f6589f1028ab448d4c1ec2'),
       ('public._stock_explode_made(uuid,uuid,numeric,text,uuid[])', 'd949ae001e11a6409b114cc47b2d13df', 'd949ae001e11a6409b114cc47b2d13df'),
       ('public.stock_recipe_cost(uuid,uuid[],text)', 'd2ad20dabdac0a050c726f6ac8edca51', '5552dd299952e5ba65f5fa9340db4d93'),
       ('public.stock_plate_costs(uuid,text,integer)', '807163794582a7ea0c59e903ffeb1bce', 'cca18c6316be2acdc31657bc537441d4'),
@@ -95,7 +97,8 @@ $bodies$;
 --   a dozen                               12 each (2 dozen: 24)
 --   a weight or volume, or any other unit 1 (4 kg, 10 l: the sale takes every line once, as today)
 --   no yield, 0 or below                  1
--- MIRRORED in src/lib/stock/costing.js recipePortions: change both together.
+-- MIRRORED in src/lib/stock/costing.js recipePortions, and written out word for word in the R3 step
+-- of stock_explode_lines below (p_qty as rc.yield_qty, p_unit as rc.yield_unit): change all three together.
 -- ---------------------------------------------------------------------------------------------
 create or replace function public.stock_recipe_portions(p_qty numeric, p_unit text)
 returns numeric
@@ -112,8 +115,9 @@ $fn$;
 
 -- ---------------------------------------------------------------------------------------------
 -- stock_explode_lines (20261023a, live md5 437f972860fe2da0f55bb9c98d2e4dca): the live body with one
--- change. R3 also reads how many portions each recipe makes (yp), and R8 divides each line's quantity
--- by it when it is not 1. Everything else, the expression order included, is the live text.
+-- change. R3 also reads how many portions each recipe makes (yp, the stock_recipe_portions rule written
+-- out, so no function is called for each line), and R8 divides each line's quantity by it when it is
+-- not 1. Everything else, the expression order included, is the live text.
 -- ---------------------------------------------------------------------------------------------
 create or replace function public.stock_explode_lines(p_loc uuid, p_lines jsonb, p_order_type text, p_qty_key text default 'qty')
 returns table (line_no integer, line_uid text, menu_item_id text, line_qty numeric, inventory_item_id uuid,
@@ -181,10 +185,14 @@ as $fn$
                           and ru.site_modifier_id = coalesce(public.stock_js_key(md -> 'itemId'), public.stock_js_key(md -> 'id')))
   ),
   -- R3 and R4: each unit's live recipes at this site and their lines that apply to the order type;
-  -- yp is how many portions the recipe makes (its Yield, 20270129a)
+  -- yp is how many portions the recipe makes (its Yield, 20270129a): the stock_recipe_portions rule
+  -- written out word for word, so a sale calls no function for each recipe line it reads
   rl as (
     select u.n, u.uid, u.line_mid, u.q, u.own, u.uq * coalesce(nullif(r.portion, 0), 1) as mult,
-           public.stock_recipe_portions(rc.yield_qty, rc.yield_unit) as yp,
+           case when rc.yield_qty is null or not (rc.yield_qty > 0) or rc.yield_qty in ('NaN'::numeric, 'Infinity'::numeric) then 1::numeric
+                when lower(btrim(coalesce(rc.yield_unit, ''))) in ('', 'each') then rc.yield_qty
+                when lower(btrim(coalesce(rc.yield_unit, ''))) = 'dozen' then rc.yield_qty * 12
+                else 1::numeric end as yp,
            rc.id as recipe_id, x.component_item_id as comp, x.qty, x.unit, coalesce(x.usable_pct, 100) as usable
       from units u
       join menu_item_recipes r on r.location_id = p_loc and r.menu_item_id = u.unit_mid
@@ -461,7 +469,7 @@ select (select count(*) from pg_proc p
                          to_regprocedure('public.stock_plate_costs(uuid,text,integer)'),
                          to_regprocedure('public.stock_co__cost_rows(uuid[],uuid[],date)'))
            and p.prosecdef and p.proconfig = array['search_path=public, pg_temp']
-           and md5(p.prosrc) in ('1f085ddba03e03a7830f6d36b1452949', '5552dd299952e5ba65f5fa9340db4d93', 'cca18c6316be2acdc31657bc537441d4', 'd5fbdf49a283a93d5f02f02d96657a24')) = 4 as bodies_ok,
+           and md5(p.prosrc) in ('8f324f9048f6589f1028ab448d4c1ec2', '5552dd299952e5ba65f5fa9340db4d93', 'cca18c6316be2acdc31657bc537441d4', 'd5fbdf49a283a93d5f02f02d96657a24')) = 4 as bodies_ok,
        public.stock_recipe_portions(4, 'each') = 4 and public.stock_recipe_portions(2, 'dozen') = 24
          and public.stock_recipe_portions(10, 'l') = 1 and public.stock_recipe_portions(null, null) = 1 as portions_ok,
        (select count(*) from menu_item_recipes m join recipes r on r.id = m.recipe_id and r.archived_at is null)::integer as pos_links,

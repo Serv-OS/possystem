@@ -23,7 +23,7 @@ declare
 begin
   select string_agg(e.sig, ', ' order by e.sig) into v_bad
     from (values
-      ('public.stock_explode_lines(uuid,jsonb,text,text)', '437f972860fe2da0f55bb9c98d2e4dca', '1f085ddba03e03a7830f6d36b1452949'),
+      ('public.stock_explode_lines(uuid,jsonb,text,text)', '437f972860fe2da0f55bb9c98d2e4dca', '8f324f9048f6589f1028ab448d4c1ec2'),
       ('public.stock_recipe_cost(uuid,uuid[],text)', 'd2ad20dabdac0a050c726f6ac8edca51', '5552dd299952e5ba65f5fa9340db4d93'),
       ('public.stock_plate_costs(uuid,text,integer)', '807163794582a7ea0c59e903ffeb1bce', 'cca18c6316be2acdc31657bc537441d4'),
       ('public.stock_co__cost_rows(uuid[],uuid[],date)', '1c3d20f27439425cd1b730e7a7a10fd4', 'd5fbdf49a283a93d5f02f02d96657a24')

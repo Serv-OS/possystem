@@ -26,7 +26,7 @@ MIG=$REPO/supabase/migrations/20270129a_OPS_stock_recipe_yield.sql
 RB=$REPO/supabase/migrations/20270129a_OPS_stock_recipe_yield_ROLLBACK.sql
 OWNER=10000000-0000-4000-8000-00000000000a
 SITE=c3ebfa7f-61b3-4fbc-a192-e7e3949f370e
-DB=ry_t
+DB=${RY_DB:-ry_t}   # RY_DB=<name> runs on a copy of its own, beside another run on the same rig
 P=(psql -h $H -p $PORT -U postgres -X -q -A -t -v ON_ERROR_STOP=1)
 fails=0; checks=0
 ok() { checks=$((checks+1)); if [ "$1" = "$2" ]; then echo "  ok   $3"; else echo "  FAIL $3 (got: $1, want: $2)"; fails=$((fails+1)); fi }
@@ -103,6 +103,22 @@ ok "$(take $L1 takeaway 'RY Takeaway box')" '1/1' 'to go: plus 1 box'
 ok "$(take $L1 takeaway 'RY Pasta sheets')" '250/250' 'to go: still 250 g pasta'
 ok "$(take '[{"itemId":"m-ry-lasagne","qty":3}]' dine-in 'RY Pasta sheets')" '250/750' '3 sold: 250 g each, 750 g in all'
 ok "$(take '[{"itemId":"m-ry-lasagne1","qty":1}]' dine-in 'RY Pasta sheets')" '1000/1000' 'Lasagne one (Yield 1): the whole 1 kg, as before'
+# the portions rule is written out in the sale, so a sale calls no function for it (a function with a search
+# path is never inlined: about 2 microseconds for every recipe line). The control proves the counter sees a call.
+calls=$($P -d $DB 2>&1 <<SQL | tail -1
+begin;
+set local track_functions = 'all';
+select coalesce(pg_stat_get_xact_function_calls('public.stock_recipe_portions(numeric,text)'::regprocedure), 0) as n0,
+       coalesce(pg_stat_get_xact_function_calls('public.stock_explode_lines(uuid,jsonb,text,text)'::regprocedure), 0) as e0 \gset
+select count(*) from public.stock_explode_lines('$SITE', '[{"itemId":"m-ry-lasagne","qty":2},{"itemId":"m-ry-lasagne1","qty":1}]'::jsonb, 'takeaway') \g /dev/null
+select coalesce(pg_stat_get_xact_function_calls('public.stock_recipe_portions(numeric,text)'::regprocedure), 0) as n1 \gset
+select count(public.stock_recipe_portions(r.yield_qty, r.yield_unit)) from recipes r where r.name like 'RY %' \g /dev/null
+select (:n1 - :n0) || '|' || (coalesce(pg_stat_get_xact_function_calls('public.stock_recipe_portions(numeric,text)'::regprocedure), 0) - :n1)
+       || '|' || (coalesce(pg_stat_get_xact_function_calls('public.stock_explode_lines(uuid,jsonb,text,text)'::regprocedure), 0) - :e0);
+commit;
+SQL
+)
+ok "$calls" '0|3|1' 'a sale (8 recipe lines read) calls stock_recipe_portions 0 times (the first file of 20270129a called it 8 times); the control: 3 calls of it are counted, and the 1 sale'
 ok "$(q "select count(*) from ry_snap where phase = 'before' and kind = 'explode' and key like '$SITE|m-ry-lasagne1|%'")" 10 'Lasagne one was written down 10 ways before'
 q "begin; update stock_co_item_sites s set supply_mode = 'to_order' from inventory_items i where i.id = s.site_item_id and i.name = 'RY Bolognese' and s.location_id = '$SITE';
    create table ry_mto as select i.name, trim_scale(x.unit_qty_base) as u, x.menu_item_id as m from public.stock_explode_lines('$SITE', '[{\"itemId\":\"m-ry-lasagne\",\"qty\":1},{\"itemId\":\"m-ry-lasagne1\",\"qty\":1}]'::jsonb, 'dine-in') x join inventory_items i on i.id = x.inventory_item_id; commit;" >/dev/null

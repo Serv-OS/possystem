@@ -61,7 +61,11 @@ const CHANGED = ['stock_explode_lines', 'stock_recipe_cost', 'stock_plate_costs'
 const EDITS = {
   stock_explode_lines: [
     ["  -- R3 and R4: each unit's live recipes at this site and their lines that apply to the order type\n  rl as (\n    select u.n, u.uid, u.line_mid, u.q, u.own, u.uq * coalesce(nullif(r.portion, 0), 1) as mult,\n",
-      "  -- R3 and R4: each unit's live recipes at this site and their lines that apply to the order type;\n  -- yp is how many portions the recipe makes (its Yield, 20270129a)\n  rl as (\n    select u.n, u.uid, u.line_mid, u.q, u.own, u.uq * coalesce(nullif(r.portion, 0), 1) as mult,\n           public.stock_recipe_portions(rc.yield_qty, rc.yield_unit) as yp,\n"],
+      "  -- R3 and R4: each unit's live recipes at this site and their lines that apply to the order type;\n  -- yp is how many portions the recipe makes (its Yield, 20270129a): the stock_recipe_portions rule\n  -- written out word for word, so a sale calls no function for each recipe line it reads\n  rl as (\n    select u.n, u.uid, u.line_mid, u.q, u.own, u.uq * coalesce(nullif(r.portion, 0), 1) as mult,\n"
+        + "           case when rc.yield_qty is null or not (rc.yield_qty > 0) or rc.yield_qty in ('NaN'::numeric, 'Infinity'::numeric) then 1::numeric\n"
+        + "                when lower(btrim(coalesce(rc.yield_unit, ''))) in ('', 'each') then rc.yield_qty\n"
+        + "                when lower(btrim(coalesce(rc.yield_unit, ''))) = 'dozen' then rc.yield_qty * 12\n"
+        + "                else 1::numeric end as yp,\n"],
     ['    select rl.n, rl.uid, rl.line_mid, rl.q, rl.mult, rl.comp,', '    select rl.n, rl.uid, rl.line_mid, rl.q, rl.mult, rl.yp, rl.comp,'],
     ['    select o.n, o.uid, o.line_mid, o.q, o.mult, o.usable, o.comp as item,', '    select o.n, o.uid, o.line_mid, o.q, o.mult, o.yp, o.usable, o.comp as item,'],
     ['    select o.n, o.uid, o.line_mid, o.q, o.mult, o.usable, o.with_item,', '    select o.n, o.uid, o.line_mid, o.q, o.mult, o.yp, o.usable, o.with_item,'],
@@ -183,10 +187,33 @@ test('a recipe of 1 portion takes and costs exactly what it did: the 1 portion b
   assert.match(bodyOf(statementOf(UP, 'stock_recipe_cost')), /v_plate := case when t\.total is null or v_p = 1 then t\.total else t\.total \/ v_p end;/);
   // the sale reads the site recipe's own yield, beside the portion on the menu link
   assert.match(mine, /join recipes rc on rc\.id = r\.recipe_id and rc\.location_id = p_loc and rc\.archived_at is null/);
-  assert.match(mine, /public\.stock_recipe_portions\(rc\.yield_qty, rc\.yield_unit\) as yp/);
+  assert.match(mine, /when lower\(btrim\(coalesce\(rc\.yield_unit, ''\)\)\) in \('', 'each'\) then rc\.yield_qty\n/);
   // the check row tells the owner how many POS links are not 1 portion (0 on live: nothing changes)
   assert.match(UP, /as pos_links_not_1_portion,/);
   assert.match(UP, /as pos_links_weight_volume_yield,/);
+});
+
+test('a sale calls no function for the portions: R3 writes the stock_recipe_portions rule out, word for word', () => {
+  // stock_recipe_portions has a search path (set search_path), so Postgres cannot inline it: every call goes
+  // through the function manager (about 2 microseconds). stock_explode_lines reads it once for every recipe
+  // line of every sale, refund, void, dish waste and forecast, so there the rule is written out instead.
+  const explode = bodyOf(statementOf(UP, 'stock_explode_lines'));
+  assert.doesNotMatch(explode, /stock_recipe_portions\s*\(/, 'no call to the helper in the sale');
+  for (const name of ['_stock_explode_made', 'stock_js_key', 'stock_js_num', 'stock_js_qty', 'stock_js_truthy', 'stock_line_applies', 'stock_norm_order_type', 'stock_qty_to_base']) {
+    assert.equal(count(explode, `public.${name}(`), count(bodyOf(statementOf(DRAINER, 'stock_explode_lines')), `public.${name}(`), `${name}: called as often as live`);
+  }
+  const calls = (t) => [...t.matchAll(/public\.([a-z_0-9]+)\(/g)].map((m) => m[1]).sort();
+  assert.deepEqual(calls(explode), calls(bodyOf(statementOf(DRAINER, 'stock_explode_lines'))), 'the sale calls exactly the functions it called before, no new one');
+  // the written out rule is the helper's body with p_qty as rc.yield_qty and p_unit as rc.yield_unit
+  const flat = (t) => t.replace(/\s+/g, ' ').trim();
+  const helper = bodyOf(statementOf(UP, 'stock_recipe_portions'));
+  const rule = flat(helper).replace(/^select /, '').replace(/;$/, '').replace(/\bp_qty\b/g, 'rc.yield_qty').replace(/\bp_unit\b/g, 'rc.yield_unit');
+  assert.match(rule, /^case when rc\.yield_qty is null .* else 1::numeric end$/);
+  assert.ok(flat(explode).includes(`${rule} as yp,`), 'R3 holds the helper rule, word for word');
+  // the reads called once a recipe (not once a line) keep the helper
+  for (const name of ['stock_recipe_cost', 'stock_plate_costs', 'stock_co__cost_rows']) {
+    assert.match(bodyOf(statementOf(UP, name)), /public\.stock_recipe_portions\(/, `${name}: one call a recipe`);
+  }
 });
 
 test('the SQL portions rule is the browser rule: each or no unit, a dozen 12, anything else 1', () => {
