@@ -14,7 +14,8 @@
 // second site, so that card stays with multi site companies.
 // 20270127a: add ons (extra cheese) are counted. Items by day lists them under their own names with
 // '(add on)' after; Stock needed by day takes their stock and shows the part they add in From add ons
-// (only when a row has some). Before that SQL runs, the line under the tabs says they are not counted yet.
+// (only when a row has some), straight or through a made item (the Garlic in a garlic sauce). Before that
+// SQL runs, the line under the tabs says they are not counted yet.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../../../store';
@@ -190,7 +191,7 @@ export default function Forecast({ orgCtx = null, siteId }) {
                   </div>
                   {sRows.length === 0 ? <EmptyLine>{find.trim() ? 'No stock item has that name.' : 'Nothing to show. Stock is counted for items that have a recipe.'}</EmptyLine> : (
                     <TableWrap minWidth={980}>
-                      <thead><tr><Th>Stock item</Th><Th>Counted in</Th>{pDays.map((d) => <Th key={d.k} right>{dayWords(d.day)}</Th>)}<Th right>Week</Th>{anyAddOn && <Th right hint="Part of the week that add ons such as extra cheese take. Less where an option swaps this item for another.">From add ons</Th>}<Th right hint="Part of the week that goes into made items">For made items</Th></tr></thead>
+                      <thead><tr><Th>Stock item</Th><Th>Counted in</Th>{pDays.map((d) => <Th key={d.k} right>{dayWords(d.day)}</Th>)}<Th right>Week</Th>{anyAddOn && <Th right hint="Part of the week that add ons such as extra cheese take, straight or in made items like a sauce. Less where an option swaps this item for another.">From add ons</Th>}<Th right hint="Part of the week that goes into made items">For made items</Th></tr></thead>
                       <tbody>
                         {sRows.map((r) => (
                           <tr key={r.id}>

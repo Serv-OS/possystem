@@ -162,6 +162,27 @@ test('stock needed carries the add ons in its figures, and says how much they ta
   assert.ok(stockRows(PLAN).every((r) => r.addOnTotal === 0 && r.addOnPerDay.every((v) => v === 0)));
 });
 
+test('From add ons shows what add ons take through a made item: the Garlic in a garlic sauce (20270127a)', () => {
+  // the rig's site L2: garlic dip add ons take 198 fl oz of a garlic sauce made in batches (0.4 oz Garlic a
+  // fl oz), so 79.2 oz of the Garlic's 88 oz. Garlic is never taken straight: its whole need is via.
+  const plan = {
+    days: [{ k: 0, day: '2026-12-17', dow: 4, amount: 1500, source: 'saved' }],
+    basis: { own_days: 1, window_days: 56, seed: false, own_weight: 1, add_ons: true, add_on_days: 1 },
+    menu: [],
+    stock: [
+      { inventory_item_id: 'g1', name: 'Garlic sauce', unit: 'floz', made: true, how: 'batches', count_pack: null, direct: { 0: 220 }, via: null, add_ons: { 0: 198 }, total: 220 },
+      { inventory_item_id: 'g2', name: 'Garlic', unit: 'oz', made: false, count_pack: null, direct: null, via: { 0: 88 }, add_ons: { 0: 79.2 }, total: 88 },
+    ],
+    no_recipe: [],
+  };
+  const [sauce, garlic] = stockRows(plan);
+  assert.equal(sauce.addOnTotal, 198);
+  assert.deepEqual(garlic.perDay, [88]);
+  assert.equal(garlic.viaTotal, 88);
+  assert.equal(garlic.addOnTotal, 79.2, 'not 0: the column is not blank for it');
+  assert.equal(addOnWords(garlic.addOnTotal, garlic.unitWord), `79.2 ${garlic.unitWord}`);
+});
+
 test('what it is worked out from says how add ons are counted, and when they are not yet (20270127a)', () => {
   assert.match(basisWords(ADD), /^Worked out from this site's own sales over the last 8 weeks, by day of the week\. Add ons such as extra cheese are counted at the rate each was picked with its item\.$/);
   assert.match(basisWords({ basis: { ...ADD.basis, add_on_days: 0 } }), /show here once past sales are counted\. That runs every hour for sites with recipes\.$/);

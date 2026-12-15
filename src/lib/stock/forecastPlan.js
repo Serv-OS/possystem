@@ -6,8 +6,9 @@
 //            stock: [{ inventory_item_id, name, unit, category, on_hand, made, how, count_pack,
 //                      direct: { k: base }, via: { k: base }, add_ons: { k: base }, total }], no_recipe: [...] }
 // 20270127a: add ons (extra cheese) are counted. They are rows of their own in menu (add_on true), and
-// their stock is part of direct; add_ons says how much of direct they take (below 0 where an option
-// swaps the item out). Before that SQL runs, basis.add_ons is false and neither key is there.
+// their stock is part of direct (and of via through made items); add_ons says how much of direct and via
+// they take (below 0 where an option swaps the item out). Before that SQL runs, basis.add_ons is false and
+// neither key is there.
 import { packQtyWords } from './packPrice.js';
 
 const n0 = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
@@ -60,8 +61,8 @@ const isEachUnit = (u) => ['each', 'ea', 'pc', 'pcs', 'piece', 'pieces', 'unit',
 
 /**
  * Stock needed by day: [{ id, name, category, made, how, unitWord, perDay, viaPerDay, addOnPerDay, total,
- * viaTotal, addOnTotal, onHand }]. addOnPerDay is the part of perDay the add ons take (below 0 where an
- * option swaps the item out).
+ * viaTotal, addOnTotal, onHand }]. addOnPerDay is the part of perDay the add ons take, straight or through
+ * a made item (below 0 where an option swaps the item out).
  * An item kept as single things (dough balls, buns: its unit is each) shows as that many of them,
  * never as its pack (v5.12.292: 95.4 dozen dough balls read as 95 dough balls). Anything kept by
  * weight or volume shows in the pack people count in (bags, cases, lb) when it has one.
