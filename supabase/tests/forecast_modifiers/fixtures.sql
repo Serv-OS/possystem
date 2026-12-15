@@ -6,6 +6,7 @@
 --       No cheese removes it, both on one line) on a Wednesday
 --   L2  one Thursday of mixed orders over five order types, for the exact replay against the sale
 --   L3  no add ons at all: the forecast must answer exactly as before
+--   L8  a young site with a starting mix (planned as dine in) and 7 days of its own sales, all takeaway
 set check_function_bodies = off;
 
 create function rig.id(p_a text, p_b text) returns uuid language sql immutable as $$ select md5(p_a || '|' || p_b)::uuid $$;
@@ -114,7 +115,9 @@ $$;
 \set L1 '''a1000000-0000-4000-8000-000000000001'''
 \set L2 '''a2000000-0000-4000-8000-000000000002'''
 \set L3 '''a3000000-0000-4000-8000-000000000003'''
-select rig.build_site(:L1, 'Worked example'), rig.build_site(:L2, 'Exact replay'), rig.build_site(:L3, 'No add ons');
+\set L8 '''a8000000-0000-4000-8000-000000000008'''
+select rig.build_site(:L1, 'Worked example'), rig.build_site(:L2, 'Exact replay'), rig.build_site(:L3, 'No add ons'),
+       rig.build_site(:L8, 'Young, takeaway only');
 
 -- L1: last Friday 60 Margheritas (18 with Extra mozzarella; 10 with it removed; 5 with an instruction; 3
 -- with an instruction that names the item; 5 with an add on taken off the menu); the Friday before 40 (12
@@ -203,7 +206,28 @@ begin
 end
 $l3$;
 
-select rig.sales_days(:L1), rig.sales_days(:L2), rig.sales_days(:L3);
+-- L8: the last 7 days, 20 takeaway Margheritas a day (200 of net): 10 with Extra mozzarella, 4 with a Garlic
+-- dip, 2 with Vegan cheese (the replace rule), 4 plain. No dine in sale at all. Its starting mix: 100
+-- Margheritas per 1,000 of net, which the forecast plans as dine in. 7 days of its own = own weight 0.25.
+do $l8$
+declare
+  l uuid := 'a8000000-0000-4000-8000-000000000008';
+  t date := public.stock_co__today('a8000000-0000-4000-8000-000000000008');
+  k integer;
+  i integer;
+begin
+  for k in 1 .. 7 loop
+    for i in 1 .. 20 loop
+      perform rig.chk(l, 'l8-' || k || '-' || i, t - k, 'takeaway', jsonb_build_array(rig.line('m-marg', 1, 10,
+        case when i <= 10 then jsonb_build_array(rig.m('xm')) when i <= 14 then jsonb_build_array(rig.m('dip'))
+             when i <= 16 then jsonb_build_array(rig.m('vegan')) else '[]'::jsonb end)));
+    end loop;
+  end loop;
+end
+$l8$;
+insert into public.stock_forecast_seed (location_id, menu_item_id, per_1000) values (:L8, 'm-marg', 100);
+
+select rig.sales_days(:L1), rig.sales_days(:L2), rig.sales_days(:L3), rig.sales_days(:L8);
 -- L1: the next Friday has the forecast of the window's two Fridays together (so 100 Margheritas)
 insert into public.wf_sales_forecast (location_id, org_id, forecast_date, amount)
 select :L1, rig.org(), rig.next_dow(public.stock_co__today(:L1), 5),

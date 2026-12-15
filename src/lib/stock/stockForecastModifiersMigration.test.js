@@ -1,11 +1,13 @@
 // node --test: the text of 20270127a_OPS_stock_forecast_modifiers.sql and its rollback (the stock forecast
 // counts add ons). The behaviour was proved on a local PostgreSQL 17 with the live function bodies cut word
-// for word from the migrations (supabase/tests/forecast_modifiers/run.mjs, 43 cases, 14 Dec 2026): the
+// for word from the migrations (supabase/tests/forecast_modifiers/run.mjs, 50 cases, 14 Dec 2026): the
 // worked example (Margherita 100 on Fridays, 30 with Extra mozzarella: 30 Extra mozzarella and 60 oz more
 // Shred mozzarella on the next Friday); a removed add on and an instruction count nothing; the replace
 // rule swaps the ingredient and its option takes nothing of its own; remove wins over replace on one line;
 // 150 mixed orders over five order types give exactly what the sale took, item by item; the prep plan gets
-// the add ons; a site with no add ons answers word for word as before; the job, the refusals, the rollback.
+// the add ons; a site with no add ons answers word for word as before; a young site with a starting mix and
+// only takeaway sales plans add ons for its dine in share at its own rate, taken through dine in; the job,
+// the refusals, the rollback.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -113,6 +115,23 @@ test('the forecast counts add ons over the same trading days, by weekday, throug
   assert.match(CORE, /select s\.mid, s\.ot, s\.dw, d\.item, -\(s\.n \* d\.u\) from sn s join du d/, 'a rule line in place of the item\'s own take');
   assert.match(CORE, /el\.i in \(select mn\.id from mn\)|a\.key in \(select mn\.id from mn\)/, 'only add ons on the menu now');
   assert.equal(/pizza|dough|mozz/i.test(CORE), false, 'nothing about one kind of venue in the function');
+});
+
+test('an item and order type with no add on count of its own goes by the item over every order type (a young site)', () => {
+  // the starting mix plans its share as dine in; a site that sells only takeaway has no dine in count
+  assert.match(CORE, /select s\.menu_item_id as mid, 'dine-in'::text as ot, s\.per_1000 as r from stock_forecast_seed s/);
+  // its own order type first (that weekday, else every counted day), then the item over every order type ('')
+  assert.match(CORE, /left join pd pw on pw\.mid = q\.mid and pw\.ot = q\.ot and pw\.dw = dd\.dow\n\s+left join pd pa on pa\.mid = q\.mid and pa\.ot = q\.ot and pa\.dw = -1\n\s+left join pd xw on xw\.mid = q\.mid and xw\.ot = '' and xw\.dw = dd\.dow\n\s+left join pd xa on xa\.mid = q\.mid and xa\.ot = '' and xa\.dw = -1\n\s+where coalesce\(pw\.n, pa\.n, xw\.n, xa\.n\) is not null/);
+  assert.match(CORE, /case when coalesce\(pw\.n, pa\.n\) is not null then q\.ot else '' end as ro,/, 'a count of its own always wins');
+  assert.match(CORE, /case when pw\.n is not null then pw\.dw when pa\.n is not null then pa\.dw when xw\.n is not null then xw\.dw else xa\.dw end as dw,\n\s+coalesce\(pw\.n, pa\.n, xw\.n, xa\.n\) as p/);
+  // the rows over every order type only for the items that need them, by weekday and over every day
+  assert.match(CORE, /where not exists \(select 1 from sd where sd\.t = 'p' and sd\.mid = q\.mid and sd\.ot = q\.ot\)/);
+  assert.equal((CORE.match(/select sd\.t, sd\.mid, '', (sd\.dw|-1), sd\.i, sd\.rsig, sum\(sd\.n\), bool_or\(sd\.br\) from sd\n\s+where sd\.mid in \(select nf\.mid from nf\)/g) || []).length, 2);
+  // the counts it goes by, with the take through the forecast row's own order type (r.ot), not the count's (ro)
+  assert.match(CORE, /select s\.t, s\.mid, r\.ot, s\.ot as ro, s\.dw, s\.i, s\.rsig, case when s\.t = 'r' then md5\(s\.rsig::text\) end as sk, s\.n, s\.br\n\s+from st s\n\s+join \(select distinct pk\.mid, pk\.ot, pk\.ro, pk\.dw from pk\) r on r\.mid = s\.mid and r\.ro = s\.ot and r\.dw = s\.dw/);
+  // '' can never be a real order type: the order type rule makes a blank one dine in
+  const NORM = read('20261018c_OPS_central_stock_depletion.sql');
+  assert.match(NORM, /select case when p is null or btrim\(p\) = '' then 'dine-in'/);
 });
 
 test('the hourly job: its own, at minute 17, one site at a time, the fill bounded', () => {

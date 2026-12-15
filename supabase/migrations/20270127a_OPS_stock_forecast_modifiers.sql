@@ -26,7 +26,10 @@
 --   stock_forecast_plan_core        CHANGED (its newest body, 20270124a, with only this added):
 --       each add on is counted at the rate it was really picked per item and order type, over the
 --       same trading days the item mix uses, by weekday where the item sold that weekday (else over
---       all of them), times the item's own forecast. Its stock goes through stock_explode_lines,
+--       all of them), times the item's own forecast. An item and order type with no count of its
+--       own (a new site's starting mix plans its share as dine in, the site may sell only takeaway)
+--       goes at the item's rate over every order type, its take still by its own order type.
+--       Its stock goes through stock_explode_lines,
 --       the function a real sale uses: an add on that is a menu item is a unit of its own; a line
 --       whose add ons meet an option rule of its item keeps its whole set of add ons and goes
 --       through the take off as it is, in place of the item's own take for its share, so replace
@@ -396,7 +399,11 @@ begin
 
   -- 20270127a add ons: how often each add on was picked with each item and order type, over the same
   -- trading days (stock_forecast_addon_days): by weekday where the item sold that weekday, else over
-  -- all of them (dw -1). Kinds: p = the item's lines; c = each add on picked as a unit (a menu item on
+  -- all of them (dw -1). An item and order type with no count of its own (a new site's starting mix
+  -- plans its share as dine in, where the site may sell only takeaway) goes by the item over every
+  -- order type (ro ''), that weekday first, else every counted day; its take still goes through its
+  -- own order type, so the order type rules of a recipe apply. stock_norm_order_type never gives ''.
+  -- Kinds: p = the item's lines; c = each add on picked as a unit (a menu item on
   -- the menu now, not an instruction, above 0), br when it meets an option rule of the item; r = the
   -- lines whose add ons meet an option rule of their item (the take off's rule match), by the set of
   -- those add ons, read only for an item that has a rule here. A line takes its item's take with its
@@ -454,23 +461,45 @@ begin
     union all
     select 'r', x.mid, x.ot, x.dow, null, x.rsig, sum(x.qty), false
       from rl x group by 2, 3, 4, 6
+  ), nf as materialized (
+    -- the items forecast under an order type they have no count of their own for
+    select distinct q.mid from qk q
+     where not exists (select 1 from sd where sd.t = 'p' and sd.mid = q.mid and sd.ot = q.ot)
   ), st as materialized (
     select sd.t, sd.mid, sd.ot, sd.dw, sd.i, sd.rsig, sd.n, sd.br from sd
     union all
     select sd.t, sd.mid, sd.ot, -1, sd.i, sd.rsig, sum(sd.n), bool_or(sd.br) from sd group by sd.t, sd.mid, sd.ot, sd.i, sd.rsig
+    union all
+    -- those items over every order type (''), by weekday and over every counted day
+    select sd.t, sd.mid, '', sd.dw, sd.i, sd.rsig, sum(sd.n), bool_or(sd.br) from sd
+     where sd.mid in (select nf.mid from nf) group by sd.t, sd.mid, sd.dw, sd.i, sd.rsig
+    union all
+    select sd.t, sd.mid, '', -1, sd.i, sd.rsig, sum(sd.n), bool_or(sd.br) from sd
+     where sd.mid in (select nf.mid from nf) group by sd.t, sd.mid, sd.i, sd.rsig
   ), pd as materialized (
     select s.mid, s.ot, s.dw, s.n from st s where s.t = 'p' and s.n > 0
   ), pk as materialized (
-    select q.k, q.mid, q.ot, q.q, case when pw.n is not null then pw.dw else pa.dw end as dw, coalesce(pw.n, pa.n) as p
+    -- each forecast row's count (ro: the order type it is from): its own order type that weekday, else
+    -- every counted day; with none of its own, the item over every order type that weekday, else every day
+    select q.k, q.mid, q.ot, q.q,
+           case when coalesce(pw.n, pa.n) is not null then q.ot else '' end as ro,
+           case when pw.n is not null then pw.dw when pa.n is not null then pa.dw when xw.n is not null then xw.dw else xa.dw end as dw,
+           coalesce(pw.n, pa.n, xw.n, xa.n) as p
       from qk q
       join jsonb_to_recordset(v_days) as dd(k integer, dow integer) on dd.k = q.k
       left join pd pw on pw.mid = q.mid and pw.ot = q.ot and pw.dw = dd.dow
       left join pd pa on pa.mid = q.mid and pa.ot = q.ot and pa.dw = -1
-     where coalesce(pw.n, pa.n) is not null
+      left join pd xw on xw.mid = q.mid and xw.ot = '' and xw.dw = dd.dow
+      left join pd xa on xa.mid = q.mid and xa.ot = '' and xa.dw = -1
+     where coalesce(pw.n, pa.n, xw.n, xa.n) is not null
   ), sn as materialized (
-    select s.t, s.mid, s.ot, s.dw, s.i, s.rsig, case when s.t = 'r' then md5(s.rsig::text) end as sk, s.n, s.br
+    -- the counts each forecast row goes by; ot = the forecast row's own order type (its take goes
+    -- through that), ro = the order type the count is from (one ro per item and order type, so the
+    -- joins below by item, order type and day still meet one count each)
+    select s.t, s.mid, r.ot, s.ot as ro, s.dw, s.i, s.rsig, case when s.t = 'r' then md5(s.rsig::text) end as sk, s.n, s.br
       from st s
-     where s.t <> 'p' and s.n > 0 and (s.mid, s.ot, s.dw) in (select pk.mid, pk.ot, pk.dw from pk)
+      join (select distinct pk.mid, pk.ot, pk.ro, pk.dw from pk) r on r.mid = s.mid and r.ro = s.ot and r.dw = s.dw
+     where s.t <> 'p' and s.n > 0
   ), ln as materialized (
     select x.ot, jsonb_build_object('itemId', x.i, 'qty', 1) as l from (select distinct s.ot, s.i from sn s where s.t = 'c') x
     union all

@@ -167,6 +167,55 @@ select rig.res('F1 Monday not counted: 50 Margheritas x 30 of 140 = 10.71 Extra 
 rollback;
 
 -- ---------------------------------------------------------------------------------------------
+-- H. A young site with a starting mix and only takeaway sales of its own (L8). The starting mix plans
+--    its share as dine in, and the site has no dine in count: that share goes at the site's own rate
+--    over every order type, and its take still goes through dine in (a lid only takeaway takes is not
+--    taken for it). 20 takeaway Margheritas a day of its own, 15 dine in from the starting mix.
+-- ---------------------------------------------------------------------------------------------
+\set L8 '''a8000000-0000-4000-8000-000000000008'''
+create temp table p8 as select stock_forecast_plan_core(:L8, null, 7) as p;
+-- what the sale takes for one day of its orders as takeaway, and 0.75 of the same orders as dine in (15 of 20)
+create temp table h_take as
+select x.inventory_item_id::text as item, round(sum(x.qty_base * w.w), 4) as q
+  from closed_checks c
+ cross join (values ('takeaway', 1.0), ('dine-in', 0.75)) as w(ot, w)
+ cross join lateral public.stock_explode(:L8, c.items, w.ot, 'qty') x
+ where c.location_id = :L8::text and c.id like 'l8-1-%'
+ group by 1;
+select rig.res('H1 the young site: 35 Margheritas a day, 20 takeaway of its own and 15 dine in from its starting mix (own weight 0.25)',
+  (p -> 'basis' ->> 'own_weight')::numeric = 0.25 and (p -> 'basis' ->> 'seed')::boolean
+  and (select bool_and(rig.mq(p, 'm-marg', false, k) = 35) from generate_series(0, 6) k),
+  (p -> 'basis')::text || ' ' || rig.mrow(p, 'm-marg', false)::text) from p8;
+select rig.res('H2 Extra mozzarella 17.5 a day, every day: the site''s own 50% for all 35 Margheritas, the dine in share too (not 10)',
+  (select bool_and(rig.mq(p, 'm-xmozz', true, k) = 17.5) from generate_series(0, 6) k), rig.mrow(p, 'm-xmozz', true)::text) from p8;
+select rig.res('H3 Garlic dip 7 a day (20%), Vegan cheese 3.5 a day (10%)',
+  rig.mq(p, 'm-dip', true, 0) = 7 and rig.mq(p, 'm-vegan', true, 0) = 3.5,
+  rig.mrow(p, 'm-dip', true)::text || ' ' || rig.mrow(p, 'm-vegan', true)::text) from p8;
+select rig.res('H4 Shred mozzarella 161 oz a day: 140 oz for the Margheritas, 35 oz more for Extra mozzarella, 14 oz less where Vegan cheese replaces it',
+  rig.sq(p, 'Shred mozzarella', 'direct', 0) = 161 and rig.sq(p, 'Shred mozzarella', 'add_ons', 0) = 21 and rig.sq(p, 'Vegan cheese', 'direct', 0) = 14,
+  rig.sdesc(p, 0)) from p8;
+select rig.res('H5 the dine in share''s add ons go through dine in: 7 dip pots, but 4 takeaway lids (the takeaway dips only, not 7)',
+  rig.sq(p, 'Dip pot', 'direct', 0) = 7 and rig.sq(p, 'Takeaway lid', 'direct', 0) = 4, '') from p8;
+select rig.res('H6 every stock item = the sale''s take of a day of its orders as takeaway, plus 0.75 of the same orders as dine in, to 4 places',
+  not exists (select 1 from (select s ->> 'inventory_item_id' as item, coalesce((s -> 'direct' ->> '0')::numeric, 0) as q
+                               from p8, jsonb_array_elements(p8.p -> 'stock') s) f
+               full join h_take t using (item) where coalesce(f.q, 0) <> coalesce(t.q, 0))
+  and (select count(*) from h_take) = 7,
+  (select string_agg(coalesce(i.name, f.item) || ' forecast ' || coalesce(f.q, 0) || ' sale ' || coalesce(t.q, 0), ', ' order by coalesce(i.name, f.item))
+     from (select s ->> 'inventory_item_id' as item, coalesce((s -> 'direct' ->> '0')::numeric, 0) as q from p8, jsonb_array_elements(p8.p -> 'stock') s) f
+     full join h_take t using (item) left join inventory_items i on i.id::text = coalesce(f.item, t.item)));
+begin;
+-- yesterday 4 plain dine in Margheritas: now dine in has a count of its own (no add ons), and it wins
+select rig.chk(:L8, 'l8-dine-' || i, stock_co__today(:L8) - 1, 'dine-in', jsonb_build_array(rig.line('m-marg', 1, 10))) from generate_series(1, 4) i;
+select rig.sales_days(:L8);
+select stock_forecast_addons_rebuild(:L8, stock_co__today(:L8) - 1, stock_co__today(:L8) - 1);
+create temp table p8b on commit drop as select stock_forecast_plan_core(:L8, null, 7) as p;
+select rig.res('H7 with a dine in count of its own (4 plain), the dine in share goes by it, not by every order type: Extra mozzarella 10 a day, the takeaway share''s',
+  (select bool_and(rig.mq(p, 'm-xmozz', true, k) = 10) from generate_series(0, 6) k),
+  rig.mrow(p, 'm-xmozz', true)::text) from p8b;
+rollback;
+
+-- ---------------------------------------------------------------------------------------------
 -- G. Closed to the browser; the hourly job
 -- ---------------------------------------------------------------------------------------------
 select rig.res('G1 both tables: row level security on, no grant to anon, authenticated or the service role',

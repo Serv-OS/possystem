@@ -43,6 +43,12 @@ Exit code 0 only when every case holds.
   off over the same orders, to 4 places; the prep plan's need for a batch item includes the add ons.
 - E: a site with no add on sales, and any site before its add ons are counted: the same answer as before.
 - F: a weekday with no count of its own falls back to every counted day.
+- H: a young site with a starting mix and only takeaway sales of its own (L8). The starting mix plans its
+  share as dine in, and the site has no dine in count, so that share goes at the site's own pick rate over
+  every order type: 35 Margheritas a day (20 takeaway, 15 dine in), 17.5 Extra mozzarella (not 10), 161 oz
+  of Shred mozzarella. Its take still goes through dine in: 4 takeaway lids a day, not 7. Every stock item
+  equals the sale's take of a day of its orders as takeaway plus 0.75 of the same orders as dine in. Once
+  the site has a dine in count of its own, that count wins.
 - G: tables and functions closed to the browser; the hourly job counts late orders, new sites and skips a
   broken one without stopping.
 - R: the rollback gives back the 20270124a body word for word and removes everything new.
