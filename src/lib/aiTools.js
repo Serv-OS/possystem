@@ -953,7 +953,8 @@ export async function executeConfirmedAction(action, storeActions = {}) {
       const created = await addMenuItem(newItem);
       // v5.5.797: duplicate-name guard — the store refuses a live top-level
       // product whose name matches an existing one (returns null).
-      if (!created) return { ok: false, error: `A product called "${payload.name}" already exists` };
+      // 15 Dec 2026 (lib/menuRules.js rule 12): a sub item's name counts too. The assistant says it.
+      if (!created) return { ok: false, error: `"${payload.name}" is already the name of an item at this site. Two items cannot share a name, so choose a different one.` };
       return { ok: true, message: `"${payload.name}" added to the menu at ${money(Number(payload.price))}` };
     }
 

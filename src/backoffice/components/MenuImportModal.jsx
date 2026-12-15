@@ -15,6 +15,7 @@ import { useStore } from '../../store';
 import { selectOnFocus } from '../../lib/selectOnFocus';
 import { aiRequestInit } from '../../lib/aiRequest';
 import { Icon } from '../../components/ServOSIcons';
+import { findNameClash, importKeptWords } from '../../lib/menuRules';
 
 const ACCEPTED_MIME = [
   'application/pdf',
@@ -188,11 +189,21 @@ export default function MenuImportModal({ menuId, onClose }) {
       }
 
       // 2) Create items with pre-assigned IDs
+      // 15 Dec 2026 (lib/menuRules.js rule 12, one name one item at a site): an item whose name is
+      // already on this site's menu, a product or a sub item (also one made earlier in this same
+      // import), is NOT made again. The one already there is kept as it is, and the end of the
+      // import says which, in words. It used to call addMenuItem, which refused it and returned
+      // nothing, while the count still said it was imported.
       let subItems = 0;
+      let made = 0;
+      const kept = [];
       for (const it of draft.items) {
         const realCat = catIdMap[it.categoryId];
         if (!realCat) continue; // category was removed during review
         const hasVariants = Array.isArray(it.variants) && it.variants.length > 0;
+        const already = findNameClash(useStore.getState().menuItems, it.name);
+        if (already) { if (!kept.includes(String(it.name).trim())) kept.push(String(it.name).trim()); continue; }
+        made += 1;
 
         if (hasVariants) {
           // Parent item marked as variants; children are the actual priced skus
@@ -252,9 +263,10 @@ export default function MenuImportModal({ menuId, onClose }) {
       }
 
       markBOChange?.();
-      showToast(subItems
-        ? `Imported ${draft.categories.length} categories, ${draft.items.length - subItems} products and ${subItems} sub items. Put the sub items in modifier groups on the Modifier groups tab.`
-        : `Imported ${draft.categories.length} categories and ${draft.items.length} items`, 'success');
+      const keptWords = importKeptWords(kept);
+      showToast((subItems
+        ? `Imported ${draft.categories.length} categories, ${made - subItems} products and ${subItems} sub items. Put the sub items in modifier groups on the Modifier groups tab.`
+        : `Imported ${draft.categories.length} categories and ${made} items.`) + (keptWords ? ` ${keptWords}` : ''), kept.length ? 'warning' : 'success', kept.length ? 9000 : undefined);
       setPhase('done');
       setTimeout(onClose, 1500);
     } catch (err) {

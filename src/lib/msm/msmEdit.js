@@ -55,6 +55,41 @@ const clone = (v) => (v == null ? v : JSON.parse(JSON.stringify(v)));
 // A variants parent's own price is never charged (Change prices leaves it out too).
 const VARIANTS_WORDS = 'This product is priced by its variants. Change the price on each variant.';
 
+// ── One name, one item at a site (15 Dec 2026; src/lib/menuRules.js rule 12) ──
+// Two live products (sub items too; sizes and archived ones left out) that are on at the same site
+// may not share a name there. The Multi site menu may hold two of one name kept apart by site (the
+// first import's "Keep separate"), so the rule is per site: a rename, a new product, a turn on or a
+// restore that would put two of one name at one site is refused here in words, before anything is
+// staged. Publish checks the site's own items too (msmPlan step 9).
+const centralNameKey = (p) => String((p && (p.menu_name || p.name)) || '').trim().toLowerCase();
+const inCentralNameRule = (p) => !!p && p.archived !== true && !p.parent_product_id && (p.type || 'simple') !== 'spacer';
+const onSitesOf = (c, pid) => listOf(c?.productSites).filter((s) => s && s.product_id === pid && s.active !== false).map((s) => s.location_id);
+/**
+ * The other live product with p's name that is on at one of `sites` (default: where p is on), or
+ * null. anySite: any live product of the name (a new sub item used only as an option goes to
+ * whichever site an option needs it). Returns { other, locationId }.
+ */
+export function centralNameClash(eff, p, { sites = null, anySite = false } = {}) {
+  if (!inCentralNameRule(p)) return null;
+  const key = centralNameKey(p);
+  if (!key) return null;
+  const where = new Set(sites || onSitesOf(eff, p.id));
+  for (const o of listOf(eff?.products)) {
+    if (!o || o.id === p.id || !inCentralNameRule(o) || centralNameKey(o) !== key) continue;
+    if (anySite) return { other: o, locationId: null };
+    const hit = onSitesOf(eff, o.id).find((l) => where.has(l));
+    if (hit) return { other: o, locationId: hit };
+  }
+  return null;
+}
+export function centralNameWords(clash) {
+  const shown = String(clash?.other?.menu_name || clash?.other?.name || '').trim();
+  const kind = clash?.other?.type === 'subitem' ? 'sub item' : 'product';
+  return clash?.locationId
+    ? `"${shown}" is already the name of a ${kind} at a site this one is sold at. Two items at one site cannot share a name, so choose a different one.`
+    : `"${shown}" is already the name of a ${kind} in the Multi site menu. Two items at one site cannot share a name, so choose a different one, or use the ${kind} that is already there.`;
+}
+
 /** The price a site falls back to when it has no price of its own (In store or a channel). */
 export function followPrice(product, site, channel = null) {
   const ch = okChannel(channel);
@@ -151,10 +186,16 @@ function siteActiveOne(ctx, productId, locationId, active) {
   if (!s) {
     if (!active) return { change: null };
     if (!listOf(ctx.eff?.sites).some((x) => x.location_id === locationId)) return { words: 'That site is not in the Multi site menu yet. Add it on the Sites tab first.' };
+    const clash = centralNameClash(ctx.eff, p, { sites: [locationId] });
+    if (clash) return { words: centralNameWords(clash) };
     const change = { target: 'product_site', entity_id: productId, location_id: locationId, op: 'create', after: { venue_item_id: newItemId(p, locationId), active: true, price: null, channel_prices: null }, before: {} };
     return { change, extra: [...clearSiteOnly(ctx, p, locationId), ...groupRowsFor(ctx, p, locationId)] };
   }
   if ((s.active !== false) === !!active) return { change: null, already: true };
+  if (active) {
+    const clash = centralNameClash(ctx.eff, p, { sites: [locationId] });
+    if (clash) return { words: centralNameWords(clash) };
+  }
   const liveS = findSite(ctx.live, productId, locationId);
   const liveP = findProduct(ctx.live, productId);
   // On, then off again before publishing, at a site where the product never was (its row is only
@@ -372,6 +413,13 @@ export function productUpdate(ctx, productId, fields) {
   const merged = { ...p, ...after };
   const problems = productProblems(merged, ctx);
   if (problems.length) return { words: problems.join(' ') };
+  // A new name (not only a new case), or a product that comes into the name rule (a variant made a
+  // product of its own): never the name of another product on at one of its sites. A product that
+  // already shared its name stays editable until someone renames it.
+  if (centralNameKey(merged) !== centralNameKey(p) || (!inCentralNameRule(p) && inCentralNameRule(merged))) {
+    const clash = centralNameClash(ctx.eff, merged);
+    if (clash) return { words: centralNameWords(clash) };
+  }
   return { change: { target: 'product', entity_id: productId, location_id: null, op: 'update', after, before } };
 }
 
@@ -398,6 +446,11 @@ export function newProductChanges(ctx, { id, fields, sites }) {
   const optionOnly = f.type === 'subitem' && f.sold_alone !== true;
   if (optionOnly) chosen.length = 0;
   else if (!chosen.length) return { words: 'Pick at least one site to sell it at.' };
+  {
+    const named = { id, name: String(f.name ?? '').trim(), menu_name: f.menu_name ? String(f.menu_name).trim() : null, type: f.type || 'simple', parent_product_id: f.parent_product_id || null };
+    const clash = centralNameClash(ctx.eff, named, optionOnly ? { anySite: true } : { sites: chosen.filter((x) => x.active !== false).map((x) => x.location_id) });
+    if (clash) return { words: centralNameWords(clash) };
+  }
   const after = {
     name: String(f.name).trim(), menu_name: f.menu_name ? String(f.menu_name).trim() : String(f.name).trim(),
     receipt_name: f.receipt_name ? String(f.receipt_name).trim() : null, kitchen_name: f.kitchen_name ? String(f.kitchen_name).trim() : null,
@@ -468,6 +521,8 @@ export function removeProductChange(ctx, productId) {
 export function restoreProductChange(ctx, productId) {
   const p = findProduct(ctx.eff, productId);
   if (!p || !p.archived) return { change: null };
+  const clash = centralNameClash(ctx.eff, { ...p, archived: false });
+  if (clash) return { words: centralNameWords(clash) };
   const liveP = findProduct(ctx.live, productId);
   return { change: { target: 'product', entity_id: productId, location_id: null, op: 'update', after: { archived: false }, before: { archived: liveP ? !!liveP.archived : true } } };
 }

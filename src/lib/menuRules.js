@@ -408,3 +408,76 @@ export function optionDescription(opt, resolved) {
   return r.soldAloneMatch?.description || null;
 }
 
+
+/**
+ * Rule 12. ONE NAME, ONE ITEM AT A SITE (15 Dec 2026).
+ *
+ * No two live items at one site share a name: products AND sub items share one name space.
+ * Left out: sizes (a parent id: Small and Large repeat under different products), spacers and
+ * archived items. Names are compared on the name the POS button shows (menu name, else name),
+ * trimmed, in any case. This widens the v5.5.797 product rule (store findDuplicateProductName),
+ * which left sub items out, so two sub items (or a sub item and a product) could share a name.
+ *
+ * WHY: Hot Chick & Twisted Burger had two sub items both called "Hot Chick Miso Mayo". An option
+ * linked to one showed the other one's picture (fixed by rule 11), and nobody could tell the two
+ * apart in Back Office. Items that already share a name are never changed by the code: Back
+ * Office lists them (duplicateNameGroups) so the venue renames one.
+ * Reads the store shape and raw rows.
+ */
+export const itemDisplayName = (row) => String(row?.menuName || row?.menu_name || row?.name || '');
+const nameKey = (v) => String(v == null ? '' : v).trim().toLowerCase();
+
+/** True when the item takes part in the name rule: live, not a size, not a spacer. */
+export function inNameRule(row) {
+  if (!row || row.archived === true) return false;
+  if (field(row, 'parentId', 'parent_id')) return false;
+  return (row.type || 'simple') !== 'spacer';
+}
+
+/** The live item (in the rule) that already has this name, or null. excludeId: the item itself. */
+export function findNameClash(items, name, { excludeId = null } = {}) {
+  const key = nameKey(name);
+  if (!key) return null;
+  for (const row of (Array.isArray(items) ? items : [])) {
+    if (!row || (excludeId != null && row.id === excludeId) || !inNameRule(row)) continue;
+    if (nameKey(itemDisplayName(row)) === key) return row;
+  }
+  return null;
+}
+
+/**
+ * The name an edit must be checked for, or null when the rule has nothing to say. Only when the
+ * item ends up in the rule AND its name changes, or it was not in the rule before (a size made a
+ * product, a spacer made an item, an archived item brought back). An item that already shares its
+ * name stays editable (price, picture, type between product and sub item) until someone renames it.
+ *   current  the item as it is now; patch  the edit about to be applied
+ */
+export function nameToCheckForEdit(current, patch) {
+  if (!current || !patch || typeof patch !== 'object') return null;
+  const has = (k) => Object.prototype.hasOwnProperty.call(patch, k) && patch[k] !== undefined;
+  const menu = has('menuName') ? patch.menuName : has('menu_name') ? patch.menu_name : (current.menuName ?? current.menu_name);
+  const next = menu || (has('name') ? patch.name : current.name) || '';
+  const after = {
+    type: has('type') ? patch.type : current.type,
+    parentId: has('parentId') ? patch.parentId : has('parent_id') ? patch.parent_id : field(current, 'parentId', 'parent_id'),
+    archived: has('archived') ? patch.archived : current.archived,
+  };
+  if (!inNameRule(after) || !nameKey(next)) return null;
+  if (!inNameRule(current) || nameKey(next) !== nameKey(itemDisplayName(current))) return String(next).trim();
+  return null;
+}
+
+/** Plain words for a name that is taken at this site. */
+export function nameTakenWords(name, clash) {
+  const shown = itemDisplayName(clash).trim() || String(name || '').trim();
+  const kind = clash?.type === 'subitem' ? 'sub item' : 'product';
+  return `"${shown}" is already the name of a ${kind} at this site. Two items cannot share a name, so choose a different one.`;
+}
+
+/** The importer's words for items it did not make because the name is already on the menu here. */
+export function importKeptWords(names) {
+  const list = (Array.isArray(names) ? names : []).filter(Boolean);
+  if (!list.length) return '';
+  const shown = list.length > 5 ? `${list.slice(0, 5).join(', ')} and ${list.length - 5} more` : list.join(', ');
+  return `${list.length === 1 ? '1 item was' : `${list.length} items were`} already on the menu, so the one already there was kept and not added again: ${shown}.`;
+}

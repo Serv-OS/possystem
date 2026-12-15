@@ -78,7 +78,7 @@ import { DIET_TAGS } from '../../lib/dietary';
 import { isLegacyMirror } from '../../lib/taxCompute';
 import { productsWithoutOwnRate } from '../../lib/venueTaxRates';
 import { planBulkTax, bulkTaxWords, isSharedCopy, taxRefreshed } from '../../lib/bulkTax';
-import { isOptionOnlyItem, moveMainProductOptions, resolveSoldAlone, optionPicture, resolveOptionItem } from '../../lib/menuRules';
+import { isOptionOnlyItem, moveMainProductOptions, resolveSoldAlone, optionPicture, resolveOptionItem, inNameRule, nameTakenWords } from '../../lib/menuRules';
 import { categoryVisibleInMenu, categoriesOnNoMenu } from '../../lib/menuMembership';
 // Price boxes select their whole value on the first click or Tab, so typing
 // replaces the number instead of landing next to the 0.
@@ -143,9 +143,11 @@ async function cloneItem(item, menuItems, addMenuItem, updateMenuItem, markBOCha
   // DUPLICATE-NAME GUARD (v5.5.797) — refuse a clone name that matches a live
   // top-level product (trimmed, case-insensitive). Native alert: store toasts
   // don't render in ?mode=office, and this flow already uses window.prompt.
+  // 15 Dec 2026 (lib/menuRules.js rule 12): any live item, sub items too, so a cloned sub item
+  // never shares a name either. A cloned size is not cloned on its own (its product is).
   const dup = findDuplicateProductName(menuItems, name);
   if (dup) {
-    window.alert(`A product called "${dup.menuName || dup.name}" already exists, choose a different name.`);
+    window.alert(nameTakenWords(name, dup));
     return;
   }
 
@@ -181,7 +183,7 @@ async function cloneItem(item, menuItems, addMenuItem, updateMenuItem, markBOCha
   });
   // Store-level backstop (stale list race) — same rule, same message
   if (!newItem) {
-    window.alert(`A product called "${name}" already exists, choose a different name.`);
+    window.alert(nameTakenWords(name, findDuplicateProductName(useStore.getState().menuItems, name)));
     return;
   }
 
@@ -882,7 +884,7 @@ function MenuTab() {
       type, cat:selCatId||undefined, allergens:[],
       pricing:{base:0,dineIn:null,takeaway:null,collection:null,delivery:null,driveThru:null},
       assignedModifierGroups:[], assignedInstructionGroups:[], cats:[], });
-    if (!created) { window.alert(`A product called "${freshName}" already exists, rename it before adding another.`); return; }
+    if (!created) { window.alert(nameTakenWords(freshName, findDuplicateProductName(useStore.getState().menuItems, freshName))); return; }
     markBOChange();
     setTimeout(()=>{ const id=useStore.getState().menuItems.slice(-1)[0]?.id; if(id) setSelItemId(id); },30);
   };
@@ -2009,7 +2011,7 @@ function ItemsLibrary() {
     const created = addMenuItem({ name:freshName, menuName:freshName, receiptName:freshName, kitchenName:freshName,
       type:'simple', cat:defCat, allergens:[], pricing:{base:0},
       assignedModifierGroups:[], assignedInstructionGroups:[], cats:[], sortOrder:999 });
-    if (!created) { window.alert(`A product called "${freshName}" already exists, rename it before adding another.`); return; }
+    if (!created) { window.alert(nameTakenWords(freshName, findDuplicateProductName(useStore.getState().menuItems, freshName))); return; }
     markBOChange();
     setTimeout(()=>{ const last=useStore.getState().menuItems.slice(-1)[0]; if(last) setSelItemId(last.id); }, 30);
   };
@@ -2457,6 +2459,10 @@ function ItemsLibrary() {
                     </div>
                     <button onClick={e=>{
                       e.stopPropagation();
+                      // 15 Dec 2026 (lib/menuRules.js rule 12): an item brought back may not share a
+                      // live item's name. Said here, and nothing is changed.
+                      const clash = inNameRule({ ...item, archived:false }) ? findDuplicateProductName(menuItems, item.menuName || item.name, item.id) : null;
+                      if (clash) { showToast(`${nameTakenWords(item.menuName || item.name, clash)} Rename one of them first.`, 'error'); return; }
                       updateMenuItem(item.id, { archived:false });
                       markBOChange();
                       showToast(`${item.menuName||item.name} restored`, 'success');
@@ -2906,9 +2912,11 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
   // exempt — sizes legitimately repeat names across parents. Committing also
   // means the v5.5.796 modifier-group rename cascade fires once per rename,
   // not once per keystroke.
+  // 15 Dec 2026 (lib/menuRules.js rule 12): sub items are guarded too. Products and sub items
+  // share one name space at a site; sizes and spacers are still left out.
   const [nameDraft, setNameDraft] = useState(null);
   useEffect(() => { setNameDraft(null); }, [item.id]);
-  const nameGuarded = !item.parentId && !['subitem','spacer'].includes(item.type || 'simple');
+  const nameGuarded = !item.parentId && (item.type || 'simple') !== 'spacer';
   const nameDup = (nameDraft != null && nameGuarded) ? findDuplicateProductName(menuItems, nameDraft, item.id) : null;
   const commitName = () => {
     if (nameDraft == null) return;
@@ -3129,7 +3137,7 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
                   placeholder="Name shown on POS button"/>
                 {nameDup && (
                   <div style={{ fontSize:15, color:'var(--red)', marginTop:4, fontWeight:600 }}>
-                    A product called “{nameDup.menuName || nameDup.name}” already exists
+                    {nameTakenWords(nameDraft, nameDup)}
                   </div>
                 )}
               </div>
