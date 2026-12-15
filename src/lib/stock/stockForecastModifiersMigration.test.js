@@ -1,13 +1,15 @@
 // node --test: the text of 20270127a_OPS_stock_forecast_modifiers.sql and its rollback (the stock forecast
 // counts add ons). The behaviour was proved on a local PostgreSQL 17 with the live function bodies cut word
-// for word from the migrations (supabase/tests/forecast_modifiers/run.mjs, 54 cases, 14 Dec 2026): the
+// for word from the migrations (supabase/tests/forecast_modifiers/run.mjs, 62 cases, 14 Dec 2026): the
 // worked example (Margherita 100 on Fridays, 30 with Extra mozzarella: 30 Extra mozzarella and 60 oz more
 // Shred mozzarella on the next Friday); a removed add on and an instruction count nothing; the replace
 // rule swaps the ingredient and its option takes nothing of its own; remove wins over replace on one line;
 // 150 mixed orders over five order types give exactly what the sale took, item by item; the prep plan gets
-// the add ons; a site with no add ons answers word for word as before; a young site's starting mix share
-// always goes at the site's own rate over every order type (a few dine in lines never set it), taken through
-// dine in; every stock item's From add ons part covers what add ons take through made items too (the need
+// the add ons; a site with no add ons answers word for word as before; a young site blends an item over
+// every order type as the screen says (20 Margheritas a day where its own sales and its starting mix both
+// say 20, not 35), spread over its own order types, and every stock item is the sale's take of the same
+// orders; a check with no order type is planned as dine in, as the sale takes it (the plates only dine in
+// takes); every stock item's From add ons part covers what add ons take through made items too (the need
 // less it is the need before, to 4 places); the job, the refusals, the rollback.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,6 +23,7 @@ const fnOf = (sql, name, kind = 'function') => {
   const i = sql.indexOf(`create or replace ${kind} public.${name}(`);
   return i < 0 ? '' : sql.slice(i, sql.indexOf('$function$;', i) + '$function$;'.length);
 };
+const NORM = read('20261018c_OPS_central_stock_depletion.sql');
 const CORE = fnOf(UP, 'stock_forecast_plan_core');
 const CORE_WAS = fnOf(WAS, 'stock_forecast_plan_core');
 const REBUILD = fnOf(UP, 'stock_forecast_addons_rebuild');
@@ -49,12 +52,17 @@ test('nothing a sale runs is changed: no take off, no drain, no sales day total,
   assert.equal(/\b(update|delete from|insert into) closed_checks\b/i.test(REBUILD), false);
 });
 
-test('the forecast body is the 20270124a body with the add ons added, and nothing else moved', () => {
+test('the forecast body is the 20270124a body with the add ons added and the two item mix faults mended, and nothing else moved', () => {
   assert.ok(CORE && CORE_WAS);
   // every line of the old body is in the new one, in order, except these deliberate changes
   const changed = new Set([
-    // v_qty carries s, the part of each row from the starting mix (only where there is one)
-    "  select coalesce(jsonb_agg(jsonb_build_object('k', q.k, 'mid', q.mid, 'ot', q.ot, 'q', q.q)), '[]'::jsonb)",
+    // a check with no order type: read as a sale takes it (dine in), not as 'unknown'
+    '    select s.menu_item_id as mid, public.stock_norm_order_type(s.order_type) as ot,',
+    // a new site's blend: per item over every order type, then spread over its own order types
+    '    select o.mid, o.ot from own_rate o union select s.mid, s.ot from seed s',
+    '                       else v_w * coalesce(orr.r, 0) + (1 - v_w) * se.r end) * d.amount / 1000, 3) as q',
+    '      left join seed se on se.mid = kx.mid and se.ot = kx.ot',
+    // the add ons
     "           'direct', t.direct, 'via', t.via, 'total', t.total)",
     '    left join stock_co_item_sites si on si.site_item_id = i.id and si.location_id = p_loc;',
     '  -- items forecast to sell that no recipe takes any stock for (the most sold first)',
@@ -69,10 +77,10 @@ test('the forecast body is the 20270124a body with the add ons added, and nothin
     if (at < 0 || changed.has(line)) { skipped.push(line); continue; }
     j = at + 1;
   }
-  assert.deepEqual(skipped, [...changed], 'only the six lines named above differ from the old body');
+  assert.deepEqual(skipped, [...changed], 'only the nine lines named above differ from the old body');
   assert.match(CORE, /'direct', t\.direct, 'via', t\.via, 'total', t\.total\)\n\s+-- 20270127a: how much of the need the add ons take, straight and through made items \(below 0\n\s+-- where an option swaps this item out\)\n\s+\|\| case when ad\.am is not null then jsonb_build_object\('add_ons', ad\.am\) else '\{\}'::jsonb end/);
-  // the item figure itself is as before: s is a new key beside it, and only where a starting mix row is
-  assert.match(CORE, /select coalesce\(jsonb_agg\(jsonb_build_object\('k', q\.k, 'mid', q\.mid, 'ot', q\.ot, 'q', q\.q\)\n\s+\|\| case when q\.s > 0 then jsonb_build_object\('s', q\.s\) else '\{\}'::jsonb end\), '\[\]'::jsonb\)\n\s+into v_qty from q where q\.q > 0;/);
+  // each forecast row is as it was: one figure per day, item and order type, nothing beside it
+  assert.match(CORE, /select coalesce\(jsonb_agg\(jsonb_build_object\('k', q\.k, 'mid', q\.mid, 'ot', q\.ot, 'q', q\.q\)\), '\[\]'::jsonb\)\n\s+into v_qty from q where q\.q > 0;/);
   assert.match(CORE, /'add_ons', true, 'add_on_days', coalesce\(v_adays, 0\)/);
   assert.match(CORE, /where not \(m ->> 'has_recipe'\)::boolean and not coalesce\(\(m ->> 'add_on'\)::boolean, false\) limit 20/);
 });
@@ -112,7 +120,7 @@ test('the count reads the orders the sales day totals read, and each add on as t
 
 test('the forecast counts add ons over the same trading days, by weekday, through the function a real sale uses', () => {
   assert.match(CORE, /a\.business_day = any\(v_good\) and a\.kind in \('p', 'u'\)/, 'the same days as the item mix');
-  assert.match(CORE, /left join pd pw on q\.part = 'o' and pw\.mid = q\.mid and pw\.ot = q\.ot and pw\.dw = dd\.dow\n\s+left join pd pa on q\.part = 'o' and pa\.mid = q\.mid and pa\.ot = q\.ot and pa\.dw = -1/, 'that weekday, else every counted day');
+  assert.match(CORE, /left join pd pw on pw\.mid = q\.mid and pw\.ot = q\.ot and pw\.dw = dd\.dow\n\s+left join pd pa on pa\.mid = q\.mid and pa\.ot = q\.ot and pa\.dw = -1/, 'that weekday, else every counted day');
   assert.match(CORE, /cross join lateral public\.stock_explode_lines\(p_loc, \(select jsonb_agg\(ln\.l\) from ln where ln\.ot = o\.ot\), o\.ot, 'qty'\) e/, 'one call per order type');
   assert.equal((CORE.match(/public\.stock_explode_lines\(/g) || []).length, 2, 'the items, and the add ons: no call per item');
   assert.match(CORE, /join stock_co_option_rule_sites rs on rs\.rule_id = ru\.id and rs\.location_id = p_loc and rs\.site_modifier_id is not null/, 'the take off\'s own rule match');
@@ -122,31 +130,49 @@ test('the forecast counts add ons over the same trading days, by weekday, throug
   assert.equal(/pizza|dough|mozz/i.test(CORE), false, 'nothing about one kind of venue in the function');
 });
 
-test('a young site: the starting mix share always goes by the item over every order type, the own share by its own order type', () => {
-  // the starting mix plans its share as dine in; a few dine in lines of its own say nothing of how the rest pick
+test('a young site: an item is blended over every order type, as the screen says, then spread over its own order types', () => {
+  // the starting mix row says nothing of order types: its dine in row is only for an item with no sales of its own yet
   assert.match(CORE, /select s\.menu_item_id as mid, 'dine-in'::text as ot, s\.per_1000 as r from stock_forecast_seed s/);
-  // s: the part of each forecast row from the starting mix; 0 at a site with no starting mix or one that trades in full
-  assert.match(CORE, /case when se\.r > 0 and v_w < 1 then round\(\(1 - v_w\) \* se\.r \/ \(v_w \* coalesce\(orr\.r, 0\) \+ \(1 - v_w\) \* se\.r\), 6\) else 0 end as s,/);
-  assert.match(CORE, /select x\.k, x\.mid, x\.ot, x\.q, coalesce\(x\.s, 0\) as s from jsonb_to_recordset\(v_qty\)/);
-  // each row in two shares that add up to the row exactly
-  assert.match(CORE, /select q\.k, q\.mid, q\.ot, 'o'::text as part, q\.q \* \(1 - q\.s\) as q from qk q where q\.s < 1\n\s+union all\n\s+select q\.k, q\.mid, q\.ot, 's', q\.q \* q\.s from qk q where q\.s > 0/);
-  // the own share: its own order type first (that weekday, else every counted day), then the item over every
-  // order type (''); the starting mix share never meets its own order type's count, only ''
-  assert.match(CORE, /left join pd pw on q\.part = 'o' and pw\.mid = q\.mid and pw\.ot = q\.ot and pw\.dw = dd\.dow\n\s+left join pd pa on q\.part = 'o' and pa\.mid = q\.mid and pa\.ot = q\.ot and pa\.dw = -1\n\s+left join pd xw on xw\.mid = q\.mid and xw\.ot = '' and xw\.dw = dd\.dow\n\s+left join pd xa on xa\.mid = q\.mid and xa\.ot = '' and xa\.dw = -1\n\s+where coalesce\(pw\.n, pa\.n, xw\.n, xa\.n\) is not null\) y\n\s+group by y\.k, y\.mid, y\.ot, y\.ro, y\.dw, y\.p/);
-  assert.match(CORE, /case when coalesce\(pw\.n, pa\.n\) is not null then q\.ot else '' end as ro,/, 'an own count always wins for the own share');
-  assert.match(CORE, /case when pw\.n is not null then pw\.dw when pa\.n is not null then pa\.dw when xw\.n is not null then xw\.dw else xa\.dw end as dw,\n\s+coalesce\(pw\.n, pa\.n, xw\.n, xa\.n\) as p/);
-  // the rows over every order type for every item with a starting mix share, and those with no count of their own
-  assert.match(CORE, /where q\.s > 0 or not exists \(select 1 from sd where sd\.t = 'p' and sd\.mid = q\.mid and sd\.ot = q\.ot\)/);
+  assert.match(CORE, /select o\.mid, o\.ot from own_rate o union select s\.mid, s\.ot from seed s where not exists \(select 1 from own o where o\.mid = s\.mid\)/);
+  // the item's own rate that weekday over every order type, and its order type mix over every trading day
+  assert.match(CORE, /\), own_day as \(\n(\s+--[^\n]*\n)*\s+select o\.mid, o\.dow, sum\(o\.r\) as r from own_rate o group by 1, 2\n/);
+  assert.match(CORE, /\), own_mix as \(\n(\s+--[^\n]*\n)*\s+select o\.mid, o\.ot, sum\(o\.q\) \/ sum\(sum\(o\.q\)\) over \(partition by o\.mid\) as f from own o group by 1, 2\n/);
+  // v_w x its own rate + (1 - v_w) x the starting mix, the second spread as it sells that weekday, else over
+  // every trading day, else as dine in; an item the starting mix never had at its own rate in full, as before
+  assert.match(CORE, /round\(\(case when se\.r is null then coalesce\(orr\.r, 0\)\n\s+else v_w \* coalesce\(orr\.r, 0\)\n\s+\+ \(1 - v_w\) \* se\.r \* case when od\.r > 0 then coalesce\(orr\.r, 0\) \/ od\.r else coalesce\(om\.f, 1\) end end\) \* d\.amount \/ 1000, 3\) as q/);
+  assert.match(CORE, /left join seed se on se\.mid = kx\.mid\n\s+left join own_day od on od\.mid = kx\.mid and od\.dow = d\.dow\n\s+left join own_mix om on om\.mid = kx\.mid and om\.ot = kx\.ot\n/);
+  // no row is split in two any more: both shares go at the rate of the row's own order type
+  assert.equal(/\bq\.s\b|\bq\.part\b|'s', q\.s/.test(CORE), false, 'no starting mix share of its own');
+  // a forecast row's count: its own order type that weekday, else every counted day, else the item over every
+  // order type ('') that weekday, else every counted day
+  assert.match(CORE, /case when coalesce\(pw\.n, pa\.n\) is not null then q\.ot else '' end as ro,/, 'an own count always wins');
+  assert.match(CORE, /case when pw\.n is not null then pw\.dw when pa\.n is not null then pa\.dw when xw\.n is not null then xw\.dw else xa\.dw end as dw,\n\s+coalesce\(pw\.n, pa\.n, xw\.n, xa\.n\) as p\n\s+from qk q\n/);
+  assert.match(CORE, /left join pd xw on xw\.mid = q\.mid and xw\.ot = '' and xw\.dw = dd\.dow\n\s+left join pd xa on xa\.mid = q\.mid and xa\.ot = '' and xa\.dw = -1\n\s+where coalesce\(pw\.n, pa\.n, xw\.n, xa\.n\) is not null\n/);
+  // the rows over every order type only for the items forecast under an order type they have no count of their own for
+  assert.match(CORE, /select distinct q\.mid from qk q\n\s+where not exists \(select 1 from sd where sd\.t = 'p' and sd\.mid = q\.mid and sd\.ot = q\.ot\)/);
   assert.equal((CORE.match(/select sd\.t, sd\.mid, '', (sd\.dw|-1), sd\.i, sd\.rsig, sum\(sd\.n\), bool_or\(sd\.br\) from sd\n\s+where sd\.mid in \(select nf\.mid from nf\)/g) || []).length, 2);
   // the counts it goes by, with the take through the forecast row's own order type (r.ot), not the count's (ro)
   assert.match(CORE, /select s\.t, s\.mid, r\.ot, s\.ot as ro, s\.dw, s\.i, s\.rsig, case when s\.t = 'r' then md5\(s\.rsig::text\) end as sk, s\.n, s\.br\n\s+from st s\n\s+join \(select distinct pk\.mid, pk\.ot, pk\.ro, pk\.dw from pk\) r on r\.mid = s\.mid and r\.ro = s\.ot and r\.dw = s\.dw/);
-  // a share meets only the counts of its own ro: add ons and rule lines both join on it
   assert.match(CORE, /from pk join sn s on s\.t = 'c' and s\.mid = pk\.mid and s\.ot = pk\.ot and s\.ro = pk\.ro and s\.dw = pk\.dw/);
   assert.match(CORE, /from pk join pc on pc\.mid = pk\.mid and pc\.ot = pk\.ot and pc\.ro = pk\.ro and pc\.dw = pk\.dw/);
   assert.match(CORE, /select y\.mid, y\.ot, y\.ro, y\.dw, y\.item, sum\(y\.c\) as c/);
   // '' can never be a real order type: the order type rule makes a blank one dine in
-  const NORM = read('20261018c_OPS_central_stock_depletion.sql');
   assert.match(NORM, /select case when p is null or btrim\(p\) = '' then 'dine-in'/);
+});
+
+test('a check with no order type is planned as a sale takes it: dine in', () => {
+  // a sale passes the check's own order type, none included, and the take off makes none or a blank one dine in
+  const DRAIN = read('20261023a_OPS_stock_drainer_v2.sql');
+  assert.match(DRAIN, /public\.stock_line_applies\(x\.order_types, public\.stock_norm_order_type\(p_order_type\),/);
+  assert.match(DRAIN, /v_ot := c\.order_type;/);
+  // the sales day totals (and the add on counts) keep a check with no order type as 'unknown'
+  const SUMS = read('20261029a_OPS_reports_align.sql');
+  const sums = SUMS.slice(SUMS.indexOf('create or replace function public.sales_day_sums_rebuild('), SUMS.indexOf('create or replace function public.sales_day_sums_check('));
+  assert.match(sums, /coalesce\(c\.order_type, 'unknown'\) as ot,/);
+  assert.match(REBUILD, /coalesce\(c\.order_type, 'unknown'\) as ot/);
+  // so the forecast reads 'unknown' as no order type, in the item mix and in the add on counts, and nowhere else
+  const norms = CORE.match(/public\.stock_norm_order_type\([^)]*\)\)?/g) || [];
+  assert.deepEqual(norms, ["public.stock_norm_order_type(nullif(s.order_type, 'unknown'))", "public.stock_norm_order_type(nullif(o.rot, 'unknown'))"]);
 });
 
 test('From add ons covers what add ons take through made items too (Garlic in a garlic sauce made in batches)', () => {

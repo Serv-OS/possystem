@@ -27,7 +27,9 @@ counted yet). The box at the top of the migration says the same.
    take off `stock_explode_lines`, `_stock_explode_made`, `stock_qty_to_base`, `stock_explode`
    (20261023a), `_sales_is_demo` (20261029a), and the forecast and prep plan bodies (20270124a). The
    20270124a forecast and prep plan are kept a second time as `*_was`: the answer before.
-3. `fixtures.sql`: made up sites, recipes, option rules and finished orders (see its head).
+3. `fixtures.sql`: made up sites, recipes, option rules and finished orders (see its head): L1 the worked
+   example and the option rules, L2 the exact replay, L3 no add ons, L8 a young site, L9 checks with no
+   order type.
 4. 20270127a run twice, each in one transaction as the SQL editor runs it (its fill counts the sites).
 5. `rig_test.sql`: the cases. `rollback_test.sql` after the rollback (run twice). 20270127a again.
 6. `perf.sql`: two busy sites of 57 days: 'every' (nearly every item, order type and add on every day,
@@ -46,24 +48,35 @@ counted yet). The box at the top of the migration says the same.
   of qty 1 and 2, made to order and batch items: every stock item equals the sum of the sale's own take
   off over the same orders, to 4 places; the prep plan's need for a batch item includes the add ons.
   From add ons covers what add ons take through a made item: Garlic, which goes into the garlic sauce
-  made in batches, shows 79.2 oz of its 88 oz from add ons (it was blank). At L1, L2 and L8, every stock
-  item on every day: its need less its From add ons part is the need before 20270127a, to 4 places.
-- E: a site with no add on sales, and any site before its add ons are counted: the same answer as before.
+  made in batches, shows 79.2 oz of its 88 oz from add ons (it was blank). At L1 and L2 every stock item
+  on every day: its need less its From add ons part is the need before 20270127a, to 4 places; at L8 and
+  L9 (whose item mix 20270127a also mends) it is the need with no add ons counted.
+- E: a site with no add on sales (L3: no starting mix, every check with an order type), and L1 and L2
+  before their add ons are counted: the same answer as before, word for word.
 - F: a weekday with no count of its own falls back to every counted day.
-- H: a young site with a starting mix and only takeaway sales of its own (L8). Each forecast row is two
-  shares: its own sales share goes at its own order type's rate; its starting mix share (planned as dine
-  in) always goes at the site's own rate over every order type. With no dine in sales: 35 Margheritas a
-  day (20 takeaway, 15 dine in), 17.5 Extra mozzarella (not 10), 161 oz of Shred mozzarella. Its take
-  still goes through dine in: 4 takeaway lids a day, not 7. Every stock item equals the sale's take of a
-  day of its orders as takeaway plus 0.75 of the same orders as dine in. A few dine in lines of its own
-  never set the starting mix share's rate: 4 plain ones leave Extra mozzarella at 17.5 a day (the fault
-  gave 10, and 152 oz of Shred mozzarella), 1 with Extra mozzarella leaves it at 17.5 (the fault gave 25).
-  On the weekday of those lines every stock item equals the sale's take of that day's orders: takeaway as
-  takeaway, 0.25 of the dine in ones and 0.75 of all of them as dine in.
-  The 35 Margheritas are the item mix from before 20270127a (20270120a), unchanged here: takeaway, which
-  has no starting mix row, counts its own sales in full, and the dine in starting mix is added at 0.75. A
-  true 25/75 blend would give 20. That is a fault of the item mix, not of add ons, left for a follow up
-  because fixing it changes the numbers at sites with no add ons.
+- H: a young site with a starting mix and only takeaway sales of its own (L8, own weight 0.25). An item
+  with a starting mix row is blended as one item over every order type, as the screen says (25% from its
+  own sales so far, the rest from its starting mix), then spread over the order types it sells in here
+  (that weekday, else every trading day, else dine in), and its add ons go at each order type's rate, as
+  its own sales do. 20 takeaway Margheritas a day of its own and a starting mix of 100 per 1,000 of net
+  (20 a day at 200): 20 a day (the item mix before 20270127a said 35: its own 20 in full plus 0.75 of the
+  starting mix as dine in), 10 Extra mozzarella, 92 oz of Shred mozzarella, 4 dips with 4 takeaway lids.
+  Every stock item, every day, equals the sale's take of a day of its orders. With a starting mix of 150:
+  27.5 a day (0.25 x 20 + 0.75 x 30), every stock item 1.375 times the sale's take of a day of its orders.
+  4 plain dine in Margheritas yesterday: 24 on that weekday (20 takeaway, 4 dine in), Extra mozzarella 10
+  every day; 1 dine in with Extra mozzarella: 21 and 11. On that weekday every stock item equals the sale's
+  take of yesterday's orders, each under its own order type. A weekday with no Margherita of its own: 15
+  from the starting mix, spread as it sold over every trading day (14.5 takeaway, 0.5 dine in), every stock
+  item 0.125 times the sale's take of all its orders. An item the starting mix never had (Cola) goes at the
+  site's own figure from its first sale, as before.
+- N: checks with no order type (L9). The sales day totals keep them as 'unknown'; a sale takes them with
+  no order type, as dine in, and so does the forecast now (before, it planned them as 'unknown', with only
+  the recipe lines that have no order type). Last Tuesday: 30 with none, 10 with a blank one, 10 dine in,
+  10 takeaway, with a Salad and a Side salad add on whose plate only dine in takes and a Garlic dip add on
+  whose lid only takeaway takes. Every stock item the next Tuesday equals what the sale took, order by
+  order; 66 plates, as the sale took (the forecast before said 20); the items by day are as before; with no
+  add ons counted, every stock item equals the sale's take of the same orders without their add ons, and
+  only the Plate moved from before.
 - G: tables and functions closed to the browser; the hourly job counts late orders, new sites and skips a
   broken one without stopping.
 - R: the rollback gives back the 20270124a body word for word and removes everything new.

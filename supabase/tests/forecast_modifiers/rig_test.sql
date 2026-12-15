@@ -19,6 +19,23 @@ create function rig.strip(p jsonb) returns jsonb language sql as $$ select p #- 
 create function rig.sdesc(p jsonb, p_k integer) returns text language sql as $$
   select string_agg((s ->> 'name') || ' ' || coalesce(s -> 'direct' ->> p_k::text, '-') || coalesce(' (add ons ' || (s -> 'add_ons' ->> p_k::text) || ')', ''), ', ' order by s ->> 'name')
     from jsonb_array_elements(p -> 'stock') s $$;
+-- what the sale took for a site's orders of business days p_from to p_to (the drainer's own call, each order
+-- under its own order type, none or a blank one as the sale passes it), x p_w: { item id: base qty }
+create function rig.take(p_loc uuid, p_from date, p_to date, p_w numeric default 1) returns jsonb language sql as $$
+  select jsonb_object_agg(z.item, z.q) from (
+    select x.inventory_item_id::text as item, sum(x.qty_base) * p_w as q
+      from public.closed_checks c cross join lateral public.stock_explode(p_loc, c.items, c.order_type, 'qty') x
+     where c.location_id = p_loc::text and not coalesce(c.voided, false) and left(c.id, 5) <> 'demo-'
+       and (c.closed_at at time zone 'Europe/London' - interval '6 hours')::date between p_from and p_to
+     group by 1) z $$;
+-- every stock item of a plan on day p_k against such a take, to 4 places: the ones that differ (null: none)
+create function rig.take_gap(p_plan jsonb, p_k integer, p_take jsonb) returns text language sql as $$
+  with f as (select s ->> 'inventory_item_id' as item, coalesce((s -> 'direct' ->> p_k::text)::numeric, 0) as q
+               from jsonb_array_elements(p_plan -> 'stock') s),
+       t as (select x.key as item, round(x.value::text::numeric, 4) as q from jsonb_each(coalesce(p_take, '{}')) x)
+  select string_agg(coalesce(i.name, item) || ' forecast ' || coalesce(f.q, 0) || ' sale ' || coalesce(t.q, 0), ', ' order by coalesce(i.name, item))
+    from f full join t using (item) left join inventory_items i on i.id::text = item
+   where coalesce(f.q, 0) <> coalesce(t.q, 0) $$;
 -- every stock item on every day where the need now, less its 'add_ons', is not the need before 20270127a
 -- (direct and via each way, to 4 places): null when 'add_ons' holds every bit the add ons add
 create function rig.addon_gap(p_new jsonb, p_was jsonb) returns text language sql as $$
@@ -157,12 +174,22 @@ select rig.res('D6 Garlic, which goes into the garlic sauce made in batches, sho
   rig.sq(p, 'Garlic', 'via', rig.k(p, thu)) = 88 and rig.sq(w, 'Garlic', 'via', rig.k(w, thu)) = 8.8
   and rig.sq(p, 'Garlic sauce', 'add_ons', rig.k(p, thu)) = 198 and rig.sq(p, 'Garlic', 'add_ons', rig.k(p, thu)) = 79.2,
   rig.sdesc(p, rig.k(p, thu)) || ' | Garlic add ons ' || rig.sq(p, 'Garlic', 'add_ons', rig.k(p, thu))) from p2;
-select rig.res('D7 every stock item, every day, at L1, L2 and L8: the need less its From add ons part = the need before 20270127a (straight and through made items)',
+select rig.res('D7 every stock item, every day, at L1 and L2: the need less its From add ons part = the need before 20270127a (straight and through made items)',
   rig.addon_gap(p, w) is null
-  and rig.addon_gap(stock_forecast_plan_core(:L1, null, 14), stock_forecast_plan_core_was(:L1, null, 14)) is null
-  and rig.addon_gap(stock_forecast_plan_core('a8000000-0000-4000-8000-000000000008', null, 7), stock_forecast_plan_core_was('a8000000-0000-4000-8000-000000000008', null, 7)) is null,
-  coalesce(rig.addon_gap(p, w), '') || coalesce(rig.addon_gap(stock_forecast_plan_core(:L1, null, 14), stock_forecast_plan_core_was(:L1, null, 14)), '')
-  || coalesce(rig.addon_gap(stock_forecast_plan_core('a8000000-0000-4000-8000-000000000008', null, 7), stock_forecast_plan_core_was('a8000000-0000-4000-8000-000000000008', null, 7)), '')) from p2;
+  and rig.addon_gap(stock_forecast_plan_core(:L1, null, 14), stock_forecast_plan_core_was(:L1, null, 14)) is null,
+  coalesce(rig.addon_gap(p, w), '') || coalesce(rig.addon_gap(stock_forecast_plan_core(:L1, null, 14), stock_forecast_plan_core_was(:L1, null, 14)), '')) from p2;
+-- L8 (a young site) and L9 (checks with no order type) also have item mix changes of 20270127a, so their need
+-- with no add ons is the same forecast with no add on counts
+begin;
+create temp table d8 on commit drop as
+select l.id, stock_forecast_plan_core(l.id, null, 7) as p
+  from (values ('a8000000-0000-4000-8000-000000000008'::uuid), ('a9000000-0000-4000-8000-000000000009'::uuid)) l(id);
+delete from stock_forecast_addon_days where location_id in ('a8000000-0000-4000-8000-000000000008', 'a9000000-0000-4000-8000-000000000009');
+select rig.res('D8 every stock item, every day, at L8 and L9: the need less its From add ons part = the need with no add ons counted',
+  bool_and(rig.addon_gap(d8.p, stock_forecast_plan_core(d8.id, null, 7)) is null)
+  and bool_and(jsonb_path_exists(d8.p, '$.stock[*].add_ons')),
+  string_agg(rig.addon_gap(d8.p, stock_forecast_plan_core(d8.id, null, 7)), ' | ')) from d8;
+rollback;
 
 -- ---------------------------------------------------------------------------------------------
 -- E. A site with no add on sales gets exactly the old answer
@@ -190,94 +217,122 @@ select rig.res('F1 Monday not counted: 50 Margheritas x 30 of 140 = 10.71 Extra 
 rollback;
 
 -- ---------------------------------------------------------------------------------------------
--- H. A young site with a starting mix and only takeaway sales of its own (L8). Each forecast row is two
---    shares: its own sales share goes at its own order type's rate; its starting mix share (planned as
---    dine in) always goes at the site's own rate over every order type, never at the rate of a few dine
---    in lines, and its take still goes through dine in (a lid only takeaway takes is not taken for it).
---    20 takeaway Margheritas a day of its own, 15 dine in from the starting mix.
+-- H. A young site with a starting mix and only takeaway sales of its own (L8, own weight 0.25). An item with
+--    a starting mix row is blended as one item over every order type (0.25 of its own rate, 0.75 of its
+--    starting mix), then spread over the order types it sells in here (that weekday, else every trading
+--    day), and its add ons go at the rate of each order type, as its own sales do. So for the same orders
+--    the plan is what the sale takes. 20 takeaway Margheritas a day of its own, a starting mix of 100 per
+--    1,000 of net (20 a day at 200): 20 a day. The item mix before 20270127a said 35 (its own 20 takeaway in
+--    full, plus 0.75 of the starting mix as dine in).
 -- ---------------------------------------------------------------------------------------------
 \set L8 '''a8000000-0000-4000-8000-000000000008'''
-create temp table p8 as select stock_forecast_plan_core(:L8, null, 7) as p;
--- what the sale takes for one day of its orders as takeaway, and 0.75 of the same orders as dine in (15 of 20)
-create temp table h_take as
-select x.inventory_item_id::text as item, round(sum(x.qty_base * w.w), 4) as q
-  from closed_checks c
- cross join (values ('takeaway', 1.0), ('dine-in', 0.75)) as w(ot, w)
- cross join lateral public.stock_explode(:L8, c.items, w.ot, 'qty') x
- where c.location_id = :L8::text and c.id like 'l8-1-%'
- group by 1;
--- The item figure is the 20270120a blend, unchanged here: takeaway (no starting mix row) at its own rate in
--- full, plus 0.75 of the dine in starting mix. A true 25/75 blend would give 20, not 35. That is a fault of
--- the item mix from before 20270127a, left for a follow up (it changes numbers at sites with no add ons).
-select rig.res('H1 the young site''s items as before 20270127a: 35 Margheritas a day, 20 takeaway of its own and 15 dine in from its starting mix (own weight 0.25)',
+create temp table p8 as select stock_forecast_plan_core(:L8, null, 7) as p, stock_forecast_plan_core_was(:L8, null, 7) as w,
+                               rig.take(:L8, stock_co__today(:L8) - 1, stock_co__today(:L8) - 1) as t1;
+select rig.res('H1 the young site''s Margheritas: 20 a day, 0.25 x 20 of its own + 0.75 x 20 from its starting mix (100 per 1,000 of 200), as the screen says; before 20270127a 35',
   (p -> 'basis' ->> 'own_weight')::numeric = 0.25 and (p -> 'basis' ->> 'seed')::boolean
-  and (select bool_and(rig.mq(p, 'm-marg', false, k) = 35 and rig.mq(stock_forecast_plan_core_was(:L8, null, 7), 'm-marg', false, k) = 35) from generate_series(0, 6) k),
+  and (select bool_and(rig.mq(p, 'm-marg', false, k) = 20 and rig.mq(w, 'm-marg', false, k) = 35) from generate_series(0, 6) k),
   (p -> 'basis')::text || ' ' || rig.mrow(p, 'm-marg', false)::text) from p8;
-select rig.res('H2 Extra mozzarella 17.5 a day, every day: the site''s own 50% for all 35 Margheritas, the dine in share too (not 10)',
-  (select bool_and(rig.mq(p, 'm-xmozz', true, k) = 17.5) from generate_series(0, 6) k), rig.mrow(p, 'm-xmozz', true)::text) from p8;
-select rig.res('H3 Garlic dip 7 a day (20%), Vegan cheese 3.5 a day (10%)',
-  rig.mq(p, 'm-dip', true, 0) = 7 and rig.mq(p, 'm-vegan', true, 0) = 3.5,
+select rig.res('H2 Extra mozzarella 10 a day, every day: 50% of the 20, as its own sales picked it',
+  (select bool_and(rig.mq(p, 'm-xmozz', true, k) = 10) from generate_series(0, 6) k), rig.mrow(p, 'm-xmozz', true)::text) from p8;
+select rig.res('H3 Garlic dip 4 a day (20%), Vegan cheese 2 a day (10%)',
+  rig.mq(p, 'm-dip', true, 0) = 4 and rig.mq(p, 'm-vegan', true, 0) = 2,
   rig.mrow(p, 'm-dip', true)::text || ' ' || rig.mrow(p, 'm-vegan', true)::text) from p8;
-select rig.res('H4 Shred mozzarella 161 oz a day: 140 oz for the Margheritas, 35 oz more for Extra mozzarella, 14 oz less where Vegan cheese replaces it',
-  rig.sq(p, 'Shred mozzarella', 'direct', 0) = 161 and rig.sq(p, 'Shred mozzarella', 'add_ons', 0) = 21 and rig.sq(p, 'Vegan cheese', 'direct', 0) = 14,
+select rig.res('H4 Shred mozzarella 92 oz a day: 80 oz for the Margheritas, 20 oz more for Extra mozzarella, 8 oz less where Vegan cheese replaces it (From add ons 12 oz)',
+  rig.sq(p, 'Shred mozzarella', 'direct', 0) = 92 and rig.sq(p, 'Shred mozzarella', 'add_ons', 0) = 12 and rig.sq(p, 'Vegan cheese', 'direct', 0) = 8,
   rig.sdesc(p, 0)) from p8;
-select rig.res('H5 the dine in share''s add ons go through dine in: 7 dip pots, but 4 takeaway lids (the takeaway dips only, not 7)',
-  rig.sq(p, 'Dip pot', 'direct', 0) = 7 and rig.sq(p, 'Takeaway lid', 'direct', 0) = 4, '') from p8;
-select rig.res('H6 every stock item = the sale''s take of a day of its orders as takeaway, plus 0.75 of the same orders as dine in, to 4 places',
-  not exists (select 1 from (select s ->> 'inventory_item_id' as item, coalesce((s -> 'direct' ->> '0')::numeric, 0) as q
-                               from p8, jsonb_array_elements(p8.p -> 'stock') s) f
-               full join h_take t using (item) where coalesce(f.q, 0) <> coalesce(t.q, 0))
-  and (select count(*) from h_take) = 7,
-  (select string_agg(coalesce(i.name, f.item) || ' forecast ' || coalesce(f.q, 0) || ' sale ' || coalesce(t.q, 0), ', ' order by coalesce(i.name, f.item))
-     from (select s ->> 'inventory_item_id' as item, coalesce((s -> 'direct' ->> '0')::numeric, 0) as q from p8, jsonb_array_elements(p8.p -> 'stock') s) f
-     full join h_take t using (item) left join inventory_items i on i.id::text = coalesce(f.item, t.item)));
+select rig.res('H5 the starting mix share goes as takeaway, the only order type it sells in here: 4 dip pots and 4 takeaway lids, one for each dip',
+  rig.sq(p, 'Dip pot', 'direct', 0) = 4 and rig.sq(p, 'Takeaway lid', 'direct', 0) = 4, rig.sdesc(p, 0)) from p8;
+select rig.res('H6 every stock item, every day = the sale''s take of a day of its orders, to 4 places',
+  (select bool_and(rig.take_gap(p, k, t1) is null) from generate_series(0, 6) k) and (select count(*) from jsonb_object_keys(t1)) = 7,
+  coalesce(rig.take_gap(p, 0, t1), '')) from p8;
 begin;
--- yesterday 4 plain dine in Margheritas: now dine in has a count of its own. It is the own share's count
--- (0.25 of 4 a day on that weekday); the starting mix share still goes at the rate over every order type
+-- a starting mix of 150 per 1,000 (30 a day at 200): 0.25 x 20 + 0.75 x 30 = 27.5, 1.375 times the orders of a day
+update stock_forecast_seed set per_1000 = 150 where location_id = :L8 and menu_item_id = 'm-marg';
+create temp table p8s on commit drop as select stock_forecast_plan_core(:L8, null, 7) as p;
+select rig.res('H7 a starting mix of 150 per 1,000: 27.5 Margheritas a day (0.25 x 20 of its own + 0.75 x 30), 13.75 Extra mozzarella; every stock item = 1.375 x the sale''s take of a day of its orders',
+  (select bool_and(rig.mq(p, 'm-marg', false, k) = 27.5 and rig.mq(p, 'm-xmozz', true, k) = 13.75
+                   and rig.take_gap(p, k, rig.take(:L8, stock_co__today(:L8) - 1, stock_co__today(:L8) - 1, 1.375)) is null) from generate_series(0, 6) k),
+  rig.mrow(p, 'm-marg', false)::text || ' | ' || coalesce(rig.take_gap(p, 0, rig.take(:L8, stock_co__today(:L8) - 1, stock_co__today(:L8) - 1, 1.375)), '')) from p8s;
+rollback;
+begin;
+-- yesterday 4 plain dine in Margheritas as well: on that weekday (day 6 of 7) it sold 24, 20 takeaway and 4 dine in
 select rig.chk(:L8, 'l8-dine-' || i, stock_co__today(:L8) - 1, 'dine-in', jsonb_build_array(rig.line('m-marg', 1, 10))) from generate_series(1, 4) i;
 select rig.sales_days(:L8);
 select stock_forecast_addons_rebuild(:L8, stock_co__today(:L8) - 1, stock_co__today(:L8) - 1);
 create temp table p8b on commit drop as select stock_forecast_plan_core(:L8, null, 7) as p;
-select rig.res('H7 4 plain dine in lines do not set the starting mix share''s rate: Extra mozzarella 17.5 a day, every day (not 10); Shred mozzarella 161 oz (not 152)',
-  (select bool_and(rig.mq(p, 'm-xmozz', true, k) = 17.5) from generate_series(0, 6) k)
-  and (select bool_and(rig.sq(p, 'Shred mozzarella', 'direct', k) = 161) from generate_series(0, 5) k),
-  rig.mrow(p, 'm-xmozz', true)::text || ' | ' || rig.sdesc(p, 0)) from p8b;
--- the weekday of yesterday (day 6 of 7): 20 takeaway of its own, 1 dine in of its own (0.25 x 4 plain), 18
--- from the starting mix (0.75 x 100 per 1,000 of 240), the last at the rate of all 24 of yesterday's lines
-create temp table h7_take on commit drop as
-select y.item, round(sum(y.q), 4) as q
-  from (select x.inventory_item_id::text as item, x.qty_base as q
-          from closed_checks c cross join lateral public.stock_explode(:L8, c.items, 'takeaway', 'qty') x
-         where c.location_id = :L8::text and c.id like 'l8-1-%'
-        union all
-        select x.inventory_item_id::text, x.qty_base * 0.75
-          from closed_checks c cross join lateral public.stock_explode(:L8, c.items, 'dine-in', 'qty') x
-         where c.location_id = :L8::text and (c.id like 'l8-1-%' or c.id like 'l8-dine-%')
-        union all
-        select x.inventory_item_id::text, x.qty_base * 0.25
-          from closed_checks c cross join lateral public.stock_explode(:L8, c.items, 'dine-in', 'qty') x
-         where c.location_id = :L8::text and c.id like 'l8-dine-%') y
- group by 1;
-select rig.res('H8 on yesterday''s weekday every stock item = the sale''s take of its takeaway orders, plus 0.25 of its dine in orders and 0.75 of all its orders as dine in, to 4 places',
-  rig.mq(p, 'm-marg', false, 6) = 39 and rig.mq(p, 'm-xmozz', true, 6) = 17.5
-  and not exists (select 1 from (select s ->> 'inventory_item_id' as item, coalesce((s -> 'direct' ->> '6')::numeric, 0) as q
-                                   from p8b, jsonb_array_elements(p8b.p -> 'stock') s) f
-                   full join h7_take t using (item) where coalesce(f.q, 0) <> coalesce(t.q, 0))
-  and (select count(*) from h7_take) = 7,
-  (select string_agg(coalesce(i.name, f.item) || ' forecast ' || coalesce(f.q, 0) || ' sale ' || coalesce(t.q, 0), ', ' order by coalesce(i.name, f.item))
-     from (select s ->> 'inventory_item_id' as item, coalesce((s -> 'direct' ->> '6')::numeric, 0) as q from p8b, jsonb_array_elements(p8b.p -> 'stock') s) f
-     full join h7_take t using (item) left join inventory_items i on i.id::text = coalesce(f.item, t.item))) from p8b;
+select rig.res('H8 4 plain dine in Margheritas yesterday: 24 on that weekday (20 takeaway and 4 dine in, as it sold), 20 on the others; Extra mozzarella 10 every day (the dine in ones had none)',
+  rig.mq(p, 'm-marg', false, 6) = 24 and (select bool_and(rig.mq(p, 'm-marg', false, k) = 20) from generate_series(0, 5) k)
+  and (select bool_and(rig.mq(p, 'm-xmozz', true, k) = 10) from generate_series(0, 6) k),
+  rig.mrow(p, 'm-marg', false)::text || ' | ' || rig.mrow(p, 'm-xmozz', true)::text) from p8b;
+select rig.res('H9 on that weekday every stock item = the sale''s take of yesterday''s orders, each under its own order type, to 4 places',
+  rig.take_gap(p, 6, rig.take(:L8, stock_co__today(:L8) - 1, stock_co__today(:L8) - 1)) is null,
+  coalesce(rig.take_gap(p, 6, rig.take(:L8, stock_co__today(:L8) - 1, stock_co__today(:L8) - 1)), '')) from p8b;
 rollback;
 begin;
--- the other way: yesterday 1 dine in Margherita with Extra mozzarella. 100% of the dine in lines picked it,
--- but the starting mix share still goes at the site's rate over every order type
+-- the other way: yesterday 1 dine in Margherita with Extra mozzarella
 select rig.chk(:L8, 'l8-dine-x', stock_co__today(:L8) - 1, 'dine-in', jsonb_build_array(rig.line('m-marg', 1, 10, jsonb_build_array(rig.m('xm')))));
 select rig.sales_days(:L8);
 select stock_forecast_addons_rebuild(:L8, stock_co__today(:L8) - 1, stock_co__today(:L8) - 1);
 create temp table p8c on commit drop as select stock_forecast_plan_core(:L8, null, 7) as p;
-select rig.res('H9 1 dine in line with Extra mozzarella does not put the starting mix share at 100%: 17.5 a day (not 25), 18.5 on its weekday (0.25 of its own at 100%, 15.75 at 11 of 21)',
-  (select bool_and(rig.mq(p, 'm-xmozz', true, k) = 17.5) from generate_series(0, 5) k) and rig.mq(p, 'm-xmozz', true, 6) = 18.5,
-  rig.mrow(p, 'm-xmozz', true)::text) from p8c;
+select rig.res('H10 1 dine in Margherita with Extra mozzarella yesterday: 21 on that weekday with 11 Extra mozzarella (10 takeaway, 1 dine in), 10 on the others; that day every stock item = the sale''s take of yesterday''s orders',
+  rig.mq(p, 'm-marg', false, 6) = 21 and rig.mq(p, 'm-xmozz', true, 6) = 11
+  and (select bool_and(rig.mq(p, 'm-xmozz', true, k) = 10) from generate_series(0, 5) k)
+  and rig.take_gap(p, 6, rig.take(:L8, stock_co__today(:L8) - 1, stock_co__today(:L8) - 1)) is null,
+  rig.mrow(p, 'm-xmozz', true)::text || ' | ' || coalesce(rig.take_gap(p, 6, rig.take(:L8, stock_co__today(:L8) - 1, stock_co__today(:L8) - 1)), '')) from p8c;
+rollback;
+begin;
+-- 3 days ago only Cola sold (100, 200 of net), and yesterday 4 of the plain Margheritas were dine in: over its 6
+-- trading days the Margherita sold 116 takeaway and 4 dine in, and none on the weekday of 3 days ago (day 4 of 7)
+update closed_checks set items = jsonb_build_array(rig.line('m-cola', 5, 2)) where location_id = :L8::text and id like 'l8-3-%';
+update closed_checks set order_type = 'dine-in' where location_id = :L8::text and id in ('l8-1-17', 'l8-1-18', 'l8-1-19', 'l8-1-20');
+select rig.sales_days(:L8);
+select stock_forecast_addons_rebuild(:L8, stock_co__today(:L8) - 7, stock_co__today(:L8) - 1);
+create temp table p8d on commit drop as select stock_forecast_plan_core(:L8, null, 7) as p, stock_forecast_plan_core_was(:L8, null, 7) as w;
+select rig.res('H11 a weekday with no Margherita of its own: 15 from its starting mix (0.75 x 100 per 1,000 of 200), spread as it sold over every trading day (14.5 takeaway, 0.5 dine in), with 7.5 Extra mozzarella and 3 dips; every stock item = 0.125 x the sale''s take of all its orders',
+  (p -> 'basis' ->> 'own_weight')::numeric = 0.25
+  and rig.mq(p, 'm-marg', false, 4) = 15 and rig.mq(p, 'm-xmozz', true, 4) = 7.5 and rig.mq(p, 'm-dip', true, 4) = 3
+  and rig.take_gap(p, 4, rig.take(:L8, stock_co__today(:L8) - 7, stock_co__today(:L8) - 1, 0.125)) is null,
+  rig.mrow(p, 'm-marg', false)::text || ' | ' || coalesce(rig.take_gap(p, 4, rig.take(:L8, stock_co__today(:L8) - 7, stock_co__today(:L8) - 1, 0.125)), '')) from p8d;
+select rig.res('H12 an item the starting mix never had goes at the site''s own figure from its first sale, as before: 100 Cola on that weekday',
+  rig.mq(p, 'm-cola', false, 4) = 100 and rig.mq(w, 'm-cola', false, 4) = 100, rig.mrow(p, 'm-cola', false)::text) from p8d;
+rollback;
+
+-- ---------------------------------------------------------------------------------------------
+-- N. Checks with no order type (L9). The sales day totals keep them as 'unknown'; a sale takes them with no
+--    order type, as dine in (stock_norm_order_type of null or a blank), and so does the forecast now. Last
+--    Tuesday: 30 with none, 10 blank, 10 dine in, 10 takeaway. A Salad and a Side salad add on each take a
+--    plate only dine in takes; a Garlic dip add on takes a lid only takeaway takes.
+-- ---------------------------------------------------------------------------------------------
+\set L9 '''a9000000-0000-4000-8000-000000000009'''
+create temp table p9 as
+select stock_forecast_plan_core(:L9, null, 7) as p, stock_forecast_plan_core_was(:L9, null, 7) as w,
+       rig.take(:L9, rig.last_dow(stock_co__today(:L9), 2), rig.last_dow(stock_co__today(:L9), 2)) as t, rig.next_dow(stock_co__today(:L9), 2) as tue;
+select rig.res('N1 every stock item the next Tuesday = what the sale took last Tuesday, order by order, to 4 places',
+  rig.take_gap(p, rig.k(p, tue), t) is null and (select count(*) from jsonb_object_keys(t)) >= 9,
+  coalesce(rig.take_gap(p, rig.k(p, tue), t), '') || ' | ' || rig.sdesc(p, rig.k(p, tue))) from p9;
+select rig.res('N2 the plates: the 50 Salads and 16 Side salads not sold as takeaway take 66, as the sale did; before 20270127a 20 (none for the 30 checks with no order type)',
+  rig.sq(p, 'Plate', 'direct', rig.k(p, tue)) = 66 and (t ->> rig.id(:L9::text, 'Plate')::text)::numeric = 66
+  and rig.sq(w, 'Plate', 'direct', rig.k(w, tue)) = 20, rig.sdesc(p, rig.k(p, tue))) from p9;
+select rig.res('N3 the items by day are as before, item by item: no order type changes what an item takes, not how many sell',
+  (select count(*) from jsonb_array_elements(p -> 'menu') m where not coalesce((m ->> 'add_on')::boolean, false)) = jsonb_array_length(w -> 'menu')
+  and not exists (select 1 from jsonb_array_elements(w -> 'menu') m where m is distinct from rig.mrow(p, m ->> 'menu_item_id', false)),
+  (select string_agg((m ->> 'name') || ' ' || (m ->> 'total'), ', ') from jsonb_array_elements(p -> 'menu') m)) from p9;
+begin;
+delete from stock_forecast_addon_days where location_id = :L9;
+create temp table p9b on commit drop as select stock_forecast_plan_core(:L9, null, 7) as p, p9.w, p9.tue,
+  (select jsonb_object_agg(z.item, z.q)
+     from (select x.inventory_item_id::text as item, sum(x.qty_base) as q
+             from closed_checks c
+            cross join lateral public.stock_explode(:L9, (select jsonb_agg(l - 'mods') from jsonb_array_elements(c.items) l), c.order_type, 'qty') x
+            where c.location_id = :L9::text group by 1) z) as t
+  from p9;
+select rig.res('N4 with no add ons counted: every stock item = the sale''s take of the same orders without their add ons, and only the Plate, which only dine in takes, moved from before (20 to 50)',
+  rig.take_gap(p, rig.k(p, tue), t) is null and rig.sq(p, 'Plate', 'direct', rig.k(p, tue)) = 50
+  and (select string_agg(coalesce(a.name, b.name), ',')
+         from (select s ->> 'inventory_item_id' as item, s ->> 'name' as name, s -> 'direct' as dq, s -> 'via' as vq from jsonb_array_elements(p -> 'stock') s) a
+         full join (select s ->> 'inventory_item_id' as item, s ->> 'name' as name, s -> 'direct' as dq, s -> 'via' as vq from jsonb_array_elements(w -> 'stock') s) b using (item)
+        where (a.dq, a.vq) is distinct from (b.dq, b.vq)) = 'Plate',
+  coalesce(rig.take_gap(p, rig.k(p, tue), t), '') || ' | ' || rig.sdesc(p, rig.k(p, tue))) from p9b;
 rollback;
 
 -- ---------------------------------------------------------------------------------------------

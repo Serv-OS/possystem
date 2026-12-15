@@ -6,7 +6,9 @@
 --       No cheese removes it, both on one line) on a Wednesday
 --   L2  one Thursday of mixed orders over five order types, for the exact replay against the sale
 --   L3  no add ons at all: the forecast must answer exactly as before
---   L8  a young site with a starting mix (planned as dine in) and 7 days of its own sales, all takeaway
+--   L8  a young site with a starting mix and 7 days of its own sales, all takeaway
+--   L9  checks with no order type (none at all, and a blank one) beside dine in and takeaway ones, with a
+--       Salad whose plate only dine in takes and a Side salad add on that takes a plate the same way
 set check_function_bodies = off;
 
 create function rig.id(p_a text, p_b text) returns uuid language sql immutable as $$ select md5(p_a || '|' || p_b)::uuid $$;
@@ -104,6 +106,7 @@ create function rig.m(p_kind text, p_qty numeric default null) returns jsonb lan
     when 'oldtop'   then '{"id": "opt-old", "name": "Old topping", "price": 1, "itemId": "m-oldtop"}'::jsonb
     when 'note'     then '{"groupLabel": "Cook", "label": "Well done", "price": 0, "_instruction": true}'::jsonb
     when 'note_item' then '{"label": "Mozzarella on the side", "price": 0, "_instruction": true, "itemId": "m-xmozz"}'::jsonb
+    when 'side'     then '{"id": "opt-side", "name": "Side salad", "price": 3, "itemId": "m-sidesalad"}'::jsonb
   end || case when p_qty is not null then jsonb_build_object('qty', p_qty) else '{}'::jsonb end;
 $$;
 create function rig.chk(p_loc uuid, p_id text, p_day date, p_ot text, p_items jsonb, p_hour integer default 12, p_voided boolean default false) returns void
@@ -116,8 +119,9 @@ $$;
 \set L2 '''a2000000-0000-4000-8000-000000000002'''
 \set L3 '''a3000000-0000-4000-8000-000000000003'''
 \set L8 '''a8000000-0000-4000-8000-000000000008'''
+\set L9 '''a9000000-0000-4000-8000-000000000009'''
 select rig.build_site(:L1, 'Worked example'), rig.build_site(:L2, 'Exact replay'), rig.build_site(:L3, 'No add ons'),
-       rig.build_site(:L8, 'Young, takeaway only');
+       rig.build_site(:L8, 'Young, takeaway only'), rig.build_site(:L9, 'No order type');
 
 -- L1: last Friday 60 Margheritas (18 with Extra mozzarella; 10 with it removed; 5 with an instruction; 3
 -- with an instruction that names the item; 5 with an add on taken off the menu); the Friday before 40 (12
@@ -208,7 +212,7 @@ $l3$;
 
 -- L8: the last 7 days, 20 takeaway Margheritas a day (200 of net): 10 with Extra mozzarella, 4 with a Garlic
 -- dip, 2 with Vegan cheese (the replace rule), 4 plain. No dine in sale at all. Its starting mix: 100
--- Margheritas per 1,000 of net, which the forecast plans as dine in. 7 days of its own = own weight 0.25.
+-- Margheritas per 1,000 of net (it says nothing of order types). 7 days of its own = own weight 0.25.
 do $l8$
 declare
   l uuid := 'a8000000-0000-4000-8000-000000000008';
@@ -227,7 +231,39 @@ end
 $l8$;
 insert into public.stock_forecast_seed (location_id, menu_item_id, per_1000) values (:L8, 'm-marg', 100);
 
-select rig.sales_days(:L1), rig.sales_days(:L2), rig.sales_days(:L3), rig.sales_days(:L8);
+-- L9: last Tuesday, 60 orders: 30 with no order type, 10 with a blank one, 10 dine in, 10 takeaway. Each has a
+-- Salad (3 oz of leaves, and a plate only dine in takes) and a Margherita (1 or 2) with Extra mozzarella, a
+-- Garlic dip (its lid only takeaway takes), a Side salad (2 oz of leaves, and a plate only dine in takes) or
+-- nothing; every other one has Fries (the bag only drive thru takes, the lid only takeaway). A sale takes an
+-- order with no order type, or a blank one, as dine in.
+do $l9$
+declare
+  l uuid := 'a9000000-0000-4000-8000-000000000009';
+  o text := rig.org()::text;
+  d date := rig.last_dow(public.stock_co__today('a9000000-0000-4000-8000-000000000009'), 2);
+  it record;
+  i integer;
+begin
+  for it in select * from (values ('Plate', 'each'), ('Salad leaves', 'oz')) v(name, unit) loop
+    insert into public.inventory_items (id, location_id, name, base_unit, category, on_hand, company_ref)
+    values (rig.id(l::text, it.name), l, it.name, it.unit, 'Food', 0, rig.id(o, it.name));
+    insert into public.stock_co_item_sites (item_id, site_item_id, location_id, supply_mode) values (rig.id(o, it.name), rig.id(l::text, it.name), l, 'bought');
+  end loop;
+  perform rig.recipe(l, 'R salad', 'DISH', null, 1, 'each', array[['Salad leaves', '3', 'oz', ''], ['Plate', '1', 'each', 'dine-in']]);
+  perform rig.recipe(l, 'R side salad', 'DISH', null, 1, 'each', array[['Salad leaves', '2', 'oz', ''], ['Plate', '1', 'each', 'dine-in']]);
+  perform rig.dish(l, 'm-salad', 'Salad', 'R salad');
+  perform rig.dish(l, 'm-sidesalad', 'Side salad', 'R side salad');
+  for i in 1 .. 60 loop
+    perform rig.chk(l, 'l9-' || i, d, case when i <= 30 then null when i <= 40 then '' when i <= 50 then 'dine-in' else 'takeaway' end,
+      jsonb_build_array(rig.line('m-salad', 1, 8), rig.line('m-marg', 1 + (i % 5 = 0)::integer, 10,
+        case i % 4 when 0 then jsonb_build_array(rig.m('xm')) when 1 then jsonb_build_array(rig.m('dip'))
+                   when 2 then jsonb_build_array(rig.m('side')) else '[]'::jsonb end))
+      || case when i % 2 = 0 then jsonb_build_array(rig.line('m-fries', 1, 4)) else '[]'::jsonb end, 12 + i % 8);
+  end loop;
+end
+$l9$;
+
+select rig.sales_days(:L1), rig.sales_days(:L2), rig.sales_days(:L3), rig.sales_days(:L8), rig.sales_days(:L9);
 -- L1: the next Friday has the forecast of the window's two Fridays together (so 100 Margheritas)
 insert into public.wf_sales_forecast (location_id, org_id, forecast_date, amount)
 select :L1, rig.org(), rig.next_dow(public.stock_co__today(:L1), 5),
@@ -235,3 +271,6 @@ select :L1, rig.org(), rig.next_dow(public.stock_co__today(:L1), 5),
 -- L2: the next Thursday has the forecast of last Thursday's sales
 insert into public.wf_sales_forecast (location_id, org_id, forecast_date, amount)
 select :L2, rig.org(), rig.next_dow(public.stock_co__today(:L2), 4), (select sum(s.net) from public.sales_day_sums s where s.location_id = :L2);
+-- L9: the next Tuesday has the forecast of last Tuesday's sales
+insert into public.wf_sales_forecast (location_id, org_id, forecast_date, amount)
+select :L9, rig.org(), rig.next_dow(public.stock_co__today(:L9), 2), (select sum(s.net) from public.sales_day_sums s where s.location_id = :L9);
