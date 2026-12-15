@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
   portionsRuleLive, setPortionsRuleLive, onPortionsRule, checkPortionsRule, portionsRuleFromAnswer, resetPortionsRule,
-  PORTIONS_RULE_FN, PORTIONS_WAIT_WORDS,
+  PORTIONS_RULE_FN, PORTIONS_WAIT_WORDS, PORTIONS_ASK_AGAIN_MS,
 } from './portionsRule.js';
 import { recipePortions, salePortions, perPortion, recipeCost, costBreakdownByPurchasedItem } from './costing.js';
 import { siteRowModel, wholeBatchSaleWords, withKind, detailsDraft } from './recipeRules.js';
@@ -88,6 +88,32 @@ test('checkPortionsRule: a database before 20270129a is the old rule, asked once
   const throws = { rpc: async () => { throw new Error('offline'); } };
   assert.equal(await checkPortionsRule(throws), false, 'a throw is a failed read, never a crash');
   assert.equal(await checkPortionsRule(null), false, 'no client (demo): the old rule');
+  resetPortionsRule();
+});
+
+test('checkPortionsRule: an answer older than 5 minutes is asked again, so an open tab follows a rollback (review)', async () => {
+  // A manager's Recipes tab was opened while 20270129a was live; the owner then runs its rollback. Before
+  // the fix the tab kept the new rule until the page was reloaded (a quarter plate cost, an open Portions
+  // box, an import that saves 'Qty per portion' times the portions).
+  resetPortionsRule();
+  let gone = false;
+  const c = client(() => (gone ? { data: null, error: { code: 'PGRST202', message: 'Could not find the function public.stock_recipe_portions' } } : { data: 4, error: null }));
+  const t0 = 1_000_000;
+  assert.equal(await checkPortionsRule(c, { now: t0 }), true);
+  gone = true;   // the rollback runs
+  assert.equal(await checkPortionsRule(c, { now: t0 + PORTIONS_ASK_AGAIN_MS - 1 }), true, 'within 5 minutes: the kept answer');
+  assert.equal(c.calls.length, 1);
+  assert.equal(await checkPortionsRule(c, { now: t0 + PORTIONS_ASK_AGAIN_MS }), false, 'after 5 minutes: asked again, the old rule');
+  assert.equal(portionsRuleLive(), false);
+  assert.equal(c.calls.length, 2);
+  assert.equal(PORTIONS_ASK_AGAIN_MS, 5 * 60 * 1000);
+  // and the other way: the file runs while a tab is open
+  gone = false;
+  assert.equal(await checkPortionsRule(c, { now: t0 + 2 * PORTIONS_ASK_AGAIN_MS }), true);
+  // an open screen asks again on a timer, so it is told without being opened again
+  const hook = read('backoffice/sections/produce/usePortionsRule.js');
+  assert.match(hook, /setInterval\(\(\) => \{ checkPortionsRule\(supabase\); \}, PORTIONS_ASK_AGAIN_MS\);/);
+  assert.match(hook, /return \(\) => clearInterval\(t\);/);
   resetPortionsRule();
 });
 
@@ -218,7 +244,7 @@ test('the screens ask the database and follow its answer', () => {
   // the one site screen: costed as the database takes it, the box waits with words
   const site = read('backoffice/sections/produce/RecipesSite.jsx');
   assert.match(site, /const costDraft = useMemo\(\(\) => costingDraft\(draft, yieldLive\), \[draft, yieldLive\]\);/);
-  assert.match(site, /aria-label="Portions this recipe makes" value=\{portionsShown\(draft\)\}[^\n]*disabled=\{locked \|\| !yieldLive\}/);
+  assert.match(site, /aria-label="Portions this recipe makes" value=\{portionsShown\(draft\)\}[^\n]*disabled=\{frozen \|\| !yieldLive\}/);
   assert.match(site, /\{yieldLive \? 'A sale takes 1 portion: each amount below divided by this number\.' : PORTIONS_WAIT_WORDS\}/);
   // the company screens
   const details = read('backoffice/sections/produce/RecipeDetailsTab.jsx');

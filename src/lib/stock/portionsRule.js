@@ -17,11 +17,16 @@
  * logins, reads nothing) answers 4 for (4, 'each'). A database before 20270129a has no such function.
  * Until the answer is in, the old rule holds (false). A read that failed for any other reason (no
  * session yet, no network) is asked again by the next screen that asks.
+ * 5.12.304 (review): an answer is kept for PORTIONS_ASK_AGAIN_MS (5 minutes); a screen that asks after that
+ * asks the database again, and an open recipe screen asks every 5 minutes (usePortionsRule). So a tab left
+ * open follows the database within 5 minutes if 20270129a is ever rolled back (or run), in place of showing
+ * the quarter plate cost and an open Portions box until the page is reloaded.
  *
  *   portionsRuleLive()            true once this database divides a sale by the portions
  *   setPortionsRuleLive(v)        the probe's answer (tests set it too)
  *   onPortionsRule(fn)            subscribe; a screen re-renders when the answer comes in
- *   checkPortionsRule(client)     ask the database once for every screen; resolves to the rule
+ *   checkPortionsRule(client)     ask the database once for every screen (again after 5 minutes); resolves to the rule
+ *   PORTIONS_ASK_AGAIN_MS         how long an answer is kept before the next screen asks again
  *   portionsRuleFromAnswer(res)   the pure reading of the answer: 'live', 'old' or 'unknown'
  *   resetPortionsRule()           forget the answer (tests)
  *   PORTIONS_WAIT_WORDS           the words under a Portions box that waits
@@ -34,8 +39,12 @@ export const PORTIONS_RULE_FN = 'stock_recipe_portions';
 /** The words under a Portions box that waits for the database (both recipe screens). */
 export const PORTIONS_WAIT_WORDS = 'Waiting for a database update. Until it runs, each sale takes every amount in full.';
 
+/** How long an answer is kept: a screen that asks after this asks the database again. */
+export const PORTIONS_ASK_AGAIN_MS = 5 * 60 * 1000;
+
 let live = false;
 let asked = null;
+let askedAt = 0;
 const subs = new Set();
 
 /** True once this database divides a sale by the portions a recipe makes (20270129a has run). */
@@ -70,10 +79,15 @@ export function portionsRuleFromAnswer(res) {
   return Number(res?.data) === 4 ? 'live' : 'old';
 }
 
-/** Ask the database once for every screen. Resolves to portionsRuleLive() after the answer. */
-export function checkPortionsRule(client) {
+/**
+ * Ask the database once for every screen, and again once the answer is PORTIONS_ASK_AGAIN_MS old (a
+ * rollback of 20270129a, or its run, reaches a tab left open). Resolves to portionsRuleLive() after the
+ * answer. opts.now: the time in ms (tests).
+ */
+export function checkPortionsRule(client, { now = Date.now() } = {}) {
   if (!client || typeof client.rpc !== 'function') return Promise.resolve(live);
-  if (asked) return asked;
+  if (asked && now - askedAt < PORTIONS_ASK_AGAIN_MS) return asked;
+  askedAt = now;
   asked = Promise.resolve()
     .then(() => client.rpc(PORTIONS_RULE_FN, { p_qty: 4, p_unit: 'each' }))
     .then((res) => res, (e) => ({ data: null, error: e || new Error('No answer') }))
@@ -89,5 +103,6 @@ export function checkPortionsRule(client) {
 /** Forget the answer (tests). */
 export function resetPortionsRule() {
   asked = null;
+  askedAt = 0;
   setPortionsRuleLive(false);
 }
