@@ -111,7 +111,8 @@ for (const currency of ['USD', 'GBP']) {
     // Book says what comes off stock: one line by name, more by how many (each line says its own)
     const one = closeDownWasteLines(ROWS, { sauce: '1' }, start);
     assert.equal(closeDownButtonWords(one.map((l) => ({ qty: l.qty, token: l.unitToken, item: ITEMS[l.inventoryItemId], name: l.name }))), 'Book 1 Batch, 384 fl oz of Tomato sauce');
-    assert.equal(closeDownButtonWords(bo.map((l) => ({ qty: l.qty, token: l.unitToken, item: ITEMS[l.inventoryItemId], name: l.name })), true), 'Book anyway: 4 lines');
+    // review fix, round 6: more lines name every line not in its base unit, and count the rest
+    assert.equal(closeDownButtonWords(bo.map((l) => ({ qty: l.qty, token: l.unitToken, item: ITEMS[l.inventoryItemId], name: l.name })), true), 'Book anyway, 4 lines: 1 Batch, 384 fl oz of Tomato sauce; 0.5 Batch, 12 each of Pizza dough ball; 400 Batches, 2,000 kg of Coleslaw; and 1 more line');
     // the base unit picked from the list books exactly what the sheet booked before waste by batch
     const base = unitFor({ sauce: 'floz_us', dough: 'each', slaw: 'g' });
     const old = { sauce: '2', mozz: '2', dough: '5', slaw: '400' };
@@ -219,7 +220,7 @@ test('4. the POS and phone logged messages say the amount once when it reads the
   // when the amount off stock reads differently it is said once, after the name
   // round 4: 1 Batch already says its size, so the size is not said again
   assert.equal(wasteLoggedWords({ qty: 1, unit: 'Batch (384 fl oz)', qtyBase: 384 }, 'floz_us', 'Tomato sauce'), '1 Batch (384 fl oz) of Tomato sauce');
-  assert.equal(wasteLoggedWords({ qty: 2, unit: 'Batch (384 fl oz)', qtyBase: 768 }, 'floz_us', 'Tomato sauce'), '2 Batch (384 fl oz) of Tomato sauce, 768 fl oz off stock');
+  assert.equal(wasteLoggedWords({ qty: 2, unit: 'Batch (384 fl oz)', qtyBase: 768 }, 'floz_us', 'Tomato sauce'), '2 Batches (384 fl oz) of Tomato sauce, 768 fl oz off stock');
   assert.equal(wasteLoggedWords({ qty: 0.5, unit: 'kg', qtyBase: 500 }, 'g', 'Flour'), '0.5 kg of Flour, 500 g off stock');
   // the log keeps its own words
   assert.equal(wasteQtyWords({ qty: 2, unit: 'kg', qtyBase: 2000 }, 'g'), '2 kg');

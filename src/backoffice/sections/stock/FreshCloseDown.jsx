@@ -47,6 +47,9 @@
 // Book as waste says what comes off stock ('Book 1 Batch, 384 fl oz of Tomato sauce'; more lines: 'Book
 // 3 lines as waste', each line saying its own amount; wasteUnits.closeDownButtonWords), and a line that
 // takes off more than is there still needs a second press.
+// Review fix, round 6 (15 Dec 2026): with more lines, Book names every line not in its base unit ('Book 2
+// lines: 3 Batches, 360 each of Dough ball; and 1 more line'), so a line made today covers is never booked
+// unseen; the button wraps when it is long. Units go by the name the Unit list shows ('pint (UK)').
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useStore } from '../../../store';
@@ -98,8 +101,9 @@ export default function FreshCloseDown({ siteId, onDone, onClose, unitItemOf = n
     return l ? { token: l.unitToken, qtyBase: l.qtyBase, qty: l.qty } : null;
   }), [rows, lines]);
   const confirming = hold.over.length > 0 && armedFor(armed, hold.key);
-  // Book as waste says what comes off stock: 'Book 1 Batch, 384 fl oz of Tomato sauce', 'Book 3 lines as waste'
-  const buttonWords = closeDownButtonWords(lines.map((l) => ({ qty: l.qty, token: l.unitToken, item: choicesBy[l.inventoryItemId]?.item, name: l.name })), confirming);
+  // Book as waste says what comes off stock: 'Book 1 Batch, 384 fl oz of Tomato sauce', 'Book 3 lines as waste';
+  // more lines name every line not in its base unit ('Book 2 lines: 3 Batches, 360 each of Dough ball; and 1 more line')
+  const buttonWords = closeDownButtonWords(lines.map((l) => ({ qty: l.qty, token: l.unitToken, item: choicesBy[l.inventoryItemId]?.item, choices: choicesBy[l.inventoryItemId]?.choices, name: l.name })), confirming);
   // a figure typed fixes the line's Unit as it shows now (a late read of the items never changes it)
   const typeLeft = (id, text) => {
     setLeft((m) => ({ ...m, [id]: text }));
@@ -135,7 +139,7 @@ export default function FreshCloseDown({ siteId, onDone, onClose, unitItemOf = n
           {confirming ? `${hold.over.length === 1 ? '1 line takes' : `${hold.over.length} lines take`} off more than is there. Book anyway?` : `${lines.length} of ${(rows || []).length} lines to book`}
         </span>
         <Btn onClick={onClose} disabled={busy}>Cancel</Btn>
-        <Btn kind="primary" onClick={() => book(null)} disabled={busy || !lines.length}>{busy ? 'Booking...' : buttonWords}</Btn>
+        <Btn kind="primary" onClick={() => book(null)} disabled={busy || !lines.length} style={{ whiteSpace: 'normal', textAlign: 'left', maxWidth: 380 }}>{busy ? 'Booking...' : buttonWords}</Btn>
       </>}>
       <ErrorLine error={error} />
       {/* review fix, round 4: the stock items not loading takes the packs out too, so the words say so */}

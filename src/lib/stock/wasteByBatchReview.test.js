@@ -131,7 +131,7 @@ test('A. End of day screens: Book as waste books held lines only on a second pre
   assert.match(boBook, /setArmed\(\{ key: hold\.key, at: Date\.now\(\) \}\);[\s\S]*return;/);
   assert.match(bo, /const hold = useMemo\(\(\) => closeDownHold\(rows, /);
   // 15 Dec 2026: the button says what comes off stock, held or not ('Book anyway: ...')
-  assert.match(bo, /const buttonWords = closeDownButtonWords\(lines\.map\(\(l\) => \(\{ qty: l\.qty, token: l\.unitToken, item: choicesBy\[l\.inventoryItemId\]\?\.item, name: l\.name \}\)\), confirming\);/);
+  assert.match(bo, /const buttonWords = closeDownButtonWords\(lines\.map\(\(l\) => \(\{ qty: l\.qty, token: l\.unitToken, item: choicesBy\[l\.inventoryItemId\]\?\.item, choices: choicesBy\[l\.inventoryItemId\]\?\.choices, name: l\.name \}\)\), confirming\);/);
   assert.match(bo, /\{busy \? 'Booking\.\.\.' : buttonWords\}<\/Btn>/);
   assert.match(bo, /\{over && <div role="alert"[^\n]*\{over\.words\}<\/div>\}/, 'a held line says why, in red, on the line');
   const phone = read('src/surfaces/manager/ManagerCloseDown.jsx');
@@ -161,7 +161,7 @@ test('A. Wastage, the POS Stock item path and the phone waste sheet hold a waste
   const boSubmit = between(bo, 'const submit = async', 'return (');
   assert.ok(boSubmit.indexOf("if (step === 'arm') { setArmed({ key: armKey, at: Date.now() });") > 0);
   assert.ok(boSubmit.indexOf('const step = holdStep(armed, armKey);') < boSubmit.indexOf('await logWaste('));
-  assert.match(bo, /const buttonWords = row\.item \? wasteButtonWords\(\{ verb: 'log', qty: row\.qty, token: unitNow, item: unitItemFromStock\(row\.item, batchYields\), confirming \}\)/);
+  assert.match(bo, /const buttonWords = row\.item \? wasteButtonWords\(\{ verb: 'log', qty: row\.qty, token: unitNow, item: unitItemFromStock\(row\.item, batchYields\), confirming, choices: choicesOf\(row\.item\) \}\)/);
   assert.match(bo, /opacity: busy \? 0\.6 : 1 \}\}>\{buttonWords\}<\/button>/);
 
   const pos = read('src/components/PosWasteModal.jsx');
@@ -169,7 +169,7 @@ test('A. Wastage, the POS Stock item path and the phone waste sheet hold a waste
   const posSubmit = between(pos, 'const submitStock = async', 'const submit = async');
   assert.ok(posSubmit.indexOf('const step = holdStep(stockArmed, stockArmKey);') > 0);
   assert.ok(posSubmit.indexOf('const step = holdStep(stockArmed, stockArmKey);') < posSubmit.indexOf('await logWaste('));
-  assert.match(pos, /wasteButtonWords\(\{ verb: 'record', qty: stockQty, token: stockToken, item: stockItem\.unitItem, confirming: stockConfirming \}\)/);
+  assert.match(pos, /wasteButtonWords\(\{ verb: 'record', qty: stockQty, token: stockToken, item: stockItem\.unitItem, confirming: stockConfirming, choices: stockChoices \}\)/);
   assert.match(read('src/lib/stock/waste.js'), /select\('id, name, kind, base_unit, current_cost, on_hand'/, 'the POS list reads on hand');
 
   const phone = read('src/surfaces/manager/ManagerStock.jsx');
@@ -177,7 +177,7 @@ test('A. Wastage, the POS Stock item path and the phone waste sheet hold a waste
   const phoneLog = between(phone, 'const logWaste = async', "if (!pin) {");
   const phoneStep = phoneLog.indexOf('const step = holdStep(wasteArmed, wasteArmKey);');
   assert.ok(phoneStep > 0 && phoneStep < phoneLog.indexOf("await call('stock.waste'"));
-  assert.match(phone, /wasteButtonWords\(\{ verb: 'log', qty: waste\.qty, token: wasteToken, item: wasteUnit, confirming: wasteConfirming \}\)/);
+  assert.match(phone, /wasteButtonWords\(\{ verb: 'log', qty: waste\.qty, token: wasteToken, item: wasteUnit, confirming: wasteConfirming, choices: wasteChoices \}\)/);
 });
 
 // ── B. the Unit never changes under a typed figure ──────────────────────────────────────────────────

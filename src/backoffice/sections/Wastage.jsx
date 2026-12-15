@@ -155,13 +155,13 @@ export default function Wastage({ siteId = null } = {}) {
   const armKey = row.item && off?.over ? `${row.item.id}|${unitNow}|${off.base}` : null;
   const confirming = armedFor(armed, armKey);
   // the log's quantity: as typed, then what came off stock when that reads differently
-  const qtyCell = (w) => wasteQtyWords(w, w.inventoryItemId ? itemsById[w.inventoryItemId]?.baseUnit : null);
+  const qtyCell = (w) => wasteQtyWords(w, w.inventoryItemId ? itemsById[w.inventoryItemId]?.baseUnit : null, { currency: siteCurrency });
   // review fix: a new item starts with an empty Qty, so a figure typed for the last item is never read in this one's Unit.
   // 15 Dec 2026 (Peter): an item made in house opens on Batch, a bought one on its base unit (startToken); the Unit
   // is then fixed, and Log waste says what comes off stock
   const pick = (it) => { setRow(r => ({ ...r, item: it, qty: '', unit: startToken(choicesOf(it), it.baseUnit) || it.baseUnit })); setQ(''); setArmed(null); };
   // the main button says what comes off stock: 'Log 1 Batch, 384 fl oz' (held: 'Log anyway: ...'); no figure: 'Log waste'
-  const buttonWords = row.item ? wasteButtonWords({ verb: 'log', qty: row.qty, token: unitNow, item: unitItemFromStock(row.item, batchYields), confirming }) : 'Log waste';
+  const buttonWords = row.item ? wasteButtonWords({ verb: 'log', qty: row.qty, token: unitNow, item: unitItemFromStock(row.item, batchYields), confirming, choices: choicesOf(row.item) }) : 'Log waste';
   const submit = async () => {
     if (!row.item) { showToast?.('Pick an item', 'error'); return; }
     if (!(Number(row.qty) > 0)) { showToast?.('Enter a quantity', 'error'); return; }

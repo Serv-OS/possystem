@@ -241,7 +241,7 @@ test('3. logWaste answers what it booked; the POS message says that, even when t
   // the pop up reads the answer, and falls back to its own figures only when there is none
   const pos = between(read('src/components/PosWasteModal.jsx'), 'const submitStock = async', 'const submit = async');
   assert.match(pos, /const \{ error, training, pin: pinState, qtyBase: booked, unit: bookedUnit \} = await logWaste\(\{/);
-  assert.match(pos, /wasteLoggedWords\(\{ qty: n, unit: bookedUnit \|\| unitWords, qtyBase: booked \?\? stockOff\.base \}, stockItem\.baseUnit, stockItem\.name\)/);
+  assert.match(pos, /wasteLoggedWords\(\{ qty: n, unit: bookedUnit \|\| unitWords, qtyBase: booked \?\? stockOff\.base \}, stockItem\.baseUnit, stockItem\.name, \{ currency: getActiveCurrencyCode\(\) \}\)/);
   assert.match(read('src/lib/stock/waste.js'), /error: null, qtyBase, unit: unitWords \};/);
 });
 

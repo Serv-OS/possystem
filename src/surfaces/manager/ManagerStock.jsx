@@ -225,7 +225,7 @@ export default function ManagerStock({ ctx, onClose }) {
     if (!r?.ok) { setErr(r?.error || 'Not recorded'); return; }
     setWastePin(null);
     // review fix: the amount once when it reads the same ('2 kg of Flour'), the Wastage log's rule
-    setMsg(`Waste logged: ${wasteLoggedWords({ qty: Number(waste.qty), unit: unitWords, qtyBase: base }, wasteItem.base_unit, wasteItem.name)}.`);
+    setMsg(`Waste logged: ${wasteLoggedWords({ qty: Number(waste.qty), unit: unitWords, qtyBase: base }, wasteItem.base_unit, wasteItem.name, { currency })}.`);
     // review fix: what was wasted comes off the list's on hand too, so the next waste is checked against what is left
     const wastedId = wasteItem.id;
     setWasteItems((all) => afterWaste(all, wastedId, base));
@@ -350,7 +350,7 @@ export default function ManagerStock({ ctx, onClose }) {
                 </div>
               )}
               <div style={{ display: 'flex', gap: 8 }}>
-                <button disabled={busy} onClick={() => logWaste()} style={btn('var(--red)')}>{busy ? 'Saving…' : wasteButtonWords({ verb: 'log', qty: waste.qty, token: wasteToken, item: wasteUnit, confirming: wasteConfirming })}</button>
+                <button disabled={busy} onClick={() => logWaste()} style={btn('var(--red)')}>{busy ? 'Saving…' : wasteButtonWords({ verb: 'log', qty: waste.qty, token: wasteToken, item: wasteUnit, confirming: wasteConfirming, choices: wasteChoices })}</button>
                 <button onClick={() => { setWasteItem(null); setWastePin(null); setWaste((w) => ({ ...w, qty: '', unit: null })); setWasteArmed(null); setErr(''); }} style={btn('var(--t3)')}>Cancel</button>
               </div>
             </div>

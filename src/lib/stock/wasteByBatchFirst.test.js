@@ -116,8 +116,9 @@ for (const currency of ['GBP', 'USD']) {
       const u = phoneFor(l.inventory_item_id);
       return { qty: typedBase(typed[l.inventory_item_id]), token: u?.token || r?.unit, item: u?.item || { baseUnit: r?.unit }, name: r?.name };
     }), confirming);
-    assert.equal(words(false), 'Book 2 lines as waste');
-    assert.equal(words(true), 'Book anyway: 2 lines');
+    // review fix, round 6: more lines name every line not in its base unit, and count the rest
+    assert.equal(words(false), 'Book 2 lines: 1 Batch, 384 fl oz of Tomato sauce; and 1 more line');
+    assert.equal(words(true), 'Book anyway, 2 lines: 1 Batch, 384 fl oz of Tomato sauce; and 1 more line');
     assert.equal(closeDownButtonWords([]), 'Book as waste', 'nothing typed: as before');
     assert.equal(closeDownButtonWords([], true), 'Book anyway');
   });
@@ -200,11 +201,11 @@ test('the five screens: open through the shared rule, and the main button says w
 
   const pos = read('src/components/PosWasteModal.jsx');
   assert.match(pos, /const stockToken = lineToken\(stockChoices, stockUnit, stockItem\?\.unitItem\?\.baseUnit\);/);
-  assert.match(pos, /`\$\{wasteButtonWords\(\{ verb: 'record', qty: stockQty, token: stockToken, item: stockItem\.unitItem, confirming: stockConfirming \}\)\}\$\{!stockConfirming && stockOff && stockOff\.cost != null \? ` · \$\{money\(stockOff\.cost\)\}` : ''\}`/);
+  assert.match(pos, /`\$\{wasteButtonWords\(\{ verb: 'record', qty: stockQty, token: stockToken, item: stockItem\.unitItem, confirming: stockConfirming, choices: stockChoices \}\)\}\$\{!stockConfirming && stockOff && stockOff\.cost != null \? ` · \$\{money\(stockOff\.cost\)\}` : ''\}`/);
 
   const phone = read('src/surfaces/manager/ManagerStock.jsx');
   assert.match(phone, /const wasteToken = lineToken\(wasteChoices, waste\.unit, wasteUnit\?\.baseUnit, phoneCountToken\(wasteItem\)\);/);
-  assert.match(phone, /wasteButtonWords\(\{ verb: 'log', qty: waste\.qty, token: wasteToken, item: wasteUnit, confirming: wasteConfirming \}\)/);
+  assert.match(phone, /wasteButtonWords\(\{ verb: 'log', qty: waste\.qty, token: wasteToken, item: wasteUnit, confirming: wasteConfirming, choices: wasteChoices \}\)/);
 
   for (const f of ['src/backoffice/sections/stock/FreshCloseDown.jsx', 'src/surfaces/manager/ManagerCloseDown.jsx']) {
     const src = read(f);

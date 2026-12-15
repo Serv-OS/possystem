@@ -29,7 +29,10 @@
 //     hold below. A Unit picked, or fixed when a figure was typed, always stays.
 //   * The main button of every waste screen says what comes off stock in that screen's own verb: 'Log
 //     1 Batch, 384 fl oz' (Wastage, the phone), 'Record 2 x Bag, 10 lb' (the POS), 'Book 1 Batch, 384 fl
-//     oz of Tomato sauce' (End of day, one line; '3 lines as waste' for more, each line says its own).
+//     oz of Tomato sauce' (End of day, one line; more lines name every line not in its base unit, 'Book 2
+//     lines: 3 Batches, 360 each of Dough ball; and 1 more line', else '3 lines as waste').
+//   * Every unit is said by the name the Unit list shows ('2 pints (UK)' at a US site, never '2 pt'), and
+//     Batch says Batches for more than one, on the buttons and in the logged words alike (round 6).
 //     A held waste says it too: 'Log anyway: 200 Batches, 76,800 fl oz'. With no figure: as before.
 //   * A pack, a batch and a bridge say what 1 of it is, in spoken units with the unit beside the
 //     number: "Batch (384 fl oz)", "Bag (5 lb)", "each (110 g)". A weight or volume reached through a
@@ -60,7 +63,7 @@
 //     (one weight per waste; review fix, round 5).
 //
 //   BATCH_TOKEN                                 the token of the Batch choice ('#batch')
-//   wasteUnitChoices(item, { currency })        [{ token, kind, label, oneBase, oneWords }] best first
+//   wasteUnitChoices(item, { currency })        [{ token, kind, name, label, oneBase, oneWords }] best first
 //   packsInOrder(item)                          its packs, the one people count in first (same on every screen)
 //   bestWasteToken(choices)                     the first choice's token (null for none)
 //   startToken(choices, baseUnit, usual)        the Unit an item opens on: Batch for made in house, else usual (the
@@ -69,9 +72,12 @@
 //                                               the list holds it (one that left falls back to the base unit);
 //                                               nothing fixed: startToken
 //   phoneCountToken(row)                        the phone waste sheet's usual Unit for a bought item: its count pack token
-//   wasteAmountWords(qty, token, item)          what a figure takes off stock: '1 Batch, 384 fl oz', '2 x Bag, 10 lb', '5 each'
-//   wasteButtonWords({ verb, qty, token, item, confirming, name })  a main button: 'Log 1 Batch, 384 fl oz'
-//   closeDownButtonWords(lines, confirming)     End of day's button: 'Book 1 Batch, 384 fl oz of Tomato sauce', 'Book 3 lines as waste'
+//   wasteAmountWords(qty, token, item, { currency, choices })  what a figure takes off stock: '1 Batch, 384 fl oz',
+//                                               '2 x Bag, 10 lb', '5 each', '2 pints (UK), 38.43 fl oz' (the list's names)
+//   wasteButtonWords({ verb, qty, token, item, confirming, name, currency, choices })  a main button: 'Log 1 Batch, 384 fl oz'
+//   closeDownButtonWords(lines, confirming)     End of day's button: 'Book 1 Batch, 384 fl oz of Tomato sauce', 'Book 3 lines
+//                                               as waste', 'Book 2 lines: 3 Batches, 360 each of Dough ball; and 1 more line'
+//   unitNameAt(code, region)                    the name a unit goes by at a site: 'pt'; 'pint (UK)' at a US site
 //   wasteQtyBase(qty, token, item)              base units for qty of the token; throws when it cannot
 //   wasteUnitLabel(token, item)                 the unit words stored on the waste row
 //   batchBase(item)                             one batch in base units, or null (bought or no yield)
@@ -79,9 +85,9 @@
 //   amountInUnit(qtyBase, token, item)          a base amount in the box's unit: '2 batches, 768 fl oz', '2,500 g'
 //   spokenUnit(code)                            'fl oz' for floz_us, 'qt' for qt_us; a code as it is
 //   unitWord(word, n)                           the word for n of it: 'cups' for 2, 'cup' for 1; 'kg' stays
-//   wasteQtyWords(row, baseUnit)                a waste log quantity: '2 kg', '1 Batch (384 fl oz)', '0.5 kg, 500 g off stock',
+//   wasteQtyWords(row, baseUnit, { currency }) a waste log quantity: '2 kg', '1 Batch (384 fl oz)', '0.5 kg, 500 g off stock',
 //                                               '2 x Bag (5 lb), 10 lb off stock'
-//   wasteLoggedWords(row, baseUnit, name)       the logged message: '2 kg of Flour', '1 Batch (384 fl oz) of Tomato sauce'
+//   wasteLoggedWords(row, baseUnit, name, { currency })  the logged message: '2 kg of Flour', '1 Batch (384 fl oz) of Tomato sauce'
 //   wasteOverWords({ name, qty, qtyBase, onHand, token, baseUnit })  words when a waste takes off more than is on hand
 //   closeDownWasteLines(rows, typed, unitFor)   the End of day lines to book, each turned into base units
 //   closeDownOverWords(row, token, qtyBase, qty) words when an End of day line takes off more than is there
@@ -126,6 +132,22 @@ const ofRegion = (code, region) => !!(region === 'US' ? US_UNITS : UNITS)[normUn
 const SPOKEN = Object.freeze({ floz_us: 'fl oz', floz: 'fl oz', cup_us: 'cup', pt_us: 'pt', qt_us: 'qt', gal_us: 'gal' });
 export const spokenUnit = (code) => SPOKEN[normUnit(code)] || String(code ?? '').trim();
 
+/**
+ * The name a unit code goes by at a site, the same name the Unit list shows (review fix, round 6, 15 Dec
+ * 2026): its short name ('fl oz', 'pt', 'g'), or its full name when it is the other country's unit and
+ * this site has its own unit of that short name ('fl oz (UK)', 'pint (UK)', 'gallon (UK)' at a US site;
+ * 'fl oz (US)', 'pint (US)' at a UK one). So a button or a logged message never says '2 pt' for a UK pint
+ * at a US site, where 2 pt reads as 32 fl oz. A word that is not a unit code comes back as it is.
+ * region: 'UK' | 'US' (wasteRegion).
+ */
+export function unitNameAt(code, region) {
+  const k = normUnit(code);
+  const short = spokenUnit(code);
+  if (!ALL_UNITS[k] || ofRegion(k, region)) return short;
+  const clash = Object.keys(ALL_UNITS).some((o) => o !== k && ofRegion(o, region) && spokenUnit(o) === short);
+  return clash ? ALL_UNITS[k].label : short;
+}
+
 // Words that read the same for one or many: unit codes and short forms, and each and dozen.
 const SAME_FOR_MANY = new Set([...Object.keys(ALL_UNITS), ...Object.values(SPOKEN), 'ea', 'pc', 'pcs', 'ct', 'pk', 'doz', 'tsp', 'tbsp', 'tbs', 'gm', 'gms', 'ltr', 'lt']);
 SAME_FOR_MANY.delete('cup');
@@ -153,6 +175,20 @@ const withUnit = (n, word) => {
   const w = unitWord(word, shown === '1' || shown === '-1' ? 1 : 2);
   return w ? `${shown} ${w}` : shown;
 };
+
+/**
+ * A number and a unit name as people say it, the words in brackets kept: '2 pints (UK)', '1 pint (UK)',
+ * '2 fl oz (UK)', '2 cups'. A name with no brackets reads as withUnit.
+ */
+const withName = (n, name) => {
+  const m = String(name ?? '').trim().match(/^(.+?) (\(.+\))$/);
+  if (!m) return withUnit(n, name);
+  const shown = numWords(n);
+  return `${shown} ${unitWord(m[1], shown === '1' || shown === '-1' ? 1 : 2)} ${m[2]}`;
+};
+
+/** 'Batch' for up to one ('1 Batch', '0.5 Batch'), 'Batches' for more: the button and the logged words alike. */
+const batchWord = (n) => (Number(n) > 1 ? unitWord(BATCH_WORD, 2) : BATCH_WORD);
 
 /** 'US' for a USD site; with no currency known, a US base unit says US; else 'UK'. */
 export function wasteRegion(currency, baseUnit) {
@@ -184,6 +220,10 @@ export function amountWords(qtyBase, baseUnit) {
   if (b === 'oz' && Math.abs(n) >= 16) return `${numWords(n / 16)} lb`;
   return withUnit(n, spokenUnit(baseUnit));
 }
+
+/** A base amount said by the base unit's name in the Unit list: amountWords, unless that name was made
+ *  longer to tell it from the site's own unit ('38.43 fl oz (UK)' for a UK fl oz item at a US site). */
+const baseAmountWords = (qtyBase, baseUnit, name) => (name && name !== spokenUnit(baseUnit) ? withName(qtyBase, name) : amountWords(qtyBase, baseUnit));
 
 /** One batch of a made in house item in its base unit, or null (a bought item, no recipe, a yield that cannot convert). */
 export function batchBase(item) {
@@ -313,9 +353,11 @@ export function wasteUnitChoices(item, { currency = null } = {}) {
     const keep = list.filter((c) => ofRegion(c.token, region));
     for (const c of list) if (keep.length !== 1 || c !== keep[0]) c.name = ALL_UNITS[normUnit(c.token)]?.label || c.name;
   }
-  return out.map(({ name, size, ...c }) => ({
+  // name: what the unit is called in the list, without its size ('fl oz (UK)', 'each', 'Bag'); the
+  // button words say the unit by it (wasteAmountWords)
+  return out.map(({ size, ...c }) => ({
     ...c,
-    label: c.kind === 'pack' ? packLabel(name, size) : size ? sized(name, size) : name,
+    label: c.kind === 'pack' ? packLabel(c.name, size) : size ? sized(c.name, size) : c.name,
   }));
 }
 
@@ -352,8 +394,8 @@ export function amountInUnit(qtyBase, token, item) {
  * '1 Batch (384 fl oz)' (never '1 Batch (384 fl oz), 384 fl oz off stock'), '0.5 kg, 500 g off stock',
  * '0.5 Batch (384 fl oz), 192 fl oz off stock'. No base unit known: as typed.
  */
-export function wasteQtyWords(row, baseUnit) {
-  const { typed, off } = wasteQtyParts(row, baseUnit);
+export function wasteQtyWords(row, baseUnit, { currency = null } = {}) {
+  const { typed, off } = wasteQtyParts(row, baseUnit, currency);
   return off ? `${typed}, ${off} off stock` : typed;
 }
 
@@ -398,16 +440,22 @@ const PACK_SIZE_TAIL = /^(.+\)), (-?[\d.,]+ [^(),]+)$/;
  * ('2 x Case (6 x 5 LB), 60 lb off stock', never '2 Case (6 x 5 LB), 30 lb, 60 lb off stock'), so one
  * waste never shows two weights. Unit codes and Batch read as before ('0.5 kg, 500 g off stock').
  */
-function wasteQtyParts(row, baseUnit) {
+function wasteQtyParts(row, baseUnit, currency = null) {
   const unit = String(row?.unit ?? '').trim();
   const pack = isPackWords(unit);
+  const region = wasteRegion(currency, baseUnit);
   const say = (words) => {
     const n = numWords(row?.qty);
-    return (pack ? (n ? `${n} x ${words}` : words) : withUnit(row?.qty, spokenUnit(words))).trim();
+    if (pack) return (n ? `${n} x ${words}` : words).trim();
+    // review fix, round 6: the Batch words say Batches for more than one, as the button does ('2 Batches
+    // (384 fl oz)', never '2 Batch (384 fl oz)'), and a unit code goes by the name the Unit list shows
+    // ('2 pints (UK)' at a US site, never '2 pt')
+    if (words === BATCH_WORD || words.startsWith(`${BATCH_WORD} (`)) return `${n} ${batchWord(row?.qty)}${words.slice(BATCH_WORD.length)}`.trim();
+    return withName(row?.qty, unitNameAt(words, region)).trim();
   };
   const typed = say(unit);
   if (!baseUnit || row?.qtyBase == null || !Number.isFinite(Number(row.qtyBase)) || normUnit(unit) === normUnit(baseUnit)) return { typed, off: null };
-  const off = amountWords(row.qtyBase, baseUnit);
+  const off = baseAmountWords(row.qtyBase, baseUnit, unitNameAt(baseUnit, region));
   if (off.toLowerCase() === typed.toLowerCase()) return { typed, off: null };
   if (Number(row?.qty) === 1 && saysSize(unit, off)) return { typed, off: null };
   const tail = pack ? unit.match(PACK_SIZE_TAIL) : null;
@@ -421,8 +469,8 @@ function wasteQtyParts(row, baseUnit) {
  * off stock too ('0.5 Batch (384 fl oz) of Tomato sauce, 192 fl oz off stock').
  * row: { qty, unit (the stored unit words), qtyBase }.
  */
-export function wasteLoggedWords(row, baseUnit, name) {
-  const { typed, off } = wasteQtyParts(row, baseUnit);
+export function wasteLoggedWords(row, baseUnit, name, { currency = null } = {}) {
+  const { typed, off } = wasteQtyParts(row, baseUnit, currency);
   const what = `${typed} of ${name || 'this item'}`;
   return off ? `${what}, ${off} off stock` : what;
 }
@@ -607,8 +655,12 @@ export function phoneCountToken(row) {
  * '2 x Case (6 x 2 l), 24 l', '5 each', '2 kg', '500 g, 0.5 kg', '2 each, 220 g'. A pack whose name
  * already says its size, wasted once, says it once ('1 x 5 lb Bag'). '' when the figure is not above 0
  * or the Unit does not work for the item (the screen then says what it said before).
+ * A unit is said by the name the Unit list shows it by (review fix, round 6, 15 Dec 2026): a UK pint
+ * picked at a US site says '2 pints (UK), 38.43 fl oz', never '2 pt, 38.43 fl oz' (2 pt reads as 32 fl
+ * oz there). choices: the item's Unit list as the screen shows it (wasteUnitChoices); not given, it is
+ * worked out from currency the same way.
  */
-export function wasteAmountWords(qty, token, item) {
+export function wasteAmountWords(qty, token, item, { currency = null, choices = null } = {}) {
   const n = Number(qty);
   const base = item?.baseUnit;
   if (!base || !(n > 0)) return '';
@@ -616,17 +668,25 @@ export function wasteAmountWords(qty, token, item) {
   let qtyBase;
   try { qtyBase = wasteQtyBase(n, tok, item); } catch { return ''; }
   if (!Number.isFinite(qtyBase) || !(qtyBase > 0)) return '';
-  if (isBaseToken(tok, base)) return withUnit(n, spokenUnit(base));
-  const off = amountWords(qtyBase, base);
+  // the names the Unit list shows: the picked unit's, and the base unit's for the amount off stock
+  const list = Array.isArray(choices) ? choices : wasteUnitChoices(item, { currency });
+  const region = wasteRegion(currency, base);
+  const nameOf = (t) => {
+    const c = list.find((x) => (x.kind === 'base' || x.kind === 'unit' || x.kind === 'bridge') && normUnit(x.token) === normUnit(t));
+    return c?.name || unitNameAt(t, region);
+  };
+  const baseName = nameOf(base);
+  if (isBaseToken(tok, base)) return withName(n, baseName);
+  const off = baseAmountWords(qtyBase, base, baseName);
   // 'Batches' only for more than one: '0.5 Batch', the way the logged words say it
-  if (tok === BATCH_TOKEN) return `${numWords(n)} ${n > 1 ? unitWord(BATCH_WORD, 2) : BATCH_WORD}, ${off}`;
+  if (tok === BATCH_TOKEN) return `${numWords(n)} ${batchWord(n)}, ${off}`;
   if (isFormatToken(tok)) {
     const f = livePacks(item).find((x) => String(x.id) === tokenToFormatId(tok));
     if (!f) return '';
     const head = `${numWords(n)} x ${String(f.name || '').trim()}`;
     return n === 1 && saysSize(f.name, off) ? head : `${head}, ${off}`;
   }
-  const head = withUnit(n, spokenUnit(tok));
+  const head = withName(n, nameOf(tok));
   return head.toLowerCase() === off.toLowerCase() ? head : `${head}, ${off}`;
 }
 
@@ -639,29 +699,46 @@ const verbWord = (verb) => VERB[String(verb || '').toLowerCase()] || String(verb
  * 10 lb'. A held waste (confirming): 'Log anyway: 200 Batches, 76,800 fl oz', so the press that books it
  * says what it books. name (End of day): '... of Tomato sauce'. With no figure that works: what the
  * button always said ('Log waste', 'Record waste', 'Book as waste'; held: 'Log anyway').
+ * currency, choices: as wasteAmountWords (the unit said by the name the Unit list shows).
  */
-export function wasteButtonWords({ verb = 'log', qty, token, item, confirming = false, name = null }) {
+export function wasteButtonWords({ verb = 'log', qty, token, item, confirming = false, name = null, currency = null, choices = null }) {
   const v = verbWord(verb);
-  const what = wasteAmountWords(qty, token, item);
+  const what = wasteAmountWords(qty, token, item, { currency, choices });
   if (!what) return confirming ? `${v} anyway` : v === 'Book' ? 'Book as waste' : `${v} waste`;
   const of = name ? ` of ${name}` : '';
   return confirming ? `${v} anyway: ${what}${of}` : `${v} ${what}${of}`;
 }
 
 /**
- * End of day's Book button (Back Office and the phone). lines: [{ qty, token, item, name }], the lines
- * that will book. One line says what comes off stock and of what ('Book 1 Batch, 384 fl oz of Tomato
- * sauce'); more say how many lines ('Book 3 lines as waste'), each line saying its own amount beside
- * its box. None: 'Book as waste'. Held (confirming): 'Book anyway: ...', 'Book anyway: 3 lines'.
+ * End of day's Book button (Back Office and the phone). lines: [{ qty, token, item, name, choices,
+ * currency }], the lines that will book (choices, currency: as wasteAmountWords). One line says what
+ * comes off stock and of what ('Book 1 Batch, 384 fl oz of Tomato sauce'). None: 'Book as waste'.
+ * More lines, all in their base unit: how many ('Book 3 lines as waste'), each saying its own amount
+ * beside its box, as before.
+ * More lines with any NOT in its base unit (a Batch, a pack, another unit) name each of those, and count
+ * the rest (review fix, round 6, 15 Dec 2026): 'Book 3 lines: 3 Batches, 360 each of Dough ball; 30
+ * Batches, 11,520 fl oz of Tomato sauce; and 1 more line'. A cook who typed '3' meaning 3 dough balls on
+ * a line that opened on Batch sees 360 each on the button they press, even when made today covers it
+ * and the line is not held. Held (confirming): 'Book anyway: 3 lines', 'Book anyway, 3 lines: ...'.
  */
 export function closeDownButtonWords(lines, confirming = false) {
   const list = Array.isArray(lines) ? lines : [];
   if (list.length === 1) {
     const l = list[0];
-    return wasteButtonWords({ verb: 'book', qty: l.qty, token: l.token, item: l.item, confirming, name: l.name || null });
+    return wasteButtonWords({ verb: 'book', qty: l.qty, token: l.token, item: l.item, confirming, name: l.name || null, currency: l.currency || null, choices: l.choices || null });
   }
-  if (list.length > 1) return confirming ? `Book anyway: ${numWords(list.length)} lines` : `Book ${numWords(list.length)} lines as waste`;
-  return confirming ? 'Book anyway' : 'Book as waste';
+  if (!list.length) return confirming ? 'Book anyway' : 'Book as waste';
+  const count = `${numWords(list.length)} lines`;
+  const named = [];
+  let rest = 0;
+  for (const l of list) {
+    const what = isBaseToken(l?.token, l?.item?.baseUnit) ? '' : wasteAmountWords(l.qty, l.token, l.item, { currency: l.currency || null, choices: l.choices || null });
+    if (what) named.push(`${what} of ${l.name || 'this item'}`);
+    else rest += 1;
+  }
+  if (!named.length) return confirming ? `Book anyway: ${count}` : `Book ${count} as waste`;
+  const more = rest ? `; and ${rest} more line${rest === 1 ? '' : 's'}` : '';
+  return `${confirming ? `Book anyway, ${count}` : `Book ${count}`}: ${named.join('; ')}${more}`;
 }
 
 /**

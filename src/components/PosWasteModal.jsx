@@ -240,7 +240,7 @@ export default function PosWasteModal({ open, onClose, locationId, showToast, st
       // review fix: the amount once when it reads the same ('2 kg of Flour'), the Wastage log's rule.
       // Round 5: the amount and unit words logWaste booked (it reads the item again), never the list's copy,
       // which a batch size or pack changed in Back Office while the pop up was open makes wrong
-      showToast?.(`Waste logged: ${wasteLoggedWords({ qty: n, unit: bookedUnit || unitWords, qtyBase: booked ?? stockOff.base }, stockItem.baseUnit, stockItem.name)}.`, 'success');
+      showToast?.(`Waste logged: ${wasteLoggedWords({ qty: n, unit: bookedUnit || unitWords, qtyBase: booked ?? stockOff.base }, stockItem.baseUnit, stockItem.name, { currency: getActiveCurrencyCode() })}.`, 'success');
       onClose?.();
     } catch (e) { setBusy(false); showToast?.(e?.message || 'Could not log waste', 'error'); }
   };
@@ -368,7 +368,7 @@ export default function PosWasteModal({ open, onClose, locationId, showToast, st
                 </div>
                 <button onClick={submitStock} disabled={busy || stockFailed} style={{ width: '100%', padding: '14px', borderRadius: 12, border: 'none', background: 'var(--red,#cc5959)', color: '#fff', fontFamily: 'inherit', fontWeight: 800, fontSize: 15, cursor: busy || stockFailed ? 'default' : 'pointer', opacity: busy || stockFailed ? 0.6 : 1 }}>
                   {/* 15 Dec 2026: what comes off stock, 'Record 1 Batch, 384 fl oz · £12.00' (held: 'Record anyway: ...') */}
-                  {busy ? 'Logging…' : `${wasteButtonWords({ verb: 'record', qty: stockQty, token: stockToken, item: stockItem.unitItem, confirming: stockConfirming })}${!stockConfirming && stockOff && stockOff.cost != null ? ` · ${money(stockOff.cost)}` : ''}`}
+                  {busy ? 'Logging…' : `${wasteButtonWords({ verb: 'record', qty: stockQty, token: stockToken, item: stockItem.unitItem, confirming: stockConfirming, choices: stockChoices })}${!stockConfirming && stockOff && stockOff.cost != null ? ` · ${money(stockOff.cost)}` : ''}`}
                 </button>
               </>
             )}

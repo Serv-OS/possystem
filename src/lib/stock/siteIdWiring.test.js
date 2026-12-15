@@ -495,8 +495,10 @@ const MAIN_SHA = {
   // pin was 68342abe.
   // Peter's decision (15 Dec 2026), the Stock item path only: an item made in house opens on Batch again,
   // and Record says what comes off stock ('Record 1 Batch, 384 fl oz'). The round 5 pin was 051c3268.
+  // Review round 6 (15 Dec 2026), the Stock item path only: Record and the logged message say a unit by
+  // the name the Unit list shows ('2 pints (UK)' at a US site). The pin before it was ee4733f6.
   // 5.12.195's pin (the waste refusal says POS, not till) was 9dce8fbd; before it e5969f61.
-  'components/PosWasteModal.jsx': 'ee4733f6a2b5feb06e3df4fe519d6b470d6a4b63c6c8372cc23aa50e75985911',
+  'components/PosWasteModal.jsx': 'd4b132a158e72995f9084b0fbef41476c381bf2615a8afb490be28457e46b2e6',
 };
 
 test('one site companies: every edited screen is main\'s text once its inert Drop 1 edits are undone (sha256)', () => {

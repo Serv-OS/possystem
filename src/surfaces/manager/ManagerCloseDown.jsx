@@ -36,6 +36,9 @@
 // a figure is typed. Book as waste says what comes off stock ('Book 1 Batch, 384 fl oz of Tomato sauce';
 // more lines: 'Book 3 lines as waste'; wasteUnits.closeDownButtonWords), and a line that takes off more
 // than is there still needs a second tap.
+// Review fix, round 6 (15 Dec 2026): with more lines, Book names every line not in its base unit ('Book 2
+// lines: 3 Batches, 360 each of Dough ball; and 1 more line'), so a line made today covers is never booked
+// unseen. Units go by the name the Unit list shows ('pint (UK)').
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { managerApprove } from '../../lib/manager/data';
@@ -94,11 +97,12 @@ export default function ManagerCloseDown({ ctx, onClose }) {
   }), [rows, typed, unitFor]);
   const confirming = hold.over.length > 0 && armedFor(armed, hold.key);
   // Book as waste says what comes off stock: 'Book 1 Batch, 384 fl oz of Tomato sauce', 'Book 3 lines as waste'
+  // more lines name every line not in its base unit ('Book 2 lines: 3 Batches, 360 each of Dough ball; and 1 more line')
   const booking = closeDownLines(rows, typed, unitFor);
   const buttonWords = closeDownButtonWords(booking.map((l) => {
     const r = (rows || []).find((x) => x.inventory_item_id === l.inventory_item_id);
     const u = unitFor(l.inventory_item_id);
-    return { qty: typedBase(typed[l.inventory_item_id]), token: u?.token || r?.unit, item: u?.item || { baseUnit: r?.unit }, name: r?.name };
+    return { qty: typedBase(typed[l.inventory_item_id]), token: u?.token || r?.unit, item: u?.item || { baseUnit: r?.unit }, choices: choicesBy[l.inventory_item_id]?.choices, name: r?.name };
   }), confirming);
   // a new figure or Unit: the words at the top and by the button were about the old one, so they go
   const typeLeft = (id, text) => {
