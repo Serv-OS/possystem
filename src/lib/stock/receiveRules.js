@@ -11,8 +11,21 @@
  *     Deliveries rules.
  * Both now open the same panel (ReceivePanel.jsx) with these rules, for one site and many sites alike.
  * Pure: no React, no Supabase, so node --test drives every rule (oneWayToReceive.test.js).
+ *
+ * Review fixes (14 Dec 2026):
+ *   - a US site reads and types the temperature in F and turns a chilled delivery away above 45 F (the
+ *     Food Code rule in ops/temp.js); every other site keeps C and 8 C (receiveTempRule).
+ *   - a packs or price box that is not a number of 0 or more stops Finish with plain words (receiveBlock),
+ *     and receivePurchaseOrder refuses such a receipt before it writes anything (receiptProblem).
+ *   - Not coming is asked once a line: the packs already asked on this order (askedByLine, read again when
+ *     the panel opens) take the button away, and Finish leaves them off the balance order (balancePacks),
+ *     so goods the supplier said are not coming never count as on order.
  */
 import { tempCheck, ACCEPT_MAX_C } from './purchasingWords.js';
+import { isUsSite } from './stockRegion.js';
+
+/** A US site turns a chilled delivery away above this many F (receiveTempRule). */
+export const ACCEPT_MAX_F = 45;
 
 /**
  * Every rule the receive panel applies, whichever screen opened it. The test pins each one in the panel
@@ -22,13 +35,14 @@ export const RECEIVE_RULES = Object.freeze([
   Object.freeze({ id: 'count_and_price', words: 'Each line: the packs that came and the price on the note. A clean delivery needs no typing.' }),
   Object.freeze({ id: 'marks', words: 'A short line and a changed price are marked.' }),
   Object.freeze({ id: 'lands_in', words: 'Pick the stock area the delivery lands in. The receiving area is picked first.' }),
-  Object.freeze({ id: 'temperature', words: `Type the temperature, or tick Dry goods. Over ${ACCEPT_MAX_C} C the delivery is turned away and nothing is booked.` }),
+  Object.freeze({ id: 'temperature', words: `Type the temperature, or tick Dry goods. Over ${ACCEPT_MAX_C} C (${ACCEPT_MAX_F} F at a US site) the delivery is turned away and nothing is booked.` }),
   Object.freeze({ id: 'save_for_later', words: 'Save for later keeps what was typed. Nothing is in stock until Finish.' }),
-  Object.freeze({ id: 'not_coming', words: 'Not coming on a short line raises a credit request.' }),
+  Object.freeze({ id: 'not_coming', words: 'Not coming on a short line raises a credit request, once. Those packs are not put on a balance order.' }),
   Object.freeze({ id: 'add_a_line', words: 'Add a line for a product that came instead, with the allergen notice.' }),
   Object.freeze({ id: 'photo', words: 'A photo of the note is kept on the order as soon as it is picked. It is paperwork only.' }),
   Object.freeze({ id: 'kitchen', words: 'An order from the central kitchen is received in Transfers, never here.' }),
   Object.freeze({ id: 'balance_order', words: 'A short line moves to a balance order. Each line is received once.' }),
+  Object.freeze({ id: 'numbers', words: 'Packs and prices are numbers of 0 or more. A comma is read as a point.' }),
   Object.freeze({ id: 'no_order', words: 'Receive with no order and Shop buy go to Invoices, Scan or upload.' }),
 ]);
 
@@ -40,6 +54,33 @@ export const LANDS_IN_HINT = 'The stock area this delivery goes into. Move it on
 export const OWN_AREA_WORDS = "Each item's own area";
 
 const asNum = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+const blank = (v) => v === '' || v === undefined || v === null || String(v).trim() === '';
+
+/**
+ * The temperature rule of a delivery to one site, by the site's currency (a USD site is a US site,
+ * stockRegion.isUsSite). A US site reads and types F: a chilled delivery is turned away above 45 F, as
+ * the Food Code delivery rule says (ops/temp.js US_TYPE_DEFAULTS.delivery: '41°F, reject above 45°F').
+ * Every other site types C and turns it away over 8 C (ACCEPT_MAX_C, the phone's rule), exactly as before.
+ * The reading is a gate only (nothing stores it), so it is checked in the unit typed.
+ */
+export function receiveTempRule(currency) {
+  return isUsSite(currency)
+    ? Object.freeze({ unit: 'F', max: ACCEPT_MAX_F, label: 'Temperature (F)' })
+    : Object.freeze({ unit: 'C', max: ACCEPT_MAX_C, label: 'Temperature (C)' });
+}
+
+/** The reading against the site's rule: { known, tooWarm } (Dry goods needs no reading). */
+export function receiveTempCheck(temp, dry = false, currency = null) {
+  const rule = receiveTempRule(currency);
+  if (rule.unit === 'C') return tempCheck(temp, dry);
+  if (dry) return { known: true, tooWarm: false };
+  const n = blank(temp) ? null : Number(temp);
+  const known = n !== null && Number.isFinite(n);
+  return { known, tooWarm: known && n > rule.max };
+}
+
+/** The words under the temperature box when it is too warm: 'Over 8 C: turn it away.' ('Over 45 F' at a US site). */
+export const tooWarmHint = (currency) => { const r = receiveTempRule(currency); return `Over ${r.max} ${r.unit}: turn it away.`; };
 
 /**
  * What the panel starts with for each line (po_lines rows): what was saved for later (qty_draft), else
@@ -76,16 +117,37 @@ export function landingChoice(areas) {
 export const areaIdOf = (landArea) => (landArea ? String(landArea) : null);
 
 /**
- * Can Finish book the delivery? null when it can, else { code, words }:
- *   kitchen   an order from the central kitchen (the panel says KITCHEN_RECEIVE_WORDS);
- *   no_temp   no temperature typed and Dry goods not ticked;
- *   too_warm  over 8 C: turn the delivery away, nothing is booked.
+ * The first packs or price box that is not a number of 0 or more, in words, else null. An empty packs box
+ * is 0 packs; an empty price keeps the order's price. lines: po_lines rows; got: the panel's { qty, price }.
  */
-export function receiveBlock({ internal = false, temp = '', dry = false } = {}) {
+export function badNumberWords(lines, got) {
+  for (const l of Array.isArray(lines) ? lines : []) {
+    const g = got?.[l?.id] || {};
+    const what = String(l?.description || '').trim() || 'A line';
+    const q = blank(g.qty) ? 0 : Number(g.qty);
+    if (!Number.isFinite(q) || q < 0) return `${what}: type the packs that came as a number, 0 or more.`;
+    const p = blank(g.price) ? 0 : Number(g.price);
+    if (!Number.isFinite(p) || p < 0) return `${what}: type the price a pack as a number, 0 or more.`;
+  }
+  return null;
+}
+
+/**
+ * Can Finish book the delivery? null when it can, else { code, words }:
+ *   kitchen     an order from the central kitchen (the panel says KITCHEN_RECEIVE_WORDS);
+ *   bad_number  a packs or price box that is not a number of 0 or more (badNumberWords);
+ *   no_temp     no temperature typed and Dry goods not ticked;
+ *   too_warm    over 8 C (over 45 F at a US site): turn the delivery away, nothing is booked.
+ * currency is the site's (receiveTempRule); lines and got are the panel's lines and boxes.
+ */
+export function receiveBlock({ internal = false, temp = '', dry = false, currency = null, lines = null, got = null } = {}) {
   if (internal) return { code: 'kitchen', words: '' };
-  const t = tempCheck(temp, dry);
+  const bad = badNumberWords(lines, got);
+  if (bad) return { code: 'bad_number', words: bad };
+  const rule = receiveTempRule(currency);
+  const t = receiveTempCheck(temp, dry, currency);
   if (!t.known) return { code: 'no_temp', words: 'Type the temperature, or tick Dry goods.' };
-  if (t.tooWarm) return { code: 'too_warm', words: `Over ${ACCEPT_MAX_C} C: turn the delivery away. Nothing is booked.` };
+  if (t.tooWarm) return { code: 'too_warm', words: `Over ${rule.max} ${rule.unit}: turn the delivery away. Nothing is booked.` };
   return null;
 }
 
@@ -102,17 +164,79 @@ export function lineMarks(line, entry) {
   return { short, priceChanged };
 }
 
-/** What receivePurchaseOrder is given: one receipt a line, the packs that came and the price (a blank price keeps the order's). */
-export function receiptsOf(lines, got) {
+/**
+ * The packs already asked as not coming on this order, by order line: { [lineId]: packs }. requests are the
+ * order's not_coming credit requests ({ lines } or, as the database embeds them,
+ * { stock_credit_request_lines }); each credit line counts against the order line of the same stock item,
+ * else of the same description. A request line that matches no order line is left out.
+ */
+export function askedByLine(lines, requests) {
+  const list = (Array.isArray(lines) ? lines : []).filter((l) => l && l.id != null);
+  const out = {};
+  for (const req of Array.isArray(requests) ? requests : []) {
+    if (!req || (req.reason && req.reason !== 'not_coming')) continue;
+    for (const c of req.lines || req.stock_credit_request_lines || []) {
+      const qty = asNum(c?.qty);
+      if (!(qty > 0)) continue;
+      const hit = (c.inventory_item_id && list.find((l) => String(l.inventory_item_id) === String(c.inventory_item_id)))
+        || list.find((l) => String(l.description || '').trim().toLowerCase() === String(c.description || '').trim().toLowerCase());
+      if (hit) out[hit.id] = (out[hit.id] || 0) + qty;
+    }
+  }
+  return out;
+}
+
+/** The packs of a short line that may still be asked as not coming: short, less what was asked already. */
+export const notComingLeft = (line, entry, asked = 0) => Math.max(0, lineMarks(line, entry).short - Math.max(0, asNum(asked)));
+
+/** The packs of a short line that are not coming (asked as a credit): never more than it is short. */
+export const notComingOf = (line, entry, asked = 0) => Math.min(lineMarks(line, entry).short, Math.max(0, asNum(asked)));
+
+/**
+ * The packs a line still waits for on a balance order: ordered, less what came, less what the supplier
+ * said is not coming (a credit request). Never below 0. receivePurchaseOrder uses it for every line.
+ */
+export const balancePacks = (ordered, accepted, notComing = 0) => Math.max(0, asNum(ordered) - Math.max(0, asNum(accepted)) - Math.max(0, asNum(notComing)));
+
+/**
+ * What receivePurchaseOrder is given: one receipt a line, the packs that came and the price (a blank price
+ * keeps the order's), and notComingPacks when packs of a short line were asked as not coming (asked:
+ * askedByLine plus this panel's own). Text that is not a number stays NaN, so it is refused, never read as 0.
+ */
+export function receiptsOf(lines, got, asked = null) {
   return (Array.isArray(lines) ? lines : []).map((l) => {
     const g = got?.[l.id] || {};
-    const price = g.price === '' || g.price === undefined || g.price === null ? null : Number(g.price);
-    return { lineId: l.id, qtyPacks: asNum(g.qty), unitPrice: price };
+    const price = blank(g.price) ? null : Number(g.price);
+    const out = { lineId: l.id, qtyPacks: blank(g.qty) ? 0 : Number(g.qty), unitPrice: price };
+    const gone = notComingOf(l, g, asked?.[l.id]);
+    if (gone > 0) out.notComingPacks = gone;
+    return out;
   });
+}
+
+/**
+ * receivePurchaseOrder's own check of the receipts it is given, before it writes anything: the words of
+ * the first one whose packs, price or not coming packs is not a number of 0 or more, else null.
+ */
+export function receiptProblem(receipts) {
+  for (const r of Array.isArray(receipts) ? receipts : []) {
+    if (!r) continue;
+    const q = Number(r.qtyPacks ?? 0);
+    if (!Number.isFinite(q) || q < 0) return 'A received quantity is not a number of 0 or more. Nothing was received.';
+    if (!(r.unitPrice === null || r.unitPrice === undefined || r.unitPrice === '')) {
+      const p = Number(r.unitPrice);
+      if (!Number.isFinite(p) || p < 0) return 'A price is not a number of 0 or more. Nothing was received.';
+    }
+    const n = Number(r.notComingPacks ?? 0);
+    if (!Number.isFinite(n) || n < 0) return 'A number of packs not coming is not a number of 0 or more. Nothing was received.';
+  }
+  return null;
 }
 
 /** The toast once a delivery is booked (receivePurchaseOrder's answer). */
 export function receivedWords(data) {
   const n = Number(data?.shortedCount) || 0;
-  return n ? `Received. ${n} short line${n === 1 ? '' : 's'} moved to a balance order.` : 'Received into stock.';
+  const gone = Number(data?.notComingCount) || 0;
+  const base = n ? `Received. ${n} short line${n === 1 ? '' : 's'} moved to a balance order.` : 'Received into stock.';
+  return gone ? `${base} The packs not coming are on a credit request, not on order.` : base;
 }

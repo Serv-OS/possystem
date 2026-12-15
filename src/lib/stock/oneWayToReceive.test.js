@@ -11,16 +11,23 @@
 //   - the panel loses a rule, or gains one that is not pinned here,
 //   - the panel treats one site and many sites differently.
 // The pure rules are run; the screens are pinned by their source text (the repo's way for JSX).
+// Review fixes (14 Dec 2026): a US site's temperature is in F (turned away above 45 F, UK sites keep 8 C);
+// the packs, price and temperature boxes clean what is typed and Finish refuses a box that is not a
+// number; Not coming is asked once a line and its packs stay off the balance order (receiveBooking.test.js
+// runs receivePurchaseOrder itself against an in memory database for that).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  RECEIVE_RULES, RECEIVE_INTRO, LANDS_IN_HINT, OWN_AREA_WORDS,
+  RECEIVE_RULES, RECEIVE_INTRO, LANDS_IN_HINT, OWN_AREA_WORDS, ACCEPT_MAX_F,
   receiveSeed, landingChoice, areaIdOf, receiveBlock, lineMarks, receiptsOf, receivedWords,
+  receiveTempRule, receiveTempCheck, tooWarmHint, badNumberWords, receiptProblem,
+  askedByLine, notComingLeft, notComingOf, balancePacks,
 } from './receiveRules.js';
 import { ACCEPT_MAX_C } from './purchasingWords.js';
+import { US_TYPE_DEFAULTS, TYPE_DEFAULTS, fToC } from '../ops/temp.js';
 
 const SRC = fileURLToPath(new URL('../../', import.meta.url));
 const read = (rel) => fs.readFileSync(path.join(SRC, rel), 'utf8');
@@ -100,6 +107,116 @@ test('receiveBlock: a kitchen order, no temperature, or over 8 C stops Finish; D
   assert.equal(receiveBlock({ temp: '', dry: true }), null, 'Dry goods');
   assert.equal(receiveBlock({ temp: '30', dry: true }), null, 'Dry goods ignores the box');
   assert.deepEqual(receiveBlock(), receiveBlock({}), 'no input is no temperature');
+  // a UK (or Irish) site, said by its currency, is exactly as before
+  for (const currency of ['GBP', 'EUR', null]) {
+    assert.deepEqual(receiveBlock({ temp: '8.1', currency }), { code: 'too_warm', words: 'Over 8 C: turn the delivery away. Nothing is booked.' }, String(currency));
+    assert.equal(receiveBlock({ temp: '4', currency }), null);
+  }
+});
+
+test('a US site: the temperature is in F, and a chilled delivery is turned away above 45 F (the Food Code rule)', () => {
+  assert.equal(ACCEPT_MAX_F, 45);
+  // the same limit the Ops tablet holds for a US venue's deliveries
+  assert.match(US_TYPE_DEFAULTS.delivery.guidance, new RegExp(`reject above ${ACCEPT_MAX_F}°F`));
+  assert.match(TYPE_DEFAULTS.delivery.guidance, new RegExp(`≤${ACCEPT_MAX_C}°C`));
+  assert.ok(fToC(ACCEPT_MAX_F) < ACCEPT_MAX_C, '45 F is under 8 C: the US line is not looser than the UK one');
+  assert.deepEqual({ ...receiveTempRule('USD') }, { unit: 'F', max: 45, label: 'Temperature (F)' });
+  assert.deepEqual({ ...receiveTempRule('GBP') }, { unit: 'C', max: 8, label: 'Temperature (C)' });
+  // a good chilled reading at a US venue (38 F) is accepted; it was "Over 8 C" before
+  assert.equal(receiveBlock({ temp: '38', currency: 'USD' }), null);
+  assert.equal(receiveBlock({ temp: '41', currency: 'USD' }), null);
+  assert.equal(receiveBlock({ temp: '45', currency: 'USD' }), null, '45 F exactly is accepted');
+  assert.deepEqual(receiveBlock({ temp: '46', currency: 'USD' }), { code: 'too_warm', words: 'Over 45 F: turn the delivery away. Nothing is booked.' }, '46 F is turned away (7.8 C passed the old check)');
+  assert.equal(receiveBlock({ temp: '0', currency: 'USD' }), null, 'frozen');
+  assert.deepEqual(receiveBlock({ temp: '', currency: 'USD' }), { code: 'no_temp', words: 'Type the temperature, or tick Dry goods.' });
+  assert.equal(receiveBlock({ temp: '', dry: true, currency: 'USD' }), null, 'Dry goods');
+  assert.deepEqual(receiveTempCheck('46', false, 'USD'), { known: true, tooWarm: true });
+  assert.deepEqual(receiveTempCheck('38', false, 'USD'), { known: true, tooWarm: false });
+  assert.deepEqual(receiveTempCheck('38', false, 'GBP'), { known: true, tooWarm: true }, 'a UK site reads C');
+  assert.equal(tooWarmHint('USD'), 'Over 45 F: turn it away.');
+  assert.equal(tooWarmHint('GBP'), 'Over 8 C: turn it away.');
+  // the panel reads its site's currency and shows the site's unit, never a fixed C
+  const panel = code(read(PANEL));
+  assert.match(panel, /const tempRule = receiveTempRule\(code\);/);
+  assert.match(panel, /const t = receiveTempCheck\(temp, dry, code\);/);
+  assert.match(panel, /<Field label=\{tempRule\.label\} hint=\{t\.tooWarm \? tooWarmHint\(code\) : null\}/);
+  assert.doesNotMatch(panel, /Temperature \(C\)|ACCEPT_MAX_C|tempCheck\(/, 'no fixed C left in the panel');
+});
+
+test('a packs or price box that is not a number stops Finish, in words; a comma is read as a point by the box', () => {
+  const lines = [{ id: 'a', description: 'Milk' }, { id: 'b', description: 'Flour' }];
+  assert.equal(badNumberWords(lines, { a: { qty: '2.5', price: '4' }, b: { qty: '', price: '' } }), null, 'an empty box is 0 packs, or the order\'s price');
+  assert.equal(badNumberWords(lines, { a: { qty: '2,5', price: '4' } }), 'Milk: type the packs that came as a number, 0 or more.');
+  assert.equal(badNumberWords(lines, { a: { qty: '-1', price: '4' } }), 'Milk: type the packs that came as a number, 0 or more.');
+  assert.equal(badNumberWords(lines, { a: { qty: '3', price: '£5.20' } }), 'Milk: type the price a pack as a number, 0 or more.');
+  assert.equal(badNumberWords(lines, { b: { qty: '.', price: '9' } }), 'Flour: type the packs that came as a number, 0 or more.');
+  assert.deepEqual(receiveBlock({ temp: '3', lines, got: { a: { qty: '2,5', price: '4' } } }), { code: 'bad_number', words: 'Milk: type the packs that came as a number, 0 or more.' });
+  assert.equal(receiveBlock({ temp: '3', lines, got: { a: { qty: '2', price: '4' } } }), null);
+  // receivePurchaseOrder's own check: text that is not a number never books 0 packs or no price
+  assert.deepEqual(receiptsOf(lines, { a: { qty: '2,5', price: '£5.20' } }).map((r) => [r.qtyPacks, r.unitPrice]).flat().map(Number.isNaN), [true, true, false, false]);
+  assert.match(receiptProblem(receiptsOf(lines, { a: { qty: '2,5', price: '4' } })), /^A received quantity is not a number of 0 or more\. Nothing was received\.$/);
+  assert.match(receiptProblem(receiptsOf(lines, { a: { qty: '2', price: '£5.20' } })), /^A price is not a number of 0 or more\. Nothing was received\.$/);
+  assert.equal(receiptProblem(receiptsOf(lines, { a: { qty: '2', price: '' } })), null);
+  assert.equal(receiptProblem(null), null);
+  const lib = code(read('lib/stock/purchasing.js'));
+  const body = lib.slice(lib.indexOf('export const receivePurchaseOrder'), lib.indexOf('export const createOrdersFromBasket'));
+  assert.ok(body.indexOf('receiptProblem(receipts)') > 0 && body.indexOf('receiptProblem(receipts)') < body.indexOf("supabase.from('po_lines')"), 'refused before anything is read or written');
+  // the panel's boxes: NumberField (digits and one point; a comma is a point), as the old Orders panel had
+  const panel = code(read(PANEL));
+  assert.match(panel, /^import NumberField from '\.\.\/\.\.\/\.\.\/components\/NumberField';$/m);
+  assert.match(panel, /<NumberField width=\{104\} unit="packs" value=\{got\[l\.id\]\?\.qty \?\? ''\}/);
+  assert.match(panel, /<NumberField width=\{112\} unit="a pack" value=\{got\[l\.id\]\?\.price \?\? ''\}/);
+  assert.match(panel, /<NumberField allowNegative width=\{100\} unit=\{tempRule\.unit\}/, 'a frozen delivery is below 0');
+  assert.doesNotMatch(panel, /<input inputMode="decimal"/, 'no raw number box left');
+});
+
+test('Not coming: asked once a line, read again when the panel opens, and its packs stay off the balance order', () => {
+  const lines = [
+    { id: 'a', inventory_item_id: 'milk', description: 'Milk', qty_packs: 3 },
+    { id: 'b', inventory_item_id: 'flour', description: 'Flour', qty_packs: 2 },
+    { id: 'c', inventory_item_id: null, description: 'Napkins', qty_packs: 5 },
+  ];
+  const asked = askedByLine(lines, [
+    { reason: 'not_coming', stock_credit_request_lines: [{ inventory_item_id: 'milk', description: 'Milk', qty: 1 }] },
+    { reason: 'not_coming', lines: [{ inventory_item_id: 'milk', description: 'Milk', qty: 1 }, { description: 'napkins ', qty: 2 }] },
+    { reason: 'overcharge', lines: [{ inventory_item_id: 'flour', qty: 9 }] },
+    { reason: 'not_coming', lines: [{ inventory_item_id: 'eggs', description: 'Eggs', qty: 4 }, { inventory_item_id: 'flour', qty: 0 }] },
+  ]);
+  assert.deepEqual(asked, { a: 2, c: 2 }, 'by stock item, else by description; other reasons and unknown items left out');
+  assert.deepEqual(askedByLine(null, null), {});
+  // 1 of 3 milk came: 2 short, both asked already, so no more to ask
+  assert.equal(notComingLeft(lines[0], { qty: '1' }, 0), 2);
+  assert.equal(notComingLeft(lines[0], { qty: '1' }, 2), 0, 'the button goes once the packs are asked');
+  assert.equal(notComingLeft(lines[0], { qty: '0' }, 2), 1, 'counted down further: only the new shortfall can be asked');
+  assert.equal(notComingOf(lines[0], { qty: '1' }, 2), 2);
+  assert.equal(notComingOf(lines[0], { qty: '2' }, 2), 1, 'never more than the line is short');
+  assert.equal(notComingOf(lines[0], { qty: '3' }, 2), 0);
+  assert.equal(balancePacks(3, 1, 2), 0);
+  assert.equal(balancePacks(3, 0, 2), 1);
+  assert.equal(balancePacks(3, 1, 0), 2);
+  assert.equal(balancePacks(3, 4, 0), 0);
+  assert.equal(balancePacks(3, 1, 9), 0, 'never below 0');
+  assert.deepEqual(receiptsOf(lines.slice(0, 2), { a: { qty: '1', price: '4' }, b: { qty: '1', price: '9' } }, asked), [
+    { lineId: 'a', qtyPacks: 1, unitPrice: 4, notComingPacks: 2 },
+    { lineId: 'b', qtyPacks: 1, unitPrice: 9 },
+  ]);
+  assert.equal(receivedWords({ shortedCount: 0, notComingCount: 1 }), 'Received into stock. The packs not coming are on a credit request, not on order.');
+  assert.equal(receivedWords({ shortedCount: 1, notComingCount: 1 }), 'Received. 1 short line moved to a balance order. The packs not coming are on a credit request, not on order.');
+  // the panel: the packs asked on this order are read when it opens, a second tap does nothing, and the
+  // line says what was asked in place of the button
+  const panel = code(read(PANEL));
+  assert.match(panel, /supabase\.from\('stock_credit_requests'\)\.select\('reason, stock_credit_request_lines\(inventory_item_id, description, qty\)'\)/);
+  assert.match(panel, /\.eq\('location_id', loc\)\.eq\('po_id', po\.po_id\)\.eq\('reason', 'not_coming'\)/);
+  assert.match(panel, /if \(on && !cr\.error\) setAsked\(askedByLine\(r\.data, cr\.data\)\);/);
+  assert.match(panel, /const qty = notComingLeft\(l, got\[l\.id\], asked\[l\.id\]\);\n\s+if \(!\(qty > 0\) \|\| raising\.current\.has\(l\.id\)\) return;/);
+  assert.match(panel, /setAsked\(\(a\) => \(\{ \.\.\.a, \[l\.id\]: \(Number\(a\[l\.id\]\) \|\| 0\) \+ qty \}\)\);/);
+  assert.match(panel, /\{left > 0 && <Btn small disabled=\{busy\} onClick=\{\(\) => notComing\(l\)\}>Not coming<\/Btn>\}/);
+  assert.match(panel, /Credit asked for \{packsWords\(gone\)\}/);
+  assert.match(panel, /receiptsOf\(lines, got, asked\)/);
+  // and receivePurchaseOrder keeps those packs off the balance order
+  const lib = code(read('lib/stock/purchasing.js'));
+  assert.match(lib, /const toCome = balancePacks\(ordered, accepted, gone\);\n\s+if \(toCome > 0\) \{/);
+  assert.match(lib, /description: l\.description, qtyPacks: toCome,/);
 });
 
 test('lineMarks: a short line and a changed price are marked; a blank price is not a change', () => {
@@ -126,9 +243,10 @@ test('receiptsOf and receivedWords: one receipt a line; the toast says what move
 
 test('the rules in words: plain, no dash, never "till"', () => {
   assert.deepEqual(RECEIVE_RULES.map((r) => r.id), [
-    'count_and_price', 'marks', 'lands_in', 'temperature', 'save_for_later', 'not_coming', 'add_a_line', 'photo', 'kitchen', 'balance_order', 'no_order',
+    'count_and_price', 'marks', 'lands_in', 'temperature', 'save_for_later', 'not_coming', 'add_a_line', 'photo', 'kitchen', 'balance_order', 'numbers', 'no_order',
   ]);
-  for (const w of [...RECEIVE_RULES.map((r) => r.words), RECEIVE_INTRO, LANDS_IN_HINT, OWN_AREA_WORDS, receivedWords({ shortedCount: 2 }), receiveBlock({ temp: '9' }).words]) {
+  for (const w of [...RECEIVE_RULES.map((r) => r.words), RECEIVE_INTRO, LANDS_IN_HINT, OWN_AREA_WORDS, receivedWords({ shortedCount: 2, notComingCount: 1 }), receiveBlock({ temp: '9' }).words,
+    receiveBlock({ temp: '50', currency: 'USD' }).words, tooWarmHint('USD'), badNumberWords([{ id: 'a', description: 'Milk' }], { a: { qty: 'x' } }), receiptProblem([{ unitPrice: 'x' }])]) {
     assert.doesNotMatch(w, /[\u2013\u2014]|\btill\b/i, w);
   }
   assert.ok(Object.isFrozen(RECEIVE_RULES) && RECEIVE_RULES.every((r) => Object.isFrozen(r)));
@@ -181,16 +299,17 @@ test('Orders has no receive of its own any more: Accept delivery opens the panel
 // One pin a rule: where the panel (or, for no_order, both screens) does it. A rule added to RECEIVE_RULES
 // with no pin here fails, and so does a pin that no longer matches.
 const PINS = {
-  count_and_price: [/setGot\(receiveSeed\(r\.data\)\);/, /aria-label=\{`Received packs, \$\{l\.description\}`\}/, /aria-label=\{`Price a pack \$\{tw\.exTax\}, \$\{l\.description\}`\}/, /receiptsOf\(lines, got\)/],
+  count_and_price: [/setGot\(receiveSeed\(r\.data\)\);/, /ariaLabel=\{`Received packs, \$\{l\.description\}`\}/, /ariaLabel=\{`Price a pack \$\{tw\.exTax\}, \$\{l\.description\}`\}/, /receiptsOf\(lines, got, asked\)/],
   marks: [/const marks = \(l\) => lineMarks\(l, got\[l\.id\]\);/, /\{packsWords\(m\.short\)\} short/, /m\.priceChanged && <div[^>]*>Was \{moneyWords\(l\.unit_price, symbol\)\}/],
   lands_in: [/<Field label="Lands in" hint=\{LANDS_IN_HINT\}/, /setLandArea\(landingChoice\(list\)\.initial\);/, /\{ areaId: areaIdOf\(landArea\) \}/, /const ready = await areasReady\(loc\)/],
-  temperature: [/const block = receiveBlock\(\{ internal, temp, dry \}\);/, /if \(block\) \{ setError\(new Error\(block\.words\)\); return; \}/, /Dry goods \(no temperature\)/, /disabled=\{busy \|\| !lines\?\.length \|\| t\.tooWarm\}/],
+  temperature: [/const block = receiveBlock\(\{ internal, temp, dry, currency: code, lines, got \}\);/, /const tempRule = receiveTempRule\(code\);/, /if \(block\) \{ setError\(new Error\(block\.words\)\); return; \}/, /Dry goods \(no temperature\)/, /disabled=\{busy \|\| !lines\?\.length \|\| t\.tooWarm\}/],
   save_for_later: [/await savePartReceive\(po\.po_id, /, /Saved for later\. Nothing is in stock until you press Finish\./],
-  not_coming: [/stockApi\.saveCreditRequest\(\{ location_id: loc, supplier_id: supplierId, po_id: po\.po_id, reason: 'not_coming'/, />Not coming<\/Btn>/],
+  not_coming: [/stockApi\.saveCreditRequest\(\{ location_id: loc, supplier_id: supplierId, po_id: po\.po_id, reason: 'not_coming'/, />Not coming<\/Btn>/, /setAsked\(askedByLine\(r\.data, cr\.data\)\);/, /Credit asked for \{packsWords\(gone\)\}/],
   add_a_line: [/<Btn small onClick=\{openAdd\}>Add a line<\/Btn>/, /\{SUBSTITUTE_NOTICE\}/, /i\.kind !== 'MADE'/],
   photo: [/await attachInvoiceToPO\(po\.po_id, file, \{ supplierId \}, loc\);/, /reportSave\('purchase invoice', e\);/, /keepPhoto\(f\);/, /Photo of the note kept on the order\./],
   kitchen: [/if \(block\?\.code === 'kitchen'\) \{ showToast\?\.\(KITCHEN_RECEIVE_WORDS, 'error'\); return; \}/, /\{internal && <div[^>]*><Notice tone="warn">\{KITCHEN_RECEIVE_WORDS\}<\/Notice>/],
   balance_order: [/showToast\?\.\(receivedWords\(data\), 'success'\);/, /\{RECEIVE_INTRO\}/, /reportSave\('goods receipt', e\);/],
+  numbers: [/<NumberField width=\{104\} unit="packs"/, /<NumberField width=\{112\} unit="a pack"/, /<NumberField allowNegative width=\{100\}/],
 };
 const SCREEN_PINS = {
   no_order: [/^import ReceiveNoOrder from '\.\/ReceiveNoOrder';$/m, /<ReceiveNoOrder \/>/],

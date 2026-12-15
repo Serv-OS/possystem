@@ -13,8 +13,17 @@
 // it took: the Lands in choice (the receiving area picked first), the short and changed price marks, the
 // photo kept as soon as it is picked, and the save health report. A kitchen order is found here too, so
 // the screen that opens the panel need not know.
+//
+// Review fixes (14 Dec 2026), for one site and many sites alike:
+//   - the temperature is in the site's own unit: F at a US site (turned away above 45 F), C everywhere
+//     else (over 8 C), from the site's currency (receiveRules.receiveTempRule);
+//   - the packs, price and temperature boxes are NumberField (a comma is read as a point, other characters
+//     are dropped), and Finish says which line is not a number rather than book 0 packs or no price;
+//   - Not coming is asked once a line: the packs already asked on this order are read when the panel
+//     opens, the line then says "Credit asked" in place of the button, and Finish leaves those packs off
+//     the balance order (receivePurchaseOrder, notComingPacks).
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../../../store';
 import { supabase } from '../../../lib/supabase';
 import { reportSave } from '../../../lib/saveHealth';
@@ -24,8 +33,12 @@ import { pickSupplierProduct } from '../../../lib/stock/costing';
 import { receivePurchaseOrder, savePartReceive, attachInvoiceToPO, supplierIsInternal, KITCHEN_RECEIVE_WORDS } from '../../../lib/stock/purchasing';
 import { areasReady, fetchAreas } from '../../../lib/stock/areas';
 import { moneyWords } from '../../../lib/stock/purchasingRules';
-import { tempCheck, SUBSTITUTE_NOTICE, ACCEPT_MAX_C } from '../../../lib/stock/purchasingWords';
-import { receiveSeed, landingChoice, areaIdOf, receiveBlock, lineMarks, receiptsOf, receivedWords, RECEIVE_INTRO, LANDS_IN_HINT } from '../../../lib/stock/receiveRules';
+import { SUBSTITUTE_NOTICE } from '../../../lib/stock/purchasingWords';
+import {
+  receiveSeed, landingChoice, areaIdOf, receiveBlock, lineMarks, receiptsOf, receivedWords, receiveTempRule, receiveTempCheck, tooWarmHint,
+  askedByLine, notComingLeft, notComingOf, RECEIVE_INTRO, LANDS_IN_HINT,
+} from '../../../lib/stock/receiveRules';
+import NumberField from '../../../components/NumberField';
 import { Sheet, Btn, Field, TableWrap, Th, Td, Notice, ErrorLine, EmptyLine, uiSv as ui } from '../stock/stockUi';
 import { useSiteMoney } from '../stock/useSiteCurrency';
 import { stockTaxWords } from '../../../lib/stock/stockRegion';
@@ -42,6 +55,7 @@ export default function ReceivePanel({ po, onDone, onClose }) {
   // 5.12.57: the order's own site currency, not the signed in venue's.
   const { symbol, code } = useSiteMoney(loc || null);
   const tw = stockTaxWords(code); // 5.12.57: 'before tax' at a US site
+  const tempRule = receiveTempRule(code); // F at a US site, C everywhere else
   const [lines, setLines] = useState(null);
   const [supplierId, setSupplierId] = useState(null);
   const [internal, setInternal] = useState(po?.internal === true); // a central kitchen order: Transfers only
@@ -55,6 +69,8 @@ export default function ReceivePanel({ po, onDone, onClose }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [areas, setAreas] = useState([]);      // the site's stock areas (none before the areas migration)
+  const [asked, setAsked] = useState({});      // line id -> packs already asked as not coming (a credit request)
+  const raising = useRef(new Set());           // lines whose Not coming is being saved (a second tap does nothing)
   const [landArea, setLandArea] = useState(''); // where it lands; '' = each item's own area
 
   // Lands in: the site's areas, the receiving area picked first, for every company. Before the areas
@@ -87,11 +103,16 @@ export default function ReceivePanel({ po, onDone, onClose }) {
       setGot(receiveSeed(r.data));
       // a screen that did not say whether this is a central kitchen order: ask once
       if (po.internal == null && sid) supplierIsInternal(sid).then((k) => { if (on && k) setInternal(true); }).catch(() => {});
+      // the packs already asked as not coming on this order (the panel opened again, after Save for later):
+      // their button is gone and Finish leaves them off the balance order. A failed read marks nothing.
+      const cr = await supabase.from('stock_credit_requests').select('reason, stock_credit_request_lines(inventory_item_id, description, qty)')
+        .eq('location_id', loc).eq('po_id', po.po_id).eq('reason', 'not_coming').limit(100);
+      if (on && !cr.error) setAsked(askedByLine(r.data, cr.data));
     })();
     return () => { on = false; };
   }, [po?.po_id, po?.internal, loc]);
 
-  const t = tempCheck(temp, dry);
+  const t = receiveTempCheck(temp, dry, code);
   const land = useMemo(() => landingChoice(areas), [areas]);
   const marks = (l) => lineMarks(l, got[l.id]);
   const total = useMemo(() => (lines || []).reduce((s, l) => s + (Number(got[l.id]?.qty) || 0) * (Number(got[l.id]?.price) || 0), 0), [lines, got]);
@@ -106,11 +127,11 @@ export default function ReceivePanel({ po, onDone, onClose }) {
     onDone?.();
   };
   const finish = async () => {
-    const block = receiveBlock({ internal, temp, dry });
+    const block = receiveBlock({ internal, temp, dry, currency: code, lines, got });
     if (block?.code === 'kitchen') { showToast?.(KITCHEN_RECEIVE_WORDS, 'error'); return; }
     if (block) { setError(new Error(block.words)); return; }
     setBusy(true); setError(null);
-    const { error: e, data } = await receivePurchaseOrder(po.po_id, loc, receiptsOf(lines, got), { areaId: areaIdOf(landArea) });
+    const { error: e, data } = await receivePurchaseOrder(po.po_id, loc, receiptsOf(lines, got, asked), { areaId: areaIdOf(landArea) });
     reportSave('goods receipt', e);
     setBusy(false);
     if (e) { setError(e); return; }
@@ -129,13 +150,20 @@ export default function ReceivePanel({ po, onDone, onClose }) {
     setPhotos((n) => n + 1);
     showToast?.('Photo of the note kept on the order.', 'success');
   };
+  // Once a line: the packs short that were not asked yet. A second tap while it saves does nothing.
   const notComing = async (l) => {
-    const qty = marks(l).short;
-    if (!(qty > 0)) return;
+    const qty = notComingLeft(l, got[l.id], asked[l.id]);
+    if (!(qty > 0) || raising.current.has(l.id)) return;
+    raising.current.add(l.id);
+    setBusy(true);
     const price = Number(got[l.id]?.price ?? l.unit_price) || 0;
     const r = await stockApi.saveCreditRequest({ location_id: loc, supplier_id: supplierId, po_id: po.po_id, reason: 'not_coming', note: null,
       lines: [{ inventory_item_id: l.inventory_item_id, description: l.description, qty, unit_price_charged: price, unit_price_agreed: null, amount: Math.round(qty * price * 100) / 100 }] });
-    showToast?.(r.error ? r.error.message : `Credit request raised for ${qty} x ${l.description}.`, r.error ? 'error' : 'success');
+    raising.current.delete(l.id);
+    setBusy(false);
+    if (r.error) { showToast?.(r.error.message, 'error'); return; }
+    setAsked((a) => ({ ...a, [l.id]: (Number(a[l.id]) || 0) + qty }));
+    showToast?.(`Credit request raised for ${packsWords(qty)} of ${l.description}. They are not put on a balance order.`, 'success');
   };
   const openAdd = async () => { if (!items) { const r = await fetchInventoryItems(loc); setItems((r.data || []).filter((i) => !i.archivedAt && i.kind !== 'MADE')); } setAdding(' '); };
   const addLine = async (itemId) => {
@@ -169,19 +197,24 @@ export default function ReceivePanel({ po, onDone, onClose }) {
           <tbody>
             {lines.map((l) => {
               const m = marks(l);
+              const left = subs.has(l.id) ? 0 : notComingLeft(l, got[l.id], asked[l.id]);
+              const gone = notComingOf(l, got[l.id], asked[l.id]);
               return (
                 <tr key={l.id}>
                   <Td>{l.description}{subs.has(l.id) && <div style={{ fontSize:15, color: WARN, marginTop: 3 }}>{SUBSTITUTE_NOTICE}</div>}</Td>
                   <Td num grey>{packsWords(Number(l.qty_packs))}</Td>
                   <Td right>
-                    <input inputMode="decimal" value={got[l.id]?.qty ?? ''} onChange={(e) => set(l.id, 'qty', e.target.value)} style={{ ...ui.input, width: 80, textAlign: 'right', ...(m.short > 0 && !subs.has(l.id) ? { borderColor: WARN } : null) }} aria-label={`Received packs, ${l.description}`} />
+                    <NumberField width={104} unit="packs" value={got[l.id]?.qty ?? ''} onChange={(v) => set(l.id, 'qty', v)} tone={m.short > 0 && !subs.has(l.id) ? 'warn' : undefined} ariaLabel={`Received packs, ${l.description}`} title="Packs received" />
                     {m.short > 0 && !subs.has(l.id) && <div style={{ fontSize:15, color: WARN, marginTop: 3 }}>{packsWords(m.short)} short</div>}
                   </Td>
                   <Td right>
-                    <input inputMode="decimal" value={got[l.id]?.price ?? ''} onChange={(e) => set(l.id, 'price', e.target.value)} style={{ ...ui.input, width: 90, textAlign: 'right', ...(m.priceChanged ? { borderColor: WARN } : null) }} aria-label={`Price a pack ${tw.exTax}, ${l.description}`} title={`The pack price on the delivery note, ${tw.exTax}`} />
+                    <NumberField width={112} unit="a pack" value={got[l.id]?.price ?? ''} onChange={(v) => set(l.id, 'price', v)} tone={m.priceChanged ? 'warn' : undefined} ariaLabel={`Price a pack ${tw.exTax}, ${l.description}`} title={`The pack price on the delivery note, ${tw.exTax}`} />
                     {m.priceChanged && <div style={{ fontSize:15, color: WARN, marginTop: 3 }}>Was {moneyWords(l.unit_price, symbol)}</div>}
                   </Td>
-                  <Td right>{m.short > 0 && !subs.has(l.id) && <Btn small onClick={() => notComing(l)}>Not coming</Btn>}</Td>
+                  <Td right>
+                    {left > 0 && <Btn small disabled={busy} onClick={() => notComing(l)}>Not coming</Btn>}
+                    {gone > 0 && <div style={{ fontSize:15, color: 'var(--t3)', marginTop: left > 0 ? 3 : 0 }}>Credit asked for {packsWords(gone)}</div>}
+                  </Td>
                 </tr>
               );
             })}
@@ -204,8 +237,8 @@ export default function ReceivePanel({ po, onDone, onClose }) {
             </select>
           </Field>
         )}
-        <Field label="Temperature (C)" hint={t.tooWarm ? `Over ${ACCEPT_MAX_C} C: turn it away.` : null} style={{ marginBottom: 0 }}>
-          <input inputMode="decimal" value={temp} onChange={(e) => setTemp(e.target.value)} disabled={dry} style={{ ...ui.input, width: 100 }} aria-label="Temperature" />
+        <Field label={tempRule.label} hint={t.tooWarm ? tooWarmHint(code) : null} style={{ marginBottom: 0 }}>
+          <NumberField allowNegative width={100} unit={tempRule.unit} placeholder="" value={temp} onChange={setTemp} disabled={dry} ariaLabel="Temperature" />
         </Field>
         <label style={{ fontSize:16, display: 'inline-flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={dry} onChange={(e) => setDry(e.target.checked)} /> Dry goods (no temperature)</label>
         <Field label="Photo of the note" hint={photos ? `${photos} photo${photos === 1 ? '' : 's'} kept on this order.` : 'Kept on the order as soon as you pick it. Paperwork only.'} style={{ marginBottom: 0 }}>

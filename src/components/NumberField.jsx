@@ -10,9 +10,10 @@
 // It reports the typed STRING through onChange(value) (not an event), so callers keep their
 // own parsing: '' is empty, never 0. Digits, one decimal point (a comma is read as one) and,
 // when allowNegative, a leading minus are the only characters kept.
+// ariaLabel (14 Dec 2026): the box's name for a screen reader, when no visible label names it.
 export default function NumberField({
   value, onChange, onBlur, unit, width = 112, disabled = false, placeholder = '0', title, autoFocus,
-  allowNegative = false, tone, style, inputStyle,
+  allowNegative = false, tone, style, inputStyle, ariaLabel,
 }) {
   const handle = (raw) => {
     let s = String(raw ?? '').replace(',', '.');
@@ -30,7 +31,7 @@ export default function NumberField({
       opacity: disabled ? 0.6 : 1, ...style,
     }}>
       <input
-        type="text" inputMode="decimal" autoComplete="off" autoFocus={autoFocus}
+        type="text" inputMode="decimal" autoComplete="off" autoFocus={autoFocus} aria-label={ariaLabel}
         value={value ?? ''} disabled={disabled} placeholder={placeholder}
         onChange={(e) => handle(e.target.value)} onBlur={onBlur}
         style={{

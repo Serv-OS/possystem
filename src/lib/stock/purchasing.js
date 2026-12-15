@@ -30,6 +30,7 @@ import { cleanFnError, poTotals, unreceivableLines, receiveRefusalText, poReceip
 import { isMissingFunctionError, invoiceOutcome } from './phase0Rules.js';
 import { readAllPagesResult } from '../pagedRead.js';
 import { NEEDS_UPDATE } from './saveRules.js';
+import { receiptProblem, balancePacks } from './receiveRules.js';
 import { liveOrAll } from './companyData.js';
 
 const nowIso = () => new Date().toISOString();
@@ -295,8 +296,16 @@ export const createOrdersManyAndSend = async (api, orgId, orders) => {
   return { data: { orders: list, emailed, failed }, error: null };
 };
 
+// 14 Dec 2026 (review fixes): receipts may carry notComingPacks (the packs of a short line asked as not
+// coming, a credit request): they are left off the balance order (receiveRules.balancePacks), so goods the
+// supplier said are not coming never count as on order. A receipt whose packs, price or not coming packs is
+// not a number of 0 or more is refused before anything is written (receiveRules.receiptProblem).
 export const receivePurchaseOrder = async (poId, locationId = null, receipts = null, { areaId = null } = {}) => {
   if (isMock || !supabase) return { error: null };
+  {
+    const bad = receipts ? receiptProblem(receipts) : null;
+    if (bad) return { error: new Error(bad) };
+  }
   locationId = await ensureLoc(locationId);
   if (!locationId) return { error: new Error('No locationId') };
   // 16 Oct 2026: the area the delivery lands in (the panel's choice, else the receiving area).
@@ -350,6 +359,7 @@ export const receivePurchaseOrder = async (poId, locationId = null, receipts = n
   }
   const ratesById = receipts ? await fetchTaxRateMap(locationId) : null;
   const shorted = [];
+  let notComingCount = 0;
   let acceptedSubtotal = 0, acceptedTax = 0;
   for (const l of lines) {
     const item = map[l.inventory_item_id];
@@ -370,10 +380,14 @@ export const receivePurchaseOrder = async (poId, locationId = null, receipts = n
       acceptedSubtotal += netLine; acceptedTax += lineTax;
       await supabase.from('po_lines').update({ qty_received: accepted, unit_price: price, line_tax: lineTax })
         .eq('location_id', locationId).eq('id', l.id);
-      if (accepted < ordered) {
+      // what is short waits on a balance order, less the packs the supplier said are not coming
+      const gone = Math.min(Math.max(0, ordered - accepted), Math.max(0, Number(r?.notComingPacks) || 0));
+      if (gone > 0) notComingCount++;
+      const toCome = balancePacks(ordered, accepted, gone);
+      if (toCome > 0) {
         shorted.push({
           inventoryItemId: l.inventory_item_id, supplierProductId: l.supplier_product_id,
-          description: l.description, qtyPacks: ordered - accepted, packQty: Number(l.pack_qty),
+          description: l.description, qtyPacks: toCome, packQty: Number(l.pack_qty),
           innerQty: Number(l.inner_qty), innerUnit: l.inner_unit, unitPrice: price,
           purchaseTaxRateId: l.purchase_tax_rate_id || null,
         });
@@ -395,7 +409,7 @@ export const receivePurchaseOrder = async (poId, locationId = null, receipts = n
     }, shorted, locationId);
     balancePoId = bal?.id || null;
   }
-  return { error: null, data: { balancePoId, shortedCount: shorted.length } };
+  return { error: null, data: { balancePoId, shortedCount: shorted.length, notComingCount } };
 };
 
 /**
