@@ -57,8 +57,8 @@ $q$;
     -- new in this file is made with Accept price changes ticked, so it has none yet: its words say to
     -- import it first, then untick the box, then import the terms. An empty cell leaves the pack as it is.
     if nullif(btrim(coalesce(p_data ->> 'allowed_diff_pct', '')), '') is not null then
-      if case when btrim(p_data ->> 'allowed_diff_pct') !~ '^[0-9]+(\.[0-9]+)?$' then true
-              else btrim(p_data ->> 'allowed_diff_pct')::numeric > 100 end then
+      if (case when btrim(p_data ->> 'allowed_diff_pct') !~ '^[0-9]+(\.[0-9]+)?$' then true
+               else btrim(p_data ->> 'allowed_diff_pct')::numeric > 100 end) then
         return jsonb_build_object('action', 'problem', 'problem', 'Allowed difference must be a number from 0 to 100.');
       end if;
     end if;
