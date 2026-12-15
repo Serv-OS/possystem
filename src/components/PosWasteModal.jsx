@@ -38,13 +38,16 @@
  * the amount out again from the database and posts the waste in one database call: the Training
  * Mode gate and the manager PIN answer work as for menu waste. The menu path is unchanged. Back
  * Office Wastage opens this pop up with stockItems={false}: its own form wastes stock items.
+ * Review fix (14 Dec 2026): a stock item waste in a unit other than the base unit that takes off more
+ * than is on hand is said in red, and Record waste records it only when pressed again
+ * (wasteUnits.wasteOverWords), so 200 typed as fl oz on a Batch is never 200 tubs by mistake.
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getActiveLocationSync } from '../lib/supabase';
 import { money, getActiveCurrencyCode } from '../lib/currency';
 import { logMenuItemWaste, fetchWasteLinks, previewMenuWaste, WASTE_REASONS, logWaste, fetchWasteStockItems } from '../lib/stock/waste';
-import { wasteUnitChoices, bestWasteToken, wasteChoiceOf, wasteQtyBase, wasteUnitLabel, amountWords, spokenUnit } from '../lib/stock/wasteUnits';
+import { wasteUnitChoices, bestWasteToken, wasteChoiceOf, wasteQtyBase, wasteUnitLabel, wasteOverWords, amountWords, spokenUnit, unitWord } from '../lib/stock/wasteUnits';
 import { listWasteProducts, wasteTag, stockPresence } from '../lib/stock/menuWaste';
 import { wasteTagText } from '../lib/stock/phase0Rules';
 import { useSiteStockContext } from '../lib/stock/siteContext';
@@ -94,6 +97,7 @@ export default function PosWasteModal({ open, onClose, locationId, showToast, st
   const [stockItem, setStockItem] = useState(null);
   const [stockQty, setStockQty] = useState('1');
   const [stockUnit, setStockUnit] = useState(null);
+  const [stockArmed, setStockArmed] = useState(null);   // the held waste Record was pressed on once
 
   // Load which products have a recipe, and whether the venue runs stock, once when the modal opens.
   useEffect(() => {
@@ -102,7 +106,7 @@ export default function PosWasteModal({ open, onClose, locationId, showToast, st
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoading(true); setLoadFailed(false); setQ(''); setProduct(null); setQty(1); setReason(DEFAULT_REASON); setNote('');
     setPreview(null);
-    setMode('menu'); setStockList(null); setStockFailed(false); setStockQ(''); setStockItem(null); setStockQty('1'); setStockUnit(null);
+    setMode('menu'); setStockList(null); setStockFailed(false); setStockQ(''); setStockItem(null); setStockQty('1'); setStockUnit(null); setStockArmed(null);
     // 26 Sep 2026 (waste without stock review): "not loaded" = links null, so hasStock stays false,
     // the header keeps the old copy, the failure line shows and Record is disabled.
     const failed = () => { setLinks(null); setLiveStockCount(0); setLoadFailed(true); setLoading(false); };
@@ -174,10 +178,15 @@ export default function PosWasteModal({ open, onClose, locationId, showToast, st
     if (!stockItem || !(Number(stockQty) > 0)) return null;
     try {
       const base = wasteQtyBase(Number(stockQty), stockToken, stockItem.unitItem);
-      return { base, words: amountWords(base, stockItem.baseUnit), cost: stockItem.currentCost == null ? null : Math.round(base * stockItem.currentCost * 100) / 100 };
+      return {
+        base, words: amountWords(base, stockItem.baseUnit), cost: stockItem.currentCost == null ? null : Math.round(base * stockItem.currentCost * 100) / 100,
+        over: wasteOverWords({ name: stockItem.name, qtyBase: base, onHand: stockItem.onHand, token: stockToken, baseUnit: stockItem.baseUnit }),
+      };
     } catch { return null; }
   }, [stockItem, stockQty, stockToken]);
-  const pickStock = (i) => { setStockItem(i); setStockQ(''); setStockQty('1'); setStockUnit(null); };
+  const stockArmKey = stockItem && stockOff?.over ? `${stockItem.id}|${stockToken}|${stockOff.base}` : null;
+  const stockConfirming = !!stockArmKey && stockArmed === stockArmKey;
+  const pickStock = (i) => { setStockItem(i); setStockQ(''); setStockQty('1'); setStockUnit(null); setStockArmed(null); };
 
   const submitStock = async () => {
     if (!stockItem) { showToast?.('Pick a stock item', 'error'); return; }
@@ -185,6 +194,7 @@ export default function PosWasteModal({ open, onClose, locationId, showToast, st
     if (!(n > 0)) { showToast?.('Enter how much', 'error'); return; }
     if (stockFailed) { showToast?.('Stock items did not load, close and try again', 'error'); return; }
     if (!stockOff) { showToast?.(`That unit does not work for ${stockItem.name}. Pick one of the units in the list.`, 'error'); return; }
+    if (stockArmKey && stockArmed !== stockArmKey) { setStockArmed(stockArmKey); showToast?.(`${stockOff.over} Press Record anyway to record it.`, 'error'); return; }
     const unitWords = wasteUnitLabel(stockToken, stockItem.unitItem);
     setBusy(true);
     try {
@@ -204,7 +214,7 @@ export default function PosWasteModal({ open, onClose, locationId, showToast, st
         return;
       }
       if (training) { showToast?.('Training mode: waste not recorded', 'info'); onClose?.(); return; }
-      showToast?.(`Waste logged: ${n} ${spokenUnit(unitWords)} of ${stockItem.name}. ${stockOff.words} came off stock.`, 'success');
+      showToast?.(`Waste logged: ${n} ${unitWord(spokenUnit(unitWords), n)} of ${stockItem.name}. ${stockOff.words} came off stock.`, 'success');
       onClose?.();
     } catch (e) { setBusy(false); showToast?.(e?.message || 'Could not log waste', 'error'); }
   };
@@ -311,6 +321,7 @@ export default function PosWasteModal({ open, onClose, locationId, showToast, st
                     {reasons.map((r) => <option key={r} value={r}>{r}</option>)}
                   </select>
                 </div>
+                {stockOff?.over && <div role="alert" style={{ fontSize: 13, fontWeight: 700, color: 'var(--red,#cc5959)', marginBottom: 10 }}>{stockOff.over}{stockConfirming ? ' Press Record anyway to record it.' : ''}</div>}
                 {stockOff && (
                   <div style={{ background: 'var(--bg2)', border: '1px solid var(--bdr)', borderRadius: 10, padding: '10px 12px', marginBottom: 14 }}>
                     <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--t4)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 6 }}>Comes off stock</div>
@@ -325,7 +336,7 @@ export default function PosWasteModal({ open, onClose, locationId, showToast, st
                   <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="anything useful" style={field} />
                 </div>
                 <button onClick={submitStock} disabled={busy || stockFailed} style={{ width: '100%', padding: '14px', borderRadius: 12, border: 'none', background: 'var(--red,#cc5959)', color: '#fff', fontFamily: 'inherit', fontWeight: 800, fontSize: 15, cursor: busy || stockFailed ? 'default' : 'pointer', opacity: busy || stockFailed ? 0.6 : 1 }}>
-                  {busy ? 'Logging…' : stockOff && stockOff.cost != null ? `Record waste, ${money(stockOff.cost)}` : 'Record waste'}
+                  {busy ? 'Logging…' : stockConfirming ? 'Record anyway' : stockOff && stockOff.cost != null ? `Record waste, ${money(stockOff.cost)}` : 'Record waste'}
                 </button>
               </>
             )}

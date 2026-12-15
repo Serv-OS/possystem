@@ -15,6 +15,10 @@
 //     item's unit bridges. stock.items sends every pack, the unit bridges and the batch; a server
 //     before this sends the count pack only, and the phone then offers that pack and the base unit
 //     as before. qty_base is worked out here and the line says what comes off stock.
+//     Review fixes (14 Dec 2026): a waste in a unit other than the base unit that takes off more than
+//     is on hand is said in red and logged only when Log waste is pressed again (wasteUnits
+//     wasteOverWords); when the batch sizes or unit bridges did not load the list still works and
+//     the sheet says so.
 //   * v5.11.96 (multi site stock Drop 3): waste over the venue's set value asks for a manager PIN (the
 //     database asks; manager-approve proves the PIN and passes only the PIN holder on). A count over
 //     the second approval value shows 'Waiting for a second approval': the second approval is given in
@@ -25,7 +29,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { managerApprove } from '../../lib/manager/data';
 import { queueEntry, pendingEntries, flushEntries, findByCode, toBaseQty, qtyWords, phoneStockNotReady, pinAsked } from '../../lib/manager/stockPhone';
-import { wasteUnitChoices, bestWasteToken, wasteChoiceOf, wasteQtyBase, wasteUnitLabel, unitItemFromPhone, amountWords, spokenUnit } from '../../lib/stock/wasteUnits';
+import { wasteUnitChoices, bestWasteToken, wasteChoiceOf, wasteQtyBase, wasteUnitLabel, wasteOverWords, unitItemFromPhone, amountWords, spokenUnit, unitWord } from '../../lib/stock/wasteUnits';
 import { Header, SectionTitle, mono } from './ui';
 import { useLayout } from './useLayout';
 
@@ -166,10 +170,18 @@ export default function ManagerStock({ ctx, onClose }) {
     if (!wasteUnit || String(waste.qty ?? '').trim() === '' || !(Number(waste.qty) > 0)) return null;
     try { return Math.round(wasteQtyBase(Number(waste.qty), wasteToken, wasteUnit) * 10000) / 10000; } catch { return null; }
   }, [wasteUnit, waste.qty, wasteToken]);
+  // more than is on hand, in a unit other than the base unit: said in red, logged on a second press
+  const wasteOver = wasteItem && wasteBase != null
+    ? wasteOverWords({ name: wasteItem.name, qtyBase: wasteBase, onHand: wasteItem.on_hand, token: wasteToken, baseUnit: wasteItem.base_unit })
+    : null;
+  const [wasteArmed, setWasteArmed] = useState(null);
+  const wasteArmKey = wasteOver ? `${wasteItem.id}|${wasteToken}|${wasteBase}` : null;
+  const wasteConfirming = !!wasteArmKey && wasteArmed === wasteArmKey;
 
   const logWaste = async (managerPin = null) => {
     const base = wasteBase;
     if (!base) { setErr('Type how much was wasted'); return; }
+    if (wasteArmKey && wasteArmed !== wasteArmKey) { setWasteArmed(wasteArmKey); return; }   // the red line now says: press Log anyway
     setBusy(true);
     const unitWords = wasteUnitLabel(wasteToken, wasteUnit);
     const r = await call('stock.waste', wasteItem.id, { id: waste.id || newId(), qty: Number(waste.qty), unit: unitWords, qty_base: base, reason: waste.reason, note: waste.note || null, ...(managerPin ? { manager_pin: managerPin } : {}) });
@@ -179,8 +191,8 @@ export default function ManagerStock({ ctx, onClose }) {
     if (asked) { setWastePin({ kind: asked, words: r.error }); setWasteMgr(''); return; }
     if (!r?.ok) { setErr(r?.error || 'Not recorded'); return; }
     setWastePin(null);
-    setMsg(`${waste.qty} ${spokenUnit(unitWords)} of ${wasteItem.name} logged as waste. ${amountWords(base, wasteItem.base_unit)} came off stock.`);
-    setWasteItem(null); setWaste({ qty: '', unit: null, reason: REASONS[0], note: '' });
+    setMsg(`${waste.qty} ${unitWord(spokenUnit(unitWords), Number(waste.qty))} of ${wasteItem.name} logged as waste. ${amountWords(base, wasteItem.base_unit)} came off stock.`);
+    setWasteItem(null); setWaste({ qty: '', unit: null, reason: REASONS[0], note: '' }); setWasteArmed(null);
   };
 
   if (!pin) {
@@ -266,7 +278,7 @@ export default function ManagerStock({ ctx, onClose }) {
                 <CameraScan onCode={onCode} />
               </div>
               <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>
-                {(search.trim() ? shown : []).slice(0, 30).map((i) => <button key={i.id} onClick={() => { setWasteItem(i); setWaste((w) => ({ ...w, unit: null })); }} className="sv-glass" style={{ ...btn(), textAlign: 'left' }}>{i.name} <span style={{ color: 'var(--t3)', fontWeight: 500 }}>{spokenUnit(i.base_unit)}</span></button>)}
+                {(search.trim() ? shown : []).slice(0, 30).map((i) => <button key={i.id} onClick={() => { setWasteItem(i); setWaste((w) => ({ ...w, unit: null })); setWasteArmed(null); }} className="sv-glass" style={{ ...btn(), textAlign: 'left' }}>{i.name} <span style={{ color: 'var(--t3)', fontWeight: 500 }}>{spokenUnit(i.base_unit)}</span></button>)}
                 {busy && <div style={{ color: 'var(--t3)', ...mono }}>Loading…</div>}
                 <button onClick={() => { setMode(null); setSearch(''); }} style={btn('var(--t3)')}>Back</button>
               </div>
@@ -282,6 +294,10 @@ export default function ManagerStock({ ctx, onClose }) {
                   : <span style={{ color: 'var(--t3)' }}>{wasteChoices[0]?.label || spokenUnit(wasteItem.base_unit)}</span>}
               </div>
               {wasteBase != null && <div style={{ fontSize: 13, color: 'var(--t2)' }}>Takes {amountWords(wasteBase, wasteItem.base_unit)} off stock.</div>}
+              {wasteOver && <div role="alert" style={{ fontSize: 13, color: 'var(--red)', fontWeight: 700 }}>{wasteOver}{wasteConfirming ? ' Press Log anyway to log it.' : ''}</div>}
+              {(wasteItem.batch_unread || wasteItem.bridges_unread || wasteItem.units_unread) && (
+                <div style={{ fontSize: 12, color: 'var(--orn)' }}>{wasteItem.batch_unread ? 'Batch sizes did not load, so Batch is not in the Unit list.' : 'Some units did not load, so the Unit list is short.'} Go back to Kitchen and open Stock again to try again.</div>
+              )}
               <select value={waste.reason} onChange={(e) => setWaste((w) => ({ ...w, reason: e.target.value }))} style={box}>{REASONS.map((r) => <option key={r}>{r}</option>)}</select>
               <input value={waste.note} onChange={(e) => setWaste((w) => ({ ...w, note: e.target.value }))} placeholder="Note (optional)" style={box} />
               {wastePin && (
@@ -297,7 +313,7 @@ export default function ManagerStock({ ctx, onClose }) {
                 </div>
               )}
               <div style={{ display: 'flex', gap: 8 }}>
-                <button disabled={busy} onClick={() => logWaste()} style={btn('var(--red)')}>{busy ? 'Saving…' : 'Log waste'}</button>
+                <button disabled={busy} onClick={() => logWaste()} style={btn('var(--red)')}>{busy ? 'Saving…' : wasteConfirming ? 'Log anyway' : 'Log waste'}</button>
                 <button onClick={() => { setWasteItem(null); setWastePin(null); }} style={btn('var(--t3)')}>Cancel</button>
               </div>
             </div>

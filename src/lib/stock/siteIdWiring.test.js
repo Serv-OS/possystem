@@ -482,8 +482,10 @@ const MAIN_SHA = {
   // Waste by batch (14 Dec 2026): the pop up gains the Stock item path (a tub of a prep item wasted as 1
   // Batch) for EVERY company that runs stock, one site or many, so the pin is that text. It shows only
   // once the venue's stock reads answer (never on the first render), so the render proof below still holds.
+  // Review fix (14 Dec 2026): the Stock item path holds a waste over on hand in another unit for a
+  // second press (Record anyway); the menu path is unchanged. Waste by batch's own pin was 8195be8d.
   // 5.12.195's pin (the waste refusal says POS, not till) was 9dce8fbd; before it e5969f61.
-  'components/PosWasteModal.jsx': '8195be8dd952461e011abc85f8118195e4925c56b4a33b9e7ef83b1453691b5b',
+  'components/PosWasteModal.jsx': '4c79b437a12c652e731f86c61a009d6da8450ebe1abe9d95c6693442c96eff45',
 };
 
 test('one site companies: every edited screen is main\'s text once its inert Drop 1 edits are undone (sha256)', () => {
