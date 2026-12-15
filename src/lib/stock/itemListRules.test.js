@@ -608,7 +608,9 @@ test('the modals: the contract words and the calls', () => {
   assert.match(prices, /disabled=\{busy \|\| !rows\.length\} onClick=\{apply\}/, 'Apply only after a preview with rows');
   assert.match(prices, /dateBoxWords\(fromDay, \{ set: 'From', empty: 'No day picked yet\.' \}\)/, 'the From a date box says whether a day is set');
   has('CategoriesModal.jsx', ['title="Categories"', 'sub="One list for every site. Each category can carry an accounting code and a GP target."', '<Th>Category</Th>', '<Th>Accounting code</Th>', '<Th right>GP target</Th>', '<Th right>Items</Th>', '+ Add a category', '>Archive<', 'stockApi.archiveCategory(']);
-  const imp = has('ImportModal.jsx', ["label: 'Import CSV'", "label: 'Import from Nory or MarketMan'", 'pars, recipes (one ingredient a line), or unit bridges (Item, This much, Unit, Equals, Equal unit)', 'A recipe with a POS item is linked to that product at each site that has it.', '{unusedWords(unknown)}', "'Import'", 'stockApi.importCommit(jobId, chosen)', 'stockApi.importCancel(', 'stageFile(kept, { siteIdByName: sc.sites, currency: unitPicks.code, oneSite })']);
+  const imp = has('ImportModal.jsx', ["label: 'Import CSV'", "label: 'Import from Nory or MarketMan'", 'pars, recipes (one ingredient a line), or unit bridges (Item, This much, Unit, Equals, Equal unit)', 'A recipe with a POS item is linked to that product at each site that has it.', '{unusedWords(unknown)}', "'Import'", 'stockApi.importCommit(jobId, chosen)', 'stockApi.importCancel(', 'stageFile(kept, { siteIdByName: sc.sites, currency: unitPicks.code, oneSite, portionsLive })']);
+  // 5.12.304: a dish of 4 portions comes in as 4 portions only once the database divides a sale by them
+  assert.match(imp, /const portionsLive = await askPortionsRule\(\);/, 'the import asks the database before it reads the recipes');
   assert.doesNotMatch(imp, /Recipes come in with the recipe update|importRecipeRows|skipped/, 'Drop 2: recipes import for real');
   assert.match(imp, /const STAGE_ROWS = 2000;/);
   // 5.12.203: the pop up tells the page the import started, and the page shows it until it has finished

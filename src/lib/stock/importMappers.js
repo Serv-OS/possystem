@@ -40,6 +40,8 @@
 import { normDay } from './purchasingRules.js';
 import { normaliseAllergenId, isUkAllergen } from '../kioskAllergens.js';
 import { globalFactor, isKnownUnit, normUnit } from './units.js';
+import { recipePortions } from './costing.js';
+import { portionsRuleLive } from './portionsRule.js';
 import { isUsSite, stockTaxWords } from './stockRegion.js';
 
 // -- reading the file --------------------------------------------------------------------------
@@ -124,7 +126,7 @@ export function parseRatePercent(text) {
  * without them. `oneOf`: at least one of these too.
  * 'site' on items and suppliers is a location column (rows per site): the sites it names are where
  * the item is stocked, or where the supplier can deliver. A recipe file has one ingredient a line:
- * name, ingredient, qty and unit are needed; kind (dish, batch, prep), type (food, drink, meal deal),
+ * name, ingredient, an amount (qty, or qty per portion) and unit are needed; kind (dish, batch, prep), type (food, drink, meal deal),
  * yield, made item, sites and till product ride on any line of the recipe (the first value wins).
  */
 export const CSV_COLUMNS = Object.freeze({
@@ -132,7 +134,9 @@ export const CSV_COLUMNS = Object.freeze({
   suppliers: Object.freeze({ required: ['name'], fields: ['name', 'email', 'phone', 'contact_name', 'payment_terms_days', 'account_number', 'min_order_value', 'delivery_days', 'cutoff_time', 'sites', 'site'] }),
   supplier_items: Object.freeze({ required: ['supplier', 'item'], oneOf: ['pack_price', 'price_with_vat'], fields: ['supplier', 'item', 'item_sku', 'supplier_sku', 'supplier_product_name', 'pack_description', 'pack_size', 'pack_qty', 'inner_qty', 'inner_unit', 'base_unit', 'pack_price', 'price_with_vat', 'currency', 'purchase_vat', 'includes_vat', 'site', 'sites', 'agreed_until', 'allowed_diff_pct'] }),
   pars: Object.freeze({ required: ['item', 'site'], oneOf: ['par_level', 'reorder_point', 'min_level'], fields: ['item', 'item_sku', 'site', 'par_level', 'reorder_point', 'min_level'] }),
-  recipes: Object.freeze({ required: ['name', 'ingredient', 'qty', 'unit'], fields: ['name', 'kind', 'type', 'ingredient', 'item_sku', 'qty', 'unit', 'usable_pct', 'order_types', 'yield_qty', 'yield_unit', 'made_item', 'sites', 'till_product', 'how'] }),
+  // 5.12.304: the amount of a line is Qty (for the whole recipe) or Qty per portion (for 1 portion: saved
+  // times the portions the recipe makes, see recipeLine)
+  recipes: Object.freeze({ required: ['name', 'ingredient', 'unit'], oneOf: ['qty', 'qty_per_portion'], fields: ['name', 'kind', 'type', 'ingredient', 'item_sku', 'qty', 'qty_per_portion', 'unit', 'usable_pct', 'order_types', 'yield_qty', 'yield_unit', 'made_item', 'sites', 'till_product', 'how'] }),
   // 5.12.100: a unit bridge of an item: this much of one unit = that much of another (weight, volume or count)
   bridges: Object.freeze({ required: ['from_qty', 'from_unit', 'to_qty', 'to_unit'], oneOf: ['item', 'item_sku'], fields: ['item', 'item_sku', 'from_qty', 'from_unit', 'to_qty', 'to_unit'] }),
 });
@@ -155,7 +159,7 @@ export const FIELD_WORDS = Object.freeze({
   pack_qty: 'Packs per case', inner_qty: 'Each pack holds', inner_unit: 'Unit of the pack', pack_price: 'Price',
   price_with_vat: 'Price with VAT', currency: 'Currency', includes_vat: 'Price includes VAT', par_level: 'Par',
   reorder_point: 'Reorder at', min_level: 'Min',
-  kind: 'Kind', ingredient: 'Ingredient', qty: 'Amount', unit: 'Unit', usable_pct: 'Usable %', order_types: 'Order types',
+  kind: 'Kind', ingredient: 'Ingredient', qty: 'Amount', qty_per_portion: 'Amount per portion', unit: 'Unit', usable_pct: 'Usable %', order_types: 'Order types',
   yield_qty: 'Yield', yield_unit: 'Yield unit', made_item: 'Made item', till_product: 'POS product',
   how: 'How',
   agreed_until: 'Agreed until', allowed_diff_pct: 'Allowed difference %',
@@ -263,7 +267,10 @@ const CSV_ALIASES = {
     type: ['type', 'food or drink', 'food type'],
     ingredient: ['ingredient', 'ingredient name', 'item', 'stock item', 'component'],
     item_sku: ['item sku', 'ingredient sku', 'sku', 'item code'],
-    qty: ['qty', 'quantity', 'amount', 'qty per portion'],
+    qty: ['qty', 'quantity', 'amount'],
+    // 5.12.304: an amount for 1 portion is not the line's amount when the recipe makes more than 1 (a sale
+    // takes each line over the portions), so it has a field of its own
+    qty_per_portion: ['qty per portion', 'quantity per portion', 'amount per portion', 'qty per serving', 'quantity per serving'],
     unit: ['unit', 'uom', 'unit of measure', 'measure'],
     usable_pct: ['usable %', 'usable pct', 'usable percent', 'usable'],
     order_types: ['order types', 'order type', 'applies to', 'channels'],
@@ -1190,11 +1197,23 @@ function bridgeData(r, problems, cur = null) {
 
 // One recipe line from one file row: { item, item_sku, qty, unit, usable_pct, order_types }, or null
 // when the row has no ingredient (a row that only carries the recipe's own fields).
-function recipeLine(r, problems, cur = null) {
+// 5.12.304 (the owner's rule, 14 Dec 2026): a sale of 1 takes every line over the portions the recipe
+// makes. An amount typed for 1 portion (a 'Qty per portion' column, read when the row has no Qty) is
+// saved times those portions, so the recipe over its portions is the amount typed: 250 g a portion of a
+// 4 portion Lasagne is a 1 kg line, and a sale takes 250 g. portions: recipePortions of the recipe's yield.
+// wholeOver: a dish saved as 1 portion on a database that does not divide a sale yet (recipeRows) has each
+// whole recipe amount (a 'Qty' column) divided by the portions it makes; 1 leaves it as typed.
+function recipeLine(r, problems, cur = null, portions = 1, wholeOver = 1) {
   if (!str(r.ingredient)) return null;
-  const qty = numberOf(r.qty);
-  if (qty === null) say(problems, r._row, 'recipe', `${r.ingredient} has no amount. Left empty.`);
-  else if (!Number.isFinite(qty) || qty < 0) say(problems, r._row, 'recipe', `"${r.qty}" is not an amount. Left empty.`);
+  const perPortion = str(r.qty) == null && str(r.qty_per_portion) != null;
+  const typed = perPortion ? r.qty_per_portion : r.qty;
+  const n = numberOf(typed);
+  if (n === null) say(problems, r._row, 'recipe', `${r.ingredient} has no amount. Left empty.`);
+  else if (!Number.isFinite(n) || n < 0) say(problems, r._row, 'recipe', `"${typed}" is not an amount. Left empty.`);
+  const ok = n != null && Number.isFinite(n) && n >= 0;
+  const qty = !ok ? n
+    : perPortion ? (portions !== 1 ? Number((n * portions).toPrecision(12)) : n)
+      : (wholeOver !== 1 ? Number((n / wholeOver).toPrecision(12)) : n);
   // a unit ServOS knows becomes its code; anything else goes as typed, so the database can say
   // 'a unit ServOS does not know' or match it to a pack name
   const u = unitOf(r.unit, cur);
@@ -1238,8 +1257,14 @@ function recipeHead(rows, problems, cur = null) {
   };
 }
 
-/** One staged recipe per name: its lines in file order, the contract 1.5 `data` shape, and the sites it names. */
-function recipeRows(rows, { lookup, problems, rowBase, currency = null, oneSite = null, otherSites = null }) {
+/**
+ * One staged recipe per name: its lines in file order, the contract 1.5 `data` shape, and the sites it names.
+ * portionsLive (5.12.304, portionsRule.js): whether the database divides a sale by the portions a recipe
+ * makes. A database before 20270129a takes every line once at a sale, so a dish of more than 1 portion
+ * is saved there as 1 portion with each amount for 1 portion (an amount per portion as typed, a whole
+ * recipe amount over the portions), and the problems list says so. Every sale then takes 1 portion.
+ */
+function recipeRows(rows, { lookup, problems, rowBase, currency = null, oneSite = null, otherSites = null, portionsLive = true }) {
   const groups = new Map();
   for (const r of rows) {
     const key = low(r.name);
@@ -1249,8 +1274,12 @@ function recipeRows(rows, { lookup, problems, rowBase, currency = null, oneSite 
   }
   const out = [];
   for (const group of groups.values()) {
-    const head = recipeHead(group, problems, currency);
-    const lines = group.map((r) => recipeLine(r, problems, currency)).filter(Boolean);
+    const read = recipeHead(group, problems, currency);
+    const made = recipePortions(read.yield_qty, read.yield_unit);
+    const onePortion = !portionsLive && read.kind === 'dish' && made !== 1;
+    const head = onePortion ? { ...read, yield_qty: 1, yield_unit: 'each' } : read;
+    if (onePortion) say(problems, group[0]._row, 'recipe', `${read.name} makes ${Number(made.toPrecision(12))} portions. Until a database update runs it is saved as 1 portion, each amount for 1 portion, so every sale takes 1 portion.`);
+    const lines = group.map((r) => recipeLine(r, problems, currency, onePortion ? 1 : made, onePortion ? made : 1)).filter(Boolean);
     if (!lines.length) say(problems, group[0]._row, 'recipe', `${head.name} has no ingredient lines.`);
     const names = [...new Set(group.flatMap((r) => String(r.sites ?? '').split(/[;|]+/)).map((x) => x.trim()).filter(Boolean))];
     // one site company: every recipe is for its one site (sites null: the job's one site applies)
@@ -1291,15 +1320,17 @@ function recipeRows(rows, { lookup, problems, rowBase, currency = null, oneSite 
  * not the venue's ServOS name): sites is null on every row (the job's one site applies), a par and a
  * price name the site by its ServOS name (a price is always the price there), and no row says 'no site
  * called'. The names that differ go into otherSites (a Set) for one line on the check screen.
+ *   portionsLive (5.12.304): whether the database divides a sale by the portions a recipe makes
+ *     (portionsRule.js, read there when not given); see recipeRows
  */
-export function toStageRows(kind, rows, { siteIdByName = null, problems = null, rowBase = 0, currency = null, oneSite = null, otherSites = null, agreedLeftOut = null } = {}) {
+export function toStageRows(kind, rows, { siteIdByName = null, problems = null, rowBase = 0, currency = null, oneSite = null, otherSites = null, agreedLeftOut = null, portionsLive = portionsRuleLive() } = {}) {
   const k = fileKind(kind);
   const stageKind = STAGE_KIND[k];
   if (!stageKind) return [];
   const lookup = siteLookup(siteIdByName);
   const one = oneSite && oneSite.id && str(oneSite.name) ? { id: String(oneSite.id), name: str(oneSite.name) } : null;
   const numbered = (rows || []).map((r, i) => ({ ...r, _row: Number.isFinite(Number(r?._row)) ? Number(r._row) : i + 2 }));
-  if (k === 'recipes') return recipeRows(numbered, { lookup, problems, rowBase, currency, oneSite: one, otherSites });
+  if (k === 'recipes') return recipeRows(numbered, { lookup, problems, rowBase, currency, oneSite: one, otherSites, portionsLive });
   const out = [];
   numbered.forEach((row) => {
     let data;
@@ -1350,7 +1381,7 @@ export function toStageRows(kind, rows, { siteIdByName = null, problems = null, 
  * siteRows says which site's pars and prices were used (importOneSite.siteRowsWords):
  * { leftOut, borrowedLeftOut, borrowed: { pars: n, prices: n }, from: [site names] } (dedupe's counts).
  */
-export function stageFile(mapped, { siteIdByName = null, currency = null, oneSite = null } = {}) {
+export function stageFile(mapped, { siteIdByName = null, currency = null, oneSite = null, portionsLive = portionsRuleLive() } = {}) {
   const problems = [];
   const rows = [];
   const counts = {};
@@ -1360,7 +1391,7 @@ export function stageFile(mapped, { siteIdByName = null, currency = null, oneSit
   for (const k of ['items', 'suppliers', 'supplier_items', 'pars', 'recipes', 'bridges']) {
     const part = mapped?.kinds?.[k];
     if (!part || !part.rows?.length) continue;
-    const staged = toStageRows(k, part.rows, { siteIdByName, problems, rowBase: KIND_BLOCK[STAGE_KIND[k]], currency, oneSite, otherSites: others, agreedLeftOut: agreed });
+    const staged = toStageRows(k, part.rows, { siteIdByName, problems, rowBase: KIND_BLOCK[STAGE_KIND[k]], currency, oneSite, otherSites: others, agreedLeftOut: agreed, portionsLive });
     counts[STAGE_KIND[k]] = staged.length;
     rows.push(...staged);
     if (oneSite && (k === 'pars' || k === 'supplier_items')) {

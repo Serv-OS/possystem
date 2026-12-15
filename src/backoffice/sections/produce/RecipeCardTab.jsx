@@ -10,6 +10,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStockScope } from '../../StockScope';
 import { stockApi } from '../../../lib/stock/stockApi';
 import { allergenWords, cardSteps, costSiteOf } from '../../../lib/stock/recipeRules';
+import { cardPortionWords } from '../../../lib/recipeCard';
 import { Pill, ErrorLine, EmptyLine, uiSv as ui } from '../stock/stockUi';
 
 const NOTE = 'Shown from the item on the POS, on the KDS (tap the item) and on the phone.';
@@ -61,7 +62,7 @@ export default function RecipeCardTab({ detail, focusSiteId = null }) {
                 {card?.restricted && <Pill tone="neutral">Restricted</Pill>}
                 {card && (card.signed_off ? <Pill tone="good">Allergens checked</Pill> : <Pill tone="neutral">Allergens not checked yet</Pill>)}
               </div>
-              <div style={{ ...ui.sub, marginTop: 2 }}>{card?.name || recipe.name}{card?.portion_words ? ` · ${card.portion_words}` : ''}{card?.use_by_days != null ? ` · use within ${card.use_by_days} day${Number(card.use_by_days) === 1 ? '' : 's'}` : ''}</div>
+              <div style={{ ...ui.sub, marginTop: 2 }}>{card?.name || recipe.name}{cardPortionWords(card) ? ` · ${cardPortionWords(card)}` : ''}{card?.use_by_days != null ? ` · use within ${card.use_by_days} day${Number(card.use_by_days) === 1 ? '' : 's'}` : ''}</div>
 
               <div style={{ marginTop: 12 }}>
                 <div style={ui.label}>Build</div>

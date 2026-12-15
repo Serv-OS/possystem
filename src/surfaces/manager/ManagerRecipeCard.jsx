@@ -9,7 +9,7 @@
 
 import { useMemo, useState } from 'react';
 import { managerApprove } from '../../lib/manager/data';
-import { buildRows, cardSteps, cardKcalWords, useByWords as cardUseByWords, portionHeading, searchRecipes } from '../../lib/recipeCard';
+import { buildRows, cardSteps, cardKcalWords, useByWords as cardUseByWords, portionHeading, cardPortionWords, searchRecipes } from '../../lib/recipeCard';
 import { ALLERGENS } from '../../data/seed';
 import { Header, mono } from './ui';
 import { useLayout } from './useLayout';
@@ -64,7 +64,7 @@ export default function ManagerRecipeCard({ ctx, onClose }) {
     const useBy = cardUseByWords(card);
     return (
       <div style={L.s.page2}>
-        <Header title={card?.name || picked.name} sub={card?.portion_words || 'Recipe card'} />
+        <Header title={card?.name || picked.name} sub={cardPortionWords(card) || 'Recipe card'} />
         <div className="sv-glass" style={{ padding: 16, marginTop: 12, display: 'grid', gap: 14, ...L.s.span }}>
           {busy && <div style={{ fontSize: 13, color: 'var(--t3)' }}>Loading the recipe card.</div>}
           {err && <div style={{ fontSize: 13, color: 'var(--red)' }}>{err}</div>}

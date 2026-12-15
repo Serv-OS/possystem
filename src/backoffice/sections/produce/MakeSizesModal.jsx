@@ -5,16 +5,20 @@
 // company recipe per size ('<name> (<size name>)'), every line scaled by its factor, the same
 // type, target and method, on the same sites with no till link (the Sites tab links each later).
 // At most 10 sizes at a time.
+// 5.12.304: oneSite (the one site Recipes screen) has no Sites tab, so its words say where each size
+// waits and what it needs: a dish size a POS product, a prep or batch size its made item.
 
 import { useState } from 'react';
 import { stockApi } from '../../../lib/stock/stockApi';
 import { sizesPlan, scaleLines } from '../../../lib/stock/recipeRules';
+import { sizesNoteWords } from '../../../lib/stock/oneSiteRecipeTools';
 import { Btn, Modal, Notice, uiSv as ui } from '../stock/stockUi';
 
 const NOTE = 'Each size becomes its own recipe with every amount scaled by its factor, on the same sites. Link each to its POS product on the Sites tab.';
 
-export default function MakeSizesModal({ detail, onDone, onClose }) {
+export default function MakeSizesModal({ detail, onDone, onClose, oneSite = false }) {
   const recipe = detail?.recipe || {};
+  const note = oneSite ? sizesNoteWords(recipe.kind) : NOTE;
   const [rows, setRows] = useState([{ name: 'Regular', factor: '1' }]);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState(null);
@@ -36,7 +40,7 @@ export default function MakeSizesModal({ detail, onDone, onClose }) {
   };
 
   return (
-    <Modal title={`Make sizes from ${recipe.name || 'this recipe'}`} sub={NOTE} onClose={busy ? () => {} : onClose} width={560} dirty={!busy && rows.some((r) => r.name !== 'Regular' || r.factor !== '1')}
+    <Modal title={`Make sizes from ${recipe.name || 'this recipe'}`} sub={note} onClose={busy ? () => {} : onClose} width={560} dirty={!busy && rows.some((r) => r.name !== 'Regular' || r.factor !== '1')}
       footer={<><span style={{ flex: 1 }} /><Btn onClick={onClose} disabled={busy}>Cancel</Btn><Btn kind="primary" onClick={run} disabled={busy || !rows.length}>{busy ? 'Making…' : 'Make sizes'}</Btn></>}>
       <div style={{ display: 'grid', gap: 8 }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 110px 40px', gap: 8, alignItems: 'center' }}>

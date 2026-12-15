@@ -20,14 +20,19 @@ import { SearchPick } from './RecipeLinesEditor';
 
 const grey = { color: 'var(--t4)' };
 const card = { ...ui.card, padding: '4px 16px' };
+// 5.12.304: the list is the company's. With no company known (its read failed) it cannot be read, so it
+// says so, never "Loading" for ever.
+export const NO_COMPANY_WORDS = 'This list could not be read. Reload the page to try again.';
 
 // Rendered as <RecipeMissing orgCtx={orgCtx} /> (contract 3.2). The database stamps the login's name
 // on each link itself (why_on 'Linked under Recipe missing by <name>'), so nothing is read from orgCtx.
-export default function RecipeMissing({ onOpen = null } = {}) {
+// 5.12.304: orgId is the company when the scope has none (the one site Recipes screen passes its site's
+// company when the scope could not be read); the scope's company always comes first.
+export default function RecipeMissing({ onOpen = null, orgId: companyOrg = null } = {}) {
   const sc = useStockScope();
   const showToast = useStore((s) => s.showToast);
   const say = useCallback((words, tone = 'success') => { try { showToast?.(words, tone); } catch { /* no toast, no harm */ } }, [showToast]);
-  const orgId = sc.orgId;
+  const orgId = sc.orgId || companyOrg || null;
   const oneId = sc.oneSite?.id || null;
   const editor = !!sc.canEditCompany('produce');
   const sites = useMemo(() => sortSites(siteList(sc.scopeSites, sc.siteName)), [sc.scopeSites, sc.siteName]);
@@ -143,7 +148,7 @@ export default function RecipeMissing({ onOpen = null } = {}) {
       {!loading && page.daysHeld != null && <div style={{ ...ui.sub, marginBottom: 8 }}>{daysHeldWords(page.daysHeld)}</div>}
       {page.error && !loading && <div style={{ marginBottom: 12 }}><ErrorLine error={page.error} /></div>}
 
-      {loading ? <div style={card}><EmptyLine>Loading…</EmptyLine></div> : !rows.length ? <div style={card}><EmptyLine>Every POS product that sold here has a recipe. Nothing waits.</EmptyLine></div> : (
+      {!orgId ? <div style={card}><EmptyLine>{NO_COMPANY_WORDS}</EmptyLine></div> : loading ? <div style={card}><EmptyLine>Loading…</EmptyLine></div> : !rows.length ? <div style={card}><EmptyLine>Every POS product that sold here has a recipe. Nothing waits.</EmptyLine></div> : (
         <>
           <TableWrap minWidth={900}>
             <thead>

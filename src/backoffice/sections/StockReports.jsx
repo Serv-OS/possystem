@@ -38,6 +38,7 @@ import { useSiteStockContext } from '../../lib/stock/siteContext';
 import { useSiteMoney, useSiteMoneyHere, SiteCurrencyContext } from './stock/useSiteCurrency';
 import { Money } from './stock/SiteMoney';
 import { stockTaxWords } from '../../lib/stock/stockRegion';
+import usePortionsRule from './produce/usePortionsRule';
 import {
   Signed, Tag, BarCell, RankChip, GradedChip, gradeOf,
   KpiBand, Callout, Chips, SegToggle, SearchField, PeriodControl, Tabs,
@@ -330,7 +331,8 @@ function Valuation({ items, supplierName }) {
 // database's (stock_plate_costs, the same figure the drainer and the recipe screens use). Today's
 // maths run only before the migration (needsUpdate). A read that failed shows no cost, never a wrong one.
 const plateCostOf = (pc, r, ctx) => {
-  if (!pc || pc.needsUpdate) { const c = costRecipeWith(r, ctx); return c?.error ? null : c.totalCost; }
+  // 5.12.304: the plate is 1 portion (the recipe total over the portions it makes), as stock_plate_costs answers
+  if (!pc || pc.needsUpdate) { const c = costRecipeWith(r, ctx); return c?.error ? null : c.plateCost; }
   if (!pc.data || !r.menuItemId) return null;
   return pc.data.get(String(r.menuItemId)) ?? null;
 };
@@ -714,6 +716,8 @@ function TheGap({ moves, itemName, itemUnit }) {
    a prep, packaging) still surface via the dishes their inputs end up in.        */
 function BySupplier({ items, suppliers, recipes, ctx, menuItems, taxRates, checks, periodLabel }) {
   const { money } = useSiteMoneyHere();
+  // 5.12.304: the plate follows the database (a sale takes 1 portion once 20270129a has run)
+  const yieldLive = usePortionsRule();
   const [sort, onSort] = useSort('gp');
   const byMenuId = useMemo(() => { const m = {}; menuItems.forEach(mi => { m[String(mi.id)] = mi; }); return m; }, [menuItems]);
   const supOfItem = useMemo(() => { const m = {}; items.forEach(i => { m[i.id] = resolveItemSupplierId(i); }); return m; }, [items]);
@@ -763,10 +767,11 @@ function BySupplier({ items, suppliers, recipes, ctx, menuItems, taxRates, check
       const price = netSell(byMenuId[String(r.menuItemId)]);
       if (price == null || !(price > 0)) return;
       let bd;
-      try { bd = costBreakdownByPurchasedItem(r, ctx); } catch { return; }
+      try { bd = costBreakdownByPurchasedItem(r, ctx, null, yieldLive); } catch { return; }
       if (!bd || !(bd.total > 0)) return;
       const revenue = price * units;
-      const dishGp = (price - bd.total) * units;
+      // 5.12.304: one sale takes 1 portion, so GP is on the plate; each supplier's share is of the whole recipe
+      const dishGp = (price - bd.plate) * units;
       Object.entries(bd.byItem).forEach(([itemId, cost]) => {
         const share = cost / bd.total;
         const sid = supOfItem[itemId] || null;
@@ -779,7 +784,7 @@ function BySupplier({ items, suppliers, recipes, ctx, menuItems, taxRates, check
       ...a,
       gpPct: a.revenue > 0 ? (a.gp / a.revenue) * 100 : null,
     }));
-  }, [items, recipes, ctx, soldByMenuId, netSell, byMenuId, supOfItem, supName]);
+  }, [items, recipes, ctx, soldByMenuId, netSell, byMenuId, supOfItem, supName, yieldLive]);
 
   const sorted = useMemo(() => {
     const s = sortRows(rows, sort, {
