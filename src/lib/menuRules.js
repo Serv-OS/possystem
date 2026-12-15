@@ -553,3 +553,70 @@ export function duplicateNameWords(groups) {
   if (!n) return '';
   return `${n === 1 ? '1 name is' : `${n} names are`} used by more than one item at this site. Two items with one name get mixed up (an option can show the other one's picture). Open them and rename one. Nothing changes until you do.`;
 }
+
+/**
+ * Rule 12 for a Shared or Global copy written at ANOTHER site (15 Dec 2026 review). The old
+ * sharing engine (lib/db.js setMenuItemScope, its modifier group copy, propagateScopedEdit, and
+ * pullSharedProductsTo when a site is added) writes rows straight to the other site's menu. It
+ * never looked at the names there, so sharing Latte to Leeds, which had its own Latte, made a
+ * second Latte at Leeds, and a rename at the owning site put a taken name on Leeds' copy.
+ *
+ *   peerRows   the other site's items (live ones are enough; archived are left out anyway)
+ *   name       the name the copy will show there (menu name, else name)
+ *   type       the copy's type (a spacer is left out of the rule)
+ *   ownIds     ids that are this product's own copy there (never a clash with itself)
+ *   masterId   this product's master id (any row there that is a copy of it is its own)
+ *   existing   the copy row there now, or null when none yet: { name, menu_name, archived }
+ *   restoring  true when this write brings an archived copy back (a re-send, or Global unarchive)
+ * Returns null when the write may go ahead as it is, else { clash, action }:
+ *   'skip'          no copy there yet: none is made
+ *   'keepName'      a live copy would be renamed onto a taken name: it keeps the name it has
+ *   'keepArchived'  an archived copy would come back beside a live item of that name: it stays archived
+ * A copy that already shares its name there is left as it is (the code never changes what the
+ * venue has; Back Office lists the pair).
+ */
+export function shareCopyNameCheck(peerRows, { name, type = 'simple', ownIds = [], masterId = null, existing = null, restoring = false } = {}) {
+  if (!inNameRule({ type, archived: false })) return null;
+  const own = new Set((Array.isArray(ownIds) ? ownIds : []).filter(Boolean));
+  const others = (Array.isArray(peerRows) ? peerRows : []).filter((r) => r && !own.has(r.id)
+    && !(masterId && field(r, 'masterId', 'master_id') === masterId));
+  const clash = findNameClash(others, name);
+  if (!clash) return null;
+  if (!existing) return { clash, action: 'skip' };
+  if (existing.archived === true) return restoring ? { clash, action: 'keepArchived' } : null;
+  if (nameKey(itemDisplayName(existing)) !== nameKey(name)) return { clash, action: 'keepName' };
+  return null;
+}
+
+/**
+ * Plain words for shareCopyNameCheck. venue: the other site's name. subItemLinked: a sub item copy
+ * that was not made, whose option there now uses the site's own item of that name.
+ */
+export function shareNameWords({ venue, name, check, existing = null, subItemLinked = false }) {
+  const at = String(venue || 'the other site').trim();
+  const shown = String(name || '').trim();
+  const other = itemDisplayName(check?.clash).trim() || shown;
+  const kind = check?.clash?.type === 'subitem' ? 'sub item' : 'product';
+  const rule = 'Two items at one site cannot share a name.';
+  if (check?.action === 'skip') {
+    return subItemLinked
+      ? `"${shown}" was not copied to ${at} as a new sub item: ${at} already has its own ${kind} called "${other}", so the option there uses that one. ${rule} To keep them apart, rename one of them, then share again.`
+      : `"${shown}" was not copied to ${at}: ${at} already has its own ${kind} called "${other}". ${rule} Rename one of them, then share again.`;
+  }
+  if (check?.action === 'keepName') {
+    const was = itemDisplayName(existing).trim();
+    return `The copy at ${at} kept its name${was ? ` "${was}"` : ''}: ${at} already has its own ${kind} called "${other}". ${rule} Rename one of them, then save again.`;
+  }
+  if (check?.action === 'keepArchived') {
+    return `The copy of "${shown}" at ${at} stays archived: ${at} already has a live ${kind} called "${other}". ${rule} Rename one of them, then share again.`;
+  }
+  return '';
+}
+
+/** One toast's worth of shareNameWords: the first two, then how many more ('' when none). */
+export function shareNameTakenSummary(list) {
+  const words = [...new Set((Array.isArray(list) ? list : []).filter(Boolean))];
+  if (!words.length) return '';
+  const more = words.length - 2;
+  return words.slice(0, 2).join(' ') + (more > 0 ? ` ${more} more ${more === 1 ? 'copy was' : 'copies were'} held back the same way.` : '');
+}

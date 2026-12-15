@@ -36,7 +36,7 @@ import { insertRowOnce, deleteRowChecked, updateScopeChecked } from './menuRowWr
 import { itemInsertRetry } from './menuWriters';
 import { decideWholeSave } from './threeWayMerge';
 import { peerMenuPlan } from './menuMembership';
-import { resolveSoldAlone } from './menuRules';
+import { resolveSoldAlone, inNameRule, itemDisplayName, shareCopyNameCheck, shareNameWords } from './menuRules';
 import { saveTableChecked, openOrdersFor, readFloorPlan } from './tablePlanDb';
 import { saveSectionsChecked } from './sectionPlan';
 import { mustChangeRow } from './rowWrites';
@@ -1447,6 +1447,7 @@ const _peerIdMapsUncached = async (sourceLocId, peerLocId) => {
 
 /** Short memos so a bulk re-send does not repeat the same work per product. */
 const _memo60 = new Map();
+const _peerLive = new Map();   // peerLiveItems below
 const memo60 = async (key, fn) => {
   const hit = _memo60.get(key);
   if (hit && Date.now() - hit.at < 60_000) return hit.value;
@@ -1454,7 +1455,42 @@ const memo60 = async (key, fn) => {
   _memo60.set(key, { at: Date.now(), value });
   return value;
 };
-export const clearShareMemos = () => { _memo60.clear(); _peerIdMapsMemo.clear(); };
+export const clearShareMemos = () => { _memo60.clear(); _peerIdMapsMemo.clear(); _peerLive.clear(); };
+
+/**
+ * Rule 12 at the other site (lib/menuRules.js shareCopyNameCheck, 15 Dec 2026 review): the live
+ * items a site has, read before a Shared or Global copy is written there. Read once a minute per
+ * site, so a bulk share does not read every site once per product, and kept up to date with what
+ * this tab writes there (notePeerWrite), so two products of one name shared in one run are caught
+ * too. Paged (a site can hold more than 1,000 items). null when the read failed: the caller writes
+ * nothing at that site (a name it cannot check is never written).
+ */
+const SHARE_NAME_COLUMNS = ['name', 'menu_name', 'receipt_name', 'kitchen_name'];
+const peerLiveItems = async (peerLocId) => {
+  const hit = _peerLive.get(peerLocId);
+  if (hit && Date.now() - hit.at < 60_000) return hit.rows;
+  const { rows, error } = await readAllRows(() => supabase.from('menu_items')
+    .select('id, name, menu_name, type, parent_id, archived, master_id')
+    .eq('location_id', peerLocId).eq('archived', false).order('id'));
+  if (!rows) { console.warn('[share] could not read the item names at', peerLocId, error); return null; }
+  _peerLive.set(peerLocId, { at: Date.now(), rows });
+  return rows;
+};
+const notePeerWrite = (peerLocId, row) => {
+  const hit = _peerLive.get(peerLocId);
+  if (!hit || !row?.id) return;
+  const i = hit.rows.findIndex((r) => r.id === row.id);
+  const known = Object.fromEntries(['name', 'menu_name', 'type', 'parent_id', 'archived', 'master_id'].filter((k) => row[k] !== undefined).map((k) => [k, row[k]]));
+  if (i >= 0) hit.rows[i] = { ...hit.rows[i], ...known };
+  else hit.rows.push({ id: row.id, ...known });
+};
+/** A site's name for the words, read once a minute ('the other site' when it cannot be read). */
+const venueNameOf = (locId) => memo60(`venue-name:${locId}`, async () => {
+  try {
+    const { data } = await supabase.from('locations').select('name').eq('id', locId).maybeSingle();
+    return data?.name || 'the other site';
+  } catch { return 'the other site'; }
+});
 
 /**
  * The tax rate each shared COPY at this venue should have: its master's rate,
@@ -1562,6 +1598,12 @@ const shareModifierGroupsToLocation = async (groupIds, sourceLocId, peerLocId, o
   const unmappedSub = [];
   idMap.unmapped = unmappedSub;
   idMap.skippedManaged = new Set();
+  // Rule 12 at the peer (15 Dec 2026): words for each sub item copy a name there stopped or held back.
+  const nameTaken = [];
+  idMap.nameTaken = nameTaken;
+  // A sub item copy that was not made because the peer has its own item of that name: the
+  // option there is linked to that item (peer copy id -> the peer's own item id).
+  const linkedInstead = new Map();
   // 17 Oct 2026 (Multi site menu, round 2, design review blocker 1): the TARGET side gate. Before
   // anything is written at the peer, the database says (afresh) which option groups and sub items
   // head office manages THERE; every one is skipped, so a share, a re-send or an edit at the owning
@@ -1615,7 +1657,7 @@ const shareModifierGroupsToLocation = async (groupIds, sourceLocId, peerLocId, o
       const { data: subMaster } = await supabase.from('menu_items').select('id, location_id').eq('id', subMasterId).maybeSingle();
       if (subMaster && subMaster.location_id === peerLocId) peerItemId = subMasterId;
     }
-    if (seenItems.has(peerItemId)) return peerItemId; // already copied this run
+    if (seenItems.has(peerItemId)) return linkedInstead.get(peerItemId) || peerItemId; // already copied this run
     seenItems.add(peerItemId);
     if (gate.items.has(peerItemId)) {
       unmappedSub.push(`sub item ${si.name || peerItemId} (head office manages it there in the Multi site menu, so it was left as published)`);
@@ -1633,7 +1675,7 @@ const shareModifierGroupsToLocation = async (groupIds, sourceLocId, peerLocId, o
     let subIds;
     try { subIds = await peerIdMapsFor(sourceLocId, peerLocId); }
     catch (e) { console.warn('[shareModifierGroups] venue setup unreadable, sub-item skipped', peerItemId, e?.message || e); return null; }
-    const { data: existingSub, error: probeErr } = await supabase.from('menu_items').select('id, cat').eq('id', peerItemId).maybeSingle();
+    const { data: existingSub, error: probeErr } = await supabase.from('menu_items').select('id, cat, name, menu_name, archived').eq('id', peerItemId).maybeSingle();
     if (probeErr) { console.warn('[shareModifierGroups] could not check the peer sub-item, skipped', peerItemId, probeErr); return null; }
     const subScope = scope || 'shared';
     // An EDIT refreshes what follows an edit; a share/re-send writes what a
@@ -1668,6 +1710,24 @@ const shareModifierGroupsToLocation = async (groupIds, sourceLocId, peerLocId, o
       master_id: subMasterId,
       updated_at: new Date().toISOString(),
     };
+    // Rule 12 at the peer (lib/menuRules.js shareCopyNameCheck, 15 Dec 2026 review): the copy never
+    // makes a second item of one name there. No copy yet and the name is taken: none is made, and
+    // the option there is linked to the peer's own item of that name (what it would find by name
+    // anyway). An existing copy keeps its name, or stays archived, rather than take a taken name.
+    const subName = itemDisplayName(SHARE_NAME_COLUMNS.some((k) => peerSub[k] !== undefined) ? peerSub : (existingSub || si)).trim();
+    if (inNameRule({ type: peerSub.type })) {
+      const peerRows = await peerLiveItems(peerLocId);
+      if (!peerRows) { unmappedSub.push(`sub item ${si.name} (the names there could not be checked, try again)`); seenItems.delete(peerItemId); return null; }
+      const check = shareCopyNameCheck(peerRows, { name: subName, type: peerSub.type, ownIds: [peerItemId], masterId: subMasterId,
+        existing: existingSub, restoring: !!existingSub?.archived && peerSub.archived === false });
+      if (check) {
+        const linked = check.action === 'skip';
+        nameTaken.push(shareNameWords({ venue: await venueNameOf(peerLocId), name: subName, check, existing: existingSub, subItemLinked: linked }));
+        if (linked) { linkedInstead.set(peerItemId, check.clash.id); return check.clash.id; }
+        if (check.action === 'keepName') for (const k of SHARE_NAME_COLUMNS) delete peerSub[k];
+        if (check.action === 'keepArchived') delete peerSub.archived;
+      }
+    }
     let { error: upErr } = await supabase.from('menu_items').upsert(peerSub, { onConflict: 'id' });
     if (upErr && peerSub.item_code && (isDuplicateItemCodeError(upErr) || isMissingItemCodeColumn(upErr))) {
       unmappedSub.push(`item code '${peerSub.item_code}' on ${si.name} (already used there)`);
@@ -1675,6 +1735,7 @@ const shareModifierGroupsToLocation = async (groupIds, sourceLocId, peerLocId, o
       ({ error: upErr } = await supabase.from('menu_items').upsert(peerSub, { onConflict: 'id' }));
     }
     if (upErr) { console.warn('[shareModifierGroups] peer subitem upsert failed', peerItemId, upErr); seenItems.delete(peerItemId); return null; }
+    notePeerWrite(peerLocId, { ...peerSub, archived: peerSub.archived ?? existingSub?.archived ?? false });
     return peerItemId;
   };
 
@@ -1912,6 +1973,7 @@ export const setMenuItemScope = async (item, newScope, _depth = 0) => {
   let createdVariants = 0;
   let updatedSiblings = 0;
   const unmappedAll = [];
+  const nameTaken = [];   // rule 12 at the peers: words for each copy a taken name stopped or held back
   let skippedPeers = 0;
 
   // 23 Sep 2026: re-sharing (shared <-> global, or Global pressed again) used to
@@ -1998,6 +2060,29 @@ export const setMenuItemScope = async (item, newScope, _depth = 0) => {
       const peerCats = Array.isArray(item.cats)
         ? item.cats.map(c => peerCatForSourceCat(c, peerLocSuffix)).filter(Boolean)
         : [];
+      // 23 Sep 2026: an EXISTING copy of a Shared product keeps its own price,
+      // category and image (that is what Shared promises); a Global copy and a
+      // new row take everything. archived (restore only) and sort_order are
+      // written here, on a deliberate share, never on an edit. A probe that
+      // FAILS skips the peer: treating it as "new" clobbered overrides.
+      // (15 Dec 2026: read before the groups are copied, so a copy the name rule stops copies nothing.)
+      const { data: existingPeer, error: probeErr } = await supabase.from('menu_items').select('id, cat, name, menu_name, archived').eq('id', peerId).maybeSingle();
+      if (probeErr) { console.warn('[setMenuItemScope] could not check the peer row, skipped', peerLocId, probeErr); skippedPeers++; continue; }
+      const allowed = new Set(resendFields(newScope, { exists: !!existingPeer, lockPricing: !!(item.lockPricing ?? item.lock_pricing) }));
+      // Rule 12 at the peer (lib/menuRules.js shareCopyNameCheck, 15 Dec 2026 review): never a
+      // second item of one name there. Sharing Latte to Leeds, which had its own Latte, made two.
+      // No copy yet and the name is taken: none is made at that site (nor its sizes or groups). An
+      // existing copy keeps its name, or stays archived, rather than take a taken name.
+      const copyName = itemDisplayName(baseRow).trim();
+      let nameCheck = null;
+      if (inNameRule({ type: baseRow.type })) {
+        const peerRows = await peerLiveItems(peerLocId);
+        if (!peerRows) { skippedPeers++; continue; }
+        const restoring = !!existingPeer?.archived && allowed.has('archived') && carryResendOnly(item).archived === false;
+        nameCheck = shareCopyNameCheck(peerRows, { name: copyName, type: baseRow.type, ownIds: [peerId], masterId, existing: existingPeer, restoring });
+        if (nameCheck) nameTaken.push(shareNameWords({ venue: await venueNameOf(peerLocId), name: copyName, check: nameCheck, existing: existingPeer }));
+        if (nameCheck?.action === 'skip') continue;
+      }
       // v5.5.877 (Bug 3): copy the modifier groups to THIS peer and get a
       // source→peer group-id map, then repoint assigned_modifier_groups so the
       // peer item references groups that actually exist at the peer location.
@@ -2008,17 +2093,10 @@ export const setMenuItemScope = async (item, newScope, _depth = 0) => {
         const peerGid = modIdMap.get(gid) || `${gid}_${peerLocSuffix}`;
         return typeof ag === 'string' ? peerGid : { ...ag, groupId: peerGid };
       });
+      for (const w of (modIdMap.nameTaken || [])) nameTaken.push(w);
       let ids;
       try { ids = await peerIdMapsFor(sourceLocId, peerLocId); }
       catch (e) { console.warn('[setMenuItemScope] venue setup unreadable, peer skipped', peerLocId, e?.message || e); skippedPeers++; continue; }
-      // 23 Sep 2026: an EXISTING copy of a Shared product keeps its own price,
-      // category and image (that is what Shared promises); a Global copy and a
-      // new row take everything. archived (restore only) and sort_order are
-      // written here, on a deliberate share, never on an edit. A probe that
-      // FAILS skips the peer: treating it as "new" clobbered overrides.
-      const { data: existingPeer, error: probeErr } = await supabase.from('menu_items').select('id, cat').eq('id', peerId).maybeSingle();
-      if (probeErr) { console.warn('[setMenuItemScope] could not check the peer row, skipped', peerLocId, probeErr); skippedPeers++; continue; }
-      const allowed = new Set(resendFields(newScope, { exists: !!existingPeer, lockPricing: !!(item.lockPricing ?? item.lock_pricing) }));
       // The category must resolve AND exist at the peer, or an existing copy keeps
       // the category it has (round-3 review: the repair path could strip it).
       if (existingPeer && item.cat) {
@@ -2049,6 +2127,8 @@ export const setMenuItemScope = async (item, newScope, _depth = 0) => {
         master_id: masterId,
         updated_at: new Date().toISOString(),
       };
+      if (nameCheck?.action === 'keepName') for (const k of SHARE_NAME_COLUMNS) delete peerRow[k];
+      if (nameCheck?.action === 'keepArchived') delete peerRow.archived;
       for (const u of [...remapped.unmapped, ...pm.unmapped]) unmappedAll.push(`${peerLocId}|${ids.nameOf(u)}`);
       for (const u of (modIdMap.unmapped || [])) unmappedAll.push(`${peerLocId}|${u}`);
       let { error } = await supabase.from('menu_items').upsert(peerRow);
@@ -2063,6 +2143,7 @@ export const setMenuItemScope = async (item, newScope, _depth = 0) => {
         skippedPeers++;
         continue; // skip variants for this peer if parent failed
       }
+      notePeerWrite(peerLocId, { ...peerRow, parent_id: null, archived: peerRow.archived ?? existingPeer?.archived ?? false });
       createdCount++;
 
       // v5.5.12: replicate variant children. Each variant gets a deterministic
@@ -2136,7 +2217,7 @@ export const setMenuItemScope = async (item, newScope, _depth = 0) => {
     }
   }
 
-  return { ok: true, partial: skippedPeers > 0, action: isFirstPromotion ? 'promoted' : 'rescoped', createdCount, createdVariants, updatedSiblings, categoryAction, unmapped: unmappedAll, skippedPeers };
+  return { ok: true, partial: skippedPeers > 0, action: isFirstPromotion ? 'promoted' : 'rescoped', createdCount, createdVariants, updatedSiblings, categoryAction, unmapped: unmappedAll, skippedPeers, nameTaken: [...new Set(nameTaken)] };
 };
 
 /**
@@ -2177,7 +2258,7 @@ export const propagateScopedEdit = async (fullItem, changedKeys = null) => {
   const masterId = fullItem.id;
 
   const { data: siblings, error: sErr } = await supabase.from('menu_items')
-    .select('id, location_id').eq('master_id', masterId).neq('id', fullItem.id);
+    .select('id, location_id, name, menu_name, archived').eq('master_id', masterId).neq('id', fullItem.id);
   if (sErr) { console.warn('[propagateScopedEdit] siblings:', sErr); return { ok: false, error: sErr }; }
   if (!siblings?.length) return { ok: true, propagated: 0 };
 
@@ -2219,7 +2300,9 @@ export const propagateScopedEdit = async (fullItem, changedKeys = null) => {
     return answer;
   };
 
-  let propagated = 0; const unmapped = []; const failed = [];
+  let propagated = 0; const unmapped = []; const failed = []; const nameTaken = [];
+  // Rule 12 at each venue (15 Dec 2026 review): a size is left out of the rule, and so is a spacer.
+  const copyInNameRule = !parentSrc && inNameRule({ type: fieldOf(fullItem, 'type') ?? 'simple' });
   // 17 Oct 2026 (Multi site menu round 2): copies head office manages are never written here.
   const managedRead = await readManagedAt(supabase, [...new Set(siblings.map((x) => x.location_id).filter(Boolean))]);
   for (const sib of siblings) {
@@ -2258,8 +2341,29 @@ export const propagateScopedEdit = async (fullItem, changedKeys = null) => {
     }, peerFields);
     if (catUnknown) { delete remapped.fields.cat; delete remapped.fields.cats; unmapped.push(`${venue}|category (left as that venue has it)`); }
     for (const u of (modIdMap.unmapped || [])) unmapped.push(`${venue}|${u}`);
+    for (const w of (modIdMap.nameTaken || [])) nameTaken.push(w);
     const pm = remapPricingMenus(verbatim.pricing, ids.menuIdFor);
     const patch = { ...verbatim, ...(verbatim.pricing !== undefined ? { pricing: pm.pricing } : {}), ...remapped.fields, updated_at: new Date().toISOString() };
+    // Rule 12 at that venue (lib/menuRules.js shareCopyNameCheck): a rename at the owning venue
+    // never puts a taken name on this copy, and a Global unarchive never brings it back beside a
+    // live item of its name. The copy keeps its name, or stays archived, and the words say so.
+    // Only a new name on a live copy, or a copy coming back, is read for: an ordinary edit (a price,
+    // a picture) reads nothing more than it did.
+    const writesName = SHARE_NAME_COLUMNS.some((k) => patch[k] !== undefined);
+    const restoring = sib.archived === true && patch.archived === false;
+    const renaming = writesName && sib.archived !== true
+      && itemDisplayName(patch).trim().toLowerCase() !== itemDisplayName(sib).trim().toLowerCase();
+    if (copyInNameRule && (renaming || restoring)) {
+      const peerRows = await peerLiveItems(sib.location_id);
+      if (!peerRows) { failed.push({ id: sib.id, venue, error: 'the item names there could not be checked, so nothing was changed. Save it again in a minute' }); continue; }
+      const nextName = itemDisplayName(writesName ? patch : sib).trim();
+      const check = shareCopyNameCheck(peerRows, { name: nextName, type: fieldOf(fullItem, 'type') ?? 'simple', ownIds: [sib.id], masterId, existing: sib, restoring });
+      if (check) {
+        nameTaken.push(shareNameWords({ venue, name: nextName, check, existing: sib }));
+        if (check.action === 'keepName') for (const k of SHARE_NAME_COLUMNS) delete patch[k];
+        if (check.action === 'keepArchived') delete patch.archived;
+      }
+    }
     for (const u of [...remapped.unmapped, ...pm.unmapped]) unmapped.push(`${venue}|${ids.nameOf(u)}`);
     let { data: wrote, error } = await supabase.from('menu_items').update(patch).eq('id', sib.id).select('id');
     if (error && patch.item_code && (isDuplicateItemCodeError(error) || isMissingItemCodeColumn(error))) {
@@ -2269,9 +2373,10 @@ export const propagateScopedEdit = async (fullItem, changedKeys = null) => {
     }
     // A refusal (RLS) answers with no error and no rows: that is a failure too.
     if (error || !wrote?.length) { failed.push({ id: sib.id, venue, error: error?.message || (error ? String(error) : 'the venue did not accept the change') }); continue; }
+    notePeerWrite(sib.location_id, { id: sib.id, ...patch });
     propagated++;
   }
-  return { ok: failed.length === 0, propagated, failed, unmapped, error: failed[0]?.error };
+  return { ok: failed.length === 0, propagated, failed, unmapped, nameTaken: [...new Set(nameTaken)], error: failed[0]?.error };
 };
 
 /**
@@ -2340,6 +2445,7 @@ export const propagateModifierGroupEdit = async (group) => {
   const scope = (carriers || []).some((r) => r.scope === 'global' && usesGroup(r)) ? 'global' : 'shared';
   let propagated = 0;
   const blockedAt = [];
+  const nameTaken = [];   // rule 12 at each venue: sub item copies a taken name stopped or held back
   const managedRead = await readManagedAt(supabase, (copies || []).map((c) => c.location_id));
   for (const copy of copies || []) {
     // shareModifierGroupsToLocation upserts the group AND its nested groups and
@@ -2347,10 +2453,11 @@ export const propagateModifierGroupEdit = async (group) => {
     // 17 Oct 2026: a copy head office manages (Multi site menu) is skipped there.
     const idMap = await shareModifierGroupsToLocation([group.id], sourceLocId, copy.location_id, org_id, scope, 'edit', managedRead);
     if (idMap.blocked) { blockedAt.push(copy.location_id); continue; }
+    for (const w of (idMap.nameTaken || [])) nameTaken.push(w);
     if (idMap.has(group.id) && !idMap.skippedManaged.has(group.id)) propagated++;
   }
-  if (blockedAt.length) return { ok: false, propagated, error: new Error(`The change was not copied to ${blockedAt.length} other site${blockedAt.length === 1 ? '' : 's'}: could not check which option groups the Multi site menu manages there. Save it again in a minute.`) };
-  return { ok: true, propagated };
+  if (blockedAt.length) return { ok: false, propagated, nameTaken: [...new Set(nameTaken)], error: new Error(`The change was not copied to ${blockedAt.length} other site${blockedAt.length === 1 ? '' : 's'}: could not check which option groups the Multi site menu manages there. Save it again in a minute.`) };
+  return { ok: true, propagated, nameTaken: [...new Set(nameTaken)] };
 };
 
 

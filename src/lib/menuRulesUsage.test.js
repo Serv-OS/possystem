@@ -149,7 +149,8 @@ test('no writer defaults Sold alone by itself: they call resolveSoldAlone', () =
   const dbWrites = db.split('\n').filter(l => /^\s*sold_alone\s*:/.test(l));
   assert.equal(dbWrites.length, 3);
   for (const l of dbWrites) assert.match(l, /sold_alone:\s+resolveSoldAlone\(/, l);
-  assert.ok(db.includes("import { resolveSoldAlone } from './menuRules'"), 'db.js imports the rule with a static import');
+  // (15 Dec 2026: the same static import also brings rule 12 for the share copies.)
+  assert.match(db, /^import \{ resolveSoldAlone[\w\s,]*\} from '\.\/menuRules';$/m, 'db.js imports the rule with a static import');
   // 27 Sep 2026: every item save (an edit, a creation, db.insertMenuItem for SyncBridge's local
   // items) builds its columns in ONE place, lib/menuItemWrite.js menuItemRow, with the type it
   // writes. (db.js upsertMenuItem, which had its own copy, is gone.)

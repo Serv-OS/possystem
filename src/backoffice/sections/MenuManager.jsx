@@ -78,7 +78,7 @@ import { DIET_TAGS } from '../../lib/dietary';
 import { isLegacyMirror } from '../../lib/taxCompute';
 import { productsWithoutOwnRate } from '../../lib/venueTaxRates';
 import { planBulkTax, bulkTaxWords, isSharedCopy, taxRefreshed } from '../../lib/bulkTax';
-import { isOptionOnlyItem, moveMainProductOptions, resolveSoldAlone, optionPicture, resolveOptionItem, inNameRule, nameTakenWords, unarchiveNameWords, duplicateNameGroups, duplicateNameWords } from '../../lib/menuRules';
+import { isOptionOnlyItem, moveMainProductOptions, resolveSoldAlone, optionPicture, resolveOptionItem, inNameRule, nameTakenWords, unarchiveNameWords, duplicateNameGroups, duplicateNameWords, shareNameTakenSummary } from '../../lib/menuRules';
 import { categoryVisibleInMenu, categoriesOnNoMenu } from '../../lib/menuMembership';
 // Price boxes select their whole value on the first click or Tab, so typing
 // replaces the number instead of landing next to the 0.
@@ -2334,7 +2334,7 @@ function ItemsLibrary({ openItem = null } = {}) {
                 const result = await pullSharedProductsTo(loc, { onProgress: (p) => setPullRun({ done: p.done, total: p.total }) });
                 setPullRun(null);
                 useStore.getState().markBOChange?.();
-                useStore.getState().showToast?.(bulkScopeWords(result, 'shared'), result.failed.length ? 'error' : 'success');
+                useStore.getState().showToast?.(bulkScopeWords(result, 'shared'), result.failed.length ? 'error' : (result.nameTaken?.length ? 'warning' : 'success'), result.nameTaken?.length ? 9000 : undefined);
                 setMissingShared([]);
               }} style={{ padding:'6px 14px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:15, fontWeight:800 }}>
                 Pull them into this venue
@@ -2372,7 +2372,7 @@ function ItemsLibrary({ openItem = null } = {}) {
             for (const f of result.failed) reportSave('bulk item scope', new Error(`${f.item.menuName || f.item.name}: ${f.error}`));
             setBulkScopeRun(null);
             useStore.getState().markBOChange?.();
-            useStore.getState().showToast?.(bulkScopeWords(result, bulkScope), result.failed.length ? 'error' : 'success');
+            useStore.getState().showToast?.(bulkScopeWords(result, bulkScope), result.failed.length ? 'error' : (result.nameTaken?.length ? 'warning' : 'success'), result.nameTaken?.length ? 9000 : undefined);
           };
           return (
             <div style={{ padding:'8px 12px', borderBottom:'1px solid var(--bdr)', background:'color-mix(in srgb, var(--acc) 6%, transparent)', display:'flex', alignItems:'center', gap:10, flexWrap:'wrap', flexShrink:0 }}>
@@ -3400,6 +3400,8 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
                           // Words, not uuids: "Location 2: tax rate 'VAT 20%'".
                           showToast(`No equivalent at ${result.unmapped.slice(0, 4).map((u) => u.replace('|', ': ')).join('; ')}${result.unmapped.length > 4 ? '…' : ''}`, 'info');
                         }
+                        // One name, one item at a site (lib/menuRules.js shareCopyNameCheck): a copy a taken name stopped.
+                        if (Array.isArray(result.nameTaken) && result.nameTaken.length) showToast(shareNameTakenSummary(result.nameTaken), 'warning', 9000);
                         markBOChange();
                       } catch (e) {
                         reportSave('item scope', e);

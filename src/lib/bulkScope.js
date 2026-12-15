@@ -18,7 +18,7 @@
  * child or a sub-item, which inherit), never archived, and only those that are
  * not already at the target scope.
  */
-import { isOptionOnlyItem } from './menuRules.js';
+import { isOptionOnlyItem, shareNameTakenSummary } from './menuRules.js';
 
 export function bulkScopeTargets(items, scope, { includeSame = false } = {}) {
   return (items || []).filter((i) => i && !i.archived && !i.parentId && !isOptionOnlyItem(i)   // v5.9.75: a sold-alone sub item is a product
@@ -56,6 +56,8 @@ export async function runBulkScope({ targets, scope, setScope, onProgress, shoul
       out.ok.push(item);
       if (r.skippedPeers) out.notReached = (out.notReached || 0) + Number(r.skippedPeers);
       if (Array.isArray(r.unmapped)) out.unmapped = [...(out.unmapped || []), ...r.unmapped.map((u) => `${item.menuName || item.name}: ${String(u).replace('|', ': ')}`)];
+      // Rule 12 at the other sites (lib/menuRules.js shareCopyNameCheck): copies a taken name stopped.
+      if (Array.isArray(r.nameTaken) && r.nameTaken.length) out.nameTaken = [...new Set([...(out.nameTaken || []), ...r.nameTaken])];
       if (r.action === 'promoted') { out.promoted++; out.copies += Number(r.createdCount) || 0; }
       else if (r.action === 'rescoped') out.rescoped++;
       else if (r.action === 'demoted') out.demoted++;
@@ -79,8 +81,11 @@ export function bulkScopeWords(result, scope) {
   if (result.failed.length) s += `. ${n(result.failed.length, 'product', 'products')} failed: ${result.failed.slice(0, 3).map((f) => `${f.item.menuName || f.item.name} (${f.error})`).join('; ')}${result.failed.length > 3 ? '…' : ''}`;
   if (result.notReached) s += `. NOT reached at ${result.notReached} venue(s), run it again`;
   if (result.unmapped && result.unmapped.length) s += `. No equivalent at: ${result.unmapped.slice(0, 3).join('; ')}${result.unmapped.length > 3 ? '…' : ''}`;
-  if (result.stopped) s += '. Stopped early.';
-  return s.charAt(0).toUpperCase() + s.slice(1) + '.';
+  if (result.stopped) s += '. Stopped early';
+  s = s.charAt(0).toUpperCase() + s.slice(1) + '.';
+  // Whole sentences of their own, after the summary (15 Dec 2026: one name, one item at a site).
+  const taken = shareNameTakenSummary(result.nameTaken);
+  return taken ? `${s} ${taken}` : s;
 }
 
 /** What the confirm box says before anything moves. */

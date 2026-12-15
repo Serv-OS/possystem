@@ -242,7 +242,7 @@ import { alcoholCategorySet, orderHasAlcohol, kioskTicketLabels, kioskTableForTi
 // 30 Sep 2026 (Peter, Coffee Boy): the till's default order type and the dine in flag number.
 // 5 Nov 2026: the Order details pop up (guests, order type, new customer) rides the same file.
 import { defaultOrderTypeFor, orderFlag, flagTableLabel, flagTicketLabel, cleanFlagNumber, orderCovers, orderIsNewCustomer, cleanOrderDetails } from '../lib/tillOrderType';
-import { resolveSoldAlone, soldAlonePatchForTypeChange, namesPatchForRename, resolveOptionItem, findNameClash, inNameRule, nameToCheckForEdit, nameTakenWords } from '../lib/menuRules';
+import { resolveSoldAlone, soldAlonePatchForTypeChange, namesPatchForRename, resolveOptionItem, findNameClash, inNameRule, nameToCheckForEdit, nameTakenWords, shareNameTakenSummary } from '../lib/menuRules';
 import { voidOccupationKey } from '../lib/rowWriteFence';
 // 30 Sep 2026: the void rules (who can be voided, the records a void writes, how a kitchen
 // ticket learns about it) live in lib/voidRules.js so tables, walk ins and the order screens
@@ -1075,6 +1075,8 @@ const _scopedPropagator = createScopedPropagator({
       const words = r.unmapped.slice(0, 4).map((u) => u.replace('|', ': ')).join('; ');
       useStore.getState().showToast?.(`${name}: no equivalent at ${words}${r.unmapped.length > 4 ? '…' : ''}`, 'info');
     }
+    // One name, one item at a site (lib/menuRules.js shareCopyNameCheck): a copy that kept its name.
+    if (r && Array.isArray(r.nameTaken) && r.nameTaken.length) useStore.getState().showToast?.(shareNameTakenSummary(r.nameTaken), 'warning', 9000);
   },
   onError: (e) => reportSave('shared product edit', e),
 });
@@ -1146,6 +1148,7 @@ function scheduleGroupPropagation(group) {
         state.dirty = false;
         const r = await propagateModifierGroupEdit(state.latest);
         if (r && r.ok === false) reportSave('shared modifier group', r.error);
+        if (r && Array.isArray(r.nameTaken) && r.nameTaken.length) useStore.getState().showToast?.(shareNameTakenSummary(r.nameTaken), 'warning', 9000);
       } while (state.dirty);
     } catch (e) { reportSave('shared modifier group', e); }
     finally { _groupBusy.delete(group.id); }
@@ -2526,7 +2529,10 @@ export const useStore = create((set, get) => ({
       if (parent && ['shared', 'global'].includes(parent.scope || 'local') && isMasterRow(parent)) {
         created.then((c) => {
           if (!c?.ok) return;
-          return setMenuItemScope(parent, parent.scope).then((r) => { if (r && r.ok === false) reportSave('shared product size', r.error); });
+          return setMenuItemScope(parent, parent.scope).then((r) => {
+            if (r && r.ok === false) reportSave('shared product size', r.error);
+            if (r && Array.isArray(r.nameTaken) && r.nameTaken.length) useStore.getState().showToast?.(shareNameTakenSummary(r.nameTaken), 'warning', 9000);
+          });
         }).catch((e) => reportSave('shared product size', e));
       }
     }
