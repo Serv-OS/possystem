@@ -6,11 +6,13 @@
 // Each is the company component, fed by the company read of this recipe (stock_recipe_detail), so a
 // one site recipe and a many site recipe are edited by the same code. Make sizes and Clone copy the
 // SAVED lines, so they wait while the screen holds changes that are not saved.
+// After a change: Options refreshes only the company read (onDetailChanged), so the recipe on screen and
+// any change to it that is not saved stay as they are; Make sizes reloads the screen keeping the open
+// recipe (onChanged); Clone opens the copy (onOpenRecipe, one reload, so two never race).
 
 import { useState } from 'react';
 import { useStore } from '../../../store';
-import { sizesMadeWords } from '../../../lib/stock/recipeRules';
-import { toolsFor } from '../../../lib/stock/oneSiteRecipeTools';
+import { toolsFor, sizesDoneWords } from '../../../lib/stock/oneSiteRecipeTools';
 import { Btn, uiSv as ui } from '../stock/stockUi';
 import RecipeOptionsEditor from './RecipeOptionsEditor';
 import MakeSizesModal from './MakeSizesModal';
@@ -18,7 +20,7 @@ import OneSiteCloneModal from './OneSiteCloneModal';
 import RecipeCardTab from './RecipeCardTab';
 import RecipeChangesTab from './RecipeChangesTab';
 
-export default function OneSiteRecipeTools({ draft, detail, state = 'ready', siteId, locked = false, isSaved = true, products = [], onChanged, onOpenRecipe }) {
+export default function OneSiteRecipeTools({ draft, detail, state = 'ready', siteId, locked = false, isSaved = true, products = [], onChanged, onDetailChanged, onOpenRecipe }) {
   const showToast = useStore((s) => s.showToast);
   const [panel, setPanel] = useState(null);   // 'options' | 'card' | 'changes' | null
   const [modal, setModal] = useState(null);   // 'sizes' | 'clone' | null
@@ -42,17 +44,17 @@ export default function OneSiteRecipeTools({ draft, detail, state = 'ready', sit
       </div>
       {waits && !locked && <div style={{ ...ui.sub, marginTop: 6 }}>Save the recipe first. Make sizes and Clone copy what is saved.</div>}
       <div style={{ marginTop: 12 }}>
-        {panel === 'options' && tools.options && <RecipeOptionsEditor detail={detail} editable={!locked} reload={onChanged} oneSite />}
+        {panel === 'options' && tools.options && <RecipeOptionsEditor detail={detail} editable={!locked} reload={onDetailChanged} oneSite />}
         {panel === 'card' && <RecipeCardTab detail={detail} focusSiteId={siteId} />}
         {panel === 'changes' && <RecipeChangesTab recipeId={detail.recipe.id} />}
       </div>
       {modal === 'sizes' && (
-        <MakeSizesModal detail={detail} onClose={() => setModal(null)}
-          onDone={(res) => { setModal(null); say(`${sizesMadeWords((res?.recipes || []).length)}${tools.options ? ' Each waits under Recipes with no POS product yet.' : ''}`); onChanged?.(); }} />
+        <MakeSizesModal detail={detail} oneSite onClose={() => setModal(null)}
+          onDone={(res) => { setModal(null); const kind = detail.recipe.kind || 'dish'; say(sizesDoneWords((res?.recipes || []).length, kind), kind === 'dish' ? 'success' : 'warning'); onChanged?.(); }} />
       )}
       {modal === 'clone' && (
         <OneSiteCloneModal detail={detail} siteId={siteId} products={products} onClose={() => setModal(null)}
-          onDone={(siteRecipeKey) => { setModal(null); onChanged?.(); onOpenRecipe?.(siteRecipeKey); }} />
+          onDone={(companyRef) => { setModal(null); onOpenRecipe?.(companyRef); }} />
       )}
     </div>
   );

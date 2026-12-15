@@ -84,9 +84,11 @@ ok "$(take '[{"itemId":"m-ry-lasagne","qty":1}]' dine-in 'RY Pasta sheets')" '10
 
 echo "\n3. The file, as the SQL editor runs it"
 row=$($P -d $DB -1 -f $MIG 2>&1 | tail -1)
-ok "$row" 't|t|14|1|0|t|t' 'the check row: bodies, portions rule, 14 POS links, 1 not 1 portion (the Lasagne), none in weight or volume, the rule closed, the reads open'
+ok "$row" 't|t|14|1|0|t|t' 'the check row: bodies, portions rule, 14 POS links, 1 not 1 portion (the Lasagne), none in weight or volume, the rule closed, the reads and the portions helper open'
 ok "$(q "select proacl::text from pg_proc where oid = 'public.stock_explode_lines(uuid,jsonb,text,text)'::regprocedure")" '{postgres=X/postgres}' 'stock_explode_lines: owner only, as live'
 ok "$(q "select proacl::text from pg_proc where oid = 'public.stock_recipe_cost(uuid,uuid[],text)'::regprocedure")" '{postgres=X/postgres,authenticated=X/postgres}' 'stock_recipe_cost: signed in logins, as live'
+ok "$(q "select proacl::text from pg_proc where oid = 'public.stock_recipe_portions(numeric,text)'::regprocedure")" '{postgres=X/postgres,authenticated=X/postgres}' 'stock_recipe_portions: signed in logins, never anon (the screens ask it whether this file has run)'
+ok "$(as "select public.stock_recipe_portions(4, 'each')" | tail -1)" '4' 'a signed in login asks it and is told 4: the screens divide a sale by the portions'
 ok "$(q "select prosecdef::text || array_to_string(proconfig, ';') from pg_proc where oid in ('public.stock_explode_lines(uuid,jsonb,text,text)'::regprocedure, 'public.stock_plate_costs(uuid,text,integer)'::regprocedure, 'public.stock_co__cost_rows(uuid[],uuid[],date)'::regprocedure, 'public.stock_recipe_cost(uuid,uuid[],text)'::regprocedure) group by 1")" \
   'truesearch_path=public, pg_temp' 'all four: security definer, search path public, pg_temp'
 row2=$($P -d $DB -1 -f $MIG 2>&1 | tail -1)

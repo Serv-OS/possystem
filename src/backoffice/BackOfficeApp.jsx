@@ -146,6 +146,7 @@ import { StockScopeProvider, StockSiteGate } from './StockScope';
 import InventoryLook from './kit/InventoryLook';
 import StockSitePicker from './components/StockSitePicker';
 import { fetchStockSiteScope } from '../lib/stock/siteScopeLoad';
+import { checkPortionsRule } from '../lib/stock/portionsRule';
 import { oneSiteOf, resolveChoice, readChoice, writeChoice } from '../lib/stock/siteScope';
 // Its own line: boSections.test.js pins the import above word for word.
 import { isBetaRoute } from '../lib/boSections';
@@ -520,6 +521,9 @@ export default function BackOfficeApp() {
     const forKey = `${stockUserId || ''}:${stockLocationId || ''}`;
     if (stockScopeFor.current !== forKey) { stockScopeFor.current = forKey; setStockScope(null); setStockChoice(null); }
     if (!stockUserId) return undefined;
+    // 5.12.304: ask once whether this database divides a sale by the portions a recipe makes (20270129a),
+    // so every plate cost (menu, reports, recipes) follows the database from the first screen
+    checkPortionsRule(supabase);
     let live = true;
     fetchStockSiteScope(stockLocationId)
       .then((scope) => {

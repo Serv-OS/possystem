@@ -31,6 +31,7 @@ import { normDay } from './purchasingRules.js';
 import { normaliseAllergenId, isUkAllergen } from '../kioskAllergens.js';
 import { globalFactor, isKnownUnit, normUnit } from './units.js';
 import { recipePortions } from './costing.js';
+import { portionsRuleLive } from './portionsRule.js';
 import { isUsSite, stockTaxWords } from './stockRegion.js';
 
 // -- reading the file --------------------------------------------------------------------------
@@ -1038,14 +1039,19 @@ function bridgeData(r, problems, cur = null) {
 // makes. An amount typed for 1 portion (a 'Qty per portion' column, read when the row has no Qty) is
 // saved times those portions, so the recipe over its portions is the amount typed: 250 g a portion of a
 // 4 portion Lasagne is a 1 kg line, and a sale takes 250 g. portions: recipePortions of the recipe's yield.
-function recipeLine(r, problems, cur = null, portions = 1) {
+// wholeOver: a dish saved as 1 portion on a database that does not divide a sale yet (recipeRows) has each
+// whole recipe amount (a 'Qty' column) divided by the portions it makes; 1 leaves it as typed.
+function recipeLine(r, problems, cur = null, portions = 1, wholeOver = 1) {
   if (!str(r.ingredient)) return null;
   const perPortion = str(r.qty) == null && str(r.qty_per_portion) != null;
   const typed = perPortion ? r.qty_per_portion : r.qty;
   const n = numberOf(typed);
   if (n === null) say(problems, r._row, 'recipe', `${r.ingredient} has no amount. Left empty.`);
   else if (!Number.isFinite(n) || n < 0) say(problems, r._row, 'recipe', `"${typed}" is not an amount. Left empty.`);
-  const qty = n != null && Number.isFinite(n) && n >= 0 && perPortion && portions !== 1 ? Number((n * portions).toPrecision(12)) : n;
+  const ok = n != null && Number.isFinite(n) && n >= 0;
+  const qty = !ok ? n
+    : perPortion ? (portions !== 1 ? Number((n * portions).toPrecision(12)) : n)
+      : (wholeOver !== 1 ? Number((n / wholeOver).toPrecision(12)) : n);
   // a unit ServOS knows becomes its code; anything else goes as typed, so the database can say
   // 'a unit ServOS does not know' or match it to a pack name
   const u = unitOf(r.unit, cur);
@@ -1089,8 +1095,14 @@ function recipeHead(rows, problems, cur = null) {
   };
 }
 
-/** One staged recipe per name: its lines in file order, the contract 1.5 `data` shape, and the sites it names. */
-function recipeRows(rows, { lookup, problems, rowBase, currency = null }) {
+/**
+ * One staged recipe per name: its lines in file order, the contract 1.5 `data` shape, and the sites it names.
+ * portionsLive (5.12.304, portionsRule.js): whether the database divides a sale by the portions a recipe
+ * makes. A database before 20270129a takes every line once at a sale, so a dish of more than 1 portion
+ * is saved there as 1 portion with each amount for 1 portion (an amount per portion as typed, a whole
+ * recipe amount over the portions), and the problems list says so. Every sale then takes 1 portion.
+ */
+function recipeRows(rows, { lookup, problems, rowBase, currency = null, portionsLive = true }) {
   const groups = new Map();
   for (const r of rows) {
     const key = low(r.name);
@@ -1100,9 +1112,12 @@ function recipeRows(rows, { lookup, problems, rowBase, currency = null }) {
   }
   const out = [];
   for (const group of groups.values()) {
-    const head = recipeHead(group, problems, currency);
-    const portions = recipePortions(head.yield_qty, head.yield_unit);
-    const lines = group.map((r) => recipeLine(r, problems, currency, portions)).filter(Boolean);
+    const read = recipeHead(group, problems, currency);
+    const made = recipePortions(read.yield_qty, read.yield_unit);
+    const onePortion = !portionsLive && read.kind === 'dish' && made !== 1;
+    const head = onePortion ? { ...read, yield_qty: 1, yield_unit: 'each' } : read;
+    if (onePortion) say(problems, group[0]._row, 'recipe', `${read.name} makes ${Number(made.toPrecision(12))} portions. Until a database update runs it is saved as 1 portion, each amount for 1 portion, so every sale takes 1 portion.`);
+    const lines = group.map((r) => recipeLine(r, problems, currency, onePortion ? 1 : made, onePortion ? made : 1)).filter(Boolean);
     if (!lines.length) say(problems, group[0]._row, 'recipe', `${head.name} has no ingredient lines.`);
     const names = [...new Set(group.flatMap((r) => String(r.sites ?? '').split(/[;|]+/)).map((x) => x.trim()).filter(Boolean))];
     const s = names.length ? sitesOf(names, lookup) : { ids: null, unknown: [] };
@@ -1135,14 +1150,16 @@ function recipeRows(rows, { lookup, problems, rowBase, currency = null }) {
  * Recipes (Drop 2): the ingredient lines of one recipe name become ONE staged row with the contract
  * 1.5 shape { name, kind, food_kind, yield_qty, yield_unit, output_item, lines: [{ item, item_sku,
  * qty, unit, usable_pct, order_types }], sites: [names], till_product }; row_no is its first line.
+ *   portionsLive (5.12.304): whether the database divides a sale by the portions a recipe makes
+ *     (portionsRule.js, read there when not given); see recipeRows
  */
-export function toStageRows(kind, rows, { siteIdByName = null, problems = null, rowBase = 0, currency = null } = {}) {
+export function toStageRows(kind, rows, { siteIdByName = null, problems = null, rowBase = 0, currency = null, portionsLive = portionsRuleLive() } = {}) {
   const k = fileKind(kind);
   const stageKind = STAGE_KIND[k];
   if (!stageKind) return [];
   const lookup = siteLookup(siteIdByName);
   const numbered = (rows || []).map((r, i) => ({ ...r, _row: Number.isFinite(Number(r?._row)) ? Number(r._row) : i + 2 }));
-  if (k === 'recipes') return recipeRows(numbered, { lookup, problems, rowBase, currency });
+  if (k === 'recipes') return recipeRows(numbered, { lookup, problems, rowBase, currency, portionsLive });
   const out = [];
   numbered.forEach((row) => {
     let data;
@@ -1169,14 +1186,14 @@ export function toStageRows(kind, rows, { siteIdByName = null, problems = null, 
  * A whole file's staged rows (mapFile's answer), every kind in its block: items, then suppliers,
  * supplier items, pars, recipes. Answer { rows, problems, counts: { item: n, ... } }.
  */
-export function stageFile(mapped, { siteIdByName = null, currency = null } = {}) {
+export function stageFile(mapped, { siteIdByName = null, currency = null, portionsLive = portionsRuleLive() } = {}) {
   const problems = [];
   const rows = [];
   const counts = {};
   for (const k of ['items', 'suppliers', 'supplier_items', 'pars', 'recipes', 'bridges']) {
     const part = mapped?.kinds?.[k];
     if (!part || !part.rows?.length) continue;
-    const staged = toStageRows(k, part.rows, { siteIdByName, problems, rowBase: KIND_BLOCK[STAGE_KIND[k]], currency });
+    const staged = toStageRows(k, part.rows, { siteIdByName, problems, rowBase: KIND_BLOCK[STAGE_KIND[k]], currency, portionsLive });
     counts[STAGE_KIND[k]] = staged.length;
     rows.push(...staged);
   }

@@ -8,7 +8,7 @@
 import { useState } from 'react';
 import { useStore } from '../../../store';
 import { stockApi } from '../../../lib/stock/stockApi';
-import { cloneRequest, cloneDoneWords } from '../../../lib/stock/oneSiteRecipeTools';
+import { cloneRequest, cloneDoneWords, cloneProblemWords } from '../../../lib/stock/oneSiteRecipeTools';
 import { Btn, Modal, Field, Notice, uiSv as ui } from '../stock/stockUi';
 
 export default function OneSiteCloneModal({ detail, siteId, products = [], onDone, onClose }) {
@@ -26,7 +26,8 @@ export default function OneSiteCloneModal({ detail, siteId, products = [], onDon
     if (!name.trim()) { setProblem('Give the copy a name.'); return; }
     if (!siteId) { setProblem('This site is not known yet. Reload the page and try again.'); return; }
     const req = cloneRequest(detail, name, siteId, menuId);
-    if (!req) { setProblem('This recipe cannot be copied as it is: check it first.'); return; }
+    // 5.12.304: say what stops the copy (a size with no made item yet, most often), never just "check it"
+    if (!req) { setProblem(cloneProblemWords(detail, name) || 'This recipe cannot be copied yet. Reload the page and try again.'); return; }
     setBusy(true);
     const r = await stockApi.saveRecipe(req);
     setBusy(false);

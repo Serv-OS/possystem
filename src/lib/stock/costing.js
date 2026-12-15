@@ -19,6 +19,7 @@
 import { convert } from './conversion.js';
 import { toBase } from './uom.js';
 import { ALL_UNITS, DIMENSIONS, normUnit } from './units.js';
+import { portionsRuleLive } from './portionsRule.js';
 import { pickSupplierProduct } from './purchasingRules.js';
 
 /**
@@ -184,22 +185,37 @@ export function isCountYieldUnit(yieldUnit) {
 }
 
 /**
- * The cost of one plate (what one sale takes) from a recipe total: the total over the portions the
- * recipe makes, and the total itself for 1 portion (so a Yield 1 recipe shows exactly what it did).
- * null in, null out. The SQL twin is the plate of stock_recipe_cost and stock_plate_costs.
+ * The portions a sale divides by ON THIS DATABASE (5.12.304): recipePortions once the database does
+ * it (20270129a has run, portionsRule.js asks it), else 1, because a database before 20270129a takes
+ * every line once at a sale whatever the Yield says. Every plate figure (cost of 1 portion, GP) uses
+ * this, so a screen never shows a quarter plate while the sale takes the whole recipe.
+ * recipePortions stays the rule itself: what the recipe makes, as its Portions box shows it.
+ * live: the rule of the database (portionsRule.js portionsRuleLive), read there when not given.
+ * @returns {number} the portions, always above 0
  */
-export function perPortion(total, yieldQty, yieldUnit) {
+export function salePortions(yieldQty, yieldUnit, live = portionsRuleLive()) {
+  return live ? recipePortions(yieldQty, yieldUnit) : 1;
+}
+
+/**
+ * The cost of one plate (what one sale takes) from a recipe total: the total over the portions a
+ * sale divides by (salePortions), and the total itself for 1 portion (so a Yield 1 recipe shows
+ * exactly what it did). null in, null out. The SQL twin is the plate of stock_recipe_cost and
+ * stock_plate_costs. live: the rule of the database (portionsRule.js), read there when not given.
+ */
+export function perPortion(total, yieldQty, yieldUnit, live = portionsRuleLive()) {
   if (total == null || total === '') return null;
   const t = Number(total);
   if (!Number.isFinite(t)) return null;
-  const p = recipePortions(yieldQty, yieldUnit);
+  const p = salePortions(yieldQty, yieldUnit, live);
   return p === 1 ? t : t / p;
 }
 
 /**
  * Compute a recipe's total cost and per-yield-unit cost.
- * plateCost (5.12.304) is the cost of what one sale takes: totalCost over recipePortions (a dish
- * with Yield 4 portions costs a quarter of its lines a plate). With 1 portion it is totalCost itself.
+ * plateCost (5.12.304) is the cost of what one sale takes: totalCost over salePortions (a dish
+ * with Yield 4 portions costs a quarter of its lines a plate, once the database divides a sale by
+ * the portions). With 1 portion it is totalCost itself.
  * @param {object} recipe   { yieldQty, yieldUnit, wastagePct?, lines:[...] }
  * @param {object} outputItem the item the recipe produces ({ baseUnit, itemConversions? })
  * @param {CostingCtx} ctx
@@ -228,7 +244,7 @@ export function computeRecipe(recipe, outputItem, ctx, stack = new Set(), orderT
   const yieldUnit = recipe.yieldUnit || outputItem.baseUnit;
   const yieldBase = toBase(Number(recipe.yieldQty ?? 1), yieldUnit, outputItem);
   if (!(yieldBase > 0)) throw new Error('computeRecipe: recipe yield must convert to a positive base quantity');
-  const portions = recipePortions(recipe.yieldQty, recipe.yieldUnit);
+  const portions = salePortions(recipe.yieldQty, recipe.yieldUnit);
   return { totalCost: total, yieldBase, costPerYieldBase: total / yieldBase, portions, plateCost: portions === 1 ? total : total / portions };
 }
 
@@ -285,15 +301,16 @@ export function gpPct(netPrice, cost) {
  * Mirrors `computeRecipe` exactly (order-type scoping, usablePct, wastagePct,
  * nested preps, cycle guard) so the parts always reconcile to the whole:
  *   sum(values of byItem) === recipeCost(...).totalCost
- * The parts are of the whole recipe; `plate` (5.12.304) is `total` over the portions it makes, the
- * cost of one sale, so a dish's GP is on the plate and each supplier's share stays cost / total.
+ * The parts are of the whole recipe; `plate` (5.12.304) is `total` over the portions a sale divides
+ * by (salePortions), the cost of one sale, so a dish's GP is on the plate and each supplier's share stays cost / total.
  *
  * @param {object} recipe
  * @param {CostingCtx} ctx
  * @param {string|null} [orderType]
+ * @param {boolean} [live] the rule of the database (portionsRule.js), read there when not given
  * @returns {{ byItem: Record<string, number>, total: number, portions: number, plate: number }} £ per purchased item
  */
-export function costBreakdownByPurchasedItem(recipe, ctx, orderType = null) {
+export function costBreakdownByPurchasedItem(recipe, ctx, orderType = null, live = portionsRuleLive()) {
   if (!ctx.memo) ctx.memo = new Map();
   const outputItem = recipe.outputItemId
     ? ctx.itemsById?.[recipe.outputItemId]
@@ -303,7 +320,7 @@ export function costBreakdownByPurchasedItem(recipe, ctx, orderType = null) {
   const byItem = {};
   const stack = new Set(recipe.outputItemId ? [recipe.outputItemId] : []);
   const total = walk(recipe, outputItem, ctx, orderType, 1, byItem, stack);
-  const portions = recipePortions(recipe.yieldQty, recipe.yieldUnit);
+  const portions = salePortions(recipe.yieldQty, recipe.yieldUnit, live);
   return { byItem, total, portions, plate: portions === 1 ? total : total / portions };
 }
 

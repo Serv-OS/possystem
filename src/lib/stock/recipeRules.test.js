@@ -424,7 +424,9 @@ test('the Head office target stands in on the Recipes screens when a recipe has 
   const read = (f) => fsm.readFileSync(new URL(`../../backoffice/sections/produce/${f}`, import.meta.url), 'utf8');
   assert.match(read('RecipeList.jsx'), /const hoTarget = hoRows \? headOfficeGpTarget\(hoRows, oneId\) : null;/);
   assert.match(read('RecipeList.jsx'), /<Td right num>\{targetCell\(row\)\}<\/Td>/);
-  assert.match(read('RecipeSitesTab.jsx'), /siteRowModel\(s, detail, map, hoRows \? headOfficeGpTarget\(hoRows, s\.id\) : null\)/);
+  // 5.12.304: and the database's portions rule (usePortionsRule), so the plate follows what a sale takes
+  assert.match(read('RecipeSitesTab.jsx'), /siteRowModel\(s, detail, map, hoRows \? headOfficeGpTarget\(hoRows, s\.id\) : null, yieldLive\)/);
+  assert.match(read('RecipeSitesTab.jsx'), /const yieldLive = usePortionsRule\(\);/);
   assert.match(read('RecipeDetailsTab.jsx'), /Leave empty to use the Head office target/);
   assert.match(read('useHeadOfficeTargets.js'), /fetchTargets\(orgId\)/);
 });

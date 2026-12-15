@@ -23,7 +23,10 @@
 -- WHAT CHANGES
 --   stock_recipe_portions(qty, unit)  NEW. How many portions a yield is: a count (each, or no unit) is
 --       that many, a dozen is 12 each, 0 or nothing is 1, and a weight or volume (4 kg, 10 l) is 1.
---       The browser twin is src/lib/stock/costing.js recipePortions. Owner only.
+--       The browser twin is src/lib/stock/costing.js recipePortions. Open to signed in logins (it
+--       reads nothing, it only works out a number): the screens ask it whether this file has run
+--       (src/lib/stock/portionsRule.js). Until it answers they keep the old rule, a sale takes every
+--       line in full, so a screen never shows a plate the database does not take.
 --   stock_explode_lines   the one stock rule every sale, refund, void, dish waste, the forecast and
 --       the prep plan use. Each recipe line is divided by the portions its recipe makes, only when
 --       that is not 1. Made to order then divides by the batch yield as before. The portions rule is
@@ -441,7 +444,10 @@ end
 $fn$;
 
 -- The grants as they are (create or replace keeps them; written out so a reader sees them).
+-- stock_recipe_portions is new: open to signed in logins, so the screens can ask whether this file has
+-- run. It reads no table, so it shows nothing about any company.
 revoke all on function public.stock_recipe_portions(numeric, text) from public, anon, authenticated, service_role;
+grant execute on function public.stock_recipe_portions(numeric, text) to authenticated;
 revoke all on function public.stock_explode_lines(uuid, jsonb, text, text) from public, anon, authenticated, service_role;
 revoke all on function public.stock_co__cost_rows(uuid[], uuid[], date) from public, anon, authenticated, service_role;
 revoke all on function public.stock_recipe_cost(uuid, uuid[], text) from public, anon, authenticated, service_role;
@@ -461,7 +467,8 @@ select public.stock_co__cost_rows(array(
 notify pgrst, 'reload schema';
 
 -- THE CHECK ROW. On live: bodies_ok t, portions_ok t, pos_links_not_1_portion 0 (nothing a sale takes
--- changes), explode_closed t, cost_reads_open t. pos_links_weight_volume_yield counts the POS links
+-- changes), explode_closed t (the sale rule stays owner only), cost_reads_open t (the two cost reads
+-- and the portions rule the screens ask). pos_links_weight_volume_yield counts the POS links
 -- whose recipe makes a weight or volume (not 1 of it): a sale of those takes every line once, as today.
 select (select count(*) from pg_proc p
          where p.oid in (to_regprocedure('public.stock_explode_lines(uuid,jsonb,text,text)'),
@@ -479,6 +486,7 @@ select (select count(*) from pg_proc p
          where lower(btrim(coalesce(r.yield_unit, ''))) not in ('', 'each', 'dozen') and r.yield_qty is distinct from 1)::integer
          as pos_links_weight_volume_yield,
        not has_function_privilege('authenticated', 'public.stock_explode_lines(uuid,jsonb,text,text)', 'execute')
-         and not has_function_privilege('authenticated', 'public.stock_recipe_portions(numeric,text)', 'execute') as explode_closed,
+         and not has_function_privilege('anon', 'public.stock_recipe_portions(numeric,text)', 'execute') as explode_closed,
        has_function_privilege('authenticated', 'public.stock_recipe_cost(uuid,uuid[],text)', 'execute')
-         and has_function_privilege('authenticated', 'public.stock_plate_costs(uuid,text,integer)', 'execute') as cost_reads_open;
+         and has_function_privilege('authenticated', 'public.stock_plate_costs(uuid,text,integer)', 'execute')
+         and has_function_privilege('authenticated', 'public.stock_recipe_portions(numeric,text)', 'execute') as cost_reads_open;

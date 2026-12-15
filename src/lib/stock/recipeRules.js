@@ -15,7 +15,7 @@
  *   toCompanyLines, lineUnitOptions         the lines editor in the company form
  *   filtersToServer, exportRows             the list
  *   detailsDraft, detailsPatch, recipeFields  the Details tab and create mode
- *   dishPortions, plateLabel, wholeBatchSaleWords  a recipe's Yield as portions (5.12.304, below)
+ *   dishPortions, plateLabel, wholeBatchSaleWords, withKind  a recipe's Yield as portions (5.12.304, below)
  *
  * 5.12.304 (the owner's rule, 14 Dec 2026): a recipe's Yield is how many portions it makes. A sale of
  * 1 takes every line divided by it, and the plate cost (and GP) is the total divided by it
@@ -30,7 +30,8 @@ import { money } from '../currency.js';
 import { conflictRows as itemConflictRows, changeWords as itemChangeWords, valueWords } from './itemPageRules.js';
 import { sitesText } from './siteScope.js';
 import { fmtVenueDate } from '../venueDate.js';
-import { recipePortions, isCountYieldUnit, perPortion } from './costing.js';
+import { recipePortions, salePortions, isCountYieldUnit, perPortion } from './costing.js';
+import { portionsRuleLive } from './portionsRule.js';
 
 const num = (v) => (v == null || v === '' ? null : (Number.isFinite(Number(v)) ? Number(v) : null));
 const round = (v, places = 3) => { const f = 10 ** places; return Math.round(Number(v) * f) / f; };
@@ -299,12 +300,19 @@ export function dishPortions(recipe) {
  * 5.12.304: the words under a batch or prep that a POS product sells when its yield is a weight or
  * volume (10 l): a sale then takes the whole batch, as before, so it is said, never silent. null when
  * the yield is a count (a sale takes 1 of it) or the batch makes exactly 1.
+ * On a database that does not divide a sale by the portions yet (portionsRule.js), a sale takes the
+ * whole batch whatever its yield, a count too, so that is said instead.
  */
-export function wholeBatchSaleWords(recipe) {
+export function wholeBatchSaleWords(recipe, live = portionsRuleLive()) {
   const r = recipe || {};
-  if ((r.kind || 'dish') === 'dish' || isCountYieldUnit(r.yield_unit)) return null;
+  if ((r.kind || 'dish') === 'dish') return null;
   const q = num(r.yield_qty);
-  if (q === 1) return null;
+  const count = isCountYieldUnit(r.yield_unit);
+  if (!live) {
+    if (q == null || q === 1 || (count && recipePortions(q, r.yield_unit) === 1)) return null;
+    return `Each sale takes the whole batch (${round(q, 3)} ${text(r.yield_unit) || 'each'}) until a database update runs.`;
+  }
+  if (count || q === 1) return null;
   return `Each sale takes the whole batch (${q == null ? 1 : round(q, 3)} ${text(r.yield_unit)}). To sell 1 of many, give the batch a count yield, such as 20 each.`;
 }
 
@@ -576,25 +584,29 @@ function siteNameOf(siteById, id) {
 /**
  * One row of the Sites tab from one site of the login's list, the detail read, and (when given) the
  * live costs of stock_recipe_cost keyed by location_id ({ total, per_yield, missing }).
+ * live (5.12.304): whether the database divides a sale by the portions (portionsRule.js; read there
+ * when not given). Before 20270129a a sale takes the whole recipe, so the plate is the whole recipe.
  */
-export function siteRowModel(site, detail, costs = null, headOfficeTarget = null) {
+export function siteRowModel(site, detail, costs = null, headOfficeTarget = null, live = portionsRuleLive()) {
   const recipe = detail?.recipe || {};
   const id = site?.id ?? site?.location_id ?? null;
   const row = (detail?.sites || []).find((s) => s && s.location_id === id) || null;
-  const live = costs && typeof costs.get === 'function' ? costs.get(id) : (costs ? costs[id] : null);
+  const here = costs && typeof costs.get === 'function' ? costs.get(id) : (costs ? costs[id] : null);
   // 5.12.304: GP is on the plate, the recipe total over the portions it makes (what one sale takes):
-  // stock_recipe_cost answers it as plate (worked out here from total on a database before 20270129a);
-  // a dish's daily cost row is already the plate, a batch's is the batch, so its plate is worked out.
+  // stock_recipe_cost answers it as plate. A database before 20270129a answers no plate, and a sale
+  // there takes the whole recipe, so perPortion (live false) gives the total itself. A dish's daily cost
+  // row is the plate on either database, a batch's is the batch, so its plate is worked out.
   const dish = (recipe.kind || 'dish') === 'dish';
   // the daily cost row (and the database's price for target on it) is the plate: a dish, or 1 portion
-  const dailyIsPlate = dish || recipePortions(recipe.yield_qty, recipe.yield_unit) === 1;
-  const total = live && live.total != null ? num(live.total) : null;
-  const livePlate = live && live.total != null ? (num(live.plate) ?? perPortion(total, recipe.yield_qty, recipe.yield_unit)) : null;
-  const plate = live && live.total != null ? livePlate
-    : dish ? num(row?.cost) : perPortion(num(row?.cost), recipe.yield_qty, recipe.yield_unit);
+  // (salePortions: what a sale divides by on this database, 1 before 20270129a)
+  const dailyIsPlate = dish || salePortions(recipe.yield_qty, recipe.yield_unit, live) === 1;
+  const total = here && here.total != null ? num(here.total) : null;
+  const livePlate = here && here.total != null ? (num(here.plate) ?? perPortion(total, recipe.yield_qty, recipe.yield_unit, live)) : null;
+  const plate = here && here.total != null ? livePlate
+    : dish ? num(row?.cost) : perPortion(num(row?.cost), recipe.yield_qty, recipe.yield_unit, live);
   // Cost here: what one sale takes for a dish, or a batch a POS product sells here; else the batch cost
   const sold = dish || !!row?.menu_item_id;
-  const cost = sold ? plate : (live && live.total != null ? total : num(row?.cost));
+  const cost = sold ? plate : (here && here.total != null ? total : num(row?.cost));
   const net = num(row?.sale_price_net);
   const gp = plate != null && net != null && net > 0 ? ((net - plate) / net) * 100 : num(row?.gp_pct);
   // 5.12.204: a recipe with no Target GP of its own is judged against the Head office target for this site
@@ -613,8 +625,8 @@ export function siteRowModel(site, detail, costs = null, headOfficeTarget = null
     salePrice: num(row?.sale_price),
     salePriceNet: net,
     cost,
-    perYield: live ? num(live.per_yield) : num(row?.cost_per_yield),
-    missing: Array.isArray(live?.missing) ? live.missing : [],
+    perYield: here ? num(here.per_yield) : num(row?.cost_per_yield),
+    missing: Array.isArray(here?.missing) ? here.missing : [],
     gpPct: gp,
     target,
     under,
@@ -627,7 +639,7 @@ export function siteRowModel(site, detail, costs = null, headOfficeTarget = null
       : own != null && dailyIsPlate ? (num(row?.price_for_target) ?? priceForTargetGp(plate, target))
         : priceWithVat(priceForTargetGp(plate, target), num(row?.sale_price), net),
     plate,
-    wholeBatchSale: !dish && row?.menu_item_id ? wholeBatchSaleWords(recipe) : null,
+    wholeBatchSale: !dish && row?.menu_item_id ? wholeBatchSaleWords(recipe, live) : null,
     sold7d: num(row?.sold_7d),
     sales7dNet: num(row?.sales_7d_net),
     how: row?.how || null,
@@ -777,6 +789,18 @@ export const exportFileName = (todayIso) => `recipes-${String(todayIso || '').sl
 // ── Details and create ───────────────────────────────────────────────────────
 
 const strOrEmpty = (v) => (v == null ? '' : String(v));
+
+/**
+ * 5.12.304: the Details form after its Kind box changes. A batch or prep made a dish keeps the portions
+ * its yield makes (20 each: 20 portions, 10 l: 1), as a count. While the database does not divide a sale
+ * by the portions yet (live false, portionsRule.js) the Portions box waits, so the new dish is 1 portion:
+ * nothing it cannot show as editable is saved.
+ */
+export function withKind(draft, kind, live = true) {
+  const d = draft || detailsDraft(null);
+  if (kind !== 'dish' || d.kind === 'dish') return { ...d, kind };
+  return { ...d, kind, yield_qty: live ? String(round(recipePortions(d.yield_qty, d.yield_unit), 4)) : '1', yield_unit: 'each' };
+}
 
 /** The Details form from a company recipe row (or nothing: a new recipe). */
 export function detailsDraft(recipe) {

@@ -14,6 +14,11 @@ import {
 } from './recipeRules.js';
 import { plateCosts } from '../msm/msmMargin.js';
 import { mapFile, mapNory, mapMarketMan, csvRowsFor, parseCsv, toStageRows, stageFile, missingWords } from './importMappers.js';
+import { setPortionsRuleLive } from './portionsRule.js';
+
+// The rule as it is once 20270129a has run (the screens ask the database: portionsRule.js). Before it,
+// a sale takes every line once and every figure is the whole recipe: portionsRule.test.js proves that.
+setPortionsRuleLive(true);
 
 const near = (a, b, eps = 1e-9) => Math.abs(Number(a) - Number(b)) < eps;
 

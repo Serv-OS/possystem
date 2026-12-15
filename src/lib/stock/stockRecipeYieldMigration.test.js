@@ -145,7 +145,7 @@ test('each new body is the live body with exactly the listed edits, nothing else
     'made to order is handed the quantity already over the portions (0.5 l of a 10 l batch: 0.05 of its lines)');
 });
 
-test('grants exactly as live: the two reads for signed in logins, the rule and the helper owner only', () => {
+test('grants exactly as live: the two reads for signed in logins, the sale rule owner only, the portions helper open', () => {
   for (const sql of [UP, DOWN]) {
     assert.match(sql, /revoke all on function public\.stock_explode_lines\(uuid, jsonb, text, text\) from public, anon, authenticated, service_role;/);
     assert.match(sql, /revoke all on function public\.stock_co__cost_rows\(uuid\[\], uuid\[\], date\) from public, anon, authenticated, service_role;/);
@@ -153,9 +153,16 @@ test('grants exactly as live: the two reads for signed in logins, the rule and t
     assert.match(sql, /revoke all on function public\.stock_plate_costs\(uuid, text, integer\) from public, anon, authenticated, service_role;/);
     assert.match(sql, /grant execute on function public\.stock_recipe_cost\(uuid, uuid\[\], text\) to authenticated;/);
     assert.match(sql, /grant execute on function public\.stock_plate_costs\(uuid, text, integer\) to authenticated;/);
-    assert.equal(count(sql, 'grant execute'), 2, 'nothing else is granted');
   }
-  assert.match(UP, /revoke all on function public\.stock_recipe_portions\(numeric, text\) from public, anon, authenticated, service_role;/);
+  assert.equal(count(DOWN, 'grant execute'), 2, 'the rollback grants what live has, nothing else');
+  // 5.12.304: the new helper is open to signed in logins (never anon): the screens ask it whether this
+  // file has run (src/lib/stock/portionsRule.js). It reads no table. That is the one grant added.
+  assert.match(UP, /revoke all on function public\.stock_recipe_portions\(numeric, text\) from public, anon, authenticated, service_role;\ngrant execute on function public\.stock_recipe_portions\(numeric, text\) to authenticated;/);
+  assert.equal(count(UP, 'grant execute'), 3, 'the two reads and the portions helper, nothing else');
+  assert.doesNotMatch(statementOf(UP, 'stock_recipe_portions'), /security definer|\bfrom\b/i, 'the helper reads nothing and runs as the caller');
+  // the check row: the sale rule closed, the helper closed to anon, open to signed in logins
+  assert.match(UP, /not has_function_privilege\('anon', 'public\.stock_recipe_portions\(numeric,text\)', 'execute'\) as explode_closed,/);
+  assert.match(UP, /and has_function_privilege\('authenticated', 'public\.stock_recipe_portions\(numeric,text\)', 'execute'\) as cost_reads_open;/);
   // the same grants the source files gave
   assert.match(DRAINER, /revoke all on function public\.stock_explode_lines\(uuid, jsonb, text, text\) from public, anon, authenticated, service_role;/);
   assert.match(NATIVE2, /grant execute on function public\.stock_recipe_cost\(uuid, uuid\[\], text\) to authenticated;/);

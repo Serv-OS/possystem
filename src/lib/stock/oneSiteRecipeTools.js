@@ -18,12 +18,21 @@
  *   unlinkedDishes(recipes)      dish recipes with no POS product (copies and sizes start here)
  *   portionsShown(draft)         the Portions box of a dish (its Yield as the portions a sale divides by)
  *   portionsInput(v)             what the Portions box may save
- *   costingDraft(draft)          a draft fit to cost while a person types (blank Usable % 100, blank portions 1)
+ *   costingDraft(draft, live)    a draft fit to cost while a person types (blank Usable % 100, blank portions 1;
+ *                                1 portion while the database does not divide a sale by the portions)
  *   siteLineCost(line, comp, ctx) the '= cost' beside a line: over its Usable %, as the plate adds it
+ *   allPortionsLabel(portions)   the stat beside Plate cost when a dish makes more than 1 portion
+ *   keepOpen(draft)              what a reload keeps open after a tool changes saved recipes
+ *   holdsUnsavedChanges(...)     true when the open recipe holds changes that are not saved
+ *   SWAP_WAITS                   the words when Swap waits for a save
+ *   sizesNoteWords(kind)         the words of the one site Make sizes box
+ *   sizesDoneWords(n, kind)      the toast after Make sizes on one site
+ *   cloneProblemWords(detail, name) why a recipe cannot be copied as it is, in words
  */
 
-import { cloneFields, editorLinesOf, toCompanyLines } from './recipeRules.js';
+import { cloneFields, editorLinesOf, toCompanyLines, recipeFields, detailsDraft, sizesMadeWords } from './recipeRules.js';
 import { recipePortions, componentUnitCost } from './costing.js';
+import { portionsRuleLive } from './portionsRule.js';
 import { toBase } from './uom.js';
 
 const text = (v) => (v == null ? '' : String(v).trim());
@@ -71,11 +80,22 @@ export function portionsInput(v) {
   return { value: n, error: null };
 }
 
-/** A draft fit to cost while a person types: blank Usable % read as 100, and a dish's blank or 0 portions as 1. */
-export function costingDraft(draft) {
+/**
+ * A draft fit to cost while a person types: blank Usable % read as 100, and a dish's blank or 0 portions
+ * as 1. live (portionsRule.js): on a database that does not divide a sale by the portions yet, a sale
+ * takes every line once, so a dish costs as 1 portion there (its plate is the whole recipe).
+ */
+export function costingDraft(draft, live = portionsRuleLive()) {
   const d = withUsableDefaults(draft);
-  if (!d || (d.recipeType || 'MENU') !== 'MENU' || !portionsInput(d.yieldQty).error) return d;
+  if (!d || (d.recipeType || 'MENU') !== 'MENU') return d;
+  if (live && !portionsInput(d.yieldQty).error) return d;
   return { ...d, yieldQty: 1, yieldUnit: 'each' };
+}
+
+/** 5.12.304: the stat beside Plate cost when a dish makes more than 1 portion: 'Cost of all 4 portions'. */
+export function allPortionsLabel(portions) {
+  const p = Math.round(Number(portions) * 1000) / 1000;
+  return `Cost of all ${p} portions`;
 }
 
 /**
@@ -136,6 +156,65 @@ export function draftIsSaved(draft, saved, savedShelf = null) {
   const a = (draft.lines || []).filter((l) => Number(l.qty) > 0).map(lineKey);
   const b = (saved.lines || []).filter((l) => Number(l.qty) > 0).map(lineKey);
   return a.length === b.length && a.every((k, i) => k === b[i]);
+}
+
+/**
+ * What a reload keeps open after a tool changed saved recipes (Swap, Make sizes, Save): the open dish
+ * by its POS product, else the open recipe by its id; undefined when nothing saved is open. The reload
+ * then puts the saved recipe on screen, so the screen never holds lines older than the database (a
+ * Save of those would put a swapped ingredient back).
+ */
+export function keepOpen(draft) {
+  if (!draft) return undefined;
+  if ((draft.recipeType || 'MENU') === 'MENU' && draft.menuItemId) return { menuItemId: String(draft.menuItemId) };
+  return draft.id ? { recipeId: draft.id } : undefined;
+}
+
+/**
+ * True when the open recipe is saved and the screen holds changes to it that are not saved yet. A new
+ * recipe (no id) is never touched by a tool that changes saved recipes, so it does not count.
+ */
+export function holdsUnsavedChanges(draft, saved, savedShelf = null) {
+  if (!draft?.id) return false;
+  return !draftIsSaved(draft, saved, savedShelf);
+}
+
+/** The words when Swap an ingredient waits: it changes saved recipes, and the open one holds changes. */
+export const SWAP_WAITS = 'Save this recipe first, or pick another. Swap an ingredient changes saved recipes, and this one has changes that are not saved.';
+
+/**
+ * The words of the Make sizes box on the one site screen. A one site company has no Sites tab: a dish
+ * size is sold as a POS product picked under Recipes with no POS product yet; a prep or batch size
+ * needs the made item it produces, picked under Prep.
+ */
+export function sizesNoteWords(kind) {
+  return (kind || 'dish') === 'dish'
+    ? 'Each size becomes its own recipe with every amount scaled by its factor. Pick the POS product each one sells as under Recipes with no POS product yet.'
+    : 'Each size becomes its own prep recipe with every amount scaled by its factor. Then open each one under Prep, pick the made item it produces and save it.';
+}
+
+/** The toast after Make sizes on the one site screen: where each size waits and what it needs. */
+export function sizesDoneWords(n, kind) {
+  return (kind || 'dish') === 'dish'
+    ? `${sizesMadeWords(n)} Each waits under Recipes with no POS product yet.`
+    : `${sizesMadeWords(n)} Open each one under Prep, pick the made item it produces and save it.`;
+}
+
+/**
+ * Why a recipe cannot be copied as it is, in words; null when it can. The same check cloneFields makes
+ * (the Details rules on a copy named name), so the words say exactly what stops the copy: most often a
+ * prep or batch (a size made on one site) that has no made item yet.
+ */
+export function cloneProblemWords(detail, name = '') {
+  const r = detail?.recipe;
+  if (!r) return 'This recipe is not read yet. Reload the page and try again.';
+  const d = detailsDraft(r);
+  d.name = String(name ?? '').trim() || `${r.name || 'Recipe'} (copy)`;
+  d.msm_product_id = null;
+  const { error } = recipeFields(d);
+  if (!error) return null;
+  if ((r.kind || 'dish') !== 'dish' && !r.output_item_id) return 'This recipe makes no item yet. Pick the made item it produces and save it, then clone it.';
+  return `This recipe cannot be copied yet. ${error}`;
 }
 
 /** Dish recipes with no POS product yet (a copy or a size starts here), by name. */

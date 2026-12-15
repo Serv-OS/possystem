@@ -12,7 +12,13 @@ import { recipeFields, detailsDraft, detailsPatch, swapSpec } from './recipeRule
 import {
   shelfLifeInput, usablePctInput, withUsableDefaults, unusablePctLine, toolsFor, draftIsSaved, unlinkedDishes, linkableProducts,
   cloneSites, cloneRequest, cloneDoneWords, portionsShown, portionsInput, costingDraft, siteLineCost,
+  keepOpen, holdsUnsavedChanges, SWAP_WAITS, allPortionsLabel, sizesNoteWords, sizesDoneWords, cloneProblemWords,
 } from './oneSiteRecipeTools.js';
+import { setPortionsRuleLive } from './portionsRule.js';
+
+// The rule as it is once 20270129a has run (the screens ask the database: portionsRule.js). Before it,
+// a sale takes every line once: portionsRule.test.js proves the screens follow that.
+setPortionsRuleLive(true);
 
 const SRC = new URL('../../', import.meta.url);
 const read = (p) => fs.readFileSync(new URL(p, SRC), 'utf8');
@@ -21,6 +27,8 @@ const TOOLS_FILE = read('backoffice/sections/produce/OneSiteRecipeTools.jsx');
 const CLONE_FILE = read('backoffice/sections/produce/OneSiteCloneModal.jsx');
 const DETAILS_FILE = read('backoffice/sections/produce/RecipeDetailsTab.jsx');
 const OPTIONS_FILE = read('backoffice/sections/produce/RecipeOptionsEditor.jsx');
+const SIZES_FILE = read('backoffice/sections/produce/MakeSizesModal.jsx');
+const MISSING_FILE = read('backoffice/sections/produce/RecipeMissing.jsx');
 
 const LOC = '11111111-0000-4000-8000-000000000001';
 const ITEM = '22222222-0000-4000-8000-000000000001';
@@ -127,7 +135,11 @@ test('Options: shown under a saved dish only, through the company editor and sto
   assert.equal(toolsFor({ id: 's1', companyRef: CO, recipeType: 'PREP' }, detail).options, false);
   assert.equal(toolsFor({ id: 's1', companyRef: CO, recipeType: 'MENU' }, null).saved, false, 'no company read, no tools');
   assert.equal(toolsFor({ id: 's1', companyRef: null, recipeType: 'MENU' }, detail).saved, false, 'a recipe with no company record has none');
-  assert.match(TOOLS_FILE, /<RecipeOptionsEditor detail=\{detail\} editable=\{!locked\} reload=\{onChanged\} oneSite \/>/);
+  // a saved option rule refreshes only the company read: the recipe on screen (and any change to it that
+  // is not saved) stays as it is (review: a reload of the screen put the saved row over unsaved edits)
+  assert.match(TOOLS_FILE, /<RecipeOptionsEditor detail=\{detail\} editable=\{!locked\} reload=\{onDetailChanged\} oneSite \/>/);
+  assert.doesNotMatch(TOOLS_FILE, /reload=\{onChanged\}/);
+  assert.match(SITE_FILE, /onDetailChanged=\{\(\) => setDetailTick\(t => t \+ 1\)\}/, 'the company read only, never setDraft');
   assert.match(TOOLS_FILE, />Options<\/Btn>/);
   const c = fakeClient();
   await createStockApi(c).saveOptionRule({ recipe_id: CO, kind: 'replace', option_name: 'Oat milk' }, null);
@@ -141,7 +153,7 @@ test('Options: shown under a saved dish only, through the company editor and sto
 // ── 4. Make sizes ───────────────────────────────────────────────────────────────────────────────
 
 test('Make sizes: the company modal, waiting for a save, through stock_make_sizes', async () => {
-  assert.match(TOOLS_FILE, /<MakeSizesModal detail=\{detail\}/);
+  assert.match(TOOLS_FILE, /<MakeSizesModal detail=\{detail\} oneSite /);
   assert.match(TOOLS_FILE, /disabled=\{waits \|\| !\(detail\?\.lines \|\| \[\]\)\.length\} onClick=\{\(\) => setModal\('sizes'\)\}/);
   const c = fakeClient();
   const r = await createStockApi(c).makeSizes(CO, [{ name: 'Large', factor: 1.4 }], 3);
@@ -183,6 +195,33 @@ test('Clone: a copy with every line, on the one site, sold as a POS product with
   assert.match(TOOLS_FILE, /<OneSiteCloneModal detail=\{detail\} siteId=\{siteId\}/);
 });
 
+test('Clone: one reload opens the copy, and the newest reload always wins', () => {
+  // review: onChanged() and onOpenRecipe() both reloaded, unawaited, so the screen could land on the original
+  assert.match(TOOLS_FILE, /onDone=\{\(companyRef\) => \{ setModal\(null\); onOpenRecipe\?\.\(companyRef\); \}\}/);
+  assert.doesNotMatch(TOOLS_FILE, /onChanged\?\.\(\); onOpenRecipe/);
+  assert.match(SITE_FILE, /onOpenRecipe=\{\(companyRef\) => reload\(\{ companyRef \}\)\}/);
+  // the reload counts itself and an older answer never lands over a newer one
+  assert.match(SITE_FILE, /const reloadSeq = useRef\(0\);/);
+  assert.match(SITE_FILE, /const seq = \+\+reloadSeq\.current;/);
+  const body = SITE_FILE.slice(SITE_FILE.indexOf('const reload = useCallback'), SITE_FILE.indexOf('}, [locId]);'));
+  assert.ok(body.indexOf('if (seq !== reloadSeq.current) return;') > body.indexOf('await Promise.all('), 'checked after the reads come back');
+  assert.ok(body.indexOf('if (seq !== reloadSeq.current) return;') < body.indexOf('setRecipes('), 'and before anything is set');
+});
+
+test('Clone: a recipe that cannot be copied says why, in words', () => {
+  assert.equal(cloneProblemWords(dishDetail(), 'Margherita 2'), null, 'a dish copies');
+  // a size made on one site from a prep has no made item yet: the words say what to do
+  const size = { recipe: { id: CO, name: 'Dough (Large)', kind: 'prep', output_item_id: null, yield_qty: 7, yield_unit: 'kg' }, lines: [] };
+  assert.equal(cloneRequest(size, 'Dough 2', LOC), null);
+  assert.equal(cloneProblemWords(size, 'Dough 2'), 'This recipe makes no item yet. Pick the made item it produces and save it, then clone it.');
+  const bad = { recipe: { ...dishDetail().recipe, portion_weight_g: -5 } };
+  assert.equal(cloneRequest(bad, '', LOC), null);
+  assert.equal(cloneProblemWords(bad, ''), 'This recipe cannot be copied yet. Portion weight is 0 or more.');
+  assert.equal(cloneProblemWords(null, 'x'), 'This recipe is not read yet. Reload the page and try again.');
+  assert.match(CLONE_FILE, /setProblem\(cloneProblemWords\(detail, name\) \|\| /);
+  assert.doesNotMatch(CLONE_FILE, /check it first/);
+});
+
 test('Clone and Make sizes make a dish with no POS product: the screen lists it and lets it be sold as one', () => {
   const recipes = [
     { id: 'a', recipeType: 'MENU', menuItemId: null, name: 'Zed' },
@@ -202,7 +241,7 @@ test('Clone and Make sizes make a dish with no POS product: the screen lists it 
 // ── 6. Swap an ingredient ───────────────────────────────────────────────────────────────────────
 
 test('Swap an ingredient: the company dialog, from the Recipes header, through stock_swap_ingredient', async () => {
-  assert.match(SITE_FILE, /Swap an ingredient<\/Btn>/);
+  assert.match(SITE_FILE, /<Btn kind="soft" onClick=\{openSwap\}>Swap an ingredient<\/Btn>/);
   assert.match(SITE_FILE, /<SwapIngredientModal orgId=\{sc\.orgId\}/);
   const spec = swapSpec({ mode: 'swap', fromItemId: ITEM, toItemId: '22222222-0000-4000-8000-000000000002', scope: 'all', recipes: [], amountHow: 'qty', qty: '', unit: '', factor: '', recipeIds: [] });
   assert.equal(spec.error, null);
@@ -212,11 +251,44 @@ test('Swap an ingredient: the company dialog, from the Recipes header, through s
   assert.equal(c.calls[0].args.p_preview, true, 'a preview first');
 });
 
+test('Swap an ingredient: the open recipe is read again after the swap, and Swap waits while it holds changes', () => {
+  // review: after a swap reload() left the open draft with the old ingredient, and the next Save put it back
+  assert.match(SITE_FILE, /onDone=\{\(\) => \{ setSwapOpen\(false\); reload\(keepOpen\(draft\)\); \}\}/);
+  assert.doesNotMatch(SITE_FILE, /setSwapOpen\(false\); reload\(\); /);
+  // keepOpen: the open dish by its POS product, else the open recipe by its id, else nothing to keep
+  assert.deepEqual(keepOpen({ recipeType: 'MENU', id: 's1', menuItemId: 42 }), { menuItemId: '42' });
+  assert.deepEqual(keepOpen({ recipeType: 'MENU', id: 's1', menuItemId: null }), { recipeId: 's1' }, 'a dish with no POS product yet');
+  assert.deepEqual(keepOpen({ recipeType: 'PREP', id: 'p1', menuItemId: null }), { recipeId: 'p1' });
+  assert.equal(keepOpen({ recipeType: 'PREP', name: 'New' }), undefined, 'a new recipe: nothing saved to keep');
+  assert.equal(keepOpen(null), undefined);
+  // the reload with that key puts the saved recipe (the swapped line) back on screen
+  assert.match(SITE_FILE, /if \(keep\?\.menuItemId\) \{ const r = \(recs \|\| \[\]\)\.find\(x => String\(x\.menuItemId\) === String\(keep\.menuItemId\)\); if \(r\) \{ setDraft\(structuredClone\(r\)\);/);
+  assert.match(SITE_FILE, /else if \(keep\?\.recipeId\) \{ const r = \(recs \|\| \[\]\)\.find\(x => x\.id === keep\.recipeId\); if \(r\) \{ setDraft\(structuredClone\(r\)\);/);
+  // Save, Make sizes and Swap keep the open recipe the same way
+  assert.match(SITE_FILE, /await reload\(keepOpen\(\{ \.\.\.draft, id: rid \}\)\);/);
+  assert.match(SITE_FILE, /onChanged=\{\(\) => reload\(keepOpen\(draft\)\)\}/);
+  // Swap waits while the open recipe holds changes that are not saved: they would be lost, or undo the swap
+  const saved = { id: 's1', name: 'Pizza', yieldQty: 1, yieldUnit: 'each', wastagePct: 0, gpTargetPct: 70, method: null, outputItemId: null, menuItemId: 'm1',
+    lines: [{ componentItemId: ITEM, qty: 1, unit: 'each', usablePct: 100 }] };
+  assert.equal(holdsUnsavedChanges(structuredClone(saved), saved), false);
+  assert.equal(holdsUnsavedChanges({ ...structuredClone(saved), name: 'Pizza 2' }, saved), true);
+  assert.equal(holdsUnsavedChanges({ recipeType: 'MENU', name: 'New', lines: [{ componentItemId: ITEM, qty: 1 }] }, null), false, 'a new recipe is not touched by a swap');
+  assert.equal(holdsUnsavedChanges(null, saved), false);
+  assert.match(SITE_FILE, /if \(holdsUnsavedChanges\(draft, recipes\.find\(x => x\.id === draft\?\.id\), detailShelf\)\) \{ showToast\?\.\(SWAP_WAITS, 'warning'\); return; \}/);
+  assert.match(SWAP_WAITS, /^Save this recipe first/);
+});
+
 // ── 7. Recipe missing ───────────────────────────────────────────────────────────────────────────
 
 test('Recipe missing: a third mode on the one site screen, the company list through stock_recipe_missing', async () => {
   assert.match(SITE_FILE, /\['missing', 'Recipe missing'\]/);
   assert.match(SITE_FILE, /<RecipeMissing \/>/);
+  // review: with no company read the list showed Loading for ever. The tab shows only with a company,
+  // and the list says it could not be read when it has none
+  assert.match(SITE_FILE, /\.\.\.\(sc\.orgId \? \[\['missing', 'Recipe missing'\]\] : \[\]\)/);
+  assert.match(SITE_FILE, /\{mode === 'missing' && sc\.orgId && \(/);
+  assert.match(MISSING_FILE, /\{!orgId \? <div style=\{card\}><EmptyLine>\{NO_COMPANY_WORDS\}<\/EmptyLine><\/div> : loading \?/);
+  assert.match(MISSING_FILE, /export const NO_COMPANY_WORDS = 'This list could not be read\. Reload the page to try again\.';/);
   assert.match(SITE_FILE, /mode === 'missing' && id !== 'missing'\) reload\(\)/, 'back on Dishes the list is read again, so a new link shows');
   const c = fakeClient();
   await createStockApi(c).recipeMissing({ orgId: 'o1', sites: [LOC] });
@@ -302,7 +374,7 @@ test('Dish Yield: the one site Portions box shows what a sale divides by and ref
 });
 
 test('Dish Yield: the Details tab and the one site dish form both ask for the portions a recipe makes', () => {
-  assert.match(DETAILS_FILE, /<Field label="Portions this recipe makes" hint="A sale takes 1 portion: each ingredient amount divided by this number\.">/);
+  assert.match(DETAILS_FILE, /<Field label="Portions this recipe makes" hint=\{yieldLive \? 'A sale takes 1 portion: each ingredient amount divided by this number\.' : PORTIONS_WAIT_WORDS\}>/);
   assert.match(DETAILS_FILE, /onChange=\{\(e\) => onChange\?\.\(\{ \.\.\.d, yield_qty: e\.target\.value, yield_unit: 'each' \}\)\}/, 'typing portions saves a count');
   assert.match(DETAILS_FILE, /\{made \? \(\s+<Field label="Yield" hint="How much one batch makes \(10 l, 20 each\)\.">/, 'a batch or prep keeps its Yield and unit');
   assert.doesNotMatch(DETAILS_FILE, /A dish is 1 plate unless it makes more/);
@@ -315,13 +387,50 @@ test('Dish Yield: the Details tab and the one site dish form both ask for the po
   // the plate cost and GP read the plate (1 portion), never the whole recipe
   assert.match(SITE_FILE, /const plate = draft\.recipeType === 'MENU' \? cost\?\.plateCost : cost\?\.costPerYieldBase;/);
   assert.match(SITE_FILE, /const plate = c && !c\.error \? c\.plateCost : null;/);
-  assert.doesNotMatch(SITE_FILE, /\.totalCost\b/);
+  // the whole recipe shows only as its own stat, beside the plate, when the dish makes more than 1 portion
+  assert.equal((SITE_FILE.match(/\.totalCost\b/g) || []).length, 1, 'only in the Cost of all portions stat');
+  assert.match(SITE_FILE, /\{cost\?\.portions != null && cost\.portions !== 1 && stat\(allPortionsLabel\(cost\.portions\), money\(cost\.totalCost, cur\)\)\}/);
+});
+
+test('Dish Yield: the one site dish shows what all its portions cost, beside the plate', () => {
+  // review: a dish of 4 portions showed only the plate; the Lasagne's 4 lines cost 15.36, its plate 3.84
+  assert.equal(allPortionsLabel(4), 'Cost of all 4 portions');
+  assert.equal(allPortionsLabel(2.5), 'Cost of all 2.5 portions');
+  assert.equal(allPortionsLabel(1 / 3), 'Cost of all 0.333 portions');
+  const ctx = { itemsById: { beef: { id: 'beef', kind: 'PURCHASED', baseUnit: 'g', currentCost: 0.01, itemConversions: [] } } };
+  const c = recipeCost({ yieldQty: 4, yieldUnit: 'each', wastagePct: 0, lines: [{ componentItemId: 'beef', qty: 1536, unit: 'g' }] }, ctx);
+  assert.equal(Math.round(c.totalCost * 100) / 100, 15.36, 'the stat: all 4 portions');
+  assert.equal(Math.round(c.plateCost * 100) / 100, 3.84, 'Plate cost: 1 portion');
+  assert.equal(c.portions, 4);
+});
+
+// ── Make sizes and Clone on one site: words that say what to do next ────────────────────────────
+
+test('Make sizes on one site: no Sites tab in the words, and a prep size is told to pick its made item', () => {
+  // review: the box told a one site company to link each size on a Sites tab it does not have
+  assert.doesNotMatch(sizesNoteWords('dish'), /Sites tab/);
+  assert.match(sizesNoteWords('dish'), /Recipes with no POS product yet/);
+  assert.match(sizesNoteWords('prep'), /under Prep, pick the made item it produces and save it/);
+  assert.match(sizesNoteWords('batch'), /pick the made item/);
+  assert.match(SIZES_FILE, /export default function MakeSizesModal\(\{ detail, onDone, onClose, oneSite = false \}\)/);
+  assert.match(SIZES_FILE, /const note = oneSite \? sizesNoteWords\(recipe\.kind\) : NOTE;/);
+  assert.match(SIZES_FILE, /sub=\{note\}/);
+  assert.match(SIZES_FILE, /Link each to its POS product on the Sites tab\./, 'the many sites words stay as they were');
+  // the toast after it says where each size waits and what it needs
+  assert.equal(sizesDoneWords(2, 'dish'), '2 sizes made. Each waits under Recipes with no POS product yet.');
+  assert.equal(sizesDoneWords(1, 'prep'), '1 size made. Open each one under Prep, pick the made item it produces and save it.');
+  assert.match(TOOLS_FILE, /say\(sizesDoneWords\(\(res\?\.recipes \|\| \[\]\)\.length, kind\), kind === 'dish' \? 'success' : 'warning'\)/);
+  // the Prep list names a size that has no made item yet, and the save asks for one in words
+  assert.match(SITE_FILE, /'No made item yet: open it and pick one'/);
+  assert.doesNotMatch(SITE_FILE, /→ \{itemName\(r\.outputItemId\)\}/);
+  assert.match(SITE_FILE, /if \(draft\.recipeType !== 'MENU' && !draft\.outputItemId\) \{ showToast\?\.\(`Choose the made item this \$\{draft\.recipeType === 'BATCH' \? 'batch' : 'prep'\} produces, then save\.`, 'error'\); return; \}/);
 });
 
 // ── no long dashes in anything a person reads, no "till" ────────────────────────────────────────
 
 test('the new files say POS, never till, and carry no long dashes', () => {
-  for (const [name, text] of [['tools', TOOLS_FILE], ['clone', CLONE_FILE], ['rules', read('lib/stock/oneSiteRecipeTools.js')]]) {
+  for (const [name, text] of [['tools', TOOLS_FILE], ['clone', CLONE_FILE], ['rules', read('lib/stock/oneSiteRecipeTools.js')],
+    ['portions rule', read('lib/stock/portionsRule.js')], ['portions hook', read('backoffice/sections/produce/usePortionsRule.js')]]) {
     assert.doesNotMatch(text, /[–—]/, `${name}: no em or en dash`);
     assert.doesNotMatch(text, /\btill\b/i, `${name}: no till`);
   }

@@ -30,6 +30,7 @@ import { useStore } from '../../../../store';
 import { stockApi } from '../../../../lib/stock/stockApi';
 import { pollJobs } from '../../../../lib/stock/companyData';
 import { parseCsv, detectSource, mapFile, stageFile, chunk, missingWords, unusedWords, fileRowOf } from '../../../../lib/stock/importMappers';
+import { askPortionsRule } from '../../produce/usePortionsRule';
 import {
   importCountWords, importKey, importKindsWords, importProblems, importProgressWords, stageWithSupplier, IMPORT_WAITING,
 } from '../../../../lib/stock/itemListRules';
@@ -120,7 +121,9 @@ export default function ImportModal({ orgId, sites, kind = null, source = null, 
     if (wanted && missing.length) { fail(missingWords(missing, unitPicks.code)); return; }
     setFound(importKindsWords(order));
     setUnknown(mapped.unknown || []);
-    const read = stageFile(mapped, { siteIdByName: sc.sites, currency: unitPicks.code });
+    // 5.12.304: a dish of 4 portions is saved as 4 portions only once the database divides a sale by them
+    const portionsLive = await askPortionsRule();
+    const read = stageFile(mapped, { siteIdByName: sc.sites, currency: unitPicks.code, portionsLive });
     setReadProblems(read.problems || []);
     setFileCounts(read.counts || {});
     const rows = stageWithSupplier(read.rows, supplier);
