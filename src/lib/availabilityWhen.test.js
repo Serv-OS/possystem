@@ -54,7 +54,7 @@ test('changes apply from the week after the later of this week and the last publ
 
 test('the words follow the venue and carry no dashes', () => {
   assert.equal(changesFromWords('2026-11-23', 'GBP'), 'Changes apply from Mon, 23 Nov 2026, the next rota period. Weeks already on the rota keep your current availability.');
-  assert.equal(changesFromWords('2026-11-23', { currency: 'USD' }), 'Changes apply from Mon, Nov 23, 2026, the next rota period. Weeks already on the rota keep your current availability.');
+  assert.equal(changesFromWords('2026-11-23', { currency: 'USD' }), 'Changes apply from Mon, Nov 23, 2026, the next schedule period. Weeks already on the schedule keep your current availability.');
   assert.equal(changesFromWords(''), '');
   const dash = new RegExp(String.fromCharCode(0x2013) + '|' + String.fromCharCode(0x2014));
   assert.ok(!dash.test(changesFromWords('2026-11-23', 'USD')));

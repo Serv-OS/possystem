@@ -167,7 +167,7 @@ test('the screens: the Stock line only from a function with the feature, the car
   assert.ok(surface.includes('const note = stockNote(reason);'));
   assert.ok(surface.includes('return note ? <div') && surface.includes(': null;'), 'no block and no reason draws nothing: never a wrong label');
   // the venue screen: the eighth card, after Labour, hidden without a block
-  const labourAt = reports.indexOf('<LabourCard labour={detail.labour} m={m} />');
+  const labourAt = reports.indexOf('<LabourCard currency={currency} labour={detail.labour} m={m} />');
   const stockAt = reports.indexOf('<StockCard stock={detail.stock} reason={detail.stock_reason} currency={currency} />');
   assert.ok(labourAt > 0 && stockAt > labourAt, 'Stock is the card after Labour');
   assert.ok(reports.includes('title="Stock"'));

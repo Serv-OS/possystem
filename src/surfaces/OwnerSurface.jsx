@@ -76,6 +76,7 @@ import { money, toneColor, periodChip, periodChipOn } from './owner/style';
 import { headOfficeLineView } from '../lib/headOffice';
 import { localeTimeString } from '../../supabase/functions/_shared/venueDates.js';
 import { getActiveCurrencyCode } from '../lib/currency';
+import { venueWord } from '../lib/venueWords.js';
 
 /** A refresh that has not answered by now is never going to (a woken phone). */
 const LOAD_TIMEOUT_MS = 15000;
@@ -516,13 +517,13 @@ function GroupCard({ g, shown, basis, multi, mixed, onOpen, bar }) {
       <MixBar bar={bar} size="group"/>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 8, marginTop: 14 }}>
         <Mini label="Orders" value={rv.orders} />
-        <Mini label="Labour" value={rv.labour_pct != null ? `${rv.labour_pct}%` : '-'} tone={rv.labour_pct > 35 ? 'var(--red)' : 'var(--t1)'} />
+        <Mini label={venueWord('Labour', cur)} value={rv.labour_pct != null ? `${rv.labour_pct}%` : '-'} tone={rv.labour_pct > 35 ? 'var(--red)' : 'var(--t1)'} />
         <Mini label="Live now" value={rv.live_orders} />
         <Mini label="On floor" value={rv.open_tables} />
       </div>
       {/* 5.12.56: head office salaries, its own line: never shared across the venues, never in Labour above. */}
       {(() => {
-        const ho = headOfficeLineView(r?.head_office, rv.period === 'today');
+        const ho = headOfficeLineView(r?.head_office, rv.period === 'today', cur);
         return ho ? (
           <div style={{ fontSize: 12.5, color: 'var(--t2)', marginTop: 12, display: 'flex', justifyContent: 'space-between', gap: 10 }}>
             <span style={{ fontWeight: 700 }}>Head office</span>
@@ -601,7 +602,7 @@ function VenueCard({ l, showName, period, basis, showDates, onOpen, bar, stockOn
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 8, marginTop: 14 }}>
         <Stat label="Orders" value={t.orders} />
         <Stat label="Avg check" value={money(vs.avg, l.currency, 2)} />
-        <Stat label="Labour" value={t.labour_pct != null ? `${t.labour_pct}%` : '-'} tone={t.labour_pct > 35 ? 'var(--red)' : undefined} />
+        <Stat label={venueWord('Labour', l.currency)} value={t.labour_pct != null ? `${t.labour_pct}%` : '-'} tone={t.labour_pct > 35 ? 'var(--red)' : undefined} />
       </div>
 
       {/* v5.11.92: the Stock line, from the function's stock block; the reason in grey when it has none. */}

@@ -38,6 +38,7 @@ import { ChatTab } from '../staff/StaffChat';
 import { useTeamChat } from '../staff/useTeamChat';
 import { staffChatSource } from '../staff/chatSource';
 import { unregisterPush } from '../lib/pushRegister';
+import { venueWord } from '../lib/venueWords.js';
 
 const glass = { padding: '14px 16px', borderRadius: 16 };
 
@@ -425,7 +426,7 @@ function ShiftsTab({ snap, onChanged }) {
           device in a plain browser (see ClockCard). */}
       <ClockCard call={withJwt} venueFallbackName={snap?.staff?.location_name} />
       {!shifts.length
-        ? <div className="sv-glass" style={glass}>No published shifts in the next two weeks. When the rota is published, they show here.</div>
+        ? <div className="sv-glass" style={glass}>No published shifts in the next two weeks. When the {venueWord('rota', snap?.region)} is published, they show here.</div>
         : shifts.map((s, i) => (
           <div key={s.id || i} className="sv-glass" style={glass}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -450,8 +451,8 @@ function ShiftsTab({ snap, onChanged }) {
           </div>
         ))}
       {swapMsg && <div className="sv-glass" style={{ ...glass, color: 'var(--grn)', fontSize: 13, fontWeight: 700 }}>{swapMsg}</div>}
-      <SwapsSection swaps={snap?.swaps} locale={LOCALE} call={withJwt} onChanged={onChanged} />
-      {snap?.swaps && <AvailabilityCard key={JSON.stringify(snap?.availability?.perDay || [])} availability={snap?.availability} call={withJwt} onChanged={onChanged} />}
+      <SwapsSection swaps={snap?.swaps} locale={LOCALE} venue={snap?.region} call={withJwt} onChanged={onChanged} />
+      {snap?.swaps && <AvailabilityCard key={JSON.stringify(snap?.availability?.perDay || [])} availability={snap?.availability} venue={snap?.region} call={withJwt} onChanged={onChanged} />}
 
       {/* ── Time off ── */}
       <div className="sv-glass" style={{ ...glass, marginTop: 6 }}>
@@ -836,7 +837,7 @@ function MeTab({ snap, onSaved, chat }) {
         {editing !== 'details' ? (
           <div style={{ fontSize: 12.5, color: 'var(--t2)', lineHeight: 1.6 }}>
             {me.address || 'No address on file'}<br />
-            {addressIncomplete(me.address, country) && <><span style={{ color: 'var(--amber)', fontWeight: 700 }}>Your address has no postcode. Tap Edit and add it: payroll needs it.</span><br /></>}
+            {addressIncomplete(me.address, country) && <><span style={{ color: 'var(--amber)', fontWeight: 700 }}>Your address has no {venueWord('postcode', { country })}. Tap Edit and add it: payroll needs it.</span><br /></>}
             Emergency contact: {me.emergencyContact?.name ? `${me.emergencyContact.name} (${me.emergencyContact.relationship || 'contact'}) ${me.emergencyContact.phone || ''}` : 'none on file'}<br />
             {/* 5.12.85: their own date of birth and ID number (support ticket 20 Nov 2026: never shown before). */}
             Date of birth: {me.dob ? fmtDob(me.dob) : 'not on file'}
@@ -906,11 +907,11 @@ function MeTab({ snap, onSaved, chat }) {
         <RowHead title="Bank details" onEdit={() => { setForm({ sortCode: '', account: '', accountName: me.bankAccountName || '' }); setEditing(editing === 'bank' ? null : 'bank'); }} open={editing === 'bank'} />
         {editing !== 'bank' ? (
           <div style={{ fontSize: 12.5, color: 'var(--t2)' }}>
-            {me.bankMasked ? <>Account ending <b className="mono">{String(me.bankMasked).slice(-4)}</b> · sort code <b className="mono">{me.bankSortCode}</b>{me.bankAccountName ? <> · {me.bankAccountName}</> : null}</> : 'No bank details on file — add them so you can be paid.'}
+            {me.bankMasked ? <>Account ending <b className="mono">{String(me.bankMasked).slice(-4)}</b> · {venueWord('sort code', { country })} <b className="mono">{me.bankSortCode}</b>{me.bankAccountName ? <> · {me.bankAccountName}</> : null}</> : 'No bank details on file — add them so you can be paid.'}
           </div>
         ) : (
           <div>
-            <Field label="Sort code" value={form.sortCode} onChange={e => setForm(f => ({ ...f, sortCode: e.target.value }))} inputMode="numeric" placeholder="00-00-00" />
+            <Field label={venueWord('Sort code', { country })} value={form.sortCode} onChange={e => setForm(f => ({ ...f, sortCode: e.target.value }))} inputMode="numeric" placeholder="00-00-00" />
             <Field label="Account number" value={form.account} onChange={e => setForm(f => ({ ...f, account: e.target.value }))} inputMode="numeric" placeholder="8 digits" />
             <Field label="Account holder name" value={form.accountName} onChange={e => setForm(f => ({ ...f, accountName: e.target.value }))} placeholder="As it appears at the bank" />
             <div style={{ fontSize: 11, color: 'var(--t4)', lineHeight: 1.5, marginBottom: 12 }}>Your manager is notified whenever bank details change — it protects your pay.</div>

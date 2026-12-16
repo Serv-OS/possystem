@@ -12,6 +12,7 @@
 // edits the pattern in effect now (their rota, their call).
 
 import { weekStartYmd, dayText } from './venueDates.js';
+import { venueText } from './venueWords.js';
 
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 const ws = (r) => (r && YMD.test(String(r.weekStart ?? r.week_start ?? '')) ? String(r.weekStart ?? r.week_start) : '');
@@ -60,5 +61,5 @@ export function availabilityChangesFrom({ todayYmd, lastPublishedYmd, workweekSt
 export function changesFromWords(ymd, venue = 'GBP') {
   if (!YMD.test(String(ymd || ''))) return '';
   const cur = venue && typeof venue === 'object' ? venue.currency : venue;
-  return `Changes apply from ${dayText(ymd, { venue: cur, weekday: true })}, the next rota period. Weeks already on the rota keep your current availability.`;
+  return venueText(`Changes apply from ${dayText(ymd, { venue: cur, weekday: true })}, the next [[rota]] period. Weeks already on the [[rota]] keep your current availability.`, cur);
 }

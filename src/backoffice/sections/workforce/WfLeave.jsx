@@ -29,6 +29,7 @@ import { adjustProblem, transferProblem } from '../../../../supabase/functions/_
 // 5.12.91 (HR feedback batch 2, 24 Nov 2026): Part of the day with the site's own options, and patterns
 // staff have filed for future weeks. One copy of the rules with the staff-portal.
 import { partDayOptions, cleanOptions, dayWords, MAX_PART_DAY_OPTIONS, MAX_OPTION_LENGTH } from '../../../../supabase/functions/_shared/availabilityChoices.js';
+import { activeText, activeWord } from '../../../lib/venueWords.js';   // 5.12.311: UK and US words
 
 // 5.12.57: built when the screen draws, for the venue it is on. It was built once when the file
 // loaded, so the tab kept the first venue's word after a switch between a UK and a US site.
@@ -262,7 +263,7 @@ function LeaveSection({ pack, ptoOff = false, leave, staffById, roles, balances,
   if (!leave.length) {
     return (
       <EmptyState icon="note" title="No leave requests yet"
-        body={ukHoliday(pack) ? 'Holiday, sick and parental leave land here. Submit a request and managers can approve or deny it — approved holiday feeds rota coverage warnings.' : 'PTO, sick and parental leave land here. Submit a request and managers can approve or deny it. Approved time off feeds rota coverage warnings.'}
+        body={ukHoliday(pack) ? 'Holiday, sick and parental leave land here. Submit a request and managers can approve or deny it — approved holiday feeds rota coverage warnings.' : activeText('PTO, sick and parental leave land here. Submit a request and managers can approve or deny it. Approved time off feeds [[rota]] coverage warnings.')}
         cta="Request leave" onCta={onRequest} />
     );
   }
@@ -319,7 +320,7 @@ function LeaveSection({ pack, ptoOff = false, leave, staffById, roles, balances,
                                   <button
                                     key={d.date}
                                     onClick={() => setDayPicks(p => ({ ...p, [l.id]: { ...(p[l.id] || {}), [d.date]: !d.leave } }))}
-                                    title={`${localeDateString(day, { weekday: 'long', day: 'numeric', month: 'short' })} — ${d.leave ? (ukHoliday(pack) ? 'annual leave (deducts)' : 'PTO (deducts)') : 'normal day off (no deduction)'} · suggested from ${({ rota: 'the rota', availability: 'their availability', history: 'their usual days', contract: 'their contract', default: 'a weekday guess' })[d.reason]} · click to switch`}
+                                    title={`${localeDateString(day, { weekday: 'long', day: 'numeric', month: 'short' })} — ${d.leave ? (ukHoliday(pack) ? 'annual leave (deducts)' : 'PTO (deducts)') : 'normal day off (no deduction)'} · suggested from ${({ rota: activeText('the [[rota]]'), availability: 'their availability', history: 'their usual days', contract: 'their contract', default: 'a weekday guess' })[d.reason]} · click to switch`}
                                     style={{
                                       display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: 26,
                                       padding: '3px 4px', borderRadius: 7, cursor: 'pointer', font: 'inherit', lineHeight: 1.2,
@@ -479,7 +480,7 @@ function PartDayOptions({ options, onSave }) {
     <div style={{ marginTop: 16, paddingTop: 14, borderTop: '1px solid var(--bdr)' }}>
       <div style={{ fontSize:17, fontWeight: 700 }}>Part of the day options</div>
       <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2, marginBottom: 10, lineHeight: 1.5 }}>
-        What staff can choose when they can only work part of a day. Preferred still means "I would like to work this day". The rota treats Part day as available and shows you the option when you place them.
+        What staff can choose when they can only work part of a day. Preferred still means "I would like to work this day". The {activeWord('rota')} treats Part day as available and shows you the option when you place them.
       </div>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
         {list.map(o => (
@@ -648,7 +649,7 @@ function AvailSection({ staff, roles, avail, leave = [], startDow = 1, todayIso,
     return `From ${dayText(row.weekStart, { weekday: true })}: ${changes.length ? changes.join(', ') : 'available every day'}`;
   };
   if (!staff.length) {
-    return <EmptyState icon="status" title="No staff to set availability for" body="Add team members in Workforce › Staff, then mark which days each person can work. The rota uses this to flag clashes." />;
+    return <EmptyState icon="status" title="No staff to set availability for" body={activeText('Add team members in Workforce › Staff, then mark which days each person can work. The [[rota]] uses this to flag clashes.')} />;
   }
   const picker = (
     <div style={{ display: 'flex', gap: 6 }} role="group" aria-label="Show availability for">

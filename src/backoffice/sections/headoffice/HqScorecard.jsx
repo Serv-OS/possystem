@@ -29,6 +29,7 @@ import {
   page, card, mono, accBtn, btn, th, td, toneColor, bigMoney, exactMoney, pct, num, signedPct, NA, addDays,
   PageHead, SectionHead, StatTile, Chip, AbsentCard, AmberLine, LoadingLine, EmptyCard, TabRow, hqHandoff,
 } from './hqUi';
+import { activeText, activeWord } from '../../../lib/venueWords.js';   // 5.12.311: UK and US words
 
 const PERIODS = [['today', 'Today'], ['week', 'This week'], ['month', 'This month']];
 const DAYS_BACK = 14;
@@ -189,7 +190,7 @@ export default function HqScorecard({ hq, go }) {
   if (state.absent) {
     return (
       <div style={page}>
-        <PageHead title="Where the sites stand" sub="Ranked by prime cost, food and labour together. Sales from the POS, the rest from Daily numbers." />
+        <PageHead title="Where the sites stand" sub={activeText('Ranked by prime cost, food and [[labour]] together. Sales from the POS, the rest from Daily numbers.')} />
         <AbsentCard message={state.error || 'Ask ServOS to run migration 20261130a.'} />
       </div>
     );
@@ -197,7 +198,7 @@ export default function HqScorecard({ hq, go }) {
 
   return (
     <div style={page}>
-      <PageHead title="Where the sites stand" sub="Ranked by prime cost, food and labour together. Sales from the POS, the rest from Daily numbers." right={right} />
+      <PageHead title="Where the sites stand" sub={activeText('Ranked by prime cost, food and [[labour]] together. Sales from the POS, the rest from Daily numbers.')} right={right} />
       {loading && <LoadingLine>Loading</LoadingLine>}
       <AmberLine>{state.error}</AmberLine>
       <AmberLine>{state.snapMessage}</AmberLine>
@@ -238,7 +239,7 @@ export default function HqScorecard({ hq, go }) {
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Dot color="var(--grn)" />Green {primeWords?.grn || NA}</span>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Dot color="var(--orn)" />Amber {primeWords?.orn || NA}</span>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Dot color="var(--red)" />Red {primeWords?.red || NA}</span>
-        <span>Prime cost is COGS + labour against net sales. Bands come from Targets; a site's own band wins.</span>
+        <span>Prime cost is COGS + {activeWord('labour')} against net sales. Bands come from Targets; a site's own band wins.</span>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Typed />a figure typed into Daily numbers</span>
       </div>
 
@@ -304,7 +305,7 @@ function LadderRow({ r, x }) {
         </div>
         <div style={{ display: 'flex', gap: 10, fontSize: 15, marginTop: 3, ...mono }}>
           <span style={{ color: toneOr(r.cogsTone, 'var(--t4)') }}>COGS {pct(r.cogsPct)}</span>
-          <span style={{ color: toneOr(r.labourTone, 'var(--t4)') }}>Labour {pct(r.labourPct)}</span>
+          <span style={{ color: toneOr(r.labourTone, 'var(--t4)') }}>{activeWord('Labour')} {pct(r.labourPct)}</span>
         </div>
       </td>
       <td style={{ ...td, ...mono }}><Cell value={exactMoney(r.net, r.currency)} typed={isTyped(r.from.net)} /></td>

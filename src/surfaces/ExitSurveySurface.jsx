@@ -9,7 +9,7 @@
 import { useState, useEffect } from 'react';
 import { supabase, isMock } from '../lib/supabase';
 import { Icon } from '../components/ServOSIcons';
-import { EXIT_REASONS, EXIT_RATINGS, YES_MAYBE_NO, EXIT_TEXT_MAX, cleanAnswers } from '../../supabase/functions/_shared/exitSurvey.js';
+import { reasonLabel, EXIT_REASONS, EXIT_RATINGS, YES_MAYBE_NO, EXIT_TEXT_MAX, cleanAnswers } from '../../supabase/functions/_shared/exitSurvey.js';
 
 const label = { display: 'block', fontSize: 14, fontWeight: 700, color: 'var(--t1)', marginTop: 22, marginBottom: 8 };
 const hint = { fontSize: 12.5, color: 'var(--t3)', fontWeight: 400, marginLeft: 6 };
@@ -98,7 +98,7 @@ export default function ExitSurveySurface({ token }) {
             <div style={label}>Main reason you left</div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }} role="radiogroup" aria-label="Main reason you left">
               {EXIT_REASONS.map((r) => (
-                <button key={r.key} type="button" role="radio" aria-checked={a.reason === r.key} style={chip(a.reason === r.key)} onClick={() => set('reason', r.key)}>{r.label}</button>
+                <button key={r.key} type="button" role="radio" aria-checked={a.reason === r.key} style={chip(a.reason === r.key)} onClick={() => set('reason', r.key)}>{reasonLabel(r, info.currency)}</button>
               ))}
             </div>
             {a.reason === 'other' && (

@@ -18,6 +18,7 @@ import { openShiftsEmptyWords } from '../../supabase/functions/_shared/openShift
 import { dayText, timeText } from './staffDates';
 // 5.12.91: Part of the day and future weeks, one copy of the rules with the staff-portal.
 import { weekOf, dayWords, allAvailable } from '../../supabase/functions/_shared/availabilityChoices.js';
+import { venueText, venueWord } from '../../supabase/functions/_shared/venueWords.js';
 
 const glass = { padding: '14px 16px', borderRadius: 16 };
 const small = { background: 'none', border: '1px solid var(--bdr)', borderRadius: 999, padding: '6px 13px', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' };
@@ -76,7 +77,7 @@ export function CantDoPanel({ shift, colleagues, myRole, call, onDone, onClose }
 }
 
 /** Open shifts, offers to me and my requests. */
-export function SwapsSection({ swaps, locale, call, onChanged }) {
+export function SwapsSection({ swaps, locale, venue = null, call, onChanged }) {   // venue: the snapshot's region, for the words (5.12.311)
   const [busy, setBusy] = useState(null);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
@@ -150,11 +151,11 @@ export function SwapsSection({ swaps, locale, call, onChanged }) {
                   <div style={{ fontWeight: 700 }}>{when(m)}</div>
                   <div style={{ color: 'var(--t3)' }}>
                     {m.side === 'giving' ? (m.kind === 'offer' ? `Offered to ${m.otherName || 'a colleague'}` : m.otherName ? `${m.otherName} is taking it` : 'Up for grabs') : (m.kind === 'claim' ? 'You claimed it' : `From ${m.otherName || 'a colleague'}`)}
-                    {' · '}<b style={{ color: STATUS_TONE[m.status] || 'var(--t3)' }}>{m.decidedHow === 'picked_other' ? 'Someone else got it' : (STATUS_WORDS[m.status] || m.status)}</b>
+                    {' · '}<b style={{ color: STATUS_TONE[m.status] || 'var(--t3)' }}>{m.decidedHow === 'picked_other' ? 'Someone else got it' : (STATUS_WORDS[m.status] ? venueWord(STATUS_WORDS[m.status], venue) : m.status)}</b>
                   </div>
                 </div>
                 {canCancel && (
-                  <button disabled={!!busy} onClick={() => act(`x-${m.requestId}`, { action: 'swap_cancel', request_id: m.requestId }, (r) => (r.outcome === 'reopened' ? 'Withdrawn. It is up for someone else again.' : 'Cancelled.'))} style={{ ...small, color: 'var(--t2)' }}>
+                  <button disabled={!!busy} onClick={() => act(`x-${m.requestId}`, { action: 'swap_cancel', request_id: m.requestId }, (r) => (r.outcome === 'reopened' ? 'Withdrawn. It is up for someone else again.' : venueText('[[Cancelled]].', venue)))} style={{ ...small, color: 'var(--t2)' }}>
                     {m.side === 'giving' ? 'Take it back' : 'Withdraw'}
                   </button>
                 )}
@@ -168,7 +169,7 @@ export function SwapsSection({ swaps, locale, call, onChanged }) {
 }
 
 /** My weekly availability (Monday to Sunday). */
-export function AvailabilityCard({ availability, call, onChanged }) {
+export function AvailabilityCard({ availability, venue = null, call, onChanged }) {
   // 5.12.61: a change never lands on a week already on the rota; the first week that can be set is
   // the next rota period (availability.changesFrom).
   // 5.12.91 (HR feedback batch 2, 24 Nov 2026): a pattern can be set for any week up to 26 weeks
@@ -204,7 +205,7 @@ export function AvailabilityCard({ availability, call, onChanged }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [saved, setSaved] = useState('');
-  const fromWords = (ymd) => dayText(ymd, { weekday: true });
+  const fromWords = (ymd) => dayText(ymd, { weekday: true, ...(venue ? { venue } : {}) });
   const open = (w) => { setWeek(w); setDays(patternFor(w)); setEditing(true); setErr(''); setSaved(''); };
   const setDay = (i, patch) => setDays(cur => cur.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   const pick = (i, k) => setDay(i, k === 'partial' ? { state: k, note: days[i].note || options[0] || '' } : { state: k, note: undefined });
@@ -213,7 +214,7 @@ export function AvailabilityCard({ availability, call, onChanged }) {
     try {
       const per_day = days.map((d, day) => (d.state === 'partial' ? { day, state: d.state, note: d.note } : { day, state: d.state }));
       const r = await call({ action: 'availability_set', per_day, ...(weeks.length ? { week_start: week } : {}) });
-      setEditing(false); setSaved(r?.changesFrom ? `Saved. Applies from ${fromWords(r.changesFrom)}. Your manager sees it on the rota.` : 'Saved. Your manager sees it on the rota.');
+      setEditing(false); setSaved(venueText(r?.changesFrom ? `Saved. Applies from ${fromWords(r.changesFrom)}. Your manager sees it on the [[rota]].` : 'Saved. Your manager sees it on the [[rota]].', venue));
       await onChanged();
     } catch (e) { setErr(e.message); } finally { setBusy(false); }
   };
@@ -240,7 +241,7 @@ export function AvailabilityCard({ availability, call, onChanged }) {
             <div key={u.from} style={{ marginTop: 6, paddingTop: 6, borderTop: '1px solid var(--bdr)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span style={{ flex: 1, fontSize: 11, fontWeight: 700, color: 'var(--amber)' }}>From {fromWords(u.from)}</span>
-                {u.locked ? <span style={{ fontSize: 10.5, color: 'var(--t4)' }}>On the rota, ask your manager to change it</span>
+                {u.locked ? <span style={{ fontSize: 10.5, color: 'var(--t4)' }}>{venueText('On the [[rota]], ask your manager to change it', venue)}</span>
                   : weeks.length > 0 && <>
                     <button onClick={() => open(u.from)} disabled={busy} style={{ ...small, padding: '3px 10px', fontSize: 11, color: 'var(--acc)' }}>Edit</button>
                     <button onClick={() => remove(u.from)} disabled={busy} style={{ ...small, padding: '3px 10px', fontSize: 11, color: 'var(--t3)' }}>Remove</button>
@@ -260,7 +261,7 @@ export function AvailabilityCard({ availability, call, onChanged }) {
                 style={{ width: '100%', padding: '11px 12px', borderRadius: 12, border: '1px solid var(--bdr)', background: 'var(--bg2)', color: 'var(--t1)', fontSize: 15, fontFamily: 'inherit' }}>
                 {weeks.map(w => <option key={w} value={w}>{fromWords(w)}{upcoming.some(u => u.from === w) ? ' (already set)' : ''}</option>)}
               </select>
-              <span style={{ display: 'block', fontSize: 11, color: 'var(--t4)', marginTop: 5, lineHeight: 1.5 }}>It applies from that week until the next week you set. Weeks already on the rota cannot be changed here.</span>
+              <span style={{ display: 'block', fontSize: 11, color: 'var(--t4)', marginTop: 5, lineHeight: 1.5 }}>It applies from that week until the next week you set. Weeks already on the {venueWord('rota', venue)} cannot be changed here.</span>
             </label>
           ) : availability?.words && <div style={{ fontSize: 11.5, color: 'var(--amber)', fontWeight: 700, lineHeight: 1.5, marginBottom: 6 }}>{availability.words}</div>}
           {DAYS.map((d, i) => (

@@ -15,6 +15,7 @@
 import { useState, useEffect } from 'react';
 import { supabase, isMock } from '../lib/supabase';
 import { Icon } from '../components/ServOSIcons';
+import { localeDateString, localeString } from '../lib/venueDates';
 
 const docBoxStyle = { marginTop: 14, maxHeight: 360, overflowY: 'auto', padding: 16, borderRadius: 12, background: '#fff', color: '#111', border: '1px solid var(--bdr2)' };
 const sectionLabel = { fontSize: 10.5, letterSpacing: '.16em', textTransform: 'uppercase', color: 'var(--t3)', fontWeight: 700, marginTop: 22 };
@@ -90,7 +91,7 @@ export default function OnboardingSignSurface({ token }) {
           <div style={{ textAlign: 'center', padding: 20 }}>
             <div style={{ width: 72, height: 72, borderRadius: '50%', margin: '0 auto 18px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--grn-d)', border: '1px solid var(--grn-b)', color: 'var(--grn)' }}><Icon name="check" size={34} stroke={2} /></div>
             <div style={{ fontSize: 20, fontWeight: 700 }}>Contract signed</div>
-            <div style={{ fontSize: 13.5, color: 'var(--t3)', marginTop: 8, lineHeight: 1.6 }}>Thank you{done.name ? `, ${String(done.name).split(' ')[0]}` : ''}. Your signed contract has been recorded{done.signedAt ? ` on ${new Date(done.signedAt).toLocaleString('en-GB')}` : ''}. Your manager has been notified — welcome aboard!</div>
+            <div style={{ fontSize: 13.5, color: 'var(--t3)', marginTop: 8, lineHeight: 1.6 }}>Thank you{done.name ? `, ${String(done.name).split(' ')[0]}` : ''}. Your signed contract has been recorded{done.signedAt ? ` on ${localeString(new Date(done.signedAt), undefined, info?.currency || 'GBP')}` : ''}. Your manager has been notified — welcome aboard!</div>
             {info?.contractUrl && <a href={info.contractUrl} target="_blank" rel="noreferrer" className="btn btn-ghost" style={{ marginTop: 18, display: 'inline-flex' }}><Icon name="tag" size={14} /> View your contract</a>}
           </div>
         ) : (
@@ -111,7 +112,7 @@ export default function OnboardingSignSurface({ token }) {
                 <div style={docBoxStyle} dangerouslySetInnerHTML={{ __html: info.offerHtml }} />
                 {offerAccepted ? (
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12, padding: '10px 12px', borderRadius: 10, background: 'var(--grn-d)', border: '1px solid var(--grn-b)', color: 'var(--grn)', fontSize: 13, fontWeight: 600 }}>
-                    <Icon name="check" size={15} stroke={2.5} /> Offer accepted{offerAccepted.acceptedAt ? ` on ${new Date(offerAccepted.acceptedAt).toLocaleDateString('en-GB')}` : ''}
+                    <Icon name="check" size={15} stroke={2.5} /> Offer accepted{offerAccepted.acceptedAt ? ` on ${localeDateString(new Date(offerAccepted.acceptedAt), undefined, info?.currency || 'GBP')}` : ''}
                   </div>
                 ) : (
                   <button className="btn btn-acc" disabled={accepting} onClick={acceptOffer} style={{ width: '100%', height: 46, marginTop: 12, fontSize: 15, fontWeight: 700 }}>

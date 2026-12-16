@@ -16,12 +16,34 @@ const CHECKED = UK_WORDS.filter((w) => !NOT_CHECKED.has(w)).sort((a, b) => b.len
 const esc = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '[ -]');
 const WORD = new RegExp(`(?<![A-Za-z0-9_\\-/.{])(${CHECKED.map(esc).join('|')}|VAT)(?![A-Za-z0-9_\\-/}])`, 'gi');
 
-const QUIET_ATTR = /^(className|class|key|id|name|htmlFor|type|role|d|fill|stroke|href|src|style|autoComplete|inputMode|data-.*)$/;
+const QUIET_ATTR = /^(className|class|key|id|name|tone|tint|htmlFor|type|role|d|fill|stroke|href|src|style|autoComplete|inputMode|data-.*)$/;
 const CODE_CALL = /^(from|select|eq|in|neq|or|order|update|insert|upsert|rpc|getItem|setItem|removeItem|includes|startsWith|endsWith|indexOf|has|get|set|match|replace|split|test|invoke|addEventListener|querySelector|log|info|warn|error|debug)$/;
 // The word list's own calls, and the tax words' calls (taxWords.js changes VAT by itself).
-const LIST_CALL = /^(venueWord|activeWord|venueWordsIn)$/;
+const LIST_CALL = /^(venueWord|activeWord|venueWordsIn|activeWordsIn)$/;
 const TAX_CALL = /^(taxText|activeTaxText)$/;
 const isKeyLike = (t) => /^[a-z0-9_\-:.,/#%$@[\]()=+*!?&|]+$/.test(t);
+
+// A line that already asks the country: `us ? 'Tip pool' : 'Tronc'`. The side only the UK reads keeps its
+// UK words. What each side of a test means: 'us', 'uk' (not the US), or null when the test says neither.
+const FLIP = { us: 'uk', uk: 'us' };
+export function countrySides(test) {
+  const of = (yes) => ({ yes, no: yes ? FLIP[yes] : null });
+  if (!test) return of(null);
+  if (test.type === 'Identifier') return of(/^(us|isUs|isUS|usVenue|usExport)$/.test(test.name) ? 'us' : /^(uk|isUk|isUK)$/.test(test.name) ? 'uk' : null);
+  if (test.type === 'UnaryExpression' && test.operator === '!') { const s = countrySides(test.argument); return { yes: s.no, no: s.yes }; }
+  if (test.type === 'BinaryExpression' && /^[=!]==?$/.test(test.operator) && test.right.type === 'StringLiteral') {
+    const is = /^(US|us|USD)$/.test(test.right.value) ? 'us' : /^(UK|uk|GB|GBP)$/.test(test.right.value) ? 'uk' : null;
+    // A third country exists, so only "is the US" tells both sides apart.
+    const both = is === 'us' ? of('us') : { yes: is, no: null };
+    return test.operator[0] === '!' ? { yes: both.no, no: both.yes } : both;
+  }
+  if (test.type === 'CallExpression') return of(/^(usWords|activeUsWords)$/.test(test.callee.name || '') ? 'us' : test.callee.name === 'ukHoliday' ? 'uk' : null);
+  if (test.type === 'LogicalExpression') {
+    const a = countrySides(test.left); const b = countrySides(test.right);
+    return test.operator === '&&' ? { yes: a.yes || b.yes, no: null } : test.operator === '||' ? { yes: null, no: a.no || b.no } : of(null);
+  }
+  return of(null);
+}
 
 /** Words on screen in one file that only the UK uses: [{ line, word, text }]. */
 export function ukWordsIn(code, { ts = false } = {}) {
@@ -37,6 +59,15 @@ export function ukWordsIn(code, { ts = false } = {}) {
     for (let m = WORD.exec(bare); m; m = WORD.exec(bare)) {
       if (m[1].toLowerCase() === 'vat' && (m[1] !== 'VAT' || tax)) continue;
       found.push({ line: node.loc.start.line + (bare.slice(0, m.index).match(/\n/g) || []).length, word: m[1], text: bare.replace(/\s+/g, ' ').trim().slice(0, 160) });
+    }
+  };
+  // A row saved for a person to read (an activity line, an alert): its title and its sentences are words on
+  // screen, though the rest of the row is keys and values.
+  const sentences = (row) => {
+    for (const r of row?.type === 'ArrayExpression' ? row.elements : [row]) {
+      for (const p of r?.type === 'ObjectExpression' ? r.properties : []) {
+        if (p.type === 'ObjectProperty' && /^(title|detail|details|body|message|text|words)$/.test(p.key?.name || p.key?.value || '')) walk(p.value, p, false);
+      }
     }
   };
   // shown: this value is certain to be drawn (a child of a tag, or a slot in a template line)
@@ -58,8 +89,19 @@ export function ukWordsIn(code, { ts = false } = {}) {
         for (const q of node.quasis) look(q.value.cooked ?? q.value.raw, q, false);
         for (const e of node.expressions) walk(e, node, true);
         return;
-      case 'ConditionalExpression': walk(node.test, node, false); walk(node.consequent, node, shown); walk(node.alternate, node, shown); return;
-      case 'LogicalExpression': walk(node.left, node, node.operator === '&&' ? false : shown); walk(node.right, node, shown); return;
+      case 'ConditionalExpression': {
+        const side = countrySides(node.test);
+        walk(node.test, node, false);
+        if (side.yes !== 'uk') walk(node.consequent, node, shown);
+        if (side.no !== 'uk') walk(node.alternate, node, shown);
+        return;
+      }
+      case 'LogicalExpression': {
+        const side = countrySides(node.left);
+        walk(node.left, node, node.operator === '&&' ? false : shown);
+        if (!(node.operator === '&&' && side.yes === 'uk') && !(node.operator === '||' && side.no === 'uk')) walk(node.right, node, shown);
+        return;
+      }
       case 'BinaryExpression':
         if (/^[=!]==?$|^in$/.test(node.operator)) return;
         walk(node.left, node, shown); walk(node.right, node, shown); return;
@@ -73,7 +115,10 @@ export function ukWordsIn(code, { ts = false } = {}) {
         if (TAX_CALL.test(name)) { tax++; walk(node.arguments, node, false); tax--; return; }
         walk(c, node, false);
         if (!CODE_CALL.test(name)) walk(node.arguments, node, false);
-        else for (const a of node.arguments) if (/Function/.test(a?.type || '')) walk(a, node, false);
+        else for (const a of node.arguments) {
+          if (/Function/.test(a?.type || '')) walk(a, node, false);
+          else if (/^(insert|upsert)$/.test(name)) sentences(a);
+        }
         return;
       }
       default:

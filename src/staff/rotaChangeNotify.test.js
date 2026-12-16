@@ -18,7 +18,8 @@ test('1. a removed shift closes the requests on it and tells those people, befor
   const at = rota.indexOf('await wf.shiftRemoved(ctx.locationId, shift.id');
   assert.ok(at > 0 && at < rota.indexOf('await wf.deleteShift(shift.id);'), 'closed before the delete empties the link');
   assert.match(rota, /wf\.shiftRemoved\(ctx\.locationId, 'orphans'\)/, 'requests left by shifts deleted before this are closed too');
-  assert.match(textShiftRemoved('Mozz', { date: '2026-12-07', start: '09:00', finish: '22:00' }, 'US'), /^Mozz: the shift .+ has been taken off the rota, so your request for it is closed\.$/);
+  assert.match(textShiftRemoved('Mozz', { date: '2026-12-07', start: '09:00', finish: '22:00' }, 'US'), /^Mozz: the shift .+ has been taken off the schedule, so your request for it is closed\.$/);
+  assert.match(textShiftRemoved('Leeds', { date: '2026-12-07', start: '09:00', finish: '22:00' }), /^Leeds: the shift .+ has been taken off the rota, so your request for it is closed\.$/);
 });
 
 test('2. a change to the published rota is kept and sent on the next publish', () => {
@@ -26,7 +27,7 @@ test('2. a change to the published rota is kept and sent on the next publish', (
   assert.match(rota, /noteRotaChange\(\{ kind: 'removed'/);
   assert.match(rota, /action: 'rota\.changes_sent'/);
   assert.match(rota, /disabled=\{publishing \|\| \(!draftIds\.length && !rotaChanges\.length\)\}/);
-  assert.match(rota, /your rota for \$\{weekWords\} has changed:/);
+  assert.match(rota, /your \[\[rota\]\] for \$\{weekWords\} has changed:/);
   assert.match(rota, /No longer working:/);
 });
 

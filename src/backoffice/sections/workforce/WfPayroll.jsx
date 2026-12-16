@@ -27,6 +27,7 @@ import { holidayWord, holidayWordLower, tipPoolName, wagesOf } from '../../../st
 // 5.12.221: payroll adjustments (added to or taken off pay, before or after tax).
 import { PayAdjustmentsModal } from './WfPayAdjustments';
 import { adjDetails, adjLineWords, adjFileNote } from '../../../../supabase/functions/_shared/payAdjust.js';
+import { activeText } from '../../../lib/venueWords.js';   // 5.12.311: UK and US words
 
 // v5.11.101: the venue's money (a UK venue reads exactly as before).
 const money = (n, dp = 2) => venueMoney(n, dp);
@@ -455,7 +456,7 @@ export default function WfPayroll({ ctx, staff = [], privateHidden = false, role
                     {withTopUp && <th style={{ ...th, textAlign: 'right' }} title="Paid when a tipped server's cash wage plus tips comes to less than the minimum wage for the week">Tip top up</th>}
                     {withCa && <th style={{ ...th, textAlign: 'right' }} title="California: one hour at the regular rate for each day a needed meal break was missed or short">Meal premium</th>}
                     <th style={{ ...th, textAlign: 'right' }}>Base pay</th>
-                    {withSalary && <th style={{ ...th, textAlign: 'right' }} title="Head office staff: the annual salary for this pay period, with no timesheets. Not in this site's labour">Salary</th>}
+                    {withSalary && <th style={{ ...th, textAlign: 'right' }} title={activeText("Head office staff: the annual salary for this pay period, with no timesheets. Not in this site's [[labour]]")}>Salary</th>}
                     {withPrem && <th style={{ ...th, textAlign: 'right' }}>Premiums</th>}
                     <th style={{ ...th, textAlign: 'right' }}>{hw}</th>
                     <th style={{ ...th, textAlign: 'right' }}>Tips (direct)</th>

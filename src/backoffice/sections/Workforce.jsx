@@ -60,6 +60,7 @@ import { holidayWord, tipPoolName, ukHoliday, leaverBalanceWords } from '../../s
 import { searchAndSort, noMatchWords } from '../../staff/staffSearch';
 import { ExitSummaryCard, ExitSurveyCell, ExitAnswersModal } from './workforce/WfExitSurveys';
 import { exitSurveyCfg } from '../../../supabase/functions/_shared/exitSurvey.js';
+import { activeText, activeUsWords, activeWord } from '../../lib/venueWords.js';   // 5.12.311: UK and US words
 
 // v5.11.101: the venue's money and region (the region pack follows the venue's currency). A UK venue
 // reads byte for byte as before.
@@ -219,9 +220,11 @@ export default function Workforce({ section, orgCtx }) {
   // 5.12.58: the site's own positions only. An empty site used to fall back to the built in samples
   // (Bartender, Barback, ... at 12.50), so deleted positions came back in Add staff member.
   const rolesMap = roles.map || {};
-  const [title0, sub] = SUBS[section] || ['Workforce', ''];
+  const [title0, sub0] = SUBS[section] || ['Workforce', ''];
+  // 5.12.311: the names above are the UK's; a US venue reads its own (its Schedule page is not "Schedule & labor" twice).
+  const sub = !activeUsWords() ? sub0 : section === 'wf-rota' ? 'Shifts & labor' : section === 'wf-onboarding' ? 'New hire setup' : sub0;
   // 5.12.57: at a US venue the tip pool is called the Tip pool (UK: Tronc / tips, as before).
-  const title = section === 'wf-tronc' ? tipPoolName(activeRegionPack()) : title0;
+  const title = section === 'wf-tronc' ? tipPoolName(activeRegionPack()) : section === 'wf-rota' ? activeWord('Rota') : title0;
 
   // Add or edit an HR record (incl. per-employee pay-rate override): optimistic,
   // persist to wf_staff, roll back on failure.
@@ -233,7 +236,7 @@ export default function Workforce({ section, orgCtx }) {
   // with its documents, timesheets and holiday ledger. The server does it (the mirror of offboard).
   const reinstate = async (person) => {
     if (!person?.id) return;
-    if (!confirm(`Bring ${person.name || 'this person'} back onto the team?\n\nThe same record comes back, with their documents, timesheets and holiday balance. Their POS PIN is switched back on if nobody else uses it now. Back Office access is not given back.`)) return;
+    if (!confirm(activeText(`Bring ${person.name || 'this person'} back onto the team?\n\nThe same record comes back, with their documents, timesheets and [[holiday]] balance. Their POS PIN is switched back on if nobody else uses it now. Back Office access is not given back.`))) return;
     setReinstating(person.id);
     try {
       const r = await reinstateStaff(person.id);
@@ -594,7 +597,7 @@ function ExistingPersonModal({ found, data, locName, busy, onClose, onAddNew, on
           {here ? (
             <><b>{here.name}</b> is already on the team at {locName} ({here.why}). Adding {data.name || 'them'} again would make a second record for the same person.</>
           ) : gone ? (
-            <><b>{gone.name}</b> worked at {locName} and left{gone.leftOn ? ` on ${dayWords(gone.leftOn)}` : ''} ({gone.why}). Reinstate them to bring the same record back, with their documents, timesheets and holiday balance.</>
+            <><b>{gone.name}</b> worked at {locName} and left{gone.leftOn ? ` on ${dayWords(gone.leftOn)}` : ''} ({gone.why}). Reinstate them to bring the same record back, with their documents, timesheets and {activeWord('holiday')} balance.</>
           ) : (
             <>Someone who looks like <b>{data.name || 'this person'}</b> is on your company's records at another site.</>
           )}
@@ -611,7 +614,7 @@ function ExistingPersonModal({ found, data, locName, busy, onClose, onAddNew, on
               <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 8, lineHeight: 1.55 }}>
                 {others.some(m => !m.leaver)
                   ? 'If they work at both sites, open their profile at the other site and use Sites, Also works at. That keeps one person with one PIN. Or add a separate record here.'
-                  : 'Adding them here makes a new record at this site. Their holiday balance can be brought over afterwards: Time off, Holiday balances, Adjust.'}
+                  : activeText('Adding them here makes a new record at this site. Their [[holiday]] balance can be brought over afterwards: Time off, [[Holiday]] balances, Adjust.')}
               </div>
             )}
           </div>
@@ -703,7 +706,7 @@ function AddStaffModal({ locName, staff: staffProp, draft = null, privateOk = tr
                 Head office
               </label>
               <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 6, lineHeight: 1.5 }}>
-                Paid their annual salary each pay period. No clock in, not on the rota, and not in {locName}'s labour. Shown as Head office in the Owner app.
+                Paid their annual salary each pay period. No clock in, not on the {activeWord('rota')}, and not in {locName}'s {activeWord('labour')}. Shown as Head office in the Owner app.
               </div>
               {ho.on && (
                 <div style={{ marginTop: 10 }}>
@@ -733,7 +736,7 @@ function AddStaffModal({ locName, staff: staffProp, draft = null, privateOk = tr
                 })}
               </div>
               <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 6, lineHeight: 1.5 }}>
-                Used to place their shifts on the rota’s <b>By section</b> view when a shift has no section of its own, and to target them with a section announcement. A shift’s own section always wins.
+                Used to place their shifts on the {activeWord('rota')}’s <b>By section</b> view when a shift has no section of its own, and to target them with a section announcement. A shift’s own section always wins.
               </div>
             </div>
           )}
@@ -760,7 +763,7 @@ function AddStaffModal({ locName, staff: staffProp, draft = null, privateOk = tr
             {pcBad
               ? <div style={{ fontSize:15, color: 'var(--red)', marginTop: 4 }}>That {postcodeWord(pack.country)} does not look right. It should look like {postcodeExample(pack.country)}.</div>
               : String(f.address || '').trim() && !String(f.postcode || '').trim() && postcodeRequired(pack.country)
-                ? <div style={{ fontSize:15, color: 'var(--amber)', marginTop: 4 }}>No postcode yet. Payroll needs it: add it here, or they can add it in the staff app.</div>
+                ? <div style={{ fontSize:15, color: 'var(--amber)', marginTop: 4 }}>No {activeWord('postcode')} yet. Payroll needs it: add it here, or they can add it in the staff app.</div>
                 : null}
             {/* 5.12.270: a US address is read the way payroll will read it, here, not later at send time. */}
             {pack.country === 'US' && !pcBad && String(f.address || '').trim() ? (() => {
@@ -875,7 +878,7 @@ function StaffDetailModal({ staff: s0, privateOk: privateOk0 = true, roles = {},
     ['Date of birth', (pack.country === 'US' ? dateNumeric(s.dob) : s.dob) || '—'], ['Start date', (pack.country === 'US' ? dateNumeric(s.startDate) : s.startDate) || '—'],
     // 5.12.89 (HR feedback, 23 Nov 2026): an address with no postcode is flagged (payroll needs it).
     ['Address', !s.address ? '—' : addressIncomplete(s.address, pack.country)
-      ? <>{s.address}<div style={{ fontSize:15, fontWeight: 700, color: 'var(--amber)', marginTop: 3 }}>Address incomplete: no postcode.{leaver ? '' : ' Edit details to add it, or ask them to add it in the staff app.'}</div></>
+      ? <>{s.address}<div style={{ fontSize:15, fontWeight: 700, color: 'var(--amber)', marginTop: 3 }}>Address incomplete: no {activeWord('postcode')}.{leaver ? '' : ' Edit details to add it, or ask them to add it in the staff app.'}</div></>
       : s.address],
     ['Emergency contact', s.emergencyContact ? `${s.emergencyContact.name || '—'}${s.emergencyContact.phone ? ` · ${s.emergencyContact.phone}` : ''}${s.emergencyContact.relationship ? ` (${s.emergencyContact.relationship})` : ''}` : '—'],
     // v5.11.101: the payroll fields follow the venue (UK: NI number; US: SSN last 4 and the payroll id).
@@ -1089,7 +1092,7 @@ function SitesPanel({ s, ctx, roles = {}, showToast, onChanged }) {
           ))}
           {/* 5.12.55: holiday and PTO are earned at every site and taken at the primary location. */}
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize:16, marginTop: 8 }}>
-            <span style={{ color: 'var(--t2)' }}><b>Primary location</b> for holiday and PTO:</span>
+            <span style={{ color: 'var(--t2)' }}><b>Primary location</b> for {activeUsWords() ? 'PTO' : 'holiday and PTO'}:</span>
             <select className="input" style={{ padding: '4px 8px', fontSize:16 }} disabled={!!busy}
               value={s.primaryVenueId || ctx.locationId}
               onChange={e => run('primary', () => setPrimaryLocation(s.id, e.target.value), 'Primary location saved')}>
@@ -1226,7 +1229,7 @@ function BankPanel({ s, ctx, showToast, onPatch }) {
             <div style={{ marginBottom: 12 }}><label style={labelStyle}>Account name</label><input style={inputStyle} value={acctName} onChange={e => setAcctName(e.target.value)} placeholder="Name on the bank account" />
               <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 4 }}>As it appears at the bank — checked against the payee warning when paying manually. May differ from their own name (joint or parent account).</div>
             </div>
-            <div style={{ marginBottom: 12 }}><label style={labelStyle}>Sort code</label><input style={inputStyle} value={sort} onChange={e => setSort(e.target.value)} placeholder="00-00-00" inputMode="numeric" /></div>
+            <div style={{ marginBottom: 12 }}><label style={labelStyle}>{activeWord('Sort code')}</label><input style={inputStyle} value={sort} onChange={e => setSort(e.target.value)} placeholder="00-00-00" inputMode="numeric" /></div>
             <div style={{ marginBottom: 18 }}><label style={labelStyle}>Account number</label><input style={inputStyle} value={acct} onChange={e => setAcct(e.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="12345678" inputMode="numeric" /></div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
               <button className="btn btn-ghost" onClick={() => setEditing(false)}>Cancel</button>

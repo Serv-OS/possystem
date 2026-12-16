@@ -1,5 +1,16 @@
 export const CHANGELOG = [
   {
+    v: '5.12.311',
+    date: '16 Dec 2026',
+    items: [
+      'US venues: staff and managers now read US words. Workforce, the staff app, the Manager app, the Owner app, the time clock and the AI say Schedule, Time off, Tip pool, New hire, Labor and ZIP code.',
+      'US venues: texts and emails to staff say schedule, and write times as 5:00 PM. The sender has not changed.',
+      'US venues: on Positions and rates, a pay change set for a later date is now called a planned change, so it is not mixed up with the Schedule.',
+      'US venues: the AI answers in US English. A company with UK and US sites keeps UK English, with US words for a US site.',
+      'Each site shows its own words. No pay sum, accrual rule, export or saved record has changed, and nothing changes at a UK or Irish venue.',
+    ],
+  },
+  {
     v: '5.12.310',
     date: '16 Dec 2026',
     items: [

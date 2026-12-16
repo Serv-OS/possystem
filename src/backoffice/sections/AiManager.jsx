@@ -19,10 +19,12 @@ import AiActionItems from '../../surfaces/shared/AiActionItems';
 import AiAlertsControl from '../../surfaces/shared/AiAlertsControl';
 import { splitItems, doneTimeline, getAgents, setBriefLevel, setDoctorLevel, decideAiAction, DOCTOR_LEVELS } from '../../lib/aiActions';
 import { helloLine, lanes, waitingWords, agentName, buttonWords, yesDoes, OPEN_SECTIONS, ringOf } from '../../lib/aiManagerView';
+import { activeText, activeUsWords, activeWordsIn } from '../../lib/venueWords.js';
+import { localeDateString, localeTimeString } from '../../lib/venueDates.js';   // 5.12.311: UK and US words
 
 const invoke = () => (supabase ? (name, opts) => supabase.functions.invoke(name, opts) : null);
 const mono = { fontFamily: 'var(--font-mono)' };
-const hhmm = (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const hhmm = (ms) => (activeUsWords() ? localeTimeString(new Date(ms), { hour: 'numeric', minute: '2-digit' }) : new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
 
 const CSS = `
 @keyframes svAiPulse{0%{box-shadow:0 0 0 0 rgba(21,194,106,.5)}70%{box-shadow:0 0 0 8px rgba(21,194,106,0)}100%{box-shadow:0 0 0 0 rgba(21,194,106,0)}}
@@ -255,7 +257,7 @@ function Agents({ devices }) {
         seg('brief', [['suggest', 'On'], ['off', 'Off']], s.brief))}
       {row('print', 'Device doctor', `${doc ? doc.words : ''}${lastLook && s.doctor !== 'off' ? ` Last check ${hhmm(lastLook)}.` : ''}`, s.doctor !== 'off',
         seg('doctor', DOCTOR_LEVELS.map((l) => [l.level, l.label]), s.doctor))}
-      {row('team', 'Shift manager', s.shift === 'off' ? 'Off. No shows and clock outs are not watched.' : 'Watches the rota all day: no shows (who is free to cover), people still clocked in after their shift, breaks due. Asks before it changes anything.', s.shift !== 'off',
+      {row('team', 'Shift manager', s.shift === 'off' ? 'Off. No shows and clock outs are not watched.' : activeText('Watches the [[rota]] all day: no shows (who is free to cover), people still clocked in after their shift, breaks due. Asks before it changes anything.'), s.shift !== 'off',
         seg('shift', [['suggest', 'On'], ['off', 'Off']], s.shift))}
       {row('inventory', 'Stock', s.stock === 'off' ? 'Off. Prices and waste are not watched.' : 'Tells you when a supplier puts prices up on an invoice, and when waste is well above a normal week.', s.stock !== 'off',
         seg('stock', [['suggest', 'On'], ['off', 'Off']], s.stock))}
@@ -328,7 +330,7 @@ export default function AiManager({ source, canOpen, setSection, userName }) {
           <div className="aim-acts">
             <button type="button" className={`aim-b aim-b-go${lane === 'now' ? ' aim-b-lg' : ''}`} disabled={!!busy[it.id]} onClick={() => decide(it, 'yes')}>{busy[it.id] ? 'Working…' : w.yes}</button>
             <button type="button" className={`aim-b aim-b-out${lane === 'now' ? ' aim-b-lg' : ''}`} disabled={!!busy[it.id]} onClick={() => decide(it, 'no')}>{w.no}</button>
-            {open && mayOpen(open.section) && <button type="button" className="aim-b aim-b-quiet" onClick={() => setSection(open.section)}>{open.label}</button>}
+            {open && mayOpen(open.section) && <button type="button" className="aim-b aim-b-quiet" onClick={() => setSection(open.section)}>{activeWordsIn(open.label, ['rota'])}</button>}
           </div>
         ) : (
           <div className="aim-small">A manager decides this one.</div>
@@ -344,7 +346,7 @@ export default function AiManager({ source, canOpen, setSection, userName }) {
 
       <section className="aim-hello" aria-label="Today">
         <div style={{ minWidth: 0 }}>
-          <div className="aim-when"><span className="sv-ai-dot" aria-hidden /> {now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} · {hhmm(now.getTime())}</div>
+          <div className="aim-when"><span className="sv-ai-dot" aria-hidden /> {localeDateString(now, { weekday: 'long', day: 'numeric', month: 'long' })} · {hhmm(now.getTime())}</div>
           <h2 className="aim-h1">{hello.hi} <em className={waiting.length ? 'aim-red' : 'aim-green'}>{hello.need}</em></h2>
           <p className="aim-sub">
             {waiting.length ? 'Everything else is running. ' : 'Nothing needs you. '}

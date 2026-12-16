@@ -22,6 +22,8 @@
 // The three older columns projected_lunch, projected_dinner and projected_late are still filled
 // from the parts whose period is named lunch, dinner or late, for the CSV import and older rows.
 
+import { usWords, venueText } from '../../../supabase/functions/_shared/venueWords.js';
+
 const num = (v) => (v === null || v === undefined || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
 const r2 = (v) => (v === null ? null : Math.round(v * 100) / 100);
 const r1 = (v) => (v === null ? null : Math.round(v * 10) / 10);
@@ -205,7 +207,7 @@ const fig = (value, source, words, extra = null) => ({ value, source: value === 
 const moneyWords = (n, money) => (money ? money(n) : String(n));
 
 /**
- * systemFields({ trading, settings, forecastHours, patternChecks, reviews, cardCount, staff, ymd, today, shifts, money })
+ * systemFields({ trading, settings, forecastHours, patternChecks, reviews, cardCount, staff, ymd, today, shifts, money, venue })
  *   trading        the Daily trading row for the day (actual_sales, labour_actual, labour_theo, cogs_actual,
  *                  cogs_recipe, forecast ...) or null when the function could not be reached
  *   settings       { cogs_basis, cogs_pct } from the same call
@@ -215,11 +217,13 @@ const moneyWords = (n, money) => (money ? money(n) : String(n));
  *   staff          Workforce rows for the site
  *   shifts         the venue's service periods from Location settings
  *   money          (n) => words for an amount in the site's currency
+ *   venue          the site's currency, for the words (5.12.311: schedule and sales tax at a US site)
  * Returns { <key>: { value, source, words, hint? } } for every SYSTEM_KEYS entry, plus
  * projected_parts: { value: { key: { name, amount } } | null, source, words, total, periods }.
  */
-export function systemFields({ trading = null, settings = null, forecastHours = [], patternChecks = [], reviews = [], cardCount = 0, staff = [], ymd, today = null, shifts = [], money = null } = {}) {
+export function systemFields({ trading = null, settings = null, forecastHours = [], patternChecks = [], reviews = [], cardCount = 0, staff = [], ymd, today = null, shifts = [], money = null, venue = null } = {}) {
   const out = {};
+  const taxWord = usWords(venue) ? 'sales tax' : 'VAT';
   const live = today && ymd === today;
   const future = today && ymd > today;
 
@@ -231,11 +235,11 @@ export function systemFields({ trading = null, settings = null, forecastHours = 
     out.cogs = fig(null, null, why);
   } else {
     const net = num(trading.actual_sales);
-    out.net_sales = fig(net, 'till', net === null ? 'The POS figures could not be read.' : net === 0 && !live ? 'No sales on the POS that day.' : live ? `${moneyWords(net, money)} so far today, net of VAT and refunds.` : `${moneyWords(net, money)} net of VAT and refunds, the Daily trading figure.`);
+    out.net_sales = fig(net, 'till', net === null ? 'The POS figures could not be read.' : net === 0 && !live ? 'No sales on the POS that day.' : live ? `${moneyWords(net, money)} so far today, net of ${taxWord} and refunds.` : `${moneyWords(net, money)} net of ${taxWord} and refunds, the Daily trading figure.`);
 
     const la = num(trading.labour_actual) ?? 0; const lt = num(trading.labour_theo) ?? 0;
-    if (la > 0) out.labour = fig(la, 'workforce', `${moneyWords(la, money)} from approved and paid timesheets.`, lt > 0 ? { hint: `Rota planned ${moneyWords(lt, money)}.` } : null);
-    else if (lt > 0) out.labour = fig(null, null, `No approved timesheets yet. The rota planned ${moneyWords(lt, money)}; approve the timesheets in Workforce and it fills.`);
+    if (la > 0) out.labour = fig(la, 'workforce', `${moneyWords(la, money)} from approved and paid timesheets.`, lt > 0 ? { hint: venueText(`[[Rota]] planned ${moneyWords(lt, money)}.`, venue) } : null);
+    else if (lt > 0) out.labour = fig(null, null, venueText(`No approved timesheets yet. The [[rota]] planned ${moneyWords(lt, money)}; approve the timesheets in Workforce and it fills.`, venue));
     else out.labour = fig(net === 0 && !live ? 0 : null, 'workforce', net === 0 && !live ? 'No shifts that day.' : 'No shifts or timesheets for that day in Workforce.');
 
     const basis = settings?.cogs_basis === 'recipe' ? 'recipe' : 'estimate';
@@ -250,7 +254,7 @@ export function systemFields({ trading = null, settings = null, forecastHours = 
   const periods = servicePeriods(shifts);
   const forecast = num(trading?.forecast);
   let parts = null; let partWords; let partSource = null;
-  if (forecast === null || forecast <= 0) partWords = trading ? 'No sales forecast saved for this day. Set one on the rota or under Purchasing, Forecast.' : 'The forecast could not be read.';
+  if (forecast === null || forecast <= 0) partWords = trading ? venueText('No sales forecast saved for this day. Set one on the [[rota]] or under Purchasing, Forecast.', venue) : 'The forecast could not be read.';
   else if (!periods.length) {
     parts = { [WHOLE_DAY_KEY]: { name: 'Whole day', amount: r2(forecast) } }; partSource = 'forecast';
     partWords = `Day forecast ${moneyWords(forecast, money)}. This site has no service periods, so it is one part: set them under Location settings, Service periods, and the forecast splits by them.`;

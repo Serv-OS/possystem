@@ -44,6 +44,7 @@ import { tipLedger, sellerIndex } from '../_shared/tipLedger.js';
 import { adjustProblem, transferProblem, samePersonRecords, transferNotes, ledgerBalance } from '../_shared/holidayAdjust.js';
 // 5.12.221 (HR feedback, 5 Dec 2026): payroll adjustments (added to or taken off the next payroll).
 import { cleanAdjustment, adjustmentsForPeriod, adjustmentSums } from '../_shared/payAdjust.js';
+import { venueText } from '../_shared/venueWords.js';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -177,7 +178,7 @@ Deno.serve(async (req) => {
           ? admin.from('wf_venue_settings').select('settings').eq('location_id', location_id).maybeSingle()
           : Promise.resolve({ data: null }),
       ]);
-      if (existing && existing.status !== 'draft') return json({ error: `a ${existing.status} tronc run already exists for this week` }, 409);
+      if (existing && existing.status !== 'draft') return json({ error: venueText(`a ${existing.status} [[tronc]] run already exists for this week`, cur) }, 409);
       if (existing) await admin.from('wf_tronc_runs').delete().eq('id', existing.id).eq('status', 'draft'); // draft → replace (lines cascade)
       const pts: Record<string, number> = {}; (roles ?? []).forEach((r: any) => { pts[r.key] = Number(r.tronc_weight ?? 1); });
       const staffRole: Record<string, string> = {}; (staffRows ?? []).forEach((s: any) => { staffRole[s.id] = s.role_key; });
@@ -213,7 +214,7 @@ Deno.serve(async (req) => {
           return !reason;
         });
       if (!rows.length && leftOut.length) return json({ error: 'Only managers, supervisors and positions with no overtime worked this week, and at a US venue they cannot share the tip pool (FLSA). There is no one to share the tips across.', left_out: leftOut }, 400);
-      if (!rows.length) return json({ error: 'No staff hours for this week — there’s no one to share the tips across. Publish the rota or approve some timesheets for this week first, then run it again.' }, 400);
+      if (!rows.length) return json({ error: venueText('No staff hours for this week — there’s no one to share the tips across. Publish the [[rota]] or approve some timesheets for this week first, then run it again.', cur) }, 400);
 
       const res = allocate(poolNum, rows);
       const { data: run, error: runErr } = await admin.from('wf_tronc_runs').insert({
@@ -346,7 +347,7 @@ Deno.serve(async (req) => {
       ]);
       const isSuper = (profRole as any)?.role === 'super_admin';
       const myRole = String((ulRole as any)?.[0]?.role || '').toLowerCase();
-      if (!isSuper && !['owner', 'admin', 'manager'].includes(myRole)) return json({ error: 'Only an owner or manager of this site can change a holiday balance.' }, 403);
+      if (!isSuper && !['owner', 'admin', 'manager'].includes(myRole)) return json({ error: venueText('Only an owner or manager of this site can change a [[holiday]] balance.', cur) }, 403);
       const { data: me } = await admin.from('wf_staff').select('*').eq('id', String(body.staff_id || '')).maybeSingle();
       if (!me || me.location_id !== location_id) return json({ error: 'That person is not on this site.' }, 404);
       const hereName = String((hereLoc as any)?.name || 'this site');
@@ -1212,7 +1213,7 @@ Deno.serve(async (req) => {
       if (!closing) return json(payload);
 
       // ── CLOSE: persist the run, mark the period's timesheets paid, audit. ──
-      if (!staff.length) return json({ ok: false, error: 'Nothing to pay in this period — approve timesheets or run tronc first.' });
+      if (!staff.length) return json({ ok: false, error: venueText('Nothing to pay in this period — approve timesheets or run [[tronc]] first.', cur) });
       const tsIds = (tss ?? []).filter((t: any) => t.status === 'approved').map((t: any) => t.id);
       const { data: run, error: runErr } = await admin.from('wf_payroll_runs').insert({
         location_id, org_id: org, period_start: from, period_end: to, pay_date: pay_date || null,

@@ -13,6 +13,7 @@ import {
   page, card, mono, accBtn, smallBtn, field, th, td, disabled, exactMoney, NA,
   PageHead, Chip, AbsentCard, AmberLine, GreenLine, LoadingLine, Field,
 } from './hqUi';
+import { activeText, activeWord, activeWordsIn } from '../../../lib/venueWords.js';   // 5.12.311: UK and US words
 
 /** The unit in plain words, with the company's currency for money. */
 export function unitWords(unit, currency) {
@@ -59,7 +60,7 @@ export default function HqTargets({ hq }) {
   const resolved = useMemo(() => resolveTargets(state.rows, siteId || null), [state.rows, siteId]);
   const site = hq.sites.find((s) => s.id === siteId) || null;
 
-  const sub = 'Green, amber, red for every figure the scorecard colours. The company band applies everywhere; a site override wins at that site.';
+  const sub = activeText('Green, amber, red for every figure the scorecard [[colours]]. The company band applies everywhere; a site override wins at that site.');
   if (state.absent) {
     return (
       <div style={page}>
@@ -85,7 +86,7 @@ export default function HqTargets({ hq }) {
         <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 980 }}>
           <thead><tr>
             <th style={{ ...th, minWidth: 220 }}>Metric</th><th style={th}>Unit</th><th style={{ ...th, minWidth: 260 }}>Company band</th>
-            <th style={{ ...th, minWidth: 260 }}>{site ? `${site.name} override` : 'Site override'}</th><th style={{ ...th, minWidth: 220 }}>Colours{site ? ` at ${site.name}` : ''}</th>
+            <th style={{ ...th, minWidth: 260 }}>{site ? `${site.name} override` : 'Site override'}</th><th style={{ ...th, minWidth: 220 }}>{activeWord('Colours')}{site ? ` at ${site.name}` : ''}</th>
           </tr></thead>
           <tbody>
             {HQ_METRICS.map((m) => {
@@ -96,8 +97,8 @@ export default function HqTargets({ hq }) {
               return (
                 <tr key={m.key}>
                   <td style={{ ...td, verticalAlign: 'top' }}>
-                    <div style={{ fontWeight: 600 }}>{m.label}</div>
-                    <div style={{ fontSize: 15, color: 'var(--t3)', marginTop: 3, lineHeight: 1.5, maxWidth: 260 }}>{m.hint}</div>
+                    <div style={{ fontWeight: 600 }}>{activeWordsIn(m.label, ['labour'])}</div>
+                    <div style={{ fontSize: 15, color: 'var(--t3)', marginTop: 3, lineHeight: 1.5, maxWidth: 260 }}>{activeWordsIn(m.hint, ['labour', 'colours'])}</div>
                   </td>
                   <td style={{ ...td, ...mono, verticalAlign: 'top', color: 'var(--t3)' }}>{unitWords(m.unit, currency)}</td>
                   <td style={{ ...td, verticalAlign: 'top' }}>
@@ -113,7 +114,7 @@ export default function HqTargets({ hq }) {
                     ) : <span style={{ fontSize: 15, color: 'var(--t4)' }}>Pick a site above</span>}
                   </td>
                   <td style={{ ...td, verticalAlign: 'top' }}>
-                    {words ? <ColourWords words={words} source={resolved[m.key]?.source} /> : <span style={{ fontSize: 15, color: 'var(--t4)' }}>No colour until a target is set.</span>}
+                    {words ? <ColourWords words={words} source={resolved[m.key]?.source} /> : <span style={{ fontSize: 15, color: 'var(--t4)' }}>No {activeWord('colour')} until a target is set.</span>}
                   </td>
                 </tr>
               );

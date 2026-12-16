@@ -31,6 +31,7 @@ import { Card, Badge, inputStyle, labelStyle, LoadingCard, EmptyState } from '..
 import { useChatOpenRequest } from '../../components/chatBellData';
 import { localeString, venueLocale, zoneOr } from '../../../lib/venueDates';
 import { getActiveCurrencyCode } from '../../../lib/currency';
+import { activeWord } from '../../../lib/venueWords.js';
 
 // 5.12.57: a moment on the venue's clock, the venue's way ("3 Nov, 14:05" UK as before, "Nov 3, 2:05 PM"
 // US); no zone yet (a US venue still loading) reads nothing rather than the laptop's time.
@@ -379,7 +380,7 @@ function Notifications({ call }) {
               {d.pushes.map((p, i) => (
                 <div key={i} style={{ display: 'grid', gridTemplateColumns: '92px 1fr auto', gap: 10, alignItems: 'center', padding: '7px 10px', borderBottom: i < d.pushes.length - 1 ? '1px solid var(--bdr)' : 'none', fontSize:16 }}>
                   <span style={{ color: 'var(--t3)' }}>{whenText(p.at)}</span>
-                  <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name} · {PUSH_KIND[p.kind] || p.kind}</span>
+                  <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name} · {PUSH_KIND[p.kind] ? activeWord(PUSH_KIND[p.kind]) : p.kind}</span>
                   <span title={pushWhy(p)} style={{ fontWeight: 700, color: p.ok ? 'var(--grn)' : 'var(--red)' }}>{p.ok ? 'Sent' : 'Failed'}</span>
                 </div>
               ))}

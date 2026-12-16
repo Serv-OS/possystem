@@ -15,6 +15,7 @@ import { useLayout } from './useLayout';
 // 5.12.177 (Mozz feedback, 30 Nov 2026): several people can ask for one open shift; pick one.
 import { placeWords, cheapestApplicant } from '../../../supabase/functions/_shared/openShiftApplicants.js';
 import { cols } from './layout';
+import { venueText, venueWordsIn } from '../../lib/venueWords.js';
 
 const hm = (mins) => `${Math.floor(mins / 60)}h${String(mins % 60).padStart(2, '0')}m`;
 // All times render + rebuild in the VENUE timezone (snap.tz), not the viewer's browser tz — a manager
@@ -102,7 +103,7 @@ export default function ManagerTeam({ ctx }) {
   // A rejected PIN re-locks the section (the cached PIN was wrong / the person isn't allowed).
   const onResult = (r) => {
     if (r?.ok) return true;
-    if (/pin|not allowed|approve/i.test(r?.error || '')) { setPin(''); setEntry(''); setPinErr(r?.error || 'PIN not recognised'); return false; }
+    if (/pin|not allowed|approve/i.test(r?.error || '')) { setPin(''); setEntry(''); setPinErr(venueWordsIn(r?.error || 'PIN not recognised', ['recognised'], cur)); return false; }
     setActErr(r?.error || 'Could not save'); return false;
   };
   const approveTs = async (id, edit) => {
@@ -163,7 +164,7 @@ export default function ManagerTeam({ ctx }) {
     if (r?.ok) { setOutFor(null); setOutEntry(''); if (usePin !== pin) setPin(usePin); refreshSnap?.(); return; }
     if (/pin|not allowed|approve/i.test(r?.error || '')) {
       setPin(''); setEntry(''); setOutEntry(''); setOutFor(p.id);
-      setOutErr({ id: p.id, msg: r?.error || 'PIN not recognised' });
+      setOutErr({ id: p.id, msg: venueWordsIn(r?.error || 'PIN not recognised', ['recognised'], cur) });
       return;
     }
     setOutFor(null);
@@ -189,7 +190,7 @@ export default function ManagerTeam({ ctx }) {
         <>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 12, ...(two ? L.s.statGridSpan : L.phone ? null : { gridTemplateColumns: cols(L.statCols) }) }}>
             <Stat label="On shift now" value={on.length} tone="var(--grn)" />
-            <Stat label="Live labour" value={money(labourMinor / 100, snap.money?.currency)} />
+            <Stat label={venueText('Live [[labour]]', cur)} value={money(labourMinor / 100, snap.money?.currency)} />
             <Stat label="No-shows" value={noshow.length} tone={noshow.length ? 'var(--red)' : 'var(--grn)'} />
             <Stat label="Breaks due" value={breaks.length} tone={breaks.length ? 'var(--orn)' : 'var(--grn)'} />
           </div>

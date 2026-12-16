@@ -12,6 +12,7 @@ import { Card, Badge, inputStyle, labelStyle } from '../../../staff/wfUi';
 import * as wf from '../../../staff/wfData';
 import { localeDateString } from '../../../lib/venueDates';
 import { exitSurveyCfg, badEmails, parseEmails, reasonWords, EXIT_RATINGS, YES_MAYBE_NO } from '../../../../supabase/functions/_shared/exitSurvey.js';
+import { getActiveCurrencyCode } from '../../../lib/currency';
 
 const day = (iso) => (iso ? localeDateString(new Date(iso), { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 const ynm = (v) => YES_MAYBE_NO.find((x) => x.key === v)?.label || 'Not answered';
@@ -136,7 +137,7 @@ export function ExitSurveyCell({ person, survey, canRead, busy, onSend, onOpen }
 export function ExitAnswersModal({ person, survey, onClose }) {
   const a = survey?.answers || {};
   const rows = [
-    ['Main reason', reasonWords(a)],
+    ['Main reason', reasonWords(a, getActiveCurrencyCode())],
     ...EXIT_RATINGS.map((r) => [r.label, a.ratings?.[r.key] ? `${a.ratings[r.key]} out of 5` : 'Not answered']),
     ['Would work here again', ynm(a.wouldReturn)],
     ['Would recommend us as a place to work', ynm(a.recommend)],

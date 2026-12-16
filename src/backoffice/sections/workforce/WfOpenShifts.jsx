@@ -23,6 +23,7 @@ import { venueSpan } from '../../../lib/venueDates';
 // them in the order they asked, with each one's pay rate and the shift's cost with them on it, and
 // picks one. Picking declines the rest and texts everyone (manager-approve swap.decide, 20261227a).
 import { applicantsByShift, placeWords, cheapestApplicant, askedWords } from '../../../../supabase/functions/_shared/openShiftApplicants.js';
+import { activeWord } from '../../../lib/venueWords.js';   // 5.12.311: UK and US words
 
 
 /** Editor for an open shift: the day, the position, the times. */
@@ -46,7 +47,7 @@ export function OpenShiftModal({ days, day, shift, roles, sections, templates, s
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
           <div>
             <div style={{ fontSize: 16, fontWeight: 700 }}>{shift ? 'Edit open shift' : 'Add an open shift'}</div>
-            <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>Nobody on it yet. Anyone in the position can claim it from the staff app once the rota is published.</div>
+            <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>Nobody on it yet. Anyone in the position can claim it from the staff app once the {activeWord('rota')} is published.</div>
           </div>
           <button className="btn btn-ghost btn-sm" onClick={onClose}><Icon name="close" size={14} /></button>
         </div>

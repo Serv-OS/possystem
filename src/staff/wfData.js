@@ -26,6 +26,7 @@ import { templatesForVenue } from './docTemplates';
 import { loadSiteRates } from './privateDetails';
 import { pinMessage } from './pinRules';
 import { personKey, payrollNumberPlan } from '../../supabase/functions/_shared/payrollEmployers.js';
+import { activeText } from '../lib/venueWords.js';
 
 const orgCache = {};
 
@@ -254,7 +255,7 @@ export async function saveStaffBank(staffId, sortCode, accountFull, accountName)
   // name (joint / parent accounts).
   const name = String(accountName || '').trim() || null;
   if (isMock || !supabase) { const a = lsGet('staff'); const i = a.findIndex(x => x.id === staffId); if (i >= 0) { a[i].bankMasked = masked; a[i].bankAccount = digits; a[i].bankSortCode = sort; a[i].bankAccountName = name; lsSet('staff', a); } return { masked, sort, account: digits, accountName: name }; }
-  if (!staffId || !masked) throw new Error('Enter a valid sort code + account number');
+  if (!staffId || !masked) throw new Error(activeText('Enter a valid [[sort code]] + account number'));
   // Full account is stored (org-RLS-fenced) so staff can actually be paid via BACS;
   // masked is kept for compact display.
   const { error } = await supabase.from('wf_staff').update({ bank_sort_code: sort, bank_account: digits, bank_account_masked: masked, bank_account_name: name }).eq('id', staffId);
@@ -757,7 +758,7 @@ export async function publishShifts(ids) {
   // is the only way to tell "updated nothing" from "updated everything".
   const { data, error } = await supabase.from('wf_shifts').update({ status: 'published' }).in('id', ids).select('id');
   const rows = data?.length || 0;
-  checkWrite('rota publish', error || (rows !== ids.length ? new Error(`Published ${rows} of ${ids.length} shift(s) — the rest were rejected`) : null));
+  checkWrite(activeText('[[rota]] publish'), error || (rows !== ids.length ? new Error(`Published ${rows} of ${ids.length} shift(s) — the rest were rejected`) : null));
 }
 
 // ============================================================================

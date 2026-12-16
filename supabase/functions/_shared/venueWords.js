@@ -65,6 +65,7 @@ export const WORD_PAIRS = Object.freeze([
   ['labour', 'labor'],
   ['centre', 'center', 'centres', 'centers'],
   ['centred', 'centered'],
+  ['metre', 'meter', 'metres', 'meters'],
   ['grey', 'gray', 'greys', 'grays'],
   ['licence', 'license', 'licences', 'licenses'],
   ['programme', 'program', 'programmes', 'programs'],

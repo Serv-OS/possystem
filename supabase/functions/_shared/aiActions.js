@@ -19,7 +19,7 @@
 import { addDays, businessDayOf, businessDayStartMs, wallClock } from './businessDay.js';
 import { hhmmText } from './venueDates.js';
 import { packsForBase } from './purchasingRules.js';
-import { moneyText, pctChange, weekdayName } from './aiAssistantCore.js';
+import { aiEnglish, moneyText, pctChange, weekdayName } from './aiAssistantCore.js';
 import { DOCTOR_KINDS, DOCTOR_AGENT, doctorDoneWords } from './deviceDoctor.js';
 
 // ── kinds ────────────────────────────────────────────────────────────────────────────────────
@@ -387,10 +387,12 @@ export function candidatesFrom(snap, { timeZone = 'Europe/London', currency = 'G
 export const BRIEF_MAX_TOKENS = 1500;
 
 /** The system prompt and the one user message for one venue's brief. */
-export function briefPrompt({ venueName = 'the venue', figures = {}, candidates = [], other = {} } = {}) {
+export function briefPrompt({ venueName = 'the venue', figures = {}, candidates = [], other = {}, currency = null } = {}) {
+  const english = aiEnglish([currency]);
   const system = [
     'You write the morning brief for a hospitality venue manager, read on a phone first thing.',
-    'Write in UK English, plain words, short sentences. Never use em dashes or en dashes. Never use the word "till": say "POS". No markdown, no emoji.',
+    `Write in ${english.name}, plain words, short sentences. Never use em dashes or en dashes. Never use the word "till": say "POS". No markdown, no emoji.`,
+    ...english.extra,
     'Use only the figures you are given. Never invent a number, a name or an item.',
     'You may only SUGGEST actions. You never carry anything out: a person says Yes or No to each one.',
     'Answer with JSON only, in exactly this shape:',

@@ -8,6 +8,7 @@ import { money } from '../../lib/currency';
 import { taxText } from '../../lib/taxWords';   // 5.12.57: the snapshot venue's own tax words
 import { Header, Hero, Stat, SectionTitle, mono } from './ui';
 import { useLayout } from './useLayout';
+import { venueText } from '../../lib/venueWords.js';
 
 export default function ManagerReports({ ctx }) {
   const L = useLayout();
@@ -38,7 +39,7 @@ export default function ManagerReports({ ctx }) {
             <Stat label="Orders" value={m.orders} />
             <Stat label="Avg check" value={cur(m.avgCheck)} />
             <Stat label="Tips" value={cur(m.tips)} />
-            <Stat label="Labour %" value={m.labourPct != null ? `${m.labourPct}%` : '—'}
+            <Stat label={venueText('[[Labour]] %', m.currency)} value={m.labourPct != null ? `${m.labourPct}%` : '—'}
               tone={m.labourPct != null && m.labourTargetPct != null && m.labourPct > m.labourTargetPct * 100 ? 'var(--red)' : 'var(--t1)'} />
           </div>
         </div>
@@ -50,7 +51,7 @@ export default function ManagerReports({ ctx }) {
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, ...L.s.statGrid }}>
             <Stat label="Dining" value={floor.dining.length} tone="var(--grn)" />
             <Stat label="Seated · no order" value={floor.seated_no_order.length} tone={floor.seated_no_order.length ? 'var(--orn)' : 'var(--t1)'} />
-            <Stat label="Held / bill" value={floor.held.length} />
+            <Stat label={venueText('Held / [[bill]]', snap?.money?.currency)} value={floor.held.length} />
             <Stat label="Stalled" value={floor.stalled.length} tone={floor.stalled.length ? 'var(--red)' : 'var(--grn)'} />
           </div>
 

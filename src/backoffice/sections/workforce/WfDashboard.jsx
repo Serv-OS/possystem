@@ -15,6 +15,7 @@ import { isHeadOfficeStaff } from '../../../lib/headOffice';
 import { dashboardFrom, weekOf, addDaysYmd, DOC_WARN_DAYS } from '../../../lib/wfDashboardRules';
 import { weekRangeLabel } from '../../../staff/wfWeek';
 import { activeCountry } from '../../../lib/regionPack';
+import { activeText, activeWord } from '../../../lib/venueWords.js';   // 5.12.311: UK and US words
 
 const TICK_MS = 60 * 1000;          // the clock on screen moves every minute
 const RELOAD_EVERY_TICKS = 2;       // the rows are read again every two minutes
@@ -92,15 +93,15 @@ export default function WfDashboard({ ctx, staff = [], roles = {}, settings = {}
     : [w.docs.expired.length ? plural(w.docs.expired.length, 'expired') : '', w.docs.expiring.length ? `${w.docs.expiring.length} expiring within ${DOC_WARN_DAYS} days` : ''].filter(Boolean).join(', ');
   const waiting = [
     { k: 'Time off requests', n: w.timeOff, words: w.timeOff ? `${plural(w.timeOff, 'request')} waiting for a decision` : 'none', where: 'Time off & availability' },
-    { k: 'Onboarding', n: w.onboarding, words: w.onboarding ? `${plural(w.onboarding, 'new starter')} still in progress` : 'none', where: 'Onboarding' },
+    { k: 'Onboarding', n: w.onboarding, words: w.onboarding ? `${plural(w.onboarding, activeWord('new starter'))} still in progress` : 'none', where: 'Onboarding' },
     { k: 'Documents', n: w.docs.rows.length, words: docWords, where: 'Compliance' },
-    { k: 'Open shifts', n: w.openShifts, words: w.openShifts ? `${plural(w.openShifts, 'shift')} this week with nobody on it yet` : 'none', where: 'Rota' },
+    { k: 'Open shifts', n: w.openShifts, words: w.openShifts ? `${plural(w.openShifts, 'shift')} this week with nobody on it yet` : 'none', where: activeWord('Rota') },
   ];
   const tiles = [
     { k: 'On shift now', v: String(view.onNow.length), sub: view.onNow.length ? 'clocked in' : 'nobody clocked in', col: 'var(--grn)' },
     { k: 'Rostered today', v: String(view.rostered.length), sub: view.rostered.length ? `${hrs(view.plannedHoursToday)} planned` : 'no shifts today', col: 'var(--acc)' },
     { k: 'Hours so far', v: hrs(view.hoursSoFar), sub: view.plannedHoursToday ? `of ${hrs(view.plannedHoursToday)} planned` : 'nothing planned', col: 'var(--blu)' },
-    { k: 'Planned wage cost', v: money(view.costToday), sub: view.rostered.length ? 'today, from the rota' : 'no shifts today', col: 'var(--amber)' },
+    { k: 'Planned wage cost', v: money(view.costToday), sub: view.rostered.length ? activeText('today, from the [[rota]]') : 'no shifts today', col: 'var(--amber)' },
   ];
   const needsLook = view.late.length + view.unrostered.length;
 
@@ -192,7 +193,7 @@ export default function WfDashboard({ ctx, staff = [], roles = {}, settings = {}
           <Head>This week <span className="mono" style={{ fontSize:15, color: 'var(--t3)', fontWeight: 600 }}>{week.startIso ? weekRangeLabel(week, activeCountry()) : ''}</span></Head>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
             <Tile small k="Planned hours" v={hrs(view.week.hours)} sub={view.week.shifts ? plural(view.week.shifts, 'shift') : 'no shifts yet'} col="var(--acc)" />
-            <Tile small k="Planned wage cost" v={money(view.week.cost)} sub={view.week.shifts ? 'from the rota' : 'nothing rostered'} col="var(--amber)" />
+            <Tile small k="Planned wage cost" v={money(view.week.cost)} sub={view.week.shifts ? activeText('from the [[rota]]') : 'nothing rostered'} col="var(--amber)" />
             <Tile small k="Staff" v={String(view.staffCount)} sub={view.staffCount === 0 ? 'Add your team' : 'on the books'} col="var(--t1)" />
             <Tile small k="Positions" v={String(positionCount)} sub={positionCount === 0 ? 'Add them in Positions and rates' : 'with their pay'} col="var(--acc)" />
           </div>

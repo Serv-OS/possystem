@@ -22,6 +22,7 @@ import * as wf from '../../../staff/wfData';
 import AddressAutocomplete from '../../../components/AddressAutocomplete';
 import { mapboxToken } from '../../../lib/address/mapbox';
 import { activeRegionPack } from '../../../lib/regionPack';
+import { activeText, activeWord } from '../../../lib/venueWords.js';   // 5.12.311: UK and US words
 
 const TILES = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
 const ATTRIB = '&copy; OpenStreetMap';
@@ -100,7 +101,7 @@ export default function WfGeofenceCard({ ctx, geofence, showToast, onSaved }) {
   // 5.12.219: a picked address or postcode moves the pin. Never saved until the manager presses Save.
   const pinAtAddress = (found) => {
     const la = Number(found?.lat), ln = Number(found?.lng);
-    if (!Number.isFinite(la) || !Number.isFinite(ln)) { showToast('That address has no map position. Try the postcode, or use your location.', 'error'); return; }
+    if (!Number.isFinite(la) || !Number.isFinite(ln)) { showToast(activeText('That address has no map position. Try the [[postcode]], or use your location.'), 'error'); return; }
     setLat(Number(la.toFixed(6))); setLng(Number(ln.toFixed(6))); setTestResult(null);
     showToast('Pin moved to that address. Check it is on your staff entrance, drag it if not, then Save.', 'success');
   };
@@ -197,7 +198,7 @@ export default function WfGeofenceCard({ ctx, geofence, showToast, onSaved }) {
             )}
           </div>
           <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 8 }}>
-            {canSearch ? <>Search the address or postcode, or stand at the staff entrance and press <b>Use my location</b>. You can drag the pin to adjust.</> : <>Stand at the staff entrance and press <b>Use my location</b>. You can drag the pin to adjust.</>}
+            {canSearch ? <>Search the address or {activeWord('postcode')}, or stand at the staff entrance and press <b>Use my location</b>. You can drag the pin to adjust.</> : <>Stand at the staff entrance and press <b>Use my location</b>. You can drag the pin to adjust.</>}
           </div>
         </div>
 
@@ -235,7 +236,7 @@ export default function WfGeofenceCard({ ctx, geofence, showToast, onSaved }) {
             <input type="number" min="50" max="2000" value={radius}
               onChange={e => setRadius(Math.min(2000, Math.max(50, Number(e.target.value) || 150)))}
               style={{ ...inputStyle, width: 90 }} />
-            <span style={{ fontSize:16, color: 'var(--t3)' }}>metres</span>
+            <span style={{ fontSize:16, color: 'var(--t3)' }}>{activeWord('metres')}</span>
           </div>
           <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 6 }}>
             The green circle is what counts as at work. Check it covers your staff entrance but not
