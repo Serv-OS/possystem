@@ -178,7 +178,7 @@ test('a database before 20270130a: the page is a list to read and says so; the p
   assert.equal(fromWords(p.rows[0], 2), 'Fixed schedule and the forecast');
   assert.match(PAGE, /const live = !!plan\?\.pageReady;/);
   assert.match(PAGE, /This page needs a database update before it can record or change anything/);
-  for (const gate of [/const ticked = live \? /, /\{view === 'list' && live && !past && <Btn/, /\{live && canEdit && <Btn/, /disabled=\{!live \|\| !canChange\(day\)\}/, /\{isToday && live && !allMade/, /\{isToday && live && rows\.length > 0/]) assert.match(PAGE, gate);
+  for (const gate of [/const ticked = live \? /, /\{view === 'list' && live && !past && <Btn/, /\{live && canEdit && <button/, /disabled=\{!live \|\| !canChange\(day\)\}/, /\{isToday && live && !allMade/, /\{isToday && live && rows\.length > 0/]) assert.match(PAGE, gate);
   assert.match(rd('../../../supabase/functions/manager-snapshot/index.ts'), /Array\.isArray\(pp\.rows\) && Array\.isArray\(pp\.items\)/);
 });
 
