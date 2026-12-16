@@ -19,7 +19,7 @@
 
 import { fmtVenueTime } from '../venueDate.js';
 
-export const PREP_SUB = "Today's suggested amounts, through recipes, less what is on the shelf. Tick each one done.";
+export const PREP_SUB = "Today's suggested amounts, through recipes, less what is on the shelf. Check each one off when it is done.";
 export const PREP_COLUMNS = Object.freeze(['Item', 'On hand', 'Scheduled', 'Expect to use', 'Make', 'Done']);
 export const BATCH_TITLE = 'Batch and prep';
 export const BATCH_SUB = 'Same editor as dishes, plus yield, shelf life and the made item. Each site chooses how it gets each batch.';

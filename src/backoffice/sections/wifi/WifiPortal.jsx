@@ -11,6 +11,7 @@ import { customerUrl } from '../../../lib/env';
 import QRCode from 'qrcode';
 import { Icon } from '../../../components/ServOSIcons';
 import { activeCountry } from '../../../lib/regionPack';
+import { activeText, activeWord } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const FALLBACK_ACCENT = '#15C36B';
 const ASSET_BUCKET = 'receipt-assets';
@@ -128,21 +129,21 @@ export default function WifiPortal() {
             <div style={S.field}><label style={S.label}>Sub-text</label><input style={S.input} value={cfg.subtext} maxLength={120} onChange={e => set({ subtext: e.target.value })} placeholder="Pop in your details and you're online." /></div>
             {/* Marketing opt-in — separate from loyalty */}
             <div style={{ ...S.field, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-              <div><div style={{ fontSize: 13, fontWeight: 700, color: 'var(--t1)' }}>Show marketing opt-in</div><div style={S.hint}>A separate tick for news &amp; offers by email/SMS.</div></div>
+              <div><div style={{ fontSize: 13, fontWeight: 700, color: 'var(--t1)' }}>Show marketing opt-in</div><div style={S.hint}>A separate checkbox for news &amp; offers by email/SMS.</div></div>
               <button style={S.toggle(cfg.marketing_offer !== false)} onClick={() => persist({ marketing_offer: cfg.marketing_offer === false })}>{cfg.marketing_offer !== false ? 'On' : 'Off'}</button>
             </div>
             {cfg.marketing_offer !== false && (
               <>
-                <div style={S.field}><label style={S.label}>Marketing opt-in wording</label><textarea style={S.area} value={cfg.marketing_copy} onChange={e => set({ marketing_copy: e.target.value })} /><div style={S.hint}>Shown next to the (unticked) marketing box. Stored with each consent for your records.</div></div>
+                <div style={S.field}><label style={S.label}>Marketing opt-in wording</label><textarea style={S.area} value={cfg.marketing_copy} onChange={e => set({ marketing_copy: e.target.value })} /><div style={S.hint}>Shown next to the (unchecked) marketing box. Stored with each consent for your records.</div></div>
                 <div style={{ ...S.field, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-                  <div><div style={{ fontSize: 13, fontWeight: 700, color: 'var(--t1)' }}>Require marketing to connect</div><div style={{ ...S.hint, color: 'var(--red)' }}>Guests must tick marketing to get online. <Icon name="warn" size={13} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: 3 }}/>{activeCountry() === 'US' ? 'Consent to marketing texts must be freely given (TCPA). Use at your own risk.' : 'Not UK GDPR/PECR compliant — consent must be freely given. Use at your own risk.'}</div></div>
+                  <div><div style={{ fontSize: 13, fontWeight: 700, color: 'var(--t1)' }}>Require marketing to connect</div><div style={{ ...S.hint, color: 'var(--red)' }}>Guests must check the marketing box to get online. <Icon name="warn" size={13} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: 3 }}/>{activeCountry() === 'US' ? 'Consent to marketing texts must be freely given (TCPA). Use at your own risk.' : 'Not UK GDPR/PECR compliant — consent must be freely given. Use at your own risk.'}</div></div>
                   <button style={S.toggle(cfg.marketing_required)} onClick={() => persist({ marketing_required: !cfg.marketing_required })}>{cfg.marketing_required ? 'On' : 'Off'}</button>
                 </div>
               </>
             )}
             {/* Loyalty sign-up — separate from marketing */}
             <div style={{ ...S.field, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-              <div><div style={{ fontSize: 13, fontWeight: 700, color: 'var(--t1)' }}>Offer loyalty sign-up</div><div style={S.hint}>A separate “Join rewards” tick that enrols the guest in loyalty (independent of marketing).</div></div>
+              <div><div style={{ fontSize: 13, fontWeight: 700, color: 'var(--t1)' }}>Offer loyalty sign-up</div><div style={S.hint}>A separate “Join rewards” checkbox that {activeWord('enrols')} the guest in loyalty (independent of marketing).</div></div>
               <button style={S.toggle(cfg.loyalty_offer)} onClick={() => persist({ loyalty_offer: !cfg.loyalty_offer })}>{cfg.loyalty_offer ? 'On' : 'Off'}</button>
             </div>
             {cfg.loyalty_offer && <div style={S.field}><label style={S.label}>“Join rewards” wording</label><textarea style={S.area} value={cfg.loyalty_copy} onChange={e => set({ loyalty_copy: e.target.value })} /><div style={S.hint}>Requires loyalty to be enabled for this venue (Customers → Loyalty).</div></div>}
@@ -180,7 +181,7 @@ export default function WifiPortal() {
             <div style={S.field}><label style={S.label}>Logo (optional — defaults to your brand logo)</label>
               {cfg.logo_url ? (<div style={{ display: 'flex', gap: 12, alignItems: 'center' }}><img src={cfg.logo_url} alt="logo" style={{ height: 40, maxWidth: 120, objectFit: 'contain', borderRadius: 6, border: '1px solid var(--bdr)', background: '#fff', padding: 4 }} /><button style={S.ghost} onClick={() => persist({ logo_url: '' })}>Remove</button></div>)
                 : (<label style={{ ...S.ghost, display: 'inline-block' }}>{busy === 'logo' ? 'Uploading…' : 'Upload logo'}<input type="file" accept="image/*" onChange={e => onFile('logo', e)} style={{ display: 'none' }} /></label>)}</div>
-            <div style={S.field}><label style={S.label}>Button style</label><div style={{ display: 'flex', gap: 8 }}>{[['dark', 'Dark'], ['accent', 'Brand colour']].map(([k, l]) => <button key={k} onClick={() => persist({ button_style: k })} style={{ padding: '8px 14px', borderRadius: 8, border: '1px solid var(--bdr2)', cursor: 'pointer', fontSize: 13, fontWeight: 700, fontFamily: 'inherit', background: cfg.button_style === k ? 'var(--acc)' : 'var(--bg2)', color: cfg.button_style === k ? '#0b0c10' : 'var(--t2)' }}>{l}</button>)}</div></div>
+            <div style={S.field}><label style={S.label}>Button style</label><div style={{ display: 'flex', gap: 8 }}>{[['dark', 'Dark'], ['accent', activeText('Brand [[colour]]')]].map(([k, l]) => <button key={k} onClick={() => persist({ button_style: k })} style={{ padding: '8px 14px', borderRadius: 8, border: '1px solid var(--bdr2)', cursor: 'pointer', fontSize: 13, fontWeight: 700, fontFamily: 'inherit', background: cfg.button_style === k ? 'var(--acc)' : 'var(--bg2)', color: cfg.button_style === k ? '#0b0c10' : 'var(--t2)' }}>{l}</button>)}</div></div>
           </div>
 
           <div style={S.card}>

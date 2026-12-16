@@ -19,7 +19,7 @@ import { extraMenusChangeWords, menuKeyNames } from '../../../supabase/functions
 import { activeTaxWords, activeTaxText as tt } from '../taxWords.js';
 // 5.12.124: a Combo's steps in words, the same summary the publish preview reads (lib/combo.js).
 import { comboStepsOf, stepsSummary } from '../combo.js';
-import { activeText, activeUsWords, activeWord } from '../venueWords.js';   // 5.12.313: UK and US words
+import { activeText, activeUsWords, activeWord, activeWordsIn } from '../venueWords.js';   // 5.12.313: UK and US words
 
 const listOf = (v) => (Array.isArray(v) ? v : []);
 // A price that moves from or to "follows" in words (17 Oct verification: never "price the group
@@ -63,7 +63,7 @@ export const HELP = Object.freeze({
   subItem: 'A product that is picked as an option, for example a donut in a box of 3. It has its own kitchen name and stock.',
   soldAlone: 'On: it is also a normal product on the POS. Off: only ever an option.',
   mustChoose: 'On: the POS will not move on until they pick.',
-  quantity: 'Same choice more than once: for boxes, for example 3 donuts of any flavour.',
+  get quantity() { return activeText('Same choice more than once: for boxes, for example 3 donuts of any [[flavour]].'); },
   thenAsk: 'After this option, ask another group, for example Syrup then Which syrup.',
   optionVat: "An option is taxed at its product's VAT, because it is part of the same sale.",   // taxText: the screens read it through tt()
   groupName: 'What the POS shows as the question.',
@@ -165,11 +165,35 @@ const FIELD = {
   default_price: 'group price', default_channels: 'order type prices', tax_rate_name: 'VAT', tax_rate_percent: 'VAT',   // taxText: fieldWord
   allergens: 'allergens', tags: 'dietary tags', image: 'photo', modifier_groups: 'option groups', visibility: 'where it shows',
   sold_alone: 'sold on its own', item_code: 'item code', archived: 'removed', sort_order: 'order', label: 'name', menu_keys: 'menus', extra_menus: 'menus',
-  parent_id: 'under', route_like_id: 'prints like', icon: 'icon', color: 'colour', use_name_everywhere: 'name at every site',
+  parent_id: 'under', route_like_id: 'prints like', icon: 'icon', get color() { return activeWord('colour'); }, use_name_everywhere: 'name at every site',
   tax_by_type: 'VAT by order type', min: 'rule', max: 'rule', selection_type: 'kind of choice', group_id: 'option group',   // taxText: fieldWord
   price: 'price', product_id: 'sub item', sub_group_id: 'Then ask',
   combo: 'steps',
 };
+/**
+ * 5.12.314: a line from the publish planner or the server (msmPlan.js, msmDiff.js, msmModel.js), in this
+ * venue's words. They are written in UK words and run where no venue's screen is known, so they change as
+ * they are drawn. Each line also carries names people typed ("Fall Collection", "Takeaway cup"), with and
+ * without quotes round them, so an order type or colour changes only inside one of OUR OWN phrases below,
+ * never wherever the word appears. backOfficeWords.test.js fails when the planner gains a phrase that is
+ * not here.
+ */
+const OT = '(Eat in|eat in|Takeaway|takeaway|Collection|collection)';
+const PLAN_PHRASES = [
+  new RegExp(`${OT}(?= VAT (?:becomes |now the same|will not |on "|at the site))`, 'g'),   // taxText: a pattern: "the group Takeaway VAT will not"
+  new RegExp(`(?<= \\()${OT}(?=\\): (?:now |back to |no price|the Standard price|[\\d.]))`, 'g'),   // "Latte (takeaway): 2.80 to 2.95"
+  new RegExp(`(?<= \\()${OT}(?=\\)\\. Add it in that site)`, 'g'),                   // "...for "Latte" (Takeaway). Add it in that site's Settings"
+  /(?<=: VAT for )takeaway(?= was changed )/g,   // taxText: a pattern, never shown
+  new RegExp(`(?<=, or set )${OT}(?= back to the product's VAT)`, 'g'),   // taxText: a pattern, never shown
+];
+const OUR_COLOUR = /(?<=: |\bits |place and )colour(?= changes?$| was changed | stay as )/g;
+// VAT the same way: only where our own words stand on one side of it, so a product called "VAT cake" stays.
+const OUR_VAT = /VAT(?= (?:rate\b|by order type\b|changes?\b|becomes |now the same|will not |on "|at the site|for [\w -]{2,12} was changed |set here|to |would |in the multi site menu))|(?<=(?:\bno|\bits|\bthe|default|product's) )VAT\b(?! \w+:)/g;   // taxText: a pattern
+export const planWords = (text) => {
+  if (typeof text !== 'string' || !activeUsWords()) return text;
+  return PLAN_PHRASES.reduce((t, re) => t.replace(re, (w) => activeWord(w)), text).replace(OUR_COLOUR, 'color').replace(OUR_VAT, 'tax');
+};
+
 export const fieldWord = (k) => tt(FIELD[k] || 'a setting', { mid: true });
 
 /** "Choose exactly 1", "Choose up to 3", "Choose between 1 and 3", "Choose as many as they like". */

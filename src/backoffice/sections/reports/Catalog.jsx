@@ -207,7 +207,9 @@ export const REPORT_INDEX = (() => {
   return idx;
 })();
 
-const ALL_REPORTS = CATEGORIES.flatMap(c => c.reports.map(r => ({ ...r, cat: c.id, catLabel: c.label })));
+// 5.12.314: r stays the prototype, so a label or hint that follows the venue still does (a spread froze it
+// in the words of the venue the page was opened on).
+const ALL_REPORTS = CATEGORIES.flatMap(c => c.reports.map(r => Object.defineProperties({}, { ...Object.getOwnPropertyDescriptors(r), cat: { value: c.id, enumerable: true, configurable: true, writable: true }, catLabel: { get: () => c.label, enumerable: true, configurable: true } })));
 const REPORT_BY_ID = Object.fromEntries(ALL_REPORTS.map(r => [r.id, r]));
 const GLYPH_BY_CAT = Object.fromEntries(CATEGORIES.map(c => [c.id, c.glyph]));
 

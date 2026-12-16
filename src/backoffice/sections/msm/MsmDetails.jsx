@@ -18,7 +18,7 @@ import { groupsNeedRefresh } from '../../../../supabase/functions/_shared/msmPla
 import { Btn, Pill, Switch, Field, Notice } from './msmUi';
 import { menuTimesWords, refreshClash, REFRESH_CLASH_WORDS } from '../../../lib/msm/msmStatus';
 import { shownPriceTypes } from '../../../lib/msm/msmOrderTypes';
-import { PRICE_TYPE_WORDS, PRICE_TYPE_HELP } from '../../../lib/msm/msmWords';
+import { PRICE_TYPE_WORDS, PRICE_TYPE_HELP, planWords } from '../../../lib/msm/msmWords';
 import { ui } from './msmStyle';
 import { useConfirm } from './useConfirm';
 import { extraMenus, extraMenuAt, mainMenuWords, isSpareOfMain, menuKeysOf } from '../../../../supabase/functions/_shared/msmMenus.js';
@@ -30,7 +30,7 @@ import { activeTaxText as tt } from '../../../lib/taxWords';
 // in the multi site menu manager"): Delivery is one of them. It was left out on 17 Oct as "a
 // platform price"; its VAT row always showed.
 const TYPE_CHOICES = ['dineIn', 'takeaway', 'collection', 'delivery', 'driveThru', 'bar'];
-const TYPE_HELP = { ...PRICE_TYPE_HELP, bar: 'Shows a Bar tab VAT row. Bar tabs have no price of their own.' };   // taxText: read through tt() below
+const BAR_HELP = 'Shows a Bar tab VAT row. Bar tabs have no price of their own.';   // taxText: read through tt() below
 
 export default function MsmDetails({ api, client, menu, live, eff, sites, stage, editable, canEdit, rows = [], setNote, reload, venueMenus }) {
   const effMenu = eff?.menu || menu;
@@ -118,7 +118,7 @@ export default function MsmDetails({ api, client, menu, live, eff, sites, stage,
       <div style={ui.card}>
         <div style={{ ...ui.h2, marginBottom: 4 }}>Sites</div>
         <div style={{ fontSize:17, fontWeight: 650, marginBottom: 4 }}>Changes here go into each site's own menu named below. Times, menu prices and which menu a POS or platform uses stay set at each site.</div>
-        <div style={{ ...ui.sub, marginBottom: 12 }}>Times and which menu is the default are set at each site and never changed by publishing. A delivery price is set here like any other order type (tick Delivery under Order types). To price one delivery platform differently from another, use that platform's own menu at each site, as you do today.</div>
+        <div style={{ ...ui.sub, marginBottom: 12 }}>Times and which menu is the default are set at each site and never changed by publishing. A delivery price is set here like any other order type (check Delivery under Order types). To price one delivery platform differently from another, use that platform's own menu at each site, as you do today.</div>
         {venueMenus === null && <Notice tone="bad">Could not read the sites' own menus.</Notice>}
         {venueMenus === undefined && <div style={{ ...ui.sub, marginBottom: 8 }}>Reading the sites' own menus…</div>}
         {sites.map((s) => {
@@ -139,7 +139,7 @@ export default function MsmDetails({ api, client, menu, live, eff, sites, stage,
                   </div>
                 </div>
                 <Pill>{counts.get(s.id) || 0} on sale</Pill>
-                {ms?.last_error && <Pill tone="bad" title={ms.last_error}>Last publish failed</Pill>}
+                {ms?.last_error && <Pill tone="bad" title={planWords(ms.last_error)}>Last publish failed</Pill>}
                 {/* The picker is for a site whose main menu is MISSING. Moving a healthy site to another
                     menu is not offered: its categories would stay on the old one. */}
                 {canEdit && main?.missing && !picking && api?.setSiteMenu && (
@@ -222,7 +222,7 @@ function Menus({ client, live, eff, sites, venueMenus, stage, editable, setNote 
     const nm = want.trim();
     const matched = r.matched.map((loc) => sites.find((x) => x.id === loc)?.name).filter(Boolean);
     const others = sites.filter((x) => !r.matched.includes(x.id)).length;
-    const res = await stage(r.changes, { done: `${nm} is in the draft as a new menu.${matched.length ? ` It uses the ${nm} menu ${matched.join(', ')} already ${matched.length === 1 ? 'has' : 'have'}.${others ? ` Publishing makes one at the other ${others === 1 ? 'site' : `${others} sites`}.` : ''}` : ''}${r.ticked.length ? ` Already on it there, so ticked in: ${r.ticked.join(', ')}.` : ''}${r.notInGroup ? ` ${r.notInGroup === 1 ? '1 category on it is' : `${r.notInGroup} categories on it are`} the site's own and not in the Multi site menu yet: bring ${r.notInGroup === 1 ? 'its' : 'their'} products in on the Sites tab.` : ''} Tick more categories into it on the Products tab.` });
+    const res = await stage(r.changes, { done: `${nm} is in the draft as a new menu.${matched.length ? ` It uses the ${nm} menu ${matched.join(', ')} already ${matched.length === 1 ? 'has' : 'have'}.${others ? ` Publishing makes one at the other ${others === 1 ? 'site' : `${others} sites`}.` : ''}` : ''}${r.ticked.length ? ` Already on it there, so included: ${r.ticked.join(', ')}.` : ''}${r.notInGroup ? ` ${r.notInGroup === 1 ? '1 category on it is' : `${r.notInGroup} categories on it are`} the site's own and not in the Multi site menu yet: bring ${r.notInGroup === 1 ? 'its' : 'their'} products in on the Sites tab.` : ''} Add more categories to it on the Products tab.` });
     setBusy(false);
     if (res?.ok && foundName == null) setName('');
   };
@@ -371,7 +371,7 @@ function OrderTypes({ api, menu, live, canEdit, setNote, reload }) {
       {TYPE_CHOICES.map((k) => (
         <label key={k} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '5px 0', fontSize:16, cursor: canEdit ? 'pointer' : 'default' }}>
           <input type="checkbox" checked={now.has(k)} disabled={!canEdit || saving} onChange={() => flip(k)} style={{ marginTop: 2 }} />
-          <span><strong>{PRICE_TYPE_WORDS[k]}</strong><span style={{ ...ui.sub, display: 'block' }}>{tt(TYPE_HELP[k])}</span></span>
+          <span><strong>{PRICE_TYPE_WORDS[k]}</strong><span style={{ ...ui.sub, display: 'block' }}>{tt(k === 'bar' ? BAR_HELP : PRICE_TYPE_HELP[k])}</span></span>
         </label>
       ))}
       {canEdit && <div style={{ marginTop: 8 }}><Btn kind="primary" small disabled={!changed || saving} onClick={save}>{saving ? 'Saving…' : 'Save order types'}</Btn></div>}

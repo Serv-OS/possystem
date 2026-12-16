@@ -90,7 +90,7 @@ export default function TillSitesPanel({ member, orgCtx, showToast }) {
 
             {canAdd.length > 0 && (
               <div style={{ marginBottom: linked.length ? 10 : 0 }}>
-                <div style={{ fontSize:15, color: 'var(--t3)', marginBottom: 6 }}>Also works at (tick every site that applies)</div>
+                <div style={{ fontSize:15, color: 'var(--t3)', marginBottom: 6 }}>Also works at (check every site that applies)</div>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
                   {canAdd.map((s) => {
                     const on = picked.includes(s.id);

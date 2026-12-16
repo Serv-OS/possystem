@@ -1913,7 +1913,7 @@ function BOOverview({ setSection, canOpen = () => true, orgCtx, aiItems = null, 
   const quickActions = [
     { icon:'list',     h:145, label:'Edit menu',        sub:'Update items, prices, allergens',  target:'menu' },
     { icon:'floor',    h:200, label:'Floor plan',       sub:'Move tables, add sections',       target:'floorplan' },
-    { icon:'hardware', h:265, label:'Device profiles',  sub:'Configure terminal behaviour',    target:'profiles' },
+    { icon:'hardware', h:265, label:'Device profiles',  sub:activeText('Configure terminal [[behaviour]]'),    target:'profiles' },
     { icon:'pos',      h:210, label:'Add terminal',       sub:'Pair a new Sunmi device',                    target:'devices' },
     { icon:'print',    h:38,  label:'Manage printers',    sub:'Add NT311 and other ESC/POS printers',       target:'printers' },
     { icon:'team',     h:300, label:'Manage staff',       sub:'Add servers, change PINs',                   target:'staff' },

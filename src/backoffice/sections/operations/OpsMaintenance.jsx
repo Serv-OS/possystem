@@ -6,6 +6,7 @@ import { useStore } from '../../../store';
 import { getActiveLocationSync, getLocationId } from '../../../lib/supabase';
 import { fetchMaintenance, setMaintenanceStatus, addMaintenanceNote, createMaintenance, assignMaintenance, fetchOpsAssignees } from '../../../lib/ops/data';
 import { reportSave } from '../../../lib/saveHealth';
+import { activeWord } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const STATUSES = ['open', 'assigned', 'in_progress', 'resolved', 'cancelled'];
 const STATUS_COL = { open: 'var(--red)', assigned: 'var(--orn)', in_progress: 'var(--blu)', resolved: 'var(--grn)', cancelled: 'var(--t4)' };
@@ -84,7 +85,7 @@ export default function OpsMaintenance() {
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end' }}>
         <select style={field} value={filter} onChange={e => setFilter(e.target.value)}>
           <option value="open-ish">Open</option><option value="all">All</option>
-          {STATUSES.map(s => <option key={s} value={s}>{s.replace('_', ' ')}</option>)}
+          {STATUSES.map(s => <option key={s} value={s}>{activeWord(s.replace('_', ' '))}</option>)}
         </select>
         <select style={field} value={prioFilter} onChange={e => setPrioFilter(e.target.value)}>
           <option value="all">Any priority</option>{['urgent', 'high', 'normal', 'low'].map(p => <option key={p} value={p}>{p}</option>)}
@@ -118,7 +119,7 @@ export default function OpsMaintenance() {
                   <option value="">Unassigned</option>
                   {assignees.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
                 </select>
-                <select value={r.status} onChange={e => setStatus(r, e.target.value)} style={{ ...field, padding: '5px 8px' }}>{STATUSES.map(s => <option key={s} value={s}>{s.replace('_', ' ')}</option>)}</select>
+                <select value={r.status} onChange={e => setStatus(r, e.target.value)} style={{ ...field, padding: '5px 8px' }}>{STATUSES.map(s => <option key={s} value={s}>{activeWord(s.replace('_', ' '))}</option>)}</select>
                 <button onClick={() => { setNoteFor(noteFor === r.id ? null : r.id); setNoteText(''); }} style={{ background: 'var(--bg2)', border: '1px solid var(--bdr)', borderRadius: 7, padding: '5px 10px', fontSize:15, color: 'var(--t2)', cursor: 'pointer', fontFamily: 'inherit' }}>Note</button>
               </div>
               {r.description && <div style={{ fontSize:16, color: 'var(--t2)', marginTop: 6, paddingLeft: 21 }}>{r.description}</div>}

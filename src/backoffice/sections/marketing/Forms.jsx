@@ -21,6 +21,7 @@ import { FORM_CSS } from '../../../lib/forms/formHtml.js';
 import { ServosForm } from '../../../surfaces/website/blocks/components/FormBlock.jsx';
 import { siteVars } from '../../../surfaces/website/theme.js';
 import { localeString, zoneOr } from '../../../lib/venueDates';
+import { activeWord } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const S = {
   h1: { fontSize: 22, fontWeight: 800, color: 'var(--t1)', margin: 0, letterSpacing: '-.01em' },
@@ -158,7 +159,7 @@ export default function Forms() {
         <h1 className="sv-h1">Forms</h1>
         <p className="sv-sub">Collect names, emails and phone numbers on your website or any other site. Each person lands in Customers.
         To send them a promo code automatically, make an automation with the trigger <b>Form submitted</b> (Customers, Automations).
-        Marketing is only ever sent to people who tick the marketing box.</p>
+        Marketing is only ever sent to people who check the marketing box.</p>
       </div>
       <MarketingSitesBar scope={scope} what="forms" />
       {notReady && <div style={{ ...S.card, borderColor: 'var(--amber,#d98a00)' }}><div style={S.err}>{notReady}</div></div>}
@@ -243,10 +244,10 @@ export default function Forms() {
 
               <div style={S.field}>
                 <label style={{ fontSize:17, color: 'var(--t1)', fontWeight: 700, display: 'flex', gap: 6, alignItems: 'center' }}>
-                  <input type="checkbox" checked={editing.consent_enabled !== false} onChange={(e) => setEditing({ ...editing, consent_enabled: e.target.checked })} /> Show the marketing tick box
+                  <input type="checkbox" checked={editing.consent_enabled !== false} onChange={(e) => setEditing({ ...editing, consent_enabled: e.target.checked })} /> Show the marketing checkbox
                 </label>
-                <textarea aria-label="Marketing tick words" style={{ ...S.ta, marginTop: 6 }} value={editing.consent_text} onChange={(e) => setEditing({ ...editing, consent_text: e.target.value })} disabled={editing.consent_enabled === false} />
-                <div style={S.hint}>Your own words. Never ticked for them. Without a tick nothing marketing is sent (UK and US rules). Name what you will send and how to stop it.</div>
+                <textarea aria-label="Marketing checkbox words" style={{ ...S.ta, marginTop: 6 }} value={editing.consent_text} onChange={(e) => setEditing({ ...editing, consent_text: e.target.value })} disabled={editing.consent_enabled === false} />
+                <div style={S.hint}>Your own words. Never checked for them. If it is not checked, nothing marketing is sent (UK and US rules). Name what you will send and how to stop it.</div>
               </div>
               <div style={S.grid2}>
                 <div style={S.field}><label style={S.label} htmlFor="form-submit">Button words</label><input id="form-submit" style={S.input} value={editing.submit_label} onChange={(e) => setEditing({ ...editing, submit_label: e.target.value })} /></div>
@@ -261,7 +262,7 @@ export default function Forms() {
               </div>
             </div>
             <div>
-              <div style={{ ...S.label, marginBottom: 8 }}>Preview (your website shows it in your Appearance colours)</div>
+              <div style={{ ...S.label, marginBottom: 8 }}>Preview (your website shows it in your Appearance {activeWord('colours')})</div>
               <div className="w-site" style={{ ...previewVars, padding: 18, borderRadius: 14, border: '1px solid var(--bdr2)', minHeight: 0 }}>
                 {check && check.clean.fields.length
                   ? <ServosForm form={{ id: editing.id || '00000000-0000-0000-0000-000000000000', ...check.clean }} action="" title={check.clean.name} preview />
@@ -291,7 +292,7 @@ export default function Forms() {
                 <thead><tr>
                   <th style={S.th}>Sent</th>
                   {(view.form.fields || []).map((f) => <th key={f.id} style={S.th}>{f.label}</th>)}
-                  <th style={S.th}>Marketing tick</th><th style={S.th}>Customer</th>
+                  <th style={S.th}>Marketing checkbox</th><th style={S.th}>Customer</th>
                 </tr></thead>
                 <tbody>
                   {view.rows.map((r) => (
@@ -331,7 +332,7 @@ export default function Forms() {
             <button style={S.btn} onClick={copy}>{copied ? 'Copied' : 'Copy code'}</button>
             <a style={{ ...S.ghost, textDecoration: 'none' }} href={`${origin}/api/form?id=${embedFor.id}`} target="_blank" rel="noopener noreferrer">Open the form page</a>
           </div>
-          <div style={S.hint}>Paste the code where the form should appear (WordPress: a Custom HTML block; Wix and Squarespace: an Embed code block). It takes your Appearance colours and works with JavaScript off too.</div>
+          <div style={S.hint}>Paste the code where the form should appear (WordPress: a Custom HTML block; Wix and Squarespace: an Embed code block). It takes your Appearance {activeWord('colours')} and works with JavaScript off too.</div>
         </div>
       )}
     </div>

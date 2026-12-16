@@ -954,7 +954,7 @@ export function kycRecheckLine(answer) {
 // goes live, a live venue looking at test to look at live.
 export const APPLE_PAY_OFF_LINE = 'Apple Pay: off. Turn it on in the Adyen Customer Area, then add the web addresses below so the venue’s shop is registered with Apple.';
 export const GOOGLE_PAY_OFF_LINE = 'Google Pay: off. Turn it on in the Adyen Customer Area. It also needs a Google merchant ID on the account before a live shopper can use it.';
-export const APPLE_PAY_LOOK_AT_LIVE_LINE = 'Apple Pay: offered by Adyen. Untick Look on the test system to check the live shop address.';
+export const APPLE_PAY_LOOK_AT_LIVE_LINE = 'Apple Pay: offered by Adyen. Uncheck Look on the test system to check the live shop address.';
 const hostList = (v) => (Array.isArray(v) ? v.map(str).filter(Boolean) : []);
 const joinHosts = (hs) => (hs.length <= 1 ? (hs[0] || '') : `${hs.slice(0, -1).join(', ')} and ${hs[hs.length - 1]}`);
 // The environment the applePay block was read on: its own word, else the

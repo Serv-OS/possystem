@@ -735,7 +735,7 @@ function TrainingCard({ t, onChanged, tick, busyTask, setErr }) {
             </span>
           </label>
           {!allOpened && <div style={{ fontSize: 11, color: 'var(--t4)', marginTop: 8 }}>Open every material above first.</div>}
-          {allOpened && !allTicked && <div style={{ fontSize: 11, color: 'var(--t4)', marginTop: 8 }}>Tick every point above first.</div>}
+          {allOpened && !allTicked && <div style={{ fontSize: 11, color: 'var(--t4)', marginTop: 8 }}>Check the box on every point above first.</div>}
           <div style={{ marginTop: 10 }}>
             <Primary disabled={!canAttest} onClick={attest}>{busy ? 'Recording…' : 'Confirm completed'}</Primary>
           </div>

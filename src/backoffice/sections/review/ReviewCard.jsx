@@ -13,6 +13,7 @@ import { patchBranding } from '../../../lib/locationAdmin';
 import { customerUrl } from '../../../lib/env';
 import QRCode from 'qrcode';
 import { Icon } from '../../../components/ServOSIcons';
+import { activeText, activeWord } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const FALLBACK_ACCENT = '#5a51c2';
 const ASSET_BUCKET = 'receipt-assets';   // shared image bucket (same as online/receipt assets)
@@ -202,7 +203,7 @@ export default function ReviewCard() {
               {save.done && <span style={S.ok}>✓ Saved</span>}
               {save.err && <span style={S.err}>{save.err}</span>}
             </div>
-            <div style={S.hint}>Logo &amp; colours come from <b>Menu appearance</b>. You can also set a logo just for this card under “Look” below.</div>
+            <div style={S.hint}>Logo &amp; {activeWord('colours')} come from <b>Menu appearance</b>. You can also set a logo just for this card under “Look” below.</div>
           </div>
 
           <div style={S.card}>
@@ -238,7 +239,7 @@ export default function ReviewCard() {
             <div style={S.field}>
               <label style={S.label}>Button style</label>
               <div style={{ display: 'flex', gap: 8 }}>
-                {[['dark', 'Dark'], ['accent', 'Brand colour']].map(([k, l]) =>
+                {[['dark', 'Dark'], ['accent', activeText('Brand [[colour]]')]].map(([k, l]) =>
                   <button key={k} onClick={() => persist({ card_button_style: k })}
                     style={{ padding: '8px 14px', borderRadius: 8, border: '1px solid var(--bdr2)', cursor: 'pointer', fontSize: 13, fontWeight: 700, fontFamily: 'inherit', background: copy.card_button_style === k ? 'var(--acc)' : 'var(--bg2)', color: copy.card_button_style === k ? '#0b0c10' : 'var(--t2)' }}>{l}</button>)}
               </div>

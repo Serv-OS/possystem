@@ -20,6 +20,7 @@ import { defaultPriceChange, sitePriceChange } from './msmEdit.js';
 import { shownPriceTypes, examplePrice } from './msmOrderTypes.js';
 import { A, B, ORG, idGen } from './msmFixture.js';
 import { groupVenues, groupSites } from './msmGroupFixture.js';
+import { unmarkWords } from '../unmarkWords.js';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
@@ -111,7 +112,7 @@ test('a site that joins or a product turned on at a site: a delivery price goes 
 // 5.12.120, the word. Peter, 27 Nov 2026: "its not a size though, variants are not just sizes".
 // The Multi site menu said "size" everywhere for what the rest of ServOS calls a variant.
 test('the Multi site menu says variant, never size, and a product has an Add a variant button', async () => {
-  const sheet = read('../../backoffice/sections/msm/MsmProductSheet.jsx');
+  const sheet = unmarkWords(read('../../backoffice/sections/msm/MsmProductSheet.jsx'));
   assert.match(sheet, /label="Is this a variant of another product\?"/);
   assert.match(sheet, /<option value="">Not a variant<\/option>/);
   assert.match(sheet, /a size \(Large of Latte\), a flavour \(Vanilla of Milkshake\) or a type/, 'the hint says a size is one kind of variant');

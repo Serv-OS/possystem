@@ -638,7 +638,7 @@ export async function checkJobWithReader(jobId) {
     // card, decline_reason, payment_session_id, capture?}. job_status is the RAW
     // row status; state folds reconciled→approved and expired→cancelled.
     if (j?.ok === true && j?.job_status) return { kind: 'settled', body: j };
-    return { kind: 'error', message: 'unrecognised answer from the card machine check' };
+    return { kind: 'error', message: activeText('[[unrecognised]] answer from the card machine check') };
   } catch (e) {
     // 409 {ok:false, safe:true, error:'terminal never received the payment — retry'}
     // — the ONE branch where the server both proves nothing was charged AND has

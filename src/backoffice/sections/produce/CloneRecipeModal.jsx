@@ -14,7 +14,7 @@ import { checklistGroups } from '../../../lib/stock/itemListRules';
 import { cloneFields, editorLinesOf, toCompanyLines, sitesArg } from '../../../lib/stock/recipeRules';
 import { Btn, Modal, Field, SiteChecklist, Notice, uiSv as ui } from '../stock/stockUi';
 
-const NOTE = 'A copy of this recipe with every line. Tick the sites it starts at. Link its POS product on the Sites tab.';
+const NOTE = 'A copy of this recipe with every line. Choose the sites it starts at. Link its POS product on the Sites tab.';
 
 export default function CloneRecipeModal({ detail, sites, onDone, onClose }) {
   const sc = useStockScope();
@@ -37,7 +37,7 @@ export default function CloneRecipeModal({ detail, sites, onDone, onClose }) {
     setProblem(null);
     if (!name.trim()) { setProblem('Give the copy a name.'); return; }
     const ticked = list.filter((s) => ids.includes(s.id)).map((s) => s.id);
-    if (!ticked.length) { setProblem('Tick at least one site.'); return; }
+    if (!ticked.length) { setProblem('Check at least one site.'); return; }
     const fields = cloneFields(detail, name);
     if (!fields) { setProblem('This recipe cannot be copied as it is: check its Details first.'); return; }
     setBusy(true);
@@ -47,7 +47,7 @@ export default function CloneRecipeModal({ detail, sites, onDone, onClose }) {
     const refused = (r.data?.sites || []).filter((s) => s.refused);
     const n = ticked.length - refused.length;
     if (refused.length) say(`${name.trim()} saved. Not switched on at ${refused.length} site${refused.length === 1 ? '' : 's'}: ${refused[0].refused}`, 'warning');
-    else say(`${name.trim()} saved. On at ${n} site${n === 1 ? '' : 's'} with every ingredient ticked there.`);
+    else say(`${name.trim()} saved. On at ${n} site${n === 1 ? '' : 's'} with every ingredient switched on there.`);
     onDone?.(r.data.id);
   };
 
@@ -57,7 +57,7 @@ export default function CloneRecipeModal({ detail, sites, onDone, onClose }) {
       <Field label="Name">
         <input value={name} onChange={(e) => setName(e.target.value)} style={ui.input} aria-label="Name" />
       </Field>
-      <Field label="Sites" hint="Pre ticked from this recipe's sites.">
+      <Field label="Sites" hint="Already checked from this recipe's sites.">
         <SiteChecklist sites={list} value={ids} onChange={setIds} groups={groups} />
       </Field>
       {problem && <Notice tone="bad">{problem}</Notice>}

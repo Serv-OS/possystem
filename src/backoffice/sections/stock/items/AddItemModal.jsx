@@ -207,7 +207,7 @@ export default function AddItemModal({ orgCtx = null, local = false, presetSites
       </Field>
 
       {!local && (
-        <Field label="Sites" hint="Pre ticked from the picker. Each ticked site gets it at once, on hand 0.">
+        <Field label="Sites" hint="Already checked from the picker. Each checked site gets it at once, on hand 0.">
           <SiteChecklist sites={sites} value={chosen} onChange={setChosen} groups={groups} />
         </Field>
       )}

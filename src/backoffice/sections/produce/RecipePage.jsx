@@ -114,7 +114,7 @@ export default function RecipePage({ recipeId, startTab = 'sites', focusSiteId =
     load();
   };
   const makeCompany = async () => {
-    const ok = await confirm({ title: `Make ${recipe.name} a company recipe?`, words: `It stays on at ${localName}. You can then tick other sites on the Sites tab.`, yes: 'Make it a company recipe', no: 'Go back' });
+    const ok = await confirm({ title: `Make ${recipe.name} a company recipe?`, words: `It stays on at ${localName}. You can then switch on other sites on the Sites tab.`, yes: 'Make it a company recipe', no: 'Go back' });
     if (!ok) return;
     setBusy(true);
     const r = await stockApi.makeCompanyRecord('recipe', recipe.id, version);
@@ -211,7 +211,7 @@ function NewRecipe({ orgCtx, focusSiteId, onBack, onOpenRecipe }) {
     const { fields, error } = recipeFields(draft);
     if (error) { setProblem(error); return; }
     const ticked = sites.filter((s) => ids.includes(s.id)).map((s) => s.id);
-    if (!ticked.length) { setProblem('Tick at least one site.'); return; }
+    if (!ticked.length) { setProblem('Check at least one site.'); return; }
     const companyLines = toCompanyLines(lines);
     setBusy(true);
     const r = await stockApi.saveRecipe({ recipe: { ...fields, location_id: ticked[0] }, lines: companyLines, sites: sitesArg(ticked), version: null, section: 'produce' });
@@ -220,14 +220,14 @@ function NewRecipe({ orgCtx, focusSiteId, onBack, onOpenRecipe }) {
     const refused = (r.data?.sites || []).filter((s) => s.refused);
     const note = queuedNote(r.queued);
     if (refused.length) say(`${fields.name} saved. ${refused.length} site${refused.length === 1 ? ' was' : 's were'} not switched on: ${refused[0].refused}`, 'warning');
-    else say(`${fields.name} saved. On at ${ticked.length} site${ticked.length === 1 ? '' : 's'} with every ingredient ticked there.${note ? ` ${note}` : ''}`);
+    else say(`${fields.name} saved. On at ${ticked.length} site${ticked.length === 1 ? '' : 's'} with every ingredient switched on there.${note ? ` ${note}` : ''}`);
     const id = r.data?.id || null;
     if (id && onOpenRecipe) onOpenRecipe(id, { tab: 'ingredients' }); else onBack?.();
   };
 
   return (
     <div style={page}>
-      <PageHead title="New recipe" sub="Give it a name and its ingredients, then tick the sites it starts at. Ingredients switch on at those sites by themselves." back="‹ Recipes" onBack={onBack} />
+      <PageHead title="New recipe" sub="Give it a name and its ingredients, then choose the sites it starts at. Ingredients switch on at those sites by themselves." back="‹ Recipes" onBack={onBack} />
       {!editor && <div style={{ marginBottom: 12 }}><LockLine kind="company" entity={null} id={null} /></div>}
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 }}>
         <div style={ui.card}>
@@ -238,7 +238,7 @@ function NewRecipe({ orgCtx, focusSiteId, onBack, onOpenRecipe }) {
             orderTypeView={view} onOrderTypeView={setView} lineCosts={{}} itemPicker={itemPicker} />
         </div>
         <div style={ui.card}>
-          <Field label="Sites" hint="Pre ticked from the picker. Ticking a site also ticks every ingredient it needs there.">
+          <Field label="Sites" hint="Already checked from the picker. Checking a site also switches on every ingredient it needs there.">
             <SiteChecklist sites={sites} value={ids} onChange={setIds} groups={groups} />
           </Field>
           {problem && <Notice tone="bad">{problem}</Notice>}

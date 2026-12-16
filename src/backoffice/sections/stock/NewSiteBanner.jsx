@@ -22,7 +22,7 @@ export default function NewSiteBanner() {
   return (
     <div style={{ marginBottom: 14 }} data-testid="stock-new-site-banner">
       <Notice tone="good" actions={[{ label: 'Got it', onClick: gotIt }]}>
-        Your stock can now be shared across {sc.sites.length} sites. Tick the new site where it should be, or use Copy a site.
+        Your stock can now be shared across {sc.sites.length} sites. Switch on the new site where it should be, or use Copy a site.
       </Notice>
     </div>
   );

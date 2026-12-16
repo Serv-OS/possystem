@@ -605,11 +605,11 @@ export default function KioskSettings({ kioskId, onBack }) {
                 <LargeToggleRow
                   checked={!!draft.kiosk_allergen_required}
                   onChange={v => setField('kiosk_allergen_required', v)}
-                  title="Force allergen acknowledgement"
-                  desc="Customers must tick that they have checked the allergens before paying. They also confirm when adding an item that contains an allergen they asked to avoid."
+                  title={activeText('Force allergen [[acknowledgement]]')}
+                  desc="Customers must check a box to say they have read the allergens before paying. They also confirm when adding an item that contains an allergen they asked to avoid."
                 />
                 <div style={{ fontSize: 15, color: 'var(--t3)', lineHeight: 1.45 }}>
-                  Alcohol means the categories ticked on the Challenge 21 page. Orders with alcohol are marked Check ID for staff.
+                  Alcohol means the categories checked on the Challenge 21 page. Orders with alcohol are marked Check ID for staff.
                 </div>
               </>
             ) : (
@@ -623,7 +623,7 @@ export default function KioskSettings({ kioskId, onBack }) {
                 <ToggleRow
                   checked={!!draft.kiosk_allergen_required}
                   onChange={v => setField('kiosk_allergen_required', v)}
-                  title="Force allergen acknowledgement"
+                  title={activeText('Force allergen [[acknowledgement]]')}
                   desc={foodLawWords().kioskAllergenConfirmDesc /* 5.12.57: the law named only at a UK venue */}
                 />
               </>

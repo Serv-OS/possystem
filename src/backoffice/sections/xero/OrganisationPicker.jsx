@@ -18,6 +18,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { xeroOrganisations, xeroSetOrganisation } from '../../../lib/xero';
 import { moveWords } from '../../../lib/accounting/xeroMoveWords';
 import { autoDailyAfterOrganisationChange } from '../../../../supabase/functions/_shared/xeroOrg.js';
+import { activeText, activeWord } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const dayWords = (iso) => { try { return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }); } catch { return ''; } };
 
@@ -46,19 +47,19 @@ export default function OrganisationPicker({ locId, currentName, postMode, autoD
       setHeld(!!r?.held);
       setAsked(!r?.lookupError);
       setPick(list.find((o) => o.current)?.tenantId || '');
-      setErr(r?.lookupError ? `ServOS could not ask Xero which organisations this sign in can see (${r.lookupError}). Try again in a minute.` : '');
+      setErr(r?.lookupError ? `ServOS could not ask Xero which ${activeWord('organisations')} this sign in can see (${r.lookupError}). Try again in a minute.` : '');
     } catch (e) {
       // The server function is older than this screen (not deployed yet): show nothing.
       if (/unknown action/i.test(String(e?.message || ''))) { setSupported(false); return; }
       setOrgs([]); setAsked(false);
-      setErr(e.message || 'Could not list the Xero organisations');
+      setErr(e.message || activeText('Could not list the Xero [[organisations]]'));
     }
   }, [locId]);
   useEffect(() => { load(); }, [load]);
 
   if (!supported || orgs === null) return null;
   const current = orgs.find((o) => o.current);
-  const here = current?.tenantName || currentName || 'this organisation';
+  const here = current?.tenantName || currentName || activeText('this [[organisation]]');
   const site = siteName || 'this site';
   const chosen = orgs.find((o) => o.tenantId === pick);
   const invoice = postMode === 'sales_invoice';
@@ -78,16 +79,16 @@ export default function OrganisationPicker({ locId, currentName, postMode, autoD
         : `${r?.siteName || site} now posts to ${to}. Next: choose its accounts under Posting (Account mapping). Auto posting is off until you turn it back on there.`);
       await load();
       if (onChanged) await onChanged();
-    } catch (e) { setErr(e.message || 'Could not change the organisation'); } finally { setBusy(false); }
+    } catch (e) { setErr(e.message || activeText('Could not change the [[organisation]]')); } finally { setBusy(false); }
   };
 
   const signIn = () => {
     if (!onSignIn || busy) return;
     const ok = window.confirm(
       `Sign in to Xero.\n\n` +
-      `If Xero asks which organisation, choose the one ${site}'s books are in.\n` +
-      `If Xero only says how many organisations are connected, press Continue: you then pick the organisation here, on this screen.\n\n` +
-      `Nothing changes for ${site} until you pick a different organisation from ${here}.`,
+      `If Xero asks which ${activeWord('organisation')}, choose the one ${site}'s books are in.\n` +
+      `If Xero only says how many ${activeWord('organisations')} are connected, press Continue: you then pick the ${activeWord('organisation')} here, on this screen.\n\n` +
+      `Nothing changes for ${site} until you pick a different ${activeWord('organisation')} from ${here}.`,
     );
     if (ok) onSignIn();
   };
@@ -96,7 +97,7 @@ export default function OrganisationPicker({ locId, currentName, postMode, autoD
   const text = { fontSize: 15, color: 'var(--t2)', lineHeight: 1.5 };
   return (
     <div style={box}>
-      <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--t1)', marginBottom: 6 }}>Xero organisation</div>
+      <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--t1)', marginBottom: 6 }}>Xero {activeWord('organisation')}</div>
       {changed?.at && (
         <div style={{ ...text, marginBottom: 8, color: 'var(--t1)' }}>
           Moved here from <b>{changed.from}</b> on {dayWords(changed.at)}.
@@ -110,13 +111,13 @@ export default function OrganisationPicker({ locId, currentName, postMode, autoD
         <>
           {ask ? (
             <div style={{ ...text, marginBottom: 10, padding: 10, borderRadius: 8, background: 'rgba(200,150,40,.14)', border: '1px solid rgba(200,150,40,.45)', color: 'var(--t1)' }}>
-              <b>Which organisation are {site}&rsquo;s books in?</b> Your Xero sign in covers {orgs.length} organisations and Xero did not ask which one.
-              {' '}{site} is on <b>{here}</b> for now. If that is wrong, pick the right one and press Use this organisation.
+              <b>Which {activeWord('organisation')} are {site}&rsquo;s books in?</b> Your Xero sign in covers {orgs.length} {activeWord('organisations')} and Xero did not ask which one.
+              {' '}{site} is on <b>{here}</b> for now. If that is wrong, pick the right one and press Use this {activeWord('organisation')}.
               {held && autoDaily && <> Nothing is posted by itself for {site} in the half hour after your sign in, so there is time to pick.</>}
             </div>
           ) : (
             <div style={{ ...text, marginBottom: 10 }}>
-              <b>{site}</b> posts to <b>{here}</b>. If its books are in another organisation, pick it here.
+              <b>{site}</b> posts to <b>{here}</b>. If its books are in another {activeWord('organisation')}, pick it here.
             </div>
           )}
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -124,15 +125,15 @@ export default function OrganisationPicker({ locId, currentName, postMode, autoD
               style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid var(--bdr2)', background: 'var(--bg2)', color: 'var(--t1)', fontSize: 15, fontFamily: 'inherit' }}>
               {orgs.map((o) => <option key={o.tenantId} value={o.tenantId}>{o.tenantName}{o.current ? ' (current)' : ''}</option>)}
             </select>
-            <button style={S?.ghost} onClick={apply} disabled={busy || parentBusy || !chosen || chosen.current}>{busy ? 'Changing…' : 'Use this organisation'}</button>
+            <button style={S?.ghost} onClick={apply} disabled={busy || parentBusy || !chosen || chosen.current}>{busy ? 'Changing…' : activeText('Use this [[organisation]]')}</button>
           </div>
         </>
       ) : (
-        <div style={text}><b>{site}</b> posts to <b>{here}</b>.{others > 0 ? ' This Xero sign in covers other organisations too: press Sign in to Xero, then pick the right one here.' : ''}</div>
+        <div style={text}><b>{site}</b> posts to <b>{here}</b>.{others > 0 ? activeText(' This Xero sign in covers other [[organisations]] too: press Sign in to Xero, then pick the right one here.') : ''}</div>
       )}
       {onSignIn && (
         <div style={{ ...text, marginTop: 10 }}>
-          Organisation not listed?{' '}
+          {activeWord('Organisation')} not listed?{' '}
           <button style={{ ...(S?.ghost || {}), padding: '6px 10px' }} onClick={signIn} disabled={busy || parentBusy}>Sign in to Xero</button>{' '}
           then pick it here.
         </div>

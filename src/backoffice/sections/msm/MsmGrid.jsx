@@ -42,7 +42,7 @@ import { Btn, Pill, Switch, Segmented, Popover, SiteChecklist, MenuButton, Notic
 import { ui, money } from './msmStyle';
 // 5.12.57 (US basics, batch 6): the words name the venue's own tax (VAT at a UK venue, unchanged).
 import { activeTaxText as tt } from '../../../lib/taxWords';
-import { activeWord } from '../../../lib/venueWords.js';   // 5.12.313: UK and US words
+import { activeWord, activeText } from '../../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 // The product column. 5.12.265 (Peter: "the product box is too small ... names seem squashed"): up to
 // 520 px and a third of the grid (it was 300 px and a quarter), narrower on an iPad so the site
@@ -367,7 +367,7 @@ export default function MsmGrid({ ix, live, eff, sites, staged, ctx, stage, edit
         <div style={{ flex: 1 }} />
         {canEdit && (
           <>
-            <Btn small kind="soft" disabled={!editable} title={why || 'A new product. Tick the sites it is sold at; untick to sell it at one or some.'} onClick={() => onAddProduct()} data-testid="msm-add-product">Add product</Btn>
+            <Btn small kind="soft" disabled={!editable} title={why || 'A new product. Check the box for each site it is sold at; uncheck to sell it at one or some.'} onClick={() => onAddProduct()} data-testid="msm-add-product">Add product</Btn>
             <Btn small kind="primary" disabled={!editable} title={why || 'Up or down by an amount or a percent'} onClick={() => onChangePrices({ all: true })}>Change prices</Btn>
           </>
         )}
@@ -449,7 +449,7 @@ export default function MsmGrid({ ix, live, eff, sites, staged, ctx, stage, edit
                 <Popover label="Add option group" width={280}>
                   {(close) => (
                     <div style={{ maxHeight: 280, overflowY: 'auto' }}>
-                      <div style={{ ...ui.sub, marginBottom: 6 }}>Ask this question on the {selIds.length} product{selIds.length === 1 ? '' : 's'} ticked (a product with variants means its variants).</div>
+                      <div style={{ ...ui.sub, marginBottom: 6 }}>Ask this question on the {selIds.length} product{selIds.length === 1 ? '' : 's'} checked (a product with variants means its variants).</div>
                       {(eff?.groups || []).filter((g) => !g.archived).map((g) => (
                         <div key={g.id}><Btn small kind="link" onClick={() => { close(); const ch = addGroupWithSites(ctx, g.id, selIds, groupEdit); const n = ch.filter((c) => c.target === 'product').length; run([], ch, n ? `${g.name} added to ${n} product${n === 1 ? '' : 's'} (in the draft).` : `They all ask ${g.name} already.`); }}>{g.name}</Btn></div>
                       ))}
@@ -758,7 +758,7 @@ function CopyPricesPopover({ sites, groups, onApply }) {
     <Popover label="Copy prices" width={280}>
       {(close) => (
         <div>
-          <div style={{ ...ui.sub, marginBottom: 8 }}>Gives the ticked sites the same prices as the site you pick. They stop following the group price.</div>
+          <div style={{ ...ui.sub, marginBottom: 8 }}>Gives the checked sites the same prices as the site you pick. They stop following the group price.</div>
           <span style={ui.label}>From</span>
           <select style={{ ...ui.input, marginBottom: 10 }} value={from} onChange={(e) => setFrom(e.target.value)}>
             {sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -783,7 +783,7 @@ function Key({ mode, onProfiles = false }) {
   const dot = (c) => <span style={{ width: 7, height: 7, borderRadius: 4, background: c, display: 'inline-block', flexShrink: 0 }} />;
   // 5.12.105 (Peter, 25 Nov 2026: "where are these figures getting pulled from"): the key held
   // sample figures (3.40, 3.60, 65% GP, 48% GP) that read as data. A key says what a mark means.
-  const priceItems = [[<span key="g" style={{ color: 'var(--t3)', fontWeight: 500 }}>Grey price</span>, 'follows the group price.'],
+  const priceItems = [[<span key="g" style={{ color: 'var(--t3)', fontWeight: 500 }}>{activeWord('Grey')} price</span>, 'follows the group price.'],
     [<span key="o" style={{ color: 'var(--t1)', fontWeight: 750 }}>Bold price</span>, 'this site\'s own price.'],
     [<span key="a" style={{ width: 3, height: 14, borderRadius: 2, background: 'var(--amber, #F5A623)', display: 'inline-block' }} />, 'Amber bar: a change waiting to go live.'],
     [<span key="f" style={{ color: 'var(--t4)' }}>Off here</span>, 'Turned off at that site.'],
@@ -795,12 +795,12 @@ function Key({ mode, onProfiles = false }) {
   // 5.12.104: a group whose sites charge through tax profiles gets its own key, in its own words
   // (no "VAT 20%" and "Zero 0%" at a US group), and no sample figures that look like data.
   const profileItems = [
-    [<span key="g" style={{ color: 'var(--t3)', fontWeight: 500 }}>Grey</span>, 'the site\'s own tax profile decides (the product\'s category, then the site default).'],
+    [<span key="g" style={{ color: 'var(--t3)', fontWeight: 500 }}>{activeWord('Grey')}</span>, 'the site\'s own tax profile decides (the product\'s category, then the site default).'],
     [<span key="o" style={{ color: 'var(--t1)', fontWeight: 750 }}>Bold</span>, 'the tax profile the Multi site menu names for the product, with that site\'s own rates.'],
     [<span key="m" style={{ color: 'var(--red)', fontWeight: 750 }}>Red</span>, 'that site has no profile of that name: add it there before publishing.'],
     [<span key="c" style={{ color: 'var(--t1)', fontWeight: 750 }}>{tt('Group VAT')}</span>, 'the first column: what the Multi site menu says for the product.']];
   const items = mode === 'vat' && onProfiles ? profileItems : mode === 'vat'
-    ? [[<span key="g" style={{ color: 'var(--t3)', fontWeight: 500 }}>{tt('VAT 20%')}</span>, tt('Grey: follows the group\'s VAT for this order type.')],
+    ? [[<span key="g" style={{ color: 'var(--t3)', fontWeight: 500 }}>{tt('VAT 20%')}</span>, tt(activeText('[[Grey]]: follows the group\'s VAT for this order type.'))],
       [<span key="o" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>{dot('var(--blu)')}<span style={{ color: 'var(--t1)', fontWeight: 750 }}>Zero 0%</span></span>, tt('Bold with a blue dot: this site keeps its own VAT for it.')],
       [<span key="c" style={{ color: 'var(--t1)', fontWeight: 750 }}>{tt('Group VAT')}</span>, 'The first column: what every site follows unless it keeps its own.']]
     : mode === 'gp'

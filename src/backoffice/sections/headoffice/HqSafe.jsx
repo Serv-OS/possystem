@@ -122,7 +122,7 @@ export default function HqSafe({ hq }) {
     run(activeText('[[cancelled]] the deposit'), () => setDepositStatus(d, 'cancelled', hq.orgId, hq.userName));
   };
 
-  const sub = 'The POS fills this. Tick what went in, count the safe, make up the bag for the bank.';
+  const sub = 'The POS fills this. Check the boxes for what went in, count the safe, make up the bag for the bank.';
   if (state.absent) {
     return (
       <div style={page}>
@@ -157,12 +157,12 @@ export default function HqSafe({ hq }) {
       <SectionHead title="Waiting to go in the safe" sub="Cash ups, floats and drops the POS has recorded that the ledger has not seen."
         right={waiting.length ? <button type="button" style={{ ...accBtn, ...disabled(busy || !picked.length) }} disabled={busy || !picked.length} onClick={putInSafe}>{busy ? 'Posting' : `Put in safe (${signedMoney(waitingTotal(picked), currency)})`}</button> : null} />
       {!waiting.length && !loading && <EmptyCard title="Nothing waiting" body="Every cash up and drop is in the safe." />}
-      {!!waiting.length && !movements.length && unticked.size > 0 && <AmberLine>First use: only the last two days are ticked. Tick older rows if that cash really is in the safe, or count the safe first and let the count set the balance.</AmberLine>}
+      {!!waiting.length && !movements.length && unticked.size > 0 && <AmberLine>First use: only the last two days are checked. Check the box on older rows if that cash really is in the safe, or count the safe first and let the count set the balance.</AmberLine>}
       {waiting.length > 0 && (
         <div style={{ ...card, padding: 0, overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>
             <thead><tr>
-              <th style={{ ...th, width: 36 }}><input type="checkbox" aria-label="Tick every row" checked={!unticked.size} onChange={(e) => setUnticked(e.target.checked ? new Set() : new Set(waiting.map(refOf)))} /></th>
+              <th style={{ ...th, width: 36 }}><input type="checkbox" aria-label="Check every row" checked={!unticked.size} onChange={(e) => setUnticked(e.target.checked ? new Set() : new Set(waiting.map(refOf)))} /></th>
               <th style={th}>What</th><th style={th}>Detail</th><th style={th}>Drawer</th><th style={th}>When</th><th style={{ ...th, textAlign: 'right' }}>Amount</th>
             </tr></thead>
             <tbody>
@@ -241,7 +241,7 @@ export default function HqSafe({ hq }) {
                 <td style={{ ...td, ...mono, textAlign: 'right' }}>{money2(m.running, currency)}</td>
               </tr>
             ))}
-            {!ledger.length && !loading && <tr><td style={{ ...td, color: 'var(--t3)' }} colSpan={6}>The ledger is empty. Tick the waiting cash in above to start it.</td></tr>}
+            {!ledger.length && !loading && <tr><td style={{ ...td, color: 'var(--t3)' }} colSpan={6}>The ledger is empty. Check the boxes for the waiting cash above to start it.</td></tr>}
           </tbody>
         </table>
       </div>

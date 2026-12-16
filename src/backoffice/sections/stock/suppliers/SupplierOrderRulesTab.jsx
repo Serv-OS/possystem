@@ -153,7 +153,7 @@ export default function SupplierOrderRulesTab({ detail, reload }) {
         </div>
       )}
       {rows.length === 0 ? (
-        <div style={ui.card}><EmptyLine>No site can order from this supplier yet. Tick the sites on the Sites tab first.</EmptyLine></div>
+        <div style={ui.card}><EmptyLine>No site can order from this supplier yet. Check the boxes for the sites on the Sites tab first.</EmptyLine></div>
       ) : (
         <TableWrap minWidth={860}>
           <thead>

@@ -10,6 +10,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useStore } from '../../store';
 import { supabase, isMock, getLocationId } from '../../lib/supabase';
 import { Icon } from '../../components/ServOSIcons';
+import { activeWord } from '../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const FUNC_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/message-templates`;
 
@@ -321,7 +322,7 @@ export default function MessageTemplates() {
         <div style={{ padding: '0 16px 16px', borderBottom: '1px solid var(--bdr)' }}>
           <h2 style={{ margin: 0, fontSize: 20, fontWeight: 800, color: 'var(--t1)' }}>Messages</h2>
           <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--t4)' }}>
-            Customise the messages sent to your customers
+            {activeWord('Customise')} the messages sent to your customers
           </p>
         </div>
 
@@ -401,7 +402,7 @@ export default function MessageTemplates() {
                     fontSize: 10, padding: '3px 8px', borderRadius: 6,
                     background: 'var(--acc)', color: '#0b0c10', fontWeight: 700,
                   }}>
-                    CUSTOMISED
+                    {activeWord('CUSTOMISED')}
                   </span>
                 )}
               </div>

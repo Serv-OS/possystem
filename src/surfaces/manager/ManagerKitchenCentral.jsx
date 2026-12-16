@@ -57,7 +57,7 @@ export default function ManagerKitchenCentral({ ctx, onClose, tab: firstTab = 'o
     setBusy(true); setErr(''); setMsg('');
     const r = await call('kitchen.done', null, { recipe_id: row.recipeId, qty });
     setBusy(false);
-    if (r?.ok) { setMsg(`${row.name}: ${qtyUnit(qty, row.unit)} ticked done.`); setTick((m) => ({ ...m, [row.recipeId]: '' })); load(); } else fail(r, 'Could not tick it');
+    if (r?.ok) { setMsg(`${row.name}: ${qtyUnit(qty, row.unit)} marked done.`); setTick((m) => ({ ...m, [row.recipeId]: '' })); load(); } else fail(r, 'Could not check it off');
   };
 
   const doPick = async (o) => {

@@ -168,7 +168,7 @@ export default function ReportsScreen() {
         <Kpi k="No-show rate" v={`${stats.noShowPct.toFixed(1)}%`} s={`${stats.noShows} of ${stats.total} bookings`} col={stats.noShowPct > 5 ? 'var(--red)' : undefined} />
         <Kpi k="Deposits & prepay" v={paid === 'failed' ? 'Not visible' : money(stats.committed, 2)} s={paid === 'failed' ? 'card payments could not be read here' : paid === null ? 'reading card payments…' : 'taken by card at booking'} col="var(--grn)" />
         <Kpi k="Package revenue" v={paid === 'failed' ? 'Not visible' : money(stats.prepay, 2)} s="prepaid packages, taken by card" col="var(--grn)" />
-        <Kpi k="Seat utilisation" v={stats.utilisation == null ? '—' : `${Math.round(stats.utilisation)}%`} s={stats.utilisation == null ? 'no floor plan yet' : 'booked covers ÷ seats × 7 days'} />
+        <Kpi k={activeText('Seat [[utilisation]]')} v={stats.utilisation == null ? '—' : `${Math.round(stats.utilisation)}%`} s={stats.utilisation == null ? 'no floor plan yet' : 'booked covers ÷ seats × 7 days'} />
         <Kpi k="Wasted seats / booking" v={stats.waste == null ? '—' : stats.waste.toFixed(1)} s="avg empty seats after joins" />
       </div>
 

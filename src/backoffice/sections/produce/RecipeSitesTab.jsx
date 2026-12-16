@@ -35,7 +35,7 @@ const tdStyle = { padding: '9px 10px', borderBottom: '1px solid var(--bdr)', fon
 const num = { fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', textAlign: 'right' };
 const grey = { color: 'var(--t4)' };
 const selectStyle = { ...ui.input, width: 'auto', maxWidth: 240, padding: '5px 8px', fontSize:16 };
-const STRIP = 'How a recipe reaches a site: tick it here, or add the product to that site in the Multi site menu and its recipe ticks there by itself. Ticking a site also ticks every ingredient it needs there.';
+const STRIP = 'How a recipe reaches a site: check it here, or add the product to that site in the Multi site menu and its recipe is switched on there by itself. Checking a site also switches on every ingredient it needs there.';
 const HO_HINT = 'From Head office, Targets (COGS %). Set Target GP on the Details tab to give this recipe its own.';
 const NOTE = 'Sale price here comes from the menu (read only). Where GP is under target, Price for target GP shows what the price would need to be.';
 
@@ -121,7 +121,7 @@ export default function RecipeSitesTab({ detail, editable = false, reload, focus
     return tickWords(recipe.name, m.name, site?.items_added ?? 0);
   }, `${m.siteId}|on`);
   const askUntick = async (m) => {
-    const ok = await confirm({ title: untickWords(recipe.name, m.name), words: 'The ingredients ticked for it stay on at that site.', yes: `Take it off ${m.name}`, no: 'Go back', danger: true });
+    const ok = await confirm({ title: untickWords(recipe.name, m.name), words: 'The ingredients switched on for it stay on at that site.', yes: `Take it off ${m.name}`, no: 'Go back', danger: true });
     if (!ok) return;
     run(m, [{ location_id: m.siteId, on: false }], `${recipe.name} is off at ${m.name}. Its sales there show under Recipe missing.`, `${m.siteId}|on`);
   };

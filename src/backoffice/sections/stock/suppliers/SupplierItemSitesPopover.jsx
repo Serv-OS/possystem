@@ -13,6 +13,7 @@ import { stockApi } from '../../../../lib/stock/stockApi';
 import { getActiveCurrencyCode } from '../../../../lib/currency';
 import { countText, moneyText, parseMoneyInput } from '../../../../lib/stock/supplierListRules';
 import { Btn, Popover, CellInput, uiSv as ui, ErrorLine } from '../stockUi';
+import { activeWord } from '../../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 export default function SupplierItemSitesPopover({ row, sites, onChanged }) {
   const sc = useStockScope();
@@ -90,7 +91,7 @@ export default function SupplierItemSitesPopover({ row, sites, onChanged }) {
             })}
           </div>
           {error && <ErrorLine error={new Error(`${sc.siteName(error.siteId) ? `${sc.siteName(error.siteId)}: ` : ''}${error.words}`)} />}
-          <div style={{ ...ui.sub, fontSize:15 }}>Grey price = follows the company price. Type a price to set the price here.</div>
+          <div style={{ ...ui.sub, fontSize:15 }}>{activeWord('Grey')} price = follows the company price. Type a price to set the price here.</div>
           <div style={{ ...ui.row, justifyContent: 'flex-end' }}><Btn small onClick={close}>Done</Btn></div>
         </div>
       )}

@@ -28,6 +28,8 @@
 // PURE ENOUGH TO TEST: every outside thing (fetch, navigator.credentials, the Supabase client)
 // is injected, so node:test drives all of it with fakes.
 
+import { activeText } from '../venueWords.js';   // 5.12.314: UK and US words
+
 /** base64url to Uint8Array (no padding, - and _ instead of + and /). */
 export function fromBase64Url(value) {
   const s = String(value || '').replace(/-/g, '+').replace(/_/g, '/');
@@ -152,7 +154,7 @@ export function createPasskeyClient({
     const started = await call('POST', '/passkeys/registration/options', { body: {}, token });
     const publicKey = creationOptionsFromJson(started.options || started.credential_options || {}, { PublicKeyCredential: PKC });
     const credential = await creds.create({ publicKey });
-    if (!credential) throw new Error('That was cancelled.');
+    if (!credential) throw new Error(activeText('That was [[cancelled]].'));
     const json = credentialToJson(credential);
     const verified = await call('POST', '/passkeys/registration/verify', {
       token,
@@ -175,7 +177,7 @@ export function createPasskeyClient({
     });
     const publicKey = requestOptionsFromJson(started.options || started.credential_options || {}, { PublicKeyCredential: PKC });
     const credential = await creds.get({ publicKey });
-    if (!credential) throw new Error('That was cancelled.');
+    if (!credential) throw new Error(activeText('That was [[cancelled]].'));
     const out = await call('POST', '/passkeys/authentication/verify', {
       body: { challenge_id: started.challenge_id, credential: credentialToJson(credential) },
     });

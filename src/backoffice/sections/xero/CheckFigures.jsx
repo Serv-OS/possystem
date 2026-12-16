@@ -41,7 +41,7 @@ export default function CheckFigures({ locId, venue, accounts, dirty, checked, s
       <Bullets items={[
         ['Nothing is sent:', 'this works out the sales invoice for one business day from the saved choices, exactly as it would be sent.'],
         ['Pick a busy day,', 'and read it through with your accountant if you can.'],
-        ['Then tick', '"I have checked these figures". Nightly posting needs the tick, and a saved change takes it away.'],
+        ['Then press', '"I have checked these figures". Nightly posting needs it, and a saved change takes it away.'],
       ]} />
       {checked?.date && <div style={{ ...S.note, marginTop: 6 }}>Last checked: the figures for {checked.date}, on {new Date(checked.at).toLocaleDateString()}.</div>}
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 12, flexWrap: 'wrap' }}>

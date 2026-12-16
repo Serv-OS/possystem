@@ -502,7 +502,7 @@ export default function StaffManager({ orgCtx = null } = {}) {
     // once the database has the column. undefined = nothing is sent: the server then gives the
     // login everything, or, when the person making it is limited, exactly their own list.
     const wanted = (iSetSections && sectionsInstalled) ? sectionsToStore(grantTicks) : undefined;
-    if (Array.isArray(wanted) && wanted.length === 0) { setGrantError('Tick at least one part of Back Office.'); return; }
+    if (Array.isArray(wanted) && wanted.length === 0) { setGrantError('Check at least one part of Back Office.'); return; }
 
     setGrantBusy(true);
     try {
@@ -702,7 +702,7 @@ export default function StaffManager({ orgCtx = null } = {}) {
     const { staffId, ticks } = editSections;
     const link = authLinks[staffId];
     if (!link) return;
-    if (!ticks.length) { showToast('Tick at least one. To stop this login, switch its Back Office access off.', 'error'); return; }
+    if (!ticks.length) { showToast('Check at least one. To stop this login, switch its Back Office access off.', 'error'); return; }
     const toStore = sectionsToStore(ticks);
     setSectionsBusy(true);
     try {
@@ -762,7 +762,7 @@ export default function StaffManager({ orgCtx = null } = {}) {
               </button>
             </div>
             {editSections.ticks.length === 0 && (
-              <div style={{ fontSize:15, color:'var(--t3)', marginTop:6 }}>Tick at least one. To stop this login, switch its Back Office access off.</div>
+              <div style={{ fontSize:15, color:'var(--t3)', marginTop:6 }}>Check at least one. To stop this login, switch its Back Office access off.</div>
             )}
           </div>
         )}
@@ -1096,7 +1096,7 @@ export default function StaffManager({ orgCtx = null } = {}) {
                 <div style={{ fontSize:17, fontWeight:800, color:'var(--t1)' }}>Permissions</div>
                 <button onClick={()=>save(sel.id,{permissions:ROLE_DEFAULTS[sel.role]||[]})} style={{ fontSize:15, padding:'2px 8px', borderRadius:10, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr)', color:'var(--t4)' }}>Reset to {sel.role} defaults</button>
               </div>
-              <div style={{ fontSize:15, color:'var(--t3)', marginBottom:12 }}>Permissions without a tick require manager PIN override at POS.</div>
+              <div style={{ fontSize:15, color:'var(--t3)', marginBottom:12 }}>Permissions without a check mark require manager PIN override at POS.</div>
 
               {PERM_GROUPS.map(({ group, perms }) => (
                 <div key={group} style={{ marginBottom:14 }}>

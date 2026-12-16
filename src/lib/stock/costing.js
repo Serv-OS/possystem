@@ -21,13 +21,14 @@ import { toBase } from './uom.js';
 import { ALL_UNITS, DIMENSIONS, normUnit } from './units.js';
 import { portionsRuleLive } from './portionsRule.js';
 import { pickSupplierProduct } from './purchasingRules.js';
+import { activeWord, activeUsWords } from '../venueWords.js';   // 5.12.314: UK and US words
 
 /**
  * Canonical order types a recipe line can be scoped to. Matches closed_checks.order_type and the
  * per-menu price-tier dimension. A line with no order_types (null/[]) applies to ALL of them.
  */
 export const RECIPE_ORDER_TYPES = ['dine-in', 'takeaway', 'collection', 'delivery', 'drive-thru'];
-export const ORDER_TYPE_LABELS = { 'dine-in': 'Dine-in', takeaway: 'Takeaway', collection: 'Collection', delivery: 'Delivery', 'drive-thru': 'Drive thru' };
+export const ORDER_TYPE_LABELS = { get 'dine-in'() { return activeUsWords() ? 'Dine in' : 'Dine-in'; }, get takeaway() { return activeWord('Takeaway'); }, get collection() { return activeWord('Collection'); }, delivery: 'Delivery', 'drive-thru': 'Drive thru' };
 
 // Map the various order-type spellings seen across the app onto the 5 canonical recipe types.
 // counter/bar collapse to dine-in (they already persist as dine-in on closed_checks); kiosk's

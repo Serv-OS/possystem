@@ -134,12 +134,12 @@ Deno.serve(async (req) => {
     const { venues, error: vErr } = await loadVenues();
     if (vErr) return dbRefusal(vErr);
     const picked = expandRecipients({ companyIds, venueIds, venues });
-    if (!picked.venueIds.length) return json({ error: 'Tick at least one venue.', code: 'no_venues' }, 400);
+    if (!picked.venueIds.length) return json({ error: 'Check at least one venue.', code: 'no_venues' }, 400);
     if (picked.venueIds.length > MAX_VENUES_PER_SEND) return json({ error: `That is more than ${MAX_VENUES_PER_SEND} venues in one send.`, code: 'too_many' }, 400);
     // The screen counted the venues before asking "Send to 6 venues?". If the server's count is
     // different (a venue was removed meanwhile), stop: never send to a number nobody agreed to.
     if (body?.expect_count != null && Number(body.expect_count) !== picked.venueIds.length) {
-      return json({ error: 'The list of venues changed. Check the ticks and send again.', code: 'count_changed', count: picked.venueIds.length }, 409);
+      return json({ error: 'The list of venues changed. Look at the checked boxes and send again.', code: 'count_changed', count: picked.venueIds.length }, 409);
     }
     // The screen sends its own id for the send, so a retry after a lost reply cannot send twice
     // (one row per broadcast per venue, enforced by the table).

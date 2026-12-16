@@ -106,7 +106,7 @@ export function validRules(rules) {
     seen.add(d);
     const hasDay = !(r?.order_by_dow === null || r?.order_by_dow === undefined || r?.order_by_dow === '');
     const hasTime = !(r?.order_by_time === null || r?.order_by_time === undefined || r?.order_by_time === '');
-    if (hasDay !== hasTime) return { ok: false, error: `Pick an order by day and a time for ${dayName(d)}, or tick No order by time.` };
+    if (hasDay !== hasTime) return { ok: false, error: `Pick an order by day and a time for ${dayName(d)}, or check No order by time.` };
     if (!hasDay) { out.push({ delivery_dow: d, order_by_dow: null, order_by_time: null }); continue; }
     const od = toDow(r.order_by_dow);
     if (!isDow(od)) return { ok: false, error: `Pick an order by day for ${dayName(d)}.` };

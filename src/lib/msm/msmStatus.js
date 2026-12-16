@@ -40,7 +40,7 @@ export function adminSwitchState({ enabled = false, many = null, ticked = false,
       : needsTick ? 'This company has sites with more than one menu. The multi site menu changes one menu per site for now.' : '';
   return {
     checking, needsTick, failed, blocked, disabled: !!working || blocked, note,
-    title: checking ? "Checking the sites' menus first" : blocked ? 'Tick the note below first' : undefined,
+    title: checking ? "Checking the sites' menus first" : blocked ? 'Check the box on the note below first' : undefined,
   };
 }
 

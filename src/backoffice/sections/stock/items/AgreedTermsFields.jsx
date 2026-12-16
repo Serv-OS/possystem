@@ -18,21 +18,21 @@ export default function AgreedTermsFields({ value, onChange, today = null, venue
   const v = value || {};
   const clearUntil = bulk && v.clear_until === true;
   const clearPct = bulk && v.clear_pct === true;
-  const untilHint = clearUntil ? 'Cleared on every ticked item: no end date.'
-    : bulk && !v.agreed_until ? 'Empty: each ticked item keeps its own date.'
+  const untilHint = clearUntil ? 'Cleared on every checked item: no end date.'
+    : bulk && !v.agreed_until ? 'Empty: each checked item keeps its own date.'
     : agreedUntilHint(v.agreed_until, { venue, today });
-  const pctHint = clearPct ? 'Cleared on every ticked item: 0% allowed.'
-    : `How far above the price an invoice can be before a credit request is raised. ${bulk ? 'Empty: each ticked item keeps its own.' : 'Empty: 0.'}`;
+  const pctHint = clearPct ? 'Cleared on every checked item: 0% allowed.'
+    : `How far above the price an invoice can be before a credit request is raised. ${bulk ? 'Empty: each checked item keeps its own.' : 'Empty: 0.'}`;
   const clear = (key, box, on) => { onChange(key, on); if (on) onChange(box, ''); };
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 12px' }}>
       <Field label="Agreed until" hint={untilHint}>
         <input type="date" value={clearUntil ? '' : (v.agreed_until || '')} disabled={clearUntil} onChange={(e) => onChange('agreed_until', e.target.value)} aria-label="Agreed until" style={ui.input} />
-        {bulk && <label style={tickRow}><input type="checkbox" checked={clearUntil} onChange={(e) => clear('clear_until', 'agreed_until', e.target.checked)} /> Clear it on every ticked item</label>}
+        {bulk && <label style={tickRow}><input type="checkbox" checked={clearUntil} onChange={(e) => clear('clear_until', 'agreed_until', e.target.checked)} /> Clear it on every checked item</label>}
       </Field>
       <Field label="Allowed difference %" hint={pctHint}>
         <input type="number" min="0" max="100" step="any" value={clearPct ? '' : (v.allowed_diff_pct ?? '')} disabled={clearPct} onChange={(e) => onChange('allowed_diff_pct', e.target.value)} placeholder={bulk ? '' : '0'} aria-label="Allowed difference %" style={ui.input} />
-        {bulk && <label style={tickRow}><input type="checkbox" checked={clearPct} onChange={(e) => clear('clear_pct', 'allowed_diff_pct', e.target.checked)} /> Clear it on every ticked item</label>}
+        {bulk && <label style={tickRow}><input type="checkbox" checked={clearPct} onChange={(e) => clear('clear_pct', 'allowed_diff_pct', e.target.checked)} /> Clear it on every checked item</label>}
       </Field>
     </div>
   );

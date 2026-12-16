@@ -185,7 +185,7 @@ export default function SegmentDiscounts({ showToast }) {
           </div>
           {venues.length > 1 && (
             <div style={{ marginBottom: 14 }}>
-              <label style={S.label}>Sites (none ticked means every site)</label>
+              <label style={S.label}>Sites (none checked means every site)</label>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                 {venues.map((v) => {
                   const on = (editing.venue_ids || []).includes(v.id);

@@ -10,6 +10,7 @@ import { formatWhen, isValidSlug, slugify } from './helpers.js';
 // The same renderer the public site uses (agent B), so the preview matches the live post.
 import { renderMarkdown, markdownToText } from '../../../surfaces/website/markdown.js';
 import { Icon } from '../../../components/ServOSIcons';
+import { activeText } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const PREVIEW_STYLE = { fontSize: 14, lineHeight: 1.65, color: 'var(--t1)', wordBreak: 'break-word' };
 
@@ -72,7 +73,7 @@ function PostEditor({ post, posts, ws, toast, onDone, onWriteForMe }) {
         </div>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14 }}>
-        <div style={W.field}><label style={W.label}>Title</label><input style={W.input} value={form.title} onChange={(e) => set({ title: e.target.value })} placeholder="Our new autumn menu" /></div>
+        <div style={W.field}><label style={W.label}>Title</label><input style={W.input} value={form.title} onChange={(e) => set({ title: e.target.value })} placeholder={activeText('Our new [[autumn]] menu')} /></div>
         <div style={W.field}><label style={W.label}>Address</label>
           <div style={{ ...W.row, gap: 6 }}><span style={{ ...W.mono, color: 'var(--t3)' }}>/blog/</span><input style={{ ...W.input, flex: 1 }} value={effSlug} onChange={(e) => { setSlugTouched(true); set({ slug: slugify(e.target.value) }); }} /></div>
         </div>

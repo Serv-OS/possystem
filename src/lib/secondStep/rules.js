@@ -9,6 +9,8 @@
 // fingerprint or an authenticator app code. Anonymous sessions (tills, kiosks, KDS, TVs,
 // customer pages) are never asked for anything.
 
+import { activeText } from '../venueWords.js';   // 5.12.314: UK and US words
+
 /** Peter sets the same minimum in Supabase (runbook step 1). Every password form uses this. */
 export const MIN_PASSWORD_LENGTH = 12;
 
@@ -337,7 +339,7 @@ export function explainError(err) {
     return 'Face ID is not switched on for ServOS yet. Use your authenticator app for now.';
   }
   if (/NotAllowedError|ERROR_CEREMONY_ABORTED|cancel|timed out|not allowed/i.test(all)) {
-    return 'Face ID or fingerprint was cancelled or timed out. Try again, or use a code instead.';
+    return activeText('Face ID or fingerprint was [[cancelled]] or timed out. Try again, or use a code instead.');
   }
   if (/InvalidStateError|already registered|ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED/i.test(all)) {
     return 'This device is already set up for your login.';

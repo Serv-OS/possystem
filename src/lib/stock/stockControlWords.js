@@ -18,7 +18,7 @@ import { stockLevelOf } from '../../../supabase/functions/_shared/boSectionRules
 export const STOCK_CONTROL_CHOICES = Object.freeze([
   Object.freeze({ level: 'sites', label: 'Their sites', words: 'Counts, orders, deliveries, waste, transfers, batches and pars at their own sites, and local items.' }),
   Object.freeze({ level: 'sites_full', label: 'Their sites, full control', words: 'All of that, plus the price here and the supplier here at their own sites.' }),
-  Object.freeze({ level: 'all', label: 'All sites', words: 'Edits the company stock list in the sections ticked above.' }),
+  Object.freeze({ level: 'all', label: 'All sites', words: 'Edits the company stock list in the sections checked above.' }),
 ]);
 
 const LABELS = Object.freeze({ sites: 'Their sites', sites_full: 'Their sites, full control', all: 'All sites' });

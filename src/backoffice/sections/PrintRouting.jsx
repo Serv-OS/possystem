@@ -220,7 +220,7 @@ function OrderTypeRouter({ centreId, centreName, routing, setRouting, centres, c
   return (
     <div style={OT.card}>
       <h2 style={{ ...OT.title, display:'flex', alignItems:'center', gap:6 }}><Icon name="utensils" size={16} />Order types</h2>
-      <p style={OT.help}>An item needs a <strong>ticked category</strong> and a <strong>ticked order type</strong> to reach this center.</p>
+      <p style={OT.help}>An item needs a <strong>checked category</strong> and a <strong>checked order type</strong> to reach this center.</p>
       <div style={OT.checkWrap}>
         {/* Disabled while it is on: a centre can never be saved serving nothing, so
             unticking All is meaningless. Narrowing happens by ticking one of the types. */}
@@ -236,19 +236,19 @@ function OrderTypeRouter({ centreId, centreName, routing, setRouting, centres, c
       </div>
       {!hasCats && (
         <div style={OT.warn}>
-          No categories are ticked above, so nothing reaches this center yet. Tick a category first.
+          No categories are checked above, so nothing reaches this center yet. Check a category first.
         </div>
       )}
       {hasCats && (
         <div style={OT.status}>
           {takesAll
-            ? 'This center takes every order type. Ticking every type is the same as All order types.'
+            ? 'This center takes every order type. Checking every type is the same as All order types.'
             : `${centreName} takes ${joinList(list.map(orderTypeLabelOf))}.`}
         </div>
       )}
       {hasCats && gaps.length > 0 && (
         <div style={OT.warn}>
-          No center takes {joinList(gaps.map(orderTypeLabelOf))} for some of the categories ticked above.
+          No center takes {joinList(gaps.map(orderTypeLabelOf))} for some of the categories checked above.
           {' '}Those orders go to every center that matches the category, so nothing is lost.
         </div>
       )}
@@ -439,7 +439,7 @@ function CategoryRouter({ centreId, centres, routing, setRouting, menuCategories
               <div style={CR.sub}>In {node.label} itself</div>
             )}
             {node.entries.length > 0 && !st.comesHere && (
-              <div style={CR.muted}>Tick {node.label} to choose which of its items come here.</div>
+              <div style={CR.muted}>Check {node.label} to choose which of its items come here.</div>
             )}
             {node.entries.length > 0 && entryRows(node)}
             {node.alsoIn.length > 0 && (
@@ -459,9 +459,9 @@ function CategoryRouter({ centreId, centres, routing, setRouting, menuCategories
   return (
     <div>
       <ul style={CR.help}>
-        <li>Tick a category to send its items here. Its sub categories come too.</li>
-        <li>Tick a sub category at another center to send it there instead.</li>
-        <li>Untick a sub category here to stop it coming here.</li>
+        <li>Check a category to send its items here. Its sub categories come too.</li>
+        <li>Check a sub category at another center to send it there instead.</li>
+        <li>Uncheck a sub category here to stop it coming here.</li>
         <li>Items follow their Primary category in Menu, or an Also in category inside it. Sizes follow their product.</li>
       </ul>
       <div style={{ display:'flex', flexDirection:'column', gap:6 }}>
@@ -469,7 +469,7 @@ function CategoryRouter({ centreId, centres, routing, setRouting, menuCategories
       </div>
       {loose.length > 0 && (
         <p style={{ ...CR.muted, marginTop:12 }}>
-          Not in a category on the menu, so no tick here reaches {loose.length === 1 ? 'it' : 'them'}:{' '}
+          Not in a category on the menu, so no check mark here reaches {loose.length === 1 ? 'it' : 'them'}:{' '}
           {joinList([...loose.slice(0, 5).map(r => r.label), ...(loose.length > 5 ? [`${loose.length - 5} more`] : [])])}.
         </p>
       )}

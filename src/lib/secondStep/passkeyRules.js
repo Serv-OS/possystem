@@ -7,6 +7,8 @@
 // toast does I want this", and "we need this for every user across every device". A passkey is
 // the fingerprint on his laptop, the face on his phone, Windows Hello on Windows.
 
+import { activeText } from '../venueWords.js';   // 5.12.314: UK and US words
+
 /** The web addresses a passkey can be made and used on. Supabase holds the same list. */
 export const PASSKEY_ORIGINS = Object.freeze(['app.serv-os.app', 'dev.serv-os.app', 'stage.serv-os.app']);
 /** The relying party: the bare domain. Every origin above is it or under it. */
@@ -157,7 +159,7 @@ export function explainPasskeyError(err) {
   const msg = String(err?.message || err || '');
   const all = `${name} ${msg}`;
   if (/NotAllowedError|cancel|timed out|aborted/i.test(all)) {
-    return 'That was cancelled or timed out. Try again when you are ready.';
+    return activeText('That was [[cancelled]] or timed out. Try again when you are ready.');
   }
   if (/InvalidStateError|already registered|excluded/i.test(all)) {
     return 'This device already has a passkey for your account. Sign in with it instead.';

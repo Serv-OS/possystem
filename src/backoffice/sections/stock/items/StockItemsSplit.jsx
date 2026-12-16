@@ -44,6 +44,7 @@ import { reportSave } from '../../../../lib/saveHealth';
 import { fetchRecipes, saveRecipeWithLines } from '../../../../lib/stock/recipes';
 import { toBase, fromBase, unitOptions, formatToken, unitLabel, displayInUnits } from '../../../../lib/stock/uom';
 import { Icon } from '../../../../components/ServOSIcons';
+import { activeWord } from '../../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const KINDS = [
   { id: 'PURCHASED', label: 'Purchased', desc: 'Bought from a supplier. Cost comes from invoices and packs.' },
@@ -804,7 +805,7 @@ function UnitsTab({ draft, locId, onChanged, showToast }) {
     <div style={{ maxWidth: 680 }}>
       <p style={{ fontSize:16, color: 'var(--t2)', marginTop: 0 }}>
         Define the units your staff actually use: <b>Keg</b>, <b>Case</b>, <b>Bottle</b>, <b>{glass}</b>. You then
-        <b> buy, count and sell</b> in these; the maths happens in the background in {draft.baseUnit} (which staff never see).
+        <b> buy, count and sell</b> in these; the {activeWord('maths')} happens in the background in {draft.baseUnit} (which staff never see).
         A unit can be made of another (e.g. <b>Case = 6 × Bottle</b>).
       </p>
 

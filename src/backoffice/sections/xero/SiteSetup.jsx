@@ -296,7 +296,7 @@ export default function SiteSetup({ locId, venue, siblings = [], postMode, onMod
         </div>
         {showCreate && (
           <div style={{ marginTop: 12, padding: 12, border: '1px solid var(--bdr2)', borderRadius: 10 }}>
-            <div style={S.note}>ServOS creates only the ones you tick, after you confirm. An account with the same name or code is reused, never duplicated.</div>
+            <div style={S.note}>ServOS creates only the ones you check, after you confirm. An account with the same name or code is reused, never duplicated.</div>
             {RECOMMEND.map(([k, label]) => (
               <label key={k} style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 6, fontSize: 13, color: 'var(--t1)' }}>
                 <input type="checkbox" checked={!!createKeys[k]} onChange={(e) => setCreateKeys((c) => ({ ...c, [k]: e.target.checked }))} /> {label}
@@ -388,7 +388,7 @@ export default function SiteSetup({ locId, venue, siblings = [], postMode, onMod
         <div style={{ display: 'flex', gap: 8, margin: '8px 0', flexWrap: 'wrap' }}>
           <input style={{ ...input, maxWidth: 220 }} value={filter} placeholder="Find a category" onChange={(e) => setFilter(e.target.value)} />
           <select style={{ ...sel, width: 'auto' }} value={bulk} onChange={(e) => setBulk(e.target.value)}>
-            <option value="">Put ticked categories in…</option>
+            <option value="">Put checked categories in…</option>
             <option value="__auto">Automatic</option>
             {groupKeys.map((g) => <option key={g} value={g}>{resolver.groupName(g)}</option>)}
           </select>
@@ -562,7 +562,7 @@ export default function SiteSetup({ locId, venue, siblings = [], postMode, onMod
             <button style={btn(!!busy || dirty || !startDate || !ready?.ready)} onClick={() => switchMode('sales_invoice')} disabled={!!busy || dirty || !startDate || !ready?.ready}>{busy === 'mode' ? 'Switching…' : 'Switch to the daily sales invoice'}</button>
           </div>
         )}
-        {postMode !== 'sales_invoice' && !ready?.ready && <div style={{ ...S.note, marginTop: 6 }}>The switch opens when every item in the Ready checklist is ticked.</div>}
+        {postMode !== 'sales_invoice' && !ready?.ready && <div style={{ ...S.note, marginTop: 6 }}>The switch opens when every item in the Ready checklist is checked off.</div>}
         {postMode === 'sales_invoice' && <button style={{ ...S.ghost, marginTop: 12 }} onClick={() => switchMode('bank_tx')} disabled={!!busy}>Switch back to bank transactions</button>}
         <div style={{ ...S.note, marginTop: 10 }}>Auto posting each night is on the Posting tab, and stays off until this site is Ready.</div>
       </div>

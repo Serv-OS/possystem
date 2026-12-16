@@ -59,7 +59,7 @@ import { COMBO_TYPE, comboStepsOf, comboColumnValue } from '../../../lib/combo.j
 import MenuItemFactsPanel from '../stock/MenuItemFactsPanel';   // v5.11.93 (multi site stock Drop 2)
 // 5.12.57 (US basics, batch 6): the words name the venue's own tax (VAT at a UK venue, unchanged).
 import { activeTaxWords as tw, activeTaxText as tt } from '../../../lib/taxWords';
-import { activeUsWords, activeWord } from '../../../lib/venueWords.js';   // 5.12.313: UK and US words
+import { activeUsWords, activeWord, activeText } from '../../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const newId = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID()
   : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16)));
@@ -510,7 +510,7 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
               </div>
             )}
           </Field>
-          <Field label="Is this a variant of another product?" hint="A variant is one version of a product with its own price: a size (Large of Latte), a flavour (Vanilla of Milkshake) or a type. Leave it as Not a variant otherwise.">
+          <Field label="Is this a variant of another product?" hint={activeText('A variant is one version of a product with its own price: a size (Large of Latte), a [[flavour]] (Vanilla of Milkshake) or a type. Leave it as Not a variant otherwise.')}>
             <select style={ui.input} value={form.parent_product_id} onChange={(e) => {
               const v = e.target.value;
               set('parent_product_id', v);
@@ -522,7 +522,7 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
               {sizesOf.map((x) => <option key={x.id} value={x.id}>{x.menu_name || x.name}</option>)}
             </select>
           </Field>
-          {!isVariants && addVariantBtn && <div style={{ marginTop: -4, marginBottom: 12 }}>{addVariantBtn}<div style={{ ...ui.sub, fontSize:15, marginTop: 4 }}>A variant is one version with its own price: a size, a flavour or a type. With variants, this product is priced by them.</div></div>}
+          {!isVariants && addVariantBtn && <div style={{ marginTop: -4, marginBottom: 12 }}>{addVariantBtn}<div style={{ ...ui.sub, fontSize:15, marginTop: 4 }}>A variant is one version with its own price: a size, a {activeWord('flavour')} or a type. With variants, this product is priced by them.</div></div>}
           {isVariants ? (
             <Field label="Price" hint="A product with variants is never charged itself: each variant has its own price.">
               <div style={{ ...ui.sub, fontSize:16 }}>Priced by its variants: open a variant to change its price.</div>
@@ -682,7 +682,7 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
               {orderTypes.hidden.length > 0 && <Btn small kind="link" onClick={() => setAllTypes((x) => !x)}>{allTypes ? 'Show fewer order types' : priceTypes.length ? 'Show every order type' : 'Set a price for an order type'}</Btn>}
             </div>
             <div style={{ ...ui.sub, fontSize:15, marginBottom: priceTypes.length ? 10 : 0 }}>
-              {priceTypes.length ? 'Blank uses what it falls back to, shown in grey. The POS, kiosk and online all read these.' : 'Every order type charges the Standard price. That is the usual way.'}
+              {priceTypes.length ? activeText('Blank uses what it falls back to, shown in [[grey]]. The POS, kiosk and online all read these.') : 'Every order type charges the Standard price. That is the usual way.'}
             </div>
             {priceTypes.map((k) => {
               const fb = groupTypeFallback({ ...p, default_price: groupPrice, default_channels: groupChannels() || {}, [k]: undefined }, k);
@@ -756,7 +756,7 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
         )}
 
         {!optionOnly && groups.length > 0 && (
-          <Field label="Option groups" hint="Tick the questions the POS asks for this product, and put them in order. Build and change the groups themselves on the Option groups tab. Cooking preferences are set at each site in Menu Manager.">
+          <Field label="Option groups" hint="Choose the questions the POS asks for this product, and put them in order. Build and change the groups themselves on the Option groups tab. Cooking preferences are set at each site in Menu Manager.">
             {picked.length > 0 && (
               <div style={{ border: '1px solid var(--bdr)', borderRadius: 10, marginBottom: 8 }}>
                 {picked.map((gid, i) => {
@@ -798,7 +798,7 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
           const differ = mates.filter((x) => !sameSoldAs(x, { visibility: form.visibility }));
           const catName = ix.categories.get(form.category_id)?.label || 'this category';
           return (
-            <Field label="Sold as" hint={no.length ? `${soldAsSummary({ visibility: form.visibility }, activeWord)}. On the POS it is greyed out on the other order types and says why when tapped. It is left off the kiosk and online for them.` : activeUsWords() ? 'Sold on every order type. Untick one it must not be sold on, like wine to go.' : 'Sold on every order type. Untick one it must not be sold on, like wine to take away.'}>
+            <Field label="Sold as" hint={no.length ? `${soldAsSummary({ visibility: form.visibility }, activeWord)}. On the POS it is greyed out on the other order types and says why when tapped. It is left off the kiosk and online for them.` : activeUsWords() ? 'Sold on every order type. Uncheck one it must not be sold on, like wine to go.' : 'Sold on every order type. Uncheck one it must not be sold on, like wine to take away.'}>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }} data-testid="msm-sold-as">
                 {SOLD_AS_TYPES.map((k) => {
                   const on = !no.includes(k);
@@ -831,8 +831,8 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
           const catName = ix.categories.get(form.category_id)?.label || 'this category';
           return (
             <Field label={optionOnly ? 'This option shows on' : 'Shows on'} hint={optionOnly
-              ? (no.length ? `${shownOnSummary({ visibility: form.visibility })} at every site: left out of every option group there. Online also covers QR at the table and the catering page.` : 'Shows as an option everywhere. Untick a place to leave it out there at every site, like a dine in only drink on Online and Delivery.')
-              : (no.length ? `${shownOnSummary({ visibility: form.visibility })} at every site${usedAsOption.length ? ', as a product and as an option' : ''}. A site cannot turn it back on. Online also covers QR at the table and the catering page.` : 'Shows everywhere a site lets it. Untick a place to hide it there at every site, like a staff only product on Online.')}>
+              ? (no.length ? `${shownOnSummary({ visibility: form.visibility })} at every site: left out of every option group there. Online also covers QR at the table and the catering page.` : 'Shows as an option everywhere. Uncheck a place to leave it out there at every site, like a dine in only drink on Online and Delivery.')
+              : (no.length ? `${shownOnSummary({ visibility: form.visibility })} at every site${usedAsOption.length ? ', as a product and as an option' : ''}. A site cannot turn it back on. Online also covers QR at the table and the catering page.` : 'Shows everywhere a site lets it. Uncheck a place to hide it there at every site, like a staff only product on Online.')}>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }} data-testid={optionOnly ? 'msm-option-shown-on' : 'msm-shown-on'}>
                 {SHOWN_ON_KEYS.map((k) => {
                   const on = !no.includes(k);
@@ -874,7 +874,7 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
         {p && !create && (
           <details style={{ marginBottom: 14 }} onToggle={(e) => setFactsOpen(e.currentTarget.open)}>
             <summary style={{ cursor: 'pointer', fontSize:17, fontWeight: 650 }}>From the recipe at each site</summary>
-            <div style={{ ...ui.sub, marginTop: 6 }}>These come from the stock recipe linked at each site and are added to what is ticked above on every channel. They are never removed by themselves.</div>
+            <div style={{ ...ui.sub, marginTop: 6 }}>These come from the stock recipe linked at each site and are added to what is checked above on every channel. They are never removed by themselves.</div>
             {factsOpen && visibleSites.map((s) => {
               const ps = ix.sites.get(`${p.id}|${s.id}`);
               return ps?.venue_item_id ? <MenuItemFactsPanel key={s.id} locationId={s.id} menuItemId={ps.venue_item_id} siteName={s.name} /> : null;

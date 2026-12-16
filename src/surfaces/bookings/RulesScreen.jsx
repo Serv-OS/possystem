@@ -9,6 +9,7 @@ import { useStore } from '../../store';
 import { mono, tintBg, tintBd, rulesOf, money, Stepper, ToggleRow } from './bits.jsx';
 import ServicePeriodsEditor from './ServicePeriodsEditor.jsx';
 import { venueToday } from '../../lib/bookings/editRules.js';
+import { activeWord } from '../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const BANDS = [
   { key: '1-2', label: '1 to 2 covers' },
@@ -36,7 +37,7 @@ export default function RulesScreen() {
           <div style={panel}>
             <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 4 }}>Turn times</div>
             <div style={{ fontSize: 11, color: 'var(--t3)', marginBottom: 8, lineHeight: 1.4 }}>
-              How long a party holds its table. Changing a band resizes every diary block and every optimiser window immediately.
+              How long a party holds its table. Changing a band resizes every diary block and every {activeWord('optimiser')} window immediately.
             </div>
             {BANDS.map((b) => (
               <Stepper
@@ -62,7 +63,7 @@ export default function RulesScreen() {
           <div style={panel}>
             <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 4 }}>Combination, pacing &amp; no-shows</div>
             <div style={{ fontSize: 11, color: 'var(--t3)', marginBottom: 8, lineHeight: 1.4 }}>
-              The limits the optimiser and the widget obey. Live, no save step.
+              The limits the {activeWord('optimiser')} and the widget obey. Live, no save step.
             </div>
             <Stepper
               label="Max tables in one combination"

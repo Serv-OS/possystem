@@ -13,7 +13,7 @@ import { money } from '../../lib/currency';
 import { activeRegionPack } from '../../lib/regionPack';
 import { US_COURIER_LINE } from '../../lib/usCourierWords';
 import { showPhone } from '../../lib/regionPack';   // 5.12.212: (801) 555-1234 at a US venue
-import { activeText, activeUsWords } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
+import { activeText, activeUsWords, activeWord } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
 import { localeString, localeTimeString } from '../../lib/venueDates.js';   // 5.12.313: the venue's way
 
 const fmtAddr = (a) => !a ? '' : (typeof a === 'string' ? a : [a.line1, a.line2, a.city, a.postcode].filter(Boolean).join(', '));
@@ -136,7 +136,7 @@ export default function DeliveriesBoard() {
             </div>
 
             <div style={{ fontSize: 12.5, color: 'var(--t2)', lineHeight: 1.6, marginBottom: 12 }}>
-              <div><b>Fulfilment:</b> {sel.dispatch_backend === 'stuart' ? 'Stuart courier' : sel.dispatch_backend === 'hubrise_bridge' ? 'Courier (HubRise — legacy)' : 'Courier (API — legacy)'}</div>
+              <div><b>{activeWord('Fulfilment')}:</b> {sel.dispatch_backend === 'stuart' ? 'Stuart courier' : sel.dispatch_backend === 'hubrise_bridge' ? 'Courier (HubRise — legacy)' : 'Courier (API — legacy)'}</div>
               {sel.courier_name && <div><b>Courier:</b> {sel.courier_name}{sel.courier_phone ? ` · ${sel.courier_phone}` : ''}</div>}
               {sel.eta && <div><b>ETA:</b> {fmtTime(sel.eta)}</div>}
               {sel.tracking_url && <div><a style={S.link} href={sel.tracking_url} target="_blank" rel="noreferrer">Track courier ↗</a></div>}

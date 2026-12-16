@@ -20,7 +20,7 @@ const QUIET_ATTR = /^(className|class|key|id|name|tone|tint|htmlFor|type|role|d|
 const CODE_CALL = /^(from|select|eq|in|neq|or|order|update|insert|upsert|rpc|getItem|setItem|removeItem|includes|startsWith|endsWith|indexOf|has|get|set|match|replace|split|test|invoke|addEventListener|querySelector|log|info|warn|error|debug)$/;
 // The word list's own calls, and the tax words' calls (taxWords.js changes VAT by itself).
 const LIST_CALL = /^(venueWord|activeWord|venueWordsIn|activeWordsIn|pinWords)$/;
-const TAX_CALL = /^(taxText|activeTaxText)$/;
+const TAX_CALL = /^(taxText|activeTaxText|tt)$/;   // tt: what the Multi site menu screens call activeTaxText
 const isKeyLike = (t) => /^[a-z0-9_\-:.,/#%$@[\]()=+*!?&|]+$/.test(t);
 
 // A line that already asks the country: `us ? 'Tip pool' : 'Tronc'`. The side only the UK reads keeps its
@@ -88,7 +88,8 @@ export function ukWordsIn(code, { ts = false } = {}) {
       case 'JSXText': look(node.value, node, true); return;
       case 'StringLiteral': look(node.value, node, shown); return;
       case 'TemplateLiteral':
-        for (const q of node.quasis) look(q.value.cooked ?? q.value.raw, q, false);
+        // a piece beside a slot with a space in it is part of a sentence: `${n} cancelled`, never a key
+        for (const q of node.quasis) look(q.value.cooked ?? q.value.raw, q, node.quasis.length > 1 && parent?.type !== 'Quiet' && /^\s\S|\S\s$/.test(q.value.cooked ?? ''));
         for (const e of node.expressions) walk(e, node, true);
         return;
       case 'ConditionalExpression': {
@@ -171,4 +172,21 @@ export function ukFormatsIn(code, { ts = false } = {}) {
   };
   walk(ast.program, null);
   return found;
+}
+
+/** Lines where a [[marked]] word sits outside every call that takes the marks out: it would be drawn with them on. */
+export function markedOutside(code, { ts = false } = {}) {
+  const ast = parse(code, { sourceType: 'module', allowReturnOutsideFunction: true, errorRecovery: true, plugins: ts ? ['typescript'] : ['jsx'] });
+  const lines = [];
+  const walk = (n, safe) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) { for (const x of n) walk(x, safe); return; }
+    if (typeof n.type !== 'string') return;
+    const inside = safe || (/CallExpression$/.test(n.type) && /^(venueText|activeText|vt|tt|t|w|words|say)$/.test(n.callee?.name || n.callee?.property?.name || ''));
+    const raw = n.type === 'StringLiteral' || n.type === 'JSXText' ? n.value : n.type === 'TemplateElement' ? n.value.cooked : '';
+    if (!inside && /\[\[[a-z][a-z -]*\]\]/i.test(raw || '')) lines.push(n.loc.start.line);
+    for (const k of Object.keys(n)) if (!/^(loc|extra|start|end|leadingComments|trailingComments|innerComments)$/.test(k) && n[k] && typeof n[k] === 'object') walk(n[k], inside);
+  };
+  walk(ast.program, false);
+  return lines;
 }

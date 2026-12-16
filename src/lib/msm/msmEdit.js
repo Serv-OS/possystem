@@ -40,6 +40,7 @@ import {
 } from '../../../supabase/functions/_shared/msmMenus.js';
 // 5.12.124: a Combo's steps in the Multi site menu (the same rules as a site's: src/lib/combo.js).
 import { COMBO_TYPE, comboStepsOf, comboColumnValue, comboProductIds, unmetSteps, stepProductBlock } from '../combo.js';
+import { activeTaxText } from '../taxWords.js';
 
 const listOf = (v) => (Array.isArray(v) ? v : []);
 const findProduct = (c, id) => listOf(c?.products).find((p) => p.id === id) || null;
@@ -329,7 +330,7 @@ export function productProblems(fields, ctx = {}) {
   // product with nothing set follows each site's own profile, is never asked (Mozz).
   const blank = (v) => v == null || v === '';
   const needsTax = listOf(ctx.eff?.products).some((p) => !blank(p.tax_rate_percent));
-  if (needsTax && blank(f.tax_rate_percent) && !String(f.tax_rate_name ?? '').trim()) out.push('Pick the VAT rate.');
+  if (needsTax && blank(f.tax_rate_percent) && !String(f.tax_rate_name ?? '').trim()) out.push(activeTaxText('Pick the VAT rate.'));
   if (f.parent_product_id && f.parent_product_id === f.id) out.push('A product cannot be a variant of itself.');
   out.push(...comboProblems(f, ctx));
   out.push(...stepUseProblems(f, ctx));
@@ -895,7 +896,7 @@ export function removeMenuChange(ctx, id) {
   const only = listOf(ctx.eff?.categories).filter((c) => c && !c.archived && !c.parent_id && menuKeysOf(c, cats, menu).join('|') === id);
   if (only.length) {
     const names = only.slice(0, 4).map((c) => c.label).join(', ');
-    return { words: `${only.length === 1 ? 'A category is' : `${only.length} categories are`} only on ${row.name}: ${names}${only.length > 4 ? ' and more' : ''}. Tick ${only.length === 1 ? 'it' : 'them'} into another menu, or remove ${only.length === 1 ? 'it' : 'them'}, first.` };
+    return { words: `${only.length === 1 ? 'A category is' : `${only.length} categories are`} only on ${row.name}: ${names}${only.length > 4 ? ' and more' : ''}. Add ${only.length === 1 ? 'it' : 'them'} to another menu, or remove ${only.length === 1 ? 'it' : 'them'}, first.` };
   }
   // A menu never published (not in the live Multi site menu) just leaves the list; one that was
   // published stays in it as removed, so publish knows which site menus to take the categories off.

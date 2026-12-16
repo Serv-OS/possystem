@@ -28,6 +28,7 @@ import { pagePath } from '../../../../surfaces/website/resolveHref.js';
 import { CUSTOMER_ROOT } from '../../../../lib/env';
 import { MAX_SHOTS, shrinkImage } from './screenshots.js';
 import { Icon } from '../../../../components/ServOSIcons';
+import { activeText } from '../../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 // The site stylesheet is scoped to .w-site, so one copy in the Back Office document is harmless.
 function ensureSiteCss() {
@@ -43,7 +44,7 @@ function ensureSiteCss() {
 const LAYOUT_CARDS = [
   { id: 'ember', name: 'Ember', blurb: 'Photo led and warm. Best when most dishes have photos.' },
   { id: 'ledger', name: 'Ledger', blurb: 'Clean and text led. Menu as a list with prices.' },
-  { id: 'marquee', name: 'Marquee', blurb: 'Bold type, dark mood, your brand colour as the accent.' },
+  { id: 'marquee', name: 'Marquee', get blurb() { return activeText('Bold type, dark mood, your brand [[colour]] as the accent.'); } },
 ];
 
 const SUGGESTIONS = [

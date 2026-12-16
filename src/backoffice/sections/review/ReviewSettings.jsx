@@ -16,6 +16,7 @@
 import { useEffect, useState, useMemo } from 'react';
 import { supabase, getActiveLocationSync } from '../../../lib/supabase';
 import GoogleConnect from './GoogleConnect';
+import { activeUsWords } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const PLATFORM_LABEL = {
   google: 'Google', tripadvisor: 'TripAdvisor', facebook: 'Facebook', thefork: 'TheFork',
@@ -375,7 +376,7 @@ export default function ReviewSettings() {
             style={{ ...S.area, minHeight: 110 }}
             value={settings.brand_voice || ''}
             onChange={e => set({ brand_voice: e.target.value })}
-            placeholder="e.g. Warm and personal, never corporate. Use the guest’s first name. Thank them, address specifics, keep it under three sentences. British spelling. Sign off as ‘the team at {venue}’."
+            placeholder={`e.g. Warm and personal, never corporate. Use the guest’s first name. Thank them, address specifics, keep it under three sentences. ${activeUsWords() ? 'US' : 'British'} spelling. Sign off as ‘the team at {venue}’.`}
           />
           <div style={S.hint}>This guides how Claude writes every draft. Be specific about tone, length and sign-off.</div>
         </div>

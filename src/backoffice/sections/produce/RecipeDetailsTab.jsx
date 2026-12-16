@@ -36,11 +36,12 @@ import AddItemModal from '../stock/items/AddItemModal';
 import { ItemSearch, SearchPick } from './RecipeLinesEditor';
 import { useCompanyKitchens } from '../stock/SiteKindCard';
 import { Switch } from '../stock/stockUi';
+import { activeText } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const UNIT_OPTS = Object.entries(UNITS).map(([code, u]) => ({ code, ...u }));
 const DIM_ORDER = [DIMENSIONS.COUNT, DIMENSIONS.WEIGHT, DIMENSIONS.VOLUME];
 const off = (locked) => (locked ? { opacity: 0.55, cursor: 'not-allowed' } : null);
-const MENU_PRODUCT_NOTE = 'Links the recipe to the Multi site menu, so adding the product to a site in the Multi site menu ticks this recipe there.';
+const MENU_PRODUCT_NOTE = 'Links the recipe to the Multi site menu, so adding the product to a site in the Multi site menu switches this recipe on there.';
 
 /** The yield unit box: every unit ServOS knows, by dimension. */
 function UnitSelect({ value, onChange, disabled = false, style }) {
@@ -133,8 +134,8 @@ export function RecipeDetailsFields({ draft, onChange, locked = false, orgId = n
         <Field label="Cooking yield (%)" hint="What is left after cooking: 80 means a fifth cooks away.">
           <input type="number" min="0" max="100" step="any" value={d.cooking_yield_pct} disabled={locked} onChange={(e) => upd('cooking_yield_pct', e.target.value)} style={field} aria-label="Cooking yield (%)" />
         </Field>
-        <Field label="Wastage (%)" hint="Added to the cost for trim and spills.">
-          <input type="number" min="0" max="100" step="any" value={d.wastage_pct} disabled={locked} onChange={(e) => upd('wastage_pct', e.target.value)} style={field} aria-label="Wastage (%)" />
+        <Field label={activeText('[[Wastage]] (%)')} hint="Added to the cost for trim and spills.">
+          <input type="number" min="0" max="100" step="any" value={d.wastage_pct} disabled={locked} onChange={(e) => upd('wastage_pct', e.target.value)} style={field} aria-label={activeText('[[Wastage]] (%)')} />
         </Field>
         <Field label="Shelf life (days)" hint="Sets the use by on labels.">
           <input type="number" min="0" step="1" value={d.shelf_life_days} disabled={locked} onChange={(e) => upd('shelf_life_days', e.target.value)} style={field} aria-label="Shelf life (days)" />

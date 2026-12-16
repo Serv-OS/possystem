@@ -24,7 +24,8 @@
 
 import { siteScopeIds, siteScopeLabel } from '../../supabase/functions/_shared/venueScope.js';
 
-export const SHARED_NOTE = 'Marketing is shared across the organisation: customers, loyalty, segments, offers and codes, forms and the website belong to every site. Aim a send at some sites with Which sites.';
+// read through activeText where it is drawn (MarketingSites.jsx)
+export const SHARED_NOTE = 'Marketing is shared across the [[organisation]]: customers, loyalty, segments, offers and codes, forms and the website belong to every site. Aim a send at some sites with Which sites.';
 
 const KINDS = ['campaign', 'automation', 'offer', 'form'];
 /** Automation triggers the engine never narrows by site (sign ups have no visits yet; manual and form

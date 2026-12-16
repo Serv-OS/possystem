@@ -87,7 +87,7 @@ export default function MCustomerCapture({ orderType, onContinue, onSkip: skipPr
       if (!isDriveThru && !phone.trim()) e.phone = 'Phone required';
     }
     if (isDelivery && !address.trim()) e.address = 'Delivery address required';
-    if (!isASAP && (isCollection || isDelivery) && !time.trim()) e.time = 'Pick a time or tick ASAP';
+    if (!isASAP && (isCollection || isDelivery) && !time.trim()) e.time = 'Pick a time or check ASAP';
     return e;
   })();
   const valid = Object.keys(errors).length === 0;

@@ -89,7 +89,7 @@ export default function LightspeedCopy({ locId, accounts, currency, map, onApply
         <Bullets items={[
           ['Read only:', 'ServOS reads the latest Lightspeed sales invoices in this Xero. Nothing in Xero changes.'],
           ['Suggests', 'the same accounts, tracking and payment accounts for this site.'],
-          ['Tick', 'what to use. Nothing is saved until you press Save.'],
+          ['Choose', 'what to use. Nothing is saved until you press Save.'],
         ]} />
         <div style={{ display: 'flex', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
           <input value={contact} onChange={(e) => setContact(e.target.value)} placeholder="Lightspeed's contact name in Xero (optional)" style={{ ...input, flex: 1, minWidth: 220 }} />

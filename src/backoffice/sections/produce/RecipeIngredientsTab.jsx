@@ -23,6 +23,7 @@ import { Btn, TableWrap, Th, Td, ErrorLine, uiSv as ui } from '../stock/stockUi'
 import RecipeLinesEditor, { OrderTypeTag } from './RecipeLinesEditor';
 import RecipeOptionsEditor from './RecipeOptionsEditor';
 import MakeSizesModal from './MakeSizesModal';
+import { activeWord } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const grey = { color: 'var(--t4)' };
 const selectStyle = { ...ui.input, width: 'auto', minWidth: 180, padding: '7px 10px' };
@@ -176,7 +177,7 @@ export default function RecipeIngredientsTab({ detail, editable = false, reload,
           )}
         </tbody>
       </TableWrap>
-      {recipe.wastage_pct != null && Number(recipe.wastage_pct) > 0 && <div style={ui.sub}>Wastage of {recipe.wastage_pct}% is in the total.</div>}
+      {recipe.wastage_pct != null && Number(recipe.wastage_pct) > 0 && <div style={ui.sub}>{activeWord('Wastage')} of {recipe.wastage_pct}% is in the total.</div>}
 
       <div style={ui.card}>
         <RecipeLinesEditor lines={lines} onChange={setLines} disabled={!editable || saving} recipeType={kindToType(recipe.kind)}

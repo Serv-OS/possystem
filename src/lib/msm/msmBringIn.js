@@ -39,6 +39,7 @@ import { importTaxByType, sizeKeptTax, mapRateDescriptor } from '../../../supaba
 import {
   familyOf, normName, has, samePrice, sameValue, money2, KEPT_COLUMNS, GROUP_KEPT_COLUMNS, PUBLISHED_CHANNELS,
 } from '../../../supabase/functions/_shared/msmModel.js';
+import { activeTaxText } from '../taxWords.js';
 
 const listOf = (v) => (Array.isArray(v) ? v : []);
 const num = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
@@ -341,7 +342,7 @@ export function bringInChanges(central, locationId, raw, venueItemId, opts = {})
     words.push(`${siteName} keeps its own steps for ${nameOf(row)}${why}. Changes to the steps in the Multi site menu reach ${siteName} once you tell it to use the group's.`);
   }
   if (keptCols.size && link) {
-    const w = { price: 'its own price', cat: 'its own category', name: 'its own name', menu_name: 'its own name', image: 'its own photo', tax_rate_id: 'its own VAT', tax_overrides: 'its own VAT by order type', assigned_modifier_groups: 'its own option groups', combo: 'its own steps', description: 'its own description', allergens: 'its own allergens' };
+    const w = { price: 'its own price', cat: 'its own category', name: 'its own name', menu_name: 'its own name', image: 'its own photo', tax_rate_id: activeTaxText('its own VAT'), tax_overrides: activeTaxText('its own VAT by order type'), assigned_modifier_groups: 'its own option groups', combo: 'its own steps', description: 'its own description', allergens: 'its own allergens' };
     const list = [...new Set([...keptCols].map((k) => w[k] || 'some settings of its own'))];
     const said = list.length === 1 ? list[0] : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
     words.push(`${siteName} keeps ${said}, so nothing changes there until someone changes it in the Multi site menu.`);

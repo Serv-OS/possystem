@@ -299,7 +299,7 @@ export default function ComboStepsTab({ item, menuItems = [], categories = [], o
                       <div data-testid="combo-step-sentence" style={{ marginTop:8, fontSize:17, fontWeight:700, color:'var(--t1)' }}>{stepSentence(s)}</div>
                     </div>
 
-                    {stepIncluded(s) && note('info', 'Each product below is always in this Combo, at no extra price: nobody can remove or swap it. Each one goes to the kitchen as its own item. Tick Add ons to let staff and customers add that product\'s own options to it (paid options charge on top).', 'incl')}
+                    {stepIncluded(s) && note('info', 'Each product below is always in this Combo, at no extra price: nobody can remove or swap it. Each one goes to the kitchen as its own item. Check the Add ons box to let staff and customers add that product\'s own options to it (paid options charge on top).', 'incl')}
 
                     {/* Part of the set price, or keeps its price */}
                     {!stepIncluded(s) && <>

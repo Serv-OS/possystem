@@ -17,6 +17,7 @@ import {
   normaliseHex, toggleCategory,
 } from './editorFields.js';
 import { sameCategory } from '../data/loadMenu.js';
+import { activeText } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const PHOTO_MAX_EDGE = 1600;
 
@@ -128,12 +129,12 @@ export function ColorField({ name, value, onChange, readOnly, field }) {
     <div style={F.wrap}>
       <Label field={field} name={name} />
       <div style={F.row}>
-        <input type="color" aria-label="Pick a colour" style={F.swatch} value={v || '#ffffff'} disabled={readOnly} onChange={(e) => onChange(String(e.target.value).toLowerCase())} />
+        <input type="color" aria-label={activeText('Pick a [[colour]]')} style={F.swatch} value={v || '#ffffff'} disabled={readOnly} onChange={(e) => onChange(String(e.target.value).toLowerCase())} />
         <input style={{ ...F.input, width: 110, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }} value={text} placeholder="#c8493b" disabled={readOnly}
           onChange={(e) => typed(e.target.value)} onBlur={() => setDraft({ of: v, text: v })} />
         <button type="button" style={F.btn} disabled={readOnly || !v} onClick={() => { setDraft({ of: '', text: '' }); onChange(''); }}>None</button>
       </div>
-      <div style={F.hint}>{v ? v : 'None: the theme colour is used.'}</div>
+      <div style={F.hint}>{v ? v : activeText('None: the theme [[colour]] is used.')}</div>
     </div>
   );
 }

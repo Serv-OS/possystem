@@ -18,6 +18,7 @@ import { useStore } from '../../store';
 import { getLocationId, platformSupabase } from '../../lib/supabase';
 import { CUSTOMER_ROOT } from '../../lib/env';
 import { mono, tintBg, tintBd, Chip, Stepper, ToggleRow } from './bits.jsx';
+import { activeWord } from '../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 // Migration 20260811b column defaults — shown until a rules row exists.
 const DEFAULT_WIDGET = { widgetEnabled: true, widgetMaxDaysAhead: 90 };
@@ -99,7 +100,7 @@ export default function WidgetScreen({ show = true }) {
             <div style={panel}>
               <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 4 }}>Booking widget</div>
               <div style={{ fontSize: 11, color: 'var(--t3)', marginBottom: 8, lineHeight: 1.4 }}>
-                The customer-facing /book page — the same optimiser and pacing rules as this host stand, sold from the venue website. Live — no save step.
+                The customer-facing /book page — the same {activeWord('optimiser')} and pacing rules as this host stand, sold from the venue website. Live — no save step.
               </div>
               <ToggleRow
                 label="Sell bookings online"

@@ -19,7 +19,7 @@ test('three choices, lowest first, the database values, the words of the approve
   assert.deepEqual(STOCK_CONTROL_CHOICES.map((c) => c.label), ['Their sites', 'Their sites, full control', 'All sites']);
   assert.equal(STOCK_CONTROL_CHOICES[0].words, 'Counts, orders, deliveries, waste, transfers, batches and pars at their own sites, and local items.');
   assert.equal(STOCK_CONTROL_CHOICES[1].words, 'All of that, plus the price here and the supplier here at their own sites.');
-  assert.match(STOCK_CONTROL_CHOICES[2].words, /^Edits the company stock list in the sections ticked above\.$/);
+  assert.match(STOCK_CONTROL_CHOICES[2].words, /^Edits the company stock list in the sections checked above\.$/);
   for (const c of STOCK_CONTROL_CHOICES) assert.doesNotMatch(`${c.label} ${c.words}`, /[\u2013\u2014]/);
   assert.ok(Object.isFrozen(STOCK_CONTROL_CHOICES) && Object.isFrozen(STOCK_CONTROL_CHOICES[2]));
   assert.equal(levelLabel('sites_full'), 'Their sites, full control');

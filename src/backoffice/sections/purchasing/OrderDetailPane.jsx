@@ -14,6 +14,7 @@ import { dayWords, moneyWords } from '../../../lib/stock/purchasingRules';
 import { orderStatusPill, approvalPill, sendBackToast, atWords, PILLS } from '../../../lib/stock/purchasingWords';
 import { Sheet, Btn, Pill, TableWrap, Th, Td, ErrorLine, EmptyLine, useConfirm, uiSv as ui } from '../stock/stockUi';
 import { sendOrderEmail } from './orderActions';
+import { activeText } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 export default function OrderDetailPane({ order, onChanged, onClose = null, tz = null }) {
   const sc = useStockScope();
@@ -45,7 +46,7 @@ export default function OrderDetailPane({ order, onChanged, onClose = null, tz =
       const s = await sendOrderEmail(order.id, order.location_id);
       showToast?.(s.error ? `Approved. The email did not send: ${s.error.message}. It is tried again in 2 minutes, or open the order and press Send to supplier.` : 'Approved and sent to the supplier.', s.error ? 'error' : 'success');
     } else if (decision === 'send_back') showToast?.(sendBackToast(ap?.raised_by_name), 'success');
-    else if (decision === 'cancel') showToast?.('Order cancelled.', 'success');
+    else if (decision === 'cancel') showToast?.(activeText('Order [[cancelled]].'), 'success');
     setBusy(false);
     onChanged?.();
   };

@@ -120,9 +120,9 @@ test('a file with no stamps in it does not need a stamp card', () => {
   assert.equal(importBlockReason({ ...READY_STATE, withStamps: 0, programmes: [] }), null);
 });
 
-test('the tick box is the last thing standing between the file and the database', () => {
+test('the checkbox is the last thing standing between the file and the database', () => {
   const why = importBlockReason({ ...READY_STATE, consentGiven: false });
-  assert.equal(why, 'Tick the box to say these people opted in.');
+  assert.equal(why, 'Check the box to say these people opted in.');
 });
 
 test('nothing usable in the file, nothing to press', () => {

@@ -23,6 +23,7 @@ import {
 } from './wasteUnits.js';
 import { closeDownLines } from '../manager/kitchen.js';
 import { toBaseQty } from '../manager/stockPhone.js';
+import { unmarkWords } from '../unmarkWords.js';
 
 const ROOT = new URL('../../../', import.meta.url);
 const read = (rel) => fs.readFileSync(new URL(rel, ROOT), 'utf8');
@@ -289,7 +290,7 @@ test('5. End of day says the stock items did not load (no Batch, no packs), apar
   const bo = read('src/backoffice/sections/Wastage.jsx');
   assert.match(bo, /<FreshCloseDown siteId=\{locId\} unitItemOf=\{unitItemOf\} currency=\{siteCurrency\} batchError=\{batchError\} itemsError=\{itemsError\}/);
   assert.doesNotMatch(bo, /batchError=\{batchError \|\| itemsError\}/);
-  const sheet = read('src/backoffice/sections/stock/FreshCloseDown.jsx');
+  const sheet = unmarkWords(read('src/backoffice/sections/stock/FreshCloseDown.jsx'));
   assert.match(sheet, /export default function FreshCloseDown\(\{[^}]*itemsError = false \}\)/);
   const items = sheet.indexOf('{itemsError ? <div');
   const batch = sheet.indexOf(': batchError && <div');

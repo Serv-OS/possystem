@@ -31,9 +31,9 @@ export default function BulkBar({ count, multi, onAction, onClear, jobs = [], on
   const progress = useMemo(() => jobsProgress(seen, jobs, (id) => sc.siteName(id)), [seen, jobs, sc]);
 
   return (
-    <div role="region" aria-label="Ticked items"
+    <div role="region" aria-label="Checked items"
       style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', background: 'var(--t1)', color: 'var(--bg1)', borderRadius: 10, padding: '8px 12px' }}>
-      {count > 0 && <span style={{ fontSize:17, fontWeight: 700, marginRight: 4 }}>{count} ticked</span>}
+      {count > 0 && <span style={{ fontSize:17, fontWeight: 700, marginRight: 4 }}>{count} checked</span>}
       {count > 0 && bulkActions(multi).map((a) => (
         <Btn key={a.kind} small style={onDark} onClick={() => onAction(a.kind)}>{a.label}</Btn>
       ))}

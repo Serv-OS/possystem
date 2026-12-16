@@ -49,7 +49,7 @@ export default function KitchenPlan({ kitchenId, day, tz = null }) {
     setBusy(false);
     if (r.error) { showToast?.(r.error.message || 'It did not save.', 'error'); return false; }
     setQty('');
-    showToast?.(`${row.name}: ${qtyUnit(n, row.unit)} ticked done.`, 'success');
+    showToast?.(`${row.name}: ${qtyUnit(n, row.unit)} marked done.`, 'success');
     reload();
     return true;
   };

@@ -13,7 +13,7 @@ import { whenWords } from '../../../lib/stock/itemPageRules';
 import { recipeChangeWords } from '../../../lib/stock/recipeRules';
 import { TableWrap, Th, Td, ShowMore, ErrorLine, EmptyLine, uiSv as ui } from '../stock/stockUi';
 
-const NOTE = 'Who changed what and when. Line changes, site ticks, and price changes that moved the cost.';
+const NOTE = 'Who changed what and when. Line changes, sites switched on or off, and price changes that moved the cost.';
 // the ids logged beside their names in the same save are noise on screen
 const HIDDEN_FIELDS = new Set(['updated_by', 'row_version', 'updated_at', 'company_ref']);
 

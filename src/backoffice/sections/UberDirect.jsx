@@ -25,6 +25,7 @@ import { US_COURIER_LINE } from '../../lib/usCourierWords';
 import MoneyField from '../../components/MoneyField';
 import AddressAutocomplete from '../../components/AddressAutocomplete';
 import { Icon } from '../../components/ServOSIcons';
+import { activeWord } from '../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const S = {
   wrap: { maxWidth: 760, display: 'flex', flexDirection: 'column', gap: 16 },
@@ -151,7 +152,7 @@ export default function UberDirect() {
           <li>Turn delivery <b>on</b> — at order time we fetch Stuart's live price + ETA, add your charge, and dispatch a courier with live tracking.</li>
         </ol>
         <p style={{ fontSize: 12, color: 'var(--t4)', margin: '10px 0 0' }}>
-          Stuart operates in major UK cities. If a customer's address is outside Stuart's coverage, they're shown that delivery isn't available (and can choose collection).
+          Stuart operates in major UK cities. If a customer's address is outside Stuart's coverage, they're shown that delivery isn't available (and can choose {activeWord('collection')}).
         </p>
       </div>
       )}
@@ -284,7 +285,7 @@ export default function UberDirect() {
         <div style={{ ...S.row, marginTop: 10 }}>
           <div style={S.col}><label style={S.label}>Delivery radius (miles)</label><input type="number" step="0.5" style={S.input} value={form.radius_miles} onChange={(e) => set('radius_miles', Number(e.target.value))} /></div>
         </div>
-        <div style={{ ...S.infoNote, marginTop: 10 }}>Tip: set the venue lat/long for exact-door radius checks. Otherwise the customer's postcode is geocoded for free (no Google fees).</div>
+        <div style={{ ...S.infoNote, marginTop: 10 }}>Tip: set the venue lat/long for exact-door radius checks. Otherwise the customer's {activeWord('postcode')} is geocoded for free (no Google fees).</div>
       </div>
 
       {/* Delivery rules — apply in EVERY mode (self-delivery + Stuart courier) */}
@@ -294,7 +295,7 @@ export default function UberDirect() {
           <div style={S.col}><label style={S.label}>Minimum order for delivery ({currencySymbol()}, blank = none)</label><MoneyField style={S.input} valueMinor={p.minOrderMinor} onMinor={(m) => setPolicy('minOrderMinor', m)} placeholder="none" /></div>
           <div style={S.col}><label style={S.label}>Free delivery over ({currencySymbol()}, blank = none)</label><MoneyField style={S.input} valueMinor={p.freeOverMinor} onMinor={(m) => setPolicy('freeOverMinor', m)} placeholder="none" /></div>
         </div>
-        <div style={{ ...S.infoNote, marginTop: 10 }}>Orders below the minimum can't choose delivery — the customer is shown how much more to spend. "Free delivery over" waives the fee on big baskets. Both apply on POS, online and catering.</div>
+        <div style={{ ...S.infoNote, marginTop: 10 }}>Orders below the minimum can't choose delivery — the customer is shown how much more to spend. "Free delivery over" waives the fee on big {activeWord('baskets')}. Both apply on POS, online and catering.</div>
       </div>
 
       {/* Live courier pricing — ONLY for the Stuart courier mode (live quote). Self-delivery uses
@@ -309,7 +310,7 @@ export default function UberDirect() {
             <select style={S.input} value={p.mode} onChange={(e) => setPolicy('mode', e.target.value)}>
               <option value="pass_through">Pass-through (charge the courier's fee)</option>
               <option value="markup">Mark-up (+ on the courier's fee)</option>
-              <option value="subsidise">Subsidise (absorb part)</option>
+              <option value="subsidise">{activeWord('Subsidise')} (absorb part)</option>
               <option value="flat">Flat fee</option>
             </select>
           </div>

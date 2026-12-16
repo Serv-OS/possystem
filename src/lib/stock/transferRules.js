@@ -17,17 +17,18 @@ import { toBase, fromBase, formatToken, unitLabel } from './uom.js';
 import { lineValue } from './valuation.js';
 import { matchTransferLines, canReceive } from './areaRules.js';
 import { convert } from './conversion.js';
+import { activeWord } from '../venueWords.js';   // 5.12.314: UK and US words
 
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const r4 = (v) => Math.round(num(v) * 10000) / 10000;
 const r3 = (v) => Math.round(num(v) * 1000) / 1000;
 
 // v5.11.96 (multi site stock Drop 3, decision 10): REQUESTED and DISPUTED are the only new statuses.
-export const TRANSFER_STATUS_WORDS = Object.freeze({ DRAFT: 'Draft', SENT: 'Sent', RECEIVED: 'Received', CANCELLED: 'Cancelled', DONE: 'Done', REQUESTED: 'Requested', DISPUTED: 'Disputed' });
+export const TRANSFER_STATUS_WORDS = Object.freeze({ DRAFT: 'Draft', SENT: 'Sent', RECEIVED: 'Received', get CANCELLED() { return activeWord('Cancelled'); }, DONE: 'Done', REQUESTED: 'Requested', DISPUTED: 'Disputed' });
 /** Why stock moves between sites (contract 4.3); stored as the words in stock_transfers.reason. */
 export const TRANSFER_REASONS = Object.freeze(['Ran out', 'Too much here', 'Event or launch', 'Central kitchen', 'Other']);
 export const TRANSFER_FILTERS = Object.freeze([
-  { id: 'all', label: 'All' }, { id: 'open', label: 'Not finished' }, { id: 'done', label: 'Done' }, { id: 'cancelled', label: 'Cancelled' },
+  { id: 'all', label: 'All' }, { id: 'open', label: 'Not finished' }, { id: 'done', label: 'Done' }, { id: 'cancelled', get label() { return activeWord('Cancelled'); } },
 ]);
 /** The status each leg leaves behind. */
 export const LEG_END_STATUS = Object.freeze({ out: 'SENT', both: 'DONE', in: 'RECEIVED', cancel: 'CANCELLED' });

@@ -108,7 +108,7 @@ export default function GoLivePlanCard({ siteId }) {
                 <div style={{ fontSize:17, fontWeight: 600, color: 'var(--t1)' }}>{l.label}</div>
                 <div style={{ fontSize:15, color: l.late ? 'var(--red)' : 'var(--t3)', marginTop: 1 }}>
                   {saving ? 'Saving…' : l.words}
-                  {l.auto && !done ? ' · Ticks itself when it happens.' : ''}
+                  {l.auto && !done ? ' · Checks itself off when it happens.' : ''}
                 </div>
                 {l.note && <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 2 }}>{l.note}</div>}
               </div>

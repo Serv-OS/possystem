@@ -65,10 +65,10 @@ test('a submission is checked against the form\'s own fields; unknown keys are d
   assert.equal(bad.ok, false);
   assert.deepEqual(Object.keys(bad.errors).sort(), ['birthday', 'email', 'first_name', 'phone', 'terms', 'visit']);
   assert.equal(firstError(FORM, bad.errors), 'Please fill in first name.');
-  assert.equal(bad.consent, false, 'no tick, no consent');
+  assert.equal(bad.consent, false, 'no check, no consent');
 });
 
-test('the marketing tick: only "ticked" means yes, and a form without the tick never gives consent', () => {
+test('the marketing check: only "checked" means yes, and a form without the check never gives consent', () => {
   for (const v of [true, 'on', 'true', '1', 'yes', 'ON']) assert.equal(ticked(v), true, String(v));
   for (const v of [false, '', 'off', '0', 'no', undefined, null, {}]) assert.equal(ticked(v), false, String(v));
   const off = { ...FORM, consent_enabled: false };
@@ -116,7 +116,7 @@ test('customer match: a name is never null, blanks are filled, nothing the venue
   const emailOnly = planCustomer({ existing: null, contact: { email: 'x@y.co' }, nowIso: 'T', orgId: 'O' });
   assert.equal(typeof emailOnly.row.name, 'string');
   assert.ok(emailOnly.row.name.length > 0);
-  assert.equal(emailOnly.row.marketing_opt_in, false, 'no tick, no opt in');
+  assert.equal(emailOnly.row.marketing_opt_in, false, 'no check, no opt in');
   const existing = { id: 'c1', name: 'Ana Real', email: 'old@example.com', phone: null, first_name: 'Ana', birthday: null, sources: ['pos'], source: 'pos', marketing_opt_in: true };
   const up = planCustomer({ existing, contact, phoneRaw: '07931 129015', consent: false, nowIso: 'T', orgId: 'O' });
   assert.equal(up.mode, 'update');
@@ -125,12 +125,12 @@ test('customer match: a name is never null, blanks are filled, nothing the venue
   assert.equal(up.patch.phone, '+447931129015');
   assert.equal(up.patch.birthday, '1990-05-04');
   assert.deepEqual(up.patch.sources, ['pos', 'form']);
-  assert.equal(up.patch.marketing_opt_in, undefined, 'not ticking never withdraws an opt in');
+  assert.equal(up.patch.marketing_opt_in, undefined, 'not checking never withdraws an opt in');
   const blank = planCustomer({ existing: { id: 'c2', name: '', sources: [] }, contact, consent: false, nowIso: 'T', orgId: 'O' });
   assert.equal(blank.patch.name, 'Ana', "an unfinished '' name is filled");
 });
 
-test('the automation decision: tick, once per person per form, more only when the offer allows', () => {
+test('the automation decision: check, once per person per form, more only when the offer allows', () => {
   assert.deepEqual(planFormEnrol({ consent: false, enrollment: null }), { action: 'skip', reason: 'no_consent' });
   assert.deepEqual(planFormEnrol({ consent: true, enrollment: null }), { action: 'enrol', reason: 'first' });
   assert.deepEqual(planFormEnrol({ consent: true, enrollment: { status: 'active' } }), { action: 'skip', reason: 'in_progress' });
@@ -178,7 +178,7 @@ test('a form post body becomes plain fields, capped', () => {
 test('the CSV export: a column per field, spreadsheet formulas defused', () => {
   const csv = submissionsCsv(FORM, [{ answers: { first_name: '=HYPERLINK("x")', email: 'a@b.co', terms: true }, consent: true, customer_id: 'c1', created_at: '2026-11-02T10:00:00Z' }]);
   const [head, row] = csv.trim().split('\r\n');
-  assert.equal(head, 'First name,Email,Phone,Birthday,How often,Anything else,I am over 18,Marketing tick,Customer,Sent at');
+  assert.equal(head, 'First name,Email,Phone,Birthday,How often,Anything else,I am over 18,Marketing checkbox,Customer,Sent at');
   assert.match(row, /^"'=HYPERLINK\(""x""\)",a@b\.co,,,,,Yes,Yes,c1,2026-11-02T10:00:00Z$/);
 });
 

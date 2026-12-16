@@ -142,7 +142,7 @@ export default function SuppliersSplit({ siteId = null } = {}) {
               <input type="checkbox" checked={acceptsShown !== false} disabled={acceptsShown === null} onChange={e => upd('acceptsPriceChanges', e.target.checked)} />
               <span>Accept price changes from this supplier</span>
             </label>
-            <div style={{ fontSize: 15, color: 'var(--t3)', marginTop: 4 }}>Unticked means agreed prices: each item carries an Agreed until date and an Allowed difference %. An invoice above it raises a credit request.</div>
+            <div style={{ fontSize: 15, color: 'var(--t3)', marginTop: 4 }}>Unchecked means agreed prices: each item carries an Agreed until date and an Allowed difference %. An invoice above it raises a credit request.</div>
             <div style={{ display: 'flex', gap: 10, marginTop: 18 }}>
               <button onClick={save} disabled={saving} style={{ padding: '10px 22px', borderRadius: 12, background: 'var(--acc)', color: '#0b0c10', border: 0, fontSize:17, fontWeight: 700, cursor: 'pointer', opacity: saving ? 0.6 : 1 }}>{saving ? 'Saving…' : draft.id ? 'Save changes' : 'Create supplier'}</button>
               {draft.id && <button onClick={archive} style={{ padding: '10px 16px', borderRadius: 12, background: 'var(--bg2)', border: '1px solid var(--bdr2)', color: 'var(--t2)', fontSize:17, fontWeight: 600, cursor: 'pointer' }}>Archive</button>}

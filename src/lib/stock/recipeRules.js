@@ -33,6 +33,7 @@ import { sitesText } from './siteScope.js';
 import { fmtVenueDate } from '../venueDate.js';
 import { recipePortions, salePortions, isCountYieldUnit, perPortion, ORDER_TYPE_LABELS } from './costing.js';
 import { portionsRuleLive } from './portionsRule.js';
+import { activeText } from '../venueWords.js';   // 5.12.314: UK and US words
 
 const num = (v) => (v == null || v === '' ? null : (Number.isFinite(Number(v)) ? Number(v) : null));
 const round = (v, places = 3) => { const f = 10 ** places; return Math.round(Number(v) * f) / f; };
@@ -211,7 +212,7 @@ export function optionSiteWords(siteRow, siteName) {
 /** 'Latte is on at Leeds. 4 ingredients were ticked there.' */
 export function tickWords(recipeName, siteName, itemsAdded) {
   const n = Number(itemsAdded) || 0;
-  return `${recipeName} is on at ${siteName}. ${n} ingredient${n === 1 ? ' was' : 's were'} ticked there.`;
+  return `${recipeName} is on at ${siteName}. ${n} ingredient${n === 1 ? ' was' : 's were'} switched on there.`;
 }
 
 /** The untick question. */
@@ -282,7 +283,7 @@ export function yieldWords(recipe, outputName = '') {
  */
 export function costViewWords(view = 'all') {
   const v = (text(view) || '').toLowerCase();
-  if (!v || v === 'all' || v === 'dine-in') return 'eat in';
+  if (!v || v === 'all' || v === 'dine-in') return activeText('[[eat in]]');
   return (ORDER_TYPE_LABELS[v] || v).toLowerCase();
 }
 
@@ -532,7 +533,7 @@ export const FIELD_WORDS = Object.freeze({
   yield_unit: 'Yield unit',
   portion_weight_g: 'Portion weight (g)',
   cooking_yield_pct: 'Cooking yield (%)',
-  wastage_pct: 'Wastage (%)',
+  get wastage_pct() { return activeText('[[Wastage]] (%)'); },
   shelf_life_days: 'Shelf life (days)',
   gp_target_pct: 'Target GP (%)',
   msm_product_id: 'Menu product',
@@ -865,7 +866,7 @@ export function recipeFields(draft) {
   const yieldQty = num(d.yield_qty);
   // 5.12.304: a dish's Yield is the portions it makes, a count; a batch or prep keeps its own unit
   if (yieldQty == null || yieldQty <= 0) return { fields: null, error: kind === 'dish' ? 'Portions is a number above 0.' : 'Yield is a number above 0.' };
-  for (const [k, label] of [['meal_food_pct', 'Food %'], ['cooking_yield_pct', 'Cooking yield'], ['wastage_pct', 'Wastage'], ['gp_target_pct', 'Target GP']]) {
+  for (const [k, label] of [['meal_food_pct', 'Food %'], ['cooking_yield_pct', 'Cooking yield'], ['wastage_pct', activeText('[[Wastage]]')], ['gp_target_pct', 'Target GP']]) {
     const e = PCT(label)(d[k]);
     if (e) return { fields: null, error: e };
   }
@@ -976,7 +977,7 @@ export function swapSpec(form) {
   const f = form || {};
   if (!f.fromItemId) return { spec: null, error: 'Pick the ingredient to change.' };
   const recipeIds = f.scope === 'chosen' ? [...new Set((f.recipeIds || []).filter(Boolean))] : null;
-  if (f.scope === 'chosen' && !recipeIds.length) return { spec: null, error: 'Tick at least one recipe, or choose Every recipe using it.' };
+  if (f.scope === 'chosen' && !recipeIds.length) return { spec: null, error: 'Check at least one recipe, or choose Every recipe using it.' };
   if (f.mode === 'amount') {
     if (f.amountHow === 'factor') {
       const factor = num(f.factor);

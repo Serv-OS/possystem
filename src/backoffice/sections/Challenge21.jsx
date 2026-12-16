@@ -233,7 +233,7 @@ export default function Challenge21() {
             <Card disabled={!enabled}>
               <div style={{ fontSize: 15, fontWeight: 700, color:'var(--t1)' }}>Alcohol-containing categories</div>
               <div style={{ fontSize:15, color:'var(--t3)', marginTop: 3, marginBottom: 14 }}>
-                Tick every category that contains alcohol. A sale counts toward the trigger counter if it contains at least one item from any ticked category.
+                Check the box for every category that contains alcohol. A sale counts toward the trigger counter if it contains at least one item from any checked category.
               </div>
               {categories.length === 0 ? (
                 <div style={{ fontSize:15, color:'var(--t4)', padding: 16, background:'var(--bg2)', borderRadius: 8 }}>

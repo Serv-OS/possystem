@@ -8,6 +8,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { SHARED_NOTE } from '../../../lib/marketingSites';
+import { activeText, activeWord } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const S = {
   bar: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', margin: '-6px 0 14px' },
@@ -34,7 +35,7 @@ export function MarketingSitesBar({ scope, what = 'things', note = true, onSite 
   }, [open]);
   if (!scope?.show) return null;
   const pick = (id) => { scope.setSiteId(id); setOpen(false); };
-  const siteWords = (name) => (onSite ? onSite.replace('{site}', name) : `Showing the ${what} aimed at ${name} or at every site. The data itself is the whole organisation's.`);
+  const siteWords = (name) => (onSite ? onSite.replace('{site}', name) : `Showing the ${what} aimed at ${name} or at every site. The data itself is the whole ${activeWord('organisation')}'s.`);
   const menuWords = onSite ? onSite.replace('{site}', 'one site') : `One site shows the ${what} aimed at it or at every site.`;
   return (
     <div style={S.bar} data-marketing-sites>
@@ -56,7 +57,7 @@ export function MarketingSitesBar({ scope, what = 'things', note = true, onSite 
           </div>
         )}
       </div>
-      {note && <div style={S.note}>{scope.siteId ? siteWords(scope.siteName) : SHARED_NOTE}</div>}
+      {note && <div style={S.note}>{scope.siteId ? siteWords(scope.siteName) : activeText(SHARED_NOTE)}</div>}
     </div>
   );
 }

@@ -159,7 +159,7 @@ export default function OpsDocuments() {
         <div style={{ minWidth: 0 }}>
           <div className="sv-where">Operations</div>
           <h1 className="sv-h1">Documents</h1>
-          <p className="sv-sub">Food safety records, certificates and policies for this venue. Staff can open them on the Operations tablet too. Tick a document as an SOP and the AI assistant answers staff from its words.</p>
+          <p className="sv-sub">Food safety records, certificates and policies for this venue. Staff can open them on the Operations tablet too. Mark a document as an SOP and the AI assistant answers staff from its words.</p>
         </div>
       </div>
 
