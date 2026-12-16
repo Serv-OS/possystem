@@ -86,12 +86,12 @@ function itemsText(items: unknown): string {
 }
 
 // SMS via the send-sms fn (service-role) so every send lands in the sms_messages audit table.
-async function sendSmsViaFn(to: string, message: string, locationId: string, type: string): Promise<boolean> {
+async function sendSmsViaFn(to: string, message: string, locationId: string, type: string, orderSource: string): Promise<boolean> {
   try {
     const res = await fetch(`${SUPABASE_URL}/functions/v1/send-sms`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${SERVICE_ROLE}` },
-      body: JSON.stringify({ to, message, location_id: locationId, type }),
+      body: JSON.stringify({ to, message, location_id: locationId, type, order_source: orderSource }),
     });
     return res.ok;
   } catch {
@@ -396,7 +396,7 @@ Deno.serve(async (req) => {
                 ? substituteTags(orderReadyDefaultSms('US'), mergeData)
                 : `Hi ${firstName}, your order #${ref} is ready for collection at ${venueName}!`;
       }
-      result.sms = await sendSmsViaFn(phone, smsBody, locationId, messageType);
+      result.sms = await sendSmsViaFn(phone, smsBody, locationId, messageType, source);
     }
   }
 

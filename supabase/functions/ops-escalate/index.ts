@@ -20,6 +20,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { toE164 as regionE164 } from '../_shared/regionPack.js';
+import { US_TEXT_CODE } from '../_shared/usTexts.js';
 
 const URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -69,6 +70,22 @@ async function invokeFn(name: string, body: unknown): Promise<boolean> {
     return j?.ok !== false && !j?.error;
   } catch (_) {
     return false;
+  }
+}
+
+// One alert text. `never`: this venue's number may not send it (a US venue, _shared/usTexts.js), so trying
+// again every 5 minutes would never work; the caller emails instead, or stops.
+async function textAlert(to: string, message: string, locationId: string): Promise<{ ok: boolean; never: boolean }> {
+  try {
+    const r = await fetch(`${URL}/functions/v1/send-sms`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${SERVICE_ROLE}` },
+      body: JSON.stringify({ to, message, location_id: locationId, type: 'status_update' }),
+    });
+    const j = await r.json().catch(() => ({}));
+    return { ok: r.ok && j?.ok !== false && !j?.error, never: j?.code === US_TEXT_CODE };
+  } catch (_) {
+    return { ok: false, never: false };
   }
 }
 
@@ -169,12 +186,17 @@ Deno.serve(async (req) => {
       const { data: hr } = await sb.from('wf_staff')
         .select('mobile, email').eq('pos_user_id', a.target_user_id).maybeSingle();
       const msg = `ServOS: ${a.title}. ${a.body || ''}`;
-      let sent = false;
-      if (hr?.mobile) sent = await invokeFn('send-sms', { to: toE164(hr.mobile, await venueCurrency(a.location_id)), message: msg, location_id: a.location_id, type: 'status_update' }) || sent;
+      let sent = false, never = false;
+      if (hr?.mobile) {
+        const t = await textAlert(toE164(hr.mobile, await venueCurrency(a.location_id)), msg, a.location_id);
+        sent = t.ok; never = t.never;
+      }
       if (hr?.email) sent = await invokeFn('send-receipt', { location_id: a.location_id, to: hr.email, subject: `ServOS — ${a.title}`, html: `<p>${msg}</p>` }) || sent;
       if (!sent) {
-        unreachable.push({ alert: a.id, title: a.title, reason: hr ? 'send failed' : 'assignee has no linked HR record with contact details' });
+        unreachable.push({ alert: a.id, title: a.title, reason: never ? 'texts are not sent at this venue' : hr ? 'send failed' : 'assignee has no linked HR record with contact details' });
         failed++;
+        // no email to try and a text that can never go: it stays on the in app list, and is not tried again
+        if (never && !hr?.email) await sb.from('ops_alerts').update({ escalation_step: 1 }).eq('id', a.id);
         continue;
       }
       await sb.from('ops_alerts').update({ escalation_step: 1 }).eq('id', a.id);
@@ -207,7 +229,8 @@ Deno.serve(async (req) => {
     if (elapsedMin < dueAt) continue;
 
     const { phones, emails, problems } = await resolveRecipients(a.location_id, rule.recipients);
-    const toSms = wantsSms ? phones : [], toEmail = wantsEmail ? emails : [];
+    const toSms = wantsSms ? phones : [];
+    let toEmail = wantsEmail ? emails : [];
     if (!toSms.length && !toEmail.length) {
       unreachable.push({
         alert: a.id, title: a.title, rule: rule.id, recipients: rule.recipients,
@@ -218,13 +241,18 @@ Deno.serve(async (req) => {
     }
 
     const msg = `ServOS ALERT${step > 0 ? ` (escalation ${step})` : ''}: ${a.title}. ${a.body || ''} — acknowledge in Back Office.`;
-    let delivered = 0;
-    for (const to of toSms) if (await invokeFn('send-sms', { to, message: msg, location_id: a.location_id, type: 'status_update' })) delivered++;
+    let delivered = 0, never = 0;
+    for (const to of toSms) { const t = await textAlert(to, msg, a.location_id); if (t.ok) delivered++; if (t.never) never++; }
+    // A rule set to text only, at a venue whose texts cannot go: the same people are emailed, so a warm
+    // fridge still reaches somebody.
+    if (never && !toEmail.length) toEmail = emails;
     for (const to of toEmail) if (await invokeFn('send-receipt', { location_id: a.location_id, to, subject: `ServOS Operations alert — ${a.title}`, html: `<p>${msg}</p>` })) delivered++;
 
     if (!delivered) {
-      unreachable.push({ alert: a.id, title: a.title, rule: rule.id, reason: 'every send failed', attempted: toSms.length + toEmail.length });
+      const final = never > 0 && never === toSms.length && !toEmail.length;
+      unreachable.push({ alert: a.id, title: a.title, rule: rule.id, reason: final ? 'texts are not sent at this venue and nobody on the rule has an email' : 'every send failed', attempted: toSms.length + toEmail.length });
       failed++;
+      if (final) await sb.from('ops_alerts').update({ escalation_step: MAX_STEPS }).eq('id', a.id);   // in app only from here
       continue;                                            // ladder not advanced
     }
 

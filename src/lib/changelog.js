@@ -12,6 +12,17 @@ export const CHANGELOG = [
     ],
   },
   {
+    v: '5.12.312',
+    date: '16 Dec 2026',
+    items: [
+      'US venues: staff can choose to get texts about their schedule and shifts. The box is in the Staff app when they set up their login, and under Me. It is optional and never checked for them. Texts start once the carriers approve them.',
+      'US venues: publishing a schedule or posting an announcement says who was not texted and why. The schedule is still emailed.',
+      'US venues: the US number now sends only what it is approved for, online order texts. Any other text from it is stopped before it is sent, and no screen says it went.',
+      'US venues: an Operations alert set to text only is emailed to the same people, and a marketing workflow carries on past a text it may not send.',
+      'All venues: loyalty welcome texts and sign in code texts are now in the text log. The code itself is never kept.',
+    ],
+  },
+  {
     v: '5.12.311',
     date: '16 Dec 2026',
     items: [

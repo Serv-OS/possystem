@@ -25,6 +25,7 @@ import { findClash, clashWarnings } from '../../../staff/wfClash';
 import { OpenShiftModal, OpenShiftsCard } from './WfOpenShifts';
 import { claimProblem, eligibleStaff, swapMode, textOpenShift, shiftWords } from '../../../../supabase/functions/_shared/openShiftRules.js';
 import { availabilityInEffect, availabilityRowsOf } from '../../../../supabase/functions/_shared/availabilityWhen.js';
+import { notTextedWords } from '../../../../supabase/functions/_shared/usTexts.js';   // US staff who have not turned texts on
 import { plannedPremium } from '../../../../supabase/functions/_shared/payPremiums.js';
 import { activeCountry, activeRegionPack } from '../../../lib/regionPack';
 import { mapLinkedShifts, otherSiteClash, otherSiteClashWords, weekHoursLine, asRuleShifts } from '../../../staff/crossSiteRota';
@@ -625,7 +626,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
       const others = Number(res?.notPicked) || 0;
       showToast(decision !== 'approved' ? activeText('Declined. Nothing changed on the [[rota]]')
         : others ? `Picked. ${staffById[req.toStaffId]?.name || 'Your pick'} is on the shift. ${others === 1 ? 'The other person was' : `The other ${others} people were`} told they did not get it`
-        : activeText('Approved. The [[rota]] is updated and both people are texted'), 'success');
+        : activeRegionPack().country === 'US' ? activeText('Approved. The [[rota]] is updated and both people are told') : activeText('Approved. The [[rota]] is updated and both people are texted'), 'success');
     } catch (e) {
       showToast(e.message || 'Could not save that decision', 'error');
     } finally {
@@ -927,6 +928,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
       // Notify everyone IN PARALLEL — this used to await one SMS/email at a
       // time, so a 20-person publish took 20× a single send's latency.
       let notified = 0, noContact = 0, failed = 0;
+      const refused = [];   // US staff who have not turned texts on: named, and still emailed
       await Promise.all([...affected].map(async (sid) => {
         const member = nameOf(sid);
         // 5.12.168: never a person on hold (only leavers were left out before).
@@ -947,6 +949,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
           member.mobile ? wf.sendStaffSms(member.mobile, smsMsg, ctx.locationId, 'rota_notification', wk.startIso) : Promise.resolve(null),
           member.email ? wf.sendEmail(member.email, us ? venueText(`Your [[rota]] for ${weekWords}`, { country }) : `Your rota — w/c ${weekRangeLabel(wk)}`, emailHtml, ctx.locationId) : Promise.resolve(null),
         ]);
+        if (us && smsRes.status === 'rejected') refused.push({ name: member.name, error: smsRes.reason?.message });
         const any = (smsRes.status === 'fulfilled' && smsRes.value?.ok) || (member.email && emailRes.status === 'fulfilled');
         if (any) notified++;
         else if (!member.mobile && !member.email) noContact++;
@@ -966,8 +969,9 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
       if (failed) bits.push(`${failed} failed`);
       if (noContact) bits.push(`${noContact} no contact details`);
       const tail = bits.length ? ` · ${bits.join(', ')}` : '';
+      const notTexted = notTextedWords(refused);
       const what = [draftIds.length ? `${draftIds.length} shift${draftIds.length === 1 ? '' : 's'}` : '', changes.length ? `${changes.length} change${changes.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and ');
-      showToast(`Published ${what}${tail}`, 'success');
+      showToast(`Published ${what}${tail}` + (notTexted ? `. ${notTexted}` : ''), 'success');
     } catch (e) {
       // The shifts ARE published (phase 1 succeeded) — only the notifications
       // fell over, so don't tell the operator the publish failed.
