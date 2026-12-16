@@ -285,7 +285,7 @@ export function fromWords(row, k) {
 
 /** The rows with something to make on day k (or a person's own amount, even 0), trouble first. */
 export function dayRows(rows, k) {
-  return sortRows(list(rows).filter((r) => num(r?.make?.[k]) > 0.0001 || r?.changed?.[k] || num(r?.short?.[k]) > 0.0001))
+  return sortRows(list(rows).filter((r) => num(r?.make?.[k]) > 0.0001 || r?.changed?.[k] || num(r?.short?.[k]) > 0.0001 || (k === 0 && num(r?.doneQty) > 0)))
     .sort((a, b) => num(b?.make?.[k]) / (b?.batch || 1) - num(a?.make?.[k]) / (a?.batch || 1)
       || String(a.name).localeCompare(String(b.name), 'en-GB', { numeric: true, sensitivity: 'base' }));
 }
@@ -319,4 +319,37 @@ export function parWords(row) {
   if (!row?.par) return '';
   const on = WEEK_DAYS.filter((d) => num(row.par[d.dow]) > 0).map((d) => `${d.label} ${unitsWords(row.par[d.dow], row)}`);
   return on.length ? `Prep par ${on.join(', ')}.` : '';
+}
+
+/**
+ * Today's line once something is made (review, 16 Dec 2026): { left, made, words }. left is the day's
+ * amount less what was made today (the prep ticks, or a mark this page made itself that the server has
+ * not shown yet: localMade); words: 'Made 30 l by Sam Tester' or '' when nothing is made yet.
+ */
+export function madeToday(row, localMade = 0) {
+  const made = Math.max(num(row?.doneQty), num(localMade));
+  const left = Math.max(0, Math.round((num(row?.make?.[0]) - made) * 10000) / 10000);
+  if (!(made > 0)) return { left, made: 0, words: '' };
+  const names = [...new Set(list(row?.ticks).map((t) => t?.by_name).filter(Boolean))];
+  return { left, made, words: `Made ${unitsWords(made, row)}${names.length ? ` by ${names.join(', ')}` : ''}` };
+}
+
+/**
+ * A fixed schedule line as the Settings sheet shows it and as it is saved (review, 16 Dec 2026): saved
+ * in the item's own base unit, so the plan counts it right before and after 20270130a (the older plan
+ * added '1 batch' as 1 l). typed is in batches for an item made in batches.
+ */
+export function schedShown(s, row) {
+  const u = String(s?.unit || '').trim().toLowerCase();
+  const base = String(row?.baseUnit || row?.unit || '').trim().toLowerCase();
+  if (hasBatch(row) && (u === 'batch' || u === 'batches')) return { typed: s?.qty == null ? '' : String(s.qty), unit: 'batches', convert: true };
+  if (hasBatch(row) && u === base) return { typed: s?.qty == null ? '' : String(Math.round((num(s.qty) / row.batch) * 100) / 100), unit: 'batches', convert: true };
+  return { typed: s?.qty == null ? '' : String(s.qty), unit: s?.unit || row?.unit || '', convert: false };
+}
+/** { qty, unit } to save for a schedule line: batches turned into the base unit; any other unit kept. null when not a number above 0. */
+export function schedToSave(typed, shown, row) {
+  const t = String(typed ?? '').trim().replace(',', '.');
+  if (!/^\d*\.?\d+$/.test(t) || !(Number(t) > 0)) return null;
+  if (shown?.convert && hasBatch(row)) return { qty: Math.round(Number(t) * row.batch * 10000) / 10000, unit: row.baseUnit || row.unit };
+  return { qty: Number(t), unit: shown?.unit || row?.baseUnit || row?.unit || '' };
 }

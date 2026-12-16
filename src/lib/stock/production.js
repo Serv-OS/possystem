@@ -18,7 +18,7 @@ import { supabase, isMock, getLocationId, getActiveLocationSync } from '../supab
 import { getLocationConfig, buildScheduleCtx } from '../locationTime';
 import { convert } from './conversion.js';
 import { toBase } from './uom.js';
-import { batchRow, resolveBatchOutput } from './productionRules.js';
+import { batchRow, resolveBatchOutput, unitToBase } from './productionRules.js';
 import { componentUnitCost } from './costing.js';
 import { buildCostingCtx } from './recipes.js';
 import { postStockMovement } from './data.js';
@@ -124,15 +124,18 @@ export const previewBatch = async (recipeId, actualQty, outputUnit, locationId =
  * item says. The Manager app passes the cooks its snapshot marks made to order: a paired device
  * cannot read the site rows itself, so without them it would plan a batch nobody can complete.
  */
-export const ensureTodaysPlannedBatches = async (locationId = null, { skipScheduleIds = [] } = {}) => {
+export const ensureTodaysPlannedBatches = async (locationId = null, { skipScheduleIds = [], day = null } = {}) => {
   if (isMock || !supabase) return { data: 0, error: null };
   locationId = await ensureLoc(locationId);
   if (!locationId) return { data: 0, error: null };
   // v5.7.22 — plan against the VENUE's calendar day and weekday, never the
   // device clock (the old toISOString() date was UTC — a third clock again).
-  const ctx = buildScheduleCtx((await getLocationConfig(locationId))?.timezone);
-  const dow = ctx.isoDay % 7; // ISO 1=Mon..7=Sun → JS 0=Sun..6=Sat (prep_schedule stores JS dow)
-  const ymd = ctx.ymd;
+  // 5.12.308: the Prep page passes the stock business day it planned for (stock_co__today), so its
+  // cooks are planned and matched on that one day, never the calendar day before the day starts.
+  const asked = typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null;
+  const ctx = asked ? null : buildScheduleCtx((await getLocationConfig(locationId))?.timezone);
+  const dow = asked ? new Date(`${asked}T00:00:00Z`).getUTCDay() : ctx.isoDay % 7; // ISO 1=Mon..7=Sun → JS 0=Sun..6=Sat (prep_schedule stores JS dow)
+  const ymd = asked || ctx.ymd;
   const { data: scheds } = await supabase.from('prep_schedule')
     .select('id, name, qty, unit, due_time, days_of_week, recipe_id, output_item_id')
     .eq('location_id', locationId).eq('active', true).not('recipe_id', 'is', null);
@@ -162,6 +165,29 @@ export const ensureTodaysPlannedBatches = async (locationId = null, { skipSchedu
     if (!error) created++;   // unique-index conflict = already planned today: exactly the idea
   }
   return { data: created, error: null };
+};
+
+/**
+ * 5.12.308, the Prep page's Record made: the PLANNED batches of one made item on one day, oldest due
+ * first, each with how much of the item's base unit ONE of its own output unit is (perUnitBase), read
+ * the way completing it reads the unit (resolveBatchOutput, then the item's conversions). perUnitBase is
+ * null for a unit that cannot be read: that batch is left for Batches > To make.
+ */
+export const plannedForItem = async (locationId, itemId, day) => {
+  if (isMock || !supabase || !locationId || !itemId || !day) return { data: [], error: null };
+  const { data: bs, error } = await supabase.from('production_batches').select('id, recipe_id, output_unit, planned_qty, due_time, created_at')
+    .eq('location_id', locationId).eq('output_item_id', itemId).eq('status', 'PLANNED').eq('planned_for', day)
+    .order('due_time', { ascending: true, nullsFirst: false }).order('created_at').limit(20);
+  if (error) return { data: [], error };
+  if (!(bs || []).length) return { data: [], error: null };
+  const recipeIds = [...new Set(bs.map((b) => b.recipe_id).filter(Boolean))];
+  const [{ data: recs }, ctx] = await Promise.all([
+    recipeIds.length ? supabase.from('recipes').select('id, yield_qty, yield_unit').eq('location_id', locationId).in('id', recipeIds) : Promise.resolve({ data: [] }),
+    buildCostingCtx(locationId),
+  ]);
+  const recBy = Object.fromEntries((recs || []).map((r) => [r.id, r]));
+  const item = ctx.itemsById?.[itemId] || {};
+  return { data: bs.map((b) => ({ ...b, perUnitBase: unitToBase(b.output_unit, recBy[b.recipe_id], item) })), error: null };
 };
 
 /**

@@ -18,17 +18,16 @@
  * is and the Settings sheet hides the par and the forecast switch (saved by stock_prep_rule_save).
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../../../store';
-import { supabase } from '../../../lib/supabase';
 import { stockApi } from '../../../lib/stock/stockApi';
 import { fetchPrepSchedule, savePrepItem, deletePrepItem } from '../../../lib/prep';
-import { ensureTodaysPlannedBatches, completePlannedBatch, produceBatch } from '../../../lib/stock/production';
+import { ensureTodaysPlannedBatches, completePlannedBatch, produceBatch, plannedForItem } from '../../../lib/stock/production';
 import { recordPrepLine } from '../../../lib/stock/prepRecord';
 import OpsPrepSchedule from '../operations/OpsPrepSchedule';
 import {
   WEEK_DAYS, addableItems, boxToQty, boxUnit, boxValue, canChange, changedWords, dayHead, dayName, dayRows, fromWords, hasBatch,
-  leadDaysToSave, makeParts, parBoxes, parToSave, parWords, planFromServer, prepDaysToSave, ruleWords, unitsWords, warnWords,
+  leadDaysToSave, madeToday, makeParts, parBoxes, parToSave, parWords, planFromServer, prepDaysToSave, ruleWords, schedShown, schedToSave, unitsWords, warnWords,
 } from '../../../lib/stock/prepPlan';
 import { useStockScope } from '../../StockScope';
 import { Btn, Pill, Switch, Modal, Field, Notice, TableWrap, Th, Td, ErrorLine, EmptyLine, PageHead, uiSv as ui } from '../stock/stockUi';
@@ -54,6 +53,8 @@ export default function PrepPage({ siteId }) {
   const [k, setK] = useState(0);
   const [made, setMade] = useState({});      // recipeId -> { on, typed }
   const [busy, setBusy] = useState(false);
+  const lock = useRef(false);                // a second tap while recording does nothing (set before any await)
+  const [localMade, setLocalMade] = useState({});   // recipeId -> made here when the done mark did not save
   const [edit, setEdit] = useState(null);    // { row, typed }
   const [adding, setAdding] = useState(null); // { recipeId, typed }
   const [setup, setSetup] = useState(null);  // the Settings sheet
@@ -77,23 +78,40 @@ export default function PrepPage({ siteId }) {
 
   // ── Record made: each ticked line through the batch paths that already move stock ──
   const recordMade = async () => {
-    if (!ticked.length || busy) return;
+    if (!ticked.length || lock.current) return;
+    lock.current = true;
     setBusy(true);
     const deps = {
-      supabase, ensureTodaysPlannedBatches, completePlannedBatch, produceBatch,
-      prepTick: (loc, recipeId, q) => stockApi.prepTick(loc, recipeId, q),
+      ensureTodaysPlannedBatches, completePlannedBatch, produceBatch, plannedForItem,
+      // the business day now, read again from the database (the plan's own day)
+      businessDay: async (loc) => { const r = await stockApi.prepPlan(loc, 1); return r.error ? null : (r.data?.business_day || null); },
+      // the done record: today's amount kept as it stood (so the line offers only what is left), then the tick
+      afterMade: async ({ siteId: loc, row, qty, day: d, plannedFull }) => {
+        if (!row.changed[0] && plannedFull > 0) await stockApi.prepPlanSet(loc, row.recipeId, d, plannedFull);
+        const t = await stockApi.prepTick(loc, row.recipeId, qty);
+        return t.error ? { error: t.error.message || String(t.error) } : null;
+      },
     };
-    const done = []; const failed = [];
-    for (const row of ticked) {
-      const typed = made[row.recipeId]?.typed;
-      const qty = typed == null || typed === '' ? row.make[0] : boxToQty(typed, row);
-      const r = await recordPrepLine({ siteId, row, qty, today: plan.businessDay }, deps);
-      if (r.ok) done.push(`${row.name} ${unitsWords(qty, row)}`); else failed.push(r.error);
+    const done = []; const failed = []; let newDay = false;
+    try {
+      for (const row of ticked) {
+        const typed = made[row.recipeId]?.typed;
+        const qty = typed == null || typed === '' ? madeToday(row, localMade[row.recipeId]).left : boxToQty(typed, row);
+        const r = await recordPrepLine({ siteId, row, qty, today: plan.businessDay }, deps);
+        if (r.newDay) { newDay = true; failed.push(r.error); break; }
+        if (r.ok) {
+          done.push(`${row.name} ${unitsWords(qty, row)}`);
+          if (r.doneWarning) { failed.push(r.doneWarning); setLocalMade((m) => ({ ...m, [row.recipeId]: Math.max(row.doneQty, Number(m[row.recipeId]) || 0) + qty })); }
+        } else failed.push(r.error);
+      }
+    } finally {
+      lock.current = false;
+      setBusy(false);
     }
-    setBusy(false);
     if (done.length) toast(`Recorded: ${done.join(', ')}. Stock updated.`);
     if (failed.length) toast(failed.join(' '), 'error');
     setMade({});
+    if (newDay) { setLocalMade({}); setK(0); }
     await reload();
   };
 
@@ -129,7 +147,7 @@ export default function PrepPage({ siteId }) {
         <Btn kind="soft" onClick={() => sc.go?.('batches')}>Batches</Btn>
       </PageHead>
 
-      {view === 'schedule' && <OpsPrepSchedule key={siteId} siteId={siteId} embedded />}
+      {view === 'schedule' && <OpsPrepSchedule key={siteId} siteId={siteId} embedded canEdit={canEdit} />}
 
       {view === 'list' && state.loading && <EmptyLine>Loading…</EmptyLine>}
       {view === 'list' && <ErrorLine error={state.error} />}
@@ -151,9 +169,11 @@ export default function PrepPage({ siteId }) {
               <thead><tr><Th>Item</Th><Th right>On hand now</Th><Th right>Make</Th><Th>From</Th><Th>{isToday ? 'Made' : ''}</Th></tr></thead>
               <tbody>
                 {rows.map((row) => {
-                  const parts = makeParts(row.make[k], row);
+                  const today = k === 0 ? madeToday(row, localMade[row.recipeId]) : null;
+                  const parts = makeParts(today ? today.left : row.make[k], row);
                   const w = warnWords(row, days);
                   const m = made[row.recipeId] || {};
+                  const allMade = !!today && today.made > 0 && today.left <= 0.0001;
                   return (
                     <tr key={row.recipeId}>
                       <Td strong>
@@ -172,11 +192,12 @@ export default function PrepPage({ siteId }) {
                       </Td>
                       <Td><div style={{ maxWidth: 320, whiteSpace: 'normal' }}>{fromWords(row, k)}</div></Td>
                       <Td>
-                        {isToday && (
+                        {isToday && allMade && <div style={{ fontSize: 17, fontWeight: 700, color: 'var(--grn)' }}>{today.words}</div>}
+                        {isToday && !allMade && today.left > 0.0001 && (
                           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                             <label style={{ display: 'inline-flex', gap: 8, alignItems: 'center', minHeight: 48, cursor: 'pointer', fontSize: 17 }}>
                               <input type="checkbox" checked={!!m.on} disabled={busy} style={{ width: 24, height: 24 }}
-                                onChange={(e) => setMade((s) => ({ ...s, [row.recipeId]: { on: e.target.checked, typed: s[row.recipeId]?.typed ?? boxValue(row.make[0], row) } }))} />
+                                onChange={(e) => setMade((s) => ({ ...s, [row.recipeId]: { on: e.target.checked, typed: s[row.recipeId]?.typed ?? boxValue(today.left, row) } }))} />
                               Made
                             </label>
                             {m.on && (
@@ -188,7 +209,7 @@ export default function PrepPage({ siteId }) {
                             )}
                           </div>
                         )}
-                        {isToday && row.doneQty > 0 && <div style={small}>Made today: {unitsWords(row.doneQty, row)}</div>}
+                        {isToday && !allMade && today.made > 0 && <div style={small}>{today.words} so far.</div>}
                       </Td>
                     </tr>
                   );
@@ -256,17 +277,18 @@ function PrepSettings({ siteId, row, pageReady, onClose, onSaved, toast }) {
   const [sched, setSched] = useState(null);   // prep_schedule rows of this item
   const [gone, setGone] = useState([]);
   const [saving, setSaving] = useState(false);
-  const schedUnit = hasBatch(row) ? 'batch' : (row.baseUnit || row.unit || '');
+  // a new line: in batches on screen for an item made in batches, saved in the item's base unit (schedToSave)
+  const newShown = hasBatch(row) ? { unit: 'batches', convert: true } : { unit: row.baseUnit || row.unit || '', convert: false };
 
   useEffect(() => {
     let live = true;
     fetchPrepSchedule(siteId).then(({ data }) => {
       if (!live) return;
       setSched((data || []).filter((s) => s.outputItemId && s.outputItemId === row.outputItemId)
-        .map((s) => ({ ...s, typed: s.qty == null ? '' : String(s.qty), days: s.daysOfWeek || [] })));
+        .map((s) => { const sh = schedShown(s, row); return { ...s, typed: sh.typed, shown: sh, days: s.daysOfWeek || [] }; }));
     });
     return () => { live = false; };
-  }, [siteId, row.outputItemId]);
+  }, [siteId, row]);
 
   const toggle = (list, d) => (list.includes(d) ? list.filter((x) => x !== d) : [...list, d]);
 
@@ -276,7 +298,7 @@ function PrepSettings({ siteId, row, pageReady, onClose, onSaved, toast }) {
     const p = parToSave(par);
     if (pageReady && p == null) { toast('A prep par must be a number of 0 or more.', 'error'); return; }
     for (const s of sched || []) {
-      if (!(Number(s.typed) > 0)) { toast('Each fixed schedule line needs an amount above 0.', 'error'); return; }
+      if (!schedToSave(s.typed, s.shown, row)) { toast('Each fixed schedule line needs an amount above 0.', 'error'); return; }
     }
     setSaving(true);
     const r = pageReady
@@ -285,7 +307,7 @@ function PrepSettings({ siteId, row, pageReady, onClose, onSaved, toast }) {
     if (r.error) { setSaving(false); toast(r.error.message || String(r.error), 'error'); return; }
     for (const s of sched || []) {
       const { error } = await savePrepItem({
-        id: s.id, name: s.name || row.name, qty: Number(s.typed), unit: s.unit || schedUnit, dueTime: s.dueTime || '',
+        id: s.id, name: s.name || row.name, ...schedToSave(s.typed, s.shown, row), dueTime: s.dueTime || '',
         daysOfWeek: s.days, active: s.active !== false, sortOrder: s.sortOrder ?? 0, outputItemId: row.outputItemId, recipeId: s.recipeId || row.siteRecipeId,
       }, siteId);
       if (error) { setSaving(false); toast(`The fixed schedule was not saved: ${error.message || error}`, 'error'); return; }
@@ -305,11 +327,11 @@ function PrepSettings({ siteId, row, pageReady, onClose, onSaved, toast }) {
           <div key={s.id || `n${i}`} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
             {WEEK_DAYS.map((d) => <button key={d.dow} type="button" style={chip(s.days.includes(d.dow))} onClick={() => setSched(sched.map((x, j) => (j === i ? { ...x, days: toggle(x.days, d.dow) } : x)))}>{d.label}</button>)}
             <input type="text" inputMode="decimal" aria-label="Amount" style={box} value={s.typed} onChange={(e) => setSched(sched.map((x, j) => (j === i ? { ...x, typed: e.target.value } : x)))} />
-            <span style={{ fontSize: 15, color: 'var(--t3)' }}>{(s.unit || schedUnit) === 'batch' ? 'batches' : (s.unit || schedUnit)}</span>
+            <span style={{ fontSize: 15, color: 'var(--t3)' }}>{s.shown?.unit || ''}</span>
             <Btn small onClick={() => { if (s.id) setGone([...gone, s.id]); setSched(sched.filter((_, j) => j !== i)); }}>Remove</Btn>
           </div>
         ))}
-        {sched != null && <Btn small kind="soft" onClick={() => setSched([...sched, { id: null, name: row.name, unit: schedUnit, typed: '1', days: [], active: true }])}>+ Add a schedule line</Btn>}
+        {sched != null && <Btn small kind="soft" onClick={() => setSched([...sched, { id: null, name: row.name, shown: newShown, typed: '1', days: [], active: true }])}>+ Add a schedule line</Btn>}
         {sched != null && sched.some((s) => !s.days.length) && <div style={small}>A line with no days picked is made every day.</div>}
       </Field>
 

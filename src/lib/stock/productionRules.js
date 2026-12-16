@@ -15,6 +15,7 @@
  */
 
 import { isKnownUnit, normUnit, unitDimension } from './units.js';
+import { convert } from './conversion.js';
 
 /** The production_batches row a one step Produce writes (status DRAFT until its movements post). */
 export function batchRow({ locationId, recipeId, outputItemId, outputName, plannedQty, actualQty, outputUnit, plan, lotCode = null, expiryAt = null, notes = null, producedAt = null }) {
@@ -96,3 +97,16 @@ export function scheduleUnitOptions(item, currentUnit = '') {
   }
   return opts;
 }
+
+// 5.12.308 (Prep page Record made)
+/** How much of the item's base unit one of `unit` is, or null when it cannot be read (pure; tested). */
+export function unitToBase(unit, rec, item) {
+  try {
+    const out = resolveBatchOutput({ outputUnit: unit, actualQty: 1, recipe: { yieldQty: Number(rec?.yield_qty), yieldUnit: rec?.yield_unit },
+      item: { name: item?.name, baseUnit: item?.baseUnit, formats: item?.formats || [] } });
+    const base = item?.baseUnit || out.unit;
+    const v = convert(out.qty, out.unit, base, { itemConversions: item?.itemConversions || [] });
+    return Number.isFinite(v) && v > 0 ? v : null;
+  } catch { return null; }
+}
+

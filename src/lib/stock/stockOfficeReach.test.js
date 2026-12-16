@@ -138,7 +138,7 @@ test('manager-approve: the everything rule for every action, the stock rule only
   const src = code(read('supabase/functions/manager-approve/index.ts'));
   assert.match(src, /import \{ officeReachesVenue, stockOfficeReachesVenue, readOfficeReachFacts \} from '\.\.\/_shared\/stockOfficeReach\.js';/);
   // v5.11.96 (Drop 3): transfers, the central kitchen, shop buys, the close down and forecast edits are stock work too.
-  assert.match(src, /const isStockAction = \(action: string\) => action === 'po\.raise' \|\| action === 'po\.receive' \|\| action\.startsWith\('stock\.'\)\s+\|\| action\.startsWith\('transfer\.'\) \|\| action\.startsWith\('kitchen\.'\) \|\| action === 'shop\.buy' \|\| action === 'waste\.closedown' \|\| action === 'forecast\.edit';/);
+  assert.match(src, /const isStockAction = \(action: string\) => action === 'po\.raise' \|\| action === 'po\.receive' \|\| action\.startsWith\('stock\.'\)\s+\|\| action\.startsWith\('transfer\.'\) \|\| action\.startsWith\('kitchen\.'\) \|\| action === 'prep\.done' \|\| action === 'shop\.buy' \|\| action === 'waste\.closedown' \|\| action === 'forecast\.edit';/);
   assert.match(src, /return \(stockAction \? stockOfficeReachesVenue\(facts\) : officeReachesVenue\(facts\)\)\.ok;/);
   // both fences ask the same question with the same action kind
   assert.match(src, /const stockAction = isStockAction\(String\(action\)\);/);
@@ -156,7 +156,7 @@ test('manager-approve: the staff PIN rule (any staff PIN for the phone\'s stock 
   assert.match(src, /if \(action === 'stock\.count_approve' && !pin\) return json\(\{ error: 'PIN required' \}, 403\);/);
   // v5.11.96 (Drop 3): any staff PIN also opens the kitchen reads, the plan's Done ticks and the close down
   // (waste, like stock.waste); transfers, shop buys and forecast edits still need a manager PIN.
-  assert.match(src, /const STAFF_PIN_ACTIONS = new Set\(\['kitchen\.orders_in', 'kitchen\.plan', 'kitchen\.done', 'waste\.closedown'\]\);/);
+  assert.match(src, /const STAFF_PIN_ACTIONS = new Set\(\['kitchen\.orders_in', 'kitchen\.plan', 'kitchen\.done', 'prep\.done', 'waste\.closedown'\]\);/);
   assert.match(src, /const staffPinEnough = \(String\(action\)\.startsWith\('stock\.'\) && action !== 'stock\.count_approve'\) \|\| STAFF_PIN_ACTIONS\.has\(String\(action\)\);/);
   assert.match(src, /if \(!staffPinEnough && !canApprove\(op\)\) return json\(\{ error: 'not allowed to approve' \}, 403\);/);
   // the PIN check comes before the try block that runs any action

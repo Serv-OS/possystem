@@ -206,7 +206,7 @@ test('the paths that are not batches: central kitchen Done ticks write no batch 
   assert.match(rec, /deps\.completePlannedBatch\(/);
   assert.match(rec, /deps\.produceBatch\(/);
   assert.doesNotMatch(rec, /\.(insert|update|upsert|delete)\(|postStockMovement/, 'prepRecord writes nothing itself');
-  assert.match(rec, /deps\.prepTick\(/);
+  assert.match(rec, /deps\.afterMade\?\.\(/);
   const kitchen = at('../../backoffice/sections/produce/KitchenPlan.jsx');
   const central = at('../../surfaces/manager/ManagerKitchenCentral.jsx');
   for (const [f, src] of [['KitchenPlan', kitchen], ['ManagerKitchenCentral', central]]) {

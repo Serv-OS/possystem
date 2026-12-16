@@ -673,11 +673,10 @@ Deno.serve(async (req) => {
 
     // ── 5.12.308: Prep today, the same list as Back Office > Produce > Prep: stock_prep_plan_core for this
     //    site (service role; the phone's session is not a Back Office login), today's lines only (something
-    //    to make, a person's own amount, or made today). Every day's figures ride along so the phone says
-    //    From the same way. Isolated: a failure, or a database without the plan, gives null. ──
+    //    to make, a person's own amount, or made today). Isolated: a failure, or a database without the plan, gives null. ──
     let kitchenPrepPlan: any = null;
     try {
-      const { data: pp, error: ppErr } = await sb.rpc('stock_prep_plan_core', { p_loc: loc, p_days: 7, p_from: null });
+      const { data: pp, error: ppErr } = await sb.rpc('stock_prep_plan_core', { p_loc: loc, p_days: 1, p_from: null });   // today only (review): the answer is one day; the function still looks 14 days ahead inside to size today's top up
       if (!ppErr && pp && Array.isArray(pp.rows)) {
         const rows = pp.rows.filter((r: any) => Number(r?.make?.[0]) > 0 || (r?.changed && r.changed['0']) || Number(r?.done_qty) > 0).slice(0, 200);
         kitchenPrepPlan = { business_day: pp.business_day, from: pp.from, ahead: pp.ahead, days: pp.days, rows };

@@ -21,7 +21,7 @@ const daysLabel = (a) => (!a || a.length === 0 ? 'Every day' : DAYS.filter(([n])
 
 // 5.12.308: the schedule list now lives inside Produce > Prep (Schedule and times). It works on the site
 // picked at the top (siteId), never the signed in venue, so a multi site company edits the right kitchen.
-export default function OpsPrepSchedule({ siteId = null, embedded = false } = {}) {
+export default function OpsPrepSchedule({ siteId = null, embedded = false, canEdit = true } = {}) {
   const showToast = useStore((s) => s.showToast);
   const locId = siteId;
   const [items, setItems] = useState([]);
@@ -50,6 +50,7 @@ export default function OpsPrepSchedule({ siteId = null, embedded = false } = {}
   useEffect(() => { reload(); }, [reload]);
 
   const save = async () => {
+    if (!canEdit) return;
     if (!editing.name.trim()) { showToast('Give the prep item a name', 'error'); return; }
     setBusy(true);
     const { error } = await savePrepItem({ ...editing, sortOrder: editing.sortOrder ?? items.length }, locId);
@@ -72,7 +73,7 @@ export default function OpsPrepSchedule({ siteId = null, embedded = false } = {}
           <h1 className="sv-h1">Schedule and times</h1>
           <p className="sv-sub">Every fixed cook and prep task, with the days and the time it is due. Cooks linked to a made item move stock and show on the Prep list; the others are tasks the kitchen ticks off in the Manager app.</p>
         </div>
-        <button onClick={() => setEditing(blank())} style={{ ...field, width: 'auto', cursor: 'pointer', fontWeight: 700, color: 'var(--acc)', border: '1px solid var(--acc)', display: 'inline-flex', alignItems: 'center', gap: 6 }}><Icon name="plus" size={15} /> Add prep item</button>
+        {canEdit && <button onClick={() => setEditing(blank())} style={{ ...field, width: 'auto', cursor: 'pointer', fontWeight: 700, color: 'var(--acc)', border: '1px solid var(--acc)', display: 'inline-flex', alignItems: 'center', gap: 6 }}><Icon name="plus" size={15} /> Add prep item</button>}
       </div>
 
       {loading ? <div style={{ color: 'var(--t3)', padding: 16, fontSize:16 }}>Loading…</div> : items.length === 0 ? (
@@ -91,8 +92,8 @@ export default function OpsPrepSchedule({ siteId = null, embedded = false } = {}
                 <td style={{ ...td, color: 'var(--t3)' }}>{daysLabel(it.daysOfWeek)}</td>
                 <td style={td}>{it.active ? <span style={{ color: 'var(--grn, #22c55e)', fontWeight: 700 }}>Active</span> : <span style={{ color: 'var(--t4)' }}>Off</span>}</td>
                 <td style={{ ...td, textAlign: 'right', whiteSpace: 'nowrap' }}>
-                  <button onClick={() => setEditing({ ...it })} style={{ ...field, width: 'auto', cursor: 'pointer', padding: '5px 10px', marginRight: 6 }}>Edit</button>
-                  <button onClick={() => remove(it.id)} style={{ ...field, width: 'auto', cursor: 'pointer', padding: '5px 10px', color: 'var(--red, #ef4444)', border: '1px solid var(--red, #ef4444)' }}>Delete</button>
+                  {canEdit && <button onClick={() => setEditing({ ...it })} style={{ ...field, width: 'auto', cursor: 'pointer', padding: '5px 10px', marginRight: 6 }}>Edit</button>}
+                  {canEdit && <button onClick={() => remove(it.id)} style={{ ...field, width: 'auto', cursor: 'pointer', padding: '5px 10px', color: 'var(--red, #ef4444)', border: '1px solid var(--red, #ef4444)' }}>Delete</button>}
                 </td>
               </tr>
             ))}

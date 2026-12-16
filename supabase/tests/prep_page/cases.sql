@@ -62,6 +62,19 @@ update t_fc set qty = 7; insert into t_fc values ('a0000000-0000-4000-8000-00000
 select t_ok(t_plan() -> 'need' = t_was() -> 'need' and t_plan() -> 'make' = t_was() -> 'make' and t_plan() -> 'suggested' = t_was() -> 'suggested'
   and t_plan() -> 'short' = t_was() -> 'short' and t_plan() -> 'runs_out' = t_was() -> 'runs_out', 'G1 an item with no par and the forecast on plans exactly as before');
 
+-- review item 5: forecast or par is picked on the WHOLE day, then today's need is cut to the part still to come
+delete from stock_prep_rules; delete from prep_schedule; delete from t_fc;
+insert into stock_prep_rules (location_id, recipe_id, org_id, lead_days, prep_days, use_forecast, par_by_day) values ('a0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000021', 'a0000000-0000-4000-8000-0000000000aa', 0, null, true, t_par(0, 8));
+insert into t_fc values ('a0000000-0000-4000-8000-000000000011', 0, 6);
+insert into sales_day_sums (location_id, business_day, menu_item_id, order_type, qty, net) values ('a0000000-0000-4000-8000-000000000001', stock_co__today('a0000000-0000-4000-8000-000000000001'), 'a0000000-0000-4000-8000-000000000099', 'dine_in', 1, 500);
+select t_ok((t_plan() -> 'need' ->> 0)::numeric = 3 and t_plan() -> 'need_from' ->> 0 = 'forecast', 'I1 half the day sold: the forecast of 6 l still wins over the par of 8 l, and only 3 l is still needed today');
+update sales_day_sums set net = 1000;
+select t_ok((t_plan() -> 'need' ->> 0)::numeric = 0 and t_plan() -> 'need_from' ->> 0 = 'forecast', 'I2 the whole day sold: nothing more needed, never the full par');
+update sales_day_sums set net = 500; update stock_prep_rules set use_forecast = false;
+select t_ok((t_plan() -> 'need' ->> 0)::numeric = 4 and t_plan() -> 'need_from' ->> 0 = 'par', 'I3 forecast off: today''s par of 8 l is cut by the same half, 4 l');
+delete from sales_day_sums; delete from t_fc; delete from stock_prep_rules;
+insert into t_fc values ('a0000000-0000-4000-8000-000000000011', 3, 10);
+
 -- settings save
 select stock_prep_settings_save('a0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000022', 1, array[1,2,3,4,5,6], false, t_par(3, 15), 'produce');
 select t_ok((select use_forecast = false and lead_days = 1 and prep_days = array[1,2,3,4,5,6] and par_by_day = t_par(3, 15) and updated_by_name = 'Sam Tester' from stock_prep_rules), 'H1 settings save: days ahead, prep days, forecast off, the par, who');

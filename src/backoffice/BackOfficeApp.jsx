@@ -57,6 +57,7 @@ import OpsChecklists from './sections/operations/OpsChecklists';
 import OpsNotifications from './sections/operations/OpsNotifications';
 import OpsDevices from './sections/operations/OpsDevices';
 import PrepPage from './sections/produce/PrepPage';
+import OpsPrepSchedule from './sections/operations/OpsPrepSchedule';
 import OpsDocuments from './sections/operations/OpsDocuments';
 import OpsForms from './sections/operations/OpsForms';
 import WaitlistConfig from './sections/WaitlistConfig';
@@ -197,6 +198,7 @@ const NAV = [
   { id:'ops-overview',    label:'Compliance overview', icon:'thermo', group:'Operations' },
   { id:'ops-temperature', label:'Temperature units',   icon:'thermo', group:'Operations' },
   { id:'ops-checklists',  label:'Checklists',          icon:'checkSquare', group:'Operations' },
+  { id:'ops-prep',        label:'Prep schedule',       icon:'cookingPot', group:'Operations' },
   { id:'ops-maintenance', label:'Maintenance',         icon:'tools', group:'Operations' },
   { id:'ops-notifications', label:'Alert rules',       icon:'bell', group:'Operations' },
   { id:'ops-compliance',  label:'Compliance calendar', icon:'calendar', group:'Operations' },
@@ -547,7 +549,7 @@ export default function BackOfficeApp() {
   const chooseStockSite = (c) => { setStockChoice(c); writeChoice(orgCtx?.userId, stockScope?.orgId, c); };
   // RENDER GUARD: every screen below is chosen by `section`, and `section` can only ever be a
   // route this login may open (a blocked or unknown route becomes the first allowed one, or null).
-  const section = guardRoute(newRouteOf(askedSection), access);
+  const section = guardRoute(newRouteOf(askedSection, access), access);
   // SETTER GUARD: every link and button that changes the screen calls this, here and in the
   // screens that are handed it. A route this login may not open is refused and they stay put.
   // v5.11.92 (multi site stock Drop 4a, map 2.3): Inventory > Reports forwards to Reports > Stock and
@@ -1322,6 +1324,7 @@ export default function BackOfficeApp() {
           {section === 'wastage'    && <InventoryLook><StockSiteGate oneSiteId={stockSiteId}>{(id) => <Wastage siteId={id} />}</StockSiteGate></InventoryLook>}
           {section === 'stock-items' && <InventoryLook><StockItems orgCtx={orgCtx} siteId={stockSiteId} /></InventoryLook>}
           {section === 'recipes'    && <InventoryLook where="Produce"><Recipes orgCtx={orgCtx} siteId={stockSiteId} /></InventoryLook>}
+          {section === 'ops-prep'        && <InventoryLook where="Operations"><OpsPrepSchedule siteId={stockSiteId || orgCtx?.locationId || null} /></InventoryLook>}
           {section === 'prep'       && <InventoryLook where="Produce"><StockSiteGate oneSiteId={stockSiteId}>{(id) => <PrepPage siteId={id} />}</StockSiteGate></InventoryLook>}
           {section === 'batches'    && <InventoryLook where="Produce"><Batches orgCtx={orgCtx} siteId={stockSiteId} /></InventoryLook>}
           {section === 'ops-overview'    && <InventoryLook where="Operations"><OpsOverview setSection={setSection} /></InventoryLook>}

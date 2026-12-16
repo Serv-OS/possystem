@@ -143,10 +143,12 @@ begin
     select array_agg(round(coalesce((v_by -> m.item::text -> 'direct' ->> g.k::text)::numeric, 0)
                          + coalesce((v_by -> m.item::text -> 'via' ->> g.k::text)::numeric, 0), 4) order by g.k)
       into v_fc from generate_series(0, v_h - 1) g(k);
-    v_fc[1] := round(v_fc[1] * v_share, 4);
 
     -- 20270130a (Peter, 16 Dec 2026: the forecast always wins): a day's need is the forecast when the
-    -- item uses it and the forecast needs some; else the prep par set for that weekday; else none.
+    -- item uses it and the forecast needs some that day; else the prep par set for that weekday; else
+    -- none. The choice is made on the WHOLE day (review, 16 Dec: a forecast already half sold today must
+    -- not fall back to the full par); then today's need, whichever it is, is cut to the part of the day
+    -- still to come (v_share).
     v_need := array_fill(0::numeric, array[v_h]);
     v_from_w := array_fill(null::text, array[v_h]);
     for k in 0 .. v_h - 1 loop
@@ -157,6 +159,7 @@ begin
         v_need[k + 1] := v_par; v_from_w[k + 1] := 'par';
       end if;
     end loop;
+    v_need[1] := round(v_need[1] * v_share, 4);
 
     -- already decided for a day: the site's fixed prep schedule and batches planned by hand, in the
     -- item's base unit (20270130a: '1 batch' is one recipe yield, a unit or pack is turned into the base

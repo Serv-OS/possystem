@@ -3,6 +3,18 @@
 -- body of 15 Dec 2026), drops stock_prep_settings_save and the two columns (the prep pars and the
 -- forecast switches saved since are lost). Safe to run twice. ASCII only.
 
+-- Guard (review, 16 Dec 2026): the OPS DB only, and only where the prep plan is there to put back.
+do $guard$
+begin
+  if to_regclass('public.user_locations') is null or to_regclass('public.billing_state') is not null then
+    raise exception 'This rollback must be run against the OPS DB (tbetcegmszzotrwdtqhi). This is not it, nothing was changed.';
+  end if;
+  if to_regprocedure('public.stock_prep_plan_core(uuid,integer,date)') is null or to_regclass('public.stock_prep_rules') is null then
+    raise exception 'The prep plan (20270122a to 20270124a) is not on this database. Nothing was changed.';
+  end if;
+end
+$guard$;
+
 create or replace function public.stock_prep_plan_core(p_loc uuid, p_days integer default 7, p_from date default null)
  returns jsonb
  language plpgsql

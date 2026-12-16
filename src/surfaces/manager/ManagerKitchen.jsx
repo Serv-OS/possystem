@@ -35,20 +35,19 @@
 // buttons open Transfers, Shop buy, End of day and Forecast, and at a central kitchen Orders in,
 // Production plan and Pick and send. A central kitchen order arrives as a transfer, so it is never
 // received here as a delivery.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { belowPar, bySupplier, groupBatches, qtyText, orderPacksFor, orderValue, orderByLine, raiseWords, approvalsLine, phoneReceiveSeed, recvFromReceipts, batchSubWords, HELD_LINE_WORDS, phoneNotFinished, NOT_FINISHED_NO_TEMP_WORDS } from '../../lib/manager/kitchen';
 import { nextDelivery, rulesFromDeliveryDays, matchScannedLine } from '../../lib/stock/purchasingRules';
 import { localToUtcMs } from '../../lib/venueDate';
 import { scanInvoice } from '../../lib/stock/purchasing';
 import { photoInputProps, photoButtonLabel } from '../../lib/cameraCapture';
 import { recordPrep } from '../../lib/prep';
-import { supabase } from '../../lib/supabase';
 import { isTrainingMode } from '../../lib/trainingMode';
-import { ensureTodaysPlannedBatches, completePlannedBatch, produceBatch } from '../../lib/stock/production';
+import { ensureTodaysPlannedBatches, completePlannedBatch, produceBatch, plannedForItem } from '../../lib/stock/production';
 import { recordPrepLine } from '../../lib/stock/prepRecord';
-import { planFromServer, makeParts, fromWords, unitsWords, boxValue, boxToQty, boxUnit } from '../../lib/stock/prepPlan';
+import { planFromServer, makeParts, fromWords, unitsWords, boxValue, boxToQty, boxUnit, madeToday } from '../../lib/stock/prepPlan';
 import { TO_ORDER_QUEUE, prepTickNote } from '../../lib/stock/batchHowRules';
-import { managerRaisePO, managerReceivePO } from '../../lib/manager/data';
+import { managerRaisePO, managerReceivePO, managerApprove } from '../../lib/manager/data';
 import { deliveryTempRule, deliveryTempCheck, readingToC, readingIn } from '../../lib/stock/deliveryTempRule';
 import { money } from '../../lib/currency';
 import { taxWords } from '../../lib/taxWords';   // 5.12.57: the snapshot venue's own tax words
@@ -103,6 +102,10 @@ export default function ManagerKitchen({ ctx }) {
   const [prepQty, setPrepQty] = useState({});    // 5.12.308 Prep today: recipeId -> what was made (typed)
   const [prepBusy, setPrepBusy] = useState(null);
   const [prepErr, setPrepErr] = useState('');
+  const [prepPin, setPrepPin] = useState('');    // any staff PIN: who made it (prep.done), kept for the session
+  const [prepLocal, setPrepLocal] = useState({}); // recipeId -> made here when the done mark did not save (never offered again)
+  const [unhide, setUnhide] = useState({});      // item id -> true: a cook the Prep today list could not record shows in Batch cooks again
+  const prepLock = useRef(false);                // a second tap while recording does nothing (set before any await)
   const [recNote, setRecNote] = useState({});    // batchId -> { tone, words }: 'bad' a batch that failed (red, once hidden behind a green tick), 'warn' a made to order cook (amber)
   // Raise PO (per supplier) — secure write path: manager-approve po.raise (device fence + PIN + audit).
   const [poFor, setPoFor] = useState(null);      // supplier group whose order sheet is open
@@ -250,16 +253,43 @@ export default function ManagerKitchen({ ctx }) {
   // left out of Batch cooks below, so nothing is listed (or made) twice; tasks with no item stay there.
   const prepPlan = snap?.kitchen?.prepPlan ? planFromServer(snap.kitchen.prepPlan) : null;
   const prepRows = prepPlan ? prepPlan.rows.filter((r) => r.make[0] > 0.0001 || r.changed[0] || r.doneQty > 0) : [];
-  const onPrep = new Set(prepRows.map((r) => r.outputItemId).filter(Boolean));
+  const onPrep = new Set(prepRows.map((r) => r.outputItemId).filter((id) => id && !unhide[id]));
   const recordPrepRow = async (row) => {
+    if (prepLock.current) return;
+    const left = madeToday(row, prepLocal[row.recipeId]).left;
     const typed = prepQty[row.recipeId];
-    const qty = typed == null || typed === '' ? row.make[0] : boxToQty(typed, row);
+    const qty = typed == null || typed === '' ? left : boxToQty(typed, row);
     if (!(qty > 0)) { setPrepErr(`${row.name}: enter how much was made.`); return; }
+    if (!prepPin) { setPrepErr('Type your PIN first: it says who made it.'); return; }
+    prepLock.current = true;
     setPrepBusy(row.recipeId); setPrepErr('');
-    const r = await recordPrepLine({ siteId: loc, row, qty, today: prepPlan.businessDay },
-      { supabase, ensureTodaysPlannedBatches, completePlannedBatch, produceBatch, prepTick: null, isTraining: isTrainingMode });
-    setPrepBusy(null);
-    if (!r.ok) { setPrepErr(r.error || 'Could not record'); return; }
+    const call = (extra) => managerApprove(loc, prepPin, 'prep.done', null, extra);
+    let r;
+    try {
+      r = await recordPrepLine({ siteId: loc, row, qty, today: prepPlan.businessDay, skipScheduleIds: toOrderIds }, {
+        ensureTodaysPlannedBatches, completePlannedBatch, produceBatch, plannedForItem, isTraining: isTrainingMode,
+        // proves the PIN before anything moves, and reads the business day now
+        businessDay: async () => { const c = await call({ check: true }); if (!c?.ok) throw new Error(c?.error || 'PIN not recognised'); return c.day; },
+        afterMade: async ({ qty: q, day, plannedFull }) => {
+          const d = await call({ recipe_id: row.recipeId, output_item_id: row.outputItemId, qty: q, day, planned: row.changed[0] ? null : plannedFull });
+          return d?.ok ? null : { error: d?.error || 'not saved' };
+        },
+      });
+    } catch (e) {
+      r = { ok: false, error: e?.message || 'Could not record' };
+      if (isPinErr(r.error)) setPrepPin('');
+    } finally {
+      prepLock.current = false;
+      setPrepBusy(null);
+    }
+    if (r.newDay) { setPrepErr(r.error); setPrepLocal({}); refreshSnap?.(); return; }
+    if (!r.ok) {
+      setPrepErr(r.error || 'Could not record');
+      // a cook this list cannot record goes back on Batch cooks below, with its own Record button
+      if (r.cannot && row.outputItemId) setUnhide((m) => ({ ...m, [row.outputItemId]: true }));
+      return;
+    }
+    if (r.doneWarning) { setPrepErr(r.doneWarning); setPrepLocal((m) => ({ ...m, [row.recipeId]: Math.max(row.doneQty, Number(m[row.recipeId]) || 0) + qty })); }
     setPrepQty((m) => { const next = { ...m }; delete next[row.recipeId]; return next; });
     refreshSnap?.();
   };
@@ -634,24 +664,31 @@ export default function ManagerKitchen({ ctx }) {
           {prepRows.length > 0 && (
             <>
               <SectionTitle>Prep today</SectionTitle>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
+                <span style={{ fontSize: 15, color: 'var(--t3)' }}>Your PIN</span>
+                <input type="password" inputMode="numeric" autoComplete="off" aria-label="Your PIN, to say who made it" value={prepPin} onChange={(e) => setPrepPin(e.target.value.replace(/\D/g, '').slice(0, 8))}
+                  style={{ width: 110, minHeight: 48, padding: '0 10px', borderRadius: 12, border: '1px solid var(--bdr)', background: 'var(--bg1)', color: 'var(--t1)', fontSize: 17, fontFamily: 'inherit' }} />
+              </div>
               {prepErr && <div className="sv-glass" style={{ padding: '10px 14px', marginBottom: 8, color: 'var(--red)', fontSize: 15, border: '1px solid var(--red-b)' }}>{prepErr}</div>}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {prepRows.map((row) => {
-                  const parts = makeParts(row.make[0], row);
+                  const today = madeToday(row, prepLocal[row.recipeId]);
+                  const parts = makeParts(today.left, row);
                   const busy = prepBusy === row.recipeId;
+                  const allMade = today.made > 0 && today.left <= 0.0001;
                   return (
                     <div key={row.recipeId} className="sv-glass" style={{ padding: '12px 14px', borderRadius: 14, border: '1px solid var(--bdr)' }}>
                       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
                         <div style={{ flex: 1, minWidth: 0, fontSize: 17, fontWeight: 800 }}>{row.name}</div>
-                        <div style={{ fontSize: 17, fontWeight: 800 }}>{parts.main || 'none'}</div>
+                        <div style={{ fontSize: 17, fontWeight: 800, color: allMade ? 'var(--grn)' : 'var(--t1)' }}>{allMade ? 'Made' : (parts.main || 'none')}</div>
                       </div>
                       <div style={{ fontSize: 15, color: 'var(--t3)', marginTop: 4, lineHeight: 1.4 }}>
                         {[parts.sub, `On hand ${unitsWords(row.onHand, row)}`, fromWords(row, 0)].filter(Boolean).join(' · ')}
                       </div>
-                      {row.doneQty > 0 && <div style={{ fontSize: 15, color: 'var(--grn)', marginTop: 4 }}>Made today: {unitsWords(row.doneQty, row)}</div>}
-                      {row.make[0] > 0.0001 && (
+                      {today.made > 0 && <div style={{ fontSize: 15, color: 'var(--grn)', marginTop: 4 }}>{today.words}{allMade ? '' : ' so far'}</div>}
+                      {!allMade && today.left > 0.0001 && (
                         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 10 }}>
-                          <input type="text" inputMode="decimal" aria-label={`How much ${row.name} was made`} value={prepQty[row.recipeId] ?? boxValue(row.make[0], row)}
+                          <input type="text" inputMode="decimal" aria-label={`How much ${row.name} was made`} value={prepQty[row.recipeId] ?? boxValue(today.left, row)}
                             onChange={(e) => setPrepQty((m) => ({ ...m, [row.recipeId]: e.target.value }))}
                             style={{ width: 90, minHeight: 48, padding: '0 10px', borderRadius: 12, border: '1px solid var(--bdr)', background: 'var(--bg1)', color: 'var(--t1)', fontSize: 17, fontFamily: 'inherit', textAlign: 'right' }} />
                           <span style={{ fontSize: 15, color: 'var(--t3)' }}>{boxUnit(row)}</span>
