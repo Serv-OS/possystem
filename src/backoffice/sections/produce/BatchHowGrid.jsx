@@ -85,13 +85,12 @@ export default function BatchHowGrid({ orgCtx }) {
   };
 
   // Make a batch and the Prep list belong to one site: the picker moves there and the one site
-  // view (BatchSiteTools over BatchesSite) opens. For the Prep list the open record is left first,
-  // so the one site view finds it however fast the picker re-renders; a cancelled ask takes it back.
+  // view (BatchSiteTools over BatchesSite) opens.
   const makeBatch = () => { sc.askWhichSite('Make a batch'); };
+  // 5.12.308: Prep list opens Produce > Prep for the site picked.
   const prepList = async () => {
-    sc.go('batches', { open: { prepList: true } });
     const id = await sc.askWhichSite('Prep list');
-    if (!id) sc.takeOpen?.('batches');
+    if (id) sc.go('prep');
   };
   const openRecipe = (row) => sc.go('recipes', { open: { recipeId: row.recipe_id, tab: 'sites' } });
 

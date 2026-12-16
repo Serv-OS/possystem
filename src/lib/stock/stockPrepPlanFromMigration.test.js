@@ -52,9 +52,8 @@ test('the first day: today when it is not given, never the past, and every day c
 test('the screen asks for a later week only when one is picked, and never shows today\'s list for it', () => {
   const api = fs.readFileSync(new URL('./companyData.js', import.meta.url), 'utf8');
   assert.match(api, /from \? \{ p_loc: locationId, p_days: days, p_from: from \} : \{ p_loc: locationId, p_days: days \}/);
-  const scr = fs.readFileSync(new URL('../../backoffice/sections/produce/PrepList.jsx', import.meta.url), 'utf8');
-  assert.match(scr, /if \(from && p\.error\) return \{[^}]*aheadFailed: true \};/);
-  assert.match(scr, /aria-label="Start the plan from"/);
-  assert.match(scr, /const shown = ahead \? 'week' : view;/);
-  assert.match(scr, /canChange\(d\) \? \(/);
+  // 5.12.308: the Prep page shows today and the days after it; a day past the 14 the database takes is not changed
+  const scr = fs.readFileSync(new URL('../../backoffice/sections/produce/PrepPage.jsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(scr, /prepPlan\(siteId, 7, from/);
+  assert.match(scr, /disabled=\{!live \|\| !canChange\(day\)\}/);
 });

@@ -196,14 +196,22 @@ test('setMadeHere: the company recipe and its version, then Made here at this si
   assert.equal(H.SET_HERE_LABEL, 'Set to Made here');
 });
 
-test('the paths that are not batches: the Prep list and central kitchen Done ticks write no batch and move no stock', () => {
-  const prepList = at('../../backoffice/sections/produce/PrepList.jsx');
+test('the paths that are not batches: central kitchen Done ticks write no batch and move no stock; the Prep page records through the batch paths', () => {
+  // 5.12.308 (Peter, 16 Dec 2026): Record made on the Prep page makes each line's batch through the
+  // paths that already move stock (prepRecord.js: completePlannedBatch or produceBatch), never its own.
+  const page = at('../../backoffice/sections/produce/PrepPage.jsx');
+  const rec = at('./prepRecord.js');
+  assert.match(page, /recordPrepLine\(/);
+  assert.match(page, /stockDayNow, ensureTodaysPlannedBatches, plannedForItem, completePlannedBatch, produceBatch/);
+  assert.match(rec, /deps\.completePlannedBatch\(/);
+  assert.match(rec, /deps\.produceBatch\(/);
+  assert.doesNotMatch(rec, /\.(insert|update|upsert|delete)\(|postStockMovement/, 'prepRecord writes nothing itself');
+  assert.doesNotMatch(rec, /prepTick|afterMade/, 'the done batch is the only record');
   const kitchen = at('../../backoffice/sections/produce/KitchenPlan.jsx');
   const central = at('../../surfaces/manager/ManagerKitchenCentral.jsx');
-  for (const [f, src] of [['PrepList', prepList], ['KitchenPlan', kitchen], ['ManagerKitchenCentral', central]]) {
+  for (const [f, src] of [['KitchenPlan', kitchen], ['ManagerKitchenCentral', central]]) {
     assert.doesNotMatch(src, /produceBatch|completePlannedBatch|ensureTodaysPlannedBatches|production_batches|postStockMovement|PRODUCTION_OUTPUT/, `${f}: a tick is a record, never a batch`);
   }
-  assert.match(prepList, /stockApi\.prepTick\(/);
   assert.match(kitchen, /stockApi\.kitchenTick\(/);
   // every writer of a batch or a production output in the app is lib/stock/production.js
   const writers = [];

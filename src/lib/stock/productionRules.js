@@ -15,6 +15,7 @@
  */
 
 import { isKnownUnit, normUnit, unitDimension } from './units.js';
+import { convert } from './conversion.js';
 
 /** The production_batches row a one step Produce writes (status DRAFT until its movements post). */
 export function batchRow({ locationId, recipeId, outputItemId, outputName, plannedQty, actualQty, outputUnit, plan, lotCode = null, expiryAt = null, notes = null, producedAt = null }) {
@@ -95,4 +96,48 @@ export function scheduleUnitOptions(item, currentUnit = '') {
     opts.push({ value: cur, label: ok ? cur : `${cur} (not a unit this item understands)`, stale: !ok });
   }
   return opts;
+}
+
+// ── 5.12.308: one batch, made once (stock_batch_make, 20270130a) ────────────────────────────────
+
+/** The error code of a batch somebody else recorded first: nothing was written, the list is to be read again. */
+export const ALREADY_MADE = 'ALREADY_MADE';
+
+/**
+ * The stock lines of a batch for stock_batch_make: what each ingredient loses (one line an item, so an
+ * ingredient on two lines of a recipe is taken in full) and what the made item gains, in base units.
+ */
+export function batchMoves(plan, outputItemId) {
+  const used = new Map();
+  for (const c of plan?.consume || []) {
+    if (!(c.qtyBase > 0)) continue;
+    const u = used.get(c.itemId) || { item: c.itemId, qty: 0, cost: c.unitCost ?? null };
+    u.qty -= c.qtyBase;
+    used.set(c.itemId, u);
+  }
+  return [...used.values(), { item: outputItemId, qty: plan.outputBase, cost: plan.outputUnitCost ?? null }];
+}
+
+/**
+ * What the second person is told. ans = stock_batch_make's { already | changed, by, qty, unit }, at = the
+ * time in the venue's words ('15:02'), or ''.
+ *   'Soup is already recorded: 1 batch by Sam Tester at 15:02. Nothing was recorded again.'
+ */
+export function alreadyMadeWords(name, ans, at = '') {
+  const n = Math.round(Number(ans?.qty) * 100) / 100;
+  const u = String(ans?.unit || '').trim();
+  const unit = /^batch(es)?$/i.test(u) ? (n === 1 ? 'batch' : 'batches') : u;
+  const who = `${Number.isFinite(n) && n > 0 ? `${n} ${unit}`.trim() : 'a batch'}${ans?.by ? ` by ${ans.by}` : ''}${at ? ` at ${at}` : ''}`;
+  if (ans?.already) return `${name} is already recorded: ${who}. Nothing was recorded again.`;
+  return `${name} has changed since this list was opened${ans?.by || ans?.at ? `: ${who} was recorded` : ''}. Nothing was recorded. Check what is left and record again.`;
+}
+
+/** How much of the item's base unit one of `unit` is, read the way completing a batch reads it; null when it cannot be. */
+export function unitToBase(unit, rec, item) {
+  try {
+    const out = resolveBatchOutput({ outputUnit: unit, actualQty: 1, recipe: { yieldQty: Number(rec?.yield_qty), yieldUnit: rec?.yield_unit },
+      item: { name: item?.name, baseUnit: item?.baseUnit, formats: item?.formats || [] } });
+    const v = convert(out.qty, out.unit, item?.baseUnit || out.unit, { itemConversions: item?.itemConversions || [] });
+    return Number.isFinite(v) && v > 0 ? v : null;
+  } catch { return null; }
 }

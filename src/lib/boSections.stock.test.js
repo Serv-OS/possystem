@@ -109,9 +109,9 @@ test('one site company (and while the scope loads or fails): the filtered sideba
   // the owner's sidebar is NAV_IA less the Multi site menu, the other Drop 3 stock routes and Stock and
   // GP; added by name, less only those stock routes (Stock and GP still hidden)
   const STILL_GATED = STOCK_GATED.filter((id) => !ONE_SITE_OPEN.includes(id));
-  assert.deepEqual(filterNav(NAV_IA, { ...PEOPLE.owner, stock: STOCK.oneSite }), without(NAV_IA, [MSM_ROUTE, ...STILL_GATED, STOCK_GP_ROUTE]));
+  assert.deepEqual(filterNav(NAV_IA, { ...PEOPLE.owner, stock: STOCK.oneSite }), without(NAV_IA, [MSM_ROUTE, ...STILL_GATED, STOCK_GP_ROUTE, 'ops-prep']));   // 5.12.308: an owner opens Prep, so the old Prep schedule row is hidden
   const named = { ...PEOPLE.owner, multiSiteMenu: { canOpen: true }, stock: STOCK.oneSite };
-  assert.deepEqual(filterNav(NAV_IA, named), without(NAV_IA, [...STILL_GATED, STOCK_GP_ROUTE]), 'added by name: today\'s sidebar plus Forecast, Stock and GP still hidden');
+  assert.deepEqual(filterNav(NAV_IA, named), without(NAV_IA, [...STILL_GATED, STOCK_GP_ROUTE, 'ops-prep']), 'added by name: today\'s sidebar plus Forecast, Stock and GP still hidden');
   for (const id of STILL_GATED) for (const stock of [STOCK.loading, STOCK.failed, STOCK.oneSite]) assert.equal(canOpenRoute(id, { ...PEOPLE.owner, stock }), false, id);
   // a failed read (timeout, error): the company screens stay closed for one site AND many sites (the fallback is one site)
   for (const id of COMPANY_OPEN) assert.equal(canOpenRoute(id, { ...PEOPLE.owner, stock: STOCK.failed }), false, `${id}: failed read`);
@@ -125,7 +125,7 @@ test('one site company (and while the scope loads or fails): the filtered sideba
   assert.deepEqual(purchasing.children, NAV_IA.find((r) => r.label === 'Purchasing').children, 'a one site owner sees every Purchasing screen a many sites owner sees');
   // and the labels stay today's
   const produce = filterNav(NAV_IA, { ...PEOPLE.owner, stock: STOCK.oneSite }).find((r) => r.label === 'Produce');
-  assert.deepEqual(produce.children, [['recipes', 'Recipes'], ['batches', 'Batches']]);
+  assert.deepEqual(produce.children, [['recipes', 'Recipes'], ['prep', 'Prep'], ['batches', 'Batches']]);
   // a one site company never sees Stock and GP and keeps Inventory > Reports
   assert.equal(canOpenRoute(STOCK_GP_ROUTE, { ...PEOPLE.owner, stock: STOCK.oneSite }), false);
   assert.equal(canOpenRoute(STOCK_REPORTS_ROUTE, { ...PEOPLE.owner, stock: STOCK.oneSite }), true);
@@ -135,7 +135,7 @@ test('multi site company: "Batch and prep", the 10 Purchasing screens in order, 
   assert.deepEqual({ ...LABEL_WHEN_MULTI }, { batches: 'Batch and prep' });
   assert.ok(Object.isFrozen(LABEL_WHEN_MULTI));
   const want = (label, kitchen, profile) => NAV_IA.find((r) => r.label === label).children
-    .filter((c) => c[0] !== MSM_ROUTE && (kitchen || c[0] !== 'central-kitchen'))
+    .filter((c) => c[0] !== MSM_ROUTE && (kitchen || c[0] !== 'central-kitchen') && (c[0] !== 'ops-prep' || canOpenRoute('ops-prep', profile)))
     // Drop 4a: Inventory > Reports forwards; Stock and GP shows for a login whose sections reach stock
     .filter((c) => c[0] !== STOCK_REPORTS_ROUTE && (c[0] !== STOCK_GP_ROUTE || allowsStock(profile)))
     .map(([id, l]) => [id, LABEL_WHEN_MULTI[id] || l]);
@@ -163,14 +163,14 @@ test('multi site company: "Batch and prep", the 10 Purchasing screens in order, 
   }
   const owner = (stock) => filterNav(NAV_IA, { ...PEOPLE.owner, stock });
   assert.deepEqual(owner(STOCK.multi).find((r) => r.label === 'Purchasing').children, PURCHASING_MULTI);
-  assert.deepEqual(owner(STOCK.multi).find((r) => r.label === 'Produce').children, [['recipes', 'Recipes'], ['batches', 'Batch and prep']]);
-  assert.deepEqual(owner(STOCK.kitchenAll).find((r) => r.label === 'Produce').children, [['recipes', 'Recipes'], ['batches', 'Batch and prep'], ['central-kitchen', 'Central kitchen']]);
+  assert.deepEqual(owner(STOCK.multi).find((r) => r.label === 'Produce').children, [['recipes', 'Recipes'], ['prep', 'Prep'], ['batches', 'Batch and prep']]);
+  assert.deepEqual(owner(STOCK.kitchenAll).find((r) => r.label === 'Produce').children, [['recipes', 'Recipes'], ['prep', 'Prep'], ['batches', 'Batch and prep'], ['central-kitchen', 'Central kitchen']]);
   // a site level login sees Central kitchen only when one of its own sites is the kitchen
-  assert.deepEqual(owner(STOCK.kitchenSiteHere).find((r) => r.label === 'Produce').children.map((c) => c[0]), ['recipes', 'batches', 'central-kitchen']);
-  assert.deepEqual(owner(STOCK.kitchenSiteAway).find((r) => r.label === 'Produce').children.map((c) => c[0]), ['recipes', 'batches']);
+  assert.deepEqual(owner(STOCK.kitchenSiteHere).find((r) => r.label === 'Produce').children.map((c) => c[0]), ['recipes', 'prep', 'batches', 'central-kitchen']);
+  assert.deepEqual(owner(STOCK.kitchenSiteAway).find((r) => r.label === 'Produce').children.map((c) => c[0]), ['recipes', 'prep', 'batches']);
   assert.equal(canOpenRoute('central-kitchen', { ...PEOPLE.owner, stock: STOCK.kitchenSiteAway }), false);
   // NAV_IA itself is never changed
-  assert.deepEqual(NAV_IA.find((r) => r.label === 'Produce').children, [['recipes', 'Recipes'], ['batches', 'Batches'], ['central-kitchen', 'Central kitchen']]);
+  assert.deepEqual(NAV_IA.find((r) => r.label === 'Produce').children, [['recipes', 'Recipes'], ['prep', 'Prep'], ['batches', 'Batches'], ['central-kitchen', 'Central kitchen']]);
   assert.deepEqual(NAV_IA.find((r) => r.label === 'Reports').children[1], [STOCK_GP_ROUTE, 'Stock and GP'], 'second under Reports, after All reports');
   assert.deepEqual(NAV_IA.find((r) => r.label === 'Inventory').children.at(-1), [STOCK_REPORTS_ROUTE, 'Reports'], 'Inventory > Reports is still a sidebar route');
 });
@@ -210,7 +210,7 @@ test('Drop 3 adds exactly six routes and Drop 4a exactly stock-gp: no multi-site
   assert.ok(!allRoutes.includes('multi-site-stock'), 'Menu > Multi site stock never comes back');
   assert.ok(allRoutes.includes(STOCK_GP_ROUTE));
   assert.deepEqual([...BETA_ROUTES], [MSM_ROUTE, ...HQ_ROUTES]);   // 5.12.87: the head office hub released as BETA
-  assert.equal(allRoutes.length, 103 + 7 + 1 + 1 + 1, 'ai-manager (5.12.233) plus billing (5.12.180) plus quickbooks (5.12.131) plus the 93 routes of v5.11.84 plus the 6 of Drop 3 plus stock-gp plus wf-chat (5.11.102) plus marketing-forms (5.12.40) plus website-report (5.12.67) plus the 7 Head office routes (16 Nov 2026, slice 2 adds hq-safe and hq-targets)');
+  assert.equal(allRoutes.length, 103 + 7 + 1 + 1 + 1 + 1, '5.12.308 prep plus ai-manager (5.12.233) plus billing (5.12.180) plus quickbooks (5.12.131) plus the 93 routes of v5.11.84 plus the 6 of Drop 3 plus stock-gp plus wf-chat (5.11.102) plus marketing-forms (5.12.40) plus website-report (5.12.67) plus the 7 Head office routes (16 Nov 2026, slice 2 adds hq-safe and hq-targets)');
   for (const id of STOCK_GATED) assert.ok(allRoutes.includes(id), id);
   assert.doesNotMatch(read('./boSections.js'), /multi-site-stock/);
   assert.equal(STOCK_GP_ROUTE, 'stock-gp');
