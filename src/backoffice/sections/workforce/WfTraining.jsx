@@ -151,7 +151,7 @@ export default function WfTraining({ ctx, staff, leavers = [], roles, showToast 
                 {left.length > 0 && (
                   <div style={{ marginTop: 10 }}>
                     <button className="btn btn-ghost btn-xs" onClick={() => setLeftOpen(o => ({ ...o, [mod.id]: !o[mod.id] }))}>
-                      {leftOpen[mod.id] ? 'Hide' : 'Show'} leavers ({left.length})
+                      {leftOpen[mod.id] ? 'Hide' : 'Show'} {activeWord('leavers')} ({left.length})
                     </button>
                     {leftOpen[mod.id] && (
                       <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 8 }}>

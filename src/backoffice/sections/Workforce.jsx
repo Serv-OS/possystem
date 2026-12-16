@@ -15,7 +15,7 @@ import { Icon } from '../../components/ServOSIcons';
 // 5.12.57: no seed numbers on any screen (the dashboard read the seed forecast and rates, so it
 // always said 0 and All clear); positions are the site's own.
 import { isHourly, FIXED_HOLIDAY_DAYS } from '../../staff/labour';
-import { ensureSitePayrollNumbers, setSitePayrollNumber, loadStaff, saveStaff, offboardStaff, markPosUser, loadRoles, loadSections, loadSettings, loadDocuments, loadTimesheets, loadOnboarding, loadAccrual, accrualBalances, signedDocUrl, saveStaffBank, saveOnboarding, sendEmail, sendPortalInvite, loadCompanySites, loadCompanyStaffRecords, loadSiteRoles, addStaffSite, linkStaffRecords, unlinkStaffRecord, setPrimaryLocation, loadLeavers, reinstateStaff, loadTimesheetsFor, textTillPin, loadTillPins, sendExitSurvey, loadExitSurveys } from '../../staff/wfData';
+import { ensureSitePayrollNumbers, setSitePayrollNumber, loadStaff, saveStaff, offboardStaff, markPosUser, loadRoles, loadSections, loadSettings, loadDocuments, loadTimesheets, loadOnboarding, loadAccrual, accrualBalances, signedDocUrl, saveStaffBank, saveOnboarding, sendEmail, sendPortalInvite, loadCompanySites, loadCompanyStaffRecords, loadSiteRoles, addStaffSite, linkStaffRecords, unlinkStaffRecord, setPrimaryLocation, loadLeavers, reinstateStaff, loadTimesheetsFor, textTillPin, loadTillPins, sendExitSurvey, loadExitSurveys, contractWord } from '../../staff/wfData';
 // 5.12.91 (HR feedback batch 2): a till PIN can be generated and texted, and set up from Onboarding.
 import { generatePin, takenPins, pinSentWords } from '../../staff/pinRules';
 // 5.12.89 (HR feedback and Peter, 23 Nov 2026): leavers can be seen and reinstated, adding someone who
@@ -227,7 +227,7 @@ export default function Workforce({ section, orgCtx }) {
   const rolesMap = roles.map || {};
   const [title0, sub0] = SUBS[section] || ['Workforce', ''];
   // 5.12.311: the names above are the UK's; a US venue reads its own (its Schedule page is not "Schedule & labor" twice).
-  const sub = !activeUsWords() ? sub0 : section === 'wf-rota' ? 'Shifts & labor' : section === 'wf-onboarding' ? 'New hire setup' : sub0;
+  const sub = !activeUsWords() ? sub0 : section === 'wf-rota' ? 'Shifts & labor' : section === 'wf-onboarding' ? 'New hire setup' : section === 'wf-timeoff' ? 'Requests, availability & swaps' : sub0;
   // 5.12.57: at a US venue the tip pool is called the Tip pool (UK: Tronc / tips, as before).
   const title = section === 'wf-tronc' ? tipPoolName(activeRegionPack()) : section === 'wf-rota' ? activeWord('Rota') : title0;
 
@@ -337,7 +337,7 @@ export default function Workforce({ section, orgCtx }) {
           ? `${person?.name || 'This person'} leaves with ${bal.toFixed(1)} hours of accrued holiday UNTAKEN.\n\nThat is owed to them — approve a final paid-holiday request (or add it to their final payroll) BEFORE archiving.${accessNote}\n\nArchive now?`
           : `${person?.name || 'This person'} leaves ${Math.abs(bal).toFixed(1)} hours OVERDRAWN on holiday.\n\nThat was paid but never accrued — recover it from their final pay if their contract allows.${accessNote}\n\nArchive now?`);
         if (!confirm(msg)) return;
-      } else if (!confirm(`Archive ${person?.name || 'this person'} as a leaver?${accessNote}`)) return;
+      } else if (!confirm(activeText(`Archive ${person?.name || 'this person'} as a [[leaver]]?${accessNote}`))) return;
     } catch (e) { console.warn('[wf] leaver balance check:', e?.message || e); }
     const prev = staff;
     setStaff(st => st.filter(x => x.id !== id)); // optimistic; server does the real work
@@ -347,7 +347,7 @@ export default function Workforce({ section, orgCtx }) {
       const bits = [];
       if (r?.posDeactivated) bits.push('POS PIN deactivated');
       if (r?.boVenueRevoked) bits.push(r?.boLoginDisabled ? 'Back Office login disabled' : 'Back Office access to this venue removed');
-      showToast?.(`Archived as a leaver${bits.length ? ` · ${bits.join(' · ')}` : ''}`, 'success');
+      showToast?.(`Archived as a ${activeWord('leaver')}${bits.length ? ` · ${bits.join(' · ')}` : ''}`, 'success');
       loadLeavers(locationId).then(rows => setLeavers(rows || [])).catch(() => {});   // 5.12.89: they show under Leavers at once
       // 5.12.220: the exit survey (the server does nothing when the site has it switched off).
       const gone = prev.find(x => x.id === id);
@@ -440,7 +440,7 @@ export default function Workforce({ section, orgCtx }) {
       {/* 5.12.89 (HR feedback, 23 Nov 2026: "no way to view archived staff"): the team, or the people who have left. */}
       {key === 'staff' && !loading && (
         <div style={{ display: 'flex', gap: 6, marginBottom: 14 }}>
-          {[['current', `Current team (${staff.length})`], ['leavers', `Leavers (${leavers.length})`]].map(([k, lbl]) => (
+          {[['current', `Current team (${staff.length})`], ['leavers', `${activeWord('Leavers')} (${leavers.length})`]].map(([k, lbl]) => (
             <button key={k} onClick={() => setStaffTab(k)} className={staffTab === k ? 'btn btn-acc btn-sm' : 'btn btn-ghost btn-sm'}>{lbl}</button>
           ))}
         </div>
@@ -531,7 +531,7 @@ function WfStaff({ staff, query = '', roles = {}, holidayHours = {}, headOffice 
                 <td style={td}><button onClick={() => onView?.(s)} title="View profile" style={{ display: 'flex', alignItems: 'center', gap: 9, background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}><span style={{ minWidth:36, minHeight:36, borderRadius: '50%', background: 'var(--inset)', border: '1px solid var(--inset-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize:15, fontWeight: 700, color: 'var(--t3)', flexShrink: 0 }}>{initials(s.name)}</span><b style={{ fontWeight: 600, color: 'var(--t1)', borderBottom: '1px dotted var(--bdr2)' }}>{s.name}</b></button></td>
                 <td style={td}><RoleChip role={s.role} roles={roles} /></td>
                 <td style={{ ...td, whiteSpace: 'nowrap' }}><span className="mono" style={{ fontSize:15, fontWeight: 700 }}>{rateLbl}</span>{ho ? <span style={{ marginLeft: 6 }}><Badge tone="blue">Head office</Badge></span> : hasOverride && <span style={{ marginLeft: 6 }}><Badge tone="blue">override</Badge></span>}</td>
-                <td style={{ ...td, color: 'var(--t2)' }}>{s.contractType || '—'}</td>
+                <td style={{ ...td, color: 'var(--t2)' }}>{(activeUsWords() ? contractWord(s.contractType) : s.contractType) || '—'}</td>
                 <td style={{ ...td, whiteSpace: 'nowrap' }}>
                   {isHourly(s, role)
                     ? <><span className="mono" style={{ fontSize:15, fontWeight: 700 }}>{Number(holidayHours[s.id] || 0).toFixed(1)}h</span><span style={{ fontSize:15, color: 'var(--t4)', marginLeft: 5 }}>accrued</span></>
@@ -560,7 +560,7 @@ function WfLeavers({ leavers, query = '', roles = {}, busyId = '', onView, onRei
   const surveyOf = {};
   (exit?.surveys || []).forEach(sv => { if (!surveyOf[sv.staffId]) surveyOf[sv.staffId] = sv; });
   if (!leavers.length && query.trim()) return <EmptyState icon="team" title="No match" body={noMatchWords(query)} />;
-  if (!leavers.length) return <EmptyState icon="team" title="No leavers" body="When you archive someone they move here. Their record, documents and timesheets are kept, and you can reinstate them if they come back." />;
+  if (!leavers.length) return <EmptyState icon="team" title={activeText('No [[leavers]]')} body="When you archive someone they move here. Their record, documents and timesheets are kept, and you can reinstate them if they come back." />;
   return (
     <Card style={{ padding: 0, overflow: 'hidden' }}>
       <table style={{ width: '100%', borderCollapse: 'collapse' }}>
@@ -703,7 +703,7 @@ function AddStaffModal({ locName, staff: staffProp, draft = null, privateOk = tr
                 </select>}
           </div>
           <div><label style={labelStyle}>Pay rate override ({pack.currencySymbol}/h)</label><input style={inputStyle} value={f.rateOverride} onChange={e => set('rateOverride', e.target.value.replace(/[^0-9.]/g, ''))} placeholder={roleRate != null ? `Position default ${venueMoney(roleRate, 2)}` : 'Position default'} inputMode="decimal" /></div>
-          <div><label style={labelStyle}>Contract</label><select style={inputStyle} value={f.contractType} onChange={e => set('contractType', e.target.value)}><option value="zeroHours">Zero hours</option><option value="partTime">Part time</option><option value="fullTime">Full time</option><option value="salaried">Salaried</option></select></div>
+          <div><label style={labelStyle}>Contract</label><select style={inputStyle} value={f.contractType} onChange={e => set('contractType', e.target.value)}><option value="zeroHours">{activeWord('Zero hours')}</option><option value="partTime">Part time</option><option value="fullTime">Full time</option><option value="salaried">Salaried</option></select></div>
           {headOffice && (
             <div style={{ gridColumn: '1 / -1', padding: '12px 14px', borderRadius: 12, background: 'var(--inset)', border: '1px solid var(--inset-border)' }}>
               <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize:17, fontWeight: 700, color: 'var(--t1)', cursor: 'pointer' }}>
@@ -801,7 +801,6 @@ function AddStaffModal({ locName, staff: staffProp, draft = null, privateOk = tr
   );
 }
 
-const CONTRACT_LABEL = { zeroHours: 'Zero hours', partTime: 'Part time', fullTime: 'Full time', salaried: 'Salaried' };
 // v5.5.995 — one source of truth. This modal had its OWN copy of the label map
 // (already drifted: 'Allergen' vs 'Allergen Training') and no grouping.
 // Shared constants live in WfCompliance.
@@ -877,7 +876,7 @@ function StaffDetailModal({ staff: s0, privateOk: privateOk0 = true, roles = {},
   const pack = activeRegionPack();
   const fields = [
     ['Position', role?.lbl || s.role || '—'], ['Pay rate', payRate],
-    ['Contract', CONTRACT_LABEL[s.contractType] || s.contractType || '—'], ['Status', leaver ? `Leaver${s.leaverDate ? `, left ${dayWords(s.leaverDate)}` : ''}` : (s.status || 'active')],
+    ['Contract', contractWord(s.contractType) || '—'], ['Status', leaver ? `${activeWord('Leaver')}${s.leaverDate ? `, left ${dayWords(s.leaverDate)}` : ''}` : (s.status || 'active')],
     ['Mobile', s.mobile || '—'], ['Email', s.email || '—'],
     // 5.12.57: a US site reads its dates month first (11/03/2026); a UK one reads them as before
     ['Date of birth', (pack.country === 'US' ? dateNumeric(s.dob) : s.dob) || '—'], ['Start date', (pack.country === 'US' ? dateNumeric(s.startDate) : s.startDate) || '—'],
@@ -901,7 +900,7 @@ function StaffDetailModal({ staff: s0, privateOk: privateOk0 = true, roles = {},
             <div style={{ fontSize: 18, fontWeight: 700 }}>{s.name}</div>
             <div style={{ marginTop: 2 }}><RoleChip role={s.role} roles={roles} /></div>
           </div>
-          {leaver ? <Badge tone="grey">Leaver</Badge> : s.posUserId ? <Badge tone="green">POS user ✓</Badge> : <button className="btn btn-ghost btn-xs" onClick={() => onSetPos?.(s)}>Set as POS user</button>}
+          {leaver ? <Badge tone="grey">{activeWord('Leaver')}</Badge> : s.posUserId ? <Badge tone="green">POS user ✓</Badge> : <button className="btn btn-ghost btn-xs" onClick={() => onSetPos?.(s)}>Set as POS user</button>}
         </div>
         {leaver && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 14px', borderRadius: 12, background: 'var(--inset)', border: '1px solid var(--inset-border)', marginBottom: 16, flexWrap: 'wrap' }}>
@@ -1092,7 +1091,7 @@ function SitesPanel({ s, ctx, roles = {}, showToast, onChanged }) {
           {linked.map(l => (
             <div key={l.staffId} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize:16, padding: '3px 0' }}>
               <b>{l.site}</b><span style={{ color: 'var(--t3)' }}>{roleName(l.role, l.locationId)}{l.rateHidden ? ' · rate hidden' : l.rate != null ? ` · ${rateText(l.rate)}` : ''}</span>
-              {l.leaver && <Badge tone="grey">Leaver</Badge>}
+              {l.leaver && <Badge tone="grey">{activeWord('Leaver')}</Badge>}
             </div>
           ))}
           {/* 5.12.55: holiday and PTO are earned at every site and taken at the primary location. */}

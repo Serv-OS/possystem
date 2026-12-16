@@ -278,7 +278,7 @@ export function systemFields({ trading = null, settings = null, forecastHours = 
 
   // Turnover.
   const t = turnoverPct(staff, ymd);
-  out.turnover_pct = fig(t, 'workforce', t === null ? 'No staff records for this site in Workforce.' : 'Leavers over the last 90 days against average headcount, from Workforce.');
+  out.turnover_pct = fig(t, 'workforce', t === null ? 'No staff records for this site in Workforce.' : venueText('[[Leavers]] over the last 90 days against average headcount, from Workforce.', venue));
 
   // Typed only.
   out.morale_score = fig(null, null, 'Typed only: nothing in the system holds morale.');

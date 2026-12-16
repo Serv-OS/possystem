@@ -8,7 +8,7 @@
 // One copy of the rules, shared by the workforce-exit edge function, the public survey page and
 // Back Office (tested from src/lib/exitSurvey.test.js). Pure: no network, no database.
 
-import { venueWordsIn } from './venueWords.js';
+import { venueWord, venueWordsIn } from './venueWords.js';
 
 /** Main reason for leaving. Order is the order shown. */
 export const EXIT_REASONS = [
@@ -215,12 +215,14 @@ export function answersEmail({ name, venueName, leftOn, answers, boUrl, venue = 
     ['What we could have done better', a.better || 'Nothing written'],
     ['Anything else', a.anythingElse || 'Nothing written'],
   ];
-  const subject = `Exit survey: ${name || 'a leaver'} (${venueName || 'your site'})`;
-  const text = [`${name || 'A leaver'} answered the exit survey${leftOn ? ` (left on ${leftOn})` : ''}.`, '', ...rows.map(([k, v]) => `${k}: ${v}`), '', boUrl ? `See every answer in Back Office, Workforce, Staff, Leavers: ${boUrl}` : ''].join('\n');
+  const left = venueWord('leaver', venue);
+  const list = venueWord('Leavers', venue);
+  const subject = `Exit survey: ${name || `a ${left}`} (${venueName || 'your site'})`;
+  const text = [`${name || `A ${left}`} answered the exit survey${leftOn ? ` (left on ${leftOn})` : ''}.`, '', ...rows.map(([k, v]) => `${k}: ${v}`), '', boUrl ? `See every answer in Back Office, Workforce, Staff, ${list}: ${boUrl}` : ''].join('\n');
   const html = `<div style="font-family:system-ui,sans-serif;max-width:600px;line-height:1.5">
-    <p><strong>${esc(name || 'A leaver')}</strong> answered the exit survey${leftOn ? ` (left on ${esc(leftOn)})` : ''}.</p>
+    <p><strong>${esc(name || `A ${left}`)}</strong> answered the exit survey${leftOn ? ` (left on ${esc(leftOn)})` : ''}.</p>
     <table style="border-collapse:collapse;width:100%">${rows.map(([k, v]) => `<tr><td style="padding:8px 10px;border-bottom:1px solid #e5e8e6;color:#556;vertical-align:top;width:42%">${esc(k)}</td><td style="padding:8px 10px;border-bottom:1px solid #e5e8e6;white-space:pre-wrap">${esc(v)}</td></tr>`).join('')}</table>
-    ${boUrl ? `<p style="margin-top:18px;color:#667">See every answer, and the reasons people leave, in Back Office: Workforce, Staff, Leavers.</p>` : ''}
+    ${boUrl ? `<p style="margin-top:18px;color:#667">See every answer, and the reasons people leave, in Back Office: Workforce, Staff, ${list}.</p>` : ''}
   </div>`;
   return { subject, text, html };
 }

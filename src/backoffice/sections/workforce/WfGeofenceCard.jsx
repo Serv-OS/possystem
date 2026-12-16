@@ -22,7 +22,9 @@ import * as wf from '../../../staff/wfData';
 import AddressAutocomplete from '../../../components/AddressAutocomplete';
 import { mapboxToken } from '../../../lib/address/mapbox';
 import { activeRegionPack } from '../../../lib/regionPack';
-import { activeText, activeWord } from '../../../lib/venueWords.js';   // 5.12.311: UK and US words
+import { activeText, activeUsWords, activeWord } from '../../../lib/venueWords.js';   // 5.12.311: UK and US words
+import { getActiveCurrencyCode } from '../../../lib/currency.js';
+import { distanceWords, feetOf, fenceMetres, FENCE_MAX_FT, FENCE_MIN_FT } from '../../../../supabase/functions/_shared/venueDistance.js';
 
 const TILES = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
 const ATTRIB = '&copy; OpenStreetMap';
@@ -34,6 +36,29 @@ const venuePin = () => L.divIcon({
       + 'border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)"></div>',
   iconSize: [18, 18], iconAnchor: [9, 9],
 });
+
+// 5.12.311: at a US venue the distance is typed in feet. `metres` is what is saved and what the server
+// checks; it moves only when the number does, so opening and saving the page leaves it as it was.
+function FeetBox({ metres, saved, onMetres }) {
+  const [draft, setDraft] = useState(null);   // what is being typed; null = show the setting
+  const typed = draft === null ? NaN : Number(draft);
+  const done = () => { if (draft !== null && draft.trim() !== '' && Number.isFinite(typed)) onMetres(fenceMetres(typed, saved)); setDraft(null); };
+  return (
+    <>
+      <input type="range" min="175" max="1650" step="25" value={feetOf(metres)} aria-label="Distance in feet"
+        onChange={e => onMetres(fenceMetres(e.target.value, saved))} style={{ flex: 1 }} />
+      <input type="number" min={FENCE_MIN_FT} max={FENCE_MAX_FT} value={draft ?? feetOf(metres)} aria-label="Distance in feet" data-testid="wf-geofence-feet"
+        onChange={e => {
+          setDraft(e.target.value);
+          const n = Number(e.target.value);
+          if (n >= FENCE_MIN_FT && n <= FENCE_MAX_FT) onMetres(fenceMetres(n, saved));
+        }}
+        onBlur={done} onKeyDown={e => { if (e.key === 'Enter') done(); }}
+        style={{ ...inputStyle, width: 90 }} />
+      <span style={{ fontSize:16, color: 'var(--t3)' }}>feet</span>
+    </>
+  );
+}
 
 export default function WfGeofenceCard({ ctx, geofence, showToast, onSaved }) {
   const g = geofence || {};
@@ -48,6 +73,8 @@ export default function WfGeofenceCard({ ctx, geofence, showToast, onSaved }) {
   const [findText, setFindText] = useState('');
   const canSearch = !!mapboxToken();
   const country = activeRegionPack().country;
+  const us = activeUsWords();
+  const far = (metres) => distanceWords(metres, getActiveCurrencyCode());
 
   // The parent loads venue settings ASYNCHRONOUSLY and first renders this card
   // with an empty object. useState only reads its initial value once, so
@@ -114,7 +141,7 @@ export default function WfGeofenceCard({ ctx, geofence, showToast, onSaved }) {
         setLat(Number(pos.coords.latitude.toFixed(6)));
         setLng(Number(pos.coords.longitude.toFixed(6)));
         setLocating(false);
-        showToast(`Pinned here, accurate to about ${Math.round(pos.coords.accuracy)}m`, 'success');
+        showToast(`Pinned here, accurate to about ${far(Math.round(pos.coords.accuracy))}`, 'success');
       },
       err => {
         setLocating(false);
@@ -209,11 +236,11 @@ export default function WfGeofenceCard({ ctx, geofence, showToast, onSaved }) {
             border: `1px solid ${testResult.inside ? 'var(--grn, #15C26A)' : 'var(--orn, #E8A020)'}`,
             color: 'var(--t1)',
           }}>
-            You are <b>{testResult.distance}m</b> from the pin.{' '}
+            You are <b>{far(testResult.distance)}</b> from the pin.{' '}
             {testResult.inside
               ? 'A staff member here COULD clock in.'
               : 'A staff member here would be REFUSED.'}
-            <span style={{ color: 'var(--t3)' }}> (reading accurate to about {testResult.accuracy}m)</span>
+            <span style={{ color: 'var(--t3)' }}> (reading accurate to about {far(testResult.accuracy)})</span>
           </div>
         )}
 
@@ -231,16 +258,18 @@ export default function WfGeofenceCard({ ctx, geofence, showToast, onSaved }) {
         <div>
           <div style={labelStyle}>How far from the pin still counts as at work</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 6 }}>
+            {us ? <FeetBox metres={radius} saved={g.radius_m ?? null} onMetres={setRadius} /> : <>
             <input type="range" min="50" max="500" step="10" value={radius}
               onChange={e => setRadius(Number(e.target.value))} style={{ flex: 1 }} />
             <input type="number" min="50" max="2000" value={radius}
               onChange={e => setRadius(Math.min(2000, Math.max(50, Number(e.target.value) || 150)))}
               style={{ ...inputStyle, width: 90 }} />
             <span style={{ fontSize:16, color: 'var(--t3)' }}>{activeWord('metres')}</span>
+            </>}
           </div>
           <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 6 }}>
             The green circle is what counts as at work. Check it covers your staff entrance but not
-            the pub next door. 150m is a sensible start.
+            the {us ? 'bar' : 'pub'} next door. {us ? `500 feet is a sensible start. The smallest is ${FENCE_MIN_FT} feet, as a phone can be that far out.` : '150m is a sensible start.'}
           </div>
         </div>
 

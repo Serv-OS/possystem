@@ -473,7 +473,7 @@ function ShiftsTab({ snap, onChanged }) {
             <label style={{ display: 'block', marginBottom: 12 }}>
               <span style={{ display: 'block', fontSize: 11, fontWeight: 700, color: 'var(--t3)', marginBottom: 5, letterSpacing: '.04em', textTransform: 'uppercase' }}>Type</span>
               <select value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))} style={{ width: '100%', padding: '12px 14px', borderRadius: 12, border: '1px solid var(--bdr)', background: 'var(--bg2)', color: 'var(--t1)', fontSize: 15, fontFamily: 'inherit' }}>
-                <option value="holiday">{holidayWord(snap?.region)}</option><option value="unpaid">Unpaid leave</option><option value="sick">Sick</option><option value="parental">Parental</option>
+                <option value="holiday">{holidayWord(snap?.region)}</option><option value="unpaid">{venueWord('Unpaid leave', snap?.region)}</option><option value="sick">Sick</option><option value="parental">Parental</option>
               </select>
             </label>
             <Field label="First day" type="date" value={form.from} onChange={e => setForm(f => ({ ...f, from: e.target.value }))} />

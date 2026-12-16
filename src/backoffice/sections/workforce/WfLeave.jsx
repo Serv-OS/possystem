@@ -29,12 +29,12 @@ import { adjustProblem, transferProblem } from '../../../../supabase/functions/_
 // 5.12.91 (HR feedback batch 2, 24 Nov 2026): Part of the day with the site's own options, and patterns
 // staff have filed for future weeks. One copy of the rules with the staff-portal.
 import { partDayOptions, cleanOptions, dayWords, MAX_PART_DAY_OPTIONS, MAX_OPTION_LENGTH } from '../../../../supabase/functions/_shared/availabilityChoices.js';
-import { activeText, activeWord } from '../../../lib/venueWords.js';   // 5.12.311: UK and US words
+import { activeText, activeUsWords, activeWord } from '../../../lib/venueWords.js';   // 5.12.311: UK and US words
 
 // 5.12.57: built when the screen draws, for the venue it is on. It was built once when the file
 // loaded, so the tab kept the first venue's word after a switch between a UK and a US site.
 const tabsFor = (pack) => [
-  { key: 'leave', lbl: 'Leave requests', icon: 'note' },
+  { key: 'leave', lbl: activeWord('Leave requests'), icon: 'note' },
   { key: 'balances', lbl: `${holidayWord(pack)} balances`, icon: 'sun' },
   { key: 'avail', lbl: 'Availability', icon: 'status' },
 ];
@@ -124,7 +124,7 @@ export default function WfLeave({ ctx, staff = [], roles, sections, settings, sh
     try {
       const saved = await wf.saveTimeOff(optimistic, ctx?.locationId, ctx?.orgId);
       setLeave(prev => prev.map(l => l.id === optimistic.id ? saved : l));
-      showToast?.('Leave request submitted', 'success');
+      showToast?.(activeText('[[Leave request]] submitted'), 'success');
     } catch (e) {
       showToast?.(e.message || 'Could not submit request', 'error');
       setLeave(await wf.loadTimeOff(ctx?.locationId));
@@ -133,6 +133,7 @@ export default function WfLeave({ ctx, staff = [], roles, sections, settings, sh
 
   async function decide(id, status, paid, leaveDays) {
     const before = leave;
+    const what = activeUsWords() ? 'Time off' : 'Leave';   // 5.12.311
     setLeave(prev => prev.map(l => l.id === id ? { ...l, status } : l));
     try {
       // The decision runs SERVER-side (workforce-compute timeoff.decide): it
@@ -148,16 +149,16 @@ export default function WfLeave({ ctx, staff = [], roles, sections, settings, sh
       if (status === 'approved') {
         const balTxt = typeof res?.balance === 'number' ? ` — balance now ${res.balance}h` : '';
         // 5.12.57: the server says when PTO is off and the approval was made unpaid.
-        if (res?.note) showToast?.(`Leave approved (unpaid). ${res.note}`, 'info');
-        else showToast?.(`Leave approved (${paid ? 'paid' : 'unpaid'})${balTxt}`, res?.balance < 0 ? 'info' : 'success');
+        if (res?.note) showToast?.(`${what} approved (unpaid). ${res.note}`, 'info');
+        else showToast?.(`${what} approved (${paid ? 'paid' : 'unpaid'})${balTxt}`, res?.balance < 0 ? 'info' : 'success');
       } else {
-        showToast?.('Leave denied', 'success');
+        showToast?.(`${what} denied`, 'success');
       }
       // The ledger changed; reload both sides rather than guessing.
       const [lv, ac] = await Promise.all([wf.loadTimeOff(ctx?.locationId), wf.loadAccrual(ctx?.locationId)]);
       setLeave(lv || []); setAccrual(ac || []);
     } catch (e) {
-      showToast?.(`Leave NOT ${status === 'approved' ? 'approved' : 'denied'} — ${e.message || 'the change was rejected'}`, 'error');
+      showToast?.(`${what} NOT ${status === 'approved' ? 'approved' : 'denied'} — ${e.message || 'the change was rejected'}`, 'error');
       setLeave(before);
     }
   }
@@ -262,14 +263,14 @@ function LeaveSection({ pack, ptoOff = false, leave, staffById, roles, balances,
   const avgFor = (staffId) => avgHoursPerDay((timesheets || []).filter(t => t.staffId === staffId)) || 8;
   if (!leave.length) {
     return (
-      <EmptyState icon="note" title="No leave requests yet"
+      <EmptyState icon="note" title={activeText('No [[leave requests]] yet')}
         body={ukHoliday(pack) ? 'Holiday, sick and parental leave land here. Submit a request and managers can approve or deny it — approved holiday feeds rota coverage warnings.' : activeText('PTO, sick and parental leave land here. Submit a request and managers can approve or deny it. Approved time off feeds [[rota]] coverage warnings.')}
-        cta="Request leave" onCta={onRequest} />
+        cta={activeWord('Request leave')} onCta={onRequest} />
     );
   }
   return (
     <Card>
-      <Toolbar title="Leave requests" sub={`${leave.length} request${leave.length === 1 ? '' : 's'}`} action={<button className="btn btn-acc btn-sm" onClick={onRequest}><Icon name="plus" size={14} /> Request leave</button>} />
+      <Toolbar title={activeWord('Leave requests')} sub={`${leave.length} request${leave.length === 1 ? '' : 's'}`} action={<button className="btn btn-acc btn-sm" onClick={onRequest}><Icon name="plus" size={14} /> {activeWord('Request leave')}</button>} />
       <div style={{ overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead><tr>
@@ -337,14 +338,14 @@ function LeaveSection({ pack, ptoOff = false, leave, staffById, roles, balances,
                           )}
                           {isHoliday && (
                             <div className="mono" style={{ fontSize:15, color: after < 0 ? 'var(--amber)' : 'var(--t3)' }}>
-                              {split.length > 1 && <span style={{ fontWeight: 700 }}>{leaveDates.length} of {split.length} days are leave · </span>}
+                              {split.length > 1 && <span style={{ fontWeight: 700 }}>{leaveDates.length} of {split.length} days are {activeUsWords() ? 'time off' : 'leave'} · </span>}
                               {bal.toFixed(1)}h accrued · needs ~{reqHours.toFixed(0)}h
                               {' → '}
                               <span style={{ fontWeight: 700 }}>{after < 0 ? `${after.toFixed(1)}h OVERDRAWN` : `${after.toFixed(1)}h left`}</span>
                             </div>
                           )}
                           <div style={{ display: 'inline-flex', gap: 6 }}>
-                            <button className="btn btn-ghost btn-xs" title={ptoOff && isHoliday ? 'PTO is switched off (Workforce settings, Paid time off): approving makes this unpaid and nothing is deducted' : isHoliday ? (ukHoliday(pack) ? 'Approve — only the days marked green deduct from the holiday balance' : 'Approve: only the days marked green come off the PTO balance') : `Approve as paid leave (no ${hw} deduction)`}
+                            <button className="btn btn-ghost btn-xs" title={ptoOff && isHoliday ? 'PTO is switched off (Workforce settings, Paid time off): approving makes this unpaid and nothing is deducted' : isHoliday ? (ukHoliday(pack) ? 'Approve — only the days marked green deduct from the holiday balance' : 'Approve: only the days marked green come off the PTO balance') : activeUsWords() ? 'Approve with pay: nothing comes off the PTO balance' : `Approve as paid leave (no ${hw} deduction)`}
                               onClick={() => onDecide(l.id, 'approved', true, isHoliday ? leaveDates : undefined)}><Icon name="check" size={12} /> Paid</button>
                             <button className="btn btn-ghost btn-xs" title="Approve without pay — nothing is deducted"
                               onClick={() => onDecide(l.id, 'approved', false, isHoliday ? leaveDates : undefined)}><Icon name="check" size={12} /> Unpaid</button>
@@ -753,9 +754,11 @@ function AvailPeriod({ mode, anchor, setAnchor, startDow, todayIso, staff, roles
     ? localeDateString(new Date(first + 'T12:00:00'), { month: 'long', year: 'numeric' })
     : `${dayText(first, { year: false })} to ${dayText(last)}`;
   const thisPeriod = first && todayIso >= first && todayIso <= last;
+  // 5.12.311: "Away" in the narrow month cells, as "Off" there already means marked unavailable.
+  const ON_LEAVE = activeUsWords() ? { tone: 'grey', lbl: 'Time off', short: 'Away' } : { tone: 'grey', lbl: 'On leave', short: 'Leave' };
   const cell = (s, ymd) => {
     const a = availabilityOn({ avail, leave, staffId: s.id, ymd });
-    if (a.leave === 'approved') return { tone: 'grey', lbl: 'On leave', short: 'Leave' };
+    if (a.leave === 'approved') return ON_LEAVE;
     const st = PERIOD_STATES[a.state] || PERIOD_STATES.available;
     const lbl = a.state === 'partial' && a.note ? a.note : st.lbl;
     return { tone: st.tone, lbl, short: st.short, asked: a.leave === 'pending' };
@@ -813,10 +816,10 @@ function AvailPeriod({ mode, anchor, setAnchor, startDow, todayIso, staff, roles
         </table>
       </div>
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 12, fontSize:15, color: 'var(--t3)' }}>
-        {[...Object.values(PERIOD_STATES), { tone: 'grey', lbl: 'On leave', short: 'Leave' }].map(x => (
+        {[...Object.values(PERIOD_STATES), ON_LEAVE].map(x => (
           <span key={x.lbl} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Badge tone={x.tone}>{month ? x.short : x.lbl}</Badge>{month ? x.lbl : null}</span>
         ))}
-        <span><span style={{ color: 'var(--amber)' }}>Asked off</span> = a leave request not decided yet</span>
+        <span><span style={{ color: 'var(--amber)' }}>Asked off</span> = a {activeWord('leave request')} not decided yet</span>
       </div>
     </Card>
   );
@@ -893,7 +896,7 @@ function RequestModal({ pack, staff, roles, settings, word = 'holiday', onClose,
     <div className="modal-back" onClick={e => e.target === e.currentTarget && onClose()}>
       <div className="modal-box" style={{ maxWidth: 480 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-          <div style={{ fontSize: 17, fontWeight: 700 }}>Request leave</div>
+          <div style={{ fontSize: 17, fontWeight: 700 }}>{activeWord('Request leave')}</div>
           <button className="btn btn-ghost btn-sm" onClick={onClose}><Icon name="close" size={14} /></button>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>

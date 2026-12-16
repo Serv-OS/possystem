@@ -21,6 +21,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { cleanAnswers, exitSurveyCfg, answerRecipients, canReadAnswers, surveyState, exitSummary, inviteMessages, answersEmail, EXIT_LINK_DAYS } from '../_shared/exitSurvey.js';
 import { notifyStaff } from '../_shared/staffNotify.ts';
 import { localeDateString } from '../_shared/venueDates.js';
+import { venueText } from '../_shared/venueWords.js';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -125,7 +126,7 @@ Deno.serve(async (req) => {
         const ids = (links || []).map((l: any) => l.user_id);
         const { data: profs } = ids.length ? await admin.from('user_profiles').select('email, role').in('id', ids) : { data: [] };
         const to = answerRecipients(profs || [], cfg);
-        const msg = answersEmail({ name: staff?.name || 'A leaver', venueName: venue?.name || '', leftOn: dayText(staff?.leaver_date || null, venue?.currency || null), answers: checked.answers, boUrl: APP_BASE, venue: venue?.currency || null });
+        const msg = answersEmail({ name: staff?.name || venueText('A [[leaver]]', venue?.currency || null), venueName: venue?.name || '', leftOn: dayText(staff?.leaver_date || null, venue?.currency || null), answers: checked.answers, boUrl: APP_BASE, venue: venue?.currency || null });
         const sent = await Promise.all(to.map((e) => sendEmail(row.location_id, e, msg)));
         emailed = sent.filter(Boolean).length;
       } catch (e) { console.warn('[workforce-exit] answers email:', (e as Error)?.message); }

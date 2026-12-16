@@ -241,7 +241,7 @@ export default function WfOnboarding({ ctx, staff = [], leavers = [], roles, sec
 
       {tab === 'archived' ? (
         archivedCases.length === 0
-          ? <EmptyState icon="team" title="Nothing archived" body="When someone who was being onboarded is archived as a leaver, their onboarding moves here." />
+          ? <EmptyState icon="team" title="Nothing archived" body={activeUsWords() ? 'When someone who was being onboarded leaves and is archived, their onboarding moves here.' : 'When someone who was being onboarded is archived as a leaver, their onboarding moves here.'} />
           : archivedShown.length === 0
             ? <EmptyState icon="team" title="No match" body={noMatchWords(staffQuery)} />
             : <ArchivedCases cases={archivedShown} leaverById={leaverById} rolesMap={rolesMap} />
@@ -269,7 +269,7 @@ function ArchivedCases({ cases, leaverById, rolesMap }) {
   return (
     <Card style={{ padding: 0, overflow: 'hidden' }}>
       <div style={{ padding: '12px 16px', fontSize:16, color: 'var(--t3)', borderBottom: '1px solid var(--bdr)', lineHeight: 1.5 }}>
-        These people have left, so their onboarding is closed. To bring someone back, reinstate them from Workforce, Staff, Leavers: their onboarding returns to the lists above.
+        These people have left, so their onboarding is closed. To bring someone back, reinstate them from Workforce, Staff, {activeWord('Leavers')}: their onboarding returns to the lists above.
       </div>
       {cases.map(c => {
         const m = leaverById[c.staffId] || null;

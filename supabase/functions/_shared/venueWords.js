@@ -38,6 +38,14 @@ export const WORD_PAIRS = Object.freeze([
   ['sort code', 'routing number', 'sort codes', 'routing numbers'],
   ['surname', 'last name', 'surnames', 'last names'],
   ['fortnightly', 'every two weeks'],
+  // Time off, people who have left and contracts. Our pick of 16 Dec 2026, not yet Peter's: this block
+  // and the words marked with it are one commit, so any of them can be taken out.
+  ['leave request', 'time off request', 'leave requests', 'time off requests'],
+  ['request leave', 'request time off'],
+  ['approved leave', 'approved time off'],
+  ['unpaid leave', 'unpaid time off'],
+  ['leaver', 'former employee', 'leavers', 'former employees'],
+  ['zero hours', 'variable hours'],
   // Places
   ['postcode', 'ZIP code', 'postcodes', 'ZIP codes'],
   ['county', 'state', 'counties', 'states'],

@@ -13,7 +13,7 @@ import { activeRegionPack } from '../../../lib/regionPack';
 // 5.12.57: at a US venue managers, supervisors and exempt positions cannot share the tip pool (FLSA).
 import { tipPoolExclusion, tipPoolExclusionWords } from '../../../../supabase/functions/_shared/usTipPool.js';
 import { tipWeightName } from '../../../staff/payLaw';
-import { activeText } from '../../../lib/venueWords.js';   // 5.12.311: UK and US words
+import { activeText, activeWordsIn } from '../../../lib/venueWords.js';   // 5.12.311: UK and US words
 import { dateNumeric } from '../../../lib/venueDates';
 
 const PAY_TYPES = [
@@ -361,7 +361,7 @@ function RoleEditor({ role, busy, pack = activeRegionPack(), poolOut = () => nul
                 {weekRefused && <div style={{ fontSize:15, color: 'var(--red)', marginTop: 5 }}>{SALARY_WEEK_WORDS}</div>}
               </div>
             ) : (
-              <div style={{ flex: 1, fontSize:15, color: 'var(--t4)', alignSelf: 'flex-end', paddingBottom: 8 }}>{ZERO_HOURS_WORDS}</div>
+              <div style={{ flex: 1, fontSize:15, color: 'var(--t4)', alignSelf: 'flex-end', paddingBottom: 8 }}>{activeWordsIn(ZERO_HOURS_WORDS, ['Zero hours'])}</div>
             )}
           </div>
 

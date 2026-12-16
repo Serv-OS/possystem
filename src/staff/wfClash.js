@@ -13,7 +13,7 @@
 // that week), so the row in effect on the date is picked by availabilityWhen.js, shared with the
 // staff portal.
 import { availabilityInEffect, availabilityRowsOf } from '../../supabase/functions/_shared/availabilityWhen.js';
-import { usWords } from '../../supabase/functions/_shared/venueWords.js';
+import { usWords, venueWordsIn } from '../../supabase/functions/_shared/venueWords.js';
 
 // ── time helpers ────────────────────────────────────────────────────────────
 export const toMins = hhmm => { const [h, m] = String(hhmm || '0:0').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
@@ -71,7 +71,7 @@ export function clashWarnings({ staffName, staffId, dateIso, timeOff, availabili
   const out = [];
   const first = (staffName || 'They').split(' ')[0];
   const leave = approvedLeaveOn(timeOff, staffId, dateIso);
-  if (leave) out.push(`${first} is ${usWords(venue) && leave.type === 'holiday' ? 'off' : LEAVE_LBL[leave.type] || 'on approved leave'} that day`);
+  if (leave) out.push(`${first} is ${usWords(venue) && leave.type === 'holiday' ? 'off' : venueWordsIn(LEAVE_LBL[leave.type] || 'on approved leave', ['approved leave', 'unpaid leave'], venue)} that day`);
   if (availabilityOn(availability, staffId, dateIso) === 'unavailable') {
     out.push(`${first} is marked unavailable on ${DAY_PLURAL[dayIdx(dateIso)]}`);
   }

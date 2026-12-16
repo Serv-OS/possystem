@@ -26,8 +26,9 @@ import { templatesForVenue } from './docTemplates';
 import { loadSiteRates } from './privateDetails';
 import { pinMessage } from './pinRules';
 import { personKey, payrollNumberPlan } from '../../supabase/functions/_shared/payrollEmployers.js';
-import { activeText } from '../lib/venueWords.js';
+import { activeText, activeWord } from '../lib/venueWords.js';
 import { siteCurrency } from '../lib/locationTime';
+import { fenceToSave } from '../../supabase/functions/_shared/venueDistance.js';
 
 const orgCache = {};
 
@@ -421,7 +422,7 @@ export async function softDeleteStaff(id) {
   // .select() so an RLS-blocked update can't "succeed" against 0 rows — the
   // person would vanish from the list and be back on the next refresh.
   const { data, error } = await supabase.from('wf_staff').update({ status: 'leaver', leaver_date: today }).eq('id', id).select('id');
-  checkWrite('staff leaver', error || (!data?.length ? new Error('Marking them as a leaver matched 0 rows — RLS blocked it, or the record is gone') : null));
+  checkWrite('staff leaver', error || (!data?.length ? new Error(activeText('Marking them as a [[leaver]] matched 0 rows — RLS blocked it, or the record is gone')) : null));
 }
 export async function markPosUser(staffId, posUserId, reason = 'Workforce: set up on the POS') {
   if (isMock || !supabase) { const a = lsGet('staff'); const i = a.findIndex(x => x.id === staffId); if (i >= 0) { a[i].posUserId = posUserId; lsSet('staff', a); } return; }
@@ -654,7 +655,7 @@ export async function saveClockGeofence(patch, locationId, orgId) {
     lat: patch.lat == null ? null : Number(patch.lat),
     lng: patch.lng == null ? null : Number(patch.lng),
     // Floor of 50m: below that honest staff get refused on ordinary GPS drift.
-    radius_m: Math.min(2000, Math.max(50, parseInt(patch.radius_m, 10) || 150)),
+    radius_m: fenceToSave(patch.radius_m, getActiveCurrencyCode()),   // metres; 5.12.311: to the centimetre at a US venue, which types feet
     accuracy_ceiling_m: Math.min(500, Math.max(20, parseInt(patch.accuracy_ceiling_m, 10) || 100)),
     // Independent of the fence: a till is inside the venue by definition, so
     // this works whether or not phone clocking is switched on.
@@ -1213,12 +1214,15 @@ export function mergeTemplate(body, vars) {
   return String(body || '').replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_, k) => (vars[k] != null && vars[k] !== '' ? String(vars[k]) : '—'));
 }
 
+/** A contract type in words. The stored key (zeroHours) never changes; a US venue reads Variable hours. */
+const CONTRACT_LABEL = { zeroHours: 'Zero hours', partTime: 'Part time', fullTime: 'Full time', salaried: 'Salaried' };
+export const contractWord = (key) => (CONTRACT_LABEL[key] ? activeWord(CONTRACT_LABEL[key]) : key);
+
 /** Build the merge variables for a staff member. */
 export function templateVars(staff, role, businessName) {
   // v5.11.101: the venue's money (a UK venue reads "£12.50 per hour" as before).
   const rate = staff.rateOverride != null && staff.rateOverride !== '' ? `${venueMoney(staff.rateOverride, 2)} per hour`
     : (role?.rate != null ? `${venueMoney(role.rate, 2)} per hour` : (role?.salary ? `${venueMoney(role.salary, 0)} per year` : 'to be confirmed'));
-  const ctMap = { zeroHours: 'Zero hours', partTime: 'Part time', fullTime: 'Full time', salaried: 'Salaried' };
   // 5.12.57: contract dates the venue's way ("1 July 2026" UK as before, "July 1, 2026" US), and today
   // is the venue's day, not the laptop's
   const longDay = { day: 'numeric', month: 'long', year: 'numeric' };
@@ -1228,7 +1232,7 @@ export function templateVars(staff, role, businessName) {
     full_name: staff.name || '',
     position: role?.lbl || staff.role || 'team member',
     rate,
-    contract_type: ctMap[staff.contractType] || staff.contractType || '—',
+    contract_type: contractWord(staff.contractType) || '—',
     start_date: staff.startDate ? localeDateString(new Date(staff.startDate + 'T00:00:00'), longDay) : 'to be confirmed',
     weekly_hours: staff.weeklyHoursTarget || staff.contractedWeek || '—',
     business_name: businessName || 'our team',

@@ -575,7 +575,7 @@ export function pickVenues(arg, allowed, { allowAll = false, defaultId = null, n
 
 // ── the prompt ───────────────────────────────────────────────────────────────────────────────
 
-const US_WORDS = '"schedule", never "rota"; "time off" or "PTO", never "holiday"; "tip pool", never "tronc"; "labor"; "check", never "bill", for what a guest pays; "pickup" and "to go"; "sales tax", never "VAT". Write dates like Dec 16 and times like 4:30 PM';
+const US_WORDS = '"schedule", never "rota"; "time off" or "PTO", never "holiday"; "time off request", never "leave request"; "former employee", never "leaver"; "tip pool", never "tronc"; "labor"; "check", never "bill", for what a guest pays; "pickup" and "to go"; "sales tax", never "VAT". Write dates like Dec 16 and times like 4:30 PM';
 /**
  * Which English the AI writes (5.12.311). Every venue in the US: US English and US words. Venues in two
  * countries: UK English, with the US words for an answer about a US venue. Otherwise the line it always had.

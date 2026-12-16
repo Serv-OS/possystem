@@ -29,7 +29,7 @@ import { plannedPremium } from '../../../../supabase/functions/_shared/payPremiu
 import { activeCountry, activeRegionPack } from '../../../lib/regionPack';
 import { mapLinkedShifts, otherSiteClash, otherSiteClashWords, weekHoursLine, asRuleShifts } from '../../../staff/crossSiteRota';
 import { dayTotals, weekTotals, personWeek, hoursWords } from '../../../staff/rotaTotals';
-import { activeText, activeWord, venueText } from '../../../lib/venueWords.js';   // 5.12.311: UK and US words
+import { activeText, activeWord, activeWordsIn, venueText } from '../../../lib/venueWords.js';   // 5.12.311: UK and US words
 import { getActiveCurrencyCode } from '../../../lib/currency';
 
 const GRP_ORDER = ['mgmt', 'bar', 'floor', 'kitchen', 'door'];
@@ -1107,8 +1107,8 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
         <button className="btn btn-ghost btn-xs" onClick={() => setAiReport(null)}>Dismiss</button>
       </div>
       {aiReport.note && <div>{aiReport.note}</div>}
-      <div>Rules applied: inside opening hours, standard shifts, availability, approved leave, no more than {aiReport.rules.maxDaysInRow} days in a row, at least {aiReport.rules.minRestHours} hours rest, weekly hours.</div>
-      {!!aiReport.rejected.length && <div>AI suggestions discarded: {aiReport.rejected.map(r => `${r.n} ${r.reason}`).join(' · ')}.</div>}
+      <div>Rules applied: inside opening hours, standard shifts, availability, {activeWord('approved leave')}, no more than {aiReport.rules.maxDaysInRow} days in a row, at least {aiReport.rules.minRestHours} hours rest, weekly hours.</div>
+      {!!aiReport.rejected.length && <div>AI suggestions discarded: {aiReport.rejected.map(r => `${r.n} ${activeWordsIn(r.reason, ['approved leave'])}`).join(' · ')}.</div>}
       {!!aiReport.gaps.length && <div style={{ color: 'var(--red)', fontWeight: 700 }}>Still short of minimum cover: {aiReport.gaps.slice(0, 8).map(g => `${g.section} ${g.date.slice(5)} (${g.short})`).join(' · ')}{aiReport.gaps.length > 8 ? ` and ${aiReport.gaps.length - 8} more` : ''}. Nobody eligible was free.</div>}
     </div>
   ) : null;
@@ -1169,7 +1169,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
           title="Fill every empty day with the forecast learned from the last 8 weeks of sales. You can type over any day.">
           <Icon name="sparkle" size={14} /> AI forecast
         </button>
-        <button className="btn btn-ghost btn-sm" disabled={aiBusy || publishing} onClick={buildWithAI} title={activeText('Builds a draft [[rota]] inside your opening hours, from your standard shifts, respecting availability, approved leave, rest and days in a row, to your [[labour]] target')}>
+        <button className="btn btn-ghost btn-sm" disabled={aiBusy || publishing} onClick={buildWithAI} title={activeText('Builds a draft [[rota]] inside your opening hours, from your standard shifts, respecting availability, [[approved leave]], rest and days in a row, to your [[labour]] target')}>
           <Icon name="sparkle" size={14} /> {aiBusy ? 'Building…' : 'Build with AI'}
         </button>
         <button className="btn btn-acc btn-sm" disabled={publishing || (!draftIds.length && !rotaChanges.length)} onClick={publish} title={rotaChanges.length ? activeText(`${rotaChanges.length} change${rotaChanges.length === 1 ? '' : 's'} to the published [[rota]] not sent yet`) : undefined}>

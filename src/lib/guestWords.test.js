@@ -152,6 +152,7 @@ const ALLOWED = [
   [`${W}WfPayroll.jsx`, 'Surname', 1, 'the UK bank file: a US venue leaves for exportUsCsv first'],
   [`${W}WfPayroll.jsx`, 'Holiday', 8, 'the UK bank file: a US venue leaves for exportUsCsv first'],
   [`${W}WfPayroll.jsx`, 'Sort code', 1, 'the UK bank file: a US venue leaves for exportUsCsv first'],
+  [`${W}WfPay.jsx`, 'Contract (Zero hours', 1, 'a fixed line: activeWordsIn changes it where it is drawn'],
   [`${W}WfRota.jsx`, 'Rota changed after publishing', 1, 'a saved audit line, the same at every venue'],
   [`${W}WfRota.jsx`, 'rota change(s) for', 1, 'a saved audit line, the same at every venue'],
   [`${W}WfRota.jsx`, 'Build a one-week rota.', 1, 'what the AI model is sent, never shown'],
@@ -175,6 +176,10 @@ const ALLOWED = [
   ['src/staff/docTemplates.js', 'STATEMENT OF MAIN TERMS', 1, 'the UK contract, never offered at a US venue'],
   ['src/staff/payLaw.js', 'Tronc', 2, 'the UK side: the same line gives Tip pool to a US venue'],
   ['src/staff/timesheetHistory.js', 'ota', 3, 'a list of names: fieldLabel changes it for a US venue'],
+  ['src/staff/rotaRules.js', 'on approved leave', 1, 'a reason: the Schedule page changes it where it is drawn'],
+  ['src/staff/wfData.js', 'staff leaver', 1, 'the name of a save that no screen calls now'],
+  ['src/staff/wfData.js', 'Zero hours', 1, 'a list of names: contractWord changes it for a US venue'],
+  ['src/staff/wfClash.js', 'on unpaid leave', 1, 'a list of names: clashWarnings changes it for a US venue'],
   ['src/staff/wfClash.js', 'on holiday', 1, 'clashWarnings says on time off at a US venue'],
   ['src/surfaces/StaffSurface.jsx', 'holiday', 1, 'the saved leave type, never shown'],
   ['src/lib/hq/data.js', 'cash back in the safe', 1, 'a saved ledger note, the same at every venue'],
@@ -210,7 +215,7 @@ const ALLOWED = [
   [`${S}_shared/aiActions.js`, 'The JSON names stay', 1, 'the shape the AI model must answer in'],
   [`${S}_shared/aiActions.js`, 'bullets: 3 to 6', 3, 'what the AI model is told, never shown'],
   [`${S}_shared/aiAssistantCore.js`, 'net sales (after discounts', 6, 'what the AI model is told, never shown'],
-  [`${S}_shared/aiAssistantCore.js`, 'never "rota"', 5, 'the list of words the AI must not use at a US venue'],
+  [`${S}_shared/aiAssistantCore.js`, 'never "rota"', 7, 'the list of words the AI must not use at a US venue'],
   [`${S}_shared/aiAssistantCore.js`, 'This person may not see', 2, 'what the AI model is told, never shown'],
   [`${S}_shared/aiSpend.js`, 'Build rota with AI', 1, 'a list of names: the AI panels change it where it is drawn'],
   [`${S}_shared/aiVenueTools.js`, 'Orders waiting now', 1, 'what the AI model is told, never shown'],
@@ -342,6 +347,15 @@ test('the staff words: one of each kind is caught, on a screen, in a text, an em
   assert.deepEqual(words('const a = <label>Surname</label>;'), ['Surname']);
   assert.deepEqual(words("const a = { label: 'Paid fortnightly' };"), ['fortnightly']);
   assert.deepEqual(words('const a = <b>Labour %</b>;'), ['Labour']);
+  assert.deepEqual(words('const a = <button>Request leave</button>;'), ['Request leave']);
+  assert.deepEqual(words("const a = { key: 'leave', lbl: 'Leave requests' };"), ['Leave requests']);
+  assert.deepEqual(words('const a = <div>Rules applied: availability, approved leave, rest.</div>;'), ['approved leave']);
+  assert.deepEqual(words('const a = <option value="unpaid">Unpaid leave</option>;'), ['Unpaid leave']);
+  assert.deepEqual(words("confirm(`Archive ${name} as a leaver?`);"), ['leaver']);
+  assert.deepEqual(words("const tabs = [['leavers', `Leavers (${n})`]];"), ['Leavers']);
+  assert.deepEqual(words('const a = <option value="zeroHours">Zero hours</option>;'), ['Zero hours']);
+  assert.deepEqual(words("if (s.status === 'leaver' || tab === 'leavers' || s.contractType === 'zeroHours') go();"), [], 'saved values and keys');
+  assert.deepEqual(words('const a = <p>Sick and parental leave always go through.</p>;'), [], 'what the US says too');
   assert.deepEqual(words("db.from('activity_events').insert({ kind: 'rota', title: 'Asked for a shift', body: 'Open the Rota' });"), ['Rota'], 'a line saved for a person to read');
   assert.deepEqual(words("db.from('wf_time_off').insert({ type: 'holiday', status: 'cancelled' });"), [], 'a saved value');
   // handed to the list, or not a word at all

@@ -14,7 +14,7 @@
 //
 // PURE: no imports. Times are the venue's wall clock: dates 'YYYY-MM-DD', times 'HH:MM'.
 
-import { venueText, venueWord } from './venueWords.js';
+import { usWords, venueText, venueWord } from './venueWords.js';
 import { hhmmText } from './venueDates.js';
 
 export const SWAP_MODES = ['manager', 'instant'];
@@ -87,7 +87,7 @@ export const PROBLEM_WORDS = {
   offered_elsewhere: 'This shift was offered to someone else.',
   taken: 'Someone has already asked for this shift. A manager is deciding.',
   overlap: 'It overlaps another of your shifts.',
-  leave: 'You are booked off on leave that day.',
+  leave: 'You are booked off on leave that day.',   // shown through bookedOff, which knows the venue
   unavailable: 'You marked yourself unavailable that day. Change your availability first.',
   hours_cap: 'That would take you over the most hours a week.',
   not_yours: 'That is not your shift or your request.',
@@ -102,6 +102,9 @@ export const PROBLEM_WORDS = {
 };
 
 const notPublished = (country) => venueText('This shift is not on the published [[rota]].', { country });
+const bookedOff = (country, who = 'staff') => (usWords({ country })
+  ? `${who === 'manager' ? 'They' : 'You'} have approved time off that day.`
+  : (who === 'manager' ? MANAGER_WORDS : PROBLEM_WORDS).leave);
 
 /** The same codes in a manager's words (about the person who asked, not to them). */
 export const MANAGER_WORDS = {
@@ -119,6 +122,7 @@ export const MANAGER_WORDS = {
 
 /** The words for a code, for an answer from the database. who: 'staff' (default) or 'manager'. */
 export function problemText(code, who = 'staff', country = 'UK') {
+  if (code === 'leave') return bookedOff(country, who);
   if (who === 'manager' && MANAGER_WORDS[code]) return MANAGER_WORDS[code];
   if (code === 'not_published') return notPublished(country);
   return PROBLEM_WORDS[code] || 'That could not be done. Refresh and try again.';
@@ -181,7 +185,7 @@ export function claimProblem(c) {
     if (s0 < b1 && b0 < s1) return { code: 'overlap', text: `It overlaps your shift on ${shiftWords(o, country)}${o.site ? ` at ${o.site}` : ''}.` };
   }
   const leave = (c.leave || []).find(l => l.status === 'approved' && l.startDate <= shift.date && shift.date <= l.endDate);
-  if (leave) return { code: 'leave', text: 'You are booked off on leave that day.' };
+  if (leave) return { code: 'leave', text: bookedOff(country) };
   const state = (c.availability?.perDay || []).find(x => Number(x.day) === dayIdx(shift.date))?.state;
   if (state === 'unavailable') {
     return { code: 'unavailable', text: `You marked yourself unavailable on ${DOW[dayIdx(shift.date)]}. Change your availability first.` };

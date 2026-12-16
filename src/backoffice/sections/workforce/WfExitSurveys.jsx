@@ -13,6 +13,7 @@ import * as wf from '../../../staff/wfData';
 import { localeDateString } from '../../../lib/venueDates';
 import { exitSurveyCfg, badEmails, parseEmails, reasonWords, EXIT_RATINGS, YES_MAYBE_NO } from '../../../../supabase/functions/_shared/exitSurvey.js';
 import { getActiveCurrencyCode } from '../../../lib/currency';
+import { activeUsWords, activeWord } from '../../../lib/venueWords.js';   // 5.12.311: UK and US words
 
 const day = (iso) => (iso ? localeDateString(new Date(iso), { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 const ynm = (v) => YES_MAYBE_NO.find((x) => x.key === v)?.label || 'Not answered';
@@ -43,19 +44,19 @@ export function ExitSurveySettingsCard({ ctx, settings, showToast, onSettingsSav
     <Card>
       <div style={{ fontSize: 15, fontWeight: 700 }}>Exit surveys</div>
       <div style={{ fontSize:16, color: 'var(--t3)', marginTop: 2, lineHeight: 1.6, maxWidth: 560 }}>
-        When you archive someone as a leaver, they are sent a 2 minute survey by email and text (and the staff app, if they have it): why they left, a few ratings, and what you could do better. Their answers are emailed to the people below and kept under Staff, Leavers.
+        When you archive someone {activeUsWords() ? 'who has left' : 'as a leaver'}, they are sent a 2 minute survey by email and text (and the staff app, if they have it): why they left, a few ratings, and what you could do better. Their answers are emailed to the people below and kept under Staff, {activeWord('Leavers')}.
       </div>
       <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginTop: 14, cursor: 'pointer' }}>
         <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} style={{ marginTop: 3 }} data-testid="exit-survey-enabled" />
         <span><span style={{ fontWeight: 600 }}>Send an exit survey when someone leaves</span>
-          <span style={{ display: 'block', fontSize:15, color: 'var(--t3)', marginTop: 2 }}>Off means nothing is sent automatically. You can still send one by hand from Staff, Leavers.</span></span>
+          <span style={{ display: 'block', fontSize:15, color: 'var(--t3)', marginTop: 2 }}>Off means nothing is sent automatically. You can still send one by hand from Staff, {activeWord('Leavers')}.</span></span>
       </label>
       <div style={{ marginTop: 14, fontSize:17, fontWeight: 600 }}>Who gets the answers</div>
       <div style={{ fontSize:16, color: 'var(--t3)', marginTop: 4 }}>The owner always does.</div>
       <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginTop: 10, cursor: 'pointer' }}>
         <input type="checkbox" checked={managersGet} onChange={(e) => setManagersGet(e.target.checked)} style={{ marginTop: 3 }} />
         <span><span style={{ fontWeight: 600 }}>Site managers too</span>
-          <span style={{ display: 'block', fontSize:15, color: 'var(--t3)', marginTop: 2 }}>Managers are emailed the answers and can read them in Back Office. Leave this off if leavers may be talking about their manager.</span></span>
+          <span style={{ display: 'block', fontSize:15, color: 'var(--t3)', marginTop: 2 }}>Managers are emailed the answers and can read them in Back Office. Leave this off if {activeWord('leavers')} may be talking about their manager.</span></span>
       </label>
       <div style={{ marginTop: 12, maxWidth: 520 }}>
         <label style={labelStyle} htmlFor="exit-extra">Also email (for example your head office people team)</label>
@@ -81,7 +82,7 @@ export function ExitSummaryCard({ data }) {
         <div style={{ fontSize:16, color: 'var(--t3)' }}>{s.answered} of {s.sent} surveys answered ({pct(s.responseRate)})</div>
       </div>
       {total === 0 ? (
-        <div style={{ fontSize:16, color: 'var(--t3)', marginTop: 10 }}>No answers yet. They show here as leavers reply.</div>
+        <div style={{ fontSize:16, color: 'var(--t3)', marginTop: 10 }}>No answers yet. They show here as {activeWord('leavers')} reply.</div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 18, marginTop: 12 }}>
           <div>
@@ -147,7 +148,7 @@ export function ExitAnswersModal({ person, survey, onClose }) {
   return (
     <div className="modal-back" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal-box" style={{ maxWidth: 560 }}>
-        <div style={{ fontSize: 17, fontWeight: 700 }}>Exit survey: {person?.name || 'leaver'}</div>
+        <div style={{ fontSize: 17, fontWeight: 700 }}>Exit survey: {person?.name || activeWord('leaver')}</div>
         <div style={{ fontSize:16, color: 'var(--t3)', marginTop: 4 }}>Answered {day(survey?.completedAt)}</div>
         <div style={{ marginTop: 14, display: 'grid', gap: 0 }}>
           {rows.map(([k, v]) => (

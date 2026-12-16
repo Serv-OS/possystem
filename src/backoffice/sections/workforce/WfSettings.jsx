@@ -545,7 +545,7 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
         <div style={{ marginTop: 18, padding: '14px 16px', borderRadius: 12, background: 'var(--inset)', border: '1px solid var(--inset-border)' }}>
           <div style={{ fontSize:17, fontWeight: 700, marginBottom: 4 }}>Shift claims and swaps</div>
           <div style={{ fontSize:15, color: 'var(--t3)', lineHeight: 1.6, marginBottom: 10 }}>
-            Staff claim open shifts and say when they cannot do a shift from the staff app. The checks always run: their position, no overlap with their other shifts, not on approved leave, not marked unavailable that day, and the hours cap below. The first claim wins.
+            Staff claim open shifts and say when they cannot do a shift from the staff app. The checks always run: their position, no overlap with their other shifts, not on {activeWord('approved leave')}, not marked unavailable that day, and the hours cap below. The first claim wins.
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14 }}>
             <div>
@@ -890,7 +890,7 @@ function TemplateList({ title, list, onEdit, onRemove }) {
           <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '9px 11px', borderRadius: 10, background: 'var(--inset)', border: '1px solid var(--inset-border)' }}>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize:17, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.name}{t.builtin && <span style={{ marginLeft: 6, fontSize:15, color: 'var(--t4)', fontFamily: 'var(--font-mono)' }}>BUILT-IN</span>}</div>
-              {t.contractType && <div style={{ fontSize:15, color: 'var(--t4)' }}>For {t.contractType}</div>}
+              {t.contractType && <div style={{ fontSize:15, color: 'var(--t4)' }}>For {activeUsWords() ? wf.contractWord(t.contractType) : t.contractType}</div>}
             </div>
             <button className="btn btn-ghost btn-xs" onClick={() => onEdit(t.builtin ? { ...t, id: undefined, builtin: false, name: t.name + ' (copy)' } : t)}>{t.builtin ? 'Duplicate' : 'Edit'}</button>
             {!t.builtin && <button className="btn btn-ghost btn-xs" onClick={() => onRemove(t)} title="Delete"><Icon name="close" size={12} /></button>}
@@ -954,7 +954,7 @@ function TemplateEditor({ tpl, onClose, onSave }) {
         <div style={{ display: 'grid', gridTemplateColumns: f.kind === 'contract' ? '2fr 1fr 1.4fr' : '2fr 1fr', gap: 12, padding: '14px 24px 0' }}>
           <div><label style={labelStyle}>Name</label><input style={inputStyle} value={f.name} onChange={e => set('name', e.target.value)} placeholder="e.g. Part time contract" /></div>
           <div><label style={labelStyle}>Type</label><select style={inputStyle} value={f.kind} onChange={e => set('kind', e.target.value)}><option value="offer">Offer letter</option><option value="contract">Contract</option></select></div>
-          {f.kind === 'contract' && <div><label style={labelStyle}>Applies to (optional)</label><select style={inputStyle} value={f.contractType} onChange={e => set('contractType', e.target.value)}><option value="">Any contract type</option><option value="zeroHours">Zero hours</option><option value="partTime">Part time</option><option value="fullTime">Full time</option><option value="salaried">Salaried</option></select></div>}
+          {f.kind === 'contract' && <div><label style={labelStyle}>Applies to (optional)</label><select style={inputStyle} value={f.contractType} onChange={e => set('contractType', e.target.value)}><option value="">Any contract type</option><option value="zeroHours">{activeWord('Zero hours')}</option><option value="partTime">Part time</option><option value="fullTime">Full time</option><option value="salaried">Salaried</option></select></div>}
         </div>
         {fileMsg && <div style={{ margin: '10px 24px 0', fontSize: 16, fontWeight: 600, color: fileMsg.bad ? 'var(--red)' : 'var(--acc)' }}>{fileMsg.text}</div>}
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, padding: '12px 24px 0' }}>
