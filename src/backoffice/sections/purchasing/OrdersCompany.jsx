@@ -15,8 +15,9 @@ import { PageHead, TableWrap, Th, Td, Pill, Btn, Segmented, ShowMore, ErrorLine,
 import { usePaged, useSiteZones } from './usePaged';
 import { sendOrderEmail } from './orderActions';
 import OrderDetailPane from './OrderDetailPane';
+import { activeWord } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
-const STATUSES = [{ value: 'all', label: 'All' }, { value: 'DRAFT', label: 'Draft' }, { value: 'SENT', label: 'Sent' }, { value: 'PARTIAL', label: 'Part received' }, { value: 'RECEIVED', label: 'Received' }, { value: 'CANCELLED', label: 'Cancelled' }];
+const STATUSES = [{ value: 'all', label: 'All' }, { value: 'DRAFT', label: 'Draft' }, { value: 'SENT', label: 'Sent' }, { value: 'PARTIAL', label: 'Part received' }, { value: 'RECEIVED', label: 'Received' }, { value: 'CANCELLED', get label() { return activeWord('Cancelled'); } }];
 
 export default function OrdersCompany({ orgCtx = null }) {
   const sc = useStockScope();

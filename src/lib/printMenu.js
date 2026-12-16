@@ -20,6 +20,7 @@ import { dietaryBadges } from './dietary.js';
 // shows calories (the figures come from the stock recipe linked at this site).
 // 5.12.57: the browser wrapper, so a US venue prints 'Cal' and the FDA calorie line.
 import { kcalWords, kcalNote } from './menuStockFacts.js';
+import { activeText } from './venueWords.js';   // 5.12.314: UK and US words
 
 export const PRINT_FONTS = {
   serif:      { label: 'Elegant serif',  css: "Georgia, 'Times New Roman', serif" },
@@ -55,7 +56,7 @@ export const DEFAULT_PRINT_CONFIG = {
   sectionGap: 12,            // px — vertical space below each category block
   columnGap: 16,             // px — space between columns
   allergenNote: { show: true, text: 'Allergen information: please speak to a member of staff before ordering. All 14 major allergens are handled in our kitchen and we cannot guarantee any dish is free from traces.' },
-  serviceNote:  { show: false, text: 'A discretionary 12.5% service charge is added to your bill; 100% goes to the team.' },
+  serviceNote:  { show: false, get text() { return activeText('A discretionary 12.5% service charge is added to your [[bill]]; 100% goes to the team.'); } },
   footer: '',                // free footer line (e.g. address / phone / website)
 };
 

@@ -33,6 +33,7 @@
 // Pure (no database, no store), so node:test proves the rules.
 
 import { UK_DEFAULT_RATES } from './tax.js';
+import { taxText } from './taxWords.js';
 
 const same = (a, b) => a != null && b != null && String(a) === String(b);
 const msgOf = (e) => (e && (e.message || e.details)) || (e ? String(e) : 'unknown error');
@@ -329,7 +330,7 @@ export function noTaxRatesAlert({ trusted = false, rateCount = 0, hasProfiles = 
     title: 'This venue has no tax rates',
     body: uk
       ? 'Sales here are recording no VAT. In Back Office open Tax & VAT and press Seed UK rates, then Push to POS.'
-      : 'Sales here are recording no sales tax. In Back Office open Tax & VAT and set up this venue\'s tax profiles (or Seed US rates), then Push to POS.',
+      : taxText('Sales here are recording no sales tax. In Back Office open Tax & VAT and set up this venue\'s tax profiles (or Seed US rates), then Push to POS.', currency),
   };
 }
 

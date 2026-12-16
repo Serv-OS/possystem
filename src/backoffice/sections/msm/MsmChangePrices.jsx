@@ -33,7 +33,7 @@ import { Btn, Modal, Segmented, SiteChecklist, Field, Notice, Pill, WindowedList
 import { ui, money } from './msmStyle';
 import { currencySymbol } from '../../../lib/currency';
 import { draftCount } from '../../../lib/msm/msmStatus';
-import { activeUsWords } from '../../../lib/venueWords.js';   // 5.12.313: UK and US words
+import { activeUsWords, activeWord, activeText } from '../../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const ROW_H = 36;
 
@@ -263,7 +263,7 @@ export default function MsmChangePrices({ api, menu, live, eff, ix, sites, stage
           </div>
           <Field label={mode === 'percent' ? 'Percent' : mode === 'set' ? 'New price' : 'Amount'} style={{ marginBottom: 10 }}>
             <input aria-label="Change value" style={{ ...ui.input, width: 140 }} inputMode="decimal" placeholder={mode === 'percent' ? '5' : '0.20'} value={value} onChange={(e) => setValue(e.target.value)} />
-            {value !== '' && !valueOk && <div style={{ ...ui.err, marginTop: 4 }}>{mode === 'percent' ? (direction === 'down' ? 'A cut must be less than 100%.' : 'Type a percent between 0 and 500.') : 'Type pounds and pence, like 0.20.'}</div>}
+            {value !== '' && !valueOk && <div style={{ ...ui.err, marginTop: 4 }}>{mode === 'percent' ? (direction === 'down' ? 'A cut must be less than 100%.' : 'Type a percent between 0 and 500.') : activeText('Type [[pounds]] and [[pence]], like 0.20.')}</div>}
           </Field>
           {!optionScope && (
             <Field label="Which price" hint={channel ? `Only the ${CHANNEL_LABELS[channel]} price changes.` : 'The price used when no order type price is set.'} style={{ marginBottom: 0 }}>
@@ -301,7 +301,7 @@ export default function MsmChangePrices({ api, menu, live, eff, ix, sites, stage
                 return <button key={d} type="button" onClick={() => setEndings((l) => (on ? l.filter((x) => x !== d) : [...l, d].sort()))}
                   style={{ width: 30, height: 30, borderRadius: 8, border: `1px solid ${on ? 'var(--acc)' : 'var(--bdr2)'}`, background: on ? 'var(--acc-d)' : 'transparent', color: on ? 'var(--acc)' : 'var(--t3)', fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>{d}</button>;
               })}
-              <div style={{ ...ui.sub, fontSize:15, width: '100%', marginTop: 4 }}>The last digit of the pence, so 5 and 9 give prices like 2.85 or 2.89.</div>
+              <div style={{ ...ui.sub, fontSize:15, width: '100%', marginTop: 4 }}>The last digit of the {activeWord('pence')}, so 5 and 9 give prices like 2.85 or 2.89.</div>
             </div>
           )}
           <div style={{ ...ui.sub, fontSize:15, marginTop: 6 }}>Rounding never goes against the change: a rise never ends lower, a cut never ends higher. An exact price is never rounded.</div>

@@ -37,9 +37,10 @@ import LockLine from '../LockLine';
 import UntickChoiceModal from './UntickChoiceModal';
 import StockTab from './StockTab';
 import ParByWeekdayPopover from './ParByWeekdayPopover';
+import { activeText } from '../../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const HINTS = Object.freeze({
-  price: 'What this site is charged for the pack. Grey means it follows the company price.',
+  get price() { return activeText('What this site is charged for the pack. [[Grey]] means it follows the company price.'); },
   cost: "What one pack on this site's shelf is worth in the stock value.",
   last: 'The price on the last invoice posted here.',
   par: 'What the site wants on the shelf after a delivery.',

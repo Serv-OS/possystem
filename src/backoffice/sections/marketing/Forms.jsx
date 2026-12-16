@@ -21,6 +21,7 @@ import { FORM_CSS } from '../../../lib/forms/formHtml.js';
 import { ServosForm } from '../../../surfaces/website/blocks/components/FormBlock.jsx';
 import { siteVars } from '../../../surfaces/website/theme.js';
 import { localeString, zoneOr } from '../../../lib/venueDates';
+import { activeWord } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const S = {
   h1: { fontSize: 22, fontWeight: 800, color: 'var(--t1)', margin: 0, letterSpacing: '-.01em' },
@@ -261,7 +262,7 @@ export default function Forms() {
               </div>
             </div>
             <div>
-              <div style={{ ...S.label, marginBottom: 8 }}>Preview (your website shows it in your Appearance colours)</div>
+              <div style={{ ...S.label, marginBottom: 8 }}>Preview (your website shows it in your Appearance {activeWord('colours')})</div>
               <div className="w-site" style={{ ...previewVars, padding: 18, borderRadius: 14, border: '1px solid var(--bdr2)', minHeight: 0 }}>
                 {check && check.clean.fields.length
                   ? <ServosForm form={{ id: editing.id || '00000000-0000-0000-0000-000000000000', ...check.clean }} action="" title={check.clean.name} preview />
@@ -331,7 +332,7 @@ export default function Forms() {
             <button style={S.btn} onClick={copy}>{copied ? 'Copied' : 'Copy code'}</button>
             <a style={{ ...S.ghost, textDecoration: 'none' }} href={`${origin}/api/form?id=${embedFor.id}`} target="_blank" rel="noopener noreferrer">Open the form page</a>
           </div>
-          <div style={S.hint}>Paste the code where the form should appear (WordPress: a Custom HTML block; Wix and Squarespace: an Embed code block). It takes your Appearance colours and works with JavaScript off too.</div>
+          <div style={S.hint}>Paste the code where the form should appear (WordPress: a Custom HTML block; Wix and Squarespace: an Embed code block). It takes your Appearance {activeWord('colours')} and works with JavaScript off too.</div>
         </div>
       )}
     </div>

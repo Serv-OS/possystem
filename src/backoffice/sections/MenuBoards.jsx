@@ -29,6 +29,7 @@ import { normalisePlaylist, itemHoldMs, addPlaylistItem, movePlaylistItem, remov
 import { fetchScreenNotes } from '../../lib/menuBoardNotes';
 import { screenNoteView } from '../../lib/menuBoardPairing';
 import { dateNumeric, localeTimeString } from '../../lib/venueDates';
+import { activeText } from '../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const ASSET_BUCKET = 'receipt-assets';
 const FONTS = ['', 'Plus Jakarta Sans', 'Space Grotesk', 'Inter', 'Georgia', 'Oswald'];
@@ -560,7 +561,7 @@ function Editor({ board, setBoard, cats, catsErr = '', itemsByCat, addOnsByCat =
                   <Toggle on={board.display_options.showImages} label="Images" set={v => setDisp({ showImages: v })} />
                   <Toggle on={board.display_options.hidePriceless} label="Hide items with no price" set={v => setDisp({ hidePriceless: v })} />
                 </div>
-                <Field label="When an item is sold out"><Pills opts={[['grey', 'Grey “sold out”'], ['hide', 'Hide it']]} val={board.display_options.soldOut} on={v => setDisp({ soldOut: v })} /></Field>
+                <Field label="When an item is sold out"><Pills opts={[['grey', activeText('[[Grey]] “sold out”')], ['hide', 'Hide it']]} val={board.display_options.soldOut} on={v => setDisp({ soldOut: v })} /></Field>
                 <Field label="Text size"><Pills opts={[['0.7', '70%'], ['0.85', '85%'], ['1', '100% · fill'], ['1.15', '115%'], ['1.3', '130%'], ['1.5', '150%']]} val={String(board.display_options.textScale ?? 1)} on={v => setDisp({ textScale: Number(v) })} /></Field>
                 <div style={{ fontSize: 11.5, color: 'var(--t4)', marginTop: -4, lineHeight: 1.5, maxWidth: 560 }}>
                   100% is the largest text that fills the screen. Smaller sizes leave room around the menu. Larger sizes open more columns to make room, then take the biggest size that still fits. The preview uses the same rule as the TV.

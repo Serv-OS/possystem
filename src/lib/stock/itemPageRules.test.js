@@ -367,7 +367,7 @@ test('company saves on the item page go through stockApi (the save functions), n
 });
 
 test('the Sites tab says what the mockup says', () => {
-  const src = readMine('ItemSitesTab.jsx');
+  const src = unmarkWords(readMine('ItemSitesTab.jsx'));
   for (const words of [
     'What this site is charged for the pack. Grey means it follows the company price.',
     "What one pack on this site's shelf is worth in the stock value.",
@@ -496,6 +496,7 @@ test('5.12.250: a change row never shows raw code; a site_row only row reads Set
 
 // v5.12.290: par by day of the week is typed in the pack people count in and stored in base units.
 import * as R from './itemPageRules.js';
+import { unmarkWords } from '../unmarkWords.js';
 test('5.12.290: par by day shows in the count pack and saves in base units under day numbers', () => {
   const bag = { qty_in_base: 800 };                                    // a 50 lb bag, in oz
   const shown = R.parByDayTyped({ 1: 5600, 5: 6400, 0: 2400 }, bag);

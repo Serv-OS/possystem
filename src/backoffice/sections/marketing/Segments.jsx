@@ -20,6 +20,7 @@ import { MarketingSitesBar } from './MarketingSites';
 import { defaultScope } from '../../../lib/marketingSites';
 import { EmojiIcon } from '../../../components/ServOSIcons';
 import { currencySymbol } from '../../../lib/currency';
+import { activeText, activeWord } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const S = {
   h1: { fontSize: 22, fontWeight: 800, color: 'var(--t1)', margin: 0, letterSpacing: '-.01em' },
@@ -413,7 +414,7 @@ export default function Segments() {
         <h1 className="sv-h1">Segments</h1>
         <p className="sv-sub">Build audiences from spend, visits, what people ordered, loyalty points and stamps, and birthdays. Group conditions with AND and OR. Consent and suppression are always re-checked when a message is actually sent.</p>
       </div>
-      <MarketingSitesBar scope={scope} what="counts" onSite="Counts are of the customers who have visited {site}. Segments themselves are the whole organisation's." />
+      <MarketingSitesBar scope={scope} what="counts" onSite={activeText("Counts are of the customers who have visited {site}. Segments themselves are the whole [[organisation]]'s.")} />
 
       {/* Prebuilt */}
       {!editing && (
@@ -426,7 +427,7 @@ export default function Segments() {
                 <div style={{ fontSize:15, color: 'var(--t3)', margin: '4px 0 10px', minHeight: 30 }}>{p.description}</div>
                 <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                   <button style={{ ...S.ghost, padding: '5px 10px' }} onClick={() => previewPrebuilt(p)}>Count{pcounts[pkey(p)] !== undefined ? `: ${pcounts[pkey(p)]}` : ''}{scope.siteId && pcounts[pkey(p)] !== undefined ? ` at ${scope.siteName}` : ''}</button>
-                  <button style={{ ...S.ghost, padding: '5px 10px' }} onClick={() => editPrebuilt(p)}>Customise</button>
+                  <button style={{ ...S.ghost, padding: '5px 10px' }} onClick={() => editPrebuilt(p)}>{activeWord('Customise')}</button>
                 </div>
               </div>
             ))}
@@ -440,7 +441,7 @@ export default function Segments() {
           <h2 style={{ ...S.h2, margin: 0 }}>Your segments</h2>
           {!editing && <button style={S.btn} onClick={() => { setEditing({ ...BLANK, id: crypto.randomUUID(), saved: false, rules: BLANK.rules.map((r) => ({ ...r })) }); setPreview(null); }}>+ New segment</button>}
         </div>
-        {!editing && segments.length === 0 && <div style={{ ...S.hint, padding: '14px 0' }}>No saved segments yet. Customise a prebuilt audience or build one from scratch.</div>}
+        {!editing && segments.length === 0 && <div style={{ ...S.hint, padding: '14px 0' }}>No saved segments yet. {activeWord('Customise')} a prebuilt audience or build one from scratch.</div>}
         {!editing && segments.map((seg) => (
           <div key={seg.id} style={S.row}>
             <div>

@@ -15,13 +15,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { undoChanges, applyChanges } from '../../../../supabase/functions/_shared/msmDiff.js';
 import { overlaps, whenText, clockText } from '../../../../supabase/functions/_shared/msmSchedule.js';
 import { timelineEntries, canStillChange, versionSummary, siteRowWords, countdownWords, auditLines } from '../../../lib/msm/msmPublishView';
-import { changeWords } from '../../../lib/msm/msmWords';
+import { changeWords, planWords } from '../../../lib/msm/msmWords';
 import { withBefore } from '../../../lib/msm/msmEdit';
 import { Btn, Pill, Notice, Modal, WindowedList } from './msmUi';
 import { ui } from './msmStyle';
 import { useMsmHistory } from './useMsmHistory';
 import { useConfirm } from './useConfirm';
 import { draftCount } from '../../../lib/msm/msmStatus';
+import { activeWord, activeWordsIn } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
+import { activeTaxText as tt } from '../../../lib/taxWords';
 
 const KIND = { publish: 'Published', scheduled: 'Scheduled', undo: 'Put back', import: 'Import', add_site: 'Site added' };
 
@@ -71,7 +73,7 @@ export default function MsmTimeline({ api, menu, live, sites, sets, canEdit, set
     await refreshSets();
     await history.refresh();
     if (how === 'unschedule') { setWorkingId(entry.set.id); setNote({ tone: 'good', text: `"${entry.set.title}" is a draft again, with every change kept. It is open in the menu now.` }); setTab('grid'); }
-    else setNote({ tone: 'good', text: `"${entry.set.title}" was cancelled. Nothing changed at any site.` });
+    else setNote({ tone: 'good', text: `"${entry.set.title}" was ${activeWord('cancelled')}. Nothing changed at any site.` });
   };
   const view = (entry) => { setWorkingId(entry.set.id); setTab('grid'); };
 
@@ -131,7 +133,7 @@ export default function MsmTimeline({ api, menu, live, sites, sets, canEdit, set
                     {e.set.lead_minutes ? ` · starts ${e.firstDue != null ? clockText(e.firstDue, tz) : ''}` : ''}
                     {e.set.apply_when_idle === false ? ' · counter POS show Sync POS' : ' · counter POS update between sales'}
                   </div>
-                  {sum?.willFail?.length > 0 && <div style={{ marginTop: 8 }}><Notice tone="bad">{sum.willFail.map((w) => `${w.name} will fail: ${w.words}`).join(' ')} Fix it before then, or unschedule and take that site out.</Notice></div>}
+                  {sum?.willFail?.length > 0 && <div style={{ marginTop: 8 }}><Notice tone="bad">{sum.willFail.map((w) => `${w.name} will fail: ${planWords(w.words)}`).join(' ')} Fix it before then, or unschedule and take that site out.</Notice></div>}
                   {sum?.late?.length > 0 && <div style={{ marginTop: 8 }}><Notice tone="bad">{sum.detail}</Notice></div>}
                   {(overlapBy.get(e.set.id) || []).map((w) => <div key={w} style={{ marginTop: 8 }}><Notice>{w}</Notice></div>)}
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
@@ -175,8 +177,8 @@ export default function MsmTimeline({ api, menu, live, sites, sets, canEdit, set
             </>
           )}>
           {!undo.plan.changes.length && <Notice>There is nothing in this version that can be put back.</Notice>}
-          {undo.plan.warnings.map((w) => <div key={w} style={{ marginBottom: 8 }}><Notice>{w}</Notice></div>)}
-          {undo.plan.skipped.map((w) => <div key={w} style={{ marginBottom: 8 }}><Notice tone="bad">{w}</Notice></div>)}
+          {undo.plan.warnings.map((w) => <div key={w} style={{ marginBottom: 8 }}><Notice>{activeWordsIn(tt(w, { mid: true }), ['colour'])}</Notice></div>)}
+          {undo.plan.skipped.map((w) => <div key={w} style={{ marginBottom: 8 }}><Notice tone="bad">{activeWordsIn(tt(w, { mid: true }), ['colour'])}</Notice></div>)}
           <WindowedList items={withBefore(live, undo.plan.changes)} rowHeight={30} height={300} renderRow={(c) => {
             const w = changeWords(c, names);
             return <div style={{ fontSize:16, borderBottom: '1px solid var(--bdr)', height: '100%', display: 'flex', alignItems: 'center', gap: 6, overflow: 'hidden', whiteSpace: 'nowrap' }}><strong>{w.subject}</strong><span style={{ color: 'var(--t3)', overflow: 'hidden', textOverflow: 'ellipsis' }}>{w.words}</span></div>;

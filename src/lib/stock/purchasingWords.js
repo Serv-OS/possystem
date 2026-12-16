@@ -11,6 +11,7 @@ import { dayWords, moneyWords, hmWords } from './purchasingRules.js';
 import { ACCEPT_MAX_C } from './deliveryTempRule.js';
 import { zoneOrActive } from './venueZone.js';
 import { currencySymbol } from '../currency.js';
+import { activeText, activeWord } from '../venueWords.js';   // 5.12.314: UK and US words
 
 const pill = (text, tone) => Object.freeze({ text, tone });
 
@@ -33,12 +34,12 @@ export const APPROVAL_PILLS = Object.freeze({
   sent_anyway: pill('Sent anyway', 'warn'),
   sent_unapproved: pill('Sent unapproved', 'warn'),
   missed: pill('Missed cut off', 'bad'),
-  cancelled: pill('Cancelled', 'neutral'),
+  get cancelled() { return pill(activeWord('Cancelled'), 'neutral'); },
 });
 export const approvalPill = (status) => APPROVAL_PILLS[status] || null;
 
 /** purchase_orders.status in words. */
-export const ORDER_STATUS_WORDS = Object.freeze({ DRAFT: 'Draft', SENT: 'Sent', PARTIAL: 'Part received', RECEIVED: 'Received', CANCELLED: 'Cancelled' });
+export const ORDER_STATUS_WORDS = Object.freeze({ DRAFT: 'Draft', SENT: 'Sent', PARTIAL: 'Part received', RECEIVED: 'Received', get CANCELLED() { return activeWord('Cancelled'); } });
 export const ORDER_STATUS_TONES = Object.freeze({ DRAFT: 'neutral', SENT: 'blue', PARTIAL: 'warn', RECEIVED: 'good', CANCELLED: 'neutral' });
 export const orderStatusPill = (status) => pill(ORDER_STATUS_WORDS[status] || String(status || ''), ORDER_STATUS_TONES[status] || 'neutral');
 
@@ -114,7 +115,7 @@ export function budgetWords(budget, basketTotal = 0, symbol = currencySymbol()) 
   return {
     title: 'Budget this week',
     rule: budget.rule === 'fixed' ? '(fixed)' : '(a % of forecast sales)',
-    right: `${moneyWords(spent, symbol)} spent + ${moneyWords(basket, symbol)} basket of ${moneyWords(total, symbol)}`,
+    right: `${moneyWords(spent, symbol)} spent + ${moneyWords(basket, symbol)} ${activeWord('basket')} of ${moneyWords(total, symbol)}`,
     over: spent + basket > total + 0.004,
   };
 }
@@ -196,7 +197,7 @@ export const PAD_WORDS = Object.freeze({
   orderSent: ' to the site\'s order email with CC, account number and a CSV attached.',
   sendOrder: 'Send order',
   savedLists: 'Saved lists',
-  saveAsList: 'Save this basket as a list',
+  get saveAsList() { return activeText('Save this [[basket]] as a list'); },
   repeatLast: 'Repeat last order',
 });
 // 5.12.57: the money heading is in the site's own symbol ('Line $ (ex VAT)' at a US site).

@@ -19,7 +19,7 @@ import { extraMenusChangeWords, menuKeyNames } from '../../../supabase/functions
 import { activeTaxWords, activeTaxText as tt } from '../taxWords.js';
 // 5.12.124: a Combo's steps in words, the same summary the publish preview reads (lib/combo.js).
 import { comboStepsOf, stepsSummary } from '../combo.js';
-import { activeText, activeUsWords, activeWord } from '../venueWords.js';   // 5.12.313: UK and US words
+import { activeText, activeUsWords, activeWord, activeWordsIn } from '../venueWords.js';   // 5.12.313: UK and US words
 
 const listOf = (v) => (Array.isArray(v) ? v : []);
 // A price that moves from or to "follows" in words (17 Oct verification: never "price the group
@@ -63,7 +63,7 @@ export const HELP = Object.freeze({
   subItem: 'A product that is picked as an option, for example a donut in a box of 3. It has its own kitchen name and stock.',
   soldAlone: 'On: it is also a normal product on the POS. Off: only ever an option.',
   mustChoose: 'On: the POS will not move on until they pick.',
-  quantity: 'Same choice more than once: for boxes, for example 3 donuts of any flavour.',
+  get quantity() { return activeText('Same choice more than once: for boxes, for example 3 donuts of any [[flavour]].'); },
   thenAsk: 'After this option, ask another group, for example Syrup then Which syrup.',
   optionVat: "An option is taxed at its product's VAT, because it is part of the same sale.",   // taxText: the screens read it through tt()
   groupName: 'What the POS shows as the question.',
@@ -165,11 +165,32 @@ const FIELD = {
   default_price: 'group price', default_channels: 'order type prices', tax_rate_name: 'VAT', tax_rate_percent: 'VAT',   // taxText: fieldWord
   allergens: 'allergens', tags: 'dietary tags', image: 'photo', modifier_groups: 'option groups', visibility: 'where it shows',
   sold_alone: 'sold on its own', item_code: 'item code', archived: 'removed', sort_order: 'order', label: 'name', menu_keys: 'menus', extra_menus: 'menus',
-  parent_id: 'under', route_like_id: 'prints like', icon: 'icon', color: 'colour', use_name_everywhere: 'name at every site',
+  parent_id: 'under', route_like_id: 'prints like', icon: 'icon', get color() { return activeWord('colour'); }, use_name_everywhere: 'name at every site',
   tax_by_type: 'VAT by order type', min: 'rule', max: 'rule', selection_type: 'kind of choice', group_id: 'option group',   // taxText: fieldWord
   price: 'price', product_id: 'sub item', sub_group_id: 'Then ask',
   combo: 'steps',
 };
+/**
+ * 5.12.314: a line from the publish planner or the server (msmPlan.js, msmDiff.js, msmModel.js), in this
+ * venue's words. They are written in UK words and run where no venue's screen is known, so they change as
+ * they are drawn. Anything in "quotes" is a name somebody typed, and is never touched.
+ */
+const PLAN_WORDS = ['eat in', 'takeaway', 'collection', 'colour'];
+export const planWords = (text, { mid = false } = {}) => (typeof text !== 'string' || !activeUsWords() ? text
+  : text.split(/("[^"]*")/).map((part, i) => (i % 2 ? part : activeWordsIn(tt(part, { mid: mid || i > 0 }), PLAN_WORDS))).join(''));
+
+/**
+ * One change line from the planner: "Latte (takeaway): 2.80 to 2.95". Everything before the first colon is a
+ * name somebody typed ("Takeaway cup"), so there only the order type in brackets at its end changes.
+ */
+export function planLine(text) {
+  if (typeof text !== 'string' || !activeUsWords()) return text;
+  const at = text.indexOf(': ');
+  if (at < 0) return planWords(text);
+  const head = text.slice(0, at).replace(/\((eat in|takeaway|collection)\)$/, (_, w) => `(${activeWord(w)})`);
+  return `${head}: ${planWords(text.slice(at + 2), { mid: true })}`;
+}
+
 export const fieldWord = (k) => tt(FIELD[k] || 'a setting', { mid: true });
 
 /** "Choose exactly 1", "Choose up to 3", "Choose between 1 and 3", "Choose as many as they like". */

@@ -1102,7 +1102,7 @@ function ProfileEditor({ profile, brandReady, onSave, onDelete, onClose }) {
           {/* v5.5.731: Sign-out behaviour — how a logged-in staff member is signed out on this device.
               Manual (tap another card / user-icon logout) always works; these are the automatic triggers. */}
           <div style={{ marginBottom:18, padding:'14px', background:'var(--bg3)', borderRadius:10, border:'1px solid var(--bdr)' }}>
-            <div style={{ fontSize:13, fontWeight:700, color:'var(--t1)', marginBottom:2 }}>Sign-out behaviour</div>
+            <div style={{ fontSize:13, fontWeight:700, color:'var(--t1)', marginBottom:2 }}>Sign-out {activeWord('behaviour')}</div>
             <div style={{ fontSize:11, color:'var(--t3)', marginBottom:12 }}>How the signed-in staff member is signed out. Tapping another card or the logout icon always works — these add automatic sign-out.</div>
 
             <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:12 }}>

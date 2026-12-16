@@ -58,6 +58,7 @@ import { logCloseDownWaste } from '../../../lib/stock/waste';
 import ManagerPinPrompt from '../../../components/ManagerPinPrompt';
 import { Sheet, Btn, uiSv as ui, TableWrap, Th, Td, ErrorLine, EmptyLine } from './stockUi';
 import { wasteUnitChoices, lineToken, closeDownButtonWords, amountWords, amountInUnit, spokenUnit, closeDownWasteLines, closeDownHold, holdStep, holdWaitWords, closeDownHeldWords, armedFor } from '../../../lib/stock/wasteUnits';
+import { activeWord } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const r3 = (v) => Math.round((Number(v) || 0) * 1000) / 1000;
 
@@ -143,8 +144,8 @@ export default function FreshCloseDown({ siteId, onDone, onClose, unitItemOf = n
       </>}>
       <ErrorLine error={error} />
       {/* review fix, round 4: the stock items not loading takes the packs out too, so the words say so */}
-      {itemsError ? <div style={{ fontSize:16, color: 'var(--amber, #e8a020)', marginBottom: 10 }}>The stock items did not load, so Batch and the packs are not in the Unit lists. Close this and open Wastage again to try again.</div>
-        : batchError && <div style={{ fontSize:16, color: 'var(--amber, #e8a020)', marginBottom: 10 }}>Batch sizes did not load, so Batch is not in the Unit lists. Close this and open Wastage again to try again.</div>}
+      {itemsError ? <div style={{ fontSize:16, color: 'var(--amber, #e8a020)', marginBottom: 10 }}>The stock items did not load, so Batch and the packs are not in the Unit lists. Close this and open {activeWord('Wastage')} again to try again.</div>
+        : batchError && <div style={{ fontSize:16, color: 'var(--amber, #e8a020)', marginBottom: 10 }}>Batch sizes did not load, so Batch is not in the Unit lists. Close this and open {activeWord('Wastage')} again to try again.</div>}
       {rows === null && <div style={{ fontSize:16, color: 'var(--t3)' }}>Loading…</div>}
       {rows && rows.length === 0 && !error && <EmptyLine>No short life items made or delivered here today.</EmptyLine>}
       {rows && rows.length > 0 && (

@@ -36,6 +36,7 @@
  */
 import { ACCEPT_MAX_C, ACCEPT_MAX_F, deliveryTempRule, deliveryTempCheck, tooWarmHint as hintOf, tooWarmWords } from './deliveryTempRule.js';
 import { balanceNotMadeWords, keptBookedWords, keptHeldWords, askedByLine, balancePacks } from './purchasingRules.js';
+import { activeText } from '../venueWords.js';   // 5.12.314: UK and US words
 
 /** A US site turns a chilled delivery away above this many F (receiveTempRule). */
 export { ACCEPT_MAX_F };
@@ -56,7 +57,7 @@ export const RECEIVE_RULES = Object.freeze([
   Object.freeze({ id: 'kitchen', words: 'An order from the central kitchen is received in Transfers, never here.' }),
   Object.freeze({ id: 'balance_order', words: 'A short line moves to a balance order. Each line is received once.' }),
   Object.freeze({ id: 'booked_once', words: 'A line booked into stock by an earlier Finish keeps that figure and price and is locked. A line counted as none then stays at 0 and is locked. After a Finish that booked the stock but did not finish the order, every figure is locked and Finish again sends the same.' }),
-  Object.freeze({ id: 'closed_order', words: 'An order received already or cancelled cannot be received again. The panel says so and Finish is off.' }),
+  Object.freeze({ id: 'closed_order', get words() { return activeText('An order received already or [[cancelled]] cannot be received again. The panel says so and Finish is off.'); } }),
   Object.freeze({ id: 'booked_no_temp', words: 'An order part booked already asks for no temperature: its goods are in stock and cannot be turned away.' }),
   Object.freeze({ id: 'numbers', words: 'Packs and prices are numbers of 0 or more. A comma is read as a point.' }),
   Object.freeze({ id: 'no_order', words: 'Receive with no order and Shop buy go to Invoices, Scan or upload.' }),
@@ -146,7 +147,7 @@ export const canReceiveStatus = (status) => OPEN_TO_RECEIVE.includes(String(stat
 export function orderClosedWords(status) {
   const s = String(status || '').toUpperCase();
   if (s === 'RECEIVED') return 'This order was received already. Nothing was booked.';
-  if (s === 'CANCELLED') return 'This order was cancelled. Nothing was booked.';
+  if (s === 'CANCELLED') return activeText('This order was [[cancelled]]. Nothing was booked.');
   if (s === 'DRAFT') return 'This order has not been sent yet. Nothing was booked.';
   return 'This order cannot be received now. Nothing was booked.';
 }
@@ -161,7 +162,7 @@ export function orderClosedWords(status) {
 export function orderClosedPanelWords(status) {
   const s = String(status || '').toUpperCase();
   if (s === 'RECEIVED') return 'This order was received already. Its stock is in. There is nothing more to receive.';
-  if (s === 'CANCELLED') return 'This order was cancelled. There is nothing to receive.';
+  if (s === 'CANCELLED') return activeText('This order was [[cancelled]]. There is nothing to receive.');
   if (s === 'DRAFT') return 'This order has not been sent yet. There is nothing to receive until it is sent.';
   return 'This order cannot be received now. There is nothing to receive.';
 }

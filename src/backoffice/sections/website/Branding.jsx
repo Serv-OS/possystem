@@ -10,6 +10,7 @@ import { W } from './ui.js';
 import { checkDomain, removeDomain } from './adminClient.js';
 import { BUTTON_SHAPES, LAYOUTS, MOODS, TYPE_PAIRINGS, draftChanges, expectedRecords, formatWhen, freeHost, isValidDomain, normaliseDomain, recordsMailto, siteUrl } from './helpers.js';
 import HeaderNavCard from './HeaderNav.jsx';
+import { activeText, activeWord } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 async function copyText(text) {
   try { await navigator.clipboard.writeText(String(text)); return true; } catch { return false; }
@@ -48,7 +49,7 @@ function DefaultVenueCard({ site, locations, saveSite, toast }) {
   return (
     <div style={W.card}>
       <div style={W.cardHead}><h2 style={W.h2}>Default venue</h2></div>
-      <div style={W.hint}>The venue the site speaks for when a page does not name one: brand colour, logo, hours, the order button and the loyalty card. Visitors can still pick another venue on Find us.</div>
+      <div style={W.hint}>The venue the site speaks for when a page does not name one: brand {activeWord('colour')}, logo, hours, the order button and the loyalty card. Visitors can still pick another venue on Find us.</div>
       <div style={{ ...W.field, marginTop: 10 }}>
         <label style={W.label} htmlFor="wb-default-venue">Venue</label>
         <select id="wb-default-venue" style={W.input} value={current} disabled={busy} onChange={(e) => pick(e.target.value)}>
@@ -96,9 +97,9 @@ function SyncedBrandingCard({ branding, location, onBrandBasics }) {
         <h2 style={W.h2}>Branding, synced</h2>
         <button style={W.ghost} onClick={onBrandBasics}>Change in Brand basics</button>
       </div>
-      <div style={W.hint}>The site uses the same colour, logo, name and header photo as your online ordering{location?.name ? ` (from ${location.name})` : ''}. Change them once, every customer screen follows.</div>
+      <div style={W.hint}>The site uses the same {activeWord('colour')}, logo, name and header photo as your online ordering{location?.name ? ` (from ${location.name})` : ''}. Change them once, every customer screen follows.</div>
       <div style={{ ...W.row, marginTop: 12, gap: 14 }}>
-        <div style={{ width: 34, height: 34, borderRadius: 10, background: branding?.brand_color || 'var(--bg3)', border: '1px solid var(--bdr2)' }} title={branding?.brand_color || 'No brand colour yet'} />
+        <div style={{ width: 34, height: 34, borderRadius: 10, background: branding?.brand_color || 'var(--bg3)', border: '1px solid var(--bdr2)' }} title={branding?.brand_color || activeText('No brand [[colour]] yet')} />
         {branding?.logo_url ? <div style={{ height: 38, padding: 4, background: '#fff', borderRadius: 8, border: '1px solid var(--bdr2)' }}><img src={branding.logo_url} alt="logo" style={{ height: '100%', objectFit: 'contain' }} /></div> : <span style={W.chip}>No logo yet</span>}
         <div style={{ fontSize: 13, color: 'var(--t1)', fontWeight: 700 }}>{branding?.display_name || location?.name || 'Your venue'}</div>
         {branding?.hero_url ? <div style={{ width: 64, height: 38, borderRadius: 8, backgroundImage: `url(${branding.hero_url})`, backgroundSize: 'cover', backgroundPosition: 'center', border: '1px solid var(--bdr2)' }} /> : <span style={W.chip}>No header photo</span>}
@@ -116,20 +117,20 @@ function ThemeCard({ site, saveSite, toast }) {
   return (
     <div style={W.card}>
       <h2 style={{ ...W.h2, marginBottom: 12 }}>Look</h2>
-      <Picker label="Layout" options={LAYOUTS} value={theme.layout || 'ember'} onPick={(v) => set({ layout: v })} hint={LAYOUTS.find(([v]) => v === (theme.layout || 'ember'))?.[2]} />
+      <Picker label="Layout" options={LAYOUTS} value={theme.layout || 'ember'} onPick={(v) => set({ layout: v })} hint={activeText(LAYOUTS.find(([v]) => v === (theme.layout || 'ember'))?.[2])} />
       <Picker label="Type pairing" options={TYPE_PAIRINGS} value={theme.type || 'warm-serif'} onPick={(v) => set({ type: v })} hint={TYPE_PAIRINGS.find(([v]) => v === (theme.type || 'warm-serif'))?.[2]} />
       <Picker label="Buttons" options={BUTTON_SHAPES} value={theme.buttons || 'pill'} onPick={(v) => set({ buttons: v })} />
-      <Picker label="Mood" options={MOODS} value={theme.mood || 'light'} onPick={(v) => set({ mood: v })} hint="Dark is ink with paper text and your brand colour as the accent. Brand paints the page in your colour." />
+      <Picker label="Mood" options={MOODS} value={theme.mood || 'light'} onPick={(v) => set({ mood: v })} hint={activeText('Dark is ink with paper text and your brand [[colour]] as the accent. Brand paints the page in your [[colour]].')} />
       {/* 5.12.15 (Peter: "no way to override background colours of the site"): the owner's own
           page, card and text colours sit over the mood. Automatic = the mood decides. */}
       <div style={W.field}>
-        <label style={W.label}>Colours</label>
+        <label style={W.label}>{activeWord('Colours')}</label>
         <div style={{ ...W.row, gap: 14 }}>
           <ColourField label="Page" value={theme.bg_color} onChange={(v) => set({ bg_color: v })} />
           <ColourField label="Cards" value={theme.card_color} onChange={(v) => set({ card_color: v })} />
           <ColourField label="Text" value={theme.text_color} onChange={(v) => set({ text_color: v })} />
         </div>
-        <div style={W.hint}>Automatic follows the mood. A page colour re-tints cards, lines and buttons so everything still reads; a text colour that does not read on the page is nudged until it does.</div>
+        <div style={W.hint}>Automatic follows the mood. A page {activeWord('colour')} re-tints cards, lines and buttons so everything still reads; a text {activeWord('colour')} that does not read on the page is nudged until it does.</div>
       </div>
     </div>
   );
@@ -275,7 +276,7 @@ function SeoCard({ site, saveSite, uploadAsset, toast }) {
         <div style={W.hint}>What Google shows as the headline. Put the town in it.</div>
       </div>
       <div style={W.field}><label style={W.label}>Description <span style={{ color: descLen > 155 ? 'var(--red)' : 'var(--t4)', fontWeight: 500 }}>{descLen}/155</span></label>
-        <textarea style={{ ...W.textarea, minHeight: 70 }} value={seo.description || ''} onChange={(e) => set({ description: e.target.value })} placeholder="Wood fired sourdough pizza in Leeds. Order online for collection or delivery." />
+        <textarea style={{ ...W.textarea, minHeight: 70 }} value={seo.description || ''} onChange={(e) => set({ description: e.target.value })} placeholder={activeText('Wood fired sourdough pizza in Leeds. Order online for [[collection]] or delivery.')} />
       </div>
       <div style={W.field}><label style={W.label}>Keywords <span style={{ color: 'var(--t4)', fontWeight: 500 }}>optional, comma separated</span></label>
         <input style={W.input} value={seo.keywords_text ?? (Array.isArray(seo.keywords) ? seo.keywords.join(', ') : '')} onChange={(e) => set({ keywords_text: e.target.value, keywords: undefined })} placeholder="pizza leeds, sourdough pizza, pizza delivery" />

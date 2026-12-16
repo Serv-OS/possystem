@@ -23,6 +23,7 @@ import { ALLERGENS } from '../../data/seed.js';
 import { UK_ALLERGENS, normaliseAllergenId, orderIds } from '../kioskAllergens.js';
 import { fmtVenueDate } from '../venueDate.js';
 import { agreedCopy } from './agreedPriceRules.js';
+import { activeWord } from '../venueWords.js';   // 5.12.314: UK and US words
 
 // ── allergens ─────────────────────────────────────────────────────────────────
 
@@ -114,7 +115,7 @@ export const NUTRITION_FIELDS = Object.freeze([
   Object.freeze({ key: 'sugars_g', label: 'of which sugars', unit: 'g' }),
   Object.freeze({ key: 'protein_g', label: 'Protein', unit: 'g' }),
   Object.freeze({ key: 'salt_g', label: 'Salt', unit: 'g' }),
-  Object.freeze({ key: 'fibre_g', label: 'Fibre', unit: 'g' }),
+  Object.freeze({ key: 'fibre_g', get label() { return activeWord('Fibre'); }, unit: 'g' }),
 ]);
 
 const NUTRITION_KEYS = NUTRITION_FIELDS.map((f) => f.key);

@@ -1,4 +1,5 @@
-// src/lib/secondStep/passkeyRules.js
+
+import { activeText } from '../venueWords.js';   // 5.12.314: UK and US words// src/lib/secondStep/passkeyRules.js
 //
 // The pure rules of passkey sign in (docs/SECOND_STEP.md). No browser, no network, no Supabase,
 // so node:test drives every branch.
@@ -157,7 +158,7 @@ export function explainPasskeyError(err) {
   const msg = String(err?.message || err || '');
   const all = `${name} ${msg}`;
   if (/NotAllowedError|cancel|timed out|aborted/i.test(all)) {
-    return 'That was cancelled or timed out. Try again when you are ready.';
+    return activeText('That was [[cancelled]] or timed out. Try again when you are ready.');
   }
   if (/InvalidStateError|already registered|excluded/i.test(all)) {
     return 'This device already has a passkey for your account. Sign in with it instead.';

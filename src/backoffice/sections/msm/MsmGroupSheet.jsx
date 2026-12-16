@@ -39,13 +39,14 @@ import { sheetSaveBlocked } from '../../../lib/msm/msmPublishView';
 import MsmAddToProducts from './MsmAddToProducts';
 // 5.12.57 (US basics, batch 6): the words name the venue's own tax (VAT at a UK venue, unchanged).
 import { activeTaxText as tt } from '../../../lib/taxWords';
+import { activeWord, activeText } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const newId = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID()
   : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16)));
 const CHOICES = [
   { id: 'single', icon: '①', words: 'Pick one, like a milk' },
   { id: 'multiple', icon: '☰', words: 'Pick a few, like toppings' },
-  { id: 'quantity', icon: '✕3', words: 'For boxes, like 3 donuts of any flavour' },
+  { id: 'quantity', icon: '✕3', get words() { return activeText('For boxes, like 3 donuts of any [[flavour]]'); } },
 ];
 const gidOf = (a) => (typeof a === 'string' ? a : a?.groupId ?? a?.id ?? null);
 
@@ -288,7 +289,7 @@ export default function MsmGroupSheet({ ctx, eff, ix, sites, stage, editable, ca
           )}
         </div>
         <div style={{ ...ui.sub, fontSize:15, marginBottom: 10 }}>
-          {HELP.option} Grey prices follow the group price; a site's own price is bold. Leave a site's box blank to charge the group price. {tt(HELP.optionVat)}
+          {HELP.option} {activeWord('Grey')} prices follow the group price; a site's own price is bold. Leave a site's box blank to charge the group price. {tt(HELP.optionVat)}
         </div>
         {!draft.options.length && <Notice>No options yet. Add the answers, like Oat milk and Soya milk.</Notice>}
         {pendingSites.length > 0 && (

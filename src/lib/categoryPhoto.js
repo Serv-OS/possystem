@@ -18,6 +18,8 @@
  * never be rejected by the database.
  */
 
+import { activeText } from './venueWords.js';   // 5.12.314: UK and US words
+
 export const CATEGORY_PHOTO_MAX_URL = 2048;
 export const CATEGORY_PHOTO_MIN = Object.freeze({ w: 572, h: 208 });
 // Below this width to height ratio only a thin middle strip shows in the kiosk tile.
@@ -64,7 +66,7 @@ export const CATEGORY_PHOTO_COPY = Object.freeze({
   addPhoto: 'Add photo',
   editPhoto: 'Edit photo',
   switchTitle: 'Show category photos',
-  switchDesc: 'Add photos in Back Office, Menu, by editing each category. Tiles without a photo show your brand colour.',
+  get switchDesc() { return activeText('Add photos in Back Office, Menu, by editing each category. Tiles without a photo show your brand [[colour]].'); },
   switchOffNote: 'Turn this off for plain text tiles. If no category has a photo, tiles stay as text.',
   switchShared: 'This applies to every kiosk that uses this profile.',
   switchNotReady: 'Category photos need a database update before this switch appears.',

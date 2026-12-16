@@ -1,4 +1,5 @@
-// src/lib/msm/msmPublishHelp.js
+
+import { activeText } from '../venueWords.js';   // 5.12.314: UK and US words// src/lib/msm/msmPublishHelp.js
 //
 // MULTI SITE MENU, ROUND 2 (17 Oct 2026, v5.11.75): small pure helpers for Review and publish, the
 // foolproof layer (design 2 items 17 and 18, design 4, design 6.3 and 6.5). Tested
@@ -73,5 +74,5 @@ const MENU_FIELDS = new Set(['name', 'menu_name', 'description', 'default_price'
 export function hubriseReminder(changes) {
   const hit = listOf(changes).some((c) => c && (c.op === 'create' || c.op === 'remove' || Object.keys(c.after || {}).some((k) => MENU_FIELDS.has(k))));
   if (!hit) return null;
-  return 'Delivery apps through HubRise keep their own copy of the menu. After this is published, push the catalogue again at each site that uses HubRise (Back Office, Integrations, HubRise), so Deliveroo, Uber Eats and Just Eat show the same.';
+  return activeText('Delivery apps through HubRise keep their own copy of the menu. After this is published, push the [[catalogue]] again at each site that uses HubRise (Back Office, Integrations, HubRise), so Deliveroo, Uber Eats and Just Eat show the same.');
 }

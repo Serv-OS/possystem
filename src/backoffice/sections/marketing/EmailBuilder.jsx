@@ -7,6 +7,7 @@
 import { useRef, useState } from 'react';
 import { supabase } from '../../../lib/supabase';
 import { compileEmail, renderMergePreview, SAMPLE_MERGE, MERGE_TAGS, FONTS, DEFAULT_SETTINGS } from '../../../lib/emailCompiler';
+import { activeText } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const s = {
   wrap: { display: 'grid', gridTemplateColumns: '1fr 300px', gap: 14, alignItems: 'start' },
@@ -163,7 +164,7 @@ export default function EmailBuilder({ blocks, onChange, locationId }) {
               )}
               {b.type === 'spacer' && <input type="number" min={4} max={120} style={s.input} value={b.size ?? 16} onChange={(e) => setField(idx, { size: Number(e.target.value) })} />}
               {b.type === 'html' && <textarea style={{ ...s.ta, fontFamily: 'var(--font-mono, monospace)' }} value={b.html || ''} placeholder="<p>Raw HTML…</p>" {...track(idx, 'html')} onChange={(e) => setField(idx, { html: e.target.value })} />}
-              {b.type === 'divider' && <ColorCtl label="Line colour" value={b.color || '#e5e5e5'} onSet={(v) => setField(idx, { color: v })} />}
+              {b.type === 'divider' && <ColorCtl label={activeText('Line [[colour]]')} value={b.color || '#e5e5e5'} onSet={(v) => setField(idx, { color: v })} />}
 
               {/* per-block styling (not for spacer) */}
               {b.type !== 'spacer' && b.type !== 'divider' && (

@@ -19,6 +19,7 @@ import SitesScope from './SitesScope';
 import { useMarketingSites } from './useMarketingSites';
 import { MarketingSitesBar, SiteBadge } from './MarketingSites';
 import { defaultScope, rowSiteIds } from '../../../lib/marketingSites';
+import { activeWord } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
 // 5.12.57 (US basics batch 8): days in the venue's order on its clock (11/03/2026 at a US venue; UK as before).
 
 const S = {
@@ -181,7 +182,7 @@ export default function Workflows() {
           <h2 style={S.h2}>{editing.id ? 'Edit automation' : 'New automation'}</h2>
           <div style={S.field}><label style={S.label}>Name</label><input style={S.input} value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} placeholder="Welcome series" /></div>
           <div style={S.row3}>
-            <div style={S.field}><label style={S.label}>Enrol customers on…</label>
+            <div style={S.field}><label style={S.label}>{activeWord('Enrol')} customers on…</label>
               <select style={S.input} value={tr.type || 'signup'} onChange={(e) => setTrigger({ type: e.target.value })}>
                 <option value="signup">New sign-up</option><option value="birthday">Birthday</option><option value="segment">Entering a segment</option>
                 <option value="wifi_connect">Connected to WiFi</option><option value="wifi_not_loyal">WiFi guest — not yet in loyalty</option>
@@ -202,7 +203,7 @@ export default function Workflows() {
           {/* 5.12.68: site scope, saved in entry_trigger.location_ids; automatic enrolment is narrowed with the venue rule */}
           {tr.type !== 'manual' && tr.type !== 'form_submitted' && tr.type !== 'signup' && <SitesScope venues={venues} value={tr.location_ids} onChange={(ids) => setTrigger({ location_ids: ids })} what="automation" />}
           {tr.type === 'form_submitted' && <div style={{ ...S.hint, marginTop: -4, marginBottom: 8 }}>The person joins the moment they send the form, only when they ticked the marketing box, and only once per form (unless the offer allows more than one code each). A first step with 0 days sends straight away. Add a <b>Send a promo code</b> step below.</div>}
-          {(tr.type === 'wifi_connect' || tr.type === 'wifi_not_loyal') && <div style={{ ...S.hint, marginTop: -4, marginBottom: 8 }}>Tip: a “review request” automation = trigger “Connected to WiFi”, step 1 delay ≈ 0.17 days (4h), message asking for a review. Enrols once per guest.</div>}
+          {(tr.type === 'wifi_connect' || tr.type === 'wifi_not_loyal') && <div style={{ ...S.hint, marginTop: -4, marginBottom: 8 }}>Tip: a “review request” automation = trigger “Connected to WiFi”, step 1 delay ≈ 0.17 days (4h), message asking for a review. {activeWord('Enrols')} once per guest.</div>}
 
           <div style={{ fontSize:17, fontWeight: 800, color: 'var(--t1)', margin: '8px 0' }}>Steps</div>
           {editing.steps.map((st, i) => (

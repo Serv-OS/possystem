@@ -1,4 +1,5 @@
-// src/lib/secondStep/passkey.js
+
+import { activeText } from '../venueWords.js';   // 5.12.314: UK and US words// src/lib/secondStep/passkey.js
 //
 // PASSKEY SIGN IN (docs/SECOND_STEP.md). The Toast flow Peter asked for on 20 Sep 2026: a
 // fingerprint on a laptop, a face on a phone, Windows Hello on Windows. No codes, no apps.
@@ -152,7 +153,7 @@ export function createPasskeyClient({
     const started = await call('POST', '/passkeys/registration/options', { body: {}, token });
     const publicKey = creationOptionsFromJson(started.options || started.credential_options || {}, { PublicKeyCredential: PKC });
     const credential = await creds.create({ publicKey });
-    if (!credential) throw new Error('That was cancelled.');
+    if (!credential) throw new Error(activeText('That was [[cancelled]].'));
     const json = credentialToJson(credential);
     const verified = await call('POST', '/passkeys/registration/verify', {
       token,
@@ -175,7 +176,7 @@ export function createPasskeyClient({
     });
     const publicKey = requestOptionsFromJson(started.options || started.credential_options || {}, { PublicKeyCredential: PKC });
     const credential = await creds.get({ publicKey });
-    if (!credential) throw new Error('That was cancelled.');
+    if (!credential) throw new Error(activeText('That was [[cancelled]].'));
     const out = await call('POST', '/passkeys/authentication/verify', {
       body: { challenge_id: started.challenge_id, credential: credentialToJson(credential) },
     });

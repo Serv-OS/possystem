@@ -978,7 +978,7 @@ function Alerts({ loc, operator, onBack }) {
   useEffect(() => { reload(); }, [reload]);
   const ack = async (a) => {
     const { error } = await ackAlert(a.id, 'Acknowledged', operator?.name);
-    reportSave('alert acknowledgement', error);
+    reportSave(activeText('alert [[acknowledgement]]'), error);
     if (error) showToast?.('Could not acknowledge that alert — try again', 'error');
     reload();
   };

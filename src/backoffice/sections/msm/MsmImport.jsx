@@ -38,6 +38,8 @@ import {
 import { Btn, Pill, Segmented, Field, Notice } from './msmUi';
 import { ui, money } from './msmStyle';
 import { useConfirm } from './useConfirm';
+import { activeTaxText as tt } from '../../../lib/taxWords';
+import { planWords } from '../../../lib/msm/msmWords';
 
 export default function MsmImport({ api, client, orgId, orgName, readSites, onCancel, onDone }) {
   const [step, setStep] = useState('sites');      // sites | review | check
@@ -200,7 +202,7 @@ export default function MsmImport({ api, client, orgId, orgName, readSites, onCa
               <div style={{ fontSize: 18, fontWeight: 800, marginBottom: 6 }}>Safe to make: nothing changes at any site today.</div>
               <div style={{ fontSize:17, marginBottom: 16 }} data-testid="msm-import-summary">{importSummaryWords(built.central, built.check)}</div>
               <div style={{ ...ui.sub, marginBottom: 16 }}>
-                Where a site's price differs from the group's, it is kept as that site's own price. Where a site has its own name, photo, category or VAT for a product, it keeps it, and publishing never changes it there until you say so.
+                Where a site's price differs from the group's, it is kept as that site's own price. Where a site has its own name, photo, category or {tt('VAT', { mid: true })} for a product, it keeps it, and publishing never changes it there until you say so.
               </div>
               <div style={{ ...ui.row }}>
                 <Btn onClick={() => setStep('review')}>Back to the matches</Btn>
@@ -211,7 +213,7 @@ export default function MsmImport({ api, client, orgId, orgName, readSites, onCa
             <>
               <Notice tone="bad">{importSummaryWords(built.central, built.check)}</Notice>
               <div style={{ margin: '12px 0', fontSize:16 }}>
-                {built.check.problems.slice(0, 40).map((p, i) => <div key={i} style={{ padding: '3px 0' }}>{siteName.get(p.location_id) || 'A site'}: {p.words}</div>)}
+                {built.check.problems.slice(0, 40).map((p, i) => <div key={i} style={{ padding: '3px 0' }}>{siteName.get(p.location_id) || 'A site'}: {planWords(p.words)}</div>)}
               </div>
               <div style={ui.sub}>Leave those products out in the review, or settle them in each site's Menu Manager first, then check again.</div>
               <div style={{ marginTop: 12 }}><Btn onClick={() => setStep('review')}>Back to the matches</Btn></div>

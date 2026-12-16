@@ -45,6 +45,7 @@ import { statusWords, transferFilters, lotLine, TRANSFER_REASONS } from '../../l
 import { fulfilRequest, refuseRequest, disputeTransfer, resolveTransfer, fetchTransferExtras, fetchTransferLineExtras, fetchCompanyMatches, fetchCompanyItemMap } from '../../lib/stock/transfers'; // d3 multi
 import TransferRequestPanel from './stock/TransferRequestPanel'; // d3 multi
 import TransferListsPicker from './stock/TransferListsPicker'; // d3 multi
+import { activeWord } from '../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const fieldStyle = { background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize:16, outline: 'none', boxSizing: 'border-box', fontFamily: 'inherit' };
 const btn = { padding: '8px 14px', borderRadius: 8, cursor: 'pointer', background: 'var(--bg2)', border: '1px solid var(--bdr)', color: 'var(--t1)', fontSize:16, fontFamily: 'inherit' };
@@ -470,7 +471,7 @@ function TransferDetail({ id, locId, areas, areaName, venueName, items, itemsByI
           <span>Made {when(t.createdAt)}{t.createdByName ? ` by ${t.createdByName}` : ''}</span>
           {t.sentAt && <span>{dir === 'within' ? 'Moved' : 'Sent'} {when(t.sentAt)}{t.sentByName ? ` by ${t.sentByName}` : ''}</span>}
           {t.receivedAt && dir !== 'within' && <span>Received {when(t.receivedAt)}{t.receivedByName ? ` by ${t.receivedByName}` : ''}</span>}
-          {t.cancelledAt && <span>Cancelled {when(t.cancelledAt)}{t.cancelledByName ? ` by ${t.cancelledByName}` : ''}</span>}
+          {t.cancelledAt && <span>{activeWord('Cancelled')} {when(t.cancelledAt)}{t.cancelledByName ? ` by ${t.cancelledByName}` : ''}</span>}
           <span>{linesText(lines)} · {money(value)}</span>
         </div>
         {t.note && <div style={{ fontSize:16, color: 'var(--t2)', marginTop: 6 }}>{t.note}</div>}
@@ -481,7 +482,7 @@ function TransferDetail({ id, locId, areas, areaName, venueName, items, itemsByI
         <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
           {t.status === 'DRAFT' && mine && <button style={accBtn} disabled={busy} onClick={doRetry}>{dir === 'within' ? 'Move stock now' : 'Send now'}</button>}
           {(t.status === 'DRAFT' || t.status === 'SENT') && mine && <button style={quiet} disabled={busy} onClick={doCancel}>{t.status === 'SENT' ? 'Cancel and take the stock back' : 'Cancel'}</button>}
-          {sc.multi && t.status === 'REQUESTED' && mine && <button style={accBtn} disabled={busy} onClick={doFulfil}>Fulfil</button>}{/* d3 multi */}
+          {sc.multi && t.status === 'REQUESTED' && mine && <button style={accBtn} disabled={busy} onClick={doFulfil}>{activeWord('Fulfil')}</button>}{/* d3 multi */}
           {sc.multi && t.status === 'REQUESTED' && mine && <button style={quiet} disabled={busy} onClick={doRefuse}>Refuse</button>}{/* d3 multi */}
           {sc.multi && dir === 'incoming' && (t.status === 'RECEIVED' || t.status === 'DONE') && disputing === null && <button style={btn} disabled={busy} onClick={() => setDisputing('')}>Dispute</button>}{/* d3 multi */}
           {sc.multi && t.status === 'DISPUTED' && mine && <button style={accBtn} disabled={busy} onClick={doResolve}>Resolve</button>}{/* d3 multi */}

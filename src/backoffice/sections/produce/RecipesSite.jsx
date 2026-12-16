@@ -69,6 +69,7 @@ import {
 import { PORTIONS_WAIT_WORDS } from '../../../lib/stock/portionsRule';
 import usePortionsRule from './usePortionsRule';
 import { Icon } from '../../../components/ServOSIcons';
+import { activeText, activeWord, activeUsWords } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const UNIT_OPTS = Object.entries(UNITS).map(([code, u]) => ({ code, ...u }));
 const DIM_ORDER = [DIMENSIONS.COUNT, DIMENSIONS.WEIGHT, DIMENSIONS.VOLUME];
@@ -495,7 +496,7 @@ export default function RecipesSite({ siteId = null } = {}) {
                       </div>
                       <div><label style={lbl}>Yield qty</label><input type="number" min="0" step="any" value={draft.yieldQty} onChange={e => upd('yieldQty', e.target.value)} disabled={frozen} style={frozen ? { ...field, opacity: 0.55 } : field} /></div>
                       <div><label style={lbl}>Yield unit</label><UnitSelect value={draft.yieldUnit} onChange={v => upd('yieldUnit', v)} width="100%" disabled={frozen} /></div>
-                      <div><label style={lbl}>Wastage %</label><input type="number" min="0" max="100" value={draft.wastagePct} onChange={e => upd('wastagePct', e.target.value)} disabled={frozen} style={frozen ? { ...field, opacity: 0.55 } : field} /></div>
+                      <div><label style={lbl}>{activeWord('Wastage')} %</label><input type="number" min="0" max="100" value={draft.wastagePct} onChange={e => upd('wastagePct', e.target.value)} disabled={frozen} style={frozen ? { ...field, opacity: 0.55 } : field} /></div>
                     </div>
                     {/* 5.12.304 (review): another recipe here makes the same item (a copy): the prep plan would ask for it twice */}
                     {sharedMade && <div style={{ marginTop: -6, marginBottom: 14, fontSize: 15, color: 'var(--amber)' }}>{sharedMade}</div>}
@@ -534,9 +535,9 @@ export default function RecipesSite({ siteId = null } = {}) {
                     </div>
                     <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 7 }}>
                       {otView === 'all'
-                        ? 'Editing the base recipe. These items apply to every order type. Pick an order type above to add items just for it (e.g. a disposable cup for takeaway).'
+                        ? `Editing the base recipe. These items apply to every order type. Pick an order type above to add items just for it (e.g. a disposable cup for ${activeUsWords() ? 'to go orders' : 'takeaway'}).`
                         : otView === 'drive-thru'
-                        ? 'Showing Drive thru: shared base items, plus the Takeaway items (drive thru uses them until an item is tagged Drive thru), plus any added just for Drive thru. New items you add here apply to Drive thru only.'
+                        ? activeText('Showing Drive thru: shared base items, plus the [[Takeaway]] items (drive thru uses them until an item is tagged Drive thru), plus any added just for Drive thru. New items you add here apply to Drive thru only.')
                         : `Showing ${ORDER_TYPE_LABELS[otView]}: shared base items plus any added just for ${ORDER_TYPE_LABELS[otView]}. New items you add here apply to ${ORDER_TYPE_LABELS[otView]} only. Widen them with the “Applies to” control.`}
                     </div>
                   </div>

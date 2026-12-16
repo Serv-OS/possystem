@@ -13,7 +13,7 @@ import { parsePctList } from '../../lib/tipping';
 import { Icon } from '../../components/ServOSIcons';
 import { currencySymbol, getActiveCurrencyCode } from '../../lib/currency';
 import { activeRegionPack } from '../../lib/regionPack';
-import { activeWord } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
+import { activeWord, activeText } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const S = {
   h1: { fontSize: 22, fontWeight: 800, color: 'var(--t1)', margin: 0, letterSpacing: '-.01em' },
@@ -140,7 +140,7 @@ export default function CateringSettings() {
     if (s.lead_time_min_days === '' || s.lead_time_max_days === '') m.push('lead time (min & max days)');
     if (s.prep_time_minutes === '') m.push('prep time');
     if (s.order_minimum === '') m.push('order minimum');
-    if (!s.takeout_enabled && !s.delivery_enabled) m.push('a fulfilment method (takeout or delivery)');
+    if (!s.takeout_enabled && !s.delivery_enabled) m.push(activeText('a [[fulfilment]] method (takeout or delivery)'));
     if (!(s.menu_ids && s.menu_ids.length)) m.push('at least one menu');
     if (s.capacity_per_day === '') m.push('daily capacity');
     return m;

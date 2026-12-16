@@ -23,6 +23,7 @@ import { stampCardWords } from '../../lib/stampSummary';   // 21 Oct 2026: the s
 
 const FUNCTIONS_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1`;
 import { showPhone } from '../../lib/regionPack';   // 5.12.212: (801) 555-1234 at a US venue
+import { activeUsWords } from '../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 async function callGift(endpoint, body) {
   const { data: session } = await supabase.auth.getSession();
@@ -508,7 +509,7 @@ export default function Customers() {
             <div style={{ padding:'60px 20px', textAlign:'center', color:'var(--t4)' }}>
               <div style={{ marginBottom:8, opacity:.35, display:'flex', justifyContent:'center' }}><Icon name="users" size={36} /></div>
               <div style={{ fontSize:17, fontWeight:700, color:'var(--t3)' }}>{customers.length === 0 ? 'No customers yet' : searching ? 'Searching…' : 'No matches'}</div>
-              <div style={{ fontSize:15, marginTop:4 }}>{customers.length === 0 ? 'Take a takeaway order with a phone number to start the database.' : searching ? 'Asking the database for every customer.' : 'Try a different search or clear the filters.'}</div>
+              <div style={{ fontSize:15, marginTop:4 }}>{customers.length === 0 ? (activeUsWords() ? 'Take an order to go with a phone number to start the database.' : 'Take a takeaway order with a phone number to start the database.') : searching ? 'Asking the database for every customer.' : 'Try a different search or clear the filters.'}</div>
             </div>
           ) : (
             <div>

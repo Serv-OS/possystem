@@ -1,5 +1,15 @@
 export const CHANGELOG = [
   {
+    v: '5.12.314',
+    date: '16 Dec 2026',
+    items: [
+      'US venues: the rest of Back Office now reads US words and spelling: color, organization, center, catalog, canceled, fulfillment, customize, gray, cart, waste, cents and ZIP code.',
+      'US venues: stock, recipes, purchasing, the Multi site menu, loyalty, marketing, the website builder, WiFi and reviews are all covered. Recipe lines by order type say To go and Pickup.',
+      'US venues: messages when a Multi site menu is published say tax, To go and Pickup. A product or site name somebody typed is never changed.',
+      'It follows the venue\'s country. No word changes at a UK or Irish venue, and nothing that is saved has changed.',
+    ],
+  },
+  {
     v: '5.12.313',
     date: '16 Dec 2026',
     items: [

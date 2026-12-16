@@ -8,6 +8,7 @@ import * as R from './itemListRules.js';
 import { sitesText } from './siteScope.js';
 import { pauseWords } from './pauseRules.js';
 import { toCsv } from '../../backoffice/sections/reports/_csv.js';
+import { unmarkWords } from '../unmarkWords.js';
 
 const S = [
   { id: 'a', name: 'Northgate', status: 'active', currency: 'GBP' },
@@ -546,7 +547,7 @@ test('house rules in every item screen: no long dash, no window.confirm, no dire
 });
 
 test('the company list: the contract words, the one site view filter, Start a count and the row link', () => {
-  const src = read('CompanyItemList.jsx');
+  const src = unmarkWords(read('CompanyItemList.jsx'));
   for (const words of [
     'One company list. The Sites column shows where each item is stocked. Click it to change.',
     'What ${oneName} stocks, at its own price, cost and par.',

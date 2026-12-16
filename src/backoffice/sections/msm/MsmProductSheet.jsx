@@ -59,7 +59,7 @@ import { COMBO_TYPE, comboStepsOf, comboColumnValue } from '../../../lib/combo.j
 import MenuItemFactsPanel from '../stock/MenuItemFactsPanel';   // v5.11.93 (multi site stock Drop 2)
 // 5.12.57 (US basics, batch 6): the words name the venue's own tax (VAT at a UK venue, unchanged).
 import { activeTaxWords as tw, activeTaxText as tt } from '../../../lib/taxWords';
-import { activeUsWords, activeWord } from '../../../lib/venueWords.js';   // 5.12.313: UK and US words
+import { activeUsWords, activeWord, activeText } from '../../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const newId = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID()
   : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16)));
@@ -510,7 +510,7 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
               </div>
             )}
           </Field>
-          <Field label="Is this a variant of another product?" hint="A variant is one version of a product with its own price: a size (Large of Latte), a flavour (Vanilla of Milkshake) or a type. Leave it as Not a variant otherwise.">
+          <Field label="Is this a variant of another product?" hint={activeText('A variant is one version of a product with its own price: a size (Large of Latte), a [[flavour]] (Vanilla of Milkshake) or a type. Leave it as Not a variant otherwise.')}>
             <select style={ui.input} value={form.parent_product_id} onChange={(e) => {
               const v = e.target.value;
               set('parent_product_id', v);
@@ -522,7 +522,7 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
               {sizesOf.map((x) => <option key={x.id} value={x.id}>{x.menu_name || x.name}</option>)}
             </select>
           </Field>
-          {!isVariants && addVariantBtn && <div style={{ marginTop: -4, marginBottom: 12 }}>{addVariantBtn}<div style={{ ...ui.sub, fontSize:15, marginTop: 4 }}>A variant is one version with its own price: a size, a flavour or a type. With variants, this product is priced by them.</div></div>}
+          {!isVariants && addVariantBtn && <div style={{ marginTop: -4, marginBottom: 12 }}>{addVariantBtn}<div style={{ ...ui.sub, fontSize:15, marginTop: 4 }}>A variant is one version with its own price: a size, a {activeWord('flavour')} or a type. With variants, this product is priced by them.</div></div>}
           {isVariants ? (
             <Field label="Price" hint="A product with variants is never charged itself: each variant has its own price.">
               <div style={{ ...ui.sub, fontSize:16 }}>Priced by its variants: open a variant to change its price.</div>
@@ -682,7 +682,7 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
               {orderTypes.hidden.length > 0 && <Btn small kind="link" onClick={() => setAllTypes((x) => !x)}>{allTypes ? 'Show fewer order types' : priceTypes.length ? 'Show every order type' : 'Set a price for an order type'}</Btn>}
             </div>
             <div style={{ ...ui.sub, fontSize:15, marginBottom: priceTypes.length ? 10 : 0 }}>
-              {priceTypes.length ? 'Blank uses what it falls back to, shown in grey. The POS, kiosk and online all read these.' : 'Every order type charges the Standard price. That is the usual way.'}
+              {priceTypes.length ? activeText('Blank uses what it falls back to, shown in [[grey]]. The POS, kiosk and online all read these.') : 'Every order type charges the Standard price. That is the usual way.'}
             </div>
             {priceTypes.map((k) => {
               const fb = groupTypeFallback({ ...p, default_price: groupPrice, default_channels: groupChannels() || {}, [k]: undefined }, k);

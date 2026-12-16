@@ -112,7 +112,7 @@ test('no symbol given: the active venue, so a UK venue reads exactly as before',
   withActive('USD', () => {
     assert.equal(moneyWords(150), '$150', 'a US venue with no symbol passed: dollars, never pounds');
     assert.equal(basketRules({ goods: 10, approvalLimit: 5 }).approval.text, 'Needs approval: over $5');
-    assert.equal(budgetWords({ budget: 100, spent: 10 }, 0).right, '$10 spent + $0 basket of $100');
+    assert.equal(budgetWords({ budget: 100, spent: 10 }, 0).right, '$10 spent + $0 cart of $100', 'and a US venue has a cart');
     assert.equal(secondApprovalWords(500), 'Waiting for a second approval. Over $500.');
     assert.equal(splitCheck([{ amount: 1 }], 3).words, 'The splits add up to $1, the invoice is $3.');
     assert.equal(moneyText(2), '$2.00', 'a supplier screen with no currency: the active one, not GBP');

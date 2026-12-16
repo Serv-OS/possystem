@@ -48,6 +48,7 @@ import { stockTaxWords, purchaseRateDec } from '../../../lib/stock/stockRegion';
 import { useStockScope } from '../../StockScope';
 import ReceivePanel from './ReceivePanel';
 import ReceiveNoOrder from './ReceiveNoOrder';
+import { activeText } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const field = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize:16, outline: 'none', boxSizing: 'border-box' };
 const lbl = { display: 'block', fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 5 };
@@ -263,8 +264,8 @@ export default function PurchaseOrdersSite({ siteId = null } = {}) {
     const { error } = await setPOStatus(draft.id, 'CANCELLED', locId);
     reportSave('purchase order status', error);
     // A cancel that didn't land leaves a live order the supplier will still deliver.
-    if (error) { showToast?.('Order NOT cancelled. It is still open', 'error'); return; }
-    showToast?.('Order cancelled', 'info');
+    if (error) { showToast?.(activeText('Order NOT [[cancelled]]. It is still open'), 'error'); return; }
+    showToast?.(activeText('Order [[cancelled]]'), 'info');
     await reload(draft.id);
   };
 

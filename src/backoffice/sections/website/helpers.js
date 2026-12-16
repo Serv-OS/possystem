@@ -19,7 +19,7 @@ const KIND_RANK = { home: 0, menu: 1, order: 2, catering: 3, loyalty: 4, gift: 5
 export const LAYOUTS = [
   ['ember', 'Ember', 'Big photo hero, warm and bold.'],
   ['ledger', 'Ledger', 'Clean columns, menu first.'],
-  ['marquee', 'Marquee', 'Classic, centred, roomy.'],
+  ['marquee', 'Marquee', 'Classic, [[centred]], roomy.'],   // activeText where it is drawn (Branding.jsx)
 ];
 export const TYPE_PAIRINGS = [
   ['warm-serif', 'Warm serif', 'Fraunces + Hanken'],

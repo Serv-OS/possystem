@@ -15,6 +15,7 @@
 import { useEffect, useState } from 'react';
 import { supabase, isMock, getLocationId, getActiveLocationSync } from '../../lib/supabase';
 import { activeCountry, activeRegionPack } from '../../lib/regionPack';
+import { activeWord } from '../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const missingColumn = (e) => /42703|PGRST204|does not exist|schema cache/i.test(`${e?.code || ''} ${e?.message || ''}`);
 
@@ -55,7 +56,7 @@ export default function GuestManageSettings({ rules, patch, ui, showToast }) {
     <div style={{ ...S.section, marginTop: 14 }}>
       <div style={S.lbl}>Guest messages and online changes</div>
       <div style={S.hint}>
-        Every booking with a phone or email gets a confirmation, a reminder the day before and 2 hours before, and a message when it is changed or cancelled.
+        Every booking with a phone or email gets a confirmation, a reminder the day before and 2 hours before, and a message when it is changed or {activeWord('cancelled')}.
         Each message carries the guest's own link to change or cancel, your phone number, address and a calendar link. The words are in Back Office, Message templates, Bookings.
       </div>
       {extra?.missing && (

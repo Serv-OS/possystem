@@ -10,6 +10,7 @@ import { Icon } from '../../components/ServOSIcons';
 import TimezoneOptions from '../../components/TimezoneOptions';
 import { defaultTimezoneFor } from '../../lib/timezones';
 import { dateNumeric } from '../../lib/venueDates';
+import { activeText, activeWord } from '../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const S = {
   page: { padding: '32px 40px', maxWidth: 860 },
@@ -72,7 +73,7 @@ export default function CompanyAdmin() {
   };
 
   const createOrg = async () => {
-    if (!form.name?.trim()) return setError('Organisation name is required');
+    if (!form.name?.trim()) return setError(activeText('[[Organisation]] name is required'));
     setWorking(true); setError('');
     const slug = form.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
     const { data, error: err } = await supabase.from('organisations').insert({
@@ -218,13 +219,13 @@ export default function CompanyAdmin() {
   return (
     <div style={S.page}>
       <div style={{ ...S.h1, display: 'flex', alignItems: 'center', gap: 8 }}><Icon name="lock" size={20} />Company Admin</div>
-      <div style={S.sub}>Internal tool — create and manage restaurant organisations</div>
+      <div style={S.sub}>Internal tool — create and manage restaurant {activeWord('organisations')}</div>
 
       {/* Tabs */}
       <div style={{ display: 'flex', gap: 8, marginBottom: 24 }}>
         {[
-          { id: 'orgs', label: 'All organisations' },
-          { id: 'new-org', label: '+ New organisation' },
+          { id: 'orgs', label: activeText('All [[organisations]]') },
+          { id: 'new-org', label: activeText('+ New [[organisation]]') },
         ].map(t => (
           <button key={t.id} onClick={() => { setTab(t.id); setError(''); setSuccess(''); }}
             style={{ ...S.btn, ...(tab === t.id ? S.btnPrimary : S.btnGhost) }}>
@@ -245,7 +246,7 @@ export default function CompanyAdmin() {
       {/* ── All orgs ── */}
       {tab === 'orgs' && (
         <div style={S.card}>
-          <div style={S.cardTitle}><Icon name="building" size={16} />Organisations ({orgs.length})</div>
+          <div style={S.cardTitle}><Icon name="building" size={16} />{activeWord('Organisations')} ({orgs.length})</div>
           {loading ? <div style={{ color: 'var(--t3)', fontSize: 13 }}>Loading…</div> : (
             <table style={S.table}>
               <thead>
@@ -273,7 +274,7 @@ export default function CompanyAdmin() {
                     </td>
                   </tr>
                 ))}
-                {orgs.length === 0 && <tr><td colSpan={5} style={{ ...S.td, color: 'var(--t3)', textAlign: 'center', padding: 32 }}>No organisations yet — create one to get started</td></tr>}
+                {orgs.length === 0 && <tr><td colSpan={5} style={{ ...S.td, color: 'var(--t3)', textAlign: 'center', padding: 32 }}>No {activeWord('organisations')} yet — create one to get started</td></tr>}
               </tbody>
             </table>
           )}
@@ -283,7 +284,7 @@ export default function CompanyAdmin() {
       {/* ── New org ── */}
       {tab === 'new-org' && (
         <div style={S.card}>
-          <div style={S.cardTitle}><Icon name="building" size={16} />Create new organisation</div>
+          <div style={S.cardTitle}><Icon name="building" size={16} />Create new {activeWord('organisation')}</div>
           <div style={S.row}>
             <div>
               <label style={S.label}>Restaurant / company name *</label>
@@ -295,7 +296,7 @@ export default function CompanyAdmin() {
             </div>
           </div>
           <button onClick={createOrg} disabled={working} style={{ ...S.btn, ...S.btnPrimary }}>
-            {working ? 'Creating…' : 'Create organisation →'}
+            {working ? 'Creating…' : activeText('Create [[organisation]] →')}
           </button>
         </div>
       )}

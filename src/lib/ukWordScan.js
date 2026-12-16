@@ -20,7 +20,7 @@ const QUIET_ATTR = /^(className|class|key|id|name|tone|tint|htmlFor|type|role|d|
 const CODE_CALL = /^(from|select|eq|in|neq|or|order|update|insert|upsert|rpc|getItem|setItem|removeItem|includes|startsWith|endsWith|indexOf|has|get|set|match|replace|split|test|invoke|addEventListener|querySelector|log|info|warn|error|debug)$/;
 // The word list's own calls, and the tax words' calls (taxWords.js changes VAT by itself).
 const LIST_CALL = /^(venueWord|activeWord|venueWordsIn|activeWordsIn|pinWords)$/;
-const TAX_CALL = /^(taxText|activeTaxText)$/;
+const TAX_CALL = /^(taxText|activeTaxText|tt)$/;   // tt: what the Multi site menu screens call activeTaxText
 const isKeyLike = (t) => /^[a-z0-9_\-:.,/#%$@[\]()=+*!?&|]+$/.test(t);
 
 // A line that already asks the country: `us ? 'Tip pool' : 'Tronc'`. The side only the UK reads keeps its

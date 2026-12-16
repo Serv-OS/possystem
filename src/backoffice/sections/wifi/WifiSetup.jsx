@@ -13,6 +13,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { supabase, platformSupabase, getActiveLocationSync } from '../../../lib/supabase';
 import { APP_TIER } from '../../../lib/env';
 import { WIFI_FRONT_DOOR_IP, WIFI_PREAUTH_ALLOWANCES, wifiPortalDomain, wifiPortalZone } from '../../../lib/wifiPortal';
+import { activeText, activeWord } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const S = {
   h1: { fontSize: 22, fontWeight: 800, color: 'var(--t1)', margin: 0, letterSpacing: '-.01em' },
@@ -156,7 +157,7 @@ export default function WifiSetup() {
   };
 
   const turnOff = async () => {
-    if (!window.confirm('Turn WiFi authorise off? Guests will still sign up (captured to your CRM) but won’t be put online automatically.')) return;
+    if (!window.confirm(activeText('Turn WiFi [[authorise]] off? Guests will still sign up (captured to your CRM) but won’t be put online automatically.'))) return;
     setSave({ busy: true });
     try {
       await supabase.functions.invoke('wifi-admin', { body: { action: 'save_binding', ops_location_id: locId, binding: { auth_method: 'none' } } });
@@ -192,7 +193,7 @@ export default function WifiSetup() {
       {/* The one connection method */}
       <div style={S.card}>
         <h2 style={S.h2}>Connect your UniFi</h2>
-        <div style={{ ...S.hint, marginTop: -4, marginBottom: 14 }}>We authorise guests through Ubiquiti’s official cloud connector — no box, no port-forward. You need two things from UniFi: a <b>Site Manager API key</b> and your <b>Console ID</b>.</div>
+        <div style={{ ...S.hint, marginTop: -4, marginBottom: 14 }}>We {activeWord('authorise')} guests through Ubiquiti’s official cloud connector — no box, no port-forward. You need two things from UniFi: a <b>Site Manager API key</b> and your <b>Console ID</b>.</div>
         <div style={S.field}>
           <label style={S.label}>Site Manager API key {status?.has_api_key && <span style={S.set}>✓ saved</span>}</label>
           <input style={S.input} type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder={status?.has_api_key ? 'Leave blank to keep the saved key' : 'Paste the Site Manager key'} autoComplete="new-password" />
@@ -241,7 +242,7 @@ export default function WifiSetup() {
       {/* Off switch */}
       {status?.has_api_key && (
         <div style={{ maxWidth: 720 }}>
-          <button style={{ ...S.ghost, color: 'var(--red)', borderColor: 'color-mix(in srgb, var(--red) 50%, var(--bdr2))' }} onClick={turnOff} disabled={save.busy}>Turn WiFi authorise off (capture only)</button>
+          <button style={{ ...S.ghost, color: 'var(--red)', borderColor: 'color-mix(in srgb, var(--red) 50%, var(--bdr2))' }} onClick={turnOff} disabled={save.busy}>Turn WiFi {activeWord('authorise')} off (capture only)</button>
         </div>
       )}
     </div>

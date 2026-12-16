@@ -15,6 +15,7 @@ import { stagedIndex, cellStaged } from './msmGrid.js';
 import { groupPendingSiteIds } from './msmGroupView.js';
 import { summarise } from './msmSummary.js';
 import { newItemId } from '../../../supabase/functions/_shared/msmModel.js';
+import { unmarkWords } from '../unmarkWords.js';
 
 const dir = new URL('../../backoffice/sections/msm/', import.meta.url);
 const read = (f) => fs.readFileSync(new URL(f, dir), 'utf8');
@@ -238,7 +239,7 @@ test('the option groups list says what every mark means, and wraps long names', 
 });
 
 test('the grid key: the VAT sample has its dot, GP colours are explained (low GP is coral, never amber)', () => {
-  const grid = read('MsmGrid.jsx');
+  const grid = unmarkWords(read('MsmGrid.jsx'));
   assert.match(grid, /\{dot\('var\(--blu\)'\)\}<span style=\{\{ color: 'var\(--t1\)', fontWeight: 750 \}\}>Zero 0%<\/span>/);
   assert.match(grid, /'Grey: follows the group\\'s VAT for this order type\.'/);
   // 5.12.105: the colours are judged against the recipe's own Target GP (msmMargin gpTone), never a

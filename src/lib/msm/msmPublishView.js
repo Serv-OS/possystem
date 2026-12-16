@@ -12,10 +12,10 @@ import { money2, toPence, SITE_STATUS } from '../../../supabase/functions/_share
 import { whenText, LATE_MINUTES } from '../../../supabase/functions/_shared/msmSchedule.js';
 import { indexCentral, cellFor } from './msmGrid.js';
 import { priceLineWords } from '../../../supabase/functions/_shared/msmPlan.js';
-import { keptValueWords } from './msmWords.js';
+import { keptValueWords, planWords } from './msmWords.js';
 // 5.12.57 (US basics, batch 6): the audit names the venue's own tax (VAT at a UK venue, as before).
 import { activeTaxText as tt } from '../taxWords.js';
-import { activeWord } from '../venueWords.js';   // 5.12.313: UK and US words
+import { activeWord, activeText } from '../venueWords.js';   // 5.12.313: UK and US words
 
 const listOf = (v) => (Array.isArray(v) ? v : []);
 const ms = (v) => (v == null ? null : typeof v === 'number' ? v : Date.parse(v));
@@ -110,13 +110,13 @@ export function versionSummary(version, siteNames = {}, nowMs = Date.now()) {
   const sites = listOf(version?.sites);
   const total = sites.length;
   const done = sites.filter((s) => DONE.has(s.status)).length;
-  const failed = sites.filter((s) => s.status === 'failed').map((s) => ({ location_id: s.location_id, name: name(s.location_id), error: s.error || 'It did not go through.' }));
+  const failed = sites.filter((s) => s.status === 'failed').map((s) => ({ location_id: s.location_id, name: name(s.location_id), error: planWords(s.error) || 'It did not go through.' }));
   const late = sites.filter((s) => isLate(s, nowMs)).map((s) => ({ location_id: s.location_id, name: name(s.location_id) }));
-  const willFail = sites.filter((s) => s.status === 'scheduled' && s.precheck_ok === false).map((s) => ({ location_id: s.location_id, name: name(s.location_id), words: s.precheck_words || 'A problem was found an hour before.' }));
+  const willFail = sites.filter((s) => s.status === 'scheduled' && s.precheck_ok === false).map((s) => ({ location_id: s.location_id, name: name(s.location_id), words: planWords(s.precheck_words) || 'A problem was found an hour before.' }));
   const firstDue = sites.filter((s) => s.status === 'scheduled').map((s) => ms(s.due_at)).filter((x) => x != null).sort((a, b) => a - b)[0] ?? null;
   const st = version?.status;
   let tone = 'neutral', head = '', detail = '';
-  if (st === 'cancelled') { tone = 'neutral'; head = 'Cancelled'; detail = 'It did not run. Nothing changed at any site.'; }
+  if (st === 'cancelled') { tone = 'neutral'; head = activeText('[[Cancelled]]'); detail = 'It did not run. Nothing changed at any site.'; }
   else if (late.length) { tone = 'bad'; head = 'Late'; detail = `${late.map((l) => l.name).join(', ')} should have updated by now. The editors have been emailed.`; }
   else if (st === 'scheduled') {
     tone = willFail.length ? 'warn' : 'blue';
@@ -136,11 +136,11 @@ export function siteRowWords(vs, tz = 'Europe/London', nowMs = Date.now()) {
   if (!vs) return '';
   if (isLate(vs, nowMs)) return 'Late';
   if (vs.status === 'scheduled') {
-    if (vs.precheck_ok === false) return `Will fail: ${vs.precheck_words || 'a problem was found'}`;
+    if (vs.precheck_ok === false) return `Will fail: ${planWords(vs.precheck_words) || 'a problem was found'}`;
     return `Starts ${whenText(ms(vs.due_at), tz)}`;
   }
-  if (vs.status === 'failed') return `Failed: ${vs.error || 'it did not go through'}`;
-  return SITE_STATUS[vs.status] || vs.status;
+  if (vs.status === 'failed') return `Failed: ${planWords(vs.error) || 'it did not go through'}`;
+  return activeWord(SITE_STATUS[vs.status] || vs.status);
 }
 
 /**
@@ -205,11 +205,11 @@ export function siteCards(sites, history, opts = {}) {
         const due = ms(vs.due_at);
         if (due != null && (nextAt == null || due < nextAt)) nextAt = due;
         flags.add('scheduled');
-        if (vs.precheck_ok === false) { flags.add('will_fail'); willFailWords = vs.precheck_words || null; }
+        if (vs.precheck_ok === false) { flags.add('will_fail'); willFailWords = planWords(vs.precheck_words) || null; }
       }
       if (!settled && (DONE.has(vs.status) || vs.status === 'failed')) {
         settled = true;
-        if (vs.status === 'failed') { flags.add('failed'); failed = { versionId: v.id, title: v.title, error: vs.error || 'It did not go through.' }; }
+        if (vs.status === 'failed') { flags.add('failed'); failed = { versionId: v.id, title: v.title, error: planWords(vs.error) || 'It did not go through.' }; }
       }
       if (lastDoneAt == null && DONE.has(vs.status)) { lastDoneAt = ms(vs.finished_at) ?? ms(v.finished_at); lastVersionNo = v.version_no ?? null; }
     }

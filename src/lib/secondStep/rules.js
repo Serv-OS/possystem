@@ -1,4 +1,5 @@
-// src/lib/secondStep/rules.js
+
+import { activeText } from '../venueWords.js';   // 5.12.314: UK and US words// src/lib/secondStep/rules.js
 //
 // THE BACK OFFICE SECOND SIGN IN STEP: pure rules (docs/SECOND_STEP.md).
 // No React, no network, no browser globals: every decision here is unit tested
@@ -337,7 +338,7 @@ export function explainError(err) {
     return 'Face ID is not switched on for ServOS yet. Use your authenticator app for now.';
   }
   if (/NotAllowedError|ERROR_CEREMONY_ABORTED|cancel|timed out|not allowed/i.test(all)) {
-    return 'Face ID or fingerprint was cancelled or timed out. Try again, or use a code instead.';
+    return activeText('Face ID or fingerprint was [[cancelled]] or timed out. Try again, or use a code instead.');
   }
   if (/InvalidStateError|already registered|ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED/i.test(all)) {
     return 'This device is already set up for your login.';

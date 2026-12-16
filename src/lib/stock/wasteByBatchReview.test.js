@@ -35,6 +35,7 @@ import { toBase } from './uom.js';
 import { unitPickList } from './stockRegion.js';
 import { ALL_UNITS } from './units.js';
 import { items as phoneItems, unitsFor } from '../../../supabase/functions/_shared/stockPhone.js';
+import { unmarkWords } from '../unmarkWords.js';
 
 const ROOT = new URL('../../../', import.meta.url);
 const read = (rel) => fs.readFileSync(new URL(rel, ROOT), 'utf8');
@@ -217,7 +218,7 @@ test('B. Wastage keeps End of day shut until it has read the items, and tells th
   assert.match(bo, /<FreshCloseDown siteId=\{locId\} unitItemOf=\{unitItemOf\} currency=\{siteCurrency\} batchError=\{batchError\} itemsError=\{itemsError\}/);
   // a read that throws must not leave End of day shut for ever
   assert.match(bo, /\} catch \{\n[^\n]*\n\s+setItemsError\(true\); setBatchError\(true\); setLoading\(false\);/);
-  const sheet = read('src/backoffice/sections/stock/FreshCloseDown.jsx');
+  const sheet = unmarkWords(read('src/backoffice/sections/stock/FreshCloseDown.jsx'));
   assert.match(sheet, /export default function FreshCloseDown\(\{[^}]*batchError = false, itemsError = false \}\)/);
   assert.match(sheet, /: batchError && <div[^\n]*>Batch sizes did not load, so Batch is not in the Unit lists\. Close this and open Wastage again to try again\.<\/div>\}/);
 });

@@ -119,10 +119,114 @@ const CHECKED = [
   'supabase/functions/report-export/rules.js',
 ];
 
+// 5.12.314, release 4: the rest of Back Office and every list it draws from. WORDS only: dates, times,
+// temperatures and paper sizes there are release 5, so these are not in CHECKED yet.
+const WORDS_CHECKED = [
+  'src/backoffice', 'src/lib', 'src/surfaces/website',
+  'supabase/functions/_shared/customerAppBrand.js',
+  'supabase/functions/customer-app-admin', 'supabase/functions/ezcater-connect', 'supabase/functions/loyalty-earn',
+  'supabase/functions/loyalty-redeem',
+];
+// Not screens, or not a US venue's screens: [path, why].
+const NOT_A_SCREEN = [
+  ['src/lib/changelog.js', 'the release notes: a record of what was written at the time'],
+  ['src/lib/fixtures', 'samples the tests read'],
+  ['src/lib/ukWordScan.js', 'this check'],
+  ['src/lib/i18n.js', "the kiosk's English: its own us block holds the US lines (release 1, pinned by the kiosk tests)"],
+  ['src/backoffice/sections/xero', 'Xero keeps the books of UK and Irish venues: a US venue uses QuickBooks'],
+  ['src/backoffice/sections/XeroIntegration.jsx', 'Xero keeps the books of UK and Irish venues: a US venue uses QuickBooks'],
+  ['src/surfaces/website/siteStyles.js', 'a stylesheet: its words are comments'],
+  ['src/lib/msm/msmDemo.js', 'the practice data behind ?demo, never a venue'],
+  ['src/lib/stock/stockRegion.js', 'the tax words of stock, UK and US side by side'],
+  ['src/surfaces/website/blocks/schema.js', 'block names the AI and the server read too: puckFields.js changes them as they are drawn (pinned below)'],
+  ['src/lib/accounting', 'Xero keeps the books of UK and Irish venues: a US venue uses QuickBooks'],
+];
+const notAScreen = (file) => /[fF]ixtures?\.js$/.test(file) || NOT_A_SCREEN.some(([p]) => file === p || file.startsWith(`${p}/`));
+
 // [file, words in the line, how many, why it may stay]
 const W = 'src/backoffice/sections/workforce/';
 const S = 'supabase/functions/';
 const ALLOWED = [
+  // ── release 4 ──
+  ['src/backoffice/sections/stock/suppliers/DeliveryExceptionsPanel.jsx', 'own holiday rules', 1, 'public holidays, as the US says it'],
+  ['src/lib/payments/terminalJobs.js', 'unrecognised answer from the card machine ch', 1, 'a line in the log, never shown'],
+  ['src/lib/taxRule.js', 'the VAT maths failed on the lines, venue def', 1, 'a line in the log, never shown'],
+  ['src/backoffice/sections/Customers.jsx', 'Collects', 1, 'earning stamps: the same in the US'],
+  ['src/backoffice/sections/LoyaltyManager.jsx', 'Collect stamps, free item when the card is f', 1, 'earning stamps: the same in the US'],
+  ['src/backoffice/sections/LoyaltyManager.jsx', 'Collect', 1, 'earning stamps: the same in the US'],
+  ['src/backoffice/sections/LoyaltyManager.jsx', 'Stamps to collect', 1, 'earning stamps: the same in the US'],
+  ['src/backoffice/sections/LoyaltyManager.jsx', 'Customer collects', 1, 'earning stamps: the same in the US'],
+  ['src/backoffice/sections/LoyaltyManager.jsx', 'stamps collected · Reward:', 1, 'earning stamps: the same in the US'],
+  ['src/backoffice/sections/OrderPad.jsx', 'ex VAT', 1, "the UK side: the venue's own tax words are shown at a US venue (activeTaxText or stockTaxWords)"],
+  ['src/backoffice/sections/QuickBooksIntegration.jsx', 'Supplier bills', 1, "a supplier's bill: the US says bill too"],
+  ['src/backoffice/sections/QuickBooksIntegration.jsx', 'Each posted supplier invoice goes to QuickBo', 1, "a supplier's bill: the US says bill too"],
+  ['src/backoffice/sections/QuickBooksIntegration.jsx', 'For the month end stock journal (Bills tab).', 1, "a supplier's bill: the US says bill too"],
+  ['src/backoffice/sections/QuickBooksIntegration.jsx', 'Could not read the bills.', 1, "a supplier's bill: the US says bill too"],
+  ['src/backoffice/sections/QuickBooksIntegration.jsx', 'Bill', 1, "a supplier's bill: the US says bill too"],
+  ['src/backoffice/sections/QuickBooksIntegration.jsx', 'Each supplier invoice posted in Purchasing g', 1, "a supplier's bill: the US says bill too"],
+  ['src/backoffice/sections/QuickBooksIntegration.jsx', 'Post the test records into this QuickBooks T', 1, "a supplier's bill: the US says bill too"],
+  ['src/backoffice/sections/QuickBooksIntegration.jsx', 'Bills', 1, "a supplier's bill: the US says bill too"],
+  ['src/backoffice/sections/QuickBooksIntegration.jsx', 'Posts a made up day the way ServOS will post', 1, "a supplier's bill: the US says bill too"],
+  ['src/backoffice/sections/UberDirect.jsx', 'subsidise', 1, 'the saved value, never shown'],
+  ['src/backoffice/sections/marketing/Forms.jsx', 'Collect names, emails and phone numbers on y', 1, 'to gather, not an order: the same in the US'],
+  ['src/backoffice/sections/msm/MsmDetails.jsx', 'Shows a Bar tab VAT row. Bar tabs have no pr', 1, "the UK side: the venue's own tax words are shown at a US venue (activeTaxText or stockTaxWords)"],
+  ['src/backoffice/sections/msm/MsmProductSheet.jsx', 'Eat in', 1, 'a list of names: activeWord changes it where it is drawn'],
+  ['src/backoffice/sections/msm/MsmProductSheet.jsx', 'Takeaway', 1, 'a list of names: activeWord changes it where it is drawn'],
+  ['src/backoffice/sections/msm/MsmProductSheet.jsx', 'Collection', 1, 'a list of names: activeWord changes it where it is drawn'],
+  ['src/backoffice/sections/msm/MsmProductSheet.jsx', 'Extra categories it also shows in, on the PO', 1, 'to remove, not food: the same in the US'],
+  ['src/backoffice/sections/msm/MsmPublish.jsx', 'Changes collect in a draft. Pick one to see', 1, 'to gather, not an order: the same in the US'],
+  ['src/backoffice/sections/msm/MultiSiteMenu.jsx', 'Your changes collect in this draft until you', 1, 'to gather, not an order: the same in the US'],
+  ['src/backoffice/sections/produce/RechargeStatement.jsx', 'the bill did not send', 1, "a supplier's bill: the US says bill too"],
+  ['src/backoffice/sections/produce/RechargeStatement.jsx', 'Bill', 1, "a supplier's bill: the US says bill too"],
+  ['src/backoffice/sections/produce/RecipesSite.jsx', 'ex VAT)', 1, "the UK side: the venue's own tax words are shown at a US venue (activeTaxText or stockTaxWords)"],
+  ['src/backoffice/sections/purchasing/InvoiceSplit.jsx', 'Split saved. Send to Xero posts one bill wit', 1, "a supplier's bill: the US says bill too"],
+  ['src/backoffice/sections/purchasing/InvoicesSite.jsx', 'New unit cost (ex VAT)', 1, "the UK side: the venue's own tax words are shown at a US venue (activeTaxText or stockTaxWords)"],
+  ['src/backoffice/sections/purchasing/InvoicesSite.jsx', 'No VAT', 1, "the UK side: the venue's own tax words are shown at a US venue (activeTaxText or stockTaxWords)"],
+  ['src/backoffice/sections/purchasing/InvoicesSite.jsx', 'Tick if the line total above already include', 1, "the UK side: the venue's own tax words are shown at a US venue (activeTaxText or stockTaxWords)"],
+  ['src/backoffice/sections/purchasing/OrdersCompany.jsx', 'CANCELLED', 1, 'the saved value, never shown'],
+  ['src/backoffice/sections/purchasing/PurchaseOrdersSite.jsx', 'CANCELLED', 1, 'the saved value, never shown'],
+  ['src/backoffice/sections/purchasing/PurchaseOrdersSite.jsx', 'Line (ex VAT)', 1, "the UK side: the venue's own tax words are shown at a US venue (activeTaxText or stockTaxWords)"],
+  ['src/backoffice/sections/stock/items/StockItemsSplit.jsx', 'No purchase VAT set for this item. Set it on', 1, "the UK side: the venue's own tax words are shown at a US venue (activeTaxText or stockTaxWords)"],
+  ['src/backoffice/sections/stock/items/StockItemsSplit.jsx', 'ex VAT', 1, "the UK side: the venue's own tax words are shown at a US venue (activeTaxText or stockTaxWords)"],
+  ['src/backoffice/sections/stock/items/StockItemsSplit.jsx', 'inc VAT →', 1, "the UK side: the venue's own tax words are shown at a US venue (activeTaxText or stockTaxWords)"],
+  ['src/backoffice/sections/stock/items/StockItemsSplit.jsx', '% VAT', 1, "the UK side: the venue's own tax words are shown at a US venue (activeTaxText or stockTaxWords)"],
+  ['src/backoffice/sections/stock/suppliers/DeliveryExceptionsPanel.jsx', 'Exceptions and holidays', 1, 'public holidays, as the US says it'],
+  ['src/backoffice/sections/stock/suppliers/SupplierOrderRulesTab.jsx', 'Exceptions and holidays', 1, 'public holidays, as the US says it'],
+  ['src/backoffice/sections/website/Blog.jsx', 'No posts yet. Posts help Google find you: ne', 1, 'a first post, not a course'],
+  ['src/backoffice/sections/website/helpers.js', '. Use our live menu, ordering, loyalty and g', 1, 'a first post, not a course'],
+  ['src/lib/billingPlans.js', 'Starter', 1, 'the name of a ServOS plan'],
+  ['src/lib/customerImport.js', 'stamps collected', 1, 'a column name in a file from another system'],
+  ['src/lib/msm/msmLock.js', 'VAT', 1, "the UK side: the venue's own tax words are shown at a US venue (activeTaxText or stockTaxWords)"],
+  ['src/lib/msm/msmLock.js', 'VAT by order type', 1, "the UK side: the venue's own tax words are shown at a US venue (activeTaxText or stockTaxWords)"],
+  ['src/lib/msm/msmPublishView.js', 'VAT rate', 1, "the UK side: the venue's own tax words are shown at a US venue (activeTaxText or stockTaxWords)"],
+  ['src/lib/msm/msmPublishView.js', 'VAT by order type', 1, "the UK side: the venue's own tax words are shown at a US venue (activeTaxText or stockTaxWords)"],
+  ['src/lib/msm/msmStatus.js', 'Empty so far. Your changes collect here unti', 1, 'to gather, not an order: the same in the US'],
+  ['src/lib/msm/msmStatus.js', 'They collect in a draft', 1, 'to gather, not an order: the same in the US'],
+  ['src/lib/msm/msmWords.js', ', online and ezCater takeout. Blank uses the', 1, "the UK side: the venue's own tax words are shown at a US venue (activeTaxText or stockTaxWords)"],
+  ['src/lib/msm/msmWords.js', 'VAT rate', 1, "the UK side: the venue's own tax words are shown at a US venue (activeTaxText or stockTaxWords)"],
+  ['src/lib/msm/msmWords.js', 'VAT by order type', 2, "the UK side: the venue's own tax words are shown at a US venue (activeTaxText or stockTaxWords)"],
+  ['src/lib/msm/msmWords.js', 'VAT', 3, "the UK side: the venue's own tax words are shown at a US venue (activeTaxText or stockTaxWords)"],
+  ['src/lib/msm/msmWords.js', 'eat in', 1, 'the list planWords changes'],
+  ['src/lib/saasNewVenue.js', 'Starter', 2, 'the name of a ServOS plan'],
+  ['src/lib/stock/importMappers.js', 'Purchase VAT', 1, "the UK side: the venue's own tax words are shown at a US venue (activeTaxText or stockTaxWords)"],
+  ['src/lib/stock/importMappers.js', 'Price with VAT', 1, "the UK side: the venue's own tax words are shown at a US venue (activeTaxText or stockTaxWords)"],
+  ['src/lib/stock/importMappers.js', 'Price includes VAT', 1, "the UK side: the venue's own tax words are shown at a US venue (activeTaxText or stockTaxWords)"],
+  ['src/lib/stock/itemPageRules.js', 'Purchase VAT', 1, "the UK side: the venue's own tax words are shown at a US venue (activeTaxText or stockTaxWords)"],
+  ['src/lib/stock/poItemList.js', 'ex VAT', 1, "the UK side: the venue's own tax words are shown at a US venue (activeTaxText or stockTaxWords)"],
+  ['src/lib/stock/purchasingWords.js', 'ex VAT', 1, "the UK side: the venue's own tax words are shown at a US venue (activeTaxText or stockTaxWords)"],
+  ['src/lib/stock/supplierListRules.js', 'VAT', 1, "the UK side: the venue's own tax words are shown at a US venue (activeTaxText or stockTaxWords)"],
+  ['src/lib/stock/transferRules.js', 'CANCELLED', 1, 'the saved value, never shown'],
+  ['src/lib/website/publishTerms.js', 'You confirm that you own, or hold a valid li', 1, 'the terms a customer accepts: one text, the same everywhere'],
+  ['src/lib/website/publishTerms.js', 'ServOS does not promise that the website wil', 1, 'the terms a customer accepts: one text, the same everywhere'],
+  ['supabase/functions/_shared/customerAppBrand.js', 'Accent colour must be a 6 digit hex like #A6', 1, 'an answer: MobileAppBrand changes it where it is shown'],
+  ['supabase/functions/_shared/customerAppBrand.js', 'Not a 6 digit hex colour:', 1, 'an answer: MobileAppBrand changes it where it is shown'],
+  ['supabase/functions/customer-app-admin/index.ts', 'no organisation for this login', 1, 'an answer: MobileAppBrand changes it where it is shown'],
+  ['supabase/functions/customer-app-admin/index.ts', 'That app id belongs to another organisation', 2, 'an answer: MobileAppBrand changes it where it is shown'],
+  ['supabase/functions/customer-app-admin/index.ts', 'This organisation already has the app "', 1, 'an answer: MobileAppBrand changes it where it is shown'],
+  ['supabase/functions/ezcater-connect/index.ts', 'this venue has no organisation, so a connect', 1, 'an answer: errorWords changes it where it is shown'],
+  ['supabase/functions/ezcater-connect/index.ts', 'this organisation is already connected to ez', 1, 'an answer: errorWords changes it where it is shown'],
+  ['supabase/functions/loyalty-earn/index.ts', 'That stamp card programme could not be found', 1, 'an answer: stampAdjust changes it in Back Office'],
+  ['supabase/functions/loyalty-redeem/index.ts', 'Stamp card programme not found or inactive', 1, 'an answer: stampAdjust changes it in Back Office'],
   ['src/surfaces/online/BookingWidget.jsx', 'Authorised', 2, "Adyen's own result code, never shown"],
   ['supabase/functions/booking-widget/index.ts', 'Authorised', 1, "Adyen's own result code, never shown"],
   ['src/surfaces/website/WebsiteSurface.jsx', 'collection', 1, 'a price key, never shown'],
@@ -411,10 +515,10 @@ function filesOf(path, out = []) {
 const read = (file) => readFileSync(join(ROOT, file), 'utf8');
 
 // Every hit that is not on the allowed list, and every allowed entry the code no longer needs.
-function sweep(find, allowed) {
+function sweep(find, allowed, files = CHECKED.flatMap((p) => filesOf(p))) {
   const left = allowed.map((a) => a[2]);
   const bad = [];
-  for (const file of CHECKED.flatMap((p) => filesOf(p))) {
+  for (const file of files) {
     for (const hit of find(read(file), { ts: file.endsWith('.ts') })) {
       const i = allowed.findIndex(([f, words], n) => f === file && left[n] > 0 && hit.text.includes(words));
       if (i >= 0) left[i] -= 1; else bad.push(`${file}:${hit.line}  "${hit.word}"  in  ${hit.text}`);
@@ -424,7 +528,8 @@ function sweep(find, allowed) {
 }
 
 test('no UK only word is typed straight into what a guest or the team reads', () => {
-  const { bad, unused } = sweep(ukWordsIn, ALLOWED);
+  const files = [...new Set([...CHECKED.flatMap((p) => filesOf(p)), ...WORDS_CHECKED.flatMap((p) => filesOf(p)).filter((f) => !notAScreen(f))])];
+  const { bad, unused } = sweep(ukWordsIn, ALLOWED, files);
   assert.deepEqual(bad, [], `UK only words a US venue would read. Mark them [[like this]] in venueText, or use venueWord:\n${bad.join('\n')}`);
   assert.deepEqual(unused, [], 'these are gone from the code: take them off ALLOWED');
 });

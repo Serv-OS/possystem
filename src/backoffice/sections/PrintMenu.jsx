@@ -261,7 +261,7 @@ export default function PrintMenu() {
             <div style={S.field}><label style={S.label}>Title</label>
               <input style={S.input} value={cfg.title} placeholder={venueName} onChange={e => set({ title: e.target.value })} /></div>
             <div style={S.field}><label style={S.label}>Subtitle (optional)</label>
-              <input style={S.input} value={cfg.subtitle} placeholder="e.g. Autumn menu · served 12–9pm" onChange={e => set({ subtitle: e.target.value })} /></div>
+              <input style={S.input} value={cfg.subtitle} placeholder={activeText('e.g. [[Autumn]] menu · served 12–9pm')} onChange={e => set({ subtitle: e.target.value })} /></div>
             <div style={S.field}><label style={S.label}>Logo</label>
               <Pills opts={[['top-center', activeText('Top [[centre]]')], ['top-left', 'Top left'], ['none', 'No logo']]} val={cfg.logo} on={v => set({ logo: v })} />
               {!branding.logoUrl && cfg.logo !== 'none' && <div style={S.hint}>No logo set — add one in <b>Menu appearance</b> to show it here.</div>}

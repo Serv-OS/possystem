@@ -47,6 +47,7 @@ import ImportModal from './ImportModal';
 import ImportRunningStrip from './ImportRunningStrip';
 import { useKeptImport } from './useKeptImport';
 import CopySiteModal from './CopySiteModal';
+import { activeWord } from '../../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const PAGE = 100;
 
@@ -479,7 +480,7 @@ export default function CompanyItemList({ orgCtx, onOpen }) {
 
       {mode === 'grid' && !oneId ? (
         <>
-          <div style={{ ...ui.sub, marginBottom: 8 }}>Grey price = follows the company price. Type a price to set the price here.</div>
+          <div style={{ ...ui.sub, marginBottom: 8 }}>{activeWord('Grey')} price = follows the company price. Type a price to set the price here.</div>
           {loading ? <div style={card}><EmptyLine>Loading…</EmptyLine></div> : !rows.length ? <div style={card}><EmptyLine>{emptyWords}</EmptyLine></div> : (
             <SitesGrid rows={rows} sites={sites} onOpen={(id) => onOpen(id, { tab: 'sites' })}
               onTick={(row, siteId, on, how) => tickSite(row, siteId, on, how)}

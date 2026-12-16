@@ -32,6 +32,7 @@ import { planDays, menuRows, stockRows, basisWords, qtyText, weekWords, findRows
 import { PageHead, TableWrap, Th, Td, Btn, Notice, ErrorLine, EmptyLine, TabBar, uiSv as ui } from '../stock/stockUi';
 import ForecastDayModal from './ForecastDayModal';
 import ForecastSourceCard from './ForecastSourceCard';
+import { activeText, activeWord } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const addDays = addDaysYmd;
 
@@ -142,7 +143,7 @@ export default function Forecast({ orgCtx = null, siteId }) {
   const editor = sc.canEditCompany('purchasing');
   return (
     <div style={ui.page} ref={topRef}>
-      <PageHead title="Forecast" sub="One number for staff and stock: the same forecast as the AI rota.">
+      <PageHead title="Forecast" sub={activeText('One number for staff and stock: the same forecast as the AI [[rota]].')}>
         <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 15, fontWeight: 600, color: 'var(--t2)' }}>
           Go to date
           <input type="date" value={weekStart || ''} disabled={!weekStart} onChange={(e) => goTo(e.target.value)} style={{ ...ui.input, width: 180 }} aria-label="Go to date" />
@@ -152,7 +153,7 @@ export default function Forecast({ orgCtx = null, siteId }) {
         <Btn small disabled={!weekStart} onClick={() => setWeekStart(addDays(weekStart, 7))}>Next week</Btn>
         <Btn kind="primary" disabled={busy || !weekStart} onClick={useThese}>Use these</Btn>
       </PageHead>
-      <div style={{ marginBottom: 14 }}><Notice tone="info">Managers edit a day (or hour) with a reason. Edits show on the rota too. It feeds the Order pad, prep list, central kitchen plan, pars by days of cover and the purchase budget.</Notice></div>
+      <div style={{ marginBottom: 14 }}><Notice tone="info">Managers edit a day (or hour) with a reason. Edits show on the {activeWord('rota')} too. It feeds the Order pad, prep list, central kitchen plan, pars by days of cover and the purchase budget.</Notice></div>
       <TabBar tabs={[{ id: 'sales', label: 'Sales' }, { id: 'items', label: 'Items by day' }, { id: 'stock', label: 'Stock needed by day' }]} value={view} onChange={setView} />
       {view !== 'sales' && (
         <div style={{ marginTop: 14 }}>
