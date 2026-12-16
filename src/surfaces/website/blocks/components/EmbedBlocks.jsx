@@ -12,6 +12,7 @@ import { FindUs } from './PlaceBlocks.jsx';
 import { channelOn } from '../../routes.js';
 import { siteName } from '../../ssr/jsonld.js';
 import { useNested } from '../nested.js';
+import { venueText } from '../../../../lib/venueWords';   // 5.12.310: UK and US words
 
 const cls = (...xs) => xs.filter(Boolean).join(' ');
 function Section({ type, id, className, children, width }) {
@@ -54,7 +55,7 @@ export function OrderBar({ id, collection, delivery, book, catering, width }) {
   const loc = pickLocation(ctx, 'default');
   const s = ctx.settings;
   const items = [
-    collection && channelOn(s, 'online') && { label: 'Order for collection', href: 'servos:order' },
+    collection && channelOn(s, 'online') && { label: venueText('Order for [[collection]]', loc), href: 'servos:order' },
     delivery && channelOn(s, 'online') && { label: 'Order delivery', href: 'servos:order' },
     book && channelOn(s, 'bookings') && { label: 'Book a table', href: 'servos:book' },
     catering && channelOn(s, 'catering') && { label: 'Catering', href: 'servos:catering' },

@@ -20,6 +20,7 @@ import { useState } from 'react';
 import { DISPLAY_FONT } from '../menu/menuTheme';
 import SlotPicker from './SlotPicker';
 import { cartResetWords } from '../../lib/online/siblingVenues';
+import { getActiveCurrencyCode } from '../../lib/currency';
 
 function contrastFg(hex) {
   if (!hex) return '#fff';
@@ -262,7 +263,7 @@ export function ChangeLocationSheet({ theme, cardBdr, muted, narrow, current, ve
       </div>
       {chosen && cartCount > 0 && (
         <div role="status" style={{ marginTop: 10, padding: '10px 14px', borderRadius: 12, background: `${theme.accent}18`, border: `1px solid ${theme.accent}55`, fontSize: 13.5, fontWeight: 600, color: theme.fg, lineHeight: 1.45 }}>
-          {cartResetWords(cartCount, chosen.name)}
+          {cartResetWords(cartCount, chosen.name, getActiveCurrencyCode())}
         </div>
       )}
     </Sheet>

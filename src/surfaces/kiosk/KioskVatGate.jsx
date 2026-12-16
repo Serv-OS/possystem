@@ -18,6 +18,7 @@
 import { useContext } from 'react';
 import { KIOSK_VAT_WORDS } from '../../lib/kioskVat';
 import { KioskVatGateContext } from './kioskVatGateContext';
+import { activeTaxText } from '../../lib/taxWords';
 
 const screen = { position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 'clamp(14px, 2.2vh, 24px)', padding: '6vh 6vw', textAlign: 'center' };
 const btn = (primary, brandColor) => ({
@@ -40,7 +41,7 @@ export default function KioskVatGate({ children, brandColor, onBack, onCancel, g
     <div style={screen} role="alert" data-kiosk-vat-gate={gate.code || 'shut'}>
       <div style={{ fontSize: 'clamp(24px, 3.4vw, 40px)', fontWeight: 900, color: 'var(--kFg, #fff)' }}>{KIOSK_VAT_WORDS.title}</div>
       <div style={{ maxWidth: 560, fontSize: 'clamp(15px, 1.9vw, 20px)', lineHeight: 1.5, color: 'var(--kFgMuted, rgba(255,255,255,0.7))' }}>
-        {gate.message}
+        {activeTaxText(gate.message)}
       </div>
       <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', justifyContent: 'center' }}>
         {onRetry && <button type="button" style={btn(true, brandColor)} onClick={onRetry}>{KIOSK_VAT_WORDS.retry}</button>}

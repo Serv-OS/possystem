@@ -33,7 +33,8 @@ test('ready text wording', () => {
 test('order-notify carries the same skip text and ready wording', () => {
   const src = fs.readFileSync(new URL('../../supabase/functions/order-notify/index.ts', import.meta.url), 'utf8');
   assert.ok(src.includes(`'${KIOSK_READY_ONLY}'`), 'skip text');
-  assert.ok(src.includes('is ready to collect at ${venueName}.'), 'ready wording');
+  assert.ok(src.includes('venueText(`Your order ${shortRef(ref)} is ready to [[collect]] at`, currency) + ` ${venueName}.`'), 'ready wording');
+  assert.equal(kioskReadySms('47', 'Oven and Tap', 'USD'), 'Your order 47 is ready to pick up at Oven and Tap.');
   assert.ok(src.includes("if (event === 'confirmed' && kioskV2) return json({ ok: true, skipped: KIOSK_READY_ONLY });"), 'skip before the ledger');
   // The skip sits before the replay ledger, so nothing is claimed for a skipped event. Since
   // v5.8.67 the ledger is location scoped (_shared/orderNotifyScope.js): the claim is chosen by

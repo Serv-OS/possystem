@@ -158,6 +158,41 @@ export function dateTimeText(iso, tz, venue = 'GBP', opts = {}) {
   return `${dayText(iso, { ...opts, venue, tz })} ${t}`;
 }
 
+/**
+ * A plain 'YYYY-MM-DD' day for a guest (5.12.310): 'Saturday 17 October' (UK, as the booking pages wrote
+ * it) or 'Saturday, October 17' (US). Read at noon UTC, so it never shifts a day. Not a date: as given.
+ */
+export function dayLong(ymd, venue = 'GBP') {
+  const t = Date.parse(`${ymd}T12:00:00Z`);
+  if (Number.isNaN(t)) return String(ymd || '');
+  return localeDateString(new Date(t), { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }, venue);
+}
+
+/** A short day for a guest: 'Sat 19 Dec' (UK, the exact call the screens made) or 'Sat Dec 19' (US). */
+export function dayShort(d, venue = 'GBP', tz = 'UTC') {
+  const s = localeDateString(d, { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short' }, venue);
+  return uses12h(venue) ? s.replace(',', '') : s;
+}
+
+/** The time of an instant on a guest's own page: '18:30' (UK, as before) or '6:30 PM' (US). */
+export function clockShort(d, tz, venue = 'GBP') {
+  return localeTimeString(d, { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false }, venue); // batch 8 ok: the UK call as it was; a US venue drops it (usOpts)
+}
+
+/**
+ * How the booking rules write a time and a day for this venue's guest (bookingOptimiser.js `say`).
+ * Only a US venue gets its own; anywhere else it is undefined and the rules use the words they always had.
+ */
+export function guestSay(venue) {
+  if (!uses12h(venue)) return undefined;
+  return { time: (hhmm) => hhmmText(hhmm, venue), day: (ymd) => (YMD.test(String(ymd)) ? dayShort(`${ymd}T12:00:00Z`, venue) : String(ymd || '')) };
+}
+
+/** When a closed venue opens: 'Wednesday 11:00 am' (UK, as before) or 'Wednesday 11:00 AM' (US). */
+export function opensWords(d, tz, venue = 'GBP', weekday = 'long') {
+  return localeTimeString(d, { timeZone: tz, weekday, hour: 'numeric', minute: '2-digit', hour12: true }, venue);
+}
+
 /** Today on the venue's clock, 'YYYY-MM-DD', or '' with no zone. */
 export function venueToday(tz, now = new Date()) {
   return venueYmd(now, tz);

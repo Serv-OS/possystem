@@ -13,6 +13,8 @@
 import { useEffect, useState } from 'react';
 import { supabase, ensureAuthToken } from '../../lib/supabase';
 import { noticeWords } from '../../lib/bookings/optimiser.js';
+import { activeText, activeWord } from '../../lib/venueWords';   // 5.12.310: UK and US words
+import { venueHhmm, dayLong } from '../../lib/venueDates';
 
 // edit_booking's and the function's service period refusals (v5.11.70): the times are read again.
 const TIME_REFUSED = new Set(['slot_gone', 'slot_full', 'outside_service', 'closed_day', 'blocked', 'too_soon', 'past', 'too_far_ahead']);
@@ -43,10 +45,7 @@ const addDays = (iso, n) => {
   const t = Date.parse(`${iso}T12:00:00Z`);
   return Number.isNaN(t) ? iso : new Date(t + n * 86400000).toISOString().slice(0, 10);
 };
-const dateWords = (iso) => {
-  const t = Date.parse(`${iso}T12:00:00Z`);
-  return Number.isNaN(t) ? iso : new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(t));
-};
+const dateWords = (iso) => dayLong(iso);   // 5.12.310: the venue's way
 const toldLine = (told) => {
   if (!told) return null;
   if (told.sms && told.email) return 'We have sent you a text and an email.';
@@ -125,7 +124,7 @@ export default function ManageBookingPage({ token, brand, onBrand }) {
     width: '100%', height: 48, borderRadius: 12, border: 'none', cursor: 'pointer', fontFamily: 'inherit',
     fontSize: 15, fontWeight: 800, background: brand, color: onBrand,
   };
-  const status = info.view === 'cancelled' ? 'Cancelled' : info.view === 'awaiting_payment' ? 'Waiting for payment' : info.view === 'closed' ? 'Finished' : 'Booked';
+  const status = info.view === 'cancelled' ? activeWord('Cancelled') : info.view === 'awaiting_payment' ? 'Waiting for payment' : info.view === 'closed' ? 'Finished' : 'Booked';
 
   // iPhone and iPad: a download link puts booking.ics in Files. Opening the event instead goes
   // straight to Safari's Add to Calendar sheet. Desktop and Android keep the download.
@@ -170,7 +169,7 @@ export default function ManageBookingPage({ token, brand, onBrand }) {
     if (!r?.ok) { setErr(r?.message || 'We could not cancel your booking. Please try again.'); return; }
     setOverride(r);
     setMode('summary');
-    setDone(['Your booking is cancelled.', info.cancelNote && !/Nothing was taken/.test(info.cancelNote) ? info.cancelNote : null, toldLine(r.told)].filter(Boolean).join(' '));
+    setDone([activeText('Your booking is [[cancelled]].'), info.cancelNote && !/Nothing was taken/.test(info.cancelNote) ? info.cancelNote : null, toldLine(r.told)].filter(Boolean).join(' '));
   };
 
   return (
@@ -193,7 +192,7 @@ export default function ManageBookingPage({ token, brand, onBrand }) {
           }}>{status}</span>
         </div>
         <div style={{ fontFamily: MONO, fontSize: 15, fontWeight: 700, color: 'var(--ink)', margin: '12px 0 4px' }}>
-          {info.dateWords || dateWords(info.date)} · {info.time} · {info.party} {info.party === 1 ? 'guest' : 'guests'}
+          {info.dateWords || dateWords(info.date)} · {venueHhmm(info.time)} · {info.party} {info.party === 1 ? 'guest' : 'guests'}
         </div>
         <div style={{ fontSize: 14, color: 'var(--muted)', lineHeight: 1.6 }}>
           {info.venue}{info.address ? `, ${info.address}` : ''}
@@ -247,7 +246,7 @@ export default function ManageBookingPage({ token, brand, onBrand }) {
           </div>
           <button type="button" disabled={busy} onClick={confirmCancel}
             style={{ ...btn, background: '#b91c1c', color: '#fff', opacity: busy ? 0.6 : 1 }}>
-            {busy ? 'Cancelling' : 'Yes, cancel my booking'}
+            {busy ? activeWord('Cancelling') : 'Yes, cancel my booking'}
           </button>
           <button type="button" disabled={busy} onClick={() => setMode('summary')} style={{ ...ghostBtn, width: '100%', marginTop: 10, height: 44 }}>Keep my booking</button>
           {err && <div role="alert" style={errBox}>{err}</div>}
@@ -301,7 +300,7 @@ export default function ManageBookingPage({ token, brand, onBrand }) {
                       background: on ? `${brand}1f` : full ? 'transparent' : 'var(--card)',
                       color: on ? brand : full ? 'var(--muted)' : 'var(--ink)',
                       opacity: full ? 0.55 : 1,
-                    }}>{s.time}</button>
+                    }}>{venueHhmm(s.time)}</button>
                 );
               })}
             </div>
@@ -317,7 +316,7 @@ export default function ManageBookingPage({ token, brand, onBrand }) {
 
           <button type="button" disabled={!time || busy} onClick={saveChange}
             style={{ ...btn, marginTop: 18, opacity: !time || busy ? 0.5 : 1, cursor: !time || busy ? 'default' : 'pointer' }}>
-            {busy ? 'Saving' : time ? `Move to ${dateWords(date)} at ${time}, ${party} ${party === 1 ? 'guest' : 'guests'}` : 'Pick a time'}
+            {busy ? 'Saving' : time ? `Move to ${dateWords(date)} at ${venueHhmm(time)}, ${party} ${party === 1 ? 'guest' : 'guests'}` : 'Pick a time'}
           </button>
           <button type="button" disabled={busy} onClick={() => { setMode('summary'); setPDate(null); setPParty(null); setPTime(null); setErr(''); }}
             style={{ ...ghostBtn, width: '100%', marginTop: 10, height: 44 }}>Keep it as it is</button>

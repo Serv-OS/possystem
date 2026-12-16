@@ -20,8 +20,8 @@ test('a refused code says why, not "Code not recognised"', async () => {
   assert.equal(promoRefusalWords({ reason: 'not_found' }), '');
   assert.equal(promoRefusalWords(null), '');
   const src = fs.readFileSync(new URL('../../surfaces/online/OnlineCheckout.jsx', import.meta.url), 'utf8');
-  assert.match(src, /promoRefusalRef\.current = promoRefusalWords\(j, money\);/);
-  assert.match(src, /throw new Error\(promoRefusalRef\.current \|\| 'Code not recognised'\);/);
+  assert.match(src, /promoRefusalRef\.current = promoRefusalWords\(j, money, location\);/);
+  assert.match(src, /throw new Error\(promoRefusalRef\.current \|\| venueText\('Code not \[\[recognised\]\]', location\)\);/);
 });
 
 test('OnlineCheckout sends the typed code to promo-redeem, never the stripped one', () => {

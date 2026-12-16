@@ -3,7 +3,7 @@ import { PRODUCTION_CENTRES } from '../data/seed';
 import { printService } from '../lib/printer';
 import { useStore } from '../store';
 import { computeOrderTaxUnified, taxCtxHasConfig } from '../lib/taxCompute';
-import { money } from '../lib/currency';
+import { money, getActiveCurrencyCode } from '../lib/currency';
 import { localeString } from '../lib/venueDates';
 import { Icon } from './ServOSIcons';
 // v5.7.34 rate-null guards: per-unit entries book rate: null in the breakdown —
@@ -12,14 +12,16 @@ import { Icon } from './ServOSIcons';
 import { breakdownLabel, breakdownIsExclusive } from '../lib/receiptTax';
 // 5.12.123 Combos: a Combo's picks show under its own line, with an amount only where a pick adds one.
 import { displayOrder, lineShow } from '../lib/combo.js';
+import { receiptOrderType } from '../lib/venueWords';
 
 // ── Receipt display & print ───────────────────────────────────────────────────
 export function ReceiptModal({ items, subtotal, service, total, taxBreakdown: billTaxBreakdown, checkDiscount, discounts = [], orderType, tableLabel, server, covers, customer, ref: checkRef, method, tip, onClose }) {
   // On screen the walk in header shows the raw key ('takeaway'); drive thru (16 Sep 2026)
   // is the one key with a hyphen, so only it is mapped. The check object handed to the
   // printer keeps the raw key, as every type does.
-  const orderTypeLabel = orderType === 'drive-thru' ? 'Drive thru' : orderType;
   const { location, showToast } = useStore();
+  // 5.12.310: Pickup, To go or Dine in at a US venue; every other venue shows what it did.
+  const orderTypeLabel = receiptOrderType(orderType, location?.currency || getActiveCurrencyCode());
   const now = new Date();
   // 5.12.57: the date and time in the venue's words (11/3/2026, 2:05:09 PM at a US venue; UK as before)
   const nowText = localeString(now, undefined, location?.currency);

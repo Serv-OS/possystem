@@ -28,6 +28,7 @@ import {
 import { pickFlowSetup } from '../../lib/comboLines';
 import { customerComboContext, stepGroupIds, comboOwnStock, guestWords } from '../../lib/online/comboCart';
 import OnlineItemSheet from './OnlineItemSheet';
+import { activeText } from '../../lib/venueWords';
 
 let pickSeq = 0;
 const pickKey = () => `ck-${Date.now().toString(36)}-${++pickSeq}`;
@@ -43,7 +44,7 @@ function contrastFg(hex) {
 export default function OnlineComboSheet({
   item, theme, rows = [], priceFor = (r) => Number(r?.pricing?.base ?? 0), eightySixIds = [], stockLevels = {},
   basket = [], orderType = null, fulfilment = null, instGroupDefs = [], defaultImage = null, avoidAllergens = [],
-  showCalories = false, initialPicks = null, addLabel = 'Add to basket', noPrice = null, onClose, onAdd,
+  showCalories = false, initialPicks = null, addLabel = activeText('Add to [[basket]]'), noPrice = null, onClose, onAdd,
   // 5.12.129: the kiosk (size "kiosk": a wider sheet and big touch targets; screen "kiosk": its Shows on).
   size = null, screen = 'online',
 }) {

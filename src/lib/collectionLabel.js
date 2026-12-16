@@ -15,6 +15,8 @@
 //
 // Dates are compared in the VENUE timezone, never the device clock.
 
+import { clockShort, dayShort, hhmmText } from '../../supabase/functions/_shared/venueDates.js';
+
 function ymd(d, tz) { return d.toLocaleDateString('en-CA', { timeZone: tz }); }
 
 export function collectionInstant(source) {
@@ -27,20 +29,21 @@ export function collectionInstant(source) {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-export function collectionLabel(source, tz = 'Europe/London', now = new Date()) {
+// venue (5.12.310): the venue's currency or row, passed by a guest's own page, so a US guest reads
+// '12:45 PM' and 'Thu Sep 4'. Left out (the kitchen ticket, the POS), it reads as it always did.
+export function collectionLabel(source, tz = 'Europe/London', now = new Date(), venue = null) {
   const inst = collectionInstant(source);
   if (!inst) {
     const s = String(source || '').trim();
-    return /^\d{1,2}:\d{2}$/.test(s) ? s : (s || '');
+    return /^\d{1,2}:\d{2}$/.test(s) ? hhmmText(s, venue) : (s || '');
   }
-  const time = inst.toLocaleTimeString('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false });
+  const clock = clockShort(inst, tz, venue);
   const today = ymd(now, tz);
   const that = ymd(inst, tz);
-  if (that === today) return time;
+  if (that === today) return clock;
   const tomorrow = ymd(new Date(now.getTime() + 24 * 3600 * 1000), tz);
-  if (that === tomorrow) return `Tomorrow ${time}`;
-  const day = inst.toLocaleDateString('en-GB', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short' });
-  return `${day}, ${time}`;
+  if (that === tomorrow) return `Tomorrow ${clock}`;
+  return `${dayShort(inst, venue, tz)}, ${clock}`;
 }
 
 /** Prefer the stored instant on the order, else the HH:MM label. */

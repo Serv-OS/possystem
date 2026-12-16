@@ -8,6 +8,8 @@ import { money } from '../../lib/currency';
 import { orderTypeChip } from '../../lib/counterOrder';
 import { Icon } from '../../components/ServOSIcons';
 import { basketBlocks } from '../../lib/online/comboCart';
+import { activeText, activeWord } from '../../lib/venueWords';   // 5.12.310: UK and US words
+import { getActiveCurrencyCode } from '../../lib/currency';
 
 // checkoutDisabledReason (v5.5.802): when set, the Checkout button is disabled and
 // the reason shows above the CTAs — used while the venue is closed with no
@@ -62,11 +64,11 @@ export default function OnlineCart({ cart, theme, orderType, taxRates = [], taxC
         </div>
 
         <div style={{ padding: '10px 22px 12px', display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
-          <div style={{ fontSize: 22, fontWeight: 800, letterSpacing: '-0.02em' }}>Your basket</div>
+          <div style={{ fontSize: 22, fontWeight: 800, letterSpacing: '-0.02em' }}>{activeText('Your [[basket]]')}</div>
           {/* v5.5.154: order-type-aware label. dine-in (QR) is neither
               collection nor delivery — it's eat-in at the table. */}
           <div style={{ fontSize: 12, fontWeight: 700, color: muted, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-            {orderTypeChip(orderType).label}
+            {orderTypeChip(orderType, { venue: getActiveCurrencyCode() }).label}
           </div>
         </div>
 
@@ -74,7 +76,7 @@ export default function OnlineCart({ cart, theme, orderType, taxRates = [], taxC
           {cart.length === 0 && (
             <div style={{ padding: '40px 0', textAlign: 'center', color: muted }}>
               <div style={{ marginBottom: 8, display: 'flex', justifyContent: 'center' }}><Icon name="cart" size={32} /></div>
-              <div style={{ fontSize: 14 }}>Your basket is empty.</div>
+              <div style={{ fontSize: 14 }}>{activeText('Your [[basket]] is empty.')}</div>
             </div>
           )}
           {basketBlocks(cart).map(block => {
@@ -158,7 +160,7 @@ export default function OnlineCart({ cart, theme, orderType, taxRates = [], taxC
                 collection line — it's eat-in at the table, no fulfilment
                 cost. Only show the row for online order types. */}
             {orderType !== 'dine-in' && (
-              <Row label={orderType === 'delivery' ? 'Delivery fee' : 'Collection'}
+              <Row label={orderType === 'delivery' ? 'Delivery fee' : activeWord('Collection')}
                 value={orderType === 'delivery' ? 'Calculated at checkout' : 'Free'}
                 muted={muted}/>
             )}
@@ -167,7 +169,7 @@ export default function OnlineCart({ cart, theme, orderType, taxRates = [], taxC
                 show "incl VAT" rather than adding on top. */}
             {taxBreakdown.totalTax > 0 && taxBreakdown.breakdown.map((b, i) => (
               <Row key={i}
-                label={`${breakdownIsExclusive(b) ? '+ ' : 'incl. '}${b.rate?.name || b.name || (b.rate ? `${taxTermFor(taxBreakdown)} ${(Number(b.rate.rate) * 100).toFixed(0)}%` : 'Tax')}`}
+                label={`${breakdownIsExclusive(b) ? '+ ' : 'incl. '}${b.rate?.name || b.name || (b.rate ? `${taxTermFor(taxBreakdown, getActiveCurrencyCode())} ${(Number(b.rate.rate) * 100).toFixed(0)}%` : 'Tax')}`}
                 value={`${money(b.tax)}`}
                 muted={muted}/>
             ))}

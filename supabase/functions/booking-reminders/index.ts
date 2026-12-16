@@ -49,6 +49,8 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { resolveAndRender, wrapInEmailHtml, substituteTags } from '../_shared/template-resolver.ts';
 import { getDefaultTemplate } from '../_shared/message-types.ts';
+import { hhmmText, dayLong } from '../_shared/venueDates.js';
+import { regionOf } from '../_shared/regionPack.js';
 import { platformAdmin } from '../_shared/gift-card-utils.ts';
 import { pagedRows } from '../_shared/pagedRows.js';
 import {
@@ -76,8 +78,8 @@ const platform = PLATFORM_URL && PLATFORM_KEY ? createClient(PLATFORM_URL, PLATF
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
 
-const fmtDate = (iso: string) =>
-  new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${iso}T12:00:00`));
+// 5.12.310: 'Thursday 4 February', or 'Thursday, February 4' for a US venue's guest.
+const fmtDate = (iso: string, currency: string) => dayLong(iso, currency);
 
 const venueToday = (tz: string) =>
   new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -219,12 +221,12 @@ async function templateOff(companyId: string, type: string, channel: Channel): P
 
 // The operator's words, else the registry default (rendered here when the template store
 // cannot be reached, so a platform blip never blocks a booking message).
-async function renderTpl(companyId: string, type: string, channel: Channel, data: Record<string, string>): Promise<{ subject?: string; body: string } | null> {
+async function renderTpl(companyId: string, type: string, channel: Channel, data: Record<string, string>, country: string | null = null): Promise<{ subject?: string; body: string } | null> {
   try {
-    const r = await resolveAndRender(companyId, type, channel, data);
+    const r = await resolveAndRender(companyId, type, channel, data, { country });
     if (r) return r;
   } catch { /* fall through to the default */ }
-  const def = getDefaultTemplate(type, channel);
+  const def = getDefaultTemplate(type, channel, country);
   return def ? { subject: def.subject ? substituteTags(def.subject, data) : undefined, body: substituteTags(def.body, data) } : null;
 }
 
@@ -294,14 +296,18 @@ async function compose(kind: Kind, channel: Channel, bk: Row, venue: Venue, opts
     when: kind === 'reminder_day' ? 'tomorrow' : kind === 'reminder_2h' ? 'today' : '',
     moneyLine: await moneyLineFor(kind, String(bk.id), venue.currency),
   }) as Record<string, string>;
+  // 5.12.310: a US venue's guest reads '7:30 PM' and the US words; any other venue's messages are as before.
+  data.time = hhmmText(data.time, venue.currency);
+  data.date = dayLong(bk.booking_date, venue.currency);
+  const country = regionOf(venue.currency);
   if (channel === 'sms') {
-    const r = await renderTpl(venue.companyId, type, 'sms', data);
+    const r = await renderTpl(venue.companyId, type, 'sms', data, country);
     if (!r?.body) return { skip: 'no_template' };
     return { to, type, text: tidyText(r.body), detail: snapshotOf(bk) };
   }
   const safe: Record<string, string> = {};
   for (const [k, v] of Object.entries(data)) safe[k] = escapeHtml(v);
-  const r = await renderTpl(venue.companyId, type, 'email', safe);
+  const r = await renderTpl(venue.companyId, type, 'email', safe, country);
   if (!r?.body) return { skip: 'no_template' };
   return {
     to, type, subject: unescapeHtml(tidyText(r.subject || `${venue.name}: your booking`)),
@@ -697,14 +703,16 @@ Deno.serve(async (req) => {
       const link = `${meta.base}/book?preorder=${token}`;
       const cust = (bk.customer || {}) as Record<string, unknown>;
       const first = String(cust.name || 'there').split(' ')[0];
-      const when = `${fmtDate(bk.booking_date)} at ${String(bk.start_time).slice(0, 5)}`;
-      const { data: loc } = await db.from('locations').select('name').eq('id', bk.location_id).maybeSingle();
+      const { data: loc } = await db.from('locations').select('name, currency').eq('id', bk.location_id).maybeSingle();
+      const cur = String(loc?.currency || 'GBP');
+      const clock = hhmmText(String(bk.start_time).slice(0, 5), cur);
+      const when = `${fmtDate(bk.booking_date, cur)} at ${clock}`;
       const venueName = loc?.name || 'the venue';
       const tplData: Record<string, string> = {
         customer_name: first,
         venue_name: venueName,
-        date: fmtDate(bk.booking_date),
-        time: String(bk.start_time).slice(0, 5),
+        date: fmtDate(bk.booking_date, cur),
+        time: clock,
         party_size: String(bk.covers),
         package_name: String(pkg.name || 'your package'),
         preorder_link: link,
@@ -735,11 +743,11 @@ Deno.serve(async (req) => {
       else {
         const safe: Record<string, string> = {};
         for (const [k, v] of Object.entries(tplData)) safe[k] = escapeHtml(v);
-        const tpl = await renderTpl(meta.companyId, 'booking_preorder_reminder', 'email', safe);
-        const subject = tpl?.subject || `Choose your menu: ${venueName}, ${fmtDate(bk.booking_date)}`;
+        const tpl = await renderTpl(meta.companyId, 'booking_preorder_reminder', 'email', safe, regionOf(cur));
+        const subject = tpl?.subject || `Choose your menu: ${venueName}, ${fmtDate(bk.booking_date, cur)}`;
         const html = tpl?.body
           ? linkify(wrapInEmailHtml(tpl.body, { venueName: escapeHtml(venueName) }))
-          : `<p>Hi ${escapeHtml(first)},</p><p>Your table for ${bk.covers} at <b>${escapeHtml(venueName)}</b> on <b>${when}</b> includes <b>${escapeHtml(pkg.name)}</b>, the kitchen needs everyone's choices by <b>${fmtDate(deadline)}</b>.</p><p><a href="${link}">Choose your menu</a></p><p>It takes a minute per guest.</p>`;
+          : `<p>Hi ${escapeHtml(first)},</p><p>Your table for ${bk.covers} at <b>${escapeHtml(venueName)}</b> on <b>${when}</b> includes <b>${escapeHtml(pkg.name)}</b>, the kitchen needs everyone's choices by <b>${fmtDate(deadline, cur)}</b>.</p><p><a href="${link}">Choose your menu</a></p><p>It takes a minute per guest.</p>`;
         emailRes = await sendEmail(email, unescapeHtml(subject), html);
         if (emailRes.sent) await stamp('email', email);
       }
@@ -749,9 +757,9 @@ Deno.serve(async (req) => {
       if (!phone) smsRes = { sent: false, reason: 'no_phone_on_booking' };
       else if (await throttled('sms')) smsRes = { sent: false, reason: 'throttled_sent_under_60s_ago' };
       else {
-        const tpl = await renderTpl(meta.companyId, 'booking_preorder_reminder', 'sms', tplData);
+        const tpl = await renderTpl(meta.companyId, 'booking_preorder_reminder', 'sms', tplData, regionOf(cur));
         const msg = tpl?.body ||
-          `${venueName}: your ${pkg.name} on ${fmtDate(bk.booking_date)} needs everyone's menu choices by ${fmtDate(deadline)}. Pick here: ${link}`;
+          `${venueName}: your ${pkg.name} on ${fmtDate(bk.booking_date, cur)} needs everyone's menu choices by ${fmtDate(deadline, cur)}. Pick here: ${link}`;
         smsRes = await sendSms(phone, msg, bk.location_id, 'booking_preorder_reminder', String(bk.id));
         if (smsRes.sent) await stamp('sms', phone);
       }

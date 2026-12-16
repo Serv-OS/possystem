@@ -56,6 +56,7 @@ import { readTheme, deriveVars, readableOn } from './menu/menuTheme';
 import MenuHeader from './menu/MenuHeader';
 import { pickBrandVenue, groupBodyBg } from '../lib/groupBrand';
 import { Icon } from '../components/ServOSIcons';
+import { venueWord } from '../lib/venueWords';   // 5.12.310: UK and US words
 
 // ── Handoff design tokens (cream neutrals — fixed per the spec; the brand red is
 //    the ONE token deliberately swapped for the group's theme accent) ───────────
@@ -249,7 +250,7 @@ export default function GroupOrderSurface({ groupSlug, variant = 'online' }) {
                 catering[v.id] = {
                   collection: !!data.takeout_enabled,
                   delivery: !!data.delivery_enabled,
-                  collectionLabel: data.takeout_dining_option === 'pickup' ? 'Pickup' : 'Collection',
+                  collectionLabel: data.takeout_dining_option === 'pickup' ? 'Pickup' : venueWord('Collection', v),
                 };
               }
             } catch { /* catering treated as off for this venue */ }

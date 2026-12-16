@@ -43,6 +43,8 @@ import MenuHeader from '../menu/MenuHeader';
 import { readTheme, deriveVars, FIXED, BODY_FONT, DISPLAY_FONT } from '../menu/menuTheme';
 import { Icon } from '../../components/ServOSIcons';
 import { currencySymbol } from '../../lib/currency';
+import { venueText, venueWord } from '../../lib/venueWords';   // 5.12.310: UK and US words
+import { localeDateString } from '../../lib/venueDates';
 
 const FONT = '-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",system-ui,sans-serif';
 // Customer surfaces must be their OWN scroll container — the operator app sets body{overflow:hidden},
@@ -420,7 +422,7 @@ export default function CateringSurface({ location }) {
   // Try to go to checkout; if blocked, say WHY and scroll to the event card (don't silently close).
   const goCheckout = () => {
     if (cart.length === 0) return;
-    const reason = !fulfilment ? 'Choose collection or delivery.'
+    const reason = !fulfilment ? venueText('Choose [[collection]] or delivery.', cur)
       : !eventDate ? 'Please pick an event date.'
       : dateClosed(eventDate) ? 'We’re closed on that date — please pick another.'
       : atCapacity ? 'That date is fully booked — please choose another date.'
@@ -475,7 +477,7 @@ export default function CateringSurface({ location }) {
           {(cfg.takeout_enabled && cfg.delivery_enabled) && (
             <div style={{ marginTop: 12 }}><label style={lbl}>How would you like it?</label>
               <div style={{ display: 'flex', gap: 8 }}>
-                {['collection', 'delivery'].map((f) => <button key={f} onClick={() => setFulfilment(f)} style={{ ...pill, ...(fulfilment === f ? { background: theme.brand, color: '#fff', borderColor: theme.brand } : {}) }}>{f === 'collection' ? 'Collection' : 'Delivery'}</button>)}
+                {['collection', 'delivery'].map((f) => <button key={f} onClick={() => setFulfilment(f)} style={{ ...pill, ...(fulfilment === f ? { background: theme.brand, color: '#fff', borderColor: theme.brand } : {}) }}>{f === 'collection' ? venueWord('Collection', cur) : 'Delivery'}</button>)}
               </div>
             </div>
           )}
@@ -483,7 +485,7 @@ export default function CateringSurface({ location }) {
             Orders {minDays > 0 ? `at least ${minDays} day${minDays === 1 ? '' : 's'} ahead` : 'for upcoming dates'}{maxDays ? `, up to ${maxDays} days out` : ''}. Minimum order {money(minOrder, cur)}.
             {eventDate && dateProblem && <span style={{ color: '#dc2626', fontWeight: 700 }}> · {dateProblem}</span>}
           </div>
-          {atCapacity && nextDate && <button onClick={() => setEventDate(nextDate)} style={{ ...pill, marginTop: 8, fontSize: 12.5, borderColor: theme.brand, color: theme.brand }}>Next available: {new Date(nextDate + 'T00:00:00').toLocaleDateString('en-GB')} — use this date</button>}
+          {atCapacity && nextDate && <button onClick={() => setEventDate(nextDate)} style={{ ...pill, marginTop: 8, fontSize: 12.5, borderColor: theme.brand, color: theme.brand }}>Next available: {localeDateString(new Date(nextDate + 'T00:00:00'), undefined, cur)} — use this date</button>}
         </div>
 
         {/* v5.11.81: menu language, only when the venue has the guest's language */}
@@ -557,7 +559,7 @@ export default function CateringSurface({ location }) {
       {cart.length > 0 && (
         <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, background: '#fff', borderTop: '1px solid #e2e8f0', padding: '12px 0' }}>
           <div style={{ ...center, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-            <button onClick={() => setShowCart(true)} style={{ ...pill }}>View basket ({basketCount(cart)}) · {money(subtotal, cur)}</button>
+            <button onClick={() => setShowCart(true)} style={{ ...pill }}>{venueText('View [[basket]]', cur)} ({basketCount(cart)}) · {money(subtotal, cur)}</button>
             <button onClick={goCheckout} style={{ ...btnPrimary(theme), opacity: canCheckout ? 1 : 0.85 }}>
               {belowMin ? `Min ${money(minOrder, cur)}` : dateProblem ? 'Set event details' : 'Proceed to checkout'}
             </button>
@@ -572,7 +574,7 @@ export default function CateringSurface({ location }) {
           stockLevels={stockLevels} basket={comboEdit ? cart.filter((l) => l.comboId !== comboEdit) : cart}
           instGroupDefs={instGroupDefs} avoidAllergens={activeAllergens} showCalories={showKcal}
           initialPicks={comboEdit ? comboPicksInBasket(cart, comboEdit) : null}
-          addLabel={comboEdit ? 'Save changes' : 'Add to basket'}
+          addLabel={comboEdit ? 'Save changes' : venueText('Add to [[basket]]', cur)}
           noPrice={(row) => refusesNoPriceLine(row, priceChannel, menuIdOf(row), priceFor(row))}
           onClose={() => { setOpenItem(null); setComboEdit(null); }}
           onAdd={(picks) => addCombo(openItem, picks)} />

@@ -31,7 +31,7 @@ import { evaluateAutoDiscounts, toAppliedDiscount } from '../../lib/discountEngi
 import { buildScheduleCtx } from '../../lib/locationTime';
 import { stashTab } from '../../lib/qrTabStorage';
 import { syncQrTableSession } from '../../lib/qrTableSession';
-import { money, currencySymbol, venueCurrency } from '../../lib/currency';
+import { money, currencySymbol, venueCurrency, getActiveCurrencyCode } from '../../lib/currency';
 import { tipRuleFor, tipChips, tipInitialKey, tipInitialKeyFor, tipAmount as calcTip } from '../../lib/tipping';
 import { singleTender } from '../../lib/accounting/tenders';
 import { writeClosedCheckRow } from '../../lib/closedCheckWrite';
@@ -42,6 +42,8 @@ import { displayOrder, isComboPick } from '../../lib/combo';
 import { linesWithoutPicks, comboFieldsOf } from '../../lib/online/comboCart';
 import { activeCountry, activeRegionPack } from '../../lib/regionPack';   // 5.12.57: phone example follows the venue
 import SmsConsentNote from '../../components/SmsConsentNote';   // 5.12.262: US text consent line
+import { activeText } from '../../lib/venueWords';   // 5.12.310: UK and US words
+import { activeTaxText } from '../../lib/taxWords';
 
 // vatGate / onRetryRates (8 Oct 2026): ratesGate's answer from the surface (null when the venue's
 // tax rates are in) and the way to load them again. Payment never opens while it is shut.
@@ -399,9 +401,9 @@ export default function QrCheckout({ cart, theme, location, tableId, tableLabel,
     }
     // 8 Oct 2026 (VAT audit, Preston QR-4OGI7): no payment, no tab hold, while this venue's tax
     // rates are not loaded. The card is never charged for a sale the page cannot book right.
-    if (vatGate) { setError(vatGate.message); return; }
+    if (vatGate) { setError(activeTaxText(vatGate.message)); return; }
     try { publicCheckTaxFields(taxBreakdown, { hasTaxConfig, goods: subtotal }); }
-    catch (e) { setError(e?.message || 'Could not work out the VAT. Try again.'); return; }
+    catch (e) { setError(activeTaxText(e?.message || 'Could not work out the VAT. Try again.')); return; }
     // The Adyen Drop-in creates its own session (adyen-checkout), exactly as OnlineCheckout
     // does. v5.8.17: an open tab is a pre-authorisation (capture_method manual) captured at
     // close through adyen-checkout tab_capture.
@@ -595,7 +597,7 @@ export default function QrCheckout({ cart, theme, location, tableId, tableLabel,
         // Fence C19: a refusal the server explains (for example 'payment': a QR order must be
         // paid now or be a round of a tab) is shown in its words.
         setError(isOpenTab
-          ? publicOrderRefusalMessage(placed, placed.message || `Card was authorised but we could not save the tab. Please show this to staff. Ref ${ref}.`)
+          ? publicOrderRefusalMessage(placed, placed.message || activeText(`Card was [[authorised]] but we could not save the tab. Please show this to staff. Ref ${ref}.`))
           : publicOrderRefusalMessage(placed, `Payment succeeded but we could not save the order. Please show this to staff. Ref ${ref}.`));
         return;
       }
@@ -733,7 +735,7 @@ export default function QrCheckout({ cart, theme, location, tableId, tableLabel,
               )}
               {exclusiveTax > 0 && (
                 <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0 0', fontSize: 13, color: muted }}>
-                  <span>{taxTermFor(taxBreakdown)}</span>
+                  <span>{taxTermFor(taxBreakdown, getActiveCurrencyCode())}</span>
                   <span style={{ fontWeight: 700 }}>{money(exclusiveTax)}</span>
                 </div>
               )}
@@ -908,7 +910,7 @@ export default function QrCheckout({ cart, theme, location, tableId, tableLabel,
                 — the Total below includes them. */}
             {taxBreakdown.totalTax > 0 && taxBreakdown.breakdown.map((b, i) => (
               <SummaryLine key={`vat-${i}`}
-                label={`${breakdownIsExclusive(b) ? '+ ' : 'incl. '}${b.rate?.name || b.name || (b.rate ? `${taxTermFor(taxBreakdown)} ${(Number(b.rate.rate) * 100).toFixed(0)}%` : 'Tax')}`}
+                label={`${breakdownIsExclusive(b) ? '+ ' : 'incl. '}${b.rate?.name || b.name || (b.rate ? `${taxTermFor(taxBreakdown, getActiveCurrencyCode())} ${(Number(b.rate.rate) * 100).toFixed(0)}%` : 'Tax')}`}
                 value={b.tax} muted={muted}/>
             ))}
             {serviceCharge > 0 && <SummaryLine label={`Service charge (${serviceChargePct}%)`} value={serviceCharge} muted={muted}/>}
@@ -958,7 +960,7 @@ export default function QrCheckout({ cart, theme, location, tableId, tableLabel,
             <div style={{ fontSize: 10, color: muted, textAlign: 'center', marginTop: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
               <Icon name="lock" size={11} />
               <span>{isOpenTab
-                ? `We'll hold ${currencySymbol()}${tabPreAuthAmount} on your card. Final bill is taken when staff close the tab.`
+                ? activeText(`We'll hold ${currencySymbol()}${tabPreAuthAmount} on your card. Final [[bill]] is taken when staff close the tab.`)
                 : 'Card next, processed securely by ServOS Payments.'}</span>
             </div>
           </div>
