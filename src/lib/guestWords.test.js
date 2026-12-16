@@ -94,6 +94,7 @@ const CHECKED = [
   'supabase/functions/_shared/wfAudit.js', 'supabase/functions/_shared/xeroPayrollPlan.js',
   'supabase/functions/_shared/companyStaffAccess.js', 'supabase/functions/_shared/regionPack.js',
   'src/backoffice/sections/AiUsagePanel.jsx',
+  'src/backoffice/sections/reports/DailyTrading.jsx', 'src/backoffice/components/ChatBell.jsx',
 ];
 
 // [file, words in the line, how many, why it may stay]
@@ -168,6 +169,7 @@ const ALLOWED = [
   ['src/backoffice/sections/reports/Tips.jsx', 'keeps the tips they collected', 1, 'tips a person took, not an order: the same in the US'],
   ['src/backoffice/sections/reports/Tips.jsx', 'Managers are excluded by default', 1, 'tips a person took, not an order: the same in the US'],
   ['src/backoffice/sections/AiUsagePanel.jsx', 'own Anthropic bill', 1, "a supplier's bill, not a guest's check"],
+  ['src/backoffice/sections/reports/DailyTrading.jsx', 'collected for the tax authority', 2, 'tax taken for the state, not an order: the same in the US'],
   ['src/backoffice/sections/headoffice/HqNumbers.jsx', 'Labor or labour', 1, 'says both spellings work in the file'],
   ['src/staff/StaffShiftSwaps.jsx', 'Cancelled', 1, 'a list of names: venueWord changes it where it is drawn'],
   ['src/staff/docTemplates.js', 'STATEMENT OF MAIN TERMS', 1, 'the UK contract, never offered at a US venue'],
@@ -193,9 +195,9 @@ const ALLOWED = [
   ['src/lib/shiftReport.js', 'VAT', 4, 'the UK side: taxWord has already answered for a US venue'],
   ['src/lib/shiftReport.js', 'Money collected', 1, 'money taken: the same in the US'],
   [`${S}workforce-clock/index.ts`, 'PIN not recognised', 1, 'the Time Clock writes its own words for this answer'],
-  [`${S}manager-approve/index.ts`, 'PIN not recognised', 1, 'a wrong PIN answered by the security check: one spelling, left alone'],
-  [`${S}team-chat/index.ts`, 'PIN not recognised', 2, 'a wrong PIN answered by the security check: one spelling, left alone'],
-  [`${S}_shared/aiCaller.ts`, 'PIN not recognised', 2, 'a wrong PIN answered by the security check: one spelling, left alone'],
+  [`${S}manager-approve/index.ts`, 'PIN not recognised', 1, 'the security check answers one spelling; pinWords.js changes it where it is shown'],
+  [`${S}team-chat/index.ts`, 'PIN not recognised', 2, 'the security check answers one spelling; pinWords.js changes it where it is shown'],
+  [`${S}_shared/aiCaller.ts`, 'PIN not recognised', 2, 'the security check answers one spelling; pinWords.js changes it where it is shown'],
   [`${S}workforce-compute/index.ts`, 'Holiday accrual is off for this country.', 1, 'only for a country with neither UK nor US rules'],
   [`${S}staff-portal/index.ts`, 'valid sort code', 1, 'a venue that holds bank details, which a US one never does'],
   [`${S}ai-shift-manager/index.ts`, 'not authorised', 2, 'an answer to a timed job, never shown'],
@@ -205,6 +207,7 @@ const ALLOWED = [
   [`${S}ai-assistant/index.ts`, 'before VAT', 1, 'what the AI model reads, never shown'],
   [`${S}xero-payroll/index.ts`, 'Xero organisation', 1, 'UK payroll only, and Xero\'s own word'],
   [`${S}_shared/aiActions.js`, '"labour":false', 1, 'the shape the AI model must answer in'],
+  [`${S}_shared/aiActions.js`, 'The JSON names stay', 1, 'the shape the AI model must answer in'],
   [`${S}_shared/aiActions.js`, 'bullets: 3 to 6', 3, 'what the AI model is told, never shown'],
   [`${S}_shared/aiAssistantCore.js`, 'net sales (after discounts', 6, 'what the AI model is told, never shown'],
   [`${S}_shared/aiAssistantCore.js`, 'never "rota"', 5, 'the list of words the AI must not use at a US venue'],
@@ -253,7 +256,7 @@ const FORMATS_ALLOWED = [
   ['src/backoffice/sections/headoffice/hqUi.jsx', 'localeFor', 1, 'picks the US way from the currency itself'],
   ['src/staff/ChatReports.jsx', "locale = 'en-GB'", 2, 'a default: every caller passes the venue\'s own'],
   ['src/staff/StaffChat.jsx', "locale = 'en-GB'", 1, 'a default: every caller passes the venue\'s own'],
-  ['src/staff/chatModel.js', "locale = 'en-GB'", 1, 'a default: every caller passes the venue\'s own'],
+  ['src/staff/chatModel.js', "locale = 'en-GB'", 1, 'a default: StaffChat and ChatBell, the only two that call it, pass the venue\'s own (pinned below)'],
   ['src/staff/staffDates.js', "locale = 'en-GB'", 2, 'a default: every caller passes the venue\'s own'],
   ['src/staff/timesheetHistory.js', "locale = 'en-GB'", 1, 'a default: a US venue is asked for by name'],
   ['src/staff/ClockCard.jsx', 'only before staff-portal', 1, 'an old server only: today\'s sends the venue clock'],
@@ -346,6 +349,19 @@ test('the staff words: one of each kind is caught, on a screen, in a text, an em
   assert.deepEqual(words("const a = activeWordsIn(m.label, ['labour']);"), []);
   assert.deepEqual(words("load('rota'); const t = { type: 'holiday' }; if (r.type === 'holiday') go();"), [], 'saved values and keys');
   assert.deepEqual(words('const a = <Badge tone="grey">Off</Badge>;'), [], 'a colour name the code uses');
+});
+
+test('a default locale is only a default: every screen that writes a chat time or a staff app day passes the venue\'s own', () => {
+  const calls = (file, fn) => read(file).split('\n').filter((l) => !/^\s*(\/\/|\*|import)/.test(l)).flatMap((l) => l.split(`${fn}(`).slice(1).map((r) => {
+    let depth = 1; let i = 0; for (; depth && i < r.length; i += 1) depth += r[i] === '(' ? 1 : r[i] === ')' ? -1 : 0;
+    return r.slice(0, i - 1);
+  }));
+  const chat = [...calls('src/staff/StaffChat.jsx', 'timeLabel'), ...calls('src/backoffice/components/ChatBell.jsx', 'timeLabel')];
+  assert.equal(chat.length, 4);
+  for (const c of chat) assert.match(c, /, (locale|venueLocale\(getActiveCurrencyCode\(\)\))$/, c);
+  const days = ['src/staff/StaffShiftSwaps.jsx', 'src/surfaces/StaffSurface.jsx'].flatMap((f) => [...calls(f, 'dayText'), ...calls(f, 'timeText')]);
+  assert.equal(days.length, 7);
+  for (const c of days) assert.match(c, /, (locale|LOCALE)$/, `${c}: an options object there writes the day the phone's way`);
 });
 
 test('every allowed line says why', () => {

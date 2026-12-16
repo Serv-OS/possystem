@@ -10,12 +10,25 @@ import { weekProblem } from '../../supabase/functions/_shared/availabilityChoice
 import { answersEmail, exitSummary, reasonWords } from '../../supabase/functions/_shared/exitSurvey.js';
 import { addressChangeProblem } from '../../supabase/functions/_shared/staffAddress.js';
 import { aiEnglish, buildSystemPrompt } from '../../supabase/functions/_shared/aiAssistantCore.js';
-import { briefPrompt, parseBriefReply } from '../../supabase/functions/_shared/aiActions.js';
+import { briefForLevel, briefPrompt, parseBriefReply } from '../../supabase/functions/_shared/aiActions.js';
 import { filterNav, NAV_IA } from './boSections.js';
 import { clashWarnings } from '../staff/wfClash.js';
 import { describeChange } from '../staff/timesheetHistory.js';
 import { templatesForVenue } from '../staff/docTemplates.js';
 import { systemFields } from './hq/systemDay.js';
+import { setTabCurrency } from './currency.js';
+import { activeTimezone, setTabTimezone } from './venueDates.js';
+import { activeText } from './venueWords.js';
+import { askAi } from './askAi.js';
+import { approveErrorMessage } from './manager/approveError.js';
+import { pinWords, rememberVenue } from './manager/pinWords.js';
+import { regionOf, toE164 as toE164For, wfMoneyText } from '../../supabase/functions/_shared/regionPack.js';
+import { getActiveCurrencyCode } from './currency.js';
+
+// lib/regionPack.js is these three on the active currency (it imports without an extension, so node cannot load it)
+const activeCountry = () => regionOf(getActiveCurrencyCode());
+const venueMoney = (n, dp) => wfMoneyText(n, dp, getActiveCurrencyCode());
+const toE164 = (raw) => toE164For(raw, getActiveCurrencyCode());
 
 const read = (p) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
 const sh = { date: '2026-12-19', start: '17:00', finish: '23:00' };
@@ -93,7 +106,7 @@ test('exit surveys, time off, availability, address and history', () => {
   assert.match(answersEmail({ name: 'S', answers: { reason: 'rota' }, venue: 'USD' }).text, /Main reason: Schedule or shift patterns/);
   const off = { staffName: 'Jane B', staffId: 'j', dateIso: '2026-12-16', timeOff: [{ staffId: 'j', status: 'approved', startDate: '2026-12-10', endDate: '2026-12-20', type: 'holiday' }], availability: [] };
   assert.deepEqual(clashWarnings(off), ['Jane is on holiday that day']);
-  assert.deepEqual(clashWarnings({ ...off, venue: 'USD' }), ['Jane is on time off that day']);
+  assert.deepEqual(clashWarnings({ ...off, venue: 'USD' }), ['Jane is off that day']);
   assert.equal(weekProblem('2026-12-14', '2026-12-21'), 'That week is already on the rota. Pick a later week.');
   assert.equal(weekProblem('2026-12-14', '2026-12-21', 'USD'), 'That week is already on the schedule. Pick a later week.');
   assert.match(addressChangeProblem('1 High St', 'old', 'UK'), /^Add your postcode to your address\./);
@@ -122,4 +135,64 @@ test('what must not move: the sender, the saved values and the payroll files', (
   const payroll = read('src/backoffice/sections/workforce/WfPayroll.jsx');
   assert.match(payroll, /if \(usExport\) \{ exportUsCsv\(esc\); return; \}/);
   assert.match(payroll, /\['First name', 'Surname', 'NI number',/, 'the UK bank file keeps its columns');
+});
+
+test('pay stays hidden however the AI marks or spells it: "labor": true on a line with no pay word in it', () => {
+  const reply = (b) => parseBriefReply(JSON.stringify({ bullets: [b], actions: [] })).bullets[0];
+  const text = 'The team cost more than planned on Friday.';
+  assert.equal(reply({ text, labor: true }).labour, true, 'the US key');
+  assert.equal(reply({ text, labour: true }).labour, true);
+  assert.equal(reply({ text, labor: 'true' }).labour, true, 'a mark sent as a word');
+  assert.equal(reply({ text, labour: false }).labour, false);
+  assert.equal(reply({ text: 'Staffing costs were up.' }).labour, true);
+  const body = { bullets: [reply({ text, labor: true }), { text: 'Sales were up.', labour: false }, { text, labor: true }], figures: { net_sales: 1, labour_cost: 2 } };
+  assert.deepEqual(briefForLevel(body, 'view'), { bullets: [{ text: 'Sales were up.', labour: false }], figures: { net_sales: 1 } });
+  assert.equal(briefForLevel(body, 'full').bullets.length, 3, 'someone who may see pay still does');
+  assert.match(briefPrompt({ currency: 'USD' }).system, /The JSON names stay exactly as shown above, "labour" included/);
+  assert.doesNotMatch(briefPrompt({ currency: 'GBP' }).system, /JSON names stay/);
+});
+
+test('two tabs, two countries: while Workforce is open this tab reads its own site, not the shared currency', () => {
+  const store = { 'rpos-active-currency': 'GBP', 'rpos-active-timezone': 'Europe/London' };
+  globalThis.localStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; } };
+  try {
+    setTabCurrency('GBP'); setTabTimezone('Europe/London');
+    store['rpos-active-currency'] = 'USD'; store['rpos-active-timezone'] = 'America/Denver';   // the other tab opens a US site
+    assert.equal(activeText('Hi Sam, your [[rota]] for w/c 14 Dec:'), 'Hi Sam, your rota for w/c 14 Dec:');
+    assert.equal(activeCountry(), 'UK'); assert.equal(venueMoney(12.5, 2), '£12.50');
+    assert.equal(toE164('07700 900123'), '+447700900123'); assert.equal(activeTimezone(), 'Europe/London');
+    setTabCurrency(null); setTabTimezone(null);   // Workforce is closed: as every other screen reads it
+    assert.equal(activeCountry(), 'US'); assert.equal(activeTimezone(), 'America/Denver');
+    assert.equal(store['rpos-active-currency'], 'USD', 'nothing was written for the other tab');
+  } finally { setTabCurrency(null); setTabTimezone(null); delete globalThis.localStorage; }
+  const wf = read('src/backoffice/sections/Workforce.jsx');
+  assert.match(wf, /setTabCurrency\(cfg\?\.currency\); setTabTimezone/);
+  assert.match(wf, /return \(\) => \{ alive = false; setTabCurrency\(null\); setTabTimezone\(null\); \};/);
+  const rota = read('src/backoffice/sections/workforce/WfRota.jsx');
+  const publish = rota.slice(rota.indexOf('async function publish()'), rota.indexOf('showToast(`Published ${what}${tail}`'));
+  assert.equal((publish.match(/activeCountry\(\)/g) || []).length, 1, 'the country is read once');
+  assert.ok(publish.indexOf('activeCountry()') < publish.indexOf('await '), 'before the first wait');
+  assert.doesNotMatch(publish.slice(publish.indexOf('const weekWords'), publish.indexOf('const any = ')), /activeText|activeWord/, 'nothing sent reads the shared currency');
+  assert.match(read('src/staff/wfData.js'), /const phone = toE164\(to, siteCurrency\(locationId\) \|\| undefined\);/);
+});
+
+test('a wrong PIN: the check answers one spelling, the Manager app shows the venue\'s', async () => {
+  const answer = () => approveErrorMessage({ context: { json: async () => ({ error: 'PIN not recognised' }) } });
+  assert.equal(await answer(), 'PIN not recognised');
+  rememberVenue('USD');
+  assert.equal(await answer(), 'PIN not recognized');
+  assert.equal(pinWords('not allowed to approve'), 'not allowed to approve');
+  assert.match(await answer(), /pin|not allowed|approve/i, 'the apps still see it is the PIN');
+  const r = await askAi(async () => ({ error: { context: { json: async () => ({ error: 'PIN not recognised' }) } } }), { messages: [] });
+  assert.equal(r.error, 'PIN not recognized');
+  rememberVenue('GBP');
+  assert.equal(await answer(), 'PIN not recognised');
+  assert.match(read('src/staff/chatSource.js'), /message: pinWords\(j\.message\)/);
+});
+
+test('the daily trading report: labor and schedule in the US note, every figure where it was', () => {
+  const src = read('src/backoffice/sections/reports/DailyTrading.jsx');
+  assert.match(src, /\[\[Labour\]\] shows actual \/ theoretical \(\[\[rota\]\]\): the \[\[rota\]\] on its shift date/);
+  assert.match(src, /Labour shows actual \/ theoretical \(rota\): the rota on its shift date/, 'the UK note as it was');
+  assert.match(src, /activeUsWords\(\) \? localeDateString\(.+\) : r\.date\.slice\(5\)/);
 });

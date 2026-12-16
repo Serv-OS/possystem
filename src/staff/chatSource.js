@@ -15,6 +15,7 @@
 import { staffSupabase, supabase as mainSupabase } from '../lib/supabase';
 import { MSG_COLUMNS, PAGE_SIZE } from './chatModel';
 import { MAX_LIST, serverReads, backOfficeChatSource as backOfficeSource } from './chatServerSource';
+import { pinWords } from '../lib/manager/pinWords.js';
 
 async function post(client, body) {
   try {
@@ -28,7 +29,7 @@ async function post(client, body) {
     });
     const j = await res.json().catch(() => ({}));
     if (!res.ok && !j.code) return { ok: false, code: 'server', status: res.status, message: `Chat is not available right now (${res.status}).` };
-    return { status: res.status, ...j };
+    return { status: res.status, ...j, ...(j.message && typeof j.message === 'string' ? { message: pinWords(j.message) } : {}) };
   } catch {
     return { ok: false, code: 'offline', message: 'No connection. Your message is still in the box, try again.' };
   }

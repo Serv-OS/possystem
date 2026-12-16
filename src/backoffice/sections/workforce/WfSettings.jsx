@@ -379,7 +379,7 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
                 <span>
                   <b>Paid time off (PTO)</b>
                   <span style={{ display: 'block', fontSize:15, color: 'var(--t3)', marginTop: 2 }}>
-                    Hourly staff earn PTO from approved timesheets when you run accrual (Time off and availability). Balances, requests and payroll's paid time work as {activeWord('holiday')} does. Off until you switch it on: no US law requires it.
+                    Hourly staff earn PTO from their approved timesheets each time you run accrual, on Time off and availability. They can see their balance, ask to use it, and it is paid through payroll. Off until you switch it on: no US law requires it.
                   </span>
                 </span>
               </label>

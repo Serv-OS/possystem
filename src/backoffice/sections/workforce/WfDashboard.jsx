@@ -99,7 +99,7 @@ export default function WfDashboard({ ctx, staff = [], roles = {}, settings = {}
   ];
   const tiles = [
     { k: 'On shift now', v: String(view.onNow.length), sub: view.onNow.length ? 'clocked in' : 'nobody clocked in', col: 'var(--grn)' },
-    { k: 'Rostered today', v: String(view.rostered.length), sub: view.rostered.length ? `${hrs(view.plannedHoursToday)} planned` : 'no shifts today', col: 'var(--acc)' },
+    { k: activeText('[[Rostered]] today'), v: String(view.rostered.length), sub: view.rostered.length ? `${hrs(view.plannedHoursToday)} planned` : 'no shifts today', col: 'var(--acc)' },
     { k: 'Hours so far', v: hrs(view.hoursSoFar), sub: view.plannedHoursToday ? `of ${hrs(view.plannedHoursToday)} planned` : 'nothing planned', col: 'var(--blu)' },
     { k: 'Planned wage cost', v: money(view.costToday), sub: view.rostered.length ? activeText('today, from the [[rota]]') : 'no shifts today', col: 'var(--amber)' },
   ];
@@ -145,7 +145,7 @@ export default function WfDashboard({ ctx, staff = [], roles = {}, settings = {}
 
         <Card>
           <Head>{needsLook ? <>Needs a look <Badge tone={view.late.length ? 'red' : 'amber'}>{needsLook}</Badge></> : 'Needs a look'}</Head>
-          {needsLook === 0 && <Muted>{view.rostered.length ? 'Everyone rostered so far is in, and nobody is in without a shift.' : 'No shifts rostered today, and nobody is in without one.'}</Muted>}
+          {needsLook === 0 && <Muted>{view.rostered.length ? activeText('Everyone [[rostered]] so far is in, and nobody is in without a shift.') : activeText('No shifts [[rostered]] today, and nobody is in without one.')}</Muted>}
           {view.late.length > 0 && (
             <div style={{ marginBottom: view.unrostered.length ? 12 : 0 }}>
               <Sub>Late or no show</Sub>
@@ -162,7 +162,7 @@ export default function WfDashboard({ ctx, staff = [], roles = {}, settings = {}
           )}
           {view.unrostered.length > 0 && (
             <div>
-              <Sub>Not rostered but in</Sub>
+              <Sub>Not {activeWord('rostered')} but in</Sub>
               {view.unrostered.map((t) => (
                 <Row key={t.id}>
                   <b>{nameOf(t.staffId)}</b>
@@ -193,7 +193,7 @@ export default function WfDashboard({ ctx, staff = [], roles = {}, settings = {}
           <Head>This week <span className="mono" style={{ fontSize:15, color: 'var(--t3)', fontWeight: 600 }}>{week.startIso ? weekRangeLabel(week, activeCountry()) : ''}</span></Head>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
             <Tile small k="Planned hours" v={hrs(view.week.hours)} sub={view.week.shifts ? plural(view.week.shifts, 'shift') : 'no shifts yet'} col="var(--acc)" />
-            <Tile small k="Planned wage cost" v={money(view.week.cost)} sub={view.week.shifts ? activeText('from the [[rota]]') : 'nothing rostered'} col="var(--amber)" />
+            <Tile small k="Planned wage cost" v={money(view.week.cost)} sub={view.week.shifts ? activeText('from the [[rota]]') : activeText('nothing [[rostered]]')} col="var(--amber)" />
             <Tile small k="Staff" v={String(view.staffCount)} sub={view.staffCount === 0 ? 'Add your team' : 'on the books'} col="var(--t1)" />
             <Tile small k="Positions" v={String(positionCount)} sub={positionCount === 0 ? 'Add them in Positions and rates' : 'with their pay'} col="var(--acc)" />
           </div>

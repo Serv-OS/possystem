@@ -27,6 +27,7 @@ import { loadSiteRates } from './privateDetails';
 import { pinMessage } from './pinRules';
 import { personKey, payrollNumberPlan } from '../../supabase/functions/_shared/payrollEmployers.js';
 import { activeText } from '../lib/venueWords.js';
+import { siteCurrency } from '../lib/locationTime';
 
 const orgCache = {};
 
@@ -141,7 +142,8 @@ export function toE164(raw, countryCode) {
 /** Send one SMS via the send-sms edge function. Throws on failure; no-op in mock. */
 export async function sendStaffSms(to, message, locationId, type = 'rota_notification', referenceId = null) {
   if (isMock || !supabase) return { ok: true, mock: true };
-  const phone = toE164(to);
+  // 5.12.311: read with the country of the site it is sent for, whatever another browser tab has open.
+  const phone = toE164(to, siteCurrency(locationId) || undefined);
   if (!phone) return { ok: false, skipped: 'no-mobile' };
   const data = await invokeFn('send-sms', { to: phone, message, location_id: locationId, type, reference_id: referenceId });
   return { ok: true, ...(data || {}) };
@@ -1307,7 +1309,7 @@ export function announcementRecipients(audience, staff) {
  *  happened instead of an unconditional "sent". */
 export async function sendAnnouncementSms(ann, staff, locationId, venueName) {
   const recipients = announcementRecipients(ann?.audience, staff);
-  const reachable = recipients.filter(s => toE164(s.mobile));
+  const reachable = recipients.filter(s => toE164(s.mobile, siteCurrency(locationId) || undefined));
   const noMobile = recipients.length - reachable.length;
   const tally = { sent: 0, failed: 0, noMobile, total: recipients.length };
   if (!reachable.length) return tally;

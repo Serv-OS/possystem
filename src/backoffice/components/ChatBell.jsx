@@ -12,6 +12,8 @@
 import { useState } from 'react';
 import { previewText, timeLabel, forYouLabel } from '../../staff/chatModel';
 import { Icon } from '../../components/ServOSIcons';
+import { venueLocale } from '../../lib/venueDates';
+import { getActiveCurrencyCode } from '../../lib/currency';
 
 const badge = (n, red) => (
   <span style={{ position:'absolute', top:-5, right:-6, minWidth:17, height:17, padding:'0 4px', borderRadius:999, background: red ? 'var(--red)' : 'var(--acc)',
@@ -70,7 +72,7 @@ export function ChatBell({ summary, onOpen }) {
                     </div>
                   </div>
                   <div style={{ display:'flex', flexDirection:'column', alignItems:'flex-end', gap:4, flexShrink:0 }}>
-                    <span style={{ fontSize:10.5, color:'var(--t4)' }}>{it.last ? timeLabel(it.last.created_at) : ''}</span>
+                    <span style={{ fontSize:10.5, color:'var(--t4)' }}>{it.last ? timeLabel(it.last.created_at, venueLocale(getActiveCurrencyCode())) : ''}</span>
                     {it.unread > 0 && <span style={{ minWidth:18, height:18, padding:'0 5px', borderRadius:999, background: it.forYou ? 'var(--red)' : 'var(--acc)', color:'#fff', fontSize:10, fontWeight:800, display:'grid', placeItems:'center' }}>{it.unread > 99 ? '99+' : it.unread}</span>}
                   </div>
                 </button>

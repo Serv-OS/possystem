@@ -452,7 +452,7 @@ function ShiftsTab({ snap, onChanged }) {
         ))}
       {swapMsg && <div className="sv-glass" style={{ ...glass, color: 'var(--grn)', fontSize: 13, fontWeight: 700 }}>{swapMsg}</div>}
       <SwapsSection swaps={snap?.swaps} locale={LOCALE} venue={snap?.region} call={withJwt} onChanged={onChanged} />
-      {snap?.swaps && <AvailabilityCard key={JSON.stringify(snap?.availability?.perDay || [])} availability={snap?.availability} venue={snap?.region} call={withJwt} onChanged={onChanged} />}
+      {snap?.swaps && <AvailabilityCard key={JSON.stringify(snap?.availability?.perDay || [])} availability={snap?.availability} locale={LOCALE} venue={snap?.region} call={withJwt} onChanged={onChanged} />}
 
       {/* ── Time off ── */}
       <div className="sv-glass" style={{ ...glass, marginTop: 6 }}>

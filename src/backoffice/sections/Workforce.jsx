@@ -50,13 +50,13 @@ import WfSettings from './workforce/WfSettings';
 // 5.11.102: Team chat (groups, reports to check, settings, word lists, log, export, open a DM).
 import WfChat from './workforce/WfChat';
 import { activeRegionPack, venueMoney } from '../../lib/regionPack';
-import { localeDateString, dateNumeric } from '../../lib/venueDates';
+import { localeDateString, dateNumeric, setTabTimezone } from '../../lib/venueDates';
 import { rotaStaffOf, headOfficeSwitchOn } from '../../lib/headOffice';
 import { adoptVenueRegion } from '../../lib/locationTime';
-import { getActiveCurrencyCode } from '../../lib/currency';
+import { getActiveCurrencyCode, setTabCurrency } from '../../lib/currency';
 import { loadPrivateDetails, loadSiteRates, HIDDEN_WORDS } from '../../staff/privateDetails';
 // 5.12.57: the words that follow the venue's law (Holiday or PTO, Tronc or Tip pool, the leaver balance).
-import { holidayWord, tipPoolName, ukHoliday, leaverBalanceWords } from '../../staff/payLaw';
+import { holidayWord, holidayWordLower, tipPoolName, ukHoliday, leaverBalanceWords } from '../../staff/payLaw';
 import { searchAndSort, noMatchWords } from '../../staff/staffSearch';
 import { ExitSummaryCard, ExitSurveyCell, ExitAnswersModal } from './workforce/WfExitSurveys';
 import { exitSurveyCfg } from '../../../supabase/functions/_shared/exitSurvey.js';
@@ -132,8 +132,13 @@ export default function Workforce({ section, orgCtx }) {
   useEffect(() => {
     let alive = true;
     if (!locationId) return undefined;
-    adoptVenueRegion(locationId).catch(() => null).then(() => { if (alive) setRegionFor(locationId); });
-    return () => { alive = false; };
+    adoptVenueRegion(locationId).catch(() => null).then((cfg) => {
+      if (!alive) return;
+      // 5.12.311: and it stays this site's while Workforce is open here, whatever another tab opens.
+      setTabCurrency(cfg?.currency); setTabTimezone(cfg?.currency ? cfg.timezone : null);
+      setRegionFor(locationId);
+    });
+    return () => { alive = false; setTabCurrency(null); setTabTimezone(null); };
   }, [locationId]);
   const [settings, setSettings] = useState({ currency: getActiveCurrencyCode(), labourTargetPct: 0.28, accrualRate: 0.1207, premiums: {}, salesSource: 'pos' });
 
@@ -614,7 +619,7 @@ function ExistingPersonModal({ found, data, locName, busy, onClose, onAddNew, on
               <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 8, lineHeight: 1.55 }}>
                 {others.some(m => !m.leaver)
                   ? 'If they work at both sites, open their profile at the other site and use Sites, Also works at. That keeps one person with one PIN. Or add a separate record here.'
-                  : activeText('Adding them here makes a new record at this site. Their [[holiday]] balance can be brought over afterwards: Time off, [[Holiday]] balances, Adjust.')}
+                  : `Adding them here makes a new record at this site. Their ${holidayWordLower(activeRegionPack())} balance can be brought over afterwards: Time off, ${holidayWord(activeRegionPack())} balances, Adjust.`}
               </div>
             )}
           </div>

@@ -29,7 +29,7 @@ import { plannedPremium } from '../../../../supabase/functions/_shared/payPremiu
 import { activeCountry, activeRegionPack } from '../../../lib/regionPack';
 import { mapLinkedShifts, otherSiteClash, otherSiteClashWords, weekHoursLine, asRuleShifts } from '../../../staff/crossSiteRota';
 import { dayTotals, weekTotals, personWeek, hoursWords } from '../../../staff/rotaTotals';
-import { activeText, activeWord } from '../../../lib/venueWords.js';   // 5.12.311: UK and US words
+import { activeText, activeWord, venueText } from '../../../lib/venueWords.js';   // 5.12.311: UK and US words
 import { getActiveCurrencyCode } from '../../../lib/currency';
 
 const GRP_ORDER = ['mgmt', 'bar', 'floor', 'kitchen', 'door'];
@@ -635,7 +635,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
   }
 
   /** Text everyone who could take each newly published open shift (the same rules as the claim). */
-  async function textOpenShifts(ids) {
+  async function textOpenShifts(ids, country = activeCountry()) {
     const fresh = shifts.filter(s => ids.includes(s.id) && !s.staffId);
     if (!fresh.length) return 0;
     // The VENUE's clock, never the browser's: a manager in California publishing a Leeds rota.
@@ -645,7 +645,6 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
     const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: venueTzNow, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
       .formatToParts(new Date()).map(x => [x.type, x.value]));
     const todayIso = `${parts.year}-${parts.month}-${parts.day}`, nowMin = Number(parts.hour) * 60 + Number(parts.minute);
-    const country = activeCountry();
     const people = (staff || []).map(p => ({ id: p.id, name: p.name, mobile: p.mobile, status: p.status || 'active', roleKey: p.role, locationId: ctx.locationId }));
     const sent = new Set();
     let n = 0;
@@ -889,6 +888,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
 
   async function publish() {
     if (!draftIds.length && !rotaChanges.length) { showToast('No draft shifts or changes to publish', 'info'); return; }
+    const country = activeCountry();   // read once, before anything is sent: every text and email below is this site's
     setPublishing(true);
     if (draftIds.length) {
     // PHASE 1 — the server-side publish, on its own, and it THROWS now.
@@ -921,7 +921,6 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
       const published = shifts.map(s => draftIds.includes(s.id) ? { ...s, status: 'published' } : s).filter(s => s.status === 'published');
       const dayLabel = iso => new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }); // batch 8 ok: the UK words; a US venue reads shiftWords(x, 'US') below
       // 5.12.57: a US venue's rota reads its own way: "Tue Nov 3, 5:00pm to 11:00pm" and "the week of Nov 3 to 9"
-      const country = activeCountry();
       const us = country === 'US';
       const weekWords = us ? `the week of ${weekRangeLabel(wk, country)}` : `w/c ${weekRangeLabel(wk)}`;
       const nameOf = id => (staff.find(s => s.id === id) || {});
@@ -940,13 +939,13 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
         const first = (member.name || 'there').split(' ')[0];
         const lines = mine.map(lineOf);
         const changed = changedFor.has(sid);
-        const head = changed ? activeText(`Hi ${first}, your [[rota]] for ${weekWords} has changed:`) : activeText(`Hi ${first}, your [[rota]] for ${weekWords}:`);
+        const head = changed ? venueText(`Hi ${first}, your [[rota]] for ${weekWords} has changed:`, { country }) : venueText(`Hi ${first}, your [[rota]] for ${weekWords}:`, { country });
         const body = lines.length ? lines.join('\n') : 'You have no shifts this week.';
         const smsMsg = `${head}\n${body}${gone.length ? `\nNo longer working:\n${gone.join('\n')}` : ''}`;
-        const emailHtml = `<div style="font-family:system-ui,sans-serif;max-width:560px"><p>Hi ${first},</p><p>${changed ? activeText('Your [[rota]] has changed. Your') : 'Your'} shifts for the ${us ? 'week of' : 'week commencing'} <strong>${weekRangeLabel(wk, country)}</strong>${ctx.locName ? ` at ${ctx.locName}` : ''}:</p>${lines.length ? `<ul>${lines.map(l => `<li>${l}</li>`).join('')}</ul>` : '<p>You have no shifts this week.</p>'}${gone.length ? `<p>No longer working:</p><ul>${gone.map(l => `<li>${l}</li>`).join('')}</ul>` : ''}<p>See you then!</p></div>`;
+        const emailHtml = `<div style="font-family:system-ui,sans-serif;max-width:560px"><p>Hi ${first},</p><p>${changed ? venueText('Your [[rota]] has changed. Your', { country }) : 'Your'} shifts for the ${us ? 'week of' : 'week commencing'} <strong>${weekRangeLabel(wk, country)}</strong>${ctx.locName ? ` at ${ctx.locName}` : ''}:</p>${lines.length ? `<ul>${lines.map(l => `<li>${l}</li>`).join('')}</ul>` : '<p>You have no shifts this week.</p>'}${gone.length ? `<p>No longer working:</p><ul>${gone.map(l => `<li>${l}</li>`).join('')}</ul>` : ''}<p>See you then!</p></div>`;
         const [smsRes, emailRes] = await Promise.allSettled([
           member.mobile ? wf.sendStaffSms(member.mobile, smsMsg, ctx.locationId, 'rota_notification', wk.startIso) : Promise.resolve(null),
-          member.email ? wf.sendEmail(member.email, us ? activeText(`Your [[rota]] for ${weekWords}`) : `Your rota — w/c ${weekRangeLabel(wk)}`, emailHtml, ctx.locationId) : Promise.resolve(null),
+          member.email ? wf.sendEmail(member.email, us ? venueText(`Your [[rota]] for ${weekWords}`, { country }) : `Your rota — w/c ${weekRangeLabel(wk)}`, emailHtml, ctx.locationId) : Promise.resolve(null),
         ]);
         const any = (smsRes.status === 'fulfilled' && smsRes.value?.ok) || (member.email && emailRes.status === 'fulfilled');
         if (any) notified++;
@@ -955,7 +954,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
       }));
       // v5.11.101: newly published open shifts go to everyone who could take them.
       let openTexts = 0;
-      try { openTexts = await textOpenShifts(draftIds); } catch (e) { console.warn('[rota] open shift texts:', e?.message); }
+      try { openTexts = await textOpenShifts(draftIds, country); } catch (e) { console.warn('[rota] open shift texts:', e?.message); }
       // 5.12.168: the changes are sent: start the next list.
       if (changes.length) {
         await wf.logAudit({ action: 'rota.changes_sent', entity: 'wf_shifts', entityId: wk.startIso, reason: `Sent ${changes.length} rota change(s) for ${weekRangeLabel(wk)}`, after: { count: changes.length } }, ctx.locationId, ctx.orgId);

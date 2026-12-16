@@ -71,7 +71,7 @@ export function clashWarnings({ staffName, staffId, dateIso, timeOff, availabili
   const out = [];
   const first = (staffName || 'They').split(' ')[0];
   const leave = approvedLeaveOn(timeOff, staffId, dateIso);
-  if (leave) out.push(`${first} is ${usWords(venue) && leave.type === 'holiday' ? 'on time off' : LEAVE_LBL[leave.type] || 'on approved leave'} that day`);
+  if (leave) out.push(`${first} is ${usWords(venue) && leave.type === 'holiday' ? 'off' : LEAVE_LBL[leave.type] || 'on approved leave'} that day`);
   if (availabilityOn(availability, staffId, dateIso) === 'unavailable') {
     out.push(`${first} is marked unavailable on ${DAY_PLURAL[dayIdx(dateIso)]}`);
   }

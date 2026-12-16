@@ -169,7 +169,7 @@ export function SwapsSection({ swaps, locale, venue = null, call, onChanged }) {
 }
 
 /** My weekly availability (Monday to Sunday). */
-export function AvailabilityCard({ availability, venue = null, call, onChanged }) {
+export function AvailabilityCard({ availability, locale, venue = null, call, onChanged }) {
   // 5.12.61: a change never lands on a week already on the rota; the first week that can be set is
   // the next rota period (availability.changesFrom).
   // 5.12.91 (HR feedback batch 2, 24 Nov 2026): a pattern can be set for any week up to 26 weeks
@@ -205,7 +205,7 @@ export function AvailabilityCard({ availability, venue = null, call, onChanged }
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [saved, setSaved] = useState('');
-  const fromWords = (ymd) => dayText(ymd, { weekday: true, ...(venue ? { venue } : {}) });
+  const fromWords = (ymd) => dayText(ymd, locale);   // the venue's way, never the phone's
   const open = (w) => { setWeek(w); setDays(patternFor(w)); setEditing(true); setErr(''); setSaved(''); };
   const setDay = (i, patch) => setDays(cur => cur.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   const pick = (i, k) => setDay(i, k === 'partial' ? { state: k, note: days[i].note || options[0] || '' } : { state: k, note: undefined });

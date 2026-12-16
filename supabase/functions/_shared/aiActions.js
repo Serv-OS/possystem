@@ -277,13 +277,15 @@ export function briefFigures({ now = {}, before = {}, checks = [], voids = 0, cu
 }
 
 /** Labour and profit words: a bullet that names them is hidden from someone who may not see them. */
-const LABOUR_WORDS = /\b(labou?r|wages?|payroll|pay bill|staff cost|profit|margin|overtime)\b/i;
+const LABOUR_WORDS = /\b(labou?r|wages?|payroll|pay bill|staff cost|staffing costs?|profit|margin|overtime)\b/i;
+/** The model's own mark on a pay bullet. It is asked for "labour", but writes "labor" when it writes US English. */
+const markedPay = (b) => [b?.labour, b?.labor].some((v) => v === true || String(v).toLowerCase() === 'true');
 const FIGURE_LABOUR_KEYS = ['labour_cost', 'labour_pct', 'labour_pct_last_week'];
 
 /** A brief as a person of this level may read it. */
 export function briefForLevel(body, level) {
   if (!body || level === 'full') return body;
-  const bullets = (body.bullets || []).filter((b) => !b.labour && !LABOUR_WORDS.test(String(b.text || '')));
+  const bullets = (body.bullets || []).filter((b) => !b.labour && !markedPay(b) && !LABOUR_WORDS.test(String(b.text || '')));
   const figures = body.figures ? Object.fromEntries(Object.entries(body.figures).filter(([k]) => !FIGURE_LABOUR_KEYS.includes(k))) : body.figures;
   return { ...body, bullets, figures };
 }
@@ -397,6 +399,7 @@ export function briefPrompt({ venueName = 'the venue', figures = {}, candidates 
     'You may only SUGGEST actions. You never carry anything out: a person says Yes or No to each one.',
     'Answer with JSON only, in exactly this shape:',
     '{"bullets":[{"text":"...","labour":false}],"actions":[{"ref":"T1","why":"..."},{"ref":"L1","decision":"approved","why":"..."},{"ref":"S1","why":"..."},{"kind":"note","title":"...","why":"..."}]}',
+    ...(english.extra.length ? ['The JSON names stay exactly as shown above, "labour" included, whatever spelling the sentences use.'] : []),
     'bullets: 3 to 6 short bullets on how yesterday went against the same day last week (net sales, covers, average check, labour %, refunds and voids, best sellers) and what needs doing today. Set "labour": true on any bullet about labour, wages or profit.',
     'actions: choose ONLY from the candidates by their ref. A candidate you do not list is simply not suggested. For a T ref (timesheet), suggest approval only when it looks normal; a very long or very short shift should be a note to check instead. For an L ref (time off), give "decision": "approved" or "denied" and say why. For an S ref (supplier order), suggest it when the items are needed. "why" is one short plain sentence.',
     `You may add up to ${MAX_NOTES} notes (kind "note") for something worth a look that is not an action: a big drop in sales, many refunds or voids, a long shift. A note has a short title and a why.`,
@@ -417,7 +420,7 @@ export function parseBriefReply(text) {
       .map((x) => (typeof x === 'string' ? { text: x, labour: false } : x))
       .filter((x) => x && typeof x.text === 'string' && x.text.trim())
       .slice(0, 8)
-      .map((x) => { const text = cleanWords(x.text, 280); return { text, labour: x.labour === true || LABOUR_WORDS.test(text) }; });
+      .map((x) => { const text = cleanWords(x.text, 280); return { text, labour: markedPay(x) || LABOUR_WORDS.test(text) }; });
     return { bullets, actions: Array.isArray(j.actions) ? j.actions : [] };
   } catch {
     return null;

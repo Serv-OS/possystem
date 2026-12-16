@@ -28,6 +28,8 @@ import { regionOf } from './regionPack.js';
 export const WORD_PAIRS = Object.freeze([
   // Staff
   ['rota', 'schedule', 'rotas', 'schedules'],
+  ['roster', 'schedule', 'rosters', 'schedules'],
+  ['rostered', 'scheduled'],
   ['holiday', 'time off', 'holidays', 'time off'],
   ['annual leave', 'paid time off (PTO)'],
   ['bank holiday', 'public holiday', 'bank holidays', 'public holidays'],

@@ -33,7 +33,7 @@ import ManagerKitchen from './manager/ManagerKitchen';
 import ManagerChat from './manager/ManagerChat';
 import AskAi from './shared/AskAi';
 import { LayoutContext, useLayout, useViewportLayout } from './manager/useLayout';
-import { activeText } from '../lib/venueWords.js';
+import { pinWords } from '../lib/manager/pinWords.js';
 
 const mono = { fontFamily: 'var(--font-mono)' };
 
@@ -337,7 +337,7 @@ function PinScreen({ loc, venueName, onOk }) {
   const [err, setErr] = useState('');
   const submit = async (p) => {
     const { data, error } = await opsPinLogin(loc, p);
-    if (error || !data?.ok) { setErr(activeText('PIN not [[recognised]]')); setPin(''); return; }
+    if (error || !data?.ok) { setErr(pinWords('PIN not recognised')); setPin(''); return; }
     // 5.12.224: the PIN is kept in memory for this sign in only (never stored), so Ask AI can send it:
     // the server reads who is asking from the PIN itself, never from a staff id the phone sends.
     onOk({ id: data.id, name: data.name, role: data.role, permissions: data.permissions || [], pin: p });

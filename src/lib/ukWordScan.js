@@ -19,7 +19,7 @@ const WORD = new RegExp(`(?<![A-Za-z0-9_\\-/.{])(${CHECKED.map(esc).join('|')}|V
 const QUIET_ATTR = /^(className|class|key|id|name|tone|tint|htmlFor|type|role|d|fill|stroke|href|src|style|autoComplete|inputMode|data-.*)$/;
 const CODE_CALL = /^(from|select|eq|in|neq|or|order|update|insert|upsert|rpc|getItem|setItem|removeItem|includes|startsWith|endsWith|indexOf|has|get|set|match|replace|split|test|invoke|addEventListener|querySelector|log|info|warn|error|debug)$/;
 // The word list's own calls, and the tax words' calls (taxWords.js changes VAT by itself).
-const LIST_CALL = /^(venueWord|activeWord|venueWordsIn|activeWordsIn)$/;
+const LIST_CALL = /^(venueWord|activeWord|venueWordsIn|activeWordsIn|pinWords)$/;
 const TAX_CALL = /^(taxText|activeTaxText)$/;
 const isKeyLike = (t) => /^[a-z0-9_\-:.,/#%$@[\]()=+*!?&|]+$/.test(t);
 
@@ -30,6 +30,8 @@ export function countrySides(test) {
   const of = (yes) => ({ yes, no: yes ? FLIP[yes] : null });
   if (!test) return of(null);
   if (test.type === 'Identifier') return of(/^(us|isUs|isUS|usVenue|usExport)$/.test(test.name) ? 'us' : /^(uk|isUk|isUK)$/.test(test.name) ? 'uk' : null);
+  // taxWords' own answers: tw.us and tw.uk (Ireland is neither, so 'not the UK' says nothing)
+  if (test.type === 'MemberExpression' && !test.computed && /^(us|uk)$/.test(test.property.name)) return test.property.name === 'us' ? of('us') : { yes: 'uk', no: null };
   if (test.type === 'UnaryExpression' && test.operator === '!') { const s = countrySides(test.argument); return { yes: s.no, no: s.yes }; }
   if (test.type === 'BinaryExpression' && /^[=!]==?$/.test(test.operator) && test.right.type === 'StringLiteral') {
     const is = /^(US|us|USD)$/.test(test.right.value) ? 'us' : /^(UK|uk|GB|GBP)$/.test(test.right.value) ? 'uk' : null;

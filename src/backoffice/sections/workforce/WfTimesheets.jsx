@@ -477,7 +477,7 @@ export default function WfTimesheets({ ctx, staff, roles, sections, settings, we
                 : <><b>{breakFlags.statutory} short of the state meal break</b> ({usBreakWords(breakPolicy.law)}) </>
             )}
             {breakFlags.policy > 0 && (
-              <><b>{breakFlags.policy} short of the break {breakFlags.statutory ? 'they were ' : ''}rostered or expected.</b> </>
+              <><b>{breakFlags.policy} short of the break {breakFlags.statutory ? 'they were ' : ''}{activeWord('rostered')} or expected.</b> </>
             )}
             Look for the badge in the <b>Break</b> column. Editing a row lets you correct the minutes.
             {!breakPolicy.isSet && <> This venue has no default break set, so {breakPolicy.defaultMins} minutes is assumed — set it in <b>Workforce settings</b>.</>}
@@ -715,7 +715,7 @@ function BreakCell({ r, staffMap, tz, policy }) {
       )}
       {sf.level === 'policy' && (
         <div style={{ marginTop: 3 }}>
-          <Badge tone="amber">{sf.shortExpected}m short of {sf.expected}m {sf.expectedFrom === 'shift' ? 'rostered' : 'expected'}</Badge>
+          <Badge tone="amber">{sf.shortExpected}m short of {sf.expected}m {sf.expectedFrom === 'shift' ? activeWord('rostered') : 'expected'}</Badge>
         </div>
       )}
     </div>
