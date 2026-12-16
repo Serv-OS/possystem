@@ -70,3 +70,16 @@ test('the text log row has every column the table needs, and a sign in code is n
     assert.equal(await logSms({ from: () => { throw new Error('down'); } }, { locationId: 'l', to: '+1', ok: true }), false);
   } finally { console.error = quiet; }
 });
+
+test('a refused text is final: a marketing workflow moves on, and an alert is emailed or stops', () => {
+  const one = read('./marketing-send/index.ts'); const batch = read('./_shared/marketingDeliver.ts');
+  assert.match(one, /if \(msg === US_TEXT_WORDS\) \{\n\s+const r = await logRow\(\{ status: 'unreachable'/);
+  assert.match(batch, /const status = msg === US_TEXT_WORDS \? 'unreachable' : 'failed';/);
+  // workflow-engine retries only 'failed'; every other refusal moves the person on
+  assert.match(read('./_shared/workflow-engine.ts'), /!r\.ok && r\.status === 'failed'/);
+  const esc = read('./ops-escalate/index.ts');
+  assert.doesNotMatch(esc, /invokeFn\('send-sms'/);
+  assert.match(esc, /if \(never && !toEmail\.length\) toEmail = emails;/);
+  assert.match(esc, /if \(final\) await sb\.from\('ops_alerts'\)\.update\(\{ escalation_step: MAX_STEPS \}\)/);
+  assert.match(esc, /if \(never && !hr\?\.email\) await sb\.from\('ops_alerts'\)\.update\(\{ escalation_step: 1 \}\)/);
+});

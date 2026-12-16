@@ -328,6 +328,11 @@ Deno.serve(async (req) => {
     return json({ ok: true, status: 'sent', message_id: r.id, provider_message_id: res.id || null });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
+    // a text the US number may not send is final, like no consent: never tried again
+    if (msg === US_TEXT_WORDS) {
+      const r = await logRow({ status: 'unreachable', preview, error: msg });
+      return json({ ok: false, status: 'unreachable', message_id: r.id, error: msg });
+    }
     const r = await logRow({ status: 'failed', subject: subject || null, preview, provider: channel === 'email' ? EMAIL_PROVIDER : 'twilio', error: msg.slice(0, 500) });
     return json({ ok: false, status: 'failed', message_id: r.id, error: msg }, 502);
   }

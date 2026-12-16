@@ -202,8 +202,11 @@ export async function deliverBatch(sb: any, p: DeliverParams): Promise<DeliverRe
         results.push({ customer_id: s.r.customer_id, ok: true, status: 'sent', provider_message_id: res.id || null });
       } catch (e) {
         const msg = (e instanceof Error ? e.message : String(e)).slice(0, 500);
-        rows.push({ ...baseRow(s.r, s.address), status: 'failed', preview: s.preview, provider: 'twilio', error: msg });
-        results.push({ customer_id: s.r.customer_id, ok: false, status: 'failed', error: msg });
+        // a text the US number may not send is final, like no consent: never tried again
+        const status = msg === US_TEXT_WORDS ? 'unreachable' : 'failed';
+        rows.push({ ...baseRow(s.r, s.address), status, preview: s.preview, provider: 'twilio', error: msg });
+        results.push({ customer_id: s.r.customer_id, ok: false, status, error: msg });
+        if (status === 'unreachable') continue;
       }
       await sleep(SMS_GAP_MS);
     }
