@@ -42,6 +42,11 @@ import { localToUtcMs } from '../../lib/venueDate';
 import { scanInvoice } from '../../lib/stock/purchasing';
 import { photoInputProps, photoButtonLabel } from '../../lib/cameraCapture';
 import { recordPrep } from '../../lib/prep';
+import { supabase } from '../../lib/supabase';
+import { isTrainingMode } from '../../lib/trainingMode';
+import { ensureTodaysPlannedBatches, completePlannedBatch, produceBatch } from '../../lib/stock/production';
+import { recordPrepLine } from '../../lib/stock/prepRecord';
+import { planFromServer, makeParts, fromWords, unitsWords, boxValue, boxToQty, boxUnit } from '../../lib/stock/prepPlan';
 import { TO_ORDER_QUEUE, prepTickNote } from '../../lib/stock/batchHowRules';
 import { managerRaisePO, managerReceivePO } from '../../lib/manager/data';
 import { deliveryTempRule, deliveryTempCheck, readingToC, readingIn } from '../../lib/stock/deliveryTempRule';
@@ -95,6 +100,9 @@ export default function ManagerKitchen({ ctx }) {
   const [recording, setRecording] = useState(null);
   const [recErr, setRecErr] = useState('');
   const [recQty, setRecQty] = useState({});      // batchId -> what was actually made (v5.11.65; the planned figure used to be logged as made)
+  const [prepQty, setPrepQty] = useState({});    // 5.12.308 Prep today: recipeId -> what was made (typed)
+  const [prepBusy, setPrepBusy] = useState(null);
+  const [prepErr, setPrepErr] = useState('');
   const [recNote, setRecNote] = useState({});    // batchId -> { tone, words }: 'bad' a batch that failed (red, once hidden behind a green tick), 'warn' a made to order cook (amber)
   // Raise PO (per supplier) — secure write path: manager-approve po.raise (device fence + PIN + audit).
   const [poFor, setPoFor] = useState(null);      // supplier group whose order sheet is open
@@ -238,7 +246,24 @@ export default function ManagerKitchen({ ctx }) {
   // Batch cooks: the snapshot passes the raw dueDate + dueTime; dueAtMs is that wall clock time in the
   // VENUE's timezone (snap.tz). v5.11.65: Date.parse read it in the device's zone, so a 10:00 UK cook
   // viewed from California turned overdue at 10:00 Pacific, eight hours late.
-  const batches = (snap?.kitchen?.batches || []).map((b) => ({ ...b, dueAtMs: b.dueTime ? localToUtcMs(b.dueDate, b.dueTime, snap?.tz) : null }));
+  // 5.12.308: Prep today, the same list as Back Office > Produce > Prep. A cook whose made item is on it is
+  // left out of Batch cooks below, so nothing is listed (or made) twice; tasks with no item stay there.
+  const prepPlan = snap?.kitchen?.prepPlan ? planFromServer(snap.kitchen.prepPlan) : null;
+  const prepRows = prepPlan ? prepPlan.rows.filter((r) => r.make[0] > 0.0001 || r.changed[0] || r.doneQty > 0) : [];
+  const onPrep = new Set(prepRows.map((r) => r.outputItemId).filter(Boolean));
+  const recordPrepRow = async (row) => {
+    const typed = prepQty[row.recipeId];
+    const qty = typed == null || typed === '' ? row.make[0] : boxToQty(typed, row);
+    if (!(qty > 0)) { setPrepErr(`${row.name}: enter how much was made.`); return; }
+    setPrepBusy(row.recipeId); setPrepErr('');
+    const r = await recordPrepLine({ siteId: loc, row, qty, today: prepPlan.businessDay },
+      { supabase, ensureTodaysPlannedBatches, completePlannedBatch, produceBatch, prepTick: null, isTraining: isTrainingMode });
+    setPrepBusy(null);
+    if (!r.ok) { setPrepErr(r.error || 'Could not record'); return; }
+    setPrepQty((m) => { const next = { ...m }; delete next[row.recipeId]; return next; });
+    refreshSnap?.();
+  };
+  const batches = (snap?.kitchen?.batches || []).filter((b) => !(onPrep.size && b.outputItemId && onPrep.has(b.outputItemId))).map((b) => ({ ...b, dueAtMs: b.dueTime ? localToUtcMs(b.dueDate, b.dueTime, snap?.tz) : null }));
   const grp = groupBatches(batches);
   // gap C: a made to order cook is listed on its own and never counted as due, overdue or done
   const batchTotal = grp.counts.done + grp.counts.overdue + grp.counts.due;
@@ -606,6 +631,43 @@ export default function ManagerKitchen({ ctx }) {
             </>
           )}
 
+          {prepRows.length > 0 && (
+            <>
+              <SectionTitle>Prep today</SectionTitle>
+              {prepErr && <div className="sv-glass" style={{ padding: '10px 14px', marginBottom: 8, color: 'var(--red)', fontSize: 15, border: '1px solid var(--red-b)' }}>{prepErr}</div>}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {prepRows.map((row) => {
+                  const parts = makeParts(row.make[0], row);
+                  const busy = prepBusy === row.recipeId;
+                  return (
+                    <div key={row.recipeId} className="sv-glass" style={{ padding: '12px 14px', borderRadius: 14, border: '1px solid var(--bdr)' }}>
+                      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+                        <div style={{ flex: 1, minWidth: 0, fontSize: 17, fontWeight: 800 }}>{row.name}</div>
+                        <div style={{ fontSize: 17, fontWeight: 800 }}>{parts.main || 'none'}</div>
+                      </div>
+                      <div style={{ fontSize: 15, color: 'var(--t3)', marginTop: 4, lineHeight: 1.4 }}>
+                        {[parts.sub, `On hand ${unitsWords(row.onHand, row)}`, fromWords(row, 0)].filter(Boolean).join(' · ')}
+                      </div>
+                      {row.doneQty > 0 && <div style={{ fontSize: 15, color: 'var(--grn)', marginTop: 4 }}>Made today: {unitsWords(row.doneQty, row)}</div>}
+                      {row.make[0] > 0.0001 && (
+                        <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 10 }}>
+                          <input type="text" inputMode="decimal" aria-label={`How much ${row.name} was made`} value={prepQty[row.recipeId] ?? boxValue(row.make[0], row)}
+                            onChange={(e) => setPrepQty((m) => ({ ...m, [row.recipeId]: e.target.value }))}
+                            style={{ width: 90, minHeight: 48, padding: '0 10px', borderRadius: 12, border: '1px solid var(--bdr)', background: 'var(--bg1)', color: 'var(--t1)', fontSize: 17, fontFamily: 'inherit', textAlign: 'right' }} />
+                          <span style={{ fontSize: 15, color: 'var(--t3)' }}>{boxUnit(row)}</span>
+                          <button onClick={() => recordPrepRow(row)} disabled={busy} className="sv-glass"
+                            style={{ marginLeft: 'auto', minHeight: 48, padding: '0 18px', borderRadius: 12, border: '1px solid var(--grn-b)', color: 'var(--grn)', fontWeight: 800, fontSize: 17, fontFamily: 'inherit', cursor: busy ? 'default' : 'pointer' }}>
+                            {busy ? 'Saving…' : 'Made'}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
+
           {batchListed > 0 && (
             <>
               <SectionTitle right={batchTotal > 0 ? `${grp.counts.done}/${batchTotal} done` : undefined}>Batch cooks · today</SectionTitle>
@@ -620,11 +682,11 @@ export default function ManagerKitchen({ ctx }) {
             </>
           )}
 
-          {batchListed === 0 && (
+          {batchListed === 0 && prepRows.length === 0 && (
             <div className="sv-glass" style={{ padding: 16, marginTop: 16 }}>
               <div style={{ fontSize: 13, fontWeight: 800 }}>Batch cooks</div>
               <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 4, lineHeight: 1.5 }}>
-                Nothing scheduled for today. Set up the prep list in Back Office → Operations → Prep schedule.
+                Nothing to prep today. Set up prep in Back Office: Produce, then Prep.
               </div>
             </div>
           )}

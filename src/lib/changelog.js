@@ -1,5 +1,23 @@
 export const CHANGELOG = [
   {
+    v: '5.12.308',
+    date: '16 Dec 2026',
+    items: [
+      'New: Produce > Prep. One page that says what to make each day at a site, for today and the next 6 days, and records it as it is made.',
+      'Each line shows the item, what is on hand now, how much to make, where that comes from, and a Made tick. From reads like "1 batch scheduled, 1 batch top up (forecast)".',
+      'The fixed schedule comes first. When the need is more than on hand plus the schedule, a top up is added in whole batches.',
+      'The need is the sales forecast. A prep par for a day is used only when the forecast needs none that day, or when the item has the forecast switched off.',
+      'Change any line, or use + Add a line for something extra. A changed amount shows who set it.',
+      'Settings on each item: the fixed schedule (days and batches), prep par by day, Use the forecast on or off, days made ahead and prep days.',
+      'Tick what was made and press Record made. Each line records its batch on Produce > Batches and moves stock, the same as Batches. A batch already waiting on To make is the one completed, so nothing is made twice.',
+      'Operations > Prep schedule has moved into Prep, as Schedule and times, with your existing schedule unchanged. The old link opens Prep. It now works on the site picked at the top.',
+      'Batches: the Prep list button opens the Prep page.',
+      'Manager app, Kitchen: a new Prep today list, the same as the Prep page, with a Made button on each line.',
+      'Fixed: a schedule line in batches counted as 1 unit, not 1 batch, in the plan. A schedule with no days picked now counts every day. A scheduled cook already made today is no longer counted again.',
+      'Prep pars and switching the forecast off need a database update, which we run after this release.',
+    ],
+  },
+  {
     v: '5.12.307',
     date: '16 Dec 2026',
     items: [

@@ -665,10 +665,24 @@ Deno.serve(async (req) => {
             actualQty: l?.actual_qty != null ? Number(l.actual_qty) : (doneByBatch && pb.actual_qty != null ? Number(pb.actual_qty) : null),
             assignee: l?.recorded_by_name || (doneByBatch ? 'Back Office' : null),
             madeToOrder: toOrder.has(String(s.id)),
+            outputItemId: s.output_item_id || null,   // 5.12.308: the phone leaves a cook on the Prep today list out of this one
           };
         });
       }
     } catch { kitchenBatches = []; }
+
+    // ── 5.12.308: Prep today, the same list as Back Office > Produce > Prep: stock_prep_plan_core for this
+    //    site (service role; the phone's session is not a Back Office login), today's lines only (something
+    //    to make, a person's own amount, or made today). Every day's figures ride along so the phone says
+    //    From the same way. Isolated: a failure, or a database without the plan, gives null. ──
+    let kitchenPrepPlan: any = null;
+    try {
+      const { data: pp, error: ppErr } = await sb.rpc('stock_prep_plan_core', { p_loc: loc, p_days: 7, p_from: null });
+      if (!ppErr && pp && Array.isArray(pp.rows)) {
+        const rows = pp.rows.filter((r: any) => Number(r?.make?.[0]) > 0 || (r?.changed && r.changed['0']) || Number(r?.done_qty) > 0).slice(0, 200);
+        kitchenPrepPlan = { business_day: pp.business_day, from: pp.from, ahead: pp.ahead, days: pp.days, rows };
+      }
+    } catch { kitchenPrepPlan = null; }
 
     // ── Kitchen: the products with a live recipe link at this venue (v5.11.93, multi site stock
     //    Drop 2), for the Recipe cards sheet: [{ menu_item_id, name }], at most 500, names from
@@ -841,7 +855,7 @@ Deno.serve(async (req) => {
       money: full ? money : null,
       floor: full ? floor : null,
       team: full ? { punches, shifts: teamShifts, labourLive, pendingTimesheets, pendingTimeOff, pendingSwaps, breakPolicy } : null,
-      kitchen: { items: kitchenItems, deliveries: kitchenDeliveries.map((d: any) => (internalSup.has(String(d.supplierId)) ? { ...d, internal: true } : d)), batches: kitchenBatches, trackedItems, recipes: kitchenRecipes,
+      kitchen: { items: kitchenItems, deliveries: kitchenDeliveries.map((d: any) => (internalSup.has(String(d.supplierId)) ? { ...d, internal: true } : d)), batches: kitchenBatches, prepPlan: kitchenPrepPlan, trackedItems, recipes: kitchenRecipes,
         orderBy: kitchenOrderBy, approvals: kitchenApprovals, transfers: kitchenTransfers, closedown: kitchenClosedown, ordersIn: kitchenOrdersIn, wasteReasons: kitchenWasteReasons },
       stock: { alerts: stockAlerts },
       ops: full ? ops : null,

@@ -56,14 +56,14 @@ test('Batches: a one site company gets today\'s screen under a strip with the Pr
   assert.doesNotMatch(tools, /if \(!sc\.multi\) return children;/, 'the one site strip is no longer skipped');
   const one = tools.slice(tools.indexOf('if (!sc.multi) {'), tools.indexOf("const siteName = sc.siteName(siteId) || 'this site';"));
   assert.ok(one.length > 100, 'the one site branch is there');
-  assert.match(one, /<Btn small kind="soft" onClick=\{\(\) => setPrepOpen\(true\)\}>Prep list<\/Btn>/);
-  assert.match(one, /\{prepOpen && siteId && <PrepList siteId=\{siteId\} onClose=\{\(\) => setPrepOpen\(false\)\} \/>\}/);
+  // 5.12.308: Prep list opens Produce > Prep
+  assert.match(one, /<Btn small kind="soft" onClick=\{\(\) => sc\.go\('prep'\)\}>Prep list<\/Btn>/);
   // 5.12.305 (Peter, 15 Dec 2026): a one site kitchen prints batch labels too, the same labels screen
   assert.match(one, /\{siteId && <Btn small kind="soft" onClick=\{\(\) => setLabelsOpen\(true\)\}>Print labels<\/Btn>\}/);
   assert.match(one, /\{labelsOpen && siteId && <BatchLabels siteId=\{siteId\} madeBy=\{orgCtx\?\.userName \|\| null\} onClose=\{\(\) => setLabelsOpen\(false\)\} \/>\}/);
   assert.doesNotMatch(one, /[–—]/, 'no long dash');
-  // the Prep list itself has no multi site condition
-  assert.doesNotMatch(read('backoffice/sections/produce/PrepList.jsx'), /sc\.multi/);
+  // the Prep page sends no company away: it works on the site picked, one site or many
+  assert.doesNotMatch(read('backoffice/sections/produce/PrepPage.jsx'), /if \(!sc\.multi\) return/);
 });
 
 test('siteRowOf: this site\'s row out of the item detail answer, {} when there is none', () => {

@@ -56,7 +56,7 @@ import OpsCompliance from './sections/operations/OpsCompliance';
 import OpsChecklists from './sections/operations/OpsChecklists';
 import OpsNotifications from './sections/operations/OpsNotifications';
 import OpsDevices from './sections/operations/OpsDevices';
-import OpsPrepSchedule from './sections/operations/OpsPrepSchedule';
+import PrepPage from './sections/produce/PrepPage';
 import OpsDocuments from './sections/operations/OpsDocuments';
 import OpsForms from './sections/operations/OpsForms';
 import WaitlistConfig from './sections/WaitlistConfig';
@@ -138,7 +138,7 @@ import { OV_CSS, posTone, salesWords } from '../lib/overviewView.js';   // 5.12.
 import { firstName } from '../lib/aiManagerView.js';
 import { subscribeSaveHealth } from '../lib/saveHealth';
 import { shouldRegate, sessionIdOf, idleTooLong, idleSignOutMessage, ACTIVITY_EVENTS } from '../lib/backOfficeSession';
-import { NAV_IA, EVERYTHING, canOpenRoute, guardRoute, filterNav, canPushToPos, readProfileRow, sectionsFromProfileRow, sectionKeyOfRoute, routeLabel, stockAccessOf, STOCK_REPORTS_ALIAS } from '../lib/boSections';
+import { NAV_IA, EVERYTHING, canOpenRoute, guardRoute, filterNav, canPushToPos, readProfileRow, sectionsFromProfileRow, sectionKeyOfRoute, routeLabel, stockAccessOf, STOCK_REPORTS_ALIAS, newRouteOf } from '../lib/boSections';
 // v5.11.92 (multi site stock Drop 4a): a Stock and GP share link in the address bar, read once.
 import { readShareLink } from '../lib/stock/reportLink';
 // v5.11.89 (multi site stock Drop 1): the site picker's scope, held here and handed to the stock screens.
@@ -192,11 +192,11 @@ const NAV = [
   { id:'stock-areas', label:'Stock areas',     icon:'archive',  group:'Configuration' },
   { id:'stock-transfers', label:'Transfers',   icon:'repeat',  group:'Configuration' },
   { id:'recipes',    label:'Recipes',         icon:'book',  group:'Configuration' },
+  { id:'prep',       label:'Prep',            icon:'cookingPot',  group:'Configuration' },
   { id:'batches',    label:'Batches',         icon:'cookingPot',  group:'Configuration' },
   { id:'ops-overview',    label:'Compliance overview', icon:'thermo', group:'Operations' },
   { id:'ops-temperature', label:'Temperature units',   icon:'thermo', group:'Operations' },
   { id:'ops-checklists',  label:'Checklists',          icon:'checkSquare', group:'Operations' },
-  { id:'ops-prep',        label:'Prep schedule',       icon:'cookingPot', group:'Operations' },
   { id:'ops-maintenance', label:'Maintenance',         icon:'tools', group:'Operations' },
   { id:'ops-notifications', label:'Alert rules',       icon:'bell', group:'Operations' },
   { id:'ops-compliance',  label:'Compliance calendar', icon:'calendar', group:'Operations' },
@@ -547,7 +547,7 @@ export default function BackOfficeApp() {
   const chooseStockSite = (c) => { setStockChoice(c); writeChoice(orgCtx?.userId, stockScope?.orgId, c); };
   // RENDER GUARD: every screen below is chosen by `section`, and `section` can only ever be a
   // route this login may open (a blocked or unknown route becomes the first allowed one, or null).
-  const section = guardRoute(askedSection, access);
+  const section = guardRoute(newRouteOf(askedSection), access);
   // SETTER GUARD: every link and button that changes the screen calls this, here and in the
   // screens that are handed it. A route this login may not open is refused and they stay put.
   // v5.11.92 (multi site stock Drop 4a, map 2.3): Inventory > Reports forwards to Reports > Stock and
@@ -1322,11 +1322,11 @@ export default function BackOfficeApp() {
           {section === 'wastage'    && <InventoryLook><StockSiteGate oneSiteId={stockSiteId}>{(id) => <Wastage siteId={id} />}</StockSiteGate></InventoryLook>}
           {section === 'stock-items' && <InventoryLook><StockItems orgCtx={orgCtx} siteId={stockSiteId} /></InventoryLook>}
           {section === 'recipes'    && <InventoryLook where="Produce"><Recipes orgCtx={orgCtx} siteId={stockSiteId} /></InventoryLook>}
+          {section === 'prep'       && <InventoryLook where="Produce"><StockSiteGate oneSiteId={stockSiteId}>{(id) => <PrepPage siteId={id} />}</StockSiteGate></InventoryLook>}
           {section === 'batches'    && <InventoryLook where="Produce"><Batches orgCtx={orgCtx} siteId={stockSiteId} /></InventoryLook>}
           {section === 'ops-overview'    && <InventoryLook where="Operations"><OpsOverview setSection={setSection} /></InventoryLook>}
           {section === 'ops-temperature' && <InventoryLook where="Operations"><OpsTemperature /></InventoryLook>}
           {section === 'ops-checklists'  && <InventoryLook where="Operations"><OpsChecklists /></InventoryLook>}
-          {section === 'ops-prep'        && <InventoryLook where="Operations"><OpsPrepSchedule /></InventoryLook>}
           {section === 'ops-maintenance' && <InventoryLook where="Operations"><OpsMaintenance /></InventoryLook>}
           {section === 'ops-notifications' && <InventoryLook where="Operations"><OpsNotifications /></InventoryLook>}
           {section === 'ops-compliance'  && <InventoryLook where="Operations"><OpsCompliance /></InventoryLook>}

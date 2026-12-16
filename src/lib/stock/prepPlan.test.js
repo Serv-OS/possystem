@@ -34,7 +34,7 @@ test('the answer comes out as numbers, days in order, changes by day', () => {
   assert.equal(SAUCE.prepDays, null);
   assert.equal(SAUCE.keepsDays, null);
   assert.deepEqual(DOUGH.changed[5], { qty: 576, byName: 'Jane Tester', at: '2026-12-12T14:05:00Z' });
-  assert.deepEqual(planFromServer(null), { businessDay: null, from: null, ahead: 0, days: [], rows: [] });
+  assert.deepEqual(planFromServer(null), { businessDay: null, from: null, ahead: 0, days: [], rows: [], items: null, pageReady: false });
   assert.equal(planFromServer({ days: DAYS, rows: [{ name: 'x', need: [1] }] }).rows[0].need.length, 7);
 });
 

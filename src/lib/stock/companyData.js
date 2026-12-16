@@ -353,6 +353,9 @@ export function createStockApi(client) {
     prepTick: (locationId, recipeId, qty, section = 'produce') => save('stock_prep_tick', { p_loc: locationId, p_recipe: recipeId, p_qty: qty, p_section: section }),
     prepUntick: (id) => save('stock_prep_untick', { p_id: id }),
     prepRuleSave: (locationId, recipeId, leadDays, prepDays, section = 'produce') => save('stock_prep_rule_save', { p_loc: locationId, p_recipe: recipeId, p_lead_days: leadDays, p_prep_days: prepDays, p_section: section }),
+    // 5.12.308 (20270130a): the Prep page's Settings: days ahead, prep days, the forecast switch and the prep par
+    // by day (7 numbers, Sunday first; all 0 or null is no par).
+    prepSettingsSave: (locationId, recipeId, leadDays, prepDays, useForecast, par, section = 'produce') => save('stock_prep_settings_save', { p_loc: locationId, p_recipe: recipeId, p_lead_days: leadDays, p_prep_days: prepDays, p_use_forecast: useForecast !== false, p_par: par, p_section: section }),
     prepPlanSet: (locationId, recipeId, day, qty, section = 'produce') => save('stock_prep_plan_set', { p_loc: locationId, p_recipe: recipeId, p_day: day, p_qty: qty, p_section: section }),
     factsSignoff: (locationId, menuItemId, section = 'produce') => save('stock_facts_signoff', { p_loc: locationId, p_menu_item_id: menuItemId, p_section: section }),
     // ── the Drop 3 calls (v5.11.96, contract 2.2) ──

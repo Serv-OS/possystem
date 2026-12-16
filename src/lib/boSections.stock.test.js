@@ -125,7 +125,7 @@ test('one site company (and while the scope loads or fails): the filtered sideba
   assert.deepEqual(purchasing.children, NAV_IA.find((r) => r.label === 'Purchasing').children, 'a one site owner sees every Purchasing screen a many sites owner sees');
   // and the labels stay today's
   const produce = filterNav(NAV_IA, { ...PEOPLE.owner, stock: STOCK.oneSite }).find((r) => r.label === 'Produce');
-  assert.deepEqual(produce.children, [['recipes', 'Recipes'], ['batches', 'Batches']]);
+  assert.deepEqual(produce.children, [['recipes', 'Recipes'], ['prep', 'Prep'], ['batches', 'Batches']]);
   // a one site company never sees Stock and GP and keeps Inventory > Reports
   assert.equal(canOpenRoute(STOCK_GP_ROUTE, { ...PEOPLE.owner, stock: STOCK.oneSite }), false);
   assert.equal(canOpenRoute(STOCK_REPORTS_ROUTE, { ...PEOPLE.owner, stock: STOCK.oneSite }), true);
@@ -163,14 +163,14 @@ test('multi site company: "Batch and prep", the 10 Purchasing screens in order, 
   }
   const owner = (stock) => filterNav(NAV_IA, { ...PEOPLE.owner, stock });
   assert.deepEqual(owner(STOCK.multi).find((r) => r.label === 'Purchasing').children, PURCHASING_MULTI);
-  assert.deepEqual(owner(STOCK.multi).find((r) => r.label === 'Produce').children, [['recipes', 'Recipes'], ['batches', 'Batch and prep']]);
-  assert.deepEqual(owner(STOCK.kitchenAll).find((r) => r.label === 'Produce').children, [['recipes', 'Recipes'], ['batches', 'Batch and prep'], ['central-kitchen', 'Central kitchen']]);
+  assert.deepEqual(owner(STOCK.multi).find((r) => r.label === 'Produce').children, [['recipes', 'Recipes'], ['prep', 'Prep'], ['batches', 'Batch and prep']]);
+  assert.deepEqual(owner(STOCK.kitchenAll).find((r) => r.label === 'Produce').children, [['recipes', 'Recipes'], ['prep', 'Prep'], ['batches', 'Batch and prep'], ['central-kitchen', 'Central kitchen']]);
   // a site level login sees Central kitchen only when one of its own sites is the kitchen
-  assert.deepEqual(owner(STOCK.kitchenSiteHere).find((r) => r.label === 'Produce').children.map((c) => c[0]), ['recipes', 'batches', 'central-kitchen']);
-  assert.deepEqual(owner(STOCK.kitchenSiteAway).find((r) => r.label === 'Produce').children.map((c) => c[0]), ['recipes', 'batches']);
+  assert.deepEqual(owner(STOCK.kitchenSiteHere).find((r) => r.label === 'Produce').children.map((c) => c[0]), ['recipes', 'prep', 'batches', 'central-kitchen']);
+  assert.deepEqual(owner(STOCK.kitchenSiteAway).find((r) => r.label === 'Produce').children.map((c) => c[0]), ['recipes', 'prep', 'batches']);
   assert.equal(canOpenRoute('central-kitchen', { ...PEOPLE.owner, stock: STOCK.kitchenSiteAway }), false);
   // NAV_IA itself is never changed
-  assert.deepEqual(NAV_IA.find((r) => r.label === 'Produce').children, [['recipes', 'Recipes'], ['batches', 'Batches'], ['central-kitchen', 'Central kitchen']]);
+  assert.deepEqual(NAV_IA.find((r) => r.label === 'Produce').children, [['recipes', 'Recipes'], ['prep', 'Prep'], ['batches', 'Batches'], ['central-kitchen', 'Central kitchen']]);
   assert.deepEqual(NAV_IA.find((r) => r.label === 'Reports').children[1], [STOCK_GP_ROUTE, 'Stock and GP'], 'second under Reports, after All reports');
   assert.deepEqual(NAV_IA.find((r) => r.label === 'Inventory').children.at(-1), [STOCK_REPORTS_ROUTE, 'Reports'], 'Inventory > Reports is still a sidebar route');
 });

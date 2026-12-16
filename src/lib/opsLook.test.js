@@ -11,7 +11,7 @@ const SMALL = /fontSize:\s*(?:[0-9]|1[0-4])(?:\.\d+)?\b(?!\d)/g;
 
 test('every page sits in the new look wrapper, headed Operations or Reports', () => {
   const app = read('../backoffice/BackOfficeApp.jsx');
-  for (const s of ['ops-overview', 'ops-temperature', 'ops-checklists', 'ops-prep', 'ops-maintenance', 'ops-notifications', 'ops-compliance', 'ops-devices', 'ops-documents', 'ops-forms']) {
+  for (const s of ['ops-overview', 'ops-temperature', 'ops-checklists', 'ops-maintenance', 'ops-notifications', 'ops-compliance', 'ops-devices', 'ops-documents', 'ops-forms']) {
     assert.match(app, new RegExp(`section === '${s}'\\s+&& <InventoryLook where="Operations">`), s);
   }
   for (const s of ['shift', 'eod', 'pettycash', 'waitlist-insights']) {

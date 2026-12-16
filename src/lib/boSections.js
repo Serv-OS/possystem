@@ -62,9 +62,9 @@ export const NAV_IA = [
   { label:'Menu',       icon:'list',      children:[['menu','Items & modifiers'],['multi-site-menu','Multi site menu'],['discounts','Discounts'],['tax','Tax & VAT'],['challenge21','Challenge ID']] },   // uk only: a US venue reads TAX_LABEL_WHEN_US (Tax)
   { label:'Floor plan', icon:'floor',     single:'floorplan' },
   { label:'Inventory',  icon:'inventory', children:[['stock-overview','Overview'],['stock-items','Stock items'],['stock-areas','Stock areas'],['stock-transfers','Transfers'],['stock-counts','Stock counts'],['wastage','Wastage'],['inventory','Daily counts'],['stock-reports','Reports']] },
-  { label:'Produce',    icon:'inventory', children:[['recipes','Recipes'],['batches','Batches'],['central-kitchen','Central kitchen']] },
+  { label:'Produce',    icon:'inventory', children:[['recipes','Recipes'],['prep','Prep'],['batches','Batches'],['central-kitchen','Central kitchen']] },
   { label:'Purchasing', icon:'channels',  children:[['order-pad','Order pad'],['due-to-order','Due to order'],['forecast','Forecast'],['suppliers','Suppliers'],['purchase-orders','Orders'],['stock-deliveries','Deliveries'],['invoices','Invoices'],['credits','Credits'],['price-changes','Price changes'],['budgets','Budgets']] },
-  { label:'Operations', icon:'inventory', children:[['ops-overview','Compliance'],['ops-temperature','Temperature'],['ops-checklists','Checklists'],['ops-prep','Prep schedule'],['ops-maintenance','Maintenance'],['ops-notifications','Alert rules'],['ops-compliance','Calendar'],['ops-documents','Documents'],['ops-forms','Forms'],['ops-devices','Devices']] },
+  { label:'Operations', icon:'inventory', children:[['ops-overview','Compliance'],['ops-temperature','Temperature'],['ops-checklists','Checklists'],['ops-maintenance','Maintenance'],['ops-notifications','Alert rules'],['ops-compliance','Calendar'],['ops-documents','Documents'],['ops-forms','Forms'],['ops-devices','Devices']] },
   { label:'Team',       icon:'user',      single:'staff' },
   { label:'Workforce',  icon:'team',      children:[['wf-dashboard','Dashboard'],['wf-rota','Rota'],['wf-timesheets','Timesheets'],['wf-payroll','Payroll'],['wf-timeoff','Time off & availability'],['wf-staff','Staff'],['wf-onboarding','Onboarding'],['wf-compliance','Compliance'],['wf-training','Training'],['wf-pay','Positions & rates'],['wf-tronc','Tronc / tips'],['wf-announce','Announcements'],['wf-chat','Team chat'],['wf-settings','Workforce settings']] },
   { label:'Customers',  icon:'customers', children:[['customers','Customers'],['promotions','Promotions'],['segments','Segments'],['campaigns','Campaigns'],['quicksend','Quick send'],['marketing-forms','Forms'],['workflows','Automations'],['marketing-reports','Marketing report'],['website-report','Website report'],['compliance','Marketing compliance'],['wifi','WiFi'],['reviews','Reviews'],['loyalty','Loyalty'],['giftcards','Gift cards'],['messages','Messages']] },
@@ -205,7 +205,12 @@ const ROUTE_GATES = Object.freeze({
  * and GP (stock-gp) for a multi site company once its scope is ready; every other route, and a
  * one site company, is left exactly as asked. canOpenRoute still decides after this.
  */
-export const STOCK_REPORTS_ALIAS = (next, profile) => (next === STOCK_REPORTS_ROUTE && stockReadyMulti(profile) ? STOCK_GP_ROUTE : next);
+// 5.12.308: Operations > Prep schedule moved into Produce > Prep (its list sits there as Schedule and times).
+// The old route, from a bookmark or a saved screen, opens Prep.
+export const OLD_ROUTES = Object.freeze({ 'ops-prep': 'prep' });
+export const newRouteOf = (r) => (typeof r === 'string' && Object.prototype.hasOwnProperty.call(OLD_ROUTES, r) ? OLD_ROUTES[r] : r);
+
+export const STOCK_REPORTS_ALIAS = (asked, profile) => { const next = newRouteOf(asked); return (next === STOCK_REPORTS_ROUTE && stockReadyMulti(profile) ? STOCK_GP_ROUTE : next); };
 
 // ── Beta features (18 Oct 2026, Peter: a small BETA tag next to the feature's name) ────────
 // The routes whose sidebar row, top bar title and page heading carry the BETA tag. The tag is

@@ -592,7 +592,7 @@ const boCode = code(bo);
 test('BackOfficeApp: one list, and every way in goes through the guard', () => {
   // v5.11.89 (multi site stock Drop 1): the stock helpers ride on the same line (map 2.4).
   // v5.11.92 (Drop 4a): and the Inventory > Reports alias (STOCK_REPORTS_ALIAS) with them.
-  assert.match(bo, /import \{ NAV_IA, EVERYTHING, canOpenRoute, guardRoute, filterNav, canPushToPos, readProfileRow, sectionsFromProfileRow, sectionKeyOfRoute, routeLabel, stockAccessOf, STOCK_REPORTS_ALIAS \} from '\.\.\/lib\/boSections';/);
+  assert.match(bo, /import \{ NAV_IA, EVERYTHING, canOpenRoute, guardRoute, filterNav, canPushToPos, readProfileRow, sectionsFromProfileRow, sectionKeyOfRoute, routeLabel, stockAccessOf, STOCK_REPORTS_ALIAS, newRouteOf \} from '\.\.\/lib\/boSections';/);
   assert.match(bo, /import \{ readShareLink \} from '\.\.\/lib\/stock\/reportLink';/);
   assert.match(bo, /import \{ StockScopeProvider, StockSiteGate \} from '\.\/StockScope';/);
   assert.match(bo, /import StockSitePicker from '\.\/components\/StockSitePicker';/);
@@ -601,7 +601,7 @@ test('BackOfficeApp: one list, and every way in goes through the guard', () => {
   assert.doesNotMatch(boCode, /const NAV_IA\s*=/, 'the sidebar list is not copied into the screen');
   // RENDER GUARD: what shows is `section`, and `section` is only ever a route the login may open.
   assert.match(boCode, /const \[askedSection, setAskedSection\] = useState\('overview'\);/);
-  assert.match(boCode, /const section = guardRoute\(askedSection, access\);/);
+  assert.match(boCode, /const section = guardRoute\(newRouteOf\(askedSection\), access\);/);
   assert.equal((boCode.match(/askedSection/g) || []).length, 2, 'the asked route is read in ONE place: the guard');
   // SETTER GUARD: the raw setter is called in TWO places only: behind canOpenRoute, and the
   // SIGNED_OUT reset to the fixed 'overview' (never a route somebody asked for).
