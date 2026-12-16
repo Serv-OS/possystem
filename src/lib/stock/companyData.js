@@ -316,6 +316,8 @@ export function createStockApi(client) {
     // from (v5.12.294, 20270123a): a later first day to look ahead; left out for today so the call
     // also reaches a database that still has the two argument function
     prepPlan: (locationId, days = 7, from = null) => read('stock_prep_plan', from ? { p_loc: locationId, p_days: days, p_from: from } : { p_loc: locationId, p_days: days }),
+    // 5.12.316 (20270201a): what was prepped on a day already passed, to read
+    prepPast: (locationId, day) => read('stock_prep_past', { p_loc: locationId, p_day: day }),
     batchHow: ({ orgId, sites = null, search = null, after = null } = {}) =>
       read('stock_batch_how', { p_org: orgId, p_sites: nil(sites), p_search: search || null, p_after: after || null, p_limit: 100 }),
     menuProducts: (orgId, search = null, after = null) =>

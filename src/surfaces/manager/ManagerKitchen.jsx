@@ -45,7 +45,7 @@ import { recordPrep } from '../../lib/prep';
 import { isTrainingMode } from '../../lib/trainingMode';
 import { stockDayNow, ensureTodaysPlannedBatches, completePlannedBatch, produceBatch, plannedForItem } from '../../lib/stock/production';
 import { recordPrepLine } from '../../lib/stock/prepRecord';
-import { planFromServer, makeParts, fromWords, unitsWords, boxValue, boxToQty, boxUnit, madeToday, unreadableWords } from '../../lib/stock/prepPlan';
+import { planFromServer, makeParts, fromParts, unitsWords, boxValue, boxToQty, boxUnit, madeToday, unreadableWords } from '../../lib/stock/prepPlan';
 import { TO_ORDER_QUEUE, prepTickNote } from '../../lib/stock/batchHowRules';
 import { managerRaisePO, managerReceivePO } from '../../lib/manager/data';
 import { deliveryTempRule, deliveryTempCheck, readingToC, readingIn } from '../../lib/stock/deliveryTempRule';
@@ -662,8 +662,13 @@ export default function ManagerKitchen({ ctx }) {
                         <div style={{ fontSize: 17, fontWeight: 800, color: allMade ? 'var(--grn)' : 'var(--t1)' }}>{allMade ? 'Made' : (parts.main || 'none')}</div>
                       </div>
                       <div style={{ fontSize: 15, color: 'var(--t3)', marginTop: 4, lineHeight: 1.4 }}>
-                        {[parts.sub, `On hand ${unitsWords(row.onHand, row)}`, fromWords(row, 0)].filter(Boolean).join(' · ')}
+                        {[parts.sub, `On hand ${unitsWords(row.onHand, row)}`].filter(Boolean).join(' · ')}
                       </div>
+                      {fromParts(row, 0, prepPlan.days).map((p, i) => (
+                        <div key={i} style={{ fontSize: 15, color: 'var(--t2)', marginTop: 4, lineHeight: 1.4 }}>
+                          {p.amount && <b>{p.amount} </b>}{p.what}{p.why && <span style={{ color: 'var(--t3)' }}>. {p.why}</span>}
+                        </div>
+                      ))}
                       {today.made > 0 && <div style={{ fontSize: 15, color: 'var(--grn)', marginTop: 4 }}>{today.words}{allMade ? '' : ' so far'}</div>}
                       {unreadableWords(row) && <div style={{ fontSize: 15, color: 'var(--red)', marginTop: 4, lineHeight: 1.4 }}>{unreadableWords(row)} Record it under Batch cooks.</div>}
                       {!allMade && today.left > 0.0001 && (
@@ -672,8 +677,8 @@ export default function ManagerKitchen({ ctx }) {
                             onChange={(e) => setPrepQty((m) => ({ ...m, [row.recipeId]: e.target.value }))}
                             style={{ width: 90, minHeight: 48, padding: '0 10px', borderRadius: 12, border: '1px solid var(--bdr)', background: 'var(--bg1)', color: 'var(--t1)', fontSize: 17, fontFamily: 'inherit', textAlign: 'right' }} />
                           <span style={{ fontSize: 15, color: 'var(--t3)' }}>{boxUnit(row)}</span>
-                          <button onClick={() => recordPrepRow(row)} disabled={busy} className="sv-glass"
-                            style={{ marginLeft: 'auto', minHeight: 48, padding: '0 18px', borderRadius: 12, border: '1px solid var(--grn-b)', color: 'var(--grn)', fontWeight: 800, fontSize: 17, fontFamily: 'inherit', cursor: busy ? 'default' : 'pointer' }}>
+                          <button onClick={() => recordPrepRow(row)} disabled={busy}
+                            style={{ marginLeft: 'auto', minHeight: 48, minWidth: 112, padding: '0 20px', borderRadius: 12, border: 0, background: 'var(--grn)', color: '#06210F', fontWeight: 800, fontSize: 17, fontFamily: 'inherit', cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}>
                             {busy ? 'Saving…' : 'Made'}
                           </button>
                         </div>
