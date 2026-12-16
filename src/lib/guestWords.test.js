@@ -189,7 +189,7 @@ const ALLOWED = [
   ['src/backoffice/sections/purchasing/InvoiceSplit.jsx', 'Split saved. Send to Xero posts one bill wit', 1, "a supplier's bill: the US says bill too"],
   ['src/backoffice/sections/purchasing/InvoicesSite.jsx', 'New unit cost (ex VAT)', 1, "the UK side: the venue's own tax words are shown at a US venue (activeTaxText or stockTaxWords)"],
   ['src/backoffice/sections/purchasing/InvoicesSite.jsx', 'No VAT', 1, "the UK side: the venue's own tax words are shown at a US venue (activeTaxText or stockTaxWords)"],
-  ['src/backoffice/sections/purchasing/InvoicesSite.jsx', 'Check the box if the line total above include', 1, "the UK side: the venue's own tax words are shown at a US venue (activeTaxText or stockTaxWords)"],
+  ['src/backoffice/sections/purchasing/InvoicesSite.jsx', 'Check the box if the line total above', 1, "the UK side: the venue's own tax words are shown at a US venue (activeTaxText or stockTaxWords)"],
   ['src/backoffice/sections/purchasing/OrdersCompany.jsx', 'CANCELLED', 1, 'the saved value, never shown'],
   ['src/backoffice/sections/purchasing/PurchaseOrdersSite.jsx', 'CANCELLED', 1, 'the saved status: activeWord changes it where it is drawn'],
   ['src/backoffice/sections/purchasing/PurchaseOrdersSite.jsx', 'Line (ex VAT)', 1, "the UK side: the venue's own tax words are shown at a US venue (activeTaxText or stockTaxWords)"],
