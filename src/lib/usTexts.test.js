@@ -1,5 +1,6 @@
 // The US number is registered with the carriers for one thing: order texts to a guest who ordered on a
-// restaurant's online ordering page (Twilio campaign, resubmitted 16 Dec 2026). Everything else must stay off it.
+// restaurant's online ordering page (Twilio campaign, resubmitted 16 Dec 2026). Staff texts join it when the
+// updated campaign is approved (US_STAFF_TEXTS_ON, staffTexts.test.js). Everything else must stay off it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -8,7 +9,7 @@ import { smsLogRow, logSms, CODE_LOG_WORDS } from '../../supabase/functions/_sha
 
 const root = new URL('../../supabase/functions/', import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), 'utf8');
-const US = '+16283770000'; const UK = '+447000000000';
+const US = '+16283770000'; const STAFF = new Set(['rota_notification', 'open_shift', 'announcement', 'chat_urgent']); const UK = '+447000000000';
 
 test('from the US number: online order texts go, everything else does not', () => {
   for (const type of ['order_confirmation', 'order_ready', 'order_status']) {
@@ -20,6 +21,7 @@ test('from the US number: online order texts go, everything else does not', () =
   for (const type of ['rota_notification', 'announcement', 'custom', 'welcome', 'marketing', 'waitlist', 'booking_confirmation', 'booking_reminder',
     'delivery_tracking', 'review_ask', 'review_reply', 'status_update', 'otp', '', undefined]) {
     assert.equal(usTextAllowed({ from: US, usFrom: US, type, source: 'online' }), false, String(type));
+    if (!STAFF.has(type)) assert.equal(usTextAllowed({ from: US, usFrom: US, type, source: 'online', staffConsent: true, staffOn: true }), false, `${type} with the staff switch on`);
   }
 });
 

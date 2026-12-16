@@ -51,6 +51,7 @@ import { regionPack } from '../_shared/regionPack.js';
 import { dayText } from '../_shared/venueDates.js';
 import { linkedShiftsFor } from '../_shared/linkedShifts.js';
 import { asksCashTips } from '../_shared/cashTips.js';
+import { textBox, saveTextChoice } from './textConsent.ts';
 import { pickClockTarget } from '../_shared/shiftClockTarget.js';
 import { primaryRecord } from '../_shared/primaryLocation.js';
 import { isHeadOffice, HEAD_OFFICE_CLOCK_WORDS } from '../_shared/headOffice.js';
@@ -571,6 +572,18 @@ Deno.serve(async (req) => {
     }
 
     // ── accept_invite: the emailed link lands here with their chosen password ──
+    // ── invite_texts: the optional text box on the set up step, for whoever holds the invite link (US venues).
+    //    Only the end of the number is shown: nobody has signed in yet. Nothing here means no box.
+    if (action === 'invite_texts') {
+      const token = String(body.token || '');
+      if (!token) return json({ texts: null });
+      const { data: rows } = await admin.from('wf_staff').select('*').eq('portal_invite_hash', await sha256(token)).neq('status', 'leaver').limit(1);
+      const who = rows?.[0];
+      if (!who || !who.portal_invite_expires || new Date(who.portal_invite_expires) < new Date()) return json({ texts: null });
+      const box = await textBox(admin, who);
+      return json({ texts: box && box.choice === null ? { phoneEnd: box.phoneEnd, words: box.words } : null });
+    }
+
     if (action === 'accept_invite') {
       const token = String(body.token || ''); const password = String(body.password || '');
       if (!token) return json({ error: 'missing token' }, 400);
@@ -654,6 +667,10 @@ Deno.serve(async (req) => {
         .eq('id', staff.id);
       if (linkErr) return json({ error: linkErr.message }, 500);
       await audit(staff, existing ? 'portal.login_linked' : 'portal.login_created', null, { email: staff.email, existingAccount: existing });
+      // The text box on this step: saved only if it was shown. It never stops the login being made.
+      if (typeof body.texts === 'boolean') {
+        try { await saveTextChoice(admin, staff, body.texts, String(body.texts_words || '')); } catch (e) { console.error('[staff-portal] text choice:', (e as Error).message); }
+      }
       return json({ ok: true, email: staff.email, existing });
     }
 
@@ -678,6 +695,13 @@ Deno.serve(async (req) => {
     // set my weekly availability. The database judges every change (openShifts.ts).
     const swapAnswer = await handleSwapAction(admin, staff, action, body);
     if (swapAnswer) return json(swapAnswer.body, swapAnswer.status);
+
+    // ── texts_set: turn work texts on or off, for themselves only (US venues) ──
+    if (action === 'texts_set') {
+      const r = await saveTextChoice(admin, staff, body.on === true, String(body.words || ''));
+      if (r.error) return json({ error: r.error }, 400);
+      return json({ ok: true, texts: await textBox(admin, staff) });
+    }
 
     // ── clock_status / clock_punch: geofenced clocking from the staff app ────
     // The venue is ALWAYS staff.location_id, never anything the caller sends.
@@ -985,6 +1009,7 @@ Deno.serve(async (req) => {
         },
         payRate,
         region: regionForApp(venue),
+        texts: await textBox(admin, staff),   // US venues: the work texts box, or null
         swaps: swapPart.swaps,
         availability: swapPart.availability,
       });

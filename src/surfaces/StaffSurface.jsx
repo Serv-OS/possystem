@@ -37,6 +37,7 @@ import AddressAutocomplete from '../components/AddressAutocomplete';
 import { ChatTab } from '../staff/StaffChat';
 import { useTeamChat } from '../staff/useTeamChat';
 import { staffChatSource } from '../staff/chatSource';
+import { TextsBox, TextsCard, TextsSetting } from '../staff/StaffTexts';   // US venues: the optional work texts box
 import { unregisterPush } from '../lib/pushRegister';
 import { venueWord } from '../lib/venueWords.js';
 
@@ -164,10 +165,11 @@ export default function StaffSurface() {
     return (
       <Shell title="Set up your login">
         <CreateLogin
-          onSubmit={async (password) => {
+          inviteToken={inviteToken}
+          onSubmit={async (password, textChoice) => {
             setBusy(true); setErr('');
             try {
-              const r = await callPortal({ action: 'accept_invite', token: inviteToken, password });
+              const r = await callPortal({ action: 'accept_invite', token: inviteToken, password, ...textChoice });
               const { error } = await supabase.auth.signInWithPassword({ email: r.email, password });
               if (error) throw new Error(error.message);
               // Drop the one-use token from the URL so a refresh doesn't retry it.
@@ -250,6 +252,7 @@ export default function StaffSurface() {
           <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--acc)' }}>View</span>
         </button>
       )}
+      {tab === 'shifts' && <TextsCard texts={snap?.texts} call={withJwt} onSaved={loadSnapshot} />}
       {tab === 'shifts' && <ShiftsTab snap={snap} onChanged={loadSnapshot} />}
       {tab === 'tasks' && <TasksTab snap={snap} onChanged={loadSnapshot} goToMe={() => setTab('me')} />}
       {tab === 'chat' && (
@@ -369,8 +372,17 @@ const Primary = ({ children, ...p }) => (
 );
 const ErrLine = ({ children }) => children ? <div style={{ color: 'var(--red)', fontSize: 12.5, fontWeight: 600, margin: '10px 0' }}>{children}</div> : null;
 
-function CreateLogin({ onSubmit, busy, err }) {
+function CreateLogin({ onSubmit, busy, err, inviteToken }) {
   const [p1, setP1] = useState(''); const [p2, setP2] = useState('');
+  // US venues: the optional work texts box, never ticked for them. The button works without it, and a
+  // failed read just shows no box.
+  const [texts, setTexts] = useState(null);
+  const [wantTexts, setWantTexts] = useState(false);
+  useEffect(() => {
+    let live = true;
+    callPortal({ action: 'invite_texts', token: inviteToken }).then((r) => { if (live) setTexts(r?.texts || null); }).catch(() => {});
+    return () => { live = false; };
+  }, [inviteToken]);
   const mismatch = p1 && p2 && p1 !== p2;
   return (
     <div className="sv-glass" style={glass}>
@@ -381,8 +393,9 @@ function CreateLogin({ onSubmit, busy, err }) {
       <Field label="Password" type="password" value={p1} onChange={e => setP1(e.target.value)} autoComplete="new-password" placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`} />
       <Field label="Repeat password" type="password" value={p2} onChange={e => setP2(e.target.value)} autoComplete="new-password" />
       {mismatch && <ErrLine>Passwords don't match</ErrLine>}
+      {texts && <div style={{ margin: '4px 0 16px' }}><TextsBox on={wantTexts} onChange={setWantTexts} busy={busy} words={texts.words} number={`Texts would go to your mobile ending ${texts.phoneEnd}`} /></div>}
       <ErrLine>{err}</ErrLine>
-      <Primary disabled={busy || !p1 || p1.length < MIN_PASSWORD_LENGTH || p1 !== p2} onClick={() => onSubmit(p1)}>{busy ? 'Setting up…' : 'Create my login'}</Primary>
+      <Primary disabled={busy || !p1 || p1.length < MIN_PASSWORD_LENGTH || p1 !== p2} onClick={() => onSubmit(p1, texts ? { texts: wantTexts, texts_words: texts.words } : {})}>{busy ? 'Setting up…' : 'Create my login'}</Primary>
     </div>
   );
 }
@@ -445,7 +458,7 @@ function ShiftsTab({ snap, onChanged }) {
             {s.id && !s.otherSite && snap?.swaps && (upIds.has(s.id)
               ? <div style={{ fontSize: 11.5, color: 'var(--amber)', marginTop: 8 }}>Up for someone to take. It stays yours until they do. See My swaps below.</div>
               : cantDo === s.id
-                ? <CantDoPanel shift={s} colleagues={snap.swaps.colleagues} myRole={s.roleKey || snap?.me?.role} call={withJwt}
+                ? <CantDoPanel us={snap?.region?.country === 'US'} shift={s} colleagues={snap.swaps.colleagues} myRole={s.roleKey || snap?.me?.role} call={withJwt}
                     onClose={() => setCantDo(null)} onDone={async (m) => { setCantDo(null); setSwapMsg(m); await onChanged(); }} />
                 : <button onClick={() => { setCantDo(s.id); setSwapMsg(''); }} style={{ marginTop: 8, background: 'none', border: 'none', padding: 0, color: 'var(--acc)', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>Can't do this shift</button>)}
           </div>
@@ -898,6 +911,7 @@ function MeTab({ snap, onSaved, chat }) {
 
       {/* MARKER 5.11.109 staff app Me chat notifications: the person's own Quiet when off shift. */}
       <ChatQuiet chat={chat} />
+      <TextsSetting texts={snap?.texts} call={withJwt} onSaved={onSaved} />
 
       {/* v5.11.101: a US venue pays through its payroll provider, which holds bank details. */}
       {snap?.region?.bankDetails === false ? (

@@ -25,7 +25,8 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { secondStepRefusal } from '../_shared/second-step.ts';
 import { smsFrom, opsVenueCurrency, SMS_FROM_US } from '../_shared/smsSender.ts';
-import { usTextAllowed, US_TEXT_WORDS, US_TEXT_CODE } from '../_shared/usTexts.js';
+import { usTextAllowed, usTextRefusal, US_STAFF_TEXTS_ON } from '../_shared/usTexts.js';
+import { isStaffText, staffTextBody, staffTextConsent } from '../_shared/staffTexts.js';
 import { withStopWords } from '../_shared/regionPack.js';
 import { toE164 as regionE164 } from '../_shared/regionPack.js';
 
@@ -99,21 +100,26 @@ Deno.serve(async (req) => {
 
   // Truncate message to Twilio max (1600 chars)
   // 5.12.262: a US venue's text ends with how to opt out (room is kept for it inside the 1600).
-  const message = withStopWords(body.message.slice(0, 1570), venueCurrency);
+  let message = withStopWords(body.message.slice(0, 1570), venueCurrency);
 
   // 5.12.212: a US venue's texts go out from the US number, every other venue's from the UK one.
   const fromNumber = smsFrom(venueCurrency, phone) || FROM_NUMBER;
 
-  // The US number is registered for online order texts only (_shared/usTexts.js). Anything else is not sent,
-  // costs nothing, and is in the log with why. The order's source counts only from our own server.
+  // The US number is registered for online order texts, and for staff who ticked the box in the staff app once
+  // that part is approved (_shared/usTexts.js). Anything else is not sent, costs nothing, and is in the log
+  // with why. The order's source counts only from our own server; a person's yes is read here, never sent in.
+  const staffText = !!SMS_FROM_US && fromNumber === SMS_FROM_US && isStaffText(body.type);
+  if (staffText) message = withStopWords(staffTextBody(body.message.slice(0, 1550)), venueCurrency || 'USD');
+  const staffConsent = staffText && US_STAFF_TEXTS_ON ? await staffTextConsent(sb, body.location_id, phone) : false;
   const fromServer = (req.headers.get('Authorization') ?? '').replace('Bearer ', '').trim() === SERVICE_ROLE;
-  if (!usTextAllowed({ from: fromNumber, usFrom: SMS_FROM_US, type: body.type || 'custom', source: fromServer ? (body.order_source || null) : null })) {
+  if (!usTextAllowed({ from: fromNumber, usFrom: SMS_FROM_US, type: body.type || 'custom', source: fromServer ? (body.order_source || null) : null, staffConsent })) {
+    const no = usTextRefusal({ type: body.type || 'custom' });
     const { error: logErr } = await sb.from('sms_messages').insert({
       location_id: body.location_id, to_number: phone, from_number: fromNumber, message, type: body.type || 'custom',
-      reference_id: body.reference_id || null, status: 'failed', error: US_TEXT_WORDS,
+      reference_id: body.reference_id || null, status: 'failed', error: no.error,
     });
     if (logErr) console.error('[send-sms] audit insert error:', logErr);
-    return json({ error: US_TEXT_WORDS, code: US_TEXT_CODE }, 409);
+    return json(no, 409);
   }
 
   // Insert audit row

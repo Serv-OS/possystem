@@ -36,7 +36,7 @@ function ErrLine({ children }) {
 }
 
 /** The "Can't do this shift" panel under one of my shifts. */
-export function CantDoPanel({ shift, colleagues, myRole, call, onDone, onClose }) {
+export function CantDoPanel({ shift, colleagues, myRole, call, onDone, onClose, us = false }) {   // us: a US venue, where not everyone has texts on
   const [mode, setMode] = useState('open');
   const [to, setTo] = useState('');
   const [note, setNote] = useState('');
@@ -47,7 +47,7 @@ export function CantDoPanel({ shift, colleagues, myRole, call, onDone, onClose }
     setBusy(true); setErr('');
     try {
       const r = await call({ action: 'shift_drop', shift_id: shift.id, to_staff_id: mode === 'offer' ? to : null, note });
-      onDone(r.kind === 'offer' ? 'Offered. They get a text to accept or decline.' : `It is up for grabs. ${r.texted ? `${r.texted} colleague${r.texted === 1 ? '' : 's'} who could take it got a text.` : 'Colleagues who could take it see it in the app.'}`);
+      onDone(r.kind === 'offer' ? (us && !r.texted ? 'Offered. They see it in the app and accept or decline there.' : 'Offered. They get a text to accept or decline.') : `It is up for grabs. ${r.texted ? `${r.texted} colleague${r.texted === 1 ? '' : 's'} who could take it got a text.` : 'Colleagues who could take it see it in the app.'}`);
     } catch (e) { setErr(e.message); } finally { setBusy(false); }
   };
   return (
@@ -91,7 +91,9 @@ export function SwapsSection({ swaps, locale, venue = null, call, onChanged }) {
   };
   // 5.12.177 (Mozz feedback, 30 Nov 2026): where a manager approves, several people can ask for one open
   // shift and the manager picks who gets it. Asking puts you on its list; you can withdraw.
+  const us = venue?.country === 'US';   // not everyone there has texts on: the app always shows the answer
   const claimWords = (r) => (r.outcome === 'assigned' ? 'It is yours. It is on your shifts now.'
+    : us ? (r.place ? 'Asked. You are on the list. A manager picks who gets it, and you will see it here.' : 'Asked. A manager decides, and you will see it here.')
     : r.place ? 'Asked. You are on the list. A manager picks who gets it, and we will text you.' : 'Asked. A manager decides, and we will text you.');
   const when = (x) => `${dayText(x.date, locale)} · ${timeText(x.start, locale)} to ${timeText(x.finish, locale)}`;
   return (
