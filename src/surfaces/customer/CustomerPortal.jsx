@@ -1606,7 +1606,7 @@ function GiftCardsTab({ t, giftCards }) {
               </div>
               <div style={{ fontSize: 11, color: t.textDim, marginTop: 2 }}>
                 Original: {formatAmount(gc.initial)}
-                {gc.expires_at && <> · Expires {new Date(gc.expires_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</>}
+                {gc.expires_at && <> · Expires {localeDateString(new Date(gc.expires_at), { day: 'numeric', month: 'short', year: 'numeric' })}</>}
               </div>
             </div>
             <div style={{
@@ -1810,7 +1810,7 @@ function ProfileTab({ t, customer, loyalty, token, location, onRefresh, onLogout
         <Card t={t} style={{ marginBottom: 14 }}>
           <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 12 }}>Membership</div>
           <InfoRow t={t} label="Member code" value={loyalty.member_code} />
-          <InfoRow t={t} label="Joined" value={loyalty.enrolled_at ? new Date(loyalty.enrolled_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '—'} />
+          <InfoRow t={t} label="Joined" value={loyalty.enrolled_at ? localeDateString(new Date(loyalty.enrolled_at), { day: 'numeric', month: 'long', year: 'numeric' }) : '—'} />
           {pointsEnabled && <InfoRow t={t} label="Points balance" value={(loyalty.points_balance || 0).toLocaleString()} />}
           {pointsEnabled && <InfoRow t={t} label="Total earned" value={(loyalty.points_earned_total || 0).toLocaleString()} />}
           {pointsEnabled && <InfoRow t={t} label="Total redeemed" value={(loyalty.points_redeemed_total || 0).toLocaleString()} />}

@@ -8,7 +8,7 @@
 import { getActiveCurrencyCode } from './currency.js';
 import { venueText, venueWord, usWords } from '../../supabase/functions/_shared/venueWords.js';
 
-export { venueText, venueWord, venueWordsIn, usWords, UK_WORDS, WORD_PAIRS } from '../../supabase/functions/_shared/venueWords.js';
+export { venueText, venueWord, venueWordsIn, usWords, aOrAn, receiptOrderType, UK_WORDS, WORD_PAIRS } from '../../supabase/functions/_shared/venueWords.js';
 
 /** One word for the venue this screen is on. */
 export const activeWord = (uk) => venueWord(uk, getActiveCurrencyCode());

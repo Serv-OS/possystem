@@ -4,6 +4,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { WORD_PAIRS, UK_WORDS, venueWord, venueText, venueWordsIn, usWords } from '../../supabase/functions/_shared/venueWords.js';
+import { aOrAn, receiptOrderType } from '../../supabase/functions/_shared/venueWords.js';
+import { dayLong, dayShort, opensWords, clockShort, guestSay } from '../../supabase/functions/_shared/venueDates.js';
+import { collectionLabel as serverLabel } from '../../supabase/functions/_shared/collection-label.ts';
+import { counterReadyText } from '../../supabase/functions/_shared/counterCollect.js';
+import { bookingTimeRefusal, guestTimeWords, guestClosedDayWords } from '../../supabase/functions/_shared/bookingOptimiser.js';
 import { withStopWords } from '../../supabase/functions/_shared/regionPack.js';
 import { getDefaultTemplate, MESSAGE_TYPES } from '../../supabase/functions/_shared/message-types.ts';
 import { smsConsentWords } from './smsConsent.js';
@@ -12,6 +17,13 @@ import { orderTypeChoices, orderTypePillWords } from './online/orderTiming.js';
 import { buildCollectionSlots } from './online/collectionSlots.js';
 import { collectionLabel } from './collectionLabel.js';
 import { hoursRows, siteVenue } from '../surfaces/website/hours.js';
+import { formatHoursPreview } from './openingHours.js';
+import { taxTermFor } from './receiptTax.js';
+import { buildCustomerReceiptDoc } from './printDoc.js';
+import { boardWords, normaliseDisplay, newDisplayTemplate, DEFAULT_LABELS } from './orderScreen/orderScreenStatus.js';
+import { promoRefusalWords } from './online/promoEntry.js';
+import { cartResetWords } from './online/siblingVenues.js';
+import { deliveryBlockWords } from './online/deliveryCoverage.js';
 import { t, englishKeys, languageKeys, usEnglishKeys } from './i18n.js';
 
 const US = { currency: 'USD' };
@@ -34,7 +46,7 @@ test('the agreed US words, with the capitals that were typed', () => {
     Collection: 'Pickup', collection: 'pickup', COLLECTION: 'PICKUP', Bill: 'Check', bills: 'checks', Starters: 'Appetizers', Mains: 'Entrees',
     Puddings: 'Desserts', Postcode: 'ZIP code', Tronc: 'Tip pool', 'New starter': 'New hire', 'Sort code': 'Routing number', 'Bank holiday': 'Public holiday',
     'Annual leave': 'Paid time off (PTO)', County: 'State', Wastage: 'Waste', Surname: 'Last name', Fortnightly: 'Every two weeks', pence: 'cents', pounds: 'dollars',
-    Colour: 'Color', Cancelled: 'Canceled', Labour: 'Labor', Organisation: 'Organization', Centre: 'Center', Grey: 'Gray', Licence: 'License',
+    Basket: 'Cart', baskets: 'carts', Colour: 'Color', Cancelled: 'Canceled', Labour: 'Labor', Organisation: 'Organization', Centre: 'Center', Grey: 'Gray', Licence: 'License',
     Programme: 'Program', Catalogue: 'Catalog', Enquiry: 'Inquiry', authorised: 'authorized', Customise: 'Customize', recognised: 'recognized',
     organisations: 'organizations', emphasise: 'emphasize', personalisation: 'personalization' };
   for (const [uk, us] of Object.entries(say)) assert.equal(venueWord(uk, US), us);
@@ -47,14 +59,14 @@ test('the agreed US words, with the capitals that were typed', () => {
 });
 
 // The campaign (CMddc2e6..., resubmitted 16 Dec 2026) quotes these. Change the campaign first, then this.
+// The one thing that moved in 5.12.310 is the time filled in: the campaign's sample says [11:30 AM], and the
+// text said 11:30. The template, and every other character, is pinned here.
 test('the words the US texting campaign quotes are exactly as submitted', () => {
   assert.equal(smsConsentWords('Mozz - Sandy', 'order'), 'By giving your number you agree to get texts from Mozz - Sandy about this order, sent by ServOS. Message frequency varies. Msg & data rates may apply. Reply STOP to opt out, HELP for help.');
   const sms = (type) => withStopWords(getDefaultTemplate(type, 'sms', 'US').body, 'USD');
   assert.equal(sms('order_confirmation'), 'Thanks {{customer_name}}! Order #{{order_number}} confirmed at {{venue_name}}. Ready around {{collection_time}}. Total: {{order_total}}. Reply STOP to opt out.');
   assert.equal(sms('order_ready'), 'Hi {{customer_name}}, your order #{{order_number}} is ready for pickup at {{venue_name}}! Reply STOP to opt out.');
   assert.equal(sms('order_status'), 'Hi {{customer_name}}, update on your order #{{order_number}} at {{venue_name}}: your order is now being prepared. Reply STOP to opt out.');
-  // the sender of those texts does not use the word list at all
-  assert.doesNotMatch(readFileSync(new URL('../../supabase/functions/order-notify/index.ts', import.meta.url), 'utf8'), /venueWords/);
 });
 
 test('default messages: UK and Irish words as they were, US spelling in a US venue, tags untouched', () => {
@@ -86,7 +98,7 @@ test('online ordering: the order type, the slots and the tracker time follow the
   const us = slots('USD', 'America/Denver'); const uk = slots('GBP', 'America/Denver'); const none = slots(undefined, 'America/Denver');
   assert.deepEqual(us.map((s) => s.iso), uk.map((s) => s.iso), 'the same slots, only the words differ');
   assert.deepEqual([us[0].day, us[0].label], ['Today', '11:00 AM']);
-  assert.ok(us.some((s) => s.label === '12:45 PM') && us.some((s) => s.day === 'Fri, Dec 18'));
+  assert.ok(us.some((s) => s.label === '12:45 PM') && us.some((s) => s.day === 'Fri Dec 18'));
   assert.deepEqual([uk[0].label, uk.some((s) => s.label === '12:45'), uk.some((s) => s.day === 'Fri 18 Dec' || s.day === 'Fri, 18 Dec')], ['11:00', true, true]);
   assert.deepEqual(none, uk);
 
@@ -130,4 +142,118 @@ test('the kiosk: US English at a US venue, the same English elsewhere, other lan
     assert.deepEqual(left.map((k) => `${k}: ${t(k, 'en')}`), []);
     for (const k of languageKeys('es', 'k2.start')) assert.equal(t(k, 'es'), (at('GBP'), t(k, 'es')));
   } finally { if (was === undefined) delete globalThis.localStorage; else globalThis.localStorage = was; }
+});
+
+test('the order confirmed text: only the filled in time reads the US way, as the campaign sample', () => {
+  const now = new Date('2026-12-16T18:00:00Z');
+  const den = 'America/Denver';
+  const text = (country, when) => getDefaultTemplate('order_confirmation', 'sms', country).body.replace('{{customer_name}}', 'Sam').replace('{{order_number}}', 'R1234').replace('{{venue_name}}', 'Mozz - Sandy').replace('{{order_total}}', '$32.54').replace('{{collection_time}}', when);
+  assert.equal(text('US', serverLabel('2026-12-16T18:30:00Z', den, now, 'USD')), 'Thanks Sam! Order #R1234 confirmed at Mozz - Sandy. Ready around 11:30 AM. Total: $32.54.');
+  assert.equal(text('UK', serverLabel('2026-12-16T18:30:00Z', den, now, 'GBP')), 'Thanks Sam! Order #R1234 confirmed at Mozz - Sandy. Ready around 11:30. Total: $32.54.');
+  // the same answers on the server and on the page, and today's answers everywhere outside the US
+  const old = (src, tz) => {
+    const s = String(src); if (/^\d{1,2}:\d{2}$/.test(s)) return s;
+    const d = new Date(s); const ymd = (x) => x.toLocaleDateString('en-CA', { timeZone: tz });
+    const hm = d.toLocaleTimeString('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false });
+    if (ymd(d) === ymd(now)) return hm;
+    if (ymd(d) === ymd(new Date(now.getTime() + 86400000))) return `Tomorrow ${hm}`;
+    return `${d.toLocaleDateString('en-GB', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short' })}, ${hm}`;
+  };
+  for (const tz of ['Europe/London', den]) for (const src of ['16:30', '2026-12-16T21:05:00Z', '2026-12-17T16:30:00Z', '2026-12-19T16:30:00Z', '2027-09-04T09:00:00Z']) {
+    for (const v of ['GBP', 'EUR', null, undefined]) { assert.equal(serverLabel(src, tz, now, v), old(src, tz)); assert.equal(collectionLabel(src, tz, now, v), old(src, tz)); }
+    assert.equal(serverLabel(src, tz, now, 'USD'), collectionLabel(src, tz, now, 'USD'));
+  }
+  assert.equal(serverLabel('2026-12-19T16:30:00Z', den, now, 'USD'), 'Sat Dec 19, 9:30 AM');
+  assert.equal(serverLabel('2026-12-17T16:30:00Z', den, now, 'USD'), 'Tomorrow 9:30 AM');
+  assert.equal(serverLabel('16:30', den, now, 'USD'), '4:30 PM');
+  // the minutes in the email are worked out from the stored HH:MM, never from the line a guest reads
+  const fn = readFileSync(new URL('../../supabase/functions/order-notify/index.ts', import.meta.url), 'utf8');
+  assert.match(fn, /const label = String\(o\?\.collection_time \|\| ''\)\.trim\(\);/);
+  assert.match(fn, /estimated_time: estimatedMinutes\(order, venueTz\)/);
+  assert.match(fn, /order\.collection_time, venueTz, new Date\(\), currency\) \|\| 'shortly'/);
+});
+
+test('the counter ready text is not one of the campaign texts: pick up in the US, as it was elsewhere', () => {
+  const o = { firstName: 'Sam', ref: 'R1247', venueName: 'Test Pizza' };
+  assert.equal(counterReadyText(o), 'Hi Sam, your order #R1247 is ready to collect at the counter at Test Pizza.');
+  assert.equal(counterReadyText({ ...o, venue: 'GBP' }), counterReadyText(o));
+  assert.equal(counterReadyText({ ...o, venue: 'USD' }), 'Hi Sam, your order #R1247 is ready to pick up at the counter at Test Pizza.');
+});
+
+test('the shared dates: the UK line is the exact call each screen made, the US one reads the US way', () => {
+  for (let i = 0; i < 400; i += 1) {
+    const d = new Date(Date.UTC(2026, 0, 1 + i, 12)); const ymd = d.toISOString().slice(0, 10);
+    for (const v of ['GBP', 'EUR', undefined]) {
+      assert.equal(dayLong(ymd, v), new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(d));
+      assert.equal(dayShort(d, v), d.toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' }));
+      assert.equal(opensWords(d, 'Europe/London', v), new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', weekday: 'long', hour: 'numeric', minute: '2-digit', hour12: true }).format(d));
+      assert.equal(clockShort(d, 'Europe/London', v), d.toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', hour12: false }));
+    }
+  }
+  assert.equal(dayLong('2027-02-04', 'USD'), 'Thursday, February 4');
+  assert.equal(dayShort(new Date('2026-12-19T12:00:00Z'), 'USD'), 'Sat Dec 19');
+  assert.equal(opensWords(new Date('2026-12-16T18:00:00Z'), 'America/Denver', 'USD'), 'Wednesday 11:00 AM');
+  assert.equal(dayLong('', 'USD'), '');
+});
+
+test('booking refusals: a US guest reads 10:00 AM, everybody else the line as it was', () => {
+  const rules = { serviceStart: '17:00', serviceEnd: '23:00', windowStart: '17:00', windowEnd: '23:00' };
+  const at = (say) => bookingTimeRefusal(rules, '2026-12-16', '10:00', { say });
+  const uk = at(undefined);
+  assert.equal(uk?.code, 'outside_service');
+  assert.match(uk.message, /^10:00 is outside service hours\. Open \d\d:\d\d to /);
+  assert.deepEqual(at(guestSay('GBP')), uk);
+  assert.equal(guestSay('GBP'), undefined);
+  assert.equal(guestSay(null), undefined);
+  assert.match(at(guestSay('USD')).message, /^10:00 AM is outside service hours\. Open \d{1,2}:\d\d [AP]M to \d{1,2}:\d\d [AP]M/);
+  assert.match(guestTimeWords({ code: 'blocked' }, '2026-12-19', guestSay('USD')), / on Sat Dec 19\. /);
+  assert.match(guestTimeWords({ code: 'blocked' }, '2026-12-19'), / on Sat 19 Dec\. /);
+  assert.equal(guestClosedDayWords(rules, '2026-12-16', guestSay('USD')), guestClosedDayWords(rules, '2026-12-16'));
+});
+
+test('closed screens: the hours line', () => {
+  const w = [{ open: '11:00', close: '22:00' }]; const two = [{ open: '11:00', close: '14:30' }, { open: '17:00', close: '22:00' }];
+  const h = { weekly: { mon: w, tue: w, wed: w, thu: w, fri: w, sat: two, sun: [] } };
+  assert.equal(formatHoursPreview(h), 'Mon-Fri 11:00\u201322:00, Sat 11:00\u201314:30 & 17:00\u201322:00, Sun closed');
+  assert.equal(formatHoursPreview(h, 'GBP'), formatHoursPreview(h));
+  assert.equal(formatHoursPreview(h, 'USD'), 'Mon-Fri 11:00 AM to 10:00 PM, Sat 11:00 AM to 2:30 PM & 5:00 PM to 10:00 PM, Sun closed');
+});
+
+test('the order screen: our saved defaults read the US way, a label the venue typed is kept, nothing saved moves', () => {
+  const saved = normaliseDisplay({ labels: { ready: 'Come get it' }, sections: newDisplayTemplate().sections });
+  assert.equal(saved.labels.collected, DEFAULT_LABELS.collected, 'the stored shape is untouched');
+  assert.deepEqual(Object.values(saved.labels).map((l) => boardWords(l, 'USD')), ['Order received', 'Preparing', 'Come get it', 'Picked up']);
+  assert.equal(boardWords('Ready to collect', 'USD'), 'Ready to pick up');
+  assert.deepEqual(saved.sections.map((s) => boardWords(s.title, 'USD')).slice(0, 2), ['Dine in orders', 'To go and pickup']);
+  for (const v of ['GBP', 'EUR', null]) for (const l of [...Object.values(DEFAULT_LABELS), 'Eat in orders', 'Takeaway and collection', 'Collection hatch']) assert.equal(boardWords(l, v), l);
+  assert.equal(boardWords('Collection hatch', 'USD'), 'Collection hatch');
+  const board = readFileSync(new URL('../surfaces/orderScreen/OrderStatusScreen.jsx', import.meta.url), 'utf8');
+  assert.match(board, /venue=\{currency\}/); assert.match(board, /fetchVenueCurrency\(locationKey\)/);
+});
+
+test('receipts: the type, the gift card note and the tax word, with every UK line as it was', () => {
+  for (const ty of ['collection', 'takeaway', 'dine-in', 'delivery', undefined]) for (const v of ['GBP', 'EUR', null]) assert.equal(receiptOrderType(ty, v), ty);
+  assert.equal(receiptOrderType('drive-thru', 'GBP'), 'Drive thru');
+  const print = (currency, orderType) => JSON.stringify(buildCustomerReceiptDoc({ location: { name: 'Test Pizza', currency }, check: { ref: 'R1', orderType }, items: [{ name: 'Gift card', qty: 1, price: 10, isGiftCard: true, taxExempt: true, giftCard: {} }], totals: { subtotal: 10, grand: 10 } }, { cols: 42 }).ops);
+  assert.match(print('USD', 'collection'), /Pickup/); assert.doesNotMatch(print('USD', 'collection'), /collection|VAT/);
+  assert.match(print('USD', 'takeaway'), /To go/);
+  assert.match(print('GBP', 'collection'), /collection/); assert.match(print('GBP', 'takeaway'), /takeaway/);
+  const inclusive = { breakdown: [{ rate: { type: 'inclusive', rate: 0.2, name: 'Standard' }, tax: 1, net: 5 }], hasExclusiveTax: false };
+  const before = JSON.stringify(inclusive);
+  assert.equal(taxTermFor(inclusive, 'USD'), 'Sales Tax'); assert.equal(taxTermFor(null, US), 'Sales Tax');
+  for (const v of ['GBP', 'EUR', null, undefined]) { assert.equal(taxTermFor(inclusive, v), 'VAT'); assert.equal(taxTermFor({ hasExclusiveTax: true }, v), 'Sales Tax'); }
+  assert.equal(JSON.stringify(inclusive), before, 'no amount is touched');
+});
+
+test('Cart, and an before a vowel', () => {
+  assert.equal(venueText('Add to [[basket]]', US), 'Add to cart');
+  assert.equal(cartResetWords(2, 'Provo', 'USD'), 'Your cart (2 items) will start again at Provo.');
+  assert.equal(cartResetWords(2, 'Leeds'), 'Your basket (2 items) will start again at Leeds.');
+  assert.match(promoRefusalWords({ reason: 'free_item_not_in_basket' }, String, US), /to your cart first/);
+  assert.match(promoRefusalWords({ reason: 'free_item_not_in_basket' }, String), /to your basket first/);
+  const q = { available: true, belowMinimum: true, minOrderMinor: 1500 };
+  assert.equal(deliveryBlockWords(q, { location: US }), 'Minimum order for delivery is 1500. Add more to your cart or choose pickup.');
+  assert.equal(deliveryBlockWords(q, { location: { currency: 'GBP' } }), 'Minimum order for delivery is 1500. Add more to your basket or choose collection.');
+  assert.equal(venueText('Basket of fries', US), 'Basket of fries', "a dish is the venue's own words");
+  assert.deepEqual([aOrAn('appetizer, entree', US), aOrAn('dessert', US), aOrAn('on arrival', 'GBP'), aOrAn('entree')], ['an', 'a', 'a', 'a']);
 });

@@ -73,7 +73,8 @@ import { promoBasketValue, promoCheckKey } from '../lib/promoBasis';
 import { classicPromoContinue } from '../lib/kioskCheckout';   // v5.11.81 round 1: the old design re-checks a code on Continue
 import { promoBasketLines } from '../../supabase/functions/_shared/promoMath.js';
 import { kioskLoyaltyCreditMinor, kioskRewardTapCheck } from '../lib/kioskLoyaltyReward';
-import { money, venueCurrency, currencySymbol } from '../lib/currency';
+import { money, venueCurrency, currencySymbol, getActiveCurrencyCode } from '../lib/currency';
+import { localeDateString } from '../lib/venueDates';
 import SmsConsentNote from '../components/SmsConsentNote';   // 5.12.262: US text consent line
 import { getLocationProcessor, takesCardsOnTerminal } from '../lib/payments/processor';
 import { findPaxTerminal, dispatchTerminalJob, pollTerminalJob, abortTerminalJob, buildCheckKey, markJobReconciled } from '../lib/payments/terminalJobs';
@@ -933,7 +934,7 @@ export default function KioskApp({ kioskId, onUnpair }) {
   // Counter collect (lib/counterOrder.js): this kiosk's own tile, from its profile (Kiosk
   // settings, v5.11.97). Off for a profile row from before 20261028a.
   const counterCollectCfg = useMemo(() => {
-    const k = kioskCounterCollect(profile);
+    const k = kioskCounterCollect(profile, getActiveCurrencyCode());
     return k.on ? { kiosk: true, label: k.label } : null;
   }, [profile]);
   // The tile books as eat in with no table, dine in tax (the card path guard keeps submitOrder and
@@ -4775,7 +4776,7 @@ function ScreenLoyalty({ brandName = '', brandColor, customerName, customerPhone
                           Gift Card {gc.last4 ? `···${gc.last4}` : ''}
                         </div>
                         <div style={{ fontSize: 'clamp(11px, 1.2vw, 13px)', color: 'var(--kFgMuted)', marginTop: 1 }}>
-                          {gc.expires_at ? `Expires ${new Date(gc.expires_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : 'No expiry'}
+                          {gc.expires_at ? `Expires ${localeDateString(new Date(gc.expires_at), { day: 'numeric', month: 'short' })}` : 'No expiry'}
                         </div>
                       </div>
                       <div style={{

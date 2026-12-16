@@ -12,6 +12,8 @@
 // A web order is Counter collect only when the counter link marked it (customer.counter_collect),
 // so online ordering's own Collection keeps its own text.
 
+import { venueText } from './venueWords.js';
+
 export function isCounterCollectOrder(order, { kioskTileOn = false } = {}) {
   if (!order) return false;
   const type = String(order.type || '');
@@ -27,9 +29,10 @@ export function kioskTileOn(profile) {
 }
 
 /** The ready text's fallback wording when the company has no template of its own. */
-export function counterReadyText({ firstName = '', ref = '', shortRef = null, venueName = '' } = {}) {
+export function counterReadyText({ firstName = '', ref = '', shortRef = null, venueName = '', venue = null } = {}) {
   const at = venueName ? ` at ${venueName}` : '';
-  if (shortRef) return `Your order ${shortRef} is ready to collect at the counter${at}.`;
+  const ready = venueText('is ready to [[collect]] at the counter', venue);
+  if (shortRef) return `Your order ${shortRef} ${ready}${at}.`;
   const hi = firstName ? `Hi ${firstName}, your` : 'Your';
-  return `${hi} order #${ref} is ready to collect at the counter${at}.`;
+  return `${hi} order #${ref} ${ready}${at}.`;
 }

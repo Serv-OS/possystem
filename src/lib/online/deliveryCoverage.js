@@ -20,6 +20,7 @@
 
 import { getDeliveryQuote } from '../delivery/quoteService.js';
 import { pickupWord } from './orderTiming.js';
+import { venueText } from '../../../supabase/functions/_shared/venueWords.js';
 
 export const EMPTY_DELIVERY = Object.freeze({ address1: '', postcode: '', geo: null, quote: null });
 
@@ -156,7 +157,7 @@ export function deliveryBlockWords(quote, { fmt = (m) => String(m), whileCheckin
   }
   if (quote.belowMinimum) {
     const min = Number.isFinite(Number(quote.minOrderMinor)) ? fmt(Number(quote.minOrderMinor)) : '';
-    return `Minimum order for delivery is ${min}. Add more to your basket or choose ${collect}.`;
+    return venueText(`Minimum order for delivery is ${min}. Add more to your [[basket]] or choose ${collect}.`, location);
   }
   return null;
 }

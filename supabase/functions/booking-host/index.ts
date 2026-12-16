@@ -24,6 +24,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { isVenueWriter } from '../_shared/venueWriter.js';
 import { suggestTables, turnFor, toMin, sessionsToBlocks, DEFAULT_TURN_BANDS } from '../_shared/bookingOptimiser.js';
 import { phoneMatchKey, phoneRegionFromCurrency, phoneRawText } from '../_shared/phoneKey.js';
+import { dayShort, hhmmText } from '../_shared/venueDates.js';
 import { readCustomerByPhone } from '../_shared/customerPhoneRead.js';
 import { paymentDue, packagePaymentNeed } from '../_shared/bookingPayment.js';
 import { isMissingColumnError, loadBookingDue } from '../_shared/bookingPromote.ts';
@@ -437,7 +438,8 @@ Deno.serve(async (req) => {
         return json({ ok: false, error: 'Pay link NOT sent: what this booking owes does not match its package and covers. Check them with Edit, then try again.' });
       }
       const text = payLinkText({
-        venue: venue.name, name: bk.customer?.name, date: sayDate(String(bk.booking_date)), time: String(bk.start_time).slice(0, 5),
+        venue: venue.name, name: bk.customer?.name, // 5.12.310: 'Sat Dec 19 at 7:30 PM' for a US venue's guest
+        date: dayShort(`${bk.booking_date}T12:00:00Z`, currency), time: hhmmText(String(bk.start_time).slice(0, 5), currency),
         kind: due.kind, amountText: moneyText(due.amountMinor, currency), link,
       });
       const sms = await sendSms(to, text, locationId, 'booking_pay_link');

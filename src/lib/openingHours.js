@@ -15,6 +15,8 @@
 // (close <= open, e.g. late bar 22:00→02:00) are valid and treated as
 // continuing into the next day.
 
+import { hhmmText, opensWords, uses12h } from '../../supabase/functions/_shared/venueDates.js';
+
 const DAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
 // Default empty schedule used when a location has no opening_hours set.
@@ -136,13 +138,14 @@ export function getDayWindows(hours, timeZone = 'Europe/London', date = new Date
 
 // Short human-readable summary: "Mon-Fri 9-5, Sat 10-9, Sun closed".
 // Groups consecutive days that share the same window pattern.
-export function formatHoursPreview(hours) {
+// venue (5.12.310): passed by a guest's closed screen. A US venue reads 'Mon-Fri 11:00 AM to 10:00 PM'.
+export function formatHoursPreview(hours, venue = null) {
   if (!hours?.weekly) return 'Hours not set';
   const order = ['mon','tue','wed','thu','fri','sat','sun'];
   const labels = { mon:'Mon', tue:'Tue', wed:'Wed', thu:'Thu', fri:'Fri', sat:'Sat', sun:'Sun' };
   const sig = (windows) => Array.isArray(windows) && windows.length === 0
     ? 'closed'
-    : (windows || []).map(w => `${w.open}-${w.close}`).join(',');
+    : (windows || []).map(w => [w.open, w.close].join('-')).join(',');
 
   const groups = [];
   let cur = null;
@@ -154,6 +157,9 @@ export function formatHoursPreview(hours) {
   }
   return groups.map(g => {
     const range = g.start === g.end ? labels[g.start] : `${labels[g.start]}-${labels[g.end]}`;
+    if (g.s !== 'closed' && uses12h(venue)) {
+      return `${range} ${(hours.weekly[g.start] || []).map(w => `${hhmmText(w.open, venue)} to ${hhmmText(w.close, venue)}`).join(' & ')}`;
+    }
     return `${range} ${g.s === 'closed' ? 'closed' : g.s.replace(/,/g, ' & ').replace(/-/g, '–')}`;
   }).join(', ');
 }
@@ -183,19 +189,17 @@ export function resolveLocalDateTime(isoDate, minutes, timeZone) {
 }
 
 // Convenience: format "Closed — opens Tue at 9:00 AM" style banner text.
-export function closedBannerText(hours, timeZone = 'Europe/London', now = new Date()) {
+export function closedBannerText(hours, timeZone = 'Europe/London', now = new Date(), venue = null) {
   const next = nextOpensAt(hours, timeZone, now);
   if (!next) return "We're closed right now. Hours haven't been set.";
-  const fmt = new Intl.DateTimeFormat('en-GB', {
-    timeZone, weekday: 'long', hour: 'numeric', minute: '2-digit', hour12: true,
-  });
+  const when = opensWords(next, timeZone, venue);
   // If "next" is on the same calendar day in the tz, just show time.
   const nowParts = partsInTZ(now, timeZone);
   const nextParts = partsInTZ(next, timeZone);
   if (nowParts.isoDate === nextParts.isoDate) {
-    return `We're closed. Opens today at ${fmt.format(next).split(', ').slice(-1)[0]}.`;
+    return `We're closed. Opens today at ${when.split(', ').slice(-1)[0]}.`;
   }
-  return `We're closed. Opens ${fmt.format(next).replace(',', ' at')}.`;
+  return `We're closed. Opens ${when.replace(',', ' at')}.`;
 }
 
 export const _DAY_KEYS = DAY_KEYS;

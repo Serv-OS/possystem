@@ -75,6 +75,7 @@ import { manageState } from '../_shared/bookingGuest.js';
 import { widgetPartyBounds, partyNeedsRequest, consentChannel, safeLink } from '../_shared/bookingHost.js';
 import { payLinkTokenOk } from '../_shared/payLink.js';
 import { venueText } from '../_shared/venueWords.js';
+import { guestSay } from '../_shared/venueDates.js';
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
@@ -478,6 +479,7 @@ Deno.serve(async (req) => {
         venue: loc2?.name || 'the venue',
         date: bk.booking_date,
         time: String(bk.start_time).slice(0, 5),
+        currency: String(loc2?.currency || 'GBP').toUpperCase(),   // 5.12.310: the page's words, dates and money
         party: bk.covers,
         guestName: (bk.customer as Record<string, unknown>)?.name || null,
         packageName: pkg2?.name || 'your menu',
@@ -621,10 +623,10 @@ Deno.serve(async (req) => {
       // outside service is refused here in words (create_booking would refuse the Accept anyway,
       // 20261016e). Notice is not applied: a sooner large party is the host's call.
       const reqNow = { ymd: today, nowMinutes: venueNowMin(tz) };
-      const reqWhy = reqTime ? bookingTimeRefusal(rules, date, reqTime, { online: true, now: reqNow }) : null;
-      if (reqWhy && reqWhy.code !== 'too_soon') return json({ ok: false, error: 'outside_hours', message: guestTimeWords(reqWhy, date) });
+      const reqWhy = reqTime ? bookingTimeRefusal(rules, date, reqTime, { online: true, now: reqNow, say: guestSay(venue.loc.currency) }) : null;
+      if (reqWhy && reqWhy.code !== 'too_soon') return json({ ok: false, error: 'outside_hours', message: guestTimeWords(reqWhy, date, guestSay(venue.loc.currency)) });
       if (!reqTime && serviceSlots(rules, date, { online: true }).length === 0) {
-        const closedWords = guestClosedDayWords(rules, date);
+        const closedWords = guestClosedDayWords(rules, date, guestSay(venue.loc.currency));
         if (closedWords) return json({ ok: false, error: 'outside_hours', message: closedWords });
       }
       // A public door: a burst cap per venue and a cool down per number.
@@ -711,7 +713,7 @@ Deno.serve(async (req) => {
     const nowCtx = { ymd: today, nowMinutes: venueNowMin(tz) };
     const daySlots: string[] = serviceSlots(rules, date, { online: true });
     if (action === 'slots' && daySlots.length === 0) {
-      const closedWords = guestClosedDayWords(rules, date);
+      const closedWords = guestClosedDayWords(rules, date, guestSay(venue.loc.currency));
       if (closedWords) return json({ ok: true, date, blocked: true, closed: true, message: closedWords, slots: [], packages: [] });
     }
     if (action === 'slots') {
@@ -726,7 +728,7 @@ Deno.serve(async (req) => {
       const slots: { time: string; full: boolean; reason: string | null; fullFor?: Record<string, string | null> }[] = [];
       for (const time of daySlots) {
         // gone ('past'), or inside the venue's minimum notice ('notice', which the page explains)
-        const why = bookingTimeRefusal(rules, date, time, { online: true, now: nowCtx });
+        const why = bookingTimeRefusal(rules, date, time, { online: true, now: nowCtx, say: guestSay(venue.loc.currency) });
         const greyed = why ? (why.code === 'too_soon' ? 'notice' : 'past') : null;
         const reason = greyed ?? slotReason(time, askedTurn);
         const slot: { time: string; full: boolean; reason: string | null; fullFor?: Record<string, string | null> } = { time, full: reason !== null, reason };
@@ -794,14 +796,14 @@ Deno.serve(async (req) => {
       // offers: inside a service period, before its last seating, not on a closed day or in a
       // block, with the venue's notice, on the slot grid. A crafted request for 03:00 or a page
       // left open past the time is refused here, before any row is written.
-      const timeWhy = bookingTimeRefusal(rules, date, time, { online: true, now: nowCtx });
+      const timeWhy = bookingTimeRefusal(rules, date, time, { online: true, now: nowCtx, say: guestSay(venue.loc.currency) });
       if (timeWhy || !daySlots.includes(time)) {
         await db.from('booking_requests').insert({
           location_id: locationId,
           payload: { date, time, party, reason: timeWhy?.code || 'off_grid' },
           status: 'rejected',
         });
-        return json({ ok: false, error: 'outside_hours', message: guestTimeWords(timeWhy, date) });
+        return json({ ok: false, error: 'outside_hours', message: guestTimeWords(timeWhy, date, guestSay(venue.loc.currency)) });
       }
       // THE WIDGET NEVER SELLS PAST THE CAP: no override path exists here. 16 Oct 2026: the party
       // being added counts (cap 12 with 10 booked takes a 2, never an 8).
@@ -1079,7 +1081,7 @@ Deno.serve(async (req) => {
       });
 
       if (!bookedId && timeRefused) {
-        return json({ ok: false, error: 'outside_hours', message: guestTimeWords(timeRefused, date) });
+        return json({ ok: false, error: 'outside_hours', message: guestTimeWords(timeRefused, date, guestSay(venue.loc.currency)) });
       }
       if (!bookedId) {
         // Availability vanished mid-flight. 200 with ok:false so the page can read it; the page

@@ -16,7 +16,7 @@ import { useEffect, useState } from 'react';
 import SmsConsentNote from '../../components/SmsConsentNote';   // 5.12.262: US text consent line
 import { supabase, ensureAuthToken, isMock } from '../../lib/supabase';
 import { Icon } from '../../components/ServOSIcons';
-import { venueHhmm } from '../../lib/venueDates';
+import { venueHhmm, dayLong } from '../../lib/venueDates';
 
 async function callWidget(body) {
   if (!supabase) return { ok: false, error: 'offline' };
@@ -29,9 +29,7 @@ async function callWidget(body) {
   }
 }
 
-const sayDate = (iso) => {
-  try { return new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }); } catch { return iso; }
-};
+const sayDate = (iso) => dayLong(iso);   // 5.12.310: the venue's way, never the browser's
 
 export function LargePartyRequest({ opsId, venueName, smsVenue = null, minParty = 13, date, today, maxDate, name: name0 = '', phone: phone0 = '', email: email0 = '', brand, onBrand, styles: S, onClose }) {
   const [party, setParty] = useState(minParty);

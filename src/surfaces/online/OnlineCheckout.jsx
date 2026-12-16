@@ -696,7 +696,7 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
         setGiftCode('');
         return true;
       }
-      promoRefusalRef.current = promoRefusalWords(j, money);
+      promoRefusalRef.current = promoRefusalWords(j, money, location);
       return false;
     } catch {
       return false;
@@ -2044,7 +2044,7 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
               background: inputBg, border: `1.5px solid ${cardBdr}`, borderRadius: 12,
               padding: '11px 14px', fontSize: 13, fontWeight: 600, lineHeight: 1.5,
             }}>
-              <Icon name="bolt" size={14} style={{ display: 'inline-block', verticalAlign: '-0.15em', marginRight: 6 }} />As soon as it's ready, about {leadMin} min. We'll text you when it's ready to collect at the counter.
+              <Icon name="bolt" size={14} style={{ display: 'inline-block', verticalAlign: '-0.15em', marginRight: 6 }} />As soon as it's ready, about {leadMin} min. {venueText("We'll text you when it's ready to [[collect]] at the counter.", location)}
             </div>
           ) : orderAheadOnly ? (
             <div style={{
@@ -2109,7 +2109,7 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
             {chargedTaxBreakdown.totalTax > 0 && chargedTaxBreakdown.breakdown.map((b, i) => (
               <div key={`vat-${i}`} style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0', fontSize: 12, color: muted }}>
                 {/* v5.7.31: exclusive (added-on) rates show "+" — they are charged on top and included in the Total below */}
-                <span>{breakdownIsExclusive(b) ? '+ ' : 'incl. '}{b.rate?.name || b.name || (b.rate ? `${taxTermFor(chargedTaxBreakdown)} ${(Number(b.rate.rate) * 100).toFixed(0)}%` : 'Tax')}</span>
+                <span>{breakdownIsExclusive(b) ? '+ ' : 'incl. '}{b.rate?.name || b.name || (b.rate ? `${taxTermFor(chargedTaxBreakdown, location)} ${(Number(b.rate.rate) * 100).toFixed(0)}%` : 'Tax')}</span>
                 <span>{money(b.tax)}</span>
               </div>
             ))}

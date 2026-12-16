@@ -14,7 +14,7 @@ import { useEffect, useState } from 'react';
 import { supabase, ensureAuthToken } from '../../lib/supabase';
 import { noticeWords } from '../../lib/bookings/optimiser.js';
 import { activeText, activeWord } from '../../lib/venueWords';   // 5.12.310: UK and US words
-import { venueHhmm } from '../../lib/venueDates';
+import { venueHhmm, dayLong } from '../../lib/venueDates';
 
 // edit_booking's and the function's service period refusals (v5.11.70): the times are read again.
 const TIME_REFUSED = new Set(['slot_gone', 'slot_full', 'outside_service', 'closed_day', 'blocked', 'too_soon', 'past', 'too_far_ahead']);
@@ -45,10 +45,7 @@ const addDays = (iso, n) => {
   const t = Date.parse(`${iso}T12:00:00Z`);
   return Number.isNaN(t) ? iso : new Date(t + n * 86400000).toISOString().slice(0, 10);
 };
-const dateWords = (iso) => {
-  const t = Date.parse(`${iso}T12:00:00Z`);
-  return Number.isNaN(t) ? iso : new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(t));
-};
+const dateWords = (iso) => dayLong(iso);   // 5.12.310: the venue's way
 const toldLine = (told) => {
   if (!told) return null;
   if (told.sms && told.email) return 'We have sent you a text and an email.';

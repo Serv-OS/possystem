@@ -56,8 +56,8 @@ import { noticeWords } from '../../lib/bookings/optimiser';
 import { resolveActiveMenu } from '../../lib/menus/resolveActiveMenu';
 import { wallTimeToInstantMs } from '../../lib/cateringRules';
 import { Icon } from '../../components/ServOSIcons';
-import { venueText } from '../../lib/venueWords';   // 5.12.310: UK and US words
-import { hhmmText } from '../../lib/venueDates';
+import { venueText, aOrAn } from '../../lib/venueWords';   // 5.12.310: UK and US words
+import { hhmmText, dayLong } from '../../lib/venueDates';
 
 const MONO = 'var(--font-mono, ui-monospace, monospace)';
 
@@ -73,9 +73,7 @@ function addDaysISO(days, fromISO = null) {
   return toISO(d);
 }
 function fmtDateLong(iso) {
-  const d = new Date(`${iso}T12:00:00`);
-  if (Number.isNaN(d.getTime())) return iso;
-  return new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).format(d);
+  return dayLong(iso, pageCurrency);   // 5.12.310: 'Thursday, February 4' at a US venue
 }
 
 // "starter, main and dessert" — the under-button nudge builds from the REAL
@@ -84,6 +82,11 @@ function joinAnd(list) {
   const a = list.filter(Boolean);
   if (a.length <= 1) return a[0] || 'choice';
   return `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`;
+}
+// 'Choose a starter, main and dessert for each guest' / 'Choose an appetizer, entree and dessert ...' (US)
+function chooseWords(groups) {
+  const list = joinAnd(groups.map((g) => String(g.label || '').toLowerCase()));
+  return `Choose ${aOrAn(list, pageCurrency)} ${list} for each guest`;
 }
 // v5.7.24 - OPTIONS within one choice group are alternatives: "Olives or
 // Cheese Bread", never "and" (the guest picks one). joinAnd stays for the
@@ -1075,6 +1078,7 @@ function PreorderPage({ token, shell, brand, onBrand, venueName, opsId = null, s
     (async () => {
       try { await ensureAuthToken(); } catch { /* anon best-effort — fn is public */ }
       const r = await callWidget({ action: 'preorder_info', token });
+      setPageCurrency(r?.currency);   // the booking's own venue
       if (off) return;
       // Unknown/closed tokens come back non-2xx, which invoke collapses to a
       // bodyless error — every failure lands on the same polite screen.
@@ -1212,7 +1216,7 @@ function PreorderPage({ token, shell, brand, onBrand, venueName, opsId = null, s
         </button>
         {!complete && (
           <div style={{ marginTop: 8, fontSize: 12, color: 'var(--muted)', textAlign: 'center' }}>
-            Choose a {joinAnd(groups.map((g) => String(g.label || '').toLowerCase()))} for each guest
+            {chooseWords(groups)}
           </div>
         )}
       </>}
@@ -1221,6 +1225,9 @@ function PreorderPage({ token, shell, brand, onBrand, venueName, opsId = null, s
 }
 
 export default function BookingWidget({ location }) {
+  // 5.12.310: the page starts on its venue's own currency, so the menu choice and pay links (which never
+  // read the config below) show that venue's words, dates and money from the first paint.
+  useState(() => { setPageCurrency(location?.currency); return null; });
   // The fn contract keys on the OPS location id — the platform row carries it.
   const opsId = location.ops_location_id || location.id;
   const venueName = venueDisplayName(location, 'the venue');
@@ -1439,7 +1446,7 @@ export default function BookingWidget({ location }) {
   const choicesComplete = !choicesNow || pkgGroups.every((g) =>
     Array.from({ length: party }, (_, i) => i + 1)
       .every((s) => choiceComplete(seatSel(s, g.course), g.options, guestMenu)));
-  const choicesHint = `Choose a ${joinAnd(pkgGroups.map((g) => String(g.label || '').toLowerCase()))} for each guest`;
+  const choicesHint = chooseWords(pkgGroups);
 
   const maxCovers = Math.max(1, cfg?.maxCovers || 12);
   const minCovers = Math.max(1, Math.min(maxCovers, Number(cfg?.minCovers) || 1));

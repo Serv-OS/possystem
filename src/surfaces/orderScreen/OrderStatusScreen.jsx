@@ -22,7 +22,7 @@ import { supabase, ensureAuthToken } from '../../lib/supabase';
 import { fetchOrderScreenFeed } from '../../lib/orderScreen/orderScreenData';
 import { normaliseDisplay, rowFromFeed, visibleRows, sortRows } from '../../lib/orderScreen/orderScreenStatus';
 import { readyArrivals, stageSize } from '../../lib/orderScreen/orderScreenLayout';
-import { fetchVenueTimezone } from '../../lib/venueTimezone';
+import { fetchVenueTimezone, fetchVenueCurrency } from '../../lib/venueTimezone';
 import { playOrderChime } from '../../lib/orderChime';
 import { withTimeout } from '../../lib/withTimeout';
 import OrderBoard from './OrderBoard';
@@ -38,6 +38,7 @@ const TZ_REFRESH_MS = 30 * 60000;
 const CHIME_GAP_MS = 3000;
 const JUST_READY_MS = 4000;
 const TZ_KEY = 'rpos-osd-tz';
+const CURRENCY_KEY = 'rpos-osd-currency';   // which country's words the board shows (5.12.310)
 const STAGE_KEY = 'rpos-osd-stage';  // layout only ({ orientation, rotate }), never personal data
 const FALLBACK_TZ = 'Europe/London';
 const LOCATION_KEY_RE = /^[0-9a-f-]{36}$/i;
@@ -56,6 +57,12 @@ function readStoredTz() {
 function storeTz(tz) {
   try { localStorage.setItem(TZ_KEY, tz); } catch { /* storage blocked, keep in memory */ }
 }
+function readStoredCurrency() {
+  try { const v = localStorage.getItem(CURRENCY_KEY); return /^[A-Z]{3}$/.test(v || '') ? v : null; } catch { return null; }
+}
+function storeCurrency(code) {
+  try { localStorage.setItem(CURRENCY_KEY, code); } catch { /* storage blocked, keep in memory */ }
+}
 function readStoredStage() {
   try {
     const v = JSON.parse(localStorage.getItem(STAGE_KEY) || 'null');
@@ -73,6 +80,7 @@ export default function OrderStatusScreen({ screenId, onUnassigned }) {
   const [failures, setFailures] = useState(0);
   const [fetchedTz, setFetchedTz] = useState(null);
   const [storedTz] = useState(readStoredTz);
+  const [currency, setCurrency] = useState(readStoredCurrency);
   const [justReady, setJustReady] = useState(EMPTY_SET);
   const [clock, setClock] = useState(() => Date.now());   // device ms, ticks every second
   const [online, setOnline] = useState(isOnline);
@@ -296,6 +304,10 @@ export default function OrderStatusScreen({ screenId, onUnassigned }) {
         const tz = await fetchVenueTimezone(locationKey);
         if (alive && validTz(tz)) { setFetchedTz(tz); storeTz(tz); }
       } catch { /* keep the last good zone */ }
+      try {
+        const cur = await fetchVenueCurrency(locationKey);
+        if (alive && cur) { setCurrency(cur); storeCurrency(cur); }
+      } catch { /* keep the last good words */ }
     };
     run();
     const t = setInterval(run, TZ_REFRESH_MS);
@@ -339,6 +351,7 @@ export default function OrderStatusScreen({ screenId, onUnassigned }) {
       rows={rows}
       nowMs={nowMs}
       tz={tz}
+      venue={currency}
       lastUpdatedMs={lastOkServerMs}
       offline={offline}
       justReady={justReady}

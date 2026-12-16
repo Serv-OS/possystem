@@ -428,16 +428,20 @@ export function serviceSlots(rules, dateISO, { online = false, slotMinutes = nul
   return [...out].sort((a, b) => a - b).map(toHM);
 }
 
+// How a time and a day are written in the lines below. The guest functions pass the venue's way (a US
+// guest reads '5:00 PM' and 'Thu Feb 4'); left out, the host stand and the POS read as they always did.
+const PLAIN_SAY = { time: (hhmm) => hhmm, day: (iso) => sayDay(iso) };
+
 // '12:00 to 15:00 (last seating 13:30) and 17:00 to 22:30'. Windows that seat nobody (the
 // late tail of yesterday's dinner past its last seating) are left out; a service that runs
 // past midnight reads to its real end ('18:00 to 01:00').
-export function describeWindows(windows = []) {
+export function describeWindows(windows = [], say = PLAIN_SAY) {
   const parts = (windows || []).filter((w) => w.lastMin >= w.openMin)
     .slice().sort((a, b) => (a.spill === b.spill ? a.openMin - b.openMin : a.spill ? 1 : -1))
     .map((w) => {
       const end = w.endsAt || toHM(w.closeMin % 1440);
-      const last = w.lastSeating ? ` (last seating ${w.lastSeating})` : '';
-      return `${toHM(w.openMin)} to ${end}${last}`;
+      const last = w.lastSeating ? ` (last seating ${say.time(w.lastSeating)})` : '';
+      return `${say.time(toHM(w.openMin))} to ${say.time(end)}${last}`;
     });
   if (parts.length <= 1) return parts[0] || '';
   return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
@@ -451,7 +455,7 @@ export function describeWindows(windows = []) {
 //                 (what the database does, so no venue changes until it sets periods)
 // -> { code, message } with code one of 'too_far_ahead', 'past', 'too_soon', 'blocked',
 //    'closed_day', 'outside_service'
-export function bookingTimeRefusal(rules = {}, dateISO, hhmm, { online = false, now = null, legacyWindow = true } = {}) {
+export function bookingTimeRefusal(rules = {}, dateISO, hhmm, { online = false, now = null, legacyWindow = true, say = PLAIN_SAY } = {}) {
   const hmv = String(hhmm || '').slice(0, 5);
   if (!isISODay(dateISO) || !isHMValue(hmv)) return { code: 'outside_service', message: 'Pick a date and a time.' };
   const t = toMin(hmv);
@@ -472,12 +476,12 @@ export function bookingTimeRefusal(rules = {}, dateISO, hhmm, { online = false, 
   const sw = serviceWindows(rules, dateISO, { online });
   const timed = timedBlocksOn(rules, dateISO, { online }).find((b) => t >= b.startMin && t < b.endMin);
   if (timed) {
-    return { code: 'blocked', message: `${toHM(timed.startMin)} to ${toHM(timed.endMin)} on ${sayDay(dateISO)} is blocked${inBrackets(timed.label)}. Pick another time.` };
+    return { code: 'blocked', message: `${say.time(toHM(timed.startMin))} to ${say.time(toHM(timed.endMin))} on ${say.day(dateISO)} is blocked${inBrackets(timed.label)}. Pick another time.` };
   }
   const inWindow = sw.windows.some((w) => t >= Math.max(0, w.openMin) && t <= w.lastMin);
   if (inWindow) return null;
   if (sw.closed === 'blocked') {
-    return { code: 'blocked', message: `${sayDay(dateISO)} is closed for bookings${inBrackets(sw.block?.label)}. Pick another day.` };
+    return { code: 'blocked', message: `${say.day(dateISO)} is closed for bookings${inBrackets(sw.block?.label)}. Pick another day.` };
   }
   if (sw.closed === 'closed_day') {
     const wd = isoWeekday(dateISO);
@@ -489,22 +493,22 @@ export function bookingTimeRefusal(rules = {}, dateISO, hhmm, { online = false, 
     };
   }
   if (!custom && !legacyWindow) return null;
-  const open = describeWindows(sw.windows);
-  return { code: 'outside_service', message: `${hmv} is outside service hours.${open ? ` Open ${open}.` : ''} Pick another time.` };
+  const hours = describeWindows(sw.windows, say);
+  return { code: 'outside_service', message: `${say.time(hmv)} is outside service hours.${hours ? ` Open ${hours}.` : ''} Pick another time.` };
 }
 
 // 16 Oct 2026: the words a GUEST sees for a refused time. A block's own reason is for the
 // venue (it may say "Private hire" or a name), so the guest gets plain words instead.
-export function guestTimeWords(why, dateISO) {
+export function guestTimeWords(why, dateISO, say = PLAIN_SAY) {
   if (!why) return 'Pick one of the times shown.';
-  if (why.code === 'blocked') return `The venue isn't taking online bookings then on ${sayDay(dateISO)}. Pick another time or day, or call the venue.`;
+  if (why.code === 'blocked') return `The venue isn't taking online bookings then on ${say.day(dateISO)}. Pick another time or day, or call the venue.`;
   return String(why.message || 'Pick one of the times shown.');
 }
 // Why a whole day has no online times, in guest words, or null when it has some.
-export function guestClosedDayWords(rules, dateISO) {
+export function guestClosedDayWords(rules, dateISO, say = PLAIN_SAY) {
   const sw = serviceWindows(rules, dateISO, { online: true });
   if (!sw.closed) return null;
-  if (sw.closed === 'blocked') return `The venue isn't taking online bookings on ${sayDay(dateISO)}. Pick another day, or call the venue.`;
+  if (sw.closed === 'blocked') return `The venue isn't taking online bookings on ${say.day(dateISO)}. Pick another day, or call the venue.`;
   if (isClosedWeekday(rules, dateISO)) return `The venue is closed on ${WEEKDAY_PLURAL[isoWeekday(dateISO)]}. Pick another day.`;
   return `There are no online times on ${WEEKDAY_PLURAL[isoWeekday(dateISO)]}. Pick another day.`;
 }

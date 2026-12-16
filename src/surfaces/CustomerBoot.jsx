@@ -33,6 +33,7 @@ import { counterCollect } from '../lib/counterOrder';
 import { venueDisplayName } from '../lib/venueDisplayName';
 import { Icon } from '../components/ServOSIcons';
 import { activeText, activeWord } from '../lib/venueWords';   // 5.12.310: UK and US words
+import { opensWords } from '../lib/venueDates';
 
 export default function CustomerBoot({ slug, mode, tableId }) {
   // 5.12.81: marks the page as a customer page for globals.css (16px inputs on a touch screen,
@@ -219,7 +220,7 @@ function ErrorState({ icon, title, body }) {
 function ClosedBanner({ location, nextOpensAt }) {
   const tz = location.timezone || 'Europe/London';
   const fmt = nextOpensAt
-    ? new Intl.DateTimeFormat('en-GB', { timeZone: tz, weekday:'long', hour:'numeric', minute:'2-digit', hour12:true }).format(nextOpensAt)
+    ? opensWords(nextOpensAt, tz, location.currency)
     : null;
   return (
     <div style={{ textAlign:'center', padding:'40px 24px', background:'rgba(127,127,127,0.10)', border:'1px solid rgba(127,127,127,0.25)', borderRadius:14 }}>
@@ -229,7 +230,7 @@ function ClosedBanner({ location, nextOpensAt }) {
         {fmt ? <>Opens <b>{fmt}</b></> : 'Hours not set yet — please come back later.'}
       </div>
       <div style={{ fontSize:11, opacity:.55, marginTop:18 }}>
-        {formatHoursPreview(location.opening_hours)}
+        {formatHoursPreview(location.opening_hours, location.currency)}
       </div>
     </div>
   );
@@ -246,7 +247,7 @@ function ClosedScreen({ location, nextOpens, canOrderAhead, onEnter }) {
   const vars = deriveVars(mt.brandColor, mt.bodyBg);
   const onBrand = readableOn(mt.brandColor);
   const fmt = nextOpens
-    ? new Intl.DateTimeFormat('en-GB', { timeZone: tz, weekday:'long', hour:'numeric', minute:'2-digit', hour12:true }).format(nextOpens)
+    ? opensWords(nextOpens, tz, location.currency)
     : null;
   return (
     <div style={{
@@ -288,7 +289,7 @@ function ClosedScreen({ location, nextOpens, canOrderAhead, onEnter }) {
             </div>
           )}
           <div style={{ fontSize:12, color:'var(--muted)', marginTop:18, lineHeight:1.6 }}>
-            {formatHoursPreview(location.opening_hours)}
+            {formatHoursPreview(location.opening_hours, location.currency)}
           </div>
         </div>
         <div style={{ textAlign:'center', marginTop:26, fontSize:11, color:'var(--muted)' }}>

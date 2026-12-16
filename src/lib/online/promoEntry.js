@@ -6,6 +6,8 @@
 // (5OFF-7GRRTK5P, WELC-..., BDAY-...) said "Code not recognised" online. The kiosk already sent the
 // code as typed. A gift card is still looked up without separators; a promo code keeps its hyphens.
 
+import { venueText } from '../../../supabase/functions/_shared/venueWords.js';
+
 /** The code as the customer typed it, for promo-redeem: spaces dropped, hyphens kept, upper case. */
 export function typedPromoCode(raw) {
   return String(raw == null ? '' : raw).replace(/\s+/g, '').toUpperCase();
@@ -21,7 +23,7 @@ export function giftCodeDigits(raw) {
  * customer learns why instead of "Code not recognised". '' = no better words (say not recognised).
  * money(major) formats an amount in the venue currency.
  */
-export function promoRefusalWords(reply, money = (n) => String(n)) {
+export function promoRefusalWords(reply, money = (n) => String(n), venue = null) {
   const r = reply && typeof reply === 'object' ? String(reply.reason || '') : '';
   switch (r) {
     case 'usage_limit': return 'You have already used this offer.';
@@ -32,8 +34,8 @@ export function promoRefusalWords(reply, money = (n) => String(n)) {
     case 'inactive': return 'This offer has ended.';
     case 'wrong_venue': return 'This code cannot be used at this venue.';
     case 'customer_mismatch': return 'This code belongs to another customer.';
-    case 'free_item_not_in_basket': return 'Add the free item to your basket first, then use the code.';
-    case 'min_spend': return Number.isFinite(Number(reply.min_spend)) ? `Spend ${money(Number(reply.min_spend))} or more to use this code.` : 'Your basket is under the minimum spend for this code.';
+    case 'free_item_not_in_basket': return venueText('Add the free item to your [[basket]] first, then use the code.', venue);
+    case 'min_spend': return Number.isFinite(Number(reply.min_spend)) ? `Spend ${money(Number(reply.min_spend))} or more to use this code.` : venueText('Your [[basket]] is under the minimum spend for this code.', venue);
     default: return '';
   }
 }

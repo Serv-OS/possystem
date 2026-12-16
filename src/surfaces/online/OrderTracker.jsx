@@ -251,7 +251,7 @@ export default function OrderTracker({ orderRef, locationId, theme, onClose, tz 
               {/* Mini timeline — collected / estimated / delivered, only what's known. */}
               {!badState && (pickedTxt || dropTxt || deliveredTxt) && (
                 <div style={{ marginTop: 10, fontSize: 12, color: muted, display: 'flex', flexDirection: 'column', gap: 2 }}>
-                  {pickedTxt && <div style={{ color: '#16a34a', fontWeight: 700 }}>✓ Collected from the kitchen · {pickedTxt}</div>}
+                  {pickedTxt && <div style={{ color: '#16a34a', fontWeight: 700 }}>✓ {activeText('[[Collected]] from the kitchen')} · {pickedTxt}</div>}
                   {phase === 'done'
                     ? <div style={{ color: '#16a34a', fontWeight: 700 }}>✓ Delivered · {deliveredTxt}</div>
                     : (dropTxt && !(late.known && !late.onTime)) ? <div>~ Estimated to you · {dropTxt}</div> : null}

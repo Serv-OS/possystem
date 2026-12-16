@@ -13,6 +13,8 @@
  * Pure: no imports.
  */
 
+import { venueText } from './venueWords.js';
+
 /** The skip reason order-notify returns for a new design kiosk's 'confirmed' event. */
 export const KIOSK_READY_ONLY = 'kiosk new design sends the ready text only';
 
@@ -39,6 +41,6 @@ export function kioskNotifyPlan({ event, source, kioskNewDesign } = {}) {
 }
 
 /** The default ready text for a new design kiosk order. */
-export function kioskReadySms(short, venueName) {
-  return `Your order ${short} is ready to collect at ${venueName}.`;
+export function kioskReadySms(short, venueName, venue = null) {
+  return `${venueText(`Your order ${short} is ready to [[collect]] at`, venue)} ${venueName}.`;
 }

@@ -84,6 +84,7 @@ import { isLightBackground, sheetThemeFrom } from './sheetTheme';
 import { activeCountry, activeRegionPack } from '../../lib/regionPack';   // 5.12.57: phone example follows the venue
 import { handoffCodeFrom, hashWithoutHandoff, claimHandoff } from '../../lib/online/appHandoff.js';
 import { venueText, venueWord, activeText, activeWord } from '../../lib/venueWords';   // 5.12.310: UK and US words
+import { opensWords, localeString } from '../../lib/venueDates';
 
 // closedInfo (v5.5.802) — set by CustomerBoot when the venue is CLOSED but the
 // customer tapped through to browse: { reopenAt: Date|null, canOrderAhead: bool }.
@@ -100,7 +101,7 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
   // v5.11.95 Counter collect (/counter, lib/counterOrder.js): this online page fixed on the
   // venue's Counter collect, ASAP only, no table, with the venue's name for it.
   const isCounter = !isQr && counter === true;
-  const counterName = isCounter ? counterCollect(location).label : null;
+  const counterName = isCounter ? counterCollect(location, location).label : null;
   const opsLocationId = location.ops_location_id || location.id;
   const onlineMenuId  = location.online_menu_id || null;
   // v5.11.81 round 1: start the venue's table service rule read as the QR menu loads, so the QR
@@ -703,7 +704,7 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
       const next = repriceCartLines(kept, items, orderType, effectiveMenuId, { stampMenu: true });
       return next.length !== c.length || next.some((l, i) => l !== c[i]) ? next : c;
     });
-    if (gone.length) setTimeout(() => alert(`Not available for ${orderType === 'delivery' ? 'delivery' : 'this order'}, taken out of your basket: ${gone.join(', ')}.`), 0);
+    if (gone.length) setTimeout(() => alert(`Not available for ${orderType === 'delivery' ? 'delivery' : 'this order'}, taken out of your ${venueWord('basket', location)}: ${gone.join(', ')}.`), 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orderType]);
 
@@ -726,9 +727,8 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
   // v5.5.802: closed-browse mode — persistent banner + checkout gating.
   const tzOnline = location.timezone || 'Europe/London';
   const reopenShort = useMemo(() => (closedInfo?.reopenAt
-    ? new Intl.DateTimeFormat('en-GB', { timeZone: tzOnline, weekday: 'short', hour: 'numeric', minute: '2-digit', hour12: true })
-        .format(closedInfo.reopenAt).replace(',', '')
-    : null), [closedInfo, tzOnline]);
+    ? opensWords(closedInfo.reopenAt, tzOnline, location.currency, 'short').replace(',', '')
+    : null), [closedInfo, tzOnline, location.currency]);
   const browseOnly = !!(closedInfo && !closedInfo.canOrderAhead);
   // Measured so the sticky category header can sit just below the banner.
   const [noticeH, setNoticeH] = useState(0);
@@ -1448,7 +1448,7 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
             cursor: 'pointer', boxShadow: '0 10px 24px rgba(0,0,0,0.15)',
             display: 'flex', justifyContent: 'space-between', alignItems: 'center',
           }}>
-            <span>{cartCount} item{cartCount === 1 ? '' : 's'} · View basket</span>
+            <span>{cartCount} item{cartCount === 1 ? '' : 's'} · {venueText('View [[basket]]', location)}</span>
             <span>{money(cartTotal)}</span>
           </button>
         </div>
@@ -1464,7 +1464,7 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
           instGroupDefs={instGroupDefs} defaultImage={defaultImage}
           avoidAllergens={activeAllergens} showCalories={showKcal}
           initialPicks={comboEdit ? comboPicksInBasket(cart, comboEdit) : null}
-          addLabel={comboEdit ? 'Save changes' : 'Add to basket'}
+          addLabel={comboEdit ? 'Save changes' : venueText('Add to [[basket]]', location)}
           noPrice={(row) => refusesNoPriceLine(row, priceType, effectiveMenuId, priceFor(row))}
           onClose={() => { setOpenItem(null); setComboEdit(null); }}
           onAdd={(picks) => addCombo(openItem, picks)}
@@ -2015,7 +2015,7 @@ function WalletButton({ type, theme, cardBdr, token, companyId }) {
 // to the customer.
 function ConfirmationModal({ theme, cardBdr, muted, info, onClose }) {
   const whenLabel = info?.when
-    ? new Date(info.when).toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' })
+    ? localeString(new Date(info.when), { weekday: 'short', hour: '2-digit', minute: '2-digit' })
     : 'as soon as possible';
   return (
     <div onClick={onClose} style={{

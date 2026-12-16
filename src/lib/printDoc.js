@@ -15,6 +15,7 @@
 
 import { money, getActiveCurrencyCode } from './currency.js';
 import { localeDateString, localeTimeString, localeString } from '../../supabase/functions/_shared/venueDates.js';
+import { receiptOrderType, usWords } from '../../supabase/functions/_shared/venueWords.js';
 import { v2ReceiptLines, taxLineLabel, breakdownLabel } from './receiptTax.js';
 import { consolidateReceiptLines } from './receiptLines.js';
 import { lineShow } from './combo.js';
@@ -110,6 +111,7 @@ export function buildCustomerReceiptDoc({ location, check, items, totals }, { co
   const mny = (n) => money(n, location?.currency);
   const b = new DocBuilder(cols);
   const { time: timeStr, date: dateStr } = datePart(new Date(), location?.currency);
+  const cur = location?.currency || getActiveCurrencyCode();   // which country's words
 
   const branding = location?.receipt_branding || null;
   const header = branding?.header || null;
@@ -144,7 +146,8 @@ export function buildCustomerReceiptDoc({ location, check, items, totals }, { co
   }
   // Drive thru (16 Sep 2026): the key prints as its label, matching the on screen receipt.
   // Every other order type prints exactly as it did (the goldens pin that).
-  b.twoCol(`${check?.tableLabel||(check?.orderType === 'drive-thru' ? 'Drive thru' : check?.orderType)||''}`, '');
+  // 5.12.310: a US venue's guest reads Pickup or To go there, not the key; every other venue is unchanged.
+  b.twoCol(`${check?.tableLabel||receiptOrderType(check?.orderType, cur)||''}`, '');
 
   // Delivery channel block (HubRise/Deliveroo etc.): the order number already printed above
   // as "ORDER #". Add channel + payment + the customer/address details from the platform.
@@ -176,7 +179,7 @@ export function buildCustomerReceiptDoc({ location, check, items, totals }, { co
     b.twoColTrunc(nameStr, linePrice);
     // 29 Oct 2026 (v5.11.118): a gift card sold at the till prints as an ordinary line with a note
     // that no VAT is inside it (the 'of which VAT' lines below never include it: taxCompute).
-    if (isTaxExemptLine(item)) b.fontB().line('  No VAT').fontA();
+    if (isTaxExemptLine(item)) b.fontB().line(usWords(cur) ? '  No tax' : '  No VAT').fontA();
     const modLines = Array.isArray(item.mods) ? item.mods : (item.mods ? item.mods.split(' · ') : []);
     modLines.forEach(m => b.fontB().line(`${show.lead}  ${typeof m === 'string' ? m : (m.label||'')}`).fontA());
     if(item.notes) b.fontB().line(`${show.lead}  Note: ${item.notes}`).fontA();
@@ -299,6 +302,7 @@ export function buildCustomerReceiptDoc({ location, check, items, totals }, { co
 export function buildMerchantTipSlipDoc({ location, check, totals }, { cols = 42, assets = {} } = {}) {
   const b = new DocBuilder(cols);
   const { time: timeStr, date: dateStr } = datePart(new Date(), location?.currency);
+  const cur = location?.currency || getActiveCurrencyCode();
   const branding = location?.receipt_branding || null;
   const header = branding?.header || null;
 
@@ -318,7 +322,7 @@ export function buildMerchantTipSlipDoc({ location, check, totals }, { cols = 42
   b.bold(true).doubleHeight().center().line(`ORDER # ${shortOrderRef(check?.ref) || ''}`).normal().left();
   b.twoCol('Date', `${dateStr} ${timeStr}`);
   if (check?.server) b.twoCol(`Server: ${check.server}`, '');
-  if (check?.tableLabel || check?.orderType) b.twoCol(`${check?.tableLabel || (check?.orderType === 'drive-thru' ? 'Drive thru' : check?.orderType)}`, '');
+  if (check?.tableLabel || check?.orderType) b.twoCol(`${check?.tableLabel || receiptOrderType(check?.orderType, cur)}`, '');
 
   // Card-scheme block: masked PAN, scheme, auth code, entry/CVM, AID.
   const cardLines = cardReceiptLines(check);

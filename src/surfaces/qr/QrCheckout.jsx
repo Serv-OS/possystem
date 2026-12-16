@@ -31,7 +31,7 @@ import { evaluateAutoDiscounts, toAppliedDiscount } from '../../lib/discountEngi
 import { buildScheduleCtx } from '../../lib/locationTime';
 import { stashTab } from '../../lib/qrTabStorage';
 import { syncQrTableSession } from '../../lib/qrTableSession';
-import { money, currencySymbol, venueCurrency } from '../../lib/currency';
+import { money, currencySymbol, venueCurrency, getActiveCurrencyCode } from '../../lib/currency';
 import { tipRuleFor, tipChips, tipInitialKey, tipInitialKeyFor, tipAmount as calcTip } from '../../lib/tipping';
 import { singleTender } from '../../lib/accounting/tenders';
 import { writeClosedCheckRow } from '../../lib/closedCheckWrite';
@@ -735,7 +735,7 @@ export default function QrCheckout({ cart, theme, location, tableId, tableLabel,
               )}
               {exclusiveTax > 0 && (
                 <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0 0', fontSize: 13, color: muted }}>
-                  <span>{taxTermFor(taxBreakdown)}</span>
+                  <span>{taxTermFor(taxBreakdown, getActiveCurrencyCode())}</span>
                   <span style={{ fontWeight: 700 }}>{money(exclusiveTax)}</span>
                 </div>
               )}
@@ -910,7 +910,7 @@ export default function QrCheckout({ cart, theme, location, tableId, tableLabel,
                 — the Total below includes them. */}
             {taxBreakdown.totalTax > 0 && taxBreakdown.breakdown.map((b, i) => (
               <SummaryLine key={`vat-${i}`}
-                label={`${breakdownIsExclusive(b) ? '+ ' : 'incl. '}${b.rate?.name || b.name || (b.rate ? `${taxTermFor(taxBreakdown)} ${(Number(b.rate.rate) * 100).toFixed(0)}%` : 'Tax')}`}
+                label={`${breakdownIsExclusive(b) ? '+ ' : 'incl. '}${b.rate?.name || b.name || (b.rate ? `${taxTermFor(taxBreakdown, getActiveCurrencyCode())} ${(Number(b.rate.rate) * 100).toFixed(0)}%` : 'Tax')}`}
                 value={b.tax} muted={muted}/>
             ))}
             {serviceCharge > 0 && <SummaryLine label={`Service charge (${serviceChargePct}%)`} value={serviceCharge} muted={muted}/>}

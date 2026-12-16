@@ -16,7 +16,7 @@ import { heroSlides, slideSeconds } from '../blocks/heroSlides.js';
 import { pickCategories } from '../data/loadMenu.js';
 import { siteVars, cssText, fontLinks, themeColor, isDarkHex } from '../theme.js';
 import { SITE_CSS } from '../siteStyles.js';
-import { hoursRows, openStatus } from '../hours.js';
+import { hoursRows, openStatus, siteVenue } from '../hours.js';
 import { addressText, directionsUrl } from '../geo.js';
 import { resolveHref, pickLocation, venueUrl, explicitLocation, multiVenue, menuLocation, menuVenues, menuOrderHref, onVenuePage } from '../resolveHref.js';
 import { formatPrice } from '../data/loadMenu.js';
@@ -38,6 +38,7 @@ const cardStyle = (url) => (url ? ` data-img="1" style="background-image:linear-
 import { canonicalHost } from '../hostParse.js';
 import { formHtml } from '../../../lib/forms/formHtml.js';
 import { venueText } from '../../../../supabase/functions/_shared/venueWords.js';   // 5.12.310: UK and US words
+import { localeDateString } from '../../../../supabase/functions/_shared/venueDates.js';
 
 const DIET_WORDS = { V: 'Vegetarian', VG: 'Vegan', GF: 'Gluten free', DF: 'Dairy free' };
 
@@ -316,7 +317,7 @@ const R = {
     if (!posts.length) return section(b, CN.blogList, heading(p.title) + empty('No posts yet.'));
     return section(b, CN.blogList, heading(p.title) + `<div>${posts.map((post) => `<a class="${cls(CN.card, CN.post)}" href="/blog/${attr(post.slug)}">` +
       (post.cover_url ? `<img class="${CN.postCover}" src="${attr(post.cover_url)}" alt="" loading="lazy">` : '') +
-      `<h3>${esc(post.title)}</h3>${post.published_at ? `<div class="${CN.postMeta}">${esc(dateText(post.published_at))}</div>` : ''}` +
+      `<h3>${esc(post.title)}</h3>${post.published_at ? `<div class="${CN.postMeta}">${esc(dateText(post.published_at, ctx))}</div>` : ''}` +
       (p.show_excerpt && (post.excerpt || post.body_md) ? `<p class="${CN.muted}">${esc(post.excerpt || markdownToText(post.body_md, 160))}</p>` : '') + '</a>').join('')}</div>`);
   },
   Text(ctx, b) {
@@ -413,8 +414,8 @@ function menuItemHtml(it, show, orderHref) {
   return `<article class="${cls(CN.menuItem, it.sold_out && CN.menuItemSoldOut)}" data-item="${attr(it.id)}" role="button" tabindex="0" aria-haspopup="dialog">${photo}<div><h4 class="${CN.menuName}">${esc(it.name)}</h4>${desc}${badges}${allergens}${sold}</div><div>${price}${add}</div></article>`;
 }
 
-function dateText(iso) {
-  try { return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; }
+function dateText(iso, ctx) {
+  try { return localeDateString(new Date(iso), { day: 'numeric', month: 'long', year: 'numeric' }, siteVenue(ctx.locations)); } catch { return ''; }
 }
 
 /**
@@ -547,7 +548,7 @@ export function renderPage(args) {
     const body = renderMarkdown(post.body_md);
     main = breadcrumbHtml(crumbs) + `<article class="${cls(CN.block, CN.post)}"><div class="${CN.inner}">` +
       (post.cover_url ? `<img class="${CN.postCover}" src="${attr(post.cover_url)}" alt="">` : '') +
-      `<h1>${esc(post.title)}</h1><div class="${CN.postMeta}">${esc([post.author, post.published_at && dateText(post.published_at)].filter(Boolean).join(' · '))}</div>` +
+      `<h1>${esc(post.title)}</h1><div class="${CN.postMeta}">${esc([post.author, post.published_at && dateText(post.published_at, ctx)].filter(Boolean).join(' · '))}</div>` +
       `<div class="${cls(CN.prose, CN.postBody)}">${body || empty('This post has no text yet.')}</div></div></article>`;
     ctx.h1Used = true;
     jsonld.push(blogPostingLd(post, snapshot, host));

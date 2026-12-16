@@ -8,9 +8,10 @@
 import { parse } from '@babel/parser';
 import { UK_WORDS } from '../../supabase/functions/_shared/venueWords.js';
 
-// Words with another everyday meaning, which a machine cannot tell apart: "main street", "£1 pound coins",
-// "collect points". They are on the list, and a person marks them.
-const NOT_CHECKED = new Set(['main', 'pound', 'pounds', 'collect', 'collected', 'collecting']);
+// Words with another everyday meaning, which a machine cannot tell apart: "main street" and "£1 pound coins".
+// They are on the list, and a person marks them. Every other word is checked, "collect points" included:
+// a line where the word means something else goes on the allowed list with the reason.
+const NOT_CHECKED = new Set(['main', 'pound', 'pounds']);
 const CHECKED = UK_WORDS.filter((w) => !NOT_CHECKED.has(w)).sort((a, b) => b.length - a.length);
 const esc = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '[ -]');
 const WORD = new RegExp(`(?<![A-Za-z0-9_\\-/.{])(${CHECKED.map(esc).join('|')}|VAT)(?![A-Za-z0-9_\\-/}])`, 'gi');
@@ -84,5 +85,43 @@ export function ukWordsIn(code, { ts = false } = {}) {
     }
   };
   walk(ast.program, null, false);
+  return found;
+}
+
+// ── Dates and times ──────────────────────────────────────────────────────────
+// A guest at a US venue reads 'Friday, December 18' and '7:30 PM'. The one place that knows is
+// supabase/functions/_shared/venueDates.js (src/lib/venueDates.js in the browser): localeDateString,
+// localeTimeString, dayLong, dayShort, hhmmText. This finds a date or a time written past it.
+const TIME_NAME = /^(time|startTime|start_time|endTime|end_time|collection_time|collectionTime|eventTime|event_time|opens_at|closes_at|open|close)$/;
+const UK_PATTERN = /\b(dd\/mm(\/yy(yy)?)?|d\/m\/y)\b/i;
+const nameOf = (n) => (n?.type === 'Identifier' ? n.name : (n?.type === 'MemberExpression' || n?.type === 'OptionalMemberExpression') && !n.computed ? n.property.name : '');
+
+/** Dates and times a file writes the UK's way, or the browser's, whatever the venue: [{ line, word, text }]. */
+export function ukFormatsIn(code, { ts = false } = {}) {
+  const ast = parse(code, { sourceType: 'module', allowReturnOutsideFunction: true, errorRecovery: true, plugins: ts ? ['typescript'] : ['jsx'] });
+  const lines = code.split('\n');
+  const found = [];
+  const add = (node, word) => found.push({ line: node.loc.start.line, word, text: lines[node.loc.start.line - 1].trim().slice(0, 220) });
+  const raw = (e) => {                                     // a bare time drawn as it is stored
+    if (!e) return;
+    if (e.type === 'LogicalExpression') { if (e.operator !== '&&') raw(e.left); raw(e.right); return; }
+    if (e.type === 'ConditionalExpression') { raw(e.consequent); raw(e.alternate); return; }
+    const call = e.type === 'CallExpression' && e.callee.type === 'MemberExpression' && nameOf(e.callee) === 'slice' ? e.callee.object : null;
+    const inner = call?.type === 'CallExpression' && call.callee.name === 'String' ? call.arguments[0] : call || e;
+    if (TIME_NAME.test(nameOf(inner))) add(e, 'raw time');
+  };
+  const walk = (node, parent) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) { for (const n of node) walk(n, parent); return; }
+    if (typeof node.type !== 'string') return;
+    if (node.type === 'StringLiteral' && node.value === 'en-GB' && !(parent?.type === 'ObjectProperty' && parent.key === node)) add(node, 'en-GB');
+    if ((node.type === 'StringLiteral' && UK_PATTERN.test(node.value)) || (node.type === 'JSXText' && UK_PATTERN.test(node.value))) add(node, 'dd/mm');
+    if ((node.type === 'CallExpression' || node.type === 'OptionalCallExpression') && /^toLocale(Date|Time)String$/.test(nameOf(node.callee))
+      && (!node.arguments[0] || nameOf(node.arguments[0]) === 'undefined' || node.arguments[0].type === 'ArrayExpression')) add(node, "the browser's own format");
+    if (node.type === 'TemplateLiteral' && parent?.type !== 'TaggedTemplateExpression') node.expressions.forEach(raw);
+    if (node.type === 'JSXExpressionContainer' && (parent?.type === 'JSXElement' || parent?.type === 'JSXFragment')) raw(node.expression);
+    for (const k of Object.keys(node)) if (!/^(loc|extra|start|end|leadingComments|trailingComments|innerComments)$/.test(k) && node[k] && typeof node[k] === 'object') walk(node[k], node);
+  };
+  walk(ast.program, null);
   return found;
 }

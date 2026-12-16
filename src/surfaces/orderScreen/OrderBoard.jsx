@@ -15,12 +15,11 @@
 
 import { useLayoutEffect, useRef, useState } from 'react';
 import {
-  channelLabel, courierLabel, DEFAULT_LABELS, DEFAULT_SETTINGS, DEFAULT_THEME,
+  channelLabel, courierLabel, DEFAULT_LABELS, DEFAULT_SETTINGS, DEFAULT_THEME, boardWords,
 } from '../../lib/orderScreen/orderScreenStatus';
 import {
   stageSize, splitSectionHeights, layoutSection, pageIndexAt, formatVenueTime, deriveBoardTheme,
 } from '../../lib/orderScreen/orderScreenLayout';
-import { activeWord, venueWordsIn } from '../../lib/venueWords';
 import { getActiveCurrencyCode } from '../../lib/currency';
 
 const FONT_STACK = "'Space Grotesk', 'Plus Jakarta Sans', system-ui, sans-serif";
@@ -106,6 +105,7 @@ function useBoxSize(ref, mode) {
 export default function OrderBoard({
   display, venueName = '', rows = [], nowMs, tz, lastUpdatedMs = null,
   offline = false, justReady = EMPTY_SET, mode = 'screen',
+  venue = getActiveCurrencyCode(),   // the venue's currency: the paired screen passes its own (null until read)
 }) {
   const rootRef = useRef(null);
   const { w: vw, h: vh } = useBoxSize(rootRef, mode);
@@ -119,10 +119,11 @@ export default function OrderBoard({
 
   const d = display || {};
   const theme = deriveBoardTheme({ ...DEFAULT_THEME, ...(d.theme || {}) }, DEFAULT_THEME);
-  // 5.12.310: our own words follow the venue's country; the venue's own typed labels are left as typed.
-  const labels = { ...DEFAULT_LABELS, ready: venueWordsIn(DEFAULT_LABELS.ready, ['collect'], getActiveCurrencyCode()), collected: activeWord(DEFAULT_LABELS.collected), ...(d.labels || {}) };
+  // 5.12.310: our own words follow the venue's country; a label or title the venue typed is left as typed.
+  const saved = { ...DEFAULT_LABELS, ...(d.labels || {}) };
+  const labels = Object.fromEntries(Object.entries(saved).map(([k, v]) => [k, boardWords(v, venue)]));
   const settings = { ...DEFAULT_SETTINGS, ...(d.settings || {}) };
-  const sections = Array.isArray(d.sections) ? d.sections : [];
+  const sections = (Array.isArray(d.sections) ? d.sections : []).map((s) => (s && boardWords(s.title, venue) !== s.title ? { ...s, title: boardWords(s.title, venue) } : s));
   const isPreview = mode === 'preview';
 
   const rootStyle = {

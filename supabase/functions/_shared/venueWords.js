@@ -47,7 +47,9 @@ export const WORD_PAIRS = Object.freeze([
   ['collect', 'pick up'],
   ['collected', 'picked up'],
   ['collecting', 'picking up'],
+  ['counter collect', 'counter pickup'],
   ['bill', 'check', 'bills', 'checks'],
+  ['basket', 'cart', 'baskets', 'carts'],   // Peter, 16 Dec 2026
   ['starter', 'appetizer', 'starters', 'appetizers'],
   ['main', 'entree', 'mains', 'entrees'],
   ['pudding', 'dessert', 'puddings', 'desserts'],
@@ -115,6 +117,21 @@ export function venueWord(uk, venue) {
 export function venueWordsIn(text, words, venue) {
   if (typeof text !== 'string' || !usWords(venue)) return text;
   return (words || []).reduce((line, w) => line.replace(new RegExp(`(^|[^A-Za-z{_])(${w})(?![A-Za-z}_])`, 'gi'), (_, before, typed) => before + venueWord(typed, venue)), text);
+}
+
+/** 'an appetizer' where a US word starts with a vowel; every other venue keeps the 'a' the line always had. */
+export function aOrAn(next, venue) {
+  return usWords(venue) && /^[aeiou]/i.test(String(next || '')) ? 'an' : 'a';
+}
+
+/**
+ * The order type a receipt prints when there is no table. A venue outside the US prints exactly what it
+ * did (the stored key, 'Drive thru' for drive-thru); a US venue's guest reads Pickup, To go, Dine in.
+ */
+const US_RECEIPT_TYPE = { collection: 'Pickup', takeaway: 'To go', 'dine-in': 'Dine in', delivery: 'Delivery', counter: 'Counter' };
+export function receiptOrderType(type, venue) {
+  if (type === 'drive-thru') return 'Drive thru';
+  return (usWords(venue) && US_RECEIPT_TYPE[type]) || type;
 }
 
 /** A line in UK words with the words that change marked [[like this]], for this venue. */
