@@ -8,7 +8,8 @@ export const CHANGELOG = [
       'US venues: on Positions and rates, a pay change set for a later date is now called a planned change, so it is not mixed up with the Schedule.',
       'US venues: the AI answers in US English. A company with UK and US sites keeps UK English, with US words for a US site.',
       'Workforce with a UK site and a US site open in two browser tabs: each tab now sends its own site\'s words, dates and phone format. Before, the last tab opened decided for both.',
-      'Each site shows its own words. No pay sum, accrual rule, export or saved record has changed, and nothing changes at a UK or Irish venue.',
+      'All venues: an AI action item about pay, labour cost or profit is now left out for anyone who may not see pay, in the list, the history and phone alerts. A shared Manager app phone is never sent one. Owners and managers see everything, as before.',
+      'Each site shows its own words. No pay sum, accrual rule, export or saved record has changed, and no word changes at a UK or Irish venue.',
     ],
   },
   {

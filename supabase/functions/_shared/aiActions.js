@@ -290,6 +290,24 @@ export function briefForLevel(body, level) {
   return { ...body, bullets, figures };
 }
 
+/**
+ * An action item as a person of this level may read it (5.12.311), by the brief's own pay words and level
+ * rule. For anyone who may not see pay (every level but 'full'): a note about pay is left out (null); any
+ * other item keeps its title and its buttons, and loses a why that names pay. Never changes the stored row.
+ */
+export function itemForLevel(item, level) {
+  if (!item || level === 'full') return item || null;
+  const pay = (t) => LABOUR_WORDS.test(String(t || ''));
+  if (item.kind === 'note') {
+    const lines = Array.isArray(item.payload?.display) ? item.payload.display : [];
+    return [item.title, item.why, ...lines].some(pay) ? null : item;
+  }
+  return pay(item.why) ? { ...item, why: '' } : item;
+}
+
+/** A list of items for this level: what is left out is not counted either. */
+export const itemsForLevel = (items, level) => (items || []).map((i) => itemForLevel(i, level)).filter(Boolean);
+
 /** The brief with no model: a venue with no sales and nothing waiting (it costs nothing). */
 export function plainBrief(f, venueName) {
   const bullets = [{ text: `No sales were recorded at ${venueName} on ${dayWords(f.report_day)}.`, labour: false }];

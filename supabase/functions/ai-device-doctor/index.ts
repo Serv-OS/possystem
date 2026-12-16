@@ -52,6 +52,7 @@ import {
   DOCTOR_AGENT, diagnoseVenue, needsClients, networkDue, expiresAt, COOL_OFF_MS, STUCK_WINDOW_MS, HEARTBEAT_FRESH_MS,
   doctorAutonomyOf, healPlan, healRow, statusView, checkNowWait, AUTONOMY_WORDS,
 } from '../_shared/deviceDoctor.js';
+import { itemsForLevel } from '../_shared/aiActions.js';
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-cron-key' };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
@@ -346,7 +347,8 @@ Deno.serve(async (req) => {
       for (const r of [printers, health, jobs, pend, hist]) if (r.error) throw new Error(r.error.message);
       const view = statusView({
         state: state.data || null, printers: printers.data ?? [], health: health.data ?? [], jobs: jobs.data ?? [],
-        pending: pend.data ?? [], history: hist.data ?? [], hasBinding: (bind.data ?? []).length > 0,
+        pending: itemsForLevel(pend.data, who.caller.level), history: itemsForLevel(hist.data, who.caller.level),   // 5.12.311: the pay rule, as every list of items
+        hasBinding: (bind.data ?? []).length > 0,
         autonomy: venue.orgId ? levels.level[String(venue.orgId)] : null, nowMs: Date.now(), timeZone: venue.clock.timeZone,
       });
       if (venue.orgId && levels.off.has(String(venue.orgId))) { view.level = 'off'; view.level_words = AUTONOMY_WORDS.off; }
