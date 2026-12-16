@@ -27,6 +27,7 @@ import { loadSiteRates } from './privateDetails';
 import { pinMessage } from './pinRules';
 import { personKey, payrollNumberPlan } from '../../supabase/functions/_shared/payrollEmployers.js';
 import { activeText, activeWord } from '../lib/venueWords.js';
+import { notTextedWords } from '../../supabase/functions/_shared/usTexts.js';
 import { siteCurrency } from '../lib/locationTime';
 import { fenceToSave } from '../../supabase/functions/_shared/venueDistance.js';
 
@@ -1315,14 +1316,21 @@ export async function sendAnnouncementSms(ann, staff, locationId, venueName) {
   const recipients = announcementRecipients(ann?.audience, staff);
   const reachable = recipients.filter(s => toE164(s.mobile, siteCurrency(locationId) || undefined));
   const noMobile = recipients.length - reachable.length;
-  const tally = { sent: 0, failed: 0, noMobile, total: recipients.length };
+  const tally = { sent: 0, failed: 0, noMobile, total: recipients.length, notTexted: '' };
   if (!reachable.length) return tally;
   const body = `${venueName ? `${venueName}: ` : ''}${ann?.body || ''}`;
   // In parallel — a 30-person team sent one at a time is 30× a single send's latency.
   const results = await Promise.allSettled(reachable.map(s =>
     sendStaffSms(s.mobile, body, locationId, 'announcement', ann?.id || null)
   ));
-  results.forEach(r => { if (r.status === 'fulfilled' && r.value?.ok) tally.sent++; else tally.failed++; });
+  // A US person who has not turned texts on is named to the manager, not counted as a fault.
+  const refused = [];
+  results.forEach((r, i) => {
+    if (r.status === 'fulfilled' && r.value?.ok) { tally.sent++; return; }
+    const error = r.status === 'rejected' ? r.reason?.message : null;
+    if (notTextedWords([{ name: reachable[i].name, error }])) refused.push({ name: reachable[i].name, error }); else tally.failed++;
+  });
+  tally.notTexted = notTextedWords(refused);
   return tally;
 }
 

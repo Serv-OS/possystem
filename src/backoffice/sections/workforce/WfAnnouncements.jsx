@@ -122,6 +122,8 @@ export default function WfAnnouncements({ ctx, staff, roles, sections, settings,
       const r = await wf.sendAnnouncementSms({ ...saved, audience, body: text }, staff, ctx?.locationId, venue);
       if (!r.total) {
         showToast('Announcement posted, but no-one matches this audience — nobody was texted', 'error');
+      } else if (r.notTexted) {
+        showToast(`Announcement posted · texted ${r.sent}${r.failed ? `, ${r.failed} failed` : ''}. ${r.notTexted}`, 'info');
       } else if (r.failed) {
         showToast(`Announcement posted · texted ${r.sent}, ${r.failed} failed`, 'error');
       } else if (!r.sent) {

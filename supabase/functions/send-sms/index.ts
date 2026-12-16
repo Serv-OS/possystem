@@ -24,7 +24,9 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { secondStepRefusal } from '../_shared/second-step.ts';
-import { smsFrom, opsVenueCurrency } from '../_shared/smsSender.ts';
+import { smsFrom, opsVenueCurrency, SMS_FROM_US } from '../_shared/smsSender.ts';
+import { usTextAllowed, usTextRefusal, US_STAFF_TEXTS_ON, TWILIO_STOPPED, STAFF_STOPPED_WORDS, STAFF_STOPPED_CODE } from '../_shared/usTexts.js';
+import { isStaffText, staffTextBody, staffTextConsent, saveStopped } from '../_shared/staffTexts.js';
 import { withStopWords } from '../_shared/regionPack.js';
 import { toE164 as regionE164 } from '../_shared/regionPack.js';
 
@@ -52,6 +54,7 @@ interface SmsRequest {
   location_id: string;
   type?: string;
   reference_id?: string;
+  order_source?: string;   // where the order was placed; read only from our own server (service role)
 }
 
 // Caller must be authenticated: the service-role key (internal edge-fn calls)
@@ -97,10 +100,27 @@ Deno.serve(async (req) => {
 
   // Truncate message to Twilio max (1600 chars)
   // 5.12.262: a US venue's text ends with how to opt out (room is kept for it inside the 1600).
-  const message = withStopWords(body.message.slice(0, 1570), venueCurrency);
+  let message = withStopWords(body.message.slice(0, 1570), venueCurrency);
 
   // 5.12.212: a US venue's texts go out from the US number, every other venue's from the UK one.
   const fromNumber = smsFrom(venueCurrency, phone) || FROM_NUMBER;
+
+  // The US number is registered for online order texts, and for staff who checked the box in the staff app once
+  // that part is approved (_shared/usTexts.js). Anything else is not sent, costs nothing, and is in the log
+  // with why. The order's source counts only from our own server; a person's yes is read here, never sent in.
+  const staffText = !!SMS_FROM_US && fromNumber === SMS_FROM_US && isStaffText(body.type);
+  if (staffText) message = withStopWords(staffTextBody(body.message.slice(0, 1550)), venueCurrency || 'USD');
+  const staffConsent = staffText && US_STAFF_TEXTS_ON ? await staffTextConsent(sb, body.location_id, phone) : false;
+  const fromServer = (req.headers.get('Authorization') ?? '').replace('Bearer ', '').trim() === SERVICE_ROLE;
+  if (!usTextAllowed({ from: fromNumber, usFrom: SMS_FROM_US, type: body.type || 'custom', source: fromServer ? (body.order_source || null) : null, staffConsent })) {
+    const no = usTextRefusal({ type: body.type || 'custom' });
+    const { error: logErr } = await sb.from('sms_messages').insert({
+      location_id: body.location_id, to_number: phone, from_number: fromNumber, message, type: body.type || 'custom',
+      reference_id: body.reference_id || null, status: 'failed', error: no.error,
+    });
+    if (logErr) console.error('[send-sms] audit insert error:', logErr);
+    return json(no, 409);
+  }
 
   // Insert audit row
   const { data: row, error: insertErr } = await sb
@@ -149,6 +169,11 @@ Deno.serve(async (req) => {
           status: 'failed',
           error: errorMsg,
         }).eq('id', auditId);
+      }
+      // A member of staff replied STOP: their yes becomes a no, so the staff app and the manager see it.
+      if (staffText && Number(result?.code) === TWILIO_STOPPED) {
+        await saveStopped(sb, phone);
+        return json({ error: STAFF_STOPPED_WORDS, code: STAFF_STOPPED_CODE, id: auditId }, 409);
       }
       return json({ error: `SMS send failed: ${errorMsg}`, id: auditId }, 502);
     }
