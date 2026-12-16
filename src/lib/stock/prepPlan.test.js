@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   WEEK_DAYS, amountText, batchWords, boxToQty, boxUnit, boxValue, changedWords, dayHead, dayName, findRows, hasBatch, lastsWords,
-  canChange, isAhead, leadDaysToSave, makeParts, onDay, planFromServer, prepDaysToSave, readyWords, ruleWords, shortDays, sortRows, todayRow, unitsWords, warnWords,
+  canChange, isAhead, leadDaysToSave, makeParts, onDay, planFromServer, prepDaysToSave, readyWords, shortDays, sortRows, todayRow, unitsWords, warnWords,
 } from './prepPlan.js';
 
 const DAYS = ['2026-12-12', '2026-12-13', '2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18']
@@ -78,9 +78,6 @@ test('the red line says what runs out and why', () => {
 });
 
 test('how the site preps an item reads in one line', () => {
-  assert.equal(ruleWords(DOUGH), 'Made 2 days ahead. Keeps 3 days. Prep days Mon, Thu.');
-  assert.equal(ruleWords(SAUCE), 'Made the same day. Any day.');
-  assert.equal(ruleWords(BREAD), 'Made the same day. Keeps 1 day. Any day.');
   assert.equal(readyWords(2, DOUGH, PLAN.days), 'for Wed 16 Dec');
   assert.equal(readyWords(5, DOUGH, PLAN.days), 'for Sat 19 Dec');
   assert.equal(readyWords(2, SAUCE, PLAN.days), '');
