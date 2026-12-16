@@ -23,6 +23,7 @@ import { partDayOptions, cleanPerDay, weekChoices, weekProblem, upcomingPatterns
 import { workweekStartDow } from '../_shared/venueDates.js';
 // 5.12.177 (Mozz feedback, 30 Nov 2026): several people can ask for one open shift; a manager picks.
 import { placeWords } from '../_shared/openShiftApplicants.js';
+import { venueText } from '../_shared/venueWords.js';
 
 type Admin = any;
 type Venue = { id: string; name: string; currency: string; timezone: string; country: string; todayIso: string; nowMin: number };
@@ -287,9 +288,9 @@ export async function handleSwapAction(admin: Admin, staff: any, action: string,
     const { data: vs0 } = await admin.from('wf_venue_settings').select('settings').eq('location_id', staff.location_id).maybeSingle();
     const settings0 = (vs0 as any)?.settings ?? {};
     const changesFrom = await availabilityChangeDate(admin, staff, v0, settings0);
-    if (!changesFrom) return err(500, 'Could not work out the next rota period');
+    if (!changesFrom) return err(500, venueText('Could not work out the next [[rota]] period', v0.currency));
     const week = body.week_start ? String(body.week_start).slice(0, 10) : changesFrom;
-    const weekBad = weekProblem(week, changesFrom);
+    const weekBad = weekProblem(week, changesFrom, v0.currency);
     if (weekBad) return err(400, weekBad);
     const { data: rows } = await admin.from('wf_availability').select('id, week_start').eq('staff_id', staff.id).limit(200);
     const same = (rows ?? []).find((r: any) => r.week_start === week);
@@ -338,7 +339,7 @@ export async function handleSwapAction(admin: Admin, staff: any, action: string,
     }
     const { data: r, error } = await admin.rpc('wf_shift_claim', { p_staff_id: staff.id, p_shift_id: shiftId });
     if (error) return err(500, error.message);
-    if (!r?.ok) return err(409, problemText(r?.code), r?.code);
+    if (!r?.ok) return err(409, problemText(r?.code, 'staff', v.country), r?.code);
     const { data: shRow } = await admin.from('wf_shifts').select(SHIFT_COLS).eq('id', shiftId).maybeSingle();
     const sh = mapShift(shRow);
     await auditSwap(admin, staff, r.outcome === 'assigned' ? 'swap.claimed' : 'swap.claim_requested', r.request_id, { shift_id: shiftId, outcome: r.outcome, from_staff_id: r.from_staff_id || null });
@@ -353,7 +354,7 @@ export async function handleSwapAction(admin: Admin, staff: any, action: string,
         await admin.from('activity_events').insert({
           location_id: staff.location_id, kind: 'staff', severity: 'info',
           title: `${staff.name} asked for the shift ${shiftWords(sh, v.country)}${place > 1 ? ` (${placeWords(place)} to ask)` : ''}`,
-          body: place ? 'Pick who gets it in Back Office (Workforce, Rota) or the Manager app (Team).' : 'Approve or decline it in Back Office (Workforce, Rota) or the Manager app (Team).',
+          body: venueText(place ? 'Pick who gets it in Back Office (Workforce, [[Rota]]) or the Manager app (Team).' : 'Approve or decline it in Back Office (Workforce, [[Rota]]) or the Manager app (Team).', v.currency),
           ref_type: 'wf_swap_requests', ref_id: String(r.request_id), actor_name: `${staff.name} (staff app)`,
         });
       } catch { /* best effort */ }
@@ -368,7 +369,7 @@ export async function handleSwapAction(admin: Admin, staff: any, action: string,
     if (!UUID.test(shiftId) || (to && !UUID.test(to))) return err(400, 'Pick a shift');
     const { data: r, error } = await admin.rpc('wf_shift_drop', { p_staff_id: staff.id, p_shift_id: shiftId, p_to_staff_id: to, p_note: String(body.note || '').slice(0, 300) || null });
     if (error) return err(500, error.message);
-    if (!r?.ok) return err(409, problemText(r?.code), r?.code);
+    if (!r?.ok) return err(409, problemText(r?.code, 'staff', v.country), r?.code);
     const { data: shRow } = await admin.from('wf_shifts').select(SHIFT_COLS).eq('id', shiftId).maybeSingle();
     const sh = mapShift(shRow);
     await auditSwap(admin, staff, r.kind === 'offer' ? 'swap.offered' : 'swap.dropped', r.request_id, { shift_id: shiftId, to_staff_id: to });
@@ -388,14 +389,14 @@ export async function handleSwapAction(admin: Admin, staff: any, action: string,
   if (action === 'swap_cancel') {
     const { data: r, error } = await admin.rpc('wf_swap_cancel', { p_staff_id: staff.id, p_request_id: requestId });
     if (error) return err(500, error.message);
-    if (!r?.ok) return err(409, problemText(r?.code), r?.code);
+    if (!r?.ok) return err(409, problemText(r?.code, 'staff', v.country), r?.code);
     await auditSwap(admin, staff, 'swap.cancelled', requestId, { outcome: r.outcome });
     return { status: 200, body: { ok: true, outcome: r.outcome } };
   }
   // swap_decline
   const { data: r, error } = await admin.rpc('wf_swap_decline', { p_staff_id: staff.id, p_request_id: requestId });
   if (error) return err(500, error.message);
-  if (!r?.ok) return err(409, problemText(r?.code), r?.code);
+  if (!r?.ok) return err(409, problemText(r?.code, 'staff', v.country), r?.code);
   await auditSwap(admin, staff, 'swap.offer_declined', requestId, { from_staff_id: r.from_staff_id });
   if (r.from_staff_id && r.shift_id) {
     const [{ data: owner }, { data: shRow }] = await Promise.all([

@@ -18,6 +18,7 @@ import { cleanAnswers, normaliseQuestions, scoreOf, weekStartIso } from './check
 import { getVenueClock, getLocationConfig, ymdInTz, minutesInTz } from '../locationTime';
 import { businessDayOf, businessDayWindow, dayStartMinutes, isYmd, addDays as addYmd } from '../../../supabase/functions/_shared/businessDay.js';
 import { buildScheduleCtx } from '../scheduleCtx';
+import { activeText } from '../venueWords.js';
 
 export const NOT_SET_UP = 'Head office is not set up in the database yet. Ask ServOS to run migration 20261130a.';
 const NOT_LIVE = 'This needs a live connection to ServOS.';
@@ -494,7 +495,7 @@ export async function setDepositStatus(deposit, status, orgId, byName = null) {
   if (status === 'cancelled') {
     const back = await addSafeMovements([{ location_id: deposit.location_id, business_date: deposit.business_date, kind: 'adjustment', amount: Math.abs(Number(deposit.amount)),
       ref_kind: 'deposit', ref_id: `${deposit.id}:cancel`, note: `Deposit ${deposit.bag_reference || ''} cancelled, cash back in the safe`.replace('  ', ' ') }], orgId, byName);
-    if (back.error) return { data, error: back.error, absent: false, message: 'The deposit was cancelled but the cash did not go back on the ledger. Add an adjustment.' };
+    if (back.error) return { data, error: back.error, absent: false, message: activeText('The deposit was [[cancelled]] but the cash did not go back on the ledger. Add an adjustment.') };
   }
   return ok(data);
 }

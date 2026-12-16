@@ -21,6 +21,7 @@ import {
   page, card, mono, accBtn, btn, field, lbl, th, td, disabled, exactMoney, pct, num, dateText, addDays, NA,
   PageHead, SectionHead, Chip, AbsentCard, AmberLine, GreenLine, LoadingLine, TabRow, Field, hqHandoff,
 } from './hqUi';
+import { activeWord, venueText, venueWord } from '../../../lib/venueWords.js';   // 5.12.311: UK and US words
 
 export const NUMBER_KEYS = ['net_sales', 'cogs', 'labour', 'projected_lunch', 'projected_dinner', 'projected_late', 'reviews_count', 'review_rating', 'turnover_pct', 'morale_score', 'hires_needed'];
 // The form's boxes: the plain ones plus one per service period (`part:<key>`, added as the periods arrive).
@@ -77,7 +78,7 @@ export default function HqNumbers({ hq }) {
       <div style={{ ...card, padding: 0, overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 900 }}>
           <thead><tr>
-            <th style={th}>Site</th><th style={th}>Date</th><th style={th}>Net sales</th><th style={th}>COGS</th><th style={th}>Labour</th><th style={th}>Prime</th>
+            <th style={th}>Site</th><th style={th}>Date</th><th style={th}>Net sales</th><th style={th}>COGS</th><th style={th}>{activeWord('Labour')}</th><th style={th}>Prime</th>
             <th style={th}>Morale</th><th style={th}>Hires</th><th style={th}>Rating</th><th style={th}>Source</th>
           </tr></thead>
           <tbody>
@@ -174,13 +175,13 @@ function LogDay({ hq, recent, onSaved }) {
     if (!siteId || !date) return undefined;
     let live = true;
     const fallbackMoney = (n) => exactMoney(n, hq.currency, 2);
-    const failed = (words) => { if (live) setSys({ key, fields: systemFields({ ymd: date, money: fallbackMoney }), problems: [words], demoLeftOut: false, today: null, currency: null }); };
+    const failed = (words) => { if (live) setSys({ key, fields: systemFields({ ymd: date, money: fallbackMoney, venue: hq.currency }), problems: [words], demoLeftOut: false, today: null, currency: null }); };
     fetchSystemDay(siteId, date).then((r) => {
       if (!live) return;
       if (r.error || !r.data) { failed(r.message || 'The system figures could not be read.'); return; }
       const d = r.data;
       const cur = d.currency || hq.currency;
-      setSys({ key, fields: systemFields({ ...d, ymd: date, money: (n) => exactMoney(n, cur, 2) }), problems: d.problems || [], demoLeftOut: d.demoLeftOut, today: d.today, currency: cur });
+      setSys({ key, fields: systemFields({ ...d, ymd: date, money: (n) => exactMoney(n, cur, 2), venue: cur }), problems: d.problems || [], demoLeftOut: d.demoLeftOut, today: d.today, currency: cur });
     }, () => failed('The system figures could not be read.'));
     return () => { live = false; };
   }, [siteId, date, key, hq.currency]);
@@ -213,7 +214,7 @@ function LogDay({ hq, recent, onSaved }) {
     const one = partsFig ? { value: partsFig.value?.[p.key]?.amount ?? null, source: partsFig.source, words: '' } : null;
     return <SysBox key={k} label={p.start ? `${p.name} (${p.start} to ${p.end})` : p.name} sys={one} value={form[k] ?? ''} onChange={set(k)} format={money} />;
   };
-  const partsNote = partsFig ? `${partsFig.words}${partsFig.total ? ' Change the forecast itself on the rota or under Purchasing, Forecast; type here only to override one period.' : ''}` : null;
+  const partsNote = partsFig ? `${partsFig.words}${partsFig.total ? venueText(' Change the forecast itself on the [[rota]] or under Purchasing, Forecast; type here only to override one period.', currency) : ''}` : null;
 
   return (
     <div style={{ display: 'grid', gap: 12 }}>
@@ -228,7 +229,7 @@ function LogDay({ hq, recent, onSaved }) {
         Each box shows what ServOS already knows for this site and day, and where it came from. Leave a box blank to keep that figure. Type in a box only to override it; the scorecard tags an override.
       </div>
       <Group title="Prime cost inputs" note={sys.demoLeftOut ? 'Demo sales are left out, the same as the reports.' : null}>
-        {box('net_sales', 'Net sales', money)}{box('cogs', 'COGS', money)}{box('labour', 'Labour', money)}
+        {box('net_sales', 'Net sales', money)}{box('cogs', 'COGS', money)}{box('labour', venueWord('Labour', currency), money)}
         <div style={{ alignSelf: 'end', fontSize: 17, color: prime === null ? 'var(--t4)' : 'var(--t1)', fontWeight: 600 }}>
           {prime === null ? 'Prime cost needs all three' : `Prime cost reads ${prime}%`}
         </div>

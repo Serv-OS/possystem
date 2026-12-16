@@ -8,6 +8,7 @@
 
 import { useEffect, useState } from 'react';
 import { supabase, getActiveLocationSync } from '../../lib/supabase';
+import { activeWordsIn } from '../../lib/venueWords.js';
 
 const usd = (n) => `$${(Number(n) || 0).toFixed(2)}`;
 
@@ -95,7 +96,7 @@ export default function AiUsagePanel({ onClose }) {
             <div style={h}>Where it went</div>
             {s.by_feature.length === 0 && <div style={small}>No AI used yet this month.</div>}
             {s.by_feature.map((f) => (
-              <div key={f.feature} style={row}><span>{f.label} <span style={{ color: 'var(--t3)' }}>· {f.calls} requests</span></span><b>{usd(f.usd)}</b></div>
+              <div key={f.feature} style={row}><span>{activeWordsIn(f.label, ['rota'])} <span style={{ color: 'var(--t3)' }}>· {f.calls} requests</span></span><b>{usd(f.usd)}</b></div>
             ))}
             {s.by_location.length > 1 && (
               <>

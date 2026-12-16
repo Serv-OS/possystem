@@ -14,6 +14,7 @@ import { localeDateString, timeText, zoneOr, setActiveTimezone } from '../lib/ve
 import { setActiveCurrency } from '../lib/currency';
 import { Icon } from '../components/ServOSIcons';
 import CashTipsStep from '../components/CashTipsStep';
+import { activeText } from '../lib/venueWords.js';
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'];
 // Punches are stored UTC (the edge fn uses toISOString) — render in the VENUE tz, not the device's
@@ -30,7 +31,7 @@ const mkGet = () => { try { return JSON.parse(localStorage.getItem(MK) || '{}');
 const mkSet = o => { try { localStorage.setItem(MK, JSON.stringify(o)); } catch { /* */ } };
 function mockClock(action, pin, staffMembers) {
   const m = (staffMembers || []).find(s => s.pin && String(s.pin) === String(pin));
-  if (!m) { const e = new Error('PIN not recognised'); e.code = 404; throw e; }
+  if (!m) { const e = new Error(activeText('PIN not [[recognised]]')); e.code = 404; throw e; }
   const who = { name: m.name, initials: m.initials || (m.name || '?').slice(0, 2).toUpperCase(), color: m.color || '#15C26A', role: m.role };
   const all = mkGet(); const cur = all[m.id] || { state: 'out' };
   const now = new Date().toISOString();
@@ -124,7 +125,7 @@ export default function TimeClockSurface() {
         if (resetTimer.current) clearTimeout(resetTimer.current);
         resetTimer.current = setTimeout(() => { setSession(null); setFlash(null); setPin(''); }, 60_000);
       } catch (e) {
-        setShake(true); setError(e.code === 404 ? 'PIN not recognised' : (e.message || 'Error'));
+        setShake(true); setError(e.code === 404 ? activeText('PIN not [[recognised]]') : (e.message || 'Error'));
         setTimeout(() => setShake(false), 500);
         setPin('');
       } finally { setBusy(false); }

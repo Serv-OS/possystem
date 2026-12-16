@@ -89,6 +89,7 @@ test('Owner app line words: the day or the period, one person or people, never i
   const ho = { today: 300, period: 700, people: 2, shared: false };
   assert.deepEqual(headOfficeLineView(ho, true), { amount: 300, words: '2 people · not in labour %' });
   assert.deepEqual(headOfficeLineView({ ...ho, people: 1 }, false), { amount: 700, words: '1 person · not in labour %' });
+  assert.equal(headOfficeLineView(ho, true, 'USD').words, '2 people · not in labor %');
   assert.equal(headOfficeLineView(null, true), null);
   assert.equal(headOfficeLineView(undefined, false), null);
 });
@@ -115,7 +116,7 @@ test('wiring: settings for UK and US, the form writes only while on, the rota, p
   assert.doesNotMatch(sp, /pickClockTarget\(\{ now: Date\.now\(\), records: ctx\.records/, 'clock in never targets a head office record');
   assert.match(read('supabase/functions/staff-portal/openShifts.ts'), /return err\(409, HEAD_OFFICE_SHIFT_WORDS, 'head_office'\)/);
   assert.match(read('src/surfaces/TimeClockSurface.jsx'), /s\.state === 'out' && !s\.headOffice && <BigBtn icon="clock" label="Clock in"/);
-  assert.match(read('src/surfaces/OwnerSurface.jsx'), /headOfficeLineView\(r\?\.head_office, rv\.period === 'today'\)/);
+  assert.match(read('src/surfaces/OwnerSurface.jsx'), /headOfficeLineView\(r\?\.head_office, rv\.period === 'today', cur\)/);
   // 5.12.57: the staff app shows the words instead of a Clock in button (no location prompt first).
   const card = read('src/staff/ClockCard.jsx');
   assert.match(card, /\{!onShift && !state\?\.head_office && \(/);

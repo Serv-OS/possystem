@@ -65,6 +65,7 @@ import ManagerShopBuy from './ManagerShopBuy';
 import ManagerCloseDown from './ManagerCloseDown';
 import ManagerForecastEdit from './ManagerForecastEdit';
 import ManagerKitchenCentral from './ManagerKitchenCentral';
+import { venueWordsIn } from '../../lib/venueWords.js';
 
 // accepted: the snapshot lists open orders only, so an accepted goods in record on one is a receive whose stock
 // is booked but whose order did not finish (15 Dec 2026, review: it said Arrived, as if it were done)
@@ -150,7 +151,7 @@ export default function ManagerKitchen({ ctx }) {
     const r = await managerRaisePO(loc, poPin, { supplierId: lines[0]?.supplierId || null, supplierName: sup, lines: order });
     setPoBusy(false);
     if (r?.ok) { setPoDone((d) => ({ ...d, [sup]: { reference: r.reference, expectedDate: r.expected_date || null, subtotal: r.subtotal, words: raiseWords(r, { supplier: sup }), waiting: !!r.needs_approval } })); setPoFor(null); refreshSnap?.(); }
-    else if (isPinErr(r?.error)) { setPoPin(''); setPoEntry(''); setPoErr(r?.error || 'PIN not recognised'); }
+    else if (isPinErr(r?.error)) { setPoPin(''); setPoEntry(''); setPoErr(venueWordsIn(r?.error || 'PIN not recognised', ['recognised'], snap?.money?.currency)); }
     else setPoErr(r?.error || 'Could not raise the order');
   };
 
@@ -233,7 +234,7 @@ export default function ManagerKitchen({ ctx }) {
         : `Received ${r.received} line${r.received === 1 ? '' : 's'}: stock and costs updated${r.shorted && r.balance_reference ? `, balance order ${r.balance_reference} raised for ${r.shorted} short line${r.shorted === 1 ? '' : 's'}` : ''}${r.invoice_id ? ', note kept on the order' : ''}.${r.balance_error ? ` ${r.balance_error}` : ''}${r.not_coming_count ? ' The packs not coming are on a credit request, not on order.' : ''}${r.kept_words ? ` ${r.kept_words}` : ''}`;
       setRecvDone((m) => ({ ...m, [d.id]: msg })); setDelOpen(null); refreshSnap?.();
     } else if (r?.stock_booked) setRecvErr(r.error || 'The stock is booked but the order is not updated. Press Receive again now.');   // never read as a PIN refusal (a line may be called Spinach)
-    else if (isPinErr(r?.error)) { setPoPin(''); setPoEntry(''); setRecvErr(r?.error || 'PIN not recognised'); }
+    else if (isPinErr(r?.error)) { setPoPin(''); setPoEntry(''); setRecvErr(venueWordsIn(r?.error || 'PIN not recognised', ['recognised'], snap?.money?.currency)); }
     else setRecvErr(r?.error || 'Could not receive the order');
   };
 

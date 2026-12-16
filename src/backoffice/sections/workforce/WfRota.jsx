@@ -29,6 +29,8 @@ import { plannedPremium } from '../../../../supabase/functions/_shared/payPremiu
 import { activeCountry, activeRegionPack } from '../../../lib/regionPack';
 import { mapLinkedShifts, otherSiteClash, otherSiteClashWords, weekHoursLine, asRuleShifts } from '../../../staff/crossSiteRota';
 import { dayTotals, weekTotals, personWeek, hoursWords } from '../../../staff/rotaTotals';
+import { activeText, activeWord, activeWordsIn, venueText } from '../../../lib/venueWords.js';   // 5.12.311: UK and US words
+import { getActiveCurrencyCode } from '../../../lib/currency';
 
 const GRP_ORDER = ['mgmt', 'bar', 'floor', 'kitchen', 'door'];
 
@@ -86,7 +88,7 @@ function ShiftModal({ staff, staffOptions, presetSectionId, day, shift, sections
             <div style={{ fontSize: 16, fontWeight: 700 }}>{shift ? 'Edit shift' : 'Add shift'}</div>
             <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>
               {picking
-                ? <>{sections.find(s => s.id === presetSectionId)?.name || 'Rota'} · {day.label} {day.dom}</>
+                ? <>{sections.find(s => s.id === presetSectionId)?.name || activeWord('Rota')} · {day.label} {day.dom}</>
                 : <>{staff.name} · {day.label} {day.dom}</>}
             </div>
           </div>
@@ -176,7 +178,7 @@ function TemplatesModal({ templates, sections, onSave, onClose, saving, defaultB
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
           <div>
             <div style={{ fontSize: 16, fontWeight: 700 }}>Standard shifts</div>
-            <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>Presets you can drop onto the rota in one tap.</div>
+            <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>Presets you can drop onto the {activeWord('rota')} in one tap.</div>
           </div>
           <button className="btn btn-ghost btn-sm" onClick={onClose}><Icon name="close" size={14} /></button>
         </div>
@@ -215,7 +217,7 @@ function TemplatesModal({ templates, sections, onSave, onClose, saving, defaultB
                   {sections.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </select>
               </div>
-              <div style={{ gridColumn: '1 / -1' }}><label style={labelStyle}>Colour</label>
+              <div style={{ gridColumn: '1 / -1' }}><label style={labelStyle}>{activeWord('Colour')}</label>
                 <div style={{ display: 'flex', gap: 8 }}>
                   {TPL_COLOURS.map(c => (
                     <button key={c} onClick={() => setForm(f => ({ ...f, color: c }))}
@@ -253,7 +255,7 @@ function CopyShiftModal({ source, staff, wk, shifts, otherShifts = [], timeOff, 
   const target = staff.find(s => s.id === staffId);
   // 5.12.38: a shift at one of their other sites blocks the copy the same way.
   const clash = findClash(shifts, staffId, dateIso, source.start, source.finish) || otherSiteClash(otherShifts, staffId, dateIso, source.start, source.finish);
-  const warnings = useMemo(() => clashWarnings({ staffName: target?.name, staffId, dateIso, timeOff, availability: avail }), [target, staffId, dateIso, timeOff, avail]);
+  const warnings = useMemo(() => clashWarnings({ staffName: target?.name, staffId, dateIso, timeOff, availability: avail, venue: getActiveCurrencyCode() }), [target, staffId, dateIso, timeOff, avail]);
 
   return (
     <div className="modal-back" onClick={e => e.target === e.currentTarget && onClose()}>
@@ -314,7 +316,7 @@ function CopyWeekModal({ wk, shiftCount, onCopy, onClose, saving }) {
           <button className="btn btn-ghost btn-sm" onClick={() => setTarget(addWeeks(target.startIso, 1))}><Icon name="chevron" size={14} /></button>
         </div>
         <div style={{ marginTop: 14, padding: '10px 12px', background: 'var(--inset)', border: '1px solid var(--inset-border)', borderRadius: 10, fontSize:15, color: 'var(--t2)', lineHeight: 1.6 }}>
-          Copies <b>{shiftCount}</b> shift{shiftCount === 1 ? '' : 's'} as <b>drafts</b> — publish when ready. Shifts that would overlap an existing shift, or belong to someone who has left, are skipped. Holiday or availability clashes are flagged, not blocked.
+          Copies <b>{shiftCount}</b> shift{shiftCount === 1 ? '' : 's'} as <b>drafts</b> — publish when ready. Shifts that would overlap an existing shift, or belong to someone who has left, are skipped. {activeWord('Holiday')} or availability clashes are flagged, not blocked.
         </div>
         {same && <div style={{ marginTop: 10, fontSize:15, color: 'var(--amber)' }}>Pick a different week.</div>}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 18 }}>
@@ -424,7 +426,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
       // shows or a person displayed as "Completed" gets blocked here.
       setOnbCases((ob || []).map(c => normalizeCase(c, (staff || []).find(m => m.id === c.staffId))));
     } catch (e) {
-      showToast('Could not load the rota: ' + e.message, 'error');
+      showToast(activeText('Could not load the [[rota]]: ') + e.message, 'error');
     } finally {
       setLoading(false);
     }
@@ -518,7 +520,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
   );
   const warningsFor = useCallback(
     (person, day) => {
-      const out = clashWarnings({ staffName: person.name, staffId: person.id, dateIso: day.iso, timeOff, availability: avail });
+      const out = clashWarnings({ staffName: person.name, staffId: person.id, dateIso: day.iso, timeOff, availability: avail, venue: getActiveCurrencyCode() });
       const line = weekLineFor(person);
       return line ? [...out, line] : out;
     },
@@ -597,7 +599,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
       const saved = await wf.saveShift(next, ctx.locationId, ctx.orgId);
       setShifts(prev => [...prev.filter(x => x.id !== next.id), saved]);
       setOpenEditing(null);
-      showToast(existing ? 'Open shift saved' : 'Open shift added as a draft. Publish the rota to put it up for grabs', 'success');
+      showToast(existing ? 'Open shift saved' : activeText('Open shift added as a draft. Publish the [[rota]] to put it up for grabs'), 'success');
     } catch (e) {
       showToast('Save failed: ' + e.message, 'error');
       reload(wk);
@@ -621,9 +623,9 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
     try {
       const res = await wf.decideSwap(ctx.locationId, req.id, decision);
       const others = Number(res?.notPicked) || 0;
-      showToast(decision !== 'approved' ? 'Declined. Nothing changed on the rota'
+      showToast(decision !== 'approved' ? activeText('Declined. Nothing changed on the [[rota]]')
         : others ? `Picked. ${staffById[req.toStaffId]?.name || 'Your pick'} is on the shift. ${others === 1 ? 'The other person was' : `The other ${others} people were`} told they did not get it`
-        : 'Approved. The rota is updated and both people are texted', 'success');
+        : activeText('Approved. The [[rota]] is updated and both people are texted'), 'success');
     } catch (e) {
       showToast(e.message || 'Could not save that decision', 'error');
     } finally {
@@ -633,7 +635,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
   }
 
   /** Text everyone who could take each newly published open shift (the same rules as the claim). */
-  async function textOpenShifts(ids) {
+  async function textOpenShifts(ids, country = activeCountry()) {
     const fresh = shifts.filter(s => ids.includes(s.id) && !s.staffId);
     if (!fresh.length) return 0;
     // The VENUE's clock, never the browser's: a manager in California publishing a Leeds rota.
@@ -643,7 +645,6 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
     const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: venueTzNow, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
       .formatToParts(new Date()).map(x => [x.type, x.value]));
     const todayIso = `${parts.year}-${parts.month}-${parts.day}`, nowMin = Number(parts.hour) * 60 + Number(parts.minute);
-    const country = activeCountry();
     const people = (staff || []).map(p => ({ id: p.id, name: p.name, mobile: p.mobile, status: p.status || 'active', roleKey: p.role, locationId: ctx.locationId }));
     const sent = new Set();
     let n = 0;
@@ -837,7 +838,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
         if (onboardingBlock(s.staffId)) { skipped++; continue; }     // onboarding gate
         const dateIso = target.days[idx].iso;
         if (findClash(working, s.staffId, dateIso, s.start, s.finish)) { skipped++; continue; }
-        if (clashWarnings({ staffName: person.name, staffId: s.staffId, dateIso, timeOff, availability: avail }).length) warned++;
+        if (clashWarnings({ staffName: person.name, staffId: s.staffId, dateIso, timeOff, availability: avail, venue: getActiveCurrencyCode() }).length) warned++;
         const role = roles.map[person.role];
         const { rate, source } = resolveRateOn(person, role, dateIso, rateChanges);
         const hours = Math.max(0, hoursOf(s.start, s.finish) - (s.breakMins || 0) / 60);
@@ -887,6 +888,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
 
   async function publish() {
     if (!draftIds.length && !rotaChanges.length) { showToast('No draft shifts or changes to publish', 'info'); return; }
+    const country = activeCountry();   // read once, before anything is sent: every text and email below is this site's
     setPublishing(true);
     if (draftIds.length) {
     // PHASE 1 — the server-side publish, on its own, and it THROWS now.
@@ -919,7 +921,6 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
       const published = shifts.map(s => draftIds.includes(s.id) ? { ...s, status: 'published' } : s).filter(s => s.status === 'published');
       const dayLabel = iso => new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }); // batch 8 ok: the UK words; a US venue reads shiftWords(x, 'US') below
       // 5.12.57: a US venue's rota reads its own way: "Tue Nov 3, 5:00pm to 11:00pm" and "the week of Nov 3 to 9"
-      const country = activeCountry();
       const us = country === 'US';
       const weekWords = us ? `the week of ${weekRangeLabel(wk, country)}` : `w/c ${weekRangeLabel(wk)}`;
       const nameOf = id => (staff.find(s => s.id === id) || {});
@@ -938,13 +939,13 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
         const first = (member.name || 'there').split(' ')[0];
         const lines = mine.map(lineOf);
         const changed = changedFor.has(sid);
-        const head = changed ? `Hi ${first}, your rota for ${weekWords} has changed:` : `Hi ${first}, your rota for ${weekWords}:`;
+        const head = changed ? venueText(`Hi ${first}, your [[rota]] for ${weekWords} has changed:`, { country }) : venueText(`Hi ${first}, your [[rota]] for ${weekWords}:`, { country });
         const body = lines.length ? lines.join('\n') : 'You have no shifts this week.';
         const smsMsg = `${head}\n${body}${gone.length ? `\nNo longer working:\n${gone.join('\n')}` : ''}`;
-        const emailHtml = `<div style="font-family:system-ui,sans-serif;max-width:560px"><p>Hi ${first},</p><p>${changed ? 'Your rota has changed. Your' : 'Your'} shifts for the ${us ? 'week of' : 'week commencing'} <strong>${weekRangeLabel(wk, country)}</strong>${ctx.locName ? ` at ${ctx.locName}` : ''}:</p>${lines.length ? `<ul>${lines.map(l => `<li>${l}</li>`).join('')}</ul>` : '<p>You have no shifts this week.</p>'}${gone.length ? `<p>No longer working:</p><ul>${gone.map(l => `<li>${l}</li>`).join('')}</ul>` : ''}<p>See you then!</p></div>`;
+        const emailHtml = `<div style="font-family:system-ui,sans-serif;max-width:560px"><p>Hi ${first},</p><p>${changed ? venueText('Your [[rota]] has changed. Your', { country }) : 'Your'} shifts for the ${us ? 'week of' : 'week commencing'} <strong>${weekRangeLabel(wk, country)}</strong>${ctx.locName ? ` at ${ctx.locName}` : ''}:</p>${lines.length ? `<ul>${lines.map(l => `<li>${l}</li>`).join('')}</ul>` : '<p>You have no shifts this week.</p>'}${gone.length ? `<p>No longer working:</p><ul>${gone.map(l => `<li>${l}</li>`).join('')}</ul>` : ''}<p>See you then!</p></div>`;
         const [smsRes, emailRes] = await Promise.allSettled([
           member.mobile ? wf.sendStaffSms(member.mobile, smsMsg, ctx.locationId, 'rota_notification', wk.startIso) : Promise.resolve(null),
-          member.email ? wf.sendEmail(member.email, us ? `Your rota for ${weekWords}` : `Your rota — w/c ${weekRangeLabel(wk)}`, emailHtml, ctx.locationId) : Promise.resolve(null),
+          member.email ? wf.sendEmail(member.email, us ? venueText(`Your [[rota]] for ${weekWords}`, { country }) : `Your rota — w/c ${weekRangeLabel(wk)}`, emailHtml, ctx.locationId) : Promise.resolve(null),
         ]);
         const any = (smsRes.status === 'fulfilled' && smsRes.value?.ok) || (member.email && emailRes.status === 'fulfilled');
         if (any) notified++;
@@ -953,7 +954,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
       }));
       // v5.11.101: newly published open shifts go to everyone who could take them.
       let openTexts = 0;
-      try { openTexts = await textOpenShifts(draftIds); } catch (e) { console.warn('[rota] open shift texts:', e?.message); }
+      try { openTexts = await textOpenShifts(draftIds, country); } catch (e) { console.warn('[rota] open shift texts:', e?.message); }
       // 5.12.168: the changes are sent: start the next list.
       if (changes.length) {
         await wf.logAudit({ action: 'rota.changes_sent', entity: 'wf_shifts', entityId: wk.startIso, reason: `Sent ${changes.length} rota change(s) for ${weekRangeLabel(wk)}`, after: { count: changes.length } }, ctx.locationId, ctx.orgId);
@@ -970,7 +971,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
     } catch (e) {
       // The shifts ARE published (phase 1 succeeded) — only the notifications
       // fell over, so don't tell the operator the publish failed.
-      showToast('Rota published, but notifying the team failed: ' + e.message, 'error');
+      showToast(activeText('[[Rota]] published, but notifying the team failed: ') + e.message, 'error');
       reload(wk);
     } finally { setPublishing(false); }
   }
@@ -1031,9 +1032,9 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
         const text = (resp?.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n');
         const m = text.match(/\[[\s\S]*\]/);
         if (m) { const j = JSON.parse(m[0]); if (Array.isArray(j)) proposed = j; }
-        if (!proposed.length) aiNote = 'The AI returned nothing usable, so the rota was built from your standard shifts and minimum cover.';
+        if (!proposed.length) aiNote = activeText('The AI returned nothing usable, so the [[rota]] was built from your standard shifts and minimum cover.');
       } catch (e) {
-        aiNote = 'The AI was unavailable, so the rota was built from your standard shifts and minimum cover.';
+        aiNote = activeText('The AI was unavailable, so the [[rota]] was built from your standard shifts and minimum cover.');
       }
 
       // The RULES decide (staff/rotaRules.js): opening hours, standard shifts, leave, availability,
@@ -1072,17 +1073,17 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
         rejected: Object.entries(reasons).map(([reason, n]) => ({ reason, n })),
         gaps: filled.gaps, rules,
       });
-      showToast(added ? `Built ${added} draft shift${added === 1 ? '' : 's'}. Review, tweak, then publish` : 'No new shifts could be placed. See the note above the rota', added ? 'success' : 'info');
+      showToast(added ? `Built ${added} draft shift${added === 1 ? '' : 's'}. Review, tweak, then publish` : activeText('No new shifts could be placed. See the note above the [[rota]]'), added ? 'success' : 'info');
     } catch (e) {
-      showToast('AI rota: ' + (e.message || 'failed'), 'error');
+      showToast(activeText('AI [[rota]]: ') + (e.message || 'failed'), 'error');
     } finally { setAiBusy(false); }
   }
 
   // ── empty / loading ───────────────────────────────────────────────────────
   if (staff.length === 0) {
-    return <EmptyState icon="team" title="Add your team first" body="The rota is built from your staff. Once you have people on the books, you'll be able to drop shifts onto a weekly grid, forecast sales, and watch your labour % live." />;
+    return <EmptyState icon="team" title="Add your team first" body={activeText("The [[rota]] is built from your staff. Once you have people on the books, you'll be able to drop shifts onto a weekly grid, forecast sales, and watch your [[labour]] % live.")} />;
   }
-  if (loading) return <LoadingCard label="Loading the rota…" />;
+  if (loading) return <LoadingCard label={activeText('Loading the [[rota]]…')} />;
 
   // ── week switcher + view toggle + publish (shared header) ──────────────────
   // ── Labour target strip (v5.8.93): the target, the budget it gives this week, and how the
@@ -1106,8 +1107,8 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
         <button className="btn btn-ghost btn-xs" onClick={() => setAiReport(null)}>Dismiss</button>
       </div>
       {aiReport.note && <div>{aiReport.note}</div>}
-      <div>Rules applied: inside opening hours, standard shifts, availability, approved leave, no more than {aiReport.rules.maxDaysInRow} days in a row, at least {aiReport.rules.minRestHours} hours rest, weekly hours.</div>
-      {!!aiReport.rejected.length && <div>AI suggestions discarded: {aiReport.rejected.map(r => `${r.n} ${r.reason}`).join(' · ')}.</div>}
+      <div>Rules applied: inside opening hours, standard shifts, availability, {activeWord('approved leave')}, no more than {aiReport.rules.maxDaysInRow} days in a row, at least {aiReport.rules.minRestHours} hours rest, weekly hours.</div>
+      {!!aiReport.rejected.length && <div>AI suggestions discarded: {aiReport.rejected.map(r => `${r.n} ${activeWordsIn(r.reason, ['approved leave'])}`).join(' · ')}.</div>}
       {!!aiReport.gaps.length && <div style={{ color: 'var(--red)', fontWeight: 700 }}>Still short of minimum cover: {aiReport.gaps.slice(0, 8).map(g => `${g.section} ${g.date.slice(5)} (${g.short})`).join(' · ')}{aiReport.gaps.length > 8 ? ` and ${aiReport.gaps.length - 8} more` : ''}. Nobody eligible was free.</div>}
     </div>
   ) : null;
@@ -1115,17 +1116,17 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
   const LabourStrip = (
     <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', margin: '4px 0 14px' }}>
       <div style={tile}>
-        <div style={tLab}>Labour target</div>
+        <div style={tLab}>{activeWord('Labour')} target</div>
         <div style={tVal}>{(targetPct * 100).toFixed(0)}%</div>
         <div style={{ ...tSub, color: 'var(--t3)' }}>Change it in Workforce settings</div>
       </div>
       <div style={tile}>
-        <div style={tLab}>Labour budget this week</div>
+        <div style={tLab}>{activeWord('Labour')} budget this week</div>
         <div style={tVal}>{weekForecast > 0 ? money(weekBudget) : 'No forecast yet'}</div>
         <div style={{ ...tSub, color: 'var(--t3)' }}>{weekForecast > 0 ? `${(targetPct * 100).toFixed(0)}% of ${money(weekForecast)} forecast` : 'Type a sales forecast per day below'}</div>
       </div>
       <div style={tile}>
-        <div style={tLab}>Planned (rota)</div>
+        <div style={tLab}>Planned ({activeWord('rota')})</div>
         <div style={tVal}>{money(weekPlanWage)}{(weekForecast || weekActualSales) > 0 && weekPlanWage > 0 ? ` · ${(weekPlanPct * 100).toFixed(0)}%` : ''}</div>
         <div style={{ ...tSub, color: weekForecast > 0 ? (weekPlanWage > weekBudget ? 'var(--red)' : 'var(--grn, #22c55e)') : 'var(--t3)' }}>
           {weekForecast > 0 ? (weekPlanWage > weekBudget ? `${money(weekPlanWage - weekBudget)} over budget` : `${money(weekBudget - weekPlanWage)} under budget`) : 'Needs a forecast to compare'}
@@ -1157,7 +1158,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
             <button key={k} className={view === k ? 'btn btn-acc btn-xs' : 'btn btn-ghost btn-xs'} style={{ borderRadius: 999 }} onClick={() => setView(k)}>{lbl}</button>
           ))}
         </div>
-        <button className="btn btn-ghost btn-sm" onClick={() => setTplOpen(true)} title="Set up standard shifts (Morning, Evening…) to drop onto the rota in one tap">
+        <button className="btn btn-ghost btn-sm" onClick={() => setTplOpen(true)} title={activeText('Set up standard shifts (Morning, Evening…) to drop onto the [[rota]] in one tap')}>
           <Icon name="clock" size={14} /> Standard shifts
         </button>
         <button className="btn btn-ghost btn-sm" disabled={saving || !shifts.length} onClick={() => setCopyWeekOpen(true)} title="Copy this week's shifts to another week as drafts">
@@ -1168,11 +1169,11 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
           title="Fill every empty day with the forecast learned from the last 8 weeks of sales. You can type over any day.">
           <Icon name="sparkle" size={14} /> AI forecast
         </button>
-        <button className="btn btn-ghost btn-sm" disabled={aiBusy || publishing} onClick={buildWithAI} title="Builds a draft rota inside your opening hours, from your standard shifts, respecting availability, approved leave, rest and days in a row, to your labour target">
+        <button className="btn btn-ghost btn-sm" disabled={aiBusy || publishing} onClick={buildWithAI} title={activeText('Builds a draft [[rota]] inside your opening hours, from your standard shifts, respecting availability, [[approved leave]], rest and days in a row, to your [[labour]] target')}>
           <Icon name="sparkle" size={14} /> {aiBusy ? 'Building…' : 'Build with AI'}
         </button>
-        <button className="btn btn-acc btn-sm" disabled={publishing || (!draftIds.length && !rotaChanges.length)} onClick={publish} title={rotaChanges.length ? `${rotaChanges.length} change${rotaChanges.length === 1 ? '' : 's'} to the published rota not sent yet` : undefined}>
-          {publishing ? 'Publishing…' : <>Publish rota <Icon name="arrow" size={13} /></>}
+        <button className="btn btn-acc btn-sm" disabled={publishing || (!draftIds.length && !rotaChanges.length)} onClick={publish} title={rotaChanges.length ? activeText(`${rotaChanges.length} change${rotaChanges.length === 1 ? '' : 's'} to the published [[rota]] not sent yet`) : undefined}>
+          {publishing ? 'Publishing…' : <>Publish {activeWord('rota')} <Icon name="arrow" size={13} /></>}
           {!!(draftIds.length + rotaChanges.length) && <Badge tone="amber">{draftIds.length + rotaChanges.length}</Badge>}
         </button>
       </div>
@@ -1245,7 +1246,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
                         </span>
                         {sec.ghost && (
                           <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 3, lineHeight: 1.4, maxWidth: 190 }}>
-                            These shifts exist on the rota but aren’t in any section. Open one to assign it.
+                            These shifts exist on the {activeWord('rota')} but aren’t in any section. Open one to assign it.
                           </div>
                         )}
                       </td>
@@ -1336,13 +1337,13 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
         {AiReport}
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 850 }}>
-            <thead><tr><th style={{ ...th, minWidth: 160 }}>Team</th>{dayCols}<th style={{ ...th, textAlign: 'center', minWidth: 92, borderLeft: '1px solid var(--glass-border)' }} title="Shifts, hours and projected gross wages for the week, from the shifts on this rota">Week</th></tr></thead>
+            <thead><tr><th style={{ ...th, minWidth: 160 }}>Team</th>{dayCols}<th style={{ ...th, textAlign: 'center', minWidth: 92, borderLeft: '1px solid var(--glass-border)' }} title={activeText('Shifts, hours and projected gross wages for the week, from the shifts on this [[rota]]')}>Week</th></tr></thead>
             <tbody>
               {groups.map(g => (
                 <RotaGroup key={g.grp} g={g} wk={wk} roles={roles} shiftsFor={shiftsFor}
                   otherFor={(staffId, iso) => otherShifts.filter(x => x.staffId === staffId && x.date === iso)}
                   weekLineFor={weekLineFor} personWeekFor={personWeekFor}
-                  warnFor={(s, iso) => clashWarnings({ staffName: s.name, staffId: s.id, dateIso: iso, timeOff, availability: avail })}
+                  warnFor={(s, iso) => clashWarnings({ staffName: s.name, staffId: s.id, dateIso: iso, timeOff, availability: avail, venue: getActiveCurrencyCode() })}
                   onCell={(s, d, shift) => setEditing({ staff: s, day: d, shift })} />
               ))}
 
@@ -1412,7 +1413,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
                 ))}
               </FooterRow>
 
-              <FooterRow label="Labour budget (target)" tint="grey">
+              <FooterRow label={activeText('[[Labour]] budget (target)')} tint="grey">
                 {wk.days.map(d => {
                   const budget = (forecast[d.iso] || 0) * targetPct;
                   const wage = wageByIso[d.iso] || 0;
@@ -1424,7 +1425,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
                 })}
               </FooterRow>
 
-              <FooterRow label="Labour % (plan)" tint="grey">
+              <FooterRow label={activeText('[[Labour]] % (plan)')} tint="grey">
                 {wk.days.map(d => {
                   const sales = forecast[d.iso] || actual[d.iso] || 0;
                   const wage = wageByIso[d.iso] || 0;
@@ -1437,7 +1438,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
                 })}
               </FooterRow>
 
-              <FooterRow label="Labour % (actual)" tint="grey">
+              <FooterRow label={activeText('[[Labour]] % (actual)')} tint="grey">
                 {wk.days.map(d => {
                   const sales = actual[d.iso] || 0;
                   const wage = actualWageByIso[d.iso] || 0;
@@ -1455,7 +1456,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
           </table>
         </div>
         <div style={{ marginTop: 10, fontSize:15, color: 'var(--t4)' }}>
-          Labour target {(targetPct * 100).toFixed(0)}% · <b>Plan</b> = scheduled wage ÷ forecast (or actual) sales · <b>Actual</b> = timesheet wage ÷ actual POS sales.
+          {activeWord('Labour')} target {(targetPct * 100).toFixed(0)}% · <b>Plan</b> = scheduled wage ÷ forecast (or actual) sales · <b>Actual</b> = timesheet wage ÷ actual POS sales.
         </div>
       </Card>
 
@@ -1496,7 +1497,7 @@ function RotaGroup({ g, wk, roles, shiftsFor, otherFor, weekLineFor, personWeekF
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                   {/* 5.12.38: their shift at another of their sites that day, read only. */}
                   {(otherFor?.(s.id, d.iso) || []).map(o => (
-                    <div key={o.id} title={`At ${o.site}. Change it on that site's rota.`}
+                    <div key={o.id} title={activeText(`At ${o.site}. Change it on that site's [[rota]].`)}
                       style={{ borderRadius: 9, padding: '4px 4px', border: '1px dashed var(--bdr2)', color: 'var(--t3)', fontSize:15, lineHeight: 1.25 }}>
                       <div className="mono" style={{ fontWeight: 700 }}>{cellSpan(o.start, o.finish, '-')}</div>
                       <div>at {o.site}</div>

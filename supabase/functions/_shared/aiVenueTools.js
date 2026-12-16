@@ -15,22 +15,21 @@
 // as the person, exactly as it did before (src/lib/aiTools.js executeTool + executeConfirmedAction).
 
 import { moneyText } from './aiAssistantCore.js';
+import { clockShort, localeDateString } from './venueDates.js';
 
 const low = (s) => String(s || '').toLowerCase().trim();
 const clip = (s, n = 200) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n)}...` : t; };
 
-/** A time on the venue clock: '14:05' (or '2:05 pm' at a US venue), with the day when it is not today. */
+/** A time on the venue clock: '14:05' (or '2:05 PM' at a US venue), with the day when it is not today. */
 export function venueWhen(ts, { timeZone = 'Europe/London', currency = 'GBP', nowMs = Date.now(), withDay = 'auto' } = {}) {
   const t = typeof ts === 'number' ? ts : Date.parse(ts || '');
   if (!Number.isFinite(t)) return null;
-  const us = String(currency).toUpperCase() === 'USD';
   try {
     const day = (x) => new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date(x));
-    const time = new Intl.DateTimeFormat(us ? 'en-US' : 'en-GB', { timeZone, hour: us ? 'numeric' : '2-digit', minute: '2-digit', hour12: us }).format(new Date(t)).toLowerCase();
+    const clock = clockShort(new Date(t), timeZone, currency);
     const showDay = withDay === true || (withDay === 'auto' && day(t) !== day(nowMs));
-    if (!showDay) return time;
-    const d = new Intl.DateTimeFormat('en-GB', { timeZone, day: 'numeric', month: 'short' }).format(new Date(t));
-    return `${d}, ${time}`;
+    if (!showDay) return clock;
+    return `${localeDateString(new Date(t), { timeZone, day: 'numeric', month: 'short' }, currency)}, ${clock}`;
   } catch {
     return new Date(t).toISOString().slice(0, 16).replace('T', ' ');
   }

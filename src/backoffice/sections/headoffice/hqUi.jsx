@@ -9,6 +9,7 @@ import { Icon } from '../../../components/ServOSIcons';
 import { PROJECT_STATUSES, departmentLabel } from '../../../lib/hq/departments.js';
 import { shortMoney } from '../../../lib/hq/primeCost.js';
 import { svCard, svField, svLabel, svBtn, svBtnGo, svBtnSmall, svTh, svTd } from '../../kit/svKit.js';
+import { activeWord } from '../../../lib/venueWords.js';
 
 /** A one shot hand off between hub screens: which Daily numbers tab to open, which department
  *  a new project starts in. Read once on mount and cleared by the screen that reads it. */
@@ -155,7 +156,7 @@ export function Chip({ tone = 't3', children, style }) {
 /** The project status word, toned from PROJECT_STATUSES. */
 export function StatusBadge({ status }) {
   const s = PROJECT_STATUSES.find((x) => x.id === status) || PROJECT_STATUSES.find((x) => x.id === 'planning');
-  return <Chip tone={s.tone}>{s.label}</Chip>;
+  return <Chip tone={s.tone}>{activeWord(s.label)}</Chip>;
 }
 
 export function DepartmentChip({ id }) {

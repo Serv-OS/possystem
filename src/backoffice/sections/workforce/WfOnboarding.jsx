@@ -20,6 +20,7 @@ import { inviteState } from '../../../lib/staffInvite';
 import { searchAndSort, noMatchWords } from '../../../staff/staffSearch';
 // 5.12.57: what onboarding says when a venue has no contract of its own to offer.
 import { noTemplateWords } from '../../../staff/docTemplates';
+import { activeUsWords, activeWord } from '../../../lib/venueWords.js';   // 5.12.311: UK and US words
 
 export const STEPS = [
   { key: 'offer', label: 'Offer letter' },
@@ -222,7 +223,7 @@ export default function WfOnboarding({ ctx, staff = [], leavers = [], roles, sec
     <>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14, flexWrap: 'wrap' }}>
         <div>
-          <div style={{ fontSize: 17, fontWeight: 700 }}>New starters</div>
+          <div style={{ fontSize: 17, fontWeight: 700 }}>{activeWord('New starters')}</div>
           {/* 5.12.57: the work document and the bank step follow the venue (a UK venue reads as before). */}
           <div style={{ fontSize:16, color: 'var(--t3)', marginTop: 2 }}>{activeRegionPack().country === 'US' ? `Take each new hire from offer to first shift: offer letter, ${activeRegionPack().workDocLabel}, signed contract and POS access.` : 'Take each new hire from offer to first shift: offer letter, Right to Work, signed contract, bank details and POS access.'}</div>
         </div>
@@ -240,7 +241,7 @@ export default function WfOnboarding({ ctx, staff = [], leavers = [], roles, sec
 
       {tab === 'archived' ? (
         archivedCases.length === 0
-          ? <EmptyState icon="team" title="Nothing archived" body="When someone who was being onboarded is archived as a leaver, their onboarding moves here." />
+          ? <EmptyState icon="team" title="Nothing archived" body={activeUsWords() ? 'When someone who was being onboarded leaves and is archived, their onboarding moves here.' : 'When someone who was being onboarded is archived as a leaver, their onboarding moves here.'} />
           : archivedShown.length === 0
             ? <EmptyState icon="team" title="No match" body={noMatchWords(staffQuery)} />
             : <ArchivedCases cases={archivedShown} leaverById={leaverById} rolesMap={rolesMap} />
@@ -248,7 +249,7 @@ export default function WfOnboarding({ ctx, staff = [], leavers = [], roles, sec
         <EmptyState icon="team" title="No match" body={noMatchWords(staffQuery)} />
       ) : shown.length === 0 ? (
         tab === 'done'
-          ? <EmptyState icon="team" title="No completed onboardings yet" body="Once every step on a starter is ticked (including POS access), they move here automatically." />
+          ? <EmptyState icon="team" title="No completed onboardings yet" body={activeUsWords() ? 'Once every step for a new hire is ticked (including POS access), they move here automatically.' : 'Once every step on a starter is ticked (including POS access), they move here automatically.'} />
           : <EmptyState icon="team" title="No one onboarding" body={candidates.length ? (activeRegionPack().country === 'US' ? `Start onboarding a new hire to email their offer, collect their ${activeRegionPack().workDocLabel} and get the contract signed.` : 'Start onboarding a new hire to email their offer, collect Right to Work, get the contract signed and capture bank details.') : 'Add a staff member first, then onboard them here.'} cta={candidates.length ? 'Start onboarding' : undefined} onCta={candidates.length ? () => setPicking(true) : undefined} />
       ) : (
         <div style={{ display: 'grid', gap: 14 }}>
@@ -268,7 +269,7 @@ function ArchivedCases({ cases, leaverById, rolesMap }) {
   return (
     <Card style={{ padding: 0, overflow: 'hidden' }}>
       <div style={{ padding: '12px 16px', fontSize:16, color: 'var(--t3)', borderBottom: '1px solid var(--bdr)', lineHeight: 1.5 }}>
-        These people have left, so their onboarding is closed. To bring someone back, reinstate them from Workforce, Staff, Leavers: their onboarding returns to the lists above.
+        These people have left, so their onboarding is closed. To bring someone back, reinstate them from Workforce, Staff, {activeWord('Leavers')}: their onboarding returns to the lists above.
       </div>
       {cases.map(c => {
         const m = leaverById[c.staffId] || null;
@@ -383,7 +384,7 @@ const offerAcceptBlock = link => `<p style="margin-top:20px"><a href="${link}" s
  */
 function StaffAppInvite({ member, showToast, onSent }) {
   const [busy, setBusy] = useState(false);
-  const state = inviteState(member);
+  const state = inviteState(member, Date.now(), activeRegionPack().currency);
   const send = async () => {
     if (busy || !state.can) return;
     setBusy(true);
@@ -586,7 +587,7 @@ function BankAction({ c, member, ctx, showToast, markStep, done }) {
           <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 4 }}>Bank details — {member.name}</div>
           <div style={{ fontSize:16, color: 'var(--t3)', marginBottom: 16 }}>For payroll. Stored on their staff profile (org-fenced) — you can view or change them there any time.</div>
           <div style={{ marginBottom: 12 }}><label style={labelStyle}>Account name</label><input style={inputStyle} value={acctName} onChange={e => setAcctName(e.target.value)} placeholder="Name on the bank account" /></div>
-          <div style={{ marginBottom: 12 }}><label style={labelStyle}>Sort code</label><input style={inputStyle} value={sort} onChange={e => setSort(e.target.value)} placeholder="00-00-00" inputMode="numeric" /></div>
+          <div style={{ marginBottom: 12 }}><label style={labelStyle}>{activeWord('Sort code')}</label><input style={inputStyle} value={sort} onChange={e => setSort(e.target.value)} placeholder="00-00-00" inputMode="numeric" /></div>
           <div style={{ marginBottom: 18 }}><label style={labelStyle}>Account number</label><input style={inputStyle} value={acct} onChange={e => setAcct(e.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="12345678" inputMode="numeric" /></div>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
             <button className="btn btn-ghost" onClick={() => setOpen(false)}>Cancel</button>
@@ -606,7 +607,7 @@ function PickStaffModal({ candidates, rolesMap, onClose, onPick }) {
     <div className="modal-back" onClick={e => e.target === e.currentTarget && onClose()}>
       <div className="modal-box" style={{ maxWidth: 440 }}>
         <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 4 }}>Start onboarding</div>
-        <div style={{ fontSize:16, color: 'var(--t3)', marginBottom: 16 }}>Pick the new starter to begin their onboarding checklist.</div>
+        <div style={{ fontSize:16, color: 'var(--t3)', marginBottom: 16 }}>Pick the {activeWord('new starter')} to begin their onboarding checklist.</div>
         <div style={{ display: 'grid', gap: 6, maxHeight: 320, overflowY: 'auto' }}>
           {candidates.map(s => (
             <button key={s.id} onClick={() => onPick(s)} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 10, background: 'var(--inset)', border: '1px solid var(--inset-border)', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>

@@ -36,6 +36,7 @@ import { basisHours, basisWeek, basisRows, reportNotes } from '../../lib/ownerBa
 import { stockTiles, attentionRows, stockNote, stockCardNote } from '../../lib/ownerStock';
 import { ReportCard, Empty, BarLine, Tabs } from './ui';
 import { money, smallCaps, linkBtn } from './style';
+import { venueText } from '../../lib/venueWords.js';
 
 const FAINT = 'var(--t3)';
 
@@ -49,10 +50,10 @@ export default function OwnerReports({ detail, period, basis = 'net', range, cur
       <SalesMixCard mix={detail.mix} period={period} m={m} />
       <WeekCard week={basisWeek(detail.week, basis)} m={m} label={notes.sales} />
       <PaymentsCard payments={detail.payments} m={m} note={notes.payments} />
-      <MixCard types={basisRows(detail.order_types, basis)} channels={basisRows(detail.channels, basis)} m={m} note={notes.types} />
+      <MixCard currency={currency} types={basisRows(detail.order_types, basis)} channels={basisRows(detail.channels, basis)} m={m} note={notes.types} />
       <ExceptionsCard ex={detail.exceptions} m={m} note={notes.exceptions} />
       <ItemsCard items={detail.items} m={m} />
-      <LabourCard labour={detail.labour} m={m} />
+      <LabourCard currency={currency} labour={detail.labour} m={m} />
       <StockCard stock={detail.stock} reason={detail.stock_reason} currency={currency} />
     </>
   );
@@ -194,14 +195,14 @@ function PaymentsCard({ payments, m, note }) {
 }
 
 // ── 4. Order types and channels ──────────────────────────────────────────────
-function MixCard({ types, channels, m, note }) {
+function MixCard({ types, channels, m, note, currency }) {
   const t = shareRows(types, 'net'), ch = shareRows(channels, 'net');
   return (
     <ReportCard title="Order types and channels" note={note}>
       {!t.length && !ch.length ? <Empty>No sales in this period.</Empty> : (
         <>
           <div style={{ ...smallCaps, marginBottom: 6 }}>Order types</div>
-          {t.map((r) => <BarLine key={r.type} label={orderTypeLabel(r.type)} value={m(r.net)} sub={`${r.share}%`} w={r.w} />)}
+          {t.map((r) => <BarLine key={r.type} label={orderTypeLabel(r.type, currency)} value={m(r.net)} sub={`${r.share}%`} w={r.w} />)}
           <div style={{ ...smallCaps, margin: '12px 0 6px' }}>Where the order came from</div>
           {ch.map((r) => <BarLine key={r.channel} label={channelLabel(r.channel)} value={m(r.net)} sub={`${r.share}%`} w={r.w} />)}
         </>
@@ -290,13 +291,13 @@ function ItemsCard({ items, m }) {
 }
 
 // ── 7. Labour against sales ──────────────────────────────────────────────────
-function LabourCard({ labour, m }) {
+function LabourCard({ labour, m, currency }) {
   const v = labourView(labour);
   // No timesheets in the period: the function sends null and the card is not drawn at all.
   if (!v) return null;
   const tone = v.over ? 'var(--red)' : v.target != null ? 'var(--grn)' : 'var(--t1)';
   return (
-    <ReportCard title="Labour against sales" note="Approved and paid timesheets against net sales.">
+    <ReportCard title={venueText('[[Labour]] against sales', currency)} note="Approved and paid timesheets against net sales.">
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 28, fontWeight: 900, letterSpacing: '-.02em', color: tone }}>{v.pct == null ? '-' : `${v.pct}%`}</span>
         <span style={{ fontSize: 12.5, color: 'var(--t3)' }}>{v.target != null ? `of sales · target ${v.target}%` : 'of sales'}</span>
@@ -308,7 +309,7 @@ function LabourCard({ labour, m }) {
         </div>
       )}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 8, marginTop: 14 }}>
-        <Tile label="Labour cost" value={m(v.cost)} />
+        <Tile label={venueText('[[Labour]] cost', currency)} value={m(v.cost)} />
         <Tile label="Hours" value={v.hours} />
         <Tile label="Shifts" value={v.shifts} />
       </div>

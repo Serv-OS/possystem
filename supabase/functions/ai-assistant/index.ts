@@ -43,6 +43,7 @@ import {
   menuView, stockView, orderQueueView, recentOrdersView, activityView, waitlistView, searchSops,
   venueTools, proposeTools, proposalFor, venueToolPromptLines, ACTIVITY_MAX_HOURS,
 } from '../_shared/aiVenueTools.js';
+import { itemsForLevel } from '../_shared/aiActions.js';
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
@@ -113,7 +114,7 @@ async function checksFor(venue: Venue, range: { fromIso: string; endIso: string 
 }
 
 // 5.12.226: printers, screens and the network at one venue (already fenced by pickVenues). Read only.
-async function deviceHealthFor(id: string, timeZone: string) {
+async function deviceHealthFor(id: string, timeZone: string, level: string) {
   const nowMs = Date.now();
   const [pr, hl, jb, hb, st, pd] = await Promise.all([
     ops.from('printers').select('id, name, connection, ip, port').eq('location_id', id).order('id').limit(100),
@@ -122,12 +123,12 @@ async function deviceHealthFor(id: string, timeZone: string) {
       .eq('location_id', id).in('status', ['failed_permanent', 'failed']).gte('created_at', new Date(nowMs - STUCK_WINDOW_MS).toISOString()).is('dismissed_at', null).limit(500),
     ops.from('device_heartbeats').select('device_id, device_name, role, last_seen, version').eq('location_id', id).gte('last_seen', new Date(nowMs - 86400000).toISOString()).limit(100),
     ops.from('device_doctor_state').select('network_checked_at, unifi_error, summary').eq('location_id', id).maybeSingle(),
-    ops.from('ai_actions').select('title').eq('location_id', id).eq('agent', 'device_doctor').eq('status', 'pending').limit(10),
+    ops.from('ai_actions').select('kind, title, why, payload').eq('location_id', id).eq('agent', 'device_doctor').eq('status', 'pending').limit(10),
   ]);
   if (pr.error) throw new Error(pr.error.message);
   return deviceHealth({
     printers: pr.data ?? [], health: hl.data ?? [], jobs: jb.data ?? [], heartbeats: hb.data ?? [],
-    state: st.error ? null : st.data ?? null, pending: pd.error ? [] : pd.data ?? [], nowMs, timeZone,
+    state: st.error ? null : st.data ?? null, pending: pd.error ? [] : itemsForLevel(pd.data, level), nowMs, timeZone,
   });
 }
 
@@ -260,7 +261,7 @@ function toolRunner(caller: Caller, venues: Record<string, Venue>, focusId: stri
           const id = pick.ids[0];
           read.add(id);
           try {
-            return { venue: venues[id].name, ...await deviceHealthFor(id, venues[id].clock.timeZone) };
+            return { venue: venues[id].name, ...await deviceHealthFor(id, venues[id].clock.timeZone, caller.level) };
           } catch (e) {
             console.error('[ai-assistant] device health', id, (e as Error)?.message);
             return { error: 'The printers and devices could not be read just now. Try again in a moment.' };

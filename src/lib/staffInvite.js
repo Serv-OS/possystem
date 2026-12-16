@@ -18,6 +18,8 @@
 //
 // So the button exists now, and this is the rule behind it.
 
+import { localeDateString } from '../../supabase/functions/_shared/venueDates.js';
+
 /** A live invite (not yet expired)? */
 export function inviteLive(member, now = Date.now()) {
   const t = Date.parse(member?.portalInviteExpires ?? '');
@@ -29,7 +31,7 @@ export function inviteLive(member, now = Date.now()) {
  *   kind: 'has_app' | 'sent' | 'expired' | 'ready' | 'no_email'
  *   can:  may the button be pressed
  */
-export function inviteState(member, now = Date.now()) {
+export function inviteState(member, now = Date.now(), venue = null) {
   if (member?.portalUserId) {
     return { kind: 'has_app', can: false, label: 'Has the app', hint: 'They have set their login up already.' };
   }
@@ -37,7 +39,7 @@ export function inviteState(member, now = Date.now()) {
     return { kind: 'no_email', can: false, label: 'Send app invite', hint: 'No email on file, add one in Staff first.' };
   }
   if (inviteLive(member, now)) {
-    const when = new Date(member.portalInviteExpires).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+    const when = localeDateString(new Date(member.portalInviteExpires), { day: 'numeric', month: 'short' }, venue);
     return { kind: 'sent', can: true, label: 'Send again', hint: `Invite sent, it works until ${when}.` };
   }
   if (member?.portalInviteExpires) {

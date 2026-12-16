@@ -80,8 +80,8 @@ test('spans, weeks and words', () => {
   assert.equal(weekMonday('2026-11-02'), '2026-11-02');
   assert.equal(weekMonday('2026-11-08'), '2026-11-02');
   assert.equal(shiftWords({ date: '2026-10-28', start: '17:00', finish: '23:00' }), 'Wed 28 Oct, 17:00 to 23:00');
-  assert.equal(shiftWords({ date: '2026-10-28', start: '17:00', finish: '09:30' }, 'US'), 'Wed Oct 28, 5:00pm to 9:30am');
-  assert.equal(shiftWords({ date: '2026-10-28', start: '00:15', finish: '12:00' }, 'US'), 'Wed Oct 28, 12:15am to 12:00pm');
+  assert.equal(shiftWords({ date: '2026-10-28', start: '17:00', finish: '09:30' }, 'US'), 'Wed Oct 28, 5:00 PM to 9:30 AM');
+  assert.equal(shiftWords({ date: '2026-10-28', start: '00:15', finish: '12:00' }, 'US'), 'Wed Oct 28, 12:15 AM to 12:00 PM');
 });
 
 test('who hears about an open shift: active, this venue, this position, not the owner', () => {

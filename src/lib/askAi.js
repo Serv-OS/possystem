@@ -7,6 +7,7 @@
 // No supabase import here: the caller hands in `invoke`, so node --test can drive it.
 
 import { withTimeout, TimeoutError } from './withTimeout.js';
+import { pinWords } from './manager/pinWords.js';
 
 /** A question can take several reads on the server, so it is given longer than a snapshot. */
 export const ASK_AI_TIMEOUT_MS = 45000;
@@ -16,10 +17,10 @@ export const ASK_AI_UNREACHABLE = 'Could not reach ServOS. Try again.';
 
 /** The server's own words for a refusal (the AI allowance, a wrong PIN), else the transport's. */
 async function errorWords(error, data) {
-  if (data?.error) return String(data.error);
+  if (data?.error) return pinWords(String(data.error));
   try {
     const body = await error?.context?.json?.();
-    if (body?.error) return String(typeof body.error === 'string' ? body.error : body.error?.message || '');
+    if (body?.error) return pinWords(String(typeof body.error === 'string' ? body.error : body.error?.message || ''));
   } catch { /* not JSON */ }
   return error?.message || 'The assistant could not answer just now. Try again.';
 }

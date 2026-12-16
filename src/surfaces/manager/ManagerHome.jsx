@@ -20,6 +20,7 @@ import { Icon } from '../../components/ServOSIcons';
 import { DEMO_NOTE } from '../../../supabase/functions/_shared/demoHistory.js';
 import AiActionItems from '../shared/AiActionItems';
 import AiAlertsControl from '../shared/AiAlertsControl';
+import { venueWord } from '../../lib/venueWords.js';
 
 function HeroStat({ label, value, tone = 'var(--t1)' }) {
   const L = useLayout();
@@ -110,7 +111,7 @@ export default function ManagerHome({ ctx }) {
         </div>
         <div style={{ display: 'flex', gap: 8, marginTop: 16, borderTop: '1px solid var(--bdr)', paddingTop: 14 }}>
           <HeroStat label="Orders" value={m.orders} />
-          <HeroStat label="Labour" value={m.labourPct != null ? `${Math.round(m.labourPct)}%` : '—'} tone={m.labourPct != null && m.labourTargetPct != null && m.labourPct > m.labourTargetPct * 100 ? 'var(--red)' : 'var(--t1)'} />
+          <HeroStat label={venueWord('Labour', m.currency)} value={m.labourPct != null ? `${Math.round(m.labourPct)}%` : '—'} tone={m.labourPct != null && m.labourTargetPct != null && m.labourPct > m.labourTargetPct * 100 ? 'var(--red)' : 'var(--t1)'} />
           <HeroStat label="Open" value={openCount} />
           <HeroStat label="On floor" value={covers || '—'} />
         </div>

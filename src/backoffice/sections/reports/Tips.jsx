@@ -29,6 +29,7 @@ import { isSplit, sumFields, tagPartRows } from '../../../lib/reportSplit.js';
 import { useParts, exportSites, titleSt } from './_siteSplit';
 import { SplitHeader, Blocks, SiteRows, SiteCell } from './SiteSplit';
 import { Icon } from '../../../components/ServOSIcons';
+import { activeUsWords } from '../../../lib/venueWords.js';   // 5.12.311: UK and US words
 
 // The LIVE tipping policy (Workforce settings) ↔ this calculator's modes.
 // One rule set, two vocabularies — keep them mapped so the report can never
@@ -415,7 +416,9 @@ function TipsOne({ checks, fmt, fmtN, locationConfig, sites }) {
         {mode !== 'none' && (
           <div style={{ marginTop:10, padding:'9px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:15, color:'var(--t4)', lineHeight:1.7 }}>
             ⓘ Pool math is a preview — export CSV to hand to payroll. Roles come from Staff manager; unrecognised names show "Unknown" and are treated as non-participants. Kiosk, online &amp; QR tips have no single server, so they always flow 100% into the pool.
-            <br/><br/><Icon name="globe" size={13} style={{ display:'inline-block', verticalAlign:'-2px', marginRight:4 }}/>For the official <strong style={{ color:'var(--t2)' }}>weekly tronc payout</strong> (UK Tipping Act — split by published-shift hours × role points, reconciled to the penny, recorded and audited), use <strong style={{ color:'var(--t2)' }}>Workforce → Tronc</strong>. It pulls this same pool automatically (card tips + service charge for the week), so this report and the payout always agree.
+            <br/><br/><Icon name="globe" size={13} style={{ display:'inline-block', verticalAlign:'-2px', marginRight:4 }}/>{activeUsWords()
+              ? <>For the <strong style={{ color:'var(--t2)' }}>weekly tip pool payout</strong> (split by published-shift hours × role points, recorded and audited), use <strong style={{ color:'var(--t2)' }}>Workforce → Tip pool</strong>. It pulls this same pool automatically (card tips for the week; a service charge is not a tip), so this report and the payout always agree.</>
+              : <>For the official <strong style={{ color:'var(--t2)' }}>weekly tronc payout</strong> (UK Tipping Act — split by published-shift hours × role points, reconciled to the penny, recorded and audited), use <strong style={{ color:'var(--t2)' }}>Workforce → Tronc</strong>. It pulls this same pool automatically (card tips + service charge for the week), so this report and the payout always agree.</>}
           </div>
         )}
       </div>

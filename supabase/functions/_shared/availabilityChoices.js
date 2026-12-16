@@ -18,6 +18,8 @@
 // A day's entry (wf_availability.per_day): { day: 0..6 (Monday 0), state, note? }. note is the
 // option, kept only for 'partial'.
 
+import { venueText } from './venueWords.js';
+
 export const DAY_STATE_KEYS = ['available', 'preferred', 'partial', 'unavailable'];
 export const STATE_WORDS = { available: 'Available', preferred: 'Preferred', partial: 'Part of the day', unavailable: 'Unavailable' };
 export const DEFAULT_PART_DAY = ['AM shift', 'PM shift', 'From 12pm', 'From 5pm'];
@@ -100,10 +102,10 @@ export function weekChoices(changesFrom, count = MAX_WEEKS_AHEAD + 1) {
 }
 
 /** Why a pattern cannot be filed for that week, in words, or null. */
-export function weekProblem(weekStart, changesFrom) {
+export function weekProblem(weekStart, changesFrom, venue = null) {
   const w = String(weekStart || '');
   if (!YMD.test(w) || !YMD.test(String(changesFrom || ''))) return 'Pick the week it starts from';
-  if (w < changesFrom) return 'That week is already on the rota. Pick a later week.';
+  if (w < changesFrom) return venueText('That week is already on the [[rota]]. Pick a later week.', venue);
   if (!weekChoices(changesFrom).includes(w)) {
     return w > addDays(changesFrom, MAX_WEEKS_AHEAD * 7) ? `You can set availability up to ${MAX_WEEKS_AHEAD} weeks ahead.` : 'Pick the week it starts from';
   }

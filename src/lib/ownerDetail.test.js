@@ -138,6 +138,7 @@ test('plain words for kinds, types and channels, and a kind nobody listed still 
   assert.equal(paymentLabel('some_new_kind'), 'Some new kind');
   assert.equal(orderTypeLabel('dine-in'), 'Eat in');
   assert.equal(orderTypeLabel('drive-thru'), 'Drive thru');
+  assert.deepEqual(['dine-in', 'takeaway', 'collection'].map((t) => orderTypeLabel(t, 'USD')), ['Dine in', 'To go', 'Pickup']);
   assert.equal(orderTypeLabel('click-and-collect'), 'Click and collect');
   assert.equal(channelLabel('pos'), 'POS');
   assert.equal(channelLabel('qr'), 'QR');
@@ -204,9 +205,10 @@ test('the venue screen: tap to open, a clear back, and never another venue\'s or
   assert.ok(screen.includes('<button style={linkBtn} onClick={load}>Try again</button>'));
 
   // The seven reports, and labour hides itself with no timesheets.
-  for (const title of ['Sales by hour', 'Week by day', 'Payment mix', 'Order types and channels', 'Discounts, voids and refunds', 'Top items', 'Labour against sales']) {
+  for (const title of ['Sales by hour', 'Week by day', 'Payment mix', 'Order types and channels', 'Discounts, voids and refunds', 'Top items']) {
     assert.ok(reports.includes(`title="${title}"`), title);
   }
+  assert.ok(reports.includes("title={venueText('[[Labour]] against sales', currency)}"), 'Labour against sales, Labor at a US venue');
   assert.ok(reports.includes('if (!v) return null;'));
   // 8 Oct 2026: the Sales mix card sits second, right after Sales by hour, and a function from
   // before the mix (no detail.mix) gets no card at all.

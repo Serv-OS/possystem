@@ -29,6 +29,9 @@ import { sheetPay, anyPremium } from '../../../../supabase/functions/_shared/pay
 import { describeChange } from '../../../staff/timesheetHistory.js';
 // 5.12.221 (HR feedback, 5 Dec 2026): payroll adjustments, from here as well as Payroll.
 import { PayAdjustmentsModal } from './WfPayAdjustments';
+import { activeText, activeUsWords, activeWord } from '../../../lib/venueWords.js';   // 5.12.311: UK and US words
+import { getActiveCurrencyCode } from '../../../lib/currency';
+import { dateNumeric } from '../../../lib/venueDates';
 
 const VAR_TOL = 0.17; // ≈ ±10 min — beyond this we flag the variance.
 const round2 = n => Math.round((Number(n) || 0) * 100) / 100;
@@ -85,7 +88,7 @@ export default function WfTimesheets({ ctx, staff, roles, sections, settings, we
   const lateNote = (dateIso) => {
     const d = String(dateIso || '').slice(0, 10);
     const run = d && closedRuns.find(r => r.periodStart <= d && d <= r.periodEnd);
-    return run ? ` The pay period ${run.periodStart} to ${run.periodEnd} is already closed, so once approved these hours are paid in the next pay run.` : '';
+    return run ? ` The pay period ${activeUsWords() ? `${dateNumeric(run.periodStart)} to ${dateNumeric(run.periodEnd)}` : `${run.periodStart} to ${run.periodEnd}`} is already closed, so once approved these hours are paid in the next pay run.` : '';
   };
 
   // ── range filter: by week or by pay period ────────────────────────────────
@@ -392,7 +395,7 @@ export default function WfTimesheets({ ctx, staff, roles, sections, settings, we
       <Card>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 10 }}>
           <div style={{ fontSize: 15, fontWeight: 700 }}>No-shows</div>
-          <div style={{ fontSize:15, color: 'var(--t3)' }}>last 90 days · marked on the rota</div>
+          <div style={{ fontSize:15, color: 'var(--t3)' }}>last 90 days · marked on the {activeWord('rota')}</div>
           <div className="mono" style={{ marginLeft: 'auto', fontSize:15, color: 'var(--red)', fontWeight: 700 }}>
             {noShows.length} shift{noShows.length === 1 ? '' : 's'} missed
           </div>
@@ -409,7 +412,7 @@ export default function WfTimesheets({ ctx, staff, roles, sections, settings, we
                   {rows.slice(0, 6).map(r => localeDateString(new Date(r.date + 'T00:00:00'), { day: 'numeric', month: 'short' })).join(' · ')}
                   {rows.length > 6 ? ` · +${rows.length - 6} more` : ''}
                 </div>
-                <div className="mono" style={{ fontSize:15, color: 'var(--t3)' }}>{hours.toFixed(1)}h rota'd</div>
+                <div className="mono" style={{ fontSize:15, color: 'var(--t3)' }}>{hours.toFixed(1)}h {activeUsWords() ? 'scheduled' : "rota'd"}</div>
               </div>
             );
           })}
@@ -421,7 +424,7 @@ export default function WfTimesheets({ ctx, staff, roles, sections, settings, we
         <div>
           <div style={{ fontSize: 16, fontWeight: 700 }}>Timesheets</div>
           <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>
-            From the Time Clock, or added manually. Click Edit to adjust a pending row; Approve to lock pay (approved rows feed Payroll and the rota’s actual wage).
+            From the Time Clock, or added manually. Click Edit to adjust a pending row; Approve to lock pay (approved rows feed Payroll and the {activeWord('rota')}’s actual wage).
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -474,7 +477,7 @@ export default function WfTimesheets({ ctx, staff, roles, sections, settings, we
                 : <><b>{breakFlags.statutory} short of the state meal break</b> ({usBreakWords(breakPolicy.law)}) </>
             )}
             {breakFlags.policy > 0 && (
-              <><b>{breakFlags.policy} short of the break {breakFlags.statutory ? 'they were ' : ''}rostered or expected.</b> </>
+              <><b>{breakFlags.policy} short of the break {breakFlags.statutory ? 'they were ' : ''}{activeWord('rostered')} or expected.</b> </>
             )}
             Look for the badge in the <b>Break</b> column. Editing a row lets you correct the minutes.
             {!breakPolicy.isSet && <> This venue has no default break set, so {breakPolicy.defaultMins} minutes is assumed — set it in <b>Workforce settings</b>.</>}
@@ -486,7 +489,7 @@ export default function WfTimesheets({ ctx, staff, roles, sections, settings, we
         <EmptyState
           icon="clock"
           title="No timesheets in this range"
-          body="Timesheets appear when staff clock in/out on the Time Clock, or when you add one manually — per rota shift below, or with Add timesheet."
+          body={activeText('Timesheets appear when staff clock in/out on the Time Clock, or when you add one manually — per [[rota]] shift below, or with Add timesheet.')}
         />
       ) : (
         <div style={{ overflowX: 'auto' }}>
@@ -526,7 +529,7 @@ export default function WfTimesheets({ ctx, staff, roles, sections, settings, we
                           : r.kind === 'undated' ? <Badge tone="amber">No times</Badge>
                             : r.ts?.clockIn ? <Badge tone="grey">Shift</Badge>
                               : r.ts ? <Badge tone="amber">No times</Badge>
-                                : <span style={{ color: 'var(--t4)', fontSize:15 }}>Rota only</span>}
+                                : <span style={{ color: 'var(--t4)', fontSize:15 }}>{activeWord('Rota')} only</span>}
                       </td>
                       <td style={td}>
                         {r.shift ? (<>
@@ -551,7 +554,7 @@ export default function WfTimesheets({ ctx, staff, roles, sections, settings, we
                       </td>
                       <td style={{ ...td, textAlign: 'right', whiteSpace: 'nowrap' }}>
                         {!r.ts ? (
-                          <button className="btn btn-ghost btn-xs" onClick={() => addForShift(r)} title="Add a timesheet for this shift (times from the rota)"><Icon name="plus" size={12} /> Add</button>
+                          <button className="btn btn-ghost btn-xs" onClick={() => addForShift(r)} title={activeText('Add a timesheet for this shift (times from the [[rota]])')}><Icon name="plus" size={12} /> Add</button>
                         ) : paid ? (
                           <Badge tone="blue"><Icon name="check" size={11} /> Paid</Badge>
                         ) : locked ? (
@@ -712,7 +715,7 @@ function BreakCell({ r, staffMap, tz, policy }) {
       )}
       {sf.level === 'policy' && (
         <div style={{ marginTop: 3 }}>
-          <Badge tone="amber">{sf.shortExpected}m short of {sf.expected}m {sf.expectedFrom === 'shift' ? 'rostered' : 'expected'}</Badge>
+          <Badge tone="amber">{sf.shortExpected}m short of {sf.expected}m {sf.expectedFrom === 'shift' ? activeWord('rostered') : 'expected'}</Badge>
         </div>
       )}
     </div>
@@ -740,7 +743,7 @@ function TimesheetHistoryModal({ row, name, tz, onClose }) {
         {!err && Array.isArray(rows) && rows.length === 0 && <div style={{ fontSize:16, color: 'var(--t3)' }}>No changes kept yet. Changes are kept from this version on.</div>}
         {!err && Array.isArray(rows) && rows.length > 0 && (
           <div style={{ maxHeight: 420, overflowY: 'auto', display: 'grid', gap: 10 }}>
-            {rows.map(h => { const d = describeChange(h, { tz }); return (
+            {rows.map(h => { const d = describeChange(h, { tz, venue: getActiveCurrencyCode() }); return (
               <div key={h.id} style={{ border: '1px solid var(--line, #e3e3e3)', borderRadius: 8, padding: '9px 11px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize:16 }}>
                   <b>{d.action}</b><span style={{ color: 'var(--t3)' }}>{when(d.at)} · {d.who}</span>

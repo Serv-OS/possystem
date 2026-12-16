@@ -3,6 +3,8 @@ import { useStore } from '../../store';
 import { money } from '../../lib/currency';
 import { Icon } from '../../components/ServOSIcons';
 import { shiftWindowChecks, closeDayTotals } from '../../lib/eodPayments.js';
+import { activeText } from '../../lib/venueWords.js';   // 5.12.311: UK and US words
+import { localeDateString, localeString } from '../../lib/venueDates.js';
 
 /**
  * Shift section (v4.6.37).
@@ -29,7 +31,7 @@ const fmtDur = (openedAt, closedAt) => {
   return `${Math.floor(hrs)}h ${Math.round((hrs % 1) * 60)}m`;
 };
 
-const fmtTime = (ts) => new Date(ts).toLocaleString('en-GB', {
+const fmtTime = (ts) => localeString(new Date(ts), {
   day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit',
 });
 
@@ -71,7 +73,7 @@ export default function Shift() {
   const handleClose = async () => {
     if (!canClose) return;
     if (!allDrawersIdle) return;
-    if (!confirm('Close this shift? This finalises today\'s reporting window. All drawers must already be cashed up.')) return;
+    if (!confirm(activeText('Close this shift? This [[finalises]] today\'s reporting window. All drawers must already be cashed up.'))) return;
     await closeShift?.({ notes: '' });
   };
 
@@ -105,7 +107,7 @@ export default function Shift() {
             <button
               onClick={handleClose}
               disabled={!canClose || !allDrawersIdle}
-              title={!canClose ? 'Manager/admin only' : !allDrawersIdle ? 'Close all drawers first' : 'Finalise this shift'}
+              title={!canClose ? 'Manager/admin only' : !allDrawersIdle ? 'Close all drawers first' : activeText('[[Finalise]] this shift')}
               style={{
                 padding:'10px 18px', borderRadius:10, border:'none',
                 background: (canClose && allDrawersIdle) ? 'var(--red)' : 'var(--bg3)',
@@ -188,7 +190,7 @@ export default function Shift() {
               <div key={h.id} style={{ display:'flex', alignItems:'center', gap:14, padding:'10px 14px', borderBottom: i < history.length - 1 ? '1px solid var(--bdr)' : 'none' }}>
                 <div style={{ flex:1, minWidth:0 }}>
                   <div style={{ fontSize:17, fontWeight:700, color:'var(--t1)' }}>
-                    {new Date(h.opened_at).toLocaleDateString('en-GB', { weekday:'short', day:'numeric', month:'short' })}
+                    {localeDateString(new Date(h.opened_at), { weekday:'short', day:'numeric', month:'short' })}
                   </div>
                   <div style={{ fontSize:15, color:'var(--t3)', marginTop:2 }}>
                     {fmtTime(h.opened_at)} → {h.closed_at ? fmtTime(h.closed_at) : '—'} · {h.closed_at ? fmtDur(h.opened_at, h.closed_at) : 'still open'}

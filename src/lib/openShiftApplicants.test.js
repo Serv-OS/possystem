@@ -92,7 +92,7 @@ test('askedWords: the venue clock, UK and US', () => {
 
 test('the words: a not picked text, and asking twice', () => {
   const t = textNotPicked('Mozzarella Bar', { date: '2026-12-02', start: '10:00', finish: '16:00' }, 'US');
-  assert.equal(t, 'Mozzarella Bar: the shift Wed Dec 2, 10:00am to 4:00pm has gone to someone else this time. Thank you for asking. Nothing has changed on your rota.');
+  assert.equal(t, 'Mozzarella Bar: the shift Wed Dec 2, 10:00 AM to 4:00 PM has gone to someone else this time. Thank you for asking. Nothing has changed on your schedule.');
   assert.ok(!/[–—!]/.test(t), 'no dashes, no exclamation mark');
   assert.equal(problemText('already_asked'), PROBLEM_WORDS.already_asked);
   assert.match(problemText('already_asked'), /already asked/);

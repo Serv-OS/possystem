@@ -3,6 +3,7 @@
 import { supabase } from '../supabase.js';
 import { withTimeout, TimeoutError } from '../withTimeout.js';
 import { approveErrorMessage } from './approveError.js';
+import { rememberVenue } from './pinWords.js';
 
 /** A snapshot that has not answered by now never will (a phone that has been asleep). */
 export const MANAGER_SNAPSHOT_TIMEOUT_MS = 15000;
@@ -22,6 +23,7 @@ export async function fetchManagerSnapshot(opsLocationId) {
       supabase.functions.invoke('manager-snapshot', { body: { action: 'snapshot', ops_location_id: opsLocationId } }),
       MANAGER_SNAPSHOT_TIMEOUT_MS, 'Manager snapshot');
     if (error) return { ok: false, error: error.message };
+    rememberVenue(data?.money?.currency || data?.currency);   // the words of the answers below
     return data;
   } catch (e) {
     return { ok: false, error: e instanceof TimeoutError ? MANAGER_UNREACHABLE : (e?.message || 'Could not load') };

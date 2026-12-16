@@ -11,6 +11,7 @@ import { localeDateString } from '../../../lib/venueDates';
 import { Icon } from '../../../components/ServOSIcons';
 import { Card, EmptyState, Badge, th, td, inputStyle, labelStyle, initials, LoadingCard } from '../../../staff/wfUi';
 import * as wf from '../../../staff/wfData';
+import { activeText, activeWord } from '../../../lib/venueWords.js';   // 5.12.311: UK and US words
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
 const fmtDate = iso => iso ? localeDateString(new Date(iso + 'T00:00:00'), { day: 'numeric', month: 'short' }) : '—';   // 5.12.57: the venue's way
@@ -95,7 +96,7 @@ export default function WfTraining({ ctx, staff, leavers = [], roles, showToast 
       </div>
 
       {mods.length === 0 ? (
-        <EmptyState icon="clipboard" title="No training modules yet" body="Create your first module — e.g. “New starter basics”: a short list of tasks with a deadline. Tick “apply to new starters” and everyone you onboard gets it automatically." />
+        <EmptyState icon="clipboard" title="No training modules yet" body={activeText('Create your first module — e.g. “[[New starter]] basics”: a short list of tasks with a deadline. Tick “apply to [[new starters]]” and everyone you onboard gets it automatically.')} />
       ) : (
         <div style={{ display: 'grid', gap: 14 }}>
           {mods.map(mod => {
@@ -111,7 +112,7 @@ export default function WfTraining({ ctx, staff, leavers = [], roles, showToast 
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                       <span style={{ fontSize: 15, fontWeight: 700 }}>{mod.name}</span>
                       {mod.status === 'draft' && <Badge tone="amber">Draft</Badge>}
-                      {mod.autoAssign && <Badge tone="blue">New starters{mod.autoAssignRoles.length ? `: ${mod.autoAssignRoles.map(k => roles?.map?.[k]?.lbl || k).join(', ')}` : ''}</Badge>}
+                      {mod.autoAssign && <Badge tone="blue">{activeWord('New starters')}{mod.autoAssignRoles.length ? `: ${mod.autoAssignRoles.map(k => roles?.map?.[k]?.lbl || k).join(', ')}` : ''}</Badge>}
                     </div>
                     {mod.description && <div style={{ fontSize:16, color: 'var(--t3)', marginTop: 4, lineHeight: 1.5 }}>{mod.description}</div>}
                     <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 6 }}>
@@ -150,7 +151,7 @@ export default function WfTraining({ ctx, staff, leavers = [], roles, showToast 
                 {left.length > 0 && (
                   <div style={{ marginTop: 10 }}>
                     <button className="btn btn-ghost btn-xs" onClick={() => setLeftOpen(o => ({ ...o, [mod.id]: !o[mod.id] }))}>
-                      {leftOpen[mod.id] ? 'Hide' : 'Show'} leavers ({left.length})
+                      {leftOpen[mod.id] ? 'Hide' : 'Show'} {activeWord('leavers')} ({left.length})
                     </button>
                     {leftOpen[mod.id] && (
                       <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 8 }}>
@@ -235,7 +236,7 @@ function ModuleModal({ module: mod, roleList, roles, ctx, onSave, onClose }) {
         <div style={{ fontSize:16, color: 'var(--t3)', marginBottom: 16 }}>A module is a short course: tasks the person works through in the staff app, with a deadline.</div>
 
         <label style={labelStyle}>Module name</label>
-        <input style={inputStyle} value={name} onChange={e => setName(e.target.value)} placeholder="e.g. New starter basics" autoFocus />
+        <input style={inputStyle} value={name} onChange={e => setName(e.target.value)} placeholder={activeText('e.g. [[New starter]] basics')} autoFocus />
 
         <label style={{ ...labelStyle, marginTop: 12 }}>Description (optional)</label>
         <textarea style={{ ...inputStyle, height: 'auto', minHeight: 56, padding: '9px 12px', resize: 'vertical' }} value={description} onChange={e => setDescription(e.target.value)} placeholder="What this training covers and why it matters." />
@@ -292,7 +293,7 @@ function ModuleModal({ module: mod, roleList, roles, ctx, onSave, onClose }) {
         <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginTop: 14, cursor: 'pointer', fontSize:16 }}>
           <input type="checkbox" checked={autoAssign} onChange={e => setAutoAssign(e.target.checked)} style={{ marginTop: 3 }} />
           <span>
-            <b>Apply to new starters automatically</b>
+            <b>Apply to {activeWord('new starters')} automatically</b>
             <span style={{ display: 'block', fontSize:15, color: 'var(--t3)', marginTop: 2 }}>Assigned the moment onboarding starts. Leave all positions unticked to apply to everyone.</span>
           </span>
         </label>
