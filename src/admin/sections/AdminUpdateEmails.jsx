@@ -252,7 +252,7 @@ export default function AdminUpdateEmails() {
     if (!draft.ok) { setErr(draft.error); return; }
     if (!tested) { setErr('Send yourself a test of this text first.'); return; }
     if (whoStale) { setErr('The list of people is still updating. Wait a moment, then Send.'); return; }
-    if (!count) { setErr('Nobody matches those choices. Tick a company that has Back Office logins.'); return; }
+    if (!count) { setErr('Nobody matches those choices. Choose a company that has Back Office logins.'); return; }
     if (!window.confirm(sendQuestion(count))) return;
     setBusy('send');
     try {
@@ -287,7 +287,7 @@ export default function AdminUpdateEmails() {
       : !tested ? 'The text changed since the test. Send yourself a new test.'
         : whoStale ? 'Updating the list…'
           : count === 0 ? 'Nobody matches those choices.'
-            : count > MAX_RECIPIENTS_PER_SEND ? `That is more than ${MAX_RECIPIENTS_PER_SEND} people in one send. Tick fewer companies.` : '';
+            : count > MAX_RECIPIENTS_PER_SEND ? `That is more than ${MAX_RECIPIENTS_PER_SEND} people in one send. Choose fewer companies.` : '';
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
   return (
@@ -385,7 +385,7 @@ export default function AdminUpdateEmails() {
           <div style={{ maxHeight: 320, overflowY: 'auto', borderTop: '1px solid var(--bdr)' }}>
             {!whoLoaded && <div style={{ fontSize: 14, color: 'var(--t3)', padding: '8px 0' }}>Loading…</div>}
             {whoLoaded && whoStale && <div style={{ fontSize: 14, color: 'var(--t3)', padding: '8px 0' }}>Updating the list…</div>}
-            {whoLoaded && count === 0 && <div style={{ fontSize: 14, color: 'var(--t3)', padding: '8px 0' }}>{allCompanies ? 'No Back Office logins match.' : 'Tick a company.'}</div>}
+            {whoLoaded && count === 0 && <div style={{ fontSize: 14, color: 'var(--t3)', padding: '8px 0' }}>{allCompanies ? 'No Back Office logins match.' : 'Choose a company.'}</div>}
             {recipients.map((r) => (
               <div key={r.email} style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', padding: '7px 0', borderBottom: '1px dashed var(--bdr)', fontSize: 14 }}>
                 <span style={{ minWidth: 150, fontWeight: 700, color: 'var(--t1)' }}>{r.name || 'No name'}</span>

@@ -20,6 +20,7 @@ import { lotWords } from '../../lib/stock/kitchenRules';
 import { TRANSFER_REASONS } from '../../lib/stock/transferRules';
 import { Header, SectionTitle, mono } from './ui';
 import { useLayout } from './useLayout';
+import { activeWord } from '../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const box = { width: '100%', padding: '11px 12px', borderRadius: 11, border: '1px solid var(--bdr)', background: 'var(--inset, transparent)', color: 'var(--t1)', fontSize: 15, fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' };
@@ -180,7 +181,7 @@ export default function ManagerTransfers({ ctx, onClose }) {
               {t.requested.map((r) => (
                 <div key={r.id} className="sv-glass" style={card}>
                   <div style={{ fontSize: 13, fontWeight: 700 }}>Requested by {r.toName || 'another site'}{r.reference ? ` · ${r.reference}` : ''}</div>
-                  <div style={{ fontSize: 11, color: 'var(--t3)' }}>{[r.reason, r.note].filter(Boolean).join(' · ') || 'No reason given'}. Fulfil it in Back Office, Transfers.</div>
+                  <div style={{ fontSize: 11, color: 'var(--t3)' }}>{[r.reason, r.note].filter(Boolean).join(' · ') || 'No reason given'}. {activeWord('Fulfil')} it in Back Office, Transfers.</div>
                 </div>
               ))}
             </>

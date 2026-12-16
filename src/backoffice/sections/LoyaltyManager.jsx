@@ -19,6 +19,7 @@ import {
 } from '../../lib/loyaltyCategoryPicker';
 import { Icon, EmojiIcon } from '../../components/ServOSIcons';
 import { showPhone } from '../../lib/regionPack';   // 5.12.212: (801) 555-1234 at a US venue
+import { activeWord } from '../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const FUNCTIONS_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1`;
 
@@ -680,7 +681,7 @@ function CategoryTreePicker({ groups = [], isSelected, isCovered, onToggle }) {
         </span>
         <div
           onClick={() => { if (!covered) onToggle(g); }}
-          title={covered ? 'Included: a category above it is ticked' : undefined}
+          title={covered ? 'Included: a category above it is checked' : undefined}
           style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, minWidth: 0, cursor: covered ? 'default' : 'pointer' }}
         >
           <Checkbox checked={selected || covered} />
@@ -715,7 +716,7 @@ function CategoryTreePicker({ groups = [], isSelected, isCovered, onToggle }) {
         {tops.flatMap(t => renderNode(t, 0))}
       </div>
       <div style={{ fontSize: 11, color: 'var(--t4)', marginTop: 4 }}>
-        {picked} {picked === 1 ? 'category' : 'categories'} selected. A category counts at every site with the same name under the same parent, including sites added later, and ticking one also covers every subcategory inside it.
+        {picked} {picked === 1 ? 'category' : 'categories'} selected. A category counts at every site with the same name under the same parent, including sites added later, and checking one also covers every subcategory inside it.
       </div>
     </div>
   );
@@ -914,7 +915,7 @@ function RewardsPanel({ rewards, onReload, menuItems = [], categoryGroups = [] }
           {/* Reward value fields — context-dependent */}
           {form.reward_type === 'discount_fixed' && (
             <div style={{ marginBottom: 14 }}>
-              <label style={S.label}>Discount amount (pence)</label>
+              <label style={S.label}>Discount amount ({activeWord('pence')})</label>
               <input
                 style={S.input} type="number" min="1"
                 value={form.reward_value.amount_minor || ''}
@@ -1790,7 +1791,7 @@ function TiersPanel({ tiers, onReload }) {
               <input style={S.input} type="number" min="1" step="0.1" value={form.points_multiplier} onChange={e => setForm(f => ({ ...f, points_multiplier: e.target.value }))} placeholder="e.g. 1.5" />
             </div>
             <div>
-              <label style={S.label}>Colour</label>
+              <label style={S.label}>{activeWord('Colour')}</label>
               <input style={{ ...S.input, padding: 2, height: 36 }} type="color" value={form.color} onChange={e => setForm(f => ({ ...f, color: e.target.value }))} />
             </div>
           </div>

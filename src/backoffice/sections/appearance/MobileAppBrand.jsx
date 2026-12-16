@@ -10,6 +10,7 @@ import {
   BODY_FACES, CURRENCIES, DISPLAY_FACES, LOCALES, MODULES, RADIUS_MAX, RADIUS_MIN, MAX_ASSET_BYTES, ASSET_TYPES,
   accentReadout, bundleIdFor, cleanPayload, formProblems, isHex, slugify, withFormDefaults,
 } from '../../../../supabase/functions/_shared/customerAppBrand.js';
+import { activeText, activeWord, activeWordsIn } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const S = {
   card: { border: '1px solid var(--bdr)', borderRadius: 14, background: 'var(--bg1)', padding: 18, marginBottom: 16 },
@@ -29,9 +30,9 @@ async function callAdmin(body) {
   if (error) {
     let b = null;
     try { b = await error.context?.json?.(); } catch { /* not json */ }
-    throw new Error(b?.error || error.message);
+    throw new Error(activeWordsIn(b?.error || error.message, ['organisation']));
   }
-  if (data?.error) throw new Error(data.error);
+  if (data?.error) throw new Error(activeWordsIn(data.error, ['organisation']));
   return data;
 }
 
@@ -243,9 +244,9 @@ export default function MobileAppBrand() {
         <div style={S.card}>
           <h2 style={S.h2}>Look</h2>
           <div style={S.field}>
-            <label style={S.label} htmlFor="app-accent">Accent colour</label>
+            <label style={S.label} htmlFor="app-accent">Accent {activeWord('colour')}</label>
             <div style={S.row}>
-              <input type="color" aria-label="Accent colour picker" value={isHex(p.color.accent) ? p.color.accent : '#A6412F'} onChange={(e) => setIn('color', { accent: e.target.value.toUpperCase() })} style={{ width: 44, height: 36, border: '1px solid var(--bdr2)', borderRadius: 8, padding: 2, background: 'var(--bg2)' }} />
+              <input type="color" aria-label={activeText('Accent [[colour]] picker')} value={isHex(p.color.accent) ? p.color.accent : '#A6412F'} onChange={(e) => setIn('color', { accent: e.target.value.toUpperCase() })} style={{ width: 44, height: 36, border: '1px solid var(--bdr2)', borderRadius: 8, padding: 2, background: 'var(--bg2)' }} />
               <input id="app-accent" style={{ ...S.input, width: 130 }} value={p.color.accent} onChange={(e) => setIn('color', { accent: e.target.value.trim() })} onBlur={(e) => { const v = e.target.value.trim(); if (/^[0-9a-f]{6}$/i.test(v)) setIn('color', { accent: `#${v.toUpperCase()}` }); }} />
               {readout && isHex(p.color.accent) ? (
                 <span style={{ fontSize: 12.5, color: readout.passes ? 'var(--grn, #3fb950)' : 'var(--t2)' }}>
@@ -253,7 +254,7 @@ export default function MobileAppBrand() {
                 </span>
               ) : null}
             </div>
-            <div style={S.hint}>Used as given for bars, dots and chips. Text and buttons use the corrected shade when the colour cannot read on white.</div>
+            <div style={S.hint}>Used as given for bars, dots and chips. Text and buttons use the corrected shade when the {activeWord('colour')} cannot read on white.</div>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
             <div style={S.field}>
@@ -306,7 +307,7 @@ export default function MobileAppBrand() {
         </div>
 
         <div style={{ ...S.card, position: 'sticky', bottom: 12 }}>
-          {problems.map((t) => <div key={t} style={S.problem}>{t}</div>)}
+          {problems.map((t) => <div key={t} style={S.problem}>{activeWordsIn(t, ['colour'])}</div>)}
           {msg ? <div style={{ fontSize: 12.5, color: msg.kind === 'ok' ? 'var(--grn, #3fb950)' : 'var(--red, #e5484d)', marginBottom: 8 }}>{msg.text}</div> : null}
           <div style={{ ...S.row, justifyContent: 'space-between', marginTop: problems.length ? 10 : 0 }}>
             <span style={{ fontSize: 12.5, color: 'var(--t3)' }}>

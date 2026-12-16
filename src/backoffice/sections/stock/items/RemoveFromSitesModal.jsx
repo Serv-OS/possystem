@@ -37,7 +37,7 @@ export default function RemoveFromSitesModal({ items, sites, onDone, onClose }) 
     if (r.error) { setError(r.error.message); return; }
     const refused = r.data?.refused || [];
     const done = Number(r.data?.run_out || 0) + Number(r.data?.removed || 0);
-    if (done) { try { showToast?.(`Done at ${remove.length} ${remove.length === 1 ? 'site' : 'sites'}. Unticked rows are archived, never deleted.`, 'success'); } catch { /* no toast, no harm */ } }
+    if (done) { try { showToast?.(`Done at ${remove.length} ${remove.length === 1 ? 'site' : 'sites'}. Unchecked rows are archived, never deleted.`, 'success'); } catch { /* no toast, no harm */ } }
     if (refused.length) { setResult(r); return; }
     onDone?.(r);
   };
@@ -70,7 +70,7 @@ export default function RemoveFromSitesModal({ items, sites, onDone, onClose }) 
       </div>
       <div style={{ ...ui.sub, marginTop: 10 }}>
         Stop ordering, run out: it can no longer be ordered there. It stays on the counts until it reaches zero, then archives itself.
-        Remove now: only where nothing is held and no recipe there uses it. Unticked rows are archived, never deleted.
+        Remove now: only where nothing is held and no recipe there uses it. Unchecked rows are archived, never deleted.
       </div>
       {error && <div style={{ ...ui.err, marginTop: 10 }}>{error}</div>}
     </Modal>

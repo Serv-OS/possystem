@@ -29,6 +29,7 @@ import { normalisePlaylist, itemHoldMs, addPlaylistItem, movePlaylistItem, remov
 import { fetchScreenNotes } from '../../lib/menuBoardNotes';
 import { screenNoteView } from '../../lib/menuBoardPairing';
 import { dateNumeric, localeTimeString } from '../../lib/venueDates';
+import { activeText, activeUsWords } from '../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const ASSET_BUCKET = 'receipt-assets';
 const FONTS = ['', 'Plus Jakarta Sans', 'Space Grotesk', 'Inter', 'Georgia', 'Oswald'];
@@ -423,7 +424,7 @@ function Editor({ board, setBoard, cats, catsErr = '', itemsByCat, addOnsByCat =
 
           {board.mode === 'menu' ? (
             <>
-              <Section title="Categories on this screen" desc="Drag to reorder. Add a subcategory on its own (it does not need its parent). Type a heading to change what the TV shows above it. Add-ons lets you tick the option only sub items (whipped cream, marshmallows) to list under a category; everything else stays off. A text panel is a boxed heading with lines (the Syrups box). “Full width” spans the whole board.">
+              <Section title="Categories on this screen" desc="Drag to reorder. Add a subcategory on its own (it does not need its parent). Type a heading to change what the TV shows above it. Add-ons lets you check the boxes for the option only sub items (whipped cream, marshmallows) to list under a category; everything else stays off. A text panel is a boxed heading with lines (the Syrups box). “Full width” spans the whole board.">
                 {blocks.length === 0 && (
                   <div style={{ fontSize: 12, color: catsErr ? 'var(--red)' : 'var(--t4)', lineHeight: 1.5 }}>
                     {catsErr
@@ -504,7 +505,7 @@ function Editor({ board, setBoard, cats, catsErr = '', itemsByCat, addOnsByCat =
                       </span>
                       <input {...stopDrag} style={{ ...S.inp, width: 150, padding: '4px 8px', fontSize: 12 }} value={blk.title || ''} placeholder={catOf(blk.categoryId)?.label || 'Heading'} title="The heading the TV shows above this category. Leave empty to use the category's name." onChange={e => setBlockTitle(i, e.target.value)} />
                       {addOns.length > 0 && (
-                        <button style={open ? S.spanOn : S.spanOff} onClick={() => setAddOnsOpen(open ? null : i)} title="Tick the option only sub items (milks, syrups, toppings) to list under this category">
+                        <button style={open ? S.spanOn : S.spanOff} onClick={() => setAddOnsOpen(open ? null : i)} title="Check the boxes for the option only sub items (milks, syrups, toppings) to list under this category">
                           Add-ons{chosen.size ? ` (${chosen.size})` : ''}
                         </button>
                       )}
@@ -521,7 +522,7 @@ function Editor({ board, setBoard, cats, catsErr = '', itemsByCat, addOnsByCat =
                               </button>
                             );
                           })}
-                          <div style={{ flexBasis: '100%', fontSize: 11, color: 'var(--t4)', lineHeight: 1.5 }}>Ticked add-ons appear as small lines in their menu order (put them right after the product in Menu to sit under it). Unticked ones never show.</div>
+                          <div style={{ flexBasis: '100%', fontSize: 11, color: 'var(--t4)', lineHeight: 1.5 }}>Checked add-ons appear as small lines in their menu order (put them right after the product in Menu to sit under it). Unchecked ones never show.</div>
                         </div>
                       )}
                     </div>
@@ -560,7 +561,7 @@ function Editor({ board, setBoard, cats, catsErr = '', itemsByCat, addOnsByCat =
                   <Toggle on={board.display_options.showImages} label="Images" set={v => setDisp({ showImages: v })} />
                   <Toggle on={board.display_options.hidePriceless} label="Hide items with no price" set={v => setDisp({ hidePriceless: v })} />
                 </div>
-                <Field label="When an item is sold out"><Pills opts={[['grey', 'Grey “sold out”'], ['hide', 'Hide it']]} val={board.display_options.soldOut} on={v => setDisp({ soldOut: v })} /></Field>
+                <Field label="When an item is sold out"><Pills opts={[['grey', activeText('[[Grey]] “sold out”')], ['hide', 'Hide it']]} val={board.display_options.soldOut} on={v => setDisp({ soldOut: v })} /></Field>
                 <Field label="Text size"><Pills opts={[['0.7', '70%'], ['0.85', '85%'], ['1', '100% · fill'], ['1.15', '115%'], ['1.3', '130%'], ['1.5', '150%']]} val={String(board.display_options.textScale ?? 1)} on={v => setDisp({ textScale: Number(v) })} /></Field>
                 <div style={{ fontSize: 11.5, color: 'var(--t4)', marginTop: -4, lineHeight: 1.5, maxWidth: 560 }}>
                   100% is the largest text that fills the screen. Smaller sizes leave room around the menu. Larger sizes open more columns to make room, then take the biggest size that still fits. The preview uses the same rule as the TV.
@@ -580,7 +581,7 @@ function Editor({ board, setBoard, cats, catsErr = '', itemsByCat, addOnsByCat =
                 <Field label="Page title"><input style={S.inp} value={board.theme.title || ''} onChange={e => setTheme({ title: e.target.value })} placeholder="e.g. HOT DRINKS" /></Field>
                 <Field label="Note under the title">
                   <textarea style={{ ...S.inp, minHeight: 48, resize: 'vertical', fontFamily: 'inherit' }} value={board.theme.subtitle || ''} onChange={e => setTheme({ subtitle: e.target.value })}
-                    placeholder={'e.g. Alternative milk options available, additional 50p charge\nOat | Coconut | Almond, Soya is free'} />
+                    placeholder={activeUsWords() ? 'e.g. Alternative milk options available, additional 50¢ charge\nOat | Coconut | Almond, Soy is free' : 'e.g. Alternative milk options available, additional 50p charge\nOat | Coconut | Almond, Soya is free'} />
                 </Field>
                 <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap' }}>
                   <Field label="Title size"><Pills opts={SIZE_OPTS} val={board.theme.titleSize || 'm'} on={v => setTheme({ titleSize: v })} /></Field>

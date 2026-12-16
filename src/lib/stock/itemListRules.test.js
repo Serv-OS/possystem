@@ -8,6 +8,7 @@ import * as R from './itemListRules.js';
 import { sitesText } from './siteScope.js';
 import { pauseWords } from './pauseRules.js';
 import { toCsv } from '../../backoffice/sections/reports/_csv.js';
+import { unmarkWords } from '../unmarkWords.js';
 
 const S = [
   { id: 'a', name: 'Northgate', status: 'active', currency: 'GBP' },
@@ -48,7 +49,7 @@ test('pageSites: All sites asks for every open site (null); a group, a site or c
   assert.deepEqual(R.pageSites(), []);
 });
 
-test('checklistGroups: groups for the site ticks, only their sites in this list, empty groups dropped', () => {
+test('checklistGroups: groups for the site checks, only their sites in this list, empty groups dropped', () => {
   const groups = [{ id: 'g1', name: 'North', locationIds: ['a', 'z'] }, { id: 'g2', name: 'Gone', locationIds: ['z'] }, { id: 'g3', name: 'Old shape', location_ids: ['b', 'c'] }];
   assert.deepEqual(R.checklistGroups(groups, ['a', 'b', 'c']), [
     { id: 'g1', name: 'North', location_ids: ['a'] },
@@ -254,8 +255,8 @@ test('pausePlan: everywhere sends no sites; sites need one; until never before f
     { items: ['x'], sites: null, from: '2026-11-01', until: '2026-11-03', paused: true, section: 'inventory' });
   assert.deepEqual(R.pausePlan({ items: ['x'], siteIds: ['a'], section: 'purchasing' }).args,
     { items: ['x'], sites: ['a'], from: null, until: null, paused: true, section: 'purchasing' });
-  assert.match(R.pausePlan({ items: ['x'], siteIds: [] }).error, /Tick at least one site/);
-  assert.match(R.pausePlan({ items: [], siteIds: ['a'] }).error, /Tick at least one item/);
+  assert.match(R.pausePlan({ items: ['x'], siteIds: [] }).error, /Check at least one site/);
+  assert.match(R.pausePlan({ items: [], siteIds: ['a'] }).error, /Check at least one item/);
   assert.match(R.pausePlan({ items: ['x'], siteIds: ['a'], from: '2026-11-05', until: '2026-11-03' }).error, /on or after/);
   assert.match(R.pausePlan({ items: ['x'], siteIds: ['a'], from: '3/11/2026' }).error, /Pick a day/);
   assert.deepEqual(R.pausePlan({ items: ['x'], siteIds: ['a'], from: '2026-11-05', until: '2026-11-03', paused: false }).args,
@@ -283,7 +284,7 @@ test('priceSpec: the stock_change_prices p_spec, or plain words', () => {
   assert.match(R.priceSpec({ target: { itemIds: ['x'] }, how: 'amount', value: '0' }).error, /how much/);
   assert.match(R.priceSpec({ target: { itemIds: ['x'] }, how: 'percent', value: '' }).error, /Type a number/);
   assert.match(R.priceSpec({ target: { itemIds: ['x'] }, how: 'percent', value: '2', fromDay: 'next week' }).error, /Pick a day/);
-  assert.match(R.priceSpec({ target: { itemIds: ['x'] }, how: 'percent', value: '2', sites: [] }).error, /Tick at least one site/);
+  assert.match(R.priceSpec({ target: { itemIds: ['x'] }, how: 'percent', value: '2', sites: [] }).error, /Check at least one site/);
   assert.match(R.priceSpec({ target: {}, how: 'percent', value: '2' }).error, /Pick what/);
   assert.match(R.priceSpec({ target: { itemIds: ['x'] }, how: 'double', value: '2' }).error, /how to change/);
   assert.deepEqual(R.PRICE_HOW.map((h) => h.label), ['Up or down by %', 'By an amount', 'Set a price']);
@@ -372,7 +373,7 @@ test('addItemPlan: the item with its sites, the pack people use, the supplier pa
   assert.deepEqual(local, { item: { location_id: 'c', name: 'Test eggs', base_unit: 'each' }, sites: null, pack: null, si: null, error: null });
   assert.match(R.addItemPlan({ name: '' }).error, /name/);
   assert.match(R.addItemPlan({ name: 'x', baseUnit: 'bucket' }, { siteIds: ['a'] }).error, /base unit/);
-  assert.match(R.addItemPlan({ name: 'x', baseUnit: 'g' }, { siteIds: [] }).error, /Tick at least one site/);
+  assert.match(R.addItemPlan({ name: 'x', baseUnit: 'g' }, { siteIds: [] }).error, /Check at least one site/);
   assert.match(R.addItemPlan({ name: 'x', baseUnit: 'g' }, { local: true }).error, /Pick the site/);
   assert.match(R.addItemPlan({ name: 'x', baseUnit: 'g', packName: 'bag' }, { siteIds: ['a'] }).error, /name and a size/);
   assert.match(R.addItemPlan({ name: 'x', baseUnit: 'g', supplierId: 's', price: '' }, { siteIds: ['a'] }).error, /price/);
@@ -465,7 +466,7 @@ test('importStripWords: the strip on Stock items while an import runs in the bac
   assert.equal(noted.head, 'Import of recipes.csv: finished, with 1 note.');
   assert.equal(noted.words, '91 rows imported. First note: No POS product called Side Honey at this site. The recipe is on there with no link.');
   // a row that did not go in is never counted as imported
-  const refused = R.importStripWords({ status: 'done', progress: { done: 20, total: 20, refused: [{ row_no: 3, error: 'Bad unit.' }, { row_no: 7, error: 'Bad unit.' }, { row_no: 5000002, location_id: 'site-a', error: 'Tick it there first.' }] } }, 'x.csv');
+  const refused = R.importStripWords({ status: 'done', progress: { done: 20, total: 20, refused: [{ row_no: 3, error: 'Bad unit.' }, { row_no: 7, error: 'Bad unit.' }, { row_no: 5000002, location_id: 'site-a', error: 'Check it there first.' }] } }, 'x.csv');
   assert.equal(refused.head, 'Import of x.csv: finished, with 3 notes.');
   assert.equal(refused.words, '18 of 20 rows imported. 2 rows did not go in. First note: Bad unit.');
   // the queue row keeps 50 notes: never a firm 50, never 'rows imported' for rows that did not go in
@@ -546,7 +547,7 @@ test('house rules in every item screen: no long dash, no window.confirm, no dire
 });
 
 test('the company list: the contract words, the one site view filter, Start a count and the row link', () => {
-  const src = read('CompanyItemList.jsx');
+  const src = unmarkWords(read('CompanyItemList.jsx'));
   for (const words of [
     'One company list. The Sites column shows where each item is stocked. Click it to change.',
     'What ${oneName} stocks, at its own price, cost and par.',
@@ -567,7 +568,7 @@ test('the company list: the contract words, the one site view filter, Start a co
   assert.match(src, /const PAGE = 100;/);
   assert.match(src, /<ShowMore next=\{page\.next\}/);
   assert.match(src, /canEditCompany\('inventory'\)/);
-  assert.match(src, /canEditSite\(siteId, 'site_price'\)/, 'ticks and prices only where the login may change them');
+  assert.match(src, /canEditSite\(siteId, 'site_price'\)/, 'checks and prices only where the login may change them');
   assert.match(src, /stockApi\.saveItemSite\(row\.id, siteId, \{ price_here: v \}, link\.row_version \?\? null\)/, 'the price carries the link version');
   assert.match(src, /toCsv\(out, headers\)/);
   assert.match(src, /getVenueClock\(clockSite\)/, 'the export file is named by the venue\'s day');
@@ -587,7 +588,7 @@ test('grid, pop up and bulk bar: the words and the reads', () => {
   assert.match(flow, /<UntickChoiceModal /);
   assert.match(grid, /<UntickFlow /, 'the grid asks the same two choices');
   const bar = read('BulkBar.jsx');
-  for (const w of ['{count} ticked', '>Clear<', 'pollJobs(stockApi, ids,', 'Try again']) assert.ok(bar.includes(w), w);
+  for (const w of ['{count} checked', '>Clear<', 'pollJobs(stockApi, ids,', 'Try again']) assert.ok(bar.includes(w), w);
 });
 
 test('the modals: the contract words and the calls', () => {
@@ -639,8 +640,8 @@ test('the modals: the contract words and the calls', () => {
   assert.match(imp, /for \(const part of chunk\(rows, STAGE_ROWS\)\)/, 'staged in chunks of 2,000');
   assert.match(imp, /if \(closed\.current\) \{ if \(made\) stockApi\.importCancel\(made\); return; \}/, 'closed while checking: no more rows go up and the job is thrown away');
   assert.match(imp, /closed\.current = false;\s*return \(\) => \{\s*closed\.current = true;/, 'the flag is set back on mount (StrictMode runs the cleanup once)');
-  has('CopySiteModal.jsx', ['title="Copy a site"', 'label="New site"', 'label="Site to copy"', 'Every item, supplier link and par of the site you copy from is ticked at the new site. On hand starts at 0.', "'Copy'", 'stockApi.copySite(from, to)']);
-  const add = has('AddItemModal.jsx', ["'Add item'", 'Add a local item (${localName || \'this site\'} only)', 'label="Name"', 'label="Category"', 'label="Type"', 'label="Base unit"', 'label="Pack people use"', 'label="Supplier"', 'label="Supplier pack"', 'label="Price"', 'label="Allergens"', 'label="Sites" hint="Pre ticked from the picker.', '`Item saved. ${missed.join(\' \')}`']);
+  has('CopySiteModal.jsx', ['title="Copy a site"', 'label="New site"', 'label="Site to copy"', 'Every item, supplier link and par of the site you copy from is checked at the new site. On hand starts at 0.', "'Copy'", 'stockApi.copySite(from, to)']);
+  const add = has('AddItemModal.jsx', ["'Add item'", 'Add a local item (${localName || \'this site\'} only)', 'label="Name"', 'label="Category"', 'label="Type"', 'label="Base unit"', 'label="Pack people use"', 'label="Supplier"', 'label="Supplier pack"', 'label="Price"', 'label="Allergens"', 'label="Sites" hint="Already checked from the picker.', '`Item saved. ${missed.join(\' \')}`']);
   const a = add.indexOf('stockApi.saveItem('); const b = add.indexOf('stockApi.savePack('); const c = add.indexOf('stockApi.saveSupplierItem(');
   assert.ok(a > 0 && a < b && b < c, 'the item first, then its pack, then its supplier item');
   // Drop 2 (contract 3.4): with a supplier picked the chips go on the supplier pack, else on the item as before
@@ -655,7 +656,7 @@ test('What is in it, the allergen rule and Make it a new item: the contract word
     '>Not checked yet<', 'checkedWords(facts.checked_by_name, facts.checked_at, tz)', 'savedFactsWords(item.name)', '>Make it a new item<',
     "stockApi.saveSupplierItem({ id: si.id, location_id: homeSiteId || undefined, ...patch }, si.row_version ?? null, 'inventory')"]);
   assert.match(what, /ALLERGEN_CHIPS, DIETS, NUTRITION_FIELDS/, 'the chips, diets and nutrition boxes come from factsRules');
-  assert.doesNotMatch(what, /allergens\.filter\(\(x\) => x !== id\)[^\n]*may_contain/, 'ticking off a chip only changes the draft: the database keeps the union');
+  assert.doesNotMatch(what, /allergens\.filter\(\(x\) => x !== id\)[^\n]*may_contain/, 'checking off a chip only changes the draft: the database keeps the union');
   const make = has('MakeNewItemModal.jsx', ['export default function MakeNewItemModal({ detail, supplierItem, onDone, onClose })', 'title="Make it a new item"', 'label="Name"',
     'label="Sites"', '{OLD_PACK_WORDS}', "'Make it'", 'makeNewItemPlan(detail, si, { name, siteIds: chosen })', 'supplierItemSiteIds(si)']);
   const i = make.indexOf('stockApi.saveItem('); const s = make.indexOf('stockApi.saveSupplierItem('); const x = make.indexOf('stockApi.archiveSupplierItem(');

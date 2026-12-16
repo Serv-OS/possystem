@@ -19,6 +19,7 @@
  * not already at the target scope.
  */
 import { isOptionOnlyItem, shareNameTakenSummary, shareCopyNameCheck, itemDisplayName } from './menuRules.js';
+import { activeWord } from './venueWords.js';   // 5.12.314: UK and US words
 
 export function bulkScopeTargets(items, scope, { includeSame = false } = {}) {
   return (items || []).filter((i) => i && !i.archived && !i.parentId && !isOptionOnlyItem(i)   // v5.9.75: a sold-alone sub item is a product
@@ -32,7 +33,7 @@ export function bulkScopeTargets(items, scope, { includeSame = false } = {}) {
  * upserts the whole product at every peer, re-applying the level repairs them.
  */
 export function bulkScopeResendWords(count, scope) {
-  return `Re-send ${count} product${count === 1 ? '' : 's'} already ${scope} to every venue in your organisation, refreshing every copy (name, price rules, modifiers, tax, category). Continue?`;
+  return `Re-send ${count} product${count === 1 ? '' : 's'} already ${scope} to every venue in your ${activeWord('organisation')}, refreshing every copy (name, price rules, modifiers, tax, category). Continue?`;
 }
 
 /**
@@ -93,7 +94,7 @@ export function bulkScopeConfirmWords(count, scope, venues) {
   const what = scope === 'local'
     ? `set ${count} product${count === 1 ? '' : 's'} to Local at this venue only. Copies at other venues are left as they are`
     : scope === 'shared'
-      ? `share ${count} product${count === 1 ? '' : 's'} with every venue in your organisation${venues ? ` (${venues} other venue${venues === 1 ? '' : 's'})` : ''}. Each venue can then override price, category and image`
+      ? `share ${count} product${count === 1 ? '' : 's'} with every venue in your ${activeWord('organisation')}${venues ? ` (${venues} other venue${venues === 1 ? '' : 's'})` : ''}. Each venue can then override price, category and image`
       : `make ${count} product${count === 1 ? '' : 's'} Global: managed centrally, no overrides at any venue${venues ? ` (${venues} other venue${venues === 1 ? '' : 's'})` : ''}`;
   return `This will ${what}. It runs one product at a time and cannot be undone in one click. Continue?`;
 }

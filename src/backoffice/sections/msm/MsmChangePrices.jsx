@@ -33,7 +33,7 @@ import { Btn, Modal, Segmented, SiteChecklist, Field, Notice, Pill, WindowedList
 import { ui, money } from './msmStyle';
 import { currencySymbol } from '../../../lib/currency';
 import { draftCount } from '../../../lib/msm/msmStatus';
-import { activeUsWords } from '../../../lib/venueWords.js';   // 5.12.313: UK and US words
+import { activeUsWords, activeWord, activeText } from '../../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const ROW_H = 36;
 
@@ -201,7 +201,7 @@ export default function MsmChangePrices({ api, menu, live, eff, ix, sites, stage
             {summary ? priceChangeWords(summary) : 'Fill in the change to see every price before and after.'}
           </div>
           <Btn onClick={onClose}>Cancel</Btn>
-          <Btn kind="primary" disabled={!editable || saving || !changes.length || !ready || sales === undefined} onClick={apply} title={!ready ? 'Tick each warning first' : undefined}>{saving ? 'Adding…' : (staging.length ? `Add to draft: ${draftCount(staging, eff).words}` : 'Nothing to add')}</Btn>
+          <Btn kind="primary" disabled={!editable || saving || !changes.length || !ready || sales === undefined} onClick={apply} title={!ready ? 'Check the box on each warning first' : undefined}>{saving ? 'Adding…' : (staging.length ? `Add to draft: ${draftCount(staging, eff).words}` : 'Nothing to add')}</Btn>
         </>
       )}>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16, marginBottom: 14 }}>
@@ -244,7 +244,7 @@ export default function MsmChangePrices({ api, menu, live, eff, ix, sites, stage
                   {g.name}
                 </label>
               ))}
-              <div style={{ ...ui.sub, fontSize:15, marginTop: 4 }}>Every option in the groups ticked.</div>
+              <div style={{ ...ui.sub, fontSize:15, marginTop: 4 }}>Every option in the groups checked.</div>
             </div>
           )}
           {scopeMode !== 'groups' && (
@@ -263,7 +263,7 @@ export default function MsmChangePrices({ api, menu, live, eff, ix, sites, stage
           </div>
           <Field label={mode === 'percent' ? 'Percent' : mode === 'set' ? 'New price' : 'Amount'} style={{ marginBottom: 10 }}>
             <input aria-label="Change value" style={{ ...ui.input, width: 140 }} inputMode="decimal" placeholder={mode === 'percent' ? '5' : '0.20'} value={value} onChange={(e) => setValue(e.target.value)} />
-            {value !== '' && !valueOk && <div style={{ ...ui.err, marginTop: 4 }}>{mode === 'percent' ? (direction === 'down' ? 'A cut must be less than 100%.' : 'Type a percent between 0 and 500.') : 'Type pounds and pence, like 0.20.'}</div>}
+            {value !== '' && !valueOk && <div style={{ ...ui.err, marginTop: 4 }}>{mode === 'percent' ? (direction === 'down' ? 'A cut must be less than 100%.' : 'Type a percent between 0 and 500.') : activeText('Type [[pounds]] and [[pence]], like 0.20.')}</div>}
           </Field>
           {!optionScope && (
             <Field label="Which price" hint={channel ? `Only the ${CHANNEL_LABELS[channel]} price changes.` : 'The price used when no order type price is set.'} style={{ marginBottom: 0 }}>
@@ -292,7 +292,7 @@ export default function MsmChangePrices({ api, menu, live, eff, ix, sites, stage
         <div style={ui.card}>
           <div style={ui.h2}>3. Rounding</div>
           <div style={{ margin: '8px 0 10px' }}>
-            <Segmented small value={rounding} onChange={setRounding} options={[{ value: 'none', label: 'To the penny' }, { value: '5p', label: 'Nearest 5p' }, { value: 'ending', label: 'Ending in' }]} />
+            <Segmented small value={rounding} onChange={setRounding} options={[{ value: 'none', label: 'To the penny' }, { value: '5p', label: activeUsWords() ? 'Nearest 5¢' : 'Nearest 5p' }, { value: 'ending', label: 'Ending in' }]} />
           </div>
           {rounding === 'ending' && (
             <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
@@ -301,7 +301,7 @@ export default function MsmChangePrices({ api, menu, live, eff, ix, sites, stage
                 return <button key={d} type="button" onClick={() => setEndings((l) => (on ? l.filter((x) => x !== d) : [...l, d].sort()))}
                   style={{ width: 30, height: 30, borderRadius: 8, border: `1px solid ${on ? 'var(--acc)' : 'var(--bdr2)'}`, background: on ? 'var(--acc-d)' : 'transparent', color: on ? 'var(--acc)' : 'var(--t3)', fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>{d}</button>;
               })}
-              <div style={{ ...ui.sub, fontSize:15, width: '100%', marginTop: 4 }}>The last digit of the pence, so 5 and 9 give prices like 2.85 or 2.89.</div>
+              <div style={{ ...ui.sub, fontSize:15, width: '100%', marginTop: 4 }}>The last digit of the {activeWord('pence')}, so 5 and 9 give prices like 2.85 or 2.89.</div>
             </div>
           )}
           <div style={{ ...ui.sub, fontSize:15, marginTop: 6 }}>Rounding never goes against the change: a rise never ends lower, a cut never ends higher. An exact price is never rounded.</div>
@@ -345,7 +345,7 @@ export default function MsmChangePrices({ api, menu, live, eff, ix, sites, stage
         <label style={{ ...ui.row, fontSize:16, cursor: 'pointer' }}><input type="checkbox" checked={showGp} onChange={(e) => setShowGp(e.target.checked)} /> GP before and after</label>
         <label style={{ ...ui.row, fontSize:16, cursor: 'pointer' }}><input type="checkbox" checked={showUnchanged} onChange={(e) => setShowUnchanged(e.target.checked)} /> Show prices that stay the same</label>
       </div>
-      {!result && <Notice tone="info">{scopeEmpty ? (optionScope ? 'Tick at least one option group above.' : scopeMode === 'products' ? 'Add at least one product above.' : 'Tick at least one category above.') : siteMode === 'chosen' && !chosen.length ? 'Tick at least one site in 4. Sites.' : 'Type the change above to see every price before and after.'}</Notice>}
+      {!result && <Notice tone="info">{scopeEmpty ? (optionScope ? 'Check at least one option group above.' : scopeMode === 'products' ? 'Add at least one product above.' : 'Check at least one category above.') : siteMode === 'chosen' && !chosen.length ? 'Check at least one site in 4. Sites.' : 'Type the change above to see every price before and after.'}</Notice>}
       {result && !groups.length && <Notice>No price changes. {mode === 'set' ? 'Every price is already that.' : 'Try a bigger change or a different rounding.'}</Notice>}
       {[...pinnedBy.entries()].slice(0, 3).map(([c, set]) => (
         <div key={c} style={{ marginBottom: 8 }}>

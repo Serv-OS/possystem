@@ -62,6 +62,7 @@ import { useStockScope } from '../StockScope';
 import { stockApi } from '../../lib/stock/stockApi';
 import { pausedMap, pauseWords, pausedLineWords } from '../../lib/stock/pauseRules';
 import { Icon } from '../../components/ServOSIcons';
+import { activeText } from '../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const USAGE_DAYS = 28;
 const r2 = (v) => Math.round((Number(v) || 0) * 100) / 100;
@@ -419,7 +420,7 @@ function OrderPadScreen({ siteId = null } = {}) {
       <div style={{ flexShrink: 0, padding: '28px 32px 14px' }}>
         <PageHeader
           title={multi ? `Order pad · ${siteName(locId)}` : 'Order pad'}
-          subtitle="Suggested quantities cover you to each supplier’s next delivery (plus a safety buffer). Fill from the forecast, tweak, and the basket splits into one order per supplier."
+          subtitle={activeText('Suggested quantities cover you to each supplier’s next delivery (plus a safety buffer). Fill from the forecast, tweak, and the [[basket]] splits into one order per supplier.')}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'var(--bg1)', border: '1px solid var(--bdr2)', borderRadius: 12, padding: '7px 12px' }}>
             <span style={{ fontSize:15, color: 'var(--t4)' }} title="Used for suppliers with no delivery schedule set">Default cover</span>
@@ -557,7 +558,7 @@ function OrderPadScreen({ siteId = null } = {}) {
       {/* Basket bar — pinned: flexShrink:0 keeps it out of the scroll pane. */}
       <div style={{ flexShrink: 0, position: 'sticky', bottom: 0, zIndex: 3, borderTop: '1px solid var(--bdr)', background: 'var(--bg1)', padding: '13px 32px', display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
         <div style={{ fontSize:16, color: basketCount === 0 ? 'var(--t3)' : 'var(--t1)' }}>
-          {basketCount === 0 ? 'Nothing in the basket yet' : <><b>{basketCount}</b> line{basketCount === 1 ? '' : 's'} · <b>{supplierCount}</b> supplier{supplierCount === 1 ? '' : 's'} · <b style={numCell}>{money(basketTotal)}</b> <span style={{ color: 'var(--t3)' }}>{tw.exTax}{basketVat > 0.005 ? ` · ${tw.Tax} ${money(basketVat)} · pay ${money(basketTotal + basketVat)}` : ''}</span></>}
+          {basketCount === 0 ? activeText('Nothing in the [[basket]] yet') : <><b>{basketCount}</b> line{basketCount === 1 ? '' : 's'} · <b>{supplierCount}</b> supplier{supplierCount === 1 ? '' : 's'} · <b style={numCell}>{money(basketTotal)}</b> <span style={{ color: 'var(--t3)' }}>{tw.exTax}{basketVat > 0.005 ? ` · ${tw.Tax} ${money(basketVat)} · pay ${money(basketTotal + basketVat)}` : ''}</span></>}
         </div>
         {supplierCount > 0 && <div style={{ fontSize:15, color: 'var(--t3)' }}>{Object.entries(basket).map(([sid, ls]) => `${supName(sid)} (${ls.length})`).join(' · ')}</div>}
         {multi && <MultiBasket basket={basket} ctx={ctx} supName={supName} spNet={spNet} itemName={itemName} symbol={symbol} />}{/* // d3 multi */}

@@ -40,7 +40,7 @@ export default function UntickChoiceModal({ itemName, siteName, holds, usedBy = 
         <Choice testId="untick-runout" title="Stop ordering, run out" disabled={busy} onClick={() => onRunOut?.()}
           words={`It can no longer be ordered at ${siteName}. It stays on the counts until it reaches zero, then archives itself. Recipes there keep working until then.`} />
         <Choice testId="untick-remove" title="Remove now" disabled={busy || blocked} onClick={() => onRemoveNow?.()} words={removeWords} />
-        <div style={{ fontSize:16, color: 'var(--t3)' }}>{busy ? 'Saving…' : 'Unticked rows are archived, never deleted.'}</div>
+        <div style={{ fontSize:16, color: 'var(--t3)' }}>{busy ? 'Saving…' : 'Unchecked rows are archived, never deleted.'}</div>
       </div>
     </Modal>
   );

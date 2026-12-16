@@ -18,6 +18,7 @@ import { allergenWords, factsWords, signedOff, PPDS_NOT_CHECKED, costSiteOf } fr
 import { Btn, Pill, TableWrap, Th, Td, ErrorLine, EmptyLine, uiSv as ui } from '../stock/stockUi';
 import BatchLabels from './BatchLabels';
 import { foodLawWords } from '../../../lib/foodLaw';
+import { activeText } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 // 5.12.57: 'food labels' at a US venue (PPDS is the UK term).
 const note = () => `Rolled up per site from the supplier items each site actually buys. Ingredient declaration in weight order with allergens in bold, ${foodLawWords().recipeAllergenNote} Every channel reads it: POS, kiosk, online, QR, printed menus, HubRise.`;
@@ -90,7 +91,7 @@ export default function RecipeAllergensTab({ detail, editable = false }) {
     <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 }}>
       <ErrorLine error={state.error} />
       {state.loading ? <div style={ui.card}><EmptyLine>Loading…</EmptyLine></div> : rows.length === 0 ? (
-        <div style={ui.card}><EmptyLine>No facts yet. Tick a site on the Sites tab and the recipe's allergens roll up there.</EmptyLine></div>
+        <div style={ui.card}><EmptyLine>No facts yet. Switch on a site on the Sites tab and the recipe's allergens roll up there.</EmptyLine></div>
       ) : (
         <TableWrap minWidth={900}>
           <thead>
@@ -182,7 +183,7 @@ export default function RecipeAllergensTab({ detail, editable = false }) {
 
 function RowGroup({ children }) { return <>{children}</>; }
 
-const NUTRITION = [['kcal', 'kcal'], ['fat_g', 'Fat (g)'], ['saturates_g', 'of which saturates (g)'], ['carbs_g', 'Carbs (g)'], ['sugars_g', 'of which sugars (g)'], ['protein_g', 'Protein (g)'], ['salt_g', 'Salt (g)'], ['fibre_g', 'Fibre (g)']];
+const NUTRITION = [['kcal', 'kcal'], ['fat_g', 'Fat (g)'], ['saturates_g', 'of which saturates (g)'], ['carbs_g', 'Carbs (g)'], ['sugars_g', 'of which sugars (g)'], ['protein_g', 'Protein (g)'], ['salt_g', 'Salt (g)'], ['fibre_g', '[[Fibre]] (g)']];
 
 /** Nutrition a portion, each figure or 'Not yet' when incomplete. */
 function Nutrition({ n, portionG }) {
@@ -191,7 +192,7 @@ function Nutrition({ n, portionG }) {
       <div style={ui.label}>Nutrition a portion{portionG != null ? ` (${Math.round(Number(portionG))} g)` : ''}</div>
       <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize:16 }}>
         {NUTRITION.map(([k, label]) => (
-          <span key={k}><span style={{ color: 'var(--t3)' }}>{label}</span> <b>{n?.[k] != null ? Math.round(Number(n[k]) * 10) / 10 : 'Not yet'}</b></span>
+          <span key={k}><span style={{ color: 'var(--t3)' }}>{activeText(label)}</span> <b>{n?.[k] != null ? Math.round(Number(n[k]) * 10) / 10 : 'Not yet'}</b></span>
         ))}
       </div>
     </div>

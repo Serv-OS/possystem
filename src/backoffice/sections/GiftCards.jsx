@@ -11,6 +11,7 @@ import { CUSTOMER_ROOT, customerUrl } from '../../lib/env';
 import { currencySymbol, getActiveCurrencyCode } from '../../lib/currency';
 import { activeCountry } from '../../lib/regionPack';
 import GiftPromosPanel from './GiftPromosPanel';
+import { activeText, activeWord } from '../../lib/venueWords.js';   // 5.12.314: UK and US words
 const ASSET_BUCKET = 'receipt-assets';
 
 const BLANK_BRANDING = {
@@ -1590,7 +1591,7 @@ function BrandingPanel({ locationRow, opsLocId, brandConfig, onConfigUpdate }) {
       <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--t1)', marginBottom: 4 }}>Gift card page branding</div>
       <div style={{ fontSize: 12.5, color: 'var(--t2)', background: 'var(--acc-d)', border: '1px solid var(--acc-b)', borderRadius: 10, padding: '10px 12px', marginBottom: 14, lineHeight: 1.5 }}>
         <b>Now managed in Menu appearance.</b> Your loyalty, gift-card and registration pages use the same
-        branding as your online menu (logo, colour, background) — set it all in one place at
+        branding as your online menu (logo, {activeWord('colour')}, background) — set it all in one place at
         <b> Back office → Menu appearance</b>. The settings below are a legacy fallback and no longer affect
         those pages while Menu appearance branding is set.
       </div>
@@ -1623,7 +1624,7 @@ function BrandingPanel({ locationRow, opsLocId, brandConfig, onConfigUpdate }) {
           </div>
 
           {/* Colors */}
-          <ColorField label="Accent colour" value={branding.accent_color} onChange={v => setBranding(b => ({ ...b, accent_color: v }))} />
+          <ColorField label={activeText('Accent [[colour]]')} value={branding.accent_color} onChange={v => setBranding(b => ({ ...b, accent_color: v }))} />
           <ColorField label="Background" value={branding.background} onChange={v => setBranding(b => ({ ...b, background: v }))} />
           <ColorField label="Foreground" value={branding.foreground} onChange={v => setBranding(b => ({ ...b, foreground: v }))} />
         </div>

@@ -7,6 +7,8 @@
 //   optionOffFix     the draft change behind "Turn the option off there too" on a health warning
 //   healthProduct    which product a health line is about, for its [Open product] button
 
+import { activeText } from '../venueWords.js';   // 5.12.314: UK and US words
+
 const listOf = (v) => (Array.isArray(v) ? v : []);
 
 /** "14:05" from msm_sites_trading's local_time (a wall clock timestamp with no zone). */
@@ -73,5 +75,5 @@ const MENU_FIELDS = new Set(['name', 'menu_name', 'description', 'default_price'
 export function hubriseReminder(changes) {
   const hit = listOf(changes).some((c) => c && (c.op === 'create' || c.op === 'remove' || Object.keys(c.after || {}).some((k) => MENU_FIELDS.has(k))));
   if (!hit) return null;
-  return 'Delivery apps through HubRise keep their own copy of the menu. After this is published, push the catalogue again at each site that uses HubRise (Back Office, Integrations, HubRise), so Deliveroo, Uber Eats and Just Eat show the same.';
+  return activeText('Delivery apps through HubRise keep their own copy of the menu. After this is published, push the [[catalogue]] again at each site that uses HubRise (Back Office, Integrations, HubRise), so Deliveroo, Uber Eats and Just Eat show the same.');
 }

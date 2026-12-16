@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase, isMock, platformSupabase, getActiveLocationSync } from '../../lib/supabase';
 import { reportSave } from '../../lib/saveHealth';
 import { fetchMenuCategories, fetchMenuItems } from '../../lib/db';
-import { DEFAULT_PRINT_CONFIG, PRINT_FONTS, PAPER } from '../../lib/printMenu';
+import { DEFAULT_PRINT_CONFIG, serviceNoteText, PRINT_FONTS, PAPER } from '../../lib/printMenu';
 import { buildMenuPdf, expandSubCategories } from '../../lib/printMenuPdf';
 import { boardItemsByCategory } from '../../lib/menuBoardSections';
 // v5.11.93 (multi site stock Drop 2): the stock facts laid over the products (allergens the recipe at
@@ -118,10 +118,11 @@ export default function PrintMenu() {
       // config that has its own answer keeps it.
       const kcalDefault = venueShowsCalories(loc.pos_settings);
       const saved = (loc.print_menu_config && typeof loc.print_menu_config === 'object') ? loc.print_menu_config : null;
-      if (saved || kcalDefault) {
+      const noteText = serviceNoteText(saved?.serviceNote?.text, loc.currency);
+      if (saved || kcalDefault || noteText !== DEFAULT_PRINT_CONFIG.serviceNote.text) {
         setCfg({ ...DEFAULT_PRINT_CONFIG, showCalories: kcalDefault, ...(saved || {}),
           allergenNote: { ...DEFAULT_PRINT_CONFIG.allergenNote, ...(saved?.allergenNote || {}) },
-          serviceNote: { ...DEFAULT_PRINT_CONFIG.serviceNote, ...(saved?.serviceNote || {}) } });
+          serviceNote: { ...DEFAULT_PRINT_CONFIG.serviceNote, ...(saved?.serviceNote || {}), text: noteText } });
       }
       // Branding (logo + colour) lives on the platform location's online_branding.
       try {
@@ -261,7 +262,7 @@ export default function PrintMenu() {
             <div style={S.field}><label style={S.label}>Title</label>
               <input style={S.input} value={cfg.title} placeholder={venueName} onChange={e => set({ title: e.target.value })} /></div>
             <div style={S.field}><label style={S.label}>Subtitle (optional)</label>
-              <input style={S.input} value={cfg.subtitle} placeholder="e.g. Autumn menu · served 12–9pm" onChange={e => set({ subtitle: e.target.value })} /></div>
+              <input style={S.input} value={cfg.subtitle} placeholder={activeText('e.g. [[Autumn]] menu · served 12–9pm')} onChange={e => set({ subtitle: e.target.value })} /></div>
             <div style={S.field}><label style={S.label}>Logo</label>
               <Pills opts={[['top-center', activeText('Top [[centre]]')], ['top-left', 'Top left'], ['none', 'No logo']]} val={cfg.logo} on={v => set({ logo: v })} />
               {!branding.logoUrl && cfg.logo !== 'none' && <div style={S.hint}>No logo set — add one in <b>Menu appearance</b> to show it here.</div>}
@@ -312,7 +313,7 @@ export default function PrintMenu() {
           {/* Categories */}
           <div style={S.card}>
             <div style={S.h2}>Categories</div>
-            <div style={S.hint}>Tick to include, drag order with the arrows. Empty categories are skipped.</div>
+            <div style={S.hint}>Check to include, drag order with the arrows. Empty categories are skipped.</div>
             <div style={{ marginTop: 8 }}>
               {orderedCats.length === 0 && <div style={{ fontSize: 12, color: 'var(--t4)' }}>No categories yet.</div>}
               {orderedCats.map((k) => (

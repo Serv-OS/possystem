@@ -351,7 +351,7 @@ function PreviewPanel({ open, onToggle, opts, set, screen, onJump, onAddSample, 
       <label style={row}><input type="checkbox" checked={opts.logo} onChange={e => set('logo', e.target.checked)} /> Logo</label>
       <label style={row}><input type="checkbox" checked={opts.loyalty} onChange={e => set('loyalty', e.target.checked)} /> Collect points</label>
       <label style={row}><input type="checkbox" checked={opts.stock} onChange={e => set('stock', e.target.checked)} /> Stock states (low, sold out, 86)</label>
-      <label style={row}><input type="checkbox" checked={opts.allergenAck} onChange={e => set('allergenAck', e.target.checked)} /> Allergen tick required</label>
+      <label style={row}><input type="checkbox" checked={opts.allergenAck} onChange={e => set('allergenAck', e.target.checked)} /> Allergen checkbox required</label>
       <label style={row}><input type="checkbox" checked={opts.photos} onChange={e => set('photos', e.target.checked)} /> Category photos switch</label>
       <label style={row}>Group rules
         <select value={opts.rules} onChange={e => set('rules', e.target.value)} style={{ fontSize: 15 }}>

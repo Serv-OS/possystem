@@ -30,6 +30,7 @@ import PostingsHistory from './xero/PostingsHistory';
 import InvoicePreview from './xero/InvoicePreview';
 import SalesVat from './xero/SalesVat';
 import OrganisationPicker from './xero/OrganisationPicker';
+import { activeText, activeWord } from '../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const tabsFor = (addedOn) => [
   { id: 'connection', label: 'Connection' },
@@ -303,7 +304,7 @@ export default function XeroIntegration() {
   };
 
   const disconnect = async () => {
-    const others = siblings.length ? ` ${siblings.map((x) => x.name).join(', ')} also post${siblings.length === 1 ? 's' : ''} to this Xero organisation and will stay connected.` : '';
+    const others = siblings.length ? ` ${siblings.map((x) => x.name).join(', ')} also post${siblings.length === 1 ? 's' : ''} to this Xero ${activeWord('organisation')} and will stay connected.` : '';
     if (!locId || !window.confirm(`Disconnect this venue from Xero? You can reconnect any time.${others}`)) return;
     setBusy(true); setErr('');
     try { await xeroDisconnect(locId); await load(); } catch (e) { setErr(e.message || 'Disconnect failed'); } finally { setBusy(false); }
@@ -344,7 +345,7 @@ export default function XeroIntegration() {
     <div>
       <h1 style={S.h1}>Xero (accounting)</h1>
       <div style={S.sub}>
-        Connect this venue to its own Xero organisation so your books stay up to date automatically:
+        Connect this venue to its own Xero {activeWord('organisation')} so your books stay up to date automatically:
         daily sales &amp; {activeTaxWords().us ? 'sales tax' : 'VAT'}, supplier bills/expenses, and payment data for bank reconciliation.
       </div>
 
@@ -357,7 +358,7 @@ export default function XeroIntegration() {
           is Disconnect, then Connect Xero as that login. No screen said so. */}
       {flash === 'other_login' && (
         <div style={S.banner(false)}>
-          Nothing was changed. The Xero login you used cannot see the organisation this site posts to{status?.tenant_name ? <> (<b>{status.tenant_name}</b>)</> : null}. Sign in to Xero with the login that connected this site. If this site&rsquo;s books are in an organisation only another Xero login can see, press Disconnect first, then press Connect Xero and sign in with that login.
+          Nothing was changed. The Xero login you used cannot see the {activeWord('organisation')} this site posts to{status?.tenant_name ? <> (<b>{status.tenant_name}</b>)</> : null}. Sign in to Xero with the login that connected this site. If this site&rsquo;s books are in an {activeWord('organisation')} only another Xero login can see, press Disconnect first, then press Connect Xero and sign in with that login.
         </div>
       )}
       {/* The SAME Xero login this site is connected with, and Xero no longer lists the site's
@@ -365,7 +366,7 @@ export default function XeroIntegration() {
           login that connected this site" would be the login they just used. */}
       {flash === 'org_gone' && (
         <div style={S.banner(false)}>
-          Nothing was changed. Xero no longer lists the organisation this site posts to{status?.tenant_name ? <> (<b>{status.tenant_name}</b>)</> : null} for your Xero login. Sign in to Xero again and choose it if Xero asks which organisation. If Xero does not offer it, press Disconnect first, then press Connect Xero and choose the organisation this site&rsquo;s books are in.
+          Nothing was changed. Xero no longer lists the {activeWord('organisation')} this site posts to{status?.tenant_name ? <> (<b>{status.tenant_name}</b>)</> : null} for your Xero login. Sign in to Xero again and choose it if Xero asks which {activeWord('organisation')}. If Xero does not offer it, press Disconnect first, then press Connect Xero and choose the {activeWord('organisation')} this site&rsquo;s books are in.
         </div>
       )}
       {flash && flash !== 'connected' && flash !== 'other_login' && flash !== 'org_gone' && <div style={S.banner(false)}>Xero connection didn’t complete ({flash}). Please try again.</div>}
@@ -391,7 +392,7 @@ export default function XeroIntegration() {
         )}
         {siblings.length > 0 && (
           <div style={{ ...S.banner(true), background: 'rgba(80,120,200,.12)', color: 'var(--t2)', border: '1px solid rgba(80,120,200,.3)' }}>
-            {siblings.map((x) => x.name).join(', ')} also post{siblings.length === 1 ? 's' : ''} to {tenantName || status.tenant_name || 'this Xero organisation'}. Sites that share a Xero organisation are one company with one {activeTaxWords().us ? 'tax ID' : 'VAT number'}; each site&rsquo;s postings carry its own name, number and tracking option.
+            {siblings.map((x) => x.name).join(', ')} also post{siblings.length === 1 ? 's' : ''} to {tenantName || status.tenant_name || activeText('this Xero [[organisation]]')}. Sites that share a Xero {activeWord('organisation')} are one company with one {activeTaxWords().us ? 'tax ID' : 'VAT number'}; each site&rsquo;s postings carry its own name, number and tracking option.
           </div>
         )}
         <div style={{ display: 'flex', gap: 8, marginBottom: 14, flexWrap: 'wrap' }}>
@@ -402,14 +403,14 @@ export default function XeroIntegration() {
           {status?.sign_in_lost
             ? <div style={S.pill('rgba(200,60,60,.16)', '#c33')}>● Disconnected: reconnect Xero</div>
             : <div style={S.pill('rgba(46,143,78,.16)', '#2f8f4e')}>● Connected</div>}
-          <div style={{ marginTop: 12, fontSize: 15, fontWeight: 800, color: 'var(--t1)' }}>{status.tenant_name || 'Xero organisation'}</div>
+          <div style={{ marginTop: 12, fontSize: 15, fontWeight: 800, color: 'var(--t1)' }}>{status.tenant_name || activeText('Xero [[organisation]]')}</div>
           <div style={{ fontSize: 12, color: 'var(--t4)', marginTop: 2 }}>Linked {status.connected_at ? new Date(status.connected_at).toLocaleDateString() : ''}</div>
           <OrganisationPicker locId={locId} currentName={status.tenant_name} postMode={postMode} autoDaily={autoDaily} startDate={startDate}
             needsSetup={postMode === 'sales_invoice' && lapsed} changed={status.organisation_changed}
             setupTab={tabName} busy={busy} onSignIn={connect} onChanged={refreshAfterMove} S={S} />
           <div style={{ ...S.note, marginTop: 10 }}>
             {postMode === 'sales_invoice' ? 'This site posts a daily sales invoice.' : `This site posts bank transactions each day. The daily sales invoice is set up under ${tabName}.`}
-            {siblings.length > 0 && <> Other sites on this organisation: {siblings.map((x) => `${x.name} (${x.postMode === 'sales_invoice' ? 'sales invoice' : 'bank transactions'})`).join(', ')}.</>}
+            {siblings.length > 0 && <> Other sites on this {activeWord('organisation')}: {siblings.map((x) => `${x.name} (${x.postMode === 'sales_invoice' ? 'sales invoice' : 'bank transactions'})`).join(', ')}.</>}
           </div>
           <div style={{ display: 'flex', gap: 10, marginTop: 16, flexWrap: 'wrap' }}>
             <a href={status.manager_url || 'https://go.xero.com'} target="_blank" rel="noreferrer" style={{ ...S.ghost, textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}>Open in Xero ↗</a>
@@ -548,7 +549,7 @@ export default function XeroIntegration() {
         <div style={S.card}>
           <div style={S.pill('rgba(120,120,120,.16)', 'var(--t2)')}>● Not connected</div>
           <div style={{ ...S.note, marginTop: 12, marginBottom: 16 }}>
-            Click below and sign in to Xero, then choose the organisation for this venue. You’ll be brought straight back here.
+            Click below and sign in to Xero, then choose the {activeWord('organisation')} for this venue. You’ll be brought straight back here.
           </div>
           <button style={S.btn} onClick={connect} disabled={busy}>{busy ? 'Opening Xero…' : 'Connect Xero'}</button>
         </div>

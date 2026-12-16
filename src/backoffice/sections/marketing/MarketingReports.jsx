@@ -11,6 +11,7 @@ import { MarketingSitesBar } from './MarketingSites';
 import { siteReportRow, siteReportRows } from '../../../lib/marketingSites';
 import { money as venueMoneyText } from '../../../lib/currency';
 import { dateNumeric, venueStamp } from '../../../lib/venueDates';
+import { activeText, activeWord } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
 // 5.12.57 (US basics batch 8): times in the venue's words on the venue's clock, not the laptop's ('' while a
 // US venue's zone is not known yet); days as 11/03/2026 at a US venue (dateNumeric). A UK venue reads as before.
 const atVenue = (ts) => venueStamp(ts);
@@ -121,7 +122,7 @@ export default function MarketingReports() {
         </div>
       </div>
       <div style={S.sub}>Sends, engagement and redemptions over the last {days} days. Revenue is the value of orders where a promo code was redeemed.{busy ? ' · refreshing…' : ''}</div>
-      <MarketingSitesBar scope={scope} what="numbers" onSite="The numbers at {site} on top; everything below is the whole organisation." />
+      <MarketingSitesBar scope={scope} what="numbers" onSite={activeText('The numbers at {site} on top; everything below is the whole [[organisation]].')} />
 
       {/* 5.12.69: one site on top. Sent, opened, clicked and link clicks by the customer's home venue;
           redeemed, discount and revenue at the venue where the code was used. */}
@@ -155,7 +156,7 @@ export default function MarketingReports() {
               )}
             </>
           )}
-          <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 8 }}>Everything below is the whole organisation: offers, codes and link clicks are shared across every site.</div>
+          <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 8 }}>Everything below is the whole {activeWord('organisation')}: offers, codes and link clicks are shared across every site.</div>
         </div>
       )}
 

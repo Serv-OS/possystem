@@ -278,7 +278,7 @@ const GATES = /tw\.|stockTaxWords|taxWord|purchaseTaxHint|keptInCost|isUsSite/;
 const UK_BRANCHES = [
   // InvoicesSite: the UK rate picker; a US line gets a plain percent box instead (tw.keptInCost ? ... : <>)
   ['InvoicesSite.jsx', '<option value="">No VAT</option>'],
-  ['InvoicesSite.jsx', 'title="Tick if the line total above already includes VAT"'],
+  ['InvoicesSite.jsx', 'title="Check the box if the line total above already includes VAT"'],
   // PurchaseOrdersSite: the COLS constant, swapped for the site's words where it is drawn
   ['PurchaseOrdersSite.jsx', "['Line (ex VAT)', 'right'],"],
   // StockItemsSplit: rateDecFor is 0 at a US venue, so these show only at a UK one

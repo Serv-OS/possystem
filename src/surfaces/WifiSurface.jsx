@@ -127,7 +127,7 @@ export default function WifiSurface({ location }) {
     if (!form.email.trim() && !form.phone.trim()) return 'Please enter an email or phone number.';
     // Venue option: marketing opt-in required to connect (adults only — minors can't consent).
     if (cfg?.marketing_required && cfg?.marketing_offer !== false && !isMinor && !marketing) {
-      return 'Please tick the marketing box to use the WiFi.';
+      return 'Please check the marketing box to use the WiFi.';
     }
     return '';
   };

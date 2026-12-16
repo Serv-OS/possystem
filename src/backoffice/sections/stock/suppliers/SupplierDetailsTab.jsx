@@ -177,7 +177,7 @@ export default function SupplierDetailsTab({ detail, editable, reload, onArchive
             onChange={(e) => setForm((f) => ({ ...f, accepts_price_changes: e.target.checked }))} />
           <span>Accept price changes from this supplier</span>
         </label>
-        <div style={{ ...ui.sub, marginTop: 6 }}>Unticked means agreed prices: each item carries an Agreed until date and an Allowed difference %.</div>
+        <div style={{ ...ui.sub, marginTop: 6 }}>Unchecked means agreed prices: each item carries an Agreed until date and an Allowed difference %.</div>
 
         {error && <div style={{ marginTop: 12 }}><ErrorLine error={error} /></div>}
         {!locked && (

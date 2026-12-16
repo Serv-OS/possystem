@@ -45,7 +45,7 @@ export default function MsmAddToProducts({ ix, groupId, groupName, initial = nul
 
   return (
     <Modal title={groupName ? `Which products ask "${groupName}"?` : 'Which products ask this option group?'} width={640} onClose={onClose}
-      sub="Tick the products that should ask this question. A product with variants means every variant."
+      sub="Choose the products that should ask this question. A product with variants means every variant."
       footer={(
         <>
           <div style={{ flex: 1, fontSize:17, fontWeight: 700 }}>
@@ -66,7 +66,7 @@ export default function MsmAddToProducts({ ix, groupId, groupName, initial = nul
           <div key={c.category.id} style={{ marginBottom: 10, paddingLeft: c.depth * 14 }}>
             <div style={{ ...ui.row, padding: '6px 0', borderBottom: '1px solid var(--bdr)' }}>
               <div style={{ flex: 1, fontSize:17, fontWeight: 800 }}>{c.category.label}</div>
-              <Btn small kind="link" onClick={() => flip(ids, !all)}>{all ? `Untick all in ${c.category.label}` : `Select all in ${c.category.label}`}</Btn>
+              <Btn small kind="link" onClick={() => flip(ids, !all)}>{all ? `Uncheck all in ${c.category.label}` : `Select all in ${c.category.label}`}</Btn>
             </div>
             {c.products.map((p) => {
               const pids = idsOf(p);

@@ -50,6 +50,8 @@ import { useConfirm } from './useConfirm';
 import { draftCount, siteCount } from '../../../lib/msm/msmStatus';
 // 5.12.57 (US basics, batch 6): the words name the venue's own tax (VAT at a UK venue, unchanged).
 import { activeTaxText as tt } from '../../../lib/taxWords';
+import { activeWord } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
+import { planWords } from '../../../lib/msm/msmWords';
 
 const LEADS = [
   { value: 0, label: 'Exactly at that time' },
@@ -239,7 +241,7 @@ export default function MsmPublish({ api, menu, live, eff, sites, sets, working,
     await refreshSets();
     await history.refresh();
     if (how === 'cancel') setWorkingId(null);
-    setNote({ tone: 'good', text: how === 'cancel' ? `"${working.title}" was cancelled. Nothing changed at any site.` : `"${working.title}" is a draft again, with every change kept. Change it, then schedule it again.` });
+    setNote({ tone: 'good', text: how === 'cancel' ? `"${working.title}" was ${activeWord('cancelled')}. Nothing changed at any site.` : `"${working.title}" is a draft again, with every change kept. Change it, then schedule it again.` });
   };
 
   // ── Screens ──────────────────────────────────────────────────────────────
@@ -406,7 +408,7 @@ export default function MsmPublish({ api, menu, live, eff, sites, sets, working,
           <div style={{ marginTop: 14 }}>
             {!canEdit && <div style={{ ...ui.sub, marginBottom: 8 }}>Only editors can publish.</div>}
             {checking && <div style={{ ...ui.sub, marginBottom: 8 }}>Checking each site first, a few seconds.</div>}
-            {!checking && !ready && <div style={{ ...ui.sub, marginBottom: 8 }}>Tick each warning above to go on.</div>}
+            {!checking && !ready && <div style={{ ...ui.sub, marginBottom: 8 }}>Check the box on each warning above to go on.</div>}
             {preview && !preview.ok && <div style={{ ...ui.err, marginBottom: 8 }}>Fix the problems in red first; the button comes back by itself.</div>}
             {mode === 'now'
               ? (
@@ -461,7 +463,7 @@ function SiteTabs({ preview, central }) {
             renderRow={(l) => (
               <div style={{ ...ui.row, height: '100%', borderBottom: '1px solid var(--bdr)', fontSize:16, padding: '0 4px' }}>
                 <span style={{ width: 8, height: 8, borderRadius: 2, background: l.column === '(new)' ? 'var(--acc)' : l.column === 'archived' ? 'var(--t4)' : l.column?.startsWith('pricing.') ? 'var(--blu)' : 'var(--amber, #F5A623)', flexShrink: 0 }} />
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.words}</span>
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{planWords(l.words)}</span>
               </div>
             )} />
         </div>
@@ -497,7 +499,7 @@ function DriftPanel({ drift, canEdit, onKeep, onPutBack, onBringIn, onSettle }) 
             {shown.map((l) => (
               <div key={l.key} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', padding: '4px 0', fontSize:16, opacity: l.settled ? 0.55 : 1 }}>
                 <span style={{ flex: '1 1 220px', color: 'var(--t2)' }}>
-                  {l.words}
+                  {planWords(l.words)}
                   {l.overwritten && !l.settled && <span style={{ color: 'var(--amber, #F5A623)', fontWeight: 700 }}> This publish overwrites it.</span>}
                   {l.settled && <span style={{ color: 'var(--t3)' }}> Settled.</span>}
                 </span>
@@ -553,7 +555,7 @@ function HealthPanel({ preview, siteNames, categories = [], canEdit = false, onP
       {block.map((p, i) => (
         <div key={`b${i}`} style={{ display: 'flex', gap: 8, padding: '6px 0', borderTop: i ? '1px solid var(--bdr)' : 'none', fontSize:16, flexWrap: 'wrap' }}>
           <span style={{ color: 'var(--red)', fontWeight: 800 }}>●</span>
-          <span style={{ flex: '1 1 200px' }}><strong>{p.where}:</strong> {p.words}</span>
+          <span style={{ flex: '1 1 200px' }}><strong>{p.where}:</strong> {planWords(p.words)}</span>
           {p.code === 'new_category_unrouted' && p.categoryId && canEdit && onPrintLike && (
             <select aria-label="Prints like" style={{ ...ui.input, width: 'auto', minWidth: 170, padding: '5px 8px', fontSize:16 }} value=""
               onChange={(e) => { if (e.target.value) onPrintLike(p.categoryId, e.target.value); }}>
@@ -567,7 +569,7 @@ function HealthPanel({ preview, siteNames, categories = [], canEdit = false, onP
       {shownWarn.map((p, i) => (
         <div key={`w${i}`} style={{ display: 'flex', gap: 8, padding: '6px 0', borderTop: (i || block.length) ? '1px solid var(--bdr)' : 'none', fontSize:16, color: 'var(--t2)', flexWrap: 'wrap' }}>
           <span style={{ color: 'var(--amber, #F5A623)', fontWeight: 800 }}>●</span>
-          <span style={{ flex: '1 1 200px' }}><strong>{p.where}:</strong> {p.words}</span>
+          <span style={{ flex: '1 1 200px' }}><strong>{p.where}:</strong> {planWords(p.words)}</span>
           {canEdit && onOptionOff && p.code === 'option_inactive' && p.loc && <Btn small kind="soft" onClick={() => onOptionOff(p.loc, p)}>Turn the option off there too</Btn>}
           {onOpenProduct && healthProduct(central, p) && <Btn small kind="soft" onClick={() => onOpenProduct(p.productId)}>Open product</Btn>}
         </div>

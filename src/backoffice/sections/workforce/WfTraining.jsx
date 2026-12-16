@@ -96,7 +96,7 @@ export default function WfTraining({ ctx, staff, leavers = [], roles, showToast 
       </div>
 
       {mods.length === 0 ? (
-        <EmptyState icon="clipboard" title="No training modules yet" body={activeText('Create your first module — e.g. “[[New starter]] basics”: a short list of tasks with a deadline. Tick “apply to [[new starters]]” and everyone you onboard gets it automatically.')} />
+        <EmptyState icon="clipboard" title="No training modules yet" body={activeText('Create your first module — e.g. “[[New starter]] basics”: a short list of tasks with a deadline. Check “apply to [[new starters]]” and everyone you onboard gets it automatically.')} />
       ) : (
         <div style={{ display: 'grid', gap: 14 }}>
           {mods.map(mod => {
@@ -268,7 +268,7 @@ function ModuleModal({ module: mod, roleList, roles, ctx, onSave, onClose }) {
         </div>
 
         <label style={{ ...labelStyle, marginTop: 14 }}>Checklist (optional)</label>
-        <div style={{ fontSize:15, color: 'var(--t4)', marginBottom: 6, lineHeight: 1.5 }}>Extra points they tick off as they go. The confirmation at the end is what completes the module.</div>
+        <div style={{ fontSize:15, color: 'var(--t4)', marginBottom: 6, lineHeight: 1.5 }}>Extra points they check off as they go. The confirmation at the end is what completes the module.</div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {tasks.map((t, i) => (
             <div key={t.id} style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
@@ -294,7 +294,7 @@ function ModuleModal({ module: mod, roleList, roles, ctx, onSave, onClose }) {
           <input type="checkbox" checked={autoAssign} onChange={e => setAutoAssign(e.target.checked)} style={{ marginTop: 3 }} />
           <span>
             <b>Apply to {activeWord('new starters')} automatically</b>
-            <span style={{ display: 'block', fontSize:15, color: 'var(--t3)', marginTop: 2 }}>Assigned the moment onboarding starts. Leave all positions unticked to apply to everyone.</span>
+            <span style={{ display: 'block', fontSize:15, color: 'var(--t3)', marginTop: 2 }}>Assigned the moment onboarding starts. Leave all positions unchecked to apply to everyone.</span>
           </span>
         </label>
         {autoAssign && (

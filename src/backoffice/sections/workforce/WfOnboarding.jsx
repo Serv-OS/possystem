@@ -249,7 +249,7 @@ export default function WfOnboarding({ ctx, staff = [], leavers = [], roles, sec
         <EmptyState icon="team" title="No match" body={noMatchWords(staffQuery)} />
       ) : shown.length === 0 ? (
         tab === 'done'
-          ? <EmptyState icon="team" title="No completed onboardings yet" body={activeUsWords() ? 'Once every step for a new hire is ticked (including POS access), they move here automatically.' : 'Once every step on a starter is ticked (including POS access), they move here automatically.'} />
+          ? <EmptyState icon="team" title="No completed onboardings yet" body={activeUsWords() ? 'Once every step for a new hire is checked off (including POS access), they move here automatically.' : 'Once every step on a starter is checked off (including POS access), they move here automatically.'} />
           : <EmptyState icon="team" title="No one onboarding" body={candidates.length ? (activeRegionPack().country === 'US' ? `Start onboarding a new hire to email their offer, collect their ${activeRegionPack().workDocLabel} and get the contract signed.` : 'Start onboarding a new hire to email their offer, collect Right to Work, get the contract signed and capture bank details.') : 'Add a staff member first, then onboard them here.'} cta={candidates.length ? 'Start onboarding' : undefined} onCta={candidates.length ? () => setPicking(true) : undefined} />
       ) : (
         <div style={{ display: 'grid', gap: 14 }}>

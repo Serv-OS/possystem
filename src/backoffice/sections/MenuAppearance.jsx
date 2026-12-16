@@ -20,6 +20,7 @@ import { readTheme, deriveVars, THEME_DEFAULTS, DISPLAY_FONT, BODY_FONT, FIXED }
 import { buildGiftTheme, fetchGiftLimits, giftPresetsFor, GIFT_DEFAULT_LIMITS, formatAmount } from '../../surfaces/gift/giftHelpers';
 // 5.12.57: the preview's sample prices show the venue's own money, never a typed pound.
 import { money, currencySymbol } from '../../lib/currency';
+import { activeWord } from '../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 // 5.12.70: the customer app's brand tab, its own full width layout like the website builder.
 const MobileAppBrand = lazy(() => import('./appearance/MobileAppBrand'));
@@ -307,7 +308,7 @@ export default function MenuAppearance() {
         <div>
           <div style={S.card}>
             {section === 'brand' && (<>
-              <div style={S.field}><label style={S.label}>Brand colour</label>
+              <div style={S.field}><label style={S.label}>Brand {activeWord('colour')}</label>
                 <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
                   <input type="color" value={mt.brandColor} onChange={(e) => set({ brand_color: e.target.value })} style={{ width: 46, height: 38, border: '1px solid var(--bdr2)', borderRadius: 8, background: 'none', cursor: 'pointer' }} />
                   <input style={{ ...S.input, maxWidth: 130 }} value={branding.brand_color || ''} onChange={(e) => set({ brand_color: e.target.value })} placeholder="#e2581f" />
@@ -337,7 +338,7 @@ export default function MenuAppearance() {
             </>)}
 
             {section === 'storefront' && (<>
-              <div style={S.field}><label style={S.label}>Body background colour</label>
+              <div style={S.field}><label style={S.label}>Body background {activeWord('colour')}</label>
                 <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
                   <input type="color" value={mt.bodyBg || '#f6f2ec'} onChange={(e) => set({ background: e.target.value })} style={{ width: 46, height: 38, border: '1px solid var(--bdr2)', borderRadius: 8, background: 'none', cursor: 'pointer' }} />
                   <input style={{ ...S.input, maxWidth: 130 }} value={branding.background || ''}
@@ -373,7 +374,7 @@ export default function MenuAppearance() {
             </>)}
 
             {section === 'portal' && (<>
-              <div style={S.field}><label style={S.label}>Colour scheme</label>
+              <div style={S.field}><label style={S.label}>{activeWord('Colour')} scheme</label>
                 <div style={{ display: 'flex', gap: 8 }}>
                   {[['match', 'Match storefront'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => (
                     <button key={v} style={S.seg(portalScheme === v)} onClick={() => setPortal({ scheme: v })}>{l}</button>
@@ -410,7 +411,7 @@ export default function MenuAppearance() {
                 <div style={S.hint}>Shown at the top of the gift card page for every site in your company, under the logo, in card proportions (about 1200×750). Press Save appearance to apply it. With no art, the page shows your logo only.</div>
               </div>
               <div style={{ padding: '10px 12px', borderRadius: 10, background: 'var(--bg2)', border: '1px solid var(--bdr)', fontSize: 12, color: 'var(--t3)', lineHeight: 1.6 }}>
-                Gift card <b>pages</b> use your brand automatically (colour, logo, display name — set in Brand basics).
+                Gift card <b>pages</b> use your brand automatically ({activeWord('colour')}, logo, display name — set in Brand basics).
                 Amounts, expiry and limits live in <b>Gift cards → Settings</b>.
               </div>
             </>)}

@@ -107,8 +107,8 @@ test('validRules: one per day, the order by pair together, times as HH:MM, Monda
   assert.deepEqual(validRules([]), { ok: true, rules: [] }, 'no deliveries is allowed');
   assert.equal(validRules([{ delivery_dow: 1 }, { delivery_dow: 1 }]).error, 'Each day can have one delivery only.');
   assert.equal(validRules([{ delivery_dow: 7 }]).error, 'A delivery day must be Monday to Sunday.');
-  assert.equal(validRules([{ delivery_dow: 2, order_by_dow: 1, order_by_time: null }]).error, 'Pick an order by day and a time for Tuesday, or tick No order by time.');
-  assert.equal(validRules([{ delivery_dow: 2, order_by_dow: null, order_by_time: '10:00' }]).error, 'Pick an order by day and a time for Tuesday, or tick No order by time.');
+  assert.equal(validRules([{ delivery_dow: 2, order_by_dow: 1, order_by_time: null }]).error, 'Pick an order by day and a time for Tuesday, or check No order by time.');
+  assert.equal(validRules([{ delivery_dow: 2, order_by_dow: null, order_by_time: '10:00' }]).error, 'Pick an order by day and a time for Tuesday, or check No order by time.');
   assert.equal(validRules([{ delivery_dow: 2, order_by_dow: 8, order_by_time: '10:00' }]).error, 'Pick an order by day for Tuesday.');
   assert.equal(validRules([{ delivery_dow: 2, order_by_dow: 1, order_by_time: '25:00' }]).error, 'The order by time must be a time such as 14:00.');
   assert.equal(validRules(null).ok, false);

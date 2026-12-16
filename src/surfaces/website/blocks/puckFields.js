@@ -8,6 +8,8 @@
 // into a Puck custom field ({ type: 'custom', render }) so the editor shows a picker (photo upload,
 // colour swatch, menu and category dropdowns, link chooser, markdown toolbar) instead of a text box
 // for an id or a URL. Without renderers (node tests, the SSR side) the plain fields stay.
+import { activeWordsIn } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
+
 
 const YES_NO = [{ label: 'Yes', value: true }, { label: 'No', value: false }];
 
@@ -34,11 +36,18 @@ export function rendererFor(f) {
 }
 
 /**
+ * A block field with its label and hint in the venue's own words (5.12.314). schema.js holds them in UK
+ * words, because the AI and the server read it too; only these words are changed, and only as they are drawn.
+ */
+const FIELD_WORDS = ['colour', 'collection'];
+const venueField = (f) => (f ? { ...f, ...(f.label ? { label: activeWordsIn(f.label, FIELD_WORDS) } : {}), ...(f.hint ? { hint: activeWordsIn(f.hint, FIELD_WORDS) } : {}) } : f);
+/**
  * One schema prop → one Puck field. opts: { locations } for the venue dropdown, { renderers } for
  * the editor's pickers (see the file comment); the rest of opts (pages, menus, categories,
  * uploadAsset) rides along to the renderer as `opts`.
  */
-export function puckField(f, opts = {}) {
+export function puckField(field, opts = {}) {
+  const f = venueField(field);
   const base = { label: f.label || undefined };
   const key = rendererFor(f);
   const renderer = key && opts.renderers && typeof opts.renderers[key] === 'function' ? opts.renderers[key] : null;
@@ -58,7 +67,7 @@ export function puckField(f, opts = {}) {
     case 'text': return { ...base, type: 'textarea', placeholder: f.hint || undefined };
     case 'number': return { ...base, type: 'number', min: f.min, max: f.max };
     case 'boolean': return { ...base, type: 'radio', options: YES_NO };
-    case 'enum': return { ...base, type: 'select', options: f.options.map((o) => ({ label: String(o), value: o })) };
+    case 'enum': return { ...base, type: 'select', options: f.options.map((o) => ({ label: activeWordsIn(String(o), FIELD_WORDS), value: o })) };
     case 'array': return {
       ...base, type: 'array', arrayFields: puckFields(f.item, opts),
       defaultItemProps: Object.fromEntries(Object.entries(f.item).map(([k, sub]) => [k, sub.default])),

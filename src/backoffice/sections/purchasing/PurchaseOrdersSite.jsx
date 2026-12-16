@@ -48,6 +48,7 @@ import { stockTaxWords, purchaseRateDec } from '../../../lib/stock/stockRegion';
 import { useStockScope } from '../../StockScope';
 import ReceivePanel from './ReceivePanel';
 import ReceiveNoOrder from './ReceiveNoOrder';
+import { activeText, activeWord } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const field = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize:16, outline: 'none', boxSizing: 'border-box' };
 const lbl = { display: 'block', fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 5 };
@@ -263,8 +264,8 @@ export default function PurchaseOrdersSite({ siteId = null } = {}) {
     const { error } = await setPOStatus(draft.id, 'CANCELLED', locId);
     reportSave('purchase order status', error);
     // A cancel that didn't land leaves a live order the supplier will still deliver.
-    if (error) { showToast?.('Order NOT cancelled. It is still open', 'error'); return; }
-    showToast?.('Order cancelled', 'info');
+    if (error) { showToast?.(activeText('Order NOT [[cancelled]]. It is still open'), 'error'); return; }
+    showToast?.(activeText('Order [[cancelled]]'), 'info');
     await reload(draft.id);
   };
 
@@ -346,7 +347,7 @@ export default function PurchaseOrdersSite({ siteId = null } = {}) {
             <div key={p.id} onClick={() => openOrder(p)} style={{ padding: '11px 16px', cursor: 'pointer', borderLeft: '3px solid ' + (p.id === selId ? 'var(--acc)' : 'transparent'), background: p.id === selId ? 'var(--bg2)' : 'transparent' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                 <span style={{ fontSize:16, color: 'var(--t1)' }}>{supName(p.supplierId)}</span>
-                <Tag label={p.status} tone={STATUS_TONE[p.status]} />
+                <Tag label={activeWord(p.status)} tone={STATUS_TONE[p.status]} />
               </div>
               <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>{p.reference || ''} · {p.lines.length} line{p.lines.length === 1 ? '' : 's'} · {money(p.subtotal || 0)}{p.expectedDate ? ` · due ${fmtYmd(p.expectedDate, { weekday: true, year: false })}` : ''}</div>
             </div>
@@ -360,7 +361,7 @@ export default function PurchaseOrdersSite({ siteId = null } = {}) {
           <div style={{ padding: '24px 32px 48px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 16, flexWrap: 'wrap' }}>
               <h2 style={{ fontSize: 19, fontWeight: 700, letterSpacing: '-.3px', margin: 0, color: 'var(--t1)', flex: 1 }}>{draft.id ? `Order · ${supName(draft.supplierId)}` : 'New purchase order'}</h2>
-              {draft.id && <Tag label={draft.status} tone={STATUS_TONE[draft.status]} />}
+              {draft.id && <Tag label={activeWord(draft.status)} tone={STATUS_TONE[draft.status]} />}
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: 14, marginBottom: 16 }}>
@@ -408,7 +409,7 @@ export default function PurchaseOrdersSite({ siteId = null } = {}) {
                     </div>
                     {rows.length === 0 && (
                       <div style={{ fontSize:16, color: 'var(--t3)', padding: '14px 0' }}>
-                        {supName(draft.supplierId)} has no items on file. Add this supplier's pack on each item's Suppliers tab (Stock items), or tick "Show all items" below to add an item with its pack and price typed in.
+                        {supName(draft.supplierId)} has no items on file. Add this supplier's pack on each item's Suppliers tab (Stock items), or check "Show all items" below to add an item with its pack and price typed in.
                       </div>
                     )}
                     {rows.length > 0 && (

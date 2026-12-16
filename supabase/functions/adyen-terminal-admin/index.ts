@@ -3488,7 +3488,7 @@ Deno.serve(async (req) => {
     // The Customer Area clicks when the Management API shows no setting key.
     const WEBHOOK_SETTINGS_CLICKS = [
       'Developers', 'Webhooks', 'the standard webhook that points at adyen-webhook', 'Edit webhook', 'Additional Settings',
-      'tick Include Funding Source, Include detailed Card Bin information, Include Shopper Interaction and Include Store (Include Subvariant is already on)', 'Save configuration',
+      'check Include Funding Source, Include detailed Card Bin information, Include Shopper Interaction and Include Store (Include Subvariant is already on)', 'Save configuration',
     ];
     // THE ENVIRONMENT THE SCREEN IS LOOKING AT must be the one the venue is on
     // (9 Sep 2026): the flow looks at live by default while a test venue is

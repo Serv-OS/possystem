@@ -16,6 +16,7 @@
 // "Edge Function returned a non-2xx status code" must never reach the screen.
 
 import { isMatchingOff } from './ezcaterItemRows.js';
+import { activeWordsIn } from './venueWords.js';   // 5.12.314: UK and US words
 
 // ----------------------------------------------------------------------------
 // Small shared bits
@@ -244,7 +245,8 @@ export function errorWords(err) {
   // Anything that reads like a machine is summarised, because a Postgres code
   // on a settings screen tells an operator nothing they can do.
   if (raw.length <= 160 && raw.includes(' ') && !CODEY.test(raw)) {
-    return /[.!?]$/.test(raw) ? raw : raw + '.';
+    const said = activeWordsIn(raw, ['organisation']);   // the server writes UK words
+    return /[.!?]$/.test(said) ? said : said + '.';
   }
   return GENERIC;
 }
@@ -421,7 +423,7 @@ export function policyPayload(patch) {
 export const SWITCH_HELP = {
   autoAccept: 'New ezCater orders go straight to the kitchen. Leave this off and staff accept each order themselves.',
   active: 'Turn this off to stop taking orders for this ezCater location without disconnecting.',
-  acceptEnabled: 'Tick this only if ezCater have told you in writing that accept and reject are switched on for your account. We cannot find that out ourselves.',
+  acceptEnabled: 'Check this box only if ezCater have told you in writing that accept and reject are switched on for your account. We cannot find that out ourselves.',
 };
 
 /** Whether the three-state feature gate is on, off, or never answered. */

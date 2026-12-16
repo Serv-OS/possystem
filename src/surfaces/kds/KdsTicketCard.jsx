@@ -197,7 +197,7 @@ function TickBox({ ticked, onTick, size, big, disabled = false }) {
   const pad = Math.max(0, Math.ceil((44 - size) / 2));
   return (
     <button type="button" disabled={disabled} aria-pressed={ticked}
-      aria-label={ticked ? 'Item done, tap to untick' : 'Mark item done'}
+      aria-label={ticked ? 'Item done, tap to undo' : 'Mark item done'}
       onClick={(e) => { e.stopPropagation(); if (!disabled) onTick(); }}
       style={{
         flex: 'none', appearance: 'none', background: 'transparent', border: 0, padding: pad, margin: -pad,

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as R from './agreedPriceRules.js';
 
-test('hasAgreedPrices: only a supplier with the box unticked; unknown is not agreed', () => {
+test('hasAgreedPrices: only a supplier with the box unchecked; unknown is not agreed', () => {
   assert.equal(R.hasAgreedPrices({ accepts_price_changes: false }), true);
   assert.equal(R.hasAgreedPrices({ accepts_price_changes: true }), false);
   assert.equal(R.hasAgreedPrices({}), false);
@@ -92,7 +92,7 @@ test('Make it a new item: the copy under the new item keeps Agreed until and All
   assert.ok(!('agreed_until' in none.si) && !('allowed_diff_pct' in none.si), 'a pack with no terms copies exactly as before');
 });
 
-test('Set agreed terms: one save per ticked pack, only the two fields, its version and a site it is ordered at', () => {
+test('Set agreed terms: one save per checked pack, only the two fields, its version and a site it is ordered at', () => {
   const rows = [
     { supplier_item_id: 'a', item_name: 'Milk', row_version: 4, sites: [{ location_id: 's9', on: true }, { location_id: 's2', on: true }] },
     { supplier_item_id: 'b', item_name: 'Eggs', row_version: 1, sites: [{ location_id: 's2', on: false }] },
@@ -120,15 +120,15 @@ test('Set agreed terms (many packs): an empty box keeps each pack\'s own value; 
   assert.deepEqual(R.agreedBulkPatch({ agreed_until: '2027-03-31', clear_until: true }), { patch: { agreed_until: null }, problem: null }, 'Clear wins over a box it emptied');
   const none = R.agreedBulkPatch({ agreed_until: '', allowed_diff_pct: '' });
   assert.equal(none.patch, null);
-  assert.equal(none.problem, 'Fill in Agreed until or Allowed difference %, or tick Clear, first.');
+  assert.equal(none.problem, 'Fill in Agreed until or Allowed difference %, or check Clear, first.');
   assert.equal(R.agreedBulkPatch({ allowed_diff_pct: '101' }).problem, 'Allowed difference must be a number from 0 to 100.');
   assert.match(R.agreedBulkPatch({ agreed_until: '31/03/2027' }).problem, /Agreed until/);
   // what is sent: only the filled key, so stock_save_supplier_item (jsonb_populate_record over the old row) keeps the other
   const saves = R.agreedBulkSaves([{ supplier_item_id: 'a', item_name: 'Milk', row_version: 4, sites: [] }], R.agreedBulkPatch({ agreed_until: '2027-03-31' }).patch, []);
   assert.deepEqual(saves[0].si, { id: 'a', agreed_until: '2027-03-31' });
   assert.ok(!('allowed_diff_pct' in saves[0].si), 'an empty box sends nothing, so nothing stored is touched');
-  assert.equal(R.agreedBulkHelp(40, 'Brakes'), '40 ticked items from Brakes. A box you fill is set on every ticked item. An empty box keeps each item\'s own value. Tick Clear to empty it on every ticked item.');
-  assert.match(R.agreedBulkHelp(1), /^1 ticked item\. /);
+  assert.equal(R.agreedBulkHelp(40, 'Brakes'), '40 checked items from Brakes. A box you fill is set on every checked item. An empty box keeps each item\'s own value. Check Clear to empty it on every checked item.');
+  assert.match(R.agreedBulkHelp(1), /^1 checked item\. /);
   // the one pack sheet keeps its own rule: there, an empty box is the value (no end date, 0 allowed)
   assert.deepEqual(R.agreedPatch({ agreed_until: '', allowed_diff_pct: '' }, true).patch, { agreed_until: null, allowed_diff_pct: null });
 });
@@ -147,7 +147,7 @@ test('every place a pack price is set offers the terms for an agreed supplier, a
   assert.ok(it.indexOf('agreedPatch(row, agreedHere)') < it.indexOf('stockApi.saveSupplier({'), 'a bad percent never leaves a half saved supplier');
   const fields = read('items/AgreedTermsFields.jsx');
   for (const w of ['label="Agreed until"', 'label="Allowed difference %"', 'agreedUntilHint(v.agreed_until, { venue, today })',
-    "'Empty: each ticked item keeps its own date.'", "'Empty: each ticked item keeps its own.'", "'Empty: 0.'", 'Clear it on every ticked item', "clear('clear_until', 'agreed_until', e.target.checked)", "clear('clear_pct', 'allowed_diff_pct', e.target.checked)"]) assert.ok(fields.includes(w), w);
+    "'Empty: each checked item keeps its own date.'", "'Empty: each checked item keeps its own.'", "'Empty: 0.'", 'Clear it on every checked item', "clear('clear_until', 'agreed_until', e.target.checked)", "clear('clear_pct', 'allowed_diff_pct', e.target.checked)"]) assert.ok(fields.includes(w), w);
   const add = read('items/AddItemModal.jsx');
   for (const w of ['agreed: s.accepts_price_changes === false', '{agreedHere && <AgreedTermsFields value={form} onChange={set} today={today} />}', 'agreedPatch(form, agreedHere && !!plan.si)', 'Object.assign(plan.si, agreed.patch)']) assert.ok(add.includes(w), w);
   assert.ok(add.indexOf('agreedPatch(form,') < add.indexOf('stockApi.saveItem('), '+ Add item: checked before the item saves');
@@ -162,7 +162,7 @@ test('every place a pack price is set offers the terms for an agreed supplier, a
   assert.doesNotMatch(bulk, /agreedPatch\(draft, true\)|Both boxes are set on every ticked item/, 'never both keys from empty boxes (that wiped each pack\'s own value)');
   const imp = read('items/ImportModal.jsx');
   // 20270128b: a price list carries them too (importMappers), and the pop up says what became of them
-  assert.ok(imp.includes('A price list may also carry Agreed until and Allowed difference %, for a supplier with agreed prices (Accept price changes unticked). An empty cell leaves the pack as it is.'));
+  assert.ok(imp.includes('A price list may also carry Agreed until and Allowed difference %, for a supplier with agreed prices (Accept price changes unchecked). An empty cell leaves the pack as it is.'));
   for (const w of ['setAgreedRows(agreedRowCount(rows));', 'useImportNotes(job, jobId, { needCounts: agreedRows > 0 })', 'agreedImportWords(agreedRows, notes.counts)', '{agreedFileWords(agreedRows)}']) assert.ok(imp.includes(w), w);
   assert.doesNotMatch(imp, /are not read from a file/, 'the old words are gone');
   for (const [f, src] of [['ItemSuppliersTab.jsx', it], ['SupplierItemsTab.jsx', sup], ['AgreedTermsFields.jsx', fields], ['SetAgreedTermsModal.jsx', bulk], ['AddItemModal.jsx', add]]) {

@@ -15,6 +15,7 @@
 import { useEffect, useState, useMemo } from 'react';
 import { supabase, getActiveLocationSync } from '../../../lib/supabase';
 import { activeCountry, activeRegionPack } from '../../../lib/regionPack';
+import { activeWord } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const CHANNELS = [['sms', 'SMS'], ['email', 'Email']];
 
@@ -267,13 +268,13 @@ export default function ReviewTriggers() {
           </div>
 
           <div style={S.field}>
-            <label style={S.label}>Delay after collection / delivery</label>
+            <label style={S.label}>Delay after {activeWord('collection')} / delivery</label>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <input type="number" min="0" style={{ ...S.input, maxWidth: 110 }} value={form.ask_delay_collection_minutes}
                      onChange={e => set({ ask_delay_collection_minutes: e.target.value })} />
               <span style={{ fontSize: 13, color: 'var(--t3)' }}>minutes</span>
             </div>
-            <span style={S.hint}>Time to wait after a collection or delivery order.</span>
+            <span style={S.hint}>Time to wait after a {activeWord('collection')} or delivery order.</span>
           </div>
 
           <div style={S.field}>
@@ -326,9 +327,9 @@ export default function ReviewTriggers() {
         {/* Compliance note */}
         <div style={S.note}>
           <strong style={{ color: 'var(--t1)' }}>Sent to every guest, fairly.</strong> Review asks go to all guests with
-          contact details — the review threshold is only used internally to triage and emphasise feedback; it never decides
+          contact details — the review threshold is only used internally to triage and {activeWord('emphasise')} feedback; it never decides
           who gets asked or who can leave a public review. Every SMS must include a <strong>STOP</strong> opt-out, and we
-          always honour standing marketing opt-outs and unsubscribes ({activeCountry() === 'US' ? 'TCPA and carrier rules' : 'PECR'}).
+          always {activeWord('honour')} standing marketing opt-outs and unsubscribes ({activeCountry() === 'US' ? 'TCPA and carrier rules' : 'PECR'}).
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 16 }}>

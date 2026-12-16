@@ -23,6 +23,7 @@ import { readCentral, readChanges, readLiveMenu, readHistory } from '../../../su
 import { readVenueRaw, readAllRows } from '../../../supabase/functions/_shared/venueMenuCore.js';
 import { accessFromRpc, isNotInstalled } from '../../../supabase/functions/_shared/msmAccess.js';
 import { mergeStaged, changeKey } from '../../../supabase/functions/_shared/msmDiff.js';
+import { planWords } from './msmWords.js';
 
 export const ACCESS_TIMEOUT_MS = 15000;
 
@@ -203,7 +204,7 @@ export function createMsmData({ client, report = () => {}, invokeTimeoutMs = 600
         const res = await race(client.functions.invoke('msm-publish', { body: { action: 'refresh_groups', menu_id: menuId } }), invokeTimeoutMs, 'Refreshing option groups');
         report('multi site menu refresh', res.error || (res.data && res.data.ok === false ? new Error(res.data.error || 'not saved') : null));
         if (res.error) return bad(res.error);
-        if (res.data && res.data.ok === false) return { ok: false, data: res.data, error: null, words: res.data.error || res.data.words || 'Nothing was changed.' };
+        if (res.data && res.data.ok === false) return { ok: false, data: res.data, error: null, words: planWords(res.data.error) || res.data.words || 'Nothing was changed.' };
         return ok(res.data);
       } catch (e) { report('multi site menu refresh', e); return bad(e); }
     },

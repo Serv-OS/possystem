@@ -385,7 +385,7 @@ export default function StockCounts({ orgCtx = null, siteId = null }) {
   const runApproval = async () => {
     const r = review;
     if (!r) return;
-    if (!r.gate.ok && !r.confirmIncomplete) { showToast?.('Tick "Approve anyway" or mark the areas complete first', 'error'); return; }
+    if (!r.gate.ok && !r.confirmIncomplete) { showToast?.('Check "Approve anyway" or mark the areas complete first', 'error'); return; }
     setBusy(true);
     // the transfers the manager agreed to: posted first, so the count adjustment for those lines is 0
     let movedCount = r.movedCount || 0;
@@ -602,7 +602,7 @@ export default function StockCounts({ orgCtx = null, siteId = null }) {
               )}
               {review.warnings.length > 0 && (
                 <div style={{ padding: '10px 12px', borderRadius: 10, background: 'var(--bg2)', border: '1px solid var(--bdr)', marginBottom: 10 }}>
-                  <div style={{ fontSize:15, color: 'var(--t3)', marginBottom: 6 }}>These items still hold stock in an area this count did not cover. Approving as counted ADDS to the item total; tick "it was moved" to record a transfer instead.</div>
+                  <div style={{ fontSize:15, color: 'var(--t3)', marginBottom: 6 }}>These items still hold stock in an area this count did not cover. Approving as counted ADDS to the item total; check "it was moved" to record a transfer instead.</div>
                   {review.warnings.map(w => (
                     <div key={w.lineId} style={{ fontSize:16, color: 'var(--t1)', padding: '6px 0', borderTop: '1px solid var(--bg3)' }}>
                       <b>{itemName(w.itemId)}</b>: {areaNameOf(w.areaId)} {fmtQty(w.counted, w.itemId)}, {w.others.map(o => `${o.name} still ${fmtQty(o.qty, w.itemId)}`).join(', ')}, total {fmtQty(w.totalAfter, w.itemId)}

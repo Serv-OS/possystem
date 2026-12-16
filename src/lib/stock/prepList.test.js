@@ -11,7 +11,7 @@ const item = (id, name, onHand, extra = {}) => ({ id, name, kind: 'MADE', archiv
 
 // ── words ──
 test('the words are the mockup words, no long dash in the file', () => {
-  assert.equal(P.PREP_SUB, "Today's suggested amounts, through recipes, less what is on the shelf. Tick each one done.");
+  assert.equal(P.PREP_SUB, "Today's suggested amounts, through recipes, less what is on the shelf. Check each one off when it is done.");
   assert.deepEqual([...P.PREP_COLUMNS], ['Item', 'On hand', 'Scheduled', 'Expect to use', 'Make', 'Done']);
   assert.equal(P.BATCH_TITLE, 'Batch and prep');
   assert.equal(P.BATCH_SUB, 'Same editor as dishes, plus yield, shelf life and the made item. Each site chooses how it gets each batch.');
@@ -97,7 +97,7 @@ test('prepRows: a batch planned by hand for today counts as planned; a scheduled
   assert.equal(noDay[0].planned, 13, 'with no todayYmd every by hand plan counts');
 });
 
-test('prepRows: ticks give done_qty and the tick list, by item or by recipe', () => {
+test('prepRows: checks give done_qty and the check list, by item or by recipe', () => {
   const items = [item('a', 'Test sauce', 0, { recipeId: 'r-1' }), item('b', 'Test stock', 0)];
   const usageByItem = { a: [5, 5, 5, 5, 5, 5, 5], b: [5, 5, 5, 5, 5, 5, 5] };
   const ticks = [
@@ -114,7 +114,7 @@ test('prepRows: ticks give done_qty and the tick list, by item or by recipe', ()
     { id: 't2', qty: 1.5, by_name: 'Sam Tester', at: '2026-10-21T14:00:00Z' },
   ]);
   assert.equal(rows.find((r) => r.name === 'Test stock').done_qty, 0);
-  assert.equal(a.make, 5, 'a tick never changes what is to make: it is not a stock number');
+  assert.equal(a.make, 5, 'a check never changes what is to make: it is not a stock number');
 });
 
 test('prepRows: sorted by make then name, and empty or odd input gives no rows', () => {
@@ -145,7 +145,7 @@ test('the rule lines are the ones BatchesSite.jsx carries (the fallback stays wo
 });
 
 // ── the server answer and the row words ──
-test('prepFromServer: every figure a number, make worked out when missing, ticks a list', () => {
+test('prepFromServer: every figure a number, make worked out when missing, checks a list', () => {
   const out = P.prepFromServer({ business_day: '2026-10-21', rows: [
     { recipe_id: 'r-1', name: 'Test sauce', unit: 'L', on_hand: '4', expected: '18', scheduled: 5, planned: null, make: 9, done_qty: '2', ticks: [{ id: 't1', qty: '2', by_name: 'Jane Tester', at: '2026-10-21T13:05:00Z' }] },
     { recipe_id: 'r-2', name: 'Test stock', unit: 'L', on_hand: 1, expected: 4, scheduled: 0, planned: 1 },

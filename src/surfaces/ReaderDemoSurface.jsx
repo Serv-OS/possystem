@@ -75,6 +75,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { supabase, ensureAuthToken, isMock } from '../lib/supabase';
 import { VERSION } from '../lib/version';
 import { Icon } from '../components/ServOSIcons';
+import { activeText } from '../lib/venueWords.js';   // 5.12.314: UK and US words
 
 // ── constants ────────────────────────────────────────────────────────────────
 
@@ -477,7 +478,7 @@ export default function ReaderDemoSurface() {
         .maybeSingle();
       if (error || !data) return;
       if (data.status === 'cancelled' || data.status === 'expired') {
-        setResult({ kind: 'cancelled', amountMinor: null, currency: job.currency, reason: 'Cancelled from the POS' });
+        setResult({ kind: 'cancelled', amountMinor: null, currency: job.currency, reason: activeText('[[Cancelled]] from the POS') });
         setJob(null);
         setPhase('result');
       }
@@ -595,7 +596,7 @@ export default function ReaderDemoSurface() {
         p_decline_reason: null,
       });
       if (error) { handleRpcError(error, 'Could not cancel'); return; }
-      setResult({ kind: 'cancelled', amountMinor: null, currency: j.currency, reason: 'Cancelled on the reader' });
+      setResult({ kind: 'cancelled', amountMinor: null, currency: j.currency, reason: activeText('[[Cancelled]] on the reader') });
       setJob(null);
       setPhase('result');
     } catch (e) {
@@ -1069,7 +1070,7 @@ export default function ReaderDemoSurface() {
             )}
           </div>
           <div style={{ ...sx.h2, color: '#fff', fontSize: 24 }}>
-            {good ? 'Approved' : neutral ? 'Cancelled' : 'Declined'}
+            {good ? 'Approved' : neutral ? activeText('[[Cancelled]]') : 'Declined'}
           </div>
           {result.amountMinor != null && (
             <div style={{ ...sx.bigAmount, color: '#fff', fontSize: 34 }}>{fmtMinor(result.amountMinor, result.currency)}</div>

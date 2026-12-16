@@ -82,11 +82,28 @@ export const WORD_PAIRS = Object.freeze([
   ['programme', 'program', 'programmes', 'programs'],
   ['catalogue', 'catalog', 'catalogues', 'catalogs'],
   ['enquiry', 'inquiry', 'enquiries', 'inquiries'],
+  // 5.12.314: spellings the first list missed
+  ['flavour', 'flavor', 'flavours', 'flavors'],
+  ['behaviour', 'behavior', 'behaviours', 'behaviors'],
+  ['honour', 'honor', 'honours', 'honors'],
+  ['honoured', 'honored'],
+  ['fibre', 'fiber', 'fibres', 'fibers'],
+  ['fulfil', 'fulfill', 'fulfils', 'fulfills'],
+  ['fulfilment', 'fulfillment', 'fulfilments', 'fulfillments'],
+  ['enrol', 'enroll', 'enrols', 'enrolls'],
+  ['enrolment', 'enrollment', 'enrolments', 'enrollments'],
+  ['acknowledgement', 'acknowledgment', 'acknowledgements', 'acknowledgments'],
+  ['unrecognised', 'unrecognized'],
+  ['unauthorised', 'unauthorized'],
+  ['optimiser', 'optimizer'],
+  ['maths', 'math'],
+  ['autumn', 'fall'],
 ].map(Object.freeze));
 
 /** Verbs spelled with an s in the UK and a z in the US: authorise, authorised, authorising, authorisation... */
 export const ISE_STEMS = Object.freeze(['authoris', 'customis', 'optimis', 'summaris', 'categoris', 'recognis', 'personalis',
-  'organis', 'finalis', 'prioritis', 'standardis', 'emphasis', 'apologis', 'specialis', 'minimis', 'maximis']);
+  'organis', 'finalis', 'prioritis', 'standardis', 'emphasis', 'apologis', 'specialis', 'minimis', 'maximis',
+  'utilis', 'subsidis']);
 const ISE_ENDS = ['e', 'ed', 'es', 'ing', 'ation', 'ations'];
 
 const US = new Map();

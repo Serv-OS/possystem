@@ -8,9 +8,10 @@ import { xeroAuthEventIdFromToken, xeroUserIdFromToken, tokenFamily, pickTokenDo
 import { invoiceReadiness, validateInvoiceMapping, mappingHash } from '../../../supabase/functions/_shared/xeroInvoicePlan.js';
 import { moveWords } from './xeroMoveWords.js';
 import { offerForAnswer } from '../../../supabase/functions/_shared/xeroReplacePlan.js';
+import { unmarkWords } from '../unmarkWords.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
+const read = (p) => unmarkWords(fs.readFileSync(path.join(root, p), 'utf8'));
 const jwt = (claims) => `h.${btoa(JSON.stringify(claims)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}.s`;
 
 const retail = { id: 'c1', authEventId: 'ev-sep', tenantId: 'b2d3', tenantType: 'ORGANISATION', tenantName: 'Coffeeboy Retail LTD', createdDateUtc: '2026-09-28T15:12:00Z', updatedDateUtc: '2026-10-02T11:13:00Z' };

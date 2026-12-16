@@ -42,7 +42,7 @@ function page(customerId: string, token: string, opts: { email?: string; phone?:
     ${cb('sms', 'SMS / text', opts.phone, opts.smsOn)}
     <button type="submit" style="width:100%;margin-top:18px;padding:12px;border:none;border-radius:10px;background:#111;color:#fff;font-size:15px;font-weight:700;cursor:pointer">Save preferences</button>
   </form>
-  <p style="color:#aaa;font-size:12px;margin-top:14px">Untick everything to unsubscribe from all marketing. Transactional messages (receipts, order updates) are not affected.</p>
+  <p style="color:#aaa;font-size:12px;margin-top:14px">Uncheck everything to unsubscribe from all marketing. Transactional messages (receipts, order updates) are not affected.</p>
 </div></body></html>`;
 }
 

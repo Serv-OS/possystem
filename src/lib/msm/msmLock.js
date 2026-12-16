@@ -17,6 +17,7 @@
 
 // 5.12.57 (US basics, batch 6): the lock note names the venue's own tax (VAT at a UK venue, as before).
 import { activeTaxText as tt } from '../taxWords.js';
+import { activeText } from '../venueWords.js';   // 5.12.314: UK and US words
 
 const has = (o, k) => !!o && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k);
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -78,7 +79,7 @@ export const lockWord = (col) => tt(WORDS[col] || 'this setting', { mid: true })
 export const LOCK_WORDS = Object.freeze({
   product: 'Head office sets this in the Multi site menu. Ask the people who run your Multi site menu to change it there.',
   group: 'This option group is managed by head office in the Multi site menu. Its name, rules, options and prices are set there.',
-  stillYours: 'Still yours here: button colour, order, print centre, timed menu prices, 86, cooking preferences and recipes.',
+  get stillYours() { return activeText('Still yours here: button [[colour]], order, print [[centre]], timed menu prices, 86, cooking preferences and recipes.'); },
 });
 
 // "no_price" (17 Oct recheck: the site's row has no Standard price) is not a setting the site keeps

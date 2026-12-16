@@ -3,6 +3,7 @@ import { supabase, isMock, platformSupabase, setResolvedLocationId, enforceTenan
 import { reportSave } from '../lib/saveHealth';
 import { fetchAccessibleLocations } from '../lib/db';
 import { Icon } from '../components/ServOSIcons';
+import { activeText, activeWord } from '../lib/venueWords.js';   // 5.12.314: UK and US words
 
 export default function LocationSwitcher({ onClose }) {
   const [items, setItems] = useState([]);
@@ -106,7 +107,7 @@ export default function LocationSwitcher({ onClose }) {
               groups.get(oid).push(l);
             }
             setItems([...groups.entries()].map(([oid, ls]) => ({
-              company: { id: oid, name: oid === 'none' ? 'No organisation' : (orgName[oid] || 'Organisation') },
+              company: { id: oid, name: oid === 'none' ? activeText('No [[organisation]]') : (orgName[oid] || activeText('[[Organisation]]')) },
               locations: ls,
             })));
           } catch {
@@ -164,7 +165,7 @@ export default function LocationSwitcher({ onClose }) {
         <div style={{ padding:'20px 24px 16px', borderBottom:'1px solid var(--bdr)', display:'flex', alignItems:'center', justifyContent:'space-between', flexShrink:0 }}>
           <div>
             <div style={{ fontSize:11, fontWeight:700, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', marginBottom:3 }}>
-              {isSuperAdmin ? 'Super admin — all organisations' : 'Switch location'}
+              {isSuperAdmin ? activeText('Super admin — all [[organisations]]') : 'Switch location'}
             </div>
             <div style={{ fontSize:17, fontWeight:800, color:'var(--t1)' }}>
               {loading ? '…' : isSuperAdmin ? 'Select any location' : 'Your locations'}
@@ -227,11 +228,11 @@ export default function LocationSwitcher({ onClose }) {
 
         {isSuperAdmin ? (
           <div style={{ padding:'10px 24px 14px', borderTop:'1px solid var(--bdr)', fontSize:11, color:'var(--t4)', textAlign:'center' }}>
-            Super admin — showing all organisations and locations
+            Super admin — showing all {activeWord('organisations')} and locations
           </div>
         ) : items.length > 1 && (
           <div style={{ padding:'10px 24px 14px', borderTop:'1px solid var(--bdr)', fontSize:11, color:'var(--t4)', textAlign:'center' }}>
-            Item sharing and roll-up reports work between locations in the <b>same organisation</b>.
+            Item sharing and roll-up reports work between locations in the <b>same {activeWord('organisation')}</b>.
           </div>
         )}
       </div>

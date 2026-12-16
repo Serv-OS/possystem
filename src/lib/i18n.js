@@ -289,7 +289,7 @@ const STRINGS = {
     'k2.totals.total': 'Total',
     'k2.pay.button': 'Pay {price}',
     'k2.pay.placeOrder': 'Place order',
-    'k2.pay.blockedAllergens': 'Please tick that you have checked the allergens.',
+    'k2.pay.blockedAllergens': 'Please check the box to say you have checked the allergens.',
     'k2.pay.blockedMinimum': 'The amount left is too small to pay by card. Please remove a code or add an item.',
     'k2.pay.blockedChecking': 'Checking your code',
     'k2.phone.title': 'Your mobile number',

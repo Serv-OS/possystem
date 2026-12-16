@@ -22,6 +22,7 @@ import { queuedNote, packsOf } from '../../../../lib/stock/itemPageRules';
 import { Icon } from '../../../../components/ServOSIcons';
 import { stockPlaceholders } from '../../../../lib/stock/stockRegion';
 import { useSiteCurrency } from '../useSiteCurrency';
+import { activeWord } from '../../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const fieldStyle = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize:16, outline: 'none', boxSizing: 'border-box' };
 const badge = () => ({ fontSize:15, fontWeight: 700, color: 'var(--acc)', padding: '3px 7px', borderRadius: 20, background: 'var(--acc-d, rgba(249,115,22,0.12))' });
@@ -97,7 +98,7 @@ export default function UnitsTab({ detail, homeSiteId, locked = false, reload })
     <div style={{ maxWidth: 680 }}>
       <p style={{ fontSize:16, color: 'var(--t2)', marginTop: 0 }}>
         Define the units your staff actually use: <b>Keg</b>, <b>Case</b>, <b>Bottle</b>, <b>{glass}</b>. You then
-        <b> buy, count and sell</b> in these; the maths happens in the background in {baseUnit} (which staff never see).
+        <b> buy, count and sell</b> in these; the {activeWord('maths')} happens in the background in {baseUnit} (which staff never see).
         A unit can be made of another (e.g. <b>Case = 6 × Bottle</b>).
       </p>
 

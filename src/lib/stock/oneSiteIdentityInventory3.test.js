@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { undoSiteMoney } from '../fixtures/siteMoneyEdits.js';
+import { unmarkWords } from '../unmarkWords.js';
 
 const at = (p) => new URL(`../../backoffice/sections/${p}`, import.meta.url);
 const MARK = /\/\/ d3 multi|\{\/\* d3 multi \*\/\}/;
@@ -144,7 +145,7 @@ test('Stock counts and Transfers: the company pieces are behind sc.multi (and he
   assert.match(counts, /const editor = sc\.multi && !!sc\.canEditCompany\?\.\('inventory'\);/);
   assert.match(counts, /\{sc\.multi && <CountDueStrip siteId=\{locId\} \/>\}/);
   assert.match(counts, /if \(!sc\.multi \|\| !sc\.orgId\) return/, 'a one site company never reads plans or templates');
-  const tr = fs.readFileSync(at('StockTransfers.jsx'), 'utf8');
+  const tr = unmarkWords(fs.readFileSync(at('StockTransfers.jsx'), 'utf8'));
   assert.match(tr, /if \(!sc\.multi \|\| !rows\.length\) return/, 'a one site company never reads the new columns');
   for (const word of ["'Fulfil'", "'Refuse'", "'Dispute'", "'Resolve'"]) assert.ok(tr.includes(`>${word.slice(1, -1)}</button>`), word);
 });

@@ -24,12 +24,13 @@ import { readAllPagesResult, faultText } from '../../../lib/pagedRead';
 import { PageHeader, Tag } from '../reports/reportKit';
 // v5.11.92 (multi site stock Drop 4a, contract 2.4): "See the report" opens Reports > Stock and GP > Price paid and price changes.
 import { useStockScope } from '../../StockScope';
+import { activeWord } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 // v5.11.65: this screen is about what SUPPLIERS charge. A recipe roll up (a made item's cost moving
 // because an ingredient did) topped the list as +100% with no supplier involved, and the source
 // printed as a raw enum. Deliveries, invoices and catalogue prices only, in words.
 const PRICE_SOURCES = new Set(['PO_RECEIPT', 'INVOICE', 'CATALOG']);
-const SOURCE_LABEL = { PO_RECEIPT: 'Delivery', INVOICE: 'Invoice', CATALOG: 'Catalogue' };
+const SOURCE_LABEL = { PO_RECEIPT: 'Delivery', INVOICE: 'Invoice', get CATALOG() { return activeWord('Catalogue'); } };
 const field = { background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize:16, outline: 'none', boxSizing: 'border-box' };
 
 // v5.11.89 (multi site stock Drop 1): siteId is the picker's site (the signed in venue for a one site company).

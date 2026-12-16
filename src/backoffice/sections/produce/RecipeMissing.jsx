@@ -112,7 +112,7 @@ export default function RecipeMissing({ onOpen = null, orgId: companyOrg = null 
 
   const linkMatched = async () => {
     const { links, over } = linksOf(rows, ticked, Object.fromEntries(Object.entries(picked).map(([k, v]) => [k, v.recipe_id])));
-    if (!links.length) { say('Tick a row with a recipe first.', 'info'); return; }
+    if (!links.length) { say('Check the box on a row with a recipe first.', 'info'); return; }
     setBusy(true);
     const r = await stockApi.linkProducts(links, 'produce');
     setBusy(false);
@@ -142,7 +142,7 @@ export default function RecipeMissing({ onOpen = null, orgId: companyOrg = null 
     <div>
       <div style={{ marginBottom: 12 }}>
         <Notice tone="info">
-          <b>POS products that sold with no recipe.</b> They never link by themselves (that would suddenly start taking stock off). Tick and <b>Link matched</b>.
+          <b>POS products that sold with no recipe.</b> They never link by themselves (that would suddenly start taking stock off). Check the boxes, then <b>Link matched</b>.
         </Notice>
       </div>
       {!loading && page.daysHeld != null && <div style={{ ...ui.sub, marginBottom: 8 }}>{daysHeldWords(page.daysHeld)}</div>}
@@ -197,7 +197,7 @@ export default function RecipeMissing({ onOpen = null, orgId: companyOrg = null 
           </TableWrap>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 12, flexWrap: 'wrap' }}>
             {editor && <Btn kind="primary" disabled={busy || !linkable.length} onClick={linkMatched}>{busy ? 'Linking…' : 'Link matched'}</Btn>}
-            {editor && linkable.length > 0 && <span style={ui.sub}>{linkable.length} ticked</span>}
+            {editor && linkable.length > 0 && <span style={ui.sub}>{linkable.length} checked</span>}
             {!editor && <span style={ui.sub}>Linking a recipe is a company change. Ask {sc.editorsText || 'head office'}.</span>}
           </div>
           <div style={{ marginTop: 6 }}><ShowMore next={page.next} busy={moreBusy} onMore={more} /></div>

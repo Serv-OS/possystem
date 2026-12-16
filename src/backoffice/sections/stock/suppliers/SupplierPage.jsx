@@ -58,7 +58,7 @@ export default function SupplierPage({ supplierId, startTab = 'sites', onBack })
   const makeCompany = async () => {
     const yes = await confirm({
       title: `Make ${s.name} a company supplier?`,
-      words: `It stays at ${sc.siteName(localId) || 'its site'}. Head office can then tick other sites on the Sites tab.`,
+      words: `It stays at ${sc.siteName(localId) || 'its site'}. Head office can then switch on other sites on the Sites tab.`,
       yes: 'Make it a company supplier', no: 'Go back',
     });
     if (!yes) return;

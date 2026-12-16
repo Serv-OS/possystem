@@ -9,6 +9,7 @@ import { useStockScope } from '../../../StockScope';
 import { stockApi } from '../../../../lib/stock/stockApi';
 import { dayWords } from '../../../../lib/stock/purchasingRules';
 import { Sheet, Btn, Field, Segmented, TableWrap, Th, Td, ErrorLine, EmptyLine, uiSv as ui } from '../stockUi';
+import { activeText } from '../../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const KINDS = [{ value: 'no_delivery', label: 'No delivery' }, { value: 'deliver_instead', label: 'Deliver on another day' }];
 
@@ -54,7 +55,7 @@ export default function DeliveryExceptionsPanel({ orgId, supplier, onClose }) {
   };
   const scopeWords = (x) => (x.scope === 'company' ? 'Every supplier' : x.scope === 'supplier' ? (supplier?.name || 'This supplier') : sc.siteName(x.location_id) || 'A site');
   return (
-    <Sheet title="Exceptions and holidays" sub="Company calendar: bank holidays, Christmas week, and the supplier's own holiday rules." onClose={onClose} width={720}
+    <Sheet title="Exceptions and holidays" sub={activeText("Company calendar: [[bank holidays]], Christmas week, and the supplier's own holiday rules.")} onClose={onClose} width={720}
       footer={editor && !form ? <Btn kind="primary" onClick={startNew}>Add an exception</Btn> : null}>
       <ErrorLine error={error} />
       {rows === null ? <EmptyLine>Loading…</EmptyLine> : !rows.length ? <EmptyLine>No exceptions coming up.</EmptyLine> : (

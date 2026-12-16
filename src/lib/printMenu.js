@@ -20,6 +20,7 @@ import { dietaryBadges } from './dietary.js';
 // shows calories (the figures come from the stock recipe linked at this site).
 // 5.12.57: the browser wrapper, so a US venue prints 'Cal' and the FDA calorie line.
 import { kcalWords, kcalNote } from './menuStockFacts.js';
+import { venueWordsIn } from './venueWords.js';   // 5.12.314: UK and US words
 
 export const PRINT_FONTS = {
   serif:      { label: 'Elegant serif',  css: "Georgia, 'Times New Roman', serif" },
@@ -58,6 +59,16 @@ export const DEFAULT_PRINT_CONFIG = {
   serviceNote:  { show: false, text: 'A discretionary 12.5% service charge is added to your bill; 100% goes to the team.' },
   footer: '',                // free footer line (e.g. address / phone / website)
 };
+
+/**
+ * 5.12.314: the service note a venue starts with, by the VENUE'S OWN currency (never the active one, which
+ * every tab of the browser shares, because this text is saved). A note the venue wrote is kept as it is;
+ * the untouched starting note follows the country.
+ */
+export function serviceNoteText(saved, currency) {
+  const start = DEFAULT_PRINT_CONFIG.serviceNote.text;
+  return saved == null || saved === start ? venueWordsIn(start, ['bill'], currency) : saved;
+}
 
 const esc = (s) => String(s == null ? '' : s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

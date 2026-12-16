@@ -47,6 +47,7 @@ import ImportModal from './ImportModal';
 import ImportRunningStrip from './ImportRunningStrip';
 import { useKeptImport } from './useKeptImport';
 import CopySiteModal from './CopySiteModal';
+import { activeWord } from '../../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const PAGE = 100;
 
@@ -479,7 +480,7 @@ export default function CompanyItemList({ orgCtx, onOpen }) {
 
       {mode === 'grid' && !oneId ? (
         <>
-          <div style={{ ...ui.sub, marginBottom: 8 }}>Grey price = follows the company price. Type a price to set the price here.</div>
+          <div style={{ ...ui.sub, marginBottom: 8 }}>{activeWord('Grey')} price = follows the company price. Type a price to set the price here.</div>
           {loading ? <div style={card}><EmptyLine>Loading…</EmptyLine></div> : !rows.length ? <div style={card}><EmptyLine>{emptyWords}</EmptyLine></div> : (
             <SitesGrid rows={rows} sites={sites} onOpen={(id) => onOpen(id, { tab: 'sites' })}
               onTick={(row, siteId, on, how) => tickSite(row, siteId, on, how)}
@@ -493,14 +494,14 @@ export default function CompanyItemList({ orgCtx, onOpen }) {
           <TableWrap minWidth={oneId ? 980 : 940}>
             <thead>
               <tr>
-                {editor && <Th><input type="checkbox" checked={allTicked} onChange={flipAll} aria-label="Tick every item on screen" /></Th>}
+                {editor && <Th><input type="checkbox" checked={allTicked} onChange={flipAll} aria-label="Check every item on screen" /></Th>}
                 {columns.map((c) => <Th key={c.key} right={c.right}>{c.label}</Th>)}
               </tr>
             </thead>
             <tbody>
               {rows.map((row) => (
                 <tr key={row.id}>
-                  {editor && <Td><input type="checkbox" checked={ticked.has(row.id)} onChange={() => flip(row.id)} aria-label={`Tick ${row.name}`} /></Td>}
+                  {editor && <Td><input type="checkbox" checked={ticked.has(row.id)} onChange={() => flip(row.id)} aria-label={`Check ${row.name}`} /></Td>}
                   {nameCell(row)}
                   {oneId ? oneSiteCells(row) : companyCells(row)}
                 </tr>

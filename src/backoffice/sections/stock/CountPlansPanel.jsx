@@ -109,7 +109,7 @@ export default function CountPlansPanel({ orgCtx = null }) {
             <Field label="Day of the month (1 to 28)"><input type="number" min="1" max="28" value={draft.day_of_month ?? ''} onChange={(e) => set({ day_of_month: e.target.value === '' ? '' : Number(e.target.value) })} style={{ ...ui.input, width: 100 }} /></Field>
           )}
           <Field label="Count by" hint="The venue's own time."><input type="time" value={draft.due_by || ''} onChange={(e) => set({ due_by: e.target.value })} style={{ ...ui.input, width: 140 }} /></Field>
-          <Field label="Sites" hint="None ticked means every open site.">
+          <Field label="Sites" hint="None checked means every open site.">
             <SiteChecklist sites={sc.sites || []} groups={sc.groups || []} value={draft.sites || []} onChange={(ids) => set({ sites: ids && ids.length ? ids : null })} />
           </Field>
           <Field label="If an item is not counted">

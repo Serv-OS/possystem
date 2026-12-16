@@ -23,6 +23,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { tabVenue } from '../../store';
 import { salesTaxCsv } from '../../../supabase/functions/_shared/salesTaxReport.js';
 import { qboStatus, qboOAuthStart, qboOAuthFinish, qboLinkCompany, qboDisconnect, qboOptions, qboSaveSetup, qboMakeAccounts, qboMakeLocation, qboRunTests, qboLastTests, qboDayPreview, qboDayPost, qboDayHistory, qboDaySettings, qboBillsList, qboSendBill, qboSendCredit, qboBillsSettings, qboStockPreview, qboStockSend, qboTaxReport, methodLabel, accountsForRole, TRACK_LOCATIONS_STEPS } from '../../lib/qbo';
+import { activeText } from '../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const S = {
   h1: { fontSize: 22, fontWeight: 800, color: 'var(--t1)', margin: 0, letterSpacing: '-.01em' },
@@ -43,7 +44,7 @@ const S = {
 
 const FLASH = {
   connected: [true, 'Connected to QuickBooks.'],
-  denied: [false, 'QuickBooks was not connected: the sign in was cancelled.'],
+  get denied() { return [false, activeText('QuickBooks was not connected: the sign in was [[cancelled]].')]; },
   expired: [false, 'That took too long. Press Connect again.'],
   invalid: [false, 'QuickBooks did not send back what ServOS needs. Press Connect again.'],
   other_company: [false, 'That QuickBooks company is already used by another ServOS customer, so it cannot be connected here.'],

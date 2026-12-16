@@ -216,7 +216,7 @@ export default function HubRise() {
           <div style={{ ...S.sub, marginTop: 0, marginBottom: 10 }}>
             Choose which menu(s) go to the delivery channels. Prices use each item's <b>Delivery</b> price
             (set per item, or {usVenue ? 'a per-menu tier for one delivery app' : 'a per-menu “Deliveroo +0.50” tier'} in Menu → item → Per-menu pricing tiers).
-            Leave all unticked to publish every online-visible item at its delivery price.
+            Leave all unchecked to publish every online-visible item at its delivery price.
           </div>
           {menus.length === 0 ? (
             <div style={{ fontSize: 12, color: 'var(--t3)' }}>No menus found for this location.</div>

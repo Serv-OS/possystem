@@ -20,6 +20,7 @@ import { stockApi } from '../../../lib/stock/stockApi';
 import { pickListPlace, PICK_ROWS } from '../../../lib/stock/pickListPlace';
 import { money } from '../../../lib/currency';
 import { Btn, Pill, uiSv as ui } from '../stock/stockUi';
+import { activeText, activeUsWords } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const field = { ...ui.input };
 const off = (locked) => (locked ? { opacity: 0.55, cursor: 'not-allowed' } : null);
@@ -82,10 +83,10 @@ export default function RecipeLinesEditor({ lines, onChange, disabled = false, r
           </div>
           <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 7 }}>
             {view === 'all'
-              ? 'Editing the base recipe: these lines apply to every order type. Pick an order type above to add lines just for it (a disposable cup for takeaway).'
+              ? `Editing the base recipe: these lines apply to every order type. Pick an order type above to add lines just for it (a disposable cup for ${activeUsWords() ? 'to go orders' : 'takeaway'}).`
               : view === 'drive-thru'
-                ? 'Showing Drive thru: the shared lines, plus the Takeaway lines (drive thru uses them until a line is tagged Drive thru), plus any added just for Drive thru. New lines you add here apply to Drive thru only.'
-                : `Showing ${ORDER_TYPE_LABELS[view]}: the shared lines plus any added just for ${ORDER_TYPE_LABELS[view]}. New lines you add here apply to ${ORDER_TYPE_LABELS[view]} only. Widen them with Applies to.`}
+                ? activeText('Showing Drive thru: the shared lines, plus the [[Takeaway]] lines (drive thru uses them until a line is tagged Drive thru), plus any added just for Drive thru. New lines you add here apply to Drive thru only.')
+                : `Showing ${ORDER_TYPE_LABELS[view]}: the shared lines plus any added just for ${ORDER_TYPE_LABELS[view]}. New lines you add here apply to ${ORDER_TYPE_LABELS[view]}${activeUsWords() ? ' orders' : ''} only. Widen them with Applies to.`}
           </div>
         </div>
       )}

@@ -132,7 +132,7 @@ export default function CateringOrders() {
                   <div style={{ borderTop: '1px solid var(--bdr2)', padding: '12px 14px', background: 'var(--bg2)' }}>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, fontSize: 12.5, color: 'var(--t2)', marginBottom: 10 }}>
                       <div><b>Contact:</b> {c.name || '—'}{c.email ? ` · ${c.email}` : ''}{c.phone ? ` · ${showPhone(c.phone)}` : ''}</div>
-                      <div><b>Fulfilment:</b> {c.fulfilment === 'delivery' ? `Delivery${c.address ? ` — ${c.address.line1}, ${c.address.postcode}` : ''}` : activeWord('Collection')}</div>
+                      <div><b>{activeWord('Fulfilment')}:</b> {c.fulfilment === 'delivery' ? `Delivery${c.address ? ` — ${c.address.line1}, ${c.address.postcode}` : ''}` : activeWord('Collection')}</div>
                       {c.promo_code && <div><b>Promo:</b> {c.promo_code}{c.promo_discount ? ` (−${money(c.promo_discount, cur)})` : ''}</div>}
                       {c.tax_id && <div><b>Tax/VAT id:</b> {c.tax_id}</div>}
                       {c.notes && <div style={{ gridColumn: '1 / -1' }}><b>Notes:</b> {c.notes}</div>}

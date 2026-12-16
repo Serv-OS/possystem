@@ -4,6 +4,8 @@
 // rules live in supabase/functions/_shared/stampAdjust.js, so Back Office and loyalty-earn run
 // the same code and can never disagree about who may adjust or what a change does. Pure: no
 // Supabase client, no fetch.
+import { activeWordsIn } from './venueWords.js';   // 5.12.314: UK and US words
+
 
 export {
   STAMP_ADJUST_ACTION, STAMP_ADJUST_MAX, STAMP_ADJUST_TYPE,
@@ -55,5 +57,5 @@ export const STAMP_ADJUST_NEEDS_DEPLOY = 'The loyalty service needs an update be
 export function adjustErrorText(status, body) {
   const j = body && typeof body === 'object' ? body : {};
   if (Number(status) === 400 && !j.code) return STAMP_ADJUST_NEEDS_DEPLOY;
-  return j.error || `The loyalty service answered ${status}.`;
+  return activeWordsIn(j.error, ['programme']) || `The loyalty service answered ${status}.`;
 }

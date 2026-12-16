@@ -20,7 +20,7 @@ export default function AddToSitesModal({ items, sites, groups = [], onDone, onC
   const n = ids.length;
 
   const add = async () => {
-    if (!chosen.length) { setError('Tick at least one site.'); return; }
+    if (!chosen.length) { setError('Check at least one site.'); return; }
     setBusy(true); setError('');
     const r = await stockApi.setItemSites({ items: ids, add: chosen });
     setBusy(false);

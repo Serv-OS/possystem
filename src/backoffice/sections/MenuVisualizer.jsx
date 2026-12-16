@@ -494,7 +494,7 @@ function ItemQuickEdit({ item, onClose, menuItems, menuCategories, modifierGroup
                 <span style={lbl}>{label}</span>
                 <div style={{ position:'relative' }}>
                   <span style={{ position:'absolute',left:10,top:'50%',transform:'translateY(-50%)',fontSize:accent?15:13,color:accent?'var(--acc)':'var(--t4)',fontWeight:700 }}>{currencySymbol()}</span>
-                  <input type="number" step="0.01" min="0" style={{...inp,paddingLeft:26,fontSize:accent?15:13,fontWeight:accent?800:400,color:accent?'var(--acc)':'var(--t1)'}} value={k==='base'?(p.base||0):(p[k]!==null&&p[k]!==undefined?p[k]:'')} placeholder={k==='base'?'':(k==='driveThru'&&p.takeaway!==null&&p.takeaway!==undefined)?`${p.takeaway} (takeaway)`:`${p.base||0} (base)`} onChange={e=>fp(k,e.target.value)}/>
+                  <input type="number" step="0.01" min="0" style={{...inp,paddingLeft:26,fontSize:accent?15:13,fontWeight:accent?800:400,color:accent?'var(--acc)':'var(--t1)'}} value={k==='base'?(p.base||0):(p[k]!==null&&p[k]!==undefined?p[k]:'')} placeholder={k==='base'?'':(k==='driveThru'&&p.takeaway!==null&&p.takeaway!==undefined)?`${p.takeaway} (${activeWord('takeaway')})`:`${p.base||0} (base)`} onChange={e=>fp(k,e.target.value)}/>
                 </div>
               </div>
             ))}

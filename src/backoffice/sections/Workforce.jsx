@@ -1132,7 +1132,7 @@ function SitesPanel({ s, ctx, roles = {}, showToast, onChanged }) {
 
       {canAdd.length > 0 && (
         <div style={box}>
-          <div style={{ fontSize:16, color: 'var(--t2)', marginBottom: 8 }}><b>Also works at</b>: tick every site that applies, with their position and pay rate there.</div>
+          <div style={{ fontSize:16, color: 'var(--t2)', marginBottom: 8 }}><b>Also works at</b>: check every site that applies, with their position and pay rate there.</div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: pickedIds.length ? 10 : 0 }}>
             {canAdd.map(x => {
               const on = !!picked[x.id];

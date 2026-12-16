@@ -39,13 +39,14 @@ import { sheetSaveBlocked } from '../../../lib/msm/msmPublishView';
 import MsmAddToProducts from './MsmAddToProducts';
 // 5.12.57 (US basics, batch 6): the words name the venue's own tax (VAT at a UK venue, unchanged).
 import { activeTaxText as tt } from '../../../lib/taxWords';
+import { activeWord, activeText } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const newId = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID()
   : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16)));
 const CHOICES = [
   { id: 'single', icon: '①', words: 'Pick one, like a milk' },
   { id: 'multiple', icon: '☰', words: 'Pick a few, like toppings' },
-  { id: 'quantity', icon: '✕3', words: 'For boxes, like 3 donuts of any flavour' },
+  { id: 'quantity', icon: '✕3', get words() { return activeText('For boxes, like 3 donuts of any [[flavour]]'); } },
 ];
 const gidOf = (a) => (typeof a === 'string' ? a : a?.groupId ?? a?.id ?? null);
 
@@ -251,7 +252,7 @@ export default function MsmGroupSheet({ ctx, eff, ix, sites, stage, editable, ca
           {/* 5.12.112 (Peter, 26 Nov 2026: "they can select multiple but only one of each"): only under
               Several choices. Off = as before: the same option can be picked again. */}
           {f.choice === 'multiple' && (
-            <Field label="The same option twice" hint="Not ticked: a customer can pick the same option again. Ticked: each option only once, on the POS, kiosk and online." style={{ marginBottom: 0 }}>
+            <Field label="The same option twice" hint="Not checked: a customer can pick the same option again. Checked: each option only once, on the POS, kiosk and online." style={{ marginBottom: 0 }}>
               <label style={{ ...ui.row, fontSize:16, cursor: 'pointer' }}>
                 <input type="checkbox" data-testid="msm-group-once-each" disabled={!editable} checked={!!f.onceEach} onChange={(e) => setForm({ onceEach: e.target.checked })} /> Each option only once
               </label>
@@ -288,7 +289,7 @@ export default function MsmGroupSheet({ ctx, eff, ix, sites, stage, editable, ca
           )}
         </div>
         <div style={{ ...ui.sub, fontSize:15, marginBottom: 10 }}>
-          {HELP.option} Grey prices follow the group price; a site's own price is bold. Leave a site's box blank to charge the group price. {tt(HELP.optionVat)}
+          {HELP.option} {activeWord('Grey')} prices follow the group price; a site's own price is bold. Leave a site's box blank to charge the group price. {tt(HELP.optionVat)}
         </div>
         {!draft.options.length && <Notice>No options yet. Add the answers, like Oat milk and Soya milk.</Notice>}
         {pendingSites.length > 0 && (
@@ -443,7 +444,7 @@ export default function MsmGroupSheet({ ctx, eff, ix, sites, stage, editable, ca
               {saving ? 'Adding…' : result.changes.length ? `Add to draft: ${draftCount(result.changes, eff).words}` : 'Add to draft'}
             </Btn>
             <Btn onClick={() => { setBuilt({ eff, draft: initDraft(eff, groupId, isNew), sync: false }); setTicked(new Set()); if (isNew) onCancel?.(); }}>{isNew ? 'Cancel' : 'Undo my edits'}</Btn>
-            <span style={ui.sub}>{sales === undefined ? "Checking last week's sales, a few seconds." : !ready && risks.length ? 'Tick each warning to go on.' : 'Nothing reaches the POS until you publish.'}</span>
+            <span style={ui.sub}>{sales === undefined ? "Checking last week's sales, a few seconds." : !ready && risks.length ? 'Check the box on each warning to go on.' : 'Nothing reaches the POS until you publish.'}</span>
           </div>
         </div>
       )}

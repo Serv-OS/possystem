@@ -472,7 +472,7 @@ export default function OrdersHub() {
     if (next === 'ready')     showToast(`${o.displayName} — ready!`, 'success');
     if (next === 'collected') {
       if (o.source === 'hubrise' && !training) bookHubriseSale(o);   // record the sale in history/reports
-      showToast(`${shortOrderRef(o.ref)} collected`, 'info');
+      showToast(`${shortOrderRef(o.ref)} ${activeWord('collected')}`, 'info');
       setTimeout(() => removeFromQueue(o.ref), 8000);
     }
   };

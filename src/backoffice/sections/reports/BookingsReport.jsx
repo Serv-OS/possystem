@@ -275,7 +275,7 @@ export default function BookingsReport({ fromDay, toDay, locationConfig, range =
           sub={`${fmtN(kpis.noShows)} no-show${kpis.noShows === 1 ? '' : 's'} · ${fmtN(kpis.noShowCovers)} covers`}
           color={kpis.noShows > 0 ? 'var(--red)' : 'var(--grn)'}/>
         <StatTile label="Cancellation rate" value={`${kpis.cancelRate.toFixed(1)}%`}
-          sub={`${fmtN(kpis.cancelled)} cancelled`}
+          sub={`${fmtN(kpis.cancelled)} ${activeWord('cancelled')}`}
           color={kpis.cancelled > 0 ? 'var(--amb,#e8a020)' : 'var(--grn)'}/>
         <StatTile label="Widget share" value={`${kpis.onlineShare.toFixed(1)}%`} sub="booked online" color="var(--acc)"/>
         <StatTile label="Package attach" value={`${packageRate.toFixed(1)}%`}
