@@ -7,6 +7,7 @@ import { supabase, isMock } from './supabase';
 import { produceBatch, ensureTodaysPlannedBatches, completePlannedBatch } from './stock/production';
 import { isTrainingMode } from './trainingMode';
 import { MADE_TO_ORDER } from './stock/batchHowRules';
+import { ALREADY_MADE } from './stock/productionRules';
 
 const schedFromRow = (r) => ({
   id: r.id,
@@ -59,7 +60,8 @@ export async function deletePrepItem(id, locationId) {
 
 /** Record (or update) today's completion of a scheduled prep cook, from the Manager Kitchen tab.
  *  Training-gated (commit path); one row per schedule item per day (upsert).
- *  Answer { ok, produced, produceError, madeToOrder }.
+ *  Answer { ok, produced, produceError, madeToOrder, already }.
+ *  already (5.12.308): words when somebody else recorded this cook first; no stock moved a second time.
  *  madeToOrder (gap C): the Manager app's snapshot says this cook's made item is Made to order at the
  *  site. The cook is logged and no batch is planned or written. That is the expected outcome, not a
  *  failure: the answer says madeToOrder true and produceError stays null (the app says it in amber,
@@ -84,10 +86,11 @@ export async function recordPrep({ scheduleId, name, prepDate, actualQty, unit, 
   // "done today" for the Manager app; the batch is the stock truth. Best-effort by
   // design: a batch failure must never un-record the cook (staff DID make the food) —
   // it reports back so the caller can surface "logged, but stock not updated".
-  let produced = null, produceError = null, toOrder = false;
+  let produced = null, produceError = null, toOrder = false, already = null, first = null;
   // gap C: a batch path that refuses a made to order item is the expected outcome, never a failure
   const took = (batch, bErr) => {
     if (bErr?.code === MADE_TO_ORDER) toOrder = true;
+    else if (bErr?.code === ALREADY_MADE) { already = bErr.message; first = bErr.made; }   // 5.12.308: somebody else recorded this cook first
     else if (bErr) produceError = bErr.message;
     else produced = batch;
   };
@@ -107,17 +110,24 @@ export async function recordPrep({ scheduleId, name, prepDate, actualQty, unit, 
           .eq('location_id', locationId).eq('schedule_id', scheduleId)
           .eq('planned_for', prepDate).neq('status', 'CANCELLED').maybeSingle();
         if (planned?.id) {
-          const { data: batch, error: bErr } = await completePlannedBatch(planned.id, Number(actualQty), locationId);
+          const { data: batch, error: bErr } = await completePlannedBatch(planned.id, Number(actualQty), locationId, { staffId: operator?.id || null });
           took(batch, bErr);
         } else {
           const { data: batch, error: bErr } = await produceBatch({
             recipeId: sched.recipe_id, actualQty: Number(actualQty), outputUnit: unit || undefined,
-            notes: `Scheduled cook — ${name || 'prep'}`,
+            notes: `Scheduled cook — ${name || 'prep'}`, staffId: operator?.id || null,
           }, locationId);
           took(batch, bErr);
         }
       }
     } catch (e) { produceError = e?.message || 'batch production failed'; }
   }
-  return { ok: true, produced, produceError, madeToOrder: toOrder };
+  if (already && first?.qty != null) {
+    // the log says what was made and by whom: the one batch, not the second person's figures
+    try {
+      await supabase.from('prep_log').upsert({ ...row, actual_qty: Number(first.qty), unit: first.unit || row.unit, recorded_by: null, recorded_by_name: first.by || 'Back Office', recorded_at: first.at || row.recorded_at },
+        { onConflict: 'location_id,schedule_id,prep_date' });
+    } catch { /* the batch row is the record */ }
+  }
+  return { ok: true, produced, produceError, madeToOrder: toOrder, already };
 }

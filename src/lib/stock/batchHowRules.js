@@ -115,6 +115,7 @@ export function madeToOrderLoggedWords(itemName = '') {
 export function prepTickNote(r, itemName = '') {
   if (!r || r.ok !== true) return null;
   if (r.madeToOrder === true) return { tone: 'warn', words: madeToOrderLoggedWords(itemName) };
+  if (r.already) return { tone: 'warn', words: String(r.already) };   // 5.12.308: recorded by somebody else first
   if (r.produceError) return { tone: 'bad', words: `Logged, but stock was NOT updated: ${String(r.produceError)}` };
   return null;
 }

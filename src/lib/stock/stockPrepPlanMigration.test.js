@@ -71,10 +71,9 @@ test('the screen reads the plan first and falls back to today\'s list on a datab
   assert.match(api, /prepPlan: \(locationId, days = 7, from = null\) => read\('stock_prep_plan', from \? \{ p_loc: locationId, p_days: days, p_from: from \} : \{ p_loc: locationId, p_days: days \}\)/);
   assert.match(api, /prepRuleSave: \(locationId, recipeId, leadDays, prepDays, section = 'produce'\) => save\('stock_prep_rule_save', \{ p_loc: locationId, p_recipe: recipeId, p_lead_days: leadDays, p_prep_days: prepDays, p_section: section \}\)/);
   assert.match(api, /prepPlanSet: \(locationId, recipeId, day, qty, section = 'produce'\) => save\('stock_prep_plan_set', \{ p_loc: locationId, p_recipe: recipeId, p_day: day, p_qty: qty, p_section: section \}\)/);
-  const scr = fs.readFileSync(new URL('../../backoffice/sections/produce/PrepList.jsx', import.meta.url), 'utf8');
-  assert.match(scr, /const p = await stockApi\.prepPlan\(siteId, 7, from \|\| null\);/);
-  assert.match(scr, /if \(!p\.needsUpdate\) return/);
-  assert.match(scr, /const r = await stockApi\.prepList\(siteId\);/);
-  assert.match(scr, /label: 'Next 7 days'/);
-  assert.match(scr, /Back to suggested/);
+  // 5.12.308: the Prep list sheet became the Prep page (Produce > Prep)
+  const scr = fs.readFileSync(new URL('../../backoffice/sections/produce/PrepPage.jsx', import.meta.url), 'utf8');
+  assert.match(scr, /const p = await stockApi\.prepPlan\(siteId, 7\);/);
+  assert.match(scr, /stockApi\.prepPlanSet\(siteId, row\.recipeId, day\.day, qty\)/);
+  assert.match(scr, /Back to the planned amount/);
 });
