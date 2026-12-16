@@ -23,6 +23,7 @@ import { money as venueMoneyText } from '../../../lib/currency';
 import { activeTaxWords } from '../../../lib/taxWords';
 import { fmtSymbol } from './_fmtSymbol';
 import { localeDateString } from '../../../lib/venueDates';
+import { activeText, activeUsWords, activeWord } from '../../../lib/venueWords.js';
 
 const dow = (d) => localeDateString(new Date(d + 'T00:00:00'), { weekday: 'short' }); // 5.12.57: the venue's words
 
@@ -145,7 +146,7 @@ export default function DailyTrading({ fromDay, toDay, fmt }) {
             <option value="recipe">Recipe cost (from stock)</option>
           </select></div>
         <button style={S.btn} onClick={saveSettings}>Save costs</button>
-        <div style={{ ...S.note, marginTop: 0, flexBasis: '100%' }}>Sales &amp; labour are live from the system. <b>Estimate</b> applies your flat COGS % to sales. <b>Recipe cost</b> uses the actual cost of every ingredient depleted by sales from the stock ledger — switch to it once your recipes are linked for a true gross profit.</div>
+        <div style={{ ...S.note, marginTop: 0, flexBasis: '100%' }}>Sales &amp; {activeWord('labour')} are live from the system. <b>Estimate</b> applies your flat COGS % to sales. <b>Recipe cost</b> uses the actual cost of every ingredient depleted by sales from the stock ledger — switch to it once your recipes are linked for a true gross profit.</div>
       </div>
 
       {/* P&L ladder — full breakdown incl. VAT (this period, actual) */}
@@ -172,7 +173,7 @@ export default function DailyTrading({ fromDay, toDay, fmt }) {
         )}
         <div style={{ ...S.lRow, ...S.lSub }}><span>Gross profit</span><span style={S.mono}>{money(totals.gp_actual)}</span></div>
         {totals.waste > 0 && <div style={S.lRow}><span style={S.lLess}>less Waste <span style={S.lHint}>— stock wasted, at cost</span></span><span style={{ ...S.mono, color: 'var(--red)' }}>−{money(totals.waste)}</span></div>}
-        <div style={S.lRow}><span style={S.lLess}>less Labour</span><span style={{ ...S.mono, color: 'var(--red)' }}>−{money(totals.labour_actual)}</span></div>
+        <div style={S.lRow}><span style={S.lLess}>less {activeWord('Labour')}</span><span style={{ ...S.mono, color: 'var(--red)' }}>−{money(totals.labour_actual)}</span></div>
         <div style={S.lRow}><span style={S.lLess}>less Overhead</span><span style={{ ...S.mono, color: 'var(--red)' }}>−{money(totals.overhead)}</span></div>
         <div style={{ ...S.lRow, ...S.lFinal, ...sign(totals.op_actual) }}><span>Operating profit</span><span style={S.mono}>{money(totals.op_actual)}</span></div>
       </div>
@@ -184,11 +185,11 @@ export default function DailyTrading({ fromDay, toDay, fmt }) {
           <div style={{ fontSize:15, fontWeight: 700, ...sign(totals.actual_sales - totals.forecast) }}>{totals.actual_sales - totals.forecast >= 0 ? '+' : ''}{money(totals.actual_sales - totals.forecast)} vs forecast{vsFc(totals.actual_sales, totals.forecast) != null ? ` (${vsFcText(vsFc(totals.actual_sales, totals.forecast))})` : ''}</div></div>
         <div style={S.kpi}><div style={S.kLab}>{tw.uk ? 'VAT (to HMRC)' : tw.Sales}</div><div style={S.kVal}>{money(totals.vat)}</div>
           <div style={{ fontSize:15, color: 'var(--t3)', fontWeight: 700 }}>takings before refunds {money(totals.gross_sales)}</div></div>
-        <div style={S.kpi}><div style={S.kLab}>Labour target</div><div style={S.kVal}>{tgt != null ? `${tgt}%` : '—'}</div>
+        <div style={S.kpi}><div style={S.kLab}>{activeWord('Labour')} target</div><div style={S.kVal}>{tgt != null ? `${tgt}%` : '—'}</div>
           <div style={{ fontSize:15, color: 'var(--t3)', fontWeight: 700 }}>{tgt != null && totals.forecast > 0 ? `budget ${money(totals.forecast * tgt / 100)} on forecast` : 'set in Workforce settings'}</div></div>
-        <div style={S.kpi}><div style={S.kLab}>Labour (predicted)</div><div style={S.kVal}>{money(labourPred)}</div>
+        <div style={S.kpi}><div style={S.kLab}>{activeWord('Labour')} (predicted)</div><div style={S.kVal}>{money(labourPred)}</div>
           <div style={{ fontSize:15, fontWeight: 700, ...(over(predPct) ? S.neg : predPct != null ? S.pos : { color: 'var(--t3)' }) }}>{predPct != null ? `${predPct}% of forecast` : 'needs a forecast'}</div></div>
-        <div style={S.kpi}><div style={S.kLab}>Labour (actual)</div><div style={S.kVal}>{money(totals.labour_actual)}</div>
+        <div style={S.kpi}><div style={S.kLab}>{activeWord('Labour')} (actual)</div><div style={S.kVal}>{money(totals.labour_actual)}</div>
           <div style={{ fontSize:15, fontWeight: 700, ...(over(totals.labour_pct_actual) ? S.neg : totals.labour_pct_actual != null ? S.pos : { color: 'var(--t3)' }) }}>{totals.labour_pct_actual != null ? `${totals.labour_pct_actual}% of net${tgt != null ? ` (target ${tgt}%)` : ''}` : '—'}</div></div>
         <div style={S.kpi}><div style={S.kLab}>Operating profit</div><div style={{ ...S.kVal, ...sign(totals.op_actual) }}>{money(totals.op_actual)}</div>
           <div style={{ fontSize:15, color: 'var(--t3)', fontWeight: 700 }}>forecast {money(totals.op_theo)}</div></div>
@@ -201,13 +202,13 @@ export default function DailyTrading({ fromDay, toDay, fmt }) {
             <th style={{ ...S.th, ...S.thL }}>Day</th>
             <th style={S.th}>Forecast</th><th style={S.th}>Takings before refunds ({tw.incTax})</th><th style={S.th}>Refunds</th><th style={S.th}>{tw.Tax}</th><th style={S.th}>Net sales</th><th style={S.th}>vs forecast</th>
             {totals.gift_sold > 0 && <th style={S.th} title={`Money in, not sales: outside Net sales and ${tw.tax}`}>Gift cards sold</th>}
-            <th style={S.th}>Labour (act / pred)</th><th style={S.th}>Labour % pred</th><th style={S.th}>Labour % act</th>
+            <th style={S.th}>{activeWord('Labour')} (act / pred)</th><th style={S.th}>{activeWord('Labour')} % pred</th><th style={S.th}>{activeWord('Labour')} % act</th>
             <th style={S.th}>COGS</th><th style={S.th}>Waste</th><th style={S.th}>Op. profit</th>
           </tr></thead>
           <tbody>
             {rows.map(r => (
               <tr key={r.date}>
-                <td style={{ ...S.td, ...S.tdL }}>{dow(r.date)} {r.date.slice(5)}</td>
+                <td style={{ ...S.td, ...S.tdL }}>{dow(r.date)} {activeUsWords() ? localeDateString(new Date(r.date + 'T00:00:00'), { day: 'numeric', month: 'short' }) : r.date.slice(5)}</td>
                 <td style={S.td}>
                   <input style={S.fInp} defaultValue={r.forecast || ''} placeholder="0"
                     onKeyDown={e => { if (e.key === 'Enter') setForecast(r.date, e.target.value); }}
@@ -253,7 +254,7 @@ export default function DailyTrading({ fromDay, toDay, fmt }) {
       </div>
       <div style={S.note}>{dayStart ? <>Each day runs from <b>{dayStart}</b> to {dayStart} the next morning (the venue’s business day, the same as Sales summary and Xero), so sales after midnight count on the night they belong to. </> : null}{tw.uk
           ? "VAT is shown separately because it’s collected for HMRC, it’s never profit. Net sales (ex-VAT) are the P&L basis: takings before refunds, less refunds, less VAT. Sales are what customers paid for the goods, after discounts and comps: loyalty rewards and promo codes are discounts, and tips and service charge are not sales. A refund comes off on the day it was made, not the day of the sale. Gift cards sold at the POS are money in, not sales: outside net sales and VAT until the card is spent. Type a forecast (net) and press Enter, or tap “LY” for the same weekday last year. Labour shows actual / theoretical (rota): the rota on its shift date, a timesheet on the business day most of the shift falls in. Operating profit = net sales − COGS − waste − labour − overhead. Waste is stock thrown away, valued at cost, from the stock ledger: the same figure as the Wastage log and Stock and GP, refunded food included once. "
-          : `${tw.Tax} is shown separately because it’s collected for the tax authority, it’s never profit. Net sales (${tw.exTax}) are the P&L basis: takings before refunds, less refunds, less ${tw.tax}. Sales are what customers paid for the goods, after discounts and comps: loyalty rewards and promo codes are discounts, and tips and service charge are not sales. A refund comes off on the day it was made, not the day of the sale. Gift cards sold at the POS are money in, not sales: outside net sales and ${tw.tax} until the card is spent. Type a forecast (net) and press Enter, or tap “LY” for the same weekday last year. Labour shows actual / theoretical (rota): the rota on its shift date, a timesheet on the business day most of the shift falls in. Operating profit = net sales − COGS − waste − labour − overhead. Waste is stock thrown away, valued at cost, from the stock ledger: the same figure as the Wastage log and Stock and GP, refunded food included once. `}COGS basis is currently <b>{basis === 'recipe' ? 'recipe cost (actual ingredient cost from the stock ledger)' : `estimate (${cogs || '0'}% of sales)`}</b>. change it above.</div>
+          : activeText(`${tw.Tax} is shown separately because it’s collected for the tax authority, it’s never profit. Net sales (${tw.exTax}) are the P&L basis: takings before refunds, less refunds, less ${tw.tax}. Sales are what customers paid for the goods, after discounts and comps: loyalty rewards and promo codes are discounts, and tips and service charge are not sales. A refund comes off on the day it was made, not the day of the sale. Gift cards sold at the POS are money in, not sales: outside net sales and ${tw.tax} until the card is spent. Type a forecast (net) and press Enter, or tap “LY” for the same weekday last year. [[Labour]] shows actual / theoretical ([[rota]]): the [[rota]] on its shift date, a timesheet on the business day most of the shift falls in. Operating profit = net sales − COGS − waste − [[labour]] − overhead. Waste is stock thrown away, valued at cost, from the stock ledger: the same figure as the [[Wastage]] log and Stock and GP, refunded food included once. `)}COGS basis is currently <b>{basis === 'recipe' ? 'recipe cost (actual ingredient cost from the stock ledger)' : `estimate (${cogs || '0'}% of sales)`}</b>. change it above.</div>
     </div>
   );
 }

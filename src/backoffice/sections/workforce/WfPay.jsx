@@ -13,6 +13,8 @@ import { activeRegionPack } from '../../../lib/regionPack';
 // 5.12.57: at a US venue managers, supervisors and exempt positions cannot share the tip pool (FLSA).
 import { tipPoolExclusion, tipPoolExclusionWords } from '../../../../supabase/functions/_shared/usTipPool.js';
 import { tipWeightName } from '../../../staff/payLaw';
+import { activeText, activeWordsIn } from '../../../lib/venueWords.js';   // 5.12.311: UK and US words
+import { dateNumeric } from '../../../lib/venueDates';
 
 const PAY_TYPES = [
   { v: 'hourly', lbl: 'Hourly' },
@@ -67,7 +69,7 @@ export default function WfPay({ ctx, staff, roles, sections, settings, week, sho
       const list = await wf.loadRateChanges(ctx.locationId);
       if (dead) return;
       setRateChanges(list);
-      if (applied > 0) { showToast(`${applied} scheduled rate change${applied === 1 ? '' : 's'} applied`, 'success'); reloadRoles(); }
+      if (applied > 0) { showToast(`${applied} ${us ? 'planned' : 'scheduled'} rate change${applied === 1 ? '' : 's'} applied`, 'success'); reloadRoles(); }
     })();
     return () => { dead = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -197,13 +199,13 @@ export default function WfPay({ ctx, staff, roles, sections, settings, week, sho
       <Card>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
           <div>
-            <div style={{ fontSize: 15, fontWeight: 700 }}>Scheduled rate changes</div>
+            <div style={{ fontSize: 15, fontWeight: 700 }}>{us ? 'Planned rate changes' : 'Scheduled rate changes'}</div>
             <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>
-              {us ? 'Plan minimum wage or pay rises in advance: the new rate applies automatically on the date you set. Future rota weeks already use it.' : 'Plan NMW or pay rises in advance — the new rate applies automatically on the date you set. Future rota weeks already use it.'}
+              {us ? activeText('Plan minimum wage or pay raises in advance: the new rate applies automatically on the date you set. Future [[rota]] weeks already use it.') : 'Plan NMW or pay rises in advance — the new rate applies automatically on the date you set. Future rota weeks already use it.'}
             </div>
           </div>
           <button className="btn btn-acc btn-sm" onClick={() => setScheduling(true)} disabled={!roleList.length}>
-            <Icon name="plus" size={14} /> Schedule change
+            <Icon name="plus" size={14} /> {us ? 'Plan a rate change' : 'Schedule change'}
           </button>
         </div>
         {(() => {
@@ -212,7 +214,7 @@ export default function WfPay({ ctx, staff, roles, sections, settings, week, sho
             .filter(c => c.status !== 'cancelled')
             .sort((a, b) => (a.effectiveFrom < b.effectiveFrom ? -1 : 1))
             .slice(-20);
-          if (!rows.length) return <div style={{ fontSize:16, color: 'var(--t4)' }}>{us ? 'Nothing scheduled. Example: set your state’s new minimum wage today with an effective date of 1 January. It applies itself.' : 'Nothing scheduled. Example: set the new NMW rate today with an effective date of 1 April — it applies itself.'}</div>;
+          if (!rows.length) return <div style={{ fontSize:16, color: 'var(--t4)' }}>{us ? 'Nothing planned. Example: set your state’s new minimum wage today with an effective date of January 1. It applies itself.' : 'Nothing scheduled. Example: set the new NMW rate today with an effective date of 1 April — it applies itself.'}</div>;
           return rows.map(c => {
             const role = roleMap[c.roleKey];
             const who = c.targetKind === 'role' ? (role?.lbl || c.roleKey) : staffName(c.staffId);
@@ -222,15 +224,15 @@ export default function WfPay({ ctx, staff, roles, sections, settings, week, sho
             const next = c.newSalaryAnnual != null ? `${money(c.newSalaryAnnual)}/yr` : `${money(c.newRate, 2)}/h`;
             return (
               <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: '1px solid var(--bdr)', fontSize:16 }}>
-                <Badge tone={c.status === 'applied' ? 'green' : 'amber'}>{c.status === 'applied' ? 'Applied' : 'Scheduled'}</Badge>
+                <Badge tone={c.status === 'applied' ? 'green' : 'amber'}>{c.status === 'applied' ? 'Applied' : us ? 'Planned' : 'Scheduled'}</Badge>
                 <span style={{ fontWeight: 700, color: 'var(--t1)' }}>{who}</span>
                 <span className="mono" style={{ color: 'var(--t3)' }}>{c.status === 'applied' ? '' : `${current} → `}{next}</span>
-                <span style={{ color: 'var(--t3)' }}>from {c.effectiveFrom}</span>
+                <span style={{ color: 'var(--t3)' }}>from {us ? dateNumeric(c.effectiveFrom) : c.effectiveFrom}</span>
                 {c.note && <span style={{ color: 'var(--t4)', fontSize:15 }}>· {c.note}</span>}
                 <span style={{ flex: 1 }} />
                 {c.status === 'scheduled' && (
                   <button className="btn btn-ghost btn-xs" onClick={async () => {
-                    try { await wf.cancelRateChange(c.id); setRateChanges(list => list.map(x => x.id === c.id ? { ...x, status: 'cancelled' } : x)); showToast('Scheduled change cancelled', 'info'); }
+                    try { await wf.cancelRateChange(c.id); setRateChanges(list => list.map(x => x.id === c.id ? { ...x, status: 'cancelled' } : x)); showToast(us ? 'Planned change canceled' : 'Scheduled change cancelled', 'info'); }
                     catch (e) { showToast(e.message || 'Could not cancel', 'error'); }
                   }}>Cancel</button>
                 )}
@@ -250,8 +252,8 @@ export default function WfPay({ ctx, staff, roles, sections, settings, week, sho
               const row = await wf.scheduleRateChange(payload, ctx.locationId, ctx.orgId);
               setRateChanges(list => [...list, row]);
               setScheduling(false);
-              showToast(`Rate change scheduled for ${payload.effectiveFrom}`, 'success');
-            } catch (e) { showToast(e.message || 'Could not schedule', 'error'); }
+              showToast(us ? `Rate change planned for ${dateNumeric(payload.effectiveFrom)}` : `Rate change scheduled for ${payload.effectiveFrom}`, 'success');
+            } catch (e) { showToast(e.message || (us ? 'Could not save the change' : 'Could not schedule'), 'error'); }
             finally { setBusy(false); }
           }}
         />
@@ -359,7 +361,7 @@ function RoleEditor({ role, busy, pack = activeRegionPack(), poolOut = () => nul
                 {weekRefused && <div style={{ fontSize:15, color: 'var(--red)', marginTop: 5 }}>{SALARY_WEEK_WORDS}</div>}
               </div>
             ) : (
-              <div style={{ flex: 1, fontSize:15, color: 'var(--t4)', alignSelf: 'flex-end', paddingBottom: 8 }}>{ZERO_HOURS_WORDS}</div>
+              <div style={{ flex: 1, fontSize:15, color: 'var(--t4)', alignSelf: 'flex-end', paddingBottom: 8 }}>{activeWordsIn(ZERO_HOURS_WORDS, ['Zero hours'])}</div>
             )}
           </div>
 
@@ -431,7 +433,7 @@ function ScheduleRateModal({ roles, staff, busy, us = false, onClose, onSave }) 
   return (
     <div className="modal-back" onClick={e => e.target === e.currentTarget && onClose()}>
       <div style={{ background: 'var(--bg1)', border: '1px solid var(--bdr2)', borderRadius: 16, width: '100%', maxWidth: 420, padding: 20, boxShadow: 'var(--sh3)' }}>
-        <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 4 }}>Schedule a rate change</div>
+        <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 4 }}>{us ? 'Plan a rate change' : 'Schedule a rate change'}</div>
         <div style={{ fontSize:15, color: 'var(--t3)', marginBottom: 14 }}>
           The new amount applies automatically on the date you pick. History and past pay are never touched.
         </div>
@@ -478,7 +480,7 @@ function ScheduleRateModal({ roles, staff, busy, us = false, onClose, onSave }) 
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
           <button className="btn btn-ghost" onClick={onClose} disabled={busy}>Cancel</button>
           <button className="btn btn-acc" onClick={submit} disabled={!valid || busy}>
-            <Icon name={busy ? 'clock' : 'check'} size={14} /> {busy ? 'Scheduling…' : 'Schedule'}
+            <Icon name={busy ? 'clock' : 'check'} size={14} /> {us ? (busy ? 'Saving…' : 'Save') : busy ? 'Scheduling…' : 'Schedule'}
           </button>
         </div>
       </div>

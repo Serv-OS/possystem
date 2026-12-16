@@ -327,8 +327,9 @@ export function filterNav(nav, profile) {
 }
 
 // 5.12.57 (US basics, pay law): a US venue's Workforce menu says "Tip pool"; "Tronc" is a UK word.
+// 5.12.311: and "Schedule", not "Rota".
 // A UK venue's rows are returned untouched (the same array).
-export const LABEL_WHEN_US = Object.freeze({ 'wf-tronc': 'Tip pool' });
+export const LABEL_WHEN_US = Object.freeze({ 'wf-tronc': 'Tip pool', 'wf-rota': 'Schedule' });
 const US_LABELS = Object.freeze({ ...LABEL_WHEN_US, ...TAX_LABEL_WHEN_US });
 function withCountryLabels(rows, country = regionOf(getActiveCurrencyCode())) {
   if (country !== 'US') return rows;

@@ -20,6 +20,8 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { cleanAnswers, exitSurveyCfg, answerRecipients, canReadAnswers, surveyState, exitSummary, inviteMessages, answersEmail, EXIT_LINK_DAYS } from '../_shared/exitSurvey.js';
 import { notifyStaff } from '../_shared/staffNotify.ts';
+import { localeDateString } from '../_shared/venueDates.js';
+import { venueText } from '../_shared/venueWords.js';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -78,10 +80,10 @@ async function sendEmail(locationId: string, to: string, msg: { subject: string;
   } catch { return false; }
 }
 
-const dayText = (iso: string | null) => {
+const dayText = (iso: string | null, currency: string | null = null) => {
   if (!iso) return '';
   const d = new Date(`${String(iso).slice(0, 10)}T12:00:00Z`);
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  return Number.isNaN(d.getTime()) ? '' : localeDateString(d, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }, currency as string);
 };
 
 Deno.serve(async (req) => {
@@ -104,7 +106,7 @@ Deno.serve(async (req) => {
       ]);
       const state = surveyState(row);
       const firstName = String(staff?.name || '').trim().split(/\s+/)[0] || '';
-      if (action === 'get') return json({ ok: true, state, firstName, venueName: venue?.name || '' });
+      if (action === 'get') return json({ ok: true, state, firstName, venueName: venue?.name || '', currency: venue?.currency || null });
 
       if (state !== 'sent') return json({ ok: false, state, error: state === 'answered' ? 'This survey has already been answered. Thank you.' : 'This link has expired.' }, 409);
       const checked = cleanAnswers(body.answers);
@@ -124,7 +126,7 @@ Deno.serve(async (req) => {
         const ids = (links || []).map((l: any) => l.user_id);
         const { data: profs } = ids.length ? await admin.from('user_profiles').select('email, role').in('id', ids) : { data: [] };
         const to = answerRecipients(profs || [], cfg);
-        const msg = answersEmail({ name: staff?.name || 'A leaver', venueName: venue?.name || '', leftOn: dayText(staff?.leaver_date || null), answers: checked.answers, boUrl: APP_BASE });
+        const msg = answersEmail({ name: staff?.name || venueText('A [[leaver]]', venue?.currency || null), venueName: venue?.name || '', leftOn: dayText(staff?.leaver_date || null, venue?.currency || null), answers: checked.answers, boUrl: APP_BASE, venue: venue?.currency || null });
         const sent = await Promise.all(to.map((e) => sendEmail(row.location_id, e, msg)));
         emailed = sent.filter(Boolean).length;
       } catch (e) { console.warn('[workforce-exit] answers email:', (e as Error)?.message); }
@@ -184,7 +186,7 @@ Deno.serve(async (req) => {
         id: r.id, staffId: r.staff_id, sentAt: r.sent_at, sentVia: r.sent_via || [], sentBy: r.sent_by, expiresAt: r.expires_at,
         completedAt: r.completed_at, state: surveyState(r), answers: read ? (r.answers || null) : null,
       }));
-      return json({ ok: true, canRead: read, surveys, summary: read ? exitSummary(rows || []) : null });
+      return json({ ok: true, canRead: read, surveys, summary: read ? exitSummary(rows || [], (await venueOf(locationId))?.currency || null) : null });
     }
 
     return json({ error: 'unknown action' }, 400);

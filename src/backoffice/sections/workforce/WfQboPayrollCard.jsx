@@ -17,6 +17,7 @@ import {
   qboPayrollStatus, qboPayrollSaveSettings, qboPayrollPeople, qboPayrollLink, qboPayrollEmployees, qboPayrollPayDone,
 } from '../../../lib/qbo';
 import { payJobWords } from '../../../../supabase/functions/_shared/qboPayrollPlan.js';
+import { activeText, activeUsWords, activeWord } from '../../../lib/venueWords.js';   // 5.12.311: UK and US words
 
 const STAFF_RESULT = {
   made: 'Added to QuickBooks', updated: 'Details updated in QuickBooks', left: 'Marked as left in QuickBooks',
@@ -56,7 +57,7 @@ export default function WfQboPayrollCard({ ctx, settings, showToast }) {
   }
   async function setAuto(on) {
     setBusy('auto');
-    try { await qboPayrollSaveSettings(loc, on); await load(); showToast?.(on ? 'On: new starters, changes and leavers now go to QuickBooks by themselves.' : 'Off: nothing is sent until you press a button here.', 'success'); }
+    try { await qboPayrollSaveSettings(loc, on); await load(); showToast?.(on ? activeText(`On: [[new starters]], changes and ${activeUsWords() ? 'departures' : 'leavers'} now go to QuickBooks by themselves.`) : 'Off: nothing is sent until you press a button here.', 'success'); }
     catch (e) { showToast?.('Could not save: ' + e.message, 'error'); }
     finally { setBusy(''); }
   }
@@ -108,7 +109,7 @@ export default function WfQboPayrollCard({ ctx, settings, showToast }) {
 
               <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 16, marginBottom: 14, cursor: 'pointer', maxWidth: 760 }}>
                 <input type="checkbox" checked={!!st.settings?.auto} disabled={busy === 'auto'} onChange={(e) => setAuto(e.target.checked)} style={{ width: 20, height: 20, marginTop: 3, flexShrink: 0 }} />
-                <span><b>Send new starters, changes and leavers to QuickBooks automatically.</b><br />
+                <span><b>Send {activeWord('new starters')}, changes and {activeUsWords() ? 'departures' : 'leavers'} to QuickBooks automatically.</b><br />
                   <span style={{ color: 'var(--t3)' }}>When you add or change a person in Workforce, Staff, their QuickBooks employee is made or updated straight away.</span></span>
               </label>
 

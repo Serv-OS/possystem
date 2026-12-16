@@ -17,6 +17,7 @@
 
 import { addDays as bdAddDays, isYmd as bdIsYmd, businessDayOf, businessDayStartMs, venueZone, wallClock } from './businessDay.js';
 import { hhmmText } from './venueDates.js';
+import { usWords, venueText } from './venueWords.js';
 
 // ── the clock ────────────────────────────────────────────────────────────────────────────────
 
@@ -574,15 +575,29 @@ export function pickVenues(arg, allowed, { allowAll = false, defaultId = null, n
 
 // ── the prompt ───────────────────────────────────────────────────────────────────────────────
 
+const US_WORDS = '"schedule", never "rota"; "time off" or "PTO", never "holiday"; "time off request", never "leave request"; "former employee", never "leaver"; "tip pool", never "tronc"; "labor"; "check", never "bill", for what a guest pays; "pickup" and "to go"; "sales tax", never "VAT". Write dates like Dec 16 and times like 4:30 PM';
+/**
+ * Which English the AI writes (5.12.311). Every venue in the US: US English and US words. Venues in two
+ * countries: UK English, with the US words for an answer about a US venue. Otherwise the line it always had.
+ */
+export function aiEnglish(currencies = []) {
+  const us = currencies.filter((c) => usWords(c)).length;
+  if (!us) return { name: 'UK English', extra: [] };
+  if (us === currencies.length) return { name: 'US English', extra: [`US WORDS: say ${US_WORDS}.`] };
+  return { name: 'UK English', extra: [`US WORDS: when the answer is about a venue in USD, use US spelling and say ${US_WORDS}.`] };
+}
+
 /**
  * @param {{ venues: { id: string, name: string, currency: string, today: string }[], level: string,
  *           who?: string | null, focusId?: string | null }} a
  */
 export function buildSystemPrompt({ venues = [], level = 'full', who = null, focusId = null, office = false, mayPropose = false, extraLines = [] } = {}) {
+  const english = aiEnglish(venues.map((v) => v.currency));
+  const focusCur = venues.find((v) => v.id === focusId)?.currency ?? (venues.every((v) => usWords(v.currency)) ? venues[0]?.currency : null);
   const lines = [
     `You are the ServOS AI assistant for a hospitality business (restaurants, bars, cafes), ${office ? 'in Back Office' : 'on the owner or manager\'s phone'}. You answer questions about sales, the menu and what is happening at their venues, using the tools.`,
     '',
-    'HOW TO WRITE: UK English. Short, plain words. Short answers: a line or two, or a few bullets. Never use em dashes or en dashes: use commas, colons, or "to". Say "POS", never "till". No emoji.',
+    `HOW TO WRITE: ${english.name}. Short, plain words. Short answers: a line or two, or a few bullets. Never use em dashes or en dashes: use commas, colons, or "to". Say "POS", never "till". No emoji.`,
     '',
     'DATES: every sales tool takes a period (today, yesterday, this_week, last_week, this_month, last_month, last_7_days, last_30_days, this_year, last_year) or dates as YYYY-MM-DD. Days are each venue\'s business days. Always say which days a figure covers ("Last week, 1 to 7 Dec: ..."). Never say you can only see today.',
     'Totals over any period come from get_sales_for_period. Item, hour, payment, server and cover detail comes from get_sales_detail, 31 days or less; for longer give the totals and say the detail needs a shorter period.',
@@ -590,10 +605,10 @@ export function buildSystemPrompt({ venues = [], level = 'full', who = null, foc
     'Only state figures a tool gave you. If a tool says it could not read something, say so plainly; never guess a number.',
     mayPropose
       ? 'You read; the only changes you can offer are the three under CHANGES below.'
-      : 'You can only read. You cannot change prices, the menu, the rota or anything else: say they can do that in Back Office.',
+      : venueText('You can only read. You cannot change prices, the menu, the [[rota]] or anything else: say they can do that in Back Office.', focusCur),
     'For printers, POS screens and WiFi use get_device_health. A printer fix (a new address, reprinting tickets) is offered in Action items for a manager to say Yes to: you cannot do it yourself.',
   ];
-  for (const l of extraLines || []) lines.push(l);
+  for (const l of [...english.extra, ...(extraLines || [])]) lines.push(l);
   if (levelOf(level) === 'view') lines.push('This person may not see labour cost, labour % or profit. If asked, say a manager can see those.');
   if (who) lines.push(`You are talking to ${who}.`);
   lines.push('', 'VENUES:');

@@ -19,6 +19,8 @@
 // 24 hours of items). No pay, rate or labour figure is ever in the words (shared venue devices).
 
 import { zonedToEpoch, venueClockParts, addDaysISO } from './bookingGuest.js';
+import { venueText } from './venueWords.js';
+import { clockShort, dayShort } from './venueDates.js';
 
 export const SHIFT_AGENT = 'shift_manager';
 export const SHIFT_LEVELS = Object.freeze(['suggest', 'off']);
@@ -34,10 +36,10 @@ export const CLOCK_EARLY_MS = 2 * 60 * 60 * 1000;   // a clock in up to 2 hours 
 const ms = (v) => { const t = Date.parse(v || ''); return Number.isFinite(t) ? t : null; };
 const first = (name) => String(name || 'Someone').trim().split(/\s+/)[0] || 'Someone';
 
-/** 'HH:MM' (UK) or 'h:MM am' (US) on the venue clock. */
+/** 'HH:MM' (UK) or 'h:MM AM' (US) on the venue clock. */
 export function timeWords(t, timeZone = 'Europe/London', us = false) {
   try {
-    return new Intl.DateTimeFormat(us ? 'en-US' : 'en-GB', { timeZone, hour: us ? 'numeric' : '2-digit', minute: '2-digit', hour12: us }).format(new Date(t)).toLowerCase();
+    return clockShort(new Date(t), timeZone, us ? 'USD' : 'GBP');
   } catch {
     return new Date(t).toISOString().slice(11, 16);
   }
@@ -88,7 +90,7 @@ export function shiftFindings({ shifts = [], timesheets = [], staff = [], timeOf
       title: `${who} has not clocked in for the ${t(start)} shift`,
       why: free.length
         ? `${late} late. Free today: ${free.join(', ')}. Call ${who} first, then ask one of them to cover.`
-        : `${late} late. Everyone else is on the rota or off today. Call ${who} to check they are on their way.`,
+        : say(`${late} late. Everyone else is on the [[rota]] or off today. Call ${who} to check they are on their way.`, us),
       payload: { urgent: true, shift_id: sh.id, staff_id: sh.staff_id, free, display: [`Shift ${t(start)} to ${t(end)}`] },
       expires_at: new Date(end).toISOString(),
     });
@@ -111,7 +113,7 @@ export function shiftFindings({ shifts = [], timesheets = [], staff = [], timeOf
         title: `Clock ${who} out? Still clocked in since ${t(inAt)}`,
         why: overShift
           ? `Their shift ended at ${t(end)}, ${hoursWords(nowMs - end)} ago. Yes clocks them out now; fix the time in Timesheets if they left earlier.`
-          : `Clocked in for ${hoursWords(nowMs - inAt)} with no shift on the rota. Yes clocks them out now; fix the time in Timesheets.`,
+          : say(`Clocked in for ${hoursWords(nowMs - inAt)} with no shift on the [[rota]]. Yes clocks them out now; fix the time in Timesheets.`, us),
         payload: { target_id: ts.id, staff_id: ts.staff_id, shift_end: end ? new Date(end).toISOString() : null },
         expires_at: new Date(nowMs + 6 * 3600000).toISOString(),
       });
@@ -154,9 +156,11 @@ export const SWAP_WAIT_MS = 60 * 60 * 1000;
 
 const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const dayName = (ymd) => WEEKDAY[new Date(`${ymd}T12:00:00Z`).getUTCDay()];
-const dayWords = (ymd) => {
-  try { return new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(`${ymd}T12:00:00Z`)); } catch { return ymd; }
+const dayWords = (ymd, us = false) => {
+  try { return dayShort(`${ymd}T12:00:00Z`, us ? 'USD' : 'GBP'); } catch { return ymd; }
 };
+// 5.12.311: a US venue's manager reads schedule, and Schedule is the name of the page.
+const say = (line, us) => venueText(line, us ? 'USD' : 'GBP');
 
 /**
  * Quiet now with a lot of people on: suggest sending one home.
@@ -219,13 +223,13 @@ export function rotaGapFindings({ upcoming = [], history = [], nowMs, timeZone =
     const dayShifts = upcoming.filter((s) => s.status === 'published' && s.shift_date === d);
     const filled = dayShifts.filter((s) => s.staff_id).length;
     const open = dayShifts.filter((s) => !s.staff_id);
-    const when = `${dayWords(d)}`;
+    const when = `${dayWords(d, us)}`;
     if (weeks >= 2 && usual >= 2 && (filled === 0 || (usual - filled >= 2 && filled / usual <= ROTA_GAP_SHARE))) {
       const u = Math.round(usual);
       out.push({
         kind: 'note', target_key: `rotagap:${d}`,
-        title: filled === 0 ? `Nobody is on the rota for ${when}` : `${when} is short: ${filled} on the rota, usually ${u}`,
-        why: `${dayName(d)}s usually have ${u} shifts.${open.length ? ` ${open.length} open shift${open.length === 1 ? ' is' : 's are'} waiting for someone.` : ''} Add shifts in Rota and publish them, or post open shifts for staff to pick up.`,
+        title: say(filled === 0 ? `Nobody is on the [[rota]] for ${when}` : `${when} is short: ${filled} on the [[rota]], usually ${u}`, us),
+        why: say(`${dayName(d)}s usually have ${u} shifts.${open.length ? ` ${open.length} open shift${open.length === 1 ? ' is' : 's are'} waiting for someone.` : ''} Add shifts in [[Rota]] and publish them, or post open shifts for staff to pick up.`, us),
         payload: { open: 'rota', day: d, filled, usual: u, open_shifts: open.length },
         expires_at: new Date(zonedToEpoch(d, '00:00', timeZone)).toISOString(),
       });
@@ -236,7 +240,7 @@ export function rotaGapFindings({ upcoming = [], history = [], nowMs, timeZone =
       out.push({
         kind: 'note', target_key: `openshift:${d}`,
         title: `${open.length} open shift${open.length === 1 ? '' : 's'} on ${when} with nobody yet`,
-        why: `Starting ${times}${open.length > 3 ? ' and more' : ''}. Nudge the team in Rota or put someone on.`,
+        why: say(`Starting ${times}${open.length > 3 ? ' and more' : ''}. Nudge the team in [[Rota]] or put someone on.`, us),
         payload: { open: 'rota', day: d, open_shifts: open.length },
         expires_at: new Date(zonedToEpoch(d, '00:00', timeZone)).toISOString(),
       });
@@ -262,11 +266,11 @@ export function swapFindings({ requests = [], shifts = [], staff = [], nowMs, ti
     if (!Number.isFinite(start) || start <= nowMs) continue;
     const to = first(nameOf[r.to_staff_id]);
     const from = r.from_staff_id && nameOf[r.from_staff_id] ? first(nameOf[r.from_staff_id]) : null;
-    const when = `${dayWords(sh.shift_date)} ${timeWords(start, timeZone, us)}`;
+    const when = `${dayWords(sh.shift_date, us)} ${timeWords(start, timeZone, us)}`;
     out.push({
       kind: 'swap.decide', target_key: `swap:${r.id}`,
       title: from ? `Let ${to} take ${from}'s ${when} shift?` : `Give ${to} the open ${when} shift?`,
-      why: `Waiting for a manager since ${timeWords(since, timeZone, us)}. Yes approves it; every rota rule is checked again first. No leaves it for you in Rota.`,
+      why: say(`Waiting for a manager since ${timeWords(since, timeZone, us)}. Yes approves it; every [[rota]] rule is checked again first. No leaves it for you in [[Rota]].`, us),
       payload: { target_id: r.id, shift_id: r.shift_id, to_staff_id: r.to_staff_id, from_staff_id: r.from_staff_id || null },
       expires_at: new Date(start).toISOString(),
     });

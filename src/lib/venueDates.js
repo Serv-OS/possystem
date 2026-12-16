@@ -28,8 +28,15 @@ export function setActiveTimezone(tz) {
   } catch { /* unknown zone, or no storage */ }
 }
 
+// 5.12.311: this tab's own site's zone while Workforce is open (currency.js setTabCurrency says why).
+let tabZone = null;
+export function setTabTimezone(tz) {
+  try { if (tz) new Intl.DateTimeFormat('en-GB', { timeZone: tz }); tabZone = tz || null; } catch { tabZone = null; }
+}
+
 /** The active venue's time zone: its own once read, else its country's only zone, else null (a US venue). */
 export function activeTimezone() {
+  if (tabZone) return tabZone;
   try {
     const t = localStorage.getItem(TZ_KEY);
     if (t) return t;

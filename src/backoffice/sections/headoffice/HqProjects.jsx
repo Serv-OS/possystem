@@ -17,6 +17,7 @@ import {
   page, card, mono, accBtn, btn, smallBtn, field, disabled, dateText, siteName, NA,
   PageHead, SectionHead, Pill, StatusBadge, DepartmentChip, ProgressBar, AbsentCard, AmberLine, LoadingLine, EmptyCard, Sheet, Field, TabRow, hqHandoff,
 } from './hqUi';
+import { activeWord } from '../../../lib/venueWords.js';
 
 const FILTERS = [['all', 'All'], ['in_progress', 'In progress'], ['at_risk', 'At risk'], ['blocked', 'Blocked'], ['planning', 'Planning'], ['done', 'Done']];
 
@@ -262,7 +263,7 @@ export function CreateProjectSheet({ hq, onClose, onSaved, department = null, te
           </Field>
           <Field label="Owner name"><input style={field} value={f.owner_name} onChange={set('owner_name')} /></Field>
           <Field label="Status">
-            <select style={field} value={f.status} onChange={set('status')}>{PROJECT_STATUSES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select>
+            <select style={field} value={f.status} onChange={set('status')}>{PROJECT_STATUSES.map((s) => <option key={s.id} value={s.id}>{activeWord(s.label)}</option>)}</select>
           </Field>
           <Field label="Start date"><input type="date" style={field} value={f.start_date} onChange={set('start_date')} /></Field>
           <Field label="Due date"><input type="date" style={field} value={f.due_date} onChange={set('due_date')} /></Field>

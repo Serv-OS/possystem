@@ -49,7 +49,7 @@ Deno.serve(async (req) => {
     if (action === 'sign.get') {
       const [{ data: staff }, { data: loc }] = await Promise.all([
         admin.from('wf_staff').select('name, role_key').eq('id', onb.staff_id).maybeSingle(),
-        admin.from('locations').select('name').eq('id', onb.location_id).maybeSingle(),
+        admin.from('locations').select('name, currency').eq('id', onb.location_id).maybeSingle(),
       ]);
       let contractUrl: string | null = null;
       if (meta.contractPath) {
@@ -61,6 +61,7 @@ Deno.serve(async (req) => {
         staffName: staff?.name ?? 'there',
         position: onb.role_key || staff?.role_key || '',
         businessName: loc?.name ?? 'the team',
+        currency: loc?.currency ?? null,   // 5.12.311: the page writes its dates the venue's way
         contractUrl,
         contractHtml: meta.contractHtml ?? null,
         signed: !!meta.signature,

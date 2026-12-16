@@ -75,7 +75,7 @@ test('break due after 5 h 30 min with no break, UK only', () => {
 });
 
 test('US venues read 12 hour times', () => {
-  assert.equal(timeWords(Date.parse('2026-12-08T21:30:00Z'), 'America/Denver', true), '2:30 pm');
+  assert.equal(timeWords(Date.parse('2026-12-08T21:30:00Z'), 'America/Denver', true), '2:30 PM');
   assert.equal(timeWords(Date.parse('2026-12-08T14:30:00Z'), 'Europe/London', false), '14:30');
 });
 

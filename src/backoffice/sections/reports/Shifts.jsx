@@ -27,6 +27,7 @@ import { isSplit, sumFields } from '../../../lib/reportSplit.js';
 import { useParts, exportSites, titleSt } from './_siteSplit';
 import { SplitHeader, Blocks, SiteRows, SiteCell } from './SiteSplit';
 import { Icon } from '../../../components/ServOSIcons';
+import { activeWord } from '../../../lib/venueWords.js';   // 5.12.311: UK and US words
 
 // Aggregate a check bundle into shift stats. Reused for both business-day and server session.
 function aggregate(checks) {
@@ -253,7 +254,7 @@ function DayBasedShifts({ checks, fmt, fmtN, locationConfig }) {
       <div style={{ marginTop:14, padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:15, color:'var(--t4)', lineHeight:1.7 }}>
         ⓘ Shifts are derived from closed-check timestamps — first check of the day = shift start, last check = shift end.
         When clock-in/out capture ships in staff management, this report switches to real session records automatically.
-        Labour cost vs sales will follow once staff hourly rates are captured.
+        {' '}{activeWord('Labour')} cost vs sales will follow once staff hourly rates are captured.
       </div>
     </div>
   );

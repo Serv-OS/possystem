@@ -11,6 +11,7 @@ import { Icon } from '../../components/ServOSIcons';
 import {
   loadAiImpact, IMPACT_PERIOD_CHOICES, rateText, hoursText, usdText, moneyListText, sparkPoints, sparkPath, isQuiet, cappedWords,
 } from '../../lib/aiImpact';
+import { activeWordsIn } from '../../lib/venueWords.js';
 
 const invoke = () => (supabase ? (name, opts) => supabase.functions.invoke(name, opts) : null);
 const card = { padding: 16, borderRadius: 12, border: '1px solid var(--bdr)', background: 'var(--bg2)', marginBottom: 14 };
@@ -248,7 +249,7 @@ export default function AiImpactPanel({ onClose }) {
               <table style={{ borderCollapse: 'collapse', width: '100%' }}>
                 <tbody>
                   {d.cost_by_feature.map((f) => (
-                    <tr key={f.feature}><td style={td}>{f.label} <span style={{ color: 'var(--t3)' }}>· {f.calls} request{f.calls === 1 ? '' : 's'}</span></td><td style={num}>{usdText(f.usd)}</td></tr>
+                    <tr key={f.feature}><td style={td}>{activeWordsIn(f.label, ['rota'])} <span style={{ color: 'var(--t3)' }}>· {f.calls} request{f.calls === 1 ? '' : 's'}</span></td><td style={num}>{usdText(f.usd)}</td></tr>
                   ))}
                 </tbody>
               </table>

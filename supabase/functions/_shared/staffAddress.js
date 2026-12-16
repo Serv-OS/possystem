@@ -12,6 +12,8 @@
 // country: 'UK' | 'US' | 'IE' (the region pack's country). UK: the postcode is required and checked.
 // US and Ireland: the ZIP code or Eircode is optional, and checked when typed.
 
+import { venueText } from './venueWords.js';
+
 const UK_ONE = '(?:GIR\\s*0AA|[A-PR-UWYZ][A-HK-Y]?[0-9][A-Z0-9]?\\s*[0-9][ABD-HJLNP-UW-Z]{2})';
 const US_ONE = '(?:[0-9]{5}(?:-[0-9]{4})?)';
 const IE_ONE = '(?:(?:[AC-FHKNPRTV-Y][0-9]{2}|D6W)\\s*[0-9AC-FHKNPRTV-Y]{4})';
@@ -106,7 +108,7 @@ export function addressChangeProblem(next, prev, country = 'UK') {
   if (!n || n === String(prev || '').trim()) return null;
   if (!postcodeRequired(country)) return null;
   const parts = splitAddress(n, country);
-  if (!parts.postcode) return `Add your postcode to your address. It should end like ${postcodeExample(country)}.`;
+  if (!parts.postcode) return venueText(`Add your [[postcode]] to your address. It should end like ${postcodeExample(country)}.`, { country });
   return parts.street ? null : 'Add your house number and street as well.';
 }
 

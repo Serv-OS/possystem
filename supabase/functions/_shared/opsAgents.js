@@ -9,6 +9,7 @@
 // holds a date or an id when the same thing may need asking again later.
 
 import { venueClockParts, addDaysISO } from './bookingGuest.js';
+import { clockShort, dayShort, hhmmText } from './venueDates.js';
 
 export const STOCK_AGENT = 'stock_watch';
 export const CUSTOMER_AGENT = 'customer_care';
@@ -59,7 +60,7 @@ const pct = (x) => `${Math.round(x * 100)}%`;
 
 export function timeWords(t, timeZone = 'Europe/London', us = false) {
   try {
-    return new Intl.DateTimeFormat(us ? 'en-US' : 'en-GB', { timeZone, hour: us ? 'numeric' : '2-digit', minute: '2-digit', hour12: us }).format(new Date(t)).toLowerCase();
+    return clockShort(new Date(t), timeZone, us ? 'USD' : 'GBP');
   } catch {
     return new Date(t).toISOString().slice(11, 16);
   }
@@ -68,10 +69,10 @@ const hhmm = (s, us) => {
   const [h, m] = String(s || '').slice(0, 5).split(':').map(Number);
   if (!Number.isFinite(h)) return '';
   if (!us) return `${String(h).padStart(2, '0')}:${String(m || 0).padStart(2, '0')}`;
-  return `${((h + 11) % 12) + 1}:${String(m || 0).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
+  return hhmmText(`${String(h).padStart(2, '0')}:${String(m || 0).padStart(2, '0')}`, 'USD');
 };
-const dateWords = (ymd, timeZone) => {
-  try { return new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(`${ymd}T12:00:00Z`)); } catch { return ymd; }
+const dateWords = (ymd, us) => {
+  try { return dayShort(`${ymd}T12:00:00Z`, us ? 'USD' : 'GBP'); } catch { return ymd; }
 };
 
 // ── Stock: made items that run out (5.12.296, the stock forecast flow step 4) ──────────────────────
@@ -233,7 +234,7 @@ export function customerFindings({ reviews = [], replies = [], bookings = [], no
     out.push({
       kind: 'note', target_key: `booking:${b.id}`,
       title: `Party of ${Number(b.covers)} ${when} at ${hhmm(b.start_time, us)}${name ? ` (${name})` : ''}`,
-      why: `Check you have enough staff on and the kitchen knows. ${dateWords(b.booking_date, timeZone)}.`,
+      why: `Check you have enough staff on and the kitchen knows. ${dateWords(b.booking_date, us)}.`,
       payload: { booking_id: b.id, open: 'bookings', covers: Number(b.covers) },
       expires_at: new Date(nowMs + 2 * 86400000).toISOString(),
     });
@@ -309,7 +310,7 @@ export function moneyFindings({ jobs = [], terminals = [], drawers = [], drawerN
     out.push({
       kind: 'note', target_key: `cashup:${d.id}`,
       title: `${name} was not cashed up`,
-      why: `Opened ${dateWords(venueClockParts(timeZone, at).ymd, timeZone)} at ${t(at)} and still open. Count it and cash up on the POS so the takings are right.`,
+      why: `Opened ${dateWords(venueClockParts(timeZone, at).ymd, us)} at ${t(at)} and still open. Count it and cash up on the POS so the takings are right.`,
       payload: { drawer_session_id: d.id, open: 'cash' },
       expires_at: new Date(nowMs + 24 * 3600000).toISOString(),
     });

@@ -12,6 +12,7 @@ import { FORECAST_REASONS, forecastDays, dayWord } from '../../lib/manager/kitch
 import { money } from '../../lib/currency';
 import { SheetFrame, PinGate, box, btn, card } from './ManagerTransfers';
 import { mono } from './ui';
+import { venueText, venueWord } from '../../lib/venueWords.js';
 
 const reasonWords = (v) => FORECAST_REASONS.find((r) => r.value === v)?.label || '';
 
@@ -46,14 +47,14 @@ export default function ManagerForecastEdit({ ctx, onClose }) {
     setBusy(true); setErr(''); setMsg('');
     const r = await managerApprove(loc, pin, 'forecast.edit', null, { days: list });
     setBusy(false);
-    if (r?.ok) { setMsg(`Saved ${list.length} day${list.length === 1 ? '' : 's'}. The rota shows it too.`); setEdits({}); setDays(null); }
+    if (r?.ok) { setMsg(`Saved ${list.length} day${list.length === 1 ? '' : 's'}. The ${venueWord('rota', snap?.money?.currency)} shows it too.`); setEdits({}); setDays(null); }
     else { if (/pin|not allowed|approve/i.test(r?.error || '')) setPin(''); setErr(r?.error || 'Could not save the forecast'); }
   };
 
-  if (!pin) return <SheetFrame title="Forecast" sub="One number for staff and stock: the same forecast as the AI rota." onClose={onClose}><PinGate onPin={setPin} /></SheetFrame>;
+  if (!pin) return <SheetFrame title="Forecast" sub={venueText('One number for staff and stock: the same forecast as the AI [[rota]].', snap?.money?.currency)} onClose={onClose}><PinGate onPin={setPin} /></SheetFrame>;
 
   return (
-    <SheetFrame title="Forecast" sub="One number for staff and stock: the same forecast as the AI rota." onClose={onClose}>
+    <SheetFrame title="Forecast" sub={venueText('One number for staff and stock: the same forecast as the AI [[rota]].', snap?.money?.currency)} onClose={onClose}>
       {msg && <div style={{ marginTop: 10, color: 'var(--grn)', fontWeight: 700, fontSize: 13 }}>{msg}</div>}
       {err && <div role="alert" style={{ marginTop: 10, color: 'var(--red)', fontWeight: 700, fontSize: 13 }}>{err}</div>}
       {!days && !err && <div style={{ color: 'var(--t3)', marginTop: 12, ...mono }}>Loading…</div>}

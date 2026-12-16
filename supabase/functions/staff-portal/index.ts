@@ -64,6 +64,7 @@ import { niProblem, ssnLast4Problem, dobProblem, normaliseNi, idNumberKind, idDe
 import { docRequestsFor, requestReason, requestWords, requestEmail, rejectNoteProblem, cleanNote, docFileName } from '../_shared/docRequests.js';
 import { addressChangeProblem } from '../_shared/staffAddress.js';
 import { docLabel } from '../_shared/regionPack.js';
+import { fenceReason } from '../_shared/venueDistance.js';
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
@@ -766,7 +767,9 @@ Deno.serve(async (req) => {
 
       if (!judged.allowed) {
         await recordClockEvent(evidence);
-        return json({ ok: false, refused: true, verdict: judged.verdict, reason: judged.reason }, 200);
+        // 5.12.311: the same refusal, said in feet or miles at a US venue (the check above is in metres).
+        const { data: at } = judged.verdict === 'outside' ? await admin.from('locations').select('currency').eq('id', tLoc).maybeSingle() : { data: null };
+        return json({ ok: false, refused: true, verdict: judged.verdict, reason: fenceReason(judged, at?.currency || null) }, 200);
       }
 
       // Every punch is executed by workforce-clock, through the service-role

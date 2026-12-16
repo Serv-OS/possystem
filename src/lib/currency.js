@@ -19,10 +19,21 @@ export const CURRENCIES = {
 const DEFAULT_CURRENCY = 'GBP';
 const STORAGE_KEY = 'rpos-active-currency';
 
+// 5.12.311: THIS TAB'S OWN SITE, while a screen that belongs to one site is open (Workforce). The saved
+// currency below is shared by every tab of the browser, so opening a US site in one tab made a UK tab
+// publish its rota with US words, dates and phone numbers. Held in memory, so no other tab sees it; null
+// (every other screen) reads the saved one, as always.
+let tabCurrency = null;
+export function setTabCurrency(code) {
+  const c = String(code || '').toUpperCase();
+  tabCurrency = CURRENCIES[c] ? c : null;
+}
+
 // Resolve the active currency CODE synchronously (render-safe), mirroring the
 // getActiveLocationSync() pattern. The location/config loader calls
 // setActiveCurrency() when a location resolves; until then we fall back to GBP.
 export function getActiveCurrencyCode() {
+  if (tabCurrency) return tabCurrency;
   try {
     const c = (localStorage.getItem(STORAGE_KEY) || '').toUpperCase();
     if (c && CURRENCIES[c]) return c;

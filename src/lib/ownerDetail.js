@@ -16,6 +16,7 @@
 
 import { ownerPeriod } from '../../supabase/functions/_shared/ownerPeriod.js';
 import { hasFeature, thenWords } from './ownerCompare.js';
+import { venueWord } from '../../supabase/functions/_shared/venueWords.js';
 
 export const DETAIL_NEEDS_UPDATE = 'More reports need a ServOS update';
 
@@ -136,7 +137,8 @@ const TYPE_LABELS = { 'dine-in': 'Eat in', takeaway: 'Takeaway', 'drive-thru': '
 const CHANNEL_LABELS = { pos: 'POS', kiosk: 'Kiosk', qr: 'QR', online: 'Online', catering: 'Catering', mobile: 'App', delivery: 'Delivery apps' };
 
 export const paymentLabel = (kind) => PAYMENT_LABELS[kind] || words(kind);
-export const orderTypeLabel = (type) => TYPE_LABELS[type] || words(type);
+/** The name of an order type for this venue's country (5.12.311: Dine in, To go and Pickup at a US venue). */
+export const orderTypeLabel = (type, venue = null) => (TYPE_LABELS[type] ? venueWord(TYPE_LABELS[type], venue) : words(type));
 export const channelLabel = (channel) => CHANNEL_LABELS[channel] || words(channel);
 
 /**

@@ -26,7 +26,7 @@ describe('position week and zero hours (5.12.58)', () => {
   it('hourly positions are told hours live on the person; the person still has Zero hours', () => {
     assert.ok(pay.includes("ZERO_HOURS_WORDS = 'Hours are set per person: Add staff member, Contract (Zero hours, Part time, Full time).'"));
     const wf = read('src/backoffice/sections/Workforce.jsx');
-    assert.ok(wf.includes('<option value="zeroHours">Zero hours</option>'));
+    assert.ok(wf.includes(`<option value="zeroHours">{activeWord('Zero hours')}</option>`));
   });
 
   it('the labour rule still divides a salary by the week it was saved with', () => {

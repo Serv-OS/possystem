@@ -14,6 +14,9 @@
 //
 // PURE: no imports. Times are the venue's wall clock: dates 'YYYY-MM-DD', times 'HH:MM'.
 
+import { usWords, venueText, venueWord } from './venueWords.js';
+import { hhmmText } from './venueDates.js';
+
 export const SWAP_MODES = ['manager', 'instant'];
 
 /** The venue's setting: 'manager' (a manager approves every claim and swap, the default) or 'instant'. */
@@ -59,12 +62,12 @@ export function dayWords(iso, country = 'UK') {
   const mo = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()];
   return country === 'US' ? `${wd} ${mo} ${d.getUTCDate()}` : `${wd} ${d.getUTCDate()} ${mo}`;
 }
-/** "17:00" (UK) or "5:00pm" (US). */
+/** "17:00" (UK) or "5:00 PM" (US): the one way a US venue writes a time (venueDates.js). */
 export function timeWords(hhmm, country = 'UK') {
   const m = toMins(hhmm) % 1440;
   const h = Math.floor(m / 60), mi = String(m % 60).padStart(2, '0');
   if (country !== 'US') return `${String(h).padStart(2, '0')}:${mi}`;
-  return `${((h + 11) % 12) + 1}:${mi}${h < 12 ? 'am' : 'pm'}`;
+  return hhmmText(`${String(h).padStart(2, '0')}:${mi}`, { country });
 }
 /** "Tue 28 Oct, 17:00 to 23:00" */
 export function shiftWords(sh, country = 'UK') {
@@ -74,7 +77,7 @@ export function shiftWords(sh, country = 'UK') {
 /** Words for every code the database can answer (wf_shift_claim, wf_shift_drop, wf_swap_cancel,
  *  wf_swap_decline, wf_swap_decide). claimProblem builds fuller words where it knows more. */
 export const PROBLEM_WORDS = {
-  not_published: 'This shift is not on the published rota.',
+  not_published: 'This shift is not on the published rota.',   // shown through notPublished, which knows the venue
   past: 'This shift has already started.',
   not_on_team: 'You are not on the team at this venue.',
   onboarding: 'Your onboarding is not finished yet. Finish it in the staff app (Tasks) first.',
@@ -84,7 +87,7 @@ export const PROBLEM_WORDS = {
   offered_elsewhere: 'This shift was offered to someone else.',
   taken: 'Someone has already asked for this shift. A manager is deciding.',
   overlap: 'It overlaps another of your shifts.',
-  leave: 'You are booked off on leave that day.',
+  leave: 'You are booked off on leave that day.',   // shown through bookedOff, which knows the venue
   unavailable: 'You marked yourself unavailable that day. Change your availability first.',
   hours_cap: 'That would take you over the most hours a week.',
   not_yours: 'That is not your shift or your request.',
@@ -97,6 +100,11 @@ export const PROBLEM_WORDS = {
   // 5.12.177 (20261227a): several people can ask for one open shift; nobody twice.
   already_asked: 'You have already asked for this shift. A manager is deciding.',
 };
+
+const notPublished = (country) => venueText('This shift is not on the published [[rota]].', { country });
+const bookedOff = (country, who = 'staff') => (usWords({ country })
+  ? `${who === 'manager' ? 'They' : 'You'} have approved time off that day.`
+  : (who === 'manager' ? MANAGER_WORDS : PROBLEM_WORDS).leave);
 
 /** The same codes in a manager's words (about the person who asked, not to them). */
 export const MANAGER_WORDS = {
@@ -113,8 +121,10 @@ export const MANAGER_WORDS = {
 };
 
 /** The words for a code, for an answer from the database. who: 'staff' (default) or 'manager'. */
-export function problemText(code, who = 'staff') {
+export function problemText(code, who = 'staff', country = 'UK') {
+  if (code === 'leave') return bookedOff(country, who);
   if (who === 'manager' && MANAGER_WORDS[code]) return MANAGER_WORDS[code];
+  if (code === 'not_published') return notPublished(country);
   return PROBLEM_WORDS[code] || 'That could not be done. Refresh and try again.';
 }
 
@@ -143,7 +153,7 @@ export function problemText(code, who = 'staff') {
 export function claimProblem(c) {
   const { shift, claimer, request } = c;
   const country = c.country || 'UK';
-  if (!shift || shift.status !== 'published') return { code: 'not_published', text: 'This shift is not on the published rota.' };
+  if (!shift || shift.status !== 'published') return { code: 'not_published', text: notPublished(country) };
   const [s0, s1] = spanMins(shift.date, shift.start, shift.finish);
   const now = ordinal(c.todayIso) * 1440 + (Number(c.nowMin) || 0);
   if (s0 <= now) return { code: 'past', text: 'This shift has already started.' };
@@ -175,7 +185,7 @@ export function claimProblem(c) {
     if (s0 < b1 && b0 < s1) return { code: 'overlap', text: `It overlaps your shift on ${shiftWords(o, country)}${o.site ? ` at ${o.site}` : ''}.` };
   }
   const leave = (c.leave || []).find(l => l.status === 'approved' && l.startDate <= shift.date && shift.date <= l.endDate);
-  if (leave) return { code: 'leave', text: 'You are booked off on leave that day.' };
+  if (leave) return { code: 'leave', text: bookedOff(country) };
   const state = (c.availability?.perDay || []).find(x => Number(x.day) === dayIdx(shift.date))?.state;
   if (state === 'unavailable') {
     return { code: 'unavailable', text: `You marked yourself unavailable on ${DOW[dayIdx(shift.date)]}. Change your availability first.` };
@@ -208,10 +218,10 @@ export const textYours = (venue, sh, country) => `${venueOf(venue)}: the shift $
 export const textAsked = (venue, sh, country) => `${venueOf(venue)}: your request for the shift ${shiftWords(sh, country)} is with a manager. We will text you when they decide.`;
 // 5.12.168 (Mozz feedback, 30 Nov 2026): a shift someone asked for was deleted and their app still said
 // "Waiting for approval". When a shift is taken off the rota, everyone with a live request on it is told.
-export const textShiftRemoved = (venue, sh, country) => `${venueOf(venue)}: the shift ${shiftWords(sh, country)} has been taken off the rota, so your request for it is closed.`;
+export const textShiftRemoved = (venue, sh, country) => `${venueOf(venue)}: the shift ${shiftWords(sh, country)} has been taken off the ${venueWord('rota', { country })}, so your request for it is closed.`;
 // 5.12.177 (Mozz feedback, 30 Nov 2026): several people asked for one open shift and a manager picked
 // someone else. Everyone who was not picked is told, by text and app message.
-export const textNotPicked = (venue, sh, country) => `${venueOf(venue)}: the shift ${shiftWords(sh, country)} has gone to someone else this time. Thank you for asking. Nothing has changed on your rota.`;
-export const textDeclined = (venue, sh, country) => `${venueOf(venue)}: a manager declined the change to the shift ${shiftWords(sh, country)}. Nothing has changed on the rota.`;
+export const textNotPicked = (venue, sh, country) => `${venueOf(venue)}: the shift ${shiftWords(sh, country)} has gone to someone else this time. Thank you for asking. Nothing has changed on your ${venueWord('rota', { country })}.`;
+export const textDeclined = (venue, sh, country) => `${venueOf(venue)}: a manager declined the change to the shift ${shiftWords(sh, country)}. Nothing has changed on the ${venueWord('rota', { country })}.`;
 export const textOfferDeclined = (venue, name, sh, country) => `${venueOf(venue)}: ${String(name || 'Your colleague').split(' ')[0]} cannot take your shift, ${shiftWords(sh, country)}. It is still yours. You can offer it to someone else in the staff app.`;
 export const textStillUp = (venue, name, sh, country) => `${venueOf(venue)}: a manager declined ${String(name || 'a colleague').split(' ')[0]} taking your shift, ${shiftWords(sh, country)}. It is still yours and still up for someone else to take.`;

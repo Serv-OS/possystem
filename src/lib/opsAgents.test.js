@@ -55,7 +55,7 @@ test('customers: parties of 8 or more today or tomorrow only', () => {
   const out = customerFindings({ bookings: [b('a', '2026-12-09', 12), b('b', '2026-12-09', 6), b('c', '2026-12-11', 20), b('d', '2026-12-08', 9, 'cancelled')], nowMs: NOW });
   assert.equal(out.length, 1);
   assert.equal(out[0].title, 'Party of 12 tomorrow at 19:30 (Alex Brown)');
-  assert.equal(customerFindings({ bookings: [b('a', '2026-12-08', 8)], nowMs: NOW, timeZone: 'America/Denver', us: true })[0].title, 'Party of 8 today at 7:30 pm (Alex Brown)');
+  assert.equal(customerFindings({ bookings: [b('a', '2026-12-08', 8)], nowMs: NOW, timeZone: 'America/Denver', us: true })[0].title, 'Party of 8 today at 7:30 PM (Alex Brown)');
 });
 
 test('cards: charged but not on a check after 15 minutes is urgent', () => {

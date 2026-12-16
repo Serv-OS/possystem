@@ -6,7 +6,7 @@
 // screen holds its own venue row, pass that instead (venueText, venueWord).
 
 import { getActiveCurrencyCode } from './currency.js';
-import { venueText, venueWord, usWords } from '../../supabase/functions/_shared/venueWords.js';
+import { venueText, venueWord, venueWordsIn, usWords } from '../../supabase/functions/_shared/venueWords.js';
 
 export { venueText, venueWord, venueWordsIn, usWords, aOrAn, receiptOrderType, UK_WORDS, WORD_PAIRS } from '../../supabase/functions/_shared/venueWords.js';
 
@@ -15,6 +15,9 @@ export const activeWord = (uk) => venueWord(uk, getActiveCurrencyCode());
 
 /** A line with its changing words marked [[like this]], for the venue this screen is on. */
 export const activeText = (text) => venueText(text, getActiveCurrencyCode());
+
+/** A line written in UK words somewhere else (a server's answer, a shared list), with only these words changed. */
+export const activeWordsIn = (text, words) => venueWordsIn(text, words, getActiveCurrencyCode());
 
 /** Is the venue this screen is on in the US? */
 export const activeUsWords = () => usWords(getActiveCurrencyCode());

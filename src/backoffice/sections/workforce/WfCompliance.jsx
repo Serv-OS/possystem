@@ -17,6 +17,7 @@ import { HIDDEN_WORDS } from '../../../staff/privateDetails';
 import { searchAndSort, noMatchWords } from '../../../staff/staffSearch';
 // 5.12.89 (HR feedback, 23 Nov 2026): a rejection carries its reason, and any document can be asked for again.
 import { rejectNoteProblem, askedWords } from '../../../../supabase/functions/_shared/docRequests.js';
+import { activeText, activeWord } from '../../../lib/venueWords.js';   // 5.12.311: UK and US words
 
 /** Open a stored document via a short-lived signed URL (private bucket). */
 function ViewDocLink({ path }) {
@@ -253,14 +254,14 @@ export default function WfCompliance({ ctx, staff, leavers = [], roles, sections
       <AttentionBanner count={attentionCount} />
 
       <div style={{ display: 'flex', gap: 6, marginBottom: 14, flexWrap: 'wrap' }}>
-        {[['all', `All documents (${viewCounts.all})`], ['attention', `Needs attention (${viewCounts.attention})`], ['pending', `Pending review (${viewCounts.pending})`], ['rejected', `Rejected (${viewCounts.rejected})`], ['leavers', `Leavers (${leaversWithDocs.length})`]].map(([k, lbl]) => (
+        {[['all', `All documents (${viewCounts.all})`], ['attention', `Needs attention (${viewCounts.attention})`], ['pending', `Pending review (${viewCounts.pending})`], ['rejected', `Rejected (${viewCounts.rejected})`], ['leavers', `${activeWord('Leavers')} (${leaversWithDocs.length})`]].map(([k, lbl]) => (
           <button key={k} onClick={() => setView(k)} className={view === k ? 'btn btn-acc btn-sm' : 'btn btn-ghost btn-sm'}>{lbl}</button>
         ))}
       </div>
 
       {view === 'leavers' ? (
         leaversWithDocs.length === 0
-          ? <EmptyState icon="team" title="No documents kept for leavers" body="When someone who has documents on file is archived, their documents are kept and listed here, read only." />
+          ? <EmptyState icon="team" title={activeText('No documents kept for [[leavers]]')} body="When someone who has documents on file is archived, their documents are kept and listed here, read only." />
           : (searching && !shownLeavers.length ? <EmptyState icon="team" title="No match" body={noMatchWords(staffQuery)} /> : <LeaverDocs leavers={shownLeavers} byStaff={byStaff} rolesMap={rolesMap} />)
       ) : view !== 'all' && viewCounts[view] === 0 ? (
         <EmptyState icon="check" title="Nothing here" body={view === 'pending' ? 'No uploads are waiting for review.' : view === 'rejected' ? 'No documents are rejected.' : 'No documents need attention.'} />
@@ -387,7 +388,7 @@ export default function WfCompliance({ ctx, staff, leavers = [], roles, sections
 function LeaverDocs({ leavers, byStaff, rolesMap }) {
   return (
     <div style={{ display: 'grid', gap: 14 }}>
-      <div style={{ fontSize:16, color: 'var(--t3)', lineHeight: 1.5 }}>These people have left. Their documents are kept for your records and cannot be changed here. Their full record is under Workforce, Staff, Leavers.</div>
+      <div style={{ fontSize:16, color: 'var(--t3)', lineHeight: 1.5 }}>These people have left. Their documents are kept for your records and cannot be changed here. Their full record is under Workforce, Staff, {activeWord('Leavers')}.</div>
       {leavers.map(member => {
         const rows = [...(byStaff.get(member.id) || [])].sort((a, b) => GROUP_ORDER.indexOf(DOC_GROUP[a.type] || 'other') - GROUP_ORDER.indexOf(DOC_GROUP[b.type] || 'other') || String(a.type).localeCompare(String(b.type)));
         return (

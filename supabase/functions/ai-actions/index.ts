@@ -49,7 +49,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { secondStepRefusal } from '../_shared/second-step.ts';
 import { aiCallerTools } from '../_shared/aiCaller.ts';
 import {
-  parseDecision, mayDecide, stillOpen, flipTo, isWriteKind, approveBody, outcomeOf, resultWords, briefForLevel, EXPIRED_WORDS,
+  parseDecision, mayDecide, stillOpen, flipTo, isWriteKind, approveBody, outcomeOf, resultWords, briefForLevel, itemForLevel, EXPIRED_WORDS,
 } from '../_shared/aiActions.js';
 // 5.12.233: the morning brief's switch in the AI Manager: on (suggest) or off. No row means on.
 const BRIEF_AGENT = 'morning_brief';
@@ -82,7 +82,11 @@ const ITEM_COLS = 'id, org_id, location_id, agent, kind, target_key, title, why,
 const APPROVE_TIMEOUT_MS = 60000;
 
 // What a screen is shown of an item: never the raw payload ids beyond what it needs.
-function shape(item: any, caller: any, names: Record<string, string>) {
+// 5.12.311: every item this function answers goes through here, so a note about pay never reaches a
+// person who may not see pay (null: leave it out).
+function shape(row: any, caller: any, names: Record<string, string>) {
+  const item: any = itemForLevel(row, caller.level);
+  if (!item) return null;
   const p = item.payload || {};
   return {
     id: item.id, location_id: item.location_id, venue: names[item.location_id] || '', agent: item.agent,
@@ -341,7 +345,7 @@ Deno.serve(async (req) => {
       const forPos = (rows: any[]) => (caller.pos ? rows.filter((i) => i.agent === DOCTOR_AGENT) : rows);
       return json({
         ok: true, may_approve: caller.mayApprove,
-        items: forPos([...(pend.data ?? []), ...(done.data ?? [])]).map((i) => shape(i, caller, names)),
+        items: forPos([...(pend.data ?? []), ...(done.data ?? [])]).map((i) => shape(i, caller, names)).filter(Boolean),
         devices: devs.error ? [] : (devs.data ?? []).map((d: any) => ({
           location_id: d.location_id, last_run_at: d.last_run_at,
           summary: { printers: d.summary?.printers, printers_ok: d.summary?.printers_ok, printers_down: d.summary?.printers_down, stuck_tickets: d.summary?.stuck_tickets, network_down: d.summary?.network_down, weak_wifi: d.summary?.weak_wifi, old_app: d.summary?.old_app },
@@ -365,6 +369,8 @@ Deno.serve(async (req) => {
       if (readErr) throw new Error(readErr.message);
       if (!item || !caller.allowed.includes(item.location_id)) return json({ error: 'That action item was not found.' }, 404);
       if (caller.pos && item.agent !== DOCTOR_AGENT) return json({ error: 'That action item was not found.' }, 404);
+      // A note this person is never shown is not theirs to answer.
+      if (!itemForLevel(item, caller.level)) return json({ error: 'That action item was not found.' }, 404);
       const venues = await readVenues([item.location_id]);
       const names = { [item.location_id]: venues[item.location_id]?.name || '' };
 
