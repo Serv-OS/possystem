@@ -9,6 +9,7 @@
 
 import { useState } from 'react';
 import { checkManagerPin } from '../../lib/bookings/hostData.js';
+import { activeText } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 export default function ManagerPinPrompt({ title = 'Manager approval', sub = '', onApproved, onCancel }) {
   const [pin, setPin] = useState('');
@@ -22,7 +23,7 @@ export default function ManagerPinPrompt({ title = 'Manager approval', sub = '',
     setBusy(false);
     if (res.ok) { onApproved?.(res.name); return; }
     setPin('');
-    setErr(res.error || 'PIN not recognised.');
+    setErr(res.error || activeText('PIN not [[recognised]].'));
   };
   const key = (d) => { setErr(''); setPin((p) => (p + d).slice(0, 8)); };
   const keyBtn = { height: 52, borderRadius: 11, border: '1px solid var(--bdr)', background: 'var(--bg3)', color: 'var(--t1)', fontSize: 20, fontWeight: 700, cursor: 'pointer', fontFamily: 'var(--font-mono)' };

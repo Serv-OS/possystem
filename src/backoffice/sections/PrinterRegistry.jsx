@@ -8,6 +8,7 @@ import { printEnvironment, printFailureWords } from '../../lib/printPathWords';
 import { printerErrorGuidance, printerViewingDevice } from '../../lib/printerErrorWords';
 import PrinterErrorHelp from '../../components/PrinterErrorHelp';
 import { Icon } from '../../components/ServOSIcons';
+import { activeWord } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 // Icon sitting inline before button or line text.
 const IC_INLINE = { display:'inline-block', verticalAlign:'-2px', marginRight:5 };
@@ -402,7 +403,7 @@ export default function PrinterRegistry() {
   return (
     <div style={S.page}>
       <div style={S.h1}>Printers</div>
-      <div style={S.sub}>Add and manage physical printers — then assign them to production centres and devices</div>
+      <div style={S.sub}>Add and manage physical printers — then assign them to production {activeWord('centres')} and devices</div>
       {loading && <div style={{ color:'var(--t4)', fontSize:13, padding:'20px 0' }}>Loading printers…</div>}
 
       {/* Printer list */}
@@ -412,7 +413,7 @@ export default function PrinterRegistry() {
           <div style={{ fontSize:15, fontWeight:700, color:'var(--t2)', marginBottom:6 }}>No printers added yet</div>
           <div style={{ fontSize:13, color:'var(--t3)', marginBottom:20, lineHeight:1.7 }}>
             Add your receipt and kitchen printers here (Sunmi, Epson, Star, Bixolon, Citizen and more).<br/>
-            Once added, you can assign them to production centres and devices.
+            Once added, you can assign them to production {activeWord('centres')} and devices.
           </div>
           <button onClick={() => setShowForm(true)} style={{ ...S.btn, background:'var(--acc)', color:'#fff', padding:'10px 24px' }}>+ Add first printer</button>
         </div>
@@ -509,7 +510,7 @@ export default function PrinterRegistry() {
       {/* Info banner */}
       {printers.length > 0 && (
         <div style={{ marginTop:24, background:'var(--bg3)', border:'1px solid var(--bdr)', borderRadius:12, padding:'14px 18px', fontSize:12, color:'var(--t3)', lineHeight:1.8 }}>
-          <strong style={{ color:'var(--t2)' }}>Next steps:</strong> Go to <strong style={{ color:'var(--t2)' }}>Production printing</strong> to assign these printers to kitchen and bar production centres, or go to <strong style={{ color:'var(--t2)' }}>Devices</strong> to assign a receipt printer to a specific terminal.
+          <strong style={{ color:'var(--t2)' }}>Next steps:</strong> Go to <strong style={{ color:'var(--t2)' }}>Production printing</strong> to assign these printers to kitchen and bar production {activeWord('centres')}, or go to <strong style={{ color:'var(--t2)' }}>Devices</strong> to assign a receipt printer to a specific terminal.
         </div>
       )}
     </div>

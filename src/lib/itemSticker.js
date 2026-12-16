@@ -10,11 +10,13 @@
  * words; itemSticker.test.js drives every line.
  */
 
+import { activeTicketLabel, activeWord } from './venueWords.js';   // 5.12.313: UK and US words
+
 export const CHANNEL_WORDS = {
   till: 'POS', table: 'Table', bar: 'Bar tab', kiosk: 'Kiosk', online: 'Online ordering', qr: 'QR ordering',
   hubrise: 'Delivery app', catering: 'Catering', ezcater: 'ezCater',
 };
-export const ORDER_TYPE_WORDS = { 'dine-in': 'Eat in', takeaway: 'Take away', collection: 'Collection', delivery: 'Delivery', 'drive-thru': 'Drive thru' };
+export const ORDER_TYPE_WORDS = { get 'dine-in'() { return activeWord('Eat in'); }, get takeaway() { return activeWord('Take away'); }, get collection() { return activeWord('Collection'); }, delivery: 'Delivery', 'drive-thru': 'Drive thru' };
 
 const clean = (v) => (v == null ? '' : String(v).trim());
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
@@ -64,7 +66,7 @@ export function stickerHeadline(meta, table) {
   const selfDescribing = / · /.test(t)
     || /^(takeaway|collection|delivery|counter|drive-thru|walk-in)$/i.test(t)
     || /^(online|kiosk|qr|table|hubrise|catering)\s/i.test(t);
-  return selfDescribing ? t : `TABLE ${t}`;
+  return selfDescribing ? activeTicketLabel(t) : `TABLE ${t}`;   // the stored label is tested, the venue's words are printed
 }
 
 /** "#26" from the ticket meta's short order number; nothing for a table or a bar tab. */

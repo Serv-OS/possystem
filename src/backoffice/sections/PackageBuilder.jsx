@@ -22,6 +22,7 @@ import { venueToday } from '../../lib/bookings/venueClock.js';
 import { packagePaymentNeed } from '../../lib/bookings/bookingPayment.js';
 import { courseColor } from '../../surfaces/bookings/bits.jsx';
 import { comboPosOnly } from '../../lib/combo.js';
+import { activeText, activeWord } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const MONO = 'var(--font-mono, ui-monospace, monospace)';
 const DAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];   // ints 0-6, Sunday first
@@ -401,13 +402,13 @@ export default function PackageBuilder() {
                 </div>
                 <div style={{ fontSize: 11, color: 'var(--t4)', marginTop: 4 }}>
                   {draft.paymentModel === 'prepay'
-                    ? <>Price override: on a <b>prepay</b> package every line lands at <b>0.00 (included)</b>. The package price was paid at booking and comes off the bill as a payment. Enter a price only for an extra charged ON TOP of the package.</>
-                    : <>Price override: leave blank to inherit the item's price; 0 = included in the package price. The deposit comes off the bill as a payment at close.</>}
+                    ? <>Price override: on a <b>prepay</b> package every line lands at <b>0.00 (included)</b>. The package price was paid at booking and comes off the {activeWord('bill')} as a payment. Enter a price only for an extra charged ON TOP of the package.</>
+                    : <>Price override: leave blank to inherit the item's price; 0 = included in the package price. The deposit comes off the {activeWord('bill')} as a payment at close.</>}
                 </div>
                 {draft.requiresPreorder && !(draft.lines || []).some(l => l.isPreorderChoice) && (
                   <div style={{ marginTop: 8, padding: '8px 10px', borderRadius: 9, background: 'var(--red-d)', border: '1px solid var(--red-b)', color: 'var(--red)', fontSize: 11.5, lineHeight: 1.45 }}>
                     Requires pre-order is ON but no line is marked “Guest chooses” — guests will have nothing to pick.
-                    Mark the options (e.g. two starters, two mains, two desserts) with the Guest chooses toggle.
+                    Mark the options (e.g. two {activeWord('starters')}, two {activeWord('mains')}, two desserts) with the Guest chooses toggle.
                   </div>
                 )}
 
@@ -450,7 +451,7 @@ export default function PackageBuilder() {
                         <button
                           style={l.isPreorderChoice ? S.choiceOn : S.choiceOff}
                           onClick={() => updLine(i, { isPreorderChoice: !l.isPreorderChoice })}
-                          title="Guest chooses: this line becomes an OPTION guests pick from (one per course group, per guest) instead of landing for everyone. Lines with the same course form one choice group — e.g. two Course 1 choice lines = 'pick your starter'.">
+                          title={activeText("Guest chooses: this line becomes an OPTION guests pick from (one per course group, per guest) instead of landing for everyone. Lines with the same course form one choice group — e.g. two Course 1 choice lines = 'pick your [[starter]]'.")}>
                           {l.isPreorderChoice ? '✓ Guest chooses' : 'Guest chooses'}
                         </button>
                         <span style={{ display: 'flex', gap: 3, flexShrink: 0 }}>

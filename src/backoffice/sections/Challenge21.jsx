@@ -23,6 +23,8 @@ import Challenge21Report from './Challenge21Report';
 import { foodLawWords } from '../../lib/foodLaw';
 import { Icon } from '../../components/ServOSIcons';
 import { SV_CSS } from '../kit/svKit.js';
+import { activeText, activeUsWords } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
+import { localeTimeString } from '../../lib/venueDates.js';   // 5.12.313: the venue's way
 
 export default function Challenge21() {
   // v5.5.166: store key is `menuCategories` not `categories` — wrong key
@@ -275,7 +277,7 @@ export default function Challenge21() {
               {/* 5.12.197: every alcohol sale, scanning the ID (stored as every 1 sale). */}
               <div style={{ display:'grid', gap: 8, marginTop: 10, marginBottom: 14 }}>
                 {[
-                  { id: 'scan', title: 'Every alcohol sale: scan the ID', words: 'The POS asks for the ID the first time an alcohol product goes on an order. Scan the barcode on the back of the driver\'s licence or ID with the 2D scanner: the name, age and expiry are read and saved to the report. No camera needed.' },
+                  { id: 'scan', title: 'Every alcohol sale: scan the ID', words: activeText('The POS asks for the ID the first time an alcohol product goes on an order. Scan the barcode on the back of the driver\'s [[licence]] or ID with the 2D scanner: the name, age and expiry are read and saved to the report. No camera needed.') },
                   { id: 'every', title: 'Every few alcohol sales', words: `The POS asks after a number of alcohol sales.${foodLawWords().idCheckFrequencyHint}` },
                 ].map((o) => {
                   const on = (o.id === 'scan') === (Number(triggerEvery) === 1);
@@ -320,7 +322,7 @@ export default function Challenge21() {
                 fontSize:17, fontWeight: 800, cursor: saving ? 'wait' : 'pointer',
                 opacity: saving ? 0.6 : 1,
               }}>{saving ? 'Saving…' : 'Save settings'}</button>
-              {savedAt && <span style={{ fontSize:15, color:'var(--good)' }}>✓ Saved {new Date(savedAt).toLocaleTimeString()}</span>}
+              {savedAt && <span style={{ fontSize:15, color:'var(--good)' }}>✓ Saved {activeUsWords() ? localeTimeString(new Date(savedAt), { hour: 'numeric', minute: '2-digit' }) : new Date(savedAt).toLocaleTimeString()}</span>}
             </div>
           </div>
         )}

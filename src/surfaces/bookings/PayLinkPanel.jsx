@@ -16,10 +16,11 @@ import { moneyMinor } from '../../lib/currency';
 import { paymentDue, packagePaymentNeed } from '../../../supabase/functions/_shared/bookingPayment.js';
 import { sendPayLink } from '../../lib/bookings/hostData.js';
 import { rulesOf } from './bits.jsx';
+import { localeString } from '../../lib/venueDates.js';   // 5.12.313: the venue's way
 
 const fmtUntil = (iso, tz) => {
   try {
-    return new Intl.DateTimeFormat('en-GB', { timeZone: tz || 'Europe/London', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso));
+    return localeString(new Date(iso), { timeZone: tz || 'Europe/London', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
   } catch { return ''; }
 };
 

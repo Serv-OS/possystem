@@ -13,6 +13,7 @@ import { useEffect, useState } from 'react';
 import { supabase, getActiveLocationSync } from '../../../lib/supabase';
 import { svCard, svField, svLabel } from '../../kit/svKit.js';
 import { money, currencySymbol } from '../../../lib/currency';
+import { activeWord } from '../../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const S = {
   card: { ...svCard, background: 'var(--bg1)', marginBottom: 14 },
@@ -132,7 +133,7 @@ export default function SegmentDiscounts({ showToast }) {
       {editing && (
         <div>
           <div style={{ marginBottom: 14 }}>
-            <label style={S.label}>Name (shown on the bill and the receipt)</label>
+            <label style={S.label}>Name (shown on the {activeWord('bill')} and the receipt)</label>
             <input style={S.input} value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} placeholder="Owners" />
           </div>
           <div style={{ marginBottom: 14 }}>

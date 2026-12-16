@@ -90,6 +90,8 @@ import {
   suggestItemCode, takenItemCodes,
 } from '../../lib/itemCode';
 import { compareMenuItems } from '../../lib/menuItemOrder.js';
+import { activeText, activeWord } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
+import { localeString } from '../../lib/venueDates.js';   // 5.12.313: the venue's way
 
 // 27 Sep 2026: the tax rates a product here may use are THIS venue's only. Leeds had no rates
 // of its own; the Back Office still held Train Station's from the last push and offered them,
@@ -273,8 +275,8 @@ async function archiveVariantRow(id) {
 // notes below say so next to the rows. Counter stays for now (nothing sells under it; a later
 // clean up decides).
 const ORDER_TYPES_TAX = ['dine-in', 'takeaway', 'delivery', 'bar', 'counter', 'drive-thru'];
-const ORDER_TYPE_TAX_LABEL = { 'dine-in':'Dine-in', takeaway:'Takeaway', delivery:'Delivery', bar:'Bar', counter:'Counter', 'drive-thru':'Drive thru' };
-const ORDER_TYPE_TAX_NOTE = { takeaway:'Collection and online collection use the Takeaway rate.', bar:'Bar tabs use the Bar rate.' };
+const ORDER_TYPE_TAX_LABEL = { 'dine-in':'Dine-in', get takeaway() { return activeWord('Takeaway'); }, delivery:'Delivery', bar:'Bar', counter:'Counter', 'drive-thru':'Drive thru' };
+const ORDER_TYPE_TAX_NOTE = { get takeaway() { return activeText('[[Collection]] and online [[collection]] use the [[Takeaway]] rate.'); }, bar:'Bar tabs use the Bar rate.' };
 
 // ── Item codes (v5.8.100) ────────────────────────────────────────────────────
 // Every product's code at this venue, read once and shared by every editor that
@@ -457,7 +459,7 @@ function TaxSection({ item, onUpdate, markBOChange, lockRate = false, lockOverri
         </span>
         <div style={{ fontSize:15, color:'var(--t4)', marginBottom:10, lineHeight:1.6 }}>
           Override the tax rate for specific order types. {tw.us ? 'For example, set packaged food to go to Tax Exempt.' : 'Common UK use: set takeaway to Zero Rate for food items.'}{' '}
-          Drive thru, collection and online collection use the takeaway override unless they have their own.
+          Drive thru, {activeWord('collection')} and online {activeWord('collection')} use the {activeWord('takeaway')} override unless they have their own.
           {onProfiles && (
             <span style={{ display:'block', marginTop:6, color:'var(--t3)' }}>
               These boxes take old style rates only{ownProfile ? ', and are not used while this product has its own tax profile' : ''}. With tax profiles, a different tax for an order type is set inside the profile: {taxMenu} → Tax profiles → the line → Order types.
@@ -593,7 +595,7 @@ export default function MenuManager({ setSection = null, canOpen = null } = {}) 
     <div className="bo-workspace" style={{ display:'flex', flexDirection:'column', height:'100%', overflow:'hidden' }}>
       {msmManaged > 0 && (
         <div role="status" style={{ padding:'8px 16px', background:'var(--blu-d, var(--bg2))', borderBottom:'1px solid var(--bdr)', fontSize:16, color:'var(--t2)', flexShrink:0 }}>
-          <Icon name="lock" size={13} style={{ display:'inline-block', verticalAlign:'-2px', marginRight:4 }} />{msmManaged} product{msmManaged === 1 ? ' here is' : 's here are'} managed by your Multi site menu (Multi site menu). Their names, prices, categories, {activeTaxWords().tax}, photos and option groups are set there and show read only here. Button colour, order, print centre, timed menu prices, 86, cooking preferences and recipes stay yours.
+          <Icon name="lock" size={13} style={{ display:'inline-block', verticalAlign:'-2px', marginRight:4 }} />{msmManaged} product{msmManaged === 1 ? ' here is' : 's here are'} managed by your Multi site menu (Multi site menu). Their names, prices, categories, {activeTaxWords().tax}, photos and option groups are set there and show read only here. Button {activeWord('colour')}, order, print {activeWord('centre')}, timed menu prices, 86, cooking preferences and recipes stay yours.
           {openMsm && <> <button type="button" onClick={openMsm} style={{ background:'none', border:'none', padding:0, color:'var(--acc)', cursor:'pointer', fontFamily:'inherit', fontSize:17, fontWeight:700, textDecoration:'underline' }}>Open the Multi site menu</button></>}
         </div>
       )}
@@ -2142,7 +2144,7 @@ function ItemsLibrary({ openItem = null } = {}) {
           <span>{parents.length} items · {totalVariants} total variants</span>
           <span style={{ marginLeft:'auto', display:'flex', alignItems:'center', gap:14, fontSize:15, color:'var(--t4)' }}>
             <span style={{ display:'inline-flex', alignItems:'center', gap:5 }}>
-              <span style={{ width:8, height:8, borderRadius:2, background:'var(--acc)' }}/>POS button colour
+              <span style={{ width:8, height:8, borderRadius:2, background:'var(--acc)' }}/>POS button {activeWord('colour')}
             </span>
             <span style={{ display:'inline-flex', alignItems:'center', gap:5 }}>
               <span style={{ background:'var(--red-d)', border:'1px solid var(--red-b)', color:'var(--red)', borderRadius:4, fontSize:15, fontWeight:800, padding:'1px 4px' }}>86</span>Out of stock
@@ -2485,7 +2487,7 @@ function ItemsLibrary({ openItem = null } = {}) {
         <div style={{ display:'grid', gridTemplateColumns:COL, gap:0, padding:'7px 12px', borderBottom:'2px solid var(--bdr)', background:'var(--bg2)', flexShrink:0, alignItems:'center' }}>
           <div/>
           <div style={hdrSt}>Item</div>
-          <div style={hdrSt} title="Local: this venue only. Shared: every venue in the organisation, each can override price, category and image. Global: managed centrally, identical everywhere.">Sharing</div>
+          <div style={hdrSt} title={activeText('Local: this venue only. Shared: every venue in the [[organisation]], each can override price, category and image. Global: managed centrally, identical everywhere.')}>Sharing</div>
           <div style={hdrSt}>Type</div>
           <div style={{ ...hdrSt, textAlign:'right' }}>Price</div>
           {showMoney && <div style={{ ...hdrSt, textAlign:'right' }}>Cost</div>}
@@ -3347,18 +3349,18 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
                         <button key={k} type="button" aria-pressed={on} onClick={() => f('visibility', toggleSoldAs(item.visibility, k, !on))}
                           style={{ padding:'5px 10px', borderRadius:20, cursor:'pointer', fontFamily:'inherit', fontSize:15, fontWeight:650,
                             border:`1px solid ${on ? 'var(--acc)' : 'var(--bdr2)'}`, background: on ? 'var(--acc-d)' : 'transparent', color: on ? 'var(--acc)' : 'var(--t4)', textDecoration: on ? 'none' : 'line-through' }}>
-                          {on ? '✓ ' : ''}{SOLD_AS_WORDS[k]}
+                          {on ? '✓ ' : ''}{activeWord(SOLD_AS_WORDS[k])}
                         </button>
                       );
                     })}
                   </div>
                   <div style={{ fontSize:15, color:'var(--t4)', marginTop:5, lineHeight:1.45 }}>
-                    {no.length ? `${soldAsSummary(item)}. On the POS it is greyed out on the other order types, and it is left off the kiosk and online for them.` : 'Sold on every order type.'}
+                    {no.length ? `${soldAsSummary(item, activeWord)}. On the POS it is greyed out on the other order types, and it is left off the kiosk and online for them.` : 'Sold on every order type.'}
                     {differ.length > 0 && !msmLock && (
                       <> <button type="button" data-testid="mm-sold-as-category" onClick={() => {
                         differ.forEach(i => updateMenuItem(i.id, { visibility: withNotSoldAs(i.visibility, no) }));
                         markBOChange?.();
-                        showToast?.(`${differ.length} more product${differ.length === 1 ? '' : 's'} in ${catLabel} now ${no.length ? `set to ${soldAsSummary(item).toLowerCase()}` : 'sold on every order type'}`, 'success');
+                        showToast?.(`${differ.length} more product${differ.length === 1 ? '' : 's'} in ${catLabel} now ${no.length ? `set to ${soldAsSummary(item, activeWord).toLowerCase()}` : 'sold on every order type'}`, 'success');
                       }} style={{ background:'none', border:'none', padding:0, color:'var(--acc)', fontWeight:700, cursor:'pointer', fontFamily:'inherit', fontSize:15 }}>
                         Use this for all {mates.length} other product{mates.length === 1 ? '' : 's'} in {catLabel}
                       </button></>
@@ -3700,7 +3702,7 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
                   return <button key={l} onClick={()=>onUpdate({variantLabel:l})} style={{ padding:'3px 9px', borderRadius:12, cursor:'pointer', fontFamily:'inherit', fontSize:15, fontWeight:act?700:400, border:`1px solid ${act?'var(--acc)':'var(--bdr)'}`, background:act?'var(--acc-d)':'var(--bg3)', color:act?'var(--acc)':'var(--t3)' }}>{l}</button>;
                 })}
               </div>
-              <input style={inp} value={item.variantLabel||''} onChange={e=>onUpdate({variantLabel:e.target.value})} placeholder="Custom label e.g. Colour, Region, Weight…"/>
+              <input style={inp} value={item.variantLabel||''} onChange={e=>onUpdate({variantLabel:e.target.value})} placeholder={activeText('Custom label e.g. [[Colour]], Region, Weight…')}/>
               {/* 27 Sep 2026: the label has no database column. It rides Push to POS, carried from
                   this window's product onto the menu read from the database
                   (lib/venueMenuRead.js withItemExtras), as it always did. Unlike the fields above
@@ -3907,11 +3909,11 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
                 site's, row by row. */}
             {[
               { k:'dineIn',       label:'Dine-in',        hint:'Leave blank to use base price' },
-              { k:'takeaway',     label:'Takeaway',       hint:'' },
-              { k:'collection',   label:'Collection',     hint:'' },
+              { k:'takeaway',     label:activeWord('Takeaway'),       hint:'' },
+              { k:'collection',   label:activeWord('Collection'),     hint:'' },
               { k:'delivery',     label:'Delivery',       hint:'' },
               // Drive thru (16 Sep 2026): the resolver reads driveThru, then takeaway, then base.
-              { k:'driveThru',    label:'Drive thru',     hint:'Leave blank to use the takeaway price' },
+              { k:'driveThru',    label:'Drive thru',     hint:activeText('Leave blank to use the [[takeaway]] price') },
             ].map(({k,label,hint}) => (
               <MsmLocked key={k} on={k !== 'delivery' && lockOn('pricing')} label={`${label} price`}>
               <div>
@@ -4497,7 +4499,7 @@ function ModifiersTab() {
                       onBlur={e=>{
                         const v = parseFloat(e.target.value) || 0;
                         if (v >= 0) return;
-                        const ok = window.confirm(`"${opt.name || 'This option'}" is priced ${money(v)}. A minus price takes money OFF the bill every time a customer picks it. Is that what you want?`);
+                        const ok = window.confirm(activeText(`"${opt.name || 'This option'}" is priced ${money(v)}. A minus price takes money OFF the [[bill]] every time a customer picks it. Is that what you want?`));
                         if (!ok) updOpt(opt.id,{price:0});
                       }}/>
                   </div>
@@ -4786,7 +4788,7 @@ function CatModal({ cat, roots, onSave, onDelete, onClose }) {
   const { taxProfiles, venueDefaultTaxProfileId } = useStore();
   const activeProfiles = (taxProfiles || []).filter(p => p.active !== false);
   const venueProfile = activeProfiles.find(p => p.id === venueDefaultTaxProfileId) || null;
-  const COURSES = [{v:0,l:'Immediate',hint:'Drinks, bread, fires instantly with order'},{v:1,l:'Course 1',hint:'Starters / first plates'},{v:2,l:'Course 2',hint:'Mains'},{v:3,l:'Course 3',hint:'Desserts'}];
+  const COURSES = [{v:0,l:'Immediate',hint:'Drinks, bread, fires instantly with order'},{v:1,l:'Course 1',hint:activeText('[[Starters]] / first plates')},{v:2,l:'Course 2',hint:activeWord('Mains')},{v:3,l:'Course 3',hint:'Desserts'}];
   return (
     <div className="modal-back" onClick={e=>e.target===e.currentTarget&&onClose()}>
       <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr2)', borderRadius:18, width:'100%', maxWidth:480, maxHeight:'90vh', overflowY:'auto', padding:'20px', boxShadow:'var(--sh3)' }}>
@@ -4799,7 +4801,7 @@ function CatModal({ cat, roots, onSave, onDelete, onClose }) {
           <CategoryPhotoField cat={cat}/>
           <div><span style={lbl}>Accounting group</span><input style={inp} value={f.accountingGroup} onChange={e=>set('accountingGroup',e.target.value)} placeholder="e.g. Food, Beverages"/></div>
           <div><span style={lbl}>Icon</span><div style={{ display:'flex', gap:3, flexWrap:'wrap' }}>{ICONS.map(ic=><button key={ic} onClick={()=>set('icon',ic)} style={{ minWidth:36,minHeight:36,borderRadius:7,border:`1.5px solid ${f.icon===ic?'var(--acc)':'var(--bdr)'}`,background:f.icon===ic?'var(--acc-d)':'var(--bg3)',cursor:'pointer',fontSize:17,display:'flex',alignItems:'center',justifyContent:'center',color:'var(--t2)' }}><EmojiIcon value={ic} fallback="utensils" size={15} /></button>)}</div></div>
-          <div><span style={lbl}>Colour</span><div style={{ display:'flex', gap:5, flexWrap:'wrap' }}>{COLOURS.map(c=><button key={c} onClick={()=>set('color',c)} style={{ width:20,height:20,borderRadius:'50%',background:c,border:'none',cursor:'pointer',outline:f.color===c?'3px solid var(--t1)':'none',outlineOffset:2 }}/>)}</div></div>
+          <div><span style={lbl}>{activeWord('Colour')}</span><div style={{ display:'flex', gap:5, flexWrap:'wrap' }}>{COLOURS.map(c=><button key={c} onClick={()=>set('color',c)} style={{ width:20,height:20,borderRadius:'50%',background:c,border:'none',cursor:'pointer',outline:f.color===c?'3px solid var(--t1)':'none',outlineOffset:2 }}/>)}</div></div>
           <div>
             <span style={lbl}>Default course</span>
             <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:5 }}>
@@ -5139,7 +5141,7 @@ function QuickScreenManager() {
               <div style={{ display:'flex', alignItems:'center', gap:10, flexWrap:'wrap' }}>
                 <span style={{ fontSize:15, color:'var(--t3)' }}>
                   {quickScreenAuto?.computed_at
-                    ? `Ranked ${quickScreenAuto.checks ?? '?'} checks · last ${quickScreenAuto.days ?? RANK_DAYS} days · ${new Date(quickScreenAuto.computed_at).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}`
+                    ? `Ranked ${quickScreenAuto.checks ?? '?'} checks · last ${quickScreenAuto.days ?? RANK_DAYS} days · ${localeString(new Date(quickScreenAuto.computed_at),{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}`
                     : 'No sales ranking computed yet.'}
                 </span>
                 <button onClick={()=>recompute()} disabled={ranking}

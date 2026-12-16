@@ -8,6 +8,7 @@ import { money } from '../lib/currency';
 import { isTrainingMode } from '../lib/trainingMode';
 import { useStore } from '../store';
 import { Icon } from './ServOSIcons';
+import { activeText, activeWord } from '../lib/venueWords.js';   // 5.12.313: UK and US words
 
 // ─── v5.5.324: Bar-tab card pre-authorisation ──────────────────────────────
 // Places a card HOLD on the customer's card on the paired Adyen terminal when a bar tab is
@@ -66,7 +67,7 @@ export default function TabPreAuthTerminal({ amountMinor, guestName, onAuthorize
       const j = await res.json().catch(() => ({}));
       if (!res.ok || j.ok === false) {
         setState('error');
-        setErrorMsg(j.declined ? 'Card declined or cancelled on the reader' : (j.error || `HTTP ${res.status}`));
+        setErrorMsg(j.declined ? activeText('Card declined or [[cancelled]] on the reader') : (j.error || `HTTP ${res.status}`));
         return;
       }
       setState('success');
@@ -138,7 +139,7 @@ export default function TabPreAuthTerminal({ amountMinor, guestName, onAuthorize
     <div className="modal-back">
       <div style={box}>
         <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.07em', marginBottom: 6 }}>
-          Card pre-authorisation
+          Card {activeWord('pre-authorisation')}
         </div>
         <div style={{ fontSize: 34, fontWeight: 800, color: 'var(--t1)', fontFamily: 'DM Mono,monospace', marginBottom: 4 }}>{pounds(amountMinor)}</div>
         <div style={{ fontSize: 12, color: 'var(--t3)', marginBottom: 18 }}>
@@ -150,7 +151,7 @@ export default function TabPreAuthTerminal({ amountMinor, guestName, onAuthorize
             <div style={{ fontSize: 14, color: 'var(--t2)', marginBottom: 16 }}>{statusMsg}</div>
             {readerLabel && <div style={{ fontSize: 11, color: 'var(--t4)', marginBottom: 16 }}>Reader: {readerLabel}</div>}
             <button className="btn btn-ghost btn-full" onClick={cancelHold} disabled={state === 'cancelling'}>
-              {state === 'cancelling' ? 'Cancelling…' : 'Cancel'}
+              {state === 'cancelling' ? activeText('[[Cancelling]]…') : 'Cancel'}
             </button>
           </>
         )}
@@ -164,7 +165,7 @@ export default function TabPreAuthTerminal({ amountMinor, guestName, onAuthorize
 
         {state === 'error' && (
           <>
-            <div style={{ fontSize: 13, color: 'var(--red)', marginBottom: 16 }}>{errorMsg || 'Authorisation failed'}</div>
+            <div style={{ fontSize: 13, color: 'var(--red)', marginBottom: 16 }}>{errorMsg || activeText('[[Authorisation]] failed')}</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {/* v5.6.94: retry on the terminal the hold actually started on. */}
               {readerLabel && (

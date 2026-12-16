@@ -24,6 +24,7 @@ import {
   DEFAULT_BANDS, DEFAULT_QUOTE_RULES, clamp,
 } from '../../lib/waitlist/waitlist';
 import { WAITLIST_SMS_DEFAULTS as DEFAULT_SMS, WAITLIST_MERGE_FIELDS as MERGE_FIELDS } from '../../lib/waitlist/messages';
+import { activeWord } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 // ── styles (matches CateringSettings card/form language) ──────────────────────
 const S = {
@@ -360,7 +361,7 @@ export default function WaitlistConfig({ setSection }) {
         <h2 style={S.h2}>Branding</h2>
         <div style={S.cardSub}>
           Your guests' join page, live status page and the look of your texts use your <b>storefront brand</b> — the
-          same logo, colour and name as your online ordering page. There's nothing waitlist-specific to set: change it
+          same logo, {activeWord('colour')} and name as your online ordering page. There's nothing waitlist-specific to set: change it
           once in <b>Menu appearance</b> and it applies everywhere a guest sees you.
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>

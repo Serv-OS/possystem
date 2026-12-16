@@ -790,6 +790,9 @@ import { loyaltyEarnItems, earnChannelFor, partRefundLoyaltyBody, channelEarnCus
 import { giftCardSaleLine, cleanGiftAmountMinor, giftLinesTotal, isNoDiscountLine } from '../lib/giftCardLine.js';
 import { promoReleaseOrderIds } from '../../supabase/functions/_shared/promoRelease.js';
 import { withVenueServiceRule } from '../lib/venueServiceRule.js';   // v5.11.81 round 1: Pay at table books the service the reader charged
+import { activeText, activeUsWords, activeWord } from '../lib/venueWords.js';   // 5.12.313: UK and US words
+import { activeTaxText } from '../lib/taxWords.js';   // 5.12.313: UK and US words
+import { localeTimeString, storedTime } from '../lib/venueDates.js';   // 5.12.313: the venue's way
 
 // v5.7.35 — ?mode=kds pins the KDS surface for this page load (read once; the
 // mode param is the operator's explicit intent, so profile defaults must not
@@ -1359,7 +1362,7 @@ export const useStore = create((set, get) => ({
     // 17 Oct 2026 (Multi site menu round 2, design 3.2): a product head office manages keeps the
     // VAT the Multi site menu gives it (unless this site keeps its own), and is counted as not saved.
     const save = (a) => ((isMsmManaged(a.id) && !(msmManagedState().kept.get(a.id) || []).includes('tax_rate_id'))
-      ? Promise.resolve({ error: new Error('its VAT is set by head office in the Multi site menu') })
+      ? Promise.resolve({ error: new Error(activeTaxText('its VAT is set by head office in the Multi site menu', { mid: true })) })
       : saveOne(a));
     const result = await runBulkTax({ assign, onProgress, shouldStop, ownRateIds, save });
     if (landed) get().markBOChange();
@@ -2175,7 +2178,7 @@ export const useStore = create((set, get) => ({
       hasTaxConfig: taxCtxHasConfig(s.getTaxContext()),
     });
     if (!next.retry) { set({ _taxRatesRetry: null }); return; }
-    if (attempt === 0) get().showToast?.('VAT rates have not loaded on this POS. Loading them again. Payments wait until they load.', 'error', 9000);
+    if (attempt === 0) get().showToast?.(activeTaxText('VAT rates have not loaded on this POS. Loading them again. Payments wait until they load.'), 'error', 9000);
     const timer = setTimeout(() => { get().refreshTaxRates({ attempt: attempt + 1 }).catch(() => {}); }, taxRatesRetryMs(attempt));
     set({ _taxRatesRetry: { attempt, timer } });
     if (next.alert) {
@@ -3254,7 +3257,7 @@ export const useStore = create((set, get) => ({
     // what the guest already chose and paid towards, so it is left alone.
     const _soldAsType = activeTableId ? 'dine-in' : _currentOrderType;
     if (!opts.fromPreorder && !isSoldAs(item, _soldAsType, get().menuItems)) {
-      get().showToast?.(notSoldAsWords({ ...item, name: opts.displayName || item.name, menuName: null }, _soldAsType), 'error');
+      get().showToast?.(notSoldAsWords({ ...item, name: opts.displayName || item.name, menuName: null }, _soldAsType, activeWord), 'error');
       return null;
     }
     // 5.12.123: a Combo with steps is never one plain line (it would be sold at the set price with
@@ -3467,7 +3470,7 @@ export const useStore = create((set, get) => ({
     const soldType = st.activeTableId ? 'dine-in' : orderType;
     const menuItems = st.menuItems || [];
     if ((st.eightySixIds || []).includes(item.id)) return fail(`${name} is 86'd`);
-    if (!isSoldAs(item, soldType, menuItems)) return fail(notSoldAsWords(item, soldType));
+    if (!isSoldAs(item, soldType, menuItems)) return fail(notSoldAsWords(item, soldType, activeWord));
     const priceOf = (row) => tillLineUnitPrice(row, orderType, menuId, null, 1);
     const setPrice = priceOf(item);
     // A Combo with no price set is never sold for 0.00 (menuPricing.hasNoSellPrice, as addItem).
@@ -4128,10 +4131,10 @@ export const useStore = create((set, get) => ({
           } else {
             addToQueue(scheduledEntry);
           }
-          const fireTime = new Date(scheduledFireAt).toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' });
+          const fireTime = localeTimeString(new Date(scheduledFireAt), { hour:'2-digit', minute:'2-digit' });
           get().showToast(
             customer?.name
-              ? `${customer.name} — collection ${customer.collectionTime}, kitchen fires ${fireTime}`
+              ? `${customer.name} — ${activeWord('collection')} ${storedTime(customer.collectionTime)}, kitchen fires ${fireTime}`
               : `Scheduled — kitchen fires at ${fireTime}`,
             'success'
           );
@@ -4492,7 +4495,7 @@ export const useStore = create((set, get) => ({
       // rather than showing the success toast that hid this for so long.
       if (centresInCourse.size === 0 && courseItems.length > 0 && (routingConfig.centres || []).length > 0) {
         get().showToast(
-          `Course ${courseNum} was NOT sent to the kitchen — no production centre matched these items. Check Print routing, and tell the kitchen directly.`,
+          activeText(`Course ${courseNum} was NOT sent to the kitchen — no production [[centre]] matched these items. Check Print routing, and tell the kitchen directly.`),
           'error',
         );
         return;
@@ -6399,13 +6402,13 @@ export const useStore = create((set, get) => ({
   finaliseShift: async ({ zReport, notes = '' } = {}) => {
     const current = get().currentShift;
     if (!current || current.status !== 'open') {
-      get().showToast?.('No open shift to finalise', 'error');
+      get().showToast?.(activeText('No open shift to [[finalise]]'), 'error');
       return null;
     }
     // Defence in depth: block if any drawer is still non-idle
     const stillOpen = (get().cashDrawers || []).find(d => d.status && d.status !== 'idle');
     if (stillOpen) {
-      get().showToast?.(`Can't finalise — ${stillOpen.name} is still ${stillOpen.status}`, 'error');
+      get().showToast?.(`Can't ${activeWord('finalise')} — ${stillOpen.name} is still ${stillOpen.status}`, 'error');
       return null;
     }
     // Role check — Manager/Admin only
@@ -7470,7 +7473,7 @@ export const useStore = create((set, get) => ({
         logActivity(record.locationId || d.locationId || null, {
           kind: 'system', severity: 'action',
           title: 'Card taken — sale not yet recorded',
-          body: `${d.tableLabel || tableId || 'Counter'}: £${((job.charge_minor ?? 0) / 100).toFixed(2)} captured on the terminal but the sale record has not saved yet. Retrying automatically. If this persists, check the POS's connection.`,
+          body: `${d.tableLabel || tableId || 'Counter'}: ${activeUsWords() ? '$' : '£'}${((job.charge_minor ?? 0) / 100).toFixed(2)} captured on the terminal but the sale record has not saved yet. Retrying automatically. If this persists, check the POS's connection.`,
           refType: 'terminal_job', refId: job.id,
         }).catch(() => {});
       }
@@ -7541,14 +7544,15 @@ export const useStore = create((set, get) => ({
       }).catch(() => { /* best-effort — ghost-sweep backstop remains */ });
     }
     if (hasDrift) {
+      const sign = activeUsWords() ? '$' : '£';   // 5.12.313: a US venue's note said £
       // NON-BLOCKING advisory (v5.5.866): the sale IS booked at the charged amount; a manager
       // reviews the delta from the activity feed. This replaces the old flagJobStale-and-strand.
       logActivity(record.locationId || d.locationId || null, {
         kind: 'system', severity: 'action',
-        title: 'Table Pay — bill differed from amount charged',
-        body: `${d.tableLabel || tableId || 'Counter'}: charged £${((job.charge_minor ?? 0) / 100).toFixed(2)}, `
-          + `live bill £${(Number(job.live_total_minor) / 100).toFixed(2)} `
-          + `(${driftMinor > 0 ? '+' : '−'}£${Math.abs(driftMinor / 100).toFixed(2)}). `
+        title: activeText('Table Pay — [[bill]] differed from amount charged'),
+        body: `${d.tableLabel || tableId || 'Counter'}: charged ${sign}${((job.charge_minor ?? 0) / 100).toFixed(2)}, `
+          + `live ${activeWord('bill')} ${sign}${(Number(job.live_total_minor) / 100).toFixed(2)} `
+          + `(${driftMinor > 0 ? '+' : '−'}${sign}${Math.abs(driftMinor / 100).toFixed(2)}). `
           + `Booked at the charged amount — review.`,
         refType: 'closed_check', refId: record.id,
       }).catch(() => {});
@@ -7613,7 +7617,7 @@ export const useStore = create((set, get) => ({
       });
       if (r.ok && !r.skipped) {
         console.info('[reverseTerminalJobGift] gift card reversed:', r.status, 'restored:', r.restored);
-        get().showToast?.('Gift card balance restored — the card machine payment was cancelled.', 'info');
+        get().showToast?.(activeText('Gift card balance restored — the card machine payment was [[cancelled]].'), 'info');
       } else if (!r.ok) {
         console.warn('[reverseTerminalJobGift] gift reversal failed:', r.error);
         // Database fence stage 1: gift-reverse-redeem needs a till bound to this venue or a
@@ -9536,7 +9540,7 @@ export const useStore = create((set, get) => ({
       if (order.source === 'hubrise') {
         const unknown = order.items.filter(i => !allMenuItems.find(m => m.id === (i.itemId || i.id)));
         if (unknown.length) {
-          showToast?.(`${srcLabel} ${order.ref}: ${unknown.length} item(s) not in our menu (${unknown.map(i => i.name).join(', ')}) — sent to default centre. Re-push the HubRise catalog.`, 'warning');
+          showToast?.(`${srcLabel} ${order.ref}: ${unknown.length} item(s) not in our menu (${unknown.map(i => i.name).join(', ')}) — sent to default ${activeWord('centre')}. Re-push the HubRise catalog.`, 'warning');
         }
       }
       const sentAt = order.sentAt || Date.now();
@@ -9755,12 +9759,12 @@ export const useStore = create((set, get) => ({
         // v5.5.131: on-screen diagnostic toast for Sunmi (no DevTools).
         // Tells the operator EXACTLY which side is broken.
         let reason;
-        if (!dump.centres) reason = 'no production centres configured';
-        else if (!dump.routingKeys) reason = 'centres exist but no category routing rules';
+        if (!dump.centres) reason = activeText('no production [[centres]] configured');
+        else if (!dump.routingKeys) reason = activeText('[[centres]] exist but no category routing rules');
         else if (dump.allCats?.every(c => !c)) reason = 'order items have no `cat` field — try refreshing customer browser';
         // v5.8.63: name the order type too. A centre can be narrowed to certain order
         // types now, and the per-item fallback means the CATEGORY is what failed here.
-        else reason = `item cats (${dump.allCats?.join(', ')}) don\'t match any centre that takes ${orderTypeLabelOf(typeKey) || 'this order type'}`;
+        else reason = `item cats (${dump.allCats?.join(', ')}) don\'t match any ${activeWord('centre')} that takes ${orderTypeLabelOf(typeKey) || 'this order type'}`;
         showToast?.(`${srcLabel} ${order.ref} did not print: ${reason}`, 'error');
       }
       // v5.11.52 (the quiet till): an order that was routed with nothing wrong shows NOTHING on
@@ -9968,7 +9972,7 @@ export const useStore = create((set, get) => ({
     const checks = allChecks.filter(c => c.closedAt && new Date(c.closedAt) >= sod);
 
     if (!checks.length) return isMock ? seed : {
-      name: 'Current shift', opened: new Date().toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' }),
+      name: 'Current shift', opened: localeTimeString(new Date(), { hour:'2-digit', minute:'2-digit' }),
       covers: 0, sales: 0, avgCheck: 0, cashSales: 0, cardSales: 0, tips: 0, voids: 0, voidValue: 0,
     };
     const revenue  = checks.reduce((s,c) => s + c.total, 0);
@@ -9979,7 +9983,7 @@ export const useStore = create((set, get) => ({
     const cash     = checks.filter(c => c.method === 'cash').reduce((s,c) => s + c.total, 0);
     return {
       name: isMock ? seed.name : 'Current shift',
-      opened: isMock ? seed.opened : new Date().toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' }),
+      opened: isMock ? seed.opened : localeTimeString(new Date(), { hour:'2-digit', minute:'2-digit' }),
       covers, sales: revenue, avgCheck: covers > 0 ? revenue / covers : 0,
       cashSales: cash, cardSales: card, tips, voids, voidValue: 0,
     };
@@ -10238,7 +10242,7 @@ onSaleVatEvent((ev) => {
   logActivity(locationId, {
     kind: 'ops',
     severity: ev.kind === 'refused' ? 'urgent' : 'action',
-    title: ev.kind === 'refused' ? `Sale ${who} not saved: no VAT` : `Sale ${who}: VAT filled in from the item rules`,
+    title: activeTaxText(ev.kind === 'refused' ? `Sale ${who} not saved: no VAT` : `Sale ${who}: VAT filled in from the item rules`),
     body: `${ev.message} (${ev.reason || ev.kind}, ${ev.tag || 'closed_checks'})`,
     refType: 'closed_check', refId: ev.checkId || ev.ref || null,
   }).catch(() => {});

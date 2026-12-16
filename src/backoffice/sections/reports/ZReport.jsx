@@ -41,6 +41,7 @@ import { useRefundLookback, toMs } from './_refundLookback';
 import { ExportBtn } from './_charts';
 import ZReportGroups from './ZReportGroups';
 import { Icon } from '../../../components/ServOSIcons';
+import { activeOrderType } from '../../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const ROW = { display:'flex', justifyContent:'space-between', padding:'3px 0', fontSize:11, lineHeight:1.5 };
 const DIV = { borderTop:'1px dashed currentColor', margin:'8px 0' };
@@ -242,8 +243,8 @@ export default function ZReport({ checks, periodLabelText, rangeFrom, rangeTo, t
         {byOrderType.length === 0 ? (
           <div style={{ ...ROW, color:'var(--t4)' }}><span>No orders</span><span>—</span></div>
         ) : byOrderType.map(t => (
-          <div key={t.type} style={ROW}>
-            <span>{t.type} ({t.count})</span>
+          <div key={activeOrderType(t.type)} style={ROW}>
+            <span>{activeOrderType(t.type)} ({t.count})</span>
             <span>{fmt(t.total)}</span>
           </div>
         ))}

@@ -21,6 +21,8 @@ import { moneyMinor, currencySymbol } from '../lib/currency';
 import { Icon, hasIcon } from './ServOSIcons';
 // 5.12.123 Combos: a Combo shows with its picks under it, and is refunded whole (lib/combo.js).
 import { displayOrder, lineShow, isComboLine, isComboParent, comboUids, COMBO_WORDS } from '../lib/combo.js';
+import { activeOrderType, activeText, activeWord } from '../lib/venueWords.js';   // 5.12.313: UK and US words
+import { localeDateString, localeTimeString } from '../lib/venueDates.js';   // 5.12.313: the venue's way
 
 const REFUND_REASONS = [
   'Wrong item served','Quality issue','Customer complaint',
@@ -49,8 +51,8 @@ function fmtTime(d){
   const date=new Date(d),now=new Date(),diff=now-date;
   if(diff<60000)    return 'Just now';
   if(diff<3600000)  return `${Math.floor(diff/60000)}m ago`;
-  if(diff<86400000) return date.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
-  return date.toLocaleDateString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  if(diff<86400000) return localeTimeString(date,{hour:'2-digit',minute:'2-digit'});
+  return localeDateString(date,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 }
 
 // ── Refund Modal ──────────────────────────────────────────────────────────────
@@ -209,13 +211,13 @@ function RefundModal({check, onConfirm, onCancel}){
           <div>
             <div style={{fontSize:16,fontWeight:700,color:'var(--t1)'}}>
               {step==='select'?'Issue refund'
-              :step==='pin'?'Manager authorisation'
+              :step==='pin'?activeText('Manager [[authorisation]]')
               :step==='reason'?'Refund reason'
               :step==='tender'?'Refund tender'
               :step==='cash_confirm'?'Hand back cash'
               :'Return to card'}
             </div>
-            <div style={{fontSize:11,color:'var(--t3)',marginTop:2}}>{shortOrderRef(check.ref)} · {check.tableLabel||check.orderType} · {check.server}</div>
+            <div style={{fontSize:11,color:'var(--t3)',marginTop:2}}>{shortOrderRef(check.ref)} · {check.tableLabel||activeOrderType(check.orderType)} · {check.server}</div>
           </div>
           <button onClick={onCancel} style={{background:'none',border:'none',color:'var(--t3)',cursor:'pointer',fontSize:22}}>×</button>
         </div>
@@ -356,7 +358,7 @@ function RefundModal({check, onConfirm, onCancel}){
               </div>}
               <div style={{display:'flex',gap:8,marginTop:16}}>
                 <button className="btn btn-ghost" style={{flex:1}} onClick={onCancel}>Cancel</button>
-                <button className="btn btn-acc" style={{flex:2,height:44}} disabled={refundTotal<=0} onClick={()=>setStep(managerLoggedIn ? 'reason' : 'pin')}>Authorise →</button>
+                <button className="btn btn-acc" style={{flex:2,height:44}} disabled={refundTotal<=0} onClick={()=>setStep(managerLoggedIn ? 'reason' : 'pin')}>{activeWord('Authorise')} →</button>
               </div>
             </>
           )}
@@ -387,7 +389,7 @@ function RefundModal({check, onConfirm, onCancel}){
           {step==='reason'&&(
             <>
               <div style={{display:'flex',alignItems:'center',gap:8,padding:'8px 12px',borderRadius:10,background:'var(--grn-d)',border:'1px solid var(--grn-b)',marginBottom:16}}>
-                <span style={{color:'var(--grn)',fontWeight:700}}>✓ Authorised by {manager?.name}</span>
+                <span style={{color:'var(--grn)',fontWeight:700}}>✓ {activeWord('Authorised')} by {manager?.name}</span>
               </div>
               <div style={{fontSize:11,fontWeight:700,color:'var(--t2)',textTransform:'uppercase',letterSpacing:'.06em',marginBottom:8}}>Reason for refund</div>
               <div style={{display:'flex',flexDirection:'column',gap:5,marginBottom:14}}>
@@ -634,7 +636,7 @@ const CAPTURE_META = {
   captured:  { label: 'Tip captured',  color: 'var(--grn)', bg: 'var(--grn-d)', border: 'var(--grn-b)' },
   failed:    { label: 'Tip failed',    color: 'var(--red)', bg: 'var(--red-d)', border: 'var(--red-b)' },
   expired:   { label: 'Window closed', color: 'var(--t3)',  bg: 'var(--bg3)',   border: 'var(--bdr)' },
-  cancelled: { label: 'Cancelled',     color: 'var(--t3)',  bg: 'var(--bg3)',   border: 'var(--bdr)' },
+  cancelled: { get label() { return activeWord('Cancelled'); },     color: 'var(--t3)',  bg: 'var(--bg3)',   border: 'var(--bdr)' },
 };
 const TIP_WINDOW_OPEN_MSG = 'Tip window open for this card. Add the tip or close it with no tip first.';
 
@@ -680,7 +682,7 @@ function TipEntryModal({ check, leg, onDone, onCancel }){
     if (r?.ok) {
       showToast?.(
         r.status === 'captured' ? `Tip of ${money(minor / 100)} recorded. Payment captured.`
-          : r.status === 'adjusting' ? `Tip of ${money(minor / 100)} sent. The bank re-authorises the new total first.`
+          : r.status === 'adjusting' ? `Tip of ${money(minor / 100)} sent. The bank ${activeWord('re-authorises')} the new total first.`
             : `Tip of ${money(minor / 100)} added. Capturing ${money((r.final_minor ?? (authMinor + minor)) / 100)}.`,
         'success');
       onDone();
@@ -703,7 +705,7 @@ function TipEntryModal({ check, leg, onDone, onCancel }){
         </div>
         {overTwenty && (
           <div style={{ margin: '8px 0', padding: '8px 10px', borderRadius: 10, background: 'var(--acc-d)', border: '1px solid var(--acc-b)', color: 'var(--acc)', fontSize: 11.5, lineHeight: 1.5 }}>
-            This tip is more than 20 percent of the card amount, so the bank re-authorises
+            This tip is more than 20 percent of the card amount, so the bank {activeWord('re-authorises')}
             the card for the new total first. The charge completes once the bank confirms,
             usually within a minute.
           </div>
@@ -772,8 +774,8 @@ function TipWindowCard({ check }){
         </div>
       </div>
       <div style={{ fontSize: 11.5, color: 'var(--t3)', marginTop: 8, lineHeight: 1.55 }}>
-        {leg.capture === 'pending' && 'The card is authorised but not charged yet. Read the tip off the signed merchant slip and add it below, or close with no tip. If nobody acts, the card charges automatically at the original amount when the window closes.'}
-        {leg.capture === 'adjusting' && 'The bank is re-authorising the card for the new total (tips over 20 percent need this). The charge completes automatically once the bank confirms.'}
+        {leg.capture === 'pending' && activeText('The card is [[authorised]] but not charged yet. Read the tip off the signed merchant slip and add it below, or close with no tip. If nobody acts, the card charges automatically at the original amount when the window closes.')}
+        {leg.capture === 'adjusting' && activeText('The bank is [[re-authorising]] the card for the new total (tips over 20 percent need this). The charge completes automatically once the bank confirms.')}
         {leg.capture === 'capturing' && 'The charge has been sent to the bank and is settling. Nothing more to do.'}
         {leg.capture === 'captured' && 'The final amount is captured. All done.'}
         {leg.capture === 'failed' && (
@@ -1062,7 +1064,7 @@ export default function CheckHistory(){
                   <span style={{fontSize:13,fontWeight:700,color:'var(--acc)',fontFamily:'DM Mono,monospace'}}>{money(chk.total)}</span>
                 </div>
                 <div style={{display:'flex',justifyContent:'space-between',fontSize:11,color:'var(--t3)',marginBottom:totalRefunded>0?3:0}}>
-                  <span>{chk.tableLabel||chk.customer?.name||chk.orderType} · {chk.server}</span>
+                  <span>{chk.tableLabel||chk.customer?.name||activeOrderType(chk.orderType)} · {chk.server}</span>
                   <span>{fmtTime(chk.closedAt)}</span>
                 </div>
                 {totalRefunded>0&&<div style={{fontSize:11,color:'var(--red)',fontFamily:'DM Mono,monospace'}}>↩ −{money(totalRefunded)} refunded</div>}
@@ -1105,7 +1107,7 @@ export default function CheckHistory(){
                         })()}
                       </div>
                       <div style={{fontSize:12,color:'var(--t3)',lineHeight:1.8}}>
-                        {selectedCheck.tableLabel||selectedCheck.orderType}{selectedCheck.server?` · ${selectedCheck.server}`:''}{selectedCheck.covers>1?` · ${selectedCheck.covers} covers`:''}{selectedCheck.customer?.name?` · ${selectedCheck.customer.name}`:''}
+                        {selectedCheck.tableLabel||activeOrderType(selectedCheck.orderType)}{selectedCheck.server?` · ${selectedCheck.server}`:''}{selectedCheck.covers>1?` · ${selectedCheck.covers} covers`:''}{selectedCheck.customer?.name?` · ${selectedCheck.customer.name}`:''}
                         <br/>
                         <Icon name={METHOD_ICON[selectedCheck.method]||'card'} size={13} style={{display:'inline-block',verticalAlign:'-2px'}}/> paid by {selectedCheck.method} · {fmtTime(selectedCheck.closedAt)}
                       </div>

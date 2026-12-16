@@ -24,6 +24,7 @@
  */
 
 import { buildGsV0, qrTextToEscPosBytes, qrTextToGsV0 } from './receiptRaster.js';
+import { activeText } from './venueWords.js';   // 5.12.313: UK and US words
 
 // ─── Character transliteration (shared by every dialect) ──────────────────────
 // v4.6.5 follow-up: transliterate common Unicode punctuation to ASCII so em
@@ -85,8 +86,8 @@ export const PRINTER_MODELS = [
   { id: 'star-tsp100', label: 'Star TSP100 ECO / futurePRNT', brand: 'Star', desc: 'USB only', dialect: DIALECT_STAR_RASTER, unavailable: true,
     note: 'Star TSP100 ECO / futurePRNT: USB only, cannot print over Wi-Fi. Use a TSP143III LAN or TSP143IV.' },
   { id: 'star-tsp654', label: 'Star TSP654II LAN', brand: 'Star', desc: '80mm LAN, kitchen workhorse', dialect: DIALECT_STAR_LINE, note: STAR_LINE_NOTE },
-  { id: 'star-tsp700', label: 'Star TSP700II LAN', brand: 'Star', desc: '80mm LAN, two colour capable', dialect: DIALECT_STAR_LINE, twoColour: true,
-    note: `${STAR_LINE_NOTE} Red kitchen notes need two colour paper; on plain paper they print grey.` },
+  { id: 'star-tsp700', label: 'Star TSP700II LAN', brand: 'Star', get desc() { return activeText('80mm LAN, two [[colour]] capable'); }, dialect: DIALECT_STAR_LINE, twoColour: true,
+    get note() { return activeText(`${STAR_LINE_NOTE} Red kitchen notes need two [[colour]] paper; on plain paper they print [[grey]].`); } },
   { id: 'star-tsp800', label: 'Star TSP800II LAN', brand: 'Star', desc: '112mm LAN, wider tickets', dialect: DIALECT_STAR_LINE, paper: 112, note: STAR_LINE_NOTE },
   { id: 'star-mcprint3', label: 'Star mC-Print3', brand: 'Star', desc: '80mm LAN, newest Star', dialect: DIALECT_STAR_LINE, note: STAR_LINE_NOTE },
   { id: 'star-mcprint2', label: 'Star mC-Print2', brand: 'Star', desc: '58mm LAN', dialect: DIALECT_STAR_LINE, paper: 58, note: STAR_LINE_NOTE },

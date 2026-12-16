@@ -3,6 +3,7 @@ import { useStore } from '../store';
 import { sortTables } from '../lib/sortTables';
 import { money, currencySymbol } from '../lib/currency';
 import { Icon } from './ServOSIcons';
+import { activeUsWords, activeWord } from '../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const STATUS = {
   available: { color:'#22c55e', bg:'rgba(34,197,94,.12)',  border:'rgba(34,197,94,.35)' },
@@ -47,7 +48,7 @@ function MergeOrSplitModal({ table, items, onMerge, onSplit, onBack }) {
           <div>
             <div style={{ fontSize:14, fontWeight:700, color:'var(--t1)' }}>Merge into {table.label}</div>
             <div style={{ fontSize:11, color:'var(--t3)', marginTop:2 }}>
-              Add your items to the existing check — one bill for the whole table
+              {activeUsWords() ? 'Add your items to the existing check, so the whole table is on one' : 'Add your items to the existing check — one bill for the whole table'}
             </div>
           </div>
         </button>
@@ -65,7 +66,7 @@ function MergeOrSplitModal({ table, items, onMerge, onSplit, onBack }) {
           <div>
             <div style={{ fontSize:14, fontWeight:700, color:'var(--t1)' }}>Create check 2 ({table.label}.2)</div>
             <div style={{ fontSize:11, color:'var(--t3)', marginTop:2 }}>
-              Your items become a separate check — two bills for one table
+              Your items become a separate check — two {activeWord('bills')} for one table
             </div>
           </div>
         </button>

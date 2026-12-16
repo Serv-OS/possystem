@@ -22,6 +22,7 @@ import { Inspector } from './DiaryScreen.jsx';
 // 16 Oct 2026 (v5.11.70 host tools): the late party prompt, and dragging a waiting party onto the floor.
 import LatePrompt from './LatePrompt.jsx';
 import { dragHandlers, DRAG_SOURCE_STYLE } from './floorDrag.js';
+import { active12h, storedTime } from '../../lib/venueDates.js';   // 5.12.313: the venue's way
 
 export default function ServiceScreen({ sel, onSelect, onBook }) {
   const narrow = useNarrowStand();
@@ -139,8 +140,8 @@ function Row({ b, sel, onSelect, nowMin, packages, tables, drag = null }) {
       }}
     >
       <span style={{ width: 4, alignSelf: 'stretch', borderRadius: 4, background: meta?.col || 'var(--bdr2)', flexShrink: 0 }} />
-      <span style={{ width: 40, flexShrink: 0, fontSize: 12, fontWeight: 800, color: 'var(--t1)', ...mono }}>
-        {String(b.startTime || '').slice(0, 5)}
+      <span style={{ width: active12h() ? 62 : 40, flexShrink: 0, fontSize: 12, fontWeight: 800, color: 'var(--t1)', ...mono }}>
+        {storedTime(String(b.startTime || '').slice(0, 5))}
       </span>
       <span style={{ flex: 1, minWidth: 0 }}>
         <span style={{ display: 'block', fontSize: 12.5, fontWeight: 700, color: 'var(--t1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>

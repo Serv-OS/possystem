@@ -33,7 +33,7 @@ import { foldLineMods } from '../../lib/channelMoney';
 import { attributeOnlineOrder } from '../../lib/customerLookup';
 import { chooseTrackKey, afterPlaced } from '../../lib/publicOrder';
 import { Icon } from '../../components/ServOSIcons';
-import { venueText, venueWord, usWords } from '../../lib/venueWords';   // 5.12.310: UK and US words
+import { activeText, usWords, venueText, venueWord } from '../../lib/venueWords';   // 5.12.310: UK and US words
 import { taxText } from '../../lib/taxWords';
 import { hhmmText } from '../../lib/venueDates';
 
@@ -198,7 +198,7 @@ export default function CateringCheckout({ location, cfg, cart, taxRates, taxCtx
       logActivity(opsId, {
         kind: 'system', severity: 'action',
         title: 'Promo code not deducted',
-        body: `Catering order ${orderRef}: ${promoApplied.code} discounted the bill but was NOT recorded (${r.error}) — it can still be used again.`,
+        body: activeText(`Catering order ${orderRef}: ${promoApplied.code} discounted the [[bill]] but was NOT recorded (${r.error}) — it can still be used again.`),
         refType: 'order', refId: orderRef,
       }).catch(() => {});
     }

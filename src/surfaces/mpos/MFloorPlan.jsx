@@ -9,6 +9,7 @@
 import { useMemo, useState, useEffect, useRef } from 'react';
 import { useStore } from '../../store';
 import { Sx, money, elapsed, STATUS_PILL } from './MShellStyles';
+import { activeText } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const STATUS_COLOR = {
   available: { fg:'#22c55e', bg:'rgba(34,197,94,.14)',  border:'rgba(34,197,94,.45)' },
@@ -118,7 +119,7 @@ export default function MFloorPlan({ section, onPickTable }) {
         <Legend color="#22c55e" label="Available"/>
         <Legend color="#3b82f6" label="Open"/>
         <Legend color="var(--acc)" label="Occupied"/>
-        <Legend color="#ef4444" label="Bill req"/>
+        <Legend color="#ef4444" label={activeText('[[Bill]] req')}/>
         <Legend color="#a855f7" label="Reserved"/>
       </div>
     </div>

@@ -29,6 +29,7 @@ import { fmtMoney, fmtTime } from '../../../supabase/functions/_shared/repeatCha
 import {
   TENDER_STALL_MS, BUSY_CLEARS_AFTER_MS, NEVER_RECEIVED_REASON, roundUpToMinute,
 } from '../../../supabase/functions/_shared/readerLock.js';
+import { activeText } from '../venueWords.js';   // 5.12.313: UK and US words
 
 /** Statuses that hold a card machine (the one live payment per card machine index). */
 export const RELEASE_LIVE_STATUSES = Object.freeze(['claimed', 'tipping', 'charging_unsent', 'charging']);
@@ -151,7 +152,7 @@ export function releaseLines({ label, asked, rpc, still, tz, now = Date.now() } 
     if (o.kind === 'paid') lines.push(`${what} was paid. It is recorded. Do not take it again.`);
     else if (o.kind === 'declined') lines.push(`${what} was declined. Nothing was charged.`);
     else if (o.kind === 'cancelled') {
-      lines.push(o.reason ? `${what}: ${noFullStop(o.reason)}. Released.` : `${what} was cancelled. Nothing was charged. Released.`);
+      lines.push(o.reason ? `${what}: ${noFullStop(o.reason)}. Released.` : activeText(`${what} was [[cancelled]]. Nothing was charged. Released.`));
     } else if (o.kind === 'never_received_old') {
       lines.push(stillLive
         ? `The card machine never received ${what}. Nothing was charged. It is not released yet. Press Release again.`

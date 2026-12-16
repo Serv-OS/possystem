@@ -83,7 +83,7 @@ import { readTheme, deriveVars, DISPLAY_FONT } from '../menu/menuTheme';
 import { isLightBackground, sheetThemeFrom } from './sheetTheme';
 import { activeCountry, activeRegionPack } from '../../lib/regionPack';   // 5.12.57: phone example follows the venue
 import { handoffCodeFrom, hashWithoutHandoff, claimHandoff } from '../../lib/online/appHandoff.js';
-import { venueText, venueWord, activeText, activeWord } from '../../lib/venueWords';   // 5.12.310: UK and US words
+import { activeText, activeWord, venueText, venueWord } from '../../lib/venueWords';   // 5.12.310: UK and US words
 import { opensWords, localeString } from '../../lib/venueDates';
 
 // closedInfo (v5.5.802) — set by CustomerBoot when the venue is CLOSED but the
@@ -830,7 +830,7 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
       alert(`Sorry, ${item.menu_name || item.name} cannot be ordered here.`); return;
     }
     // 5.12.115 (lib/soldAs.js): nor one that is not sold on this order type (a size follows its product).
-    if (!isSoldAs(item, priceType, items)) { alert(`Sorry, ${notSoldAsWords(item, priceType)}`); return; }
+    if (!isSoldAs(item, priceType, items)) { alert(`Sorry, ${notSoldAsWords(item, priceType, activeWord)}`); return; }
     // v5.5.128: snapshot category info on the cart line so production
     // routing on the operator side can bucket the item to the right
     // kitchen station regardless of whether the master device's local
@@ -875,7 +875,7 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
   // line per pick (lib/online/comboCart.js comboCartLines); changing one swaps its lines in place.
   const addCombo = (item, picks) => {
     if (!combosReady || !channelVisible(item, visibleChannel, priceType, { comboSteps: true })) { alert(`Sorry, ${item.menu_name || item.name} cannot be ordered here.`); return; }
-    if (!isSoldAs(item, priceType, items)) { alert(`Sorry, ${notSoldAsWords(item, priceType)}`); return; }
+    if (!isSoldAs(item, priceType, items)) { alert(`Sorry, ${notSoldAsWords(item, priceType, activeWord)}`); return; }
     if (refusesNoPriceLine(item, priceType, effectiveMenuId, priceFor(item))) { alert(`Sorry, ${item.menu_name || item.name} cannot be ordered right now.`); return; }
     const editing = comboEdit && cart.some(l => l.comboId === comboEdit) ? comboEdit : null;
     // Its own 86 and daily count, less the ones already in the basket (review of 27 Nov 2026).

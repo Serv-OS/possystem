@@ -16,6 +16,7 @@
 // masterTillWiring.test.js does for the blocks beside them.
 
 import test from 'node:test';
+import { activeText, activeWord } from './venueWords.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -74,7 +75,7 @@ test('every message the action can raise, listed: seven, each one a problem, and
   // After the claim, each with its words and its type as written.
   const kept = [
     // One of the two toasts on a line that had no kitchen screen: a delivery app item that is not in our menu.
-    "showToast?.(`${srcLabel} ${order.ref}: ${unknown.length} item(s) not in our menu (${unknown.map(i => i.name).join(', ')}) \u2014 sent to default centre. Re-push the HubRise catalog.`, 'warning');",
+    "showToast?.(`${srcLabel} ${order.ref}: ${unknown.length} item(s) not in our menu (${unknown.map(i => i.name).join(', ')}) \u2014 sent to default ${activeWord('centre')}. Re-push the HubRise catalog.`, 'warning');",
     "useStore.getState().showToast?.(`${order.ref} did NOT reach the kitchen screen \u2014 ${kdsErr.message}`, 'error');",
     "showToast?.(`${srcLabel} ${order.ref} did not print: ${reason}`, 'error');",
     // The order type fallback warning.
@@ -155,7 +156,7 @@ const sliceIn = (s, from, end) => {
 const TAIL = sliceIn(ROUTE, TAIL_FROM, TAIL_END);
 const NOTICE = sliceIn(ROUTE, NOTICE_FROM, NOTICE_END);
 const TAIL_NAMES = ['byCentre', 'routingConfig', 'order', 'typeKey', 'console', 'orderTypeLabelOf', 'showToast', 'srcLabel', 'typeFallback',
-  'useStore', 'orderTypeFallbackMessage', 'routeWords', 'logActivity', 'locId', 'routeStamp', 'setTimeout'];
+  'useStore', 'orderTypeFallbackMessage', 'routeWords', 'logActivity', 'locId', 'routeStamp', 'setTimeout', 'activeText', 'activeWord'];
 
 /** Run the end of the action on a fresh till. `before` puts a message on the till first, as an earlier line of the action would. */
 const runTail = (over = {}, before = null) => {
@@ -170,7 +171,7 @@ const runTail = (over = {}, before = null) => {
     orderTypeLabelOf, showToast: till.state.showToast, srcLabel: 'QR', typeFallback: false,
     useStore: till.useStore, orderTypeFallbackMessage, routeWords: null,
     logActivity: (loc, ev) => { events.push(ev); return Promise.resolve(); }, locId: 'loc-A', routeStamp: { deviceName: 'POS' },
-    setTimeout: till.setTimeout,
+    setTimeout: till.setTimeout, activeText, activeWord,   // 5.12.313
     ...over,
   };
   if (before) before(till);

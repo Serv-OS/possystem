@@ -13,6 +13,8 @@
 // Matching is on the lowercased reason text because Adyen's refusal codes are
 // not stable across acquirers, whereas the reason strings are documented.
 
+import { activeText } from './venueWords.js';   // 5.12.313: UK and US words
+
 /** @returns {{title:string, advice:string, retrySameCard:boolean}} */
 export function declineMessage(reason, errorCondition) {
   const r = String(reason || '').toLowerCase().trim();
@@ -21,7 +23,7 @@ export function declineMessage(reason, errorCondition) {
   // Not a card refusal at all. These reached staff as "declined", which sent
   // them hunting for another card while the real fault was the terminal.
   if (c === 'aborted' || r.includes('cancel'))
-    return { title: 'Payment cancelled', advice: 'Cancelled on the card machine. Start again when ready.', retrySameCard: true };
+    return { title: activeText('Payment [[cancelled]]'), advice: activeText('[[Cancelled]] on the card machine. Start again when ready.'), retrySameCard: true };
   if (c === 'unreachable' || r.includes('unreachable') || r.includes('not reachable'))
     return { title: 'Card machine not reachable', advice: 'Check it is switched on and connected, then try again.', retrySameCard: true };
   if (c === 'timeout' || r.includes('timed out') || r.includes('timeout'))
@@ -58,7 +60,7 @@ export function declineMessage(reason, errorCondition) {
   if (r.includes('expired'))
     return { title: 'Card expired', advice: 'Please ask for another card.', retrySameCard: false };
   if (r.includes('referral'))
-    return { title: 'Card needs authorisation', advice: 'The bank wants the customer to call them. Ask for another card.', retrySameCard: false };
+    return { title: activeText('Card needs [[authorisation]]'), advice: 'The bank wants the customer to call them. Ask for another card.', retrySameCard: false };
   // The terminal refusing to start at all is not a card problem, and telling
   // staff to ask for another card sends them the wrong way entirely.
   if (r.includes('low battery') || r.includes('battery'))
@@ -77,7 +79,7 @@ export function declineMessage(reason, errorCondition) {
     return { title: 'Card could not be read', advice: 'Try again, or insert the card instead of swiping.', retrySameCard: true };
   // Cancelling at the application list is a shopper cancel, not a decline.
   if (r.includes('cancelled app selection') || r.includes('cancelled tx'))
-    return { title: 'Payment cancelled', advice: 'The customer cancelled on the card machine. Start again when ready.', retrySameCard: true };
+    return { title: activeText('Payment [[cancelled]]'), advice: activeText('The customer [[cancelled]] on the card machine. Start again when ready.'), retrySameCard: true };
   // Observed on the S1F2L when an on-terminal prompt times out with no card.
   if (r.includes('did not present') || r.includes('no card presented'))
     return { title: 'No card was presented', advice: 'Try again when the customer is ready.', retrySameCard: true };

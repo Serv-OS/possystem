@@ -78,6 +78,7 @@ import { useSiteStockContext } from '../lib/stock/siteContext';
 import { useWasteReasons, startReason } from '../lib/stock/wasteReasons';
 import { stockApi } from '../lib/stock/stockApi';
 import ManagerPinPrompt from './ManagerPinPrompt';
+import { activeText } from '../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const field = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1.5px solid var(--bdr2)', borderRadius: 10, padding: '12px 12px', fontSize: 15, outline: 'none', boxSizing: 'border-box', fontFamily: 'inherit' };
 const lbl = { fontSize: 11, fontWeight: 800, color: 'var(--t4)', textTransform: 'uppercase', letterSpacing: '.07em', display: 'block', marginBottom: 6 };
@@ -231,7 +232,7 @@ export default function PosWasteModal({ open, onClose, locationId, showToast, st
       setPinAsk(null);
       if (error) {
         const msg = /row-level security|42501/i.test(`${error.code || ''} ${error.message || ''}`)
-          ? 'This POS is not allowed to record waste. Re-pair the device or record it in Back Office, Wastage.'
+          ? activeText('This POS is not allowed to record waste. Re-pair the device or record it in Back Office, [[Wastage]].')
           : (error.message || 'Could not log waste');
         showToast?.(msg, 'error');
         return;
@@ -269,7 +270,7 @@ export default function PosWasteModal({ open, onClose, locationId, showToast, st
         // v5.5.928: never surface a raw RLS string to staff — it reads as gibberish and the
         // open modal gives no clue whether anything saved. (It has not: one call, all or nothing.)
         const msg = /row-level security|42501/i.test(`${error.code || ''} ${error.message || ''}`)
-          ? 'This POS is not allowed to record waste. Re-pair the device or record it in Back Office → Wastage'
+          ? activeText('This POS is not allowed to record waste. Re-pair the device or record it in Back Office → [[Wastage]]')
           : (error.message || 'Could not log waste');
         showToast?.(msg, 'error');
         return;

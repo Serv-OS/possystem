@@ -16,6 +16,7 @@ import { buildScheduleCtx } from '../../lib/scheduleCtx.js';
 import { floorDrop } from '../../../supabase/functions/_shared/bookingHost.js';
 import { useFloorDragState, clearFloorDrop } from './floorDrag.js';
 import { bookingName } from './bits.jsx';
+import { storedTime } from '../../lib/venueDates.js';   // 5.12.313: the venue's way
 
 function verdictFor({ booking, tableId, mode, tables, bookings, tz, bookingsDate }) {
   const table = tables.find((t) => t.id === tableId);
@@ -110,7 +111,7 @@ export default function FloorDragLayer() {
               : `${bookingName(live)} cannot go there.`}
           </div>
           {!landing.ok && <div role="alert" style={{ marginTop: 6, fontSize: 12.5, color: 'var(--red)', fontWeight: 700, lineHeight: 1.4 }}>{landing.reason}</div>}
-          {landing.ok && <div style={{ marginTop: 4, fontSize: 12, color: 'var(--t3)' }}>{live.covers} covers · {String(live.startTime || '').slice(0, 5)}{landing.seatMode ? ' · the tab opens on the POS' : ', same time'}</div>}
+          {landing.ok && <div style={{ marginTop: 4, fontSize: 12, color: 'var(--t3)' }}>{live.covers} covers · {storedTime(String(live.startTime || '').slice(0, 5))}{landing.seatMode ? ' · the tab opens on the POS' : ', same time'}</div>}
           {err && <div role="alert" style={{ marginTop: 6, fontSize: 12.5, color: 'var(--red)', fontWeight: 700, lineHeight: 1.4 }}>{err}</div>}
           <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
             {landing.ok ? (

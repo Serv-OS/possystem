@@ -260,7 +260,8 @@ test('the old kiosk design asks for a number in every eat in mode, and only the 
   assert.match(app, /const keypadOnly = tableMode === 'enter' \|\| tableMode === 'dispense';/);
   assert.match(app, /if \(!keypadOnly && tableList && tableList\.tables\.length\)/);
   const settings = fs.readFileSync(new URL('../backoffice/sections/KioskSettings.jsx', import.meta.url), 'utf8');
-  for (const label of ['Table plan', 'Type a table number', 'Flag number', 'Take away only']) assert.ok(settings.includes(`label: '${label}'`), label);
+  for (const label of ['Table plan', 'Type a table number', 'Flag number']) assert.ok(settings.includes(`label: '${label}'`), label);
+  assert.ok(settings.includes("activeText('[[Take away]] only')"), 'To go only at a US venue');
   assert.match(settings, /const TABLE_MODES_V2 = TABLE_MODES;/);
 });
 

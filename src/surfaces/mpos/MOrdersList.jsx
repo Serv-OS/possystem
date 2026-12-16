@@ -7,12 +7,13 @@ import { Sx, money, elapsed, STATUS_PILL } from './MShellStyles';
 import { Icon } from '../../components/ServOSIcons';
 import { plainText, checkCustomerText } from '../../lib/reportText';
 import { qrSessionShownInQrSection } from '../../lib/qrTabStranded';
+import { activeWord } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const FILTERS = [
   { id:'all',       label:'All' },
   { id:'mine',      label:'Mine' },
-  { id:'takeaway',  label:'Takeaway' },
-  { id:'collection',label:'Collection' },
+  { id:'takeaway',  get label() { return activeWord('Takeaway'); } },
+  { id:'collection',get label() { return activeWord('Collection'); } },
   { id:'delivery',  label:'Delivery' },
   // Drive thru (16 Sep 2026): chip shown only where the profile enables it or an order carries it.
   { id:'drive-thru',label:'Drive thru' },

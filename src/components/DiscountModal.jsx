@@ -4,6 +4,7 @@ import { money, currencySymbol } from '../lib/currency';
 import { approverStamp } from '../lib/discountApprover';
 import { venueDiscountList, NO_DISCOUNTS_TEXT } from '../lib/venueDiscounts';
 import { Icon } from './ServOSIcons';
+import { activeText, activeWord } from '../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const managersFrom = (staffMembers) =>
   (staffMembers || [])
@@ -119,7 +120,7 @@ export default function DiscountModal({ items, subtotal, onConfirm, onCancel, ch
           <div>
             <div style={{fontSize:16,fontWeight:700,color:'var(--t1)'}}>Apply discount</div>
             <div style={{fontSize:11,color:'var(--t3)',marginTop:2}}>
-              {step==='amount'?'Step 1 of 2 — choose amount':step==='apply'?'Step 2 of 2 — what does it apply to?':'Manager authorisation'}
+              {step==='amount'?'Step 1 of 2 — choose amount':step==='apply'?'Step 2 of 2 — what does it apply to?':activeText('Manager [[authorisation]]')}
             </div>
           </div>
           <button onClick={onCancel} style={{background:'none',border:'none',color:'var(--t3)',cursor:'pointer',fontSize:22}}>×</button>
@@ -171,7 +172,7 @@ export default function DiscountModal({ items, subtotal, onConfirm, onCancel, ch
           {/* ── Step 2: What does it apply to ── */}
           {step==='apply'&&(
             <>
-              {manager&&<div style={{display:'flex',alignItems:'center',gap:8,padding:'8px 12px',borderRadius:8,background:'var(--grn-d)',border:'1px solid var(--grn-b)',marginBottom:12}}><span>✓</span><span style={{fontSize:12,fontWeight:600,color:'var(--grn)'}}>Authorised by {manager.name}</span></div>}
+              {manager&&<div style={{display:'flex',alignItems:'center',gap:8,padding:'8px 12px',borderRadius:8,background:'var(--grn-d)',border:'1px solid var(--grn-b)',marginBottom:12}}><span>✓</span><span style={{fontSize:12,fontWeight:600,color:'var(--grn)'}}>{activeWord('Authorised')} by {manager.name}</span></div>}
 
               {/* Whole check */}
               <button onClick={()=>setScope('check')} style={{width:'100%',padding:'12px 14px',borderRadius:10,cursor:'pointer',fontFamily:'inherit',textAlign:'left',display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:8,border:`1.5px solid ${scope==='check'?'var(--acc)':'var(--bdr)'}`,background:scope==='check'?'var(--acc-d)':'var(--bg3)'}}>
@@ -228,7 +229,7 @@ export default function DiscountModal({ items, subtotal, onConfirm, onCancel, ch
           {step==='pin'&&(
             <>
               <div style={{fontSize:13,color:'var(--t2)',marginBottom:16,lineHeight:1.5}}>
-                <strong style={{color:'var(--t1)'}}>{preset?.label}</strong> requires manager authorisation.
+                <strong style={{color:'var(--t1)'}}>{preset?.label}</strong> requires manager {activeWord('authorisation')}.
               </div>
               <div style={{display:'flex',justifyContent:'center',gap:12,marginBottom:pinErr?8:20}}>
                 {[0,1,2,3].map(i=><div key={i} style={{width:14,height:14,borderRadius:'50%',background:i<pin.length?'var(--acc)':'var(--bg4)',border:`2px solid ${i<pin.length?'var(--acc)':'var(--bdr2)'}`,transition:'all .15s'}}/>)}

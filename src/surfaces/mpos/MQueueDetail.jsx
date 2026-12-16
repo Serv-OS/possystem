@@ -12,6 +12,8 @@ import { Icon } from '../../components/ServOSIcons';
 import { orderPaymentState, paymentStatusLabel, paymentShortLine } from '../../lib/orderPayment';
 // 5.12.123: a Combo reads as its own line with its picks under it, never a 0.00 pick (lib/combo.js).
 import { displayOrder, lineShow } from '../../lib/combo.js';
+import { activeOrderType, activeText, activeUsWords, activeWord } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
+import { storedTime } from '../../lib/venueDates.js';   // 5.12.313: the venue's way
 
 const FLOW = ['received', 'prep', 'ready', 'collected'];
 
@@ -26,7 +28,7 @@ function nextLabel(current) {
   if (!next) return null;
   return next === 'prep'      ? 'Mark in prep'
        : next === 'ready'     ? 'Mark ready'
-       : next === 'collected' ? 'Mark collected'
+       : next === 'collected' ? activeText('Mark [[collected]]')
        : `Mark ${next}`;
 }
 
@@ -62,7 +64,7 @@ export default function MQueueDetail({ order, onBack }) {
       return;
     }
     if (next === 'collected' && !paid) {
-      showToast?.('Take payment for this order before marking it collected', 'error');
+      showToast?.(activeText('Take payment for this order before marking it [[collected]]'), 'error');
       return;
     }
     updateQueueStatus(live.ref, next);
@@ -85,7 +87,7 @@ export default function MQueueDetail({ order, onBack }) {
         <div style={{ flex:1, minWidth:0 }}>
           <div style={Sx.hTitle}>{live.customer?.name || live.ref}</div>
           <div style={Sx.hSub}>
-            <span style={{ textTransform:'uppercase' }}>{(live.type || 'takeaway')}</span>
+            <span style={{ textTransform:'uppercase' }}>{activeOrderType(live.type || 'takeaway')}</span>
             {live.source === 'kiosk' && ' · KIOSK'}
             {live.staff ? ` · ${live.staff}` : ''}
           </div>
@@ -114,7 +116,7 @@ export default function MQueueDetail({ order, onBack }) {
               <Row label="Address">{typeof live.customer.address === 'string' ? live.customer.address : [live.customer.address.line1, live.customer.address.line2, live.customer.address.city, live.customer.address.postcode].filter(Boolean).join(', ')}</Row>
             )}
             {(live.collectionTime || live.isASAP) && (
-              <Row label="Collection"><span style={{ display:'inline-flex', alignItems:'center', gap:4 }}><Icon name={live.isASAP ? 'bolt' : 'clock'} size={14} />{live.isASAP ? 'ASAP' : live.collectionTime}</span></Row>
+              <Row label={activeWord('Collection')}><span style={{ display:'inline-flex', alignItems:'center', gap:4 }}><Icon name={live.isASAP ? 'bolt' : 'clock'} size={14} />{live.isASAP ? 'ASAP' : storedTime(live.collectionTime)}</span></Row>
             )}
             <Row label="Placed">{elapsed(live.createdAt) || '—'} ago</Row>
           </div>
@@ -182,7 +184,7 @@ export default function MQueueDetail({ order, onBack }) {
       {/* Bottom action bar */}
       <div style={Sx.bottom}>
         {advanceLabel ? (
-          <button onClick={advance} style={{ ...Sx.btnPrim, display:'flex', alignItems:'center', justifyContent:'center', gap:8 }}>{(nextStatus(status) === 'collected' && checking) ? checkingLabel : (nextStatus(status) === 'collected' && !paid) ? <><Icon name="card" size={18} />Take payment to collect</> : <>{NEXT_ICON[nextStatus(status)] && <Icon name={NEXT_ICON[nextStatus(status)]} size={18} />}{advanceLabel}</>}</button>
+          <button onClick={advance} style={{ ...Sx.btnPrim, display:'flex', alignItems:'center', justifyContent:'center', gap:8 }}>{(nextStatus(status) === 'collected' && checking) ? checkingLabel : (nextStatus(status) === 'collected' && !paid) ? <><Icon name="card" size={18} />{activeUsWords() ? 'Take payment before pickup' : 'Take payment to collect'}</> : <>{NEXT_ICON[nextStatus(status)] && <Icon name={NEXT_ICON[nextStatus(status)]} size={18} />}{advanceLabel}</>}</button>
         ) : (
           <div style={{ padding:10, borderRadius:10, background:'var(--bg3)', color:'var(--t3)', fontSize:12, textAlign:'center', fontWeight:700 }}>
             Order complete · removing from queue shortly
@@ -217,7 +219,7 @@ function Timeline({ current }) {
     { id:'received',  label:'Received',  icon:'inbox' },
     { id:'prep',      label:'In prep',   icon:'clock' },
     { id:'ready',     label:'Ready',     icon:'checkCircle' },
-    { id:'collected', label:'Collected', icon:'target' },
+    { id:'collected', label:activeWord('Collected'), icon:'target' },
   ];
   const currentIdx = steps.findIndex(s => s.id === current);
   return (

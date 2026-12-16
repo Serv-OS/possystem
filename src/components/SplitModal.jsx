@@ -15,6 +15,7 @@ import { stageGiftCard } from '../lib/giftCommit';
 import { Icon } from './ServOSIcons';
 // 5.12.123 Combos: split by item moves a Combo as ONE piece (lib/combo.js splitUnits), never a pick on its own.
 import { splitUnits } from '../lib/combo.js';
+import { activeText } from '../lib/venueWords.js';   // 5.12.313: UK and US words
 
 // ─── v5.5.291: Card terminal for split portions ─────────────────────────────
 // Sends the portion amount to the paired Adyen terminal as a terminal job — same flow as
@@ -198,7 +199,7 @@ function SplitCardTerminal({ amount, portionLabel, onComplete, onBack }) {
         if (r && r.ok === false) {
           setState('error');
           setErrorMsg(r.error === 'already_captured'
-            ? 'That card already paid — refund it instead of cancelling.'
+            ? activeText('That card already paid — refund it instead of [[cancelling]].')
             : `Could not cancel on the terminal (${r.error || 'unknown'}) — check the terminal screen.`);
           return;
         }
@@ -257,7 +258,7 @@ function SplitCardTerminal({ amount, portionLabel, onComplete, onBack }) {
         <div style={{ fontSize: 13, color: 'var(--t3)' }}>{statusMsg}</div>
       </div>
       <button className="btn btn-ghost" style={{ width: '100%', height: 42 }} disabled={state === 'cancelling'} onClick={cancelReader}>
-        {state === 'cancelling' ? 'Cancelling…' : '✕ Cancel payment'}
+        {state === 'cancelling' ? activeText('[[Cancelling]]…') : '✕ Cancel payment'}
       </button>
     </div>
   );

@@ -25,6 +25,7 @@
 
 import { resolveLocalDateTime } from '../openingHours.js';
 import { cleanAllergy } from '../allergyDeclared.js';
+import { activeWord } from '../venueWords.js';   // 5.12.313: UK and US words
 
 /**
  * Order type colours and labels. Delivery is Peter's fifth type (14 Sep 2026), drive thru
@@ -34,8 +35,8 @@ import { cleanAllergy } from '../allergyDeclared.js';
 export const KDS_TYPES = {
   dineinName:  { key: 'dineinName',  label: 'DINE-IN',    c: '#4ADE80', legend: 'Dine-in — name' },
   dineinTable: { key: 'dineinTable', label: 'DINE-IN',    c: '#2DD4BF', legend: 'Dine-in — table' },
-  takeaway:    { key: 'takeaway',    label: 'TAKEAWAY',   c: '#F5A524', legend: 'Takeaway' },
-  collection:  { key: 'collection',  label: 'COLLECTION', c: '#B08BFA', legend: 'Collection' },
+  takeaway:    { key: 'takeaway',    get label() { return activeWord('TAKEAWAY'); },   c: '#F5A524', get legend() { return activeWord('Takeaway'); } },
+  collection:  { key: 'collection',  get label() { return activeWord('COLLECTION'); }, c: '#B08BFA', get legend() { return activeWord('Collection'); } },
   delivery:    { key: 'delivery',    label: 'DELIVERY',   c: '#F472B6', legend: 'Delivery' },
   drivethru:   { key: 'drivethru',   label: 'DRIVE THRU', c: '#60A5FA', legend: 'Drive thru' },
 };

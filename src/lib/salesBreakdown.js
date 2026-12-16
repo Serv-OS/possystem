@@ -44,11 +44,12 @@ import { checkTenderParts, refundParts, isVoidedCheck, MONEY_KINDS, toMinor, che
 import { chargedNothing, recordedDiscountMinor } from '../../supabase/functions/_shared/tradingSales.js';
 import { toAccountingRow } from '../../supabase/functions/_shared/saleVat.js';
 import { lineAfterItemDiscount } from './taxBasis.js';
+import { activeText } from './venueWords.js';   // 5.12.313: UK and US words
 
 // The money kinds the reconciliation line names, in the order it names them.
 export const TENDER_ORDER = ['card', 'cash', 'gift_card', 'deposit', 'other', 'unallocated'];
 export const TENDER_WORDS = {
-  card: 'Card', cash: 'Cash', gift_card: 'Gift card', deposit: 'Booking deposits', other: 'Other', unallocated: 'Not split (old split bills)',
+  card: 'Card', cash: 'Cash', gift_card: 'Gift card', deposit: 'Booking deposits', other: 'Other', get unallocated() { return activeText('Not split (old split [[bills]])'); },
 };
 // Named in the reconciliation line even at 0, as Peter reads it: "Card, Cash, Gift card".
 const ALWAYS_NAMED = new Set(['card', 'cash', 'gift_card']);

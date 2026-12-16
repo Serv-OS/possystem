@@ -45,6 +45,7 @@ import { useEffect, useState } from 'react';
 import { supabase, getActiveLocationSync } from '../../lib/supabase';
 import { moneyMinor } from '../../lib/currency';
 import { Icon } from '../../components/ServOSIcons';
+import { activeWord, activeText } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const S = {
   card:    { background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:14, padding:24, marginBottom:20 },
@@ -79,7 +80,7 @@ const VERDICTS = {
     title:   'Mark this payment as TAKEN',
     check:   'Check your card statement, or your payment provider’s own dashboard, and find this payment before you continue. The terminal never confirmed it, so nothing in this system knows whether the money moved.',
     effect:  'This records that the money WAS taken from the customer and closes the payment.',
-    risk:    'If you are wrong, the bill is marked paid when nobody has paid it, and the takings will not match the bank.',
+    get risk() { return activeText('If you are wrong, the [[bill]] is marked paid when nobody has paid it, and the takings will not match the bank.'); },
   },
   notCharged: {
     outcome: 'cancelled',
@@ -87,7 +88,7 @@ const VERDICTS = {
     confirm: 'Confirm — the customer was not charged',
     title:   'Mark this payment as NOT TAKEN',
     check:   'Check your card statement, or your payment provider’s own dashboard, and confirm there is no payment there before you continue. The card was asked to charge, so it may well have gone through.',
-    effect:  'This records that NO money was taken. The bill is still owed and has to be collected again.',
+    get effect() { return activeText('This records that NO money was taken. The [[bill]] is still owed and has to be collected again.'); },
     risk:    'If you are wrong, the customer has already paid and taking it again charges them twice.',
   },
   declined: {
@@ -96,7 +97,7 @@ const VERDICTS = {
     confirm: 'Confirm — the card was declined',
     title:   'Mark this payment as DECLINED',
     check:   'Check your payment provider’s own dashboard and confirm it shows the card being refused before you continue.',
-    effect:  'This records that the card was refused and no money was taken. The bill is still owed and has to be collected again.',
+    get effect() { return activeText('This records that the card was refused and no money was taken. The [[bill]] is still owed and has to be collected again.'); },
     risk:    'If you are wrong, the customer has already paid and taking it again charges them twice.',
   },
 };
@@ -216,7 +217,7 @@ export default function UnresolvedPayments() {
         amount that does not match what we worked out. The card machines carry on working normally &mdash;
         these are parked here instead. Look each one up on your card statement or in your payment
         provider&rsquo;s dashboard, then say what you found. Until an unconfirmed payment is settled here,
-        that table&rsquo;s bill cannot be taken again, so the customer cannot be charged twice by mistake.
+        that table&rsquo;s {activeWord('bill')} cannot be taken again, so the customer cannot be charged twice by mistake.
       </div>
 
       <div style={{ border:'1px solid var(--bdr)', borderRadius:10, overflow:'hidden' }}>

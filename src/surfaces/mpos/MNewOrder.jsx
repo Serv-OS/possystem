@@ -12,11 +12,12 @@ import { useStore } from '../../store';
 import { Sx } from './MShellStyles';
 import MBottomSheet from './MBottomSheet';
 import { Icon } from '../../components/ServOSIcons';
+import { activeText, activeWord } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const TYPES = [
   { id:'dine-in',    label:'Dine in',     icon:'dinein',  desc:'Seat guests at a table' },
-  { id:'takeaway',   label:'Takeaway',    icon:'takeaway',  desc:'Customer takes the order with them now' },
-  { id:'collection', label:'Collection',  icon:'collect',  desc:'Customer collects later — capture name + time' },
+  { id:'takeaway',   get label() { return activeWord('Takeaway'); },    icon:'takeaway',  desc:'Customer takes the order with them now' },
+  { id:'collection', get label() { return activeWord('Collection'); },  icon:'collect',  get desc() { return activeText('Customer [[collects]] later — capture name + time'); } },
   { id:'delivery',   label:'Delivery',    icon:'delivery',  desc:'Sent out for delivery — capture address' },
   // Drive thru (16 Sep 2026): off unless the profile ticks it, like every entry here.
   { id:'drive-thru', label:'Drive thru',  icon:'drivethru',  desc:'Handed over at the drive thru window, name or car only' },

@@ -10,6 +10,7 @@ import { readAllPagesResult } from '../../lib/pagedRead';
 import { maskIdNumber, isUsVenue } from '../../lib/foodLaw';
 import { ymdText } from '../../lib/aamva';
 import { localeString, zoneOr } from '../../lib/venueDates';
+import { activeWord } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 function isoDateInput(d) {
   return new Date(d).toISOString().slice(0, 10);
@@ -139,7 +140,7 @@ export default function Challenge21Report({ locationId }) {
       <div style={{ display: 'flex', gap: 10, marginBottom: 14 }}>
         <Stat label="Total checks" value={stats.total} colour="var(--acc)"/>
         <Stat label="Completed" value={stats.completed} colour="#22c55e"/>
-        <Stat label="Cancelled" value={stats.cancelled} colour="#ef4444"/>
+        <Stat label={activeWord('Cancelled')} value={stats.cancelled} colour="#ef4444"/>
       </div>
 
       {error && (

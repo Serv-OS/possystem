@@ -10,6 +10,7 @@ import { venueToday, VENUE_CLOCK_TICK_MS } from '../../lib/bookings/venueClock.j
 import { useVenueClock } from './useVenueClock.js';
 import { currencySymbol } from '../../lib/currency.js';
 import { useStore } from '../../store';
+import { activeWord } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 export const mono = { fontFamily: 'var(--font-mono)' };
 
@@ -103,7 +104,7 @@ export const STATUS_META = {
   confirmed: { col: 'var(--uv)',  label: 'Confirmed' },
   prepaid:   { col: 'var(--grn)', label: 'Prepaid' },
   no_show:   { col: 'var(--t4)',  label: 'No-show' },
-  cancelled: { col: 'var(--t4)',  label: 'Cancelled' },
+  cancelled: { col: 'var(--t4)',  get label() { return activeWord('Cancelled'); } },
   // v5.7.21 pay-before-commit: holding the table while the guest pays (the
   // pg_cron sweep expires it at 20 minutes if they never do).
   pending_payment: { col: 'var(--orn)', label: 'Awaiting payment' },

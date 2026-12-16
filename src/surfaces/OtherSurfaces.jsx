@@ -4,6 +4,9 @@ import { money, currencySymbol } from '../lib/currency';
 import { Icon } from '../components/ServOSIcons';
 // v5.7.34 rate-null guards: per-unit tax lines book rate: null in the breakdown
 import { breakdownLabel } from '../lib/receiptTax';
+import { activeWord } from '../lib/venueWords.js';   // 5.12.313: UK and US words
+import { activeTaxText } from '../lib/taxWords.js';   // 5.12.313: UK and US words
+import { localeTimeString } from '../lib/venueDates.js';   // 5.12.313: the venue's way
 // ══════════════════════════════════════════════════════════════════════════════
 // Payment Screen
 // ══════════════════════════════════════════════════════════════════════════════
@@ -67,7 +70,7 @@ export function PaymentScreen({ subtotal, service, total, items, taxBreakdown, o
           ) : hasTax ? (
             // UK inclusive: show gross subtotal, then VAT breakdown
             <>
-              <div style={{ display:'flex', justifyContent:'space-between', fontSize:12, color:'var(--t3)' }}><span>Subtotal (incl. VAT)</span><span>{money(subtotal)}</span></div>
+              <div style={{ display:'flex', justifyContent:'space-between', fontSize:12, color:'var(--t3)' }}><span>{activeTaxText('Subtotal (incl. VAT)')}</span><span>{money(subtotal)}</span></div>
               {taxBreakdown.breakdown.map((b, i) => (
                 <div key={b.rate?.id ?? `pu-${i}`} style={{ display:'flex', justifyContent:'space-between', fontSize:11, color:'var(--t4)', marginTop:1 }}><span>  of which {breakdownLabel(b, 1)}</span><span>{money(b.tax)}</span></div>
               ))}
@@ -104,7 +107,7 @@ export function PaymentScreen({ subtotal, service, total, items, taxBreakdown, o
               </div>
             </div>
             <div style={{ background:'var(--bg3)', borderRadius:10, padding:'12px 14px', marginBottom:18 }}>
-              <div style={{ display:'flex', justifyContent:'space-between', fontSize:12, color:'var(--t3)', marginBottom:4 }}><span>Bill</span><span>{money(total)}</span></div>
+              <div style={{ display:'flex', justifyContent:'space-between', fontSize:12, color:'var(--t3)', marginBottom:4 }}><span>{activeWord('Bill')}</span><span>{money(total)}</span></div>
               <div style={{ display:'flex', justifyContent:'space-between', fontSize:12, color:'var(--t3)', marginBottom:4 }}><span>Tip</span><span>{money(tipAmt)}</span></div>
               <div style={{ display:'flex', justifyContent:'space-between', fontSize:18, fontWeight:700, marginTop:8, paddingTop:8, borderTop:'1px solid var(--bdr)' }}><span>Grand total</span><span style={{color:'var(--acc)'}}>{money(grand)}</span></div>
             </div>
@@ -267,7 +270,7 @@ export function TablesSurface() {
       <div style={{ flex:1, display:'flex', flexDirection:'column', overflow:'hidden' }}>
         {/* Header */}
         <div style={{ height:52, display:'flex', alignItems:'center', justifyContent:'space-between', padding:'0 20px', borderBottom:'1px solid var(--bdr)', background:'var(--bg2)', flexShrink:0 }}>
-          <div><div style={{fontSize:15,fontWeight:600}}>Floor plan</div><div style={{fontSize:11,color:'var(--t3)'}}>Live view · {new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}</div></div>
+          <div><div style={{fontSize:15,fontWeight:600}}>Floor plan</div><div style={{fontSize:11,color:'var(--t3)'}}>Live view · {localeTimeString(new Date(),{hour:'2-digit',minute:'2-digit'})}</div></div>
           <div style={{ display:'flex', gap:16, fontSize:12, color:'var(--t3)' }}>
             {Object.entries(STATUS).map(([s,{color,label}])=>(
               <span key={s}><span style={{color}}>{tables.filter(t=>t.status===s).length}</span> {label}</span>

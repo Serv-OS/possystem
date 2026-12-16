@@ -20,6 +20,7 @@ import { sessionTotal } from '../../lib/bookings/sessionTotal.js';
 import { floorDrop } from '../../../supabase/functions/_shared/bookingHost.js';
 import { dragHandlers, useFloorDragState, DRAG_SOURCE_STYLE } from './floorDrag.js';
 import FloorDragLayer from './FloorDragLayer.jsx';
+import { storedTime } from '../../lib/venueDates.js';   // 5.12.313: the venue's way
 
 // The POS's exact table colours (TablesSurface.jsx STATUS map) — one visual
 // language across till and host stand.
@@ -59,6 +60,9 @@ const textWidth = (() => {
 // onPickBooking: parent (Service view) selects the tile's booking for its
 // inspector. showWalkIn: the Service view hides the walk-in panel while its
 // inspector occupies the right edge. Standalone use keeps both defaults.
+// On a small table a US time drops its PM before it is cut off; a UK time is the same either way.
+const gridShort = (hhmm) => String(storedTime(String(hhmm || '').slice(0, 5)) || '').replace(/ [AP]M$/, '');
+
 export default function FloorScreen({ onPickBooking = null, showWalkIn = true }) {
   const tables = useStore((s) => s.tables) || [];
   const bookings = useStore((s) => s.bookings) || [];
@@ -334,10 +338,10 @@ export default function FloorScreen({ onPickBooking = null, showWalkIn = true })
               : t.session ? (t.session.server
                   ? pick(t.session.server, firstWord(t.session.server))
                   : pick('Open tab', 'Tab'))
-              : next ? pick(String(next.startTime || '').slice(0, 5))
+              : next ? pick(storedTime(String(next.startTime || '').slice(0, 5)), gridShort(next.startTime))
               : pick('free');
             const line3 = active ? pickMono(
-                `${active.covers} cvr · ${String(active.startTime || '').slice(0, 5)}`,
+                `${active.covers} cvr · ${storedTime(String(active.startTime || '').slice(0, 5))}`,
                 `${active.covers} cvr`, `${active.covers}`)
               : t.session ? covers(t.session.covers || '—')
               : next ? pickMono(bookingName(next), firstWord(bookingName(next)))

@@ -60,6 +60,7 @@ import { stockApi } from '../../lib/stock/stockApi'; // d3 multi
 import ManagerPinPrompt from '../../components/ManagerPinPrompt'; // d3 multi
 import FreshCloseDown from './stock/FreshCloseDown'; // d3 multi
 import { useStockScope } from '../StockScope'; // d3 multi
+import { activeWord } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const field = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize:16, outline: 'none', boxSizing: 'border-box' };
 const lbl = { display: 'block', fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 5 };
@@ -185,7 +186,7 @@ export default function Wastage({ siteId = null } = {}) {
     <div style={{ height: '100%', overflowY: 'auto', background: 'var(--bg0)', padding: '28px 32px 48px', boxSizing: 'border-box' }}>
       <div className="sv-hello"><div style={{ minWidth: 0 }}>
         <div className="sv-where">Inventory</div>
-        <h1 className="sv-h1">Wastage</h1>
+        <h1 className="sv-h1">{activeWord('Wastage')}</h1>
         <p className="sv-sub">Record spoilage, breakage and over production. It comes off stock, is valued at cost, and counts as explained loss, so it never shows up as a mystery in The Gap.</p>
       </div>
       {/* v5.11.92 (Drop 4a, contract 2.4): the link renders nothing for a one site company (canOpenReports false), so its HTML is today's. */}
@@ -247,7 +248,7 @@ export default function Wastage({ siteId = null } = {}) {
         )}
         {row.item && off && <div style={{ fontSize:16, color: 'var(--t2)', marginTop: 10 }}>Takes {off.words} of {row.item.name} off stock{off.cost != null ? `, ${money(off.cost)} at cost` : ''}.</div>}
         {row.item && off?.over && <div role="alert" style={{ fontSize:16, color: 'var(--red, #ef4444)', fontWeight: 700, marginTop: 6 }}>{off.over}{confirming ? ' Press Log anyway to log it.' : ''}</div>}
-        {row.item && row.item.kind !== 'PURCHASED' && batchError && <div style={{ fontSize:16, color: 'var(--amber, #e8a020)', marginTop: 8 }}>Batch sizes did not load, so Batch is not in the Unit list. Open Wastage again to try again.</div>}
+        {row.item && row.item.kind !== 'PURCHASED' && batchError && <div style={{ fontSize:16, color: 'var(--amber, #e8a020)', marginTop: 8 }}>Batch sizes did not load, so Batch is not in the Unit list. Open {activeWord('Wastage')} again to try again.</div>}
       </div>
 
       {/* Log */}

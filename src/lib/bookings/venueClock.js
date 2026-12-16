@@ -11,6 +11,8 @@
 // callers omit it and get the current instant.
 
 import { buildScheduleCtx } from '../scheduleCtx.js';
+import { getActiveCurrencyCode } from '../currency.js';
+import { localeDateString, localeTimeString, uses12h } from '../../../supabase/functions/_shared/venueDates.js';
 
 export const VENUE_CLOCK_TICK_MS = 30000;
 
@@ -44,7 +46,7 @@ export function ymdLabel(ymd, { long = false } = {}) {
   const opts = long
     ? { timeZone: 'UTC', weekday: 'short', day: '2-digit', month: 'short' }
     : { timeZone: 'UTC', weekday: 'short' };
-  try { return d.toLocaleDateString('en-GB', opts); } catch { return ymd; }
+  try { return localeDateString(d, opts, getActiveCurrencyCode()); } catch { return ymd; }
 }
 
 // The n venue days ending on `endYmd`, oldest first: [{ iso, label }].
@@ -60,6 +62,7 @@ export function daysEnding(endYmd, n = 7) {
 // 'HH:MM:SS' (or 'HH:MM') on the venue's wall clock.
 export function venueClockText(timezone, at, { seconds = true } = {}) {
   const when = at instanceof Date ? at : new Date();
+  if (uses12h(getActiveCurrencyCode())) return localeTimeString(when, { timeZone: timezone || undefined, hour: 'numeric', minute: '2-digit', ...(seconds ? { second: '2-digit' } : {}) }, getActiveCurrencyCode());   // 5.12.313
   try {
     return new Intl.DateTimeFormat('en-GB', {
       timeZone: timezone || 'Europe/London', hour: '2-digit', minute: '2-digit',

@@ -44,6 +44,7 @@ import { isTrainingMode } from '../lib/trainingMode.js';
 import { flushSingleSession, markStandOwned } from '../sync/SessionSync.js';
 import { isSessionClosed } from '../sync/sessionClosure.js';
 import { readServerSessions, mergeServerSessions } from '../lib/bookings/standSessionSync.js';
+import { activeText, activeWord } from '../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const isRealLoc = (id) => !!id && id !== 'loc-demo';
 async function resolveLocationId() {
@@ -930,8 +931,8 @@ export function bookingsSlice(set, get) {
       return {
         ok: false,
         error: moved?.error === 'table_taken'
-          ? `${label} was booked again in the meantime, so it stays cancelled.`
-          : 'Could not check the table just now, so it stays cancelled. Book it again if the guest still wants it.',
+          ? `${label} was booked again in the meantime, so it stays ${activeWord('cancelled')}.`
+          : activeText('Could not check the table just now, so it stays [[cancelled]]. Book it again if the guest still wants it.'),
       };
     },
 

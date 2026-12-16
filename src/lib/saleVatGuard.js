@@ -44,12 +44,13 @@ import { taxForChargedGoods } from './headlessTax.js';
 import { roundVat, TAX_FALLBACK_REASONS, taxFallbackNote, taxFallbacksOf } from './taxRule.js';
 import { venueExpectsRates } from './customerRates.js';
 import { moneyDiscounts } from '../../supabase/functions/_shared/accountingDay.js';
+import { activeTaxText } from './taxWords.js';   // 5.12.313: UK and US words
 
 /** Plain words for staff. Short, no dashes. */
 export const SALE_VAT_WORDS = Object.freeze({
-  refused: 'This sale has no VAT and it could not be worked out from its lines. The sale is kept on this device and will be saved once the VAT rates load.',
-  repaired: 'VAT was filled in from the Back Office item rules before this sale was saved.',
-  defaulted: 'This sale had no lines to tax, so VAT was booked at the venue default rate on the goods. It is flagged in the Tax report.',
+  get refused() { return activeTaxText('This sale has no VAT and it could not be worked out from its lines. The sale is kept on this device and will be saved once the VAT rates load.'); },
+  get repaired() { return activeTaxText('VAT was filled in from the Back Office item rules before this sale was saved.'); },
+  get defaulted() { return activeTaxText('This sale had no lines to tax, so VAT was booked at the venue default rate on the goods. It is flagged in the Tax report.'); },
 });
 
 /** The error a refused save carries: named, so every caller can tell it from a network fault. */

@@ -15,7 +15,7 @@
 
 import { money, getActiveCurrencyCode } from './currency.js';
 import { localeDateString, localeTimeString, localeString } from '../../supabase/functions/_shared/venueDates.js';
-import { receiptOrderType, usWords } from '../../supabase/functions/_shared/venueWords.js';
+import { receiptOrderType, ticketLabel, usWords, venueWord } from '../../supabase/functions/_shared/venueWords.js';
 import { v2ReceiptLines, taxLineLabel, breakdownLabel } from './receiptTax.js';
 import { consolidateReceiptLines } from './receiptLines.js';
 import { lineShow } from './combo.js';
@@ -446,7 +446,8 @@ export function buildKitchenTicketDoc({ table, server, covers, centreName, items
     const isNonTableLabel = / . /.test(table)
       || /^(takeaway|collection|delivery|counter|drive-thru)$/i.test(table)
       || /^(online|kiosk|qr|table|hubrise)\s/i.test(table);
-    b.center().line(isNonTableLabel ? table : `TABLE ${table}`).left();
+    // 5.12.313: "To go . Sam" at a US venue. Tested on the stored label above, so a table stays a table.
+    b.center().line(isNonTableLabel ? ticketLabel(table, venueOf()) : `TABLE ${table}`).left();
   } else {
     b.center().line('WALK-IN').left();
   }
@@ -476,8 +477,8 @@ export function buildKitchenTicketDoc({ table, server, covers, centreName, items
     if (delivery.channel) b.center().bold(true).line(String(delivery.channel).toUpperCase()).bold(false).left();
     if (delivery.collectionCode) b.center().bold(true).doubleBoth().line(`#${delivery.collectionCode}`).normal().left();
     const st = delivery.serviceType === 'delivery' ? 'DELIVERY'
-      : delivery.serviceType === 'collection' ? 'COLLECTION'
-      : delivery.serviceType === 'eat_in' ? 'EAT IN' : 'ORDER';
+      : delivery.serviceType === 'collection' ? venueWord('COLLECTION', venueOf())
+      : delivery.serviceType === 'eat_in' ? venueWord('EAT IN', venueOf()) : 'ORDER';
     // v5.5.850: 3-state: partial channel payments show what's paid vs what to collect.
     // Fence S3 (fix round): a payment being checked prints as that, never "UNPAID, COLLECT".
     b.bold(true).line(`${st}  ·  ${delivery.paymentShort ? 'PAYMENT SHORT, DO NOT CHARGE IN FULL' : delivery.paymentChecking ? 'PAYMENT BEING CHECKED, DO NOT CHARGE' : delivery.paid ? 'PAID' : (Number(delivery.paidAmount) > 0 ? `PART ${money(+delivery.paidAmount)} — COLLECT ${money(+delivery.due)}` : 'UNPAID — COLLECT')}`).bold(false);
@@ -606,7 +607,7 @@ export function buildFireCourseTicketDoc({ table, courseNum, centreName, sentAt 
     // Same non-table-label heuristic as the kitchen ticket: "Takeaway · Sarah" prints as-is,
     // bare "T7" gets "TABLE " prefix.
     const isNonTableLabel = / · /.test(table) || /^(takeaway|collection|delivery|counter|drive-thru)$/i.test(table);
-    b.center().bold(true).doubleBoth().line(isNonTableLabel ? table : `TABLE ${table}`).normal();
+    b.center().bold(true).doubleBoth().line(isNonTableLabel ? ticketLabel(table, venueOf()) : `TABLE ${table}`).normal();
   }
 
   b.lf().center().bold(true).doubleBoth().line(`FIRE COURSE ${courseNum}`).normal();
@@ -687,7 +688,7 @@ export function buildTestPageDoc(info = null, { cols = 42 } = {}) {
    .doubleHeight().line('Tall text').normal()
    .doubleBoth().line('Large').normal()
    .fontB().line('Small font B text').fontA()
-   .center().line('Centred text').left()
+   .center().line(`${venueWord('Centred', venueOf())} text`).left()
    .divider()
    .twoCol('Subtotal', money(12.50))
    .twoCol('Service',  money(1.56))

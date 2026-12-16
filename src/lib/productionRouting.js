@@ -59,11 +59,9 @@ import { ORDER_TYPES, orderTypeKey } from './orderScreen/orderScreenStatus.js';
  */
 export const ORDER_TYPE_KEYS = ORDER_TYPES.map(t => t.key);
 
-const LABEL_BY_KEY = ORDER_TYPES.reduce((acc, t) => { acc[t.key] = t.label; return acc; }, {});
-
-/** 'dine-in' → 'Eat in'. Unknown gives null. */
+/** 'dine-in' → 'Eat in' ('Dine in' at a US venue: the label is read each time, 5.12.313). Unknown gives null. */
 export function orderTypeLabelOf(key) {
-  return LABEL_BY_KEY[key] || null;
+  return ORDER_TYPES.find(t => t.key === key)?.label || null;
 }
 
 /**

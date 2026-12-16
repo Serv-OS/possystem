@@ -71,6 +71,6 @@ test('Back Office: a minus option price is confirmed, never saved by a stray min
   const after = mm.slice(i, i + 700);
   assert.ok(after.includes('onBlur={e=>{'), 'it is checked when the box is left');
   assert.ok(after.includes('if (v >= 0) return;'), 'a normal price is never interrupted');
-  assert.ok(after.includes('takes money OFF the bill'), 'and the question says what a minus price does');
+  assert.ok(after.includes('takes money OFF the [[bill]]'), 'and the question says what a minus price does');
   assert.ok(after.includes('if (!ok) updOpt(opt.id,{price:0});'), 'declined, it goes back to 0');
 });

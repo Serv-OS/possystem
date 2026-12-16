@@ -11,6 +11,9 @@
  *    on time, never negative-late), and only flags red past a small grace.
  */
 
+import { getActiveCurrencyCode } from '../currency.js';
+import { localeTimeString } from '../../../supabase/functions/_shared/venueDates.js';   // 5.12.313: the venue's way
+
 const LATE_GRACE_MIN = 5;
 const TERMINAL_BAD = new Set(['canceled', 'returned', 'failed']);
 
@@ -19,7 +22,7 @@ const pick = (d, snake, camel) => (d == null ? null : (d[snake] != null ? d[snak
 export function fmtTime(iso) {
   if (!iso) return null;
   const d = new Date(iso);
-  return isNaN(d.getTime()) ? null : d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  return isNaN(d.getTime()) ? null : localeTimeString(d, { hour: '2-digit', minute: '2-digit' }, getActiveCurrencyCode());
 }
 
 /** Lifecycle phase derived from the COLUMNS (not just status): so the UI never shows a fake clock. */

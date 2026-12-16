@@ -32,6 +32,7 @@ import { claimWaitlistDevice } from '../../lib/waitlist/waitlistData';
 import { getActiveLocationSync } from '../../lib/supabase';
 // 16 Oct 2026: guest messages, the guest's change and cancel link, the cancellation window.
 import GuestManageSettings from './GuestManageSettings.jsx';
+import { active12h, storedTime } from '../../lib/venueDates.js';   // 5.12.313: the venue's way
 
 const MONO = 'var(--font-mono, ui-monospace, monospace)';
 
@@ -430,7 +431,7 @@ function BookingsList({ userName }) {
           const edited = editedLine(b, fmt);
           return (
             <div key={b.id} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 12px', padding: '8px 12px', borderRadius: 10, background: 'var(--bg2)', border: '1px solid var(--bdr)', opacity: b.status === 'cancelled' ? 0.75 : 1 }}>
-              <span style={{ fontSize: 14, fontWeight: 800, fontFamily: MONO, color: 'var(--t1)', width: 48 }}>{String(b.startTime || '').slice(0, 5)}</span>
+              <span style={{ fontSize: 14, fontWeight: 800, fontFamily: MONO, color: 'var(--t1)', width: active12h() ? 78 : 48 }}>{storedTime(String(b.startTime || '').slice(0, 5))}</span>
               <span style={{ flex: '1 1 160px', minWidth: 0 }}>
                 <span style={{ display: 'block', fontSize: 13, fontWeight: 700, color: 'var(--t1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{bookingName(b)}</span>
                 <span style={{ display: 'block', fontSize: 11, color: 'var(--t4)', fontFamily: MONO, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{b.customer?.phone || b.source || 'host'}</span>

@@ -32,6 +32,7 @@ import { localeDateString, localeTimeString, zoneOr } from '../../lib/venueDates
 // 5.12.123 Combos: a Combo shows with its picks under it and is refunded whole (lib/combo.js).
 import { displayOrder, lineShow, comboUids, isComboParent, COMBO_WORDS } from '../../lib/combo.js';
 import { showPhone } from '../../lib/regionPack';   // 5.12.212: (801) 555-1234 at a US venue
+import { activeOrderType } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 // ── Formatting helpers ──────────────────────────────────────────────
 // timeZone: only passed when several sites are listed, so each row reads on its own site's
@@ -581,7 +582,7 @@ export default function Transactions({ checks: parentChecks = [], fmt: parentFmt
                             {/* Additional info */}
                             <div style={{ marginBottom: 16, fontSize:16, color: 'var(--t2)', lineHeight: 1.8 }}>
                               {c.tableLabel && <div><strong>Table:</strong> {c.tableLabel}</div>}
-                              {c.orderType && <div><strong>Order type:</strong> {c.orderType}</div>}
+                              {c.orderType && <div><strong>Order type:</strong> {activeOrderType(c.orderType)}</div>}
                               {c.covers > 0 && <div><strong>Covers:</strong> {c.covers}</div>}
                               {/* Delivery / collection customer info — fee, address, fulfilment. */}
                               {(() => {

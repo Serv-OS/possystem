@@ -24,6 +24,7 @@ import MenuTranslations from './MenuTranslations';
 import { terminalProcessor } from '../../lib/payments/terminalProcessor.js';
 import { COUNTER_DEFAULT_LABEL, COUNTER_LABEL_MAX, counterLabel, counterLabelToSave } from '../../lib/counterOrder';
 import { foodLawWords } from '../../lib/foodLaw';
+import { activeText, activeWord } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 // v5.8.76 (Peter, 15 Sep 2026): one eat in mode per kiosk, in plain words, the same for both kiosk
 // designs. The stored values are unchanged (lib/kioskFlow.js kioskStartModel explains each).
@@ -31,7 +32,7 @@ const TABLE_MODES = [
   { v: 'either',   label: 'Table plan',          desc: 'Customers pick their table on the table plan. If no tables are set up, they type the number.' },
   { v: 'enter',    label: 'Type a table number', desc: 'Customers type their table number.' },
   { v: 'dispense', label: 'Flag number',         desc: 'Customers take a numbered flag and type its number. It shows as the table number, so staff take the meal to that flag.' },
-  { v: 'none',     label: 'Take away only',      desc: 'No eat in option.' },
+  { v: 'none',     get label() { return activeText('[[Take away]] only'); },      get desc() { return activeText('No [[eat in]] option.'); } },
 ];
 const TABLE_MODES_V2 = TABLE_MODES;
 
@@ -311,41 +312,41 @@ export default function KioskSettings({ kioskId, onBack }) {
           {v2 ? (
             <SectionLg title="Look" desc="How the new kiosk design looks at this kiosk.">
               <div style={{ fontSize: 15, color: 'var(--t3)', lineHeight: 1.45, marginBottom: 14 }}>The new design is a light look for now. A dark theme for the new design is coming next.</div>
-              <FieldLg label="Main colour" hint="Buttons and highlights use this colour. Leave it on the design green if you have no brand colour. The old default orange (#f97316) shows as the design green, so for that orange pick a shade one step away, for example #f97416.">
+              <FieldLg label={activeText('Main [[colour]]')} hint={activeText('Buttons and highlights use this [[colour]]. Leave it on the design green if you have no brand [[colour]]. The old default orange (#f97316) shows as the design green, so for that orange pick a shade one step away, for example #f97416.')}>
                 <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
                   <span aria-hidden="true" style={{ width: 40, height: 40, borderRadius: 10, background: kioskPrimary(draft), border: '1px solid var(--bdr)', flexShrink: 0 }} />
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center', background: 'var(--bg2)', border: '1px solid var(--bdr)', borderRadius: 6, padding: 4, width: 220 }}>
-                    <input type="color" aria-label="Main colour" value={lookColourShown(draft)} onChange={e => setField('kiosk_brand_color', e.target.value)}
+                    <input type="color" aria-label={activeText('Main [[colour]]')} value={lookColourShown(draft)} onChange={e => setField('kiosk_brand_color', e.target.value)}
                       style={{ width: 32, height: 32, border: 0, padding: 0, background: 'transparent', cursor: 'pointer' }} />
-                    <input type="text" aria-label="Main colour code" value={lookColourText(draft)} onChange={e => setField('kiosk_brand_color', e.target.value)}
+                    <input type="text" aria-label={activeText('Main [[colour]] code')} value={lookColourText(draft)} onChange={e => setField('kiosk_brand_color', e.target.value)}
                       style={{ flex: 1, background: 'transparent', border: 0, color: 'var(--t1)', fontSize: 15, fontFamily: 'ui-monospace, monospace', outline: 'none', minWidth: 0 }} />
                   </div>
                   <button type="button" onClick={() => setField('kiosk_brand_color', DESIGN_GREEN)} style={Object.assign({}, btnGhost(), { fontSize: 15 })}>Use the design green</button>
                 </div>
                 {lookColourIsLight(draft) ? (
-                  <div style={{ fontSize: 15, color: 'var(--t2)', marginTop: 8, lineHeight: 1.45 }}>This colour is very light. Text and highlights will use a darker shade so customers can read them.</div>
+                  <div style={{ fontSize: 15, color: 'var(--t2)', marginTop: 8, lineHeight: 1.45 }}>This {activeWord('colour')} is very light. Text and highlights will use a darker shade so customers can read them.</div>
                 ) : null}
               </FieldLg>
               {/* v5.8.78 (Peter, 15 Sep 2026: all the old colour settings on the new design). */}
-              <FieldLg label="Accent colour" hint="Prices on the item screen, Tap for extras and money off amounts use this colour. Leave it empty to use the main colour.">
+              <FieldLg label={activeText('Accent [[colour]]')} hint={activeText('Prices on the item screen, Tap for extras and money off amounts use this [[colour]]. Leave it empty to use the main [[colour]].')}>
                 <OptionalColour
-                  label="Accent colour"
+                  label={activeText('Accent [[colour]]')}
                   value={optionalColourText(draft.kiosk_brand_accent_color, OLD_DEFAULT_ACCENT)}
                   shown={kioskAccent(draft) || kioskPrimary(draft)}
                   onChange={v => setField('kiosk_brand_accent_color', v)}
-                  clearLabel="Use the main colour"
+                  clearLabel={activeText('Use the main [[colour]]')}
                 />
               </FieldLg>
-              <FieldLg label="Background colour" hint="The page colour behind every screen. Use a light colour. Leave it empty for the design cream.">
+              <FieldLg label={activeText('Background [[colour]]')} hint={activeText('The page [[colour]] behind every screen. Use a light [[colour]]. Leave it empty for the design cream.')}>
                 <OptionalColour
-                  label="Background colour"
+                  label={activeText('Background [[colour]]')}
                   value={optionalColourText(draft.kiosk_brand_bg_color, OLD_DEFAULT_BG)}
                   shown={kioskBackground(draft)?.ground || '#EFE4D9'}
                   onChange={v => setField('kiosk_brand_bg_color', v)}
                   clearLabel="Use the design cream"
                 />
                 {kioskBackgroundTooDark(draft) ? (
-                  <div style={{ fontSize: 15, color: 'var(--t2)', marginTop: 8, lineHeight: 1.45 }}>This colour is too dark for the light look, so the kiosk keeps the cream background. Dark backgrounds come with the dark theme.</div>
+                  <div style={{ fontSize: 15, color: 'var(--t2)', marginTop: 8, lineHeight: 1.45 }}>This {activeWord('colour')} is too dark for the light look, so the kiosk keeps the cream background. Dark backgrounds come with the dark theme.</div>
                 ) : null}
               </FieldLg>
               <FieldLg label="Brand name" hint="Shown when there is no logo.">
@@ -375,8 +376,8 @@ export default function KioskSettings({ kioskId, onBack }) {
           ) : null}
 
           {/* ── Theme + button labels ── */}
-          {!v2 && <Section title="Theme & wording" desc="Pick light or dark surface. Customise key buttons with your brand voice.">
-            <Field label="Theme" hint="Dark = white text on dark bg. Light = dark text on light bg. Brand colours still apply on top.">
+          {!v2 && <Section title="Theme & wording" desc={activeText('Pick light or dark surface. [[Customise]] key buttons with your brand voice.')}>
+            <Field label="Theme" hint={activeText('Dark = white text on dark bg. Light = dark text on light bg. Brand [[colours]] still apply on top.')}>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                 {[
                   { v: 'dark',  label: 'Dark',  desc: 'White text, dark surface' },
@@ -411,7 +412,7 @@ export default function KioskSettings({ kioskId, onBack }) {
               <input value={draft.kiosk_brand_name || ''} onChange={e => setField('kiosk_brand_name', e.target.value)} placeholder={device.name} style={inp()} />
             </Field>
 
-            <Field label="Brand colours" hint="Primary drives buttons + accents · Accent is highlights · Background is the dark base">
+            <Field label={activeText('Brand [[colours]]')} hint="Primary drives buttons + accents · Accent is highlights · Background is the dark base">
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
                 <ColorPicker label="Primary"   value={draft.kiosk_brand_color}        onChange={v => setField('kiosk_brand_color', v)} />
                 <ColorPicker label="Accent"    value={draft.kiosk_brand_accent_color} onChange={v => setField('kiosk_brand_accent_color', v)} />
@@ -527,7 +528,7 @@ export default function KioskSettings({ kioskId, onBack }) {
           {/* ── Customer flow ── */}
           <Section title="Customer flow" desc="How customers move through ordering.">
             {v2 ? (
-              <FieldLg label="Eat in and tables">
+              <FieldLg label={activeText('[[Eat in]] and tables')}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   {TABLE_MODES_V2.map(opt => (
                     <label key={opt.v} style={{ display: 'flex', gap: 10, padding: '10px 12px', background: 'var(--bg2)', border: '1.5px solid ' + (draft.kiosk_table_mode === opt.v ? 'var(--acc)' : 'var(--bdr)'), borderRadius: 8, cursor: 'pointer' }}>
@@ -537,7 +538,7 @@ export default function KioskSettings({ kioskId, onBack }) {
                   ))}
                 </div>
               </FieldLg>
-            ) : <Field label="Eat-in / table mode">
+            ) : <Field label={activeText('[[Eat-in]] / table mode')}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {TABLE_MODES.map(opt => (
                   <label key={opt.v} style={{ display: 'flex', gap: 10, padding: '10px 12px', background: 'var(--bg2)', border: '1.5px solid ' + (draft.kiosk_table_mode === opt.v ? 'var(--acc)' : 'var(--bdr)'), borderRadius: 8, cursor: 'pointer' }}>
@@ -598,7 +599,7 @@ export default function KioskSettings({ kioskId, onBack }) {
                     checked={draft.kiosk_sms_enabled === true}
                     onChange={v => setField('kiosk_sms_enabled', v)}
                     title="Text me when it's ready"
-                    desc="Customers who collect their order (take away, or eat in with no table number) can add their mobile number to get one text when it is ready. This is separate from points."
+                    desc={activeText('Customers who [[collect]] their order ([[take away]], or [[eat in]] with no table number) can add their mobile number to get one text when it is ready. This is separate from points.')}
                   />
                 ) : null}
                 <LargeToggleRow
@@ -753,8 +754,8 @@ function DesignPreview({ draft, deviceName }) {
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 14 }}>
         <div style={{ fontSize: 20, fontWeight: 800, lineHeight: 1.05, letterSpacing: '-0.03em' }}>Where are you eating today?</div>
         <div style={{ display: 'grid', gridTemplateColumns: `repeat(${(draft.kiosk_table_mode === 'none' ? 1 : 2) + (draft.kiosk_counter_collect === true ? 1 : 0)}, minmax(0, 1fr))`, gap: 8 }}>
-          {draft.kiosk_table_mode !== 'none' ? <div style={tile}><span style={{ width: 22, height: 22, borderRadius: 999, border: `2px solid ${primary}` }} /><span style={{ fontSize: 15, fontWeight: 800 }}>Eat in</span></div> : null}
-          <div style={tile}><span style={{ width: 22, height: 22, borderRadius: 6, border: `2px solid ${primary}` }} /><span style={{ fontSize: 15, fontWeight: 800 }}>Take away</span></div>
+          {draft.kiosk_table_mode !== 'none' ? <div style={tile}><span style={{ width: 22, height: 22, borderRadius: 999, border: `2px solid ${primary}` }} /><span style={{ fontSize: 15, fontWeight: 800 }}>{activeWord('Eat in')}</span></div> : null}
+          <div style={tile}><span style={{ width: 22, height: 22, borderRadius: 6, border: `2px solid ${primary}` }} /><span style={{ fontSize: 15, fontWeight: 800 }}>{activeWord('Take away')}</span></div>
           {draft.kiosk_counter_collect === true ? <div style={tile}><span style={{ width: 22, height: 22, borderRadius: 6, border: `2px solid ${primary}` }} /><span style={{ fontSize: 15, fontWeight: 800 }}>{counterLabel(draft.kiosk_label_counter_collect)}</span></div> : null}
         </div>
       </div>
@@ -832,21 +833,21 @@ function ToggleRow({ checked, onChange, title, desc }) {
 // venue's own words, booked as eat in with no table (dine in tax), collected at the counter.
 function CounterCollectRow({ v2, ready, draft, setField }) {
   if (!ready) {
-    return <div style={{ fontSize: v2 ? 15 : 12, color: 'var(--t3)', lineHeight: 1.45 }}>Counter collect needs the database update 20261028a first.</div>;
+    return <div style={{ fontSize: v2 ? 15 : 12, color: 'var(--t3)', lineHeight: 1.45 }}>{activeWord('Counter collect')} needs the database update 20261028a first.</div>;
   }
   const on = draft.kiosk_counter_collect === true;
-  const desc = 'A third button next to Eat in and Take away. The customer orders, pays and collects at the counter. Taxed as eat in, no table. If they add their mobile, the text says their order is ready to collect at the counter.';
+  const desc = activeText('A third button next to [[Eat in]] and [[Take away]]. The customer orders, pays and [[collects]] at the counter. Taxed as [[eat in]], no table. If they add their mobile, the text says their order is ready to [[collect]] at the counter.');
   const Row = v2 ? LargeToggleRow : ToggleRow;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <Row checked={on} onChange={(val) => setField('kiosk_counter_collect', val)} title="Counter collect" desc={desc} />
+      <Row checked={on} onChange={(val) => setField('kiosk_counter_collect', val)} title={activeWord('Counter collect')} desc={desc} />
       {on ? (
         <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: v2 ? 15 : 12, color: 'var(--t2)' }}>
           Words on the button
           <input value={draft.kiosk_label_counter_collect || ''} maxLength={COUNTER_LABEL_MAX}
             placeholder={COUNTER_DEFAULT_LABEL}
             onChange={(e) => setField('kiosk_label_counter_collect', e.target.value)} style={inp()} />
-          <span style={{ fontSize: v2 ? 14 : 11, color: 'var(--t3)' }}>Exactly what customers see, for example Collect at counter. Blank shows {COUNTER_DEFAULT_LABEL}.</span>
+          <span style={{ fontSize: v2 ? 14 : 11, color: 'var(--t3)' }}>Exactly what customers see, for example {activeWord('Collect')} at counter. Blank shows {COUNTER_DEFAULT_LABEL}.</span>
         </label>
       ) : null}
     </div>

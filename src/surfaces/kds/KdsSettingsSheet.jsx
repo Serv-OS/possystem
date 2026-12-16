@@ -7,6 +7,7 @@ import { useState, useEffect } from 'react';
 import { KDS_TYPES, KDS_TYPE_KEYS, KDS_STATUS } from '../../lib/kds/kdsTicket';
 import { KDS_TOGGLES, clampThresholds, matchManagerPin, isManagerStaff, THRESHOLD_MAX } from '../../lib/kds/kdsSettings';
 import { C, SANS, MONO, chip, monoLabel } from './kdsStyles';
+import { activeWord, activeWordsIn } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 function Toggle({ label, sub, on, onToggle }) {
   return (
@@ -99,20 +100,20 @@ export function KdsSettingsSheet({ settings, onChange, onClose, saveNote }) {
 
           <div style={{ ...monoLabel, padding: '18px 0 6px' }}>ON THE TICKET</div>
           {KDS_TOGGLES.map(([k, label, sub]) => (
-            <Toggle key={k} label={label} sub={sub} on={settings.show[k]} onToggle={() => toggle(k)} />
+            <Toggle key={k} label={label} sub={activeWordsIn(sub, ['colour'])} on={settings.show[k]} onToggle={() => toggle(k)} />
           ))}
 
           <div style={{ ...monoLabel, padding: '26px 0 6px' }}>BUMPING</div>
           <Toggle label="Bump when every item is ticked" sub="Off: the ticket stays up until someone presses Bump" on={settings.autoBumpWhenAllTicked === true} onToggle={() => set({ autoBumpWhenAllTicked: !(settings.autoBumpWhenAllTicked === true) })} />
 
           <div style={{ ...monoLabel, padding: '26px 0 6px' }}>TIME THRESHOLDS</div>
-          <div style={{ font: `400 14px/1.4 ${SANS}`, color: C.meta2, paddingBottom: 4 }}>Minutes since the order fired before the timer changes colour.</div>
+          <div style={{ font: `400 14px/1.4 ${SANS}`, color: C.meta2, paddingBottom: 4 }}>Minutes since the order fired before the timer changes {activeWord('colour')}.</div>
           <ThresholdRow from={KDS_STATUS.ok} to={KDS_STATUS.caution} label="Green → Orange" sub="Order is running behind"
             value={settings.caution} onChange={(v) => setThreshold('caution', v)} />
           <ThresholdRow from={KDS_STATUS.caution} to={KDS_STATUS.late} label="Orange → Red" sub="Order is late, escalate"
             value={settings.late} onChange={(v) => setThreshold('late', v)} />
 
-          <div style={{ ...monoLabel, padding: '26px 0 10px' }}>COLOUR CARDS BY</div>
+          <div style={{ ...monoLabel, padding: '26px 0 10px' }}>{activeWord('COLOUR')} CARDS BY</div>
           <div style={{ display: 'flex', gap: 10 }}>
             <button type="button" style={chip(settings.colour === 'type')} onClick={() => set({ colour: 'type' })}>Order type</button>
             <button type="button" style={chip(settings.colour === 'status')} onClick={() => set({ colour: 'status' })}>Time status</button>
@@ -124,7 +125,7 @@ export function KdsSettingsSheet({ settings, onChange, onClose, saveNote }) {
             <button type="button" style={chip(settings.density === 'compact')} onClick={() => set({ density: 'compact' })}>Compact</button>
           </div>
 
-          <div style={{ ...monoLabel, padding: '26px 0 10px' }}>ORDER TYPE COLOURS</div>
+          <div style={{ ...monoLabel, padding: '26px 0 10px' }}>ORDER TYPE {activeWord('COLOURS')}</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             {KDS_TYPE_KEYS.map(k => (
               <div key={k} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '9px 0' }}>

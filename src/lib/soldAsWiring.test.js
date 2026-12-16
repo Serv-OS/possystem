@@ -136,11 +136,11 @@ test('the kiosk basket: a line not sold on the new order type is taken out, the 
 
 test('the POS: greyed tile, the words on a tap, the switch refused, and one guard where every line is added', () => {
   const pos = read('../surfaces/POSSurface.jsx');
-  assert.match(pos, /if \(!isSoldAs\(item, orderType, rawItems\)\) \{ showToast\(notSoldAsWords\(item, orderType\), 'error'\); return; \}/);
+  assert.match(pos, /if \(!isSoldAs\(item, orderType, rawItems\)\) \{ showToast\(notSoldAsWords\(item, orderType, activeWord\), 'error'\); return; \}/);
   assert.match(pos, /const notForType = !is86 && !isSoldAs\(item, orderType, rawItems\);/);
   assert.match(pos, /\.\.\.\(notForType \? \{ opacity:\.42, filter:'grayscale\(\.85\)' \} : \{\}\)/);
   assert.match(pos, /data-testid="pos-not-sold-as"/);
-  assert.match(pos, /const stuck = linesNotSoldAs\(items, t, rawItems\);\s+if \(stuck\.length\) \{ showToast\(switchBlockedWords\(stuck, t\), 'error'\); return false; \}/);
+  assert.match(pos, /const stuck = linesNotSoldAs\(items, t, rawItems\);\s+if \(stuck\.length\) \{ showToast\(switchBlockedWords\(stuck, t, activeWord\), 'error'\); return false; \}/);
   assert.match(pos, /if \(handleTypeChange\(answers\.orderType\) === false\) return;/, 'the order details pop up stops too');
   const store = read('../store/index.js');
   assert.match(store, /const _soldAsType = activeTableId \? 'dine-in' : _currentOrderType;/);
@@ -165,7 +165,7 @@ test('both kiosk designs: not shown for the order type, never added', () => {
 test('online ordering and QR: not listed, not added, and taken out when the order type changes', () => {
   const online = read('../surfaces/online/OnlineSurface.jsx');
   assert.match(online, /if \(!isSoldAs\(i, priceType, items\)\) return false;/);
-  assert.match(online, /if \(!isSoldAs\(item, priceType, items\)\) \{ alert\(`Sorry, \$\{notSoldAsWords\(item, priceType\)\}`\); return; \}/);
+  assert.match(online, /if \(!isSoldAs\(item, priceType, items\)\) \{ alert\(`Sorry, \$\{notSoldAsWords\(item, priceType, activeWord\)\}`\); return; \}/);
   assert.match(online, /\|\| !isSoldAs\(row, isQr \? 'dine-in' : orderType, byId\);/);
 });
 

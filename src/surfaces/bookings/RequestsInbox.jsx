@@ -20,11 +20,12 @@ import { loadRequests, acceptRequest, declineRequest } from '../../lib/bookings/
 import { requestAlert } from '../../lib/bookings/requestAlerts.js';
 import { DECLINE_DEFAULT } from '../../../supabase/functions/_shared/bookingHost.js';
 import { showPhone } from '../../lib/regionPack';   // 5.12.212: (801) 555-1234 at a US venue
+import { localeDateString, storedTime } from '../../lib/venueDates.js';   // 5.12.313: the venue's way
 
 const POLL_MS = 45000;
 const sayDate = (d) => {
   if (!d) return 'no date given';
-  try { return new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }); } catch { return d; }
+  try { return localeDateString(new Date(`${d}T12:00:00`), { weekday: 'short', day: 'numeric', month: 'short' }); } catch { return d; }
 };
 
 export default function RequestsInbox({ bar = false }) {
@@ -77,8 +78,8 @@ export default function RequestsInbox({ bar = false }) {
     const out = await acceptRequest(r.id, { by: operator });
     setBusy(null);
     if (out?.ok) {
-      setNote({ id: r.id, ok: true, text: `Booked ${r.name} on ${out.table || 'a table'} at ${out.time} on ${sayDate(out.date)}. The guest gets the confirmation.` });
-      showToast?.(`Request booked: ${r.name}, ${out.time} ${sayDate(out.date)}`, 'success');
+      setNote({ id: r.id, ok: true, text: `Booked ${r.name} on ${out.table || 'a table'} at ${storedTime(out.time)} on ${sayDate(out.date)}. The guest gets the confirmation.` });
+      showToast?.(`Request booked: ${r.name}, ${storedTime(out.time)} ${sayDate(out.date)}`, 'success');
       const st = useStore.getState();
       if (!st.bookingsDate || st.bookingsDate === out.date) st.loadBookingsFromDB?.(null, st.bookingsDate || out.date);
       refresh();
@@ -141,7 +142,7 @@ export default function RequestsInbox({ bar = false }) {
                   </span>
                 </div>
                 <div style={{ fontSize: 13.5, fontWeight: 700, marginTop: 4, fontFamily: 'var(--font-mono)' }}>
-                  {r.party} guests · {sayDate(r.date)}{r.time ? ` · ${r.time}` : ''}
+                  {r.party} guests · {sayDate(r.date)}{r.time ? ` · ${storedTime(r.time)}` : ''}
                 </div>
                 {r.phone && <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 2, fontFamily: 'var(--font-mono)' }}>{showPhone(r.phone)}{r.email ? ` · ${r.email}` : ''}</div>}
                 {r.note && <div style={{ fontSize: 12.5, color: 'var(--t2)', marginTop: 6, lineHeight: 1.4 }}>{r.note}</div>}

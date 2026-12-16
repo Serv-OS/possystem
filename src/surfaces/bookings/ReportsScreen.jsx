@@ -17,6 +17,7 @@ import { loadBookingsRange, loadCapturedMinorByBooking } from '../../lib/booking
 import { mono, tintBg, money, EmptyNote } from './bits.jsx';
 import { useVenueClock } from './useVenueClock.js';
 import { daysEnding } from '../../lib/bookings/venueClock.js';
+import { activeText } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const CHART_H = 150;   // bar area inside the ~170px chart body
 
@@ -163,7 +164,7 @@ export default function ReportsScreen() {
 
       {/* KPI cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10, marginBottom: 16 }}>
-        <Kpi k="Covers this week" v={stats.covers} s="non-cancelled bookings" />
+        <Kpi k="Covers this week" v={stats.covers} s={activeText('[[non-cancelled]] bookings')} />
         <Kpi k="No-show rate" v={`${stats.noShowPct.toFixed(1)}%`} s={`${stats.noShows} of ${stats.total} bookings`} col={stats.noShowPct > 5 ? 'var(--red)' : undefined} />
         <Kpi k="Deposits & prepay" v={paid === 'failed' ? 'Not visible' : money(stats.committed, 2)} s={paid === 'failed' ? 'card payments could not be read here' : paid === null ? 'reading card payments…' : 'taken by card at booking'} col="var(--grn)" />
         <Kpi k="Package revenue" v={paid === 'failed' ? 'Not visible' : money(stats.prepay, 2)} s="prepaid packages, taken by card" col="var(--grn)" />

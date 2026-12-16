@@ -10,6 +10,8 @@
 // supabase/functions/_shared/readerTipHeal.ts) while anything else alerts a manager. A job
 // whose processor is not known (an old read) gets the plain "a manager checks" line.
 
+import { activeText } from '../venueWords.js';   // 5.12.313: UK and US words
+
 const SYMBOLS = { GBP: '£', USD: '$', EUR: '€' };
 
 /** Minor units as a person reads them, in the job's own currency. */
@@ -28,11 +30,11 @@ export const MISMATCH_WHERE = 'Back Office, Card readers, Payments that need che
  * @returns {{ title: string, body: string }}
  */
 export function amountMismatchCopy({ reportedMinor = null, billMinor = null, currency = 'GBP', processor = null } = {}) {
-  const title = 'Card amount differs from the bill';
+  const title = activeText('Card amount differs from the [[bill]]');
   const figures = reportedMinor != null && billMinor != null && Number(reportedMinor) !== Number(billMinor);
   const first = figures
-    ? `The card machine took ${formatMinor(reportedMinor, currency)} and the bill was ${formatMinor(billMinor, currency)}.`
-    : 'The card machine took a different amount from the bill.';
+    ? activeText(`The card machine took ${formatMinor(reportedMinor, currency)} and the [[bill]] was ${formatMinor(billMinor, currency)}.`)
+    : activeText('The card machine took a different amount from the [[bill]].');
   // v5.11.16 review: the card machine took LESS than the bill (a short report). The
   // sale is still booked at the bill amount, so "do not take payment again" would
   // leave the rest uncollected: say what is still owed instead.
@@ -40,11 +42,11 @@ export function amountMismatchCopy({ reportedMinor = null, billMinor = null, cur
     const owed = formatMinor(Number(billMinor) - Number(reportedMinor), currency);
     return {
       title,
-      body: `${first} ${owed} is still owed. Take it another way and tell a manager: the sale is recorded at the bill amount `
+      body: activeText(`${first} ${owed} is still owed. Take it another way and tell a manager: the sale is recorded at the [[bill]] amount `)
         + `as if the card paid it all, and a manager corrects it in ${MISMATCH_WHERE}.`,
     };
   }
-  const booked = 'The sale is recorded automatically at the bill amount, so do not take payment again.';
+  const booked = activeText('The sale is recorded automatically at the [[bill]] amount, so do not take payment again.');
   const next = processor === 'adyen'
     ? `If the difference is a tip it is added to this sale by itself; otherwise a manager is alerted in ${MISMATCH_WHERE}.`
     : `A manager checks the difference in ${MISMATCH_WHERE}.`;

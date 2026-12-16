@@ -16,6 +16,7 @@ import { useStore } from '../../store';
 import { Sx } from './MShellStyles';
 import { Icon } from '../../components/ServOSIcons';
 import { activeCountry, activeRegionPack } from '../../lib/regionPack';   // 5.12.57: phone example follows the venue
+import { activeOrderType, activeText } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 export default function MCustomerCapture({ orderType, onContinue, onSkip: skipProp, onBack: backProp }) {
   const { customer, setCustomer, searchCustomers, searchCustomersLive, autoJoinCustomerByEmail, showToast, showDelayedToast } = useStore();
@@ -125,7 +126,7 @@ export default function MCustomerCapture({ orderType, onContinue, onSkip: skipPr
         <button onClick={onBack} style={Sx.iconBtn} aria-label="Back">←</button>
         <div style={{ flex:1, minWidth:0 }}>
           <div style={Sx.hTitle}>Customer details</div>
-          <div style={Sx.hSub}>{isDriveThru ? 'DRIVE THRU' : (orderType || '').toUpperCase()} order</div>
+          <div style={Sx.hSub}>{isDriveThru ? 'DRIVE THRU' : (activeOrderType(orderType) || '').toUpperCase()} order</div>
         </div>
         {!needsCustomer && (
           <button onClick={onSkip} style={{
@@ -192,7 +193,7 @@ export default function MCustomerCapture({ orderType, onContinue, onSkip: skipPr
             <Field label="Delivery address" required error={errors.address}>
               <textarea
                 value={address} onChange={(e) => setAddress(e.target.value.slice(0, 240))}
-                placeholder="House, street, town, postcode"
+                placeholder={activeText('House, street, town, [[postcode]]')}
                 style={{ ...inputStyle, minHeight:64, resize:'vertical' }}/>
             </Field>
           )}
