@@ -28,9 +28,12 @@
 //   RECEIPT_EMAIL_FROM (defaults to 'hello@posup.co.uk')
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { toE164 as regionE164, withStopWords } from '../_shared/regionPack.js';
+import { toE164 as regionE164 } from '../_shared/regionPack.js';
+import { withStopWords, regionOf } from '../_shared/regionPack.js';
+import { venueWord } from '../_shared/venueWords.js';
 import { logSms } from '../_shared/smsLog.js';
-import { smsFrom } from '../_shared/smsSender.ts';
+import { usTextAllowed, US_TEXT_WORDS } from '../_shared/usTexts.js';
+import { smsFrom, SMS_FROM_US } from '../_shared/smsSender.ts';
 import { resolveSenderFrom, callerCanBrandForLocation, type Sender } from '../_shared/sending-domain.ts';
 import { resolveAndRender } from '../_shared/template-resolver.ts';
 import { wrapInEmailHtml } from '../_shared/template-resolver.ts';
@@ -84,6 +87,8 @@ async function sendSms(to: string, message: string, currency?: string | null): P
   const from = smsFrom(currency ?? null, to) || TWILIO_FROM;
   const out: SmsResult = { ok: false, from: from || '', sid: null, segments: null, error: null };
   if (!TWILIO_SID || !TWILIO_TOKEN || !from || !to) return { ...out, error: 'texting is not set up' };
+  // the US number is registered for online order texts only
+  if (!usTextAllowed({ from, usFrom: SMS_FROM_US, type: 'welcome' })) return { ...out, error: US_TEXT_WORDS };
   try {
     const url = `https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SID}/Messages.json`;
     const res = await fetch(url, {
@@ -207,7 +212,7 @@ Deno.serve(async (req) => {
     const e164 = toE164(customer.phone, loc?.currency ?? null);
 
     // Resolve template: custom → default from message-types registry
-    const rendered = await resolveAndRender(company_id, 'loyalty_welcome', 'sms', mergeData);
+    const rendered = await resolveAndRender(company_id, 'loyalty_welcome', 'sms', mergeData, { country: regionOf(loc) });
     // An empty {{portal_url}} never leaves a dangling "View your account:" line (v5.9.85).
     const smsMsg = dropEmptyLinkLines(rendered?.body || `Hi ${firstName || 'there'}! Welcome to ${venueName}! You're now earning loyalty points on every order.`);
 
@@ -225,7 +230,7 @@ Deno.serve(async (req) => {
 
   // ── 5. Send email (uses custom template if operator edited it) ─────
   if (customer.email) {
-    const rendered = await resolveAndRender(company_id, 'loyalty_welcome', 'email', mergeData);
+    const rendered = await resolveAndRender(company_id, 'loyalty_welcome', 'email', mergeData, { country: regionOf(loc) });
 
     let subject: string;
     let html: string;
@@ -237,7 +242,7 @@ Deno.serve(async (req) => {
       // Hardcoded fallback — should never hit if message-types.ts is up to date
       subject = `Welcome to ${venueName}!`;
       html = wrapInEmailHtml(
-        `Hi ${firstName || 'there'},\n\nThanks for joining the ${venueName} loyalty programme! Earn points on every order, unlock rewards, and track gift cards.\n\n${portalUrl ? `View your account: ${portalUrl}` : ''}`,
+        `Hi ${firstName || 'there'},\n\nThanks for joining the ${venueName} loyalty ${venueWord('programme', loc)}! Earn points on every order, unlock rewards, and track gift cards.\n\n${portalUrl ? `View your account: ${portalUrl}` : ''}`,
         { venueName },
       );
     }

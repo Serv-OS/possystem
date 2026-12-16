@@ -56,10 +56,13 @@ import VatGateNotice from './VatGateNotice';
 import { creditDiscounts } from '../../lib/taxBasis';
 import { breakdownIsExclusive, taxTermFor } from '../../lib/receiptTax';   // v5.7.34: rate-null guards + VAT/Sales Tax wording
 import { money, venueCurrency } from '../../lib/currency';
+import { checkoutPhone } from '../../lib/online/checkoutPhone';   // 5.12.309: optional on a US pickup
 import { activeRegionPack } from '../../lib/regionPack';   // 5.12.57: phone example follows the venue
 import { orderTypeChip, tipModuleFor } from '../../lib/counterOrder';
 import { Icon } from '../../components/ServOSIcons';
 import { eligibleMatcher, eligibleItemNames, eligibleOrderLines } from '../../lib/loyaltyMenuMatch';
+import { venueText, venueWord } from '../../lib/venueWords';   // 5.12.310: UK and US words
+import { taxText } from '../../lib/taxWords';
 
 const FUNCTIONS_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1`;
 
@@ -425,9 +428,12 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
 
   const isDelivery = orderType === 'delivery';
   const fmtMinor = (m) => money(m / 100);
+  // 5.12.309: whether the Phone box is needed and what it sends, one rule (lib/online/checkoutPhone.js).
+  const phoneRule = useMemo(() => checkoutPhone({ phone, venue: location, isDelivery }), [phone, location, isDelivery]);
+  const [phoneLeft, setPhoneLeft] = useState(false);   // the guest has left the box: say if it cannot be read
   const valid = useMemo(() => {
     if (!name.trim()) return false;
-    if (!/^\+?[0-9 ]{7,}$/.test(phone)) return false;
+    if (!phoneRule.ok) return false;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return false;
     if (isDelivery && (!address1.trim() || !postcode.trim())) return false;
     // v5.5.648: block delivery checkout if we have a quote result and it's not deliverable
@@ -437,7 +443,7 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
     if (isDelivery && deliveryQuote && deliveryQuote.belowMinimum) return false;
     if (timeMode === 'scheduled' && !slot) return false;
     return true;
-  }, [name, phone, email, address1, postcode, isDelivery, timeMode, slot, deliveryQuote]);
+  }, [name, phoneRule, email, address1, postcode, isDelivery, timeMode, slot, deliveryQuote]);
 
   // Compose order ref + customer + items + collection ISO once details are valid.
   // Used by both the card payment's reference and the post-payment order_queue write.
@@ -484,7 +490,7 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
     const { checkId } = orderIdsRef.current;
     const customer = {
       name: name.trim(),
-      phone: phone.replace(/\s+/g, ''),
+      phone: phoneRule.send,   // '' on a US pickup with no number: no text is sent
       email: email.trim(),
       paid: true,   // v5.5.658: online orders are paid before they hit the queue — stamp it so the POS opens them READ-ONLY (never re-charges). Survives in the order_queue.customer jsonb.
       ...(isDelivery ? { address: { line1: address1.trim(), postcode: postcode.trim().toUpperCase(), ...(deliveryGeo ? { lat: deliveryGeo.lat, lng: deliveryGeo.lng } : {}) } } : {}),
@@ -555,11 +561,11 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
       if (block) { setError(block); return; }
       const missing = [];
       if (!name.trim()) missing.push('name');
-      if (!/^\+?[0-9 ]{7,}$/.test(phone)) missing.push('phone number');
+      if (!phoneRule.ok && !phoneRule.problem) missing.push('phone number');
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) missing.push('email');
       if (isDelivery && !address1.trim()) missing.push('delivery address');
       if (isDelivery && !postcode.trim()) missing.push('postcode');
-      setError(missing.length ? `Please enter your ${missing.join(', ')}` : 'Please complete all required fields.');
+      setError(missing.length ? `Please enter your ${missing.join(', ')}` : phoneRule.problem ? `${phoneRule.problem}.` : 'Please complete all required fields.');
       return;
     }
     setError('');
@@ -690,7 +696,7 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
         setGiftCode('');
         return true;
       }
-      promoRefusalRef.current = promoRefusalWords(j, money);
+      promoRefusalRef.current = promoRefusalWords(j, money, location);
       return false;
     } catch {
       return false;
@@ -745,7 +751,7 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
       // Short codes can't be gift cards (16 chars) — try promo directly.
       if (clean.length < 16) {
         if (await tryPromoCode(typedPromoCode(giftCode))) return;
-        throw new Error(promoRefusalRef.current || 'Code not recognised');
+        throw new Error(promoRefusalRef.current || venueText('Code not [[recognised]]', location));
       }
       const token = await getAuthToken();
       const baseUrl = import.meta.env.VITE_SUPABASE_URL;
@@ -758,7 +764,7 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
       if (!res.ok || j.error) {
         // Not a gift card — try the same code as a promo before erroring.
         if (!promoApplied && await tryPromoCode(typedPromoCode(giftCode))) return;
-        throw new Error(j.error === 'Card not found' ? (promoRefusalRef.current || 'Code not recognised') : (j.error || `HTTP ${res.status}`));
+        throw new Error(j.error === 'Card not found' ? (promoRefusalRef.current || venueText('Code not [[recognised]]', location)) : (j.error || `HTTP ${res.status}`));
       }
       if (j.status !== 'active') throw new Error(`Card is ${j.status}`);
       if (j.balance <= 0) throw new Error('Card has zero balance');
@@ -877,9 +883,9 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
   const startPayment = async () => {
     // 8 Oct 2026 (VAT audit): no payment while this venue's tax rates are not loaded, and never a
     // card charged for a sale the page cannot book with its VAT (publicCheckTaxFields throws).
-    if (vatGate) { setError(vatGate.message); setStep('details'); return; }
+    if (vatGate) { setError(taxText(vatGate.message, location)); setStep('details'); return; }
     try { publicCheckTaxFields(chargedTaxBreakdown, { hasTaxConfig, goods: subtotal }); }
-    catch (e) { setError(e?.message || 'Could not work out the VAT. Try again.'); setStep('details'); return; }
+    catch (e) { setError(taxText(e?.message || 'Could not work out the VAT. Try again.', location)); setStep('details'); return; }
     const gate = deliveryGateError();
     if (gate) { setError(gate); setStep('details'); return; }
     // Adyen (slice 1a): the Drop-in creates its own session — advance to pay.
@@ -1131,9 +1137,9 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
   // ── Gift-only payment (no card) ───────────────────────────────────────
   const onGiftOnlyPayment = async () => {
     // 8 Oct 2026: this path books a check too (paid by gift card or reward): same gate as a card.
-    if (vatGate) { setError(vatGate.message); setStep('details'); return; }
+    if (vatGate) { setError(taxText(vatGate.message, location)); setStep('details'); return; }
     try { publicCheckTaxFields(chargedTaxBreakdown, { hasTaxConfig, goods: subtotal }); }
-    catch (e) { setError(e?.message || 'Could not work out the VAT. Try again.'); setStep('details'); return; }
+    catch (e) { setError(taxText(e?.message || 'Could not work out the VAT. Try again.', location)); setStep('details'); return; }
     const gate = deliveryGateError();
     if (gate) { setError(gate); setStep('details'); return; }
     try {
@@ -1599,7 +1605,7 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
               {step === 'pay' ? 'Payment' : step === 'rewards' ? 'Rewards' : step === 'gift' ? 'Gift Card' : 'Checkout'}
             </div>
             <div style={{ fontSize: 12, color: muted, marginTop: 2 }}>
-              {orderTypeChip(orderType, { counterLabel }).label} · {linesWithoutPicks(cart).length} item{linesWithoutPicks(cart).length === 1 ? '' : 's'} · {money(subtotal)}
+              {orderTypeChip(orderType, { counterLabel, venue: location }).label} · {linesWithoutPicks(cart).length} item{linesWithoutPicks(cart).length === 1 ? '' : 's'} · {money(subtotal)}
               {autoDiscountMinor > 0 ? ` · Offers -${money((autoDiscountMinor / 100))}` : ''}
               {giftApplied ? ` · Gift card -${money((giftApplied.applied / 100))}` : ''}
               {promoApplied ? ` · ${promoApplied.code} -${money((promoAppliedMinor / 100))}` : ''}
@@ -1968,9 +1974,10 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
           <SectionTitle>Your details</SectionTitle>
           <Field label="Name" value={name} onChange={setName} placeholder="Full name" required theme={theme} cardBdr={cardBdr} inputBg={inputBg}/>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-            <Field label="Phone" value={phone} onChange={setPhone} placeholder={addressCountry(location) === 'us' ? activeRegionPack().phoneFormat : '07700 900000'} type="tel" required theme={theme} cardBdr={cardBdr} inputBg={inputBg}/>
+            <Field label={phoneRule.required ? 'Phone' : 'Phone (optional)'} value={phone} onChange={setPhone} onBlur={() => setPhoneLeft(true)} placeholder={addressCountry(location) === 'us' ? activeRegionPack().phoneFormat : '07700 900000'} type="tel" required={phoneRule.required} theme={theme} cardBdr={cardBdr} inputBg={inputBg}/>
             <Field label="Email" value={email} onChange={setEmail} placeholder="you@example.com" type="email" required theme={theme} cardBdr={cardBdr} inputBg={inputBg}/>
           </div>
+          {phoneLeft && phoneRule.problem && <div role="alert" style={{ fontSize: 13, fontWeight: 600, color: '#ef4444', marginTop: -8 }}>{phoneRule.problem}.</div>}
           <SmsConsentNote venue={location} venueName={location?.name} about="order" style={{ marginTop: -4, marginBottom: 10 }} />
           {/* v5.5.243: Loyalty member detection hint */}
           {loyaltyHint && !loyaltyHintDismissed && !loyalty?.verified && (
@@ -2024,7 +2031,7 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
           {isDelivery && deliveryQuote?.belowMinimum && (
             <div style={{ background: '#fffbeb', border: '1.5px solid #f59e0b', borderRadius: 12, padding: '12px 14px', color: '#92400e', fontSize: 13.5, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 10, margin: '4px 0' }}>
               <Icon name="warn" size={18} />
-              <span>Minimum order for delivery is {deliveryQuote.minOrderMinor != null ? money(deliveryQuote.minOrderMinor / 100) : ''}. Add {money(Math.max(0, ((deliveryQuote.minOrderMinor || 0) - discountedSubtotalMinor) / 100))} more, or switch to collection.</span>
+              <span>Minimum order for delivery is {deliveryQuote.minOrderMinor != null ? money(deliveryQuote.minOrderMinor / 100) : ''}. Add {money(Math.max(0, ((deliveryQuote.minOrderMinor || 0) - discountedSubtotalMinor) / 100))} more, or switch to {venueWord('collection', location)}.</span>
             </div>
           )}
           <Field label="Notes (optional)" value={notes} onChange={setNotes} placeholder="Buzzer / leave at door / dietary…" theme={theme} cardBdr={cardBdr} inputBg={inputBg}/>
@@ -2037,7 +2044,7 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
               background: inputBg, border: `1.5px solid ${cardBdr}`, borderRadius: 12,
               padding: '11px 14px', fontSize: 13, fontWeight: 600, lineHeight: 1.5,
             }}>
-              <Icon name="bolt" size={14} style={{ display: 'inline-block', verticalAlign: '-0.15em', marginRight: 6 }} />As soon as it's ready, about {leadMin} min. We'll text you when it's ready to collect at the counter.
+              <Icon name="bolt" size={14} style={{ display: 'inline-block', verticalAlign: '-0.15em', marginRight: 6 }} />As soon as it's ready, about {leadMin} min. {venueText("We'll text you when it's ready to [[collect]] at the counter.", location)}
             </div>
           ) : orderAheadOnly ? (
             <div style={{
@@ -2102,7 +2109,7 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
             {chargedTaxBreakdown.totalTax > 0 && chargedTaxBreakdown.breakdown.map((b, i) => (
               <div key={`vat-${i}`} style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0', fontSize: 12, color: muted }}>
                 {/* v5.7.31: exclusive (added-on) rates show "+" — they are charged on top and included in the Total below */}
-                <span>{breakdownIsExclusive(b) ? '+ ' : 'incl. '}{b.rate?.name || b.name || (b.rate ? `${taxTermFor(chargedTaxBreakdown)} ${(Number(b.rate.rate) * 100).toFixed(0)}%` : 'Tax')}</span>
+                <span>{breakdownIsExclusive(b) ? '+ ' : 'incl. '}{b.rate?.name || b.name || (b.rate ? `${taxTermFor(chargedTaxBreakdown, location)} ${(Number(b.rate.rate) * 100).toFixed(0)}%` : 'Tax')}</span>
                 <span>{money(b.tax)}</span>
               </div>
             ))}
@@ -2375,13 +2382,13 @@ function SectionTitle({ children }) {
   return <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: '-0.01em', textTransform: 'uppercase', opacity: 0.7 }}>{children}</div>;
 }
 
-function Field({ label, value, onChange, placeholder, type = 'text', required, theme, cardBdr, inputBg }) {
+function Field({ label, value, onChange, onBlur, placeholder, type = 'text', required, theme, cardBdr, inputBg }) {
   return (
     <div>
       <div style={{ fontSize: 11, fontWeight: 700, color: theme.isLight ? '#6b6b70' : '#a0a0a8', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6 }}>
         {label}{required && <span style={{ color: '#ef4444', marginLeft: 3 }}>*</span>}
       </div>
-      <input type={type} value={value || ''} onChange={e => onChange(e.target.value)} placeholder={placeholder}
+      <input type={type} value={value || ''} onChange={e => onChange(e.target.value)} onBlur={onBlur} placeholder={placeholder}
         style={{
           width: '100%', padding: '12px 14px', borderRadius: 10,
           background: inputBg, color: theme.fg, border: `1.5px solid ${cardBdr}`,

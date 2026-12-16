@@ -111,7 +111,8 @@ test('printDoc.js: the kitchen ticket non table label regexes accept drive-thru 
 test('printDoc.js: both ESC/POS receipt headers print Drive thru, not the drive-thru key', () => {
   // The customer receipt and the merchant tip slip fall back from tableLabel to the order type.
   // The on screen receipt says "Drive thru", so paper must too; every other key prints as is.
-  const headers = read('./printDoc.js').match(/check\?\.tableLabel\s*\|\|\s*\(check\?\.orderType === 'drive-thru' \? 'Drive thru' : check\?\.orderType\)/g) || [];
+  // 5.12.310: the label is receiptOrderType's (venueWords.test.js pins that every other key prints as is outside the US).
+  const headers = read('./printDoc.js').match(/check\?\.tableLabel\s*\|\|\s*receiptOrderType\(check\?\.orderType, cur\)/g) || [];
   assert.equal(headers.length, 2, 'both receipt builders map drive-thru to Drive thru');
 });
 

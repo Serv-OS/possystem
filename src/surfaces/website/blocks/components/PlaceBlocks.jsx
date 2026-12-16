@@ -8,10 +8,11 @@ import { CN } from '../classNames.js';
 import { useSite } from '../../siteContext.js';
 import { A } from '../../Link.jsx';
 import { pickLocation, venueUrl } from '../../resolveHref.js';
-import { hoursRows, openStatus } from '../../hours.js';
+import { hoursRows, openStatus, siteVenue } from '../../hours.js';
 import { addressText, directionsUrl, sortByDistance, distanceText } from '../../geo.js';
 import { locationChannelOn } from '../../routes.js';
 import { useNested } from '../nested.js';
+import { venueText } from '../../../../lib/venueWords';   // 5.12.310: UK and US words
 
 const cls = (...xs) => xs.filter(Boolean).join(' ');
 function Section({ type, id, className, children, width }) {
@@ -22,7 +23,7 @@ function Section({ type, id, className, children, width }) {
 const Empty = ({ children }) => <p className={CN.empty}>{children}</p>;
 
 function HoursTable({ loc, now, todayFirst = true, short = false, rows: given }) {
-  const rows = given || hoursRows(loc.opening_hours, loc.timezone, { todayFirst, now });
+  const rows = given || hoursRows(loc.opening_hours, loc.timezone, { todayFirst, now, venue: loc });
   return (
     <table className={CN.hoursTable}><tbody>
       {rows.map((r) => <tr key={r.key} className={r.today ? CN.hoursToday : ''}><td>{short ? r.label.slice(0, 3) : r.label}</td><td>{r.text}</td></tr>)}
@@ -81,9 +82,9 @@ export function FindUs({ id, title, show_map, show_nearest, show_hours, show_ord
               or town does the same job. Shown after a refusal, a miss, or once a location is known. */}
           {nearestState === 'denied' || nearestState === 'notfound' || nearestState === 'searching' || here ? (
             <form className={CN.nearestForm} onSubmit={(e) => { e.preventDefault(); locateByText(typed); }}>
-              <input className={CN.nearestInput} value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Postcode or town" aria-label="Postcode or town" autoComplete="postal-code" />
+              <input className={CN.nearestInput} value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={venueText('[[Postcode]] or town', siteVenue(ctx.locations))} aria-label={venueText('[[Postcode]] or town', siteVenue(ctx.locations))} autoComplete="postal-code" />
               <button type="submit" className={cls(CN.btn, CN.btnSecondary)} disabled={nearestState === 'searching' || !typed.trim()}>{nearestState === 'searching' ? 'Looking…' : 'Find'}</button>
-              {nearestState === 'notfound' ? <span className={CN.muted}>Not found, try a postcode</span> : null}
+              {nearestState === 'notfound' ? <span className={CN.muted}>{venueText('Not found, try a [[postcode]]', siteVenue(ctx.locations))}</span> : null}
             </form>
           ) : null}
         </div>

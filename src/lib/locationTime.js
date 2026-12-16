@@ -127,6 +127,11 @@ export async function getLocationConfig(explicitLocationId = null) {
   return fallback;
 }
 
+/** 5.12.311: a site's own currency, from its config if this tab has read it, else null. No side effects. */
+export function siteCurrency(locationId) {
+  return (locationId && _locationConfigCache.get(locationId)?.currency) || null;
+}
+
 export function clearLocationConfigCache() {
   _locationConfigCache.clear();
 }

@@ -3,6 +3,8 @@
 // `gate` is ratesGate's answer (lib/customerRates.js): { code: 'loading' | 'failed', message }.
 // Nothing renders when the gate is open (null). A failed load offers Try again.
 
+import { activeTaxText } from '../../lib/taxWords';
+
 export default function VatGateNotice({ gate, onRetry, theme }) {
   if (!gate) return null;
   const failed = gate.code === 'failed';
@@ -16,7 +18,7 @@ export default function VatGateNotice({ gate, onRetry, theme }) {
       fontSize: 12.5, fontWeight: 600, lineHeight: 1.5,
       display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10,
     }}>
-      <span>{gate.message}</span>
+      <span>{activeTaxText(gate.message)}</span>
       {failed && onRetry && (
         <button type="button" onClick={onRetry} style={{
           flex: 'none', padding: '6px 12px', borderRadius: 99, border: `1px solid ${fg}30`,

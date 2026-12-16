@@ -8,6 +8,8 @@ import { A } from '../../Link.jsx';
 import { renderMarkdown, markdownToText } from '../../markdown.js';
 import { publishedPosts } from '../../routes.js';
 import { useNested } from '../nested.js';
+import { siteVenue } from '../../hours.js';
+import { localeDateString } from '../../../../../supabase/functions/_shared/venueDates.js';
 
 const cls = (...xs) => xs.filter(Boolean).join(' ');
 function Section({ type, id, className, extra, children, width }) {
@@ -27,8 +29,8 @@ function useInset(pad) {
 // The markdown renderer escapes every piece of user text itself, so this HTML is safe to set.
 const Prose = ({ md, className }) => <div className={cls(CN.prose, className)} dangerouslySetInnerHTML={{ __html: renderMarkdown(md) }} />;
 
-function dateText(iso) {
-  try { return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; }
+function dateText(iso, ctx) {
+  try { return localeDateString(new Date(iso), { day: 'numeric', month: 'long', year: 'numeric' }, siteVenue(ctx?.locations)); } catch { return ''; }
 }
 
 export function Text({ id, md, pad, width }) {
@@ -149,7 +151,7 @@ export function BlogList({ id, title, count, show_excerpt, width }) {
         <A key={post.id || post.slug} className={cls(CN.card, CN.post)} href={`/blog/${post.slug}`}>
           {post.cover_url ? <img className={CN.postCover} src={post.cover_url} alt="" loading="lazy" /> : null}
           <h3>{post.title}</h3>
-          {post.published_at ? <div className={CN.postMeta}>{dateText(post.published_at)}</div> : null}
+          {post.published_at ? <div className={CN.postMeta}>{dateText(post.published_at, ctx)}</div> : null}
           {show_excerpt && (post.excerpt || post.body_md) ? <p className={CN.muted}>{post.excerpt || markdownToText(post.body_md, 160)}</p> : null}
         </A>
       ))}</div>
@@ -159,12 +161,13 @@ export function BlogList({ id, title, count, show_excerpt, width }) {
 
 /** A whole blog post page body (the /blog/<slug> route). */
 export function PostArticle({ post }) {
+  const { ctx } = useSite();
   return (
     <article className={cls(CN.block, CN.post)}>
       <div className={CN.inner}>
         {post.cover_url ? <img className={CN.postCover} src={post.cover_url} alt="" /> : null}
         <h1>{post.title}</h1>
-        <div className={CN.postMeta}>{[post.author, post.published_at && dateText(post.published_at)].filter(Boolean).join(' · ')}</div>
+        <div className={CN.postMeta}>{[post.author, post.published_at && dateText(post.published_at, ctx)].filter(Boolean).join(' · ')}</div>
         {renderMarkdown(post.body_md) ? <Prose md={post.body_md} className={CN.postBody} /> : <Empty>This post has no text yet.</Empty>}
       </div>
     </article>

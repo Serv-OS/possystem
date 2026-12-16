@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 const SRC = new URL('../../', import.meta.url);
 const STUBS = {
   'lib/supabase': `export const isMock = false;
-export const supabase = { from: (t) => globalThis.__gapc.from(t) };
+export const supabase = { from: (t) => globalThis.__gapc.from(t), rpc: (f, a) => globalThis.__gapc.rpc(f, a) };
 export const getLocationId = async () => globalThis.__gapc.loc;
 export const getActiveLocationSync = () => globalThis.__gapc.loc;`,
   'lib/locationTime': `export const getLocationConfig = async () => ({ timezone: 'Europe/London' });
@@ -105,7 +105,7 @@ class Query {
 const SITE = 'site-b';
 function world({ how = 'to_order', siteRow = true, failSupplyRead = false, device = false } = {}) {
   const w = {
-    loc: SITE, seq: 0, moves: [], reads: [], failSupplyRead, device,
+    loc: SITE, seq: 0, calls: [], moves: [], reads: [], failSupplyRead, device,
     ctx: { itemsById: { dough: { id: 'dough', name: 'Dough ball', baseUnit: 'each', itemConversions: [] }, flour: { id: 'flour', name: 'Flour', baseUnit: 'g', itemConversions: [] } } },
     db: {
       recipes: [{ id: 'r-dough', location_id: SITE, name: 'Dough recipe', output_item_id: 'dough', yield_qty: 10, yield_unit: 'each', wastage_pct: 0 }],
@@ -117,6 +117,8 @@ function world({ how = 'to_order', siteRow = true, failSupplyRead = false, devic
     },
   };
   w.from = (t) => new Query(w, t);
+  // 5.12.308: a database before 20270130a has no stock_batch_make; a test that has it sets w.server
+  w.rpc = async (fn, args) => { w.calls.push([fn, args]); return w.server ? w.server(fn, args) : { data: null, error: { code: 'PGRST202', message: `Could not find the function public.${fn}` } }; };
   globalThis.__gapc = w;
   return w;
 }
@@ -343,7 +345,7 @@ test('the snapshot marks each cook from the site row, and the Manager app hands 
   assert.match(block, /\} catch \{ \/\* a failed read: every cook is recorded as before \*\/ \}/, 'a failed read never stops a cook');
   const app = fs.readFileSync(new URL('surfaces/manager/ManagerKitchen.jsx', SRC), 'utf8');
   assert.match(app, /recordPrep\(\{ scheduleId: b\.scheduleId, name: b\.name, prepDate: b\.dueDate, actualQty: n, unit: b\.unit, operator, madeToOrder: b\.madeToOrder === true, skipScheduleIds: toOrderIds \}, loc\)/);
-  assert.match(app, /const toOrderIds = batches\.filter\(\(x\) => x\.madeToOrder === true && x\.scheduleId\)\.map\(\(x\) => x\.scheduleId\);/, 'every marked cook is left out of the device\'s daily plan');
+  assert.match(app, /const toOrderIds = allCooks\.filter\(\(x\) => x\.madeToOrder === true && x\.scheduleId\)\.map\(\(x\) => x\.scheduleId\);/, 'every marked cook is left out of the device\'s daily plan');
   assert.match(app, /b\.madeToOrder === true && state !== 'done' && <div[^\n]*\{TO_ORDER_QUEUE\}<\/div>/, 'the cook sees it before recording');
   // after Record: amber for a made to order cook, red only for a batch that failed
   assert.match(app, /const note = prepTickNote\(r, b\.name\);/);
@@ -357,4 +359,55 @@ test('the snapshot marks each cook from the site row, and the Manager app hands 
   assert.doesNotMatch(app, /: \(b\.dueTime \? `due \$\{b\.dueTime\}` : 'today'\)/, 'the old fall through that said due on a made to order cook');
   assert.match(app, /const batchTotal = grp\.counts\.done \+ grp\.counts\.overdue \+ grp\.counts\.due;/);
   assert.doesNotMatch(block, /\btill\b/i, 'POS, never till');
+});
+
+// ── 5.12.308: the database makes the batch, once (stock_batch_make, 20270130a) ────────────────────
+const serverOnce = (w) => (fn, a) => {
+  assert.equal(fn, 'stock_batch_make');
+  const b = w.db.production_batches.find((x) => x.id === a.p_batch) || (a.p_new ? (w.db.production_batches.push({ id: a.p_batch, location_id: a.p_loc, ...a.p_new, status: 'PLANNED' }), w.db.production_batches.at(-1)) : null);
+  if (b.status === 'COMPLETED') return { data: { ok: false, already: true, by: b.produced_by_name, at: b.produced_at, qty: b.actual_qty, unit: b.output_unit }, error: null };
+  Object.assign(b, { status: 'COMPLETED', actual_qty: a.p_made.qty, output_unit: a.p_made.unit, produced_at: '2026-12-16T15:02:00Z', produced_by_name: a.p_staff });
+  return { data: { ok: true, batch: { ...b } }, error: null };
+};
+
+test('Complete... and New batch go through the one database function, with every stock line and who', async () => {
+  const w = world({ how: 'batches' }); w.server = serverOnce(w); plannedRow(w);
+  const r = await P.completePlannedBatch('b1', 20, SITE, { staffId: 'Sam Tester', madeSeen: 0 });
+  assert.equal(r.error, null);
+  assert.equal(r.data.madeBy, 'Sam Tester');
+  assert.deepEqual(w.moves, [], 'this screen moves no stock itself');
+  const [, a] = w.calls[0];
+  assert.deepEqual([a.p_loc, a.p_batch, a.p_new, a.p_staff, a.p_seen], [SITE, 'b1', null, 'Sam Tester', 0]);
+  assert.deepEqual(a.p_moves.map((m) => [m.item, m.qty]), [['flour', -2000], ['dough', 20]]);
+  const n = await P.produceBatch({ recipeId: 'r-dough', actualQty: 10, outputUnit: 'each' }, SITE);
+  assert.equal(n.error, null);
+  assert.match(w.calls[1][1].p_batch, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+  assert.equal(w.calls[1][1].p_new.output_name, 'Dough ball');
+});
+
+test('the second person is told who recorded it, on Batches and in the Manager app, and the log keeps the first', async () => {
+  const w = world({ how: 'batches' }); w.server = serverOnce(w); plannedRow(w);
+  await P.completePlannedBatch('b1', 20, SITE, { staffId: 'Sam Tester' });
+  const second = await P.completePlannedBatch('b1', 18, SITE, { staffId: 'Alex Tester' });
+  assert.equal(second.error.code, 'ALREADY_MADE');
+  assert.match(second.error.message, /^Dough ball is already recorded: 20 each by Sam Tester.* Nothing was recorded again\.$/);
+  assert.equal(w.db.production_batches.length, 1);
+  const phone = await Prep.recordPrep({ scheduleId: 'ps1', name: 'Dough ball', prepDate: '2026-12-16', actualQty: 18, unit: 'each', operator: { id: 'op2', name: 'Alex Tester' } }, SITE);
+  assert.equal(phone.produceError, null);
+  assert.match(phone.already, /by Sam Tester/);
+  assert.equal(H.prepTickNote(phone, 'Dough ball').tone, 'warn');
+  const log = w.db.prep_log.at(-1);
+  assert.deepEqual([log.actual_qty, log.recorded_by_name], [20, 'Sam Tester']);
+});
+
+test('a database without the function: Batches works as before, the Prep page records nothing', async () => {
+  const w = world({ how: 'batches' }); plannedRow(w);
+  const prep = await P.completePlannedBatch('b1', 20, SITE, { madeSeen: 0 });
+  assert.equal(prep.error.needsUpdate, true);
+  assert.equal(w.db.production_batches[0].status, 'PLANNED');
+  assert.deepEqual(w.moves, []);
+  const r = await P.completePlannedBatch('b1', 20, SITE);
+  assert.equal(r.error, null);
+  assert.equal(w.db.production_batches[0].status, 'COMPLETED');
+  assert.equal(w.moves.length, 2);
 });

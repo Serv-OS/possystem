@@ -16,6 +16,7 @@ import {
   page, card, mono, accBtn, btn, smallBtn, linkBtn, field, disabled, dateText, dateTimeText, siteName,
   SectionHead, Chip, StatusBadge, DepartmentChip, ProgressBar, AmberLine, TabRow, Sheet, Field, hqHandoff,
 } from './hqUi';
+import { activeWord } from '../../../lib/venueWords.js';
 
 const PRIORITY_TONE = { P0: 'red', P1: 'orn', P2: 't3', P3: 't4' };
 const phaseNames = (phases) => (Array.isArray(phases) ? phases.map((p) => (typeof p === 'string' ? p : p?.name)).filter(Boolean) : []);
@@ -90,7 +91,7 @@ export default function HqProjectDetail({ hq, project, tasks, updates, onBack, r
           <div style={{ minWidth: 220 }}>
             <Field label="Status">
               <select style={{ ...field, ...disabled(busy) }} disabled={busy} value={project.status} onChange={(e) => setStatus(e.target.value)}>
-                {PROJECT_STATUSES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+                {PROJECT_STATUSES.map((s) => <option key={s.id} value={s.id}>{activeWord(s.label)}</option>)}
               </select>
             </Field>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 15, color: 'var(--t3)', margin: '10px 0 4px' }}>

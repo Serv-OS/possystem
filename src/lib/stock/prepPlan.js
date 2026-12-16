@@ -57,10 +57,25 @@ export function planFromServer(data) {
       runsOutK: r?.runs_out_k == null ? null : num(r.runs_out_k), runsOut: r?.runs_out || null,
       firstReadyK: r?.first_ready_k == null ? null : num(r.first_ready_k), late: !!r?.late,
       doneQty: num(r?.done_qty),
+      // 5.12.308, the Prep page (20270130a). Today's make is what is LEFT. made: what the day's done batches
+      // put on the shelf and who made them. unreadable: cooks waiting in a unit that cannot be read.
+      made: { qty: num(r?.made?.qty), batches: list(r?.made?.batches).map((b) => ({ id: b?.id ?? null, qty: num(b?.qty), byName: b?.by_name || '', at: b?.at || null })) },
+      unreadable: list(r?.unreadable).map((u) => ({ scheduleId: u?.schedule_id ?? null, name: u?.name || '', qty: num(u?.qty), unit: u?.unit || '' })),
+      siteRecipeId: r?.site_recipe_id ?? null,
+      baseUnit: r?.unit || null,
+      useForecast: r?.use_forecast == null ? null : r.use_forecast !== false,
+      par: Array.isArray(r?.par) && r.par.length === 7 ? r.par.map((v) => num(v)) : null,
+      needFrom: Array.from({ length: n }, (_, i) => (list(r?.need_from)[i] === 'forecast' || list(r?.need_from)[i] === 'par' ? list(r.need_from)[i] : null)),
+      scheduled: arr(r?.scheduled), planned: arr(r?.planned),
       ticks: list(r?.ticks).map((t) => ({ id: t?.id ?? null, qty: num(t?.qty), by_name: t?.by_name || '', at: t?.at || null })),
     };
   });
-  return { businessDay: data?.business_day || null, from: data?.from || data?.business_day || null, ahead, days, rows };
+  // items (20270130a): every item the site makes in batches, for + Add a line. null before that file.
+  const items = Array.isArray(data?.items)
+    ? data.items.map((x) => ({ recipeId: x?.recipe_id ?? null, siteRecipeId: x?.site_recipe_id ?? null, outputItemId: x?.output_item_id ?? null,
+      name: x?.name || '', unit: unitWord(x?.unit), baseUnit: x?.unit || null, batch: num(x?.batch) > 0 ? num(x.batch) : null }))
+    : null;
+  return { businessDay: data?.business_day || null, from: data?.from || data?.business_day || null, ahead, days, rows, items, pageReady: items !== null };
 }
 
 /** True when the item is made in batches bigger than one of its unit (a batch of 144, of 10 l). */
@@ -230,4 +245,108 @@ export function leadDaysToSave(typed) {
   if (!/^\d+$/.test(t)) return null;
   const v = Number(t);
   return v >= 0 && v <= 14 ? v : null;
+}
+
+
+// ── The Prep page (5.12.308, Peter 16 Dec 2026: the forecast always wins, top ups in whole batches) ──
+
+/** '1 batch' for an item made in batches, else '10 l': an amount said the way a kitchen cooks it. */
+export function cookWords(qty, row) {
+  return hasBatch(row) ? batchWords(qty, row) : unitsWords(qty, row);
+}
+
+/**
+ * Why a line says what it says, for the From column: 'Set by Sam Tester', or the parts that make it:
+ * '1 batch scheduled, 1 batch top up (forecast)', '1 batch top up (prep par 15 l)', '2 batches planned by hand'.
+ * '' when there is nothing to make that day.
+ */
+export function fromWords(row, k) {
+  const make = num(row?.make?.[k]);
+  const c = row?.changed?.[k];
+  if (c) return c.byName ? `Set by ${c.byName}` : 'Set by hand';
+  if (!(make > 0.0001)) return '';
+  // a database before 20270130a does not say which part is the schedule
+  if (row?.useForecast == null) return 'Fixed schedule and the forecast';
+  const sched = num(row?.scheduled?.[k]);
+  const planned = num(row?.planned?.[k]);
+  const top = Math.max(0, Math.round((make - sched - planned) * 10000) / 10000);
+  const parts = [];
+  if (sched > 0.0001) parts.push(`${cookWords(sched, row)} scheduled`);
+  if (planned > 0.0001) parts.push(`${cookWords(planned, row)} planned by hand`);
+  if (top > 0.0001) {
+    // the day the top up is for: the day it is ready, else the first day after with a need
+    const from = list(row?.needFrom);
+    const ready = k + num(row?.leadDays);
+    let src = from[ready] || null;
+    for (let j = ready; !src && j < from.length; j++) src = from[j] || null;
+    const why = src === 'par' && row?.par ? 'prep par' : 'forecast';
+    parts.push(`${cookWords(top, row)} top up (${why})`);
+  }
+  return parts.join(', ');
+}
+
+/** The rows with something to make on day k (or a person's own amount, even 0), trouble first. */
+export function dayRows(rows, k) {
+  return sortRows(list(rows).filter((r) => num(r?.make?.[k]) > 0.0001 || r?.changed?.[k] || num(r?.short?.[k]) > 0.0001 || (k === 0 && (num(r?.made?.qty) > 0 || list(r?.unreadable).length > 0))))
+    // by the whole day's amount, so a line does not move when it is made
+    .sort((a, b) => wholeDay(b, k) / (b?.batch || 1) - wholeDay(a, k) / (a?.batch || 1)
+      || String(a.name).localeCompare(String(b.name), 'en-GB', { numeric: true, sensitivity: 'base' }));
+}
+
+/** The items + Add a line offers for day k: every item made here in batches without an amount that day. */
+export function addableItems(plan, k) {
+  const shown = new Set(dayRows(plan?.rows, k).map((r) => r.recipeId));
+  return list(plan?.items).filter((x) => x.recipeId && !shown.has(x.recipeId))
+    .sort((a, b) => String(a.name).localeCompare(String(b.name), 'en-GB', { numeric: true, sensitivity: 'base' }));
+}
+
+/** The prep par boxes, Monday first, from a row's par (Sunday first): ['', '15', ...]. */
+export function parBoxes(par) {
+  return WEEK_DAYS.map((d) => (par && num(par[d.dow]) > 0 ? String(num(par[d.dow])) : ''));
+}
+
+/** The prep par to save from the boxes (Monday first): 7 numbers Sunday first, 0 for none; null when a box is not a number of 0 or more. */
+export function parToSave(boxes) {
+  const out = [0, 0, 0, 0, 0, 0, 0];
+  for (let i = 0; i < WEEK_DAYS.length; i++) {
+    const t = String(list(boxes)[i] ?? '').trim().replace(',', '.');
+    if (t === '') continue;
+    if (!/^\d*\.?\d+$/.test(t)) return null;
+    out[WEEK_DAYS[i].dow] = Number(t);
+  }
+  return out;
+}
+
+/** The prep par in one line: 'Prep par Fri 15 l, Sat 20 l.' or ''. */
+export function parWords(row) {
+  if (!row?.par) return '';
+  const on = WEEK_DAYS.filter((d) => num(row.par[d.dow]) > 0).map((d) => `${d.label} ${unitsWords(row.par[d.dow], row)}`);
+  return on.length ? `Prep par ${on.join(', ')}.` : '';
+}
+
+/**
+ * Today's line: { left, made, words }. left is what is still to make (the plan's own figure); words:
+ * 'Made 30 l by Sam Tester, Alex Tester' from the done batches, '' when nothing is made yet.
+ */
+export function madeToday(row) {
+  const left = Math.max(0, num(row?.make?.[0]));
+  const made = num(row?.made?.qty);
+  if (!(made > 0)) return { left, made: 0, words: '' };
+  const names = [...new Set(list(row?.made?.batches).map((b) => b.byName).filter(Boolean))];
+  return { left, made, words: `Made ${unitsWords(made, row)}${names.length ? ` by ${names.join(', ')}` : ''}` };
+}
+
+/** A person's amount for the whole of today, what the box opens with: what they set, else what is left and made. */
+export const wholeDay = (row, k) => (row?.changed?.[k] ? num(row.changed[k].qty) : num(row?.make?.[k]) + (k === 0 ? num(row?.made?.qty) : 0));
+
+/**
+ * The cooks waiting in a unit that cannot be read, by name, or '':
+ *   'Tub cook (3 tub) is not counted here: tub is not a unit Bolognese is measured in. Fix the unit on the
+ *   prep schedule in Back Office for the next cook.'
+ */
+export function unreadableWords(row) {
+  const u = list(row?.unreadable);
+  if (!u.length) return '';
+  const units = [...new Set(u.map((x) => x.unit || 'no unit'))].join(' and ');
+  return `${u.map((x) => `${x.name || 'A cook'} (${amountText(x.qty)} ${x.unit || 'no unit'})`).join(', ')} ${u.length === 1 ? 'is' : 'are'} not counted here: ${units} is not a unit ${row.name} is measured in. Fix the unit on the prep schedule in Back Office for the next cook.`;
 }

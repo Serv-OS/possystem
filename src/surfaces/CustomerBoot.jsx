@@ -32,6 +32,8 @@ import BookingWidget from './online/BookingWidget';
 import { counterCollect } from '../lib/counterOrder';
 import { venueDisplayName } from '../lib/venueDisplayName';
 import { Icon } from '../components/ServOSIcons';
+import { activeText, activeWord } from '../lib/venueWords';   // 5.12.310: UK and US words
+import { opensWords } from '../lib/venueDates';
 
 export default function CustomerBoot({ slug, mode, tableId }) {
   // 5.12.81: marks the page as a customer page for globals.css (16px inputs on a touch screen,
@@ -218,7 +220,7 @@ function ErrorState({ icon, title, body }) {
 function ClosedBanner({ location, nextOpensAt }) {
   const tz = location.timezone || 'Europe/London';
   const fmt = nextOpensAt
-    ? new Intl.DateTimeFormat('en-GB', { timeZone: tz, weekday:'long', hour:'numeric', minute:'2-digit', hour12:true }).format(nextOpensAt)
+    ? opensWords(nextOpensAt, tz, location.currency)
     : null;
   return (
     <div style={{ textAlign:'center', padding:'40px 24px', background:'rgba(127,127,127,0.10)', border:'1px solid rgba(127,127,127,0.25)', borderRadius:14 }}>
@@ -228,7 +230,7 @@ function ClosedBanner({ location, nextOpensAt }) {
         {fmt ? <>Opens <b>{fmt}</b></> : 'Hours not set yet — please come back later.'}
       </div>
       <div style={{ fontSize:11, opacity:.55, marginTop:18 }}>
-        {formatHoursPreview(location.opening_hours)}
+        {formatHoursPreview(location.opening_hours, location.currency)}
       </div>
     </div>
   );
@@ -245,7 +247,7 @@ function ClosedScreen({ location, nextOpens, canOrderAhead, onEnter }) {
   const vars = deriveVars(mt.brandColor, mt.bodyBg);
   const onBrand = readableOn(mt.brandColor);
   const fmt = nextOpens
-    ? new Intl.DateTimeFormat('en-GB', { timeZone: tz, weekday:'long', hour:'numeric', minute:'2-digit', hour12:true }).format(nextOpens)
+    ? opensWords(nextOpens, tz, location.currency)
     : null;
   return (
     <div style={{
@@ -287,7 +289,7 @@ function ClosedScreen({ location, nextOpens, canOrderAhead, onEnter }) {
             </div>
           )}
           <div style={{ fontSize:12, color:'var(--muted)', marginTop:18, lineHeight:1.6 }}>
-            {formatHoursPreview(location.opening_hours)}
+            {formatHoursPreview(location.opening_hours, location.currency)}
           </div>
         </div>
         <div style={{ textAlign:'center', marginTop:26, fontSize:11, color:'var(--muted)' }}>
@@ -305,7 +307,7 @@ function OnlineStub({ location }) {
       <div style={{ fontSize:11, color:'#e8a020', fontWeight:800, letterSpacing:'.08em', textTransform:'uppercase', marginBottom:8 }}>
         Online Ordering
       </div>
-      <div style={{ fontSize:18, fontWeight:800, marginBottom:6 }}>Open for collection &amp; delivery</div>
+      <div style={{ fontSize:18, fontWeight:800, marginBottom:6 }}>{activeText('Open for [[collection]] & delivery')}</div>
       <div style={{ fontSize:13, color:'#aaa', lineHeight:1.6 }}>
         We're open right now. Phase 3a builds the menu browse + cart + customer-detail capture + Adyen checkout flow on top of this surface.
       </div>
@@ -327,7 +329,7 @@ function QrStub({ location, tableId }) {
         {tableId ? <>You're at table <code style={{ fontFamily:'var(--font-mono)', color:'#e8a020' }}>{tableId}</code></> : 'Welcome'}
       </div>
       <div style={{ fontSize:13, color:'#aaa', lineHeight:1.6 }}>
-        We're open. Phase 3b builds the menu + cart + "fire to kitchen" flow that drops items into this table's session on the POS — no payment required upfront, your server settles the bill.
+        We're open. Phase 3b builds the menu + cart + "fire to kitchen" flow that drops items into this table's session on the POS — no payment required upfront, your server settles the {activeWord('bill')}.
       </div>
       <div style={{ marginTop:18, padding:'12px 14px', background:'#0e0e10', border:'1px solid #2a2a30', borderRadius:10, fontSize:11, color:'#888' }}>
         Resolved location: <b style={{ color:'#ccc' }}>{location.name}</b> ({location.id.slice(0, 8)}…)

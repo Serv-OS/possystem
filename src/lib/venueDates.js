@@ -28,8 +28,15 @@ export function setActiveTimezone(tz) {
   } catch { /* unknown zone, or no storage */ }
 }
 
+// 5.12.311: this tab's own site's zone while Workforce is open (currency.js setTabCurrency says why).
+let tabZone = null;
+export function setTabTimezone(tz) {
+  try { if (tz) new Intl.DateTimeFormat('en-GB', { timeZone: tz }); tabZone = tz || null; } catch { tabZone = null; }
+}
+
 /** The active venue's time zone: its own once read, else its country's only zone, else null (a US venue). */
 export function activeTimezone() {
+  if (tabZone) return tabZone;
   try {
     const t = localStorage.getItem(TZ_KEY);
     if (t) return t;
@@ -50,6 +57,14 @@ export const localeDateString = (d, opts, venue) => core.localeDateString(d, opt
 export const localeTimeString = (d, opts, venue) => core.localeTimeString(d, opts, V(venue));
 /** Date#toLocaleString for the active venue (or `venue`). */
 export const localeString = (d, opts, venue) => core.localeString(d, opts, V(venue));
+
+// 5.12.310: a guest's dates and times, for the active venue (or `venue`). The words are in core.
+/** 'Saturday 17 October' / 'Saturday, October 17' for a plain 'YYYY-MM-DD'. */
+export const dayLong = (ymd, venue) => core.dayLong(ymd, V(venue));
+/** 'Sat 19 Dec' / 'Sat Dec 19'. */
+export const dayShort = (d, venue, tz) => core.dayShort(d, V(venue), tz);
+/** 'Wednesday 11:00 am' / 'Wednesday 11:00 AM': when a closed venue opens. */
+export const opensWords = (d, tz, venue, weekday) => core.opensWords(d, tz, V(venue), weekday);
 
 /** An instant as Date#toLocaleString on the venue's clock (tz, else the active venue's); '' with no zone. */
 export function venueStamp(ts, opts, tz, venue) {

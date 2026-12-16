@@ -1,5 +1,60 @@
 export const CHANGELOG = [
   {
+    v: '5.12.311',
+    date: '16 Dec 2026',
+    items: [
+      'US venues: staff and managers now read US words. Workforce, the staff app, the Manager app, the Owner app, the time clock and the AI say Schedule, Time off, Tip pool, New hire, Labor and ZIP code.',
+      'US venues: texts and emails to staff say schedule, and write times as 5:00 PM. The sender has not changed.',
+      'US venues: on Positions and rates, a pay change set for a later date is now called a planned change, so it is not mixed up with the Schedule.',
+      'US venues: the AI answers in US English. A company with UK and US sites keeps UK English, with US words for a US site.',
+      'US venues: Leave requests is now Time off requests, and Request leave is Request time off. PTO and PTO balances keep their names.',
+      'US venues: people who have left are called Former employees. Before, the list said Leavers.',
+      'US venues: the Zero hours contract is shown as Variable hours. The saved contract type has not changed.',
+      'US venues: the clock in distance is shown and typed in feet, and a refused clock in says how far in feet or miles. The check itself is the same, and a distance already set has not moved.',
+      'Workforce with a UK site and a US site open in two browser tabs: each tab now sends its own site\'s words, dates and phone format. Before, the last tab opened decided for both.',
+      'All venues: an AI action item about pay, labour cost or profit is now left out for anyone who may not see pay, in the list, the history and phone alerts. A shared Manager app phone is never sent one. Owners and managers see everything, as before.',
+      'Each site shows its own words. No pay sum, accrual rule, export or saved record has changed, and no word changes at a UK or Irish venue.',
+    ],
+  },
+  {
+    v: '5.12.310',
+    date: '16 Dec 2026',
+    items: [
+      'US venues: guests now read US words. Online ordering, the order status page, the kiosk, table and counter QR, the customer display, bookings, the waitlist, catering, the loyalty pages, the order screen and the venue website say Pickup, To go, Dine in, Cart, Check, ZIP code, Canceled and Program.',
+      'US venues: dates and times a guest sees read Friday, December 18 and 4:30 PM on online ordering, the order status page, bookings, catering, the closed screens, the loyalty pages and the venue website.',
+      'US venues: the order confirmed text and email give the ready time as 4:30 PM. No other word of the three order texts has changed. Booking messages, the pay link text, the counter ready text and the loyalty welcome email use US words, dates and times.',
+      'US venues: a receipt with no table prints Pickup or To go, and the tax line reads Sales Tax (a tax rate the venue named itself prints as it was named). No amount has changed.',
+      'It follows the venue\'s country, like the currency does. There is no setting, and nothing changes at a UK or Irish venue.',
+    ],
+  },
+  {
+    v: '5.12.309',
+    date: '16 Dec 2026',
+    items: [
+      'Online ordering at US venues: the phone box is optional on pickup orders. A guest who leaves it empty can still order, gets the email, and gets no texts. Delivery still needs a number for the driver. UK venues are unchanged.',
+      'Online ordering at US venues: a phone number typed the US way, like (801) 555-1234, is now accepted. Before, only digits and spaces were.',
+    ],
+  },
+  {
+    v: '5.12.308',
+    date: '16 Dec 2026',
+    items: [
+      'New: Produce > Prep. One page that says what to make each day at a site, for today and the next 6 days, and records it as it is made.',
+      'Each line shows the item, what is on hand now, how much is left to make, where that comes from, and a Made tick. From reads like "1 batch scheduled, 1 batch top up (forecast)".',
+      'The fixed schedule comes first. When the need is more than on hand plus the schedule, a top up is added in whole batches.',
+      'The need is the sales forecast. A prep par for a day is used only when the forecast needs none that day, or when the item has the forecast switched off.',
+      'Change any line, or use + Add a line for something extra. A changed amount is for the whole day and shows who set it.',
+      'Settings on each item: the fixed schedule (days and batches), prep par by day, Use the forecast on or off, days made ahead and prep days.',
+      'Tick what was made and press Record made. Each line makes its batch and moves stock, the same as Batches. The line then shows what is left, how much was made and who made it.',
+      'A batch can only be recorded once. If two people record the same one, stock moves once and the second person is told who was first. This covers Prep, Batches and the Manager app.',
+      'A batch made on the Batches screen or the Manager app counts on Prep too, and is never counted twice in the plan for the days after.',
+      'Operations > Prep schedule has moved into Prep, as Schedule and times, with your existing schedule unchanged. The old link opens Prep. It now works on the site picked at the top, and asks for a site when none is picked.',
+      'Batches: the Prep list button opens the Prep page.',
+      'Manager app, Kitchen: a new Prep today list, the same as the Prep page, with a Made button on each line.',
+      'Fixed: a schedule line in batches counted as 1 unit, not 1 batch, in the plan. A schedule with no days picked now counts every day. A scheduled cook already made today is no longer asked for again. A cook in a unit that cannot be read is named, not guessed.',
+    ],
+  },
+  {
     v: '5.12.307',
     date: '16 Dec 2026',
     items: [

@@ -1,9 +1,9 @@
 // OpsPrepSchedule — Back Office editor for scheduled batch cooks ("prep schedule"). Defines what to
 // prep, how much, by when and on which days. The Manager Kitchen tab shows today's items and lets a
 // cook tap "Record" against each. (Back Office → Operations → Prep schedule.)
+import { useStockScope } from '../../StockScope';
 import { useEffect, useState, useCallback } from 'react';
 import { useStore } from '../../../store';
-import { getActiveLocationSync, getLocationId } from '../../../lib/supabase';
 import { fetchPrepSchedule, savePrepItem, deletePrepItem } from '../../../lib/prep';
 import { fetchInventoryItems } from '../../../lib/stock/data';
 import { fetchRecipes } from '../../../lib/stock/recipes';
@@ -20,34 +20,41 @@ const UNITS = ['L', 'kg', 'g', 'ml', 'each', 'portions', 'trays', 'batch'];
 const blank = () => ({ id: null, name: '', qty: '', unit: 'L', dueTime: '', daysOfWeek: [], active: true, outputItemId: '', recipeId: '' });
 const daysLabel = (a) => (!a || a.length === 0 ? 'Every day' : DAYS.filter(([n]) => a.includes(n)).map(([, l]) => l).join(' '));
 
-export default function OpsPrepSchedule() {
+// 5.12.308: the schedule list now lives inside Produce > Prep (Schedule and times). It works on the site
+// picked at the top (siteId), never the signed in venue, so a multi site company edits the right kitchen.
+export default function OpsPrepSchedule({ siteId = null, embedded = false, canEdit = true } = {}) {
   const showToast = useStore((s) => s.showToast);
-  const [locId, setLocId] = useState(getActiveLocationSync());
+  const locId = siteId;
+  // a company with many sites always sees whose schedule this is
+  const sc = useStockScope();
+  const siteName = sc.multi ? sc.siteName(siteId) || '' : '';
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(null);
   const [madeItems, setMadeItems] = useState([]);
   const [recipesByOutput, setRecipesByOutput] = useState({});
   useEffect(() => {
-    const loc = getActiveLocationSync();
+    const loc = siteId;
     if (!loc) return;
     fetchInventoryItems(loc).then(({ data }) => setMadeItems((data || []).filter(i => i.kind === 'MADE' && !i.archivedAt)));
     fetchRecipes(loc).then(({ data }) => {
       const m = {}; (data || []).forEach(r => { if (r.outputItemId && !r.archivedAt) m[r.outputItemId] = r; });
       setRecipesByOutput(m);
     });
-  }, []);   // item being edited, or blank() for new
+  }, [siteId]);   // item being edited, or blank() for new
   const [busy, setBusy] = useState(false);
 
   const reload = useCallback(async () => {
-    const loc = locId || getActiveLocationSync() || await getLocationId().catch(() => null);
-    if (loc && loc !== locId) setLocId(loc);
+    const loc = locId;
+    if (!loc) { setItems([]); setLoading(false); return; }
     const { data } = await fetchPrepSchedule(loc);
     setItems(data || []); setLoading(false);
   }, [locId]);
-  useEffect(() => { reload(); /* eslint-disable-next-line */ }, []);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- the load on mount and on a site change
+  useEffect(() => { reload(); }, [reload]);
 
   const save = async () => {
+    if (!canEdit) return;
     if (!editing.name.trim()) { showToast('Give the prep item a name', 'error'); return; }
     setBusy(true);
     const { error } = await savePrepItem({ ...editing, sortOrder: editing.sortOrder ?? items.length }, locId);
@@ -63,16 +70,17 @@ export default function OpsPrepSchedule() {
   const toggleDay = (d) => setEditing((e) => ({ ...e, daysOfWeek: e.daysOfWeek.includes(d) ? e.daysOfWeek.filter((x) => x !== d) : [...e.daysOfWeek, d] }));
 
   return (
-    <div className="sv-form sv-report" style={{ height: '100%', overflowY: 'auto', padding: '24px 32px 40px', boxSizing: 'border-box' }}>
+    <div className="sv-form sv-report" style={embedded ? { padding: 0 } : { height: '100%', overflowY: 'auto', padding: '24px 32px 40px', boxSizing: 'border-box' }}>
       <div className="sv-hello" style={{ marginBottom: 18 }}>
         <div style={{ minWidth: 0 }}>
-          <div className="sv-where">Operations</div>
-          <h1 className="sv-h1">Prep schedule</h1>
-          <p className="sv-sub">Scheduled batch cooks the kitchen ticks off each day in the Manager app.</p>
+          <div className="sv-where">{embedded ? 'Produce > Prep' : 'Operations'}</div>
+          <h1 className="sv-h1">{embedded ? 'Schedule and times' : 'Prep schedule'}{siteName ? ` at ${siteName}` : ''}</h1>
+          <p className="sv-sub">Every fixed cook and prep task, with the days and the time it is due. Cooks linked to a made item move stock and show on the Prep list; the others are tasks the kitchen ticks off in the Manager app.</p>
         </div>
-        <button onClick={() => setEditing(blank())} style={{ ...field, width: 'auto', cursor: 'pointer', fontWeight: 700, color: 'var(--acc)', border: '1px solid var(--acc)', display: 'inline-flex', alignItems: 'center', gap: 6 }}><Icon name="plus" size={15} /> Add prep item</button>
+        {canEdit && <button onClick={() => setEditing(blank())} style={{ ...field, width: 'auto', cursor: 'pointer', fontWeight: 700, color: 'var(--acc)', border: '1px solid var(--acc)', display: 'inline-flex', alignItems: 'center', gap: 6 }}><Icon name="plus" size={15} /> Add prep item</button>}
       </div>
 
+      {sc.failed && <div style={{ color: 'var(--red)', fontSize: 16, marginBottom: 12 }}>Your list of sites could not be read, so this is the schedule of the venue you are signed in to.</div>}
       {loading ? <div style={{ color: 'var(--t3)', padding: 16, fontSize:16 }}>Loading…</div> : items.length === 0 ? (
         <div style={{ border: '1px dashed var(--bdr)', borderRadius: 10, padding: 28, textAlign: 'center', color: 'var(--t3)', fontSize:16, marginTop: 10 }}>
           No prep items yet. Add things you batch-cook on a schedule (stocks, sauces, pickles…).
@@ -89,8 +97,8 @@ export default function OpsPrepSchedule() {
                 <td style={{ ...td, color: 'var(--t3)' }}>{daysLabel(it.daysOfWeek)}</td>
                 <td style={td}>{it.active ? <span style={{ color: 'var(--grn, #22c55e)', fontWeight: 700 }}>Active</span> : <span style={{ color: 'var(--t4)' }}>Off</span>}</td>
                 <td style={{ ...td, textAlign: 'right', whiteSpace: 'nowrap' }}>
-                  <button onClick={() => setEditing({ ...it })} style={{ ...field, width: 'auto', cursor: 'pointer', padding: '5px 10px', marginRight: 6 }}>Edit</button>
-                  <button onClick={() => remove(it.id)} style={{ ...field, width: 'auto', cursor: 'pointer', padding: '5px 10px', color: 'var(--red, #ef4444)', border: '1px solid var(--red, #ef4444)' }}>Delete</button>
+                  {canEdit && <button onClick={() => setEditing({ ...it })} style={{ ...field, width: 'auto', cursor: 'pointer', padding: '5px 10px', marginRight: 6 }}>Edit</button>}
+                  {canEdit && <button onClick={() => remove(it.id)} style={{ ...field, width: 'auto', cursor: 'pointer', padding: '5px 10px', color: 'var(--red, #ef4444)', border: '1px solid var(--red, #ef4444)' }}>Delete</button>}
                 </td>
               </tr>
             ))}

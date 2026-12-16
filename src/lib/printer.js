@@ -33,6 +33,7 @@ import {
 } from './printerDialects.js';
 import { printEnvironment, printSentFromWords } from './printPathWords.js';
 import { VERSION } from './version.js';
+import { receiptOrderType, usWords } from '../../supabase/functions/_shared/venueWords.js';
 
 // ─── Builders ─────────────────────────────────────────────────────────────────
 // v5.8.84: the CONTENT of every document lives in printDoc.js (one source of truth for
@@ -141,7 +142,7 @@ function buildReceiptHtml({ location, check, items, totals }) {
     <div class="center">${location?.address||''}</div>
     <div class="divider"></div>
     <div class="row"><span>ORDER # ${shortOrderRef(check?.ref) ?? ''}</span><span>${localeString(now,{dateStyle:'short',timeStyle:'short'},location?.currency||getActiveCurrencyCode())}</span></div>
-    <div class="row"><span>Server: ${check?.server}</span><span>${check?.tableLabel||check?.orderType}</span></div>
+    <div class="row"><span>Server: ${check?.server}</span><span>${check?.tableLabel||(usWords(location?.currency||getActiveCurrencyCode())?receiptOrderType(check?.orderType,'USD'):check?.orderType)}</span></div>
     <div class="divider"></div>${rows}
     <div class="divider"></div>
     ${(totals.service>0||totals.delivery>0)?`<div class="row"><span>Subtotal</span><span>${mny(totals.subtotal)}</span></div>`:''}

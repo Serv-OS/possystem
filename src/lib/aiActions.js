@@ -9,15 +9,16 @@
 // No is NEVER timed: a lost answer must not look like a refusal (the Manager app's rule for writes).
 
 import { withTimeout, TimeoutError } from './withTimeout.js';
+import { pinWords } from './manager/pinWords.js';
 
 export const AI_ACTIONS_LIST_TIMEOUT_MS = 20000;
 export const AI_ACTIONS_UNREACHABLE = 'Could not reach ServOS. Try again.';
 
 async function errorWords(error, data, fallback) {
-  if (data?.error) return String(data.error);
+  if (data?.error) return pinWords(String(data.error));
   try {
     const body = await error?.context?.json?.();
-    if (body?.error) return String(typeof body.error === 'string' ? body.error : body.error?.message || '');
+    if (body?.error) return pinWords(String(typeof body.error === 'string' ? body.error : body.error?.message || ''));
   } catch { /* not JSON */ }
   return error?.message || fallback;
 }

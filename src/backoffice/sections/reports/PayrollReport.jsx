@@ -20,6 +20,7 @@ import { Icon } from '../../../components/ServOSIcons';
 import { activeRegionPack, venueMoney } from '../../../lib/regionPack';
 import { localeDateString } from '../../../lib/venueDates';
 import { payrollParts, payrollWageColumns, wagesOf } from '../../../staff/payLaw';
+import { activeWord } from '../../../lib/venueWords.js';   // 5.12.311: UK and US words
 
 // 5.12.57: the site's way ("3 Nov 2026" UK as before, "Nov 3, 2026" US)
 const fmtDay = (iso) => { try { return localeDateString(new Date(iso + 'T00:00:00'), { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return iso; } };
@@ -133,7 +134,7 @@ export default function PayrollReport({ fmt, sites }) {
         <div style={S.kpi}><div style={S.kLab}>Pay runs</div><div style={S.kVal}>{runs.length}</div>
           <div style={S.kSub}>last {fmtShort(runs[runs.length - 1].periodStart)} → {fmtShort(runs[0].periodEnd)}</div></div>
         <div style={S.kpi}><div style={S.kLab}>Wages paid</div><div style={S.kVal}>{money(totals.pay)}</div></div>
-        {totals.headOffice > 0 && <div style={S.kpi}><div style={S.kLab}>Head office salaries</div><div style={S.kVal}>{money(totals.headOffice)}</div><div style={S.kSub}>not in site labour</div></div>}
+        {totals.headOffice > 0 && <div style={S.kpi}><div style={S.kLab}>Head office salaries</div><div style={S.kVal}>{money(totals.headOffice)}</div><div style={S.kSub}>not in site {activeWord('labour')}</div></div>}
         <div style={S.kpi}><div style={S.kLab}>Tips paid</div><div style={S.kVal}>{money(totals.tips)}</div></div>
         <div style={S.kpi}><div style={S.kLab}>Total paid out</div><div style={S.kVal}>{money(totals.total)}</div></div>
       </div>

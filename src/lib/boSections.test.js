@@ -39,11 +39,12 @@ const allRoutes = NAV_IA.flatMap(routesOfRow);
 // whose stock scope has loaded, in a login with Inventory, Produce or Purchasing). A profile with no
 // stock scope at all, like every person below, never sees it either.
 const STOCK_GATED = ['central-kitchen', 'due-to-order', 'forecast', 'stock-deliveries', 'credits', 'budgets'];
-const GATED = [MSM_ROUTE, ...STOCK_GATED, STOCK_GP_ROUTE];
+// 5.12.308: Operations > Prep schedule shows only for a login that cannot open Produce > Prep.
+const GATED = [MSM_ROUTE, ...STOCK_GATED, STOCK_GP_ROUTE, 'ops-prep'];
 const ungated = allRoutes.filter((id) => !GATED.includes(id));
 const without = (nav, ids) => nav.map((r) => (r.children ? { ...r, children: r.children.filter((c) => !ids.includes(c[0])) } : r));
 const NAV_NO_MSM = without(NAV_IA, GATED);
-const NAV_NO_STOCK3 = without(NAV_IA, [...STOCK_GATED, STOCK_GP_ROUTE]);
+const NAV_NO_STOCK3 = without(NAV_IA, [...STOCK_GATED, STOCK_GP_ROUTE, 'ops-prep']);
 const MULTI_STOCK = { ready: true, multi: true, level: 'all', hasKitchen: false, reachesKitchen: false, sections: null };
 
 // The people in the story.
@@ -78,7 +79,7 @@ test('15 sections, the decided keys, in sidebar order', () => {
 });
 
 test('the route map is built from the sidebar: every route in exactly one section', () => {
-  assert.equal(allRoutes.length, 103 + 7 + 1 + 1 + 1);   // 5.12.233: ai-manager (AI Manager)   // 5.12.180: billing (Billing) under Settings; 5.12.131: quickbooks (QuickBooks (accounting)) under Settings; 16 Nov 2026: the 7 hq- routes under Head office (no key, so they are in NO section); 5.12.67: website-report (Website report) under Customers; 5.12.40: marketing-forms (Forms) under Customers; 5.11.102: wf-chat (Team chat) under Workforce; 16 Oct 2026: stock-areas and stock-transfers under Inventory; 17 Oct: multi-site-menu under Menu; v5.11.96: the 6 Drop 3 stock routes; v5.11.92 (Drop 4a): stock-gp under Reports
+  assert.equal(allRoutes.length, 103 + 7 + 1 + 1 + 1 + 1)   // 5.12.308: prep (Produce > Prep);   // 5.12.233: ai-manager (AI Manager)   // 5.12.180: billing (Billing) under Settings; 5.12.131: quickbooks (QuickBooks (accounting)) under Settings; 16 Nov 2026: the 7 hq- routes under Head office (no key, so they are in NO section); 5.12.67: website-report (Website report) under Customers; 5.12.40: marketing-forms (Forms) under Customers; 5.11.102: wf-chat (Team chat) under Workforce; 16 Oct 2026: stock-areas and stock-transfers under Inventory; 17 Oct: multi-site-menu under Menu; v5.11.96: the 6 Drop 3 stock routes; v5.11.92 (Drop 4a): stock-gp under Reports
   assert.equal(new Set(allRoutes).size, allRoutes.length, 'no route listed twice');
   const map = buildRouteSections(NAV_IA);
   assert.equal(map.size, allRoutes.length - 7, 'the 7 Head office routes are in no section');
@@ -141,7 +142,7 @@ test('null is everything; owners and ServOS staff ignore any list', () => {
     assert.equal(canOpenRoute(STOCK_REPORTS_ROUTE, multi), false);
     // (a multi site company also reads "Batch and prep": LABEL_WHEN_MULTI, pinned in boSections.stock.test.js)
     // (no kitchen in MULTI_STOCK, so the Drop 3 Central kitchen stays hidden; its other five routes show)
-    const relabelled = without(NAV_IA, [MSM_ROUTE, STOCK_REPORTS_ROUTE, 'central-kitchen']).map((r) => (r.children ? { ...r, children: r.children.map(([id, label]) => [id, LABEL_WHEN_MULTI[id] || label]) } : r));
+    const relabelled = without(NAV_IA, [MSM_ROUTE, STOCK_REPORTS_ROUTE, 'central-kitchen', 'ops-prep']).map((r) => (r.children ? { ...r, children: r.children.map(([id, label]) => [id, LABEL_WHEN_MULTI[id] || label]) } : r));
     assert.deepEqual(filterNav(NAV_IA, multi), relabelled);
     assert.equal(STOCK_REPORTS_ALIAS(STOCK_REPORTS_ROUTE, multi), STOCK_GP_ROUTE);
     assert.equal(STOCK_REPORTS_ALIAS(STOCK_REPORTS_ROUTE, who), STOCK_REPORTS_ROUTE, 'no stock scope: as asked');
@@ -237,7 +238,8 @@ test('one section each: that section, all of it, and no other', () => {
     assert.deepEqual(filterNav(NAV_IA, who).map((r) => r.label), same.map((r) => r.label));
     assert.equal(firstAllowedRoute(who), routesOfRow(row)[0]);
     const routes = same.flatMap(routesOfRow);
-    for (const id of allRoutes) assert.equal(canOpenRoute(id, who), routes.includes(id) && !GATED.includes(id), `${key} / ${id}`);
+    // 5.12.308: an Operations only login keeps Operations > Prep schedule (it cannot open Produce > Prep)
+    for (const id of allRoutes) assert.equal(canOpenRoute(id, who), routes.includes(id) && (!GATED.includes(id) || (id === 'ops-prep' && key !== 'produce')), `${key} / ${id}`);
   }
 });
 
@@ -592,7 +594,7 @@ const boCode = code(bo);
 test('BackOfficeApp: one list, and every way in goes through the guard', () => {
   // v5.11.89 (multi site stock Drop 1): the stock helpers ride on the same line (map 2.4).
   // v5.11.92 (Drop 4a): and the Inventory > Reports alias (STOCK_REPORTS_ALIAS) with them.
-  assert.match(bo, /import \{ NAV_IA, EVERYTHING, canOpenRoute, guardRoute, filterNav, canPushToPos, readProfileRow, sectionsFromProfileRow, sectionKeyOfRoute, routeLabel, stockAccessOf, STOCK_REPORTS_ALIAS \} from '\.\.\/lib\/boSections';/);
+  assert.match(bo, /import \{ NAV_IA, EVERYTHING, canOpenRoute, guardRoute, filterNav, canPushToPos, readProfileRow, sectionsFromProfileRow, sectionKeyOfRoute, routeLabel, stockAccessOf, STOCK_REPORTS_ALIAS, newRouteOf \} from '\.\.\/lib\/boSections';/);
   assert.match(bo, /import \{ readShareLink \} from '\.\.\/lib\/stock\/reportLink';/);
   assert.match(bo, /import \{ StockScopeProvider, StockSiteGate \} from '\.\/StockScope';/);
   assert.match(bo, /import StockSitePicker from '\.\/components\/StockSitePicker';/);
@@ -601,7 +603,7 @@ test('BackOfficeApp: one list, and every way in goes through the guard', () => {
   assert.doesNotMatch(boCode, /const NAV_IA\s*=/, 'the sidebar list is not copied into the screen');
   // RENDER GUARD: what shows is `section`, and `section` is only ever a route the login may open.
   assert.match(boCode, /const \[askedSection, setAskedSection\] = useState\('overview'\);/);
-  assert.match(boCode, /const section = guardRoute\(askedSection, access\);/);
+  assert.match(boCode, /const section = guardRoute\(newRouteOf\(askedSection, access\), access\);/);
   assert.equal((boCode.match(/askedSection/g) || []).length, 2, 'the asked route is read in ONE place: the guard');
   // SETTER GUARD: the raw setter is called in TWO places only: behind canOpenRoute, and the
   // SIGNED_OUT reset to the fixed 'overview' (never a route somebody asked for).
@@ -965,7 +967,7 @@ test('BackOfficeApp: the stock screens get the picker\'s one site; one site comp
 });
 
 test('BackOfficeApp: the site picker shows only for a multi site company, on Inventory, Produce and Purchasing, never Daily counts', () => {
-  assert.match(boCode, /const showStockPicker = !!stockAccess\.multi && \['inventory', 'produce', 'purchasing'\]\.includes\(sectionKeyOfRoute\(section\)\) && section !== 'inventory';/);
+  assert.match(boCode, /const showStockPicker = !!stockAccess\.multi && \(\(\['inventory', 'produce', 'purchasing'\]\.includes\(sectionKeyOfRoute\(section\)\) && section !== 'inventory'\) \|\| section === 'ops-prep'\);/);
   assert.equal((boCode.match(/<StockSitePicker \/>/g) || []).length, 1, 'one picker');
   assert.match(boCode, /\{showStockPicker && <StockSitePicker \/>\}\s+\{routeLabel\(section, NAV\.find\(n => n\.id === section\)\?\.label \|\| \(section\?\.startsWith\('wf-'\) \? 'Workforce' : ''\), access\)\}\s+\{isBetaRoute\(section\) && <BetaTag \/>\}/);
   // the picker never switches venue: no venue writes, no reload

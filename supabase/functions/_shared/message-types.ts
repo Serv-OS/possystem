@@ -6,6 +6,8 @@
 //   - template-resolver (send-time resolution)
 //   - MessageTemplates.jsx (back office UI)
 
+import { venueWordsIn } from './venueWords.js';
+
 export interface MergeTag {
   tag: string;
   label: string;
@@ -465,6 +467,15 @@ const US_DEFAULTS: Record<string, { email?: ChannelDefault; sms?: ChannelDefault
   },
 };
 
+// 5.12.310 (Peter, 16 Dec 2026: "yes to the words"): defaults whose only difference in the US is a word
+// or a spelling. The line itself stays in one place above; these words in it follow the list.
+// The order_confirmation, order_ready and order_status texts are quoted word for word in the US texting
+// campaign: never add them here without changing the campaign first.
+const US_WORDS_IN: Record<string, string[]> = {
+  loyalty_welcome: ['programme'],
+  booking_cancelled: ['cancelled'],
+};
+
 /** The default "order ready" text for a country ('US' says pickup; anything else the UK words). */
 export function orderReadyDefaultSms(country?: string | null): string {
   return getDefaultTemplate('order_ready', 'sms', country)?.body || '';
@@ -480,6 +491,11 @@ export function getDefaultTemplate(type: string, channel: 'email' | 'sms', count
   if (String(country || '').toUpperCase() === 'US') {
     const us = US_DEFAULTS[type]?.[channel];
     if (us) return us;
+    const uk = mt.defaults[channel];
+    const words = US_WORDS_IN[type];
+    if (uk && words) {
+      return { ...uk, body: venueWordsIn(uk.body, words, 'USD'), ...(uk.subject ? { subject: venueWordsIn(uk.subject, words, 'USD') } : {}) };
+    }
   }
   return mt.defaults[channel] || null;
 }

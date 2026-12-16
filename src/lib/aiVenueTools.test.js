@@ -67,7 +67,7 @@ test('stock: what is 86 and since when, low counts, one item by name', () => {
 });
 
 test('times are on the venue clock, 12 hour at a US venue, with the day when not today', () => {
-  assert.equal(venueWhen('2026-12-09T20:05:00Z', { timeZone: 'America/Denver', currency: 'USD', nowMs: Date.parse('2026-12-09T21:00:00Z') }), '1:05 pm');
+  assert.equal(venueWhen('2026-12-09T20:05:00Z', { timeZone: 'America/Denver', currency: 'USD', nowMs: Date.parse('2026-12-09T21:00:00Z') }), '1:05 PM');
   assert.equal(venueWhen('2026-12-08T12:30:00Z', { timeZone: 'Europe/London', nowMs: NOW }), '8 Dec, 12:30');
   assert.equal(venueWhen(null), null);
 });

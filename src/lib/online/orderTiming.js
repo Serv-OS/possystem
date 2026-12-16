@@ -9,6 +9,8 @@
 //
 //   timing = { mode: 'asap' | 'scheduled', slot: { iso, day, label } | null }
 
+import { venueText } from '../../../supabase/functions/_shared/venueWords.js';
+
 /** The venue's flat lead time. A missing column is 30, as the checkout has always read it;
  *  an explicit 0 stays 0 (the venue said "no wait"). */
 export function leadMinutesFor(location) {
@@ -92,7 +94,7 @@ export function orderTypeChoices(types, location) {
   return (Array.isArray(types) ? types : []).map((t) => ({
     id: t.id,
     label: t.id === 'delivery' ? 'Delivery' : pickup,
-    desc: t.id === 'delivery' ? 'Brought to your door' : 'Collect at the venue',
+    desc: t.id === 'delivery' ? 'Brought to your door' : venueText('[[Collect]] at the venue', location),
   }));
 }
 

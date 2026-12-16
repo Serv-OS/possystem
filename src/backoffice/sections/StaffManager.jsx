@@ -21,6 +21,7 @@ import { Icon } from '../../components/ServOSIcons';
 // guess) and texted to the mobile on the person's Workforce record.
 import { generatePin, takenPins, pinSentWords } from '../../staff/pinRules';
 import { textTillPin } from '../../staff/wfData';
+import { activeWord } from '../../lib/venueWords.js';   // 5.12.311: UK and US words
 
 const ROLES = ['Manager','Server','Bartender','Cashier','Kitchen','Host'];
 const ROLE_COLORS = { Manager:'#e8a020', Server:'#3b82f6', Bartender:'#22c55e', Cashier:'#a855f7', Kitchen:'#ef4444', Host:'#7C5CFF' };
@@ -1154,7 +1155,7 @@ export default function StaffManager({ orgCtx = null } = {}) {
                 )}
               </div>
               <div>
-                <label style={{ fontSize:15, fontWeight:800, color:'var(--t4)', marginBottom:5, display:'block' }}>Colour</label>
+                <label style={{ fontSize:15, fontWeight:800, color:'var(--t4)', marginBottom:5, display:'block' }}>{activeWord('Colour')}</label>
                 <div style={{ display:'flex', gap:4 }}>
                   {['#3b82f6','#e8a020','#22c55e','#a855f7','#ef4444','#f97316','#22d3ee','#ec4899'].map(c=>(
                     <button data-sw key={c} onClick={()=>setNewForm(f=>({...f,color:c}))} style={{ width:24,height:24,borderRadius:'50%',background:c,border:'none',cursor:'pointer',outline:newForm.color===c?'2px solid var(--t1)':'none',outlineOffset:2 }}/>

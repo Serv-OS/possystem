@@ -21,6 +21,7 @@ import {
   page, card, mono, accBtn, btn, smallBtn, field, th, td, disabled, exactMoney, num, dateText, dateTimeText, NA,
   PageHead, SectionHead, StatTile, Chip, AbsentCard, AmberLine, GreenLine, LoadingLine, EmptyCard, Field, Sheet,
 } from './hqUi';
+import { activeText, activeWord } from '../../../lib/venueWords.js';
 
 /** Notes and coins per currency, biggest first. */
 export const DENOMINATIONS = Object.freeze({
@@ -118,7 +119,7 @@ export default function HqSafe({ hq }) {
   };
   const cancelDeposit = (d) => {
     if (!window.confirm(`Cancel the ${money2(d.amount, currency)} deposit${d.bag_reference ? ` (bag ${d.bag_reference})` : ''}? The cash goes back on the safe ledger.`)) return;
-    run('cancelled the deposit', () => setDepositStatus(d, 'cancelled', hq.orgId, hq.userName));
+    run(activeText('[[cancelled]] the deposit'), () => setDepositStatus(d, 'cancelled', hq.orgId, hq.userName));
   };
 
   const sub = 'The POS fills this. Tick what went in, count the safe, make up the bag for the bank.';
@@ -201,7 +202,7 @@ export default function HqSafe({ hq }) {
                   <td style={{ ...td, ...mono, textAlign: 'right', fontWeight: 700 }}>{money2(d.amount, currency)}</td>
                   <td style={{ ...td, ...mono }}>{d.bag_reference || NA}</td>
                   <td style={{ ...td, color: 'var(--t3)' }}>{d.bank_label || NA}</td>
-                  <td style={td}><Chip tone={DEPOSIT_TONE[d.status] || 't3'}>{depositStatusLabel(d.status)}</Chip></td>
+                  <td style={td}><Chip tone={DEPOSIT_TONE[d.status] || 't3'}>{activeWord(depositStatusLabel(d.status))}</Chip></td>
                   <td style={td}>
                     <div style={{ display: 'flex', gap: 6 }}>
                       {next && <button type="button" style={{ ...smallBtn, ...disabled(busy) }} disabled={busy} onClick={() => nextDeposit(d)}>{next === 'banked' ? 'Mark banked' : 'Confirm'}</button>}

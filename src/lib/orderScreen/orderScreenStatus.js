@@ -19,6 +19,8 @@
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
+import { activeText, venueText } from '../venueWords.js';
+
 export const CHANNELS = [
   { key: 'till', label: 'POS', group: 'venue' },
   { key: 'kiosk', label: 'Kiosk', group: 'venue' },
@@ -51,6 +53,17 @@ export const ORDER_TYPES = [
 export const STEPS = ['received', 'preparing', 'ready'];
 export const BUCKETS = ['received', 'preparing', 'ready', 'collected'];
 export const NAME_FORMATS = ['short', 'full', 'number'];
+
+// Our own words for a US venue's guests (5.12.310). A saved screen holds our default as plain text, so a
+// label or title that is still exactly our default reads the US way; one the venue typed is the venue's.
+const US_LINES = {
+  'Ready to collect': 'Ready to [[collect]]',
+  Collected: '[[Collected]]',
+  'Eat in orders': '[[Eat in]] orders',
+  'Takeaway and collection': '[[Takeaway]] and [[collection]]',
+};
+/** A label or section title as a guest of this venue reads it. Nothing saved is changed. */
+export const boardWords = (text, venue) => (US_LINES[text] ? venueText(US_LINES[text], venue) : text);
 
 export const DEFAULT_LABELS = {
   received: 'Order received',
@@ -245,6 +258,7 @@ export function newSection(n = 1) {
   };
 }
 
+// 5.12.310: a NEW screen starts in the venue's own words; a saved screen's titles are the venue's, never changed.
 export function newDisplayTemplate() {
   return {
     name: 'Order screen',
@@ -252,10 +266,10 @@ export function newDisplayTemplate() {
     orientation: 'portrait',
     rotate: 0,
     sections: [
-      { id: 's1', title: 'Eat in orders', subtitle: 'Pick up at the counter',
+      { id: 's1', title: activeText('[[Eat in]] orders'), subtitle: 'Pick up at the counter',
         channels: ['till', 'kiosk'], orderTypes: ['dine-in'],
         statuses: ['received', 'preparing', 'ready'], nameFormat: 'short', showChannel: true },
-      { id: 's2', title: 'Takeaway and collection', subtitle: 'Pick up from the shelf',
+      { id: 's2', title: activeText('[[Takeaway]] and [[collection]]'), subtitle: 'Pick up from the shelf',
         channels: ['till', 'kiosk', 'online', 'catering'], orderTypes: ['takeaway', 'collection'],
         statuses: ['received', 'preparing', 'ready'], nameFormat: 'short', showChannel: true },
       { id: 's3', title: 'Delivery and app orders', subtitle: 'Find your app name and order code',

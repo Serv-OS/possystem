@@ -141,7 +141,7 @@ async function briefFor(venue: Venue, { force, runBy, userId, existing }: { forc
         open_maintenance_jobs: snap?.ops?.openMaintenance ?? null, active_alerts: snap?.ops?.activeAlerts ?? null,
         checks_not_read: chk.tooMany || undefined,
       };
-      const { system, user } = briefPrompt({ venueName: venue.name, figures, candidates: list, other });
+      const { system, user } = briefPrompt({ venueName: venue.name, figures, candidates: list, other, currency: venue.currency });
       const metered = aiFetch(ops, { feature: 'morning_brief', locationId: venue.id, userId });
       const res = await metered('https://api.anthropic.com/v1/messages', {
         method: 'POST',

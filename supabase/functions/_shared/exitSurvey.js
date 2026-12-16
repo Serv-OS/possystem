@@ -8,6 +8,8 @@
 // One copy of the rules, shared by the workforce-exit edge function, the public survey page and
 // Back Office (tested from src/lib/exitSurvey.test.js). Pure: no network, no database.
 
+import { venueWord, venueWordsIn } from './venueWords.js';
+
 /** Main reason for leaving. Order is the order shown. */
 export const EXIT_REASONS = [
   { key: 'pay', label: 'Pay' },
@@ -24,6 +26,9 @@ export const EXIT_REASONS = [
   { key: 'personal', label: 'Personal or family reasons' },
   { key: 'other', label: 'Something else' },
 ];
+
+/** A reason's words for this venue (5.12.311: a US leaver reads 'Schedule or shift patterns'). */
+export const reasonLabel = (r, venue = null) => venueWordsIn(r.label, ['rota'], venue);
 
 /** 1 to 5 ratings. */
 export const EXIT_RATINGS = [
@@ -73,10 +78,10 @@ export function cleanAnswers(raw) {
 }
 
 /** A reason key's words ("Something else: moving abroad" for other with a note). */
-export function reasonWords(answers) {
+export function reasonWords(answers, venue = null) {
   const r = EXIT_REASONS.find((x) => x.key === answers?.reason);
   if (!r) return 'Not given';
-  return r.key === 'other' && answers?.reasonOther ? `${r.label}: ${answers.reasonOther}` : r.label;
+  return r.key === 'other' && answers?.reasonOther ? `${r.label}: ${answers.reasonOther}` : reasonLabel(r, venue);
 }
 
 /**
@@ -151,7 +156,7 @@ export function surveyState(row, nowMs = Date.now()) {
  *   { sent, answered, responseRate (0..1 or null), reasons: [{ key, label, count }] most first,
  *     ratings: { overall: avg|null, ... }, wouldReturn: { yes, maybe, no }, recommend: { ... } }
  */
-export function exitSummary(rows) {
+export function exitSummary(rows, venue = null) {
   const list = rows || [];
   const done = list.filter((r) => r && r.completed_at && r.answers);
   const reasons = Object.fromEntries(EXIT_REASONS.map((r) => [r.key, 0]));
@@ -173,7 +178,7 @@ export function exitSummary(rows) {
     sent: list.length,
     answered: done.length,
     responseRate: list.length ? done.length / list.length : null,
-    reasons: EXIT_REASONS.map((r) => ({ key: r.key, label: r.label, count: reasons[r.key] })).filter((r) => r.count > 0).sort((a, b) => b.count - a.count),
+    reasons: EXIT_REASONS.map((r) => ({ key: r.key, label: reasonLabel(r, venue), count: reasons[r.key] })).filter((r) => r.count > 0).sort((a, b) => b.count - a.count),
     ratings,
     wouldReturn: wr,
     recommend: rec,
@@ -199,23 +204,25 @@ export function inviteMessages({ name, venueName, url }) {
 }
 
 /** The email that tells the owner (and the others) what a leaver said. */
-export function answersEmail({ name, venueName, leftOn, answers, boUrl }) {
+export function answersEmail({ name, venueName, leftOn, answers, boUrl, venue = null }) {
   const a = answers || {};
   const ynm = (v) => (YES_MAYBE_NO.find((x) => x.key === v)?.label || 'Not answered');
   const rows = [
-    ['Main reason', reasonWords(a)],
+    ['Main reason', reasonWords(a, venue)],
     ...EXIT_RATINGS.map((r) => [r.label, a.ratings?.[r.key] ? `${a.ratings[r.key]} out of 5` : 'Not answered']),
     ['Would work here again', ynm(a.wouldReturn)],
     ['Would recommend us as a place to work', ynm(a.recommend)],
     ['What we could have done better', a.better || 'Nothing written'],
     ['Anything else', a.anythingElse || 'Nothing written'],
   ];
-  const subject = `Exit survey: ${name || 'a leaver'} (${venueName || 'your site'})`;
-  const text = [`${name || 'A leaver'} answered the exit survey${leftOn ? ` (left on ${leftOn})` : ''}.`, '', ...rows.map(([k, v]) => `${k}: ${v}`), '', boUrl ? `See every answer in Back Office, Workforce, Staff, Leavers: ${boUrl}` : ''].join('\n');
+  const left = venueWord('leaver', venue);
+  const list = venueWord('Leavers', venue);
+  const subject = `Exit survey: ${name || `a ${left}`} (${venueName || 'your site'})`;
+  const text = [`${name || `A ${left}`} answered the exit survey${leftOn ? ` (left on ${leftOn})` : ''}.`, '', ...rows.map(([k, v]) => `${k}: ${v}`), '', boUrl ? `See every answer in Back Office, Workforce, Staff, ${list}: ${boUrl}` : ''].join('\n');
   const html = `<div style="font-family:system-ui,sans-serif;max-width:600px;line-height:1.5">
-    <p><strong>${esc(name || 'A leaver')}</strong> answered the exit survey${leftOn ? ` (left on ${esc(leftOn)})` : ''}.</p>
+    <p><strong>${esc(name || `A ${left}`)}</strong> answered the exit survey${leftOn ? ` (left on ${esc(leftOn)})` : ''}.</p>
     <table style="border-collapse:collapse;width:100%">${rows.map(([k, v]) => `<tr><td style="padding:8px 10px;border-bottom:1px solid #e5e8e6;color:#556;vertical-align:top;width:42%">${esc(k)}</td><td style="padding:8px 10px;border-bottom:1px solid #e5e8e6;white-space:pre-wrap">${esc(v)}</td></tr>`).join('')}</table>
-    ${boUrl ? `<p style="margin-top:18px;color:#667">See every answer, and the reasons people leave, in Back Office: Workforce, Staff, Leavers.</p>` : ''}
+    ${boUrl ? `<p style="margin-top:18px;color:#667">See every answer, and the reasons people leave, in Back Office: Workforce, Staff, ${list}.</p>` : ''}
   </div>`;
   return { subject, text, html };
 }

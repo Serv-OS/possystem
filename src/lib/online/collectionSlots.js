@@ -8,6 +8,7 @@
 // or after now plus the lead, snapped to :00 / :15 / :30 / :45, for today plus maxDaysAhead days.
 
 import { getDayWindows, resolveLocalDateTime } from '../openingHours.js';
+import { dayShort, clockShort } from '../../../supabase/functions/_shared/venueDates.js';   // 5.12.310: a US guest reads 'Thu Sep 4' and '11:00 AM'
 
 // Advance a YYYY-MM-DD by one calendar day without touching real time, so DST
 // transitions cannot skip or repeat a day.
@@ -48,7 +49,7 @@ export function buildCollectionSlots(location, tz, leadMin, maxDaysAhead = 7, no
     cursorIso = nextIsoDate(cursorIso);
     const windows = getDayWindows(hours, tz, probe);
     if (!windows.length) continue;
-    const dayLabel = probe.toLocaleDateString('en-GB', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short' });
+    const dayLabel = dayShort(probe, location?.currency || 'GBP', tz);
     // v5.7.22: window times ("09:00") are VENUE wall-clock, so the slot
     // instants must be built in the venue's timezone. setHours() built them on
     // the customer's DEVICE clock, so a phone in another timezone was offered
@@ -76,7 +77,7 @@ export function buildCollectionSlots(location, tz, leadMin, maxDaysAhead = 7, no
           out.push({
             iso,
             day: dayOffset === 0 ? 'Today' : (dayOffset === 1 ? 'Tomorrow' : dayLabel),
-            label: cur.toLocaleTimeString('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false }),
+            label: clockShort(cur, tz, location?.currency || 'GBP'),
           });
         }
         cur = new Date(cur.getTime() + 15 * 60_000);

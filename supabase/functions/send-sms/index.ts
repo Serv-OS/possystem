@@ -24,7 +24,8 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { secondStepRefusal } from '../_shared/second-step.ts';
-import { smsFrom, opsVenueCurrency } from '../_shared/smsSender.ts';
+import { smsFrom, opsVenueCurrency, SMS_FROM_US } from '../_shared/smsSender.ts';
+import { usTextAllowed, US_TEXT_WORDS, US_TEXT_CODE } from '../_shared/usTexts.js';
 import { withStopWords } from '../_shared/regionPack.js';
 import { toE164 as regionE164 } from '../_shared/regionPack.js';
 
@@ -52,6 +53,7 @@ interface SmsRequest {
   location_id: string;
   type?: string;
   reference_id?: string;
+  order_source?: string;   // where the order was placed; read only from our own server (service role)
 }
 
 // Caller must be authenticated: the service-role key (internal edge-fn calls)
@@ -101,6 +103,18 @@ Deno.serve(async (req) => {
 
   // 5.12.212: a US venue's texts go out from the US number, every other venue's from the UK one.
   const fromNumber = smsFrom(venueCurrency, phone) || FROM_NUMBER;
+
+  // The US number is registered for online order texts only (_shared/usTexts.js). Anything else is not sent,
+  // costs nothing, and is in the log with why. The order's source counts only from our own server.
+  const fromServer = (req.headers.get('Authorization') ?? '').replace('Bearer ', '').trim() === SERVICE_ROLE;
+  if (!usTextAllowed({ from: fromNumber, usFrom: SMS_FROM_US, type: body.type || 'custom', source: fromServer ? (body.order_source || null) : null })) {
+    const { error: logErr } = await sb.from('sms_messages').insert({
+      location_id: body.location_id, to_number: phone, from_number: fromNumber, message, type: body.type || 'custom',
+      reference_id: body.reference_id || null, status: 'failed', error: US_TEXT_WORDS,
+    });
+    if (logErr) console.error('[send-sms] audit insert error:', logErr);
+    return json({ error: US_TEXT_WORDS, code: US_TEXT_CODE }, 409);
+  }
 
   // Insert audit row
   const { data: row, error: insertErr } = await sb

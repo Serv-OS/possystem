@@ -8,6 +8,8 @@
 // through the customer's own platform client, and the address fallback chain through the ops
 // client. Never a service key: both clients are the anon ones the page already holds.
 
+import { venueText } from '../../../supabase/functions/_shared/venueWords.js';
+
 /** One address line, never null: platform address, else the ops address column, else the
  *  receipt header address lines joined, else ''. The same chain as the group landing page. */
 export function venueAddressLine(platformRow, opsRow) {
@@ -29,11 +31,11 @@ export function siblingVenues(rows, currentId) {
 }
 
 /** The words shown above Continue when the basket is not empty. */
-export function cartResetWords(cartCount, venueName) {
+export function cartResetWords(cartCount, venueName, venue = null) {
   const n = Math.max(0, Number(cartCount) || 0);
   if (!n) return '';
   const items = n === 1 ? '1 item' : `${n} items`;
-  return `Your basket (${items}) will start again at ${String(venueName || 'the other venue').trim()}.`;
+  return `${venueText('Your [[basket]]', venue)} (${items}) will start again at ${String(venueName || 'the other venue').trim()}.`;
 }
 
 /**

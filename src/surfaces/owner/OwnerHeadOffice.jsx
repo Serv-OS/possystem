@@ -16,6 +16,7 @@ import { weekStartIso } from '../../lib/hq/checkinWeek.js';
 import { buildOwnerHq, pickOrg, hqSites, pctWords, unbankedWords } from '../../lib/ownerHeadOffice';
 import { money, smallCaps } from './style';
 import { getActiveCurrencyCode } from '../../lib/currency';
+import { venueText, venueWord } from '../../lib/venueWords.js';
 
 /** The hub's reads that have not answered by now are never going to (a woken phone). */
 const HQ_TIMEOUT_MS = 15000;
@@ -173,8 +174,8 @@ function SiteRow({ r, currency }) {
         {r.typed && <span style={{ fontSize: 9, color: 'var(--t4)', border: '1px solid var(--bdr)', borderRadius: 4, padding: '0 4px', marginLeft: 6, fontWeight: 700 }}>TYPED</span>}
         <div style={{ fontSize: 10.5, color: 'var(--t4)' }}>
           {r.prime === null
-            ? (r.net === null ? 'No sales figure' : `${money(r.net, currency)} · ${r.cogsPct === null ? 'no COGS' : 'no labour'}`)
-            : `COGS ${pctWords(r.cogsPct)} · Labour ${pctWords(r.labourPct)} · ${money(r.net, currency)}`}
+            ? (r.net === null ? 'No sales figure' : `${money(r.net, currency)} · ${r.cogsPct === null ? 'no COGS' : venueText('no [[labour]]', currency)}`)
+            : `COGS ${pctWords(r.cogsPct)} · ${venueWord('Labour', currency)} ${pctWords(r.labourPct)} · ${money(r.net, currency)}`}
         </div>
       </span>
     </div>

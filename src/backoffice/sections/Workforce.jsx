@@ -15,7 +15,7 @@ import { Icon } from '../../components/ServOSIcons';
 // 5.12.57: no seed numbers on any screen (the dashboard read the seed forecast and rates, so it
 // always said 0 and All clear); positions are the site's own.
 import { isHourly, FIXED_HOLIDAY_DAYS } from '../../staff/labour';
-import { ensureSitePayrollNumbers, setSitePayrollNumber, loadStaff, saveStaff, offboardStaff, markPosUser, loadRoles, loadSections, loadSettings, loadDocuments, loadTimesheets, loadOnboarding, loadAccrual, accrualBalances, signedDocUrl, saveStaffBank, saveOnboarding, sendEmail, sendPortalInvite, loadCompanySites, loadCompanyStaffRecords, loadSiteRoles, addStaffSite, linkStaffRecords, unlinkStaffRecord, setPrimaryLocation, loadLeavers, reinstateStaff, loadTimesheetsFor, textTillPin, loadTillPins, sendExitSurvey, loadExitSurveys } from '../../staff/wfData';
+import { ensureSitePayrollNumbers, setSitePayrollNumber, loadStaff, saveStaff, offboardStaff, markPosUser, loadRoles, loadSections, loadSettings, loadDocuments, loadTimesheets, loadOnboarding, loadAccrual, accrualBalances, signedDocUrl, saveStaffBank, saveOnboarding, sendEmail, sendPortalInvite, loadCompanySites, loadCompanyStaffRecords, loadSiteRoles, addStaffSite, linkStaffRecords, unlinkStaffRecord, setPrimaryLocation, loadLeavers, reinstateStaff, loadTimesheetsFor, textTillPin, loadTillPins, sendExitSurvey, loadExitSurveys, contractWord } from '../../staff/wfData';
 // 5.12.91 (HR feedback batch 2): a till PIN can be generated and texted, and set up from Onboarding.
 import { generatePin, takenPins, pinSentWords } from '../../staff/pinRules';
 // 5.12.89 (HR feedback and Peter, 23 Nov 2026): leavers can be seen and reinstated, adding someone who
@@ -50,16 +50,17 @@ import WfSettings from './workforce/WfSettings';
 // 5.11.102: Team chat (groups, reports to check, settings, word lists, log, export, open a DM).
 import WfChat from './workforce/WfChat';
 import { activeRegionPack, venueMoney } from '../../lib/regionPack';
-import { localeDateString, dateNumeric } from '../../lib/venueDates';
+import { localeDateString, dateNumeric, setTabTimezone } from '../../lib/venueDates';
 import { rotaStaffOf, headOfficeSwitchOn } from '../../lib/headOffice';
 import { adoptVenueRegion } from '../../lib/locationTime';
-import { getActiveCurrencyCode } from '../../lib/currency';
+import { getActiveCurrencyCode, setTabCurrency } from '../../lib/currency';
 import { loadPrivateDetails, loadSiteRates, HIDDEN_WORDS } from '../../staff/privateDetails';
 // 5.12.57: the words that follow the venue's law (Holiday or PTO, Tronc or Tip pool, the leaver balance).
-import { holidayWord, tipPoolName, ukHoliday, leaverBalanceWords } from '../../staff/payLaw';
+import { holidayWord, holidayWordLower, tipPoolName, ukHoliday, leaverBalanceWords } from '../../staff/payLaw';
 import { searchAndSort, noMatchWords } from '../../staff/staffSearch';
 import { ExitSummaryCard, ExitSurveyCell, ExitAnswersModal } from './workforce/WfExitSurveys';
 import { exitSurveyCfg } from '../../../supabase/functions/_shared/exitSurvey.js';
+import { activeText, activeUsWords, activeWord } from '../../lib/venueWords.js';   // 5.12.311: UK and US words
 
 // v5.11.101: the venue's money and region (the region pack follows the venue's currency). A UK venue
 // reads byte for byte as before.
@@ -131,8 +132,13 @@ export default function Workforce({ section, orgCtx }) {
   useEffect(() => {
     let alive = true;
     if (!locationId) return undefined;
-    adoptVenueRegion(locationId).catch(() => null).then(() => { if (alive) setRegionFor(locationId); });
-    return () => { alive = false; };
+    adoptVenueRegion(locationId).catch(() => null).then((cfg) => {
+      if (!alive) return;
+      // 5.12.311: and it stays this site's while Workforce is open here, whatever another tab opens.
+      setTabCurrency(cfg?.currency); setTabTimezone(cfg?.currency ? cfg.timezone : null);
+      setRegionFor(locationId);
+    });
+    return () => { alive = false; setTabCurrency(null); setTabTimezone(null); };
   }, [locationId]);
   const [settings, setSettings] = useState({ currency: getActiveCurrencyCode(), labourTargetPct: 0.28, accrualRate: 0.1207, premiums: {}, salesSource: 'pos' });
 
@@ -219,9 +225,11 @@ export default function Workforce({ section, orgCtx }) {
   // 5.12.58: the site's own positions only. An empty site used to fall back to the built in samples
   // (Bartender, Barback, ... at 12.50), so deleted positions came back in Add staff member.
   const rolesMap = roles.map || {};
-  const [title0, sub] = SUBS[section] || ['Workforce', ''];
+  const [title0, sub0] = SUBS[section] || ['Workforce', ''];
+  // 5.12.311: the names above are the UK's; a US venue reads its own (its Schedule page is not "Schedule & labor" twice).
+  const sub = !activeUsWords() ? sub0 : section === 'wf-rota' ? 'Shifts & labor' : section === 'wf-onboarding' ? 'New hire setup' : section === 'wf-timeoff' ? 'Requests, availability & swaps' : sub0;
   // 5.12.57: at a US venue the tip pool is called the Tip pool (UK: Tronc / tips, as before).
-  const title = section === 'wf-tronc' ? tipPoolName(activeRegionPack()) : title0;
+  const title = section === 'wf-tronc' ? tipPoolName(activeRegionPack()) : section === 'wf-rota' ? activeWord('Rota') : title0;
 
   // Add or edit an HR record (incl. per-employee pay-rate override): optimistic,
   // persist to wf_staff, roll back on failure.
@@ -233,7 +241,7 @@ export default function Workforce({ section, orgCtx }) {
   // with its documents, timesheets and holiday ledger. The server does it (the mirror of offboard).
   const reinstate = async (person) => {
     if (!person?.id) return;
-    if (!confirm(`Bring ${person.name || 'this person'} back onto the team?\n\nThe same record comes back, with their documents, timesheets and holiday balance. Their POS PIN is switched back on if nobody else uses it now. Back Office access is not given back.`)) return;
+    if (!confirm(activeText(`Bring ${person.name || 'this person'} back onto the team?\n\nThe same record comes back, with their documents, timesheets and [[holiday]] balance. Their POS PIN is switched back on if nobody else uses it now. Back Office access is not given back.`))) return;
     setReinstating(person.id);
     try {
       const r = await reinstateStaff(person.id);
@@ -329,7 +337,7 @@ export default function Workforce({ section, orgCtx }) {
           ? `${person?.name || 'This person'} leaves with ${bal.toFixed(1)} hours of accrued holiday UNTAKEN.\n\nThat is owed to them — approve a final paid-holiday request (or add it to their final payroll) BEFORE archiving.${accessNote}\n\nArchive now?`
           : `${person?.name || 'This person'} leaves ${Math.abs(bal).toFixed(1)} hours OVERDRAWN on holiday.\n\nThat was paid but never accrued — recover it from their final pay if their contract allows.${accessNote}\n\nArchive now?`);
         if (!confirm(msg)) return;
-      } else if (!confirm(`Archive ${person?.name || 'this person'} as a leaver?${accessNote}`)) return;
+      } else if (!confirm(activeText(`Archive ${person?.name || 'this person'} as a [[leaver]]?${accessNote}`))) return;
     } catch (e) { console.warn('[wf] leaver balance check:', e?.message || e); }
     const prev = staff;
     setStaff(st => st.filter(x => x.id !== id)); // optimistic; server does the real work
@@ -339,7 +347,7 @@ export default function Workforce({ section, orgCtx }) {
       const bits = [];
       if (r?.posDeactivated) bits.push('POS PIN deactivated');
       if (r?.boVenueRevoked) bits.push(r?.boLoginDisabled ? 'Back Office login disabled' : 'Back Office access to this venue removed');
-      showToast?.(`Archived as a leaver${bits.length ? ` · ${bits.join(' · ')}` : ''}`, 'success');
+      showToast?.(`Archived as a ${activeWord('leaver')}${bits.length ? ` · ${bits.join(' · ')}` : ''}`, 'success');
       loadLeavers(locationId).then(rows => setLeavers(rows || [])).catch(() => {});   // 5.12.89: they show under Leavers at once
       // 5.12.220: the exit survey (the server does nothing when the site has it switched off).
       const gone = prev.find(x => x.id === id);
@@ -432,7 +440,7 @@ export default function Workforce({ section, orgCtx }) {
       {/* 5.12.89 (HR feedback, 23 Nov 2026: "no way to view archived staff"): the team, or the people who have left. */}
       {key === 'staff' && !loading && (
         <div style={{ display: 'flex', gap: 6, marginBottom: 14 }}>
-          {[['current', `Current team (${staff.length})`], ['leavers', `Leavers (${leavers.length})`]].map(([k, lbl]) => (
+          {[['current', `Current team (${staff.length})`], ['leavers', `${activeWord('Leavers')} (${leavers.length})`]].map(([k, lbl]) => (
             <button key={k} onClick={() => setStaffTab(k)} className={staffTab === k ? 'btn btn-acc btn-sm' : 'btn btn-ghost btn-sm'}>{lbl}</button>
           ))}
         </div>
@@ -523,7 +531,7 @@ function WfStaff({ staff, query = '', roles = {}, holidayHours = {}, headOffice 
                 <td style={td}><button onClick={() => onView?.(s)} title="View profile" style={{ display: 'flex', alignItems: 'center', gap: 9, background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}><span style={{ minWidth:36, minHeight:36, borderRadius: '50%', background: 'var(--inset)', border: '1px solid var(--inset-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize:15, fontWeight: 700, color: 'var(--t3)', flexShrink: 0 }}>{initials(s.name)}</span><b style={{ fontWeight: 600, color: 'var(--t1)', borderBottom: '1px dotted var(--bdr2)' }}>{s.name}</b></button></td>
                 <td style={td}><RoleChip role={s.role} roles={roles} /></td>
                 <td style={{ ...td, whiteSpace: 'nowrap' }}><span className="mono" style={{ fontSize:15, fontWeight: 700 }}>{rateLbl}</span>{ho ? <span style={{ marginLeft: 6 }}><Badge tone="blue">Head office</Badge></span> : hasOverride && <span style={{ marginLeft: 6 }}><Badge tone="blue">override</Badge></span>}</td>
-                <td style={{ ...td, color: 'var(--t2)' }}>{s.contractType || '—'}</td>
+                <td style={{ ...td, color: 'var(--t2)' }}>{(activeUsWords() ? contractWord(s.contractType) : s.contractType) || '—'}</td>
                 <td style={{ ...td, whiteSpace: 'nowrap' }}>
                   {isHourly(s, role)
                     ? <><span className="mono" style={{ fontSize:15, fontWeight: 700 }}>{Number(holidayHours[s.id] || 0).toFixed(1)}h</span><span style={{ fontSize:15, color: 'var(--t4)', marginLeft: 5 }}>accrued</span></>
@@ -552,7 +560,7 @@ function WfLeavers({ leavers, query = '', roles = {}, busyId = '', onView, onRei
   const surveyOf = {};
   (exit?.surveys || []).forEach(sv => { if (!surveyOf[sv.staffId]) surveyOf[sv.staffId] = sv; });
   if (!leavers.length && query.trim()) return <EmptyState icon="team" title="No match" body={noMatchWords(query)} />;
-  if (!leavers.length) return <EmptyState icon="team" title="No leavers" body="When you archive someone they move here. Their record, documents and timesheets are kept, and you can reinstate them if they come back." />;
+  if (!leavers.length) return <EmptyState icon="team" title={activeText('No [[leavers]]')} body="When you archive someone they move here. Their record, documents and timesheets are kept, and you can reinstate them if they come back." />;
   return (
     <Card style={{ padding: 0, overflow: 'hidden' }}>
       <table style={{ width: '100%', borderCollapse: 'collapse' }}>
@@ -594,7 +602,7 @@ function ExistingPersonModal({ found, data, locName, busy, onClose, onAddNew, on
           {here ? (
             <><b>{here.name}</b> is already on the team at {locName} ({here.why}). Adding {data.name || 'them'} again would make a second record for the same person.</>
           ) : gone ? (
-            <><b>{gone.name}</b> worked at {locName} and left{gone.leftOn ? ` on ${dayWords(gone.leftOn)}` : ''} ({gone.why}). Reinstate them to bring the same record back, with their documents, timesheets and holiday balance.</>
+            <><b>{gone.name}</b> worked at {locName} and left{gone.leftOn ? ` on ${dayWords(gone.leftOn)}` : ''} ({gone.why}). Reinstate them to bring the same record back, with their documents, timesheets and {activeWord('holiday')} balance.</>
           ) : (
             <>Someone who looks like <b>{data.name || 'this person'}</b> is on your company's records at another site.</>
           )}
@@ -611,7 +619,7 @@ function ExistingPersonModal({ found, data, locName, busy, onClose, onAddNew, on
               <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 8, lineHeight: 1.55 }}>
                 {others.some(m => !m.leaver)
                   ? 'If they work at both sites, open their profile at the other site and use Sites, Also works at. That keeps one person with one PIN. Or add a separate record here.'
-                  : 'Adding them here makes a new record at this site. Their holiday balance can be brought over afterwards: Time off, Holiday balances, Adjust.'}
+                  : `Adding them here makes a new record at this site. Their ${holidayWordLower(activeRegionPack())} balance can be brought over afterwards: Time off, ${holidayWord(activeRegionPack())} balances, Adjust.`}
               </div>
             )}
           </div>
@@ -695,7 +703,7 @@ function AddStaffModal({ locName, staff: staffProp, draft = null, privateOk = tr
                 </select>}
           </div>
           <div><label style={labelStyle}>Pay rate override ({pack.currencySymbol}/h)</label><input style={inputStyle} value={f.rateOverride} onChange={e => set('rateOverride', e.target.value.replace(/[^0-9.]/g, ''))} placeholder={roleRate != null ? `Position default ${venueMoney(roleRate, 2)}` : 'Position default'} inputMode="decimal" /></div>
-          <div><label style={labelStyle}>Contract</label><select style={inputStyle} value={f.contractType} onChange={e => set('contractType', e.target.value)}><option value="zeroHours">Zero hours</option><option value="partTime">Part time</option><option value="fullTime">Full time</option><option value="salaried">Salaried</option></select></div>
+          <div><label style={labelStyle}>Contract</label><select style={inputStyle} value={f.contractType} onChange={e => set('contractType', e.target.value)}><option value="zeroHours">{activeWord('Zero hours')}</option><option value="partTime">Part time</option><option value="fullTime">Full time</option><option value="salaried">Salaried</option></select></div>
           {headOffice && (
             <div style={{ gridColumn: '1 / -1', padding: '12px 14px', borderRadius: 12, background: 'var(--inset)', border: '1px solid var(--inset-border)' }}>
               <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize:17, fontWeight: 700, color: 'var(--t1)', cursor: 'pointer' }}>
@@ -703,7 +711,7 @@ function AddStaffModal({ locName, staff: staffProp, draft = null, privateOk = tr
                 Head office
               </label>
               <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 6, lineHeight: 1.5 }}>
-                Paid their annual salary each pay period. No clock in, not on the rota, and not in {locName}'s labour. Shown as Head office in the Owner app.
+                Paid their annual salary each pay period. No clock in, not on the {activeWord('rota')}, and not in {locName}'s {activeWord('labour')}. Shown as Head office in the Owner app.
               </div>
               {ho.on && (
                 <div style={{ marginTop: 10 }}>
@@ -733,7 +741,7 @@ function AddStaffModal({ locName, staff: staffProp, draft = null, privateOk = tr
                 })}
               </div>
               <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 6, lineHeight: 1.5 }}>
-                Used to place their shifts on the rota’s <b>By section</b> view when a shift has no section of its own, and to target them with a section announcement. A shift’s own section always wins.
+                Used to place their shifts on the {activeWord('rota')}’s <b>By section</b> view when a shift has no section of its own, and to target them with a section announcement. A shift’s own section always wins.
               </div>
             </div>
           )}
@@ -760,7 +768,7 @@ function AddStaffModal({ locName, staff: staffProp, draft = null, privateOk = tr
             {pcBad
               ? <div style={{ fontSize:15, color: 'var(--red)', marginTop: 4 }}>That {postcodeWord(pack.country)} does not look right. It should look like {postcodeExample(pack.country)}.</div>
               : String(f.address || '').trim() && !String(f.postcode || '').trim() && postcodeRequired(pack.country)
-                ? <div style={{ fontSize:15, color: 'var(--amber)', marginTop: 4 }}>No postcode yet. Payroll needs it: add it here, or they can add it in the staff app.</div>
+                ? <div style={{ fontSize:15, color: 'var(--amber)', marginTop: 4 }}>No {activeWord('postcode')} yet. Payroll needs it: add it here, or they can add it in the staff app.</div>
                 : null}
             {/* 5.12.270: a US address is read the way payroll will read it, here, not later at send time. */}
             {pack.country === 'US' && !pcBad && String(f.address || '').trim() ? (() => {
@@ -793,7 +801,6 @@ function AddStaffModal({ locName, staff: staffProp, draft = null, privateOk = tr
   );
 }
 
-const CONTRACT_LABEL = { zeroHours: 'Zero hours', partTime: 'Part time', fullTime: 'Full time', salaried: 'Salaried' };
 // v5.5.995 — one source of truth. This modal had its OWN copy of the label map
 // (already drifted: 'Allergen' vs 'Allergen Training') and no grouping.
 // Shared constants live in WfCompliance.
@@ -869,13 +876,13 @@ function StaffDetailModal({ staff: s0, privateOk: privateOk0 = true, roles = {},
   const pack = activeRegionPack();
   const fields = [
     ['Position', role?.lbl || s.role || '—'], ['Pay rate', payRate],
-    ['Contract', CONTRACT_LABEL[s.contractType] || s.contractType || '—'], ['Status', leaver ? `Leaver${s.leaverDate ? `, left ${dayWords(s.leaverDate)}` : ''}` : (s.status || 'active')],
+    ['Contract', contractWord(s.contractType) || '—'], ['Status', leaver ? `${activeWord('Leaver')}${s.leaverDate ? `, left ${dayWords(s.leaverDate)}` : ''}` : (s.status || 'active')],
     ['Mobile', s.mobile || '—'], ['Email', s.email || '—'],
     // 5.12.57: a US site reads its dates month first (11/03/2026); a UK one reads them as before
     ['Date of birth', (pack.country === 'US' ? dateNumeric(s.dob) : s.dob) || '—'], ['Start date', (pack.country === 'US' ? dateNumeric(s.startDate) : s.startDate) || '—'],
     // 5.12.89 (HR feedback, 23 Nov 2026): an address with no postcode is flagged (payroll needs it).
     ['Address', !s.address ? '—' : addressIncomplete(s.address, pack.country)
-      ? <>{s.address}<div style={{ fontSize:15, fontWeight: 700, color: 'var(--amber)', marginTop: 3 }}>Address incomplete: no postcode.{leaver ? '' : ' Edit details to add it, or ask them to add it in the staff app.'}</div></>
+      ? <>{s.address}<div style={{ fontSize:15, fontWeight: 700, color: 'var(--amber)', marginTop: 3 }}>Address incomplete: no {activeWord('postcode')}.{leaver ? '' : ' Edit details to add it, or ask them to add it in the staff app.'}</div></>
       : s.address],
     ['Emergency contact', s.emergencyContact ? `${s.emergencyContact.name || '—'}${s.emergencyContact.phone ? ` · ${s.emergencyContact.phone}` : ''}${s.emergencyContact.relationship ? ` (${s.emergencyContact.relationship})` : ''}` : '—'],
     // v5.11.101: the payroll fields follow the venue (UK: NI number; US: SSN last 4 and the payroll id).
@@ -893,7 +900,7 @@ function StaffDetailModal({ staff: s0, privateOk: privateOk0 = true, roles = {},
             <div style={{ fontSize: 18, fontWeight: 700 }}>{s.name}</div>
             <div style={{ marginTop: 2 }}><RoleChip role={s.role} roles={roles} /></div>
           </div>
-          {leaver ? <Badge tone="grey">Leaver</Badge> : s.posUserId ? <Badge tone="green">POS user ✓</Badge> : <button className="btn btn-ghost btn-xs" onClick={() => onSetPos?.(s)}>Set as POS user</button>}
+          {leaver ? <Badge tone="grey">{activeWord('Leaver')}</Badge> : s.posUserId ? <Badge tone="green">POS user ✓</Badge> : <button className="btn btn-ghost btn-xs" onClick={() => onSetPos?.(s)}>Set as POS user</button>}
         </div>
         {leaver && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 14px', borderRadius: 12, background: 'var(--inset)', border: '1px solid var(--inset-border)', marginBottom: 16, flexWrap: 'wrap' }}>
@@ -1084,12 +1091,12 @@ function SitesPanel({ s, ctx, roles = {}, showToast, onChanged }) {
           {linked.map(l => (
             <div key={l.staffId} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize:16, padding: '3px 0' }}>
               <b>{l.site}</b><span style={{ color: 'var(--t3)' }}>{roleName(l.role, l.locationId)}{l.rateHidden ? ' · rate hidden' : l.rate != null ? ` · ${rateText(l.rate)}` : ''}</span>
-              {l.leaver && <Badge tone="grey">Leaver</Badge>}
+              {l.leaver && <Badge tone="grey">{activeWord('Leaver')}</Badge>}
             </div>
           ))}
           {/* 5.12.55: holiday and PTO are earned at every site and taken at the primary location. */}
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize:16, marginTop: 8 }}>
-            <span style={{ color: 'var(--t2)' }}><b>Primary location</b> for holiday and PTO:</span>
+            <span style={{ color: 'var(--t2)' }}><b>Primary location</b> for {activeUsWords() ? 'PTO' : 'holiday and PTO'}:</span>
             <select className="input" style={{ padding: '4px 8px', fontSize:16 }} disabled={!!busy}
               value={s.primaryVenueId || ctx.locationId}
               onChange={e => run('primary', () => setPrimaryLocation(s.id, e.target.value), 'Primary location saved')}>
@@ -1226,7 +1233,7 @@ function BankPanel({ s, ctx, showToast, onPatch }) {
             <div style={{ marginBottom: 12 }}><label style={labelStyle}>Account name</label><input style={inputStyle} value={acctName} onChange={e => setAcctName(e.target.value)} placeholder="Name on the bank account" />
               <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 4 }}>As it appears at the bank — checked against the payee warning when paying manually. May differ from their own name (joint or parent account).</div>
             </div>
-            <div style={{ marginBottom: 12 }}><label style={labelStyle}>Sort code</label><input style={inputStyle} value={sort} onChange={e => setSort(e.target.value)} placeholder="00-00-00" inputMode="numeric" /></div>
+            <div style={{ marginBottom: 12 }}><label style={labelStyle}>{activeWord('Sort code')}</label><input style={inputStyle} value={sort} onChange={e => setSort(e.target.value)} placeholder="00-00-00" inputMode="numeric" /></div>
             <div style={{ marginBottom: 18 }}><label style={labelStyle}>Account number</label><input style={inputStyle} value={acct} onChange={e => setAcct(e.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="12345678" inputMode="numeric" /></div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
               <button className="btn btn-ghost" onClick={() => setEditing(false)}>Cancel</button>

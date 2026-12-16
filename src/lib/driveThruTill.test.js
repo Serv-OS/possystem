@@ -95,7 +95,7 @@ test('CheckoutModal.jsx: drive thru skips the tip prompt and the context label r
 
 test('ReceiptModal.jsx and CollectionQueue.jsx: on screen labels', () => {
   const r = read('../components/ReceiptModal.jsx');
-  has(r, "const orderTypeLabel = orderType === 'drive-thru' ? 'Drive thru' : orderType;", 'ReceiptModal label');
+  has(r, 'const orderTypeLabel = receiptOrderType(orderType, location?.currency || getActiveCurrencyCode());', 'ReceiptModal label');
   has(r, '{tableLabel || orderTypeLabel}', 'ReceiptModal preview header');
   const q = read('../components/CollectionQueue.jsx');
   has(q, "order.type === 'drive-thru' ? 'car'", 'CollectionQueue icon');

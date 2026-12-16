@@ -2,6 +2,7 @@
 // in supabase/functions/_shared/headOffice.js (one copy for the till, the staff app, payroll and the
 // Owner app); this adds the Back Office's camelCase staff shape and Workforce settings shape.
 import { headOfficeOn, isHeadOffice } from '../../supabase/functions/_shared/headOffice.js';
+import { venueWord } from '../../supabase/functions/_shared/venueWords.js';
 
 export { headOfficeOn, headOfficePay, headOfficeCost, HEAD_OFFICE_CLOCK_WORDS } from '../../supabase/functions/_shared/headOffice.js';
 
@@ -19,9 +20,9 @@ export const rotaStaffOf = (staff, settings) => (staff || []).filter((m) => !isH
  * company has no head office staff. today: true on the Today view, else the period shown.
  * Returns { amount, words } where words follows the amount, e.g. "2 people · not in labour %".
  */
-export function headOfficeLineView(ho, today) {
+export function headOfficeLineView(ho, today, venue = null) {
   if (!ho || typeof ho !== 'object') return null;
   const amount = Number(today ? ho.today : ho.period) || 0;
   const people = Number(ho.people) || 0;
-  return { amount, words: `${people} ${people === 1 ? 'person' : 'people'} · not in labour %` };
+  return { amount, words: `${people} ${people === 1 ? 'person' : 'people'} · not in ${venueWord('labour', venue)} %` };
 }

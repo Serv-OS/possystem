@@ -14,6 +14,7 @@ import { workweekStartDow } from '../../../lib/venueDates';
 // 5.12.57 (US, FLSA): a US venue's pool is card tips only (a service charge is wages, never tips) and
 // managers, supervisors and exempt positions share nothing (workforce-compute tronc.run). UK unchanged.
 import { suggestedTipPool } from '../../../../supabase/functions/_shared/usTipPool.js';
+import { activeText } from '../../../lib/venueWords.js';   // 5.12.311: UK and US words
 
 const STATUS_TONE = { draft: 'grey', run: 'blue', exported: 'green' };
 const STATUS_LBL = { draft: 'Draft', run: 'Run', exported: 'Exported' };
@@ -68,7 +69,7 @@ export default function WfTronc({ ctx, staff = [], roles, sections, settings, we
       const rows = await wf.loadTroncRuns(ctx.locationId);
       setRuns(rows || []);
     } catch (e) {
-      showToast(e.message || 'Could not load tronc runs', 'error');
+      showToast(e.message || activeText('Could not load [[tronc]] runs'), 'error');
     } finally {
       setLoading(false);
     }
@@ -79,7 +80,7 @@ export default function WfTronc({ ctx, staff = [], roles, sections, settings, we
     setLoading(true);
     wf.loadTroncRuns(ctx.locationId)
       .then(rows => { if (alive) setRuns(rows || []); })
-      .catch(e => showToast(e.message || 'Could not load tronc runs', 'error'))
+      .catch(e => showToast(e.message || activeText('Could not load [[tronc]] runs'), 'error'))
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
   }, [ctx.locationId]);
@@ -94,7 +95,7 @@ export default function WfTronc({ ctx, staff = [], roles, sections, settings, we
     try {
       const res = await wf.invokeCompute('tronc.run', { location_id: ctx.locationId, week_start: wk.startIso, pool: amount });
       if (us) showToast(`Tip pool shared: ${money(res.total_paid ?? amount, 2)} across the team${res.note ? `. ${res.note}` : ''}`, 'success');
-      else showToast(`Tronc distributed — ${money(res.total_paid ?? amount, 2)} across the team`, 'success');
+      else showToast(activeText(`[[Tronc]] distributed — ${money(res.total_paid ?? amount, 2)} across the team`), 'success');
       await reload();
     } catch (e) {
       showToast(e.message || 'Distribution failed', 'error');
@@ -197,7 +198,7 @@ export default function WfTronc({ ctx, staff = [], roles, sections, settings, we
         <EmptyState
           icon="tag"
           title={us ? 'No tip pool runs yet' : 'No tronc runs yet'}
-          body={us ? 'Card tips are pooled and shared across the team each week, managers and supervisors left out. Publish this week’s rota, then enter the pool above and run the distribution: every payout appears here, to the cent.' : 'Tips and service charge are pooled and shared fairly across the team each week. Publish this week’s rota, then enter the pool above and run the distribution — every payout will appear here, reconciled to the penny.'}
+          body={us ? activeText('Card tips are pooled and shared across the team each week, managers and supervisors left out. Publish this week’s [[rota]], then enter the pool above and run the distribution: every payout appears here, to the cent.') : 'Tips and service charge are pooled and shared fairly across the team each week. Publish this week’s rota, then enter the pool above and run the distribution — every payout will appear here, reconciled to the penny.'}
         />
       ) : (
         runs.map(run => <RunCard key={run.id} run={run} nameOf={nameOf} showToast={showToast} />)
@@ -230,7 +231,7 @@ function RunCard({ run, nameOf, showToast }) {
     setLoadingLines(true);
     wf.loadTroncLines(run.id)
       .then(rows => { if (alive) setLines(rows || []); })
-      .catch(e => showToast(e.message || 'Could not load tronc lines', 'error'))
+      .catch(e => showToast(e.message || activeText('Could not load [[tronc]] lines'), 'error'))
       .finally(() => { if (alive) setLoadingLines(false); });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps

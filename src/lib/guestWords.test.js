@@ -1,0 +1,422 @@
+// THE RELEASE CHECK for UK and US words (5.12.310; Peter, 16 Dec 2026: "yes to the words").
+// A word only the UK uses must not be typed straight into text a guest reads: mark it
+// venueText('Order for [[collection]]', venue) or use venueWord('Collection', venue), and a US venue
+// reads its own word. The list is supabase/functions/_shared/venueWords.js.
+//
+// CHECKED grows with each release of this work (2: Workforce and the staff apps, 3: POS, kitchen and
+// Back Office order words, 4: the rest of Back Office). Add the folder there; do not add a second check.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
+import { ukWordsIn, ukFormatsIn } from './ukWordScan.js';
+
+const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+
+const CHECKED = [
+  // 5.12.310, release 1: what a guest sees, on a screen, on paper, or in a text or an email
+  'src/surfaces/online', 'src/surfaces/kiosk', 'src/surfaces/qr', 'src/surfaces/customer', 'src/surfaces/gift',
+  'src/surfaces/catering', 'src/surfaces/orderScreen', 'src/surfaces/menu', 'src/surfaces/menuboard',
+  'src/surfaces/website/blocks/components', 'src/surfaces/website/ssr', 'src/surfaces/website/hours.js',
+  'src/surfaces/website/WebsiteSurface.jsx', 'src/surfaces/waitlist/WaitlistJoinSurface.jsx',
+  'src/surfaces/KioskApp.jsx', 'src/surfaces/KioskProductModal.jsx', 'src/surfaces/KioskSurface.jsx',
+  'src/surfaces/ReviewSurface.jsx', 'src/surfaces/WifiSurface.jsx', 'src/surfaces/GroupOrderSurface.jsx',
+  'src/surfaces/CustomerDisplaySurface.jsx', 'src/surfaces/CustomerBoot.jsx', 'src/surfaces/MenuBoardSurface.jsx',
+  'src/components/SmsConsentNote.jsx', 'src/components/ReceiptModal.jsx', 'src/lib/online', 'src/lib/orderScreen',
+  'src/lib/waitlist/messages.js', 'src/lib/counterOrder.js', 'src/lib/collectionLabel.js',
+  'src/lib/customerRates.js', 'src/lib/kioskVat.js', 'src/lib/kioskNotify.js', 'src/lib/receiptTax.js',
+  'src/lib/receiptLines.js', 'src/lib/sendReceipt.js', 'src/lib/printer.js', 'src/lib/printDoc.js',
+  'src/lib/openingHours.js', 'src/lib/publicOrder.js', 'src/lib/cardReceipt.js', 'src/lib/loyaltyMultiRedeem.js',
+  'supabase/functions/_shared/message-types.ts', 'supabase/functions/_shared/template-resolver.ts',
+  'supabase/functions/_shared/bookingGuest.js', 'supabase/functions/_shared/bookingOptimiser.js',
+  'supabase/functions/_shared/bookingHost.js', 'supabase/functions/_shared/counterCollect.js',
+  'supabase/functions/_shared/collection-label.ts', 'supabase/functions/_shared/marketingDeliver.ts',
+  'supabase/functions/send-welcome', 'supabase/functions/send-receipt', 'supabase/functions/order-notify',
+  'supabase/functions/booking-widget', 'supabase/functions/booking-reminders', 'supabase/functions/booking-host',
+  'supabase/functions/gift-fulfill', 'supabase/functions/gift-resend', 'supabase/functions/review-request',
+  'supabase/functions/review-submit', 'supabase/functions/waitlist-sms-inbound', 'supabase/functions/customer-app',
+  'supabase/functions/loyalty-otp', 'supabase/functions/wallet-pass', 'supabase/functions/promo-redeem',
+  'supabase/functions/form-submit', 'supabase/functions/wifi-capture', 'supabase/functions/marketing-admin',
+  'supabase/functions/marketing-campaigns', 'supabase/functions/marketing-compliance',
+  'supabase/functions/marketing-domains', 'supabase/functions/marketing-forms',
+  'supabase/functions/marketing-preferences', 'supabase/functions/marketing-report',
+  'supabase/functions/marketing-run', 'supabase/functions/marketing-segments', 'supabase/functions/marketing-send',
+  'supabase/functions/marketing-webhook', 'supabase/functions/marketing-workflows',
+  // 5.12.311, release 2: what staff and managers see about work, on a screen, in a text, an email or from the AI
+  'src/backoffice/sections/workforce', 'src/backoffice/sections/Workforce.jsx',
+  'src/backoffice/sections/AiManager.jsx', 'src/backoffice/sections/AIAssistantSection.jsx',
+  'src/backoffice/sections/AiImpactPanel.jsx', 'src/backoffice/sections/reports/PayrollReport.jsx',
+  'src/backoffice/sections/reports/Tips.jsx', 'src/backoffice/sections/reports/Shifts.jsx',
+  'src/backoffice/sections/Shift.jsx', 'src/backoffice/sections/StaffManager.jsx',
+  'src/backoffice/sections/headoffice', 'src/staff', 'src/surfaces/StaffSurface.jsx',
+  'src/surfaces/ManagerSurface.jsx', 'src/surfaces/OwnerSurface.jsx', 'src/surfaces/TimeClockSurface.jsx',
+  'src/surfaces/ExitSurveySurface.jsx', 'src/surfaces/OnboardingSignSurface.jsx', 'src/surfaces/manager',
+  'src/surfaces/owner', 'src/lib/manager', 'src/lib/hq', 'src/lib/headOffice.js', 'src/lib/boSections.js',
+  'src/lib/aiActions.js', 'src/lib/aiAlerts.js', 'src/lib/aiImpact.js', 'src/lib/aiManagerView.js',
+  'src/lib/aiTools.js', 'src/lib/aiRequest.js', 'src/lib/aiRequestBuild.js', 'src/lib/askAi.js',
+  'src/lib/ownerTodo.js', 'src/lib/ownerDetail.js', 'src/lib/ownerHeadOffice.js', 'src/lib/ownerBasis.js',
+  'src/lib/ownerCompare.js', 'src/lib/ownerMix.js', 'src/lib/ownerPeriod.js', 'src/lib/ownerStock.js',
+  'src/lib/wfDashboardRules.js', 'src/lib/posClockIn.js', 'src/lib/staffInvite.js', 'src/lib/staffAuth.js',
+  'src/lib/staffRoster.js', 'src/lib/shiftReport.js', 'src/lib/tipping.js', 'src/lib/pushConfig.js',
+  'src/lib/pushRegister.js', 'src/lib/scheduleCtx.js', 'supabase/functions/workforce-clock',
+  'supabase/functions/workforce-compute', 'supabase/functions/workforce-exit',
+  'supabase/functions/workforce-onboarding', 'supabase/functions/staff-portal', 'supabase/functions/team-chat',
+  'supabase/functions/ai-shift-manager', 'supabase/functions/ai-assistant', 'supabase/functions/ai-actions',
+  'supabase/functions/ai-morning-brief', 'supabase/functions/ai-notify', 'supabase/functions/ai-ops-agents',
+  'supabase/functions/ai-ledger', 'supabase/functions/manager-approve', 'supabase/functions/manager-snapshot',
+  'supabase/functions/owner-snapshot', 'supabase/functions/create-user', 'supabase/functions/qbo-payroll',
+  'supabase/functions/xero-payroll', 'supabase/functions/ops-escalate', 'supabase/functions/trading-report',
+  'supabase/functions/_shared/acaHours.js', 'supabase/functions/_shared/aiActions.js',
+  'supabase/functions/_shared/aiAssistantCore.js', 'supabase/functions/_shared/aiCaller.ts',
+  'supabase/functions/_shared/aiImpact.js', 'supabase/functions/_shared/aiMeter.ts',
+  'supabase/functions/_shared/aiNotify.js', 'supabase/functions/_shared/aiSpend.js',
+  'supabase/functions/_shared/aiVenueTools.js', 'supabase/functions/_shared/availabilityChoices.js',
+  'supabase/functions/_shared/availabilityWhen.js', 'supabase/functions/_shared/caOvertime.js',
+  'supabase/functions/_shared/cashTips.js', 'supabase/functions/_shared/chatFilter.js',
+  'supabase/functions/_shared/clockSheet.js', 'supabase/functions/_shared/docRequests.js',
+  'supabase/functions/_shared/exitSurvey.js', 'supabase/functions/_shared/headOffice.js',
+  'supabase/functions/_shared/holidayAdjust.js', 'supabase/functions/_shared/leaveBlocks.js',
+  'supabase/functions/_shared/linkedShifts.js', 'supabase/functions/_shared/managerAccess.js',
+  'supabase/functions/_shared/multiSiteOvertime.js', 'supabase/functions/_shared/onboardingOpen.js',
+  'supabase/functions/_shared/openShiftApplicants.js', 'supabase/functions/_shared/openShiftRules.js',
+  'supabase/functions/_shared/openShiftsHidden.js', 'supabase/functions/_shared/opsAgents.js',
+  'supabase/functions/_shared/ownerPeriod.js', 'supabase/functions/_shared/ownerSnapshot.js',
+  'supabase/functions/_shared/payAdjust.js', 'supabase/functions/_shared/payPremiums.js',
+  'supabase/functions/_shared/payrollEmployers.js', 'supabase/functions/_shared/primaryLocation.js',
+  'supabase/functions/_shared/publicHolidays.js', 'supabase/functions/_shared/qboPayrollFile.js',
+  'supabase/functions/_shared/qboPayrollPlan.js', 'supabase/functions/_shared/shiftClockTarget.js',
+  'supabase/functions/_shared/shiftManager.js', 'supabase/functions/_shared/staffAddress.js',
+  'supabase/functions/_shared/staffIdRules.js', 'supabase/functions/_shared/staffNotify.ts',
+  'supabase/functions/_shared/tipCredit.js', 'supabase/functions/_shared/tipLedger.js',
+  'supabase/functions/_shared/tradingSales.js', 'supabase/functions/_shared/usBreaks.js',
+  'supabase/functions/_shared/usPto.js', 'supabase/functions/_shared/usTipPool.js',
+  'supabase/functions/_shared/wfAudit.js', 'supabase/functions/_shared/xeroPayrollPlan.js',
+  'supabase/functions/_shared/companyStaffAccess.js', 'supabase/functions/_shared/regionPack.js',
+  'src/backoffice/sections/AiUsagePanel.jsx',
+  'src/backoffice/sections/reports/DailyTrading.jsx', 'src/backoffice/components/ChatBell.jsx',
+];
+
+// [file, words in the line, how many, why it may stay]
+const W = 'src/backoffice/sections/workforce/';
+const S = 'supabase/functions/';
+const ALLOWED = [
+  ['src/surfaces/online/BookingWidget.jsx', 'Authorised', 2, "Adyen's own result code, never shown"],
+  ['supabase/functions/booking-widget/index.ts', 'Authorised', 1, "Adyen's own result code, never shown"],
+  ['src/surfaces/online/OnlineCheckout.jsx', 'discounted the bill but was NOT', 2, 'a note for the venue in its activity list (release 3)'],
+  ['src/surfaces/catering/CateringCheckout.jsx', 'discounted the bill but was NOT', 1, 'a note for the venue in its activity list (release 3)'],
+  ['src/surfaces/website/WebsiteSurface.jsx', 'collection', 1, 'a price key, never shown'],
+  // "collect" as in earning points, which the US says too
+  ['src/surfaces/customer/CustomerPortal.jsx', 'start collecting rewards', 1, 'earning rewards: the same in the US'],
+  ['src/surfaces/customer/CustomerPortal.jsx', 'agree to collect rewards', 2, 'earning rewards: the same in the US'],
+  ['src/surfaces/customer/CustomerPortal.jsx', 'You collect:', 1, 'earning points: the same in the US'],
+  ['src/surfaces/customer/CustomerPortal.jsx', 'points to collect right now', 1, 'earning points: the same in the US'],
+  ['src/surfaces/KioskApp.jsx', 'Do you collect rewards?', 1, 'earning rewards: the same in the US'],
+  ['src/surfaces/CustomerDisplaySurface.jsx', 'ollect points', 2, 'earning points: the same in the US'],
+  ['src/lib/counterOrder.js', 'Counter collect', 1, 'the default name: counterLabel changes it for a US venue'],
+  ['src/lib/orderScreen/orderScreenStatus.js', 'Eat in', 1, 'a Back Office tick box (release 3)'],
+  ['src/lib/orderScreen/orderScreenStatus.js', 'Takeaway', 1, 'a Back Office tick box (release 3)'],
+  ['src/lib/orderScreen/orderScreenStatus.js', 'Collection', 1, 'a Back Office tick box (release 3)'],
+  ['src/lib/orderScreen/orderScreenStatus.js', 'Ready to collect', 1, 'our saved default: boardWords changes it on the screen'],
+  ['src/lib/orderScreen/orderScreenStatus.js', 'Collected', 1, 'our saved default: boardWords changes it on the screen'],
+  ['src/lib/orderScreen/orderScreenStatus.js', 'walk', 1, 'a pattern that reads names platforms send, never shown'],
+  ['src/lib/orderScreen/orderScreenStatus.js', 'Keep collected orders', 1, 'a Back Office message (release 4)'],
+  ['src/lib/orderScreen/orderScreenStatus.js', 'colour', 3, 'Back Office messages (release 4)'],
+  ['src/lib/customerRates.js', 'VAT', 2, 'shown through activeTaxText (VatGateNotice and the checkouts)'],
+  ['src/lib/kioskVat.js', 'VAT rates', 2, 'shown through activeTaxText (KioskVatGate)'],
+  ['src/lib/receiptTax.js', 'VAT', 3, 'never reached for a US venue: taxTermFor answers Sales Tax first'],
+  ['src/lib/sendReceipt.js', '<!-- VAT breakdown -->', 1, 'a comment in the email, never shown'],
+  ['src/lib/printDoc.js', 'COLLECTION', 1, 'the kitchen ticket, not the guest (release 3)'],
+  ['src/lib/printDoc.js', 'COLLECT', 3, 'money to take from the guest: the same in the US'],
+  ['src/lib/printDoc.js', 'collect on delivery', 1, 'money to take from the guest: the same in the US'],
+  ['src/lib/printDoc.js', 'EAT IN', 1, 'the kitchen ticket, not the guest (release 3)'],
+  ['src/lib/printDoc.js', 'Centred text', 1, 'the printer test page, not the guest (release 4)'],
+  ['supabase/functions/_shared/message-types.ts', 'Standard VAT (20%)', 2, 'the sample in the Back Office preview'],
+  ['supabase/functions/_shared/message-types.ts', 'Collection Point', 1, 'Back Office: the name of a tag'],
+  ['supabase/functions/_shared/message-types.ts', 'Sent when a', 3, 'Back Office: what a message is for'],
+  ['supabase/functions/_shared/message-types.ts', 'VAT-compliant', 2, 'Back Office: what a message is for'],
+  ['supabase/functions/_shared/message-types.ts', 'is ready for collection at', 1, 'the UK text; US_DEFAULTS has the US one'],
+  ['supabase/functions/_shared/message-types.ts', 'loyalty programme! You can now', 1, 'US_WORDS_IN changes it'],
+  ['supabase/functions/_shared/message-types.ts', 'ancelled', 5, 'US_WORDS_IN changes it, and the name of the message in Back Office'],
+  ['supabase/functions/_shared/bookingGuest.js', 'This booking is cancelled.', 1, 'manage.ts changes it for a US guest'],
+  ['supabase/functions/_shared/bookingHost.js', 'This payment paid the bill', 1, 'an answer to the host stand (release 3)'],
+  ['supabase/functions/booking-widget/manage.ts', 'goes back to the guest unless the bill uses it', 1, 'a note for the venue on the booking'],
+  ['supabase/functions/booking-reminders/index.ts', 'kind must be changed or cancelled', 1, 'an answer to the app, never shown'],
+  ['supabase/functions/booking-host/index.ts', 'A pay link can only go to', 1, 'an answer to the host stand (release 3)'],
+  ['supabase/functions/loyalty-otp/index.ts', 'not authorised', 2, 'an answer to a Back Office tool, never a guest'],
+  ['supabase/functions/marketing-segments/index.ts', 'not in this organisation', 1, 'an answer to Back Office (release 4)'],
+  // ── release 2 ──
+  [`${W}WfChat.jsx`, 'Rota', 1, 'a list of names: activeWord changes it where it is drawn'],
+  [`${W}WfLeave.jsx`, 'ake away', 4, 'taking hours off a balance, not food: the same in the US'],
+  [`${W}WfOnboarding.jsx`, 'collect their', 1, 'to gather a document, not an order: the same in the US'],
+  [`${W}WfPayroll.jsx`, 'Surname', 1, 'the UK bank file: a US venue leaves for exportUsCsv first'],
+  [`${W}WfPayroll.jsx`, 'Holiday', 8, 'the UK bank file: a US venue leaves for exportUsCsv first'],
+  [`${W}WfPayroll.jsx`, 'Sort code', 1, 'the UK bank file: a US venue leaves for exportUsCsv first'],
+  [`${W}WfPay.jsx`, 'Contract (Zero hours', 1, 'a fixed line: activeWordsIn changes it where it is drawn'],
+  [`${W}WfRota.jsx`, 'Rota changed after publishing', 1, 'a saved audit line, the same at every venue'],
+  [`${W}WfRota.jsx`, 'rota change(s) for', 1, 'a saved audit line, the same at every venue'],
+  [`${W}WfRota.jsx`, 'Build a one-week rota.', 1, 'what the AI model is sent, never shown'],
+  [`${W}WfRota.jsx`, 'Shifts already on the rota', 1, 'what the AI model is sent, never shown'],
+  [`${W}WfRota.jsx`, 'Target labour cost', 1, 'what the AI model is sent, never shown'],
+  [`${W}WfSettings.jsx`, 'Fortnightly (2 weeks)', 1, 'a list of names: a US venue reads Every two weeks where it is drawn'],
+  [`${W}WfSettings.jsx`, 'holidays.', 1, 'US federal holidays: public holidays, not time off'],
+  [`${W}WfSettings.jsx`, 'Federal holiday %', 1, 'US federal holidays: public holidays, not time off'],
+  ['src/backoffice/sections/Workforce.jsx', 'Rota', 1, 'the UK page names: a US venue gets its own just below'],
+  ['src/backoffice/sections/Workforce.jsx', 'Schedule & labour', 1, 'the UK page names: a US venue gets its own just below'],
+  ['src/backoffice/sections/Workforce.jsx', 'New starter setup', 1, 'the UK page names: a US venue gets its own just below'],
+  ['src/backoffice/sections/Workforce.jsx', 'Tronc / tips', 1, 'the UK page names: tipPoolName gives the US one'],
+  ['src/backoffice/sections/Workforce.jsx', 'accrued holiday UNTAKEN', 1, 'a US venue reads leaverBalanceWords instead'],
+  ['src/backoffice/sections/Workforce.jsx', 'OVERDRAWN on holiday', 1, 'a US venue reads leaverBalanceWords instead'],
+  ['src/backoffice/sections/reports/Tips.jsx', 'keeps the tips they collected', 1, 'tips a person took, not an order: the same in the US'],
+  ['src/backoffice/sections/reports/Tips.jsx', 'Managers are excluded by default', 1, 'tips a person took, not an order: the same in the US'],
+  ['src/backoffice/sections/AiUsagePanel.jsx', 'own Anthropic bill', 1, "a supplier's bill, not a guest's check"],
+  ['src/backoffice/sections/reports/DailyTrading.jsx', 'collected for the tax authority', 2, 'tax taken for the state, not an order: the same in the US'],
+  ['src/backoffice/sections/headoffice/HqNumbers.jsx', 'Labor or labour', 1, 'says both spellings work in the file'],
+  ['src/staff/StaffShiftSwaps.jsx', 'Cancelled', 1, 'a list of names: venueWord changes it where it is drawn'],
+  ['src/staff/docTemplates.js', 'STATEMENT OF MAIN TERMS', 1, 'the UK contract, never offered at a US venue'],
+  ['src/staff/payLaw.js', 'Tronc', 2, 'the UK side: the same line gives Tip pool to a US venue'],
+  ['src/staff/timesheetHistory.js', 'ota', 3, 'a list of names: fieldLabel changes it for a US venue'],
+  ['src/staff/rotaRules.js', 'on approved leave', 1, 'a reason: the Schedule page changes it where it is drawn'],
+  ['src/staff/wfData.js', 'staff leaver', 1, 'the name of a save that no screen calls now'],
+  ['src/staff/wfData.js', 'Zero hours', 1, 'a list of names: contractWord changes it for a US venue'],
+  ['src/staff/wfClash.js', 'on unpaid leave', 1, 'a list of names: clashWarnings changes it for a US venue'],
+  ['src/staff/wfClash.js', 'on holiday', 1, 'clashWarnings says on time off at a US venue'],
+  ['src/surfaces/StaffSurface.jsx', 'holiday', 1, 'the saved leave type, never shown'],
+  ['src/lib/hq/data.js', 'cash back in the safe', 1, 'a saved ledger note, the same at every venue'],
+  ['src/lib/hq/departments.js', 'Cancelled', 1, 'a list of names: activeWord changes it where it is drawn'],
+  ['src/lib/hq/safeLedger.js', 'Cancelled', 1, 'a list of names: activeWord changes it where it is drawn'],
+  ['src/lib/hq/targets.js', 'labour', 1, 'a list of names: HqTargets changes it where it is drawn'],
+  ['src/lib/hq/targets.js', 'Labour', 4, 'a list of names: HqTargets changes it where it is drawn'],
+  ['src/lib/boSections.js', 'Tax & VAT', 1, 'the UK menu names: US_LABELS gives the US one'],
+  ['src/lib/boSections.js', 'Rota', 1, 'the UK menu names: US_LABELS gives the US one'],
+  ['src/lib/boSections.js', 'Tronc / tips', 1, 'the UK menu names: US_LABELS gives the US one'],
+  ['src/lib/boSections.js', 'Wastage', 1, 'the Inventory menu (release 5)'],
+  ['src/lib/aiManagerView.js', 'Open rota', 1, 'a list of names: AiManager changes it where it is drawn'],
+  ['src/lib/aiTools.js', 'before VAT', 1, 'what the AI model reads, never shown'],
+  ['src/lib/ownerDetail.js', 'Eat in', 1, 'a list of names: orderTypeLabel changes it for a US venue'],
+  ['src/lib/ownerDetail.js', 'Takeaway', 1, 'a list of names: orderTypeLabel changes it for a US venue'],
+  ['src/lib/ownerDetail.js', 'Collection', 1, 'a list of names: orderTypeLabel changes it for a US venue'],
+  ['src/lib/ownerBasis.js', 'ncluding VAT', 2, 'the UK side: taxWord has already answered for a US venue'],
+  ['src/lib/shiftReport.js', 'VAT', 4, 'the UK side: taxWord has already answered for a US venue'],
+  ['src/lib/shiftReport.js', 'Money collected', 1, 'money taken: the same in the US'],
+  [`${S}workforce-clock/index.ts`, 'PIN not recognised', 1, 'the Time Clock writes its own words for this answer'],
+  [`${S}manager-approve/index.ts`, 'PIN not recognised', 1, 'the security check answers one spelling; pinWords.js changes it where it is shown'],
+  [`${S}team-chat/index.ts`, 'PIN not recognised', 2, 'the security check answers one spelling; pinWords.js changes it where it is shown'],
+  [`${S}_shared/aiCaller.ts`, 'PIN not recognised', 2, 'the security check answers one spelling; pinWords.js changes it where it is shown'],
+  [`${S}workforce-compute/index.ts`, 'Holiday accrual is off for this country.', 1, 'only for a country with neither UK nor US rules'],
+  [`${S}staff-portal/index.ts`, 'valid sort code', 1, 'a venue that holds bank details, which a US one never does'],
+  [`${S}ai-shift-manager/index.ts`, 'not authorised', 2, 'an answer to a timed job, never shown'],
+  [`${S}ai-morning-brief/index.ts`, 'not authorised', 2, 'an answer to a timed job, never shown'],
+  [`${S}ai-notify/index.ts`, 'not authorised', 2, 'an answer to a timed job, never shown'],
+  [`${S}ai-ops-agents/index.ts`, 'not authorised', 2, 'an answer to a timed job, never shown'],
+  [`${S}ai-assistant/index.ts`, 'before VAT', 1, 'what the AI model reads, never shown'],
+  [`${S}xero-payroll/index.ts`, 'Xero organisation', 1, 'UK payroll only, and Xero\'s own word'],
+  [`${S}_shared/aiActions.js`, '"labour":false', 2, 'the shape the AI model must answer in'],
+  [`${S}_shared/aiActions.js`, 'worth a look that is not an action', 2, 'what the AI model is told, never shown'],
+  [`${S}_shared/aiActions.js`, 'The JSON names stay', 1, 'the shape the AI model must answer in'],
+  [`${S}_shared/aiActions.js`, 'bullets: 3 to 6', 3, 'what the AI model is told, never shown'],
+  [`${S}_shared/aiAssistantCore.js`, 'net sales (after discounts', 6, 'what the AI model is told, never shown'],
+  [`${S}_shared/aiAssistantCore.js`, 'never "rota"', 7, 'the list of words the AI must not use at a US venue'],
+  [`${S}_shared/aiAssistantCore.js`, 'This person may not see', 2, 'what the AI model is told, never shown'],
+  [`${S}_shared/aiSpend.js`, 'Build rota with AI', 1, 'a list of names: the AI panels change it where it is drawn'],
+  [`${S}_shared/aiVenueTools.js`, 'Orders waiting now', 1, 'what the AI model is told, never shown'],
+  [`${S}_shared/exitSurvey.js`, 'Rota or shift patterns', 1, 'a list of names: reasonLabel changes it for a US venue'],
+  [`${S}_shared/holidayAdjust.js`, 'add or take away', 1, 'taking hours off a balance, not food: the same in the US'],
+  [`${S}_shared/openShiftRules.js`, 'not on the published rota', 1, 'a list of answers: notPublished changes it for a US venue'],
+  [`${S}_shared/ownerSnapshot.js`, 'labour targets', 1, 'the name of a read in the log, never shown'],
+  [`${S}_shared/payAdjust.js`, 'Holiday pay correction', 1, 'the UK name: the same line holds the US one'],
+  [`${S}_shared/regionPack.js`, 'SIA Licence', 1, 'a UK document, on no US list'],
+];
+
+// Dates and times: [file, words in the line, how many, why it may stay]
+const FORMATS_ALLOWED = [
+  ['src/surfaces/online/OnlineCheckout.jsx', 'const collectionTimeLabel', 2, 'the stored order time, HH:MM for every venue, never shown as it is'],
+  ['src/surfaces/gift/GiftBalanceSurface.jsx', "month: 'short', year: 'numeric'", 1, "'Dec 2026' reads the same in both countries"],
+  ['src/surfaces/orderScreen/OrderStatusScreen.jsx', 'return true', 1, 'checks a time zone exists, prints nothing'],
+  ['src/surfaces/website/hours.js', 'const wd', 1, 'reads the weekday for a key, prints nothing'],
+  ['src/surfaces/GroupOrderSurface.jsx', 'const fmt', 1, 'reads the clock for a sum, prints nothing'],
+  ['src/surfaces/GroupOrderSurface.jsx', "weekday: 'long'", 1, 'a weekday name alone: the same in both countries'],
+  ['src/lib/orderScreen/orderScreenLayout.js', "'en-US' : 'en-GB'", 1, 'the board clock already picks the US way by the venue time zone'],
+  ['src/lib/orderScreen/orderScreenLayout.js', '${date}, ${time}', 1, 'both parts are already written the venue way just above'],
+  ['src/lib/printDoc.js', 'sideBySide(', 1, 'the kitchen item sticker, not the guest (release 3)'],
+  ['src/lib/openingHours.js', 'const fmt', 1, 'reads the clock for a sum, prints nothing'],
+  ['supabase/functions/_shared/bookingGuest.js', 'format(0)', 1, 'checks a time zone exists, prints nothing'],
+  ['supabase/functions/_shared/bookingGuest.js', 'const f = new', 1, 'reads the clock for a sum, prints nothing'],
+  ['supabase/functions/_shared/bookingGuest.js', "weekday: 'long', day: 'numeric'", 1, 'the UK words; every guest message and page replaces them with dayLong'],
+  ['supabase/functions/_shared/bookingHost.js', 'const parts', 1, 'reads the clock for a sum, prints nothing'],
+  ['supabase/functions/_shared/bookingHost.js', 'to confirm your table at', 1, 'booking-host passes the date and time already in the venue way'],
+  ['supabase/functions/order-notify/index.ts', 'const parts', 1, 'reads the clock for the minutes sum, prints nothing'],
+  ['supabase/functions/booking-widget/index.ts', 'const parts', 2, 'reads the clock for a sum, prints nothing'],
+  ['supabase/functions/booking-widget/manage.ts', 'const after', 1, 'a note for the venue in its activity list (release 3)'],
+  ['supabase/functions/booking-host/index.ts', 'const parts', 2, 'reads the clock for a sum, prints nothing'],
+  ['supabase/functions/booking-host/index.ts', "weekday: 'short'", 1, 'an answer to the host stand (release 3)'],
+  ['supabase/functions/booking-host/index.ts', 'No table is free for', 1, 'an answer to the host stand (release 3)'],
+  ['supabase/functions/gift-fulfill/index.ts', 'Valid until', 1, "'December 2026' reads the same in both countries"],
+  ['supabase/functions/gift-resend/index.ts', 'Valid until', 1, "'December 2026' reads the same in both countries"],
+  ['supabase/functions/review-request/index.ts', 'const hour', 1, 'reads the hour for a sum, prints nothing'],
+  // ── release 2 ──
+  [`${W}WfRota.jsx`, 'const parts', 1, 'reads the clock for a sum, prints nothing'],
+  [`${W}WfRota.jsx`, 'const dayLabel', 1, 'the UK text: a US venue reads shiftWords beside it'],
+  [`${W}WfTimesheets.jsx`, "hm: new Intl", 1, 'a machine HH:MM for a time box, never printed'],
+  ['src/backoffice/sections/AiManager.jsx', 'const hhmm', 1, 'every other venue keeps the format it had; a US one takes localeTimeString'],
+  ['src/backoffice/sections/headoffice/hqUi.jsx', 'localeFor', 1, 'picks the US way from the currency itself'],
+  ['src/staff/ChatReports.jsx', "locale = 'en-GB'", 2, 'a default: every caller passes the venue\'s own'],
+  ['src/staff/StaffChat.jsx', "locale = 'en-GB'", 1, 'a default: every caller passes the venue\'s own'],
+  ['src/staff/chatModel.js', "locale = 'en-GB'", 1, 'a default: StaffChat and ChatBell, the only two that call it, pass the venue\'s own (pinned below)'],
+  ['src/staff/staffDates.js', "locale = 'en-GB'", 2, 'a default: every caller passes the venue\'s own'],
+  ['src/staff/timesheetHistory.js', "locale = 'en-GB'", 1, 'a default: a US venue is asked for by name'],
+  ['src/staff/ClockCard.jsx', 'only before staff-portal', 1, 'an old server only: today\'s sends the venue clock'],
+  ['src/surfaces/StaffSurface.jsx', 'LOCALE =', 2, 'the snapshot\'s region sets it to the venue\'s own'],
+  ['src/surfaces/manager/ManagerChat.jsx', 'ctx.locale', 2, 'the venue\'s own comes first'],
+  ['src/surfaces/manager/ManagerKitchen.jsx', 'nextDelivery(', 1, 'a machine HH:MM for a sum, never printed'],
+  ['src/surfaces/manager/ManagerTeam.jsx', 'const toHM', 1, 'a machine HH:MM for a time box, never printed'],
+  ['src/surfaces/owner/OwnerHeadOffice.jsx', 'projects.open', 1, 'a count of open projects, not a time'],
+  ['src/lib/scheduleCtx.js', 'const parts', 1, 'reads the clock for a sum, prints nothing'],
+  [`${S}staff-portal/openShifts.ts`, 'const parts', 1, 'reads the clock for a sum, prints nothing'],
+  [`${S}manager-approve/index.ts`, 'const hmIn', 1, 'a machine HH:MM for a sum, never printed'],
+  [`${S}manager-snapshot/index.ts`, 'parseShiftMs', 1, 'builds a moment for a sum, prints nothing'],
+  [`${S}manager-snapshot/index.ts`, 'const hm = new', 1, 'a machine HH:MM for a sum, never printed'],
+  [`${S}_shared/aiAssistantCore.js`, 'NumberFormat', 1, 'money, and it already asks the currency'],
+  [`${S}_shared/aiSpend.js`, "month: 'long'", 1, 'the day the AI allowance starts again, in words (release 4)'],
+  [`${S}_shared/openShiftApplicants.js`, "country === 'US' ? 'en-US'", 1, 'already asks the country'],
+  [`${S}_shared/opsAgents.js`, 'maximumFractionDigits', 2, 'a number, not a date: 1,234.5 in both countries'],
+  [`${S}_shared/payAdjust.js`, 'ADJ_MAX_AMOUNT', 1, 'a number, not a date: 1,234 in both countries'],
+  [`${S}_shared/payPremiums.js`, "weekday: 'short', hourCycle", 1, 'reads the clock for a pay sum, prints nothing'],
+  [`${S}_shared/regionPack.js`, "locale: 'en-GB'", 1, 'the UK pack itself'],
+  [`${S}_shared/regionPack.js`, 'DD/MM/YYYY', 2, 'the UK and Irish packs themselves'],
+];
+
+function filesOf(path, out = []) {
+  const full = join(ROOT, path);
+  if (statSync(full).isDirectory()) {
+    for (const f of readdirSync(full)) if (f !== 'preview') filesOf(`${path}/${f}`, out);
+  } else if (/\.(jsx?|ts)$/.test(path) && !/\.test\.|fixture/i.test(path)) out.push(path);
+  return out;
+}
+const read = (file) => readFileSync(join(ROOT, file), 'utf8');
+
+// Every hit that is not on the allowed list, and every allowed entry the code no longer needs.
+function sweep(find, allowed) {
+  const left = allowed.map((a) => a[2]);
+  const bad = [];
+  for (const file of CHECKED.flatMap((p) => filesOf(p))) {
+    for (const hit of find(read(file), { ts: file.endsWith('.ts') })) {
+      const i = allowed.findIndex(([f, words], n) => f === file && left[n] > 0 && hit.text.includes(words));
+      if (i >= 0) left[i] -= 1; else bad.push(`${file}:${hit.line}  "${hit.word}"  in  ${hit.text}`);
+    }
+  }
+  return { bad, unused: allowed.filter((_, n) => left[n] > 0).map((a) => `${a[0]}: ${a[1]}`) };
+}
+
+test('no UK only word is typed straight into what a guest or the team reads', () => {
+  const { bad, unused } = sweep(ukWordsIn, ALLOWED);
+  assert.deepEqual(bad, [], `UK only words a US venue would read. Mark them [[like this]] in venueText, or use venueWord:\n${bad.join('\n')}`);
+  assert.deepEqual(unused, [], 'these are gone from the code: take them off ALLOWED');
+});
+
+test('no date or time a guest reads is written the UK way, or the browser\'s, past venueDates.js', () => {
+  const { bad, unused } = sweep(ukFormatsIn, FORMATS_ALLOWED);
+  assert.deepEqual(bad, [], `Use venueDates.js (dayLong, dayShort, hhmmText, localeDateString, localeTimeString):\n${bad.join('\n')}`);
+  assert.deepEqual(unused, [], 'these are gone from the code: take them off FORMATS_ALLOWED');
+});
+
+test('a line that asks the country: the UK side may keep its words, the US side and everything else may not', () => {
+  const words = (code) => ukWordsIn(code).map((h) => h.word);
+  // the side only the UK reads
+  for (const code of [
+    "const a = us ? 'Tip pool' : 'The tronc';", "const a = pack.country === 'US' ? 'Schedule' : 'The rota';",
+    "const a = pack.country !== 'US' ? 'The rota' : 'Schedule';", "const a = activeUsWords() ? 'PTO' : 'Your holiday';",
+    "const a = ukHoliday(pack) ? 'Your holiday' : 'PTO';", "const a = <>{currency === 'GBP' && <p>The tronc</p>}</>;", "const a = !us ? 'The rota' : 'Schedule';",
+  ]) assert.deepEqual(words(code), [], code);
+  // the US side, a side a US venue can reach, and a test that says nothing about the country
+  assert.deepEqual(words("const a = us ? 'The rota' : 'The tronc';"), ['rota']);
+  assert.deepEqual(words("const a = pack.country === 'UK' ? 'The tronc' : 'The rota';"), ['rota'], 'not the UK can still be the US');
+  assert.deepEqual(words("const a = open && us ? 'Schedule' : 'The rota';"), ['rota'], 'a closed one at a US venue reads it');
+  assert.deepEqual(words("const a = ready ? 'The rota' : 'Loading';"), ['rota']);
+  assert.deepEqual(words("const a = <>{us && <p>The rota</p>}</>;"), ['rota']);
+});
+
+test('the staff words: one of each kind is caught, on a screen, in a text, an email and an answer from the server', () => {
+  const words = (code, o) => ukWordsIn(code, o).map((h) => h.word);
+  assert.deepEqual(words('const a = <button>Publish rota</button>;'), ['rota']);
+  assert.deepEqual(words("const a = <td>{h}h rota'd</td>;"), ['rota']);
+  assert.deepEqual(words('const a = <EmptyState title="No tronc runs yet" />;'), ['tronc']);
+  assert.deepEqual(words("showToast('Holiday approved', 'success');"), ['Holiday']);
+  assert.deepEqual(words('const sms = `Hi ${first}, your rota for ${week}:`;'), ['rota']);
+  assert.deepEqual(words("const html = `<p>Annual leave</p><p>Pick the new starter</p>`;"), ['Annual leave', 'new starter']);
+  assert.deepEqual(words("if (bad) return json({ error: 'Enter a valid sort code' }, 400);", { ts: true }), ['sort code']);
+  assert.deepEqual(words('const a = <label>Surname</label>;'), ['Surname']);
+  assert.deepEqual(words("const a = { label: 'Paid fortnightly' };"), ['fortnightly']);
+  assert.deepEqual(words('const a = <b>Labour %</b>;'), ['Labour']);
+  assert.deepEqual(words('const a = <button>Request leave</button>;'), ['Request leave']);
+  assert.deepEqual(words("const a = { key: 'leave', lbl: 'Leave requests' };"), ['Leave requests']);
+  assert.deepEqual(words('const a = <div>Rules applied: availability, approved leave, rest.</div>;'), ['approved leave']);
+  assert.deepEqual(words('const a = <option value="unpaid">Unpaid leave</option>;'), ['Unpaid leave']);
+  assert.deepEqual(words("confirm(`Archive ${name} as a leaver?`);"), ['leaver']);
+  assert.deepEqual(words("const tabs = [['leavers', `Leavers (${n})`]];"), ['Leavers']);
+  assert.deepEqual(words('const a = <option value="zeroHours">Zero hours</option>;'), ['Zero hours']);
+  assert.deepEqual(words("if (s.status === 'leaver' || tab === 'leavers' || s.contractType === 'zeroHours') go();"), [], 'saved values and keys');
+  assert.deepEqual(words('const a = <p>Sick and parental leave always go through.</p>;'), [], 'what the US says too');
+  assert.deepEqual(words("db.from('activity_events').insert({ kind: 'rota', title: 'Asked for a shift', body: 'Open the Rota' });"), ['Rota'], 'a line saved for a person to read');
+  assert.deepEqual(words("db.from('wf_time_off').insert({ type: 'holiday', status: 'cancelled' });"), [], 'a saved value');
+  // handed to the list, or not a word at all
+  assert.deepEqual(words("const a = <b>{activeText('Publish [[rota]]')}</b>;"), []);
+  assert.deepEqual(words("const a = activeWordsIn(m.label, ['labour']);"), []);
+  assert.deepEqual(words("load('rota'); const t = { type: 'holiday' }; if (r.type === 'holiday') go();"), [], 'saved values and keys');
+  assert.deepEqual(words('const a = <Badge tone="grey">Off</Badge>;'), [], 'a colour name the code uses');
+});
+
+test('a default locale is only a default: every screen that writes a chat time or a staff app day passes the venue\'s own', () => {
+  const calls = (file, fn) => read(file).split('\n').filter((l) => !/^\s*(\/\/|\*|import)/.test(l)).flatMap((l) => l.split(`${fn}(`).slice(1).map((r) => {
+    let depth = 1; let i = 0; for (; depth && i < r.length; i += 1) depth += r[i] === '(' ? 1 : r[i] === ')' ? -1 : 0;
+    return r.slice(0, i - 1);
+  }));
+  const chat = [...calls('src/staff/StaffChat.jsx', 'timeLabel'), ...calls('src/backoffice/components/ChatBell.jsx', 'timeLabel')];
+  assert.equal(chat.length, 4);
+  for (const c of chat) assert.match(c, /, (locale|venueLocale\(getActiveCurrencyCode\(\)\))$/, c);
+  const days = ['src/staff/StaffShiftSwaps.jsx', 'src/surfaces/StaffSurface.jsx'].flatMap((f) => [...calls(f, 'dayText'), ...calls(f, 'timeText')]);
+  assert.equal(days.length, 7);
+  for (const c of days) assert.match(c, /, (locale|LOCALE)$/, `${c}: an options object there writes the day the phone's way`);
+});
+
+test('every allowed line says why', () => {
+  for (const [file, words, n, why] of [...ALLOWED, ...FORMATS_ALLOWED]) assert.ok(file && words && n > 0 && why.length > 10, `${file}: ${words}`);
+});
+
+test('the date and time check catches each kind, and lets the venue way through', () => {
+  const kinds = (code, o) => ukFormatsIn(code, o).map((h) => h.word);
+  assert.deepEqual(kinds("const a = d.toLocaleDateString('en-GB', { day: 'numeric' });"), ['en-GB']);
+  assert.deepEqual(kinds("const a = new Intl.DateTimeFormat('en-GB', {}).format(d);"), ['en-GB']);
+  assert.deepEqual(kinds("const a = d.toLocaleDateString(undefined, { day: 'numeric' });"), ["the browser's own format"]);
+  assert.deepEqual(kinds('const a = d.toLocaleTimeString();'), ["the browser's own format"]);
+  assert.deepEqual(kinds('const a = <b>{booking.time}</b>;'), ['raw time']);
+  assert.deepEqual(kinds('const a = `Table at ${bk.start_time}`;'), ['raw time']);
+  assert.deepEqual(kinds('const a = `Table at ${String(bk.start_time).slice(0, 5)}`;'), ['raw time']);
+  assert.deepEqual(kinds('const a = <b>{w.open} to {w.close}</b>;'), ['raw time', 'raw time']);
+  assert.deepEqual(kinds('const a = <input placeholder="DD/MM/YYYY" />;'), ['dd/mm']);
+  assert.deepEqual(kinds('const a: string = `At ${o.collection_time}`;', { ts: true }), ['raw time']);
+  assert.deepEqual(kinds("const a = <b>{hhmmText(booking.time, venue)} {dayLong(booking.date)}</b>;"), []);
+  assert.deepEqual(kinds('const a = order.time && <b>Booked</b>; send({ time: bk.start_time });'), []);
+});
+
+test('the check catches a UK word, and lets the right ways through', () => {
+  const words = (code, o) => ukWordsIn(code, o).map((h) => h.word);
+  assert.deepEqual(words("const a = <div>Ready for collection</div>;"), ['collection']);
+  assert.deepEqual(words("const a = <b>{x ? 'Delivery' : 'Collection'}</b>;"), ['Collection']);
+  assert.deepEqual(words("const a = <b>{x ? 'delivery' : 'collection'}</b>;"), ['collection'], 'a lone lower case word that is drawn');
+  assert.deepEqual(words("const a = `Order is ${x ? 'cancelled' : 'open'}`;"), ['cancelled']);
+  assert.deepEqual(words("const a = <input placeholder=\"Postcode\" />;"), ['Postcode']);
+  assert.deepEqual(words("throw new Error('Code not recognised');"), ['recognised']);
+  assert.deepEqual(words("const m: string = 'Your bill is ready';", { ts: true }), ['bill']);
+  assert.deepEqual(words('const a = <b>Ready to collect</b>;'), ['collect']);
+  assert.deepEqual(words("const a = 'Collected today';"), ['Collected']);
+  assert.deepEqual(words('const a = <button>Add to basket</button>;'), ['basket']);
+  assert.deepEqual(words("const a = t('k2.basket.pay'); track('basket_open'); open('basket');"), [], 'keys and events are not words');
+  // right: marked, or asked for by name
+  assert.deepEqual(words("const a = venueText('Ready for [[collection]]', venue);"), []);
+  assert.deepEqual(words("const a = venueWord('Collection', venue);"), []);
+  assert.deepEqual(words("const a = activeTaxText('Could not load VAT rates.');"), []);
+  // not words on screen: keys, saved values, imports, class names, comparisons
+  assert.deepEqual(words("import x from './collection.js'; if (t === 'collection') set({ status: 'cancelled' });"), []);
+  assert.deepEqual(words("const a = <div className=\"Bill collection\" />;"), []);
+});

@@ -7,8 +7,9 @@
 //
 // Every device in ai_alert_devices (level not off) gets at most ONE summary of the action items
 // waiting in its venues, by the rules in _shared/aiNotify.js (new items only, one every 15 minutes,
-// opening hours, urgent always). The words are the items' own titles: no labour or profit figure is
-// ever in an alert (a shared Manager device may be read by anyone at the venue).
+// opening hours, urgent always). The words are the items' own titles. A note about pay or profit goes
+// only to an office login that may see pay (itemsForLevel): a Manager app device is shared, so it never
+// hears of one, and neither its words nor its count say it is there.
 // Demo venues and companies that switched AI off (ai_settings.enabled = false) are left out.
 // A device Apple or the browser says is gone is deleted. No AI call, no cost.
 
@@ -18,6 +19,8 @@ import { sendPush } from '../_shared/push.ts';
 import { aiCallerTools } from '../_shared/aiCaller.ts';
 import { planAlert, cleanOpenUrl } from '../_shared/aiNotify.js';
 import { venueStatus } from '../_shared/customerAppRules.js';
+import { itemsForLevel } from '../_shared/aiActions.js';
+import { levelForOfficeRole } from '../_shared/aiAssistantCore.js';
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-cron-key' };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
@@ -71,10 +74,15 @@ Deno.serve(async (req) => {
     // taken off someone stops alerting them at once).
     const covers: Record<string, string[]> = {};
     const userVenues: Record<string, string[]> = {};
+    const userLevel: Record<string, string> = {};
     for (const d of devs as any[]) {
       if (d.app === 'manager') { covers[d.id] = UUID.test(String(d.location_id)) ? [d.location_id] : []; continue; }
       if (!userVenues[d.user_id]) {
-        try { userVenues[d.user_id] = (await officeVenues({ id: d.user_id })).ids; } catch { userVenues[d.user_id] = []; }
+        try {
+          const reach = await officeVenues({ id: d.user_id });
+          userVenues[d.user_id] = reach.ids;
+          userLevel[d.user_id] = levelForOfficeRole(reach.role);
+        } catch { userVenues[d.user_id] = []; }
       }
       covers[d.id] = userVenues[d.user_id];
     }
@@ -85,7 +93,7 @@ Deno.serve(async (req) => {
     const [{ data: locs }, { data: offOrgs }, { data: items, error: itemErr }] = await Promise.all([
       ops.from('locations').select('id, org_id, is_demo').in('id', allIds),
       ops.from('ai_settings').select('org_id').eq('enabled', false),
-      ops.from('ai_actions').select('id, location_id, agent, kind, title, created_at, expires_at, status, payload')
+      ops.from('ai_actions').select('id, location_id, agent, kind, title, why, created_at, expires_at, status, payload')
         .in('location_id', allIds).eq('status', 'pending').gt('expires_at', nowIso).order('created_at').limit(2000),
     ]);
     if (itemErr) throw new Error(itemErr.message);
@@ -108,7 +116,8 @@ Deno.serve(async (req) => {
     const nowMs = Date.now();
     const work = (devs as any[]).map((d) => {
       const mine = (covers[d.id] || []).filter((id) => live.has(id)).flatMap((id) => byVenue[id] || []);
-      const plan = planAlert({ device: d, items: mine, venueStatus: status, names, nowMs });
+      const level = d.app === 'manager' ? 'view' : userLevel[d.user_id] || 'view';
+      const plan = planAlert({ device: d, items: itemsForLevel(mine, level), venueStatus: status, names, nowMs });
       return plan ? { d, plan } : null;
     }).filter(Boolean) as { d: any; plan: any }[];
 

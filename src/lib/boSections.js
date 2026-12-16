@@ -62,7 +62,7 @@ export const NAV_IA = [
   { label:'Menu',       icon:'list',      children:[['menu','Items & modifiers'],['multi-site-menu','Multi site menu'],['discounts','Discounts'],['tax','Tax & VAT'],['challenge21','Challenge ID']] },   // uk only: a US venue reads TAX_LABEL_WHEN_US (Tax)
   { label:'Floor plan', icon:'floor',     single:'floorplan' },
   { label:'Inventory',  icon:'inventory', children:[['stock-overview','Overview'],['stock-items','Stock items'],['stock-areas','Stock areas'],['stock-transfers','Transfers'],['stock-counts','Stock counts'],['wastage','Wastage'],['inventory','Daily counts'],['stock-reports','Reports']] },
-  { label:'Produce',    icon:'inventory', children:[['recipes','Recipes'],['batches','Batches'],['central-kitchen','Central kitchen']] },
+  { label:'Produce',    icon:'inventory', children:[['recipes','Recipes'],['prep','Prep'],['batches','Batches'],['central-kitchen','Central kitchen']] },
   { label:'Purchasing', icon:'channels',  children:[['order-pad','Order pad'],['due-to-order','Due to order'],['forecast','Forecast'],['suppliers','Suppliers'],['purchase-orders','Orders'],['stock-deliveries','Deliveries'],['invoices','Invoices'],['credits','Credits'],['price-changes','Price changes'],['budgets','Budgets']] },
   { label:'Operations', icon:'inventory', children:[['ops-overview','Compliance'],['ops-temperature','Temperature'],['ops-checklists','Checklists'],['ops-prep','Prep schedule'],['ops-maintenance','Maintenance'],['ops-notifications','Alert rules'],['ops-compliance','Calendar'],['ops-documents','Documents'],['ops-forms','Forms'],['ops-devices','Devices']] },
   { label:'Team',       icon:'user',      single:'staff' },
@@ -187,7 +187,11 @@ const stockCompanyScreen = (p) => stockReady(p) || (stockScopeLoaded(p) && p.sto
 export const BILLING_ROUTE = 'billing';
 const billingRole = (p) => !!p && typeof p === 'object' && ['owner', 'manager', 'super_admin'].includes(String(p.role || '').toLowerCase());
 
+// Operations > Prep schedule shows only for a login that cannot open Produce > Prep (where it now lives).
+const produceOpen = (p) => { const a = allowedKeys(p); return a === null || a.includes('produce'); };
+
 const ROUTE_GATES = Object.freeze({
+  'ops-prep': (p) => !produceOpen(p),
   [BILLING_ROUTE]: billingRole,
   [MSM_ROUTE]: (profile) => !!profile && typeof profile === 'object' && profile.multiSiteMenu?.canOpen === true,
   [STOCK_GP_ROUTE]: (p) => stockReadyMulti(p) && sectionsAllowStock(p),
@@ -205,7 +209,14 @@ const ROUTE_GATES = Object.freeze({
  * and GP (stock-gp) for a multi site company once its scope is ready; every other route, and a
  * one site company, is left exactly as asked. canOpenRoute still decides after this.
  */
-export const STOCK_REPORTS_ALIAS = (next, profile) => (next === STOCK_REPORTS_ROUTE && stockReadyMulti(profile) ? STOCK_GP_ROUTE : next);
+// 5.12.308: Operations > Prep schedule moved into Produce > Prep (its list sits there as Schedule and times).
+// The old route opens Prep for a login that may open Prep. A login with Operations but not Produce keeps
+// Operations > Prep schedule (review, 16 Dec 2026): it stays in the sidebar for them alone (its gate).
+export const OLD_ROUTES = Object.freeze({ 'ops-prep': 'prep' });
+export const newRouteOf = (r, profile) => (typeof r === 'string' && Object.prototype.hasOwnProperty.call(OLD_ROUTES, r)
+  && canOpenRoute(OLD_ROUTES[r], profile) ? OLD_ROUTES[r] : r);
+
+export const STOCK_REPORTS_ALIAS = (asked, profile) => { const next = newRouteOf(asked, profile); return (next === STOCK_REPORTS_ROUTE && stockReadyMulti(profile) ? STOCK_GP_ROUTE : next); };
 
 // ── Beta features (18 Oct 2026, Peter: a small BETA tag next to the feature's name) ────────
 // The routes whose sidebar row, top bar title and page heading carry the BETA tag. The tag is
@@ -316,8 +327,9 @@ export function filterNav(nav, profile) {
 }
 
 // 5.12.57 (US basics, pay law): a US venue's Workforce menu says "Tip pool"; "Tronc" is a UK word.
+// 5.12.311: and "Schedule", not "Rota".
 // A UK venue's rows are returned untouched (the same array).
-export const LABEL_WHEN_US = Object.freeze({ 'wf-tronc': 'Tip pool' });
+export const LABEL_WHEN_US = Object.freeze({ 'wf-tronc': 'Tip pool', 'wf-rota': 'Schedule' });
 const US_LABELS = Object.freeze({ ...LABEL_WHEN_US, ...TAX_LABEL_WHEN_US });
 function withCountryLabels(rows, country = regionOf(getActiveCurrencyCode())) {
   if (country !== 'US') return rows;

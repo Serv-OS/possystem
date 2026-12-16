@@ -29,6 +29,7 @@ import { mentionsLoyalty } from '../_shared/loyaltyMerge.js';
 import { loyaltyValuesFor, BLANK_LOYALTY } from '../_shared/loyaltyMergeRead.ts';
 import { trackLinks } from '../_shared/marketingTracking.ts';
 import { smsFrom, opsOrgCurrency, SMS_FROM_US } from '../_shared/smsSender.ts';
+import { usTextAllowed, US_TEXT_WORDS } from '../_shared/usTexts.js';
 import { toE164 as regionE164 } from '../_shared/regionPack.js';
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
@@ -181,6 +182,8 @@ async function sendSms(to: string, body: string, currency: string | null = null)
   // 5.12.212: a US company's texts go from the US number, every other company's from the UK one.
   const from = smsFrom(currency, to) || TWILIO_FROM;
   if (!TWILIO_SID || !TWILIO_TOKEN || !from) throw new Error('twilio not configured');
+  // the US number is registered for online order texts only, never marketing
+  if (!usTextAllowed({ from, usFrom: SMS_FROM_US, type: 'marketing' })) throw new Error(US_TEXT_WORDS);
   const form = new URLSearchParams({ To: to, From: from, Body: body.slice(0, 1600) });
   const r = await withRetry(() => fetch(`https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SID}/Messages.json`, {
     method: 'POST', headers: { Authorization: 'Basic ' + btoa(`${TWILIO_SID}:${TWILIO_TOKEN}`), 'content-type': 'application/x-www-form-urlencoded' },
