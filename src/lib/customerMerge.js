@@ -13,6 +13,7 @@
 // run the same code, so the button and the server can never disagree about who may merge).
 
 import { isBlankName } from '../../supabase/functions/_shared/customerMergePlan.js';
+import { activeWordsIn } from './venueWords.js';   // 5.12.314: UK and US words
 
 export {
   uniqueClashOf, maskPhone, maskEmail, canStaffMerge, isBlankName, exactIlike,
@@ -61,7 +62,7 @@ export function movesText(moves = []) {
     if (!m || m.rows === 0) continue;
     parts.push(m.rows == null ? `some ${m.label}` : `${m.rows} ${m.rows === 1 ? (m.one || m.label) : m.label}`);
   }
-  return parts.join(', ');
+  return activeWordsIn(parts.join(', '), ['enrolment', 'enrolments']);
 }
 
 /** The profile card's stamp line: "2/10 Free Drink" (plus completed cards). */

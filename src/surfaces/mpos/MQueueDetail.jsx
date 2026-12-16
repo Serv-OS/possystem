@@ -70,7 +70,7 @@ export default function MQueueDetail({ order, onBack }) {
     updateQueueStatus(live.ref, next);
     if (next === 'ready') showToast?.(`${live.customer?.name || live.ref} ready for handoff`, 'success');
     if (next === 'collected') {
-      showToast?.(`${live.ref} collected`, 'info');
+      showToast?.(`${live.ref} ${activeWord('collected')}`, 'info');
       // Drop after 8s — give the realtime sync time to propagate before
       // removing from the queue locally.
       setTimeout(() => removeFromQueue(live.ref), 8000);

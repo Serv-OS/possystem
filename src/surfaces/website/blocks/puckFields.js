@@ -67,7 +67,7 @@ export function puckField(field, opts = {}) {
     case 'text': return { ...base, type: 'textarea', placeholder: f.hint || undefined };
     case 'number': return { ...base, type: 'number', min: f.min, max: f.max };
     case 'boolean': return { ...base, type: 'radio', options: YES_NO };
-    case 'enum': return { ...base, type: 'select', options: f.options.map((o) => ({ label: String(o), value: o })) };
+    case 'enum': return { ...base, type: 'select', options: f.options.map((o) => ({ label: activeWordsIn(String(o), FIELD_WORDS), value: o })) };
     case 'array': return {
       ...base, type: 'array', arrayFields: puckFields(f.item, opts),
       defaultItemProps: Object.fromEntries(Object.entries(f.item).map(([k, sub]) => [k, sub.default])),

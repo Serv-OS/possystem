@@ -27,6 +27,7 @@ import { queueWrite, getFailedItems, dismissItem } from '../sync/OfflineQueue';
 import { reportSave } from './saveHealth';
 import { memberTokenFor } from './memberSession.js';
 import { slotHonoured, SLOT_NOT_HONOURED } from './loyaltyMultiRedeem.js';
+import { activeWordsIn } from './venueWords.js';   // 5.12.314: UK and US words
 
 const KIND = 'redemption';
 const MAX_RETRIES = 5;
@@ -167,6 +168,7 @@ async function post(fn, body, { functionsUrl, token }) {
     let j = {};
     let bodyRead = true;
     try { j = (await res.json()) || {}; } catch { bodyRead = false; }
+    if (typeof j.error === 'string') j.error = activeWordsIn(j.error, ['programme']);   // an answer in UK words, shown to staff
     return { res, j, bodyRead };
   } finally {
     clearTimeout(timer);   // the body read is inside the deadline too, so only clear once it's done

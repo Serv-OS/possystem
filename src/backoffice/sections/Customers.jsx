@@ -509,7 +509,7 @@ export default function Customers() {
             <div style={{ padding:'60px 20px', textAlign:'center', color:'var(--t4)' }}>
               <div style={{ marginBottom:8, opacity:.35, display:'flex', justifyContent:'center' }}><Icon name="users" size={36} /></div>
               <div style={{ fontSize:17, fontWeight:700, color:'var(--t3)' }}>{customers.length === 0 ? 'No customers yet' : searching ? 'Searching…' : 'No matches'}</div>
-              <div style={{ fontSize:15, marginTop:4 }}>{customers.length === 0 ? (activeUsWords() ? 'Take an order to go with a phone number to start the database.' : 'Take a takeaway order with a phone number to start the database.') : searching ? 'Asking the database for every customer.' : 'Try a different search or clear the filters.'}</div>
+              <div style={{ fontSize:15, marginTop:4 }}>{customers.length === 0 ? (activeUsWords() ? 'Add a phone number to a to go order to start the database.' : 'Take a takeaway order with a phone number to start the database.') : searching ? 'Asking the database for every customer.' : 'Try a different search or clear the filters.'}</div>
             </div>
           ) : (
             <div>

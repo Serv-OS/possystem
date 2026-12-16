@@ -538,7 +538,7 @@ export default function RecipesSite({ siteId = null } = {}) {
                         ? `Editing the base recipe. These items apply to every order type. Pick an order type above to add items just for it (e.g. a disposable cup for ${activeUsWords() ? 'to go orders' : 'takeaway'}).`
                         : otView === 'drive-thru'
                         ? activeText('Showing Drive thru: shared base items, plus the [[Takeaway]] items (drive thru uses them until an item is tagged Drive thru), plus any added just for Drive thru. New items you add here apply to Drive thru only.')
-                        : `Showing ${ORDER_TYPE_LABELS[otView]}: shared base items plus any added just for ${ORDER_TYPE_LABELS[otView]}. New items you add here apply to ${ORDER_TYPE_LABELS[otView]} only. Widen them with the “Applies to” control.`}
+                        : `Showing ${ORDER_TYPE_LABELS[otView]}: shared base items plus any added just for ${ORDER_TYPE_LABELS[otView]}. New items you add here apply to ${ORDER_TYPE_LABELS[otView]}${activeUsWords() ? ' orders' : ''} only. Widen them with the “Applies to” control.`}
                     </div>
                   </div>
                 )}

@@ -3923,7 +3923,7 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
                 </div>
                 <div style={{ position:'relative' }}>
                   <span style={{ position:'absolute', left:10, top:'50%', transform:'translateY(-50%)', fontSize:17, color:'var(--t4)', fontWeight:700 }}>{currencySymbol()}</span>
-                  <input type="number" step="0.01" min="0" {...selectOnFocus} style={{ ...inp, paddingLeft:26, fontSize:16, fontWeight:400, color:'var(--t1)' }} value={p[k]!==null&&p[k]!==undefined?p[k]:''} placeholder={(k==='driveThru'&&p.takeaway!==null&&p.takeaway!==undefined)?`${p.takeaway} (takeaway)`:`${p.base||0} (base)`} onChange={e=>fp(k,e.target.value)}/>
+                  <input type="number" step="0.01" min="0" {...selectOnFocus} style={{ ...inp, paddingLeft:26, fontSize:16, fontWeight:400, color:'var(--t1)' }} value={p[k]!==null&&p[k]!==undefined?p[k]:''} placeholder={(k==='driveThru'&&p.takeaway!==null&&p.takeaway!==undefined)?`${p.takeaway} (${activeWord('takeaway')})`:`${p.base||0} (base)`} onChange={e=>fp(k,e.target.value)}/>
                   {p[k]!==null&&p[k]!==undefined&&<button onClick={()=>fp(k,'')} style={{ position:'absolute', right:8, top:'50%', transform:'translateY(-50%)', background:'none', border:'none', color:'var(--t4)', cursor:'pointer', fontSize:17 }}>×</button>}
                 </div>
               </div>

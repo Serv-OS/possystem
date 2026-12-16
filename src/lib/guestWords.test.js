@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import { ukWordsIn, ukFormatsIn } from './ukWordScan.js';
+import { ukWordsIn, ukFormatsIn, markedOutside } from './ukWordScan.js';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -133,13 +133,13 @@ const NOT_A_SCREEN = [
   ['src/lib/fixtures', 'samples the tests read'],
   ['src/lib/ukWordScan.js', 'this check'],
   ['src/lib/i18n.js', "the kiosk's English: its own us block holds the US lines (release 1, pinned by the kiosk tests)"],
-  ['src/backoffice/sections/xero', 'Xero keeps the books of UK and Irish venues: a US venue uses QuickBooks'],
-  ['src/backoffice/sections/XeroIntegration.jsx', 'Xero keeps the books of UK and Irish venues: a US venue uses QuickBooks'],
+  ['src/backoffice/sections/xero', 'no US venue uses Xero (16 Dec 2026: 0 of 6 connected), though the page opens there: do these when one does'],
+  ['src/backoffice/sections/XeroIntegration.jsx', 'no US venue uses Xero (16 Dec 2026: 0 of 6 connected), though the page opens there: do these when one does'],
   ['src/surfaces/website/siteStyles.js', 'a stylesheet: its words are comments'],
   ['src/lib/msm/msmDemo.js', 'the practice data behind ?demo, never a venue'],
   ['src/lib/stock/stockRegion.js', 'the tax words of stock, UK and US side by side'],
-  ['src/surfaces/website/blocks/schema.js', 'block names the AI and the server read too: puckFields.js changes them as they are drawn (pinned below)'],
-  ['src/lib/accounting', 'Xero keeps the books of UK and Irish venues: a US venue uses QuickBooks'],
+  ['src/surfaces/website/blocks/schema.js', 'block names the AI and the server read too: puckFields.js changes them as they are drawn (pinned in backOfficeWords.test.js)'],
+  ['src/lib/accounting', 'no US venue uses Xero (16 Dec 2026: 0 of 6 connected), though the page opens there: do these when one does'],
 ];
 const notAScreen = (file) => /[fF]ixtures?\.js$/.test(file) || NOT_A_SCREEN.some(([p]) => file === p || file.startsWith(`${p}/`));
 
@@ -148,9 +148,16 @@ const W = 'src/backoffice/sections/workforce/';
 const S = 'supabase/functions/';
 const ALLOWED = [
   // ── release 4 ──
+  ['src/lib/msm/msmWords.js', '(Eat in|eat in|', 6, 'the pattern planWords finds our own phrases with'],
+  ['src/lib/msm/msmWords.js', 'VAT\\b)', 1, 'the pattern planWords finds our own phrases with'],
+  ['src/lib/msm/msmWords.js', "back to the product's VAT)", 1, 'the pattern planWords finds our own phrases with'],
+  ['src/lib/printMenu.js', 'is added to your bill', 1, "the starting note: serviceNoteText changes it by the venue's own currency"],
+  ['src/backoffice/sections/website/helpers.js', 'Classic, centred', 1, 'a list of names: Branding.jsx changes it where it is drawn'],
+  ['supabase/functions/booking-widget/manage.ts', 'cancelled', 1, 'a line saved in the activity feed, the same at every venue'],
+  ['src/store/index.js', 'collected)', 1, 'stamps earned: the same in the US'],
+  ['src/surfaces/OrdersHub.jsx', 'cancelled', 1, 'the name of a queued save, for the log'],
   ['src/backoffice/sections/stock/suppliers/DeliveryExceptionsPanel.jsx', 'own holiday rules', 1, 'public holidays, as the US says it'],
-  ['src/lib/payments/terminalJobs.js', 'unrecognised answer from the card machine ch', 1, 'a line in the log, never shown'],
-  ['src/lib/taxRule.js', 'the VAT maths failed on the lines, venue def', 1, 'a line in the log, never shown'],
+  ['src/lib/taxRule.js', 'the VAT maths failed on the lines, venue def', 1, 'a note kept with the sale: no screen draws it'],
   ['src/backoffice/sections/Customers.jsx', 'Collects', 1, 'earning stamps: the same in the US'],
   ['src/backoffice/sections/LoyaltyManager.jsx', 'Collect stamps, free item when the card is f', 1, 'earning stamps: the same in the US'],
   ['src/backoffice/sections/LoyaltyManager.jsx', 'Collect', 1, 'earning stamps: the same in the US'],
@@ -184,7 +191,7 @@ const ALLOWED = [
   ['src/backoffice/sections/purchasing/InvoicesSite.jsx', 'No VAT', 1, "the UK side: the venue's own tax words are shown at a US venue (activeTaxText or stockTaxWords)"],
   ['src/backoffice/sections/purchasing/InvoicesSite.jsx', 'Check the box if the line total above include', 1, "the UK side: the venue's own tax words are shown at a US venue (activeTaxText or stockTaxWords)"],
   ['src/backoffice/sections/purchasing/OrdersCompany.jsx', 'CANCELLED', 1, 'the saved value, never shown'],
-  ['src/backoffice/sections/purchasing/PurchaseOrdersSite.jsx', 'CANCELLED', 1, 'the saved value, never shown'],
+  ['src/backoffice/sections/purchasing/PurchaseOrdersSite.jsx', 'CANCELLED', 1, 'the saved status: activeWord changes it where it is drawn'],
   ['src/backoffice/sections/purchasing/PurchaseOrdersSite.jsx', 'Line (ex VAT)', 1, "the UK side: the venue's own tax words are shown at a US venue (activeTaxText or stockTaxWords)"],
   ['src/backoffice/sections/stock/items/StockItemsSplit.jsx', 'No purchase VAT set for this item. Set it on', 1, "the UK side: the venue's own tax words are shown at a US venue (activeTaxText or stockTaxWords)"],
   ['src/backoffice/sections/stock/items/StockItemsSplit.jsx', 'ex VAT', 1, "the UK side: the venue's own tax words are shown at a US venue (activeTaxText or stockTaxWords)"],
@@ -206,7 +213,6 @@ const ALLOWED = [
   ['src/lib/msm/msmWords.js', 'VAT rate', 1, "the UK side: the venue's own tax words are shown at a US venue (activeTaxText or stockTaxWords)"],
   ['src/lib/msm/msmWords.js', 'VAT by order type', 2, "the UK side: the venue's own tax words are shown at a US venue (activeTaxText or stockTaxWords)"],
   ['src/lib/msm/msmWords.js', 'VAT', 3, "the UK side: the venue's own tax words are shown at a US venue (activeTaxText or stockTaxWords)"],
-  ['src/lib/msm/msmWords.js', 'eat in', 1, 'the list planWords changes'],
   ['src/lib/saasNewVenue.js', 'Starter', 2, 'the name of a ServOS plan'],
   ['src/lib/stock/importMappers.js', 'Purchase VAT', 1, "the UK side: the venue's own tax words are shown at a US venue (activeTaxText or stockTaxWords)"],
   ['src/lib/stock/importMappers.js', 'Price with VAT', 1, "the UK side: the venue's own tax words are shown at a US venue (activeTaxText or stockTaxWords)"],
@@ -226,7 +232,7 @@ const ALLOWED = [
   ['supabase/functions/ezcater-connect/index.ts', 'this venue has no organisation, so a connect', 1, 'an answer: errorWords changes it where it is shown'],
   ['supabase/functions/ezcater-connect/index.ts', 'this organisation is already connected to ez', 1, 'an answer: errorWords changes it where it is shown'],
   ['supabase/functions/loyalty-earn/index.ts', 'That stamp card programme could not be found', 1, 'an answer: stampAdjust changes it in Back Office'],
-  ['supabase/functions/loyalty-redeem/index.ts', 'Stamp card programme not found or inactive', 1, 'an answer: stampAdjust changes it in Back Office'],
+  ['supabase/functions/loyalty-redeem/index.ts', 'Stamp card programme not found or inactive', 1, 'an answer: commitRedemptions changes it where staff read it'],
   ['src/surfaces/online/BookingWidget.jsx', 'Authorised', 2, "Adyen's own result code, never shown"],
   ['supabase/functions/booking-widget/index.ts', 'Authorised', 1, "Adyen's own result code, never shown"],
   ['src/surfaces/website/WebsiteSurface.jsx', 'collection', 1, 'a price key, never shown'],
@@ -613,6 +619,25 @@ test('a default locale is only a default: every screen that writes a chat time o
   const days = ['src/staff/StaffShiftSwaps.jsx', 'src/surfaces/StaffSurface.jsx'].flatMap((f) => [...calls(f, 'dayText'), ...calls(f, 'timeText')]);
   assert.equal(days.length, 7);
   for (const c of days) assert.match(c, /, (locale|LOCALE)$/, `${c}: an options object there writes the day the phone's way`);
+});
+
+test('a [[marked]] word never reaches a screen with its marks on (the review of 5.12.314 found one)', () => {
+  // A marked line must sit inside a call that takes the marks out, or be one of these lists, which are.
+  const DRAWN_THROUGH = new Set([
+    'src/backoffice/sections/produce/RecipeAllergensTab.jsx', // activeText(label)
+    'src/lib/marketingSites.js',                              // activeText(SHARED_NOTE)
+    'src/lib/orderScreen/orderScreenStatus.js',               // boardWords
+    'src/surfaces/online/BookingWidget.jsx',                  // courseLabel
+    'src/surfaces/online/OrderTracker.jsx',                   // activeText(step.label)
+    'supabase/functions/booking-widget/index.ts',             // venueText, DUE_LABEL and COURSE_LABEL
+  ]);
+  const bad = [];
+  for (const file of [...new Set(['src', 'supabase/functions'].flatMap((p) => filesOf(p)))]) {
+    const code = read(file);
+    if (!code.includes('[[') || /ukWordScan|unmarkWords|changelog/.test(file)) continue;
+    for (const line of markedOutside(code, { ts: file.endsWith('.ts') })) if (!DRAWN_THROUGH.has(file)) bad.push(`${file}:${line}`);
+  }
+  assert.deepEqual(bad, []);
 });
 
 test('every allowed line says why', () => {
