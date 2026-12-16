@@ -49,7 +49,7 @@ import { qrCloseTax, qrTabService, qrTabDealLines, qrGrossSubtotal } from '../li
 import { taxCtxHasConfig } from '../lib/taxCompute';
 import { confirmLinkBeforeCard } from '../lib/deviceLink';
 import { holdPaymentBusy } from '../lib/paymentBusy';
-import { activeText, activeUsWords, activeWord } from '../lib/venueWords.js';   // 5.12.313: UK and US words
+import { activeOrderType, activeText, activeUsWords, activeWord } from '../lib/venueWords.js';   // 5.12.313: UK and US words
 import { localeTimeString, storedTime } from '../lib/venueDates.js';   // 5.12.313: the venue's way
 
 // Inline icon before text
@@ -1263,7 +1263,7 @@ export default function OrdersHub() {
                 and reprints can still quote the identity the DB stores. Every called-out number
                 (card titles, the header above, toasts) is the short form. */}
             <div style={{ fontSize:12, color:'var(--t3)', marginBottom:12 }}>
-              {viewOrder.ref} · {ezcaterBadge(viewOrder) || cateringChannelLabel(viewOrder) || viewOrder.channel}
+              {viewOrder.ref} · {ezcaterBadge(viewOrder) || cateringChannelLabel(viewOrder) || activeOrderType(viewOrder.channel)}
               {viewOrder.customer?.event_date ? ` · ${viewOrder.customer.event_date}${(viewOrder.customer?.event_time || viewOrder.collectionTime) ? ` at ${storedTime(viewOrder.customer.event_time || viewOrder.collectionTime)}` : ''}` : ''}
             </div>
             {ezcaterFlagText(viewOrder) && <div style={{ fontSize:12.5, fontWeight:800, color:'#ef4444', marginBottom:10 }}><Icon name="warn" size={13} style={ICON_INLINE} />{ezcaterFlagText(viewOrder)}</div>}

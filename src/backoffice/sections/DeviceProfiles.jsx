@@ -462,7 +462,7 @@ export default function DeviceProfiles() {
       <div style={{ display:'flex', alignItems:'flex-start', justifyContent:'space-between', marginBottom:24 }}>
         <div>
           <div style={{ fontSize:14, color:'var(--t3)', marginTop:4, maxWidth:560 }}>
-            Profiles control what each terminal shows and can do. Assign a profile to a device and it immediately adapts — the bar terminal never shows {activeUsWords() ? 'to go orders' : 'takeaway'}, the counter shows everything.
+            Profiles control what each terminal shows and can do. Assign a profile to a device and it immediately adapts — {activeUsWords() ? 'the bar terminal never shows to go orders, the counter shows everything.' : 'the bar terminal never shows takeaway, the counter shows everything.'}
           </div>
         </div>
         <button onClick={() => setShowNew(true)} style={{
