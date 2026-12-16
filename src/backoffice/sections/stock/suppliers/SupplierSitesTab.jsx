@@ -60,7 +60,7 @@ export default function SupplierSitesTab({ detail, reload }) {
     if (!on) {
       const yes = await confirm({
         title: `Stop ${name} ordering from ${s.name}?`,
-        words: `${name} can no longer order from ${s.name}. Its account number and order email are kept, so you can check it again any time.`,
+        words: `${name} can no longer order from ${s.name}. Its account number and order email are kept, so you can switch it on again any time.`,
         yes: 'Stop ordering', no: 'Go back',
       });
       if (!yes) return;

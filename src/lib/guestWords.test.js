@@ -149,7 +149,7 @@ const S = 'supabase/functions/';
 const ALLOWED = [
   // ── release 4 ──
   ['src/lib/msm/msmWords.js', '(Eat in|eat in|', 6, 'the pattern planWords finds our own phrases with'],
-  ['src/lib/msm/msmWords.js', 'VAT\\b)', 1, 'the pattern planWords finds our own phrases with'],
+  ['src/lib/msm/msmWords.js', 'VAT (?:becomes', 1, 'the pattern planWords finds our own phrases with'],
   ['src/lib/msm/msmWords.js', "back to the product's VAT)", 1, 'the pattern planWords finds our own phrases with'],
   ['src/lib/printMenu.js', 'is added to your bill', 1, "the starting note: serviceNoteText changes it by the venue's own currency"],
   ['src/backoffice/sections/website/helpers.js', 'Classic, centred', 1, 'a list of names: Branding.jsx changes it where it is drawn'],

@@ -182,7 +182,7 @@ export function markedOutside(code, { ts = false } = {}) {
     if (!n || typeof n !== 'object') return;
     if (Array.isArray(n)) { for (const x of n) walk(x, safe); return; }
     if (typeof n.type !== 'string') return;
-    const inside = safe || (/CallExpression$/.test(n.type) && /Text$|^(t|tt|say|words|vt|at|w)$/.test(n.callee?.name || n.callee?.property?.name || ''));
+    const inside = safe || (/CallExpression$/.test(n.type) && /^(venueText|activeText|vt|tt|t|w|words|say)$/.test(n.callee?.name || n.callee?.property?.name || ''));
     const raw = n.type === 'StringLiteral' || n.type === 'JSXText' ? n.value : n.type === 'TemplateElement' ? n.value.cooked : '';
     if (!inside && /\[\[[a-z][a-z -]*\]\]/i.test(raw || '')) lines.push(n.loc.start.line);
     for (const k of Object.keys(n)) if (!/^(loc|extra|start|end|leadingComments|trailingComments|innerComments)$/.test(k) && n[k] && typeof n[k] === 'object') walk(n[k], inside);

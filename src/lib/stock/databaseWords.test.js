@@ -11,7 +11,7 @@ const LIVE = [
   ['Flour is not on at Sandy. Tick it there first.', 'Flour is not on at Sandy. Check its box there first.'],
   ['That tick is from an earlier day.', 'That was checked off on an earlier day.'],
   ['A site cannot be ticked and unticked at once.', 'A site cannot be checked and unchecked at once.'],
-  ["US Foods cannot deliver to Sandy yet. Tick Sandy on the supplier's Sites tab first.", "US Foods cannot deliver to Sandy yet. Check Sandy on the supplier's Sites tab first."],
+  ["US Foods cannot deliver to Sandy yet. Tick Sandy on the supplier's Sites tab first.", "US Foods cannot deliver to Sandy yet. Switch Sandy on in the supplier's Sites tab first."],
   ['Tick today or yesterday only.', 'Check off today or yesterday only.'],
   ['Tick the recipe on at this site first.', 'Switch the recipe on at this site first.'],
   ['US Foods accepts price changes, so it has no agreed prices. Untick Accept price changes on the supplier first, or leave Agreed until and Allowed difference empty.', 'US Foods accepts price changes, so it has no agreed prices. Uncheck Accept price changes on the supplier first, or leave Agreed until and Allowed difference empty.'],

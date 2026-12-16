@@ -46,11 +46,12 @@ test('a publish message: our own words change, a name somebody typed never does'
   assert.equal(us('This site has its own Collection VAT on "Takeaway box", so the group Takeaway VAT will not reach it there.'), 'This site has its own Pickup tax on "Takeaway box", so the group To go tax will not reach it there.');
   assert.equal(us('Takeaway cup (takeaway): now 3.10 (was the Standard price)'), 'Takeaway cup (to go): now 3.10 (was the Standard price)');
   assert.equal(us('Collection box: Takeaway VAT becomes another rate'), 'Collection box: To go tax becomes another rate');
+  assert.equal(us('Latte: VAT for takeaway was changed at the venue, it was keeping its own'), 'Latte: tax for to go was changed at the venue, it was keeping its own');
   assert.equal(us('Latte: VAT rate becomes Zero'), 'Latte: tax rate becomes Zero');
   assert.equal(us('Category Colour wall: colour change'), 'Category Colour wall: color change');
   // names, with and without quotes round them (the independent review, 16 Dec 2026)
   for (const name of ['New category: Fall Collection', 'New menu at this site: Collection', 'X: moves to Fall Collection', 'Colour: renamed to Takeaway extras', 'Colour: Takeaway cup added (0.10)',
-    "X: taken off the Takeaway menu", 'Meal: Takeaway box: 3.00 to 3.20', '"12" Takeaway pizza" stays on 2 of this site\'s own products (not in the Multi site menu): Takeaway cup, Colour tea.', 'Collection Street was not changed']) assert.equal(us(name), name);
+    "X: taken off the Takeaway menu", 'Meal: Takeaway box: 3.00 to 3.20', '"12" Takeaway pizza" stays on 2 of this site\'s own products (not in the Multi site menu): Takeaway cup, Colour tea.', 'Collection Street was not changed', 'VAT cake: turned off', 'Takeaway VAT box: 3.00 to 3.20', 'X: renamed to VAT colour changes', 'VAT cake: photo changes']) assert.equal(us(name), name);
   for (const line of ['Takeaway cup (takeaway): now 3.10', 'Latte: VAT rate becomes Zero', 'Category Tea: colour change']) assert.equal(at('GBP', () => planWords(line)), line);
 });
 
@@ -69,8 +70,9 @@ test('every phrase the publish planner can say is in US words once drawn', () =>
     go(ast.program);
   }
   for (const key of ['dineIn', 'takeaway', 'collection']) for (const [a, b] of [[null, 3], [3, null], [2, 3]]) said.push(lineWords({ table: 'items', column: `pricing.${key}`, before: a, after: b, id: 'i' }, { i: 'Latte' }));
+  for (const after of [undefined, null, 'r']) said.push(lineWords({ table: 'items', column: 'tax_overrides.takeaway', after, id: 'i' }, { i: 'Latte', r: 'Zero' }));
   said.push(lineWords({ table: 'categories', column: 'color', id: 'c' }, { c: 'Tea' }));
-  const left = said.map((t) => at('USD', () => planWords(t))).filter((t) => /\b(VAT|takeaway|eat in|collection|colour)\b/i.test(t) && !/^tax_overrides keys other than/.test(t));
+  const left = said.map((t) => at('USD', () => planWords(t))).filter((t) => /\b(VAT|takeaway|eat in|collection|colour)\b/i.test(t) && !/^tax_overrides keys other than|^Zed: Takeaway VAT Zed$/.test(t));   // the second is one template with its slot empty: its three real lines are above
   assert.deepEqual(left, []);
   assert.ok(said.length > 150, 'the planner was read');
 });

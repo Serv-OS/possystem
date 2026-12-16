@@ -14,7 +14,7 @@ const SAID = Object.freeze([
   [/^(.* is not on at .*)\. Tick it there first\.$/, '$1. Check its box there first.'],
   [/^That tick is from an earlier day\.$/, 'That was checked off on an earlier day.'],
   [/^A site cannot be ticked and unticked at once\.$/, 'A site cannot be checked and unchecked at once.'],
-  [/^(.* cannot deliver to .* yet)\. Tick (.*) on the supplier's Sites tab first\.$/, "$1. Check $2 on the supplier's Sites tab first."],
+  [/^(.* cannot deliver to .* yet)\. Tick (.*) on the supplier's Sites tab first\.$/, "$1. Switch $2 on in the supplier's Sites tab first."],
   [/^Tick today or yesterday only\.$/, 'Check off today or yesterday only.'],
   [/^Tick the recipe on at this site first\.$/, 'Switch the recipe on at this site first.'],
   [/(so it has no agreed prices\.) Untick Accept price changes/, '$1 Uncheck Accept price changes'],

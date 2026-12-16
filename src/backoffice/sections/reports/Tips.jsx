@@ -377,7 +377,7 @@ function TipsOne({ checks, fmt, fmtN, locationConfig, sites }) {
               </label>
             </div>
             <div style={{ marginBottom:10, fontSize:15, color:'var(--t4)', lineHeight:1.6 }}>
-              <Icon name="scale" size={13} style={{ display:'inline-block', verticalAlign:'-2px', marginRight:4 }}/>Managers are excluded by default — under US tip law (FLSA) managers and supervisors generally can't receive pooled tips. Only check a manager role for a genuinely tip-eligible working supervisor. Anyone left out of the pool keeps the tips they personally collected.
+              <Icon name="scale" size={13} style={{ display:'inline-block', verticalAlign:'-2px', marginRight:4 }}/>Managers are excluded by default — under US tip law (FLSA) managers and supervisors generally can't receive pooled tips. Only include a manager role for a genuinely tip-eligible working supervisor. Anyone left out of the pool keeps the tips they personally collected.
             </div>
           </>
         )}

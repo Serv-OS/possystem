@@ -4656,7 +4656,7 @@ function ModifiersTab() {
                   </button>
                   <div style={{ fontSize:15, color:'var(--t4)', marginTop:6, lineHeight:1.5 }}>
                     Each product keeps its own settings for this group, and anything that already has it is left alone.
-                    A product with variants goes on <strong style={{ color:'var(--t3)' }}>every variant</strong>, because that is where the POS reads options from. Check a single variant to do just one.
+                    A product with variants goes on <strong style={{ color:'var(--t3)' }}>every variant</strong>, because that is where the POS reads options from. Choose a single variant to do just one.
                   </div>
                 </>
               )}

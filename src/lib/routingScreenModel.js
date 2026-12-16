@@ -332,7 +332,7 @@ export function clickCategory({ centreId, catId, want, centres, routing, parentM
     const lost = before.filter(id => id !== centreId && !after.includes(id));
     if (lost.length) {
       notice = `${cat} now comes here, not to ${names(lost)}. `
-        + `Check ${cat} at ${names(lost)} too to send it to ${lost.length === 1 ? 'both' : 'all of them'}.`;
+        + `Choose ${cat} at ${names(lost)} too to send it to ${lost.length === 1 ? 'both' : 'all of them'}.`;
     }
   } else {
     const gained = after.filter(id => id !== centreId && !before.includes(id));

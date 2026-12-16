@@ -180,16 +180,18 @@ const FIELD = {
  */
 const OT = '(Eat in|eat in|Takeaway|takeaway|Collection|collection)';
 const PLAN_PHRASES = [
-  new RegExp(`(?<=\\b)${OT}(?= VAT\\b)`, 'g'),                                     // "the group Takeaway VAT", "its eat in VAT"   // taxText: a pattern, never shown
+  new RegExp(`${OT}(?= VAT (?:becomes |now the same|will not |on "|at the site))`, 'g'),   // taxText: a pattern: "the group Takeaway VAT will not"
   new RegExp(`(?<= \\()${OT}(?=\\): (?:now |back to |no price|the Standard price|[\\d.]))`, 'g'),   // "Latte (takeaway): 2.80 to 2.95"
   new RegExp(`(?<= \\()${OT}(?=\\)\\. Add it in that site)`, 'g'),                   // "...for "Latte" (Takeaway). Add it in that site's Settings"
+  /(?<=: VAT for )takeaway(?= was changed )/g,   // taxText: a pattern, never shown
   new RegExp(`(?<=, or set )${OT}(?= back to the product's VAT)`, 'g'),   // taxText: a pattern, never shown
 ];
 const OUR_COLOUR = /(?<=: |\bits |place and )colour(?= changes?$| was changed | stay as )/g;
+// VAT the same way: only where our own words stand on one side of it, so a product called "VAT cake" stays.
+const OUR_VAT = /VAT(?= (?:rate\b|by order type\b|changes?\b|becomes |now the same|will not |on "|at the site|for [\w -]{2,12} was changed |set here|to |would |in the multi site menu))|(?<=(?:\bno|\bits|\bthe|default|product's) )VAT\b(?! \w+:)/g;   // taxText: a pattern
 export const planWords = (text) => {
   if (typeof text !== 'string' || !activeUsWords()) return text;
-  const said = PLAN_PHRASES.reduce((t, re) => t.replace(re, (w) => activeWord(w)), text).replace(OUR_COLOUR, 'color');
-  return tt(said.replace(/(: |: no )VAT\b/g, '$1tax'), { mid: true });   // "Latte: tax rate becomes", mid sentence
+  return PLAN_PHRASES.reduce((t, re) => t.replace(re, (w) => activeWord(w)), text).replace(OUR_COLOUR, 'color').replace(OUR_VAT, 'tax');
 };
 
 export const fieldWord = (k) => tt(FIELD[k] || 'a setting', { mid: true });

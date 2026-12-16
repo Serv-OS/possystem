@@ -34,7 +34,7 @@ const KITCHEN_COLS = [
   col('internal_sales', 'Internal sales', 'money'), col('kitchen_cost', 'Kitchen cost', 'money'), col('margin', 'Margin', 'money'),
 ];
 const KITCHEN_SELF_COLS = [
-  col('kitchen', 'Kitchen'), col('made_value', 'Made', 'money'), col('planned_qty', 'Planned, checked', 'qty'),
+  col('kitchen', 'Kitchen'), col('made_value', 'Made', 'money'), col('planned_qty', 'Planned, done', 'qty'),
   col('kitchen_stock_value', 'Kitchen stock value', 'money'), col('kitchen_waste', 'Kitchen waste', 'money'),
 ];
 const RECHARGE_COLS = [col('from_legal', 'From company'), col('to_legal', 'To company'), col('amount', 'Recharge', 'money'), col('transfers', 'Transfers', 'int')];
