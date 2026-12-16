@@ -1,4 +1,4 @@
-// The work texts box in the staff app, US venues only (Peter, 16 Dec 2026). Never ticked for anyone and never
+// The work texts box in the staff app, US venues only (Peter, 16 Dec 2026). Never checked for anyone and never
 // needed: the app works the same without it. The words are in supabase/functions/_shared/staffTexts.js, which
 // the Twilio campaign and www.serv-os.app/sms quote. The server decides who sees it (staff-portal/textConsent.ts).
 import { useState } from 'react';
@@ -33,8 +33,8 @@ function useChoice(texts, call, onSaved) {
   const [err, setErr] = useState('');
   const save = async (on) => {
     setBusy(true); setErr('');
-    try { await call({ action: 'texts_set', on, words: texts.words }); await onSaved(); return true; }
-    catch (e) { setErr(e.message); return false; }
+    try { await call({ action: 'texts_set', on, words: texts.words, phone_end: texts.phoneEnd }); await onSaved(); return true; }
+    catch (e) { setErr(e.message); try { await onSaved(); } catch { /* the words above still say why */ } return false; }   // show what is on file now, and ask again
     finally { setBusy(false); }
   };
   return { busy, err, save };
@@ -50,7 +50,7 @@ export function TextsCard({ texts, call, onSaved }) {
       <TextsBox on={tick} onChange={setTick} busy={busy} words={texts.words} number={`Texts would go to ${texts.phone}`} />
       {!texts.live && <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 8, marginLeft: 30 }}>{NOT_LIVE}</div>}
       <Err>{err}</Err>
-      <button onClick={() => save(tick)} disabled={busy} style={{ width: '100%', minHeight: 44, marginTop: 12, borderRadius: 12, border: tick ? 'none' : '1px solid var(--bdr)', background: tick ? 'var(--acc)' : 'transparent', color: tick ? '#fff' : 'var(--t2)', fontSize: 14, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit', opacity: busy ? 0.6 : 1 }}>
+      <button onClick={async () => { if (!(await save(tick))) setTick(false); }} disabled={busy} style={{ width: '100%', minHeight: 44, marginTop: 12, borderRadius: 12, border: tick ? 'none' : '1px solid var(--bdr)', background: tick ? 'var(--acc)' : 'transparent', color: tick ? '#fff' : 'var(--t2)', fontSize: 14, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit', opacity: busy ? 0.6 : 1 }}>
         {busy ? 'Saving…' : tick ? 'Turn on texts' : 'No thanks'}
       </button>
     </div>
@@ -65,6 +65,7 @@ export function TextsSetting({ texts, call, onSaved }) {
     <div className="sv-glass" style={glass}>
       <TextsBox on={texts.choice === 'on'} onChange={save} busy={busy} words={texts.words} number={texts.choice === 'on' ? `Texts go to ${texts.phone}` : `Texts would go to ${texts.phone}`} />
       {!texts.live && <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 8, marginLeft: 30 }}>{texts.choice === 'on' ? 'We are not sending texts yet. They start when we are.' : NOT_LIVE}</div>}
+      {texts.startTo && <div style={{ fontSize: 12.5, color: 'var(--t2)', lineHeight: 1.5, marginTop: 8, marginLeft: 30 }}>You replied STOP, so texts are off. To start again, text START to {texts.startTo} from this mobile, then check the box.</div>}
       <Err>{err}</Err>
     </div>
   );

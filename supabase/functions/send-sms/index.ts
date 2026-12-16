@@ -25,8 +25,8 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { secondStepRefusal } from '../_shared/second-step.ts';
 import { smsFrom, opsVenueCurrency, SMS_FROM_US } from '../_shared/smsSender.ts';
-import { usTextAllowed, usTextRefusal, US_STAFF_TEXTS_ON } from '../_shared/usTexts.js';
-import { isStaffText, staffTextBody, staffTextConsent } from '../_shared/staffTexts.js';
+import { usTextAllowed, usTextRefusal, US_STAFF_TEXTS_ON, TWILIO_STOPPED, STAFF_STOPPED_WORDS, STAFF_STOPPED_CODE } from '../_shared/usTexts.js';
+import { isStaffText, staffTextBody, staffTextConsent, saveStopped } from '../_shared/staffTexts.js';
 import { withStopWords } from '../_shared/regionPack.js';
 import { toE164 as regionE164 } from '../_shared/regionPack.js';
 
@@ -105,7 +105,7 @@ Deno.serve(async (req) => {
   // 5.12.212: a US venue's texts go out from the US number, every other venue's from the UK one.
   const fromNumber = smsFrom(venueCurrency, phone) || FROM_NUMBER;
 
-  // The US number is registered for online order texts, and for staff who ticked the box in the staff app once
+  // The US number is registered for online order texts, and for staff who checked the box in the staff app once
   // that part is approved (_shared/usTexts.js). Anything else is not sent, costs nothing, and is in the log
   // with why. The order's source counts only from our own server; a person's yes is read here, never sent in.
   const staffText = !!SMS_FROM_US && fromNumber === SMS_FROM_US && isStaffText(body.type);
@@ -169,6 +169,11 @@ Deno.serve(async (req) => {
           status: 'failed',
           error: errorMsg,
         }).eq('id', auditId);
+      }
+      // A member of staff replied STOP: their yes becomes a no, so the staff app and the manager see it.
+      if (staffText && Number(result?.code) === TWILIO_STOPPED) {
+        await saveStopped(sb, phone);
+        return json({ error: STAFF_STOPPED_WORDS, code: STAFF_STOPPED_CODE, id: auditId }, 409);
       }
       return json({ error: `SMS send failed: ${errorMsg}`, id: auditId }, 502);
     }

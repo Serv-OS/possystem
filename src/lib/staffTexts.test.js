@@ -3,8 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { STAFF_TEXT_TICK, staffTextWords, staffTextBody, isStaffText, staffTextConsent, newestChoices } from '../../supabase/functions/_shared/staffTexts.js';
-import { US_STAFF_TEXTS_ON, usTextAllowed, usTextRefusal, notTextedWords, US_TEXT_WORDS, US_TEXT_CODE, STAFF_NOT_ON_WORDS, STAFF_NOT_ON_CODE } from '../../supabase/functions/_shared/usTexts.js';
+import { STAFF_TEXT_TICK, staffTextWords, staffTextBody, isStaffText, staffTextConsent, newestChoices, saveStopped, phoneEnd } from '../../supabase/functions/_shared/staffTexts.js';
+import { US_STAFF_TEXTS_ON, usTextAllowed, usTextRefusal, notTextedWords, US_TEXT_WORDS, US_TEXT_CODE, STAFF_NOT_ON_WORDS, STAFF_NOT_ON_CODE, STAFF_STOPPED_WORDS, TWILIO_STOPPED } from '../../supabase/functions/_shared/usTexts.js';
 import { withStopWords } from '../../supabase/functions/_shared/regionPack.js';
 import { textOpenShift } from '../../supabase/functions/_shared/openShiftRules.js';
 
@@ -13,7 +13,7 @@ const US = '+16283770000';
 
 test('the words are pinned: if they change, the proof page and the campaign change with them', () => {
   assert.equal(STAFF_TEXT_TICK, 'Text me my schedule and shift changes');
-  assert.equal(staffTextWords('Test Pizza'), 'By ticking this you agree to get texts from ServOS Staff about your schedule, shift changes, shift swaps and team messages at Test Pizza. Message frequency varies. Msg & data rates may apply. Reply STOP to opt out, HELP for help.');
+  assert.equal(staffTextWords('Test Pizza'), 'By checking this box you agree to get texts from ServOS Staff about your schedule, shift changes, shift swaps and team messages at Test Pizza. Message frequency varies. Msg & data rates may apply. Reply STOP to opt out, HELP for help.');
   assert.match(staffTextWords(['Sandy', 'Provo', 'Sandy']), /messages at Sandy and Provo\. Message/);
   assert.match(staffTextWords(['Sandy', 'Provo', 'Daybreak']), /at Sandy, Provo and Daybreak\./);
   assert.match(staffTextWords(''), /at your venue\./);
@@ -93,26 +93,39 @@ test('the staff app box: US sites only, one ask for every US site, saved for the
   });
   const t = tables(); const sb = db(t); const me = t.wf_staff[0];
   const box = await textBox(sb, me);
-  assert.deepEqual({ ...box, words: undefined }, { phone: '(801) 555-0142', phoneEnd: '0142', words: undefined, choice: null, live: false });
+  assert.deepEqual({ ...box, words: undefined }, { phone: '(801) 555-0142', phoneEnd: '0142', words: undefined, choice: null, live: false, startTo: null });
   assert.equal(box.words, staffTextWords(['Sandy', 'Provo']));
-  assert.match((await saveTextChoice(sb, me, true, 'old words')).error, /changed since/);
+  const seen = { words: box.words, phoneEnd: box.phoneEnd };
+  assert.match((await saveTextChoice(sb, me, true, { ...seen, words: 'old words' })).error, /changed since/);
+  // the stored mobile moved after the screen was drawn: refused in words that name the new one
+  for (const end of ['9999', '', undefined]) assert.equal((await saveTextChoice(sb, me, true, { ...seen, phoneEnd: end })).error, 'Your mobile on file has changed. It now ends 0142. Nothing was saved: check the number and choose again.');
   assert.equal(sb.inserted.length, 0);
-  assert.deepEqual(await saveTextChoice(sb, me, true, box.words), {});
+  assert.deepEqual(await saveTextChoice(sb, me, true, seen), {});
   assert.deepEqual(sb.inserted.map((r) => [r.staff_id, r.location_id, r.phone, r.consented, r.source, r.words === box.words]), [['s1', 'L1', '+18015550142', true, 'staff_app', true], ['s2', 'L2', '+18015550142', true, 'staff_app', true]]);
   assert.equal((await textBox(sb, me)).choice, 'on');
-  await saveTextChoice(sb, me, false, '');
+  await saveTextChoice(sb, me, false);
   assert.equal((await textBox(sb, me)).choice, 'off');
+  // STOP: a yes becomes a no at every site on that number, and Me says how to start again
+  await saveTextChoice(sb, me, true, seen);
+  assert.equal(await saveStopped(sb, '+18015550142'), 2);
+  const stopped = await textBox(sb, me);
+  assert.equal(stopped.choice, 'off'); assert.notEqual(stopped.startTo, null);
+  assert.deepEqual(sb.inserted.slice(-2).map((r) => [r.staff_id, r.consented, r.source, r.words === box.words]), [['s2', false, 'stopped', true], ['s1', false, 'stopped', true]]);
+  assert.equal(await saveStopped(sb, '+18015550142'), 0, 'a no is not written twice');
+  assert.equal(await saveStopped(db(tables(), { fail: 'wf_staff_text_consents' }), '+18015550142'), 0);
+  await saveTextChoice(sb, me, true, seen);
+  assert.equal((await textBox(sb, me)).startTo, null, 'back on once they choose again');
   t.wf_staff_text_consents.push({ id: 99, staff_id: 's1', phone: '+18015550142', consented: false, source: 'number_changed' });
   assert.equal((await textBox(sb, me)).choice, null, 'asked again after a number change');
   // no box: a UK or unknown venue, no mobile, or no table yet
   for (const staff of [{ id: 'u', org_id: 'o', location_id: 'UK', mobile: '07700 900123' }, { id: 'x', org_id: 'o', location_id: 'X', mobile: '+18015550142' }, { id: 'n', org_id: 'o', location_id: 'L1', mobile: null }]) {
     assert.equal(await textBox(db(tables()), staff), null);
-    assert.ok((await saveTextChoice(db(tables()), staff, true, '')).error);
+    assert.ok((await saveTextChoice(db(tables()), staff, true, {})).error);
   }
   assert.equal(await textBox(db(tables(), { fail: 'wf_staff_text_consents' }), me), null);
 });
 
-test('the box is never ticked for them, and the login is made without it', () => {
+test('the box is never checked for them, and the login is made without it', () => {
   const app = read('src/surfaces/StaffSurface.jsx'); const ui = read('src/staff/StaffTexts.jsx'); const portal = read('supabase/functions/staff-portal/index.ts');
   assert.match(app, /const \[wantTexts, setWantTexts\] = useState\(false\);/);
   assert.match(ui, /const \[tick, setTick\] = useState\(false\);/);
@@ -129,6 +142,20 @@ test('a manager is told who was not texted, by name', () => {
   assert.equal(notTextedWords([{ name: 'Sam', error: US_TEXT_WORDS }]), 'Nobody was texted: texts to US staff are not switched on yet');
   assert.equal(notTextedWords([{ name: 'Sam', error: STAFF_NOT_ON_WORDS }, { name: 'Ann', error: STAFF_NOT_ON_WORDS }]), 'Not texted, because they have not turned on texts in the staff app: Sam, Ann');
   assert.equal(notTextedWords(['A', 'B', 'C', 'D', 'E'].map((name) => ({ name, error: STAFF_NOT_ON_WORDS }))), 'Not texted, because they have not turned on texts in the staff app: A, B, C and 2 more');
+});
+
+test('a person who replied STOP is named as opted out, and only staff texts read that answer', () => {
+  assert.equal(notTextedWords([{ name: 'Sam', error: STAFF_STOPPED_WORDS }]), 'Not texted, because they opted out by replying STOP: Sam');
+  assert.equal(notTextedWords([{ name: 'Sam', error: STAFF_STOPPED_WORDS }, { name: 'Ann', error: STAFF_NOT_ON_WORDS }]), 'Not texted, because they have not turned on texts in the staff app: Ann. Not texted, because they opted out by replying STOP: Sam');
+  assert.equal(TWILIO_STOPPED, 21610);
+  assert.match(read('supabase/functions/send-sms/index.ts'), /if \(staffText && Number\(result\?\.code\) === TWILIO_STOPPED\) \{\n\s+await saveStopped\(sb, phone\);/);
+  assert.match(read('supabase/migrations/20270131a_OPS_staff_text_consents.sql'), /'staff_app', 'number_changed', 'left', 'stopped'/);
+  assert.equal(phoneEnd('(801) 555-0142'), '0142');
+});
+
+test('the US customer display does not promise a text that is not sent', () => {
+  const s = read('src/surfaces/CustomerDisplaySurface.jsx');
+  assert.match(s, /activeUsWords\(\) \? `You're earning points with \$\{venueName\} on this order\.` : `We've texted you a link/);
 });
 
 test('the database file keeps every choice and no login can touch it', () => {

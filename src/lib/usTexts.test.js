@@ -12,14 +12,14 @@ const read = (p) => readFileSync(new URL(p, root), 'utf8');
 const US = '+16283770000'; const STAFF = new Set(['rota_notification', 'open_shift', 'announcement', 'chat_urgent']); const UK = '+447000000000';
 
 test('from the US number: online order texts go, everything else does not', () => {
-  for (const type of ['order_confirmation', 'order_ready', 'order_status']) {
+  for (const type of ['order_confirmation', 'order_ready']) {
     assert.equal(usTextAllowed({ from: US, usFrom: US, type, source: 'online' }), true, type);
     for (const source of ['pos', 'kiosk', 'qr', 'catering', 'hubrise', '', null, undefined, 'Online ']) {
       assert.equal(usTextAllowed({ from: US, usFrom: US, type, source }), false, `${type} from ${source}`);
     }
   }
   for (const type of ['rota_notification', 'announcement', 'custom', 'welcome', 'marketing', 'waitlist', 'booking_confirmation', 'booking_reminder',
-    'delivery_tracking', 'review_ask', 'review_reply', 'status_update', 'otp', '', undefined]) {
+    'delivery_tracking', 'review_ask', 'review_reply', 'status_update', 'order_status', 'otp', '', undefined]) {
     assert.equal(usTextAllowed({ from: US, usFrom: US, type, source: 'online' }), false, String(type));
     if (!STAFF.has(type)) assert.equal(usTextAllowed({ from: US, usFrom: US, type, source: 'online', staffConsent: true, staffOn: true }), false, `${type} with the staff switch on`);
   }

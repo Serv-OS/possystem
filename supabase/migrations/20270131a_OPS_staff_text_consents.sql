@@ -8,12 +8,13 @@
 -- ############################################################################
 --
 -- WHY (Peter, 16 Dec 2026): US staff can only be texted when they have said yes, and the carriers want proof
--- of it. The staff app at a US venue now has a box, never ticked for anyone, "Text me my schedule and shift
+-- of it. The staff app at a US venue now has a box, never checked for anyone, "Text me my schedule and shift
 -- changes". This table keeps each choice: who, when, which number, and the exact words they saw.
 --
 -- WHAT
 --  1. wf_staff_text_consents: one row per choice, never changed afterwards. The newest row for a person is
 --     what counts. Only our own server reads and writes it: no login and no browser can.
+--     stopped: they replied STOP to a text, saved by our server when the text company says so.
 --  2. A trigger on wf_staff: when a person's mobile changes to a different number, or they leave, a yes is
 --     closed with a new row (number_changed, left). The same number typed another way changes nothing.
 --     A fault in it never stops a staff record being saved.
@@ -43,7 +44,7 @@ create table if not exists public.wf_staff_text_consents (
   phone       text not null,
   consented   boolean not null,
   words       text not null,
-  source      text not null check (source in ('staff_app', 'number_changed', 'left')),
+  source      text not null check (source in ('staff_app', 'number_changed', 'left', 'stopped')),
   created_at  timestamptz not null default now()
 );
 comment on table public.wf_staff_text_consents is 'US staff texts: each choice a person made in the staff app, the number, and the exact words they saw. Newest row counts. Server only.';

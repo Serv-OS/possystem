@@ -374,7 +374,7 @@ const ErrLine = ({ children }) => children ? <div style={{ color: 'var(--red)', 
 
 function CreateLogin({ onSubmit, busy, err, inviteToken }) {
   const [p1, setP1] = useState(''); const [p2, setP2] = useState('');
-  // US venues: the optional work texts box, never ticked for them. The button works without it, and a
+  // US venues: the optional work texts box, never checked for them. The button works without it, and a
   // failed read just shows no box.
   const [texts, setTexts] = useState(null);
   const [wantTexts, setWantTexts] = useState(false);
@@ -395,7 +395,7 @@ function CreateLogin({ onSubmit, busy, err, inviteToken }) {
       {mismatch && <ErrLine>Passwords don't match</ErrLine>}
       {texts && <div style={{ margin: '4px 0 16px' }}><TextsBox on={wantTexts} onChange={setWantTexts} busy={busy} words={texts.words} number={`Texts would go to your mobile ending ${texts.phoneEnd}`} /></div>}
       <ErrLine>{err}</ErrLine>
-      <Primary disabled={busy || !p1 || p1.length < MIN_PASSWORD_LENGTH || p1 !== p2} onClick={() => onSubmit(p1, texts ? { texts: wantTexts, texts_words: texts.words } : {})}>{busy ? 'Setting up…' : 'Create my login'}</Primary>
+      <Primary disabled={busy || !p1 || p1.length < MIN_PASSWORD_LENGTH || p1 !== p2} onClick={() => onSubmit(p1, texts ? { texts: wantTexts, texts_words: texts.words, texts_phone_end: texts.phoneEnd } : {})}>{busy ? 'Setting up…' : 'Create my login'}</Primary>
     </div>
   );
 }

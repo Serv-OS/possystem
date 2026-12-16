@@ -3,7 +3,7 @@
 // US carriers deliver a text only from a campaign they approved, for what that campaign says. Ours (Twilio
 // A2P) is one number and one campaign, for two kinds of text:
 //   (a) order texts to a guest who ordered on a restaurant's online ordering page and typed their number there;
-//   (b) work texts to a member of staff who ticked the box in the ServOS Staff app (staffTexts.js).
+//   (b) work texts to a member of staff who checked the box in the ServOS Staff app (staffTexts.js).
 // Nothing else. Loyalty welcome, marketing, bookings, the waitlist, reviews, alerts, PIN texts, and orders
 // taken at the POS, kiosk or a table would break it and could get the number shut off.
 //
@@ -25,13 +25,18 @@ export const US_TEXT_WORDS = US_STAFF_TEXTS_ON
 export const US_TEXT_CODE = 'us_online_orders_only';
 export const STAFF_NOT_ON_WORDS = 'Not sent: they have not turned on texts in the staff app.';
 export const STAFF_NOT_ON_CODE = 'staff_texts_not_on';
+export const STAFF_STOPPED_WORDS = 'Not sent: they replied STOP to our texts.';
+export const STAFF_STOPPED_CODE = 'staff_texts_stopped';
+/** Twilio's answer when the person has replied STOP to this number. */
+export const TWILIO_STOPPED = 21610;
 
-const ORDER_TEXTS = new Set(['order_confirmation', 'order_ready', 'order_status']);
+// Exactly what order-notify sends for an online order.
+const ORDER_TEXTS = new Set(['order_confirmation', 'order_ready']);
 
 /**
  * @param {{ from?: string, usFrom?: string, type?: string, source?: string|null, staffConsent?: boolean, staffOn?: boolean }} p
  *   from: the number it would go from. usFrom: the US number. source: where the order was placed, given
- *   only by our own server (order-notify), never by a browser. staffConsent: this number's owner ticked the
+ *   only by our own server (order-notify), never by a browser. staffConsent: this number's owner checked the
  *   box, read by the server from the stored row, never from the caller.
  */
 export function usTextAllowed({ from = '', usFrom = '', type = '', source = null, staffConsent = false, staffOn = US_STAFF_TEXTS_ON } = {}) {
@@ -52,11 +57,12 @@ export function usTextRefusal({ type = '', staffOn = US_STAFF_TEXTS_ON } = {}) {
  * text was refused. '' when none was refused for these two reasons.
  */
 export function notTextedWords(reasons = []) {
-  const notOn = reasons.filter((r) => r?.error === STAFF_NOT_ON_WORDS);
-  if (notOn.length) {
-    const names = notOn.map((r) => String(r.name || 'Someone').trim());
-    const shown = names.length > 4 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : names.join(', ');
-    return `Not texted, because they have not turned on texts in the staff app: ${shown}`;
-  }
+  const who = (words) => {
+    const names = reasons.filter((r) => r?.error === words).map((r) => String(r.name || 'Someone').trim());
+    return names.length > 4 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : names.join(', ');
+  };
+  const notOn = who(STAFF_NOT_ON_WORDS); const stopped = who(STAFF_STOPPED_WORDS);
+  const said = [notOn && `Not texted, because they have not turned on texts in the staff app: ${notOn}`, stopped && `Not texted, because they opted out by replying STOP: ${stopped}`].filter(Boolean);
+  if (said.length) return said.join('. ');
   return reasons.some((r) => r?.error === US_TEXT_WORDS) ? 'Nobody was texted: texts to US staff are not switched on yet' : '';
 }

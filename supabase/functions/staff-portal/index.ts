@@ -669,7 +669,7 @@ Deno.serve(async (req) => {
       await audit(staff, existing ? 'portal.login_linked' : 'portal.login_created', null, { email: staff.email, existingAccount: existing });
       // The text box on this step: saved only if it was shown. It never stops the login being made.
       if (typeof body.texts === 'boolean') {
-        try { await saveTextChoice(admin, staff, body.texts, String(body.texts_words || '')); } catch (e) { console.error('[staff-portal] text choice:', (e as Error).message); }
+        try { await saveTextChoice(admin, staff, body.texts, { words: String(body.texts_words || ''), phoneEnd: String(body.texts_phone_end || '') }); } catch (e) { console.error('[staff-portal] text choice:', (e as Error).message); }
       }
       return json({ ok: true, email: staff.email, existing });
     }
@@ -698,7 +698,7 @@ Deno.serve(async (req) => {
 
     // ── texts_set: turn work texts on or off, for themselves only (US venues) ──
     if (action === 'texts_set') {
-      const r = await saveTextChoice(admin, staff, body.on === true, String(body.words || ''));
+      const r = await saveTextChoice(admin, staff, body.on === true, { words: String(body.words || ''), phoneEnd: String(body.phone_end || '') });
       if (r.error) return json({ error: r.error }, 400);
       return json({ ok: true, texts: await textBox(admin, staff) });
     }

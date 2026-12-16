@@ -5,8 +5,11 @@
 // is asked once, for all of them, in words that name each. No US site, no mobile, or no table yet: no box.
 
 import { regionOf, toE164, formatPhone } from '../_shared/regionPack.js';
-import { staffTextWords, newestChoices } from '../_shared/staffTexts.js';
+import { staffTextWords, newestChoices, phoneEnd } from '../_shared/staffTexts.js';
 import { US_STAFF_TEXTS_ON } from '../_shared/usTexts.js';
+
+// The number a person texts START to after STOP: ours, the one the texts come from.
+const US_NUMBER = (globalThis as any).Deno?.env?.get('TWILIO_FROM_NUMBER_US') ?? '';
 
 type Rec = { id: string; org_id: string; location_id: string; phone: string; site: string };
 
@@ -34,18 +37,22 @@ export async function textBox(admin: any, staff: any) {
       .in('staff_id', recs.map((r) => r.id)).order('id', { ascending: false }).limit(500);
     if (error) return null;
     const newest = newestChoices(data);
-    const picks = recs.map((r) => { const c = newest.get(r.id); return !c || c.phone !== r.phone || c.source !== 'staff_app' ? null : c.consented === true; });
-    return { phone: formatPhone(recs[0].phone, 'USD'), phoneEnd: recs[0].phone.slice(-4), words: staffTextWords(recs.map((r) => r.site)),
-      choice: picks.includes(null) ? null : picks.every(Boolean) ? 'on' : 'off', live: US_STAFF_TEXTS_ON };
+    const here = recs.map((r) => ({ r, c: newest.get(r.id) as any })).map(({ r, c }) => (c && c.phone === r.phone && (c.source === 'staff_app' || c.source === 'stopped') ? c : null));
+    const picks = here.map((c) => (c ? c.consented === true : null));
+    return { phone: formatPhone(recs[0].phone, 'USD'), phoneEnd: phoneEnd(recs[0].phone), words: staffTextWords(recs.map((r) => r.site)),
+      choice: picks.includes(null) ? null : picks.every(Boolean) ? 'on' : 'off', live: US_STAFF_TEXTS_ON,
+      startTo: here.some((c) => c?.source === 'stopped') ? formatPhone(US_NUMBER, 'USD') : null };   // they replied STOP: the number to text START to
   } catch { return null; }
 }
 
-/** Save their choice, one row per site. shownWords: what their screen said; if it is out of date nothing is saved. */
-export async function saveTextChoice(admin: any, staff: any, on: boolean, shownWords: string): Promise<{ error?: string }> {
+/** Save their choice, one row per site. shown: the words and the last 4 digits their screen said. A yes is
+ *  saved only for exactly what they saw: if the words or the number have changed since, nothing is saved. */
+export async function saveTextChoice(admin: any, staff: any, on: boolean, shown: { words?: string; phoneEnd?: string } = {}): Promise<{ error?: string }> {
   const recs = await usRecords(admin, staff);
   if (!recs.length) return { error: 'Texts are for staff at US venues with a mobile on file. Ask your manager to add your number.' };
   const words = staffTextWords(recs.map((r) => r.site));
-  if (on && shownWords !== words) return { error: 'This has changed since you opened it. Refresh, read it again and tick the box.' };
+  if (on && shown.phoneEnd !== phoneEnd(recs[0].phone)) return { error: `Your mobile on file has changed. It now ends ${phoneEnd(recs[0].phone)}. Nothing was saved: check the number and choose again.` };
+  if (on && shown.words !== words) return { error: 'This has changed since you opened it. Nothing was saved: read it again and choose again.' };
   const { error } = await admin.from('wf_staff_text_consents').insert(recs.map((r) => ({
     staff_id: r.id, org_id: r.org_id, location_id: r.location_id, phone: r.phone, consented: on, words, source: 'staff_app',
   })));

@@ -31,6 +31,9 @@ is "someone who never chose has no row" "select count(*) from wf_staff s join wf
 is "the old number is the one closed" "select phone from wf_staff_text_consents where source='number_changed'" "+18015550142"
 q -c "alter table wf_staff_text_consents rename column words to w2; update wf_staff set mobile='2' where name='P1'; alter table wf_staff_text_consents rename column w2 to words" 2>/dev/null
 is "a fault in the trigger never stops a staff save" "select mobile from wf_staff where name='P1'" 2
+q -c "insert into wf_staff_text_consents(staff_id,location_id,phone,consented,words,source) select id,location_id,'+1',false,'w','stopped' from wf_staff where name='P5'"
+is "a STOP can be saved" "$(rows P5)" "stopped false"
+if q -c "insert into wf_staff_text_consents(staff_id,location_id,phone,consented,words,source) select id,location_id,'+1',true,'w','manager' from wf_staff where name='P5'" 2>/dev/null; then echo "FAIL took an unknown source"; exit 1; else echo "ok   no other source is taken"; fi
 is "no login or browser can read or write it" "select has_table_privilege('anon','wf_staff_text_consents','select,insert,update,delete') or has_table_privilege('authenticated','wf_staff_text_consents','select,insert,update,delete')" f
 is "our server can add and read, never change or delete" "select has_table_privilege('service_role','wf_staff_text_consents','select') and has_table_privilege('service_role','wf_staff_text_consents','insert') and not has_table_privilege('service_role','wf_staff_text_consents','update') and not has_table_privilege('service_role','wf_staff_text_consents','delete')" t
 q -1 -f $DOWN >/dev/null 2>&1; [ "$(q -1 -f $DOWN 2>/dev/null)" = t ] && echo "ok   rollback runs twice"
