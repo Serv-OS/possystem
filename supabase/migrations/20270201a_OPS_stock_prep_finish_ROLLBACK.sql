@@ -8,17 +8,18 @@
 -- The 5.12.316 app works without it: past days say an update is needed, and the reasons are the short ones.
 
 do $guard$
-declare v_f text; v_p text;
+declare v_f text; v_p text; v_w text;
 begin
   if to_regclass('public.user_locations') is null or to_regclass('public.billing_state') is not null then
     raise exception 'This migration must be run against the OPS DB (tbetcegmszzotrwdtqhi). This is not it, nothing was changed.';
   end if;
   select md5(p.prosrc) into v_f from pg_proc p where p.oid = to_regprocedure('public.stock_forecast_plan_core(uuid,date,integer)');
   select md5(p.prosrc) into v_p from pg_proc p where p.oid = to_regprocedure('public.stock_prep_plan_core(uuid,integer,date)');
-  if v_f is null or v_p is null or to_regprocedure('public.stock_prep__made(uuid,date)') is null then
+  select md5(p.prosrc) into v_w from pg_proc p where p.oid = to_regprocedure('public.stock_forecast_plan(uuid,date,integer)');
+  if v_f is null or v_p is null or v_w is null or to_regprocedure('public.stock_prep__made(uuid,date)') is null then
     raise exception 'Run 20270130a (the Prep page) first. Nothing was changed.';
   end if;
-  if v_f not in ('e0980369bacb7c9f5afa581bfac4a5a3', 'a19ff6c5969094c4b161696d0f506b8d') or v_p not in ('5478645a6150738547ebe6ade1ed519b', '5847b9b26c8ca50e1cbe5bebbe92bcd7') then
+  if v_f not in ('e0980369bacb7c9f5afa581bfac4a5a3', 'c8ec363281386fb1dd917a8ee93119e1') or v_p not in ('5478645a6150738547ebe6ade1ed519b', '59dc9fcbb0bbda18170796ca6328be58') or v_w not in ('513fe659d67cad64e994b16c0b4066ab', '349101cf1ac91d2ceabcc0ef2230787c') then
     raise exception 'The forecast or the prep plan is not the version this file was written from. Nothing was changed: tell Claude.';
   end if;
 end

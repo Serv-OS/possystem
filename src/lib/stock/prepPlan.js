@@ -15,6 +15,7 @@
  */
 
 import { unitWord } from './forecastPlan.js';
+import { activeUsWords } from '../venueWords.js';
 
 const num = (v, fallback = 0) => {
   const n = Number(v);
@@ -69,7 +70,8 @@ export function planFromServer(data) {
       scheduled: arr(r?.scheduled), planned: arr(r?.planned),
       // 5.12.316 (20270201a): why each day's top up is there: the days it is for, the prep par, the dishes forecast
       why: Object.fromEntries(Object.entries(r?.why || {}).filter(([k]) => Number(k) < n).map(([k, w]) => [Number(k), {
-        from: num(w?.from, Number(k)), to: num(w?.to, Number(k)), par: num(w?.par), forecast: num(w?.forecast), addOns: !!w?.add_ons, more: num(w?.more),
+        fcFrom: num(w?.fc_from, Number(k)), fcTo: num(w?.fc_to, Number(k)), parFrom: num(w?.par_from, Number(k)), parTo: num(w?.par_to, Number(k)),
+        par: num(w?.par), forecast: num(w?.forecast), more: num(w?.more),
         dishes: list(w?.dishes).map((d) => ({ name: d?.name || '', n: num(d?.n) })).filter((d) => d.name && d.n > 0),
       }])),
       ticks: list(r?.ticks).map((t) => ({ id: t?.id ?? null, qty: num(t?.qty), by_name: t?.by_name || '', at: t?.at || null })),
@@ -124,11 +126,14 @@ export function dayName(k, days) {
 }
 
 /** A column head for a day of the plan: 'Sat 12 Dec'. */
-export function dayHead(d) {
+export function dayHead(d, opts = {}) {
   if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d.day)) return '';
   const [y, m, dd] = d.day.split('-').map(Number);
   const dt = new Date(Date.UTC(y, m - 1, dd));
-  return `${DAY_SHORT[dt.getUTCDay()]} ${dd} ${dt.toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' })}`;
+  const month = dt.toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' });
+  const year = opts.year ? ` ${y}` : '';
+  // a US venue reads the month first: 'Fri Dec 18'
+  return activeUsWords() ? `${DAY_SHORT[dt.getUTCDay()]} ${month} ${dd}${year && `,${year}`}` : `${DAY_SHORT[dt.getUTCDay()]} ${dd} ${month}${year}`;
 }
 
 /** The days the plan still falls short on, as their k: [0, 1, 2]. */
@@ -285,15 +290,15 @@ export function dishWords(why) {
   return why.more > 0 ? `${said.join(', ')} and ${why.more} more` : said.join(', ');
 }
 
-/** 'Fri', 'Fri to Sun': the days a top up is for; '' when it is for the very day it is made. */
-export function forDays(why, k, days) {
-  if (!why || (why.from === k && why.to === k)) return '';
+/** 'Fri', 'Fri to Sun', 'today to Thu': the days from a to b; '' when that is only the very day k it is made. */
+export function forDays(a, b, k, days) {
+  if (a === k && b === k) return '';
   const name = (j) => {
     const d = list(days).find((x) => x.k === j);
     if (d && num(d.rel, 1) === 0) return 'today';
     return DAY_SHORT[d ? d.dow : (num(list(days)[0]?.dow) + j) % 7];
   };
-  return why.from === why.to ? name(why.from) : `${name(why.from)} to ${name(why.to)}`;
+  return a === b ? name(a) : `${name(a)} to ${name(b)}`;
 }
 
 /**
@@ -308,7 +313,8 @@ export function fromParts(row, k, days = []) {
   const make = num(row?.make?.[k]);
   const c = row?.changed?.[k];
   if (c) {
-    const added = !(num(row?.suggested?.[k]) > 0.0001) && c.qty > 0;
+    // today's suggested amount is what is LEFT, so once some is made nobody can say it was added: 'Set by' then
+    const added = !(num(row?.suggested?.[k]) > 0.0001) && c.qty > 0 && !(k === 0 && num(row?.made?.qty) > 0);
     return [{ amount: '', what: added ? (c.byName ? `Added by ${c.byName}` : 'Added by hand') : (c.byName ? `Set by ${c.byName}` : 'Set by hand'), why: '' }];
   }
   if (!(make > 0.0001)) return [];
@@ -334,13 +340,15 @@ function topUpWhy(row, k, days) {
     for (let j = ready; !src && j < from.length; j++) src = from[j] || null;
     return src === 'par' && row?.par ? 'Prep par' : 'Forecast';
   }
-  const on = forDays(w, k, days);
   const said = [];
   if (w.forecast > 0) {
-    const d = dishWords(w) || (w.addOns ? 'add ons' : unitsWords(w.forecast, row));
-    said.push(`Forecast${on ? ` ${on}` : ''}: ${d}`);
+    const on = forDays(w.fcFrom, w.fcTo, k, days);
+    said.push(`Forecast${on ? ` ${on}` : ''}: ${dishWords(w) || unitsWords(w.forecast, row)}`);
   }
-  if (w.par > 0) said.push(`Prep par${on && !said.length ? ` ${on}:` : ''} ${unitsWords(w.par, row)}`);
+  if (w.par > 0) {
+    const on = forDays(w.parFrom, w.parTo, k, days);
+    said.push(`Prep par ${on ? `${on}: ` : ''}${unitsWords(w.par, row)}`);
+  }
   return said.join('. ') || 'Forecast';
 }
 
@@ -408,6 +416,30 @@ export function unreadableWords(row) {
   return `${u.map((x) => `${x.name || 'A cook'} (${amountText(x.qty)} ${x.unit || 'no unit'})`).join(', ')} ${u.length === 1 ? 'is' : 'are'} not counted here: ${units} is not a unit ${row.name} is measured in. Fix the unit on the prep schedule in Back Office for the next cook.`;
 }
 
+// ── The Made checks (5.12.316) ──
+
+/**
+ * What a check on a line may still record, after the list has reloaded: { recipeId: { on, typed, seen } } with only
+ * the checks whose line nobody has touched since. seen is what was made when the person checked it: if a colleague
+ * has recorded some (or all) of it since, the check goes, so the same batch is never made twice. `dropped` names
+ * them, to be said on screen.
+ */
+export function keepChecks(made, rows) {
+  const keep = {}; const dropped = [];
+  for (const [id, m] of Object.entries(made || {})) {
+    if (!m?.on) continue;
+    const row = list(rows).find((r) => r.recipeId === id);
+    if (row && Math.abs(num(row.made?.qty) - num(m.seen)) < 0.0001 && madeToday(row).left > 0.0001) keep[id] = m;
+    else if (row) dropped.push(row.name);
+  }
+  return { keep, dropped };
+}
+
+/** How much a checked line records: what the person typed, else what is left now (a changed Make is followed). */
+export function checkedQty(m, row) {
+  return m?.typed == null || m.typed === '' ? madeToday(row).left : boxToQty(m.typed, row);
+}
+
 // ── A day already passed (5.12.316, 20270201a stock_prep_past): what was made, to read ──
 
 /** The server's past day as rows: what was made and by whom, what was planned and never recorded, what somebody set. */
@@ -415,7 +447,7 @@ export function pastFromServer(data) {
   const rows = list(data?.rows).map((r) => ({
     itemId: r?.output_item_id ?? null, name: r?.name || '', unit: unitWord(r?.unit), batch: num(r?.batch) > 0 ? num(r.batch) : null,
     made: num(r?.made?.qty),
-    batches: list(r?.made?.batches).map((b) => ({ id: b?.id ?? null, qty: num(b?.qty), byName: b?.by_name || '', at: b?.at || null })),
+    batches: list(r?.made?.batches).map((b) => ({ id: b?.id ?? null, qty: num(b?.qty), byName: b?.by_name || '', at: b?.at || null, day: b?.day ? String(b.day).slice(0, 10) : null })),
     notMade: list(r?.not_made).map((x) => ({ name: x?.name || '', qty: num(x?.qty), unit: x?.unit || '' })),
     set: r?.changed ? { qty: num(r.changed.qty), byName: r.changed.by_name || '' } : null,
   }));
@@ -435,7 +467,7 @@ export function pastSummary(past) {
   const not = list(past?.rows).filter((r) => r.notMade.length > 0).length;
   const out = [];
   if (made) out.push(`${made} ${made === 1 ? 'item' : 'items'} made.`);
-  if (not) out.push(`${not} planned and not recorded.`);
+  if (not) out.push(`${not} ${not === 1 ? 'item' : 'items'} planned and not recorded.`);
   return out.join(' ');
 }
 

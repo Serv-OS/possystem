@@ -31,7 +31,7 @@ import OpsPrepSchedule from '../operations/OpsPrepSchedule';
 import PrepPast from './PrepPast';
 import { Icon } from '../../../components/ServOSIcons';
 import {
-  WEEK_DAYS, addDays, addableItems, boxToQty, boxUnit, boxValue, canChange, changedWords, dayHead, dayName, dayRows, fromParts, hasBatch,
+  WEEK_DAYS, addDays, addableItems, boxToQty, checkedQty, boxUnit, boxValue, canChange, changedWords, dayHead, dayName, dayRows, fromParts, hasBatch, keepChecks,
   factWords, leadDaysToSave, madeToday, makeParts, parBoxes, parToSave, planFromServer, prepDaysToSave, unitsWords, unreadableWords, warnWords, wholeDay,
 } from '../../../lib/stock/prepPlan';
 import { useStockScope } from '../../StockScope';
@@ -60,6 +60,15 @@ const PREP_CSS = `
   .prep-list .prep-why-in{display:block;margin:8px 0 4px;font-weight:400}
 }
 @container (max-width:640px){.prep-list th:nth-child(2),.prep-list td:nth-child(2){display:none}}
+@container (max-width:520px){
+  .prep-list thead{display:none}
+  .prep-list table,.prep-list tbody{display:block}
+  .prep-list tr{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:14px;border-bottom:1px solid var(--bdr)}
+  .prep-list tr:last-child{border-bottom:0}
+  .prep-list td{display:block;padding:0!important;border:0!important}
+  .prep-list td:nth-child(1){flex:1 1 100%}
+  .prep-list td:nth-child(1)>div{max-width:none!important}
+}
 `;
 
 /** The Made check of a line: the whole 48px button is the target, and the box is big enough to see across a kitchen. */
@@ -100,7 +109,7 @@ export default function PrepPage({ siteId }) {
 
   const [state, setState] = useState({ loading: true, plan: null, error: null });
   const [k, setK] = useState(0);
-  const [made, setMade] = useState({});      // recipeId -> { on, typed }
+  const [made, setMade] = useState({});      // recipeId -> { on, typed, seen } (seen: what was made when it was checked)
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);                // a second tap while recording does nothing (set before any await)
   const [edit, setEdit] = useState(null);    // { row, typed }
@@ -116,7 +125,16 @@ export default function PrepPage({ siteId }) {
     return { loading: false, plan: planFromServer(p.data), error: null };
   }, [siteId]);
   useEffect(() => { let live = true; load().then((s) => { if (live) setState(s); }); return () => { live = false; }; }, [load]);
-  const reload = async () => setState(await load());
+  const reload = async () => {
+    const next = await load();
+    setState(next);
+    // a check on a line somebody else has recorded since goes, and says so: the same batch is never made twice
+    if (next.plan) {
+      const { keep, dropped } = keepChecks(made, next.plan.rows);
+      setMade(keep);
+      if (dropped.length) toast(`${dropped.join(', ')}: somebody recorded this since you checked it. Look at what is left.`, 'error');
+    }
+  };
 
   const plan = state.plan;
   const days = plan?.days || [];
@@ -125,7 +143,8 @@ export default function PrepPage({ siteId }) {
   const isToday = !!day && day.rel === 0;
   // without the database update (20270130a) the page is a list to read: nothing is recorded or changed here
   const live = !!plan?.pageReady;
-  const ticked = live ? rows.filter((r) => made[r.recipeId]?.on) : [];
+  // only what is on screen to be checked: a line with nothing left is never recorded again
+  const ticked = live && isToday ? rows.filter((r) => made[r.recipeId]?.on && madeToday(r).left > 0.0001) : [];
 
   // ── Record made: each ticked line through the batch paths that already move stock ──
   const recordMade = async () => {
@@ -136,15 +155,14 @@ export default function PrepPage({ siteId }) {
     const done = []; const failed = [];
     try {
       for (const row of ticked) {
-        const typed = made[row.recipeId]?.typed;
-        const qty = typed == null || typed === '' ? madeToday(row).left : boxToQty(typed, row);
+        const qty = checkedQty(made[row.recipeId], row);
         const r = await recordPrepLine({ siteId, row, qty, today: plan.businessDay }, deps);
         if (r.ok) done.push(`${row.name} ${unitsWords(qty, row)}`); else failed.push(r.error);
       }
       if (done.length) toast(`Recorded: ${done.join(', ')}. Stock updated.`);
       if (failed.length) toast([...new Set(failed)].join(' '), 'error');
       setMade({});
-      await reload();   // what is left and who made what come back from the done batches, never from here
+      setState(await load());   // what is left and who made what come back from the done batches, never from here
     } finally {
       lock.current = false;
       setBusy(false);
@@ -189,7 +207,7 @@ export default function PrepPage({ siteId }) {
       {view === 'list' && <ErrorLine error={state.error} />}
 
       {view === 'list' && plan && past && (
-        <PrepPast siteId={siteId} today={plan.businessDay} day={past} onDay={setPast} onToday={() => { setPast(null); setK(0); }} onBatches={() => sc.go?.('batches')} />
+        <PrepPast siteId={siteId} today={plan.businessDay} day={past} onDay={setPast} onToday={() => { setPast(null); setK(0); reload(); }} />
       )}
 
       {view === 'list' && plan && !past && (
@@ -197,11 +215,13 @@ export default function PrepPage({ siteId }) {
           {!live && (
             <div style={{ marginBottom: 16 }}><Notice tone="warn">This page needs a database update before it can record or change anything. Until then it is a list to read: record batches on Produce &gt; Batches. Ask ServOS to run the update.</Notice></div>
           )}
-          <div role="tablist" aria-label="Day" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '4px 0 16px' }}>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '4px 0 16px' }}>
             {live && plan.businessDay && <button type="button" style={dayBtn(false)} onClick={() => setPast(addDays(plan.businessDay, -1))}>‹ Earlier days</button>}
+            <div role="tablist" aria-label="Day" style={{ display: 'contents' }}>
             {days.map((d) => (
               <button key={d.k} type="button" role="tab" aria-selected={d.k === k} style={dayBtn(d.k === k)} onClick={() => { setK(d.k); setMade({}); }}>{dayLabel(d)}</button>
             ))}
+            </div>
           </div>
 
           {rows.length === 0 && (
@@ -244,11 +264,11 @@ export default function PrepPage({ siteId }) {
                         {isToday && live && !allMade && today.left > 0.0001 && (
                           <div className="prep-made">
                             <MadeCheck on={!!m.on} disabled={busy} name={row.name}
-                              onChange={(on) => setMade((st) => ({ ...st, [row.recipeId]: { on, typed: st[row.recipeId]?.typed ?? boxValue(today.left, row) } }))} />
+                              onChange={(on) => setMade((st) => ({ ...st, [row.recipeId]: { on, seen: row.made.qty } }))} />
                             {m.on && (
                               <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
-                                <input type="text" inputMode="decimal" aria-label={`How much ${row.name} was made`} style={box} value={m.typed ?? ''} disabled={busy}
-                                  onChange={(e) => setMade((s) => ({ ...s, [row.recipeId]: { on: true, typed: e.target.value } }))} />
+                                <input type="text" inputMode="decimal" aria-label={`How much ${row.name} was made`} style={box} value={m.typed ?? boxValue(today.left, row)} disabled={busy}
+                                  onChange={(e) => setMade((s) => ({ ...s, [row.recipeId]: { ...s[row.recipeId], on: true, typed: e.target.value } }))} />
                                 <span style={{ fontSize: 15, color: 'var(--t3)' }}>{boxUnit(row)}</span>
                               </span>
                             )}

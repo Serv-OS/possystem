@@ -6,7 +6,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { planFromServer, fromParts, fromWords, factWords, weekdayRuns, dishWords, forDays, pastFromServer, pastSummary, plannedWords, addDays, dayRows, addableItems, parBoxes, parToSave, madeToday, wholeDay, unreadableWords } from './prepPlan.js';
+import { setTabCurrency } from '../currency.js';
+import { planFromServer, fromParts, fromWords, factWords, weekdayRuns, dishWords, forDays, pastFromServer, keepChecks, checkedQty, dayHead, pastSummary, plannedWords, addDays, dayRows, addableItems, parBoxes, parToSave, madeToday, wholeDay, unreadableWords } from './prepPlan.js';
 import { recordChoice, recordPrepLine } from './prepRecord.js';
 import { unitToBase, batchMoves, alreadyMadeWords, ALREADY_MADE } from './productionRules.js';
 
@@ -178,7 +179,7 @@ test('a database before 20270130a: the page is a list to read and says so; the p
   assert.equal(fromWords(p.rows[0], 2), 'Fixed schedule and the forecast');
   assert.match(PAGE, /const live = !!plan\?\.pageReady;/);
   assert.match(PAGE, /This page needs a database update before it can record or change anything/);
-  for (const gate of [/const ticked = live \? /, /\{view === 'list' && live && !past && <Btn/, /\{live && canEdit && <button/, /disabled=\{!live \|\| !canChange\(day\)\}/, /\{isToday && live && !allMade/, /\{isToday && live && ticked\.length > 0/]) assert.match(PAGE, gate);
+  for (const gate of [/const ticked = live && isToday \? /, /\{view === 'list' && live && !past && <Btn/, /\{live && canEdit && <button/, /disabled=\{!live \|\| !canChange\(day\)\}/, /\{isToday && live && !allMade/, /\{isToday && live && ticked\.length > 0/]) assert.match(PAGE, gate);
   assert.match(rd('../../../supabase/functions/manager-snapshot/index.ts'), /Array\.isArray\(pp\.rows\) && Array\.isArray\(pp\.items\)/);
 });
 
@@ -215,21 +216,20 @@ test('the SQL files: guarded, the claim before any stock moves, today is what is
 });
 
 // ── 5.12.316: why each top up is there, and the days already passed (20270201a, node supabase/tests/prep_finish/run.mjs) ──
-const why = (o) => ({ from: 2, to: 2, par: null, forecast: 10, add_ons: false, more: 0, dishes: [{ name: 'Lasagne', n: 20 }], ...o });
+const why = (o) => ({ fc_from: 2, fc_to: 2, par_from: null, par_to: null, par: null, forecast: 10, more: 0, dishes: [{ name: 'Lasagne', n: 20 }], ...o });
 const topUp = (w, o = {}) => fromParts(plan([bolo({ scheduled: [0, 0, 0, 0, 0, 0, 0], why: { 2: why(w) }, ...o })]).rows[0], 2, plan([]).days);
 
 test('the reason says what the top up is for, the way the spec wrote it', () => {
   assert.deepEqual(topUp(), [{ amount: '1 batch', what: 'Top up', why: 'Forecast: 20 Lasagne' }]);
-  assert.equal(topUp({ from: 2, to: 4, dishes: [{ name: 'Lasagne', n: 55.4 }, { name: 'Pizza', n: 12 }], more: 2 })[0].why, 'Forecast Fri to Sun: 55 Lasagne, 12 Pizza and 2 more');
-  assert.equal(topUp({ from: 3, to: 3 })[0].why, 'Forecast Sat: 20 Lasagne', 'made the day before');
-  assert.equal(topUp({ par: 15, forecast: null, dishes: [] })[0].why, 'Prep par 15 l');
-  assert.equal(topUp({ dishes: [], add_ons: true })[0].why, 'Forecast: add ons');
+  assert.equal(topUp({ fc_to: 4, dishes: [{ name: 'Lasagne', n: 55.4 }, { name: 'Pizza', n: 12 }], more: 2 })[0].why, 'Forecast Fri to Sun: 55 Lasagne, 12 Pizza and 2 more');
+  assert.equal(topUp({ fc_from: 3, fc_to: 3 })[0].why, 'Forecast Sat: 20 Lasagne', 'made the day before');
+  assert.equal(topUp({ par: 15, par_from: 2, par_to: 2, forecast: null, dishes: [] })[0].why, 'Prep par 15 l');
   assert.equal(topUp({ dishes: [] })[0].why, 'Forecast: 10 l');
-  assert.equal(topUp({ from: 2, to: 3, par: 15 })[0].why, 'Forecast Fri to Sat: 20 Lasagne. Prep par 15 l', 'a forecast day, then a par day');
+  assert.equal(topUp({ fc_from: 3, fc_to: 3, par_from: 4, par_to: 4, par: 15 })[0].why, 'Forecast Sat: 20 Lasagne. Prep par Sun: 15 l', 'a forecast day, then a par day, each with its own');
   assert.equal(dishWords({ dishes: [{ name: 'Toast', n: 0.2 }], more: 0 }), '1 Toast', 'never 0 of a dish');
-  assert.equal(forDays({ from: 0, to: 1 }, 5, plan([]).days), 'today to Thu');
+  assert.equal(forDays(0, 1, 5, plan([]).days), 'today to Thu');
   // both parts: the spec's own line
-  const both = fromParts(plan([bolo({ make: [0, 0, 20, 0, 0, 0, 0], why: { 2: why({ par: 15, forecast: null, dishes: [] }) } })]).rows[0], 2, plan([]).days);
+  const both = fromParts(plan([bolo({ make: [0, 0, 20, 0, 0, 0, 0], why: { 2: why({ par: 15, par_from: 2, par_to: 2, forecast: null, dishes: [] }) } })]).rows[0], 2, plan([]).days);
   assert.deepEqual(both, [{ amount: '1 batch', what: 'Fixed schedule', why: '' }, { amount: '1 batch', what: 'Top up', why: 'Prep par 15 l' }]);
 });
 
@@ -237,6 +237,9 @@ test('a line nobody planned says who added it; a changed one says who set it', (
   const by = (o) => fromWords(plan([bolo({ changed: { 2: { qty: 40, by_name: 'Sam Tester' } }, make: [0, 0, 40, 0, 0, 0, 0], ...o })]).rows[0], 2);
   assert.equal(by({}), 'Set by Sam Tester');
   assert.equal(by({ suggested: [0, 0, 0, 0, 0, 0, 0] }), 'Added by Sam Tester');
+  // today, once some is made, the suggested amount is only what is left: never 'Added by' for a line that was planned
+  const t = plan([bolo({ changed: { 0: { qty: 20, by_name: 'Sam Tester' } }, make: [10, 0, 0, 0, 0, 0, 0], suggested: [0, 0, 0, 0, 0, 0, 0], made: { qty: 10, batches: [] } })]).rows[0];
+  assert.equal(fromWords(t, 0), 'Set by Sam Tester');
 });
 
 test('the quiet line under an item says only what is special about it', () => {
@@ -250,7 +253,7 @@ test('a day already passed, to read', () => {
   const p = pastFromServer({ business_day: '2026-12-16', day: '2026-12-15', tz: 'America/Denver', rows: [
     { output_item_id: 'i1', name: 'Bolognese', unit: 'l', batch: 10, made: { qty: 20, batches: [{ id: 'b', qty: 20, by_name: 'Sam Tester', at: '2026-12-15T16:42:00Z' }] }, not_made: [], changed: { qty: 30, by_name: 'Jo Office' } },
     { output_item_id: 'i2', name: 'Ragu Tray', unit: 'each', batch: null, made: { qty: 0, batches: [] }, not_made: [{ name: 'Ragu Tray', qty: 1, unit: 'batch' }], changed: null }] });
-  assert.equal(pastSummary(p), '1 item made. 1 planned and not recorded.');
+  assert.equal(pastSummary(p), '1 item made. 1 item planned and not recorded.');
   assert.equal(plannedWords(p.rows[1].notMade[0]), '1 batch');
   assert.equal(plannedWords({ qty: 6, unit: 'each' }), '6 each');
   assert.equal(pastSummary(pastFromServer({ rows: [] })), '');
@@ -264,4 +267,25 @@ test('the page: Record made stays in reach, the Made check is a big target, and 
   assert.match(PAGE, /role="checkbox" aria-checked=\{on\}/);
   assert.match(PAGE, /@container \(max-width:860px\)/);
   assert.match(PHONE, /fromParts\(row, 0, prepPlan\.days\)/, 'the phone says the same reasons');
+});
+
+test('a checked line somebody else has recorded since is never recorded again (the review of 16 Dec 2026)', () => {
+  const at = (made, left) => plan([bolo({ make: [left, 0, 0, 0, 0, 0, 0], made: { qty: made, batches: [] } })]).rows;
+  const check = { r1: { on: true, seen: 0 } };
+  assert.deepEqual(keepChecks(check, at(0, 10)), { keep: check, dropped: [] }, 'nobody touched it: the check stays');
+  assert.deepEqual(keepChecks(check, at(10, 0)), { keep: {}, dropped: ['Bolognese'] }, 'all made by a colleague: gone, and said');
+  assert.deepEqual(keepChecks(check, at(10, 20)), { keep: {}, dropped: ['Bolognese'] }, 'part made: gone too, look again');
+  assert.deepEqual(keepChecks({ r9: { on: true, seen: 0 }, r1: { on: false, seen: 0 } }, at(0, 10)), { keep: {}, dropped: [] });
+  // the amount follows a changed Make unless the person typed one
+  assert.equal(checkedQty({ on: true, seen: 0 }, at(0, 40)[0]), 40);
+  assert.equal(checkedQty({ on: true, seen: 0, typed: '1.5' }, at(0, 40)[0]), 15);
+  assert.match(PAGE, /const \{ keep, dropped \} = keepChecks\(made, next\.plan\.rows\);/);
+  assert.match(PAGE, /const ticked = live && isToday \? rows\.filter\(\(r\) => made\[r\.recipeId\]\?\.on && madeToday\(r\)\.left > 0\.0001\)/);
+});
+
+test('a day in a US venue reads month first, and an old day has its year', () => {
+  assert.equal(dayHead({ day: '2026-12-18' }), 'Fri 18 Dec');
+  assert.equal(dayHead({ day: '2025-12-18' }, { year: true }), 'Thu 18 Dec 2025');
+  setTabCurrency('USD');
+  try { assert.deepEqual([dayHead({ day: '2026-12-18' }), dayHead({ day: '2025-12-18' }, { year: true })], ['Fri Dec 18', 'Thu Dec 18, 2025']); } finally { setTabCurrency(null); }
 });

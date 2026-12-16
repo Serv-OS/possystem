@@ -19,17 +19,18 @@
 -- Rollback: 20270201a_OPS_stock_prep_finish_ROLLBACK.sql. ASCII only.
 
 do $guard$
-declare v_f text; v_p text;
+declare v_f text; v_p text; v_w text;
 begin
   if to_regclass('public.user_locations') is null or to_regclass('public.billing_state') is not null then
     raise exception 'This migration must be run against the OPS DB (tbetcegmszzotrwdtqhi). This is not it, nothing was changed.';
   end if;
   select md5(p.prosrc) into v_f from pg_proc p where p.oid = to_regprocedure('public.stock_forecast_plan_core(uuid,date,integer)');
   select md5(p.prosrc) into v_p from pg_proc p where p.oid = to_regprocedure('public.stock_prep_plan_core(uuid,integer,date)');
-  if v_f is null or v_p is null or to_regprocedure('public.stock_prep__made(uuid,date)') is null then
+  select md5(p.prosrc) into v_w from pg_proc p where p.oid = to_regprocedure('public.stock_forecast_plan(uuid,date,integer)');
+  if v_f is null or v_p is null or v_w is null or to_regprocedure('public.stock_prep__made(uuid,date)') is null then
     raise exception 'Run 20270130a (the Prep page) first. Nothing was changed.';
   end if;
-  if v_f not in ('e0980369bacb7c9f5afa581bfac4a5a3', 'a19ff6c5969094c4b161696d0f506b8d') or v_p not in ('5478645a6150738547ebe6ade1ed519b', '5847b9b26c8ca50e1cbe5bebbe92bcd7') then
+  if v_f not in ('e0980369bacb7c9f5afa581bfac4a5a3', 'c8ec363281386fb1dd917a8ee93119e1') or v_p not in ('5478645a6150738547ebe6ade1ed519b', '59dc9fcbb0bbda18170796ca6328be58') or v_w not in ('513fe659d67cad64e994b16c0b4066ab', '349101cf1ac91d2ceabcc0ef2230787c') then
     raise exception 'The forecast or the prep plan is not the version this file was written from. Nothing was changed: tell Claude.';
   end if;
 end
@@ -66,6 +67,7 @@ declare
   v_amenu jsonb;
   v_addvia jsonb := '[]';
   v_why jsonb;
+  v_adish jsonb := '[]';
 begin
   select l.org_id into v_org from locations l where l.id = p_loc;
   if v_org is null then
@@ -358,8 +360,13 @@ begin
                     left join menu_items mi on mi.id = a.i and mi.location_id = p_loc::text
                    group by a.i, mi.name
                    order by sum(a.q) desc
-                   limit 500) t)
-    into v_add, v_amenu;
+                   limit 500) t),
+         -- 20270201a: what each add on takes as a unit of its own, by add on and day (n = how many)
+         (select coalesce(jsonb_agg(jsonb_build_object('k', z.k, 'mid', z.mid, 'item', z.item, 'n', z.n, 's', z.s)), '[]'::jsonb)
+            from (select ax.k, ax.i as mid, u.item, sum(ax.x) as n, sum(ax.x * u.u) as s
+                    from ax join au u on u.uid is null and u.mid = ax.i and u.ot = ax.ot
+                   where ax.x > 0 group by 1, 2, 3) z)
+    into v_add, v_amenu, v_adish;
 
   -- 20270127a: stock needed by day = the items sold and their add ons
   if v_add <> '[]'::jsonb then
@@ -503,18 +510,41 @@ begin
             union all
             select un.mid, un.ot, cl.comp, un.u * cl.c from un join cl on cl.made = un.item) y
      where y.item in (select mk.item from mk) group by 1, 2, 3
+  ), ad as materialized (
+    select x.k, x.mid, x.item, x.n, x.s from jsonb_to_recordset(v_adish) as x(k integer, mid text, item uuid, n numeric, s numeric)
   ), dq as (
-    select tk.item, q.mid, q.k, sum(q.q) as n, sum(q.q * tk.u) as s
-      from jsonb_to_recordset(v_qty) as q(k integer, mid text, ot text, q numeric) join tk on tk.mid = q.mid and tk.ot = q.ot
+    select y.item, y.mid, y.k, sum(y.n) as n, sum(y.s) as s
+      from (select tk.item, q.mid, q.k, sum(q.q) as n, sum(q.q * tk.u) as s
+              from jsonb_to_recordset(v_qty) as q(k integer, mid text, ot text, q numeric) join tk on tk.mid = q.mid and tk.ot = q.ot
+             group by 1, 2, 3
+            union all
+            -- the same item picked as an add on: an add on counts once, however many made items it goes through
+            select z.item, z.mid, z.k, max(z.n), sum(z.s)
+              from (select ad.item, ad.mid, ad.k, ad.n, ad.s from ad
+                    union all
+                    select cl.comp, ad.mid, ad.k, ad.n, ad.s * cl.c from ad join cl on cl.made = ad.item) z
+             where z.item in (select mk.item from mk) group by 1, 2, 3) y
      group by 1, 2, 3
   ), ds as (
-    select dq.item, dq.mid, sum(dq.s) as s, round(sum(dq.s) / nullif(sum(dq.n), 0), 6) as u, jsonb_object_agg(dq.k::text, round(dq.n, 2)) as d,
+    select dq.item, dq.mid, round(sum(dq.s) / nullif(sum(dq.n), 0), 6) as u, jsonb_object_agg(dq.k::text, round(dq.n, 2)) as d,
            row_number() over (partition by dq.item order by sum(dq.s) desc, dq.mid) as rn
       from dq group by 1, 2
+  ), rs as (
+    -- past the 40: only how many dishes there are each day, so "and N more" is the true count
+    select x.item, jsonb_object_agg(x.k::text, x.c) as d
+      from (select dq.item, dq.k, count(*) as c from dq join ds on ds.item = dq.item and ds.mid = dq.mid where ds.rn > 40 group by 1, 2) x group by 1
   )
   select coalesce(jsonb_object_agg(z.item::text, z.w), '{}'::jsonb) into v_why
-    from (select ds.item, jsonb_agg(jsonb_build_object('name', coalesce(mi.name, ds.mid), 'u', ds.u, 'd', ds.d) order by ds.rn) as w
-            from ds left join menu_items mi on mi.id = ds.mid and mi.location_id = p_loc::text
+    from (select ds.item,
+                 jsonb_agg(jsonb_build_object('u', ds.u, 'd', ds.d, 'name',
+                   -- a size says its dish too: 'Large Margherita', never 'Large'
+                   case when pa.id is null or position(lower(coalesce(nullif(pa.menu_name, ''), pa.name)) in lower(coalesce(nullif(mi.menu_name, ''), mi.name))) > 0
+                        then coalesce(nullif(mi.menu_name, ''), mi.name, ds.mid)
+                        else coalesce(nullif(mi.menu_name, ''), mi.name) || ' ' || coalesce(nullif(pa.menu_name, ''), pa.name) end) order by ds.rn)
+                 || coalesce((select jsonb_build_array(jsonb_build_object('rest', rs.d)) from rs where rs.item = ds.item), '[]'::jsonb) as w
+            from ds
+            left join menu_items mi on mi.id = ds.mid and mi.location_id = p_loc::text
+            left join menu_items pa on pa.id = mi.parent_id and pa.location_id = p_loc::text
            where ds.rn <= 40 group by ds.item) z;
 
   return jsonb_build_object(
@@ -592,8 +622,6 @@ declare
   v_any boolean;
   v_tk record;
   v_why jsonb;
-  v_d1 integer;
-  v_d2 integer;
 begin
   select l.org_id into v_org from locations l where l.id = p_loc;
   if v_org is null then
@@ -749,21 +777,27 @@ begin
           v_sg := v_fixed[k + 1] + case when m.batch > 0 then ceil(v_gap / m.batch - 0.000001) * m.batch
                                          when lower(coalesce(m.unit, '')) = 'each' then ceil(v_gap - 0.000001)
                                          else round(v_gap, 2) end;
-          -- 20270201a: why there is a top up: the days it is for (the first and last with a need, of the days
-          -- this batch covers), the prep par of the par days, and the dishes forecast on the forecast days
+          -- 20270201a: why there is a top up: the forecast days and the par days this batch covers (first and last
+          -- with a need), the prep par, and the dishes still to sell on the forecast days (today: the part of the
+          -- day still to come). Two dishes of one name are one.
           if k < v_n then
-            select min(j), max(j) into v_d1, v_d2 from generate_series(v_r, v_to) j where v_need[j + 1] > 0;
-            v_why := v_why || jsonb_build_object(k::text, jsonb_build_object('from', v_d1, 'to', v_d2,
-              'par', (select sum(m.par[extract(dow from v_from + j)::integer + 1]) from generate_series(v_d1, v_d2) j where v_from_w[j + 1] = 'par'),
-              'forecast', (select round(sum(v_fc[j + 1]), 4) from generate_series(v_d1, v_d2) j where v_from_w[j + 1] = 'forecast'),
-              'add_ons', coalesce((select sum((v_by -> m.item::text -> 'add_ons' ->> j::text)::numeric) from generate_series(v_d1, v_d2) j where v_from_w[j + 1] = 'forecast'), 0) > 0)
+            v_why := v_why || jsonb_build_object(k::text, (
+              select jsonb_build_object('fc_from', min(j) filter (where v_from_w[j + 1] = 'forecast'), 'fc_to', max(j) filter (where v_from_w[j + 1] = 'forecast'),
+                                        'par_from', min(j) filter (where v_from_w[j + 1] = 'par'), 'par_to', max(j) filter (where v_from_w[j + 1] = 'par'),
+                                        'forecast', round(sum(v_need[j + 1]) filter (where v_from_w[j + 1] = 'forecast'), 4),
+                                        'par', sum(m.par[extract(dow from v_from + j)::integer + 1]) filter (where v_from_w[j + 1] = 'par'))
+                from generate_series(v_r, v_to) j where v_need[j + 1] > 0)
               || (select jsonb_build_object('dishes', coalesce(jsonb_agg(jsonb_build_object('name', z.name, 'n', z.n) order by z.rn) filter (where z.rn <= 3), '[]'::jsonb),
-                                            'more', greatest(count(*) - 3, 0))
-                    from (select x.name, x.n, row_number() over (order by x.n * x.u desc, x.name) as rn
+                                            'more', greatest(count(*) - 3, 0) + coalesce(max(z.rest), 0))
+                    from (select x.name, sum(x.n) as n, row_number() over (order by sum(x.n * x.u) desc, x.name) as rn, max(x.rest) as rest
                             from (select e ->> 'name' as name, (e ->> 'u')::numeric as u,
-                                         (select sum((e -> 'd' ->> j::text)::numeric) from generate_series(v_d1, v_d2) j where v_from_w[j + 1] = 'forecast') as n
-                                    from jsonb_array_elements(coalesce(v_fp -> 'why' -> m.item::text, '[]'::jsonb)) e) x
-                           where x.n > 0) z));
+                                         (select sum((e -> 'd' ->> j::text)::numeric * case when j = 0 then v_share else 1 end)
+                                            from generate_series(v_r, v_to) j where v_from_w[j + 1] = 'forecast' and v_need[j + 1] > 0) as n,
+                                         (select max((t.r -> 'rest' ->> j::text)::integer)
+                                            from generate_series(v_r, v_to) j, (select q as r from jsonb_array_elements(coalesce(v_fp -> 'why' -> m.item::text, '[]'::jsonb)) q where q ? 'rest') t
+                                           where v_from_w[j + 1] = 'forecast' and v_need[j + 1] > 0) as rest
+                                    from jsonb_array_elements(coalesce(v_fp -> 'why' -> m.item::text, '[]'::jsonb)) e where e ? 'name') x
+                           where x.n > 0 group by x.name) z));
           end if;
         end if;
       end if;
@@ -844,7 +878,29 @@ begin
     raise exception 'Pick a day before today.' using errcode = '22023';
   end if;
   with md as (
-    select d.item, d.qty, d.batches from public.stock_prep__made(p_loc, p_day) d
+    -- each batch with the business day it was really recorded on: a planned batch can be completed late
+    select d.item, d.qty, (select jsonb_agg(b || jsonb_build_object('day', (select v.business_day from public.stock_co__venue_day(p_loc, (b ->> 'at')::timestamptz) v)) order by b ->> 'at', b ->> 'id')
+                             from jsonb_array_elements(d.batches) b) as batches
+      from public.stock_prep__made(p_loc, p_day) d
+  ), sc as (
+    -- the fixed schedule of that weekday that nobody ever turned into a batch (the app was not opened that
+    -- day). Only a line as it stood then: one added or changed since says nothing about that day.
+    select s.output_item_id as item, s.name, s.qty, s.unit, public.stock_prep__base(s.qty, s.unit, s.output_item_id, bz.batch) as base
+      from prep_schedule s
+      join stock_co_item_sites si on si.site_item_id = s.output_item_id and si.location_id = p_loc and si.supply_mode = 'batches'
+      left join lateral (
+        select public.stock_qty_to_base(r.yield_qty, r.yield_unit, s.output_item_id) as batch
+          from stock_co_recipes r join stock_co_recipe_sites rs on rs.recipe_id = r.id and rs.location_id = p_loc and rs.on_here
+         where r.output_item_id = si.item_id and r.archived_at is null and r.kind in ('batch', 'prep') and r.yield_qty > 0
+         order by r.id limit 1) bz on true
+     where s.location_id = p_loc and s.active and s.qty > 0
+       and (s.days_of_week is null or cardinality(s.days_of_week) = 0 or extract(dow from p_day)::integer = any(s.days_of_week))
+       and greatest(coalesce(s.created_at, '-infinity'), coalesce(s.updated_at, '-infinity')) < (p_day + 1)::timestamptz
+       and not exists (select 1 from production_batches b where b.location_id = p_loc and b.schedule_id = s.id and b.planned_for = p_day)
+  ), sk as (
+    select sc.item, jsonb_agg(jsonb_build_object('name', sc.name, 'qty', sc.qty, 'unit', sc.unit) order by sc.name, sc.qty) as w
+      from sc left join md on md.item = sc.item
+     group by sc.item, md.qty having coalesce(md.qty, 0) < sum(coalesce(sc.base, 0)) - 0.0001 or (md.qty is null and bool_or(sc.base is null))
   ), wt as (
     select b.output_item_id as item, jsonb_agg(jsonb_build_object('name', b.output_name, 'qty', b.planned_qty, 'unit', b.output_unit) order by b.created_at, b.id) as w
       from production_batches b
@@ -862,15 +918,16 @@ begin
   select coalesce(jsonb_agg(jsonb_build_object(
            'output_item_id', ii.id, 'name', ii.name, 'unit', ii.base_unit, 'batch', bt.batch,
            'made', jsonb_build_object('qty', coalesce(md.qty, 0), 'batches', coalesce(md.batches, '[]'::jsonb)),
-           'not_made', coalesce(wt.w, '[]'::jsonb),
+           'not_made', coalesce(wt.w, '[]'::jsonb) || coalesce(sk.w, '[]'::jsonb),
            'changed', case when ch.item is not null then jsonb_build_object('qty', ch.qty, 'by_name', ch.set_by_name) end)
            order by lower(ii.name), ii.id), '[]'::jsonb)
     into v_rows
-    from (select md.item from md union select wt.item from wt union select ch.item from ch) i
+    from (select md.item from md union select wt.item from wt union select ch.item from ch union select sk.item from sk) i
     join inventory_items ii on ii.id = i.item and ii.location_id = p_loc
     left join md on md.item = i.item
     left join wt on wt.item = i.item
     left join ch on ch.item = i.item
+    left join sk on sk.item = i.item
     left join lateral (
       select public.stock_qty_to_base(r.yield_qty, r.yield_unit, ii.id) as batch
         from stock_co_item_sites si
@@ -878,7 +935,7 @@ begin
         join stock_co_recipe_sites s on s.recipe_id = r.id and s.location_id = p_loc and s.on_here
        where si.site_item_id = ii.id and si.location_id = p_loc
        order by r.id limit 1) bt on true;
-  return jsonb_build_object('business_day', v_today, 'day', p_day, 'tz', (select l.timezone from locations l where l.id = p_loc), 'rows', v_rows);
+  return jsonb_build_object('business_day', v_today, 'day', p_day, 'tz', (select c.timezone from public.stock_co__clock_of(p_loc) c), 'rows', v_rows);
 end
 $function$;
 

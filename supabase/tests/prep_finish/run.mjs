@@ -48,6 +48,8 @@ try {
   text('bodies.sql', BODIES.map(([f, names]) => names.map((n) => fnText(read(f), n)).join('\n\n')).join('\n\n')
     + `\n\n${fnText(old, 'stock_prep_plan_core').replace('public.stock_prep_plan_core(', 'public.stock_prep_plan_core_was(')}`);
   file(path.join(HERE, '../prep_page/stubs.sql'), ['-c', 'set check_function_bodies = off']);
+  // columns the live tables have and the older rigs did not need (read from live, 16 Dec 2026)
+  sql('alter table menu_items add column parent_id text, add column menu_name text; alter table prep_schedule add column created_at timestamptz default now(), add column updated_at timestamptz default now()');
   // the stubs bring a made up forecast: the live one goes back over it, then the live files on top
   text('forecast.sql', `drop function public.stock_forecast_plan_core(uuid, date, integer);\n${fnText(old, 'stock_forecast_plan_core')}\n\n${fnText(old, 'stock_forecast_plan')}\n`
     + `create or replace function public.stock_co__read_scope(o uuid, l uuid[]) returns uuid[] language plpgsql as $$ begin if current_setting('t.deny', true) = 'yes' then raise exception 'no' using errcode = '42501'; end if; return l; end $$;`);

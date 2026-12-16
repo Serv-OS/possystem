@@ -6,6 +6,7 @@ export const CHANGELOG = [
       'Prep: each top up now says what it is for, like "Forecast Fri to Sun: 55 Lasagne, 12 Pizza and 2 more" or "Prep par 15 l". The Manager app says the same.',
       'Prep: Earlier days. See what was made on any day already passed, who made it and when, what was planned and never recorded, and an amount somebody set. To read only.',
       'Prep: a line somebody added says Added by, with their name.',
+      'Fixed: a Prep line you had checked could be recorded a second time after a colleague recorded it, and stock moved twice. The check now goes as soon as somebody else records the line, and the page says so.',
       'Prep is easier to use: bigger Made buttons, Record made stays on screen while you check lines off, and the list fits a tablet without scrolling sideways. The Made button on the Manager app is now solid green.',
     ],
   },
