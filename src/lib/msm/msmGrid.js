@@ -18,6 +18,7 @@
 import { productMenuKeys } from '../../../supabase/functions/_shared/msmMenus.js';
 import { CHANNELS, toPence, fromPence, normName, has, channelFallback, NO_PRICE, noPriceAt, pricedBySizes } from '../../../supabase/functions/_shared/msmModel.js';
 import { isOptionOnlyItem } from '../menuRules.js';
+import { activeText, activeUsWords, activeWord } from '../venueWords.js';   // 5.12.313: UK and US words
 
 // 5.12.265 (Peter, 9 Dec 2026: "some of the names seem squashed ... products are the most important
 // thing"): rows are 56px so a long product name shows on two lines instead of being cut.
@@ -30,7 +31,7 @@ const keyOf = (pid, loc) => `${pid}|${loc}`;
 
 /** The order type names the Showing picker uses. null = the Standard price (the base price). */
 export const CHANNEL_LABELS = Object.freeze({
-  dineIn: 'Eat in', takeaway: 'Takeaway', collection: 'Collection', delivery: 'Delivery', driveThru: 'Drive thru',
+  get dineIn() { return activeWord('Eat in'); }, get takeaway() { return activeWord('Takeaway'); }, get collection() { return activeWord('Collection'); }, delivery: 'Delivery', driveThru: 'Drive thru',
 });
 // Round 2 (the clarity pass): "In store" read as "only in the shop"; it is the price used when no
 // order type price is set, so it is the Standard price (design 2, item 5).
@@ -357,13 +358,13 @@ export function priceInput(text) {
   // A comma only ever separates thousands (1,250.00). '3,20' is a slip of the key next to the
   // full stop (or a comma decimal pasted in): refused, never read as 320.00.
   if (/,/.test(t)) {
-    if (!/^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(t)) return { ok: false, words: 'Use a full stop for pence, like 3.20.' };
+    if (!/^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(t)) return { ok: false, words: activeUsWords() ? 'Use a period for cents, like 3.20.' : 'Use a full stop for pence, like 3.20.' };
     t = t.replace(/,/g, '');
   }
   if (!t) return { ok: true, value: null };
-  if (!/^\d{0,5}(\.\d{0,2})?$/.test(t) || t === '.') return { ok: false, words: 'Type a price in pounds and pence, like 3.20.' };
+  if (!/^\d{0,5}(\.\d{0,2})?$/.test(t) || t === '.') return { ok: false, words: activeText('Type a price in [[pounds]] and [[pence]], like 3.20.') };
   const n = Number(t);
-  if (!Number.isFinite(n)) return { ok: false, words: 'Type a price in pounds and pence, like 3.20.' };
+  if (!Number.isFinite(n)) return { ok: false, words: activeText('Type a price in [[pounds]] and [[pence]], like 3.20.') };
   if (n > 9999.99) return { ok: false, words: 'That price is too high.' };
   return { ok: true, value: fromPence(toPence(n)) };
 }

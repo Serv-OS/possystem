@@ -21,6 +21,7 @@ import { NO_SHOW_KIND } from './noShowCharge.js';
 // v5.11.70 release: the needs refund test and what is left of a payment after refunds are the
 // ONE shared rule (bookingPayment.js), the same the guest page, refunds and the till use.
 import { isNeedsRefundRow, paymentNetMinor, refundedMinorFor } from './bookingPayment.js';
+import { activeWord } from '../venueWords.js';   // 5.12.313: UK and US words
 
 export const NOT_A_BOOKING = new Set(['expired', 'pending_payment']);
 const SEATED = new Set(['dining', 'departed']);
@@ -44,7 +45,7 @@ export const SOURCE_NAMES = {
 export const sourceName = (s) => SOURCE_NAMES[s || 'host'] || String(s || 'host').replace(/_/g, ' ');
 
 export const STATUS_NAMES = {
-  confirmed: 'Confirmed', prepaid: 'Prepaid', dining: 'Dining', departed: 'Departed', cancelled: 'Cancelled',
+  confirmed: 'Confirmed', prepaid: 'Prepaid', dining: 'Dining', departed: 'Departed', get cancelled() { return activeWord('Cancelled'); },
   no_show: 'No show', expired: 'Unpaid, expired', pending_payment: 'Awaiting payment', due: 'Due', late: 'Late',
 };
 
@@ -173,7 +174,7 @@ export function bookingsReport({ bookings = [], payments = null, shifts = [] } =
     { id: 'dining', label: 'Dining', n: count(rows, (b) => b.status === 'dining') },
     { id: 'upcoming', label: 'Upcoming', n: count(rows, (b) => UPCOMING.has(b.status)) },
     { id: 'no_show', label: 'No shows', n: noShows },
-    { id: 'cancelled', label: 'Cancelled', n: cancelled },
+    { id: 'cancelled', label: activeWord('Cancelled'), n: cancelled },
     { id: 'expired', label: 'Unpaid, expired', n: kpis.unpaidExpired },
     { id: 'pending_payment', label: 'Awaiting payment', n: kpis.awaitingPayment },
   ];
@@ -196,8 +197,8 @@ export const KIND_NAMES = {
   prepay: 'Prepaid', deposit: 'Deposit', hold: 'Card saved', [NO_SHOW_KIND]: 'No show or late cancel charge', refund: 'Refund',
 };
 export const PAY_STATUS_NAMES = {
-  pending: 'Waiting', authorised: 'Authorised', captured: 'Taken', failed: 'Failed',
-  cancelled: 'Cancelled', refunded: 'Refunded', needs_refund: 'Owed back',
+  pending: 'Waiting', get authorised() { return activeWord('Authorised'); }, captured: 'Taken', failed: 'Failed',
+  get cancelled() { return activeWord('Cancelled'); }, refunded: 'Refunded', needs_refund: 'Owed back',
 };
 
 /** What is owed back to the guest on one row, in minor units (net of refunds already made). */

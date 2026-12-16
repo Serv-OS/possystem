@@ -1,5 +1,7 @@
 // Shared phone-native styles for MPOS. Imported by every screen so the look stays
 // consistent and we centralise the safe-area-inset handling, touch targets, etc.
+import { activeText, activeWord } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
+
 
 export const Sx = {
   shell: {
@@ -59,12 +61,12 @@ export const STATUS_PILL = {
   available:  { bg:'var(--bg3)',   fg:'var(--t3)',  border:'var(--bdr)',   label:'Available' },
   open:       { bg:'var(--acc-d)', fg:'var(--acc)', border:'var(--acc-b)', label:'Open' },
   occupied:   { bg:'var(--acc-d)', fg:'var(--acc)', border:'var(--acc-b)', label:'Occupied' },
-  bill:       { bg:'var(--red-d)', fg:'var(--red)', border:'var(--red-b)', label:'Bill req' },
-  bill_req:   { bg:'var(--red-d)', fg:'var(--red)', border:'var(--red-b)', label:'Bill req' },
+  bill:       { bg:'var(--red-d)', fg:'var(--red)', border:'var(--red-b)', get label() { return activeText('[[Bill]] req'); } },
+  bill_req:   { bg:'var(--red-d)', fg:'var(--red)', border:'var(--red-b)', get label() { return activeText('[[Bill]] req'); } },
   received:   { bg:'#3b82f618',    fg:'#3b82f6',    border:'#3b82f644',    label:'Received' },
   prep:       { bg:'#e8a02018',    fg:'#e8a020',    border:'#e8a02044',    label:'In prep' },
   ready:      { bg:'var(--grn-d)', fg:'var(--grn)', border:'var(--grn-b)', label:'Ready' },
-  collected:  { bg:'var(--bg3)',   fg:'var(--t4)',  border:'var(--bdr)',   label:'Collected' },
+  collected:  { bg:'var(--bg3)',   fg:'var(--t4)',  border:'var(--bdr)',   get label() { return activeWord('Collected'); } },
   paid:       { bg:'var(--bg3)',   fg:'var(--t4)',  border:'var(--bdr)',   label:'Paid' },
   pending_cash: { bg:'#f9731618', fg:'#f97316', border:'#f9731644', label:'Cash at counter' },
 };

@@ -44,6 +44,7 @@ import { patchPendingCheck } from '../sync/DataSafe';
 import { cleanDiscountKind, isMissingKindColumn } from './discountKinds.js';
 import { readManagedAt, gateFor } from './msm/msmManaged.js';
 import { comboHasSteps, COMBO_WORDS } from './combo.js';
+import { activeText } from './venueWords.js';   // 5.12.313: UK and US words
 
 // 27 Sep 2026: the venue a Back Office menu, modifier group or discount write falls back to when
 // the caller passes none: the one THIS tab resolved (the same rule as store/index.js tabVenue).
@@ -1438,7 +1439,7 @@ const _peerIdMapsUncached = async (sourceLocId, peerLocId) => {
     /** "tax_rate_id:<uuid>" → "tax rate 'VAT 20%'", for the operator. */
     nameOf: (u) => {
       const [field, id] = String(u).split(':');
-      const label = { tax_rate_id: 'tax rate', tax_profile_id: 'tax profile', centre_id: 'print centre', 'pricing.menus': 'menu', 'tax_overrides.takeaway': 'takeaway tax rate', 'tax_overrides.delivery': 'delivery tax rate', 'tax_overrides.collection': 'collection tax rate', 'tax_overrides.dineIn': 'dine-in tax rate', 'tax_overrides.drive-thru': 'drive thru tax rate' }[field] || field;
+      const label = { tax_rate_id: 'tax rate', tax_profile_id: 'tax profile', centre_id: activeText('print [[centre]]'), 'pricing.menus': 'menu', 'tax_overrides.takeaway': activeText('[[takeaway]] tax rate'), 'tax_overrides.delivery': 'delivery tax rate', 'tax_overrides.collection': activeText('[[collection]] tax rate'), 'tax_overrides.dineIn': 'dine-in tax rate', 'tax_overrides.drive-thru': 'drive thru tax rate' }[field] || field;
       const n = srcNames.get(`${field}:${id}`) || srcNames.get(`tax_rate_id:${id}`);
       return n ? `${label} '${n}'` : `${label} ${id}`;
     },

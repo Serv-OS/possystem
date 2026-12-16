@@ -24,13 +24,14 @@ import { loadPaymentsForBookings, loadTableLabels } from '../../../lib/bookings/
 import { bookingsReport, moneyByBooking, serviceFor } from '../../../lib/bookings/bookingReports.js';
 import { withSiteColumn } from '../../../lib/reportSplit.js';
 import { moneyMinor } from '../../../lib/currency';
-import { localeDateString } from '../../../lib/venueDates';
+import { localeDateString, storedTime } from '../../../lib/venueDates';
 import { faultText } from '../../../lib/pagedRead';
 import { StatTile, ExportBtn, EmptyState, BarRow } from './_charts';
 import { toCsv, downloadCsv } from './_csv';
 import { reportClock, dayOfCheck, rangeDays, weekdayOf } from './_filters';
 import { bookingSites } from './_bookingSites.js';
 import { Icon } from '../../../components/ServOSIcons';
+import { activeWord } from '../../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const STATUS_META = {
   confirmed: { label:'Confirmed', bg:'var(--acc-d)',                 color:'var(--acc)' },
@@ -39,7 +40,7 @@ const STATUS_META = {
   late:      { label:'Late',      bg:'rgba(232,160,32,.12)',         color:'var(--amb,#e8a020)' },
   dining:    { label:'Dining',    bg:'var(--grn-d)',                 color:'var(--grn)' },
   departed:  { label:'Departed',  bg:'var(--bg3)',                   color:'var(--t3)' },
-  cancelled: { label:'Cancelled', bg:'var(--red-d)',                 color:'var(--red)' },
+  cancelled: { get label() { return activeWord('Cancelled'); }, bg:'var(--red-d)',                 color:'var(--red)' },
   no_show:   { label:'No-show',   bg:'var(--red-d)',                 color:'var(--red)' },
   // 16 Oct 2026: never a real booking (the guest never paid, or is still paying).
   expired:         { label:'Unpaid, expired',  bg:'var(--bg3)',           color:'var(--t4)' },
@@ -308,7 +309,7 @@ export default function BookingsReport({ fromDay, toDay, locationConfig, range =
           <div style={{ ...capSt, padding:'14px 16px 8px' }}>By site</div>
           <div style={{ ...headSt, gridTemplateColumns:'1.4fr 80px 80px 90px 90px 1fr', minWidth:620 }}>
             <span>Site</span><span style={{ textAlign:'right' }}>Bookings</span><span style={{ textAlign:'right' }}>Covers</span>
-            <span style={{ textAlign:'right' }}>No-shows</span><span style={{ textAlign:'right' }}>Cancelled</span><span style={{ textAlign:'right' }}>Taken</span>
+            <span style={{ textAlign:'right' }}>No-shows</span><span style={{ textAlign:'right' }}>{activeWord('Cancelled')}</span><span style={{ textAlign:'right' }}>Taken</span>
           </div>
           {report.perSite.map((p) => (
             <div key={p.site.id} style={{ display:'grid', gridTemplateColumns:'1.4fr 80px 80px 90px 90px 1fr', padding:'9px 16px', borderBottom:'1px solid var(--bdr)', fontSize:15, gap:8, minWidth:620 }}>
@@ -334,7 +335,7 @@ export default function BookingsReport({ fromDay, toDay, locationConfig, range =
         <div style={{ ...capSt, padding:'14px 16px 8px' }}>Covers by service</div>
         <div style={{ ...headSt, gridTemplateColumns:'1.4fr 80px 80px 80px 80px 80px', minWidth:520 }}>
           <span>Service</span><span style={{ textAlign:'right' }}>Bookings</span><span style={{ textAlign:'right' }}>Covers</span>
-          <span style={{ textAlign:'right' }}>Seated</span><span style={{ textAlign:'right' }}>No-shows</span><span style={{ textAlign:'right' }}>Cancelled</span>
+          <span style={{ textAlign:'right' }}>Seated</span><span style={{ textAlign:'right' }}>No-shows</span><span style={{ textAlign:'right' }}>{activeWord('Cancelled')}</span>
         </div>
         {report.byService.map((r, i) => (
           <div key={r.service} style={{ display:'grid', gridTemplateColumns:'1.4fr 80px 80px 80px 80px 80px', minWidth:520, padding:'9px 16px', borderBottom: i === report.byService.length - 1 ? 'none' : '1px solid var(--bdr)', fontSize:15, gap:8, background: i % 2 === 0 ? 'transparent' : 'var(--bg2)' }}>
@@ -416,7 +417,7 @@ export default function BookingsReport({ fromDay, toDay, locationConfig, range =
             <div key={`${b.siteId}:${b.id || i}`} style={{ display:'grid', gridTemplateColumns: tableCols(multi), padding:'10px 14px', borderBottom:'1px solid var(--bdr)', fontSize:15, alignItems:'center', gap:8, minWidth: multi ? 880 : 760, background: i % 2 === 0 ? 'transparent' : 'var(--bg2)' }}>
               {multi && <span style={{ color:'var(--t3)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{b.siteName}</span>}
               <span style={{ color:'var(--t2)', fontFamily:'var(--font-mono)' }}>{fmtDateShort(b.date)}</span>
-              <span style={{ color:'var(--t2)', fontFamily:'var(--font-mono)' }}>{b.startTime}</span>
+              <span style={{ color:'var(--t2)', fontFamily:'var(--font-mono)' }}>{storedTime(b.startTime)}</span>
               <span style={{ color:'var(--t1)', fontWeight:600, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{b.customer?.name || '-'}</span>
               <span style={{ textAlign:'right', color:'var(--t2)', fontFamily:'var(--font-mono)' }}>{b.covers}</span>
               <span style={{ color:'var(--t3)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{(b.tables || []).map(id => tableLabel(b, id)).join(' + ') || '-'}</span>

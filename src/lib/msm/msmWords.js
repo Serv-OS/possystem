@@ -19,6 +19,7 @@ import { extraMenusChangeWords, menuKeyNames } from '../../../supabase/functions
 import { activeTaxWords, activeTaxText as tt } from '../taxWords.js';
 // 5.12.124: a Combo's steps in words, the same summary the publish preview reads (lib/combo.js).
 import { comboStepsOf, stepsSummary } from '../combo.js';
+import { activeText, activeUsWords, activeWord } from '../venueWords.js';   // 5.12.313: UK and US words
 
 const listOf = (v) => (Array.isArray(v) ? v : []);
 // A price that moves from or to "follows" in words (17 Oct verification: never "price the group
@@ -28,7 +29,7 @@ const priceMove = (label, from, to, blank = 'the group price') => (from == null 
     : to == null ? `${label} back to ${blank} (was ${money2(from)})`
       : `${label} ${money2(from)} to ${money2(to)}`);
 // What a blank order type price at a site uses (the till's chain, PRICE_TYPE_HELP).
-const ORDER_TYPE_BLANK = { driveThru: 'the Takeaway price' };
+const ORDER_TYPE_BLANK = { get driveThru() { return activeText('the [[Takeaway]] price'); } };
 
 // ── The word list (design section 2) ────────────────────────────────────────
 // One word for each thing, everywhere. Never: central, head office, venue, set, staged, change set,
@@ -70,7 +71,7 @@ export const HELP = Object.freeze({
 
 // The price keys a site's pricing holds, in words (design 5.2). null = the Standard price.
 export const PRICE_TYPE_WORDS = Object.freeze({
-  base: 'Standard price', dineIn: 'Eat in', takeaway: 'Takeaway', collection: 'Collection', delivery: 'Delivery', driveThru: 'Drive thru', bar: 'Bar tab',
+  base: 'Standard price', get dineIn() { return activeWord('Eat in'); }, get takeaway() { return activeWord('Takeaway'); }, get collection() { return activeWord('Collection'); }, delivery: 'Delivery', driveThru: 'Drive thru', bar: 'Bar tab',
 });
 /** "Standard price" for null, "Eat in" for dineIn, never the code itself. */
 export const priceTypeWord = (ch) => (ch ? PRICE_TYPE_WORDS[ch] || 'Another order type' : PRICE_TYPE_WORDS.base);
@@ -79,18 +80,18 @@ export const priceTypeWord = (ch) => (ch ? PRICE_TYPE_WORDS[ch] || 'Another orde
 // lib/menuPricing.js resolveItemPrice and msmModel.channelFallback; design 5.2).
 export const PRICE_TYPE_HELP = Object.freeze({
   base: 'Used when nothing else is set.',
-  dineIn: 'POS eat in, QR and kiosk eat in. Blank uses the Standard price.',
-  takeaway: 'POS and kiosk takeaway. Blank uses the Standard price.',
-  collection: 'POS Collect, online collection and ezCater takeout. Blank uses the Standard price, not Takeaway. Its VAT follows Takeaway.',   // taxText: the screens read it through tt()
+  get dineIn() { return activeText('POS [[eat in]], QR and kiosk [[eat in]]. Blank uses the Standard price.'); },
+  get takeaway() { return activeText('POS and kiosk [[takeaway]]. Blank uses the Standard price.'); },
+  get collection() { return activeText(`POS ${activeUsWords() ? 'Pickup' : 'Collect'}, online [[collection]] and ezCater takeout. Blank uses the Standard price, not [[Takeaway]]. Its VAT follows [[Takeaway]].`); },   // taxText: the screens read it through tt()
   delivery: 'Online delivery and the delivery platforms. Blank: a site keeps the delivery price it has, else it uses the Standard price.',
-  driveThru: 'Drive thru. Blank uses the Takeaway price.',
+  get driveThru() { return activeText('Drive thru. Blank uses the [[Takeaway]] price.'); },
 });
 
 // VAT by order type keys (menu_items.tax_overrides) in words.
-export const TAX_TYPE_WORDS = Object.freeze({ 'dine-in': 'Eat in', takeaway: 'Takeaway', delivery: 'Delivery', bar: 'Bar tab' });
+export const TAX_TYPE_WORDS = Object.freeze({ get 'dine-in'() { return activeWord('Eat in'); }, get takeaway() { return activeWord('Takeaway'); }, delivery: 'Delivery', bar: 'Bar tab' });
 export const TAX_TYPE_HELP = Object.freeze({
-  'dine-in': 'POS eat in, QR, kiosk eat in.',
-  takeaway: 'Also used for Collection and Drive thru.',
+  get 'dine-in'() { return activeText('POS [[eat in]], QR, kiosk [[eat in]].'); },
+  get takeaway() { return activeText('Also used for [[Collection]] and Drive thru.'); },
   delivery: 'Online delivery and delivery partners.',
   bar: 'Bar tabs.',
 });
@@ -210,7 +211,7 @@ export function changeWords(row, names = {}) {
       // 5.12.115 "Sold as" (lib/soldAs.js): the order types it is sold on live beside the switches.
       // 5.12.116 "Shows on": where head office hides it.
       else if (k === 'visibility' && sameSoldAs({ visibility: a.visibility }, { visibility: row.before?.visibility }) && !sameShownOn({ visibility: a.visibility }, { visibility: row.before?.visibility })) parts.push(shownOnSummary({ visibility: a.visibility }) ? shownOnSummary({ visibility: a.visibility }).replace(/^./, (c) => c.toLowerCase()) : 'shown everywhere again');
-      else if (k === 'visibility' && !sameSoldAs({ visibility: a.visibility }, { visibility: row.before?.visibility })) parts.push(soldAsSummary({ visibility: a.visibility }) ? soldAsSummary({ visibility: a.visibility }).replace(/^./, (c) => c.toLowerCase()) : 'sold on every order type');
+      else if (k === 'visibility' && !sameSoldAs({ visibility: a.visibility }, { visibility: row.before?.visibility })) parts.push(soldAsSummary({ visibility: a.visibility }, activeWord) ? soldAsSummary({ visibility: a.visibility }, activeWord).replace(/^./, (c) => c.toLowerCase()) : 'sold on every order type');
       else if (k === 'name' || k === 'menu_name') { if (!parts.some((x) => x.startsWith('renamed'))) parts.push(`renamed to ${a[k]}`); }
       else if (k === 'default_channels') {
         // Only the order types the till charges, compared as money (a blank and a missing key are

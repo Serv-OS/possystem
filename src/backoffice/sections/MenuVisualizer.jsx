@@ -7,6 +7,7 @@ import { money, currencySymbol } from '../../lib/currency';
 import { compareMenuItems } from '../../lib/menuItemOrder.js';
 import { findNameClash, nameTakenWords } from '../../lib/menuRules';
 import { Icon, EmojiIcon } from '../../components/ServOSIcons';
+import { activeText, activeWord } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 // ══════════════════════════════════════════════════════════════════════════════
 // MENU VISUALIZER
@@ -196,7 +197,7 @@ export default function MenuVisualizer() {
       {/* Add category inline form */}
       {addingCat && (
         <div style={{ padding:'8px 16px', borderBottom:'1px solid var(--bdr)', background:'var(--acc-d)', display:'flex', gap:8, alignItems:'center', flexShrink:0 }}>
-          <input autoFocus value={addingCatName} onChange={e=>setAddingCatName(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')addCat();if(e.key==='Escape'){setAddingCat(false);setAddingCatName('');}}} placeholder="Category name e.g. Starters" style={{ flex:1, maxWidth:300, background:'var(--bg2)', border:'1.5px solid var(--acc)', borderRadius:8, padding:'6px 10px', color:'var(--t1)', fontSize:13, fontFamily:'inherit', outline:'none' }}/>
+          <input autoFocus value={addingCatName} onChange={e=>setAddingCatName(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')addCat();if(e.key==='Escape'){setAddingCat(false);setAddingCatName('');}}} placeholder={activeText('Category name e.g. [[Starters]]')} style={{ flex:1, maxWidth:300, background:'var(--bg2)', border:'1.5px solid var(--acc)', borderRadius:8, padding:'6px 10px', color:'var(--t1)', fontSize:13, fontFamily:'inherit', outline:'none' }}/>
           <button onClick={addCat} style={{ padding:'6px 14px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:12, fontWeight:700 }}>Add</button>
           <button onClick={()=>{setAddingCat(false);setAddingCatName('');}} style={{ padding:'6px 10px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr)', color:'var(--t3)', fontSize:12 }}>Cancel</button>
         </div>
@@ -488,7 +489,7 @@ function ItemQuickEdit({ item, onClose, menuItems, menuCategories, modifierGroup
             <div style={{ padding:'8px 10px', background:'var(--bg3)', borderRadius:8, fontSize:11, color:'var(--t3)', marginBottom:4 }}>
               Scope: <strong>{item.scope||'local'}</strong> — {item.scope==='global'?'one price everywhere':item.scope==='shared'?'pricing inherited from shared rule':'price set on this item only'}
             </div>
-            {[{k:'base',label:'Base price',accent:true},{k:'dineIn',label:'Dine-in'},{k:'takeaway',label:'Takeaway'},{k:'collection',label:'Collection'},{k:'delivery',label:'Delivery'},{k:'driveThru',label:'Drive thru'}].map(({k,label,accent})=>(
+            {[{k:'base',label:'Base price',accent:true},{k:'dineIn',label:'Dine-in'},{k:'takeaway',label:activeWord('Takeaway')},{k:'collection',label:activeWord('Collection')},{k:'delivery',label:'Delivery'},{k:'driveThru',label:'Drive thru'}].map(({k,label,accent})=>(
               <div key={k}>
                 <span style={lbl}>{label}</span>
                 <div style={{ position:'relative' }}>

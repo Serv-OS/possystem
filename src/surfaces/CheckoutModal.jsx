@@ -45,6 +45,8 @@ import { placedPromoFor } from '../lib/orderPlacedFrom';   // v5.11.78 round 1: 
 import { promoBasketValue, heldPromo } from '../lib/promoBasis';   // 19 Oct 2026 (v5.11.78): one promo basket on every channel
 import { promoBasketLines } from '../../supabase/functions/_shared/promoMath.js';   // v5.11.81: the basket's lines for a code's own rules
 import { mintCheckId, checkoutKeyLeg, mintKeyNonce, rotateOnRepeatOverride } from '../lib/walkInCheckId';   // v5.11.81: one check id per counter basket, one card job key per checkout
+import { activeOrderType, activeText, activeUsWords, activeWord, activeWordsIn } from '../lib/venueWords.js';   // 5.12.313: UK and US words
+import { activeTaxText } from '../lib/taxWords.js';   // 5.12.313: UK and US words
 
 // ─── Tip picker ───────────────────────────────────────────────────────────────
 
@@ -1071,7 +1073,7 @@ export default function CheckoutModal({ items, subtotal, service, deliveryFee = 
   const tellLateReward = (reward) => {
     if (!reward || lateRewardToldRef.current === reward) return;
     lateRewardToldRef.current = reward;
-    try { useStore.getState().showToast?.(lateRewardMessage(reward), 'error', 10000); } catch { /* the lock holds either way */ }
+    try { useStore.getState().showToast?.(activeWordsIn(lateRewardMessage(reward), ['bill']), 'error', 10000); } catch { /* the lock holds either way */ }
   };
   // The chosen reward that could not be applied (no eligible item on the order): staff apply
   // one by hand, the Card button does not wait for it, and it is not tried or mentioned again.
@@ -1367,7 +1369,7 @@ export default function CheckoutModal({ items, subtotal, service, deliveryFee = 
       // 25 Nov 2026: the code was typed, then Card was pressed before the server answered. The
       // reader already has its amount, so the code is not applied (and the card screen stays up:
       // the caller only goes back to the bill on ok). lib/payments/cardSendLock.js.
-      if (billLockedNow()) return { error: 'A card payment is out for this bill. Finish or cancel it, then enter the code again.' };
+      if (billLockedNow()) return { error: activeText('A card payment is out for this [[bill]]. Finish or cancel it, then enter the code again.') };
       if (data?.valid) {
         // `basket` rides on the held promo so the redeem records the same basket (store
         // redeemPromoCode reads it through promoRedeemBasket). Built by lib/promoBasis.js heldPromo.
@@ -1480,7 +1482,7 @@ export default function CheckoutModal({ items, subtotal, service, deliveryFee = 
         // the already-debited leg it is. paxGiftRef keeps it — Back retries the reversal.
         console.error('[checkout] gift card reversal FAILED:', r.error);
         applyGift(record);
-        try { useStore.getState().showToast?.('Could not restore the gift card — it is still applied to this bill.', 'error'); } catch {}
+        try { useStore.getState().showToast?.(activeText('Could not restore the gift card — it is still applied to this [[bill]].'), 'error'); } catch {}
       }
     } finally {
       reversingGiftRef.current = false;
@@ -2102,7 +2104,7 @@ export default function CheckoutModal({ items, subtotal, service, deliveryFee = 
 
   // The label prints the raw key, capitalised by CSS ('Takeaway'). A hyphenated key would
   // read 'Drive-thru', so only drive thru is mapped; nothing else changes.
-  const orderTypeLabel = orderType === 'drive-thru' ? 'Drive thru' : orderType;
+  const orderTypeLabel = orderType === 'drive-thru' ? 'Drive thru' : activeOrderType(orderType);   // 5.12.313: To go, Pickup at a US venue
   const contextLabel = isBarTab ? `Bar tab · ${tabName}`
     : tableId ? `${tableId.replace(/^[tbp]/,'')} · ${orderTypeLabel}${covers>1?` · ${covers} covers`:''}`
     : orderTypeLabel;
@@ -2129,7 +2131,7 @@ export default function CheckoutModal({ items, subtotal, service, deliveryFee = 
           <div style={{ fontSize:14, lineHeight:1.5, color:'var(--t2)' }}>{vatGate.message}</div>
           <div style={{ display:'flex', gap:10, justifyContent:'flex-end' }}>
             <button className="btn btn-ghost" onClick={onClose}>Close</button>
-            <button className="btn btn-primary" disabled={vatRetrying} onClick={retryVatRates}>{vatRetrying ? 'Loading VAT rates…' : 'Try again'}</button>
+            <button className="btn btn-primary" disabled={vatRetrying} onClick={retryVatRates}>{vatRetrying ? activeTaxText('Loading VAT rates…') : 'Try again'}</button>
           </div>
         </div>
       </div>
@@ -2156,7 +2158,7 @@ export default function CheckoutModal({ items, subtotal, service, deliveryFee = 
               {money(readerPaidMajor)} already paid on the card reader — taking the remaining {money(leftToPay)}
             </div>
             <div style={{ fontSize:compact?11:12, color:'var(--wrn,#856404)', marginTop:2 }}>
-              The full {money(total)} bill is shown below. Card, cash and gift card all take the
+              The full {money(total)} {activeWord('bill')} is shown below. Card, cash and gift card all take the
               remainder only, and the receipt covers the whole table.
             </div>
           </div>
@@ -2325,7 +2327,7 @@ export default function CheckoutModal({ items, subtotal, service, deliveryFee = 
                   </>
                 ) : (
                   <div style={{ display:'flex', justifyContent:'space-between', fontSize:13, color:'var(--t3)', marginBottom: hasTax ? 2 : 5 }}>
-                    <span>Subtotal{hasTax ? ' (incl. VAT)' : ''}</span>
+                    <span>Subtotal{hasTax ? activeTaxText(' (incl. VAT)') : ''}</span>
                     <span style={{ fontFamily:'var(--font-mono)' }}>{money(subtotal)}</span>
                   </div>
                 )}
@@ -2582,7 +2584,7 @@ export default function CheckoutModal({ items, subtotal, service, deliveryFee = 
                 title={splitWithReader
                   ? 'This table was part-paid on the card reader — take the remainder here in one payment, or finish it on the reader.'
                   : splitWithBookingCredit
-                    ? 'This booking carries prepaid or deposit money that comes off the whole bill at close. Take the remainder here in one payment instead of splitting.'
+                    ? activeText('This booking carries prepaid or deposit money that comes off the whole [[bill]] at close. Take the remainder here in one payment instead of splitting.')
                     : undefined}
                 style={{
                   flex:1, minWidth:0, padding:'12px 8px', borderRadius:13, fontFamily:'inherit',
@@ -2642,7 +2644,7 @@ export default function CheckoutModal({ items, subtotal, service, deliveryFee = 
                     { jobId: paxJob?.id, sentDueMinor: paxJob?.due_minor, bookedCardMinor: toMinor(grand), checkId: checkIdRef.current });
                   try {
                     useStore.getState().showToast?.(
-                      `Check this sale: the card machine was asked for ${money(Number(paxJob?.due_minor) / 100)} and the bill says ${money(grand)}. Tell a manager.`,
+                      activeText(`${activeUsWords() ? 'Look at' : 'Check'} this sale: the card machine was asked for ${money(Number(paxJob?.due_minor) / 100)} and the [[bill]] says ${money(grand)}. Tell a manager.`),
                       'error', 15000);
                   } catch { /* the sale is still booked below */ }
                 }

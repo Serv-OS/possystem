@@ -28,6 +28,7 @@ import { withPaymentBusy } from '../paymentBusy';
 // 30 Sep 2026: a separate hold for a kick still running after the send returned (see kickRace.js).
 import { holdPaymentBusy } from '../paymentBusy';
 import { raceKick, settleKick } from './kickRace';
+import { activeText } from '../venueWords.js';   // 5.12.313: UK and US words
 
 const FUNCTIONS_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1`;
 const LS_KEY = 'rpos-terminal-jobs';
@@ -388,7 +389,7 @@ async function sendTerminalJob(p) {
 
     if (e.jobStatus === 'approved') {
       const err = new Error(
-        'This bill has already been paid on the card machine. '
+        activeText('This [[bill]] has already been paid on the card machine. ')
         + 'Do NOT take payment again — refund it instead if that is what you meant.');
       err.code = 'ALREADY_PAID';
       err.jobStatus = 'approved';

@@ -14,6 +14,7 @@ import { ruleSentence } from '../../lib/discountWords';
 import SegmentDiscounts from './discounts/SegmentDiscounts';
 // v5.11.92 (20261023a): what a preset is for (Staff, Comp, Loyalty), shared with the till and SyncBridge.
 import { DISCOUNT_KIND_LABELS, DISCOUNT_KIND_HELP, DISCOUNT_KIND_NOT_SAVED, cleanDiscountKind } from '../../lib/discountKinds';
+import { activeText } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 /* ── Style constants (match TaxManager / LocationSettings pattern) ────────── */
 const S = {
@@ -311,7 +312,7 @@ function RuleForm({ rule, categories, onSave, onCancel }) {
       <div style={{ marginBottom:14 }}>
         <label style={S.label}>Rule name</label>
         <input style={S.input} value={form.name} onChange={e => f('name', e.target.value)}
-          placeholder={isBundle ? `e.g. Lunch deal: starter + main + drink ${currencySymbol()}15` : isAll ? 'e.g. 6 donuts, 15% off all 6' : 'e.g. Buy 2 pizzas get 3rd 50% off'} />
+          placeholder={isBundle ? activeText(`e.g. Lunch deal: [[starter]] + [[main]] + drink ${currencySymbol()}15`) : isAll ? 'e.g. 6 donuts, 15% off all 6' : 'e.g. Buy 2 pizzas get 3rd 50% off'} />
       </div>
 
       {/* Rule type selector */}

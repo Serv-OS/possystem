@@ -31,6 +31,8 @@ import { useEffect, useState } from 'react';
 import { supabase, platformSupabase, getActiveLocationSync } from '../../lib/supabase';
 import { saveReaderSettingsWithFallback } from '../../lib/readerSettingsClient';
 import { Icon } from '../../components/ServOSIcons';
+import { activeText, activeUsWords, activeWord } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
+import { localeDateString } from '../../lib/venueDates.js';   // 5.12.313: the venue's way
 
 const S = {
   card:    { background:'var(--bg1)', border:'1px solid var(--bdr)', borderRadius:14, padding:24, marginBottom:20 },
@@ -61,7 +63,7 @@ function onlineState(lastSeenAt) {
   if (mins < 60) return { online:false, text:`Last seen ${mins}m ago` };
   const hrs = Math.round(mins / 60);
   if (hrs < 48) return { online:false, text:`Last seen ${hrs}h ago` };
-  return { online:false, text:`Last seen ${new Date(lastSeenAt).toLocaleDateString()}` };
+  return { online:false, text:`Last seen ${activeUsWords() ? localeDateString(new Date(lastSeenAt), { day: 'numeric', month: 'short', year: 'numeric' }) : new Date(lastSeenAt).toLocaleDateString()}` };
 }
 
 // v5.5.838: the tip shape written onto terminal_devices.tip_config.
@@ -281,7 +283,7 @@ export default function PaxTerminals() {
       <div style={{ ...S.h2, display:'flex', alignItems:'center', gap:6 }}><Icon name="receipt" size={15} />Terminals running the ServOS app</div>
       <div style={S.desc}>
         Card terminals that run our own app on their own screen. The terminal shows a pairing code,
-        type it in below. Once paired it can pull up an open table, take the whole bill and close it,
+        type it in below. Once paired it can pull up an open table, take the whole {activeWord('bill')} and close it,
         and a POS can send a payment straight to it.
         <br />
         Readers that run their own payment software, such as the AMS1, have no code to
@@ -644,7 +646,7 @@ function TerminalSettings({ terminal, posDevices, locationId, platformLocId, ven
           terminal&apos;s home screen.
         </div>
         {[
-          ['table_pay',    'Table Pay',      'Staff pick an open table on the terminal and take the whole bill.'],
+          ['table_pay',    'Table Pay',      activeText('Staff pick an open table on the terminal and take the whole [[bill]].')],
           ['manual',       'Manual payment', 'Staff type an amount on the terminal.'],
           ['pos_dispatch', 'Send from POS',  'A POS pushes a payment to this terminal from its checkout screen.'],
         ].map(([key, title, help]) => (

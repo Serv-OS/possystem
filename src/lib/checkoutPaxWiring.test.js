@@ -81,7 +81,7 @@ test('staff wording: Sending to the card machine…, and the card screen says th
   assert.ok(co.includes("{paxBusy ? 'Sending to the card machine…' : holdCard ? 'Applying the reward…' : 'Card'}"));
   const px = read('../surfaces/PaxTerminal.jsx');
   assert.ok(px.includes("sub: 'Customer is paying on the card machine. Keep this screen open, it finishes by itself.'"));
-  assert.ok(px.includes("{cancelBusy ? 'Cancelling…' : 'Cancel payment'}"));
+  assert.ok(px.includes("{cancelBusy ? activeText('[[Cancelling]]…') : 'Cancel payment'}"));
   // No em or en dashes as punctuation in the new copy.
   for (const line of [
     'Sending to the card machine…',

@@ -23,6 +23,7 @@ import { salesBreakdown, tendersByPlace, placeSplit } from '../../lib/salesBreak
 import { paymentRows, paymentLabel } from '../../lib/paymentMethodRows.js';
 import { shiftWindowChecks, awayFromTills, closeDayTotals } from '../../lib/eodPayments.js';
 import { fetchClosedChecksRange } from '../../lib/db';
+import { activeText, activeWord } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 // 5.12.46: labels come from the venue's own notes and coins (lib/cashDenominations.js).
 
@@ -194,7 +195,7 @@ export default function EODClose() {
 
   const handleClose = async () => {
     if (!readyToClose || busy) return;
-    if (!confirm(`Close the day? This finalises ${totals.checks} checks, ${fmt(totals.revenue)} revenue, and closes the shift. Any open orders will carry over.`)) return;
+    if (!confirm(activeText(`Close the day? This [[finalises]] ${totals.checks} checks, ${fmt(totals.revenue)} revenue, and closes the shift. Any open orders will carry over.`))) return;
     setBusy(true);
     try {
       const report = {
@@ -215,7 +216,7 @@ export default function EODClose() {
         generatedAt: new Date().toISOString(),
       };
       const res = await finaliseShift?.({ zReport: report });
-      if (res) showToast?.('Day closed. The shift is finalised', 'success');
+      if (res) showToast?.(activeText('Day closed. The shift is [[finalised]]'), 'success');
     } catch (err) {
       showToast?.('Close day failed: ' + (err?.message || err), 'error');
     } finally {
@@ -227,7 +228,7 @@ export default function EODClose() {
   if (!currentShift) {
     return (
       <Page>
-        <Title title="Close day" sub="Finalise the current shift and archive the day's numbers." />
+        <Title title="Close day" sub={activeText("[[Finalise]] the current shift and archive the day's numbers.")} />
         <EmptyCard icon="✓" title="No open shift" body="There's nothing to close right now. A shift will open automatically when a POS terminal starts trading." />
       </Page>
     );
@@ -346,7 +347,7 @@ export default function EODClose() {
         <div>
           <div style={{ fontSize:17, fontWeight:700, color:'var(--t1)' }}>Ready to close</div>
           <div style={{ fontSize:15, color:'var(--t3)', marginTop:3 }}>
-            Every drawer has been cashed up. Closing now will finalise {totals.checks} checks at {fmt(totals.revenue)}. Any open orders carry over to tomorrow.
+            Every drawer has been cashed up. Closing now will {activeWord('finalise')} {totals.checks} checks at {fmt(totals.revenue)}. Any open orders carry over to tomorrow.
           </div>
         </div>
         <button

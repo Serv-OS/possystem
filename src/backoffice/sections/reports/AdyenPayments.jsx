@@ -24,6 +24,7 @@ import { toCsv, downloadCsv } from './_csv';
 import { money, getActiveCurrencyCode } from '../../../lib/currency';
 import { zoneOr } from '../../../lib/venueDates';
 import { formatVenueWhen, formatVenueCsvWhen, venueZoneLabel } from '../../../lib/payments/venueTime';
+import { activeWord } from '../../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const PAGE_SIZE = 50;
 
@@ -50,7 +51,7 @@ function statusOf(p) {
   if (code === 'REFUND_FAILED' && refunded <= 0) return { label: 'Refund failed', color: 'var(--red)' };
   if (refunded > 0 && amount > 0 && refunded >= amount) return { label: 'Refunded', color: 'var(--t2)' };
   if (refunded > 0) return { label: 'Partly refunded', color: 'var(--amb,#e8a020)' };
-  if (code === 'CANCELLATION') return { label: 'Cancelled', color: 'var(--t2)' };
+  if (code === 'CANCELLATION') return { label: activeWord('Cancelled'), color: 'var(--t2)' };
   if (p.success === true) return { label: 'Paid', color: 'var(--grn)' };
   return { label: code || '—', color: 'var(--t3)' };
 }

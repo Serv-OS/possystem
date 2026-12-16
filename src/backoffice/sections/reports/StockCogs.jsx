@@ -13,6 +13,7 @@ import { TabBar, Segmented, EmptyLine } from '../stock/stockUi';
 import { BarRow } from './_charts';
 import { useExportFlow } from './ExportStatus';
 import { col, withSites, siteNameOf, toggleSort, sortLoaded, notesOf, overrideValue, groupRows, weekWords, fmtPct, initialPick } from '../../../lib/stock/reportView.js';
+import { activeText, activeWordsIn } from '../../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const TITLE = 'Cost of sales and GP';
 const SUB = 'Theoretical cost from the recipes at the cost on the day; actual cost from opening stock, purchases and transfers to closing stock. Loyalty, staff and comps on their own line.';
@@ -21,7 +22,7 @@ const GP_COLS = [
   col('sales_net', 'Sales', 'money'), col('theo_cost', 'Theoretical cost', 'money'), col('theo_pct', 'Theo %', 'pct'),
   col('actual_cost', 'Actual cost', 'money', { hint: 'needs counts' }), col('actual_pct', 'Actual %', 'pct'),
   col('gp_pct_theo', 'GP % theo', 'pct'), col('gp_pct_actual', 'GP % actual', 'pct'),
-  col('labour', 'Labour', 'money'), col('_labour_pct', 'Labour %', 'text'), col('flash_gp_pct', 'Flash GP %', 'pct', { hint: 'GP actual less labour' }),
+  col('labour', 'Labour', 'money'), col('_labour_pct', 'Labour %', 'text'), col('flash_gp_pct', 'Flash GP %', 'pct', { get hint() { return activeText('GP actual less [[labour]]'); } }),
 ];
 const COMPS_COLS = [
   col('sales_net', 'Sales', 'money'), col('comps_cost', 'Loyalty, staff and comps', 'money'), col('loyalty_cost', 'Loyalty', 'money'),
@@ -59,7 +60,7 @@ export default function StockCogs({ orgId, sites, siteById, range, compare, layo
   const share = () => onShare?.({ ...opts, tab });
 
   const nameOf = (id) => siteNameOf(meta, siteById, id);
-  const shownTotals = (totals || []).map((t) => ({ ...t, _labour_pct: t.labour_pct == null ? (t.location_id == null ? '' : 'No labour data') : fmtPct(t.labour_pct) }));
+  const shownTotals = (totals || []).map((t) => ({ ...t, _labour_pct: t.labour_pct == null ? (t.location_id == null ? '' : activeText('No [[labour]] data')) : fmtPct(t.labour_pct) }));
   const shownRows = withSites(rows, meta, siteById).map((r) => ({
     ...r,
     _type: TYPE_WORDS[r.type] || r.type || '',
@@ -91,7 +92,7 @@ export default function StockCogs({ orgId, sites, siteById, range, compare, layo
               <SiteTotalsTable meta={meta} totals={shownTotals} columns={COMPS_COLS} layout={layout} then={then?.totals || null} thenLoaded={thenLoaded} compare={compare} />
             </>
           ) : (
-            <SiteTotalsTable meta={meta} totals={shownTotals} columns={GP_COLS} layout={layout} rag={RAG} then={then?.totals || null} thenLoaded={thenLoaded} compare={compare} />
+            <SiteTotalsTable meta={meta} totals={shownTotals} columns={GP_COLS.map((c) => ({ ...c, label: activeWordsIn(c.label, ['labour']) }))} layout={layout} rag={RAG} then={then?.totals || null} thenLoaded={thenLoaded} compare={compare} />
           )}
 
           {tab === 'type' && (

@@ -26,6 +26,7 @@ import { PRICE_TYPE_WORDS, TAX_TYPE_WORDS } from './msmWords.js';
 // 5.12.57 (US basics, batch 6): the words name the venue's own tax (VAT at a UK venue, as before;
 // tax at a US one). The Back Office's own venue: lib/taxWords.js activeTaxWords.
 import { activeTaxWords } from '../taxWords.js';
+import { activeText } from '../venueWords.js';   // 5.12.313: UK and US words
 // "Zero Rate" stays "Zero Rate"; "VAT" becomes "VAT rate" (never "Zero Rate rate").
 const rateName = (name) => (!name ? 'matching rate' : /\brate$/i.test(String(name).trim()) ? String(name).trim() : `${String(name).trim()} rate`);
 
@@ -68,7 +69,7 @@ export function shownTaxTypes(central) {
 export function groupTypeFallback(product, ch) {
   const def = product?.default_channels || {};
   const base = num(product?.default_price);
-  if (ch === 'driveThru' && num(def.takeaway) != null) return { value: num(def.takeaway), words: `Blank uses the Takeaway price, ${money2(def.takeaway)}` };
+  if (ch === 'driveThru' && num(def.takeaway) != null) return { value: num(def.takeaway), words: activeText(`Blank uses the [[Takeaway]] price, ${money2(def.takeaway)}`) };
   return { value: base, words: base == null ? 'Blank uses the Standard price' : `Blank uses the Standard price, ${money2(base)}` };
 }
 
@@ -84,7 +85,7 @@ export function siteTypeFallback(product, ps, ch, siteStandard = undefined) {
   const def = product?.default_channels || {};
   let from = 'the Standard price';
   if (num(def[ch]) != null) from = `the group's ${PRICE_TYPE_WORDS[ch]} price`;
-  else if (ch === 'driveThru' && (num(site.channel_prices?.takeaway) != null || num(def.takeaway) != null)) from = 'the Takeaway price';
+  else if (ch === 'driveThru' && (num(site.channel_prices?.takeaway) != null || num(def.takeaway) != null)) from = activeText('the [[Takeaway]] price');
   return { value: v, words: v == null ? `Blank uses ${from}` : `Blank uses ${from}, ${money2(v)}` };
 }
 

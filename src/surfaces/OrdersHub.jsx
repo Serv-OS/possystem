@@ -49,6 +49,8 @@ import { qrCloseTax, qrTabService, qrTabDealLines, qrGrossSubtotal } from '../li
 import { taxCtxHasConfig } from '../lib/taxCompute';
 import { confirmLinkBeforeCard } from '../lib/deviceLink';
 import { holdPaymentBusy } from '../lib/paymentBusy';
+import { activeText, activeUsWords, activeWord } from '../lib/venueWords.js';   // 5.12.313: UK and US words
+import { localeTimeString, storedTime } from '../lib/venueDates.js';   // 5.12.313: the venue's way
 
 // Inline icon before text
 const ICON_INLINE = { display:'inline-block', verticalAlign:'-2px', marginRight:4 };
@@ -59,8 +61,8 @@ const FILTER_TABS = [
   { id:'table',      label:'Tables',      icon:'⬚',  color:'#3b82f6' },
   { id:'bar',        label:'Bar tabs',    icon:'cocktail',  color:'#a855f7' },
   { id:'dine-in',    label:'Counter',     icon:'tag',  color:'#22d3ee' },
-  { id:'takeaway',   label:'Takeaway',    icon:'takeaway',  color:'#e8a020' },
-  { id:'collection', label:'Collection',  icon:'package',  color:'#22c55e' },
+  { id:'takeaway',   get label() { return activeWord('Takeaway'); },    icon:'takeaway',  color:'#e8a020' },
+  { id:'collection', get label() { return activeWord('Collection'); },  icon:'package',  color:'#22c55e' },
   { id:'delivery',   label:'Delivery',    icon:'scooter',  color:'#ef4444' },
   // Drive thru (16 Sep 2026): pink, the one hue none of the six tabs above use. The tab is
   // rendered only where the till's profile enables drive thru or a drive thru order exists.
@@ -81,9 +83,9 @@ const Q_STATUS = {
   received:  { label:'Received',  color:'#3b82f6' },
   prep:      { label:'In prep',   color:'#e8a020' },
   ready:     { label:'Ready ✓',   color:'#22c55e' },
-  collected: { label:'Collected', color:'#888780' },
+  collected: { get label() { return activeWord('Collected'); }, color:'#888780' },
   paid:      { label:'Paid',      color:'#888780' },
-  cancelled: { label:'Cancelled', color:'#ef4444' },
+  cancelled: { get label() { return activeWord('Cancelled'); }, color:'#ef4444' },
 };
 const DONE_STATUSES = ['collected', 'paid', 'cancelled'];
 
@@ -455,7 +457,7 @@ export default function OrdersHub() {
       return;
     }
     if (next === 'collected' && !isOrderPaid(o)) {
-      showToast(`Take payment for ${shortOrderRef(o.ref)} before marking collected`, 'info');
+      showToast(activeText(`Take payment for ${shortOrderRef(o.ref)} before marking [[collected]]`), 'info');
       openOrder(o);
       return;
     }
@@ -663,12 +665,12 @@ export default function OrdersHub() {
     const willOverage = tab.preAuthAmount > 0 && finalTotal > tab.preAuthAmount;
     if (willOverage) {
       if (!confirm(
-        `Bill is ${money(finalTotal)} but only ${money(tab.preAuthAmount)} was pre-authorised.\n\n`
+        activeText(`[[Bill]] is ${money(finalTotal)} but only ${money(tab.preAuthAmount)} was [[pre-authorised]].\n\n`)
         + `Only ${money(tab.preAuthAmount)} can be captured. The ${money((finalTotal - tab.preAuthAmount))} shortfall must be collected via terminal or cash.\n\nProceed?`
       )) return;
     } else if (!confirm(
       (surcharge > 0
-        ? `Close Table ${tab.tableLabel}? Bill ${money(tab.total)} + surcharge ${money(surcharge)} (${surchargeReason}) = ${money(finalTotal)} captured.`
+        ? (`Close Table ${tab.tableLabel}? ${activeUsWords() ? 'Check total' : 'Bill'} ${money(tab.total)} + surcharge ${money(surcharge)} (${surchargeReason}) = ${money(finalTotal)} captured.`)
         : `Close Table ${tab.tableLabel} (${tab.rows.length} round${tab.rows.length === 1 ? '' : 's'}) and charge ${money(finalTotal)}?`)
       + (tab.preAuthAmount > finalTotal
         ? `\n\nNOTE: customer's card was HELD for ${money(tab.preAuthAmount)} when the tab opened. We capture ${money(finalTotal)} now; the remaining ${money((tab.preAuthAmount - finalTotal))} hold is released by their bank in 1–7 days. Customer's bank statement may briefly show both — this is normal.`
@@ -891,13 +893,13 @@ export default function OrdersHub() {
     const preAuth = Number(o.customer?.pre_auth_amount || 0);
     if (preAuth > 0 && finalTotal > preAuth) {
       if (!confirm(
-        `WARNING: bill is ${money(finalTotal)} but only ${money(preAuth)} was pre-authorised.\n\n`
+        activeText(`WARNING: [[bill]] is ${money(finalTotal)} but only ${money(preAuth)} was [[pre-authorised]].\n\n`)
         + `Only ${money(preAuth)} will be captured. The ${money((finalTotal - preAuth))} shortfall must be collected separately.\n\n`
         + `Proceed?`
       )) return;
     } else if (!confirm(
       surcharge > 0
-        ? `Close this tab? Bill ${money(Number(o.total || 0))} + surcharge ${money(surcharge)} (${surchargeReason}) = ${money(finalTotal)} charged.`
+        ? (`Close this tab? ${activeUsWords() ? 'Check total' : 'Bill'} ${money(Number(o.total || 0))} + surcharge ${money(surcharge)} (${surchargeReason}) = ${money(finalTotal)} charged.`)
         : `Close this tab and charge ${money(finalTotal)} to the customer's card?`
     )) return;
 
@@ -1224,7 +1226,7 @@ export default function OrdersHub() {
               </Section>
             )}
             {queueOrders.length > 0 && (
-              <Section title={driveThruOn ? 'Walk-in / Takeaway / Drive thru / Delivery' : 'Walk-in / Takeaway / Delivery'} icon="tag" color="#22d3ee" count={queueOrders.length}>
+              <Section title={driveThruOn ? activeText('Walk-in / [[Takeaway]] / Drive thru / Delivery') : activeText('Walk-in / [[Takeaway]] / Delivery')} icon="tag" color="#22d3ee" count={queueOrders.length}>
                 <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(280px,1fr))', gap:10 }}>
                   {queueOrders.map(o => <OrderCard key={o.id} order={o} onAdvance={()=>advance(o)} onAccept={()=>acceptHubrise(o)} onAcceptDelay={(mins)=>acceptHubriseDelay(o, mins)} onReject={()=>rejectHubrise(o)} onOpen={()=>openOrder(o)} onVoid={()=>setVoidOrder(o)} onForceClose={()=>forceCloseTab(o)} closingTab={closingTabRef === o.ref} knownIds={knownIds}/>)}
                 </div>
@@ -1262,7 +1264,7 @@ export default function OrdersHub() {
                 (card titles, the header above, toasts) is the short form. */}
             <div style={{ fontSize:12, color:'var(--t3)', marginBottom:12 }}>
               {viewOrder.ref} · {ezcaterBadge(viewOrder) || cateringChannelLabel(viewOrder) || viewOrder.channel}
-              {viewOrder.customer?.event_date ? ` · ${viewOrder.customer.event_date}${(viewOrder.customer?.event_time || viewOrder.collectionTime) ? ` at ${viewOrder.customer.event_time || viewOrder.collectionTime}` : ''}` : ''}
+              {viewOrder.customer?.event_date ? ` · ${viewOrder.customer.event_date}${(viewOrder.customer?.event_time || viewOrder.collectionTime) ? ` at ${storedTime(viewOrder.customer.event_time || viewOrder.collectionTime)}` : ''}` : ''}
             </div>
             {ezcaterFlagText(viewOrder) && <div style={{ fontSize:12.5, fontWeight:800, color:'#ef4444', marginBottom:10 }}><Icon name="warn" size={13} style={ICON_INLINE} />{ezcaterFlagText(viewOrder)}</div>}
             {isAwaitingEzcaterAcceptance(viewOrder) && <div style={{ fontSize:12.5, fontWeight:700, color:'#f59e0b', marginBottom:10 }}>{AWAITING_LABEL}: it will not go to the kitchen until ezCater accepts it.</div>}
@@ -1280,11 +1282,11 @@ export default function OrdersHub() {
                 {/* Expected collection / delivery time so staff know when it's needed. */}
                 {(() => {
                   const raw = viewOrder._raw || {};
-                  const ct = viewOrder.whenLabel || viewOrder.collectionTime || raw.collection_time || null;
+                  const ct = storedTime(viewOrder.whenLabel) || storedTime(viewOrder.collectionTime || raw.collection_time) || null;
                   const asap = viewOrder.isASAP ?? raw.is_asap;
                   if (!ct && !asap) return null;
                   const isDel = viewOrder.channel === 'delivery' || raw.type === 'delivery' || viewOrder.customer.delivery_mode != null;
-                  return <div style={{ color:'var(--t3)', marginTop:2 }}><Icon name="clock" size={13} style={ICON_INLINE} />{isDel ? 'Deliver' : 'Collect'}: {asap ? `ASAP${ct ? ` (ready ~${ct})` : ''}` : (ct || '—')}</div>;
+                  return <div style={{ color:'var(--t3)', marginTop:2 }}><Icon name="clock" size={13} style={ICON_INLINE} />{isDel ? 'Deliver' : activeUsWords() ? 'Pickup' : 'Collect'}: {asap ? `ASAP${ct ? ` (ready ~${ct})` : ''}` : (ct || '—')}</div>;
                 })()}
               </div>
             )}
@@ -1337,7 +1339,7 @@ export default function OrdersHub() {
               const label = hasRow ? statusLabel(st) : (isScheduledOrder ? 'Scheduled' : 'Not sent to a courier yet');
               const color = hasRow ? statusColor(st) : (isScheduledOrder ? '#a855f7' : '#888780');
               const canSend = !hasRow || st === 'failed';        // never re-dispatch a canceled order
-              const readyTime = viewOrder.whenLabel || viewOrder.collectionTime || viewOrder._raw?.collection_time || null;
+              const readyTime = storedTime(viewOrder.whenLabel) || storedTime(viewOrder.collectionTime || viewOrder._raw?.collection_time) || null;
               const legRow = (leg) => (
                 <div style={{ display:'flex', justifyContent:'space-between', fontSize:12.5, padding:'2px 0' }}>
                   <span style={{ color:'var(--t3)' }}>{leg.label}</span>
@@ -1374,7 +1376,7 @@ export default function OrdersHub() {
                       {delDetail.events.map((ev, i) => (
                         <div key={ev.event_id || i} style={{ display:'flex', justifyContent:'space-between', fontSize:12, color:'var(--t3)', padding:'1px 0' }}>
                           <span>{statusLabel(ev.status)}</span>
-                          <span>{ev.received_at ? new Date(ev.received_at).toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' }) : '—'}</span>
+                          <span>{ev.received_at ? localeTimeString(new Date(ev.received_at), { hour:'2-digit', minute:'2-digit' }) : '—'}</span>
                         </div>
                       ))}
                     </div>
@@ -1408,7 +1410,7 @@ export default function OrdersHub() {
                 <button onClick={() => setPaymentCheckOrder(viewOrder)} style={{ marginTop:8, padding:'8px 12px', borderRadius:8, background:'#f59e0b', border:'none', color:'#0b0c10', fontWeight:800, fontSize:12, cursor:'pointer', fontFamily:'inherit' }}>Check payment</button>
               </div>
             ) : (
-              <div style={{ fontSize:11, color:'var(--t3)', marginTop:8 }}>Already paid{viewOrder.paymentMethod ? ` · ${viewOrder.paymentMethod}` : ''}. Advance it from its card (prep → ready → collected).</div>
+              <div style={{ fontSize:11, color:'var(--t3)', marginTop:8 }}>Already paid{viewOrder.paymentMethod ? ` · ${viewOrder.paymentMethod}` : ''}. Advance it from its card (prep → ready → {activeWord('collected')}).</div>
             )}
             <button onClick={() => { setViewOrder(null); setDelDetail(null); }} style={{ width:'100%', marginTop:12, padding:12, borderRadius:10, background:'var(--bg2)', border:'1px solid var(--bdr)', color:'var(--t1)', fontWeight:700, cursor:'pointer', fontFamily:'inherit' }}>Close</button>
           </div>
@@ -1599,14 +1601,14 @@ function OrderCardInner({ order, onAdvance, onAccept, onAcceptDelay, onReject, o
 
   let statusText  = qs.label;
   let statusColor = qs.color;
-  if (order.status === 'bill_req')  { statusText = 'Bill req.';    statusColor = '#ef4444'; }
+  if (order.status === 'bill_req')  { statusText = activeText('[[Bill]] req.');    statusColor = '#ef4444'; }
   if (order.status === 'ordering')  { statusText = 'Building…';    statusColor = '#888780'; }
   if (order.status === 'scheduled') {
     // v4.6.61: dedicated label + colour for orders parked awaiting their fire time
     const fireAt = order._raw?.scheduledFireAt;
     if (fireAt) {
       const t = new Date(fireAt);
-      statusText = `Fires ${t.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+      statusText = `Fires ${localeTimeString(t, { hour: '2-digit', minute: '2-digit' })}`;
     } else {
       statusText = 'Scheduled';
     }
@@ -1675,7 +1677,7 @@ function OrderCardInner({ order, onAdvance, onAccept, onAcceptDelay, onReject, o
             {order.server  && <span style={{ fontSize:10, color:'var(--t3)' }}><Icon name="user" size={11} style={ICON_INLINE} />{order.server}</span>}
             {order.covers  && <span style={{ fontSize:10, color:'var(--t3)' }}><Icon name="users" size={11} style={ICON_INLINE} />{order.covers}</span>}
             {el            && <span style={{ fontSize:10, color:'var(--t4)' }}><Icon name="clock" size={11} style={ICON_INLINE} />{el}</span>}
-            {order.collectionTime && <span style={{ fontSize:10, fontWeight:700, color:'var(--acc)' }}>{order.isASAP ? <><Icon name="bolt" size={11} style={ICON_INLINE} />ASAP</> : <><Icon name="clock" size={11} style={ICON_INLINE} />{order.whenLabel || order.collectionTime}</>}</span>}
+            {order.collectionTime && <span style={{ fontSize:10, fontWeight:700, color:'var(--acc)' }}>{order.isASAP ? <><Icon name="bolt" size={11} style={ICON_INLINE} />ASAP</> : <><Icon name="clock" size={11} style={ICON_INLINE} />{storedTime(order.whenLabel || order.collectionTime)}</>}</span>}
           </div>
         </div>
         <span style={{ fontSize:10, fontWeight:700, padding:'3px 8px', borderRadius:12, background:`${statusColor}18`, color:statusColor, border:`1px solid ${statusColor}40`, whiteSpace:'nowrap', flexShrink:0 }}>

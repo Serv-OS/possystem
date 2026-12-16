@@ -21,6 +21,8 @@ import { Icon } from '../../components/ServOSIcons';
 // 5.12.123 Combos: a Combo rung up on the main POS can be opened here. Its lines say what they are,
 // a pick shows no 0.00, and the quantity buttons are left off (a Combo is rung up one at a time).
 import { lineShow, isComboLine, displayOrder } from '../../lib/combo.js';
+import { activeText, activeWord } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
+import { activeTaxText } from '../../lib/taxWords.js';   // 5.12.313: UK and US words
 
 // 19 Oct 2026 (v5.11.78, channel parity): the cart shows, prints and MTender charges ONE bill, the
 // till's own (store.getPOSTotals, payments/checkTotals.computeCheckTotals): item discounts of
@@ -64,7 +66,7 @@ export default function MCartSheet({ onClose, onSend, onSendAndPay, onAddMore })
     // doing this before any await keeps the perceived response under 100ms.
     try { navigator.vibrate?.(8); } catch {}
     setPrinting(true);
-    showToast?.('Sending bill to printer…', 'info');
+    showToast?.(activeText('Sending [[bill]] to printer…'), 'info');
     // Auto-clear the "printing" flag after 800ms so the button re-enables
     // even if the background print takes longer. The optimistic toast (and
     // any subsequent success / error toast) covers the user-visible state.
@@ -117,11 +119,11 @@ export default function MCartSheet({ onClose, onSend, onSendAndPay, onAddMore })
         } else if (!result?.ok) {
           showToast?.(`Print failed: ${result?.error || 'no printer mapped'}`, 'error');
         } else if (result.transport === 'browser') {
-          showToast?.('Bill opened in browser print dialog', 'info');
+          showToast?.(activeText('[[Bill]] opened in browser print dialog'), 'info');
         } else if (result.transport === 'queued') {
-          showToast?.('Bill queued — printing on counter printer', 'success');
+          showToast?.(activeText('[[Bill]] queued — printing on counter printer'), 'success');
         } else {
-          showToast?.('Bill sent to printer ✓', 'success');
+          showToast?.(activeText('[[Bill]] sent to printer ✓'), 'success');
         }
       } catch (e) {
         showToast?.(`Print failed: ${e?.message || e}`, 'error');
@@ -147,7 +149,7 @@ export default function MCartSheet({ onClose, onSend, onSendAndPay, onAddMore })
       };
     }
     const labelMap = {
-      'takeaway':'Takeaway', 'collection':'Collection', 'delivery':'Delivery', 'dine-in':'Counter', 'drive-thru':'Drive thru',
+      'takeaway':activeWord('Takeaway'), 'collection':activeWord('Collection'), 'delivery':'Delivery', 'dine-in':'Counter', 'drive-thru':'Drive thru',
     };
     return {
       kind:'walkin', label: labelMap[orderType] || 'New order', sub: walkInOrder?.customer?.name || '',
@@ -255,7 +257,7 @@ export default function MCartSheet({ onClose, onSend, onSendAndPay, onAddMore })
             </div>
             {tax > 0 && (
               <div style={{ display:'flex', justifyContent:'space-between', paddingBottom:6, fontSize:11, color:'var(--t4)' }}>
-                <span>{taxExclusive ? `Tax` : `incl. VAT`}</span>
+                <span>{taxExclusive ? `Tax` : activeTaxText(`incl. VAT`)}</span>
                 <span style={{ fontFamily:'var(--font-mono)' }}>{taxExclusive ? `+${money(taxAdded)}` : money(tax)}</span>
               </div>
             )}
@@ -294,7 +296,7 @@ export default function MCartSheet({ onClose, onSend, onSendAndPay, onAddMore })
                 WebkitTapHighlightColor: 'transparent',
               }}
             >
-              {printing ? <><Icon name="clock" size={14} style={{ display:'inline-block', verticalAlign:'-2px', marginRight:4 }} />Sending…</> : printable.ok ? <><Icon name="receipt" size={14} style={{ display:'inline-block', verticalAlign:'-2px', marginRight:4 }} />Print bill</> : <><Icon name="receipt" size={14} style={{ display:'inline-block', verticalAlign:'-2px', marginRight:4 }} />No printer set</>}
+              {printing ? <><Icon name="clock" size={14} style={{ display:'inline-block', verticalAlign:'-2px', marginRight:4 }} />Sending…</> : printable.ok ? <><Icon name="receipt" size={14} style={{ display:'inline-block', verticalAlign:'-2px', marginRight:4 }} />Print {activeWord('bill')}</> : <><Icon name="receipt" size={14} style={{ display:'inline-block', verticalAlign:'-2px', marginRight:4 }} />No printer set</>}
             </button>
             <button onClick={onAddMore} style={{ ...Sx.btnGhost, flex:1 }}>+ Add items</button>
           </div>
@@ -424,8 +426,8 @@ function CourseGroupedItems({ items, onRemove, onInc, onDec, onActions }) {
 
   const courseLabel = (c) =>
     c === 0 ? 'Immediate' :
-    c === 1 ? 'Course 1 · Starters' :
-    c === 2 ? 'Course 2 · Mains' :
+    c === 1 ? activeText('Course 1 · [[Starters]]') :
+    c === 2 ? activeText('Course 2 · [[Mains]]') :
     c === 3 ? 'Course 3 · Desserts' :
     `Course ${c}`;
 

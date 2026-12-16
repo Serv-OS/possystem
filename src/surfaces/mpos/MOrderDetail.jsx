@@ -13,6 +13,7 @@ import MManagerPin, { getCachedManagerAuth } from './MManagerPin';
 import { Icon } from '../../components/ServOSIcons';
 // 5.12.123 Combos: a Combo shows with its picks under it and is refunded whole (lib/combo.js).
 import { displayOrder, lineShow, comboUids, isComboParent, COMBO_WORDS } from '../../lib/combo.js';
+import { localeString } from '../../lib/venueDates.js';   // 5.12.313: the venue's way
 
 export default function MOrderDetail({ check, onBack }) {
   const { closedChecks = [], refundCheck, printCustomerReceipt, locationConfig, showToast } = useStore();
@@ -311,7 +312,7 @@ export default function MOrderDetail({ check, onBack }) {
           <div style={Sx.hSub}>
             {live.tableLabel ? `${live.tableLabel} · ` : ''}
             {live.server || ''}
-            {live.closedAt ? ` · ${new Date(live.closedAt).toLocaleString('en-GB', { dateStyle:'medium', timeStyle:'short' })}` : ''}
+            {live.closedAt ? ` · ${localeString(new Date(live.closedAt), { dateStyle:'medium', timeStyle:'short' })}` : ''}
           </div>
         </div>
       </div>

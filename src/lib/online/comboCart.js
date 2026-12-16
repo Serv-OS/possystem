@@ -30,6 +30,7 @@ import { optionFacts } from '../comboLines.js';
 import {
   comboLinePlan, comboSteps, isComboPick, isComboParent, comboIdOf, picksFromLines, orderBlocks, cents,
 } from '../combo.js';
+import { activeWord } from '../venueWords.js';   // 5.12.313: UK and US words
 
 const listOf = (v) => (Array.isArray(v) ? v : []);
 const parentIdOf = (row) => row?.parent_id ?? row?.parentId ?? null;
@@ -110,8 +111,8 @@ export function customerComboContext({ item = null, rows = [], eightySixIds = []
       return s.remaining - (held.get(id) || 0);
     },
     soldAs: (row) => isSoldAs(row, orderType, rowsById),
-    notSoldWords: (row) => notSoldAsWords(row, orderType),
-    notSoldShort: () => { const k = soldAsKey(orderType); return k ? `Not for ${SOLD_AS_WORDS[k]}` : 'Not available'; },
+    notSoldWords: (row) => notSoldAsWords(row, orderType, activeWord),
+    notSoldShort: () => { const k = soldAsKey(orderType); return k ? `Not for ${activeWord(SOLD_AS_WORDS[k])}` : 'Not available'; },
     hiddenHere: (row) => optionHiddenOn(row, screen, fulfilment),   // 5.12.129: the kiosk reads its own Shows on
     requiresAnswers: (row) => factsOf(row).requiresAnswers,
     hasOptions: (row) => factsOf(row).hasOptions,

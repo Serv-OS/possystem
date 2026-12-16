@@ -34,6 +34,8 @@ import { resolveItemPrice, variantFromPrice, refusesNoPriceLine } from '../lib/m
 import { resolveActiveMenu } from '../lib/menus/resolveActiveMenu';
 import { compareMenuItems } from '../lib/menuItemOrder.js';
 import { Icon, EmojiIcon } from '../components/ServOSIcons';
+import { activeText, activeWord } from '../lib/venueWords.js';   // 5.12.313: UK and US words
+import { localeTimeString } from '../lib/venueDates.js';   // 5.12.313: the venue's way
 
 const CAT_META = {
   quick:    { icon:'bolt', color:'#e8a020' },
@@ -140,7 +142,7 @@ function OpenTabModal({ onConfirm, onCancel }) {
           <div style={{ background:'var(--bg3)', borderRadius:12, padding:'12px 14px', border:'1px solid var(--bdr)' }}>
             <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom: preAuth ? 10 : 0 }}>
               <div>
-                <div style={{ fontSize:13, fontWeight:600, color:'var(--t1)' }}>Card pre-authorisation</div>
+                <div style={{ fontSize:13, fontWeight:600, color:'var(--t1)' }}>Card {activeWord('pre-authorisation')}</div>
                 <div style={{ fontSize:11, color:'var(--t3)', marginTop:1 }}>Places a hold on card — no charge until tab closes</div>
               </div>
               <button onClick={()=>setPreAuth(p=>!p)} style={{
@@ -422,7 +424,7 @@ export default function BarSurface() {
   const handleItemTap = (item) => {
     if (eightySixIds.includes(item.id)) { showToast(`${item.name} is 86'd`,'error'); return; }
     // 5.12.115 (lib/soldAs.js): a bar tab is eaten in. A product not sold to dine in is not added.
-    if (!isSoldAs(item, 'bar-tab', storeMenuItems || MENU_ITEMS)) { showToast(notSoldAsWords(item, 'bar-tab'),'error'); return; }
+    if (!isSoldAs(item, 'bar-tab', storeMenuItems || MENU_ITEMS)) { showToast(notSoldAsWords(item, 'bar-tab', activeWord),'error'); return; }
     if (!activeTab) { showToast('Select or open a tab first','error'); return; }
     if (allergens.some(a=>(item.allergens||[]).includes(a))) { setPendingItem(item); return; }
     openItemFlow(item);
@@ -675,7 +677,7 @@ export default function BarSurface() {
       setHoldClose(null); setHoldCloseState('idle');
       const shortfallMinor = totalMinor - capturedMinor;
       if (shortfallMinor > 0) {
-        showToast(`Charged ${money((capturedMinor/100))} to held card — ${money((shortfallMinor/100))} still to collect (hold didn't cover the bill)`, 'warning');
+        showToast(activeText(`Charged ${money((capturedMinor/100))} to held card — ${money((shortfallMinor/100))} still to collect (hold didn't cover the [[bill]])`), 'warning');
       } else {
         showToast(`${tab.name}'s tab charged ${money((capturedMinor/100))} to held card`, 'success');
       }
@@ -795,7 +797,7 @@ export default function BarSurface() {
                         showed a hold that was never actually placed). */}
                     {activeTab.preAuthPaymentIntentId&&<span style={{fontSize:10,fontWeight:700,padding:'2px 7px',borderRadius:20,background:'var(--blu-d)',color:'var(--blu)',border:'1px solid var(--blu-b)',display:'inline-flex',alignItems:'center',gap:4}}><Icon name="card" size={11} />Held {currencySymbol()}{(((activeTab.preAuthHeldMinor!=null?activeTab.preAuthHeldMinor/100:activeTab.preAuthAmount))||0).toFixed(0)}</span>}
                     {activeTab.preAuthPaymentIntentId&&(()=>{ const cap=(activeTab.preAuthHeldMinor!=null?activeTab.preAuthHeldMinor/100:activeTab.preAuthAmount)||0; if(cap<=0) return null; const left=cap-(activeTab.total||0); const t = left<=0 ? {bg:'var(--red-d)',c:'var(--red)',b:'var(--red-b)'} : left<=cap*0.2 ? {bg:'var(--acc-d)',c:'var(--orn)',b:'var(--bdr2)'} : {bg:'var(--grn-d)',c:'var(--grn)',b:'var(--grn-b)'}; return <span style={{fontSize:10,fontWeight:700,padding:'2px 7px',borderRadius:20,background:t.bg,color:t.c,border:`1px solid ${t.b}`}}>{left<=0?'Hold full':`${money(left)} left`}</span>; })()}
-                    {activeTab.preAuthPaymentIntentId&&<button onClick={()=>increaseHold(activeTab)} disabled={holdBusy} title="Raise the card hold (incremental authorization — keeps one running bill)" style={{fontSize:10,fontWeight:700,padding:'2px 8px',borderRadius:20,background:'var(--bg3)',color:'var(--t1)',border:'1px solid var(--bdr)',cursor:'pointer',fontFamily:'inherit',opacity:holdBusy?0.6:1}}>{holdBusy?'…':'＋ Increase hold'}</button>}
+                    {activeTab.preAuthPaymentIntentId&&<button onClick={()=>increaseHold(activeTab)} disabled={holdBusy} title={activeText('Raise the card hold (incremental authorization — keeps one running [[bill]])')} style={{fontSize:10,fontWeight:700,padding:'2px 8px',borderRadius:20,background:'var(--bg3)',color:'var(--t1)',border:'1px solid var(--bdr)',cursor:'pointer',fontFamily:'inherit',opacity:holdBusy?0.6:1}}>{holdBusy?'…':'＋ Increase hold'}</button>}
                     {activeTab.tableId&&<span style={{fontSize:10,fontWeight:700,padding:'2px 7px',borderRadius:20,background:'var(--bg3)',color:'var(--t2)'}}>Table linked</span>}
                   </div>
                 </div>
@@ -865,7 +867,7 @@ export default function BarSurface() {
                   <div key={round.id} style={{ marginBottom:10, background:'var(--bg2)', border:'1px solid var(--bdr)', borderRadius:10, overflow:'hidden' }}>
                     <div style={{ padding:'7px 12px', borderBottom:'1px solid var(--bdr)', display:'flex',alignItems:'center',justifyContent:'space-between',background:'var(--bg3)' }}>
                       <div style={{ fontSize:11,fontWeight:700,color:'var(--t2)' }}>
-                        Round {rNum} · {new Date(round.sentAt).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}
+                        Round {rNum} · {localeTimeString(new Date(round.sentAt),{hour:'2-digit',minute:'2-digit'})}
                       </div>
                       <div style={{ display:'flex',alignItems:'center',gap:8 }}>
                         <span style={{ fontSize:13,fontWeight:700,color:'var(--t2)',fontFamily:'DM Mono,monospace' }}>{money((round.subtotal||0))}</span>
@@ -1127,12 +1129,12 @@ export default function BarSurface() {
           <div className="modal-back" onClick={e => !busy && e.target === e.currentTarget && (setHoldClose(null), setHoldCloseState('idle'))}>
             <div style={{ background:'var(--bg1)', border:'1px solid var(--bdr2)', borderRadius:20, width:'100%', maxWidth:380, padding:24, boxShadow:'var(--sh3)' }}>
               <div style={{ fontSize:16, fontWeight:800, color:'var(--t1)', marginBottom:4 }}>Close {tab.name}'s tab</div>
-              <div style={{ fontSize:12, color:'var(--t3)', marginBottom:16 }}>Card was held when the tab opened — capture the bill to that card.</div>
+              <div style={{ fontSize:12, color:'var(--t3)', marginBottom:16 }}>Card was held when the tab opened — capture the {activeWord('bill')} to that card.</div>
               <div style={{ background:'var(--bg3)', borderRadius:12, padding:'10px 14px', marginBottom:16 }}>
-                {row('Bill total', gbp(totalMinor))}
+                {row(activeText('[[Bill]] total'), gbp(totalMinor))}
                 {row('Held on card', gbp(heldMinor))}
                 {row('Will charge now', gbp(captureMinor), true)}
-                {shortfall > 0 && <div style={{ fontSize:11, color:'#e8a020', marginTop:8, lineHeight:1.4, display:'flex', alignItems:'flex-start', gap:6 }}><Icon name="warn" size={13} style={{ marginTop:1 }} /><span>Bill is {gbp(shortfall)} over the hold — only the held amount can be captured. Collect the {gbp(shortfall)} difference separately after closing.</span></div>}
+                {shortfall > 0 && <div style={{ fontSize:11, color:'#e8a020', marginTop:8, lineHeight:1.4, display:'flex', alignItems:'flex-start', gap:6 }}><Icon name="warn" size={13} style={{ marginTop:1 }} /><span>{activeWord('Bill')} is {gbp(shortfall)} over the hold — only the held amount can be captured. Collect the {gbp(shortfall)} difference separately after closing.</span></div>}
               </div>
               {holdCloseState === 'error' && <div style={{ fontSize:12, color:'var(--red)', marginBottom:12 }}>{holdCloseErr}</div>}
               <div style={{ display:'flex', flexDirection:'column', gap:8 }}>

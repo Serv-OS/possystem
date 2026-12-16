@@ -60,6 +60,8 @@ const CARD_IMPOSSIBLE_SOURCES = new Set(['walk_in', 'host']);
 // 16 Oct 2026: the Inspector's Messages section (what the guest was sent, the guest link).
 import GuestMessages from './GuestMessages.jsx';
 import { showPhone } from '../../lib/regionPack';   // 5.12.212: (801) 555-1234 at a US venue
+import { activeText, activeWord, activeWordsIn } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
+import { localeString, storedTime } from '../../lib/venueDates.js';   // 5.12.313: the venue's way
 
 const MIN_SLOT_W = 24;   // narrowest a 15-min column may go before overflow-x kicks in
 const GUTTER = 104;      // row-label column (border-box, divider included)
@@ -407,7 +409,7 @@ export default function DiaryScreen({ sel, onSelect, onBook }) {
                     }}
                   >
                     <span style={{ fontSize: 14.5, fontWeight: 800, color: dead ? 'var(--t4)' : 'var(--t1)', ...mono }}>
-                      {String(b.startTime || '').slice(0, 5)}
+                      {storedTime(String(b.startTime || '').slice(0, 5))}
                     </span>
                     <span style={{ minWidth: 0, fontSize: 14, fontWeight: 700, color: dead ? 'var(--t4)' : 'var(--t1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       {bookingName(b)}
@@ -456,7 +458,7 @@ export default function DiaryScreen({ sel, onSelect, onBook }) {
                       width: slotW, flexShrink: 0, display: 'grid', placeItems: 'center',
                       borderLeft: m % 60 === 0 ? '1px solid var(--bdr2)' : `1px solid ${tintBg('var(--t1)', 3)}`,
                       fontSize: 10, fontWeight: 700, color: 'var(--t4)', ...mono,
-                    }}>{m % 30 === 0 ? toHM(m) : ''}</div>
+                    }}>{m % 30 === 0 ? storedTime(toHM(m)) : ''}</div>
                   );
                 })}
               </div>
@@ -569,7 +571,7 @@ export default function DiaryScreen({ sel, onSelect, onBook }) {
                       color: col, border: `2px dashed ${col}`, boxShadow: '0 6px 18px rgba(0,0,0,.35)',
                     }}>
                       <div style={{ fontSize: 11, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {ids.map(labelOf).join('+')} · {toHM(t.startMin)}
+                        {ids.map(labelOf).join('+')} · {storedTime(toHM(t.startMin))}
                       </div>
                       <div style={{ fontSize: 10, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', ...mono }}>
                         {t.ok ? 'free' : t.reason}
@@ -621,8 +623,8 @@ function DropConfirm({ drop, labelOf, onKeep, onMove }) {
   const top = Math.max(8, Math.min(vh - 220, (drop.y || 0) + 14));
   const fromTables = (drop.b.tables || []).map(labelOf).join(' + ');
   const toTables = (drop.tables || []).map(labelOf).join(' + ');
-  const fromAt = toHM(drop.fromMin ?? toMin(drop.b.startTime));
-  const toAt = toHM(drop.startMin);
+  const fromAt = storedTime(toHM(drop.fromMin ?? toMin(drop.b.startTime)));
+  const toAt = storedTime(toHM(drop.startMin));
   const name = bookingName(drop.b);
   // 16 Oct 2026 review: the change written as from and to, with a time change
   // called out, so a host who meant a table move sees the time moved too.
@@ -692,7 +694,7 @@ function ConfirmSheet({ kind, name, reason, onReason, moneyLine, canUndo = false
         )}
         <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.06em', margin: '12px 0 6px' }}>Reason</div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-          {reasons.map((r) => <Chip key={r} active={reason === r} onClick={() => onReason(r)} style={{ height: 34, fontSize: 12, fontFamily: 'inherit' }}>{r}</Chip>)}
+          {reasons.map((r) => <Chip key={r} active={reason === r} onClick={() => onReason(r)} style={{ height: 34, fontSize: 12, fontFamily: 'inherit' }}>{activeWordsIn(r, ['cancelled'])}</Chip>)}   {/* the reason is saved as it was */}
         </div>
         <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
           <button className="btn btn-ghost" onClick={onBack} disabled={busy} style={{ flex: 1, height: 44 }}>Keep booking</button>
@@ -775,7 +777,7 @@ function PaymentState({ b, prepaid, rows, tz = null }) {
       const surplus = rows.find((r) => r.status === 'captured' && Number(r.refund_due_minor) > 0);
       if (surplus) {
         const words = surplus.refund_reason
-          || `${money(Number(surplus.refund_due_minor) / 100, 2)} was not used on the bill. Give it back to the guest.`;
+          || activeText(`${money(Number(surplus.refund_due_minor) / 100, 2)} was not used on the [[bill]]. Give it back to the guest.`);
         line = { txt: `${line.txt}. ${words}`, col: 'var(--orn)' };
       }
     }
@@ -793,7 +795,7 @@ function PaymentState({ b, prepaid, rows, tz = null }) {
     else line = { txt: 'Card payment pending. It confirms by itself when the bank answers.', col: 'var(--t3)' };
   } else if (b.status === 'pending_payment' && b.payLinkUntil) {
     const until = (() => {
-      try { return new Intl.DateTimeFormat('en-GB', { timeZone: tz || 'Europe/London', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(b.payLinkUntil)); } catch { return ''; }
+      try { return localeString(new Date(b.payLinkUntil), { timeZone: tz || 'Europe/London', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }); } catch { return ''; }
     })();
     line = { txt: `Pay link sent. Waits for payment until ${until}.`, col: 'var(--orn)' };
   } else if (b.status === 'pending_payment') {
@@ -1020,7 +1022,7 @@ export function Inspector({ b, nowMin, packages, tables, onClose, startMoving = 
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 19, fontWeight: 800, letterSpacing: '-0.01em' }}>{bookingName(b)}</div>
             <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 2, ...mono }}>
-              {b.covers} cvr · {String(b.startTime || '').slice(0, 5)}–{toHM(start + (b.turnMinutes || 90))}
+              {b.covers} cvr · {storedTime(String(b.startTime || '').slice(0, 5))}–{storedTime(toHM(start + (b.turnMinutes || 90)))}
             </div>
           </div>
           <StatusBadge st={st} />
@@ -1242,7 +1244,7 @@ export function Inspector({ b, nowMin, packages, tables, onClose, startMoving = 
         {/* 16 Oct 2026 (audit item 17): Undo cancel, for 30 seconds after a cancel here. */}
         {b.status === 'cancelled' && undo?.id === b.id && (
           <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 11px', borderRadius: 9, background: 'var(--bg3)', border: '1px solid var(--bdr2)' }}>
-            <span style={{ flex: 1, fontSize: 13, fontWeight: 700 }}>Booking cancelled</span>
+            <span style={{ flex: 1, fontSize: 13, fontWeight: 700 }}>Booking {activeWord('cancelled')}</span>
             <button className="btn btn-ghost" disabled={confirmBusy}
               onClick={async () => {
                 setConfirmBusy(true); setUndoMsg('');

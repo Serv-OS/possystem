@@ -27,6 +27,7 @@ import { siteKitchenStats, joinKitchenStats, siteStationLabel } from '../../../l
 import { useParts, exportSites, titleSt } from './_siteSplit';
 import { useSiteCentres } from './_siteMenus';
 import { SplitHeader, SiteRows, SiteCell } from './SiteSplit';
+import { activeWord } from '../../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 function percentile(sortedMs, p) {
   if (sortedMs.length === 0) return 0;
@@ -288,7 +289,7 @@ function KDSPerformanceSites(props) {
         ))}
       </div>
       <div style={{ marginTop:14, padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:15, color:'var(--t4)', lineHeight:1.7 }}>
-        Bump time is how long a ticket waits from being sent to being bumped. Typical: half of tickets were quicker than this. 9 in 10 by: nine tickets in ten were done within this time, and it shows red over 15 minutes. Stations are named from each site's own production centres, as "Site, Station": the same station name at two sites is two stations. Open right now is live and ignores the date filter.
+        Bump time is how long a ticket waits from being sent to being bumped. Typical: half of tickets were quicker than this. 9 in 10 by: nine tickets in ten were done within this time, and it shows red over 15 minutes. Stations are named from each site's own production {activeWord('centres')}, as "Site, Station": the same station name at two sites is two stations. Open right now is live and ignores the date filter.
       </div>
     </div>
   );

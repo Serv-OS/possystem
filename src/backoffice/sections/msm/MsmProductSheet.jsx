@@ -59,6 +59,7 @@ import { COMBO_TYPE, comboStepsOf, comboColumnValue } from '../../../lib/combo.j
 import MenuItemFactsPanel from '../stock/MenuItemFactsPanel';   // v5.11.93 (multi site stock Drop 2)
 // 5.12.57 (US basics, batch 6): the words name the venue's own tax (VAT at a UK venue, unchanged).
 import { activeTaxWords as tw, activeTaxText as tt } from '../../../lib/taxWords';
+import { activeWord } from '../../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const newId = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID()
   : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16)));
@@ -797,18 +798,18 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
           const differ = mates.filter((x) => !sameSoldAs(x, { visibility: form.visibility }));
           const catName = ix.categories.get(form.category_id)?.label || 'this category';
           return (
-            <Field label="Sold as" hint={no.length ? `${soldAsSummary({ visibility: form.visibility })}. On the POS it is greyed out on the other order types and says why when tapped. It is left off the kiosk and online for them.` : 'Sold on every order type. Untick one it must not be sold on, like wine to take away.'}>
+            <Field label="Sold as" hint={no.length ? `${soldAsSummary({ visibility: form.visibility }, activeWord)}. On the POS it is greyed out on the other order types and says why when tapped. It is left off the kiosk and online for them.` : 'Sold on every order type. Untick one it must not be sold on, like wine to take away.'}>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }} data-testid="msm-sold-as">
                 {SOLD_AS_TYPES.map((k) => {
                   const on = !no.includes(k);
                   return <button key={k} type="button" aria-pressed={on} onClick={() => setForm((f) => ({ ...f, visibility: toggleSoldAs(f.visibility, k, !on) }))}
-                    style={{ padding: '5px 10px', borderRadius: 20, border: `1px solid ${on ? 'var(--grn, #2f8f4e)' : 'var(--bdr2)'}`, background: on ? 'color-mix(in srgb, var(--grn, #2f8f4e) 16%, transparent)' : 'transparent', color: on ? 'var(--t1)' : 'var(--t4)', textDecoration: on ? 'none' : 'line-through', fontSize:15, fontWeight: 650, cursor: 'pointer', fontFamily: 'inherit' }}>{on ? '✓ ' : ''}{SOLD_AS_WORDS[k]}</button>;
+                    style={{ padding: '5px 10px', borderRadius: 20, border: `1px solid ${on ? 'var(--grn, #2f8f4e)' : 'var(--bdr2)'}`, background: on ? 'color-mix(in srgb, var(--grn, #2f8f4e) 16%, transparent)' : 'transparent', color: on ? 'var(--t1)' : 'var(--t4)', textDecoration: on ? 'none' : 'line-through', fontSize:15, fontWeight: 650, cursor: 'pointer', fontFamily: 'inherit' }}>{on ? '✓ ' : ''}{activeWord(SOLD_AS_WORDS[k])}</button>;
                 })}
               </div>
               {editable && differ.length > 0 && (
                 <Btn small kind="link" data-testid="msm-sold-as-category" style={{ marginTop: 6 }} disabled={saving} onClick={async () => {
                   const changes = differ.map((x) => productUpdate(ctx, x.id, { visibility: withNotSoldAs(x.visibility ?? null, no) ?? {} }).change).filter(Boolean);
-                  await stage(changes, { done: `${changes.length} more product${changes.length === 1 ? '' : 's'} in ${catName} ${changes.length === 1 ? 'is' : 'are'} now ${no.length ? soldAsSummary({ visibility: form.visibility }).toLowerCase() : 'sold on every order type'}, in the draft.`, undo: true });
+                  await stage(changes, { done: `${changes.length} more product${changes.length === 1 ? '' : 's'} in ${catName} ${changes.length === 1 ? 'is' : 'are'} now ${no.length ? soldAsSummary({ visibility: form.visibility }, activeWord).toLowerCase() : 'sold on every order type'}, in the draft.`, undo: true });
                 }}>Use this for all {mates.length} other product{mates.length === 1 ? '' : 's'} in {catName}</Btn>
               )}
             </Field>

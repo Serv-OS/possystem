@@ -4,13 +4,15 @@ import { money } from '../lib/currency';
 import { shortOrderRef } from '../lib/db';
 import { Icon } from './ServOSIcons';
 import { showPhone } from '../lib/regionPack';   // 5.12.212: (801) 555-1234 at a US venue
+import { activeText, activeWord } from '../lib/venueWords.js';   // 5.12.313: UK and US words
+import { storedTime } from '../lib/venueDates.js';   // 5.12.313: the venue's way
 
 const STATUS_FLOW = ['received', 'prep', 'ready', 'collected'];
 const STATUS_META = {
   received:  { label: 'Received',   color: '#3b82f6', bg: 'rgba(59,130,246,.1)',   next: 'Start prep',    icon: 'inbox' },
   prep:      { label: 'In prep',    color: '#f97316', bg: 'rgba(249,115,22,.1)',    next: 'Mark ready',    icon: 'chef' },
-  ready:     { label: 'Ready',      color: '#22c55e', bg: 'rgba(34,197,94,.1)',     next: 'Collected',     icon: 'checkCircle' },
-  collected: { label: 'Collected',  color: '#8a8890', bg: 'rgba(138,136,144,.1)',   next: null,            icon: 'wave' },
+  ready:     { label: 'Ready',      color: '#22c55e', bg: 'rgba(34,197,94,.1)',     get next() { return activeWord('Collected'); },     icon: 'checkCircle' },
+  collected: { get label() { return activeWord('Collected'); },  color: '#8a8890', bg: 'rgba(138,136,144,.1)',   next: null,            icon: 'wave' },
 };
 
 export default function CollectionQueue({ onClose }) {
@@ -59,7 +61,7 @@ export default function CollectionQueue({ onClose }) {
       if (next === 'ready') {
         showToast(`${shortRef} ready — notifying ${order.customer.name}`, 'success');
       } else if (next === 'collected') {
-        showToast(`${shortRef} collected — ${order.customer.name}`, 'info');
+        showToast(activeText(`${shortRef} [[collected]] — ${order.customer.name}`), 'info');
         setTimeout(() => removeFromQueue(order.ref), 5000);
       } else {
         showToast(`${shortRef} moved to ${STATUS_META[next].label}`, 'info');
@@ -90,7 +92,7 @@ export default function CollectionQueue({ onClose }) {
         <div style={{ padding: '18px 20px 14px', borderBottom: '1px solid var(--bdr)', flexShrink: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
             <div>
-              <div style={{ fontSize: 17, fontWeight: 700 }}>Collection queue</div>
+              <div style={{ fontSize: 17, fontWeight: 700 }}>{activeWord('Collection')} queue</div>
               <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 2 }}>{orderQueue.filter(o=>o.status!=='collected').length} active orders</div>
             </div>
             <button onClick={onClose} style={{ background:'none', border:'none', color:'var(--t3)', cursor:'pointer', fontSize:22 }}>×</button>
@@ -127,7 +129,7 @@ export default function CollectionQueue({ onClose }) {
             <div style={{ textAlign: 'center', padding: '60px 0', color: 'var(--t3)' }}>
               <div style={{ fontSize: 40, marginBottom: 12, display: 'flex', justifyContent: 'center' }}><Icon name="package" size={40}/></div>
               <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--t2)', marginBottom: 6 }}>No orders here</div>
-              <div style={{ fontSize: 12 }}>Takeaway and collection orders will appear here</div>
+              <div style={{ fontSize: 12 }}>{activeWord('Takeaway')} and {activeWord('collection')} orders will appear here</div>
             </div>
           )}
 
@@ -164,7 +166,7 @@ export default function CollectionQueue({ onClose }) {
                       {money(order.total)}
                     </div>
                     <div style={{ fontSize: 11, color: 'var(--t3)', marginTop: 1 }}>
-                      {order.type === 'collection' ? 'Collection' : order.type === 'drive-thru' ? 'Drive thru' : 'Takeaway'}
+                      {order.type === 'collection' ? activeWord('Collection') : order.type === 'drive-thru' ? 'Drive thru' : activeWord('Takeaway')}
                     </div>
                   </div>
                 </div>
@@ -178,7 +180,7 @@ export default function CollectionQueue({ onClose }) {
                       </span>
                       {order.type === 'collection' && (
                         <span style={{ fontSize: 12, fontWeight: 700, color: uc, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                          <Icon name={order.isASAP ? 'bolt' : 'clock'} size={13}/>{order.isASAP ? 'ASAP' : order.customer.collectionTime}
+                          <Icon name={order.isASAP ? 'bolt' : 'clock'} size={13}/>{order.isASAP ? 'ASAP' : storedTime(order.customer.collectionTime)}
                           {waitMins !== null && order.status !== 'collected' && (
                             <span style={{ marginLeft: 6, fontSize: 11, color: uc }}>
                               {waitMins < 0 ? `${Math.abs(waitMins)}m overdue` : waitMins === 0 ? 'now' : `in ${waitMins}m`}

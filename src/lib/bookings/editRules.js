@@ -24,6 +24,12 @@
 import { toMin, toHM, turnFor, toOptimiserBooking, DEFAULT_TURN_BANDS, servicePeriodsOf, serviceSlots, bookingTimeRefusal } from './optimiser.js';
 import { paymentDue, NON_BLOCKING_STATUSES } from './bookingPayment.js';
 import { buildScheduleCtx } from '../scheduleCtx.js';
+import { activeText } from '../venueWords.js';   // 5.12.313: UK and US words
+import { getActiveCurrencyCode } from '../currency.js';
+import { hhmmText, localeTimeString, uses12h } from '../../../supabase/functions/_shared/venueDates.js';
+
+// 5.12.313: a stored HH:MM as the venue says it (5:00 PM at a US venue). What is saved stays HH:MM.
+const say = (hhmm) => (uses12h(getActiveCurrencyCode()) ? hhmmText(hhmm, getActiveCurrencyCode()) : hhmm);
 
 const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 const isHM = (s) => /^\d{2}:\d{2}$/.test(String(s || '').slice(0, 5));
@@ -41,7 +47,7 @@ export const MOVE_NON_BLOCKING = ['departed', 'cancelled', 'no_show'];
 export const EDIT_REFUSALS = {
   dining: 'This party is seated. Change the table on the POS, where the tab is.',
   departed: 'This party has left. A finished booking cannot be changed.',
-  cancelled: 'This booking was cancelled. Make a new booking instead.',
+  get cancelled() { return activeText('This booking was [[cancelled]]. Make a new booking instead.'); },
   no_show: 'This booking was marked as a no show. Undo the no show first if that was a mistake.',
   expired: 'This booking expired unpaid and its table was freed. The guest must book again.',
 };
@@ -131,7 +137,7 @@ export function validateEdit({ booking, patch = {}, rules = {}, tables = [], tod
     const s = toMin(startTime);
     const open = toMin(rules.serviceStart || '17:00');
     const close = toMin(rules.serviceEnd || '23:00');
-    if (s < open || s >= close) errors.push(`${startTime} is outside service hours (${toHM(open)} to ${toHM(close)}).`);
+    if (s < open || s >= close) errors.push(`${say(startTime)} is outside service hours (${say(toHM(open))} to ${say(toHM(close))}).`);
   }
 
   if (!(covers >= 1)) errors.push('Covers must be at least 1.');
@@ -221,8 +227,8 @@ export function conflictsFor({ booking, others = [], tables = [], nonBlocking = 
       startMin: s,
       endMin: e,
       text: isTab
-        ? `${label(shared[0])} has an open tab until about ${toHM(e)}`
-        : `${label(shared[0])} is taken by ${name} ${toHM(s)} to ${toHM(e)}`,
+        ? `${label(shared[0])} has an open tab until about ${say(toHM(e))}`
+        : `${label(shared[0])} is taken by ${name} ${say(toHM(s))} to ${say(toHM(e))}`,
     });
   }
   return out;
@@ -284,7 +290,7 @@ export function describeChanges(before, after, tables = []) {
   const label = (id) => (tables || []).find((t) => t.id === id)?.label || String(id).slice(-4);
   const bits = [];
   if (before.date !== after.date) bits.push(`date ${before.date} to ${after.date}`);
-  if (String(before.startTime || '').slice(0, 5) !== String(after.startTime || '').slice(0, 5)) bits.push(`time ${String(before.startTime).slice(0, 5)} to ${String(after.startTime).slice(0, 5)}`);
+  if (String(before.startTime || '').slice(0, 5) !== String(after.startTime || '').slice(0, 5)) bits.push(`time ${say(String(before.startTime).slice(0, 5))} to ${say(String(after.startTime).slice(0, 5))}`);
   if (num(before.covers) !== num(after.covers)) bits.push(`covers ${before.covers} to ${after.covers}`);
   const bt = (before.tables || []).join(','), at = (after.tables || []).join(',');
   if (bt !== at) bits.push(`table ${(before.tables || []).map(label).join('+') || 'none'} to ${(after.tables || []).map(label).join('+') || 'none'}`);
@@ -411,6 +417,7 @@ export function preorderWarning(preorders, covers) {
 // timezone, so Peter in California sees Leeds times and the Leeds day.
 export const fmtClock = (tz) => (d) => {
   try {
+    if (uses12h(getActiveCurrencyCode())) return localeTimeString(d, { timeZone: tz || undefined, hour: 'numeric', minute: '2-digit' }, getActiveCurrencyCode());   // 5.12.313
     return new Intl.DateTimeFormat('en-GB', { timeZone: tz || undefined, hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
   } catch {
     return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;

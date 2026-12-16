@@ -14,6 +14,7 @@ import { getActiveCurrencyCode, money } from '../../lib/currency';
 // maths on a sample item; no till or customer page computes with the engine yet.
 import { computeTax, validateProfile, lineBasisSettings, isAddedOnRateLine } from '../../lib/taxEngine';
 import { isMissingColumnError } from '../../lib/kds/kdsSettings';
+import { activeOrderType } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const ORDER_TYPES = ['dine-in', 'takeaway', 'delivery', 'bar', 'counter', 'drive-thru'];
 // Profile lines know about every channel, including collection (scope of the
@@ -190,7 +191,7 @@ function LineEditor({ line, index, count, onChange, onRemove, onMove }) {
                 background: on ? 'var(--acc-d)' : 'var(--bg3)',
                 color: on ? 'var(--acc)' : 'var(--t2)',
                 border: `1.5px solid ${on ? 'var(--acc-b)' : 'var(--bdr)'}`,
-              }}>{ot}</button>
+              }}>{activeOrderType(ot)}</button>
             );
           })}
         </div>
@@ -267,7 +268,7 @@ function ProfilePreview({ draft }) {
 
       <label style={S.label}>Preview order type</label>
       <select style={{ ...S.select, marginBottom:12 }} value={orderType} onChange={e => setOrderType(e.target.value)}>
-        {PROFILE_ORDER_TYPES.map(ot => <option key={ot} value={ot}>{ot}</option>)}
+        {PROFILE_ORDER_TYPES.map(ot => <option key={ot} value={ot}>{activeOrderType(ot)}</option>)}
       </select>
 
       {preview.error && (
@@ -826,7 +827,7 @@ function RateForm({ rate, onSave, onCancel }) {
               background: !form.applies_to.includes('all') && form.applies_to.includes(ot) ? 'var(--acc-d)' : 'var(--bg3)',
               color: !form.applies_to.includes('all') && form.applies_to.includes(ot) ? 'var(--acc)' : 'var(--t2)',
               border: `1.5px solid ${!form.applies_to.includes('all') && form.applies_to.includes(ot) ? 'var(--acc-b)' : 'var(--bdr)'}`,
-            }}>{ot}</button>
+            }}>{activeOrderType(ot)}</button>
           ))}
         </div>
       </div>

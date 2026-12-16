@@ -16,6 +16,8 @@
 // No imports on purpose: the store, the surfaces, db.js and the Back Office reports all pull
 // from here, and this file must never pull them back in.
 
+import { activeWord } from './venueWords.js';   // 5.12.313: UK and US words
+
 /** The reasons staff pick from. Shared by the till modal and the order screens. */
 export const VOID_REASONS = [
   'Customer changed mind',
@@ -72,7 +74,7 @@ export function linesValue(items) {
 }
 
 const TYPE_WORDS = {
-  'dine-in': 'Dine in', dinein: 'Dine in', takeaway: 'Takeaway', collection: 'Collection',
+  'dine-in': 'Dine in', dinein: 'Dine in', get takeaway() { return activeWord('Takeaway'); }, get collection() { return activeWord('Collection'); },
   delivery: 'Delivery', 'drive-thru': 'Drive thru', drivethru: 'Drive thru',
 };
 

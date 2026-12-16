@@ -56,6 +56,7 @@ export const WORD_PAIRS = Object.freeze([
   ['collection', 'pickup', 'collections', 'pickups'],
   ['collect', 'pick up'],
   ['collected', 'picked up'],
+  ['collects', 'picks up'],
   ['collecting', 'picking up'],
   ['counter collect', 'counter pickup'],
   ['bill', 'check', 'bills', 'checks'],
@@ -117,8 +118,9 @@ export const usWords = (venue) => regionOf(venue) === 'US';
 export function venueWord(uk, venue) {
   const typed = String(uk ?? '');
   if (!typed || !usWords(venue)) return typed;
-  const us = US.get(typed.toLowerCase());
-  return us ? likeTyped(typed, us) : typed;
+  const lead = /^(pre|re|non)-/i.exec(typed)?.[0] || '';   // pre-authorised, re-authorises, non-cancelled
+  const us = US.get(typed.slice(lead.length).toLowerCase());
+  return us ? lead + likeTyped(typed.slice(lead.length), us) : typed;
 }
 
 /**
@@ -142,7 +144,23 @@ export function aOrAn(next, venue) {
 const US_RECEIPT_TYPE = { collection: 'Pickup', takeaway: 'To go', 'dine-in': 'Dine in', delivery: 'Delivery', counter: 'Counter' };
 export function receiptOrderType(type, venue) {
   if (type === 'drive-thru') return 'Drive thru';
-  return (usWords(venue) && US_RECEIPT_TYPE[type]) || type;
+  return (usWords(venue) && US_RECEIPT_TYPE[String(type ?? '').toLowerCase()]) || type;
+}
+
+/**
+ * 5.12.313: an order type that a screen draws straight from its stored key. Outside the US it is drawn
+ * exactly as it is stored ('takeaway', 'drive-thru'); a US venue reads To go, Pickup, Dine in, Drive thru.
+ */
+export const orderTypeText = (type, venue) => (usWords(venue) ? receiptOrderType(type, venue) : type);
+
+/**
+ * 5.12.313: the label a POS stamps on a walk in order ("Takeaway . Sam", "collection") as it is drawn or
+ * printed. The stored label never changes: the kitchen screens and the void match on it. Only an order
+ * type at the very front moves, so a customer or a table called Collection Jones is left alone.
+ */
+export function ticketLabel(label, venue) {
+  if (typeof label !== 'string' || !usWords(venue)) return label;
+  return label.replace(/^(takeaway|collection|dine-in|eat in|drive-thru)(?=$| \u00b7 )/i, (t) => receiptOrderType(t.replace(/^eat in$/i, 'dine-in'), venue));
 }
 
 /** A line in UK words with the words that change marked [[like this]], for this venue. */

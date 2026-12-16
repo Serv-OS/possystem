@@ -53,6 +53,7 @@
 
 import { fmtMoney, fmtTime, fmtCard } from './repeatCharge.js';
 import { isLocalBridgeJob } from './terminalKick.js';
+import { venueWord } from './venueWords.js';   // 5.12.313: UK and US words
 
 /**
  * Our own limit on one status ask to the reader. The number is not new (adyenFetch's default);
@@ -368,7 +369,7 @@ export function noPaymentNote({ kind, amountMinor, currency, sentAt, tz, ref, ta
   const when = fmtTime(sentAt, tz);
   const sent = `${amt} ${forWhat} was sent to ${readerWords(readerLabel)}${when ? ` at ${when}` : ''}.`;
   const held = heldWords(heldMs);
-  const cancelled = `The payment was cancelled${held ? ` after ${held}` : ''} and the card machine is free.`;
+  const cancelled = `The payment was ${venueWord('cancelled', currency)}${held ? ` after ${held}` : ''} and the card machine is free.`;
   const body = kind === 'never_received'
     ? `If the customer has not paid another way, take the payment again. ${sent} The card machine never received it. Nothing was charged. ${cancelled}`
     : `If the customer has not paid another way, check the card machine screen, then take the payment again. ${sent} `
@@ -389,9 +390,9 @@ export function lateMoneyAlert({ amountMinor, currency, card, paidAt, tz, ref } 
   const cardText = fmtCard(card);
   const when = fmtTime(paidAt, tz);
   return {
-    title: `Card payment taken after it was cancelled: ${amt}`,
+    title: `Card payment taken after it was ${venueWord('cancelled', currency)}: ${amt}`,
     body: `Adyen shows the card machine took ${amt}${cardText ? ` (${cardText})` : ''} ${ref ? `for order ${ref}` : 'for an order'}${when ? ` at ${when}` : ''}. `
-      + 'The POS had already cancelled that payment as not charged, so no sale was recorded. '
+      + `The POS had already ${venueWord('cancelled', currency)} that payment as not charged, so no sale was recorded. `
       + 'If the customer also paid another way, refund this card payment in Adyen. If they did not, record the sale by hand.',
     severity: 'urgent',
   };

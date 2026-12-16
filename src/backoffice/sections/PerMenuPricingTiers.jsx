@@ -23,6 +23,7 @@ import { selectOnFocus } from '../../lib/selectOnFocus';
 import { currencySymbol } from '../../lib/currency';
 // 4 Nov 2026: the example names a UK delivery app only at a UK venue; a US venue reads "a delivery app".
 import { activeRegionPack } from '../../lib/regionPack';
+import { activeWord } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const inp = {
   background: 'var(--bg2)',
@@ -50,8 +51,8 @@ const CHANNELS = [
   { k: 'all',        label: 'Default for this menu', fb: null },
   { k: 'base',       label: 'Base',                  fb: 'base' },
   { k: 'dineIn',     label: 'Dine in',               fb: 'dineIn' },
-  { k: 'takeaway',   label: 'Takeaway',              fb: 'takeaway' },
-  { k: 'collection', label: 'Collection',            fb: 'collection' },
+  { k: 'takeaway',   get label() { return activeWord('Takeaway'); },              fb: 'takeaway' },
+  { k: 'collection', get label() { return activeWord('Collection'); },            fb: 'collection' },
   { k: 'delivery',   label: 'Delivery',              fb: 'delivery' },
   { k: 'driveThru',  label: 'Drive thru',            fb: ['driveThru', 'takeaway'] },
 ];

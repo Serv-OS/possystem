@@ -24,6 +24,8 @@
  * Pure, import free, so node:test can load it (customerDetailsRule.test.js).
  */
 
+import { activeText } from './venueWords.js';   // 5.12.313: UK and US words
+
 export const CUSTOMER_DETAILS_MODES = ['full', 'name', 'none'];
 
 /** The setting as stored, or 'full' for anything unknown or missing (the safe old behaviour). */
@@ -89,6 +91,6 @@ export function customerFormProblem({ orderType, mode, name, phone, address, pos
   const hasName = !!String(name ?? '').trim();
   const hasPhone = !!String(phone ?? '').trim();
   if (!hasName || (f.phone && !hasPhone)) return f.phone ? 'Name and phone number are required' : 'Customer name is required';
-  if (f.address && (!String(address ?? '').trim() || !String(postcode ?? '').trim())) return 'Delivery address and postcode are required';
+  if (f.address && (!String(address ?? '').trim() || !String(postcode ?? '').trim())) return activeText('Delivery address and [[postcode]] are required');
   return null;
 }

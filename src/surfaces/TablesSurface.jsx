@@ -30,6 +30,8 @@ const STATUS = {
   joined:    { color:'#e8a020', bg:'rgba(232,160,32,.10)', border:'rgba(232,160,32,.3)',  label:'Joined'    },
 };
 import { showPhone } from '../lib/regionPack';   // 5.12.212: (801) 555-1234 at a US venue
+import { activeText, activeUsWords } from '../lib/venueWords.js';   // 5.12.313: UK and US words
+import { storedTime } from '../lib/venueDates.js';   // 5.12.313: the venue's way
 
 function mins(ts) {
   if (!ts) return 0;
@@ -280,8 +282,8 @@ function ReservationModal({ table, existing, onConfirm, onCancel }) {
               <label style={L}>Time</label>
               <select value={time} onChange={e=>setTime(e.target.value)} style={{ width:'100%', background:'var(--bg3)', border:'1.5px solid var(--bdr2)', borderRadius:11, padding:'0 12px', height:42, fontSize:13, color:'var(--t1)', fontFamily:'inherit', outline:'none', cursor:'pointer' }}>
                 {/* v5.6.27: a booking edited here may sit off the 15-min grid — keep its time selectable */}
-                {time && !TIME_SLOTS.includes(time) && <option value={time}>{time}</option>}
-                {TIME_SLOTS.map(t=><option key={t} value={t}>{t}</option>)}
+                {time && !TIME_SLOTS.includes(time) && <option value={time}>{storedTime(time)}</option>}
+                {TIME_SLOTS.map(t=><option key={t} value={t}>{storedTime(t)}</option>)}
               </select>
             </div>
           </div>
@@ -388,7 +390,7 @@ function TableNode({ table, onClick }) {
 
       {!heldByChecks && displayStatus === 'joined' && joined && (
         <div style={{ fontSize:9, color:sm.color, marginTop:2, fontWeight:600, lineHeight:1.25 }}>
-          {joined.primaryLabel ? `Bill on ${joined.primaryLabel}` : 'Joined party'}
+          {joined.primaryLabel ? `${activeUsWords() ? 'Check is on' : 'Bill on'} ${joined.primaryLabel}` : 'Joined party'}
         </div>
       )}
 
@@ -411,7 +413,7 @@ function TableNode({ table, onClick }) {
       {bk && !session && !heldByChecks && (
         <>
           <div style={{ fontSize:9, color:sm.color, marginTop:2, lineHeight:1.3, fontWeight:600 }}>
-            {bk.startTime}
+            {storedTime(bk.startTime)}
           </div>
           <div style={{ fontSize:9, color:'var(--t3)', marginTop:1 }}>
             {(bk.customer?.name || 'Guest').split(' ')[0]}
@@ -569,7 +571,7 @@ export default function TablesSurface() {
         // thin per-table reservation; setReservation(id, null) does the same).
         const bk = upcomingBookingForTable?.(selectedTable.id);
         if (bk) cancelBooking(bk.id, { reason: 'cancelled at the table' });
-        showToast(`Reservation cancelled`, 'info');
+        showToast(activeText(`Reservation [[cancelled]]`), 'info');
         setSelected(null);
         break;
       }
@@ -1042,7 +1044,7 @@ export default function TablesSurface() {
                           <span style={{ color:'var(--t3)' }}>Name</span><span style={{ color:'var(--t1)', fontWeight:600 }}>{selectedBk.customer?.name || 'Guest'}</span>
                         </div>
                         <div style={{ display:'flex', justifyContent:'space-between', fontSize:12, marginBottom:3 }}>
-                          <span style={{ color:'var(--t3)' }}>Time</span><span style={{ color:'var(--t1)', fontWeight:600 }}>{selectedBk.startTime}</span>
+                          <span style={{ color:'var(--t3)' }}>Time</span><span style={{ color:'var(--t1)', fontWeight:600 }}>{storedTime(selectedBk.startTime)}</span>
                         </div>
                         <div style={{ display:'flex', justifyContent:'space-between', fontSize:12, marginBottom:3 }}>
                           <span style={{ color:'var(--t3)' }}>Party</span><span style={{ color:'var(--t1)', fontWeight:600 }}>{selectedBk.covers} guests</span>
@@ -1273,7 +1275,7 @@ export default function TablesSurface() {
             const reservationWithCustomer = customerObj ? { ...resCore, customer: withoutRecordNotes(customerObj) } : resCore;
             setReservation(selectedTable.id, reservationWithCustomer);
             setShowReservation(false);
-            showToast(`${selectedTable.label} reserved for ${res.name} at ${res.time}`, 'success');
+            showToast(`${selectedTable.label} reserved for ${res.name} at ${storedTime(res.time)}`, 'success');
           }}
           onCancel={()=>setShowReservation(false)}
         />
@@ -1311,7 +1313,7 @@ export default function TablesSurface() {
               return;
             }
             setEditBooking(null);
-            showToast(`Booking updated: ${res.name} at ${res.time}`, 'success');
+            showToast(`Booking updated: ${res.name} at ${storedTime(res.time)}`, 'success');
           }}
           onCancel={()=>setEditBooking(null)}
         />

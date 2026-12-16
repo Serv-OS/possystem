@@ -201,7 +201,7 @@ test('wiring: the Back Office preview draws the accent the display draws, and sa
   assert.match(bo, /borderLeft:`4px solid \$\{accent\}`/);
   assert.match(bo, /color: accent \}\}>\{money\(12\.5\)\}/);
   assert.doesNotMatch(bo, /color: look\.color \}\}/, 'the preview never draws the raw colour');
-  assert.match(bo, /This accent colour is too close to the dark background to read\. A display in the dark look shows the standard green instead\./);
+  assert.match(bo, /This accent \[\[colour\]\] is too close to the dark background to read\. A display in the dark look shows the standard green instead\./);
 });
 
 test('accentUnreadable: true only for a real colour that does not read on the background', () => {

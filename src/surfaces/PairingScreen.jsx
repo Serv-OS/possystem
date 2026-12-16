@@ -8,6 +8,7 @@ import { VERSION } from '../lib/version';
 // venue it was derived for (lib/masterTillDevice.js).
 import { saveDeviceConfig, forgetDeviceConfig } from '../lib/masterTillDevice';
 import { ServOSIcon, ServOSWordmark } from '../components/ServOSBrand';
+import { activeText } from '../lib/venueWords.js';   // 5.12.313: UK and US words
 
 export default function PairingScreen({ onPaired }) {
   const [code, setCode] = useState('');
@@ -110,7 +111,7 @@ export default function PairingScreen({ onPaired }) {
       const left = await unsentWork();
       if (left > 0 && !window.confirm(`This POS still holds ${left} unsent item(s) for its old venue. Pairing it to ${claim.location?.name || 'another venue'} removes them from this POS. Pair anyway?`)) {
         setLoading(false);
-        return setError('Pairing cancelled. The unsent work is still on this POS.');
+        return setError(activeText('Pairing [[cancelled]]. The unsent work is still on this POS.'));
       }
     }
 

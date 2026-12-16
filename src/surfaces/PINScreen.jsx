@@ -9,6 +9,7 @@ import { useCardScan } from '../lib/useCardScan';
 import { logSignIn } from '../lib/signInAudit';
 import { loadStaffRoster } from '../lib/staffRoster';
 import { resolveSignIn, canOverride } from '../lib/staffAuth';
+import { activeText } from '../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const KEYS = ['1','2','3','4','5','6','7','8','9','','0','⌫'];
 
@@ -70,7 +71,7 @@ export default function PINScreen() {
       const fresh = await loadStaffRoster().catch(() => []);
       if (fresh.length) { setLoadedStaff(fresh); useStore.setState({ staffMembers: fresh }); r = resolveSignIn(fresh, { cardId }); }
     }
-    if (r.ok) doLogin(r.staff, 'card'); else fail('Card not recognised — try again');
+    if (r.ok) doLogin(r.staff, 'card'); else fail(activeText('Card not [[recognised]] — try again'));
   }, !!loadedStaff && !showOverride);
 
   // ─── PIN entry — enforces per-staff method (a card-staff's PIN is refused, unless overridden) ──
@@ -90,7 +91,7 @@ export default function PINScreen() {
         } else if (r.reason === 'use_card') {
           fail(`${r.staff?.name || 'This person'} signs in with their card`);
         } else {
-          fail('PIN not recognised');
+          fail(activeText('PIN not [[recognised]]'));
         }
       }, 100);
     }
@@ -106,7 +107,7 @@ export default function PINScreen() {
       const m = staff.find(s => String(s.id) === String(r.staffRef));
       if (m) { doLogin(m, 'fingerprint'); return; }
       setErrorMsg('Fingerprint isn’t linked to a staff member yet');
-    } else if (r?.error !== 'canceled') { setErrorMsg('Fingerprint not recognised — use your PIN'); }
+    } else if (r?.error !== 'canceled') { setErrorMsg(activeText('Fingerprint not [[recognised]] — use your PIN')); }
     if (r?.error !== 'canceled') { setShake(true); setTimeout(() => setShake(false), 600); }
   };
 
@@ -207,8 +208,8 @@ function OverrideModal({ staff, onClose, onArm }) {
 
   const tryAuth = (input) => {
     const r = resolveSignIn(staff, input);          // a manager may auth by card OR pin
-    if (!r.ok) { setErr('Not recognised'); setPin(''); return; }
-    if (!canOverride(r.staff)) { setErr(`${r.staff.name} can’t authorise an override`); setPin(''); return; }
+    if (!r.ok) { setErr(activeText('Not [[recognised]]')); setPin(''); return; }
+    if (!canOverride(r.staff)) { setErr(activeText(`${r.staff.name} can’t [[authorise]] an override`)); setPin(''); return; }
     onArm(r.staff);
   };
 

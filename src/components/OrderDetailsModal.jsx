@@ -20,9 +20,10 @@ import { useState } from 'react';
 import {
   cleanFlagNumber, flagTableLabel, FLAG_MAX_DIGITS, cleanGuests, GUESTS_MAX, orderDetailsSections, ORDER_TYPE_KEYS,
 } from '../lib/tillOrderType';
+import { activeWord } from '../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const KEYS = ['1','2','3','4','5','6','7','8','9','','0','⌫'];
-const TYPE_LABEL = { 'dine-in': 'Dine in', takeaway: 'Takeaway', collection: 'Collection', delivery: 'Delivery', 'drive-thru': 'Drive thru' };
+const TYPE_LABEL = { 'dine-in': 'Dine in', get takeaway() { return activeWord('Takeaway'); }, get collection() { return activeWord('Collection'); }, delivery: 'Delivery', 'drive-thru': 'Drive thru' };
 const GUESTS_DIGITS = String(GUESTS_MAX).length;
 
 const LABEL = { display:'block', fontSize:11, fontWeight:700, color:'var(--t3)', textTransform:'uppercase', letterSpacing:'.07em', marginBottom:6 };

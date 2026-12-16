@@ -16,6 +16,7 @@ import { pollExport } from '../../../lib/stock/reportsData.js';
 import { downloadExport } from '../../../lib/stock/exportDownload.js';
 import { exportFileName } from '../../../lib/stock/reportRules.js';
 import { allRowsLoaded, fmtInt, whenWords } from '../../../lib/stock/reportView.js';
+import { activeText, activeWord } from '../../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 export const KEPT_LINE = 'Files are kept for 7 days';
 export const BUILDING_WORDS = (rows) => `Building your file: ${fmtInt(rows || 0)} rows so far`;
@@ -26,7 +27,7 @@ const STATUS_WORDS = {
   running: 'Building',
   done: 'Ready',
   failed: 'Failed',
-  cancelled: 'Cancelled',
+  get cancelled() { return activeWord('Cancelled'); },
   expired: 'Expired',
 };
 
@@ -97,7 +98,7 @@ export default function ExportStatus({ api, jobId, label, report, from, to, onCl
     : running ? BUILDING_WORDS(job?.rows)
     : status === 'done' ? READY_WORDS(label || report, job?.rows)
     : status === 'failed' ? (job?.error || 'The export failed.')
-    : status === 'cancelled' ? 'Export cancelled.'
+    : status === 'cancelled' ? activeText('Export [[cancelled]].')
     : status === 'expired' ? `This file has expired. ${KEPT_LINE}.`
     : '';
   const tone = status === 'failed' ? 'bad' : status === 'done' ? 'good' : 'info';
@@ -108,7 +109,7 @@ export default function ExportStatus({ api, jobId, label, report, from, to, onCl
         <Notice tone={tone} onClose={onClose}
           actions={[
             status === 'done' && { label: busy === 'download' ? 'Downloading' : 'Download', kind: 'primary', onClick: () => download(job), disabled: busy != null },
-            running && { label: busy === 'cancel' ? 'Cancelling' : 'Cancel', kind: 'soft', onClick: cancel, disabled: busy != null },
+            running && { label: busy === 'cancel' ? activeWord('Cancelling') : 'Cancel', kind: 'soft', onClick: cancel, disabled: busy != null },
           ]}>
           <span>{words}</span>
           {running && <span style={{ marginLeft: 8, color: 'var(--t3)' }}>{job?.pages ? `${fmtInt(job.pages)} pages` : 'It keeps building while you look at other screens.'}</span>}

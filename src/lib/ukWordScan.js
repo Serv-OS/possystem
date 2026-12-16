@@ -14,7 +14,7 @@ import { UK_WORDS } from '../../supabase/functions/_shared/venueWords.js';
 const NOT_CHECKED = new Set(['main', 'pound', 'pounds']);
 const CHECKED = UK_WORDS.filter((w) => !NOT_CHECKED.has(w)).sort((a, b) => b.length - a.length);
 const esc = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '[ -]');
-const WORD = new RegExp(`(?<![A-Za-z0-9_\\-/.{])(${CHECKED.map(esc).join('|')}|VAT)(?![A-Za-z0-9_\\-/}])`, 'gi');
+const WORD = new RegExp(`(?:(?<![A-Za-z0-9_\\-/.{])|(?<=\\b(?:pre|re|non)-))(${CHECKED.map(esc).join('|')}|VAT)(?![A-Za-z0-9_\\-/}])`, 'gi');
 
 const QUIET_ATTR = /^(className|class|key|id|name|tone|tint|htmlFor|type|role|d|fill|stroke|href|src|style|autoComplete|inputMode|data-.*)$/;
 const CODE_CALL = /^(from|select|eq|in|neq|or|order|update|insert|upsert|rpc|getItem|setItem|removeItem|includes|startsWith|endsWith|indexOf|has|get|set|match|replace|split|test|invoke|addEventListener|querySelector|log|info|warn|error|debug)$/;
@@ -29,7 +29,7 @@ const FLIP = { us: 'uk', uk: 'us' };
 export function countrySides(test) {
   const of = (yes) => ({ yes, no: yes ? FLIP[yes] : null });
   if (!test) return of(null);
-  if (test.type === 'Identifier') return of(/^(us|isUs|isUS|usVenue|usExport)$/.test(test.name) ? 'us' : /^(uk|isUk|isUK)$/.test(test.name) ? 'uk' : null);
+  if (test.type === 'Identifier') return of(/^(us|isUs|isUS|usVenue|usExport)$/.test(test.name) ? 'us' : /^(uk|isUk|isUK|ukVenue)$/.test(test.name) ? 'uk' : null);
   // taxWords' own answers: tw.us and tw.uk (Ireland is neither, so 'not the UK' says nothing)
   if (test.type === 'MemberExpression' && !test.computed && /^(us|uk)$/.test(test.property.name)) return test.property.name === 'us' ? of('us') : { yes: 'uk', no: null };
   if (test.type === 'UnaryExpression' && test.operator === '!') { const s = countrySides(test.argument); return { yes: s.no, no: s.yes }; }

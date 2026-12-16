@@ -294,6 +294,7 @@ export function routeLabel(routeId, fallback, profile) {
   if (stockMulti(profile) && typeof routeId === 'string' && Object.prototype.hasOwnProperty.call(LABEL_WHEN_MULTI, routeId)) return LABEL_WHEN_MULTI[routeId];
   // 5.12.57 (batch 6, tax): the top bar title of the Tax page says Tax at a US venue (it has no VAT).
   if (typeof routeId === 'string' && Object.prototype.hasOwnProperty.call(TAX_LABEL_WHEN_US, routeId) && regionOf(getActiveCurrencyCode()) === 'US') return TAX_LABEL_WHEN_US[routeId];
+  if (routeId === 'wastage' && regionOf(getActiveCurrencyCode()) === 'US') return LABEL_WHEN_US.wastage;   // 5.12.313
   return fallback;
 }
 
@@ -329,7 +330,8 @@ export function filterNav(nav, profile) {
 // 5.12.57 (US basics, pay law): a US venue's Workforce menu says "Tip pool"; "Tronc" is a UK word.
 // 5.12.311: and "Schedule", not "Rota".
 // A UK venue's rows are returned untouched (the same array).
-export const LABEL_WHEN_US = Object.freeze({ 'wf-tronc': 'Tip pool', 'wf-rota': 'Schedule' });
+// 5.12.313: and "Waste", as the POS button says.
+export const LABEL_WHEN_US = Object.freeze({ 'wf-tronc': 'Tip pool', 'wf-rota': 'Schedule', wastage: 'Waste' });
 const US_LABELS = Object.freeze({ ...LABEL_WHEN_US, ...TAX_LABEL_WHEN_US });
 function withCountryLabels(rows, country = regionOf(getActiveCurrencyCode())) {
   if (country !== 'US') return rows;

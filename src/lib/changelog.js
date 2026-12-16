@@ -1,5 +1,17 @@
 export const CHANGELOG = [
   {
+    v: '5.12.313',
+    date: '16 Dec 2026',
+    items: [
+      'US venues: the POS, MPOS, bar tabs, floor plan and Orders hub now read US words: To go, Pickup, Dine in, Check, Waste, Canceled and Authorized. A Pickup order is marked picked up.',
+      'US venues: kitchen screens, kitchen and bar tickets, fire course tickets and item stickers say To go, Pickup and Dine in. What is saved on the order has not changed, so print routing and screens work as before.',
+      'US venues: card machine prompts and notes say check, canceled and authorized. Pay at table on the card machine now shows $ (it showed a pound sign), and so do its part payment notes.',
+      'US venues: pickup times, the kitchen screen clock, the host stand and the booking diary read 6:30 PM. A time someone typed by hand is left as they typed it.',
+      'US venues: Back Office says To go, Pickup, Color, Center and Waste on device profiles, print routing, kiosk and location settings, menus, Sold as, the floor plan, printers and the reports by order type.',
+      'It follows the venue\'s country, like the currency does, and works offline. No order type, status, print route, saved reason or payment has changed, and no word changes at a UK or Irish venue.',
+    ],
+  },
+  {
     v: '5.12.311',
     date: '16 Dec 2026',
     items: [

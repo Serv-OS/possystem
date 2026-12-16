@@ -90,7 +90,7 @@ test('CheckoutModal.jsx: drive thru skips the tip prompt and the context label r
   // 29 Oct 2026 (Drop D): the on screen tip ask that keyed on drive thru went with its processor.
   has(src, 'const skipReaderTip = suppressReaderTip(orderType);', 'reader tip rule');
   assert.ok(!src.includes("orderType==='drive-thru'") || !/skipTip\b/.test(src), 'no till side drive thru tip gate is left');
-  has(src, "const orderTypeLabel = orderType === 'drive-thru' ? 'Drive thru' : orderType;", 'contextLabel map');
+  has(src, "const orderTypeLabel = orderType === 'drive-thru' ? 'Drive thru' : activeOrderType(orderType);", 'contextLabel map');
 });
 
 test('ReceiptModal.jsx and CollectionQueue.jsx: on screen labels', () => {
@@ -124,7 +124,7 @@ test('MPOS: picker entry, capture gate, name only capture, cart label, orders fi
   const c = read('../surfaces/mpos/MCustomerCapture.jsx');
   has(c, 'const needsCustomer = isTakeaway || isCollection || isDelivery || isDriveThru;', 'needsCustomer');
   has(c, "if (!isDriveThru && !phone.trim()) e.phone = 'Phone required';", 'phone not required');
-  has(c, "{isDriveThru ? 'DRIVE THRU' : (orderType || '').toUpperCase()} order", 'header');
+  has(c, "{isDriveThru ? 'DRIVE THRU' : (activeOrderType(orderType) || '').toUpperCase()} order", 'header');
   hasRe(declaration(read('../surfaces/mpos/MCartSheet.jsx'), 'labelMap', 'MCartSheet.jsx'), /'drive-thru':'Drive thru'/, 'labelMap');
   const o = read('../surfaces/mpos/MOrdersList.jsx');
   hasRe(declaration(o, 'FILTERS', 'MOrdersList.jsx'), /id:'drive-thru',\s*label:'Drive thru'/, 'FILTERS');

@@ -17,6 +17,7 @@ import {
   mono, tintBg, tintBd, rulesOf, initialsOf, Chip, SectionTitle } from './bits.jsx';
 import { useVenueClock } from './useVenueClock.js';
 import { showPhone } from '../../lib/regionPack';   // 5.12.212: (801) 555-1234 at a US venue
+import { storedTime } from '../../lib/venueDates.js';   // 5.12.313: the venue's way
 
 const COVERS = [1, 2, 3, 4, 5, 6, 7, 8, 10, 12];
 
@@ -136,7 +137,7 @@ export default function BookScreen({ onBooked }) {
   return (
     <div style={{ flex: 1, minHeight: 0, display: 'flex', gap: 16, padding: 16, overflow: 'auto' }}>
       {askPin && (
-        <ManagerPinPrompt title="Manager approval" sub={`${party} covers at ${time} takes the slot over the kitchen's pacing cap.`}
+        <ManagerPinPrompt title="Manager approval" sub={`${party} covers at ${storedTime(time)} takes the slot over the kitchen's pacing cap.`}
           onCancel={() => setAskPin(false)} onApproved={(name) => { setAskPin(false); setOverrideBy(name); }} />
       )}
       {/* ── column 1: party & time ── */}
@@ -211,8 +212,8 @@ export default function BookScreen({ onBooked }) {
             {!time
               ? (slotTimes.length ? 'Pick a time.' : 'No booking times on this day. Pick another date.')
               : (rules.joinGroups || []).length === 0
-                ? `No single table fits ${party} at ${time}. Tables only join inside a join group: set them in Back Office, Floor plan.`
-                : `No tables fit ${party} at ${time}. Try another time or party size.`}
+                ? `No single table fits ${party} at ${storedTime(time)}. Tables only join inside a join group: set them in Back Office, Floor plan.`
+                : `No tables fit ${party} at ${storedTime(time)}. Try another time or party size.`}
           </div>
         )}
         {candidates.map((c, i) => {
@@ -311,10 +312,10 @@ export default function BookScreen({ onBooked }) {
         {/* summary */}
         <div style={{ background: 'var(--bg3)', borderRadius: 12, padding: '12px 14px', marginBottom: 10 }}>
           <div style={{ fontSize: 13, fontWeight: 800, ...mono }}>
-            {party} cvr · {time || 'no time'} · {cand ? cand.label : 'no table'}
+            {party} cvr · {storedTime(time) || 'no time'} · {cand ? cand.label : 'no table'}
           </div>
           <div style={{ fontSize: 11, color: 'var(--t3)', marginTop: 3, ...mono }}>
-            {time ? `turn ${turnFor(party, rules.turnBands)} min · clear ${toHM(toMin(time) + turnFor(party, rules.turnBands))}` : ''}
+            {time ? `turn ${turnFor(party, rules.turnBands)} min · clear ${storedTime(toHM(toMin(time) + turnFor(party, rules.turnBands)))}` : ''}
           </div>
           <div style={{ fontSize: 11, color: 'var(--t3)', marginTop: 3 }}>{guest ? guest.name : walkIn ? 'Walk-in, no guest' : 'No guest attached yet'}</div>
         </div>

@@ -11,6 +11,7 @@ import { ServOSIcon } from '../../components/ServOSBrand';
 import { Icon } from '../../components/ServOSIcons';
 import { DISPLAY_BRAND_COLUMN, cleanDisplayBrand, displayBrandForDb, displayBrandFromKiosk, badDisplayBrandColours, hasDisplayBrandColumn, displayBrandIsSet, mergeDisplayBrand, normaliseHex, resolveDisplayBrand, EMPTY_DISPLAY_BRAND, DEFAULT_ACCENT_DARK } from '../../lib/customerDisplayBrand';
 import { displayAccent, accentUnreadable } from '../../lib/customerDisplayAccent';   // 2 Oct 2026: the preview shows the accent the display really draws
+import { activeText, activeUsWords, activeWord } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const SURFACES = [
   { id:'tables', label:'Floor plan', icon:'floor', desc:'Opens to the table layout view' },
@@ -37,8 +38,8 @@ const CUSTOMER_DISPLAY_MODES = [
 
 const ORDER_TYPES = [
   { id:'dine-in',    label:'Dine in',    icon:'utensils' },
-  { id:'takeaway',   label:'Takeaway',   icon:'takeaway' },
-  { id:'collection', label:'Collection', icon:'package' },
+  { id:'takeaway',   get label() { return activeWord('Takeaway'); },   icon:'takeaway' },
+  { id:'collection', get label() { return activeWord('Collection'); }, icon:'package' },
   // Drive thru (16 Sep 2026): this tick IS the venue's switch. Off unless ticked, so a
   // till that never ticks it never offers it. No new column: device_profiles.enabled_order_types.
   { id:'drive-thru', label:'Drive thru', icon:'car' },
@@ -461,7 +462,7 @@ export default function DeviceProfiles() {
       <div style={{ display:'flex', alignItems:'flex-start', justifyContent:'space-between', marginBottom:24 }}>
         <div>
           <div style={{ fontSize:14, color:'var(--t3)', marginTop:4, maxWidth:560 }}>
-            Profiles control what each terminal shows and can do. Assign a profile to a device and it immediately adapts — the bar terminal never shows takeaway, the counter shows everything.
+            Profiles control what each terminal shows and can do. Assign a profile to a device and it immediately adapts — the bar terminal never shows {activeUsWords() ? 'to go orders' : 'takeaway'}, the counter shows everything.
           </div>
         </div>
         <button onClick={() => setShowNew(true)} style={{
@@ -586,7 +587,7 @@ function BrandColourRow({ label, value, pickerValue, onChange, emptyHint }) {
         {raw && <button type="button" onClick={() => onChange('')} style={BRAND_BTN}>Clear</button>}
       </div>
       {bad
-        ? <div style={{ ...BRAND_HINT, color:'var(--red)' }}>Type a colour code like #15C26A, or pick one. You can save once it is fixed or cleared.</div>
+        ? <div style={{ ...BRAND_HINT, color:'var(--red)' }}>Type a {activeWord('colour')} code like #15C26A, or pick one. You can save once it is fixed or cleared.</div>
         : !raw && <div style={BRAND_HINT}>{emptyHint}</div>}
     </div>
   );
@@ -624,8 +625,8 @@ function DisplayBrandEditor({ ready, brand, kiosk, onChange, onReplace, onUpload
   const accentSwapped = look.from.color !== 'default' && accentUnreadable(look.color, { dark: look.dark, bg: previewBg });
   const accentNote = !accentSwapped ? null
     : look.bgColor
-      ? 'This accent colour is too close to the background to read, so the display shows a colour that can be read instead.'
-      : 'This accent colour is too close to the dark background to read. A display in the dark look shows the standard green instead.';
+      ? activeText('This accent [[colour]] is too close to the background to read, so the display shows a [[colour]] that can be read instead.')
+      : activeText('This accent [[colour]] is too close to the dark background to read. A display in the dark look shows the standard green instead.');
 
   let note;
   if (ownSet) note = 'The customer display uses this branding, and the kiosk keeps its own. Empty fields use the standard look, and an empty background follows the POS.';
@@ -666,16 +667,16 @@ function DisplayBrandEditor({ ready, brand, kiosk, onChange, onReplace, onUpload
       </div>
 
       <BrandColourRow
-        label="Accent colour"
+        label={activeText('Accent [[colour]]')}
         value={b.color}
         pickerValue={normaliseHex(b.color) || (!ownSet && kioskHex) || DEFAULT_ACCENT_DARK.toLowerCase()}
         onChange={v => onChange('color', v)}
         emptyHint={ownSet ? 'Uses the standard green.'
-          : k.color ? `Using the kiosk colour (${k.color}) until you set this.` : 'Using the standard green until you set this.'}
+          : k.color ? activeText(`Using the kiosk [[colour]] (${k.color}) until you set this.`) : 'Using the standard green until you set this.'}
       />
 
       <BrandColourRow
-        label="Background colour"
+        label={activeText('Background [[colour]]')}
         value={b.bgColor}
         pickerValue={normaliseHex(b.bgColor) || DISPLAY_DARK_BG}
         onChange={v => onChange('bgColor', v)}
@@ -908,7 +909,7 @@ function ProfileEditor({ profile, brandReady, onSave, onDelete, onClose }) {
           </div>
 
           <div style={{ marginBottom:18 }}>
-            <label style={{ display:'block', fontSize:11, fontWeight:700, color:'var(--t3)', textTransform:'uppercase', letterSpacing:'.07em', marginBottom:8 }}>Profile colour</label>
+            <label style={{ display:'block', fontSize:11, fontWeight:700, color:'var(--t3)', textTransform:'uppercase', letterSpacing:'.07em', marginBottom:8 }}>Profile {activeWord('colour')}</label>
             <div style={{ display:'flex', gap:8 }}>
               {COLORS.map(c => (
                 <button key={c} onClick={() => upd('color', c)} style={{
@@ -1286,7 +1287,7 @@ function ProfileEditor({ profile, brandReady, onSave, onDelete, onClose }) {
           {!isNew && onDelete && <button onClick={onDelete} style={{ padding:'8px 14px', borderRadius:9, cursor:'pointer', fontFamily:'inherit', background:'var(--red-d)', border:'1px solid var(--red-b)', color:'var(--red)', fontSize:12, fontWeight:700 }}>Delete</button>}
           <button className="btn btn-ghost" style={{ flex:1 }} onClick={onClose}>Cancel</button>
           <button className="btn btn-acc" style={{ flex:2, height:42 }} disabled={!form.name.trim() || (form.enabledOrderTypes || []).length === 0 || badBrandColours.length > 0}
-            title={badBrandColours.length ? 'Fix or clear the colour code in Customer display branding to save.' : undefined}
+            title={badBrandColours.length ? activeText('Fix or clear the [[colour]] code in Customer display branding to save.') : undefined}
             onClick={() => onSave(form, touchedRef.current, profile)}>
             {isNew ? 'Create profile' : 'Save changes'}
           </button>

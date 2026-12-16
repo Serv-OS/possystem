@@ -28,6 +28,7 @@ import {
   targetConflictRows, withFreshVersions, siteNameOf,
   soldRuleChoice, soldRuleWords, keyRatioProblem, keyRatioSaveRow, keyRatioDraft, searchMenuProducts,
 } from '../../../lib/stock/dashboardRules';
+import { activeText } from '../../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const box = { width: 64, boxSizing: 'border-box', padding: '5px 8px', borderRadius: 7, fontSize:16, fontFamily: 'inherit', outline: 'none', textAlign: 'right', fontVariantNumeric: 'tabular-nums', background: 'var(--bg2)', border: '1px solid var(--bdr2)', color: 'var(--t1)' };
 const tiny = { fontSize:15, color: 'var(--t4)', whiteSpace: 'normal', maxWidth: 170, lineHeight: 1.4 };
@@ -101,7 +102,7 @@ export default function StockTargetsPanel({ orgId, sites, siteById, level, api, 
     }
     if (r.error) { setProblem(r.error.message || 'It did not save. Try again.'); return false; }
     setClash(null);
-    showToast?.('Targets saved. The league colours use them now.', 'success');
+    showToast?.(activeText('Targets saved. The league [[colours]] use them now.'), 'success');
     setReloads((n) => n + 1);
     onSaved?.();
     return true;

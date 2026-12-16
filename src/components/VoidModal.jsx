@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useStore } from '../store';
 import { money } from '../lib/currency';
 import { VOID_REASONS } from '../lib/voidRules';
+import { activeWord } from '../lib/venueWords.js';   // 5.12.313: UK and US words
 
 // 30 Sep 2026: the reasons live in lib/voidRules.js, shared with the Orders screen void.
 
@@ -73,7 +74,7 @@ export default function VoidModal({ type, items, totalValue, onConfirm, onCancel
           {step === 'pin' && (
             <>
               <div style={{ fontSize:13, color:'var(--t2)', marginBottom:16, lineHeight:1.5 }}>
-                Voiding a committed item requires manager authorisation. Enter a manager PIN to continue.
+                Voiding a committed item requires manager {activeWord('authorisation')}. Enter a manager PIN to continue.
               </div>
 
               {/* PIN dots */}
@@ -114,7 +115,7 @@ export default function VoidModal({ type, items, totalValue, onConfirm, onCancel
             <>
               <div style={{ display:'flex', alignItems:'center', gap:8, padding:'8px 12px', borderRadius:10, background:'var(--grn-d)', border:'1px solid var(--grn-b)', marginBottom:16 }}>
                 <span style={{ fontSize:16 }}>✓</span>
-                <span style={{ fontSize:13, fontWeight:600, color:'var(--grn)' }}>Authorised by {manager.name}</span>
+                <span style={{ fontSize:13, fontWeight:600, color:'var(--grn)' }}>{activeWord('Authorised')} by {manager.name}</span>
               </div>
 
               <div style={{ fontSize:12, fontWeight:700, color:'var(--t2)', textTransform:'uppercase', letterSpacing:'.06em', marginBottom:10 }}>

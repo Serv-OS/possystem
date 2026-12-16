@@ -13,9 +13,11 @@ import { money } from '../../lib/currency';
 import { activeRegionPack } from '../../lib/regionPack';
 import { US_COURIER_LINE } from '../../lib/usCourierWords';
 import { showPhone } from '../../lib/regionPack';   // 5.12.212: (801) 555-1234 at a US venue
+import { activeText, activeUsWords } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
+import { localeString, localeTimeString } from '../../lib/venueDates.js';   // 5.12.313: the venue's way
 
 const fmtAddr = (a) => !a ? '' : (typeof a === 'string' ? a : [a.line1, a.line2, a.city, a.postcode].filter(Boolean).join(', '));
-const fmtTime = (t) => { if (!t) return '—'; const d = new Date(t); return isNaN(d.getTime()) ? String(t) : d.toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }); };
+const fmtTime = (t) => { if (!t) return '—'; const d = new Date(t); return isNaN(d.getTime()) ? String(t) : localeString(d, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }); };
 
 const S = {
   wrap: { maxWidth: 900 },
@@ -115,7 +117,7 @@ export default function DeliveriesBoard() {
               {d.tracking_url ? <a style={{ ...S.link, marginLeft: 8, fontSize: 12 }} href={d.tracking_url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>Track ↗</a> : null}
             </div>
             <div style={{ color: 'var(--t2)' }}>{d.courier_name || '—'}</div>
-            <div style={{ color: 'var(--t3)' }}>{d.eta ? new Date(d.eta).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}</div>
+            <div style={{ color: 'var(--t3)' }}>{d.eta ? (activeUsWords() ? localeTimeString(new Date(d.eta), { hour: '2-digit', minute: '2-digit' }) : new Date(d.eta).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })) : '—'}</div>
             <div style={{ textAlign: 'right' }}>
               {!isTerminalStatus(d.status) && <button style={S.btn} disabled={busy === d.id} onClick={(e) => { e.stopPropagation(); onCancel(d.id); }}>{busy === d.id ? '…' : 'Cancel'}</button>}
             </div>
@@ -184,7 +186,7 @@ export default function DeliveriesBoard() {
             )}
 
             {!isTerminalStatus(sel.status) && (
-              <button style={{ ...S.btn, width: '100%', padding: 11, marginTop: 4 }} disabled={busy === sel.id} onClick={() => onCancel(sel.id)}>{busy === sel.id ? 'Cancelling…' : 'Cancel delivery'}</button>
+              <button style={{ ...S.btn, width: '100%', padding: 11, marginTop: 4 }} disabled={busy === sel.id} onClick={() => onCancel(sel.id)}>{busy === sel.id ? activeText('[[Cancelling]]…') : 'Cancel delivery'}</button>
             )}
           </div>
         </div>

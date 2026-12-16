@@ -19,6 +19,10 @@ import { quoteNoShowCharge, chargeNoShow } from '../../lib/bookings/noShowCharge
 import { moneyText, chargeLabel, hoursText } from '../../lib/bookings/noShowCharge.js';
 import { isTrainingMode } from '../../lib/trainingMode.js';
 import { tintBg, tintBd } from './bits.jsx';
+import { activeText, activeWordsIn } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
+
+// The rules answer in UK words (lib/bookings/noShowCharge.js is the server's own copy): said the venue's way here.
+const say = (text) => activeWordsIn(text, ['cancelled', 'Cancelled']);
 
 // Reasons worth a line on the card. The rest (no card saved, not a no show) say nothing.
 const QUIET = new Set(['no_card', 'not_chargeable', 'no_fee', 'no_window', 'unknown_booking']);
@@ -76,7 +80,7 @@ export default function NoShowCharge({ b, hasSavedCard = false, hasCharge = fals
     if (q.missing) {
       return hasSavedCard ? <Note col="var(--t4)">Charging the saved card is not switched on here yet.</Note> : null;
     }
-    return hasSavedCard ? <Note col="var(--t4)">{q.message || 'Could not check the saved card just now.'}</Note> : null;
+    return hasSavedCard ? <Note col="var(--t4)">{say(q.message) || 'Could not check the saved card just now.'}</Note> : null;
   }
 
   // A "still waiting" answer is old news once the ledger says the charge may be tried again.
@@ -99,7 +103,7 @@ export default function NoShowCharge({ b, hasSavedCard = false, hasCharge = fals
   if (result?.ok || q.reason === 'already_charged') {
     const taken = [...charges].reverse().find((c) => c.status === 'captured' || c.status === 'authorised');
     const ref = result?.checkRef || taken?.checkRef || null;
-    const text = result?.message || q.message;
+    const text = say(result?.message || q.message);
     return (
       <Box col="var(--grn)">
         <Title col="var(--grn)">{chargeLabel(taken?.kind || q.kind || result?.kind)}</Title>
@@ -121,9 +125,9 @@ export default function NoShowCharge({ b, hasSavedCard = false, hasCharge = fals
     return (
       <Box col="var(--orn)">
         <Title col="var(--orn)">{q.label || chargeLabel(q.kind)}</Title>
-        <div style={{ fontSize: 13, color: 'var(--t2)', lineHeight: 1.45 }}>{q.message}</div>
+        <div style={{ fontSize: 13, color: 'var(--t2)', lineHeight: 1.45 }}>{say(q.message)}</div>
         {result && !result.ok && (
-          <div role="alert" style={{ marginTop: 8, fontSize: 13.5, fontWeight: 700, lineHeight: 1.4, color: 'var(--red)' }}>{result.message}</div>
+          <div role="alert" style={{ marginTop: 8, fontSize: 13.5, fontWeight: 700, lineHeight: 1.4, color: 'var(--red)' }}>{say(result.message)}</div>
         )}
         <button className="btn btn-ghost" disabled={busy} onClick={charge}
           style={{ marginTop: 10, width: '100%', height: 44, fontWeight: 800, opacity: busy ? 0.6 : 1, ...BTN_FIT }}>
@@ -136,7 +140,7 @@ export default function NoShowCharge({ b, hasSavedCard = false, hasCharge = fals
   if (!q.chargeable) {
     if (QUIET.has(q.reason) || (!hasSavedCard && !ABOUT_A_CHARGE.has(q.reason))) return null;
     const amber = q.reason === 'charge_in_flight';
-    return <Note col={amber ? 'var(--orn)' : 'var(--t3)'}>{q.message}</Note>;
+    return <Note col={amber ? 'var(--orn)' : 'var(--t3)'}>{say(q.message)}</Note>;
   }
 
   return (
@@ -146,11 +150,11 @@ export default function NoShowCharge({ b, hasSavedCard = false, hasCharge = fals
         {q.covers > 1 && q.perCoverMinor > 0
           ? `${moneyText(q.perCoverMinor, q.currency)} a guest for ${q.covers} guests, the card hold agreed when they booked.`
           : 'The card hold the guest agreed to when they booked.'}
-        {q.kind === 'late_cancel' && Number.isFinite(q.hoursBefore) && ` Cancelled ${hoursText(q.hoursBefore)}, inside the ${q.windowHours} hour window.`}
+        {q.kind === 'late_cancel' && Number.isFinite(q.hoursBefore) && activeText(` [[Cancelled]] ${hoursText(q.hoursBefore)}, inside the ${q.windowHours} hour window.`)}
       </div>
       {result && !result.ok && (
         <div role="alert" style={{ marginTop: 8, fontSize: 13.5, fontWeight: 700, lineHeight: 1.4, color: 'var(--red)' }}>
-          {result.message}
+          {say(result.message)}
         </div>
       )}
       {!result && lastFail?.refusal && (

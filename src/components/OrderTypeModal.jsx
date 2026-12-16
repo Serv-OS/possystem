@@ -13,6 +13,7 @@ import { sortTables } from '../lib/sortTables';
 import { money } from '../lib/currency';
 import { activeCountry } from '../lib/regionPack';
 import { Icon, hasIcon } from './ServOSIcons';
+import { activeText, activeUsWords, activeWord } from '../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const TYPES = [
   {
@@ -41,19 +42,19 @@ const TYPES = [
   },
   {
     id: 'takeaway',
-    label: 'Takeaway',
+    get label() { return activeWord('Takeaway'); },
     icon: 'takeaway',
     color: '#e8a020',
-    desc: 'Customer will collect — provide name and collection time',
-    shortDesc: 'Takeaway',
+    get desc() { return activeUsWords() ? 'Customer will pick up: give a name and pickup time' : 'Customer will collect — provide name and collection time'; },
+    get shortDesc() { return activeWord('Takeaway'); },
   },
   {
     id: 'collection',
-    label: 'Click & collect',
+    get label() { return activeUsWords() ? 'Pickup' : 'Click & collect'; },
     icon: 'package',
     color: '#22c55e',
-    desc: 'Pre-ordered collection — name and time required',
-    shortDesc: 'Collection',
+    get desc() { return activeUsWords() ? 'Ordered ahead for pickup: name and time required' : 'Pre-ordered collection — name and time required'; },
+    get shortDesc() { return activeWord('Collection'); },
   },
   {
     id: 'delivery',
@@ -257,7 +258,7 @@ export default function OrderTypeModal({ items, onClose, onComplete }) {
               </div>
               )}
               <div>
-                <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--t4)', textTransform: 'uppercase', letterSpacing: '.1em', marginBottom: 6 }}>Collection time</div>
+                <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--t4)', textTransform: 'uppercase', letterSpacing: '.1em', marginBottom: 6 }}>{activeWord('Collection')} time</div>
                 <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', marginBottom: 8 }}>
                   <input type="checkbox" checked={form.isASAP} onChange={e => setField('isASAP', e.target.checked)} style={{ accentColor: 'var(--acc)', width: 16, height: 16 }} />
                   <span style={{ fontSize: 13, color: 'var(--t2)', display: 'inline-flex', alignItems: 'center', gap: 6 }}><Icon name="bolt" size={14} />ASAP</span>
@@ -300,7 +301,7 @@ export default function OrderTypeModal({ items, onClose, onComplete }) {
               </div>
               <div>
                 <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--t4)', textTransform: 'uppercase', letterSpacing: '.1em', marginBottom: 6 }}>Delivery address</div>
-                <textarea style={{ ...inp, resize: 'none', height: 64 }} value={form.address} onChange={e => setField('address', e.target.value)} placeholder="Street, city, postcode" />
+                <textarea style={{ ...inp, resize: 'none', height: 64 }} value={form.address} onChange={e => setField('address', e.target.value)} placeholder={activeText('Street, city, [[postcode]]')} />
               </div>
               <button onClick={confirmDelivery} disabled={!form.name.trim()} style={{ ...sendBtn('#ef4444'), opacity: form.name.trim() ? 1 : .4 }}>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>Send for delivery <Icon name="scooter" size={16} /> →</span>

@@ -13,12 +13,13 @@
 // Pure helpers only (no Supabase, no store).
 
 import { isOrderPaid, isPaymentChecking } from './orderPayment.js';
+import { activeText } from './venueWords.js';   // 5.12.313: UK and US words
 
 // The words every card on the Orders screen uses for the next kitchen step.
 export const NEXT_STEP_LABEL = Object.freeze({
   received: 'Mark in prep →',
   prep: 'Mark ready →',
-  ready: 'Mark collected →',
+  get ready() { return activeText('Mark [[collected]] →'); },
 });
 
 /** The words for the step after `status`, or null when there is none (collected, paid, cancelled, anything else). */

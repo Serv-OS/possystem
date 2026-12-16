@@ -104,3 +104,13 @@ export function venueSpan(start, finish, venue, sep) {
 export function active12h(venue) {
   return core.uses12h(V(venue));
 }
+
+/**
+ * 5.12.313: a time as it was stored or typed, drawn on a staff screen. Outside the US it comes back exactly
+ * as it is. A US venue reads a stored 'HH:MM' as 5:30 PM; anything else ('6:30 PM', '6:30', 'ASAP', 'after 7')
+ * was typed by a person and is left alone, so a typed 6:30 is never called AM.
+ */
+export function storedTime(value, venue) {
+  if (!active12h(venue)) return value;
+  return /^\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(String(value ?? '')) ? core.hhmmText(value, V(venue)) : value;
+}

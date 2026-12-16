@@ -16,6 +16,7 @@ import { supabase, isMock, getActiveLocationSync } from '../supabase';
 import { useStore } from '../../store';
 import { waitlistPinLogin } from '../waitlist/waitlistData';
 import { isManagerRole, visibleTags } from '../../../supabase/functions/_shared/bookingHost.js';
+import { activeText } from '../venueWords.js';   // 5.12.313: UK and US words
 
 const locId = () => getActiveLocationSync() || useStore.getState().currentLocationId || null;
 const realLoc = (l) => !!l && l !== 'loc-demo';
@@ -142,7 +143,7 @@ export async function checkManagerPin(pin) {
   const l = locId();
   if (!realLoc(l)) return { ok: false, error: 'No venue is set on this device.' };
   const data = await waitlistPinLogin(l, String(pin || ''));
-  if (!data?.ok) return { ok: false, error: 'PIN not recognised.' };
+  if (!data?.ok) return { ok: false, error: activeText('PIN not [[recognised]].') };
   if (!isManagerRole(data.role)) return { ok: false, error: `${data.name || 'That PIN'} is not a manager. Ask a manager.` };
   return { ok: true, name: data.name || 'Manager', role: data.role };
 }

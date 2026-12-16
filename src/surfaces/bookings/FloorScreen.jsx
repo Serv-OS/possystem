@@ -20,6 +20,7 @@ import { sessionTotal } from '../../lib/bookings/sessionTotal.js';
 import { floorDrop } from '../../../supabase/functions/_shared/bookingHost.js';
 import { dragHandlers, useFloorDragState, DRAG_SOURCE_STYLE } from './floorDrag.js';
 import FloorDragLayer from './FloorDragLayer.jsx';
+import { storedTime } from '../../lib/venueDates.js';   // 5.12.313: the venue's way
 
 // The POS's exact table colours (TablesSurface.jsx STATUS map) — one visual
 // language across till and host stand.
@@ -337,7 +338,7 @@ export default function FloorScreen({ onPickBooking = null, showWalkIn = true })
               : next ? pick(String(next.startTime || '').slice(0, 5))
               : pick('free');
             const line3 = active ? pickMono(
-                `${active.covers} cvr · ${String(active.startTime || '').slice(0, 5)}`,
+                `${active.covers} cvr · ${storedTime(String(active.startTime || '').slice(0, 5))}`,
                 `${active.covers} cvr`, `${active.covers}`)
               : t.session ? covers(t.session.covers || '—')
               : next ? pickMono(bookingName(next), firstWord(bookingName(next)))

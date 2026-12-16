@@ -4,6 +4,8 @@
 // plain sentence, live as the person types (Peter, 28 Oct 2026). The rules engine itself is
 // lib/discountEngine.js; this file only words it. Pure, tested by discountWords.test.js.
 
+import { activeText } from './venueWords.js';   // 5.12.313: UK and US words
+
 /** "Donuts", "Donuts or Muffins", "Donuts, Muffins or Cakes", "any category". */
 export function categoryNames(ids, categories) {
   const want = Array.isArray(ids) ? ids : [];
@@ -55,7 +57,7 @@ export function ruleSentence(rule, categories, { sym = '£', sameRewardCats = tr
     const off = rewardWords(rule, sym, { each: true });
     const all = x === 1 ? 'it is' : `all ${xs} are`;
     const more = x ? ` ${x * 2} get it twice; with ${x + 1}, the cheapest ${x} get it.` : '';
-    return `Customer buys ${xs} from ${from} and ${all} ${off}. Needs ${xs} ${units} in the basket.${more}`;
+    return activeText(`Customer buys ${xs} from ${from} and ${all} ${off}. Needs ${xs} ${units} in the [[basket]].${more}`);
   }
   const y = count(rule?.rewardQty);
   const ys = y ?? '?';
@@ -65,5 +67,5 @@ export function ruleSentence(rule, categories, { sym = '£', sameRewardCats = tr
   const off = rewardWords(rule, sym, { each: (y || 0) > 1 });
   const need = x && y ? x + y : '?';
   const needUnits = sameRewardCats || !(rule?.rewardCategoryIds || []).length ? units : 'items';
-  return `Customer buys ${xs} from ${from} at full price, then the next ${ys} from ${to} ${verb} ${off}. Needs ${need} ${needUnits} in the basket.`;
+  return activeText(`Customer buys ${xs} from ${from} at full price, then the next ${ys} from ${to} ${verb} ${off}. Needs ${need} ${needUnits} in the [[basket]].`);
 }

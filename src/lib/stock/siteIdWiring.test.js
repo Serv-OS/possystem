@@ -380,6 +380,10 @@ const IDENTITY = [
     [' disabled={disabled} style={disabled ? { ...field, opacity: 0.55 } : field} />', ' style={field} />'],
   ]],
   ['components/PosWasteModal.jsx', [
+    // 5.12.313: Waste at a US venue; undone here, so the pin below still holds
+    ["\nimport { activeText } from '../lib/venueWords.js';   // 5.12.313: UK and US words", ''],
+    ["activeText('This POS is not allowed to record waste. Re-pair the device or record it in Back Office, [[Wastage]].')", "'This POS is not allowed to record waste. Re-pair the device or record it in Back Office, Wastage.'"],
+    ["activeText('This POS is not allowed to record waste. Re-pair the device or record it in Back Office → [[Wastage]]')", "'This POS is not allowed to record waste. Re-pair the device or record it in Back Office → Wastage'"],
     ['\nimport { useSiteStockContext } from \'../lib/stock/siteContext\';', ''],
     ['import { getActiveLocationSync } from \'../lib/supabase\';', 'import { useStore } from \'../store\';\nimport { getActiveLocationSync } from \'../lib/supabase\';'],
     ['// v5.11.89 (multi site stock Drop 1, map 4.18): the site comes first (Back Office Wastage passes the\n// picker\'s site); the till passes its own paired venue, which is also what it resolved before, so\n// nothing changes at the till. A site that is not the signed in venue lists ITS products\n// (siteContext.js), never the store\'s.\n', ''],

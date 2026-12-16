@@ -35,6 +35,7 @@ import {
 } from '../_shared/bookingHost.js';
 import { payLinkToken, payLinkUrl } from '../_shared/payLink.js';
 import { secondStepRefusal } from '../_shared/second-step.ts';
+import { usWords, venueText } from '../_shared/venueWords.js';   // 5.12.313: UK and US words
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -275,7 +276,7 @@ Deno.serve(async (req) => {
       }
       const candidates = suggestTables({ party, time, tables, bookings, joinGroups: Array.isArray(rulesRow?.join_groups) ? rulesRow.join_groups : [], turnBands, rules, limit: 3 });
       if (!candidates.length) {
-        return json({ ok: false, error: `No table is free for ${party} at ${time} on ${sayDate(date)}. Call the guest to offer another time.` });
+        return json({ ok: false, error: `No table is free for ${party} at ${usWords(venue.currency) ? `${hhmmText(time, venue.currency)} on ${dayShort(new Date(`${date}T12:00:00Z`), venue.currency)}` : `${time} on ${sayDate(date)}`}. Call the guest to offer another time.` });
       }
       // Claim the request BEFORE booking: two stands (or a stand and Back Office) pressing
       // Accept together must never book the guest twice. Only one update finds it pending.
@@ -362,7 +363,7 @@ Deno.serve(async (req) => {
       if (res.error) return json({ ok: false, error: res.error.message }, 500);
       const bk = res.data as Row | null;
       if (!bk || String(bk.location_id) !== locationId) return json({ ok: false, error: 'Booking not found at this venue.' }, 404);
-      if (!['confirmed', 'pending_payment'].includes(bk.status)) return json({ ok: false, error: 'A pay link can only go to a booking that is waiting, not one seated, finished or cancelled.' });
+      if (!['confirmed', 'pending_payment'].includes(bk.status)) return json({ ok: false, error: venueText('A pay link can only go to a booking that is waiting, not one seated, finished or [[cancelled]].', venue.currency) });
       const venue = await venueOf(locationId);
       if (!venue) return json({ ok: false, error: 'Venue not found.' }, 404);
       const region = phoneRegionFromCurrency(venue.currency);

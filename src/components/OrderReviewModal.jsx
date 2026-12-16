@@ -5,6 +5,7 @@ import { useStore } from '../store';
 import { Icon } from './ServOSIcons';
 // 5.12.123 Combos: a Combo's picks show under its own line, with an amount only where a pick adds one.
 import { displayOrder, lineShow } from '../lib/combo.js';
+import { activeOrderType } from '../lib/venueWords.js';   // 5.12.313: UK and US words
 
 export default function OrderReviewModal({ items, subtotal, service, total, checkDiscount, orderType, tableLabel, server, covers, customer, onClose, onCheckout, onPrint }) {
   const [mode, setMode] = useState('compact');  // compact | detailed
@@ -17,8 +18,8 @@ export default function OrderReviewModal({ items, subtotal, service, total, chec
   const contextLine = tableLabel
     ? `${tableLabel}${covers>1?` · ${covers} covers`:''} · ${server}`
     : customer?.name
-      ? `${customer.name} · ${orderType}`
-      : orderType;
+      ? `${customer.name} · ${activeOrderType(orderType)}`
+      : activeOrderType(orderType);
 
   return (
     <div className="modal-back" onClick={e=>e.target===e.currentTarget&&onClose()}>

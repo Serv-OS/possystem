@@ -14,6 +14,7 @@ import { useStore } from '../../store';
 import { buildScheduleCtx } from '../../lib/scheduleCtx.js';
 import { lateState, LATE_RELEASE_DEFAULT } from '../../../supabase/functions/_shared/bookingHost.js';
 import { bookingName } from './bits.jsx';
+import { storedTime } from '../../lib/venueDates.js';   // 5.12.313: the venue's way
 
 const HOLD_MIN = 15;
 
@@ -46,7 +47,7 @@ export default function LatePrompt({ onOpen }) {
         <div key={b.id} role="status" style={{ padding: '9px 10px', borderRadius: 10, background: 'color-mix(in srgb, var(--red) 10%, transparent)', border: '1px solid color-mix(in srgb, var(--red) 35%, transparent)' }}>
           <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--red)' }}>Still waiting? {st.lateBy} min late</div>
           <div style={{ fontSize: 12, color: 'var(--t2)', marginTop: 2, lineHeight: 1.35 }}>
-            {bookingName(b)} · {b.covers} cvr · {(b.tables || []).map(labelOf).join('+')} at {String(b.startTime || '').slice(0, 5)}
+            {bookingName(b)} · {b.covers} cvr · {(b.tables || []).map(labelOf).join('+')} at {storedTime(String(b.startTime || '').slice(0, 5))}
           </div>
           <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
             <button className="btn btn-ghost" onClick={() => onOpen?.(b.id)} style={{ flex: 1, height: 34, fontSize: 12, fontWeight: 800 }}>Open</button>

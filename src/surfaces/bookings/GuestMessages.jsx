@@ -13,6 +13,7 @@ import { useStore } from '../../store';
 import { fmtClock, venueToday } from '../../lib/bookings/editRules.js';
 import { lookupPreorderLinkBase } from '../../lib/bookings/bookingsData.js';
 import { loadGuestMessages, loadManageToken, messageLine, sendConfirmation, confirmResultWords, hasGuestContact } from '../../lib/bookings/guestMessages.js';
+import { localeDateString } from '../../lib/venueDates.js';   // 5.12.313: the venue's way
 
 const TONE = { ok: 'var(--grn)', bad: 'var(--red)', wait: 'var(--orn)' };
 
@@ -48,8 +49,8 @@ export default function GuestMessages({ b, sec }) {
   const clock = fmtClock(venueTz);
   // A day word when the message was not sent today on the venue clock.
   const fmtWhen = (d) => {
-    const day = new Intl.DateTimeFormat('en-GB', { timeZone: venueTz || undefined, day: 'numeric', month: 'short' }).format(d);
-    const today = new Intl.DateTimeFormat('en-GB', { timeZone: venueTz || undefined, day: 'numeric', month: 'short' }).format(new Date());
+    const day = localeDateString(d, { timeZone: venueTz || undefined, day: 'numeric', month: 'short' });
+    const today = localeDateString(new Date(), { timeZone: venueTz || undefined, day: 'numeric', month: 'short' });
     return day === today ? clock(d) : `${day} ${clock(d)}`;
   };
 
