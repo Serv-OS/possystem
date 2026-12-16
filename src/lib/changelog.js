@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    v: '5.12.309',
+    date: '16 Dec 2026',
+    items: [
+      'Online ordering at US venues: the phone box is optional on pickup orders. A guest who leaves it empty can still order, gets the email, and gets no texts. Delivery still needs a number for the driver. UK venues are unchanged.',
+      'Online ordering at US venues: a phone number typed the US way, like (801) 555-1234, is now accepted. Before, only digits and spaces were.',
+    ],
+  },
+  {
     v: '5.12.308',
     date: '16 Dec 2026',
     items: [

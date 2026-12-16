@@ -56,6 +56,7 @@ import VatGateNotice from './VatGateNotice';
 import { creditDiscounts } from '../../lib/taxBasis';
 import { breakdownIsExclusive, taxTermFor } from '../../lib/receiptTax';   // v5.7.34: rate-null guards + VAT/Sales Tax wording
 import { money, venueCurrency } from '../../lib/currency';
+import { checkoutPhone } from '../../lib/online/checkoutPhone';   // 5.12.309: optional on a US pickup
 import { activeRegionPack } from '../../lib/regionPack';   // 5.12.57: phone example follows the venue
 import { orderTypeChip, tipModuleFor } from '../../lib/counterOrder';
 import { Icon } from '../../components/ServOSIcons';
@@ -425,9 +426,12 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
 
   const isDelivery = orderType === 'delivery';
   const fmtMinor = (m) => money(m / 100);
+  // 5.12.309: whether the Phone box is needed and what it sends, one rule (lib/online/checkoutPhone.js).
+  const phoneRule = useMemo(() => checkoutPhone({ phone, venue: location, isDelivery }), [phone, location, isDelivery]);
+  const [phoneLeft, setPhoneLeft] = useState(false);   // the guest has left the box: say if it cannot be read
   const valid = useMemo(() => {
     if (!name.trim()) return false;
-    if (!/^\+?[0-9 ]{7,}$/.test(phone)) return false;
+    if (!phoneRule.ok) return false;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return false;
     if (isDelivery && (!address1.trim() || !postcode.trim())) return false;
     // v5.5.648: block delivery checkout if we have a quote result and it's not deliverable
@@ -437,7 +441,7 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
     if (isDelivery && deliveryQuote && deliveryQuote.belowMinimum) return false;
     if (timeMode === 'scheduled' && !slot) return false;
     return true;
-  }, [name, phone, email, address1, postcode, isDelivery, timeMode, slot, deliveryQuote]);
+  }, [name, phoneRule, email, address1, postcode, isDelivery, timeMode, slot, deliveryQuote]);
 
   // Compose order ref + customer + items + collection ISO once details are valid.
   // Used by both the card payment's reference and the post-payment order_queue write.
@@ -484,7 +488,7 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
     const { checkId } = orderIdsRef.current;
     const customer = {
       name: name.trim(),
-      phone: phone.replace(/\s+/g, ''),
+      phone: phoneRule.send,   // '' on a US pickup with no number: no text is sent
       email: email.trim(),
       paid: true,   // v5.5.658: online orders are paid before they hit the queue — stamp it so the POS opens them READ-ONLY (never re-charges). Survives in the order_queue.customer jsonb.
       ...(isDelivery ? { address: { line1: address1.trim(), postcode: postcode.trim().toUpperCase(), ...(deliveryGeo ? { lat: deliveryGeo.lat, lng: deliveryGeo.lng } : {}) } } : {}),
@@ -555,11 +559,11 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
       if (block) { setError(block); return; }
       const missing = [];
       if (!name.trim()) missing.push('name');
-      if (!/^\+?[0-9 ]{7,}$/.test(phone)) missing.push('phone number');
+      if (!phoneRule.ok && !phoneRule.problem) missing.push('phone number');
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) missing.push('email');
       if (isDelivery && !address1.trim()) missing.push('delivery address');
       if (isDelivery && !postcode.trim()) missing.push('postcode');
-      setError(missing.length ? `Please enter your ${missing.join(', ')}` : 'Please complete all required fields.');
+      setError(missing.length ? `Please enter your ${missing.join(', ')}` : phoneRule.problem ? `${phoneRule.problem}.` : 'Please complete all required fields.');
       return;
     }
     setError('');
@@ -1968,9 +1972,10 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
           <SectionTitle>Your details</SectionTitle>
           <Field label="Name" value={name} onChange={setName} placeholder="Full name" required theme={theme} cardBdr={cardBdr} inputBg={inputBg}/>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-            <Field label="Phone" value={phone} onChange={setPhone} placeholder={addressCountry(location) === 'us' ? activeRegionPack().phoneFormat : '07700 900000'} type="tel" required theme={theme} cardBdr={cardBdr} inputBg={inputBg}/>
+            <Field label={phoneRule.required ? 'Phone' : 'Phone (optional)'} value={phone} onChange={setPhone} onBlur={() => setPhoneLeft(true)} placeholder={addressCountry(location) === 'us' ? activeRegionPack().phoneFormat : '07700 900000'} type="tel" required={phoneRule.required} theme={theme} cardBdr={cardBdr} inputBg={inputBg}/>
             <Field label="Email" value={email} onChange={setEmail} placeholder="you@example.com" type="email" required theme={theme} cardBdr={cardBdr} inputBg={inputBg}/>
           </div>
+          {phoneLeft && phoneRule.problem && <div role="alert" style={{ fontSize: 13, fontWeight: 600, color: '#ef4444', marginTop: -8 }}>{phoneRule.problem}.</div>}
           <SmsConsentNote venue={location} venueName={location?.name} about="order" style={{ marginTop: -4, marginBottom: 10 }} />
           {/* v5.5.243: Loyalty member detection hint */}
           {loyaltyHint && !loyaltyHintDismissed && !loyalty?.verified && (
@@ -2375,13 +2380,13 @@ function SectionTitle({ children }) {
   return <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: '-0.01em', textTransform: 'uppercase', opacity: 0.7 }}>{children}</div>;
 }
 
-function Field({ label, value, onChange, placeholder, type = 'text', required, theme, cardBdr, inputBg }) {
+function Field({ label, value, onChange, onBlur, placeholder, type = 'text', required, theme, cardBdr, inputBg }) {
   return (
     <div>
       <div style={{ fontSize: 11, fontWeight: 700, color: theme.isLight ? '#6b6b70' : '#a0a0a8', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6 }}>
         {label}{required && <span style={{ color: '#ef4444', marginLeft: 3 }}>*</span>}
       </div>
-      <input type={type} value={value || ''} onChange={e => onChange(e.target.value)} placeholder={placeholder}
+      <input type={type} value={value || ''} onChange={e => onChange(e.target.value)} onBlur={onBlur} placeholder={placeholder}
         style={{
           width: '100%', padding: '12px 14px', borderRadius: 10,
           background: inputBg, color: theme.fg, border: `1.5px solid ${cardBdr}`,
