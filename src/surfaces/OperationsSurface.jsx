@@ -730,7 +730,7 @@ function ChecklistRun({ loc, operator, checklist, onDone }) {
       // on screen that no report will ever show (only this task — a concurrent tap
       // on another task must keep its own state).
       setDone(d => { const n = { ...d }; delete n[task.id]; return n; });
-      setErr(error.message || 'That tick was NOT recorded — try again');
+      setErr(error.message || 'That check was NOT recorded — try again');
       showToast?.('Task NOT recorded — try again', 'error');
     }
   };
@@ -752,8 +752,8 @@ function ChecklistRun({ loc, operator, checklist, onDone }) {
         // Untick was optimistic and the row is still `done` in the database — put the
         // tick back so the screen matches the record staff will be audited against.
         setDone(d => ({ ...d, [task.id]: prev }));
-        setErr(error.message || 'Could not untick that task — try again');
-        showToast?.('Task still recorded as done — untick failed', 'error');
+        setErr(error.message || 'Could not uncheck that task — try again');
+        showToast?.('Task still recorded as done — uncheck failed', 'error');
       }
       return;
     }
@@ -796,8 +796,8 @@ function ChecklistRun({ loc, operator, checklist, onDone }) {
       // ops_submit_reading succeeded) — it's the task tick that failed. Untick, and
       // say exactly that: a food-safety checklist must never show a check it can't produce.
       setDone(d => { const n = { ...d }; delete n[task.id]; return n; });
-      setErr('Reading saved, but the checklist tick was NOT recorded — tap the task again');
-      showToast?.('Checklist tick NOT recorded — the reading was saved', 'error');
+      setErr('Reading saved, but the checklist was NOT updated — tap the task again');
+      showToast?.('Checklist NOT updated — the reading was saved', 'error');
     }
   };
 

@@ -1055,7 +1055,7 @@ Deno.serve(async (req) => {
     //    understood this training." Refused until every material was opened
     //    and every checklist item ticked. Stamped with name + time, audited. ──
     if (action === 'training_attest') {
-      if (body.agree !== true) return json({ error: 'Tick the agreement first' }, 400);
+      if (body.agree !== true) return json({ error: 'Check the agreement box first' }, 400);
       const { data: a } = await admin.from('wf_training_assignments')
         .select('*, wf_training_modules(name, tasks, attachments)')
         .eq('id', body.assignment_id).eq('staff_id', staff.id).maybeSingle();
@@ -1067,7 +1067,7 @@ Deno.serve(async (req) => {
       if (unopened.length) return json({ error: `Open every material first — not yet opened: ${unopened.map((f: any) => f.name).join(', ')}` }, 400);
       const taskIds = (Array.isArray(a.wf_training_modules?.tasks) ? a.wf_training_modules.tasks : []).map((t: any) => t.id);
       const doneIds = new Set((Array.isArray(a.tasks_done) ? a.tasks_done : []).map((t: any) => t.taskId));
-      if (taskIds.some((id: string) => !doneIds.has(id))) return json({ error: 'Tick every checklist item first' }, 400);
+      if (taskIds.some((id: string) => !doneIds.has(id))) return json({ error: 'Check off every checklist item first' }, 400);
       const now = new Date().toISOString();
       const attestation = { name: staff.name, at: now };
       const { error } = await admin.from('wf_training_assignments')

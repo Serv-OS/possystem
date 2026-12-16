@@ -135,7 +135,7 @@ test('the Admin switch stays blocked while the check runs or after it fails, and
   assert.equal(failed.disabled, true);
   assert.match(failed.note, /Could not check the sites' menus/);
   assert.equal(adminSwitchState({ enabled: false, many: { ok: false, sites: [] }, ticked: true }).disabled, false);
-  assert.equal(adminSwitchState({ enabled: false, many: { ok: true, sites: [] } }).disabled, false, 'one menu per site: no tick');
+  assert.equal(adminSwitchState({ enabled: false, many: { ok: true, sites: [] } }).disabled, false, 'one menu per site: no check');
   assert.equal(adminSwitchState({ enabled: true, many: null }).disabled, false, 'switching off never waits');
   const card = fs.readFileSync(new URL('../../admin/sections/AdminMultiSiteMenu.jsx', import.meta.url), 'utf8');
   assert.match(card, /disabled=\{sw\.disabled\}/);
@@ -278,9 +278,9 @@ test('the product sheet: "Sold at" sits under the price; a rename carries the na
   assert.doesNotMatch(sheet, /\{productRate\.percent\}%/, 'percent through pctText');
 });
 
-test('wording: Change prices starts with no site ticked; the timeline and screens use plain words', () => {
+test('wording: Change prices starts with no site checked; the timeline and screens use plain words', () => {
   assert.match(read('MsmChangePrices.jsx'), /const \[chosen, setChosen\] = useState\(\[\]\);/);
-  assert.match(read('MsmChangePrices.jsx'), /'Tick at least one site in 4\. Sites\.'/);
+  assert.match(read('MsmChangePrices.jsx'), /'Check at least one site in 4\. Sites\.'/);
   const tl = read('MsmTimeline.jsx');
   assert.doesNotMatch(tl, /The put back is a draft|Add the put back to a draft/);
   assert.match(tl, /`Version \$\{v\.version_no\}`/);
@@ -291,7 +291,7 @@ test('wording: Change prices starts with no site ticked; the timeline and screen
   assert.match(read('MsmPublish.jsx'), /if \(p\.code !== 'changed_at_venue'\) warn\.push/);
 });
 
-test('a group takeaway price reaching a site with its own Standard price gets its own tick; Undo warnings are words', async () => {
+test('a group takeaway price reaching a site with its own Standard price gets its own check; Undo warnings are words', async () => {
   const { riskChecks } = await import('./msmRisk.js');
   const { undoChanges } = await import('../../../supabase/functions/_shared/msmDiff.js');
   const central = {

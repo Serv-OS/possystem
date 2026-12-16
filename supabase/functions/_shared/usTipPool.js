@@ -25,7 +25,7 @@ export function tipPoolExclusion({ country = 'UK', grp = null, roleKey = null, p
 /** The words for a left out position, for the Pay screen and the tip pool run. */
 export function tipPoolExclusionWords(reason) {
   if (reason === 'manager') return 'Managers and supervisors cannot share the tip pool at a US venue (FLSA). Set the tip pool weight to 0.';
-  if (reason === 'exempt') return 'Positions with no overtime (exempt) are managers in law and cannot share the tip pool at a US venue (FLSA). Set the tip pool weight to 0, or untick it in Workforce settings, Positions with no overtime.';
+  if (reason === 'exempt') return 'Positions with no overtime (exempt) are managers in law and cannot share the tip pool at a US venue (FLSA). Set the tip pool weight to 0, or uncheck it in Workforce settings, Positions with no overtime.';
   return '';
 }
 

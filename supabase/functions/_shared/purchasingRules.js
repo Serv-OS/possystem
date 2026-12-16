@@ -1196,7 +1196,7 @@ export function manyOrdersPlan(picks, contexts, siteName = (id) => id) {
       const sp = si ? (si.sites || []).find((x) => String(x.location_id) === String(siteId))?.site_supplier_product_id : null;
       if (!si || !sp) { problems.push(`${name} has no supplier at ${siteName(siteId)}.`); continue; }
       const sup = (contexts?.[siteId]?.suppliers || []).find((s) => String(s.company_supplier_id) === String(si.supplier_id));
-      if (!sup?.supplier_id) { problems.push(`${si.supplier_name || 'The supplier'} is not ticked at ${siteName(siteId)}.`); continue; }
+      if (!sup?.supplier_id) { problems.push(`${si.supplier_name || 'The supplier'} is not switched on at ${siteName(siteId)}.`); continue; }
       const key = `${siteId}:${sup.supplier_id}`;
       if (!orders.has(key)) orders.set(key, { location_id: siteId, supplier_id: sup.supplier_id, lines: [] });
       orders.get(key).lines.push({ inventory_item_id: site.site_item_id, supplier_product_id: sp, qty_packs: qty });

@@ -159,7 +159,7 @@ export default function Forms() {
         <h1 className="sv-h1">Forms</h1>
         <p className="sv-sub">Collect names, emails and phone numbers on your website or any other site. Each person lands in Customers.
         To send them a promo code automatically, make an automation with the trigger <b>Form submitted</b> (Customers, Automations).
-        Marketing is only ever sent to people who tick the marketing box.</p>
+        Marketing is only ever sent to people who check the marketing box.</p>
       </div>
       <MarketingSitesBar scope={scope} what="forms" />
       {notReady && <div style={{ ...S.card, borderColor: 'var(--amber,#d98a00)' }}><div style={S.err}>{notReady}</div></div>}
@@ -244,10 +244,10 @@ export default function Forms() {
 
               <div style={S.field}>
                 <label style={{ fontSize:17, color: 'var(--t1)', fontWeight: 700, display: 'flex', gap: 6, alignItems: 'center' }}>
-                  <input type="checkbox" checked={editing.consent_enabled !== false} onChange={(e) => setEditing({ ...editing, consent_enabled: e.target.checked })} /> Show the marketing tick box
+                  <input type="checkbox" checked={editing.consent_enabled !== false} onChange={(e) => setEditing({ ...editing, consent_enabled: e.target.checked })} /> Show the marketing checkbox
                 </label>
-                <textarea aria-label="Marketing tick words" style={{ ...S.ta, marginTop: 6 }} value={editing.consent_text} onChange={(e) => setEditing({ ...editing, consent_text: e.target.value })} disabled={editing.consent_enabled === false} />
-                <div style={S.hint}>Your own words. Never ticked for them. Without a tick nothing marketing is sent (UK and US rules). Name what you will send and how to stop it.</div>
+                <textarea aria-label="Marketing checkbox words" style={{ ...S.ta, marginTop: 6 }} value={editing.consent_text} onChange={(e) => setEditing({ ...editing, consent_text: e.target.value })} disabled={editing.consent_enabled === false} />
+                <div style={S.hint}>Your own words. Never checked for them. If it is not checked, nothing marketing is sent (UK and US rules). Name what you will send and how to stop it.</div>
               </div>
               <div style={S.grid2}>
                 <div style={S.field}><label style={S.label} htmlFor="form-submit">Button words</label><input id="form-submit" style={S.input} value={editing.submit_label} onChange={(e) => setEditing({ ...editing, submit_label: e.target.value })} /></div>
@@ -292,7 +292,7 @@ export default function Forms() {
                 <thead><tr>
                   <th style={S.th}>Sent</th>
                   {(view.form.fields || []).map((f) => <th key={f.id} style={S.th}>{f.label}</th>)}
-                  <th style={S.th}>Marketing tick</th><th style={S.th}>Customer</th>
+                  <th style={S.th}>Marketing checkbox</th><th style={S.th}>Customer</th>
                 </tr></thead>
                 <tbody>
                   {view.rows.map((r) => (

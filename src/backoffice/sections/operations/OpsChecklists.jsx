@@ -133,7 +133,7 @@ function Editor({ locId, units, list, onClose, onSaved, showToast }) {
     // v5.5.971 — scheduling honesty: a Weekly checklist with no day ticked used
     // to silently appear EVERY day. Refuse to save the misconfiguration.
     if (d.frequency === 'weekly' && !(d.daysOfWeek?.length > 0)) {
-      showToast?.('Weekly checklists need at least one day ticked (e.g. Mon for probe calibration)', 'error');
+      showToast?.('Weekly checklists need at least one day checked (e.g. Mon for probe calibration)', 'error');
       return;
     }
     setBusy(true);
@@ -243,7 +243,7 @@ function Editor({ locId, units, list, onClose, onSaved, showToast }) {
             <div style={{ marginTop: 14 }}>
               <label style={lbl}>Take a temperature on a task</label>
               <div style={{ fontSize:15, color: 'var(--t3)', marginTop: -4, marginBottom: 8, lineHeight: 1.5 }}>
-                Pick a unit next to a task and it becomes a real temperature check: staff tap it, the probe keypad opens, and the reading is logged to the temperature record (an out-of-range reading still forces a corrective action). Leave as “none” for a plain tick-box.
+                Pick a unit next to a task and it becomes a real temperature check: staff tap it, the probe keypad opens, and the reading is logged to the temperature record (an out-of-range reading still forces a corrective action). Leave as “none” for a plain checkbox.
               </div>
               {units.length === 0 ? (
                 <div style={{ fontSize:15, color: 'var(--t4)', padding: '10px 12px', borderRadius: 8, background: 'var(--bg2)', border: '1px dashed var(--bdr2)' }}>
@@ -255,7 +255,7 @@ function Editor({ locId, units, list, onClose, onSaved, showToast }) {
                     <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <span style={{ flex: 1, fontSize:15, color: 'var(--t2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.label || `Task ${i + 1}`}</span>
                       <select style={{ ...field, width: 180, padding: '4px 6px' }} value={t.tempUnitId || ''} onChange={e => upTask(i, 'tempUnitId', e.target.value || null)}>
-                        <option value="">none (plain tick)</option>{units.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
+                        <option value="">none (plain checkbox)</option>{units.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
                       </select>
                     </div>
                   ))}

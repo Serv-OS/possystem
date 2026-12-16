@@ -408,7 +408,7 @@ export default function MsmPublish({ api, menu, live, eff, sites, sets, working,
           <div style={{ marginTop: 14 }}>
             {!canEdit && <div style={{ ...ui.sub, marginBottom: 8 }}>Only editors can publish.</div>}
             {checking && <div style={{ ...ui.sub, marginBottom: 8 }}>Checking each site first, a few seconds.</div>}
-            {!checking && !ready && <div style={{ ...ui.sub, marginBottom: 8 }}>Tick each warning above to go on.</div>}
+            {!checking && !ready && <div style={{ ...ui.sub, marginBottom: 8 }}>Check the box on each warning above to go on.</div>}
             {preview && !preview.ok && <div style={{ ...ui.err, marginBottom: 8 }}>Fix the problems in red first; the button comes back by itself.</div>}
             {mode === 'now'
               ? (

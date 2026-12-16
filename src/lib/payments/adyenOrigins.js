@@ -340,7 +340,7 @@ export const APPLE_PAY_STATE_PREFIX = 'applepay_state';
 export const APPLE_PAY_MANUAL_TRIGGERS = Object.freeze(['admin', 'go_live', 'adyen_link']);
 // The one fix ServOS cannot make in code: the Management API role on the
 // credential FranPOS owns (22 Sep 2026: every Coffee Boy host was refused).
-export const APPLE_PAY_PERMISSION_GUIDANCE = 'Ask FranPOS to tick Management API: Payment methods read and write on the ServOS API credential.';
+export const APPLE_PAY_PERMISSION_GUIDANCE = 'Ask FranPOS to switch on Management API: Payment methods read and write on the ServOS API credential.';
 // The longest guidance sentence, so it fits a go live step hint.
 export const APPLE_PAY_GUIDANCE_MAX = 120;
 const STATE_TEXT_MAX = 300;

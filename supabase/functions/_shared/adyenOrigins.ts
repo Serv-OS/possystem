@@ -243,7 +243,7 @@ export const APPLE_PAY_RECHECK_MS = 24 * 60 * 60 * 1000;
 export const APPLE_PAY_CLOCK_SKEW_MS = 60 * 1000;
 export const APPLE_PAY_STATE_PREFIX = 'applepay_state';
 export const APPLE_PAY_MANUAL_TRIGGERS: readonly string[] = Object.freeze(['admin', 'go_live', 'adyen_link']);
-export const APPLE_PAY_PERMISSION_GUIDANCE = 'Ask FranPOS to tick Management API: Payment methods read and write on the ServOS API credential.';
+export const APPLE_PAY_PERMISSION_GUIDANCE = 'Ask FranPOS to switch on Management API: Payment methods read and write on the ServOS API credential.';
 export const APPLE_PAY_GUIDANCE_MAX = 120;
 const STATE_TEXT_MAX = 300;
 

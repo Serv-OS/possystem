@@ -367,7 +367,7 @@ export default function MsmGrid({ ix, live, eff, sites, staged, ctx, stage, edit
         <div style={{ flex: 1 }} />
         {canEdit && (
           <>
-            <Btn small kind="soft" disabled={!editable} title={why || 'A new product. Tick the sites it is sold at; untick to sell it at one or some.'} onClick={() => onAddProduct()} data-testid="msm-add-product">Add product</Btn>
+            <Btn small kind="soft" disabled={!editable} title={why || 'A new product. Check the box for each site it is sold at; uncheck to sell it at one or some.'} onClick={() => onAddProduct()} data-testid="msm-add-product">Add product</Btn>
             <Btn small kind="primary" disabled={!editable} title={why || 'Up or down by an amount or a percent'} onClick={() => onChangePrices({ all: true })}>Change prices</Btn>
           </>
         )}
@@ -449,7 +449,7 @@ export default function MsmGrid({ ix, live, eff, sites, staged, ctx, stage, edit
                 <Popover label="Add option group" width={280}>
                   {(close) => (
                     <div style={{ maxHeight: 280, overflowY: 'auto' }}>
-                      <div style={{ ...ui.sub, marginBottom: 6 }}>Ask this question on the {selIds.length} product{selIds.length === 1 ? '' : 's'} ticked (a product with variants means its variants).</div>
+                      <div style={{ ...ui.sub, marginBottom: 6 }}>Ask this question on the {selIds.length} product{selIds.length === 1 ? '' : 's'} checked (a product with variants means its variants).</div>
                       {(eff?.groups || []).filter((g) => !g.archived).map((g) => (
                         <div key={g.id}><Btn small kind="link" onClick={() => { close(); const ch = addGroupWithSites(ctx, g.id, selIds, groupEdit); const n = ch.filter((c) => c.target === 'product').length; run([], ch, n ? `${g.name} added to ${n} product${n === 1 ? '' : 's'} (in the draft).` : `They all ask ${g.name} already.`); }}>{g.name}</Btn></div>
                       ))}
@@ -758,7 +758,7 @@ function CopyPricesPopover({ sites, groups, onApply }) {
     <Popover label="Copy prices" width={280}>
       {(close) => (
         <div>
-          <div style={{ ...ui.sub, marginBottom: 8 }}>Gives the ticked sites the same prices as the site you pick. They stop following the group price.</div>
+          <div style={{ ...ui.sub, marginBottom: 8 }}>Gives the checked sites the same prices as the site you pick. They stop following the group price.</div>
           <span style={ui.label}>From</span>
           <select style={{ ...ui.input, marginBottom: 10 }} value={from} onChange={(e) => setFrom(e.target.value)}>
             {sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}

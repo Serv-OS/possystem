@@ -685,7 +685,7 @@ function SaasVenueRow({ venue, catalog, deviceNote, onSaved, onError }) {
           </span>
         )}
         {hubriseOffered && venue.hubrise_detected === true && !hubrise && (
-          <span title="A live HubRise connection exists for this venue but the add-on is not ticked.">HubRise connection detected</span>
+          <span title="A live HubRise connection exists for this venue but the add-on is not checked.">HubRise connection detected</span>
         )}
       </div>
     </div>

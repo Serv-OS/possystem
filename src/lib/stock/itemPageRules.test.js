@@ -223,7 +223,7 @@ test('siteRowModel: a site with no row is Not stocked here; levels grey what the
   assert.equal(m.linked, false);
   assert.equal(m.on, false);
   assert.equal(m.canFacts, true);
-  assert.equal(m.canPrice, false, 'Their sites: no price here, no supplier here, no ticks');
+  assert.equal(m.canPrice, false, 'Their sites: no price here, no supplier here, no checks');
   const full = siteRowModel({ id: PROVO, name: 'Provo' }, detail(), scopeOf('sites_full', [PROVO]));
   assert.equal(full.canPrice, true);
   const other = siteRowModel({ id: L2, name: 'Location 2' }, detail(), scopeOf('sites_full', [PROVO]));
@@ -303,7 +303,7 @@ test('changeWords: When, Who, What, Old, New in plain words', () => {
   assert.deepEqual(changeWords({ field: 'par_level', before: 60000, after: 72000, location_id: PROVO, who_name: 'Jane Smith' }, sites, { countPack: cp }),
     { who: 'Jane Smith', what: 'Par, Provo', old: '30 bottles', new: '36 bottles' });
   assert.deepEqual(changeWords({ field: 'on_here', before: false, after: true, location_id: L2, who_name: 'Tom Lee' }, sites),
-    { who: 'Tom Lee', what: 'Ticked at Location 2', old: 'Off', new: 'On' });
+    { who: 'Tom Lee', what: 'Turned on at Location 2', old: 'Off', new: 'On' });
   const cost = changeWords({ kind: 'cost', field: 'current_cost', before: null, after: 1.45 / 2000, location_id: L2, who_name: null, source: 'INVOICE' }, sites, { countPack: cp, currency: 'GBP' });
   assert.deepEqual(cost, { who: 'An invoice', what: 'Cost here, Location 2', old: '', new: '£1.45 a bottle' });
   assert.deepEqual(changeWords({ field: 'name', before: 'Milk', after: 'Whole milk', location_id: null, who_name: 'Jane Smith' }, sites),
@@ -373,9 +373,9 @@ test('the Sites tab says what the mockup says', () => {
     "What one pack on this site's shelf is worth in the stock value.",
     'The price on the last invoice posted here.',
     'What the site wants on the shelf after a delivery.',
-    "Not stocked here. Tick to add it: the site's row is made at once with on hand 0.",
-    'Set par for all ticked sites', 'Add to all sites', 'Copy from a site',
-    "Untick a site to see the two choices. Set a price at one site and only that site's cost moves.",
+    "Not stocked here. Check the box to add it: the site's row is made at once with on hand 0.",
+    'Set par for all checked sites', 'Add to all sites', 'Copy from a site',
+    "Uncheck a site to see the two choices. Set a price at one site and only that site's cost moves.",
     'Back to the company price at', 'Only ', 'is now at every site.', 'on its count sheet and Order pad at once.',
   ]) assert.ok(src.includes(words), `Sites tab is missing: ${words}`);
   for (const col of ['On', 'Site', 'Supplier here', 'Price here', 'Cost here', 'Last paid', 'Par', 'Reorder at', 'Min', 'On hand', 'Area', 'Counted here', 'Paused']) {
@@ -392,7 +392,7 @@ test('the Sites tab says what the mockup says', () => {
   assert.match(src, /<LockLine[^>]*kind=/);
   const modal = readMine('UntickChoiceModal.jsx');
   for (const words of ['Take ', 'Stop ordering, run out', 'It can no longer be ordered at', 'It stays on the counts until it reaches zero, then archives itself. Recipes there keep working until then.',
-    'Remove now', 'Unticked rows are archived, never deleted.']) assert.ok(modal.includes(words), `Untick modal is missing: ${words}`);
+    'Remove now', 'Unchecked rows are archived, never deleted.']) assert.ok(modal.includes(words), `Uncheck modal is missing: ${words}`);
   assert.match(modal, /export default function UntickChoiceModal\(\{ itemName, siteName, holds, usedBy = \[\], busy = false, onRunOut, onRemoveNow, onClose \}\)/);
 });
 

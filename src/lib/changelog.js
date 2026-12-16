@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.315',
+    date: '16 Dec 2026',
+    items: [
+      'Every venue: ServOS now says check, checked and checkbox instead of tick, in Back Office, the POS, the kiosk, the staff and manager apps and the website forms. Nothing works differently.',
+    ],
+  },
+  {
     v: '5.12.314',
     date: '16 Dec 2026',
     items: [

@@ -64,7 +64,7 @@ export default function CopySiteModal({ sites, onClose }) {
           {(sites || []).filter((s) => s.id !== to).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
       </Field>
-      <div style={ui.sub}>Every item, supplier link and par of the site you copy from is ticked at the new site. On hand starts at 0.</div>
+      <div style={ui.sub}>Every item, supplier link and par of the site you copy from is checked at the new site. On hand starts at 0.</div>
       {error && <div style={{ ...ui.err, marginTop: 10 }}>{error}</div>}
       {jobId != null && (
         <div style={{ marginTop: 12 }}>

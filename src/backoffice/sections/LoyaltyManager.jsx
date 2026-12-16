@@ -681,7 +681,7 @@ function CategoryTreePicker({ groups = [], isSelected, isCovered, onToggle }) {
         </span>
         <div
           onClick={() => { if (!covered) onToggle(g); }}
-          title={covered ? 'Included: a category above it is ticked' : undefined}
+          title={covered ? 'Included: a category above it is checked' : undefined}
           style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, minWidth: 0, cursor: covered ? 'default' : 'pointer' }}
         >
           <Checkbox checked={selected || covered} />
@@ -716,7 +716,7 @@ function CategoryTreePicker({ groups = [], isSelected, isCovered, onToggle }) {
         {tops.flatMap(t => renderNode(t, 0))}
       </div>
       <div style={{ fontSize: 11, color: 'var(--t4)', marginTop: 4 }}>
-        {picked} {picked === 1 ? 'category' : 'categories'} selected. A category counts at every site with the same name under the same parent, including sites added later, and ticking one also covers every subcategory inside it.
+        {picked} {picked === 1 ? 'category' : 'categories'} selected. A category counts at every site with the same name under the same parent, including sites added later, and checking one also covers every subcategory inside it.
       </div>
     </div>
   );

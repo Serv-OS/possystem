@@ -34,7 +34,7 @@ import {
 import { useStockScope } from '../../StockScope';
 import { Btn, Pill, Switch, Modal, Field, Notice, TableWrap, Th, Td, ErrorLine, EmptyLine, PageHead, uiSv as ui } from '../stock/stockUi';
 
-const SUB = 'What to make each day: your fixed schedule, then a top up in whole batches from the sales forecast, or your prep par on a day the forecast needs none. Tick what was made and record it in one go.';
+const SUB = 'What to make each day: your fixed schedule, then a top up in whole batches from the sales forecast, or your prep par on a day the forecast needs none. Check off what was made and record it in one go.';
 const small = { fontSize: 15, color: 'var(--t3)', marginTop: 3, whiteSpace: 'normal' };
 const warn = { fontSize: 15, color: 'var(--red)', fontWeight: 600, marginTop: 4, whiteSpace: 'normal' };
 const dayBtn = (on) => ({ minHeight: 48, padding: '0 16px', borderRadius: 12, cursor: 'pointer', fontFamily: 'inherit', fontSize: 17, fontWeight: 600, border: on ? '1px solid var(--acc)' : '1px solid var(--bdr2)', background: on ? 'var(--acc-d)' : 'transparent', color: on ? 'var(--acc)' : 'var(--t2)' });

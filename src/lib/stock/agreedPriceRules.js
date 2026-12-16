@@ -86,7 +86,7 @@ export function agreedBulkPatch(draft) {
   else if (checked.patch.agreed_until) patch.agreed_until = checked.patch.agreed_until;
   if (clearPct) patch.allowed_diff_pct = null;
   else if (checked.patch.allowed_diff_pct !== null) patch.allowed_diff_pct = checked.patch.allowed_diff_pct;
-  if (!Object.keys(patch).length) return { patch: null, problem: 'Fill in Agreed until or Allowed difference %, or tick Clear, first.' };
+  if (!Object.keys(patch).length) return { patch: null, problem: 'Fill in Agreed until or Allowed difference %, or check Clear, first.' };
   return { patch, problem: null };
 }
 
@@ -94,7 +94,7 @@ export function agreedBulkPatch(draft) {
 export function agreedBulkHelp(count, supplierName = '') {
   const k = Number(count) || 0;
   const who = String(supplierName || '').trim();
-  return `${k === 1 ? '1 ticked item' : `${k.toLocaleString('en-GB')} ticked items`}${who ? ` from ${who}` : ''}. A box you fill is set on every ticked item. An empty box keeps each item's own value. Tick Clear to empty it on every ticked item.`;
+  return `${k === 1 ? '1 checked item' : `${k.toLocaleString('en-GB')} checked items`}${who ? ` from ${who}` : ''}. A box you fill is set on every checked item. An empty box keeps each item's own value. Check Clear to empty it on every checked item.`;
 }
 
 /**

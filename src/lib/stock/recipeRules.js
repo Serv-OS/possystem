@@ -212,7 +212,7 @@ export function optionSiteWords(siteRow, siteName) {
 /** 'Latte is on at Leeds. 4 ingredients were ticked there.' */
 export function tickWords(recipeName, siteName, itemsAdded) {
   const n = Number(itemsAdded) || 0;
-  return `${recipeName} is on at ${siteName}. ${n} ingredient${n === 1 ? ' was' : 's were'} ticked there.`;
+  return `${recipeName} is on at ${siteName}. ${n} ingredient${n === 1 ? ' was' : 's were'} switched on there.`;
 }
 
 /** The untick question. */
@@ -977,7 +977,7 @@ export function swapSpec(form) {
   const f = form || {};
   if (!f.fromItemId) return { spec: null, error: 'Pick the ingredient to change.' };
   const recipeIds = f.scope === 'chosen' ? [...new Set((f.recipeIds || []).filter(Boolean))] : null;
-  if (f.scope === 'chosen' && !recipeIds.length) return { spec: null, error: 'Tick at least one recipe, or choose Every recipe using it.' };
+  if (f.scope === 'chosen' && !recipeIds.length) return { spec: null, error: 'Check at least one recipe, or choose Every recipe using it.' };
   if (f.mode === 'amount') {
     if (f.amountHow === 'factor') {
       const factor = num(f.factor);

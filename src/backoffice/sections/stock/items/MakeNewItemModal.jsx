@@ -71,7 +71,7 @@ export default function MakeNewItemModal({ detail, supplierItem, onDone, onClose
       <Field label="Name">
         <input value={name} onChange={(e) => setName(e.target.value)} aria-label="Name" style={ui.input} autoFocus />
       </Field>
-      <Field label="Sites" hint={`Pre ticked where ${si.supplier_name || 'this supplier'} delivers this now. Each ticked site gets the new item at once, on hand 0.`}>
+      <Field label="Sites" hint={`Already checked where ${si.supplier_name || 'this supplier'} delivers this now. Each checked site gets the new item at once, on hand 0.`}>
         <SiteChecklist sites={sites} value={chosen} onChange={setChosen} groups={groups} />
       </Field>
       <div style={ui.sub}>{OLD_PACK_WORDS} Recipes at those sites still use {item.name || 'the old item'} until you swap the ingredient.</div>

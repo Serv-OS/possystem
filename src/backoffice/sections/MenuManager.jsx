@@ -2416,8 +2416,8 @@ function ItemsLibrary({ openItem = null } = {}) {
               {bulkScope && !running && (
                 <span style={{ fontSize:15, color:'var(--t4)' }}>
                   {targets.length === 0
-                    ? `All ${inView} in view ${inView === 1 ? 'is' : 'are'} already ${bulkScope}${bulkScope !== 'local' ? ' (tick include to re-send them)' : ''}.`
-                    : `${already ? `${already} already ${bulkScope}${bulkResend ? ', included' : ', tick include to re-send them'}. ` : ''}Variants and sub-items follow their product.`}
+                    ? `All ${inView} in view ${inView === 1 ? 'is' : 'are'} already ${bulkScope}${bulkScope !== 'local' ? ' (check include to re-send them)' : ''}.`
+                    : `${already ? `${already} already ${bulkScope}${bulkResend ? ', included' : ', check include to re-send them'}. ` : ''}Variants and sub-items follow their product.`}
                 </span>
               )}
             </div>
@@ -3341,7 +3341,7 @@ function ItemEditor({ item, allCategories, onUpdate, onArchive, onClone, onClose
               return (
                 <MsmLocked on={!!msmLock} label="Sold as">
                 <div data-testid="mm-sold-as">
-                  <span style={lbl}>Sold as <span style={{ fontWeight:400, textTransform:'none', letterSpacing:0 }}>(untick an order type this is not sold on)</span></span>
+                  <span style={lbl}>Sold as <span style={{ fontWeight:400, textTransform:'none', letterSpacing:0 }}>(uncheck an order type this is not sold on)</span></span>
                   <div style={{ display:'flex', flexWrap:'wrap', gap:6 }}>
                     {SOLD_AS_TYPES.map(k => {
                       const on = !no.includes(k);
@@ -4371,7 +4371,7 @@ function ModifiersTab() {
                 { id:'single',   label:'Pick 1',         hint:'Customer picks exactly one option',          icon:'◉' },
                 // 5.12.112: the hint said "each selectable once", which was never true on the POS or the kiosk
                 // (a second tap adds another). The tick box below is what makes it once each.
-                { id:'multiple', label:'Pick many',       hint:'Several options. Tick the box below for each only once', icon:'checkSquare' },
+                { id:'multiple', label:'Pick many',       hint:'Several options. Check the box below for each only once', icon:'checkSquare' },
                 { id:'quantity', label:'Pick with qty',   hint:'Same option can be chosen more than once',   icon:'＋' },
               ].map(mode => {
                 const act = sel.selectionType === mode.id || (!sel.selectionType && mode.id === 'single') || (mode.id === 'multiple' && isOnceEach(sel));
@@ -4405,7 +4405,7 @@ function ModifiersTab() {
                 <input type="checkbox" checked={isOnceEach(sel)} onChange={e=>upd({ selectionType: e.target.checked ? ONCE_EACH : 'multiple' })} style={{ marginTop:2 }}/>
                 <span>
                   <span style={{ display:'block', fontSize:15, fontWeight:700, color:'var(--t1)' }}>Each option only once</span>
-                  <span style={{ display:'block', fontSize:15, color:'var(--t4)', lineHeight:1.4 }}>Ticked: a customer can pick several options, but never the same one twice. Not ticked: tapping an option again adds another.</span>
+                  <span style={{ display:'block', fontSize:15, color:'var(--t4)', lineHeight:1.4 }}>Checked: a customer can pick several options, but never the same one twice. Not checked: tapping an option again adds another.</span>
                 </span>
               </label>
             )}
@@ -4656,7 +4656,7 @@ function ModifiersTab() {
                   </button>
                   <div style={{ fontSize:15, color:'var(--t4)', marginTop:6, lineHeight:1.5 }}>
                     Each product keeps its own settings for this group, and anything that already has it is left alone.
-                    A product with variants goes on <strong style={{ color:'var(--t3)' }}>every variant</strong>, because that is where the POS reads options from. Tick a single variant to do just one.
+                    A product with variants goes on <strong style={{ color:'var(--t3)' }}>every variant</strong>, because that is where the POS reads options from. Check a single variant to do just one.
                   </div>
                 </>
               )}

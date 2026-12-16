@@ -75,7 +75,7 @@ export default function OpsPrepSchedule({ siteId = null, embedded = false, canEd
         <div style={{ minWidth: 0 }}>
           <div className="sv-where">{embedded ? 'Produce > Prep' : 'Operations'}</div>
           <h1 className="sv-h1">{embedded ? 'Schedule and times' : 'Prep schedule'}{siteName ? ` at ${siteName}` : ''}</h1>
-          <p className="sv-sub">Every fixed cook and prep task, with the days and the time it is due. Cooks linked to a made item move stock and show on the Prep list; the others are tasks the kitchen ticks off in the Manager app.</p>
+          <p className="sv-sub">Every fixed cook and prep task, with the days and the time it is due. Cooks linked to a made item move stock and show on the Prep list; the others are tasks the kitchen checks off in the Manager app.</p>
         </div>
         {canEdit && <button onClick={() => setEditing(blank())} style={{ ...field, width: 'auto', cursor: 'pointer', fontWeight: 700, color: 'var(--acc)', border: '1px solid var(--acc)', display: 'inline-flex', alignItems: 'center', gap: 6 }}><Icon name="plus" size={15} /> Add prep item</button>}
       </div>

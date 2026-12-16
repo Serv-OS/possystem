@@ -18,7 +18,7 @@ export default function RunOutModal({ items, sites, groups = [], onDone, onClose
   const ids = itemIdsOf(items);
 
   const run = async () => {
-    if (!chosen.length) { setError('Tick at least one site.'); return; }
+    if (!chosen.length) { setError('Check at least one site.'); return; }
     setBusy(true); setError('');
     const r = await stockApi.setItemSites({ items: ids, remove: chosen.map((id) => ({ location_id: id, mode: 'runout' })) });
     setBusy(false);
@@ -32,7 +32,7 @@ export default function RunOutModal({ items, sites, groups = [], onDone, onClose
     <Modal title="Stop ordering, run out" sub={itemsWords(items)} onClose={onClose} width={520} dirty={chosen.length > 0}
       footer={<><span style={{ flex: 1 }} /><Btn onClick={onClose}>Cancel</Btn><Btn kind="primary" disabled={busy || !chosen.length} onClick={run}>{busy ? 'Saving…' : 'Stop ordering'}</Btn></>}>
       <SiteChecklist sites={sites} value={chosen} onChange={setChosen} groups={groups} />
-      <div style={{ ...ui.sub, marginTop: 10 }}>It can no longer be ordered at the ticked sites. It stays on the counts until it reaches zero, then archives itself. Recipes there keep working until then.</div>
+      <div style={{ ...ui.sub, marginTop: 10 }}>It can no longer be ordered at the checked sites. It stays on the counts until it reaches zero, then archives itself. Recipes there keep working until then.</div>
       {error && <div style={{ ...ui.err, marginTop: 10 }}>{error}</div>}
     </Modal>
   );

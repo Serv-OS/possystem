@@ -154,8 +154,8 @@ test('landingChoice: the receiving area first; "Each item\'s own area" only when
 test('receiveBlock: a kitchen order, no temperature, or over 8 C stops Finish; Dry goods needs no temperature', () => {
   assert.equal(ACCEPT_MAX_C, 8);
   assert.deepEqual(receiveBlock({ internal: true, temp: '3' }), { code: 'kitchen', words: '' });
-  assert.deepEqual(receiveBlock({ temp: '' }), { code: 'no_temp', words: 'Type the temperature, or tick Dry goods.' });
-  assert.deepEqual(receiveBlock({ temp: 'warm' }), { code: 'no_temp', words: 'Type the temperature, or tick Dry goods.' });
+  assert.deepEqual(receiveBlock({ temp: '' }), { code: 'no_temp', words: 'Type the temperature, or check the Dry goods box.' });
+  assert.deepEqual(receiveBlock({ temp: 'warm' }), { code: 'no_temp', words: 'Type the temperature, or check the Dry goods box.' });
   assert.deepEqual(receiveBlock({ temp: '8.1' }), { code: 'too_warm', words: 'Over 8 C: turn the delivery away. Nothing is booked.' });
   assert.equal(receiveBlock({ temp: '8' }), null, '8 C exactly is accepted');
   assert.equal(receiveBlock({ temp: '-18' }), null, 'frozen');
@@ -183,7 +183,7 @@ test('a US site: the temperature is in F, and a chilled delivery is turned away 
   assert.equal(receiveBlock({ temp: '45', currency: 'USD' }), null, '45 F exactly is accepted');
   assert.deepEqual(receiveBlock({ temp: '46', currency: 'USD' }), { code: 'too_warm', words: 'Over 45 F: turn the delivery away. Nothing is booked.' }, '46 F is turned away (7.8 C passed the old check)');
   assert.equal(receiveBlock({ temp: '0', currency: 'USD' }), null, 'frozen');
-  assert.deepEqual(receiveBlock({ temp: '', currency: 'USD' }), { code: 'no_temp', words: 'Type the temperature, or tick Dry goods.' });
+  assert.deepEqual(receiveBlock({ temp: '', currency: 'USD' }), { code: 'no_temp', words: 'Type the temperature, or check the Dry goods box.' });
   assert.equal(receiveBlock({ temp: '', dry: true, currency: 'USD' }), null, 'Dry goods');
   assert.deepEqual(receiveTempCheck('46', false, 'USD'), { known: true, tooWarm: true });
   assert.deepEqual(receiveTempCheck('38', false, 'USD'), { known: true, tooWarm: false });

@@ -49,7 +49,7 @@ export const RECEIVE_RULES = Object.freeze([
   Object.freeze({ id: 'count_and_price', words: 'Each line: the packs that came and the price on the note. A clean delivery needs no typing.' }),
   Object.freeze({ id: 'marks', words: 'A short line and a changed price are marked.' }),
   Object.freeze({ id: 'lands_in', words: 'Pick the stock area the delivery lands in. The receiving area is picked first.' }),
-  Object.freeze({ id: 'temperature', words: `Type the temperature, or tick Dry goods. Over ${ACCEPT_MAX_C} C (${ACCEPT_MAX_F} F at a US site) the delivery is turned away and nothing is booked.` }),
+  Object.freeze({ id: 'temperature', words: `Type the temperature, or check the Dry goods box. Over ${ACCEPT_MAX_C} C (${ACCEPT_MAX_F} F at a US site) the delivery is turned away and nothing is booked.` }),
   Object.freeze({ id: 'save_for_later', words: 'Save for later keeps what was typed. Nothing is in stock until Finish.' }),
   Object.freeze({ id: 'not_coming', words: 'Not coming on a short line raises a credit request, once. Those packs are not put on a balance order.' }),
   Object.freeze({ id: 'add_a_line', words: 'Add a line for a product that came instead, with the allergen notice.' }),
@@ -228,7 +228,7 @@ export function receiveBlock({ internal = false, temp = '', dry = false, currenc
   if (bad) return { code: 'bad_number', words: bad };
   if (booked) return null;   // part booked already: no temperature is asked again (BOOKED_NO_TEMP_WORDS)
   const t = receiveTempCheck(temp, dry, currency);
-  if (!t.known) return { code: 'no_temp', words: 'Type the temperature, or tick Dry goods.' };
+  if (!t.known) return { code: 'no_temp', words: 'Type the temperature, or check the Dry goods box.' };
   if (t.tooWarm) return { code: 'too_warm', words: tooWarmWords(currency) };
   return null;
 }

@@ -288,7 +288,7 @@ export default function ItemSitesTab({ detail, reload, focusSiteId = null, orgCt
     <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 }}>
       {companyEditor ? (
         <div style={{ ...ui.row, flexWrap: 'wrap' }}>
-          <Btn small kind="soft" disabled={!onSites.length || !!busy} onClick={() => setBulk('par')}>Set par for all ticked sites</Btn>
+          <Btn small kind="soft" disabled={!onSites.length || !!busy} onClick={() => setBulk('par')}>Set par for all checked sites</Btn>
           <Btn small kind="soft" disabled={!!busy || !!item.archived_at} onClick={addToAll}>{busy === 'all' ? 'Adding…' : 'Add to all sites'}</Btn>
           <Btn small kind="soft" disabled={onSites.length < 2 || !!busy} onClick={() => setBulk('copy')}>Copy from a site</Btn>
         </div>
@@ -314,7 +314,7 @@ export default function ItemSitesTab({ detail, reload, focusSiteId = null, orgCt
                   {tick}
                   <span style={{ fontWeight: 700, ...grey }}>{m.name}</span>
                   <span style={{ fontSize:16, ...grey }}>
-                    {busy === `${m.siteId}|on` ? 'Adding…' : "Not stocked here. Tick to add it: the site's row is made at once with on hand 0."}
+                    {busy === `${m.siteId}|on` ? 'Adding…' : "Not stocked here. Check the box to add it: the site's row is made at once with on hand 0."}
                   </span>
                 </div>
                 {err && <div style={{ ...ui.err, marginTop: 6 }}>{err}</div>}
@@ -422,7 +422,7 @@ export default function ItemSitesTab({ detail, reload, focusSiteId = null, orgCt
         })}
       </div>
 
-      {companyEditor && <div style={ui.sub}>Untick a site to see the two choices. Set a price at one site and only that site's cost moves.</div>}
+      {companyEditor && <div style={ui.sub}>Uncheck a site to see the two choices. Set a price at one site and only that site's cost moves.</div>}
 
       {untick && (
         <UntickChoiceModal itemName={item.name} siteName={untick.model.name} holds={untick.holds} usedBy={untick.usedBy}
@@ -516,7 +516,7 @@ function SetParAll({ item, models, groups, onClose, onDone }) {
     onDone(ok === 1 ? `Par saved for ${plans[0].m.name}.` : `Par saved for ${ok} sites.`, 'success');
   };
   return (
-    <Modal title="Set par for all ticked sites" sub={`Type one par, reorder and min in ${unit}. An empty box keeps each site's own.`} onClose={busy ? () => {} : onClose} width={560}
+    <Modal title="Set par for all checked sites" sub={`Type one par, reorder and min in ${unit}. An empty box keeps each site's own.`} onClose={busy ? () => {} : onClose} width={560}
       dirty={Object.keys(typed).length > 0 && !busy}
       footer={<><span style={{ flex: 1 }} /><Btn onClick={onClose} disabled={busy}>Cancel</Btn><Btn kind="primary" onClick={run} disabled={busy || !picked.length || !Object.keys(typed).length}>{busy ? 'Saving…' : 'Save'}</Btn></>}>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12 }}>

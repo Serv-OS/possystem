@@ -813,7 +813,7 @@ export function changeWords(row, siteById, opts = {}) {
   }
   if (field === 'on_here') {
     const on = r.after === true || r.after === 'true';
-    return { who, what: on ? (site ? `Ticked at ${site}` : 'Ticked') : (site ? `Unticked at ${site}` : 'Unticked'), old: on ? 'Off' : 'On', new: on ? 'On' : 'Off' };
+    return { who, what: on ? (site ? `Turned on at ${site}` : 'Turned on') : (site ? `Turned off at ${site}` : 'Turned off'), old: on ? 'Off' : 'On', new: on ? 'On' : 'Off' };
   }
   if (field === 'created') return { who, what: withSite('Made', site), old: '', new: '' };
   if (field === 'suggestion') return { who, what: 'Suggested a change', old: '', new: valueWords('suggestion', r.after, opts) };

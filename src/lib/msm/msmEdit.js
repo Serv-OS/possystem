@@ -896,7 +896,7 @@ export function removeMenuChange(ctx, id) {
   const only = listOf(ctx.eff?.categories).filter((c) => c && !c.archived && !c.parent_id && menuKeysOf(c, cats, menu).join('|') === id);
   if (only.length) {
     const names = only.slice(0, 4).map((c) => c.label).join(', ');
-    return { words: `${only.length === 1 ? 'A category is' : `${only.length} categories are`} only on ${row.name}: ${names}${only.length > 4 ? ' and more' : ''}. Tick ${only.length === 1 ? 'it' : 'them'} into another menu, or remove ${only.length === 1 ? 'it' : 'them'}, first.` };
+    return { words: `${only.length === 1 ? 'A category is' : `${only.length} categories are`} only on ${row.name}: ${names}${only.length > 4 ? ' and more' : ''}. Add ${only.length === 1 ? 'it' : 'them'} to another menu, or remove ${only.length === 1 ? 'it' : 'them'}, first.` };
   }
   // A menu never published (not in the live Multi site menu) just leaves the list; one that was
   // published stays in it as removed, so publish knows which site menus to take the categories off.

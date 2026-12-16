@@ -312,7 +312,7 @@ export default function PrintMenu() {
           {/* Categories */}
           <div style={S.card}>
             <div style={S.h2}>Categories</div>
-            <div style={S.hint}>Tick to include, drag order with the arrows. Empty categories are skipped.</div>
+            <div style={S.hint}>Check to include, drag order with the arrows. Empty categories are skipped.</div>
             <div style={{ marginTop: 8 }}>
               {orderedCats.length === 0 && <div style={{ fontSize: 12, color: 'var(--t4)' }}>No categories yet.</div>}
               {orderedCats.map((k) => (

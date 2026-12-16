@@ -161,7 +161,7 @@ test('rows: a parent opens by itself only when something inside it differs', () 
   assert.equal(node(oneSize, 'hic').differs, true);
 });
 
-test('the screen equals routing: every item box is ticked exactly when the item reaches the centre', () => {
+test('the screen equals routing: every item box is checked exactly when the item reaches the centre', () => {
   const variants = [
     ROUTING,
     { drinks: { assignedCategories: ['hic', 'matcha', 'donuts'], excludedItems: ['matcha', 'latte-s'] },
@@ -199,7 +199,7 @@ test('clickCategory: moving Donuts says where it came from, and moving it back s
     centreId: 'drinks', catId: 'donuts', want: true, centres: CENTRES, routing: ROUTING,
     parentMap: buildCatParentMap(CATS), menuItems: ITEMS, nameOfCentre, nameOfCategory,
   });
-  assert.equal(tick.notice, 'Donuts now comes here, not to kds food. Tick Donuts at kds food too to send it to both.');
+  assert.equal(tick.notice, 'Donuts now comes here, not to kds food. Check Donuts at kds food too to send it to both.');
   assert.deepEqual(tick.routing.drinks.assignedCategories, ['hic', 'matcha', 'donuts']);
   const back = clickCategory({
     centreId: 'drinks', catId: 'donuts', want: false, centres: CENTRES, routing: tick.routing,
@@ -229,7 +229,7 @@ test('clickCategory: moving Donuts says where it came from, and moving it back s
     parentMap: buildCatParentMap(CATS), menuItems: ITEMS,
     nameOfCentre: (id) => three.find(c => c.id === id)?.name, nameOfCategory,
   });
-  assert.equal(moved.notice, 'Donuts now comes here, not to kds food and Bar. Tick Donuts at kds food and Bar too to send it to all of them.');
+  assert.equal(moved.notice, 'Donuts now comes here, not to kds food and Bar. Check Donuts at kds food and Bar too to send it to all of them.');
 });
 
 test('clickCategory: every row, both ways, ends with the box showing what routes', () => {

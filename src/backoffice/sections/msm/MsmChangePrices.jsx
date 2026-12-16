@@ -201,7 +201,7 @@ export default function MsmChangePrices({ api, menu, live, eff, ix, sites, stage
             {summary ? priceChangeWords(summary) : 'Fill in the change to see every price before and after.'}
           </div>
           <Btn onClick={onClose}>Cancel</Btn>
-          <Btn kind="primary" disabled={!editable || saving || !changes.length || !ready || sales === undefined} onClick={apply} title={!ready ? 'Tick each warning first' : undefined}>{saving ? 'Adding…' : (staging.length ? `Add to draft: ${draftCount(staging, eff).words}` : 'Nothing to add')}</Btn>
+          <Btn kind="primary" disabled={!editable || saving || !changes.length || !ready || sales === undefined} onClick={apply} title={!ready ? 'Check the box on each warning first' : undefined}>{saving ? 'Adding…' : (staging.length ? `Add to draft: ${draftCount(staging, eff).words}` : 'Nothing to add')}</Btn>
         </>
       )}>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16, marginBottom: 14 }}>
@@ -244,7 +244,7 @@ export default function MsmChangePrices({ api, menu, live, eff, ix, sites, stage
                   {g.name}
                 </label>
               ))}
-              <div style={{ ...ui.sub, fontSize:15, marginTop: 4 }}>Every option in the groups ticked.</div>
+              <div style={{ ...ui.sub, fontSize:15, marginTop: 4 }}>Every option in the groups checked.</div>
             </div>
           )}
           {scopeMode !== 'groups' && (
@@ -345,7 +345,7 @@ export default function MsmChangePrices({ api, menu, live, eff, ix, sites, stage
         <label style={{ ...ui.row, fontSize:16, cursor: 'pointer' }}><input type="checkbox" checked={showGp} onChange={(e) => setShowGp(e.target.checked)} /> GP before and after</label>
         <label style={{ ...ui.row, fontSize:16, cursor: 'pointer' }}><input type="checkbox" checked={showUnchanged} onChange={(e) => setShowUnchanged(e.target.checked)} /> Show prices that stay the same</label>
       </div>
-      {!result && <Notice tone="info">{scopeEmpty ? (optionScope ? 'Tick at least one option group above.' : scopeMode === 'products' ? 'Add at least one product above.' : 'Tick at least one category above.') : siteMode === 'chosen' && !chosen.length ? 'Tick at least one site in 4. Sites.' : 'Type the change above to see every price before and after.'}</Notice>}
+      {!result && <Notice tone="info">{scopeEmpty ? (optionScope ? 'Check at least one option group above.' : scopeMode === 'products' ? 'Add at least one product above.' : 'Check at least one category above.') : siteMode === 'chosen' && !chosen.length ? 'Check at least one site in 4. Sites.' : 'Type the change above to see every price before and after.'}</Notice>}
       {result && !groups.length && <Notice>No price changes. {mode === 'set' ? 'Every price is already that.' : 'Try a bigger change or a different rounding.'}</Notice>}
       {[...pinnedBy.entries()].slice(0, 3).map(([c, set]) => (
         <div key={c} style={{ marginBottom: 8 }}>

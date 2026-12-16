@@ -424,7 +424,7 @@ function Editor({ board, setBoard, cats, catsErr = '', itemsByCat, addOnsByCat =
 
           {board.mode === 'menu' ? (
             <>
-              <Section title="Categories on this screen" desc="Drag to reorder. Add a subcategory on its own (it does not need its parent). Type a heading to change what the TV shows above it. Add-ons lets you tick the option only sub items (whipped cream, marshmallows) to list under a category; everything else stays off. A text panel is a boxed heading with lines (the Syrups box). “Full width” spans the whole board.">
+              <Section title="Categories on this screen" desc="Drag to reorder. Add a subcategory on its own (it does not need its parent). Type a heading to change what the TV shows above it. Add-ons lets you check the boxes for the option only sub items (whipped cream, marshmallows) to list under a category; everything else stays off. A text panel is a boxed heading with lines (the Syrups box). “Full width” spans the whole board.">
                 {blocks.length === 0 && (
                   <div style={{ fontSize: 12, color: catsErr ? 'var(--red)' : 'var(--t4)', lineHeight: 1.5 }}>
                     {catsErr
@@ -505,7 +505,7 @@ function Editor({ board, setBoard, cats, catsErr = '', itemsByCat, addOnsByCat =
                       </span>
                       <input {...stopDrag} style={{ ...S.inp, width: 150, padding: '4px 8px', fontSize: 12 }} value={blk.title || ''} placeholder={catOf(blk.categoryId)?.label || 'Heading'} title="The heading the TV shows above this category. Leave empty to use the category's name." onChange={e => setBlockTitle(i, e.target.value)} />
                       {addOns.length > 0 && (
-                        <button style={open ? S.spanOn : S.spanOff} onClick={() => setAddOnsOpen(open ? null : i)} title="Tick the option only sub items (milks, syrups, toppings) to list under this category">
+                        <button style={open ? S.spanOn : S.spanOff} onClick={() => setAddOnsOpen(open ? null : i)} title="Check the boxes for the option only sub items (milks, syrups, toppings) to list under this category">
                           Add-ons{chosen.size ? ` (${chosen.size})` : ''}
                         </button>
                       )}
@@ -522,7 +522,7 @@ function Editor({ board, setBoard, cats, catsErr = '', itemsByCat, addOnsByCat =
                               </button>
                             );
                           })}
-                          <div style={{ flexBasis: '100%', fontSize: 11, color: 'var(--t4)', lineHeight: 1.5 }}>Ticked add-ons appear as small lines in their menu order (put them right after the product in Menu to sit under it). Unticked ones never show.</div>
+                          <div style={{ flexBasis: '100%', fontSize: 11, color: 'var(--t4)', lineHeight: 1.5 }}>Checked add-ons appear as small lines in their menu order (put them right after the product in Menu to sit under it). Unchecked ones never show.</div>
                         </div>
                       )}
                     </div>

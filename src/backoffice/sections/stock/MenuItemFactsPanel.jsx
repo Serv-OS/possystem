@@ -19,7 +19,7 @@ const labelOf = (id) => ALLERGENS.find((a) => a.id === id)?.label || (id ? id.ch
 const labels = (ids) => (ids || []).map(labelOf).filter(Boolean).join(', ');
 
 export const PANEL_TITLE = 'From the recipe at this site';
-export const PANEL_NOTE = 'These come from the stock recipe linked here and are added to what is ticked above on every channel. They are never removed by themselves.';
+export const PANEL_NOTE = 'These come from the stock recipe linked here and are added to what is checked above on every channel. They are never removed by themselves.';
 
 export default function MenuItemFactsPanel({ locationId, menuItemId, siteName = null }) {
   // The row is kept with the site and product it was read for, so another product shows nothing

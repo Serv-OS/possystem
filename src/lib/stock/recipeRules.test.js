@@ -97,7 +97,7 @@ test('priceForTargetGp, belowTarget, underTarget', () => {
   assert.equal(underTarget(null, 80), false);
 });
 
-test('sentences: swap, option rules, ticks, archive, days held, not yet, missing, sub line, sites cell', () => {
+test('sentences: swap, option rules, checks, archive, days held, not yet, missing, sub line, sites cell', () => {
   assert.equal(swapWords({ recipes: 2, sites: 5 }), '2 recipes change at 5 sites');
   assert.equal(swapWords({ recipes: 1, sites: 1 }), '1 recipe changes at 1 site');
   assert.equal(swapWords(), '0 recipes change at 0 sites');
@@ -111,8 +111,8 @@ test('sentences: swap, option rules, ticks, archive, days held, not yet, missing
   assert.deepEqual(optionSiteWords({ site_modifier_id: 'x', resolved_by: 'hand' }, 'Site A'), { found: true, words: 'Found at Site A (by hand)' });
   assert.deepEqual(optionSiteWords({ site_modifier_id: null }, 'Site A'), { found: false, words: 'Not found at Site A: link it' });
   assert.deepEqual(optionSiteWords(null, 'Site A'), { found: false, words: 'Not found at Site A: link it' });
-  assert.equal(tickWords('Latte', 'Site B', 4), 'Latte is on at Site B. 4 ingredients were ticked there.');
-  assert.equal(tickWords('Latte', 'Site B', 1), 'Latte is on at Site B. 1 ingredient was ticked there.');
+  assert.equal(tickWords('Latte', 'Site B', 4), 'Latte is on at Site B. 4 ingredients were switched on there.');
+  assert.equal(tickWords('Latte', 'Site B', 1), 'Latte is on at Site B. 1 ingredient was switched on there.');
   assert.equal(untickWords('Latte', 'Site B'), 'Take Latte off Site B? Its POS product is unlinked and its sales there show under Recipe missing.');
   assert.equal(archiveWords('Latte'), 'Archive Latte? Its POS products are unlinked at every site. Archived recipes keep their history.');
   assert.equal(daysHeldWords(7), 'Sales totals cover the last 7 days.');
@@ -121,7 +121,7 @@ test('sentences: swap, option rules, ticks, archive, days held, not yet, missing
   assert.equal(ny.title, 'Not yet');
   assert.match(ny.words, /still holds 4 L/);
   assert.equal(ny.note, 'That stock would never come off if sales took the raw ingredients instead.');
-  assert.equal(notYetWords({ code: '22023', message: 'Tick sites on the Sites tab.' }), null);
+  assert.equal(notYetWords({ code: '22023', message: 'Check sites on the Sites tab.' }), null);
   assert.equal(notYetWords(null), null);
   assert.equal(missingWords('no price'), 'No price yet');
   assert.equal(missingWords('usable'), 'Unit not understood');
@@ -240,7 +240,7 @@ test('recipeChangeWords: kinds, types and how read as words; the recipe field na
   // the item words know shelf_life_days as 'Shelf life'; the recipe says 'Shelf life (days)'
   assert.equal(recipeChangeWords({ field: 'shelf_life_days', before: 3, after: 5, who_name: 'Tom' }, siteById).what, 'Shelf life (days)');
   // a site tick keeps the item words (Ticked at <site>)
-  assert.equal(recipeChangeWords({ field: 'on_here', after: true, who_name: 'Tom', location_id: SITE_B }, siteById).what, 'Ticked at Site B');
+  assert.equal(recipeChangeWords({ field: 'on_here', after: true, who_name: 'Tom', location_id: SITE_B }, siteById).what, 'Turned on at Site B');
   // an unknown field falls back to the item rule
   assert.equal(recipeChangeWords({ field: 'something_else', before: 1, after: 2, source: 'import' }, siteById).who, 'An import');
 });
@@ -377,7 +377,7 @@ test('sizesPlan, sizesMadeWords, swapSpec, lineWords', () => {
   assert.equal(sizesMadeWords(1), '1 size made.');
   assert.deepEqual(swapSpec({ mode: 'swap', fromItemId: ITEM_MILK, toItemId: ITEM_OAT, scope: 'all' }), { spec: { mode: 'swap', from_item_id: ITEM_MILK, to_item_id: ITEM_OAT, recipe_ids: null }, error: null });
   assert.deepEqual(swapSpec({ mode: 'swap', fromItemId: ITEM_MILK, toItemId: ITEM_OAT, scope: 'chosen', recipeIds: [RECIPE, RECIPE] }).spec.recipe_ids, [RECIPE]);
-  assert.equal(swapSpec({ mode: 'swap', fromItemId: ITEM_MILK, toItemId: ITEM_OAT, scope: 'chosen', recipeIds: [] }).error, 'Tick at least one recipe, or choose Every recipe using it.');
+  assert.equal(swapSpec({ mode: 'swap', fromItemId: ITEM_MILK, toItemId: ITEM_OAT, scope: 'chosen', recipeIds: [] }).error, 'Check at least one recipe, or choose Every recipe using it.');
   assert.equal(swapSpec({ mode: 'swap', fromItemId: null }).error, 'Pick the ingredient to change.');
   assert.equal(swapSpec({ mode: 'swap', fromItemId: ITEM_MILK, toItemId: null }).error, 'Pick the ingredient to swap in.');
   assert.equal(swapSpec({ mode: 'swap', fromItemId: ITEM_MILK, toItemId: ITEM_MILK }).error, 'Pick two different ingredients.');

@@ -128,7 +128,7 @@ export default function AdminVenueMessages() {
   const send = async () => {
     setErr(''); setNote('');
     if (!draft.ok) { setErr(draft.error); return; }
-    if (!picked.length) { setErr('Tick at least one venue.'); return; }
+    if (!picked.length) { setErr('Check at least one venue.'); return; }
     if (!window.confirm(sendQuestion(picked.length))) return;
     setBusy('send');
     try {
@@ -185,7 +185,7 @@ export default function AdminVenueMessages() {
     <div data-testid="admin-venue-messages">
       <div style={S.h1}>Messages to venues</div>
       <div style={S.sub}>
-        Send a message that pops up on the POS and in Back Office of the venues you tick. It stays until someone
+        Send a message that pops up on the POS and in Back Office of the venues you check. It stays until someone
         there taps Got it, and you see who did and when. It never shows over a payment, or on a kiosk, kitchen screen
         or customer screen.
       </div>

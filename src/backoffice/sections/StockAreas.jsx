@@ -134,11 +134,11 @@ export default function StockAreas({ orgCtx = null, siteId = null }) {
     reportSave('stock areas', error);
     if (error) { showToast?.(error.message || 'Add the usual six failed', 'error'); return; }
     // the count that came back: a backfilled "Walk-in fridge" already counts as the usual "Walk in fridge"
-    showToast?.(n === 0 ? 'Every one of the usual six is already here' : `${n} area${n === 1 ? '' : 's'} added. Tick the one deliveries land in when you are ready.`, 'success');
+    showToast?.(n === 0 ? 'Every one of the usual six is already here' : `${n} area${n === 1 ? '' : 's'} added. Check the box for the one deliveries land in when you are ready.`, 'success');
     await reload();
   };
   const assign = async () => {
-    if (!picked.length) { showToast?.('Tick the items to move first', 'error'); return; }
+    if (!picked.length) { showToast?.('Check the boxes for the items to move first', 'error'); return; }
     const target = assignArea === 'none' ? null : assignArea;
     if (!assignArea) { showToast?.('Pick the area they move to', 'error'); return; }
     const areaName = target ? (areas.find(a => a.id === target)?.name || 'that area') : 'No area';
@@ -236,7 +236,7 @@ export default function StockAreas({ orgCtx = null, siteId = null }) {
           {areas.some(a => a.isReceiving) ? (
             <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 10 }}>{RECEIVING_HELP}</div>
           ) : areas.length > 0 && (
-            <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 10 }}>No receiving area: a delivery lands in each item's own area, which suits a venue with one store room. Tick an area to have every delivery land there instead. {RECEIVING_HELP}</div>
+            <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 10 }}>No receiving area: a delivery lands in each item's own area, which suits a venue with one store room. Check an area to have every delivery land there instead. {RECEIVING_HELP}</div>
           )}
 
           <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', marginTop: 16, flexWrap: 'wrap' }}>
@@ -255,7 +255,7 @@ export default function StockAreas({ orgCtx = null, siteId = null }) {
         {/* ── bulk assign ── */}
         <div style={card}>
           <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--t1)', marginBottom: 4 }}>Bulk assign</div>
-          <div style={{ fontSize:15, color: 'var(--t3)', marginBottom: 10 }}>Tick items, pick the area they live in, Assign. An item's holding in its old area moves with it unless you untick that below.</div>
+          <div style={{ fontSize:15, color: 'var(--t3)', marginBottom: 10 }}>Check the boxes for the items, pick the area they live in, Assign. An item's holding in its old area moves with it unless you uncheck that below.</div>
           {areas.length === 0 ? (
             <div style={{ fontSize:16, color: 'var(--t3)' }}>Add areas first.</div>
           ) : (

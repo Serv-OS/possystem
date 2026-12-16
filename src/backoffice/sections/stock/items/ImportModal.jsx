@@ -77,7 +77,7 @@ const ACTION = {
 const SOURCES = [{ value: 'csv', label: 'Import CSV' }, { value: 'nory_marketman', label: 'Import from Nory or MarketMan' }];
 const rowName = (d) => d?.name || d?.item || d?.supplier_product_name || d?.supplier || '';
 // 20270128b: a price list may carry the agreed price terms of a supplier with agreed prices.
-const AGREED_HINT = 'A price list may also carry Agreed until and Allowed difference %, for a supplier with agreed prices (Accept price changes unticked). An empty cell leaves the pack as it is.';
+const AGREED_HINT = 'A price list may also carry Agreed until and Allowed difference %, for a supplier with agreed prices (Accept price changes unchecked). An empty cell leaves the pack as it is.';
 
 export default function ImportModal({ orgId, sites, kind = null, source = null, supplier = null, hideSites = false, allowKinds = null, onClose, onStarted = null }) {
   const sc = useStockScope();
@@ -332,7 +332,7 @@ export default function ImportModal({ orgId, sites, kind = null, source = null, 
           </div>
           {checkNext && step === 'check' && <Btn small onClick={() => readCheck(jobId, checkNext)}>Show more</Btn>}
           {step === 'check' && !oneSite && (
-            <Field label="Sites" hint="New items start at the ticked sites, on hand 0. A row that names its own sites keeps them.">
+            <Field label="Sites" hint="New items start at the checked sites, on hand 0. A row that names its own sites keeps them.">
               <SiteChecklist sites={sites || []} value={chosen} onChange={setChosen} groups={groups} />
             </Field>
           )}

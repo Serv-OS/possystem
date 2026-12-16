@@ -866,12 +866,12 @@ export function KDSSurface({ billingNotice = false } = {}) {
       entry.sent.push(tickFlags(payload));
       // 12 Oct 2026 (K2): a time limit on every send, the same payload up to three times, and the
       // save is counted in the header while it runs. A newer tap for this ticket stops the repeats.
-      const send = (signal) => ticketWrite(id, { items: payload }, ticked ? 'Kitchen item ticked' : 'Kitchen item unticked', signal);
+      const send = (signal) => ticketWrite(id, { items: payload }, ticked ? 'Kitchen item checked off' : 'Kitchen item unchecked', signal);
       const eng = engineRef.current;
       const { error } = eng
         ? await eng.limitedWrite(`tick:${id}`, send, { tries: 3, stillWanted: () => localTicks.current.get(id) === entry })
         : await send();
-      if (error) writeFailed(ticked ? 'Item tick' : 'Item untick');
+      if (error) writeFailed(ticked ? 'Item check off' : 'Item uncheck');
       if (localTicks.current.get(id) === entry) entry.settledBy = Date.now() + LOCAL_TICKS_GRACE_MS;
     }).catch(() => {});
   }, [live, patchRow, bump, writeFailed]);

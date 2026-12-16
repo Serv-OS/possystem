@@ -81,9 +81,9 @@ export default function StockItemPicker({ items = [], areas = [], suppliers = []
         )}
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize:15, color: 'var(--t3)' }}>
-        <span>{shown.length.toLocaleString('en-GB')} shown · {sel.size.toLocaleString('en-GB')} ticked</span>
+        <span>{shown.length.toLocaleString('en-GB')} shown · {sel.size.toLocaleString('en-GB')} checked</span>
         {shown.length > 0 && (allShownOn
-          ? <button onClick={clearShown} style={chip(false)}>Untick all {shown.length.toLocaleString('en-GB')} shown</button>
+          ? <button onClick={clearShown} style={chip(false)}>Uncheck all {shown.length.toLocaleString('en-GB')} shown</button>
           : <button onClick={selectShown} style={chip(false)}>Select all {shown.length.toLocaleString('en-GB')} shown</button>)}
       </div>
       <div ref={listRef} style={{ height, overflowY: 'auto', border: '1px solid var(--bdr)', borderRadius: 8, background: 'var(--bg1)' }}>

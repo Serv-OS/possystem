@@ -696,7 +696,7 @@ Deno.serve(async (req) => {
       // HubRise is a UK delivery integration: not offered in a currency whose
       // catalog has no HubRise price (USD), so the add-on is refused there.
       if (hubrise && cat.hubrise_monthly == null) {
-        return json({ error: `The HubRise add-on is not offered for ${cur} venues. Untick HubRise and save again.` }, 400);
+        return json({ error: `The HubRise add-on is not offered for ${cur} venues. Uncheck HubRise and save again.` }, 400);
       }
       const monthly_fee = saasMonthlyFee(plan, extra, hubrise, cur).toFixed(2); // venue currency MAJOR UNITS, 2dp
       const patch = { plan, extra_devices: extra, hubrise, monthly_fee, updated_at: new Date().toISOString() };

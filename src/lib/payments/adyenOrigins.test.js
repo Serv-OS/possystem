@@ -443,7 +443,7 @@ test('applePayAnswerCode names a timed out call', () => {
 });
 
 test('applePayGuidance: the one sentence for each answer', () => {
-  assert.equal(APPLE_PAY_PERMISSION_GUIDANCE, 'Ask FranPOS to tick Management API: Payment methods read and write on the ServOS API credential.');
+  assert.equal(APPLE_PAY_PERMISSION_GUIDANCE, 'Ask FranPOS to switch on Management API: Payment methods read and write on the ServOS API credential.');
   assert.equal(applePayGuidance(LIST_403), APPLE_PAY_PERMISSION_GUIDANCE);
   // a POST refused with 403 only shows in failed[], and still names the role
   assert.equal(applePayGuidance(POST_403), APPLE_PAY_PERMISSION_GUIDANCE);

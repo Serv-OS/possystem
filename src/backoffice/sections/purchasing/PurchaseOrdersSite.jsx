@@ -409,7 +409,7 @@ export default function PurchaseOrdersSite({ siteId = null } = {}) {
                     </div>
                     {rows.length === 0 && (
                       <div style={{ fontSize:16, color: 'var(--t3)', padding: '14px 0' }}>
-                        {supName(draft.supplierId)} has no items on file. Add this supplier's pack on each item's Suppliers tab (Stock items), or tick "Show all items" below to add an item with its pack and price typed in.
+                        {supName(draft.supplierId)} has no items on file. Add this supplier's pack on each item's Suppliers tab (Stock items), or check "Show all items" below to add an item with its pack and price typed in.
                       </div>
                     )}
                     {rows.length > 0 && (

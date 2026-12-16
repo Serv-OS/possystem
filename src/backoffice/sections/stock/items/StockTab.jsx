@@ -31,7 +31,7 @@ function Field({ label, children }) {
 }
 
 function NeedSaveFirst() {
-  return <div style={{ fontSize:16, color: 'var(--t3)', padding: '8px 0' }}>This site has no row for the item yet. Tick it on the <b>Sites</b> tab first.</div>;
+  return <div style={{ fontSize:16, color: 'var(--t3)', padding: '8px 0' }}>This site has no row for the item yet. Check its box on the <b>Sites</b> tab first.</div>;
 }
 
 /** A per unit cost with up to 4 places (unit costs are often fractions of a penny). */

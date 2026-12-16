@@ -318,7 +318,7 @@ export default function InvoicesSite({ siteId = null } = {}) {
                         {taxRates.filter(r => r.active !== false).map(r => <option key={r.id} value={r.id}>{Math.round(Number(r.rate) * 100)}%</option>)}
                       </select>
                       {lineRateDec(l) > 0 && (
-                        <label title="Tick if the line total above already includes VAT" style={{ display: 'inline-flex', gap: 3, alignItems: 'center', fontSize:15, color: 'var(--t3)', marginLeft: 5, cursor: 'pointer' }}>
+                        <label title="Check the box if the line total above already includes VAT" style={{ display: 'inline-flex', gap: 3, alignItems: 'center', fontSize:15, color: 'var(--t3)', marginLeft: 5, cursor: 'pointer' }}>
                           <input type="checkbox" checked={l.priceIncludesTax === true} onChange={e => updLine(i, 'priceIncludesTax', e.target.checked)} /> inc
                         </label>
                       )}

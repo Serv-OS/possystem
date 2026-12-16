@@ -415,13 +415,13 @@ export function parPlan(rows, siteIds, values, { perSite = false, packOf = (r) =
  */
 export function pausePlan({ items, where = 'sites', siteIds = [], from = '', until = '', paused = true, section = 'inventory' } = {}) {
   const ids = itemIdsOf(items);
-  if (!ids.length) return { args: null, error: 'Tick at least one item.' };
+  if (!ids.length) return { args: null, error: 'Check at least one item.' };
   const day = /^\d{4}-\d{2}-\d{2}$/;
   const f = from ? String(from) : null;
   const u = until ? String(until) : null;
   if ((f && !day.test(f)) || (u && !day.test(u))) return { args: null, error: 'Pick a day such as 2026-11-03.' };
   if (paused && f && u && u < f) return { args: null, error: 'Until must be on or after From.' };
-  if (where !== 'everywhere' && !(siteIds || []).length) return { args: null, error: 'Tick at least one site, or choose Everywhere.' };
+  if (where !== 'everywhere' && !(siteIds || []).length) return { args: null, error: 'Check at least one site, or choose Everywhere.' };
   return {
     args: { items: ids, sites: where === 'everywhere' ? null : [...siteIds], from: paused ? f : null, until: paused ? u : null, paused: !!paused, section },
     error: null,
@@ -462,7 +462,7 @@ export function priceSpec({ target, how = 'percent', value, fromDay = '', sites 
   if (how === 'percent' && (v <= -100 || v > 1000)) return { spec: null, error: 'Type a percent above -100.' };
   if (how !== 'set' && v === 0) return { spec: null, error: 'Type how much to change it by.' };
   if (fromDay && !/^\d{4}-\d{2}-\d{2}$/.test(String(fromDay))) return { spec: null, error: 'Pick a day such as 2026-11-03.' };
-  if (Array.isArray(sites) && !sites.length) return { spec: null, error: 'Tick at least one site, or choose the company price.' };
+  if (Array.isArray(sites) && !sites.length) return { spec: null, error: 'Check at least one site, or choose the company price.' };
   return { spec: { ...base, sites: Array.isArray(sites) ? [...sites] : null, how, value: v, from_day: fromDay || null }, error: null };
 }
 
@@ -585,7 +585,7 @@ export function addItemPlan(form, { local = false, siteIds = [], localSiteId = n
   const baseUnit = String(f.baseUnit || '').trim().toLowerCase();
   if (!Object.prototype.hasOwnProperty.call(UNITS, baseUnit)) return { error: 'Pick a base unit.' };
   const ticked = local ? [localSiteId].filter(Boolean) : [...new Set(siteIds || [])];
-  if (!ticked.length) return { error: local ? 'Pick the site this local item is for.' : 'Tick at least one site.' };
+  if (!ticked.length) return { error: local ? 'Pick the site this local item is for.' : 'Check at least one site.' };
   const item = { location_id: ticked[0], name, base_unit: baseUnit };
   if (f.categoryId) item.category_id = f.categoryId;
   if (ITEM_TYPES.some((t) => t.value === f.type)) item.type = f.type;

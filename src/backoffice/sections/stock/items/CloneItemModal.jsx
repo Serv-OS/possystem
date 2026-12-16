@@ -55,7 +55,7 @@ export default function CloneItemModal({ detail, sites, onDone, onClose }) {
     setProblem(null);
     if (!name.trim()) { setProblem('Give the copy a name.'); return; }
     const ticked = list.filter((s) => ids.includes(s.id)).map((s) => s.id);
-    if (!ticked.length) { setProblem('Tick at least one site.'); return; }
+    if (!ticked.length) { setProblem('Check at least one site.'); return; }
     const loc = ticked[0];
     setBusy(true);
     const fields = {
@@ -125,12 +125,12 @@ export default function CloneItemModal({ detail, sites, onDone, onClose }) {
   };
 
   return (
-    <Modal title={`Clone ${item.name || 'item'}`} sub="A copy of this item with its packs and suppliers. Tick the sites it starts at." onClose={busy ? () => {} : onClose} width={560}
+    <Modal title={`Clone ${item.name || 'item'}`} sub="A copy of this item with its packs and suppliers. Choose the sites it starts at." onClose={busy ? () => {} : onClose} width={560}
       footer={<><span style={{ flex: 1 }} /><Btn onClick={onClose} disabled={busy}>Cancel</Btn><Btn kind="primary" onClick={run} disabled={busy}>{busy ? 'Saving…' : 'Clone'}</Btn></>}>
       <Field label="Name" hint="SKU and barcode are left empty, so scans and imports still find the first one.">
         <input value={name} onChange={(e) => setName(e.target.value)} style={ui.input} />
       </Field>
-      <Field label="Sites" hint="Pre ticked from the picker.">
+      <Field label="Sites" hint="Already checked from the picker.">
         <SiteChecklist sites={list} value={ids} onChange={setIds}
           groups={(sc.groups || []).map((g) => ({ id: g.id, name: g.name, location_ids: g.locationIds || g.location_ids || [] }))} />
       </Field>

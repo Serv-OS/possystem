@@ -224,7 +224,7 @@ export default function TableBookings({ userName = null }) {
         <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', marginTop: 12 }}>
           <div style={{ flex: '1 1 300px', minWidth: 260 }}>
             <div style={{ fontSize: 12.5, fontWeight: 700 }}>Older online blocked days</div>
-            <div style={{ ...S.hint, marginTop: 2 }}>Guests cannot book these dates online. For new blocks, use Closed dates and blocks above with Online only ticked.</div>
+            <div style={{ ...S.hint, marginTop: 2 }}>Guests cannot book these dates online. For new blocks, use Closed dates and blocks above with Online only checked.</div>
             <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
               <input type="date" value={newBlock} onChange={(e) => setNewBlock(e.target.value)}
                 style={{ ...S.inp, width: 170 }} />

@@ -387,8 +387,8 @@ Deno.serve(async (req) => {
     if (people.error) return dbRefusal(people.error);
     if (blocks.error) return blocksRefusal(blocks.error);
     const { recipients } = pickRecipients({ ...people, ...opts, blocked: blocks.set }) as { recipients: Recipient[] };
-    if (!recipients.length) return json({ error: 'Nobody matches those choices. Tick a company that has Back Office logins.', code: 'no_people' }, 400);
-    if (recipients.length > MAX_RECIPIENTS_PER_SEND) return json({ error: `That is more than ${MAX_RECIPIENTS_PER_SEND} people in one send. Tick fewer companies.`, code: 'too_many', count: recipients.length }, 400);
+    if (!recipients.length) return json({ error: 'Nobody matches those choices. Choose a company that has Back Office logins.', code: 'no_people' }, 400);
+    if (recipients.length > MAX_RECIPIENTS_PER_SEND) return json({ error: `That is more than ${MAX_RECIPIENTS_PER_SEND} people in one send. Choose fewer companies.`, code: 'too_many', count: recipients.length }, 400);
     // The screen showed a list and a count and asked "Email 7 people now?". If the server's
     // list is another size (a login was added or removed meanwhile), stop: never email a number
     // nobody agreed to. The screen reloads the list and asks again.

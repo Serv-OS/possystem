@@ -27,7 +27,7 @@ const KINDS = [
   { value: 'central_kitchen', label: 'Central kitchen' },
   { value: 'store_room', label: 'Store room' },
 ];
-const KITCHEN_NOTE = 'Sites order from it like a supplier. Tick who can order on its supplier page.';
+const KITCHEN_NOTE = 'Sites order from it like a supplier. Choose who can order on its supplier page.';
 
 /**
  * The company's central kitchens: [{ id, name }]. From the scope when it carries them, else one read of

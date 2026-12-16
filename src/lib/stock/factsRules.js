@@ -285,7 +285,7 @@ export function makeNewItemPlan(detail, si, { name = null, siteIds = [] } = {}) 
   const newName = String(name ?? newItemName(item.name, s.supplier_name)).trim();
   if (!newName) return { item: null, sites: null, si: null, error: 'Give the new item a name.' };
   const ticked = [...new Set((siteIds || []).filter(Boolean))];
-  if (!ticked.length) return { item: null, sites: null, si: null, error: 'Tick at least one site.' };
+  if (!ticked.length) return { item: null, sites: null, si: null, error: 'Check at least one site.' };
   if (!s.supplier_id) return { item: null, sites: null, si: null, error: 'This supplier pack has no supplier.' };
   const f = factsOf(s);
   const newItem = { location_id: ticked[0], name: newName, base_unit: item.base_unit || 'each' };

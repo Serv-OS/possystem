@@ -41,7 +41,7 @@ import { activeText } from '../../../lib/venueWords.js';   // 5.12.314: UK and U
 const UNIT_OPTS = Object.entries(UNITS).map(([code, u]) => ({ code, ...u }));
 const DIM_ORDER = [DIMENSIONS.COUNT, DIMENSIONS.WEIGHT, DIMENSIONS.VOLUME];
 const off = (locked) => (locked ? { opacity: 0.55, cursor: 'not-allowed' } : null);
-const MENU_PRODUCT_NOTE = 'Links the recipe to the Multi site menu, so adding the product to a site in the Multi site menu ticks this recipe there.';
+const MENU_PRODUCT_NOTE = 'Links the recipe to the Multi site menu, so adding the product to a site in the Multi site menu switches this recipe on there.';
 
 /** The yield unit box: every unit ServOS knows, by dimension. */
 function UnitSelect({ value, onChange, disabled = false, style }) {

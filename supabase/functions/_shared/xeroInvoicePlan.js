@@ -416,7 +416,7 @@ export function invoiceReadiness(mapping, ctx = {}) {
   const hash = mappingHash(m);
   item('figures', m.figuresChecked?.hash === hash, 'A day of figures checked',
     m.figuresChecked?.hash ? `The choices changed after the figures were checked. Check a day again under ${tab}, Check figures.`
-      : `Use Check figures under ${tab} on a real day, then tick "I have checked these figures".`);
+      : `Use Check figures under ${tab} on a real day, then press "I have checked these figures".`);
 
   const start = ctx.startDate !== undefined ? ctx.startDate : m.invoiceStartDate;
   item('start', YMD_RE.test(String(start || '')), 'A start day', 'Choose the first business day to post as a sales invoice.');

@@ -44,7 +44,7 @@ test('Team shows the Sites panel and it goes through the three till doors', () =
   assert.match(panel, /Select all/);
   const wf = read('../backoffice/sections/Workforce.jsx');
   assert.match(wf, /Select all/);
-  assert.match(wf, /tick every site that applies, with their position and pay rate there/);
+  assert.match(wf, /check every site that applies, with their position and pay rate there/);
   const sql = read('../../supabase/migrations/20261113a_OPS_till_users_across_sites.sql');
   assert.match(sql, /return public\.wf_staff_add_site\(v_staff, p_location, null, null\);/);   // a Workforce record: both records
   assert.match(sql, /return public\.wf_staff_link\(v_sa, v_sb\);/);

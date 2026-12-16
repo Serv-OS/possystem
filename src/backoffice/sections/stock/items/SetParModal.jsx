@@ -56,7 +56,7 @@ export default function SetParModal({ items, sites, groups = [], onDone, onClose
         <Btn kind="primary" disabled={busy || !typed} onClick={run}>{busy ? 'Saving…' : 'Save'}</Btn>
       </>}>
       <div style={{ marginBottom: 12 }}>
-        <Segmented value={how} onChange={setHow} options={[{ value: 'one', label: 'One par for every ticked site' }, { value: 'per', label: 'One per site' }]} />
+        <Segmented value={how} onChange={setHow} options={[{ value: 'one', label: 'One par for every checked site' }, { value: 'per', label: 'One per site' }]} />
       </div>
       <div style={{ ...ui.sub, marginBottom: 12 }}>{itemsWords(items)}. In each item&apos;s count pack (6 means 6 bottles, or 6 bags). Leave a box empty to keep what each site has.</div>
       {how === 'one' ? (

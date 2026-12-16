@@ -145,8 +145,8 @@ export default function SupplierItemsTab({ detail, reload }) {
         <span style={{ flex: 1 }} />
         {editor && <Btn small onClick={() => setModal('prices')}>{tickedRows.length ? `Change prices (${tickedRows.length})` : 'Change prices'}</Btn>}
         {canImport && <Btn small onClick={() => setModal('import')}>Import price list</Btn>}
-        {canPause && <Btn small onClick={() => setModal('pause')} disabled={!tickedRows.length} title={tickedRows.length ? undefined : 'Tick items first'}>Pause at sites</Btn>}
-        {editor && agreed && <Btn small onClick={() => setModal('agreed')} disabled={!tickedRows.length} title={tickedRows.length ? undefined : 'Tick items first'}>{tickedRows.length ? `Set agreed terms (${tickedRows.length})` : 'Set agreed terms'}</Btn>}
+        {canPause && <Btn small onClick={() => setModal('pause')} disabled={!tickedRows.length} title={tickedRows.length ? undefined : 'Check at least one item first'}>Pause at sites</Btn>}
+        {editor && agreed && <Btn small onClick={() => setModal('agreed')} disabled={!tickedRows.length} title={tickedRows.length ? undefined : 'Check at least one item first'}>{tickedRows.length ? `Set agreed terms (${tickedRows.length})` : 'Set agreed terms'}</Btn>}
         <Btn small onClick={exportCsv} disabled={exporting || !rows.length}>{exporting ? 'Exporting…' : 'Export'}</Btn>
       </div>
 
@@ -166,7 +166,7 @@ export default function SupplierItemsTab({ detail, reload }) {
               <tr>
                 {(editor || canPause) && (
                   <Th>
-                    <input type="checkbox" checked={allTicked} aria-label="Tick every row shown"
+                    <input type="checkbox" checked={allTicked} aria-label="Check every row shown"
                       onChange={() => setTicked(allTicked ? new Set() : new Set(rows.map((r) => r.supplier_item_id)))} />
                   </Th>
                 )}
@@ -193,7 +193,7 @@ export default function SupplierItemsTab({ detail, reload }) {
                 return (
                   <tr key={row.supplier_item_id}>
                     {(editor || canPause) && (
-                      <Td><input type="checkbox" checked={ticked.has(row.supplier_item_id)} aria-label={`Tick ${row.item_name}`} onChange={() => flip(row.supplier_item_id)} /></Td>
+                      <Td><input type="checkbox" checked={ticked.has(row.supplier_item_id)} aria-label={`Check ${row.item_name}`} onChange={() => flip(row.supplier_item_id)} /></Td>
                     )}
                     <Td strong>
                       {sc.canOpen?.('stock-items') && row.item_id

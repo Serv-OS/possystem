@@ -202,7 +202,7 @@ export default function Workflows() {
           </div>
           {/* 5.12.68: site scope, saved in entry_trigger.location_ids; automatic enrolment is narrowed with the venue rule */}
           {tr.type !== 'manual' && tr.type !== 'form_submitted' && tr.type !== 'signup' && <SitesScope venues={venues} value={tr.location_ids} onChange={(ids) => setTrigger({ location_ids: ids })} what="automation" />}
-          {tr.type === 'form_submitted' && <div style={{ ...S.hint, marginTop: -4, marginBottom: 8 }}>The person joins the moment they send the form, only when they ticked the marketing box, and only once per form (unless the offer allows more than one code each). A first step with 0 days sends straight away. Add a <b>Send a promo code</b> step below.</div>}
+          {tr.type === 'form_submitted' && <div style={{ ...S.hint, marginTop: -4, marginBottom: 8 }}>The person joins the moment they send the form, only when they checked the marketing box, and only once per form (unless the offer allows more than one code each). A first step with 0 days sends straight away. Add a <b>Send a promo code</b> step below.</div>}
           {(tr.type === 'wifi_connect' || tr.type === 'wifi_not_loyal') && <div style={{ ...S.hint, marginTop: -4, marginBottom: 8 }}>Tip: a “review request” automation = trigger “Connected to WiFi”, step 1 delay ≈ 0.17 days (4h), message asking for a review. {activeWord('Enrols')} once per guest.</div>}
 
           <div style={{ fontSize:17, fontWeight: 800, color: 'var(--t1)', margin: '8px 0' }}>Steps</div>

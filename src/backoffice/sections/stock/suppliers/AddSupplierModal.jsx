@@ -30,7 +30,7 @@ export default function AddSupplierModal({ local = false, presetSites = [], onSa
     if (!checked.ok) { setError(new Error(checked.error)); return; }
     if (local && !localSite) { setError(new Error('Pick the site this supplier is for.')); return; }
     // with no site ticked the database would make it a local supplier of one site, not a company one
-    if (!local && !ticked.length) { setError(new Error('Tick at least one site that can order from it.')); return; }
+    if (!local && !ticked.length) { setError(new Error('Check at least one site that can order from it.')); return; }
     const s = checked.supplier;
     const supplier = {
       location_id: local ? localSite : ticked[0],
@@ -60,7 +60,7 @@ export default function AddSupplierModal({ local = false, presetSites = [], onSa
         <Field label="Payment terms (days)"><input value={form.payment_terms_days} onChange={set('payment_terms_days')} style={ui.input} inputMode="numeric" /></Field>
       </div>
       {!local && (
-        <Field label="Can order" hint="Pre ticked from the picker. Each site adds its own account number on the Sites tab.">
+        <Field label="Can order" hint="Already checked from the picker. Each site adds its own account number on the Sites tab.">
           <SiteChecklist sites={sc.sites || []} value={ticked} onChange={setTicked} groups={groups} />
         </Field>
       )}

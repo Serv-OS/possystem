@@ -156,10 +156,10 @@ test('the allergen rule: the contract words, who has what, and nothing when ever
   assert.equal(two.words, 'The Spread from Alpha Foods has Milk and the one from Beta Foods does not. Make it a new item so each site buys what it says.');
 });
 
-test('Make it a new item: the name, the pre ticked sites, the plan and its words', () => {
+test('Make it a new item: the name, the pre checked sites, the plan and its words', () => {
   assert.equal(newItemName('Brioche bun', 'Hill Bakery'), 'Brioche bun (Hill Bakery)');
   assert.equal(newItemName(' Brioche bun ', ''), 'Brioche bun');
-  assert.deepEqual(supplierItemSiteIds(siB()), [N1, N3], 'off here is not pre ticked');
+  assert.deepEqual(supplierItemSiteIds(siB()), [N1, N3], 'off here is not pre checked');
   assert.deepEqual(supplierItemSiteIds({ sites: null }), []);
   const plan = makeNewItemPlan(detail(), siB(), { siteIds: [N1, N3, N1] });
   assert.equal(plan.error, null);
@@ -173,7 +173,7 @@ test('Make it a new item: the name, the pre ticked sites, the plan and its words
   });
   assert.ok(!('id' in plan.si) && !('item_id' in plan.si), 'a copy, never the old row');
   assert.equal(makeNewItemPlan(detail(), siB(), { name: 'Sesame bun', siteIds: [N2] }).item.name, 'Sesame bun');
-  assert.equal(makeNewItemPlan(detail(), siB(), { siteIds: [] }).error, 'Tick at least one site.');
+  assert.equal(makeNewItemPlan(detail(), siB(), { siteIds: [] }).error, 'Check at least one site.');
   assert.equal(makeNewItemPlan(detail(), siB(), { name: '  ', siteIds: [N1] }).error, 'Give the new item a name.');
   assert.equal(makeNewItemPlan(detail(), { ...siB(), supplier_id: null }, { siteIds: [N1] }).error, 'This supplier pack has no supplier.');
   assert.equal(OLD_PACK_WORDS, 'The old supplier pack is archived, never deleted. Orders and invoices keep it.');

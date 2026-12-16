@@ -32,6 +32,7 @@
  */
 
 import { isMissingFunctionError } from './phase0Rules.js';
+import { saidError, saidProblems } from './databaseWords.js';
 import { saveRefusal, isMissingColumnError, isNotFoundRefusal, recipeSaveArgs, recipeSaveOutcome, NEEDS_UPDATE } from './saveRules.js';
 
 export const PAGE_ROWS = 1000;
@@ -70,10 +71,10 @@ export async function callSave(client, fn, args) {
   try { res = await client.rpc(fn, args); } catch (e) { res = { data: null, error: e }; }
   if (res?.error) {
     const missing = isMissingFunctionError(res.error) && !namesSameFunction(res.error, fn);
-    return { data: null, error: missing ? needsUpdateError(res.error) : res.error, missing, conflict: null };
+    return { data: null, error: missing ? needsUpdateError(res.error) : saidError(res.error), missing, conflict: null };
   }
   const refused = saveRefusal(res?.data);
-  if (refused) return { data: res.data, error: refused, missing: false, conflict: res.data?.conflict || null };
+  if (refused) return { data: res.data, error: saidError(refused), missing: false, conflict: res.data?.conflict || null };
   return { data: res?.data ?? null, error: null, missing: false, conflict: null };
 }
 
@@ -84,7 +85,7 @@ export async function callRead(client, fn, args) {
   try { res = await client.rpc(fn, args); } catch (e) { res = { data: null, error: e }; }
   if (res?.error) {
     const missing = isMissingFunctionError(res.error) && !namesSameFunction(res.error, fn);
-    return { data: null, error: missing ? needsUpdateError(res.error) : res.error, missing, conflict: null };
+    return { data: null, error: missing ? needsUpdateError(res.error) : saidError(res.error), missing, conflict: null };
   }
   return { data: res?.data ?? null, error: null, missing: false, conflict: null };
 }
@@ -188,7 +189,10 @@ export function createStockApi(client) {
     needsAttention: (orgId, sites = null) => read('stock_needs_attention', { p_org: orgId, p_sites: nil(sites) }),
     pausedItems: (locationId) => read('stock_paused_items', { p_location: locationId }),
     goLivePlan: (locationId) => read('stock_golive_plan', { p_location: locationId }),
-    importCheck: (jobId, after = null) => read('stock_import_check', { p_job: jobId, p_after: after || null, p_limit: 200 }),
+    importCheck: async (jobId, after = null) => {
+      const r = await read('stock_import_check', { p_job: jobId, p_after: after || null, p_limit: 200 });
+      return r?.data ? { ...r, data: saidProblems(r.data) } : r;
+    },
     // v5.12.289: which of these items a recipe makes (a batch or prep recipe's made item). The Stock
     // items list says "Made in house" for them where there is no supplier. At most 100 ids a call.
     madeItems: (itemIds) => {

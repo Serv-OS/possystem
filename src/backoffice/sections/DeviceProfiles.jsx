@@ -1089,7 +1089,7 @@ function ProfileEditor({ profile, brandReady, onSave, onDelete, onClose }) {
           <div style={{ marginBottom:18, display:'flex', justifyContent:'space-between', alignItems:'center', padding:'12px 14px', background:'var(--bg3)', borderRadius:10, border:'1px solid var(--bdr)' }}>
             <div>
               <div style={{ fontSize:13, fontWeight:600, color:'var(--t1)' }}>Auto-print receipt on close</div>
-              <div style={{ fontSize:11, color:'var(--t3)', marginTop:2 }}>Print customer receipt automatically when payment completes. Staff can still untick per-transaction on the pay screen.</div>
+              <div style={{ fontSize:11, color:'var(--t3)', marginTop:2 }}>Print customer receipt automatically when payment completes. Staff can still uncheck per-transaction on the pay screen.</div>
             </div>
             <button onClick={() => upd('autoPrintReceiptOnClose', form.autoPrintReceiptOnClose === false)} style={{
               width:44, height:24, borderRadius:12, border:'none', cursor:'pointer',
@@ -1131,7 +1131,7 @@ function ProfileEditor({ profile, brandReady, onSave, onDelete, onClose }) {
           <div style={{ marginBottom:18, display:'flex', justifyContent:'space-between', alignItems:'center', padding:'12px 14px', background:'var(--bg3)', borderRadius:10, border:'1px solid var(--bdr)' }}>
             <div>
               <div style={{ fontSize:13, fontWeight:600, color:'var(--t1)' }}>Order notifications</div>
-              <div style={{ fontSize:11, color:'var(--t3)', marginTop:2 }}>Show the new-order popup &amp; play the chime on this terminal when online, kiosk, QR or delivery orders arrive. Untick for terminals that shouldn't be alerted (the order still prints &amp; routes as normal).</div>
+              <div style={{ fontSize:11, color:'var(--t3)', marginTop:2 }}>Show the new-order popup &amp; play the chime on this terminal when online, kiosk, QR or delivery orders arrive. Uncheck for terminals that shouldn't be alerted (the order still prints &amp; routes as normal).</div>
             </div>
             <button onClick={() => upd('orderNotifications', form.orderNotifications === false)} style={{
               width:44, height:24, borderRadius:12, border:'none', cursor:'pointer',

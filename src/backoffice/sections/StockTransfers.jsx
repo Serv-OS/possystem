@@ -306,7 +306,7 @@ function NewTransfer({ locId, areas, items, itemsById, suppliers, holdings, venu
           <div style={{ fontSize:17, fontWeight: 700, color: 'var(--t1)' }}>{selected.length ? `${selected.length} line${selected.length === 1 ? '' : 's'}` : 'Lines'}</div>
           <div style={{ fontSize:15, color: 'var(--t3)' }}>Value at cost: {money(value)}</div>
         </div>
-        {selected.length === 0 && <div style={{ fontSize:16, color: 'var(--t3)' }}>Tick items on the left, then type how much moves.</div>}
+        {selected.length === 0 && <div style={{ fontSize:16, color: 'var(--t3)' }}>Check the boxes on the left, then type how much moves.</div>}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {selected.map(id => {
             const it = itemsById[id];

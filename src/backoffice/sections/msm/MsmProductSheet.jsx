@@ -756,7 +756,7 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
         )}
 
         {!optionOnly && groups.length > 0 && (
-          <Field label="Option groups" hint="Tick the questions the POS asks for this product, and put them in order. Build and change the groups themselves on the Option groups tab. Cooking preferences are set at each site in Menu Manager.">
+          <Field label="Option groups" hint="Choose the questions the POS asks for this product, and put them in order. Build and change the groups themselves on the Option groups tab. Cooking preferences are set at each site in Menu Manager.">
             {picked.length > 0 && (
               <div style={{ border: '1px solid var(--bdr)', borderRadius: 10, marginBottom: 8 }}>
                 {picked.map((gid, i) => {
@@ -798,7 +798,7 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
           const differ = mates.filter((x) => !sameSoldAs(x, { visibility: form.visibility }));
           const catName = ix.categories.get(form.category_id)?.label || 'this category';
           return (
-            <Field label="Sold as" hint={no.length ? `${soldAsSummary({ visibility: form.visibility }, activeWord)}. On the POS it is greyed out on the other order types and says why when tapped. It is left off the kiosk and online for them.` : activeUsWords() ? 'Sold on every order type. Untick one it must not be sold on, like wine to go.' : 'Sold on every order type. Untick one it must not be sold on, like wine to take away.'}>
+            <Field label="Sold as" hint={no.length ? `${soldAsSummary({ visibility: form.visibility }, activeWord)}. On the POS it is greyed out on the other order types and says why when tapped. It is left off the kiosk and online for them.` : activeUsWords() ? 'Sold on every order type. Uncheck one it must not be sold on, like wine to go.' : 'Sold on every order type. Uncheck one it must not be sold on, like wine to take away.'}>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }} data-testid="msm-sold-as">
                 {SOLD_AS_TYPES.map((k) => {
                   const on = !no.includes(k);
@@ -831,8 +831,8 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
           const catName = ix.categories.get(form.category_id)?.label || 'this category';
           return (
             <Field label={optionOnly ? 'This option shows on' : 'Shows on'} hint={optionOnly
-              ? (no.length ? `${shownOnSummary({ visibility: form.visibility })} at every site: left out of every option group there. Online also covers QR at the table and the catering page.` : 'Shows as an option everywhere. Untick a place to leave it out there at every site, like a dine in only drink on Online and Delivery.')
-              : (no.length ? `${shownOnSummary({ visibility: form.visibility })} at every site${usedAsOption.length ? ', as a product and as an option' : ''}. A site cannot turn it back on. Online also covers QR at the table and the catering page.` : 'Shows everywhere a site lets it. Untick a place to hide it there at every site, like a staff only product on Online.')}>
+              ? (no.length ? `${shownOnSummary({ visibility: form.visibility })} at every site: left out of every option group there. Online also covers QR at the table and the catering page.` : 'Shows as an option everywhere. Uncheck a place to leave it out there at every site, like a dine in only drink on Online and Delivery.')
+              : (no.length ? `${shownOnSummary({ visibility: form.visibility })} at every site${usedAsOption.length ? ', as a product and as an option' : ''}. A site cannot turn it back on. Online also covers QR at the table and the catering page.` : 'Shows everywhere a site lets it. Uncheck a place to hide it there at every site, like a staff only product on Online.')}>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }} data-testid={optionOnly ? 'msm-option-shown-on' : 'msm-shown-on'}>
                 {SHOWN_ON_KEYS.map((k) => {
                   const on = !no.includes(k);
@@ -874,7 +874,7 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
         {p && !create && (
           <details style={{ marginBottom: 14 }} onToggle={(e) => setFactsOpen(e.currentTarget.open)}>
             <summary style={{ cursor: 'pointer', fontSize:17, fontWeight: 650 }}>From the recipe at each site</summary>
-            <div style={{ ...ui.sub, marginTop: 6 }}>These come from the stock recipe linked at each site and are added to what is ticked above on every channel. They are never removed by themselves.</div>
+            <div style={{ ...ui.sub, marginTop: 6 }}>These come from the stock recipe linked at each site and are added to what is checked above on every channel. They are never removed by themselves.</div>
             {factsOpen && visibleSites.map((s) => {
               const ps = ix.sites.get(`${p.id}|${s.id}`);
               return ps?.venue_item_id ? <MenuItemFactsPanel key={s.id} locationId={s.id} menuItemId={ps.venue_item_id} siteName={s.name} /> : null;

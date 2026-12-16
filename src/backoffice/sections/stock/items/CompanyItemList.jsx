@@ -494,14 +494,14 @@ export default function CompanyItemList({ orgCtx, onOpen }) {
           <TableWrap minWidth={oneId ? 980 : 940}>
             <thead>
               <tr>
-                {editor && <Th><input type="checkbox" checked={allTicked} onChange={flipAll} aria-label="Tick every item on screen" /></Th>}
+                {editor && <Th><input type="checkbox" checked={allTicked} onChange={flipAll} aria-label="Check every item on screen" /></Th>}
                 {columns.map((c) => <Th key={c.key} right={c.right}>{c.label}</Th>)}
               </tr>
             </thead>
             <tbody>
               {rows.map((row) => (
                 <tr key={row.id}>
-                  {editor && <Td><input type="checkbox" checked={ticked.has(row.id)} onChange={() => flip(row.id)} aria-label={`Tick ${row.name}`} /></Td>}
+                  {editor && <Td><input type="checkbox" checked={ticked.has(row.id)} onChange={() => flip(row.id)} aria-label={`Check ${row.name}`} /></Td>}
                   {nameCell(row)}
                   {oneId ? oneSiteCells(row) : companyCells(row)}
                 </tr>

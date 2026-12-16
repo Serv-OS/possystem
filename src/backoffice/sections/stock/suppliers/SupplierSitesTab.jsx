@@ -60,7 +60,7 @@ export default function SupplierSitesTab({ detail, reload }) {
     if (!on) {
       const yes = await confirm({
         title: `Stop ${name} ordering from ${s.name}?`,
-        words: `${name} can no longer order from ${s.name}. Its account number and order email are kept, so you can tick it again any time.`,
+        words: `${name} can no longer order from ${s.name}. Its account number and order email are kept, so you can check it again any time.`,
         yes: 'Stop ordering', no: 'Go back',
       });
       if (!yes) return;
@@ -77,7 +77,7 @@ export default function SupplierSitesTab({ detail, reload }) {
   // CellInput shows the words of an { error } answer under the cell, or the saved tick.
   const commit = async (row, key, input) => {
     const link = row.link;
-    if (!link) return { error: 'Tick Can order first.' };
+    if (!link) return { error: 'Check the Can order box first.' };
     const v = siteCommitValue(key, input, companyValueOf(s, key));
     if (!v.ok) return { error: v.error };
     const r = await stockApi.saveSupplierSite(s.id, row.site.id, { [key]: v.value }, link.link_row_version ?? null);

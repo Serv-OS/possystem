@@ -395,7 +395,7 @@ export default function ManagerKitchen({ ctx }) {
         <div style={{ fontSize: 12, color: 'var(--t3)', fontWeight: 500 }}>Search a product and see its build, method and allergens</div>
       </button>}
       {d3 && atKitchen && sheetBtn('orders', 'Orders in', `${snap.kitchen.ordersIn.orders || 0} site order${snap.kitchen.ordersIn.orders === 1 ? '' : 's'} today${snap.kitchen.ordersIn.toPick ? `, ${snap.kitchen.ordersIn.toPick} to pick` : ''}`, 'manager-kitchen-orders-in')}
-      {d3 && atKitchen && sheetBtn('plan', 'Production plan', 'What to make today, with Done ticks', 'manager-kitchen-plan')}
+      {d3 && atKitchen && sheetBtn('plan', 'Production plan', 'What to make today, with Done check marks', 'manager-kitchen-plan')}
       {d3 && atKitchen && sheetBtn('pick', 'Pick and send', 'Amounts sent per site order, then Send', 'manager-kitchen-pick')}
       {d3 && sheetBtn('transfers', 'Transfers', transfersIn ? `${transfersIn} waiting to be received` : 'Receive, send or request stock', 'manager-transfers-open')}
       {d3 && sheetBtn('shop', 'Shop buy', 'Bought at a shop: book it into stock with the receipt', 'manager-shop-buy-open')}

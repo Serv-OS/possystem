@@ -28,7 +28,7 @@ export const FIELD_KINDS = Object.freeze(['first_name', 'last_name', 'email', 'p
 export const CONTACT_KINDS = Object.freeze(['first_name', 'last_name', 'email', 'phone', 'birthday']);
 export const KIND_LABELS = Object.freeze({
   first_name: 'First name', last_name: 'Last name', email: 'Email', phone: 'Phone', birthday: 'Birthday',
-  text: 'Free text', dropdown: 'Dropdown', tickbox: 'Tick box',
+  text: 'Free text', dropdown: 'Dropdown', tickbox: 'Checkbox',
 });
 
 export const LIMITS = Object.freeze({
@@ -194,7 +194,7 @@ export function validateSubmission(form, raw, now = new Date()) {
     const label = f.label || KIND_LABELS[f.kind];
     if (f.kind === 'tickbox') {
       const on = ticked(v);
-      if (f.required && !on) errors[f.id] = `Please tick "${label}".`;
+      if (f.required && !on) errors[f.id] = `Please check "${label}".`;
       answers[f.id] = on;
       continue;
     }
@@ -433,7 +433,7 @@ export function submissionsCsv(form, rows) {
     const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
     return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
   };
-  const head = [...fields.map((f) => f.label || f.id), 'Marketing tick', 'Customer', 'Sent at'];
+  const head = [...fields.map((f) => f.label || f.id), 'Marketing checkbox', 'Customer', 'Sent at'];
   const lines = [head.map(q).join(',')];
   for (const r of Array.isArray(rows) ? rows : []) {
     const a = isObj(r.answers) ? r.answers : {};

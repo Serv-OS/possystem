@@ -118,7 +118,7 @@ export function importBlockReason(state) {
   }
   if (withStamps > 0 && !s.programId) return 'Pick which stamp card the stamps go on.';
 
-  if (!s.consentGiven) return 'Tick the box to say these people opted in.';
+  if (!s.consentGiven) return 'Check the box to say these people opted in.';
   return null;
 }
 

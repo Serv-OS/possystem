@@ -91,7 +91,7 @@ export default function RecipeAllergensTab({ detail, editable = false }) {
     <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 }}>
       <ErrorLine error={state.error} />
       {state.loading ? <div style={ui.card}><EmptyLine>Loading…</EmptyLine></div> : rows.length === 0 ? (
-        <div style={ui.card}><EmptyLine>No facts yet. Tick a site on the Sites tab and the recipe's allergens roll up there.</EmptyLine></div>
+        <div style={ui.card}><EmptyLine>No facts yet. Check a site on the Sites tab and the recipe's allergens roll up there.</EmptyLine></div>
       ) : (
         <TableWrap minWidth={900}>
           <thead>

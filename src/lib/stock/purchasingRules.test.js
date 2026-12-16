@@ -342,7 +342,7 @@ test('Drop 3 many sites: one order per site and supplier, the supplier here firs
   const off = manyOrdersPlan([{ detail: { ...detail, supplier_items: [{ ...detail.supplier_items[0], sites: [{ location_id: 'B', site_supplier_product_id: 'pb1', paused: true }] }] }, qtyBySite: { B: 1 } }], contexts, (id) => `Site ${id}`);
   assert.deepEqual(off.problems, ['Beans 1 kg has no supplier at Site B.']);
   const unticked = manyOrdersPlan([{ detail, qtyBySite: { B: 1 } }], { B: { suppliers: [] } }, (id) => `Site ${id}`);
-  assert.deepEqual(unticked.problems, ['Roaster is not ticked at Site B.']);
+  assert.deepEqual(unticked.problems, ['Roaster is not switched on at Site B.']);
 });
 
 test('Drop 3 pad: the forecast scale over the next days', () => {

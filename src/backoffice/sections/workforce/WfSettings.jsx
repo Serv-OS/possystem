@@ -412,9 +412,9 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
             <label style={labelStyle}>Head office staff</label>
             <select style={inputStyle} value={headOffice ? 'on' : 'off'} onChange={e => setHeadOffice(e.target.value === 'on')} disabled={savingVenue}>
               <option value="off">Off</option>
-              <option value="on">On: tick head office people in Staff</option>
+              <option value="on">On: check the Head office box on people in Staff</option>
             </select>
-            <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 5 }}>On adds a Head office tick and an annual salary to each person in Staff. A head office person is paid their salary each pay period with no timesheets, cannot clock in, is not on the {activeWord('rota')}, and is not in this site's {activeWord('labour')} or {activeWord('labour')} %. The Owner app shows their cost as its own Head office line, never shared across sites.</div>
+            <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 5 }}>On adds a Head office checkbox and an annual salary to each person in Staff. A head office person is paid their salary each pay period with no timesheets, cannot clock in, is not on the {activeWord('rota')}, and is not in this site's {activeWord('labour')} or {activeWord('labour')} %. The Owner app shows their cost as its own Head office line, never shared across sites.</div>
           </div>
           <div>
             <label style={labelStyle}>Currency and country</label>
@@ -525,7 +525,7 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
                     );
                   })}
                 </div>
-                <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 5 }}>Ticked positions never earn overtime and their hours do not count toward {pack.overtimeWeeklyHours}. Salaried positions start ticked (most salaried managers are exempt); untick one that is paid overtime. Saving recomputes the last 10 weeks.</div>
+                <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 5 }}>Checked positions never earn overtime and their hours do not count toward {pack.overtimeWeeklyHours}. Salaried positions start checked (most salaried managers are exempt); uncheck one that is paid overtime. Saving recomputes the last 10 weeks.</div>
               </div>
             ) : null}
             <div>
