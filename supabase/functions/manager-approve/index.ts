@@ -369,7 +369,7 @@ Deno.serve(async (req) => {
       const { data: r, error } = await sb.rpc('wf_swap_decide', { p_location_id: loc, p_request_id: target_id, p_decision: d, p_actor: { id: String(op.id), name: op.name || null } });
       if (error) return json({ error: error.message }, 500);
       if (!r?.ok) {
-        const cur = r?.code === 'not_published' ? (await sb.from('locations').select('currency').eq('id', loc).maybeSingle()).data?.currency : null;
+        const cur = (await sb.from('locations').select('currency').eq('id', loc).maybeSingle()).data?.currency ?? null;
         return json({ error: problemText(r?.code, 'manager', regionPack({ currency: cur }).country), code: r?.code }, 409);
       }
       const [{ data: venue }, { data: shRow }] = await Promise.all([

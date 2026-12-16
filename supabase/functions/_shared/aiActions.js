@@ -277,7 +277,8 @@ export function briefFigures({ now = {}, before = {}, checks = [], voids = 0, cu
 }
 
 /** Labour and profit words: a bullet that names them is hidden from someone who may not see them. */
-const LABOUR_WORDS = /\b(labou?r|wages?|payroll|pay bill|staff cost|staffing costs?|profit|margin|overtime)\b/i;
+// "pay" on its own is also what a guest does at a table, so it counts only as somebody's pay.
+const LABOUR_WORDS = /\b(labou?r|wages?|salar(y|ies)|payroll|pay bills?|staff(ing)? costs?|cost of (the )?(staff|staffing|team)|profits?|profitab\w+|margins?|gp|overtime|pay (was|is|ran|runs|fell|rose|went|came|rates?|rises?|raises?|per hour)|(hourly|staff|team|total|base|holiday|sick) pay)\b/i;
 /** The model's own mark on a pay bullet. It is asked for "labour", but writes "labor" when it writes US English. */
 const markedPay = (b) => [b?.labour, b?.labor].some((v) => v === true || String(v).toLowerCase() === 'true');
 const FIGURE_LABOUR_KEYS = ['labour_cost', 'labour_pct', 'labour_pct_last_week'];
@@ -299,6 +300,7 @@ export function itemForLevel(item, level) {
   if (!item || level === 'full') return item || null;
   const pay = (t) => LABOUR_WORDS.test(String(t || ''));
   if (item.kind === 'note') {
+    if (item.payload?.pay === true) return null;   // the model marked it as about pay
     const lines = Array.isArray(item.payload?.display) ? item.payload.display : [];
     return [item.title, item.why, ...lines].some(pay) ? null : item;
   }
@@ -416,11 +418,11 @@ export function briefPrompt({ venueName = 'the venue', figures = {}, candidates 
     'Use only the figures you are given. Never invent a number, a name or an item.',
     'You may only SUGGEST actions. You never carry anything out: a person says Yes or No to each one.',
     'Answer with JSON only, in exactly this shape:',
-    '{"bullets":[{"text":"...","labour":false}],"actions":[{"ref":"T1","why":"..."},{"ref":"L1","decision":"approved","why":"..."},{"ref":"S1","why":"..."},{"kind":"note","title":"...","why":"..."}]}',
+    '{"bullets":[{"text":"...","labour":false}],"actions":[{"ref":"T1","why":"..."},{"ref":"L1","decision":"approved","why":"..."},{"ref":"S1","why":"..."},{"kind":"note","title":"...","why":"...","labour":false}]}',
     ...(english.extra.length ? ['The JSON names stay exactly as shown above, "labour" included, whatever spelling the sentences use.'] : []),
     'bullets: 3 to 6 short bullets on how yesterday went against the same day last week (net sales, covers, average check, labour %, refunds and voids, best sellers) and what needs doing today. Set "labour": true on any bullet about labour, wages or profit.',
     'actions: choose ONLY from the candidates by their ref. A candidate you do not list is simply not suggested. For a T ref (timesheet), suggest approval only when it looks normal; a very long or very short shift should be a note to check instead. For an L ref (time off), give "decision": "approved" or "denied" and say why. For an S ref (supplier order), suggest it when the items are needed. "why" is one short plain sentence.',
-    `You may add up to ${MAX_NOTES} notes (kind "note") for something worth a look that is not an action: a big drop in sales, many refunds or voids, a long shift. A note has a short title and a why.`,
+    `You may add up to ${MAX_NOTES} notes (kind "note") for something worth a look that is not an action: a big drop in sales, many refunds or voids, a long shift. A note has a short title and a why. Set "labour": true on any note about labour, wages, pay or profit.`,
   ].join('\n');
   const user = JSON.stringify({ venue: venueName, yesterday: figures, other, candidates: candidates.map((c) => ({ ref: c.ref, kind: c.kind, ...c.facts })) });
   return { system, user };
@@ -462,7 +464,7 @@ export function validateProposals(actions, byRef = {}) {
       const title = cleanWords(a.title, 120);
       if (!title || notes >= MAX_NOTES) continue;
       notes += 1;
-      out.push({ kind: 'note', title, why: cleanWords(a.why, 240), payload: {}, target_key: null });
+      out.push({ kind: 'note', title, why: cleanWords(a.why, 240), payload: markedPay(a) ? { pay: true } : {}, target_key: null });
       continue;
     }
     const ref = String(a.ref || '').trim().toUpperCase();
