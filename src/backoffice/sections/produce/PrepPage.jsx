@@ -6,6 +6,7 @@
  *   each line    the fixed schedule first, then a top up in whole batches when the need is more than
  *                on hand plus the schedule. The need is the sales forecast; on a day the forecast needs
  *                none (or the item does not use it) the prep par for that weekday. From says which.
+ *   Earlier days a day already passed, to read: what was made and by whom (PrepPast, 20270201a)
  *   change       any line's amount for a day (stock_prep_plan_set, kept with who and when)
  *   + Add a line an item made here that has nothing planned that day
  *   Settings     per item: fixed schedule (prep_schedule rows: days and batches), prep par by day,
@@ -27,20 +28,66 @@ import { fetchPrepSchedule, savePrepItem, deletePrepItem } from '../../../lib/pr
 import { stockDayNow, ensureTodaysPlannedBatches, completePlannedBatch, produceBatch, plannedForItem } from '../../../lib/stock/production';
 import { recordPrepLine } from '../../../lib/stock/prepRecord';
 import OpsPrepSchedule from '../operations/OpsPrepSchedule';
+import PrepPast from './PrepPast';
+import { Icon } from '../../../components/ServOSIcons';
 import {
-  WEEK_DAYS, addableItems, boxToQty, boxUnit, boxValue, canChange, changedWords, dayHead, dayName, dayRows, fromWords, hasBatch,
-  leadDaysToSave, madeToday, makeParts, parBoxes, parToSave, parWords, planFromServer, prepDaysToSave, ruleWords, unitsWords, unreadableWords, warnWords, wholeDay,
+  WEEK_DAYS, addDays, addableItems, boxToQty, boxUnit, boxValue, canChange, changedWords, dayHead, dayName, dayRows, fromParts, hasBatch,
+  factWords, leadDaysToSave, madeToday, makeParts, parBoxes, parToSave, planFromServer, prepDaysToSave, unitsWords, unreadableWords, warnWords, wholeDay,
 } from '../../../lib/stock/prepPlan';
 import { useStockScope } from '../../StockScope';
-import { Btn, Pill, Switch, Modal, Field, Notice, TableWrap, Th, Td, ErrorLine, EmptyLine, PageHead, uiSv as ui } from '../stock/stockUi';
+import { Btn, Switch, Modal, Field, Notice, TableWrap, Th, Td, ErrorLine, EmptyLine, PageHead, uiSv as ui } from '../stock/stockUi';
 
-const SUB = 'What to make each day: your fixed schedule, then a top up in whole batches from the sales forecast, or your prep par on a day the forecast needs none. Check off what was made and record it in one go.';
+const SUB = 'What to make each day, and why. Check off what was made and record it in one go.';
 const small = { fontSize: 15, color: 'var(--t3)', marginTop: 3, whiteSpace: 'normal' };
 const warn = { fontSize: 15, color: 'var(--red)', fontWeight: 600, marginTop: 4, whiteSpace: 'normal' };
 const dayBtn = (on) => ({ minHeight: 48, padding: '0 16px', borderRadius: 12, cursor: 'pointer', fontFamily: 'inherit', fontSize: 17, fontWeight: 600, border: on ? '1px solid var(--acc)' : '1px solid var(--bdr2)', background: on ? 'var(--acc-d)' : 'transparent', color: on ? 'var(--acc)' : 'var(--t2)' });
 const chip = (on) => ({ minHeight: 44, minWidth: 56, padding: '0 10px', borderRadius: 10, cursor: 'pointer', fontFamily: 'inherit', fontSize: 16, fontWeight: 600, border: on ? '1px solid var(--acc)' : '1px solid var(--bdr2)', background: on ? 'var(--acc-d)' : 'transparent', color: on ? 'var(--acc)' : 'var(--t2)' });
-const makeBtn = { display: 'block', width: '100%', minHeight: 48, padding: '6px 10px', background: 'transparent', border: '1px solid var(--bdr)', borderRadius: 10, cursor: 'pointer', fontFamily: 'inherit', color: 'var(--t1)', textAlign: 'right', fontSize: 17 };
+const makeBtn = { display: 'block', width: '100%', minWidth: 132, whiteSpace: 'nowrap', minHeight: 48, padding: '6px 10px', background: 'transparent', border: '1px solid var(--bdr)', borderRadius: 10, cursor: 'pointer', fontFamily: 'inherit', color: 'var(--t1)', textAlign: 'right', fontSize: 17 };
+const linkBtn = { background: 'none', border: 0, padding: '6px 0', minHeight: 32, cursor: 'pointer', fontFamily: 'inherit', fontSize: 15, fontWeight: 600, color: 'var(--acc)', textAlign: 'left' };
 const box = { ...ui.input, width: 90, textAlign: 'right', fontVariantNumeric: 'tabular-nums' };
+
+/**
+ * A kitchen reads this on a tablet too: where the list is narrow the reason goes under the item's name, so the
+ * amount and the Made button are always on screen and nothing scrolls sideways.
+ */
+const PREP_CSS = `
+.prep-list{container-type:inline-size}
+.prep-list .prep-why-in{display:none}
+.prep-list .prep-made{display:flex;gap:10px;align-items:center;flex-wrap:nowrap}
+@container (max-width:1080px){.prep-list .prep-made{flex-wrap:wrap}}
+@container (max-width:860px){
+  .prep-list th:nth-child(4),.prep-list td:nth-child(4){display:none}
+  .prep-list .prep-why-in{display:block;margin:8px 0 4px;font-weight:400}
+}
+@container (max-width:640px){.prep-list th:nth-child(2),.prep-list td:nth-child(2){display:none}}
+`;
+
+/** The Made check of a line: the whole 48px button is the target, and the box is big enough to see across a kitchen. */
+function MadeCheck({ on, disabled, name, onChange }) {
+  return (
+    <button type="button" role="checkbox" aria-checked={on} aria-label={`${name} made`} disabled={disabled} onClick={() => onChange(!on)}
+      style={{ display: 'inline-flex', gap: 10, alignItems: 'center', minHeight: 48, padding: '0 16px 0 12px', borderRadius: 12, cursor: 'pointer', fontFamily: 'inherit', fontSize: 17, fontWeight: 600, color: 'var(--t1)', background: on ? 'var(--grn-d, rgba(34,197,94,.12))' : 'var(--bg1)', border: `1px solid ${on ? 'var(--grn)' : 'var(--bdr2)'}` }}>
+      <span aria-hidden="true" style={{ width: 26, height: 26, borderRadius: 8, display: 'grid', placeItems: 'center', flexShrink: 0, background: on ? 'var(--grn)' : 'transparent', border: `2px solid ${on ? 'var(--grn)' : 'var(--t3)'}`, color: '#fff' }}>
+        {on && <Icon name="check" size={18} />}
+      </span>
+      Made
+    </button>
+  );
+}
+
+/** Why this much: each part on its own line, the amount first, then the reason in plain words under it. */
+function Reasons({ row, k, days }) {
+  return (
+    <div style={{ display: 'grid', gap: 8, maxWidth: 340, whiteSpace: 'normal' }}>
+      {fromParts(row, k, days).map((p, i) => (
+        <div key={i}>
+          <div>{p.amount && <b>{p.amount} </b>}<span style={{ color: p.amount ? 'var(--t2)' : 'var(--t1)' }}>{p.what}</span></div>
+          {p.why && <div style={{ fontSize: 15, color: 'var(--t3)', marginTop: 2, lineHeight: 1.4 }}>{p.why}</div>}
+        </div>
+      ))}
+    </div>
+  );
+}
 
 const dayLabel = (d) => (d.rel === 0 ? 'Today' : d.rel === 1 ? 'Tomorrow' : dayHead(d));
 
@@ -60,6 +107,7 @@ export default function PrepPage({ siteId }) {
   const [adding, setAdding] = useState(null); // { recipeId, typed }
   const [setup, setSetup] = useState(null);  // the Settings sheet
   const [view, setView] = useState('list');  // list | schedule (the old Operations > Prep schedule, with due times and tasks)
+  const [past, setPast] = useState(null);    // 5.12.316: a day already passed ('YYYY-MM-DD'), to read
 
   const load = useCallback(async () => {
     if (!siteId) return { loading: false, plan: null, error: null };
@@ -130,7 +178,7 @@ export default function PrepPage({ siteId }) {
   return (
     <div style={ui.page}>
       <PageHead title={siteName && sc.multi ? `Prep at ${siteName}` : 'Prep'} sub={SUB}>
-        {view === 'list' && live && <Btn kind="soft" onClick={() => setAdding({ recipeId: addable[0]?.recipeId || '', typed: '' })} disabled={!addable.length || !day || !canChange(day)}>+ Add a line</Btn>}
+        {view === 'list' && live && !past && <Btn kind="soft" onClick={() => setAdding({ recipeId: addable[0]?.recipeId || '', typed: '' })} disabled={!addable.length || !day || !canChange(day)}>+ Add a line</Btn>}
         <Btn kind="soft" onClick={() => { if (view === 'schedule') reload(); setView(view === 'list' ? 'schedule' : 'list'); }}>{view === 'list' ? 'Schedule and times' : 'Back to the prep list'}</Btn>
         <Btn kind="soft" onClick={() => sc.go?.('batches')}>Batches</Btn>
       </PageHead>
@@ -140,12 +188,17 @@ export default function PrepPage({ siteId }) {
       {view === 'list' && state.loading && <EmptyLine>Loading…</EmptyLine>}
       {view === 'list' && <ErrorLine error={state.error} />}
 
-      {view === 'list' && plan && (
+      {view === 'list' && plan && past && (
+        <PrepPast siteId={siteId} today={plan.businessDay} day={past} onDay={setPast} onToday={() => { setPast(null); setK(0); }} onBatches={() => sc.go?.('batches')} />
+      )}
+
+      {view === 'list' && plan && !past && (
         <>
           {!live && (
             <div style={{ marginBottom: 16 }}><Notice tone="warn">This page needs a database update before it can record or change anything. Until then it is a list to read: record batches on Produce &gt; Batches. Ask ServOS to run the update.</Notice></div>
           )}
           <div role="tablist" aria-label="Day" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '4px 0 16px' }}>
+            {live && plan.businessDay && <button type="button" style={dayBtn(false)} onClick={() => setPast(addDays(plan.businessDay, -1))}>‹ Earlier days</button>}
             {days.map((d) => (
               <button key={d.k} type="button" role="tab" aria-selected={d.k === k} style={dayBtn(d.k === k)} onClick={() => { setK(d.k); setMade({}); }}>{dayLabel(d)}</button>
             ))}
@@ -156,7 +209,9 @@ export default function PrepPage({ siteId }) {
           )}
 
           {rows.length > 0 && (
-            <TableWrap minWidth={980}>
+            <div className="prep-list">
+            <style>{PREP_CSS}</style>
+            <TableWrap>
               <thead><tr><Th>Item</Th><Th right>On hand now</Th><Th right>Make</Th><Th>From</Th><Th>{isToday ? 'Made' : ''}</Th></tr></thead>
               <tbody>
                 {rows.map((row) => {
@@ -169,8 +224,9 @@ export default function PrepPage({ siteId }) {
                     <tr key={row.recipeId}>
                       <Td strong>
                         <div style={{ maxWidth: 260, whiteSpace: 'normal' }}>{row.name}</div>
-                        <div style={{ ...small, maxWidth: 260 }}>{ruleWords(row)} {parWords(row)} {row.useForecast === false ? 'Forecast off.' : ''}</div>
-                        {live && canEdit && <Btn kind="link" small onClick={() => setSetup({ row })}>Settings</Btn>}
+                        {factWords(row) && <div style={{ ...small, maxWidth: 280, fontWeight: 400, lineHeight: 1.4 }}>{factWords(row)}</div>}
+                        <div className="prep-why-in"><Reasons row={row} k={k} days={days} /></div>
+                        {live && canEdit && <button type="button" style={linkBtn} onClick={() => setSetup({ row })}>Settings</button>}
                         {w && <div style={{ ...warn, maxWidth: 260 }}>{w}</div>}
                         {k === 0 && unreadableWords(row) && <div style={{ ...warn, maxWidth: 260 }}>{unreadableWords(row)}</div>}
                       </Td>
@@ -178,20 +234,17 @@ export default function PrepPage({ siteId }) {
                       <Td num>
                         <button type="button" style={{ ...makeBtn, borderColor: row.changed[k] ? 'var(--violet, #8B5CF6)' : 'var(--bdr)' }} disabled={!live || !canChange(day)}
                           onClick={() => setEdit({ row, typed: boxValue(wholeDay(row, k), row) })} aria-label={`${row.name}: make ${parts.main || 'none'} ${dayName(k, days)}. Change`}>
-                          {parts.main ? <b>{parts.main}</b> : <span style={{ color: 'var(--t4)' }}>none</span>}
+                          {parts.main ? <b>{parts.main}</b> : <span style={{ color: 'var(--t3)' }}>{allMade ? 'All made' : 'none'}</span>}
                           {parts.sub && <div style={{ fontSize: 15, color: 'var(--t3)' }}>{parts.sub}</div>}
                         </button>
                       </Td>
-                      <Td><div style={{ maxWidth: 320, whiteSpace: 'normal' }}>{fromWords(row, k)}</div></Td>
+                      <Td><Reasons row={row} k={k} days={days} /></Td>
                       <Td>
                         {isToday && allMade && <div style={{ fontSize: 17, fontWeight: 700, color: 'var(--grn)' }}>{today.words}</div>}
                         {isToday && live && !allMade && today.left > 0.0001 && (
-                          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                            <label style={{ display: 'inline-flex', gap: 8, alignItems: 'center', minHeight: 48, cursor: 'pointer', fontSize: 17 }}>
-                              <input type="checkbox" checked={!!m.on} disabled={busy} style={{ width: 24, height: 24 }}
-                                onChange={(e) => setMade((s) => ({ ...s, [row.recipeId]: { on: e.target.checked, typed: s[row.recipeId]?.typed ?? boxValue(today.left, row) } }))} />
-                              Made
-                            </label>
+                          <div className="prep-made">
+                            <MadeCheck on={!!m.on} disabled={busy} name={row.name}
+                              onChange={(on) => setMade((st) => ({ ...st, [row.recipeId]: { on, typed: st[row.recipeId]?.typed ?? boxValue(today.left, row) } }))} />
                             {m.on && (
                               <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
                                 <input type="text" inputMode="decimal" aria-label={`How much ${row.name} was made`} style={box} value={m.typed ?? ''} disabled={busy}
@@ -208,12 +261,14 @@ export default function PrepPage({ siteId }) {
                 })}
               </tbody>
             </TableWrap>
+            </div>
           )}
 
-          {isToday && live && rows.length > 0 && (
-            <div style={{ display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'flex-end', flexWrap: 'wrap', marginTop: 16 }}>
-              <span style={{ fontSize: 16, color: 'var(--t3)' }}>Each line made records a batch on Produce &gt; Batches and moves stock.</span>
-              <Btn kind="primary" disabled={!ticked.length || busy} onClick={recordMade}>{busy ? 'Recording…' : `Record made${ticked.length ? ` (${ticked.length})` : ''}`}</Btn>
+          {/* stays in reach at the foot of the screen while anything is checked, however long the list */}
+          {isToday && live && ticked.length > 0 && (
+            <div style={{ position: 'sticky', bottom: 16, zIndex: 3, display: 'flex', gap: 14, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', marginTop: 16, padding: '12px 12px 12px 20px', borderRadius: 16, background: 'var(--bg1)', border: '1px solid var(--bdr2)', boxShadow: '0 8px 28px rgba(0,0,0,.14)' }}>
+              <span style={{ fontSize: 17 }}><b>{ticked.length} checked.</b> <span style={{ color: 'var(--t2)' }}>Recording moves stock.</span></span>
+              <Btn kind="primary" disabled={busy} onClick={recordMade}>{busy ? 'Recording…' : `Record made (${ticked.length})`}</Btn>
             </div>
           )}
         </>
@@ -343,7 +398,6 @@ function PrepSettings({ siteId, row, onClose, onSaved, toast }) {
           {WEEK_DAYS.map((d) => <button key={d.dow} type="button" style={chip(prepDays.includes(d.dow))} onClick={() => setPrepDays(toggle(prepDays, d.dow))}>{d.label}</button>)}
         </div>
       </Field>
-      <Pill tone="neutral">The forecast wins: a prep par is used on a day the forecast needs none.</Pill>
     </Modal>
   );
 }

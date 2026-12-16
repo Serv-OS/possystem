@@ -1,5 +1,15 @@
 export const CHANGELOG = [
   {
+    v: '5.12.316',
+    date: '16 Dec 2026',
+    items: [
+      'Prep: each top up now says what it is for, like "Forecast Fri to Sun: 55 Lasagne, 12 Pizza and 2 more" or "Prep par 15 l". The Manager app says the same.',
+      'Prep: Earlier days. See what was made on any day already passed, who made it and when, what was planned and never recorded, and an amount somebody set. To read only.',
+      'Prep: a line somebody added says Added by, with their name.',
+      'Prep is easier to use: bigger Made buttons, Record made stays on screen while you check lines off, and the list fits a tablet without scrolling sideways. The Made button on the Manager app is now solid green.',
+    ],
+  },
+  {
     v: '5.12.315',
     date: '16 Dec 2026',
     items: [
