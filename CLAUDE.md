@@ -5,6 +5,42 @@
 
 ---
 
+## How we build (Peter's rules, agreed 16 Dec 2026)
+
+Changed only by Peter. Source: Google Doc "ServOS: how we build". Small single screen fixes just get built; the
+rules marked (big) are for a multi screen feature, or anything touching what a sale, a payment, stock or payroll does.
+
+**Before any code (big)**
+- A1 Say it back: how it works in the venue, one worked example, what is assumed. Peter corrects it first.
+- A2 Every setup: one site, many sites, UK and US, and every place it touches (POS, kiosk, online, QR, kitchen
+  screens, apps, import, reports, emails).
+- A3 Research becomes a checklist: each thing Nory, Toast or R365 does gets a line (we do, we will, we will not and why).
+- A4 Trickle the numbers: every place a number shows must agree (sale, cost, GP, forecast, prep, order, reports, QuickBooks).
+- A5 No silent choices: if the code has to pick, or a box does nothing, it goes in the spec as a question.
+
+**While building**
+- B1 Make it work, never hide it.
+- B2 One way to do one job. No two screens that do the same job differently.
+- B3 The builder never checks its own work: an independent reviewer does, and one looks only for what is missing.
+- B4 Tests prove the worked example end to end, for one site and many sites.
+- B5 Database changes start from the LIVE function text, checked, with a rollback that puts it back word for word.
+
+**Before launch**
+- C1 (big) Click through the worked example on two test companies, one site and many sites. If one does not exist yet, say so.
+- C2 (big) Write the guide from the code. A step that cannot be written is a gap: the release waits.
+- C3 The release gate checks what a computer can: one and many sites reach every feature, words (POS not till, no long
+  dashes, UK or US by venue), rollbacks match live, all tests pass.
+- C4 Peter says "launch". Nothing goes live without it.
+
+**How we talk to Peter**
+- D1 Honest: if an idea looks wrong or risky say so once, with why, then do what he decides.
+- D2 Venue words and an example, never code words.
+- D3 Checked before told: check a fact on live first, or say "not sure".
+- D4 A gap is fixed, not listed. Every gap found becomes a test.
+- D5 When he needs it fast, say which checks were skipped. He chooses.
+
+---
+
 ## Project Overview
 
 **RPOS** — Restaurant OS. A multi-tenant, multi-device SaaS POS system for hospitality.
